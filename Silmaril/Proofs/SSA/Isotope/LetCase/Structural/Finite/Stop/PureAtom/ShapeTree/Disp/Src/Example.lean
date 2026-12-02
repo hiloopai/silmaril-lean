@@ -79,24 +79,27 @@ theorem pingRetest_src (x : Symbol Γ (.base ())) :
       show DispSrc (false : Bool) (Γ.snoc (.base ())) .unit
         ((Shape.atom () : Shape (Ty.base () : Ty Unit)).open Γ
           (.case (.op .look (Tm.lift x.term)) (sendT (.inl (.bv 0))) (sendT (.inr (.bv 0)))))
-      rw [atom_open, lift_term (X := .base ())]
-      exact .case SOp.look (x.rename _) look_trg look_pure hl hr
+      rw [atom_open, lift_term (X := .base ()),
+        ← MixedProofs.ofSymbol_term (pe := (false : Bool)) (x.rename (BoundCtx.Renaming.succ Γ (.base ())))]
+      exact .case SOp.look (Free.ofSymbol (x.rename _)) look_trg look_pure hl hr
         (fun sh => send_src (Symbol.inl (sh.symbol _))) (fun sh => send_src (Symbol.inr (sh.symbol _)))
 
 abbrev x0 : Symbol oneAtom (.base ()) := .var 0 () rfl
+/-- The key argument `x`, as a canonical symbolic value. -/
+abbrev xF : Free SOp (false : Bool) oneAtom (.base ()) := .var 0 () rfl
 
 theorem orig_src : DispSrc (false : Bool) oneAtom .unit orig :=
-  .pureBind SOp.look x0 look_trg look_pure (.let₁ (.op .bv) (.let₁ (.op .bv) .unit))
+  .pureBind SOp.look xF look_trg look_pure (.let₁ (.op .bv) (.let₁ (.op .bv) .unit))
     (fun sh => pingSend_src (x0.rename (sh.weaken oneAtom)) (sh.symbol oneAtom))
 
 theorem recon_src : DispSrc (false : Bool) oneAtom .unit recon :=
-  .case SOp.look x0 look_trg look_pure (.let₁ (.op .bv) (.let₁ (.op (.inl .bv)) .unit))
+  .case SOp.look xF look_trg look_pure (.let₁ (.op .bv) (.let₁ (.op (.inl .bv)) .unit))
     (.let₁ (.op .bv) (.let₁ (.op (.inr .bv)) .unit))
     (fun sh => pingSend_src (x0.rename (sh.weaken oneAtom)) (Symbol.inl (sh.symbol oneAtom)))
     (fun sh => pingSend_src (x0.rename (sh.weaken oneAtom)) (Symbol.inr (sh.symbol oneAtom)))
 
 theorem retest_src : DispSrc (false : Bool) oneAtom .unit retest :=
-  .pureBind SOp.look x0 look_trg look_pure
+  .pureBind SOp.look xF look_trg look_pure
     (.let₁ (.op .bv) (.case (.op .bv) (.let₁ (.op (.inl .bv)) .unit) (.let₁ (.op (.inr .bv)) .unit)))
     (fun sh => pingRetest_src (x0.rename (sh.weaken oneAtom)))
 
@@ -143,8 +146,8 @@ theorem shape_eq (s : Shape prodTy) : s = shP :=
   | .pair (.atom ()) (.atom ()) => rfl
 
 /-- The pin `look(x) = inl (a, b)` with the `a`-branch kept for other shapes. -/
-noncomputable abbrev cK : SCtx SOp oneAtom .unit c3 :=
-  SCtx.root.pinL SOp.look x0 look_trg shP (fun s => s.open oneAtom (La 1))
+noncomputable abbrev cK : SCtx SOp false oneAtom .unit c3 :=
+  SCtx.root.pinL SOp.look xF look_trg shP (fun s => s.open oneAtom (La 1))
     (fun s => s.open_typed (La_typed 1 rfl)) .unit .unit
 
 theorem fill_keep (i : Fin 4) (hi : (((oneAtom.snoc prodTy).snoc (.base ())).snoc (.base ())).get i = .base ()) :
@@ -166,6 +169,11 @@ abbrev ci (k : Nat) : CVal Unit SOp (.base ()) := (Code.input k : Code SOp)
 @[expose] noncomputable def env3 : BoundEnv (CVal Unit SOp) c3 :=
   ((BoundEnv.snoc (fun i => i.elim0) (ci 0) : BoundEnv (CVal Unit SOp) oneAtom).snoc (ci 1) :
     BoundEnv (CVal Unit SOp) (oneAtom.snoc (.base ()))).snoc (ci 2)
+
+theorem env3_inputs : FreeReqProofs.Inputs env3 := by
+  intro i a hi
+  cases a
+  fin_cases i <;> exact ⟨_, rfl⟩
 
 theorem env3_separated : Separated env3 := by
   intro i j a b hi hj h
@@ -222,7 +230,7 @@ theorem keep_separates (dA : Derivation SOp Γ₀ oneAtom keepA .unit)
         ((SumPayloadProofs.mrun_of_validAt (SumPayloadProofs.choice_pure htot) h ρ).trans
           (ReplyQueryProofs.choiceRuns_of_abortEquiv dB DB (fill_keep 0 rfl) ch htot ρ sep))
   obtain ⟨ch, htot, hcp⟩ := SCtx.realize pureSum cK ⟨fun h => by simp [SCtx.kn] at h, trivial⟩ env3
-    env3_separated
+    env3_separated env3_inputs
   have run := SCtx.desc cK ⟨look_pure, trivial⟩ eA eB DA DB H ch htot env3 env3_separated hcp
   let uD : Derivation SOp Γ₀ (c3.snoc .unit) .unit .unit := .unit
   let kA : Derivation SOp Γ₀ c3 (.let₁ (.op .keep (Symbol.var 0 () rfl : Symbol c3 (.base ())).term) .unit) .unit :=

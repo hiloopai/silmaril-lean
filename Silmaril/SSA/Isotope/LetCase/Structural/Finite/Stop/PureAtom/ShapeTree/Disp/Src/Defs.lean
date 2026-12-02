@@ -32,12 +32,12 @@ variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε]
 /-- Returning computations with shape requests and dispatched pure tests. -/
 inductive DispComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
   | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (v : Symbol Γ A) : DispComp pe Γ A v.term
-  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) f))
       {A₁ B₁ : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A₁ B₁) {l r : Tm Empty Φ (n + 1)} :
       IsPure pe f → HasType Φ Γ₀ (Γ.snoc A₁) l A → HasType Φ Γ₀ (Γ.snoc B₁) r A →
       (∀ sh : Shape A₁, DispComp pe (sh.extend Γ).2 A (sh.open Γ l)) →
       (∀ sh : Shape B₁, DispComp pe (sh.extend Γ).2 A (sh.open Γ r)) →
-        DispComp pe Γ A (.case (.op f s.term) l r)
+        DispComp pe Γ A (.case (.op f a.term) l r)
   | req {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (g : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) g))
       {k : Tm Empty Φ (n + 1)} : ¬ IsPure pe g →
       HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) k A →
@@ -61,11 +61,11 @@ inductive DispComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
       (∀ sh : Shape A₁, DispComp pe (sh.extend Γ).2 A (sh.open Γ k)) → DispComp pe Γ A (.let₁ m k)
   | op {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) g)) :
       ¬ IsPure pe g → DispComp pe Γ (instrTrg (τ := Ty α) g) (.op g a.term)
-  | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+  | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) f))
       {A₁ B₁ : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A₁ B₁) {k : Tm Empty Φ (n + 1)} :
       IsPure pe f → HasType Φ Γ₀ (Γ.snoc (.coprod A₁ B₁)) k A →
       (∀ sh : Shape (.coprod A₁ B₁), DispComp pe (sh.extend Γ).2 A (sh.open Γ k)) →
-        DispComp pe Γ A (.let₁ (.op f s.term) k)
+        DispComp pe Γ A (.let₁ (.op f a.term) k)
   | pureReuse {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
       {K : Tm Empty Φ (n + 2)} : IsPure pe f →
       HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K A →
@@ -80,12 +80,12 @@ inductive DispComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
 inductive DispSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
   | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {t : Tm Empty Φ n} : HasType Φ Γ₀ Γ t C →
       Pure pe t → ProdCalls (α := α) pe t → DispSrc pe Γ C t
-  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) f))
       {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) {l r : Tm Empty Φ (n + 1)} :
       IsPure pe f → HasType Φ Γ₀ (Γ.snoc A) l C → HasType Φ Γ₀ (Γ.snoc B) r C →
       (∀ sh : Shape A, DispSrc pe (sh.extend Γ).2 C (sh.open Γ l)) →
       (∀ sh : Shape B, DispSrc pe (sh.extend Γ).2 C (sh.open Γ r)) →
-        DispSrc pe Γ C (.case (.op f s.term) l r)
+        DispSrc pe Γ C (.case (.op f a.term) l r)
   | req {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (g : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) g))
       {k : Tm Empty Φ (n + 1)} : ¬ IsPure pe g →
       HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) k C →
@@ -107,11 +107,11 @@ inductive DispSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm 
   | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
       DispComp pe Γ A m → HasType Φ Γ₀ (Γ.snoc A) k C →
       (∀ sh : Shape A, DispSrc pe (sh.extend Γ).2 C (sh.open Γ k)) → DispSrc pe Γ C (.let₁ m k)
-  | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+  | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) f))
       {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) {k : Tm Empty Φ (n + 1)} :
       IsPure pe f → HasType Φ Γ₀ (Γ.snoc (.coprod A B)) k C →
       (∀ sh : Shape (.coprod A B), DispSrc pe (sh.extend Γ).2 C (sh.open Γ k)) →
-        DispSrc pe Γ C (.let₁ (.op f s.term) k)
+        DispSrc pe Γ C (.let₁ (.op f a.term) k)
   | pureReuse {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
       {K : Tm Empty Φ (n + 2)} : IsPure pe f →
       HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K C →

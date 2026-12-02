@@ -25,7 +25,7 @@ open PinExample (RbOp pick_trg oneAtom ctx4)
 /-- Every leaf returns `()`. -/
 def unitFill : {n : Nat} → {Δ : BoundCtx (Ty Unit) n} → (T : DispTree RbOp Δ) → T.Fill .unit
   | _, _, .leaf => ⟨0, Fin.elim0, .unit, .unit⟩
-  | _, _, .test _ _ _ l r => (fun s => unitFill (l s), fun s => unitFill (r s))
+  | _, _, .test _ _ _ _ l r => (fun s => unitFill (l s), fun s => unitFill (r s))
   | _, _, .req _ _ _ k => fun s => unitFill (k s)
 
 abbrev ctx3 : BoundCtx (Ty Unit) 3 := (oneAtom.snoc (.base ())).snoc (.base ())
@@ -36,7 +36,7 @@ def keepNewest : DispTree RbOp ctx6 := .req .keep (.bv 0) .bv (fun _ => .leaf)
 
 /-- `case pick(x) of inl (c, e) ⇒ keep(e); () | inr _ ⇒ ()`, over `x, b, a, r`. -/
 def inner : DispTree RbOp ctx4 :=
-  .test .pick (.var 3 () rfl) pick_trg
+  .test .pick (.bv 3) .bv pick_trg
     (fun s => match s with
       | .pair (.atom ()) (.atom ()) => keepNewest)
     (fun _ => .leaf)
@@ -47,7 +47,7 @@ def getStep : DispTree RbOp ctx3 :=
     | .atom () => inner)
 
 def retestT : DispTree RbOp oneAtom :=
-  .test .pick (.var 0 () rfl) pick_trg
+  .test .pick (.bv 0) .bv pick_trg
     (fun s => match s with
       | .pair (.atom ()) (.atom ()) => getStep)
     (fun _ => .leaf)

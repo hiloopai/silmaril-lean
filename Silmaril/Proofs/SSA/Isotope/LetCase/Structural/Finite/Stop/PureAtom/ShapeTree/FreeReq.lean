@@ -132,9 +132,8 @@ theorem shape_runsT {ch : Choice α Φ} (htot : ChoiceTotal pe ch) {n : Nat} {Γ
       (.equiv (ShapeDispProofs.disp_reify _ hk₂ s)) ch htot ρ sep))
 
 /-- Every atom slot holds an input generator. -/
-@[expose] def Inputs {n : Nat} {Γ : BoundCtx (Ty α) n} (ρ : BoundEnv (CVal α Φ) Γ) : Prop :=
-  ∀ (i : Fin n) (a : α) (hi : Γ.get i = .base a), ∃ k : Nat,
-    cast (congrArg (CVal α Φ) hi) (ρ i) = (Code.input k : Code Φ)
+abbrev Inputs {n : Nat} {Γ : BoundCtx (Ty α) n} (ρ : BoundEnv (CVal α Φ) Γ) : Prop :=
+  MixedProofs.InputEnv ρ
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 /-- **An input environment**: every atom slot holds its own input generator,
@@ -209,5 +208,142 @@ theorem free_eval_injective {n : Nat} {Δ : BoundCtx (Ty α) n} {ρ : BoundEnv (
       obtain ⟨rfl, hcode⟩ := PureAtomProofs.pathTag_inj p q hxy
       cases ih (PureAtomProofs.encode_injective _ _ hcode)
       rfl
+
+/-- **Branch reflection at input environments.** Two product-calling bodies
+whose runs agree in some choice at every separated input environment are
+natively equivalent: such runs do not consult the choice, and code-model
+reflection needs only canonical input environments
+(`MixedProofs.abortEquiv_of_crun_inputs`). -/
+theorem branch_reflect_inputs {m : Nat} {Γ : BoundCtx (Ty α) m} {t u : Tm Empty Φ m} {D : Ty α}
+    (d : Derivation Φ Γ₀ Γ t D) (e : Derivation Φ Γ₀ Γ u D)
+    (ht : ProdCalls (α := α) pe t) (hu : ProdCalls (α := α) pe u)
+    (h : ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → Inputs ρ → ∃ ch : Choice α Φ,
+      mrun (choiceModel pe ch) d ρ = mrun (choiceModel pe ch) e ρ) :
+    AbortEquiv pe Γ₀ Γ t u D := by
+  let : HasEff Φ RTag := restrictEff (α := α) pe
+  have hres := ProdCallsProofs.restrict_isPure (α := α) (Φ := Φ) (pe := pe)
+  refine ProdCallsProofs.abortEquiv_mono (p₁ := RTag.pure) (fun g hg => ((hres g).mp hg).1)
+    (MixedProofs.abortEquiv_of_crun_inputs (fun g hg => ((hres g).mp hg).2) d e (fun ρ hρ hin => ?_))
+  obtain ⟨ch, hch⟩ := h ρ hρ hin
+  rwa [SumPayloadProofs.mrun_choice (ch := ch) hres d ht,
+    SumPayloadProofs.mrun_choice (ch := ch) hres e hu] at hch
+
+/-- Evaluating a renamed symbolic value reads the environment back. -/
+theorem free_eval_rename {n m : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Δ Δ') {A : Ty α} (v : Free Φ pe Δ A) (ρ : BoundEnv (CVal α Φ) Δ') :
+    (v.rename W).eval ρ = v.eval (cpullEnv W ρ) := by
+  induction v with
+  | var i a h =>
+    change cast _ (ρ (W.toFun i)) = cast _ (cast _ (ρ (W.toFun i)))
+    rw [cast_cast]
+  | unit => rfl
+  | pair a b ha hb =>
+    change ((a.rename W).eval ρ, (b.rename W).eval ρ) = (a.eval _, b.eval _)
+    rw [ha, hb]
+  | inl a ha =>
+    change Sum.inl ((a.rename W).eval ρ) = Sum.inl (a.eval _)
+    rw [ha]
+  | inr b hb =>
+    change Sum.inr ((b.rename W).eval ρ) = Sum.inr (b.eval _)
+    rw [hb]
+  | app f hf prod a p x hx =>
+    change Code.app f (pathTag p (encode ((x.rename W).eval ρ))) = Code.app f (pathTag p (encode (x.eval _)))
+    rw [hx]
+
+section Keys
+
+/-- A pure call on a canonical symbolic argument: a dispatch key. -/
+structure FQuery (Φ : Type) [HasTy Φ (Ty α)] [HasEff Φ ε] (pe : ε) {n : Nat}
+    (Δ : BoundCtx (Ty α) n) where
+  op : Φ
+  arg : Free Φ pe Δ (instrSrc (τ := Ty α) op)
+
+/-- A key read over a renamed context. -/
+@[expose] def FQuery.rename {n m : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Δ Δ') (q : FQuery Φ pe Δ) : FQuery Φ pe Δ' :=
+  ⟨q.op, q.arg.rename W⟩
+
+/-- The call of a key. -/
+@[expose] def fkey {n : Nat} {Δ : BoundCtx (Ty α) n} (k : FQuery Φ pe Δ) : Tm Empty Φ n :=
+  .op k.op k.arg.term
+
+/-- Known keys and values, read over a renamed context. -/
+@[expose] def liftF {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Γ Γ') (Kn : List (FQuery Φ pe Γ × Tm Empty Φ n)) :
+    List (FQuery Φ pe Γ' × Tm Empty Φ m) :=
+  Kn.map fun p => (p.1.rename W, p.2.rename W.toFun)
+
+theorem fkey_rename {n m : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Δ Δ') (k : FQuery Φ pe Δ) :
+    (fkey k).rename W.toFun = fkey (k.rename W) := by
+  change Tm.op k.op (k.arg.term.rename _) = Tm.op k.op (k.arg.rename _).term
+  rw [MixedProofs.Free.rename_term]
+
+/-- **Distinct keys have distinct codes at an input environment.** -/
+theorem fquery_eq_of_key {n : Nat} {Δ : BoundCtx (Ty α) n} {ρ : BoundEnv (CVal α Φ) Δ}
+    (sep : Separated ρ) (inp : Inputs ρ) (q₁ q₂ : FQuery Φ pe Δ) (hop : q₁.op = q₂.op)
+    (hc : encode (q₁.arg.eval ρ) = encode (q₂.arg.eval ρ)) : q₁ = q₂ := by
+  obtain ⟨f, a⟩ := q₁
+  obtain ⟨g, b⟩ := q₂
+  change f = g at hop
+  subst hop
+  change encode (a.eval ρ) = encode (b.eval ρ) at hc
+  rw [free_eval_injective sep inp (PureAtomProofs.encode_injective _ _ hc)]
+
+theorem mrun_query_inlF {ch : Choice α Φ} {n : Nat} {Δ : BoundCtx (Ty α) n} {f : Φ} {A B C : Ty α}
+    {l r : Tm Empty Φ (n + 1)} (htrg : instrTrg (τ := Ty α) f = .coprod A B)
+    (arg : Free Φ pe Δ (instrSrc (τ := Ty α) f))
+    (dl : Derivation Φ Γ₀ (Δ.snoc A) l C) (dr : Derivation Φ Γ₀ (Δ.snoc B) r C)
+    (ρ : BoundEnv (CVal α Φ) Δ) {v : CVal α Φ A}
+    (hv : (choiceModel pe ch).eval f (arg.eval ρ) = pure (cast (congrArg (CVal α Φ) htrg.symm) (Sum.inl v))) :
+    mrun (choiceModel pe ch) (.case (opDerivation htrg arg.derivation) dl dr) ρ =
+      mrun (choiceModel pe ch) dl (ρ.snoc v) :=
+  SumPayloadProofs.mrun_case_inl dl dr (SumPayloadProofs.mrun_opDerivation htrg _ ρ (mrun_free ch arg ρ) hv)
+
+theorem mrun_query_inrF {ch : Choice α Φ} {n : Nat} {Δ : BoundCtx (Ty α) n} {f : Φ} {A B C : Ty α}
+    {l r : Tm Empty Φ (n + 1)} (htrg : instrTrg (τ := Ty α) f = .coprod A B)
+    (arg : Free Φ pe Δ (instrSrc (τ := Ty α) f))
+    (dl : Derivation Φ Γ₀ (Δ.snoc A) l C) (dr : Derivation Φ Γ₀ (Δ.snoc B) r C)
+    (ρ : BoundEnv (CVal α Φ) Δ) {v : CVal α Φ B}
+    (hv : (choiceModel pe ch).eval f (arg.eval ρ) = pure (cast (congrArg (CVal α Φ) htrg.symm) (Sum.inr v))) :
+    mrun (choiceModel pe ch) (.case (opDerivation htrg arg.derivation) dl dr) ρ =
+      mrun (choiceModel pe ch) dr (ρ.snoc v) :=
+  SumPayloadProofs.mrun_case_inr dl dr (SumPayloadProofs.mrun_opDerivation htrg _ ρ (mrun_free ch arg ρ) hv)
+
+theorem op_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {f : Φ} {a : Tm Empty Φ n} {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) f = .coprod A B) (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) f)) :
+    HasType Φ Γ₀ Γ (.op f a) (.coprod A B) := by
+  have h := HasType.op (Φ := Φ) (Γ := Γ₀) (β := Γ) (f := f) ha
+  rw [htrg] at h
+  exact h
+
+/-- Sum eta on a call with any typed argument. -/
+theorem sum_etaT {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) {a : Tm Empty Φ n}
+    (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) g))
+    {A B : Ty α} (htrg : instrTrg (τ := Ty α) g = .coprod A B) {T : Tm Empty Φ (n + 1)} {D : Ty α}
+    (hT : HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) T D) :
+    Equiv pe Γ₀ Γ (.let₁ (.op g a) T)
+      (.case (.op g a) (T.bsubst (ClosureProofs.inlSub n)) (T.bsubst (ClosureProofs.inrSub n))) D := by
+  have ho : HasType Φ Γ₀ Γ (.op g a) (.coprod A B) := by
+    have h := HasType.op (Φ := Φ) (Γ := Γ₀) (β := Γ) (f := g) ha
+    rw [htrg] at h
+    exact h
+  rw [htrg] at hT
+  have hl : HasType Φ Γ₀ (Γ.snoc A) (.inl (.bv 0)) (.coprod A B) := .inl .bv
+  have hr : HasType Φ Γ₀ (Γ.snoc B) (.inr (.bv 0)) (.coprod A B) := .inr .bv
+  have bl : Tm.instantiate (Tm.underBinder T) (.inl (.bv 0)) = T.bsubst (ClosureProofs.inlSub n) := by
+    unfold Tm.instantiate Tm.underBinder
+    rw [Tm.bsubst_rename]
+    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
+  have br : Tm.instantiate (Tm.underBinder T) (.inr (.bv 0)) = T.bsubst (ClosureProofs.inrSub n) := by
+    unfold Tm.instantiate Tm.underBinder
+    rw [Tm.bsubst_rename]
+    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
+  rw [← bl, ← br]
+  exact ((Equiv.let₁ (Equiv.caseEta ho).symm (.refl hT)).trans (Equiv.bindLetCase ho hl hr hT)).trans
+    (Equiv.case (.refl ho) (Equiv.letBeta (.inl .bv) hl hT.underBinder)
+      (Equiv.letBeta (.inr .bv) hr hT.underBinder))
+
+end Keys
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.FreeReqProofs

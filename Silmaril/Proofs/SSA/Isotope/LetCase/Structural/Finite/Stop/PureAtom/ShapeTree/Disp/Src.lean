@@ -50,20 +50,20 @@ variable {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α}
 section Nodes
 
 /-- **A pure test on a compound sum.** -/
-theorem test_of {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+theorem test_of {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Free Φ pe Γ (instrSrc (τ := Ty α) f))
     {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) (hf : IsPure pe f)
     {l r : Tm Empty Φ (n + 1)} (hl : HasType Φ Γ₀ (Γ.snoc A) l C) (hr : HasType Φ Γ₀ (Γ.snoc B) r C)
     (Kl : Opens pe Γ A C l) (Kr : Opens pe Γ B C r) : Compiles pe Γ C (.case (.op f s.term) l r) := by
   choose Tl Fl El ol rl using Kl
   choose Tr Fr Er or_ rr using Kr
-  exact ⟨.test f s htrg Tl Tr, (Fl, Fr),
+  exact ⟨.test f s.term (PureAtomProofs.free_typed s) htrg Tl Tr, (Fl, Fr),
     Refinement.case (Refinement.refl (opDerivation htrg s.derivation).toHasType)
       ((ShapeDispProofs.disp_eta _ hl).trans (ShapeDispProofs.disp_congr _ El))
       ((ShapeDispProofs.disp_eta _ hr).trans (ShapeDispProofs.disp_congr _ Er)),
-    ⟨hf, ol, or_⟩, rl, rr⟩
+    ⟨hf, ⟨s, rfl⟩, ol, or_⟩, rl, rr⟩
 
 /-- **A bound compound pure result is a test.** -/
-theorem pure_test {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+theorem pure_test {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Free Φ pe Γ (instrSrc (τ := Ty α) f))
     {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) (hf : IsPure pe f)
     {k : Tm Empty Φ (n + 1)} (hk : HasType Φ Γ₀ (Γ.snoc (.coprod A B)) k C)
     (KT : Opens pe Γ (.coprod A B) C k) : Compiles pe Γ C (.let₁ (.op f s.term) k) := by
@@ -84,13 +84,13 @@ theorem pure_test {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Symbol Γ (i
       (.let₁ (.op f s.term) (Shape.disp (.coprod A B) Γ (fun sh => (T sh).term (F sh)))) C :=
     Refinement.let₁ (Refinement.refl ho) ((ShapeDispProofs.disp_eta _ hk).trans (ShapeDispProofs.disp_congr _ E))
   rw [hD] at N₁
-  have N₂ := ClosureProofs.sum_eta (pe := pe) f s htrg (by rw [htrg]; exact hX)
+  have N₂ := FreeReqProofs.sum_etaT (pe := pe) f (PureAtomProofs.free_typed s) htrg (by rw [htrg]; exact hX)
   have N₃ : Equiv pe Γ₀ Γ _ (.case (.op f s.term) (Shape.disp A Γ (fun sh => (T (.inl sh)).term (F (.inl sh))))
       (Shape.disp B Γ (fun sh => (T (.inr sh)).term (F (.inr sh))))) C :=
     Equiv.case (.refl ho) (case_slot_inl hDA hDB) (case_slot_inr hDA hDB)
-  exact ⟨.test f s htrg (fun sh => T (.inl sh)) (fun sh => T (.inr sh)),
+  exact ⟨.test f s.term (PureAtomProofs.free_typed s) htrg (fun sh => T (.inl sh)) (fun sh => T (.inr sh)),
     (fun sh => F (.inl sh), fun sh => F (.inr sh)), N₁.trans (.equiv (N₂.trans N₃)),
-    ⟨hf, fun _ => o _, fun _ => o _⟩, fun _ => r _, fun _ => r _⟩
+    ⟨hf, ⟨s, rfl⟩, fun _ => o _, fun _ => o _⟩, fun _ => r _, fun _ => r _⟩
 
 /-- **A dead context.** -/
 theorem dead_tree {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) (hi : Γ.get i = .empty)

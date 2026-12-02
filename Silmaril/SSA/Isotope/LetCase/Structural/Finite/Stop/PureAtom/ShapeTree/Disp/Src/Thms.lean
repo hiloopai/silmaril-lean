@@ -18,8 +18,9 @@ compares the trees.
 
 Request arguments are canonical symbolic values (`Free`), so atom and
 product outputs of declared-pure calls may be passed, nested, to requests;
-a pure bind is a `beta` step. Not covered: pure test keys that are not
-symbols, and sum-valued pure calls inside arguments; a whole
+a pure bind is a `beta` step. Pure test keys are calls on such values too
+(`case test(hash(x))`, `let q = test(hash(x)) in …`). Not covered: sum-valued
+pure calls inside arguments or keys; a whole
 `ShapeSrc` subterm, whose atom-summand tests are not shape openings, is not
 embedded (`ShapeTree.src_iff` covers those terms on their own); loops.
 -/

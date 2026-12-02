@@ -2167,8 +2167,23 @@ The continuation cannot jump back to its own label.
     input environment, whose atom slots hold distinct `Code.input`
     generators (`input_env`), where symbolic values are injective
     (`free_eval_injective`); slot separation alone does not suffice, since a
-    slot may hold an application code (`collide_not_injective`). Pure test
-    keys remain symbols, and calls with sum results remain tests.
+    slot may hold an application code (`collide_not_injective`).
+  - Pure dispatch keys on pure outputs (`ShapeTree.Disp.FreeKey`): test keys
+    of `SCtx`, `DispTree` and `DispSrc` (`case f(a) …`, `let q = f(a) in …`)
+    are calls on canonical symbolic values too, e.g. `case test(hash(x))`.
+    Known keys are typed `Free` queries, read exactly and renamed through
+    pin and reply shapes. Realizing the pins (`SCtx.build`, `realize`) needs
+    distinct keys to have distinct codes, which holds at separated input
+    environments but not at every separated one; so the internal reflection
+    goal (`SGoal`) and one-step descents assume `Separated ∧ InputEnv`
+    (preserved by shape weakenings, `inputEnv_pull`), returns are reflected
+    from input environments (`branch_reflect_inputs`, via
+    `MixedProofs.abortEquiv_of_crun_inputs`), and descent through the
+    closure (`SCtx.desc`) stays general. `disp_iff`, `dispSrc_iff` and
+    `ValidAt` are unchanged. The example shows source completeness for
+    `case test(hash(x))` against `let q = test(hash(x)) in case q …`, known-key
+    pruning after an intervening request, and two distinct keys that are
+    realized at input environments but collide at a separated one.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2189,10 +2204,9 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - pure test keys that are not symbols (e.g. `case test(hash(x))`), and
-      sum-valued pure calls nested in arguments; product-valued pure
-      outputs are covered as request arguments, but a source `let₂` on a
-      product-valued call (rather than its projections) is not normalized;
+    - sum-valued pure calls nested in arguments or keys; a source `let₂`
+      on a product-valued pure call (rather than its projections) is not
+      normalized;
     - `ShapeSrc` subterms (atom-summand tests without shape openings) are
       not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
@@ -2225,7 +2239,8 @@ The continuation cannot jump back to its own label.
   [Dispatched pair re-test](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean) ·
   [Compound pure sources](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Thms.lean) ·
   [Nested sum-of-product source](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean) ·
-  [Pure outputs as request arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean)
+  [Pure outputs as request arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean) ·
+  [Dispatch keys on pure outputs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeKey/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

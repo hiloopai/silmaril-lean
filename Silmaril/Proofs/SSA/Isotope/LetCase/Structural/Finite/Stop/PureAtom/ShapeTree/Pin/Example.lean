@@ -36,12 +36,12 @@ abbrev c3 : BoundCtx (Ty Unit) 3 := (shP.extend oneAtom).2
 abbrev c4 : BoundCtx (Ty Unit) 4 := c3.snoc (.base ())
 
 /-- The pin `pick(x) = inl (a, b)`, every other branch kept. -/
-noncomputable abbrev c₁ : SCtx RbOp oneAtom .unit c3 :=
-  SCtx.root.pinL RbOp.pick (Symbol.var 0 () rfl : Symbol oneAtom (.base ())) pick_trg shP
+noncomputable abbrev c₁ : SCtx RbOp false oneAtom .unit c3 :=
+  SCtx.root.pinL RbOp.pick (Free.var 0 () rfl : Free RbOp false oneAtom (.base ())) pick_trg shP
     (fun _ => .unit) (fun _ => .unit) .unit .unit
 
 /-- Then the request `r ← get(x)`. -/
-noncomputable abbrev c₂ : SCtx RbOp oneAtom .unit c4 :=
+noncomputable abbrev c₂ : SCtx RbOp false oneAtom .unit c4 :=
   c₁.req RbOp.get (.bv 2) (.bv : HasType RbOp Γ₀ c3 (.bv 2) (c3.get 2)) shA (fun _ => .unit) (fun _ => .unit)
 
 theorem c₂_ok : c₂.OK (false : Bool) := ⟨get_eff, ⟨pick_pure, trivial⟩, .bv, trivial⟩
@@ -84,8 +84,8 @@ theorem Z_typed : HasType RbOp Γ₀ (c4.snoc (instrTrg (τ := Ty Unit) RbOp.pic
     .unit
 
 /-- The known pin, carried past the request: `pick(x)` is `inl (a, b)`. -/
-theorem known : ((⟨RbOp.pick, ((Symbol.var 0 () rfl : Symbol oneAtom (.base ())).rename (shP.weaken oneAtom)).rename
-      (shA.weaken c3)⟩ : Query RbOp c4),
+theorem known : ((⟨RbOp.pick, ((Free.var 0 () rfl : Free RbOp false oneAtom (.base ())).rename (shP.weaken oneAtom)).rename
+      (shA.weaken c3)⟩ : FreeReqProofs.FQuery RbOp false c4),
     ((Tm.inl (shP.symbol oneAtom).term : Tm Empty RbOp 3).rename (shA.weaken c3).toFun)) ∈ c₂.kn :=
   List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl⟩
 
@@ -233,8 +233,8 @@ theorem again_unit (Y : Tm Empty RbOp 5) (hY : HasType RbOp Γ₀ (c4.snoc .unit
   exact E.trans (SCtx.fill_abort c₂ (.equiv red'))
 
 /-- The pinned key, pinned again to `inr`: a collision. -/
-noncomputable abbrev cc : SCtx RbOp oneAtom .unit (Shape.unit.extend c4).2 :=
-  c₂.pinR RbOp.pick (((Symbol.var 0 () rfl : Symbol oneAtom (.base ())).rename (shP.weaken oneAtom)).rename
+noncomputable abbrev cc : SCtx RbOp false oneAtom .unit (Shape.unit.extend c4).2 :=
+  c₂.pinR RbOp.pick (((Free.var 0 () rfl : Free RbOp false oneAtom (.base ())).rename (shP.weaken oneAtom)).rename
     (shA.weaken c3)) pick_trg .unit .unit Shape.unit (fun _ => .unit) (fun _ => .unit)
 
 theorem cc_not_fresh : ¬ cc.Fresh := fun h => h.1 (List.mem_map_of_mem (f := Prod.fst) known)
@@ -244,37 +244,38 @@ with both pins of `pick(x)`, at any environment. -/
 theorem cc_unrealizable (ch : Choice Unit RbOp) (ρ : BoundEnv (CVal Unit RbOp) (Shape.unit.extend c4).2) :
     ¬ SCtx.compat false ch cc ρ := by
   rintro ⟨⟨-, hL⟩, hR⟩
-  have e₁ := MultiQueryProofs.eval_rename (pe := false) (Φ := RbOp) (shA.weaken c3)
-    ((Symbol.var 0 () rfl : Symbol oneAtom (.base ())).rename (shP.weaken oneAtom)) (cpullEnv (Shape.unit.weaken c4) ρ)
-  have e₂ := MultiQueryProofs.eval_rename (pe := false) (Φ := RbOp) (shP.weaken oneAtom)
-    (Symbol.var 0 () rfl : Symbol oneAtom (.base ())) (cpullEnv (shA.weaken c3) (cpullEnv (Shape.unit.weaken c4) ρ))
+  have e₁ := FreeReqProofs.free_eval_rename (pe := false) (Φ := RbOp) (shA.weaken c3)
+    ((Free.var 0 () rfl : Free RbOp false oneAtom (.base ())).rename (shP.weaken oneAtom)) (cpullEnv (Shape.unit.weaken c4) ρ)
+  have e₂ := FreeReqProofs.free_eval_rename (pe := false) (Φ := RbOp) (shP.weaken oneAtom)
+    (Free.var 0 () rfl : Free RbOp false oneAtom (.base ())) (cpullEnv (shA.weaken c3) (cpullEnv (Shape.unit.weaken c4) ρ))
   have h₀ := hR.symm.trans ((congrArg (fun z => ch RbOp.pick (encode z)) (e₁.trans e₂)).trans hL)
   have h₁ := eq_of_heq ((cast_heq _ _).symm.trans ((heq_of_eq (Option.some.inj h₀)).trans (cast_heq _ _)))
   cases h₁
 
 /-- The same test on the reply, pinned to `inr`: a different typed key. -/
-noncomputable abbrev ca : SCtx RbOp oneAtom .unit (Shape.unit.extend c4).2 :=
-  c₂.pinR RbOp.pick (Symbol.var 0 () rfl : Symbol c4 (.base ())) pick_trg .unit .unit Shape.unit
+noncomputable abbrev ca : SCtx RbOp false oneAtom .unit (Shape.unit.extend c4).2 :=
+  c₂.pinR RbOp.pick (Free.var 0 () rfl : Free RbOp false c4 (.base ())) pick_trg .unit .unit Shape.unit
     (fun _ => .unit) (fun _ => .unit)
 
 theorem ca_fresh : ca.Fresh := by
   refine ⟨?_, ?_, trivial⟩
   · intro h
-    simp only [SCtx.kn, ClosureProofs.liftW, List.map_nil, List.nil_append] at h
+    simp only [SCtx.kn, FreeReqProofs.liftF, List.map_nil, List.nil_append] at h
     obtain ⟨p, hp, hq⟩ := List.mem_map.mp h
     obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hp
     cases List.mem_singleton.mp hp'
-    have h₂ := congrArg (fun q : Query RbOp c4 => encode ((Free.ofSymbol (Φ := RbOp) (pe := false) q.arg).eval env4)) hq
+    have h₂ := congrArg (fun q : FreeReqProofs.FQuery RbOp false c4 => encode (q.arg.eval env4)) hq
     change (Code.input 0 : Code RbOp) = Code.input 3 at h₂
     exact absurd (Code.input.inj h₂) (by decide)
   · simp [SCtx.kn]
 
 /-- **A reply that may alias the input is realizable.** Pinning `pick(x)` to
-`inl (a, b)` and `pick(r)` to `inr ()` is compatible at every separated
+`inl (a, b)` and `pick(r)` to `inr ()` is compatible at every separated input
 environment, where `r` and `x` are different inputs. -/
-theorem ca_realizable (ρ : BoundEnv (CVal Unit RbOp) (Shape.unit.extend c4).2) (sep : Separated ρ) :
+theorem ca_realizable (ρ : BoundEnv (CVal Unit RbOp) (Shape.unit.extend c4).2) (sep : Separated ρ)
+    (inp : FreeReqProofs.Inputs ρ) :
     ∃ ch : Choice Unit RbOp, ChoiceTotal false ch ∧ SCtx.compat false ch ca ρ :=
-  SCtx.realize pureSum ca ca_fresh ρ sep
+  SCtx.realize pureSum ca ca_fresh ρ sep inp
 
 end Collide
 
