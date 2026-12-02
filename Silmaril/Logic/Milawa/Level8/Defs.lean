@@ -1,49 +1,11 @@
 module
 
-public import Silmaril.Logic.Milawa.Level1.Defs
+public import Silmaril.Logic.Milawa.Level8.EqTrace.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
 
 namespace Silmaril.Milawa.Level8
-
-def nilTerm : Term := .quote .nil
-
-def truthTerm : Term := .quote .truth
-
-def literal (term : Term) : Formula := .pnot (.pequal term nilTerm)
-
-def binary (name : String) (a b : Term) : Term := .call name (.cons a (.cons b .nil))
-
-def relation (iffp : Bool) (a b : Term) : Formula :=
-  .pequal (binary (if iffp then "IFF" else "EQUAL") a b) truthTerm
-
-def clause : List Term → Option Formula
-  | [] => none
-  | head :: tail => some (Level1.disjoin (literal head) (tail.map literal))
-
-/-- The two proper term lists in the source hypbox pair. -/
-structure Hypbox where
-  left : List Term
-  right : List Term
-  deriving DecidableEq, Repr
-
-def Hypbox.formula (box : Hypbox) : Option Formula :=
-  match clause box.left, clause box.right with
-  | some left, some right => some (.por left right)
-  | some left, none => some left
-  | none, right => right
-
-def termAtbl (ctx : Context) (term : Term) : Bool :=
-  term.wellFormed ctx.hasArity (fun _ => true)
-
-def Hypbox.atbl (box : Hypbox) (ctx : Context) : Bool :=
-  box.left.all (termAtbl ctx) && box.right.all (termAtbl ctx)
-
-def under (common : Option Formula) (f : Formula) : Formula :=
-  match common with
-  | none => f
-  | some p => .por p f
 
 /-- The fields read from an already decoded trace by a parent constructor. -/
 structure TraceHeader where
@@ -55,6 +17,10 @@ structure TraceHeader where
 
 def TraceHeader.formula (trace : TraceHeader) : Formula :=
   under trace.box.formula (relation trace.iffp trace.lhs trace.rhs)
+
+/-- The ordered EqTrace is the reverse of the ASSUMPTIONS trace. -/
+def TraceHeader.reversedEndpoints (trace : TraceHeader) : EqTrace.Endpoints :=
+  ⟨trace.rhs, trace.lhs, trace.iffp⟩
 
 def TraceHeader.atbl (trace : TraceHeader) (ctx : Context) : Bool :=
   trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs
@@ -109,7 +75,8 @@ def IfBranch.valueOk : IfBranch → Bool
   | .truth _ value => value != .nil
 
 /-- Typed projection of the supported trace nodes. Constructors enforce the
-tag, ordered child count, and NIL extras, except that NOT ignores its extras. -/
+tag and ordered child count. ASSUMPTIONS carries an EqTrace in extras,
+NOT ignores its extras, and the other constructors require NIL extras. -/
 inductive Trace where
   | leaf (header : TraceHeader) (method : LeafMethod)
   | transitivity (header : TraceHeader) (first second : Trace)
@@ -117,11 +84,12 @@ inductive Trace where
   | specialIf (header : TraceHeader) (branch : IfBranch) (condition selected : Trace)
   | not (header : TraceHeader) (child : Trace) (extras : Object)
   | negativeIf (header : TraceHeader) (arg : Term)
+  | assumptions (header : TraceHeader) (extras : EqTrace.Tree)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
-  | .not h _ _ | .negativeIf h _ => h
+  | .not h _ _ | .negativeIf h _ | .assumptions h _ => h
 
 def Trace.method : Trace → String
   | .leaf _ method => method.name
@@ -131,6 +99,7 @@ def Trace.method : Trace → String
   | .specialIf _ (.truth _ _) .. => "IF-SPECIALCASE-T"
   | .not .. => "NOT"
   | .negativeIf .. => "NEGATIVE-IF"
+  | .assumptions .. => "ASSUMPTIONS"
 
 def Trace.formula (trace : Trace) : Formula := trace.header.formula
 
@@ -184,6 +153,8 @@ def Trace.guard : Trace → Context → Bool
       ifMatches h branch condition.header selected.header
   | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
   | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
+  | .assumptions h extras, ctx =>
+    h.atbl ctx && (extras.ends == h.reversedEndpoints) && EqTrace.sourceGuard ctx h.box extras
 
 /-- Exactly the negative encodings whose source `negative-term-guts` is NIL. -/
 def negativeNil : Term → Bool

@@ -77,6 +77,11 @@ theorem mem_mergeForced (f : Formula) (left right : List Formula) :
     f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right :=
   Proofs.mem_mergeForced f left right
 
+theorem assumptions_recipe_of_guard {ctx : Context} {h : TraceHeader} {extras : EqTrace.Tree}
+    (guard : (Trace.assumptions h extras).guard ctx = true) :
+    ∃ recipe, assumptionsRecipe h extras = some recipe :=
+  Proofs.assumptions_recipe_of_guard guard
+
 theorem Trace.compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
     (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
     (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)

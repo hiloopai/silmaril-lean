@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Milawa.Level8.Defs
+public import Silmaril.Logic.Milawa.Level8.Hypbox.Defs
 
 @[expose] public section
 
