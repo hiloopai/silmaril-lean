@@ -2138,6 +2138,22 @@ The continuation cannot jump back to its own label.
     A repeated key is never pinned again, so all pins stay fresh.
     `ShapeTree.Disp.Example` instantiates it for a pair payload re-tested
     after a request.
+  - Source terms with compound pure payloads (`ShapeTree.Disp.Src`):
+    `DispSrc`/`DispComp` are `ShapeSrc`/`ShapeComp` with `case f(s) of …`
+    on summands of any finite type, given a witness at every shape opening
+    of each payload, and `let q = f(s) in k` for any sum result, given a
+    witness at every shape opening of `q`, so `k` may inspect `q` or use it
+    whole (an opening reads it as the reconstructed tagged shape value).
+    Only typing and opening witnesses are supplied. `DispSrc.dispSrc_iff`
+    is completeness: each node compiles to one `DispTree` node (`test_of`
+    by `disp_eta`/`disp_congr`; `pure_test` by `disp_eta`, `sum_eta` and
+    reading the dispatch on the known injection; `graft` for sequencing),
+    and the trees are compared by `disp_iff`. `ShapeTree.Disp.Src.Example`,
+    over `look(x) : (atom × atom) + (atom + unit)`: sending the bound whole
+    result after a request is natively its per-tag reconstruction;
+    re-testing the call after the request is natively testing the bound
+    result; two independently given programs are complete; keeping the
+    other pair component separates semantically and natively.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2158,9 +2174,11 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - pure results of compound type (products, nested sums) bound by `let`
-      and used (they are inspected only by case tests, `DispTree`), and
-      nested or non-symbol call arguments;
+    - declared-pure calls whose result is not a sum (atom or product
+      outputs), and nested or non-symbol call arguments beyond a repeat of
+      a bound pure call; compound sum results are covered by `DispSrc`;
+    - `ShapeSrc` subterms (atom-summand tests without shape openings) are
+      not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
       shape trees (`ShapeComp` covers computations with symbolic returns);
     - non-symbol keys or arguments: nested calls;
@@ -2188,7 +2206,9 @@ The continuation cannot jump back to its own label.
   [Earlier compound input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Example/Thms.lean) ·
   [Pinned compound payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Pin/Example/Thms.lean) ·
   [Dispatched tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Thms.lean) ·
-  [Dispatched pair re-test](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean)
+  [Dispatched pair re-test](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean) ·
+  [Compound pure sources](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Thms.lean) ·
+  [Nested sum-of-product source](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
