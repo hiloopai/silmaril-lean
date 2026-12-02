@@ -569,6 +569,13 @@ def setOperator? : Source.BinaryOperator → Option SetOperator
   | .bitXor => some .symmetricDifference
   | _ => none
 
+/-- Keep closed scalar subtraction with a literal None in the scalar profile.
+Live set and view operands still reach the set-algebra fallback. -/
+def scalarNoneSubtraction : Source.BinaryOperator → Source.Expr → Source.Expr → Bool
+  | .sub, .none_, other | .sub, other, .none_ =>
+    (exactScalarLiteral? other).isSome || (decimalCallLiteral? other).isSome
+  | _, _, _ => false
+
 inductive SetOperand (scope : Scope) where
   | display (items : List (Core.Module.Dictionary.UpdateItem Core.Closure.GlobalTupleItem))
   | value (operand : CallValue scope)
@@ -712,7 +719,9 @@ def lowerCallArgument (scope : Scope) (receivers : ModuleReceivers) : (source : 
     match lowerCallValue scope (.binary op left right) with
     | .ok operand => return ⟨.value operand.val, .value operand.property⟩
     | .error error =>
-      if (setOperator? op).isSome then lowerSetAlgebra scope receivers op left right else throw error
+      if (setOperator? op).isSome && !scalarNoneSubtraction op left right then
+        lowerSetAlgebra scope receivers op left right
+      else throw error
   | .list_ elements => do
     if elements.any isSequenceDisplay then
       let items ← lowerUpdateItems scope elements
@@ -1738,6 +1747,7 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         let tail ← lowerPlan tree index rest receivers
         return ⟨first.val.map .scalar ++ tail.val, .scalar first.property tail.property⟩
       | .error error =>
+        if scalarNoneSubtraction op left right then throw (.scalar error)
         let some reference := globalReference? tree.scope name | throw (.unresolvedGlobal name)
         match checked : setOperator? op with
         | none => throw (.scalar error)

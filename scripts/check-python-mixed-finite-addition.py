@@ -455,6 +455,10 @@ def controls(upstream):
         source = PREFIX + f"relay({expression})\n"
         assert EQUALITY["cpython"](source, "ordinary")[0] == "TypeError"
         fixtures.append((source, rejected))
+    for expression in ("None - 2", "1.0 - None"):
+        source = PREFIX + f"result = {expression}\n"
+        assert EQUALITY["cpython"](source, "ordinary")[0] == "TypeError"
+        fixtures.append((source, rejected))
     fixtures.extend((f"relay({expression})\n", rejected) for expression in
                     ("1e999 - 2.0", "2.0 - 1e999", "1e999 * 2.0", "2.0 * 1e999", "1e999 / 2.0", "2.0 / 1e999",
                      "1e999 // 2.0", "2.0 % 1e999"))
