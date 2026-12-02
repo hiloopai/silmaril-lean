@@ -2296,9 +2296,12 @@ The continuation cannot jump back to its own label.
     the typed finite histories of the original erased flat programs (packed
     exits) under every choice-induced primitive at encoded separated
     environments, and equal packed raw trees there give validity
-    (`entryEndpoint_validAt_of_tree_eq`). Open: unconstrained raw
-    interpretations (not models of `ValidAt`), equality of whole raw
-    interaction trees, and reachable cycles.
+    (`entryEndpoint_validAt_of_tree_eq`). Its converse is false for this
+    raw representation (`Flat.Boundary`): `br exit (k ())` and
+    `let _ = k () in br exit ()` with `k : unit → unit` are valid, but their
+    packed raw trees differ under every choice, since the raw continuation
+    accepts the malformed reply `inl ()`. Open: unconstrained raw
+    interpretations (not models of `ValidAt`) and reachable cycles.
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the

@@ -35,11 +35,11 @@ domains are stated separately.
   histories (`RawChoice.obs`, completed and pending, exactly as `CObs`
   records them). Equal packed raw trees in those models give validity
   (`entryEndpoint_validAt_of_tree_eq`); the converse for whole trees is
-  not claimed.
+  false (`Flat.Boundary`: raw continuations accept malformed replies).
 
 Open: unconstrained raw interpretations are not a model class of `ValidAt`
 (they need not interpret declared-pure primitives purely) and are not
-covered; equality of whole raw interaction trees is not characterized; no
+covered; no
 completeness is claimed for flat tables whose reachable rows are cyclic:
 their entries do not pass `entryCheck`.
 -/
