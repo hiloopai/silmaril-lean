@@ -1,6 +1,10 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Use.Defs
+public import Silmaril.Logic.Milawa.Level11.Induct.Thms
+public import Silmaril.Logic.Milawa.Level11.Fertilize.Thms
+public import Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Thms
+public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
 
@@ -10,21 +14,6 @@ coverage are recorded separately in `docs/projects/milawa-level11.md`. -/
 @[expose] public section
 
 namespace Silmaril.Milawa.Level11
-
-mutual
-  /-- Replacement visits the entire term and the actuals of a lambda, leaving its body scoped. -/
-  def replaceTerm (expr replacement : Term) (term : Term) : Term :=
-    if term = expr then replacement else
-      match term with
-      | .call fn args => .call fn (replaceArgs expr replacement args)
-      | .lambda formals body actuals => .lambda formals body (replaceArgs expr replacement actuals)
-      | .var _ | .quote _ => term
-
-  def replaceArgs (expr replacement : Term) : Arguments → Arguments
-    | .nil => .nil
-    | .cons arg rest =>
-        .cons (replaceTerm expr replacement arg) (replaceArgs expr replacement rest)
-end
 
 mutual
   def occursFree (name : String) : Term → Bool
@@ -73,6 +62,9 @@ inductive Tactic where
   | use (extra : Level1.Appeal)
   | generalizeFirst (expr : Term) (name : String)
   | generalizeAll (expr : Term) (name : String)
+  | induct (extras : Induct.Extras)
+  | fertilize (extras : Fertilize.Extras)
+  | conditionalEqsubst (variant : ConditionalEqsubst.Variant) (extras : ConditionalEqsubst.Extras)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -101,11 +93,28 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
       !old.isEmpty && termAt ctx expr && variableName name &&
         !(old.any fun goal => goal.any (occursFree name)) &&
         new == old.map (List.map (replaceTerm expr (.var name)))
+  | .induct extras => Induct.sourceStepOk ctx extras old new
+  | .fertilize extras => Fertilize.sourceStepOk ctx extras old new
+  | .conditionalEqsubst variant extras => ConditionalEqsubst.sourceStepOk ctx variant extras old new
 
 def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .original goals => goalsOk ctx goals
   | .step goals tactic history =>
       goalsOk ctx goals && tactic.sourceStepOk ctx history.goals goals && history.sourceOk ctx
+
+/-- Ambient checks for the two builders that read entries directly from the
+context. The other goal-changing builders take checked compiler facts. -/
+def Tactic.bridgeOk (ctx : Context) (tactic : Tactic) (old current : Goals) : Bool :=
+  match tactic with
+  | .cleanup => Bridge.cleanupEnvOk ctx || subsumed old current
+  | .use _ => Bridge.useEnvOk ctx
+  | _ => true
+
+/-- Check the bridge requirements of the tactics recorded in this history. -/
+def Skeleton.bridgeOk (ctx : Context) : Skeleton → Bool
+  | .original _ => true
+  | .step current tactic history =>
+      tactic.bridgeOk ctx history.goals current && history.bridgeOk ctx
 
 /-- Local source guard on typed skeletons and ordered child conclusions.
 World-list arity and environment checks are the separate static guard. -/
@@ -127,8 +136,14 @@ def instantiate (expr : Term) (name : String) (proof : Level1.Appeal) : Level1.A
   let sigma := [(name, expr)]
   .node .instantiation (proof.claim.substitute sigma) [proof] (.substitution sigma)
 
-def Tactic.compileStep (ctx : Context) (tactic : Tactic) (old current : Goals)
-    (proofs : List Level1.Appeal) : Option (List Level1.Appeal) :=
+/-- The tactic facts supplied at the wrapper boundary. -/
+structure CompilerEnvironment (ctx : Context) : Type where
+  induct : Induct.FormulaEnvironment ctx
+  fertilize : Fertilize.Environment ctx
+  conditionalEqsubst : ConditionalEqsubst.Environment ctx
+
+def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
+    (tactic : Tactic) (old current : Goals) (proofs : List Level1.Appeal) : Option (List Level1.Appeal) :=
   match tactic, proofs with
   | .world _, _ => some proofs
   | .cleanup, _ => compileCleanup ctx old current proofs <|>
@@ -137,28 +152,43 @@ def Tactic.compileStep (ctx : Context) (tactic : Tactic) (old current : Goals)
   | .generalizeFirst expr name, proof :: rest => some (instantiate expr name proof :: rest)
   | .generalizeFirst .., [] => none
   | .generalizeAll expr name, _ => some (proofs.map (instantiate expr name))
+  | .induct extras, _ => do
+    let facts ← env
+    Induct.compileStepWith ctx facts.induct extras old current proofs
+  | .fertilize extras, _ => do
+    let facts ← env
+    Fertilize.compileStepWith ctx facts.fertilize extras old current proofs
+  | .conditionalEqsubst variant extras, _ => do
+    let facts ← env
+    ConditionalEqsubst.compileStepWith ctx facts.conditionalEqsubst variant extras old current proofs
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
-def Skeleton.compileHistory (ctx : Context) : Skeleton → List Level1.Appeal → Option (List Level1.Appeal)
+def Skeleton.compileHistory (ctx : Context) (env : Option (CompilerEnvironment ctx)) :
+    Skeleton → List Level1.Appeal → Option (List Level1.Appeal)
   | .original _, proofs => some proofs
   | .step current tactic history, proofs => do
-      let prior ← tactic.compileStep ctx history.goals current proofs
+      let prior ← tactic.compileStep ctx env history.goals current proofs
       if matchesGoals history.goals prior then
-        history.compileHistory ctx prior
+        history.compileHistory ctx env prior
       else none
 
 def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   worldsOk ctx input.worlds &&
     sourceAccepts ctx input.method input.skeleton input.claim (input.children.map Level1.Appeal.claim)
 
-/-- Lower a supported skeleton to a checked Level 1 appeal in the same context. -/
-def compile (ctx : Context) (input : Input) : Option Level1.Appeal := do
+/-- Lower a skeleton using the tactic facts supplied by its wrapper. -/
+def compileCore (ctx : Context) (env : Option (CompilerEnvironment ctx))
+    (input : Input) : Option Level1.Appeal := do
   if !(input.sourceOk ctx && Level1.Appeal.checkForest ctx input.children) then none else
-    let original ← input.skeleton.compileHistory ctx input.children
+    let original ← input.skeleton.compileHistory ctx env input.children
     if Level1.Appeal.checkForest ctx original then
       original.find? (fun proof => proof.claim == input.claim)
     else none
+
+/-- Lower the standalone skeleton slice before wrapper obligations are supplied. -/
+def compile (ctx : Context) (input : Input) : Option Level1.Appeal :=
+  compileCore ctx none input
 
 /-- The independently witnessed slice of the Level 11 rule. -/
 def level : Level Input where
