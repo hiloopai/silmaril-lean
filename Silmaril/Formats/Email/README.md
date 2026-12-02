@@ -21,6 +21,8 @@ open Silmaril.Formats.Email
 #check Eml.hook_sound
 ```
 
+For checked byte windows, zero-based field occurrences and the component ownership map, see the [IMF source interface](IMF/Wire/Source/README.md).
+
 ## Choose a profile
 
 `{}` selects ASCII headers, modern field productions, RFC 5322 originators
