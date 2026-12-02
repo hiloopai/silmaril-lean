@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Fertilize.Defs
 public import Silmaril.Logic.Milawa.Level11.Goals.Thms
+public import Silmaril.Logic.Milawa.Level11.Bridges.Defs
 
 @[expose] public section
 

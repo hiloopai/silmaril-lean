@@ -5,7 +5,7 @@ INDUCT transition over the shared Level 1 checker. This is a typed source port
 of ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Level 11 interfaces](milawa-level11.md) · [Level 1 checker](milawa-level1.md) ·
 [Source](https://github.com/acl2/acl2/tree/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2) ·
-[License](../../NOTICES/Milawa)
+[License](../../NOTICES/milawa/LICENSE.md)
 
 ## Typed source validator
 
@@ -71,7 +71,7 @@ name/Nat entries form the source arity map, with first-match lookup.
 
 `Wrapper.staticOk_iff` exposes the ten fixed arities, global definition
 syntax, arities and axiom membership, all world checks, and the source INDUCT
-builder memberships. At the source pin, `@obligations` checks each registered
+and FERTILIZE builder memberships. At the source pin, `@obligations` checks each registered
 axiom in the axiom table and each registered theorem in the theorem table.
 For `tactic.induct-compile`, these are the exact formulas in
 `Induct.sourceAxioms` and `Induct.sourceTheorems`.
@@ -93,23 +93,22 @@ the backward history traversal. `Wrapper.compile_checked` and
 `Wrapper.compile_derives` certify the selected root in the supplied context.
 [Dispatch][dispatch] · [Source partition and tail][partition]
 
-The static obligation list here is the INDUCT projection of the cumulative
+The static obligation lists here project INDUCT and FERTILIZE from the cumulative
 `@obligations level11.step-okp`. The remaining registry entries come from
 `tactic.compile-skeleton-step` for the other tactic builders, and from
 `level10.step-okp` and its lower-level dependencies. A full wrapper also needs
 the recursive `level11.proofp-aux` dispatcher for arbitrary Milawa core
 appeals. This slice checks an already-lowered Level 1 child forest and the
-supported skeleton history. [Cumulative obligations and recursion][cumulative] ·
+supported skeleton history. [FERTILIZE obligations](milawa-level11-fertilize.md#skeleton-dispatch) ·
+[Cumulative obligations and recursion][cumulative] ·
 [Level 11 staging][staging]
 
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Induct/Tests.lean
-lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Induct.Tests
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Wrapper/Tests.lean
-lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Wrapper.Tests
 ```
 
 The fixture writes the child terms and expected Level 1 formulas independently
@@ -119,9 +118,11 @@ wrong arities in unused bindings, malformed extras, a missing builder axiom,
 an empty row and an empty case list. The axiom audit covers the guard,
 premise vector, compiler and public contracts. The wrapper fixture executes
 a world step and INDUCT after generalization. It uses the source theorem table
-with neither extra standalone primitive in its axiom table, and rejects a
-missing obligation, mismatched wrapper claim, wrong fixed arity, and bad
-definition tables.
+with neither extra standalone primitive in its axiom table. A second
+wrapper fixture runs INDUCT and FERTILIZE in the same history, with
+identical tail conclusions and distinct proof methods. The fixtures
+reject missing obligations, mismatched wrapper claims, wrong fixed
+arities and bad definition tables.
 
 | File under `books/projects/milawa/ACL2` | SHA-256 |
 | --- | --- |

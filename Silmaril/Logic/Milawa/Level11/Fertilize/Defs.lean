@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
-public import Silmaril.Logic.Milawa.Level11.Bridges.Defs
 
 @[expose] public section
 
