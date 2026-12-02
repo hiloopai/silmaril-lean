@@ -1,0 +1,57 @@
+;;; Observe the actual logical key binder with supplied local values.
+(in-package "ACL2")
+
+(load (merge-pathnames "cache-lookup.lisp" *load-truename*))
+
+(defun c3-cache-key-actuals (term)
+  (cond ((atom term) nil)
+        ((eq (car term) 'quote) nil)
+        (t (append
+            (when (and (consp (car term)) (eq (caar term) 'lambda))
+              (loop for formal in (cadar term)
+                    for actual in (cdr term)
+                    when (and (eq formal 'x86isa::tlb-key)
+                              (consp actual) (eq (car actual) 'x86isa::tlb-key-fast))
+                    collect actual))
+            (mapcan #'c3-cache-key-actuals term)))))
+
+(defun c3-export-cache-key-binder (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (parent 'x86isa::ia32e-la-to-pa)
+         (body (c3-schema-body parent world))
+         (scope (formals 'x86isa::tlb-key-fast world))
+         (actuals (c3-cache-key-actuals body))
+         (key-body (first actuals))
+         (cache '((1 . 0) (65 . 3) (129 . 5) (3754 . 7) . :tlb))
+         (x86 (c3-cache-lookup-state cache))
+         (cases (append
+                 (loop for mode in '(:r :w :x :bad nil r 2 1/2)
+                       collect (list 17 (list 1 0 0 0 0 0 mode 0 0) x86 :miss))
+                 (list (list -1 '(0 1 0 1 0 1 :x 2 3) x86 :miss)
+                       (list 17 '(0 1 0 1 0 1 :x 3 3) x86 '(miss . :tail))
+                       (list 17 '(-1 :bit 1/2 1 nil (1 . :tail) :w -1 -1) :bad :miss)
+                       (list 17 '(1 0 0 0 0 0 :r 0 0) nil :miss)))))
+    (c3-logical-certificate source state)
+    (c3-logical-certificate (namestring (merge-pathnames "paging.lisp" source)) state)
+    (unless (= (length actuals) 1) (error "Expected one certified TLB key actual"))
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list (list (c3-schema-signature parent world) body)
+             (list scope key-body)
+             (loop for (linear args x86 miss) in cases collect
+                   (multiple-value-bind (errorp key)
+                       (ev-w key-body (pairlis$ scope args) world nil nil t nil nil)
+                     (when errorp (error "Logical key binder case failed: ~s" key))
+                     (multiple-value-bind (code-error code)
+                         (ev-w (nth 7 key-body) (pairlis$ scope args) world nil nil t nil nil)
+                       (when code-error (error "Logical key binder mode case failed: ~s" code))
+                       (let* ((cache (c3-cache-logical-body 'x86isa::tlb (list x86) world))
+                              (entry (cdr (c3-cache-logical-body 'hons-get (list key cache) world)))
+                              (result (if entry
+                                          (list nil (c3-schema-logical-call
+                                                     'logapp (list 12 linear entry) world) x86)
+                                        miss)))
+                         (list linear args x86 miss code key result))))))
+       out)
+      (terpri out))))
