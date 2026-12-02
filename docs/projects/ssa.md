@@ -2271,6 +2271,16 @@ The continuation cannot jump back to its own label.
     (`valid_iff_abortEquiv`, `Code.endpoint_valid_iff`) at every input
     context; `PureFreeExample` uses an `empty` input, which is not structural,
     where `k(())` and `let y = k(()) in k(y)` (a one-block CFG) are valid.
+    Ranked flat tables (`Bridge.Acyclic.Native.Typed.Flat`): a typed table
+    whose entry reaches only ranked rows (`entryCheck`; unreachable rows,
+    even cyclic ones, are not inspected) is written as the endpoint of its
+    reachable expansion (`entryEndpoint`). The compiled LetCase runs as the
+    original erased flat program at every raw primitive interpretation
+    (`entryEndpoint_tree`), and in the categorical class endpoint validity
+    is `AbortEquiv` of the compiled terms (`entryEndpoint_validAt_iff`); the
+    two domains are separate statements, and no reflection from erased runs
+    nor completeness for reachable cycles is claimed. `FlatExample` uses rows
+    with a nonzero entry label and an unreachable self-loop.
     `TypedExample` applies this to the `ANF.Shaped` programs written as
     ΛSSA (`retest` binds its request by a one-block CFG). The comparator
     needs only inhabited pure results (`PureInhabited`, implied by
