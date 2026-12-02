@@ -8,14 +8,6 @@ namespace Silmaril.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 
 open Iris Lifetime
 
-/-- Preserve an ordered context at its lexical paths in an instruction postcondition. -/
-def capturedOutput (T : Context) : ContextTemplate 1 :=
-  T.map fun (path, slot) => (.capture path, slot)
-
-/-- The existing retained context and optional result are a template instance. -/
-def InstructionOutput.toTemplate (output : InstructionOutput) : ContextTemplate 1 :=
-  capturedOutput output.retained ++ output.result.toList.map (fun slot => (.argument 0, slot))
-
 /-- Source declaration for one instruction component. Its code and fixed-shape
 context template are scoped over the declared lexical captures. -/
 structure InstructionDecl where
@@ -87,6 +79,14 @@ inductive InstructionClient (imports : InstructionImports) :
       (tail : InstructionClient imports ret returnL (x :: scope) (output.plug #v[.var x] ++ rest)
         next localCont L returnTy E) :
       InstructionClient imports ret returnL scope T (.letIn (.named x) rhs next) localCont L returnTy E
+  /-- Jump with the actual Boolean result of a source or imported instruction. -/
+  | letJumpSelect {ret returnL returnTy E L entryL localCont n scope T input rest output x rhs label}
+      {position : Fin n} {branches : Bool → ContextTemplate n} (paths : Vector Expr n)
+      (instruction : ClientInstruction imports scope L E input rhs output)
+      (fresh : x ∉ scope) (extract : ExtractInputs T input rest)
+      (jump : BoolResultJump scope L entryL E localCont output rest x label position branches paths) :
+      InstructionClient imports ret returnL scope T (.letIn (.named x) rhs (.app (.var label) paths.toList))
+        localCont L returnTy E
   /-- Named S-fn and F-let. The callee is checked afresh at each exact
   instantiation of its ordered signature, using the same import catalog. -/
   | letFunctionInstr {ret returnL scope T input rest name next localCont L returnTy E n}
@@ -170,6 +170,23 @@ inductive InstructionClient (imports : InstructionImports) :
       (tail : InstructionClient imports ret returnL (label :: scope) T next
         (⟨label, entryL, n, contract⟩ :: localCont) L returnTy E) :
       InstructionClient imports ret returnL scope T (.letCont (.named label) (params.toList.map Binder.named) cont next)
+        localCont L returnTy E
+
+  /-- A selected recursive continuation may link instructions in either arm. -/
+  | letContRecSelect {ret returnL returnTy E L entryL localCont n scope T label next}
+      (params : Vector String n) (position : Fin n) (branches : Bool → ContextTemplate n)
+      (arms : Bool → Expr)
+      (labelFresh : label ∉ scope) (distinct : params.toList.Nodup)
+      (paramFresh : ∀ p ∈ params.toList, p ∉ label :: scope)
+      (capturesBound : ∀ path ∈ (TargetContract.selectBool position branches).captures, PathBound scope path)
+      (continuation : ∀ b : Bool, InstructionClient imports ret returnL (label :: (params.toList ++ scope))
+        ((branches b).plug (params.map Expr.var)) (arms b)
+        (LocalTarget.selectBool label entryL position branches :: localCont) entryL returnTy E)
+      (tail : InstructionClient imports ret returnL (label :: scope) T next
+        (LocalTarget.selectBool label entryL position branches :: localCont) L returnTy E) :
+      InstructionClient imports ret returnL scope T
+        (.letCont (.named label) (params.toList.map Binder.named)
+          (.case (.var params[position.val]) [arms false, arms true]) next)
         localCont L returnTy E
 
   /-- Fork a closed worker with its transferred Send context and sequence the parent with the residual frame. -/

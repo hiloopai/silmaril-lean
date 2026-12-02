@@ -1077,6 +1077,27 @@ structure InstructionOutput where
 def InstructionOutput.bind (output : InstructionOutput) (x : String) : Context :=
   output.retained ++ output.result.toList.map (fun slot => (Expr.var x, slot))
 
+/-- Preserve an ordered context at its lexical paths in an instruction postcondition. -/
+def capturedOutput (T : Context) : ContextTemplate 1 :=
+  T.map fun (path, slot) => (.capture path, slot)
+
+/-- The existing retained context and optional result are a template instance. -/
+def InstructionOutput.toTemplate (output : InstructionOutput) : ContextTemplate 1 :=
+  capturedOutput output.retained ++ output.result.toList.map (fun slot => (.argument 0, slot))
+
+/-- The Boolean at the let-bound result refines which continuation input is
+required. Each arm checks inclusion at the target's entry lifetimes. -/
+structure BoolResultJump (scope : List String) (current entryL : LocalCtx) (E : ExternalCtx)
+    (targets : LocalTargets) (output : ContextTemplate 1) (rest : Context) (x label : String)
+    {n : Nat} (position : Fin n) (branches : Bool → ContextTemplate n) (paths : Vector Expr n) : Prop where
+  boolean : (TemplatePath.argument 0, Slot.value .boolean) ∈ output
+  resultPath : paths[position.val] = .var x
+  arguments : ∀ i : Fin n, JumpArgument (x :: scope) (output.plug #v[.var x] ++ rest) paths[i.val]
+  targetBound : label ∈ scope
+  target : LocalTarget.selectBool label entryL position branches ∈ targets
+  lifetimes : LocalLifetimeIncl current entryL
+  take : ∀ b : Bool, ContextIncl entryL E (output.plug #v[.var x] ++ rest) ((branches b).plug paths)
+
 /-- Syntax-only judgment for the frozen returning instructions. The input
 list is in operand order and every layout or access premise is syntactic. -/
 inductive PrimitiveInstruction (scope : List String) (L : LocalCtx) (E : ExternalCtx) :
@@ -1405,6 +1426,17 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       Body ret returnL scope T
         (.letCont (.named label) (params.toList.map Binder.named)
           (.case (.var params[position.val]) [arms false, arms true]) next)
+        localCont current returnTy external
+
+  /-- Bind a Boolean instruction result and pass that very value to a
+  selected target. Both input refinements are checked in source syntax. -/
+  | letJumpSelect {ret returnL returnTy external current entryL localCont n scope T input rest output x rhs label}
+      {position : Fin n} {branches : Bool → ContextTemplate n} (paths : Vector Expr n)
+      (instruction : PrimitiveInstruction scope current external input rhs output)
+      (fresh : x ∉ scope) (extract : ExtractInputs T input rest)
+      (jump : BoolResultJump scope current entryL external localCont output.toTemplate rest x label
+        position branches paths) :
+      Body ret returnL scope T (.letIn (.named x) rhs (.app (.var label) paths.toList))
         localCont current returnTy external
 
   /-- A selected jump reifies its Boolean tag as an actual literal operand
