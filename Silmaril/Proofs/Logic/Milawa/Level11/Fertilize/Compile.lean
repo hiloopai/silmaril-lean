@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.Logic.Milawa.Level11.Fertilize.Defs
-public import Silmaril.Logic.Milawa.Level1.Thms
+public import Silmaril.Proofs.Logic.Milawa.Level11.Fertilize.Replacement
+public import Silmaril.Logic.Milawa.Level11.Cleanup.Thms
 
 @[expose] public section
 
@@ -9,241 +9,192 @@ namespace Silmaril.Milawa.Level11.Fertilize.Proofs
 
 open Level1 (Appeal)
 
-def schema (f : Formula) : Appeal :=
-  .node .propositionalSchema (.por (.pnot f) f) [] .none
+local infix:60 " =ᶠ " => ArityFormula.eq
+local prefix:75 "¬ᶠ" => ArityFormula.neg
+local infixr:55 " ∨ᶠ " => ArityFormula.disj
 
-def expand (left : Formula) (proof : Appeal) : Appeal :=
-  .node .expansion (.por left proof.claim) [proof] .none
+variable {ctx : Context} {p : ArityFormula ctx}
 
-def cut (left right : Formula) (first second : Appeal) : Appeal :=
-  .node .cut (.por left right) [first, second] .none
+theorem obligations_iff : sourceObligationsOk ctx = true ↔ SourceObligations ctx := by
+  simp only [sourceObligationsOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
+  exact ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.axioms, h.theorems⟩⟩
 
-def commute (left right : Formula) (proof : Appeal) : Appeal :=
-  cut right left proof (schema left)
+theorem environment_of_ok (ok : builderOk ctx = true) : Environment ctx := by
+  simp only [builderOk, Bool.and_eq_true, obligations_iff] at ok
+  exact ⟨ok.1.1, ok.1.2, ok.2⟩
 
-def associate (a b c : Formula) (proof : Appeal) : Appeal :=
-  .node .associativity (.por (.por a b) c) [proof] .none
+/-- A changed term implies the old clause under the common disjunct. -/
+def literalImplication (env : Environment ctx) {x y : Term} (eq : TermEquality p x y)
+    (whole : ArityClause ctx) (mem : x ∈ whole.terms) :
+    Proof (¬ᶠ(lit eq.right) ∨ᶠ p ∨ᶠ whole.formula) :=
+  let rule := substituteIntoNotEqual env eq.right Bridge.n eq.left
+  let pivot := rotate (rotate rule)
+  let moved := Proof.cut (Proof.commute
+    (a := p) (b := eq.left =ᶠ eq.right) eq.checked) pivot
+  let disjoined := Proof.insertNegNeg (rotate moved)
+  unassociate (Proof.cut (rotate disjoined) (whole.memberImplies eq.left mem))
 
-def contract (f : Formula) (proof : Appeal) : Appeal :=
-  .node .contraction f [proof] .none
+structure ClauseTransport (target replacement : ArityTerm ctx)
+    (source whole : ArityClause ctx) where
+  changed : ArityClause ctx
+  exactTerms : changed.terms = source.terms.map (replaceTerm target.val replacement.val)
+  implication : Proof (¬ᶠchanged.formula ∨ᶠ ¬ᶠ(target =ᶠ replacement) ∨ᶠ whole.formula)
 
-def instantiateTheorem (f : Formula) (sigma : Substitution) : Appeal :=
-  .node .instantiation (f.substitute sigma) [.node .theorem f [] .none] (.substitution sigma)
+def clauseTransport (env : Environment ctx) (target replacement : ArityTerm ctx)
+    (whole source : ArityClause ctx) (sub : source.terms ⊆ whole.terms) :
+    ClauseTransport target replacement source whole :=
+  let mode := Mode.replace target replacement (Proof.schema (target =ᶠ replacement))
+  match source with
+  | .single term =>
+    let eq := rewriteTerm env mode term.val term.property
+    ⟨.single eq.right, rfl, literalImplication env eq whole (sub List.mem_cons_self)⟩
+  | .cons term tail =>
+    let eq := rewriteTerm env mode term.val term.property
+    let head := literalImplication env eq whole (sub List.mem_cons_self)
+    let rest := clauseTransport env target replacement whole tail
+      (fun _ h => sub (List.mem_cons_of_mem _ h))
+    ⟨.cons eq.right rest.changed, by simp [ArityClause.terms, rest.exactTerms, mode, TermEquality.right, Mode.right],
+      Proof.mergeImplications head rest.implication⟩
 
-def reflexivity (x : Term) : Appeal :=
-  instantiate x "X" (.node .axiom (Source.reflexivity (.var "X")) [] .none)
-
-/-- Rotate `a ∨ (b ∨ c)` to `c ∨ (a ∨ b)`. -/
-def rotate (a b c : Formula) (proof : Appeal) : Appeal :=
-  commute (.por a b) c (associate a b c proof)
-
-def unassociate (a b c : Formula) (proof : Appeal) : Appeal :=
-  rotate b c a (rotate c a b (commute (.por a b) c proof))
-
-def resolve (p a b : Formula) (pa implication : Appeal) : Appeal :=
-  cut p b (commute p a pa) implication
-
-/-- Use `p ∨ a` and `p ∨ (¬a ∨ b)` to prove `p ∨ b`. -/
-def underCut (p a b : Formula) (pa rule : Appeal) : Appeal :=
-  let pos := rotate b p a (expand b pa)
-  let neg := rotate b p (.pnot a) (rotate p (.pnot a) b rule)
-  let bp := Formula.por b p
-  commute b p (contract bp (cut bp bp pos neg))
-
-def modusPonens (a b : Formula) (proof implication : Appeal) : Appeal :=
-  contract b (cut b b (commute b a (expand b proof)) implication)
-
-def insertDoubleNeg (a b : Formula) (proof : Appeal) : Appeal :=
-  let aa := Formula.pnot (.pnot a)
-  commute b aa (cut b aa proof (commute aa (.pnot a) (schema (.pnot a))))
-
-def memberImplies (term : Term) : Clause → Option Appeal
-  | [] => none
-  | head :: tail => do
-    let a := literal term
-    let neg := a.pnot
-    if head = term then
-      match clauseFormula tail with
-      | none => return schema a
-      | some rest => return rotate a rest neg (rotate rest neg a (expand rest (schema a)))
-    else
-      let proof ← memberImplies term tail
-      let rest ← clauseFormula tail
-      return rotate (literal head) rest neg (expand (literal head) (commute neg rest proof))
-
-def mergeImplications (a b c : Formula) (fromA fromB : Appeal) : Appeal :=
-  let neg := Formula.pnot (.por a b)
-  let start := rotate neg a b (schema (.por a b))
-  let consumeB := cut (.por neg a) c start fromB
-  let consumeA := cut (.por c neg) c (rotate c neg a (commute (.por neg a) c consumeB)) fromA
-  let repeated := rotate c c neg (commute (.por c neg) c consumeA)
-  let rotated := rotate neg c c repeated
-  contract (.por neg c) (associate neg c (.por neg c) (expand neg rotated))
-
-def transitivityUnder (p : Formula) (x y z : Term) (xy yz : Appeal) : Appeal :=
-  let rule := instantiateTheorem (Source.equalityTrans (.var "X") (.var "Y") (.var "Z"))
-    [("X", x), ("Y", y), ("Z", z)]
-  let yzEq := Formula.pequal y z
-  let xzEq := Formula.pequal x z
-  underCut p yzEq xzEq yz (underCut p (.pequal x y) (.por (.pnot yzEq) xzEq) xy (expand p rule))
-
-def symmetryRule (x y : Term) : Appeal :=
-  instantiateTheorem (Source.equalityComm (.var "X") (.var "Y")) [("X", x), ("Y", y)]
-
-structure Rewrite where
-  before : Term
-  after : Term
-  proof : Appeal
-
-def Rewrite.equation (rewrite : Rewrite) : Formula := .pequal rewrite.before rewrite.after
-
-inductive RewriteMode where
-  | subterm (target replacement : Term)
-  | substitution (bindings : List (String × Rewrite))
-
-def RewriteMode.lookup (mode : RewriteMode) (term : Term) : Option Rewrite :=
-  match mode with
-  | .subterm target replacement =>
-    if term = target then some ⟨target, replacement, schema (.pequal target replacement)⟩ else none
-  | .substitution bindings =>
-    match term with
-    | .var name => bindings.lookup name
-    | _ => none
-
-def argumentImplication (args : List Rewrite) (result : Formula) : Formula :=
-  args.foldr (fun row rest => .por (.pnot row.equation) rest) result
-
-def dischargeArgs (p result : Formula) : List Rewrite → Appeal → Appeal
-  | [], proof => proof
-  | arg :: args, proof => dischargeArgs p result args
-      (underCut p arg.equation (argumentImplication args result) arg.proof proof)
-
-mutual
-  /-- Lift equalities through the source replacement traversal. In a lambda
-  body the substitutions on each side come from its paired actuals. -/
-  def rewriteTerm (p : Formula) (mode : RewriteMode) (term : Term) : Rewrite :=
-    if let some hit := mode.lookup term then hit else
-      match term with
-      | .var _ | .quote _ => ⟨term, term, expand p (reflexivity term)⟩
-      | .call name args =>
-        let pairs := rewriteArgs p mode args
-        let left := Term.call name (Arguments.ofList (pairs.map Rewrite.before))
-        let right := Term.call name (Arguments.ofList (pairs.map Rewrite.after))
-        let result := Formula.pequal left right
-        let rule := Appeal.node .functionalEquality (argumentImplication pairs result) [] .none
-        ⟨left, right, dischargeArgs p result pairs (expand p rule)⟩
-      | .lambda formals body actuals =>
-        let pairs := rewriteArgs p mode actuals
-        let left := Term.lambda formals body (Arguments.ofList (pairs.map Rewrite.before))
-        let right := Term.lambda formals body (Arguments.ofList (pairs.map Rewrite.after))
-        let rewritten := rewriteTerm p (.substitution (formals.zip pairs)) body
-        let leftBeta := Appeal.node .betaReduction (.pequal left rewritten.before) [] .none
-        let rightBeta := Appeal.node .betaReduction (.pequal right rewritten.after) [] .none
-        let backwards := modusPonens (.pequal right rewritten.after) (.pequal rewritten.after right)
-          rightBeta (symmetryRule right rewritten.after)
-        let first := transitivityUnder p left rewritten.before rewritten.after
-          (expand p leftBeta) rewritten.proof
-        ⟨left, right, transitivityUnder p left rewritten.after right first (expand p backwards)⟩
-
-  def rewriteArgs (p : Formula) (mode : RewriteMode) : Arguments → List Rewrite
-    | .nil => []
-    | .cons head tail => rewriteTerm p mode head :: rewriteArgs p mode tail
-end
-
-/-- From a term equality under `p`, make an implication from the new literal
-to the old clause under the same disjunct. -/
-def literalImplication (p goal : Formula) (original : Clause) (row : Rewrite) : Option Appeal := do
-  let member ← memberImplies row.before original
-  let old := literal row.before
-  let newNil := Formula.pequal row.after (.quote .nil)
-  let newNeg := Formula.pnot (literal row.after)
-  let rule := instantiateTheorem (Source.substituteIntoNotEqual (.var "X") (.var "Y") (.var "Z"))
-    [("X", row.after), ("Y", .quote .nil), ("Z", row.before)]
-  let notEq := row.equation.pnot
-  let pivotLeft := rotate old newNil notEq (rotate newNil notEq old rule)
-  let moved := resolve p row.equation (.por old newNil) row.proof pivotLeft
-  let disjoined := insertDoubleNeg newNil (.por p old) (rotate p old newNil moved)
-  return unassociate newNeg p goal (cut (.por newNeg p) goal (rotate newNeg p old disjoined) member)
-
-def clauseImplication (p goal : Formula) (original : Clause) :
-    List Rewrite → Option Appeal
-  | [] => none
-  | [row] => literalImplication p goal original row
-  | row :: next :: tail => do
-    let head ← literalImplication p goal original row
-    let rest ← clauseImplication p goal original (next :: tail)
-    let restClaim := Level1.disjoin (literal next.after) (tail.map (literal ∘ Rewrite.after))
-    return mergeImplications (literal row.after) restClaim (.por p goal) head rest
-
-def selectHypothesis (a b : Term) (original : Clause) (goal : Formula) : Option Appeal := do
-  let forward := original.contains (negativeEquality a b)
-  let (lhs, rhs) := if forward then (a, b) else (b, a)
-  let hyp := negativeEquality lhs rhs
-  let rule := instantiateTheorem (Source.hypothesis (.var "X") (.var "Y"))
-    [("X", lhs), ("Y", rhs)]
-  let member ← memberImplies hyp original
-  let direction := Formula.pequal lhs rhs
-  let selected := cut direction goal rule member
-  if forward then return selected
+def sourceHypothesis (env : Environment ctx) (target replacement : ArityTerm ctx)
+    (original : ArityClause ctx)
+    (member : negativeEquality target.val replacement.val ∈ original.terms ∨
+      negativeEquality replacement.val target.val ∈ original.terms) :
+    Proof ((target =ᶠ replacement) ∨ᶠ original.formula) :=
+  if forward : negativeEquality target.val replacement.val ∈ original.terms then
+    Proof.cut (hypothesis env target replacement)
+      (original.memberImplies (notEqualTerm env target replacement) forward)
   else
-    let desired := Formula.pequal a b
-    return commute goal desired (resolve goal direction desired
-      (commute direction goal selected) (symmetryRule lhs rhs))
+    let selected := Proof.cut (hypothesis env replacement target)
+      (original.memberImplies (notEqualTerm env replacement target)
+        (member.resolve_left forward))
+    Proof.commute (Proof.cut selected (equalityComm env replacement target))
 
-def buildFirst (extras : Extras) (original : Clause) (child : Appeal) : Option Appeal := do
-  let goal ← clauseFormula original
-  let equality := Formula.pequal extras.target extras.replacement
-  let p := equality.pnot
-  let rows := original.map (rewriteTerm p (.subterm extras.target extras.replacement))
-  let transport ← clauseImplication p goal original rows
-  let conditional := modusPonens child.claim (.por p goal) child transport
-  let conclusion ← selectHypothesis extras.target extras.replacement original goal
-  return contract goal (cut goal goal conclusion conditional)
+structure Compiled (ctx : Context) (old : Goals) (children : List Appeal) where
+  previous : GoalVector ctx old
+  exactOutput : ∃ head, previous.proofs = head :: children.drop 1
+
+theorem cons_formulas {first : Clause} {rest : Goals} {f : Formula}
+    (claim : clauseFormula first = some f) :
+    goalFormulas (first :: rest) = (goalFormulas rest).map (f :: ·) := by
+  unfold goalFormulas
+  rw [List.mapM_cons, claim]
+  cases List.mapM clauseFormula rest <;> rfl
+
+theorem shape_first {extras : Extras} {first : Clause} {rest current : Goals}
+    (shape : shapeOk extras (first :: rest) current = true) :
+    (negativeEquality extras.target extras.replacement ∈ first ∨
+       negativeEquality extras.replacement extras.target ∈ first) ∧
+    current = first.map (replaceTerm extras.target extras.replacement) :: rest := by
+  simp only [shapeOk, Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq] at shape
+  exact ⟨shape.1.2, shape.2⟩
+
+def compileValid (env : Environment ctx) (extras : Extras) (old current : Goals)
+    (children : List Appeal) (source : sourceStepOk ctx extras old current = true)
+    (ordered : goalFormulas current = some (children.map Appeal.claim))
+    (checked : Appeal.checkForest ctx children = true) : Compiled ctx old children := by
+  have checks := Bool.and_eq_true_iff.mp source
+  have oldOk := (Bool.and_eq_true_iff.mp checks.1).2
+  have ⟨shape, arities⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checks.1).1
+  have ⟨targetOk, replacementOk⟩ := Bool.and_eq_true_iff.mp arities
+  let target : ArityTerm ctx := ⟨extras.target, targetOk⟩
+  let replacement : ArityTerm ctx := ⟨extras.replacement, replacementOk⟩
+  cases old with
+  | nil => cases shape
+  | cons first rest =>
+    obtain ⟨member, currentEq⟩ := shape_first shape
+    cases first with
+    | nil => simp at member
+    | cons head tail =>
+      have termsOk : (head :: tail).all (termAt ctx) = true := by
+        simpa [goalsOk] using (Bool.and_eq_true_iff.mp oldOk).1
+      let original := ArityClause.ofTerms head tail termsOk
+      have origEq : original.terms = head :: tail := ArityClause.ofTerms_eq head tail termsOk
+      let forward := clauseTransport env target replacement original original (fun _ h => h)
+      have changed : forward.changed.terms = (head :: tail).map
+          (replaceTerm extras.target extras.replacement) := by
+        rw [forward.exactTerms, origEq]
+      have oldClaim : clauseFormula (head :: tail) = some original.formula.val :=
+        origEq ▸ original.formula_eq
+      rw [currentEq, ← changed, cons_formulas forward.changed.formula_eq] at ordered
+      cases children with
+      | nil =>
+        cases h : goalFormulas rest <;> simp [h] at ordered
+      | cons firstChild remaining =>
+        have ⟨headClaim, remainingClaims⟩ :
+            firstChild.claim = forward.changed.formula.val ∧
+              goalFormulas rest = some (remaining.map Appeal.claim) := by
+          cases h : goalFormulas rest with
+          | none => simp [h] at ordered
+          | some fs =>
+            have claims := List.cons.inj (Option.some.inj (show
+              some (forward.changed.formula.val :: fs) =
+                some (firstChild.claim :: remaining.map Appeal.claim) by simpa only [h, Option.map_some,
+                  List.map_cons] using ordered))
+            exact ⟨claims.1.symm, congrArg some claims.2⟩
+        have checks := Bool.and_eq_true_iff.mp checked
+        let firstProof : Proof forward.changed.formula := ⟨firstChild, headClaim, checks.1⟩
+        let conditional := Proof.mp firstProof forward.implication
+        let positive := sourceHypothesis env target replacement original (by simpa [origEq] using member)
+        let result := Proof.contract (Proof.cut positive conditional)
+        let tailProofs : GoalVector ctx rest := ⟨remaining, beq_iff_eq.mpr remainingClaims, checks.2⟩
+        exact ⟨tailProofs.push oldClaim result, result.appeal, rfl⟩
+
+def compileStepWith (ctx : Context) (env : Environment ctx) (extras : Extras)
+    (old current : Goals) (children : List Appeal) : Option (List Appeal) :=
+  if ok : sourceStepOk ctx extras old current && matchesGoals current children &&
+      Appeal.checkForest ctx children then
+    let checks := Bool.and_eq_true_iff.mp ok
+    let guards := Bool.and_eq_true_iff.mp checks.1
+    some (compileValid env extras old current children guards.1 (beq_iff_eq.mp guards.2)
+      checks.2).previous.proofs
+  else none
 
 def compileStep (ctx : Context) (extras : Extras) (old current : Goals)
     (children : List Appeal) : Option (List Appeal) :=
-  match old, children with
-  | original :: rest, child :: tail =>
-    if sourceStepOk ctx extras (original :: rest) current && builderOk ctx &&
-        (goalFormulas current == some ((child :: tail).map Appeal.claim)) &&
-        Appeal.checkForest ctx (child :: tail) then
-      match buildFirst extras original child with
-      | none => none
-      | some first =>
-        let prior := first :: tail
-        if goalFormulas (original :: rest) == some (prior.map Appeal.claim) &&
-            Appeal.checkForest ctx prior then some prior
-        else none
-    else none
-  | _, _ => none
+  if ok : builderOk ctx then compileStepWith ctx (environment_of_ok ok) extras old current children
+  else none
 
-variable {ctx : Context} {extras : Extras} {old current : Goals} {children prior : List Appeal}
+variable {extras : Extras} {old current : Goals} {children prior : List Appeal}
+  {env : Environment ctx}
+
+theorem compileStepWith_complete (env : Environment ctx)
+    (source : sourceStepOk ctx extras old current = true)
+    (ordered : goalFormulas current = some (children.map Appeal.claim))
+    (checked : Appeal.checkForest ctx children = true) :
+    ∃ prior, compileStepWith ctx env extras old current children = some prior := by
+  have matched : matchesGoals current children = true := beq_iff_eq.mpr ordered
+  have ok := Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨source, matched⟩, checked⟩
+  unfold compileStepWith
+  rw [dite_eq_left ok]
+  exact ⟨_, rfl⟩
+
+theorem compileStepWith_checked
+    (compiled : compileStepWith ctx env extras old current children = some prior) :
+    sourceStepOk ctx extras old current = true ∧ goalFormulas old = some (prior.map Appeal.claim) ∧
+      Appeal.checkForest ctx prior = true ∧ (∃ first, prior = first :: children.drop 1) := by
+  unfold compileStepWith at compiled
+  split at compiled
+  next ok =>
+    have checks := Bool.and_eq_true_iff.mp ok
+    have guards := Bool.and_eq_true_iff.mp checks.1
+    let result := compileValid env extras old current children guards.1 (beq_iff_eq.mp guards.2) checks.2
+    have output : result.previous.proofs = prior := Option.some.inj compiled
+    rw [← output]
+    exact ⟨guards.1, beq_iff_eq.mp result.previous.matchesGoals_eq,
+      result.previous.checked, result.exactOutput⟩
+  next => cases compiled
 
 theorem compileStep_checked (compiled : compileStep ctx extras old current children = some prior) :
     sourceStepOk ctx extras old current = true ∧ builderOk ctx = true ∧
       goalFormulas old = some (prior.map Appeal.claim) ∧ Appeal.checkForest ctx prior = true ∧
       ∃ first, prior = first :: children.drop 1 := by
-  cases old with
-  | nil => cases compiled
-  | cons original rest =>
-    cases children with
-    | nil => cases compiled
-    | cons child tail =>
-      simp only [compileStep] at compiled
-      split at compiled
-      next valid =>
-        simp only [Bool.and_eq_true] at valid
-        cases first : buildFirst extras original child with
-        | none => simp [first] at compiled
-        | some proof =>
-          simp only [first] at compiled
-          split at compiled
-          next checks =>
-            obtain rfl := Option.some.inj compiled
-            obtain ⟨ordered, checked⟩ := Bool.and_eq_true_iff.mp checks
-            exact ⟨valid.1.1.1, valid.1.1.2, beq_iff_eq.mp ordered, checked, proof, rfl⟩
-          next => cases compiled
-      next => cases compiled
+  unfold compileStep at compiled
+  split at compiled
+  next builder =>
+    obtain ⟨source, goals, checked, tail⟩ := compileStepWith_checked compiled
+    exact ⟨source, builder, goals, checked, tail⟩
+  next => cases compiled
 
 theorem compileStep_derives (compiled : compileStep ctx extras old current children = some prior)
     {goal : Formula} (member : goal ∈ prior.map Appeal.claim) : Level1.Derives ctx goal := by
