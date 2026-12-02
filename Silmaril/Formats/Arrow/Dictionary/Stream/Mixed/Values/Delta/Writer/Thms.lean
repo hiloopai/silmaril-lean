@@ -16,6 +16,24 @@ theorem Internal.batch_slots {ordinal column : Nat} {bindings : List Values.Writ
     batch.map original = columns.map supplied :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.batch_slots success
 
+theorem Internal.prepare_order {limits : Values.Delta.Limits} {input : Input}
+    {ordered : List (Int × Silmaril.Formats.Arrow.Writer.ColumnValues)} {cursor : Cursor input.fields}
+    (prepared : prepare limits input = .ok (ordered, cursor)) :
+    Many.Writer.Internal.orderBases input.baseOrder input.bases = some ordered :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.prepare_order prepared
+
+theorem Internal.follows {limits : Many.Limits} {fields : List MixedValueField}
+    {cursor : Cursor fields} {steps : List Step} {checked : List (Event × FramePlan)}
+    (success : checkSteps limits cursor steps = .ok checked) : Follows steps (checked.map Prod.fst) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.follows success
+
+theorem Internal.steps_prefix {limits : Many.Limits} {fields : List MixedValueField}
+    {cursor : Cursor fields} {steps suffix : List Step} {earlier later : List (Event × FramePlan)}
+    (short : checkSteps limits cursor steps = .ok earlier)
+    (long : checkSteps limits cursor (steps ++ suffix) = .ok later) :
+    ∃ extra, later = earlier ++ extra :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.steps_prefix short long
+
 /-- The public reader recovers the schema, ordered typed bases, exact updates
 and original record slots, with each typed batch witnessed at its frame. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

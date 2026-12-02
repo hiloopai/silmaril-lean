@@ -61,10 +61,13 @@ def selectBuffer (policy : Policy) (bytes : KBytes) : BodyCompression.Zstd.Write
 def metadataSize (plan : FramePlan) (nodes buffers : Nat) : Nat :=
   zstdBatchSize nodes buffers + match plan with | .base .. => 40 | .record .. => 0
 
-def metadata (plan : FramePlan) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+def metadataFor (delta : Bool) (plan : FramePlan) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
   match plan with
-  | .base id _ => dictionaryMetadataWith id false (zstdBatchPayload batch) bodyLength
+  | .base id _ => dictionaryMetadataWith id delta (zstdBatchPayload batch) bodyLength
   | .record _ => zstdBatchBytes batch bodyLength
+
+def metadata (plan : FramePlan) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+  metadataFor false plan batch bodyLength
 
 def logicalLimits (limits : Limits) : Values.Limits :=
   Compressed.Writer.logicalLimits limits.typed limits.body.expandedBytes
@@ -88,8 +91,8 @@ def debit (ordinal : Nat) (resource : Resource) (charged available : Nat) : Exce
 logical sizes before packing, then exact physical and codec charges before
 emitting the encoded body. Indexed reads reserve two body scans and
 streams reserve one. Single RLE blocks have zero history and entropy charges. -/
-def encodeFrameWith (scans : Nat) (limits : BodyCompression.Limits) (ipc : Arrow.Limits) (policy : Policy)
-    (before : Remaining) (ordinal : Nat) (plan : FramePlan) :
+def encodeFrameUsing (scans : Nat) (limits : BodyCompression.Limits) (ipc : Arrow.Limits) (policy : Policy)
+    (before : Remaining) (ordinal : Nat) (delta : Bool) (plan : FramePlan) :
     Except Error (FileWriter.RecordFrame × Remaining) := do
   let (rows, nodes, sizes) := plan.layout
   let count := sizes.length
@@ -113,20 +116,26 @@ def encodeFrameWith (scans : Nat) (limits : BodyCompression.Limits) (ipc : Arrow
   let used : Budget := ⟨rows, cells, expanded, charge.compressed, charge.blocks, 0, 0⟩
   let body ← (BodyCompression.Zstd.Writer.emit bodyLimits inputs).mapError (.buffer ordinal)
   let batch := ⟨rows, nodes, body.descriptors⟩
-  let bytes := metadata plan batch body.bytes.len
+  let bytes := metadataFor delta plan batch body.bytes.len
   if bytes.len ≠ size || body.bytes.len ≠ charge.physical then throw .readbackMismatch
   let decoded ← (readZstdBatchMessage ipc bytes).mapError (.metadata ordinal)
-  if decoded ≠ ⟨plan.kind, batch, body.bytes.len⟩ then throw .readbackMismatch
+  let kind := match plan with | .base id _ => BatchKind.dictionary id delta | .record _ => .record
+  if decoded ≠ ⟨kind, batch, body.bytes.len⟩ then throw .readbackMismatch
   return (⟨frame bytes body.bytes, 8 + size, body.bytes.len⟩,
     ⟨wire, work, physical, before.codec.subtract used⟩)
+
+def encodeFrameWith (scans : Nat) (limits : BodyCompression.Limits) (ipc : Arrow.Limits) (policy : Policy)
+    (before : Remaining) (ordinal : Nat) (plan : FramePlan) :
+    Except Error (FileWriter.RecordFrame × Remaining) :=
+  encodeFrameUsing scans limits ipc policy before ordinal false plan
 
 def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy)
     (before : Remaining) (ordinal : Nat) (plan : FramePlan) :
     Except Error (FileWriter.RecordFrame × Remaining) :=
   encodeFrameWith 1 limits.body ipc policy before ordinal plan
 
-def assemble (limits : Limits) (policy : Policy) (fields : List MixedValueField)
-    (bases : List (Int × ColumnValues)) (plans : List RecordPlan) (work : Nat) : Except Error KBytes := do
+def assembleFrames (limits : Limits) (policy : Policy) (fields : List MixedValueField)
+    (plans : List (Bool × FramePlan)) (work : Nat) : Except Error KBytes := do
   let ipc := (Many.Internal.forWidth limits.typed fields.length).ipc
   let size := schemaSize fields
   (checkMetadataSize ipc size).mapError fun cause => .typed (.shape (.shape (.encoding cause)))
@@ -134,15 +143,19 @@ def assemble (limits : Limits) (policy : Policy) (fields : List MixedValueField)
   let wire ← debit 0 .wireBytes (8 + size + 8) limits.typed.stream.wireBytes
   let mut remaining : Remaining := ⟨wire, work, limits.physicalBytes, Budget.ofLimits limits.body⟩
   let mut frames := []
-  for (plan, ordinal) in ((bases.map (fun (id, values) => FramePlan.base id values)) ++
-      plans.map FramePlan.record).zipIdx do
-    let (encoded, next) ← encodeFrame limits ipc policy remaining ordinal plan
+  for ((delta, plan), ordinal) in plans.zipIdx do
+    let (encoded, next) ← encodeFrameUsing 1 limits.body ipc policy remaining ordinal delta plan
     frames := encoded :: frames
     remaining := next
   let first :: rest := frames.reverse | throw (.typed (.shape .schemaKinds))
   let schema := schemaFrame fields
   if schema.len ≠ 8 + size then throw .readbackMismatch
   return assembleStream schema first rest
+
+def assemble (limits : Limits) (policy : Policy) (fields : List MixedValueField)
+    (bases : List (Int × ColumnValues)) (plans : List RecordPlan) (work : Nat) : Except Error KBytes :=
+  assembleFrames limits policy fields
+    ((bases.map fun (id, values) => (false, .base id values)) ++ plans.map fun plan => (false, .record plan)) work
 
 def Readback (limits : Limits) (input : Values.Writer.Input) (wire : KBytes) : Prop :=
   ∃ (bases : List (Int × ColumnValues)) (batches : List Batch),
