@@ -97,24 +97,29 @@ private def obviousWitness (term : Term) : Appeal :=
     notNilFromT none term (transitivePequal none term reduced truthTerm unfolded evaluated)
   | _ => notNilFromT none term (node .baseEval (.pequal term truthTerm))
 
-private def negativeHypothesisWitness : List Term → Option Appeal
-  | [] => none
-  | first :: rest =>
-    if negativeNil first then
-      let proof := obviousWitness first
-      match clause rest with
-      | none => some proof
-      | some suffix => some (expandRight suffix proof)
-    else (negativeHypothesisWitness rest).map (expand (literal first))
+/-- Compile the recursive contradiction and retain its exact hypbox recipe. -/
+def ccstepRefutation (box : Hypbox) (trace : EqTrace.Tree) :
+    Option ((goal : Formula) × EqTrace.Recipe goal) := do
+  let related ← EqTrace.compileTree box trace
+  EqTrace.refuteRelation box trace.ends related
 
-private def contradictionWitness (box : Hypbox) : Option Appeal :=
-  match negativeHypothesisWitness box.left with
-  | some left =>
-    some (match clause box.right with
-      | none => left
-      | some right => expandRight right left)
-  | none =>
-    (negativeHypothesisWitness box.right).map (addHypbox (clause box.left))
+/-- The rule inputs of the selected refutation. The CCStep expansion uses
+the original term whose arity was checked by the source guard. -/
+def CcStepContradictionFacts (ctx : Context) (box : Hypbox) (trace : EqTrace.Tree) : Prop :=
+  ∀ {goal : Formula} (recipe : EqTrace.Recipe goal),
+    ccstepRefutation box trace = some ⟨goal, recipe⟩ → recipe.inputsOk ctx = true
+
+def expandContradiction (term : Term) (box : Hypbox) (hypbox : Appeal) : Appeal :=
+  let lit := literal term
+  let expanded := expand lit hypbox
+  match clause box.left, clause box.right with
+  | some left, some right => assoc lit left right expanded
+  | _, _ => expanded
+
+def contradictionWitness (term : Term) (box : Hypbox) (trace : EqTrace.Tree) :
+    Option Appeal := do
+  let ⟨_, recipe⟩ ← ccstepRefutation box trace
+  return expandContradiction term box recipe.appeal
 
 private def deriveOriginal (step : CcStep) (proof : Appeal) : Appeal :=
   let lit := literal step.term
@@ -132,12 +137,7 @@ private def regroupResidual (box : Hypbox) (rhs : Formula) (proof : Appeal) : Ap
 private def ccstepWitness (step : CcStep) (residual : Option Appeal)
     (forced : List Appeal) : Option Appeal := do
   match step.evidence with
-  | .contradiction _ =>
-    let hypbox ← contradictionWitness step.box
-    let expanded := expand (literal step.term) hypbox
-    return match clause step.box.left, clause step.box.right with
-      | some left, some right => assoc (literal step.term) left right expanded
-      | _, _ => expanded
+  | .contradiction trace => contradictionWitness step.term step.box trace
   | .rewrite trace =>
     let common := step.box.formula
     let rhs := literal trace.header.rhs

@@ -25,7 +25,8 @@ private def ctx : Context :=
     theorems := [iffTWhenNotNil, iffTWhenNil, transitivityOfIff, notTOrNotNil, iffFromPequal,
       reflexivityOfIff, relationReflexivity false, transitivityOfPequal, pequalCommutativity,
       notCongruence, notWhenNil, notWhenNotNil, ifSpecialcaseSchema false false,
-      ifSpecialcaseSchema false true, ifSpecialcaseSchema true false, ifSpecialcaseSchema true true] }
+      ifSpecialcaseSchema false true, ifSpecialcaseSchema true false, ifSpecialcaseSchema true true,
+      iffNilTruthContradiction] }
 
 private def leaf (claim : Formula) : Level1.Appeal :=
   .node .theorem claim [] .none
@@ -64,8 +65,8 @@ example : closesByBeta ifNil ⟨[r], [s]⟩ = true := by decide
 example : closesByBeta (binary "EQUAL" nilTerm nilTerm) ⟨[], []⟩ = true := by decide
 example : closesByBeta (binary "IFF" nilTerm nilTerm) ⟨[], []⟩ = true := by decide
 
-private def contradiction : Eqtrace :=
-  { method := "NEGATIVE-IFF", lhs := nilTerm, rhs := truthTerm, iffp := true }
+private def contradiction : EqTrace.Tree :=
+  .node .negativeIff ⟨nilTerm, truthTerm, true⟩ []
 
 private def closesByContradiction (box : Hypbox) : Bool :=
   let step := CcStep.mk q box (.contradiction contradiction)
@@ -397,7 +398,9 @@ example : forceTrace.compile [forcedAxiom, leaf forceTrace.formula] = some force
 #print axioms Silmaril.Milawa.Level8.Inference.quote_non_nil
 #print axioms Silmaril.Milawa.Level8.Inference.beta_reduction
 #print axioms Silmaril.Milawa.Level8.Inference.checked_axiomInstance
-#print axioms negative_iff_guard_iff
+#print axioms ccstep_contradiction_guard_iff
+#print axioms ccstep_contradiction_witness
+#print axioms ccstep_contradiction_lower
 #print axioms compatibleFrom_iff
 #print axioms ccsteps_guard_iff
 #print axioms compile_trace_guard_iff

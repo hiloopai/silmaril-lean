@@ -80,13 +80,46 @@ lists. Raw ACL2 cons layout, dotted list tails, package identity and ACL2
 objects outside the Level 1 natural/symbol/cons domain are outside this
 interface. `termCompare` ports the ordering on that domain. Equivalence to a
 raw ACL2 decoder is outside the proved contract. The typed subtrees contain
-no extras field, matching the source EqTrace structure. Wiring into
-`ASSUMPTIONS`, CCSteps and the cumulative dispatcher belongs to the main
-Level 8 integration. [#7023][level8]
+no extras field, matching the source EqTrace structure.
 
-The targeted check is
-`lake build --wfail +Silmaril.Logic.Milawa.Level8.EqTrace.Tests`. The
-fixture uses kernel `decide` and audits the public theorems.
+## Typed dispatcher integration
+
+The wiring is staged on the [#7023][level8] tree at
+`9572aa05b17920772258084b4b809f1dfbf4367b`. The shared hypbox definitions
+move to `Level8.Hypbox.Defs` so both the trace and EqTrace validators use
+the same formulas without an import cycle.
+
+- The ASSUMPTIONS constructor carries its EqTrace in extras and has zero
+  trace children. The EqTrace must have the same mode, reversed endpoints,
+  and validate against the trace's ordered hypbox. The compiler reverses the
+  proved relation under that box. `AssumptionsFacts` records the exact inputs
+  to the EqTrace recipe and the final reversal. This case adds no forced
+  proof, so surrounding trace children keep their source order and
+  last-occurrence deduplication. `Trace.compile_accepted` and
+  `compile_trace_lower` cover the case. [Source recognizer][assumptions] ·
+  [Source compiler][assumptions-bldr]
+- A contradiction CCStep validates the recursive EqTrace and its contradiction
+  arm. The witness proves the ordered hypbox and then expands by the
+  original term. When both lists are nonempty, associativity restores
+  `(literal term ∨ left) ∨ right`. `ccstep_contradiction_witness` proves
+  acceptance of this witness from the source guard and
+  `CcStepContradictionFacts`. `ccstep_contradiction_lower` gives the same
+  result through the singleton `RW.CCSTEP-LIST-BLDR` path. Its source guard
+  fixes the exact conclusion and requires an empty child list. [Source CCStep
+  recognizer][ccstep] · [Source expansion and grouping][ccstep-bldr]
+
+General CCStep-list sufficiency still needs the checked literal-substitution
+and residual regrouping proofs for ordinary rewrites, the obvious-term
+wrapper proof, and the ordered fold theorem that closes a list using the
+residual and forced children. The typed checker verifies the final Level 1
+candidate for mixed lists. The raw public wrapper's definition/axiom
+memberships, arity and trace environment checks, and full source obligation
+closure belong to the cumulative Level 8 adapter. [Source public guard][ccstep-check]
+
+The warn-strict fixtures are `Level8.EqTrace.Tests`,
+`Level8.EqTrace.AssumptionsTests`, `Level8.EqTrace.CcStepTests`,
+`Level8.Tests`, and `Level1.Tests` under `Silmaril.Logic.Milawa`. They use
+kernel `decide` and audit the public theorems.
 
 [level1]: https://github.com/hiloopai/silmaril-lean/pull/7005
 [level8]: https://github.com/hiloopai/silmaril-lean/pull/7023
@@ -102,3 +135,8 @@ fixture uses kernel `decide` and audits the public theorems.
 [refute]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/contradiction-bldr.lisp#L212-L255
 [order]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/term-order.lisp#L718-L741
 [object-order]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/total-order.lisp#L40-L91
+[assumptions]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-recognizers.lisp#L228-L249
+[assumptions-bldr]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-compilers.lisp#L429-L444
+[ccstep]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L111-L132
+[ccstep-bldr]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L757-L785
+[ccstep-check]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccstep-check.lisp#L79-L106
