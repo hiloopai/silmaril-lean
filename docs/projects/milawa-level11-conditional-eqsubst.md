@@ -11,7 +11,7 @@ guards and checked backward compilers for `CONDITIONAL-EQSUBST` and
 The decoded extras are the hypothesis term `h`, left-hand term `a` and
 right-hand term `b`. Let `C = [NOT(h), EQUAL(a,b)]` and let `R(G)`
 replace `a` by `b` throughout the clause `G`. Replacement selects a whole
-term match before its children, keeps installed copies of `b) as given,
+term match before its children, keeps installed copies of `b` as given,
 and traverses lambda actuals with the body in its own scope. The local
 guard checks all three terms, their context arities, the surrounding goal
 shape and arities, and exact equality of the source's ordered goal vector.
@@ -60,6 +60,17 @@ appeals suffice. `compileStepWith_derives` gives same-context
 `Level1.Derives` for every returned conclusion.
 [Correctness lemma and builder][lemma] · [EQUAL rules][equal] ·
 [NOT rule][not] · [Clause transport][update] · [Shared congruence](milawa-level11-fertilize.md)
+
+## Skeleton dispatch
+
+`Tactic.conditionalEqsubst` represents the two exported tags with their
+`Variant`. The history compiler uses the conditional substitution
+environment from `Wrapper.environment`. The exact inherited table
+memberships and fixed arities are the projection of `Wrapper.staticOk_iff`.
+`Wrapper.conditionalEqsubst_complete` certifies the dispatcher for both
+tags, including `SourceSelection` and the untouched tail in the
+first-clause case. The wrapper fixture runs both tags in one history.
+[Pending local cases](milawa-level11.md#pending-local-cases)
 
 ## Verification
 

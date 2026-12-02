@@ -11,15 +11,18 @@ variable {ctx : Context} {worlds : List World} {input : Wrapper.Input} {proof : 
 
 theorem staticOk_iff : staticOk ctx worlds = true ↔ StaticFacts ctx worlds := by
   simp only [staticOk, aritiesOk, definitionsOk, Bool.and_eq_true, List.all_eq_true,
-    List.contains_iff_mem, Induct.sourceObligations_iff, Fertilize.sourceObligations_iff, and_assoc]
-  exact ⟨fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2⟩,
-    fun h => ⟨h.arities, h.definitions, h.worldsOk, h.induct, h.fertilize⟩⟩
+    List.contains_iff_mem, Induct.sourceObligations_iff, Fertilize.sourceObligations_iff,
+    ConditionalEqsubst.sourceObligations_iff, and_assoc]
+  exact ⟨fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩,
+    fun h => ⟨h.arities, h.definitions, h.worldsOk, h.induct, h.fertilize, h.conditionalEqsubst⟩⟩
 
 def environment (ok : staticOk ctx worlds = true) : CompilerEnvironment ctx :=
   let facts := staticOk_iff.mp ok
   have equal := facts.arities ("EQUAL", 2) (by simp [fixedArities])
+  have notArity := facts.arities ("NOT", 1) (by simp [fixedArities])
   ⟨Induct.sourceEnvironment (facts.arities ("IF", 3) (by simp [fixedArities])) equal facts.induct,
-    ⟨equal, facts.arities ("NOT", 1) (by simp [fixedArities]), facts.fertilize⟩⟩
+    ⟨equal, notArity, facts.fertilize⟩,
+    ⟨equal, notArity, facts.conditionalEqsubst⟩⟩
 
 theorem fertilize_complete {extras : Fertilize.Extras} {old current : Goals}
     {children : List Level1.Appeal} (static : staticOk ctx worlds = true)
@@ -35,6 +38,23 @@ theorem fertilize_complete {extras : Fertilize.Extras} {old current : Goals}
     (environment static).fertilize source ordered checked
   obtain ⟨_, goals, verified, first, output⟩ := Fertilize.compileStepWith_checked compiled
   exact ⟨prior, compiled, goals, verified, by rw [output]; rfl⟩
+
+theorem conditionalEqsubst_complete {variant : ConditionalEqsubst.Variant}
+    {extras : ConditionalEqsubst.Extras} {old current : Goals} {children : List Level1.Appeal}
+    (static : staticOk ctx worlds = true)
+    (source : Tactic.sourceStepOk ctx (.conditionalEqsubst variant extras) old current = true)
+    (ordered : goalFormulas current = some (children.map Level1.Appeal.claim))
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ prior, Tactic.compileStep ctx (some (environment static)) (.conditionalEqsubst variant extras)
+        old current children = some prior ∧
+      goalFormulas old = some (prior.map Level1.Appeal.claim) ∧
+      Level1.Appeal.checkForest ctx prior = true ∧
+      ConditionalEqsubst.SourceSelection variant extras old children ∧
+      (variant = .first → prior.drop 1 = children.drop 3) := by
+  obtain ⟨prior, compiled⟩ := ConditionalEqsubst.compileStepWith_complete
+    (environment static).conditionalEqsubst source ordered checked
+  obtain ⟨_, goals, verified, selection, tail⟩ := ConditionalEqsubst.compileStepWith_checked compiled
+  exact ⟨prior, compiled, goals, verified, selection, tail⟩
 
 def compile (ctx : Context) (input : Wrapper.Input) : Option Level1.Appeal :=
   if static : staticOk ctx input.core.worlds = true then
