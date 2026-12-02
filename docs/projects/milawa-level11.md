@@ -127,7 +127,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Need Level 9's `RW.WORLD-UREWRITE-LIST-BLDR`, with first-match world and theory lookup, exact fast results or recomputed slow traces, and residual proof transport through the ordered traces. [First][urewrite-first] · [All][urewrite-all] |
 | `CREWRITE-FIRST`, `CREWRITE-ALL` | Need Level 10's `RW.CREWRITE-CLAUSE-PLAN-COMPILER`. Both require exact plans and progress. The first variant checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. The all variant collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both builders derive the forced formulas from their child clauses. [First][crewrite-first] · [All][crewrite-all] |
-| `WATERFALL` | Needs the recursive waterstep validator and proof partition. Its urewrite nodes call the Level 9 world builder. Its crewrite nodes use the Level 10 plan compiler, including the clause-to-forced-formula bridge. The other waterstep cases are `STOP` and `SPLIT`. [Validator][waterfall-guard] · [Compiler][waterfall] |
+| `WATERFALL` | Needs the recursive waterstep validator and proof partition. Its urewrite nodes call the Level 9 world builder. Its crewrite nodes use the Level 10 plan compiler, including the clause-to-forced-formula bridge. The standalone STOP/SPLIT slice validates the exact recomputed tree and reconstructs the ordered checked root proofs. [Standalone WATERFALL](milawa-level11-waterfall.md) · [Validator][waterfall-guard] · [Compiler][waterfall] |
 
 ### Pending local cases
 
@@ -149,11 +149,11 @@ optional residual first and its forced singleton clauses next. It
 calls `clause.prove-arbitrary-formulas-from-their-clauses` and
 `rw.crewrite-clause-plan-compiler`. SPLIT uses the complete ordered
 child row with `clause.split-bldr`, for which Level 7 supplies the local
-existential witness. The recursive transport still needs proof that
-each branch receives its exact checked children and reconstructs its
-root in the same context. The five pending tags have no constructor
-in the local `Tactic` grammar. [STOP and rewrite builders][waterfall-node-builders] ·
-[Recursive compiler][waterfall-obligations]
+existential witness. The standalone witness proves recursive transport for STOP and SPLIT.
+The live rewrite branches need the producer and checked child-to-parent
+contracts. The five pending tags have no constructor in the local
+`Tactic` grammar. [Standalone WATERFALL](milawa-level11-waterfall.md) ·
+[STOP and rewrite builders][waterfall-node-builders] · [Recursive compiler][waterfall-obligations]
 
 Both ELIM tags declare `axiom-cons-of-car-and-cdr`, `axiom-reflexivity`,
 `theorem-commutativity-of-pequal`, `theorem-transitivity-of-pequal`,
