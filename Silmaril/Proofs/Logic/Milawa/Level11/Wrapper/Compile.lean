@@ -97,13 +97,14 @@ theorem compile_checked (h : compile ctx input = some proof) :
 
 theorem compile_complete (ready : input.historyCheck ctx = true) :
     ∃ proof, compile ctx input = some proof ∧ Level1.level.Accepts ctx proof input.claim := by
-  obtain ⟨sourceAndBridge, checked⟩ := Bool.and_eq_true_iff.mp ready
+  obtain ⟨checks, checked⟩ := Bool.and_eq_true_iff.mp ready
+  obtain ⟨sourceAndBridge, runtime⟩ := Bool.and_eq_true_iff.mp checks
   obtain ⟨source, bridges⟩ := Bool.and_eq_true_iff.mp sourceAndBridge
   have facts := Bool.and_eq_true_iff.mp source
   have core := facts.2
   have claim := (Bool.and_eq_true_iff.mp facts.1).2
   obtain ⟨shape, static⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp facts.1).1
-  obtain ⟨proof, compiled⟩ := compileCore_complete (environment static) core bridges checked
+  obtain ⟨proof, compiled⟩ := compileCore_complete (environment static) core bridges runtime checked
   have result : compile ctx input = some proof := by simp [compile, static, shape, claim, compiled]
   exact ⟨proof, result, (compile_checked result).2⟩
 

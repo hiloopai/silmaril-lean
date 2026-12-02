@@ -50,10 +50,10 @@ def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   contextShapeOk ctx && staticOk ctx input.core.worlds &&
     (input.claim == input.core.claim) && input.core.sourceOk ctx
 
-/-- The source projection, recorded bridge requirements and checked ordered
-children suffice for the concrete compiler on this typed history. -/
+/-- Readiness for the executable wrapper compiler. The source checker also
+accepts the checked existential SPLIT cases. -/
 def Input.historyCheck (ctx : Context) (input : Input) : Bool :=
   input.sourceOk ctx && input.core.skeleton.bridgeOk ctx &&
-    Level1.Appeal.checkForest ctx input.core.children
+    input.core.skeleton.runtimeSupported && Level1.Appeal.checkForest ctx input.core.children
 
 end Silmaril.Milawa.Level11.Wrapper
