@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level10.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Thms
+public import Silmaril.Logic.Milawa.Level10.Premises.Thms
 import Silmaril.Proofs.Logic.Milawa.Level10
 
 public section
@@ -35,14 +36,14 @@ theorem accepts_iff {ctx : Context} {worlds : List World} {input : RuleAppeal} {
       ∃ witness, input.candidate ctx worlds = some witness ∧ Level1.level.Accepts ctx witness f :=
   Proofs.accepts_iff
 
-/-- A source-positive rule with checked children and the explicit library
+/-- An open source-positive rule with checked children and the explicit library
 fact has a checked witness for the exact source conclusion. -/
-theorem accepts_of_sourceGuard {ctx : Context} {worlds : List World} {input : RuleAppeal}
-    (source : input.sourceGuard ctx worlds = true)
+theorem accepts_of_sourceOpenGuard {ctx : Context} {worlds : List World} {input : RuleAppeal}
+    (source : input.sourceOpenGuard ctx worlds = true)
     (children : Appeal.checkForest ctx input.children = true)
     (fact : substituteIntoNotPequal ∈ ctx.theorems) :
     (ruleLevel worlds).Accepts ctx input input.conclusion :=
-  Proofs.accepts_of_sourceGuard source children fact
+  Proofs.accepts_of_sourceOpenGuard source children fact
 
 def ruleLevel_refines (worlds : List World) : (ruleLevel worlds).Refines Level1.level :=
   Proofs.refines worlds

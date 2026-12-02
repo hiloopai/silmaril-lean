@@ -86,7 +86,7 @@ example : Level1.Derives ctx goal :=
 
 example : Level1.Derives ctx goal :=
   Level10.ruleLevel_contract [world] (input := slow)
-    (Level10.accepts_of_sourceGuard (by decide) (by decide) (by decide))
+    (Level10.accepts_of_sourceOpenGuard (by decide) (by decide) (by decide))
 
 example : !unconditional.sourceGuard ctx [] = true := by decide
 example : !fast.sourceGuard ctx [] = true := by decide
@@ -187,7 +187,7 @@ example : !fast.sourceGuard { ctxWithTheory with arities := [("F", 2), ("IFF", 2
 #print axioms Level10.rewrite_chain
 #print axioms Level10.compile_rewrite
 #print axioms Level10.accepts_iff
-#print axioms Level10.accepts_of_sourceGuard
+#print axioms Level10.accepts_of_sourceOpenGuard
 #print axioms Level10.ruleLevel_refines
 #print axioms Level10.ruleLevel_contract
 #print axioms Level10.source_guard_of_accepts

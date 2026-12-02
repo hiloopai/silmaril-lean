@@ -139,13 +139,13 @@ private theorem rewrite_prime_nonempty {world : World} {theoryName : String}
           (by simpa [scan, taken] using rewritten)
   · contradiction
 
-theorem accepts_of_sourceGuard {ctx : Context} {worlds : List World} {input : RuleAppeal}
-    (source : input.sourceGuard ctx worlds = true)
+theorem accepts_of_sourceOpenGuard {ctx : Context} {worlds : List World} {input : RuleAppeal}
+    (source : input.sourceOpenGuard ctx worlds = true)
     (childrenOk : Appeal.checkForest ctx input.children = true)
     (fact : substituteIntoNotPequal ∈ ctx.theorems) :
     (ruleLevel worlds).Accepts ctx input input.conclusion := by
   cases found : input.sourceSteps ctx worlds with
-  | none => simp [RuleAppeal.sourceGuard, found] at source
+  | none => simp [RuleAppeal.sourceOpenGuard, found] at source
   | some steps =>
     obtain ⟨world, wf, root, recomputed, _, claims⟩ := sourceSteps_spec found
     have nonempty := rewrite_prime_nonempty (by
@@ -157,7 +157,7 @@ theorem accepts_of_sourceGuard {ctx : Context} {worlds : List World} {input : Ru
       let residual := Level1.disjoin (literal first) (rest.map literal)
       have result : clause input.plan.fields.prime = some residual := by simp [primeEq, clause, residual]
       have exactClaims : input.children.map Appeal.claim = [residual] := by
-        simpa [orderedPremises, result] using claims
+        simpa [orderedPremises, PlanPremises.formulas, result] using claims
       cases hc : input.children with
       | nil => simp [hc] at exactClaims
       | cons child remaining =>
@@ -171,7 +171,7 @@ theorem accepts_of_sourceGuard {ctx : Context} {worlds : List World} {input : Ru
         obtain ⟨witness, generated, checked⟩ := compile_rewrite wf recomputed result root fact
           (Level1.accepts_iff.mpr ⟨checkedChild, claim⟩)
         exact accepts_iff.mpr ⟨rfl, childrenOk, witness, by
-          simpa [RuleAppeal.candidate, found, hc] using generated, checked⟩
+          simpa [RuleAppeal.candidate, RuleAppeal.openCandidate, primeEq, found, hc] using generated, checked⟩
 
 def refines (worlds : List World) : (ruleLevel worlds).Refines Level1.level := by
   refine ⟨fun ctx input => input.lower ctx worlds, ?_⟩
@@ -185,8 +185,14 @@ theorem source_guard_of_accepts {ctx : Context} {worlds : List World}
     input.sourceGuard ctx worlds = true ∧ f = input.conclusion := by
   obtain ⟨rootEq, _, witness, generated, _⟩ := accepts_iff.mp accepted
   refine ⟨?_, rootEq⟩
-  cases source : input.sourceSteps ctx worlds with
-  | none => simp [RuleAppeal.candidate, source] at generated
-  | some _ => simp [RuleAppeal.sourceGuard, source]
+  by_cases closed : input.plan.fields.prime.isEmpty = true
+  · cases source : input.sourceClosed ctx worlds with
+    | none =>
+      simp [RuleAppeal.candidate, closed, RuleAppeal.closedCandidate, source] at generated
+    | some _ => simp [RuleAppeal.sourceGuard, closed, source]
+  · cases source : input.sourceSteps ctx worlds with
+    | none =>
+      simp [RuleAppeal.candidate, closed, RuleAppeal.openCandidate, source] at generated
+    | some _ => simp [RuleAppeal.sourceGuard, closed, RuleAppeal.sourceOpenGuard, source]
 
 end Silmaril.Milawa.Level10.Proofs

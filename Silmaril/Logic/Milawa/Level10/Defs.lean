@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Milawa.World.Defs
-public import Silmaril.Logic.Milawa.ClauseRewrite.Defs
+public import Silmaril.Logic.Milawa.Level10.Closed.Defs
 
 @[expose] public section
 
@@ -9,28 +8,6 @@ namespace Silmaril.Milawa.Level10
 
 open ClauseRewrite
 open Level1 (Appeal)
-
-/-- Fast and slow plans carry the same first five source fields; the slow case
-also carries the exact CCStep list. -/
-structure PlanFields where
-  original : List Term
-  prime : List Term
-  theoryName : String
-  forced : List Formula
-
-inductive Plan where
-  | fast (fields : PlanFields)
-  | slow (fields : PlanFields) (steps : List Step)
-
-def Plan.fields : Plan → PlanFields
-  | .fast fields | .slow fields _ => fields
-
-structure RuleAppeal where
-  method : String := "RW.CREWRITE-CLAUSE-PLAN-COMPILER"
-  conclusion : Formula
-  children : List Appeal
-  worldIndex : Nat
-  plan : Plan
 
 /-- The source variable branch fails with an empty assumption database.
 The lambda branch records the argument trace before beta and, unless it
@@ -54,18 +31,11 @@ def takeStep (betaMode : String) (rlimit : Nat) (lhs : Term) (box : Hypbox) : Op
   let trace ← traceFor betaMode rlimit lhs rhs box
   return ⟨⟨lhs, rhs, box⟩, trace⟩
 
-def assumptionsDisabled (world : World) : Bool :=
-  !(world.assmPrimaryp || world.assmSecondaryp || world.assmDirectp || world.assmNegativep)
-
 def rewrite (world : World) (_theoryName : String) (original : List Term) :
     Option (List Term × List Step) :=
   if assumptionsDisabled world then
     scan (takeStep world.betamode world.rlimit) original [] []
   else none
-
-/-- A plan's residual, when present, precedes its already-deduplicated forced goals. -/
-def orderedPremises (prime : List Term) (forced : List Formula) : List Formula :=
-  (clause prime).toList ++ forced
 
 /-- Recompute the restricted live world result. These traces have no forces and
 no step closes the clause. A fast plan checks the summary. A slow plan also
@@ -79,23 +49,29 @@ def RuleAppeal.sourceSteps (input : RuleAppeal) (ctx : Context)
     let fields := input.plan.fields
     let goal ← clause fields.original
     let (prime, steps) ← rewrite world fields.theoryName fields.original
-    let recordMatches := match input.plan with
-      | .fast _ => true
-      | .slow _ stored => stored == steps
     if fields.original.all (termAtbl ctx) && fields.prime == prime && fields.forced.isEmpty &&
-        recordMatches && input.conclusion == goal &&
+        input.plan.recordMatches steps && input.conclusion == goal &&
         input.children.map Appeal.claim == orderedPremises fields.prime fields.forced then
       some steps
     else none
 
-def RuleAppeal.sourceGuard (input : RuleAppeal) (ctx : Context) (worlds : List World) : Bool :=
+def RuleAppeal.sourceOpenGuard (input : RuleAppeal) (ctx : Context) (worlds : List World) : Bool :=
   (input.sourceSteps ctx worlds).isSome
 
-def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context)
+def RuleAppeal.openCandidate (input : RuleAppeal) (ctx : Context)
     (worlds : List World) : Option Appeal := do
   let steps ← input.sourceSteps ctx worlds
   let child ← input.children.head?
   rewindSteps child (steps.map Step.toTransition)
+
+def RuleAppeal.sourceGuard (input : RuleAppeal) (ctx : Context) (worlds : List World) : Bool :=
+  if input.plan.fields.prime.isEmpty then (input.sourceClosed ctx worlds).isSome
+  else input.sourceOpenGuard ctx worlds
+
+def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context)
+    (worlds : List World) : Option Appeal :=
+  if input.plan.fields.prime.isEmpty then input.closedCandidate ctx worlds
+  else input.openCandidate ctx worlds
 
 def RuleAppeal.lower (input : RuleAppeal) (ctx : Context)
     (worlds : List World) : Option Appeal := do

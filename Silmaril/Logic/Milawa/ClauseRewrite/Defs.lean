@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Milawa.Level1.Defs
+public import Silmaril.Logic.Milawa.World.Defs
 
 @[expose] public section
 
@@ -21,13 +21,17 @@ structure Hypbox where
   right : List Term := []
   deriving DecidableEq, Repr
 
-/-- The four source trace constructors used in this fragment, with NIL extras.
-The argument congruence has one subtrace in the unary fragment. -/
+/-- Source trace fields for the supported branches. The first four constructors
+have NIL extras. Unary argument congruence has exactly one subtrace. -/
 inductive Trace where
   | fail (box : Hypbox) (lhs rhs : Term) (iffp : Bool)
   | betaReduction (box : Hypbox) (lhs rhs : Term) (iffp : Bool)
   | lambdaEquivByArgs (box : Hypbox) (lhs rhs : Term) (iffp : Bool) (arg : Trace)
   | transitivity (box : Hypbox) (lhs rhs : Term) (iffp : Bool) (first second : Trace)
+  /-- IFF CREWRITE-RULE with a list of FORCE leaves. Each leaf has this box,
+  its corresponding hypothesis as LHS, quoted T as RHS, and NIL extras. -/
+  | forcedRule (box : Hypbox) (lhs rhs : Term) (rule : Rule) (sigma : Substitution)
+      (hypotheses : List Term)
   deriving DecidableEq, Repr
 
 /-- The scoped evaluator admits variables and unary identity applications with variable
