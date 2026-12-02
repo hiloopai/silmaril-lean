@@ -75,16 +75,19 @@ definition, arity-table and expanded global obligation checks belong to
 the raw adapter. The typed guard checks rule data independently of
 compiler construction. The local compiler instantiates before converting
 the relation, which gives the same target formula as the pinned builder.
-The methods are exported as local entries for the recursive dispatcher.
-For CREWRITE-RULE the caller supplies the headers and checked appeals
-from recursive child compilation. Installing the entries in `Trace`
-and collecting forced goals across those children are integration work.
+The recursive dispatcher uses these local entries in both Level 8 paths.
+For CREWRITE-RULE it supplies the recursively checked appeals in child
+order. Its forced list merges each child's forced formulas in the source
+right-recursive order before the rule entry points deduplicate premises
+by last occurrence. Repeated hypotheses still supply separate proof
+arguments to the rule compiler. [Recursive contracts](milawa-level8.md#congruence-and-remaining-builder-interfaces)
 
 The strict tests and axiom audit run with
 
 ```sh
 lake build --wfail +Silmaril.Logic.Milawa.Level8.RuleTrace.Tests \
-  +Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Tests
+  +Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Tests \
+  +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests
 ```
 
 ## Source pin

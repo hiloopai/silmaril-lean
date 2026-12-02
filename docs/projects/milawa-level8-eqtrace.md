@@ -121,11 +121,12 @@ successive rewrite's original goal. The theorem returns the specific
 `compileCcsteps` output and its Level 1 acceptance at the list's final
 original goal.
 
-The adapter also proves list sufficiency for open and quoted-closed rewrite
-heads. Nonquoted obvious rewrite heads still need their guard-to-witness
-proofs. The raw public wrapper's definition and axiom memberships, arity
-and trace environment checks, and full source obligation closure belong
-to the cumulative Level 8 adapter. [Source public guard][ccstep-check]
+The adapter also proves list sufficiency for open rewrite heads and all
+quoted and nonquoted obvious heads with their selected context facts.
+The raw public wrapper's definition and axiom memberships, arity and
+trace environment checks, and full source obligation closure belong to
+the cumulative Level 8 adapter. [Nonquoted head proofs](milawa-level8-obvious-ccstep.md) ·
+[Source public guard][ccstep-check]
 
 The warn-strict fixtures are `Level8.EqTrace.Tests`,
 `Level8.EqTrace.AssumptionsTests`, `Level8.EqTrace.CcStepTests`,
