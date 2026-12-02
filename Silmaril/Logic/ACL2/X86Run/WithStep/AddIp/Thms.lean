@@ -26,6 +26,11 @@ theorem integerRange_equation (lower upper value : Object) :
     integerRange lower upper value = eval Source.integerRangeFormals Source.integerRange
       (by decide) ![lower, upper, value] := rfl
 
+theorem integerRange_integerBounds (lower upper : Int) (value : Object) :
+    integerRange (integer lower) (integer upper) value =
+      ofBool (value.integerValue?.any fun n => decide (lower ≤ n ∧ n < upper)) :=
+  Proofs.Logic.ACL2.X86Run.WithStep.AddIp.integerRange_integerBounds lower upper value
+
 theorem zip_equation (value : Object) :
     zip value = eval Source.zipFormals Source.zip (by decide) (fun _ => value) := rfl
 
