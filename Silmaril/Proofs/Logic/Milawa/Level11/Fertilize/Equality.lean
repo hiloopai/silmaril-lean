@@ -38,35 +38,35 @@ def theoremLeaf (f : ArityFormula ctx) (mem : f.val ∈ ctx.theorems) : Proof f 
   CheckedAppeal.leaf .theorem f.val (by
     simp [Level1.step, formulaSyntax_of_arity f.property, f.property, mem])
 
-def reflexivity (env : Environment ctx) (x : ArityTerm ctx) : Proof (x =ᶠ x) :=
+def reflexivity (facts : TransportFacts ctx) (x : ArityTerm ctx) : Proof (x =ᶠ x) :=
   let f := Source.reflexivity (.var "X")
-  have mem : f ∈ ctx.axioms := env.obligations.axioms _ (by simp [f, sourceAxioms])
+  have mem : f ∈ ctx.axioms := facts.reflexivity
   let leaf := CheckedAppeal.leaf (ctx := ctx) .axiom f (by
     have hs : f.syntaxOk = true := rfl
     have hw : f.wellFormed ctx.hasArity = true := rfl
     simp [Level1.step, hs, hw, mem])
   instanceProof leaf [("X", x.val)] (sigma1 x) (x =ᶠ x) rfl
 
-def equalityComm (env : Environment ctx) (x y : ArityTerm ctx) : Proof (¬ᶠ(x =ᶠ y) ∨ᶠ (y =ᶠ x)) :=
+def equalityComm (facts : TransportFacts ctx) (x y : ArityTerm ctx) : Proof (¬ᶠ(x =ᶠ y) ∨ᶠ (y =ᶠ x)) :=
   let f : ArityFormula ctx := ⟨Source.equalityComm (.var "X") (.var "Y"), rfl⟩
-  let leaf := theoremLeaf f (env.obligations.theorems _ (by simp [f, sourceTheorems]))
+  let leaf := theoremLeaf f (facts.commutativity)
   instanceProof leaf [("X", x.val), ("Y", y.val)] (sigma2 x y) _ rfl
 
-def equalityTrans (env : Environment ctx) (x y z : ArityTerm ctx) :
+def equalityTrans (facts : TransportFacts ctx) (x y z : ArityTerm ctx) :
     Proof (¬ᶠ(x =ᶠ y) ∨ᶠ ¬ᶠ(y =ᶠ z) ∨ᶠ (x =ᶠ z)) :=
   let f : ArityFormula ctx := ⟨Source.equalityTrans (.var "X") (.var "Y") (.var "Z"), rfl⟩
-  let leaf := theoremLeaf f (env.obligations.theorems _ (by simp [f, sourceTheorems]))
+  let leaf := theoremLeaf f (facts.transitivity)
   instanceProof leaf [("X", x.val), ("Y", y.val), ("Z", z.val)] (sigma3 x y z) _ rfl
 
-def transUnder (env : Environment ctx) (x y z : ArityTerm ctx)
+def transUnder (facts : TransportFacts ctx) (x y z : ArityTerm ctx)
     (xy : Proof (p ∨ᶠ (x =ᶠ y))) (yz : Proof (p ∨ᶠ (y =ᶠ z))) :
     Proof (p ∨ᶠ (x =ᶠ z)) :=
-  Proof.disjoinedMp yz (Proof.disjoinedMp xy (Proof.expand p (equalityTrans env x y z)))
+  Proof.disjoinedMp yz (Proof.disjoinedMp xy (Proof.expand p (equalityTrans facts x y z)))
 
-def substituteIntoNotEqual (env : Environment ctx) (x y z : ArityTerm ctx) :
+def substituteIntoNotEqual (facts : TransportFacts ctx) (x y z : ArityTerm ctx) :
     Proof ((x =ᶠ y) ∨ᶠ ¬ᶠ(z =ᶠ x) ∨ᶠ ¬ᶠ(z =ᶠ y)) :=
   let f : ArityFormula ctx := ⟨Source.substituteIntoNotEqual (.var "X") (.var "Y") (.var "Z"), rfl⟩
-  let leaf := theoremLeaf f (env.obligations.theorems _ (by simp [f, sourceTheorems]))
+  let leaf := theoremLeaf f (facts.substituteIntoNotEqual)
   instanceProof leaf [("X", x.val), ("Y", y.val), ("Z", z.val)] (sigma3 x y z) _ rfl
 
 def notEqualTerm (env : Environment ctx) (x y : ArityTerm ctx) : ArityTerm ctx :=
