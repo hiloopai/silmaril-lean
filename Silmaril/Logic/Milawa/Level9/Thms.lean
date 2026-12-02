@@ -28,6 +28,11 @@ theorem accepts_iff {ctx : Context} {worlds : List World} {input : RuleAppeal} {
       ∃ witness, input.candidate ctx worlds = some witness ∧ Level1.level.Accepts ctx witness f :=
   Proofs.accepts_iff
 
+theorem sourceResidual_child {ctx : Context} {worlds : List World} {input : RuleAppeal}
+    {child : Appeal} (source : input.sourceResidual ctx worlds = some child) :
+    input.children = [child] ∧ clause input.result = some child.claim :=
+  Proofs.sourceResidual_child source
+
 /-- A source-positive rule with checked children and the explicit library
 fact has a checked witness for the exact source conclusion. -/
 theorem accepts_of_sourceGuard {ctx : Context} {worlds : List World} {input : RuleAppeal}
