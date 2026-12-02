@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Defs
 public import Silmaril.Formats.Compression.Lz4Frame.Multi.Defs
+public import Silmaril.Formats.Compression.Lz4Frame.Linked.Defs
 
 /-! Exact BUFFER/LZ4_FRAME bodies with one shared quota across descriptors. -/
 
@@ -28,6 +29,7 @@ inductive Error where
   | body (cause : Lz4Frame.Error)
   | workLimit (index required available : Nat)
   | frame (index : Nat) (cause : Compression.Lz4Frame.Multi.Error)
+  | linkedFrame (index : Nat) (cause : Compression.Lz4Frame.Linked.Error)
   deriving DecidableEq, Repr
 
 structure Expanded where
@@ -66,6 +68,11 @@ structure BodyWire (limits : Limits) (declared : Nat) (body : KBytes)
 
 namespace Internal
 
+def linkedPayload (payload : KBytes) : Bool :=
+  match payload.toList.drop 4 with
+  | flags :: _ => Compression.Lz4Frame.Linked.linkedFlagsValid flags
+  | _ => false
+
 def expandOne (limits : Lz4Frame.Limits) (body : KBytes) (index : Nat) (available : Quota)
     (plan : Plan) : Except Error Expanded :=
   let work := plan.compressedLength + plan.expandedLength
@@ -87,6 +94,30 @@ def expand (limits : Lz4Frame.Limits) (body : KBytes) :
     let buffers ← expand limits body (index + 1) (available.remaining buffer.charge) tail
     return buffer :: buffers
 
+def expandLinked (limits : Lz4Frame.Limits) (body : KBytes) :
+    Nat → Quota → List Plan → Except Error (List Expanded)
+  | _, _, [] => .ok []
+  | index, available, plan :: tail => do
+    let work := plan.compressedLength + plan.expandedLength
+    if available.work < work then throw (.workLimit index work available.work)
+    let buffer ← match plan.lengthPrefix with
+      | .empty => .ok ⟨plan, KBytes.empty, 0⟩
+      | .literal => .ok ⟨plan, payload body plan.wire, 0⟩
+      | .compressed _ =>
+        let source := payload body plan.wire
+        if linkedPayload source then
+          let (count, bytes) ←
+            (Compression.Lz4Frame.Linked.decodeCounted (boundsFor limits available plan)
+              source.toList).mapError (.linkedFrame index)
+          pure ⟨plan, BodyCompression.Internal.pack bytes, count⟩
+        else
+          let (count, bytes) ←
+            (Compression.Lz4Frame.Multi.decodeCounted (boundsFor limits available plan)
+              source.toList).mapError (.frame index)
+          pure ⟨plan, BodyCompression.Internal.pack bytes, count⟩
+    let buffers ← expandLinked limits body (index + 1) (available.remaining buffer.charge) tail
+    return buffer :: buffers
+
 end Internal
 
 /-- Reuse the one-block profile's descriptor and byte preflight before
@@ -95,5 +126,13 @@ def readBody (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Bu
     Except Error (List Expanded) := do
   let plans ← (Lz4Frame.Internal.prepare limits.body declared body wires).mapError .body
   Internal.expand limits.body body 0 limits.quota plans
+
+/-- Opt-in variant that dispatches each compressed frame by its actual
+independent or linked block flag. The original `readBody` remains the strict
+independent profile. -/
+def readBodyLinked (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Buffer) :
+    Except Error (List Expanded) := do
+  let plans ← (Lz4Frame.Internal.prepare limits.body declared body wires).mapError .body
+  Internal.expandLinked limits.body body 0 limits.quota plans
 
 end Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi

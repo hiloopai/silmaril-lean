@@ -15,3 +15,5 @@ open Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi
 #print axioms Stream.readNext_eos
 #print axioms Stream.admit_exact
 #print axioms Stream.readAll_exact
+#print axioms Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.readAllLinked
+#print axioms Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.readNextLinked_eos

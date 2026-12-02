@@ -161,6 +161,23 @@ def readRecord (limits : Limits) (input : KBytes) (fields : List Field) (state :
     decodeColumns metadata fields buffers layout
   else throw (.body (.malformed .batchLayout))
 
+def readRecordLinked (limits : Limits) (input : KBytes) (fields : List Field)
+    (state : State) (size : Nat) : Except RecordError (Record fields) := do
+  let ipc := limits.observation.ipc
+  let record := input.slice (state.offset + 8) size
+  if !BodyCompression.Internal.compactSource 32 record then throw .metadataRepresentation
+  let metadata ← (BodyCompression.readLz4Metadata ipc fields record).mapError .metadata
+  if metadata.bodyLength > state.budget.physical then
+    throw (.physicalLimit metadata.bodyLength state.budget.physical)
+  let body ← (Arrow.readBody ipc input (state.offset + 8 + size) metadata.bodyLength).mapError .body
+  if layout : metadata.batch.Fits fields body.len then
+    (Body.checkBudget (state.budget.observationLimits limits.observation)
+      fields.length metadata.batch.rowCount).mapError .body
+    let buffers ← (Multi.readBodyLinked (state.budget.bodyLimits limits.body) metadata.bodyLength body
+      metadata.batch.buffers).mapError .buffer
+    decodeColumns metadata fields buffers layout
+  else throw (.body (.malformed .batchLayout))
+
 end Internal
 
 /-- The next checked record and its successor state use the original byte cursor. -/
@@ -175,6 +192,19 @@ def readNext (limits : Limits) (input : KBytes) (fields : List Field) (state : S
     if state.remaining = 0 then .error (reject .batchLimit)
     else
       ((Internal.readRecord limits input fields state size).mapError reject).map fun record =>
+        some (record, state.advance size record)
+
+def readNextLinked (limits : Limits) (input : KBytes) (fields : List Field)
+    (state : State) : Except Error (Option (Record fields × State)) :=
+  let reject := Error.record state.ordinal state.offset
+  match readEnvelope limits.observation.ipc input state.offset with
+  | .error cause => .error (reject (.envelope cause))
+  | .ok .eos =>
+    if state.offset + 8 = input.len then .ok none else .error (reject .trailingBytes)
+  | .ok (.metadata size) =>
+    if state.remaining = 0 then .error (reject .batchLimit)
+    else
+      ((Internal.readRecordLinked limits input fields state size).mapError reject).map fun record =>
         some (record, state.advance size record)
 
 inductive Cursor : Scan.Schema MixedFlat.Field Unit → Type where
@@ -193,6 +223,20 @@ def reader (limits : Limits) :
 
 def readAll (limits : Limits) (input : KBytes) : EventStream :=
   (reader limits).read (limits.observation.ipc.batches + 1) input
+
+def readerLinked (limits : Limits) :
+    Arrow.Events.BatchReader KBytes MixedFlat.Field (fun _ => MixedFlat.Events.Cell) Error Cursor where
+  openInput input :=
+    ((Internal.admit limits input).mapError .openError).map fun (fields, start) =>
+      ⟨schema fields, .at input fields (State.initial limits start)⟩
+  next
+    | .at input fields state =>
+      (readNextLinked limits input fields state).map (Option.map fun (record, next) =>
+        (record.event, .at input fields next))
+  close _ := .ok ()
+
+def readAllLinked (limits : Limits) (input : KBytes) : EventStream :=
+  (readerLinked limits).read (limits.observation.ipc.batches + 1) input
 
 /-- One successful record retains the original envelope, metadata, physical
 body and logical column assignment. -/

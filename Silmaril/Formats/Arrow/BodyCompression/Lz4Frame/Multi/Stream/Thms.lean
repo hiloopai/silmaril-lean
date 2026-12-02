@@ -54,4 +54,10 @@ theorem readAll_exact {limits : Limits} {input : KBytes} {fields : List Field} {
       StopsAt limits input fields final stop :=
   Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.readAll_exact opened
 
+theorem readNextLinked_eos {limits : Limits} {input : KBytes} {fields : List Field}
+    {state : State} (frame : readEnvelope limits.observation.ipc input state.offset = .ok .eos)
+    (exactEnding : state.offset + 8 = input.len) :
+    readNextLinked limits input fields state = .ok none := by
+  simp [readNextLinked, frame, exactEnding]
+
 end Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream

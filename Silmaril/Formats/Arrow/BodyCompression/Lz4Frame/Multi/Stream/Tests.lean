@@ -22,6 +22,18 @@ private def bufferInput : KBytes × List Buffer :=
   let padded := payload ++ List.replicate (8 - payload.length % 8) 0
   (BodyCompression.Internal.pack (padded ++ padded), [⟨0, payload.length⟩, ⟨padded.length, payload.length⟩])
 
+private def linkedBufferInput : KBytes × List Buffer :=
+  let flags : UInt8 := 0x4c
+  let descriptor := [flags, 0x40] ++ KBytes.unpack 8 10
+  let frame := Compression.Lz4Frame.magic ++ descriptor ++
+    [Compression.Lz4Frame.headerChecksum descriptor] ++
+    (KBytes.unpack 4 (1 + 2^31) ++ [97] ++
+      KBytes.unpack 4 9 ++ [0, 1, 0, 0x50, 98, 99, 100, 101, 102]) ++
+    Compression.Lz4Frame.endMark ++ Compression.Lz4Frame.checksum [97, 97, 97, 97, 97, 98, 99, 100, 101, 102]
+  let payload := KBytes.unpack 8 10 ++ frame
+  let padded := payload ++ List.replicate ((8 - payload.length % 8) % 8) 0
+  (BodyCompression.Internal.pack padded, [⟨0, payload.length⟩])
+
 /-- Small native checks accompany the independently generated stream oracle. -/
 public def run : IO Unit := do
   let (body, wires) := bufferInput
@@ -36,6 +48,24 @@ public def run : IO Unit := do
   match Multi.readBody { limits with quota.work := 61 } body.len body wires with
   | .error (.frame 1 .workLimit) => pure ()
   | _ => throw (IO.userError "LZ4 IPC multiplied the work cap across descriptors")
+  let (linkedBody, linkedWires) := linkedBufferInput
+  let linked ← admitted (Multi.readBodyLinked limits linkedBody.len linkedBody linkedWires)
+  require "linked IPC frame expands stored history and overlap"
+    (linked.map (·.bytes.toList) = [[97, 97, 97, 97, 97, 98, 99, 100, 101, 102]])
+  let linkedCharge := totalCharge linked
+  require "linked IPC exact aggregate quota"
+    (linkedCharge.blocks = 2 ∧ linkedCharge.work ≤ limits.quota.work)
+  match Multi.readBodyLinked { limits with quota.blocks := linkedCharge.blocks - 1 }
+      linkedBody.len linkedBody linkedWires with
+  | .error (.linkedFrame 0 .blockLimit) => pure ()
+  | _ => throw (IO.userError "linked IPC block quota was not charged")
+  match Multi.readBodyLinked { limits with quota.work := linkedCharge.work - 1 }
+      linkedBody.len linkedBody linkedWires with
+  | .error (.linkedFrame 0 .workLimit) => pure ()
+  | _ => throw (IO.userError "linked IPC work quota was not charged")
+  match Multi.readBody limits linkedBody.len linkedBody linkedWires with
+  | .error (.frame 0 (.frame .flags)) => pure ()
+  | _ => throw (IO.userError "strict independent IPC profile accepted linked blocks")
   match BodyCompression.Lz4Frame.readBody {} body.len body wires with
   | .error (.descriptor 0 (.frame .additionalBlock)) => pure ()
   | _ => throw (IO.userError "LZ4 IPC one-block rejection changed")
@@ -61,6 +91,12 @@ private def one (limits : Limits) (input : KBytes) (fields : List Field) (state 
     IO (Record fields × State) := do
   let some reply ← admitted (readNext limits input fields state)
     | throw (IO.userError "LZ4 IPC expected a record")
+  return reply
+
+private def oneLinked (limits : Limits) (input : KBytes) (fields : List Field) (state : State) :
+    IO (Record fields × State) := do
+  let some reply ← admitted (readNextLinked limits input fields state)
+    | throw (IO.userError "linked LZ4 IPC expected a record")
   return reply
 
 /-- Compare the exact admitted stream to the uncompressed reference, then
@@ -108,9 +144,13 @@ public def checkDirectory (folder : System.FilePath) : IO Unit := do
   stopAt "bad content checksum" limits bad secondStart.offset (.buffer (.frame 4 (.frame .contentChecksum)))
     firstRows
   let (linkedFields, linkedStart) ← admitted (Internal.admit limits linked)
-  let (_, linkedSecond) ← one limits linked linkedFields (State.initial limits linkedStart)
-  stopAt "original PyArrow linked envelope" limits linked linkedSecond.offset
-    (.buffer (.frame 4 (.frame .flags))) firstRows
+  let (linkedFirst, linkedState) ← oneLinked limits linked linkedFields
+    (State.initial limits linkedStart)
+  let (linkedSecond, _) ← oneLinked limits linked linkedFields linkedState
+  require "original PyArrow linked rows match uncompressed reference"
+    (eventRows linkedFirst.event = firstRows ∧ eventRows linkedSecond.event = secondRows)
+  let ⟨_, linkedTrace⟩ ← admitted (readAllLinked limits linked)
+  require "original PyArrow linked stream reaches EOS" (linkedTrace.termination = .eos)
   IO.println "LZ4 IPC flat stream: original offsets, ordered events, EOS, limits and completed refusals passed"
 
 end Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.Tests

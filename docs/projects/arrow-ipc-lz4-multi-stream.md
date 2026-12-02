@@ -1,4 +1,4 @@
-# Arrow IPC streams with independent LZ4 frame blocks
+# Arrow IPC streams with bounded LZ4 frame blocks
 
 `Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.readAll`
 reads a bounded modern little-endian Arrow IPC V5 stream with flat
@@ -10,6 +10,12 @@ collector. It separates schema opening errors from the first record
 refusal after opening, with the original record ordinal and byte offset.
 [Stream definitions](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Stream/Defs.lean)
 
+The opt-in `readAllLinked` entry point reuses the same schema, record,
+descriptor and Events traversal while dispatching each compressed frame from
+its actual block-independence flag. Linked frames use the bounded 64 KiB
+history decoder from #7313. The original `readAll` entry point remains the
+strict independent-block profile.
+
 ## Physical buffers and budgets
 
 An empty descriptor has no prefix. For a nonempty descriptor a signed i64
@@ -19,8 +25,10 @@ Descriptors exclude inter-buffer padding and retain their original offsets
 and lengths. The standalone decoder checks the LZ4 header, block and
 content checksums and optional content size. Each block starts with empty
 history. Stored and compressed blocks can occur in the same frame.
-The decoder refuses linked blocks, external codec dictionaries,
-skippable or concatenated frames and trailing frame bytes.
+The strict decoder refuses linked blocks. `readAllLinked` admits
+dictionary-free linked frames and retains the same external-dictionary,
+skippable, concatenated-frame and trailing-byte refusals. One quota is debited
+across all buffers and records, with no per-frame reset.
 [Frame profile](lz4-frame-independent-blocks.md)
 
 The existing one-block descriptor planner checks physical layout and
@@ -71,11 +79,14 @@ buffer descriptors, and audits every substituted and untouched payload.
 
 Pinned liblz4 verifies every LZ4 payload against the exact original
 uncompressed buffer. PyArrow independently reads the positive carrier and
-Lean compares its Events to the original flat uncompressed reader. Native
-controls check a shared quota across two descriptors, the earlier
-one-block refusal, exact and one-under stream quotas, and completed
-prefixes on the genuine linked-flag stream and a separately labeled
-content-checksum mutation.
+Lean compares its Events to the original flat uncompressed reader. The
+original PyArrow linked carrier is read through `readAllLinked` and compared
+with the uncompressed rows. Native controls check a shared quota across two
+descriptors, linked stored history and overlap, the strict one-block and
+independent-only refusals, exact and one-under stream quotas, and completed
+prefixes on the linked carrier and a separately labeled content-checksum
+mutation. The separate #7313 liblz4 oracle remains the evidence for an actual
+cross-block reference because a linked flag alone does not prove history use.
 [Oracle](../../scripts/arrow-ipc-lz4-multi-oracle/check.py) ·
 [Fixture hashes and per-record charges](../../scripts/arrow-ipc-lz4-multi-oracle/fixtures.json)
 
