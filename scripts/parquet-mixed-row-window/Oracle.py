@@ -62,6 +62,25 @@ def check(source):
     print(f"Int32 and UTF-8 page cuts: {expected}. Retained [4, 8) crosses the UTF-8 cut at 6.")
     print("PyArrow readback agrees on retained rows and ordered nullable filter/project.")
 
+    # Corrupt the first value in the last UTF-8 page [8,12). Keep all headers,
+    # lengths and index bytes, and independently validate the resulting text.
+    text = group[1][1]
+    entries = thrift["checked_span"](source, start, text[4], text[5], thrift["OFFSET_INDEX"])[1]
+    offset, length, first = (entries[-1][tag] for tag in (1, 2, 3))
+    _, size = thrift["parse"](source[offset:offset + length], thrift["PAGE"])
+    body = offset + size
+    definitions = struct.unpack_from("<I", source, body)[0]
+    first_text = body + 4 + definitions + 4
+    assert first == 8 and first_text == 482 and source[first_text] == ord("o")
+    corrupt = source[:first_text] + b"\xff" + source[first_text + 1:]
+    try:
+        pq.ParquetFile(BytesIO(corrupt)).read_row_group(0).validate(full=True)
+    except pa.ArrowInvalid as error:
+        assert "Invalid UTF8 sequence at string index 8" in str(error)
+    else:
+        raise AssertionError("invalid UTF-8 accepted in the omitted page")
+    print("PyArrow validation rejects the localized UTF-8 corruption at original slot 8.")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

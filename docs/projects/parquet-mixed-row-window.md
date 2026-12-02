@@ -35,10 +35,10 @@ rows as applying the retained intervals to the unpruned group collection.
 `readWindows_sourceError` preserves the source payload. The executable
 query test compares the retained-window query to the full-group query for
 the pinned fixture. The Lean statement covers window assembly. Extending
-it to omit output page decoding will require proofs linking each
-independently selected page decode to its slice of the complete group.
-This implementation decodes all selected bodies, then reads their headers
-again. It establishes no I/O or decoder savings.
+it to omit output page decoding uses the separate prepared per-column
+reader and its exact slice law. The mixed assembler here decodes all
+selected bodies and then reads their headers again.
+[Selective column prerequisite](parquet-selective-column-window.md)
 
 [Assembly API](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Defs.lean) ·
 [Lean laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Thms.lean) ·
