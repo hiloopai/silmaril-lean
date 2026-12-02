@@ -1,29 +1,16 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Defs
+public import Silmaril.Logic.Milawa.Level8.Congruence.Fields.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
 
 namespace Silmaril.Milawa.Level8
 
-/-- The fields read from an already decoded trace by a parent constructor. -/
-structure TraceHeader where
-  box : Hypbox
-  lhs : Term
-  rhs : Term
-  iffp : Bool
-  deriving DecidableEq, Repr
-
-def TraceHeader.formula (trace : TraceHeader) : Formula :=
-  under trace.box.formula (relation trace.iffp trace.lhs trace.rhs)
-
 /-- The ordered EqTrace is the reverse of the ASSUMPTIONS trace. -/
 def TraceHeader.reversedEndpoints (trace : TraceHeader) : EqTrace.Endpoints :=
   ⟨trace.rhs, trace.lhs, trace.iffp⟩
-
-def TraceHeader.atbl (trace : TraceHeader) (ctx : Context) : Bool :=
-  trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs
 
 def ifTerm (test yes no : Term) : Term :=
   .call "IF" (.cons test (.cons yes (.cons no .nil)))
@@ -85,11 +72,12 @@ inductive Trace where
   | not (header : TraceHeader) (child : Trace) (extras : Object)
   | negativeIf (header : TraceHeader) (arg : Term)
   | assumptions (header : TraceHeader) (extras : EqTrace.Tree)
+  | congruence (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
-  | .not h _ _ | .negativeIf h _ | .assumptions h _ => h
+  | .not h _ _ | .negativeIf h _ | .assumptions h _ | .congruence h _ _ => h
 
 def Trace.method : Trace → String
   | .leaf _ method => method.name
@@ -100,6 +88,12 @@ def Trace.method : Trace → String
   | .not .. => "NOT"
   | .negativeIf .. => "NEGATIVE-IF"
   | .assumptions .. => "ASSUMPTIONS"
+  | .congruence _ .equivByArgs _ => "EQUIV-BY-ARGS"
+  | .congruence _ .lambdaEquivByArgs _ => "LAMBDA-EQUIV-BY-ARGS"
+
+def congruenceStep (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace) :
+    Congruence.Step :=
+  ⟨kind, header, children.map Trace.header, .nil⟩
 
 def Trace.formula (trace : Trace) : Formula := trace.header.formula
 
@@ -111,12 +105,19 @@ def mergeForced (left right : List Formula) : List Formula :=
   | _, [] => left
   | head :: tail, _ :: _ => tail.reverse ++ head :: right
 
-def Trace.forced : Trace → List Formula
-  | .leaf h .force => [h.formula]
-  | .transitivity _ first second | .specialIf _ _ first second =>
-    mergeForced first.forced second.forced
-  | .weakening _ child | .not _ child _ => child.forced
-  | _ => []
+mutual
+  def Trace.forced : Trace → List Formula
+    | .leaf h .force => [h.formula]
+    | .transitivity _ first second | .specialIf _ _ first second =>
+      mergeForced first.forced second.forced
+    | .weakening _ child | .not _ child _ => child.forced
+    | .congruence _ _ children => Trace.forcedList children
+    | _ => []
+
+  def Trace.forcedList : List Trace → List Formula
+    | [] => []
+    | child :: rest => mergeForced child.forced (Trace.forcedList rest)
+end
 
 def transitivityMatches (h first second : TraceHeader) : Bool :=
   (first.iffp == h.iffp) && (second.iffp == h.iffp) &&
@@ -140,21 +141,29 @@ def notMatches (h child : TraceHeader) : Bool :=
 def negativeIfMatches (h : TraceHeader) (arg : Term) : Bool :=
   (h.lhs == ifTerm arg nilTerm truthTerm) && (h.rhs == notTerm arg)
 
-/-- Typed source field checks, with no inspection of generated appeals. -/
-def Trace.guard : Trace → Context → Bool
-  | .leaf h method, ctx => h.atbl ctx && method.guard h
-  | .transitivity h first second, ctx =>
-    h.atbl ctx && first.guard ctx && second.guard ctx &&
-      transitivityMatches h first.header second.header
-  | .weakening h child, ctx =>
-    h.atbl ctx && child.guard ctx && weakeningMatches h child.header
-  | .specialIf h branch condition selected, ctx =>
-    h.atbl ctx && condition.guard ctx && selected.guard ctx &&
-      ifMatches h branch condition.header selected.header
-  | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
-  | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
-  | .assumptions h extras, ctx =>
-    h.atbl ctx && (extras.ends == h.reversedEndpoints) && EqTrace.sourceGuard ctx h.box extras
+mutual
+  /-- Typed source field checks, with no inspection of generated appeals. -/
+  def Trace.guard : Trace → Context → Bool
+    | .leaf h method, ctx => h.atbl ctx && method.guard h
+    | .transitivity h first second, ctx =>
+      h.atbl ctx && first.guard ctx && second.guard ctx &&
+        transitivityMatches h first.header second.header
+    | .weakening h child, ctx =>
+      h.atbl ctx && child.guard ctx && weakeningMatches h child.header
+    | .specialIf h branch condition selected, ctx =>
+      h.atbl ctx && condition.guard ctx && selected.guard ctx &&
+        ifMatches h branch condition.header selected.header
+    | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
+    | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
+    | .assumptions h extras, ctx =>
+      h.atbl ctx && (extras.ends == h.reversedEndpoints) && EqTrace.sourceGuard ctx h.box extras
+    | .congruence h kind children, ctx =>
+      h.atbl ctx && Trace.guards children ctx && (congruenceStep h kind children).recognizes
+
+  def Trace.guards : List Trace → Context → Bool
+    | [], _ => true
+    | child :: rest, ctx => child.guard ctx && Trace.guards rest ctx
+end
 
 /-- Exactly the negative encodings whose source `negative-term-guts` is NIL. -/
 def negativeNil : Term → Bool

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level8.Inference.Defs
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Assumptions
+public import Silmaril.Logic.Milawa.Level8.Congruence.Defs
 
 public section
 
@@ -206,19 +207,27 @@ def negativeIfWitness (h : TraceHeader) (arg : Term) : Level1.Appeal :=
   let eq := commutePequal rhs lhs (axiomInstance definitionOfNot [("X", arg)])
   addHypbox h.box.formula (relationFromPequal none h.iffp lhs rhs eq)
 
-/-- Rule-specific context requirements of the selected typed recipe.
-The source wrapper's full obligation closure is a separate condition. -/
-def Trace.contextFacts (ctx : Context) : Trace → Prop
-  | .leaf h .fail => relationReflexivity h.iffp ∈ ctx.theorems
-  | .leaf h .beta => conversionFact ctx h.iffp
-  | .leaf _ .force => True
-  | .transitivity h first second =>
-    relationTransitivity h.iffp ∈ ctx.theorems ∧ first.contextFacts ctx ∧ second.contextFacts ctx
-  | .weakening _ child => child.contextFacts ctx
-  | .specialIf h branch condition selected =>
-    branch.facts ctx h.iffp ∧ condition.contextFacts ctx ∧ selected.contextFacts ctx
-  | .not h child _ => NotFacts ctx h.iffp child.header.rhs ∧ child.contextFacts ctx
-  | .negativeIf h _ => NegativeIfFacts ctx h.iffp
-  | .assumptions h extras => AssumptionsFacts ctx h extras
+mutual
+  /-- Rule-specific context requirements of the selected typed recipe.
+  The source wrapper's full obligation closure is a separate condition. -/
+  def Trace.contextFacts (ctx : Context) : Trace → Prop
+    | .leaf h .fail => relationReflexivity h.iffp ∈ ctx.theorems
+    | .leaf h .beta => conversionFact ctx h.iffp
+    | .leaf _ .force => True
+    | .transitivity h first second =>
+      relationTransitivity h.iffp ∈ ctx.theorems ∧ first.contextFacts ctx ∧ second.contextFacts ctx
+    | .weakening _ child => child.contextFacts ctx
+    | .specialIf h branch condition selected =>
+      branch.facts ctx h.iffp ∧ condition.contextFacts ctx ∧ selected.contextFacts ctx
+    | .not h child _ => NotFacts ctx h.iffp child.header.rhs ∧ child.contextFacts ctx
+    | .negativeIf h _ => NegativeIfFacts ctx h.iffp
+    | .assumptions h extras => AssumptionsFacts ctx h extras
+    | .congruence h kind children =>
+      (congruenceStep h kind children).BuilderFacts ctx ∧ Trace.contextFactsList ctx children
+
+  def Trace.contextFactsList (ctx : Context) : List Trace → Prop
+    | [] => True
+    | child :: rest => child.contextFacts ctx ∧ Trace.contextFactsList ctx rest
+end
 
 end Silmaril.Milawa.Level8

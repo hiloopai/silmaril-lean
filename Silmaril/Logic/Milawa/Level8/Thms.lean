@@ -90,6 +90,13 @@ theorem Trace.guard_header {trace : Trace} {ctx : Context} (guard : trace.guard 
     trace.header.atbl ctx = true :=
   Proofs.guard_header guard
 
+theorem Trace.congruence_guard_iff (h : TraceHeader) (kind : Congruence.Kind)
+    (children : List Trace) (ctx : Context) :
+    (Trace.congruence h kind children).guard ctx = true ↔
+      (congruenceStep h kind children).sourceGuard ctx = true ∧
+        ∀ child ∈ children, child.guard ctx = true :=
+  Proofs.congruence_guard_iff h kind children ctx
+
 theorem mem_mergeForced (f : Formula) (left right : List Formula) :
     f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right :=
   Proofs.mem_mergeForced f left right

@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level8.Witness.Defs
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.Level8.Inference.Thms
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
+public import Silmaril.Logic.Milawa.Level8.Congruence.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
@@ -173,6 +174,27 @@ theorem guard_header {trace : Trace} {ctx : Context} (guard : trace.guard ctx = 
     trace.header.atbl ctx = true := by
   cases trace <;> simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard <;> exact guard.1
 
+private theorem guards_iff (children : List Trace) (ctx : Context) :
+    Trace.guards children ctx = true ↔ ∀ child ∈ children, child.guard ctx = true := by
+  induction children with
+  | nil => simp [Trace.guards]
+  | cons child rest ih => simp [Trace.guards, Bool.and_eq_true, ih]
+
+theorem congruence_guard_iff (h : TraceHeader) (kind : Congruence.Kind)
+    (children : List Trace) (ctx : Context) :
+    (Trace.congruence h kind children).guard ctx = true ↔
+      (congruenceStep h kind children).sourceGuard ctx = true ∧
+        ∀ child ∈ children, child.guard ctx = true := by
+  simp only [Trace.guard, Congruence.Step.sourceGuard, Bool.and_eq_true, guards_iff]
+  constructor
+  · rintro ⟨⟨wf, recursive⟩, matching⟩
+    refine ⟨⟨⟨matching, wf⟩, List.all_eq_true.mpr ?_⟩, recursive⟩
+    intro header mem
+    obtain ⟨child, inChildren, rfl⟩ := List.mem_map.mp mem
+    exact guard_header (recursive child inChildren)
+  · rintro ⟨⟨⟨matching, wf⟩, _⟩, recursive⟩
+    exact ⟨⟨wf, recursive⟩, matching⟩
+
 theorem mem_mergeForced (f : Formula) (left right : List Formula) :
     f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right := by
   cases left <;> cases right <;> simp [mergeForced, or_assoc, or_left_comm]
@@ -202,66 +224,107 @@ theorem assumptions_recipe_of_guard {ctx : Context} {h : TraceHeader} {extras : 
     simpa [EqTrace.prepare, source] using prepared
   simp [assumptionsRecipe, reversed, compiled] <;> exact ⟨_, rfl⟩
 
-theorem compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
-    (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
-    (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
-    (available : ∀ f ∈ trace.forced, f ∈ forced.map Level1.Appeal.claim) :
-    ∃ proof, trace.compile forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula := by
-  induction trace with
-  | leaf h method =>
-    have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
-    cases method with
-    | fail => exact ⟨_, rfl, failWitness_accepted arities wf matching facts⟩
-    | beta => exact ⟨_, rfl, betaWitness_accepted arities wf matching facts⟩
-    | force => exact force_found checked (available h.formula (by simp [Trace.forced]))
-  | transitivity h first second ihFirst ihSecond =>
-    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
-    obtain ⟨wf, firstGuard, secondGuard, matching⟩ := guard
-    have ⟨schema, firstFacts, secondFacts⟩ := facts
-    have firstWF := guard_header firstGuard
-    have secondWF := guard_header secondGuard
-    obtain ⟨left, foundLeft, checkedLeft⟩ := ihFirst firstGuard firstFacts
-      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
-    obtain ⟨right, foundRight, checkedRight⟩ := ihSecond secondGuard secondFacts
-      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
-    have stepGuard : (TransitivityStep.mk h first.header second.header).sourceGuard ctx = true := by
-      simp [TransitivityStep.sourceGuard, wf, firstWF, secondWF, matching]
-    exact ⟨_, by simp [Trace.compile, foundLeft, foundRight],
-      TransitivityStep.witness_accepted stepGuard (mode_arity arities h.iffp) schema
-        checkedLeft checkedRight⟩
-  | weakening h child ih =>
-    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
-    obtain ⟨wf, childGuard, matching⟩ := guard
-    have childWF := guard_header childGuard
-    obtain ⟨proof, found, accepted⟩ := ih childGuard facts available
-    have stepGuard : (WeakeningStep.mk h child.header).sourceGuard ctx = true := by
-      simp [WeakeningStep.sourceGuard, wf, childWF, matching]
-    exact ⟨_, by simp [Trace.compile, found], WeakeningStep.witness_accepted stepGuard accepted⟩
-  | specialIf h branch condition selected ihTest ihBranch =>
-    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
-    obtain ⟨wf, testGuard, branchGuard, matching⟩ := guard
-    have ⟨builderFacts, testFacts, branchFacts⟩ := facts
-    obtain ⟨test, testFound, testOK⟩ := ihTest testGuard testFacts
-      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
-    obtain ⟨result, resultFound, resultOK⟩ := ihBranch branchGuard branchFacts
-      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
-    exact ⟨_, by simp [Trace.compile, Trace.header, testFound, resultFound],
-      ifWitness_accepted arities wf (guard_header testGuard) (guard_header branchGuard) matching
-        builderFacts testOK resultOK⟩
-  | not h child extras ih =>
-    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
-    obtain ⟨wf, childGuard, matching⟩ := guard
-    have ⟨builderFacts, childFacts⟩ := facts
-    obtain ⟨proof, found, accepted⟩ := ih childGuard childFacts available
-    exact ⟨_, by simp [Trace.compile, Trace.header, found],
-      notWitness_accepted arities wf (guard_header childGuard) matching builderFacts accepted⟩
-  | negativeIf h arg =>
-    have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
-    exact ⟨_, rfl, negativeIfWitness_accepted arities wf matching facts⟩
-  | assumptions h extras =>
-    obtain ⟨recipe, compiled⟩ := assumptions_recipe_of_guard guard
-    exact ⟨recipe.appeal, by simp [Trace.compile, compiled],
-      recipe.witness_accepted (facts recipe compiled)⟩
+mutual
+  theorem compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
+      (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
+      (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
+      (available : ∀ f ∈ trace.forced, f ∈ forced.map Level1.Appeal.claim) :
+      ∃ proof, trace.compile forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula := by
+    cases trace with
+    | leaf h method =>
+      have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
+      cases method with
+      | fail => exact ⟨_, rfl, failWitness_accepted arities wf matching facts⟩
+      | beta => exact ⟨_, rfl, betaWitness_accepted arities wf matching facts⟩
+      | force => exact force_found checked (available h.formula (by simp [Trace.forced]))
+    | transitivity h first second =>
+      simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+      obtain ⟨wf, firstGuard, secondGuard, matching⟩ := guard
+      have ⟨schema, firstFacts, secondFacts⟩ := facts
+      have firstWF := guard_header firstGuard
+      have secondWF := guard_header secondGuard
+      obtain ⟨left, foundLeft, checkedLeft⟩ := compile_accepted firstGuard arities firstFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+      obtain ⟨right, foundRight, checkedRight⟩ := compile_accepted secondGuard arities secondFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
+      have stepGuard : (TransitivityStep.mk h first.header second.header).sourceGuard ctx = true := by
+        simp [TransitivityStep.sourceGuard, wf, firstWF, secondWF, matching]
+      exact ⟨_, by simp [Trace.compile, foundLeft, foundRight],
+        TransitivityStep.witness_accepted stepGuard (mode_arity arities h.iffp) schema
+          checkedLeft checkedRight⟩
+    | weakening h child =>
+      simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+      obtain ⟨wf, childGuard, matching⟩ := guard
+      have childWF := guard_header childGuard
+      obtain ⟨proof, found, accepted⟩ := compile_accepted childGuard arities facts checked available
+      have stepGuard : (WeakeningStep.mk h child.header).sourceGuard ctx = true := by
+        simp [WeakeningStep.sourceGuard, wf, childWF, matching]
+      exact ⟨_, by simp [Trace.compile, found], WeakeningStep.witness_accepted stepGuard accepted⟩
+    | specialIf h branch condition selected =>
+      simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+      obtain ⟨wf, testGuard, branchGuard, matching⟩ := guard
+      have ⟨builderFacts, testFacts, branchFacts⟩ := facts
+      obtain ⟨test, testFound, testOK⟩ := compile_accepted testGuard arities testFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+      obtain ⟨result, resultFound, resultOK⟩ := compile_accepted branchGuard arities branchFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
+      exact ⟨_, by simp [Trace.compile, Trace.header, testFound, resultFound],
+        ifWitness_accepted arities wf (guard_header testGuard) (guard_header branchGuard) matching
+          builderFacts testOK resultOK⟩
+    | not h child extras =>
+      simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+      obtain ⟨wf, childGuard, matching⟩ := guard
+      have ⟨builderFacts, childFacts⟩ := facts
+      obtain ⟨proof, found, accepted⟩ := compile_accepted childGuard arities childFacts checked available
+      exact ⟨_, by simp [Trace.compile, Trace.header, found],
+        notWitness_accepted arities wf (guard_header childGuard) matching builderFacts accepted⟩
+    | negativeIf h arg =>
+      have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
+      exact ⟨_, rfl, negativeIfWitness_accepted arities wf matching facts⟩
+    | assumptions h extras =>
+      obtain ⟨recipe, compiled⟩ := assumptions_recipe_of_guard guard
+      exact ⟨recipe.appeal, by simp [Trace.compile, compiled],
+        recipe.witness_accepted (facts recipe compiled)⟩
+    | congruence h kind children =>
+      have ⟨source, guards⟩ := (congruence_guard_iff h kind children ctx).mp guard
+      have ⟨builderFacts, childFacts⟩ := facts
+      have ⟨proofs, compiled, claims, forest⟩ :=
+        compileList_accepted ((guards_iff children ctx).mpr guards) arities childFacts checked available
+      let step := congruenceStep h kind children
+      have reduction := (step.reductionGuard_iff ctx).mpr
+        ⟨source, arities.equal, fun _ => arities.iff, builderFacts⟩
+      have ordered : step.OrderedChildren ctx proofs := ⟨by
+        change proofs.map Level1.Appeal.claim = (children.map Trace.header).map TraceHeader.formula
+        rw [List.map_map]
+        exact claims, forest⟩
+      obtain ⟨proof, built, accepted⟩ := step.witness_accepted reduction ordered
+      exact ⟨proof, by simp [Trace.compile, compiled, show (congruenceStep h kind children).witness proofs =
+        some proof from built], accepted⟩
+  termination_by structural trace
+
+  private theorem compileList_accepted {children : List Trace} {ctx : Context} {forced : List Level1.Appeal}
+      (guards : Trace.guards children ctx = true) (arities : TraceArities ctx)
+      (facts : Trace.contextFactsList ctx children)
+      (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
+      (available : ∀ f ∈ Trace.forcedList children, f ∈ forced.map Level1.Appeal.claim) :
+      ∃ proofs, Trace.compileList forced children = some proofs ∧
+        proofs.map Level1.Appeal.claim = children.map Trace.formula ∧
+        Level1.Appeal.checkForest ctx proofs = true := by
+    cases children with
+    | nil => exact ⟨[], rfl, rfl, rfl⟩
+    | cons child rest =>
+      have ⟨firstGuard, restGuard⟩ := Bool.and_eq_true_iff.mp guards
+      have ⟨firstFacts, restFacts⟩ := facts
+      obtain ⟨proof, firstFound, firstAccepted⟩ := compile_accepted firstGuard arities firstFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+      obtain ⟨proofs, restFound, restClaims, restChecked⟩ :=
+        compileList_accepted restGuard arities restFacts checked
+          (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
+      obtain ⟨firstChecked, firstClaim⟩ := Level1.accepts_iff.mp firstAccepted
+      exact ⟨proof :: proofs, by simp [Trace.compileList, firstFound, restFound],
+        by simp [firstClaim, restClaims], Bool.and_eq_true_iff.mpr ⟨firstChecked, restChecked⟩⟩
+  termination_by structural children
+end
 
 theorem checked_of_mem {ctx : Context} {proofs : List Level1.Appeal}
     (checked : Level1.Appeal.checkForest ctx proofs = true) (proof : Level1.Appeal)

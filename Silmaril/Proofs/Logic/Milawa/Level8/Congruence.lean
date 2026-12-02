@@ -478,7 +478,8 @@ theorem sourceGuard_iff (step : Step) (ctx : Context) :
 theorem reductionGuard_iff (step : Step) (ctx : Context) :
     step.reductionGuard ctx = true ↔ step.sourceGuard ctx = true ∧ step.Requirements ctx := by
   cases kind : step.kind <;> cases mode : step.target.iffp <;> cases children : step.children <;>
-    simp [Step.reductionGuard, Step.Requirements, kind, mode, children, Bool.and_eq_true, and_assoc]
+    simp [Step.reductionGuard, Step.Requirements, Step.BuilderFacts, kind, mode, children,
+      Bool.and_eq_true, and_assoc, and_left_comm, and_comm]
 
 theorem source_arities {ctx : Context} {step : Step} (guard : step.sourceGuard ctx = true) :
     (∃ name, step.kind = .equivByArgs ∧ step.target.lhs = .call name step.leftArgs ∧
@@ -570,7 +571,7 @@ private theorem lambda_body_formed {ctx : Context} {formals : List String} {body
 theorem witness_accepted {ctx : Context} {step : Step} {proofs : List Appeal}
     (guard : step.reductionGuard ctx = true) (children : step.OrderedChildren ctx proofs) :
     ∃ appeal, step.witness proofs = some appeal ∧ Level1.level.Accepts ctx appeal step.target.formula := by
-  obtain ⟨source, eqArity, same, convert, iffFacts, lambdaFacts⟩ := (reductionGuard_iff step ctx).mp guard
+  obtain ⟨source, eqArity, iffArity, same, convert, iffFact, lambdaFacts⟩ := (reductionGuard_iff step ctx).mp guard
   obtain ⟨⟨_, matching, head, kind, lhs, rhs⟩, atbl, childrenAtbl⟩ := (sourceGuard_iff step ctx).mp source
   let common := step.target.box.formula
   have ⟨boxAndLeft, wb⟩ := Bool.and_eq_true_iff.mp atbl
@@ -610,9 +611,8 @@ theorem witness_accepted {ctx : Context} {step : Step} {proofs : List Appeal}
     exact ⟨equal, by simp [Step.witness, found, mode, equal, common, pairs, pequal]; rfl, by
       simpa only [TraceHeader.formula, mode] using eqAccepted⟩
   | true =>
-    obtain ⟨arity, iff⟩ := iffFacts mode
     exact ⟨iffFromEqualProof common step.target.lhs step.target.rhs equal, by
       simp [Step.witness, found, mode, equal, common, pairs, pequal]; rfl, by
-      simpa only [TraceHeader.formula, mode] using iff_from_equal box wa wb eqArity arity iff eqAccepted⟩
+      simpa only [TraceHeader.formula, mode] using iff_from_equal box wa wb eqArity (iffArity mode) (iffFact mode) eqAccepted⟩
 
 end Silmaril.Milawa.Level8.Congruence.Proofs
