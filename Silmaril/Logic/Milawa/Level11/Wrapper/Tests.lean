@@ -23,12 +23,15 @@ private def current : Skeleton := .step currentGoals (.world .simpleChangeWorld)
 
 private def childClaims : List Formula := (goalFormulas currentGoals).getD []
 private def definitionF : Definition := ⟨"F", ["X"], x⟩
+private def wrapperAxioms : List Formula :=
+  Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++ Elim.sourceAxioms
+private def wrapperTheorems : List Formula :=
+  Induct.sourceTheorems ++ Fertilize.sourceTheorems ++ ConditionalEqsubst.sourceTheorems ++ Elim.sourceTheorems
 private def ctx : Context where
   arities := fixedArities ++ [("F", 1), ("Q", 1), ("KEPT", 0)]
   definitions := [definitionF]
-  axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++
-    [definitionF.equation] ++ childClaims
-  theorems := Induct.sourceTheorems ++ Fertilize.sourceTheorems ++ ConditionalEqsubst.sourceTheorems
+  axioms := wrapperAxioms ++ [definitionF.equation] ++ childClaims
+  theorems := wrapperTheorems
 
 private def input : Wrapper.Input where
   claim := literal originalTerm
@@ -61,7 +64,7 @@ private def badArity : Context := { ctx with arities := ("CONS", 0) :: ctx.ariti
 example : input.core.sourceOk badArity = true := by decide
 example : input.sourceOk badArity = false := by decide
 
-private def missingEquation : Context := { ctx with axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++ childClaims }
+private def missingEquation : Context := { ctx with axioms := wrapperAxioms ++ childClaims }
 example : input.core.sourceOk missingEquation = true := by decide
 example : input.sourceOk missingEquation = false := by decide
 
@@ -93,9 +96,7 @@ private def mixedClaims : List Formula :=
   ((goalFormulas mixedCurrent).getD []).take (Induct.premises mixedHead mixedExtras).length
 private def mixedCtx : Context :=
   { ctx with
-    axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++
-      [definitionF.equation, literal kept] ++
-      mixedClaims,
+    axioms := wrapperAxioms ++ [definitionF.equation, literal kept] ++ mixedClaims,
     theorems := ctx.theorems ++ [literal kept] }
 private def mixedChildren : List Level1.Appeal :=
   mixedClaims.map (fun f => .node .axiom f [] .none) ++
@@ -123,7 +124,7 @@ example : mixedGoal ∉ mixedCtx.axioms ∧ mixedGoal ∉ mixedCtx.theorems := b
 
 private def missingFertilizeTheorem : Context :=
   { mixedCtx with theorems := Induct.sourceTheorems ++ Fertilize.sourceTheorems.drop 1 ++
-      ConditionalEqsubst.sourceTheorems ++ [literal kept] }
+      ConditionalEqsubst.sourceTheorems ++ Elim.sourceTheorems ++ [literal kept] }
 example : mixedInput.core.sourceOk missingFertilizeTheorem = true := by decide
 example : Induct.sourceObligationsOk missingFertilizeTheorem = true := by decide
 example : mixedInput.sourceOk missingFertilizeTheorem = false := by decide
@@ -234,6 +235,52 @@ example : subsumedCleanup.historyCheck mixedCtx = true := by decide
 #print axioms Level11.compileCore_complete
 #print axioms Input.historyCheck
 #print axioms compile_complete
+
+-- FIRST expands the first clause, then ALL expands only the remaining old tail.
+private def carX := unary "CAR" x
+private def cdrY := unary "CDR" y
+private def elimFirstNames : Elim.Names := [("X", ["A", "D"])]
+private def elimAllNames : Elim.Names := [("Y", ["B", "E"])]
+private def elimFirstBlock : Goals :=
+  [[unary "CONSP" x, carX], [unary "CAR" (Elim.consTerm (.var "A") (.var "D"))]]
+private def elimAllBlock : Goals :=
+  [[unary "CONSP" y, cdrY], [unary "CDR" (Elim.consTerm (.var "B") (.var "E"))]]
+private def elimOld : Goals := [[carX], [cdrY]]
+private def elimFirst : Goals := elimFirstBlock ++ [[cdrY]]
+private def elimCurrent : Goals := elimFirstBlock ++ elimAllBlock
+private def elimHistory : Skeleton :=
+  .step elimCurrent (.elim .all elimAllNames)
+    (.step elimFirst (.elim .first elimFirstNames) (.original elimOld))
+private def elimClaims := (goalFormulas elimCurrent).getD []
+private def elimCtx : Context := { ctx with axioms := ctx.axioms ++ elimClaims }
+private def elimInput : Wrapper.Input :=
+  ⟨literal carX, ⟨[], "TACTIC.COMPILE-SKELETON", elimHistory, literal carX,
+    elimClaims.map (fun f => .node .axiom f [] .none)⟩⟩
+
+example : elimInput.sourceOk elimCtx = true := by decide
+example : literal carX ∉ elimCtx.axioms ∧ literal carX ∉ elimCtx.theorems := by decide
+example : literal cdrY ∉ elimCtx.axioms ∧ literal cdrY ∉ elimCtx.theorems := by decide
+#guard (compile elimCtx elimInput).any (fun proof =>
+  proof.claim == literal carX && proof.checkTree elimCtx)
+private def elimTailInput : Wrapper.Input :=
+  { claim := literal cdrY
+    core := { elimInput.core with claim := literal cdrY } }
+
+#guard (compile elimCtx elimTailInput).any (fun proof =>
+  proof.claim == literal cdrY && proof.checkTree elimCtx)
+
+private def missingDestructor : Context :=
+  { elimCtx with axioms := elimCtx.axioms.filter (· != Elim.consOfCarAndCdr) }
+example : elimInput.core.sourceOk missingDestructor = true := by decide
+example : elimInput.sourceOk missingDestructor = false := by decide
+#guard (compile missingDestructor elimInput).isNone
+
+private def missingElimTheorem : Context :=
+  { elimCtx with theorems := elimCtx.theorems.filter (· != Elim.equalSymmetry) }
+example : elimInput.core.sourceOk missingElimTheorem = true := by decide
+example : elimInput.sourceOk missingElimTheorem = false := by decide
+#guard (compile missingElimTheorem elimInput).isNone
+
 #print axioms Induct.sourceObligations_iff
 #print axioms Induct.sourceEnvironment
 #print axioms Induct.compileStepWith_complete
@@ -243,6 +290,7 @@ example : subsumedCleanup.historyCheck mixedCtx = true := by decide
 #print axioms environment
 #print axioms fertilize_complete
 #print axioms conditionalEqsubst_complete
+#print axioms elim_complete
 #print axioms Input.sourceOk
 #print axioms Level11.compileCore_checked
 #print axioms compile
