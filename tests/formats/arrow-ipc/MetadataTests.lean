@@ -4,6 +4,7 @@ import Silmaril.Data.IncludeBytes
 import Silmaril.Formats.Arrow.Body.Defs
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Tests
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Tests
+import Silmaril.Formats.Arrow.BodyCompression.Zstd.Writer.Tests
 import Silmaril.Formats.Arrow.StreamWriter.Defs
 import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
@@ -475,6 +476,7 @@ public def main (args : List String) : IO Unit := do
   bodyRegressions bytes
   BodyCompression.Lz4Frame.Tests.run
   BodyCompression.Lz4Frame.Writer.Tests.run streamDirectory
+  BodyCompression.Zstd.Writer.Tests.run streamDirectory
   IO.println "Arrow IPC V5 body: ordered PyArrow rows across 1129 split points and malformed-body and budget cases passed"
   PhysicalWriterTests.run bodyDirectory
   PhysicalWriterTests.runStreams streamDirectory

@@ -155,21 +155,29 @@ theorem overwrite_active_sites {m : Model} {p : Sparse.Place} {t s : Sparse.Stat
   ⟨PhaseScheduler.Peer.overwrite_active sep values atT atS held.held,
     fun q hq => overwrite_read atT atS (held.g q hq)⟩
 
+theorem overwrite_phase_separate {m : Model} {p : Sparse.Place} {t s : Slot}
+    {v w oldT oldS : Sparse.Scalar}
+    (sep : Separate m p) (values : m.scalarRel v w)
+    (allocatedT : t.2.heap p.location = some oldT) (allocatedS : s.2.heap p.location = some oldS)
+    (phase : PhaseUsing m f g sitesF sitesG t s) :
+    PhaseUsing m f g sitesF sitesG (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) := by
+  cases phase with
+  | f pending held => exact .f pending (overwrite_reserved_sites sep values allocatedT allocatedS held)
+  | copy held => exact .copy (overwrite_reserved_sites sep values allocatedT allocatedS held)
+  | deref held => exact .deref (overwrite_reserved_sites sep values allocatedT allocatedS held)
+  | write held => exact .write (overwrite_reserved_sites sep values allocatedT allocatedS held)
+  | discard held => exact .discard (overwrite_active_sites sep values allocatedT allocatedS held)
+  | g pending held => exact .g pending (overwrite_active_sites sep values allocatedT allocatedS held)
+  | cleanup phase =>
+    exact .cleanup (PhaseScheduler.Peer.overwrite_cleanup sep values allocatedT allocatedS phase)
+
 theorem overwrite_phase {m : Model} {p : Sparse.Place} {t s : Slot}
     {v w oldT oldS : Sparse.Scalar}
     (policy : Policy m p) (values : m.scalarRel v w)
     (allocatedT : t.2.heap p.location = some oldT) (allocatedS : s.2.heap p.location = some oldS)
     (phase : PhaseUsing m f g sitesF sitesG t s) :
-    PhaseUsing m f g sitesF sitesG (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) := by
-  cases phase with
-  | f pending held => exact .f pending (overwrite_reserved_sites policy.toSeparate values allocatedT allocatedS held)
-  | copy held => exact .copy (overwrite_reserved_sites policy.toSeparate values allocatedT allocatedS held)
-  | deref held => exact .deref (overwrite_reserved_sites policy.toSeparate values allocatedT allocatedS held)
-  | write held => exact .write (overwrite_reserved_sites policy.toSeparate values allocatedT allocatedS held)
-  | discard held => exact .discard (overwrite_active_sites policy.toSeparate values allocatedT allocatedS held)
-  | g pending held => exact .g pending (overwrite_active_sites policy.toSeparate values allocatedT allocatedS held)
-  | cleanup phase =>
-    exact .cleanup (PhaseScheduler.Peer.overwrite_cleanup policy.toSeparate values allocatedT allocatedS phase)
+    PhaseUsing m f g sitesF sitesG (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) :=
+  overwrite_phase_separate policy.toSeparate values allocatedT allocatedS phase
 
 private theorem returned {m : Model} {t s : Slot} {v : Source.Result}
     (phase : PhaseUsing m f g sitesF sitesG t s) (hasReturned : t.1 = .inr v) :

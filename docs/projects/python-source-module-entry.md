@@ -287,8 +287,7 @@ A missing or unsupported receiver stops before argument preparation.
 Failure leaves the reached heap and namespace intact. The unchanged
 `dict-clear.py` prefix through line 2 completes in all four fixed runner
 profiles.
-Escaping bound methods, keyword or expanded arguments, and `update` are
-outside the checked slice.
+Keyword or expanded arguments and `update` remain outside the checked slice.
 Run the pinned differential with
 `python3.13 -I scripts/check-python-dictionary-clear.py --upstream /path/to/pinned/rigorous`.
 
@@ -303,10 +302,33 @@ order and retains both ordered entry lists on an assertion failure.
 Both stock helper placements complete the unchanged `dict-clear.py`
 prefix through line 3. Ordinary and empty-seeded execution clear the
 original handle and stop at the missing helper before allocating the
-second display. Line 5 passes a bound method as a callback and remains a
-compiler cutoff. The equality rule covers flat exact dictionaries.
+second display. The equality rule covers flat exact dictionaries.
 Run the pinned differential with
 `python3.13 -I scripts/check-python-dictionary-arguments.py --upstream /path/to/pinned/rigorous`.
+
+A live exact dictionary's `clear` attribute yields a bound callable
+carrying the validated receiver handle. A saved method continues to address
+that dictionary after a name is rebound. Calls prepare the actual callee
+and positional arguments left to right. The bound call checks its arity
+before writing the receiver. Ordinary execution and its Finite projection
+use the same checked heap update.
+
+An explicitly supplied pinned `___assertRaises` descriptor accepts a stock
+exception class and this bound dictionary callable. A match returns `None`
+and the seeded runner records the caught error. An unmatched callback
+exception propagates. Normal callback completion raises the configured
+assertion with the cleared dictionary still visible. Other callable
+profiles remain outside this native helper path. The existing fixed
+namespaces keep their supplied bindings.
+
+The full unchanged `dict-clear.py` completes with the pinned helpers and
+stock `TypeError` supplied in either placement. Line 5 passes `None` as a
+positional argument. The callback raises CPython's exact arity error and
+keeps the reached receiver. The fixed ordinary and empty-seeded runs
+still stop at missing `___assertEqual`. The fixed builtin and preamble
+runs reach missing `TypeError` after the equality assertion.
+Run the differential with
+`python3.13 -I scripts/check-python-dictionary-callback.py --upstream /path/to/pinned/rigorous`.
 
 The function-aware checker can omit an `if` whose closed guard selects an
 empty arm or an arm of `pass` statements. The otherwise unsupported arm

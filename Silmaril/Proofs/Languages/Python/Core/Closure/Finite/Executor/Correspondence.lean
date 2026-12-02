@@ -21,7 +21,8 @@ open Silmaril.Languages.Python.Core.Closure.Executor
     evalCallIn evalCallWith evalPreparedCall prepareArguments prepareCall invokePrepared withHeap readHeap
     callLinkedClass prepareLinkedClass initializerCaller evalClassBaseWith evalClassWith afterClass
     evalMutationWith commitMutationWith afterMutation applyHeapUpdateWith dictionaryWith readDictionaryWith
-    linkedHasattrOperands? linkedHasattrWith applyIteratorAction invokeImmediate)
+    linkedHasattrOperands? linkedHasattrWith applyIteratorAction invokeImmediate
+    clearBoundDictionary prepareBoundDictionaryClear settleDictionaryExpectation expectDictionaryException)
 open Silmaril.Languages.Python.Core.Closure.Executor renaming advanceWith → coreAdvanceWith, advanceIn → coreAdvance,
   fail → coreFail, failDispatch → coreFailDispatch, failMetadata → coreFailMetadata, resumeStore → coreResumeStore,
   enter → coreEnter, runPrefixIn → coreRunPrefix, runPrefixWith → coreRunPrefixWith, stepIn_iff → coreStepIff,
@@ -189,6 +190,48 @@ private theorem applyIteratorAction_project (heap : HeapTable) (action : Except 
       rw [← HeapTable.write_project]
       cases heap.write identity (.tupleIteratorData rest) <;> rfl
 
+private theorem clearBoundDictionary_project (heap : HeapTable) (object : Core.Module.Dictionary.Object) (arity : Nat) :
+    Try.mapReached HeapTable.project (clearBoundDictionary preparation heap object arity) =
+      clearBoundDictionary Preparation.ordinary heap.project object arity := by
+  have finiteHeap : preparation.project heap = heap.project := rfl
+  have ordinaryHeap : Preparation.ordinary.project heap.project = heap.project := rfl
+  simp only [clearBoundDictionary, finiteHeap, ordinaryHeap]
+  cases prepareBoundDictionaryClear heap.project object arity with
+  | error => rfl
+  | ok update =>
+    simp only []
+    rw [← applyHeapUpdateWith_project]
+    cases applyHeapUpdateWith preparation heap update <;> rfl
+
+private theorem settleDictionaryExpectation_project (expected : ExceptionClass) (onReturn : Option String)
+    (result : EStateM.Result Failure HeapTable Value) :
+    Try.mapReached HeapTable.project (settleDictionaryExpectation expected onReturn result) =
+      settleDictionaryExpectation expected onReturn (Try.mapReached HeapTable.project result) := by
+  cases result with
+  | ok => rfl
+  | error failure reached =>
+    cases failure with
+    | defined error =>
+      by_cases accepted : expected.catches error.classify
+      · simp only [settleDictionaryExpectation, ite_eq_left accepted, Try.mapReached]
+      · simp only [settleDictionaryExpectation, ite_eq_right accepted, Try.mapReached]
+    | _ => rfl
+
+private theorem expectDictionaryException_project (heap : HeapTable) (onReturn : Option String) (arguments : List Value) :
+    Try.mapReached HeapTable.project (expectDictionaryException preparation heap onReturn arguments) =
+      expectDictionaryException Preparation.ordinary heap.project onReturn arguments := by
+  cases arguments with
+  | nil => rfl
+  | cons expected rest =>
+    cases expected <;> try rfl
+    case exceptionClass expected =>
+      cases rest with
+      | nil => rfl
+      | cons callback arguments =>
+        cases callback <;> try rfl
+        case boundDictionaryClear object =>
+          simp only [expectDictionaryException, settleDictionaryExpectation_project, clearBoundDictionary_project]
+
 private theorem invokeImmediate_project (heap : HeapTable) (arguments : List Value) (native : NativeCallable) :
     Try.mapReached HeapTable.project (invokeImmediate preparation heap arguments native) =
       invokeImmediate Preparation.ordinary heap.project arguments native := by
@@ -201,6 +244,8 @@ private theorem invokeImmediate_project (heap : HeapTable) (arguments : List Val
       obtain ⟨instanceValue, name⟩ := operands
       exact linkedHasattrWith_project heap instanceValue name
   | stockIterator | boundIteratorNext => exact applyIteratorAction_project heap _
+  | boundDictionaryClear object => exact clearBoundDictionary_project heap object _
+  | assertRaises onReturn => exact expectDictionaryException_project heap onReturn arguments
   | _ => first | rfl | exact withHeap_project heap _
 
 private theorem invokePrepared_project (heap : HeapTable) (callee : Value) (arguments : List Value) :
@@ -464,6 +509,8 @@ private theorem invokeNative_project (rows : CodeRows) (heap : HeapTable) (calle
   | assertIn => exact immediateCall_project heap caller stack arguments .assertIn
   | stockIterator operation => exact immediateCall_project heap caller stack arguments (.stockIterator operation)
   | boundIteratorNext receiver => exact immediateCall_project heap caller stack arguments (.boundIteratorNext receiver)
+  | boundDictionaryClear receiver => exact immediateCall_project heap caller stack arguments (.boundDictionaryClear receiver)
+  | assertRaises onReturn => exact immediateCall_project heap caller stack arguments (.assertRaises onReturn)
 
 private theorem enter_project (active : Silmaril.Languages.Python.Core.Closure.Finite.Dispatch.Active CoreBody Continuation) :
     (enter active).project = coreEnter active.project := rfl

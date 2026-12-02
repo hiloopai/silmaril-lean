@@ -49,6 +49,14 @@ theorem packBuffers_exact (pieces : List KBytes) (wf : ∀ piece ∈ pieces, pie
   simpa only [List.nil_append, List.length_nil] using
     Proofs.Formats.Arrow.Writer.packBuffers_exact [] pieces wf
 
+/-- The selected packed descriptor measures its exact encoded piece. -/
+theorem PackedWire.piece_at {bytes : List UInt8} {start : Nat} {pieces : List KBytes}
+    {descriptors : List Buffer} (packed : PackedWire bytes start pieces descriptors)
+    {ordinal : Nat} {piece : KBytes} (selected : pieces[ordinal]? = some piece) :
+    ∃ descriptor, descriptors[ordinal]? = some descriptor ∧ descriptor.length = piece.len ∧
+      (bytes.drop descriptor.offset).take descriptor.length = piece.toList :=
+  Proofs.Formats.Arrow.Writer.packed_piece_at packed selected
+
 theorem packBuffers_length (offset : Nat) (pieces : List KBytes) :
     (packBuffers offset pieces).2.len = (pieces.map fun piece => piece.len + padding piece.len).sum :=
   Proofs.Formats.Arrow.Writer.packBuffers_length offset pieces

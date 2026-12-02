@@ -273,6 +273,29 @@ theorem decodePrepared_sound {limits : BodyCompression.Limits} {fields : List Fi
     buffersWire.descriptors, buffersWire.exact, buffersWire.expandedBound, readColumns_sound columnsOk⟩,
     rfl, rfl, expandedExact⟩
 
+theorem readBuffers_sound {limits : BodyCompression.Limits} {declared : Nat} {body : KBytes}
+    {wires : List Buffer} {buffers : List ExpandedBuffer}
+    (success : BodyCompression.readBuffers limits declared body wires = .ok buffers) :
+    BuffersWire limits body wires buffers := by
+  unfold BodyCompression.readBuffers at success
+  dsimp only at success
+  split at success
+  · contradiction
+  split at success
+  · contradiction
+  obtain ⟨_, _, success⟩ := bind_ok success
+  obtain ⟨_, _, success⟩ := bind_ok success
+  obtain ⟨_, bodyOk, success⟩ := bind_ok success
+  have valid := mapError_ok bodyOk
+  have source : body.wf = true := by
+    unfold checkBodySource at valid
+    split at valid <;> first | assumption | contradiction
+  split at success
+  · rename_i layout
+    obtain ⟨prepared, preparedOk, decoded⟩ := bind_ok success
+    exact (expandPrepared_sound source layout preparedOk decoded).1
+  · contradiction
+
 theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : KBytes} {observed : Observed}
     (success : BodyCompression.readBatch limits schema record body = .ok observed) :
     BatchWire limits schema record body observed := by

@@ -353,3 +353,53 @@ slot selections. The existing full fair-adequacy theorem still uses
 the disjoint footprint policy.
 
 [Shared-writer theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
+
+## Relational cyclic slots at literal entry
+
+`MultiLoop.Relational.literal_related_using` derives the literal aliased
+caller position with its existing twelve-edge entry proof. The ordinary
+footprint list has an empty placeholder at each cyclic index. Pending
+forks and ordinary peers keep their original footprints and the strict
+callee-disjoint policy. The cyclic footprint lives in the immutable layout
+at the same physical index. Its frame records stable per-side write
+permits and `PublicAt`. The incoming state relation supplies the related
+public byte, and allocation freshness places it outside the new pointer
+block. Cyclic sites stay outside the referent, private heaplets, and CPS
+scope blocks. Peer footprints stay pairwise block-disjoint.
+
+`MultiLoop.Relational.match_cyclic` inverts an actual selection on the
+original pool. The certified cyclic dispatch, store or bind takes one
+source selection at that index. The physical effect renews cyclic
+frames and keeps every ordinary byte and tree exactly. The caller
+overwrite proof uses `Separate`, the checked CPS scope condition, and
+allocation. It preserves the caller position through the remaining
+literal prefix, scoped `f`, activation, the active callee and cleanup.
+The unchanged parked lookups and ordinary bytes preserve pending fork
+certificates. `slots_birth` and `split_policy` transport the cyclic
+frames, fixed indices and separation across a certified ordinary birth.
+
+`Graph.SharedWriters.match_callee_slots` applies the active callee
+matcher to the original selected slot zero. Its checked heap effect
+renews every cyclic frame and preserves exact ordinary peer frames.
+`match_peer_slots` preserves the active reader world in the other
+direction. These paired selections each consume one source selection.
+
+`shared_literal_peer_first` checks the shared writer program from
+literal aliased `InitCall` with a pending fork. It physically dispatches
+the cyclic peer and writes `1` before slot zero takes any step. The
+general initializer and cyclic matcher provide both source selections,
+the observed public byte and the complete growing relation at the
+endpoint, including the original caller and pending fork.
+
+The remaining adequacy conversion is at the projected tree's
+`OperationsFor` boundary. Ordinary selections must transport the
+cyclic frames across the actual peer effect and append, and the caller
+adapter must renew every cyclic frame on each non-callee selection,
+including cleanup with omitted source selections. The active callee
+case already supplies the required real source selection, strict
+ordinary frames, and relaxed cyclic frames. The existing
+`MultiLoop.adequacy_for` continues to use the all-strict relation for
+its finite and fair-round results. The relational initialization and
+selected cyclic closure cover the original physical pools.
+
+[Relational cyclic frame theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Relational/Thms.lean)

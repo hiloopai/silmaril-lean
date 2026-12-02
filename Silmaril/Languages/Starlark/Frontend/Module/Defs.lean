@@ -32,6 +32,7 @@ def LocatedCommand.application (command : LocatedCommand) : Option ApplicationSp
   match command.command with
   | .assign _ (.list _) | .eval (.list _) | .assign _ (.tuple _) | .eval (.tuple _)
   | .assign _ (.dict _) | .eval (.dict _) | .assign _ (.index ..) | .eval (.index ..) => none
+  | .assignCompExpr .. => none
   | .assign _ (.slice ..) | .eval (.slice ..) => none
   | .assign _ (.compare ..) | .eval (.compare ..) | .assign _ (.negate _) | .eval (.negate _) => none
   | .assign _ (.scalarOp ..) | .eval (.scalarOp ..) => none
@@ -187,6 +188,7 @@ def lowerOperand : CallOperand → Except Diagnostic LoweredOperand
       return (← lowerOperand key, ← lowerOperand value)
     return ⟨.dict (lowered.map fun (key, value) => (key.expression, value.expression)),
       lowered.flatMap fun (key, value) => key.applications ++ value.applications⟩
+  | .comprehension span .. => throw ⟨.unsupported .comprehensionPosition, span⟩
 termination_by operand => sizeOf operand
 decreasing_by all_goals (simp_all <;> omega)
 
@@ -319,6 +321,38 @@ theorem lowerOperand_dict (span : Span) (entries : List (CallOperand × CallOper
     let layouts := children.map (targetLayout slot)
     (.sequence (layouts.map Prod.fst), layouts.flatMap Prod.snd)
 
+def lowerComprehensionTail {Yield : Type} (yielded : Yield) :
+    List (ComprehensionClause CallOperand) →
+      Except Diagnostic (Modules.Resolve.CompTail Yield × List ApplicationSpans)
+  | [] => pure (.yield yielded, [])
+  | .forIn target iterable :: clauses => do
+    let value ← lowerOperand iterable
+    let (rest, applications) ← lowerComprehensionTail yielded clauses
+    return (.forIn (lowerTarget target) value.expression rest, value.applications ++ applications)
+  | .filter test :: clauses => do
+    let value ← lowerOperand test
+    let (rest, applications) ← lowerComprehensionTail yielded clauses
+    return (.filter value.expression rest, value.applications ++ applications)
+
+/-- Lower ordinary operands and leave the lexical block to the checked comprehension resolver. -/
+def lowerComprehension (head : ComprehensionHead CallOperand) (target : TargetPattern)
+    (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand)) :
+    Except Diagnostic (Modules.Resolve.CompExpr × List ApplicationSpans) := do
+  match head with
+  | .list element =>
+    let element ← lowerOperand element
+    let first ← lowerOperand iterable
+    let (rest, applications) ← lowerComprehensionTail element.expression clauses
+    return (.list ⟨lowerTarget target, first.expression, rest⟩,
+      element.applications ++ first.applications ++ applications)
+  | .dict key value =>
+    let key ← lowerOperand key
+    let value ← lowerOperand value
+    let first ← lowerOperand iterable
+    let (rest, applications) ← lowerComprehensionTail (key.expression, value.expression) clauses
+    return (.dict ⟨lowerTarget target, first.expression, rest⟩,
+      key.applications ++ value.applications ++ first.applications ++ applications)
+
 /-- A normalized function statement or suite and its ordered applications. -/
 structure LoweredBody where
   statement : Modules.Resolve.Statement
@@ -329,15 +363,23 @@ structure LoweredBody where
   | [] => .pass
   | last :: preceding => preceding.foldl (fun rest first => .seq first.statement rest) last.statement
 
+private def lowerBodyValue (plain : Functions.Lowering.Resolve.SourceExpr → Modules.Resolve.Statement)
+    (comprehension : Modules.Resolve.CompExpr → Modules.Resolve.Statement) :
+    CallOperand → Except Diagnostic LoweredBody
+  | .comprehension _ head pattern iterable clauses => do
+    let (comp, applications) ← lowerComprehension head pattern iterable clauses
+    return ⟨comprehension comp, applications⟩
+  | value => do
+    let lowered ← lowerOperand value
+    return ⟨plain lowered.expression, lowered.applications⟩
+
 def lowerBodyStmt (span : Span) (source : FunctionStmt) : Except Diagnostic LoweredBody := do
   match source with
   | .scalar stmt => return { statement := ← lowerStmt span stmt }
   | .returnCall value =>
-    let call ← lowerOperand value
-    return ⟨.ret (some call.expression), call.applications⟩
+    lowerBodyValue (fun expr => .ret (some expr)) .retCompExpr value
   | .assignCall target value =>
-    let call ← lowerOperand value
-    return ⟨.assign target call.expression, call.applications⟩
+    lowerBodyValue (.assign target) (.assignCompExpr target) value
   | .evalCall value =>
     let call ← lowerOperand value
     return ⟨.eval call.expression, call.applications⟩
@@ -383,6 +425,24 @@ def lowerBodyStmt (span : Span) (source : FunctionStmt) : Except Diagnostic Lowe
     return ⟨.augmentName op name rhs.expression, rhs.applications⟩
 termination_by sizeOf source
 decreasing_by all_goals (simp_all <;> omega)
+
+/-- A comprehension at a lexical assignment root uses the normalized comprehension path. -/
+theorem lowerBodyStmt_assignComprehension (span root : Span) (name : String)
+    (head : ComprehensionHead CallOperand) (target : TargetPattern)
+    (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand)) :
+    lowerBodyStmt span (.assignCall name (.comprehension root head target iterable clauses)) = (do
+      let (comp, applications) ← lowerComprehension head target iterable clauses
+      return ⟨.assignCompExpr name comp, applications⟩) := by
+  rw [lowerBodyStmt.eq_3, lowerBodyValue]
+
+/-- A comprehension at a return root uses the normalized comprehension path. -/
+theorem lowerBodyStmt_returnComprehension (span root : Span)
+    (head : ComprehensionHead CallOperand) (target : TargetPattern)
+    (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand)) :
+    lowerBodyStmt span (.returnCall (.comprehension root head target iterable clauses)) = (do
+      let (comp, applications) ← lowerComprehension head target iterable clauses
+      return ⟨.retCompExpr comp, applications⟩) := by
+  rw [lowerBodyStmt.eq_2, lowerBodyValue]
 
 /-- Normalize augmented indexed assignment with one copy of each operand. -/
 theorem lowerBodyStmt_augmentIndex (span : Span) (op : AugmentedOp) (receiver subscript value : CallOperand) :
@@ -464,8 +524,13 @@ def lowerCommand (source : LocatedFileCommand) :
     return some ⟨source.span, command, applications⟩
   | .assignDisplay target display => return located (.assign target (← lowerDisplay display))
   | .assignCall target value =>
-    let call ← lowerOperand value
-    return some ⟨source.span, .assign target call.expression, call.applications⟩
+    match value with
+    | .comprehension _ head pattern iterable clauses =>
+      let (comp, applications) ← lowerComprehension head pattern iterable clauses
+      return some ⟨source.span, .assignCompExpr target comp, applications⟩
+    | _ =>
+      let call ← lowerOperand value
+      return some ⟨source.span, .assign target call.expression, call.applications⟩
   | .evalCall value =>
     let call ← lowerOperand value
     return some ⟨source.span, .eval call.expression, call.applications⟩
@@ -486,6 +551,15 @@ def lowerCommand (source : LocatedFileCommand) :
     let rhs ← lowerOperand value
     return some ⟨source.span, .augmentIndex op receiver.expression subscript.expression rhs.expression,
       receiver.applications ++ subscript.applications ++ rhs.applications⟩
+
+/-- A comprehension at a module assignment root uses the checked comprehension command. -/
+theorem lowerCommand_assignComprehension (span root : Span) (name : String)
+    (head : ComprehensionHead CallOperand) (target : TargetPattern)
+    (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand)) :
+    lowerCommand ⟨span, .assignCall name (.comprehension root head target iterable clauses)⟩ = (do
+      let (comp, applications) ← lowerComprehension head target iterable clauses
+      return some ⟨span, .assignCompExpr name comp, applications⟩) := by
+  rw [lowerCommand]
 
 /-- Module pattern assignment keeps the RHS applications in order. -/
 theorem lowerCommand_assignTarget (span : Span) (target : TargetPattern) (value : CallOperand) :

@@ -1,4 +1,5 @@
 module
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.Relational.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Overwrite.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.Thms
@@ -6674,7 +6675,7 @@ private def sharedG : OpenCall.Function := ⟨"argument", sharedBody⟩
 
 private def sharedProgram : OpenCall.Program := fun name =>
   if name = "g" then some sharedG else
-  if name = "f" then some ⟨"arg", .val []⟩ else
+  if name = "f" then some ⟨"arg", .val [.poison]⟩ else
   if name = sharedCycle.name then some (sharedCycle.fn true) else branchProgram name
 
 private abbrev sharedPeers : List Thread := [.inl cpsForkPlan.target, .inl sharedCycle.call]
@@ -6726,14 +6727,14 @@ private theorem shared_ready (safe : Fork.Finite.Safe sharedProgram (sharedStart
         (pool (.inl (seq (callExpr "f" (.val [])) rest), state) sharedPeers) [0, 0]
         (pool (asThread rest, state) sharedPeers) := by
     have reduce : Scheduled.Step sharedProgram state (seq (callExpr "f" (.val [])) rest)
-        (.inl (seq (.val []) rest)) state := by
-      let fn : OpenCall.Function := ⟨"arg", .val []⟩
+        (.inl (seq (.val [.poison]) rest)) state := by
+      let fn : OpenCall.Function := ⟨"arg", .val [.poison]⟩
       have step := dispatch_head (s := state) (arg := .val []) (show sharedProgram "f" = some fn from rfl)
-      have applies : fn.apply (.val []) = .val [] := by
+      have applies : fn.apply (.val []) = .val [.poison] := by
         simp [fn, OpenCall.Function.apply, Expr.subst.eq_17]
       rw [applies] at step
       exact (checked [.letRhs none rest] step).1
-    have drop : Scheduled.Step sharedProgram state (seq (.val []) rest) (asThread rest) state :=
+    have drop : Scheduled.Step sharedProgram state (seq (.val [.poison]) rest) (asThread rest) state :=
       ⟨_, ⟨[], _, _, rfl, rfl, .inl (.entry (.openCall (.pure (.letPS rfl))))⟩, rfl⟩
     exact .cons (Fork.empty_step_iff.mpr (.run rfl reduce)) (.cons (Fork.empty_step_iff.mpr (.run rfl drop)) .refl)
   obtain ⟨loadT, loadS, derefT, derefS⟩ := Activation.cousin_load_steps
@@ -6941,6 +6942,157 @@ private theorem literal_shared_writer_schedules (safe : Fork.Finite.Safe sharedP
     Fork.Finite.append startT recurT, Fork.Finite.append startS recurS,
     prepend_fair_round (Fork.Finite.append startT recurT) (by decide) (covers true) target fairT,
     prepend_fair_round (Fork.Finite.append startS recurS) (by decide) (covers false) source fairS⟩
+
+private def sharedLayout : Tree.MultiLoop.Layout := [none, some sharedCycle]
+
+private abbrev sharedOrdinary : List Footprint := [[], []]
+
+private theorem shared_loop_lookup {j : Nat} {loop : Tree.MultiLoop.Site}
+    (found : sharedLayout.at j = some loop) : j = 1 ∧ loop = sharedCycle := by
+  rcases j with _ | (_ | j)
+  · cases found
+  · exact ⟨rfl, (Option.some.inj found).symm⟩
+  · simp [sharedLayout, Tree.MultiLoop.Layout.at] at found
+
+private theorem shared_ordinary_empty {j : Nat} {fp : Footprint} (found : sharedOrdinary[j]? = some fp) :
+    fp = [] := by
+  rcases j with _ | (_ | j)
+  · exact (Option.some.inj found).symm
+  · exact (Option.some.inj found).symm
+  · simp at found
+
+private theorem shared_initial_peers : Tree.InitialPeersFor Eq none sharedOrdinary cpsForkPlans
+    (Tree.MultiLoop.park sharedLayout (sharedStart true)) (Tree.MultiLoop.park sharedLayout (sharedStart false)) := by
+  have emptyPermits : Permits [] aliased := by simp [Permits]
+  refine ⟨rfl, ⟨rfl, rfl, ?_⟩, True.intro, True.intro, True.intro, ?_⟩
+  · intro j fp found
+    obtain rfl := shared_ordinary_empty found
+    rcases j with _ | (_ | j)
+    · exact ⟨_, _, rfl, rfl, .done, emptyPermits, emptyPermits⟩
+    · exact ⟨_, _, rfl, rfl, .done, emptyPermits, emptyPermits⟩
+    · simp at found
+  · intro j plan found
+    rcases j with _ | (_ | j)
+    · cases Option.some.inj (Option.some.inj found)
+      exact ⟨⟨.done, by simp [Tree.Plan.Separate], .done⟩, rfl, _, _, rfl, rfl, .ready⟩
+    · cases Option.some.inj found
+    · simp [cpsForkPlans] at found
+
+private theorem shared_incoming_cycles : Tree.MultiLoop.Relational.InitialSlots sharedLayout
+    sharedOrdinary cpsForkPlans (sharedStart true) (sharedStart false) := by
+  constructor
+  intro j loop found
+  obtain ⟨rfl, rfl⟩ := shared_loop_lookup found
+  have permits : Permits sharedCycle.footprint aliased := by
+    intro place member
+    exact List.mem_singleton.mp member ▸ loop_permit
+  exact ⟨rfl, rfl, .call, permits, permits⟩
+
+private theorem shared_literal_related :
+    ∃ block, let m := sharedModel block
+      Tree.MultiLoop.Relational.Footprints m sharedLayout sharedOrdinary ∧
+      Tree.MultiLoop.Relational.Related m sharedLayout
+        (Tree.CallerFrames m (Tree.EntryPosition m (Graph.Phase m [] (· = p) branchNames)) (CPS.Away []))
+        sharedOrdinary cpsForkPlans (sharedStart true) (sharedStart false) := by
+  let f : OpenCall.Function := ⟨"arg", .val [.poison]⟩
+  have applies : f.apply (.val []) = CPS.body [] := by
+    simp only [f, OpenCall.Function.apply, Expr.subst.eq_17, CPS.body]
+  have fCode : CPS.EntryBodies sharedProgram sharedProgram (.val []) (.val []) [] :=
+    ⟨f, f, rfl, rfl, applies, applies⟩
+  obtain ⟨block, policy, _, _, related, _⟩ :=
+    Tree.MultiLoop.Relational.literal_related_using (fun m => Graph.Pending m (· = p) branchNames)
+      (loops := sharedLayout) (reads := (· = p)) (allowed := (· = p)) aliased_related aliased_wf aliased_wf incoming incoming
+      (fun _ found => ⟨_, found, rfl⟩) (fun _ _ _ _ impossible => nomatch impossible)
+      (fun _ member => (List.not_mem_nil member).elim) .nil fCode
+      (fun _ member => (List.not_mem_nil member).elim)
+      (fun _ equal => equal.symm ▸ rich_site p loop_permit (by decide))
+      (fun _ _ _ member => (List.not_mem_nil member).elim)
+      (fun _ equal => equal.symm ▸ (rich_site p loop_permit (by decide)).store)
+      (fun _ equal => equal.symm ▸ (show p.location.1 ≠ 1 by decide))
+      shared_initial_peers shared_incoming_cycles (by decide) (by decide)
+      (by
+        intro j loop found place member
+        obtain ⟨_, rfl⟩ := shared_loop_lookup found
+        change place ∈ [p] at member
+        obtain rfl := List.mem_singleton.mp member
+        exact ⟨by decide, by simp [HeapletView.privateAt, view], by simp [CPS.Away]⟩)
+      (by
+        intro j k loop fp found atFootprint a b memA memB
+        rcases shared_ordinary_empty atFootprint with rfl
+        exact (List.not_mem_nil memB).elim)
+      (by
+        intro j k left right atL atR ne
+        exact (ne ((shared_loop_lookup atL).1.trans (shared_loop_lookup atR).1.symm)).elim)
+      (by
+        intro j fp place found member
+        rcases shared_ordinary_empty found with rfl
+        exact (List.not_mem_nil member).elim)
+      (by
+        intro i j left right atL atR _ a b memA memB
+        rcases shared_ordinary_empty atL with rfl
+        exact (List.not_mem_nil memA).elim)
+  exact ⟨block, policy, related⟩
+
+private theorem shared_loop_tables (block : Block) : Tree.MultiLoop.Tables (sharedModel block) sharedLayout := by
+  have lookup {j loop} (found : sharedLayout.at j = some loop) := (shared_loop_lookup found).2
+  constructor
+  · intro j loop found
+    rw [lookup found]
+    rfl
+  · intro j loop found
+    rw [lookup found]
+    rfl
+  · intro j loop found
+    rw [lookup found]
+    intro write member
+    have eq : write = sharedCycle.first := List.mem_singleton.mp member
+    subst write
+    exact ⟨by simp [sharedCycle], rfl⟩
+
+/-- The general relational initializer gives a real cyclic slot alongside
+literal aliased InitCall and the pending fork. The callee is allowed to
+write the same byte. Select the cyclic dispatch and store before slot zero. -/
+private theorem shared_literal_peer_first :
+    ∃ block lastT lastS,
+      let m := sharedModel block
+      m.allowed p ∧
+      Fork.Finite.Steps sharedProgram (sharedStart true) [2, 2] lastT ∧
+      Fork.Finite.Steps sharedProgram (sharedStart false) [2, 2] lastS ∧
+      lastT.threads[0]? = (sharedStart true).threads[0]? ∧
+      lastS.threads[0]? = (sharedStart false).threads[0]? ∧
+      lastT.threads[1]? = (sharedStart true).threads[1]? ∧
+      lastS.threads[1]? = (sharedStart false).threads[1]? ∧
+      lastT.state.heap p.location = some (.integer 1) ∧
+      lastS.state.heap p.location = some (.integer 1) ∧
+      Tree.MultiLoop.Relational.Related m sharedLayout
+        (Tree.CallerFrames m (Tree.EntryPosition m (Graph.Phase m [] (· = p) branchNames)) (CPS.Away []))
+        sharedOrdinary cpsForkPlans lastT lastS := by
+  obtain ⟨block, policy, related⟩ := shared_literal_related
+  let ready := (sharedStart true).replace 2 (.inl (sharedCycle.body true)) aliased
+  let written := ready.replace 2 (.inl (sharedCycle.discard true [])) (overwrite aliased p.location (.integer 1))
+  have dispatch : Fork.Step sharedProgram (sharedStart true) 2 [] ready :=
+    Fork.empty_step_iff.mpr (.run rfl (Tree.MultiLoop.dispatch rfl _))
+  have store : Fork.Step sharedProgram ready 2 [] written :=
+    Fork.empty_step_iff.mpr (.run rfl (Tree.MultiLoop.store (op := sharedCycle.first) loop_permit))
+  have away : ∀ q ∈ sharedCycle.footprint, CPS.Away [] q :=
+    fun _ _ _ member => (List.not_mem_nil member).elim
+  obtain ⟨_, _, readyS, firstS, afterFirst, unchanged⟩ :=
+    Tree.MultiLoop.Relational.match_cyclic (shared_loop_tables block) (j := 1) (loop := sharedCycle)
+      rfl policy Tree.MultiLoop.Relational.cps_overwrite away related dispatch
+  obtain ⟨_, _, writtenS, secondS, after, unchanged'⟩ :=
+    Tree.MultiLoop.Relational.match_cyclic (shared_loop_tables block) (j := 1) (loop := sharedCycle)
+      rfl policy Tree.MultiLoop.Relational.cps_overwrite away afterFirst store
+  have byteAfter : written.state.heap p.location = some (.integer 1) := by simp [written, Concurrent.Pool.replace, overwrite]
+  have sourceByte : writtenS.state.heap p.location = some (.integer 1) := by
+    obtain ⟨_, _, _, frame⟩ := after.cycles.atSlot (j := 1) (loop := sharedCycle) rfl
+    obtain ⟨v, observed, agrees⟩ := frame.publicByte p (by simp [sharedCycle]) _ byteAfter
+    exact agrees.symm ▸ observed
+  exact ⟨block, written, writtenS, rfl, .cons dispatch (.cons store .refl), .cons firstS (.cons secondS .refl),
+    (unchanged'.1 0 (by decide)).1.trans ((unchanged.1 0 (by decide)).1),
+    (unchanged'.1 0 (by decide)).2.trans ((unchanged.1 0 (by decide)).2),
+    (unchanged'.1 1 (by decide)).1.trans ((unchanged.1 1 (by decide)).1),
+    (unchanged'.1 1 (by decide)).2.trans ((unchanged.1 1 (by decide)).2),
+    byteAfter, sourceByte, after⟩
 
 end SharedWriterChecks
 

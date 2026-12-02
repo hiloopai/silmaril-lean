@@ -236,7 +236,7 @@ def readMetadata (field : MetadataField) (table : CodeTable) : Value → Except 
   | .int _ | .bool _ | .none | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .tuple _ | .tupleObject _
   | .tupleIterator _ | .tupleIteratorData _ => .error .nonFunction
   | .dictionary _ | .dictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _
-  | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockStrClass | .assertInHelper | .stockIterator _ | .boundIteratorNext _ => .error .nonFunction
+  | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockStrClass | .assertInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionaryClear _ | .assertRaisesHelper _ => .error .nonFunction
 
 abbrev readFreevars := readMetadata .freevars
 abbrev readCellvars := readMetadata .cellvars
@@ -366,7 +366,12 @@ def linkedHasattrWith {H : Type} (ops : Preparation H) (heap : H)
 def readValueAttribute (heap : Heap) (receiver : Value) (field : String) : Except Failure Value :=
   if field = Iterator.nextAttribute then Iterator.bindNext heap receiver
   else if field = Exception.contextAttribute then Exception.readContext heap receiver
-  else Class.readAttribute heap receiver field
+  else
+    match receiver, field == Core.Module.Dictionary.clearAttribute with
+    | .dictionary object, true =>
+      if (heap.dictionaryEntries? object).isSome then .ok (.boundDictionaryClear object)
+      else .error .unsupportedDictionaryOperand
+    | _, _ => Class.readAttribute heap receiver field
 
 def applyIteratorAction {H : Type} (ops : Preparation H) (heap : H) :
     Except Failure Iterator.Action → EStateM.Result Failure H Value
@@ -380,8 +385,40 @@ def applyIteratorAction {H : Type} (ops : Preparation H) (heap : H) :
     | some reached => .ok (Value.ofTupleElement first) reached
     | none => .error .unsupportedPreparedCall heap
 
-/-- Immediate natives may materialize a stock instance dictionary without
-entering a Python frame. -/
+/-- The saved receiver is checked against the reached heap. Arity is decided
+after argument evaluation and before any dictionary write. -/
+def prepareBoundDictionaryClear (heap : Heap) (object : Core.Module.Dictionary.Object)
+    (arity : Nat) : Except Failure Class.HeapUpdate :=
+  if (heap.dictionaryEntries? object).isNone then .error .unsupportedDictionaryOperand
+  else if arity = 0 then .ok ⟨⟨object.address⟩, .dictionaryData [], none⟩
+  else .error (.defined (Class.typeError s!"dict.clear() takes no arguments ({arity} given)"))
+
+def clearBoundDictionary {H : Type} (ops : Preparation H) (heap : H)
+    (object : Core.Module.Dictionary.Object) (arity : Nat) : EStateM.Result Failure H Value :=
+  match prepareBoundDictionaryClear (ops.project heap) object arity with
+  | .error failure => .error failure heap
+  | .ok update =>
+    match applyHeapUpdateWith ops heap update with
+    | .ok _ reached => .ok .none reached
+    | .error failure reached => .error failure reached
+
+/-- A normal callback result raises the configured assertion. A matching
+exception returns None. Other failures leave with their reached heap. -/
+def settleDictionaryExpectation {H : Type} (expected : ExceptionClass) (onReturn : Option String) :
+    EStateM.Result Failure H Value → EStateM.Result Failure H Value
+  | .ok _ reached => .error (.defined (onReturn.elim .assertionError (assertFailError ∘ Core.Text.ofString))) reached
+  | .error (.defined error) reached =>
+    if expected.catches error.classify then .ok .none reached else .error (.defined error) reached
+  | .error failure reached => .error failure reached
+
+def expectDictionaryException {H : Type} (ops : Preparation H) (heap : H) (onReturn : Option String) :
+    List Value → EStateM.Result Failure H Value
+  | .exceptionClass expected :: .boundDictionaryClear object :: arguments =>
+    settleDictionaryExpectation expected onReturn (clearBoundDictionary ops heap object arguments.length)
+  | _ => .error .unsupportedPreparedCall heap
+
+/-- Immediate natives can mutate the reached heap without entering a
+Python frame. -/
 def invokeImmediate {H : Type} (ops : Preparation H) (heap : H) (arguments : List Value) :
     NativeCallable → EStateM.Result Failure H Value
   | .stockHasattr =>
@@ -392,6 +429,8 @@ def invokeImmediate {H : Type} (ops : Preparation H) (heap : H) (arguments : Lis
   | .stockIterator operation => applyIteratorAction ops heap (Iterator.prepare (ops.project heap) operation arguments)
   | .boundIteratorNext receiver =>
     applyIteratorAction ops heap (Iterator.prepareBoundNext (ops.project heap) receiver arguments)
+  | .boundDictionaryClear object => clearBoundDictionary ops heap object arguments.length
+  | .assertRaises onReturn => expectDictionaryException ops heap onReturn arguments
   | native => withHeap heap (native.invokePure (ops.project heap) arguments)
 
 def invokePrepared {H : Type} (ops : Preparation H) (heap : H) (callee : Value)

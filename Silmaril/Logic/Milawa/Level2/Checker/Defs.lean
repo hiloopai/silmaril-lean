@@ -6,9 +6,6 @@ public import Silmaril.Logic.Milawa.Level2.Rules.Defs
 
 namespace Silmaril.Milawa.Level2
 
-def ruleFor (tag : String) : Option Rule :=
-  rules.find? (fun rule => rule.name == tag)
-
 def nilExtras : Level1.Extras → Bool
   | .none => true
   | _ => false

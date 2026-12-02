@@ -228,8 +228,12 @@ retaining the heap and errors, so the entire outcome agrees exactly,
 including the restored bindings and iterator stack. Call termination
 still uses the finite declaration guard and cursor descent uses the
 remaining element count. The proof starts at resolved syntax. The
-source correspondence shares the elaborator.
+source correspondence shares the elaborator. The UTF-8 frontend feeds
+ordinary operands and ordered clauses into this path for name assignments
+and function returns. The checked source theorems identify the normalized
+command or body and the exact denotational outcome after resolution.
 [Theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Thms.lean) · [Normalized source fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/ComprehensionChecks.lean)
+[UTF-8 source scope](starlark-frontend.md#list-and-dictionary-comprehensions)
 
 Within a single evaluation, later iterations can read earlier writes to
 the comprehension block. The Lean profile starts fresh on each visit to
@@ -271,7 +275,11 @@ operand including the key and value. It uses the same admission and
 scratch slot conditions as the list theorem and compares the exact outcome
 and final state after restoring scratch. The source theorem shares the
 elaborator. Successful module initialization freezes the reachable result.
+UTF-8 root assignments and returns use the same emission rule and executable
+insertion semantics. The text controls cover duplicate replacement order,
+key failure, and value failure that precedes hashing an unhashable key.
 [Theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/DictComprehensionChecks.lean) · [Pinned Go fixtures](../../examples/starlark/comprehensions/check.go)
+[UTF-8 controls](../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean)
 
 ## Comprehensions in checked expression positions
 

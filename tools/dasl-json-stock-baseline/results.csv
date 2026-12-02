@@ -1,0 +1,144 @@
+case,phase,threads,guard_seconds,wall_seconds,peak_rss_kib,process_exit,outcome
+inline_array_1024,ingest_build,1,180,1.1671,1949144,0,ok
+inline_array_1024,import_root,1,150,0.4061,1866788,0,ok
+inline_array_1024,fact_one,1,150,0.4082,1869908,0,ok
+inline_array_1024,fact_few,1,150,0.406,1878808,0,ok
+inline_array_1024,parse_and_scan,1,180,1.2108,1873452,0,ok
+inline_array_1024,traverse,1,150,0.6029,1876476,0,ok
+inline_array_16384,parse_and_scan,1,180,3.7168,1965924,0,ok
+inline_array_16384,ingest_build,1,180,15.3348,3304708,0,ok
+inline_array_16384,import_root,1,150,0.5536,1868944,0,ok
+inline_array_16384,fact_one,1,150,0.5526,1877136,0,ok
+inline_array_16384,traverse,1,150,1.2117,1937384,0,ok
+inline_array_165670,parse_and_scan,1,180,180.0672,,124,wall guard
+inline_array_165670,ingest_build,1,180,180.0777,,124,wall guard
+inline_array_32768,parse_and_scan,1,180,17.8861,2063512,0,ok
+inline_array_32768,ingest_build,1,180,31.3225,3301972,1,Lean heartbeat limit (LCNF)
+inline_array_4096,ingest_build,1,180,4.1608,2192324,0,ok
+inline_array_4096,import_root,1,150,0.8122,1868196,0,ok
+inline_array_4096,fact_one,1,150,0.4583,1872900,0,ok
+inline_array_4096,fact_few,1,150,0.4595,1877772,0,ok
+inline_array_4096,parse_and_scan,1,180,1.0045,1890424,0,ok
+inline_array_4096,traverse,1,150,0.7045,1892452,0,ok
+inline_array_65536,parse_and_scan,1,180,54.6152,2258352,0,ok
+inline_array_65536,ingest_build,1,180,77.6196,3490608,1,Lean heartbeat limit (LCNF)
+ndjson_1024kib,emit,5,420,5.5764,2155328,0,ok
+ndjson_1024kib,page0_build,5,420,76.9653,4053632,0,ok
+ndjson_1024kib,index_build,5,420,1.4764,644040,0,ok
+ndjson_1024kib,import_index,5,150,0.2046,548180,0,ok
+ndjson_1024kib,import_page,5,150,1.2236,1841092,0,ok
+ndjson_1024kib,fact_decode,5,150,0.4566,1843504,0,ok
+ndjson_1024kib,pages_remaining,5,420,420.0701,,124,wall guard
+ndjson_64kib,emit,8,420,3.8847,1926304,0,ok
+ndjson_64kib,page0_build,8,420,34.2204,4066048,0,ok
+ndjson_64kib,index_build,8,420,0.3529,566964,0,ok
+ndjson_64kib,import_index,8,150,0.3533,545920,0,ok
+ndjson_64kib,import_page,8,150,1.0652,1840820,0,ok
+ndjson_64kib,fact_decode,8,150,0.4531,1843608,0,ok
+ndjson_64kib,pages_remaining,8,420,155.3532,4005896,0,ok
+ndjson_64kib,concordance,8,420,73.7873,3506480,0,ok
+ndjson_64kib,import_all,8,150,1.6882,1916288,0,ok
+ndjson_64kib,fact_global,8,150,3.0941,1921216,0,ok
+ndjson_64kib,traverse_bytes,8,150,6.721,2075216,0,ok
+ndjson_64kib,traverse_ast,8,150,14.7716,2079620,0,ok
+ndjson_many,emit,1,180,2.681,1915500,0,ok
+ndjson_many,page0_build,1,180,0.9619,2289376,0,ok
+ndjson_many,index_build,1,180,0.7571,604052,0,ok
+ndjson_many,import_page,1,150,0.4586,1834848,0,ok
+ndjson_many,fact_decode,1,150,0.4581,1839832,0,ok
+ndjson_many,import_path,1,150,0.4083,1837416,0,ok
+ndjson_many,pages_remaining,1,180,180.1024,,124,wall guard
+ndjson_many,import_index,1,150,0.3173,546980,0,ok
+ndjson_many,fact_path,1,150,6.6925,1969020,0,ok
+ndjson_many,fact_profile,1,150,0.8543,1966684,0,ok
+ndjson_many,fact_few,1,150,0.9074,1968960,0,ok
+ndjson_many,pages_resume,1,180,12.1892,2291432,0,ok
+ndjson_many,concordance,1,180,51.0028,2849216,0,ok
+ndjson_many,import_all,1,150,0.7565,1904712,0,ok
+ndjson_many,fact_global,1,150,0.9581,1908120,0,ok
+ndjson_many,traverse_bytes,1,150,0.806,2055528,0,ok
+ndjson_many,traverse_ast,1,150,0.7059,2075264,0,ok
+ndjson_many,import_path_runtime,1,150,0.9065,1962388,0,ok
+ndjson_mixed_5k,emit,1,180,3.0845,1911948,0,ok
+ndjson_mixed_5k,page0_build,1,180,1.6696,2333416,0,ok
+ndjson_mixed_5k,index_build,1,180,0.3553,573348,0,ok
+ndjson_mixed_5k,import_page,1,150,0.4071,1837284,0,ok
+ndjson_mixed_5k,fact_decode,1,150,0.4573,1840104,0,ok
+ndjson_mixed_5k,import_path,1,150,0.4559,1835836,0,ok
+ndjson_mixed_5k,pages_remaining,1,180,34.5016,2352076,0,ok
+ndjson_mixed_5k,concordance,1,180,5.2992,2252352,0,ok
+ndjson_mixed_5k,import_all,1,150,0.4592,1857908,0,ok
+ndjson_mixed_5k,fact_global,1,150,0.4579,1867196,0,ok
+ndjson_mixed_5k,import_index,1,150,0.3427,546008,0,ok
+ndjson_mixed_5k,fact_path,1,150,1.1029,1969348,0,ok
+ndjson_mixed_5k,traverse_bytes,1,150,0.9042,1993708,0,ok
+ndjson_mixed_5k,traverse_ast,1,150,0.9055,2021768,0,ok
+ndjson_mixed_5k,import_path_runtime,1,150,3.0222,1962580,0,ok
+ndjson_wide_array_1024,emit,1,180,4.0733,1910420,0,ok
+ndjson_wide_array_1024,page0_build,1,180,5.4815,2512396,1,Lean recursion depth
+ndjson_wide_array_128,emit,1,180,6.6574,1903620,0,ok
+ndjson_wide_array_128,page0_build,1,180,2.069,2274204,1,Lean recursion depth
+ndjson_wide_array_16,emit,1,180,4.0148,1903176,0,ok
+ndjson_wide_array_16,page0_build,1,180,1.7742,2296104,0,ok
+ndjson_wide_array_17,emit,1,180,3.4234,1900732,0,ok
+ndjson_wide_array_17,page0_build,1,180,0.9587,2286544,0,ok
+ndjson_wide_array_18,emit,1,180,2.8721,1903880,0,ok
+ndjson_wide_array_18,page0_build,1,180,1.1653,2298320,0,ok
+ndjson_wide_array_20,emit,1,180,2.8222,1903164,0,ok
+ndjson_wide_array_20,page0_build,1,180,1.0617,2299340,0,ok
+ndjson_wide_array_24,emit,1,180,2.769,1900400,0,ok
+ndjson_wide_array_24,page0_build,1,180,1.166,2321968,0,ok
+ndjson_wide_array_25,emit,1,180,3.4834,1900036,0,ok
+ndjson_wide_array_25,page0_build,1,180,2.1713,2293228,1,Lean recursion depth
+ndjson_wide_array_256,emit,1,180,51.3442,1903564,0,ok
+ndjson_wide_array_256,page0_build,1,180,1.8707,2309852,1,Lean recursion depth
+ndjson_wide_array_26,emit,1,180,3.1733,1900368,0,ok
+ndjson_wide_array_26,page0_build,1,180,1.3627,2279536,1,Lean recursion depth
+ndjson_wide_array_27,emit,1,180,3.278,1903100,0,ok
+ndjson_wide_array_27,page0_build,1,180,1.4661,2274900,1,Lean recursion depth
+ndjson_wide_array_28,emit,1,180,2.8196,1905728,0,ok
+ndjson_wide_array_28,page0_build,1,180,1.4695,2276944,1,Lean recursion depth
+ndjson_wide_array_31,emit,1,180,8.7646,1900548,0,ok
+ndjson_wide_array_31,page0_build,1,180,9.0682,2295528,1,Lean recursion depth
+ndjson_wide_array_32,emit,1,180,4.7141,1902856,0,ok
+ndjson_wide_array_32,page0_build,1,180,1.2592,2285952,1,Lean recursion depth
+ndjson_wide_array_64,emit,1,180,6.267,1903216,0,ok
+ndjson_wide_array_64,page0_build,1,180,1.4696,2279864,1,Lean recursion depth
+ndjson_wide_string_1024,emit,1,180,2.9185,1902480,0,ok
+ndjson_wide_string_1024,page0_build,1,180,1.261,2277560,1,Lean recursion depth
+ndjson_wide_string_112,emit,1,180,2.8817,1898980,0,ok
+ndjson_wide_string_112,page0_build,1,180,1.1622,2271876,1,Lean recursion depth
+ndjson_wide_string_128,emit,1,180,3.0706,1903612,0,ok
+ndjson_wide_string_128,page0_build,1,180,0.8547,2263060,1,Lean recursion depth
+ndjson_wide_string_256,emit,1,180,15.0751,1901004,0,ok
+ndjson_wide_string_256,page0_build,1,180,37.5616,2257796,1,Lean recursion depth
+ndjson_wide_string_512,emit,1,180,3.3235,1902388,0,ok
+ndjson_wide_string_512,page0_build,1,180,1.0614,2259628,1,Lean recursion depth
+ndjson_wide_string_64,emit,1,180,3.8851,1901044,0,ok
+ndjson_wide_string_64,page0_build,1,180,2.3984,2346804,0,ok
+ndjson_wide_string_65,emit,1,180,3.2229,1906276,0,ok
+ndjson_wide_string_65,page0_build,1,180,2.2657,2358628,0,ok
+ndjson_wide_string_66,emit,1,180,5.4075,1905716,0,ok
+ndjson_wide_string_66,page0_build,1,180,10.5429,2334492,0,ok
+ndjson_wide_string_67,emit,1,180,16.8231,1903612,0,ok
+ndjson_wide_string_67,page0_build,1,180,1.1621,2265332,1,Lean recursion depth
+ndjson_wide_string_68,emit,1,180,3.3967,1901128,0,ok
+ndjson_wide_string_68,page0_build,1,180,1.3698,2260324,1,Lean recursion depth
+ndjson_wide_string_72,emit,1,180,5.5938,1901148,0,ok
+ndjson_wide_string_72,page0_build,1,180,4.268,2260512,1,Lean recursion depth
+ndjson_wide_string_76,emit,1,180,22.4074,1906076,0,ok
+ndjson_wide_string_76,page0_build,1,180,1.4147,2262736,1,Lean recursion depth
+ndjson_wide_string_79,emit,1,180,3.329,1898536,0,ok
+ndjson_wide_string_79,page0_build,1,180,1.2651,2269508,1,Lean recursion depth
+ndjson_wide_string_80,emit,1,180,22.3582,1903436,0,ok
+ndjson_wide_string_80,page0_build,1,180,1.2631,2267552,1,Lean recursion depth
+ndjson_wide_string_96,emit,1,180,2.8313,1901044,0,ok
+ndjson_wide_string_96,page0_build,1,180,1.0623,2267336,1,Lean recursion depth
+clang_small,parse_and_scan,1,180,3.9934,2031084,0,ok
+clang_small,ingest_build,1,180,6.4825,2171104,0,ok
+clang_small,import_root,1,150,0.9307,1978512,0,ok
+clang_small,fact_one,1,150,1.2185,1985472,0,ok
+clang_small,fact_few,1,150,1.181,1985668,0,ok
+clang_small,traverse,1,150,0.9618,1993092,0,ok
+clang_mib,parse_and_scan,1,180,180.1525,2201712,-15,wall guard
+clang_mib,ingest_build,1,180,180.2382,2288388,-15,wall guard

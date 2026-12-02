@@ -20,7 +20,7 @@ theorem step_iff_source {name : String} {rule : Rule} (found : ruleFor name = so
   simp only [step, found, Bool.and_eq_true,
     check_iff_source (certify_found found)]
 
-private theorem reduce_step {ctx : Context} {method : Level1.Method} {claim : Formula}
+theorem reduce_step {ctx : Context} {method : Level1.Method} {claim : Formula}
     {children : List Level1.Appeal} {extras : Level1.Extras}
     (accepted : step ctx method claim (children.map Level1.Appeal.claim) extras = true)
     (checked : Level1.Appeal.checkForest ctx children = true) :
@@ -42,6 +42,26 @@ private theorem reduce_step {ctx : Context} {method : Level1.Method} {claim : Fo
     simp only [reduceStep, accepted, ↓reduceIte]
     refine ⟨_, rfl, Level1.accepts_iff.mpr ⟨?_, rfl⟩⟩
     simp [Level1.Appeal.checkTree, accepted, checked]
+
+private theorem forest_witness {ctx : Context} (fs : List Formula)
+    (derived : ∀ f ∈ fs, Level1.Derives ctx f) :
+    ∃ ws, ws.map Level1.Appeal.claim = fs ∧ Level1.Appeal.checkForest ctx ws = true := by
+  induction fs with
+  | nil => exact ⟨[], rfl, rfl⟩
+  | cons f fs ih =>
+    obtain ⟨w, accepts⟩ := Level1.derives_witness (derived f (by simp))
+    obtain ⟨checked, conclusion⟩ := Level1.accepts_iff.mp accepts
+    obtain ⟨ws, claims, checks⟩ := ih (fun g mem => derived g (List.mem_cons_of_mem f mem))
+    exact ⟨w :: ws, by simp [conclusion, claims],
+      by simp [Level1.Appeal.checkForest, checked, checks]⟩
+
+theorem step_derives {ctx : Context} {method : Level1.Method} {claim : Formula}
+    {premises : List Formula} {extras : Level1.Extras}
+    (accepted : step ctx method claim premises extras = true)
+    (derived : ∀ f ∈ premises, Level1.Derives ctx f) : Level1.Derives ctx claim := by
+  obtain ⟨ws, claims, checks⟩ := forest_witness premises derived
+  obtain ⟨_, _, witness⟩ := reduce_step (by simpa only [claims] using accepted) checks
+  exact Level1.level_contract witness
 
 mutual
   private theorem reduce_checked (ctx : Context) (a : Level1.Appeal)
@@ -79,5 +99,21 @@ theorem reduction_preserves {ctx : Context} {a : Level1.Appeal} {claim : Formula
     rw [← shape]
     exact reduce_checked ctx a checked
   · simp [Level.Accepts, level, checked] at accepted
+
+theorem derives_of_shape {ctx : Context} {tag : String} {result : Pattern}
+    {premises : List Pattern} {supplied : List Nat}
+    (shape : (ruleFor tag).map Rule.shape = some (tag, result, premises, supplied))
+    (env : Nat → Formula) (wf : (result.substitute env).wellFormed ctx.hasArity = true)
+    (suppliedWf : ∀ i ∈ supplied, (env i).wellFormed ctx.hasArity = true)
+    (children : ∀ f ∈ premises.map (Pattern.substitute env), Level1.Derives ctx f) :
+    Level1.Derives ctx (result.substitute env) := by
+  cases found : ruleFor tag with
+  | none => simp [found] at shape
+  | some rule =>
+    simp only [found, Option.map_some, Option.some.injEq, Rule.shape, Prod.mk.injEq] at shape
+    obtain ⟨ht, hr, hp, hs⟩ := shape
+    apply step_derives (method := .unsupported tag) (extras := .none) _ children
+    refine (step_iff_source found _ _ _ _).2 ⟨syntax_of_arity wf, ?_⟩
+    exact ⟨ht.symm, rfl, env, by rw [hr], by rw [hp], by simpa only [hs] using suppliedWf⟩
 
 end Silmaril.Milawa.Level2.Proofs

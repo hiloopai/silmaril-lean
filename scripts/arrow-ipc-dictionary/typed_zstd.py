@@ -34,7 +34,7 @@ def generate():
     return result
 
 
-def frames(ipc):
+def frames(ipc, *, feature=None):
     offset = 0
     while True:
         continuation, size = struct.unpack_from("<II", ipc, offset)
@@ -50,7 +50,13 @@ def frames(ipc):
         header = WIRE["table"](metadata, message, 2)
         assert WIRE["scalar"](metadata, message, 0, "<H") == 4
         if kind == 1:
-            assert not length and WIRE["table"](metadata, header, 3) is None
+            assert not length
+            features = WIRE["table"](metadata, header, 3)
+            if feature is None:
+                assert features is None
+            else:
+                assert features is not None
+                assert struct.unpack_from("<Iq", metadata, features) == (1, feature)
         else:
             if kind == 2:
                 assert not WIRE["scalar"](metadata, header, 2, "<B")

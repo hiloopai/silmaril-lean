@@ -423,4 +423,63 @@ set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1000000 in
 theorem rules_certified : rules.all Rule.certified = true := by decide
 
+@[expose] def ruleFor (tag : String) : Option Rule :=
+  rules.find? (fun rule => rule.name == tag)
+
+/-- The guard data of a dispatcher entry, independent of its recipe. -/
+abbrev Shape := String × Pattern × List Pattern × List Nat
+
+@[expose] def Rule.shape (r : Rule) : Shape := (r.name, r.result, r.premises, r.supplied)
+
+
+theorem shape_commute_or :
+    (ruleFor "BUILD.COMMUTE-OR").map Rule.shape =
+      some ("BUILD.COMMUTE-OR", (.disj (.var 1) (.var 0)),
+        [(.disj (.var 0) (.var 1))], []) := by decide
+
+theorem shape_disjoined_commute_or :
+    (ruleFor "BUILD.DISJOINED-COMMUTE-OR").map Rule.shape =
+      some ("BUILD.DISJOINED-COMMUTE-OR", (.disj (.var 4) (.disj (.var 1) (.var 0))),
+        [(.disj (.var 4) (.disj (.var 0) (.var 1)))], []) := by decide
+
+theorem shape_disjoined_left_expansion :
+    (ruleFor "BUILD.DISJOINED-LEFT-EXPANSION").map Rule.shape =
+      some ("BUILD.DISJOINED-LEFT-EXPANSION", (.disj (.var 4) (.disj (.var 1) (.var 0))),
+        [(.disj (.var 4) (.var 0))], [1]) := by decide
+
+theorem shape_disjoined_modus_ponens :
+    (ruleFor "BUILD.DISJOINED-MODUS-PONENS").map Rule.shape =
+      some ("BUILD.DISJOINED-MODUS-PONENS", (.disj (.var 4) (.var 1)),
+        [(.disj (.var 4) (.var 0)), (.disj (.var 4) (.disj (.neg (.var 0)) (.var 1)))], []) := by decide
+
+theorem shape_disjoined_modus_ponens_2 :
+    (ruleFor "BUILD.DISJOINED-MODUS-PONENS-2").map Rule.shape =
+      some ("BUILD.DISJOINED-MODUS-PONENS-2", (.disj (.var 4) (.var 1)),
+        [(.disj (.var 4) (.neg (.var 0))), (.disj (.var 4) (.disj (.var 0) (.var 1)))], []) := by decide
+
+theorem shape_disjoined_right_associativity :
+    (ruleFor "BUILD.DISJOINED-RIGHT-ASSOCIATIVITY").map Rule.shape =
+      some ("BUILD.DISJOINED-RIGHT-ASSOCIATIVITY", (.disj (.var 4) (.disj (.var 0) (.disj (.var 1) (.var 2)))),
+        [(.disj (.var 4) (.disj (.disj (.var 0) (.var 1)) (.var 2)))], []) := by decide
+
+theorem shape_disjoined_right_expansion :
+    (ruleFor "BUILD.DISJOINED-RIGHT-EXPANSION").map Rule.shape =
+      some ("BUILD.DISJOINED-RIGHT-EXPANSION", (.disj (.var 4) (.disj (.var 0) (.var 1))),
+        [(.disj (.var 4) (.var 0))], [1]) := by decide
+
+theorem shape_merge_implications :
+    (ruleFor "BUILD.MERGE-IMPLICATIONS").map Rule.shape =
+      some ("BUILD.MERGE-IMPLICATIONS", (.disj (.neg (.disj (.var 0) (.var 1))) (.var 2)),
+        [(.disj (.neg (.var 0)) (.var 2)), (.disj (.neg (.var 1)) (.var 2))], []) := by decide
+
+theorem shape_modus_ponens :
+    (ruleFor "BUILD.MODUS-PONENS").map Rule.shape =
+      some ("BUILD.MODUS-PONENS", (.var 1),
+        [(.var 0), (.disj (.neg (.var 0)) (.var 1))], []) := by decide
+
+theorem shape_modus_ponens_2 :
+    (ruleFor "BUILD.MODUS-PONENS-2").map Rule.shape =
+      some ("BUILD.MODUS-PONENS-2", (.var 1),
+        [(.neg (.var 0)), (.disj (.var 0) (.var 1))], []) := by decide
+
 end Silmaril.Milawa.Level2

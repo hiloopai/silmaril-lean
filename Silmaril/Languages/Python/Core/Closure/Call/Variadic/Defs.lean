@@ -34,7 +34,7 @@ def expandPositional : Value → Except PositionalInputFailure (List Value)
       | .scalar value => .ok (Value.ofScalar value)
       | .text _ => .error .unsupportedIterable
   | .none | .int _ | .bool _ | .float64 _ | .exceptionClass _ | .exceptionInstance _ | .function _ => .error .notIterable
-  | .linkedClass _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockStrClass | .assertInHelper | .stockIterator _ | .boundIteratorNext _ => .error .notIterable
+  | .linkedClass _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockStrClass | .assertInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionaryClear _ | .assertRaisesHelper _ => .error .notIterable
   | .text _ | .dictionary _ | .dictionaryData _ | .linkedInstanceData ..
   | .tupleIterator _ | .tupleIteratorData _ => .error .unsupportedIterable
 

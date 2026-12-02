@@ -187,6 +187,7 @@ inductive Slot where
   | whole (contents : Contents)
   | slice (allocation : Nat) (contents : Contents)
   | unique (lifetime : Lft) (layout : Layout)
+  | shared (lifetime : Lft) (layout : Layout)
   | blockedBox (lifetime : Lft) (layout : Layout)
   | blockedUnique (blocker parent : Lft) (layout : Layout)
   | function {n : Nat} (scheme : FunctionScheme n)
@@ -194,13 +195,13 @@ inductive Slot where
 /-- The layout of a slot. Only owning slots supply pointer freeability. -/
 def Slot.contents : Slot → Contents
   | .whole ty | .slice _ ty => ty
-  | .unique _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => .initialized ty
+  | .unique _ ty | .shared _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => .initialized ty
   | .function _ => .uninit 1
 
 def Slot.allocation : Slot → Nat
   | .whole ty => ty.width
   | .slice n _ => n
-  | .unique _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => ty.width
+  | .unique _ ty | .shared _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => ty.width
   | .function _ => 1
 
 /-- Connect a one-cell value slot to the corresponding boxed contents. -/
@@ -450,6 +451,16 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       (take : T.Perm ((.var dst, .whole (.uninit ty.width)) :: (.var src, .whole ty) :: rest))
       (tail : Body ret returnL scope ((.var dst, .whole ty) :: (.var src, .whole (.uninit ty.width)) :: rest) next localCont current returnTy external) :
       Body ret returnL scope T (.letIn .anon (memcpyExpr (.var dst) (.lit (.int ty.width)) (.var src)) next) localCont current returnTy external
+  /-- Frozen `type_memcpy` with `read_shr` and a whole uninitialized destination.
+  Preserve the shared source and retype the separate writable box. -/
+  | copyShared {ret returnL returnTy external current localCont scope T rest dst src κ ty next}
+      (dstBound : PathBound scope dst) (srcBound : PathBound scope src)
+      (live : CallLifetime current κ external)
+      (take : ExtractInputs T [(dst, .whole (.uninit ty.width)), (src, .shared κ ty)] rest)
+      (tail : Body ret returnL scope ((dst, .whole (.initialized ty)) :: (src, .shared κ ty) :: rest)
+        next localCont current returnTy external) :
+      Body ret returnL scope T (.letIn .anon (memcpyExpr dst (.lit (.int ty.width)) src) next)
+        localCont current returnTy external
   /-- Frozen owned case. The same index selects the layout, expression, and
   choice of branch context. Branches may choose either context independently. -/
   | caseOwn {ret returnL returnTy external current localCont scope T rest p owner variants} (arms : List (Expr × CaseMode))
@@ -474,6 +485,24 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       (take : Extract p (.unique long ty) T rest)
       (tail : Body ret returnL scope ((p, .unique short ty) :: (p, .blockedUnique short long ty) :: rest)
         e localCont current returnTy external) : Body ret returnL scope T e localCont current returnTy external
+  /-- Frozen `tctx_share` at the same path and lifetime. Consume the unique
+  view while retaining the entire frame, including any blocked owner. -/
+  | shareUnique {ret returnL returnTy external current localCont scope T rest p ty κ e}
+      (bound : PathBound scope p) (live : CallLifetime current κ external)
+      (take : Extract p (.unique κ ty) T rest)
+      (tail : Body ret returnL scope ((p, .shared κ ty) :: rest) e localCont current returnTy external) :
+      Body ret returnL scope T e localCont current returnTy external
+  /-- Frozen letpath with Copy extraction of a shared reference. -/
+  | aliasShared {ret returnL returnTy external current localCont scope T p x ty κ next}
+      (fresh : x ∉ scope) (bound : PathBound scope p) (known : (p, .shared κ ty) ∈ T)
+      (tail : Body ret returnL (x :: scope) ((.var x, .shared κ ty) :: T) next
+        localCont current returnTy external) :
+      Body ret returnL scope T (.letIn (.named x) p next) localCont current returnTy external
+  /-- Discard a shared reference entry while retaining blocked owners. -/
+  | releaseShared {ret returnL returnTy external current localCont scope T rest p κ ty e}
+      (take : Extract p (.shared κ ty) T rest)
+      (tail : Body ret returnL scope rest e localCont current returnTy external) :
+      Body ret returnL scope T e localCont current returnTy external
   /-- Whole-borrow arm of frozen unique case, using a syntactic liveness witness. -/
   | caseUnique {ret returnL returnTy external current localCont scope T rest p κ variants} (arms : List Expr)
       (bound : PathBound scope p) (live : CallLifetime current κ external)
@@ -689,6 +718,16 @@ theorem Body.forkFunction {ret returnL returnTy external current localCont n sco
     exact worker
   · exact tail
 
+/-- Shortening followed by sharing at the requested lifetime. The original
+unique view stays blocked until the shorter lifetime ends. -/
+theorem Body.shareReborrowed {ret returnL returnTy external current localCont scope T rest p ty short long e}
+    (bound : PathBound scope p) (incl : LifetimeInclusion current external short long)
+    (live : CallLifetime current short external) (take : Extract p (.unique long ty) T rest)
+    (tail : Body ret returnL scope ((p, .shared short ty) :: (p, .blockedUnique short long ty) :: rest)
+      e localCont current returnTy external) :
+    Body ret returnL scope T e localCont current returnTy external :=
+  .reborrowUnique bound incl take (.shareUnique bound live (.perm (.refl _)) tail)
+
 theorem Body.packUnique {ret returnL returnTy external current localCont scope T rest dst src κ ty next}
     (dstBound : dst ∈ scope) (srcBound : src ∈ scope)
     (take : T.Perm ((.var dst, .whole (.uninit 1)) :: (.var src, .unique κ ty) :: rest))
@@ -788,6 +827,7 @@ noncomputable def Slot.own : Slot → Ownership GF
   | .whole ty => boxOwnership ty.width ty.own
   | .slice n ty => Borrow.ownPtrOwnership n ty.width ty.own
   | .unique κ ty | .blockedUnique _ κ ty => uniqOwnership κ ty.interp.own
+  | .shared κ ty => (sharedRef κ ty.interp).own
   | .blockedBox _ ty => boxOwnership ty.width ty.interp.own
   | .function scheme => functionOwnership scheme.interp
 

@@ -45,6 +45,8 @@ inductive Argument where
   | literal (value : Atom)
   | global (name : String)
 
+def clearAttribute : String := "clear"
+
 structure Clear where
   receiver : String
   arguments : List Argument

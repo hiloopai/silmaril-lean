@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Languages.Starlark.Frontend.Module.ComprehensionChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.ComprehensionChecks
 import Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks
 meta import Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks
 import Silmaril.Languages.Starlark.Frontend.Checks
@@ -54,6 +56,7 @@ open Silmaril.Languages.Starlark.Frontend.Module
     conditionalCallControls branchCallControls branchSyntaxControls branchSpanSource branchTestSpans
     listDisplayControls listSyntaxControls listSpanSource listDisplaySpans
     dictionaryDisplayControls dictionaryDisplaySyntax
+    comprehensionControls comprehensionSyntax
     tupleDisplayControls tupleSyntaxControls tupleSpanSource tupleDisplaySpans forControls forSyntaxControls
     patternAssignmentControls patternAssignmentSyntax globalPatternControls globalPatternSyntax
     PatternLoadControl patternProducerLabel patternProducer patternLoadControls patternLoadCollision
@@ -350,10 +353,12 @@ public def main (args : List String) : IO Unit := do
       ("module", Json.mkObj [("phase", toJson "validation"), ("want", toJson "can't assign to sliceexpr")])]
   let modules := modules.push patternLoadCollisionFixture ++ stores.toArray.map simpleStoreFixture ++
     profileFixtures ++ sliceTargets
-  let modules := modules ++ dictionaryDisplayControls.toArray.map fun (name, source, phase, want, events) =>
+  let modules := modules ++ (dictionaryDisplayControls ++ comprehensionControls).toArray.map
+      fun (name, source, phase, want, events) =>
     Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson true),
       ("module", Json.mkObj
-        [("phase", toJson phase), ("want", toJson want), ("events", toJson ("[" ++ events ++ "]"))])]
+        [("phase", toJson phase), ("want", toJson want),
+          ("events", toJson (if events.isEmpty then "" else "[" ++ events ++ "]"))])]
   let frozenStores :=
     frozenStoreControls ++ frozenAddIndexControls ++ frozenIndexedArithmeticControls ++ frozenNameAugmentControls
   let loaders := Silmaril.Languages.Starlark.Frontend.Module.Loader.controls.toArray.map loaderFixture ++
@@ -374,7 +379,7 @@ public def main (args : List String) : IO Unit := do
       loadedDictionaryUnionControls).toArray.flatMap
       (fun control => #[frozenStoreFixture control, frozenStoreFixture control true])
   let moduleSyntax := (branchSyntaxControls ++ listSyntaxControls ++ tupleSyntaxControls ++ forSyntaxControls ++
-      dictionaryDisplaySyntax)
+      dictionaryDisplaySyntax ++ comprehensionSyntax)
     |>.map fun (name, source, _, accepts) => (name, source, accepts)
   let moduleSyntax := (moduleSyntax ++ patternAssignmentSyntax ++ globalPatternSyntax ++ subscriptAssignmentSyntax).toArray.map
     fun (name, source, accepts) =>

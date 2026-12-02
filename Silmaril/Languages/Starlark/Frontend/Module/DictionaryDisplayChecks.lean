@@ -107,7 +107,6 @@ private def lenError : Lists.Error → Bool
 public def dictionaryDisplaySyntax : List (String × String × DiagnosticKind × Bool) := [
   ("dict-display-missing-colon", "out={1 2}", .expected "':'", false),
   ("dict-display-double-comma", "out={1:2,,}", .expected "an expression", false),
-  ("dict-comprehension-outside-profile", "out={f(x): x for x in xs}", .unsupported .collection, true),
   ("dict-display-computed-direct-keyword-spread", "out=f(**{id('k'):1})", .unsupported .spreadKey, true),
   ("dict-display-not-a-positional-spread", "out=f(*{1:2})", .unsupported .callArguments, true)]
 

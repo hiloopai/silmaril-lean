@@ -56,6 +56,13 @@ inductive AtLayout (source : KBytes) (mode : Mode) (layout : Layout) : Nat → N
       (accepted : layout.accepts mode text = true) :
       AtLayout source mode layout start (start + text.utf8ByteSize)
 
+/-- Source-independent checks for the width, packing, and grammar of a layout fragment. -/
+structure AtLayout.TokenChecks (mode : Mode) (kind : Layout) (text : String)
+    (width packed : Nat) : Prop where
+  width_eq : text.utf8ByteSize = width
+  packed_eq : KBytes.leVal text.toUTF8.data.toList = packed
+  accepted : kind.accepts mode text = true
+
 /- Explicit grammars for the semantic profile and its two container sequences.
 Sequence joins combine adjacent ranges without flattening either operand. -/
 mutual

@@ -7,6 +7,7 @@ public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Product.Borrow.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Operational.Iris.Adequacy.Thms
 
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.PackedType.Recursive.Traits.Defs
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Cell.Copy.Defs
 
 import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 
@@ -246,6 +247,25 @@ theorem send_context_interp (env : Environment) (input : Context)
     (send : ∀ entry ∈ input, SendSlot entry.2) (sender receiver : NaInvPoolName) :
     typeCtx sender (Context.interp (GF := GF) env input) ⊢ typeCtx receiver (Context.interp env input) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.send_context_interp env input send sender receiver
+
+/-- The full frozen Copy law for the owned unit, sum and product grammar. -/
+theorem layout_copy (layout : Layout) : PackedCopy (layout.interp (GF := GF)) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.layout_copy layout
+
+/-- Interpret the same-lifetime shared view with its exact framed context. -/
+theorem share_unique_interp (E : ExternalCtx) (L : LocalCtx) (env : Environment)
+    {required : ExternalCtx} {p : Expr} {κ : Lft} {ty : Layout} {T rest : Context}
+    (available : required ⊆ E) (live : CallLifetime L κ required)
+    (take : Extract p (.unique κ ty) T rest) :
+    TypeCtxIncl E L (Context.interp (GF := GF) env T)
+      (Context.interp env ((p, .shared κ ty) :: rest)) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.share_unique_interp E L env available live take
+
+/-- Shared entries alone cannot supply a whole box or an owning slice to a write. -/
+theorem shared_context_no_write_destination {T rest : Context} {p : Expr} {slot : Slot}
+    (onlyShared : ∀ entry ∈ T, ∃ κ ty, entry.2 = .shared κ ty) (owning : slot.isOwner) :
+    ¬ Extract p slot T rest :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.shared_context_no_write_destination onlyShared owning
 
 /-- Interpret a body under its ordered lexical continuation context. -/
 theorem body_typed_with_locals {ret returnL scope T e localCont L returnTy required} (derivation : Body ret returnL scope T e localCont L returnTy required)

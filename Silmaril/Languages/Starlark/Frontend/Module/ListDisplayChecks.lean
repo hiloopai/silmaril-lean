@@ -106,7 +106,6 @@ public def listSyntaxControls : List (String × String × DiagnosticKind × Bool
   ("list-missing-comma", "out=[f() g()]", .expected "',' or ']'", false),
   ("list-double-comma", "out=[f(),, g()]", .expected "an expression", false),
   ("list-semicolon", "out=[f(); g()]", .expected "',' or ']'", false),
-  ("list-comprehension-outside-profile", "out=[f(x) for x in xs]", .unsupported .collection, true),
   ("list-default-outside-profile", "def f(x=[g()]):\n  return x", .unsupported .collection, true)]
 
 #guard listSyntaxControls.all fun (_, source, expected, _) =>

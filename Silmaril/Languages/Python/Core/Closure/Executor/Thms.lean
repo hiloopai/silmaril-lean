@@ -31,6 +31,13 @@ theorem eval_prepared_call {layout : Layout} {globals : GlobalLookup} {heap : He
       | .error failure reached => .error failure reached :=
   Proofs.Languages.Python.Core.Closure.Executor.eval_prepared_call callee arguments
 
+theorem clearBoundDictionary_wrongArity {H : Type} (ops : Preparation H) (heap : H)
+    (object : Core.Module.Dictionary.Object) {entries : List Core.Module.Dictionary.Entry} {arity : Nat}
+    (live : (ops.project heap).dictionaryEntries? object = some entries) (wrong : arity ≠ 0) :
+    clearBoundDictionary ops heap object arity =
+      .error (.defined (Class.typeError s!"dict.clear() takes no arguments ({arity} given)")) heap := by
+  simp [clearBoundDictionary, prepareBoundDictionaryClear, live, wrong]
+
 theorem stepWith_iff {table : CodeTable} {globals : GlobalLookup} {builder : Class.Builder}
     {source target : State} {label : Option Event} :
     StepWith table globals builder source label target ↔ advanceWith table globals builder source = some (label, target) :=

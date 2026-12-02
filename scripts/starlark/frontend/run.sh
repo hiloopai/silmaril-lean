@@ -28,7 +28,8 @@ lake build --wfail +Silmaril.Languages.Starlark.Frontend.Checks \
   +Silmaril.Languages.Starlark.Frontend.Module.BranchCallChecks \
   +Silmaril.Languages.Starlark.Frontend.Module.ListDisplayChecks \
   +Silmaril.Languages.Starlark.Frontend.Module.TupleDisplayChecks \
-  +Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks
+  +Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.ComprehensionChecks
 lake env lean -DautoImplicit=false -DwarningAsError=true --run "$script_dir/Fixtures.lean" \
   "$oracle/fixtures.json"
 

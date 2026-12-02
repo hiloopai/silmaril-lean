@@ -406,7 +406,8 @@ structure AttributeRead (scope : Scope) where
   receiver : Name
   reference : GlobalReference scope receiver
   field : Name
-  readable : field = Core.Closure.Iterator.nextAttribute ∨ Core.Closure.Class.readable field = true
+  readable : field = Core.Closure.Iterator.nextAttribute ∨ field = Core.Module.Dictionary.clearAttribute ∨
+    Core.Closure.Class.readable field = true
 
 def AttributeRead.source {scope : Scope} (read : AttributeRead scope) : Source.Expr :=
   .attribute (.name read.receiver) read.field
@@ -417,10 +418,12 @@ def attributeRead? (scope : Scope) (receivers : List Name) : (source : Source.Ex
     let reference ← globalReference? scope receiver
     if exact : field = Core.Closure.Iterator.nextAttribute then
       some ⟨⟨receiver, reference, field, .inl exact⟩, rfl⟩
+    else if clear : field = Core.Module.Dictionary.clearAttribute then
+      some ⟨⟨receiver, reference, field, .inr (.inl clear)⟩, rfl⟩
     else
       guard (receivers.contains receiver)
       if readable : Core.Closure.Class.readable field = true then
-        some ⟨⟨receiver, reference, field, .inr readable⟩, rfl⟩
+        some ⟨⟨receiver, reference, field, .inr (.inr readable)⟩, rfl⟩
       else none
   | _ => none
 
@@ -1330,7 +1333,9 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         let tail ← lowerPlan tree index rest reached
         return ⟨.chainedCall destination.val factory reference first.val operands.val :: tail.val,
           .chainedCall site destination.property factoryCall first.property operands.property tail.property⟩
-      else if let some ⟨read, same⟩ := attributeRead? tree.scope receivers callee then
+      else if let some ⟨read, same⟩ := (attributeRead? tree.scope receivers callee).filter
+          (fun checked => checked.val.field != Core.Module.Dictionary.clearAttribute ||
+            receivers.contains checked.val.receiver) then
         let destination ← lowerDestination tree.scope target
         let operands ← lowerCallArguments tree.scope receivers arguments
         let tail ← lowerPlan tree index rest receivers
