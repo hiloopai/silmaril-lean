@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level11.Use.Defs
 public import Silmaril.Logic.Milawa.Level11.Induct.Thms
 public import Silmaril.Logic.Milawa.Level11.Fertilize.Thms
 public import Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Thms
+public import Silmaril.Logic.Milawa.Level11.Elim.Thms
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -65,6 +66,7 @@ inductive Tactic where
   | induct (extras : Induct.Extras)
   | fertilize (extras : Fertilize.Extras)
   | conditionalEqsubst (variant : ConditionalEqsubst.Variant) (extras : ConditionalEqsubst.Extras)
+  | elim (variant : Elim.Variant) (names : Elim.Names)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -96,6 +98,7 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
   | .induct extras => Induct.sourceStepOk ctx extras old new
   | .fertilize extras => Fertilize.sourceStepOk ctx extras old new
   | .conditionalEqsubst variant extras => ConditionalEqsubst.sourceStepOk ctx variant extras old new
+  | .elim variant names => Elim.sourceStepOk ctx variant names old new
 
 def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .original goals => goalsOk ctx goals
@@ -141,6 +144,7 @@ structure CompilerEnvironment (ctx : Context) : Type where
   induct : Induct.FormulaEnvironment ctx
   fertilize : Fertilize.Environment ctx
   conditionalEqsubst : ConditionalEqsubst.Environment ctx
+  elim : Elim.Environment ctx
 
 def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
     (tactic : Tactic) (old current : Goals) (proofs : List Level1.Appeal) : Option (List Level1.Appeal) :=
@@ -161,6 +165,9 @@ def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
   | .conditionalEqsubst variant extras, _ => do
     let facts ← env
     ConditionalEqsubst.compileStepWith ctx facts.conditionalEqsubst variant extras old current proofs
+  | .elim variant names, _ => do
+    let facts ← env
+    Elim.compileStepWith ctx facts.elim variant names old current proofs
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/

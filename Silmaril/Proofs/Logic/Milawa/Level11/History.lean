@@ -67,6 +67,10 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
       ConditionalEqsubst.compileStepWith_complete env.conditionalEqsubst source ordered input.checked
     obtain ⟨_, goals, checked, _⟩ := ConditionalEqsubst.compileStepWith_checked compiled
     exact ⟨⟨prior, beq_iff_eq.mpr goals, checked⟩, compiled⟩
+  | elim variant names =>
+    obtain ⟨prior, compiled⟩ := Elim.compileStepWith_complete env.elim source ordered input.checked
+    obtain ⟨_, goals, checked, _⟩ := Elim.compileStepWith_checked compiled
+    exact ⟨⟨prior, beq_iff_eq.mpr goals, checked⟩, compiled⟩
 
 theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
     {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
