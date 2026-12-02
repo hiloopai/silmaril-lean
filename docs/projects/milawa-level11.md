@@ -3,9 +3,9 @@
 Import `Silmaril.Logic.Milawa.Level11.Thms` for the typed guard, the checked
 compiler and its `Level1.Derives` contract. Import
 `Silmaril.Logic.Milawa.Level11.Wrapper.Thms` for histories using `INDUCT`,
-`FERTILIZE` or either conditional equality substitution tactic with the
-source wrapper facts. Both entry points consume
-already-lowered Level 1 children.
+`FERTILIZE`, conditional equality substitution or destructor elimination
+with the source wrapper facts. Both entry points consume already-lowered
+Level 1 children.
 The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../NOTICES/milawa/LICENSE.md)
 
@@ -64,8 +64,8 @@ The scalar tuning fields have their type checks. Their effects on rewrite
 search and world-update execution belong to the consuming tactics. This
 slice uses the direct per-world checks corresponding to the source fast
 checks. The typed wrapper checks the global definition table and fixed
-arity profile and supplies the INDUCT, FERTILIZE and conditional equality
-substitution membership obligations.
+arity profile and supplies the INDUCT, FERTILIZE, conditional substitution
+and destructor elimination membership obligations.
 The cumulative registry and lower-level recursion remain open.
 [Wrapper facts](milawa-level11-induct.md#skeleton-dispatch-and-source-wrapper)
 [Shared world contract](milawa-world.md) · [World shape and arities][world] ·
@@ -88,7 +88,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` | Requires the unchanged ordered vector and the fields inspected by each guard. The type carries the required tuple shape. `RESTRICT` checks term syntax and `UPDATE-NOEXEC` checks both function-symbol lists. The proof vector passes through. Uninspected fields, world-update execution and world generation are outside this port. |
 | `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL` | Use the first correctness appeal followed by applicability and replacement, in source order. The first variant returns the exact input tail. The all variant pairs the two blocks by the old goal count. [First][eqsubst] · [All][eqsubst-all] · [Checked lowering](milawa-level11-conditional-eqsubst.md) |
 | `DISTRIBUTE-ALL` | Needs the type 1 and type 2 literal-selection and substitution builders in `distribute.try-distributing-clause-list-bldr`. [Source][distribute] |
-| `ELIM-FIRST`, `ELIM-ALL` | Need `elim.elim-clause-bldr` and its list wrapper, including the selected destructor elimination evidence. [Source][elim] |
+| `ELIM-FIRST`, `ELIM-ALL` | Recompute the selected variable and the two fresh names from the old clause and extras. Compile each singleton pass-through or two-child elimination block in source order. FIRST returns the exact input appeal tail. [Source][elim] · [Checked lowering](milawa-level11-elim.md) |
 | `FERTILIZE` | Checks either orientation of the exact negative equality hypothesis and the ordered first-clause replacement. The wrapper facts suffice to build a checked old goal and preserve the input tail appeals. [Source][fertilize] · [Checked lowering](milawa-level11-fertilize.md) |
 | `INDUCT` | Checks the exact basis, ordinal, induction and measure child vector with the old tail. Converts the prefix to the exact Level 1 premises and builds a checked induction node. [Source][induct] · [Checked lowering](milawa-level11-induct.md) |
 | `SPLIT-FIRST`, `SPLIT-ALL` | Need `clause.split-bldr` and `clause.split-list-bldr`, including IF lifting, the split bounds and exact partition of child proofs. [First][split-first] · [All][split-all] |
@@ -99,7 +99,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 
 ### Pending local cases
 
-The ten remaining exported logical tags are `DISTRIBUTE-ALL`, `ELIM-FIRST`, `ELIM-ALL`,
+The eight remaining exported logical tags are `DISTRIBUTE-ALL`,
 `SPLIT-FIRST`, `SPLIT-ALL`, `UREWRITE-FIRST`, `UREWRITE-ALL`,
 `CREWRITE-FIRST`, `CREWRITE-ALL` and `WATERFALL`. The table links their
 source guards and builder requirements.
@@ -206,7 +206,7 @@ typed results in the kernel. [Level 8 dispatcher][level8] ·
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Elim.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Wrapper/Tests.lean
 ```
 
@@ -218,8 +218,8 @@ cleanup with empty and nonempty residual vectors and `USE` on a formula
 with both negation and disjunction. The wrapper tests compile a mixed
 FERTILIZE and INDUCT history and preserve two tail appeals with equal
 conclusions and different proof methods. They also compile a history with
-both conditional substitution tags. The test modules print the axiom
-dependencies of the public contracts.
+both conditional substitution tags and a history using both ELIM tags.
+The test modules print the axiom dependencies of the public contracts.
 
 [source]: https://github.com/acl2/acl2/tree/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/
 [skeleton]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/skeletonp.lisp#L62-L73
