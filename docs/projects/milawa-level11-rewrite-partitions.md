@@ -144,6 +144,49 @@ source checks.
 [Plan shape and validation][plan-validation] · [Plan list handling][plan-list] ·
 [UREWRITE first][urewrite-first] · [UREWRITE all][urewrite-all]
 
+## Live conditional plan attachment
+
+Import `Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Thms` for
+the typed CREWRITE-FIRST and CREWRITE-ALL attachment to
+`Level10.Live` at `439e97058a020a6bab584dbe3ac130631893b82d`.
+`Plan.sourceOk` checks a failed row's original clause shape and uses
+`Level10.Live.claimsGuard` for every progressing row. The guard checks
+the exact recomputed prime and forced vector in the selected world,
+and the entire stored slow record when present. The premise vector
+comes from `Level10.orderedPremises`. The first and all guards then
+check progress and the exact Level 11 goal projections independently
+of proof generation. [Live producer #7111][live-producer] ·
+[Live record and recurrence scope](milawa-live-rewrite.md)
+
+`first_witness` and `all_witness` take the independent guard,
+`Level8.TraceArities`, `Level10.Live.BuildFacts` for each actual
+computed batch, and the checked current vector. The formula compiler
+environment is needed when the respective forced vector is nonempty.
+These theorems prove existence of checked old vectors in the same
+context. The builders pass the actual ordered residual and restored
+forced appeals to the lower checked-record theorem. Every failed row
+returns its input residual, and FIRST returns its original middle
+appeals verbatim. Nonempty ALL force vectors reuse the general
+singleton clausifier after global last-occurrence deduplication.
+[Pinned conditional plan builder][plan-validation] ·
+[CREWRITE first][crewrite-first] · [CREWRITE all][crewrite-all]
+
+`decodeFirst` and `decodeAll` check the outer tuple projections and
+the selected world before decoding records. The plan conversion checks
+FAIL, FAST and SLOW tuples and the slow nonempty slot. Its codec
+parameters decode individual terms, formulas and CCStep records.
+This boundary handles proper inner term and force lists and a
+symbol-named theory. Full raw appeal and CCStep decoding, non-symbol
+theory names and dotted inner term spines remain outside the
+attachment.
+
+The mixed fixture uses a slow nonclosed plan, a failed plan and a fast
+closed plan. A force from a nonempty hypbox is a disjunction. Repeated
+forces test last-occurrence ordering and per-plan restoration.
+Identical conclusions in the untouched tail and force segment carry
+different appeal methods. The fixture also rejects the wrong world,
+a reordered slow record and a reordered force vector.
+
 ## Wrapper assumptions and remaining scope
 
 The source `LEVEL11.PROOFP` checks its method, empty outer child list,
@@ -171,14 +214,19 @@ methods. The split and conditional equality substitution ports are on
 separate topics. [INDUCT/FERTILIZE integration][induct-fertilize] ·
 [Wrapper projection][induct-wrapper] · [Split staging #7020][split-pr]
 
-Level 9 still needs a general world rewriter and Level 8 trace lowering
-through `RW.COMPILE-TRACE`. General Level 10 plans need recomputed
-CCSteps and the `RW.CCSTEP-LIST-BLDR` residual and forced-vector
-contract. #7023 covers restricted trace and CCStep cases. General world recomputation, the lower proof compilers
-and the integration of these checks into skeleton acceptance remain open
-for all four rewrite methods. The live requests and goal projections are
-handoff data. Recursive WATERFALL partitioning, elimination, distribution
-and the cumulative Level 11 dispatcher are outside this topic.
+The common skeleton dispatcher still excludes rewriting. General world
+recomputation is restricted by the source recurrences documented by #7111.
+In particular, nontrivial assumption-database extension and lookup,
+nonempty restrictions, unconditional IF, conditional IF and NOT,
+and evaluation across different definition spines remain gated.
+The typed slow comparison covers the supported StepRecord projection.
+Fast conditional recomputation here uses that producer's summary
+checks. Cumulative fast evaluator correspondence and a wrapper
+projection supplying all record-specific BuildFacts remain open.
+UREWRITE and WATERFALL have separate Level 11 integration dependencies.
+[Live producer #7111][live-producer] ·
+[Level 9 world rewriter][urewrite] · [Waterfall builder][waterfall]
+
 The staged skeleton consumes already checked Level 1 children. The
 extras projector above handles the listed local shapes with a supplied
 term decoder. Full raw appeal decoding is a separate dependency.
@@ -204,9 +252,10 @@ term decoder. Full raw appeal decoding is a separate dependency.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Rewrite.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Rewrite.Tests +Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Tests +Silmaril.Logic.Milawa.Level10.Live.Tests'
 lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Tests
 lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Rewrite.Tests
+lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Tests
 ```
 
 The regression module exercises a goal-changing history that combines both
@@ -251,3 +300,4 @@ tables, and the distinct extras rules. Both modules audit public contracts.
 [control]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/rewrite-world.lisp#L71-L151
 [plan-validation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L154-L232
 [plan-list]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L566-L573
+[live-producer]: https://github.com/hiloopai/silmaril-lean/pull/7111
