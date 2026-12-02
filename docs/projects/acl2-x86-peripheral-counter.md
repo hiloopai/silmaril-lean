@@ -46,10 +46,12 @@ above `2^64 - 1`. The timestamp phase applies the separate
 atomic tails use the existing logical repair and reconstruction
 equations. [Field declaration][field] · [Lean equations][thms]
 
-The first unproved composition after this phase is the next
-`APP-VIEW` test on the updated state and its `WM-LOW-64/3` branch.
-The full peripheral result also needs the clock interrupt and TTY
-memory paths. All seven bindings remain external. The step and run
+The subsequent physical-write proof checks the next `APP-VIEW`
+test and its `WM-LOW-64/3` branch. The full peripheral result also
+needs the clock interrupt and TTY memory paths.
+[Physical write and early return](acl2-x86-peripheral-write.md)
+
+All seven bindings remain external. The step and run
 equations and `X86-RUN-HALTED` keep their existing all-object domains.
 [Current step frontier](acl2-x86-step-frontier.md)
 

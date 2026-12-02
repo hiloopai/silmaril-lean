@@ -14,7 +14,7 @@ open Standard Translated Object
 def selectedFix (key value : Object) : Object :=
   if key = field then value.nfix else value
 
-def operations : List (Name × AppView.Operation) :=
+def counterOperations : List (Name × AppView.Operation) :=
   [AppView.unary Source.readName read,
    AppView.unary Source.readAName read,
    AppView.binary Source.writeName write,
@@ -23,8 +23,10 @@ def operations : List (Name × AppView.Operation) :=
    AppView.unary Source.nfixName Object.nfix,
    AppView.binary ⟨"ACL2", "LOGHEAD$INLINE"⟩ Object.loghead,
    AppView.binary ⟨"COMMON-LISP", "<"⟩ Object.less,
-   AppView.unary ⟨"COMMON-LISP", "INTEGERP"⟩ (fun x => ofBool x.integerp)] ++
-    InhibitWriter.operations selectedFix
+   AppView.unary ⟨"COMMON-LISP", "INTEGERP"⟩ (fun x => ofBool x.integerp)]
+
+def operations : List (Name × AppView.Operation) :=
+  counterOperations ++ InhibitWriter.operations selectedFix
 
 def signature : Signature := AppView.signatureOf operations
 

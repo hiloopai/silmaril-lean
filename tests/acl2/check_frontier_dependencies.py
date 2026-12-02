@@ -15,6 +15,7 @@ import check_read_ip as read_ip
 import check_add_ip as add_ip
 import check_opcode_modrm as opcode_modrm
 import check_peripheral_counter as peripheral_counter
+import check_peripheral_write as peripheral_write
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -175,6 +176,16 @@ def test_peripheral_counter():
     ], "timestamp", "timestamp fixture digest")
 
 
+def test_peripheral_write():
+    check_source_mutations(peripheral_write, [
+        ("timestamp provenance", ("counter_sha256",), "0" * 64, "pinned timestamp phase"),
+        ("physical view test", ("definitions", 0, 1, 0, 2, 1, 1, 0, 2), "FAULT", "WM-LOW-64"),
+        ("byte width", ("definitions", 1, 1, 2, 0, 2, 1, 2, 1), 16, "WM-LOW-32$INLINE"),
+        ("persistent key", ("definitions", 3, 1, 1, 1, 2), "APP-VIEW", "!MEMI$A"),
+        ("byte input fix", ("fix_case", 2, 2, 0, 2), "NFIX", "memory byte fix"),
+    ], "peripheral write", "physical write fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
@@ -185,3 +196,4 @@ if __name__ == "__main__":
     test_add_ip()
     test_opcode_modrm()
     test_peripheral_counter()
+    test_peripheral_write()
