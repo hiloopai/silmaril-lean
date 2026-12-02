@@ -44,6 +44,12 @@ theorem split_of_recordGuard {ctx : Context} {fields : PlanFields} {steps : Batc
   Proofs.split_of_recordGuard guard
 
 /-- Use ordered predecessor derivations at the claims-only boundary. -/
+theorem checkedChildren_of_derives {ctx : Context} {claims : List Formula}
+    (proved : ∀ f ∈ claims, Level1.Derives ctx f) :
+    ∃ children : List Appeal, children.map Appeal.claim = claims ∧
+      Appeal.checkForest ctx children = true :=
+  Proofs.checkedChildren_of_derives proved
+
 theorem buildRecord_from_claims {ctx : Context} {fields : PlanFields} {steps : Batch}
     {claims : List Formula} (guard : recordClaimsGuard ctx fields steps claims = true)
     (arity : Level8.TraceArities ctx) (facts : steps.rewriteFacts ctx)
