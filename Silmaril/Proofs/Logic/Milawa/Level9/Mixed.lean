@@ -33,22 +33,6 @@ theorem rewriteBatchFacts {ctx : Context} (ready : Wrapper.SourceContext ctx)
   · exact Level8.Mixed.rewrite_facts_of_guard ready head headGuard
   · exact tailRewriteFacts ready guard step tail
 
-private theorem urewriteFacts {ctx : Context} (ready : Wrapper.SourceContext ctx)
-    {computed : Live.Computation} {original result : List Term} {goal : Formula}
-    {claims : List Formula} (guard : computed.claimsGuard ctx original result goal claims = true) :
-    computed.steps.rewriteFacts ctx := by
-  cases forward : Level8.clause result with
-  | none => simp [Live.Computation.claimsGuard, forward] at guard
-  | some front =>
-    cases backward : Level8.clause result.reverse with
-    | none => simp [Live.Computation.claimsGuard, forward, backward] at guard
-    | some back =>
-      simp only [Live.Computation.claimsGuard, forward, backward, Bool.and_eq_true, beq_iff_eq] at guard
-      have residual : computed.steps.first.residualGoal = some back := guard.1.1.2
-      cases head : computed.steps.first.evidence with
-      | rewrite trace => exact rewriteBatchFacts ready head guard.2
-      | contradiction _ => simp [CcStep.residualGoal, head] at residual
-
 theorem worldDerivesIff {ctx : Context} {worlds : List World} {index : Nat} {claim : Formula} :
     Level1.Derives (worldContext ctx worlds index) claim ↔ Level1.Derives ctx claim := by
   simp only [worldContext, Level1.derives_iff_checked, Level8.Mixed.local_accepts_iff]
@@ -70,10 +54,7 @@ theorem urewriteWitness {ctx : Context} (ready : Wrapper.SourceContext ctx)
   cases success : Live.compute live worlds e.worldIndex e.theoryName e.original with
   | none => simp [Live.claimsGuard, success] at guard
   | some computed =>
-    have localGuard : computed.claimsGuard live e.original e.result goal claims = true := by
-      simpa only [Live.claimsGuard, success] using guard
-    obtain ⟨child, proof, order, built, accepted⟩ := Live.build_from_claims success guard
-      (Level8.Mixed.traceArities_of_context liveReady) (urewriteFacts liveReady localGuard)
+    obtain ⟨child, proof, order, built, accepted⟩ := Live.build_from_claims success guard liveReady
       (fun f hf => worldDerivesIff.mpr (proved f hf))
     exact ⟨computed, child, proof, rfl, order, built, Level8.Mixed.local_accepts_iff.mp accepted⟩
 
