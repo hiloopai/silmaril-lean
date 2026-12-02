@@ -193,6 +193,16 @@ def forceResult (box : Level8.Hypbox) (term : Term) (cache : Cache) : Attempt Tr
   let trace := forceTrace box term
   hit trace (cache.write term true trace)
 
+/-- Complete the positive-budget hypothesis attempt. A forced fallback writes
+to the recursive cache. Success and ordinary failure clear a block only if
+this hypothesis installed it. -/
+def finishBackchain (box : Level8.Hypbox) (goal : Term) (forcing clearBlock : Bool)
+    (next : RewriteResult Trace) : Attempt Trace :=
+  let restored := if clearBlock then { next.cache with blocked := false } else next.cache
+  if next.value.header.rhs == truthTerm then hit next.value restored
+  else if forcing then forceResult box goal next.cache
+  else miss restored next.limited
+
 /-- The source clears or restores only the block bit after a limited hyp. -/
 def hypBudget (hyp : Hypothesis) (budget : Nat) : Nat :=
   if hyp.limitp then min hyp.limit (budget - 1) else budget - 1
@@ -408,9 +418,7 @@ mutual
     else
       let next ← crewrite ctrl assms rlimit (hypBudget hyp blimit) (⟨goal, rule⟩ :: stack)
         goal true (hypCache hyp cache)
-      let restored := { next.cache with blocked := cache.blocked }
-      if next.value.header.rhs == truthTerm then return hit next.value restored
-      return if canForce ctrl hyp then forceResult box goal restored else miss restored next.limited
+      return finishBackchain box goal (canForce ctrl hyp) (hyp.limitp && !cache.blocked) next
   termination_by (rlimit, blimit, 0, 0)
   decreasing_by
     all_goals

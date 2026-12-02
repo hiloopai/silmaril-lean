@@ -34,9 +34,10 @@ relief, ancestor cutoff and positive-budget backchaining in source order
 with the computed database lookup between ground evaluation and the
 budget branches. A negative cached, evaluated or assumed result permits
 only strong force. The positive-budget recursive branch
-honors the per-hypothesis cap and restores the original cache block bit.
-The cache separates EQUAL and IFF and permits constant writes while
-blocked. Repeated hypotheses retain every trace position and can use
+honors the per-hypothesis cap. Success and ordinary failure clear the
+block only when this attempt installed it. Forced fallback writes into
+the recursive cache and keeps its block bit. The cache separates EQUAL
+and IFF and permits constant writes while blocked. Repeated hypotheses retain every trace position and can use
 forces cached by an earlier failed candidate. The recursive calls use
 source rewrite and backchain budgets, justified by a lexicographic
 termination measure with a phase and structural size.
