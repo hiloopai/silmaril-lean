@@ -92,8 +92,13 @@ traces that would have to be transported to the typed per-step checks.
   naturals. The pinned runtime signals a hard error and its logical
   definition returns the sum. Lean's base evaluator returns `none`,
   so the live rewriter can proceed with an unchanged or rule-rewritten
-  term. Source correspondence must exclude overflow or represent that
-  outcome explicitly. [Numeric primitive][primitive]
+  term. `tryGround_quoted_add` proves the exact direct quoted-natural
+  case on each side of the bound, including its IFF result. A singleton
+  FAST fixture accepts the unchanged overflow residual and accepts a
+  closed plan one below the bound. Extending source correspondence
+  requires distinguishing reached hard errors from ordinary misses in
+  the ground evaluator, including nested evaluations.
+  [Numeric primitive][primitive]
 - The common decoded domain needs matching ground evaluation, symbol
   and term order, table lookup and assumption state. The current
   ground evaluator constructs checked witnesses on the typed
