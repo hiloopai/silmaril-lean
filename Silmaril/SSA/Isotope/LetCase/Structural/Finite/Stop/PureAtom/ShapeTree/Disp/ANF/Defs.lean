@@ -67,6 +67,37 @@ inductive AProg (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Em
       PExpr pe Γ (instrSrc (τ := Ty α) f) e → AProg pe (Γ.snoc A) C l → AProg pe (Γ.snoc B) C r →
         AProg pe Γ C (.case (.op f e) l r)
 
+/-- Expressions with requests in sequenced positions: a call's argument
+(`bindOp`), a `let`'s bound term (`bindLet`), a `let₂`'s scrutinee
+(`bindPair`) and a `case`'s scrutinee (`bindCase`); constructors and `abort`
+take pure expressions (`PExpr`), since no core law sequences an effect out of
+a pair, an injection or an `abort`. -/
+inductive EExpr (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
+  | pure {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty Φ n} : PExpr pe Γ A e → EExpr pe Γ A e
+  | op {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) {e : Tm Empty Φ n} :
+      EExpr pe Γ (instrSrc (τ := Ty α) f) e → EExpr pe Γ (instrTrg (τ := Ty α) f) (.op f e)
+  | let₁ {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
+      EExpr pe Γ A a → EExpr pe (Γ.snoc A) B b → EExpr pe Γ B (.let₁ a b)
+  | let₂ {n : Nat} {Γ : BoundCtx (Ty α) n} {A B D : Ty α} {a : Tm Empty Φ n} {c : Tm Empty Φ (n + 2)} :
+      EExpr pe Γ (.product A B) a → EExpr pe ((Γ.snoc A).snoc B) D c → EExpr pe Γ D (.let₂ a c)
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {A B D : Ty α} {e : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} :
+      EExpr pe Γ (.coprod A B) e → EExpr pe (Γ.snoc A) D l → EExpr pe (Γ.snoc B) D r →
+        EExpr pe Γ D (.case e l r)
+
+/-- Constructor and `abort` arguments are pure; elsewhere requests may occur. -/
+def CtorPure (pe : ε) : {n : Nat} → Tm Empty Φ n → Prop
+  | _, .fv _ => True
+  | _, .bv _ => True
+  | _, .unit => True
+  | _, .op _ a => CtorPure pe a
+  | _, .let₁ a b => CtorPure pe a ∧ CtorPure pe b
+  | _, .let₂ a c => CtorPure pe a ∧ CtorPure pe c
+  | _, .case e l r => CtorPure pe e ∧ CtorPure pe l ∧ CtorPure pe r
+  | _, .pair a b => LocallyNameless.Pure pe a ∧ LocallyNameless.Pure pe b
+  | _, .inl a => LocallyNameless.Pure pe a
+  | _, .inr b => LocallyNameless.Pure pe b
+  | _, .abort a => LocallyNameless.Pure pe a
+
 /-- Every declared-pure primitive returns a product-generated type or a sum. -/
 def PureShaped (pe : ε) : Prop :=
   ∀ f : Φ, IsPure pe f → ProdTy (instrTrg (τ := Ty α) f) ∨ ∃ A B : Ty α, instrTrg (τ := Ty α) f = .coprod A B

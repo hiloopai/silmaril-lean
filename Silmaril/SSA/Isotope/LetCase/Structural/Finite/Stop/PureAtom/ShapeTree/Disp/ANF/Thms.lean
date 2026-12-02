@@ -23,7 +23,13 @@ derivation and purity, so argument positions need no witness at all, and
 Requirements: every declared-pure primitive returns a sum-generated type
 (`PureSum`) that is product-generated or a sum (`PureShaped`); product
 targets containing sums and empty targets of pure primitives are excluded.
-Requests inside argument expressions are not covered.
+`EExpr.eff_iff` covers requests nested in call arguments, `let` bound terms,
+`let₂`/`case` scrutinees and `case` branches, from ordinary typings, each
+former sequenced by its own core law (`bindOp`, `bindLet`, `bindPair`,
+`bindCase`). Requests inside pair, injection or `abort` arguments are not
+covered: no core law sequences an effect out of a constructor (the candidate
+`let₁ (pair a b) k ≡ let₁ a (let₁ b↑ (let₁ (pair #1 #0) k↑↑))` is not
+among the core laws).
 -/
 
 public section
@@ -72,6 +78,32 @@ theorem pure_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α :
     (.ret (ANFProofs.PExpr.of_typed e₂.toHasType hu))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PExpr
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.EExpr
+
+open LocallyNameless (AbortEquiv Derivation HasType Tm)
+open Reply (Γ₀)
+open Stop.Pure (ValidAt)
+
+variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {d : Nat}
+  {Δ : BoundCtx (Ty α) d} {C : Ty α}
+
+/-- **Every typed term whose constructor arguments are pure has an effect
+witness**, built from its ordinary typing derivation. -/
+theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty Φ n}
+    (h : HasType Φ Γ₀ Γ e A) (hc : CtorPure pe e) : EExpr pe Γ A e :=
+  ANFProofs.EExpr.of_typed h hc
+
+/-- **Completeness from ordinary typings with requests**: requests nested in
+call arguments, `let` bound terms, `let₂` and `case` scrutinees and `case`
+branches, with pure constructor arguments (`CtorPure`), at atomic contexts. -/
+theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+    (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
+    (ht : CtorPure pe t) (hu : CtorPure pe u) :
+    AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
+  ANFProofs.eff_iff hps hT hΔ e₁ e₂ ht hu
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.EExpr
 
 namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
 

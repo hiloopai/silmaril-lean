@@ -2218,8 +2218,18 @@ The continuation cannot jump back to its own label.
     (`hole_assoc`: `let (F[a]) in k ≡ let a in let F in k`, by `letBeta`
     and `bindLet`), and `PExpr.of_typed` builds the witness from an ordinary
     typing derivation, so `PExpr.pure_iff` compares any two typed pure terms.
-    Not covered: requests inside argument expressions, returns that are not
-    pure expressions, non-atomic root contexts, and loops.
+    `EExpr` adds requests in sequenced positions (call arguments, `let`
+    bound terms, `let₂`/`case` scrutinees, `case` branches); `ecps` rewrites
+    each former by its own core law first (`bindOp`, `bindLet`, `bindPair`,
+    `bindCase`), so requests run in evaluation order, then substitutes only
+    canonical values; requests are dispatched by reply shape (`req_value`),
+    and an empty reply type disables the continuation. `EExpr.of_typed` and
+    `EExpr.eff_iff` give completeness from ordinary typings at atomic
+    contexts, provided constructor and `abort` arguments are pure
+    (`CtorPure`): no core law sequences an effect out of a pair, injection
+    or `abort`. `ANF.Effect` shows `k1(k2(x))` natively equal to
+    `let y = k2(x) in k1(y)` and separated from `k2(k1(x))`. Not covered:
+    effects in constructor arguments, non-atomic root contexts, and loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2240,10 +2250,10 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - derivation-directed compilation covers pure expressions from
-      ordinary typings and the `AProg` program grammar, but not requests
-      inside argument expressions or non-atomic roots; the general `DispSrc`
-      still needs per-shape witnesses;
+    - derivation-directed compilation covers ordinary typed terms with
+      requests in sequenced positions, but not effects inside constructor
+      arguments (no core sequencing law) or non-atomic roots; the general
+      `DispSrc` still needs per-shape witnesses;
     - `ShapeSrc` subterms (atom-summand tests without shape openings) are
       not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
@@ -2281,7 +2291,8 @@ The continuation cannot jump back to its own label.
   [Destructured pure product](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/PureLet2/Thms.lean) ·
   [Nested sum-valued pure calls](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/SumArg/Thms.lean) ·
   [Derivation-directed ANF](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Thms.lean) ·
-  [ANF over nested pure arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Example/Thms.lean)
+  [ANF over nested pure arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Example/Thms.lean) ·
+  [Requests in argument positions](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Effect/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
