@@ -133,16 +133,14 @@ from concrete acceptance.
 
 ## Remaining live and dispatcher obligations
 
-The confirmed #7116 pin is `9696d6d52d57708a9017a2345295a6f9a7259ef4`.
-The conditional constructor at this pin conservatively excludes enabled
-positive-budget forcing with a capped force hypothesis anywhere in the
-selected theory. It also excludes possible ordinary GROUND addition at
-positive depth by scanning the input clause, world definition bodies,
-and selected rule terms. This includes cases that a more precise check
-could admit. Reached syntax evaluator hard errors propagate from the
-shared lower producer. The pending lower work owns capped cache state,
-ordinary GROUND hard-error propagation, and general correspondence
-with the separate ACL2 fast evaluator. Raw decoding of conditional
+The verified #7116 pin is `33d29b7dae89839c7c92828370a2f50a14389441`.
+Its cache correction admits the checked capped-forcing case. Both
+local rewrite producers conservatively exclude possible ordinary
+GROUND addition at positive depth by scanning the input clause, world
+definition bodies, and selected rule terms. Reached syntax evaluator
+hard errors propagate from the shared lower producer. Ordinary GROUND
+hard-error propagation and general correspondence with the separate
+ACL2 fast evaluator remain lower work. Raw decoding of conditional
 plan records and UREWRITE slow traces remains outside this slice.
 [Confirmed lower interface][pin-coordination] ·
 [Lower cache and overflow obligations](milawa-level10-fast-guard.md#remaining-evaluator-correspondence)
@@ -162,8 +160,8 @@ root and frontier order, raw extras and spine shape, wrong depth,
 a forged rewrite row and malformed raw extras. The mixed rewrite fixtures
 cover both modes, exact suffix and restart behavior, FAIL continuation
 into NOLIFT-SPLIT, first-match worlds, open and closed conditional rows,
-forces surviving closure, reordered child claims, and gated capped
-forcing and GROUND addition.
+forces surviving closure, reordered child claims, corrected capped
+forcing, and gated ordinary GROUND addition.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level11.Waterfall.Tests +Silmaril.Logic.Milawa.Level11.Split.IntegrationTests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
@@ -178,8 +176,8 @@ Pinned `books/projects/milawa/ACL2/tactics/waterfall.lisp` SHA-256 is
 `323a39e77e9d4f9e8936b38b3739cf5d2c488f37408c48584b8729b1a323f3c5`.
 
 [record]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L205-L324
-[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/9696d6d52d57708a9017a2345295a6f9a7259ef4
-[pin-coordination]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342313234
+[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/33d29b7dae89839c7c92828370a2f50a14389441
+[pin-coordination]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342635313
 [arity]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L434-L462
 [local]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L568-L719
 [strategy]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L789-L938

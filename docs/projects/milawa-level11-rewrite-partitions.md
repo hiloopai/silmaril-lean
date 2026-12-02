@@ -288,7 +288,7 @@ projection. Fast summaries come from the supported slow data, with general
 fast evaluator correspondence still pending. The selected world's definition
 spine is used for supported ground evaluation. WATERFALL's conditional
 strategies use a checked constructor with an explicit FAIL decision and
-a conservative scope gate for the pending cache and overflow work.
+a conservative scope gate for pending ordinary GROUND overflow handling.
 [Constructor and recursive routing](milawa-level11-waterfall.md#conditional-plan-constructor)
 [Live producer #7111][live-producer] ·
 [Remaining source recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·

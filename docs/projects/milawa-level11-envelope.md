@@ -125,6 +125,8 @@ Level 1 soundness with the usual interpretation premises.
 
 ## Supported tactics and typed boundary
 
+[Concrete dispatcher audit and delivery pins](milawa-level11-delivery.md)
+
 | Status | Tactic tags |
 | --- | --- |
 | Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP/SPLIT/NOLIFT-SPLIT and restricted UREWRITE, CREWRITE and CREWRITE-ONCE, and both FIRST and ALL variants of `UREWRITE` and `CREWRITE` for the restricted live producers |
