@@ -17,6 +17,10 @@ singleton `COMPRESSED_BODY`. PyArrow 26.0.1 omits the vector and identifies
 LZ4_FRAME in each compressed batch's body metadata.
 [Typed LZ4 reader](arrow-ipc-typed-lz4-stream.md) · [Arrow schema][schema]
 
+The separate opt-in `Mixed.Values.Lz4.Linked.Delta.read` entry point reuses
+this lifecycle with linked/independent frame dispatch and one cumulative
+dictionary-plus-record quota. [Linked delta profile](arrow-ipc-typed-linked-lz4-deltas.md)
+
 Each new body shares the remaining physical and expanded byte
 allowances and the traversal work budget. Before expansion, the append
 transition checks remaining entries, append count, and work to copy the
