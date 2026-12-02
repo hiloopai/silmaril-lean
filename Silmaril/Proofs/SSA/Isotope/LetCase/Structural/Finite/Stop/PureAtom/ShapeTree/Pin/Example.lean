@@ -275,7 +275,7 @@ environment, where `r` and `x` are different inputs. -/
 theorem ca_realizable (ρ : BoundEnv (CVal Unit RbOp) (Shape.unit.extend c4).2) (sep : Separated ρ)
     (inp : FreeReqProofs.Inputs ρ) :
     ∃ ch : Choice Unit RbOp, ChoiceTotal false ch ∧ SCtx.compat false ch ca ρ :=
-  SCtx.realize pureSum ca ca_fresh ρ sep inp
+  SCtx.realize (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) ca ca_fresh ρ sep inp
 
 end Collide
 

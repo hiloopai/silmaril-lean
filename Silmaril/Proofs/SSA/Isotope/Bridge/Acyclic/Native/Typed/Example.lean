@@ -25,13 +25,13 @@ theorem retest_join_proof :
   ⟨_, _, _, rfl⟩
 
 theorem retest_validAt_proof : retestE.ValidAt false retestSameE := by
-  refine (Code.endpoint_validAt_iff pureSum_proof _ _).mpr ?_
+  refine (Code.endpoint_validAt_iff (PureSum.inhabited pureSum_proof) _ _).mpr ?_
   rw [Code.toLetCase_ofLetCase, Code.toLetCase_ofLetCase]
   exact LetCase.Structural.Finite.Stop.PureAtom.ShapedExample.retest_equiv
 
 theorem fwd_not_validAt_proof : ¬ fwdE.ValidAt false fwdAE := by
   intro h
-  have e := (Code.endpoint_validAt_iff pureSum_proof _ _).mp h
+  have e := (Code.endpoint_validAt_iff (PureSum.inhabited pureSum_proof) _ _).mp h
   rw [Code.toLetCase_ofLetCase, Code.toLetCase_ofLetCase] at e
   exact LetCase.Structural.Finite.Stop.PureAtom.ShapedExample.fwd_separates_native e
 

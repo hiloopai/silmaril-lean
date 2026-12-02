@@ -164,7 +164,7 @@ theorem cd_fresh : cd.Fresh := by
 theorem cd_realizable (ρ : BoundEnv (CVal Unit KOp) (Shape.unit.extend (Shape.unit.extend twoAtom).2).2)
     (sep : Separated ρ) (inp : FreeReqProofs.Inputs ρ) :
     ∃ ch : Choice Unit KOp, ChoiceTotal false ch ∧ SCtx.compat false ch cd ρ :=
-  SCtx.realize pureSum cd cd_fresh ρ sep inp
+  SCtx.realize (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) cd cd_fresh ρ sep inp
 
 theorem collide_separated : Separated collideEnv := by
   intro i j a b hi hj h

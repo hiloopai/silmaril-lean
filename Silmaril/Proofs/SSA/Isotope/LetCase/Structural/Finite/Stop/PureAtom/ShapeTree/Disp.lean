@@ -863,7 +863,7 @@ theorem ptest_first {N : Nat} (ih : ∀ m < N, Stmt (Δ := Δ) (C := C) (Φ := �
           (step_pin c f v h₁.1 h₁.2.1 s K hK hKt (fun s => hTw s) d₁ Deta H' (der (k s) (F₁ s)) e₂))
     exact Pchain.trans (SCtx.fill_abort c (AbortEquiv.symm Eeta))
 
-theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (C := C) (Φ := Φ) pe N := by
+theorem main (hpi : PureInhabited (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (C := C) (Φ := Φ) pe N := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -879,10 +879,10 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
     | test f arg harg htrg l r =>
       exact ShapeTreeProofs.sgoal_symm
         (test_first ih c f arg harg htrg l r F₂ .leaf F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
-    | leaf => exact ShapeTreeProofs.leaf_leaf hps c F₁ F₂ r₁ r₂
+    | leaf => exact ShapeTreeProofs.leaf_leaf hpi c F₁ F₂ r₁ r₂
     | req g a ha k =>
       obtain ⟨v, rfl⟩ := h₂.2.1
-      exact ShapeTreeProofs.leaf_req hps c F₁ r₁ h₂.1 v.derivation (PureAtomProofs.free_pure v)
+      exact ShapeTreeProofs.leaf_req hpi c F₁ r₁ h₂.1 v.derivation (PureAtomProofs.free_pure v)
         (FreeReqProofs.free_prodCalls v) (Classical.choice (Derivation.ofHasType
           (ShapeDispProofs.disp_typed _ fun s => typed (k s) (F₂ s))))
   | req g a ha k₁ =>
@@ -895,7 +895,7 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
         (test_first ih c f arg harg htrg l r F₂ (.req g a ha k₁) F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
     | leaf =>
       obtain ⟨v, rfl⟩ := h₁.2.1
-      exact ShapeTreeProofs.sgoal_symm (ShapeTreeProofs.leaf_req hps c F₂ r₂ h₁.1 v.derivation
+      exact ShapeTreeProofs.sgoal_symm (ShapeTreeProofs.leaf_req hpi c F₂ r₂ h₁.1 v.derivation
         (PureAtomProofs.free_pure v) (FreeReqProofs.free_prodCalls v)
         (Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ fun s => typed (k₁ s) (F₁ s)))))
     | req g' a' ha' k₂ =>
@@ -907,7 +907,7 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
       let D₂ : Derivation Φ Γ₀ _ (Shape.disp _ Γ (fun s => (k₂ s).term (F₂ s))) C :=
         Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ fun s => typed (k₂ s) (F₂ s)))
       rcases FreeReqProofs.input_env (Φ := Φ) Γ with ⟨ρ, sep, inp⟩ | hdead
-      · obtain ⟨ch', htot', hcp⟩ := SCtx.realize hps c hd ρ sep inp
+      · obtain ⟨ch', htot', hcp⟩ := SCtx.realize hpi c hd ρ sep inp
         have run := (runs_eq (.let₁ (.op (f := g) v₁.derivation) D₁) d₁ ch' htot' ρ sep).trans
           ((H ch' htot' ρ sep inp hcp).trans (runs_eq d₂ (.let₁ (.op (f := g') v₂.derivation) D₂) ch' htot' ρ sep))
         rw [FreeReqProofs.mrun_req h₁.1 v₁.derivation D₁ ρ (FreeReqProofs.mrun_free ch' v₁ ρ),
@@ -932,12 +932,12 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
       · exact SCtx.fill_abort c (DeadReplyProofs.dead_collapse hdead d₁ d₂)
 
 /-- **Completeness for uniformly dispatched shape trees.** -/
-theorem disp_iff (hps : PureSum (α := α) (Φ := Φ) pe) (X Y : DispTree Φ Δ) (F : X.Fill C)
+theorem disp_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe) (X Y : DispTree Φ Δ) (F : X.Fill C)
     (G : Y.Fill C) (hX : X.OpsOK pe) (hY : Y.OpsOK pe) (rX : X.RetOK pe F) (rY : Y.RetOK pe G)
     (d₁ : Derivation Φ Γ₀ Δ (X.term F) C) (d₂ : Derivation Φ Γ₀ Δ (Y.term G) C) :
     AbortEquiv pe Γ₀ Δ (X.term F) (Y.term G) C ↔ ValidAt pe d₁ d₂ :=
   ⟨fun h => validAt_of_abortEquiv _ _ h, fun h =>
-    main hps _ SCtx.root X F Y G rfl hX hY rX rY trivial trivial d₁ d₂
+    main hpi _ SCtx.root X F Y G rfl hX hY rX rY trivial trivial d₁ d₂
       (fun _ htot ρ _ _ _ => SumPayloadProofs.mrun_of_validAt (SumPayloadProofs.choice_pure htot) h ρ)⟩
 
 end Main

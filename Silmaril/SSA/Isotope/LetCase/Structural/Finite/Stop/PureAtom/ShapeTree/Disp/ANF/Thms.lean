@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Defs
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.Pure.Thms
+public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.Thms
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Roots
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Lift
@@ -22,8 +23,10 @@ compiled tree's program; completeness then follows from `DispTree.disp_iff`.
 derivation and purity, so argument positions need no witness at all, and
 `PExpr.pure_iff` is completeness for any two typed pure terms.
 
-Requirement: every declared-pure primitive returns a sum-generated type
-(`PureSum`), so empty targets (and `empty` inside them) are excluded. A
+Requirement: every declared-pure primitive returns an inhabited type
+(`PureInhabited`: its result has a shape). Results may contain avoidable
+`empty`, e.g. `(atom × empty) + atom`; sum-generated results are inhabited
+(`PureSum.inhabited`), and uninhabited pure results are excluded. A
 product-generated result is lowered to its canonical value; any other result,
 e.g. `atom × (atom + unit)`, is bound and dispatched by the shape of the whole
 value (`DispTree.ptest`), and a later query of the same call reads the whole
@@ -58,11 +61,11 @@ variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {d : Nat}
   {Δ : BoundCtx (Ty α) d} {C : Ty α}
 
 /-- **Derivation-directed completeness for ANF programs.** -/
-theorem aprog_iff (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem aprog_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : AProg pe Δ C t) (hu : AProg pe Δ C u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.aprog_iff hps hΔ e₁ e₂ ht hu
+  ANFProofs.aprog_iff hpi hΔ e₁ e₂ ht hu
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
 
@@ -84,11 +87,11 @@ theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty �
 /-- **Completeness for pure terms from ordinary typings**: nested sum-valued
 and product-valued pure calls, pairs, injections, `let`, `let₂`, `case` and
 `abort`, compared without any shape witness. -/
-theorem pure_iff (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem pure_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : Pure pe t) (hu : Pure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.aprog_iff hps hΔ e₁ e₂ (.ret (ANFProofs.PExpr.of_typed e₁.toHasType ht))
+  ANFProofs.aprog_iff hpi hΔ e₁ e₂ (.ret (ANFProofs.PExpr.of_typed e₁.toHasType ht))
     (.ret (ANFProofs.PExpr.of_typed e₂.toHasType hu))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PExpr
@@ -112,11 +115,11 @@ theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty �
 call arguments, `let` bound terms, `let₂` and `case` scrutinees and `case`
 branches, with pure constructor arguments (`CtorPure`), at every bound
 context: input slots may be products, sums or `empty`. -/
-theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem eff_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : CtorPure pe t) (hu : CtorPure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.eff_iff_ctx hps e₁ e₂ ht hu
+  ANFProofs.eff_iff_ctx hpi e₁ e₂ ht hu
 
 /-- A pair sequences its components left to right, natively. -/
 theorem pair_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a b : Tm Empty Φ n}
@@ -150,19 +153,19 @@ theorem ctorPure_ctorLift {n : Nat} (t : Tm Empty Φ n) : CtorPure pe (ctorLift 
 /-- **Completeness from ordinary typings**, for any two typed terms at any
 bound context: requests may occur anywhere, including constructor and
 `abort` arguments. -/
-theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem typed_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.typed_iff hps e₁ e₂
+  ANFProofs.typed_iff hpi e₁ e₂
 
 /-- **Reflection of equal runs**: two typed terms whose runs agree in every
 admissible choice model at every separated environment are repaired-equal.
 `ValidAt` gives such runs (`SumPayload.mrun_of_validAt`); so does any
 semantics in which every admissible choice model is a model. -/
-theorem abortEquiv_of_choiceRuns (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem abortEquiv_of_choiceRuns (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (h : ChoiceRuns pe e₁ e₂) : AbortEquiv pe Γ₀ Δ t u C :=
-  ANFProofs.abortEquiv_of_choiceRuns hps e₁ e₂ h
+  ANFProofs.abortEquiv_of_choiceRuns hpi e₁ e₂ h
 
 /-- `CtorPure` is stable under substitution of pure terms (in particular
 under renaming and shape opening). -/

@@ -29,7 +29,7 @@ theorem progs_aprog (i : Fin 3) : AProg (false : Bool) oneAtom .unit (progs i) :
 theorem complete (i j : Fin 3) (d₁ : Derivation NOp Γ₀ oneAtom (progs i) .unit)
     (d₂ : Derivation NOp Γ₀ oneAtom (progs j) .unit) :
     AbortEquiv (false : Bool) Γ₀ oneAtom (progs i) (progs j) .unit ↔ ValidAt false d₁ d₂ :=
-  AProg.aprog_iff ExampleProofs.pureSum ExampleProofs.atomic d₁ d₂
+  AProg.aprog_iff (PureSum.inhabited ExampleProofs.pureSum) ExampleProofs.atomic d₁ d₂
     (progs_aprog i) (progs_aprog j)
 
 theorem nested_aprog (i : Fin 3) : AProg (false : Bool) oneAtom .unit (nested i) :=
@@ -39,14 +39,14 @@ theorem nested_aprog (i : Fin 3) : AProg (false : Bool) oneAtom .unit (nested i)
 theorem nested_complete (i j : Fin 3) (d₁ : Derivation NOp Γ₀ oneAtom (nested i) .unit)
     (d₂ : Derivation NOp Γ₀ oneAtom (nested j) .unit) :
     AbortEquiv (false : Bool) Γ₀ oneAtom (nested i) (nested j) .unit ↔ ValidAt false d₁ d₂ :=
-  AProg.aprog_iff ExampleProofs.pureSum ExampleProofs.atomic d₁ d₂
+  AProg.aprog_iff (PureSum.inhabited ExampleProofs.pureSum) ExampleProofs.atomic d₁ d₂
     (nested_aprog i) (nested_aprog j)
 
 /-- Completeness for two pure terms from ordinary typings. -/
 theorem pure_complete (d₁ : Derivation NOp Γ₀ oneAtom pureL (.product (.base ()) (.base ())))
     (d₂ : Derivation NOp Γ₀ oneAtom pureR (.product (.base ()) (.base ()))) :
     AbortEquiv (false : Bool) Γ₀ oneAtom pureL pureR (.product (.base ()) (.base ())) ↔ ValidAt false d₁ d₂ :=
-  PExpr.pure_iff ExampleProofs.pureSum ExampleProofs.atomic d₁ d₂
+  PExpr.pure_iff (PureSum.inhabited ExampleProofs.pureSum) ExampleProofs.atomic d₁ d₂
     ExampleProofs.pureL_pure ExampleProofs.pureR_pure
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ANFExample

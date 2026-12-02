@@ -51,7 +51,7 @@ theorem retest_runs (ch : Choice Unit SOp) (htot : ChoiceTotal false ch)
 to repair: obtained from the comparator, whose run premise holds since a
 declared-pure call answers alike in every admissible model. -/
 theorem retest_equiv : AbortEquiv (false : Bool) Γ₀ oneAtom retest retestSame B :=
-  ANFProofs.eff_reflect_count pureSum _ rfl dRetest dRetestSame
+  ANFProofs.eff_reflect_count (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) _ rfl dRetest dRetestSame
     (by simp [retest, CtorPure]) (by simp [retestSame, CtorPure])
     (fun ch htot ρ _ => retest_runs ch htot ρ)
 
@@ -115,13 +115,13 @@ end Sep
 /-- Completeness for the forwarding pair, from ordinary typings. -/
 theorem complete_fwd (d₁ : Derivation SOp Γ₀ oneAtom fwd B) (d₂ : Derivation SOp Γ₀ oneAtom fwdA B) :
     AbortEquiv (false : Bool) Γ₀ oneAtom fwd fwdA B ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.typed_iff pureSum d₁ d₂
+  ANFProofs.typed_iff (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) d₁ d₂
 
 /-- Completeness for the retest pair, from ordinary typings. -/
 theorem complete_retest (d₁ : Derivation SOp Γ₀ oneAtom retest B)
     (d₂ : Derivation SOp Γ₀ oneAtom retestSame B) :
     AbortEquiv (false : Bool) Γ₀ oneAtom retest retestSame B ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.typed_iff pureSum d₁ d₂
+  ANFProofs.typed_iff (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) d₁ d₂
 
 theorem retest_valid (d₁ : Derivation SOp Γ₀ oneAtom retest B) (d₂ : Derivation SOp Γ₀ oneAtom retestSame B) :
     ValidAt false d₁ d₂ :=

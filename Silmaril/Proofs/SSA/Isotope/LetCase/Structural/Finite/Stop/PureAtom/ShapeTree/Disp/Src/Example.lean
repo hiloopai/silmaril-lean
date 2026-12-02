@@ -229,7 +229,7 @@ theorem keep_separates (dA : Derivation SOp Γ₀ oneAtom keepA .unit)
       (ReplyQueryProofs.choiceRuns_of_abortEquiv DA dA (AbortEquiv.symm (fill_keep 1 rfl)) ch htot ρ sep).trans
         ((SumPayloadProofs.mrun_of_validAt (SumPayloadProofs.choice_pure htot) h ρ).trans
           (ReplyQueryProofs.choiceRuns_of_abortEquiv dB DB (fill_keep 0 rfl) ch htot ρ sep))
-  obtain ⟨ch, htot, hcp⟩ := SCtx.realize pureSum cK ⟨fun h => by simp [SCtx.kn] at h, trivial⟩ env3
+  obtain ⟨ch, htot, hcp⟩ := SCtx.realize (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) cK ⟨fun h => by simp [SCtx.kn] at h, trivial⟩ env3
     env3_separated env3_inputs
   have run := SCtx.desc cK ⟨look_pure, trivial⟩ eA eB DA DB H ch htot env3 env3_separated hcp
   let uD : Derivation SOp Γ₀ (c3.snoc .unit) .unit .unit := .unit

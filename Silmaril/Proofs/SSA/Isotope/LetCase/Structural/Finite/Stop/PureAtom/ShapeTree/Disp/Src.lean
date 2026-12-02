@@ -379,7 +379,7 @@ theorem dispSrc_iff (hps : PureSum (α := α) (Φ := Φ) pe) {t u : Tm Empty Φ 
     Bool.BoolProofs.validAt_trans
       (Bool.BoolProofs.validAt_trans (validAt_of_abortEquiv (der T F) e₁ Et.symm) h)
       (validAt_of_abortEquiv e₂ (der U G) Eu)
-  have core := (DispTreeProofs.disp_iff hps T U F G oT oU rT rU (der T F) (der U G)).mpr valid
+  have core := (DispTreeProofs.disp_iff (ShapeTreeProofs.pureInhabited_of_pureSum hps) T U F G oT oU rT rU (der T F) (der U G)).mpr valid
   exact Et.trans (core.trans Eu.symm)
 
 end Source

@@ -30,7 +30,7 @@ theorem pair12_seq : Equiv (false : Bool) Γ₀ oneAtom pair12 seq12 PP :=
 /-- **Completeness** for requests inside a pair, from ordinary typings. -/
 theorem complete (d₁ : Derivation EOp Γ₀ oneAtom pair12 PP) (d₂ : Derivation EOp Γ₀ oneAtom pair21 PP) :
     AbortEquiv (false : Bool) Γ₀ oneAtom pair12 pair21 PP ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.typed_iff pureSum d₁ d₂
+  ANFProofs.typed_iff (ShapeTreeProofs.pureInhabited_of_pureSum pureSum) d₁ d₂
 
 /-- **The component order is observable**: `(k1(x), k2(x))` first requests
 `k1`, the swapped sequencing first requests `k2`. -/

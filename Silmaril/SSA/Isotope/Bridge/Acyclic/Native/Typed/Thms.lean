@@ -23,7 +23,7 @@ uses).
   model of the class (`kleisli_region_coherent`), so endpoint validity gives
   equal compiled runs there.
 - `Endpoint.validAt_iff_abortEquiv`, `Endpoint.validAt_iff_compiledValidAt`:
-  under `PureSum`, native endpoint validity at `⊥` is exactly repaired
+  under `PureInhabited`, native endpoint validity at `⊥` is exactly repaired
   equivalence (`AbortEquiv`, not native `Equiv`) of the compiled terms, and
   exactly repaired validity of the compiled derivations. Requests, pure
   calls with sum-containing results, compound inputs and constructor
@@ -32,8 +32,8 @@ uses).
   existing `Endpoint.Valid` over the structural types.
 
 Restrictions: the effect annotation is `Bool` with pure primitives at
-`false`; pure results are sum-generated (`PureSum`, so `empty` is excluded
-from them); regions are outward, single-exit and acyclic.
+`false`; pure results are inhabited (`PureInhabited`, implied by `PureSum`;
+avoidable `empty` is allowed); regions are outward, single-exit and acyclic.
 -/
 
 public section
@@ -43,7 +43,7 @@ namespace Silmaril.Isotope.LambdaSSA.Acyclic.Native
 open LetCase.LocallyNameless (AbortEquiv)
 open LetCase.Structural.Reply (Γ₀)
 open scoped LetCase.Structural.Finite
-open LetCase.Structural.Finite.Stop.PureAtom (ChoiceRuns PureSum EExpr.typed_iff EExpr.abortEquiv_of_choiceRuns)
+open LetCase.Structural.Finite.Stop.PureAtom (ChoiceRuns PureInhabited EExpr.typed_iff EExpr.abortEquiv_of_choiceRuns)
 
 variable {α Φ : Type} [HasTy Φ (Ty α)] {n : Nat} {β : BoundCtx (Ty α) n} {A : Ty α}
 
@@ -62,31 +62,31 @@ theorem Endpoint.choiceRuns_of_validAt [HasEff Φ Bool] (p q : Endpoint Φ β A)
   choiceRuns_of_validAt_proof p q c d hc hd h
 
 /-- **Native ΛSSA validity is repaired equivalence of the compiled terms.** -/
-theorem Endpoint.validAt_iff_abortEquiv [HasEff Φ Bool] (hps : PureSum (α := α) (Φ := Φ) false)
+theorem Endpoint.validAt_iff_abortEquiv [HasEff Φ Bool] (hpi : PureInhabited (α := α) (Φ := Φ) false)
     (p q : Endpoint Φ β A) (c d : Code Φ β A) (hc : c.toSSA 0 = p.region) (hd : d.toSSA 0 = q.region) :
     p.ValidAt false q ↔ AbortEquiv false Γ₀ β c.toLetCase.1 d.toLetCase.1 A :=
-  ⟨fun h => EExpr.abortEquiv_of_choiceRuns hps _ _ (p.choiceRuns_of_validAt q c d hc hd h),
+  ⟨fun h => EExpr.abortEquiv_of_choiceRuns hpi _ _ (p.choiceRuns_of_validAt q c d hc hd h),
     fun h => p.validAt_of_code q c d hc hd
       (LetCase.Structural.Finite.Stop.Pure.validAt_of_abortEquiv _ _ h)⟩
 
 /-- **Native ΛSSA validity is repaired validity of the compiled LetCase.** -/
-theorem Endpoint.validAt_iff_compiledValidAt [HasEff Φ Bool] (hps : PureSum (α := α) (Φ := Φ) false)
+theorem Endpoint.validAt_iff_compiledValidAt [HasEff Φ Bool] (hpi : PureInhabited (α := α) (Φ := Φ) false)
     (p q : Endpoint Φ β A) (c d : Code Φ β A) (hc : c.toSSA 0 = p.region) (hd : d.toSSA 0 = q.region) :
     p.ValidAt false q ↔ LetCase.Structural.Finite.Stop.Pure.ValidAt false c.toLetCase.2 d.toLetCase.2 :=
-  (p.validAt_iff_abortEquiv hps q c d hc hd).trans (EExpr.typed_iff hps _ _)
+  (p.validAt_iff_abortEquiv hpi q c d hc hd).trans (EExpr.typed_iff hpi _ _)
 
 /-- The same at the chosen compilation of the written endpoints. -/
-theorem Endpoint.validAt_iff [HasEff Φ Bool] (hps : PureSum (α := α) (Φ := Φ) false)
+theorem Endpoint.validAt_iff [HasEff Φ Bool] (hpi : PureInhabited (α := α) (Φ := Φ) false)
     (p q : Endpoint Φ β A) :
     p.ValidAt false q ↔ AbortEquiv false Γ₀ β p.compile.1 q.compile.1 A :=
-  p.validAt_iff_abortEquiv hps q p.code q.code p.code_exact q.code_exact
+  p.validAt_iff_abortEquiv hpi q p.code q.code p.code_exact q.code_exact
 
 /-- Written structured code: endpoint validity is repaired equivalence of its
 own LetCase translation. -/
-theorem Code.endpoint_validAt_iff [HasEff Φ Bool] (hps : PureSum (α := α) (Φ := Φ) false)
+theorem Code.endpoint_validAt_iff [HasEff Φ Bool] (hpi : PureInhabited (α := α) (Φ := Φ) false)
     (c d : Code Φ β A) :
     c.endpoint.ValidAt false d.endpoint ↔ AbortEquiv false Γ₀ β c.toLetCase.1 d.toLetCase.1 A :=
-  c.endpoint.validAt_iff_abortEquiv hps d.endpoint c d rfl rfl
+  c.endpoint.validAt_iff_abortEquiv hpi d.endpoint c d rfl rfl
 
 /-- Without declared-pure primitives, validity at `pe` is the existing
 `Endpoint.Valid` over the structural types. -/

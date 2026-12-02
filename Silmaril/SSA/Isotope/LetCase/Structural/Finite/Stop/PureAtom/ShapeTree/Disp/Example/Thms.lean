@@ -29,6 +29,6 @@ theorem complete (Y : DispTree RbOp oneAtom) (G : Y.Fill .unit) (hY : Y.OpsOK (f
     (rY : Y.RetOK false G) (d₁ : Derivation RbOp Γ₀ oneAtom (retestT.term (unitFill retestT)) .unit)
     (d₂ : Derivation RbOp Γ₀ oneAtom (Y.term G) .unit) :
     AbortEquiv false Γ₀ oneAtom (retestT.term (unitFill retestT)) (Y.term G) .unit ↔ ValidAt false d₁ d₂ :=
-  DispTree.disp_iff PinExample.pureSum retestT Y (unitFill retestT) G retestT_ok.1 hY retestT_ok.2 rY d₁ d₂
+  DispTree.disp_iff (PureSum.inhabited PinExample.pureSum) retestT Y (unitFill retestT) G retestT_ok.1 hY retestT_ok.2 rY d₁ d₂
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.DispExample

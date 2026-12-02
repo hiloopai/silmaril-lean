@@ -557,7 +557,7 @@ theorem compile : {m : Nat} → {β : BoundCtx (Ty α) m} → {C : Ty α} →
 /-- **Completeness for ANF programs**, derivation-directed: at an atomic
 context, two independently given `AProg` programs are repaired-equivalent
 exactly when valid. -/
-theorem aprog_iff (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem aprog_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     {d : Nat} {Δ : BoundCtx (Ty α) d} (hΔ : Atomic Δ) {t u : Tm Empty Φ d}
     (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) (ht : AProg pe Δ C t) (hu : AProg pe Δ C u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ := by
@@ -571,7 +571,7 @@ theorem aprog_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     Bool.BoolProofs.validAt_trans
       (Bool.BoolProofs.validAt_trans (validAt_of_abortEquiv (DispTreeProofs.der T F) e₁ Et.symm) h)
       (validAt_of_abortEquiv e₂ (DispTreeProofs.der U G) Eu)
-  have core := (DispTreeProofs.disp_iff hps T U F G oT oU rT rU _ _).mpr valid
+  have core := (DispTreeProofs.disp_iff hpi T U F G oT oU rT rU _ _).mpr valid
   exact Et.trans (core.trans Eu.symm)
 
 end Compile
@@ -719,7 +719,7 @@ theorem eexpr_compiles {d : Nat} {Δ : BoundCtx (Ty α) d}
   exact compiles_of_abort (.equiv (Equiv.letEta (eexpr_typed he)).symm) h
 
 /-- **Completeness from ordinary typings with requests.** -/
-theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe)
+theorem eff_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe)
     {d : Nat} {Δ : BoundCtx (Ty α) d} (hΔ : Atomic Δ) {t u : Tm Empty Φ d}
     (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) (ht : CtorPure pe t) (hu : CtorPure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ := by
@@ -730,7 +730,7 @@ theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     Bool.BoolProofs.validAt_trans
       (Bool.BoolProofs.validAt_trans (validAt_of_abortEquiv (DispTreeProofs.der T F) e₁ Et.symm) h)
       (validAt_of_abortEquiv e₂ (DispTreeProofs.der U G) Eu)
-  have core := (DispTreeProofs.disp_iff hps T U F G oT oU rT rU _ _).mpr valid
+  have core := (DispTreeProofs.disp_iff hpi T U F G oT oU rT rU _ _).mpr valid
   exact Et.trans (core.trans Eu.symm)
 
 end Effects

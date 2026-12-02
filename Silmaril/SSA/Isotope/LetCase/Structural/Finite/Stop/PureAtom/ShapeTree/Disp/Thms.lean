@@ -30,7 +30,10 @@ The comparison runs under the symbolic-pin closure `ShapeTreeProofs.SCtx`.
   operator and argument, and each reply shape is compared under `req`.
 - Returns are reflected generically (`ret_reflect`).
 
-Restrictions: keys and request arguments are symbols; leaves are returns;
+Requirement: declared-pure results are inhabited (`PureInhabited`; they
+may contain avoidable `empty`, and `PureSum.inhabited`): the comparator
+realizes its pins by one total choice. Restrictions: keys and request
+arguments are symbols; leaves are returns;
 tests and whole-shape dispatches are on declared-pure calls whose results
 are not product-generated; loops are outside.
 -/
@@ -46,11 +49,16 @@ open Stop.Pure (ValidAt)
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {d : Nat}
   {Δ : BoundCtx (Ty α) d} {C : Ty α}
 
+/-- Sum-generated pure results are inhabited. -/
+theorem _root_.Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PureSum.inhabited
+    (hps : PureSum (α := α) (Φ := Φ) pe) : PureInhabited (α := α) (Φ := Φ) pe :=
+  ShapeTreeProofs.pureInhabited_of_pureSum hps
+
 /-- **Completeness for uniformly dispatched shape trees.** -/
-theorem disp_iff (hps : PureSum (α := α) (Φ := Φ) pe) (X Y : DispTree Φ Δ) (F : X.Fill C)
+theorem disp_iff (hpi : PureInhabited (α := α) (Φ := Φ) pe) (X Y : DispTree Φ Δ) (F : X.Fill C)
     (G : Y.Fill C) (hX : X.OpsOK pe) (hY : Y.OpsOK pe) (rX : X.RetOK pe F) (rY : Y.RetOK pe G)
     (d₁ : Derivation Φ Γ₀ Δ (X.term F) C) (d₂ : Derivation Φ Γ₀ Δ (Y.term G) C) :
     AbortEquiv pe Γ₀ Δ (X.term F) (Y.term G) C ↔ ValidAt pe d₁ d₂ :=
-  DispTreeProofs.disp_iff hps X Y F G hX hY rX rY d₁ d₂
+  DispTreeProofs.disp_iff hpi X Y F G hX hY rX rY d₁ d₂
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.DispTree

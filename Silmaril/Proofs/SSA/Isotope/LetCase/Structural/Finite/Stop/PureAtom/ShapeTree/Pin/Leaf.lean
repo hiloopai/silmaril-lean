@@ -36,6 +36,38 @@ set_option backward.isDefEq.respectTransparency false
 
 variable {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α}
 
+section Inhabited
+
+/-- A value of a shape, with every atom answered by the input code `0`. -/
+@[expose] def shapeVal : {T : Ty α} → Shape T → CVal α Φ T
+  | _, .atom _ => (Code.input 0 : Code Φ)
+  | _, .unit => PUnit.unit
+  | _, .pair s₁ s₂ => (shapeVal s₁, shapeVal s₂)
+  | _, .inl s => Sum.inl (shapeVal s)
+  | _, .inr s => Sum.inr (shapeVal s)
+
+open Classical in
+/-- Answer every query of a primitive with an inhabited result by one fixed
+value of one of its shapes. -/
+noncomputable def inhChoice : Choice α Φ := fun f _ =>
+  if h : Nonempty (Shape (instrTrg (τ := Ty α) f)) then some (shapeVal (Classical.choice h)) else none
+
+theorem inhChoice_total (hpi : PureInhabited (α := α) (Φ := Φ) pe) : ChoiceTotal pe (inhChoice (α := α) (Φ := Φ)) :=
+  fun f hf _ _ => ⟨_, dite_eq_left (hpi f hf)⟩
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem shape_of_sumTy : {T : Ty α} → SumTy T → Nonempty (Shape T)
+  | .base a, _ => ⟨.atom a⟩
+  | .unit, _ => ⟨.unit⟩
+  | .product _ _, h => ⟨.pair (shape_of_sumTy h.1).some (shape_of_sumTy h.2).some⟩
+  | .coprod _ _, h => ⟨.inl (shape_of_sumTy h.1).some⟩
+  | .empty, h => h.elim
+
+theorem pureInhabited_of_pureSum (hps : PureSum (α := α) (Φ := Φ) pe) : PureInhabited (α := α) (Φ := Φ) pe :=
+  fun f hf => shape_of_sumTy (hps f hf)
+
+end Inhabited
+
 namespace SCtx
 
 /-- The codes pinned along a symbolic-pin path, at an environment. -/
@@ -185,11 +217,10 @@ theorem build : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C
 
 /-- Some compatible admissible choice exists at every separated input
 environment. -/
-theorem realize (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
+theorem realize (hpi : PureInhabited (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
     (c : SCtx Φ pe Δ C Γ) (hf : c.Fresh) (ρ : BoundEnv (CVal α Φ) Γ) (sep : Separated ρ) (inp : Inputs ρ) :
     ∃ ch : Choice α Φ, ChoiceTotal pe ch ∧ compat pe ch c ρ := by
-  obtain ⟨ch, htot, hc, -⟩ :=
-    build c hf _ (fun g hg _ => SumPayloadProofs.leftChoice_total hps g hg) ρ sep inp
+  obtain ⟨ch, htot, hc, -⟩ := build c hf _ (inhChoice_total hpi) ρ sep inp
   exact ⟨ch, htot, hc⟩
 
 end SCtx
@@ -227,7 +258,7 @@ theorem sgoal_symm {n : Nat} {Γ : BoundCtx (Ty α) n} {c : SCtx Φ pe Δ C Γ} 
   AbortEquiv.symm (h hc hd d₂ d₁ (fun ch htot ρ sep inp hcp => (H ch htot ρ sep inp hcp).symm))
 
 /-- **Two returns under symbolic pins.** -/
-theorem leaf_leaf (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
+theorem leaf_leaf (hpi : PureInhabited (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
     (c : SCtx Φ pe Δ C Γ) (F₁ F₂ : LeafFill Φ Γ C) (h₁ : RetLeaf pe F₁) (h₂ : RetLeaf pe F₂) :
     SGoal pe c (bindQueries F₁.q F₁.body) (bindQueries F₂.q F₂.body) := by
   intro _ hf d₁ d₂ H
@@ -240,11 +271,11 @@ theorem leaf_leaf (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : Bound
     | succ k => exact h₂.elim
     | zero =>
       refine SCtx.fill_abort c (ret_reflect (fun ch ρ => SCtx.compat pe ch c ρ)
-        (SCtx.realize hps c hf) e₁ e₂ h₁.2 h₂.2 (fun ch htot ρ sep inp hcp => ?_))
+        (SCtx.realize hpi c hf) e₁ e₂ h₁.2 h₂.2 (fun ch htot ρ sep inp hcp => ?_))
       exact (runs_eq e₁ d₁ ch htot ρ sep).trans ((H ch htot ρ sep inp hcp).trans (runs_eq d₂ e₂ ch htot ρ sep))
 
 /-- **A return against a request under symbolic pins.** -/
-theorem leaf_req (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
+theorem leaf_req (hpi : PureInhabited (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
     (c : SCtx Φ pe Δ C Γ) (F : LeafFill Φ Γ C) (hF : RetLeaf pe F) {g : Φ} (hg : ¬ IsPure pe g)
     {a : Tm Empty Φ n} (da : Derivation Φ Γ₀ Γ a (instrSrc (τ := Ty α) g)) (hp : Pure pe a)
     (hc : ProdCalls (α := α) pe a) {u : Tm Empty Φ (n + 1)}
@@ -257,7 +288,7 @@ theorem leaf_req (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundC
   | zero =>
     refine SCtx.fill_abort c ?_
     rcases FreeReqProofs.input_env (Φ := Φ) Γ with ⟨ρ, sep, inp⟩ | hdead
-    · obtain ⟨ch', htot', hcp⟩ := SCtx.realize hps c hf ρ sep inp
+    · obtain ⟨ch', htot', hcp⟩ := SCtx.realize hpi c hf ρ sep inp
       have run := H ch' htot' ρ sep inp hcp
       obtain ⟨v, hv⟩ := SpineAlignProofs.leaf_pure (ch := ch') e₁ hF.1 hF.2 ρ
       obtain ⟨w, hw⟩ := SpineAlignProofs.leaf_pure (ch := ch') da hp hc ρ

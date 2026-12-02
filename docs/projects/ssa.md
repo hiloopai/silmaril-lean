@@ -2266,8 +2266,13 @@ The continuation cannot jump back to its own label.
     compiled terms and exactly repaired validity of the compiled derivations
     (`validAt_iff_abortEquiv`, `validAt_iff_compiledValidAt`).
     `TypedExample` applies this to the `ANF.Shaped` programs written as
-    ΛSSA (`retest` binds its request by a one-block CFG). Not covered:
-    loops.
+    ΛSSA (`retest` binds its request by a one-block CFG). The comparator
+    needs only inhabited pure results (`PureInhabited`, implied by
+    `PureSum`): its pins are realized from one total choice (`inhChoice`),
+    so `EExpr.typed_iff`, the DispTree comparator and the ΛSSA bridge accept
+    results with avoidable `empty`. `ANF.Inhabited` uses
+    `g : atom → (atom × empty) + atom`: its dead `inl` branch equals `abort`
+    of the payload, and its `inr` payload is observed. Not covered: loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,

@@ -26,12 +26,12 @@ open Stop.Pure (ValidAt)
 
 theorem complete_fwd (d₁ : Derivation SOp Γ₀ oneAtom fwd (.base ())) (d₂ : Derivation SOp Γ₀ oneAtom fwdA (.base ())) :
     AbortEquiv (false : Bool) Γ₀ oneAtom fwd fwdA (.base ()) ↔ ValidAt false d₁ d₂ :=
-  EExpr.typed_iff ShapedProofs.pureSum d₁ d₂
+  EExpr.typed_iff (PureSum.inhabited ShapedProofs.pureSum) d₁ d₂
 
 theorem complete_retest (d₁ : Derivation SOp Γ₀ oneAtom retest (.base ()))
     (d₂ : Derivation SOp Γ₀ oneAtom retestSame (.base ())) :
     AbortEquiv (false : Bool) Γ₀ oneAtom retest retestSame (.base ()) ↔ ValidAt false d₁ d₂ :=
-  EExpr.typed_iff ShapedProofs.pureSum d₁ d₂
+  EExpr.typed_iff (PureSum.inhabited ShapedProofs.pureSum) d₁ d₂
 
 theorem retest_equiv : AbortEquiv (false : Bool) Γ₀ oneAtom retest retestSame (.base ()) :=
   ShapedProofs.retest_equiv
