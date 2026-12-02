@@ -196,6 +196,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Thms
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CachedAddressResult.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CacheLookup.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.TranslationKeyInputs.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Standard.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Tests
@@ -276,6 +277,9 @@ check:
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_cache_key_binder.py && \
 		$(PYTHON) -I tests/acl2/check_cache_key_binder.py)
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.TranslationKeyInputs.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_translation_key_inputs.py && \
+		$(PYTHON) -I tests/acl2/check_translation_key_inputs.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_status_accessors.py --compare
 	$(PYTHON) -B tests/acl2/check_status_accessors.py
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests,$(CHECK_TARGETS)), \
