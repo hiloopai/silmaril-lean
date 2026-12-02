@@ -47,4 +47,25 @@ dasl_json BlankLine from_text "null\n\ntrue\n" as_ndjson
 #guard_msgs in
 dasl_json TrailingComma from_text "[null,]"
 
+-- The key token starts at byte 4094. The late array follows the second 4096-byte leaf.
+run_cmd do
+  let fields := fun (start count : Nat) => String.join ((List.range count).reverse.map fun i =>
+    s!"\"k{start + i}\":\"{String.ofList (List.replicate 54 'x')}\",")
+  let beforeCross := "{" ++ fields 10 64
+  let gap := String.ofList (List.replicate (4094 - beforeCross.utf8ByteSize) ' ')
+  let wire := Lean.Syntax.mkStrLit (beforeCross ++ gap ++ "\"cross\":[true,null,{\"number\":1E+003}]," ++
+    fields 100 66 ++ "\"late\":[0,1,{\"target\":\"checked\"}]}")
+  let root := Lean.mkIdent `WideAcross
+  let cross := Lean.mkIdent `cross
+  let late := Lean.mkIdent `late
+  let absent := Lean.mkIdent `absent
+  Lean.Elab.Command.elabCommand (← `(dasl_json $root:ident from_text $wire:str paths [
+    $cross:ident = ["cross", 2, "number"], $late:ident = ["late", 2, "target"],
+    $absent:ident = ["late", 3]]))
+
+example : Source.TextAt WideAcross.source 4094 "\"cross\"" := rfl
+example : 8192 < WideAcross.source.len := by
+  rw [WideAcross.sourceSize]
+  decide
+
 end Silmaril.Formats.Dasl.Json.Checks

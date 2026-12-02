@@ -29,6 +29,12 @@ example : True := by
   fail_if_success have := dasl_path% Example ["unrequested"]
   trivial
 
+example : lookup WideAcross [.key "cross", .index 2, .key "number"] = some (.bytes "1E+003".toUTF8) :=
+  dasl_path% WideAcross ["cross", 2, "number"]
+example : lookup WideAcross [.key "late", .index 2, .key "target"] = some (.string "checked") :=
+  dasl_path% WideAcross ["late", 2, "target"]
+example : lookup WideAcross [.key "late", .index 3] = none := dasl_path% WideAcross ["late", 3]
+
 /-- info: 'Silmaril.Formats.Dasl.Json.Checks.Example.parsed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Example.parsed
