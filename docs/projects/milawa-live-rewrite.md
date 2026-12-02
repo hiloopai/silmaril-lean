@@ -46,15 +46,15 @@ termination measure with a phase and structural size.
 
 ## Live records and checked builders
 
-- Level 9 computes forward traces for variables, quotes, generic calls and
-  applied lambdas. It uses ordered unconditional rule search, ground
+- Level 9 computes forward traces for variables, quotes, IF, generic calls
+  and applied lambdas. It uses ordered unconditional rule search, ground
   evaluation, congruence and beta. The builder guard compares the exact
   forward result and single forward child formula. `build_from_claims`
   rebrackets that checked proof for the reverse walk and transports
   each literal using its checked IFF trace. The compiler keeps using
-  the supplied proof at obvious positions. [Source clause builder][urewrite-clause]
+  the supplied proof at obvious positions. [Source clause builder][urewrite-clause] · [Literal transport][update-clause]
 - Level 10 computes the reverse CCStep record for quotes, variables,
-  lambdas and generic calls with both outside and inside rules. The sweep
+  IF, NOT, lambdas and generic calls with both outside and inside rules. The sweep
   preserves the source todo and done lists, stops at closure, and retains
   earlier forced formulas. `compute_spec` ties the record to the selected
   live world and proves that a stored slow record decodes to that exact
@@ -108,6 +108,51 @@ position for both ASSUMPTIONS and contradiction, with a proved decode
 round trip.
 [Lookup][lookup] · [ASSUMPTIONS constructor][assumption-trace] · [Smart negation][smart-negate]
 
+## IF and NOT dispatch
+
+UREWRITE tests for zero budget before term dispatch. A three-argument IF
+with positive budget rewrites its test in IFF mode. The reached arms use
+the caller's mode and the same budget. A quoted test visits one arm with
+the unchanged empty hypbox. When the test stays unquoted and both arms
+produce the same term, `UREWRITE-IF-SPECIALCASE-SAME` has the original
+test in its header and only the two arm traces as children. The general
+case keeps test, yes, no in that order, even when the term is unchanged.
+UREWRITE handles NOT as an ordinary named function.
+[Unconditional dispatch][urewrite-if] · [Unconditional constructors][urewrite-if-builders]
+
+CREWRITE uses the special dispatch for three-argument IF and unary NOT.
+The other arities follow generic dispatch, with the live arity table
+checked before clause computation. `crewrite_if_quoted` proves that a
+known test passes its cache to the one selected arm and returns that
+arm's cache and limited flag. For an unquoted rewritten test, the yes
+arm prepends `NOT test-prime` and the no arm prepends `test-prime` to
+independent copies of the parent assumption state. `assumeLeft_spec`
+proves the box order and one extension of the existing database. Each
+arm starts with a fresh empty cache. CREWRITE returns the condition
+cache and discards both arm caches, keeping the source test/yes/no
+trace order. The same-arm case ANDs the arm limited flags, the regular
+general case ORs all three flags, and NEGATIVE-IF canonicalization
+retains only the condition flag.
+[Conditional dispatch][crewrite-if-not] · [Incremental assumption][assume-left] ·
+[Conditional constructors][crewrite-if-builders]
+
+Both rewriters append a NEGATIVE-IF trace to the general IF when the
+rewritten arms are quoted NIL and T, in that order. CREWRITE's NOT
+rewrites its argument in IFF mode at the caller's budgets, builds the
+NOT trace in the caller's mode, and consults the unchanged assumption
+state only if its output is nonquoted. An assumption extension to a
+constant clears the limited flag. The argument cache is returned in
+all NOT cases.
+[NOT and NEGATIVE-IF constructors][not-builders]
+
+The slow record stores the complete condition and arm order, the
+unselected arm fields, branch-local hypboxes and the exact NOT extras.
+`TraceRecord.decode_encode` covers every typed trace constructor. The
+local checked proof paths reuse the landed IF and NOT builders. Fixtures
+check a branch-dependent result, cache isolation and retention, ordered
+assumption insertion, and exact rejection of switched arms or altered
+NOT extras.
+
 ## Definition spine
 
 `definitionSpine_iff` identifies exact equality of the ordered definition
@@ -121,11 +166,16 @@ silently use the ambient one.
 
 ## Remaining source recurrences
 
-- Nonempty rule restrictions need `RW.EXTEND-GROUNDING-SIGMA` and
-  `REWRITE.SYNTAXP-EVALUATOR`, including the source distinction between a
-  false result and an unevaluable restriction. UREWRITE's IF and CREWRITE's
-  IF and NOT recurrences remain gated. Conditional IF also needs
-  branch-local assumptions and fresh caches.
+- A reached match with nonempty `Rule.restrictions` is still gated.
+  The next increment needs the source `LOGIC.QUOTE-RANGE` projection of
+  matched terms, `RW.EXTEND-GROUNDING-SIGMA` bindings for the remaining
+  restriction variables, and `REWRITE.SYNTAXP-EVALUATOR` over the selected
+  definitions and depth, including its syntax predicates and term-order
+  primitive. Evaluate restrictions in order and distinguish quoted NIL,
+  evaluation failure, and non-NIL success. The first two are ordinary
+  failed candidates in the source and continue the rule or sigma search
+  with its existing failed-attempt semantics. [Restriction recurrence][syntax] ·
+  [Syntax evaluator][syntax-eval]
 - Raw source record decoding and full fast evaluator correspondence
   remain separate from the typed projection. Each live evaluation uses
   the selected world's definition spine in both the evaluator and trace
@@ -141,9 +191,10 @@ silently use the ambient one.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests +Silmaril.Logic.Milawa.Level8.EqTrace.CcStepTests +Silmaril.Logic.Milawa.Level10.Typed.Tests +Silmaril.Logic.Milawa.Level10.Typed.ForcedTests +Silmaril.Logic.Milawa.Level10.Live.Tests +Silmaril.Logic.Milawa.Level10.Live.AssumptionsTests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests +Silmaril.Logic.Milawa.Level8.EqTrace.CcStepTests +Silmaril.Logic.Milawa.Level10.Typed.Tests +Silmaril.Logic.Milawa.Level10.Typed.ForcedTests +Silmaril.Logic.Milawa.Level10.Live.Tests +Silmaril.Logic.Milawa.Level10.Live.AssumptionsTests +Silmaril.Logic.Milawa.Level10.Live.IfNotTests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/Tests.lean
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/AssumptionsTests.lean
+lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/IfNotTests.lean
 ```
 
 | Source path under `books/projects/milawa/ACL2` | SHA-256 |
@@ -183,4 +234,12 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logi
 [lookup]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/try-equiv-database.lisp#L270-L321
 [assumption-trace]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-builders.lisp#L397-L410
 [smart-negate]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/smart-negate.lisp#L40-L68
+[urewrite-if]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/urewrite.lisp#L46-L91
+[crewrite-if-not]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L268-L338
+[assume-left]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/assmsp.lisp#L507-L531
+[urewrite-if-builders]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/urewrite-builders.lisp#L47-L204
+[crewrite-if-builders]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-builders.lisp#L46-L252
+[not-builders]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/basic-builders.lisp#L963-L1100
+[syntax-eval]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/syntax-evaluator.lisp#L47-L300
 [urewrite-clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/urewrite-clause.lisp#L45-L65
+[update-clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/update-clause-iff-bldr.lisp#L104-L320

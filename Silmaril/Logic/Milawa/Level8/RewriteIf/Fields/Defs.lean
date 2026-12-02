@@ -9,7 +9,7 @@ namespace Silmaril.Milawa.Level8.RewriteIf
 /-- The three rewrite-driven IF tags whose first child rewrites the test. -/
 inductive ThreeKind where
   | unconditionalGeneral | conditionalSame | conditionalGeneral
-  deriving Repr
+  deriving DecidableEq, Repr
 
 def ThreeKind.name : ThreeKind → String
   | .unconditionalGeneral => "UREWRITE-IF-GENERALCASE"
