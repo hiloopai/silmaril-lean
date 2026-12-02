@@ -30,9 +30,10 @@ def definitionsOk (ctx : Context) : Bool :=
     d.shapeOk && d.equation.wellFormed ctx.hasArity && ctx.axioms.contains d.equation)
 
 /-- The static wrapper facts represented by this slice. The membership checks
-cover the inherited `tactic.induct-compile` obligations. -/
+cover the inherited INDUCT and FERTILIZE obligations. -/
 def staticOk (ctx : Context) (worlds : List World) : Bool :=
-  aritiesOk ctx && definitionsOk ctx && worldsOk ctx worlds && Induct.sourceObligationsOk ctx
+  aritiesOk ctx && definitionsOk ctx && worldsOk ctx worlds &&
+    Induct.sourceObligationsOk ctx && Fertilize.sourceObligationsOk ctx
 
 structure StaticFacts (ctx : Context) (worlds : List World) : Prop where
   arities : ∀ entry ∈ fixedArities, ctx.hasArity entry.1 entry.2 = true
@@ -40,6 +41,7 @@ structure StaticFacts (ctx : Context) (worlds : List World) : Prop where
     d.equation.wellFormed ctx.hasArity = true ∧ d.equation ∈ ctx.axioms
   worldsOk : Silmaril.Milawa.worldsOk ctx worlds = true
   induct : Induct.SourceObligations ctx
+  fertilize : Fertilize.SourceObligations ctx
 
 def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   contextShapeOk ctx && staticOk ctx input.core.worlds &&

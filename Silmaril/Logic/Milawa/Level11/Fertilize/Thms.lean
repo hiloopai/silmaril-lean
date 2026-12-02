@@ -15,7 +15,7 @@ theorem sourceObligations_iff {ctx : Context} :
   Proofs.obligations_iff
 
 /-- Reconstruct a checked previous vector from the wrapper's exact facts. -/
-def compileStepWith (ctx : Context) (env : Environment ctx) (extras : Extras)
+@[noinline] def compileStepWith (ctx : Context) (env : Environment ctx) (extras : Extras)
     (old current : Goals) (children : List Appeal) : Option (List Appeal) :=
   Proofs.compileStepWith ctx env extras old current children
 
