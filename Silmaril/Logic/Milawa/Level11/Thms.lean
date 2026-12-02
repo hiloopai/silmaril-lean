@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level11.Defs
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Thms
 public import Silmaril.Logic.Milawa.Level11.Use.Thms
+public import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
@@ -81,6 +82,35 @@ theorem sourceAccepts_iff {ctx : Context} {method : String} {skeleton : Skeleton
         goalFormulas skeleton.goals = some children := by
   cases goals : goalFormulas skeleton.originalGoals <;>
     simp [sourceAccepts, goals, and_assoc]
+
+theorem source_level_accepts_iff {ctx : Context} {input : Input} {claim : Formula} :
+    sourceLevel.Accepts ctx input claim ↔ input.sourceOk ctx = true ∧
+      Level1.Appeal.checkForest ctx input.children = true ∧ input.claim = claim := by
+  simp [Level.Accepts, sourceLevel, Bool.and_eq_true, and_assoc]
+
+/-- Every accepted step in the typed skeleton slice has a backward witness. -/
+theorem Tactic.backward_witness {ctx : Context} (ready : CompilerContext ctx)
+    {tactic : Tactic} {old current : Goals} (oldOk : goalsOk ctx old = true)
+    (currentOk : goalsOk ctx current = true)
+    (accepted : tactic.sourceStepOk ctx old current = true) (children : GoalVector ctx current) :
+    Nonempty (GoalVector ctx old) :=
+  Proofs.backward_witness ready oldOk currentOk accepted children
+
+theorem Skeleton.history_witness {ctx : Context} (ready : CompilerContext ctx)
+    {skeleton : Skeleton} (accepted : skeleton.sourceOk ctx = true)
+    (children : GoalVector ctx skeleton.goals) : Nonempty (GoalVector ctx skeleton.originalGoals) :=
+  Proofs.history_witness ready accepted children
+
+theorem check_witness {ctx : Context} (ready : CompilerContext ctx)
+    {input : Input} {claim : Formula} (accepted : sourceLevel.Accepts ctx input claim) :
+    ∃ proof, Level1.level.Accepts ctx proof claim :=
+  Proofs.check_witness ready accepted
+
+theorem check_sound {ctx : Context} (ready : CompilerContext ctx)
+    {input : Input} {claim : Formula} {interpret : Interpretation}
+    (accepted : sourceLevel.Accepts ctx input claim) (compatible : Level1.Compatible interpret)
+    (satisfies : ctx.Satisfies interpret) : claim.Valid interpret :=
+  Proofs.check_sound ready accepted compatible satisfies
 
 theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
     (compiled : compile ctx input = some proof) :

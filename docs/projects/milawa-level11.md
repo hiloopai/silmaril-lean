@@ -29,6 +29,10 @@ The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
   shared interfaces. The source tactic guard and the bridge's checked
   table prerequisites are separate. [Backward traversal][traversal] ·
   [Source root selection][selection]
+- `sourceLevel` checks the typed source guard and the ordered Level 1
+  child forest. Its `check_witness` theorem uses the ambient compiler
+  facts to recover a checked Level 1 appeal, including histories that
+  contain either split tactic. [Split integration](milawa-level11-split.md)
 
 ### Backward goal vectors
 
@@ -90,7 +94,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `ELIM-FIRST`, `ELIM-ALL` | Need `elim.elim-clause-bldr` and its list wrapper, including the selected destructor elimination evidence. [Source][elim] |
 | `FERTILIZE` | Needs the equality-hypothesis selection and replacement builder `tactic.fertilize-bldr`. [Source][fertilize] |
 | `INDUCT` | Needs the ordered basis, ordinal, induction and measure clause builders and their conversion into the formula premises of `Level1.inductionStep` and the other Level 1 induction projections. [Source][induct] |
-| `SPLIT-FIRST`, `SPLIT-ALL` | Need `clause.split-bldr` and `clause.split-list-bldr`, including IF lifting, the split bounds and exact partition of child proofs. [First][split-first] · [All][split-all] |
+| `SPLIT-FIRST`, `SPLIT-ALL` | Reuse the landed Level 7 guard and prove checked backward completeness for the exact ordered split slices, including untouched tail appeals in the first case. [First][split-first] · [All][split-all] |
 | `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Need Level 9's `RW.WORLD-UREWRITE-LIST-BLDR`, with first-match world and theory lookup, exact fast results or recomputed slow traces, and residual proof transport through the ordered traces. [First][urewrite-first] · [All][urewrite-all] |
 | `CREWRITE-FIRST`, `CREWRITE-ALL` | Need Level 10's `RW.CREWRITE-CLAUSE-PLAN-COMPILER`. Both require exact plans and progress. The first variant checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. The all variant collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both builders derive the forced formulas from their child clauses. [First][crewrite-first] · [All][crewrite-all] |

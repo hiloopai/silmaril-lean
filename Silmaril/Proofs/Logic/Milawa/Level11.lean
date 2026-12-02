@@ -2,7 +2,10 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Defs
 public import Silmaril.Logic.Milawa.Level1.Thms
+import Silmaril.Logic.Milawa.Level11.Cleanup.Thms
 import Silmaril.Logic.Milawa.Level11.Goals.Partitions.Thms
+import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
+import Silmaril.Logic.Milawa.Level11.Use.Thms
 
 public section
 
@@ -202,6 +205,82 @@ private theorem checkedForest_member {ctx : Context} {proof : Level1.Appeal}
     rcases List.mem_cons.mp member with eq | inTail
     · exact eq ▸ checks.1
     · exact ih checks.2 inTail
+
+theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
+    {tactic : Tactic} {old current : Goals} (oldOk : goalsOk ctx old = true)
+    (currentOk : goalsOk ctx current = true)
+    (accepted : tactic.sourceStepOk ctx old current = true) (children : GoalVector ctx current) :
+    Nonempty (GoalVector ctx old) := by
+  cases tactic with
+  | world step =>
+      obtain ⟨_, rfl⟩ := worldStep_guard_iff.mp accepted
+      exact ⟨children⟩
+  | cleanup =>
+      obtain ⟨prior, _⟩ := compileCleanup_complete oldOk currentOk accepted ready.cleanup children
+      exact ⟨prior⟩
+  | use extra =>
+      obtain ⟨prior, _⟩ := compileUse_complete oldOk accepted ready.use children
+      exact ⟨prior⟩
+  | generalizeFirst expr name =>
+      obtain ⟨prior, _, _⟩ := generalizeFirst_complete oldOk accepted children
+      exact ⟨prior⟩
+  | generalizeAll expr name =>
+      obtain ⟨prior, _⟩ := generalizeAll_complete oldOk accepted children
+      exact ⟨prior⟩
+  | splitFirst extras =>
+      obtain ⟨prior, _⟩ := Split.Level7Adapter.first_witness ready.split oldOk accepted children
+      exact ⟨prior⟩
+  | splitAll extras =>
+      obtain ⟨prior, _⟩ := Split.Level7Adapter.all_witness ready.split oldOk accepted children
+      exact ⟨prior⟩
+
+private theorem skeleton_goals_ok {ctx : Context} {skeleton : Skeleton}
+    (accepted : skeleton.sourceOk ctx = true) : goalsOk ctx skeleton.goals = true := by
+  cases skeleton with
+  | original goals => exact accepted
+  | step _ _ _ => exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp accepted).1).1
+
+theorem history_witness {ctx : Context} (ready : CompilerContext ctx)
+    {skeleton : Skeleton} (accepted : skeleton.sourceOk ctx = true)
+    (children : GoalVector ctx skeleton.goals) : Nonempty (GoalVector ctx skeleton.originalGoals) := by
+  induction skeleton with
+  | original _ => exact ⟨children⟩
+  | step current tactic history ih =>
+      have ⟨step, acceptedHistory⟩ := Bool.and_eq_true_iff.mp accepted
+      have ⟨currentOk, acceptedStep⟩ := Bool.and_eq_true_iff.mp step
+      obtain ⟨prior⟩ := backward_witness ready (skeleton_goals_ok acceptedHistory)
+        currentOk acceptedStep children
+      exact ih acceptedHistory prior
+
+theorem check_witness {ctx : Context} (ready : CompilerContext ctx)
+    {input : Input} {claim : Formula} (accepted : sourceLevel.Accepts ctx input claim) :
+    ∃ proof, Level1.level.Accepts ctx proof claim := by
+  have result : (if input.sourceOk ctx && Level1.Appeal.checkForest ctx input.children
+      then some input.claim else none) = some claim := accepted
+  split at result
+  next guards =>
+    have ⟨source, checked⟩ := Bool.and_eq_true_iff.mp guards
+    have guard := (Bool.and_eq_true_iff.mp source).2
+    simp only [sourceAccepts, Bool.and_eq_true] at guard
+    obtain ⟨⟨⟨_, history⟩, found⟩, ordered⟩ := guard
+    let children : GoalVector ctx input.skeleton.goals := ⟨input.children, ordered, checked⟩
+    obtain ⟨original⟩ := history_witness ready history children
+    have originalClaims : goalFormulas input.skeleton.originalGoals =
+        some (original.proofs.map Level1.Appeal.claim) :=
+      beq_iff_eq.mp original.matchesGoals_eq
+    rw [originalClaims] at found
+    have member : input.claim ∈ original.proofs.map Level1.Appeal.claim := by simpa using found
+    obtain ⟨proof, mem, claimEq⟩ := List.mem_map.mp member
+    exact ⟨proof, Level1.accepts_iff.mpr
+      ⟨checkedForest_member original.checked mem, claimEq.trans (Option.some.inj result)⟩⟩
+  next => contradiction
+
+theorem check_sound {ctx : Context} (ready : CompilerContext ctx)
+    {input : Input} {claim : Formula} {interpret : Interpretation}
+    (accepted : sourceLevel.Accepts ctx input claim) (compatible : Level1.Compatible interpret)
+    (satisfies : ctx.Satisfies interpret) : claim.Valid interpret := by
+  obtain ⟨_, checked⟩ := check_witness ready accepted
+  exact Level1.check_sound checked compatible satisfies
 
 theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
     (compiled : compile ctx input = some proof) :
