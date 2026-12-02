@@ -135,10 +135,10 @@ def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy) (before
     (ordinal : Nat) (plan : FramePlan) : Except Error (FileWriter.RecordFrame × Remaining) :=
   encodeFrameWith 1 limits.body ipc policy before ordinal plan
 
-def assembleFrames (limits : Limits) (policy : Policy) (fields : List MixedValueField)
+def assembleFramesUsing (limits : Limits) (policy : Policy) (fields : List MixedValueField)
+    (size : Nat) (schema : Unit → KBytes)
     (plans : List (Bool × FramePlan)) (work : Nat) : Except Error KBytes := do
   let ipc := (Many.Internal.forWidth limits.typed fields.length).ipc
-  let size := schemaSize fields
   (checkMetadataSize ipc size).mapError fun cause => .typed (.shape (.shape (.encoding cause)))
   let wire ← debit 0 .wireBytes (8 + size + 8) limits.typed.stream.wireBytes
   let mut remaining : Remaining := ⟨wire, work, limits.physicalBytes, limits.body.expandedBytes⟩
@@ -148,9 +148,13 @@ def assembleFrames (limits : Limits) (policy : Policy) (fields : List MixedValue
     frames := encoded :: frames
     remaining := next
   let first :: rest := frames.reverse | throw (.typed (.shape .schemaKinds))
-  let schema := schemaFrame fields
-  if schema.len ≠ 8 + size then throw .readbackMismatch
-  return assembleStream schema first rest
+  let opening := schema ()
+  if opening.len ≠ 8 + size then throw .readbackMismatch
+  return assembleStream opening first rest
+
+def assembleFrames (limits : Limits) (policy : Policy) (fields : List MixedValueField)
+    (plans : List (Bool × FramePlan)) (work : Nat) : Except Error KBytes :=
+  assembleFramesUsing limits policy fields (schemaSize fields) (fun () => schemaFrame fields) plans work
 
 def assemble (limits : Limits) (policy : Policy) (fields : List MixedValueField)
     (bases : List (Int × ColumnValues)) (plans : List RecordPlan) (budget : Budget) : Except Error KBytes :=

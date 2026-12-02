@@ -15,13 +15,13 @@ PINS = {
 }
 
 
-def check_buffers(coded, plain):
+def inspect_buffers(coded, plain, *, feature=2, plain_feature=None):
     frames = runpy.run_path(str(SCRIPTS / "typed_zstd.py"))["frames"]
     dictionary_header = runpy.run_path(str(SCRIPTS / "fixtures.py"))["dictionary_header"]
     codec = pa.Codec("lz4")
     events, forms, runs = [], set(), {}
-    physical = frames(coded, feature=2, deltas=True, compression_type=0)
-    logical = frames(plain, deltas=True, compressed=False)
+    physical = frames(coded, feature=feature, deltas=True, compression_type=0)
+    logical = frames(plain, feature=plain_feature, deltas=True, compressed=False)
     for ordinal, (wire, raw) in enumerate(zip(physical, logical, strict=True)):
         kind, offset, start, length, _, descriptors = wire
         assert kind == raw[0]
@@ -57,6 +57,11 @@ def check_buffers(coded, plain):
             runs[ordinal, buffer] = expanded
         assert length == (end + 7) // 8 * 8
         assert coded[start + end:start + length] == bytes(length - end)
+    return events, forms, runs
+
+
+def check_buffers(coded, plain):
+    events, forms, runs = inspect_buffers(coded, plain)
     assert events == [(1, False), (0, False), "record", (0, True), "record", (1, True), "record"]
     assert forms == {"empty", "literal", "compressed"}
     assert runs == {
