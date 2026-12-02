@@ -25,6 +25,13 @@ with exactly `len` bits. Bit offsets are arbitrary:
 * `window t off w` is those bits as kernel bytes with explicit padding: `octets w` bytes whose
   final `8 * octets w - w` low bits are zero, together with the logical length `w` (`Padded`).
 
+**Cost.** `read` and `slice` do one comparison per node on the path, a fixed number of
+big-number operations per leaf they touch, and (for `read`) per node the window straddles. A
+straddle whose left part is a whole number of octets joins with `|||` and `<<<`; otherwise it
+pays three `brev` passes (each builds its masks) over at most the joined size. Big-number
+operations are linear or worse in their operand size, so none of this is constant time; what it
+avoids is per-bit recursion and any `List Bool`. `benchmarks/kernel-bits` records measured kernel budgets.
+
 Leaves are not required to be canonical: bits of `v` beyond the leaf length are ignored, as the
 high digits of a `KBytes` leaf are.
 -/
