@@ -87,4 +87,33 @@ theorem not_runs_proof : ¬ LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (
     (compileReachable w12 r12).toLetCase.2 (compileReachable w21 r21).toLetCase.2 :=
   fun h => not_valid_proof ((entryEndpoint_validAt_iff_choiceRuns pureInhabited_proof w12 r12 w21 r21).mpr h)
 
+open LetCase.Structural.Finite.Stop.PureAtom (Choice ChoiceTotal Separated CVal)
+open LetCase.Structural.Finite.Stop.PureAtom.RawChoice (choicePrimitive obs encEnv RAtom)
+open Silmaril.Isotope.Semantics (BoundEnv)
+open LambdaSSA.Semantics.Interaction (Event region)
+
+theorem raw_agree_proof : ∀ ch : Choice Unit EOp, ChoiceTotal (false : Bool) ch →
+    ∀ ρ : BoundEnv (CVal Unit EOp) oneAtom, Separated ρ →
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) jump12.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) =
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) straight12.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) :=
+  (entryEndpoint_validAt_iff_obs pureInhabited_proof w12 r12 ws rs).mp valid_proof
+
+theorem raw_disagree_proof : ¬ ∀ ch : Choice Unit EOp, ChoiceTotal (false : Bool) ch →
+    ∀ ρ : BoundEnv (CVal Unit EOp) oneAtom, Separated ρ →
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) jump12.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) =
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) jump21.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) :=
+  fun h => not_valid_proof ((entryEndpoint_validAt_iff_obs pureInhabited_proof w12 r12 w21 r21).mpr h)
+
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase.FlatExample

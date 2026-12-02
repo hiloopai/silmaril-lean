@@ -20,6 +20,9 @@ import Silmaril.Proofs.SSA.Isotope.Bridge.Acyclic.Native.Typed.Flat.Example
 - `jump12_runs`, `jump12_not_runs`: the same two facts as typed observations
   of the compiled derivations in the admissible choice models
   (`entryEndpoint_validAt_iff_choiceRuns`).
+- `jump12_raw_agree`, `jump12_raw_disagree`: the same two facts as typed
+  finite histories of the original erased flat programs under the
+  choice-induced raw primitives (`entryEndpoint_validAt_iff_obs`).
 -/
 
 public section
@@ -61,5 +64,35 @@ theorem jump12_runs : LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (false 
 
 theorem jump12_not_runs : ¬ LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (false : Bool)
     (compileReachable w12 r12).toLetCase.2 (compileReachable w21 r21).toLetCase.2 := not_runs_proof
+
+open LetCase.Structural.Finite.Stop.PureAtom (Choice ChoiceTotal Separated CVal)
+open LetCase.Structural.Finite.Stop.PureAtom.RawChoice (choicePrimitive obs encEnv RAtom)
+open Silmaril.Isotope.Semantics (BoundEnv)
+open LambdaSSA.Semantics.Interaction (Event region)
+open LetCase.Structural.Finite.Stop.PureAtom.EffectExample (EOp oneAtom)
+
+theorem jump12_raw_agree : ∀ ch : Choice Unit EOp, ChoiceTotal (false : Bool) ch →
+    ∀ ρ : BoundEnv (CVal Unit EOp) oneAtom, Separated ρ →
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) jump12.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) =
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) straight12.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) :=
+  raw_agree_proof
+
+theorem jump12_raw_disagree : ¬ ∀ ch : Choice Unit EOp, ChoiceTotal (false : Bool) ch →
+    ∀ ρ : BoundEnv (CVal Unit EOp) oneAtom, Separated ρ →
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) jump12.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) =
+      obs (Region.packedExitType (List.ofFn (fun _ : Fin 1 => B)))
+        ((region (choicePrimitive (false : Bool) ch) (encEnv ρ) jump21.erase >>= fun out =>
+          pure (Region.packedExitValue out.1 out.2) :
+            Silmaril.Elgot.ITree.Tree (Event EOp (RAtom Unit EOp)) (_root_.Silmaril.Isotope.Value (RAtom Unit EOp)))) :=
+  raw_disagree_proof
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase.FlatExample

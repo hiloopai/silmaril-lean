@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.Native.Typed.Flat.Defs
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.Native.Typed.Thms
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Thms
+public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.RawChoice.Run.Thms
 
 /-! # Ranked flat tables: operational agreement and validity at the endpoint
 
@@ -27,15 +28,20 @@ domains are stated separately.
   declared-pure primitives, the existing `Endpoint.Valid` of two flat
   entries is `AbortEquiv` of their compiled terms, at any input context.
 
-Gap: reflection from the packed erased flat observations
-(`compileReachable_tree`, raw `Primitive` interaction trees) is not proved.
-The admissible choice models run in the trace monad `CObs` over carriers
-`CVal α Φ : Type`, while the typed-to-raw agreement `denote_tree` is for
-`Tree` models over atom carriers in `Type (w + 1)`; no adapter between the
-two monads is provided. Unconstrained raw interpretations are not a model
-class of `ValidAt` (they need not interpret declared-pure primitives
-purely). No completeness is claimed for flat tables whose reachable rows
-are cyclic: their entries do not pass `entryCheck`.
+- Raw finite-history reflection (`entryEndpoint_validAt_iff_obs`; the raw
+  primitives `choicePrimitive pe ch` of total choices, on the original
+  erased flat programs with packed exits, at encodings of separated typed
+  environments): endpoint validity is equality of the typed finite
+  histories (`RawChoice.obs`, completed and pending, exactly as `CObs`
+  records them). Equal packed raw trees in those models give validity
+  (`entryEndpoint_validAt_of_tree_eq`); the converse for whole trees is
+  not claimed.
+
+Open: unconstrained raw interpretations are not a model class of `ValidAt`
+(they need not interpret declared-pure primitives purely) and are not
+covered; equality of whole raw interaction trees is not characterized; no
+completeness is claimed for flat tables whose reachable rows are cyclic:
+their entries do not pass `entryCheck`.
 -/
 
 public section
@@ -47,7 +53,9 @@ open LambdaSSA.Semantics.Interaction
 open Morphism.CaseSSA (erase)
 open LetCase.LocallyNameless (AbortEquiv)
 open LetCase.Structural.Reply (Γ₀)
-open LetCase.Structural.Finite.Stop.PureAtom (PureInhabited ChoiceRuns EExpr.abortEquiv_of_choiceRuns)
+open LetCase.Structural.Finite.Stop.PureAtom (PureInhabited ChoiceRuns EExpr.abortEquiv_of_choiceRuns Choice
+  ChoiceTotal Separated)
+open LetCase.Structural.Finite.Stop.PureAtom.RawChoice (choicePrimitive obs encEnv RAtom)
 
 section Tree
 
@@ -98,6 +106,53 @@ theorem entryEndpoint_validAt_iff_choiceRuns (hpi : PureInhabited (α := α) (Φ
       ChoiceRuns pe (compileReachable w₁ r₁).toLetCase.2 (compileReachable w₂ r₂).toLetCase.2 :=
   ⟨fun h => Native.Endpoint.choiceRuns_of_validAt _ _ _ _ rfl rfl h,
     fun h => entryEndpoint_validAt_of_abortEquiv w₁ r₁ w₂ r₂ (EExpr.abortEquiv_of_choiceRuns hpi _ _ h)⟩
+
+section Raw
+
+open Silmaril.Isotope.Semantics (BoundEnv)
+open Silmaril.Elgot.ITree (Tree)
+
+/-- **Raw finite-history reflection.** Endpoint validity of two typed
+reachable-ranked tables is equality of the typed finite histories of the
+original erased flat programs (packed exits), under every choice-induced
+raw primitive, at the encodings of separated environments. -/
+theorem entryEndpoint_validAt_iff_obs (hpi : PureInhabited (α := α) (Φ := Φ) pe)
+    (w₁ : Witness g₁ β R₁ D) (r₁ : entryCheck g₁ = true) (w₂ : Witness g₂ β R₂ D) (r₂ : entryCheck g₂ = true) :
+    (entryEndpoint w₁ r₁).ValidAt pe (entryEndpoint w₂ r₂) ↔
+      ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (LetCase.Structural.Finite.Stop.PureAtom.CVal α Φ) β,
+        Separated ρ →
+          obs (Region.packedExitType (List.ofFn D))
+            ((region (choicePrimitive pe ch) (encEnv ρ) g₁.erase >>= fun out => pure (Region.packedExitValue out.1 out.2) :
+              Tree (Event Φ (RAtom α Φ)) (_root_.Silmaril.Isotope.Value (RAtom α Φ)))) =
+          obs (Region.packedExitType (List.ofFn D))
+            ((region (choicePrimitive pe ch) (encEnv ρ) g₂.erase >>= fun out => pure (Region.packedExitValue out.1 out.2) :
+              Tree (Event Φ (RAtom α Φ)) (_root_.Silmaril.Isotope.Value (RAtom α Φ)))) := by
+  rw [entryEndpoint_validAt_iff_choiceRuns hpi]
+  constructor
+  · intro h ch htot ρ sep
+    rw [← compileReachable_tree (choicePrimitive pe ch) w₁ r₁ (encEnv ρ),
+      ← compileReachable_tree (choicePrimitive pe ch) w₂ r₂ (encEnv ρ),
+      LetCase.Structural.Finite.Stop.PureAtom.RawChoice.run_obs htot,
+      LetCase.Structural.Finite.Stop.PureAtom.RawChoice.run_obs htot, h ch htot ρ sep]
+  · intro h
+    refine LetCase.Structural.Finite.Stop.PureAtom.RawChoice.choiceRuns_of_obs _ _ (fun ch htot ρ sep => ?_)
+    rw [compileReachable_tree (choicePrimitive pe ch) w₁ r₁ (encEnv ρ),
+      compileReachable_tree (choicePrimitive pe ch) w₂ r₂ (encEnv ρ)]
+    exact h ch htot ρ sep
+
+/-- Equal packed raw trees of the original erased flat programs in every
+choice-induced model give endpoint validity. -/
+theorem entryEndpoint_validAt_of_tree_eq (hpi : PureInhabited (α := α) (Φ := Φ) pe)
+    (w₁ : Witness g₁ β R₁ D) (r₁ : entryCheck g₁ = true) (w₂ : Witness g₂ β R₂ D) (r₂ : entryCheck g₂ = true)
+    (h : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (LetCase.Structural.Finite.Stop.PureAtom.CVal α Φ) β,
+      Separated ρ →
+        (region (choicePrimitive pe ch) (encEnv ρ) g₁.erase >>= fun out => pure (Region.packedExitValue out.1 out.2) :
+          Tree (Event Φ (RAtom α Φ)) (_root_.Silmaril.Isotope.Value (RAtom α Φ))) =
+        (region (choicePrimitive pe ch) (encEnv ρ) g₂.erase >>= fun out => pure (Region.packedExitValue out.1 out.2))) :
+    (entryEndpoint w₁ r₁).ValidAt pe (entryEndpoint w₂ r₂) :=
+  (entryEndpoint_validAt_iff_obs hpi w₁ r₁ w₂ r₂).mpr fun ch htot ρ sep => by rw [h ch htot ρ sep]
+
+end Raw
 
 section PureFree
 

@@ -2278,23 +2278,27 @@ The continuation cannot jump back to its own label.
     original erased flat program at every raw primitive interpretation
     (`entryEndpoint_tree`), and in the categorical class endpoint validity
     is `AbortEquiv` of the compiled terms (`entryEndpoint_validAt_iff`); the
-    two domains are separate statements, and no reflection from erased runs
-    nor completeness for reachable cycles is claimed. `FlatExample` uses rows
+    two domains are separate statements (raw reflection, restricted to
+    choice-induced primitives, is below), and no completeness for reachable
+    cycles is claimed. `FlatExample` uses rows
     with a nonzero entry label and an unreachable self-loop. The typed
     observation criterion `entryEndpoint_validAt_iff_choiceRuns` states
     endpoint validity as equal runs of the compiled derivations in the
     admissible choice models (`ChoiceRuns`), and `entryEndpoint_valid_iff`
     specializes to the existing `Endpoint.Valid` without declared-pure
-    primitives. Gap: reflection from the packed erased flat observations
-    (`compileReachable_tree`, raw `Primitive` trees) is not proved; the
-    choice models run in `CObs` over carriers in `Type`, while `denote_tree`
-    relates `Tree` models over carriers in `Type (w + 1)`, and unconstrained
-    raw interpretations are not models of `ValidAt`. First stage towards it
-    (`PureAtom.RawChoice`): `choicePrimitive pe ch`, a raw primitive over
-    erased atoms carrying codes, answers a declared-pure call on an encoded
-    typed argument with the encoded answer of `choiceModel pe ch` and no
-    event (`prim_pure`), and any other call by one free request event with
-    the instruction and argument, matching `pending` (`prim_effectful`).
+    primitives. Raw finite-history reflection (`PureAtom.RawChoice`): `choicePrimitive pe
+    ch` is the raw primitive of a choice model (`prim_pure`,
+    `prim_effectful`); `obs` reads typed finite histories of raw trees as
+    `CObs` records them, pending calls included (`obs_request_bind`); by
+    induction on LetCase derivations the erased term's histories are the
+    choice-model run's outcomes (`run_obs`). For flat entries,
+    `entryEndpoint_validAt_iff_obs` states endpoint validity as equality of
+    the typed finite histories of the original erased flat programs (packed
+    exits) under every choice-induced primitive at encoded separated
+    environments, and equal packed raw trees there give validity
+    (`entryEndpoint_validAt_of_tree_eq`). Open: unconstrained raw
+    interpretations (not models of `ValidAt`), equality of whole raw
+    interaction trees, and reachable cycles.
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the
