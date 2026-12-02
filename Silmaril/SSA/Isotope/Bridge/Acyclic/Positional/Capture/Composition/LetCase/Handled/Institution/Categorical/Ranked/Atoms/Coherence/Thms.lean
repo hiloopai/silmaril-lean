@@ -15,7 +15,8 @@ existing rooms.
 
 `kleisli_region_coherent` states the argument for the Kleisli category of any
 lawful Elgot monad on `Type`, at any atom carriers, provided bottom-effect
-primitives are interpreted purely.
+primitives are interpreted purely; `kleisli_region_coherent_any` needs no
+effect annotation at all.
 -/
 
 public section
@@ -47,5 +48,16 @@ theorem kleisli_region_coherent {κ : Type} (W : κ → Type) {m : Type → Type
     RegionTypingCoherent (Φ := Φ) (Kleisli.Adjunction.toKleisli (ofTypeMonad m)) (ofTypeModel (Ty.denote W)) :=
   let _ : AtomValues κ := ⟨W⟩
   kleisli_region_coherent_proof M pureM bad
+
+/-- The same with no purity data at all. Region coherence mentions only the
+effectful interpretation; the erasure argument runs with every primitive
+annotated effectful, where respecting purity is vacuous. -/
+theorem kleisli_region_coherent_any {κ : Type} (W : κ → Type) {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Iterate m] [LawfulElgotMonad m] {Φ : Type} [HasTy Φ (Ty κ)]
+    (M : Isotope.Semantics.InstructionModel (Ty.denote W) Φ m) (bad : {X : Type} → m X) :
+    letI := ofInstructionModel (Ty.denote W) M
+    RegionTypingCoherent (Φ := Φ) (Kleisli.Adjunction.toKleisli (ofTypeMonad m)) (ofTypeModel (Ty.denote W)) :=
+  let _ : AtomValues κ := ⟨W⟩
+  kleisli_region_coherent_any_proof M bad
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture.Composition.Handled.Institution

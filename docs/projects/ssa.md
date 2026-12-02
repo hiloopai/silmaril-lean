@@ -2258,13 +2258,19 @@ The continuation cannot jump back to its own label.
     declared-pure primitives, `validAt_iff_valid`). Soundness from repaired
     validity of the compiled LetCase holds at any purity test by model
     inclusion (`validAt_of_code`, via `denote_code` and `denote_caseIter`).
-    At `⊥ = false` every admissible choice model is a coherent Kleisli model
-    (`kleisli_region_coherent`, the existing atom-carrier erasure argument
-    made public), so endpoint validity gives equal compiled runs
-    (`choiceRuns_of_validAt`), and `EExpr.abortEquiv_of_choiceRuns` reflects
-    them: under `PureSum`, endpoint validity is exactly `AbortEquiv` of the
-    compiled terms and exactly repaired validity of the compiled derivations
-    (`validAt_iff_abortEquiv`, `validAt_iff_compiledValidAt`).
+    At every purity test, every admissible choice model is a coherent
+    Kleisli model (`kleisli_region_coherent_any`: the existing atom-carrier
+    erasure argument, run with every primitive annotated effectful, since
+    region coherence does not involve the annotation), so endpoint validity
+    gives equal compiled runs (`choiceRuns_of_validAt`), and
+    `EExpr.abortEquiv_of_choiceRuns` reflects them: under `PureInhabited pe`,
+    endpoint validity at `pe` is exactly `AbortEquiv pe` of the compiled
+    terms and exactly repaired validity of the compiled derivations
+    (`validAt_iff_abortEquiv`, `validAt_iff_compiledValidAt`). Without
+    declared-pure primitives this is the existing `Endpoint.Valid`
+    (`valid_iff_abortEquiv`, `Code.endpoint_valid_iff`) at every input
+    context; `PureFreeExample` uses an `empty` input, which is not structural,
+    where `k(())` and `let y = k(()) in k(y)` (a one-block CFG) are valid.
     `TypedExample` applies this to the `ANF.Shaped` programs written as
     ΛSSA (`retest` binds its request by a one-block CFG). The comparator
     needs only inhabited pure results (`PureInhabited`, implied by
