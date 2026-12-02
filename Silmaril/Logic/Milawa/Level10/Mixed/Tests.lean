@@ -90,9 +90,11 @@ private def prime : List Term := [a, z, a]
 private def early : Hypbox := ⟨[z, target], []⟩
 private def late : Hypbox := ⟨[], [z, a]⟩
 private def forced (box : Hypbox) : Formula := (forceTrace box a).formula
-private def rewritten (box : Hypbox) : CcStep :=
-  ⟨target, box, .rewrite (.conditionalRule (application box target true rule [("X", a)])
+private def rewrittenWith (selected : Rule) (box : Hypbox) : CcStep :=
+  ⟨target, box, .rewrite (.conditionalRule (application box target true selected [("X", a)])
     [forceTrace box a, forceTrace box a])⟩
+
+private def rewritten := rewrittenWith rule
 private def middle : CcStep := ⟨z, ⟨[target], [a]⟩, .rewrite (failTrace ⟨[target], [a]⟩ z true)⟩
 private def slowRecord : List CcStep := [rewritten late, middle, rewritten early]
 private def openGoal := Formula.por (literal target) (.por (literal z) (literal target))
@@ -225,14 +227,44 @@ private def unchangedIfCore (children : List Core) : Core :=
   (unchangedIfCore [axiomLeaf (literal unchangedIf)]))
 #guard !(proofp unchangedIfCtx (envelope [] [ruleWorld] (unchangedIfCore [])))
 
-private def restrictedRule : Rule := { rule with restrictions := [truthTerm] }
-private def restrictedWorld : World :=
-  { ruleWorld with theories := [("LIVE", .node "F" .empty .empty [("OUTSIDE", [restrictedRule])])] }
-private def restrictedCtx : Context :=
-  { openCtx with theorems := restrictedRule.formula :: openCtx.theorems }
+private def gate : Term := .call "GATE" .nil
+private def allow : Definition := ⟨"GATE", [], truthTerm⟩
+private def deny : Definition := ⟨"GATE", [], nilTerm⟩
+private def skipRule : Rule := { rule with name := "SKIP", restrictions := [nilTerm] }
+private def gatedRule : Rule := { rule with name := "GATED", restrictions := [gate] }
+private def syntaxWorld : World :=
+  { ruleWorld with
+    defs := [allow, deny]
+    depth := 2
+    theories := [("LIVE", .node "F" .empty .empty [("OUTSIDE", [skipRule, gatedRule])])] }
+private def syntaxCtx : Context :=
+  { openCtx with
+    arities := ("GATE", 0) :: openCtx.arities
+    axioms := allow.equation :: deny.equation :: openCtx.axioms
+    definitions := [deny, allow] }
+private def syntaxPlan (selected : Rule) : Live.Plan :=
+  let steps := [rewrittenWith selected late, middle, rewrittenWith selected early]
+  { openPlan with record := steps.mapM StepRecord.ofStep }
 
-#guard worldsOk restrictedCtx [restrictedWorld]
-#guard !(proofp restrictedCtx (envelope [] [restrictedWorld] (planNode openPlan ordered)))
+-- The false first restriction falls through. The second uses the selected
+-- world's first definition, and the slow record retains the actual rule.
+#guard (syntaxPlan gatedRule).record.isSome
+#guard proofp syntaxCtx (envelope [deny, allow] [syntaxWorld] (planNode (syntaxPlan gatedRule) ordered))
+#guard proofp syntaxCtx (envelope [deny, allow] [syntaxWorld] (planNode openPlan ordered))
+#guard !(proofp syntaxCtx
+  (envelope [deny, allow] [syntaxWorld] (planNode (syntaxPlan skipRule) ordered)))
+#guard !(proofp syntaxCtx (envelope [deny, allow] [{ syntaxWorld with defs := [deny, allow] }]
+  (planNode (syntaxPlan gatedRule) ordered)))
+#guard !(proofp syntaxCtx (envelope [deny, allow] [{ syntaxWorld with depth := 1 }]
+  (planNode (syntaxPlan gatedRule) ordered)))
+#guard !(proofp syntaxCtx (envelope [deny, allow] [syntaxWorld]
+  (planNode (syntaxPlan gatedRule) [nested9 (axiomLeaf openResidual), axiomLeaf (forced early), axiomLeaf (forced late)])))
+
+#guard
+  let live := Level9.Mixed.worldContext syntaxCtx [syntaxWorld] 3
+  let proofs := ordered.map fun child => Level1.Appeal.node .axiom child.claim [] .none
+  (Live.build live [syntaxWorld] 3 (syntaxPlan gatedRule) openGoal proofs).any fun proof =>
+    proof.claim == openGoal && proof.checkTree syntaxCtx
 
 #print axioms Level8.Mixed.check_step_derives
 #print axioms Level8.Mixed.rewrite_facts_of_guard

@@ -63,10 +63,12 @@ in order. The pinned ACL2 projection theorems can then be composed with
 the Lean sweep theorem. The source also proves properties of its slow
 traces that would have to be transported to the typed per-step checks.
 
-- Reached matches with nonempty restrictions currently leave the
-  fragment before any later rule can be tried. ACL2 evaluates the
-  restrictions under the selected world's definitions and depth, and
-  continues candidate search on failure or a NIL result.
+- Reached syntax restrictions use the ordered typed evaluator for
+  definitions, depth and grounding. NIL and ordinary evaluation failure
+  continue candidate search. Reached arithmetic hard errors fail
+  closed. Equality with the source fast trial still needs the ordered
+  rule/substitution decision, limited bit and cache image.
+  [Typed syntax path](milawa-live-rewrite.md#rule-syntax-restrictions) ·
   [Restriction recurrence][restrictions] · [Syntax evaluator][syntax]
 - In positive-budget relief of a capped hypothesis, the pinned fallback
   that forces after unsuccessful recursive relief writes to
