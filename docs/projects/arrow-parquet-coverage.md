@@ -137,7 +137,7 @@ independently of frame placement. Replacement semantics are **stream-only**.
    selected schedules and retaining checked admission and nullable query
    equivalence. [Mixed selective baseline](parquet-mixed-selective-query.md)
 3. **Parquet encodings and time.** Extend the bounded modern TIMESTAMP
-   DELTA_BINARY_PACKED file writer to ordered row groups. The landed writer
+   DELTA_BINARY_PACKED file writer to ordered row groups. The [landed writer](https://github.com/hiloopai/silmaril-lean/pull/7366)
    emits one required or optional signed INT64 leaf and one uncompressed
    DataPage V1 for a nonempty group. Lean checks original spans and exact
    tick and annotation readback. PyArrow and Thrift verify actual Lean files
@@ -156,10 +156,14 @@ independently of frame placement. Replacement semantics are **stream-only**.
    [Indexed bases](arrow-ipc-typed-linked-lz4-file.md) ·
    [Indexed appends](arrow-ipc-typed-linked-lz4-file-deltas.md) ·
    [Single-block writer](arrow-ipc-lz4-buffer-writer.md)
-5. **SQLite and delimited interchange.** Preflight the encoded byte budget
-   for the checked TSV projection before allocating the wire. Account for
-   tagged fields, UTF-8, quote doubling and record separators under the
-   existing lexical rules. [Checked TSV projection](sqlite-result-text.md#checked-table-projection-to-tsv)
+5. **SQLite and delimited interchange.** The checked SQLite INTEGER/TEXT
+   TSV projection has an exact preflight for the stock tab, doubled-quote,
+   CRLF profile. It checks the wire quota before serialization, after
+   materializing and validating the ordered projection. The proof preserves
+   the stock writer's bytes and errors; the pinned SQLite/CPython oracle
+   exercises the exact and one-under quotas. The next scope is reusable
+   preflight for additional admitted typed codecs or dialects.
+   [Checked TSV projection](sqlite-result-text.md#checked-table-projection-to-tsv)
 
 For each new claim record the admitted wire/profile, limits, exact
 consumption, theorem scope and reproducible fixture commands. Prove reader

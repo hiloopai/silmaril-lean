@@ -63,13 +63,31 @@ values use canonical decimal after the `T` tag. Quoted fields preserve
 tabs, quotes and newlines.
 
 The inclusive defaults are 1,048,576 data rows and 128 MiB of wire bytes.
-The row cap is checked before allocating the ordered projection. The
-existing TSV encoder checks the byte cap on the completed wire, including
-header and record separators. For readback, use
+`Csv.Projection.encodePreflight` checks the row cap before allocating
+the ordered projection and checks the exact wire byte cap before calling
+the stock typed writer. `Csv.Projection.measure` takes the row cap and
+returns the complete canonical size, including a header-only file for
+zero data rows. Measurement scans original UTF-8 string bytes and counts
+the inserted tags, decimal digits and sign, doubled quotes, field
+enclosures, tabs and CRLFs, including the final CRLF. Every field uses
+quotes in this profile.
+
+Projection and SQLite storage-class, UTF-8 and nullability validation can
+already materialize projected lists, the typed table and decoded strings.
+The byte cap covers the serialized wire. It is distinct from the size of
+the source snapshot and those intermediate values. Counting uses byte
+indices and numeric widths without constructing serialized fields. To
+report the exact size on byte-budget refusal, counting can scan all the
+projected TEXT bytes even when the limit is small.
+`measure_of_encode` proves the count equals the length of successful
+canonical output. `encodePreflight_byteLimit` identifies the guard that
+returns the exact over-limit error before the writer call.
+`encodePreflight_eq_encode` preserves the original API's bytes and errors.
+The original `encode` applies its wire cap after rendering. For readback, use
 `Utf8.Csv.decode limits selection.descriptor wire .tsv`. The descriptor
 supplies the field types and nullability, and the decoder checks the
-ordered header. `Csv.Projection.encode_readback` recovers the exact
-typed table and selected SQLite rows from every successful export.
+ordered header. `Csv.Projection.encodePreflight_readback` recovers the exact
+typed table and selected SQLite rows from every successful preflight export.
 `Parquet.Projection.observe_eq` identifies those rows as a map over the
 original checked row list. [Readback law][tsv-thm] · [Projection law][projection-thm]
 
@@ -85,7 +103,10 @@ The checked projection oracle reuses the pinned SQLite
 CPython 3.13.5 (SQLite 3.46.1) writes and reads the stock TSV dialect and
 compares the header, signed endpoints, NULL, empty and literal marker
 values, duplicate rows, exact Unicode and quoting with Lean. Lean reads
-CPython's wire and emits byte-identical TSV. The NUL control uses the
+CPython's wire, verifies the preflight count and one-under refusal against
+its length, and emits byte-identical TSV at that exact cap. The native
+regression also checks a header-only file with multibyte text and quoting.
+The NUL control uses the
 original SQLite query's complete NUL-bearing TEXT and is refused on both
 export and import. The TSV oracle reuses the original Parquet oracle's NUL-bearing query data.
 [TSV oracle and fixture hashes][projection-oracle] · [Parquet oracle][projection-parquet-oracle]
@@ -96,7 +117,7 @@ Run the oracles in the pinned CPython environment with the
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks sqlite-projection-parquet-regression
 .lake/build/bin/sqlite-projection-parquet-regression
-lake env leanchecker Silmaril.Proofs.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.Agreement
+lake env leanchecker --fresh Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.Thms
 python3.13 -I scripts/sqlite-projection-tsv-oracle/check.py
 python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
 ```

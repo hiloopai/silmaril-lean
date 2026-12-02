@@ -95,7 +95,8 @@ def check_tsv(folder, nul_rows):
     actual = target.read_bytes()
     require(actual == wire, "CPython and Lean TSV writers disagree")
     require(read_tsv(actual) == (["payload", "n"], rows), "CPython readback differs from ordered SQLite rows")
-    print(f"SQLite query and Lean/CPython TSV agree ({observation}); NUL control refused by Lean")
+    print(f"SQLite query and Lean/CPython TSV agree ({observation}); "
+          f"exact {len(wire)}-byte cap, one-under cap and NUL controls passed")
 
 
 def main():

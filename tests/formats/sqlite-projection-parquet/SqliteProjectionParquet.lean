@@ -136,8 +136,32 @@ private def writeTsv (selection : Selection schema) (table : Snapshot) :
   | .error cause => throw (IO.userError s!"TSV write rejected: {repr cause}")
 
 private def checkNul (selection : Selection schema) : IO Unit := do
-  check "TSV NUL is a wire refusal" (Csv.Projection.encode {} selection (← checked fixture) =
+  let table ← checked fixture
+  check "TSV NUL is a wire refusal" (Csv.Projection.encode {} selection table =
     .error (.wire .unrepresentableWire))
+  check "TSV preflight rejects NUL before applying the wire byte cap"
+    (Csv.Projection.encodePreflight { maxBytes := 0 } selection table =
+    .error (.wire .unrepresentableWire))
+
+private def checkTsvHeader : IO Unit := do
+  let headerSchema : TableSchema Affinity Empty := {
+    schema with
+      column i := if i.val = 3 then { schema.column i with name := "雪\t\"字\"\r\n" } else schema.column i
+      uniqueNames := by decide
+  }
+  let .ok selection := resolve headerSchema "n" "雪\t\"字\"\r\n" true
+    | throw (IO.userError "could not resolve the TSV header control")
+  let some table := CheckedTable.check (sem := semantics) ([] : List (TableRow ValueModel.sqlValue headerSchema))
+    | throw (IO.userError "expected an admitted empty SQLite table")
+  let expected := "\"雪\t\"\"字\"\"\r\n\"\t\"n\"\r\n".toByteArray.data.toList
+  let exact : Csv.Limits := ⟨expected.length, 0⟩
+  check "empty TSV table measures the quoted multibyte header"
+    (Csv.Projection.measure 0 selection table = .ok expected.length)
+  check "header-only TSV at the exact cap"
+    (Csv.Projection.encodePreflight exact selection table = .ok expected)
+  check "one-under TSV header-only cap"
+    (Csv.Projection.encodePreflight { exact with maxBytes := expected.length - 1 } selection table =
+      .error (.byteLimit (expected.length - 1) expected.length))
 
 private def nativeTsvChecks : IO Unit := do
   let table ← checked tsvFixture
@@ -145,6 +169,9 @@ private def nativeTsvChecks : IO Unit := do
   let wire ← writeTsv selection table
   let exact : Csv.Limits := ⟨wire.length, tsvFixture.length⟩
   check "exact TSV caps" (Csv.Projection.encode exact selection table = .ok wire)
+  check "exact preflight size and canonical bytes"
+    (Csv.Projection.measure exact.maxRows selection table = .ok wire.length ∧
+      Csv.Projection.encodePreflight exact selection table = .ok wire)
   check "TSV ordered readback at exact caps"
     ((Csv.decode exact selection.descriptor wire .tsv).map Csv.Readback.rows = .ok tsvExpected)
   check "TSV row cap before projection" (Csv.Projection.encode { exact with maxRows := 6 } selection table =
@@ -152,8 +179,15 @@ private def nativeTsvChecks : IO Unit := do
   check "TSV wire byte cap"
     (Csv.Projection.encode { exact with maxBytes := wire.length - 1 } selection table =
       .error (.byteLimit (wire.length - 1) wire.length))
+  check "TSV preflight one-under refusal"
+    (Csv.Projection.encodePreflight { exact with maxBytes := wire.length - 1 } selection table =
+      .error (.byteLimit (wire.length - 1) wire.length))
+  check "TSV preflight row cap before projection"
+    (Csv.Projection.encodePreflight { exact with maxRows := 6 } selection table = .error (.rowLimit 6))
   let integerFirst ← select "n" "payload" false
   let reordered ← writeTsv integerFirst table
+  check "reordered TSV preflight bytes"
+    (Csv.Projection.encodePreflight exact integerFirst table = .ok reordered)
   check "TSV reordered schema"
     ((Csv.decode exact integerFirst.descriptor reordered .tsv).map Csv.Readback.rows =
       .ok (tsvExpected.map List.reverse))
@@ -167,7 +201,13 @@ private def nativeTsvChecks : IO Unit := do
   let over ← checked [storedRow 1 1 (.integer 2147483648) none]
   check "TSV range refusal remains distinct" (Csv.Projection.encode {} selection over =
     .error (.result (.row 0 (.sqlite (.integerOutOfRange 2147483648)))))
-  IO.println "SQLite checked projection TSV: order, null tags, quoting, NUL refusal and exact limits passed"
+  check "preflight preserves projection validation errors"
+    (Csv.Projection.encodePreflight { maxBytes := 0 } blob table =
+      .error (.result (.row 0 (.sqlite (.storageClass .text .blob)))) ∧
+      Csv.Projection.encodePreflight { maxBytes := 0 } selection over =
+        .error (.result (.row 0 (.sqlite (.integerOutOfRange 2147483648)))))
+  checkTsvHeader
+  IO.println "SQLite checked projection TSV: exact preflight, order, null tags, quoting and NUL refusal passed"
 
 private def checkTsvOracle (input nulInput output : System.FilePath) : IO Unit := do
   let selection ← select "n" "payload"
@@ -179,7 +219,15 @@ private def checkTsvOracle (input nulInput output : System.FilePath) : IO Unit :
     ((Csv.decode {} selection.descriptor referenceNul .tsv).map Csv.Readback.rows =
       .error (.wire .malformedWire))
   checkNul selection
-  let wire ← writeTsv selection (← checked tsvFixture)
+  let table ← checked tsvFixture
+  let limits : Csv.Limits := ⟨reference.length, tsvFixture.length⟩
+  check "exact size from independent TSV" (Csv.Projection.measure limits.maxRows selection table =
+    .ok reference.length)
+  check "one byte below independent TSV size"
+    (Csv.Projection.encodePreflight { limits with maxBytes := reference.length - 1 } selection table =
+      .error (.byteLimit (reference.length - 1) reference.length))
+  let .ok wire := Csv.Projection.encodePreflight limits selection table
+    | throw (IO.userError "preflight refused the independently measured TSV size")
   IO.FS.writeBinFile output ⟨wire.toArray⟩
 
 public def main : List String → IO Unit
