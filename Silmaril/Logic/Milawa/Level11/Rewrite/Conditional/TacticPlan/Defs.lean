@@ -29,16 +29,7 @@ def classify (plan : Level10.Live.Plan) : Plan :=
   if plan.fields.prime.reverse == plan.fields.original then .failed plan.fields.original
   else .live plan
 
-/-- Ordinary GROUND addition stays outside the pinned lower producer's
-scope. Check rule candidates even when they leave no trace. -/
-def inScope (worlds : List World) (index : Nat) (theory : String) (original : Clause) : Bool :=
-  let noAddition := fun term : Term => term.wellFormed (fun name _ => name != "+") (fun _ => true)
-  (World.find index worlds).any fun world =>
-    let selected := world.theory theory
-    (world.depth == 0 ||
-      (original.all noAddition && world.defs.all (fun defn => noAddition defn.body) &&
-        selected.allRules (fun rule => noAddition rule.lhs && noAddition rule.rhs &&
-          rule.hyps.all (fun hyp => noAddition hyp.term))))
+abbrev inScope := Rewrite.groundInScope
 
 /-- An unsupported sweep or uncertifiable record yields NONE. A genuine
 no-progress observation yields the source's FAIL plan. -/

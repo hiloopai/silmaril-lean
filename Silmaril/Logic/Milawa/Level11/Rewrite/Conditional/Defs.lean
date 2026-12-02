@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level11.Rewrite.Live.Thms
 public import Silmaril.Logic.Milawa.Level10.Live.Thms
 public import Silmaril.Logic.Milawa.Level10.Mixed.Defs
+public import Silmaril.Logic.Milawa.Level11.Rewrite.Ground.Defs
 
 /-! The restricted CREWRITE tactic handoff to the concrete live Level 10 rewriter. -/
 
@@ -50,15 +51,23 @@ def sourceAll (ctx : Context) (worlds : List World) (index : Nat) (plans : List 
     plans.all (Plan.sourceOk ctx worlds index) &&
     crewriteAllProjectionOk .general (plans.map Plan.view) old current
 
+/-- A FAIL row passes its residual through. Each live row checks the scope
+of the ordinary evaluator in the selected world and its own theory. -/
+def Plan.groundOk (worlds : List World) (index : Nat) : Plan → Bool
+  | .failed _ => true
+  | .live p => groundInScope worlds index p.fields.theoryName p.fields.original
+
 /-- The mixed wrapper evaluates the plan in the selected world's ordered
 definitions. The caller's arities and proof tables still apply. -/
 def mixedFirstOk (ctx : Context) (worlds : List World) (index : Nat) (plan : Plan)
     (old current : Goals) : Bool :=
-  sourceFirst (Level9.Mixed.worldContext ctx worlds index) worlds index plan old current
+  plan.groundOk worlds index &&
+    sourceFirst (Level9.Mixed.worldContext ctx worlds index) worlds index plan old current
 
 def mixedAllOk (ctx : Context) (worlds : List World) (index : Nat) (plans : List Plan)
     (old current : Goals) : Bool :=
-  sourceAll (Level9.Mixed.worldContext ctx worlds index) worlds index plans old current
+  plans.all (Plan.groundOk worlds index) &&
+    sourceAll (Level9.Mixed.worldContext ctx worlds index) worlds index plans old current
 
 /-- The checked cumulative tables provide the lower recipe and clausification
 requirements independently of the local plan and goal guard. -/

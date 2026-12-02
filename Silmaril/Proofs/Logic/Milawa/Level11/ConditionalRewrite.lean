@@ -215,7 +215,7 @@ theorem mixed_first_witness {ctx : Context} {worlds : List World} {index : Nat} 
       plan.view.original :: tail = old ∧
       output.proofs.drop 1 = (input.proofs.drop plan.view.prime.toList.length).take tail.length := by
   obtain ⟨ready, env⟩ := mixed_bridge bridge
-  obtain ⟨accepted, goals⟩ := Bool.and_eq_true_iff.mp guard
+  obtain ⟨accepted, goals⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp guard).2
   obtain ⟨tail, clauses, oldEq, _, clausified, currentEq⟩ := crewriteFirstProjection_iff.mp goals
   have exactClauses : forcedClauses plan.view.forced = clauses := Option.some.inj clausified
   subst clauses
@@ -230,7 +230,7 @@ theorem mixed_all_witness {ctx : Context} {worlds : List World} {index : Nat} {p
     (bridge : mixedBridgeOk ctx (forcedAll (plans.map Plan.view)) = true)
     (input : GoalVector ctx current) : Nonempty (GoalVector ctx old) := by
   obtain ⟨ready, env⟩ := mixed_bridge bridge
-  obtain ⟨worldAndPlans, goals⟩ := Bool.and_eq_true_iff.mp guard
+  obtain ⟨worldAndPlans, goals⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp guard).2
   have accepted := (Bool.and_eq_true_iff.mp worldAndPlans).2
   obtain ⟨clauses, _, _, oldEq, clausified, currentEq⟩ := crewriteAllProjection_iff.mp goals
   have exactClauses : forcedClauses (forcedAll (plans.map Plan.view)) = clauses :=
