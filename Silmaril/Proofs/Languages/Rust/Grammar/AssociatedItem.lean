@@ -5,6 +5,8 @@ public import Silmaril.Languages.Rust.Grammar.Items
 import all Silmaril.Languages.Rust.Grammar.Items
 import all Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.MacroInvocation.Thms
+import Silmaril.Languages.Rust.Grammar.ExprPrecedence.Thms
+import all Silmaril.Languages.Rust.Grammar.Parser
 
 namespace Silmaril.Languages.Rust.Grammar
 
@@ -46,6 +48,100 @@ private theorem type_iff {mode : AssociatedItemMode} {eofByte : Nat} {keyword : 
     cases h with
     | required hi => simp [parseAssociatedType, hi, bind, Except.bind, pure, Except.pure]
     | definition hi ht => simp [parseAssociatedType, hi, ht, bind, Except.bind, pure, Except.pure]
+
+private theorem decimal_before_semi (eofByte : Nat) (literal semi : Span) (digits : String)
+    (spacing : Spacing) (rest : List TokenTree) :
+    Parser.expressionPrefix .legacy 8 eofByte (.leaf literal (.decimal digits) :: .leaf semi (.punct ';' spacing) :: rest) =
+      .ok (.natLit literal digits, .leaf semi (.punct ';' spacing) :: rest) := by
+  rw [Parser.expressionPrefix_legacy]
+  apply localLetInitPrefix_of_precedence
+  refine .stop (.atomWithSuffix (atom := .natLit literal digits)
+    (afterAtom := .leaf semi (.punct ';' spacing) :: rest) ?_ ?_ ?_ ?_) ?_
+  · simp [StartsPunct]
+  · simp [StartsPunct]
+  · rfl
+  · exact .stop (by simp [StartsCall]) (by simp [StartsMethodDot, StartsPunct])
+  · rintro ⟨_, h⟩; cases h
+
+private theorem constEnd_iff {mode : AssociatedItemMode} {eofByte : Nat}
+    {trees rest : List TokenTree} {body : AssociatedConstBody} {semi : Span} :
+    parseAssociatedConstBody mode eofByte trees = .ok (body, semi, rest) ↔
+      AssociatedConstEnd mode trees body semi rest := by
+  constructor
+  · intro h
+    unfold parseAssociatedConstBody at h
+    split at h
+    · simp only [parseAssociatedConstInit, bind, Except.bind, pure, Except.pure] at h
+      split at h
+      · split at h
+        · simp only [decimal_before_semi] at h
+          cases h
+          exact .initialized
+        · contradiction
+      · contradiction
+    · cases mode <;> cases h
+      exact .required
+    · contradiction
+  · intro h
+    cases h with
+    | required => rfl
+    | initialized => simp [parseAssociatedConstBody, parseAssociatedConstInit, decimal_before_semi,
+        bind, Except.bind, pure, Except.pure]
+
+private theorem const_iff {mode : AssociatedItemMode} {eofByte : Nat} {keyword : Span}
+    {vis : Option Visibility} {trees rest : List TokenTree} {item : AssociatedConstItem} :
+    parseAssociatedConst mode eofByte keyword vis trees = .ok (item, rest) ↔
+      (mode = .inherentImpl ∨ vis = none) ∧ AssociatedConstPrefix
+        (fun ts v suffix => parseIdentPrefix eofByte ts = .ok (v, suffix))
+        (fun ts v suffix => parseTyPrefix eofByte ts = .ok (v, suffix)) keyword mode trees item rest := by
+  have gate : (if mode != .inherentImpl then rejectItemVisibility vis "trait associated constants"
+      else pure ()) = (.ok () : Except Diagnostic Unit) ↔ mode = .inherentImpl ∨ vis = none := by
+    cases mode <;> cases vis <;> simp [rejectItemVisibility, throw, pure, Except.pure] <;> decide
+  constructor
+  · intro h
+    unfold parseAssociatedConst at h
+    change (Except.bind (if mode != .inherentImpl then rejectItemVisibility vis "trait associated constants"
+      else pure ()) _) = _ at h
+    generalize hg : (if mode != .inherentImpl then rejectItemVisibility vis "trait associated constants"
+      else pure ()) = g at h
+    cases g with
+    | error => contradiction
+    | ok u =>
+      cases u
+      have hv := gate.mp hg
+      simp only [Except.bind, bind, pure, Except.pure] at h
+      cases hi : parseIdentPrefix eofByte trees with
+      | error => simp [hi] at h
+      | ok n =>
+        obtain ⟨name, afterName⟩ := n
+        simp only [hi] at h
+        cases hs : splitSimplePathSeparator afterName with
+        | some => simp [hs, throw] at h
+        | none =>
+          simp only [hs] at h
+          split at h
+          · rename_i colon spacing afterColon
+            cases ht : parseTyPrefix eofByte afterColon with
+            | error => simp [ht] at h
+            | ok t =>
+              obtain ⟨ty, afterType⟩ := t
+              simp only [ht] at h
+              cases he : parseAssociatedConstBody mode eofByte afterType with
+              | error => simp [he] at h
+              | ok endPart =>
+                obtain ⟨body, semi, suffix⟩ := endPart
+                simp only [he] at h
+                cases h
+                exact ⟨hv, .written hi hs ht (constEnd_iff.mp he)⟩
+          · contradiction
+  · rintro ⟨hv, hp⟩
+    cases hp with
+    | written hi hs ht he =>
+      unfold parseAssociatedConst
+      change (Except.bind (if mode != .inherentImpl then rejectItemVisibility vis "trait associated constants"
+        else pure ()) _) = _
+      rw [gate.mpr hv]
+      simp [hi, hs, ht, constEnd_iff.mpr he, bind, Except.bind, pure, Except.pure]
 
 private theorem macroEnd_iff {eofByte : Nat} {d : Delimiter} {trees rest : List TokenTree} {semi : Option Span} :
     parseMacroItemTerminator eofByte d trees "macro invocation" = .ok (semi, rest) ↔
@@ -127,7 +223,15 @@ public theorem Proofs.parseAssociatedMemberPrefix_iff {mode : AssociatedItemMode
           simp only [hf] at h
           cases h
           exact .function hv hf
-      · rename_i notType notFn
+      · rename_i keyword tail
+        cases hc : parseAssociatedConst mode eofByte keyword vis tail with
+        | error => simp [hc] at h
+        | ok out =>
+          obtain ⟨value, suffix⟩ := out
+          simp only [hc] at h
+          cases h
+          exact .constItem hv (const_iff.mp hc).1 (const_iff.mp hc).2
+      · rename_i notType notFn notConst
         cases hm : parseMacroItem eofByte vis input with
         | error => simp [hm] at h
         | ok out =>
@@ -136,7 +240,7 @@ public theorem Proofs.parseAssociatedMemberPrefix_iff {mode : AssociatedItemMode
           cases h
           obtain ⟨rfl, _, invocation, ending⟩ := macroItem_iff.mp hm
           cases value
-          exact .macroItem hv notType notFn invocation ending
+          exact .macroItem hv notType notFn notConst invocation ending
   · intro h
     cases h with
     | typeItem hv hm =>
@@ -144,7 +248,10 @@ public theorem Proofs.parseAssociatedMemberPrefix_iff {mode : AssociatedItemMode
         bind, Except.bind, pure, Except.pure]
     | function hv hf =>
       simp only [parseAssociatedMemberPrefix, decorate, hv, bind, Except.bind, pure, Except.pure, hf]
-    | @macroItem _ _ _ value semi hv _ _ invocation ending =>
+    | constItem hv hvis hc =>
+      simp only [parseAssociatedMemberPrefix, decorate, hv, bind, Except.bind, pure, Except.pure,
+        const_iff.mpr ⟨hvis, hc⟩]
+    | @macroItem _ _ _ value semi hv _ _ _ invocation ending =>
       have hm := (macroItem_iff (eofByte := eofByte) (item := ⟨value, semi⟩)).mpr
         ⟨rfl, _, invocation, ending⟩
       simp only [parseAssociatedMemberPrefix, decorate, hv, bind, Except.bind, pure, Except.pure, hm]

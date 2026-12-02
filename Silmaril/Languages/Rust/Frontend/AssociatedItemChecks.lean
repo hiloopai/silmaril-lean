@@ -192,7 +192,7 @@ example : orderedIssue "trait T { type A; #![a] }" = some (.parse, .unsupported,
     "inner attributes are supported only at the beginning of a trait or impl body") := by cbv
 
 example : ["impl T for S { type A = }", "trait T { #[a] }", "trait T { pub type A; }",
-    "trait T { type A<X>; }", "trait T { type A: Copy; }", "trait T { const N: u8; }",
+    "trait T { type A<X>; }", "trait T { type A: Copy; }",
     "trait T { r#type A; }", "impl T for { type A = u8; }", "impl T for &S { type A = u8; }",
     "impl ::T for S { type A = u8; }", "type A = u8;", "mod m { trait T { type A; } }"].all
       (fun source => !(orderedPrefix source).isOk) = true := by cbv
@@ -263,7 +263,7 @@ example (suffix : List TokenTree) : Grammar.parseAssociatedMemberPrefix .inheren
   apply Grammar.parseAssociatedMemberPrefix_iff.mpr
   unfold undecorated macroAt
   refine Grammar.AssociatedMemberPrefix.macroItem (head := braceMacroTrees ++ suffix) (afterGroup := suffix)
-    (by rfl) (by simp [braceMacroTrees]) (by simp [braceMacroTrees]) ?_ .brace
+    (by rfl) (by simp [braceMacroTrees]) (by simp [braceMacroTrees]) (by simp [braceMacroTrees]) ?_ .brace
   exact Grammar.parseBareMacroInvocationPrefix_sound (eofByte := 7) (by cbv)
 
 example : (Grammar.ItemSequence.contents "trait or impl body" 5 (Grammar.parseAssociatedMemberPrefix .traitDecl 5)
@@ -281,6 +281,75 @@ example : ["impl S { m!{}; }", "trait T { m! }", "trait T { m![] }", "trait T { 
       (fun source => !(orderedPrefix source).isOk) = true := by cbv
 example : (parseItemFile "trait T { m!{} } impl S { n!(); }").isOk = false := by cbv
 example : projectOrdered "impl S { fn f() {} } tail!{}" = itemPrefix "impl S { fn f() {} } tail!{}" := by cbv
+
+private def constAt (name : String) (start : Nat) (semi : Span) (body : AssociatedConstBody) : AssociatedItem :=
+  .constItem ⟨⟨start, semi.endByte⟩, ⟨start, start + 5⟩, identAt (start + 6) (start + 7) name,
+    ⟨start + 7, start + 8⟩, typeAt (start + 9) (start + 11) "u8", body⟩
+
+private def traitConstBody : OrderedAssociatedBody :=
+  ⟨⟨8, 9⟩, ⟨66, 67⟩, [],
+    [⟨⟨[bareAttr 10 "a"], none⟩, constAt "N" 15 ⟨26, 27⟩ (.required ⟨26, 27⟩)⟩,
+     undecorated (macroAt "m" 28 31 .brace [] none),
+     undecorated (constAt "D" 33 ⟨48, 49⟩ (.initialized ⟨45, 46⟩ (.natLit ⟨47, 48⟩ "7") ⟨48, 49⟩)),
+     undecorated (.function ⟨⟨50, 57⟩, emptyFnHead 50 53 "f", .declaration ⟨56, 57⟩⟩),
+     undecorated (.typeItem ⟨⟨58, 65⟩, ⟨58, 62⟩, identAt 63 64 "A", .required ⟨64, 65⟩⟩)]⟩
+
+example : orderedPrefix "trait T { #[a] const N: u8; m!{} const D: u8 = 7; fn f(); type A; } tail!{}" =
+    .ok (undecorated ⟨.traitItem ⟨⟨0, 67⟩, ⟨0, 5⟩, identAt 6 7 "T", traitConstBody.functionsOnly⟩,
+      traitConstBody.members⟩, tailMacro 68) := by cbv
+
+private def implConstBody : OrderedAssociatedBody :=
+  ⟨⟨13, 14⟩, ⟨43, 44⟩, [],
+    [undecorated (constAt "N" 15 ⟨31, 32⟩ (.initialized ⟨27, 28⟩ (.natLit ⟨29, 31⟩ "42") ⟨31, 32⟩)),
+     undecorated (.function (emptyFnDef 33 36 40 "f"))]⟩
+
+example : orderedPrefix "impl T for S { const N: u8 = 42; fn f() {} } tail!{}" =
+    .ok (undecorated ⟨.implItem ⟨⟨0, 44⟩, ⟨0, 4⟩, some ⟨typeAt 5 6 "T", ⟨7, 10⟩⟩,
+      typeAt 11 12 "S", implConstBody.functionsOnly⟩, implConstBody.members⟩, tailMacro 45) := by cbv
+
+example : orderedPrefix "impl S { pub const N: u8 = 1; } tail!{}" =
+    .ok (undecorated ⟨.implItem ⟨⟨0, 31⟩, ⟨0, 4⟩, none, typeAt 5 6 "S", ⟨⟨7, 8⟩, ⟨30, 31⟩, [], []⟩⟩,
+      [⟨⟨[], some (.pub ⟨9, 12⟩)⟩,
+        constAt "N" 13 ⟨28, 29⟩ (.initialized ⟨25, 26⟩ (.natLit ⟨27, 28⟩ "1") ⟨28, 29⟩)⟩]⟩, tailMacro 32) := by cbv
+
+private def constTrees : List TokenTree :=
+  [.leaf ⟨0, 5⟩ (.word "const"), .leaf ⟨6, 7⟩ (.word "N"), .leaf ⟨7, 8⟩ (.punct ':' .alone),
+    .leaf ⟨9, 11⟩ (.word "u8"), .leaf ⟨12, 13⟩ (.punct '=' .alone), .leaf ⟨14, 15⟩ (.decimal "1"),
+    .leaf ⟨15, 16⟩ (.punct ';' .alone)]
+
+example (suffix : List TokenTree) : Grammar.parseAssociatedMemberPrefix .traitImpl 16 [] (constTrees ++ suffix) =
+    .ok (undecorated (constAt "N" 0 ⟨15, 16⟩ (.initialized ⟨12, 13⟩ (.natLit ⟨14, 15⟩ "1") ⟨15, 16⟩)), suffix) := by
+  apply Grammar.parseAssociatedMemberPrefix_iff.mpr
+  unfold undecorated constAt
+  refine Grammar.AssociatedMemberPrefix.constItem (tail := constTrees.tail ++ suffix) (by rfl) (Or.inr rfl) ?_
+  refine Grammar.AssociatedConstPrefix.written (spacing := .alone) (afterColon := constTrees.drop 3 ++ suffix)
+    (afterType := constTrees.drop 4 ++ suffix) ?_ (by rfl) ?_ (Grammar.AssociatedConstEnd.initialized
+      (eqSpacing := .alone) (semiSpacing := .alone))
+  · cbv
+  · cbv
+
+example : (Grammar.ItemSequence.contents "trait or impl body" 16 (Grammar.parseAssociatedMemberPrefix .traitImpl 16)
+    1 constTrees [] [] []).mapError (fun d => (d.code, d.span)) = .error (.unsupported, ⟨16, 16⟩) := by cbv
+example : Grammar.ItemSequence.contents "trait or impl body" 16 (Grammar.parseAssociatedMemberPrefix .traitImpl 16)
+    2 constTrees [] [] [] = .ok ([], [undecorated (constAt "N" 0 ⟨15, 16⟩
+      (.initialized ⟨12, 13⟩ (.natLit ⟨14, 15⟩ "1") ⟨15, 16⟩))]) := by cbv
+
+example : orderedIssue "trait T { const N: u8 = 1 }" = some (.parse, .expected, ⟨26, 26⟩, "expected ;") := by cbv
+example : orderedIssue "impl T for S { const N: u8; }" = some (.parse, .expected, ⟨26, 27⟩, "expected =") := by cbv
+example : orderedIssue "trait T { const N: u8 = }" =
+    some (.parse, .expected, ⟨24, 24⟩, "expected unsuffixed decimal initializer") := by cbv
+example : orderedIssue "trait T { const!{} }" = some (.parse, .expected, ⟨15, 16⟩, "expected identifier") := by cbv
+example : orderedIssue "trait T { const fn f(); }" = some (.parse, .expected, ⟨16, 18⟩, "expected identifier") := by cbv
+example : ["impl S { const N: u8; }", "trait T { pub const N: u8; }", "impl T for S { pub const N: u8 = 1; }",
+    "trait T { const N u8; }", "trait T { const N:::std::primitive::u8; }", "trait T { const N: ; }",
+    "trait T { const N: u8 = 1u8; }",
+    "trait T { const N: u8 = 1 + 2; }", "trait T { const N: u8 = 1(); }", "trait T { const N: u8 = (1); }",
+    "trait T { const!{} }", "trait T { const fn f(); }", "trait T { const async fn f() {} }",
+    "impl T for S { const fn f() {} }", "impl S { pub const fn f() {} }", "const N: u8 = 1;"].all
+      (fun source => !(orderedPrefix source).isOk) = true := by cbv
+example : (orderedPrefix "trait T { r#const!{} const r#fn: u8; const R:&u8; }").isOk = true := by cbv
+example : (parseItemFile "trait T { const N: u8; }").isOk = false := by cbv
+example : (parseItemFile "impl S { const N: u8 = 1; }").isOk = false := by cbv
 
 #print axioms Grammar.parseAssociatedMemberPrefix_iff
 #print axioms Grammar.parseOrderedAssociatedBodyPrefix_iff

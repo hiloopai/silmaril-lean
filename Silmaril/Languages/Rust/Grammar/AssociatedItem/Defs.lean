@@ -4,6 +4,7 @@ public import Silmaril.Languages.Rust.Syntax.AssociatedItem.Defs
 public import Silmaril.Languages.Rust.Grammar.Attribute
 public import Silmaril.Languages.Rust.Grammar.Defs
 public import Silmaril.Languages.Rust.Grammar.MacroInvocation.Defs
+public import Silmaril.Languages.Rust.Grammar.SimplePath
 public import Silmaril.Languages.Rust.Grammar.Visibility.Defs
 public import Silmaril.Languages.Rust.Token.Defs
 
@@ -24,6 +25,32 @@ public inductive AssociatedTypePrefix
       (rhsType : ty rhs value (.leaf semi (.punct ';' semiSpacing) :: rest)) :
       AssociatedTypePrefix ident ty keyword .traitImpl input
         ⟨⟨keyword.startByte, semi.endByte⟩, keyword, name, .definition eq value semi⟩ rest
+
+/-- Exact siblings for the bounded const ending. The decimal and the
+semicolon are separate leaves, with no intervening expression syntax. -/
+public inductive AssociatedConstEnd : AssociatedItemMode → List TokenTree →
+    AssociatedConstBody → Span → List TokenTree → Prop where
+  | required {semi : Span} {spacing : Spacing} {rest : List TokenTree} :
+      AssociatedConstEnd .traitDecl (.leaf semi (.punct ';' spacing) :: rest) (.required semi) semi rest
+  | initialized {mode : AssociatedItemMode} {eq literal semi : Span} {digits : String}
+      {eqSpacing semiSpacing : Spacing} {rest : List TokenTree} :
+      AssociatedConstEnd mode
+        (.leaf eq (.punct '=' eqSpacing) :: .leaf literal (.decimal digits) :: .leaf semi (.punct ';' semiSpacing) :: rest)
+        (.initialized eq (.natLit literal digits) semi) semi rest
+
+/-- Shared const header, followed by the mode-specific ending. -/
+public inductive AssociatedConstPrefix
+    (ident : List TokenTree → Ident → List TokenTree → Prop)
+    (ty : List TokenTree → Ty → List TokenTree → Prop) (keyword : Span) (mode : AssociatedItemMode) :
+    List TokenTree → AssociatedConstItem → List TokenTree → Prop where
+  | written {input afterColon afterType rest : List TokenTree} {name : Ident} {value : Ty}
+      {colon semi : Span} {spacing : Spacing} {body : AssociatedConstBody}
+      (identifier : ident input name (.leaf colon (.punct ':' spacing) :: afterColon))
+      (notPathSeparator : splitSimplePathSeparator (.leaf colon (.punct ':' spacing) :: afterColon) = none)
+      (typeSyntax : ty afterColon value afterType)
+      (ending : AssociatedConstEnd mode afterType body semi rest) :
+      AssociatedConstPrefix ident ty keyword mode input
+        ⟨⟨keyword.startByte, semi.endByte⟩, keyword, name, colon, value, body⟩ rest
 
 /-- Item-position terminator: braces leave the suffix untouched, whereas
 parentheses and brackets own one following semicolon. -/
@@ -49,10 +76,17 @@ public inductive AssociatedMemberPrefix
       (decoration : visibility input vis (.leaf keyword (.word "fn") :: tail))
       (member : fn (.leaf keyword (.word "fn") :: tail) value rest) :
       AssociatedMemberPrefix visibility ident ty fn mode attrs input ⟨⟨attrs, vis⟩, .function value⟩ rest
+  | constItem {input tail rest : List TokenTree} {vis : Option Visibility} {keyword : Span}
+      {value : AssociatedConstItem}
+      (decoration : visibility input vis (.leaf keyword (.word "const") :: tail))
+      (allowsVisibility : mode = .inherentImpl ∨ vis = none)
+      (member : AssociatedConstPrefix ident ty keyword mode tail value rest) :
+      AssociatedMemberPrefix visibility ident ty fn mode attrs input ⟨⟨attrs, vis⟩, .constItem value⟩ rest
   | macroItem {input head afterGroup rest : List TokenTree} {value : MacroInvocation} {semi : Option Span}
       (decoration : visibility input none head)
       (notType : ∀ keyword tail, head ≠ .leaf keyword (.word "type") :: tail)
       (notFn : ∀ keyword tail, head ≠ .leaf keyword (.word "fn") :: tail)
+      (notConst : ∀ keyword tail, head ≠ .leaf keyword (.word "const") :: tail)
       (invocation : BareMacroInvocationPrefix head value afterGroup)
       (ending : AssociatedMacroEnd value.payload.delimiter afterGroup semi rest) :
       AssociatedMemberPrefix visibility ident ty fn mode attrs input ⟨⟨attrs, none⟩, .macroItem ⟨value, semi⟩⟩ rest

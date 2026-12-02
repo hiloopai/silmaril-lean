@@ -25,9 +25,19 @@ stable [`proc_macro`](https://doc.rust-lang.org/1.85.0/proc_macro/),
   brackets require a following `;`; braces leave their following sibling
   untouched, and a standalone `;` there is not a body member. The node
   preserves the path/join punctuation, bang, delimiter spans, grouped
-  children and optional semicolon. Visibility is rejected. Unraw `fn` and
-  `type` commit to their existing productions; malformed forms do not
+  children and optional semicolon. Visibility is rejected. Unraw `fn`,
+  `type` and `const` commit to their productions; malformed forms do not
   fall back to macro parsing. Macro definitions are not admitted.
+- Traits accept required `const N: Ty;` and defaults with `= decimal;`.
+  Trait impls and inherent impls require `= decimal;`. Only inherent consts
+  allow visibility. All initialized cases use the same existing type prefix
+  and legacy expression prefix: the initializer must be one unsuffixed
+  decimal leaf immediately followed by the item semicolon. At fixed
+  expression fuel 8 the prefix consumes only the literal and leaves that
+  semicolon and the original suffix. The body sequence has its own budget
+  and uses the closing brace start as child EOF. The member retains its
+  keyword, name, colon, type, equals (if written), literal and semicolon
+  spans; no general expression, const generics or const evaluation is added.
 - `parseOrderedAssociatedBodyPrefix` takes an explicit `AssociatedItemMode`
   for a brace group. `parseAssociatedMemberPrefix` handles one member after
   outer attrs have been gathered. These reuse the existing attribute
@@ -35,22 +45,24 @@ stable [`proc_macro`](https://doc.rust-lang.org/1.85.0/proc_macro/),
   per attribute or member plus a final empty step. No new recursion-budget
   policy or change to function-local parsing.
 - `OrderedAssociatedBody.members` is a single source-ordered list of
-  `Decorated AssociatedItem`, with constructors for functions, types and
-  macro invocations.
+  `Decorated AssociatedItem`, with constructors for functions, types,
+  macro invocations and bounded constants.
   `functionsOnly` projects the existing `AssociatedBody` without reordering.
   The item entry returns the existing header carrier with that projection
   alongside the complete members. It does not turn the projection into a
   proof that the default parser accepts the mixed source. No existing
   positional carrier, `Item` constructor or legacy API signature changes.
   Exhaustive matches on the opt-in `AssociatedItem` and `AssociatedItemMode`
-  need the macro and inherent-context cases. The independent member rule's
+  need the macro, const and inherent-context cases. The independent member rule's
   function constructor now states the committed `fn` head explicitly.
 
 `Grammar/AssociatedItem/Thms.lean` states exact member and brace-body
 correspondence. The independent rules match context, punctuation, attributes,
 order, fuel and suffix. They use the independent bare-macro relation and
 item-terminator rules; existing visibility, identifier, attribute, type and
-function prefixes are delegates. They do not specify all Rust head,
+function prefixes are delegates. The independent const ending specifies
+exact decimal and semicolon leaves; its parser proof instantiates the
+existing expression precedence theorem for the untouched suffix. They do not specify all Rust head,
 resolution, type-checking or expansion behavior. The opt-in head adapter is
 exercised by exact mixed-source fixtures and legacy function projections.
 
@@ -64,7 +76,12 @@ fail the later observations. Stable GATs and associated type bounds are also
 outside this slice. The three macro delimiters pass stable metadata in
 supported contexts with defined macros. Missing paren/bracket semicolons or
 an extra semicolon after braces fail already at root parse; macro resolution
-and expansion are not part of the Lean node. Consts, receivers, new header
-forms, local item dispatch, and compiler parity remain excluded.
+and expansion are not part of the Lean node. Rust accepts richer constant
+initializers than this profile. Missing impl initializers and visibility on
+trait/trait-impl constants pass root parsing but fail early checks. `const fn`
+is separate: Rust accepts it in inherent impls and rejects it in traits and
+trait impls after root parsing (E0379); this dispatcher does not admit
+qualified function heads. Receivers, new header forms, local item dispatch,
+and compiler parity remain excluded.
 
 Lean: `lake build --wfail +Silmaril.Languages.Rust.Frontend.AssociatedItemChecks`.

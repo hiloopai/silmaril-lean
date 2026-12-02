@@ -8,6 +8,8 @@ import Silmaril.Languages.Rust.Grammar.ExternBlock
 import Silmaril.Languages.Rust.Grammar.Generics
 import Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.ModuleBody.Defs
+import Silmaril.Languages.Rust.Grammar.Parser
+import Silmaril.Languages.Rust.Grammar.SimplePath
 
 /-! # General file items over grouped Rust tokens
 
@@ -332,9 +334,44 @@ private def parseAssociatedType (mode : AssociatedItemMode) (eofByte : Nat) (key
   | .inherentImpl =>
     throw ⟨.parse, .unsupported, keyword, none, "inherent associated types are outside this fragment"⟩
 
+private def parseAssociatedConstInit (eofByte : Nat) (eq : Span) (trees : List TokenTree) :
+    Except Diagnostic (AssociatedConstBody × Span × List TokenTree) := do
+  let .leaf _ (.decimal _) :: afterDecimal := trees
+    | throw (expectedItemSyntax eofByte trees "unsuffixed decimal initializer")
+  let .leaf _ (.punct ';' _) :: _ := afterDecimal
+    | throw (expectedItemSyntax eofByte afterDecimal ";")
+  -- The expression prefix consumes the literal, not the item terminator.
+  let (value, rest) ← Parser.expressionPrefix .legacy 8 eofByte trees
+  let .leaf semi (.punct ';' _) :: suffix := rest
+    | throw (expectedItemSyntax eofByte rest ";")
+  return (.initialized eq value semi, semi, suffix)
+
+private def parseAssociatedConstBody (mode : AssociatedItemMode) (eofByte : Nat)
+    (trees : List TokenTree) : Except Diagnostic (AssociatedConstBody × Span × List TokenTree) :=
+  match trees with
+  | .leaf eq (.punct '=' _) :: rest => parseAssociatedConstInit eofByte eq rest
+  | .leaf semi (.punct ';' _) :: rest =>
+    if mode == .traitDecl then .ok (.required semi, semi, rest)
+    else .error (expectedItemSyntax eofByte trees "=")
+  | _ => .error (expectedItemSyntax eofByte trees (if mode == .traitDecl then "= or ;" else "="))
+
+private def parseAssociatedConst (mode : AssociatedItemMode) (eofByte : Nat) (keyword : Span)
+    (visibility : Option Visibility) (trees : List TokenTree) :
+    Except Diagnostic (AssociatedConstItem × List TokenTree) := do
+  let checkVisibility := if mode != .inherentImpl then rejectItemVisibility visibility "trait associated constants" else .ok ()
+  let () ← checkVisibility
+  let (name, rest) ← parseIdentPrefix eofByte trees
+  let none := splitSimplePathSeparator rest
+    | throw (expectedItemSyntax eofByte rest ":")
+  let .leaf colon (.punct ':' _) :: rest := rest
+    | throw (expectedItemSyntax eofByte rest ":")
+  let (ty, rest) ← parseTyPrefix eofByte rest
+  let (body, semi, rest) ← parseAssociatedConstBody mode eofByte rest
+  return (⟨⟨keyword.startByte, semi.endByte⟩, keyword, name, colon, ty, body⟩, rest)
+
 /-- Parse one ordered member with outer attributes already collected by the
-body sequence. An unraw `fn` or `type` commits to that production. Other
-heads must form a macro invocation item, not a definition. -/
+body sequence. An unraw `fn`, `type` or `const` commits to its production.
+Other heads must form a macro invocation item, not a definition. -/
 public def parseAssociatedMemberPrefix (mode : AssociatedItemMode) (eofByte : Nat)
     (outer : List Attribute) (trees : List TokenTree) :
     Except Diagnostic (Decorated AssociatedItem × List TokenTree) := do
@@ -347,6 +384,9 @@ public def parseAssociatedMemberPrefix (mode : AssociatedItemMode) (eofByte : Na
   | .leaf _ (.word "fn") :: _ =>
     let (fn, rest) ← parseAssociatedFnPrefix eofByte (mode == .traitDecl) input
     return (⟨decoration, .function fn⟩, rest)
+  | .leaf keyword (.word "const") :: rest =>
+    let (item, suffix) ← parseAssociatedConst mode eofByte keyword decoration.visibility rest
+    return (⟨decoration, .constItem item⟩, suffix)
   | _ =>
     let (item, rest) ← parseMacroItem eofByte decoration.visibility input
     return (⟨decoration, .macroItem item⟩, rest)

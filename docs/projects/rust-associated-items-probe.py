@@ -35,6 +35,29 @@ CASES = [
     ("committed fn head", "trait T { fn!{} }", "000", "expected identifier"),
     ("committed type head", "trait T { type!{} }", "000", "expected identifier"),
     ("unresolved macro is syntax", "trait T { m!{} }", "100", "cannot find macro"),
+    ("required, default and defined constants", "macro_rules! m { () => {} } "
+        "trait T { #[allow(dead_code)] const N: u8; m!{} const D: u8 = 7; fn f(); type A; } "
+        "struct S; impl T for S { const N: u8 = 42; fn f() {} type A = u8; } "
+        "impl S { pub const N: u8 = 1; }", "111", None),
+    ("impl constant without initializer", "trait T { const N: u8; } struct S; "
+        "impl T for S { const N: u8; }", "100", "associated constant in `impl` without body"),
+    ("inherent constant without initializer", "struct S; impl S { const N: u8; }", "100",
+        "associated constant in `impl` without body"),
+    ("visibility on trait constant", "trait T { pub const N: u8; }", "100", "E0449"),
+    ("visibility on trait impl constant", "trait T { const N: u8; } struct S; "
+        "impl T for S { pub const N: u8 = 1; }", "100", "E0449"),
+    ("missing const colon", "trait T { const N u8; }", "000", "found `u8`"),
+    ("colon is not path separator", "trait T { const N:::std::primitive::u8; }", "000", "invalid path separator"),
+    ("colon adjacent to type punctuation", "trait T { const N:&'static u8; }", "111", None),
+    ("missing constant expression", "trait T { const N: u8 = ; }", "000", "expected expression"),
+    ("missing constant semicolon", "trait T { const N: u8 = 1 }", "000", "found `}`"),
+    ("richer stable initializers excluded", "trait T { const A: u8 = 1u8; const B: u8 = 1 + 2; "
+        "const C: u8 = (1); }", "111", None),
+    ("committed const head", "trait T { const!{} }", "000", "expected identifier"),
+    ("const fn in trait", "trait T { const fn f(); }", "100", "E0379"),
+    ("const fn in trait impl", "trait T { fn f(); } struct S; "
+        "impl T for S { const fn f() {} }", "100", "E0379"),
+    ("const fn in inherent impl excluded", "struct S; impl S { pub const fn f() {} }", "111", None),
 ]
 
 
@@ -108,12 +131,37 @@ pub fn check_macros(input: TokenStream) -> TokenStream {
     assert!(syn::parse_str::<syn::ItemTrait>("trait T { m!() }").is_err());
     TokenStream::new()
 }
+
+#[proc_macro]
+pub fn check_consts(input: TokenStream) -> TokenStream {
+    let TokenTree::Group(body) = input.clone().into_iter().last().unwrap() else { panic!() };
+    let ts: Vec<_> = body.stream().into_iter().collect();
+    for (index, spelling) in [(2, ":"), (4, ";"), (7, ":"), (9, "="), (10, "42"), (11, ";")] {
+        assert_eq!(ts[index].span().source_text().as_deref(), Some(spelling));
+    }
+    assert!(matches!(ts[10], TokenTree::Literal(_)));
+    let tr: syn::ItemTrait = syn::parse(input).unwrap();
+    let [syn::TraitItem::Const(n), syn::TraitItem::Const(d), syn::TraitItem::Fn(_)] = tr.items.as_slice()
+        else { panic!() };
+    assert!(n.default.is_none());
+    let Some((_, syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(i), .. }))) = &d.default else { panic!() };
+    assert_eq!(i.base10_digits(), "42");
+    assert_eq!(i.suffix(), "");
+    for source in ["impl T for S { const N: u8 = 1; }", "impl S { pub const N: u8 = 1; }"] {
+        let im = syn::parse_str::<syn::ItemImpl>(source).unwrap();
+        assert!(matches!(im.items.as_slice(), [syn::ImplItem::Const(_)]));
+    }
+    let im = syn::parse_str::<syn::ItemImpl>("impl S { pub const fn f() {} }").unwrap();
+    assert!(matches!(im.items.as_slice(), [syn::ImplItem::Fn(f)] if f.sig.constness.is_some()));
+    TokenStream::new()
+}
 ''')
     (root / "tests/check.rs").write_text('''associated_probe::check!(
         {trait T { fn f(); type A; fn g() {} }}
         {impl T for S { fn f() {} type A = u8; fn g() {} }}
     );
     associated_probe::check_macros!(trait T { m!(a); m![b]; m!{c} type A; fn f(); });
+    associated_probe::check_consts!(trait T { const N: u8; const D: u8 = 42; fn f(); });
 ''')
     result = subprocess.run(["cargo", "+1.85.0", "test", "--offline"], text=True, capture_output=True,
         env=env, cwd=root)
