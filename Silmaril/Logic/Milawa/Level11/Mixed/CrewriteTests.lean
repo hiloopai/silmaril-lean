@@ -122,12 +122,13 @@ private def groundCore : Core :=
 #guard !(proofp groundCtx (input [{ groundWorld with defs := [trueDef, nilDef] }] groundCore
   [trueDef, nilDef]))
 
-private def unsupported : Clause := [ifTerm a x z]
-private def unsupportedCtx : Context := { base with axioms := claimOf unsupported :: base.axioms }
-private def unsupportedPlan : Level10.Live.Plan := ⟨⟨unsupported, unsupported, "LIVE", []⟩, none⟩
-#guard !(proofp unsupportedCtx (input [world] (skeleton (claimOf unsupported)
-  (.step [unsupported] (.crewriteFirst 4 (.live unsupportedPlan)) (.original [unsupported]))
-  (leaves [unsupported]))))
+-- The consolidated lower producer now computes the general IF trace.
+private def ifClause : Clause := [ifTerm a x z]
+private def ifCtx : Context := { base with axioms := claimOf ifClause :: base.axioms }
+private def ifPlan : Level10.Live.Plan := ⟨⟨ifClause, ifClause, "LIVE", []⟩, none⟩
+#guard proofp ifCtx (input [world] (skeleton (claimOf ifClause)
+  (.step [ifClause] (.crewriteFirst 4 (.live ifPlan)) (.original [ifClause]))
+  (leaves [ifClause])))
 
 -- A lower initial contradiction closes the first row. A WATERFALL
 -- NOLIFT-SPLIT then closes the untouched row in the same history.
