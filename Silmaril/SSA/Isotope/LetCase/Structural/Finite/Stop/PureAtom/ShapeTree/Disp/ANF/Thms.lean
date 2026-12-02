@@ -155,6 +155,15 @@ theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
   ANFProofs.typed_iff hps e₁ e₂
 
+/-- **Reflection of equal runs**: two typed terms whose runs agree in every
+admissible choice model at every separated environment are repaired-equal.
+`ValidAt` gives such runs (`SumPayload.mrun_of_validAt`); so does any
+semantics in which every admissible choice model is a model. -/
+theorem abortEquiv_of_choiceRuns (hps : PureSum (α := α) (Φ := Φ) pe)
+    {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
+    (h : ChoiceRuns pe e₁ e₂) : AbortEquiv pe Γ₀ Δ t u C :=
+  ANFProofs.abortEquiv_of_choiceRuns hps e₁ e₂ h
+
 /-- `CtorPure` is stable under substitution of pure terms (in particular
 under renaming and shape opening). -/
 theorem _root_.Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.CtorPure.bsubst

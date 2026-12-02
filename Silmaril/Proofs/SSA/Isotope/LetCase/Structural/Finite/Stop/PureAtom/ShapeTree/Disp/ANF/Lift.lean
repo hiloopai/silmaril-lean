@@ -104,4 +104,21 @@ theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe)
   exact Lt.trans (((eff_iff_ctx hps d₁ d₂ (ctorPure_ctorLift t) (ctorPure_ctorLift u)).mpr valid).trans
     (AbortEquiv.symm Lu))
 
+/-- **Reflection of equal runs**, for any two typed terms at any bound
+context: equal runs in every admissible choice model at every separated
+environment give repaired equivalence. -/
+theorem abortEquiv_of_choiceRuns (hps : PureSum (α := α) (Φ := Φ) pe)
+    {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α} {t u : Tm Empty Φ d}
+    (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) (H : ChoiceRuns pe e₁ e₂) :
+    AbortEquiv pe Γ₀ Δ t u C := by
+  have Lt := ctorLift_equiv (pe := pe) e₁.toHasType
+  have Lu := ctorLift_equiv (pe := pe) e₂.toHasType
+  obtain ⟨d₁⟩ := Derivation.ofHasType Lt.hasType.2
+  obtain ⟨d₂⟩ := Derivation.ofHasType Lu.hasType.2
+  have core := eff_reflect_count hps _ rfl d₁ d₂ (ctorPure_ctorLift t) (ctorPure_ctorLift u)
+    (fun ch htot ρ sep =>
+      (ReplyQueryProofs.choiceRuns_of_abortEquiv d₁ e₁ (AbortEquiv.symm Lt) ch htot ρ sep).trans
+        ((H ch htot ρ sep).trans (ReplyQueryProofs.choiceRuns_of_abortEquiv e₂ d₂ Lu ch htot ρ sep)))
+  exact Lt.trans (core.trans (AbortEquiv.symm Lu))
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ANFProofs

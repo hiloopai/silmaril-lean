@@ -2250,8 +2250,24 @@ The continuation cannot jump back to its own label.
     `ANF.Shaped` uses `p : atom → atom × (unit + atom)`: re-querying `p(x)`
     after a request is natively the first answer (`retest_equiv`, from the
     comparator with a run premise checked by evaluation), and forwarding
-    the nested payload separates from forwarding the other component. Not
-    covered: loops.
+    the nested payload separates from forwarding the other component.
+    Outward acyclic ΛSSA (`Bridge.Acyclic.Native.Typed`):
+    `Endpoint.ValidAt pe` compares native region arrows in the model class
+    of `Stop.Pure.ValidAt pe` restricted to coherent region witnesses (the
+    restriction of the existing `Endpoint.Valid`, which is the case without
+    declared-pure primitives, `validAt_iff_valid`). Soundness from repaired
+    validity of the compiled LetCase holds at any purity test by model
+    inclusion (`validAt_of_code`, via `denote_code` and `denote_caseIter`).
+    At `⊥ = false` every admissible choice model is a coherent Kleisli model
+    (`kleisli_region_coherent`, the existing atom-carrier erasure argument
+    made public), so endpoint validity gives equal compiled runs
+    (`choiceRuns_of_validAt`), and `EExpr.abortEquiv_of_choiceRuns` reflects
+    them: under `PureSum`, endpoint validity is exactly `AbortEquiv` of the
+    compiled terms and exactly repaired validity of the compiled derivations
+    (`validAt_iff_abortEquiv`, `validAt_iff_compiledValidAt`).
+    `TypedExample` applies this to the `ANF.Shaped` programs written as
+    ΛSSA (`retest` binds its request by a one-block CFG). Not covered:
+    loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
