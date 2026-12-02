@@ -1,5 +1,8 @@
 # Replay DASL JSON and NDJSON measurements
 
+See the [measured results](RESULTS.md) for the pinned captures, matched MiB
+profiles, and guarded Clang ladder.
+
 Run from the repository root on Linux with the checkout's `lean-toolchain`
 and `lake-manifest.json`, Python 3.11 or later, GNU `time`, and GNU `timeout`.
 The importer tested in the original run landed at
