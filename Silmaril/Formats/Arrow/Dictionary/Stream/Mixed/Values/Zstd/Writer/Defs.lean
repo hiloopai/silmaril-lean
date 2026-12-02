@@ -86,9 +86,9 @@ def debit (ordinal : Nat) (resource : Resource) (charged available : Nat) : Exce
 
 /-- The typed planning pass has reserved structural work and EOS. Check
 logical sizes before packing, then exact physical and codec charges before
-emitting the encoded body. Single RLE blocks have zero history and entropy
-charges. -/
-def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy)
+emitting the encoded body. Indexed reads reserve two body scans and
+streams reserve one. Single RLE blocks have zero history and entropy charges. -/
+def encodeFrameWith (scans : Nat) (limits : BodyCompression.Limits) (ipc : Arrow.Limits) (policy : Policy)
     (before : Remaining) (ordinal : Nat) (plan : FramePlan) :
     Except Error (FileWriter.RecordFrame × Remaining) := do
   let (rows, nodes, sizes) := plan.layout
@@ -100,16 +100,16 @@ def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy)
   let _ ← debit ordinal .expandedBytes expanded before.codec.expanded
   let _ ← debit ordinal .codecRows rows before.codec.rows
   let _ ← debit ordinal .codecCells cells before.codec.cells
-  let _ ← debit ordinal .bufferBytes (sizes.foldl max 0) limits.body.bufferBytes
-  let _ ← debit ordinal .work (bufferWork size 0 count + expanded) before.work
+  let _ ← debit ordinal .bufferBytes (sizes.foldl max 0) limits.bufferBytes
+  let _ ← debit ordinal .work (scans * bufferWork size 0 count + expanded) before.work
   let inputs := plan.buffers.map (selectBuffer policy)
   let bodyLimits : BodyCompression.Zstd.Writer.Limits :=
-    ⟨{ before.codec.apply limits.body with observation.ipc := ipc, expandedBytes := expanded }, 2 * before.work⟩
+    ⟨{ before.codec.apply limits with observation.ipc := ipc, expandedBytes := expanded }, 2 * before.work⟩
   let charge ← (BodyCompression.Zstd.Writer.Internal.measure bodyLimits 0 {} inputs).mapError (.buffer ordinal)
   if charge.expanded ≠ expanded then throw .readbackMismatch
   let physical ← debit ordinal .physicalBytes charge.physical before.physical
   let wire ← debit ordinal .wireBytes (8 + size + charge.physical) before.wire
-  let work ← debit ordinal .work (bufferWork size charge.physical count + expanded) before.work
+  let work ← debit ordinal .work (scans * bufferWork size charge.physical count + expanded) before.work
   let used : Budget := ⟨rows, cells, expanded, charge.compressed, charge.blocks, 0, 0⟩
   let body ← (BodyCompression.Zstd.Writer.emit bodyLimits inputs).mapError (.buffer ordinal)
   let batch := ⟨rows, nodes, body.descriptors⟩
@@ -119,6 +119,11 @@ def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy)
   if decoded ≠ ⟨plan.kind, batch, body.bytes.len⟩ then throw .readbackMismatch
   return (⟨frame bytes body.bytes, 8 + size, body.bytes.len⟩,
     ⟨wire, work, physical, before.codec.subtract used⟩)
+
+def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy)
+    (before : Remaining) (ordinal : Nat) (plan : FramePlan) :
+    Except Error (FileWriter.RecordFrame × Remaining) :=
+  encodeFrameWith 1 limits.body ipc policy before ordinal plan
 
 def assemble (limits : Limits) (policy : Policy) (fields : List MixedValueField)
     (bases : List (Int × ColumnValues)) (plans : List RecordPlan) (work : Nat) : Except Error KBytes := do

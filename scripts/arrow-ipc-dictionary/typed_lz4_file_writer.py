@@ -24,7 +24,7 @@ def schema_features(data, schema, compressed):
         assert vector is None
 
 
-def layout(data, compressed):
+def layout(data, compressed, *, parse_frames=WIRE["frames"]):
     assert data[:8] == b"ARROW1\x00\x00" and data[-6:] == b"ARROW1"
     footer_size = struct.unpack_from("<I", data, len(data) - 10)[0]
     footer_start = len(data) - 10 - footer_size
@@ -52,7 +52,7 @@ def layout(data, compressed):
         count = struct.unpack_from("<I", footer, vector)[0]
         vectors.append([struct.unpack_from("<qi4xq", footer, vector + 4 + 24 * i) for i in range(count)])
     assert [len(v) for v in vectors] == [2, 2]
-    frames = list(WIRE["frames"](data[schema_end:footer_start], compressed))
+    frames = list(parse_frames(data[schema_end:footer_start], compressed))
     assert [kind for kind, _ in frames] == [2, 2, 3, 3]
     next_offset = schema_end
     for (_, frame), (offset, metadata, body) in zip(frames, sum(vectors, []), strict=True):

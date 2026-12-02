@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Defs
-public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Writer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Writer.Defs
 public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.Defs
 
 /-! Canonical indexed files with full typed bases and bounded LZ4 bodies. -/
@@ -10,8 +10,7 @@ public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.D
 
 namespace Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Writer
 
-open Stream.Mixed.Values (Batch physical)
-open Stream.Mixed.Values.Writer (basesOf)
+open Stream.Mixed.Values (Batch)
 open Stream.Mixed.Values.Lz4.Writer (Policy)
 open Values.Writer (Input)
 
@@ -26,66 +25,28 @@ inductive Error where
 
 namespace Internal
 
-open File.Writer.Internal (AssemblyOf checkMetadataSize frame)
-open Many.Writer.Internal (assembleFramesUsing footerSizeFor streamLimits)
-open Stream.Many.Writer.Internal (schemaFeatureExtra schemaPayloadWithFeature)
-open Stream.Mixed.Signed.Writer.Internal (RecordPlan prepareRecordList)
-open Stream.Mixed.Values.Writer.Internal (fragment prepareBasesWith schemaPayloadSize)
+open Many.Writer.Internal (streamLimits)
+open Stream.Mixed.Signed.Writer.Internal (RecordPlan)
 open Stream.Mixed.Values.Lz4.Writer.Internal (Remaining encodeFrameWith logicalLimits)
 
-abbrev Assembly := AssemblyOf Lz4MixedValueFileFooter
+abbrev Assembly := Compressed.Writer.Assembly
 
-/-- Charge the indexed reader's structural work using the original typed
-packing checks. The remaining work is for the compressed body reservations. -/
-def prepare (limits : Limits) (input : Input) : Except Error (List RecordPlan × Nat) := do
-  let count := limits.typed.file.ipc.batches
-  if !(input.records.drop count).isEmpty then
-    throw (.shape (.shape (.shape (.encoding (.wire (.limit .batches))))))
-  let shared := logicalLimits { typed := streamLimits limits.typed, body := limits.body }
-  let (initial, _) ← (prepareBasesWith shared input.columns
-    (fun _ dictionaries => Many.Internal.layoutWork (dictionaries + input.records.length))).mapError .shape
-  let (plans, remaining) ← (prepareRecordList shared (input.fields.map physical) input.records 0 initial)
-    |>.mapError (.shape ∘ .shape)
-  return (plans, remaining.work)
+/-- Charge the indexed reader's structural work before reserving the encoded buffers. -/
+def prepare (limits : Limits) (input : Input) : Except Error (List RecordPlan × Nat) :=
+  (Compressed.Writer.prepare (logicalLimits { typed := streamLimits limits.typed, body := limits.body })
+    input).mapError .shape
 
 def assemble (limits : Limits) (policy : Policy) (input : Input) (plans : List RecordPlan) (work : Nat) :
-    Except Error Assembly := do
-  let fields := input.fields
-  let bases := basesOf input.columns
-  let ipc := (Many.narrow limits.typed fields.length).ipc
-  let payloadSize := schemaPayloadSize fields + schemaFeatureExtra
-  let schemaSize := 48 + payloadSize
-  let footerSize := footerSizeFor payloadSize bases.length plans.length
-  (checkMetadataSize ipc schemaSize).mapError .metadata
-  (checkMetadataSize ipc footerSize).mapError .metadata
-  let capacity := min limits.typed.file.wireBytes (2^63 - 1)
-  let overhead := 8 + 8 + schemaSize + 8 + footerSize + 10
-  if capacity < overhead then throw (.wireLimit overhead capacity)
-  let wire := capacity - overhead
-  let mut remaining : Remaining := ⟨wire, work, limits.physicalBytes, limits.body.expandedBytes⟩
-  let mut dictionaryBytes := limits.typed.dictionaryBytes
-  let mut encodedBases := []
-  for ((id, values), ordinal) in bases.zipIdx do
-    let bodyLimits := { limits.body with bodyBytes := min limits.body.bodyBytes dictionaryBytes }
-    let (encoded, next) ← (encodeFrameWith 2 bodyLimits ipc policy remaining ordinal (.base id values))
-      |>.mapError (.frame (.dictionary ordinal))
-    encodedBases := encoded :: encodedBases
-    dictionaryBytes := dictionaryBytes - encoded.bodyLength
-    remaining := next
-  let mut encodedRecords := []
-  for (plan, ordinal) in plans.zipIdx do
-    let (encoded, next) ← (encodeFrameWith 2 limits.body ipc policy remaining ordinal (.record plan))
-      |>.mapError (.frame (.record ordinal))
-    encodedRecords := encoded :: encodedRecords
-    remaining := next
-  let payload := schemaPayloadWithFeature 2 (fields.map fragment)
-  let schema := frame (MetadataWriter.Wire.messagePrefix 1 60 0 ++ payload) KBytes.empty
-  if schema.len ≠ 8 + schemaSize then throw .readbackMismatch
-  let plan := assembleFramesUsing 12 schema payload (Lz4MixedValueFileFooter.mk true fields)
-    encodedBases.reverse encodedRecords.reverse
-  if plan.footerLength ≠ footerSize || plan.bytes.len ≠ capacity - remaining.wire then
-    throw .readbackMismatch
-  return plan
+    Except Error Assembly :=
+  Compressed.Writer.assemble {
+    metadataError := .metadata
+    wireLimit := .wireLimit
+    mismatch := .readbackMismatch
+    initial := fun wire => ⟨wire, work, limits.physicalBytes, limits.body.expandedBytes⟩
+    wireLeft := Remaining.wire
+    encode := fun ipc role before plan =>
+      (encodeFrameWith 2 limits.body ipc policy before (Compressed.Writer.ordinal role) plan).mapError (.frame role)
+  } limits.typed input plans
 
 def LayoutMatches {limits : Limits} {wire : KBytes} (index : Index limits wire) (plan : Assembly) : Prop :=
   index.footer = plan.footer ∧ index.layout.schemaEnd = plan.schemaEnd ∧
