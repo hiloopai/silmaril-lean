@@ -9,6 +9,21 @@ namespace Silmaril.Milawa.ClauseRewrite.Live.Proofs
 open Level8 (Trace CcStep)
 
 mutual
+  theorem eqtrace_decode (tree : Level8.EqTrace.Tree) : (EqTraceRecord.ofTree tree).toTree = tree := by
+    cases tree with
+    | node method ends children => simp [EqTraceRecord.ofTree, EqTraceRecord.toTree, eqtraces_decode children]
+  termination_by sizeOf tree
+
+  theorem eqtraces_decode (trees : List Level8.EqTrace.Tree) :
+      (EqTraceRecords.ofTrees trees).toTrees = trees := by
+    cases trees with
+    | nil => rfl
+    | cons head rest =>
+      simp [EqTraceRecords.ofTrees, EqTraceRecords.toTrees, eqtrace_decode head, eqtraces_decode rest]
+  termination_by sizeOf trees
+end
+
+mutual
   theorem trace_decode {trace : Trace} {record : TraceRecord}
       (encoded : TraceRecord.ofTrace trace = some record) : record.toTrace = trace := by
     cases trace with
@@ -24,6 +39,9 @@ mutual
       cases childEq : TraceRecord.ofTrace child <;> simp [TraceRecord.ofTrace, childEq] at encoded
       subst record
       simp [TraceRecord.toTrace, trace_decode childEq]
+    | assumptions header extras =>
+      cases encoded
+      simp [TraceRecord.toTrace, eqtrace_decode]
     | conditionalRule app children =>
       cases listEq : TraceRecords.ofList children <;> simp [TraceRecord.ofTrace, listEq] at encoded
       subst record
@@ -53,11 +71,8 @@ theorem step_decode {step : CcStep} {record : StepRecord}
   | mk term box evidence =>
     cases evidence with
     | contradiction trace =>
-      cases trace with
-      | node method ends children =>
-        cases children with
-        | nil => cases encoded; rfl
-        | cons _ _ => simp [StepRecord.ofStep] at encoded
+      cases encoded
+      simp [StepRecord.toStep, eqtrace_decode]
     | rewrite trace =>
       cases traceEq : TraceRecord.ofTrace trace <;> simp [StepRecord.ofStep, traceEq] at encoded
       subst record

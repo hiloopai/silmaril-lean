@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level10.Live.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Ordered.Thms
+public import Silmaril.Logic.Milawa.Level8.Wrapper.Defs
 import Silmaril.Proofs.Logic.Milawa.Level10.Live
 
 public section
@@ -43,5 +44,15 @@ theorem build_from_claims {ctx : Context} {worlds : List World} {index : Nat} {p
       children.map Appeal.claim = claims ∧ build ctx worlds index plan goal children = some witness ∧
       Level1.level.Accepts ctx witness goal :=
   Proofs.build_from_claims computed guard arity facts proved
+
+/-- The landed cumulative context supplies the computed batch's recipe facts. -/
+theorem build_from_live_claims {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
+    {goal : Formula} {claims : List Formula} (live : Level8.Wrapper.SourceContext ctx)
+    (guard : claimsGuard ctx worlds index plan goal claims = true)
+    (proved : ∀ f ∈ claims, Level1.Derives ctx f) :
+    ∃ (children : List Appeal) (witness : Appeal),
+      children.map Appeal.claim = claims ∧ build ctx worlds index plan goal children = some witness ∧
+      Level1.level.Accepts ctx witness goal :=
+  Proofs.build_from_live_claims live guard proved
 
 end Silmaril.Milawa.Level10.Live

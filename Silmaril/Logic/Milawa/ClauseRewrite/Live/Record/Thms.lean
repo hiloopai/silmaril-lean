@@ -7,6 +7,9 @@ public section
 
 namespace Silmaril.Milawa.ClauseRewrite.Live
 
+theorem EqTraceRecord.decode_ofTree (tree : Level8.EqTrace.Tree) : (ofTree tree).toTree = tree :=
+  Proofs.eqtrace_decode tree
+
 /-- The successful slow projection retains every supported constructor and
 child position, including complete rule and substitution fields. -/
 theorem TraceRecord.decode_ofTrace {trace : Level8.Trace} {record : TraceRecord}

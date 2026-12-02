@@ -102,7 +102,7 @@ private def wrongSigma : CcStep :=
 #guard !(Level10.Live.claimsGuard openCtx openWorlds 4
   { openPlan with record := (wrongSigma :: openRecord.tail).mapM StepRecord.ofStep } openGoal openClaims)
 #guard !(Level10.Live.claimsGuard openCtx openWorlds.reverse 4 openPlan openGoal openClaims)
-#guard !(Level10.Live.claimsGuard openCtx [{ world a with assmSecondaryp := true }] 4 openPlan openGoal openClaims)
+#guard (Level10.Live.claimsGuard openCtx [{ world a with assmSecondaryp := true }] 4 openPlan openGoal openClaims)
 #guard Level10.Live.claimsGuard openCtx [{ world a with assmDirectp := true }] 4 openPlan openGoal openClaims
 #guard (Level10.Live.build openCtx openWorlds 4 openPlan openGoal (openClaims.map axiomProof)).any
   (fun proof => proof.claim == openGoal && proof.checkTree openCtx)
@@ -124,7 +124,7 @@ private def closedCtx : Context := context truthTerm closedClaims
 -- A structurally matching unsupported restriction must not cause selection
 -- of a later otherwise viable rule.
 private def restricted := { (lemmaRule "RESTRICTED" pattern x) with restrictions := [x] }
-private def restrictedRun := tryRules (Control.fromWorld openCtx (world a) "LIVE") openEarly 0 1
+private def restrictedRun := tryRules (Control.fromWorld openCtx (world a) "LIVE") ⟨openEarly, {}⟩ 0 1
   [] target true [restricted, later] {}
 #guard restrictedRun.isNone
 
@@ -136,14 +136,14 @@ private def nestedCtrl (limit : Nat) : Control :=
     [("OUTSIDE", [top limit])]
   Control.fromWorld {} { index := 0, blimit := 2, forcingp := true, theories := [("LIVE", theory)] } "LIVE"
 private def nestedTrace (limit : Nat) :=
-  (crewrite (nestedCtrl limit) ⟨[], []⟩ 0 2 [] (unary "F" x) true {}).map (·.value)
+  (crewrite (nestedCtrl limit) ⟨⟨[], []⟩, {}⟩ 0 2 [] (unary "F" x) true {}).map (·.value)
 private def nestedMethod (trace : Trace) : Option String := do
   let .conditionalRule _ [.conditionalRule _ [relief]] := trace | none
   return relief.method
 #guard (nestedTrace 0).bind nestedMethod == some "TRANSITIVITY"
 #guard (nestedTrace 1).bind nestedMethod == some "FORCE"
 #guard ancestorsCheck g inner [⟨g, inner⟩]
-#guard (relieveHyp (nestedCtrl 1) ⟨[], []⟩ 0 2 [⟨g, inner⟩] inner (hyp g) g {}).any
+#guard (relieveHyp (nestedCtrl 1) ⟨⟨[], []⟩, {}⟩ 0 2 [⟨g, inner⟩] inner (hyp g) g {}).any
   (fun result => result.limited && result.value.isNone)
 #guard ((Cache.mk true []).write x true (failTrace ⟨[], []⟩ x true)).entries.isEmpty
 #guard !((Cache.mk true []).write x true (forceTrace ⟨[], []⟩ x)).entries.isEmpty
@@ -153,7 +153,7 @@ private def freeRule :=
 private def freeSigmas : List Substitution :=
   matchSigmas freeRule target true [unary "P" truthTerm, unary "P" a, unary "P" a]
 private def freeChoice : Option (Substitution × List Term) := do
-  let result ← trySigmas (Control.fromWorld {} { index := 0 } "DEFAULT") ⟨[], []⟩ 0 1
+  let result ← trySigmas (Control.fromWorld {} { index := 0 } "DEFAULT") ⟨⟨[], []⟩, {}⟩ 0 1
     [] target true freeRule freeSigmas {}
   let .conditionalRule app children ← result.value | none
   return (app.sigma, children.map (·.header.rhs))
@@ -164,7 +164,7 @@ private def falseGoal := binary "EQUAL" truthTerm nilTerm
 private def falseRelief (mode : ForceMode) :=
   let ctrl := Control.fromWorld { arities := [("EQUAL", 2)] }
     { index := 0, forcingp := true, depth := 1 } "DEFAULT"
-  relieveHyp ctrl ⟨[], []⟩ 0 1 [] inner (hyp falseGoal mode) falseGoal {}
+  relieveHyp ctrl ⟨⟨[], []⟩, {}⟩ 0 1 [] inner (hyp falseGoal mode) falseGoal {}
 #guard (falseRelief .weak).any (·.value.isNone)
 #guard (falseRelief .strong).any (fun result => result.value.any (·.method == "FORCE"))
 
@@ -174,7 +174,7 @@ private def insideCtrl : Control :=
   let theory := Theory.node "F" .empty .empty [("INSIDE", [insideRule])]
   Control.fromWorld {} { index := 0, theories := [("DEFAULT", theory)] } "DEFAULT"
 private def insideRecord (budget : Nat) : Option TraceRecord := do
-  let result ← crewrite insideCtrl insideBox budget 0 [] target true {}
+  let result ← crewrite insideCtrl ⟨insideBox, {}⟩ budget 0 [] target true {}
   TraceRecord.ofTrace result.value
 private def expectedInside (repeatRhs : Bool) : Option TraceRecord :=
   let congr := Trace.congruence ⟨insideBox, target, target, true⟩ .equivByArgs
@@ -203,7 +203,8 @@ private def contraPlan : Level10.Live.Plan :=
 #guard contraPlan.record.isSome
 #guard (Level10.Live.build contraCtx [contraWorld] 8 contraPlan contraStep.originalGoal []).any
   (fun proof => proof.claim == contraStep.originalGoal && proof.checkTree contraCtx)
-#guard (assumptionContradiction contraWorld ⟨[zero, x], []⟩).isNone
+#guard (Assumptions.fromBox contraWorld ⟨[zero, x], []⟩).any
+  (fun assms => assms.database.contradiction.isSome)
 
 -- The shared evaluator selects the first definition, with exact depth and
 -- noexec handling. A reordering of the proven definition table leaves scope.
@@ -245,7 +246,6 @@ private def uCtx : Context :=
 
 #print axioms definitionSpine_iff
 #print axioms definitionsGuard_of_world
-#print axioms initialContradiction_empty_iff
 #print axioms hypBudget_lt
 #print axioms tryRules_hit
 #print axioms tryRules_miss
