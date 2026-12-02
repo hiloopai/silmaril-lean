@@ -70,8 +70,8 @@ inductive AProg (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Em
 /-- Expressions with requests in sequenced positions: a call's argument
 (`bindOp`), a `let`'s bound term (`bindLet`), a `let₂`'s scrutinee
 (`bindPair`) and a `case`'s scrutinee (`bindCase`); constructors and `abort`
-take pure expressions (`PExpr`), since no core law sequences an effect out of
-a pair, an injection or an `abort`. -/
+take pure expressions (`PExpr`). Effectful constructor arguments are first
+sequenced out by `ctorLift`. -/
 inductive EExpr (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
   | pure {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty Φ n} : PExpr pe Γ A e → EExpr pe Γ A e
   | op {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) {e : Tm Empty Φ n} :
@@ -97,6 +97,22 @@ def CtorPure (pe : ε) : {n : Nat} → Tm Empty Φ n → Prop
   | _, .inl a => LocallyNameless.Pure pe a
   | _, .inr b => LocallyNameless.Pure pe b
   | _, .abort a => LocallyNameless.Pure pe a
+
+/-- Sequence every constructor and `abort` argument out, left to right:
+`(a, b)` becomes `let x = a in let y = b in (x, y)`, `inl a` becomes
+`let x = a in inl x`, and `abort a` becomes `let x = a in abort x`. -/
+def ctorLift : {n : Nat} → Tm Empty Φ n → Tm Empty Φ n
+  | _, .fv x => .fv x
+  | _, .bv i => .bv i
+  | _, .unit => .unit
+  | _, .op f a => .op f (ctorLift a)
+  | _, .let₁ a b => .let₁ (ctorLift a) (ctorLift b)
+  | _, .let₂ a c => .let₂ (ctorLift a) (ctorLift c)
+  | _, .case e l r => .case (ctorLift e) (ctorLift l) (ctorLift r)
+  | _, .pair a b => .let₁ (ctorLift a) (.let₁ (ctorLift b).lift (.pair (.bv 1) (.bv 0)))
+  | _, .inl a => .let₁ (ctorLift a) (.inl (.bv 0))
+  | _, .inr b => .let₁ (ctorLift b) (.inr (.bv 0))
+  | _, .abort a => .let₁ (ctorLift a) (.abort (.bv 0))
 
 /-- Every declared-pure primitive returns a product-generated type or a sum. -/
 def PureShaped (pe : ε) : Prop :=

@@ -2226,8 +2226,7 @@ The continuation cannot jump back to its own label.
     and an empty reply type disables the continuation. `EExpr.of_typed` and
     `EExpr.eff_iff` give completeness from ordinary typings at every bound
     context, provided constructor and `abort` arguments are pure
-    (`CtorPure`): no core law sequences an effect out of a pair, injection
-    or `abort`. Compound input slots are opened at their shapes by induction
+    (`CtorPure`; lifted below). Compound input slots are opened at their shapes by induction
     on their number (`ANFProofs.eff_reflect_count`: exchange, then
     `shape_ext_at`; an `empty` slot has no shapes). `CtorPure` is stable
     under pure substitution (`CtorPure.bsubst`), and runs move to each opened
@@ -2236,8 +2235,15 @@ The continuation cannot jump back to its own label.
     to `let y = k2(x) in k1(y)` and separated from `k2(k1(x))`. `ANF.Slots`
     compares the two orders under `let₂` of a product slot and two levels
     of `case` on a nested-sum slot (separated, natively, by substitution),
-    and equates them at an `empty` slot. Not covered: effects in
-    constructor arguments, and loops.
+    and equates them at an `empty` slot. Constructor arguments need no
+    premise either: `pair_seq` (`pairEta` read backwards, then `pairBeta`,
+    which has no purity premise) and `inl_seq`/`inr_seq` (`caseEta` read
+    backwards, then `caseBetaL`/`caseBetaR`) sequence them natively, and
+    `abort_seq` is the repaired empty-sequencing rule. `ctorLift` applies
+    them everywhere, so `EExpr.typed_iff` is completeness for any two typed
+    terms at any bound context. `ANF.Pair` shows `(k1(x), k2(x))` natively
+    sequenced left to right and separated from the swapped order. Not
+    covered: loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,

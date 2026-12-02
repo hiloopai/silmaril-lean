@@ -4,6 +4,7 @@ public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Shape
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.Pure.Thms
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Roots
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Lift
 
 /-! # Derivation-directed completeness for ANF programs
 
@@ -30,10 +31,16 @@ former sequenced by its own core law (`bindOp`, `bindLet`, `bindPair`,
 `bindCase`), at every bound context: compound input slots (products, sums,
 `empty`) are opened at their shapes by induction on their number
 (`ANFProofs.eff_reflect_count`), and a slot without shapes leaves nothing to
-compare. Requests inside pair, injection or `abort` arguments are not
-covered: no core law sequences an effect out of a constructor (the candidate
-`let₁ (pair a b) k ≡ let₁ a (let₁ b↑ (let₁ (pair #1 #0) k↑↑))` is not
-among the core laws).
+compare.
+
+Constructor arguments need no premise either (`EExpr.typed_iff`, for any two
+typed terms): they are sequenced out by laws already present. Natively,
+`(a, b) ≡ let x = a in let y = b in (x, y)` (`pair_seq`: `pairEta` read
+backwards, then `pairBeta`, which has no purity premise) and
+`inl a ≡ let x = a in inl x` (`inl_seq`, `inr_seq`: `caseEta` read
+backwards, then `caseBetaL`/`caseBetaR`); `abort a ≡ let x = a in abort x`
+is the repaired empty-sequencing rule (`abort_seq`). `ctorLift` applies
+these everywhere, and its result satisfies `CtorPure`.
 -/
 
 public section
@@ -85,7 +92,7 @@ end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PExpr
 
 namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.EExpr
 
-open LocallyNameless (AbortEquiv Derivation HasType Tm)
+open LocallyNameless (AbortEquiv Derivation Equiv HasType Tm)
 open Reply (Γ₀)
 open Stop.Pure (ValidAt)
 
@@ -107,6 +114,43 @@ theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α :=
     (ht : CtorPure pe t) (hu : CtorPure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
   ANFProofs.eff_iff_ctx hps hT e₁ e₂ ht hu
+
+/-- A pair sequences its components left to right, natively. -/
+theorem pair_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a b : Tm Empty Φ n}
+    (ha : HasType Φ Γ₀ Γ a A) (hb : HasType Φ Γ₀ Γ b B) :
+    Equiv pe Γ₀ Γ (.pair a b) (.let₁ a (.let₁ b.lift (.pair (.bv 1) (.bv 0)))) (.product A B) :=
+  ANFProofs.pair_seq ha hb
+
+/-- A left injection sequences its argument, natively. -/
+theorem inl_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a : Tm Empty Φ n}
+    (ha : HasType Φ Γ₀ Γ a A) : Equiv pe Γ₀ Γ (.inl a) (.let₁ a (.inl (.bv 0))) (.coprod A B) :=
+  ANFProofs.inl_seq ha
+
+/-- A right injection sequences its argument, natively. -/
+theorem inr_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {b : Tm Empty Φ n}
+    (hb : HasType Φ Γ₀ Γ b B) : Equiv pe Γ₀ Γ (.inr b) (.let₁ b (.inr (.bv 0))) (.coprod A B) :=
+  ANFProofs.inr_seq hb
+
+/-- `abort` sequences its argument, by the repaired empty-sequencing rule. -/
+theorem abort_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n}
+    (ha : HasType Φ Γ₀ Γ a .empty) : AbortEquiv pe Γ₀ Γ (.abort a) (.let₁ a (.abort (.bv 0))) C :=
+  ANFProofs.abort_seq ha
+
+/-- Every typed term is repaired-equivalent to its constructor lifting. -/
+theorem ctorLift_equiv {n : Nat} {Γ : BoundCtx (Ty α) n} {t : Tm Empty Φ n}
+    (h : HasType Φ Γ₀ Γ t C) : AbortEquiv pe Γ₀ Γ t (ctorLift t) C :=
+  ANFProofs.ctorLift_equiv h
+
+theorem ctorPure_ctorLift {n : Nat} (t : Tm Empty Φ n) : CtorPure pe (ctorLift t) :=
+  ANFProofs.ctorPure_ctorLift t
+
+/-- **Completeness from ordinary typings**, for any two typed terms at any
+bound context: requests may occur anywhere, including constructor and
+`abort` arguments. -/
+theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+    {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) :
+    AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
+  ANFProofs.typed_iff hps hT e₁ e₂
 
 /-- `CtorPure` is stable under substitution of pure terms (in particular
 under renaming and shape opening). -/
