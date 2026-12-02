@@ -53,6 +53,8 @@ def Rule.formula (rule : Rule) : Formula :=
 def Rule.envOk (ctx : Context) (rule : Rule) : Bool :=
   ctx.theorems.contains rule.formula
 
+/-- RW.LEADING-SYMBOL on well-formed terms. Variables, quoted objects and
+applied lambdas use the NIL bucket. -/
 def Rule.leadingSymbol (rule : Rule) : String :=
   match rule.lhs with
   | .call name _ => name
@@ -98,13 +100,18 @@ structure World where
   assmDirectp : Bool := false
   assmNegativep : Bool := false
 
+/-- DEFINITIONP on a typed defining equation. The RHS can use only its
+formals at the outer scope. Applied lambda bodies check their own scopes. -/
+def Definition.shapeOk (definition : Definition) : Bool :=
+  functionName definition.name && definition.formals.all variableName &&
+    decide definition.formals.Nodup &&
+    definition.body.wellFormed (fun _ _ => true) definition.formals.contains
+
 /-- TACTIC.WORLDP on typed fields. -/
 def World.shapeOk (world : World) : Bool :=
   world.noexec.all functionName &&
     world.theories.all (fun (_, theory) => theory.shapeOk) &&
-    world.defs.all (fun d =>
-      functionName d.name && d.formals.all variableName && decide d.formals.Nodup &&
-        d.body.wellFormed (fun _ _ => true) d.formals.contains) &&
+    world.defs.all Definition.shapeOk &&
     world.allrules.all Rule.shapeOk
 
 /-- TACTIC.WORLD-ATBLP, on worlds satisfying the shape predicate. -/
