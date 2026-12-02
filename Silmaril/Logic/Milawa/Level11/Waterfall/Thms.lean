@@ -24,15 +24,16 @@ theorem sourceOk_iff {ctx : Context} {worlds : List World} {method : String} {ex
   Proofs.source_spec
 
 /-- The concrete guard supplies each local transition. The cumulative
-Level 9 tables support ordered STOP, SPLIT and UREWRITE proof routing. -/
+tables and forced-formula bridge support the ordered recursive routing. -/
 theorem backward_witness {ctx : Context} {worlds : List World} {method : String}
     {extras : Extras} {old current : Goals}
     (accepted : sourceOk ctx worlds method extras old current = true)
     (arity : extras.records.arityOk ctx = true) (ready : Level9.Wrapper.SourceContext ctx)
+    (env : extras.records.forces = [] ∨ Bridge.formulaEnvOk ctx = true)
     (pool : GoalVector ctx current) :
     ∃ output : GoalVector ctx old,
       ForestRouting ctx worlds extras.worldIndex pool.proofs extras.records output.proofs :=
-  Proofs.backward_witness accepted arity ready pool
+  Proofs.backward_witness accepted arity ready env pool
 
 theorem StepRouting.stop_lookup {ctx : Context} {worlds : List World} {index : Nat}
     {pool : List Level1.Appeal} {tree : Waterstep} {proof : Level1.Appeal}

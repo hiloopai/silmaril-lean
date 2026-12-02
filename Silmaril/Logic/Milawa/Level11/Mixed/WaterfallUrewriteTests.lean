@@ -127,12 +127,12 @@ private def raw (traceSlot : Object) : Object :=
 #guard Waterfall.rawSourceOk decodeTerm ctx worlds "WATERFALL" (raw .nil) [before] [residual]
 #guard !(Waterfall.rawSourceOk decodeTerm ctx worlds "WATERFALL" (raw (.nat 0)) [before] [residual])
 
-private def hazard (name : String) : Waterfall.Extras :=
+private def conditionalSuffix (name : String) : Waterfall.Extras :=
   { fast with strategy := tuple [.symbol "UREWRITE", .symbol name, .symbol "NOLIFT-SPLIT"] }
-#guard (Waterfall.recompute ctx worlds (hazard "CREWRITE") old).isNone
-#guard (Waterfall.recompute ctx worlds (hazard "CREWRITE-ONCE") old).isNone
-#guard (Waterfall.recompute ctx worlds (hazard "CREWRITE") [before]).isSome
-#guard (Waterfall.recompute ctx worlds { hazard "CREWRITE" with maxDepth := 2 } [before]).isNone
+#guard (Waterfall.recompute ctx worlds (conditionalSuffix "CREWRITE") old).isSome
+#guard (Waterfall.recompute ctx worlds (conditionalSuffix "CREWRITE-ONCE") old).isSome
+#guard (Waterfall.recompute ctx worlds (conditionalSuffix "CREWRITE") [before]).isSome
+#guard (Waterfall.recompute ctx worlds { conditionalSuffix "CREWRITE" with maxDepth := 2 } [before]).isSome
 
 private def x : Term := .var "X"
 private def lhs := unary "F" a

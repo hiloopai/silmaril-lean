@@ -282,12 +282,14 @@ separate topics. [INDUCT/FERTILIZE integration][induct-fertilize] ·
 [Wrapper projection][induct-wrapper] · [Split staging #7020][split-pr]
 
 The concrete dispatcher gates live UREWRITE and CREWRITE paths beyond
-the pinned lower producer, including reached matches with nonempty
-rule restrictions. Conditional slow comparison uses the typed StepRecord
+the pinned lower producer, including reached syntax evaluator hard
+errors. Conditional slow comparison uses the typed StepRecord
 projection. Fast summaries come from the supported slow data, with general
 fast evaluator correspondence still pending. The selected world's definition
 spine is used for supported ground evaluation. WATERFALL's conditional
-rewrite strategies have their own producer and recursive routing obligations.
+strategies use a checked constructor with an explicit FAIL decision and
+a conservative scope gate for the pending cache and overflow work.
+[Constructor and recursive routing](milawa-level11-waterfall.md#conditional-plan-constructor)
 [Live producer #7111][live-producer] ·
 [Remaining source recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·
 [Level 9 world rewriter][urewrite] · [Waterfall builder][waterfall]
@@ -365,6 +367,6 @@ tables, and the distinct extras rules. Both modules audit public contracts.
 [control]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/rewrite-world.lisp#L71-L151
 [plan-validation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L154-L232
 [plan-list]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L566-L573
-[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/72060e509cd015f41c352edf31809e66b057ffc2
+[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/9696d6d52d57708a9017a2345295a6f9a7259ef4
 [forward-transport]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/update-clause-iff-bldr.lisp#L98-L165
 [live-producer]: https://github.com/hiloopai/silmaril-lean/pull/7111

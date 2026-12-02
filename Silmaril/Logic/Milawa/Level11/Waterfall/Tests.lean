@@ -68,16 +68,15 @@ private theorem ready : Level9.Wrapper.SourceContext ctx :=
 #guard !(sourceOk ctx worlds "WATERFALL" { extras with records := .cons closeNode (.cons splitNode
   (stops [[d], [d]])) } old current)
 
--- The depth check occurs before looking at the current technique. A reached
--- conditional rewrite remains gated, while a stable UREWRITE advances.
+-- Zero depth stops before dispatch. An unchanged rewrite advances the suffix.
 private def control := extras.control ctx worlds live
 
 private def splitThenRewrite : Object := tuple [.symbol "SPLIT", .symbol "UREWRITE"]
 #guard run control splitThenRewrite 1 splitThenRewrite conditional == some splitNode
 #guard run control splitThenRewrite 1 splitThenRewrite [d] == some (stop [d])
 #guard run control splitThenRewrite 2 splitThenRewrite conditional == some splitNode
-#guard (run control splitThenRewrite 1 (tuple [.symbol "CREWRITE"]) closed).isNone
-#guard (run control splitThenRewrite 1 (tuple [.symbol "CREWRITE-ONCE"]) closed).isNone
+#guard run control splitThenRewrite 1 (tuple [.symbol "CREWRITE"]) closed == some (stop closed)
+#guard run control splitThenRewrite 1 (tuple [.symbol "CREWRITE-ONCE"]) closed == some (stop closed)
 #guard run control .nil 0 (tuple [.symbol "CREWRITE"]) closed == some (stop closed)
 
 private def claimedRewrite : Forest :=
@@ -123,7 +122,7 @@ private theorem duplicateRoute {proofs : List Appeal}
 example : ∃ output : GoalVector ctx old, ForestRouting ctx worlds 4 pool.proofs record output.proofs ∧
     output.proofs.drop 2 = [thm (literal d), thm (literal d)] := by
   obtain ⟨output, routed⟩ := backward_witness (worlds := worlds) (method := "WATERFALL")
-    (extras := extras) (old := old) (by decide +kernel) (by decide +kernel) ready pool
+    (extras := extras) (old := old) (by decide +kernel) (by decide +kernel) ready (Or.inl rfl) pool
   exact ⟨output, routed, duplicateRoute routed⟩
 
 private def decodeTerm : Object → Option Term
@@ -164,7 +163,7 @@ private def onlyClosed : Extras :=
 
 example : ∃ output : GoalVector ctx [closed], ForestRouting ctx worlds 4 [] onlyClosed.records output.proofs :=
   backward_witness (worlds := worlds) (method := "WATERFALL") (extras := onlyClosed) (old := [closed])
-    (by decide +kernel) (by decide +kernel) ready (⟨[], rfl, rfl⟩ : GoalVector ctx [])
+    (by decide +kernel) (by decide +kernel) ready (Or.inl rfl) (⟨[], rfl, rfl⟩ : GoalVector ctx [])
 
 #print axioms runForest_spec
 #print axioms sourceOk_iff
