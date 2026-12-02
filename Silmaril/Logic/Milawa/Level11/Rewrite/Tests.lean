@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Milawa.Level11.Rewrite.Thms
+import Silmaril.Logic.Milawa.Level11.Rewrite.Live.Thms
 
 namespace Silmaril.Milawa.Level11.Rewrite.Tests
 
@@ -92,6 +92,132 @@ private def urewriteProofs : Option (List Level1.Method) := do
 
 example : urewriteProofs = some [.theorem, .axiom] := by decide
 
+private def nested : Formula := .pnot (.por a (.pnot b))
+private def nestedClause : Clause := forcedClause nested
+private def nestedClaim : Formula := literal (compileFormula nested)
+
+private def formulaCtx : Context where
+  arities := [("IF", 3), ("EQUAL", 2)]
+  axioms := [nestedClaim, literal ca, literal y] ++
+    (Bridge.formulaSources.filter (fun s => s.method == .axiom)).map Bridge.Source.formula
+  theorems := nestedClaim ::
+    (Bridge.formulaSources.filter (fun s => s.method == .theorem)).map Bridge.Source.formula
+
+example : forcedClauses [nested, a, nested] =
+    [[ifTerm (ifTerm ca trueTerm (ifTerm cb nilTerm trueTerm)) nilTerm trueTerm],
+      aClause, [ifTerm (ifTerm ca trueTerm (ifTerm cb nilTerm trueTerm)) nilTerm trueTerm]] :=
+  by decide
+
+example : Bridge.formulaEnvOk formulaCtx = true := by decide
+example : Bridge.useEnvOk formulaCtx = false := by decide
+
+example : (lowerForcedList formulaCtx [nested, a, nested]
+    [axiomOf nestedClaim, axiomOf (literal ca), theoremOf nestedClaim]).map
+    (List.map Appeal.claim) = some [nested, a, nested] := by decide
+
+example : lowerForcedList formulaCtx [nested, a]
+    [axiomOf (literal ca), axiomOf nestedClaim] = none := by decide
+
+example : lowerForcedList { formulaCtx with theorems := [nestedClaim] } [nested]
+    [theoremOf nestedClaim] = none := by decide
+
+example : (lowerForcedList env [] []).map List.length = some 0 := by decide
+
+private def firstGeneral : PlanView := .progressed [z] (some aClause) [nested, a]
+private def allGeneral : List PlanView := [firstGeneral, failed, .progressed [x] none [nested]]
+
+private def generalFirstOutput : Option (List Level1.Method × List Formula) := do
+  let input ← GoalVector.check formulaCtx
+    (firstGeneral.prime.toList ++ [nestedClause] ++ forcedClauses firstGeneral.forced)
+    [axiomOf (literal ca), theoremOf nestedClaim, axiomOf nestedClaim, axiomOf (literal ca)]
+  let (row, tail) ← prepareGeneralCrewriteFirst firstGeneral [nestedClause] input
+  return (methods tail.proofs, row.forced.proofs.map Appeal.claim)
+
+example : generalFirstOutput = some ([.theorem], [nested, a]) := by decide
+
+private def generalAllOutput : Option (List Formula × List (Option Formula × List Formula)) := do
+  let input ← GoalVector.check formulaCtx (residuals allGeneral ++ forcedClauses (forcedAll allGeneral))
+    [axiomOf (literal ca), axiomOf (literal y), axiomOf (literal ca), theoremOf nestedClaim]
+  let prepared ← prepareGeneralCrewriteAll allGeneral input
+  let .cons first (.cons middle (.cons last .nil)) := prepared.rows
+  let first ← first.bind
+  let middle ← middle.bind
+  let last ← last.bind
+  return (prepared.pool.proofs.map Appeal.claim,
+    [first, middle, last].map fun row => (row.residual.map Appeal.claim, row.forced.map Appeal.claim))
+
+example : generalAllOutput =
+    some ([a, nested], [(some (literal ca), [nested, a]), (some (literal y), []), (none, [nested])]) :=
+  by decide
+
+private def tuple (xs : List Object) : Object := xs.foldr .cons .nil
+private def fast (index : Nat) : Object :=
+  tuple [.symbol "DUP", .truth, .nat index, .nat 42]
+private def slow : Object := tuple [.symbol "DUP", .nil, .nat 7, .nat 42]
+private def leftTheory : Theory := .node "LEFT" .empty .empty []
+private def rightTheory : Theory := .node "RIGHT" .empty .empty []
+private def worlds : List World :=
+  [{ index := 7, urwn := 3, theories := [("DUP", leftTheory), ("DUP", rightTheory), ("RIGHT", rightTheory)] },
+    { index := 7, urwn := 4, theories := [("DUP", rightTheory)] }]
+
+private def leading : Theory → Option String
+  | .empty => none
+  | .node name .. => some name
+
+private def selectedUrewrite (raw : Object) : Option (Nat × Option String × UrewriteMode) := do
+  let request ← UrewriteRequest.resolve env worlds raw
+  return (request.live.world.urwn, leading request.theory, request.extras.mode)
+
+example : selectedUrewrite (fast 7) = some (3, some "LEFT", .fast) := by decide
+example : selectedUrewrite slow = some (3, some "LEFT", .slow (.nat 42)) := by decide
+example : selectedUrewrite (fast 8) = none := by decide
+example : selectedUrewrite (tuple [.nat 1, .truth, .nat 7, .nil]) =
+    some (3, none, .fast) := by decide
+example : selectedUrewrite (tuple [.symbol "MISSING", .truth, .nat 7, .nil]) =
+    some (3, none, .fast) := by decide
+example : selectedUrewrite (tuple [.symbol "DUP", .nat 1, .nat 7, .nil]) = none := by decide
+example : selectedUrewrite (tuple [.symbol "DUP", .truth, .nat 7]) = none := by decide
+example : (UrewriteRequest.resolve env (worlds ++ [{ index := 8, noexec := ["NIL"] }])
+    (fast 7)).isSome = false := by decide
+example : UrewriteMode.fast.storedOk (some (.nat 43)) = true := by decide
+example : (UrewriteMode.slow (.nat 42)).storedOk (some (.nat 43)) = false := by decide
+example : (UrewriteMode.slow (.nat 42)).storedOk (some (.nat 42)) = true := by decide
+
+private def failedRaw : Object := tuple [.symbol "FAIL", .nat 1]
+private def fastRaw : Object := tuple [.symbol "FAST", .nat 1, .nil, .symbol "DUP", .nil, .nil]
+private def slowRaw : Object :=
+  tuple [.symbol "SLOW", .nat 1, .nil, .symbol "RIGHT", .nil, tuple [.nat 2]]
+
+private def firstTheory (raw : Object) : Option (Option String) := do
+  let request ← resolveCrewriteFirst env worlds raw
+  return (request.records.theory request.live).bind leading
+
+private def planTheories (raw : Object) : Option (List (Option String)) := do
+  let request ← resolveCrewriteAll env worlds raw
+  return request.records.map fun record => (record.theory request.live).bind leading
+
+-- Only FIRST ignores a trailing outer atom. ALL retains plan order and its
+-- plan-list recognizer follows the cons spine through a dotted list.
+private def dottedFirst : Object := .cons (.nat 7) (.cons fastRaw (.nat 9))
+example : firstTheory dottedFirst = some (some "LEFT") := by decide
+example : planTheories dottedFirst = none := by decide
+example : planTheories (tuple [.nat 7, .cons slowRaw (.cons failedRaw (.cons fastRaw (.nat 9)))]) =
+    some [some "RIGHT", none, some "LEFT"] := by decide
+example : (CrewriteRecord.project (tuple [.symbol "FAST", .nat 1, .nil, .nil, .nil,
+    tuple [.nat 2]])).isSome = false := by decide
+
+#print axioms compileFormula_arity
+#print axioms proveForced
+#print axioms proveForcedList
+#print axioms lowerForcedList_complete
+#print axioms LiveWorld.checked
+#print axioms LiveWorld.theory_checked
+#print axioms urewriteFirstProjection_iff
+#print axioms urewriteAllProjection_iff
+#print axioms crewriteFirstGeneralProjection_iff
+#print axioms crewriteAllGeneralProjection_iff
+#print axioms prepareGeneralCrewriteFirst_complete
+#print axioms prepareGeneralCrewriteAll_complete
 #print axioms GoalVector.split_join_proofs
 #print axioms crewriteFirstProjection_iff
 #print axioms crewriteAllProjection_iff

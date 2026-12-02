@@ -5,6 +5,7 @@ public import Silmaril.Logic.Milawa.Level11.Wrapper.Defs
 import Silmaril.Logic.Milawa.Level11.Envelope.Thms
 import Silmaril.Logic.Milawa.Level11.Wrapper.Thms
 import Silmaril.Logic.Milawa.Level11.Checked.Thms
+import Silmaril.Logic.Milawa.Level10.Wrapper.Thms
 import Silmaril.Logic.Milawa.Level8.Wrapper.Thms
 import Silmaril.Logic.Milawa.ClauseRules.Level7.Context.Thms
 
@@ -99,11 +100,19 @@ theorem cleanupEnvOk {ctx : Context} (ready : SourceContext ctx) :
   simp [Bridge.cleanupEnvOk, ar.ifArity, ar.equalArity, ar.notArity, ar.iffArity,
     List.all_eq_true, bridgeOk ready]
 
+private theorem crewriteEnvOk {ctx : Context} (ready : SourceContext ctx) (forces : List Formula) :
+    Rewrite.Conditional.mixedBridgeOk ctx forces = true := by
+  have lower := Envelope.SourceContext.toLevel10 ready
+  have tables := (Level10.Wrapper.checkContext_iff ctx).mpr lower
+  simp [Rewrite.Conditional.mixedBridgeOk, tables, Bridge.formulaEnvOk, lower.arities.ifArity,
+    lower.arities.equalArity, List.all_eq_true, bridgeOk ready]
+
 theorem historyBridges {ctx : Context} (ready : SourceContext ctx) (skeleton : Level11.Skeleton) :
     skeleton.bridgeOk ctx = true := by
   have stepReady (tactic : Level11.Tactic) (old current : Level11.Goals) :
       tactic.bridgeOk ctx old current = true := by
-    cases tactic <;> simp [Level11.Tactic.bridgeOk, cleanupEnvOk ready, useEnvOk ready]
+    cases tactic <;> simp [Level11.Tactic.bridgeOk, cleanupEnvOk ready, useEnvOk ready,
+      crewriteEnvOk ready]
   induction skeleton with
   | original _ => rfl
   | step current tactic history previous =>
@@ -137,7 +146,8 @@ private theorem compilerEnvRowOk {ctx : Context} {tactic : Level11.Tactic} {old 
     (ready : tactic.sourceStepOk ctx old new worlds = true) :
     (compilerEnvRow tactic).all (EnvironmentRow.check ctx) = true := by
   cases tactic with
-  | world | cleanup | elim | distributeAll | splitFirst | splitAll | waterfall => rfl
+  | world | cleanup | elim | distributeAll | splitFirst | splitAll | waterfall
+  | crewriteFirst | crewriteAll => rfl
   | use extra => exact (Bool.and_eq_true_iff.mp ready).2
   | generalizeFirst expr name =>
     cases old with

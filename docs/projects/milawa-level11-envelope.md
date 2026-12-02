@@ -104,12 +104,16 @@ For a skeleton method, live table membership and first-match arities
 supply the INDUCT, FERTILIZE, conditional substitution, ELIM, SPLIT,
 CLEANUP and USE facts. `Mixed.skeleton_witness` reifies checked Level 1
 children in their exact order, runs the ordered history witness theorem,
-and selects a checked proof from the original goal vector. Both SPLIT variants and the supported WATERFALL steps have checked
-existential witnesses through Level 7. WATERFALL reads the same live
-world table as the mixed envelope and checks recursive waterstep
-arities before routing the checked STOP frontier. The executable
-history compiler's `runtimeSupported` predicate excludes these cases.
-[WATERFALL source and witness](milawa-level11-waterfall.md)
+and selects a checked proof from the original goal vector. Both SPLIT
+variants and the supported WATERFALL steps have checked existential
+witnesses through Level 7. WATERFALL reads the same live world table as
+the mixed envelope and checks recursive waterstep arities before routing
+the checked STOP frontier. Both CREWRITE variants use the cumulative
+Level 10 context and the recipe facts recovered from each recomputed live
+batch. Their force arguments come from the exact ordered clause suffix.
+These cases use the existential history theorem.
+[WATERFALL source and witness](milawa-level11-waterfall.md) ·
+[CREWRITE proof routing](milawa-level11-rewrite-partitions.md#mixed-conditional-rewrite)
 
 `Mixed.check_witness` takes only concrete acceptance and returns a checked
 Level 1 witness in the original context. `Mixed.check_sound` then applies
@@ -119,9 +123,9 @@ Level 1 soundness with the usual interpretation premises.
 
 | Status | Tactic tags |
 | --- | --- |
-| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP and SPLIT records |
+| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP/SPLIT/NOLIFT-SPLIT, and `CREWRITE-FIRST` and `CREWRITE-ALL` for the restricted live Level 10 producer |
 | Checked goal-preserving world history | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` |
-| Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL`, `UREWRITE-FIRST`, `UREWRITE-ALL`, `CREWRITE-FIRST`, `CREWRITE-ALL` |
+| Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL`, `UREWRITE-FIRST`, `UREWRITE-ALL` |
 
 The pinned executable transition recognizer and compiler include the
 skip tags. Their branches are commented out in the Milawa export bodies,
@@ -138,9 +142,9 @@ CREWRITE-ONCE attempt until the local producer is attached. [History dispatch][s
 
 ```sh
 lake build --wfail +Silmaril.Logic.Milawa.Level11.Envelope.Tests \
-  +Silmaril.Logic.Milawa.Level11.Mixed.Tests
+  +Silmaril.Logic.Milawa.Level11.Mixed.Tests +Silmaril.Logic.Milawa.Level11.Mixed.CrewriteTests
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true \
-  Silmaril/Logic/Milawa/Level11/Mixed/Tests.lean
+  Silmaril/Logic/Milawa/Level11/Mixed/CrewriteTests.lean
 ```
 
 | Pinned file relative to `books/projects/milawa/ACL2` | SHA-256 |

@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level11.Thms
 import Silmaril.Logic.Milawa.Level11.Distribute.Thms
 import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
 import Silmaril.Logic.Milawa.Level11.Waterfall.Thms
+import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
@@ -88,7 +89,7 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
       ⟨out.proofs, by simpa [oldSpines] using out.matchesGoals_eq, out.checked⟩
     exact ⟨output, by simp [Tactic.compileStep, currentSpines, accepted, compiled, output]⟩
   | splitFirst _ => cases runtime
-  | splitAll _ | waterfall _ => cases runtime
+  | splitAll _ | waterfall _ | crewriteFirst _ _ | crewriteAll _ _ => cases runtime
 
 theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
     {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
@@ -149,6 +150,11 @@ theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
     have ⟨accepted, arities⟩ := Bool.and_eq_true_iff.mp source
     obtain ⟨prior, _⟩ := Waterfall.backward_witness accepted arities ready.split children
     exact ⟨prior⟩
+  case crewriteFirst =>
+    obtain ⟨_, prior, _, _⟩ := Rewrite.Conditional.mixedFirst_witness source bridge children
+    exact ⟨prior⟩
+  case crewriteAll =>
+    exact Rewrite.Conditional.mixedAll_witness source bridge children
   all_goals
     obtain ⟨prior, _⟩ := compileStep_complete ready.compiler oldOk currentOk source bridge rfl children
     exact ⟨prior⟩

@@ -66,9 +66,15 @@ def Source.formula (source : Source) : Formula :=
 def Source.ok (ctx : Context) (source : Source) : Bool :=
   Level1.step ctx source.method source.formula [] .none
 
-def useSources : List Source :=
+def formulaSources : List Source :=
   [.equalWhenSame, .equalWhenDiff, .ifWhenNil, .ifWhenNotNil, .ifWhenSame,
-    .pequalCommutes, .pequalTransitive, .notTrueOrNotNil, .notWhenNotNil]
+    .pequalCommutes, .pequalTransitive, .notTrueOrNotNil]
+
+def useSources : List Source :=
+  formulaSources ++ [.notWhenNotNil]
+
+def formulaEnvOk (ctx : Context) : Bool :=
+  ctx.hasArity "IF" 3 && ctx.hasArity "EQUAL" 2 && formulaSources.all (Source.ok ctx)
 
 def cleanupSources : List Source :=
   [.reflexivity, .equalWhenSame, .pequalCommutes, .pequalTransitive, .notTrueOrNotNil,
@@ -83,6 +89,17 @@ def cleanupEnvOk (ctx : Context) : Bool :=
   ctx.hasArity "IF" 3 && ctx.hasArity "EQUAL" 2 && ctx.hasArity "NOT" 1 &&
     ctx.hasArity "IFF" 2 && cleanupSources.all (Source.ok ctx)
 
+/-- The context used by the pinned formula compiler. Both compiler conclusions
+use only IF, EQUAL and the checked entries in `formulaSources`. -/
+structure FormulaEnv (ctx : Context) : Prop where
+  ifArity : ctx.hasArity "IF" 3 = true
+  equalArity : ctx.hasArity "EQUAL" 2 = true
+  sourceOk : ∀ source ∈ formulaSources, source.ok ctx = true
+
+theorem formulaEnv_of_ok {ctx : Context} (ok : formulaEnvOk ctx = true) : FormulaEnv ctx := by
+  simp only [formulaEnvOk, Bool.and_eq_true_iff, List.all_eq_true] at ok
+  exact ⟨ok.1.1, ok.1.2, ok.2⟩
+
 structure Arities (ctx : Context) : Prop where
   ifArity : ctx.hasArity "IF" 3 = true
   equalArity : ctx.hasArity "EQUAL" 2 = true
@@ -90,6 +107,10 @@ structure Arities (ctx : Context) : Prop where
 
 structure UseEnv (ctx : Context) : Prop extends Arities ctx where
   sourceOk : ∀ source ∈ useSources, source.ok ctx = true
+
+theorem UseEnv.formulaEnv {ctx : Context} (env : UseEnv ctx) : FormulaEnv ctx :=
+  ⟨env.ifArity, env.equalArity, fun source member => env.sourceOk source
+    (List.mem_append_left _ member)⟩
 
 structure CleanupEnv (ctx : Context) : Prop extends Arities ctx where
   iffArity : ctx.hasArity "IFF" 2 = true
