@@ -220,6 +220,49 @@ lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Flat
 python3 scripts/hive-flat-int32-query/Oracle.py --prepared /tmp/hive-prepared-query.tsv
 ```
 
+## Prepared mixed UTF-8/Int32 Hive query
+
+`MixedQuery.prepare` combines the bounded URI inventory and stable
+literal-path ordering with the shared mixed Parquet Int32 query. The
+profile declares the ordered selected physical names and kinds, their
+footer ordinals, the typed partition schema, the reader limits, and one
+signed comparison. Listing admission checks partition names against
+those selected logical columns. Successful file reads must match the
+declared physical schema. The supplied byte lookup fixes an immutable
+snapshot per occurrence.
+
+Preparation resolves each occurrence once, including repeated paths.
+The existing skip rule requires explicit false results from both the
+partition decision and the partition predicate. For such a candidate
+preparation verifies an empty successful reference trace through EOF.
+Otherwise it attempts the mixed bounds admission from #7218. Missing
+bounds retain their groups. Unsuccessful validation leaves the ordinary
+reader in the plan, and a lookup failure retains its literal path and
+cause. An unknown partition value keeps the occurrence in the traversal
+and contributes zero rows under the keep-true predicate.
+
+`Checked.run` visits the retained occurrences in admitted order.
+Certified files use their original decoder at the retained group
+ordinals, then append their constant virtual cells and apply the caller's
+logical projection. The projection can omit both the comparison and
+partition columns. The plan fixes the predicates and comparison, and may
+be reused for different output projections. Source capture, EOF checking
+and candidate-group decoding belong to preparation. Query-time omitted
+files avoid a decoder open, and omitted groups avoid another group
+decode. All query paths use the captured lookup results.
+
+`prepare_files` relates the plan to the existing ordered listing
+admission. `Checked.run_equivalent` gives the same ordered projected rows
+and first terminal outcome as opening all reached files and running the
+unpruned shared query. Its file premise is checked empty EOF on the exact
+captured bytes. Its group premise is the validated mixed certificate,
+which allows retained failures. The native test uses the pinned mixed
+Parquet companion to cover both skip levels, a null partition, ordered
+nullable rows, a retained late group error, and a rejected file that
+retains an error when its EOF check fails.
+[Prepared mixed query](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/MixedQuery/Defs.lean) ·
+[Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/MixedQuery/Thms.lean)
+
 ## Fixtures and checks
 
 The existing PyArrow 26.0.1 V1 and V2 files provide two row groups each,

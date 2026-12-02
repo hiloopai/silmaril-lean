@@ -61,10 +61,9 @@ private theorem file_observation (file : Captured schema options limits maxCheck
   cases result : file.result with
   | error cause => simp [Captured.trace, result]
   | ok bound =>
-    by_cases skip : (file.eof && (decision bound.partition.cells == some false &&
-        predicate bound.partition.cells == some false)) = true
+    by_cases skip : canSkipWithEOF file.eof (decision bound.partition.cells) (predicate bound.partition.cells) = true
     · have flags := skip
-      simp only [Bool.and_eq_true, beq_iff_eq] at flags
+      simp only [canSkipWithEOF, Bool.and_eq_true, beq_iff_eq] at flags
       have certified : certify limits maxCheckGroups (.ok bound) = true :=
         (congrArg (certify limits maxCheckGroups) result).symm.trans (file.verified.trans flags.1)
       have eof := certify_eof bound certified
