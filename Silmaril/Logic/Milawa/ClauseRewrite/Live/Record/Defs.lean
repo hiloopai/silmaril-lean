@@ -9,11 +9,42 @@ namespace Silmaril.Milawa.ClauseRewrite.Live
 open Level8 (Trace TraceHeader LeafMethod CcStep)
 
 mutual
+  inductive EqTraceRecord where
+    | node (method : Level8.EqTrace.Method) (ends : Level8.EqTrace.Endpoints)
+        (children : EqTraceRecords)
+    deriving DecidableEq, Repr
+
+  inductive EqTraceRecords where
+    | nil
+    | cons (head : EqTraceRecord) (rest : EqTraceRecords)
+    deriving DecidableEq, Repr
+end
+
+mutual
+  def EqTraceRecord.ofTree : Level8.EqTrace.Tree → EqTraceRecord
+    | .node method ends children => .node method ends (EqTraceRecords.ofTrees children)
+
+  def EqTraceRecords.ofTrees : List Level8.EqTrace.Tree → EqTraceRecords
+    | [] => .nil
+    | head :: rest => .cons (EqTraceRecord.ofTree head) (EqTraceRecords.ofTrees rest)
+end
+
+mutual
+  def EqTraceRecord.toTree : EqTraceRecord → Level8.EqTrace.Tree
+    | .node method ends children => .node method ends children.toTrees
+
+  def EqTraceRecords.toTrees : EqTraceRecords → List Level8.EqTrace.Tree
+    | .nil => []
+    | .cons head rest => head.toTree :: rest.toTrees
+end
+
+mutual
   /-- Exact record fields for traces emitted by the live recurrence. -/
   inductive TraceRecord where
     | leaf (header : TraceHeader) (method : LeafMethod)
     | trans (header : TraceHeader) (first second : TraceRecord)
     | weakening (header : TraceHeader) (child : TraceRecord)
+    | assumptions (header : TraceHeader) (extras : EqTraceRecord)
     | ground (header : TraceHeader) (depth : Nat)
     | unconditionalRule (header : TraceHeader) (rule : Rule) (sigma : Substitution)
     | conditionalRule (header : TraceHeader) (rule : Rule) (sigma : Substitution) (children : TraceRecords)
@@ -33,6 +64,7 @@ mutual
       return .trans header (← TraceRecord.ofTrace first) (← TraceRecord.ofTrace second)
     | .weakening header child => do
       return .weakening header (← TraceRecord.ofTrace child)
+    | .assumptions header extras => some (.assumptions header (EqTraceRecord.ofTree extras))
     | .ground header depth => some (.ground header depth)
     | .unconditionalRule app => some (.unconditionalRule app.target app.rule app.sigma)
     | .conditionalRule app children => do
@@ -52,6 +84,7 @@ mutual
     | .leaf header method => .leaf header method
     | .trans header first second => .transitivity header first.toTrace second.toTrace
     | .weakening header child => .weakening header child.toTrace
+    | .assumptions header extras => .assumptions header extras.toTree
     | .ground header depth => .ground header depth
     | .unconditionalRule header rule sigma => .unconditionalRule ⟨header, rule, sigma⟩
     | .conditionalRule header rule sigma children => .conditionalRule ⟨header, rule, sigma⟩ children.toList
@@ -64,7 +97,7 @@ end
 
 inductive StepRecordEvidence where
   | rewrite (trace : TraceRecord)
-  | contradiction (method : Level8.EqTrace.Method) (ends : Level8.EqTrace.Endpoints)
+  | contradiction (trace : EqTraceRecord)
   deriving DecidableEq, Repr
 
 structure StepRecord where
@@ -76,12 +109,11 @@ structure StepRecord where
 def StepRecord.ofStep (step : CcStep) : Option StepRecord := do
   match step.evidence with
   | .rewrite trace => return ⟨step.term, step.box, .rewrite (← TraceRecord.ofTrace trace)⟩
-  | .contradiction (.node method ends []) => return ⟨step.term, step.box, .contradiction method ends⟩
-  | .contradiction (.node _ _ (_ :: _)) => none
+  | .contradiction trace => return ⟨step.term, step.box, .contradiction (EqTraceRecord.ofTree trace)⟩
 
 def StepRecord.toStep (step : StepRecord) : CcStep :=
   ⟨step.term, step.box, match step.evidence with
     | .rewrite trace => .rewrite trace.toTrace
-    | .contradiction method ends => .contradiction (.node method ends [])⟩
+    | .contradiction trace => .contradiction trace.toTree⟩
 
 end Silmaril.Milawa.ClauseRewrite.Live
