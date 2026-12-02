@@ -57,7 +57,7 @@ def variableNames : List Term → Option (List String)
 /-- The singleton outside-in IFF branch for an exact variable self-pattern.
 With zero backchain limit each non-ground hypothesis reaches the variable
 urewrite followed by FORCE branch. -/
-def forcedRuleStep (world : World) (theoryName : String) (term : Term) : Option SpecialPlan := do
+def selectForcedRule (world : World) (theoryName : String) (term : Term) : Option ForcedRule := do
   let .call name args := term | none
   let .node leading _ _ buckets := world.theory theoryName | none
   let [rule] ← buckets.lookup "OUTSIDE" | none
@@ -74,8 +74,11 @@ def forcedRuleStep (world : World) (theoryName : String) (term : Term) : Option 
       rule.restrictions.isEmpty && rule.criticalHyps.isEmpty &&
       rule.hyps.all (fun hyp => hyp.forceMode != .never) then
     -- PATMATCH visits actuals from left to right and conses each binding.
-    some (.forced ⟨rule, names.reverse.map fun n => (n, .var n), hypotheses⟩)
+    some ⟨rule, names.reverse.map fun n => (n, .var n), hypotheses⟩
   else none
+
+def forcedRuleStep (world : World) (theoryName : String) (term : Term) : Option SpecialPlan :=
+  .forced <$> selectForcedRule world theoryName term
 
 /-- Run ordinary variable/beta steps up to the first quoted T, keeping each
 source hypbox and the reverse step accumulator. -/

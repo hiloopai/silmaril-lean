@@ -89,6 +89,12 @@ private theorem sourceResidual_spec {ctx : Context} {worlds : List World} {input
           exact ⟨world, residual, children, List.all_eq_true.mpr wf, congrArg some rootClaim.symm, rfl, claim, recomputed⟩
         next => contradiction
 
+theorem sourceResidual_child {ctx : Context} {worlds : List World} {input : RuleAppeal}
+    {child : Appeal} (source : input.sourceResidual ctx worlds = some child) :
+    input.children = [child] ∧ clause input.result = some child.claim := by
+  obtain ⟨_, _, children, _, _, result, claim, _⟩ := sourceResidual_spec source
+  exact ⟨children, by rwa [claim]⟩
+
 theorem accepts_of_sourceGuard {ctx : Context} {worlds : List World} {input : RuleAppeal}
     (source : input.sourceGuard ctx worlds = true)
     (children : Appeal.checkForest ctx input.children = true)
