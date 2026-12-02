@@ -1628,9 +1628,10 @@ public def Dictionary.readMixedValueFileFooter (limits : Limits) (bytes : KBytes
     Except Error Dictionary.MixedValueFileFooter :=
   Dictionary.readMixedValueFileFooterWith limits 0 bytes
 
-private def readCompressedMixedValueFileFooter (limits : Limits) (nameCap : Option Nat) (bytes : KBytes) :
+private def readCompressedMixedValueFileFooter (limits : Limits) (nameCap : Option Nat) (extra : Nat)
+    (bytes : KBytes) :
     Except Error Dictionary.Lz4MixedValueFileFooter := do
-  let ((compressed, fields), dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+  let ((compressed, fields), dictionaries, records) ← dictionaryFileFooterWith limits extra bytes
     (fun schemaTable => do
       if let some cap := nameCap then
         let charge ← BodyCompression.schemaNameBytesAt limits bytes schemaTable
@@ -1642,13 +1643,18 @@ private def readCompressedMixedValueFileFooter (limits : Limits) (nameCap : Opti
 /-- Read a typed LZ4 file footer with the same feature policy as its opening Schema. -/
 public def Dictionary.readLz4MixedValueFileFooter (limits : Limits) (bytes : KBytes) :
     Except Error Dictionary.Lz4MixedValueFileFooter :=
-  readCompressedMixedValueFileFooter limits none bytes
+  readCompressedMixedValueFileFooter limits none 0 bytes
+
+/-- A normalized compressed footer with a bounded allowance for dictionary updates. -/
+public def Dictionary.readZstdMixedValueFileFooterWith (nameCap : Nat) (limits : Limits) (extra : Nat)
+    (bytes : KBytes) : Except Error Dictionary.Lz4MixedValueFileFooter :=
+  readCompressedMixedValueFileFooter limits (some nameCap) extra bytes
 
 /-- The same normalized compressed footer, with a name-byte cap checked
 before materializing the ZSTD profile's typed fields. -/
 public def Dictionary.readZstdMixedValueFileFooter (nameCap : Nat) (limits : Limits) (bytes : KBytes) :
     Except Error Dictionary.Lz4MixedValueFileFooter :=
-  readCompressedMixedValueFileFooter limits (some nameCap) bytes
+  Dictionary.readZstdMixedValueFileFooterWith nameCap limits 0 bytes
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/

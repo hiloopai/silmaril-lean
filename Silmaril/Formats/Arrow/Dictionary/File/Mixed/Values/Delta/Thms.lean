@@ -50,6 +50,13 @@ theorem Index.update_exact {limits : Limits} {input : KBytes} (index : Index lim
       UpdateWire (Values.Internal.declarations index.footer.fields) block event :=
   Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Delta.update_exact index selected
 
+theorem replay_typed {kinds : List (Int × Arrow.FieldType)} {events : List Update} {id : Int}
+    {values : TypedColumn} (found : (replay events).lookup id = some values)
+    (typed : ∀ update ∈ events, kinds.lookup update.id = some update.values.kind ∧
+      ∀ cell ∈ update.values.cells, CellHasType update.values.kind cell) :
+    kinds.lookup id = some values.kind ∧ ∀ cell ∈ values.cells, CellHasType values.kind cell :=
+  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Delta.replay_typed found typed
+
 /-- Every final dictionary retains its schema value type across all appends. -/
 theorem Index.final_typed {limits : Limits} {input : KBytes} (index : Index limits input)
     {id : Int} {values : TypedColumn} (found : index.dictionaries.lookup id = some values) :

@@ -100,12 +100,15 @@ def reserveRecords {parse : File.BatchParser} {frameLimits : File.Limits} {input
     let tail ← reserveRecords policy fields (ordinal + 1) next rest
     return ⟨⟨record, prepared⟩ :: tail.val, congrArg (record :: ·) tail.property⟩
 
+def readDictionary (profile : Profile α β ε) (ipc : Arrow.Limits) (input : KBytes)
+    (kind : Arrow.FieldType) (descriptor : FileBlock) (message : BatchMessage) (allowance : α) :
+    Except ε TypedColumn := do
+  let buffers ← profile.expand ipc input [baseField kind] descriptor message allowance
+  Stream.Mixed.Values.Compressed.Internal.decodeBase profile.bytes profile.typedError kind message.metadata.nodes buffers
+
 def readBase {frameLimits : File.Limits} {input : KBytes} {kinds : List (Int × Arrow.FieldType)}
-    (profile : Profile α β ε) (base : PlannedBase profile.parse α kinds frameLimits input) : Except ε TypedColumn := do
-  let message := base.original.block.message
-  let buffers ← profile.expand frameLimits.ipc input [baseField base.kind]
-    base.original.descriptor message base.allowance
-  Stream.Mixed.Values.Compressed.Internal.decodeBase profile.bytes profile.typedError base.kind message.metadata.nodes buffers
+    (profile : Profile α β ε) (base : PlannedBase profile.parse α kinds frameLimits input) : Except ε TypedColumn :=
+  readDictionary profile frameLimits.ipc input base.kind base.original.descriptor base.original.block.message base.allowance
 
 inductive BasesDecoded (profile : Profile α β ε) {kinds : List (Int × Arrow.FieldType)}
     {frameLimits : File.Limits} {input : KBytes} :
@@ -149,62 +152,114 @@ structure Index (profile : Profile α β ε) (limits : Values.Limits) (input : K
   recordOrder : records.map (·.original.descriptor) = footer.records
   rowBudget : (records.map (·.original.block.message.metadata.rowCount)).sum ≤ limits.file.totalRows
 
-/-- Check original footer extents and budgets, reserve bounded body expansion,
-then load the typed bases. Selected records use their own reserved body. -/
-def readIndex (profile : Profile α β ε) (policy : Reservation α ε γ ζ)
-    (limits : Values.Limits) (input : KBytes) : Except ζ (Index profile limits input) := do
+structure Opened (profile : Profile α β ε) (limits : Values.Limits) (input : KBytes) where
+  wireBound : input.len ≤ limits.file.wireBytes
+  span : FileReader.FooterSpan input
+  footer : Lz4MixedValueFileFooter
+  footerRead : profile.footer limits.file.ipc (input.slice span.start span.length) = .ok footer
+  layout : Many.Internal.LayoutFor (Internal.readSchema profile.schema footer.compressedBody) limits input span footer.fields
+    footer.dictionaries footer.records
+
+/-- Normalize and compare both schemas, and check original descriptor
+extents in physical order before any lifecycle or body checks. -/
+def openLayout (profile : Profile α β ε) (policy : Reservation α ε γ ζ)
+    (limits : Values.Limits) (input : KBytes) : Except ζ (Opened profile limits input) := do
   let ⟨span, wireBound⟩ ← (File.Internal.openFooter limits.file input).mapError (policy.fileError ∘ .file)
   match footerRead : profile.footer limits.file.ipc (input.slice span.start span.length) with
   | .error cause => throw (policy.fileError (.file (.footer cause)))
   | .ok footer =>
-    let dictionaries := dictionaryFields footer.fields
     let layout ← (Many.Internal.checkLayoutFor (Internal.readSchema profile.schema footer.compressedBody) limits
-      input span footer.fields dictionaries footer.dictionaries footer.records).mapError policy.fileError
-    let (frames, work) ← (Many.Internal.checkFrameHeadersUsing profile.parse limits input
-      footer.fields.length (rowWork footer.fields) dictionaries layout.work footer.dictionaries
-      footer.records).mapError policy.fileError
-    let budget := policy.initial work
-    let (plans, remaining) ← Internal.reserveBases policy (Values.Internal.declarations footer.fields)
-      0 budget frames.baseBlocks
-    let records ← Internal.reserveRecords policy (layoutFields footer.fields)
-      0 remaining frames.recordBlocks
-    let bases ← Internal.loadBases profile policy.bodyError 0 plans.val
-    let bindings ← (Stream.Mixed.Values.Internal.bindFields bases.val footer.fields).mapError fun
-      | .stream (.missingBase id) => policy.fileError (.missingBase id)
-      | _ => policy.fileError (.file (.schema (.malformed .batchLayout)))
-    return ⟨wireBound, span, footer, footerRead, layout, plans.val,
-      by
-        simpa only [List.map_map, Function.comp_def] using
-          (congrArg (List.map (·.descriptor)) plans.property).trans frames.baseOrder,
-      bases.val, bases.property, bindings, records.val,
-      by
-        simpa only [List.map_map, Function.comp_def] using
-          (congrArg (List.map (·.descriptor)) records.property).trans frames.recordOrder,
-      by
-        simpa only [← records.property, List.map_map, Function.comp_def] using frames.rowBudget⟩
+      input span footer.fields (dictionaryFields footer.fields) footer.dictionaries footer.records).mapError policy.fileError
+    return ⟨wireBound, span, footer, footerRead, layout⟩
 
-def Internal.decodeRecord {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes} (index : Index profile limits input)
-    (record : Internal.PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input) :
+/-- Check original footer extents and budgets, reserve bounded body expansion,
+then load the typed bases. Selected records use their own reserved body. -/
+def readIndex (profile : Profile α β ε) (policy : Reservation α ε γ ζ)
+    (limits : Values.Limits) (input : KBytes) : Except ζ (Index profile limits input) := do
+  let ⟨wireBound, span, footer, footerRead, layout⟩ ← openLayout profile policy limits input
+  let dictionaries := dictionaryFields footer.fields
+  let (frames, work) ← (Many.Internal.checkFrameHeadersUsing profile.parse limits input
+    footer.fields.length (rowWork footer.fields) dictionaries layout.work footer.dictionaries
+    footer.records).mapError policy.fileError
+  let budget := policy.initial work
+  let (plans, remaining) ← Internal.reserveBases policy (Values.Internal.declarations footer.fields)
+    0 budget frames.baseBlocks
+  let records ← Internal.reserveRecords policy (layoutFields footer.fields)
+    0 remaining frames.recordBlocks
+  let bases ← Internal.loadBases profile policy.bodyError 0 plans.val
+  let bindings ← (Stream.Mixed.Values.Internal.bindFields bases.val footer.fields).mapError fun
+    | .stream (.missingBase id) => policy.fileError (.missingBase id)
+    | _ => policy.fileError (.file (.schema (.malformed .batchLayout)))
+  return ⟨wireBound, span, footer, footerRead, layout, plans.val,
+    by
+      simpa only [List.map_map, Function.comp_def] using
+        (congrArg (List.map (·.descriptor)) plans.property).trans frames.baseOrder,
+    bases.val, bases.property, bindings, records.val,
+    by
+      simpa only [List.map_map, Function.comp_def] using
+        (congrArg (List.map (·.descriptor)) records.property).trans frames.recordOrder,
+    by
+      simpa only [← records.property, List.map_map, Function.comp_def] using frames.rowBudget⟩
+
+structure RecordIndex (profile : Profile α β ε) (limits : Values.Limits) (input : KBytes)
+    (footer : Lz4MixedValueFileFooter) (bases : Bases) where
+  source : input.wf = true
+  bindings : {bindings : List (Stream.Mixed.Values.Internal.Binding bases) //
+    bindings.map Stream.Mixed.Values.Internal.Binding.field = footer.fields}
+  records : List (Internal.PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input)
+  recordOrder : records.map (·.original.descriptor) = footer.records
+  rowBudget : (records.map (·.original.block.message.metadata.rowCount)).sum ≤ limits.file.totalRows
+
+def Index.recordIndex {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes}
+    (index : Index profile limits input) : RecordIndex profile limits input index.footer index.bases :=
+  ⟨index.span.source, index.bindings, index.records, index.recordOrder, index.rowBudget⟩
+
+section
+
+variable {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes}
+  {footer : Lz4MixedValueFileFooter} {bases : Bases}
+
+def Internal.decodeRecordUsing (index : RecordIndex profile limits input footer bases)
+    (record : Internal.PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input) :
     Except ε Batch := do
   let descriptor := record.original.descriptor
   let message := record.original.block.message
   let allowance ← record.allowance
-  let logical ← profile.expand (narrow limits index.footer.fields.length).ipc input
-    (layoutFields index.footer.fields) descriptor message allowance
+  let logical ← profile.expand (narrow limits footer.fields.length).ipc input
+    (layoutFields footer.fields) descriptor message allowance
   (Stream.Mixed.Values.Internal.readColumnsUsing profile.bytes 0 index.bindings.val message.metadata.nodes logical)
     |>.mapError profile.typedError
 
-def Index.readRecord {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes} (index : Index profile limits input)
-    (record : Internal.PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input) : Except (BatchError ε) Batch :=
-  (Internal.decodeRecord index record).mapError (BatchError.mk record.original.descriptor.offset)
+def RecordIndex.readRecord (index : RecordIndex profile limits input footer bases)
+    (record : Internal.PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input) :
+    Except (BatchError ε) Batch :=
+  (Internal.decodeRecordUsing index record).mapError (BatchError.mk record.original.descriptor.offset)
 
-def Index.readBatchAt {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes} (index : Index profile limits input) (ordinal : Nat) :
+def RecordIndex.readBatchAt (index : RecordIndex profile limits input footer bases) (ordinal : Nat) :
     Except (BatchError ε) (Option Batch) :=
   index.records[ordinal]?.mapM index.readRecord
 
-def Index.observe {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes} (index : Index profile limits input) : Observation ε :=
+def RecordIndex.observe (index : RecordIndex profile limits input footer bases) : Observation ε :=
   let (batches, failure) := File.Internal.observePrefix index.readRecord index.records
   ⟨batches, failure⟩
+
+def Internal.decodeRecord (index : Index profile limits input)
+    (record : Internal.PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input) :
+    Except ε Batch :=
+  Internal.decodeRecordUsing index.recordIndex record
+
+def Index.readRecord (index : Index profile limits input)
+    (record : Internal.PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input) :
+    Except (BatchError ε) Batch :=
+  index.recordIndex.readRecord record
+
+def Index.readBatchAt (index : Index profile limits input) (ordinal : Nat) : Except (BatchError ε) (Option Batch) :=
+  index.recordIndex.readBatchAt ordinal
+
+def Index.observe (index : Index profile limits input) : Observation ε :=
+  index.recordIndex.observe
+
+end
 
 abbrev BodyRelation (α β : Type) :=
   KBytes → List Arrow.Field → FileBlock → BatchMessage → α → List β → Prop
@@ -228,14 +283,21 @@ structure BaseWire (profile : Profile α β ε) (wire : BodyRelation α β) {fra
       base.allowance logical ∧
     Stream.Mixed.Values.Compressed.BaseColumnWire profile.bytes base.kind base.original.block.message.metadata.nodes logical values.cells
 
+def RecordIndex.Wire {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes}
+    {footer : Lz4MixedValueFileFooter} {bases : Bases} (wire : BodyRelation α β)
+    (_index : RecordIndex profile limits input footer bases)
+    (record : Internal.PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input)
+    (batch : Batch) : Prop :=
+  ∃ allowance logical,
+    record.allowance = .ok allowance ∧
+    wire input (layoutFields footer.fields)
+      record.original.descriptor record.original.block.message allowance logical ∧
+    Stream.Mixed.Values.ColumnsWireUsing bases profile.bytes footer.fields
+      record.original.block.message.metadata.nodes logical batch
+
 structure RecordWire {profile : Profile α β ε} {limits : Values.Limits} {input : KBytes}
     (wire : BodyRelation α β) (index : Index profile limits input)
     (record : Internal.PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input) (batch : Batch) : Prop where
-  body : ∃ allowance logical,
-    record.allowance = .ok allowance ∧
-    wire input (layoutFields index.footer.fields)
-      record.original.descriptor record.original.block.message allowance logical ∧
-    Stream.Mixed.Values.ColumnsWireUsing index.bases profile.bytes index.footer.fields
-      record.original.block.message.metadata.nodes logical batch
+  body : RecordIndex.Wire wire index.recordIndex record batch
 
 end Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed

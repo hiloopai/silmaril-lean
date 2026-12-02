@@ -31,7 +31,7 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-theorem schema_exact {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} (index : Index profile limits input) :
+theorem schema_exactUsing {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} (index : Opened profile limits input) :
     ∃ size, Arrow.readEnvelope limits.file.ipc input 8 = .ok (.metadata size) ∧
       (input.slice 16 size).toList = (input.toList.drop 16).take size ∧
       profile.schema limits.file.ipc (input.slice 16 size) =
@@ -60,16 +60,26 @@ theorem schema_exact {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input
         · simp [opened, readSchema, parsed, Except.mapError, Bind.bind, Except.bind, truncated, featureEq,
             throw, throwThe, MonadExceptOf.throw] at checked
 
+theorem dictionary_wire {input : KBytes} {ipc : Arrow.Limits} {kind : Arrow.FieldType}
+    {descriptor : Arrow.FileBlock} {message : Arrow.Dictionary.BatchMessage} {allowance : α}
+    {values : TypedColumn} (sound : ExpandSound profile bodyWire) (source : input.wf = true)
+    (read : readDictionary profile ipc input kind descriptor message allowance = .ok values) :
+    values.kind = kind ∧ ∃ logical,
+      bodyWire input [Arrow.Dictionary.Stream.Mixed.Values.baseField kind] descriptor message allowance logical ∧
+      Arrow.Dictionary.Stream.Mixed.Values.Compressed.BaseColumnWire profile.bytes kind message.metadata.nodes
+        logical values.cells := by
+  unfold readDictionary at read
+  obtain ⟨logical, expanded, typed⟩ := bind_ok read
+  have ⟨kind, body⟩ := Arrow.Dictionary.Stream.Mixed.Values.Compressed.decode_base_wire typed
+  exact ⟨kind, logical, sound source expanded, body⟩
+
 private theorem read_base_wire {frameLimits : Arrow.Dictionary.File.Limits}
     {input : KBytes} {kinds : List (Int × Arrow.FieldType)}
     {base : PlannedBase profile.parse α kinds frameLimits input} {values : TypedColumn}
     (sound : ExpandSound profile bodyWire) (source : input.wf = true)
     (read : readBase profile base = .ok values) : BaseWire profile bodyWire base values := by
-  unfold readBase at read
-  dsimp only at read
-  obtain ⟨logical, expanded, typed⟩ := bind_ok read
-  have ⟨kind, body⟩ := Arrow.Dictionary.Stream.Mixed.Values.Compressed.decode_base_wire typed
-  exact ⟨kind, logical, sound source expanded, body⟩
+  obtain ⟨kind, body⟩ := dictionary_wire sound source read
+  exact ⟨kind, body⟩
 
 private theorem decoded_lookup {frameLimits : Arrow.Dictionary.File.Limits}
     {input : KBytes} {kinds : List (Int × Arrow.FieldType)}
@@ -105,34 +115,37 @@ theorem base_exact {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input :
   · rw [← exactId, wire.kind]
     exact base.declared
 
-private theorem descriptor_at {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} (index : Index profile limits input)
-    {n : Nat} {record : PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input}
-    (selected : index.records[n]? = some record) : index.footer.records[n]? = some record.original.descriptor := by
+private theorem descriptor_at {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
+    {n : Nat} {record : PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input}
+    (selected : index.records[n]? = some record) : footer.records[n]? = some record.original.descriptor := by
   rw [← index.recordOrder, List.getElem?_map, selected]
   rfl
 
 private theorem read_record_wire {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
-    (sound : ExpandSound profile bodyWire) (index : Index profile limits input)
-    {record : PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input} {batch : Batch}
-    (read : index.readRecord record = .ok batch) : RecordWire bodyWire index record batch := by
-  unfold Index.readRecord at read
+    (sound : ExpandSound profile bodyWire) {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
+    {record : PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input} {batch : Batch}
+    (read : index.readRecord record = .ok batch) : RecordIndex.Wire bodyWire index record batch := by
+  unfold RecordIndex.readRecord at read
   have read := mapError_ok read
-  unfold decodeRecord at read
+  unfold decodeRecordUsing at read
   dsimp only at read
   obtain ⟨allowance, admitted, read⟩ := bind_ok read
   obtain ⟨logical, expanded, typed⟩ := bind_ok read
   have columns := Arrow.Dictionary.Stream.Mixed.Values.Internal.columns_using_wire (mapError_ok typed)
   rw [index.bindings.property] at columns
   exact ⟨allowance, logical, admitted,
-    sound index.span.source expanded,
+    sound index.source expanded,
     columns⟩
 
-theorem readBatchAt_exact {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
-    (sound : ExpandSound profile bodyWire) (index : Index profile limits input)
+theorem readBatchAt_exactUsing {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
+    (sound : ExpandSound profile bodyWire) {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
     {n : Nat} {batch : Batch} (read : index.readBatchAt n = .ok (some batch)) :
-    ∃ record, index.records[n]? = some record ∧ index.footer.records[n]? = some record.original.descriptor ∧
-      RecordWire bodyWire index record batch := by
-  unfold Index.readBatchAt at read
+    ∃ record, index.records[n]? = some record ∧ footer.records[n]? = some record.original.descriptor ∧
+      RecordIndex.Wire bodyWire index record batch := by
+  unfold RecordIndex.readBatchAt at read
   cases selected : index.records[n]? with
   | none => simp [selected, Option.mapM, Pure.pure, Except.pure] at read
   | some record =>
@@ -144,21 +157,22 @@ theorem readBatchAt_exact {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {
       subst value
       exact ⟨record, rfl, descriptor_at index selected, read_record_wire sound index decoded⟩
 
-theorem readBatchAt_field {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
+theorem readBatchAt_fieldUsing {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
     (sound : ExpandSound profile bodyWire) (layout_sound : NodeCountSound bodyWire)
-    (index : Index profile limits input)
+    {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
     {n position : Nat} {batch : Batch} {field : MixedValueField} {column : ObservedColumn}
     (read : index.readBatchAt n = .ok (some batch))
-    (fieldAt : index.footer.fields[position]? = some field) (columnAt : batch[position]? = some column) :
-    ∃ (record : PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input)
+    (fieldAt : footer.fields[position]? = some field) (columnAt : batch[position]? = some column) :
+    ∃ (record : PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input)
       (allowance : α) (logical : List β) (node : FieldNode),
-      index.footer.records[n]? = some record.original.descriptor ∧
-      bodyWire input (layoutFields index.footer.fields) record.original.descriptor record.original.block.message
+      footer.records[n]? = some record.original.descriptor ∧
+      bodyWire input (layoutFields footer.fields) record.original.descriptor record.original.block.message
         allowance logical ∧ record.original.block.message.metadata.nodes[position]? = some node ∧
-      ColumnWireUsing index.bases profile.bytes field node
-        ((logical.drop (bufferIndex index.footer.fields position)).take (arity field)) column := by
-  obtain ⟨record, _, atFooter, checked⟩ := readBatchAt_exact sound index read
-  obtain ⟨allowance, logical, _, wire, columns⟩ := checked.body
+      ColumnWireUsing bases profile.bytes field node
+        ((logical.drop (bufferIndex footer.fields position)).take (arity field)) column := by
+  obtain ⟨record, _, atFooter, checked⟩ := readBatchAt_exactUsing sound index read
+  obtain ⟨allowance, logical, _, wire, columns⟩ := checked
   have nodeCount := layout_sound wire
   have fieldBound := List.getElem?_eq_some_iff.mp fieldAt |>.1
   have bound : position < record.original.block.message.metadata.nodes.length := by
@@ -167,26 +181,27 @@ theorem readBatchAt_field {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {
   have nodeAt := List.getElem?_eq_getElem bound
   exact ⟨record, allowance, logical, _, atFooter, wire, nodeAt, columns.field_at fieldAt nodeAt columnAt⟩
 
-theorem readBatchAt_slot {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
+theorem readBatchAt_slotUsing {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes}
     (sound : ExpandSound profile bodyWire) (layout_sound : NodeCountSound bodyWire)
-    (index : Index profile limits input)
+    {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
     {n position row : Nat} {batch : Batch} {field : Arrow.Dictionary.Field} {kind : Arrow.FieldType}
     {indexType : DictionaryIndexType} {indices : Indices} {values : TypedColumn} {slot : Option Int}
     (read : index.readBatchAt n = .ok (some batch))
-    (fieldAt : index.footer.fields[position]? = some (.dictionary field kind indexType))
+    (fieldAt : footer.fields[position]? = some (.dictionary field kind indexType))
     (columnAt : batch[position]? = some (.dictionary indices values)) (selected : indices[row]? = some slot) :
-    ∃ (record : PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input)
+    ∃ (record : PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input)
       (allowance : α) (logical : List β) (bitmap data : β)
       (cells : Column) (output : Option Value),
-      index.footer.records[n]? = some record.original.descriptor ∧
-      bodyWire input (layoutFields index.footer.fields) record.original.descriptor record.original.block.message
+      footer.records[n]? = some record.original.descriptor ∧
+      bodyWire input (layoutFields footer.fields) record.original.descriptor record.original.block.message
         allowance logical ∧
-      (logical.drop (bufferIndex index.footer.fields position)).take 2 = [bitmap, data] ∧
-      index.bases.lookup field.id = some ⟨kind, cells⟩ ∧
+      (logical.drop (bufferIndex footer.fields position)).take 2 = [bitmap, data] ∧
+      bases.lookup field.id = some ⟨kind, cells⟩ ∧
       IndexCellWireWith indexType.signed indexType.width (profile.bytes bitmap) (profile.bytes data) row slot ∧
       values.cells[row]? = some output ∧ referenceCell cells slot = some output := by
   obtain ⟨record, allowance, logical, _, descriptor, body, _, column⟩ :=
-    readBatchAt_field sound layout_sound index read fieldAt columnAt
+    readBatchAt_fieldUsing sound layout_sound index read fieldAt columnAt
   obtain ⟨bitmap, data, cells, output, layout, lookup, indexWire, valueAt, expansion⟩ :=
     Arrow.Dictionary.Stream.Mixed.Values.Compressed.dictionary_slot column selected
   exact ⟨record, allowance, logical, bitmap, data, cells, output, descriptor, body, layout, lookup,
@@ -201,7 +216,8 @@ theorem dictionary_cells_typed {limits : Arrow.Dictionary.File.Mixed.Values.Limi
     (fieldAt : index.footer.fields[position]? = some (.dictionary field kind indexType))
     (columnAt : batch[position]? = some (.dictionary indices values))
     {cell : Option Value} (member : cell ∈ values.cells) : CellHasType kind cell := by
-  obtain ⟨_, _, _, _, _, _, _, column⟩ := readBatchAt_field sound layout_sound index read fieldAt columnAt
+  obtain ⟨_, _, _, _, _, _, _, column⟩ :=
+    readBatchAt_fieldUsing sound layout_sound index.recordIndex read fieldAt columnAt
   obtain ⟨_, _, cells, _, lookup, _, _, expanded⟩ := column
   obtain ⟨_, base, _, _, _, _, original⟩ := base_exact sound index lookup
   obtain ⟨logical, _, _, _, _, layout, cellsWire⟩ := original.body
@@ -212,26 +228,28 @@ theorem dictionary_cells_typed {limits : Arrow.Dictionary.File.Mixed.Values.Limi
   have kindEq : kind = base.kind := original.kind
   exact kindEq.symm ▸ typed
 
-private theorem record_failure_offset {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} (index : Index profile limits input)
-    {record : PlannedRecord profile.parse α ε (narrow limits index.footer.fields.length) input} {err : BatchError ε}
+private theorem record_failure_offset {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
+    {record : PlannedRecord profile.parse α ε (narrow limits footer.fields.length) input} {err : BatchError ε}
     (read : index.readRecord record = .error err) : err.offset = record.original.descriptor.offset := by
-  unfold Index.readRecord at read
-  cases decoded : decodeRecord index record with
+  unfold RecordIndex.readRecord at read
+  cases decoded : decodeRecordUsing index record with
   | error cause =>
     simp only [decoded, Except.mapError, Except.error.injEq] at read
     subst err
     rfl
   | ok result => simp [decoded, Except.mapError] at read
 
-theorem observe_failure {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} (index : Index profile limits input)
+theorem observe_failureUsing {limits : Arrow.Dictionary.File.Mixed.Values.Limits} {input : KBytes} {footer : Arrow.Dictionary.Lz4MixedValueFileFooter} {bases : Bases}
+    (index : RecordIndex profile limits input footer bases)
     {err : BatchError ε} (failed : index.observe.failure = some err) :
     let n := index.observe.batches.length
     index.readBatchAt n = .error err ∧
-      ∃ descriptor, index.footer.records[n]? = some descriptor ∧ err.offset = descriptor.offset := by
+      ∃ descriptor, footer.records[n]? = some descriptor ∧ err.offset = descriptor.offset := by
   have indexed : index.readBatchAt index.observe.batches.length = .error err :=
     (Arrow.Dictionary.File.Internal.observePrefix_indexed index.readRecord index.records).2.2 err failed
   refine ⟨indexed, ?_⟩
-  unfold Index.readBatchAt at indexed
+  unfold RecordIndex.readBatchAt at indexed
   cases selected : index.records[index.observe.batches.length]? with
   | none => simp [selected, Option.mapM, Pure.pure, Except.pure] at indexed
   | some record =>
