@@ -44,7 +44,7 @@ The open calls in that suffix are `!FAULT/2`, `!LAST-CLOCK-EVENT/2`,
 `RFLAGSBITS->INTF$INLINE/1`, and `WRITE-TTY/2`, all in package
 `X86ISA`. All seven step bindings remain external, and the step,
 run, and halted theorems retain their all-object domains.
-[Translated bodies][source] · [Exact seven-binding inventory](acl2-x86-peripheral-counter.md)
+[Translated bodies][source] · [Subsequent clock proof](acl2-x86-peripheral-clock.md) · [Exact seven-binding inventory](acl2-x86-peripheral-counter.md)
 
 ## Reproduce
 

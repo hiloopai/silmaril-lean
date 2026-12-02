@@ -3,7 +3,10 @@
 
 (load (merge-pathnames "logical-schema.lisp" *load-truename*))
 
-(defun c3-peripheral-logical-term (body world)
+(defun c3-peripheral-logical-term
+    (body world &optional
+     (aliases '((x86isa::app-view . x86isa::app-view$a) (x86isa::!memi . x86isa::!memi$a)))
+     (inline '(x86isa::wm-low-32$inline)))
   ;; Redirect the public stobj wrappers to their exported logical targets
   ;; and inline the one nested physical-write body in its own lexical scope.
   (cond ((atom body) body)
@@ -12,15 +15,16 @@
          (let* ((op (car body))
                 (logical-op
                   (cond ((consp op)
-                         (list 'lambda (second op) (c3-peripheral-logical-term (third op) world)))
-                        ((eq op 'x86isa::wm-low-32$inline)
+                         (list 'lambda (second op)
+                               (c3-peripheral-logical-term (third op) world aliases inline)))
+                        ((member op inline)
                          (list 'lambda (formals op world)
-                               (c3-peripheral-logical-term (c3-schema-body op world) world)))
-                        ((eq op 'x86isa::app-view) 'x86isa::app-view$a)
-                        ((eq op 'x86isa::!memi) 'x86isa::!memi$a)
+                               (c3-peripheral-logical-term (c3-schema-body op world) world aliases inline)))
+                        ((assoc op aliases) (cdr (assoc op aliases)))
                         (t op))))
            (cons logical-op
-                 (loop for arg in (cdr body) collect (c3-peripheral-logical-term arg world)))))))
+                 (loop for arg in (cdr body)
+                       collect (c3-peripheral-logical-term arg world aliases inline)))))))
 
 (defun c3-peripheral-eval-body (name args world)
   (multiple-value-bind (errorp result)

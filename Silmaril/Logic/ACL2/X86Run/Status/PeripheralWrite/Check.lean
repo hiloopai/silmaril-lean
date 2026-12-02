@@ -13,7 +13,7 @@ open Standard Translated
 def selectedFix (key value : Object) : Object :=
   if key = memKey then fixByte value else Timestamp.selectedFix key value
 
-def operations : List (Name × AppView.Operation) :=
+def operationsWithFix (fix : Object → Object → Object) : List (Name × AppView.Operation) :=
   [(Source.write64Name, ⟨3, fun args => write64 (args 0) (args 1) (args 2)⟩),
    (Source.write32Name, ⟨3, fun args => write32 (args 0) (args 1) (args 2)⟩),
    (Source.byteName, ⟨3, fun args => byte (args 0) (args 1) (args 2)⟩),
@@ -21,7 +21,9 @@ def operations : List (Name × AppView.Operation) :=
    (Source.selectName, ⟨3, fun args => (args 0).partSelectWidthLow (args 1) (args 2)⟩),
    AppView.unary Source.ifixName Object.ifix,
    AppView.binary ⟨"ACL2", "LOGTAIL$INLINE"⟩ Object.logtail] ++
-    Timestamp.counterOperations ++ InhibitWriter.operations selectedFix
+    Timestamp.counterOperations ++ InhibitWriter.operations fix
+
+def operations : List (Name × AppView.Operation) := operationsWithFix selectedFix
 
 def eval (scope : List Name) (body : Raw)
     (h : (lower (AppView.signatureOf operations) scope body).isSome = true)

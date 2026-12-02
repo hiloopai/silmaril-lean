@@ -99,6 +99,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Timestamp.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralWrite.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralClock.Tests
 CHECK_TARGETS += +Silmaril.Languages.DateTime.Tests
 
 CHECK_TARGETS += PeggyInstitutionTests PeggySortMapTests

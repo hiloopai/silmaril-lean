@@ -16,6 +16,7 @@ import check_add_ip as add_ip
 import check_opcode_modrm as opcode_modrm
 import check_peripheral_counter as peripheral_counter
 import check_peripheral_write as peripheral_write
+import check_peripheral_clock as peripheral_clock
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -186,6 +187,16 @@ def test_peripheral_write():
     ], "peripheral write", "physical write fixture digest")
 
 
+def test_peripheral_clock():
+    check_source_mutations(peripheral_clock, [
+        ("physical provenance", ("physical_sha256",), "0" * 64, "pinned physical-write phase"),
+        ("elapsed threshold", ("projections", 0, 0, 2, 1, 1, 1, 1, 1), 99999, "clock and prefix projections"),
+        ("interrupt record", ("projections", 0, 0, 2, 1, 2, 0, 2, 1, 1, 1, 1), 33, "clock and prefix projections"),
+        ("flags fix width", ("definitions", 11, 1, 1, 1), 64, "RFLAGSBITS-FIX$INLINE"),
+        ("clock count fix", ("fix_cases", 0, 2, 0, 2), "IFIX", "LAST-CLOCK-EVENT selected fix"),
+    ], "peripheral clock", "clock fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
@@ -197,3 +208,4 @@ if __name__ == "__main__":
     test_opcode_modrm()
     test_peripheral_counter()
     test_peripheral_write()
+    test_peripheral_clock()
