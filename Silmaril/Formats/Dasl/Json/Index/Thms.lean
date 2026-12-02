@@ -66,6 +66,13 @@ theorem join_card {left right : Map α} {lo hi pivot nextHi : String}
     (left.join right pivot).keys.card = left.keys.card + right.keys.card :=
   Proofs.Formats.Dasl.Json.Index.join_card lb rb ordered
 
+/-- Combine checked cardinalities without evaluating either finite domain. -/
+theorem join_count {left right : Map α} {lo hi pivot nextHi : String} {leftCount rightCount : Nat}
+    (lb : left.Between lo hi) (rb : right.Between pivot nextHi) (ordered : hi < pivot)
+    (lc : left.keys.card = leftCount) (rc : right.keys.card = rightCount) :
+    (left.join right pivot).keys.card = leftCount + rightCount := by
+  rw [join_card lb rb ordered, lc, rc]
+
 end Map
 
 namespace Object

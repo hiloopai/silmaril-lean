@@ -248,6 +248,7 @@ private partial def balancedParts (parts : Array Part) (sep : Expr) (members : B
   joinParts left right sep members
 
 private structure KeyRoute where
+  size : Nat
   data : Expr
   lo : Expr
   hi : Expr
@@ -260,6 +261,10 @@ private def routeTy (item : Expr) := mkApp (mkConst ``Index.Map) item
 private def routeKeys (item data : Expr) := mkApp2 (mkConst ``Index.Map.keys) item data
 private def routeCount (item data : Expr) :=
   mkApp2 (mkConst ``Finset.card [0]) tyString (routeKeys item data)
+
+private def routeValid (item data : Expr) := mkApp2 (mkConst ``Index.Map.Valid) item data
+private def routeBetween (item data lo hi : Expr) := mkApp4 (mkConst ``Index.Map.Between) item data lo hi
+private def routeAgrees (item data predicate : Expr) := mkApp3 (mkConst ``Index.Map.All) item data predicate
 
 private def sourceKey (members : Part) (i : Expr) : Expr :=
   let pair := mkApp4 (mkConst ``Sequence.get) tyMembers (lit members.size) members.seq i
@@ -292,29 +297,31 @@ private def routeSingle (members : Part) (predicate : Expr) (key : String) (pos 
     (mkApp2 (mkConst ``Nat.decLt) (lit pos) (lit members.size)) (refl tyBool truth)
   let i := mkApp3 (mkConst ``Fin.mk) (lit members.size) (lit pos) h
   let data ← shareDef (routeTy item) (mkApp3 (mkConst ``Index.Map.single) item k i)
-  let valid ← shareInferredProof (mkApp3 (mkConst ``Index.Map.single_valid) item k i)
-  let between ← shareInferredProof (mkApp3 (mkConst ``Index.Map.single_between) item k i)
+  let valid ← shareProof (routeValid item data) (mkApp3 (mkConst ``Index.Map.single_valid) item k i)
+  let between ← shareProof (routeBetween item data k k) (mkApp3 (mkConst ``Index.Map.single_between) item k i)
   let count ← checkEq tyNat (routeCount item data) (lit 1)
   let agreement := refl tyString k
-  let agrees ← shareInferredProof (mkApp5 (mkConst ``Index.Map.single_all) item k i predicate agreement)
-  return ⟨data, k, k, valid, between, count, agrees⟩
+  let agrees ← shareProof (routeAgrees item data predicate)
+    (mkApp5 (mkConst ``Index.Map.single_all) item k i predicate agreement)
+  return ⟨1, data, k, k, valid, between, count, agrees⟩
 
 private def routeJoin (item predicate : Expr) (left right : KeyRoute) : EmitM KeyRoute := do
+  let size := left.size + right.size
   let data ← shareDef (routeTy item) (mkApp4 (mkConst ``Index.Map.join) item left.data right.data right.lo)
   let boundary := #[item, left.data, right.data, left.lo, left.hi, right.lo, right.hi]
   let ordered ← shareInferredProof (← decideOrder ``keyLT left.hi right.lo)
-  let valid ← shareInferredProof (mkAppN (mkConst ``Index.Map.join_valid) (boundary ++
+  let valid ← shareProof (routeValid item data) (mkAppN (mkConst ``Index.Map.join_valid) (boundary ++
     #[left.valid, right.valid, left.between, right.between, ordered]))
   let start ← shareInferredProof (← decideOrder ``keyLE left.lo right.lo)
   let stop ← shareInferredProof (← decideOrder ``keyLE left.hi right.hi)
-  let between ← shareInferredProof (mkAppN (mkConst ``Index.Map.join_between) (boundary ++
-    #[left.between, right.between, start, stop]))
-  let counted := mkAppN (mkConst ``Index.Map.join_card) (boundary ++ #[left.between, right.between, ordered])
-  let sum ← mkAppM ``congrArg₂ #[mkConst ``Nat.add, left.count, right.count]
-  let count ← shareInferredProof (← mkEqTrans counted sum)
-  let agrees ← shareInferredProof (mkAppN (mkConst ``Index.Map.join_all) #[item, predicate, left.data,
-    right.data, right.lo, left.agrees, right.agrees])
-  return ⟨data, left.lo, right.hi, valid, between, count, agrees⟩
+  let between ← shareProof (routeBetween item data left.lo right.hi)
+    (mkAppN (mkConst ``Index.Map.join_between) (boundary ++ #[left.between, right.between, start, stop]))
+  let counted := mkAppN (mkConst ``Index.Map.join_count) (boundary ++ #[lit left.size, lit right.size,
+    left.between, right.between, ordered, left.count, right.count])
+  let count ← shareProof (eq tyNat (routeCount item data) (lit size)) counted
+  let agrees ← shareProof (routeAgrees item data predicate) (mkAppN (mkConst ``Index.Map.join_all)
+    #[item, predicate, left.data, right.data, right.lo, left.agrees, right.agrees])
+  return ⟨size, data, left.lo, right.hi, valid, between, count, agrees⟩
 
 private partial def balancedRoute (members : Part) (predicate : Expr) (keys : Array (String × Nat))
     (start stop : Nat) : EmitM KeyRoute := do
@@ -388,21 +395,27 @@ private def resolve (atNode : Nat) : JsonPath → EmitM (Option Node)
     let some child := nextNode (← getNode atNode) step | return none
     resolve child rest
 
+private def routeEdge (root : Expr) (step : JsonStep) (decoded select law rhs : Expr) : EmitM Expr := do
+  let checked ← checkEq (optionOf tyValue) select rhs
+  return mkAppN (mkConst ``step_via) #[root, decoded, stepExpr step, select, rhs,
+    refl tyValue decoded, law, checked]
+
 private def edge (node : Node) (step : JsonStep) (rhs : Expr) : EmitM Expr := do
+  let proof ← match node.route, step with
+    | .object index _, .key key =>
+      let key := mkStrLit key
+      let decoded ← mkAppM ``Object.value #[index]
+      let select ← mkAppM ``Object.find? #[index, key]
+      let law ← mkAppM ``Object.value_key #[index, key]
+      routeEdge node.value step decoded select law rhs
+    | .array part _, .index index =>
+      let i := lit index
+      let select := mkApp4 (mkConst ``Sequence.get?) tyValue (lit part.size) part.seq i
+      let law := mkApp3 (mkConst ``Sequence.value_index) (lit part.size) part.seq i
+      routeEdge node.value step (seqValue part) select law rhs
+    | _, _ => pure (refl (optionOf tyValue) rhs)
   let statement := eq (optionOf tyValue) (mkApp2 (mkConst ``step?) node.value (stepExpr step)) rhs
-  match node.route, step with
-  | .object index _, .key key =>
-    let key := mkStrLit key
-    let select ← mkAppM ``Object.find? #[index, key]
-    let reduced ← checkEq (optionOf tyValue) select rhs
-    shareProof statement (← mkEqTrans (← mkAppM ``Object.value_key #[index, key]) reduced)
-  | .array part _, .index index =>
-    let i := lit index
-    let select := mkApp4 (mkConst ``Sequence.get?) tyValue (lit part.size) part.seq i
-    let reduced ← checkEq (optionOf tyValue) select rhs
-    let law := mkApp3 (mkConst ``Sequence.value_index) (lit part.size) part.seq i
-    shareProof statement (← mkEqTrans law reduced)
-  | _, _ => shareProof statement (refl (optionOf tyValue) rhs)
+  shareProof statement proof
 
 private def provePath (atNode : Nat) (rhs : Expr) : JsonPath → EmitM Expr
   | [] => do
@@ -435,8 +448,12 @@ private def publishPath (rootId : Nat) (request : Request) : EmitM PublishedPath
           | .scalar literal => addDef (name ++ `value) tyValue literal true
           | _ => addDef (name ++ `value) tyValue node.value
         pure (someOf tyValue exposed)
-  let proof ← provePath rootId rhs request.path
-  let lhs := mkApp2 (mkConst ``lookup) root (pathExpr request.path)
+  let path := pathExpr request.path
+  let proof ← if request.path.isEmpty then pure (mkApp (mkConst ``lookup_nil) root) else do
+    let proof ← provePath rootId rhs request.path
+    let decoded := (← getNode rootId).value
+    pure <| mkAppN (mkConst ``lookup_via) #[root, decoded, path, rhs, refl tyValue decoded, proof]
+  let lhs := mkApp2 (mkConst ``lookup) root path
   let _ ← addProof name (eq (optionOf tyValue) lhs rhs) proof
   return ⟨request, rhs, name⟩
 
