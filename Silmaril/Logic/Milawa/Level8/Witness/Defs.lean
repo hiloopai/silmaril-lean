@@ -82,6 +82,7 @@ def Trace.compile (forced : List Appeal) : Trace → Option Appeal
     let premise ← child.compile forced
     return notWitness h child.header premise
   | .negativeIf h arg => some (negativeIfWitness h arg)
+  | .assumptions h extras => (assumptionsRecipe h extras).map EqTrace.Recipe.appeal
 
 private def obviousWitness (term : Term) : Appeal :=
   match term with

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.Inference.Defs
+public import Silmaril.Logic.Milawa.Level8.EqTrace.Assumptions
 
 public section
 
@@ -218,5 +219,6 @@ def Trace.contextFacts (ctx : Context) : Trace → Prop
     branch.facts ctx h.iffp ∧ condition.contextFacts ctx ∧ selected.contextFacts ctx
   | .not h child _ => NotFacts ctx h.iffp child.header.rhs ∧ child.contextFacts ctx
   | .negativeIf h _ => NegativeIfFacts ctx h.iffp
+  | .assumptions h extras => AssumptionsFacts ctx h extras
 
 end Silmaril.Milawa.Level8

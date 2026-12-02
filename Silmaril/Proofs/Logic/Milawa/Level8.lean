@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level8.Witness.Defs
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
+public import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
@@ -146,6 +147,16 @@ private theorem force_found {ctx : Context} {goal : Formula} {forced : List Leve
       obtain ⟨proof, found, accepted⟩ := ih (fun p mem => checked p (by simp [mem])) later
       exact ⟨proof, by simp [here, found], accepted⟩
 
+theorem assumptions_recipe_of_guard {ctx : Context} {h : TraceHeader} {extras : EqTrace.Tree}
+    (guard : (Trace.assumptions h extras).guard ctx = true) :
+    ∃ recipe, assumptionsRecipe h extras = some recipe := by
+  simp only [Trace.guard, Bool.and_eq_true, beq_iff_eq] at guard
+  obtain ⟨⟨_, reversed⟩, source⟩ := guard
+  obtain ⟨recipe, prepared⟩ := EqTrace.prepare_of_guard source
+  have compiled : EqTrace.compileTree h.box extras = some recipe := by
+    simpa [EqTrace.prepare, source] using prepared
+  simp [assumptionsRecipe, reversed, compiled] <;> exact ⟨_, rfl⟩
+
 theorem compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
     (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
     (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
@@ -202,6 +213,10 @@ theorem compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.A
   | negativeIf h arg =>
     have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
     exact ⟨_, rfl, negativeIfWitness_accepted arities wf matching facts⟩
+  | assumptions h extras =>
+    obtain ⟨recipe, compiled⟩ := assumptions_recipe_of_guard guard
+    exact ⟨recipe.appeal, by simp [Trace.compile, compiled],
+      recipe.witness_accepted (facts recipe compiled)⟩
 
 theorem checked_of_mem {ctx : Context} {proofs : List Level1.Appeal}
     (checked : Level1.Appeal.checkForest ctx proofs = true) (proof : Level1.Appeal)
