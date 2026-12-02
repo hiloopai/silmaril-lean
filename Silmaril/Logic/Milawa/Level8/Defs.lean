@@ -1,63 +1,11 @@
 module
 
-public import Silmaril.Logic.Milawa.Level1.Defs
+public import Silmaril.Logic.Milawa.Level8.Congruence.Fields.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
 
 namespace Silmaril.Milawa.Level8
-
-def nilTerm : Term := .quote .nil
-
-def truthTerm : Term := .quote .truth
-
-def literal (term : Term) : Formula := .pnot (.pequal term nilTerm)
-
-def binary (name : String) (a b : Term) : Term := .call name (.cons a (.cons b .nil))
-
-def relation (iffp : Bool) (a b : Term) : Formula :=
-  .pequal (binary (if iffp then "IFF" else "EQUAL") a b) truthTerm
-
-def clause : List Term → Option Formula
-  | [] => none
-  | head :: tail => some (Level1.disjoin (literal head) (tail.map literal))
-
-/-- The two proper term lists in the source hypbox pair. -/
-structure Hypbox where
-  left : List Term
-  right : List Term
-  deriving DecidableEq, Repr
-
-def Hypbox.formula (box : Hypbox) : Option Formula :=
-  match clause box.left, clause box.right with
-  | some left, some right => some (.por left right)
-  | some left, none => some left
-  | none, right => right
-
-def termAtbl (ctx : Context) (term : Term) : Bool :=
-  term.wellFormed ctx.hasArity (fun _ => true)
-
-def Hypbox.atbl (box : Hypbox) (ctx : Context) : Bool :=
-  box.left.all (termAtbl ctx) && box.right.all (termAtbl ctx)
-
-def under (common : Option Formula) (f : Formula) : Formula :=
-  match common with
-  | none => f
-  | some p => .por p f
-
-/-- The fields read from an already decoded trace by a parent constructor. -/
-structure TraceHeader where
-  box : Hypbox
-  lhs : Term
-  rhs : Term
-  iffp : Bool
-  deriving DecidableEq, Repr
-
-def TraceHeader.formula (trace : TraceHeader) : Formula :=
-  under trace.box.formula (relation trace.iffp trace.lhs trace.rhs)
-
-def TraceHeader.atbl (trace : TraceHeader) (ctx : Context) : Bool :=
-  trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs
 
 def ifTerm (test yes no : Term) : Term :=
   .call "IF" (.cons test (.cons yes (.cons no .nil)))
@@ -117,11 +65,12 @@ inductive Trace where
   | specialIf (header : TraceHeader) (branch : IfBranch) (condition selected : Trace)
   | not (header : TraceHeader) (child : Trace) (extras : Object)
   | negativeIf (header : TraceHeader) (arg : Term)
+  | congruence (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
-  | .not h _ _ | .negativeIf h _ => h
+  | .not h _ _ | .negativeIf h _ | .congruence h _ _ => h
 
 def Trace.method : Trace → String
   | .leaf _ method => method.name
@@ -131,6 +80,12 @@ def Trace.method : Trace → String
   | .specialIf _ (.truth _ _) .. => "IF-SPECIALCASE-T"
   | .not .. => "NOT"
   | .negativeIf .. => "NEGATIVE-IF"
+  | .congruence _ .equivByArgs _ => "EQUIV-BY-ARGS"
+  | .congruence _ .lambdaEquivByArgs _ => "LAMBDA-EQUIV-BY-ARGS"
+
+def congruenceStep (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace) :
+    Congruence.Step :=
+  ⟨kind, header, children.map Trace.header, .nil⟩
 
 def Trace.formula (trace : Trace) : Formula := trace.header.formula
 
@@ -142,12 +97,19 @@ def mergeForced (left right : List Formula) : List Formula :=
   | _, [] => left
   | head :: tail, _ :: _ => tail.reverse ++ head :: right
 
-def Trace.forced : Trace → List Formula
-  | .leaf h .force => [h.formula]
-  | .transitivity _ first second | .specialIf _ _ first second =>
-    mergeForced first.forced second.forced
-  | .weakening _ child | .not _ child _ => child.forced
-  | _ => []
+mutual
+  def Trace.forced : Trace → List Formula
+    | .leaf h .force => [h.formula]
+    | .transitivity _ first second | .specialIf _ _ first second =>
+      mergeForced first.forced second.forced
+    | .weakening _ child | .not _ child _ => child.forced
+    | .congruence _ _ children => Trace.forcedList children
+    | _ => []
+
+  def Trace.forcedList : List Trace → List Formula
+    | [] => []
+    | child :: rest => mergeForced child.forced (Trace.forcedList rest)
+end
 
 def transitivityMatches (h first second : TraceHeader) : Bool :=
   (first.iffp == h.iffp) && (second.iffp == h.iffp) &&
@@ -171,19 +133,27 @@ def notMatches (h child : TraceHeader) : Bool :=
 def negativeIfMatches (h : TraceHeader) (arg : Term) : Bool :=
   (h.lhs == ifTerm arg nilTerm truthTerm) && (h.rhs == notTerm arg)
 
-/-- Typed source field checks, with no inspection of generated appeals. -/
-def Trace.guard : Trace → Context → Bool
-  | .leaf h method, ctx => h.atbl ctx && method.guard h
-  | .transitivity h first second, ctx =>
-    h.atbl ctx && first.guard ctx && second.guard ctx &&
-      transitivityMatches h first.header second.header
-  | .weakening h child, ctx =>
-    h.atbl ctx && child.guard ctx && weakeningMatches h child.header
-  | .specialIf h branch condition selected, ctx =>
-    h.atbl ctx && condition.guard ctx && selected.guard ctx &&
-      ifMatches h branch condition.header selected.header
-  | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
-  | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
+mutual
+  /-- Typed source field checks, with no inspection of generated appeals. -/
+  def Trace.guard : Trace → Context → Bool
+    | .leaf h method, ctx => h.atbl ctx && method.guard h
+    | .transitivity h first second, ctx =>
+      h.atbl ctx && first.guard ctx && second.guard ctx &&
+        transitivityMatches h first.header second.header
+    | .weakening h child, ctx =>
+      h.atbl ctx && child.guard ctx && weakeningMatches h child.header
+    | .specialIf h branch condition selected, ctx =>
+      h.atbl ctx && condition.guard ctx && selected.guard ctx &&
+        ifMatches h branch condition.header selected.header
+    | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
+    | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
+    | .congruence h kind children, ctx =>
+      h.atbl ctx && Trace.guards children ctx && (congruenceStep h kind children).recognizes
+
+  def Trace.guards : List Trace → Context → Bool
+    | [], _ => true
+    | child :: rest, ctx => child.guard ctx && Trace.guards rest ctx
+end
 
 /-- Exactly the negative encodings whose source `negative-term-guts` is NIL. -/
 def negativeNil : Term → Bool
