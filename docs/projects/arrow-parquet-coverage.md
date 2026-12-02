@@ -119,7 +119,7 @@ independently of frame placement. Replacement semantics are **stream-only**.
 | Checked Parquet row-group pruning | The all-INT32 and mixed Utf8/Int32 logical readers can validate usable signed footer bounds on immutable bytes and reuse them for one signed comparison. The mixed plan fixes reader limits, ordered leaves and predicate position. | In the mixed profile, `Checked.scan_equivalent` uses successful exact decode and bound containment for each omitted group. Native and PyArrow controls cover true/unknown cells and a retained late error. [All-Int32](parquet-flat-arrow.md#checked-source-validation) · [Mixed profile](parquet-flat-projection.md#checked-mixed-int32-row-group-pruning) · [Mixed law](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Pruning/Thms.lean) | Missing or ineligible bounds keep a group in traversal. Failed certification has its own result. Retained reads can still fail at their original ordinal. Savings are subsequent group decodes after admission. |
 | Hive manifests and combined pruning | Supplied bounded ordered listings and immutable byte suppliers support typed virtual fields, selected Events and IPC export. Prepared all-Int32 and mixed Utf8/Int32 queries compose partition-only file omission and checked group pruning. Mixed `MixedQuery.prepare` captures bytes per admitted occurrence and certifies explicit partition rejection with empty EOF before omitting a file. | Mixed `prepare_files` preserves ordered admitted occurrences and listing errors. `Checked.run_equivalent` preserves ordered projected rows and the first reachable outcome. Native mixed checks reuse a PyArrow Parquet companion for a skipped file, skipped group, unknown partition and retained source error. [Inventory](hive-manifest-inventory.md) · [Heterogeneous Events](hive-heterogeneous-parquet-events.md) · [All-Int32 prepared query](parquet-flat-arrow.md#prepared-hive-query) · [Mixed plan and laws](parquet-flat-arrow.md#prepared-mixed-utf-8int32-hive-query) | Preparation pays source capture, EOF checks and candidate-group decoding. Query-time omissions avoid decoder opens or decodes on those same snapshots. Unknown partitions and failed checks keep their occurrence; reachable errors retain the literal path. The manifest starts from a caller-supplied listing. |
 | Typed CSV/TSV and named Lean tables | The UTF-8 dialect validates a single ASCII separator (including tab), a selectable doubled quote and LF or CRLF framing. Typed rows admit an explicit ordered header/schema and caller cell codecs, with `N` for null and `T` plus payload for a present cell. Selected mixed IPC/named-table and hex BYTE_ARRAY Parquet routes pass the dialect through. | `Csv.Utf8.decode_encode` covers successful lexical emission. Typed inverses use cell codec laws. Named bridges cover ordered rows and insertion into a vacant name. CPython checks lexical bytes and PyArrow/Thrift cover the linked wire routes. [Dialect](utf8-csv.md) · [Typed CSV](typed-utf8-csv.md) · [IPC and named table](arrow-ipc-to-utf8-csv.md) · [Parquet hex bridge](parquet-byte-array-to-ipc.md#typed-hex-csv-interchange) | The typed schema is supplied by the caller. The wire rejects NUL and other unrepresentable controls, raw mixed terminators under LF mode and unsupported quoting modes. CSV does not carry physical batch boundaries. Other adapters retain their own default dialects. |
-| SQLite result and checked table connections | Selected SQLite ordered results map nullable Int32 with either BLOB or UTF-8 TEXT to shared tables and Arrow Events, and have bounded typed CSV/TSV and Parquet bridges. BLOB uses opaque BYTE_ARRAY/hex CSV. TEXT uses annotated STRING/UTF8 BYTE_ARRAY and preserves embedded NUL in row and Parquet observations. The checked table projection resolves one INTEGER and one TEXT column before Parquet export. | `fromArrow_toArrow`, `decode_encode` and projected `encode_readback` cover the admitted rows and successful emission. Pinned SQLite observes storage classes and order. PyArrow checks producer IPC/Parquet and reads Lean Parquet output where linked. CPython independently checks CSV/TSV. [BLOB CSV](sqlite-result-csv.md) · [BLOB Parquet](sqlite-result-parquet.md) · [TEXT and IPC](sqlite-result-text.md) · [TEXT Parquet](sqlite-result-text-parquet.md) · [Checked table projection](sqlite-projection-parquet.md) · [Projection law](../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean) | The SQL observation uses a supplied order or the checked table order. Strict narrowing, UTF-8 and required-null checks apply. TEXT CSV refuses NUL. These result adapters and checked projection do not implement general SQL, affinity conversion or insert/import transactions. The SQLite file/catalog baseline uses 3.54.1; the independent result oracles use CPython's SQLite 3.46.1. [Catalog](sqlite-relational-d2.md) · [File oracle](sqlite-file-format.md) |
+| SQLite result and checked table connections | Selected SQLite ordered results map nullable Int32 with either BLOB or UTF-8 TEXT to shared tables and Arrow Events, and have bounded typed CSV/TSV and Parquet bridges. BLOB uses opaque BYTE_ARRAY/hex CSV. TEXT uses annotated STRING/UTF8 BYTE_ARRAY and preserves embedded NUL in row and Parquet observations. The checked table projection resolves one INTEGER and one TEXT column before Parquet or stock typed TSV export (tab, doubled double quotes, CRLF). | `fromArrow_toArrow`, `decode_encode` and projected `encode_readback` cover the admitted rows and successful emission. Pinned SQLite observes storage classes and order. PyArrow checks producer IPC/Parquet and reads Lean Parquet output where linked. CPython independently reads and reproduces the exact checked projection TSV, including null/empty/literal tags, signed endpoints and a NUL refusal control. [BLOB CSV](sqlite-result-csv.md) · [BLOB Parquet](sqlite-result-parquet.md) · [TEXT and IPC](sqlite-result-text.md) · [TEXT Parquet](sqlite-result-text-parquet.md) · [Checked Parquet projection](sqlite-projection-parquet.md) · [Checked TSV projection](sqlite-result-text.md#checked-table-projection-to-tsv) · [Projection law](../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean) | The SQL observation uses a supplied order or the checked table order. Strict narrowing, UTF-8 and required-null checks apply. TEXT CSV refuses NUL. These result adapters and checked projection do not implement general SQL, affinity conversion or insert/import transactions. The SQLite file/catalog baseline uses 3.54.1; the independent result oracles use CPython's SQLite 3.46.1. [Catalog](sqlite-relational-d2.md) · [File oracle](sqlite-file-format.md) |
 
 ## Priorities and closure conditions
 
@@ -141,11 +141,10 @@ independently of frame placement. Replacement semantics are **stream-only**.
    an opt-in Arrow IPC buffer reader with cumulative block and work
    accounting across buffers and exact physical/logical span readback.
    [Frame prerequisite](lz4-frame-independent-blocks.md) · [IPC buffer contract](arrow-ipc-lz4-frame.md)
-5. **SQLite and delimited interchange.** Connect one checked UTF-8 TEXT /
-   Int32 table projection to the existing bounded TSV bridge. Compare a
-   pinned ordered SQLite query and CPython on representable rows, with
-   explicit NUL refusal. [Checked projection](sqlite-projection-parquet.md) ·
-   [Result TSV](sqlite-result-text.md#bounded-csv-and-tsv)
+5. **SQLite and delimited interchange.** Preflight the encoded byte budget
+   for the checked TSV projection before allocating the wire. Account for
+   tagged fields, UTF-8, quote doubling and record separators under the
+   existing lexical rules. [Checked TSV projection](sqlite-result-text.md#checked-table-projection-to-tsv)
 
 For each new claim record the admitted wire/profile, limits, exact
 consumption, theorem scope and reproducible fixture commands. Prove reader
@@ -158,8 +157,7 @@ batch flattening. Keep complete-carrier outcomes distinct from prefix events.
 
 ### Representative reproduction
 
-The following checks were run for this refresh at the snapshot above with
-the [repository Lean toolchain](../../lean-toolchain), CPython 3.13.5
+The following commands reproduce selected matrix entries with the [repository Lean toolchain](../../lean-toolchain), CPython 3.13.5
 (SQLite 3.46.1), PyArrow 26.0.1 and Thrift 0.25.0. Use the
 [hash-pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
 for these selected oracles and run from the repository root. The timestamp
@@ -177,6 +175,7 @@ lake build --wfail arrow_ipc_metadata_tests \
   parquet-timestamp-required-lz4-dictionary-v2-regression \
   +Silmaril.Formats.Parquet.Timestamp.FromIpc.Ordered.Gzip.Axioms \
   +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection.Checks \
+  +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks \
   sqlite-projection-parquet-regression sqlite-result-text-regression
 
 out=$(mktemp -d)
@@ -195,6 +194,7 @@ python3.13 -I scripts/arrow-timestamp-ordered-gzip-to-parquet-oracle/check.py
 python3.13 -I scripts/csv-utf8-oracle/check.py
 python3.13 -I tests/formats/sqlite-result-text/oracle.py
 python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
+python3.13 -I scripts/sqlite-projection-tsv-oracle/check.py
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 ```
 
@@ -206,7 +206,7 @@ python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
 | Logical query and Hive | The PyArrow fixture oracle compares expanded IPC and Parquet rows and changed batch cuts. Native checks exercise checked skips, null or unknown predicates, projection and retained errors. The mixed Hive proof is relative to captured snapshots. |
 | Required modern V2 LZ4_RAW TIMESTAMP | PyArrow/Thrift check original page metadata and compressed/uncompressed value sections. PyArrow reads Lean's emitted Arrow IPC and checks signed ticks and original group cuts. |
 | Ordered TIMESTAMP GZIP PLAIN V1 | Genuine pinned PyArrow IPC feeds Lean; PyArrow reads Lean Parquet and compares exact signed ticks and nulls. Thrift and zlib verify annotations, headers and extents, and at least one page shrinks. The public reader theorem covers ordered readback through EOS. |
-| CSV/TSV and SQLite | CPython checks the lexical dialect subset and typed SQLite TSV. SQLite independently checks ordered storage values. PyArrow produces SQLite TEXT IPC fixtures and reads the checked SQLite projection's Lean Parquet output. |
+| CSV/TSV and SQLite | CPython checks the lexical dialect subset and reads and writes the stock TSV of a checked SQLite projection. The ordered SQL query verifies storage values and order, and a separate NUL control verifies Lean's typed wire refusals. PyArrow produces SQLite TEXT IPC fixtures and reads the checked SQLite projection's Lean Parquet output. |
 
 ### Reference corpus pins
 

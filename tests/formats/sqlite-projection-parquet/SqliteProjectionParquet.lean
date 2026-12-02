@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection.Defs
+import Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.Defs
 import Batteries.Data.Except
 
 open Silmaril.Formats (Bytes)
@@ -8,6 +9,7 @@ open Silmaril.Formats.Parquet
 open Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection
 open Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet (decode Readback)
 open Silmaril.SQLite.Relational
+open Silmaril.Formats.Sqlite.ResultInterop.Utf8
 
 private def schema : TableSchema Affinity Empty where
   mode := .dynamic
@@ -113,7 +115,75 @@ private def exportFixture (path : System.FilePath) : IO Unit := do
   let wire ← write selection table
   IO.FS.writeBinFile path wire.data
 
+private def quotedText : String := "café\t\"quoted\"\r\n雪"
+
+private def tsvFixture : List (TableRow ValueModel.sqlValue schema) :=
+  [storedRow 41 10 (.integer (-2147483648)) none, storedRow (-5) 20 (.integer 0) (some ""),
+   storedRow 29 30 (.integer 2147483647) (some "N"), storedRow 2 40 (.integer 9) (some quotedText),
+   storedRow 77 50 (.integer 17) (some multibyte), storedRow 3 60 (.integer 17) (some multibyte),
+   storedRow 26 70 (.integer (-1)) (some "T")]
+
+private def tsvExpected : List (List SqlValue) :=
+  [[.null, .integer (-2147483648)], [.text (.utf8 ""), .integer 0],
+   [.text (.utf8 "N"), .integer 2147483647], [.text (.utf8 quotedText), .integer 9],
+   [.text (.utf8 multibyte), .integer 17], [.text (.utf8 multibyte), .integer 17],
+   [.text (.utf8 "T"), .integer (-1)]]
+
+private def writeTsv (selection : Selection schema) (table : Snapshot) :
+    IO Silmaril.Formats.Csv.Bytes :=
+  match Csv.Projection.encode {} selection table with
+  | .ok wire => pure wire
+  | .error cause => throw (IO.userError s!"TSV write rejected: {repr cause}")
+
+private def checkNul (selection : Selection schema) : IO Unit := do
+  check "TSV NUL is a wire refusal" (Csv.Projection.encode {} selection (← checked fixture) =
+    .error (.wire .unrepresentableWire))
+
+private def nativeTsvChecks : IO Unit := do
+  let table ← checked tsvFixture
+  let selection ← select "n" "payload"
+  let wire ← writeTsv selection table
+  let exact : Csv.Limits := ⟨wire.length, tsvFixture.length⟩
+  check "exact TSV caps" (Csv.Projection.encode exact selection table = .ok wire)
+  check "TSV ordered readback at exact caps"
+    ((Csv.decode exact selection.descriptor wire .tsv).map Csv.Readback.rows = .ok tsvExpected)
+  check "TSV row cap before projection" (Csv.Projection.encode { exact with maxRows := 6 } selection table =
+    .error (.rowLimit 6))
+  check "TSV wire byte cap"
+    (Csv.Projection.encode { exact with maxBytes := wire.length - 1 } selection table =
+      .error (.byteLimit (wire.length - 1) wire.length))
+  let integerFirst ← select "n" "payload" false
+  let reordered ← writeTsv integerFirst table
+  check "TSV reordered schema"
+    ((Csv.decode exact integerFirst.descriptor reordered .tsv).map Csv.Readback.rows =
+      .ok (tsvExpected.map List.reverse))
+  check "TSV header refusal"
+    ((Csv.decode exact integerFirst.descriptor wire .tsv).map Csv.Readback.rows =
+      .error (.wire .headerMismatch))
+  checkNul selection
+  let blob ← select "n" "outside"
+  check "TSV storage-class refusal remains distinct" (Csv.Projection.encode {} blob table =
+    .error (.result (.row 0 (.sqlite (.storageClass .text .blob)))))
+  let over ← checked [storedRow 1 1 (.integer 2147483648) none]
+  check "TSV range refusal remains distinct" (Csv.Projection.encode {} selection over =
+    .error (.result (.row 0 (.sqlite (.integerOutOfRange 2147483648)))))
+  IO.println "SQLite checked projection TSV: order, null tags, quoting, NUL refusal and exact limits passed"
+
+private def checkTsvOracle (input nulInput output : System.FilePath) : IO Unit := do
+  let selection ← select "n" "payload"
+  let reference := (← IO.FS.readBinFile input).data.toList
+  let referenceNul := (← IO.FS.readBinFile nulInput).data.toList
+  check "CPython TSV decodes in the same order"
+    ((Csv.decode {} selection.descriptor reference .tsv).map Csv.Readback.rows = .ok tsvExpected)
+  check "CPython NUL-containing TSV import refuses"
+    ((Csv.decode {} selection.descriptor referenceNul .tsv).map Csv.Readback.rows =
+      .error (.wire .malformedWire))
+  checkNul selection
+  let wire ← writeTsv selection (← checked tsvFixture)
+  IO.FS.writeBinFile output ⟨wire.toArray⟩
+
 public def main : List String → IO Unit
-  | [] => nativeChecks
+  | [] => nativeChecks *> nativeTsvChecks
   | [path] => exportFixture path
-  | _ => throw (IO.userError "expected no arguments or one Parquet output path")
+  | ["tsv", input, nulInput, output] => checkTsvOracle input nulInput output
+  | _ => throw (IO.userError "expected no arguments, one Parquet path, or tsv INPUT NUL_INPUT OUTPUT")

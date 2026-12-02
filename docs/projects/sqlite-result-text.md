@@ -48,6 +48,59 @@ full supported TEXT payload available through Scan rows and Arrow events.
 `decode_encode` proves exact readback of successful CSV or TSV exports under
 the same limits and dialect. [CSV theorem][csv-thm]
 
+## Checked table projection to TSV
+
+`Utf8.Csv.Projection.encode` takes the same resolved INTEGER/TEXT selection
+and checked D2 SQLite snapshot as the [Parquet projection][projection].
+It uses the selected normalized names and enforced nullability, and
+observes the stored rows in the order of the supplied snapshot. Either
+column order is supported. The adapter uses the stock `Dialect.tsv`
+profile with a tab separator, doubled double quotes and CRLF records.
+The first row is the ordered header. `N` denotes NULL, `T` denotes
+present empty TEXT, and literal `N` and `T` are encoded as `TN` and `TT`.
+Unicode is preserved without normalization, and present signed Int32
+values use canonical decimal after the `T` tag. Quoted fields preserve
+tabs, quotes and newlines.
+
+The inclusive defaults are 1,048,576 data rows and 128 MiB of wire bytes.
+The row cap is checked before allocating the ordered projection. The
+existing TSV encoder checks the byte cap on the completed wire, including
+header and record separators. For readback, use
+`Utf8.Csv.decode limits selection.descriptor wire .tsv`. The descriptor
+supplies the field types and nullability, and the decoder checks the
+ordered header. `Csv.Projection.encode_readback` recovers the exact
+typed table and selected SQLite rows from every successful export.
+`Parquet.Projection.observe_eq` identifies those rows as a map over the
+original checked row list. [Readback law][tsv-thm] · [Projection law][projection-thm]
+
+Embedded NUL survives the checked SQLite observation and is refused at
+TSV export as `wire unrepresentableWire`. An input TSV containing NUL
+gives `wire malformedWire`. These are the existing lexical refusals.
+Wrong storage class, malformed UTF-8, Int32 narrowing and limit failures
+keep their respective error tags. The adapter consumes a supplied ordered
+snapshot and performs no SQL evaluation.
+
+The checked projection oracle reuses the pinned SQLite
+`SELECT payload, n FROM fixture ORDER BY seq` with scrambled insert order.
+CPython 3.13.5 (SQLite 3.46.1) writes and reads the stock TSV dialect and
+compares the header, signed endpoints, NULL, empty and literal marker
+values, duplicate rows, exact Unicode and quoting with Lean. Lean reads
+CPython's wire and emits byte-identical TSV. The NUL control uses the
+original SQLite query's complete NUL-bearing TEXT and is refused on both
+export and import. The TSV oracle reuses the original Parquet oracle's NUL-bearing query data.
+[TSV oracle and fixture hashes][projection-oracle] · [Parquet oracle][projection-parquet-oracle]
+
+Run the oracles in the pinned CPython environment with the
+[hash-pinned PyArrow wheel](../../tests/formats/columnar-timestamp-wire/requirements.txt).
+
+```sh
+lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks sqlite-projection-parquet-regression
+.lake/build/bin/sqlite-projection-parquet-regression
+lake env leanchecker Silmaril.Proofs.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.Agreement
+python3.13 -I scripts/sqlite-projection-tsv-oracle/check.py
+python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
+```
+
 ## Independent replay
 
 The [oracle][oracle] uses [SQLite 3.46.1][sqlite], [CPython 3.13.5][cpython],
@@ -80,3 +133,8 @@ python3.13 -I tests/formats/sqlite-result-text/oracle.py
 [cpython]: https://github.com/python/cpython/tree/6cb20a219a860eaf687b2d968b41c480c7461909
 [pyarrow]: https://github.com/apache/arrow/tree/dff77c5d4dced6be5209a6299b7cebe6131125e3
 [parquet]: sqlite-result-text-parquet.md
+[projection]: sqlite-projection-parquet.md
+[projection-thm]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean
+[tsv-thm]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Thms.lean
+[projection-oracle]: ../../scripts/sqlite-projection-tsv-oracle/check.py
+[projection-parquet-oracle]: ../../tests/formats/sqlite-projection-parquet/oracle.py
