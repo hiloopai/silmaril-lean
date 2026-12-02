@@ -203,7 +203,7 @@ private theorem checkedForest_member {ctx : Context} {proof : Level1.Appeal}
     · exact eq ▸ checks.1
     · exact ih checks.2 inTail
 
-theorem compileCore_checked {ctx : Context} {env : Option (Induct.FormulaEnvironment ctx)}
+theorem compileCore_checked {ctx : Context} {env : Option (CompilerEnvironment ctx)}
     {input : Input} {proof : Level1.Appeal}
     (compiled : compileCore ctx env input = some proof) :
     input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim := by
