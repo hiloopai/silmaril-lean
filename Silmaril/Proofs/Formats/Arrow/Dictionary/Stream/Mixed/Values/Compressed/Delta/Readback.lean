@@ -28,6 +28,21 @@ private theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except 
     (success : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
   cases x <;> simp_all [Bind.bind, Except.bind]
 
+theorem read_dictionary_wire {codec : Codec σ β ε τ ρ} {frameLimits : Stream.Limits}
+    {input : KBytes} {kind : Silmaril.Formats.Arrow.FieldType} {state next : σ} {work size : Nat}
+    {message : BatchMessage} {values : TypedColumn}
+    (sound : Stream.Mixed.Values.Compressed.ExpandSound codec.profile spec) (wf : input.wf = true)
+    (decoded : readDictionary codec frameLimits input kind state work size message = .ok (values, next)) :
+    ∃ logical, (spec.body input [baseField kind] state work size message logical ∧
+      spec.next input [baseField kind] state work size message logical next) ∧
+      values.kind = kind ∧ Stream.Mixed.Values.Compressed.BaseColumnWire codec.profile.bytes kind
+        message.metadata.nodes logical values.cells := by
+  unfold readDictionary at decoded
+  obtain ⟨⟨logical, advanced⟩, expanded, decoded⟩ := bind_ok decoded
+  obtain ⟨column, parsed, exactResult⟩ := bind_ok decoded
+  cases exactResult
+  exact ⟨logical, sound wf expanded, Stream.Mixed.Values.Compressed.decode_base_wire parsed⟩
+
 private def StepWire (codec : Codec σ β ε τ ρ) (spec : Stream.Mixed.Values.Compressed.WireSpec σ β) (frameLimits : Stream.Limits) (input : KBytes)
     {fields : List MixedValueField} (before : Cursor (ActiveState ρ fields)) : Step before Event (Error ε) → Prop
   | .refused _ => True
@@ -47,19 +62,15 @@ private theorem append_step_wire {codec : Codec σ β ε τ ρ} {frameLimits : S
   · trivial
   rename_i plan _
   have originalKind := plan.isDelta ▸ kind
-  dsimp only
   split
   · trivial
-  rename_i logical next expanded
-  split
-  · trivial
-  rename_i values decoded
+  rename_i values next decoded
   split
   · trivial
   rename_i active _
-  obtain ⟨body, advanced⟩ := sound wf expanded
-  obtain ⟨same, column⟩ := Stream.Mixed.Values.Compressed.decode_base_wire decoded
-  exact .append plan frame originalKind same (same.symm ▸ column) body advanced active.property
+  obtain ⟨logical, expanded, column⟩ := read_dictionary_wire sound wf decoded
+  exact .append plan frame originalKind column.1 (column.1.symm ▸ column.2)
+    expanded.1 expanded.2 active.property
 
 private theorem record_step_wire {codec : Codec σ β ε τ ρ} {frameLimits : Stream.Limits}
     {input : KBytes} {fields : List MixedValueField} {before : Cursor (ActiveState ρ fields)}
@@ -82,7 +93,7 @@ private theorem step_wire {codec : Codec σ β ε τ ρ} {frameLimits : Stream.L
     {input : KBytes} {fields : List MixedValueField} {before : Cursor (ActiveState ρ fields)} (sound : Stream.Mixed.Values.Compressed.ExpandSound codec.profile spec)
     (wf : input.wf = true) :
     StepWire codec spec frameLimits input before (step codec frameLimits input before) := by
-  unfold step stepUsing
+  unfold step stepWith stepUsing
   split
   · trivial
   split
@@ -122,7 +133,7 @@ private theorem after_bases_wire {limits : Limits σ β ε τ ρ} {input : KByte
     (sound : Stream.Mixed.Values.Compressed.ExpandSound limits.codec.profile spec) (wf : input.wf = true) :
     let result := afterBases limits input fields pass
     AfterBasesWire limits spec input fields pass result.1 result.2 := by
-  dsimp only [AfterBasesWire, afterBases]
+  dsimp only [AfterBasesWire, afterBases, prepareBindings]
   cases pass.failure with
   | some cause => exact ⟨rfl, rfl⟩
   | none =>
@@ -180,7 +191,7 @@ theorem event_at {limits : Limits σ β ε τ ρ} {input : KBytes} {trace : Trac
       before.bindings.active.bases = replay trace.bases earlier ∧
       EventWire limits.codec spec (forWidth limits.typed trace.fields.length) input before event after := by
   obtain ⟨_, pass, _, _, _, _, _, bases, after⟩ := wire.schema
-  unfold AfterBasesWire at after
+  unfold AfterBasesWire prepareBindings at after
   split at after
   · rw [after.1] at events
     simp at events

@@ -66,7 +66,7 @@ def replay (snapshot : Snapshot) : List Event → Snapshot
 namespace Internal
 
 open Values.Internal (Binding)
-open _root_.Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Internal (activeAt)
+open _root_.Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Internal (Slot activeAt)
 open Many.Delta.Internal (Cursor Step finishWith readTailWith stepWith)
 open Many.Replacement.Internal (baseCapacity baseError entriesUsed featureRequired generationExhausted
   remainingEntries updateWork valueLimitsFor)
@@ -110,42 +110,70 @@ def consumeUpdate {fields : List MixedValueField} (limits : Stream.Limits)
     entries := remainingEntries update before.entries current count
     deltas := more }
 
+/-- Admit a typed update before reading its body. Only active entry capacity
+can be reclaimed when a full replacement retires slots. -/
+structure UpdatePlan {α : Type} (limits : Stream.Limits) (before : Cursor α)
+    {fields : List MixedValueField} (active : Active fields) (advertised : Bool)
+    (highest : Nat) (id : Int) (delta : Bool) (added : Nat) where
+  slot : {slot : Slot // active.snapshot.bases.lookup id = some ⟨slot.kind, slot.cells.toList⟩}
+  more : Nat
+  count : before.deltas = more + 1
+  feature : featureRequired delta advertised = false
+  generation : generationExhausted delta (active.snapshot.generation id) highest = false
+  frameFits : baseFrameWork limits.ipc.fields ≤ before.wire.work
+  rebindFits : rebindWorkFor limits before.entries (Stream.Replacement.Update.ofDelta delta) slot.val.cells.size added ≤
+    before.wire.work - baseFrameWork limits.ipc.fields
+  valuesFit : Stream.Replacement.Internal.checkValueBudget (valueLimitsFor limits before.entries slot.val.cells.size)
+    ((Stream.Replacement.Update.ofDelta delta).retained slot.val.cells.size) slot.val.cells.size active.decoded
+    (before.wire.work - baseFrameWork limits.ipc.fields -
+      rebindWorkFor limits before.entries (Stream.Replacement.Update.ofDelta delta) slot.val.cells.size added) added = .ok ()
+
+def UpdatePlan.work {α : Type} {limits : Stream.Limits} {before : Cursor α} {fields : List MixedValueField}
+    {active : Active fields} {advertised : Bool} {highest : Nat} {id : Int} {delta : Bool} {added : Nat}
+    (plan : UpdatePlan limits before active advertised highest id delta added) : Nat :=
+  updateWork limits.ipc.fields plan.slot.val.cells.size added +
+    rebindWorkFor limits before.entries (Stream.Replacement.Update.ofDelta delta) plan.slot.val.cells.size added
+
+def checkUpdate {α : Type} (limits : Stream.Limits) (before : Cursor α) {fields : List MixedValueField}
+    (active : Active fields) (advertised : Bool) (highest : Nat) (id : Int) (delta : Bool) (added : Nat) :
+    Except Many.Replacement.Error (UpdatePlan limits before active advertised highest id delta added) := do
+  let some slot := activeAt id active.bindings.val | throw (.stream (.unknownId id))
+  if feature : featureRequired delta advertised then throw (.replacementFeature id)
+  else if generation : generationExhausted delta (active.snapshot.generation id) highest then
+    throw (.generationLimit id)
+  else if frameFits : baseFrameWork limits.ipc.fields ≤ before.wire.work then
+    match count : before.deltas with
+    | 0 => throw .updateLimit
+    | more + 1 =>
+      let current := slot.val.cells.size
+      let update := Stream.Replacement.Update.ofDelta delta
+      let reserve := rebindWorkFor limits before.entries update current added
+      let available := before.wire.work - baseFrameWork limits.ipc.fields
+      if rebindFits : reserve ≤ available then
+        match valuesFit : Stream.Replacement.Internal.checkValueBudget (valueLimitsFor limits before.entries current)
+            (update.retained current) current active.decoded (available - reserve) added with
+        | .error cause => throw (.values id cause)
+        | .ok () => return ⟨slot, more, count, Bool.eq_false_iff.mpr feature, Bool.eq_false_iff.mpr generation,
+            frameFits, rebindFits, valuesFit⟩
+      else throw (.stream .workLimit)
+  else throw (.stream .workLimit)
+
 def updateStep (limits : Stream.Limits) (input : KBytes) (advertised : Bool) (highest : Nat)
     {fields : List MixedValueField} (before : Cursor (Active fields))
     (size : Nat) (message : BatchMessage) (id : Int) (delta : Bool) : Step before Event Error :=
-  match activeAt id before.bindings.bindings.val with
-  | none => .refused (.lifecycle (.stream (.unknownId id)))
-  | some found =>
-    let snapshot := before.bindings.snapshot
-    if featureRequired delta advertised then .refused (.lifecycle (.replacementFeature id))
-    else if generationExhausted delta (snapshot.generation id) highest then
-      .refused (.lifecycle (.generationLimit id))
-    else if baseFrameWork limits.ipc.fields > before.wire.work then .refused (.lifecycle (.stream .workLimit))
-    else
-      match count : before.deltas with
-      | 0 => .refused (.lifecycle .updateLimit)
-      | more + 1 =>
-        let update := Stream.Replacement.Update.ofDelta delta
-        let active := found.val
-        let current := active.cells.size
-        let added := message.metadata.rowCount
-        let reserve := rebindWork limits before update current added
-        let available := before.wire.work - baseFrameWork limits.ipc.fields
-        if reserve > available then .refused (.lifecycle (.stream .workLimit))
-        else
-          match Stream.Replacement.Internal.checkValueBudget (valueLimitsFor limits before.entries current)
-              (update.retained current) current before.bindings.decoded (available - reserve) added with
-          | .error cause => .refused (.lifecycle (.values id cause))
-          | .ok () =>
-            match Values.Internal.readBase limits input (before.wire.offset + 8 + size) message active.kind with
-            | .error cause => .refused (.lifecycle (.values id (.stream cause)))
-            | .ok values =>
-              match bindUpdate before.bindings id update values added with
-              | .error cause => .refused (.mixed cause)
-              | .ok next =>
-                .next (.dictionary id update values)
-                  (consumeUpdate limits before next.val update current more size message)
-                  (by simp [Cursor.fuel, consumeUpdate, count])
+  match checkUpdate limits before before.bindings advertised highest id delta message.metadata.rowCount with
+  | .error cause => .refused (.lifecycle cause)
+  | .ok plan =>
+    let update := Stream.Replacement.Update.ofDelta delta
+    match Values.Internal.readBase limits input (before.wire.offset + 8 + size) message plan.slot.val.kind with
+    | .error cause => .refused (.lifecycle (.values id (.stream cause)))
+    | .ok values =>
+      match bindUpdate before.bindings id update values message.metadata.rowCount with
+      | .error cause => .refused (.mixed cause)
+      | .ok next =>
+        .next (.dictionary id update values)
+          (consumeUpdate limits before next.val update plan.slot.val.cells.size plan.more size message)
+          (by simp [Cursor.fuel, consumeUpdate, plan.count])
 
 def recordStep (limits : Stream.Limits) (input : KBytes) {fields : List MixedValueField}
     (before : Cursor (Active fields)) (size : Nat) (message : BatchMessage) : Step before Event Error :=

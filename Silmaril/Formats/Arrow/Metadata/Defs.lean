@@ -793,19 +793,24 @@ private def mixedFieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
   else
     fieldWith bytes pos plainType plain
 
-private def mixedSchemaFor {β : Type} (replacement : Bool) (limits : Limits) (bytes : KBytes)
+private def mixedSchemaUsing {α β : Type} (limits : Limits) (bytes : KBytes)
     (payload : Table) (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
-    (requirePlain : Bool) (compressed : Bool := false) : Except Error (Bool × List β) := do
+    (requirePlain : Bool) (features : Except Error α) : Except Error (α × List β) := do
   let (_, first, count) ← schemaFields limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
     (fun () => .ok ())
-  let advertised ← if compressed then compressionFeature bytes payload
-    else replacementFeature replacement bytes payload
+  let advertised ← features
   let fields ← (List.range count).mapM fun index => do parseField (← target bytes (first + 4 * index))
   let dictionaries := fields.filterMap dictionary?
   if dictionaries.isEmpty || (requirePlain && dictionaries.length == fields.length) then
     throw (.unsupported .dictionary)
   return (advertised, fields)
+
+private def mixedSchemaFor {β : Type} (replacement : Bool) (limits : Limits) (bytes : KBytes)
+    (payload : Table) (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
+    (requirePlain : Bool) (compressed : Bool := false) : Except Error (Bool × List β) :=
+  mixedSchemaUsing limits bytes payload parseField dictionary? requirePlain
+    (if compressed then compressionFeature bytes payload else replacementFeature replacement bytes payload)
 
 private def mixedSchemaWith {β : Type} (limits : Limits) (bytes : KBytes) (payload : Table)
     (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
@@ -938,6 +943,23 @@ DICTIONARY_REPLACEMENT Schema feature. -/
 public def readMixedValueFieldsFor (replacement : Bool) :=
   readMixedValueFieldsWith replacement false
 
+private def mixedCompressedReplacementFeatures (bytes : KBytes) (payload : Table) :
+    Except Error (Bool × Bool) := do
+  let (first, count) ← vector bytes payload 3 8 8
+  match count with
+  | 0 => return (false, false)
+  | 1 =>
+    match ← uint bytes first 8 with
+    | 1 => return (true, false)
+    | 2 => return (false, true)
+    | _ => throw (.unsupported .schemaFeatures)
+  | 2 =>
+    let a ← uint bytes first 8
+    let b ← uint bytes (first + 8) 8
+    if (a = 1 ∧ b = 2) ∨ (a = 2 ∧ b = 1) then return (true, true)
+    else throw (.unsupported .schemaFeatures)
+  | _ => throw (.unsupported .schemaFeatures)
+
 /-- Read the bodyless V5 schema for the flat Utf8/Int32 dictionary-value profile. -/
 public def readMixedValueFields (limits : Limits) (bytes : KBytes) :
     Except Error (List MixedValueField) :=
@@ -1053,10 +1075,9 @@ public def readSchema (limits : Limits) (bytes : KBytes) : Except Arrow.Error (L
 /-- Count bytes of the field-name spans before allocating strings. Count a
 shared span each time a field references it. The schema reader diagnoses invalid
 entries. They cannot materialize a name without a successful span check. -/
-private def schemaNameBytesAt (limits : Limits) (bytes : KBytes) (payload : Table) :
-    Except Arrow.Error Nat := do
-  let (_, first, count) ← schemaFields limits bytes payload littleEndian
-    (fun () => compressionFeatures bytes payload)
+private def schemaNameBytesAt (limits : Limits) (bytes : KBytes) (payload : Table)
+    (features : Unit → Except Arrow.Error Unit) : Except Arrow.Error Nat := do
+  let (_, first, count) ← schemaFields limits bytes payload littleEndian features
   let mut total := 0
   for index in [0:count] do
     let size : Except Arrow.Error Nat := do
@@ -1067,7 +1088,19 @@ private def schemaNameBytesAt (limits : Limits) (bytes : KBytes) (payload : Tabl
   return total
 
 public def schemaNameBytes (limits : Limits) (bytes : KBytes) : Except Arrow.Error Nat := do
-  schemaNameBytesAt limits bytes (← primitiveSchema limits bytes)
+  let payload ← primitiveSchema limits bytes
+  schemaNameBytesAt limits bytes payload (fun () => compressionFeatures bytes payload)
+
+/-- Bounded typed schema for compressed replacement streams. The two
+supported features are independent and each may occur once. -/
+public def readMixedValueReplacementSchema (nameCap : Nat) (limits : Limits) (bytes : KBytes) :
+    Except Arrow.Error ((Bool × Bool) × List Dictionary.MixedValueField) := do
+  let payload ← primitiveSchema limits bytes
+  let features ← Dictionary.mixedCompressedReplacementFeatures bytes payload
+  let nameBytes ← schemaNameBytesAt limits bytes payload (fun () => .ok ())
+  if nameCap < nameBytes then throw (.limit .metadataBytes)
+  Dictionary.mixedSchemaUsing limits bytes payload (Dictionary.mixedValueField bytes)
+    Dictionary.MixedValueField.dictionary? false (.ok features)
 
 private def checkCompression (bytes : KBytes) (value : Table) : Except MetadataError Unit := do
   let some compression ← (bodyCompression bytes value).mapError .metadata | throw .missingCompression
@@ -1635,6 +1668,7 @@ private def readCompressedMixedValueFileFooter (limits : Limits) (nameCap : Opti
     (fun schemaTable => do
       if let some cap := nameCap then
         let charge ← BodyCompression.schemaNameBytesAt limits bytes schemaTable
+          (fun () => compressionFeatures bytes schemaTable)
         if cap < charge then throw (.limit .metadataBytes)
       Dictionary.mixedSchemaFor false limits bytes schemaTable
         (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false true)

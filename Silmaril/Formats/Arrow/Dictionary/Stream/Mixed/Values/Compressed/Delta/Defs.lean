@@ -11,7 +11,7 @@ namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Delta
 
 open Values.Delta (Event replay)
 open Many.Internal (BasePass BaseStep forWidth readBasesWith schemaWork)
-open Many.Delta.Internal (Cursor Step readTailWith stepUsing finishWith)
+open Many.Delta.Internal (Cursor Step readTailWith finishWith)
 open Values.Delta.Internal (Active checkAppend bindAppend)
 
 /-- Bridge the lifecycle cursor and the codec's remaining physical and
@@ -50,6 +50,33 @@ variable {σ β ε τ ρ : Type}
 
 namespace Internal
 
+/-- The codec owns physical and logical accounting. The lifecycle supplies
+the typed layout and reserves its structural work before expansion. -/
+def readDictionary (codec : Codec σ β ε τ ρ) (frameLimits : Stream.Limits) (input : KBytes)
+    (kind : Arrow.FieldType) (state : σ) (work size : Nat) (message : BatchMessage) :
+    Except ε (TypedColumn × σ) := do
+  let (logical, next) ← codec.profile.expand frameLimits.ipc input [baseField kind] state work size message
+  let values ← Compressed.Internal.decodeBase codec.profile.bytes codec.profile.typedError
+    kind message.metadata.nodes logical
+  return (values, next)
+
+def readBases (codec : Codec σ β ε τ ρ) (typed : Values.Limits) (input : KBytes)
+    (fields : List MixedValueField) (entries : Nat) (cursor : Many.Internal.Cursor) :
+    BasePass TypedColumn σ ε :=
+  readBasesWith (Compressed.Internal.nextBase codec.profile (forWidth typed fields.length) input fields)
+    (dictionaryFields fields).length entries (codec.initial cursor) []
+
+def prepareBindings (codec : Codec σ β ε τ ρ) (fields : List MixedValueField)
+    (pass : BasePass TypedColumn σ ε) (used : Nat) :=
+  Values.Internal.prepare fields pass.seen.reverse (codec.profile.cursor pass.cursor) used
+
+def stepWith {α γ δ : Type} (codec : Codec σ β ε τ ρ) (frameLimits : Stream.Limits) (input : KBytes)
+    (before : Cursor α) (refuse : Many.Error → δ)
+    (update : Nat → BatchMessage → Int → Bool → Step before γ δ)
+    (record : Nat → BatchMessage → Step before γ δ) : Step before γ δ :=
+  Many.Delta.Internal.stepUsing frameLimits before
+    (Stream.Internal.readNextUsing codec.profile.parse frameLimits input) refuse update record
+
 structure ActiveState (ρ : Type) (fields : List MixedValueField) where
   active : Active fields
   physical : Nat
@@ -84,20 +111,14 @@ def appendStep (codec : Codec σ β ε τ ρ) (frameLimits : Stream.Limits) (inp
   match checkAppend frameLimits before before.bindings.active id delta message.metadata.rowCount with
   | .error cause => .refused (.lifecycle cause)
   | .ok plan =>
-    let kind := plan.slot.val.kind
-    match codec.profile.expand frameLimits.ipc input [baseField kind] (decoder codec before)
-        plan.work size message with
+    match readDictionary codec frameLimits input plan.slot.val.kind (decoder codec before) plan.work size message with
     | .error cause => .refused (.codec cause)
-    | .ok (logical, next) =>
-      match Compressed.Internal.decodeBase codec.profile.bytes codec.profile.typedError
-          kind message.metadata.nodes logical with
-      | .error cause => .refused (.codec cause)
-      | .ok values =>
-        match bindAppend before.bindings.active id values with
-        | .error cause => .refused (.lifecycle (.mixed cause))
-        | .ok active =>
-          .next (.append id values) (commitAppend codec before active.val next message.metadata.rowCount plan.more)
-            (by simp [Cursor.fuel, commitAppend, plan.count])
+    | .ok (values, next) =>
+      match bindAppend before.bindings.active id values with
+      | .error cause => .refused (.lifecycle (.mixed cause))
+      | .ok active =>
+        .next (.append id values) (commitAppend codec before active.val next message.metadata.rowCount plan.more)
+          (by simp [Cursor.fuel, commitAppend, plan.count])
 
 def recordStep (codec : Codec σ β ε τ ρ) (frameLimits : Stream.Limits) (input : KBytes)
     {fields : List MixedValueField} (before : Cursor (ActiveState ρ fields))
@@ -114,7 +135,7 @@ def recordStep (codec : Codec σ β ε τ ρ) (frameLimits : Stream.Limits) (inp
 
 def step (codec : Codec σ β ε τ ρ) (frameLimits : Stream.Limits) (input : KBytes)
     {fields : List MixedValueField} (before : Cursor (ActiveState ρ fields)) : Step before Event (Error ε) :=
-  stepUsing frameLimits before (Stream.Internal.readNextUsing codec.profile.parse frameLimits input)
+  stepWith codec frameLimits input before
     (.lifecycle ∘ .stream) (appendStep codec frameLimits input before) (recordStep codec frameLimits input before)
 
 def fail (wire : Many.Internal.Cursor) (cause : Error ε) : Termination ε :=
@@ -134,8 +155,7 @@ def afterBases (limits : Limits σ β ε τ ρ) (input : KBytes) (fields : List 
   match pass.failure with
   | some cause => ([], fail (limits.codec.profile.cursor pass.cursor) (.codec cause))
   | none =>
-    match Values.Internal.prepare fields pass.seen.reverse (limits.codec.profile.cursor pass.cursor)
-        (limits.typed.stream.entries - pass.entries) with
+    match prepareBindings limits.codec fields pass (limits.typed.stream.entries - pass.entries) with
     | .error cause => ([], fail (limits.codec.profile.cursor pass.cursor) (.lifecycle (.mixed cause)))
     | .ok (bindings, wire) =>
       readTailWith fail (finish input) (step limits.codec (forWidth limits.typed fields.length) input)
@@ -148,9 +168,7 @@ prefix with each record interpreted at its own dictionary snapshot. -/
 def read (limits : Limits σ β ε τ ρ) (input : KBytes) : Except Many.OpenError (Trace ε) := do
   let (fields, cursor) ← Mixed.Internal.openSchemaWith limits.codec.profile.schema
     dictionaryFields limits.typed input
-  let pass := readBasesWith (Compressed.Internal.nextBase limits.codec.profile
-    (forWidth limits.typed fields.length) input fields)
-    (dictionaryFields fields).length limits.typed.stream.entries (limits.codec.initial cursor) []
+  let pass := Internal.readBases limits.codec limits.typed input fields limits.typed.stream.entries cursor
   let (events, stop) := Internal.afterBases limits input fields pass
   return ⟨fields, pass.seen.reverse, events, stop⟩
 
@@ -198,8 +216,7 @@ def AfterBasesWire (limits : Limits σ β ε τ ρ) (spec : Compressed.WireSpec 
   match pass.failure with
   | some cause => events = [] ∧ stop = fail (limits.codec.profile.cursor pass.cursor) (.codec cause)
   | none =>
-    match Values.Internal.prepare fields pass.seen.reverse (limits.codec.profile.cursor pass.cursor)
-        (limits.typed.stream.entries - pass.entries) with
+    match prepareBindings limits.codec fields pass (limits.typed.stream.entries - pass.entries) with
     | .error cause => events = [] ∧ stop = fail (limits.codec.profile.cursor pass.cursor) (.lifecycle (.mixed cause))
     | .ok (bindings, wire) =>
       TailWire limits.codec spec (forWidth limits.typed fields.length) input

@@ -505,17 +505,18 @@ def check_many_dictionary_deltas(regenerate):
     print(f"{path.name}: mutated premature index rejected, earlier batch preserved")
 
 
-def advertise_replacement_feature(produced):
+def advertise_replacement_feature(produced, features=(1,)):
     # Insert a Schema table pointing at the producer's original field vector.
     # The original dictionary, record and EOS frames remain byte-identical.
     metadata_size, = struct.unpack_from("<I", produced, 4)
     assert struct.unpack_from("<I", produced, 32) == (12,)
     prefix = bytearray(produced[:36])
-    struct.pack_into("<I", prefix, 4, metadata_size + 40)
+    growth = 32 + 8 * len(features)
+    struct.pack_into("<I", prefix, 4, metadata_size + growth)
     struct.pack_into("<I", prefix, 32, 16)
-    fragment = struct.pack("<6H4IQI", 12, 12, 0, 4, 0, 8, 12, 40, 4, 1, 1, 0)
+    fragment = struct.pack(f"<6H4I{len(features)}QI", 12, 12, 0, 4, 0, 8, 12, growth, 4, len(features), *features, 0)
     advertised = bytes(prefix) + fragment + produced[36:]
-    assert advertised[8 + metadata_size + 40:] == produced[8 + metadata_size:]
+    assert advertised[8 + metadata_size + growth:] == produced[8 + metadata_size:]
     return advertised
 
 

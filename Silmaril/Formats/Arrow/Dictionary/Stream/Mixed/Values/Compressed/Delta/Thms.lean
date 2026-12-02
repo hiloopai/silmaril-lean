@@ -5,6 +5,24 @@ import Silmaril.Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.D
 
 public section
 
+namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Delta.Internal
+
+open Values (TypedColumn baseField)
+
+theorem read_dictionary_wire {σ β ε τ ρ : Type} {codec : Codec σ β ε τ ρ}
+    {spec : Compressed.WireSpec σ β} {frameLimits : Stream.Limits} {input : KBytes}
+    {kind : Arrow.FieldType} {state next : σ} {work size : Nat} {message : BatchMessage}
+    {values : TypedColumn} (sound : Compressed.ExpandSound codec.profile spec) (wf : input.wf = true)
+    (decoded : readDictionary codec frameLimits input kind state work size message = .ok (values, next)) :
+    ∃ logical, (spec.body input [baseField kind] state work size message logical ∧
+      spec.next input [baseField kind] state work size message logical next) ∧
+      values.kind = kind ∧ Compressed.BaseColumnWire codec.profile.bytes kind
+        message.metadata.nodes logical values.cells :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Delta.read_dictionary_wire sound wf decoded
+
+end Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Delta.Internal
+
+
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Delta
 
 open Stream.Mixed.Values (Batch TypedColumn rowWork bufferIndex ColumnsWireUsing)
