@@ -1,0 +1,68 @@
+module
+
+public import Silmaril.Logic.Milawa.Level10.Typed.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Record.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Assumptions.Defs
+
+@[expose] public section
+
+namespace Silmaril.Milawa.Level10.Live
+
+open OrderedRewrite (Batch)
+open Level1 (Appeal)
+open ClauseRewrite.Live (Control StepRecord crewrite assumptionContradiction)
+
+/-- The fast summary and the slow record share all plan fields. The slow
+slot uses the exact projection of the supported Level 8 CCSteps. -/
+structure Plan where
+  fields : PlanFields
+  record : Option (List StepRecord) := none
+
+def Plan.recordMatches (plan : Plan) (steps : List Level8.CcStep) : Bool :=
+  match plan.record with
+  | none => true
+  | some stored => steps.mapM StepRecord.ofStep == some stored
+
+/-- RW.CREWRITE-CLAUSE-AUX over the empty-database and initial
+contradiction branches. Each use starts with the exact todo/done hypbox. -/
+def sweep (ctrl : Control) :
+    List Term → List Term → List Level8.CcStep → Option (List Level8.CcStep)
+  | [], _, acc => some acc
+  | term :: todo, done, acc => do
+    let box : Level8.Hypbox := ⟨todo, done⟩
+    match ← assumptionContradiction ctrl.world box with
+    | some trace => return ⟨term, box, .contradiction trace⟩ :: acc
+    | none =>
+      let rewritten ← crewrite ctrl box ctrl.world.rlimit ctrl.world.blimit [] term true {}
+      let acc := ⟨term, box, .rewrite rewritten.value⟩ :: acc
+      let rhs := rewritten.value.header.rhs
+      if Level8.obvious rhs then return acc
+      else sweep ctrl todo (rhs :: done) acc
+
+/-- Recompute the selected live world and check the declared slow record. -/
+def compute (ctx : Context) (worlds : List World) (index : Nat) (plan : Plan) : Option Batch := do
+  let world ← World.resolve ctx index worlds
+  if !plan.fields.original.all (Level8.termAtbl ctx) then none else
+  let steps ← sweep (Control.fromWorld ctx world plan.fields.theoryName) plan.fields.original [] []
+  if !plan.recordMatches steps then none else
+  Batch.ofList steps
+
+def claimsGuard (ctx : Context) (worlds : List World) (index : Nat) (plan : Plan)
+    (goal : Formula) (claims : List Formula) : Bool :=
+  match compute ctx worlds index plan with
+  | none => false
+  | some steps => (goal == steps.goal) && Typed.recordClaimsGuard ctx plan.fields steps claims
+
+def BuildFacts (ctx : Context) (steps : Batch) : Prop :=
+  match steps.first.evidence with
+  | .rewrite _ => steps.rewriteFacts ctx
+  | .contradiction trace => Level8.CcStepContradictionFacts ctx steps.first.box trace ∧
+      ∀ step ∈ steps.rest, step.rewriteFacts ctx
+
+def build (ctx : Context) (worlds : List World) (index : Nat) (plan : Plan)
+    (goal : Formula) (children : List Appeal) : Option Appeal := do
+  let steps ← compute ctx worlds index plan
+  if goal == steps.goal then Typed.buildRecord ctx plan.fields steps children else none
+
+end Silmaril.Milawa.Level10.Live
