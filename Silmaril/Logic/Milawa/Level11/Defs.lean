@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Use.Defs
 public import Silmaril.Logic.Milawa.Level11.Induct.Thms
+public import Silmaril.Logic.Milawa.Level11.Fertilize.Thms
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -61,6 +62,7 @@ inductive Tactic where
   | generalizeFirst (expr : Term) (name : String)
   | generalizeAll (expr : Term) (name : String)
   | induct (extras : Induct.Extras)
+  | fertilize (extras : Fertilize.Extras)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -90,6 +92,7 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
         !(old.any fun goal => goal.any (occursFree name)) &&
         new == old.map (List.map (replaceTerm expr (.var name)))
   | .induct extras => Induct.sourceStepOk ctx extras old new
+  | .fertilize extras => Fertilize.sourceStepOk ctx extras old new
 
 def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .original goals => goalsOk ctx goals
@@ -112,7 +115,16 @@ structure Input where
   children : List Level1.Appeal
 
 
-def Tactic.compileStep (ctx : Context) (inductEnv : Option (Induct.FormulaEnvironment ctx))
+def instantiate (expr : Term) (name : String) (proof : Level1.Appeal) : Level1.Appeal :=
+  let sigma := [(name, expr)]
+  .node .instantiation (proof.claim.substitute sigma) [proof] (.substitution sigma)
+
+/-- The tactic facts supplied at the wrapper boundary. -/
+structure CompilerEnvironment (ctx : Context) : Type where
+  induct : Induct.FormulaEnvironment ctx
+  fertilize : Fertilize.Environment ctx
+
+def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
     (tactic : Tactic) (old current : Goals) (proofs : List Level1.Appeal) : Option (List Level1.Appeal) :=
   match tactic, proofs with
   | .world _, _ => some proofs
@@ -123,29 +135,32 @@ def Tactic.compileStep (ctx : Context) (inductEnv : Option (Induct.FormulaEnviro
   | .generalizeFirst .., [] => none
   | .generalizeAll expr name, _ => some (proofs.map (instantiate expr name))
   | .induct extras, _ => do
-    let env ← inductEnv
-    Induct.compileStepWith ctx env extras old current proofs
+    let facts ← env
+    Induct.compileStepWith ctx facts.induct extras old current proofs
+  | .fertilize extras, _ => do
+    let facts ← env
+    Fertilize.compileStepWith ctx facts.fertilize extras old current proofs
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
-def Skeleton.compileHistory (ctx : Context) (inductEnv : Option (Induct.FormulaEnvironment ctx)) :
+def Skeleton.compileHistory (ctx : Context) (env : Option (CompilerEnvironment ctx)) :
     Skeleton → List Level1.Appeal → Option (List Level1.Appeal)
   | .original _, proofs => some proofs
   | .step current tactic history, proofs => do
-      let prior ← tactic.compileStep ctx inductEnv history.goals current proofs
+      let prior ← tactic.compileStep ctx env history.goals current proofs
       if matchesGoals history.goals prior then
-        history.compileHistory ctx inductEnv prior
+        history.compileHistory ctx env prior
       else none
 
 def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   worldsOk ctx input.worlds &&
     sourceAccepts ctx input.method input.skeleton input.claim (input.children.map Level1.Appeal.claim)
 
-/-- Lower a skeleton using the formula-compiler facts supplied by its wrapper. -/
-def compileCore (ctx : Context) (inductEnv : Option (Induct.FormulaEnvironment ctx))
+/-- Lower a skeleton using the tactic facts supplied by its wrapper. -/
+def compileCore (ctx : Context) (env : Option (CompilerEnvironment ctx))
     (input : Input) : Option Level1.Appeal := do
   if !(input.sourceOk ctx && Level1.Appeal.checkForest ctx input.children) then none else
-    let original ← input.skeleton.compileHistory ctx inductEnv input.children
+    let original ← input.skeleton.compileHistory ctx env input.children
     if Level1.Appeal.checkForest ctx original then
       original.find? (fun proof => proof.claim == input.claim)
     else none

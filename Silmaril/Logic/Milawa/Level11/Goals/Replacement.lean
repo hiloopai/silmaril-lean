@@ -21,8 +21,4 @@ mutual
         .cons (replaceTerm expr replacement arg) (replaceArgs expr replacement rest)
 end
 
-def instantiate (expr : Term) (name : String) (proof : Level1.Appeal) : Level1.Appeal :=
-  let sigma := [(name, expr)]
-  .node .instantiation (proof.claim.substitute sigma) [proof] (.substitution sigma)
-
 end Silmaril.Milawa.Level11

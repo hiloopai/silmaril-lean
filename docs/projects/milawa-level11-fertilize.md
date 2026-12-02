@@ -4,7 +4,7 @@ Import `Silmaril.Logic.Milawa.Level11.Fertilize.Thms` for the typed validator
 and the standalone checked transition. The source is ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Level 11 interfaces](milawa-level11.md) · [Level 1 checker](milawa-level1.md) ·
-[License](../../NOTICES/Milawa)
+[License](../../NOTICES/milawa/LICENSE.md)
 
 `Extras` represents the decoded `(target, replacement)` tuple.
 `shapeOk` checks both terms, the presence of one of the two exact
@@ -30,24 +30,35 @@ Lambda applications use beta reduction and a recursive pair of simultaneous
 substitutions in the body. The witness transports each changed literal to
 the old clause under that disjunct, then uses the selected negative equality
 hypothesis and cut to discharge it. When both orientations occur, the
-compiler uses the forward one. The compiler constructs an ordered, checked Level 1 forest for the old
-goals, carrying the original tail appeals forward. [Replacement builder][replace-proof] ·
+compiler uses the forward one. It constructs an ordered, checked Level 1
+forest for the old goals, carrying the original tail appeals forward. [Replacement builder][replace-proof] ·
 [Lambda equality][lambda] · [Clause update][update] · [Source compiler][compiler]
 
 `compileStep_checked` certifies the resulting forest and its ordered goals.
 `compileStep_derives` proves `Level1.Derives` in the input context for each
-returned conclusion. `compileStepWith_complete` proves that the source guard, exact ordered
-current conclusions, a checked current forest and the pinned builder
+returned conclusion. `compileStepWith_complete` proves that the source guard,
+exact ordered current conclusions, a checked current forest and the pinned builder
 facts suffice to construct a witness. `compileStepWith_checked` states
 the exact old goals, checked forest and preserved tail. The contracts
 start at typed input and checked Level 1 children.
+
+## Skeleton dispatch
+
+`Tactic.fertilize` dispatches the typed guard. In the backward history the
+compiler uses the `Fertilize.Environment` from `Wrapper.environment`.
+`Wrapper.staticOk_iff` supplies the four theorem memberships and one
+axiom membership above, with `EQUAL/2` and `NOT/1` from the fixed arities.
+`Wrapper.fertilize_complete` proves the actual dispatcher returns an ordered
+checked forest, with `prior.drop 1 = children.drop 1`, from those static facts,
+the local guard and the ordered checked children. The same wrapper can run
+INDUCT and FERTILIZE within one history.
+[Level 11 integration and pending local cases](milawa-level11.md#pending-local-cases)
 
 ## Verification
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Fertilize/Tests.lean
-lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Fertilize.Tests
 ```
 
 Fixtures cover both orientations, a two-argument call, nested lambdas with
