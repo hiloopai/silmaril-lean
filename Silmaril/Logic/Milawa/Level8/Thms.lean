@@ -1,0 +1,76 @@
+module
+
+public import Silmaril.Logic.Milawa.Level8.Witness.Defs
+public import Silmaril.Logic.Milawa.Level1.Thms
+import Silmaril.Proofs.Logic.Milawa.Level8
+
+public section
+
+namespace Silmaril.Milawa.Level8
+
+theorem trace_guard_iff (trace : Trace) (ctx : Context) :
+    trace.guard ctx = true ↔
+      trace.box.atbl ctx = true ∧ termAtbl ctx trace.lhs = true ∧ termAtbl ctx trace.rhs = true ∧
+      trace.subtraces = [] ∧ trace.extras = .nil ∧ trace.LeafMethod :=
+  Proofs.trace_guard_iff trace ctx
+
+theorem negative_iff_guard_iff (trace : Eqtrace) (ctx : Context) (box : Hypbox) :
+    trace.guard ctx box = true ↔ trace.method = "NEGATIVE-IFF" ∧ trace.iffp = true ∧
+      trace.subtraces = [] ∧ trace.lhs = nilTerm ∧ trace.rhs = truthTerm ∧
+      ∃ nhyp ∈ box.left ++ box.right, negativeNil nhyp = true :=
+  Proofs.negative_iff_guard_iff trace ctx box
+
+theorem compatibleFrom_iff (goal : Formula) (steps : List CcStep) :
+    compatibleFrom goal steps = true ↔ CompatibleFrom goal steps :=
+  Proofs.compatibleFrom_iff goal steps
+
+theorem ccsteps_guard_iff (input : RuleAppeal) (ctx : Context) (first : CcStep) (rest : List CcStep)
+    (payload : input.payload = .ccsteps (first :: rest)) :
+    input.sourceGuard ctx = true ↔
+      input.method = "RW.CCSTEP-LIST-BLDR" ∧ input.conclusion.syntaxOk = true ∧
+      first.guard ctx = true ∧ (∀ step ∈ rest, step.guard ctx = true) ∧
+      CompatibleFrom first.originalGoal rest ∧
+      input.conclusion = (rest.getLast?.getD first).originalGoal ∧
+      input.children.map Level1.Appeal.claim = (ccstepPremises first rest).ordered :=
+  Proofs.ccsteps_guard_iff input ctx first rest payload
+
+theorem compile_trace_guard_iff (input : RuleAppeal) (ctx : Context) (trace : Trace)
+    (payload : input.payload = .compileTrace trace) :
+    input.sourceGuard ctx = true ↔
+      input.method = "RW.COMPILE-TRACE" ∧ input.conclusion.syntaxOk = true ∧
+      trace.guard ctx = true ∧ input.conclusion = trace.formula ∧
+      input.children.map Level1.Appeal.claim = keepLast trace.forced :=
+  Proofs.compile_trace_guard_iff input ctx trace payload
+
+theorem forced_mem (first : CcStep) (rest : List CcStep) {step : CcStep} {f : Formula}
+    (member : step ∈ first :: rest) (forced : f ∈ step.forcedGoals) :
+    f ∈ (ccstepPremises first rest).forced :=
+  Proofs.forced_mem first rest member forced
+
+theorem lower_spec {input : RuleAppeal} {ctx : Context} {witness : Level1.Appeal}
+    (lowered : input.lower ctx = some witness) :
+    input.sourceGuard ctx = true ∧ Level1.Appeal.checkForest ctx input.children = true ∧
+      Level1.level.Accepts ctx witness input.conclusion :=
+  Proofs.lower_spec lowered
+
+/-- The reduction is an executable construction of a checked Level 1 appeal
+in the same context. -/
+def ruleLevel_refines : ruleLevel.Refines Level1.level :=
+  Proofs.refines
+
+theorem ruleLevel_contract : ruleLevel.Contract :=
+  ruleLevel_refines.contract Level1.level_contract
+
+theorem source_guard_of_accepts {input : RuleAppeal} {ctx : Context} {f : Formula}
+    (accepted : ruleLevel.Accepts ctx input f) : input.sourceGuard ctx = true ∧ f = input.conclusion :=
+  Proofs.source_guard_of_accepts accepted
+
+/-- The checked path additionally requires acceptance of the supplied children
+and of the generated witness. The source guard alone does not imply success. -/
+theorem accepts_iff {input : RuleAppeal} {ctx : Context} {f : Formula} :
+    ruleLevel.Accepts ctx input f ↔ f = input.conclusion ∧
+      Level1.Appeal.checkForest ctx input.children = true ∧
+      ∃ witness, input.candidate ctx = some witness ∧ Level1.level.Accepts ctx witness f :=
+  Proofs.accepts_iff
+
+end Silmaril.Milawa.Level8
