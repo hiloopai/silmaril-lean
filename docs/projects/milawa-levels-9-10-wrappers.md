@@ -83,7 +83,7 @@ one-step theorem with children checked at the active level.
 
 | Local tag | Payload and source-visible arguments |
 | --- | --- |
-| `RW.WORLD-UREWRITE-LIST-BLDR` | Original and result clauses, theory name, and world index. The live guard recomputes the forward result and takes its single forward residual claim. The witness compiler supplies the reverse CCStep residual internally. |
+| `RW.WORLD-UREWRITE-LIST-BLDR` | Original and result clauses, theory name, and world index. The live guard recomputes the forward result and takes its single forward residual claim. The witness compiler restores every literal from that forward proof. |
 | `RW.CREWRITE-CLAUSE-PLAN-COMPILER` | World index and live plan. The guard checks the recomputed summary and the exact decoded reverse record when one is supplied. An open head takes the residual first, followed by forced claims in last-occurrence order. A closed head consumes only the ordered forced claims. |
 
 The world-rewrite adapter keeps the caller's axiom and theorem tables and
@@ -99,8 +99,9 @@ and the exact residual compatibility chain. Every tail entry has rewrite
 evidence. For a rewrite head, the wrapper memberships and accepted trace
 guards give each rewrite's recipe facts. For a contradiction head, the
 Level 6 memberships inherited through Level 8 supply the selected EqTrace
-facts. The Level 9 batch has a residual at its head and uses the rewrite
-case. Both use the primitive arities from the same caller tables.
+facts. Level 9 compiles the ordered empty-hypbox IFF traces and applies
+literal transport at each position, including when its right-hand side
+is an obvious term. Both use the primitive arities from the same caller tables.
 `crewrite_record_of_guard` exposes the recomputed batch and its
 `BuildFacts`. `urewrite_witness` and `crewrite_witness` produce the
 compiler result from the ordered child claims and their Level 1 derivations.
@@ -114,9 +115,10 @@ The Level 10 assumption producer computes ordered row joins, database
 lookup and the first contradiction after each update. The slow record
 checks the full ordered EqTrace tree, including the left and right children
 of a join. The live fragment gates reached, syntactically matched rules with
-nonempty restrictions. Positive-budget Level 9 IF and Level 10 IF/NOT
-remain outside this delivery. The Level 9 builder still needs a residual
-through each CCStep. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
+nonempty restrictions. A dedicated IF/NOT term compiler is separate:
+Level 9 gates reached positive-budget IF and Level 10 gates reached IF
+and NOT. Level 9 requires one proof of the entire forward result even
+when a literal in that result is already obvious. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
 [Supported live rewrite fragment](milawa-live-rewrite.md)
 
 The exact envelope and predecessor results are over typed appeals and
@@ -147,7 +149,10 @@ slow plan whose residual is supplied by Level 9, both fast and slow
 plan fields, forced order and multiplicity, a closed rewrite and a
 contradiction head. The post-join fixture checks an exact slow
 contradiction record and rejects it when the two EqTrace children exchange
-positions. GROUND fixtures exercise the world and envelope
+positions. The Level 9 fixture uses GROUND to produce an obvious middle
+literal and checks the exact forward residual, reversed and missing
+residual rejection, and a checked witness in the caller's context.
+GROUND fixtures exercise the world and envelope
 definition spines, including shadowed equations. The tests audit
 the public wrapper and witness theorems.
 The inventory audit reads the source's registrations and formula forms,

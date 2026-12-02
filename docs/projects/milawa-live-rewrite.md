@@ -50,9 +50,9 @@ termination measure with a phase and structural size.
   applied lambdas. It uses ordered unconditional rule search, ground
   evaluation, congruence and beta. The builder guard compares the exact
   forward result and single forward child formula. `build_from_claims`
-  proves the transport to the reverse CCStep premise and returns a
-  checked Level 1 witness at the original clause. The reverse CCStep proof
-  path requires a residual through every position.
+  rebrackets that checked proof for the reverse walk and transports
+  each literal using its checked IFF trace. The compiler keeps using
+  the supplied proof at obvious positions. [Source clause builder][urewrite-clause]
 - Level 10 computes the reverse CCStep record for quotes, variables,
   lambdas and generic calls with both outside and inside rules. The sweep
   preserves the source todo and done lists, stops at closure, and retains
@@ -126,12 +126,11 @@ silently use the ambient one.
   false result and an unevaluable restriction. UREWRITE's IF and CREWRITE's
   IF and NOT recurrences remain gated. Conditional IF also needs
   branch-local assumptions and fresh caches.
-- The Level 9 proof path for a source residual containing an obvious term
-  needs the source unconditional clause builder's literal transport.
-  Evaluating against a different selected-world definition spine needs
-  a transport theorem from its evaluator context to the live compiler
-  context. Raw source record decoding and full fast evaluator
-  correspondence remain separate from the typed projection.
+- Raw source record decoding and full fast evaluator correspondence
+  remain separate from the typed projection. Each live evaluation uses
+  the selected world's definition spine in both the evaluator and trace
+  compiler. The mixed wrapper transports checked Level 1 witnesses back
+  to the caller's original context.
 - The wrapper supplies the full live context, including the envelope
   definition spine, to the claims guard. Level 10 callers with landed
   Level 8 `SourceContext` can use `build_from_live_claims`. Level 11 can
@@ -184,3 +183,4 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logi
 [lookup]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/try-equiv-database.lisp#L270-L321
 [assumption-trace]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-builders.lisp#L397-L410
 [smart-negate]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/smart-negate.lisp#L40-L68
+[urewrite-clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/urewrite-clause.lisp#L45-L65
