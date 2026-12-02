@@ -82,6 +82,12 @@ theorem sourceAccepts_iff {ctx : Context} {method : String} {skeleton : Skeleton
   cases goals : goalFormulas skeleton.originalGoals <;>
     simp [sourceAccepts, goals, and_assoc]
 
+theorem compileCore_checked {ctx : Context} {env : Option (Induct.FormulaEnvironment ctx)}
+    {input : Input} {proof : Level1.Appeal}
+    (compiled : compileCore ctx env input = some proof) :
+    input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim :=
+  Proofs.compileCore_checked compiled
+
 theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
     (compiled : compile ctx input = some proof) :
     input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim :=
