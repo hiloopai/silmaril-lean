@@ -18,7 +18,7 @@ theorem wfOr (h : FormulaOK ctx (a ⋎ b)) : FormulaOK ctx a ∧ FormulaOK ctx b
   Bool.and_eq_true_iff.mp h
 
 mutual
-  private theorem wfTermMono (t : Term) {arity arity' : String → Nat → Bool}
+  theorem wfTermMono (t : Term) {arity arity' : String → Nat → Bool}
       {scope : String → Bool} (h : t.wellFormed arity scope = true)
       (le : ∀ f n, arity f n = true → arity' f n = true) :
       t.wellFormed arity' scope = true := by
@@ -41,6 +41,70 @@ mutual
       simp only [Arguments.wellFormed, Bool.and_eq_true] at h ⊢
       exact ⟨wfTermMono a h.1 le, wfArgsMono rest h.2 le⟩
 end
+
+theorem wfFormulaMono (f : Formula) {arity arity' : String → Nat → Bool}
+    (h : f.wellFormed arity = true) (le : ∀ name count, arity name count = true →
+      arity' name count = true) : f.wellFormed arity' = true := by
+  induction f with
+  | pequal l r =>
+    have h' := Bool.and_eq_true_iff.mp h
+    exact Bool.and_eq_true_iff.mpr ⟨wfTermMono l h'.1 le, wfTermMono r h'.2 le⟩
+  | pnot a ih => exact ih h
+  | por a b ihA ihB =>
+    have h' := Bool.and_eq_true_iff.mp h
+    exact Bool.and_eq_true_iff.mpr ⟨ihA h'.1, ihB h'.2⟩
+
+private theorem wfSubstLength (args : Arguments) (sigma : Substitution) :
+    (args.substitute sigma).length = args.length := by
+  induction args using Arguments.rec (motive_1 := fun _ => True) with
+  | var | quote | call | lambda => trivial
+  | nil => rfl
+  | cons _ _ _ ih => simp only [Arguments.substitute, Arguments.length, ih]
+
+mutual
+  private theorem wfSubstTerm {arity : String → Nat → Bool} (sigma : Substitution) (t : Term)
+      (h : t.wellFormed arity (fun _ => true) = true)
+      (bindings : ∀ name val, sigma.lookup name = some val →
+        val.wellFormed arity (fun _ => true) = true) :
+      (t.substitute sigma).wellFormed arity (fun _ => true) = true := by
+    cases t with
+    | var name =>
+      simp only [Term.substitute]
+      cases eq : sigma.lookup name with
+      | none => exact h
+      | some val => exact bindings name val eq
+    | quote _ => exact h
+    | call name args =>
+      simp only [Term.substitute, Term.wellFormed, Bool.and_eq_true] at h ⊢
+      exact ⟨⟨h.1.1, by simpa only [wfSubstLength args sigma] using h.1.2⟩,
+        wfSubstArgs sigma args h.2 bindings⟩
+    | lambda names body args =>
+      simp only [Term.substitute, Term.wellFormed, Bool.and_eq_true, wfSubstLength] at h ⊢
+      exact ⟨h.1, wfSubstArgs sigma args h.2 bindings⟩
+
+  private theorem wfSubstArgs {arity : String → Nat → Bool} (sigma : Substitution)
+      (args : Arguments) (h : args.wellFormed arity (fun _ => true) = true)
+      (bindings : ∀ name val, sigma.lookup name = some val →
+        val.wellFormed arity (fun _ => true) = true) :
+      (args.substitute sigma).wellFormed arity (fun _ => true) = true := by
+    cases args with
+    | nil => rfl
+    | cons a rest =>
+      simp only [Arguments.substitute, Arguments.wellFormed, Bool.and_eq_true] at h ⊢
+      exact ⟨wfSubstTerm sigma a h.1 bindings, wfSubstArgs sigma rest h.2 bindings⟩
+end
+
+theorem wfSubstFormula {f : Formula} (sigma : Substitution) (h : FormulaOK ctx f)
+    (bindings : ∀ name val, sigma.lookup name = some val → TermOK ctx val) :
+    FormulaOK ctx (f.substitute sigma) := by
+  induction f with
+  | pequal l r =>
+    have h' := Bool.and_eq_true_iff.mp h
+    exact Bool.and_eq_true_iff.mpr
+      ⟨wfSubstTerm sigma l h'.1 bindings, wfSubstTerm sigma r h'.2 bindings⟩
+  | pnot a ih => exact ih h
+  | por a b ihA ihB =>
+    exact Bool.and_eq_true_iff.mpr ⟨ihA (wfOr h).1, ihB (wfOr h).2⟩
 
 theorem syntaxTerm {t : Term} (h : TermOK ctx t) : t.syntaxOk = true :=
   wfTermMono t h (by simp)
@@ -171,16 +235,22 @@ private theorem combineImplications (x y target : Formula)
   have first := cut (rotate (schema wf)) left
   exact contractUnder (associateRight (cut (associateRight first) right))
 
+theorem implyByLeaves (source : Disjunction) (target : Formula)
+    (wf : FormulaOK ctx source.formula)
+    (rules : ∀ f ∈ source.leaves, Derives ctx (∼f ⋎ target)) :
+    Derives ctx (∼source.formula ⋎ target) := by
+  induction source with
+  | leaf f => exact rules f List.mem_cons_self
+  | join left right ihL ihR =>
+    exact combineImplications left.formula right.formula target wf
+      (ihL (wfOr wf).1 (fun f hf => rules f (List.mem_append_left _ hf)))
+      (ihR (wfOr wf).2 (fun f hf => rules f (List.mem_append_right _ hf)))
+
 private theorem implyFromSubset (source target : Disjunction)
     (wf : FormulaOK ctx source.formula)
     (targetWf : FormulaOK ctx target.formula) (subset : ∀ f ∈ source.leaves, f ∈ target.leaves) :
-    Derives ctx (∼source.formula ⋎ target.formula) := by
-  induction source with
-  | leaf f => exact implyFromLeaf target targetWf (subset f List.mem_cons_self)
-  | join left right ihL ihR =>
-    exact combineImplications left.formula right.formula target.formula wf
-      (ihL (wfOr wf).1 (fun f hf => subset f (List.mem_append_left _ hf)))
-      (ihR (wfOr wf).2 (fun f hf => subset f (List.mem_append_right _ hf)))
+    Derives ctx (∼source.formula ⋎ target.formula) :=
+  implyByLeaves source target.formula wf (fun _ mem => implyFromLeaf target targetWf (subset _ mem))
 
 theorem deriveDisjunction (source target : Disjunction)
     (d : Derives ctx source.formula) (targetWf : FormulaOK ctx target.formula)
@@ -194,7 +264,7 @@ theorem deriveDisjunctionOfSubset (source target : Disjunction)
     Derives ctx target.formula :=
   deriveDisjunction source target d (wellFormedOfLeaves target additional) subset
 
-private theorem leafWellFormed (tree : Disjunction) (wf : FormulaOK ctx tree.formula)
+theorem leafWellFormed (tree : Disjunction) (wf : FormulaOK ctx tree.formula)
     {f : Formula} (member : f ∈ tree.leaves) : FormulaOK ctx f := by
   induction tree with
   | leaf a =>
