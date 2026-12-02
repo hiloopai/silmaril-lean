@@ -1,7 +1,8 @@
 # Milawa Level 11 cumulative envelope
 
-Import `Silmaril.Logic.Milawa.Level11.Envelope.Thms` for the typed outer
-checker, source gates, predecessor projection and one-step contract.
+Import `Silmaril.Logic.Milawa.Level11.Mixed.Thms` for the cumulative typed
+checker and its soundness contract. `Level11.Envelope.Thms` exposes the
+outer and static source gates and the predecessor projection.
 The pin is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Level 11 wrapper][wrapper] · [Level 10 wrapper](milawa-levels-9-10-wrappers.md) · [Source notice](../../NOTICES/milawa/LICENSE.md)
 
@@ -76,45 +77,67 @@ reads term arities or the live tables for the `USE` appeal.
 | Other tags and initial record | The source environment-success branch. |
 
 `EnvironmentRow.check_iff` and `Trace.envOk_iff` relate the Boolean
-environment checks to per-entry facts. The trace payload still needs its
-tactic-specific transition validator and tag/extras projection. An absent
-environment row represents the source default arm. In particular, a
-validator for a new tactic must preserve that tag's actual environment
-projection. [Environment dispatch][env]
+environment checks to per-entry facts. The concrete history projection preserves every ordered goal vector and
+tactic payload. `compilerSkeletonOk_iff` proves agreement with the
+typed history guard. The six supported world steps preserve the goals,
+and the outer checker validates every world in the input list.
+[Environment dispatch][env] · [History dispatch][steps] · [World steps][world]
 
-## Projection and remaining interfaces
+## Concrete predecessor and checked witnesses
 
-`proofp_level10_iff` uses the same typed auxiliary checker on both sides.
-It preserves the core, claim, context and both environment lists, and
-states the extra Level 11 facts for the reverse direction. Unmatched
-methods with inherited extras delegate the exact one-step call to Level 10.
-`step_inherited_derives` uses the existing predecessor soundness premises
-and derives the conclusion in the caller's context. It has no Level 11
-skeleton soundness premise.
+`proofp_level10_iff` compares the outer gates with the same auxiliary
+checker on both sides. It preserves the original context, core, claim,
+ordered envelope definitions and worlds, and states the extra Level 11
+facts needed for the reverse direction. `Mixed.proofp_level10` specializes
+the projection to the concrete Level 10 checker.
 
-On the staged local compiler slice, the cumulative facts suffice for the
-INDUCT, FERTILIZE, conditional substitution, CLEANUP and USE compiler
-environments. Their actual checks and witnesses remain in their owning
-modules. The separate compatibility check also projects the staged
-skeleton history and extras fields. Its local `Wrapper.StaticFacts`
-projection needs an additional definition check for `ctx.definitions`,
-because that API uses the context-owned list. The outer envelope checks
-its own `defs`. The compatibility proof keeps both lists and the
-original context intact.
+For inherited methods, `Mixed.sourceStep` forwards the original Level 10
+extras unchanged. Descent uses the active Level 11 checker, including under
+an inherited parent. The Level 10 one-step theorem uses the live caller
+tables and the ordered immediate child derivations. Level 8 GROUND reads
+the envelope definitions. The world rewrite guards select the first world
+at the named index and read that world's ordered definition spine.
+The separate executable `Level11.Wrapper` also checks `ctx.definitions`;
+`SourceContext.localStaticOk` takes that additional fact explicitly.
 
-Raw tuple and symbol decoding, non-NIL atomic list tails, active mixed-core
-auxiliary recursion, and complete tactic transition validation and lowering
-remain outside these proofs. The pinned local transition recognizer admits
-the skip tags. This layer reserves one dispatch tag for the skeleton
-compiler and leaves all individual tactic validators to their owning code.
+For a skeleton method, live table membership and first-match arities
+supply the INDUCT, FERTILIZE, conditional substitution, ELIM, SPLIT,
+CLEANUP and USE facts. `Mixed.skeleton_witness` reifies checked Level 1
+children in their exact order, runs the ordered history witness theorem,
+and selects a checked proof from the original goal vector. Both SPLIT
+variants have checked existential witnesses through Level 7. The
+executable history compiler's `runtimeSupported` predicate excludes them.
+
+`Mixed.check_witness` takes only concrete acceptance and returns a checked
+Level 1 witness in the original context. `Mixed.check_sound` then applies
+Level 1 soundness with the usual interpretation premises.
+
+## Supported tactics and typed boundary
+
+| Status | Tactic tags |
+| --- | --- |
+| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL` |
+| Checked goal-preserving world history | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` |
+| Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL`, `UREWRITE-FIRST`, `UREWRITE-ALL`, `CREWRITE-FIRST`, `CREWRITE-ALL`, `WATERFALL` |
+
+The source transition recognizer includes the skip tags and its compiler
+registrations include their obligations. Their compile branches are
+commented out in the pinned source. The cumulative registration inventory retains
+those obligations. Unsupported or undecoded payloads have no
+accepted typed constructor. `Mixed.Extras.malformed` rejects, as does a
+skeleton payload attached to an inherited method. The exactness results
+apply to decoded typed data. Raw tuple and symbol decoding and non-NIL
+atomic list tails are outside the checker. The inherited rewriting
+branches retain the concrete predecessor's restricted live plan and
+trace coverage. [History dispatch][steps] · [Compiler dispatch][compile-step]
 
 ## Verification
 
 ```sh
-lake build --wfail +Silmaril.Logic.Milawa.Level10.Wrapper.Tests \
-  +Silmaril.Logic.Milawa.Level11.Envelope.Tests
+lake build --wfail +Silmaril.Logic.Milawa.Level11.Envelope.Tests \
+  +Silmaril.Logic.Milawa.Level11.Mixed.Tests
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true \
-  Silmaril/Logic/Milawa/Level11/Envelope/Tests.lean
+  Silmaril/Logic/Milawa/Level11/Mixed/Tests.lean
 ```
 
 | Pinned file relative to `books/projects/milawa/ACL2` | SHA-256 |
@@ -145,3 +168,6 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true \
 [shape]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/skeletonp.lisp#L66-L77
 [arity]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/skeletonp.lisp#L250-L258
 [env]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/compiler.lisp#L344-L366
+[steps]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/compiler.lisp#L309-L341
+[world]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/compiler.lisp#L129-L159
+[compile-step]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/compiler.lisp#L403-L502
