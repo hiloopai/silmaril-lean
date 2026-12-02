@@ -20,7 +20,7 @@ theorem step_iff_source {name : String} {rule : Rule} (found : ruleFor name = so
   simp only [step, found, Bool.and_eq_true,
     check_iff_source (certify_found found)]
 
-private theorem reduce_step {ctx : Context} {method : Level1.Method} {claim : Formula}
+theorem reduce_step {ctx : Context} {method : Level1.Method} {claim : Formula}
     {children : List Level1.Appeal} {extras : Level1.Extras}
     (accepted : step ctx method claim (children.map Level1.Appeal.claim) extras = true)
     (checked : Level1.Appeal.checkForest ctx children = true) :
