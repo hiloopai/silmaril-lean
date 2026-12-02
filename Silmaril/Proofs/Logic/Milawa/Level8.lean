@@ -31,7 +31,7 @@ theorem trace_guard_iff (trace : Trace) (ctx : Context) :
     trace.guard ctx = true ↔
       trace.box.atbl ctx = true ∧ termAtbl ctx trace.lhs = true ∧ termAtbl ctx trace.rhs = true ∧
       trace.subtraces = [] ∧ trace.extras = .nil ∧ trace.LeafMethod := by
-  simp [Trace.guard, trace_methodOk_iff, and_assoc]
+  simp [Trace.guard, TraceHeader.atbl, trace_methodOk_iff, and_assoc]
 
 theorem negative_iff_guard_iff (trace : Eqtrace) (ctx : Context) (box : Hypbox) :
     trace.guard ctx box = true ↔ trace.method = "NEGATIVE-IFF" ∧ trace.iffp = true ∧

@@ -45,20 +45,29 @@ def under (common : Option Formula) (f : Formula) : Formula :=
   | none => f
   | some p => .por p f
 
-/-- Source trace fields consumed by the supported leaf recognizers. These
-recognizers require NIL extras and no subtraces, so subtraces need no decoding. -/
-structure Trace where
-  method : String
+/-- The fields read from an already decoded trace by a parent constructor. -/
+structure TraceHeader where
   box : Hypbox
   lhs : Term
   rhs : Term
   iffp : Bool
+  deriving DecidableEq, Repr
+
+def TraceHeader.formula (trace : TraceHeader) : Formula :=
+  under trace.box.formula (relation trace.iffp trace.lhs trace.rhs)
+
+def TraceHeader.atbl (trace : TraceHeader) (ctx : Context) : Bool :=
+  trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs
+
+/-- Source trace fields consumed by the supported leaf recognizers. These
+recognizers require NIL extras and no subtraces, so subtraces need no decoding. -/
+structure Trace extends TraceHeader where
+  method : String
   subtraces : List Object := []
   extras : Object := .nil
   deriving Repr
 
-def Trace.formula (trace : Trace) : Formula :=
-  under trace.box.formula (relation trace.iffp trace.lhs trace.rhs)
+def Trace.formula (trace : Trace) : Formula := trace.toTraceHeader.formula
 
 def Trace.forced (trace : Trace) : List Formula :=
   if trace.method = "FORCE" then [trace.formula] else []
@@ -85,8 +94,8 @@ def Trace.LeafMethod (trace : Trace) : Prop :=
 /-- Typed, leaf-only part of the source trace syntax, step and arity checks.
 The three supported leaf methods impose no definition or theorem lookup. -/
 def Trace.guard (trace : Trace) (ctx : Context) : Bool :=
-  trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs &&
-    trace.subtraces.isEmpty && (trace.extras == .nil) && trace.methodOk
+  trace.toTraceHeader.atbl ctx && trace.subtraces.isEmpty &&
+    (trace.extras == .nil) && trace.methodOk
 
 /-- Exactly the negative encodings whose source `negative-term-guts` is NIL. -/
 def negativeNil : Term → Bool

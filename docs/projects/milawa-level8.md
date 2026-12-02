@@ -84,15 +84,67 @@ child reduction and the fallback for the cumulative dispatcher.
 [Full trace method and environment checks][traceenv] ·
 [Literal substitution][subst] · [Level 8 dispatcher and wrapper][dispatcher]
 
-This is typed source-field coverage for the stated leaf fragment.
-The raw object codec, the other 16 trace methods, general eqtrace
-validation, and correspondence with execution of the upstream Lisp
-dispatcher remain open. The standalone `LEVEL8.PROOFP` adapter also needs
-exact definition-list validation and membership in axioms, its expanded
-obligations, and an integration with the cumulative Level 7 fallback.
-The test context supplies only the displayed source facts and fixture
-premises. The branch does not establish that every source-positive appeal
-has a generated witness across the complete source checker.
+## Independent trace steps
+
+`Silmaril.Logic.Milawa.Level8.TraceStep.Thms` exposes checked, executable
+constructors over the shared `TraceHeader` fields. The constructor types
+encode the source tag, ordered child count and NIL extras. Each theorem
+establishes Level 1 acceptance of the *specific appeal it constructs*.
+The premises are the typed source field guard, already checked child
+appeals in the same context, and the applicable source wrapper facts.
+The proof uses the actual Level 1 rules to justify all new nodes.
+
+| Constructor | Sufficient inputs |
+| --- | --- |
+| `TRANSITIVITY` | Both children have the parent's hypbox and mode and their endpoints join exactly. The context has the selected relation arity and the exact `THEOREM-TRANSITIVITY-OF-IFF` or `THEOREM-TRANSITIVITY-OF-EQUAL` clause. The witness applies the instantiated theorem twice, with the common disjunct when present. [Recognizer][trans-guard] · [Compiler][trans-build] · [EQUAL theorem][equal-trans] |
+| `WEAKENING` | The child has an empty hypbox and exactly the parent's endpoints and mode. A nonempty target hypbox gives one `EXPANSION`; an empty target preserves the input appeal. [Recognizer][weaken-guard] · [Compiler][weaken-build] |
+| Constant EqTrace refutation | The hypbox is nonempty. A checked disjoined EqTrace relation has either IFF between quoted NIL and quoted T, or EQUAL between unequal quotes. The context supplies `RW.EQTRACE-CONTRADICTION-LEMMA1` or `THEOREM-NOT-T-OR-NOT-NIL`, respectively, and the selected binary arity. The unequal-quote branch uses Level 1 `BASE-EVAL` for EQUAL. The output proves the exact hypbox formula. [Endpoint test][contradiction] · [Upstream builder][eqbuild] |
+
+The checked theorem-instantiation, hypbox expansion and common-disjunct
+resolution functions in `Level8.Inference.Thms` can be reused by the
+Level 9 unconditional and Level 10 conditional rewrite proofs. The
+constant-refutation constructor starts after EqTrace compilation has
+established the relation. A recursive decoder and compiler must still
+validate EqTrace structure, ordering, children and hypothesis membership.
+
+The existing `ruleLevel` entry point remains restricted to
+`FAIL`, `BETA-REDUCTION`, `FORCE`, and the documented NIL/T
+`NEGATIVE-IFF` leaf in CCSteps. The independent constructors above
+still need wiring into a recursive trace representation and that entry
+point. The entry point's final Level 1 check establishes soundness for
+the original slice. The new constructor theorems establish sufficiency
+directly for the stated guards and context facts.
+
+## Remaining cases and implementation partitions
+
+The pinned `RW.TRACE-STEP-OKP` dispatcher has 19 cases. Three are in
+`ruleLevel` and two have independent guard-to-witness constructors.
+The other 14 need the following local work. [Pinned dispatch][traceenv]
+
+| Work | Exact trace methods | Acceptance and proof work |
+| --- | --- | --- |
+| Rewrite rules | `UREWRITE-RULE`, `CREWRITE-RULE` | Share typed rule and substitution validation, first-match maps, and the exact source pattern-match/submap check. Validate theorem membership of the rule clause and instantiation in the live context. Conditional rules also reconstruct ordered hypothesis proofs under the hypbox. This is shared work for Levels 9 and 10. [Unconditional recognizer][urewrite-guards] · [Conditional recognizer][crewrite-guards] |
+| Congruence | `EQUIV-BY-ARGS`, `LAMBDA-EQUIV-BY-ARGS` | Require ordered equality children with the same hypbox and the source function or lambda-body/formals identity. Prove named and applied-lambda congruence and the output-mode conversion. [Recognizers][congruence] |
+| Direct IF and truth rewrites | `IF-SPECIALCASE-NIL`, `IF-SPECIALCASE-T`, `NOT`, `NEGATIVE-IF` | Port exact condition/result and ordered child checks. Instantiate the source IF and NOT facts and prove conversion between propositional equality, EQUAL and IFF. [Recognizers][basic-if] |
+| Rewrite-driven IF | `UREWRITE-IF-SPECIALCASE-SAME`, `UREWRITE-IF-GENERALCASE`, `CREWRITE-IF-SPECIALCASE-SAME`, `CREWRITE-IF-GENERALCASE` | Start with the unconditional cases for Level 9. Reuse the local IF derivations, then validate conditional branch hypboxes and child modes for Level 10. [Unconditional IF][urewrite-if] · [Conditional IF][crewrite-if] |
+| Ground evaluation | `GROUND` | Port the pinned generic evaluator, with a definition environment tied to actual axiom membership and a witness for computed ground results. The existing primitive evaluator provides a starting point. [Recognizer][ground] |
+| Assumptions | `ASSUMPTIONS` | Validate the embedded EqTrace against the exact hypbox, reverse its endpoints as required by the recognizer, and use the checked disjoined equality or IFF witness. [Recognizer][assumptions] |
+
+EqTrace has its own eight-case dispatch. The local NIL/T form covers
+one `NEGATIVE-IFF` leaf. The remaining EqTrace work can be split
+independently from the rule and IF trace partitions. [EqTrace dispatch][eqtrace]
+
+| Work | Exact EqTrace methods | Open proof work |
+| --- | --- | --- |
+| Hypothesis selection | `PRIMARY`, `SECONDARY`, `DIRECT-IFF`, general `NEGATIVE-IFF` | Check which ordered hypothesis generates the exact EqTrace, and construct its disjoined equality or IFF using the recognized negative encoding. |
+| Composition and order | `TRANS1`, `TRANS2`, `TRANS3`, `WEAKENING` | Port the three endpoint arrangements, including symmetry for the shared-left and shared-right cases, and prove the source ordering check. Compose the selected mode and lift equality into IFF only when the source permits it. |
+| Contradiction closure | Four endpoint arms after EqTrace compilation | The two constant arm witnesses are available. The complementary equality and IFF arms still need negative-term standardization and checked refutation of the exact relation. |
+
+Source-positive completeness for the entire checker still needs all
+these constructors and their producer theorems, the raw object codec,
+the public `LEVEL8.PROOFP` adapter with exact definition-list and axiom
+membership checks, its expanded obligations, and the cumulative Level 7
+fallback. No replay evidence is used for any of these local theorems.
 
 ## Verification
 
@@ -101,8 +153,11 @@ each hypbox layout, the obvious RHS forms, left and right contradiction
 hypotheses, and a terminal force followed by an ordinary step. It
 exercises the standalone trace rule, proves Level 1 derivability through
 the contract, and rejects wrong extras, subtraces, arities, ordered
-children and missing contextual facts. The public theorem audits run in
-the same fixture. A targeted build is
+children and missing contextual facts. The fixture also applies the guard-to-witness theorems for
+both relation modes, weakening, and both constant contradiction kinds.
+It rejects reversed transitivity children, mismatched mode/hypbox,
+an already disjoined weakening child, equal quotes, and an empty
+contradiction hypbox. The public theorem audits run in the same fixture. A targeted build is
 `lake build --wfail +Silmaril.Logic.Milawa.Level8.Tests`.
 
 [term]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/term-formula.lisp#L44-L47
@@ -123,3 +178,16 @@ the same fixture. A targeted build is
 [traceenv]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/trace-okp.lisp#L43-L81
 [subst]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/basic-bldrs.lisp#L43-L66
 [order]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/term-order.lisp#L718-L741
+[trans-guard]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/basic-recognizers.lisp#L66-L91
+[trans-build]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/basic-compilers.lisp#L159-L187
+[equal-trans]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/equal.lisp#L234-L258
+[weaken-guard]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-recognizers.lisp#L283-L302
+[weaken-build]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-compilers.lisp#L538-L550
+[urewrite-guards]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/urewrite-recognizers.lisp#L130-L176
+[crewrite-guards]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-recognizers.lisp#L163-L224
+[congruence]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/basic-recognizers.lisp#L100-L157
+[basic-if]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/basic-recognizers.lisp#L220-L365
+[urewrite-if]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/urewrite-recognizers.lisp#L45-L122
+[crewrite-if]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-recognizers.lisp#L45-L153
+[ground]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/basic-recognizers.lisp#L190-L213
+[assumptions]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-recognizers.lisp#L228-L250

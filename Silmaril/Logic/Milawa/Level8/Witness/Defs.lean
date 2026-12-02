@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Milawa.Level8.Defs
+public import Silmaril.Logic.Milawa.Level8.TraceStep.Defs
 
 public section
 
@@ -11,26 +11,7 @@ open Level1 (Appeal Method)
 local infixr:65 " ⋎ " => Formula.por
 local prefix:75 "∼" => Formula.pnot
 
-private def node (method : Method) (claim : Formula) (children : List Appeal := []) : Appeal :=
-  .node method claim children .none
-
-private def expand (a : Formula) (p : Appeal) : Appeal :=
-  node .expansion (a ⋎ p.claim) [p]
-
-private def assoc (a b c : Formula) (p : Appeal) : Appeal :=
-  node .associativity ((a ⋎ b) ⋎ c) [p]
-
-private def contract (a : Formula) (p : Appeal) : Appeal :=
-  node .contraction a [p]
-
-private def cut (b c : Formula) (left right : Appeal) : Appeal :=
-  node .cut (b ⋎ c) [left, right]
-
-private def commute (a b : Formula) (p : Appeal) : Appeal :=
-  cut b a p (node .propositionalSchema (∼a ⋎ a))
-
-private def expandRight (b : Formula) (p : Appeal) : Appeal :=
-  commute b p.claim (expand b p)
+open Inference
 
 private def disjoinedContraction (p a : Formula) (proof : Appeal) : Appeal :=
   let proof := commute (p ⋎ a) a (assoc p a a proof)
@@ -50,33 +31,6 @@ private def swapRight (p a b : Formula) (proof : Appeal) : Appeal :=
   let proof := assoc (b ⋎ a) (b ⋎ a) p proof
   disjoinedContraction p (b ⋎ a) (commute ((b ⋎ a) ⋎ (b ⋎ a)) p proof)
 
-/-- The source's two modus ponens forms, with an optional common disjunct. -/
-private def consume (common : Option Formula) (a b : Formula) (negated : Bool)
-    (fact implication : Appeal) : Appeal :=
-  let premise := if negated then ∼a else a
-  let condition := if negated then a else ∼a
-  match common with
-  | none =>
-    let fact := expandRight b fact
-    let (left, right) := if negated then (implication, fact) else (fact, implication)
-    contract b (cut b b left right)
-  | some p =>
-    let fact := commute (b ⋎ p) premise (assoc b p premise (expand b fact))
-    let implication := assoc p condition b implication
-    let implication := commute (p ⋎ condition) b implication
-    let implication := commute (b ⋎ p) condition (assoc b p condition implication)
-    let (left, right) := if negated then (implication, fact) else (fact, implication)
-    commute b p (contract (b ⋎ p) (cut (b ⋎ p) (b ⋎ p) left right))
-
-private def instantiate (sigma : Substitution) (proof : Appeal) : Appeal :=
-  .node .instantiation (proof.claim.substitute sigma) [proof] (.substitution sigma)
-
-private def theoremInstance (schema : Formula) (sigma : Substitution) : Appeal :=
-  instantiate sigma (node .theorem schema)
-
-private def axiomInstance (schema : Formula) (sigma : Substitution) : Appeal :=
-  instantiate sigma (node .axiom schema)
-
 private def x : Term := .var "X"
 private def y : Term := .var "Y"
 private def z : Term := .var "Z"
@@ -84,17 +38,10 @@ private def iffTerm : Term → Term → Term := binary "IFF"
 private def equalTerm : Term → Term → Term := binary "EQUAL"
 private def iffTruth : Term → Term → Formula := relation true
 
-private def addHypbox (common : Option Formula) (proof : Appeal) : Appeal :=
-  match common with
-  | none => proof
-  | some p => expand p proof
-
 /-- Exact theorem clauses used by the pinned literal-substitution builder. -/
 def iffTWhenNotNil : Formula := .pequal x nilTerm ⋎ iffTruth x truthTerm
 def iffTWhenNil : Formula := literal x ⋎ .pequal (iffTerm x truthTerm) nilTerm
-def transitivityOfIff : Formula :=
-  ∼(iffTruth x y) ⋎ ∼(iffTruth y z) ⋎ iffTruth x z
-def notTOrNotNil : Formula := ∼(.pequal x truthTerm) ⋎ literal x
+def transitivityOfIff : Formula := relationTransitivity true
 
 def iffFromPequal : Formula := ∼(.pequal x y) ⋎ iffTruth x y
 def reflexivityOfIff : Formula := iffTruth x x
@@ -106,12 +53,6 @@ def definitionOfNot : Formula :=
 private def notNilFromT (common : Option Formula) (term : Term) (proof : Appeal) : Appeal :=
   let rule := theoremInstance notTOrNotNil [("X", term)]
   consume common (.pequal term truthTerm) (literal term) false proof (addHypbox common rule)
-
-private def notTFromNil (term : Term) (proof : Appeal) : Appeal :=
-  let rule := theoremInstance notTOrNotNil [("X", term)]
-  let negative := ∼(.pequal term truthTerm)
-  consume none (.pequal term nilTerm) negative false proof
-    (commute negative (literal term) rule)
 
 /-- The ordinary and common-disjunct versions of the source's IFF substitution
 recipe, reduced to Level 1 appeals with exact theorem leaves. -/
