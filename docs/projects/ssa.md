@@ -2224,12 +2224,20 @@ The continuation cannot jump back to its own label.
     `bindCase`), so requests run in evaluation order, then substitutes only
     canonical values; requests are dispatched by reply shape (`req_value`),
     and an empty reply type disables the continuation. `EExpr.of_typed` and
-    `EExpr.eff_iff` give completeness from ordinary typings at atomic
-    contexts, provided constructor and `abort` arguments are pure
+    `EExpr.eff_iff` give completeness from ordinary typings at every bound
+    context, provided constructor and `abort` arguments are pure
     (`CtorPure`): no core law sequences an effect out of a pair, injection
-    or `abort`. `ANF.Effect` shows `k1(k2(x))` natively equal to
-    `let y = k2(x) in k1(y)` and separated from `k2(k1(x))`. Not covered:
-    effects in constructor arguments, non-atomic root contexts, and loops.
+    or `abort`. Compound input slots are opened at their shapes by induction
+    on their number (`ANFProofs.eff_reflect_count`: exchange, then
+    `shape_ext_at`; an `empty` slot has no shapes). `CtorPure` is stable
+    under pure substitution (`CtorPure.bsubst`), and runs move to each opened
+    term along the opening (`mrun_open_pull`); `ValidAt` itself is used only
+    at the original context. `ANF.Effect` shows `k1(k2(x))` natively equal
+    to `let y = k2(x) in k1(y)` and separated from `k2(k1(x))`. `ANF.Slots`
+    compares the two orders under `let₂` of a product slot and two levels
+    of `case` on a nested-sum slot (separated, natively, by substitution),
+    and equates them at an `empty` slot. Not covered: effects in
+    constructor arguments, and loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,

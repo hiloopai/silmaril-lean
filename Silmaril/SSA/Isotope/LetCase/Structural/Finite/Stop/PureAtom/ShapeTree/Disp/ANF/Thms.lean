@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Defs
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.Pure.Thms
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Disp.ANF.Roots
 
 /-! # Derivation-directed completeness for ANF programs
 
@@ -26,7 +27,10 @@ targets containing sums and empty targets of pure primitives are excluded.
 `EExpr.eff_iff` covers requests nested in call arguments, `let` bound terms,
 `let₂`/`case` scrutinees and `case` branches, from ordinary typings, each
 former sequenced by its own core law (`bindOp`, `bindLet`, `bindPair`,
-`bindCase`). Requests inside pair, injection or `abort` arguments are not
+`bindCase`), at every bound context: compound input slots (products, sums,
+`empty`) are opened at their shapes by induction on their number
+(`ANFProofs.eff_reflect_count`), and a slot without shapes leaves nothing to
+compare. Requests inside pair, injection or `abort` arguments are not
 covered: no core law sequences an effect out of a constructor (the candidate
 `let₁ (pair a b) k ≡ let₁ a (let₁ b↑ (let₁ (pair #1 #0) k↑↑))` is not
 among the core laws).
@@ -96,15 +100,19 @@ theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty �
 
 /-- **Completeness from ordinary typings with requests**: requests nested in
 call arguments, `let` bound terms, `let₂` and `case` scrutinees and `case`
-branches, with pure constructor arguments (`CtorPure`), at atomic contexts. -/
+branches, with pure constructor arguments (`CtorPure`), at every bound
+context: input slots may be products, sums or `empty`. -/
 theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
-    (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
+    {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : CtorPure pe t) (hu : CtorPure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.eff_iff hps hT hΔ e₁ e₂ ht hu
+  ANFProofs.eff_iff_ctx hps hT e₁ e₂ ht hu
+
+/-- `CtorPure` is stable under substitution of pure terms (in particular
+under renaming and shape opening). -/
+theorem _root_.Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.CtorPure.bsubst
+    {n m : Nat} {t : Tm Empty Φ n} (h : CtorPure pe t) {σ : Fin n → Tm Empty Φ m}
+    (hσ : ∀ i, LocallyNameless.Pure pe (σ i)) : CtorPure pe (t.bsubst σ) :=
+  ANFProofs.CtorPure.bsubst h hσ
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.EExpr
-
-namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
-
-end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
