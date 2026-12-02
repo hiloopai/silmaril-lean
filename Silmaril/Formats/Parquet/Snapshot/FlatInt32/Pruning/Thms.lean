@@ -12,6 +12,12 @@ open Footer.Statistics.Int32 (Bounds)
 
 variable {schema : Scan.Schema String Unit} {Failure : Type}
 
+/-- A contained signed value cannot satisfy a comparison excluded by its bounds. -/
+theorem Query.test_false_of_contains (query : Query) (bounds : Bounds) (value : Int32)
+    (within : bounds.Contains value) (excluded : query.excludes bounds = true) :
+    query.comparison.test value query.value = false :=
+  Proofs.Formats.Parquet.Snapshot.FlatInt32.Pruning.test_false_of_contains query bounds value within excluded
+
 /-- Every row covered by an excluding bound is discarded by the relational
 predicate, with null comparison results treated as unknown. -/
 theorem Query.predicate_rejected (query : Query) (bounds : Bounds) (rows : Scan.Table schema Cell)
