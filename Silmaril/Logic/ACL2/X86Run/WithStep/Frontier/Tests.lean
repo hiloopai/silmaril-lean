@@ -30,6 +30,25 @@ private def vexByte0Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexBy
 private def vexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte1Name, by decide⟩
 private def addressSizeSymbol : X86Step.frontier.Symbol 3 := ⟨AddressSize.selectName, by decide⟩
 private def operationModeSymbol : X86Step.frontier.Symbol 1 := ⟨OperationMode.modeName, by decide⟩
+private def readIpSymbol : X86Step.frontier.Symbol 2 := ⟨ReadIp.readName, by decide⟩
+
+example (bindings : Bindings) :
+    ReadIp.Source.observations.all (fun (mode, state, rip, attributes, result) =>
+      decide (Status.Rip.read state = rip ∧ AddressSize.segmentAttribute (.integer 1) state = attributes ∧
+        extend bindings readIpSymbol ![mode, state] = result)) = true := by
+  change ReadIp.Source.observations.all (fun (mode, state, rip, attributes, result) =>
+    decide (Status.Rip.read state = rip ∧ AddressSize.segmentAttribute (.integer 1) state = attributes ∧
+      ReadIp.read mode state = result)) = true
+  decide +kernel
+
+example : ReadIp.Source.widthObservations.all (fun (value, narrow, wide) =>
+    decide (ReadIp.n16 value = narrow ∧ ReadIp.n32 value = wide)) = true := by decide +kernel
+
+example : (fixedBinding ⟨"ACL2", "READ-*IP$INLINE"⟩ 2).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "READ-*IP"⟩ 2).isNone = true := rfl
+example : (fixedBinding ReadIp.readName 1).isNone = true := rfl
+example : remaining.arity ReadIp.readName = none := by decide
+example : remaining.arity ⟨"X86ISA", "ADD-TO-*IP$INLINE"⟩ = some 4 := by decide
 
 example (bindings : Bindings) :
     OperationMode.Source.observations.all (fun (state, efer, cs, mode64, result) =>
@@ -248,7 +267,7 @@ run_elab do
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
     ``sib_agrees, ``evexByte0_agrees, ``evexByte1_agrees, ``vexByte0_agrees, ``vexByte1_agrees,
-    ``selectAddressSize_agrees, ``operationMode_agrees,
+    ``selectAddressSize_agrees, ``operationMode_agrees, ``readIp_agrees,
     ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
@@ -307,8 +326,10 @@ run_elab do
     ``OperationMode.msr, ``OperationMode.msr_equation, ``OperationMode.msrA_equation,
     ``OperationMode.msr_of_rejected, ``OperationMode.n12_equation, ``OperationMode.descriptorL_equation,
     ``OperationMode.eferFix_equation, ``OperationMode.eferLma_equation]
+  let readIp := #[``ReadIp.read, ``ReadIp.read_equation, ``ReadIp.read_cases, ``ReadIp.read_of_rejected,
+    ``ReadIp.n16_equation, ``ReadIp.n32_equation, ``ReadIp.n16_mod, ``ReadIp.n32_mod]
   let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++
-    sib ++ packed ++ addressSize ++ operationMode
+    sib ++ packed ++ addressSize ++ operationMode ++ readIp
   for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do

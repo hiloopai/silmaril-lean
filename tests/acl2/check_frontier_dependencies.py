@@ -11,6 +11,7 @@ import check_sib_predicate as sib
 import check_packed_prefix_setters as packed
 import check_address_size as address_size
 import check_operation_mode as operation_mode
+import check_read_ip as read_ip
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -122,9 +123,24 @@ def test_operation_mode():
     ], "operation-mode", "operation-mode fixture digest")
 
 
+def test_read_ip():
+    check_source_mutations(read_ip, [
+        ("query package", ("definitions", 0, 0, 0, 1), "ACL2", "READ-*IP declaration identity"),
+        ("64-bit mode literal", ("definitions", 0, 1, 0, 2, 1, 2, 1), 2, "READ-*IP$INLINE"),
+        ("compatibility literal", ("definitions", 0, 1, 0, 2, 3, 1, 2, 1), 2, "READ-*IP$INLINE"),
+        ("CS read index", ("definitions", 0, 1, 0, 2, 3, 2, 1, 1, 1), 0, "READ-*IP$INLINE"),
+        ("RIP target", ("definitions", 0, 1, 1, 0, 2), "MS", "READ-*IP$INLINE"),
+        ("wide branch target", ("definitions", 0, 1, 0, 2, 3, 2, 0, 2, 0, 2, 2, 0, 2),
+         "N16$INLINE", "READ-*IP$INLINE"),
+        ("N16 width", ("definitions", 1, 1, 1, 1), 32, "N16$INLINE"),
+        ("N32 width", ("definitions", 2, 1, 1, 1), 16, "N32$INLINE"),
+    ], "READ-*IP", "READ-*IP fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
     test_packed_setters()
     test_address_size()
     test_operation_mode()
+    test_read_ip()
