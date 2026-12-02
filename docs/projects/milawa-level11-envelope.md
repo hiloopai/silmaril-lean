@@ -120,10 +120,9 @@ Level 1 soundness with the usual interpretation premises.
 | Checked goal-preserving world history | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` |
 | Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL`, `UREWRITE-FIRST`, `UREWRITE-ALL`, `CREWRITE-FIRST`, `CREWRITE-ALL`, `WATERFALL` |
 
-The source transition recognizer includes the skip tags and its compiler
-registrations include their obligations. Their compile branches are
-commented out in the pinned source. The cumulative registration inventory retains
-those obligations. Unsupported or undecoded payloads have no
+The pinned executable transition recognizer and compiler include the
+skip tags. Their branches are commented out in the Milawa export bodies,
+and the cumulative registration inventory retains their obligations. Unsupported or undecoded payloads have no
 accepted typed constructor. `Mixed.Extras.malformed` rejects, as does a
 skeleton payload attached to an inherited method. The exactness results
 apply to decoded typed data. Raw tuple and symbol decoding and non-NIL
