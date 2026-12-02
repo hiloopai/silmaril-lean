@@ -74,7 +74,7 @@ theorem exptAtTwo_equation (n : Nat) :
       exptAtTwo_nat, mul_integer, Int.natCast_pow]
     simp [pow_succ, mul_comm]
 
-private theorem integerRange_integerBounds (lower upper : Int) (value : Object) :
+theorem integerRange_integerBounds (lower upper : Int) (value : Object) :
     integerRange (integer lower) (integer upper) value =
       ofBool (value.integerValue?.any fun n => decide (lower ≤ n ∧ n < upper)) := by
   cases h : value.integerValue? with
