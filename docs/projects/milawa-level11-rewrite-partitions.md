@@ -187,6 +187,36 @@ Identical conclusions in the untouched tail and force segment carry
 different appeal methods. The fixture also rejects the wrong world,
 a reordered slow record and a reordered force vector.
 
+## Mixed conditional rewrite
+
+`mixedFirstOk` and `mixedAllOk` run the plan guard with
+`Level9.Mixed.worldContext`. The first matching world supplies the
+ordered definition spine and theory lookup. Arity and proof tables come
+from the original caller. The mixed envelope checks those tables and
+projects `Level10.Wrapper.SourceContext` and the formula compiler
+requirements for the history witness.
+
+`mixedFirst_witness` preserves the actual untouched appeals between
+the optional prime and the forced clause suffix. `mixedAll_witness`
+restores every per-plan force occurrence from the last-occurrence
+global pool and appends the old clauses in plan order. The source
+plan predicate accepts a well-shaped FAIL row, which passes its
+original residual appeal through. FIRST requires a progressing plan
+and ALL requires at least one. For each live row the derived formulas
+have the exact `Level10.orderedPremises` order. The lower
+`Level10.Mixed.crewrite_witness` recovers the recipe facts of the
+computed record and checks the rebuilt appeal in the original
+context. `Mixed.check_witness` takes concrete acceptance alone.
+[Level 10 wrapper and record facts](milawa-levels-9-10-wrappers.md) ·
+[Pinned plan validation][plan-validation] ·
+[FIRST][crewrite-first] · [ALL][crewrite-all]
+
+The mixed fixtures exercise both tags, first-match world and definition
+lookup, shared forced occurrences, and a history containing both CREWRITE
+and WATERFALL. They reject a mismatched recorded force, a reordered slow
+record, missing proofs, swapped force clauses or appeals, extra force
+occurrences, and a reached unsupported IF.
+
 ## Wrapper assumptions and remaining scope
 
 The source `LEVEL11.PROOFP` checks its method, empty outer child list,
@@ -214,17 +244,17 @@ methods. The split and conditional equality substitution ports are on
 separate topics. [INDUCT/FERTILIZE integration][induct-fertilize] ·
 [Wrapper projection][induct-wrapper] · [Split staging #7020][split-pr]
 
-The common skeleton dispatcher still excludes rewriting. General world
-recomputation is restricted by the source recurrences documented by #7111.
-In particular, nontrivial assumption-database extension and lookup,
-nonempty restrictions, unconditional IF, conditional IF and NOT,
-and evaluation across different definition spines remain gated.
-The typed slow comparison covers the supported StepRecord projection.
-Fast conditional recomputation here uses that producer's summary
-checks. Cumulative fast evaluator correspondence and a wrapper
-projection supplying all record-specific BuildFacts remain open.
-UREWRITE and WATERFALL have separate Level 11 integration dependencies.
+The concrete dispatcher gates live CREWRITE paths beyond the lower
+producer's supported recurrences. These include general assumption
+database extension and lookup, nonempty rule restrictions, and
+conditional IF and NOT. Slow comparison uses the typed StepRecord
+projection. Fast summaries come from the supported slow batch, with
+general fast evaluator correspondence still pending. The selected
+world's definition spine is used for supported ground evaluation.
+Standalone UREWRITE and WATERFALL rewrite branches have separate
+Level 11 integration dependencies.
 [Live producer #7111][live-producer] ·
+[Remaining source recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·
 [Level 9 world rewriter][urewrite] · [Waterfall builder][waterfall]
 
 The staged skeleton consumes already checked Level 1 children. The

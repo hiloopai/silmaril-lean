@@ -126,20 +126,20 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `SPLIT-FIRST`, `SPLIT-ALL` | Check IF lifting, split bounds and exact residual lengths. The checked Level 7 witnesses use the same-context ordered child rows, including empty rows and the FIRST tail. [First][split-first] · [All][split-all] · [Level 7 handoff][split-topic] |
 | `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Need Level 9's `RW.WORLD-UREWRITE-LIST-BLDR`, with first-match world and theory lookup, exact fast results or recomputed slow traces, and residual proof transport through the ordered traces. [First][urewrite-first] · [All][urewrite-all] |
-| `CREWRITE-FIRST`, `CREWRITE-ALL` | Need Level 10's `RW.CREWRITE-CLAUSE-PLAN-COMPILER`. Both require exact plans and progress. The first variant checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. The all variant collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both builders derive the forced formulas from their child clauses. [First][crewrite-first] · [All][crewrite-all] |
+| `CREWRITE-FIRST`, `CREWRITE-ALL` | Recompute the restricted live Level 10 plans. FIRST checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. ALL collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both derive the forced formulas from their child clauses and use the computed Level 10 record facts. [Mixed witness](milawa-level11-rewrite-partitions.md#mixed-conditional-rewrite) · [First][crewrite-first] · [All][crewrite-all] |
 | `WATERFALL` | Needs the recursive waterstep validator and proof partition. Its urewrite nodes call the Level 9 world builder. Its crewrite nodes use the Level 10 plan compiler, including the clause-to-forced-formula bridge. The mixed checker supports the STOP/SPLIT slice with exact tree recomputation and ordered checked root proofs. [Standalone WATERFALL](milawa-level11-waterfall.md) · [Validator][waterfall-guard] · [Compiler][waterfall] |
 
 ### Pending local cases
 
-The mixed checker covers thirteen logical tags, the restricted WATERFALL
-slice and six world-only tags with checked witnesses. The following
+The mixed checker covers thirteen logical tags, restricted WATERFALL and
+CREWRITE, and six world-only tags with checked witnesses. The following
 methods have pending live cases.
 
 | Pinned methods | Remaining proof handoff |
 | --- | --- |
 | `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Recompute `rw.fast-world-urewrite-list` or `rw.world-urewrite-list` and their list-list variants using the checked world and first-match theory. The slow guard needs exact stored traces. Lower through `rw.world-urewrite-list-bldr` / `rw.world-urewrite-list-list-bldr` and general Level 8 `RW.COMPILE-TRACE`; the fast builder also needs slow traces. [First][urewrite-first] · [All][urewrite-all] |
-| `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Validate the exact `rw.crewrite-clause-planp` / `rw.crewrite-clause-plan-okp` records. Fast recomputation must agree on the optional residual and the ordered deduplicated forced goals. Slow recomputation must agree on the exact CCSteps. `rw.crewrite-clause-plan-compiler` and its list builder need checked `RW.CCSTEP-LIST-BLDR` lowering, including slow proof data for fast plans. The general singleton clausification and live partition handoff are staged separately. [Rewrite prerequisites #7094][live-rewrite-topic] · [First][crewrite-first] · [All][crewrite-all] |
-| `TACTIC.WATERFALL-COMPILE` | Check the exact proper seven-field extras `(wsteps theoryname strategy maxdepth windex ufastp cfastp)`, including Boolean flags, symbol theory, natural depth and the first matching world. `tactic.waterfall-okp` requires exact `rw.waterfall-list` recomputation, ordered roots equal to the fixed old clauses, and the exact changed STOP frontier from `rw.waterfall-list-subgoals`. `rw.waterstep-list-compiler` needs recursive shape, arities, world validity and node guards. [Outer guard][waterfall-guard] · [Recursive guard][waterstep-validation] · [Compiler obligations][waterfall-obligations] |
+| `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Extend the Level 10 live producer beyond the supported typed CCSteps and prove general fast/slow source correspondence. General assumption database extension and lookup, nonempty restrictions, and conditional IF and NOT remain gated. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][crewrite-first] · [All][crewrite-all] |
+| `TACTIC.WATERFALL-COMPILE` | Extend exact `rw.waterfall-list` recomputation and `rw.waterstep-list-compiler` beyond STOP/SPLIT/NOLIFT-SPLIT. A reached rewrite strategy needs its exact success or no-progress result, source record and ordered recursive child-to-parent proof. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
 
 The WATERFALL compiler traverses substeps in source order. STOP selects
 a checked appeal by its exact formula from the shared frontier proof
@@ -151,7 +151,7 @@ calls `clause.prove-arbitrary-formulas-from-their-clauses` and
 child row with `clause.split-bldr`, for which Level 7 supplies the local
 existential witness. The standalone witness proves recursive transport for STOP and SPLIT.
 The live rewrite branches need the producer and checked child-to-parent
-contracts. The four standalone rewrite tags remain outside this grammar. [Standalone WATERFALL](milawa-level11-waterfall.md) ·
+contracts. The standalone UREWRITE tags remain outside this grammar. [Standalone WATERFALL](milawa-level11-waterfall.md) ·
 [STOP and rewrite builders][waterfall-node-builders] · [Recursive compiler][waterfall-obligations]
 
 Both ELIM tags declare `axiom-cons-of-car-and-cdr`, `axiom-reflexivity`,

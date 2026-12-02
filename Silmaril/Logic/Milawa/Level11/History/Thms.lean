@@ -37,7 +37,7 @@ theorem Tactic.backward_witness {ctx : Context} (ready : CompilerContext ctx)
   Proofs.backward_witness ready oldOk currentOk source bridge children
 
 /-- Boolean source guards and checked ordered children give a checked vector
-of the original goals in the same context, including for both SPLIT tags. -/
+of the original goals in the same context. -/
 theorem Skeleton.history_witness {ctx : Context} (ready : CompilerContext ctx)
     {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
     (bridges : skeleton.bridgeOk ctx = true) (children : GoalVector ctx skeleton.goals) :

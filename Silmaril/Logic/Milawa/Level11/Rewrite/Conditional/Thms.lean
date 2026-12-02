@@ -53,4 +53,23 @@ theorem all_witness {ctx : Context} {worlds : List World} {index : Nat} {plans :
     Nonempty (GoalVector ctx old) :=
   Proofs.all_witness guard arity facts env input
 
+/-- The mixed checker recovers the live recipe from the concrete Level 10
+guard and preserves the original middle appeals verbatim. -/
+theorem mixedFirst_witness {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
+    {old current : Goals} (guard : mixedFirstOk ctx worlds index plan old current = true)
+    (bridge : mixedBridgeOk ctx plan.view.forced = true)
+    (input : GoalVector ctx current) :
+    ∃ (tail : Goals) (output : GoalVector ctx old),
+      plan.view.original :: tail = old ∧
+      output.proofs.drop 1 = (input.proofs.drop plan.view.prime.toList.length).take tail.length :=
+  Proofs.mixed_first_witness guard bridge input
+
+/-- Each plan receives its own ordered residual and forced formulas, and
+produces a checked appeal in the original caller context. -/
+theorem mixedAll_witness {ctx : Context} {worlds : List World} {index : Nat} {plans : List Plan}
+    {old current : Goals} (guard : mixedAllOk ctx worlds index plans old current = true)
+    (bridge : mixedBridgeOk ctx (forcedAll (plans.map Plan.view)) = true)
+    (input : GoalVector ctx current) : Nonempty (GoalVector ctx old) :=
+  Proofs.mixed_all_witness guard bridge input
+
 end Silmaril.Milawa.Level11.Rewrite.Conditional
