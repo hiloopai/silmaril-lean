@@ -107,7 +107,7 @@ private def mixedAll := input worlds (all (.slow allTraces) (literal target)
 
 private def x : Term := .var "X"
 private def rule : Rule := ⟨"F-REDUCE", "OUTSIDE", [], "IFF", unary "F" x, x, [], []⟩
-private def restricted : Rule := { rule with restrictions := [trueTerm] }
+private def restricted : Rule := { rule with restrictions := [Level8.binary "+" (.quote (.nat 1073741823)) (.quote (.nat 1))] }
 private def rules (r : Rule) : Theory := .node "F" .empty .empty [("OUTSIDE", [r])]
 private def theoryWorld : World :=
   { selected with theories := [("DEFAULT", rules rule), ("DEFAULT", .empty)] }
