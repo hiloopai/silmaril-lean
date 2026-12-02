@@ -62,7 +62,7 @@ theorem split_of_recordGuard {ctx : Context} {fields : PlanFields} {steps : Batc
   rw [residual, forced]
   exact steps.premises.split_claims Appeal.claim children ordered
 
-private theorem checkedChildren_of_derives {ctx : Context} {claims : List Formula}
+theorem checkedChildren_of_derives {ctx : Context} {claims : List Formula}
     (proved : ∀ f ∈ claims, Level1.Derives ctx f) :
     ∃ children : List Appeal, children.map Appeal.claim = claims ∧
       Appeal.checkForest ctx children = true := by
