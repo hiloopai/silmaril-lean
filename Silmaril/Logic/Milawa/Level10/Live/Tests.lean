@@ -123,9 +123,9 @@ private def closedCtx : Context := context truthTerm closedClaims
 
 -- A structurally matching unsupported restriction must not cause selection
 -- of a later otherwise viable rule.
-private def restricted := { (lemmaRule "RESTRICTED" pattern x) with restrictions := [x] }
-private def restrictedRun := tryRules (Control.fromWorld openCtx (world a) "LIVE") ⟨openEarly, {}⟩ 0 1
-  [] target true [restricted, later] {}
+private def restricted := { (lemmaRule "RESTRICTED" pattern x) with restrictions := [binary "+" (.quote (.nat 1073741823)) (.quote (.nat 1))] }
+private def restrictedRun := tryRules (Control.fromWorld openCtx { (world a) with depth := 1 } "LIVE")
+  ⟨openEarly, {}⟩ 0 1 [] target true [restricted, later] {}
 #guard restrictedRun.isNone
 
 private def g := unary "G" x

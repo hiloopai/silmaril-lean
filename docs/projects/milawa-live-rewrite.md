@@ -25,9 +25,8 @@ feeds directly into the substitution accumulator.
 passes the updated cache to the next attempt. The outer option gates an
 unsupported branch before any later candidate can be chosen. The lemma
 `tryRules_miss` exposes the cache and limited-flag rule for combining
-failures. `trySigmas_hit` identifies the successful application and all
-children in order. A syntactically matched rule with a pending nonempty
-restriction reaches the scope gate.
+failures. `trySigmas_syntaxHit` identifies the successful application and
+its ordered hypothesis traces after the syntax check.
 [Candidate trials][trials] · [Syntax restrictions][syntax]
 
 `relieveHyp` tries cache, ground evaluation, zero-budget unconditional
@@ -43,6 +42,38 @@ source rewrite and backchain budgets, justified by a lexicographic
 termination measure with a phase and structural size.
 [Relief recurrence][relief] · [Cache lookup and update][cache] ·
 [Ancestor check][ancestors] · [Heuristic term comparison][worse]
+
+## Rule syntax restrictions
+
+`quoteRange` wraps each matched term's source object in a quote and preserves
+first-match map order. For each restriction, `extendGroundingSigma` prepends
+a quoted variable name for every missing free occurrence, including
+repetitions. Applied lambda bodies retain their own bindings. Each restriction
+starts with the same quoted match. The evaluator visits restrictions in order
+and stops at the first quoted NIL or ordinary evaluation failure.
+[Quote range][quote-range] · [Variables][term-vars] · [Grounding and restriction order][syntax]
+
+`Syntax.evaluate` uses the selected world's ordered definition spine and
+`depth`. Zero depth fails before term dispatch. IF evaluates only its selected
+arm at the current depth. Ordinary arguments evaluate in order at the current
+depth, including the remaining arguments after an ordinary evaluation failure.
+The syntax primitive arity table takes precedence over definitions. The first
+named definition determines arity and body. Entering a definition or lambda
+body consumes one level. Syntax evaluation does not consult `noexec`.
+`LOGIC.CONSTANTP` recognizes the quoted term object and `LOGIC.TERM-<` counts
+variables, calls and constant sizes before the shared Milawa object order.
+[Syntax evaluator][syntax-eval] · [Definition lookup][definition-lookup] ·
+[Term order][term-order] · [Primitive arithmetic][primitives]
+
+Quoted NIL and evaluator failure remain distinct decisions. Both reject
+only the current match, with its incoming cache and no new limited bit.
+A reached 30-bit arithmetic hard error aborts the computation. A successful
+restriction lets the rule proceed with the original matcher substitution.
+`tryUnconditional_checked_record` and `trySigmas_checked_record` tie the
+successful trial's exact trace encoding to the landed Level 8 compiler
+and its checked Level 1 witness. The equivalence proof uses the rule
+theorem and instantiated hypotheses.
+[Unconditional rule trial][unconditional-trial] · [Conditional rule trial][trials]
 
 ## Live records and checked builders
 
@@ -166,18 +197,17 @@ silently use the ambient one.
 
 ## Remaining source recurrences
 
-- A reached match with nonempty `Rule.restrictions` is still gated.
-  The next increment needs the source `LOGIC.QUOTE-RANGE` projection of
-  matched terms, `RW.EXTEND-GROUNDING-SIGMA` bindings for the remaining
-  restriction variables, and `REWRITE.SYNTAXP-EVALUATOR` over the selected
-  definitions and depth, including its syntax predicates and term-order
-  primitive. Evaluate restrictions in order and distinguish quoted NIL,
-  evaluation failure, and non-NIL success. The first two are ordinary
-  failed candidates in the source and continue the rule or sigma search
-  with its existing failed-attempt semantics. [Restriction recurrence][syntax] ·
-  [Syntax evaluator][syntax-eval]
-- Raw source record decoding and full fast evaluator correspondence
-  remain separate from the typed projection. Each live evaluation uses
+- The typed projection computes the slow rule trial. The fast proof
+  needs `RW.FAST-TRY-UREWRITE-RULE-LIST` to select the same first match and
+  RHS, and `RW.FAST-CREWRITE-TRY-MATCHES` to preserve decision order,
+  limited bits and the fast image of the cache on each trial. Lifting
+  those results through the core and clause sweeps must prove the exact
+  source residual, forced-formula order and plan failure decision.
+  Raw ACL2 record decoding and objects outside the Milawa object domain
+  remain outside the typed interface.
+  [Fast unconditional trial][fast-trial] · [Fast match image][fast-match] ·
+  [Fast clause sweep][fast]
+- Each live evaluation uses
   the selected world's definition spine in both the evaluator and trace
   compiler. The mixed wrapper transports checked Level 1 witnesses back
   to the caller's original context.
@@ -192,16 +222,22 @@ silently use the ambient one.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests +Silmaril.Logic.Milawa.Level8.EqTrace.CcStepTests +Silmaril.Logic.Milawa.Level10.Typed.Tests +Silmaril.Logic.Milawa.Level10.Typed.ForcedTests +Silmaril.Logic.Milawa.Level10.Live.Tests +Silmaril.Logic.Milawa.Level10.Live.AssumptionsTests +Silmaril.Logic.Milawa.Level10.Live.IfNotTests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests +Silmaril.Logic.Milawa.Level8.EqTrace.CcStepTests +Silmaril.Logic.Milawa.Level10.Typed.Tests +Silmaril.Logic.Milawa.Level10.Typed.ForcedTests +Silmaril.Logic.Milawa.Level10.Live.Tests +Silmaril.Logic.Milawa.Level10.Live.AssumptionsTests +Silmaril.Logic.Milawa.Level10.Live.IfNotTests +Silmaril.Logic.Milawa.Level10.Live.SyntaxTests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/Tests.lean
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/AssumptionsTests.lean
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/IfNotTests.lean
+lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Live/SyntaxTests.lean
 ```
 
 | Source path under `books/projects/milawa/ACL2` | SHA-256 |
 | --- | --- |
 | `rewrite/crewrite.lisp` | `0fbcba7b2e7c2fe24c5653fb93b5cd64d57dea0444905d6181ae9e3edf87e512` |
 | `rewrite/urewrite.lisp` | `33ec2f51fded67a3b253a0719de3082b7158443cfd65cd7d6507eb8174edb9b8` |
+| `logic/quote-range.lisp` | `0d498e11968c1c60270f8b50fc626036923b13f1c066aa5abfaf607186ed2fa9` |
+| `logic/term-order.lisp` | `6cd17ed33bc222a97aa4a1162cb2c4c7c807d3ac2f29c224672ebd23681fded8` |
+| `rewrite/controlp.lisp` | `8450fc672a36da166f2161d448fa5ee321aeeab900fe85e1f2da3226d46bed2e` |
+| `rewrite/syntax-evaluator.lisp` | `8cf3d95e6dfb37d62dc92705e491680e932ef2d9bd515a6e46c59cefd8233990` |
+| `utilities/primitives.lisp` | `1426a36487cd759752a6dcb3bd75a8f960eba8c1f6d556ad9b5592917ffceb85` |
 | `rewrite/match-free.lisp` | `fee226e909049779036e3448405549fa752c82d8e13b1acad408e484f31e453c` |
 | `rewrite/ancestors.lisp` | `7a0ef2c336fb301e90bec3213eaa7da2ac3360c284c0ea2106e1060ac76c609b` |
 | `rewrite/worse-termp.lisp` | `973bd39c9e6dc86f67207d0f56654c51ce24d7c4838b837a9569b3682b22b082` |
@@ -216,7 +252,7 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logi
 [patmatch]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/patmatch-term.lisp#L40-L111
 [match-free]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/match-free.lisp#L198-L422
 [trials]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L493-L558
-[syntax]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/controlp.lisp#L291-L329
+[syntax]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/controlp.lisp#L227-L323
 [relief]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L560-L713
 [cache]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/cachep.lisp#L742-L840
 [ancestors]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ancestors.lisp#L147-L231
@@ -244,3 +280,11 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logi
 [syntax-eval]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/syntax-evaluator.lisp#L47-L300
 [urewrite-clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/urewrite-clause.lisp#L45-L65
 [update-clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/update-clause-iff-bldr.lisp#L104-L320
+[quote-range]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/quote-range.lisp#L41-L48
+[term-vars]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/terms.lisp#L218-L255
+[definition-lookup]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/definitions.lisp#L122-L129
+[term-order]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/term-order.lisp#L599-L739
+[primitives]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/primitives.lisp#L152-L227
+[unconditional-trial]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/urewrite-builders.lisp#L313-L340
+[fast-trial]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/fast-traces.lisp#L977-L1034
+[fast-match]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/fast-crewrite.lisp#L1081-L1170

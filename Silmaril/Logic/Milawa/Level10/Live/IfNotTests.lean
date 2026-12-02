@@ -36,10 +36,10 @@ private def base : Context :=
 
 private def bomb := unary "BOMB" a
 private def restrictedRule : Rule :=
-  { mkRule "UNSUPPORTED" "OUTSIDE" (unary "BOMB" x) x with restrictions := [x] }
+  { mkRule "UNSUPPORTED" "OUTSIDE" (unary "BOMB" x) x with restrictions := [binary "+" (.quote (.nat 1073741823)) (.quote (.nat 1))] }
 private def testRule := mkRule "TEST" "OUTSIDE" (unary "P" x) x
 private def uWorld : World :=
-  { index := 1, urwn := 1, betamode := "ONCE"
+  { index := 1, urwn := 1, betamode := "ONCE", depth := 1
     theories := [("DEFAULT", .node "BOMB" .empty (.node "P" .empty .empty [("OUTSIDE", [testRule])])
       [("OUTSIDE", [restrictedRule])])] }
 private def uCtx : Context :=
@@ -169,7 +169,7 @@ private def cacheRecords (cache : Cache) := cache.entries.map (fun (entry, trace
 private def condRule := mkRule "CONDITION" "OUTSIDE" (unary "K" x) truthTerm [⟨x, .weak, false, 0⟩]
 private def selectRule := mkRule "SELECTED" "OUTSIDE" (unary "S" x) b [⟨x, .never, false, 0⟩]
 private def knownWorld : World :=
-  { index := 4, blimit := 1, forcingp := true
+  { index := 4, blimit := 1, forcingp := true, depth := 1
     theories := [("DEFAULT", .node "K" (.node "BOMB" .empty .empty [("OUTSIDE", [restrictedRule])])
       (.node "S" .empty .empty [("OUTSIDE", [selectRule])]) [("OUTSIDE", [condRule])])] }
 private def knownCtrl := Control.fromWorld base knownWorld "DEFAULT"
