@@ -5,6 +5,7 @@ public import Silmaril.Logic.Milawa.Level8.Inference.Thms
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
 import Silmaril.Proofs.Logic.Milawa.Level8
+import Silmaril.Logic.Milawa.Level8.ObviousTerm.Thms
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
 import all Silmaril.Logic.Milawa.Level8.Inference.Defs
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
@@ -67,22 +68,6 @@ private theorem regroup_residual {ctx : Context} {box : Hypbox} {term : Term} {p
   · exact accepted
   · exact associativity (swap_right accepted)
 
-private theorem not_nil_from_t {ctx : Context} {common : Option Formula}
-    {term : Term} {proof : Appeal}
-    (commonWF : ∀ p ∈ common.toList, p.wellFormed ctx.hasArity = true)
-    (termWF : termAtbl ctx term = true) (fact : notTOrNotNil ∈ ctx.theorems)
-    (accepted : Level1.level.Accepts ctx proof (under common (.pequal term truthTerm))) :
-    Level1.level.Accepts ctx (notNilFromT common term proof) (under common (literal term)) := by
-  let sigma : Substitution := [("X", term)]
-  have wf : (notTOrNotNil.substitute sigma).wellFormed ctx.hasArity = true :=
-    Bool.and_eq_true_iff.mpr ⟨pequal_formed termWF rfl, pequal_formed termWF rfl⟩
-  have rule : Level1.level.Accepts ctx (theoremInstance notTOrNotNil sigma)
-      (∼(.pequal term truthTerm) ⋎ literal term) :=
-    checked_theoremInstance fact rfl sigma
-      (by simp [sigma, substitutionOk, variableName, term_syntax_of_atbl termWF]) wf
-  exact consume_checked common (.pequal term truthTerm) (literal term) false accepted
-    (add_hypbox common commonWF rule)
-
 private theorem iff_term_formed {ctx : Context} {term : Term}
     (arity : ctx.hasArity "IFF" 2 = true) (wf : termAtbl ctx term = true) :
     termAtbl ctx (iffTerm term truthTerm) = true :=
@@ -142,21 +127,6 @@ private theorem substitute_iff {ctx : Context} {common : Option Formula} {lhs rh
   exact consume_checked common nilIff (literal lhs) true lhsNonNil
     (add_hypbox common commonWF (commutativity reverseRule))
 
-/-- A quoted object accepted by the source obvious-term predicate has a
-checked literal witness from its selected context facts. -/
-private theorem obvious_quote {ctx : Context} {value : Object}
-    (arity : TraceArities ctx) (isObvious : obvious (.quote value) = true)
-    (facts : QuotedFacts ctx value) :
-    Level1.level.Accepts ctx (obviousWitness (.quote value)) (literal (.quote value)) := by
-  by_cases truth : value = .truth
-  · subst value
-    have fact : literal truthTerm ∈ ctx.axioms := by simpa [QuotedFacts] using facts
-    simpa [obviousWitness, truthTerm] using checked_axiom fact rfl
-  · have different : value ≠ .nil := by simpa [obvious] using isObvious
-    have ⟨equalFact, notTFact⟩ : equalWhenSame ∈ ctx.axioms ∧ notTOrNotNil ∈ ctx.theorems := by
-      simpa [QuotedFacts, truth] using facts
-    simpa [obviousWitness, truth] using quote_non_nil arity.equal different equalFact notTFact
-
 private theorem rewrite_step {ctx : Context} {step : CcStep} {residual : Option Appeal}
     {forced : List Appeal} (guard : step.guard ctx = true) (arity : TraceArities ctx)
     (facts : step.rewriteFacts ctx)
@@ -172,10 +142,9 @@ private theorem rewrite_step {ctx : Context} {step : CcStep} {residual : Option 
   | rewrite trace =>
     simp only [CcStep.guard, evidence, Bool.and_eq_true, beq_iff_eq, and_assoc] at guard
     obtain ⟨_, boxWF, mode, lhs, box, traceGuard⟩ := guard
-    have ⟨traceFacts, substFacts, quoted⟩ := show
+    have ⟨traceFacts, substFacts, obviousFacts⟩ := show
         trace.contextFacts ctx ∧ LiteralSubstitutionFacts ctx ∧
-          (obvious trace.header.rhs = true →
-            ∃ value, trace.header.rhs = .quote value ∧ QuotedFacts ctx value) by
+          (obvious trace.header.rhs = true → ObviousFacts ctx trace.header.rhs) by
       simpa only [CcStep.rewriteFacts, evidence] using facts
     obtain ⟨relationProof, compiled, relationOK⟩ := compile_accepted traceGuard arity
       traceFacts forcedChecked (by simpa only [CcStep.forcedGoals, evidence] using forcedAvailable)
@@ -192,10 +161,8 @@ private theorem rewrite_step {ctx : Context} {step : CcStep} {residual : Option 
     obtain ⟨rhsProof, rhsFound, rhsOK⟩ :
         ∃ p, rhsCandidate = some p ∧ Level1.level.Accepts ctx p (under common rhs) := by
       by_cases obviousRhs : obvious trace.header.rhs = true
-      · obtain ⟨value, eq, facts⟩ := quoted obviousRhs
-        have obviousValue : obvious (.quote value) = true := eq ▸ obviousRhs
-        have accepted : Level1.level.Accepts ctx (obviousWitness trace.header.rhs) rhs := by
-          simpa only [rhs, eq] using obvious_quote arity obviousValue facts
+      · have accepted : Level1.level.Accepts ctx (obviousWitness trace.header.rhs) rhs :=
+          obvious_witness_accepted arity.equal obviousRhs rhsWF (obviousFacts obviousRhs)
         exact ⟨_, by simp [rhsCandidate, obviousRhs], add_hypbox common commonWF accepted⟩
       · simp only [CcStep.residualGoal, evidence, Bool.false_eq_true, obviousRhs,
           ite_false] at residualClaim
