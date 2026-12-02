@@ -34,7 +34,7 @@ def generate():
     return result
 
 
-def frames(ipc, *, feature=None, deltas=False, compressed=True):
+def frames(ipc, *, feature=None, deltas=False, compressed=True, compression_type=1):
     offset = 0
     while True:
         continuation, size = struct.unpack_from("<II", ipc, offset)
@@ -66,7 +66,7 @@ def frames(ipc, *, feature=None, deltas=False, compressed=True):
                 assert kind == 3
             codec = WIRE["table"](metadata, header, 3)
             if compressed:
-                assert WIRE["scalar"](metadata, codec, 0, "<B") == 1
+                assert WIRE["scalar"](metadata, codec, 0, "<B") == compression_type
                 assert WIRE["scalar"](metadata, codec, 1, "<B") == 0
             else:
                 assert codec is None

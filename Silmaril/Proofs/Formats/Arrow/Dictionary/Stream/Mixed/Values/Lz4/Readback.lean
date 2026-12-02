@@ -45,7 +45,7 @@ theorem decode_base_wire {kind : Arrow.FieldType} {nodes : List FieldNode}
     column.kind = kind ∧ BaseColumnWire kind nodes logical column.cells :=
   Arrow.Dictionary.Stream.Mixed.Values.Compressed.decode_base_wire success
 
-private theorem expand_sound (limits : Limits) :
+theorem expand_sound (limits : Limits) :
     Arrow.Dictionary.Stream.Mixed.Values.Compressed.ExpandSound (profile limits) (spec limits) := by
   intro ipc input fields state structural size message logical next wf success
   change expandStep limits ipc input fields state structural size message = .ok (logical, next) at success

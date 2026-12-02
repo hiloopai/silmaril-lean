@@ -11,6 +11,10 @@ open BodyCompression.Lz4Frame (Expanded)
 open _root_.Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Internal (State bodyLimits workBeforeExpansion)
 open Many.Internal (forWidth)
 
+theorem Internal.expand_sound (limits : Limits) :
+    Compressed.ExpandSound (Internal.profile limits) (Internal.spec limits) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.expand_sound limits
+
 /-- Successful opening exposes exactly the checked prefix from the original
 carrier. The trace reaches exact EOS or stops at the next frame's refusal. -/
 theorem read_wire {limits : Limits} {input : KBytes} {trace : Trace}
