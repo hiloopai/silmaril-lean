@@ -70,6 +70,14 @@ structure Environment (ctx : Context) : Prop where
   notArity : ctx.hasArity "NOT" 1 = true
   obligations : SourceObligations ctx
 
+/-- The table facts shared by replacement congruence and clause transport.
+They are inherited by both FERTILIZE and the conditional substitution builders. -/
+structure TransportFacts (ctx : Context) : Prop where
+  reflexivity : Source.reflexivity (.var "X") ∈ ctx.axioms
+  commutativity : Source.equalityComm (.var "X") (.var "Y") ∈ ctx.theorems
+  transitivity : Source.equalityTrans (.var "X") (.var "Y") (.var "Z") ∈ ctx.theorems
+  substituteIntoNotEqual : Source.substituteIntoNotEqual (.var "X") (.var "Y") (.var "Z") ∈ ctx.theorems
+
 def builderOk (ctx : Context) : Bool :=
   ctx.hasArity "EQUAL" 2 && ctx.hasArity "NOT" 1 && sourceObligationsOk ctx
 
