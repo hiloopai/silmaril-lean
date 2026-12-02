@@ -1,11 +1,9 @@
 module
 
 public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta.Defs
-import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Thms
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Delta.Thms
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Delta.Thms
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Thms
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Thms
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Thms
 
 public section
 
@@ -14,7 +12,7 @@ namespace Silmaril.Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta
 open Silmaril.Formats.Arrow
 open Silmaril.Formats.Arrow.Dictionary
 open File.Mixed.Values.Zstd.Delta
-open File.Mixed.Values.Zstd.Delta.Internal (codec profile PlannedUpdate UpdatesDecoded readUpdate)
+open File.Mixed.Values.Zstd.Delta.Internal (codec profile)
 open File.Mixed.Values.Zstd (BodyWire)
 open File.Mixed.Values.Zstd.Internal (Allowance PlannedRecord)
 open File.Mixed.Values.Delta (Update replay applyToId)
@@ -28,47 +26,17 @@ private theorem expand_sound (limits : File.Mixed.Values.Zstd.Delta.Limits) :
     File.Mixed.Values.Compressed.ExpandSound (profile limits) (BodyWire (codec limits)) :=
   File.Mixed.Values.Zstd.Internal.expand_sound (codec limits)
 
-private theorem decoded_at {limits : File.Mixed.Values.Zstd.Delta.Limits} {frameLimits : File.Limits}
-    {input : KBytes} {kinds : List (Int × FieldType)} {plans : List (PlannedUpdate limits kinds frameLimits input)}
-    {events : List Update} (source : input.wf = true) (decoded : UpdatesDecoded limits plans events)
-    {n : Nat} {event : Update} (selected : events[n]? = some event) :
-    ∃ plan, plans[n]? = some plan ∧ UpdateWire limits plan event := by
-  induction decoded generalizing n with
-  | nil => contradiction
-  | @cons plan rest values tail read _ ih =>
-    cases n with
-    | zero =>
-      have equal : ⟨plan.original.id, plan.original.delta, values⟩ = event := Option.some.inj selected
-      subst event
-      obtain ⟨kind, logical, expanded, typed⟩ :=
-        File.Mixed.Values.Compressed.dictionary_wire (expand_sound limits) source read
-      have ⟨frame, extent⟩ := File.Mixed.Values.Zstd.block_exact plan.original.block source
-      exact ⟨plan, rfl, kind.symm ▸ plan.declared, frame, extent, plan.original.kind,
-        logical, kind.symm ▸ expanded, kind.symm ▸ typed⟩
-    | succ n =>
-      obtain ⟨plan, atPlan, wire⟩ := ih selected
-      exact ⟨plan, atPlan, wire⟩
-
 theorem update_exact {limits : File.Mixed.Values.Zstd.Delta.Limits} {input : KBytes} (index : Index limits input)
     {n : Nat} {event : Update} (selected : index.events[n]? = some event) :
     ∃ plan, index.updates[n]? = some plan ∧ index.footer.dictionaries[n]? = some plan.original.descriptor ∧
-      UpdateWire limits plan event := by
-  obtain ⟨plan, found, wire⟩ := decoded_at index.opened.span.source index.decoded selected
-  refine ⟨plan, found, ?_, wire⟩
-  rw [← index.updateOrder, List.getElem?_map, found]
-  rfl
+      UpdateWire limits plan event :=
+  File.Mixed.Values.Compressed.Delta.update_exact (expand_sound limits) index selected
 
 theorem final_typed {limits : File.Mixed.Values.Zstd.Delta.Limits} {input : KBytes} (index : Index limits input)
     {id : Int} {values : TypedColumn} (found : index.dictionaries.lookup id = some values) :
     (File.Mixed.Values.Internal.declarations index.footer.fields).lookup id = some values.kind ∧
-      ∀ cell ∈ values.cells, CellHasType values.kind cell := by
-  rw [index.final] at found
-  apply File.Mixed.Values.Delta.replay_typed found
-  intro update member
-  obtain ⟨n, selected⟩ := List.mem_iff_getElem?.mp member
-  obtain ⟨_, _, _, declared, _, _, _, logical, _, _, _, _, layout, wire⟩ := update_exact index selected
-  exact ⟨declared, fun _ => Stream.Mixed.Values.cells_typed_using update.values.kind
-    ExpandedBuffer.bytes logical layout wire⟩
+      ∀ cell ∈ values.cells, CellHasType values.kind cell :=
+  File.Mixed.Values.Compressed.Delta.final_typed (expand_sound limits) index found
 
 theorem readBatchAt_exact {limits : File.Mixed.Values.Zstd.Delta.Limits} {input : KBytes} (index : Index limits input)
     {n : Nat} {batch : Batch} (read : index.readBatchAt n = .ok (some batch)) :
@@ -79,11 +47,8 @@ theorem readBatchAt_exact {limits : File.Mixed.Values.Zstd.Delta.Limits} {input 
         record.original.block.message ∧
       record.original.block.message.bodyLength = record.original.descriptor.bodyLength ∧
       record.original.block.message.kind = .record ∧
-      File.Mixed.Values.Compressed.RecordIndex.Wire (BodyWire (codec limits)) index.recordIndex record batch := by
-  obtain ⟨record, selected, descriptor, wire⟩ := File.Mixed.Values.Compressed.readBatchAt_exactUsing
-    (expand_sound limits) index.recordIndex read
-  have ⟨frame, extent⟩ := File.Mixed.Values.Zstd.block_exact record.original.block index.opened.span.source
-  exact ⟨record, selected, descriptor, frame, extent, record.original.kind, wire⟩
+      File.Mixed.Values.Compressed.RecordIndex.Wire (BodyWire (codec limits)) index.recordIndex record batch :=
+  File.Mixed.Values.Compressed.Delta.readBatchAt_exact (expand_sound limits) index read
 
 theorem readBatchAt_slot {limits : File.Mixed.Values.Zstd.Delta.Limits} {input : KBytes} (index : Index limits input)
     {n position row : Nat} {batch : Batch} {field : Dictionary.Field} {kind : FieldType}
@@ -101,18 +66,8 @@ theorem readBatchAt_slot {limits : File.Mixed.Values.Zstd.Delta.Limits} {input :
       IndexCellWireWith indexType.signed indexType.width bitmap.bytes data.bytes row slot ∧
       values.cells[row]? = referenceCell cells slot ∧
       (slot = none → values.cells[row]? = some none) ∧
-      (∀ i : Int, slot = some i → 0 ≤ i → cells[i.toNat]? = some none → values.cells[row]? = some none) := by
-  obtain ⟨record, allowance, logical, bitmap, data, cells, _, descriptor, body, buffers, lookup,
-      indexWire, atValue, expanded⟩ := File.Mixed.Values.Compressed.readBatchAt_slotUsing
-    (expand_sound limits)
-    (File.Mixed.Values.Zstd.Internal.node_count (codec limits)) index.recordIndex read fieldAt columnAt selected
-  have slotValue := atValue.trans expanded.symm
-  refine ⟨record, allowance, logical, bitmap, data, cells, descriptor, body, buffers,
-    index.final ▸ lookup, indexWire, slotValue, ?_, ?_⟩
-  · intro absent
-    simpa [absent, referenceCell] using slotValue
-  · intro i live nonnegative nullCell
-    rw [live] at slotValue
-    exact slotValue.trans (Stream.Mixed.Values.Delta.null_routes nonnegative nullCell).2.1
+      (∀ i : Int, slot = some i → 0 ≤ i → cells[i.toNat]? = some none → values.cells[row]? = some none) :=
+  File.Mixed.Values.Compressed.Delta.readBatchAt_slot (expand_sound limits)
+    (File.Mixed.Values.Zstd.Internal.node_count (codec limits)) index read fieldAt columnAt selected
 
 end Silmaril.Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta

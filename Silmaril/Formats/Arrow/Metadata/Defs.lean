@@ -1640,10 +1640,15 @@ private def readCompressedMixedValueFileFooter (limits : Limits) (nameCap : Opti
         (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false true)
   return ⟨compressed, fields, dictionaries, records⟩
 
+/-- Bound the LZ4 dictionary footer vector including append descriptors. -/
+public def Dictionary.readLz4MixedValueFileFooterWith (limits : Limits) (extra : Nat)
+    (bytes : KBytes) : Except Error Dictionary.Lz4MixedValueFileFooter :=
+  readCompressedMixedValueFileFooter limits none extra bytes
+
 /-- Read a typed LZ4 file footer with the same feature policy as its opening Schema. -/
 public def Dictionary.readLz4MixedValueFileFooter (limits : Limits) (bytes : KBytes) :
     Except Error Dictionary.Lz4MixedValueFileFooter :=
-  readCompressedMixedValueFileFooter limits none 0 bytes
+  Dictionary.readLz4MixedValueFileFooterWith limits 0 bytes
 
 /-- A normalized compressed footer with a bounded allowance for dictionary updates. -/
 public def Dictionary.readZstdMixedValueFileFooterWith (nameCap : Nat) (limits : Limits) (extra : Nat)

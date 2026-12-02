@@ -38,12 +38,12 @@ def case():
     return schema, snapshots, supplied, alternate
 
 
-def generate(schema, snapshots, supplied):
+def generate(schema, snapshots, supplied, codec_name="zstd"):
     files = [
         FIXTURE["write_mixed_dictionary_snapshots"](
             pa.ipc.new_file, schema, zip(snapshots, supplied, strict=True), deltas=True, compression=codec,
         )
-        for codec in ("zstd", None)
+        for codec in (codec_name, None)
     ]
     _, _, (dictionaries, records) = FIXTURE["file_block_vectors"](files[0])
     # Synthetic relocation of intact frames. The first physical record uses
@@ -56,13 +56,15 @@ def generate(schema, snapshots, supplied):
     return files
 
 
-def check_buffers(compressed, plain, describe):
-    codec = pa.Codec("zstd")
+def check_buffers(compressed, plain, describe, *, codec_name="zstd", compression_type=1, compressed_block=None):
+    codec = pa.Codec(codec_name)
+    if compressed_block is None:
+        compressed_block = lambda payload: 2 in ZSTD["block_types"](payload)
     footer, _, vectors = FIXTURE["file_block_vectors"](compressed)
     plain_footer, _, raw_vectors = FIXTURE["file_block_vectors"](plain)
     blocks = sorted(sum(vectors, []))
     raw_blocks = sorted(sum(raw_vectors, []))
-    actual = list(ZSTD["frames"](compressed[8:footer], deltas=True))
+    actual = list(ZSTD["frames"](compressed[8:footer], deltas=True, compression_type=compression_type))
     reference = list(ZSTD["frames"](plain[8:plain_footer], deltas=True, compressed=False))
     compressed_updates, compressed_records = [], 0
     for coded, raw, descriptor, raw_descriptor in zip(actual, reference, blocks, raw_blocks, strict=True):
@@ -84,7 +86,7 @@ def check_buffers(compressed, plain, describe):
                 assert payload == expected
             else:
                 assert declared == len(expected) and codec.decompress(payload, declared).to_pybytes() == expected
-                actual_block |= 2 in ZSTD["block_types"](payload)
+                actual_block |= compressed_block(payload)
         if actual_block:
             if update is None:
                 compressed_records += 1

@@ -18,6 +18,14 @@ open Many (narrow)
 open _root_.Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Internal
   (Allowance PlannedBase PlannedRecord streamLimits)
 
+theorem Internal.expand_sound (limits : Limits) :
+    Compressed.ExpandSound (Internal.profile limits) (BodyWire limits) :=
+  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits
+
+theorem Internal.node_count (limits : Limits) :
+    Compressed.NodeCountSound (BodyWire limits) :=
+  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.node_count limits
+
 theorem Index.footer_exact {limits : Limits} {input : KBytes} (index : Index limits input) :
     (input.slice index.span.start index.span.length).toList =
       (input.toList.drop index.span.start).take index.span.length ∧

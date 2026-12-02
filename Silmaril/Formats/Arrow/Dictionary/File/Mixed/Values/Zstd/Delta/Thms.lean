@@ -4,6 +4,7 @@ public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta.Def
 public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Thms
 public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Delta.Thms
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Thms
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Delta.Thms
 import Silmaril.Formats.Arrow.FileReader.Thms
 import Silmaril.Formats.Arrow.Dictionary.File.Thms
 import Silmaril.Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta.Readback
@@ -44,8 +45,8 @@ theorem Index.block_order {limits : Limits} {input : KBytes} (index : Index limi
 
 /-- The selected ID's footer subsequence defines its final dictionary. -/
 theorem Index.final_lookup {limits : Limits} {input : KBytes} (index : Index limits input) (id : Int) :
-    index.dictionaries.lookup id = (index.events.filter (·.id == id)).foldl applyToId none := by
-  rw [index.final, Values.Delta.replay_lookup]
+    index.dictionaries.lookup id = (index.events.filter (·.id == id)).foldl applyToId none :=
+  Compressed.Delta.final_lookup index id
 
 /-- Each full base or append retains its original descriptor and checked logical value buffers. -/
 theorem Index.update_exact {limits : Limits} {input : KBytes} (index : Index limits input)
