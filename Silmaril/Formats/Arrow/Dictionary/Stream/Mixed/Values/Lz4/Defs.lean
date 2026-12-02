@@ -64,8 +64,10 @@ def openFrame :=
 def layoutFields (fields : List MixedValueField) : List Arrow.Field :=
   fields.map (Signed.layoutField ∘ physical)
 
+def bufferWork (size body buffers : Nat) : Nat := size + body + buffers
+
 def workBeforeExpansion (structural size : Nat) (message : BatchMessage) : Nat :=
-  structural + size + message.bodyLength + message.metadata.buffers.length
+  structural + bufferWork size message.bodyLength message.metadata.buffers.length
 
 def bodyLimits (limits : Limits) (state : State) (work : Nat) : BodyCompression.Lz4Frame.Limits :=
   { limits.body with expandedBytes := min state.expanded (state.cursor.work - work) }

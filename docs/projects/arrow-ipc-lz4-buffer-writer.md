@@ -42,8 +42,9 @@ and its LZ4 codec independently decodes the compressed run and stored block.
 The oracle checks the physical descriptors, prefixes, padding, block modes,
 EndMarks and stream SHA-256. The fixture selects BUFFER/LZ4_FRAME in the batch
 metadata and omits Schema features, matching the pinned PyArrow producer
-policy. The typed compressed stream writer is a separate composition step.
+policy. Typed compression is composed separately for full-base streams.
 [Native regression][tests] · [PyArrow oracle][oracle]
+· [Typed stream writer](arrow-ipc-typed-lz4-stream-writer.md)
 
 ```sh
 lake build --wfail arrow_ipc_metadata_tests +Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Axioms

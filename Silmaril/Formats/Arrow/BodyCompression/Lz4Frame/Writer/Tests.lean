@@ -5,7 +5,7 @@ import Silmaril.Formats.Arrow.StreamWriter.Defs
 
 namespace Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Tests
 
-open MetadataWriter.Wire (batchPayload halfwords messagePrefix words)
+open MetadataWriter.Wire (lz4BatchBytes)
 
 private def check (label : String) (passed : Bool) : IO Unit :=
   unless passed do throw (IO.userError label)
@@ -36,21 +36,12 @@ private def tight : Limits := {
   work := 383
 }
 
-/-- Test-only compressed RecordBatch metadata. Insert the BodyCompression
-reference into the ordinary checked RecordBatch layout. The referenced table
-has both enum defaults, LZ4_FRAME and BUFFER. -/
-private def lz4Metadata (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
-  let payload := batchPayload batch
-  let header := words [halfwords 12 24, halfwords 8 16, halfwords 20 4, 0, 16, payload.len - 16]
-  messagePrefix 3 64 bodyLength ++ (header ++
-    (payload.slice 24 (payload.len - 24) ++ words [halfwords 4 4, 4]))
-
 private def fixture (body : Body) : IO KBytes := do
   let fields : List Field := [⟨"repeated", false, .int32⟩, ⟨"nullable", true, .int32⟩]
   let .ok schema := StreamWriter.emitFrame {} ⟨.schema fields, 0⟩ KBytes.empty
     | throw (IO.userError "test schema emission")
   let batch : RecordBatch := ⟨16, [⟨16, 0⟩, ⟨16, 1⟩], body.descriptors⟩
-  let metadata := lz4Metadata batch body.bytes.len
+  let metadata := lz4BatchBytes batch body.bytes.len
   let .ok decoded := Dictionary.readLz4BatchMessage {} metadata
     | throw (IO.userError "test compression metadata")
   check "exact compressed metadata attributes" (decoded.kind == .record &&
