@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Data.IncludeBytes
-import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Defs
+import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Int32.Defs
 
 namespace Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests
 
@@ -26,6 +26,11 @@ private def parquet (limits : FlatProjection.Events.Limits := {}) : Stream Cause
 private def reordered (schema : Schema) : Scan.Projection schema :=
   if within : 3 < schema.width then
     Scan.Projection.ofArray #[⟨3, within⟩, ⟨1, by omega⟩, ⟨0, by omega⟩, ⟨3, within⟩]
+  else Scan.Projection.id schema
+
+private def withoutAmount (schema : Schema) : Scan.Projection schema :=
+  if within : 3 < schema.width then
+    Scan.Projection.ofArray #[⟨3, within⟩, ⟨0, by omega⟩, ⟨3, within⟩]
   else Scan.Projection.id schema
 
 private def require (label : String) (passed : Bool) : IO Unit :=
@@ -84,6 +89,32 @@ public def run : IO Unit := do
     (match collectRows (project refused reordered) with
      | .error (.parquet (.fileByteLimit 0 actual)) => actual == companion.length
      | _ => false)
+  let positive : Snapshot.FlatInt32.Pruning.Query := ⟨1, .gt, 0⟩
+  let filteredIpc ← observe (scanInt32 source positive withoutAmount)
+  let filteredParquet ← observe (scanInt32 other positive withoutAmount)
+  let kept : List Arrow.Row :=
+    [[none, some (.utf8 "α"), none],
+     [some (.utf8 "old"), none, some (.utf8 "old")],
+     [none, some (.utf8 ""), none]]
+  require "signed Int32 filter drops negative amounts and both routes to null before projection"
+    (filteredIpc == filteredParquet &&
+     filteredIpc == ([("name", .utf8), ("label", .utf8), ("name", .utf8)], kept, .eos))
+  let countOnly ← observe (scanInt32 other positive (fun _ => Scan.Projection.ofArray #[]))
+  require "filter still sees amount with no output columns" (countOnly == ([], [[], [], []], .eos))
+
+  let filteredRetired ← observe (scanInt32 retired positive withoutAmount)
+  let filteredShort ← observe (scanInt32 shortGroups positive withoutAmount)
+  require "filter preserves the IPC first refusal with its filtered completed prefix"
+    (filteredRetired == (filteredIpc.1, kept.take 1, failedIpc.2.2))
+  require "filter preserves the Parquet first refusal with its filtered completed prefix"
+    (filteredShort == (filteredIpc.1, kept.take 2, failedParquet.2.2))
+  let onUtf8 ← observe (scanInt32 other { positive with column := 0 } withoutAmount)
+  require "an Int32 comparison at a UTF-8 position is unknown" (onUtf8 == (filteredIpc.1, [], .eos))
+  require "filter preserves the opening error"
+    (match collectRows (scanInt32 refused positive withoutAmount) with
+     | .error (.parquet (.fileByteLimit 0 actual)) => actual == companion.length
+     | _ => false)
+  IO.println "Arrow dictionary IPC and Parquet Events: nullable Int32 filter, projection and source outcomes passed"
   IO.println "Arrow dictionary IPC and Parquet Events: reordered nullable rows, distinct cuts and errors passed"
 
 end Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests

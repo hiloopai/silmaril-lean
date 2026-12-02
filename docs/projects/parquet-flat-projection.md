@@ -216,6 +216,32 @@ limit. The PyArrow oracle reproduces the exact companion and independently
 verifies its schema, ordered cells and group cuts.
 [Fixture oracle](../../scripts/arrow-ipc-dictionary/parquet_logical_events.py)
 
+#### Nullable Int32 filter before projection
+
+`Logical.scanInt32` uses the existing
+`Snapshot.FlatInt32.Pruning.Query.predicate` on the full logical row with
+one nullable signed Int32 comparison. The query ordinal refers to the
+opened logical schema, including its caller-ordered Parquet fields.
+Null, non-Int32 and missing cells yield unknown. Shared `Scan.select`
+keeps true rows in order, and the output projection may omit the
+predicate column.
+
+`collect_scanInt32` proves the same ordered rows as filtering and then
+projecting the collected prefix, with the source outcome intact.
+`scanInt32_equivalent` and `replacement_parquet_scanInt32` apply the
+existing shared Events equivalence to this query across the two readers.
+The pinned native pair and the PyArrow oracle compare `amount > 0` with
+output positions `[3, 0, 3]`. The native case also checks a retired IPC
+index and a Parquet group-row limit after distinct completed prefixes.
+
+The checked row-group pruning theorem applies to the all-Int32
+snapshot reader with its original decoder and admitted bounds. Hive
+file skipping has separate partition rejection and EOF premises. The
+mixed logical query works on completed decoder events and carries the
+original opening or read outcome.
+[Query and laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Thms.lean) ·
+[Checked pruning](parquet-flat-arrow.md#checked-source-validation)
+
 [laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Thms.lean
 [oracle]: ../../scripts/parquet-flat-projection-oracle/check.py
 [composition-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Composition/Thms.lean
