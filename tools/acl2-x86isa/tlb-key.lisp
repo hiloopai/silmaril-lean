@@ -1,0 +1,36 @@
+;;; Export the generated logical constructors and fixes from the certified book.
+(in-package "ACL2")
+
+(load (merge-pathnames "logical-schema.lisp" *load-truename*))
+
+(defun c3-export-tlb-key (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (fast 'x86isa::tlb-key-fast)
+         (key 'x86isa::tlb-key)
+         (names (list fast key 'bfix$inline 'x86isa::2bits-fix 'x86isa::36bits-fix))
+         (cases '((0 0 0 0 0 0 0 0 0)
+                  (1 0 0 0 0 0 0 0 0)
+                  (0 1 0 0 0 0 0 0 0)
+                  (0 0 1 0 0 0 0 0 0)
+                  (0 0 0 1 0 0 0 0 0)
+                  (0 0 0 0 1 0 0 0 0)
+                  (0 0 0 0 0 1 0 0 0)
+                  (0 0 0 0 0 0 1 0 0)
+                  (0 0 0 0 0 0 0 1 0)
+                  (0 0 0 0 0 0 0 0 1)
+                  (1 1 1 1 1 1 2 3 #xfffffffff)
+                  (-1 2 nil t 1/2 (1 . :tail) -1 -1 -1)
+                  (1 0 1 0 1 0 5 6 #x1000000001)
+                  (:bad -1 2 1 1 0 1/2 (2 . 3) :page))))
+    (c3-logical-certificate source state)
+    (c3-logical-certificate (namestring (merge-pathnames "tlb.lisp" source)) state)
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list (loop for name in names collect
+                   (list (c3-schema-signature name world) (c3-schema-body name world)))
+             (loop for args in cases collect
+                   (append args (list (c3-schema-logical-call key args world)
+                                      (c3-schema-logical-call fast args world)))))
+       out)
+      (terpri out))))

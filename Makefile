@@ -275,6 +275,9 @@ check:
 	$(PYTHON) -B tests/acl2/check_environment.py
 	$(PYTHON) -B tools/acl2-x86isa/check_tlb.py --compare
 	$(PYTHON) -B tests/acl2/check_tlb.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_tlb_key.py && \
+		$(PYTHON) -I tests/acl2/check_tlb_key.py)
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.LongModeCandidate.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_long_mode_candidate.py && \
 		$(PYTHON) -I tests/acl2/check_long_mode_candidate.py)
