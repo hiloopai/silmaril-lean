@@ -30,16 +30,17 @@ Lambda applications use beta reduction and a recursive pair of simultaneous
 substitutions in the body. The witness transports each changed literal to
 the old clause under that disjunct, then uses the selected negative equality
 hypothesis and cut to discharge it. When both orientations occur, the
-compiler uses the forward one. The compiler checks the exact old goal
-conclusions and every output appeal in Level 1, and carries the original
-tail appeals forward. [Replacement builder][replace-proof] ·
+compiler uses the forward one. The compiler constructs an ordered, checked Level 1 forest for the old
+goals, carrying the original tail appeals forward. [Replacement builder][replace-proof] ·
 [Lambda equality][lambda] · [Clause update][update] · [Source compiler][compiler]
 
 `compileStep_checked` certifies the resulting forest and its ordered goals.
 `compileStep_derives` proves `Level1.Derives` in the input context for each
-returned conclusion. These contracts start at typed input and checked
-Level 1 children and certify successful reconstruction. Dispatcher
-integration and a completeness theorem are outside this standalone port.
+returned conclusion. `compileStepWith_complete` proves that the source guard, exact ordered
+current conclusions, a checked current forest and the pinned builder
+facts suffice to construct a witness. `compileStepWith_checked` states
+the exact old goals, checked forest and preserved tail. The contracts
+start at typed input and checked Level 1 children.
 
 ## Verification
 

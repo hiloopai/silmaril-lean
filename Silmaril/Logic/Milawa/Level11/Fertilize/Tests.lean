@@ -63,6 +63,9 @@ example : sourceStepOk ctx ⟨x, x⟩ unchanged unchanged = true := by decide
 #print axioms envOk
 #print axioms sourceStepOk
 #print axioms builderOk
+#print axioms sourceObligations_iff
+#print axioms compileStepWith_complete
+#print axioms compileStepWith_checked
 #print axioms compileStep
 #print axioms compileStep_checked
 #print axioms compileStep_derives
