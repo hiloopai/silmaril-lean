@@ -63,26 +63,38 @@ private def substituteIff (common : Option Formula) (lhs rhs : Term)
   consume common nilIff (literal lhs) true lhsNonNil
     (addHypbox common (commute (literal lhs) nilIff reverseRule))
 
-def Trace.compile (forced : List Appeal) : Trace → Option Appeal
-  | .leaf h .force => forced.find? fun proof => proof.claim == h.formula
-  | .leaf h .fail => some (failWitness h)
-  | .leaf h .beta => some (betaWitness h)
-  | .transitivity h first second => do
-    let lhs ← first.compile forced
-    let rhs ← second.compile forced
-    return (TransitivityStep.mk h first.header second.header).witness lhs rhs
-  | .weakening h child => do
-    let premise ← child.compile forced
-    return (WeakeningStep.mk h child.header).witness premise
-  | .specialIf h branch condition selected => do
-    let test ← condition.compile forced
-    let result ← selected.compile forced
-    return ifWitness h branch condition.header selected.header test result
-  | .not h child _ => do
-    let premise ← child.compile forced
-    return notWitness h child.header premise
-  | .negativeIf h arg => some (negativeIfWitness h arg)
-  | .assumptions h extras => (assumptionsRecipe h extras).map EqTrace.Recipe.appeal
+mutual
+  def Trace.compile (forced : List Appeal) : Trace → Option Appeal
+    | .leaf h .force => forced.find? fun proof => proof.claim == h.formula
+    | .leaf h .fail => some (failWitness h)
+    | .leaf h .beta => some (betaWitness h)
+    | .transitivity h first second => do
+      let lhs ← first.compile forced
+      let rhs ← second.compile forced
+      return (TransitivityStep.mk h first.header second.header).witness lhs rhs
+    | .weakening h child => do
+      let premise ← child.compile forced
+      return (WeakeningStep.mk h child.header).witness premise
+    | .specialIf h branch condition selected => do
+      let test ← condition.compile forced
+      let result ← selected.compile forced
+      return ifWitness h branch condition.header selected.header test result
+    | .not h child _ => do
+      let premise ← child.compile forced
+      return notWitness h child.header premise
+    | .negativeIf h arg => some (negativeIfWitness h arg)
+    | .assumptions h extras => (assumptionsRecipe h extras).map EqTrace.Recipe.appeal
+    | .congruence h kind children => do
+      let proofs ← Trace.compileList forced children
+      (congruenceStep h kind children).witness proofs
+
+  def Trace.compileList (forced : List Appeal) : List Trace → Option (List Appeal)
+    | [] => some []
+    | child :: rest => do
+      let proof ← child.compile forced
+      let proofs ← Trace.compileList forced rest
+      return proof :: proofs
+end
 
 private def obviousWitness (term : Term) : Appeal :=
   match term with

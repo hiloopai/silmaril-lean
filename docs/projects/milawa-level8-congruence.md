@@ -4,7 +4,7 @@
 `EQUIV-BY-ARGS` and `LAMBDA-EQUIV-BY-ARGS` to the Level 1 API from
 [#7005](https://github.com/hiloopai/silmaril-lean/pull/7005). It uses the shared
 trace headers, hypbox formulas, and inference combinators from the
-[#7023 staging revision](https://github.com/hiloopai/silmaril-lean/commit/29d0293163346cdb97a98cc3a0ff6344eacfb115).
+[#7023 recursive compiler revision](https://github.com/hiloopai/silmaril-lean/commit/9572aa05b17920772258084b4b809f1dfbf4367b).
 
 ## Typed guard and proof contract
 
@@ -71,7 +71,8 @@ belong to the decoder and trace compiler. Child methods, extras, and
 descendants are outside the parent recognizers' field tests. The caller
 supplies their ordered Level 1 appeals, including any proof obligations
 recursive compilation introduced.
-The two rules are exposed as a local reduction for the Level 8 compiler.
+The [recursive Level 8 compiler](milawa-level8.md#congruence-and-remaining-builder-interfaces)
+calls the local witness with the recursively compiled child appeals.
 [Trace record and recursion][trace-record] · [Level 8 dispatcher][dispatcher]
 
 ## Verification

@@ -370,6 +370,105 @@ example : forceTrace.compile [forcedAxiom, leaf forceTrace.formula] = some force
 #print axioms compileCcsteps_spec
 #print axioms compileCcsteps_of_guard
 
+private def forcedArgument (condition : Term) (selected : Trace) : Trace :=
+  let h := selected.header
+  .specialIf {h with lhs := ifTerm condition h.lhs nilTerm}
+    (.truth nilTerm .truth) (forcedTrue h.box condition) selected
+
+-- The first child contributes two goals, and S occurs in two different children.
+private def congruenceChildren : List Trace :=
+  let base := reflexive splitBox q false
+  [forcedArgument q (forcedArgument r base), forcedArgument s base,
+    forcedArgument truthTerm (forcedArgument s base)]
+
+private def congruenceTrace (head : Congruence.Head) (box : Hypbox) (iffp : Bool)
+    (children : List Trace) : Trace :=
+  let lhs := head.apply (Arguments.ofList (children.map (·.header.lhs)))
+  let rhs := head.apply (Arguments.ofList (children.map (·.header.rhs)))
+  .congruence ⟨box, lhs, rhs, iffp⟩ head.kind children
+
+private def namedCongruence (iffp : Bool) : Trace :=
+  congruenceTrace (.named "F") splitBox iffp congruenceChildren
+
+private def lambdaCongruence (iffp : Bool) : Trace :=
+  congruenceTrace (.lambda ["X", "Y", "Z"] (.var "Y")) splitBox iffp congruenceChildren
+
+private def congruenceGoals : List Formula :=
+  [r, q, truthTerm, s].map fun term => (forcedTrue splitBox term).formula
+
+private def congruenceContext : Context :=
+  { withPremises (Congruence.iffFromEqual :: congruenceGoals) with
+    arities := [("F", 3), ("ZERO", 0)] ++ ctx.arities
+    axioms := Congruence.equalWhenDiff :: ctx.axioms }
+
+example : (namedCongruence true).method = "EQUIV-BY-ARGS" := by decide
+example : (lambdaCongruence true).method = "LAMBDA-EQUIV-BY-ARGS" := by decide
+example : (namedCongruence true).forced =
+    [r, q, s, truthTerm, s].map (fun term => (forcedTrue splitBox term).formula) := by decide
+example : keepLast (lambdaCongruence true).forced = congruenceGoals := by decide
+example : ((Trace.compileList (congruenceGoals.map leaf) congruenceChildren).map
+    (List.map Level1.Appeal.claim)) = some (congruenceChildren.map Trace.formula) := by decide
+
+private def checksCongruence (trace : Trace) (goals : List Formula) : Bool :=
+  ruleLevel.check congruenceContext (traceInput trace goals) == some trace.formula
+
+example : checksCongruence (namedCongruence false) congruenceGoals = true := by decide
+example : checksCongruence (namedCongruence true) congruenceGoals = true := by decide
+example : checksCongruence (lambdaCongruence false) congruenceGoals = true := by decide
+example : checksCongruence (lambdaCongruence true) congruenceGoals = true := by decide
+private def namedNullary : Trace := congruenceTrace (.named "ZERO") emptyBox false []
+
+example : ∃ proof, namedNullary.compile [] = some proof ∧
+    (traceInput namedNullary []).lower congruenceContext = some proof ∧
+    Level1.level.Accepts congruenceContext proof namedNullary.formula := by
+  apply compile_trace_lower (trace := namedNullary) (input := traceInput namedNullary [])
+  · rfl
+  · decide
+  · exact ⟨by decide, by decide, by decide, by decide⟩
+  · refine ⟨⟨by decide, ?_, ?_, ?_⟩, trivial⟩
+    · intro nonempty
+      exact (nonempty rfl).elim
+    · intro mode
+      cases mode
+    · intro kind
+      cases kind
+  · decide
+example : checksCongruence (congruenceTrace (.lambda [] truthTerm) emptyBox true []) [] = true := by decide
+example : (traceInput (namedCongruence true) congruenceGoals.reverse).sourceGuard
+    congruenceContext = false := by decide
+example : (traceInput (lambdaCongruence true) (congruenceGoals ++ [(forcedTrue splitBox r).formula])).sourceGuard
+    congruenceContext = false := by decide
+
+example : (Trace.congruence (namedCongruence true).header .equivByArgs
+    congruenceChildren.reverse).guard congruenceContext = false := by decide
+example : (congruenceTrace (.lambda ["X"] (.var "X")) splitBox true
+    [reflexive splitBox q true]).guard congruenceContext = false := by decide
+
+private def malformedArgument : Trace :=
+  .leaf (forcedArgument q (reflexive splitBox r false)).header .fail
+
+example : (congruenceTrace (.lambda ["X"] (.var "X")) splitBox false
+    [malformedArgument]).guard congruenceContext = false := by decide
+
+private def congruenceWithoutIff : Context :=
+  {congruenceContext with theorems := congruenceContext.theorems.filter (· != Congruence.iffFromEqual)}
+
+example : (traceInput (namedCongruence true) congruenceGoals).sourceGuard congruenceWithoutIff =
+    true := by decide
+example : (ruleLevel.check congruenceWithoutIff (traceInput (namedCongruence true) congruenceGoals)).isNone =
+    true := by decide
+
+private def congruenceCcStep : CcStep :=
+  let trace := congruenceTrace (.lambda ["X"] (.var "X")) splitBox true
+    [forcedArgument q (reflexive splitBox r false)]
+  ⟨trace.header.lhs, splitBox, .rewrite trace⟩
+
+set_option maxRecDepth 4096 in
+example : (let premises := congruenceCcStep.residualGoal.toList ++ keepLast congruenceCcStep.forcedGoals
+    let context := {congruenceContext with theorems := premises ++ congruenceContext.theorems}
+    ruleLevel.check context (proofInput [congruenceCcStep] congruenceCcStep.originalGoal premises)) =
+    some congruenceCcStep.originalGoal := by decide
+
 #print axioms hypbox_formed
 #print axioms relation_formed
 #print axioms Silmaril.Milawa.Level8.Inference.term_syntax_of_atbl
@@ -384,6 +483,7 @@ example : forceTrace.compile [forcedAxiom, leaf forceTrace.formula] = some force
 #print axioms Silmaril.Milawa.Level8.Inference.checked_theoremInstance
 #print axioms Silmaril.Milawa.Level8.Inference.not_t_from_nil
 #print axioms Trace.guard_header
+#print axioms Trace.congruence_guard_iff
 #print axioms mem_mergeForced
 #print axioms Trace.compile_accepted
 #print axioms compile_trace_lower
