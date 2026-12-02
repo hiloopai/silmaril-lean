@@ -139,7 +139,7 @@ def Tactic.bridgeOk (ctx : Context) (tactic : Tactic) (old current : Goals) : Bo
   | .crewriteFirst _ plan => Rewrite.Conditional.mixedBridgeOk ctx plan.view.forced
   | .crewriteAll _ plans =>
       Rewrite.Conditional.mixedBridgeOk ctx (Rewrite.forcedAll (plans.map Rewrite.Conditional.Plan.view))
-  | .urewriteFirst .. | .urewriteAll .. => Level9.Wrapper.checkContext ctx
+  | .urewriteFirst .. | .urewriteAll .. | .waterfall _ => Level9.Wrapper.checkContext ctx
   | _ => true
 
 /-- Check the bridge requirements of the tactics recorded in this history. -/

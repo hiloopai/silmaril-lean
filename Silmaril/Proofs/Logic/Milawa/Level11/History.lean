@@ -6,6 +6,7 @@ import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
 import Silmaril.Logic.Milawa.Level11.Waterfall.Thms
 import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Thms
 import Silmaril.Logic.Milawa.Level11.Rewrite.Unconditional.Thms
+import Silmaril.Logic.Milawa.Level9.Wrapper.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
@@ -150,7 +151,8 @@ theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
     exact ⟨prior⟩
   case waterfall extras =>
     have ⟨accepted, arities⟩ := Bool.and_eq_true_iff.mp source
-    obtain ⟨prior, _⟩ := Waterfall.backward_witness accepted arities ready.split children
+    obtain ⟨prior, _⟩ := Waterfall.backward_witness accepted arities
+      ((Level9.Wrapper.checkContext_iff ctx).mp bridge) children
     exact ⟨prior⟩
   case crewriteFirst =>
     obtain ⟨_, prior, _, _⟩ := Rewrite.Conditional.mixedFirst_witness source bridge children

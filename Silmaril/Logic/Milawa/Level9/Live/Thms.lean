@@ -29,6 +29,14 @@ theorem Computation.claimsGuard_iff (computed : Computation) (ctx : Context)
       computed.traces.all (Forward.traceOk ctx) = true :=
   Proofs.computationGuardIff computed ctx original result goal claims
 
+/-- The forward builder consumes the actual checked residual appeal. -/
+theorem Computation.build_checked {ctx : Context} {original result : List Term} {goal claim : Formula}
+    {computed : Computation} {child : Appeal}
+    (guard : computed.claimsGuard ctx original result goal [claim] = true)
+    (ready : Level8.Wrapper.SourceContext ctx) (childOK : Level1.level.Accepts ctx child claim) :
+    ∃ witness, computed.build ctx result child = some witness ∧ Level1.level.Accepts ctx witness goal :=
+  Proofs.build_checked guard ready childOK
+
 theorem build_from_claims {ctx : Context} {worlds : List World} {index : Nat} {theory : String}
     {original result : List Term} {goal : Formula} {claims : List Formula} {computed : Computation}
     (success : compute ctx worlds index theory original = some computed)
