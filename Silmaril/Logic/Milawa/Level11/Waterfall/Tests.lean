@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Logic.Milawa.Level11.Waterfall.Thms
-import Silmaril.Logic.Milawa.Level6.Context.Thms
+import Silmaril.Logic.Milawa.Level9.Wrapper.Thms
 meta import Silmaril.Logic.Milawa.Level11.Waterfall.Defs
 
 namespace Silmaril.Milawa.Level11.Waterfall.Tests
@@ -42,15 +42,15 @@ private def right : Formula := .por (literal a) (literal (f c))
 
 private def ctx : Context where
   arities := [("IF", 3), ("EQUAL", 2), ("IFF", 2), ("NOT", 1), ("F", 1)]
-  axioms := Level6.Source.axiomGates ++ [literal d]
-  theorems := Level6.Source.theoremGates ++ [left, right, literal d]
+  axioms := Level9.Wrapper.Source.axiomGates ++ [literal d]
+  theorems := Level9.Wrapper.Source.theoremGates ++ [left, right, literal d]
 
 private def ax (claim : Formula) : Appeal := .node .axiom claim [] .none
 private def thm (claim : Formula) : Appeal := .node .theorem claim [] .none
 private def pool : GoalVector ctx current :=
   ⟨[thm left, thm right, thm (literal d), ax (literal d)], by decide +kernel, by decide +kernel⟩
-private theorem ready : Level6.SourceContext ctx :=
-  (Level6.checkContext_iff ctx).mp (by decide +kernel)
+private theorem ready : Level9.Wrapper.SourceContext ctx :=
+  (Level9.Wrapper.checkContext_iff ctx).mp (by decide +kernel)
 
 #guard recompute ctx worlds extras old == some record
 #guard record.roots == old
@@ -69,14 +69,16 @@ private theorem ready : Level6.SourceContext ctx :=
   (stops [[d], [d]])) } old current)
 
 -- The depth check occurs before looking at the current technique. A reached
--- rewrite never behaves like an unknown technique, even on a stable clause.
+-- conditional rewrite remains gated, while a stable UREWRITE advances.
+private def control := extras.control ctx worlds live
+
 private def splitThenRewrite : Object := tuple [.symbol "SPLIT", .symbol "UREWRITE"]
-#guard run live splitThenRewrite 1 splitThenRewrite conditional == some splitNode
-#guard (run live splitThenRewrite 1 splitThenRewrite [d]).isNone
-#guard (run live splitThenRewrite 2 splitThenRewrite conditional).isNone
-#guard (run live splitThenRewrite 1 (tuple [.symbol "CREWRITE"]) closed).isNone
-#guard (run live splitThenRewrite 1 (tuple [.symbol "CREWRITE-ONCE"]) closed).isNone
-#guard run live .nil 0 (tuple [.symbol "CREWRITE"]) closed == some (stop closed)
+#guard run control splitThenRewrite 1 splitThenRewrite conditional == some splitNode
+#guard run control splitThenRewrite 1 splitThenRewrite [d] == some (stop [d])
+#guard run control splitThenRewrite 2 splitThenRewrite conditional == some splitNode
+#guard (run control splitThenRewrite 1 (tuple [.symbol "CREWRITE"]) closed).isNone
+#guard (run control splitThenRewrite 1 (tuple [.symbol "CREWRITE-ONCE"]) closed).isNone
+#guard run control .nil 0 (tuple [.symbol "CREWRITE"]) closed == some (stop closed)
 
 private def claimedRewrite : Forest :=
   .cons (.node "UREWRITE" conditional (tuple [.symbol "MISSING-THEORY", .truth, .nil])
@@ -90,12 +92,12 @@ private def claimedRewrite : Forest :=
 
 -- A bounded split restarts at the head of the strategy on each child.
 private def nested : Clause := [f (.call "IF" (.ofList [a, .call "IF" (.ofList [b, c, d]), d]))]
-#guard (run live strategy 2 strategy nested).any (fun
+#guard (run control strategy 2 strategy nested).any (fun
   | .node "SPLIT" _ _ (.cons (.node "SPLIT" _ _ _) _) => true
   | _ => false)
 
 private theorem duplicateRoute {proofs : List Appeal}
-    (routed : ForestRouting ctx pool.proofs record proofs) :
+    (routed : ForestRouting ctx worlds 4 pool.proofs record proofs) :
     proofs.drop 2 = [thm (literal d), thm (literal d)] := by
   cases routed with
   | cons _ rows =>
@@ -118,7 +120,7 @@ private theorem duplicateRoute {proofs : List Appeal}
           cases secondEq
           rfl
 
-example : ∃ output : GoalVector ctx old, ForestRouting ctx pool.proofs record output.proofs ∧
+example : ∃ output : GoalVector ctx old, ForestRouting ctx worlds 4 pool.proofs record output.proofs ∧
     output.proofs.drop 2 = [thm (literal d), thm (literal d)] := by
   obtain ⟨output, routed⟩ := backward_witness (worlds := worlds) (method := "WATERFALL")
     (extras := extras) (old := old) (by decide +kernel) (by decide +kernel) ready pool
@@ -147,12 +149,12 @@ private def rawExtras (forest fast : Object) : Object :=
 #guard (decodeStep decodeTerm (.cons (.cons (.symbol "STOP") (.cons (.symbol "A") (.nat 8)))
   (.cons .nil .nil))).isNone
 #guard (Waterstep.node "STOP" [a] .truth .nil).shapeOk
-#guard !(Waterstep.node "STOP" [a] .truth .nil).transitionOk
+#guard !(Waterstep.node "STOP" [a] .truth .nil).transitionOk ctx worlds 4
 
 -- Total ACL2 accessors read NIL extras and NIL substeps through an
 -- atomic cdr. Exact production equality still rejects the short record.
 private def rawShort : Object := .cons (.cons (.symbol "STOP") (tuple [.symbol "D"])) (.nat 8)
-#guard (decodeStep decodeTerm rawShort).any (fun step => step.shapeOk && step.transitionOk)
+#guard (decodeStep decodeTerm rawShort).any (fun step => step.shapeOk && step.transitionOk ctx worlds 4)
 #guard !(rawSourceOk decodeTerm ctx worlds "WATERFALL"
   (rawExtras (tuple [rawSplit, rawShort]) .truth) [closed, [d]] [[d]])
 
@@ -160,8 +162,8 @@ private def onlyClosed : Extras :=
   ⟨.cons (.node "SPLIT" closed (splitExtras noLift) .nil) .nil, "LIVE",
     tuple [.symbol "NOLIFT-SPLIT"], 1, 4, true, false⟩
 
-example : ∃ output : GoalVector ctx [closed], ForestRouting ctx [] onlyClosed.records output.proofs :=
-  backward_witness (worlds := worlds) (method := "WATERFALL") (old := [closed])
+example : ∃ output : GoalVector ctx [closed], ForestRouting ctx worlds 4 [] onlyClosed.records output.proofs :=
+  backward_witness (worlds := worlds) (method := "WATERFALL") (extras := onlyClosed) (old := [closed])
     (by decide +kernel) (by decide +kernel) ready (⟨[], rfl, rfl⟩ : GoalVector ctx [])
 
 #print axioms runForest_spec

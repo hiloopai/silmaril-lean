@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
-public import Silmaril.Logic.Milawa.World.Defs
+public import Silmaril.Logic.Milawa.Level11.Rewrite.Unconditional.Defs
 
 /-! Typed records and the supported strategy recurrence of TACTIC.WATERFALL. -/
 
@@ -15,9 +15,17 @@ inductive Atom where
   | nat (value : Nat)
   deriving DecidableEq, Repr
 
+open Rewrite.Unconditional (FirstMode)
+
+structure UrewriteRecord where
+  theoryName : String
+  mode : FirstMode
+  deriving DecidableEq, Repr
+
 mutual
   inductive Waterstep where
     | node (method : String) (clause : Clause) (extras : Object) (substeps : Forest)
+    | urewrite (clause : Clause) (extras : UrewriteRecord) (substeps : Forest)
     | short (method : String) (clause : Clause) (cdrAtom : Atom)
     deriving DecidableEq, Repr
 
@@ -31,9 +39,10 @@ def Forest.nil : Forest := .endAt (.symbol "NIL")
 
 def Waterstep.method : Waterstep → String
   | .node method _ _ _ | .short method _ _ => method
+  | .urewrite .. => "UREWRITE"
 
 def Waterstep.clause : Waterstep → Clause
-  | .node _ clause _ _ | .short _ clause _ => clause
+  | .node _ clause _ _ | .urewrite clause _ _ | .short _ clause _ => clause
 
 def Forest.roots : Forest → Goals
   | .endAt _ => []
@@ -42,7 +51,7 @@ def Forest.roots : Forest → Goals
 mutual
   def Waterstep.frontier : Waterstep → Goals
     | .node "STOP" clause _ _ | .short "STOP" clause _ => [clause]
-    | .node _ _ _ substeps => substeps.frontier
+    | .node _ _ _ substeps | .urewrite _ _ substeps => substeps.frontier
     | .short _ _ _ => []
 
   def Forest.frontier : Forest → Goals
@@ -53,7 +62,7 @@ end
 mutual
   /-- RW.WATERSTEPP leaves extras uninterpreted and follows the substep cons spine. -/
   def Waterstep.shapeOk : Waterstep → Bool
-    | .node _ clause _ substeps =>
+    | .node _ clause _ substeps | .urewrite clause _ substeps =>
       !clause.isEmpty && clause.all Term.syntaxOk && substeps.shapeOk
     | .short _ clause _ => !clause.isEmpty && clause.all Term.syntaxOk
 
@@ -65,7 +74,7 @@ end
 mutual
   /-- RW.WATERSTEP-ATBLP, separate from shape and strategy validation. -/
   def Waterstep.arityOk (ctx : Context) : Waterstep → Bool
-    | .node _ clause _ substeps => clause.all (termAt ctx) && substeps.arityOk ctx
+    | .node _ clause _ substeps | .urewrite clause _ substeps => clause.all (termAt ctx) && substeps.arityOk ctx
     | .short _ clause _ => clause.all (termAt ctx)
 
   def Forest.arityOk (ctx : Context) : Forest → Bool
@@ -92,7 +101,12 @@ mutual
       let clause ← decodeClause decodeTerm rawClause
       if clause.isEmpty || !clause.all Term.syntaxOk then none else
         match rawTail with
-        | .cons extras children => return .node method clause extras (← decodeForest decodeTerm children)
+        | .cons extras children =>
+          let substeps ← decodeForest decodeTerm children
+          match method, extras with
+          | "UREWRITE", .cons (.symbol theory) (.cons (.symbol "T") (.cons (.symbol "NIL") (.symbol "NIL"))) =>
+            return .urewrite clause ⟨theory, .fast⟩ substeps
+          | _, _ => return .node method clause extras substeps
         | .symbol name => some (.short method clause (.symbol name))
         | .nat value => some (.short method clause (.nat value))
     | _ => none
@@ -130,13 +144,25 @@ def decodeSplitExtras : Object → Option Split.Options
 
 def stop (clause : Clause) : Waterstep := .node "STOP" clause .nil .nil
 
+structure Control where
+  ctx : Context
+  worlds : List World
+  world : World
+  selection : Rewrite.Unconditional.Selection
+  ufast : Bool
+
+def Extras.control (extras : Extras) (ctx : Context) (worlds : List World) (world : World) : Control :=
+  ⟨ctx, worlds, world, ⟨extras.theoryName, extras.worldIndex⟩, extras.ufast⟩
+
 inductive Technique where
-  | rewrite
+  | urewrite
+  | conditionalRewrite
   | split (lift : Bool)
   | skip
 
 def technique : Object → Technique
-  | .symbol "UREWRITE" | .symbol "CREWRITE" | .symbol "CREWRITE-ONCE" => .rewrite
+  | .symbol "UREWRITE" => .urewrite
+  | .symbol "CREWRITE" | .symbol "CREWRITE-ONCE" => .conditionalRewrite
   | .symbol "SPLIT" => .split true
   | .symbol "NOLIFT-SPLIT" => .split false
   | _ => .skip
@@ -144,19 +170,26 @@ def technique : Object → Technique
 inductive Selection where
   | exhausted
   | unsupported
+  | urewrite (mode : FirstMode) (result : Clause) (remaining : Object)
   | split (options : Split.Options) (goals : Goals)
 
-/-- Scan the remaining strategy at one depth. A reached unsupported
-rewrite is a gate, even when a later strategy entry could make progress. -/
-def select (world : World) (clause : Clause) : Object → Selection
+/-- Scan the remaining strategy at one depth. Defined no-progress attempts
+advance the suffix. A gated attempt aborts the whole computation. -/
+def select (control : Control) (clause : Clause) : Object → Selection
   | .cons action rest =>
     match technique action with
-    | .rewrite => .unsupported
+    | .urewrite =>
+      match Rewrite.Unconditional.forward control.ctx control.worlds control.selection clause with
+      | none => .unsupported
+      | some out =>
+        if out.result == clause then select control clause rest
+        else .urewrite (out.mode control.ufast) out.result rest
+    | .conditionalRewrite => .unsupported
     | .split lift =>
-      let options : Split.Options := ⟨lift, world.liftlimit, world.splitlimit⟩
+      let options : Split.Options := ⟨lift, control.world.liftlimit, control.world.splitlimit⟩
       let split := Split.Level7Adapter.construction options clause
-      if split.progress then .split options split.goals else select world clause rest
-    | .skip => select world clause rest
+      if split.progress then .split options split.goals else select control clause rest
+    | .skip => select control clause rest
   | _ => .exhausted
 
 /-- Build the source forest in the input clause order. -/
@@ -164,43 +197,51 @@ def runList (onClause : Clause → Option Waterstep) : Goals → Option Forest
   | [] => some .nil
   | head :: tail => return .cons (← onClause head) (← runList onClause tail)
 
-/-- At zero depth the source stops before scanning the strategy. A successful
-split restarts the original strategy for each child at decreased depth. -/
-def run (world : World) (strategy : Object) : Nat → Object → Clause → Option Waterstep
+/-- Zero depth stops before scanning. A successful split restarts the
+original strategy. A successful UREWRITE uses the suffix at lower depth. -/
+def run (control : Control) (strategy : Object) : Nat → Object → Clause → Option Waterstep
   | 0, _, clause => some (stop clause)
   | n + 1, steps, clause =>
-    match select world clause steps with
+    match select control clause steps with
     | .exhausted => some (stop clause)
     | .unsupported => none
+    | .urewrite mode result remaining => do
+      let child ← run control strategy n remaining result
+      return .urewrite clause ⟨control.selection.theoryName, mode⟩ (.cons child .nil)
     | .split options goals => do
-      let children ← runList (run world strategy n strategy) goals
+      let children ← runList (run control strategy n strategy) goals
       return .node "SPLIT" clause (splitExtras options) children
 
-def runForest (world : World) (strategy : Object) (depth : Nat) (steps : Object)
+def runForest (control : Control) (strategy : Object) (depth : Nat) (steps : Object)
     (goals : Goals) : Option Forest :=
-  runList (run world strategy depth steps) goals
+  runList (run control strategy depth steps) goals
 
 mutual
-  /-- The concrete recursive validation of emitted STOP and SPLIT rows. -/
-  def Waterstep.transitionOk : Waterstep → Bool
+  /-- The concrete local checks, recursively applied to the produced forest. -/
+  def Waterstep.transitionOk (ctx : Context) (worlds : List World) (index : Nat) : Waterstep → Bool
     | .node "STOP" _ extras substeps => extras == .nil && substeps == Forest.nil
     | .node "SPLIT" clause extras substeps =>
       (decodeSplitExtras extras).any (fun options =>
         let result := Split.Level7Adapter.construction options clause
-        result.progress && substeps.roots == result.goals) && substeps.transitionOk
+        result.progress && substeps.roots == result.goals) && Forest.transitionOk ctx worlds index substeps
+    | .urewrite clause extras substeps =>
+      (match substeps.roots with
+      | [result] => result != clause &&
+          Rewrite.Unconditional.rowOk ctx worlds ⟨extras.theoryName, index⟩ extras.mode clause result
+      | _ => false) && Forest.transitionOk ctx worlds index substeps
     | .node _ _ _ _ => false
     | .short method _ _ => method == "STOP"
 
-  def Forest.transitionOk : Forest → Bool
+  def Forest.transitionOk (ctx : Context) (worlds : List World) (index : Nat) : Forest → Bool
     | .endAt _ => true
-    | .cons head tail => head.transitionOk && tail.transitionOk
+    | .cons head tail => head.transitionOk ctx worlds index && Forest.transitionOk ctx worlds index tail
 end
 
 /-- First-match world selection uses the fully checked supplied world list. -/
 def recompute (ctx : Context) (worlds : List World) (extras : Extras) (old : Goals) :
     Option Forest := do
   let world ← World.resolve ctx extras.worldIndex worlds
-  runForest world extras.strategy extras.maxDepth extras.strategy old
+  runForest (extras.control ctx worlds world) extras.strategy extras.maxDepth extras.strategy old
 
 /-- TACTIC.WATERFALL-OKP on the supported producer. Proper typed old
 clauses already represent the source LIST-LIST-FIX projection. -/
@@ -215,28 +256,34 @@ def rawSourceOk (decodeTerm : Object → Option Term) (ctx : Context) (worlds : 
   (Extras.decode decodeTerm raw).any fun extras => sourceOk ctx worlds method extras old current
 
 mutual
-  /-- The routing records the actual STOP lookup and each SPLIT child's
-  checked proof slice in source order. -/
-  inductive StepRouting (ctx : Context) (pool : List Level1.Appeal) :
+  /-- Route the actual STOP, SPLIT and UREWRITE appeals in source order. -/
+  inductive StepRouting (ctx : Context) (worlds : List World) (index : Nat) (pool : List Level1.Appeal) :
       Waterstep → Level1.Appeal → Prop where
     | stop {tree : Waterstep} {claim : Formula} {proof : Level1.Appeal}
-        (tag : tree.method = "STOP") (valid : tree.transitionOk = true)
+        (tag : tree.method = "STOP") (valid : tree.transitionOk ctx worlds index = true)
         (formula : clauseFormula tree.clause = some claim)
         (first : pool.find? (fun p => p.claim == claim) = some proof) :
-        StepRouting ctx pool tree proof
+        StepRouting ctx worlds index pool tree proof
     | split {clause : Clause} {extras : Object} {substeps : Forest}
         {options : Split.Options} {proof : Level1.Appeal} {children : List Level1.Appeal}
         (decoded : decodeSplitExtras extras = some options)
-        (routed : ForestRouting ctx pool substeps children)
+        (routed : ForestRouting ctx worlds index pool substeps children)
         (row : Split.Level7Adapter.RowWitness ctx options clause children proof) :
-        StepRouting ctx pool (.node "SPLIT" clause extras substeps) proof
+        StepRouting ctx worlds index pool (.node "SPLIT" clause extras substeps) proof
 
-  inductive ForestRouting (ctx : Context) (pool : List Level1.Appeal) :
+    | urewrite {clause result : Clause} {extras : UrewriteRecord} {substeps : Forest}
+        {proof child : Level1.Appeal} (roots : substeps.roots = [result])
+        (routed : ForestRouting ctx worlds index pool substeps [child])
+        (row : Rewrite.Unconditional.RowWitness ctx worlds ⟨extras.theoryName, index⟩
+          clause result child proof) :
+        StepRouting ctx worlds index pool (.urewrite clause extras substeps) proof
+
+  inductive ForestRouting (ctx : Context) (worlds : List World) (index : Nat) (pool : List Level1.Appeal) :
       Forest → List Level1.Appeal → Prop where
-    | endAt (atom : Atom) : ForestRouting ctx pool (.endAt atom) []
+    | endAt (atom : Atom) : ForestRouting ctx worlds index pool (.endAt atom) []
     | cons {head : Waterstep} {tail : Forest} {proof : Level1.Appeal} {proofs : List Level1.Appeal}
-        (first : StepRouting ctx pool head proof) (rest : ForestRouting ctx pool tail proofs) :
-        ForestRouting ctx pool (.cons head tail) (proof :: proofs)
+        (first : StepRouting ctx worlds index pool head proof) (rest : ForestRouting ctx worlds index pool tail proofs) :
+        ForestRouting ctx worlds index pool (.cons head tail) (proof :: proofs)
 end
 
 end Silmaril.Milawa.Level11.Waterfall

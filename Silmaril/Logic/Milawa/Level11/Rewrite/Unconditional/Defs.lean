@@ -22,21 +22,50 @@ the exact trace vector for FIRST or the exact trace matrix for ALL. -/
 inductive Mode (Stored : Type) where
   | fast
   | slow (records : Stored)
+  deriving DecidableEq, Repr
 
 abbrev FirstMode := Mode (List TraceRecord)
 abbrev AllMode := Mode (List (List TraceRecord))
 
+def compute (ctx : Context) (worlds : List World) (selection : Selection) (original : Clause) :
+    Option Level9.Live.Computation :=
+  Level9.Live.compute (worldContext ctx worlds selection.worldIndex) worlds selection.worldIndex
+    selection.theoryName original
+
+def forwardOk (live : Context) (computed : Level9.Live.Computation) (original result : Clause) : Bool :=
+  (clauseFormula original).any fun goal =>
+    (clauseFormula result).any fun claim => computed.claimsGuard live original result goal [claim]
+
 def rowOk (ctx : Context) (worlds : List World) (selection : Selection)
     (mode : FirstMode) (original result : Clause) : Bool :=
   let live := worldContext ctx worlds selection.worldIndex
-  (clauseFormula original).any fun goal =>
-    (clauseFormula result).any fun claim =>
-      (Level9.Live.compute live worlds selection.worldIndex selection.theoryName original).any
-        fun computed =>
-          computed.claimsGuard live original result goal [claim] &&
-            match mode with
-            | .fast => true
-            | .slow records => computed.traces.map TraceRecord.encode == records
+  (compute ctx worlds selection original).any fun computed =>
+    forwardOk live computed original result &&
+      match mode with
+      | .fast => true
+      | .slow records => computed.traces.map TraceRecord.encode == records
+
+structure ForwardResult where
+  result : Clause
+  records : List TraceRecord
+
+def ForwardResult.mode (forward : ForwardResult) (fast : Bool) : FirstMode :=
+  if fast then .fast else .slow forward.records
+
+/-- The checked forward result before a tactic decides whether it made
+progress. An unchanged supported row still returns its result. -/
+def forward (ctx : Context) (worlds : List World) (selection : Selection) (original : Clause) :
+    Option ForwardResult := do
+  let computed ← compute ctx worlds selection original
+  let result := computed.traces.map (·.header.rhs)
+  if forwardOk (worldContext ctx worlds selection.worldIndex) computed original result then
+    some ⟨result, computed.traces.map TraceRecord.encode⟩
+  else none
+
+def RowWitness (ctx : Context) (worlds : List World) (selection : Selection)
+    (original result : Clause) (child parent : Level1.Appeal) : Prop :=
+  ∃ computed, compute ctx worlds selection original = some computed ∧
+    computed.build (worldContext ctx worlds selection.worldIndex) result child = some parent
 
 def firstOk (ctx : Context) (worlds : List World) (selection : Selection)
     (mode : FirstMode) (old current : Goals) : Bool :=

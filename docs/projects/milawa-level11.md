@@ -127,7 +127,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Recompute live Level 9 forward residuals with first-match world and theory lookup. FIRST requires a changed head and preserves the exact proof tail. ALL requires progress somewhere and consumes one checked residual per row, including unchanged and obvious rows. Slow mode compares exact typed traces. [Mixed witness](milawa-level11-rewrite-partitions.md#mixed-unconditional-rewrite) · [First][urewrite-first] · [All][urewrite-all] |
 | `CREWRITE-FIRST`, `CREWRITE-ALL` | Recompute the restricted live Level 10 plans. FIRST checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. ALL collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both derive the forced formulas from their child clauses and use the computed Level 10 record facts. [Mixed witness](milawa-level11-rewrite-partitions.md#mixed-conditional-rewrite) · [First][crewrite-first] · [All][crewrite-all] |
-| `WATERFALL` | Needs the recursive waterstep validator and proof partition. Its urewrite nodes call the Level 9 world builder. Its crewrite nodes use the Level 10 plan compiler, including the clause-to-forced-formula bridge. The mixed checker supports the STOP/SPLIT slice with exact tree recomputation and ordered checked root proofs. [Standalone WATERFALL](milawa-level11-waterfall.md) · [Validator][waterfall-guard] · [Compiler][waterfall] |
+| `WATERFALL` | Recomputes STOP, SPLIT, NOLIFT-SPLIT and restricted UREWRITE records and routes checked proofs in source order. A UREWRITE row consumes the actual rebuilt appeal for its single forward residual. CREWRITE and CREWRITE-ONCE remain gated. [Standalone WATERFALL](milawa-level11-waterfall.md) · [Validator][waterfall-guard] · [Compiler][waterfall] |
 
 ### Pending local cases
 
@@ -139,7 +139,7 @@ The following methods have pending live cases.
 | --- | --- |
 | `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Extend the Level 9 live producer to reached matches with nonempty restrictions and prove general correspondence with `rw.fast-world-urewrite-list` and its list-list variant. The mixed checker consumes symbol-named theories and typed trace records. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][urewrite-first] · [All][urewrite-all] |
 | `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Extend the Level 10 live producer to reached matches with nonempty restrictions and prove general correspondence of the fast plan fields with the slow batch. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][crewrite-first] · [All][crewrite-all] |
-| `TACTIC.WATERFALL-COMPILE` | Extend exact `rw.waterfall-list` recomputation and `rw.waterstep-list-compiler` beyond STOP/SPLIT/NOLIFT-SPLIT. A reached rewrite strategy needs its exact success or no-progress result, source record and ordered recursive child-to-parent proof. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
+| `TACTIC.WATERFALL-COMPILE` | Attach CREWRITE and CREWRITE-ONCE using the exact Level 10 plan constructor, including its FAIL decision. Route the rebuilt optional prime and forced child clauses. Restricted UREWRITE is attached and shares the Level 9 producer limits. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
 
 The WATERFALL compiler traverses substeps in source order. STOP selects
 a checked appeal by its exact formula from the shared frontier proof
@@ -149,9 +149,10 @@ optional residual first and its forced singleton clauses next. It
 calls `clause.prove-arbitrary-formulas-from-their-clauses` and
 `rw.crewrite-clause-plan-compiler`. SPLIT uses the complete ordered
 child row with `clause.split-bldr`, for which Level 7 supplies the local
-existential witness. The standalone witness proves recursive transport for STOP and SPLIT.
-The live rewrite branches need the producer and checked child-to-parent
-contracts. [Standalone WATERFALL](milawa-level11-waterfall.md) ·
+existential witness. The standalone witness proves recursive transport
+for STOP, SPLIT and restricted UREWRITE. The conditional branches need
+the plan producer and recursive proof routing.
+[Standalone WATERFALL](milawa-level11-waterfall.md) ·
 [STOP and rewrite builders][waterfall-node-builders] · [Recursive compiler][waterfall-obligations]
 
 Both ELIM tags declare `axiom-cons-of-car-and-cdr`, `axiom-reflexivity`,
