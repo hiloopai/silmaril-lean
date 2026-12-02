@@ -96,13 +96,17 @@ example : (close ⟨[], []⟩ (leaf .negativeIff nilTerm truthTerm true)).guard 
 example : (input constantIff [] [.node .theorem constantIff.originalGoal [] .none]).sourceGuard
     facts = false := by decide
 
-private def earlier : CcStep :=
-  let term := Term.lambda ["X"] (.var "X") (.cons original .nil)
-  ⟨term, constantIff.box, .rewrite (.leaf ⟨constantIff.box, term, original, true⟩ .beta)⟩
+private def betaTail (box : Hypbox) (rhs : Term) : CcStep :=
+  let term := Term.lambda ["X"] (.var "X") (.cons rhs .nil)
+  ⟨term, box, .rewrite (.leaf ⟨box, term, rhs, true⟩ .beta)⟩
+
+private def earlier : CcStep := betaTail constantIff.box original
 
 private def listCtx : Context :=
   { facts with
-    theorems := [iffTWhenNotNil, iffTWhenNil, transitivityOfIff, iffFromPequal] ++ facts.theorems }
+    axioms := equalWhenSame :: facts.axioms
+    theorems := [iffTWhenNotNil, iffTWhenNil, transitivityOfIff, iffFromPequal,
+      relationReflexivity true, ifSpecialcaseSchema true true] ++ facts.theorems }
 
 example : earlier.residualGoal = some constantIff.originalGoal := by decide
 
@@ -111,9 +115,79 @@ example : ruleLevel.check listCtx (input constantIff [earlier]) = some earlier.o
 
 example : (input earlier [constantIff]).sourceGuard listCtx = false := by decide
 
+private def equalTail := betaTail ⟨[], [zero]⟩ original
+private def complementaryEqualTail := betaTail ⟨[original, b, complementEqualHyp], []⟩ a
+private def complementaryIffTail := betaTail ⟨[original, complementIffLeft], []⟩ complementIffRight
+
+example : ruleLevel.check listCtx (input constantEqual [equalTail]) =
+    some equalTail.originalGoal := by decide
+
+example : ruleLevel.check listCtx (input complementEqual [complementaryEqualTail]) =
+    some complementaryEqualTail.originalGoal := by decide
+
+example : ruleLevel.check listCtx (input complementIff [complementaryIffTail]) =
+    some complementaryIffTail.originalGoal := by decide
+
+private def constIffTrace : EqTrace.Tree := leaf .negativeIff nilTerm truthTerm true
+
+example : ∃ witness, compileCcsteps listCtx constantIff [earlier] [] = some witness ∧
+    Level1.level.Accepts listCtx witness earlier.originalGoal := by
+  have used : (ccstepRefutation constantIff.box constIffTrace).map
+      (fun result => result.2.inputsOk listCtx) = some true := by decide
+  have headFacts : CcStepContradictionFacts listCtx constantIff.box constIffTrace := by
+    intro goal recipe built
+    simpa only [built, Option.map_some, Option.some.injEq] using used
+  have tailFacts : earlier.rewriteFacts listCtx := by
+    refine ⟨?_, ⟨by decide, by decide, by decide, by decide⟩, ?_⟩
+    · change iffFromPequal ∈ listCtx.theorems
+      decide
+    · intro impossible
+      exact False.elim (by contradiction)
+  exact compileCcsteps_of_contradiction_head (trace := constIffTrace) (by decide)
+    ⟨by decide, by decide, by decide, by decide⟩ headFacts
+    (fun step member => (List.mem_singleton.mp member).symm ▸ tailFacts) rfl
+
+private def forceTrace (arg : Term) : Trace :=
+  .leaf ⟨constantIff.box, arg, truthTerm, true⟩ .force
+
+private def selectBranch (arg : Term) (body : Trace) : Trace :=
+  .specialIf ⟨constantIff.box, ifTerm arg body.header.lhs nilTerm, body.header.rhs, true⟩
+    (.truth nilTerm .truth) (forceTrace arg) body
+
+private def forcedTail : CcStep :=
+  let tail := selectBranch a (selectBranch b (.leaf ⟨constantIff.box, original, original, true⟩ .fail))
+  ⟨tail.header.lhs, constantIff.box, .rewrite tail⟩
+
+private def forcedGoals : List Formula := [(forceTrace a).formula, (forceTrace b).formula]
+private def forcedChildren : List Level1.Appeal := forcedGoals.map (fun f => .node .theorem f [] .none)
+private def forcedCtx : Context := { listCtx with theorems := forcedGoals ++ listCtx.theorems }
+
+example : (ccstepPremises constantIff [forcedTail]).ordered = forcedGoals := by decide
+
+example : ((ccstepPremises constantIff [forcedTail]).split forcedChildren).1.isNone = true := by decide
+
+example : (((ccstepPremises constantIff [forcedTail]).split forcedChildren).2.map
+    Level1.Appeal.claim) = forcedGoals := by decide
+
+example : ruleLevel.check forcedCtx (ccstepsAppeal constantIff [forcedTail] forcedChildren) =
+    some forcedTail.originalGoal := by decide
+
+private def finalTail := betaTail constantIff.box forcedTail.term
+
+example : ruleLevel.check forcedCtx (ccstepsAppeal constantIff [forcedTail, finalTail] forcedChildren) =
+    some finalTail.originalGoal := by decide
+
+example : (ccstepsAppeal constantIff [forcedTail] forcedChildren.reverse).sourceGuard forcedCtx =
+    false := by decide
+
+example : (ccstepsAppeal constantIff [forcedTail]
+    (.node .theorem constantIff.originalGoal [] .none :: forcedChildren)).sourceGuard forcedCtx =
+    false := by decide
+
 #print axioms ccstep_contradiction_guard_iff
 #print axioms ccstep_contradiction_witness
 #print axioms ccstep_contradiction_lower
+#print axioms compileCcsteps_of_contradiction_head
 #print axioms ruleLevel_refines
 #print axioms ruleLevel_contract
 

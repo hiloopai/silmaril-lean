@@ -135,4 +135,17 @@ theorem compileCcsteps_of_guard {ctx : Context} {first : CcStep} {rest : List Cc
       Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal :=
   Proofs.compile_ccsteps_of_guard guard arity facts checked
 
+/-- A contradiction head takes no residual slot. Its checked EqTrace
+witness starts the same ordered fold over the compatible rewrite tail. -/
+theorem compileCcsteps_of_contradiction_head {ctx : Context} {term : Term} {box : Hypbox}
+    {trace : EqTrace.Tree} {rest : List CcStep} {children : List Level1.Appeal}
+    (guard : (ccstepsAppeal ⟨term, box, .contradiction trace⟩ rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (facts : CcStepContradictionFacts ctx box trace)
+    (restFacts : ∀ step ∈ rest, step.rewriteFacts ctx)
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ proof, compileCcsteps ctx ⟨term, box, .contradiction trace⟩ rest children = some proof ∧
+      Level1.level.Accepts ctx proof
+        (rest.getLast?.getD ⟨term, box, .contradiction trace⟩).originalGoal :=
+  Proofs.compile_ccsteps_of_contradiction_head guard arity facts restFacts checked
+
 end Silmaril.Milawa.Level8
