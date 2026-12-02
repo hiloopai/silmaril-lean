@@ -1,11 +1,10 @@
 # Milawa Level 11 skeleton compilation
 
-Import `Silmaril.Logic.Milawa.Level11.Thms` for the typed guard, the checked
-compiler and its `Level1.Derives` contract. Import
-`Silmaril.Logic.Milawa.Level11.Wrapper.Thms` for histories using `INDUCT`,
-`FERTILIZE`, conditional equality substitution or destructor elimination
-with the source wrapper facts. Both entry points consume already-lowered
-Level 1 children.
+Import `Silmaril.Logic.Milawa.Level11.History.Thms` for Boolean source
+acceptance and ordered same-context witnesses. Import
+`Silmaril.Logic.Milawa.Level11.Wrapper.Thms` to obtain the concrete
+INDUCT, FERTILIZE, substitution and elimination environments from the
+local wrapper. Both paths consume already-lowered Level 1 children.
 The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../NOTICES/milawa/LICENSE.md)
 
@@ -35,27 +34,31 @@ The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 
 ### Ordered history completeness
 
-`Skeleton.compileHistory_complete`, in `Level11.History.Thms`, proves that
-the actual `Skeleton.compileHistory` returns a `GoalVector` for the exact
-ordered original goals. Its hypotheses are the recursive source check,
-the recorded bridge checks, the concrete `CompilerEnvironment`, and an
-ordered checked current vector. At each record the proof selects the
-corresponding `Tactic.compileStep` case and uses its existing checked
-compiler theorem. The inductive step supplies the previous goals and
-their checked proof vector to the rest of the history. The original
-record returns its input vector. [Pinned traversal and proof obligations][history-proof]
+The executable `sourceLevel.check` checks the typed source guards and
+the supplied Level 1 child forest. `Skeleton.history_witness` proves that
+a source-checked history with a checked current `GoalVector` has a checked
+vector for the exact ordered original goals, including duplicates.
+Each backward step uses its concrete compiler theorem, or the landed
+Level 7 `Split.Level7Adapter.first_witness` / `all_witness` for SPLIT.
+`CompilerContext` supplies concrete tactic environments and the inherited
+`Level6.SourceContext`. `check_witness` extracts a checked Level 1 appeal
+for the requested original claim and `check_sound` applies Level 1
+semantics. These theorems require `Skeleton.bridgeOk` separately from
+Boolean source acceptance. [Pinned traversal and proof obligations][history-proof] ·
+[Level 7 split handoff][split-topic]
 
-`Wrapper.Input.historyCheck` combines the typed wrapper's source
-projection, `Skeleton.bridgeOk` and the Level 1 child forest check.
-`Wrapper.compile_complete` proves that this Boolean check suffices for the
-runtime wrapper to return the first reconstructed proof of the requested
-original claim, accepted by Level 1 in the same context. The wrapper
-provides the INDUCT, FERTILIZE and conditional substitution environments
-from `Wrapper.staticOk`. For a history containing USE, `Skeleton.bridgeOk`
-checks `Bridge.useEnvOk`. For each CLEANUP it checks
-`Bridge.cleanupEnvOk` or direct subsumption of every old clause by a
-current clause. This extra Boolean leaves the source projection
-`Input.sourceOk` as its own guard. [Local and environment checks][guard]
+`Skeleton.compileHistory_complete` certifies the executable history result
+when `Skeleton.runtimeSupported` holds. `Wrapper.Input.historyCheck`
+checks this condition along with the local wrapper guard, bridge checks
+and child forest. `Wrapper.compile_complete` produces the first
+reconstructed appeal for the requested original claim on this executable
+path. Both SPLIT tags use the existential path above.
+
+For USE, `Skeleton.bridgeOk` checks `Bridge.useEnvOk`. For each CLEANUP it
+checks `Bridge.cleanupEnvOk` or direct subsumption of every old clause by a
+current clause. `Wrapper.staticOk` supplies the checked INDUCT, FERTILIZE,
+conditional substitution and ELIM facts. DISTRIBUTE uses the FERTILIZE
+environment. [Local and environment checks][guard]
 
 ### Backward goal vectors
 
@@ -95,7 +98,7 @@ slice uses the direct per-world checks corresponding to the source fast
 checks. The typed wrapper checks the global definition table and fixed
 arity profile and supplies the INDUCT, FERTILIZE, conditional substitution
 and destructor elimination membership obligations.
-The cumulative registry and lower-level recursion remain open.
+The cumulative envelope and lower-level recursion have separate dependencies below.
 [Wrapper facts](milawa-level11-induct.md#skeleton-dispatch-and-source-wrapper)
 [Shared world contract](milawa-world.md) · [World shape and arities][world] ·
 [Rule shape and arities][rule] · [World environment][world-env] ·
@@ -120,7 +123,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `ELIM-FIRST`, `ELIM-ALL` | Recompute the selected variable and the two fresh names from the old clause and extras. Compile each singleton pass-through or two-child elimination block in source order. FIRST returns the exact input appeal tail. [Source][elim] · [Checked lowering](milawa-level11-elim.md) |
 | `FERTILIZE` | Checks either orientation of the exact negative equality hypothesis and the ordered first-clause replacement. The wrapper facts suffice to build a checked old goal and preserve the input tail appeals. [Source][fertilize] · [Checked lowering](milawa-level11-fertilize.md) |
 | `INDUCT` | Checks the exact basis, ordinal, induction and measure child vector with the old tail. Converts the prefix to the exact Level 1 premises and builds a checked induction node. [Source][induct] · [Checked lowering](milawa-level11-induct.md) |
-| `SPLIT-FIRST`, `SPLIT-ALL` | Need `clause.split-bldr` and `clause.split-list-bldr`, including IF lifting, the split bounds and exact partition of child proofs. [First][split-first] · [All][split-all] |
+| `SPLIT-FIRST`, `SPLIT-ALL` | Check IF lifting, split bounds and exact residual lengths. The checked Level 7 witnesses use the same-context ordered child rows, including empty rows and the FIRST tail. [First][split-first] · [All][split-all] · [Level 7 handoff][split-topic] |
 | `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Need Level 9's `RW.WORLD-UREWRITE-LIST-BLDR`, with first-match world and theory lookup, exact fast results or recomputed slow traces, and residual proof transport through the ordered traces. [First][urewrite-first] · [All][urewrite-all] |
 | `CREWRITE-FIRST`, `CREWRITE-ALL` | Need Level 10's `RW.CREWRITE-CLAUSE-PLAN-COMPILER`. Both require exact plans and progress. The first variant checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. The all variant collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both builders derive the forced formulas from their child clauses. [First][crewrite-first] · [All][crewrite-all] |
@@ -128,16 +131,29 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 
 ### Pending local cases
 
-This integration covers the eleven logical and six world-only tags listed
-above with checked witnesses. The remaining seven exported logical tags
+This integration covers the thirteen logical and six world-only tags listed
+above with checked witnesses. The remaining five exported logical tags
 have the following outstanding integration points.
 
 | Pinned methods | Remaining proof handoff |
 | --- | --- |
-| `TACTIC.SPLIT-FIRST-COMPILE`, `TACTIC.SPLIT-ALL-COMPILE` | Supply the source options, recorded row lengths, ordered child slices and inherited Level 7 lifting, frontier, bounds and cleaning facts for `clause.split-bldr` and `clause.split-list-bldr`. The Level 7 adapter provides checked-vector existence. Using it through this executable history theorem also needs a computable checked result. [Level 7 attachment #7095][split-topic] · [First][split-first] · [All][split-all] |
 | `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Recompute `rw.fast-world-urewrite-list` or `rw.world-urewrite-list` and their list-list variants using the checked world and first-match theory. The slow guard needs exact stored traces. Lower through `rw.world-urewrite-list-bldr` / `rw.world-urewrite-list-list-bldr` and general Level 8 `RW.COMPILE-TRACE`; the fast builder also needs slow traces. [First][urewrite-first] · [All][urewrite-all] |
 | `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Validate the exact `rw.crewrite-clause-planp` / `rw.crewrite-clause-plan-okp` records. Fast recomputation must agree on the optional residual and the ordered deduplicated forced goals. Slow recomputation must agree on the exact CCSteps. `rw.crewrite-clause-plan-compiler` and its list builder need checked `RW.CCSTEP-LIST-BLDR` lowering, including slow proof data for fast plans. The general singleton clausification and live partition handoff are staged separately. [Rewrite prerequisites #7094][live-rewrite-topic] · [First][crewrite-first] · [All][crewrite-all] |
-| `TACTIC.WATERFALL-COMPILE` | Validate the recursive `rw.waterstep-list-okp` tree and exact final goals, then route checked premises to `rw.waterstep-list-compiler`. Its STOP, UREWRITE, CREWRITE and SPLIT cases require the local partition, the world trace builder, the checked clause rewriter with forced-formula lowering, and `clause.split-bldr`. [Validator][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
+| `TACTIC.WATERFALL-COMPILE` | Check the exact proper seven-field extras `(wsteps theoryname strategy maxdepth windex ufastp cfastp)`, including Boolean flags, symbol theory, natural depth and the first matching world. `tactic.waterfall-okp` requires exact `rw.waterfall-list` recomputation, ordered roots equal to the fixed old clauses, and the exact changed STOP frontier from `rw.waterfall-list-subgoals`. `rw.waterstep-list-compiler` needs recursive shape, arities, world validity and node guards. [Outer guard][waterfall-guard] · [Recursive guard][waterstep-validation] · [Compiler obligations][waterfall-obligations] |
+
+The WATERFALL compiler traverses substeps in source order. STOP selects
+a checked appeal by its exact formula from the shared frontier proof
+pool via `logic.find-proof`. UREWRITE consumes one rewritten child and
+uses `rw.world-urewrite-list-bldr`. CREWRITE uses the validated plan,
+optional residual first and its forced singleton clauses next. It
+calls `clause.prove-arbitrary-formulas-from-their-clauses` and
+`rw.crewrite-clause-plan-compiler`. SPLIT uses the complete ordered
+child row with `clause.split-bldr`, for which Level 7 supplies the local
+existential witness. The recursive transport still needs proof that
+each branch receives its exact checked children and reconstructs its
+root in the same context. The five pending tags have no constructor
+in the local `Tactic` grammar. [STOP and rewrite builders][waterfall-node-builders] ·
+[Recursive compiler][waterfall-obligations]
 
 Both ELIM tags declare `axiom-cons-of-car-and-cdr`, `axiom-reflexivity`,
 `theorem-commutativity-of-pequal`, `theorem-transitivity-of-pequal`,
@@ -198,9 +214,16 @@ and `LEVEL10.STEP-OKP`. It also needs `LEVEL11.PROOFP-AUX` recursion over
 the ordered children and the `LEVEL11.STEP-OKP` Level 10 fallback. This
 integration consumes already-lowered Level 1 children. The separate
 `Level11.Envelope` topic stages the pinned eight axiom memberships,
-43 theorem memberships and ten arities. Connecting it to this wrapper
-also requires relating the envelope's definition spine to
-`ctx.definitions` and discharging the cumulative Level 10 fallback.
+43 theorem memberships and ten arities. Its `Envelope.step` and
+`Envelope.step_inherited_derives` use the staged Levels 8–10 predecessor
+signature rooted in `Level6.PriorStep Prior` and the parameterized Level 7
+appeal. The landed Level 6 checker accepts concrete `Level6.Extras` and
+dispatches directly into Level 5. The staged wrappers need a signature port
+before attachment to the landed base here. The local wrapper checks
+`ctx.definitions`, whereas the envelope checks its separate definition
+spine. A future projection needs that relation and the actual inherited
+guard and soundness facts for Level 8 traces and CCSteps, Level 9
+world rewriting and Level 10 plans.
 [Level 11 dispatcher][level11] · [Outer wrapper][outer-wrapper] ·
 [Cumulative envelope #7098][envelope-topic]
 
@@ -238,7 +261,7 @@ also requires relating the envelope's definition spine to
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Elim.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Elim.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests +Silmaril.Logic.Milawa.Level11.Elim.Tests +Silmaril.Logic.Milawa.Level11.Distribute.Tests +Silmaril.Logic.Milawa.Level11.Split.IntegrationTests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Wrapper/Tests.lean
 lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Wrapper.Tests
 ```
@@ -254,8 +277,11 @@ conclusions and different proof methods. The combined history exercises both con
 FERTILIZE, USE and a world step through the same dispatcher. It rejects a
 reversed child vector and unchecked children with unchanged claims. The
 wrapper regressions also distinguish full CLEANUP discharge from direct
-subsumption. The test modules print the axiom dependencies of the public
-contracts.
+subsumption. The split integration fixture mixes a zero-length FIRST
+row, bounded ALL, ELIM and DISTRIBUTE, with duplicate tail conclusions.
+It checks accepted and rejected Boolean inputs and applies the same
+ordered history theorem. The test modules print the axiom dependencies
+of the public contracts.
 
 [source]: https://github.com/acl2/acl2/tree/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/
 [skeleton]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/skeletonp.lisp#L62-L73
@@ -325,3 +351,5 @@ contracts.
 [live-rewrite-topic]: https://github.com/hiloopai/silmaril-lean/pull/7094
 [envelope-topic]: https://github.com/hiloopai/silmaril-lean/pull/7098
 [elim-topic]: https://github.com/hiloopai/silmaril-lean/pull/7101
+[waterstep-validation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L568-L719
+[waterfall-node-builders]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L1403-L1627

@@ -192,7 +192,7 @@ theorem generalizeAll_complete {ctx : Context} {expr : Term} {name : String} {ol
   have checks := instantiate_all oldOk validExpr validName fresh input.matchesGoals_eq input.checked
   exact ⟨⟨_, checks.1, checks.2⟩, rfl⟩
 
-private theorem checkedForest_member {ctx : Context} {proof : Level1.Appeal}
+theorem checkedForest_member {ctx : Context} {proof : Level1.Appeal}
     {proofs : List Level1.Appeal} (checked : Level1.Appeal.checkForest ctx proofs = true)
     (member : proof ∈ proofs) : proof.checkTree ctx = true := by
   induction proofs with

@@ -6,6 +6,7 @@ public import Silmaril.Logic.Milawa.Level11.Fertilize.Thms
 public import Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Thms
 public import Silmaril.Logic.Milawa.Level11.Elim.Thms
 public import Silmaril.Logic.Milawa.Level11.Distribute.Compiler.Defs
+public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -58,6 +59,8 @@ inductive Tactic where
   | conditionalEqsubst (variant : ConditionalEqsubst.Variant) (extras : ConditionalEqsubst.Extras)
   | elim (variant : Elim.Variant) (names : Elim.Names)
   | distributeAll
+  | splitFirst (extras : Split.FirstExtras)
+  | splitAll (extras : Split.AllExtras)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -92,6 +95,18 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
   | .elim variant names => Elim.sourceStepOk ctx variant names old new
   | .distributeAll =>
       Distribute.sourceOk Distribute.tag .nil (Distribute.ofGoals old) (Distribute.ofGoals new)
+  | .splitFirst extras => Split.Level7Adapter.firstOk extras old new
+  | .splitAll extras => Split.Level7Adapter.allOk extras old new
+
+/-- The tags with an executable proof compiler at this boundary. SPLIT has
+independently verified existential witnesses through Level 7. -/
+def Tactic.runtimeSupported : Tactic → Bool
+  | .splitFirst _ | .splitAll _ => false
+  | _ => true
+
+def Skeleton.runtimeSupported : Skeleton → Bool
+  | .original _ => true
+  | .step _ tactic history => tactic.runtimeSupported && history.runtimeSupported
 
 def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .original goals => goalsOk ctx goals
@@ -169,6 +184,7 @@ def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
     let output ← Distribute.compileStepWith ctx facts.fertilize Distribute.tag .nil
       oldSpines currentSpines input
     return output.proofs
+  | .splitFirst _, _ | .splitAll _, _ => none
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
@@ -184,6 +200,18 @@ def Skeleton.compileHistory (ctx : Context) (env : Option (CompilerEnvironment c
 def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   worldsOk ctx input.worlds &&
     sourceAccepts ctx input.method input.skeleton input.claim (input.children.map Level1.Appeal.claim)
+
+/-- Boolean source acceptance of typed skeletons with checked Level 1 children. -/
+def sourceLevel : Level Input where
+  check ctx input :=
+    if input.sourceOk ctx && Level1.Appeal.checkForest ctx input.children then
+      some input.claim
+    else none
+
+/-- Concrete builder facts for every case in the Boolean source checker. -/
+structure CompilerContext (ctx : Context) where
+  compiler : CompilerEnvironment ctx
+  split : Level6.SourceContext ctx
 
 /-- Lower a skeleton using the tactic facts supplied by its wrapper. -/
 def compileCore (ctx : Context) (env : Option (CompilerEnvironment ctx))

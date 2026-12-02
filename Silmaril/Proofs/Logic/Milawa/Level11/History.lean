@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Thms
 import Silmaril.Logic.Milawa.Level11.Distribute.Thms
+import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
+import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
 
@@ -30,7 +32,8 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
     {tactic : Tactic} {old current : Goals}
     (oldOk : goalsOk ctx old = true) (currentOk : goalsOk ctx current = true)
     (source : tactic.sourceStepOk ctx old current = true)
-    (bridge : tactic.bridgeOk ctx old current = true) (input : GoalVector ctx current) :
+    (bridge : tactic.bridgeOk ctx old current = true) (runtime : tactic.runtimeSupported = true)
+    (input : GoalVector ctx current) :
     ∃ output : GoalVector ctx old,
       tactic.compileStep ctx (some env) old current input.proofs = some output.proofs := by
   have ordered : goalFormulas current = some (input.proofs.map Appeal.claim) :=
@@ -83,10 +86,13 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
     let output : GoalVector ctx old :=
       ⟨out.proofs, by simpa [oldSpines] using out.matchesGoals_eq, out.checked⟩
     exact ⟨output, by simp [Tactic.compileStep, currentSpines, accepted, compiled, output]⟩
+  | splitFirst _ => cases runtime
+  | splitAll _ => cases runtime
 
 theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
     {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
-    (bridges : skeleton.bridgeOk ctx = true) (input : GoalVector ctx skeleton.goals) :
+    (bridges : skeleton.bridgeOk ctx = true) (runtime : skeleton.runtimeSupported = true)
+    (input : GoalVector ctx skeleton.goals) :
     ∃ output : GoalVector ctx skeleton.originalGoals,
       skeleton.compileHistory ctx (some env) input.proofs = some output.proofs := by
   induction skeleton with
@@ -95,19 +101,21 @@ theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
     obtain ⟨headOk, historyOk⟩ := Bool.and_eq_true_iff.mp source
     obtain ⟨currentOk, stepOk⟩ := Bool.and_eq_true_iff.mp headOk
     obtain ⟨stepBridge, historyBridges⟩ := Bool.and_eq_true_iff.mp bridges
+    obtain ⟨stepRuntime, historyRuntime⟩ := Bool.and_eq_true_iff.mp runtime
     obtain ⟨prior, step⟩ := compileStep_complete env (Skeleton.currentOk historyOk)
-      currentOk stepOk stepBridge input
-    obtain ⟨output, compiled⟩ := ih historyOk historyBridges prior
+      currentOk stepOk stepBridge stepRuntime input
+    obtain ⟨output, compiled⟩ := ih historyOk historyBridges historyRuntime prior
     exact ⟨output, by simp [Skeleton.compileHistory, step, prior.matchesGoals_eq, compiled]⟩
 
 theorem compileCore_complete {ctx : Context} (env : CompilerEnvironment ctx) {input : Input}
     (source : input.sourceOk ctx = true) (bridges : input.skeleton.bridgeOk ctx = true)
+    (runtime : input.skeleton.runtimeSupported = true)
     (checked : Appeal.checkForest ctx input.children = true) :
     ∃ proof, compileCore ctx (some env) input = some proof := by
   obtain ⟨_, localOk⟩ := Bool.and_eq_true_iff.mp source
   obtain ⟨_, historyOk, ⟨claims, original, member⟩, ordered⟩ := sourceAccepts_iff.mp localOk
   let children : GoalVector ctx input.skeleton.goals := ⟨input.children, beq_iff_eq.mpr ordered, checked⟩
-  obtain ⟨output, compiled⟩ := compileHistory_complete env historyOk bridges children
+  obtain ⟨output, compiled⟩ := compileHistory_complete env historyOk bridges runtime children
   have goals : goalFormulas input.skeleton.originalGoals = some (output.proofs.map Appeal.claim) :=
     beq_iff_eq.mp output.matchesGoals_eq
   rw [original, Option.some.injEq] at goals
@@ -118,5 +126,56 @@ theorem compileCore_complete {ctx : Context} (env : CompilerEnvironment ctx) {in
   obtain ⟨root, rootEq⟩ := Option.isSome_iff_exists.mp found
   change input.skeleton.compileHistory ctx (some env) input.children = some output.proofs at compiled
   exact ⟨root, by simp [compileCore, source, checked, compiled, output.checked, rootEq]⟩
+
+theorem source_level_accepts_iff {ctx : Context} {input : Input} {claim : Formula} :
+    sourceLevel.Accepts ctx input claim ↔ input.sourceOk ctx = true ∧
+      Appeal.checkForest ctx input.children = true ∧ input.claim = claim := by
+  simp [Level.Accepts, sourceLevel, Bool.and_eq_true, and_assoc]
+
+theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
+    {tactic : Tactic} {old current : Goals} (oldOk : goalsOk ctx old = true)
+    (currentOk : goalsOk ctx current = true) (source : tactic.sourceStepOk ctx old current = true)
+    (bridge : tactic.bridgeOk ctx old current = true) (children : GoalVector ctx current) :
+    Nonempty (GoalVector ctx old) := by
+  cases tactic
+  case splitFirst =>
+    obtain ⟨prior, _⟩ := Split.Level7Adapter.first_witness ready.split oldOk source children
+    exact ⟨prior⟩
+  case splitAll =>
+    obtain ⟨prior, _⟩ := Split.Level7Adapter.all_witness ready.split oldOk source children
+    exact ⟨prior⟩
+  all_goals
+    obtain ⟨prior, _⟩ := compileStep_complete ready.compiler oldOk currentOk source bridge rfl children
+    exact ⟨prior⟩
+
+theorem history_witness {ctx : Context} (ready : CompilerContext ctx)
+    {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
+    (bridges : skeleton.bridgeOk ctx = true) (children : GoalVector ctx skeleton.goals) :
+    Nonempty (GoalVector ctx skeleton.originalGoals) := by
+  induction skeleton with
+  | original _ => exact ⟨children⟩
+  | step current tactic history ih =>
+    obtain ⟨headOk, historyOk⟩ := Bool.and_eq_true_iff.mp source
+    obtain ⟨currentOk, sourceStep⟩ := Bool.and_eq_true_iff.mp headOk
+    obtain ⟨stepBridge, historyBridges⟩ := Bool.and_eq_true_iff.mp bridges
+    obtain ⟨prior⟩ := backward_witness ready (Skeleton.currentOk historyOk)
+      currentOk sourceStep stepBridge children
+    exact ih historyOk historyBridges prior
+
+theorem check_witness {ctx : Context} (ready : CompilerContext ctx)
+    {input : Input} {claim : Formula} (accepted : sourceLevel.Accepts ctx input claim)
+    (bridges : input.skeleton.bridgeOk ctx = true) :
+    ∃ proof, Level1.level.Accepts ctx proof claim := by
+  obtain ⟨source, checked, rfl⟩ := source_level_accepts_iff.mp accepted
+  obtain ⟨_, localOk⟩ := Bool.and_eq_true_iff.mp source
+  obtain ⟨_, historyOk, ⟨claims, original, member⟩, ordered⟩ := sourceAccepts_iff.mp localOk
+  let children : GoalVector ctx input.skeleton.goals := ⟨input.children, beq_iff_eq.mpr ordered, checked⟩
+  obtain ⟨out⟩ := history_witness ready historyOk bridges children
+  have oldGoals : goalFormulas input.skeleton.originalGoals = some (out.proofs.map Appeal.claim) :=
+    beq_iff_eq.mp out.matchesGoals_eq
+  rw [original, Option.some.injEq] at oldGoals
+  rw [oldGoals, List.mem_map] at member
+  obtain ⟨proof, present, claim⟩ := member
+  exact ⟨proof, Level1.accepts_iff.mpr ⟨checkedForest_member out.checked present, claim⟩⟩
 
 end Silmaril.Milawa.Level11.Proofs
