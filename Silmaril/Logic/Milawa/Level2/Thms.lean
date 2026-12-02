@@ -27,6 +27,15 @@ theorem step_accepts_iff_source {name : String} {rule : Rule} (found : ruleFor n
       claim.syntaxOk = true ∧ rule.SourceAccepts ctx name claim premises (nilExtras extras) :=
   Proofs.step_iff_source found ctx claim premises extras
 
+/-- Lower a matched step whose ordered inputs are already checked at Level 1. -/
+theorem reduce_step_accepted {ctx : Context} {method : Level1.Method} {claim : Formula}
+    {children : List Level1.Appeal} {extras : Level1.Extras}
+    (accepted : step ctx method claim (children.map Level1.Appeal.claim) extras = true)
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ witness, reduceStep ctx method claim children extras = some witness ∧
+      Level1.level.Accepts ctx witness claim :=
+  Proofs.reduce_step accepted checked
+
 /-- Each accepted Level 2 appeal expands to a Level 1 appeal accepted with the
 identical claim in the same context. -/
 def refinement : level.Refines Level1.level :=
