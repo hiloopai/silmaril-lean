@@ -21,4 +21,15 @@ mutual
         .cons (replaceTerm expr replacement arg) (replaceArgs expr replacement rest)
 end
 
+mutual
+  def occursFree (name : String) : Term → Bool
+    | .var v => v == name
+    | .quote _ => false
+    | .call _ args | .lambda _ _ args => occursFreeInArgs name args
+
+  def occursFreeInArgs (name : String) : Arguments → Bool
+    | .nil => false
+    | .cons term tail => occursFree name term || occursFreeInArgs name tail
+end
+
 end Silmaril.Milawa.Level11

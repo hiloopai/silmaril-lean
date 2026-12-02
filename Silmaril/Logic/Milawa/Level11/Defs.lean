@@ -5,6 +5,7 @@ public import Silmaril.Logic.Milawa.Level11.Induct.Thms
 public import Silmaril.Logic.Milawa.Level11.Fertilize.Thms
 public import Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Thms
 public import Silmaril.Logic.Milawa.Level11.Elim.Thms
+public import Silmaril.Logic.Milawa.Level11.Distribute.Compiler.Defs
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -15,17 +16,6 @@ coverage are recorded separately in `docs/projects/milawa-level11.md`. -/
 @[expose] public section
 
 namespace Silmaril.Milawa.Level11
-
-mutual
-  def occursFree (name : String) : Term → Bool
-    | .var v => v == name
-    | .quote _ => false
-    | .call _ args | .lambda _ _ args => occursFreeInArgs name args
-
-  def occursFreeInArgs (name : String) : Arguments → Bool
-    | .nil => false
-    | .cons term tail => occursFree name term || occursFreeInArgs name tail
-end
 
 /-- The six world-step guards retain the fields they inspect. Supplied worlds
 are checked independently of how they were produced. -/
@@ -67,6 +57,7 @@ inductive Tactic where
   | fertilize (extras : Fertilize.Extras)
   | conditionalEqsubst (variant : ConditionalEqsubst.Variant) (extras : ConditionalEqsubst.Extras)
   | elim (variant : Elim.Variant) (names : Elim.Names)
+  | distributeAll
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -99,6 +90,8 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
   | .fertilize extras => Fertilize.sourceStepOk ctx extras old new
   | .conditionalEqsubst variant extras => ConditionalEqsubst.sourceStepOk ctx variant extras old new
   | .elim variant names => Elim.sourceStepOk ctx variant names old new
+  | .distributeAll =>
+      Distribute.sourceOk Distribute.tag .nil (Distribute.ofGoals old) (Distribute.ofGoals new)
 
 def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .original goals => goalsOk ctx goals
@@ -168,6 +161,14 @@ def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
   | .elim variant names, _ => do
     let facts ← env
     Elim.compileStepWith ctx facts.elim variant names old current proofs
+  | .distributeAll, _ => do
+    let facts ← env
+    let oldSpines := Distribute.ofGoals old
+    let currentSpines := Distribute.ofGoals current
+    let input ← GoalVector.check ctx (Distribute.terms currentSpines) proofs
+    let output ← Distribute.compileStepWith ctx facts.fertilize Distribute.tag .nil
+      oldSpines currentSpines input
+    return output.proofs
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
