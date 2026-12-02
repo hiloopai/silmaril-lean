@@ -15,11 +15,12 @@ if [[ $(git -C "$acl2_root" rev-parse HEAD) != "$pin" || ! -x "$acl2" ]]; then
 fi
 
 fixtures=$(cd "$(dirname "$0")" && pwd)
+books="$fixtures/../../tests/acl2"
 mkdir "$2"
 cd "$2"
 results=$PWD
-cp "$fixtures"/{setup.lsp,use-spine.lisp,observe.lsp,SHA256SUMS} .
-cp "$fixtures/../package-recursive/copy-spine.lisp" .
+cp "$fixtures"/{observe.lsp,SHA256SUMS} .
+cp "$books/package-replay"/{setup.lsp,use-spine.lisp} "$books/package-recursive/copy-spine.lisp" .
 sha256sum -c SHA256SUMS
 
 export ACL2_CUSTOMIZATION=NONE

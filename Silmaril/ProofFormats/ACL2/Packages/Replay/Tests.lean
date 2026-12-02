@@ -16,9 +16,9 @@ open Silmaril.Logic.ACL2 Silmaril.Logic.ACL2.Standard
 set_option maxRecDepth 8192
 set_option maxHeartbeats 6000000
 
-def setup : String := include_str "package-replay/setup.lsp"
-def recursiveSource : String := include_str "package-recursive/copy-spine.lisp"
-def consumerSource : String := include_str "package-replay/use-spine.lisp"
+def setup : String := include_str "../../../../../tests/acl2/package-replay/setup.lsp"
+def recursiveSource : String := include_str "../../../../../tests/acl2/package-recursive/copy-spine.lisp"
+def consumerSource : String := include_str "../../../../../tests/acl2/package-replay/use-spine.lisp"
 def reader : PackageReader := (PackageReader.start.readSetup setup).toOption.get (by decide +kernel)
 def certificate : Recursive.Certificate := .ite (.ite (.apply [.base, .cdr 1]) (.cdr 1)) .base
 
@@ -119,6 +119,6 @@ def checkReplay : IO Unit := do
 #print axioms Replay.expand
 #print axioms replayModel
 
-end Silmaril.ProofFormats.ACL2.PackageReplay.Tests
+#eval checkReplay
 
-public def main : IO Unit := Silmaril.ProofFormats.ACL2.PackageReplay.Tests.checkReplay
+end Silmaril.ProofFormats.ACL2.PackageReplay.Tests

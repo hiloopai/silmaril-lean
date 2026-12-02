@@ -30,7 +30,7 @@ forwards every valuation in a model of both books. It runs two evaluations
 on an improper list and rejects missing or changed includes, include
 options or a wrong include head, a wrong callee home (even when the
 foreign name is declared at the same arity), a wrong call arity, and a
-bad CDR certificate. [Lean proof and cases](../../tests/acl2/CheckPackageReplay.lean)
+bad CDR certificate. [Lean proof and cases](../../Silmaril/ProofFormats/ACL2/Packages/Replay/Tests.lean)
 
 The native script checks the fixture inputs against their committed hashes,
 certifies both books in fresh ACL2 8.7 sessions, and includes only the
@@ -42,13 +42,13 @@ or substitute the consumer certificate for the producer's. These cases
 fail before native inclusion. The hash check covers integrity against the
 fresh run's outputs. ACL2 itself handles native certification and
 inclusion, and the observations are evidence for the fixture.
-[Fixture inputs](../../tests/acl2/package-replay/SHA256SUMS) ·
-[Native assertions](../../tests/acl2/package-replay/observe.lsp)
+[Fixture inputs](../../scripts/acl2-package-replay/SHA256SUMS) ·
+[Native assertions](../../scripts/acl2-package-replay/observe.lsp)
 
 ```sh
-make acl2-package-replay-check
-make check CHECK_TARGETS='+Silmaril.ProofFormats.ACL2.Packages.Replay.Thms +Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms'
-tests/acl2/package-replay/check-native.sh /path/to/acl2 /path/to/new-results
+lake build --wfail +Silmaril.ProofFormats.ACL2.Packages.Replay.Tests
+make check CHECK_TARGETS='+Silmaril.ProofFormats.ACL2.Packages.Replay.Tests +Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms'
+scripts/acl2-package-replay/check-native.sh /path/to/acl2 /path/to/new-results
 ```
 
 Build stock ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` using
