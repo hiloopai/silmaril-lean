@@ -41,7 +41,7 @@ concrete grammar, including all history goal arities and extras checks. -/
 theorem compilerSkeletonOk_iff (ctx : Context) (worlds : List World) (trace : Level11.Skeleton)
     (claim : Formula) (children : List Formula) :
     skeletonOk (compilerTacticChecks ctx) ctx worlds (compilerTrace trace) claim children = true ↔
-      Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" trace claim children = true :=
+      Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" trace claim children worlds = true :=
   Proofs.compilerSkeletonOk_iff ctx worlds trace claim children
 
 end Silmaril.Milawa.Level11.Envelope

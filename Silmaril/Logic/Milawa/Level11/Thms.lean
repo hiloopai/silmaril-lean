@@ -74,9 +74,9 @@ theorem worldStep_complete {ctx : Context} {step : WorldStep} {old new : Goals}
   exact ⟨input, rfl⟩
 
 theorem sourceAccepts_iff {ctx : Context} {method : String} {skeleton : Skeleton}
-    {claim : Formula} {children : List Formula} :
-    sourceAccepts ctx method skeleton claim children = true ↔
-      method = "TACTIC.COMPILE-SKELETON" ∧ skeleton.sourceOk ctx = true ∧
+    {claim : Formula} {children : List Formula} {worlds : List World} :
+    sourceAccepts ctx method skeleton claim children worlds = true ↔
+      method = "TACTIC.COMPILE-SKELETON" ∧ skeleton.sourceOk ctx worlds = true ∧
         (∃ goals, goalFormulas skeleton.originalGoals = some goals ∧ claim ∈ goals) ∧
         goalFormulas skeleton.goals = some children := by
   cases goals : goalFormulas skeleton.originalGoals <;>

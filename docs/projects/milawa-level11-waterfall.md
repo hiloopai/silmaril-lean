@@ -88,10 +88,11 @@ computed batch's `BuildFacts`, slow proof data for fast plans, and
 the formula-compiler facts for forced goals. [Live compiler #7111][live] ·
 [Conditional attachment #7114][conditional] · [General clausification #7094][forced]
 
-The shared skeleton dispatcher and cumulative wrapper are maintained
-on separate topics. This local guard and witness are available without
-adding WATERFALL to the common `Tactic` grammar.
-[Common skeleton #7106][common]
+The mixed dispatcher passes the envelope's actual world table into the
+typed WATERFALL checks. It checks the recursive record arities and uses
+the inherited split context to prove the ordered history witness. The
+standalone executable history compiler keeps WATERFALL outside its runtime
+scope. [Mixed dispatcher](milawa-level11-envelope.md#supported-tactics-and-typed-boundary)
 
 ## Verification
 

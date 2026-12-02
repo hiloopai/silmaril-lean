@@ -133,11 +133,11 @@ private theorem goalChecks (ctx : Context) (goals : Goals) :
   · rintro ⟨shape, arities⟩ clause hc
     exact ⟨(shape clause hc).1, arities clause hc⟩
 
-private theorem compilerEnvRowOk {ctx : Context} {tactic : Level11.Tactic} {old new : Goals}
-    (ready : tactic.sourceStepOk ctx old new = true) :
+private theorem compilerEnvRowOk {ctx : Context} {tactic : Level11.Tactic} {old new : Goals} {worlds : List World}
+    (ready : tactic.sourceStepOk ctx old new worlds = true) :
     (compilerEnvRow tactic).all (EnvironmentRow.check ctx) = true := by
   cases tactic with
-  | world | cleanup | elim | distributeAll | splitFirst | splitAll => rfl
+  | world | cleanup | elim | distributeAll | splitFirst | splitAll | waterfall => rfl
   | use extra => exact (Bool.and_eq_true_iff.mp ready).2
   | generalizeFirst expr name =>
     cases old with
@@ -162,7 +162,7 @@ theorem compilerTrace_check_iff (ctx : Context) (worlds : List World) (trace : L
     ((compilerTrace trace).shapeOk = true ∧
       (compilerTrace trace).stepsOk (compilerTacticChecks ctx) worlds = true ∧
       (compilerTrace trace).arityOk ctx = true ∧
-      (compilerTrace trace).envOk compilerEnvRow ctx = true) ↔ trace.sourceOk ctx = true := by
+      (compilerTrace trace).envOk compilerEnvRow ctx = true) ↔ trace.sourceOk ctx worlds = true := by
   induction trace with
   | original goals =>
     simp [compilerTrace, Trace.shapeOk, Trace.stepsOk, Trace.arityOk, Trace.envOk,
@@ -181,7 +181,7 @@ theorem compilerTrace_check_iff (ctx : Context) (worlds : List World) (trace : L
 theorem compilerSkeletonOk_iff (ctx : Context) (worlds : List World) (trace : Level11.Skeleton)
     (claim : Formula) (children : List Formula) :
     skeletonOk (compilerTacticChecks ctx) ctx worlds (compilerTrace trace) claim children = true ↔
-      Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" trace claim children = true := by
+      Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" trace claim children worlds = true := by
   rw [skeletonOk_iff, Level11.sourceAccepts_iff]
   simp only [SkeletonGuard, compilerTrace_goals, compilerTrace_originalGoals, compilerGoalFormulas,
     compilerTacticChecks, true_and]

@@ -145,6 +145,64 @@ example : Wrapper.staticOk mixedCtx [world] = false ∧ proofp mixedCtx mixed = 
 example : ∃ proof, Level1.level.Accepts mixedCtx proof mixed.claim :=
   check_witness (input := mixed) (accepts_iff.mpr ⟨by decide +kernel, rfl⟩)
 
+-- Inherited appeals supply the STOP claims. The expansion above this
+-- node consumes the rebuilt WATERFALL root.
+private def wfWorld : World := { world with liftlimit := 1, splitlimit := 1 }
+private def iteClause : Clause := [unary "F" (ifTerm a b c)]
+private def bounded : Split.Options := ⟨true, 1, 1⟩
+private def noLift : Split.Options := ⟨false, 1, 1⟩
+private def leftRow : Clause := [unary "NOT" a, unary "F" b]
+private def rightRow : Clause := [a, unary "F" c]
+private def leftClaim := Formula.por (literal (unary "NOT" a)) (literal (unary "F" b))
+private def rightClaim := Formula.por (literal a) (literal (unary "F" c))
+private def tactics : Object :=
+  .cons (.symbol "NOLIFT-SPLIT") (.cons (.symbol "SPLIT") .nil)
+
+private def wfTail : Goals := [[b, d], [d], [b, d]]
+private def wfRecords : Waterfall.Forest :=
+  .cons (.node "SPLIT" closed (Waterfall.splitExtras noLift) .nil)
+    (.cons (.node "SPLIT" iteClause (Waterfall.splitExtras bounded)
+      (.cons (Waterfall.stop leftRow) (.cons (Waterfall.stop rightRow) .nil)))
+      (wfTail.foldr (fun row rest => .cons (Waterfall.stop row) rest) .nil))
+private def wfExtras : Waterfall.Extras := ⟨wfRecords, "DEFAULT", tactics, 1, 8, true, false⟩
+private def wfCurrent : Goals := leftRow :: rightRow :: wfTail
+private def wfHistory (extras : Waterfall.Extras) : Skeleton :=
+  let prior := .step wfCurrent (.waterfall extras) (.original (closed :: iteClause :: wfTail))
+  .step wfCurrent (.world .simpleChangeWorld) prior
+private def wfStopChildren : List Core :=
+  [thmLeaf upperGoal, axiomLeaf (literal d), thmLeaf upperGoal]
+private def wfChildren : List Core := thmLeaf leftClaim :: thmLeaf rightClaim :: wfStopChildren
+private def wfCtx : Context :=
+  { base with theorems := [leftClaim, rightClaim, upperGoal, upperResidual] ++ base.theorems }
+private def wfWorlds : List World := [wfWorld, parentWorld]
+private def wfCore := skeleton closedGoal (wfHistory wfExtras) wfChildren
+private def wfInput := envelope [] wfWorlds (expand wfCore)
+
+#guard Waterfall.recompute wfCtx wfWorlds wfExtras (closed :: iteClause :: wfTail) == some wfRecords
+
+private theorem wfAccepted : proofp wfCtx wfInput = true := by cbv
+example : ∃ proof, Level1.level.Accepts wfCtx proof wfInput.claim :=
+  check_witness (input := wfInput) (accepts_iff.mpr ⟨wfAccepted, rfl⟩)
+
+example : proofp wfCtx (envelope [] wfWorlds (skeleton closedGoal (wfHistory wfExtras)
+    (thmLeaf rightClaim :: thmLeaf leftClaim :: wfStopChildren))) = false := by decide +kernel
+example : proofp wfCtx (envelope [] wfWorlds
+    (skeleton closedGoal (wfHistory wfExtras) wfChildren.dropLast)) = false := by decide +kernel
+
+-- A shadowed world with different bounds must not supply the split options.
+example : proofp wfCtx (envelope [] [world, wfWorld, parentWorld] wfCore) = false := by decide +kernel
+example : proofp wfCtx (envelope [] [wfWorld, world, parentWorld] wfCore) = true := by cbv
+
+-- The same STOP position also accepts a live Level 10 producer.
+#guard proofp wfCtx (envelope [] wfWorlds (skeleton closedGoal (wfHistory wfExtras)
+  [thmLeaf leftClaim, thmLeaf rightClaim, upper (thmLeaf upperResidual),
+    axiomLeaf (literal d), thmLeaf upperGoal]))
+
+private def reachedRewrite : Waterfall.Extras :=
+  { wfExtras with strategy := .cons (.symbol "UREWRITE") tactics }
+example : proofp wfCtx (envelope [] wfWorlds
+    (skeleton closedGoal (wfHistory reachedRewrite) wfChildren)) = false := by decide +kernel
+
 #print axioms Envelope.SourceContext.toInduct
 #print axioms Envelope.SourceContext.toFertilize
 #print axioms Envelope.SourceContext.toConditionalEqsubst
