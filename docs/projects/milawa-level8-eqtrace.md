@@ -84,8 +84,8 @@ no extras field, matching the source EqTrace structure.
 
 ## Typed dispatcher integration
 
-The wiring is staged on the [#7023][level8] tree at
-`9572aa05b17920772258084b4b809f1dfbf4367b`. The shared hypbox definitions
+The wiring is staged on the ordered CCStep adapter in [#7023][level8] at
+`886b87ff4b300493dac6d5673d23facf9e745bae`. The shared hypbox definitions
 move to `Level8.Hypbox.Defs` so both the trace and EqTrace validators use
 the same formulas without an import cycle.
 
@@ -108,13 +108,24 @@ the same formulas without an import cycle.
   fixes the exact conclusion and requires an empty child list. [Source CCStep
   recognizer][ccstep] · [Source expansion and grouping][ccstep-bldr]
 
-General CCStep-list sufficiency still needs the checked literal-substitution
-and residual regrouping proofs for ordinary rewrites, the obvious-term
-wrapper proof, and the ordered fold theorem that closes a list using the
-residual and forced children. The typed checker verifies the final Level 1
-candidate for mixed lists. The raw public wrapper's definition/axiom
-memberships, arity and trace environment checks, and full source obligation
-closure belong to the cumulative Level 8 adapter. [Source public guard][ccstep-check]
+`compileCcsteps_of_contradiction_head` proves sufficiency with any of the
+four contradiction arms at the head of a compatible rewrite chain. It
+takes the typed source guard, the adapter's `TraceArities`,
+`CcStepContradictionFacts` for the head, `rewriteFacts` for every later
+step, and a checked forest in the same context. The head uses no residual
+slot and contributes no forced formula. The existing `RulePremises.split`
+and `split_claims` preserve the tail's last-occurrence-deduplicated forced
+segment. The ordered fold uses the contradiction's exact original goal
+as the checked residual of the first rewrite, then continues with each
+successive rewrite's original goal. The theorem returns the specific
+`compileCcsteps` output and its Level 1 acceptance at the list's final
+original goal.
+
+The adapter also proves list sufficiency for open and quoted-closed rewrite
+heads. Nonquoted obvious rewrite heads still need their guard-to-witness
+proofs. The raw public wrapper's definition and axiom memberships, arity
+and trace environment checks, and full source obligation closure belong
+to the cumulative Level 8 adapter. [Source public guard][ccstep-check]
 
 The warn-strict fixtures are `Level8.EqTrace.Tests`,
 `Level8.EqTrace.AssumptionsTests`, `Level8.EqTrace.CcStepTests`,
