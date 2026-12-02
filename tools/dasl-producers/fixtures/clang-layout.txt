@@ -1,0 +1,46 @@
+
+*** Dumping AST Record Layout
+         0 | struct __NSConstantString_tag
+         0 |   const int * isa
+         8 |   int flags
+        16 |   const char * str
+        24 |   long length
+           | [sizeof=32, align=8]
+
+*** Dumping AST Record Layout
+         0 | struct __va_list_tag
+         0 |   unsigned int gp_offset
+         4 |   unsigned int fp_offset
+         8 |   void * overflow_arg_area
+        16 |   void * reg_save_area
+           | [sizeof=24, align=8]
+
+*** Dumping AST Record Layout
+         0 | struct PacketHeader
+         0 |   unsigned char tag
+         4 |   unsigned int sequence
+           | [sizeof=8, align=4]
+
+*** Dumping AST Record Layout
+         0 | union PacketPayload
+         0 |   unsigned int word
+         0 |   Sample[2] samples
+           | [sizeof=4, align=4]
+
+*** Dumping AST Record Layout
+         0 | struct Packet
+         0 |   struct PacketHeader header
+         0 |     unsigned char tag
+         4 |     unsigned int sequence
+     8:0-2 |   unsigned int mode
+     8:3-3 |   unsigned int urgent
+     8:4-5 |   unsigned int 
+    8:6-14 |   unsigned int code
+      12:- |   unsigned int 
+        12 |   union PacketPayload payload
+        12 |     unsigned int word
+        12 |     Sample[2] samples
+        16 |   const unsigned char * data
+        24 |   long stamp
+        32 |   Sample[3] samples
+           | [sizeof=40, align=8]

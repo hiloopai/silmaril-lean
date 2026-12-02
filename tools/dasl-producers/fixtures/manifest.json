@@ -1,0 +1,58 @@
+{
+  "schema": "silmaril.dasl-producers.manifest/1",
+  "artifacts": [
+    {
+      "format": "silmaril.dasl-producers.clang-ast/1",
+      "file": {
+        "path": "clang-ast.json",
+        "sha256": "fed1c3b88892569efffb4ac6056a66f0012cd0c85800f6ba1896dd6044f42be0"
+      },
+      "tool": "Debian clang version 19.1.7 (3+b1)",
+      "target": "x86_64-unknown-linux-gnu",
+      "argv": [
+        "clang-19",
+        "--no-default-config",
+        "--target=x86_64-unknown-linux-gnu",
+        "-x",
+        "c",
+        "-std=c17",
+        "-ffreestanding",
+        "-nostdinc",
+        "-Werror",
+        "-fsyntax-only",
+        "-Xclang",
+        "-ast-dump=json",
+        "packet.c"
+      ],
+      "source": {
+        "path": "packet.c",
+        "sha256": "d7896d04889683b1c2c76f24047f6d84d51d6164b9978e11cb2c5596c6c2a6e6"
+      }
+    },
+    {
+      "format": "silmaril.dasl-producers.clang-layout/1",
+      "file": {
+        "path": "clang-layout.json",
+        "sha256": "c243b958b08a83e0c7fee0a651614ebd5f21d5e94bc949c1f55eda04e9547c4d"
+      }
+    },
+    {
+      "format": "silmaril.dasl-producers.lean-ndjson/1",
+      "file": {
+        "path": "lean.ndjson",
+        "sha256": "f0565b983e0fdb0278d1e91a487fde9354c94ea73515d3b7b747cca66c7618f0"
+      },
+      "tool": "Lean (version 4.37.0-nightly-2026-11-05, x86_64-unknown-linux-gnu, commit 67dafde474fbaf278d6d7f822068549bf6e532fa, Release)",
+      "argv": [
+        "lean",
+        "-DautoImplicit=false",
+        "-DwarningAsError=true",
+        "Export.lean"
+      ],
+      "source": {
+        "path": "Export.lean",
+        "sha256": "538c43758c94574ddf47d91f3ad5fa54b66f0ed5b12b778077fa1289f737b342"
+      }
+    }
+  ]
+}

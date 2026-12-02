@@ -1,0 +1,5 @@
+# Digests and provenance refer to the exact input and output bytes.
+fixtures/* -text
+fixtures/clang-layout.txt -whitespace
+packet.c -text
+Export.lean -text
