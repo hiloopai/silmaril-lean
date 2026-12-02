@@ -152,8 +152,8 @@ theorem compileCcsteps_spec {ctx : Context} {first : CcStep} {rest : List CcStep
       Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal :=
   Proofs.compile_ccsteps_spec compiled
 
-/-- Sufficient source guards and facts for an open head or a head closed by
-a quoted non-NIL RHS, followed by any compatible chain of supported rewrites. -/
+/-- Sufficient source guards and facts for an open or obvious rewrite head
+followed by a compatible chain of supported rewrites. -/
 theorem compileCcsteps_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
     {children : List Level1.Appeal}
     (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true)

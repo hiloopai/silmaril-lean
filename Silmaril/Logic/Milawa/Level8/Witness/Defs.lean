@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Defs
+public import Silmaril.Logic.Milawa.Level8.ObviousTerm.Defs
 public import Silmaril.Logic.Milawa.Level8.Ground.Thms
 
 public section
@@ -40,10 +41,6 @@ private def iffTruth : Term → Term → Formula := relation true
 def iffTWhenNotNil : Formula := .pequal x nilTerm ⋎ iffTruth x truthTerm
 def iffTWhenNil : Formula := literal x ⋎ .pequal (iffTerm x truthTerm) nilTerm
 def transitivityOfIff : Formula := relationTransitivity true
-
-private def notNilFromT (common : Option Formula) (term : Term) (proof : Appeal) : Appeal :=
-  let rule := theoremInstance notTOrNotNil [("X", term)]
-  consume common (.pequal term truthTerm) (literal term) false proof (addHypbox common rule)
 
 /-- The ordinary and common-disjunct versions of the source's IFF substitution
 recipe, reduced to Level 1 appeals with exact theorem leaves. -/
@@ -110,19 +107,6 @@ mutual
       let proofs ← Trace.compileList ctx forced rest
       return proof :: proofs
 end
-
-private def obviousWitness (term : Term) : Appeal :=
-  match term with
-  | .quote value =>
-    if value = .truth then node .axiom (literal truthTerm) else quoteNonNil value
-  | .call "IFF" _ =>
-    notNilFromT none term (theoremInstance reflexivityOfIff [("X", nilTerm)])
-  | .call "NOT" _ =>
-    let reduced := ifTerm nilTerm nilTerm truthTerm
-    let unfolded := axiomInstance definitionOfNot [("X", nilTerm)]
-    let evaluated := node .baseEval (.pequal reduced truthTerm)
-    notNilFromT none term (transitivePequal none term reduced truthTerm unfolded evaluated)
-  | _ => notNilFromT none term (node .baseEval (.pequal term truthTerm))
 
 /-- Compile the recursive contradiction and retain its exact hypbox recipe. -/
 def ccstepRefutation (box : Hypbox) (trace : EqTrace.Tree) :
@@ -217,19 +201,13 @@ structure LiteralSubstitutionFacts (ctx : Context) : Prop where
   transitivity : transitivityOfIff ∈ ctx.theorems
   notTOrNotNil : notTOrNotNil ∈ ctx.theorems
 
-/-- Memberships for the selected quoted literal proof. -/
-def QuotedFacts (ctx : Context) (value : Object) : Prop :=
-  if value = .truth then literal truthTerm ∈ ctx.axioms
-  else equalWhenSame ∈ ctx.axioms ∧ notTOrNotNil ∈ ctx.theorems
-
-/-- Context facts for the sufficient rewrite-only slice of the CCStep builder.
-An obvious RHS in this slice must be a quoted object. -/
+/-- Context facts for a rewrite step, including a local obvious RHS proof
+when the head closes. -/
 def CcStep.rewriteFacts (ctx : Context) (step : CcStep) : Prop :=
   match step.evidence with
   | .rewrite trace =>
     trace.contextFacts ctx ∧ LiteralSubstitutionFacts ctx ∧
-      (obvious trace.header.rhs = true →
-        ∃ value, trace.header.rhs = .quote value ∧ QuotedFacts ctx value)
+      (obvious trace.header.rhs = true → ObviousFacts ctx trace.header.rhs)
   | .contradiction _ => False
 
 def ruleLevel : Level RuleAppeal where

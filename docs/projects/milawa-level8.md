@@ -70,7 +70,7 @@ segment, choosing its first matching proof. [Source premises][cccheck] ·
 `compileCcsteps_spec` certifies a returned appeal at
 `(rest.getLast?.getD first).originalGoal` in the caller's context,
 with the exact ordered child conclusions. For open rewrite heads
-and heads closed by a quoted non-NIL RHS,
+and heads closed by a quoted or nonquoted obvious RHS,
 `compileCcsteps_of_guard` proves that the executable adapter succeeds
 from the source guard, checked children, `TraceArities` and
 `CcStep.rewriteFacts` for every step. This covers all four ordinary
@@ -78,13 +78,14 @@ residual hypbox layouts. The chain proof passes each checked original
 goal to the next open step at its exact residual formula and shares
 the forced segment across every step. The context facts are the
 recursive trace facts, the four literal-substitution theorem
-memberships below, and the selected quoted-literal facts when the
+memberships below, and the selected obvious-literal facts when the
 head closes. `compileCcsteps_of_contradiction_head` proves success when
 any of the four EqTrace contradiction arms closes the head and each
 compatible rewrite tail step supplies its recursive facts. The head
 contributes neither a residual slot nor a forced formula.
 [Goal formulas][ccstep-goals] · [Open recipe][ccstep-usual] ·
-[Closed recipe][ccstep-proved] · [Source list compatibility][ccstep-compatible]
+[Closed recipe][ccstep-proved] · [Source list compatibility][ccstep-compatible] ·
+[Nonquoted recipes and audit](milawa-level8-obvious-ccstep.md)
 
 ## Predecessor interface
 
@@ -101,7 +102,8 @@ checked by the existing Level 1 rules. [Source IFF recipes][iff] ·
 | Ordinary and obvious IFF substitution | Theorem formulas `THEOREM-IFF-T-WHEN-NOT-NIL`, `THEOREM-TRANSITIVITY-OF-IFF`, `THEOREM-NOT-T-OR-NOT-NIL`, and `THEOREM-IFF-T-WHEN-NIL` |
 | Obvious IFF of NIL with NIL | Theorem formula `THEOREM-REFLEXIVITY-OF-IFF`, then `THEOREM-NOT-T-OR-NOT-NIL` to obtain the literal |
 | Obvious quoted objects | `AXIOM-T-NOT-NIL` for T. Otherwise `AXIOM-EQUAL-WHEN-SAME`, `THEOREM-NOT-T-OR-NOT-NIL` and EQUAL base evaluation. |
-| Obvious `NOT NIL` | Axiom formula `DEFINITION-OF-NOT` and theorem formula `THEOREM-TRANSITIVITY-OF-PEQUAL` |
+| Obvious `NOT NIL` | `DEFINITION-OF-NOT`, IF base evaluation, `THEOREM-TRANSITIVITY-OF-PEQUAL`, and `THEOREM-NOT-T-OR-NOT-NIL` |
+| Obvious `IF NIL NIL T` and `EQUAL NIL NIL` | IF or EQUAL base evaluation and `THEOREM-NOT-T-OR-NOT-NIL` |
 
 The typed EqTrace compiler supplies `RW.EQTRACE-BLDR` relations and
 `RW.EQTRACE-CONTRADICTION-BLDR` refutations under the exact ordered
@@ -232,14 +234,10 @@ complementary EQUAL and complementary IFF. All four can head a compatible
 ordered rewrite chain. [EqTrace dispatch][eqtrace] ·
 [Contradiction tests][contradiction] · [EqTrace contracts](milawa-level8-eqtrace.md)
 
-The remaining typed CCStep sufficiency cases are heads closed by the
-nonquoted obvious forms `(NOT NIL)`, `(IF NIL NIL T)`,
-`(EQUAL NIL NIL)` and `(IFF NIL NIL)`. Their executable witnesses use the
-final Level 1 check. The cumulative dispatcher still needs the Level 7
-fallback and preservation of its ordered predecessor children. The
-global wrapper guard and the typed-to-raw source correspondence also
-remain open. [Quoted-head contract](#ccstep-adapter-for-plan-compilers) ·
-[Source obvious terms][obvious] · [Wrapper][wrapper]
+The cumulative dispatcher still needs the Level 7 fallback and
+preservation of its ordered predecessor children. The global wrapper
+guard and the typed-to-raw source correspondence also remain open.
+[Wrapper][wrapper]
 
 ### Rule trace handoff
 
