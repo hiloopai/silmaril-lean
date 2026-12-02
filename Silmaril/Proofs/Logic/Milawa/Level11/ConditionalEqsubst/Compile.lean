@@ -1,13 +1,13 @@
 module
 
 public import Silmaril.Proofs.Logic.Milawa.Level11.ConditionalEqsubst.Lemma
-public import Silmaril.Proofs.Logic.Milawa.Level11.ConditionalEqsubst.Vector
 
 @[expose] public section
 
 namespace Silmaril.Milawa.Level11.ConditionalEqsubst.Proofs
 
 open Level1 (Appeal)
+open GoalVector (partition singleProof)
 open Fertilize.Proofs (lit clauseTransport)
 
 local infix:60 " =ᶠ " => ArityFormula.eq
@@ -115,14 +115,18 @@ def compileValid (env : Environment ctx) (variant : Variant) (extras : Extras) (
       refine ⟨untouched.push restored.exactClaim restored.proof, ?_, ?_⟩
       · have post := changed.matchesGoals_eq
         have tail := untouched.matchesGoals_eq
-        change matchesGoals [replaced extras first] (((input.proofs.drop 1).drop 1).take 1) = true at post
-        change matchesGoals rest (((input.proofs.drop 1).drop 1).drop 1) = true at tail
-        exact ⟨correct.matchesGoals_eq, applies.matchesGoals_eq,
-          by simpa only [List.drop_drop] using post,
+        simp only [changed, thirdSplit, GoalVector.partition_take, secondSplit,
+          firstSplit, GoalVector.partition_drop, List.length_cons, List.length_nil] at post
+        simp only [untouched, thirdSplit, secondSplit, firstSplit, GoalVector.partition_drop,
+          List.length_cons, List.length_nil] at tail
+        refine ⟨?_, ?_, by simpa only [List.drop_drop] using post,
           by simpa only [List.drop_drop] using tail⟩
+        · simpa [correct, firstSplit, GoalVector.partition_take] using correct.matchesGoals_eq
+        · simpa [applies, secondSplit, firstSplit, GoalVector.partition_take, GoalVector.partition_drop]
+            using applies.matchesGoals_eq
       · intro _
-        change ((input.proofs.drop 1).drop 1).drop 1 = input.proofs.drop 3
-        simp [List.drop_drop]
+        change untouched.proofs = input.proofs.drop 3
+        simp [untouched, thirdSplit, secondSplit, firstSplit, GoalVector.partition_drop, List.drop_drop]
   | all =>
     have cur : correctness extras :: (old.map (applicable extras) ++ old.map (replaced extras)) =
         current := Option.some.inj rightShape
@@ -137,11 +141,11 @@ def compileValid (env : Environment ctx) (variant : Variant) (extras : Extras) (
     refine ⟨restoreAll env hyp lhs rhs equality extras rfl rfl rfl old oldOk applies changed, ?_, ?_⟩
     · have app := applies.matchesGoals_eq
       have post := changed.matchesGoals_eq
-      change matchesGoals (old.map (applicable extras))
-        ((input.proofs.drop 1).take (old.map (applicable extras)).length) = true at app
-      change matchesGoals (old.map (replaced extras))
-        ((input.proofs.drop 1).drop (old.map (applicable extras)).length) = true at post
-      exact ⟨correct.matchesGoals_eq,
+      simp only [applies, restSplit, GoalVector.partition_take, firstSplit, GoalVector.partition_drop,
+        List.length_cons, List.length_nil] at app
+      simp only [changed, restSplit, firstSplit, GoalVector.partition_drop,
+        List.length_cons, List.length_nil] at post
+      exact ⟨by simpa [correct, firstSplit, GoalVector.partition_take] using correct.matchesGoals_eq,
         by simpa only [List.length_map] using app,
         by simpa only [List.length_map] using post⟩
     · intro h
