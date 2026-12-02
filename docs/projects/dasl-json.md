@@ -100,8 +100,9 @@ meta import Silmaril.Formats.Dasl.Json.Elab
 
 A consumer can reference `Build.paths.lastId` directly. Import
 `Silmaril.Formats.Dasl.Json.Certificate.Elab` for the path term and tactic.
-This allows the consumer to use the public artifact without the private
-source and index payloads.
+Lake supplies the public artifacts for ordinary module imports. A standalone
+Lean invocation can select those same artifacts using `--setup`. Lean's
+search-path loader also opens the private artifact beside the public one.
 
 `from_file` reads once at elaboration, relative to the Lean source file.
 `Build.parsed` certifies the captured bytes and the projected DASL value.

@@ -19,6 +19,11 @@ dasl_json Empty from_text "" as_ndjson paths [missing = [0]]
 
 dasl_json Edited from_text "{\"z\":true}" paths [value = ["z"]]
 
+example : Source.TextAt Edited.source 5 "true" := rfl
+example : ¬ Source.TextAt Edited.source 5 "null" := by
+  change some 0x65757274 ≠ some 0x6c6c756e
+  decide
+
 /-- error: duplicate decoded JSON key "a" at byte 10 -/
 #guard_msgs in
 dasl_json Duplicate from_text "{\"a\":null,\"\\u0061\":true}"

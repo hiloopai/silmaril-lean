@@ -132,18 +132,14 @@ private def rawText (span : Span) : EmitM (String × Expr × Expr) := do
     | .ok text => pure text
     | .error msg => throwError msg
   let raw := mkStrLit text
-  let bound := mkApp3 (mkConst ``TextAt) ctx.source (lit span.start) raw
   let packed := KBytes.Elab.encodeRange ctx.input span.start span.stop
-  let bytes ← shareProof bound (refl (optionOf tyNat) (someOf tyNat (lit packed)))
-  return (text, raw, bytes)
+  return (text, raw, refl (optionOf tyNat) (someOf tyNat (lit packed)))
 
 private def layout (kind : Expr) (span : Span) : EmitM Expr := do
   let ctx ← read
   let (text, raw, bytes) ← rawText span
-  let accepts := mkApp3 (mkConst ``Layout.accepts) (modeExpr ctx.mode) kind raw
-  let proof ← checkEq tyBool accepts truth
   let judgment := mkApp5 (mkConst ``AtLayout) ctx.source (modeExpr ctx.mode) kind (lit span.start) (lit span.stop)
-  let witness := mkAppN (mkConst ``AtLayout.checked) #[ctx.source, modeExpr ctx.mode, kind, lit span.start, raw, bytes, proof]
+  let witness := mkAppN (mkConst ``AtLayout.checked) #[ctx.source, modeExpr ctx.mode, kind, lit span.start, raw, bytes, refl tyBool truth]
   try shareProof judgment witness catch ex =>
     throwError "layout at bytes {span.start}–{span.stop} ({repr text}): {ex.toMessageData}"
 
@@ -176,7 +172,7 @@ private def emitScalar (span : Span) : EmitM Nat := do
   let some scalar := scalarToken? text | throwError "unsupported JSON scalar at byte {span.start}"
   let literal ← scalarExpr raw scalar
   let value ← shareDef tyValue literal
-  let accepted ← checkEq (optionOf tyValue) (mkApp (mkConst ``scalarToken?) raw) (someOf tyValue value)
+  let accepted := refl (optionOf tyValue) (someOf tyValue value)
   let witness := mkAppN (mkConst ``Parsed.scalar) #[ctx.source, modeExpr ctx.mode, lit span.start, value, raw, bytes, accepted]
   let proof ← shareProof (parsedType ctx span value) witness
   push ⟨span, value, proof, .scalar literal⟩
@@ -217,7 +213,7 @@ private def membersSingle (span : Span) (value : Node) : EmitM (String × Part) 
   let (text, raw, bytes) ← rawText span
   let some key := keyToken? text | throwError "unsupported JSON key at byte {span.start}"
   let keyExpr := mkStrLit key
-  let accepted ← checkEq (optionOf tyString) (mkApp (mkConst ``keyToken?) raw) (someOf tyString keyExpr)
+  let accepted := refl (optionOf tyString) (someOf tyString keyExpr)
   let colon ← layout (punct ':') ⟨span.stop, value.span.start⟩
   let item := mkApp4 (mkConst ``Prod.mk [0, 0]) tyString tyValue keyExpr value.value
   let part := { span := ⟨span.start, value.span.stop⟩, size := 1, seq := ← ofArray tyMembers [item], proof := truth }
@@ -299,7 +295,7 @@ private def routeSingle (members : Part) (predicate : Expr) (key : String) (pos 
   let valid ← shareInferredProof (mkApp3 (mkConst ``Index.Map.single_valid) item k i)
   let between ← shareInferredProof (mkApp3 (mkConst ``Index.Map.single_between) item k i)
   let count ← checkEq tyNat (routeCount item data) (lit 1)
-  let agreement ← checkEq tyString (sourceKey members i) k
+  let agreement := refl tyString k
   let agrees ← shareInferredProof (mkApp5 (mkConst ``Index.Map.single_all) item k i predicate agreement)
   return ⟨data, k, k, valid, between, count, agrees⟩
 
