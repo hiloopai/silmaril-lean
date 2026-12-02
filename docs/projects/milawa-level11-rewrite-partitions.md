@@ -49,8 +49,8 @@ world methods and their verbatim vectors, including an empty vector.
 
 ## Ordered rewrite handoff
 
-Import `Silmaril.Logic.Milawa.Level11.Rewrite.Thms` for the projected
-goal guards, checked partitions and lower-plan premise delivery.
+Import `Silmaril.Logic.Milawa.Level11.Rewrite.Live.Thms` for live-world
+selection, the projected goal guards and the checked proof handoff.
 `PlanView` carries the relevant goal fields. It distinguishes a failed
 plan, which consumes its original clause and has no forces, from a
 progressing plan, whose residual can be absent.
@@ -67,8 +67,11 @@ exact layouts and progress tests. `planInput_bind_complete` uses the
 Level 10 bind contract to certify the optional residual, exact forced
 segment, ordered children and Level 1 checks. Once the forced clauses
 are lowered, `prepareCrewriteAll_complete` proves routing succeeds
-for every plan. The general bridge interface takes a whole formula
-vector because a source formula can clausify to several clauses.
+for every plan. `prepareGeneralCrewriteFirst_complete` discharges the
+forced segment using the general bridge and preserves the exact middle
+segment. `prepareGeneralCrewriteAll_complete` provides both the original
+ordered global forced pool the source passes to each plan compiler and
+the per-plan inputs used by the typed Level 10 premise binder.
 
 `ForcedBridge.atomic` uses #7040’s actual `atomicForcedClause` and
 `lowerAtomicForcedList`. For a forced `a = b`, the input is the singleton
@@ -79,17 +82,66 @@ The draft stages the six files of the bridge's existing import closure
 unchanged from #7040 at `a09776e114e240be39f4f7b9a3cda011dcc855c8`.
 [Levels 9–10 handoff][rewrite-handoff] · [Pinned bridge][atomic-bridge]
 
-The goal projection checks have a separate proof-production entry point.
-For full source acceptance, `CREWRITE-ALL` additionally requires a
-proper two-field extras tuple, and `CREWRITE-FIRST` reads its first two
-fields without a tuple check. Both require a found world and validated
-plans. The `UREWRITE` guards require a proper four-field extras tuple,
-a found world, a Boolean fast flag, exact recomputation, and exact
-stored traces in slow mode. The extra length test at the all-urewrite
-partition boundary records the one-result-per-clause invariant of that
-recomputation. Current rewrite adapters consume these projections
-without adding tactics to the skeleton dispatcher.
+### General forced formulas
+
+`clause.make-clause-from-arbitrary-formula` is exactly
+`(list (logic.compile-formula x))`. The list function maps this singleton
+construction in input order, including duplicates. The typed
+`forcedClause` and `forcedClauses` follow those two definitions.
+For a formula `F`, `proveForced` commutes the compiler's second
+conclusion `F ∨ code(F) = NIL`, then applies Level 1 modus ponens 2 to
+the child's exact conclusion `¬(code(F) = NIL)`. `proveForcedList`
+consumes the checked child vector by position and certifies the claims
+and Level 1 checks in the same context. The checked code supplies the
+arity evidence for its source formula via `compileFormula_arity`.
+[Pinned singleton and builder][forced-single] · [Pinned list builder][forced-list]
+
+`lowerForcedList_complete` requires a checked vector for precisely those
+clauses and the formula compiler environment for a nonempty vector.
+`Bridge.formulaEnvOk` checks first-lookup `IF/3` and `EQUAL/2`, the
+axioms `equal-when-same`, `equal-when-diff`, `if-when-nil`,
+`if-when-not-nil`, and the theorems `if-when-same`, `pequal-commutes`,
+`pequal-transitive`, `not-true-or-not-nil`. These are the eight
+`Bridge.formulaSources` with their pinned statements, table kinds and
+claim arities. An empty vector bypasses this environment check.
+[Source formula compiler][formula-compiler]
+
+### Live-world requests and lower checks
+
+`LiveWorld.select` calls `World.resolve` on the table in the current
+Level 1 context. `LiveWorld.tableOk`, `found` and `checked` expose the
+validation of the entire table, the first matching index and the three
+selected-world predicates. `LiveWorld.theory` performs the first lookup
+on symbol names and yields the empty theory for an absent key or an
+object outside the typed symbol-key domain. `LiveWorld.theory_checked`
+carries the selected theory's shape, rule arities and environment
+memberships. The lower caller also receives the selected `World`. The source control reads its noexec list, forcing
+flag, beta mode, definitions, depth and four assumption flags, along with
+the selected theory. Unconditional rewriting uses `urwn` and IFF mode.
+Conditional rewriting uses `blimit`, `rlimit` and `rwn`.
+[World lookup][find-world] · [Source control and urewrite budgets][control] ·
+[Source conditional budgets][plan-validation]
+
+| Tactic | Request projection and required lower work |
+| --- | --- |
+| `UREWRITE-FIRST` | `UrewriteRequest.resolve` reads the proper four-field tuple and Boolean fast flag. For the old head, fast requires the exact result of `rw.fast-world-urewrite-list` and ignores slot four. Slow requires exact stored equality with `rw.world-urewrite-list` and uses its trace RHSes. Then `urewriteFirstProjection_iff` checks progress and the unchanged tail, and `partitionUrewriteFirst` delivers the head residual and tail appeals. |
+| `UREWRITE-ALL` | Uses the same extras projection. The fast and slow calls are `rw.fast-world-urewrite-list-list` and `rw.world-urewrite-list-list`. The ordered RHS vector must change somewhere. The length fact in `urewriteAllProjection_iff` follows from the source's per-clause traversal and indexes `partitionUrewriteAll`. |
+| `CREWRITE-FIRST` | `resolveCrewriteFirst` reads the first two extras slots with any remainder. Its plan record must pass `rw.crewrite-clause-planp` and `rw.crewrite-clause-plan-okp` before the progress, old-head and goal checks in `crewriteFirstGeneralProjection_iff` apply. `prepareGeneralCrewriteFirst` supplies the optional residual, ordered forces and untouched tail. |
+| `CREWRITE-ALL` | `resolveCrewriteAll` requires a proper pair and projects the inner plan cons spine in order, matching the source list recognizer's final-atom behavior. The same world is used for every plan. Each progressing record selects its own theory, and a failed record has no theory call. After the lower list checks, `crewriteAllGeneralProjection_iff` checks progress, original-clause order and exact goals. `prepareGeneralCrewriteAll` delivers the residual rows and the last-occurrence global forced pool. |
+
+For conditional plans, the request checks tuple length and tag, the NIL
+fast CCStep slot and the slow slot's initial cons. The lower plan shape
+guard still checks clauses, a proper forced-formula list and the slow
+CCStep shape and consistency with the stored prime and forces. A failed
+plan passes its residual through. The fast world check compares the stored
+prime (NIL when proved) and last-occurrence forced goals with
+`rw.fast-crewrite-clause`. The slow world check requires the exact
+`rw.crewrite-clause` CCStep list. The fast proof path also needs the slow
+CCSteps. In both urewrite variants the fast proof path needs the slow
+traces. The builders consume checked premises after these independent
+source checks.
 [CREWRITE first][crewrite-first] · [CREWRITE all][crewrite-all] ·
+[Plan shape and validation][plan-validation] · [Plan list handling][plan-list] ·
 [UREWRITE first][urewrite-first] · [UREWRITE all][urewrite-all]
 
 ## Wrapper assumptions and remaining scope
@@ -122,10 +174,11 @@ separate topics. [INDUCT/FERTILIZE integration][induct-fertilize] ·
 Level 9 still needs a general world rewriter and Level 8 trace lowering
 through `RW.COMPILE-TRACE`. General Level 10 plans need recomputed
 CCSteps and the `RW.CCSTEP-LIST-BLDR` residual and forced-vector
-contract. #7023 covers restricted trace and CCStep cases. Non-atomic
-clausification, world-specific tactic guards and checked lowering for
-the remaining rewrites, recursive WATERFALL partitioning, elimination,
-distribution and the cumulative Level 11 dispatcher remain open.
+contract. #7023 covers restricted trace and CCStep cases. General world recomputation, the lower proof compilers
+and the integration of these checks into skeleton acceptance remain open
+for all four rewrite methods. The live requests and goal projections are
+handoff data. Recursive WATERFALL partitioning, elimination, distribution
+and the cumulative Level 11 dispatcher are outside this topic.
 The staged skeleton consumes already checked Level 1 children. The
 extras projector above handles the listed local shapes with a supplied
 term decoder. Full raw appeal decoding is a separate dependency.
@@ -145,6 +198,8 @@ term decoder. Full raw appeal decoding is a separate dependency.
 | `tactics/urewrite-all.lisp` | `945f4ba136489ee04805c1e634e7a7dcb07f3cb09e37f07878097b5de78e59f9` |
 | `tactics/crewrite-world.lisp` | `ab18b45517f36d1b541803d65dc4e0fa3bfb4aad224893b52f1623ae31f90303` |
 | `tactics/rewrite-world.lisp` | `96a5bd4125488af598b257ebe6dcac1e00dcfe31b2923ab8c99ff230332bc473` |
+| `clauses/compiler.lisp` | `75b332c85a1038678ad80bd097aadd348538662d86d9b54f2e4f92385d02d171` |
+| `utilities/deflist.lisp` | `cc52071d93a308ab00ab41491d6b339ac6839c5277b1566651ee442b01a0af63` |
 
 ## Verification
 
@@ -161,7 +216,9 @@ world lookup order and arity and environment checks. It covers complete
 cleanup with empty and nonempty residual vectors and `USE` on a formula
 with both negation and disjunction. The rewrite fixtures cover closed, open
 and failed plans, same-claim appeals in separate slots, exact tails and
-global last-occurrence force order. Both modules audit public contracts.
+global last-occurrence force order. They also exercise nested formulas,
+world and theory lookup order, missing theory fallback, invalid live
+tables, and the distinct extras rules. Both modules audit public contracts.
 
 [gen-first]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/generalize-first.lisp#L42-L158
 [gen-all]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/generalize-all.lisp#L43-L155
@@ -187,3 +244,10 @@ global last-occurrence force order. Both modules audit public contracts.
 [atomic-bridge]: https://github.com/hiloopai/silmaril-lean/blob/a09776e114e240be39f4f7b9a3cda011dcc855c8/Silmaril/Logic/Milawa/Level10/Premises/Defs.lean
 [induct-fertilize]: https://github.com/hiloopai/silmaril-lean/pull/7080
 [induct-wrapper]: https://github.com/hiloopai/silmaril-lean/blob/326db6b72835c8d60ff35e6de320bd4ffe71691c/docs/projects/milawa-level11-induct.md#skeleton-dispatch-and-source-wrapper
+[forced-single]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/compiler.lisp#L43-L85
+[forced-list]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/compiler.lisp#L282-L321
+[formula-compiler]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/formula-compiler.lisp
+[find-world]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/worldp.lisp#L267-L306
+[control]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/rewrite-world.lisp#L71-L151
+[plan-validation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L154-L232
+[plan-list]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L566-L573
