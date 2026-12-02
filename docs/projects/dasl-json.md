@@ -36,3 +36,25 @@ in source order. A source-bound import must independently check byte coverage,
 token meaning, grammar, unique decoded keys and agreement with the indexed
 view. The scalar and path API has no file-binding theorem on its own. Existing
 JSON wire, dialect and multipart commands keep their existing contracts.
+
+## Source model and physical index
+
+`Silmaril.Formats.Dasl.Json.Source.Thms` exposes the source relation. A JSON
+proof covers one value and its leading and trailing whitespace. An NDJSON
+proof covers zero rows for the empty file, or a nonempty sequence of values
+separated by LF or CRLF. A final line break is optional. Blank lines are
+rejected. Space and tab are the whitespace within a line. NDJSON projects to
+one DASL list in file order.
+
+`Index.Thms` provides separate sequence joins and object routing. A sequence
+join uses its children's widths to select one child. An object index routes
+in strict decoded string order to source member positions. The checked key
+agreement and equal cardinality prove that every source position is selected
+by its key and that decoded keys are unique. A path proof can use the
+routing equations without constructing the dictionary's finite key set.
+
+The source judgment checks tokens with the RFC 8259 lexer. Its constructors
+join adjacent ranges and account for punctuation and framing. A checked
+comparison of packed bytes implies equality with the corresponding byte
+list slice. `Source.Document` includes a well-formed byte tree and covers its
+entire extent. It expresses the DASL profile's compositional source grammar.
