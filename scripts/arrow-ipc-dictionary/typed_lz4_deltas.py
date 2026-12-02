@@ -33,7 +33,7 @@ def generate(schema, snapshots, supplied):
     ]
 
 
-def compare_buffers(coded, plain, describe):
+def inspect_buffers(coded, plain, describe):
     codec = pa.Codec("lz4")
     events, compressed, forms = [], set(), set()
     actual = FRAMES(coded, deltas=True, compression_type=0)
@@ -74,6 +74,11 @@ def compare_buffers(coded, plain, describe):
         if describe:
             print(ordinal, identity, offset, start, size, offset + 8 + vector, descriptors,
                   "logical", [extent for _, extent in raw[-1]])
+    return events, compressed, forms
+
+
+def compare_buffers(coded, plain, describe):
+    events, compressed, forms = inspect_buffers(coded, plain, describe)
     assert events == [(0, False), (1, False), "record", (0, True), "record", (1, True), "record", "record"]
     assert compressed == {2, 3, 4, 5, 6}
     return forms

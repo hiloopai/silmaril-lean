@@ -1,22 +1,13 @@
 module
 
 public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Delta.Defs
-public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Replacement.Defs
 
-/-! Bounded flat typed BUFFER/ZSTD streams with appends and replacements. -/
+/-! Bounded typed V5 streams with per-buffer Zstd and dictionary generation changes. -/
 
 @[expose] public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement
-
-open Values (Batch Bases TypedColumn baseField dictionaryFields rowWork)
-open Values.Replacement (Event initial)
-open Values.Replacement.Internal (Active UpdatePlan checkUpdate bindUpdate)
-open Many.Internal (BasePass forWidth schemaWork)
-open Many.Delta.Internal (Cursor Step finishWith readTailWith)
-open Many.Replacement.Internal (baseCapacity baseError entriesUsedWith remainingEntries)
-open BodyCompression (ExpandedBuffer)
-open BodyCompression.Stream (Budget)
 
 structure Limits where
   zstd : Zstd.Limits := {}
@@ -26,218 +17,135 @@ structure Limits where
   generations : Nat := 4096
   deriving Repr
 
-inductive Error where
-  | lifecycle (cause : Many.Replacement.Error)
-  | mixed (cause : Values.Error)
-  | codec (cause : Zstd.Error)
-  deriving DecidableEq, Repr
-
-inductive Termination where
-  | eos (offset : Nat)
-  | failed (ordinal offset : Nat) (cause : Error)
-  deriving DecidableEq, Repr
-
-structure Trace where
-  advertised : Bool
-  compressedBody : Bool
-  fields : List MixedValueField
-  bases : Bases
-  events : List Event
-  termination : Termination
-  deriving DecidableEq, Repr
+abbrev Error := Compressed.Replacement.Error Zstd.Error
+abbrev Termination := Compressed.Replacement.Termination Zstd.Error
+abbrev Trace := Compressed.Replacement.Trace Zstd.Error
 
 namespace Internal
-
-open Values.Internal (Binding)
-open Compressed.Delta.Internal (prepareBindings readDictionary)
-open Zstd.Delta.Internal (codec)
 
 def lifecycle (limits : Limits) : Values.Replacement.Limits :=
   ⟨limits.zstd.typed, limits.updates, limits.decodedEntries, limits.generations⟩
 
 def schema (limits : Limits) := BodyCompression.readMixedValueReplacementSchema limits.zstd.body.schemaNameBytes
 
-structure State (fields : List MixedValueField) where
-  active : Active fields
-  physical : Nat
-  budget : Budget
+abbrev profile (limits : Limits) :
+    Compressed.Replacement.Profile Zstd.Internal.State BodyCompression.ExpandedBuffer Zstd.Error
+      Zstd.Termination BodyCompression.Stream.Budget where
+  codec := Zstd.Delta.Internal.codec limits.zstd
+  lifecycle := lifecycle limits
+  schema := schema limits
+  streamError := fun
+    | .typed (.stream cause) => some cause
+    | _ => none
 
-def State.withCodec {fields : List MixedValueField} (active : Active fields) (next : Zstd.Internal.State) :
-    State fields :=
-  ⟨active, next.physical, next.budget⟩
+abbrev State := Compressed.Replacement.Internal.State BodyCompression.Stream.Budget
 
-def decoder {fields : List MixedValueField} (before : Cursor (State fields)) : Zstd.Internal.State :=
-  ⟨before.wire, before.bindings.physical, before.bindings.budget⟩
+-- Keep the original ZSTD cursor operations at their specialized types.
+variable {fields : List MixedValueField}
 
-def commitUpdate {fields : List MixedValueField} (before : Cursor (State fields)) (active : Active fields)
-    (next : Zstd.Internal.State) (update : Values.Replacement.Update) (current added more : Nat) :
-    Cursor (State fields) :=
-  { before with
-    bindings := State.withCodec active next
-    wire := next.cursor
-    entries := remainingEntries update before.entries current added
-    deltas := more }
-
-def commitRecord {fields : List MixedValueField} (before : Cursor (State fields)) (next : Zstd.Internal.State)
-    (rows more : Nat) : Cursor (State fields) :=
-  { before.consumeRecord next.cursor rows more with bindings := State.withCodec before.bindings.active next }
-
-def updateStep (limits : Limits) (ipc : Stream.Limits) (input : KBytes) (advertised : Bool)
-    {fields : List MixedValueField} (before : Cursor (State fields)) (size : Nat) (message : BatchMessage)
-    (id : Int) (delta : Bool) : Step before Event Error :=
-  let added := message.metadata.rowCount
-  match checkUpdate ipc before before.bindings.active advertised limits.generations id delta added with
-  | .error cause => .refused (.lifecycle cause)
-  | .ok plan =>
-    let update := Stream.Replacement.Update.ofDelta delta
-    match readDictionary (codec limits.zstd) ipc input plan.slot.val.kind (decoder before) plan.work size message with
-    | .error cause => .refused (.codec cause)
-    | .ok (values, next) =>
-      match bindUpdate before.bindings.active id update values added with
-      | .error cause => .refused (.mixed cause)
-      | .ok active =>
-        .next (.dictionary id update values)
-          (commitUpdate before active.val next update plan.slot.val.cells.size added plan.more)
-          (by simp [Cursor.fuel, commitUpdate, plan.count])
-
-def recordStep (limits : Limits) (ipc : Stream.Limits) (input : KBytes)
-    {fields : List MixedValueField} (before : Cursor (State fields)) (size : Nat) (message : BatchMessage) :
-    Step before Event Error :=
-  match count : before.records with
-  | 0 => .refused (.lifecycle (.stream (.frame .batchLimit)))
-  | more + 1 =>
-    match Compressed.Internal.readRecord (Zstd.Internal.profile limits.zstd) ipc input
-        before.bindings.active.bindings.val (rowWork fields) before.rows (decoder before) size message with
-    | .error cause => .refused (.codec cause)
-    | .ok accepted =>
-      .next (.record before.bindings.active.snapshot.generations accepted.batch)
-        (commitRecord before accepted.next accepted.rows more)
-        (by simp [Cursor.fuel, commitRecord, Cursor.consumeRecord, count])
-
-def step (limits : Limits) (ipc : Stream.Limits) (input : KBytes) (advertised : Bool)
-    {fields : List MixedValueField} (before : Cursor (State fields)) : Step before Event Error :=
-  Compressed.Delta.Internal.stepWith (codec limits.zstd) ipc input before (.lifecycle ∘ .stream)
-    (updateStep limits ipc input advertised before) (recordStep limits ipc input before)
-
-def fail (wire : Many.Internal.Cursor) (cause : Error) : Termination :=
-  .failed wire.ordinal wire.offset cause
-
-def finish (input : KBytes) (wire : Many.Internal.Cursor) : Termination :=
-  finishWith input wire .eos (fail wire (.lifecycle (.stream (.frame .trailingBytes))))
-
-def initialTail (limits : Limits) (pass : BasePass TypedColumn Zstd.Internal.State Zstd.Error)
-    {fields : List MixedValueField}
-    (bindings : {items : List (Binding pass.seen.reverse) // items.map Binding.field = fields})
-    (wire : Many.Internal.Cursor) : Cursor (State fields) :=
-  let used := entriesUsedWith (lifecycle limits) pass
-  let active := ⟨initial fields pass.seen.reverse, bindings, limits.decodedEntries - used⟩
-  let typed := limits.zstd.typed.stream
-  ⟨State.withCodec active pass.cursor, wire, typed.entries - used, typed.ipc.batches, limits.updates, typed.totalRows⟩
-
-def baseFailure (limits : Limits) : Zstd.Error → Error
-  | .typed (.stream cause) => .lifecycle (baseError (lifecycle limits) cause)
-  | cause => .codec cause
-
-def afterBases (limits : Limits) (input : KBytes) (fields : List MixedValueField) (advertised : Bool)
-    (pass : BasePass TypedColumn Zstd.Internal.State Zstd.Error) : List Event × Termination :=
-  match pass.failure with
-  | some cause => ([], fail pass.cursor.cursor (baseFailure limits cause))
-  | none =>
-    match prepareBindings (codec limits.zstd) fields pass (entriesUsedWith (lifecycle limits) pass) with
-    | .error cause => ([], fail pass.cursor.cursor (.mixed cause))
-    | .ok (bindings, wire) =>
-      readTailWith fail (finish input) (step limits (forWidth limits.zstd.typed fields.length) input advertised)
-        (initialTail limits pass bindings wire) []
+@[match_pattern] abbrev State.mk := @Compressed.Replacement.Internal.State.mk BodyCompression.Stream.Budget
+abbrev State.active (state : State fields) := Compressed.Replacement.Internal.State.active state
+abbrev State.physical (state : State fields) := Compressed.Replacement.Internal.State.physical state
+abbrev State.budget (state : State fields) := Compressed.Replacement.Internal.State.budget state
+abbrev State.withCodec := @Compressed.Replacement.Internal.State.withCodec _ _ _ _ _
+  (Zstd.Delta.Internal.codec {}) fields
+abbrev decoder := @Compressed.Replacement.Internal.decoder _ _ _ _ _ (Zstd.Delta.Internal.codec {}) fields
+abbrev commitUpdate := @Compressed.Replacement.Internal.commitUpdate _ _ _ _ _
+  (Zstd.Delta.Internal.codec {}) fields
+abbrev commitRecord := @Compressed.Replacement.Internal.commitRecord _ _ _ _ _
+  (Zstd.Delta.Internal.codec {}) fields
+abbrev updateStep (limits : Limits) := Compressed.Replacement.Internal.updateStep (profile limits)
+abbrev recordStep (limits : Limits) := Compressed.Replacement.Internal.recordStep (profile limits)
+abbrev step (limits : Limits) := Compressed.Replacement.Internal.step (profile limits)
+abbrev fail := @Compressed.Replacement.Internal.fail Zstd.Error
+abbrev finish := @Compressed.Replacement.Internal.finish Zstd.Error
+abbrev initialTail (limits : Limits) := @Compressed.Replacement.Internal.initialTail _ _ _ _ _ (profile limits)
+abbrev baseFailure (limits : Limits) := Compressed.Replacement.Internal.baseFailure (profile limits)
+abbrev afterBases (limits : Limits) := Compressed.Replacement.Internal.afterBases (profile limits)
 
 end Internal
 
-open _root_.Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.Internal (State decoder commitUpdate commitRecord initialTail lifecycle fail finish baseFailure)
-open Compressed.Delta.Internal (prepareBindings)
-open Zstd.Delta.Internal (codec)
-
-/-- Decode each record using the active dictionary generation at its frame.
+/-- Load all full bases, then use the active generation at each record.
 Full updates require DICTIONARY_REPLACEMENT. Appends can be interleaved. -/
-def read (limits : Limits) (input : KBytes) : Except Many.OpenError Trace := do
-  let (((advertised, compressed), fields), cursor) ← Mixed.Internal.openSchemaAs (Internal.schema limits)
-    Prod.snd dictionaryFields limits.zstd.typed input
-  let pass := Compressed.Delta.Internal.readBases (codec limits.zstd) limits.zstd.typed input fields
-    (baseCapacity (lifecycle limits)) cursor
-  let (events, stop) := Internal.afterBases limits input fields advertised pass
-  return ⟨advertised, compressed, fields, pass.seen.reverse, events, stop⟩
+def read (limits : Limits) (input : KBytes) : Except Many.OpenError Trace :=
+  Compressed.Replacement.read (Internal.profile limits) input
 
-/-- An accepted dictionary update or record with its original compressed
-wire buffers, snapshot transition and remaining allowance. -/
-inductive EventWire (limits : Limits) (ipc : Stream.Limits) (input : KBytes) (advertised : Bool)
-    {fields : List MixedValueField} (before : Cursor (State fields)) : Event → Cursor (State fields) → Prop
-  | dictionary {size message id delta values logical next active}
-      (plan : UpdatePlan ipc before before.bindings.active advertised limits.generations id delta message.metadata.rowCount)
-      (frame : Stream.MessageWireUsing readZstdBatchMessage ipc input before.wire.offset size message)
-      (kind : message.kind = .dictionary id delta)
-      (same : values.kind = plan.slot.val.kind)
-      (column : Compressed.BaseColumnWire ExpandedBuffer.bytes values.kind message.metadata.nodes logical values.cells)
-      (body : (Zstd.Internal.spec limits.zstd).body input [baseField plan.slot.val.kind]
-        (decoder before) plan.work size message logical)
-      (advanced : (Zstd.Internal.spec limits.zstd).next input [baseField plan.slot.val.kind]
-        (decoder before) plan.work size message logical next)
-      (remainingDecode : active.decoded = before.bindings.active.decoded - message.metadata.rowCount)
-      (updated : active.snapshot =
-        before.bindings.active.snapshot.advance id (Stream.Replacement.Update.ofDelta delta) values) :
-      EventWire limits ipc input advertised before (.dictionary id (Stream.Replacement.Update.ofDelta delta) values)
-        (commitUpdate before active next (Stream.Replacement.Update.ofDelta delta)
-          plan.slot.val.cells.size message.metadata.rowCount plan.more)
-  | record {accepted more} (count : before.records = more + 1)
-      (original : Compressed.RecordWire (Zstd.Internal.profile limits.zstd) (Zstd.Internal.spec limits.zstd) ipc input
-        (before.bindings.active.bindings.val.map Values.Internal.Binding.field) before.bindings.active.snapshot.bases
-        (rowWork fields) before.rows (decoder before) accepted) :
-      EventWire limits ipc input advertised before (.record before.bindings.active.snapshot.generations accepted.batch)
-        (commitRecord before accepted.next accepted.rows more)
+abbrev EventWire (limits : Limits) :=
+  Compressed.Replacement.EventWire (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+abbrev TailWire (limits : Limits) :=
+  Compressed.Replacement.TailWire (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+abbrev EndAt (limits : Limits) := Compressed.Replacement.EndAt (Internal.profile limits)
+abbrev AfterBasesWire (limits : Limits) :=
+  Compressed.Replacement.AfterBasesWire (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+abbrev TraceWire (limits : Limits) :=
+  Compressed.Replacement.TraceWire (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
 
-inductive TailWire (limits : Limits) (ipc : Stream.Limits) (input : KBytes) (advertised : Bool)
-    {fields : List MixedValueField} : Cursor (State fields) → List Event → Termination → Prop
-  | refused {before cause} (failed : Internal.step limits ipc input advertised before = .refused cause) :
-      TailWire limits ipc input advertised before [] (fail before.wire cause)
-  | marker {before} (marker : EnvelopeWire ipc.ipc input.toList before.wire.offset .eos)
-      (accepted : Internal.step limits ipc input advertised before = .marker) :
-      TailWire limits ipc input advertised before [] (finish input before.wire)
-  | next {before after event events stop} (wire : EventWire limits ipc input advertised before event after)
-      (rest : TailWire limits ipc input advertised after events stop) :
-      TailWire limits ipc input advertised before (event :: events) stop
+namespace Error
 
-/-- The last inspected frame either refuses at the current cursor or is EOS
-at that cursor. The finish check also refuses bytes after an EOS marker. -/
-def EndAt (limits : Limits) (ipc : Stream.Limits) (input : KBytes) (advertised : Bool)
-    {fields : List MixedValueField} (cursor : Cursor (State fields)) (stop : Termination) : Prop :=
-  match Internal.step limits ipc input advertised cursor with
-  | .refused cause => stop = fail cursor.wire cause
-  | .marker => stop = finish input cursor.wire
-  | .next .. => False
+@[match_pattern] abbrev lifecycle := @Compressed.Replacement.Error.lifecycle Zstd.Error
+@[match_pattern] abbrev mixed := @Compressed.Replacement.Error.mixed Zstd.Error
+@[match_pattern] abbrev codec := @Compressed.Replacement.Error.codec Zstd.Error
 
-def AfterBasesWire (limits : Limits) (input : KBytes) (fields : List MixedValueField) (advertised : Bool)
-    (pass : BasePass TypedColumn Zstd.Internal.State Zstd.Error) (events : List Event) (stop : Termination) : Prop :=
-  match pass.failure with
-  | some cause => events = [] ∧ stop = fail pass.cursor.cursor (baseFailure limits cause)
-  | none =>
-    match prepareBindings (codec limits.zstd) fields pass (entriesUsedWith (lifecycle limits) pass) with
-    | .error cause => events = [] ∧ stop = fail pass.cursor.cursor (.mixed cause)
-    | .ok (bindings, wire) =>
-      TailWire limits (forWidth limits.zstd.typed fields.length) input advertised (initialTail limits pass bindings wire)
-        events stop
+end Error
 
-structure TraceWire (limits : Limits) (input : KBytes) (trace : Trace) : Prop where
-  wireBound : input.len ≤ limits.zstd.typed.stream.wireBytes
-  source : input.wf = true
-  distinct : ((dictionaryFields trace.fields).map (·.id)).Nodup
-  schema : ∃ size pass,
-    EnvelopeWire limits.zstd.typed.stream.ipc input.toList 0 (.metadata size) ∧
-    (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
-    Internal.schema limits limits.zstd.typed.stream.ipc (input.slice 8 size) =
-      .ok ((trace.advertised, trace.compressedBody), trace.fields) ∧
-    schemaWork trace.fields.length ≤ limits.zstd.typed.work ∧
-    Compressed.BasesWire (Zstd.Internal.profile limits.zstd) (Zstd.Internal.spec limits.zstd)
-      (forWidth limits.zstd.typed trace.fields.length) input trace.fields
-      (dictionaryFields trace.fields).length (baseCapacity (lifecycle limits))
-      (Zstd.Internal.initial limits.zstd ⟨0, 8 + size, limits.zstd.typed.work - schemaWork trace.fields.length⟩)
-      [] pass ∧ trace.bases = pass.seen.reverse ∧
-    AfterBasesWire limits input trace.fields trace.advertised pass trace.events trace.termination
+namespace Termination
+
+@[match_pattern] abbrev eos := @Compressed.Replacement.Termination.eos Zstd.Error
+@[match_pattern] abbrev failed := @Compressed.Replacement.Termination.failed Zstd.Error
+
+end Termination
+
+namespace Trace
+
+@[match_pattern] abbrev mk := @Compressed.Replacement.Trace.mk Zstd.Error
+abbrev advertised (trace : Trace) := Compressed.Replacement.Trace.advertised trace
+abbrev compressedBody (trace : Trace) := Compressed.Replacement.Trace.compressedBody trace
+abbrev fields (trace : Trace) := Compressed.Replacement.Trace.fields trace
+abbrev bases (trace : Trace) := Compressed.Replacement.Trace.bases trace
+abbrev events (trace : Trace) := Compressed.Replacement.Trace.events trace
+abbrev termination (trace : Trace) := Compressed.Replacement.Trace.termination trace
+
+end Trace
+
+namespace EventWire
+
+variable {limits : Limits}
+
+@[match_pattern] abbrev dictionary := @Compressed.Replacement.EventWire.dictionary _ _ _ _ _
+  (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+@[match_pattern] abbrev record := @Compressed.Replacement.EventWire.record _ _ _ _ _
+  (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+
+end EventWire
+
+namespace TailWire
+
+variable {limits : Limits}
+
+@[match_pattern] abbrev refused := @Compressed.Replacement.TailWire.refused _ _ _ _ _
+  (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+@[match_pattern] abbrev marker := @Compressed.Replacement.TailWire.marker _ _ _ _ _
+  (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+@[match_pattern] abbrev next := @Compressed.Replacement.TailWire.next _ _ _ _ _
+  (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+
+end TailWire
+
+namespace TraceWire
+
+variable {limits : Limits}
+
+@[match_pattern] abbrev mk := @Compressed.Replacement.TraceWire.mk _ _ _ _ _
+  (Internal.profile limits) (Zstd.Internal.spec limits.zstd)
+abbrev wireBound {input : KBytes} {trace : Trace} (wire : TraceWire limits input trace) :=
+  Compressed.Replacement.TraceWire.wireBound wire
+abbrev source {input : KBytes} {trace : Trace} (wire : TraceWire limits input trace) :=
+  Compressed.Replacement.TraceWire.source wire
+abbrev distinct {input : KBytes} {trace : Trace} (wire : TraceWire limits input trace) :=
+  Compressed.Replacement.TraceWire.distinct wire
+abbrev schema {input : KBytes} {trace : Trace} (wire : TraceWire limits input trace) :=
+  Compressed.Replacement.TraceWire.schema wire
+
+end TraceWire
 
 end Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement

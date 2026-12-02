@@ -105,10 +105,10 @@ def compare_batches(*streams):
         assert first[3].indices[0].as_py() == 1 and first[3][0].as_py() is None
 
 
-def check_stale_control(coded, edited):
+def check_stale_control(coded, edited, *, compression_type=1):
     # Reuse the complete earlier record after the UTF-8 shrink. Its first
     # required name slot is valid in the earlier generation only.
-    frames = list(ZSTD["frames"](coded, deltas=True))
+    frames = list(ZSTD["frames"](coded, deltas=True, compression_type=compression_type))
     earlier, shrink_record, following = [frames[i][1] + 48 for i in (4, 6, 7)]
     earlier_end = frames[5][1] + 48
     stale = edited[:shrink_record] + edited[earlier:earlier_end] + edited[following:]

@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.Defs
 public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Thms
-import Silmaril.Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.Readback
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Replacement.Thms
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Thms
+import Silmaril.Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.RecordSlot
 
 public section
 
@@ -21,8 +23,8 @@ open BodyCompression (ExpandedBuffer)
 /-- Retain the complete typed event prefix through exact EOS or the first refusal. -/
 theorem read_wire {limits : Limits} {input : KBytes} {trace : Trace}
     (success : Stream.Mixed.Values.Zstd.Replacement.read limits input = .ok trace) : TraceWire limits input trace :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.read_wire
-    success
+  Compressed.Replacement.read_wire (profile := Internal.profile limits)
+    (Zstd.Internal.expand_sound limits.zstd) success
 
 /-- The completed prefix ends at the exact EOS or the first refused frame.
 The terminal snapshot replays only events actually admitted. -/
@@ -31,7 +33,7 @@ theorem TailWire.end_at {limits : Limits} {ipc : Stream.Limits} {input : KBytes}
     (wire : TailWire limits ipc input advertised start events stop) :
     ∃ (last : Cursor (State fields)), last.bindings.active.snapshot = replay start.bindings.active.snapshot events ∧
       EndAt limits ipc input advertised last stop :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.tail_end wire
+  Compressed.Replacement.tail_end (profile := Internal.profile limits) wire
 
 /-- The event sees exactly the snapshot obtained by replaying its preceding
 events. Dictionary updates carry their original compressed buffers and exact
@@ -42,7 +44,7 @@ theorem TraceWire.event_at {limits : Limits} {input : KBytes} {trace : Trace}
     ∃ (before after : Cursor (State trace.fields)),
       before.bindings.active.snapshot = replay (initial trace.fields trace.bases) earlier ∧
       EventWire limits (forWidth limits.zstd.typed trace.fields.length) input trace.advertised before event after :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.event_at
+  Compressed.Replacement.event_at (profile := Internal.profile limits)
     wire events
 
 /-- Every initial typed base retains its original compressed body and declared
@@ -53,7 +55,7 @@ theorem TraceWire.base_at {limits : Limits} {input : KBytes} {trace : Trace}
     ∃ seen entries state accepted,
       Stream.Mixed.Values.Zstd.BaseWire limits.zstd (forWidth limits.zstd.typed trace.fields.length)
         input trace.fields seen entries state accepted ∧ accepted.id = id ∧ accepted.values = values :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.base_at
+  Compressed.Replacement.base_at (profile := Internal.profile limits)
     wire member
 
 /-- Recover the active generations and original record buffers before any later
@@ -66,7 +68,7 @@ theorem TraceWire.record_at {limits : Limits} {input : KBytes} {trace : Trace}
       ∃ rows state accepted,
         Stream.Mixed.Values.Zstd.RecordWire limits.zstd (forWidth limits.zstd.typed trace.fields.length)
           input trace.fields snapshot.bases (rowWork trace.fields) rows state accepted ∧ accepted.batch = batch :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.record_at
+  Compressed.Replacement.record_at (profile := Internal.profile limits)
     wire events
 
 /-- Relate the original optional index and its validity to the exact typed cell in
@@ -90,8 +92,7 @@ theorem TraceWire.record_slot {limits : Limits} {input : KBytes} {trace : Trace}
         snapshot.bases.lookup field.id = some ⟨kind, cells⟩ ∧
         IndexCellWireWith index.signed index.width bitmap.bytes data.bytes row slot ∧
         values.cells[row]? = some output ∧ Mixed.Signed.referenceCell cells slot = some output :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.record_slot
-    wire events fieldAt columnAt selected
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.record_slot_using wire events fieldAt columnAt selected
 
 /-- Later events leave the earlier dictionary observation and generation tags
 unchanged for the same prefix and original slots. -/
@@ -107,7 +108,7 @@ theorem TraceWire.dictionary_stable {limits : Limits} {input other : KBytes} {fi
     (leftColumn : left[position]? = some (.dictionary indices leftValues))
     (rightColumn : right[position]? = some (.dictionary indices rightValues)) :
     leftGen = rightGen ∧ leftValues = rightValues :=
-  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement.dictionary_stable
+  Compressed.Replacement.dictionary_stable (profile := Internal.profile limits)
     before after leftRecord rightRecord fields bases fieldAt leftColumn rightColumn
 
 end Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Replacement
