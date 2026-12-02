@@ -8,8 +8,6 @@ public import Silmaril.Logic.Milawa.Level10.Wrapper.Defs
 
 namespace Silmaril.Milawa.Level11.Envelope
 
-open Silmaril.Milawa.ClauseRules
-
 namespace Source
 
 open Builders (ifTerm literal)
@@ -89,7 +87,7 @@ def staticChecks (ctx : Context) (defs : List Definition) (worlds : List World) 
 abbrev CoreChecks := Level10.Wrapper.CoreChecks
 abbrev Appeal := Level10.Wrapper.Appeal
 
-universe u v w p s
+universe u s
 
 def proofp {Core : Type u} (checks : CoreChecks Core) (ctx : Context) (input : Appeal Core) : Bool :=
   input.method == "LEVEL11.PROOFP" && input.children.isEmpty &&
@@ -211,27 +209,5 @@ def SkeletonGuard {Tactic : Type s} (checks : TacticChecks Tactic) (ctx : Contex
     goalFormulas trace.goals = some children
 
 def localMethod : Level1.Method := .unsupported "TACTIC.COMPILE-SKELETON"
-
-inductive StepExtras (Prior : Type u) (Rewrite : Type v) (Ccsteps : Type w)
-    (Plan : Type p) (Tactic : Type s) where
-  | inherited (extras : Level10.Wrapper.StepExtras Prior Rewrite Ccsteps Plan)
-  | skeleton (trace : Trace Tactic)
-  | malformed
-
-def step {Prior : Type u} {Rewrite : Type v} {Ccsteps : Type w} {Plan : Type p} {Tactic : Type s}
-    (prior : Level6.PriorStep Prior) (level8 : Level8.Wrapper.LocalChecks Rewrite Ccsteps)
-    (level9 : Level9.Wrapper.LocalGuard) (level10 : Level10.Wrapper.LocalGuard Plan)
-    (checks : TacticChecks Tactic) (ctx : Context) (worlds : List World) (defs : List Definition)
-    (method : Level1.Method) (claim : Formula) (children : List Formula)
-    (extras : StepExtras Prior Rewrite Ccsteps Plan Tactic) : Bool :=
-  if method = localMethod then
-    match extras with
-    | .skeleton trace => skeletonOk checks ctx worlds trace claim children
-    | _ => false
-  else
-    match extras with
-    | .inherited extra => Level10.Wrapper.step prior level8 level9 level10 ctx worlds defs
-        method claim children extra
-    | _ => false
 
 end Silmaril.Milawa.Level11.Envelope
