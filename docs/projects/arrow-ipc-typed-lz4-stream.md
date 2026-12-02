@@ -20,6 +20,12 @@ checksum rules of the checked decoder. Appends, replacements, batches
 without the codec table, and other codecs are outside this entry point.
 [Message schema][message] · [Buffer decoder](arrow-ipc-lz4-frame.md)
 
+The separate opt-in `Mixed.Values.Lz4.Linked.read` entry point reuses this
+typed traversal for dictionary and record bodies, dispatching linked or
+independent frames and carrying one cumulative block/work quota across the
+stream. The strict entry point and its wire laws remain unchanged. [Linked
+profile](arrow-ipc-typed-linked-lz4-stream.md)
+
 The existing typed reader budgets the carrier, schema width, rows, entries,
 record count and structural work. The LZ4 profile also debits cumulative
 physical body bytes, expanded bytes and work. Before any buffer
