@@ -48,7 +48,7 @@ are immediate roots.
 | `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader checked and installed |
 | `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader checked and installed |
 | `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader checked and installed |
-| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Sparse setter and fix checked. Outer writer composition remains |
+| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Total persistent writer checked and installed |
 | `!MS/2` | Unrestricted object missing | Persistent writer |
 | `RIP/1` | Signed 48-bit scalar missing | Persistent reader |
 
@@ -198,16 +198,35 @@ T and a write of NIL removes that entry.
 The separately exported `X86REC-SET1` receives a key, an already fixed
 value and an entry spine. Its Lean equation holds for arbitrary
 objects at all three parameters, including atomic tails. It uses the
-existing total order and field-default dispatch. The public updater
-still requires composition of XW's literal scalar call, the
-`X86-ELEM-FIX-TOP` specialization and `X86REC-SET`'s outer repair and
-bad-tail rebuild. The SET1 theorem alone gives no whole-record writer
-equation. [Setter equation][setter-thms] · [Pinned inhibit reader and setter][inhibit-fixture]
+existing total order and field-default dispatch. Installing the unary
+reader reduced the frontier from 21 to 20.
+[Setter equation][setter-thms] · [Pinned inhibit reader and setter][inhibit-fixture]
 
-Installing the unary reader removes exactly one binding from the
-21-root frontier. The public updater remains among the 20 bindings.
-The step and run equations and `X86-RUN-HALTED` keep their all-object
-domain. [Frontier theorems][frontier]
+### Interrupt-inhibition writer
+
+The public arity-two wrapper calls its `$A` method, which supplies the
+literal interrupt-inhibition keyword and NIL index to XW. The checked
+XW and `X86REC-SET` equations preserve that key through the translated
+lambda bindings, with `X86-ELEM-FIX-TOP` dispatching on its CAR.
+The selected fix branch is the pinned total `BOOL-FIX$INLINE` equation.
+`writeA_equation_of_fix` proves that the lifted evaluation only depends
+on the fix at this keyword. The installed operation supplies that fix
+for every value, including off-guard values.
+
+`X86REC-SET` feeds the fixed value and repaired entry spine into the
+checked `X86REC-SET1` recursion. It then returns the original bad part
+if the updated spine is empty, or reattaches it to the updated spine.
+For a rejected input a NIL write returns the original object. Native
+observations include inserting into a malformed record, replacing the
+empty entry spine, preserving a bad tail, and removing the default.
+The equations range over arbitrary standard objects.
+[Writer equations][writer-thms] · [Pinned writer bodies and observations][writer-fixture]
+
+The frontier moves from 20 to 19 by installing exactly the public
+writer. The two defining equations and `X86-RUN-HALTED` continue
+to hold on the all-object domain. The element-fix cases for other
+fields, `!MS`, the other supplied bindings, and raw stobj correspondence
+are outside the installed writer slice. [Frontier theorems][frontier]
 
 ## Reproduce
 
@@ -240,6 +259,10 @@ python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl
 python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl2_source" --emit "$work/inhibit-second.json"
 cmp "$work/inhibit-first.json" "$work/inhibit-second.json"
 cmp "$work/inhibit-first.json" corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
+python3 -I tools/acl2-x86isa/check_inhibit_writer.py --checkout "$acl2_source" --emit "$work/writer-first.json"
+python3 -I tools/acl2-x86isa/check_inhibit_writer.py --checkout "$acl2_source" --emit "$work/writer-second.json"
+cmp "$work/writer-first.json" "$work/writer-second.json"
+cmp "$work/writer-first.json" corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -274,3 +297,5 @@ the repository's three-axiom ceiling.
 [boolean-reader-fixture]: ../../corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
 [setter-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/RecordUpdate/Thms.lean
 [inhibit-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
+[writer-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/InhibitWriter/Thms.lean
+[writer-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json

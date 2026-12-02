@@ -91,3 +91,28 @@
              (c3-inhibit-reader-samples world))
        out)
       (terpri out))))
+
+(defun c3-export-inhibit-writer (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (writer 'x86isa::!inhibit-interrupts-one-instruction$a)
+         (names (list 'x86isa::!inhibit-interrupts-one-instruction writer
+                      'x86isa::xw 'x86isa::x86rec-set 'x86isa::x86-elem-fix-top))
+         (key '(:inhibit-interrupts-one-instruction))
+         (present (list (list (cons key t))))
+         (dotted (cons (car present) :bad))
+         (malformed (list (list (cons key 7))))
+         (other (list (list '((:enable-peripherals))))))
+    (c3-logical-certificate source state)
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list (loop for name in names
+                   collect (list (c3-schema-signature name world) (c3-schema-body name world)
+                                 (guard name t world)))
+             (loop for (value object) in
+                   (list (list nil nil) (list t nil) (list 0 nil) (list nil present)
+                         (list t other) (list nil dotted) (list 0 dotted)
+                         (list nil malformed) (list t malformed) (list 0 :bad))
+                   collect (list value object (c3-schema-logical-call writer (list value object) world))))
+       out)
+      (terpri out))))

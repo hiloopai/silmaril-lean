@@ -234,8 +234,9 @@ def check_lean(roots):
     # Preserve the native snapshot and compare its ordered residual projection.
     readers = ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION")
     installed = {("X86ISA", name, 1) for name in readers}
+    installed.add(("X86ISA", "!INHIBIT-INTERRUPTS-ONE-INSTRUCTION", 2))
     require(installed <= {(*symbol(ident), arity) for ident, arity in roots},
-            "a checked scalar reader is missing from the historical snapshot")
+            "an installed persistent field operation is missing from the historical snapshot")
     current = [row for row in roots if (*symbol(row[0]), row[1]) not in installed]
     source = f"""module
 

@@ -65,18 +65,25 @@ def operations : List (Name × Operation) :=
    binary ⟨"ACL2", "LEXORDER"⟩ (fun x y => .ofBool (ObjectOrder.lexorder x y)),
    binary ⟨"ACL2", "UNSIGNED-BYTE-P"⟩ (fun w x => .ofBool (unsignedByteP w.natRank x))]
 
-def operation (name : Name) : Option Operation :=
-  (operations.find? fun entry => decide (entry.1 = name)).map Prod.snd
+def operationIn (table : List (Name × Operation)) (name : Name) : Option Operation :=
+  (table.find? fun entry => decide (entry.1 = name)).map Prod.snd
 
-def signature : Signature := ⟨fun name => (operation name).map Sigma.fst⟩
+def signatureOf (table : List (Name × Operation)) : Signature :=
+  ⟨fun name => (operationIn table name).map Sigma.fst⟩
 
-def interpretation : Interpretation signature :=
+def interpretationOf (table : List (Name × Operation)) : Interpretation (signatureOf table) :=
   fun {arity} f args =>
-    match h : operation f.val with
+    match h : operationIn table f.val with
     | some selected =>
-      have eq : selected.1 = arity := Option.some.inj (by simpa [signature, h] using f.property)
+      have eq : selected.1 = arity := Option.some.inj (by simpa [signatureOf, h] using f.property)
       selected.2 (fun i => args (i.cast eq))
-    | none => False.elim (by simpa [signature, h] using f.property)
+    | none => False.elim (by simpa [signatureOf, h] using f.property)
+
+def operation := operationIn operations
+
+def signature := signatureOf operations
+
+def interpretation : Interpretation signature := interpretationOf operations
 
 /-- A checked body preserves arity, quotations, and lexical argument positions. -/
 def checked (scope : List Name) (body : Raw) (h : (lower signature scope body).isSome = true) :

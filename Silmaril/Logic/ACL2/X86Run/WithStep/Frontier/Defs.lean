@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Defs
-public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.InhibitWriter.Defs
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Defs
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Defs
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
@@ -36,6 +36,9 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
     else if name = prefixesNumName then some (fun args => (args 0).prefixesNum)
     else if name = prefixesNxtName then some (fun args => (args 0).prefixesNxt)
     else Pure.binding name 1
+  | 2 =>
+    if name = Status.InhibitWriter.writeName then some (fun args => Status.InhibitWriter.write (args 0) (args 1))
+    else Pure.binding name 2
   | 3 =>
     if name = partSelectLowHighName then some (fun args => (args 0).partSelectLowHigh (args 1) (args 2))
     else Pure.binding name 3

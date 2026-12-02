@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Thms
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs
-public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Thms
+public import Silmaril.Logic.ACL2.X86Run.Status.InhibitWriter.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Thms
 
 @[expose] public section
@@ -15,7 +15,8 @@ open Standard
 /-- The complete set of installed entries of the pinned, arity-indexed step frontier. -/
 theorem installed_exact : installedEntries =
     [(⟨"ACL2", "MV-NTH"⟩, 2), (⟨"BITOPS", "PART-SELECT-LOW-HIGH$INLINE"⟩, 3),
-      (⟨"COMMON-LISP", "EQL"⟩, 2), (⟨"COMMON-LISP", "NOT"⟩, 1), (Status.appViewName, 1),
+      (⟨"COMMON-LISP", "EQL"⟩, 2), (⟨"COMMON-LISP", "NOT"⟩, 1),
+      (Status.InhibitWriter.writeName, 2), (Status.appViewName, 1),
       (⟨"X86ISA", "ENABLE-PERIPHERALS"⟩, 1), (⟨"X86ISA", "FAULT"⟩, 1), (⟨"X86ISA", "HANDLE-EXCEPTIONS"⟩, 1),
       (⟨"X86ISA", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION"⟩, 1), (⟨"X86ISA", "MS"⟩, 1), (⟨"X86ISA", "PREFIXES->ADR$INLINE"⟩, 1),
       (⟨"X86ISA", "PREFIXES->NUM$INLINE"⟩, 1), (⟨"X86ISA", "PREFIXES->NXT$INLINE"⟩, 1)] := by decide
@@ -24,7 +25,6 @@ theorem installed_exact : installedEntries =
 theorem remaining_entries_exact : remainingEntries =
     [(⟨"X86ISA", "!EVEX-PREFIXES->BYTE0$INLINE"⟩, 2),
       (⟨"X86ISA", "!EVEX-PREFIXES->BYTE1$INLINE"⟩, 2),
-      (⟨"X86ISA", "!INHIBIT-INTERRUPTS-ONE-INSTRUCTION"⟩, 2),
       (⟨"X86ISA", "!MS"⟩, 2),
       (⟨"X86ISA", "!VEX-PREFIXES->BYTE0$INLINE"⟩, 2),
       (⟨"X86ISA", "!VEX-PREFIXES->BYTE1$INLINE"⟩, 2),
@@ -54,7 +54,7 @@ theorem remaining_iff (entry : Name × Nat) :
   cases h : fixedBinding entry.1 entry.2 <;>
     simp [remaining_exact, remainingEntries, installedEntries, h]
 
-theorem remaining_count : remainingEntries.length = 20 := by simp [remaining_entries_exact]
+theorem remaining_count : remainingEntries.length = 19 := by simp [remaining_entries_exact]
 
 theorem extend_of_fixed (bindings : Bindings) {k : Nat} (f : X86Step.frontier.Symbol k)
     {op : (Fin k → Object) → Object} (h : fixedBinding f.val k = some op) (args : Fin k → Object) :
@@ -106,6 +106,13 @@ theorem inhibitInterrupts_agrees (bindings : Bindings) (x86 : Object) :
       Status.AppView.eval Status.BooleanReaders.Source.inhibitInterruptsFormals
         Status.BooleanReaders.Source.inhibitInterrupts (by decide) (fun _ => x86) :=
   Status.BooleanReaders.inhibitInterrupts_equation x86
+
+theorem inhibitWriter_agrees (bindings : Bindings) (value state : Object) :
+    extend bindings (⟨Status.InhibitWriter.writeName, by decide⟩ : X86Step.frontier.Symbol 2) ![value, state] =
+      Status.InhibitWriter.eval Status.InhibitWriter.selectedFix
+        Status.InhibitWriter.Source.writeFormals Status.InhibitWriter.Source.write
+        (by decide) ![value, state] :=
+  Status.InhibitWriter.write_equation value state
 
 /-- The selected declaration agrees with its translated logical body on all arguments. -/
 theorem partSelectLowHigh_agrees (bindings : Bindings) (args : Fin 3 → Object) :
