@@ -139,7 +139,7 @@ The following methods have pending live cases.
 | --- | --- |
 | `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Complete the lower typed evaluator correspondence and prove general correspondence with `rw.fast-world-urewrite-list` and its list-list variant. The mixed checker consumes symbol-named theories and typed trace records. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][urewrite-first] · [All][urewrite-all] |
 | `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Complete the lower typed evaluator correspondence and prove general correspondence of the fast evaluator with the source. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][crewrite-first] · [All][crewrite-all] |
-| `TACTIC.WATERFALL-COMPILE` | Complete the lower live rewrite correspondence. The local guards admit direct GROUND addition on two quoted naturals. Raw plan record decoding is pending. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
+| `TACTIC.WATERFALL-COMPILE` | Complete the lower live rewrite correspondence and raw plan record decoding. The typed GROUND adapter distinguishes a reached error from a returned unchanged row before the strategy can continue. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
 
 The WATERFALL compiler traverses substeps in source order. STOP selects
 a checked appeal by its exact formula from the shared frontier proof

@@ -10,6 +10,40 @@ namespace Silmaril.Milawa.ClauseRewrite.Live.Proofs
 open Level8 (binary)
 open Level8.Ground
 
+theorem tryGround_attempt {ctrl : Control} (box : Level8.Hypbox) (term : Term) (iffp : Bool)
+    (unquoted : ∀ value, term ≠ .quote value)
+    (depth : 0 < ctrl.world.depth) (enabled : noexec ctrl term = false)
+    (spine : definitionSpine ctrl.world ctrl.ctx = true) (defs : definitionsGuard ctrl.ctx = true)
+    (closed : term.wellFormed ctrl.ctx.hasArity (fun _ => false) = true) :
+    tryGround ctrl box term iffp =
+      (GroundRuntime.attempt ctrl.ctx ctrl.world.depth term).map fun value =>
+        value.bind fun value =>
+          let rhs := resultTerm iffp value
+          if rhs == term then none else some (.ground ⟨box, term, rhs, iffp⟩ ctrl.world.depth) := by
+  have depthNonzero : (ctrl.world.depth == 0) = false :=
+    Bool.eq_false_iff.mpr (Nat.ne_of_gt depth ∘ eq_of_beq)
+  cases term with
+  | quote value => exact (unquoted value rfl).elim
+  | var name => simp [Term.wellFormed] at closed
+  | call | lambda =>
+    simp only [tryGround, depthNonzero, enabled, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
+      spine, defs, closed, Bool.and_self, Option.bind_eq_bind]
+    cases GroundRuntime.attempt ctrl.ctx ctrl.world.depth _ <;> rfl
+
+theorem relieveHyp_ground_abort {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
+    {stack : List Ancestor} {rule : Rule} {hyp : Hypothesis} {goal : Term} {cache : Cache}
+    (noDecision : ∀ trace, cache.lookup goal true = some trace →
+      trace.header.rhs ≠ Level8.truthTerm ∧ trace.header.rhs ≠ Level8.nilTerm)
+    (ground : goal.wellFormed (fun _ _ => true) (fun _ => false) = true)
+    (aborted : tryGround ctrl assms.box goal true = none) :
+    relieveHyp ctrl assms rlimit blimit stack rule hyp goal cache = none := by
+  rw [relieveHyp.eq_def]
+  cases cached : cache.lookup goal true with
+  | none => simp [ground, aborted]
+  | some trace =>
+    obtain ⟨nontrue, nonnil⟩ := noDecision trace cached
+    simp [nontrue, nonnil, ground, aborted]
+
 private theorem eval_quoted_add (ctx : Context) (depth a b : Nat)
     (defs : definitionsGuard ctx = true) (arity : ctx.hasArity "+" 2 = true) :
     eval ctx (depth + 1) (binary "+" (.quote (.nat a)) (.quote (.nat b))) =

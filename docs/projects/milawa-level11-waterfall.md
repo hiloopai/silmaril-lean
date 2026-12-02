@@ -131,19 +131,58 @@ from concrete acceptance.
   [Local guard][local] · [Conditional builder][crewrite-builder] ·
   [General clausification #7094][forced]
 
-## Remaining live and dispatcher obligations
+## GROUND outcomes
 
 The verified #7116 pin is `f1bf556f94e8eeac95ee07345b96efaa4834aa67`.
-Its cache correction admits the checked capped-forcing case. Its shared
-producer propagates reached syntax and ordinary GROUND hard errors.
-At positive depth both local rewrite producers admit direct input
-addition with two quoted natural operands. Other operand shapes and
-additions under input terms, in world definition bodies or in selected
-ordinary rule terms remain gated. General correspondence with ACL2's
-separate fast evaluator and raw decoding of conditional plan records
-and UREWRITE slow traces remain open.
-[Confirmed lower interface][pin-coordination] ·
-[Lower cache and overflow obligations](milawa-level10-fast-guard.md#remaining-evaluator-correspondence)
+The former Level 11 scope guard scanned the input clause, the entire
+selected definition spine and all ordinary rule terms in the selected
+theory. This screened out additions that the runtime could evaluate
+successfully and additions the runtime never reached. Both standalone
+rewrite pairs and WATERFALL now pass typed terms to the same checked
+lower producers. `World.resolve` checks the supplied world table and
+selects its first matching index. `Level9.Mixed.worldContext` uses that
+world's ordered definition spine with the caller's proof tables.
+[Selected world and theory](milawa-world.md) · [Confirmed lower interface][pin-coordination]
+
+`GroundRuntime.attempt` returns `some (some value)` for a checked
+value, `some none` for an ordinary miss, and `none` for a reached hard
+error. `attempt_join` preserves the landed evaluator's value
+projection. `attempt_call` follows eager argument order, including
+the rest of the arguments after an ordinary miss. After receiving all
+values it dispatches the primitive or checks the first matching
+definition and evaluates its substituted body at lower depth.
+`attempt_add` gives the exact 2³⁰ boundary on the two evaluated NFIX
+operands. `attempt_lambda` applies the same eager rule to actuals and
+uses lower depth for the body. `attempt_if` follows just the selected
+arm after a successful test. These equations apply within the typed
+arity and groundness checks. [Pinned evaluator][ground-evaluator] ·
+[Pinned arithmetic primitive][ground-add]
+
+`tryGround_attempt` preserves that outer abort once evaluation is
+reached and checks the selected definitions, arities, groundness,
+positive depth and NOEXEC setting. The live rewriters bind its outer
+result before testing for a miss. This includes nested argument
+rewrites, recursive rewrites of matched rule RHSs, and conditional
+relief of instantiated ground hypotheses. `relieveHyp_ground_abort`
+checks that ground relief propagates an error before assumptions,
+backchaining or forcing. `scan_urewrite_abort` and
+`scan_crewrite_abort` propagate a failed lower computation without
+running the suffix. `scan_urewrite_unchanged` and
+`scan_crewrite_fail` give the same-depth continuation on an unchanged
+checked result. `TacticPlan.failed_spec` identifies the successful
+checked sweep and exact unchanged forward clause behind that FAIL.
+A supplied compiler FAIL follows its separate entry point.
+[UREWRITE recurrence][ground-urewrite] · [CREWRITE recurrence][ground-crewrite] ·
+[Conditional relief][ground-relief]
+
+## Remaining live and dispatcher obligations
+
+The lower cache correction admits the checked capped-forcing case.
+General correspondence with ACL2's separate fast evaluator and raw
+decoding of conditional plan records and UREWRITE slow traces remain
+open. The fast correspondence must match the reached ground calls,
+branch outcomes, residuals, ordered force occurrences and cache
+decisions at every todo/done step. [Lower evaluator obligations](milawa-level10-fast-guard.md#remaining-evaluator-correspondence)
 
 The mixed dispatcher passes the envelope's actual world table into the
 typed WATERFALL checks. It checks the recursive record arities and uses
@@ -161,7 +200,9 @@ a forged rewrite row and malformed raw extras. The mixed rewrite fixtures
 cover both modes, exact suffix and restart behavior, FAIL continuation
 into NOLIFT-SPLIT, first-match worlds, open and closed conditional rows,
 forces surviving closure, reordered child claims, corrected capped
-forcing, and the checked direct GROUND arithmetic boundary.
+forcing, and GROUND regressions for evaluated operands, nested terms,
+first matching definitions, ordinary rule RHSs and hypotheses, lazy
+IF, and ordinary miss versus hard error before a viable split suffix.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level11.Waterfall.Tests +Silmaril.Logic.Milawa.Level11.Split.IntegrationTests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
@@ -178,6 +219,11 @@ Pinned `books/projects/milawa/ACL2/tactics/waterfall.lisp` SHA-256 is
 [record]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L205-L324
 [mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/f1bf556f94e8eeac95ee07345b96efaa4834aa67
 [pin-coordination]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342886538
+[ground-evaluator]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/evaluator.lisp#L66-L144
+[ground-add]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/primitives.lisp#L190-L205
+[ground-urewrite]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/urewrite.lisp#L45-L142
+[ground-crewrite]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L343-L422
+[ground-relief]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L565-L613
 [arity]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L434-L462
 [local]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L568-L719
 [strategy]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L789-L938

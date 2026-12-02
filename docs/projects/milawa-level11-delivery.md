@@ -63,15 +63,14 @@ and the restricted lower producers.
   It rejects the prior cached residual and reordered child claims.
   The conditional tactic constructor admits this corrected case.
 - **Ordinary GROUND** uses the repaired runtime from #7154 through
-  #7116. Both standalone rewrite pairs and the WATERFALL rewrite
-  producers share a positive-depth scope check. It admits `+` as a
-  whole input literal term with two quoted natural operands and leaves
-  the value or hard-error decision to that runtime. The fixtures accept
-  below-bound results and reject the previous overflow plans through
-  the standalone methods, inherited predecessors and WATERFALL. Other
-  operand shapes, nested input additions, and additions in selected
-  definition bodies or selected ordinary rule terms remain gated.
-  A recorded CREWRITE-ALL FAIL row has no evaluator call.
+  #7116. Both standalone rewrite pairs and the WATERFALL rewrites use
+  the selected-world runtime on reached typed calls. The runtime handles
+  nested terms, evaluated operands, and terms reached through selected
+  definition bodies or ordinary rules. A reached addition at or above
+  2³⁰ aborts the live attempt. A returned unchanged UREWRITE row or
+  checked CREWRITE tactic FAIL continues the WATERFALL strategy.
+  A supplied CREWRITE-ALL FAIL row passes its checked residual through.
+  [GROUND contract and fixtures](milawa-level11-waterfall.md#ground-outcomes)
   [Runtime repair pin][ground-repair] ·
   [Verified lower boundary](milawa-level10-fast-guard.md#remaining-evaluator-correspondence)
 - **Raw source and general recurrence correspondence** remain scoped.
