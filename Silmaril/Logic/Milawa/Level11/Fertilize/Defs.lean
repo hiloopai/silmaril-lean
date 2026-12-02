@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Milawa.Level11.Defs
+public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
+public import Silmaril.Logic.Milawa.Level11.Bridges.Defs
 
 @[expose] public section
 
@@ -57,9 +58,20 @@ def sourceTheorems : List Formula :=
   [Source.hypothesis x y, Source.equalityComm x y, Source.equalityTrans x y z,
     Source.substituteIntoNotEqual x y z]
 
-def builderOk (ctx : Context) : Bool :=
-  ctx.hasArity "EQUAL" 2 && ctx.hasArity "NOT" 1 &&
-    sourceAxioms.all (fun f => decide (f ∈ ctx.axioms)) &&
+structure SourceObligations (ctx : Context) : Prop where
+  axioms : ∀ f ∈ sourceAxioms, f ∈ ctx.axioms
+  theorems : ∀ f ∈ sourceTheorems, f ∈ ctx.theorems
+
+def sourceObligationsOk (ctx : Context) : Bool :=
+  sourceAxioms.all (fun f => decide (f ∈ ctx.axioms)) &&
     sourceTheorems.all (fun f => decide (f ∈ ctx.theorems))
+
+structure Environment (ctx : Context) : Prop where
+  equalArity : ctx.hasArity "EQUAL" 2 = true
+  notArity : ctx.hasArity "NOT" 1 = true
+  obligations : SourceObligations ctx
+
+def builderOk (ctx : Context) : Bool :=
+  ctx.hasArity "EQUAL" 2 && ctx.hasArity "NOT" 1 && sourceObligationsOk ctx
 
 end Silmaril.Milawa.Level11.Fertilize
