@@ -36,7 +36,7 @@ def framePlan : FramePlan → Bool × Compressed.Writer.FramePlan
 
 def orderedFrames (bases : List (Int × ColumnValues)) (steps : List FramePlan) :
     List (Bool × Compressed.Writer.FramePlan) :=
-  (bases.map fun (id, values) => (false, .base id values)) ++ steps.map framePlan
+  Compressed.Writer.orderedFramesUsing bases steps framePlan
 
 variable {ε κ : Type}
 

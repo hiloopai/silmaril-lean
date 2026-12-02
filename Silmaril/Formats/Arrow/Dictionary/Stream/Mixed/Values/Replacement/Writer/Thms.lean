@@ -9,6 +9,33 @@ namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writ
 
 open Values.Writer (observeBase)
 
+namespace Internal
+
+open Arrow.Writer (ColumnValues)
+open Many.Writer.Internal (Budget orderBases)
+
+theorem prepare_order {limits : Limits} {input : Input}
+    {ordered : List (Int × ColumnValues)} {cursor : Cursor input.fields}
+    (prepared : prepare limits input = .ok (ordered, cursor)) :
+    orderBases input.baseOrder input.bases = some ordered :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.prepare_order prepared
+
+theorem follows {limits : Limits} {fields : List MixedValueField}
+    {cursor : Cursor fields} {steps : List Step} {checked : List (Event × FramePlan)} {budget : Budget}
+    (success : checkSteps limits cursor steps = .ok (checked, budget)) :
+    Follows steps (checked.map Prod.fst) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.follows success
+
+theorem steps_prefix {limits : Limits} {fields : List MixedValueField}
+    {cursor : Cursor fields} {steps suffix : List Step} {earlier later : List (Event × FramePlan)}
+    {earlyBudget laterBudget : Budget}
+    (short : checkSteps limits cursor steps = .ok (earlier, earlyBudget))
+    (long : checkSteps limits cursor (steps ++ suffix) = .ok (later, laterBudget)) :
+    ∃ extra, later = earlier ++ extra :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.steps_prefix short long
+
+end Internal
+
 /-- The public reader recovers the exact schema feature, ordered typed bases
 and updates, original slots and records at their active generations. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

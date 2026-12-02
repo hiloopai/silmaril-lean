@@ -32,6 +32,10 @@ def FramePlan.kindWith (delta : Bool) : FramePlan → BatchKind
 
 def FramePlan.kind : FramePlan → BatchKind := FramePlan.kindWith false
 
+def orderedFramesUsing {α : Type} (bases : List (Int × ColumnValues)) (steps : List α)
+    (framePlan : α → Bool × FramePlan) : List (Bool × FramePlan) :=
+  (bases.map fun (id, values) => (false, .base id values)) ++ steps.map framePlan
+
 /-- Shape checks price padded logical buffers. The codec pass checks the
 original carrier's exact physical size separately. -/
 def logicalLimits (limits : Values.Limits) (expanded descriptors : Nat) : Values.Limits :=

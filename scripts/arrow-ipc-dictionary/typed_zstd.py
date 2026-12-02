@@ -56,7 +56,10 @@ def frames(ipc, *, feature=None, deltas=False, compressed=True, compression_type
                 assert features is None
             else:
                 assert features is not None
-                assert struct.unpack_from("<Iq", metadata, features) == (1, feature)
+                expected = (feature,) if isinstance(feature, int) else tuple(feature)
+                count, = struct.unpack_from("<I", metadata, features)
+                assert count == len(expected)
+                assert struct.unpack_from(f"<{count}q", metadata, features + 4) == expected
         else:
             if kind == 2:
                 if not deltas:
