@@ -47,12 +47,15 @@ SHA-256 identifies the RFC Editor plain-text edition linked on each row. Section
 
 From the repository root, use elan and the revisions in `lake-manifest.json`. On Linux x86-64 the repository CI provides a checksum-pinned elan v4.4.0 bootstrap. Put `$HOME/.elan/bin` on PATH after installation. [Bootstrap commands](../../../../../../.github/workflows/ci-rust.yml#L166-L176) The wire audit imports the window examples and rejects transitive axioms outside `policy.toml`. The email aggregate is a default `make check` target.
 
-```sh
+```bash
 elan toolchain install "$(cat lean-toolchain)"
 lean --version
 lake build --wfail +Silmaril.Formats.Email.IMF.Wire.Audits
 make check CHECK_TARGETS=+Silmaril.Formats.Email.Eml.Audits
-lake env leanchecker -v Silmaril.Formats.Email.IMF.Wire.Source.Defs Silmaril.Formats.Email.IMF.Wire.Source.Thms Silmaril.Proofs.Formats.Email.IMF.Wire.Source.Windows
+for mod in Silmaril.Formats.Email.IMF.Wire.Source.{Defs,Thms,Examples} \
+           Silmaril.Proofs.Formats.Email.IMF.Wire.Source.Windows; do
+  SILMARIL_REPLAY_MODULE="$mod" lake env lean tools/compiler-explorer/Replay.lean || exit 1
+done
 ```
 
 The public laws are `frame_iff` (exact source and profile), `header_slice`, `body_slice`, `field_slice` and `field_readsAt_iff`. For address clients, use `readSimpleAt_sound`, `address_receive` and `address_window_strict`. The last law permits arbitrary prefix and suffix bytes around the separating witness. [Theorems](Thms.lean) · [Kernel-checked examples](Examples.lean)
