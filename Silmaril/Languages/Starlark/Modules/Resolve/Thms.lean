@@ -105,6 +105,26 @@ theorem compileBody_augmentIndex (block : BlockContext) (op : AugmentedOp)
 
 abbrev compileBody_addIndex (block : BlockContext) := compileBody_augmentIndex block .add
 
+open Functions in
+/-- A checked comprehension RHS supplies the function assignment body and its free reads. -/
+theorem compileBody_assignCompExpr (block : BlockContext) (name : String) (rhs : CompExpr)
+    (program final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs program = .ok ((value, reads), final)) :
+    compileBody block (.assignCompExpr name rhs) program =
+      .ok (⟨value.body (fileSlot name), reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- A checked comprehension RHS also supplies the direct return body. -/
+theorem compileBody_retCompExpr (block : BlockContext) (rhs : CompExpr)
+    (program final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs program = .ok ((value, reads), final)) :
+    compileBody block (.retCompExpr rhs) program =
+      .ok (⟨value.returnCode Comprehensions.directStages, reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
+
 open Functions Lowering.Resolve in
 /-- Name augmentation reads and writes the same local slot, with the RHS
 resolved in the collected lexical block. -/
@@ -128,6 +148,15 @@ theorem elaborateCommand_patternAssignment (block : BlockContext) (target rhs : 
       .ok (.exec (.assignTargetExpr layout.1 value), program) := by
   simp [elaborateCommand, checked, readExpr, operand, Except.mapError,
     bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- Module assignment consumes the same checked comprehension plan in a global destination. -/
+theorem elaborateCommand_assignCompExpr (block : BlockContext) (name : String) (rhs : CompExpr)
+    (program final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs program = .ok ((value, reads), final)) :
+    elaborateCommand block (.assignCompExpr name rhs) program = .ok (.exec (.assignCompExpr name value), final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [elaborateCommand, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
 
 open Functions Lowering.Resolve in
 /-- Resolve the three operands with the ordinary module read environment. -/

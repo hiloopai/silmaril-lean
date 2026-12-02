@@ -44,7 +44,7 @@ theorem finish_entry {m : Model} {borrow : Reborrow} {reads : Sparse.Place → P
       ∀ i, i ≠ 0 → t'.threads[i]? = t.threads[i]? ∧ s'.threads[i]? = s.threads[i]? :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.finish_entry atT atS pre
 
-private theorem slot_zero_length {t t' : Pool} {a a' : Thread}
+theorem slot_zero_length {t t' : Pool} {a a' : Thread}
     (found : t.threads[0]? = some a) (found' : t'.threads[0]? = some a')
     (other : ∀ i, i ≠ 0 → t'.threads[i]? = t.threads[i]?) :
     t'.threads.length = t.threads.length := by

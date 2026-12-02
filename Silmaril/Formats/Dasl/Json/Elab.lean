@@ -26,7 +26,8 @@ elab_rules : command
   | `(dasl_json $id:ident $source:daslJsonInput $[as_ndjson%$ndjson]? $[paths [$requests,*]]?) => do
     let root := (← getCurrNamespace) ++ id.getId
     let input ← match source with
-      | `(daslJsonInput| from_file $path:str) => liftCoreM (KBytes.Elab.readRelative path.getString)
+      | `(daslJsonInput| from_file $path:str) => liftCoreM do
+        profileitM Exception "DASL read input" (← getOptions) (KBytes.Elab.readRelative path.getString)
       | `(daslJsonInput| from_text $text:str) => pure text.getString.toUTF8
       | _ => throwUnsupportedSyntax
     let mode := if ndjson.isSome then Source.Mode.ndjson else .json

@@ -90,7 +90,7 @@ private theorem view_other {t t' : Pool} (site : Option Site) (plans : Plans)
         rw [List.getElem?_eq_none (by simpa using current), List.getElem?_eq_none (by simpa using outside)]
     · rw [List.getElem?_set_ne (Ne.symm selected), List.getElem?_set_ne (Ne.symm selected), other i apart]
 
-private theorem caller_frames_after {m : Model} {site : Option Site} {phase : Slot → Slot → Prop}
+theorem caller_frames_after {m : Model} {site : Option Site} {phase : Slot → Slot → Prop}
     {admit : Sparse.Place → Prop} {fs : List Footprint} {plans : Plans} {t s t' s' : Pool}
     (before : CallerFrames (runtime m site) phase admit fs (viewFor site plans t) (viewFor site plans s))
     (atCaller : Caller.At phase t' s')

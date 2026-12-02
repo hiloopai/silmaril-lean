@@ -15,6 +15,7 @@ public section
 namespace Silmaril.Semantics.Rust.RustBelt.CPS.Typing
 
 open Iris Iris.BI Iris.Std
+open ProgramLogic
 
 variable {GF : BundledGFunctors} [TypeG GF]
 local bi (IProp GF)
@@ -28,6 +29,20 @@ to the indicated CPS value at the caller mask. -/
 theorem wp_eval_path (E : CoPset) (p : Expr) (v : Value) (eval : evalPath p = some v) :
     ⊢ WP p @ E {{ w, ⌜w = v⌝ }} :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.wp_eval_path E p v eval
+
+/-- Lift a deterministic, heap-preserving head step without spawned threads. -/
+theorem wp_pure_head {E : CoPset} {e result : Expr} {post : Value → IProp GF}
+    (step : ∀ heap, HeadStep e heap result heap [])
+    (det : ∀ {heap r next children}, HeadStep e heap r next children →
+      next = heap ∧ r = result ∧ children = []) :
+    (▷ WP result @ E {{ post }}) ⊢ WP e @ E {{ post }} :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.wp_pure_head step det
+
+/-- Bind a single evaluation-context item at the caller's mask. -/
+theorem wp_bind_item {E : CoPset} (frame : ContextItem) {e whole : Expr}
+    (fills : frame.fill e = whole) (post : Value → IProp GF) :
+    WP e @ E {{ v, WP (frame.fill v.toExpr) @ E {{ post }} }} ⊢ WP whole @ E {{ post }} :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.wp_bind_item frame fills post
 
 /-- Source `tctx_hasty_val'`, used to return ownership at the original path. -/
 theorem tctx_hasty_val' (tid : NaInvPoolName) (p : Expr) (v : Value) (own : Ownership GF)

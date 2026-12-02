@@ -523,10 +523,9 @@ route.
 Calls and subscripts share a postfix parser. Each suffix wraps the
 expression to its left, so `factory()[i](x)[j]` applies in that order.
 The same expression grammar handles returns, assignments, tests, loop
-iterables, call arguments and collection display elements. Dictionary
-displays use plain quoted keys and the ordinary operand grammar for values.
-Plain string literals and signed integer literals are available as receivers
-or keys wherever that operand grammar applies.
+iterables, call arguments and collection display operands. Plain string
+literals and signed integer literals are available as receivers or keys
+wherever that operand grammar applies.
 
 `index_agrees` composes operand lowering, receiver-first lexical resolution
 and exact operational and denotational expression outcomes. The receiver
@@ -1004,9 +1003,8 @@ display and immediate element positions on the same CRLF input. Shared
 controls cover nested lists and calls, function bodies, spreads, invalid
 separators, and a reached binding error. Lean inspects the allocation
 prefix. Go-only mutation traces check element order and skipped effects.
-The standalone scalar parser stays call-free. Dictionary elements,
-comprehensions, and collection displays at the root of defaults remain
-outside the frontend profile.
+The standalone scalar parser stays call-free. Collection displays at the
+root of parameter defaults remain outside the frontend profile.
 [List display checks](../../Silmaril/Languages/Starlark/Frontend/Module/ListDisplayChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 ### Calls in tuple displays
@@ -1034,9 +1032,98 @@ callee, application, and operand spans. Pinned Go checks the tuple and
 element line and column spans on the same CRLF source. The oracle uses
 Go's enclosing parenthesis node for nonempty tuples and advances the
 empty tuple's closing-token position to its half-open end.
-Standalone scalar parsing and the dictionary, comprehension, and
-default-expression boundaries retain their prior scope.
+Standalone scalar parsing and root collection displays in parameter
+defaults retain their prior scope.
 [Tuple display checks](../../Silmaril/Languages/Starlark/Frontend/Module/TupleDisplayChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+
+### Dictionary displays with expression keys
+
+Ordinary dictionary displays accept the module operand grammar on both sides
+of each colon. For example, `{f(x): g(x), (x, 1): y,}` works in a
+function return, a module assignment, or a nested expression. The parser
+supports empty displays and trailing commas. A direct dictionary operand
+of `**` still requires simple quoted keys. Root collection displays in
+parameter defaults retain their separate restrictions.
+
+`dictionaryDisplay_agrees` starts with a located display and successful
+ordered lowering and lexical resolution of its pairs. It preserves key
+and value application spans in pair order. For admitted resolved atoms,
+the independent expression judgment agrees with the denotation on the
+value or first error and its entire reached state. The empty dictionary
+is allocated first. Each key runs before its value, and hash and duplicate
+checks run after both have succeeded and before the next pair starts.
+`initializes_iff_runUtf8` supplies the separate module boundary after
+successful UTF-8 parsing and lowering.
+
+The same-source Go controls compare publication, duplicate and unhashable
+errors, operand-error priority and the exact reached mutation trace. Lean
+also checks the private partial table and retained operand allocations.
+The pinned spec rejects duplicates. Go updates its private display
+dictionary before reporting a duplicate, while Lean keeps the first
+accepted row. Python's shared display syntax uses last-value semantics
+for duplicate keys.
+[Pinned spec][dict-display-spec] · [Core rules](starlark-functions.md#collection-displays-and-subscript-reads) · [Agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryDisplayChecks.lean)
+
+### List and dictionary comprehensions
+
+A comprehension can be the immediate right-hand side of a module or
+function name assignment, or the immediate operand of a function return.
+It starts with a list element or a dictionary key/value head, followed
+by a required `for` and any sequence of further `for` and `if` clauses.
+Targets use the existing name, tuple and list pattern grammar. Heads,
+iterables and filters use ordinary module operands. Parentheses around
+a conditional iterable or filter distinguish it from a clause boundary.
+
+```starlark
+x = [2, 3]
+pairs = [(x, y) for x in x if x > 1
+         for y in [x, 0] if y]
+
+def frequencies(items):
+  return {key: count for (key, count) in items if count}
+
+out = frequencies([("a", 1), ("b", 2), ("a", 3)])
+```
+
+The first iterable reads the enclosing block once. The head, guards and
+later iterables use a separate lexical block containing all generator
+names. They see writes from earlier clauses and iterations. A read of a
+later binder before its first write raises the uninitialized-local error
+even when the enclosing block has a name with the same spelling. The
+bindings never enter the enclosing block or its exports. The frontend
+lowers each clause in order and retains application spans in textual
+order, including the head before the clauses.
+
+`moduleComprehension_agrees` and `returnComprehension_agrees` start at a
+located comprehension with successful lowering and lexical elaboration.
+They tie the selected ordinary assignment or return code to the exact
+independent operational and denotational outcomes. Function-local name
+assignment uses the same checked RHS elaboration and the local destination.
+The accumulator is allocated before the first iterable. Each reached
+dictionary emission evaluates the key, then the value, then checks and
+inserts. Equivalent keys replace the value in its original position.
+On failure, later work is skipped, active cursors are released and the
+destination keeps its prior binding. `initializes_iff_runUtf8` covers
+publication and the reached state after successful UTF-8 intake.
+The Lean checks inspect the heap and the
+retained accumulator prefix. Pinned Go checks the same sources for
+selected values, ordering, first errors and reached mutations.
+
+Lean initializes fresh comprehension locals on each visit. Go retains
+the locals for a comprehension site within the enclosing activation.
+The revisit control reads a later binder before writing it on the second
+visit and reports Lean's uninitialized-local error. Pinned Go uses the
+earlier value and completes. The core spec places all generator binders
+in the same comprehension block except for the first iterable. The shared
+Python controls avoid reads of later binders before their clauses.
+
+Remaining text positions include grouped or nested comprehensions,
+comprehensions used as head or clause operands, call arguments, tests,
+subscripts, pattern and indexed assignment, and parameter defaults.
+Attribute and subscript leaves in generator targets require separate
+store rules. The normalized expression grammar already supports several
+of the remaining operand positions.
+[Pinned spec][comp-spec] · [Pinned Go resolution][go-comp-resolve] · [Checked rules](starlark-functions.md#list-comprehension-assignment) · [Source proof](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Controls](../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean)
 
 ### Leading loads and UTF-8 graphs
 
@@ -1219,14 +1306,21 @@ reports those errors at its source boundary.
   Extend the normalized module adapter with additional call positions.
   Broader load spellings and
   positions can extend the leading-load profile.
-- Extend the expression profile with attributes, the remaining operator
-  levels, additional comparison carriers, comprehensions and lambdas.
+- Extend comprehension text to nested operand and default positions using
+  the checked placement grammar and the documented fresh-local profile
+  on revisits.
+- Add attribute selection with bound-method values and call agreement.
+  String formatting, bytes and set carriers, and lambdas have separate
+  evaluation and validation prerequisites.
 - Finish literal validation and decoding for strings, bytes, escapes, and
   decimal literal spellings beyond the checked exponent budget. Add Unicode
   letter and decimal-digit classification for identifiers and carry nested
   source locations through the eventual module adapter.
 
 [spec]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#lexical-elements
+[dict-display-spec]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#dictionary-expressions
+[comp-spec]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#comprehensions
+[go-comp-resolve]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L686-L712
 [layout-spec]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#special-tokens
 [go]: https://github.com/google/starlark-go/tree/4f4267fb140d1e8b91c9bce55cee2f809e8840dd
 [go-scan]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/scan.go#L495-L658

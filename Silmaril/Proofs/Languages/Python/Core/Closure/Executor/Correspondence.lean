@@ -303,7 +303,7 @@ private theorem rejected_rule (native : callee.nativeCallable? = none)
     simp [Dispatch.dispatch] at rejected
     subst failure
     exact .linkedInstanceData instanceValue dictionary
-  | linkedClass _ | stockObjectClass | stockTypeClass | assertEqualHelper | assertTrueHelper | assertFalseHelper | assertFailHelper | stockHasattr | stockIsinstance | stockStrClass | assertInHelper | stockIterator _ | boundIteratorNext _ => simp [Value.nativeCallable?] at native
+  | linkedClass _ | stockObjectClass | stockTypeClass | assertEqualHelper | assertTrueHelper | assertFalseHelper | assertFailHelper | stockHasattr | stockIsinstance | stockStrClass | assertInHelper | stockIterator _ | boundIteratorNext _ | boundDictionaryClear _ | assertRaisesHelper _ => simp [Value.nativeCallable?] at native
   | linkedInstance _ | boundMethod _ => simp [Value.nativeCallable?] at native
   | stockObject identity =>
     simp [Dispatch.dispatch] at rejected

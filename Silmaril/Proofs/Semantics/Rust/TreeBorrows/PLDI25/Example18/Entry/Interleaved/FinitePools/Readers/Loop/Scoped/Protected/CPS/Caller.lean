@@ -5,6 +5,8 @@ import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interle
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Frame
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Steps
 
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Caller
+
 public section
 namespace Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS
 
@@ -34,6 +36,17 @@ private theorem overwrite_local {m : Model} {plan : List ScopeSite} {reads : Spa
   | tagged before => exact .tagged (overwrite_frame before sep apart values atT atS)
   | closing before => exact .closing (overwrite_frame before sep apart values atT atS)
   | closed before => exact .closed (overwrite_frame before sep apart values atT atS)
+
+theorem overwrite_separate {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop}
+    {pending : Source.Expr → Source.Expr → Prop} {t s : Slot}
+    {p : Sparse.Place} {v w oldT oldS : Sparse.Scalar} (apart : Away plan p)
+    (sep : Separate m p) (values : m.scalarRel v w)
+    (atT : t.2.heap p.location = some oldT) (atS : s.2.heap p.location = some oldS)
+    (phase : PhaseUsing m plan reads pending t s) :
+    PhaseUsing m plan reads pending (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) := by
+  rcases phase with localPhase | tail
+  · exact .inl (overwrite_local apart sep values atT atS localPhase)
+  · exact .inr (Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.overwrite_phase_separate sep values atT atS tail)
 
 theorem caller_using {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop}
     {pending : Source.Expr → Source.Expr → Prop} (programs : ScopePrograms m plan reads)

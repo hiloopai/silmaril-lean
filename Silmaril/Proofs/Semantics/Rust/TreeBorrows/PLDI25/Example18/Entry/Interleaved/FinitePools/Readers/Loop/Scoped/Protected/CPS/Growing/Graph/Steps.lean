@@ -108,6 +108,16 @@ theorem prim {target source : Program} {names : Helpers} {reads writes : Sparse.
     | some result =>
       obtain ⟨v, w, rfl, rfl, values⟩ := result_pair body ready
       exact ⟨_, _, t, s, child_return v, child_return w, .flat (.ret values), .pure⟩
+  | @letResult name a b kT kS body templateT templateS continuation ih _ =>
+    cases ready : a.toResult with
+    | none =>
+      obtain ⟨c, d, t', s', et, es, after, effect⟩ :=
+        ih ready (ready_rhs sourceReady (source_running body ready))
+      exact ⟨_, _, t', s', Source.prim_step_fill (.letRhs (some name) kT) et,
+        Source.prim_step_fill (.letRhs (some name) kS) es, .letResult after templateT templateS continuation, effect⟩
+    | some result =>
+      obtain ⟨v, w, rfl, rfl, values⟩ := result_pair body ready
+      exact ⟨_, _, t, s, bind_head, bind_head, continuation values, .pure⟩
   | @sequence a b kT kS body rest ih _ =>
     cases ready : a.toResult with
     | none =>
@@ -118,6 +128,12 @@ theorem prim {target source : Program} {names : Helpers} {reads writes : Sparse.
       obtain ⟨v, w, rfl, rfl, _⟩ := result_pair body ready
       exact ⟨kT, kS, t, s, bind_head (binder := none), bind_head (binder := none), rest, .pure⟩
 
+  | @store p v w a b member values rest _ =>
+    have permit := write p member
+    exact ⟨_, _, _, _, store_head v permit.size permit.allocatedT permit.treeT,
+      store_head w permit.size permit.allocatedS permit.treeS, .stored rest, .store member values⟩
+  | stored rest _ =>
+    exact ⟨_, _, t, s, bind_head (binder := none), bind_head (binder := none), rest, .pure⟩
   | @loadCase p t0 t1 s0 s1 member agrees z o _ _ =>
     obtain ⟨v, w, values, memT, memS, accessT, accessS⟩ := read_values world (read p member)
     have size := (read p member).store.size
@@ -138,6 +154,15 @@ private def PostCode : Source.Expr → Prop
   | .caseE guard [zero, one] => PostCode guard ∧ PostCode zero ∧ PostCode one
   | .val _ | .place _ | .var _ => True
   | _ => False
+
+private theorem template_post {names : Helpers} {e : Source.Expr} (template : Template names e) :
+    PostCode e := by
+  induction template with
+  | value | place | var => trivial
+  | invoke _ => exact ⟨trivial, trivial⟩
+  | copy _ ih => exact ih
+  | write _ _ lhs rhs | letE _ _ lhs rhs => exact ⟨lhs, rhs⟩
+  | caseE _ _ _ arg zero one => exact ⟨arg, zero, one⟩
 
 private theorem value_code (arg : Source.Result) : PostCode arg.toExpr := by
   cases arg <;> trivial
@@ -161,7 +186,10 @@ private theorem body_post {names : Helpers} {reads writes : Sparse.Place → Pro
   | flat body => exact flat_post body
   | invoke => exact ⟨⟨trivial, trivial⟩, ⟨trivial, trivial⟩⟩
   | bind _ ih => exact ⟨⟨ih.1, trivial⟩, ⟨ih.2, trivial⟩⟩
+  | letResult _ target source _ ih _ => exact ⟨⟨ih.1, template_post target⟩, ⟨ih.2, template_post source⟩⟩
   | sequence _ _ ih next => exact ⟨⟨ih.1, next.1⟩, ⟨ih.2, next.2⟩⟩
+  | store _ _ _ ih => exact ⟨⟨⟨trivial, trivial⟩, ih.1⟩, ⟨⟨trivial, trivial⟩, ih.2⟩⟩
+  | stored _ ih => exact ⟨⟨trivial, ih.1⟩, ⟨trivial, ih.2⟩⟩
   | loadCase _ _ _ _ ih0 ih1 | loadedCase _ _ _ _ ih0 ih1 =>
     exact ⟨⟨trivial, ih0.1, ih1.1⟩, ⟨trivial, ih0.2, ih1.2⟩⟩
 
@@ -270,13 +298,21 @@ theorem advance {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
     have apart : q.location ≠ p.location := fun eq => policy.callees p allowed (congrArg Prod.fst eq)
     exact ⟨⟨by simp [overwrite, apart], rfl⟩, ⟨by simp [overwrite, apart], rfl⟩⟩
 
+theorem tail_programs {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
+    (tables : Tables m.targetProgram m.sourceProgram names reads m.allowed m.scalarRel)
+    (entry : EntryBodies m.targetProgram m.sourceProgram names m.argGT m.argGS reads m.allowed m.scalarRel)
+    (separate : ∀ p, m.allowed p → Separate m p)
+    (zero : m.scalarRel (.integer 0) (.integer 0)) :
+    CallSteps m (fun _ _ => False) (Pending m reads names) reads reads :=
+  ⟨fun p h => (separate p h).protectedBlock, zero, .dispatch,
+    fun _ impossible => impossible.elim, fun held pending ready => advance tables entry separate held pending ready⟩
+
 theorem tail_caller {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
     (tables : Tables m.targetProgram m.sourceProgram names reads m.allowed m.scalarRel)
     (entry : EntryBodies m.targetProgram m.sourceProgram names m.argGT m.argGS reads m.allowed m.scalarRel)
     (separate : ∀ p, m.allowed p → Separate m p)
     (zero : m.scalarRel (.integer 0) (.integer 0)) :
     PhysicalCaller m (Tail m reads names) (fun s => PoolSafe (Scheduled.Step m.sourceProgram) (runtimePool s)) :=
-  physical_caller ⟨fun p h => (separate p h).protectedBlock, zero, .dispatch,
-    fun _ impossible => impossible.elim, fun held pending ready => advance tables entry separate held pending ready⟩
+  physical_caller (tail_programs tables entry separate zero)
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph

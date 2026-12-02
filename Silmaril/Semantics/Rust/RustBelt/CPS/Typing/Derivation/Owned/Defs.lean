@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Owned.Defs
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Primitive.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.BeginLifetime.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.EndLifetime.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Sum.Construction.Defs
@@ -38,16 +39,19 @@ namespace Silmaril.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 
 open Iris Lifetime Packed
 
-/-- Unit has zero width. Products lay out their fields adjacently, and
+/-- Unit has zero width, and integers and Booleans occupy one cell. Products lay out their fields adjacently, and
 sums reserve a tag and space for the largest variant. -/
 inductive Layout where
   | unit
+  | integer
+  | boolean
   | sum (variants : List Layout)
   | product (fields : List Layout)
 
 mutual
   def Layout.width : Layout → Nat
     | .unit => 0
+    | .integer | .boolean => 1
     | .sum variants => 1 + maxWidth variants
     | .product fields => totalWidth fields
 
@@ -59,6 +63,11 @@ mutual
     | [] => 0
     | ty :: rest => ty.width + totalWidth rest
 end
+
+/-- Arithmetic returns an integer, and signed comparison returns a Boolean. -/
+def intOpLayout : IntOp → Layout
+  | .plus | .minus => .integer
+  | .le => .boolean
 
 /-- A lifetime in a signature is fixed or names one of its bound indices. -/
 inductive LifetimeRef (m : Nat) where
@@ -186,7 +195,9 @@ def FirstOrderScheme.embed {n : Nat} : FirstOrderScheme n → FunctionScheme n
 inductive Slot where
   | whole (contents : Contents)
   | slice (allocation : Nat) (contents : Contents)
+  | value (layout : Layout)
   | unique (lifetime : Lft) (layout : Layout)
+  | shared (lifetime : Lft) (layout : Layout)
   | blockedBox (lifetime : Lft) (layout : Layout)
   | blockedUnique (blocker parent : Lft) (layout : Layout)
   | function {n : Nat} (scheme : FunctionScheme n)
@@ -194,17 +205,18 @@ inductive Slot where
 /-- The layout of a slot. Only owning slots supply pointer freeability. -/
 def Slot.contents : Slot → Contents
   | .whole ty | .slice _ ty => ty
-  | .unique _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => .initialized ty
+  | .value ty | .unique _ ty | .shared _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => .initialized ty
   | .function _ => .uninit 1
 
 def Slot.allocation : Slot → Nat
   | .whole ty => ty.width
   | .slice n _ => n
-  | .unique _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => ty.width
+  | .value ty | .unique _ ty | .shared _ ty | .blockedBox _ ty | .blockedUnique _ _ ty => ty.width
   | .function _ => 1
 
 /-- Connect a one-cell value slot to the corresponding boxed contents. -/
 inductive Boxable : Slot → Contents → Prop where
+  | layout (ty : Layout) (width : ty.width = 1) : Boxable (.value ty) (.initialized ty)
   | unique (κ : Lft) (ty : Layout) : Boxable (.unique κ ty) (.unique κ ty)
   | callback (scheme : CallbackScheme) :
       Boxable (.function scheme.2.embed) (.callback scheme)
@@ -304,6 +316,35 @@ inductive CallLifetime (L : LocalCtx) : Lft → (external : ExternalCtx := []) �
       (∀ parent ∈ parents, CallLifetime L parent external) → CallLifetime L κ external
   | fromExternal {κ target external} : (κ, target) ∈ external →
       CallLifetime L κ external → CallLifetime L target external
+
+/-- The source slot, payload and exact returned source slot of frozen Read. -/
+inductive ReadAccess (L : LocalCtx) (E : ExternalCtx) : Slot → Contents → Slot → Prop where
+  | moveWhole (ty : Contents) :
+      ReadAccess L E (.whole ty) ty (.whole (.uninit ty.width))
+  | moveSlice (n : Nat) (ty : Contents) :
+      ReadAccess L E (.slice n ty) ty (.slice n (.uninit ty.width))
+  | copyWhole (ty : Layout) :
+      ReadAccess L E (.whole (.initialized ty)) (.initialized ty) (.whole (.initialized ty))
+  | copySlice (n : Nat) (ty : Layout) :
+      ReadAccess L E (.slice n (.initialized ty)) (.initialized ty) (.slice n (.initialized ty))
+  | copyUnique (κ : Lft) (ty : Layout) (live : CallLifetime L κ E) :
+      ReadAccess L E (.unique κ ty) (.initialized ty) (.unique κ ty)
+  | copyShared (κ : Lft) (ty : Layout) (live : CallLifetime L κ E) :
+      ReadAccess L E (.shared κ ty) (.initialized ty) (.shared κ ty)
+
+/-- The destination slot, incoming payload and exact returned slot of
+frozen Write. A unique borrow retains its invariant pointee. -/
+inductive WriteAccess (L : LocalCtx) (E : ExternalCtx) : Slot → Contents → Slot → Prop where
+  | whole (before after : Contents) (width : before.width = after.width) :
+      WriteAccess L E (.whole before) after (.whole after)
+  | slice (n : Nat) (before after : Contents) (width : before.width = after.width) :
+      WriteAccess L E (.slice n before) after (.slice n after)
+  | unique (κ : Lft) (ty : Layout) (live : CallLifetime L κ E) :
+      WriteAccess L E (.unique κ ty) (.initialized ty) (.unique κ ty)
+
+theorem WriteAccess.shared_rejected {L : LocalCtx} {E : ExternalCtx} {κ : Lft} {layout : Layout}
+    {ty : Contents} {out : Slot} : ¬ WriteAccess L E (.shared κ layout) ty out :=
+  fun write => nomatch write
 
 /-- Syntactic evidence for frozen lifetime inclusion. A local edge comes
 from the shorter lifetime's declared parents. An external edge comes from
@@ -409,6 +450,36 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
   | new {ret returnL returnTy external current localCont scope T x n next} (fresh : x ∉ scope)
       (tail : Body ret returnL (x :: scope) ((.var x, .whole (.uninit n)) :: T) next localCont current returnTy external) :
       Body ret returnL scope T (.letIn (.named x) (newExpr (n : Int)) next) localCont current returnTy external
+  /-- Frozen literal introduction with no input resources. -/
+  | intLiteral {ret returnL returnTy external current localCont scope T x next} (z : Int)
+      (fresh : x ∉ scope)
+      (tail : Body ret returnL (x :: scope) ((.var x, .value .integer) :: T)
+        next localCont current returnTy external) :
+      Body ret returnL scope T (.letIn (.named x) (.lit (.int z)) next) localCont current returnTy external
+  | boolLiteral {ret returnL returnTy external current localCont scope T x next} (b : Bool)
+      (fresh : x ∉ scope)
+      (tail : Body ret returnL (x :: scope) ((.var x, .value .boolean) :: T)
+        next localCont current returnTy external) :
+      Body ret returnL scope T (.letIn (.named x) (Typing.boolLiteral b).toExpr next) localCont current returnTy external
+  /-- Extract the two integer operands in evaluation order, keeping the residual context. -/
+  | intOp {ret returnL returnTy external current localCont scope T rest x p q next}
+      (op : IntOp) (fresh : x ∉ scope) (left : PathBound scope p) (right : PathBound scope q)
+      (take : ExtractInputs T [(p, .value .integer), (q, .value .integer)] rest)
+      (tail : Body ret returnL (x :: scope) ((.var x, .value (intOpLayout op)) :: rest)
+        next localCont current returnTy external) :
+      Body ret returnL scope T (.letIn (.named x) (.binOp op.binOp p q) next)
+        localCont current returnTy external
+  /-- Frozen Boolean case. Both branches keep the same full context, including the condition. -/
+  | ifBool {ret returnL returnTy external current localCont scope T p yes no}
+      (bound : PathBound scope p) (condition : (p, .value .boolean) ∈ T)
+      (whenTrue : Body ret returnL scope T yes localCont current returnTy external)
+      (whenFalse : Body ret returnL scope T no localCont current returnTy external) :
+      Body ret returnL scope T (.case p [no, yes]) localCont current returnTy external
+  /-- Weaken by an immediate value slot. This does not free an allocation. -/
+  | releaseValue {ret returnL returnTy external current localCont scope T rest p ty e}
+      (take : Extract p (.value ty) T rest)
+      (tail : Body ret returnL scope rest e localCont current returnTy external) :
+      Body ret returnL scope T e localCont current returnTy external
   /-- Frozen letpath, consuming exactly the extracted entry and renaming its path. -/
   | letpath {ret returnL returnTy external current localCont scope T rest x p slot next} (fresh : x ∉ scope) (bound : PathBound scope p)
       (take : Extract p slot T rest)
@@ -444,12 +515,17 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
         (.var src, .whole (.uninit payload.width)) :: rest) next localCont current returnTy external) :
       Body ret returnL scope T (.letIn .anon (sumMemcpyExpr (tag : Int) (payload.width : Int)
         (.var dst) (.var src)) next) localCont current returnTy external
-  /-- Frozen memcpy using read_own_move and write_own on whole boxes. -/
-  | move {ret returnL returnTy external current localCont scope T rest dst src ty next}
-      (dstBound : dst ∈ scope) (srcBound : src ∈ scope)
-      (take : T.Perm ((.var dst, .whole (.uninit ty.width)) :: (.var src, .whole ty) :: rest))
-      (tail : Body ret returnL scope ((.var dst, .whole ty) :: (.var src, .whole (.uninit ty.width)) :: rest) next localCont current returnTy external) :
-      Body ret returnL scope T (.letIn .anon (memcpyExpr (.var dst) (.lit (.int ty.width)) (.var src)) next) localCont current returnTy external
+  /-- Frozen block copy with ordered destination/source extraction and
+  syntactically certified Read and Write transitions. -/
+  | memcpy {ret returnL returnTy external current localCont scope T rest dst src
+      dstIn dstOut srcIn srcOut ty next}
+      (dstBound : PathBound scope dst) (srcBound : PathBound scope src)
+      (write : WriteAccess current external dstIn ty dstOut) (read : ReadAccess current external srcIn ty srcOut)
+      (take : ExtractInputs T [(dst, dstIn), (src, srcIn)] rest)
+      (tail : Body ret returnL scope ((dst, dstOut) :: (src, srcOut) :: rest)
+        next localCont current returnTy external) :
+      Body ret returnL scope T (.letIn .anon (memcpyExpr dst (.lit (.int ty.width)) src) next)
+        localCont current returnTy external
   /-- Frozen owned case. The same index selects the layout, expression, and
   choice of branch context. Branches may choose either context independently. -/
   | caseOwn {ret returnL returnTy external current localCont scope T rest p owner variants} (arms : List (Expr × CaseMode))
@@ -474,6 +550,24 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       (take : Extract p (.unique long ty) T rest)
       (tail : Body ret returnL scope ((p, .unique short ty) :: (p, .blockedUnique short long ty) :: rest)
         e localCont current returnTy external) : Body ret returnL scope T e localCont current returnTy external
+  /-- Frozen `tctx_share` at the same path and lifetime. Consume the unique
+  view while retaining the entire frame, including any blocked owner. -/
+  | shareUnique {ret returnL returnTy external current localCont scope T rest p ty κ e}
+      (bound : PathBound scope p) (live : CallLifetime current κ external)
+      (take : Extract p (.unique κ ty) T rest)
+      (tail : Body ret returnL scope ((p, .shared κ ty) :: rest) e localCont current returnTy external) :
+      Body ret returnL scope T e localCont current returnTy external
+  /-- Frozen letpath with Copy extraction of a shared reference. -/
+  | aliasShared {ret returnL returnTy external current localCont scope T p x ty κ next}
+      (fresh : x ∉ scope) (bound : PathBound scope p) (known : (p, .shared κ ty) ∈ T)
+      (tail : Body ret returnL (x :: scope) ((.var x, .shared κ ty) :: T) next
+        localCont current returnTy external) :
+      Body ret returnL scope T (.letIn (.named x) p next) localCont current returnTy external
+  /-- Discard a shared reference entry while retaining blocked owners. -/
+  | releaseShared {ret returnL returnTy external current localCont scope T rest p κ ty e}
+      (take : Extract p (.shared κ ty) T rest)
+      (tail : Body ret returnL scope rest e localCont current returnTy external) :
+      Body ret returnL scope T e localCont current returnTy external
   /-- Whole-borrow arm of frozen unique case, using a syntactic liveness witness. -/
   | caseUnique {ret returnL returnTy external current localCont scope T rest p κ variants} (arms : List Expr)
       (bound : PathBound scope p) (live : CallLifetime current κ external)
@@ -551,26 +645,21 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       (take : ExtractInputs T (argumentContext args slots)) :
       Body ret returnL scope T (.app (.var label) (args.toList.map Expr.var)) localCont current returnTy external
 
-  /-- Move a one-cell value into an uninitialized argument box. -/
-  | packValue {ret returnL returnTy external current localCont scope T rest dst src slot contents next}
-      (value : Boxable slot contents) (dstBound : dst ∈ scope) (srcBound : src ∈ scope)
-      (take : T.Perm ((.var dst, .whole (.uninit 1)) :: (.var src, slot) :: rest))
-      (tail : Body ret returnL scope ((.var dst, .whole contents) :: rest)
+  /-- Frozen single-cell assignment consumes the value and applies Write. -/
+  | assign {ret returnL returnTy external current localCont scope T rest dst src dstIn dstOut slot ty next}
+      (value : Boxable slot ty) (dstBound : PathBound scope dst) (srcBound : PathBound scope src)
+      (write : WriteAccess current external dstIn ty dstOut)
+      (take : ExtractInputs T [(dst, dstIn), (src, slot)] rest)
+      (tail : Body ret returnL scope ((dst, dstOut) :: rest) next localCont current returnTy external) :
+      Body ret returnL scope T (.letIn .anon (.write .na1 dst src) next) localCont current returnTy external
+  /-- Frozen single-cell dereference binds the extracted value and returns
+  the source at the exact Read transition's output slot. -/
+  | deref {ret returnL returnTy external current localCont scope T rest p x slot ty srcIn srcOut next}
+      (value : Boxable slot ty) (fresh : x ∉ scope) (bound : PathBound scope p)
+      (read : ReadAccess current external srcIn ty srcOut) (take : Extract p srcIn T rest)
+      (tail : Body ret returnL (x :: scope) ((.var x, slot) :: (p, srcOut) :: rest)
         next localCont current returnTy external) :
-      Body ret returnL scope T (.letIn .anon (.write .na1 (.var dst) (.var src)) next)
-        localCont current returnTy external
-
-  /-- Move a value out of its argument box. The now-uninitialized
-  allocation retains its freeability. -/
-  | unpackValue {ret returnL returnTy external current localCont scope T rest p x slot contents next}
-      (value : Boxable slot contents) (fresh : x ∉ scope) (bound : p ∈ scope)
-      (take : Extract (.var p) (.whole contents) T rest)
-      (tail : Body ret returnL (x :: scope)
-        ((.var x, slot) :: (.var p, .whole (.uninit 1)) :: rest)
-        next localCont current returnTy external) :
-      Body ret returnL scope T (.letIn (.named x) (.read .na1 (.var p)) next)
-        localCont current returnTy external
-
+      Body ret returnL scope T (.letIn (.named x) (.read .na1 p) next) localCont current returnTy external
   /-- Return the exact declared box, including its borrow lifetime if present. -/
   | returnBox {ret returnL returnTy external localCont scope T p}
       (retBound : ret ∈ scope) (bound : p ∈ scope)
@@ -689,6 +778,63 @@ theorem Body.forkFunction {ret returnL returnTy external current localCont n sco
     exact worker
   · exact tail
 
+/-- Shortening followed by sharing at the requested lifetime. The original
+unique view stays blocked until the shorter lifetime ends. -/
+theorem Body.shareReborrowed {ret returnL returnTy external current localCont scope T rest p ty short long e}
+    (bound : PathBound scope p) (incl : LifetimeInclusion current external short long)
+    (live : CallLifetime current short external) (take : Extract p (.unique long ty) T rest)
+    (tail : Body ret returnL scope ((p, .shared short ty) :: (p, .blockedUnique short long ty) :: rest)
+      e localCont current returnTy external) :
+    Body ret returnL scope T e localCont current returnTy external :=
+  .reborrowUnique bound incl take (.shareUnique bound live (.perm (.refl _)) tail)
+
+theorem Body.move {ret returnL returnTy external current localCont scope T rest dst src ty next}
+    (dstBound : dst ∈ scope) (srcBound : src ∈ scope)
+    (take : T.Perm ((.var dst, .whole (.uninit ty.width)) :: (.var src, .whole ty) :: rest))
+    (tail : Body ret returnL scope ((.var dst, .whole ty) :: (.var src, .whole (.uninit ty.width)) :: rest)
+      next localCont current returnTy external) :
+    Body ret returnL scope T (.letIn .anon (memcpyExpr (.var dst) (.lit (.int ty.width)) (.var src)) next)
+      localCont current returnTy external :=
+  .memcpy (.var dstBound) (.var srcBound) (.whole (.uninit ty.width) ty rfl) (.moveWhole ty)
+    (.cons (.perm take) (.cons (.perm (.refl _)) .nil)) tail
+
+theorem Body.copyShared {ret returnL returnTy external current localCont scope T rest dst src κ ty next}
+    (dstBound : PathBound scope dst) (srcBound : PathBound scope src)
+    (live : CallLifetime current κ external)
+    (take : ExtractInputs T [(dst, .whole (.uninit ty.width)), (src, .shared κ ty)] rest)
+    (tail : Body ret returnL scope ((dst, .whole (.initialized ty)) :: (src, .shared κ ty) :: rest)
+      next localCont current returnTy external) :
+    Body ret returnL scope T (.letIn .anon (memcpyExpr dst (.lit (.int ty.width)) src) next)
+      localCont current returnTy external :=
+  .memcpy dstBound srcBound (.whole (.uninit ty.width) (.initialized ty) rfl) (.copyShared κ ty live) take tail
+
+theorem Boxable.width_eq {slot : Slot} {ty : Contents} (value : Boxable slot ty) : ty.width = 1 := by
+  cases value with
+  | layout _ width => exact width
+  | unique | callback => rfl
+
+theorem Boxable.hasty {slot : Slot} {ty : Contents} (value : Boxable slot ty) : slot.isHasty := by
+  cases value <;> rfl
+
+theorem Body.packValue {ret returnL returnTy external current localCont scope T rest dst src slot contents next}
+    (value : Boxable slot contents) (dstBound : dst ∈ scope) (srcBound : src ∈ scope)
+    (take : T.Perm ((.var dst, .whole (.uninit 1)) :: (.var src, slot) :: rest))
+    (tail : Body ret returnL scope ((.var dst, .whole contents) :: rest)
+      next localCont current returnTy external) :
+    Body ret returnL scope T (.letIn .anon (.write .na1 (.var dst) (.var src)) next)
+      localCont current returnTy external :=
+  .assign value (.var dstBound) (.var srcBound) (.whole (.uninit 1) contents value.width_eq.symm)
+    (.cons (.perm take) (.cons (.perm (.refl _) value.hasty) .nil)) tail
+
+theorem Body.unpackValue {ret returnL returnTy external current localCont scope T rest p x slot contents next}
+    (value : Boxable slot contents) (fresh : x ∉ scope) (bound : p ∈ scope)
+    (take : Extract (.var p) (.whole contents) T rest)
+    (tail : Body ret returnL (x :: scope) ((.var x, slot) :: (.var p, .whole (.uninit 1)) :: rest)
+      next localCont current returnTy external) :
+    Body ret returnL scope T (.letIn (.named x) (.read .na1 (.var p)) next) localCont current returnTy external := by
+  apply Body.deref value fresh (.var bound) (.moveWhole contents) take
+  simpa only [value.width_eq] using tail
+
 theorem Body.packUnique {ret returnL returnTy external current localCont scope T rest dst src κ ty next}
     (dstBound : dst ∈ scope) (srcBound : src ∈ scope)
     (take : T.Perm ((.var dst, .whole (.uninit 1)) :: (.var src, .unique κ ty) :: rest))
@@ -745,6 +891,8 @@ variable {GF : BundledGFunctors} [TypeG GF]
 mutual
   noncomputable def Layout.interp : Layout → PackedType GF
     | .unit => packedUnit
+    | .integer => intPacked
+    | .boolean => boolPacked
     | .sum variants => packedSum (interpVariants variants)
     | .product fields => packedProduct (interpVariants fields)
 
@@ -787,7 +935,9 @@ noncomputable def Contents.own : Contents → Ownership GF
 noncomputable def Slot.own : Slot → Ownership GF
   | .whole ty => boxOwnership ty.width ty.own
   | .slice n ty => Borrow.ownPtrOwnership n ty.width ty.own
+  | .value ty => ty.interp.own
   | .unique κ ty | .blockedUnique _ κ ty => uniqOwnership κ ty.interp.own
+  | .shared κ ty => (sharedRef κ ty.interp).own
   | .blockedBox _ ty => boxOwnership ty.width ty.interp.own
   | .function scheme => functionOwnership scheme.interp
 

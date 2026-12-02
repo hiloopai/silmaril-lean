@@ -35,7 +35,7 @@ private theorem park_hidden_replace {loops : Layout} {p : Pool} {j : Nat} {loop 
     simp [hide, found]
   · rw [Concurrent.Pool.replace, List.getElem?_set_ne (Ne.symm selected)]
 
-private theorem hidden_step {loops : Layout} {program : OpenCall.Program} {p q : Pool}
+theorem hidden_step {loops : Layout} {program : OpenCall.Program} {p q : Pool}
     {j : Nat} {loop : Site} (found : loops.at j = some loop) (edge : Step program p (j + 1) [] q) :
     (park loops q).threads = (park loops p).threads := by
   cases empty_step_iff.mp edge with

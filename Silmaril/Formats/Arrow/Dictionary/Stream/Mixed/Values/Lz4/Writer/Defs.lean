@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Defs
-public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Writer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Writer.Defs
 public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Defs
 
 /-! Write bounded typed Arrow V5 streams with BUFFER/LZ4_FRAME. The full
@@ -14,8 +14,8 @@ namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer
 open Arrow.Writer (ColumnValues)
 open MetadataWriter.Wire (lz4BatchBytes lz4BatchPayload lz4BatchSize)
 open File.Writer.Internal (assembleStream checkMetadataSize dictionaryMetadataWith frame)
-open Many.Writer.Internal (Budget orderBases schemaFeatureExtra schemaFrameWithFeature)
-open Signed.Writer.Internal (PhysicalColumn RecordPlan prepareRecordList)
+open Many.Writer.Internal (Budget orderBases)
+open Signed.Writer.Internal (RecordPlan)
 open Values.Writer (observeBase)
 
 /-- Choose literal sentinels for nonempty buffers or compress uniform runs
@@ -43,7 +43,7 @@ namespace Internal
 
 open BodyCompression.Lz4Frame.Writer.Internal (blockDescriptor wireSize)
 
-def padded (size : Nat) : Nat := size + Arrow.Writer.padding size
+abbrev padded := Compressed.Writer.padded
 
 def selectBuffer (policy : Policy) (bytes : KBytes) : BodyCompression.Lz4Frame.Writer.Input :=
   if bytes.len = 0 then .empty
@@ -59,43 +59,26 @@ def selectBuffer (policy : Policy) (bytes : KBytes) : BodyCompression.Lz4Frame.W
         | [] => .literal bytes
         | first :: rest => if rest.all (· == first) then .run first count else .literal bytes
 
-inductive FramePlan where
-  | base (id : Int) (values : ColumnValues)
-  | record (plan : RecordPlan)
-
-def FramePlan.layout : FramePlan → Nat × List FieldNode × List Nat
-  | .base _ values => (values.length, [⟨values.length, values.nullCount⟩], values.bufferSizes)
-  | .record plan => (plan.rows, plan.columns.map PhysicalColumn.node, plan.columns.flatMap PhysicalColumn.bufferSizes)
-
-def FramePlan.buffers : FramePlan → List KBytes
-  | .base _ values => values.emit
-  | .record plan => plan.columns.flatMap PhysicalColumn.emit
+abbrev FramePlan := Compressed.Writer.FramePlan
+@[match_pattern] abbrev FramePlan.base := Compressed.Writer.FramePlan.base
+@[match_pattern] abbrev FramePlan.record := Compressed.Writer.FramePlan.record
+abbrev FramePlan.layout (plan : FramePlan) := Compressed.Writer.FramePlan.layout plan
+abbrev FramePlan.buffers (plan : FramePlan) := Compressed.Writer.FramePlan.buffers plan
+abbrev FramePlan.kind (plan : FramePlan) := Compressed.Writer.FramePlan.kind plan
 
 def FramePlan.metadataSize (plan : FramePlan) (nodes buffers : Nat) : Nat :=
   lz4BatchSize nodes buffers + match plan with | .base .. => 40 | .record .. => 0
-
-def FramePlan.kind : FramePlan → BatchKind
-  | .base id _ => .dictionary id false
-  | .record _ => .record
 
 def FramePlan.metadata (plan : FramePlan) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
   match plan with
   | .base id _ => dictionaryMetadataWith id false (lz4BatchPayload batch) bodyLength
   | .record _ => lz4BatchBytes batch bodyLength
 
-/-- The shape pass prices logical, padded frames. Each nonempty logical
-buffer has at most seven padding bytes, covered by the corresponding
-physical prefix. The second pass charges exact compressed wire costs. -/
 def logicalLimits (limits : Limits) : Values.Limits :=
-  { limits.typed with
-    stream.wireBytes := limits.typed.stream.wireBytes + limits.body.expandedBytes
-    stream.ipc.bodyBytes := limits.body.expandedBytes + 7 * limits.body.buffers }
+  Compressed.Writer.logicalLimits limits.typed limits.body.expandedBytes limits.body.buffers
 
-def schemaSize (fields : List MixedValueField) : Nat :=
-  48 + Values.Writer.Internal.schemaPayloadSize fields + schemaFeatureExtra
-
-def schemaFrame (fields : List MixedValueField) : KBytes :=
-  schemaFrameWithFeature 2 (fields.map Values.Writer.Internal.fragment)
+abbrev schemaSize := Compressed.Writer.schemaSize
+abbrev schemaFrame := Compressed.Writer.schemaFrame
 
 structure Remaining where
   wire : Nat
@@ -173,9 +156,7 @@ def Readback (limits : Limits) (input : Values.Writer.Input) (wire : KBytes) : P
 def emitChecked (limits : Limits) (policy : Policy) (input : Values.Writer.Input) :
     Except Error {wire : KBytes // Readback limits input wire} := do
   let logical := logicalLimits limits
-  let (initial, _) ← (Values.Writer.Internal.prepareBases logical input).mapError .typed
-  let (plans, budget) ← (prepareRecordList logical (input.fields.map physical) input.records
-    input.bases.length initial).mapError (.typed ∘ .shape)
+  let (plans, budget) ← (Compressed.Writer.prepareRecords logical input).mapError .typed
   match ordered : orderBases input.baseOrder input.bases with
   | none => throw (.typed (.shape (.shape .baseOrder)))
   | some bases =>

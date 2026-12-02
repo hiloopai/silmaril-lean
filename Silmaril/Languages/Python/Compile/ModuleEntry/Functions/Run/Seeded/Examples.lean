@@ -396,4 +396,27 @@ private def iteratorContextEvidence : Bool := Id.run do
 
 #guard iteratorContextEvidence
 
+private def dictionaryCallbackEvidence (wrongArity : Bool) : Bool := Id.run do
+  let operands := [.name "TypeError", .attribute (.name "d") "clear"] ++
+    (if wrongArity then [.none_] else [])
+  let source : Source.Module := ⟨[
+    .assign "d" (.dictionary [(some (.integer 1), .integer 2)]),
+    .expression (.call (.name "require") operands)]⟩
+  let .ok compiled := Run.compile source | return false
+  let space : Namespace := ⟨[], [("TypeError", .exceptionClass .typeError),
+    ("require", .helper (.assertRaises (.text "did not raise exception")))]⟩
+  let reached := run space compiled
+  let entries := [(.scalar (.int 1), .scalar (.int 2))]
+  let arity := Core.Closure.Class.typeError "dict.clear() takes no arguments (1 given)"
+  if wrongArity then
+    return reached.completion.isOk && reached.heap.dictionaryEntries? ⟨0⟩ == some entries &&
+      reached.calls.map (fun call => (call.observation.result, call.observation.caught)) ==
+        [(.ok .none, some (.runtime arity))]
+  else
+    return reached.completion == .error (.raised (.assertionError (.text "did not raise exception"))) &&
+      reached.heap.dictionaryEntries? ⟨0⟩ == some []
+
+#guard dictionaryCallbackEvidence true
+#guard dictionaryCallbackEvidence false
+
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

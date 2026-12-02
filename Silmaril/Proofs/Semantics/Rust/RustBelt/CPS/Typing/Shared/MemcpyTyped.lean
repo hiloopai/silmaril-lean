@@ -65,6 +65,40 @@ private theorem later_size_and_own {size : Nat} (own : Ownership GF)
     (▷ own tid vs) ⊢ (▷ ⌜vs.length = size⌝) ∗ (▷ own tid vs) :=
   (and_intro (later_mono (sized tid vs)) .rfl).trans persistent_and_sep_mp
 
+theorem read_own_copy (E : ExternalCtx) (L : LocalCtx) (n size : Nat)
+    (own : Ownership GF) (copy : OwnershipCopy own) :
+    ⊢ typedRead E L (Borrow.ownPtrOwnership n size own) own (Borrow.ownPtrOwnership n size own) := by
+  iunfold typedRead
+  iintro !> %v %tid %F %qL _ _ _ Hpool HL Hptr
+  cases v
+  case' lit lit => cases lit
+  case lit.loc l =>
+    iunfold Borrow.ownPtrOwnership at Hptr
+    icases Hptr with ⟨Hcontents, Hfree⟩
+    iunfold ownedCells at Hcontents
+    icases Hcontents with ⟨%vs, Hcells, Hown⟩
+    letI : Persistent (own tid vs) := copy tid vs
+    ihave #Hcopy := Hown
+    imod Hcells with Hcells
+    imodintro
+    iexists l, vs, 1
+    iframe Hcells Hcopy
+    isplitl []
+    · ipureintro
+      rfl
+    iintro Hcells
+    imodintro
+    iframe Hpool HL
+    isimp only [Borrow.ownPtrOwnership]
+    iframe Hfree
+    inext
+    iunfold ownedCells
+    iexists vs
+    iframe Hcells Hcopy
+  all_goals
+    iunfold Borrow.ownPtrOwnership at Hptr
+    icases Hptr with ⟨⟩
+
 theorem read_own_move (E : ExternalCtx) (L : LocalCtx) (n size : Nat)
     (own : Ownership GF) (sized : OwnershipHasSize own size) :
     ⊢ typedRead E L (Borrow.ownPtrOwnership n size own) own

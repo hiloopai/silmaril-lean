@@ -131,7 +131,7 @@ theorem close_caller {m : Model} {borrow : Reborrow} {reads : Sparse.Place → P
   · intro i apart
     exact ⟨List.getElem?_set_ne apart.symm, List.getElem?_set_ne apart.symm⟩
 
-private theorem local_replay {program : OpenCall.Program} {p : Pool} {n : Nat}
+theorem local_replay {program : OpenCall.Program} {p : Pool} {n : Nat}
     {first last : Thread} {before after : Sparse.State}
     (run : Concurrent.LocalSteps (Entry.Scheduled.Step program) n first before last after)
     (atSlot : p.threads[0]? = some first) (state : p.state = before) :

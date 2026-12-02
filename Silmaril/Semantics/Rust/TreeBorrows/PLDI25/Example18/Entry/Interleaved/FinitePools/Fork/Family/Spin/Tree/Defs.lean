@@ -320,6 +320,17 @@ structure CallerFrames (m : Model) (phase : Slot → Slot → Prop) (admit : Spa
   caller : Caller.At phase t s
   sites : AdmittedSites admit fs
 
+/-- The concrete heap effect and index update of a non-caller tree
+selection. A prefix or ordinary store stays inside the selected ordinary
+footprint. A birth splits that footprint and leaves both heaps unchanged. -/
+inductive PeerChange (m : Model) (j : Nat) (fs : List Footprint) (plans : Plans)
+    (t s : Sparse.State) : List Footprint → Plans → Sparse.State → Sparse.State → Prop where
+  | ordinary {fp t' s'} : fs[j]? = some fp → PeerEffect m.scalarRel fp t s t' s' →
+      PeerChange m j fs plans t s fs plans t' s'
+  | birth {plan : Plan} : plans[j]? = some (some plan) → Split fs j plan.shallow.parent plan.shallow.child →
+      PeerChange m j fs plans t s
+        (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t s
+
 /-- The caller clauses operate on the input pools of the finite tree proof. -/
 structure OperationsFor (m : Model) (site : Option Site) (framedRel : List Footprint → Pool → Pool → Prop) : Prop where
   transport : FrameTransport m framedRel

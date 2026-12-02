@@ -67,7 +67,7 @@ private theorem denote_scalarOp (program : Program) (available : List Declaratio
   rw [denoteExprWith]
   rw [List.mapM_subtype (g := denoteExprWith program available bodyMeaning) (fun _ _ => rfl), List.unattach_attach]
 
-private theorem denote_dict (program : Program) (available : List DeclarationId)
+theorem denote_dict (program : Program) (available : List DeclarationId)
     (bodyMeaning : ClosureMeaning available) (state : State) (entries : List (Lowering.Expr × Lowering.Expr)) :
     let meaning := denoteExprWith program available bodyMeaning
     denoteExprWith program available bodyMeaning (.dict entries) state =

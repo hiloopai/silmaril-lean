@@ -50,6 +50,7 @@ private structure Node where
 private structure State where
   serial : Nat := 0
   nodes : Array Node := #[]
+  layoutTokens : Std.HashMap (Expr × String) (Option Expr) := {}
 
 private abbrev EmitM := ReaderT Context (StateRefT State MetaM)
 
@@ -133,14 +134,49 @@ private def rawText (span : Span) : EmitM (String × Expr × Expr) := do
     | .error msg => throwError msg
   let raw := mkStrLit text
   let packed := KBytes.Elab.encodeRange ctx.input span.start span.stop
-  return (text, raw, refl (optionOf tyNat) (someOf tyNat (lit packed)))
+  return (text, raw, lit packed)
+
+private def packedRefl (packed : Expr) := refl (optionOf tyNat) (someOf tyNat packed)
+
+-- Share source-independent facts starting at the second occurrence. Cap the
+-- table for documents that use many different whitespace spellings.
+private def layoutToken (kind : Expr) (text : String) (raw width packed : Expr) : EmitM (Option Expr) := do
+  let key := (kind, text)
+  let tokens := (← get).layoutTokens
+  match tokens[key]? with
+  | some (some proof) => return some proof
+  | some none =>
+    let mode := modeExpr (← read).mode
+    let args := #[mode, kind, raw, width, packed]
+    let proof ← shareProof (mkAppN (mkConst ``AtLayout.TokenChecks) args)
+      (mkAppN (mkConst ``AtLayout.TokenChecks.mk)
+        (args ++ #[refl tyNat width, refl tyNat packed, refl tyBool truth]))
+    modify fun s => { s with layoutTokens := s.layoutTokens.insert key (some proof) }
+    return some proof
+  | none =>
+    if tokens.size < 256 then
+      modify fun s => { s with layoutTokens := s.layoutTokens.insert key none }
+    return none
 
 private def layout (kind : Expr) (span : Span) : EmitM Expr := do
   let ctx ← read
-  let (text, raw, bytes) ← rawText span
+  let (text, raw, packed) ← rawText span
   let judgment := mkApp5 (mkConst ``AtLayout) ctx.source (modeExpr ctx.mode) kind (lit span.start) (lit span.stop)
-  let witness := mkAppN (mkConst ``AtLayout.checked) #[ctx.source, modeExpr ctx.mode, kind, lit span.start, raw, bytes, refl tyBool truth]
-  try shareProof judgment witness catch ex =>
+  try
+    let mode := modeExpr ctx.mode
+    let start := lit span.start
+    let width := lit (span.stop - span.start)
+    let bytes := packedRefl packed
+    let witness ←
+      match ← layoutToken kind text raw width packed with
+      | some token =>
+        pure <| mkAppN (mkConst ``AtLayout.ofTokenChecks)
+          #[ctx.source, mode, kind, raw, start, width, packed, token, bytes]
+      | none =>
+        pure <| mkAppN (mkConst ``AtLayout.checked)
+          #[ctx.source, mode, kind, start, raw, bytes, refl tyBool truth]
+    shareProof judgment witness
+  catch ex =>
     throwError "layout at bytes {span.start}–{span.stop} ({repr text}): {ex.toMessageData}"
 
 private def parsedType (ctx : Context) (span : Span) (value : Expr) :=
@@ -168,12 +204,13 @@ private def scalarExpr (raw : Expr) : Value → MetaM Expr
 
 private def emitScalar (span : Span) : EmitM Nat := do
   let ctx ← read
-  let (text, raw, bytes) ← rawText span
+  let (text, raw, packed) ← rawText span
   let some scalar := scalarToken? text | throwError "unsupported JSON scalar at byte {span.start}"
   let literal ← scalarExpr raw scalar
   let value ← shareDef tyValue literal
   let accepted := refl (optionOf tyValue) (someOf tyValue value)
-  let witness := mkAppN (mkConst ``Parsed.scalar) #[ctx.source, modeExpr ctx.mode, lit span.start, value, raw, bytes, accepted]
+  let witness := mkAppN (mkConst ``Parsed.scalar)
+    #[ctx.source, modeExpr ctx.mode, lit span.start, value, raw, packedRefl packed, accepted]
   let proof ← shareProof (parsedType ctx span value) witness
   push ⟨span, value, proof, .scalar literal⟩
 
@@ -210,7 +247,7 @@ private def membersEmpty (offset : Nat) : EmitM Part := do
 
 private def membersSingle (span : Span) (value : Node) : EmitM (String × Part) := do
   let ctx ← read
-  let (text, raw, bytes) ← rawText span
+  let (text, raw, packed) ← rawText span
   let some key := keyToken? text | throwError "unsupported JSON key at byte {span.start}"
   let keyExpr := mkStrLit key
   let accepted := refl (optionOf tyString) (someOf tyString keyExpr)
@@ -219,7 +256,7 @@ private def membersSingle (span : Span) (value : Node) : EmitM (String × Part) 
   let part := { span := ⟨span.start, value.span.stop⟩, size := 1, seq := ← ofArray tyMembers [item], proof := truth }
   let witness := mkAppN (mkConst ``Members.single) #[ctx.source, modeExpr ctx.mode,
     lit span.start, lit value.span.start, lit value.span.stop, keyExpr, value.value, raw,
-    bytes, accepted, colon, value.proof]
+    packedRefl packed, accepted, colon, value.proof]
   return (key, { part with proof := ← shareProof (membersType ctx part) witness })
 
 private def joinParts (left right : Part) (sep : Expr) (members : Bool) : EmitM Part := do
@@ -495,7 +532,8 @@ private def publishDocument (plan : Input) (requests : Array Request) : EmitM (A
 named equations for the requested paths. Internal byte and index nodes are private. -/
 def emitImport (root : Name) (input : ByteArray) (mode : Mode) (requests : Array Request) :
     MetaM (Array PublishedPath) := do
-  let plan ← match scan input mode with
+  let opts ← getOptions
+  let plan ← match profileit "DASL scan and plan" opts (fun _ => scan input mode) with
     | .ok plan => pure plan
     | .error msg => throwError msg
   let ctx := { root, input, source := mkConst (root ++ `source), mode }
@@ -503,6 +541,7 @@ def emitImport (root : Name) (input : ByteArray) (mode : Mode) (requests : Array
   -- The elaborator performs many bounded checks in one command. Scale its
   -- aggregate budget without changing the options used for kernel declarations.
   withTheReader Core.Context (fun core =>
-    { core with maxHeartbeats := core.maxHeartbeats * (1 + input.size / 4096) }) (action.run' {})
+    { core with maxHeartbeats := core.maxHeartbeats * (1 + input.size / 4096) }) do
+    profileitM Exception "DASL emission" opts (action.run' {})
 
 end Silmaril.Formats.Dasl.Json.Elab

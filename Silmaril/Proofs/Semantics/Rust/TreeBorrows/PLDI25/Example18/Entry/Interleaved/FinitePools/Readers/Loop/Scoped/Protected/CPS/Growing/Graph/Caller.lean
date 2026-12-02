@@ -33,6 +33,15 @@ open Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.G
 open PhaseScheduler (Model Slot)
 open PhaseScheduler.Peer (Separate)
 
+private theorem template_code {names : Helpers} {e : Source.Expr} {m : Model} {plan : List ScopeSite}
+    (template : Template names e) : Code m plan (· ∈ names) true e := by
+  induction template with
+  | value | place | var => trivial
+  | invoke member => exact ⟨rfl, .inr (.inr (.inr ⟨_, member, rfl, _, rfl⟩))⟩
+  | copy _ ih => exact ih
+  | write _ _ lhs rhs | letE _ _ lhs rhs => exact ⟨lhs, rhs⟩
+  | caseE _ _ _ arg zero one => exact ⟨arg, zero, one⟩
+
 private theorem source_code {names : Helpers} {reads writes : Sparse.Place → Prop}
     {rel : OpenCall.ScalarRel} {a b : Source.Expr} {m : Model} {plan : List ScopeSite}
     (body : Body names reads writes rel a b) : Code m plan (· ∈ names) true b := by
@@ -41,7 +50,10 @@ private theorem source_code {names : Helpers} {reads writes : Sparse.Place → P
   | invoke member _ =>
     exact ⟨rfl, .inr (.inr (.inr ⟨_, member, rfl, _, rfl⟩))⟩
   | bind _ ih => exact ⟨ih, trivial⟩
+  | letResult _ _ source _ ih _ => exact ⟨ih, template_code source⟩
   | sequence _ _ ih next => exact ⟨ih, next⟩
+  | store _ _ _ ih => exact ⟨⟨trivial, trivial⟩, ih⟩
+  | stored _ ih => exact ⟨trivial, ih⟩
   | loadCase _ _ _ _ zero one | loadedCase _ _ _ _ zero one => exact ⟨trivial, zero, one⟩
 
 theorem phase_replay_no_fork {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop}

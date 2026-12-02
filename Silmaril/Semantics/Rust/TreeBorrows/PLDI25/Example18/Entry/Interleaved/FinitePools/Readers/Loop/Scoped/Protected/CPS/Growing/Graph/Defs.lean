@@ -22,6 +22,20 @@ source's arm to the related target scalar. -/
 abbrev GuardAgreement (rel : ScalarRel) : Prop :=
   ∀ {target source choice}, rel target source → Guard source choice → Guard target choice
 
+/-- Open continuation syntax for scalar substitution. Named binders may
+shadow one another. Helper calls in an open template have literal scalar
+arguments, so replay can check dispatch independently of substituted data. -/
+inductive Template (helpers : Helpers) : Source.Expr → Prop where
+  | value (values) : Template helpers (.val values)
+  | place (p) : Template helpers (.place p)
+  | var (name) : Template helpers (.var name)
+  | copy {e} : Template helpers e → Template helpers (.copy e)
+  | write {lhs rhs} : Template helpers lhs → Template helpers rhs → Template helpers (.write lhs rhs)
+  | letE {binder lhs rhs} : Template helpers lhs → Template helpers rhs → Template helpers (.letE binder lhs rhs)
+  | invoke {name v} : name ∈ helpers → Template helpers (callExpr name (.val [v]))
+  | caseE {arg zero one} : Template helpers arg → Template helpers zero → Template helpers one →
+      Template helpers (.caseE arg [zero, one])
+
 /-- Finite related syntax at the current evaluation point. The invocation
 rule checks a concrete table name and paired scalar arguments. Expanding
 that call consumes a physical selection on each side. -/
@@ -32,15 +46,30 @@ inductive Body (helpers : Helpers) (reads writes : Sparse.Place → Prop) (rel :
       Body helpers reads writes rel (callExpr name (.val [v])) (callExpr name (.val [w]))
   | bind {t s} : Body helpers reads writes rel t s →
       Body helpers reads writes rel (nestedBind t) (nestedBind s)
+  | letResult {name t s kT kS} :
+      Body helpers reads writes rel t s → Template helpers kT → Template helpers kS →
+      (∀ {v w}, rel v w → Body helpers reads writes rel
+        (kT.bindResult (some name) (.val [v])) (kS.bindResult (some name) (.val [w]))) →
+      Body helpers reads writes rel (.letE (some name) t kT) (.letE (some name) s kS)
   | sequence {t s kT kS} : Body helpers reads writes rel t s → Body helpers reads writes rel kT kS →
       Body helpers reads writes rel (seq t kT) (seq s kS)
 
+  | store {p v w t s} : writes p → rel v w → Body helpers reads writes rel t s →
+      Body helpers reads writes rel (seq (Callee.store p v) t) (seq (Callee.store p w) s)
+  | stored {t s} : Body helpers reads writes rel t s →
+      Body helpers reads writes rel (seq (.val [.poison]) t) (seq (.val [.poison]) s)
   | loadCase {p t0 t1 s0 s1} : reads p → GuardAgreement rel →
       Body helpers reads writes rel t0 s0 → Body helpers reads writes rel t1 s1 →
       Body helpers reads writes rel (.caseE (.copy (.place p)) [t0, t1]) (.caseE (.copy (.place p)) [s0, s1])
   | loadedCase {v w t0 t1 s0 s1} : rel v w → GuardAgreement rel →
       Body helpers reads writes rel t0 s0 → Body helpers reads writes rel t1 s1 →
       Body helpers reads writes rel (.caseE (.val [v]) [t0, t1]) (.caseE (.val [w]) [s0, s1])
+
+/-- A continuation that writes the captured scalar to every selected
+place and returns it. The list can be empty or revisit a byte. -/
+@[expose] def capturedStores (name : String) : List Sparse.Place → Source.Expr
+  | [] => .var name
+  | p :: rest => seq (.write (.place p) (.var name)) (capturedStores name rest)
 
 /-- Each body has a finite syntax certificate. Calls inside a body are
 leaves of that certificate, so installed helpers may call each other. -/

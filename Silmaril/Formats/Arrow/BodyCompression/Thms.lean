@@ -38,6 +38,13 @@ theorem BuffersWire.buffer_at {limits : Limits} {body : KBytes} {wires : List Bu
       (body.slice wire.offset wire.length).toList = (body.toList.drop wire.offset).take wire.length :=
   Proofs.Formats.Arrow.BodyCompression.buffers_buffer_at checked selected
 
+/-- A body accepted by the standalone expander retains the physical
+descriptor vector and exact logical buffer interpretation. -/
+theorem readBuffers_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}
+    {buffers : List ExpandedBuffer} (success : readBuffers limits declared body wires = .ok buffers) :
+    BuffersWire limits body wires buffers :=
+  Proofs.Formats.Arrow.BodyCompression.readBuffers_sound success
+
 /-- The stream reader can share checked preflight and materialization with the
 standalone reader after framing the record and opening the same schema. -/
 theorem Internal.decodePrepared_sound {limits : Limits} {fields : List Field}

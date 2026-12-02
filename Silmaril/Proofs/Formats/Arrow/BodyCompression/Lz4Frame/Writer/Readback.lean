@@ -70,31 +70,6 @@ theorem packed {limits : Limits} {inputs : List Input} {body : Body}
   rw [(Arrow.BodyCompression.Internal.pack_sound _).2]
   exact Arrow.Writer.packBuffers_exact _ sources
 
-private theorem packed_at {bytes : List UInt8} {start : Nat} {pieces : List KBytes}
-    {descriptors : List Buffer} (packed : Arrow.Writer.PackedWire bytes start pieces descriptors)
-    {ordinal : Nat} {piece : KBytes} (selected : pieces[ordinal]? = some piece) :
-    ∃ descriptor, descriptors[ordinal]? = some descriptor ∧ descriptor.length = piece.len ∧
-      (bytes.drop descriptor.offset).take descriptor.length = piece.toList := by
-  induction ordinal generalizing start pieces descriptors with
-  | zero =>
-    cases pieces with
-    | nil => simp at selected
-    | cons first rest =>
-      cases descriptors with
-      | nil => contradiction
-      | cons descriptor tail =>
-        have equal : first = piece := Option.some.inj selected
-        subst first
-        obtain ⟨rfl, exact, _⟩ := packed
-        exact ⟨_, rfl, rfl, exact⟩
-  | succ ordinal ih =>
-    cases pieces with
-    | nil => simp at selected
-    | cons first rest =>
-      cases descriptors with
-      | nil => contradiction
-      | cons descriptor tail => exact ih packed.2.2 selected
-
 theorem buffer_at {limits : Limits} {inputs : List Input} {body : Body} (success : Readback limits inputs body)
     {ordinal : Nat} {input : Input} (selected : inputs[ordinal]? = some input) :
     ∃ (descriptor : Buffer) (buffers : List Expanded) (expanded : Expanded),
@@ -107,7 +82,7 @@ theorem buffer_at {limits : Limits} {inputs : List Input} {body : Body} (success
       Arrow.BodyCompression.Lz4Frame.BufferWire limits.body body.bytes expanded := by
   have pieceAt : (inputs.map piece)[ordinal]? = some (piece input) := by
     simp [List.getElem?_map, selected]
-  obtain ⟨descriptor, atDescriptor, length, bytes⟩ := packed_at (packed success) pieceAt
+  obtain ⟨descriptor, atDescriptor, length, bytes⟩ := (packed success).piece_at pieceAt
   obtain ⟨buffers, accepted, same⟩ := success.expanded
   obtain ⟨expanded, atOutput, fromDescriptor, wire, _, physical⟩ :=
     (Arrow.BodyCompression.Lz4Frame.readBody_sound accepted).buffer_at atDescriptor

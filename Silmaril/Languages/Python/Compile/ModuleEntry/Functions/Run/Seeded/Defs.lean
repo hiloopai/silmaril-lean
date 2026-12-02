@@ -180,7 +180,7 @@ def truth (value : Value) (heap : Heap := .empty) : Bool :=
   | .listObject object => !object.contents.isEmpty
   | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ => true
   | .function closure => (Core.Closure.Value.function closure).truth heap
-  | .boundMethod _ | .tupleIterator _ | .boundIteratorNext _ => true
+  | .boundMethod _ | .tupleIterator _ | .boundIteratorNext _ | .boundDictionaryClear _ => true
   | .returnedTuple items => !items.isEmpty
   | .tupleObject object => !object.contents.isEmpty
   | .dictionary object => (Core.Closure.Value.dictionary object).truth heap
@@ -242,6 +242,7 @@ def ordinaryValue? : Value → Option Core.Closure.Value
   | .linkedInstanceData .. | .tupleIteratorData _ => none
   | .tupleIterator identity => some (.tupleIterator identity)
   | .boundIteratorNext receiver => some (.boundIteratorNext receiver)
+  | .boundDictionaryClear receiver => some (.boundDictionaryClear receiver)
   | .stockObjectClass => some .stockObjectClass
   | .stockTypeClass => some .stockTypeClass
   | .stockObject identity => some (.stockObject identity)
@@ -251,6 +252,8 @@ def ordinaryValue? : Value → Option Core.Closure.Value
   | .exceptionClass kind => some (.exceptionClass kind)
   | .exceptionInstance value => some (.exceptionInstance value)
   | .helper .assertEqual => some .assertEqualHelper
+  | .helper (.assertRaises .empty) => some (.assertRaisesHelper none)
+  | .helper (.assertRaises (.text message)) => some (.assertRaisesHelper (some message))
   | .helper .assertTrue => some .assertTrueHelper
   | .helper .assertFalse => some .assertFalseHelper
   | .helper .assertFail => some .assertFailHelper
@@ -282,6 +285,7 @@ def seededValue : Core.Closure.Value → Value
   | .linkedInstance value => .linkedInstance value
   | .boundMethod value => .boundMethod value
   | .assertEqualHelper => .helper .assertEqual
+  | .assertRaisesHelper onReturn => .helper (.assertRaises (onReturn.elim .empty .text))
   | .assertTrueHelper => .helper .assertTrue
   | .assertFalseHelper => .helper .assertFalse
   | .assertFailHelper => .helper .assertFail
@@ -292,6 +296,7 @@ def seededValue : Core.Closure.Value → Value
   | .stockIterator operation => .builtin (.iterator operation)
   | .tupleIterator identity => .tupleIterator identity
   | .boundIteratorNext receiver => .boundIteratorNext receiver
+  | .boundDictionaryClear receiver => .boundDictionaryClear receiver
   | .tupleIteratorData remaining => .tupleIteratorData remaining
 
 /-- Project only the builtin table entry used by LOAD_BUILD_CLASS. -/
@@ -417,12 +422,28 @@ def invokeIterator (heap : Heap) (native : Core.Closure.NativeCallable)
     | .error (.defined error) reached => (⟨.error (.raised (.runtime error)), none⟩, reached)
     | .error _ reached => (⟨.error .unsupported, none⟩, reached)
 
+/-- A bound stock call does not enter a Python frame. Use the same
+checked arity and heap update as the ordinary executor. -/
+def observeBoundClear (heap : Heap) (object : Core.Module.Dictionary.Object) (arity : Nat) :
+    Result × Heap :=
+  match Core.Closure.Executor.clearBoundDictionary .ordinary heap object arity with
+  | .ok value reached => (.ok (seededValue value), reached)
+  | .error (.defined error) reached => (.error (.raised (.runtime error)), reached)
+  | .error _ reached => (.error .unsupported, reached)
+
 /-- A stock text conversion materializes one tuple element per stored
 Python code point. Scalar helper dispatch keeps its existing receipts. -/
 def invokeDescriptor (heap : Heap) (callee : Value) (arguments : List Value) : CallObservation × Heap :=
   match callee, arguments with
   | .builtin (.iterator operation), values => invokeIterator heap (.stockIterator operation) values
   | .boundIteratorNext receiver, values => invokeIterator heap (.boundIteratorNext receiver) values
+  | .boundDictionaryClear receiver, values =>
+    let (result, reached) := observeBoundClear heap receiver values.length
+    (⟨result, none⟩, reached)
+  | .helper (.assertRaises onReturn), .exceptionClass expected :: .boundDictionaryClear receiver :: values =>
+    let expectation : Expectation := ⟨expected, onReturn⟩
+    let (result, reached) := observeBoundClear heap receiver values.length
+    (⟨expectation.deliver result, expectation.caught? result⟩, reached)
   | .builtin .tuple, [.text text] =>
     let (value, reached) := heap.materializeFreshTuple (text.singletons.map .text)
     (⟨.ok (seededValue value), none⟩, reached)
@@ -515,6 +536,7 @@ def observeFactory (space : Namespace) (state : Core.Closure.Executor.State) :
   | .finished heap (.ok (.linkedClass _)) | .finished heap (.ok (.linkedInstance _))
   | .finished heap (.ok (.stockIterator _)) | .finished heap (.ok (.tupleIterator _))
   | .finished heap (.ok (.tupleIteratorData _)) | .finished heap (.ok (.boundIteratorNext _))
+  | .finished heap (.ok (.boundDictionaryClear _)) | .finished heap (.ok (.assertRaisesHelper _))
   | .finished heap (.ok .stockStrClass) | .finished heap (.ok .assertInHelper)
   | .finished heap (.ok (.boundMethod _)) =>
     (.ok ⟨.error .unsupported, none⟩, heap)
@@ -1007,7 +1029,7 @@ def tupleBinding (space : Namespace) : Option Core.Module.TupleDispatch.TypeBind
     | .int _ | .bool _ | .float64 _ | .text _ | .returnedTuple _ | .listObject _
     | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .linkedInstanceData .. | .stockObject _ | .linkedInstance _
     | .tupleIterator _ | .tupleIteratorData _ => .nonCallable
-    | .exceptionClass _ | .helper _ | .builtin _ | .function _ | .boundMethod _ | .boundIteratorNext _ | .stockObjectClass | .stockTypeClass | .linkedClass _ => .outsideProfile
+    | .exceptionClass _ | .helper _ | .builtin _ | .function _ | .boundMethod _ | .boundIteratorNext _ | .boundDictionaryClear _ | .stockObjectClass | .stockTypeClass | .linkedClass _ => .outsideProfile
 
 def tupleLookup (space : Namespace) : TupleChain.Lookup :=
   ⟨fun _ => tupleBinding space, fun name =>
@@ -1126,7 +1148,7 @@ def ModuleFailure.isPythonError : ModuleFailure → Bool
 def raiseValue : Value → ExceptionalTry.RaiseValue
   | .exceptionClass kind => .stockClass kind
   | .exceptionInstance value => .exceptionInstance value
-  | .helper _ | .builtin _ | .function _ | .boundMethod _ | .stockObjectClass | .stockTypeClass | .linkedClass _ => .otherCallable
+  | .helper _ | .builtin _ | .function _ | .boundMethod _ | .boundDictionaryClear _ | .stockObjectClass | .stockTypeClass | .linkedClass _ => .otherCallable
   | _ => .nonCallable
 
 def raiseText? : Value → Option Core.Text

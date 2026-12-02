@@ -23,7 +23,7 @@ namespace Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Inte
 
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 open Example18
-open Example18.Entry.Interleaved.FinitePools (Footprint Policy Frames KeepsOthers PeerRelated finite_machine)
+open Example18.Entry.Interleaved.FinitePools (Footprint Policy Frames KeepsOthers PeerRelated PeerEffect finite_machine)
 open Example18.Entry.Interleaved.FinitePools.Fork
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin (Site Cycling)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed Programs FrameTransport)
@@ -37,7 +37,7 @@ private theorem pending_active {r : OpenCall.ScalarRel} {plan : Plan} {t s : Poo
   obtain ⟨eT, eS, target, source, _⟩ := code
   exact ⟨⟨eT, target⟩, ⟨eS, source⟩⟩
 
-private theorem after_ordinary_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' s' : Pool}
+theorem after_ordinary_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' s' : Pool}
     {i n : Nat} (rel : RelatedFor m framedRel site fs plans t s)
     (visible : Family.pendingAt (maskPlans plans) i = none)
     (framed : framedRel fs (viewFor site plans t') (viewFor site plans s'))
@@ -115,7 +115,8 @@ private theorem match_ordinary_peer {m : Model} {framedRel : List Footprint → 
     (actual : Step m.targetProgram t (j + 1) spawned t') :
     spawned = [] ∧ t'.threads.length = t.threads.length ∧
       ∃ s', Step m.sourceProgram s (j + 1) [] s' ∧
-        framedRel fs (viewFor none plans t') (viewFor none plans s') ∧ KeepsOthers fs (j + 1) t s t' s' := by
+        framedRel fs (viewFor none plans t') (viewFor none plans s') ∧ KeepsOthers fs (j + 1) t s t' s' ∧
+        ∃ fp, fs[j]? = some fp ∧ PeerEffect m.scalarRel fp t.state s.state t'.state s'.state := by
   obtain ⟨e, found⟩ := Finite.selected_lookup actual
   obtain ⟨fp, _, fpAt, atS, paired, pt, ps⟩ :=
     ordinary_peer_data (m := m) (transport.frames framed) visible found
@@ -134,7 +135,42 @@ private theorem match_ordinary_peer {m : Model} {framedRel : List Footprint → 
         ((Family.mask (maskPlans plans) s).replace (j + 1) nextS _) at newFrame
       rw [Family.mask_replace t visible, Family.mask_replace s visible] at newFrame
       exact ⟨rfl, List.length_set, _, stepS, newFrame,
-        ⟨fun _ apart => ⟨List.getElem?_set_ne apart.symm, List.getElem?_set_ne apart.symm⟩, keeps.2⟩⟩
+        ⟨fun _ apart => ⟨List.getElem?_set_ne apart.symm, List.getElem?_set_ne apart.symm⟩, keeps.2⟩, fp, fpAt, effect⟩
+
+theorem match_peer_effect {m : Model} {framedRel : List Footprint → Pool → Pool → Prop}
+    {fs : List Footprint} {plans : Plans} {t s t' : Pool} {j : Nat} {spawned : List Source.Expr}
+    (transport : FrameTransport m framedRel) (policy : Policy m fs)
+    (rel : RelatedFor m framedRel none fs plans t s)
+    (actual : Step m.targetProgram t (j + 1) spawned t') :
+    ∃ sourceSpawned fs' plans' s', Step m.sourceProgram s (j + 1) sourceSpawned s' ∧
+      Policy m fs' ∧ RelatedFor m framedRel none fs' plans' t' s' ∧
+      PeerChange m j fs plans t.state s.state fs' plans' t'.state s'.state ∧
+      t'.threads.length + remaining plans' = t.threads.length + remaining plans := by
+  cases atPlan : plans[j]?.join with
+  | none =>
+    have visible : Family.pendingAt (maskPlans plans) (j + 1) = none := by rw [pending_view, atPlan]; rfl
+    obtain ⟨rfl, length, s', source, frame, keeps, fp, found, effect⟩ :=
+      match_ordinary_peer transport policy rel.framed visible actual
+    exact ⟨[], fs, plans, s', source, policy,
+      after_ordinary_for (n := 1) rel visible frame True.intro actual (.cons source .refl) keeps.2,
+      .ordinary found effect, congrArg (· + remaining plans) length⟩
+  | some plan =>
+    have found := lookup_pending atPlan
+    by_cases ordinary : spawned = []
+    · subst spawned
+      obtain ⟨length, s', source, after, _, effect⟩ := match_prefix_for transport policy rel found actual
+      exact ⟨[], fs, plans, s', source, policy, after, .ordinary (rel.atPending found).footprint effect,
+        congrArg (· + remaining plans) length⟩
+    · obtain ⟨_, policy', s', birth, after, spent⟩ :=
+        match_birth_for transport.frames transport.append policy rel found actual ordinary
+      have cert := rel.atPending found
+      have split : Split fs j plan.shallow.parent plan.shallow.child :=
+        ⟨cert.footprint, (certified_split cert.certified).2.1⟩
+      refine ⟨_, _, _, s', birth.sourceStep, policy', after, ?_, ?_⟩
+      · rw [birth.states.1, birth.states.2]
+        exact .birth found split
+      · rw [birth.lengths.1]
+        omega
 
 theorem ranked_match_step_in {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
     {i : Nat} {spawned : List Source.Expr} (ops : OperationsFor m site framedRel) (policy : Policy m fs)
@@ -162,7 +198,7 @@ theorem ranked_match_step_in {m : Model} {framedRel : List Footprint → Pool �
         | some loop =>
           exact match_peer_for ops.transport ops.loopTables policy rel.framed rel.loopPlace rel.loop visible actual
         | none =>
-          obtain ⟨empty, length, s', source, frame, keeps⟩ :=
+          obtain ⟨empty, length, s', source, frame, keeps, _⟩ :=
             match_ordinary_peer ops.transport policy rel.framed visible actual
           exact ⟨empty, length, s', source, frame, True.intro, keeps⟩
       obtain ⟨rfl, length, s', edge, framed, cycle, keeps⟩ := matched

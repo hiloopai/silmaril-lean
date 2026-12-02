@@ -8,6 +8,7 @@ public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interle
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.Nested.Defs
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.Steps
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.Caller
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.Binding
 
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph
@@ -27,6 +28,34 @@ open Entry (RootWithAliases OwnersBelow)
 open Scheduled (initial model)
 open Readers.Loop.Scoped.Protected (IncomingSite)
 open Readers.Loop.Scoped.Protected.CPS (ScopeSite ScopePrograms Away)
+
+/-- The write chain is a valid open template under the given binder. -/
+theorem capturedStores_template (names : Helpers) (name : String) (sites : List Sparse.Place) :
+    Template names (capturedStores name sites) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.capturedStores_template names name sites
+
+/-- Binding the saved value specializes each concrete store in the list. -/
+theorem capturedStores_bind (name : String) (sites : List Sparse.Place) (v : Sparse.Scalar) :
+    (capturedStores name sites).bindResult (some name) (.val [v]) =
+      sites.foldr (fun p rest => seq (Callee.store p v) rest) (.val [v]) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.capturedStores_bind name sites v
+
+/-- Substitution of related captured scalars certifies every store and the returned value. -/
+theorem capturedStores_body {names : Helpers} {reads writes : Sparse.Place → Prop} {rel : ScalarRel}
+    (name : String) {sites : List Sparse.Place} {v w : Sparse.Scalar} (values : rel v w)
+    (allowed : ∀ p ∈ sites, writes p) :
+    Body names reads writes rel
+      ((capturedStores name sites).bindResult (some name) (.val [v]))
+      ((capturedStores name sites).bindResult (some name) (.val [w])) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.capturedStores_body name values allowed
+
+/-- Compose a related scalar computation with any finite chain of admitted stores. -/
+theorem bind_captured_stores {names : Helpers} {reads writes : Sparse.Place → Prop} {rel : ScalarRel}
+    {a b : Source.Expr} (head : Body names reads writes rel a b) (name : String)
+    {sites : List Sparse.Place} (allowed : ∀ p ∈ sites, writes p) :
+    Body names reads writes rel (.letE (some name) a (capturedStores name sites))
+      (.letE (some name) b (capturedStores name sites)) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.bind_captured_stores head name allowed
 
 /-- The helper grammar generates real paired primitive steps with an exact residual
 certificate, including invocation, nested return, and sequencing.

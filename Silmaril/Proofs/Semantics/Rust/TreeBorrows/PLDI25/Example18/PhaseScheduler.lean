@@ -129,7 +129,7 @@ private theorem cleanup_ready {m : Model} {t s : Sparse.State} (zero : m.scalarR
       Concurrent.LocalSteps (Activation.Step m.sourceProgram) 5 (asThread m.restGS) s
         (.inl (afterFree m.call)) source' ∧
       CleanupPhase m (.inl (afterFree m.call), freeCell t m.cell.location) (.inl (afterFree m.call), source') ∧
-      (∀ p, Policy m p → Keeps p s source') := by
+      (∀ p, PhaseScheduler.Peer.Separate m p → Keeps p s source') := by
   obtain ⟨_, load, numeric⟩ := after_g_to_suffix active.world.framed active.cleanup active.size
   have start := target_free_expr (call := m.call) active.size
   obtain ⟨source', target', st, tt, rel, pub, wf, retag⟩ := store_free_publish
@@ -153,6 +153,21 @@ private theorem cleanup_ready {m : Model} {t s : Sparse.State} (zero : m.scalarR
       cases same
       exact ⟨start, ⟨_, _, free⟩, source', append_run loadRun beforeLet, .published rel pub wf retag,
         fun _ policy => kept _ policy.protectedBlock policy.pointerBlock⟩
+
+theorem cleanup_target_returns {m : Model} {t s : Sparse.State}
+    (zero : m.scalarRel (.integer 0) (.integer 0)) (active : Active m t s) :
+    ∃ final, Concurrent.LocalSteps (Activation.Step m.targetProgram) 4 (asThread m.restGT) t
+      (.inr (.val [])) final := by
+  obtain ⟨_, _, numeric⟩ := after_g_to_suffix active.world.framed active.cleanup active.size
+  obtain ⟨_, _, _, target, rel, pub, wf, retag⟩ := store_free_publish
+    active.world.framed.related active.world.framed.wf
+    (OpenCall.frame_activated active.world.framed.frame) active.owned numeric active.cleanup active.zero zero
+  obtain ⟨ended, edge⟩ := (match_published_exit rel pub wf retag).1
+  rw [Model.restGT, target_free_expr (call := m.call) active.size]
+  have targetRun := lift_run (fun edge => Activation.after_g_to_step (Or.inl edge))
+    (prefix_steps_to_suffix target) (bigger := Activation.Step m.targetProgram)
+  exact ⟨ended, append_run targetRun
+    (.cons (Activation.after_g_to_step (Or.inl (step_to_suffix edge))) (.cons (Steps.let_step ended _) .refl))⟩
 
 theorem cleanup_progress {m : Model} {t s : Slot} {e : Source.Expr}
     (zero : m.scalarRel (.integer 0) (.integer 0)) (phase : CleanupPhase m t s)
@@ -196,13 +211,13 @@ theorem phase_progress {m : Model} (programs : RelatedPrograms m) {t s : Slot} {
   | ended h => exact cleanup_progress programs.zero (.ended h) running
   | returned => cases running
 
-theorem cleanup_step_effect {m : Model} (zero : m.scalarRel (.integer 0) (.integer 0)) {t s : Slot} {e : Source.Expr}
+theorem cleanup_step_separate {m : Model} (zero : m.scalarRel (.integer 0) (.integer 0)) {t s : Slot} {e : Source.Expr}
     {next : Thread} {t' : Sparse.State}
     (phase : CleanupPhase m t s) (running : t.1 = .inl e)
     (step : Activation.Step m.targetProgram t.2 e next t') :
     ∃ n peer s', Concurrent.LocalSteps (Activation.Step m.sourceProgram) n s.1 s.2 peer s' ∧
       CleanupPhase m (next, t') (peer, s') ∧ (n = 0 → Callee.rank next < Callee.rank t.1) ∧
-      (∀ p : Sparse.Place, Policy m p → Unprotected p t.2 → Unprotected p s.2 →
+      (∀ p : Sparse.Place, PhaseScheduler.Peer.Separate m p → Unprotected p t.2 → Unprotected p s.2 →
         Keeps p t.2 t' ∧ Keeps p s.2 s') := by
   cases phase with
   | cleanup state =>
@@ -229,6 +244,17 @@ theorem cleanup_step_effect {m : Model} (zero : m.scalarRel (.integer 0) (.integ
     obtain ⟨rfl, rfl⟩ := Steps.let_step_inv step
     exact ⟨1, _, _, .cons (Steps.let_step _ _) .refl, .returned post, nofun, fun _ _ _ _ => ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩⟩
   | returned => cases running
+
+theorem cleanup_step_effect {m : Model} (zero : m.scalarRel (.integer 0) (.integer 0)) {t s : Slot} {e : Source.Expr}
+    {next : Thread} {t' : Sparse.State}
+    (phase : CleanupPhase m t s) (running : t.1 = .inl e)
+    (step : Activation.Step m.targetProgram t.2 e next t') :
+    ∃ n peer s', Concurrent.LocalSteps (Activation.Step m.sourceProgram) n s.1 s.2 peer s' ∧
+      CleanupPhase m (next, t') (peer, s') ∧ (n = 0 → Callee.rank next < Callee.rank t.1) ∧
+      (∀ p : Sparse.Place, Policy m p → Unprotected p t.2 → Unprotected p s.2 →
+        Keeps p t.2 t' ∧ Keeps p s.2 s') := by
+  obtain ⟨n, peer, s', run, nextPhase, rank, frame⟩ := cleanup_step_separate zero phase running step
+  exact ⟨n, peer, s', run, nextPhase, rank, fun p policy => frame p policy.toSeparate⟩
 
 private theorem cleanup_to_phase {m : Model} {t s : Slot} (phase : CleanupPhase m t s) : Phase m t s := by
   cases phase with

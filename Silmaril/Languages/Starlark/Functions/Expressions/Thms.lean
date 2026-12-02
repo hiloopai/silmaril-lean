@@ -10,6 +10,16 @@ namespace Silmaril.Languages.Starlark.Functions.Lowering
 
 open Lists (State Outcome)
 
+/-- Allocate the dictionary first, then evaluate and insert the ordered entries. -/
+theorem denoteDict_order (program : Program) (available : List DeclarationId)
+    (bodyMeaning : ClosureMeaning available) (state : State) (entries : List (Expr × Expr)) :
+    let eval := denoteExprWith program available bodyMeaning
+    denoteExprWith program available bodyMeaning (.dict entries) state =
+      Outcome.resume (Lists.allocateDict [] state) fun receiver next =>
+        Outcome.resume (denoteEntries receiver (entries.map fun (key, value) => (eval key, eval value)) next)
+          fun _ => pure receiver :=
+  Proofs.Languages.Starlark.Functions.Expressions.denote_dict program available bodyMeaning state entries
+
 /-- Positional spread rules agree on the yielded values or error and exact state. -/
 theorem expandsStar_iff_expandStar (state : State) (star : Option Lists.Value)
     (out : Outcome (List Lists.Value)) : ExpandsStar state star out ↔ expandStar star state = out :=
