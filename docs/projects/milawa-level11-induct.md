@@ -71,7 +71,8 @@ name/Nat entries form the source arity map, with first-match lookup.
 
 `Wrapper.staticOk_iff` exposes the ten fixed arities, global definition
 syntax, arities and axiom membership, all world checks, and the source INDUCT
-and FERTILIZE builder memberships. At the source pin, `@obligations` checks each registered
+and FERTILIZE builder memberships, along with both conditional substitution
+tactics. At the source pin, `@obligations` checks each registered
 axiom in the axiom table and each registered theorem in the theorem table.
 For `tactic.induct-compile`, these are the exact formulas in
 `Induct.sourceAxioms` and `Induct.sourceTheorems`.
@@ -93,7 +94,8 @@ the backward history traversal. `Wrapper.compile_checked` and
 `Wrapper.compile_derives` certify the selected root in the supplied context.
 [Dispatch][dispatch] · [Source partition and tail][partition]
 
-The static obligation lists here project INDUCT and FERTILIZE from the cumulative
+The static obligation lists project INDUCT, FERTILIZE and the two
+conditional substitution tactics from the cumulative
 `@obligations level11.step-okp`. The remaining registry entries come from
 `tactic.compile-skeleton-step` for the other tactic builders, and from
 `level10.step-okp` and its lower-level dependencies. A full wrapper also needs
@@ -106,7 +108,7 @@ supported skeleton history. [FERTILIZE obligations](milawa-level11-fertilize.md#
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Induct/Tests.lean
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Wrapper/Tests.lean
 ```

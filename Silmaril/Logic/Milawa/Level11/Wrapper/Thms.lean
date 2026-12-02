@@ -28,6 +28,22 @@ theorem fertilize_complete {ctx : Context} {worlds : List World} {extras : Ferti
       Level1.Appeal.checkForest ctx prior = true ∧ prior.drop 1 = children.drop 1 :=
   Proofs.fertilize_complete static source ordered checked
 
+/-- The pinned wrapper facts suffice for either conditional substitution tag. -/
+theorem conditionalEqsubst_complete {ctx : Context} {worlds : List World}
+    {variant : ConditionalEqsubst.Variant}
+    {extras : ConditionalEqsubst.Extras} {old current : Goals} {children : List Level1.Appeal}
+    (static : staticOk ctx worlds = true)
+    (source : Tactic.sourceStepOk ctx (.conditionalEqsubst variant extras) old current = true)
+    (ordered : goalFormulas current = some (children.map Level1.Appeal.claim))
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ prior, Tactic.compileStep ctx (some (environment static)) (.conditionalEqsubst variant extras)
+        old current children = some prior ∧
+      goalFormulas old = some (prior.map Level1.Appeal.claim) ∧
+      Level1.Appeal.checkForest ctx prior = true ∧
+      ConditionalEqsubst.SourceSelection variant extras old children ∧
+      (variant = .first → prior.drop 1 = children.drop 3) :=
+  Proofs.conditionalEqsubst_complete static source ordered checked
+
 /-- Run the typed wrapper and reconstruct the supported skeleton in the
 original Level 1 context. -/
 def compile (ctx : Context) (input : Wrapper.Input) : Option Level1.Appeal :=
