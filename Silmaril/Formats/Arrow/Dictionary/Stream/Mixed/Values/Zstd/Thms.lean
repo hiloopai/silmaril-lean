@@ -15,6 +15,10 @@ open _root_.Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Internal 
 open Compressed.Internal (workBeforeExpansion)
 open _root_.Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed (IndexCellWireWith referenceCell)
 
+theorem Internal.expand_sound (limits : Limits) :
+    Compressed.ExpandSound (Internal.profile limits) (Internal.spec limits) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.expand_sound limits
+
 /-- The typed trace witnesses the original Schema, all completed frames,
 and exact EOS or the first refusal at its original location. -/
 theorem read_wire {limits : Limits} {input : KBytes} {trace : Trace}

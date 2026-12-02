@@ -89,7 +89,7 @@ theorem cycle_at {loop : Site} {t s : Option Thread} (cycle : Cycling loop t s) 
   | write suffix => exact ⟨_, _, rfl, rfl, .write suffix⟩
   | discard suffix => exact ⟨_, _, rfl, rfl, .discard suffix⟩
 
-private theorem cycle_progress {m : Model} {loops : Layout} {j : Nat} {loop : Site}
+theorem cycle_progress {m : Model} {loops : Layout} {j : Nat} {loop : Site}
     {t : Sparse.State} {e : Source.Expr} {source : Thread}
     (tables : Tables m loops) (found : loops.at j = some loop)
     (permit : Permits loop.footprint t) (cycle : Cycling loop (some (.inl e)) (some source)) :
@@ -101,7 +101,7 @@ private theorem cycle_progress {m : Model} {loops : Layout} {j : Nat} {loop : Si
     exact ⟨_, _, store (permit op.place member)⟩
   | discard _ => exact ⟨_, _, bind loop true _ t⟩
 
-private theorem cycle_step {m : Model} {loops : Layout} {j : Nat} {loop : Site} {t s t' : Sparse.State}
+theorem cycle_step {m : Model} {loops : Layout} {j : Nat} {loop : Site} {t s t' : Sparse.State}
     {e : Source.Expr} {source next : Thread} (tables : Tables m loops) (found : loops.at j = some loop)
     (pt : Permits loop.footprint t) (ps : Permits loop.footprint s)
     (cycle : Cycling loop (some (.inl e)) (some source))

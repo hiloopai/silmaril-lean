@@ -51,6 +51,7 @@ def fail (heap : HeapTable) (stack : Stack) : Failure → Transition
   | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
+  | .unsupportedExceptionContext => fault heap stack .unsupportedExceptionContext
   | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
   | .unsupportedStockAttributeStore => fault heap stack .unsupportedStockAttributeStore
   | .unsupportedAssertionMessage => fault heap stack .unsupportedAssertionMessage

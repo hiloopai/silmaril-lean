@@ -556,8 +556,9 @@ private def definitionBody (registry : CheckedRegistry) (id : BindingId) :
 
 private def lowerBody (registry : CheckedRegistry) (signature : ExternalSignature)
     (fragment : Fragment) (allowPrime : Bool) (maxDepth : Nat) (home : Site) (body : Surface.Expr)
-    (allowInstances : Bool := false) : Except Diagnostic (CheckedExpr signature fragment) := do
-  let (term, _) ← (lower registry fragment allowPrime allowInstances maxDepth [] [] (home.child .body)
+    (allowInstances : Bool := false) (profile : Lowering signature fragment := {}) :
+    Except Diagnostic (CheckedExpr signature fragment) := do
+  let (term, _) ← (lowerWith registry fragment profile allowPrime allowInstances maxDepth [] [] (home.child .body)
     (.expression body)).run 0
   if valid : term.isWellFormed [] = true then
     return ⟨term, valid⟩

@@ -217,9 +217,11 @@ def applyScalarAugmented (op : AugmentedOp) (left right : Lists.Value) : Meaning
       .error (if op = .add then .integerAddType left right else .augmentedType op left right) state
     | .error error => .error (.augmentedArithmetic error) state
 
-/-- Direct `+=` also extends an old list in place. Core iterable cursors
-can be collected before the write, including when both values alias it. -/
+/-- Direct `+=` concatenates immutable sequences with the ordinary bounds.
+A list on the left retains the in-place cursor extension path. -/
 def applyIndexedAdd : Lists.Value → Lists.Value → Meaning Lists.Value
+  | left@(.string _), right@(.string _) | left@(.tuple _), right@(.tuple _) =>
+    Lists.ScalarOp.apply (.binary .add) [left, right]
   | .list address, right@(.list _) | .list address, right@(.tuple _)
   | .list address, right@(.dict _) | .list address, right@(.range _) => fun state =>
     Outcome.resume (editCell address (fun
@@ -230,11 +232,16 @@ def applyIndexedAdd : Lists.Value → Lists.Value → Meaning Lists.Value
       | _ => .error (.wrongCellKind address)) state) fun () => pure (.list address)
   | left, right => applyScalarAugmented .add left right
 
-/-- The shared operation for direct name and indexed augmentation. Numeric
-operations reuse the scalar expressions. List addition and dictionary union
-have their own in-place cases. -/
+/-- The shared operation for direct name and indexed augmentation. Immutable
+sequence results use the checked ordinary operations. List addition and
+dictionary union have their own in-place cases. -/
 def applyAugmented : AugmentedOp → Lists.Value → Lists.Value → Meaning Lists.Value
   | .add, left, right => applyIndexedAdd left right
+  | .mul, left@(.string _), right@(.scalar (.int _))
+  | .mul, left@(.scalar (.int _)), right@(.string _)
+  | .mul, left@(.tuple _), right@(.scalar (.int _))
+  | .mul, left@(.scalar (.int _)), right@(.tuple _) =>
+    Lists.ScalarOp.apply (.binary .mul) [left, right]
   | .bitOr, .dict left, .dict right => unionDictInPlace left right
   | op, left, right => applyScalarAugmented op left right
 

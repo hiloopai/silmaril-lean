@@ -111,13 +111,13 @@ theorem seeded_raise_masked {scope : Source.Scope} (space : Namespace) (call : R
 theorem ordinary_raise_class {scope : Source.Scope} (session : Session) (operand : RaiseName scope)
     {kind : Core.Closure.ExceptionClass} (found : session.globals operand.name = some (.exceptionClass kind)) :
     exceptionalStep session (.raiseName operand) = .error (.raised (.raisedInstance (.empty kind))) := by
-  simp [exceptionalStep, operand.error_found _ _ found, raiseValue, Functions.ExceptionalTry.RaiseValue.normalize]
+  simp [exceptionalStep, ExceptionalTry.RaiseName.checkedError, operand.error_found _ _ found, raiseValue, Functions.ExceptionalTry.RaiseValue.normalize]
 
 theorem seeded_raise_class {scope : Source.Scope} (space : Namespace) (operand : RaiseName scope)
     {kind : Core.Closure.ExceptionClass}
     (found : space.lookupGlobal operand.name = some (.exceptionClass kind)) :
     Seeded.exceptionalStep .empty space (.raiseName operand) = .error (.raised (.runtime (.raisedInstance (.empty kind)))) := by
-  simp [Seeded.exceptionalStep, operand.error_found _ _ found, Seeded.raiseValue,
+  simp [Seeded.exceptionalStep, ExceptionalTry.RaiseName.checkedError, operand.error_found _ _ found, Seeded.raiseValue,
     Functions.ExceptionalTry.RaiseValue.normalize]
 
 theorem exceptionInstance_transport (value : Core.Closure.ExceptionInstance) :
@@ -127,13 +127,24 @@ theorem exceptionInstance_transport (value : Core.Closure.ExceptionInstance) :
 theorem ordinary_module_raise {scope : Source.Scope} (table : CodeTable) (session : Session)
     (operand : RaiseName scope) (rest : List (Instruction scope)) :
     advance table (.ready session (.exceptionalTry operand.plan :: rest)) =
-      ([], .finished session (.raised (operand.error session.globals raiseValue))) := rfl
+      ([], .finished session ((operand.checkedError session.globals raiseValue).elim .scalarProfile .raised)) := by
+  cases h : operand.checkedError session.globals raiseValue <;>
+    simp [advance, runExceptionalTry, Functions.ExceptionalTry.run, Functions.ExceptionalTry.runSuite,
+      Functions.ExceptionalTry.afterBody, Functions.ExceptionalTry.afterBodyWith, Functions.ExceptionalTry.runCleanup,
+      Functions.ExceptionalTry.Outcome.canEnterCleanup, Functions.ExceptionalTry.Outcome.afterCleanup,
+      Functions.ExceptionalTry.selectHandler, RaiseName.plan, exceptionalStep, Completion.isPythonError, h]
 
 theorem seeded_module_raise {scope : Source.Scope} (space : Namespace) (context : Seeded.CallContext)
     (operand : RaiseName scope) (rest : List (Instruction scope)) (lists : ListHeap) :
     Seeded.runInstructionsIn space context (.exceptionalTry operand.plan :: rest) lists =
-      ⟨space, .error (.raised (.runtime (operand.error space.lookupGlobal Seeded.raiseValue))),
-        [], context.heap, lists⟩ := seeded_settlement space context operand.plan rest lists
+      ⟨space, .error ((operand.checkedError space.lookupGlobal Seeded.raiseValue).elim .unsupported
+        (.raised ∘ .runtime)), [], context.heap, lists⟩ := by
+  rw [seeded_settlement]
+  cases h : operand.checkedError space.lookupGlobal Seeded.raiseValue <;>
+    simp [Seeded.runExceptionalTry, Functions.ExceptionalTry.run, Functions.ExceptionalTry.runSuite,
+      Functions.ExceptionalTry.afterBody, Functions.ExceptionalTry.afterBodyWith, Functions.ExceptionalTry.runCleanup,
+      Functions.ExceptionalTry.Outcome.canEnterCleanup, Functions.ExceptionalTry.Outcome.afterCleanup,
+      Functions.ExceptionalTry.selectHandler, RaiseName.plan, Seeded.exceptionalStep, Seeded.ModuleFailure.isPythonError, h]
 
 theorem ordinary_handler_stock (session : Session) (name : String) (error : Core.Closure.RuntimeError)
     (kind : Core.Closure.ExceptionClass) (found : session.globals name = some (.exceptionClass kind)) :

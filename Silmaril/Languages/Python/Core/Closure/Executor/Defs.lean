@@ -133,6 +133,7 @@ inductive Fault where
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
+  | unsupportedExceptionContext
   | unsupportedHandlerFilter
   | unsupportedStockAttributeStore
   | unsupportedAssertionMessage
@@ -364,6 +365,7 @@ def linkedHasattrWith {H : Type} (ops : Preparation H) (heap : H)
 
 def readValueAttribute (heap : Heap) (receiver : Value) (field : String) : Except Failure Value :=
   if field = Iterator.nextAttribute then Iterator.bindNext heap receiver
+  else if field = Exception.contextAttribute then Exception.readContext heap receiver
   else Class.readAttribute heap receiver field
 
 def applyIteratorAction {H : Type} (ops : Preparation H) (heap : H) :
@@ -587,6 +589,7 @@ def fail (heap : Heap) (stack : Stack) : Failure → Transition
   | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
+  | .unsupportedExceptionContext => fault heap stack .unsupportedExceptionContext
   | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
   | .unsupportedStockAttributeStore => fault heap stack .unsupportedStockAttributeStore
   | .unsupportedAssertionMessage => fault heap stack .unsupportedAssertionMessage

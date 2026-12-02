@@ -856,10 +856,35 @@ def textSliceGuard? (scope : Scope) : (statement : Source.Stmt) →
 
 namespace ExceptionalTry
 
+structure ContextTest (scope : Scope) where
+  receiver : Name
+  reference : GlobalReference scope receiver
+  operator : Core.Module.IdentityOperator
+
+inductive ContextTest.Translation (scope : Scope) : Source.Stmt → ContextTest scope → Prop where
+  | checked {receiver reference comparison operator}
+      (identity : identityOperator? comparison = some operator) :
+      Translation scope
+        (.assert_ (.comparison (.attribute (.name receiver) Core.Closure.Exception.contextAttribute)
+          [(comparison, .none_)]) none) ⟨receiver, reference, operator⟩
+
+def contextTest? (scope : Scope) :
+    (source : Source.Stmt) → Option {test // ContextTest.Translation scope source test}
+  | .assert_ (.comparison (.attribute (.name receiver) field) [(comparison, .none_)]) none => do
+    if same : field = Core.Closure.Exception.contextAttribute then
+      let reference ← globalReference? scope receiver
+      match checked : identityOperator? comparison with
+      | some operator => some ⟨⟨receiver, reference, operator⟩, same ▸ .checked checked⟩
+      | none => none
+    else none
+  | _ => none
+
 /-- Suites reuse the ordinary named positional call check. The remaining
 steps are the existing checked scalar and raise steps. -/
 inductive CallStep (scope : Scope) where
   | plain (step : Step scope)
+  | assertContext (test : ContextTest scope)
+  | reraise
   | assertCall (plan : CallAssertion.Plan (CallArgument scope) (CallValue scope))
   | flat (destination : Destination scope) (name : Name) (reference : GlobalReference scope name)
       (inputs : List (Operand scope))
@@ -871,6 +896,12 @@ inductive CallSuite (scope : Scope) (inactive : Bool) : List Source.Stmt → Lis
   | plain {source rest steps tail} (checked : Suite scope inactive [source] steps)
       (remaining : CallSuite scope inactive rest tail) :
       CallSuite scope inactive (source :: rest) (steps.map .plain ++ tail)
+  | assertContext {source rest test tail} (checked : ContextTest.Translation scope source test)
+      (remaining : CallSuite scope inactive rest tail) :
+      CallSuite scope inactive (source :: rest) (.assertContext test :: tail)
+  | reraise {source rest tail} (form : source = .raise_ none none)
+      (remaining : CallSuite scope inactive rest tail) :
+      CallSuite scope inactive (source :: rest) (.reraise :: tail)
   | assertCall {source rest plan tail} (checked : CallAssertion.Translation scope source plan)
       (remaining : CallSuite scope inactive rest tail) :
       CallSuite scope inactive (source :: rest) (.assertCall plan :: tail)
@@ -890,19 +921,25 @@ def callSuite? (scope : Scope) (receivers : List Name) (inactive : Bool) :
     let tail ← callSuite? scope receivers inactive rest
     if let some plain := suite? scope inactive [statement] then
       return ⟨plain.val.map .plain ++ tail.val, .plain plain.property tail.property⟩
-    else if let some checked := CallAssertion.check scope receivers statement then
-      return ⟨.assertCall checked.val :: tail.val, .assertCall checked.property tail.property⟩
+    else if let some checked := contextTest? scope statement then
+      return ⟨.assertContext checked.val :: tail.val, .assertContext checked.property tail.property⟩
     else
-      let ⟨(target, name, args), site⟩ ← callSite? statement
-      let destination ← (lowerDestination scope target).toOption
-      let reference ← globalReference? scope name
-      if let .ok inputs := lowerArguments scope args then
-        return ⟨.flat destination.val name reference inputs.val :: tail.val,
-          .flat site destination.property inputs.property tail.property⟩
-      else
-        let inputs ← (lowerCallArguments scope receivers args).toOption
-        return ⟨.nested destination.val name reference inputs.val :: tail.val,
-          .nested site destination.property inputs.property tail.property⟩
+      match form : statement with
+      | .raise_ none none => return ⟨.reraise :: tail.val, .reraise form tail.property⟩
+      | _ =>
+        if let some checked := CallAssertion.check scope receivers statement then
+          return ⟨.assertCall checked.val :: tail.val, .assertCall checked.property tail.property⟩
+        else
+          let ⟨(target, name, args), site⟩ ← callSite? statement
+          let destination ← (lowerDestination scope target).toOption
+          let reference ← globalReference? scope name
+          if let .ok inputs := lowerArguments scope args then
+            return ⟨.flat destination.val name reference inputs.val :: tail.val,
+              .flat site destination.property inputs.property tail.property⟩
+          else
+            let inputs ← (lowerCallArguments scope receivers args).toOption
+            return ⟨.nested destination.val name reference inputs.val :: tail.val,
+              .nested site destination.property inputs.property tail.property⟩
 
 inductive CallTranslation (scope : Scope) : Source.Stmt → Plan (CallStep scope) → Prop where
   | checked {body handlers otherwise cleanup first handler normal final}

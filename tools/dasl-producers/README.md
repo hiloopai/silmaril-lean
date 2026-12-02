@@ -114,3 +114,36 @@ generates the large AST twice and compares the stable output and generated C.
   and value `fun word => word % 8`. Line 4 is the theorem
   `DaslProducer.packetMode_example` of type `packetMode 13 = 5`, whose
   `/typeConstants/0` is `DaslProducer.packetMode`. [Lean NDJSON](fixtures/lean.ndjson)
+
+## Lean acceptance
+
+Build the core DASL JSON command and path elaborator with Lake, then run stock
+Lean in two processes. The first compiles the four actual fixture inputs into
+`AcceptanceData.olean` and its companion artifacts. The second imports that
+module and checks the path proofs. Both processes use the checkout's
+`lean-toolchain`. Run the following from the repository root.
+[Core DASL JSON command](../../docs/projects/dasl-json.md)
+
+```sh
+lake build --wfail +Silmaril.Formats.Dasl.Json.Elab +Silmaril.Formats.Dasl.Json.Certificate.Elab
+lean_out=$(mktemp -d)
+lake env lean --root=tools/dasl-producers -DautoImplicit=false -DwarningAsError=true \
+  -o "$lean_out/AcceptanceData.olean" tools/dasl-producers/AcceptanceData.lean
+lake env sh -c '
+  export LEAN_PATH="$1:$LEAN_PATH"
+  lean --root=tools/dasl-producers -DautoImplicit=false -DwarningAsError=true \
+    -o "$1/Acceptance.olean" tools/dasl-producers/Acceptance.lean
+' sh "$lean_out"
+```
+
+Keep the generated companions beside the `.olean` files if moving the artifacts.
+The input module reads the checked-in native AST, converted layout,
+`schema-v1.json`, and Lean NDJSON directly. The consumer checks their source
+certificates and byte counts, deep AST references and values, layout numbers,
+matching schema identifiers, present nulls and missing paths, and declaration
+rows. An edit to any input requires rebuilding the input module.
+[Input module](AcceptanceData.lean) · [Consumer checks](Acceptance.lean)
+
+These checks establish facts about the captured fixture bytes and their DASL
+values. They cover the four small inputs. Compiler agreement, full JSON Schema
+validation, and large-input performance are separate checks.

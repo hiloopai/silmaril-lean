@@ -188,15 +188,26 @@ private theorem post_coverage {program : Program} {s t : Sparse.State} {a : Sour
 private theorem rest_post (m : Model) : PostCode m.restGT ∧ PostCode m.restGS :=
   by simp [PhaseScheduler.Model.restGT, PhaseScheduler.Model.restGS, OpenCall.afterG, seq, Example18.exit, PostCode]
 
-theorem advance {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
+theorem source_no_fork_focus {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
+    {a b : Source.Expr} {frames : List Source.Frame} {child : Source.Expr}
+    (pending : Pending m reads names a b) :
+    seq b m.restGS ≠ Source.fill frames (.fork child) := by
+  intro eq
+  have code : PostCode (seq b m.restGS) := by
+    refine ⟨?_, (rest_post m).2⟩
+    cases pending with
+    | dispatch => exact ⟨trivial, value_code m.argGS⟩
+    | body body => exact (body_post body).2
+  exact focus_post frames (eq ▸ code)
+
+theorem advance_effect {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
     {a b : Source.Expr} {t s : Sparse.State}
     (tables : Tables m.targetProgram m.sourceProgram names reads m.allowed m.scalarRel)
     (entry : EntryBodies m.targetProgram m.sourceProgram names m.argGT m.argGS reads m.allowed m.scalarRel)
     (separate : ∀ p, m.allowed p → Separate m p) (held : ActiveReaderUsing m reads t s)
     (pending : Pending m reads names a b)
     (sourceReady : Reducible (Scheduled.Step m.sourceProgram) s (seq b m.restGS)) :
-    CallAdvance m (Pending m reads names) (ActiveReaderUsing m reads)
-      m.restGT m.restGS a b t s := by
+    EffectAdvance m reads names a b t s := by
   have liftSteps {a b c d : Source.Expr} {t' s' : Sparse.State}
       (codeT : PostCode a) (codeS : PostCode b)
       (target : Source.PrimStep (Allocation.Head m.targetProgram) a t c t' [])
@@ -204,24 +215,19 @@ theorem advance {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
       (after : ReaderNext (Pending m reads names) m.restGT m.restGS
         (asThread (seq c m.restGT)) (asThread (seq d m.restGS)))
       (effect : AccessEffect m.allowed m.scalarRel t s t' s') :
-      CallAdvance m (Pending m reads names) (ActiveReaderUsing m reads) m.restGT m.restGS a b t s := by
+      EffectAdvance m reads names a b t s := by
     obtain ⟨step, unique⟩ := checked [.letRhs none m.restGT] target
     have stepS := (checked [.letRhs none m.restGS] source).1
     refine ⟨_, _, _, _, post_coverage ⟨codeT, (rest_post m).1⟩ step,
       fun actual => unique ((Scheduled.activation_step_iff ⟨_, _, actual⟩).mpr actual),
-      post_coverage ⟨codeS, (rest_post m).2⟩ stepS, after, ?_⟩
+      post_coverage ⟨codeS, (rest_post m).2⟩ stepS, after, ?_, effect⟩
     cases effect with
-    | pure => exact ⟨held, fun _ _ => ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩⟩
+    | pure => exact held
     | @store p v w allowed values =>
       let permit := held.held.world.writes p allowed
       obtain ⟨_, atT⟩ := Option.isSome_iff_exists.mp permit.allocatedT
       obtain ⟨_, atS⟩ := Option.isSome_iff_exists.mp permit.allocatedS
-      refine ⟨overwrite_active_sites (separate p allowed) values atT atS held, ?_⟩
-      intro q policy
-      have apart : q.location ≠ p.location := fun eq => policy.callees p allowed (congrArg Prod.fst eq)
-      exact
-        ⟨⟨by simp [overwrite, apart], rfl⟩,
-         ⟨by simp [overwrite, apart], rfl⟩⟩
+      exact overwrite_active_sites (separate p allowed) values atT atS held
   cases pending with
   | dispatch =>
     obtain ⟨_, _, lookupT, lookupS, body⟩ := entry
@@ -242,8 +248,27 @@ theorem advance {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
       have stepS := (checked [] (bind (program := m.sourceProgram) s w m.restGS)).1
       refine ⟨_, _, t, s, post_coverage ⟨trivial, (rest_post m).1⟩ step,
         fun actual => unique ((Scheduled.activation_step_iff ⟨_, _, actual⟩).mpr actual),
-        post_coverage ⟨trivial, (rest_post m).2⟩ stepS, ?_, held, fun _ _ => ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩⟩
+        post_coverage ⟨trivial, (rest_post m).2⟩ stepS, ?_, held, .pure⟩
       exact .done
+
+theorem advance {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
+    {a b : Source.Expr} {t s : Sparse.State}
+    (tables : Tables m.targetProgram m.sourceProgram names reads m.allowed m.scalarRel)
+    (entry : EntryBodies m.targetProgram m.sourceProgram names m.argGT m.argGS reads m.allowed m.scalarRel)
+    (separate : ∀ p, m.allowed p → Separate m p) (held : ActiveReaderUsing m reads t s)
+    (pending : Pending m reads names a b)
+    (sourceReady : Reducible (Scheduled.Step m.sourceProgram) s (seq b m.restGS)) :
+    CallAdvance m (Pending m reads names) (ActiveReaderUsing m reads)
+      m.restGT m.restGS a b t s := by
+  obtain ⟨nextT, nextS, t', s', stepT, unique, stepS, next, frame, effect⟩ :=
+    advance_effect tables entry separate held pending sourceReady
+  refine ⟨nextT, nextS, t', s', stepT, unique, stepS, next, frame, ?_⟩
+  cases effect with
+  | pure => exact fun _ _ => ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩
+  | @store p v w allowed values =>
+    intro q policy
+    have apart : q.location ≠ p.location := fun eq => policy.callees p allowed (congrArg Prod.fst eq)
+    exact ⟨⟨by simp [overwrite, apart], rfl⟩, ⟨by simp [overwrite, apart], rfl⟩⟩
 
 theorem tail_caller {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
     (tables : Tables m.targetProgram m.sourceProgram names reads m.allowed m.scalarRel)

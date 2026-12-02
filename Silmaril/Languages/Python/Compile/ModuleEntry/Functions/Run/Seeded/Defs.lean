@@ -1135,7 +1135,7 @@ def raiseText? : Value → Option Core.Text
 
 def exceptionalStep {scope : Scope} (heap : Heap) (space : Namespace) : ExceptionalTry.Step scope → Except ModuleFailure Namespace
   | .scalar action => scalarStep space action heap
-  | .raiseName operand => .error (.raised (.runtime (operand.error space.lookupGlobal raiseValue)))
+  | .raiseName operand => .error ((operand.checkedError space.lookupGlobal raiseValue).elim .unsupported (.raised ∘ .runtime))
   | .raiseCall call =>
     .error ((call.error space.lookupGlobal raiseValue raiseText?).elim .unsupported (.raised ∘ .runtime))
   | .raiseInactive => .error (.raised (.runtime .noActiveException))
@@ -1200,7 +1200,8 @@ def settleTryCall (before : TryReached) (space : Namespace) (recordEscape : Bool
       | _, _ => rest.escaped
     ⟨{ rest with globals := (applyBinding reached binding).moduleGlobals, escaped }, .ok ()⟩
 
-def tryCallStep {scope : Scope} (space : Namespace) (context : CallContext) (before : TryReached) :
+def tryCallStep {scope : Scope} (space : Namespace) (context : CallContext)
+    (inactiveBody : Bool) (active : Option ModuleFailure) (before : TryReached) :
     TryStep scope → ExceptionalTry.Outcome TryReached ModuleFailure :=
   let current := before.namespaceIn space
   let context := { context with heap := before.heap, escaped := before.escaped }
@@ -1209,9 +1210,23 @@ def tryCallStep {scope : Scope} (space : Namespace) (context : CallContext) (bef
     match exceptionalStep before.heap current action with
     | .ok next => ⟨{ before with globals := next.moduleGlobals }, .ok ()⟩
     | .error error => ⟨before, .error error⟩
+  | .assertContext test =>
+    let globals name := (current.lookupGlobal name).bind ordinaryValue?
+    let observed := readContextIdentity before.heap globals test
+    match observed with
+    | .ok true => ⟨before, .ok ()⟩
+    | .ok false => ⟨before, .error (.raised (.assertionError .empty))⟩
+    | .error (.defined error) => ⟨before, .error (.ofCall (callbackError current error))⟩
+    | .error _ => ⟨before, .error .unsupported⟩
+  | .reraise => ⟨before, .error (active.getD (.raised (.runtime .noActiveException)))⟩
   | .assertCall plan =>
     let (item, heap) := observeCallAssertionIn current context plan
-    settleTryCall before current false item heap
+    let globals name := (current.lookupGlobal name).bind ordinaryValue?
+    match item.binding with
+    | .error (.raised (.runtime error)) =>
+      let (raised, reached) := recordFreshStop (inactiveBody && directExhaustion before.heap globals plan) heap error
+      settleTryCall before current false { item with binding := .error (.raised (.runtime raised)) } reached
+    | _ => settleTryCall before current false item heap
   | .flat destination name arguments =>
     let (item, heap) := observeFlatCallIn current context destination name arguments
     settleTryCall before current true item heap
@@ -1228,8 +1243,14 @@ def runTryCalls {scope : Scope} (space : Namespace) (context : CallContext)
           (fun reached => { before with globals := reached.moduleGlobals })
       unbind := fun before name =>
         { before with globals := ((before.namespaceIn space).unbindGlobal name).moduleGlobals } }
-  ExceptionalTry.run (ExceptionalTry.runReachedSuite (tryCallStep space context))
-    ModuleFailure.isPythonError operations ⟨space.moduleGlobals, context.heap, context.escaped, []⟩ plan
+  let body := ExceptionalTry.runReachedSuite (tryCallStep space context true none)
+    ⟨space.moduleGlobals, context.heap, context.escaped, []⟩ plan.body
+  let suite active := ExceptionalTry.runReachedSuite (tryCallStep space context false active)
+  let pending := ExceptionalTry.afterBodyWith suite ModuleFailure.isPythonError operations body plan.handlers plan.otherwise
+  let active := match pending.completion with
+    | .ok () => none
+    | .error failure => some failure
+  ExceptionalTry.runCleanup (suite active) ModuleFailure.isPythonError pending plan.cleanup
 
 def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruction : Instruction scope)
     (lists : ListHeap := .empty) : Effect × Heap :=

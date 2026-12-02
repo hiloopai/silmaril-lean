@@ -93,6 +93,9 @@ inductive ExceptionInstance where
   | message (kind : ExceptionClass) (value : Core.Text)
   /-- An AssertionError whose sole argument is a pair of exact strings. -/
   | assertionTextPair (left right : Core.Text)
+  /-- A fresh tuple-iterator exception with a witnessed absent context. The
+  live heap slot is required to observe that context. -/
+  | unchainedStopIteration (identity : CellId)
   deriving DecidableEq, Repr
 
 def ExceptionInstance.classify : ExceptionInstance → ExceptionClass
@@ -100,11 +103,12 @@ def ExceptionInstance.classify : ExceptionInstance → ExceptionClass
   | .text _ => .exception
   | .message kind _ => kind
   | .assertionTextPair .. => .assertionError
+  | .unchainedStopIteration _ => .stopIteration
 
 /-- Exact BaseException string conversion for empty payloads and a single
 string argument. KeyError and tuple arguments require Python repr. -/
 def ExceptionInstance.stockStr? : ExceptionInstance → Option Core.Text
-  | .empty _ => some (Core.Text.ofString "")
+  | .empty _ | .unchainedStopIteration _ => some (Core.Text.ofString "")
   | .text payload => some payload
   | .message .keyError _ | .assertionTextPair .. => none
   | .message _ payload => some payload
@@ -354,6 +358,7 @@ inductive Failure where
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
+  | unsupportedExceptionContext
   | unsupportedHandlerFilter
   | unsupportedStockAttributeStore
   | unsupportedAssertionMessage

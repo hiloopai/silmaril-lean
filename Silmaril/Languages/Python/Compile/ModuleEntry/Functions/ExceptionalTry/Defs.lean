@@ -101,19 +101,23 @@ def runHandler {state failure action : Type} (suite : state → List action → 
       let handled := suite bound selected.body
       { handled with reached := operations.unbind handled.reached name }
 
-def afterBody {state failure action : Type} (suite : state → List action → Outcome state failure)
+def afterBodyWith {state failure action : Type}
+    (suite : Option failure → state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (operations : HandlerOperations state failure)
     (body : Outcome state failure) (handlers : List (Arm action))
     (otherwise : List action) : Outcome state failure :=
   match body.completion with
-  | .ok () => suite body.reached otherwise
+  | .ok () => suite none body.reached otherwise
   | .error failure =>
     if isPythonError failure then
       match selectHandler operations.testClass body.reached failure handlers with
-      | .ok (some arm) => runHandler suite operations body.reached failure arm
+      | .ok (some arm) => runHandler (suite (some failure)) operations body.reached failure arm
       | .ok none => body
       | .error error => ⟨body.reached, .error error⟩
     else body
+
+abbrev afterBody {state failure action : Type} (suite : state → List action → Outcome state failure) :=
+  afterBodyWith (fun _ => suite)
 
 def runCleanup {state failure action : Type} (suite : state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (pending : Outcome state failure)
@@ -233,6 +237,15 @@ def RaiseValue.normalize : RaiseValue → RuntimeError
 def RaiseName.error {scope : Scope} {Value : Type} (operand : RaiseName scope)
     (lookup : Name → Option Value) (classify : Value → RaiseValue) : RuntimeError :=
   (lookup operand.name).elim (.nameError operand.name) (fun value => (classify value).normalize)
+
+/-- An explicit raise can change an instance's existing context. The checked
+module path does not re-chain a witnessed object. Bare reraise uses the
+pending failure unchanged. -/
+def RaiseName.checkedError {scope : Scope} {Value : Type} (operand : RaiseName scope)
+    (lookup : Name → Option Value) (classify : Value → RaiseValue) : Option RuntimeError :=
+  match operand.error lookup classify with
+  | .raisedInstance (.unchainedStopIteration _) => none
+  | error => some error
 
 inductive RaiseArguments where
   | empty

@@ -368,6 +368,33 @@ handlers. A handler or else failure proceeds to cleanup with its reached
 state. The pinned fail helper raises an assertion with an empty text
 message by default, or with its one supplied exact text argument.
 
+In the standalone module runner, a directly reached nullary stock
+`__next__` assertion on an exhausted tuple iterator in a protected suite
+witnesses a fresh `StopIteration` with no active exception. The runner
+retains the reached cursor and allocates one exception identity in the
+shared heap. The handler binds that object. Reading `name.__context__`
+in a checked call suite returns `None` only for a live exception witness
+of absence. The assertion forms `name.__context__ is None` and
+`name.__context__ is not None` use the native attribute query and the
+existing singleton identity evaluator. Payload-only exceptions have
+untracked context and fail this observation outside Python exception
+transfer. The profile does not admit nested module try suites or explicit
+re-chaining of a tracked exception.
+
+Bare raise in a reached handler or exceptional cleanup carries the
+pending exception unchanged. An inactive bare raise still produces the
+checked `RuntimeError`. Handler targets are deleted on exit, and normal
+cleanup retains the carried exception and all earlier effects.
+
+The unchanged `testtuples5.py` completes with explicit stock `iter` and
+`StopIteration` in both placements. The left operand on line 6 exhausts
+the iterator. The handler sets `z = 7`, observes absent context on line 10,
+and removes its target binding before the final assertion. The ordinary,
+Finite, and seeded differential checks the reached cursor and call
+receipts and covers bare reraise and the untracked/nested boundaries.
+Run it with
+`python3.13 -I scripts/check-python-bound-iterator-assertions.py --upstream /path/to/pinned/rigorous`.
+
 An exceptional suite can raise a named stock exception class, call that
 class with zero positional arguments and immediately raise the result, or
 raise an already supplied exact exception instance. Class normalization and
@@ -375,7 +402,7 @@ the explicit zero-argument constructor deliver the same class and empty
 argument tuple. A supplied instance carries its exact payload through name
 reads and aliases. The checked instance payload covers empty arguments for
 the supported stock classes and one exact text argument for `Exception`.
-Exception identity and traceback observations are outside this profile.
+General exception identity comparisons and traceback observations remain outside the profile.
 
 The runner saves the live callee before evaluating any argument. A module
 binding masks the builtin fallback, and a saved alias survives rebinding.

@@ -54,4 +54,7 @@ PY
 # are public: lang_<term> definitions and formats.<module>.<term> languages).
 python3 -I scripts/languages/format_examples.py --check || status=1
 python3 -I scripts/check-function-imports.py || status=1
+# Lake does not track files read by `blake3_pages_def`; recompute every pinned digest so a changed
+# file fails even when the module that pins it is restored from the cache.
+python3 -I tests/crypto/blake3-paged/reference.py pins || status=1
 exit $status

@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Starlark.Frontend.Module.Checks
 import all Silmaril.Languages.Starlark.Frontend.Module.Checks
 import Silmaril.Languages.Starlark.Frontend.Module.Loader.Defs
+import Silmaril.Languages.Starlark.Functions.AugmentedSequence.Thms
 meta import Silmaril.Languages.Starlark.Frontend.Module.Loader.Defs
 
 namespace Silmaril.Languages.Starlark.Frontend.Module
@@ -40,6 +41,7 @@ public inductive StoreTarget where
   | numericDict (entries : List (String × (Int ⊕ UInt64)))
   | listValue (values : List (Int ⊕ String))
   | dictValue (key : String) (values : List (Int ⊕ String))
+  | sequenceContents (rendered : String)
 
 public structure StoreControl where
   name : String
@@ -958,6 +960,57 @@ public def comparisonProfileControls : List (String × String × String × Strin
   ("membership-go-range-needle-width", wideRangeMembership, "publication", "0"),
   ("membership-go-raw-byte-fragment", byteFragmentMembership, "publication", "7")]
 
+public def immutableAugmentControls : List StoreControl := [
+  ⟨"immutable-augment-local-string", setup listTarget ++
+    "def store():\n  text='é'\n  old=text\n  text+=note(1,'雪')\n  text*=note(2,2)\n" ++
+    "  reverse=2\n  reverse*=note(3,old)\n  return 7 if text=='é雪é雪' and reverse=='éé' and old=='é' else 0\nout=store()",
+    .published 7, listContents, [1,2,3], false⟩,
+  ⟨"immutable-augment-local-tuple-alias", setup listTarget ++
+    "def store():\n  child=[7]\n  item=(child,)\n  old=item\n" ++
+    "  item+=note(1,(child,))\n  item*=note(2,2)\n  item[3][0]=9\n" ++
+    "  return 7 if len(item)==4 and len(old)==1 and old[0][0]==9 and item[0][0]==9 else 0\nout=store()",
+    .published 7, listContents, [1,2], false⟩,
+  ⟨"immutable-augment-indexed-string-saved-value", setup "['é']" ++
+    "def rhs():\n  alias[0]='changed'\n  return note(3,'雪')\n" ++
+    "note(1,alias)[note(2,0)]+=rhs()\nout=7",
+    .published 7, .sequenceContents "[\"é雪\"]", [1,2,3], false⟩,
+  ⟨"immutable-augment-indexed-tuple-saved-value", setup "[([7],)]" ++
+    "def rhs():\n  alias[0]=([99],)\n  return note(3,2)\n" ++
+    "note(1,alias)[note(2,0)]*=rhs()\nalias[0][1][0]=9\nout=7",
+    .published 7, .sequenceContents "[([9], [9])]", [1,2,3], false⟩,
+  ⟨"immutable-augment-active-dict-write-back", setup "{'k':([7],)}" ++
+    runStore "for item in target:\n    note(1,alias)[note(2,'k')]+=note(3,([8],))",
+    .guarded false, .sequenceContents "{\"k\": ([7],)}", [1,2,3], true⟩,
+  ⟨"immutable-augment-count-checks-and-empty-results", setup listTarget ++
+    "def store():\n  text=''\n  text*=2147483648\n  item=()\n  item*=-2147483649\n" ++
+    "  negative=(1,)\n  negative*=-2\n  reverse=2\n  reverse*=(7,)\n" ++
+    "  return 7 if text=='' and item==() and negative==() and reverse==(7,7) else 0\nout=store()",
+    .published 7, listContents, [], false⟩,
+  ⟨"immutable-augment-positive-count-outside-int32", setup "['é']" ++
+    "note(1,alias)[note(2,0)]*=note(3,2147483648)\nout=7",
+    .repeatCountOutOfRange 2147483648, .sequenceContents "[\"é\"]", [1,2,3], false⟩,
+  ⟨"immutable-augment-negative-count-outside-int32", setup "[(7,)]" ++
+    "note(1,alias)[note(2,0)]*=note(3,-2147483649)\nout=7",
+    .repeatCountOutOfRange (-2147483649), .sequenceContents "[(7,)]", [1,2,3], false⟩]
+
+public def frozenImmutableLabel := "pkg:frozen-immutable-augment"
+public def frozenImmutableSource := "payload=[7]\nboxed=[(payload,)]"
+
+public def frozenImmutableAugmentControls : List StoreControl := [
+  ⟨"immutable-augment-frozen-list-write-back",
+    "load('pkg:frozen-immutable-augment', imported='boxed')\n" ++ note ++
+      "target=imported\nalias=target\n" ++
+      "note(1,alias)[note(2,0)]+=note(3,([8],))\nout=7",
+    .guarded true, .sequenceContents "[([7],)]", [1,2,3], false⟩]
+
+private def immutableAugmentSize : StoreControl :=
+  ⟨"immutable-augment-utf8-byte-limit", setup "['é']" ++
+    "note(1,alias)[note(2,0)]*=note(3,32769)\nout=7 if len(target[0])==65538 else 0",
+    .sequenceSizeLimit 65538, .sequenceContents "[\"é\"]", [1,2,3], false⟩
+
+public def immutableAugmentProfileControls : List (String × String × String × String) :=
+  [(immutableAugmentSize.name, immutableAugmentSize.source, "publication", "7")]
+
 private def int (n : Int) : Lists.Value := .scalar (.int n)
 
 -- Each event stores the previous event chain alongside the new marker.
@@ -982,6 +1035,25 @@ private def dictMatches (state : State) (address : Lists.Address)
 private def number : Int ⊕ UInt64 → Lists.Value :=
   Sum.elim int fun bits => .scalar (.float bits)
 
+-- Render only the carriers observed by the sequence fixtures.
+private def sequenceContents (state : State) : Nat → Lists.Value → Option String
+  | 0, _ => none
+  | _ + 1, .scalar (.int value) => some (toString value)
+  | _ + 1, .string text => some (reprStr text)
+  | fuel + 1, .list address => do
+    let some ⟨.list fields, _⟩ := state.heap[address]? | none
+    return "[" ++ String.intercalate ", " (← fields.mapM (sequenceContents state fuel)) ++ "]"
+  | fuel + 1, .tuple address => do
+    let some ⟨.tuple fields _, _⟩ := state.heap[address]? | none
+    let suffix := if fields.length = 1 then ",)" else ")"
+    return "(" ++ String.intercalate ", " (← fields.mapM (sequenceContents state fuel)) ++ suffix
+  | fuel + 1, .dict address => do
+    let some ⟨.dict entries, _⟩ := state.heap[address]? | none
+    let rendered ← entries.mapM fun entry => do
+      return (← sequenceContents state fuel entry.key) ++ ": " ++ (← sequenceContents state fuel entry.value)
+    return "{" ++ String.intercalate ", " rendered ++ "}"
+  | _, _ => none
+
 private def targetMatches (state : State) (target : Lists.Value) (expected : StoreTarget)
     (frozen : Bool) (value : Option Lists.Value) : Bool :=
   match target, expected with
@@ -1003,6 +1075,9 @@ private def targetMatches (state : State) (target : Lists.Value) (expected : Sto
       dictMatches state address [(.string key, .list payload)] frozen &&
         listMatches state payload (values.map (Sum.elim int Lists.Value.string)) frozen
     | _ => false
+  | target@(.list address), .sequenceContents text | target@(.dict address), .sequenceContents text =>
+    (state.heap[address]?.map Lists.Cell.frozen == some frozen) &&
+      sequenceContents state 8 target == some text
   | _, _ => false
 
 private def errorMatches (target : Lists.Value) (value : Option Lists.Value)
@@ -1072,15 +1147,17 @@ private def runPlain (control : StoreControl) : Bool := Id.run do
   return reached control resolved.source
     (Modules.initializeModule resolved.program (fun _ => none) resolved.source caller) false
 
-private def runFrozen (control : StoreControl) : Bool := Id.run do
+private def runFrozenWith (label producer : String) (control : StoreControl) : Bool := Id.run do
   let sources : Array Loader.TextEntry :=
-    #[⟨frozenStoreSource.toUTF8, []⟩, ⟨control.source.toUTF8, [(frozenStoreLabel, 0)]⟩]
+    #[⟨producer.toUTF8, []⟩, ⟨control.source.toUTF8, [(label, 0)]⟩]
   let .ok prepared := Loader.prepare sources | return false
   let some consumer := prepared.manifest[1]? | return false
   match prepared.load 1 ⟨caller, []⟩ with
   | .error (.initialization 1 error) session =>
     return session.cache.map Prod.fst == [0] && reached control consumer.source (.error error session.runtime) true
   | _ => return false
+
+private def runFrozen := runFrozenWith frozenStoreLabel frozenStoreSource
 
 private def runLoadedModuleIndex (control : StoreControl) (preload : Bool) : Bool := Id.run do
   let sources : Array Loader.TextEntry :=
@@ -1117,6 +1194,44 @@ private def runLoadedModuleIndex (control : StoreControl) (preload : Bool) : Boo
         (frame.bindingValue (globalSlot "target")).toOption == some imported &&
         reached control consumer.source (.error error next.runtime) true start.runtime
     | .error .. => false
+
+#guard immutableAugmentControls.all runPlain && runPlain immutableAugmentSize
+#guard frozenImmutableAugmentControls.all (runFrozenWith frozenImmutableLabel frozenImmutableSource)
+
+-- The failed commit retains both RHS allocations and the fresh concatenation cell.
+private def retainedTupleWrite (frozen : Bool) : Bool :=
+  let binding := globalSlot "target"
+  let initial : State :=
+    { heap := #[⟨.list [int 7], frozen⟩, ⟨.tuple [.list 0] none, frozen⟩, ⟨.list [.tuple 1], frozen⟩]
+      bindings := fun key => if key = binding then some (.list 2) else none
+      iterators := if frozen then [] else [2] }
+  let receiver : Functions.Lowering.Expr := .atom (.read (.bound binding))
+  let subscript : Functions.Lowering.Expr := .atom (.scalar (.int 0))
+  let rhs : Functions.Lowering.Expr := .tuple [.list [.atom (.scalar (.int 8))]]
+  match Functions.runChecked #[] (.augmentIndexExpr .add receiver subscript rhs) initial with
+  | .ok (.error error reached) =>
+    error == (if frozen then .frozen 2 else .activeIteration 2) &&
+      reached.heap == initial.heap ++ #[
+        ⟨.list [int 8], false⟩, ⟨.tuple [.list 3] none, false⟩,
+        ⟨.tuple [.list 0, .list 3] none, false⟩] &&
+      reached.iterators == initial.iterators
+  | _ => false
+
+#guard retainedTupleWrite true && retainedTupleWrite false
+
+-- Unit repetition is a fresh outer tuple. A rejected bound or count
+-- leaves the reached carrier unchanged, even while its child is iterated.
+#guard
+  let state : State :=
+    { heap := #[⟨.list [int 7], false⟩, ⟨.tuple [.list 0] none, true⟩], iterators := [0] }
+  match Functions.applyAugmented .mul (.tuple 1) (int 1) state,
+      Functions.applyAugmented .mul (int 65537) (.tuple 1) state,
+      Functions.applyAugmented .mul (.tuple 1) (.scalar (.bool true)) state with
+  | .ok (.tuple 2) result, .error (.sequenceSizeLimit 65537) bounded,
+    .error (.augmentedType .mul (.tuple 1) (.scalar (.bool true))) badType =>
+    result.heap == state.heap.push ⟨.tuple [.list 0] none, false⟩ &&
+      result.iterators == [0] && bounded.heap == state.heap && badType.heap == state.heap
+  | _, _, _ => false
 
 #guard subscriptControls.all runPlain && frozenStoreControls.all runFrozen
 #guard addIndexControls.all runPlain && frozenAddIndexControls.all runFrozen
@@ -1166,7 +1281,7 @@ private def runLoadedModuleIndex (control : StoreControl) (preload : Bool) : Boo
     runUtf8 stringAugmentation.toUTF8 with
   | .ok (.error (.runtime (.sequenceSizeLimit 65538)) _),
     .ok (.error (.runtime (.sequenceSizeLimit 65537)) _),
-    .ok (.error (.runtime (.integerAddType (.string "a") (.string "b"))) _) => true
+    .ok (.ok published _) => published.exports.lookup "out" == some (int 4)
   | _, _, _ => false
 #guard match runUtf8 unhashableMembership.toUTF8 with
   | .ok (.error (.runtime (.unhashableKey (.list _))) _) => true

@@ -4,6 +4,7 @@ public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.Owned.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Sum.Case.Owned.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Context.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Product.Borrow.Defs
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.PackedType.Recursive.Traits.Defs
 
 import Silmaril.Semantics.Rust.RustBelt.CPS.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Thms
@@ -16,6 +17,8 @@ import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Unique.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Owned.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Function.LetCall.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Function.Recursive.Thms
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Function.Packed.Thms
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Spawn.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.Owned.BoxAccess.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Shared.Memcpy.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Sum.Construction.Thms
@@ -25,6 +28,7 @@ import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Borrow.Write.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Product.Owned.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Product.Borrow.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Aggregate.Subtype.Thms
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Aggregate.Traits.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Shared.OwnedPointer.Inclusion.Thms
 
 public section
@@ -92,6 +96,11 @@ private theorem let_cont_closed {label : String} {params scope : List String} {c
   simp only [Expr.letCont, Expr.Closed, Expr.letIn, Expr.isClosed, Expr.areClosed,
     named_cont_binders, List.cons_append, closedCont]
   simpa using closedNext
+
+private theorem fork_child_closed {ret : String} {scope : List String} {size : Nat} {child : Expr}
+    (closed : child.Closed (ret :: scope)) : (forkChild ret size child).Closed scope := by
+  apply let_cont_closed (params := ["result"]) _ closed
+  simp [Expr.Closed, value_closed]
 
 theorem body_closed {ret returnL scope T e localCont L returnTy required} (derivation : Body ret returnL scope T e localCont L returnTy required) : e.Closed scope := by
   induction derivation with
@@ -194,6 +203,9 @@ theorem body_closed {ret returnL scope T e localCont L returnTy required} (deriv
         (_ && Expr.areClosed ("_k" :: scope) (args.toList.map Expr.var))) = true
       exact Bool.and_eq_true_iff.mpr ⟨path_closed (.var (List.mem_cons_of_mem _ fnBound)),
         Bool.and_eq_true_iff.mpr ⟨wrapper, argClosed⟩⟩
+  | forkSend _ _ result _ bound _ _ _ _ workerIH tailIH =>
+    have child := closed_weaken _ (fork_child_closed (size := result.width) workerIH) bound
+    simpa [Expr.Closed, child] using tailIH
   | forgetFunction _ _ ih => exact ih
 
 end Closure
@@ -228,6 +240,55 @@ private theorem close_scoped (env : Environment) (e : Expr) {scope : List String
 private theorem close_closed (env : Environment) (e : Expr) (closed : e.Closed []) :
     env.close e = e :=
   close_scoped env e closed (by simp)
+
+/-- Restrict closure to the first binding of each name available to the child. -/
+private def restrictEnv : Environment → List String → Environment
+  | [], _ => []
+  | (name, value) :: env, scope =>
+    if name ∈ scope then (name, value) :: restrictEnv env (scope.erase name)
+    else restrictEnv env scope
+
+private theorem restrict_env_names (env : Environment) (scope : List String) (distinct : scope.Nodup)
+    (available : scope ⊆ env.names) : (restrictEnv env scope).names.Perm scope := by
+  induction env generalizing scope with
+  | nil =>
+    cases scope with
+    | nil => exact .refl _
+    | cons name rest => exact (List.not_mem_nil (available List.mem_cons_self)).elim
+  | cons binding env ih =>
+    obtain ⟨name, value⟩ := binding
+    by_cases member : name ∈ scope
+    · rw [restrictEnv, ite_eq_left member]
+      have tail : scope.erase name ⊆ Environment.names env := by
+        intro x mem
+        rcases List.mem_cons.mp (available (List.erase_subset mem)) with eq | found
+        · exact ((distinct.mem_erase_iff.mp mem).1 eq).elim
+        · exact found
+      exact (List.Perm.cons name (ih _ (distinct.erase _) tail)).trans (List.perm_cons_erase member).symm
+    · rw [restrictEnv, ite_eq_right member]
+      apply ih _ distinct
+      intro x mem
+      rcases List.mem_cons.mp (available mem) with rfl | found
+      · exact (member mem).elim
+      · exact found
+
+private theorem close_restrict (env : Environment) (scope : List String) (distinct : scope.Nodup)
+    (e : Expr) (closed : e.Closed scope) : env.close e = (restrictEnv env scope).close e := by
+  induction env generalizing scope e with
+  | nil => rfl
+  | cons binding env ih =>
+    obtain ⟨name, value⟩ := binding
+    by_cases member : name ∈ scope
+    · rw [restrictEnv, ite_eq_left member, close_cons, close_cons]
+      apply ih _ (distinct.erase _) _
+      apply closed_subst _ _ _ (value_closed value _)
+      apply closed_weaken _ closed
+      intro x here
+      by_cases equal : x = name
+      · exact List.mem_cons.mpr (.inl equal)
+      · exact List.mem_cons.mpr (.inr ((List.mem_erase_of_ne equal).mpr here))
+    · rw [restrictEnv, ite_eq_right member, close_cons, subst_eq_self_of_closed _ _ _ closed member]
+      exact ih scope distinct e closed
 
 private theorem close_var_fresh (env : Environment) (p : String) (fresh : p ∉ env.names) :
     env.close (.var p) = .var p := by
@@ -717,6 +778,33 @@ mutual
       rw [interp_width head, interp_max_width tail]
 end
 
+mutual
+  theorem layout_send (layout : Layout) : Packed.Send (layout.interp (GF := GF)) := by
+    cases layout with
+    | unit => exact fun _ _ _ => .rfl
+    | sum variants => exact sum_send _ (interp_variants_send variants)
+    | product fields => exact product_send _ (interp_variants_send fields)
+
+  private theorem interp_variants_send (layouts : List Layout) :
+      ∀ ty ∈ interpVariants (GF := GF) layouts, Packed.Send ty := by
+    cases layouts with
+    | nil => simp [interpVariants]
+    | cons head tail =>
+      intro ty mem
+      rcases List.mem_cons.mp mem with rfl | found
+      · exact layout_send head
+      · exact interp_variants_send tail ty found
+end
+
+private theorem send_slot_hasty {slot : Slot} (witness : SendSlot slot) : slot.isHasty := by
+  cases witness <;> rfl
+
+private theorem send_slot_own {slot : Slot} (witness : SendSlot slot) :
+    ∀ sender receiver vs, slot.own (GF := GF) sender vs ⊢ slot.own receiver vs := by
+  cases witness with
+  | function scheme => exact function_ownership_send scheme.interp
+  | box ty => exact box_ownership_send ty.width ty.interp.own (layout_send ty)
+
 private theorem interp_variant {types : List Layout} {tag : Nat} {ty : Layout}
     (lookup : types[tag]? = some ty) :
     (interpVariants (GF := GF) types)[tag]? = some ty.interp := by
@@ -825,6 +913,34 @@ private theorem hasty_interp_cons (env : Environment) (p : Expr) (slot : Slot)
     Context.interp (GF := GF) env ((p, slot) :: rest) =
       .hasty (env.close p) slot.own :: Context.interp env rest :=
   congrArg (· :: Context.interp env rest) (slot_entry_hasty slot _ hasty)
+
+theorem send_context_excludes_loans {input : OwnedDerivation.Context} {p : Expr} {κ parent : Lft} {ty : Layout}
+    (send : ∀ entry ∈ input, SendSlot entry.2) :
+    (p, .unique κ ty) ∉ input ∧ (p, .whole (.unique κ ty)) ∉ input ∧
+      (p, .blockedBox κ ty) ∉ input ∧ (p, .blockedUnique κ parent ty) ∉ input := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> intro mem <;> cases send _ mem
+
+theorem send_context_interp (env : Environment) (input : OwnedDerivation.Context)
+    (send : ∀ entry ∈ input, SendSlot entry.2) (sender receiver : NaInvPoolName) :
+    typeCtx sender (Context.interp (GF := GF) env input) ⊢ typeCtx receiver (Context.interp env input) := by
+  induction input with
+  | nil => exact .rfl
+  | cons entry rest ih =>
+    obtain ⟨path, slot⟩ := entry
+    have head := send (path, slot) List.mem_cons_self
+    rw [hasty_interp_cons _ _ _ _ (send_slot_hasty head)]
+    iunfold typeCtx
+    iintro ⟨Hentry, Hrest⟩
+    isplitl [Hentry]
+    · iunfold typeCtxEntry at Hentry
+      iunfold typeCtxEntry
+      icases Hentry with ⟨%value, %pathValue, Hown⟩
+      iexists value
+      isplit
+      · ipureintro
+        exact pathValue
+      · iapply send_slot_own head sender receiver [value] $$ Hown
+    · iapply ih (fun entry mem => send entry (List.mem_cons_of_mem _ mem)) $$ Hrest
 
 private theorem interp_extend_cons (env : Environment) (x : String) (v : Value)
     (T : OwnedDerivation.Context) (slot : Slot) (scope : List String) (names : env.names.Perm scope)
@@ -1617,6 +1733,47 @@ private theorem typed_continuation_tail {returnTy : FunctionArgument} {ret : Str
   rw [interp_extend env target.name k T scope names pathsBound, close_extend] at typed
   exact typed
 
+private theorem fork_child_typed (E : ExternalCtx) (T : TypeCtx GF) (ret : String)
+    (result : Layout) (child : Expr) (closed : child.Closed [ret])
+    (typed : ∀ k : Value, ⊢ typedBody E [] [returnEntry [] k (.owned result)] T
+      (child.subst ret k.toExpr)) :
+    ⊢ typedBody E [] [] T (forkChild ret result.width child) := by
+  let params : Vector Binder 1 := #v[.named "result"]
+  let finish := Expr.letIn .anon (deleteExpr (result.width : Int) (.var "result")) (.lit .poison)
+  let inputs : Vector Value 1 → TypeCtx GF := (returnEntry (GF := GF) [] exitCont (.owned result)).inputs
+  have finishClosed : finish.Closed (Binder.names (.named ret :: params.toList)) := by
+    simp [finish, params, Expr.Closed, Expr.letIn, Expr.isClosed, Expr.areClosed,
+      Binder.names, Binder.name?, deleteExpr, value_closed]
+  change ⊢ typedBody E [] [] T (.letCont (.named ret) params.toList finish child)
+  iapply type_cont_norec E [] [] [] T inputs (.named ret) params finish child finishClosed closed $$ [] []
+  · iintro %k
+    exact typed k
+  · iintro %k %args
+    have step : continuationBody (.named ret) params finish k args =
+        .letIn .anon (deleteExpr (result.width : Int) args[0].toExpr) (.lit .poison) := by
+      have singleton : args.toList = [args[0]] := by
+        apply List.ext_getElem (by simp)
+        intro i hi hj
+        have zero : i = 0 := by simpa using hi
+        subst i
+        simp
+      unfold continuationBody
+      rw [singleton]
+      simp [params, finish, Expr.substValues, Expr.substList, Expr.substBinder, Expr.letIn,
+        Expr.subst, Expr.substEach, deleteExpr, value_fixed]
+    rw [step]
+    have size := interp_width (GF := GF) result
+    have ownSize := sized (GF := GF) (.initialized result)
+    have perm : (inputs args).Perm
+        [.hasty args[0].toExpr (boxOwnership result.width result.interp.own)] := by
+      change [TypeCtxEntry.hasty args[0].toExpr (boxOwnership result.interp.size result.interp.own)].Perm _
+      rw [size]
+    iapply type_delete E [] [] _ [] result.width result.interp.own ownSize _ _ (by rfl) perm
+    iunfold typedBody
+    iintro %tid _ _ _ _ _ _
+    iapply wp_value (show Language.IntoVal (.lit .poison) (.lit .poison : Value) from ⟨rfl⟩)
+    itrivial
+
 theorem body_typed_with_locals {ret returnL scope T e localCont L returnTy required} (derivation : Body ret returnL scope T e localCont L returnTy required)
     (E : ExternalCtx) (available : required ⊆ E) (C : ContCtx GF) (env : Environment) (names : env.names.Perm scope)
     (matching : ContinuationsInterp returnL ret env localCont C returnTy) (pathsBound : ∀ a ∈ T, PathBound scope a.1) :
@@ -2185,6 +2342,65 @@ theorem body_typed_with_locals {ret returnL scope T e localCont L returnTy requi
       (close_for_binder env out names (body_closed tail)) closedP closedPs memFn available alive borrowsLive declared extract
     exact typed_under_binder E L ret localCont C env scope out rest (.whole signature.result.contents)
       next names matching (inputs_frame_bound take pathsBound) fresh rfl (ih E available C)
+  | @forkSend ret returnL returnTy required L localCont n scope T rest childRet child next
+      selected slots result distinct bound send take worker tail workerIH tailIH =>
+    let inputs := argumentContext selected slots
+    let bindings := restrictEnv env selected.toList
+    have chosen := List.nodup_cons.mp distinct
+    have bindingNames : bindings.names.Perm selected.toList :=
+      restrict_env_names env _ chosen.2 (fun _ mem => names.mem_iff.mpr (bound _ mem))
+    have childClosed := close_for_binder bindings childRet bindingNames (body_closed worker)
+    have closedFork : (Expr.fork (forkChild childRet result.width child)).Closed selected.toList :=
+      fork_child_closed (body_closed worker)
+    have closeFork : env.close (.fork (forkChild childRet result.width child)) =
+        .fork (forkChild childRet result.width (bindings.close child)) := by
+      rw [close_restrict env _ chosen.2 _ closedFork]
+      have close_fork (e : Expr) (env : Environment) : env.close (.fork e) = .fork (env.close e) := by
+        induction env generalizing e with
+        | nil => rfl
+        | cons binding env ih =>
+          obtain ⟨name, value⟩ := binding
+          simp only [close_cons, Expr.subst, ih]
+      change bindings.close (.fork (forkChild childRet result.width child)) = _
+      rw [close_fork]
+      apply congrArg Expr.fork
+      let exit := Expr.recursive (.named childRet) [.named "result"]
+        (.letIn .anon (deleteExpr (result.width : Int) (.var "result")) (.lit .poison))
+      have fixed : exit.Closed [] := by
+        simp [exit, Expr.Closed, Expr.isClosed, Expr.areClosed, Expr.letIn, Binder.names, Binder.name?,
+          deleteExpr, value_closed]
+      change bindings.close (.letIn (.named childRet) exit child) =
+        .letIn (.named childRet) exit (bindings.close child)
+      rw [close_let bindings _ _ _ (fresh_for_let bindings bindingNames chosen.1), close_closed _ _ fixed]
+    have inputPaths := argument_paths selected slots (fun _ mem => mem)
+    have sameInput : Context.interp (GF := GF) env inputs = Context.interp bindings inputs := by
+      unfold Context.interp
+      apply List.map_congr_left
+      intro entry mem
+      obtain ⟨path, slot⟩ := entry
+      change slot.entry (env.close path) = slot.entry (bindings.close path)
+      rw [close_restrict env _ chosen.2 _ (path_closed (inputPaths (path, slot) mem))]
+    have childTyped : ⊢ typedBody E [] [] (Context.interp bindings inputs)
+        (forkChild childRet result.width (bindings.close child)) := by
+      apply fork_child_typed E _ childRet result _ childClosed
+      intro k
+      let childEnv : Environment := bindings ++ [(childRet, k)]
+      have retValue : childEnv.close (.var childRet) = k.toExpr := by
+        rw [close_extend, close_var_fresh bindings _ (fun mem => chosen.1 (bindingNames.mem_iff.mp mem))]
+        simp [Expr.subst]
+      have bodyTyped := workerIH E available [returnEntry [] k (.owned result)] childEnv
+        (extended_names bindings childRet k bindingNames) (.nil retValue)
+        (fun a mem => path_weaken (inputPaths a mem) (fun _ h => List.mem_cons_of_mem _ h))
+      rw [interp_extend bindings childRet k inputs _ bindingNames inputPaths, close_extend] at bodyTyped
+      exact bodyTyped
+    have fork := type_fork_ctx_instr E L (Context.interp bindings inputs) [] _
+      (send_context_interp bindings inputs send) childTyped
+    rw [← sameInput, List.append_nil] at fork
+    rw [close_let env .anon _ _ (by simp [Binder.names, Binder.name?]), closeFork]
+    iapply type_seq E L C _ (Context.interp env rest) (Context.interp env inputs) []
+      (.fork _) (env.close next) (scope_after env names (body_closed tail)) fork
+      (extract_inputs_frame_interp E L env take)
+    exact tailIH E available C env names matching (inputs_frame_bound take pathsBound)
   | @forgetFunction ret returnL returnTy required L localCont n scope T rest p e scheme take tail ih =>
     have extract := extract_interp (GF := GF) E L env take
     iapply typed_body_tctx_incl E L C (tctx_incl_trans E L extract (tctx_drop_head E L _ _))

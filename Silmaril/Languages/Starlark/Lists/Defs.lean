@@ -413,8 +413,8 @@ def repeatContainer (elements : Address → Meaning (List Value))
   let copies ← fromExcept (checkedRepeatCount fields.length count)
   pack (repeatFields fields copies)
 
-/-- The heap expression route also admits sequence operations. Augmentation
-uses its separately staged operation and the scalar-only `eval`. -/
+/-- The heap expression route also admits sequence operations. Immutable
+sequence augmentation calls these same checked primitives after operand evaluation. -/
 def ScalarOp.apply : ScalarOp → List Value → Meaning Value
   | .binary .bitOr, [.dict left, .dict right] => unionDict left right
   | .binary .add, [.string left, .string right] => do

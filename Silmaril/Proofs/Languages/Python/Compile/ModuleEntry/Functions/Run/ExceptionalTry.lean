@@ -120,7 +120,7 @@ private theorem run_preserves {state failure action : Type}
   have pendingKeeps : property
       (Compile.ModuleEntry.Functions.ExceptionalTry.afterBody (runSuite step) isPythonError operations
         (runSuite step initial plan.body) plan.handlers plan.otherwise).reached := by
-    unfold Compile.ModuleEntry.Functions.ExceptionalTry.afterBody
+    unfold Compile.ModuleEntry.Functions.ExceptionalTry.afterBody Compile.ModuleEntry.Functions.ExceptionalTry.afterBodyWith
     split
     · exact suiteKeeps _ afterBodyKeeps
     · split

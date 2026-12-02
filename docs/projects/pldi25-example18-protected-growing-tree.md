@@ -297,3 +297,59 @@ for `CaseEctx`, `464–467` for `CasePS`, and `489–491` for
 `CopyBS`. The open-call closure and scheduler fairness use the pinned
 anchors above. The certified branch grammar uses a singleton scalar
 load and two arms indexed by 0 and 1.
+
+## A callee and cyclic peer writing the same public byte
+
+`Graph.advance_effect` exposes the checked callee step's exact paired
+effect before any peer frame is imposed. Its store case requires a
+one-byte `PublicStore` with a successful fixed-tree write on each side.
+The `Separate` hypotheses keep both writers outside the protected
+referent, the fresh pointer allocation, and private heaplets. Writer
+sites can have the same location, provided each tag has its own fixed-tree
+permit.
+
+`SharedWriters.callee_frame` renews every permit in the supplied cyclic
+footprint. An overwrite preserves the borrow trees and call sets, and
+allocation at the overwritten byte is witnessed by the new scalar.
+At a shared location the related written scalars witness `PublicAt`.
+At every other location the previous `PublicAt` proof still applies.
+`SharedWriters.peer_frame` also transports the Active reader world,
+including the operational protector and the callee's read and write
+permissions. Loaded case guards reside in the residual code and survive
+later writes.
+
+`SharedWriters.match_callee` and `SharedWriters.match_peer` invert a
+physical selection and match one source selection at the same original
+index. The callee obtains a real ordinary source step from reachable
+physical `Finite.Safe` by excluding a fork at its evaluation focus.
+The cyclic proof reuses the existing dispatch, store, and bind inversion.
+Both matches preserve every unselected lookup, so a pair of selected
+overlap steps adds no stutter or birth obligation.
+
+`literal_shared_writer_schedules` starts from literal aliased
+`InitCall` and checks both physical executions under source safety.
+A peer forks, the active callee writes 0, and a cyclic peer writes 1
+to that same byte. One schedule loads 0 before the peer write and
+takes the exit arm after it. The other loads 1 after the peer write
+and takes the recursive arm. Its explicit fair continuation on each
+physical pool selects the peer three times and the caller three times
+per round.
+
+The pinned rules are `tree_borrows/expr_semantics.v:464–467,489–504`
+for the case, copy, and write reductions, and
+`tree_borrows/bor_semantics.v:918–926` for access through the borrow tree.
+The local simulation retains the source-ready and continuation shape of
+`simulation/closed_sim.v:629–693`.
+
+The existing growing-tree caller interface consumes exact heap equality
+for every unselected peer, and its literal initializer admits only
+callee-disjoint peer blocks. The shared-writer lemmas replace that equality
+with a renewed permit and `PublicAt` for the cyclic slot. To obtain fair
+transfer from literal entry for overlapping writers, the growing caller
+and initialization interfaces must carry this weaker frame at cyclic
+slots while continuing to transport the ordinary and pending fork
+frames. The current overlap result covers the active callee and cyclic
+slot selections. The existing full fair-adequacy theorem still uses
+the disjoint footprint policy.
+
+[Shared-writer theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)

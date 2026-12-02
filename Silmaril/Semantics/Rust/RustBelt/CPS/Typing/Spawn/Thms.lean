@@ -29,6 +29,15 @@ theorem box_ownership_send (size : Nat) (own : Ownership GF)
     boxOwnership size own sender vs ⊢ boxOwnership size own receiver vs :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.box_ownership_send size own send sender receiver vs
 
+/-- Transfer an interpreted Send context to one separately initialized
+fork child. The parent keeps its full pool, local lifetimes and residual
+entries. The child starts with empty local and continuation contexts. -/
+theorem type_fork_ctx_instr (E : ExternalCtx) (L : LocalCtx) (input rest : TypeCtx GF)
+    (child : Expr) (send : ∀ sender receiver, typeCtx sender input ⊢ typeCtx receiver input)
+    (typed : ⊢ typedBody E [] [] input child) :
+    ⊢ typedInstruction E L (input ++ rest) (.fork child) (fun _ => rest) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.type_fork_ctx_instr E L input rest child send typed
+
 /-- The child-entry seam of `spawn_type` (`typing/lib/spawn.v:95–109`).
 Move one Send-owned value to a separately initialized fork child. The
 child starts with empty local and continuation contexts. The parent gets

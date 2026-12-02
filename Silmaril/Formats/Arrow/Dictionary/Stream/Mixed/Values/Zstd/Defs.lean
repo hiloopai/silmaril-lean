@@ -56,11 +56,15 @@ def finish (input : KBytes) (state : State) : Termination :=
   if state.cursor.offset + 8 = input.len then .eos state.cursor.offset
   else fail state (.typed (.stream (.frame .trailingBytes)))
 
-def readSchema (limits : Limits) (ipc : Arrow.Limits) (bytes : KBytes) :
-    Except Arrow.Error (List MixedValueField) := do
+def readNormalizedSchema (nameCap : Nat) (ipc : Arrow.Limits) (bytes : KBytes) :
+    Except Arrow.Error (Bool × List MixedValueField) := do
   let nameBytes ← BodyCompression.schemaNameBytes ipc bytes
-  if limits.body.schemaNameBytes < nameBytes then throw (.limit .metadataBytes)
-  readMixedValueCompressedFields ipc bytes
+  if nameCap < nameBytes then throw (.limit .metadataBytes)
+  readMixedValueCompressedSchema ipc bytes
+
+def readSchema (limits : Limits) (ipc : Arrow.Limits) (bytes : KBytes) :
+    Except Arrow.Error (List MixedValueField) :=
+  (readNormalizedSchema limits.body.schemaNameBytes ipc bytes).map Prod.snd
 
 def available (state : State) (work : Nat) : Budget :=
   { state.budget with expanded := min state.budget.expanded (state.cursor.work - work) }
@@ -71,8 +75,10 @@ def bodyLimits (limits : Limits) (state : State) (work : Nat) : BodyCompression.
 def advance (state : State) (size body fixed : Nat) (charge : Budget) : State :=
   ⟨state.cursor.advance size body (fixed + charge.expanded), state.physical - body, state.budget.subtract charge⟩
 
-def expand (limits : Limits) (fields : List Arrow.Field) (state : State) (fixed : Nat)
-    (message : BatchMessage) (body : KBytes) : Except Error (List ExpandedBuffer × Budget) := do
+/-- Reserve the codec work without decoding a payload. The indexed file
+reader can run this before loading any base or exposing any record. -/
+def prepare (limits : Limits) (fields : List Arrow.Field) (state : State) (fixed : Nat)
+    (message : BatchMessage) (body : KBytes) : Except Error (BodyCompression.Internal.Prepared × Budget) := do
   checkSource .body body |>.mapError .buffer
   let caps := bodyLimits limits state fixed
   Body.checkBudget caps.observation fields.length message.metadata.rowCount
@@ -80,10 +86,14 @@ def expand (limits : Limits) (fields : List Arrow.Field) (state : State) (fixed 
   let prepared ← (prepareBuffers caps body message.metadata.buffers).mapError .buffer
   let charge := Budget.charge fields ⟨message.metadata, message.bodyLength⟩ prepared
   let budget := available state fixed
-  if charge.Within budget then
-    let logical ← (expandBuffers caps body 0 prepared.plans).mapError .buffer
-    return (logical, charge)
+  if charge.Within budget then return (prepared, charge)
   else throw (.budget charge budget)
+
+def expand (limits : Limits) (fields : List Arrow.Field) (state : State) (fixed : Nat)
+    (message : BatchMessage) (body : KBytes) : Except Error (List ExpandedBuffer × Budget) := do
+  let (prepared, charge) ← prepare limits fields state fixed message body
+  let logical ← (expandBuffers (bodyLimits limits state fixed) body 0 prepared.plans).mapError .buffer
+  return (logical, charge)
 
 def expandStep (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
     (state : State) (structural size : Nat) (message : BatchMessage) :

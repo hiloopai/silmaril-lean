@@ -48,6 +48,8 @@ abbrev CallAssertionPlan := CallAssertion.Plan Argument Core.Module.Functions.Op
 
 inductive TryStep (scope : Scope) where
   | plain (step : ExceptionalTry.Step scope)
+  | assertContext (test : ExceptionalTry.ContextTest scope)
+  | reraise
   | assertCall (plan : CallAssertionPlan)
   | flat (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Core.Module.Functions.Operand)
   | nested (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Argument)
@@ -141,6 +143,8 @@ def lowerCallAssertion {scope : Scope}
 
 def lowerTryStep {scope : Scope} : ExceptionalTry.CallStep scope → Except CompileError (TryStep scope)
   | .plain step => .ok (.plain step)
+  | .assertContext test => .ok (.assertContext test)
+  | .reraise => .ok .reraise
   | .assertCall plan => (lowerCallAssertion plan).elim (.error .callOperand) (fun code => .ok (.assertCall code))
   | .flat target name _ operands =>
     (operands.mapM callOperand?).elim (.error .callOperand) fun arguments =>
@@ -418,14 +422,45 @@ def prepareChainedCall (session : Session) (destination : Core.Module.Functions.
   prepareNestedCallWith session destination arguments fun callee body =>
     .call callee (.readGlobal factory) (inputs.map Core.Module.Functions.Operand.lower) body
 
+/-- A nullary stock bound call on a live exhausted iterator raises a fresh
+exception before the rest of the assertion is evaluated. This witness is
+usable only in the inactive protected module suite. -/
+def directExhaustion (heap : Heap) (globals : Core.Closure.Executor.GlobalLookup)
+    (plan : CallAssertionPlan) : Bool :=
+  match plan.call with
+  | .attributeCall read [] =>
+    match read.read heap globals with
+    | .ok (.boundIteratorNext identity) =>
+      Core.Closure.Iterator.remaining? heap identity == some []
+    | _ => false
+  | _ => false
+
+/-- The native error and the reached stock-call witness must both agree.
+Other failures keep their original payload and heap. -/
+def recordFreshStop (fresh : Bool) (heap : Heap) : RuntimeError → RuntimeError × Heap
+  | error@(.raisedInstance (.empty .stopIteration)) =>
+    if fresh then Core.Closure.Exception.unchainedStopIteration heap else (error, heap)
+  | error => (error, heap)
+
+def readContextIdentity {scope : Scope} (heap : Heap) (globals : Core.Closure.Executor.GlobalLookup)
+    (test : ExceptionalTry.ContextTest scope) : Except Core.Closure.Failure Bool := do
+  let read : Attribute := ⟨test.receiver, Core.Closure.Exception.contextAttribute⟩
+  let actual ← Core.Module.Identity.project (fun v => v.scalar?.bind Core.Module.Value.singleton?)
+    .unsupportedExceptionContext (read.read heap globals)
+  Core.Module.Identity.scan actual [(test.operator, fun _ => .ok .none_)]
+
 inductive TryPhase (scope : Scope) where
   | body (handlers : List (ExceptionalTry.Arm (TryStep scope))) (otherwise cleanup : List (TryStep scope))
-  | arm (cleanup : List (TryStep scope)) (target : Option String)
+  | arm (cleanup : List (TryStep scope)) (target : Option String) (active : Option Completion)
   | cleanup (pending : Completion)
+
+def TryPhase.inactiveBody {scope : Scope} : TryPhase scope → Bool
+  | .body .. => true
+  | _ => false
 
 inductive TryState (scope : Scope) where
   | suite (session : Session) (steps : List (TryStep scope)) (phase : TryPhase scope)
-  | calling (invocation : Invocation) (steps : List (TryStep scope)) (phase : TryPhase scope)
+  | calling (invocation : Invocation) (steps : List (TryStep scope)) (phase : TryPhase scope) (freshStop : Bool)
   | done (session : Session) (completion : Completion)
 
 inductive State (scope : Scope) where
@@ -453,6 +488,11 @@ def Completion.isPythonError : Completion → Bool
   | .raised _ | .assertionError => true
   | _ => false
 
+def TryPhase.active? {scope : Scope} : TryPhase scope → Option Completion
+  | .arm _ _ active => active
+  | .cleanup pending => if pending.isPythonError then some pending else none
+  | .body .. => none
+
 def raiseValue : Value → ExceptionalTry.RaiseValue
   | .exceptionClass kind => .stockClass kind
   | .exceptionInstance value => .exceptionInstance value
@@ -465,7 +505,7 @@ def raiseText? : Value → Option Core.Text
 
 def exceptionalStep {scope : Scope} (session : Session) : ExceptionalTry.Step scope → Except Completion Session
   | .scalar action => scalarStep session action
-  | .raiseName operand => .error (.raised (operand.error session.globals raiseValue))
+  | .raiseName operand => .error ((operand.checkedError session.globals raiseValue).elim .scalarProfile .raised)
   | .raiseCall call => .error ((call.error session.globals raiseValue raiseText?).elim .scalarProfile .raised)
   | .raiseInactive => .error (.raised .noActiveException)
 
@@ -504,7 +544,7 @@ def tryCleanup {scope : Scope} (session : Session) (completion : Completion)
 
 def finishTrySuite {scope : Scope} (session : Session) (completion : Completion) : TryPhase scope → TryState scope
   | .body handlers otherwise cleanup =>
-    if completion == .normal then .suite session otherwise (.arm cleanup none)
+    if completion == .normal then .suite session otherwise (.arm cleanup none none)
     else if completion.isPythonError then
       match ExceptionalTry.selectHandler matchHandler session completion handlers with
       | .ok none => tryCleanup session completion cleanup
@@ -512,10 +552,10 @@ def finishTrySuite {scope : Scope} (session : Session) (completion : Completion)
       | .ok (some selected) =>
         let bound := selected.target.elim (.ok session) fun name => bindCaught session name completion
         match bound with
-        | .ok before => .suite before selected.body (.arm cleanup selected.target)
+        | .ok before => .suite before selected.body (.arm cleanup selected.target (some completion))
         | .error failure => tryCleanup session failure cleanup
     else .done session completion
-  | .arm cleanup target => tryCleanup (target.elim session session.unbindGlobal) completion cleanup
+  | .arm cleanup target _ => tryCleanup (target.elim session session.unbindGlobal) completion cleanup
   | .cleanup pending => .done session (if completion == .normal then pending else completion)
 
 def advanceTry {scope : Scope} (table : CodeTable) : TryState scope → List Event × TryState scope
@@ -527,18 +567,30 @@ def advanceTry {scope : Scope} (table : CodeTable) : TryState scope → List Eve
       ([], match exceptionalStep session action with
         | .ok reached => .suite reached rest phase
         | .error failure => finishTrySuite session failure phase)
-    | .assertCall plan => ([], .calling (prepareCallAssertion session plan) rest phase)
+    | .assertContext test =>
+      ([], match readContextIdentity session.heap session.globals test with
+        | .ok true => .suite session rest phase
+        | .ok false => finishTrySuite session .assertionError phase
+        | .error (.defined error) => finishTrySuite session (.raised error) phase
+        | .error _ => finishTrySuite session (.executorFault .unsupportedExceptionContext) phase)
+    | .reraise =>
+      ([], finishTrySuite session (phase.active?.getD (.raised .noActiveException)) phase)
+    | .assertCall plan =>
+      let fresh := phase.inactiveBody && directExhaustion session.heap session.globals plan
+      ([], .calling (prepareCallAssertion session plan) rest phase fresh)
     | .flat destination name arguments =>
-      ([], .calling (session.prepareCall destination (.readGlobal name) arguments) rest phase)
+      ([], .calling (session.prepareCall destination (.readGlobal name) arguments) rest phase false)
     | .nested destination name arguments =>
-      ([], .calling (prepareNestedCall session destination name arguments) rest phase)
-  | .calling invocation rest phase =>
+      ([], .calling (prepareNestedCall session destination name arguments) rest phase false)
+  | .calling invocation rest phase fresh =>
     let (events, reached) := invocation.runPrefix table 1
     (events, match reached.finish? with
-      | none => .calling reached rest phase
+      | none => .calling reached rest phase fresh
       | some observed => match observed.completion with
         | .returned _ => .suite observed.residual rest phase
-        | .raised error => finishTrySuite observed.residual (.raised error) phase
+        | .raised error =>
+          let (raised, heap) := recordFreshStop fresh observed.residual.heap error
+          finishTrySuite { observed.residual with heap } (.raised raised) phase
         | .assertionError => finishTrySuite observed.residual .assertionError phase
         | .fault fault => finishTrySuite observed.residual (.executorFault fault) phase)
 
@@ -599,6 +651,7 @@ def operandFailure : Core.Closure.Failure → Completion
   | .unsupportedEqualityOperands => .executorFault .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => .executorFault .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => .executorFault .unsupportedPreparedCall
+  | .unsupportedExceptionContext => .executorFault .unsupportedExceptionContext
   | .unsupportedHandlerFilter => .executorFault .unsupportedHandlerFilter
   | .unsupportedStockAttributeStore => .executorFault .unsupportedStockAttributeStore
   | .unsupportedAssertionMessage => .executorFault .unsupportedAssertionMessage

@@ -64,6 +64,17 @@ inductive Pending (m : Model) (reads : Sparse.Place → Prop) (names : Helpers) 
   | dispatch : Pending m reads names (callExpr "g" m.argGT) (callExpr "g" m.argGS)
   | body {t s} : Body names reads m.allowed m.scalarRel t s → Pending m reads names t s
 
+/-- A checked callee reduction exposes its paired heap effect. Both continuations
+retain the active world, including the operational protector. -/
+abbrev EffectAdvance (m : Model) (reads : Sparse.Place → Prop) (names : Helpers)
+    (a b : Source.Expr) (t s : Sparse.State) : Prop :=
+  ∃ nextT nextS t' s', Activation.Step m.targetProgram t (seq a m.restGT) nextT t' ∧
+    (∀ {peer after}, Activation.Step m.targetProgram t (seq a m.restGT) peer after →
+      peer = nextT ∧ after = t') ∧
+    Activation.Step m.sourceProgram s (seq b m.restGS) nextS s' ∧
+    Readers.ReaderNext (Pending m reads names) m.restGT m.restGS nextT nextS ∧
+    Readers.ActiveReaderUsing m reads t' s' ∧ Callee.Read.AccessEffect m.allowed m.scalarRel t s t' s'
+
 abbrev Tail (m : Model) (reads : Sparse.Place → Prop) (names : Helpers) :=
   CPS.TailUsing m reads (Pending m reads names)
 

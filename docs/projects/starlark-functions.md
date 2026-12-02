@@ -876,6 +876,32 @@ or the existing `integerAddType` tag for addition.
 
 [Scalar agreement](../../Silmaril/Languages/Starlark/Functions/Thms.lean) · [Augmented assignments in the pinned spec][augmented] · [Go compilation][go-augmented] · [Go operator dispatch][go-inplace-add] · [Go write dispatch][go-write] · [Lean fixtures](../../Silmaril/Languages/Starlark/Functions/NativeSubscriptChecks.lean) · [Pinned Go fixtures](../../examples/starlark/subscript-assignment/check.go)
 
+#### Immutable sequence augmentation
+
+String and tuple `+=` and `*=` use the checked ordinary sequence
+operations. Repetition accepts an integer in either operand position.
+An empty carrier bypasses count conversion, and a nonempty carrier
+checks the signed 32-bit count before interpreting a nonpositive count
+as empty. The existing 65,536-byte or immediate-slot result limit
+applies. Reached count and size errors precede write-back and retain the
+RHS state.
+
+String results are values. Tuple concatenation and repetition use the
+existing allocator to append a fresh cell, passing the original child
+references in order. An old tuple or shared child can be frozen or
+actively iterated. The operator reads the tuple and never changes its
+children. The checked heap records a new outer tuple even for unit or
+zero repetition. Pinned Go can reuse immutable backing storage.
+
+`exec_index_writeback` isolates the one receiver and index evaluation
+and the old-value read before the RHS. `exec_index_failed` identifies
+the failure state with the entire post-operation state, including RHS
+effects and a fresh tuple. `exec_name_writeback` captures the old
+binding and performs the ordinary lexical write after a successful
+operation.
+[Checked augmentation theorems](../../Silmaril/Languages/Starlark/Functions/AugmentedSequence/Thms.lean) ·
+[Shared source controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+
 #### In-place list values in indexed augmentation
 
 The native operation also admits a list as the saved old value and a
@@ -893,9 +919,8 @@ exposes this case directly.
 
 Pinned Go performs this list mutation in `INPLACE_ADD`, then executes
 `SETINDEX`. The checked operation uses the existing core cursor
-snapshot. Addition admits numeric pairs and these list extensions.
-Unsupported addition pairs retain `integerAddType`. Go's wider binary fallback,
-including string and tuple concatenation, remains outside this profile.
+snapshot. The immutable cases above use the ordinary sequence operation.
+Unsupported addition pairs retain `integerAddType`.
 [Exact agreement and write-failure rule](../../Silmaril/Languages/Starlark/Functions/Lowering/Denotation/Thms.lean) · [Pinned Go operation][go-inplace-add]
 
 ### Lexical-name augmentation

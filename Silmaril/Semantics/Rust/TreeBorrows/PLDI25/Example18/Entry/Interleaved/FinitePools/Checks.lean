@@ -2,6 +2,7 @@ module
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Overwrite.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.SharedWriters.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.Thms
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.Selection
@@ -54,6 +55,7 @@ import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.B
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Body.Basic
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Frames
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.Aliases.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.Aliases.Read.Adapter.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.Aliases.Read.Termination.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Thms
@@ -6440,9 +6442,9 @@ private theorem loaded_branch_adequacy (safe : Fork.Finite.Safe branchProgram (l
   fixture_graph_adequacy_at loaded_branch_entry branchCycle rfl rfl branch_cycle_certified branch_f branch_helpers branch_g
     branch_tables (by intro side; cases side <;> rfl) safe
 
-private theorem load_branch {value : Int} {state : Sparse.State} {rest : Source.Expr}
+private theorem load_branch {program : OpenCall.Program} {value : Int} {state : Sparse.State} {rest : Source.Expr}
     (permit : StablePermit p state) (atByte : state.heap p.location = some (.integer value)) :
-    Scheduled.Step branchProgram state (seq branchBody rest)
+    Scheduled.Step program state (seq branchBody rest)
       (.inl (seq (.caseE (.val [.integer value]) [branchExit, branchCall]) rest)) state := by
   obtain ⟨tree, atTree, fixed⟩ := permit.fixedTree
   have memory : Source.readMem state.heap p.location.1 p.location.2 p.size = some [.integer value] := by
@@ -6450,14 +6452,14 @@ private theorem load_branch {value : Int} {state : Sparse.State} {rest : Source.
   exact (checked [.caseScrutinee [branchExit, branchCall], .letRhs none rest]
     (⟨[], _, _, rfl, rfl, Allocation.Head.entry (.copyBind (.copyPositive (by simp [permit.size]) memory
       (Callee.Read.blocks_read_of_fixed_write permit.size atTree fixed)))⟩ :
-        Source.PrimStep (Allocation.Head branchProgram) (.copy (.place p)) state (.val [.integer value]) state [])).1
+        Source.PrimStep (Allocation.Head program) (.copy (.place p)) state (.val [.integer value]) state [])).1
 
-private theorem choose_branch {value : Int} {state : Sparse.State} {rest selected : Source.Expr}
+private theorem choose_branch {program : OpenCall.Program} {value : Int} {state : Sparse.State} {rest selected : Source.Expr}
     (nonnegative : 0 ≤ value) (found : ([branchExit, branchCall] : List Source.Expr)[value.toNat]? = some selected) :
-    Scheduled.Step branchProgram state (seq (.caseE (.val [.integer value]) [branchExit, branchCall]) rest)
+    Scheduled.Step program state (seq (.caseE (.val [.integer value]) [branchExit, branchCall]) rest)
       (.inl (seq selected rest)) state :=
   (checked [.letRhs none rest] (⟨[], _, _, rfl, rfl, .entry (.openCall (.pure (.casePS nonnegative found)))⟩ :
-    Source.PrimStep (Allocation.Head branchProgram) (.caseE (.val [.integer value]) [branchExit, branchCall])
+    Source.PrimStep (Allocation.Head program) (.caseE (.val [.integer value]) [branchExit, branchCall])
       state selected state [])).1
 
 private theorem branch_again {state : Sparse.State} {rest : Source.Expr} :
@@ -6657,6 +6659,290 @@ private theorem literal_loaded_branch_schedules (safe : Fork.Finite.Safe branchP
     ⟨matched, sourceExit, agrees, sourceRun⟩, retryRun, atOne, rfl, again,
     ⟨recursive, sourceRecursive, recursiveAgrees, recursiveRun⟩, fair, sourceFair, rfl,
     fun n => ⟨rfl, rfl, sourceLive n, sourceFair (n + 1) 0 (sourceLive n)⟩⟩
+
+section SharedWriterChecks
+
+open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools (lift_step overwrite_permit)
+open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Steps (let_step)
+
+private def sharedCycle : Tree.MultiLoop.Site :=
+  ⟨"sharedCycle", [p], ⟨p, .integer 1, .integer 1⟩, []⟩
+
+private def sharedBody : Source.Expr := seq (Callee.store p (.integer 0)) branchBody
+
+private def sharedG : OpenCall.Function := ⟨"argument", sharedBody⟩
+
+private def sharedProgram : OpenCall.Program := fun name =>
+  if name = "g" then some sharedG else
+  if name = "f" then some ⟨"arg", .val []⟩ else
+  if name = sharedCycle.name then some (sharedCycle.fn true) else branchProgram name
+
+private abbrev sharedPeers : List Thread := [.inl cpsForkPlan.target, .inl sharedCycle.call]
+
+private abbrev sharedStart (side : Bool) : Example18.Pool :=
+  pool (Scheduled.initial aliased (1, 0) 1 (.val []) (.val []) side) sharedPeers
+
+private abbrev sharedModel (block : Block) :=
+  Scheduled.model sharedProgram sharedProgram (· = p) Eq Eq view owners aliased
+    (1, 0) 1 block (.val []) (.val []) (.val []) (.val [])
+
+private theorem shared_applies : sharedG.apply (.val []) = sharedBody := by
+  have branch := branch_fn_applies (.val [])
+  change branchBody.subst "argument" (.val []) = branchBody at branch
+  simp only [sharedG, OpenCall.Function.apply, sharedBody, seq, Callee.store, Expr.subst.eq_13,
+    Expr.subst.eq_10, Expr.subst.eq_18, Expr.subst.eq_17, branch, ite_self]
+
+private theorem shared_ready (safe : Fork.Finite.Safe sharedProgram (sharedStart false)) :
+    ∃ block t s,
+      let m := sharedModel block
+      (∀ q, m.allowed q → PhaseScheduler.Peer.Separate m q) ∧
+      Readers.ActiveReaderUsing m (· = p) t s ∧ StablePermit p t ∧ StablePermit p s ∧
+      Fork.Finite.Steps sharedProgram (sharedStart true) (List.replicate 19 0)
+        (pool (.inl (seq sharedBody m.restGT), t) sharedPeers) ∧
+      Fork.Finite.Steps sharedProgram (sharedStart false) (List.replicate 19 0)
+        (pool (.inl (seq sharedBody m.restGS), s) sharedPeers) := by
+  obtain ⟨block, t, s, fresh, entryT, entryS, held, _⟩ :=
+    Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.Init.literal_alias_prefixes
+      (programT := sharedProgram) (programS := sharedProgram) (resultRel := Eq)
+      (argFT := .val []) (argFS := .val []) (argGT := .val []) (argGS := .val [])
+      aliased_related aliased_wf aliased_wf incoming incoming
+      (fun _ found => ⟨_, found, rfl⟩) (fun _ _ _ _ impossible => nomatch impossible)
+      (allowed := (· = p)) (fun _ equal => equal.symm ▸ (rich_site p loop_permit (by decide)).store)
+      (fun _ equal => equal.symm ▸ (show p.location.1 ≠ 1 by decide))
+  let m := sharedModel block
+  have write := held.world.writes p rfl
+  have sep : PhaseScheduler.Peer.Separate m p :=
+    ⟨Nat.ne_of_lt (fresh.above p.location (Option.isSome_iff_exists.mpr loop_permit.allocated)),
+      (show p.location.1 ≠ 1 by decide), write.writable⟩
+  obtain ⟨_, oldP⟩ := loop_permit.allocated
+  have keepsT := (Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.Access.transport
+    (p := p) (v := .poison) sep.protectedBlock sep.pointerBlock oldP entryT).2
+  have keepsS := (Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.Access.transport
+    (p := p) (v := .poison) sep.protectedBlock sep.pointerBlock oldP entryS).2
+  have beforeT := Fork.Finite.of_scheduled (prefix_pool entryT sharedPeers)
+  have beforeS := Fork.Finite.of_scheduled (prefix_pool entryS sharedPeers)
+  have callF (state : Sparse.State) (rest : Source.Expr) :
+      Fork.Finite.Steps sharedProgram
+        (pool (.inl (seq (callExpr "f" (.val [])) rest), state) sharedPeers) [0, 0]
+        (pool (asThread rest, state) sharedPeers) := by
+    have reduce : Scheduled.Step sharedProgram state (seq (callExpr "f" (.val [])) rest)
+        (.inl (seq (.val []) rest)) state := by
+      let fn : OpenCall.Function := ⟨"arg", .val []⟩
+      have step := dispatch_head (s := state) (arg := .val []) (show sharedProgram "f" = some fn from rfl)
+      have applies : fn.apply (.val []) = .val [] := by
+        simp [fn, OpenCall.Function.apply, Expr.subst.eq_17]
+      rw [applies] at step
+      exact (checked [.letRhs none rest] step).1
+    have drop : Scheduled.Step sharedProgram state (seq (.val []) rest) (asThread rest) state :=
+      ⟨_, ⟨[], _, _, rfl, rfl, .inl (.entry (.openCall (.pure (.letPS rfl))))⟩, rfl⟩
+    exact .cons (Fork.empty_step_iff.mpr (.run rfl reduce)) (.cons (Fork.empty_step_iff.mpr (.run rfl drop)) .refl)
+  obtain ⟨loadT, loadS, derefT, derefS⟩ := Activation.cousin_load_steps
+    (programT := sharedProgram) (programS := sharedProgram)
+    m.atGT m.atGS held.world.framed held.size held.cleanup
+  have toStoreS : Fork.Finite.Steps sharedProgram (sharedStart false) (List.replicate 16 0)
+      (pool (.inl (PhaseScheduler.Aliases.atStore m false), s) sharedPeers) :=
+    Fork.Finite.append beforeS (Fork.Finite.append (callF s m.restFS)
+      (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step loadS)))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step derefS))) .refl)))
+  obtain ⟨spawned, next, edge⟩ := safe toStoreS (i := 0) rfl
+  have code : Scheduled.SourceContinuation m (PhaseScheduler.Aliases.atStore m false) := by
+    simp [Scheduled.SourceContinuation, PhaseScheduler.Aliases.atStore, PhaseScheduler.Aliases.nextCallExpr,
+      PhaseScheduler.Model.atGS, PhaseScheduler.Model.restGS, OpenCall.afterG, Example18.exit,
+      Callee.store, OpenCall.callExpr, seq, m]
+  have empty := Fork.Finite.empty_of_grammar (m := m) rfl code edge
+  subst spawned
+  cases Fork.empty_step_iff.mp edge with
+  | @run e next state found ordinary =>
+    cases Option.some.inj found
+    have finite : Scheduled.Read.FiniteCode (PhaseScheduler.Aliases.atStore m false) :=
+      ⟨⟨trivial, trivial⟩, Scheduled.Read.outer_call_code false (.inr rfl) m.argGS,
+        Scheduled.Read.after_g_code m.cell m.call false⟩
+    obtain ⟨rfl, rfl, storeT, frame, _, owned, cleanup, zero⟩ :=
+      Activation.cousin_store_of_step (programT := sharedProgram) m.atGT m.atGS
+        held.world.framed held.targetWF held.cleanup held.targetTree held.sourceTree
+        (Scheduled.Read.finite_covered finite ordinary)
+    let ht := Activation.activatedCousinState t m.loc m.root m.via 0
+    let hs := Activation.activatedCousinState s m.loc m.root m.via 10
+    have keep {u : Sparse.State} (value : Int) :
+        PhaseScheduler.Peer.Keeps p u (Activation.activatedCousinState u m.loc m.root m.via value) := by
+      have loc : m.loc = (1, 0) := rfl
+      exact ⟨by simp [Activation.activatedCousinState, overwrite, loc, p],
+        by simp [Activation.activatedCousinState, loc, p]⟩
+    have keepT := PhaseScheduler.Peer.Reciprocal.preserve_permit (keep 0)
+      (PhaseScheduler.Peer.Reciprocal.preserve_permit keepsT loop_permit)
+    have keepS := PhaseScheduler.Peer.Reciprocal.preserve_permit (keep 10)
+      (PhaseScheduler.Peer.Reciprocal.preserve_permit keepsS loop_permit)
+    have write' := Scheduled.preserve_public_store (m := m) write sep.protectedBlock
+    have live : Readers.ActiveReaderUsing m (· = p) ht hs :=
+      ⟨⟨⟨frame, fun place eq => eq.symm ▸ write'⟩, owned, cleanup, zero, held.size⟩,
+        fun place eq => eq.symm ▸ ⟨write', sep.protectedBlock⟩⟩
+    have dispatch (heap : Sparse.State) (rest : Source.Expr) :
+        Scheduled.Step sharedProgram heap (seq (callExpr "g" (.val [])) rest)
+          (.inl (seq sharedBody rest)) heap := by
+      have step := dispatch_head (s := heap) (arg := .val []) (show sharedProgram "g" = some sharedG from rfl)
+      rw [shared_applies] at step
+      exact (checked [.letRhs none rest] step).1
+    refine ⟨block, ht, hs, fun _ eq => eq.symm ▸ sep, live, keepT, keepS, ?_, ?_⟩
+    · exact Fork.Finite.append beforeT (Fork.Finite.append (callF t m.restFT)
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step loadT)))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step derefT)))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step storeT)))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step (let_step ht m.atGT))))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (dispatch ht m.restGT))) .refl))))))
+    · exact Fork.Finite.append toStoreS (.cons (Fork.empty_step_iff.mpr (.run rfl ordinary))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (lift_step (let_step hs m.atGS))))
+        (.cons (Fork.empty_step_iff.mpr (.run rfl (dispatch hs m.restGS))) .refl)))
+
+private abbrev sharedBranchPeers : List Thread := [.inr (.val []), .inl sharedCycle.call, .inr (.val [])]
+
+private theorem shared_store {heap : Sparse.State} {rest : Source.Expr} (permit : StablePermit p heap) :
+    Scheduled.Step sharedProgram heap (seq sharedBody rest)
+      (.inl (seq (seq (.val [.poison]) branchBody) rest)) (overwrite heap p.location (.integer 0)) :=
+  (checked [.letRhs none rest] (store_head (.integer 0) permit.size
+    (Option.isSome_iff_exists.mpr permit.allocated) permit.fixedTree :
+      Source.PrimStep (Allocation.Head sharedProgram) sharedBody heap (seq (.val [.poison]) branchBody)
+        (overwrite heap p.location (.integer 0)) [])).1
+
+private theorem shared_cycle_round {state : Sparse.State} {thread : Thread} (permit : StablePermit p state) :
+    Fork.Finite.Steps sharedProgram (pool (thread, state) sharedBranchPeers) [2, 2, 2]
+      (pool (thread, overwrite state p.location (.integer 1)) sharedBranchPeers) :=
+  .cons (Fork.empty_step_iff.mpr (.run rfl (Tree.MultiLoop.dispatch (show sharedProgram sharedCycle.name =
+      some (sharedCycle.fn true) from rfl) state)))
+    (.cons (Fork.empty_step_iff.mpr (.run rfl (Tree.MultiLoop.store (op := sharedCycle.first) permit)))
+      (.cons (Fork.empty_step_iff.mpr (.run rfl (Tree.MultiLoop.bind sharedCycle true [] _))) .refl))
+
+private theorem shared_active_schedules {heap : Sparse.State} (rest : Source.Expr) (permit : StablePermit p heap) :
+    let initial := pool (.inl (seq sharedBody rest), heap) sharedPeers
+    let cleared := overwrite heap p.location (.integer 0)
+    let set := overwrite cleared p.location (.integer 1)
+    Fork.Finite.Steps sharedProgram initial [1, 1, 0, 0, 0, 2, 2, 2, 0]
+      (pool (.inl (seq branchExit rest), set) sharedBranchPeers) ∧
+    Fork.Finite.Steps sharedProgram initial [1, 1, 0, 0, 2, 2, 2, 0, 0]
+      (pool (.inl (seq branchCall rest), set) sharedBranchPeers) := by
+  dsimp only
+  let active : PhaseScheduler.Slot := (.inl (seq sharedBody rest), heap)
+  let cleared := overwrite heap p.location (.integer 0)
+  let set := overwrite cleared p.location (.integer 1)
+  let load : Thread := .inl (seq branchBody rest)
+  have birth : Fork.Step sharedProgram (pool active sharedPeers) 1 [cpsForkPlan.shallow.childT]
+      (pool active [.inl (Tree.Plan.discard (.val [])), .inl sharedCycle.call, .inr (.val [])]) :=
+    Fork.fork_selected rfl
+  have retire : Fork.Step sharedProgram
+      (pool active [.inl (Tree.Plan.discard (.val [])), .inl sharedCycle.call, .inr (.val [])]) 1 [] (pool active sharedBranchPeers) :=
+    Fork.empty_step_iff.mpr (.run rfl (checked [] (bind_head (program := sharedProgram) (s := heap)
+      (v := .poison) (binder := none) (body := .val []))).1)
+  have toLoad : Fork.Finite.Steps sharedProgram (pool active sharedPeers) [1, 1, 0, 0]
+      (pool (load, cleared) sharedBranchPeers) :=
+    .cons birth (.cons retire (.cons (Fork.empty_step_iff.mpr (.run rfl (shared_store permit)))
+      (.cons (Fork.empty_step_iff.mpr (.run rfl (checked [.letRhs none rest]
+        (bind_head (program := sharedProgram) (s := cleared) (v := .poison) (binder := none) (body := branchBody))).1))
+        .refl)))
+  have atZero : cleared.heap p.location = some (.integer 0) := by simp [cleared, overwrite]
+  have atOne : set.heap p.location = some (.integer 1) := by simp [set, overwrite]
+  have permit0 := overwrite_permit
+    permit p.location (.integer 0)
+  have permit1 := overwrite_permit
+    permit0 p.location (.integer 1)
+  have zero := Fork.empty_step_iff.mpr (.run (pool := pool (load, cleared) sharedBranchPeers) (i := 0)
+    rfl (load_branch (program := sharedProgram) (rest := rest) permit0 atZero))
+  have one := Fork.empty_step_iff.mpr (.run (pool := pool (load, set) sharedBranchPeers) (i := 0)
+    rfl (load_branch (program := sharedProgram) (rest := rest) permit1 atOne))
+  refine ⟨Fork.Finite.append toLoad (.cons zero (Fork.Finite.append (shared_cycle_round permit0) ?_)),
+    Fork.Finite.append toLoad (Fork.Finite.append (shared_cycle_round permit0) (.cons one ?_))⟩
+  · exact .cons (Fork.empty_step_iff.mpr (.run rfl (choose_branch (by decide : (0 : Int) ≤ 0) rfl))) .refl
+  · exact .cons (Fork.empty_step_iff.mpr (.run rfl (choose_branch (by decide : (0 : Int) ≤ 1) rfl))) .refl
+
+
+private theorem shared_fair_tail {state : Sparse.State} {rest : Source.Expr}
+    (permit : StablePermit p state) (one : state.heap p.location = some (.integer 1)) :
+    ∃ run : Fork.Fair.Run sharedProgram (pool (.inl (seq branchCall rest), state) sharedBranchPeers),
+      run.Fair ∧ ∀ n, run.schedule n = [2, 2, 2, 0, 0, 0] := by
+  let retry := pool (.inl (seq branchCall rest), state) sharedBranchPeers
+  have fixed : overwrite state p.location (.integer 1) = state := by
+    cases state with
+    | mk heap blocks calls nextTag nextCall =>
+      suffices same : (fun loc => if loc = p.location then some (.integer 1) else heap loc) = heap by
+        exact congrArg (fun bytes => (⟨bytes, blocks, calls, nextTag, nextCall⟩ : Sparse.State)) same
+      funext loc
+      by_cases eq : loc = p.location
+      · subst loc
+        simpa using one.symm
+      · simp [eq]
+  have peer : Fork.Finite.Steps sharedProgram retry [2, 2, 2] retry := by
+    simpa only [fixed] using shared_cycle_round (thread := .inl (seq branchCall rest)) permit
+  have unfoldCall : Scheduled.Step sharedProgram state (seq branchCall rest)
+      (.inl (seq branchBody rest)) state := by
+    have step := dispatch_head (s := state) (arg := .val [.integer 0])
+      (show sharedProgram "branchHelper" = some branchFn from rfl)
+    rw [branch_fn_applies] at step
+    exact (checked [.letRhs none rest] step).1
+  have recurse : Fork.Finite.Steps sharedProgram retry [0, 0, 0] retry :=
+    .cons (Fork.empty_step_iff.mpr (.run rfl unfoldCall))
+      (.cons (Fork.empty_step_iff.mpr (.run rfl (load_branch permit one)))
+      (.cons (Fork.empty_step_iff.mpr (.run rfl (choose_branch (by decide : (0 : Int) ≤ 1) rfl))) .refl))
+  let run : Fork.Fair.Run sharedProgram retry :=
+    ⟨fun _ => retry, fun _ => [2, 2, 2, 0, 0, 0], rfl, fun _ => Fork.Finite.append peer recurse, fun _ => by decide⟩
+  refine ⟨run, ?_, fun _ => rfl⟩
+  intro n i ⟨e, found⟩
+  have bound := (List.getElem?_eq_some_iff.mp found).1
+  change i < 4 at bound
+  change i ∈ ([2, 2, 2, 0, 0, 0] : List Nat)
+  have index : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+  rcases index with rfl | rfl | rfl | rfl
+  · decide
+  · change some (.inr (.val []) : Thread) = some (.inl e) at found
+    cases found
+  · decide
+  · change some (.inr (.val []) : Thread) = some (.inl e) at found
+    cases found
+
+/-- Both physical executions start at the aliased InitCall. Both writers change
+the same public byte. The exit schedule loads the callee's zero before the
+peer writes one, and chooses the exit arm after that write. The other schedule
+loads the peer's one and chooses the recursive arm. -/
+private theorem literal_shared_writer_schedules (safe : Fork.Finite.Safe sharedProgram (sharedStart false)) :
+    ∃ block t s,
+      let m := sharedModel block
+      let exitSchedule := List.replicate 19 0 ++ [1, 1, 0, 0, 0, 2, 2, 2, 0]
+      let recurSchedule := List.replicate 19 0 ++ [1, 1, 0, 0, 2, 2, 2, 0, 0]
+      let set := fun h => overwrite (overwrite h p.location (.integer 0)) p.location (.integer 1)
+      (set t).heap p.location = some (.integer 1) ∧ (set s).heap p.location = some (.integer 1) ∧
+      Fork.Finite.Steps sharedProgram (sharedStart true) exitSchedule
+        (pool (.inl (seq branchExit m.restGT), set t) sharedBranchPeers) ∧
+      Fork.Finite.Steps sharedProgram (sharedStart false) exitSchedule
+        (pool (.inl (seq branchExit m.restGS), set s) sharedBranchPeers) ∧
+      Fork.Finite.Steps sharedProgram (sharedStart true) recurSchedule
+        (pool (.inl (seq branchCall m.restGT), set t) sharedBranchPeers) ∧
+      Fork.Finite.Steps sharedProgram (sharedStart false) recurSchedule
+        (pool (.inl (seq branchCall m.restGS), set s) sharedBranchPeers) ∧
+      (∃ target : Fork.Fair.Run sharedProgram (sharedStart true), target.Fair ∧ target.pool 1 =
+        pool (.inl (seq branchCall m.restGT), set t) sharedBranchPeers) ∧
+      (∃ source : Fork.Fair.Run sharedProgram (sharedStart false), source.Fair ∧ source.pool 1 =
+        pool (.inl (seq branchCall m.restGS), set s) sharedBranchPeers) := by
+  obtain ⟨block, t, s, _, _, pt, ps, startT, startS⟩ := shared_ready safe
+  obtain ⟨exitT, recurT⟩ := shared_active_schedules (sharedModel block).restGT pt
+  obtain ⟨exitS, recurS⟩ := shared_active_schedules (sharedModel block).restGS ps
+  let schedule := List.replicate 19 0 ++ [1, 1, 0, 0, 2, 2, 2, 0, 0]
+  have covers (side : Bool) : Fork.Fair.Covers (sharedStart side) schedule := by
+    intro i ⟨e, found⟩
+    have bound := (List.getElem?_eq_some_iff.mp found).1
+    change i < 3 at bound
+    have index : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+    rcases index with rfl | rfl | rfl <;> decide
+  have afterPermit {state : Sparse.State} (permit : StablePermit p state) :
+      StablePermit p (overwrite (overwrite state p.location (.integer 0)) p.location (.integer 1)) :=
+    overwrite_permit
+      (overwrite_permit
+        permit p.location (.integer 0)) p.location (.integer 1)
+  obtain ⟨target, fairT, _⟩ := shared_fair_tail (rest := (sharedModel block).restGT) (afterPermit pt) (by simp [overwrite])
+  obtain ⟨source, fairS, _⟩ := shared_fair_tail (rest := (sharedModel block).restGS) (afterPermit ps) (by simp [overwrite])
+  exact ⟨block, t, s, by simp [overwrite], by simp [overwrite],
+    Fork.Finite.append startT exitT, Fork.Finite.append startS exitS,
+    Fork.Finite.append startT recurT, Fork.Finite.append startS recurS,
+    prepend_fair_round (Fork.Finite.append startT recurT) (by decide) (covers true) target fairT,
+    prepend_fair_round (Fork.Finite.append startS recurS) (by decide) (covers false) source fairS⟩
+
+end SharedWriterChecks
 
 end CPSNestedCallee
 

@@ -371,4 +371,29 @@ private def linkedTypeEvidence (placement : SeedPlacement) : Bool := Id.run do
 #guard linkedTypeEvidence .builtin
 #guard linkedTypeEvidence .preamble
 
+private def iteratorContextEvidence : Bool := Id.run do
+  let next := Source.Expr.call (.attribute (.name "it") "__next__") []
+  let context := Source.Expr.attribute (.name "caught") "__context__"
+  let source : Source.Module := ⟨[
+    .assign "it" (.call (.name "iter") [.tuple [.integer 5]]),
+    .try_ [
+      .assert_ (.comparison next [(.eq, .integer 5)]) none,
+      .assert_ (.booleanOp .and_ [next, .boolean false]) none]
+      [⟨some (.name "StopIteration"), some "caught", [
+        .assign "saved" (.name "caught"),
+        .assert_ (.comparison context [(.is_, .none_)]) none,
+        .raise_ none none]⟩] [] [.assign "cleaned" (.integer 1)]]⟩
+  let .ok compiled := Run.compile source | return false
+  let space : Namespace := ⟨[], [("iter", .builtin (.iterator .iter)),
+    ("StopIteration", .exceptionClass .stopIteration)]⟩
+  let reached := run space compiled
+  let exceptionValue : Core.Closure.ExceptionInstance := .unchainedStopIteration ⟨1⟩
+  return reached.completion == .error (.raised (.runtime (.raisedInstance exceptionValue))) &&
+    reached.heap.next == 2 && (reached.heap.contents 0).map seededValue == some (.tupleIteratorData []) &&
+    reached.residual.lookupGlobal "saved" == some (.exceptionInstance exceptionValue) &&
+    reached.residual.lookupGlobal "caught" == none &&
+    reached.residual.lookupGlobal "cleaned" == some (.int 1)
+
+#guard iteratorContextEvidence
+
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

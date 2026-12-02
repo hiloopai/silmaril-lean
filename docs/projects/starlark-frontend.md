@@ -639,6 +639,8 @@ accesses, so RHS growth can change the element that receives the result.
 | Integer or float on each side | `/=` | Binary64 quotient |
 | Numeric pair including a float | `+=`, `-=`, `*=`, `//=`, `%=` | Binary64 operation |
 | Integer and integer | `&=`, `\|=`, `^=`, `<<=`, `>>=` | Signed bitwise operation or checked shift |
+| Two strings or two tuples | `+=` | Checked concatenation |
+| String or tuple and an integer, in either order | `*=` | Checked repetition |
 | List and a list, tuple, dictionary or range | `+=` | In-place extension in cursor order |
 | Dictionary and dictionary | `\|=` | [In-place union](starlark-lists.md#dictionary-union) |
 
@@ -646,17 +648,17 @@ Other pairs reach the established assignment type error, subject to
 integer-left division's conversion order. Float coercion, signed zero,
 overflow, zero divisors and shift counts follow the
 [scalar expression rules](#integer-and-binary64-arithmetic-expressions).
-The scalar operation leaves the reached heap alone. Operator errors skip
-write-back, while a guard on a distinct outer container or an immutable
-receiver can reject write-back after an inner list changes.
+Operator errors skip write-back. A write-back guard can reject a store
+after an inner list edit or after allocation of an immutable tuple result.
+The reached state retains those effects and the RHS effects.
 
 The same sources check every token and capture saved values, alias
 mutation, shadowing, failed lookup, first errors, and iterator release.
 Go receipts normalize float outputs and reached numeric list or dictionary
 entries to raw binary64 bits, with NaNs compared by classification.
-Pinned Go also supports sequence repetition and concatenation in
-augmented assignment. Lean uses exact list indices. Pinned Go converts
-list indices through `AsInt32`.
+The immutable cases share their count and size policy with ordinary
+sequence expressions. Pinned Go uses a wider result-size limit and
+converts list indices through `AsInt32`. Lean uses exact list indices.
 The staged comprehension path keeps its integer addition rule.
 [UTF-8 agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core operation and write-back](starlark-functions.md#indexed-augmented-subscript-assignment) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1095-L1167)
 
@@ -970,11 +972,12 @@ the common signed count errors without allocating large Go products.
 lemmas identify the input fields passed to the allocator, the count
 bound and the unchanged state when the size check fails. Separate
 controls exercise cold and preloaded frozen operands, mutation visible
-through shared children, and an earlier operand failure. The augmentation
-path retains its in-place list `+=`. String and tuple augmentation can
-reuse these primitives. It also needs an assignment-specific error mapping
-and an exact write-back result for a fresh tuple when the final store
-fails. Bytes and other carriers remain outside this slice.
+through shared children, and an earlier operand failure. String and tuple
+augmentation reuse these primitives, with a separate in-place list
+`+=` path. Same-source controls cover lexical rebinding, the saved
+indexed value, shared tuple children, and frozen and active-iterator
+write-back failures. Lean checks the retained tuple cell on rejection.
+Bytes remain outside this slice.
 [Exact expression agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Sequence lemmas](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go dispatch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L770-L901) · [Pinned Go size and count policy](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1143-L1194)
 
 ### Calls in list displays

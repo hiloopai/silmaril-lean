@@ -45,6 +45,24 @@ theorem prim {target source : Program} {names : Helpers} {reads writes : Sparse.
       Body names reads writes rel c d ∧ AccessEffect writes rel t s t' s' :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.prim tables world read write body running sourceReady
 
+/-- The active source redex cannot focus a fork, even before progress is known. -/
+theorem source_no_fork_focus {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
+    {a b : Source.Expr} {frames : List Source.Frame} {child : Source.Expr}
+    (pending : Pending m reads names a b) :
+    seq b m.restGS ≠ Source.fill frames (.fork child) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.source_no_fork_focus pending
+
+/-- Compute the exact paired effect before imposing a peer framing policy. -/
+theorem advance_effect {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}
+    {a b : Source.Expr} {t s : Sparse.State}
+    (tables : Tables m.targetProgram m.sourceProgram names reads m.allowed m.scalarRel)
+    (entry : EntryBodies m.targetProgram m.sourceProgram names m.argGT m.argGS reads m.allowed m.scalarRel)
+    (separate : ∀ p, m.allowed p → Separate m p) (held : ActiveReaderUsing m reads t s)
+    (pending : Pending m reads names a b)
+    (sourceReady : Reducible (Scheduled.Step m.sourceProgram) s (seq b m.restGS)) :
+    EffectAdvance m reads names a b t s :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS.Growing.Graph.advance_effect tables entry separate held pending sourceReady
+
 /-- Any actual scheduled callee selection matches a source selection and preserves
 the active relation and all policy-approved peer bytes and borrow trees. -/
 theorem advance {m : Model} {reads : Sparse.Place → Prop} {names : Helpers}

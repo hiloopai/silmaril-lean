@@ -48,12 +48,17 @@ def cleanup : Expr :=
   .letIn (.named "unit") (newExpr 0) <|
   .app (.var "return") [.var "unit"]
 
+/-- Introduce the helper, a disjoint two-cell allocation, and the closure
+capturing the helper. -/
+def withRecursiveCapture (tail : Expr) : Expr :=
+  .letIn (.named "finish") finishCode <|
+  .letIn (.named "flag") (newExpr 2) <|
+  .letIn (.named "run") recursiveCode tail
+
 /-- Use the function in the base arm and again from its retained caller slot.
 The helper moves the input into fresh storage and frees its old allocation. -/
 def body : Expr :=
-  .letIn (.named "finish") finishCode <|
-  .letIn (.named "flag") (newExpr 2) <|
-  .letIn (.named "run") recursiveCode <|
+  withRecursiveCapture <|
   .letIn (.named "start") (newExpr 1) <|
   .letIn .anon (sumUnitExpr 1 (.var "start")) <|
   Typing.letCall (.var "run") [.var "start"] (.named "result")
