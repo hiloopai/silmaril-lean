@@ -2109,12 +2109,23 @@ The continuation cannot jump back to its own label.
     whole tagged symbol `inl (s.symbol)` in the same branch, without a new
     query. `desc` descends from validity of the filled programs to equal
     runs at a separated environment and any admissible choice compatible
-    with the path (`compat`). Only the `inl` pin is implemented; this is not
-    yet wired into the `ShapeTree` comparator, so there is no completeness
-    theorem for compound pure payloads. `ShapeTree.Pin.Example` is a fixed
-    regression: under `pick(x) = inl (a, b)` and after `r ← get(x)`,
-    re-testing `pick(x)` is natively `keep(b)`; re-testing `pick(r)`, on a
-    reply that may alias `x`, is a different key and separates.
+    with the path (`compat`). Pins exist on both tags (`pinL`, `pinR`).
+    Realization (`ShapeTree.Pin.Leaf`): along a `Fresh` path, where each
+    pin's typed key is not already known to its prefix, any admissible
+    choice is patched at a separated environment into a compatible one
+    (`build`, `realize`): distinct typed keys have distinct codes there, and
+    each pin is a `pinChoice` update. A repeated key is read with its known
+    value instead. Returns are reflected generically (`ret_reflect`) from
+    any realizable compatibility predicate, since product-calling bodies do
+    not consult the choice, giving the leaf cases `leaf_leaf` and `leaf_req`
+    under symbolic pins. This is not yet wired into a comparator, so there is
+    no completeness theorem for compound pure payloads.
+    `ShapeTree.Pin.Example` is a fixed regression: under
+    `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
+    natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
+    is a different key and separates. Testing `pick(x)` again makes its
+    `inr` side dead; pinning it again to `inr` is a collision that no choice
+    realizes, while a fresh pin of `pick(r)` is realizable.
   - Compound input slots (`ShapeTree.Open`): `OpenPair` is a witness for
     comparing two source terms whose context has compound slots: at chosen
     non-atom slots, both terms are exchanged (`exchangeFun`, now in the

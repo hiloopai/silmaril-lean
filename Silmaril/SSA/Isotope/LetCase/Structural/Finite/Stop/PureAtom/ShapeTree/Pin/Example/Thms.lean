@@ -16,6 +16,12 @@ A regression for the proof-level symbolic pin closure
   different key, even though `r` may alias `x`; descent through the pin and
   the request separates it from `keep(b)`.
 - `retest_ne_onReply`: hence the two re-tests are not equivalent.
+- `again_dead`: testing the pinned `pick(x)` again is read with its known
+  value, so its `inr` side is dead: any two fillers are equivalent. Pinning
+  that key again (to `inr`) instead would be a collision that no choice
+  realizes (`ExampleProofs.cc_unrealizable`, proof-level), while a fresh pin
+  of the reply `pick(r)` is realizable at every separated environment
+  (`ExampleProofs.ca_realizable`).
 
 These are fixed programs. Compound pure payloads are not yet covered by the
 `ShapeTree` comparator's completeness theorem.
@@ -25,7 +31,7 @@ public section
 
 namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PinExample
 
-open LocallyNameless (AbortEquiv Derivation)
+open LocallyNameless (AbortEquiv Derivation HasType Tm)
 open Reply (Γ₀)
 open Stop.Pure (ValidAt)
 
@@ -43,5 +49,10 @@ theorem onReply_native : ¬ AbortEquiv false Γ₀ oneAtom (progOf onReply) (pro
 
 theorem retest_ne_onReply : ¬ AbortEquiv false Γ₀ oneAtom (progOf retest) (progOf onReply) .unit :=
   ExampleProofs.retest_ne_onReply
+
+theorem again_dead (Y Y' : Tm Empty RbOp 5) (hY : HasType RbOp Γ₀ (ctx4.snoc .unit) Y .unit)
+    (hY' : HasType RbOp Γ₀ (ctx4.snoc .unit) Y' .unit) :
+    AbortEquiv false Γ₀ oneAtom (progOf (againOn Y)) (progOf (againOn Y')) .unit :=
+  (ExampleProofs.again_unit Y hY).trans (AbortEquiv.symm (ExampleProofs.again_unit Y' hY'))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PinExample

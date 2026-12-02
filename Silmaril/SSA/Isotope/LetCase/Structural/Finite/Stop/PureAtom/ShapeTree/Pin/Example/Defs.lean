@@ -14,7 +14,8 @@ with `X` over `x, b, a, r`. The payload `p` is opened at its shape `(a, b)`.
 - `retest`: `case pick(x) of inl q ⇒ (let (c, d) = q in keep(d)) | inr _ ⇒ ()`,
   the same pure call again after the request;
 - `keepB`: `keep(b)`;
-- `onReply`: the same test on the reply, `pick(r)`.
+- `onReply`: the same test on the reply, `pick(r)`;
+- `againOn Y`: the pinned key tested again, with `Y` on the `inr` side.
 -/
 
 @[expose] public section
@@ -65,5 +66,11 @@ abbrev testOn (t : Fin 4) : Tm Empty RbOp 4 := .case (.op .pick (.bv t)) (.let�
 def retest : Tm Empty RbOp 4 := testOn 3
 def keepB : Tm Empty RbOp 4 := keepT 2
 def onReply : Tm Empty RbOp 4 := testOn 0
+
+/-- The context `x, b, a, r` of the hole. -/
+abbrev ctx4 : BoundCtx (Ty Unit) 4 := ((oneAtom.snoc (.base ())).snoc (.base ())).snoc (.base ())
+
+/-- `case pick(x) of inl _ ⇒ () | inr u ⇒ Y`: a second test of the pinned key. -/
+def againOn (Y : Tm Empty RbOp 5) : Tm Empty RbOp 4 := .case (.op .pick (.bv 3)) .unit Y
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PinExample

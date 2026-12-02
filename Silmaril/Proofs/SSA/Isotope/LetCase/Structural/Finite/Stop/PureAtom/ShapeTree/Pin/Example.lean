@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Pin.Example.Defs
-public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Pin
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Pin.Leaf
 
 /-! # Proofs for a compound pure payload pinned by its shape -/
 
@@ -205,5 +205,77 @@ theorem retest_ne_onReply : ¬ AbortEquiv false Γ₀ oneAtom (progOf retest) (p
   fun h => onReply_native ((AbortEquiv.symm h).trans retest_pruned)
 
 end Runs
+
+section Collide
+
+/-- **A repeated key is read, not pinned again.** Testing the pinned
+`pick(x)` again takes its `inl` branch: the `inr` side is dead. -/
+theorem again_unit (Y : Tm Empty RbOp 5) (hY : HasType RbOp Γ₀ (c4.snoc .unit) Y .unit) :
+    AbortEquiv false Γ₀ oneAtom (progOf (againOn Y)) (progOf .unit) .unit := by
+  rw [← fill_eq, ← fill_eq]
+  let Zy : Tm Empty RbOp 5 := .case (.bv 0) (Tm.underBinder .unit) (Tm.underBinder Y)
+  have hZy : HasType RbOp Γ₀ (c4.snoc (instrTrg (τ := Ty Unit) RbOp.pick)) Zy .unit :=
+    .case .bv (HasType.unit : HasType RbOp Γ₀ (c4.snoc prodTy) .unit .unit).underBinder hY.underBinder
+  have hi : ∀ e : Tm Empty RbOp 4, Zy.instantiate e = .case e .unit Y := by
+    intro e
+    unfold Tm.instantiate
+    change Tm.case e (Tm.bsubst _ (Tm.underBinder _)) (Tm.bsubst _ (Tm.underBinder Y)) = _
+    rw [ShapeTreeProofs.underBinder_inst, ShapeTreeProofs.underBinder_inst]
+  have E₀ := ShapeTreeProofs.known_subst c₂ c₂_ok known hZy
+  have E : AbortEquiv false Γ₀ oneAtom (c₂.fill (againOn Y))
+      (c₂.fill (.case (.inl (.pair (.bv 1) (.bv 2))) .unit Y)) .unit := by
+    convert E₀ using 1
+    · exact congrArg _ (hi _).symm
+    · exact congrArg _ (hi _).symm
+  have hp : HasType RbOp Γ₀ c4 (.pair (.bv 1) (.bv 2)) prodTy := .pair .bv .bv
+  have red' : Equiv false Γ₀ c4 (.case (.inl (.pair (.bv 1) (.bv 2))) .unit Y) .unit .unit :=
+    (Equiv.caseBetaL hp .unit hY).trans (Equiv.letBeta (.pair .bv .bv) hp .unit)
+  exact E.trans (SCtx.fill_abort c₂ (.equiv red'))
+
+/-- The pinned key, pinned again to `inr`: a collision. -/
+noncomputable abbrev cc : SCtx RbOp oneAtom .unit (Shape.unit.extend c4).2 :=
+  c₂.pinR RbOp.pick (((Symbol.var 0 () rfl : Symbol oneAtom (.base ())).rename (shP.weaken oneAtom)).rename
+    (shA.weaken c3)) pick_trg .unit .unit Shape.unit (fun _ => .unit) (fun _ => .unit)
+
+theorem cc_not_fresh : ¬ cc.Fresh := fun h => h.1 (List.mem_map_of_mem (f := Prod.fst) known)
+
+/-- **Colliding typed keys are not realizable.** No choice is compatible
+with both pins of `pick(x)`, at any environment. -/
+theorem cc_unrealizable (ch : Choice Unit RbOp) (ρ : BoundEnv (CVal Unit RbOp) (Shape.unit.extend c4).2) :
+    ¬ SCtx.compat false ch cc ρ := by
+  rintro ⟨⟨-, hL⟩, hR⟩
+  have e₁ := MultiQueryProofs.eval_rename (pe := false) (Φ := RbOp) (shA.weaken c3)
+    ((Symbol.var 0 () rfl : Symbol oneAtom (.base ())).rename (shP.weaken oneAtom)) (cpullEnv (Shape.unit.weaken c4) ρ)
+  have e₂ := MultiQueryProofs.eval_rename (pe := false) (Φ := RbOp) (shP.weaken oneAtom)
+    (Symbol.var 0 () rfl : Symbol oneAtom (.base ())) (cpullEnv (shA.weaken c3) (cpullEnv (Shape.unit.weaken c4) ρ))
+  have h₀ := hR.symm.trans ((congrArg (fun z => ch RbOp.pick (encode z)) (e₁.trans e₂)).trans hL)
+  have h₁ := eq_of_heq ((cast_heq _ _).symm.trans ((heq_of_eq (Option.some.inj h₀)).trans (cast_heq _ _)))
+  cases h₁
+
+/-- The same test on the reply, pinned to `inr`: a different typed key. -/
+noncomputable abbrev ca : SCtx RbOp oneAtom .unit (Shape.unit.extend c4).2 :=
+  c₂.pinR RbOp.pick (Symbol.var 0 () rfl : Symbol c4 (.base ())) pick_trg .unit .unit Shape.unit
+    (fun _ => .unit) (fun _ => .unit)
+
+theorem ca_fresh : ca.Fresh := by
+  refine ⟨?_, ?_, trivial⟩
+  · intro h
+    simp only [SCtx.kn, ClosureProofs.liftW, List.map_nil, List.nil_append] at h
+    obtain ⟨p, hp, hq⟩ := List.mem_map.mp h
+    obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hp
+    cases List.mem_singleton.mp hp'
+    have h₂ := congrArg (fun q : Query RbOp c4 => encode ((Free.ofSymbol (Φ := RbOp) (pe := false) q.arg).eval env4)) hq
+    change (Code.input 0 : Code RbOp) = Code.input 3 at h₂
+    exact absurd (Code.input.inj h₂) (by decide)
+  · simp [SCtx.kn]
+
+/-- **A reply that may alias the input is realizable.** Pinning `pick(x)` to
+`inl (a, b)` and `pick(r)` to `inr ()` is compatible at every separated
+environment, where `r` and `x` are different inputs. -/
+theorem ca_realizable (ρ : BoundEnv (CVal Unit RbOp) (Shape.unit.extend c4).2) (sep : Separated ρ) :
+    ∃ ch : Choice Unit RbOp, ChoiceTotal false ch ∧ SCtx.compat false ch ca ρ :=
+  SCtx.realize pureSum ca ca_fresh ρ sep
+
+end Collide
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PinExample.ExampleProofs
