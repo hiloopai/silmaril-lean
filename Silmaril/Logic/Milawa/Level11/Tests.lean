@@ -127,8 +127,10 @@ private def targetClause : Clause := [x, y, x, v, w]
 private def weakeningChecks : Bool := Id.run do
   let some premise := clauseFormula sourceClause | return false
   let some goal := clauseFormula targetClause | return false
-  let some witness := weaken [(sourceClause, ax premise)] targetClause | return false
-  return Level1.level.check { ctx with axioms := [premise] } witness == some goal
+  let seed := { ctx with axioms := [premise] }
+  let some [witness] := compileCleanupSubsumed seed [targetClause] [sourceClause] [ax premise] |
+    return false
+  return Level1.level.check seed witness == some goal
 
 example : weakeningChecks = true := by decide
 
@@ -140,6 +142,72 @@ private def obviousCleanup : Input :=
 
 example : obviousCleanup.sourceOk ctx = true := by decide
 example : level.check ctx obviousCleanup = none := by decide
+
+private def withBridges (seed : Context) (sources : List Bridge.Source) : Context :=
+  { seed with
+    axioms := seed.axioms ++ (sources.filter (fun s => s.method == .axiom)).map Bridge.Source.formula
+    theorems := seed.theorems ++
+      (sources.filter (fun s => s.method == .theorem)).map Bridge.Source.formula }
+
+private def not (term : Term) : Term := unary "NOT" term
+
+private def cleanupOriginal : Goals :=
+  [[truth], [.quote (.nat 3)], [not nilTerm], [call2 "IFF" nilTerm nilTerm],
+    [x, not x], [v, not x, x],
+    [call2 "EQUAL" nilTerm (not y), nilTerm, v],
+    [ifTerm (call2 "IFF" w nilTerm) nilTerm truth, v],
+    [call2 "EQUAL" (not y) nilTerm, v]]
+
+private def cleanupCurrent : Goals := [[w, v], [y, v]]
+private def cleanupClaim : Formula :=
+  .por (literal (call2 "EQUAL" nilTerm (not y))) (.por (literal nilTerm) (literal v))
+
+private def cleanupCtx : Context :=
+  withBridges { ctx with axioms := ctx.axioms ++
+    [.por (literal w) (literal v), .por (literal y) (literal v)] } Bridge.cleanupSources
+
+private def fullCleanup : Input :=
+  { input with
+    skeleton := .step cleanupCurrent .cleanup (.original cleanupOriginal)
+    claim := cleanupClaim
+    children := [ax (.por (literal w) (literal v)), ax (.por (literal y) (literal v))] }
+
+example : cleanupGoals cleanupOriginal = some cleanupCurrent := by decide
+example : Bridge.cleanupEnvOk cleanupCtx = true := by decide
+example : fullCleanup.sourceOk cleanupCtx = true := by decide
+example : level.check cleanupCtx fullCleanup = some cleanupClaim := by decide
+private def complementaryClaim : Formula := .por (literal v) (.por (literal (not x)) (literal x))
+
+example : level.check cleanupCtx { fullCleanup with claim := complementaryClaim } =
+    some complementaryClaim := by decide
+example : level.check cleanupCtx obviousCleanup = some (literal truth) := by decide
+
+private def used : Formula := .pnot (.por (.pequal x y) (.pnot (.pequal v w)))
+private def oldUse : Goals := [[x, y], [v]]
+private def newUse : Goals := [[useLiteral used, x, y], [v]]
+private def useClaim : Formula := .por (literal x) (literal y)
+private def useChild : Formula := .por (literal (useLiteral used)) useClaim
+private def useCtx : Context :=
+  withBridges { ctx with axioms := ctx.axioms ++ [used, useChild, literal v] } Bridge.useSources
+private def useInput : Input :=
+  { input with
+    skeleton := .step newUse (.use (ax used)) (.original oldUse)
+    claim := useClaim
+    children := [ax useChild, ax (literal v)] }
+
+example : compileFormula used =
+    ifTerm (ifTerm (call2 "EQUAL" x y) truth (ifTerm (call2 "EQUAL" v w) nilTerm truth))
+      nilTerm truth := by decide
+example : Bridge.useEnvOk useCtx = true := by decide
+example : useInput.sourceOk useCtx = true := by decide
+example : level.check useCtx useInput = some useClaim := by decide
+example : level.check useCtx { useInput with claim := literal v } = some (literal v) := by decide
+example : useSourceOk useCtx (ax used) oldUse [[v], [useLiteral used, x, y]] = false := by decide
+example : useSourceOk useCtx (.node .theorem used [] .none) oldUse newUse = false := by decide
+example : ({ useInput with worlds := [] } : Input).sourceOk
+    { useCtx with theorems := [] } = true := by decide
+example : level.check { useCtx with theorems := [] } { useInput with worlds := [] } = none :=
+  by decide
 
 -- Check all worlds and both rule stores. Syntax restrictions are syntax-only.
 example : worldsOk ctx [world] = true := by decide
@@ -156,8 +224,8 @@ example : worldsOk ctx [{ world with
     allrules := []
     theories := []
     defs := [⟨"F", ["X"], y⟩] }] = false := by decide
-example : ((findWorld 7 [world, { world with depth := 10 }]).map World.depth) = some 8 := by decide
-example : ((findWorld 9 [world]).map World.depth) = none := by decide
+example : ((World.find 7 [world, { world with depth := 10 }]).map World.depth) = some 8 := by decide
+example : ((World.find 9 [world]).map World.depth) = none := by decide
 
 example : Tactic.sourceStepOk ctx (.world .simpleChangeWorld) [[x], [y]] [[y], [x]] =
     false := by decide
@@ -175,7 +243,11 @@ example : Tactic.sourceStepOk ctx (.world (.restrict "DEFAULT" "RULE" [.var "NIL
 #print axioms replace_undo
 #print axioms generalizeClause_derives
 #print axioms sourceAccepts_iff
-#print axioms findWorld_ok
+#print axioms compileCleanup_complete
+#print axioms compileUse_complete
+#print axioms cleanup_cover
+#print axioms Bridge.compileFormulaProofs
+#print axioms World.find_ok
 #print axioms compile_checked
 #print axioms level_refines
 #print axioms level_contract

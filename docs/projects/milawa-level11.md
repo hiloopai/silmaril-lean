@@ -4,7 +4,7 @@ Import `Silmaril.Logic.Milawa.Level11.Thms` for the typed guard, the checked
 compiler and its `Level1.Derives` contract. This is an independent slice of
 `TACTIC.COMPILE-SKELETON` over the shared Level 1 checker.
 The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../NOTICES/Milawa)
+[Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../NOTICES/milawa/LICENSE.md)
 
 ## Source guard and checked compiler
 
@@ -26,35 +26,46 @@ The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
   the reconstructed forest in Level 1, and selects the first proof of the
   claim. `compile_checked` certifies the returned witness in the original
   context. `level_refines` and `level_contract` expose that result through the
-  shared interfaces. Cleanup can pass the source guard and still need a
-  builder outside this slice. [Backward traversal][traversal] ·
+  shared interfaces. The source tactic guard and the bridge's checked
+  table prerequisites are separate. [Backward traversal][traversal] ·
   [Source root selection][selection]
+
+### Backward goal vectors
+
+Import `Silmaril.Logic.Milawa.Level11.Goals.Thms`. A `GoalVector ctx goals`
+carries Level 1 appeals, exact ordered equality with `goalFormulas goals`,
+and `Level1.Appeal.checkForest ctx proofs = true`. `GoalVector.check` builds
+the vector from ordinary appeals and `GoalVector.check_complete` gives its
+success conditions. `GoalVector.pop` and `GoalVector.push` use an exact
+clause formula to extract or prepend a checked appeal. They preserve the
+unchanged tail, including duplicates. A `BackwardStep ctx old current`
+consumes this checked current vector and returns an optional checked
+previous vector. An independent tactic can prove totality under its own
+guard without importing the Level 11 dispatcher.
 
 ### Supplied worlds
 
-`World` retains the 18 source fields. Its shape check verifies definition
-equations, allowed noexec names, rule syntax and each theory node's
-leading-symbol condition on every bucket. Typed fields represent symbols,
-natural numbers, booleans, hypothesis force modes, map entries and theory
-branches. Map keys and world indices may repeat. Rule arity checks cover
-hypotheses, the binary equivalence symbol, both sides, and critical
-hypotheses. Rule syntax restrictions are checked for term syntax and
-excluded from the source arity test. Definition arities are checked on their
-equations. [World shape and arities][world] · [Theory shape][theory] ·
-[Rule shape and arities][rule] · [Definition shape][definition]
+The Level 11 call site uses `worldsOk` from the shared world topic. It
+checks every supplied world, even if this skeleton has no rewriting
+step. `World.find` and `World.theory` preserve first-match lookup for
+rewriter callers. `World.find_ok` transfers the three checks from a
+validated list to a selected record.
 
-Every theory rule and every rule in `allrules` needs the exact
-`rw.rule-clause` formula in the theorem table. Each world definition
-equation needs exact axiom membership. `worldsOk` validates every supplied
-world, including unused worlds. `findWorld` takes the first matching index,
-and `findWorld_ok` certifies its checks under `worldsOk`. The source places
-these world-list checks in `level11.static-checksp` outside the local
-`tactic.compile-skeleton-okp` guard. The port uses the direct per-world
-predicates, corresponding to the source correctness results for the fast
-checks. Global definition-table checks, fixed primitive arities, and
-builder obligations in the cumulative dispatcher are outside this slice.
-[Rule environment][rule-env] · [World environment][world-env] ·
-[World lookup][lookup] · [Static checks][static] · [Fast arity check][fast-world-arity] · [Fast environment check][fast-world]
+| Source projection | What the checker establishes |
+| --- | --- |
+| `tactic.worldp` | All 18 source fields are represented. The index and limits are naturals, flags are booleans, and symbol names, pairs and force modes follow their typed representations. The executable shape checks traverse noexec names, definitions, theory branches and buckets, and all rules. They check rule term syntax, including restrictions and critical hypotheses, and the theory node's leading-symbol condition. |
+| `tactic.world-atblp` | Checks each rule's hypothesis terms, equivalence arity, endpoints, and critical hypotheses, plus definition equations. Syntax restrictions have only the shape check. |
+| `tactic.world-env-okp` | Checks each rule-clause formula in the theorem table and each definition equation in the axiom table. This traverses both the theory buckets and `allrules`. |
+
+The scalar tuning fields have their type checks. Their effects on rewrite
+search and world-update execution belong to the consuming tactics. This
+slice uses the direct per-world checks corresponding to the source fast
+checks. Global definition-table checks, the complete fixed-arity profile,
+and cumulative dispatcher obligations are outside this slice.
+[Shared world contract](milawa-world.md) · [World shape and arities][world] ·
+[Rule shape and arities][rule] · [World environment][world-env] ·
+[Static checks][static] · [Fast arity check][fast-world-arity] ·
+[Fast environment check][fast-world]
 
 ### Exported tactic cases
 
@@ -67,7 +78,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | --- | --- |
 | `GENERALIZE-FIRST` | Requires a first clause, freshness there, real progress, and the same tail. Reverses replacement with one instantiation. |
 | `GENERALIZE-ALL` | Requires a nonempty vector, freshness throughout and the exact replacement vector. The source guard permits an unchanged vector. Reverses replacement with a vector of instantiations. |
-| `CLEANUP` | Recomputes negation normalization, obvious and complementary clause removal, absurd literal removal, last-occurrence literal deduplication and ordered superset removal. Requires progress and rejects an empty residual clause. Rebuilds each old goal when some checked residual clause has a subset of its original literals, with arbitrary order and duplicates in the target. The other discharge and normalization builders remain open. |
+| `CLEANUP` | Recomputes negation normalization, obvious and complementary clause removal, absurd literal removal, last-occurrence literal deduplication and ordered superset removal. Requires progress and rejects an empty residual clause. With the checked source table entries, builds every old goal, including clauses closed by an obvious literal or complementary pair. Restores original term forms and exact order. Direct subsumption can also run without the bridge entries. |
 | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` | Requires the unchanged ordered vector and the fields inspected by each guard. The type carries the required tuple shape. `RESTRICT` checks term syntax and `UPDATE-NOEXEC` checks both function-symbol lists. The proof vector passes through. Uninspected fields, world-update execution and world generation are outside this port. |
 | `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL` | Need `tactic.conditional-eqsubst-lemma1` and the single/list conditional replacement builders. [First][eqsubst] · [All][eqsubst-all] |
 | `DISTRIBUTE-ALL` | Needs the type 1 and type 2 literal-selection and substitution builders in `distribute.try-distributing-clause-list-bldr`. [Source][distribute] |
@@ -75,7 +86,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `FERTILIZE` | Needs the equality-hypothesis selection and replacement builder `tactic.fertilize-bldr`. [Source][fertilize] |
 | `INDUCT` | Needs the ordered basis, ordinal, induction and measure clause builders and their conversion into the formula premises of `Level1.inductionStep` and the other Level 1 induction projections. [Source][induct] |
 | `SPLIT-FIRST`, `SPLIT-ALL` | Need `clause.split-bldr` and `clause.split-list-bldr`, including IF lifting, the split bounds and exact partition of child proofs. [First][split-first] · [All][split-all] |
-| `USE` | Needs `build.compile-formula` and `build.negative-lit-from-not-pequal-nil` to turn the checked appeal in extras into a proof that removes the introduced literal. [Source][use] |
+| `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Need Level 9's `RW.WORLD-UREWRITE-LIST-BLDR`, with first-match world and theory lookup, exact fast results or recomputed slow traces, and residual proof transport through the ordered traces. [First][urewrite-first] · [All][urewrite-all] |
 | `CREWRITE-FIRST`, `CREWRITE-ALL` | Need Level 10's `RW.CREWRITE-CLAUSE-PLAN-COMPILER`. Both require exact plans and progress. The first variant checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. The all variant collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both builders derive the forced formulas from their child clauses. [First][crewrite-first] · [All][crewrite-all] |
 | `WATERFALL` | Needs the recursive waterstep validator and proof partition. Its urewrite nodes call the Level 9 world builder. Its crewrite nodes use the Level 10 plan compiler, including the clause-to-forced-formula bridge. The other waterstep cases are `STOP` and `SPLIT`. [Validator][waterfall-guard] · [Compiler][waterfall] |
@@ -83,17 +94,45 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 The generalization implementation follows the source replacement traversal,
 including lambda actuals and the exclusion of bound bodies.
 `generalizeClause_derives` proves the instantiation reversal for a
-well-formed clause and a fresh variable. Cleanup's proof implements the
-propositional subset operation used by `build.all-superset-of-some`. It
-builds literal-membership implications, combines them using
-`build.merge-implications`, and applies the result by cut and contraction.
-A deleted obvious or complementary clause can require a proof without
-any residual premise. A term changed by negation normalization can require
-a proof of the source IFF conversion. Those builders are open.
-[Generalize first][gen-first] · [Generalize all][gen-all] ·
-[Replacement][replace] · [Cleanup guard][cleanup] · [Cleanup passes and builder][clean] ·
-[Subset operation][subset] · [Propositional derivations][prop] ·
-[World-step guards][world-step] · [World-step fields][world-fields]
+well-formed clause and a fresh variable. Cleanup follows the source passes. The checked normalizer handles all six
+negative term spellings and arbitrary nested parity. It builds a
+propositional implication from the normalized literal to the original.
+A normalized goal can be discharged by base evaluation of a non-NIL
+constant, by the source NOT-of-NIL bridge, or by a complementary pair.
+Every remaining goal contains a residual clause. `cleanup_cover` proves
+this after stripping absurd literals, deduplicating terms and removing
+supersets. The compiler transports the chosen proof and reconstructs the
+original ordered vector. [Cleanup guard][cleanup] · [Cleanup passes and
+builder][clean] · [Subset operation][subset] · [Propositional
+derivations][prop] · [Negative spelling standardization][standardize] ·
+[Quoted constant disequality][quoted-disequality]
+
+`USE` compiles `a = b` to `(EQUAL a b)`, negation to `(IF code NIL T)`,
+and disjunction to `(IF left T right)`. Its recursive builder certifies
+both `¬F ∨ code = T` and `F ∨ code = NIL`. The checked extras appeal
+gives the former branch. The source NOT bridge yields
+`(NOT code) = NIL` and discharges the prepended literal. The rest of the
+checked vector is reused. [Formula compiler][formula-compiler] ·
+[USE guard and compiler][use] · [NOT bridge][not-bridge]
+
+The `compileCleanup_complete` and `compileUse_complete` theorems start
+with the source guard, the skeleton's arity checks, a checked current
+vector and the relevant ambient bridge check. They prove the executable
+compiler returns a checked backward vector. The ambient checks use
+`Level1.step` on the exact source table entries, with theorem and axiom
+membership kept distinct. They do not add entries to the caller's
+context. The local source guards alone can accept when the builder's
+entries are absent, as the source local check does. [Source builder
+obligations][builders]
+
+| Ambient bridge check | Exact entries required |
+| --- | --- |
+| `Bridge.useEnvOk` | `IF/3`, `EQUAL/2`, `NOT/1`. Axioms `axiom-equal-when-same`, `axiom-equal-when-diff`, `axiom-if-when-nil`, `axiom-if-when-not-nil`. Theorems `theorem-if-when-same`, `theorem-commutativity-of-pequal`, `theorem-transitivity-of-pequal`, `theorem-not-t-or-not-nil`, `theorem-not-when-not-nil`. |
+| `Bridge.cleanupEnvOk` | `IF/3`, `EQUAL/2`, `NOT/1`, `IFF/2`. Axioms `axiom-reflexivity`, `axiom-equal-when-same`, `definition-of-not`. Theorems `theorem-commutativity-of-pequal`, `theorem-transitivity-of-pequal`, `theorem-not-t-or-not-nil`, `theorem-not-when-nil`, `theorem-not-when-not-nil` and the four `clause.theorem-standardize-*` entries for EQUAL and IFF. |
+
+[Base axioms][axioms] · [Propositional equality builders][pequal] ·
+[IF builder][if-bridge] · [NOT builder][not-bridge] ·
+[Negative spelling standardization][standardize]
 
 Level 9 lowers its world rewriter through the trace compiler, including
 Level 8's `RW.COMPILE-TRACE`. Progressing Level 10 plans construct or
@@ -102,7 +141,15 @@ validate their ccsteps in the selected world and lower through the Level 8
 exact deduplicated forced-goal vector. The restricted Level 8 port covers
 typed `FAIL`, `BETA-REDUCTION` and `FORCE` leaves and the corresponding
 CCStep cases. General trace and CCStep validation, world recomputation and
-the forced-goal clausification bridge remain open. The cumulative
+the full forced-goal clausification bridge remain open. The staged
+Levels 9–10 work provides `PlanPremises.bind_exact` and `bind_spec` for
+an optional residual followed by ordered forced proofs,
+`restoreForced_ok` for restored occurrences, and
+`atomicForcedClause` with `lowerAtomicForcedList_spec` for atomic
+forced-clause vectors. A Level 11 rewrite caller still needs the
+untouched-tail and per-plan partitions. Split derivations and the
+independent induction module can use the same checked goal-vector
+boundary. The cumulative
 `level11.step-okp` also delegates other
 methods to Level 10 and recursively checks arbitrary lower appeals.
 This slice consumes already lowered Level 1 children and supplies no
@@ -110,7 +157,9 @@ cumulative dispatcher or raw codec. Source correspondence here is a
 transcription over the typed domain. The Lean witness theorems check the
 typed results in the kernel. [Level 8 dispatcher][level8] ·
 [Level 9 rule][urewrite] · [Level 10 plan][crewrite] · [Waterfall builder][waterfall] ·
-[Level 11 dispatcher][level11] · [Restricted Level 8 port][level8-pr] · [Structural staging guide][staging]
+[Level 11 dispatcher][level11] · [Restricted Level 8 port][level8-pr] ·
+[Structural staging guide][staging] · [Split staging #7020][split-pr] ·
+[Levels 9–10 handoff][rewrite-handoff]
 
 ## Source file fingerprints
 
@@ -134,19 +183,29 @@ typed results in the kernel. [Level 8 dispatcher][level8] ·
 | `utilities/extended-subsets.lisp` | `163107eb8d6b0ecffe7890b196fc4bb597e62055b815b06f77a751111543ebfa` |
 | `build/disjoined-subset.lisp` | `84829b3321db2de6e359d4f090600ef36800ff962b99d02bcfbf3d75cbd42b56` |
 | `build/prop.lisp` | `5a703171d86298ca3d30129d4c9c13fcfcb1b30e4818738d3b7b6e147513cbd4` |
+| `build/axioms.lisp` | `346d8991d832c74e103f5746102caa410580c7d999afc9b39221424ebf4cd298` |
+| `build/formula-compiler.lisp` | `14b9cd0fc65003d72b26ad23009ae567457f09f638b77637ba4fd171a530131c` |
+| `build/pequal.lisp` | `20a421d59cfc8e6ce18adb5e0ae0e6fa1acf4603cd8a2fc45eeb8af1384dcbc2` |
+| `build/not.lisp` | `d14b17aea15aab366b76f7aa5a490a068d8cac77909e48b4626e471e324d300e` |
+| `build/if.lisp` | `950bdf9cfe11a367cba9240f3245f2f2838d51e5f99c3208a88cba0b43b5779f` |
+| `build/equal.lisp` | `8009982121032834be228294e6b21e6022b24dbe7a7445aa1310799dd422aee1` |
+| `clauses/basic-bldrs.lisp` | `9924f186deb762a3c1eff3560bc458d715660446a25594f0bbb312f38797fffd` |
+| `tactics/use.lisp` | `c937156e4e81578a667fd7a00469393a6d1734a11337b7d3b905d015d8e570c9` |
 
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.Level11.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests'
 lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Tests
 ```
 
 The regression module exercises a goal-changing history that combines both
 generalizations, cleanup and a world step. It also checks reordered or
-invalid children, wrong claims, unsupported cleanup discharge, lambda
-scope, world lookup order and the arity and environment checks. It prints
-the axiom dependencies of the public contracts.
+invalid children, wrong claims, missing bridge entries, lambda scope,
+world lookup order and arity and environment checks. It covers complete
+cleanup with empty and nonempty residual vectors and `USE` on a formula
+with both negation and disjunction. It prints the axiom dependencies of the
+public contracts.
 
 [source]: https://github.com/acl2/acl2/tree/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/
 [skeleton]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/skeletonp.lisp#L62-L73
@@ -198,3 +257,12 @@ the axiom dependencies of the public contracts.
 [crewrite-first]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-first.lisp#L72-L198
 [crewrite-all]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-all.lisp#L72-L192
 [waterfall-guard]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L568-L710
+[axioms]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/axioms.lisp#L41-L68
+[formula-compiler]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/formula-compiler.lisp#L66-L208
+[pequal]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/pequal.lisp#L41-L311
+[if-bridge]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/if.lisp#L125-L142
+[not-bridge]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/not.lisp#L41-L128
+[standardize]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/basic-bldrs.lisp#L73-L194
+[quoted-disequality]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/equal.lisp#L328-L339
+[split-pr]: https://github.com/hiloopai/silmaril-lean/pull/7020
+[rewrite-handoff]: https://github.com/hiloopai/silmaril-lean/blob/b6de08c210bd2013b70828f5545ad88ebaa6e853/docs/projects/milawa-levels-9-10.md#closed-level-10-and-the-level-11-caller

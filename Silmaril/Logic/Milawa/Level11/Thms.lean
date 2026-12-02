@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Defs
 public import Silmaril.Logic.Milawa.Level1.Thms
+public import Silmaril.Logic.Milawa.Level11.Cleanup.Thms
+public import Silmaril.Logic.Milawa.Level11.Use.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
@@ -33,12 +35,6 @@ theorem sourceAccepts_iff {ctx : Context} {method : String} {skeleton : Skeleton
         goalFormulas skeleton.goals = some children := by
   cases goals : goalFormulas skeleton.originalGoals <;>
     simp [sourceAccepts, goals, and_assoc]
-
-theorem findWorld_ok {ctx : Context} {worlds : List World} {index : Nat} {world : World}
-    (valid : worldsOk ctx worlds = true) (found : findWorld index worlds = some world) :
-    world.index = index ∧ world.shapeOk = true ∧ world.arityOk ctx = true ∧
-      world.envOk ctx = true :=
-  Proofs.findWorld_ok valid found
 
 theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
     (compiled : compile ctx input = some proof) :

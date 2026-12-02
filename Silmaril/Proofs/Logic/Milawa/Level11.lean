@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Defs
 public import Silmaril.Logic.Milawa.Level1.Thms
+import Silmaril.Logic.Milawa.Level11.Checked.Thms
 
 public section
 
@@ -53,30 +54,6 @@ private theorem disjoin_restore (head : Term) (tail : Clause) (expr : Term) (nam
     simp only [List.map_cons, Level1.disjoin, Formula.substitute, headRestored]
     rw [disjoin_restore next rest expr name fresh.2]
 
-mutual
-  private theorem termSyntax_of_arity {ctx : Context} {scope : String → Bool} {term : Term}
-      (wf : term.wellFormed ctx.hasArity scope = true) :
-      term.wellFormed (fun _ _ => true) scope = true := by
-    cases term with
-    | var _ | quote _ => exact wf
-    | call _ args =>
-      simp only [Term.wellFormed, Bool.and_eq_true] at wf ⊢
-      exact ⟨⟨wf.1.1, trivial⟩, argsSyntax_of_arity (args := args) wf.2⟩
-    | lambda _ body actuals =>
-      simp only [Term.wellFormed, Bool.and_eq_true] at wf ⊢
-      exact ⟨⟨wf.1.1, termSyntax_of_arity (term := body) wf.1.2⟩,
-        argsSyntax_of_arity (args := actuals) wf.2⟩
-
-  private theorem argsSyntax_of_arity {ctx : Context} {scope : String → Bool} {args : Arguments}
-      (wf : args.wellFormed ctx.hasArity scope = true) :
-      args.wellFormed (fun _ _ => true) scope = true := by
-    cases args with
-    | nil => rfl
-    | cons term tail =>
-      simp only [Arguments.wellFormed, Bool.and_eq_true] at wf ⊢
-      exact ⟨termSyntax_of_arity (term := term) wf.1,
-        argsSyntax_of_arity (args := tail) wf.2⟩
-end
 
 theorem generalizeClause_derives {ctx : Context} {head expr : Term} {tail : Clause} {name : String}
     (fresh : (head :: tail).any (occursFree name) = false)
@@ -86,17 +63,7 @@ theorem generalizeClause_derives {ctx : Context} {head expr : Term} {tail : Clau
       (Level1.disjoin (literal (replaceTerm expr (.var name) head))
         ((tail.map (replaceTerm expr (.var name))).map literal))) :
     Level1.Derives ctx (Level1.disjoin (literal head) (tail.map literal)) := by
-  have syntaxOk : (Level1.disjoin (literal head) (tail.map literal)).syntaxOk = true := by
-    clear proof fresh validName validExpr expr name
-    induction tail generalizing head with
-    | nil =>
-      simp only [List.map_nil, Level1.disjoin, Formula.syntaxOk, literal, Formula.wellFormed,
-        Term.wellFormed, Bool.and_true] at wellFormed ⊢
-      exact termSyntax_of_arity wellFormed
-    | cons next tail ih =>
-      simp only [List.map_cons, Level1.disjoin, Formula.syntaxOk, literal, Formula.wellFormed,
-        Term.wellFormed, Bool.and_true, Bool.and_eq_true] at wellFormed ⊢
-      exact ⟨termSyntax_of_arity wellFormed.1, ih wellFormed.2⟩
+  have syntaxOk := formulaSyntax_of_arity wellFormed
   let premise :=
     Level1.disjoin (literal (replaceTerm expr (.var name) head))
       ((tail.map (replaceTerm expr (.var name))).map literal)
@@ -108,15 +75,6 @@ theorem generalizeClause_derives {ctx : Context} {head expr : Term} {tail : Clau
     simp only [List.mem_singleton] at member
     subst f
     exact proof
-
-theorem findWorld_ok {ctx : Context} {worlds : List World} {index : Nat} {world : World}
-    (valid : worldsOk ctx worlds = true) (found : findWorld index worlds = some world) :
-    world.index = index ∧ world.shapeOk = true ∧ world.arityOk ctx = true ∧
-      world.envOk ctx = true := by
-  unfold findWorld at found
-  have indexMatches := List.find?_some found
-  have checks := List.all_eq_true.mp valid world (List.mem_of_find?_eq_some found)
-  simpa only [beq_iff_eq, Bool.and_eq_true, and_assoc] using And.intro indexMatches checks
 
 private theorem checkedForest_member {ctx : Context} {proof : Level1.Appeal}
     {proofs : List Level1.Appeal} (checked : Level1.Appeal.checkForest ctx proofs = true)
@@ -134,7 +92,7 @@ theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
     input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim := by
   by_cases source : input.sourceOk ctx = true
   · refine ⟨source, Level1.accepts_iff.mpr ?_⟩
-    cases history : input.skeleton.compileHistory input.children with
+    cases history : input.skeleton.compileHistory ctx input.children with
     | none => simp [compile, source, history] at compiled
     | some original =>
       by_cases checked : Level1.Appeal.checkForest ctx original = true
