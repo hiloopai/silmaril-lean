@@ -3,6 +3,7 @@ module
 import Silmaril.Logic.Milawa.Level8.Thms
 import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 import Silmaril.Logic.Milawa.Level8.Inference.Thms
+import Silmaril.Logic.Milawa.RulePremises.Thms
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
 import all Silmaril.Logic.Milawa.Level8.Inference.Defs
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
@@ -285,6 +286,88 @@ private def noIfFacts : Context :=
 example : (traceInput (ifNilTrace emptyBox true) []).sourceGuard noIfFacts = true := by decide
 example : (ruleLevel.check noIfFacts (traceInput (ifNilTrace emptyBox true) [])).isNone =
     true := by decide
+
+private def openForcedTrace : Trace :=
+  .specialIf ⟨splitBox, ifTerm q r s, r, true⟩ (.truth s .truth)
+    (forcedTrue splitBox q) (reflexive splitBox r true)
+
+private def openForcedStep : CcStep :=
+  ⟨openForcedTrace.header.lhs, splitBox, .rewrite openForcedTrace⟩
+
+private def openPremises : List Formula :=
+  [.por (literal q) (.por (literal r) (literal s)), (forcedTrue splitBox q).formula]
+
+example : (ccstepPremises openForcedStep []).ordered = openPremises := by decide
+
+example : (compileCcsteps (withPremises openPremises) openForcedStep []
+    (openPremises.reverse.map leaf)).isNone = true := by decide
+
+private theorem fixtureArities (premises : List Formula) : TraceArities (withPremises premises) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+private theorem literalFacts (premises : List Formula) :
+    LiteralSubstitutionFacts (withPremises premises) := by
+  constructor <;> exact List.mem_append_right _ (by decide)
+
+private theorem openForcedFacts : openForcedStep.rewriteFacts (withPremises openPremises) := by
+  refine ⟨⟨⟨by decide, fun _ => ⟨by decide, by decide⟩⟩, trivial, ?_⟩,
+    literalFacts _, ?_⟩
+  · change relationReflexivity true ∈ (withPremises openPremises).theorems
+    decide
+  · intro obviousRhs
+    have no : obvious r = false := by decide
+    simp only [openForcedTrace, Trace.header, no, Bool.false_eq_true] at obviousRhs
+
+example : ∃ proof, compileCcsteps (withPremises openPremises) openForcedStep []
+    (openPremises.map leaf) = some proof ∧
+    Level1.level.Accepts (withPremises openPremises) proof openForcedStep.originalGoal :=
+  compileCcsteps_of_guard (by decide) (fixtureArities _) (by
+    intro step mem
+    have eq : step = openForcedStep := by simpa using mem
+    exact eq.symm ▸ openForcedFacts) (by decide)
+
+private def closedPremises : List Formula := [forceTrace.formula]
+private def priorStep : CcStep := betaStep earlierStep.term ⟨[], [r]⟩
+
+example : (ccstepPremises closedStep [earlierStep, priorStep]).ordered = closedPremises := by decide
+
+private theorem closedFacts : closedStep.rewriteFacts (withPremises closedPremises) :=
+  ⟨trivial, literalFacts _, fun _ => ⟨.truth, rfl, by
+    change literal truthTerm ∈ (withPremises closedPremises).axioms
+    decide⟩⟩
+
+private theorem betaFacts {rhs : Term} {box : Hypbox} (nonObvious : obvious rhs = false) :
+    (betaStep rhs box).rewriteFacts (withPremises closedPremises) := by
+  refine ⟨?_, literalFacts _, ?_⟩
+  · change iffFromPequal ∈ (withPremises closedPremises).theorems
+    decide
+  · intro obviousRhs
+    simp only [beta, Trace.header, nonObvious, Bool.false_eq_true] at obviousRhs
+
+example : ∃ proof, compileCcsteps (withPremises closedPremises) closedStep [earlierStep, priorStep]
+    (closedPremises.map leaf) = some proof ∧
+    Level1.level.Accepts (withPremises closedPremises) proof priorStep.originalGoal :=
+  compileCcsteps_of_guard (by decide) (fixtureArities _) (by
+    intro step mem
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+    rcases mem with rfl | rfl | rfl
+    · exact closedFacts
+    · exact betaFacts (by decide)
+    · exact betaFacts (by decide)) (by decide)
+
+private def equalRoles : RulePremises Formula := ⟨some forceTrace.formula, [forceTrace.formula]⟩
+private def forcedAxiom : Level1.Appeal := .node .axiom forceTrace.formula [] .none
+
+/-- Slot selection is positional even when a residual and a force have the
+same formula. -/
+example : forceTrace.compile (equalRoles.split [leaf forceTrace.formula, forcedAxiom]).2 =
+    some forcedAxiom := rfl
+
+example : forceTrace.compile [forcedAxiom, leaf forceTrace.formula] = some forcedAxiom := rfl
+
+#print axioms RulePremises.split_claims
+#print axioms compileCcsteps_spec
+#print axioms compileCcsteps_of_guard
 
 #print axioms hypbox_formed
 #print axioms relation_formed

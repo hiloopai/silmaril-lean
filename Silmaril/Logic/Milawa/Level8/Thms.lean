@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level8.Witness.Defs
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 import Silmaril.Proofs.Logic.Milawa.Level8
+import Silmaril.Proofs.Logic.Milawa.Level8.CcStep
 
 public section
 
@@ -90,5 +91,26 @@ theorem compile_trace_lower {ctx : Context} {input : RuleAppeal} {trace : Trace}
     ∃ proof, trace.compile input.children = some proof ∧ input.lower ctx = some proof ∧
       Level1.level.Accepts ctx proof input.conclusion :=
   Proofs.compile_trace_lower payload guard arities facts checked
+
+/-- The checked adapter preserves the exact ordered premises and original
+goal in the context supplied by its caller. -/
+theorem compileCcsteps_spec {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Level1.Appeal} {proof : Level1.Appeal}
+    (compiled : compileCcsteps ctx first rest children = some proof) :
+    children.map Level1.Appeal.claim = (ccstepPremises first rest).ordered ∧
+      Level1.Appeal.checkForest ctx children = true ∧
+      Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal :=
+  Proofs.compile_ccsteps_spec compiled
+
+/-- Sufficient source guards and facts for an open head or a head closed by
+a quoted non-NIL RHS, followed by any compatible chain of supported rewrites. -/
+theorem compileCcsteps_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Level1.Appeal}
+    (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (facts : ∀ step ∈ first :: rest, step.rewriteFacts ctx)
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ proof, compileCcsteps ctx first rest children = some proof ∧
+      Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal :=
+  Proofs.compile_ccsteps_of_guard guard arity facts checked
 
 end Silmaril.Milawa.Level8

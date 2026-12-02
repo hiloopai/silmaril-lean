@@ -54,6 +54,14 @@ variable {Formula : Type u}
 def ordered (premises : RulePremises Formula) : List Formula :=
   premises.residual.toList ++ premises.forced
 
+/-- Split an ordered proof vector before any formula lookup. The residual
+and a forced proof may have the same claim and occupy distinct slots. -/
+def split {Proof : Type v} (premises : RulePremises Formula) (proofs : List Proof) :
+    Option Proof × List Proof :=
+  match premises.residual with
+  | none => (none, proofs)
+  | some _ => (proofs.head?, proofs.drop 1)
+
 def forcedProofs {Proof : Formula → Type v} (premises : RulePremises Formula) :
     ProofList Proof premises.ordered → ProofList Proof premises.forced :=
   match premises with
