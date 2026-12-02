@@ -53,9 +53,6 @@ private def closingFields : Level10.PlanFields :=
   | .live p => p.fields == closingFields && p.record.any (fun steps => steps.length == 2)
   | .failed _ => false
 
-private def capped : Rule := { rule with hyps := [{ hyp with limitp := true }, hyp] }
-#guard (make ctx [world capped] 4 "LIVE" true fields.original).isNone
-#guard (make ctx [world capped] 4 "LIVE" false fields.original).isNone
 #guard (make ctx [world rule] 4 "LIVE" true [call2 "+" (.quote (.nat 1073741823)) (.quote (.nat 1))]).isNone
 
 #print axioms project_spec

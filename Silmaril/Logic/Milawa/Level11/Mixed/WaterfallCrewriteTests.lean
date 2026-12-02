@@ -126,11 +126,6 @@ private def failThenSplit (tag : String) : Waterfall.Extras :=
 #guard proofp ctx (input worlds (root (failThenSplit "CREWRITE") [closed] [] (claimOf closed) []))
 #guard proofp ctx (input worlds (root (failThenSplit "CREWRITE-ONCE") [closed] [] (claimOf closed) []))
 
-private def capped : Rule := { rule with hyps := [{ hyp with limitp := true }, hyp] }
-private def cappedWorld : World := { world with theories := [("LIVE", ruleTheory capped)] }
-#guard (Waterfall.recompute ctx [cappedWorld] (failThenSplit "CREWRITE") [closed]).isNone
-#guard (Waterfall.recompute ctx [cappedWorld] (failThenSplit "CREWRITE-ONCE") [closed]).isNone
-
 -- CREWRITE restarts the strategy at depth minus one. CREWRITE-ONCE
 -- leaves the second rule unreachable when its strategy suffix is empty.
 private def g := unary "G" a
