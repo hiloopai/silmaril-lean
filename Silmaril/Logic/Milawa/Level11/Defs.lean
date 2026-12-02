@@ -9,6 +9,7 @@ public import Silmaril.Logic.Milawa.Level11.Distribute.Compiler.Defs
 public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
 public import Silmaril.Logic.Milawa.Level11.Waterfall.Defs
 public import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Defs
+public import Silmaril.Logic.Milawa.Level11.Rewrite.Unconditional.Defs
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -66,6 +67,8 @@ inductive Tactic where
   | waterfall (extras : Waterfall.Extras)
   | crewriteFirst (worldIndex : Nat) (plan : Rewrite.Conditional.Plan)
   | crewriteAll (worldIndex : Nat) (plans : List Rewrite.Conditional.Plan)
+  | urewriteFirst (selection : Rewrite.Unconditional.Selection) (mode : Rewrite.Unconditional.FirstMode)
+  | urewriteAll (selection : Rewrite.Unconditional.Selection) (mode : Rewrite.Unconditional.AllMode)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -107,11 +110,14 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals)
       Waterfall.sourceOk ctx worlds "WATERFALL" extras old new && extras.records.arityOk ctx
   | .crewriteFirst index plan => Rewrite.Conditional.mixedFirstOk ctx worlds index plan old new
   | .crewriteAll index plans => Rewrite.Conditional.mixedAllOk ctx worlds index plans old new
+  | .urewriteFirst selection mode => Rewrite.Unconditional.firstOk ctx worlds selection mode old new
+  | .urewriteAll selection mode => Rewrite.Unconditional.allOk ctx worlds selection mode old new
 
 /-- The tags with an executable proof compiler at this boundary.
 The other tags use checked-vector existence in the history theorem. -/
 def Tactic.runtimeSupported : Tactic → Bool
   | .splitFirst _ | .splitAll _ | .waterfall _ | .crewriteFirst .. | .crewriteAll .. => false
+  | .urewriteFirst .. | .urewriteAll .. => false
   | _ => true
 
 def Skeleton.runtimeSupported : Skeleton → Bool
@@ -133,6 +139,7 @@ def Tactic.bridgeOk (ctx : Context) (tactic : Tactic) (old current : Goals) : Bo
   | .crewriteFirst _ plan => Rewrite.Conditional.mixedBridgeOk ctx plan.view.forced
   | .crewriteAll _ plans =>
       Rewrite.Conditional.mixedBridgeOk ctx (Rewrite.forcedAll (plans.map Rewrite.Conditional.Plan.view))
+  | .urewriteFirst .. | .urewriteAll .. => Level9.Wrapper.checkContext ctx
   | _ => true
 
 /-- Check the bridge requirements of the tactics recorded in this history. -/
@@ -200,6 +207,7 @@ def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
     return output.proofs
   | .splitFirst _, _ | .splitAll _, _ | .waterfall _, _ | .crewriteFirst .., _ | .crewriteAll .., _ =>
       none
+  | .urewriteFirst .., _ | .urewriteAll .., _ => none
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
