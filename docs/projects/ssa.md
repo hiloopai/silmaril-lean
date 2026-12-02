@@ -2198,8 +2198,22 @@ The continuation cannot jump back to its own label.
     `let` (`letBeta`), so `send(s(x))` and `case test2(s(x)) of …` become
     `pureBind` witnesses inspected at every shape of the result. Such calls
     are neither symbolic values nor effects. The per-shape witnesses of the
-    bound form are still written by hand; there is no derivation-directed
-    normalizer yet.
+    bound form are written by hand there.
+  - Derivation-directed compilation (`ShapeTree.Disp.ANF`): `PExpr` (pure
+    argument expressions: variables, unit, nested declared-pure calls) and
+    `AProg` (returns, pure binds, product destructurings, requests with any
+    reply type, pure tests with any payload types over such expressions)
+    give one structural witness per node, none indexed by shapes.
+    `ANFProofs.compile` compiles every `AProg` program under every symbolic
+    assignment of its context (substitution under binders explicit) by
+    recursion on the witness: `cps` binds each pure argument to its
+    canonical value, product-generated calls by `call_equiv` and sum calls
+    by a `DispTree.test` over all shapes, and requests and tests enumerate
+    their reply and payload shapes. `AProg.aprog_iff` is completeness at
+    atomic contexts, assuming `PureSum` and `PureShaped` (each pure
+    primitive is product-generated or a sum). Not covered by the grammar:
+    pure `let`/`case`/pairs/injections inside argument expressions, `abort`,
+    returns that are not argument expressions, and loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2220,9 +2234,9 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - a derivation-directed normalizer for nested pure arguments: sum-valued
-      calls nested in arguments or keys are covered by `unbeta` and
-      `pureBind`, but with handwritten per-shape witnesses;
+    - derivation-directed compilation covers only the `AProg`/`PExpr`
+      grammar (no pure `let`/`case`/constructors inside arguments, no
+      `abort`); the general `DispSrc` still needs per-shape witnesses;
     - `ShapeSrc` subterms (atom-summand tests without shape openings) are
       not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
@@ -2258,7 +2272,9 @@ The continuation cannot jump back to its own label.
   [Pure outputs as request arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean) ·
   [Dispatch keys on pure outputs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeKey/Thms.lean) ·
   [Destructured pure product](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/PureLet2/Thms.lean) ·
-  [Nested sum-valued pure calls](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/SumArg/Thms.lean)
+  [Nested sum-valued pure calls](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/SumArg/Thms.lean) ·
+  [Derivation-directed ANF](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Thms.lean) ·
+  [ANF over nested pure arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
