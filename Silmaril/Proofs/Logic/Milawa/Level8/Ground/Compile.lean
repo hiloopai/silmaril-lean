@@ -206,8 +206,8 @@ private def compileRelation {ctx : Context} (facts : ProofFacts ctx) (mode : Boo
   · by_cases hNil : value = .nil
     · simpa [resultTerm, hNil] using directlyRelate facts true eq
     · by_cases hTruth : value = .truth
-      · simpa [resultTerm, hTruth, truthTerm, Object.truth, Object.nil] using directlyRelate facts true eq
-      · simpa [resultTerm, hNil] using canonicalIff facts hNil eq
+      · simpa [resultTerm, hTruth, Object.truth, Object.nil] using directlyRelate facts true eq
+      · simpa [resultTerm, hNil, truthTerm] using canonicalIff facts hNil eq
 
 def compileStep {ctx : Context} (facts : ProofFacts ctx) {step : Step} (result : step.Result ctx) :
     Checked ctx step.header.formula := by
@@ -229,6 +229,14 @@ def reduce (ctx : Context) (step : Step) : Option Appeal :=
     (step.evaluate ctx).map fun result => (compileStep (facts_of_guard guard) result).val
   else none
 
+theorem sourceGuard_fields (step : Step) (ctx : Context) :
+    step.sourceGuard ctx = (step.header.atbl ctx &&
+      recognizes ctx step.depth step.header.lhs step.header.rhs step.header.iffp) := by
+  cases formed : step.header.atbl ctx
+  · simp [Step.sourceGuard, Step.evaluate, formed]
+  cases result : recognize ctx step.depth step.header.lhs step.header.rhs step.header.iffp <;>
+    simp [Step.sourceGuard, Step.evaluate, recognizes, formed, result]
+
 theorem sourceGuard_iff (step : Step) (ctx : Context) :
     step.sourceGuard ctx = true ↔
       step.header.atbl ctx = true ∧
@@ -237,11 +245,11 @@ theorem sourceGuard_iff (step : Step) (ctx : Context) :
   cases formed : step.header.atbl ctx
   · simp [Step.sourceGuard, Step.evaluate, formed]
   cases h : Ground.evaluate ctx step.depth step.header.lhs with
-  | none => simp [Step.sourceGuard, Step.evaluate, formed, eval, h]
+  | none => simp [Step.sourceGuard, Step.evaluate, formed, recognize, eval, h]
   | some computed =>
     rcases computed with ⟨value, evaluated⟩
     by_cases resultEq : step.header.rhs = resultTerm step.header.iffp value <;>
-      simp [Step.sourceGuard, Step.evaluate, formed, eval, h, resultEq]
+      simp [Step.sourceGuard, Step.evaluate, formed, recognize, eval, h, resultEq]
 
 theorem reduce_accepted {ctx : Context} {step : Step} {goal : Formula}
     (accepted : level.Accepts ctx step goal) :

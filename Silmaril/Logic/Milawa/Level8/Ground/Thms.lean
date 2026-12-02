@@ -27,6 +27,11 @@ theorem Step.Result.appeal_accepted {ctx : Context} {step : Step} (result : step
     (facts : ProofFacts ctx) : Level1.level.Accepts ctx (result.appeal facts) step.header.formula :=
   (Proofs.compileStep facts result).property
 
+theorem Step.sourceGuard_fields (step : Step) (ctx : Context) :
+    step.sourceGuard ctx = (step.header.atbl ctx &&
+      recognizes ctx step.depth step.header.lhs step.header.rhs step.header.iffp) :=
+  Proofs.sourceGuard_fields step ctx
+
 theorem Step.sourceGuard_iff (step : Step) (ctx : Context) :
     step.sourceGuard ctx = true ↔
       step.header.atbl ctx = true ∧
