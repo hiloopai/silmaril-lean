@@ -12,8 +12,11 @@ Snapshot: `origin/main` at `86a18540fa`, after #5765 (integrity slice),
 #5657 (ordered chunk reads), #5635 (divider sources) and #5638
 (written-image readback). Re-run the audit commands at the end after later merges.
 Since the snapshot, #6337 added a standalone WAL reader (`Formats/Sqlite/Wal`).
-The WAL row in §3 and open item 7 in §5 describe the snapshot, and no main-file
+The WAL row in §3 and open item 6 in §5 describe the snapshot, and no main-file
 or VFS reader consumes the new module yet.
+`File.verdict` (`Formats/Sqlite/File/Verdict`) was also added after the
+snapshot. It separates the reasons `File.parse?` rejects a file, and the §1
+rows and §5 include it.
 
 Related pages: [Track E coverage](sqlite-track-e/coverage-v1.md) (API, VM and
 architecture), the [integrity slice](../../Silmaril/Formats/Sqlite/Integrity/README.md)
@@ -83,12 +86,18 @@ Verdict classes. Keep them apart:
 - **Stricter**: the verifier rejects input that stock SQLite accepts. This is
   sound and incomplete, never a claim that the input is invalid.
 - **Undistinguished**: the reader returns `none` both for SQLite-invalid input
-  and for unsupported input. `Formats.Sqlite.File.parse?`, `TableLeaf.read?`
-  and `open?`, and `SqliteVfs…InteriorChild.selectChild?` behave this way.
+  and for unsupported input. `TableLeaf.read?` and `open?`, and
+  `SqliteVfs…InteriorChild.selectChild?` behave this way. So does
+  `Formats.Sqlite.File.parse?`, but `File.verdict` separates its rejections.
 
-Only the integrity slice separates the first two classes with a proved
+The integrity slice separates the first two classes with a proved
 trichotomy (`check_pass_iff`, `check_unsupported_iff`, `check_invalid_iff`
-in `Formats/Sqlite/Integrity/Check/Thms.lean`). Every other reader should be
+in `Formats/Sqlite/Integrity/Check/Thms.lean`). For the file header,
+`File.verdict` gives every `parse?` rejection an `invalid` or `unsupported`
+reason. It is proved that these conditions characterize `parse?` exactly
+(`parse?_isSome_iff` and the `verdict_*` theorems in
+`Formats/Sqlite/File/Verdict/Thms.lean`). Which class each reason belongs to
+is a citation of `sqlite3.c` lines, not a theorem. Every other reader should be
 read as "`some` means within profile and decoded". It does not mean that
 `none` is SQLite-invalid.
 
@@ -96,16 +105,16 @@ read as "`some` means within profile and decoded". It does not mean that
 
 | Feature (authority) | Library definition | Claim | Status and verdict notes |
 | --- | --- | --- | --- |
-| Magic string, page size encoding with 1 meaning 65536 (`fileformat2` §1.3.1–1.3.2; c:76071, c:76128–76136) | `Formats.Sqlite.File.parseHeader?`, `validPageSize`. Integrity: `LegalPageSize`, `pageSizeOfField` | `File.parseHeader?_frame` (the result depends only on bytes 0–99 and the length) **P**. `Integrity.legalPageSizeField_iff` **P**. Native headers in all 3 encodings **T** (3.54.1) | There is no theorem that `parseHeader?` accepts exactly SQLite's headers. |
-| Read and write versions, WAL = 2 (§1.3.3; c:76083–76112) | `parseHeader?`: write version ≠ 0, read version ∈ {1, 2}. `Header.writable` | **D** | **Stricter**: a write or read version of 0 is rejected, but stock checks only `>2`. A write version above 2 is accepted, as stock accepts it (read-only, c:76083). A read version above 2 is SQLite-invalid (c:76086), and the reader matches but is undistinguished. Read version 2 is accepted by `parseHeader?` and `parse?`, yet nothing consults the `-wal` file, so pages read through it can be stale. The VFS `FileView` admissions take `File.parse? source = some image` as their premise and so admit read version 2 with no WAL overlay: their claims hold only for a main file that is the coherent database (no WAL frames or hot journal pending). `TableLeaf.open?` and Integrity require version 1, so WAL mode is **unsupported** there (Integrity `walHeader`). |
+| Magic string, page size encoding with 1 meaning 65536 (`fileformat2` §1.3.1–1.3.2; c:76071, c:76128–76136) | `Formats.Sqlite.File.parseHeader?`, `validPageSize`. Integrity: `LegalPageSize`, `pageSizeOfField` | `File.parseHeader?_frame` (the result depends only on bytes 0–99 and the length) **P**. `Integrity.legalPageSizeField_iff` **P**. Native headers in all 3 encodings **T** (3.54.1) | There is no theorem that `parseHeader?` accepts exactly SQLite's headers. A bad magic string or page size is `invalid` (`magic`, `pageSize`) in `File.verdict`. |
+| Read and write versions, WAL = 2 (§1.3.3; c:76083–76112) | `parseHeader?`: write version ≠ 0, read version ∈ {1, 2}. `Header.writable` | **D** | **Stricter**: a write or read version of 0 is rejected, but stock checks only `>2` (`File.verdict`: `unsupported` `writeVersion`, `readVersion`). A write version above 2 is accepted, as stock accepts it (read-only, c:76083). A read version above 2 is SQLite-invalid (c:76086), and the reader matches (`invalid readVersion`). Read version 2 is accepted by `parseHeader?` and `parse?`, yet nothing consults the `-wal` file, so pages read through it can be stale. The VFS `FileView` admissions take `File.parse? source = some image` as their premise and so admit read version 2 with no WAL overlay: their claims hold only for a main file that is the coherent database (no WAL frames or hot journal pending). `TableLeaf.open?` and Integrity require version 1, so WAL mode is **unsupported** there (Integrity `walHeader`). |
 | Reserved bytes, usable size ≥ 480 (§1.3.4; c:76145, c:76173) | `File.Header.reserved`, `usableSize`. Integrity: `Leaf.reservedTail`, the `Policy.reservedTail` knob | `Header.usableSize_add_reserved`, `Image.usablePage?_length` **P**. Integrity geometry **P** | Integrity supports reserved > 0 (the default policy ignores the tail, as stock does). `TableLeaf.open?`, the writer and the VFS interior selectors require reserved = 0, so reserved > 0 is **unsupported** there. |
-| Payload fractions 64/32/32 (§1.3.5; c:76122) | Exact check in `parseHeader?` | **D** | SQLite-invalid otherwise. Matches stock. |
-| Change counter, in-header size, version-valid-for (§1.3.6–1.3.7, §1.3.16; c:76055–76058, c:76162) | `File.Image.pageCount`, `physicalPageCount`, `Header.pageCountValid`. Integrity: `PhysicalSupported` | `parse?_descriptor_frame` **P** | **Stricter**: a file length that is not a whole number of pages is rejected, while stock rounds up (c:62318). A header count above the physical count is SQLite-invalid too (`SQLITE_CORRUPT_BKPT` at c:76162 unless `writable_schema`), so that case matches stock. Integrity treats an invalid header count as **unsupported**. |
-| Header space reserved for expansion, bytes 72–91 (§1.3.17) | `parseHeader?` requires zeros | **D** | Follows the documentation's "must be zero". **Stricter** than the implementation, which does not read these bytes in `lockBtree`. |
-| Schema format 0–4, encoding 0–3 (§1.3.10, §1.3.13; c:148750–148795) | `parseHeader?` (`File/Defs.lean:91–96`): `TextEncoding.ofNat?` accepts 0–3 only, format above 4 rejected, encoding 0 rejected unless format is 0 | **D**. UTF-16LE/BE records **T** (3.54.1) | Schema format above 4 is SQLite "unsupported file format" (c:148794–148795), so SQLite-invalid; stock's open-time format check uses only the low byte (`(u8)`, c:148790), so a field above 4 whose low byte is 0–4 is **stricter** here. Format 0 is accepted by `parseHeader?`; stock interprets it as format 1 (c:148791–148792); Integrity requires 1–4, so format 0 is **unsupported** there. **Stricter**: an encoding above 3 is rejected, while stock masks it with `& 3` (c:148755), and encoding 0 with a nonzero schema format is rejected, while stock then uses UTF-8 (c:148756, or skips the field entirely when it is 0, c:148750). Integrity, `TableLeaf.open?` and the writer accept UTF-8 only, so UTF-16 is **unsupported** there. |
-| Auto-vacuum and incremental vacuum, largest root (§1.3.12) | `Header.autoVacuum`. `parseHeader?` rejects incremental ≠ 0 with largest root 0. `parse?` (`File/Defs.lean:121–124`) rejects a largest root above the page count | **D** | **Stricter**: stock opens a file with incremental ≠ 0 and largest root 0 and reports it only in `integrity_check` (c:84019). `lockBtree` (c:76039–76211) does not compare the largest root with the page count at open. Auto-vacuum itself is accepted by `parse?` and by the VFS admissions; `TableLeaf.open?` and Integrity require it off (**unsupported** there). |
+| Payload fractions 64/32/32 (§1.3.5; c:76122) | Exact check in `parseHeader?` | **D** | SQLite-invalid otherwise (`invalid payloadFractions`). Matches stock. |
+| Change counter, in-header size, version-valid-for (§1.3.6–1.3.7, §1.3.16; c:76055–76058, c:76162) | `File.Image.pageCount`, `physicalPageCount`, `Header.pageCountValid`. Integrity: `PhysicalSupported` | `parse?_descriptor_frame` **P** | **Stricter**: a file length that is not a whole number of pages is rejected, while stock rounds up (c:62318; `unsupported partialPage`). A header count above the physical count is SQLite-invalid too (`SQLITE_CORRUPT_BKPT` at c:76162 unless `writable_schema`), so that case matches stock (`invalid pageCount`). Integrity treats an invalid header count as **unsupported**. |
+| Header space reserved for expansion, bytes 72–91 (§1.3.17) | `parseHeader?` requires zeros | **D** | Follows the documentation's "must be zero". **Stricter** than the implementation, which does not read these bytes in `lockBtree` (`unsupported reservedZone`). |
+| Schema format 0–4, encoding 0–3 (§1.3.10, §1.3.13; c:148750–148795) | `parseHeader?` (`File/Defs.lean:91–96`): `TextEncoding.ofNat?` accepts 0–3 only, format above 4 rejected, encoding 0 rejected unless format is 0 | **D**. UTF-16LE/BE records **T** (3.54.1) | Schema format above 4 is SQLite "unsupported file format" (c:148794–148795), so SQLite-invalid; stock's open-time format check uses only the low byte (`(u8)`, c:148790), so a field above 4 whose low byte is 0–4 is **stricter** here (`File.verdict`: `invalid schemaFormat` and `unsupported schemaFormat`). Format 0 is accepted by `parseHeader?`; stock interprets it as format 1 (c:148791–148792); Integrity requires 1–4, so format 0 is **unsupported** there. **Stricter**: an encoding above 3 is rejected, while stock masks it with `& 3` (c:148755), and encoding 0 with a nonzero schema format is rejected, while stock then uses UTF-8 (c:148756, or skips the field entirely when it is 0, c:148750). `File.verdict` reports them as `unsupported` (`encoding`, `unspecifiedEncoding`). Integrity, `TableLeaf.open?` and the writer accept UTF-8 only, so UTF-16 is **unsupported** there. |
+| Auto-vacuum and incremental vacuum, largest root (§1.3.12) | `Header.autoVacuum`. `parseHeader?` rejects incremental ≠ 0 with largest root 0. `parse?` (`File/Defs.lean:121–124`) rejects a largest root above the page count | **D** | Stricter than open only: stock opens a file with incremental ≠ 0 and largest root 0 and reports it in `integrity_check` (c:84019). `lockBtree` (c:76039–76211) does not compare the largest root with the page count at open, but `integrity_check` reports a largest root that disagrees with the roots (c:84008–84015). Both are SQLite-invalid in the legend's sense, and `File.verdict` reports them as `invalid` (`incrementalVacuum`, `largestRoot`). Auto-vacuum itself is accepted by `parse?` and by the VFS admissions; `TableLeaf.open?` and Integrity require it off (**unsupported** there). |
 | Lock-byte page (§1.4; `PENDING_BYTE_PAGE` c:72295, `sqlite3PendingByte` c:24484) | `File.Header.lockPage`, `PageRole.lockByte`. Integrity: `PhysicalSupported.lockByte` | **D**. The VFS child selector rejects a child equal to `lockPage` | Integrity: any file reaching byte 2^30 is **unsupported**. A b-tree child on the lock page is SQLite-invalid, which the selector matches. |
-| Freelist trunk and leaf pages (§1.5; `checkList` c:83496, `allocateBtreePage` c:79273, `freePage2` c:79595) | `File.FreelistTrunk`, `parseFreelistTrunk?`, `freelist?` (no duplicates, count must match) | **D** | **O** for proofs. `parse?` (`File/Defs.lean:121–124`) rejects a freelist count or trunk page number above the page count. That is an admission check, **stricter** than open: `lockBtree` (c:76039–76211) does not look at either field, and stock reports a bad trunk or count only when the list is used or in `integrity_check` (`checkList` c:83496–83560, "invalid page number" c:83450, "size is %u but should be %u" c:83554–83558). Integrity, `TableLeaf.open?` and the writer require an empty freelist; a non-empty one is **unsupported**. No theorem relates `freelist?` to `checkList`. |
+| Freelist trunk and leaf pages (§1.5; `checkList` c:83496, `allocateBtreePage` c:79273, `freePage2` c:79595) | `File.FreelistTrunk`, `parseFreelistTrunk?`, `freelist?` (no duplicates, count must match) | **D** | **O** for proofs. `parse?` (`File/Defs.lean:121–124`) rejects a freelist count or trunk page number above the page count. That is an admission check, stricter than open: `lockBtree` (c:76039–76211) does not look at either field, and stock reports a bad trunk or count only when the list is used or in `integrity_check` (`checkList` c:83496–83560, "invalid page number" c:83450, "size is %u but should be %u" c:83554–83558). Both are SQLite-invalid in the legend's sense, and `File.verdict` reports them as `invalid` (`freelistTrunk`, `freelistCount`). Integrity, `TableLeaf.open?` and the writer require an empty freelist; a non-empty one is **unsupported**. No theorem relates `freelist?` to `checkList`. |
 | Pointer-map pages (§1.8; `PTRMAP_*` c:72347–72351, `ptrmapPut` c:73814, `checkPtrmap` c:83467, "pointer map referenced" c:84062) | `File.pointerMapPage`, `isPointerMapPage`, `PointerKind`, `pointerEntry?` | `File.pointerMapPage_two` **P** (location only) | Entry semantics **O**. Auto-vacuum is **unsupported** in Integrity and `TableLeaf.open?`, but `parse?` accepts it, and the VFS selector (`InteriorChild/Defs.lean:24`) only refuses a child that is a pointer-map page (or the root or lock page); it does not read or check pointer-map entries. |
 | B-tree page header and type byte (§1.6; `decodeFlags` c:74782, `btreeInitPage` c:74975) | Integrity: `Page`, `Leaf.Layout` for types 13 and 10 (`Page.interior` recognized). `TableLeaf.read?`: type 13 only, 512-byte page. VFS: `InteriorChild.selectChild?` and `MultiDivider.Interior.read?` for type 5, 512 bytes | `Integrity.Leaf.layoutOk_iff`, `pageOk_iff` **P**. `MultiDivider.Source.decoded_pointer_sources` (#5635) **P** | Type 2 (index interior) **O**. Integrity: interior pages **unsupported**. An unknown type byte is SQLite-invalid, and Integrity matches (`badPageType`). |
 | Cell pointer array, cell content area (0 meaning 65536), fragmented bytes (§1.6; `btreeComputeFreeSpace` c:74845) | Integrity: `Leaf.Layout.pointers`, `.content`, `.disjoint`, `.fragments` | `cellsDisjointOk_iff`, `Leaf.layoutOk_iff` **P**. Fixtures **T** (3.46.1) | **Stricter**: the pointer array must end before the content area (documented in the integrity README). `TableLeaf.read?` requires a packed page with zero fragments, otherwise **unsupported** (undistinguished). Content 0 meaning 65536 is excluded by the size guard. |
@@ -206,9 +215,13 @@ Observations about the map:
    independently: `TableSchema` versus `TableDef`/`IndexDef`. Neither
    imports the other.
 3. `Formats.Sqlite.File.parse?` is the header authority for `TableLeaf.open?`,
-   the writer and the VFS `FileView` admissions, and it is undistinguished (§1).
-   Integrity does not call it: `Realizes` reads the header fields itself. The
-   two header readers therefore have no stated agreement.
+   the writer and the VFS `FileView` admissions. `File.verdict` separates its
+   rejections (§1).
+   Integrity does not call it: `Realizes` reads the header fields itself.
+   `Integrity/FileHeader` proves that the two header readers agree on every
+   file both accept, and that a supported database has the same page count in
+   both. It also proves that a file whose realizing database passes Integrity
+   is never `invalid` in `File.verdict`.
 
 ## 5. Proved and open scope
 
@@ -230,6 +243,18 @@ What a reviewer can rely on today:
 - **D1–D3 typed catalog:** STRICT acceptance, generated-column
   materialization, rowid alias resolution and point-select soundness and
   completeness are **P**/**P/c**.
+- **File verdicts:** `File.verdict` gives every file that `parse?` rejects
+  either an `invalid` reason or an `unsupported` reason. An `invalid` reason
+  is a stock check that rejects the file. An `unsupported` reason is either a
+  check stricter than stock or a file shorter than the header. Three things are
+  **P**: the conditions characterize `parse?` exactly, an invalid condition
+  takes precedence, and a header-long `unsupported` file meets no invalid
+  condition. The stock side of each reason is cited, not proved. Synthetic
+  headers in `Verdict/Checks.lean` exercise every reason except `pageLimit`.
+  Integrity's header agrees with `parse?`'s on files both accept, and a
+  database that passes Integrity is never `invalid` in `File.verdict`. Both
+  are **P** (`Integrity/FileHeader/Thms.lean`). Both readers agree on the six
+  stock-written Integrity fixtures (`#guard`).
 
 Open, roughly in order of how much they would unlock:
 
@@ -239,18 +264,12 @@ Open, roughly in order of how much they would unlock:
    overflow pages.
 3. Freelist trunk and leaf semantics, and ownership of the full page set
    (stock "never used" over free pages).
-4. A typed SQLite-invalid versus unsupported result for `File.parse?`, and
-   reconciling its **stricter** checks listed in §1: read or write version 0,
-   nonzero bytes 72–91, encoding above 3 or encoding 0 with a nonzero format,
-   a schema format above 4 whose low byte is 0–4, incremental vacuum with a zero largest
-   root, a partial last page, and (admission rather than open checks) freelist
-   count, trunk or largest root above the page count.
-5. WITHOUT ROWID records and suppression of redundant key columns.
-6. A proved DDL reader that replaces `Interpretation` for a stated SQL subset,
+4. WITHOUT ROWID records and suppression of redundant key columns.
+5. A proved DDL reader that replaces `Interpretation` for a stated SQL subset,
    shared by Integrity and D2.
-7. WAL and `-shm` (frame visibility and checksums), and hot-journal rollback.
+6. WAL and `-shm` (frame visibility and checksums), and hot-journal rollback.
    Until then every claim is about a quiescent rollback-mode file.
-8. ATTACH, extensions and full VFS locking stay out of scope.
+7. ATTACH, extensions and full VFS locking stay out of scope.
 
 ## 6. Audit commands
 

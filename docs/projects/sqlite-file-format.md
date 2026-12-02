@@ -25,3 +25,13 @@ databases generated with the pinned Linux x86-64 SQLite 3.54.1 corpus
 binary. It checks headers, signed rowids, raw bytes, interpreted records,
 malformed inputs and fixture preservation. The test covers a controlled
 table leaf. [Oracle provenance](../../corpus/sqlite/package.toml)
+
+`File.verdict` (`Silmaril/Formats/Sqlite/File/Verdict`) gives each file that
+`File.parse?` rejects a reason. An `invalid` reason is a condition under which
+a cited line of the vendored `sqlite3.c` rejects the file: at open, when the
+schema is read, or in `integrity_check`. An `unsupported` reason is a check of
+this reader that is stricter than stock, or a file shorter than the header.
+`Verdict/Thms.lean` proves that these conditions characterize `parse?` exactly
+and that an invalid condition takes precedence. The stock side of each reason
+is a citation, not a theorem. `Verdict/Checks.lean` runs each reason except
+`pageLimit` on a synthetic 512-byte database.

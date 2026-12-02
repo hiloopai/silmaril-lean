@@ -55,6 +55,7 @@ proofs under `Silmaril/Proofs/Formats/Sqlite/Integrity/`.
 | `Check`           | Support gates, `PhysicalSpec`, `QuickSpec`, `FullSpec`, `check`, `Verdict`     |
 | `Layout`          | The decoder contract `Realizes` and `checkFile`                               |
 | `Decoder`         | An untrusted reference decoder, `decode?`, proved complete for `Realizes` (`Thms`) |
+| `FileHeader`      | `Header.Agrees`: this slice's header and `File.parseHeader?`'s agree, and passing databases are never `invalid` in `File.verdict` (`Thms`) |
 | `Fixtures`        | Decoded fixtures and kernel-checked verdicts (`Thms`); byte-level checks (`Examples`); stock files (`data/`) |
 
 ## Verdicts and the supported domain
@@ -308,6 +309,32 @@ leaves unread: interior page contents, overflow chains, freeblock lists and
 freelist pages. The varint, record framing and value readers remain the
 trusted boundary.
 
+## The file reader's header (`FileHeader/Thms.lean`)
+
+`HeaderAt` reads the raw header fields; `File.parseHeader?` checks and
+normalizes them. `Header.Agrees raw header` states that both denote the same
+values.
+
+- `exists_headerAt_of_parseHeader?` and `Header.Agrees.of_parseHeader?`: a
+  header `File.parseHeader?` accepts is `HeaderAt` the file, and agrees with
+  every header `HeaderAt` the file. `Realizes.agrees` gives the same for a
+  realized database and a file `File.parse?` admits. `Realizes.pageCount_eq`
+  adds that, for a physically supported database, the admitted image's page
+  count is the database's page count.
+- `invalid_check_eq_false_of_supported` and `unsupported_check_of_supported`:
+  a file realizing a physically supported database with valid geometry meets
+  no invalid condition of `File.verdict`. The only unsupported conditions it
+  can meet are nonzero bytes 72–91, a partial last page and the page limit,
+  none of which this slice reads.
+- `verdict_ne_invalid_of_check_pass`: a file whose realizing database passes
+  either profile is never `invalid` in `File.verdict`.
+  `parse?_of_check_pass_exact`: under `trailing := .exact` and with zero bytes
+  72–91, `File.parse?` admits it with the same page count.
+
+`FileHeader/Checks.lean` runs both readers on the stock files in `data/`.
+They agree on all six. It also shows two files the default policy passes but
+`File.verdict` declines: a nonzero byte 80 and seven trailing bytes.
+
 ## Next slices: dependency order
 
 Each step widens the contract and the decoder together, keeps
@@ -390,7 +417,8 @@ contracts:
   invalid header count is `unsupported`, and the defaults ignore trailing,
   reserved and unallocated bytes, matching the stock behaviour in scope. The
   repository's `File.parse?` rejects a partial last page. This slice does not
-  use it, and nothing here implies its behaviour.
+  use it. `FileHeader/Thms.lean` relates the two readers' headers (see
+  "The file reader's header" below).
 - Foreign keys are a separate check (`PRAGMA foreign_key_check`). Only
   single-column keys are modelled. A NULL child value is satisfied, which is
   MATCH SIMPLE for one column; multi-column MATCH SIMPLE (any NULL column
