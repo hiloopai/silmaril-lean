@@ -45,20 +45,25 @@ Evaluate with the tagged collection and Boolean adapters and
 
 ## Verification and follow-ups
 
+`make check` compiles the standard Lean test module when its dependencies are
+in scope. The pinned TLA+ inputs are checked in as unedited source fixtures.
+The standalone script verifies their SHA-256 pins before building the test
+module.
+[Fixture license](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures/standard/LICENSE.md)
+
 ```sh
-python3 -I tests/semantics/tla-finite-sets/check.py
-python3 -I tests/semantics/tla-finite-sets/check.py --reference
+python3 -I scripts/tla-finite-sets/check.py
+python3 -I scripts/tla-finite-sets/check.py --reference
 ```
 
-The gate checks all three SHA-256 pins, resolves the parsed fixtures and
-quotes the actual lowered terms for Lean equations over arbitrary fixed
-policies and valuations. It audits their transitive axioms and those of the
-public laws. Same-named foreign source definitions keep their own meanings,
+The Lean test module resolves the source fixtures and quotes the actual
+lowered terms for equations over arbitrary fixed policies and valuations.
+It audits their transitive axioms and those of the public laws. Same-named foreign source definitions keep their own meanings,
 a foreign signature lacks admission, and ill-typed and infinite operands
 exercise the exact policy calls. The optional Java check builds from the
 pinned archive, runs SANY on the original standards and fixture, and runs TLC
 on the four in-domain assertions.
-[Source fixture](../../tests/semantics/tla-finite-sets/FiniteSetsSource.tla) · [Lean equations and audit](../../tests/semantics/tla-finite-sets/FiniteSets.lean) · [Pins and oracle](../../tests/semantics/tla-finite-sets/check.py)
+[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures/FiniteSetsSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Tests.lean) · [Pins and oracle](../../scripts/tla-finite-sets/check.py)
 
 Bags can reuse finiteness and cardinality for the support of a
 positive-multiplicity graph. Bag cardinality still needs a sum of

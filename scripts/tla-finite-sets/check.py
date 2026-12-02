@@ -11,7 +11,8 @@ import tempfile
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+ROOT = HERE.parents[1]
+FIXTURES = ROOT / "Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures"
 REVISION = "bc1b506bdcad80bb518bf3776a9161c34ff0fc4c"
 STANDARD = {
     "Naturals": "73f2a68412039aa86f37ad08f0d0fef50fa8327d0ad8806f515548c75e9d9d84",
@@ -52,29 +53,23 @@ def main():
     parser.add_argument("--reference", action="store_true", help="also run pinned SANY and TLC")
     args = parser.parse_args()
     lake = os.environ.get("LAKE", "lake")
-    staging = runpy.run_path(str(HERE.parent / "tla-parser" / "check.py"))
+    staging = runpy.run_path(str(ROOT / "tests/semantics/tla-parser/check.py"))
     if staging["REVISION"] != REVISION:
         raise RuntimeError("review the FiniteSets gate for the new reference revision")
+    for name, digest in STANDARD.items():
+        staging["verify"](FIXTURES / "standard" / f"{name}.tla", digest)
     subprocess.run(
-        [lake, "build", "--wfail",
-         "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.FiniteSets.Defs"], cwd=ROOT, check=True,
+        [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.DataElab.FiniteSets.Tests"],
+        cwd=ROOT, check=True,
     )
-    with tempfile.TemporaryDirectory(prefix="silmaril-tla-finite-sets-") as directory:
-        work = Path(directory)
-        for name, digest in STANDARD.items():
-            source = f"src/tla2sany/StandardModules/{name}.tla"
-            staging["download"](f"{staging['RAW']}/{source}", work / f"{name}.tla", digest)
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "FiniteSets.lean")], cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_FINITE_SETS_FIXTURES": directory,
-                 "SILMARIL_TLA_FINITE_SETS_REVISION": REVISION},
-            check=True,
-        )
-        if args.reference:
-            shutil.copyfile(HERE / "FiniteSetsSource.tla", work / "FiniteSetsSource.tla")
+    if args.reference:
+        with tempfile.TemporaryDirectory(prefix="silmaril-tla-finite-sets-") as directory:
+            work = Path(directory)
+            for name in STANDARD:
+                shutil.copyfile(FIXTURES / "standard" / f"{name}.tla", work / f"{name}.tla")
+            shutil.copyfile(FIXTURES / "FiniteSetsSource.tla", work / "FiniteSetsSource.tla")
             check_reference(staging, work)
+
 
 
 if __name__ == "__main__":

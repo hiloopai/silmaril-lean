@@ -30,13 +30,9 @@ private def parse (text : String) : TermElabM Surface.Module :=
   ofExcept ((Surface.Parser.parseModule text).mapError reprStr)
 
 private def standards : TermElabM Standards := do
-  let some folder ← IO.getEnv "SILMARIL_TLA_FINITE_SETS_FIXTURES"
-    | throwError "stage the pinned modules with tla-finite-sets/check.py"
-  unless (← IO.getEnv "SILMARIL_TLA_FINITE_SETS_REVISION") == some Sequences.revision do
-    throwError "unexpected standard module revision"
-  let read := fun name => do
-    parse (← IO.FS.readFile (System.FilePath.mk folder / (name ++ ".tla")))
-  return ⟨← read "Naturals", ← read "Sequences", ← read "FiniteSets"⟩
+  return ⟨← parse (include_str "Fixtures/standard/Naturals.tla"),
+    ← parse (include_str "Fixtures/standard/Sequences.tla"),
+    ← parse (include_str "Fixtures/standard/FiniteSets.tla")⟩
 
 private def imports : ImportMap :=
   [("Naturals", Sequences.naturalsId), ("FiniteSets", finiteSetsId)]
@@ -69,7 +65,7 @@ private partial def quoteTerm (term : Expr) : TermElabM Lean.Expr := do
   | _ => throwError "unexpected lowered term: {reprStr term}"
 
 private def emit (name : String) : TermElabM Lean.Expr := do
-  let checked ← resolveFixture (← parse (include_str "FiniteSetsSource.tla"))
+  let checked ← resolveFixture (← parse (include_str "Fixtures/FiniteSetsSource.tla"))
   quoteTerm (← lower checked name)
 
 private def decoyId : ModuleId := "fixture/decoy/FiniteSets"
@@ -93,7 +89,7 @@ private def emitDecoyNat : TermElabM Lean.Expr := do
 
 run_cmd Elab.Command.liftTermElabM do
   let pinned ← standards
-  let source ← parse (include_str "FiniteSetsSource.tla")
+  let source ← parse (include_str "Fixtures/FiniteSetsSource.tla")
   let checked ← resolveFixture source
   let some finiteSets := checked.registry.moduleAt finiteSetsId | throwError "missing pinned FiniteSets"
   unless finiteSets.exports.map (fun b => (b.id, b.name, b.kind, b.slots)) ==

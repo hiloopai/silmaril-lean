@@ -22,7 +22,7 @@ def isFiniteSetId : BindingId := .declared ⟨finiteSetsId, [.unit 2]⟩
 def cardinalityId : BindingId := .declared ⟨finiteSetsId, [.unit 3]⟩
 
 /-- The caller attests that all three trees came from the unedited standard
-sources at `Sequences.revision`. The source gate checks the bytes before parsing. -/
+sources at `Sequences.revision`. The source check script verifies the exact fixture bytes. -/
 structure Standards where
   naturals : Surface.Module
   sequences : Surface.Module
