@@ -68,4 +68,19 @@ theorem reuseResidual_isSome (premises : RulePremises Formula) (claim : Formula)
     | cons witness rest =>
       by_cases h : residual = claim <;> simp [RulePremises.reuseResidual, h]
 
+theorem split_claims {F : Type u} {P : Type v}
+    (premises : RulePremises F) (claim : P → F) (proofs : List P)
+    (ordered : proofs.map claim = premises.ordered) :
+    (premises.split proofs).1.map claim = premises.residual ∧
+      (premises.split proofs).2.map claim = premises.forced := by
+  cases premises with
+  | mk residual forced =>
+    cases residual with
+    | none => exact ⟨rfl, ordered⟩
+    | some goal =>
+      cases proofs with
+      | nil => simp [RulePremises.ordered] at ordered
+      | cons proof rest =>
+        simpa [RulePremises.ordered, RulePremises.split] using ordered
+
 end Silmaril.Milawa.Proofs

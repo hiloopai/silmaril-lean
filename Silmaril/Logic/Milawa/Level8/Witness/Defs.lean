@@ -122,6 +122,12 @@ private def deriveOriginal (step : CcStep) (proof : Appeal) : Appeal :=
   | some p, none | none, some p => commute p lit proof
   | none, none => proof
 
+private def regroupResidual (box : Hypbox) (rhs : Formula) (proof : Appeal) : Appeal :=
+  match clause box.left, clause box.right with
+  | some left, some right => assoc left right rhs (swapRight left rhs right proof)
+  | none, some right => commute rhs right proof
+  | _, none => proof
+
 private def ccstepWitness (step : CcStep) (residual : Option Appeal)
     (forced : List Appeal) : Option Appeal := do
   match step.evidence with
@@ -135,14 +141,11 @@ private def ccstepWitness (step : CcStep) (residual : Option Appeal)
     let common := step.box.formula
     let rhs := literal trace.header.rhs
     let relationProof ← trace.compile forced
-    let rhsProof ← if obvious trace.header.rhs then
+    let rhsCandidate := if obvious trace.header.rhs then
       some (addHypbox common (obviousWitness trace.header.rhs))
     else
-      residual.map fun proof =>
-        match clause step.box.left, clause step.box.right with
-        | some left, some right => assoc left right rhs (swapRight left rhs right proof)
-        | none, some right => commute rhs right proof
-        | _, none => proof
+      residual.map (regroupResidual step.box rhs)
+    let rhsProof ← rhsCandidate
     return deriveOriginal step (substituteIff common trace.header.lhs trace.header.rhs rhsProof relationProof)
 
 private def foldSteps (forced : List Appeal) (proof : Appeal) : List CcStep → Option Appeal
@@ -157,9 +160,7 @@ def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context) : Option Appeal :=
     | .compileTrace trace => trace.compile input.children
     | .ccsteps [] => none
     | .ccsteps (first :: rest) =>
-      let (residual, forced) := if first.residualGoal.isSome then
-        (input.children.head?, input.children.drop 1)
-      else (none, input.children)
+      let (residual, forced) := (ccstepPremises first rest).split input.children
       let proof ← ccstepWitness first residual forced
       foldSteps forced proof rest
 
@@ -169,6 +170,39 @@ def RuleAppeal.lower (input : RuleAppeal) (ctx : Context) : Option Appeal := do
   if !Level1.Appeal.checkForest ctx input.children then none else
     let witness ← input.candidate ctx
     if witness.claim == input.conclusion && witness.checkTree ctx then some witness else none
+
+/-- The source CCStep checker requires a nonempty list in builder order.
+Its children are ordered by `ccstepPremises`. -/
+def ccstepsAppeal (first : CcStep) (rest : List CcStep) (children : List Appeal) : RuleAppeal :=
+  ⟨"RW.CCSTEP-LIST-BLDR", (rest.getLast?.getD first).originalGoal, children,
+    .ccsteps (first :: rest)⟩
+
+/-- Execute the local CCStep adapter and return its checked Level 1 appeal. -/
+def compileCcsteps (ctx : Context) (first : CcStep) (rest : List CcStep)
+    (children : List Appeal) : Option Appeal :=
+  (ccstepsAppeal first rest children).lower ctx
+
+/-- Exact theorem requirements of the ordinary literal-substitution recipe. -/
+structure LiteralSubstitutionFacts (ctx : Context) : Prop where
+  iffTWhenNotNil : iffTWhenNotNil ∈ ctx.theorems
+  iffTWhenNil : iffTWhenNil ∈ ctx.theorems
+  transitivity : transitivityOfIff ∈ ctx.theorems
+  notTOrNotNil : notTOrNotNil ∈ ctx.theorems
+
+/-- Memberships for the selected quoted literal proof. -/
+def QuotedFacts (ctx : Context) (value : Object) : Prop :=
+  if value = .truth then literal truthTerm ∈ ctx.axioms
+  else equalWhenSame ∈ ctx.axioms ∧ notTOrNotNil ∈ ctx.theorems
+
+/-- Context facts for the sufficient rewrite-only slice of the CCStep builder.
+An obvious RHS in this slice must be a quoted object. -/
+def CcStep.rewriteFacts (ctx : Context) (step : CcStep) : Prop :=
+  match step.evidence with
+  | .rewrite trace =>
+    trace.contextFacts ctx ∧ LiteralSubstitutionFacts ctx ∧
+      (obvious trace.header.rhs = true →
+        ∃ value, trace.header.rhs = .quote value ∧ QuotedFacts ctx value)
+  | .contradiction _ => False
 
 def ruleLevel : Level RuleAppeal where
   check ctx input := (input.lower ctx).map Level1.Appeal.claim

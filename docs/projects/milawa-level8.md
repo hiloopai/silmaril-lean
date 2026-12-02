@@ -48,6 +48,35 @@ and the generated Level 1 witness. [Low CCStep builders][ccbuilder] ·
 [Negative IFF guard][negiff] · [Contradiction kind][contradiction] · [Term order][order] · [Source merge][forced] · [Forced collection][forced-recursion] ·
 [CCStep collection][forced-cc]
 
+### CCStep adapter for plan compilers
+
+Call `compileCcsteps ctx first rest children` with a nonempty
+terminal-first list and the checked appeals for
+`(ccstepPremises first rest).ordered`. Use `ccstepsAppeal` to obtain
+the corresponding typed source guard. The optional residual proof
+occupies the first slot for an open head. A closed head has no residual
+slot. `RulePremises.split` separates those roles before lookup, so
+equal claims can occupy both roles. `RulePremises.split_claims` proves
+that each resulting segment has exactly the specified conclusions.
+Trace compilation resolves each force occurrence against the forced
+segment, choosing its first matching proof. [Source premises][cccheck] ·
+[Force lookup][force-build]
+
+`compileCcsteps_spec` certifies a returned appeal at
+`(rest.getLast?.getD first).originalGoal` in the caller's context,
+with the exact ordered child conclusions. For open rewrite heads
+and heads closed by a quoted non-NIL RHS,
+`compileCcsteps_of_guard` proves that the executable adapter succeeds
+from the source guard, checked children, `TraceArities` and
+`CcStep.rewriteFacts` for every step. This covers all four ordinary
+residual hypbox layouts. The chain proof passes each checked original
+goal to the next open step at its exact residual formula and shares
+the forced segment across every step. The context facts are the
+recursive trace facts, the four literal-substitution theorem
+memberships below, and the selected quoted-literal facts when the
+head closes. [Goal formulas][ccstep-goals] · [Open recipe][ccstep-usual] ·
+[Closed recipe][ccstep-proved] · [Source list compatibility][ccstep-compatible]
+
 ## Predecessor interface
 
 The new path composes with #7005 today. It constructs Level 1
@@ -193,13 +222,12 @@ independently from the rule and IF trace partitions. [EqTrace dispatch][eqtrace]
 | Composition and order | `TRANS1`, `TRANS2`, `TRANS3`, `WEAKENING` | Port the three endpoint arrangements, including symmetry for the shared-left and shared-right cases, and prove the source ordering check. Compose the selected mode and lift equality into IFF only when the source permits it. |
 | Contradiction closure | Four endpoint arms after EqTrace compilation | The two constant arm witnesses are available. The complementary equality and IFF arms still need negative-term standardization and checked refutation of the exact relation. |
 
-For typed CCSteps, the recursive theorem covers the compiled trace
-component. The ordinary, obvious and restricted contradiction wrappers
-still establish same-context acceptance through the final Level 1
-check in `RuleAppeal.lower`. Sufficiency for the exact CCStep/list
-appeal from guards and context facts still needs the literal
-substitution, obvious term and goal regrouping proofs and the terminal
-contradiction integration. The cumulative dispatcher needs the Level 7
+For typed CCSteps, the open and quoted-closed chain sufficiency
+theorem composes the recursive trace compiler with checked literal
+substitution and goal regrouping. Nonquoted obvious heads and the
+restricted contradiction leaf still rely on the final Level 1 check
+in `RuleAppeal.lower`. Their guard-to-witness proofs and general EqTrace
+integration remain open. The cumulative dispatcher needs the Level 7
 fallback and a proof of preserving the ordered predecessor children
 under reduction.
 
@@ -246,7 +274,10 @@ and `+Silmaril.Logic.Milawa.Level8.Tests` cover checkable witnesses,
 including nested IF, transitivity, weakening and force through both
 entry points. Fixtures check forced-goal ordering and deduplication,
 both output modes, non-T truthy constants, the three NOT cases,
-unconstrained NOT extras, and missing context facts. The public
+unconstrained NOT extras, and missing context facts. CCStep fixtures
+cover a split-hypbox open step with both roles, a three-step closed
+chain, shared residual and forced conclusions in the positional
+adapter, and first-match lookup. The public
 witness theorems are audited in the fixture with `#print axioms`.
 
 [term]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/term-formula.lisp#L44-L47
@@ -301,3 +332,7 @@ witness theorems are audited in the fixture with `#print axioms`.
 [eqtrace-layout]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/eqtracep.lisp#L51-L74
 [force-build]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-compilers.lisp#L493-L510
 [forced-recursion]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/collect-forced-goals.lisp#L243-L274
+[ccstep-goals]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L440-L490
+[ccstep-usual]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L866-L907
+[ccstep-proved]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L754-L806
+[ccstep-compatible]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L1024-L1033

@@ -31,4 +31,11 @@ theorem RulePremises.reuseResidual_isSome (premises : RulePremises Formula) (cla
     (premises.reuseResidual claim proofs).isSome = true ↔ premises.residual = some claim :=
   Proofs.reuseResidual_isSome premises claim proofs
 
+theorem RulePremises.split_claims {F : Type u} {P : Type v}
+    (premises : RulePremises F) (claim : P → F) (proofs : List P)
+    (ordered : proofs.map claim = premises.ordered) :
+    (premises.split proofs).1.map claim = premises.residual ∧
+      (premises.split proofs).2.map claim = premises.forced :=
+  Proofs.split_claims premises claim proofs ordered
+
 end Silmaril.Milawa

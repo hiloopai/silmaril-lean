@@ -203,7 +203,7 @@ theorem compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.A
     have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
     exact ⟨_, rfl, negativeIfWitness_accepted arities wf matching facts⟩
 
-private theorem checked_of_mem {ctx : Context} {proofs : List Level1.Appeal}
+theorem checked_of_mem {ctx : Context} {proofs : List Level1.Appeal}
     (checked : Level1.Appeal.checkForest ctx proofs = true) (proof : Level1.Appeal)
     (mem : proof ∈ proofs) : proof.checkTree ctx = true := by
   induction proofs with
