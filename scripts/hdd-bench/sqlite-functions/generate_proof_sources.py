@@ -23,7 +23,7 @@ def main():
             for b in children(m):
                 c=nodes[b['target']]; st=c['start_byte']-nodes[m]['start_byte']
                 if st<=local and local+w<=st+c['end_byte']-c['start_byte']: hit=(b,st); break
-            if hit is None: raise ValueError((off,w,m,local))
+            if hit is None: return out,m,local
             b,st=hit; out.append((b['theorem'],local-st)); local-=st; m=b['target']
         return out,m,local
     def val(x): return '0x'+blob[x['file_offset']:x['end_exclusive']][::-1].hex().lstrip('0') or '0'
@@ -31,13 +31,13 @@ def main():
     contained=head('HddFunctionRoute4096'); cross=head('HddFunctionCrossLeaf4096'); ci=xi=0
     for x in rows:
         off,w=x['file_offset'],x['width']; end=x['end_exclusive']; theorem=f'f_{ci:04d}_{off}_{w}'
-        ps,leaf,local=path(off,w)
+        route,leaf,local=path(off,w)
         if off//32768==(end-1)//32768:
             contained += [f'theorem {theorem} : HddSqlite.S4096.Full.read {off} {w} = some {val(x)} := by','  unfold HddSqlite.S4096.Full.read HddSqlite.slice','  rw [ite_eq_left (by decide)]','  rw [Generated.LeanHdd.SqliteS4096.readRange_inFile (by decide) (by decide)]']
-            for th,lo in ps: contained.append(f'  rw [{th} {lo} {w} (by decide) (by decide)]')
+            for th,lo in route: contained.append(f'  rw [{th} {lo} {w} (by decide) (by decide)]')
             contained.append('  decide +kernel'); ci+=1
         else:
-            lca,local,route=path(off,w)
+            route,lca,local=path(off,w)
             # path() stops at the first non-contained node, which is the LCA.
             # Unfolding that local tree and reducing it checks the two-leaf append.
             cross += [f'theorem {theorem} : HddSqlite.S4096.Full.read {off} {w} = some {val(x)} := by','  unfold HddSqlite.S4096.Full.read HddSqlite.slice','  rw [ite_eq_left (by decide)]','  rw [Generated.LeanHdd.SqliteS4096.readRange_inFile (by decide) (by decide)]']
