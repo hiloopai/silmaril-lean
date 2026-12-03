@@ -1,0 +1,68 @@
+// Smoke-test the built explorer in headless Chromium: every tab renders, filters narrow rows,
+// a histogram click drills down, pending tabs show no rows, and the page makes no network request.
+//
+//   NODE_PATH=$(npm root -g) node tools/sqlite-census-explorer/smoke.mjs build/sqlite-census-explorer/index.html [shot.png]
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+let chromium;
+for (const name of ["playwright", "playwright-core"]) {
+  try { ({ chromium } = require(name)); break; } catch {}
+}
+if (!chromium) throw new Error("needs playwright or playwright-core on NODE_PATH");
+
+const [file, shot] = process.argv.slice(2);
+const url = pathToFileURL(path.resolve(file)).href;
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+const errors = [], requests = [];
+page.on("pageerror", e => errors.push(String(e)));
+page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+page.on("request", r => { if (!r.url().startsWith("file:")) requests.push(r.url()); });
+const assert = (ok, what) => { if (!ok) throw new Error("FAIL: " + what); console.log("ok  " + what); };
+
+await page.goto(url);
+const census = await page.evaluate(() => CENSUS);
+const tabs = await page.$$eval("nav button", bs => bs.map(b => b.dataset.tab));
+assert(tabs.length === census.datasets.length + 2, `${tabs.length} tabs (overview, datasets, telemetry)`);
+for (const id of tabs) {
+  await page.click(`nav button[data-tab="${id}"]`);
+  const ds = census.datasets.find(d => d.id === id);
+  if (ds && ds.status === "pending") {
+    assert(await page.$(`[data-pending="${id}"]`) && !(await page.$("table[data-dataset]")), `${id}: pending, no rows`);
+  } else if (ds) {
+    const n = await page.$$eval(`table[data-dataset="${id}"] tbody tr`, t => t.length);
+    assert(n === Math.min(500, ds.rows.length), `${id}: renders ${n} of ${ds.rows.length} rows`);
+  }
+}
+
+const countText = () => page.$eval('[data-role="count"]', e => e.textContent);
+await page.click('nav button[data-tab="source_files"]');
+assert((await countText()).startsWith("2,287 of 2,287"), "source_files: all 2,287 rows before filtering");
+await page.fill('input[type="search"]', "btree");
+const afterSearch = await countText();
+assert(/^\d+ of 2,287/.test(afterSearch) && !afterSearch.startsWith("2,287"), `source_files: text filter -> ${afterSearch}`);
+await page.fill('input[type="search"]', "");
+await page.selectOption('select[data-col="bucket"]', "< 512 B");
+assert((await countText()).startsWith("37 of 2,287 rows · Σ bytes = 11,019"), "source_files: < 512 B bucket = 37 files, 11,019 B");
+await page.selectOption('select[data-col="bucket"]', "");
+const bars = await page.$$("svg.hist rect[fill=transparent]");
+await bars[0].click();
+assert(/· bytes in \[/.test(await countText()), "source_files: histogram click drills down");
+
+await page.click('nav button[data-tab="elf_functions"]');
+assert((await countText()).startsWith("1,873 of 1,873 rows · Σ width = 640,608"), "elf_functions: 1,873 rows, 640,608 B");
+await page.selectOption('select[data-col="crosses_4k"]', "true");
+assert(/^\d+ of 1,873/.test(await countText()), `elf_functions: 4 KiB-crossing filter -> ${await countText()}`);
+
+await page.click('nav button[data-tab="lean_store"]');
+assert((await countText()).startsWith("51 of 51 rows · Σ source_bytes = 2,753,106"), "lean_store: 51 modules, 2,753,106 B");
+
+await page.click('nav button[data-tab="overview"]');
+if (shot) await page.screenshot({ path: shot, fullPage: false });
+assert(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
+assert(requests.length === 0, "no network requests" + (requests.length ? ": " + requests.join(", ") : ""));
+await browser.close();
+console.log("smoke passed");
