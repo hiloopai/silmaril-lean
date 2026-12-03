@@ -16,16 +16,16 @@ instance : PartialOrder Footprint := SetLike.partialOrder _
 def empty : Footprint := ⟨∅⟩
 def union (a b : Footprint) : Footprint := ⟨(a : Set Nat) ∪ b⟩
 def inter (a b : Footprint) : Footprint := ⟨(a : Set Nat) ∩ b⟩
-def diff (a b : Footprint) : Footprint := ⟨(a : Set Nat) \\ b⟩
+def diff (a b : Footprint) : Footprint := ⟨Set.diff (a : Set Nat) b⟩
 def restrict (a : Footprint) (region : Set Nat) : Footprint := ⟨(a : Set Nat) ∩ region⟩
 def Subset (a b : Footprint) : Prop := (a : Set Nat) ⊆ b
 def Disjoint (a b : Footprint) : Prop := Disjoint (a : Set Nat) (b : Set Nat)
 @[simp] theorem mem_empty (i : Nat) : i ∉ (empty : Footprint) := by simp [empty]
-@[simp] theorem mem_union (a b : Footprint) (i : Nat) : i ∈ union a b ↔ i ∈ a ∨ i ∈ b := by simp [union]
-@[simp] theorem mem_inter (a b : Footprint) (i : Nat) : i ∈ inter a b ↔ i ∈ a ∧ i ∈ b := by simp [inter]
-@[simp] theorem mem_diff (a b : Footprint) (i : Nat) : i ∈ diff a b ↔ i ∈ a ∧ i ∉ b := by simp [diff]
-@[simp] theorem mem_restrict (a : Footprint) (region : Set Nat) (i : Nat) : i ∈ restrict a region ↔ i ∈ a ∧ i ∈ region := by simp [restrict]
-theorem subset_iff : Subset a b ↔ ∀ ⦃i⦄, i ∈ a → i ∈ b := Iff.rfl
-theorem disjoint_iff : Disjoint a b ↔ ∀ ⦃i⦄, i ∈ a → i ∉ b := Iff.rfl
+@[simp] theorem mem_union (a b : Footprint) (i : Nat) : i ∈ union a b ↔ i ∈ a ∨ i ∈ b := by change i ∈ ((a : Set Nat) ∪ b) ↔ _; simp
+@[simp] theorem mem_inter (a b : Footprint) (i : Nat) : i ∈ inter a b ↔ i ∈ a ∧ i ∈ b := by change i ∈ ((a : Set Nat) ∩ b) ↔ _; simp
+@[simp] theorem mem_diff (a b : Footprint) (i : Nat) : i ∈ diff a b ↔ i ∈ a ∧ i ∉ b := by change i ∈ (Set.diff (a : Set Nat) b) ↔ _; simp
+@[simp] theorem mem_restrict (a : Footprint) (region : Set Nat) (i : Nat) : i ∈ restrict a region ↔ i ∈ a ∧ i ∈ region := by change i ∈ ((a : Set Nat) ∩ region) ↔ _; simp
+theorem subset_iff (a b : Footprint) : Subset a b ↔ ∀ ⦃i⦄, i ∈ a → i ∈ b := Iff.rfl
+theorem disjoint_iff (a b : Footprint) : Disjoint a b ↔ ∀ ⦃i⦄, i ∈ a → i ∉ b := Iff.rfl
 end Footprint
 end Silmaril.PossibleString
