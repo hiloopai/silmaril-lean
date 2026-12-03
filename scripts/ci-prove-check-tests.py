@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import runpy
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -13,7 +14,8 @@ import httpx
 from hiloop_common.prove import client
 
 
-run_prove_checks = runpy.run_path(str(Path(__file__).with_name("ci-targets.py")))["run_prove_checks"]
+driver = runpy.run_path(str(Path(__file__).with_name("ci-targets.py")))
+run_prove_checks = driver["run_prove_checks"]
 ROOTS = ["wasm-opt", "+Silmaril.Logic.ATP.LRAT.Examples"]
 FIRST = "1111111100000001"
 SECOND = "2222222200000001"
@@ -86,6 +88,13 @@ class ProveHandoffTests(unittest.TestCase):
     def test_email_only_build_provisions_hdd_without_expanding_check_scope(self):
         self.assertEqual(self.handoff(targets=["+Silmaril.Formats.Email.Eml.Audits"]),
                          [(FIRST, "jobs"), (FIRST, "runs")])
+
+    def test_hdd_success_cannot_mask_a_make_check_failure(self):
+        command = 'make() { return 23; }; lake() { echo "unexpected HDD run"; };\n'
+        ran = subprocess.run(["bash", "-c", command + driver["PROVE_CHECK_COMMAND"], "check", "2", *ROOTS],
+                             capture_output=True, text=True)
+        self.assertEqual(ran.returncode, 23)
+        self.assertEqual(ran.stdout, "")
 
     def test_strict_build_failure_stops_before_checks(self):
         self.assertEqual(self.handoff(fail_build_on=FIRST), [(FIRST, "jobs")])

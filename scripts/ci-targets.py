@@ -11,7 +11,8 @@ import sys
 LIMIT = 4096
 HDD_KERNEL_TARGET = "+Silmaril.Machine.HDD.Thms"
 PROVE_CHECK_MAKEFILE = "check: private override CHECK_BUILD_TARGETS :=\n"
-PROVE_CHECK_COMMAND = """jobs=$1; shift
+PROVE_CHECK_COMMAND = """set -e
+jobs=$1; shift
 make -f Makefile -f - check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs" <<'MAKE'
 """ + PROVE_CHECK_MAKEFILE + "MAKE\n"
 PROVE_CHECK_COMMAND += "lake env python3 tests/tools/lean-hdd/test_lean_hdd.py --kernel\n"
