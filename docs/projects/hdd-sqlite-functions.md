@@ -13,9 +13,7 @@ The script scans both `.dynsym` and `.symtab`, retaining defined `STT_FUNC`
 entries with positive `st_size` strictly below 4096. A retained virtual range
 must lie wholly inside one executable `SHT_PROGBITS` section and one executable
 file-backed `PT_LOAD`. The section-derived and segment-derived file offsets must
-agree, and the range must end within the ELF bytes. The complete deterministic
-symbol rows, including names, table/index provenance, exact offsets, widths,
-and bytes, are written to the receipt supplied with `--out`.
+agree, and the range must end within the ELF bytes. The complete deterministic symbol rows, including names, table/index provenance, exact offsets, and widths, are published in [`eligible-ranges.json`](../../scripts/hdd-bench/sqlite-functions/eligible-ranges.json). The private receipt supplied with `--out` additionally records the expected bytes for the later Lean checks.
 
 GNU `readelf` is recorded as a transcript/version input for audit comparison.
 It does not supply the proof bytes or replace the ELF checks. The receipt's
