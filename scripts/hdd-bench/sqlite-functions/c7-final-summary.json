@@ -91,7 +91,18 @@
         1116856
       ]
     },
-    "observation": "Independent child rusage is credible for the lake wrapper and direct Lean. The route batch saw one lean child at a time under -j1. GNU time was unavailable. cgroup v1 cpu quota was 2400000us/100000us, cpuset 0-23, memory limit 726299660288 bytes. CPU throughput is reported as observed aggregate child rusage, not worker-slot scaling. Latest direct child-rusage cross-leaf rerun: 3.5637 s wall, 2.27 user, 9.27 sys, 11.54 aggregate CPU, 1,114,880 KiB RSS."
+    "observation": "Independent child rusage is credible for the lake wrapper and direct Lean. The route batch saw one lean child at a time under -j1. GNU time was unavailable. cgroup v1 cpu quota was 2400000us/100000us, cpuset 0-23, memory limit 726299660288 bytes. CPU throughput is reported as observed aggregate child rusage, not worker-slot scaling. Latest direct-Lean cross-leaf run: 0.5985 s wall, 0.50 user, 0.15 sys, 0.65 aggregate CPU, 1,114,860 KiB RSS. The 3.5637 s wall result was the Lake wrapper, not direct Lean.",
+    "direct_lean_followup": {
+      "source": "scripts/hdd-bench/sqlite-functions/direct-lean-timing.json",
+      "contained_samples": 3,
+      "cross_leaf_samples": 3,
+      "matched_import_only": true,
+      "captured_env": "/work/out/hdd-c7-lean-env.txt",
+      "cpu_quota_raw": "2400000/100000",
+      "cpu_quota_interpretation": "24 CPUs",
+      "cpuset": "0-23",
+      "whole_session_setup_excluded": true
+    }
   },
   "artifacts": {
     "process_timing": "/work/out/hdd-sqlite-c7-process-timing.json",
