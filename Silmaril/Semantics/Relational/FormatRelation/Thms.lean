@@ -8,7 +8,7 @@ public import Silmaril.Semantics.Relational.FormatRelation.Defs
 
 namespace Silmaril.Relational.FormatRelation
 
-universe u
+universe u v
 
 variable {Table : Type u}
 
@@ -16,7 +16,7 @@ theorem universal_top : (universal : FormatRelation Table) = ⊤ := rfl
 
 theorem le_universal (relation : FormatRelation Table) : relation ≤ universal := le_top
 
-theorem restricted_sup_le (Feature : Type u) (base : FormatRelation Table)
+theorem restricted_sup_le (Feature : Type v) (base : FormatRelation Table)
     (used : Silmaril.Formats.Bytes → Table → Set Feature) (left right : Set Feature) :
     restricted base used left ⊔ restricted base used right ≤
       restricted base used (left ∪ right) := by
@@ -25,7 +25,7 @@ theorem restricted_sup_le (Feature : Type u) (base : FormatRelation Table)
   · exact ⟨valid.1, Set.Subset.trans valid.2 Set.subset_union_left⟩
   · exact ⟨valid.1, Set.Subset.trans valid.2 Set.subset_union_right⟩
 
-theorem restricted_iSup_le {ι : Sort*} (Feature : Type u) (base : FormatRelation Table)
+theorem restricted_iSup_le {ι : Sort*} (Feature : Type v) (base : FormatRelation Table)
     (used : Silmaril.Formats.Bytes → Table → Set Feature)
     (allowed : ι → Set Feature) :
     (⨆ i, restricted base used (allowed i)) ≤
@@ -51,7 +51,7 @@ theorem mixed_profile_join (base : FormatRelation Table)
       restricted base used (mixedInt32 ∪ mixedUtf8Gzip) :=
   restricted_sup_le MixedFeature base used mixedInt32 mixedUtf8Gzip
 
-theorem restricted_inf (Feature : Type u) (base : FormatRelation Table)
+theorem restricted_inf (Feature : Type v) (base : FormatRelation Table)
     (used : Silmaril.Formats.Bytes → Table → Set Feature) (left right : Set Feature) :
     restricted base used left ⊓ restricted base used right =
       restricted base used (left ∩ right) := by

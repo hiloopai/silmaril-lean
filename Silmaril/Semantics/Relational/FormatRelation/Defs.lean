@@ -17,7 +17,7 @@ Morphisms carry a table map and a proof that the map preserves the relation.
 
 namespace Silmaril.Relational
 
-universe u
+universe u v
 
 open CategoryTheory
 
@@ -136,12 +136,12 @@ def imageHom {T U : Type u} (f : T → U) (relation : FormatRelation T) :
     FormatObject.Hom ⟨T, relation⟩ ⟨U, image f relation⟩ :=
   ⟨f, fun _bytes table valid => ⟨table, rfl, valid⟩⟩
 
-def restricted {Feature : Type u} (base : FormatRelation Table)
+def restricted {Feature : Type v} (base : FormatRelation Table)
     (used : Silmaril.Formats.Bytes → Table → Set Feature)
     (allowed : Set Feature) : FormatRelation Table :=
   fun bytes table => base bytes table ∧ used bytes table ⊆ allowed
 
-theorem restricted_mono {Feature : Type u} {base : FormatRelation Table}
+theorem restricted_mono {Feature : Type v} {base : FormatRelation Table}
     {used : Silmaril.Formats.Bytes → Table → Set Feature} {left right : Set Feature}
     (h : left ⊆ right) : restricted base used left ≤ restricted base used right := by
   intro bytes table valid
