@@ -57,6 +57,15 @@ theorem LayoutBodyJudgment.Valid.subst {body : LayoutBodyJudgment Γ} (valid : b
     (σ : Substitution Γ Δ) : (body.subst σ).Valid GF :=
   fun env => (body.at_subst σ env).symm ▸ valid (σ.environment env)
 
+theorem LayoutPath.hasty_interp (path : LayoutPath Γ) (ty : Ty Γ) (env : Env GF Γ) :
+    (path.hasty ty).interp env = .hasty (path.interp env) (ty.interp env).ty.own :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.layout_path_hasty_interp path ty env
+
+theorem LayoutPath.hasty_subst (path : LayoutPath Γ) (ty : Ty Γ) (σ : Substitution Γ Δ) :
+    (path.hasty ty).subst σ = (path.subst σ).hasty (ty.subst σ) := by
+  rcases path with ⟨base, offset⟩
+  cases offset <;> rfl
+
 theorem LayoutBodyJudgment.Valid.instantiate {body : LayoutBodyJudgment Γ} (valid : body.Valid GF)
     (env : Env GF Γ) : ⊢ body.at env :=
   valid env

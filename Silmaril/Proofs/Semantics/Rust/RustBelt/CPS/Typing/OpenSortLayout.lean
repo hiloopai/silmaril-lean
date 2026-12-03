@@ -228,4 +228,9 @@ theorem layout_jump_values {E : Edges Γ} {C : LayoutContinuations Γ} {T : Layo
   rw [paths]
   exact checked.trans (typed_body_tctx_incl _ _ _ (transfer env) _)
 
+theorem layout_path_hasty_interp (path : LayoutPath Γ) (ty : Ty Γ) (env : Env GF Γ) :
+    (path.hasty ty).interp env = .hasty (path.interp env) (ty.interp env).ty.own := by
+  rcases path with ⟨base, offset⟩
+  cases offset <;> rfl
+
 end Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort

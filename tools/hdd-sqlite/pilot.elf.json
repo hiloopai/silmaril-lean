@@ -1,0 +1,37 @@
+{
+  "schema": "silmaril.hdd.sqlite.elf-candidate.v1",
+  "file_size": 1208128,
+  "sha256": "1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660",
+  "sha512": "a5ccf427852e69a0416aa5b2bcf9cb9d88991053eb55a14a0303376c5772e0dbaaa027203c29e09330c64464b91e600714afce7633da5cfb418097f0b095bfb3",
+  "magic_hex": "7f454c46",
+  "e_ident_hex": "7f454c46020101000000000000000000",
+  "elf_header": {
+    "e_type": 3,
+    "e_machine": 62,
+    "e_version": 1,
+    "e_entry": 0,
+    "e_phoff": 64,
+    "e_shoff": 1206272,
+    "e_flags": 0,
+    "e_ehsize": 64,
+    "e_phentsize": 56,
+    "e_phnum": 8,
+    "e_shentsize": 64,
+    "e_shnum": 29,
+    "e_shstrndx": 28
+  },
+  "file_bounds": {
+    "elf_header": {
+      "start": 0,
+      "end_exclusive": 64
+    },
+    "program_header_table": {
+      "start": 64,
+      "end_exclusive": 512
+    },
+    "section_header_table": {
+      "start": 1206272,
+      "end_exclusive": 1208128
+    }
+  }
+}

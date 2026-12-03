@@ -111,6 +111,13 @@ inductive LayoutResource (Γ : List VarSort) where
   | blockedLayout : LayoutPath Γ → LftTerm Γ → LayoutType Γ → LayoutResource Γ
   | owned : LayoutPath Γ → LayoutWidth Γ → LayoutContents Γ → LayoutResource Γ
 
+/-- At an ordinary path keep the ordinary resource representation. This
+also lets an instruction result feed a call directly from its value slot. -/
+def LayoutPath.hasty (path : LayoutPath Γ) (ty : Ty Γ) : LayoutResource Γ :=
+  match path.offset with
+  | none => .plain (.hasty path.base ty)
+  | some _ => .hasty path ty
+
 noncomputable def LayoutResource.interp (env : Env GF Γ) : LayoutResource Γ → TypeCtxEntry GF
   | .plain entry => entry.interp env
   | .hasty path ty => .hasty (path.interp env) (ty.interp env).ty.own

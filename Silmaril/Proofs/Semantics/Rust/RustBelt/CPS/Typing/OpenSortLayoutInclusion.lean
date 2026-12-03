@@ -4,6 +4,7 @@ public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Ju
 
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Context.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Conversion.Thms
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.OwnerConversion.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Product.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Borrow.Thms
@@ -55,6 +56,11 @@ theorem layout_incl_interp {T U : LayoutResources Γ} (derivation : LayoutIncl E
     rw [sourceHasty.interp env, targetHasty.interp env]
     exact subtype_tctx_incl _ _ (p.interp env) _ _
       (Packed.subtype_ownership _ _ (a.interp env) (b.interp env) (sub.interp env))
+  | @owningSubtype p mode a b source target sourceOwner targetOwner sub =>
+    change TypeCtxIncl _ _ [source.interp env] [target.interp env]
+    rw [sourceOwner.interp env, targetOwner.interp env]
+    exact subtype_tctx_incl _ _ (p.interp env) _ _
+      (Packed.subtype_ownership _ _ (mode.interp a env) (mode.interp b env) (mode.subtype sub env))
   | @copy p ty source hasty copy =>
     change TypeCtxIncl _ _ [source.interp env] [source.interp env, source.interp env]
     rw [hasty.interp env]

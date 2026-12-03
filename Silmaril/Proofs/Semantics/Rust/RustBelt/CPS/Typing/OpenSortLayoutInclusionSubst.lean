@@ -4,6 +4,7 @@ public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Ju
 
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Recursive.Subtype.Thms
 import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Conversion.Thms
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.OwnerConversion.Thms
 
 public section
 
@@ -117,6 +118,7 @@ theorem layout_incl_subst {T U : LayoutResources Γ} (witness : LayoutIncl E L T
     exact .reborrowShared (path.subst σ) (ty.subst σ) (long.replace σ) (short.replace σ) (incl.subst σ)
   | share path ty κ alive => exact .share (path.subst σ) (ty.subst σ) (κ.replace σ) (alive_subst alive σ)
   | subtype source target sub => exact .subtype (source.subst σ) (target.subst σ) (sub.subst σ)
+  | owningSubtype source target sub => exact .owningSubtype (source.subst σ) (target.subst σ) (sub.subst σ)
   | copy hasty copy => exact .copy (hasty.subst σ) (copy.subst σ)
   | ownedContents path allocation ty => exact .ownedContents (path.subst σ) (allocation.subst σ) (ty.subst σ)
 
