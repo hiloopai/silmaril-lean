@@ -6,6 +6,8 @@ public import Silmaril.Prelude.PossibleString.Union.Defs
 @[expose] public section
 namespace Silmaril.PossibleString
 
+universe u
+
 theorem compatible_comm {α : Type u} {p q : Point α} :
     compatible p q ↔ compatible q p := by
   constructor

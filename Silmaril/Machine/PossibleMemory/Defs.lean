@@ -4,6 +4,9 @@ public import Silmaril.Machine.Memory.Defs
 public import Silmaril.Prelude.PossibleString.Union.Defs
 
 @[expose] public section
+
+universe u
+
 namespace Silmaril.Machine
 
 abbrev PossibleMemory := Silmaril.PossibleString.Point UInt8
@@ -16,9 +19,9 @@ open Silmaril.PossibleString
 
 abbrev PointMemory (α : Type u) := Point α
 
-def DeterministicMemory (m : PointMemory α) : Prop := Deterministic m
+def DeterministicMemory {α : Type u} (m : PointMemory α) : Prop := Deterministic m
 
-def FiniteMemory (m : PointMemory α) : Prop := FiniteSupport m
+def FiniteMemory {α : Type u} (m : PointMemory α) : Prop := FiniteSupport m
 
 def cell {α : Type u} (m : PointMemory α) (address : Nat) : Set α := m address
 
@@ -28,18 +31,22 @@ def read {α : Type u} (m : PointMemory α) (address length : Nat) : List (Set �
 def readResult {α : Type u} (m : PointMemory α) (address length : Nat) : Set α :=
   {x | ∃ offset < length, x ∈ cell m (address + offset)}
 
+/-- Read `length` cells from `address`, replacing every hole by `{zero}`. Stored cells,
+including ambiguous ones, are returned unchanged, so a stored `{zero}` and a hole read alike. -/
 noncomputable def readFillSet {α : Type u} (zero : α) (m : PointMemory α) (address length : Nat) : List (Set α) :=
   by
     classical
     exact (read m address length).map (fun values => if values.Nonempty then values else {zero})
 
+/-- Read `length` values from a deterministic memory, with `zero` at every hole. The
+evidence `_hm` is what makes each value the stored one (`readFill_getElem?_of_mem`); the
+computation itself reads a singleton cell's value and `zero` otherwise. -/
 noncomputable def readFill {α : Type u} (zero : α) (m : PointMemory α)
-    (hm : Deterministic m) (address length : Nat) : List α :=
+    (_hm : Deterministic m) (address length : Nat) : List α :=
   by
     classical
     exact (read m address length).map (fun values =>
-      match hm (address + 0) with
-      | _ => if h : ∃ value, values = {value} then h.choose else zero)
+      if h : ∃ value, values = {value} then h.choose else zero)
 
 def slice {α : Type u} (m : PointMemory α) (address length : Nat) : PointMemory α :=
   fun offset => if offset < length then cell m (address + offset) else ∅
