@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Bytes
+public import Silmaril.Prelude.Bytes.Defs
 public import Mathlib.CategoryTheory.Functor.Basic
 public import Mathlib.CategoryTheory.Types.Basic
 public import Mathlib.Order.CompleteLattice.Basic
@@ -22,6 +23,13 @@ universe u v
 open CategoryTheory
 
 abbrev FormatRelation (Table : Type u) := Silmaril.Formats.Bytes → Table → Prop
+
+def kbytesOctets (wire : Silmaril.KBytes) : Silmaril.Formats.Bytes :=
+  Silmaril.Formats.Bytes.ofList wire.toList
+
+def kbytesRelation {Table : Type u} (relation : FormatRelation Table) :
+    Silmaril.KBytes → Table → Prop :=
+  fun wire table => relation (kbytesOctets wire) table
 
 structure FormatObject where
   Table : Type u
