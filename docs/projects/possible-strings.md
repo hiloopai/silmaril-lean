@@ -420,13 +420,84 @@ boundaries**, not landed Lean declarations:
     to attach footprints to memories and sparse packed tree storage.
   - Scoped deterministic, top, and total predicates relative to a footprint
     rather than globally over all of `Nat`.
-- **Overlap compatibility (`AgreeOn`), deterministic partial unions, and covers**:
-  - Overlap compatibility on shared coordinates (`AgreeOn`) is weaker than
-    equality of sets: two partial observations with different supports can agree
-    wherever both are defined without being equal, and non-deterministic
-    observations can share candidates without having identical candidate sets.
+- **Region-scoped agreement and refinement relations (in-flight, draft `#7485`)**:
+  When comparing two points `left` and `right` over a region `R ⊆ Nat` (such as
+  a half-open range `[start, stop)`), five distinct relations separate
+  *value-set inclusion*, *presence/hole matching*, *one-sided exactness*,
+  *overlap compatibility*, and *full equality including holes*:
+
+  | Planned relation | Condition on `i ∈ R` | Hole → present? | Compares holes? | Symmetric? |
+  | --- | --- | --- | --- | --- |
+  | `SubOn` | `left i ⊆ right i` | Yes (`∅ ⊆ {x}`) | No | No (directional) |
+  | `SameDefinedOn` | `(left i).Nonempty ↔ (right i).Nonempty` | No | Yes (presence only) | Yes |
+  | `OnDefinedLeft` | `(left i).Nonempty → left i = right i` | Yes (when `left i = ∅`) | No | No (directional) |
+  | `OverlapAgreesOn` | `(left i).Nonempty → (right i).Nonempty → left i = right i` | Yes (both directions) | No | Yes |
+  | `AgreeOn` | `left i = right i` | No | Yes (values & holes) | Yes |
+
+  **Two traps to avoid when choosing a relation:**
+  1. **Equal declared footprints are not equal actual supports**: for bounded
+     maps with holes, two maps may declare the same bounding interval (for
+     example, `[0, 4)`) while one has a hole `∅` at byte `2` and the other
+     stores `{0x00}` at byte `2`. Their declared footprints match, yet their
+     actual restricted supports differ (`SameDefinedOn` and `AgreeOn` both
+     fail).
+  2. **Equal actual supports do not ensure equality for nondeterministic
+     cells**: if `left 1 = {0x10}` and `right 1 = {0x10, 0x20}` on `[0, 4)`
+     with matching presence elsewhere, `SameDefinedOn` (and even `SubOn`
+     together with `SameDefinedOn`) holds while `AgreeOn`, `OnDefinedLeft`, and
+     `OverlapAgreesOn` all fail.
+
+  **Practical suggested choice of relations:**
+  - Use **`SubOn`** when `right` is a sound over-approximation of `left`
+    (allowing `left` to omit coordinates or have smaller candidate sets).
+  - Combine **`SubOn` + `SameDefinedOn`** when `right` may widen candidate
+    sets on defined cells without filling holes in `left`.
+  - Use **`OnDefinedLeft`** when checking that a patch, segment, or smaller
+    observation `left` is preserved *verbatim* inside a larger state `right`
+    that may define additional coordinates.
+  - Use **`OverlapAgreesOn`** as compatibility for partial unions / covers:
+    no conflict wherever both sides are present, while either side may fill
+    holes left by the other.
+  - Use full **`AgreeOn`** when two observations must match identically on
+    every coordinate in `R`, including exact hole placement.
+
+  **Exercising half-open ranges `[start, stop)`:**
+  Half-open ranges align with landed `Interval` (`[lo, hi)`, `#7477`):
+  - **Empty and reversed ranges**: `[a, a)` (and `[b, a)` with `a < b`) contain
+    no coordinates, so all five relations hold vacuously on `[a, a)`.
+  - **Splitting and joining adjacent ranges**: for `start ≤ mid ≤ stop`,
+    `[start, stop) = [start, mid) ∪ [mid, stop)` (matching
+    `Interval.splitAt` / `Interval.adjacent_union`). Checking a relation on
+    `[0, 4)` decomposes cleanly into `[0, 2)` and `[2, 4)`.
+  - **Concrete 4-byte range `[0, 4)` with holes and nondeterminism**:
+    consider three byte points restricted to `[0, 4)`:
+
+    ```text
+    index:    0       1            2       3
+    p:       {A3}    {9C}          ∅      {E7}     (actual support {0, 1, 3})
+    q:       {A3}    {9C}         {00}    {E7}     (actual support {0, 1, 2, 3})
+    r:       {A3}    {9C, 9D}      ∅      {E7}     (actual support {0, 1, 3})
+    ```
+
+    - On **`[0, 2)`**: `p` and `q` satisfy all five relations (including
+      `AgreeOn`); `p` and `r` satisfy `SubOn` and `SameDefinedOn`, but fail
+      `OnDefinedLeft`, `OverlapAgreesOn`, and `AgreeOn` because of byte `1`.
+    - On **`[2, 4)`**: `p` has a hole at `2` while `q` stores `{00}`. Thus
+      `SubOn [2, 4) p q`, `OnDefinedLeft [2, 4) p q`, and
+      `OverlapAgreesOn [2, 4) p q` hold, while `SameDefinedOn [2, 4) p q` and
+      `AgreeOn [2, 4) p q` fail (and `SubOn [2, 4) q p` fails because `present
+      → hole` is forbidden).
+    - On the full range **`[0, 4)`**: `p` vs `q` satisfies `SubOn`,
+      `OnDefinedLeft`, and `OverlapAgreesOn`, but not `SameDefinedOn` or
+      `AgreeOn`; `p` vs `r` satisfies `SubOn` and `SameDefinedOn` (equal actual
+      supports `{0, 1, 3}`), yet fails `OnDefinedLeft`, `OverlapAgreesOn`, and
+      `AgreeOn` at the nondeterministic byte `1`; `q` vs `r` fails `SubOn` in
+      both directions (hole vs `{00}` at `2`, `{9C}` vs `{9C, 9D}` at `1`),
+      fails `SameDefinedOn`, and fails `OverlapAgreesOn` at `1`.
+
+- **Deterministic partial unions, segments, and covers**:
   - Deterministic partial unions distinguish **disjoint** unions from
-    **overlap-compatible** unions.
+    **overlap-compatible** (`OverlapAgreesOn`) unions.
   - Choosing a representation: use **streams** for total/zero-tailed sequences
     with EOF, **deterministic segments** for exact offset-preserving spans on
     `[offset, offset + length)` (preserving `offset` even when `length = 0`),
