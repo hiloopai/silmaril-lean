@@ -16,7 +16,8 @@ The order is inclusion of addresses, and `Footprint` is a complete Boolean algeb
 On top of it this module names the relations shared by footprint clients:
 
 * subset is `≤`, and `Disjoint` is the lattice predicate;
-* `Touches f g`: some address is in both (the negation of `Disjoint`);
+* `Touches f g`: some address is in both (the negation of `Disjoint`). This is
+  overlap, not adjacency: footprints that meet end to end do not touch;
 * `CoveredBy f parts`: every address of `f` is in some part of an indexed family;
 * `Tiles parts f`: the parts are pairwise disjoint and their union is exactly `f`;
 * `Finite`, `BoundedBy f n` (every address is `< n`) and `Bounded`; on naturals
@@ -91,7 +92,10 @@ def orderIsoSet : Footprint ≃o Set Nat where
 
 /-! ## Named relations -/
 
-/-- Some address is in both footprints. -/
+/-- Some address is in both footprints: `Touches` is overlap, the negation of
+`Disjoint`. It is not adjacency. Footprints that meet end to end, such as `{0, 1, 2}`
+and `{3, 4}` (the intervals `[0, 3)` and `[3, 5)`, which are `Interval.Adjacent`),
+share no address and do not touch. -/
 def Touches (f g : Footprint) : Prop := ∃ x, x ∈ f ∧ x ∈ g
 
 /-- Every address of `f` is in some member of the family `parts`. -/
