@@ -178,6 +178,41 @@ def LeafReadback {limits : Query.Limits} {checked : Events.Checked}
       (window.select (batch.values i),
         (Selective.pieces window 0 (group.leaves i).pages).map Selective.Piece.ordinal)
 
+theorem group_readWindow_values_readback {limits : Limits} {checked : Events.Checked}
+    {predicate : Internal.Predicate checked} (group : Internal.Group limits.group checked predicate)
+    {budget : FlatColumn.Window.Selective.Limits} {window : Window} {batch : Batch checked}
+    (readback : LeafReadback group budget window batch)
+    {output : Internal.WindowResult checked}
+    (ran : group.readWindow budget window = .ok output) :
+    (∀ i, output.1.values i = window.select (batch.values i)) ∧
+      output.2 = List.ofFn (fun i =>
+        (Selective.pieces window 0 (group.leaves i).pages).map Selective.Piece.ordinal) := by
+  obtain ⟨columns, gathered, values, callbacks⟩ := group_readWindow_values group ran
+  unfold Internal.Group.readColumns at gathered
+  have indexed := sequence_each_ok gathered
+  constructor
+  · intro i
+    rw [values]
+    have one := indexed i
+    dsimp at one
+    rw [readback i] at one
+    simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at one
+    split at one
+    · simpa using (congrArg (fun value => value.1.val) (Except.ok.inj one)).symm
+    · cases one
+  · rw [callbacks]
+    have eachCallbacks : ∀ i, (columns i).2 =
+        (Selective.pieces window 0 (group.leaves i).pages).map Selective.Piece.ordinal := by
+      intro i
+      have one := indexed i
+      dsimp at one
+      rw [readback i] at one
+      simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at one
+      split at one
+      · exact (congrArg (fun value => value.2) (Except.ok.inj one)).symm
+      · cases one
+    exact congrArg List.ofFn (funext eachCallbacks)
+
 theorem group_readWindow_rowCount {limits : Query.Limits} {checked : Events.Checked}
     {predicate : Internal.Predicate checked} (group : Internal.Group limits checked predicate)
     {budget : FlatColumn.Window.Selective.Limits} {window : Window}
