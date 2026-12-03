@@ -1,0 +1,10 @@
+{
+  "producer": "PyArrow 26.0.1",
+  "numpy": "2.5.5",
+  "writer": "pyarrow.feather.write_feather",
+  "version": 2,
+  "compression": "uncompressed",
+  "file": "flat-uncompressed.feather",
+  "bytes": 682,
+  "sha256": "904a832e8e788fd121907e4be83ab94d25f2eadb073581bff0b29ace7e581fd0"
+}
