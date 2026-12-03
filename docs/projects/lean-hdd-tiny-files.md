@@ -55,7 +55,8 @@ files.
 
 ## Process phases and measurements
 
-Every process is single-threaded with `lean -j1`. `/usr/bin/time` records wall,
+Each Lean invocation passes `-j1`. That records the requested job setting and
+does not establish single-threaded execution. `/usr/bin/time` records wall,
 user CPU, system CPU, and peak RSS. Import startup is measured in its own
 process. A fresh operation process checks one byte or range with `decide
 +kernel`. The named-reuse phase imports a module containing a batch of newly
@@ -94,6 +95,15 @@ deltas retain the provisional timing label. The loaded-operation
 baseline-subtracted CPU/op values range from -0.018125 s to 0.017500 s in the
 two-sample synthetic run. Negative values are retained as measurements of
 subtractive noise.
+
+The compact paired per-cell artifact is
+[`lean-hdd-tiny-files-paired-results.json`](lean-hdd-tiny-files-paired-results.json).
+It has one record for each logical file, page size, operation, width, and edge,
+with usable-pair count, N values, sample count, nominal and baseline-subtracted
+wall/op and CPU/op ranges. Its layout-comparison records align the 512-byte and
+4,096-byte page observations by file, operation, edge, sample, and N. Cells
+below measurement resolution remain explicitly labeled and no page-size winner
+is derived from pooled extremes.
 
 ## First bounded result
 

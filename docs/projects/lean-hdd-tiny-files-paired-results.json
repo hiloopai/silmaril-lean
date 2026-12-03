@@ -1,0 +1,4690 @@
+{
+  "schema": "silmaril.hdd-tiny-files.paired-results.v1",
+  "source": "retained loaded-paired-results.jsonl",
+  "runs": [
+    {
+      "name": "synthetic-two-sample",
+      "artifact": "/work/out/hdd-tiny-files-A-loaded",
+      "groups": [
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0159375,
+              "median": 0.025937500000000002,
+              "max": 0.042499999999999996
+            },
+            "baseline_subtracted": {
+              "min": -0.0050000000000000044,
+              "median": -0.0004687500000000004,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.0240625,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0049999999999999975,
+              "median": 0.00109375,
+              "max": 0.0024999999999999988
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.01625,
+              "median": 0.027187500000000003,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.004687499999999997,
+              "median": 0.0003125000000000003,
+              "max": 0.004375
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.024375,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.00015624999999999927,
+              "max": 0.0018750000000000017
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0171875,
+              "median": 0.02265625,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0009375000000000008,
+              "max": 0.0109375
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.0215625,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0006250000000000006,
+              "median": 0.0012500000000000002,
+              "max": 0.0037499999999999964
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.01875,
+              "median": 0.025625000000000002,
+              "max": 0.052500000000000005
+            },
+            "baseline_subtracted": {
+              "min": -0.011250000000000003,
+              "median": 0.002968749999999999,
+              "max": 0.007812499999999998
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.0253125,
+              "max": 0.05375
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.001406249999999997,
+              "max": 0.00875
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.018750000000000003,
+              "median": 0.025625,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.006249999999999999,
+              "median": -0.000781249999999999,
+              "max": 0.0012499999999999942
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.02375,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0012499999999999942,
+              "median": -0.0003125000000000003,
+              "max": 0.0015624999999999997
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.021875,
+              "median": 0.02484375,
+              "max": 0.04875
+            },
+            "baseline_subtracted": {
+              "min": -0.015625,
+              "median": -0.0009375000000000008,
+              "max": 0.0050000000000000044
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.0240625,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.0037499999999999964,
+              "median": 0.0006249999999999997,
+              "max": 0.006249999999999999
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.01875,
+              "median": 0.0278125,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": -0.0078125,
+              "median": 0.005781249999999998,
+              "max": 0.008750000000000008
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.021875,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0006249999999999971,
+              "median": 0.002031249999999999,
+              "max": 0.0075
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.020312499999999997,
+              "median": 0.021249999999999998,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.00375,
+              "median": 0.0012500000000000011,
+              "max": 0.008749999999999994
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0121875,
+              "median": 0.0203125,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0007812500000000007,
+              "max": 0.0062500000000000056
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.016875,
+              "median": 0.026562500000000003,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.010000000000000002,
+              "median": 0.0025000000000000022,
+              "max": 0.006249999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.025,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0015625000000000014,
+              "median": 0.0010937499999999992,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.016875,
+              "median": 0.0240625,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999953,
+              "median": 0.0004687500000000004,
+              "max": 0.009062500000000001
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.0234375,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999953,
+              "median": 0.00015624999999999927,
+              "max": 0.0018749999999999982
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0153125,
+              "median": 0.028125,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": -0.006562499999999999,
+              "median": -0.0006249999999999988,
+              "max": 0.0050000000000000044
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.025625000000000002,
+              "max": 0.04
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0012500000000000011,
+              "max": 0.006249999999999999
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0209375,
+              "median": 0.0309375,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0034374999999999996,
+              "median": 0.006249999999999999,
+              "max": 0.008125
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.02375,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.001875,
+              "max": 0.00875
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.02,
+              "median": 0.02640625,
+              "max": 0.060000000000000005
+            },
+            "baseline_subtracted": {
+              "min": -0.018124999999999995,
+              "median": 3.469446951953614e-18,
+              "max": 0.0175
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.0225,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": -0.00046874999999999955,
+              "max": 0.0037499999999999964
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.017499999999999998,
+              "median": 0.0265625,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.000625000000000004,
+              "median": 0.0018749999999999965,
+              "max": 0.0049999999999999906
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.0234375,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.002812499999999999,
+              "max": 0.0037500000000000033
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.023125,
+              "median": 0.02609375,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.003749999999999998,
+              "max": 0.0128125
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.021875,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0012499999999999942,
+              "median": 0.0012499999999999968,
+              "max": 0.00375
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.021875,
+              "median": 0.0315625,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0050000000000000044,
+              "median": 0.0012500000000000011,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.024375,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0025000000000000022,
+              "median": -0.0007812500000000007,
+              "max": 0.0028125000000000025
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.0228125,
+              "max": 0.0575
+            },
+            "baseline_subtracted": {
+              "min": -0.0075,
+              "median": 0.0014062499999999978,
+              "max": 0.0037500000000000033
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0121875,
+              "median": 0.0209375,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.018750000000000003,
+              "median": 0.0004687500000000004,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.020937499999999998,
+              "median": 0.0353125,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0056250000000000015,
+              "max": 0.0125
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.02625,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0014062499999999986,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0159375,
+              "median": 0.0284375,
+              "max": 0.045000000000000005
+            },
+            "baseline_subtracted": {
+              "min": -0.00875,
+              "median": -0.0003124999999999968,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01375,
+              "median": 0.026875,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0003125000000000003,
+              "median": 0.003437499999999998,
+              "max": 0.0075
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.0265625,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": -0.0037500000000000033,
+              "median": 0.0003125000000000003,
+              "max": 0.008125
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.0246875,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0003125000000000003,
+              "median": 0.0009374999999999974,
+              "max": 0.005000000000000001
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.016875,
+              "median": 0.0259375,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.008750000000000008,
+              "median": -0.0006250000000000006,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.0253125,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0075,
+              "median": 0.0010937499999999992,
+              "max": 0.006874999999999999
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0153125,
+              "median": 0.0278125,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0071874999999999994,
+              "median": -0.0004687500000000004,
+              "max": 0.00875
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.02375,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0003124999999999994,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 4
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.02453125,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.009999999999999995,
+              "median": 0.0020312499999999983,
+              "max": 0.0025000000000000022
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.0234375,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0049999999999999975,
+              "median": 0.001875,
+              "max": 0.0049999999999999975
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0159375,
+              "median": 0.0278125,
+              "max": 0.04875
+            },
+            "baseline_subtracted": {
+              "min": -0.0121875,
+              "median": 0.0012499999999999994,
+              "max": 0.005937500000000002
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01375,
+              "median": 0.0253125,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": -0.0059375,
+              "median": 0.0012499999999999994,
+              "max": 0.0037500000000000033
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0171875,
+              "median": 0.026562500000000003,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.006875000000000003,
+              "median": -0.0006249999999999988,
+              "max": 0.0034375000000000013
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.025,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0009375000000000008,
+              "median": 0.0009375000000000008,
+              "max": 0.0049999999999999975
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 6,
+          "usable_pairs": 6,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1,
+            2
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0125,
+              "median": 0.025,
+              "max": 0.051250000000000004
+            },
+            "baseline_subtracted": {
+              "min": -0.0031249999999999993,
+              "median": 0.0010937499999999992,
+              "max": 0.0050000000000000044
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0125,
+              "median": 0.023125,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0012500000000000011,
+              "max": 0.0037500000000000033
+            }
+          },
+          "timing_provisional_rows": 3
+        }
+      ],
+      "layout_comparisons": [
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0050000000000000044,
+              "median": -0.0004687500000000004,
+              "max": 0.006874999999999999
+            },
+            "page_4096": {
+              "min": -0.00375,
+              "median": 0.0012500000000000011,
+              "max": 0.008749999999999994
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0049999999999999975,
+              "median": 0.00109375,
+              "max": 0.0024999999999999988
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": 0.0007812500000000007,
+              "max": 0.0062500000000000056
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.004687499999999997,
+              "median": 0.0003125000000000003,
+              "max": 0.004375
+            },
+            "page_4096": {
+              "min": -0.010000000000000002,
+              "median": 0.0025000000000000022,
+              "max": 0.006249999999999999
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.00015624999999999927,
+              "max": 0.0018750000000000017
+            },
+            "page_4096": {
+              "min": -0.0015625000000000014,
+              "median": 0.0010937499999999992,
+              "max": 0.0025000000000000022
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0012500000000000011,
+              "median": 0.0009375000000000008,
+              "max": 0.0109375
+            },
+            "page_4096": {
+              "min": -0.0024999999999999953,
+              "median": 0.0004687500000000004,
+              "max": 0.009062500000000001
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0006250000000000006,
+              "median": 0.0012500000000000002,
+              "max": 0.0037499999999999964
+            },
+            "page_4096": {
+              "min": -0.0024999999999999953,
+              "median": 0.00015624999999999927,
+              "max": 0.0018749999999999982
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.011250000000000003,
+              "median": 0.002968749999999999,
+              "max": 0.007812499999999998
+            },
+            "page_4096": {
+              "min": -0.006562499999999999,
+              "median": -0.0006249999999999988,
+              "max": 0.0050000000000000044
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0006250000000000006,
+              "median": 0.001406249999999997,
+              "max": 0.00875
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0012500000000000011,
+              "max": 0.006249999999999999
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.006249999999999999,
+              "median": -0.000781249999999999,
+              "max": 0.0012499999999999942
+            },
+            "page_4096": {
+              "min": 0.0034374999999999996,
+              "median": 0.006249999999999999,
+              "max": 0.008125
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0012499999999999942,
+              "median": -0.0003125000000000003,
+              "max": 0.0015624999999999997
+            },
+            "page_4096": {
+              "min": 0.0006250000000000006,
+              "median": 0.001875,
+              "max": 0.00875
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.015625,
+              "median": -0.0009375000000000008,
+              "max": 0.0050000000000000044
+            },
+            "page_4096": {
+              "min": -0.018124999999999995,
+              "median": 3.469446951953614e-18,
+              "max": 0.0175
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0037499999999999964,
+              "median": 0.0006249999999999997,
+              "max": 0.006249999999999999
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": -0.00046874999999999955,
+              "max": 0.0037499999999999964
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0078125,
+              "median": 0.005781249999999998,
+              "max": 0.008750000000000008
+            },
+            "page_4096": {
+              "min": -0.000625000000000004,
+              "median": 0.0018749999999999965,
+              "max": 0.0049999999999999906
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0006249999999999971,
+              "median": 0.002031249999999999,
+              "max": 0.0075
+            },
+            "page_4096": {
+              "min": 0.0006250000000000006,
+              "median": 0.002812499999999999,
+              "max": 0.0037500000000000033
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0012500000000000011,
+              "median": 0.003749999999999998,
+              "max": 0.0128125
+            },
+            "page_4096": {
+              "min": -0.008750000000000008,
+              "median": -0.0006250000000000006,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0012499999999999942,
+              "median": 0.0012499999999999968,
+              "max": 0.00375
+            },
+            "page_4096": {
+              "min": -0.0075,
+              "median": 0.0010937499999999992,
+              "max": 0.006874999999999999
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0050000000000000044,
+              "median": 0.0012500000000000011,
+              "max": 0.006874999999999999
+            },
+            "page_4096": {
+              "min": -0.0071874999999999994,
+              "median": -0.0004687500000000004,
+              "max": 0.00875
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0025000000000000022,
+              "median": -0.0007812500000000007,
+              "max": 0.0028125000000000025
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": 0.0003124999999999994,
+              "max": 0.0025000000000000022
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0075,
+              "median": 0.0014062499999999978,
+              "max": 0.0037500000000000033
+            },
+            "page_4096": {
+              "min": -0.009999999999999995,
+              "median": 0.0020312499999999983,
+              "max": 0.0025000000000000022
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.018750000000000003,
+              "median": 0.0004687500000000004,
+              "max": 0.0025000000000000022
+            },
+            "page_4096": {
+              "min": -0.0049999999999999975,
+              "median": 0.001875,
+              "max": 0.0049999999999999975
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.0056250000000000015,
+              "max": 0.0125
+            },
+            "page_4096": {
+              "min": -0.0121875,
+              "median": 0.0012499999999999994,
+              "max": 0.005937500000000002
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.0014062499999999986,
+              "max": 0.0025000000000000022
+            },
+            "page_4096": {
+              "min": -0.0059375,
+              "median": 0.0012499999999999994,
+              "max": 0.0037500000000000033
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.00875,
+              "median": -0.0003124999999999968,
+              "max": 0.006874999999999999
+            },
+            "page_4096": {
+              "min": -0.006875000000000003,
+              "median": -0.0006249999999999988,
+              "max": 0.0034375000000000013
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0003125000000000003,
+              "median": 0.003437499999999998,
+              "max": 0.0075
+            },
+            "page_4096": {
+              "min": -0.0009375000000000008,
+              "median": 0.0009375000000000008,
+              "max": 0.0049999999999999975
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 6,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0037500000000000033,
+              "median": 0.0003125000000000003,
+              "max": 0.008125
+            },
+            "page_4096": {
+              "min": -0.0031249999999999993,
+              "median": 0.0010937499999999992,
+              "max": 0.0050000000000000044
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0003125000000000003,
+              "median": 0.0009374999999999974,
+              "max": 0.005000000000000001
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": 0.0012500000000000011,
+              "max": 0.0037500000000000033
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        }
+      ]
+    },
+    {
+      "name": "complete-retained",
+      "artifact": "/work/out/hdd-tiny-files-A-complete",
+      "groups": [
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.018437500000000002,
+              "median": 0.03,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0003125000000000003,
+              "max": 0.008125
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.025625,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0015624999999999997,
+              "max": 0.0031249999999999993
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.024375,
+              "median": 0.025625000000000002,
+              "max": 0.06
+            },
+            "baseline_subtracted": {
+              "min": -0.009375000000000001,
+              "median": 0.0009375000000000008,
+              "max": 0.013749999999999998
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01625,
+              "median": 0.02625,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": -0.0012500000000000011,
+              "max": 0.0003125000000000003
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.019375,
+              "median": 0.036875,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0062500000000000056,
+              "median": 0.0031249999999999993,
+              "max": 0.013124999999999998
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.023125,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0062500000000000056,
+              "median": 0.0009375000000000008,
+              "max": 0.0012500000000000011
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.021875,
+              "median": 0.025625000000000002,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.0025000000000000022,
+              "median": -0.0012499999999999976,
+              "max": 0.0025000000000000022
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.025,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.001875,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.023125,
+              "median": 0.025625,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0006249999999999971,
+              "median": 0.0012500000000000011,
+              "max": 0.0037499999999999964
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015,
+              "median": 0.025625,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0006249999999999971,
+              "max": 0.0012499999999999994
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0253125,
+              "median": 0.03375,
+              "max": 0.052500000000000005
+            },
+            "baseline_subtracted": {
+              "min": 0.0025000000000000022,
+              "median": 0.0037500000000000033,
+              "max": 0.0037500000000000033
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0175,
+              "median": 0.031875,
+              "max": 0.0525
+            },
+            "baseline_subtracted": {
+              "min": 0.0003125000000000003,
+              "median": 0.0037499999999999964,
+              "max": 0.00375
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0228125,
+              "median": 0.02625,
+              "max": 0.045000000000000005
+            },
+            "baseline_subtracted": {
+              "min": -0.0056250000000000015,
+              "median": 0.001250000000000008,
+              "max": 0.006562499999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.025,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0031249999999999993,
+              "max": 0.00375
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.023125,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": -0.0075,
+              "median": -0.0053124999999999995,
+              "max": 0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.023125,
+              "max": 0.04
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0009374999999999991,
+              "max": 0.0012500000000000011
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.021875,
+              "median": 0.0275,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0031249999999999993,
+              "median": -0.0025000000000000022,
+              "max": 0.002812499999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.016875,
+              "median": 0.025,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999988,
+              "median": 0.0,
+              "max": 0.0012500000000000011
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0225,
+              "median": 0.0225,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 6.938893903907228e-18,
+              "max": 0.0037499999999999964
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.021875,
+              "max": 0.04
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0006249999999999971,
+              "max": 0.0006250000000000006
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.025,
+              "median": 0.025625,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0018750000000000017,
+              "median": 0.0049999999999999975,
+              "max": 0.0078124999999999965
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.024375,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0024999999999999953,
+              "max": 0.0025000000000000005
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.023125,
+              "median": 0.025625000000000002,
+              "max": 0.04875
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0025000000000000022,
+              "max": 0.0071874999999999994
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0153125,
+              "median": 0.024375,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.0015624999999999997,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0253125,
+              "median": 0.026875000000000003,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": -0.006249999999999999,
+              "median": -0.0012500000000000011,
+              "max": 0.007187500000000003
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.016875,
+              "median": 0.026875,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.0037499999999999964,
+              "median": 0.0,
+              "max": 0.0003125000000000003
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "page_bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.02375,
+              "median": 0.025625000000000002,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.011249999999999996,
+              "median": 0.0018750000000000017,
+              "max": 0.0103125
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.025625,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0015624999999999997,
+              "max": 0.0031249999999999993
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0153125,
+              "median": 0.023125,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.015625,
+              "median": -0.0037499999999999964,
+              "max": -0.0018750000000000017
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.021875,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.004375,
+              "median": 0.0,
+              "max": 0.0012499999999999994
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0275,
+              "median": 0.0328125,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0024999999999999988,
+              "max": 0.014375000000000002
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.023125,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.00031249999999999854,
+              "max": 0.0037499999999999964
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.020312499999999997,
+              "median": 0.021875,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.0025000000000000022,
+              "max": 0.003437499999999996
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.02125,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0021875,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0234375,
+              "median": 0.025,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.0006250000000000006,
+              "median": 0.0012500000000000011,
+              "max": 0.006562499999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.02125,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.0006249999999999971,
+              "median": 0.0009374999999999991,
+              "max": 0.0012500000000000011
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0225,
+              "median": 0.0225,
+              "max": 0.041249999999999995
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0037499999999999964,
+              "max": 0.008437499999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01375,
+              "median": 0.021875,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": 0.0012499999999999976,
+              "median": 0.0015624999999999997,
+              "max": 0.0037500000000000033
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.017812500000000002,
+              "median": 0.02875,
+              "max": 0.051250000000000004
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0009375000000000008,
+              "max": 0.0025000000000000022
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.028125,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0050000000000000044,
+              "median": 0.0009374999999999991,
+              "max": 0.0056250000000000015
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.018125000000000002,
+              "median": 0.024375,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999988,
+              "median": -0.0012500000000000011,
+              "max": 0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.02375,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999988,
+              "median": 0.0009375000000000008,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0225,
+              "median": 0.03125,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": -0.0049999999999999975,
+              "median": 0.0012500000000000011,
+              "max": 0.0031249999999999993
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0153125,
+              "median": 0.0275,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.0009375000000000008,
+              "median": 0.0012500000000000011,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.020312499999999997,
+              "median": 0.026250000000000002,
+              "max": 0.04875
+            },
+            "baseline_subtracted": {
+              "min": 0.0025000000000000022,
+              "median": 0.003124999999999996,
+              "max": 0.0075
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.024375,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0003125000000000003,
+              "max": 0.00875
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.02375,
+              "median": 0.026250000000000002,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0025000000000000022,
+              "median": 0.005000000000000001,
+              "max": 0.005624999999999998
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01375,
+              "median": 0.0225,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.0009375000000000008,
+              "max": 0.0037499999999999964
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0203125,
+              "median": 0.03,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0006250000000000006,
+              "median": 0.0025000000000000022,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.02875,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": 0.0009374999999999991,
+              "median": 0.0037499999999999964,
+              "max": 0.006875000000000003
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "page_bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.028124999999999997,
+              "median": 0.03125,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0037499999999999964,
+              "median": 0.006874999999999999,
+              "max": 0.009687499999999998
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.0275,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": 0.0012499999999999942,
+              "median": 0.0012499999999999994,
+              "max": 0.0031249999999999993
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0165625,
+              "median": 0.030625,
+              "max": 0.042499999999999996
+            },
+            "baseline_subtracted": {
+              "min": 0.0024999999999999953,
+              "median": 0.0028125000000000025,
+              "max": 0.0075
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.025625,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": 0.0003125000000000003,
+              "median": 0.0012500000000000011,
+              "max": 0.004374999999999997
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0175,
+              "median": 0.02625,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.000625000000000004,
+              "median": 0.0012500000000000011,
+              "max": 0.0024999999999999953
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.025,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0018749999999999982,
+              "median": 0.0009374999999999991,
+              "max": 0.0024999999999999953
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.021875,
+              "median": 0.025625000000000002,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.006250000000000002,
+              "max": 0.0075
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.021875,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": -0.0009375000000000008,
+              "max": 0.0024999999999999988
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0165625,
+              "median": 0.025,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0021874999999999985,
+              "median": 0.004375,
+              "max": 0.0075
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.0225,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0015624999999999997,
+              "median": 0.0018749999999999982,
+              "max": 0.0049999999999999975
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.029062499999999998,
+              "median": 0.03375,
+              "max": 0.0625
+            },
+            "baseline_subtracted": {
+              "min": -0.0037500000000000033,
+              "median": 0.006874999999999999,
+              "max": 0.020000000000000004
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.016875,
+              "median": 0.028125,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0025000000000000022,
+              "max": 0.003125000000000001
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.019375,
+              "median": 0.028749999999999998,
+              "max": 0.053750000000000006
+            },
+            "baseline_subtracted": {
+              "min": -0.00375,
+              "median": -0.0025000000000000022,
+              "max": 0.002500000000000009
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.029375,
+              "max": 0.055
+            },
+            "baseline_subtracted": {
+              "min": -0.0015624999999999997,
+              "median": 0.0006249999999999971,
+              "max": 0.0049999999999999975
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0196875,
+              "median": 0.024375,
+              "max": 0.0375
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0018750000000000017,
+              "max": 0.005000000000000001
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.023125,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": 0.0012500000000000011,
+              "median": 0.0012500000000000011,
+              "max": 0.0024999999999999988
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0171875,
+              "median": 0.025,
+              "max": 0.042499999999999996
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": -0.0003125000000000003,
+              "max": 0.0031250000000000028
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.021875,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": 0.0015624999999999997,
+              "median": 0.0024999999999999988,
+              "max": 0.0037500000000000033
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0225,
+              "median": 0.0275,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.002187500000000002,
+              "median": -0.0012500000000000011,
+              "max": 0.00375
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.02625,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0037500000000000033,
+              "median": 0.0009375000000000008,
+              "max": 0.0024999999999999988
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.021875,
+              "median": 0.025625000000000002,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0037499999999999964,
+              "median": -0.0015625000000000014,
+              "max": -0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0134375,
+              "median": 0.0225,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0006250000000000006,
+              "max": 0.0012499999999999994
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0196875,
+              "median": 0.031875,
+              "max": 0.05
+            },
+            "baseline_subtracted": {
+              "min": 0.004999999999999999,
+              "median": 0.0050000000000000044,
+              "max": 0.006249999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.02875,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.0037500000000000033,
+              "max": 0.005000000000000001
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0215625,
+              "median": 0.025625,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0025000000000000022,
+              "median": 0.0024999999999999988,
+              "max": 0.004062499999999997
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.023125,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0009375000000000008,
+              "max": 0.0012499999999999942
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0234375,
+              "median": 0.034375,
+              "max": 0.042499999999999996
+            },
+            "baseline_subtracted": {
+              "min": -0.0003125000000000003,
+              "median": 0.0,
+              "max": 0.009375000000000001
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015,
+              "median": 0.0275,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": -0.0018750000000000017,
+              "median": 0.0,
+              "max": 0.00375
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "page_bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0240625,
+              "median": 0.026875000000000003,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": -0.0003125000000000003,
+              "max": 3.469446951953614e-18
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.024375,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": 0.0006250000000000006,
+              "median": 0.0012500000000000011,
+              "max": 0.0012500000000000011
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0165625,
+              "median": 0.02375,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": -0.0037499999999999964,
+              "median": 0.0018750000000000017,
+              "max": 0.00375
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01375,
+              "median": 0.023125,
+              "max": 0.0375
+            },
+            "baseline_subtracted": {
+              "min": -0.0050000000000000044,
+              "median": 0.0031249999999999993,
+              "max": 0.0031249999999999993
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.014375,
+              "median": 0.024375,
+              "max": 0.043750000000000004
+            },
+            "baseline_subtracted": {
+              "min": -0.003125000000000001,
+              "median": 0.0006250000000000006,
+              "max": 0.001250000000000008
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.02125,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999988,
+              "median": 0.0009374999999999991,
+              "max": 0.0024999999999999953
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.019375,
+              "median": 0.019999999999999997,
+              "max": 0.035
+            },
+            "baseline_subtracted": {
+              "min": -0.0012499999999999942,
+              "median": -0.0006250000000000006,
+              "max": 0.003437499999999996
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.019375,
+              "max": 0.035
+            },
+            "baseline_subtracted": {
+              "min": -0.0024999999999999953,
+              "median": 0.0012500000000000011,
+              "max": 0.001875
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0175,
+              "median": 0.021249999999999998,
+              "max": 0.045
+            },
+            "baseline_subtracted": {
+              "min": -0.0062500000000000056,
+              "median": -0.0037500000000000033,
+              "max": 0.0037500000000000016
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.01375,
+              "median": 0.020625,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.0012499999999999976,
+              "median": 0.0,
+              "max": 0.0025000000000000005
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.015625,
+              "median": 0.02375,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": -0.004374999999999997,
+              "median": -0.0006250000000000006,
+              "max": 0.00875
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0121875,
+              "median": 0.02125,
+              "max": 0.04625
+            },
+            "baseline_subtracted": {
+              "min": -0.0031249999999999993,
+              "median": 0.0012500000000000011,
+              "max": 0.0075
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.014374999999999999,
+              "median": 0.02375,
+              "max": 0.0375
+            },
+            "baseline_subtracted": {
+              "min": -0.0025000000000000022,
+              "median": 0.0024999999999999953,
+              "max": 0.005000000000000001
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.02125,
+              "max": 0.0375
+            },
+            "baseline_subtracted": {
+              "min": 0.0012499999999999994,
+              "median": 0.0018750000000000017,
+              "max": 0.0024999999999999953
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0228125,
+              "median": 0.025625000000000002,
+              "max": 0.042499999999999996
+            },
+            "baseline_subtracted": {
+              "min": -0.0012500000000000011,
+              "median": 0.0025000000000000022,
+              "max": 0.008749999999999999
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.021875,
+              "max": 0.03875
+            },
+            "baseline_subtracted": {
+              "min": 0.0012499999999999976,
+              "median": 0.0012499999999999994,
+              "max": 0.0025000000000000022
+            }
+          },
+          "timing_provisional_rows": 3
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0196875,
+              "median": 0.027499999999999997,
+              "max": 0.0425
+            },
+            "baseline_subtracted": {
+              "min": 6.938893903907228e-18,
+              "median": 0.0049999999999999975,
+              "max": 0.006562500000000001
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.02625,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": 0.0006249999999999988,
+              "median": 0.0024999999999999953,
+              "max": 0.004375
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.013125000000000001,
+              "median": 0.02375,
+              "max": 0.04
+            },
+            "baseline_subtracted": {
+              "min": -0.008124999999999997,
+              "median": -0.0049999999999999975,
+              "max": 0.00375
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0128125,
+              "median": 0.0225,
+              "max": 0.04
+            },
+            "baseline_subtracted": {
+              "min": -0.0025000000000000022,
+              "median": 0.0012499999999999994,
+              "max": 0.0024999999999999988
+            }
+          },
+          "timing_provisional_rows": 1
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.013125,
+              "median": 0.0275,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0006249999999999988,
+              "median": 0.008125,
+              "max": 0.012499999999999997
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0109375,
+              "median": 0.020625,
+              "max": 0.0475
+            },
+            "baseline_subtracted": {
+              "min": 0.0006249999999999988,
+              "median": 0.0018750000000000017,
+              "max": 0.012499999999999997
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.015,
+              "median": 0.025,
+              "max": 0.03625
+            },
+            "baseline_subtracted": {
+              "min": -0.004687500000000001,
+              "median": -0.001250000000000008,
+              "max": 0.005000000000000001
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0146875,
+              "median": 0.02125,
+              "max": 0.0375
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0012500000000000011,
+              "max": 0.0024999999999999988
+            }
+          },
+          "timing_provisional_rows": 2
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "page_bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "pair_rows": 3,
+          "usable_pairs": 3,
+          "n_values": [
+            8,
+            16,
+            32
+          ],
+          "samples": [
+            1
+          ],
+          "cpu_op": {
+            "nominal": {
+              "min": 0.0165625,
+              "median": 0.020625,
+              "max": 0.04375
+            },
+            "baseline_subtracted": {
+              "min": -0.002812499999999999,
+              "median": -0.0006249999999999971,
+              "max": 0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "nominal": {
+              "min": 0.0140625,
+              "median": 0.020625,
+              "max": 0.04125
+            },
+            "baseline_subtracted": {
+              "min": 0.0,
+              "median": 0.0006250000000000006,
+              "max": 0.0025000000000000005
+            }
+          },
+          "timing_provisional_rows": 1
+        }
+      ],
+      "layout_comparisons": [
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.0003125000000000003,
+              "max": 0.008125
+            },
+            "page_4096": {
+              "min": -0.0075,
+              "median": -0.0053124999999999995,
+              "max": 0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.0015624999999999997,
+              "max": 0.0031249999999999993
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0009374999999999991,
+              "max": 0.0012500000000000011
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.009375000000000001,
+              "median": 0.0009375000000000008,
+              "max": 0.013749999999999998
+            },
+            "page_4096": {
+              "min": -0.0031249999999999993,
+              "median": -0.0025000000000000022,
+              "max": 0.002812499999999999
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0012500000000000011,
+              "median": -0.0012500000000000011,
+              "max": 0.0003125000000000003
+            },
+            "page_4096": {
+              "min": -0.0024999999999999988,
+              "median": 0.0,
+              "max": 0.0012500000000000011
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0062500000000000056,
+              "median": 0.0031249999999999993,
+              "max": 0.013124999999999998
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": 6.938893903907228e-18,
+              "max": 0.0037499999999999964
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0062500000000000056,
+              "median": 0.0009375000000000008,
+              "max": 0.0012500000000000011
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": 0.0006249999999999971,
+              "max": 0.0006250000000000006
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0025000000000000022,
+              "median": -0.0012499999999999976,
+              "max": 0.0025000000000000022
+            },
+            "page_4096": {
+              "min": 0.0018750000000000017,
+              "median": 0.0049999999999999975,
+              "max": 0.0078124999999999965
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.001875,
+              "max": 0.0025000000000000022
+            },
+            "page_4096": {
+              "min": 0.0012500000000000011,
+              "median": 0.0024999999999999953,
+              "max": 0.0025000000000000005
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0006249999999999971,
+              "median": 0.0012500000000000011,
+              "max": 0.0037499999999999964
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0025000000000000022,
+              "max": 0.0071874999999999994
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0012500000000000011,
+              "median": 0.0006249999999999971,
+              "max": 0.0012499999999999994
+            },
+            "page_4096": {
+              "min": 0.0006250000000000006,
+              "median": 0.0015624999999999997,
+              "max": 0.0025000000000000022
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0025000000000000022,
+              "median": 0.0037500000000000033,
+              "max": 0.0037500000000000033
+            },
+            "page_4096": {
+              "min": -0.006249999999999999,
+              "median": -0.0012500000000000011,
+              "max": 0.007187500000000003
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0003125000000000003,
+              "median": 0.0037499999999999964,
+              "max": 0.00375
+            },
+            "page_4096": {
+              "min": -0.0037499999999999964,
+              "median": 0.0,
+              "max": 0.0003125000000000003
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-4087",
+          "bytes": 4087,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0056250000000000015,
+              "median": 0.001250000000000008,
+              "max": 0.006562499999999999
+            },
+            "page_4096": {
+              "min": -0.011249999999999996,
+              "median": 0.0018750000000000017,
+              "max": 0.0103125
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.0031249999999999993,
+              "max": 0.00375
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0015624999999999997,
+              "max": 0.0031249999999999993
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.015625,
+              "median": -0.0037499999999999964,
+              "max": -0.0018750000000000017
+            },
+            "page_4096": {
+              "min": -0.0024999999999999988,
+              "median": -0.0012500000000000011,
+              "max": 0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.004375,
+              "median": 0.0,
+              "max": 0.0012499999999999994
+            },
+            "page_4096": {
+              "min": -0.0024999999999999988,
+              "median": 0.0009375000000000008,
+              "max": 0.0025000000000000022
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.0024999999999999988,
+              "max": 0.014375000000000002
+            },
+            "page_4096": {
+              "min": -0.0049999999999999975,
+              "median": 0.0012500000000000011,
+              "max": 0.0031249999999999993
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.00031249999999999854,
+              "max": 0.0037499999999999964
+            },
+            "page_4096": {
+              "min": -0.0009375000000000008,
+              "median": 0.0012500000000000011,
+              "max": 0.0025000000000000022
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0006250000000000006,
+              "median": 0.0025000000000000022,
+              "max": 0.003437499999999996
+            },
+            "page_4096": {
+              "min": 0.0025000000000000022,
+              "median": 0.003124999999999996,
+              "max": 0.0075
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.0021875,
+              "max": 0.0025000000000000022
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0003125000000000003,
+              "max": 0.00875
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0006250000000000006,
+              "median": 0.0012500000000000011,
+              "max": 0.006562499999999999
+            },
+            "page_4096": {
+              "min": 0.0025000000000000022,
+              "median": 0.005000000000000001,
+              "max": 0.005624999999999998
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0006249999999999971,
+              "median": 0.0009374999999999991,
+              "max": 0.0012500000000000011
+            },
+            "page_4096": {
+              "min": 0.0006250000000000006,
+              "median": 0.0009375000000000008,
+              "max": 0.0037499999999999964
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.0037499999999999964,
+              "max": 0.008437499999999999
+            },
+            "page_4096": {
+              "min": -0.0006250000000000006,
+              "median": 0.0025000000000000022,
+              "max": 0.006874999999999999
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0012499999999999976,
+              "median": 0.0015624999999999997,
+              "max": 0.0037500000000000033
+            },
+            "page_4096": {
+              "min": 0.0009374999999999991,
+              "median": 0.0037499999999999964,
+              "max": 0.006875000000000003
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "sqlite-502",
+          "bytes": 502,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0,
+              "median": 0.0009375000000000008,
+              "max": 0.0025000000000000022
+            },
+            "page_4096": {
+              "min": 0.0037499999999999964,
+              "median": 0.006874999999999999,
+              "max": 0.009687499999999998
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0050000000000000044,
+              "median": 0.0009374999999999991,
+              "max": 0.0056250000000000015
+            },
+            "page_4096": {
+              "min": 0.0012499999999999942,
+              "median": 0.0012499999999999994,
+              "max": 0.0031249999999999993
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0024999999999999953,
+              "median": 0.0028125000000000025,
+              "max": 0.0075
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": -0.0003125000000000003,
+              "max": 0.0031250000000000028
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0003125000000000003,
+              "median": 0.0012500000000000011,
+              "max": 0.004374999999999997
+            },
+            "page_4096": {
+              "min": 0.0015624999999999997,
+              "median": 0.0024999999999999988,
+              "max": 0.0037500000000000033
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.000625000000000004,
+              "median": 0.0012500000000000011,
+              "max": 0.0024999999999999953
+            },
+            "page_4096": {
+              "min": -0.002187500000000002,
+              "median": -0.0012500000000000011,
+              "max": 0.00375
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0018749999999999982,
+              "median": 0.0009374999999999991,
+              "max": 0.0024999999999999953
+            },
+            "page_4096": {
+              "min": -0.0037500000000000033,
+              "median": 0.0009375000000000008,
+              "max": 0.0024999999999999988
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0012500000000000011,
+              "median": 0.006250000000000002,
+              "max": 0.0075
+            },
+            "page_4096": {
+              "min": -0.0037499999999999964,
+              "median": -0.0015625000000000014,
+              "max": -0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0012500000000000011,
+              "median": -0.0009375000000000008,
+              "max": 0.0024999999999999988
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0006250000000000006,
+              "max": 0.0012499999999999994
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0021874999999999985,
+              "median": 0.004375,
+              "max": 0.0075
+            },
+            "page_4096": {
+              "min": 0.004999999999999999,
+              "median": 0.0050000000000000044,
+              "max": 0.006249999999999999
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0015624999999999997,
+              "median": 0.0018749999999999982,
+              "max": 0.0049999999999999975
+            },
+            "page_4096": {
+              "min": 0.0006250000000000006,
+              "median": 0.0037500000000000033,
+              "max": 0.005000000000000001
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0037500000000000033,
+              "median": 0.006874999999999999,
+              "max": 0.020000000000000004
+            },
+            "page_4096": {
+              "min": -0.0025000000000000022,
+              "median": 0.0024999999999999988,
+              "max": 0.004062499999999997
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.0025000000000000022,
+              "max": 0.003125000000000001
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0009375000000000008,
+              "max": 0.0012499999999999942
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "range",
+          "width": 512,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.00375,
+              "median": -0.0025000000000000022,
+              "max": 0.002500000000000009
+            },
+            "page_4096": {
+              "min": -0.0003125000000000003,
+              "median": 0.0,
+              "max": 0.009375000000000001
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0015624999999999997,
+              "median": 0.0006249999999999971,
+              "max": 0.0049999999999999975
+            },
+            "page_4096": {
+              "min": -0.0018750000000000017,
+              "median": 0.0,
+              "max": 0.00375
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-4096",
+          "bytes": 4096,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.0018750000000000017,
+              "max": 0.005000000000000001
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": -0.0003125000000000003,
+              "max": 3.469446951953614e-18
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0012500000000000011,
+              "median": 0.0012500000000000011,
+              "max": 0.0024999999999999988
+            },
+            "page_4096": {
+              "min": 0.0006250000000000006,
+              "median": 0.0012500000000000011,
+              "max": 0.0012500000000000011
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "byte",
+          "width": 1,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0037499999999999964,
+              "median": 0.0018750000000000017,
+              "max": 0.00375
+            },
+            "page_4096": {
+              "min": -0.0012500000000000011,
+              "median": 0.0025000000000000022,
+              "max": 0.008749999999999999
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0050000000000000044,
+              "median": 0.0031249999999999993,
+              "max": 0.0031249999999999993
+            },
+            "page_4096": {
+              "min": 0.0012499999999999976,
+              "median": 0.0012499999999999994,
+              "max": 0.0025000000000000022
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "padded",
+          "width": 512,
+          "edge": "clipped-eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.003125000000000001,
+              "median": 0.0006250000000000006,
+              "max": 0.001250000000000008
+            },
+            "page_4096": {
+              "min": 6.938893903907228e-18,
+              "median": 0.0049999999999999975,
+              "max": 0.006562500000000001
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0024999999999999988,
+              "median": 0.0009374999999999991,
+              "max": 0.0024999999999999953
+            },
+            "page_4096": {
+              "min": 0.0006249999999999988,
+              "median": 0.0024999999999999953,
+              "max": 0.004375
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "eof",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0012499999999999942,
+              "median": -0.0006250000000000006,
+              "max": 0.003437499999999996
+            },
+            "page_4096": {
+              "min": -0.008124999999999997,
+              "median": -0.0049999999999999975,
+              "max": 0.00375
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0024999999999999953,
+              "median": 0.0012500000000000011,
+              "max": 0.001875
+            },
+            "page_4096": {
+              "min": -0.0025000000000000022,
+              "median": 0.0012499999999999994,
+              "max": 0.0024999999999999988
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "range",
+          "width": 8,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0062500000000000056,
+              "median": -0.0037500000000000033,
+              "max": 0.0037500000000000016
+            },
+            "page_4096": {
+              "min": 0.0006249999999999988,
+              "median": 0.008125,
+              "max": 0.012499999999999997
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0012499999999999976,
+              "median": 0.0,
+              "max": 0.0025000000000000005
+            },
+            "page_4096": {
+              "min": 0.0006249999999999988,
+              "median": 0.0018750000000000017,
+              "max": 0.012499999999999997
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "range",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.004374999999999997,
+              "median": -0.0006250000000000006,
+              "max": 0.00875
+            },
+            "page_4096": {
+              "min": -0.004687500000000001,
+              "median": -0.001250000000000008,
+              "max": 0.005000000000000001
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": -0.0031249999999999993,
+              "median": 0.0012500000000000011,
+              "max": 0.0075
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0012500000000000011,
+              "max": 0.0024999999999999988
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        },
+        {
+          "source": "synthetic-512",
+          "bytes": 512,
+          "operation": "slice",
+          "width": 64,
+          "edge": "interior",
+          "paired_batch_keys": 3,
+          "cpu_op": {
+            "page_512": {
+              "min": -0.0025000000000000022,
+              "median": 0.0024999999999999953,
+              "max": 0.005000000000000001
+            },
+            "page_4096": {
+              "min": -0.002812499999999999,
+              "median": -0.0006249999999999971,
+              "max": 0.0012500000000000011
+            }
+          },
+          "wall_op": {
+            "page_512": {
+              "min": 0.0012499999999999994,
+              "median": 0.0018750000000000017,
+              "max": 0.0024999999999999953
+            },
+            "page_4096": {
+              "min": 0.0,
+              "median": 0.0006250000000000006,
+              "max": 0.0025000000000000005
+            }
+          },
+          "note": "per-cell comparison only, below-noise cells are retained and have no winner label"
+        }
+      ]
+    }
+  ],
+  "interpretation": "All values are paired process observations. Low or negative baseline-subtracted deltas are below resolution or noise and are not converted to zero. No geometry winner is inferred from pooled extremes."
+}
