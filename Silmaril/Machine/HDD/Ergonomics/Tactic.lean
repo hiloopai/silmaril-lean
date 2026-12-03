@@ -26,6 +26,10 @@ open Lean Elab Tactic
 meta initialize hddFactAttribute : Lean.TagAttribute ← Lean.registerTagAttribute `hdd_fact "a kernel-checked HDD routing theorem consumable by `hdd_route`"
 
 syntax (name := hddRoute) "hdd_route" (" using " ident)? : tactic
+syntax (name := hddSlice) "hdd_slice" " using " "[" Lean.Parser.Tactic.rwRule,* "]" : tactic
+macro_rules
+  | `(tactic| hdd_slice using [$facts,*]) =>
+      `(tactic| rw [$facts,*] <;> first | assumption | omega)
 
 private meta def hddFacts (env : Environment) : List Name :=
   let state := hddFactAttribute.ext.toEnvExtension.getState env
@@ -33,19 +37,20 @@ private meta def hddFacts (env : Environment) : List Name :=
 
 public meta section
 
-private def hddApply (fact : TSyntax `term) : TacticM Unit := do
-  let applyTac ← `(tactic| apply $fact <;> first | assumption | omega)
+private def hddApply (fact : TSyntax `ident) : TacticM Unit := do
   let rule : TSyntax ``Lean.Parser.Tactic.rwRule := ⟨fact.raw⟩
   let rwTac ← `(tactic| rw [$rule] <;> first | assumption | omega)
-  evalTactic applyTac <|> evalTactic rwTac
+  evalTactic rwTac
+
+private def hddApplyNamed (fact : TSyntax `ident) : TacticM Unit := do
+  let name ← resolveGlobalConstNoOverload fact
+  unless (hddFacts (← getEnv)).contains name do
+    throwErrorAt fact "hdd_route: `{name}` is not an imported `@[hdd_fact]` theorem"
+  hddApply fact
 
 elab_rules : tactic
   | `(tactic| hdd_route using $fact:ident) =>
-      do
-        let name ← resolveGlobalConstNoOverload fact
-        unless (hddFacts (← getEnv)).contains name do
-          throwErrorAt fact "hdd_route: `{name}` is not an imported `@[hdd_fact]` theorem"
-        hddApply ⟨mkIdent name⟩
+      hddApplyNamed fact
   | `(tactic| hdd_route) => do
       let facts := hddFacts (← getEnv)
       if facts.isEmpty then

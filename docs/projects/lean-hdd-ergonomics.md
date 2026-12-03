@@ -15,18 +15,33 @@ by
   hdd_route using route_Tile_01_00000000
 ```
 
-The tactic elaborates to `apply` followed by `assumption` or `omega`. The proof term is still
-checked by Lean's kernel. `hdd_route` without a name is intended for a module with one active
-fact. It reports an empty registry and reports an ambiguous registry when several facts are
-imported. Explicit `using` resolves that case. The first version handles one registered
-contained-range equation at a time. A range crossing a branch is handled by applying the
-left and right route facts in a short `calc`, with `Tree.readRange_branch_cross` as the
-compositional equation. It does not unfold a whole file, decode bytes, or invoke an external
-oracle.
+The tactic elaborates to kernel-checked rewrites with `assumption` or `omega` for side
+conditions. `hdd_slice using [f₁, f₂, …]` applies a compact contained chain. The independent
+test copies the six-step shape of the real `source_00000107_00` route, so its proof body is
+one `hdd_slice` invocation. `hdd_route` without a name is intended for a module with one
+active fact. It reports an empty registry and reports an ambiguous registry when several facts
+are imported. Explicit `using` resolves that case. A range crossing a branch is handled by
+applying the left and right route facts in a short `calc`, with `Tree.readRange_branch_cross`
+as the compositional equation. It does not unfold a whole file, decode bytes, or invoke an
+external oracle.
 
 The selective-import test is [Tactic.lean](../../Silmaril/Machine/HDD/Ergonomics/Tactic.lean),
 [RouteFacts.lean](../../Silmaril/Machine/HDD/Ergonomics/RouteFacts.lean), and
 [Tests.lean](../../Silmaril/Machine/HDD/Ergonomics/Tests.lean).
+The copied route is in [ContainedFacts.lean](../../Silmaril/Machine/HDD/Ergonomics/ContainedFacts.lean),
+and missing-name behavior is checked in [Negative.lean](../../Silmaril/Machine/HDD/Ergonomics/Negative.lean).
+
+The targeted exact-head validation command is
+
+```sh
+docker run --rm --network host -v "$PWD:/workspaces/silmaril" \
+  -w /workspaces/silmaril silmaril-lean-ergonomics \
+  lake build --wfail \
+  Silmaril.Machine.HDD.Ergonomics.Tactic \
+  Silmaril.Machine.HDD.Ergonomics.ContainedFacts \
+  Silmaril.Machine.HDD.Ergonomics.Tests \
+  Silmaril.Machine.HDD.Ergonomics.Negative
+```
 
 ## Baseline measurements
 
