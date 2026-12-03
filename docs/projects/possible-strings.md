@@ -1,30 +1,32 @@
 # Possible strings: set-valued indexed observations
 
-This guide documents the landed `Silmaril.PossibleString` core (`#7475`) and
-explains how it fits alongside Silmaril's existing fixed-width stream, byte,
-page, and sparse disk APIs.
+This guide documents the landed `Silmaril.PossibleString` modules on `main`
+(`#7475` point/window core, `#7477` half-open intervals, and `#7480` canonical
+maximal runs) and explains how they fit alongside Silmaril's existing
+fixed-width stream, byte, page, and sparse disk APIs.
 
-**Scope boundary.** Sections 1–5 describe declarations shipped on `main`
-(`Silmaril.Prelude.PossibleString.Basic` and
-`Silmaril.Prelude.PossibleString.Window`, plus existing neighbor modules in
-`Silmaril.Streams`, `Silmaril.KBytes`, and `Silmaril.Machine.HDD`). Section 6
-records planned terminology and design boundaries for follow-on slices; no Lean
-declarations or representations are invented there for types that have not yet
-landed.
+**Scope boundary.** Sections 1–6 describe declarations shipped on `main`
+(`Silmaril.Prelude.PossibleString.{Basic,Window,Interval,Runs}`, plus existing
+neighbor modules in `Silmaril.Streams`, `Silmaril.KBytes`, and
+`Silmaril.Machine.HDD`). Section 7 records planned terminology and design
+boundaries for follow-on slices; no Lean declarations or representations are
+invented there for types that have not yet landed.
 
 ## 1. Shipped modules and imports
 
-The landed core lives in the `Prelude` region under namespace
+The landed `PossibleString` modules live in the `Prelude` region under namespace
 `Silmaril.PossibleString`:
 
 | Import | Contents |
 | --- | --- |
-| `Silmaril.Prelude.PossibleString.Basic` | Stable public import re-exporting `Defs` and `Thms` for `Point`, support/determinism/finiteness predicates, pointwise combinators, `stride`, `empty`, `singleton`, `pointInf`, and `pointSup`. |
-| `Silmaril.Prelude.PossibleString.Window` | Stable public import re-exporting `Window.Defs` and `Window.Thms` for `Window`, `StridedWindow`, `strideWindow`, `pointWindow`, `Observes`, `StridedObserves`, `observe`, `marginal`, `saturate`, `Consistent`, and `saturatedJoin`. |
+| `Silmaril.Prelude.PossibleString.Basic` | Stable public import re-exporting `Defs` and `Thms` for `Point`, support/determinism/finiteness predicates, pointwise combinators, `stride`, `empty`, `singleton`, `pointInf`, and `pointSup` (`#7475`). |
+| `Silmaril.Prelude.PossibleString.Window` | Stable public import re-exporting `Window.Defs` and `Window.Thms` for `Window`, `StridedWindow`, `strideWindow`, `pointWindow`, `Observes`, `StridedObserves`, `observe`, `marginal`, `saturate`, `Consistent`, and `saturatedJoin` (`#7475`). |
+| `Silmaril.Prelude.PossibleString.Interval` | Convenience import re-exporting `Interval.Defs` and `Interval.Thms` for half-open natural intervals `[lo, hi)`, `Nonempty`, `length`, `toSet`/`toFinset`, `Contains`, `splitAt`, `Adjacent`, `Separated`, and `Span.Absolute` bridges (`#7477`). |
+| `Silmaril.Prelude.PossibleString.Runs` | Convenience import re-exporting `Runs.Defs` and `Runs.Thms` for canonical maximal run lists (`Covers`, `Canonical`, `ofFinset`, `add`, `normalize`, and uniqueness laws) (`#7480`). |
 
 See also [Fixed-width streams and compressed pages](fixed-streams.md) for the
 existing `Silmaril.Streams.FixedBits` and `Silmaril.Streams.PageContent` APIs
-discussed in Section 5.
+discussed in Section 6.
 
 ## 2. Points, sets, and holes versus stored zero
 
@@ -260,14 +262,86 @@ consistent window family, while `∅ : Set (Window α)` is not consistent
 | `saturatedJoin`, `consistent_saturatedJoin` | `saturate (s ∪ t)` is consistent |
 | `subset_saturatedJoin_left`, `subset_saturatedJoin_right`, `saturatedJoin_least` | Least upper bound laws for `saturatedJoin` |
 
-## 5. Byte order, packing limits, and shipped byte/stream/page/HDD neighbors
+## 5. Half-open intervals and canonical maximal runs
+
+Sparse supports and footprints are built on two landed geometry modules:
+`Silmaril.Prelude.PossibleString.Interval` (`#7477`) and
+`Silmaril.Prelude.PossibleString.Runs` (`#7480`).
+
+### Half-open intervals (`Silmaril.PossibleString.Interval`)
+
+`Interval` is a pair of natural endpoints `lo` and `hi` denoting `[lo, hi)`:
+
+- **Endpoints are data, not just point sets**: `⟨3, 3⟩` and `⟨7, 7⟩` are
+  distinct empty intervals, and reversed endpoints (`hi < lo`) are permitted
+  and denote no points (`nonempty_iff : i.Nonempty ↔ i.lo < i.hi`,
+  `toSet_eq_empty_iff`, `toFinset_eq_empty`).
+- **Membership without enumeration**: `x ∈ i` checks `i.lo ≤ x ∧ x < i.hi`
+  (`mem_iff`, `mem_mk`), and `i.toSet` (`mem_toSet`, `toSet_eq_Ico`) avoids
+  enumerating elements. `i.toFinset` (`mem_toFinset`, `coe_toFinset`,
+  `card_toFinset : i.toFinset.card = i.length`) enumerates `i.length = i.hi - i.lo`
+  points.
+- **Structural relations vs point sets**:
+  - `outer.Contains inner` checks endpoint bounds `outer.lo ≤ inner.lo ∧ inner.hi ≤ outer.hi`
+    (`contains_refl`, `contains_trans`, `mem_of_contains`,
+    `toSet_subset_of_contains`). This is stricter than point inclusion when
+    `inner` is empty or reversed (e.g., `⟨0, 3⟩` does not structurally contain
+    `⟨5, 5⟩`), and agrees with point inclusion when `inner.Nonempty`
+    (`contains_iff_toSet_subset`, `contains_iff_toFinset_subset`).
+  - `i.splitAt cut` splits `[lo, hi)` into `(⟨lo, cut⟩, ⟨cut, hi⟩)`, covering
+    `i` when `i.lo ≤ cut ∧ cut ≤ i.hi` (`splitAt_mem_iff`,
+    `splitAt_fst_union_snd`).
+  - `Adjacent` (`left.hi = right.lo ∨ right.hi = left.lo`) and `Separated`
+    (`left.hi < right.lo ∨ right.hi < left.lo`) are symmetric (`Adjacent.symm`,
+    `Separated.symm`) and imply disjointness (`adjacent_disjoint`,
+    `separated_disjoint`). Two ordered, non-reversed adjacent intervals cover
+    their joined interval (`adjacent_union`, `adjacent_union_rev`).
+- **Bridge to `Silmaril.Span.Absolute`**: `Interval.ofAbsolute span` maps a
+  span `[start, start + length)` to `⟨span.start, span.stop⟩` (`mem_ofAbsolute`,
+  `length_ofAbsolute`, `contains_ofAbsolute_iff`). `Interval.toAbsolute? i`
+  returns `some span` when `i.lo ≤ i.hi` and `none` iff `i.hi < i.lo`
+  (`toAbsolute?_ofAbsolute`, `toAbsolute?_eq_none_iff`,
+  `ofAbsolute_of_toAbsolute?_eq_some`).
+
+### Canonical maximal runs (`Silmaril.PossibleString.Runs`)
+
+A run list is a `List Interval` covering `Runs.Covers runs x`
+(`∃ r ∈ runs, x ∈ r`, with `covers_nil`, `covers_cons`, `covers_append`,
+`toSet`, `mem_toSet`, `toFinset`, `mem_toFinset`, `coe_toFinset`).
+
+A run list is `Runs.Canonical` when every run is nonempty and every consecutive
+pair has a **strict gap** (`r.hi < s.lo`, so at least one absent coordinate
+separates adjacent runs):
+
+- **Characterization**: `canonical_nil`, `canonical_cons_iff`,
+  `Canonical.nonempty`, `Canonical.pairwise`, `Canonical.lo_le`, and
+  `canonical_append_iff` (concatenating `rs ++ ss` is canonical iff both are
+  canonical and every point of `rs` is at least two below every point of `ss`).
+- **Uniqueness (`eq_of_covers_iff`)**: any two canonical run lists covering the
+  same natural numbers are equal as lists.
+- **From a finite set (`ofFinset`)**: `Runs.ofFinset s` sorts `s` and runs a
+  single coalescing fold (`ofSorted` / `pushPoint`) touching only members of
+  `s` — never enumerating gaps, so sparse high-address supports stay cheap.
+  It is the unique canonical run list covering `s` (`canonical_ofFinset`,
+  `covers_ofFinset`, `eq_ofFinset_iff`, `toFinset_ofFinset`,
+  `ofFinset_toFinset`, `ofFinset_empty`).
+- **Merging arbitrary interval families (`add`, `normalize`)**: `Runs.add i runs`
+  inserts `i` while merging overlapping or touching runs (ignoring empty/reversed
+  `i`), and `Runs.normalize` folds `add` over any `List Interval` without
+  enumerating points (`covers_add`, `Canonical.add`, `canonical_normalize`,
+  `covers_normalize`, `normalize_eq_self`, `normalize_eq_ofFinset`,
+  `normalize_eq_normalize_iff`, `covers_append_adjacent`,
+  `normalize_append_adjacent`).
+
+## 6. Byte order, packing limits, and shipped byte/stream/page/HDD neighbors
 
 The landed `#7475` slice defines `BitPoint`, `BytePoint`, `WordPoint`, and
-`WidthPoint`, while packing/endian and stream/page/HDD bridges for
-`PossibleString` remain follow-on slices. When designing or reading bridges
-between `PossibleString` and Silmaril's shipped byte representations, two
-contracts are critical: **explicit byte order** and **actual support versus EOF
-zero padding**.
+`WidthPoint`, and `#7477` connects `Interval` with `Span.Absolute`
+(`Interval.ofAbsolute` / `Interval.toAbsolute?`), while packing/endian and
+stream/page/HDD bridges for `PossibleString` remain follow-on slices. When
+designing or reading bridges between `PossibleString` and Silmaril's shipped
+byte representations, two contracts are critical: **explicit byte order** and
+**actual support versus EOF zero padding**.
 
 ### Explicit byte order: whole word versus little-endian byte lanes
 
@@ -328,11 +402,11 @@ stored `{0}` values from out-of-bounds zero padding:
 | `Silmaril.Streams.PageContent h` | `PageContent.toByteStream`, `PageContent.toFixedBits`, `PageContent.get_toByteStream`, `PageContent.get_toByteStream_of_ge`, `PageContent.toPackedLE_toFixedBits`, `PageContent.fixedBitsEquiv`, `PageContent.page4KEquiv` | Value-only extensional quotient of `2 ^ h` bytes; `toByteStream` returns `0` for `i ≥ 2 ^ h` (`get_toByteStream_of_ge`). | Present byte support is `[0, 2 ^ h)`; out-of-range zeros from `toByteStream` are padding, not stored `{0}`. |
 | `Silmaril.Machine.HDD.File pageLog` | `File.toList`, `File.toByteStream`, `File.toByteAligned`, `File.readRange`, `File.readRange_eof`, `File.readPadded`, `File.readByte`, `File.readByte_eof`, `File.readAligned`, `File.toBytes_readAligned`, `File.toBytes_toByteAligned` | Sparse value-only disk image with logical `byteLength`. `readRange` clips at EOF (`readRange_eof` returns `KBytes.empty`), whereas `readPadded`, `readByte` (`readByte_eof`), `toByteStream`, and `readAligned` supply `0` past EOF. | Present byte support is `[0, byteLength)`. Use clipped logical extents (`readRange` / `byteLength`), never padded tail zeros from `readPadded` or `readAligned`, to determine membership. |
 
-## 6. Planned terminology and design boundaries (not yet landed)
+## 7. Planned terminology and design boundaries (not yet landed)
 
-Follow-on slices build on `#7475` toward a fuller memory and bridge layer. The
-terms below describe **planned design vocabulary and boundaries**, not landed
-Lean declarations:
+Follow-on slices build on `#7475`, `#7477`, and `#7480` toward a fuller memory
+and bridge layer. The terms below describe **planned design vocabulary and
+boundaries**, not landed Lean declarations:
 
 - **Value-only memory naming**:
   - Unrestricted deterministic **Memory** and set-valued **PossibleMemory**,
@@ -341,9 +415,9 @@ Lean declarations:
   - Opt-in **FiniteMemory** and **BoundedMemory** refinements when finiteness
     or an explicit upper bound is needed, keeping **actual support** (which
     coordinates are present) distinct from **EOF / capacity bounds**.
-- **Footprints, maximal runs, sparse packed trees, and scoped predicates**:
-  - Interval footprints and canonical maximal runs describing where a sparse
-    memory is defined, paired with sparse packed tree storage.
+- **Footprints on memories, sparse packed trees, and scoped predicates**:
+  - Building on the landed `Interval` (`#7477`) and `Runs` (`#7480`) geometry
+    to attach footprints to memories and sparse packed tree storage.
   - Scoped deterministic, top, and total predicates relative to a footprint
     rather than globally over all of `Nat`.
 - **Overlap compatibility (`AgreeOn`), deterministic partial unions, and covers**:
@@ -369,26 +443,31 @@ Lean declarations:
     without overreading past logical extents or fabricating `{0}` from EOF
     padding.
 
-## 7. Verification and current limitations
+## 8. Verification and current limitations
 
-The landed `#7475` modules are checked in Lean with:
+The landed `PossibleString` modules (`#7475`, `#7477`, `#7480`) are checked in
+Lean with:
 
 ```sh
 lake build --wfail +Silmaril.Prelude.PossibleString.Basic +Silmaril.Prelude.PossibleString.Defs +Silmaril.Prelude.PossibleString.Thms
 lake build --wfail +Silmaril.Prelude.PossibleString.Window
+lake build --wfail +Silmaril.Prelude.PossibleString.Interval +Silmaril.Prelude.PossibleString.Interval.Tests
+lake build --wfail +Silmaril.Prelude.PossibleString.Runs +Silmaril.Prelude.PossibleString.Runs.Tests
 scripts/check-layout.sh
 ```
 
-Current boundaries of the landed `#7475` slice:
+Current boundaries of the landed `PossibleString` slices:
 
 - **No cross-coordinate correlations**: `Point` and `Window` capture per-cell
   sets only; saturation closes under independent products.
 - **No packing, endian, or stream/page/HDD bridges in `PossibleString` yet**:
-  packing and stream/page/HDD bridges are separate slices; Section 5 documents
-  the landed target APIs they must commute with.
+  packing and stream/page/HDD bridges are separate slices; Section 6 documents
+  the landed target APIs they must commute with (`Interval.ofAbsolute` /
+  `toAbsolute?` already bridge interval geometry to `Span.Absolute`).
 - **No sparse update/copy/segment layer yet**: `PossibleString` currently ships
   read/observation and closure laws (`Point`, `Window`, `StridedWindow`,
-  `observe`, `marginal`, `saturate`, `Consistent`, `saturatedJoin`).
+  `observe`, `marginal`, `saturate`, `Consistent`, `saturatedJoin`) plus
+  half-open interval geometry (`Interval`) and canonical maximal runs (`Runs`).
 - **Strided output re-anchoring**: `StridedWindow.toWindow` keeps `w.start`
   while discarding `w.stride`, so callers should use `StridedObserves` (not
   `Observes p w.toWindow`) when reasoning about source coordinates at
