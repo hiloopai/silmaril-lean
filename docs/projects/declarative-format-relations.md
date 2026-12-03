@@ -26,12 +26,14 @@ pullback.
 
 The first Parquet clause uses the existing typed table observation carrier in
 [`WholeFile.Defs`](../../Silmaril/Formats/Parquet/WholeFile/Defs.lean). It
-admits a flat two-leaf file with PLAIN uncompressed INT32 and BYTE_ARRAY
-columns. The derivation requires the checked envelope, both physical leaf
-bindings, every footer row-group index, and `GroupWire` page evidence for each
-group. The table observation keeps field names, nullability, physical kind,
-row order, and duplicate row values. The unrestricted relation and the exact
-feature profile remain separate definitions.
+admits a fixed flat two-leaf PLAIN profile with an INT32 leaf at physical
+schema position 0 and a BYTE_ARRAY leaf at position 1. The derivation requires
+the checked envelope, both physical leaf bindings, every footer row-group
+index, and `GroupWire` page evidence for each group. `openFileOrdered` rejects
+swapped schema positions. The table observation keeps field names, nullability,
+physical kind, row order, and duplicate row values. The relation is not the
+unrestricted Parquet validity relation. Its feature set is a conservative
+profile requirement, including a no-page file.
 
 Scoped verification from the repository root:
 

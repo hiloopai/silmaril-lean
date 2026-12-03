@@ -27,23 +27,33 @@ theorem derivation_group_wire {limits : Limits} {derivation : Derivation limits}
       GroupWire derivation.checked limits index rows :=
   derivation.groupWire index bound
 
-theorem valid_is_unrestricted_relation : valid ≤ (FormatRelation.universal) :=
+theorem derivation_schema_order {limits : Limits} {derivation : Derivation limits} :
+    derivation.checked.int32Binding.columnOrdinal = 0 ∧
+      derivation.checked.byteArrayBinding.columnOrdinal = 1 :=
+  derivation.orderedBindings
+
+theorem swapped_schema_control {limits : Limits} {derivation : Derivation limits}
+    (swapped : derivation.checked.int32Binding.columnOrdinal = 1) : False := by
+  have impossible : (0 : Nat) = 1 := derivation.orderedBindings.1.symm.trans swapped
+  exact Nat.noConfusion impossible
+
+theorem flatPlain_le_universal : valid ≤ (FormatRelation.universal) :=
   FormatRelation.le_universal valid
 
 theorem profile_mono {left right : Set Feature} (h : left ⊆ right) :
     profile left ≤ profile right :=
   FormatRelation.restricted_mono h
 
-theorem exactProfile_used : ∀ bytes table, used bytes table ⊆ exactProfile := by
+theorem exactProfile_required : ∀ bytes table, requiredFeatures bytes table ⊆ exactProfile := by
   intro bytes table feature hfeature
-  simpa [used, exactProfile] using hfeature
+  simpa [requiredFeatures, exactProfile] using hfeature
 
 theorem valid_profile_exact : valid ≤ profile exactProfile := by
   intro bytes table validBytes
-  exact ⟨validBytes, exactProfile_used bytes table⟩
+  exact ⟨validBytes, exactProfile_required bytes table⟩
 
 theorem profile_join_le (left right : Set Feature) :
     profile left ⊔ profile right ≤ profile (left ∪ right) := by
-  exact FormatRelation.restricted_sup_le Feature valid used left right
+  exact FormatRelation.restricted_sup_le Feature valid requiredFeatures left right
 
 end Silmaril.Formats.Parquet.WholeFile

@@ -142,12 +142,16 @@ adjunction. The concrete date-free carrier example and the first Parquet clause
 are documented in [declarative-format-relations](declarative-format-relations.md).
 
 The initial Parquet relation is an explicit whole-file flat PLAIN profile for
-one INT32 and one BYTE_ARRAY leaf, both uncompressed. Its derivation retains
-the checked footer, physical bindings, all row-group indices, and page-level
-`GroupWire` evidence. It does not claim unrestricted Parquet validity or
-general feature completeness. Feature allowlists are monotone. Arbitrary
-profile joins are included in the profile allowing the union of their feature
-sets, while equality is intentionally withheld for witness-based unions.
+exactly two leaves, one INT32 at physical schema position 0 and one BYTE_ARRAY
+at position 1, both uncompressed. Its derivation retains the checked footer,
+physical bindings, all row-group indices, and page-level `GroupWire` evidence.
+The profile rejects a swapped schema through `openFileOrdered` and
+`swapped_schema_control`. It does not claim unrestricted Parquet validity or
+general feature completeness. Its feature set is a conservative requirement
+for the admitted profile, including files with no data pages. Feature
+allowlists are monotone. Arbitrary profile joins are included in the profile
+allowing the union of their feature sets, while equality is intentionally
+withheld for witness-based unions.
 
 1. **IPC and table operations.** The bounded flat Int32/Utf8 stream
    concatenation checks each source through exact EOS and requires an

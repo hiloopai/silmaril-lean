@@ -42,6 +42,22 @@ def observation (int32 byteArray : Field) (groups : List (List Row)) :
     Scan.Observation String Value :=
   ⟨schema int32 byteArray, groups.flatten.map (valueRow int32 byteArray)⟩
 
+inductive OrderError where
+  | int32Position (actual : Nat)
+  | byteArrayPosition (actual : Nat)
+  deriving DecidableEq, Repr
+
+def openFileOrdered (limits : Limits) (source : Silmaril.Formats.Bytes)
+    (int32 byteArray : Field) : Except (Error ⊕ OrderError) (Checked int32 byteArray) :=
+  match openFile limits source int32 byteArray with
+  | .error reason => .error (.inl reason)
+  | .ok checked =>
+    if checked.int32Binding.columnOrdinal != 0 then
+      .error (.inr (.int32Position checked.int32Binding.columnOrdinal))
+    else if checked.byteArrayBinding.columnOrdinal != 1 then
+      .error (.inr (.byteArrayPosition checked.byteArrayBinding.columnOrdinal))
+    else .ok checked
+
 structure Derivation (limits : Limits) where
   bytes : Silmaril.Formats.Bytes
   int32 : Field
@@ -50,10 +66,14 @@ structure Derivation (limits : Limits) where
   groups : List (List Row)
   opened : openFile limits bytes int32 byteArray = .ok checked
   allLeaves : checked.snapshot.metadata.schema.length = 3
+  orderedBindings : checked.int32Binding.columnOrdinal = 0 ∧
+    checked.byteArrayBinding.columnOrdinal = 1
   groupCount : groups.length = checked.snapshot.groupCount
   groupWire : ∀ index, index < checked.snapshot.groupCount →
     ∃ rows, groups[index]? = some rows ∧ GroupWire checked limits index rows
 
+/-! `valid` is the fixed two-leaf flat PLAIN profile. It is not the
+unrestricted Parquet validity relation. -/
 def valid : FormatRelation (Scan.Observation String Value) :=
   fun bytes table => ∃ (limits : Limits) (derivation : Derivation limits),
     derivation.bytes = bytes ∧ observation derivation.int32 derivation.byteArray derivation.groups = table
@@ -65,11 +85,13 @@ inductive Feature where
   | byteArray
   deriving DecidableEq, Repr
 
-def used : Silmaril.Formats.Bytes → Scan.Observation String Value → Set Feature :=
+/-! This is a conservative profile requirement. It does not claim that every
+input, including a file with no data pages, actually uses every feature. -/
+def requiredFeatures : Silmaril.Formats.Bytes → Scan.Observation String Value → Set Feature :=
   fun _ _ => {Feature.plain, Feature.uncompressed, Feature.int32, Feature.byteArray}
 
 def profile (allowed : Set Feature) : FormatRelation (Scan.Observation String Value) :=
-  FormatRelation.restricted valid used allowed
+  FormatRelation.restricted valid requiredFeatures allowed
 
 def exactProfile : Set Feature :=
   {Feature.plain, Feature.uncompressed, Feature.int32, Feature.byteArray}
