@@ -19,14 +19,15 @@ a fixed valid relation.
 `image f R b u := ∃ t, f t = u ∧ R b t` are exposed together with their
 adjunction. `imageHom` is the canonical morphism into the image relation.
 
-`DateFreeExample` gives a concrete carrier with integer and text cells and a
-richer carrier with an additional date slot. `DateFreeSumExample` instead
-embeds each cell into a richer sum carrier and proves `project_embed`, so it
-does not construct an all-null date column. A projected view uses the explicit
-image relation. No conversion function inserts or coerces a date. An
-independent `noDates` policy can be met with the rich relation before
-pullback. `mixed_profile_join` demonstrates a strict mixed-feature join
-inclusion for witness-based allowlists.
+`DateFreeSumExample` is the recommended date-free carrier. It embeds each cell
+into a richer sum carrier and proves `project_embed`, so it does not construct
+an all-null date column. `DateFreeExample` remains as a separate nullable-date
+semantics for callers that intentionally choose that representation. A
+projected view uses the explicit image relation. No conversion function inserts
+or coerces a date. An independent `noDates` policy can be met with the rich
+relation before pullback. `mixed_profile_join` and
+`mixed_profile_join_strict` demonstrate mixed-feature join inclusion and a
+concrete strictness witness for witness-based allowlists.
 
 Scoped verification from the repository root:
 

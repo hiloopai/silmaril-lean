@@ -51,6 +51,43 @@ theorem mixed_profile_join (base : FormatRelation Table)
       restricted base used (mixedInt32 ∪ mixedUtf8Gzip) :=
   restricted_sup_le MixedFeature base used mixedInt32 mixedUtf8Gzip
 
+theorem mixed_profile_join_strict :
+    ¬ (restricted (universal : FormatRelation PUnit)
+      (fun _ _ => ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature))
+      (mixedInt32 ∪ mixedUtf8Gzip) ≤
+      restricted (universal : FormatRelation PUnit)
+        (fun _ _ => ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature))
+        mixedInt32 ⊔
+      restricted (universal : FormatRelation PUnit)
+        (fun _ _ => ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature))
+        mixedUtf8Gzip) := by
+  intro reverse
+  have accepted :
+      (restricted (universal : FormatRelation PUnit)
+        (fun _ _ => ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature))
+        (mixedInt32 ∪ mixedUtf8Gzip)) Silmaril.Formats.Bytes.empty PUnit.unit := by
+    exact ⟨trivial, fun feature hfeature => by
+      simp [mixedInt32, mixedUtf8Gzip] at hfeature ⊢
+      aesop⟩
+  have acceptedLower := reverse Silmaril.Formats.Bytes.empty PUnit.unit accepted
+  have requiredUtf8 : MixedFeature.utf8 ∈
+      ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature) := by simp
+  have requiredInt32 : MixedFeature.int32 ∈
+      ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature) := by simp
+  have rejectedUtf8 : MixedFeature.utf8 ∉ mixedInt32 := by simp [mixedInt32]
+  have rejectedInt32 : MixedFeature.int32 ∉ mixedUtf8Gzip := by simp [mixedUtf8Gzip]
+  have fromJoin :
+      (restricted (universal : FormatRelation PUnit)
+        (fun _ _ => ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature)) mixedInt32)
+        Silmaril.Formats.Bytes.empty PUnit.unit ∨
+      (restricted (universal : FormatRelation PUnit)
+        (fun _ _ => ({MixedFeature.int32, MixedFeature.utf8} : Set MixedFeature)) mixedUtf8Gzip)
+        Silmaril.Formats.Bytes.empty PUnit.unit := by
+    simpa [FormatRelation.sup_apply] using acceptedLower
+  rcases fromJoin with left | right
+  · exact rejectedUtf8 (left.2 requiredUtf8)
+  · exact rejectedInt32 (right.2 requiredInt32)
+
 theorem restricted_inf (Feature : Type v) (base : FormatRelation Table)
     (used : Silmaril.Formats.Bytes → Table → Set Feature) (left right : Set Feature) :
     restricted base used left ⊓ restricted base used right =
@@ -93,8 +130,8 @@ theorem hom_iff_le {T : Type u} {left right : FormatRelation T} :
 end Fiber
 
 /-! A narrow carrier can omit date values while remaining a genuine object of
-the same category. The embedding uses a richer carrier's relation through
-pullback. A lossy view is represented by the explicit image relation. -/
+the same category. The sum-based example below is the recommended embedding.
+The older nullable-date example is retained as a separate semantics. -/
 
 namespace DateFreeExample
 
