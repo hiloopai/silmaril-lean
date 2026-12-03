@@ -1,19 +1,11 @@
 module
 public import Silmaril.Prelude.PossibleString.Footprint.Defs
 @[expose] public section
-namespace Silmaril.PossibleString
-universe u
-variable {α : Type u}
-namespace Footprint
-@[simp] theorem restrict_zero (fp : Footprint α) (start : Nat) : restrict fp start 0 = empty := by
-  apply ext
-  intro i
-  change (if start ≤ i ∧ i < start + 0 then fp.point i else ∅) = ∅
-  simp
-@[simp] theorem mem_erase (origin i : Nat) (fp : Footprint α) : i ∈ erase origin fp ↔ origin + i ∈ fp := Iff.rfl
-theorem empty_support : support (empty : Footprint α) = ∅ := by
-  ext i
-  change (∅ : Set α).Nonempty ↔ False
-  simp
-end Footprint
-end Silmaril.PossibleString
+namespace Silmaril.PossibleString.Footprint
+theorem union_subset_iff {a b c : Footprint} : union a b ≤ c ↔ a ≤ c ∧ b ≤ c := by
+  constructor
+  · intro h; exact ⟨fun i hi => h (Or.inl hi), fun i hi => h (Or.inr hi)⟩
+  · rintro ⟨ha, hb⟩ i hi; exact hi.elim ha hb
+theorem inter_subset_left (a b : Footprint) : inter a b ≤ a := by intro i hi; exact hi.1
+theorem inter_subset_right (a b : Footprint) : inter a b ≤ b := by intro i hi; exact hi.2
+end Silmaril.PossibleString.Footprint

@@ -1,7 +1,10 @@
 module
 import Silmaril.Prelude.PossibleString.Footprint.Thms
 namespace Silmaril.PossibleString.Footprint.Tests
-example : Footprint.support (Footprint.empty : Footprint Bool) = ∅ := Footprint.empty_support
-example (start : Nat) : Footprint.restrict (Footprint.empty : Footprint Bool) start 0 = Footprint.empty := Footprint.restrict_zero _ _
-example (origin i : Nat) (fp : Footprint Bool) : i ∈ Footprint.erase origin fp ↔ origin + i ∈ fp := Footprint.mem_erase _ _ _
+private def left : Footprint := ⟨{0, 2}⟩
+private def right : Footprint := ⟨{1, 2}⟩
+example : 0 ∈ left := by simp [left]
+example : 1 ∈ union left right := by simp [left, right]
+example : 0 ∈ diff left right := by simp [left, right]
+example : inter left right = ⟨{2}⟩ := by ext i; simp [left, right]
 end Silmaril.PossibleString.Footprint.Tests
