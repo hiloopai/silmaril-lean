@@ -9,6 +9,7 @@ import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Tests
 import Silmaril.Formats.Arrow.BodyCompression.Zstd.Writer.Tests
 import Silmaril.Formats.Arrow.StreamWriter.Defs
 import Silmaril.Formats.Arrow.RowTake.Tests
+import Silmaril.Formats.Arrow.StreamConcat.Tests
 import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
 import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
@@ -504,6 +505,8 @@ public def main (args : List String) : IO Unit := do
   IO.println "Arrow IPC V5 metadata: 1129 split points, 1128 truncations, and malformed, unsupported and limit cases passed"
   bodyRegressions bytes
   RowTake.Tests.run input streamDirectory
+  let concatRight := include_bytes "stream-concat-right.arrows"
+  StreamConcat.Tests.run input (packed concatRight) streamDirectory
   BodyCompression.Lz4Frame.Tests.run
   BodyCompression.Lz4Frame.Multi.Stream.Tests.run
   Silmaril.Formats.Compression.Lz4Frame.Multi.Tests.run

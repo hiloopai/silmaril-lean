@@ -128,10 +128,13 @@ independently of frame placement. Replacement semantics are **stream-only**.
 
 ## Priorities and closure conditions
 
-1. **IPC and table operations.** Add bounded concatenation for flat streams
-   with the same ordered Int32/Utf8 schema. Check total output budgets and
-   relate exact EOS readback to ordered table append, including empty
-   batches and separate source refusals. [Positional take baseline](arrow-row-take.md)
+1. **IPC and table operations.** The bounded flat Int32/Utf8 stream
+   concatenation checks each source through exact EOS and requires an
+   identical ordered schema. It preserves batch cuts and empty batches.
+   Whole-output bytes and work are checked before serialization, and
+   successful collection equals ordered table append through EOS.
+   PyArrow regenerates both inputs and reads the actual Lean output.
+   [Stream concatenation](arrow-stream-concat.md) · [Positional take](arrow-row-take.md)
 2. **Parquet pruning and Hive.** Extend the prepared mixed page query
    to additional ordered flat leaves or groups while charging all
    selected schedules and retaining checked admission and nullable query
