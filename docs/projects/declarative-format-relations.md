@@ -22,16 +22,8 @@ richer carrier with an additional date slot. The embedding inserts `none` for
 the date slot and is a category morphism by pullback. A projected view uses
 the explicit image relation. No conversion function inserts or coerces a date.
 An independent `noDates` policy can be met with the rich relation before
-pullback.
-
-The first Parquet clause uses the existing typed table observation carrier in
-[`WholeFile.Defs`](../../Silmaril/Formats/Parquet/WholeFile/Defs.lean). It
-admits a flat two-leaf file with PLAIN uncompressed INT32 and BYTE_ARRAY
-columns. The derivation requires the checked envelope, both physical leaf
-bindings, every footer row-group index, and `GroupWire` page evidence for each
-group. The table observation keeps field names, nullability, physical kind,
-row order, and duplicate row values. The unrestricted relation and the exact
-feature profile remain separate definitions.
+pullback. Format-specific whole-file clauses consume this substrate in their
+own modules and retain physical provenance in their derivations.
 
 Scoped verification from the repository root:
 
