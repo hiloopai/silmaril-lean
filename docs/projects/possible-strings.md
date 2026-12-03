@@ -1,12 +1,14 @@
 # Possible strings: set-valued indexed observations
 
 This guide documents the landed `Silmaril.PossibleString` modules on `main`
-(`#7475` point/window core, `#7477` half-open intervals, and `#7480` canonical
-maximal runs) and explains how they fit alongside Silmaril's existing
-fixed-width stream, byte, page, and sparse disk APIs.
+(`#7475` point/window core, `#7477` half-open intervals, `#7480` canonical
+maximal runs, and `#7481` partial byte observations) and explains how they fit
+alongside Silmaril's existing fixed-width stream, byte, page, and sparse disk
+APIs.
 
 **Scope boundary.** Sections 1–6 describe declarations shipped on `main`
-(`Silmaril.Prelude.PossibleString.{Basic,Window,Interval,Runs}`, plus existing
+(`Silmaril.Prelude.PossibleString.{Basic,Window,Interval,Runs}` and
+`Silmaril.Machine.Stream.PossibleString.{Defs,Thms,Examples}`, plus existing
 neighbor modules in `Silmaril.Streams`, `Silmaril.KBytes`, and
 `Silmaril.Machine.HDD`). Section 7 records planned terminology and design
 boundaries for follow-on slices; no Lean declarations or representations are
@@ -14,8 +16,8 @@ invented there for types that have not yet landed.
 
 ## 1. Shipped modules and imports
 
-The landed `PossibleString` modules live in the `Prelude` region under namespace
-`Silmaril.PossibleString`:
+The landed `PossibleString` modules span the `Prelude` and `Machine` regions
+under namespace `Silmaril.PossibleString`:
 
 | Import | Contents |
 | --- | --- |
@@ -23,6 +25,7 @@ The landed `PossibleString` modules live in the `Prelude` region under namespace
 | `Silmaril.Prelude.PossibleString.Window` | Stable public import re-exporting `Window.Defs` and `Window.Thms` for `Window`, `StridedWindow`, `strideWindow`, `pointWindow`, `Observes`, `StridedObserves`, `observe`, `marginal`, `saturate`, `Consistent`, and `saturatedJoin` (`#7475`). |
 | `Silmaril.Prelude.PossibleString.Interval` | Convenience import re-exporting `Interval.Defs` and `Interval.Thms` for half-open natural intervals `[lo, hi)`, `Nonempty`, `length`, `toSet`/`toFinset`, `Contains`, `splitAt`, `Adjacent`, `Separated`, and `Span.Absolute` bridges (`#7477`). |
 | `Silmaril.Prelude.PossibleString.Runs` | Convenience import re-exporting `Runs.Defs` and `Runs.Thms` for canonical maximal run lists (`Covers`, `Canonical`, `ofFinset`, `add`, `normalize`, and uniqueness laws) (`#7480`). |
+| `Silmaril.Machine.Stream.PossibleString.Thms` | Partial byte observations (`ByteObservation`, `toPoint`, direct finite-source adapters `ofList`/`ofByteArray`/`ofKBytes`/`ofByteStream`/`ofByteAligned`/`ofFixedBits`/`ofPage`/`ofFile`, `spanCandidate`, and commuting/EOF laws) (`#7481`). |
 
 See also [Fixed-width streams and compressed pages](fixed-streams.md) for the
 existing `Silmaril.Streams.FixedBits` and `Silmaril.Streams.PageContent` APIs
@@ -333,15 +336,67 @@ separates adjacent runs):
   `normalize_eq_normalize_iff`, `covers_append_adjacent`,
   `normalize_append_adjacent`).
 
-## 6. Byte order, packing limits, and shipped byte/stream/page/HDD neighbors
+## 6. Byte order, packing limits, and shipped partial byte-observation bridges
 
-The landed `#7475` slice defines `BitPoint`, `BytePoint`, `WordPoint`, and
-`WidthPoint`, and `#7477` connects `Interval` with `Span.Absolute`
-(`Interval.ofAbsolute` / `Interval.toAbsolute?`), while packing/endian and
-stream/page/HDD bridges for `PossibleString` remain follow-on slices. When
-designing or reading bridges between `PossibleString` and Silmaril's shipped
-byte representations, two contracts are critical: **explicit byte order** and
-**actual support versus EOF zero padding**.
+The landed slices connect `PossibleString` to Silmaril's byte, stream, page,
+and disk APIs in two complementary ways:
+
+- `#7477` bridges half-open `Interval` geometry with `Span.Absolute`
+  (`Interval.ofAbsolute` / `Interval.toAbsolute?`).
+- `#7481` (`Silmaril.Machine.Stream.PossibleString.Defs` / `Thms` / `Examples`)
+  ships `ByteObservation := Nat → Option UInt8` — a deterministic partial byte
+  reader with direct finite-source adapters and a lawful embedding
+  `ByteObservation.toPoint : ByteObservation → BytePoint` (`none ↦ ∅`,
+  `some b ↦ {b}`).
+
+General endian-packing modules on `Point`/`Window` remain a follow-on slice.
+Across all byte observations and bridges, two contracts are critical:
+**explicit byte order** and **actual support versus EOF zero padding**.
+
+### Shipped partial byte observations (`Silmaril.Machine.Stream.PossibleString`, `#7481`)
+
+`ByteObservation := Nat → Option UInt8` is an observation interface: `none`
+means **absence** (a generic `ByteObservation` may have interior holes, present
+bytes after a hole, or infinitely many present offsets), while a stored zero
+reads `some 0`, never `none`.
+
+Embedding into `BytePoint`:
+
+- `ByteObservation.toPoint` maps `some b ↦ {b}` and `none ↦ ∅`, satisfying
+  `mem_toPoint`, `toPoint_eq_empty`, `deterministic_toPoint`,
+  `support_toPoint` (`support m.toPoint = {i | (m i).isSome = true}`), and
+  `toPoint_injective`.
+
+Direct finite-source adapters (each reads its source without flattening to a
+list, commutes with `ofList`, and is **dense**, so `none` holds iff the offset
+is at or past the logical end):
+
+| Adapter (`ByteObservation.*`) | Source | Logical end (`_eq_none_iff`) | Checked laws on `main` |
+| --- | --- | --- | --- |
+| `ofList` | `List UInt8` | `bytes.length ≤ i` | `ofList_apply`, `ofList_eq_none_iff`, `ofList_inj` |
+| `ofByteArray` | `ByteArray` | `bytes.size ≤ i` | `ofByteArray_eq_ofList`, `ofByteArray_eq_none_iff`, `ofByteArray_toByteArray` |
+| `ofKBytes` | `KBytes` | `bytes.len ≤ i` (no `wf` needed) | `ofKBytes_eq_ofList` (under `wf`), `ofKBytes_eq_ofByteArray` (under `wf`), `ofKBytes_eq_none_iff`, `ofKBytes_of_le` |
+| `ofByteStream` | `Streams.ByteStream` + `logicalLength` | `logicalLength ≤ i` | `ofByteStream_of_lt`, `ofByteStream_of_le`, `ofByteStream_eq_none_iff`, `ofByteStream_eq_some_zero_iff`, `ofByteStream_eq_ofList` |
+| `ofByteAligned` | `Streams.ByteAligned` | `bytes.byteLength ≤ i` | `ofByteAligned_eq_ofList`, `ofByteAligned_eq_none_iff`, `ofByteAligned_ofBytes` |
+| `ofFixedBits` | `Streams.FixedBits (8 * width)` | `width ≤ i` | `ofFixedBits_eq_ofList`, `ofFixedBits_eq_none_iff`, `ofFixedBits_ofPackedLE` |
+| `ofPage` | `Streams.PageContent h` | `2 ^ h ≤ i` | `ofPage_of_lt`, `ofPage_of_le`, `ofPage_eq_none_iff`, `ofPage_eq_ofByteStream`, `ofPage_eq_ofFixedBits`, `ofFixedBits_eq_ofPage`, `ofPage_eq_ofList`, `ofPage_ofPage`, `ofPage_inj` |
+| `ofFile` | `Machine.HDD.File pageLog` | `file.byteLength ≤ i` | `ofFile_eq_ofList`, `ofFile_eq_ofByteStream`, `ofFile_eq_ofByteAligned`, `ofFile_inj`, `byteLength_eq_of_ofFile_eq`, `ofFile_eq_none_iff`, `ofFile_eq_some_zero_iff` |
+
+Additional checked results in `#7481`:
+
+- **Exact parser span membership**: `spanCandidate source span candidate`
+  holds iff `span.Fits source.len` and `candidate` is the slice of
+  `source.toList`, proved equivalent to checked `KBytes.sliceSpan?` by
+  `spanCandidate_iff_sliceSpan?`.
+- **Value-only device observations**: `ofPage_inj` identifies equal extensional
+  `PageContent` values (not tree shapes), and `ofFile_inj` compares logical
+  bytes and length (`byteLength_eq_of_ofFile_eq`) regardless of page size,
+  tree height, sparse zero subtrees, or physical bytes past EOF.
+- **Kernel-checked examples** (`Silmaril.Machine.Stream.PossibleString.Examples`):
+  checks `A3 9C 20 E7` against `0xE7209CA3` (packed LE) vs `0xA39C20E7`
+  (whole word), stored `some 0` vs EOF `none` on `KBytes`, `ByteAligned`, and
+  `HDD.File`, an interior-holed `ByteObservation` that no list observes, and
+  two differently structured `HDD.File` trees with equal `ofFile`.
 
 ### Explicit byte order: whole word versus little-endian byte lanes
 
@@ -361,7 +416,9 @@ order conventions explicitly:
   whole-word view and the little-endian byte-lane view reverses the byte index
   (`bytes - 1 - i` ↔ `i`) while preserving bit order inside each octet.
 
-Concrete 4-byte example (`A3 9C 20 E7` in stream offset order `0, 1, 2, 3`):
+Concrete 4-byte example (`A3 9C 20 E7` in stream offset order `0, 1, 2, 3`,
+also checked in `Silmaril.Machine.Stream.PossibleString.Examples` via
+`ByteObservation.ofFixedBits_ofPackedLE`):
 
 | Interpretation | Landed equivalence | Numeric value |
 | --- | --- | --- |
@@ -392,29 +449,75 @@ When lifting byte-level `PossibleString` values to packed words (or back):
 Existing Silmaril byte, stream, page, and disk representations are
 **value-only** (no address translation, virtual-memory mappings, or
 permissions), and several of them extend finite contents with **zeros past
-EOF**. Bridges to `PossibleString` must respect logical extents and never infer
-stored `{0}` values from out-of-bounds zero padding:
+EOF**. As enforced by `#7481`'s `_eq_none_iff` and `_eq_some_zero_iff` laws,
+bridges must respect logical extents and never infer stored `{0}` values from
+out-of-bounds zero padding:
 
-| Shipped representation | Checked APIs on `main` | Extent / EOF behavior | Bridge rule for `PossibleString` |
+| Shipped representation | Checked APIs on `main` | Extent / EOF behavior | `ByteObservation` bridge rule (`#7481`) |
 | --- | --- | --- | --- |
-| `Silmaril.KBytes` | `KBytes.toByteArray`, `KBytes.sliceSpan?_eq_some_iff`, `KBytes.sliceSpan?_spec`, `KBytes.readSpanLE?_eq` | Exact logical length `source.len`; span slicing/reading succeeds iff `span.Fits source.len` (no overread). | Present coordinates are strictly `[0, source.len)`; coordinates `≥ source.len` are absent (`∅`). |
-| `Silmaril.Streams.ByteAligned` | `ByteAligned.ofBytes`, `ByteAligned.toBytes`, `ByteAligned.listEquiv` | Subtype of `FiniteValid` with `bitLength = 8 * byteLength` and `HasZeroTail` (false/zero bits at and past EOF; zeros *before* EOF are data). | Present byte support is `[0, byteLength)`; `HasZeroTail` zeros past EOF must map to `∅`, not `{0}`. |
-| `Silmaril.Streams.PageContent h` | `PageContent.toByteStream`, `PageContent.toFixedBits`, `PageContent.get_toByteStream`, `PageContent.get_toByteStream_of_ge`, `PageContent.toPackedLE_toFixedBits`, `PageContent.fixedBitsEquiv`, `PageContent.page4KEquiv` | Value-only extensional quotient of `2 ^ h` bytes; `toByteStream` returns `0` for `i ≥ 2 ^ h` (`get_toByteStream_of_ge`). | Present byte support is `[0, 2 ^ h)`; out-of-range zeros from `toByteStream` are padding, not stored `{0}`. |
-| `Silmaril.Machine.HDD.File pageLog` | `File.toList`, `File.toByteStream`, `File.toByteAligned`, `File.readRange`, `File.readRange_eof`, `File.readPadded`, `File.readByte`, `File.readByte_eof`, `File.readAligned`, `File.toBytes_readAligned`, `File.toBytes_toByteAligned` | Sparse value-only disk image with logical `byteLength`. `readRange` clips at EOF (`readRange_eof` returns `KBytes.empty`), whereas `readPadded`, `readByte` (`readByte_eof`), `toByteStream`, and `readAligned` supply `0` past EOF. | Present byte support is `[0, byteLength)`. Use clipped logical extents (`readRange` / `byteLength`), never padded tail zeros from `readPadded` or `readAligned`, to determine membership. |
+| `Silmaril.KBytes` | `KBytes.toByteArray`, `KBytes.sliceSpan?_eq_some_iff`, `KBytes.sliceSpan?_spec`, `KBytes.readSpanLE?_eq` | Exact logical length `source.len`; span slicing/reading succeeds iff `span.Fits source.len` (no overread). | `ofKBytes` puts `none` iff `bytes.len ≤ i` (`ofKBytes_eq_none_iff`); `spanCandidate_iff_sliceSpan?` enforces `Fits`. |
+| `Silmaril.Streams.ByteAligned` | `ByteAligned.ofBytes`, `ByteAligned.toBytes`, `ByteAligned.listEquiv` | Subtype of `FiniteValid` with `bitLength = 8 * byteLength` and `HasZeroTail` (false/zero bits at and past EOF; zeros *before* EOF are data). | `ofByteAligned` puts `none` iff `bytes.byteLength ≤ i` (`ofByteAligned_eq_none_iff`); `HasZeroTail` zeros past EOF map to `none` / `∅`, not `some 0` / `{0}`. |
+| `Silmaril.Streams.PageContent h` | `PageContent.toByteStream`, `PageContent.toFixedBits`, `PageContent.get_toByteStream`, `PageContent.get_toByteStream_of_ge`, `PageContent.toPackedLE_toFixedBits`, `PageContent.fixedBitsEquiv`, `PageContent.page4KEquiv` | Value-only extensional quotient of `2 ^ h` bytes; `toByteStream` returns `0` for `i ≥ 2 ^ h` (`get_toByteStream_of_ge`). | `ofPage` puts `none` iff `2 ^ h ≤ i` (`ofPage_eq_none_iff`); out-of-range zeros from `toByteStream` are excluded (`ofPage_eq_ofByteStream`). |
+| `Silmaril.Machine.HDD.File pageLog` | `File.toList`, `File.toByteStream`, `File.toByteAligned`, `File.readRange`, `File.readRange_eof`, `File.readPadded`, `File.readByte`, `File.readByte_eof`, `File.readAligned`, `File.toBytes_readAligned`, `File.toBytes_toByteAligned` | Sparse value-only disk image with logical `byteLength`. `readRange` clips at EOF (`readRange_eof` returns `KBytes.empty`), whereas `readPadded`, `readByte` (`readByte_eof`), `toByteStream`, and `readAligned` supply `0` past EOF. | `ofFile` reads via clipped `readRange` so `none` holds iff `file.byteLength ≤ i` (`ofFile_eq_none_iff`) and `some 0` holds only before EOF (`ofFile_eq_some_zero_iff`). |
 
 ## 7. Planned terminology and design boundaries (not yet landed)
 
-Follow-on slices build on `#7475`, `#7477`, and `#7480` toward a fuller memory
-and bridge layer. The terms below describe **planned design vocabulary and
-boundaries**, not landed Lean declarations:
+Follow-on slices build on `#7475`, `#7477`, `#7480`, and `#7481` toward a
+canonical byte memory layer. The terms below describe **planned design
+vocabulary and boundaries**, not landed Lean declarations:
 
-- **Value-only memory naming**:
-  - Unrestricted deterministic **Memory** and set-valued **PossibleMemory**,
-    both remaining strictly value-only (no address translation, page-table
-    mappings, or permissions).
-  - Opt-in **FiniteMemory** and **BoundedMemory** refinements when finiteness
-    or an explicit upper bound is needed, keeping **actual support** (which
-    coordinates are present) distinct from **EOF / capacity bounds**.
+- **Canonical value-only byte memory naming**:
+  - **Generic layer (shipped)**: retain generic
+    `Silmaril.PossibleString.Point α` (and `BytePoint := Point UInt8`).
+  - **`PossibleMemory`** (canonical set-valued byte memory): `Point UInt8` with
+    independent product semantics (value-only: no address translation,
+    page-table mappings, or permissions). Packed and strided laws also apply on
+    `PossibleMemory`.
+  - **`Memory`** (canonical deterministic partial byte memory): unrestricted
+    deterministic partial byte memory using a **single representation**,
+    preferring an extensional wrapper around `Nat → Option UInt8` (distinct
+    from set-valued `PossibleMemory`, and not a provisional alias for
+    `Point UInt8`).
+  - **Executable embedding and deterministic equivalence**:
+    - `Memory` embeds executably into `PossibleMemory` via `none ↦ ∅` and
+      `some b ↦ {b}` (matching the pattern already shipped for
+      `ByteObservation.toPoint` in `#7481`).
+    - `Memory` is equivalent to `Deterministic` `PossibleMemory` points; the
+      inverse retraction from a `Deterministic` `PossibleMemory` back to
+      `Memory` is logical and **need not compute** from an arbitrary
+      `Set UInt8`.
+  - **Executable bridge pipeline**: executable bounded / logical-EOF
+    observations (such as `#7481`'s `ByteArray`, `KBytes`, `ByteAligned`,
+    `FixedBits`, `PageContent`, and `HDD.File` adapters) feed deterministic
+    **`Memory` first** whenever the source is deterministic, and then compose
+    with its lawful byte-set embedding into **`PossibleMemory`**.
+  - **First-class actual `.footprint` on both `Memory` and `PossibleMemory`**:
+    both `Memory` and `PossibleMemory` expose their **actual** present cells
+    via `.footprint`, never a declared upper bound.
+- **Opt-in `FiniteMemory` and `BoundedMemory` layers (and why default `Memory` is unrestricted)**:
+  - **`BoundedMemory`** is a distinct opt-in layer carrying an exclusive upper
+    bound **`endBound`** (every present address is `< endBound`). It explicitly
+    **allows holes and trailing slack** below `endBound`, so `endBound` is
+    neither the actual footprint nor a logical EOF.
+  - **`FiniteMemory`** is a distinct opt-in layer for finite actual support. It
+    supports a tight **`onePastLast`** bound defined as **`0` if the actual
+    support is empty, else `max + 1`**. Note that `onePastLast` is **not**
+    logical EOF: a dense 8-byte file ending in stored `0x00` has logical EOF
+    `8` and `onePastLast = 8`, whereas a sparse memory with bytes at `{0, 2}`
+    inside `endBound = 8` has `onePastLast = 3`, and an empty memory has
+    `onePastLast = 0`.
+  - **Why default `Memory` is unrestricted and tight bounds are not promised
+    arbitrarily**:
+    1. Unrestricted `Memory` supports sparse high addresses (e.g., above
+       `2^64`), infinite or stream-backed states, and compositional partial
+       memories without forcing every caller to carry or update capacity proofs.
+    2. Computing a tight `onePastLast` (or even deciding emptiness or
+       finiteness) cannot be promised executably for an arbitrary unrestricted
+       `Nat → Option UInt8` (or arbitrary `Set UInt8`-valued `PossibleMemory`),
+       because doing so would require inspecting infinitely many coordinates.
+       Tight bounds therefore live on opt-in finite/bounded layers or finite
+       representations (such as `Runs` or sparse packed trees), not as a
+       general executable promise on unrestricted `Memory`.
 - **Footprints, actual support versus declared bounds, and coverage vs touching (in-flight, `#7487` / `#7489` / bridge slices)**:
   - **Actual footprint (`Memory.footprint`) versus declared bound / EOF**:
     - A first-class **actual footprint** records only the addresses where a
@@ -577,14 +680,15 @@ boundaries**, not landed Lean declarations:
 
 ## 8. Verification and current limitations
 
-The landed `PossibleString` modules (`#7475`, `#7477`, `#7480`) are checked in
-Lean with:
+The landed `PossibleString` modules (`#7475`, `#7477`, `#7480`, `#7481`) are
+checked in Lean with:
 
 ```sh
 lake build --wfail +Silmaril.Prelude.PossibleString.Basic +Silmaril.Prelude.PossibleString.Defs +Silmaril.Prelude.PossibleString.Thms
 lake build --wfail +Silmaril.Prelude.PossibleString.Window
 lake build --wfail +Silmaril.Prelude.PossibleString.Interval +Silmaril.Prelude.PossibleString.Interval.Tests
 lake build --wfail +Silmaril.Prelude.PossibleString.Runs +Silmaril.Prelude.PossibleString.Runs.Tests
+lake build --wfail +Silmaril.Machine.Stream.PossibleString.Thms +Silmaril.Machine.Stream.PossibleString.Examples
 scripts/check-layout.sh
 ```
 
@@ -592,14 +696,17 @@ Current boundaries of the landed `PossibleString` slices:
 
 - **No cross-coordinate correlations**: `Point` and `Window` capture per-cell
   sets only; saturation closes under independent products.
-- **No packing, endian, or stream/page/HDD bridges in `PossibleString` yet**:
-  packing and stream/page/HDD bridges are separate slices; Section 6 documents
-  the landed target APIs they must commute with (`Interval.ofAbsolute` /
-  `toAbsolute?` already bridge interval geometry to `Span.Absolute`).
-- **No sparse update/copy/segment layer yet**: `PossibleString` currently ships
-  read/observation and closure laws (`Point`, `Window`, `StridedWindow`,
-  `observe`, `marginal`, `saturate`, `Consistent`, `saturatedJoin`) plus
-  half-open interval geometry (`Interval`) and canonical maximal runs (`Runs`).
+- **Partial byte observations landed; general endian packing & canonical `Memory`
+  wrapper pending**: `#7481` ships deterministic `ByteObservation` adapters and
+  `toPoint` for `ByteArray`, `KBytes`, `ByteStream`, `ByteAligned`,
+  `FixedBits`, `PageContent`, and `HDD.File`, while general endian packing on
+  `Point`/`Window` and the canonical `Memory`/`PossibleMemory`/`FiniteMemory`/
+  `BoundedMemory` layers remain follow-on slices.
+- **No sparse update/copy/segment layer yet on `main`**: `PossibleString`
+  currently ships read/observation and closure laws (`Point`, `Window`,
+  `StridedWindow`, `observe`, `marginal`, `saturate`, `Consistent`,
+  `saturatedJoin`), half-open interval geometry (`Interval`), canonical maximal
+  runs (`Runs`), and partial byte observations (`ByteObservation`).
 - **Strided output re-anchoring**: `StridedWindow.toWindow` keeps `w.start`
   while discarding `w.stride`, so callers should use `StridedObserves` (not
   `Observes p w.toWindow`) when reasoning about source coordinates at
