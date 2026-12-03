@@ -59,3 +59,9 @@ python3 scripts/hdd-bench/sqlite-functions/eligibility.py \
 The resulting receipt is the handoff manifest for the kernel-checked function
 proof batch. It contains the exact offsets and widths, rather than generated
 ELF stores or caches.
+
+## Kernel pilot
+
+The first bounded proof batch used the generated `HddSqlite.S{512,1024,4096}.Full.read` readers from the active fixture checkout. It proved five distinct eligible ranges at each of the three sector geometries, for 15 successful `decide +kernel` theorems and 7,761 independently proved payload bytes. The selected widths were 10, 65, 95, 2,405, and 12 bytes. The 2,405-byte range crosses a 4 KiB sector boundary, and the selected set includes 4 KiB and 32 KiB boundary-crossing cases.
+
+Three fresh-process repetitions used the pinned nightly toolchain with `-j1`, `-M2048`, `-DwarningAsError=true`, and `-DautoImplicit=false`. Aggregate child CPU was 35.24 seconds, mean elapsed time was 3.5096 seconds, maximum observed RSS was 1,118,240 KiB, and gross payload throughput was 0.0002202 MB per aggregate CPU second. This is a pilot shard covering 5 of 1,873 eligible symbol rows, not a full-function result. The raw measurement is retained at `/work/out/hdd-sqlite-function-pilot-measurement.json`.
