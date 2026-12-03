@@ -2,23 +2,27 @@ module
 
 import Silmaril.Formats.Email
 import Silmaril.Formats.Email.Dasl.Examples
+import Silmaril.Formats.Email.Eml.Examples
 
 open CategoryTheory Silmaril.Formats.Email Silmaril.Formats.Email.Dasl
 
 -- These use existing, independent CBOR vectors rather than manufacturing a
 -- paired object by parsing EML in the category adapter.
-#guard pairedParser.parse Examples.pairedBytes.toByteArray = some Examples.both
-#guard rawLinkParser.parse Examples.bareBlock = some Examples.key
-#guard parsedParser.parse (Examples.simpleBytes [0]).toByteArray = some Examples.simple
-#guard (rawLinkParser.parse Examples.pairedBytes.toByteArray).isNone
-#guard (parsedParser.parse Examples.bareBlock).isNone
-#guard (certifyPair? Examples.bareBlock).isNone
+set_option maxRecDepth 16000
 
-#guard (do
+example : pairedParser.parse Examples.pairedBytes.toByteArray = some Examples.both := by decide +kernel
+example : rawLinkParser.parse Examples.bareBlock = some Examples.key := by decide +kernel
+example : parsedParser.parse (Examples.simpleBytes [0]).toByteArray = some Examples.simple := by decide +kernel
+example : (rawLinkParser.parse Examples.pairedBytes.toByteArray).isNone := by decide +kernel
+example : (parsedParser.parse Examples.bareBlock).isNone := by decide +kernel
+example : (certifyPair? Examples.bareBlock).isNone := by decide +kernel
+
+example : (do
   let b ← certifyPair? Examples.pairedBytes.toByteArray
   let bare ← toRawLink.transport b
   let parsed ← (toParsed.transport b).bind parsedParser.parse
   let _ ← ((toRawLink ≫ rawLinkParser.toAcceptance).transport b).bind rawLinkParser.acceptance.parse
-  return decide (bare = Examples.bareBlock ∧ parsed = Examples.structured)) = some true
+  return decide (bare = Examples.bareBlock ∧ parsed = Examples.structured)) = some true := by decide +kernel
 
-#guard (Eml.plainParser.parse Examples.original).isSome
+example : Eml.plainParser.parse Integration.Examples.original = some Integration.Examples.mail :=
+  Eml.Examples.original_parses

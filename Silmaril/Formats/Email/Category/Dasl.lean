@@ -11,19 +11,19 @@ open CategoryTheory
 
 /-- Constructor-selective views of the existing wire decoder, without changing
 its input format or reinterpreting its payload. -/
-def rawLinkParser : Parser where
+abbrev rawLinkParser : Parser where
   Input := ByteArray
   Output := RawCid
   retention := .rawLink
   parse b := (Object.decode? b).bind fun | .bare key => some key | _ => none
 
-def parsedParser : Parser where
+abbrev parsedParser : Parser where
   Input := ByteArray
   Output := Parsed
   retention := .parsed
   parse b := (Object.decode? b).bind fun | .parsed view => some view | _ => none
 
-def pairedParser : Parser where
+abbrev pairedParser : Parser where
   Input := ByteArray
   Output := WithRaw
   retention := .parsedPlusRaw
@@ -45,10 +45,10 @@ def certifyPair? (block : ByteArray) : Option ProjectableBlock :=
   | none => none
   | some both =>
     if ok : (Object.bare both.raw).encode?.isSome ∧ (Object.parsed both.parsed).encode?.isSome then
-      some ⟨block, fun other hit => Option.some.inj (h.symm.trans hit) ▸ ok⟩
+      some ⟨block, fun _ hit => Option.some.inj (h.symm.trans hit) ▸ ok⟩
     else none
 
-def projectableParser : Parser :=
+abbrev projectableParser : Parser :=
   ⟨ProjectableBlock, WithRaw, .parsedPlusRaw, fun x => pairedParser.parse x.val⟩
 
 def forgetCertificate : projectableParser ⟶ pairedParser where
@@ -66,7 +66,10 @@ def toRawLink : projectableParser ⟶ rawLinkParser where
   preserves {x both} h := by
     have hit : pairedParser.parse x.val = some both := h
     obtain ⟨block, encoded⟩ := Option.isSome_iff_exists.mp (x.property _ hit).1
-    simp [hit, encoded, rawLinkParser, Object.wire_roundtrip encoded]
+    change ((pairedParser.parse x.val).bind (fun p => (Object.bare p.raw).encode?)).bind
+      rawLinkParser.parse = some both.raw
+    rw [hit, Option.bind_some, encoded]
+    simp [rawLinkParser, Object.wire_roundtrip encoded]
 
 /-- The target wire format is the canonical parsed-only object. The output
 projection drops the link and leaves even the detail and body policy intact. -/
@@ -77,6 +80,9 @@ def toParsed : projectableParser ⟶ parsedParser where
   preserves {x both} h := by
     have hit : pairedParser.parse x.val = some both := h
     obtain ⟨block, encoded⟩ := Option.isSome_iff_exists.mp (x.property _ hit).2
-    simp [hit, encoded, parsedParser, Object.wire_roundtrip encoded]
+    change ((pairedParser.parse x.val).bind (fun p => (Object.parsed p.parsed).encode?)).bind
+      parsedParser.parse = some both.parsed
+    rw [hit, Option.bind_some, encoded]
+    simp [parsedParser, Object.wire_roundtrip encoded]
 
 end Silmaril.Formats.Email.Dasl

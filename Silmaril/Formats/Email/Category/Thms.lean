@@ -15,8 +15,8 @@ universe u
 
 variable {p q r : Parser.{u}}
 
-@[simp] theorem id_transport (x : p.Input) : (𝟙 p).transport x = some x := rfl
-@[simp] theorem id_project (y : p.Output) : (𝟙 p).project y = y := rfl
+@[simp] theorem id_transport (x : p.Input) : Hom.transport (𝟙 p) x = some x := rfl
+@[simp] theorem id_project (y : p.Output) : Hom.project (𝟙 p) y = y := rfl
 
 @[simp] theorem comp_transport (f : p ⟶ q) (g : q ⟶ r) (x : p.Input) :
     (f ≫ g).transport x = (f.transport x).bind g.transport := rfl
