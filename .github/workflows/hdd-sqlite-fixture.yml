@@ -1,0 +1,36 @@
+name: Lean HDD SQLite fixture
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@f061402b660e0c34644504b324e830f2991d4865 # v1.6.1
+        with:
+          auto-config: "false"
+          build: "false"
+          test: "false"
+          lint: "false"
+          use-mathlib-cache: "false"
+          use-github-cache: "false"
+      - name: Rebuild SQLite and verify every generated file byte for byte
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/hdd-sqlite.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          bash tools/hdd-sqlite/build.sh "$work/producer"
+          python3 -m venv "$work/venv"
+          "$work/venv/bin/pip" install -r tools/lean-hdd/requirements.txt
+          "$work/venv/bin/python" examples/lean-hdd-sqlite/fixture.py verify "$work/producer/libsqlite3.so"
+      - name: Compile the fixture proof slices
+        run: lake build --wfail HddSqlite

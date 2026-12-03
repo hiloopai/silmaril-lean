@@ -85,6 +85,24 @@ project:
   - 'Makefile'
   - '.github/**'
 
+hdd-sqlite-fixture:
+  - 'examples/lean-hdd-sqlite/**'
+  - 'docs/projects/lean-hdd-sqlite.md'
+  - 'tools/hdd-sqlite/**'
+  - 'tools/lean-hdd/**'
+  - 'corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c'
+  - 'Silmaril/Machine/HDD/**'
+  - 'Silmaril/Proofs/Machine/HDD/**'
+  - 'Silmaril/Formats/ELF/Types.lean'
+  - 'Silmaril/Formats/ELF/HeaderSlice/**'
+  - 'Silmaril/Proofs/Formats/ELF/HeaderSlice/**'
+  - 'lakefile.toml'
+  - 'lake-manifest.json'
+  - 'lean-toolchain'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/hdd-sqlite-fixture.yml'
+  - '.github/paths-filter.yml'
+
 # What the WAST oracle job reads: the generator, its committed report, oracle record and
 # regression scripts, and the pins of the spec suite, wasm-tools and wasmtime.
 wast-oracle:

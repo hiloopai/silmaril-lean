@@ -1,0 +1,35 @@
+schema = "silmaril.lean-hdd"
+schema_version = 1
+kind = "branch"
+name = "Tile_02_00000002"
+module = "Generated.LeanHdd.SqliteS1024.Tile_02_00000002"
+source_path = "Generated/LeanHdd/SqliteS1024/Tile_02_00000002.lean"
+level = 2
+height = 9
+start_page = 1024
+end_page = 1180
+start_byte = 1048576
+end_byte = 1208128
+exact_byte_size = 159552
+nonzero_page_count = 153
+nonzero_byte_count = 96519
+
+[[ranges]]
+kind = "branch"
+name = "Tile_01_00000008"
+module = "Generated.LeanHdd.SqliteS1024.Tile_01_00000008"
+metadata_path = "Generated/LeanHdd/SqliteS1024/Tile_01_00000008.toml"
+start_page = 1024
+end_page = 1152
+start_byte = 1048576
+end_byte = 1179648
+
+[[ranges]]
+kind = "branch"
+name = "Tile_01_00000009"
+module = "Generated.LeanHdd.SqliteS1024.Tile_01_00000009"
+metadata_path = "Generated/LeanHdd/SqliteS1024/Tile_01_00000009.toml"
+start_page = 1152
+end_page = 1180
+start_byte = 1179648
+end_byte = 1208128

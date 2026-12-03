@@ -1,0 +1,55 @@
+schema = "silmaril.lean-hdd"
+schema_version = 1
+kind = "branch"
+name = "Tile_01_00000005"
+module = "Generated.LeanHdd.SqliteS4096.Tile_01_00000005"
+source_path = "Generated/LeanHdd/SqliteS4096/Tile_01_00000005.lean"
+level = 1
+height = 5
+start_page = 160
+end_page = 192
+start_byte = 655360
+end_byte = 786432
+exact_byte_size = 131072
+nonzero_page_count = 32
+nonzero_byte_count = 113536
+
+[[ranges]]
+kind = "leaf_blob"
+name = "Leaf_00000020"
+module = "Generated.LeanHdd.SqliteS4096.Leaf_00000020"
+metadata_path = "Generated/LeanHdd/SqliteS4096/Leaf_00000020.toml"
+start_page = 160
+end_page = 168
+start_byte = 655360
+end_byte = 688128
+
+[[ranges]]
+kind = "leaf_blob"
+name = "Leaf_00000021"
+module = "Generated.LeanHdd.SqliteS4096.Leaf_00000021"
+metadata_path = "Generated/LeanHdd/SqliteS4096/Leaf_00000021.toml"
+start_page = 168
+end_page = 176
+start_byte = 688128
+end_byte = 720896
+
+[[ranges]]
+kind = "leaf_blob"
+name = "Leaf_00000022"
+module = "Generated.LeanHdd.SqliteS4096.Leaf_00000022"
+metadata_path = "Generated/LeanHdd/SqliteS4096/Leaf_00000022.toml"
+start_page = 176
+end_page = 184
+start_byte = 720896
+end_byte = 753664
+
+[[ranges]]
+kind = "leaf_blob"
+name = "Leaf_00000023"
+module = "Generated.LeanHdd.SqliteS4096.Leaf_00000023"
+metadata_path = "Generated/LeanHdd/SqliteS4096/Leaf_00000023.toml"
+start_page = 184
+end_page = 192
+start_byte = 753664
+end_byte = 786432

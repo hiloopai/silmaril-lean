@@ -1,0 +1,25 @@
+schema = "silmaril.lean-hdd"
+schema_version = 1
+kind = "branch"
+name = "Tile_01_00000009"
+module = "Generated.LeanHdd.SqliteS1024.Tile_01_00000009"
+source_path = "Generated/LeanHdd/SqliteS1024/Tile_01_00000009.lean"
+level = 1
+height = 7
+start_page = 1152
+end_page = 1180
+start_byte = 1179648
+end_byte = 1208128
+exact_byte_size = 28480
+nonzero_page_count = 28
+nonzero_byte_count = 25549
+
+[[ranges]]
+kind = "leaf_blob"
+name = "Leaf_00000036"
+module = "Generated.LeanHdd.SqliteS1024.Leaf_00000036"
+metadata_path = "Generated/LeanHdd/SqliteS1024/Leaf_00000036.toml"
+start_page = 1152
+end_page = 1180
+start_byte = 1179648
+end_byte = 1208128

@@ -1,0 +1,71 @@
+schema = "silmaril.lean-hdd"
+schema_version = 1
+kind = "store_tree"
+name = "SqliteS512"
+module = "Generated.LeanHdd.SqliteS512"
+source_path = "Generated/LeanHdd/SqliteS512.lean"
+level = 3
+height = 12
+start_page = 0
+end_page = 2360
+start_byte = 0
+end_byte = 1208128
+exact_byte_size = 1208128
+nonzero_page_count = 2351
+nonzero_byte_count = 968671
+blake3 = "bc000205e9e7e1cb4ad4ac6ed6b92eb8a905c00ce3b32039209268e8a215f6bd"
+registry_path = "Registry.jsonl"
+theorem_modules = []
+
+[[ranges]]
+kind = "branch"
+name = "Tile_02_00000000"
+module = "Generated.LeanHdd.SqliteS512.Tile_02_00000000"
+metadata_path = "Generated/LeanHdd/SqliteS512/Tile_02_00000000.toml"
+start_page = 0
+end_page = 1024
+start_byte = 0
+end_byte = 524288
+
+[[ranges]]
+kind = "branch"
+name = "Tile_02_00000001"
+module = "Generated.LeanHdd.SqliteS512.Tile_02_00000001"
+metadata_path = "Generated/LeanHdd/SqliteS512/Tile_02_00000001.toml"
+start_page = 1024
+end_page = 2048
+start_byte = 524288
+end_byte = 1048576
+
+[[ranges]]
+kind = "branch"
+name = "Tile_02_00000002"
+module = "Generated.LeanHdd.SqliteS512.Tile_02_00000002"
+metadata_path = "Generated/LeanHdd/SqliteS512/Tile_02_00000002.toml"
+start_page = 2048
+end_page = 2360
+start_byte = 1048576
+end_byte = 1208128
+
+[layout]
+mode = "hierarchical"
+page_size = 512
+page_log = 9
+leaf_bytes = 32768
+fanout = 4
+effective_fanout = 4
+
+[zero_tail]
+start_byte = 1208128
+end_byte = 1208320
+
+[source]
+identity = "sqlite-3.54.1-linux-amd64"
+
+[provenance]
+"artifact" = "libsqlite3.so"
+"candidate" = "tools/hdd-sqlite/pilot.elf.json"
+"producer" = "tools/hdd-sqlite/build.sh"
+"sha256" = "1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660"
+"sqlite_version" = "3.54.1"
+"target" = "linux/amd64"
