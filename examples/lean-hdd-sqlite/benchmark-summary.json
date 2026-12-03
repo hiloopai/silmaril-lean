@@ -510,7 +510,8 @@
   },
   "git": {
     "base": "codex/hdd-integration-base",
-    "packed_delta_estimate_bytes": 1387034
+    "measured_head": "bb80bec95253e03973513a4e92788fc49cb15fd2",
+    "packed_delta_estimate_bytes": 1388751
   },
   "input": {
     "bytes": 1208128,

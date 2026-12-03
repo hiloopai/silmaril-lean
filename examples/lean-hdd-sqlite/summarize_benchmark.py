@@ -112,6 +112,7 @@ def main() -> None:
         "stores": stores,
         "git": {
             "base": args.base,
+            "measured_head": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
             "packed_delta_estimate_bytes": pack_size(args.base),
         },
     }
