@@ -122,6 +122,52 @@ python3.13 -I scripts/sqlite-projection-tsv-oracle/check.py
 python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
 ```
 
+### Shared preflight for stock comma CSV
+
+`Csv.Projection.encodePreflightWith .csv` uses the same checked
+INTEGER/TEXT selection, ordered projection and typed cell codecs with
+the stock comma delimiter. Both stock choices use doubled double
+quotes, CRLF after every record, and the same `N` and `T` tags.
+`measureWith` shares one byte-counting traversal for both choices.
+The traversal uses each stock dialect's alphabet. A tab gives
+`unrepresentableWire` in comma CSV and is admitted inside stock TSV.
+NUL gives `unrepresentableWire` in both.
+
+The row cap precedes the projection. Projection and typed validation
+can already allocate projected lists, the typed table and decoded
+strings. The byte cap applies to the complete serialized output and is
+checked after counting those original values, before creating wire
+fields or serializing the output. Counting retains the stock error
+order. Source conversion errors precede wire checks, and a later
+typed print error takes precedence over an earlier lexical refusal.
+Wire errors precede the byte cap.
+
+`measureTableWith_eq` proves the same typed and lexical error payloads
+and exact byte count as the stock writer. `encodePreflightWith_eq_encodeWith`
+extends that equality to the checked projection. `encodePreflightWith_atSize`
+and `encodePreflightWith_byteLimit` give exact-cap admission and
+over-cap refusal with the measured extent. `encodePreflightWith_readback`
+recovers the ordered projection with the supplied descriptor. These
+laws apply to the stock comma and tab choices.
+[Definitions][tsv-defs] · [Readback and preflight laws][tsv-thm]
+
+Pinned CPython 3.13.5 and SQLite 3.46.1 run the ordered SQLite query and
+write and parse the stock CSV. Lean measures and emits the same
+150-byte carrier at its exact cap. The fixtures cover signed Int32
+endpoints, NULL, empty text, literal tags, duplicate rows, UTF-8, comma,
+doubled quotes and embedded CRLF. The independent NUL-bearing SQLite
+query supplies the refusal control. Native controls also cover a
+header-only CSV and error precedence after a later out-of-range value.
+[CSV oracle and fixture hashes](../../scripts/sqlite-projection-csv-oracle/check.py)
+
+```sh
+lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks sqlite-projection-parquet-regression
+.lake/build/bin/sqlite-projection-parquet-regression
+lake env leanchecker --fresh Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.Thms
+python3.13 -I scripts/sqlite-projection-csv-oracle/check.py
+python3.13 -I scripts/sqlite-projection-tsv-oracle/check.py
+```
+
 ## Independent replay
 
 The [oracle][oracle] uses [SQLite 3.46.1][sqlite], [CPython 3.13.5][cpython],
@@ -159,3 +205,5 @@ python3.13 -I tests/formats/sqlite-result-text/oracle.py
 [tsv-thm]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Thms.lean
 [projection-oracle]: ../../scripts/sqlite-projection-tsv-oracle/check.py
 [projection-parquet-oracle]: ../../tests/formats/sqlite-projection-parquet/oracle.py
+
+[tsv-defs]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Defs.lean

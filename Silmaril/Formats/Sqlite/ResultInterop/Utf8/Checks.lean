@@ -17,3 +17,9 @@ import Silmaril.Formats.Sqlite.ResultInterop.Thms
 #print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflight_eq_encode
 #print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflight_byteLimit
 #print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflight_readback
+#print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.measureTableWith_eq
+#print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.measureWith_of_encodeWith
+#print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflightWith_eq_encodeWith
+#print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflightWith_byteLimit
+#print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflightWith_atSize
+#print axioms Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.encodePreflightWith_readback
