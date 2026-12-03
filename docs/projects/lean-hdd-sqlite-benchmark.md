@@ -49,9 +49,9 @@ The raw checked-in store sizes are measured from every file below
 | **Total** | **12,639,745 B** | **2,052,435 B** | **14,692,180 B** | **309** | — | **3,823** |
 
 The Git packed delta estimate in the committed summary is produced with
-`git pack-objects --stdout --revs --delta-base-offset` over
-`codex/hdd-integration-base..HEAD`. It measures the pack stream for the PR diff,
-not the checkout size. The estimate is recorded in
+`git pack-objects --stdout --revs --delta-base-offset` over the base and measured
+head recorded in `benchmark-summary.json`. It measures the pack stream for the PR
+diff, not the checkout size. The estimate is recorded in
 [`benchmark-summary.json`](../../examples/lean-hdd-sqlite/benchmark-summary.json).
 
 ## Benchmark result

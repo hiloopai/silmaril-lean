@@ -96,6 +96,7 @@ def main() -> None:
             "peak_rss_kib_max": max(row["peak_rss_kib"] for row in phase_rows),
         }
 
+    measured_head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     result = {
         "schema": "silmaril.lean-hdd.sqlite-benchmark-summary.v1",
         "input": run["input"],
@@ -112,7 +113,7 @@ def main() -> None:
         "stores": stores,
         "git": {
             "base": args.base,
-            "measured_head": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+            "measured_head": measured_head,
             "packed_delta_estimate_bytes": pack_size(args.base),
         },
     }
