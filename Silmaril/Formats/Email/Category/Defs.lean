@@ -2,7 +2,7 @@ module
 
 public import Mathlib.CategoryTheory.Functor.Basic
 public import Mathlib.CategoryTheory.Category.Preorder
-public import Silmaril.Formats.Email.Profile.Thms
+public import Silmaril.Formats.Email.Profile.Defs
 
 @[expose] public section
 

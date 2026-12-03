@@ -1,8 +1,7 @@
 module
 
+public import Mathlib.Order.BoundedOrder.Basic
 public import Mathlib.Order.Lattice
-public import Mathlib.Data.Set.Lattice
-public import Silmaril.Formats.Email.Eml.Thms
 
 @[expose] public section
 
@@ -51,26 +50,4 @@ instance (p q : Retention) : Decidable (p ≤ q) :=
 
 end Retention
 
-/-- Semantic acceptance: meet and join are language intersection and union.
-They need not be realizable by a single executable parser or `Eml.Profile`. -/
-abbrev SyntaxLanguage := Set IMF.FieldValues.Octets
-
-namespace SyntaxLanguage
-
-open IMF
-
-/-- ASCII IMF wire recognition at a fixed originator edition. -/
-def imfModern (edition : Message.Edition) : SyntaxLanguage :=
-  {s | Message.Accepts Wire.grammar .modern edition s}
-
-def imfReceive (edition : Message.Edition) : SyntaxLanguage :=
-  {s | Message.Accepts Wire.grammar .receive edition s}
-
-/-- Whole EML recognition (including recursive MIME) at fixed settings. -/
-def eml (q : Eml.Profile) : SyntaxLanguage := {s | ∃ v, Eml.Reads q s v}
-
-def strict (q : Eml.Profile) : SyntaxLanguage := eml { q with transfer := .strict }
-def receive (q : Eml.Profile) : SyntaxLanguage := eml { q with transfer := .receive }
-
-end SyntaxLanguage
 end Silmaril.Formats.Email

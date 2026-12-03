@@ -1,6 +1,13 @@
 module
 
 import all Silmaril.Formats.Email
+import all Silmaril.Formats.Email.Profile.Defs
+import all Silmaril.Formats.Email.Profile.Syntax
+import all Silmaril.Formats.Email.Profile.Thms
+import all Silmaril.Formats.Email.Category.Defs
+import all Silmaril.Formats.Email.Category.Dasl
+import all Silmaril.Formats.Email.Category.Thms
+import all Silmaril.Formats.Email.Category.Examples
 import all Silmaril.Formats.Email.Eml.Defs
 import all Silmaril.Formats.Email.Eml.Plain
 import all Silmaril.Formats.Email.Eml.Display

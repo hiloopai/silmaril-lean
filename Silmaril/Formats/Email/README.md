@@ -135,6 +135,12 @@ Global Message-ID uniqueness, historical leap seconds,
 transport authorization, authentication, SMTP/IMAP/POP protocols and mailbox
 access control are outside the byte interpretation. [Display](Eml/Display.lean) · [Transfer](Mime/Transfer/Defs.lean) · [CAS roles](CAS/README.md)
 
+## Parser profiles and projections
+
+The public email import includes a retention lattice, a separate syntax
+acceptance order, and a typed parser category with DASL wire decoders and an EML
+adapter. See the [API and usage guide](Category/README.md).
+
 ## Reproduce from a clean checkout
 
 Use the repository's pinned `lean-toolchain` and `lake-manifest.json`. From

@@ -1,12 +1,30 @@
 module
 
 public import Silmaril.Formats.Email.Category.Dasl
+public import Silmaril.Formats.Email.Profile.Thms
 
 public section
 
 namespace Silmaril.Formats.Email
 
 open CategoryTheory
+
+namespace Parser
+
+universe u
+
+variable {p q r : Parser.{u}}
+
+@[simp] theorem id_transport (x : p.Input) : (𝟙 p).transport x = some x := rfl
+@[simp] theorem id_project (y : p.Output) : (𝟙 p).project y = y := rfl
+
+@[simp] theorem comp_transport (f : p ⟶ q) (g : q ⟶ r) (x : p.Input) :
+    (f ≫ g).transport x = (f.transport x).bind g.transport := rfl
+
+@[simp] theorem comp_project (f : p ⟶ q) (g : q ⟶ r) (y : p.Output) :
+    (f ≫ g).project y = g.project (f.project y) := rfl
+
+end Parser
 
 namespace Dasl
 
@@ -47,6 +65,11 @@ into the CAS-facing semantic message struct. This is not a recursive MIME parser
 
 theorem plainParser_sound {src : ByteArray} {m : Dasl.Mail} (h : plainParser.parse src = some m) :
     ∃ r, Reads {} src.data.toList (.plain r) ∧ project? r = some m := hook_sound h
+
+theorem plainParser_accepts_strict {src : ByteArray} {m : Dasl.Mail}
+    (h : plainParser.parse src = some m) : src.data.toList ∈ SyntaxLanguage.strict {} :=
+  let ⟨r, hr, _⟩ := plainParser_sound h
+  ⟨.plain r, hr⟩
 
 /-- Relate a stored pair to the EML parser through a checked raw resolver.
 Wire decoding itself does not guarantee semantic faithfulness. -/

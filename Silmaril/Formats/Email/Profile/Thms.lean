@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Email.Profile.Defs
+public import Silmaril.Formats.Email.Profile.Syntax
 
 public section
 
@@ -21,15 +22,4 @@ theorem le_iff (p q : Retention) : p ≤ q ↔
 
 end Retention
 
-namespace SyntaxLanguage
-
-open IMF
-
-theorem imfModern_lt_imfReceive (edition : Message.Edition) :
-    imfModern edition < imfReceive edition := Wire.message_language_strict edition
-
-theorem strict_le_receive (q : Eml.Profile) : strict q ≤ receive q :=
-  fun _ ⟨v, h⟩ => ⟨v, Eml.strict_reads_receive h⟩
-
-end SyntaxLanguage
 end Silmaril.Formats.Email
