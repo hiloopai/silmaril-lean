@@ -1,0 +1,61 @@
+{
+  "schema": "silmaril.hdd.sqlite.4k-route-summary.v1",
+  "input": {
+    "sha256": "1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660",
+    "bytes": 1208128,
+    "sector_bytes": 4096,
+    "leaf_bytes": 32768
+  },
+  "scope": {
+    "eligible_symbol_rows": 1873,
+    "distinct_ranges": 1595,
+    "alias_groups": 278,
+    "union_intervals": 1474,
+    "union_bytes": 592145,
+    "distinct_ranges_proved": 1576,
+    "distinct_bytes_proved": 574749,
+    "distinct_ranges_unproved": 19,
+    "unproved_scope": "cross-leaf ranges requiring a two-leaf append proof",
+    "proved_sector_crossing_ranges": 126,
+    "distinct_sector_crossing_ranges": 145,
+    "distinct_leaf_crossing_ranges": 19
+  },
+  "route": {
+    "kind": "checked local route certificates and sector slices",
+    "full_tree_decide_used": false,
+    "reader": "HddSqlite.S4096.Full.read",
+    "proof_command": "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake env lean -j1 -M4096 -DwarningAsError=true -DautoImplicit=false --root=/tmp/hdd-sqlite-proof RouteBatchLocal.lean",
+    "source": "generated route theorems, readRange_inFile, and local leaf reductions",
+    "status": "ok"
+  },
+  "proof_batch_measurement": {
+    "ranges": 1576,
+    "payload_bytes": 574749,
+    "elapsed_seconds": 73.25179707999996,
+    "cpu_user_seconds": 41.04,
+    "cpu_sys_seconds": 1233.67,
+    "aggregate_cpu_seconds": 1274.71,
+    "max_rss_kib": 4162948
+  },
+  "matched_import_only": {
+    "command": "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake env lean -j1 -M4096 -DwarningAsError=true -DautoImplicit=false --root=/tmp/hdd-sqlite-proof ImportOnly.lean",
+    "samples": 3,
+    "elapsed_seconds": [4.187985871000365, 3.198998264999773, 3.471890799999983],
+    "cpu_seconds": [12.61, 11.040000000000001, 12.64],
+    "max_rss_kib": [1114860, 1114864, 1116856]
+  },
+  "tactic": {
+    "status": "separately checked on a named wrapper fact",
+    "command": "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake build --wfail +Silmaril.Machine.HDD.Ergonomics.Tactic && ... TacticPilot.lean",
+    "result": "hdd_route using rootRoute passed",
+    "limitation": "generated route declarations are not tagged hdd_fact, so the batch used explicit theorem names"
+  },
+  "reproduction": [
+    "bash tools/hdd-sqlite/build.sh <fresh-output-dir>",
+    "python3 scripts/hdd-bench/sqlite-functions/eligibility.py <elf> --out /work/out/sqlite-function-eligibility.json",
+    "git worktree add --detach /tmp/hdd-sqlite-proof origin/codex/hdd-sqlite-integration",
+    "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake build --wfail HddSqlite",
+    "python3 /tmp/gen_routeproof_all_local.py",
+    "python3 /tmp/measure_route_local.py"
+  ]
+}

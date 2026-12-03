@@ -65,3 +65,26 @@ ELF stores or caches.
 The first bounded proof batch used the generated `HddSqlite.S{512,1024,4096}.Full.read` readers from the active fixture checkout. It proved five distinct eligible ranges at each of the three sector geometries, for 15 successful `decide +kernel` theorems and 7,761 independently proved payload bytes. The selected widths were 10, 65, 95, 2,405, and 12 bytes. The 2,405-byte range crosses a 4 KiB sector boundary, and the selected set includes 4 KiB and 32 KiB boundary-crossing cases.
 
 Three fresh-process repetitions used the pinned nightly toolchain with `-j1`, `-M2048`, `-DwarningAsError=true`, and `-DautoImplicit=false`. Aggregate child CPU was 35.24 seconds, mean elapsed time was 3.5096 seconds, maximum observed RSS was 1,118,240 KiB, and gross payload throughput was 0.0002202 MB per aggregate CPU second. This is a pilot shard covering 5 of 1,873 eligible symbol rows, not a full-function result. The raw measurement is retained at `/work/out/hdd-sqlite-function-pilot-measurement.json`.
+
+## C7 4 KiB route result
+
+The detached C7 run used the generated 4 KiB tree, checked route certificates,
+`readRange_inFile`, and local leaf reductions. It did not use a full-tree
+`decide`. Of 1,595 distinct ranges, 1,576 were proved, covering 574,749
+bytes. This includes 126 distinct ranges crossing a 4 KiB sector boundary.
+The remaining 19 distinct ranges cross a 32 KiB leaf boundary and need an
+explicit two-leaf append proof. The eligibility scope has 145 distinct
+sector-crossing ranges, 19 distinct leaf-crossing ranges, 278 alias groups,
+and 1,474 union intervals covering 592,145 bytes.
+
+The 1,576-range proof process took 73.2518 seconds elapsed, 1,274.71
+aggregate child CPU seconds, and 4,162,948 KiB maximum RSS. Matched import-only
+runs took 3.1990 to 4.1880 seconds and 11.04 to 12.64 child CPU seconds, with
+1,114,860 to 1,116,856 KiB RSS. These are fresh-process measurements from the
+pinned nightly toolchain. The machine-readable summary is
+[`route-summary.json`](../../scripts/hdd-bench/sqlite-functions/route-summary.json).
+
+The `hdd_route` tactic was separately compiled and passed on a named
+`@[hdd_fact]` wrapper around one generated route theorem. Generated route
+entries currently have no `hdd_fact` attribute, so the full batch records and
+uses explicit named route certificates.
