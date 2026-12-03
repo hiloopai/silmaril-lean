@@ -29,6 +29,14 @@ example : ofFinset {0, 2} ⊔ single 1 = ofFinset {0, 1, 2} := by
 example : (ofFinset {0, 2}).BoundedBy 3 := by
   intro x hx; simp at hx; omega
 
+/-! `Touches` means a shared address, not adjacency: `{0, 1, 2}` and `{3, 4}` meet end
+to end but share no address, so they are disjoint and do not touch. -/
+
+example : ¬ Touches (ofFinset {0, 1, 2}) (ofFinset {3, 4}) := by
+  rw [not_touches_iff_disjoint, disjoint_ofFinset]
+  decide
+example : Touches (ofFinset {0, 1, 2}) (ofFinset {2, 3}) := ⟨2, by simp, by simp⟩
+
 /-! Tilings: a scope splits a footprint into inside and outside parts. -/
 
 example : Tiles (fun b : Bool => bif b then ofFinset {0, 2} ⊓ single 2

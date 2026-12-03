@@ -26,6 +26,12 @@ example : ofInterval ⟨2, 4⟩ ⊓ ofInterval ⟨6, 20⟩ = ⊥ := by
 -- Adjacent intervals are disjoint and join; a hole between separated intervals stays.
 example : Disjoint (ofInterval ⟨0, 3⟩) (ofInterval ⟨3, 5⟩) :=
   disjoint_ofInterval_of_adjacent (Or.inl rfl)
+-- Adjacent is not touching: `[0, 3)` and `[3, 5)` share no address.
+example : (⟨0, 3⟩ : Interval).Adjacent ⟨3, 5⟩ := by decide
+example : ¬ Touches (ofInterval ⟨0, 3⟩) (ofInterval ⟨3, 5⟩) :=
+  not_touches_ofInterval_of_adjacent (Or.inl rfl)
+-- Overlapping intervals touch at their shared address.
+example : Touches (ofInterval ⟨0, 4⟩) (ofInterval ⟨3, 5⟩) := ⟨3, by decide, by decide⟩
 example : ofInterval ⟨0, 3⟩ ⊔ ofInterval ⟨3, 5⟩ = ofInterval ⟨0, 5⟩ :=
   ofInterval_sup_of_adjacent (by decide) (by decide) rfl
 example : (3 : Nat) ∉ ofInterval ⟨0, 3⟩ ⊔ ofInterval ⟨4, 5⟩ := by simp

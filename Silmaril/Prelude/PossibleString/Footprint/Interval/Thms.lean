@@ -66,6 +66,12 @@ theorem disjoint_ofInterval_of_adjacent (h : i.Adjacent j) : Disjoint (ofInterva
   rw [← ofFinset_toFinset_interval, ← ofFinset_toFinset_interval, disjoint_ofFinset]
   exact Interval.adjacent_disjoint h
 
+/-- Adjacent intervals meet end to end but share no point, so they do not touch:
+`Touches` is overlap, not adjacency. -/
+theorem not_touches_ofInterval_of_adjacent (h : i.Adjacent j) :
+    ¬ Touches (ofInterval i) (ofInterval j) :=
+  not_touches_iff_disjoint.2 (disjoint_ofInterval_of_adjacent h)
+
 theorem disjoint_ofInterval_of_separated (h : i.Separated j) :
     Disjoint (ofInterval i) (ofInterval j) := by
   rw [← ofFinset_toFinset_interval, ← ofFinset_toFinset_interval, disjoint_ofFinset]
