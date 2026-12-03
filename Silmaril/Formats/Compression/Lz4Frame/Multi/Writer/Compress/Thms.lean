@@ -23,6 +23,12 @@ theorem emit_readback {limits : Limits} {input : ByteArray} {wire : List UInt8}
     (written : emit limits input = .ok wire) : Readback limits input wire :=
   Proofs.Formats.Compression.Lz4Frame.Multi.Writer.Compress.emit_readback written
 
+/-- A carrier's measured frame has the same exact readback guarantee. -/
+theorem emitPrepared_readback {limits : Limits} {input : ByteArray} {plan : Prepared input}
+    {wire : List UInt8} (written : emitPrepared limits plan = .ok wire) :
+    Readback limits input wire :=
+  Proofs.Formats.Compression.Lz4Frame.Multi.Writer.Compress.emitPrepared_readback written
+
 theorem emit_wire {limits : Limits} {input : ByteArray} {wire : List UInt8}
     (written : emit limits input = .ok wire) :
     work input.size wire.length ≤ limits.workLimit ∧

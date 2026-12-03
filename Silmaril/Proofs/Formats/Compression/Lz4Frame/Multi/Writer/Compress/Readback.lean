@@ -63,6 +63,16 @@ theorem emit_readback {limits : Multi.Writer.Limits} {input : ByteArray} {wire :
     simp [checked, Except.map] at written
     exact written ▸ result.property
 
+theorem emitPrepared_readback {limits : Multi.Writer.Limits} {input : ByteArray}
+    {plan : Prepared input} {wire : List UInt8}
+    (written : emitPrepared limits plan = .ok wire) : Readback limits input wire := by
+  unfold emitPrepared at written
+  cases checked : Internal.emitPreparedChecked limits input plan with
+  | error => simp [checked, Except.map] at written
+  | ok result =>
+    simp [checked, Except.map] at written
+    exact written ▸ result.property
+
 theorem emit_wire {limits : Multi.Writer.Limits} {input : ByteArray} {wire : List UInt8}
     (written : emit limits input = .ok wire) :
     work input.size wire.length ≤ limits.workLimit ∧

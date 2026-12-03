@@ -72,6 +72,21 @@ def assemble (size : Nat) (chunks : List Chunk) (bytes : List UInt8) : Multi.Fra
 
 end Internal
 
+/-- Retain measured source cuts so a carrier can choose its representation
+and check aggregate quotas before allocating any encoded payloads. -/
+structure Prepared (input : ByteArray) where
+  source : List UInt8
+  chunks : List Internal.Chunk
+  source_exact : source = input.data.toList
+  cuts_exact : chunks = Internal.cuts (blockCount input.size) source
+
+def prepare (input : ByteArray) : Prepared input :=
+  let source := input.data.toList
+  ⟨source, Internal.cuts (blockCount input.size) source, rfl, rfl⟩
+
+def Prepared.encodedSize {input : ByteArray} (plan : Prepared input) : Nat :=
+  Internal.frameSize plan.chunks
+
 def Expands (block : Block) (source : List UInt8) : Prop :=
   if block.stored then block.payload = source else
     block.payload.length < source.length ∧
@@ -138,28 +153,38 @@ def certifyBlocks (header : Header) : (blocks : List Block) → (source : List U
       | .isFalse _ => throw .readbackMismatch
     else throw .readbackMismatch
 
-def emitChecked (limits : Limits) (input : ByteArray) :
+def emitPreparedChecked (limits : Limits) (input : ByteArray) (plan : Prepared input) :
     Except Error {wire : List UInt8 // Readback limits input wire} := do
   preflightSource limits input.size
-  let bytes := input.data.toList
   let count := blockCount input.size
-  let chunks := cuts count bytes
-  let encoded := frameSize chunks
+  let encoded := plan.encodedSize
   if encoded > limits.compressedLimit then throw .frameLimit
   if admitted : work input.size encoded ≤ limits.workLimit then
-    let frame := assemble input.size chunks bytes
-    let blocks ← certifyBlocks frame.header frame.blocks bytes
+    let frame := assemble input.size plan.chunks plan.source
+    let blocks ← certifyBlocks frame.header frame.blocks plan.source
     let wire := frame.bytes
     match checked : Multi.decodeCounted (readerBounds limits input.size encoded) wire with
     | .error cause => throw (.readback cause)
     | .ok actual =>
-      if exact : actual == (count, bytes) then
-        return ⟨wire, ⟨⟨encoded, admitted, (beq_iff_eq.mp exact) ▸ checked⟩,
-          ⟨frame, rfl, rfl, rfl, blocks.down⟩⟩⟩
+      if exact : actual == (count, plan.source) then
+        return ⟨wire, ⟨⟨encoded, admitted, by
+          rw [← plan.source_exact]
+          exact (beq_iff_eq.mp exact) ▸ checked⟩,
+          ⟨frame, rfl, rfl, congrArg checksum plan.source_exact, plan.source_exact ▸ blocks.down⟩⟩⟩
       else throw .readbackMismatch
   else throw .workLimit
 
+def emitChecked (limits : Limits) (input : ByteArray) :
+    Except Error {wire : List UInt8 // Readback limits input wire} := do
+  preflightSource limits input.size
+  emitPreparedChecked limits input (prepare input)
+
 end Internal
+
+/-- Emit an admitted prepared frame using the same checks as the array entry point. -/
+def emitPrepared (limits : Limits) {input : ByteArray} (plan : Prepared input) :
+    Except Error (List UInt8) :=
+  (Internal.emitPreparedChecked limits input plan).map Subtype.val
 
 /-- Use a distance-one run only when it shrinks the block, otherwise store it. -/
 def emit (limits : Limits) (input : ByteArray) : Except Error (List UInt8) :=

@@ -9,6 +9,7 @@ open Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Compress
 #print axioms choose_size
 #print axioms assemble_size
 #print axioms emit_readback
+#print axioms emitPrepared_readback
 #print axioms emit_wire
 #print axioms BlockWire.output
 #print axioms BlocksWire.reconstruct
