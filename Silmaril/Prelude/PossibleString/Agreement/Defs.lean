@@ -47,6 +47,39 @@ def TotalOn (region : Set Nat) (point : Point α) : Prop :=
 /-- A half-open address range. -/
 def Range (start stop : Nat) : Set Nat := Set.Ico start stop
 
+/-- The addresses actually defined by a point inside a region. -/
+def ActualSupportOn (region : Set Nat) (point : Point α) : Set Nat :=
+  region ∩ support point
+
+/-- Equality of actual supports inside a region. -/
+def SameActualSupportOn (region : Set Nat) (left right : Point α) : Prop :=
+  ActualSupportOn region left = ActualSupportOn region right
+
+/-- A point has exact support when every address in the declared region is defined. -/
+def ExactSupportOn (region : Set Nat) (point : Point α) : Prop :=
+  ActualSupportOn region point = region
+
+/-- Inclusion of actual supports inside a region. -/
+def ActualSupportSubOn (region : Set Nat) (left right : Point α) : Prop :=
+  ActualSupportOn region left ⊆ ActualSupportOn region right
+
+/-- Equality of two declared regions. This is independent of their actual supports. -/
+def SameDeclaredFootprint (left right : Set Nat) : Prop := left = right
+
+/-- Optional values preserve a point's defined alternatives and expose absence as `none`. -/
+noncomputable def optionPoint (point : Point α) : Point (Option α) := by
+  classical
+  exact fun i => if h : (point i).Nonempty then some '' point i else {none}
+
+abbrev ByteAgreeOn (region : Set Nat) (left right : BytePoint) : Prop :=
+  AgreeOn region left right
+
+abbrev ByteSubOn (region : Set Nat) (left right : BytePoint) : Prop :=
+  SubOn region left right
+
+def AgreeOnRange (start stop : Nat) (left right : Point α) : Prop :=
+  AgreeOn (Range start stop) left right
+
 /-- Restriction of a point to a region, with absent addresses made empty. -/
 noncomputable def restrict (region : Set Nat) (point : Point α) : Point α := by
   classical

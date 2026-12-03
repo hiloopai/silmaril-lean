@@ -100,6 +100,84 @@ theorem agreeOn_iff_subOn_of_deterministic {region : Set Nat} {left right : Poin
 theorem agreeOn_singleton_iff {left right : Point α} {i : Nat} :
     AgreeOn ({i} : Set Nat) left right ↔ left i = right i := Proofs.agreeOn_singleton_iff
 
+theorem agreeOn_iff_mutual_subOn {region : Set Nat} {left right : Point α} :
+    AgreeOn region left right ↔ SubOn region left right ∧ SubOn region right left :=
+  Proofs.agreeOn_iff_mutual_subOn
+
+theorem sameDefinedOn_iff_sameActualSupport {region : Set Nat} {left right : Point α} :
+    SameDefinedOn region left right ↔ SameActualSupportOn region left right :=
+  Proofs.sameDefinedOn_iff_sameActualSupport
+
+theorem refinesOnSameSupport_iff_subOn_sameActualSupport {region : Set Nat}
+    {left right : Point α} :
+    RefinesOnSameSupport region left right ↔
+      SubOn region left right ∧ SameActualSupportOn region left right :=
+  Proofs.refinesOnSameSupport_iff_subOn_sameActualSupport
+
+theorem agreeOn_iff_sameDefinedOn_onDefinedLeft {region : Set Nat} {left right : Point α} :
+    AgreeOn region left right ↔
+      SameDefinedOn region left right ∧ OnDefinedLeft region left right :=
+  Proofs.agreeOn_iff_sameDefinedOn_onDefinedLeft
+
+theorem onDefinedLeft_iff_overlapAgreesOn_actualSupportSubOn
+    {region : Set Nat} {left right : Point α} :
+    OnDefinedLeft region left right ↔
+      OverlapAgreesOn region left right ∧ ActualSupportSubOn region left right :=
+  Proofs.onDefinedLeft_iff_overlapAgreesOn_actualSupportSubOn
+
+theorem agreeOn_iff_sameDefinedOn_overlapAgreesOn {region : Set Nat}
+    {left right : Point α} :
+    AgreeOn region left right ↔
+      SameDefinedOn region left right ∧ OverlapAgreesOn region left right :=
+  Proofs.agreeOn_iff_sameDefinedOn_overlapAgreesOn
+
+theorem agreeOn_iff_sameDefinedOn_mutual_subOn {region : Set Nat}
+    {left right : Point α} :
+    AgreeOn region left right ↔
+      SameDefinedOn region left right ∧ SubOn region left right ∧ SubOn region right left :=
+  Proofs.agreeOn_iff_sameDefinedOn_mutual_subOn
+
+theorem onDefinedLeft_iff_subOn_of_deterministic {region : Set Nat}
+    {left right : Point α} (dr : Deterministic right) :
+    OnDefinedLeft region left right ↔ SubOn region left right :=
+  Proofs.onDefinedLeft_iff_subOn_of_deterministic dr
+
+theorem overlapAgreesOn_iff_subOn_of_actualSupportSubOn_of_deterministic
+    {region : Set Nat} {left right : Point α} (dr : Deterministic right)
+    (hs : ActualSupportSubOn region left right) :
+    OverlapAgreesOn region left right ↔ SubOn region left right :=
+  Proofs.overlapAgreesOn_iff_subOn_of_actualSupportSubOn_of_deterministic dr hs
+
+theorem refinesOnSameSupport_iff_agreeOn_of_deterministic
+    {region : Set Nat} {left right : Point α}
+    (dl : Deterministic left) (dr : Deterministic right) :
+    RefinesOnSameSupport region left right ↔ AgreeOn region left right :=
+  Proofs.refinesOnSameSupport_iff_agreeOn_of_deterministic dl dr
+
+theorem subOn_union {a b : Set Nat} {left right : Point α} :
+    SubOn (a ∪ b) left right ↔ SubOn a left right ∧ SubOn b left right :=
+  Proofs.subOn_union
+
+theorem sameDefinedOn_union {a b : Set Nat} {left right : Point α} :
+    SameDefinedOn (a ∪ b) left right ↔ SameDefinedOn a left right ∧ SameDefinedOn b left right :=
+  Proofs.sameDefinedOn_union
+
+theorem optionPoint_some_mem_iff {point : Point α} {i : Nat} {x : α} :
+    some x ∈ optionPoint point i ↔ x ∈ point i := Proofs.optionPoint_some_mem_iff
+
+theorem optionPoint_none_mem_iff {point : Point α} {i : Nat} :
+    none ∈ optionPoint point i ↔ ¬(point i).Nonempty := Proofs.optionPoint_none_mem_iff
+
+theorem byteAgreeOn_iff_mutual_subOn {region : Set Nat} {left right : BytePoint} :
+    ByteAgreeOn region left right ↔ ByteSubOn region left right ∧ ByteSubOn region right left :=
+  agreeOn_iff_mutual_subOn
+
+theorem agreeOnRange_split (left right : Point α) (start middle stop : Nat)
+    (h₁ : start ≤ middle) (h₂ : middle ≤ stop) :
+    AgreeOnRange start stop left right ↔
+      AgreeOnRange start middle left right ∧ AgreeOnRange middle stop left right :=
+  agreeOn_range_split left right start middle stop h₁ h₂
+
 theorem product_eq_without_agreement :
     ∃ (p r : Point Bool) (q : Point Unit),
       product p q = product r q ∧ ¬ AgreeOn ({0} : Set Nat) p r :=
