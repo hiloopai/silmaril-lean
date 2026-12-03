@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Prelude.Bytes.Defs
-public import Silmaril.Prelude.PossibleString.Basic
 public import Init.Data.List.Basic
 public import Mathlib.Data.Set.Basic
 
@@ -35,11 +34,6 @@ def localOffset (s : Segment) (position : Nat) : Nat := position - s.start
 def read? (s : Segment) (position : Nat) : Option UInt8 :=
   if _h : s.contains position then s.bytes.get? (s.localOffset position) else none
 
-def point (s : Segment) : PossibleString.Point UInt8 :=
-  fun position => match s.read? position with
-    | some value => {value}
-    | none => ∅
-
 end Segment
 
 def Ordered : List Segment → Prop
@@ -49,20 +43,28 @@ def Ordered : List Segment → Prop
 inductive Shape where
   | empty
   | leaf (segment : Segment)
-  | node (left right : Shape)
+  | node (left right : Shape) (split : Nat)
 
 namespace Shape
 
 def segments : Shape → List Segment
   | .empty => []
   | .leaf segment => [segment]
-  | .node left right => left.segments ++ right.segments
+  | .node left right _ => left.segments ++ right.segments
+
+def Valid : Shape → Prop
+  | .empty => True
+  | .leaf _ => True
+  | .node left right split =>
+      left.Valid ∧ right.Valid ∧
+        (∀ segment ∈ left.segments, segment.stop ≤ split) ∧
+        (∀ segment ∈ right.segments, split ≤ segment.start)
 
 end Shape
 
 structure Tree where
   shape : Shape
-  ordered : Ordered shape.segments
+  valid : shape.Valid
 
 namespace Tree
 
@@ -70,13 +72,26 @@ def segments (tree : Tree) : List Segment := tree.shape.segments
 
 def empty : Tree := ⟨.empty, trivial⟩
 
-def singleton (segment : Segment) : Tree := ⟨.leaf segment, by simp [Shape.segments, Ordered]⟩
+def singleton (segment : Segment) : Tree := ⟨.leaf segment, trivial⟩
 
-/-! Checked construction is the entry point for callers that have a candidate ordered shape. -/
-def checked (shape : Shape) (h : Ordered shape.segments) : Tree := ⟨shape, h⟩
+/-! Checked construction stores the split and both subtree routing bounds. -/
+def checkedNode (left right : Tree) (split : Nat)
+    (leftBound : ∀ segment ∈ left.segments, segment.stop ≤ split)
+    (rightBound : ∀ segment ∈ right.segments, split ≤ segment.start) : Tree :=
+  ⟨.node left.shape right.shape split,
+    ⟨left.valid, right.valid, leftBound, rightBound⟩⟩
 
-def node (left right : Tree) (h : Ordered (left.segments ++ right.segments)) : Tree :=
-  ⟨.node left.shape right.shape, by simpa [segments, Shape.segments] using h⟩
+def node (left right : Tree) (split : Nat)
+    (leftBound : ∀ segment ∈ left.segments, segment.stop ≤ split)
+    (rightBound : ∀ segment ∈ right.segments, split ≤ segment.start) : Tree :=
+  checkedNode left right split leftBound rightBound
+
+def join? (left right : Tree) (split : Nat) : Option Tree :=
+  if hleft : ∀ segment ∈ left.segments, segment.stop ≤ split then
+    if hright : ∀ segment ∈ right.segments, split ≤ segment.start then
+      some (checkedNode left right split hleft hright)
+    else none
+  else none
 
 def footprint (tree : Tree) : Set Nat :=
   {position | ∃ segment ∈ tree.segments, segment.contains position}
@@ -92,10 +107,11 @@ def lookupShape : Shape → Nat → Option (Segment × Nat)
   | .empty, _ => none
   | .leaf segment, position =>
     if segment.contains position then some (segment, segment.localOffset position) else none
-  | .node left right, position =>
-    match lookupShape left position with
-    | some result => some result
-    | none => lookupShape right position
+  | .node left right split, position =>
+    if position < split then lookupShape left position else lookupShape right position
+
+def lookup (tree : Tree) (position : Nat) : Option (Segment × Nat) :=
+  lookupShape tree.shape position
 
 def lookupList : List Segment → Nat → Option (Segment × Nat)
   | [], _ => none
@@ -103,16 +119,10 @@ def lookupList : List Segment → Nat → Option (Segment × Nat)
     if segment.contains position then some (segment, segment.localOffset position)
     else lookupList rest position
 
-def lookup (tree : Tree) (position : Nat) : Option (Segment × Nat) :=
-  lookupShape tree.shape position
-
 def read? (tree : Tree) (position : Nat) : Option UInt8 :=
   match tree.lookup position with
   | none => none
   | some (segment, offset) => segment.bytes.get? offset
-
-def point (tree : Tree) : PossibleString.Point UInt8 :=
-  fun position => {value | ∃ segment ∈ tree.segments, value ∈ segment.point position}
 
 def flatten (tree : Tree) : List (Nat × KBytes) :=
   tree.segments.map (fun segment => (segment.start, segment.bytes))
