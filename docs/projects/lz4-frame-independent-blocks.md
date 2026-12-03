@@ -71,3 +71,53 @@ lake env leanchecker --fresh Silmaril.Formats.Compression.Lz4Frame.Multi.Thms
 python3 -I scripts/lz4-frame-multi-oracle/check.py
 python3 -I scripts/lz4-raw-oracle/check.py
 ```
+
+## Standalone stored-block writer
+
+`Multi.Writer.emit` takes an immutable `ByteArray` and emits one V1 frame
+with independent 64 KiB blocks. Each full block consumes 65,536 source
+bytes and the last block consumes any remainder. The writer emits
+stored size words, including for compressible input. Its fixed header
+advertises the unsigned 64-bit content size and both optional checksums.
+The required header checksum covers the descriptor. The per-block
+XXH32 covers the block payload and the content XXH32 covers the original
+source. Empty input emits a 23-byte frame with content size zero, no data
+blocks, and a content checksum after EndMark.
+
+For source size `n` and block count `k = ceil(n / 65536)`, the exact
+encoded size is `23 + n + 8*k`. The preflight checks the content-size
+field width and the inclusive decoded, block-count, encoded and work
+caps using the array's size before copying any bytes. The defaults are
+8 MiB decoded, 128 blocks, 9 MiB encoded and 288 Mi work units. The work
+charge is `16 * (encoded + decoded + blocks)`, a conservative allowance
+for the linear byte and block passes in partitioning, assembly,
+checksums and the checked readback. The source array is already
+materialized. Admitted writes allocate byte lists for the frame and
+run the independent reader once with the same caps.
+
+`preflight_refusal` preserves the preflight error. `emit_readback`
+relates successful emission to the public reader's exact block count
+and original bytes, and `emit_wire` gives the reader's exact consumption
+and budget witness. `emit_layout` describes the original header,
+adjacent size words, payload extents and checksums, exact source
+concatenation, EndMark, and trailer. `StoredBlocks.block_at` identifies
+the exact encoded and source intervals by block ordinal. Compressed
+data blocks, linked encoding and IPC binding are outside this writer profile.
+[Writer](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Defs.lean) ·
+[Public laws](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Thms.lean)
+
+The native controls use two full blocks and a short tail, a corrupted
+stored payload, zero-block empty input and exact and one-under caps.
+The pinned liblz4 v1.10.0 oracle decodes actual Lean output and checks
+the flags, content size, every stored word and payload, exact EndMark
+and trailer extent, and the original bytes. It pins the emitted hashes
+for an empty frame, one exact-size block and two full blocks with a
+short third block.
+[Writer oracle](../../scripts/lz4-frame-multi-oracle/check_writer.py)
+
+```sh
+roots='parquet-flat-scan-regression +Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Axioms'
+make check CHECK_TARGETS="$roots"
+lake env leanchecker --fresh Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Thms
+python3 -I scripts/lz4-frame-multi-oracle/check_writer.py
+```

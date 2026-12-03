@@ -4,6 +4,7 @@ import Silmaril.Formats.Parquet.FlatScan.Scalar.Defs
 import Silmaril.Formats.Parquet.FlatColumn.Window.Selective.Tests
 import Silmaril.Formats.Compression.Lz4Raw.History.Tests
 import Silmaril.Formats.Compression.Lz4Frame.Linked.Tests
+import Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Tests
 import Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Tests
 import Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Groups.Tests
 import Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation.Defs
@@ -236,6 +237,7 @@ public def main : IO Unit := do
   Silmaril.Formats.Parquet.FlatColumn.Window.Selective.Tests.run
   Silmaril.Formats.Compression.Lz4Raw.History.Tests.run
   Silmaril.Formats.Compression.Lz4Frame.Linked.Tests.run
+  Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Tests.run
   Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Tests.run
   Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Groups.Tests.run
   IO.println "Parquet flat scan: 24 PyArrow page windows, scalar-adapter rows, and rejection checks passed"
