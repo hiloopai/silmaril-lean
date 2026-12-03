@@ -65,10 +65,10 @@ The bounded real-input sweep covered all three sector widths and spans from 32
 KiB through 256 KiB with fanout four and serial jobs. Occupancy was identical
 for a given sector width across spans. For 4 KiB sectors, the generated module
 count fell from 51 at 32 KiB to 27, 14 and 8 at 64, 128 and 256 KiB. Lean
-source bytes were 2,752,959, 2,778,323, 2,814,561 and 2,858,623. Generator
-wall time ranged from 0.09 s to 0.15 s and peak RSS from 23,560 KiB to 24,616
+source bytes were 2,758,158, 2,783,522, 2,819,760 and 2,863,822. Generator
+wall time ranged from 0.09 s to 0.16 s and peak RSS from 23,576 KiB to 23,688
 KiB. The 512-byte and 1 KiB cases had the same module counts by span, with
 larger source inventories caused by wider numeral rendering at smaller sector
 widths. The complete JSONL and generated stores are in
-`/work/out/hdd-leaf-span-sweep/raw-full.jsonl` and
-`/work/out/hdd-leaf-span-sweep/real-full` for this run.
+`/work/out/hdd-leaf-span-sweep/raw-pinned.jsonl` and
+`/work/out/hdd-leaf-span-sweep/real-pinned` for this run.
