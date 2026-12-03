@@ -55,6 +55,8 @@ end Path
 
 namespace Root
 
+variable {pageLog : Nat}
+
 def lookupEntries? : List (Entry pageLog) → Path → Option (File pageLog)
   | [], _ => none
   | entry :: rest, path => if entry.path == path then some entry.file else lookupEntries? rest path
@@ -62,9 +64,9 @@ def lookupEntries? : List (Entry pageLog) → Path → Option (File pageLog)
 def lookup? (root : Root pageLog) (path : Path) : Option (File pageLog) :=
   lookupEntries? root.entries path
 
-def subtree (root : Root pageLog) (prefix : Path) : List (Path × File pageLog) :=
+def subtree (root : Root pageLog) (pre : Path) : List (Path × File pageLog) :=
   root.entries.filterMap fun entry =>
-    (Path.dropPrefix prefix entry.path).map fun suffix => (suffix, entry.file)
+    (Path.dropPrefix pre entry.path).map fun suffix => (suffix, entry.file)
 
 def fileSlice? (root : Root pageLog) (path : Path) (off count : Nat) : Option KBytes :=
   (root.lookup? path).map fun file => file.readRange off count

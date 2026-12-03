@@ -17,15 +17,17 @@ theorem dropPrefix_self (path : Path) : Path.dropPrefix path path = some [] := b
   | nil => rfl
   | cons head tail ih => simp [dropPrefix, ih]
 
-theorem dropPrefix_append (prefix suffix : Path) :
-    Path.dropPrefix prefix (prefix ++ suffix) = some suffix := by
-  induction prefix with
+theorem dropPrefix_append (pre suffix : Path) :
+    Path.dropPrefix pre (pre ++ suffix) = some suffix := by
+  induction pre with
   | nil => rfl
   | cons head tail ih => simp [dropPrefix, ih]
 
 end Path
 
 namespace Root
+
+variable {pageLog : Nat}
 
 theorem lookupEntries?_cons_hit (entry : Entry pageLog) (rest : List (Entry pageLog)) :
     lookupEntries? (entry :: rest) entry.path = some entry.file := by
