@@ -83,7 +83,7 @@ kernel checks, and no `native_decide` or `sorry` is used.
 
 ## Generated modules
 
-[`tools/blake3-layout/blake3_layout.py`](../../tools/blake3-layout/blake3_layout.py) reads a file
+[`scripts/blake3-layout/blake3_layout.py`](../../scripts/blake3-layout/blake3_layout.py) reads a file
 and writes `Generated.Blake3Layout.<Name>` with the HDD generator's grouping and names (it
 imports `tools/lean-hdd/geometry.py`). A leaf module defines `page_<i> : Nat` literals and
 `sector_<i> : PackedLog h` exactly as the HDD leaves do, its left-balanced `tree`, and
@@ -122,7 +122,7 @@ and certifies tree chaining values of its own.
 ## Results
 
 Measured on 2026-12-03; raw JSON Lines in
-[`benchmarks/blake3-layout/`](../../benchmarks/blake3-layout/), method in its README.
+[`scripts/blake3-layout/bench/`](../../scripts/blake3-layout/bench/), method in its README.
 
 All times are seconds of wall clock for the SQLite fixture (1,208,128 bytes), median of three
 cold trials (ranges in the raw results), on one 24-vCPU gVisor host with 20 concurrent `lean -j1`
@@ -187,7 +187,7 @@ existing loader.
 `lean` processes; the 1.2–1.4 s import cost of `Silmaril.Crypto.Word`'s public
 `import Mathlib.Tactic`, shared by every BLAKE3 path including the baseline; and noise of up to
 about 35 % between trials at 20 processes (all three trials are in the raw results). Details are
-in the [benchmark README](../../benchmarks/blake3-layout/README.md).
+in the [benchmark README](../../scripts/blake3-layout/bench/README.md).
 
 **Follow-ups.** Removing the Mathlib import from the BLAKE3 headers' public closure would cut the
 per-module cost most. The bridge checks all pages in one module and could be split per leaf.
@@ -199,10 +199,10 @@ Generation could use a native BLAKE3 for its (untrusted) reference values.
 out=build/sqlite-hdd/pilot
 bash tools/hdd-sqlite/build.sh "$out"
 lake build Silmaril.Crypto.Blake3.Layout.Thms Silmaril.Machine.HDD.Pages.Thms
-python3 -I tools/blake3-layout/blake3_layout.py "$out/libsqlite3.so" build/b3/sqlite4k \
+python3 -I scripts/blake3-layout/blake3_layout.py "$out/libsqlite3.so" build/b3/sqlite4k \
   --name SqliteP4096 --page-size 4096          # fastest: 128 KiB leaves, fanout 16
 # The HDD fixture's grouping: add --leaf-bytes 32768 --fanout 4 --layout hierarchical
-lake env python3 -I tools/blake3-layout/build_store.py build/b3/sqlite4k build/b3/sqlite4k-olean --jobs 20
-bash benchmarks/blake3-layout/run.sh "$out/libsqlite3.so" build/b3/bench 3
-lake env python3 tests/tools/blake3-layout/test_blake3_layout.py --kernel
+lake env python3 -I scripts/blake3-layout/build_store.py build/b3/sqlite4k build/b3/sqlite4k-olean --jobs 20
+bash scripts/blake3-layout/bench/run.sh "$out/libsqlite3.so" build/b3/bench 3
+lake env python3 scripts/blake3-layout/regression.py --kernel
 ```

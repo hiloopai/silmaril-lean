@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test for `tools/blake3-layout`: generate stores for edge-case sizes in every page
+"""Regression test for `scripts/blake3-layout`: generate stores for edge-case sizes in every page
 layout and proof mode, and (with `--kernel`, under `lake env`) compile them with Lean.
 
 Without `--kernel` only generation and the reference digests are checked. With `--kernel` every
@@ -16,8 +16,8 @@ import subprocess
 import sys
 import tempfile
 
-REPO = Path(__file__).resolve().parents[3]
-TOOL = REPO / "tools/blake3-layout"
+REPO = Path(__file__).resolve().parents[2]
+TOOL = REPO / "scripts/blake3-layout"
 sys.path.insert(0, str(TOOL))
 sys.path.insert(0, str(REPO / "tools/lean-hdd"))
 

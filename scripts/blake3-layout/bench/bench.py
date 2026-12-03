@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Time-to-proof benchmark: `file => BLAKE3 digest` for 4 KiB, 1 KiB and 512-byte page layouts.
 
-For each configuration the script generates a store with `tools/blake3-layout/blake3_layout.py`
+For each configuration the script generates a store with `scripts/blake3-layout/blake3_layout.py`
 (timed), then compiles every generated module cold into a fresh output directory with
 `build_store.py` (shared library modules prebuilt, not timed), `--jobs` processes of `lean -j1`.
 It records total wall time, the leaf / branch / root phases of the schedule, the sum of module
@@ -12,7 +12,7 @@ existing checked-file loader `blake3_pages_def` on the same file in one module.
 Run under `lake env` from the repository root after building
 `Silmaril.Crypto.Blake3.Layout.Thms` and `Silmaril.Crypto.Blake3.Page.Include.Elab`:
 
-    lake env python3 -I benchmarks/blake3-layout/bench.py --input build/sqlite-hdd/pilot/libsqlite3.so \\
+    lake env python3 -I scripts/blake3-layout/bench/bench.py --input build/sqlite-hdd/pilot/libsqlite3.so \\
       --out build/blake3-layout-bench --trials 3 --jobs 20 --root-only --baseline > results.jsonl
 """
 
@@ -29,8 +29,8 @@ import sys
 import tempfile
 import time
 
-REPO = Path(__file__).resolve().parents[2]
-TOOL = REPO / "tools/blake3-layout"
+REPO = Path(__file__).resolve().parents[3]
+TOOL = REPO / "scripts/blake3-layout"
 sys.path.insert(0, str(TOOL))
 from reference import Tree  # noqa: E402
 

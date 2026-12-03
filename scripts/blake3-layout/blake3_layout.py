@@ -38,7 +38,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "lean-hdd"))
+sys.path.insert(0, str(HERE.parents[1] / "tools/lean-hdd"))
 
 from geometry import Layout, Tile  # noqa: E402  (the HDD generator's grouping)
 from reference import CHUNK, Tree, left_leaves  # noqa: E402

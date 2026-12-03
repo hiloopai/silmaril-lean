@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Reproduce the recorded BLAKE3 page-layout benchmark. Usage:
-#   bash benchmarks/blake3-layout/run.sh ELF OUT_DIR [TRIALS]
+#   bash scripts/blake3-layout/bench/run.sh ELF OUT_DIR [TRIALS]
 # ELF is the pinned SQLite producer output (tools/hdd-sqlite/build.sh). Shared library modules are
 # built first and not timed. Results are JSON Lines in OUT_DIR/*.jsonl; summarize them with
-#   python3 -I benchmarks/blake3-layout/summarize.py OUT_DIR/*.jsonl
+#   python3 -I scripts/blake3-layout/bench/summarize.py OUT_DIR/*.jsonl
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
@@ -16,7 +16,7 @@ trials=${3:-3}
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 cd "$repo"
 mkdir -p "$out"
-bench=(lake env python3 -I benchmarks/blake3-layout/bench.py)
+bench=(lake env python3 -I scripts/blake3-layout/bench/bench.py)
 
 # Shared prerequisites (not timed).
 lake build Silmaril.Crypto.Blake3.Layout.Thms Silmaril.Machine.HDD.Pages.Thms \
