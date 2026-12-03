@@ -71,6 +71,46 @@ theorem ofWindow_pointWindow (p : Point α) (start length : Nat) :
     ofWindow (pointWindow p start length) = ofSupport p ⊓ ofInterval ⟨start, start + length⟩ :=
   ofWindow_pointWindow' p start length
 
+/-! ## Actual support of reads after scope operations
+
+The read range clips the support laws of `Footprint.Point`: holes of the source inside
+an overwritten scope are holes of the read, while a patch shows the target there. -/
+
+theorem ofWindow_pointWindow_restrict (s : Footprint) (p : Point α) (start length : Nat) :
+    ofWindow (pointWindow (restrict s.cells p) start length) =
+      s ⊓ ofSupport p ⊓ ofInterval ⟨start, start + length⟩ := by
+  rw [ofWindow_pointWindow, ofSupport_restrict]
+
+theorem ofWindow_pointWindow_erase (s : Footprint) (p : Point α) (start length : Nat) :
+    ofWindow (pointWindow (s.erase p) start length) =
+      ofSupport p \ s ⊓ ofInterval ⟨start, start + length⟩ := by
+  rw [ofWindow_pointWindow, ofSupport_erase]
+
+theorem ofWindow_pointWindow_overwrite (s : Footprint) (q p : Point α) (start length : Nat) :
+    ofWindow (pointWindow (s.overwrite q p) start length) =
+      (s ⊓ ofSupport q ⊔ ofSupport p \ s) ⊓ ofInterval ⟨start, start + length⟩ := by
+  rw [ofWindow_pointWindow, ofSupport_overwrite]
+
+theorem ofWindow_pointWindow_patch (q p : Point α) (start length : Nat) :
+    ofWindow (pointWindow (patch q p) start length) =
+      (ofSupport q ⊔ ofSupport p) ⊓ ofInterval ⟨start, start + length⟩ := by
+  rw [ofWindow_pointWindow, ofSupport_patch]
+
+/-- An address of the read range where the overwrite's source has a hole is not in the
+support of the read. -/
+theorem not_mem_ofWindow_pointWindow_overwrite_hole {start length : Nat} (h : i ∈ s)
+    (hq : q i = ∅) (p : Point α) : i ∉ ofWindow (pointWindow (s.overwrite q p) start length) := by
+  rw [ofWindow_pointWindow, mem_inf, mem_ofSupport, overwrite_apply_hole h hq p]
+  exact fun hi => Set.not_nonempty_empty hi.1
+
+/-- An address of the read range where the patch has a hole is in the support of the read
+exactly when the target has a value there. -/
+theorem mem_ofWindow_pointWindow_patch_hole {start length : Nat} (hq : q i = ∅) (p : Point α) :
+    i ∈ ofWindow (pointWindow (patch q p) start length) ↔
+      i ∈ ofWindow (pointWindow p start length) := by
+  rw [ofWindow_pointWindow, ofWindow_pointWindow, mem_inf, mem_inf, mem_ofSupport, mem_ofSupport,
+    patch_apply_hole hq]
+
 /-! ## Clipping -/
 
 @[simp] theorem declared_clipWindow (s : Footprint) (w : Window α) :
