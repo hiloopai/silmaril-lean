@@ -34,6 +34,18 @@ example : support (ofList sample).toPoint = {0, 1, 2, 3} := by
   simp [support_toPoint, sample, Option.isSome_iff_ne_none]
   omega
 
+/-- A generic observation can have an interior hole: offset `1` is absent while offset
+`2` is present. No dense adapter, here a list, observes it. -/
+private def holed : ByteObservation := fun i =>
+  if i = 1 then none else if i = 2 then some 0 else none
+
+example : ∀ xs : List UInt8, ofList xs ≠ holed := by
+  intro xs e
+  have h1 : ofList xs 1 = none := congrFun e 1
+  have h2 : ofList xs 2 = some 0 := congrFun e 2
+  rw [ofList_eq_none_iff] at h1
+  simp [List.getElem?_eq_none (by omega : xs.length ≤ 2)] at h2
+
 /-! ## Endianness -/
 
 /-- The packed little-endian word of `A3 9C 20 E7` is `0xE7209CA3`. -/

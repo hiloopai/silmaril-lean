@@ -66,6 +66,15 @@ theorem ofByteAligned_eq_ofList (bytes : ByteAligned) :
   by_cases hi : i < bytes.byteLength <;>
     simp [ofByteAligned, ofByteStream, ofList, ByteAligned.toBytes, hi]
 
+theorem ofFixedBits_eq_none_iff {width : Nat} (bytes : FixedBits (8 * width)) (i : Nat) :
+    ofFixedBits bytes i = none ↔ width ≤ i := by
+  have hlen : bytes.toByteAligned.byteLength = width := by
+    change bytes.val.bitLength / 8 = width
+    rw [bytes.property]
+    omega
+  by_cases hi : i < width <;> simp [ofFixedBits, ofByteAligned, ofByteStream, hlen, hi]
+  omega
+
 theorem ofPage_eq_ofByteStream {h : Nat} (page : PageContent h) :
     ofPage page = ofByteStream page.toByteStream (2 ^ h) := by
   funext i
