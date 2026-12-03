@@ -9,6 +9,7 @@ import argparse
 import sys
 
 LIMIT = 4096
+HDD_KERNEL_TARGET = "+Silmaril.Machine.HDD.Thms"
 PROVE_CHECK_MAKEFILE = "check: private override CHECK_BUILD_TARGETS :=\n"
 PROVE_CHECK_COMMAND = """jobs=$1; shift
 make -f Makefile -f - check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs" <<'MAKE'
@@ -37,6 +38,11 @@ def run_prove_checks(targets, jobs):
     if not targets:
         raise ValueError("an empty scope must use the source-only make check")
     parts = list(chunks(targets))
+    # The HDD kernel check runs after every nonempty scope and imports this module
+    # from generated sources. Provision it without expanding the make check scope.
+    build_targets = tuple(targets)
+    if HDD_KERNEL_TARGET not in build_targets:
+        build_targets += (HDD_KERNEL_TARGET,)
     from hiloop_common.prove import client
 
     submit_job = client.submit_job
@@ -64,7 +70,7 @@ def run_prove_checks(targets, jobs):
     try:
         client.run(
             "bash", "-c", PROVE_CHECK_COMMAND, "check", str(jobs), *parts,
-            build=tuple(targets),
+            build=build_targets,
             out=("build/wasm-checks.json",) if "wasm-opt" in targets else (),
         )
     finally:

@@ -152,7 +152,9 @@ jobs:
           df -h .
           /usr/bin/time -v make check
       - name: Run the Lean HDD generator kernel regressions
-        run: lake env python3 tests/tools/lean-hdd/test_lean_hdd.py --kernel
+        run: |
+          lake build --wfail +Silmaril.Machine.HDD.Thms
+          lake env python3 tests/tools/lean-hdd/test_lean_hdd.py --kernel
       - name: Retain native check results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
