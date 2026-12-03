@@ -12,7 +12,10 @@ instance : SetLike Footprint Nat where
 instance : Membership Nat Footprint := SetLike.instMembership
 @[ext] theorem ext {a b : Footprint} (h : ∀ i, i ∈ a ↔ i ∈ b) : a = b := SetLike.ext' (Set.ext fun i => h i)
 instance : LE Footprint := ⟨fun a b => (a : Set Nat) ⊆ b⟩
-instance : PartialOrder Footprint := SetLike.partialOrder _
+instance : PartialOrder Footprint where
+  le_refl _ _ h := h
+  le_trans _ _ _ h k _ hi := k (h hi)
+  le_antisymm a b h k := ext fun i => ⟨h i, k i⟩
 def empty : Footprint := ⟨∅⟩
 def union (a b : Footprint) : Footprint := ⟨(a : Set Nat) ∪ b⟩
 def inter (a b : Footprint) : Footprint := ⟨(a : Set Nat) ∩ b⟩
