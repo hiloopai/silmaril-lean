@@ -509,9 +509,9 @@
     "wide_nat_rows": 3
   },
   "git": {
-    "base": "codex/hdd-integration-base",
-    "measured_head": "bb80bec95253e03973513a4e92788fc49cb15fd2",
-    "packed_delta_estimate_bytes": 1388751
+    "base": "origin/main",
+    "measured_head": "b1ce774f8ebcf54b6df1f47a97e77171e6574435",
+    "packed_delta_estimate_bytes": 1391515
   },
   "input": {
     "bytes": 1208128,
