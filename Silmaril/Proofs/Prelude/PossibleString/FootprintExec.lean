@@ -28,7 +28,7 @@ theorem ofReader_patchReader' (q p : Nat → Option α) :
     ofReader (patchReader q p) = patch (ofReader q) (ofReader p) := by
   funext i
   cases hq : q i
-  · rw [patch_apply_of_eq_empty (ofReader_apply_none hq)]
+  · rw [patch_apply_hole (ofReader_apply_none hq)]
     show {x | (q i).or (p i) = some x} = _
     rw [hq]; rfl
   · rw [patch_apply_of_nonempty ⟨_, hq⟩]

@@ -42,16 +42,22 @@ theorem ofReader_injective : Function.Injective (ofReader (α := α)) := by
   exact Option.ext fun x => Set.ext_iff.1 (congrFun h i) x
 
 theorem ofReader_restrictReader [DecidablePred (· ∈ s)] (m : Nat → Option α) :
-    ofReader (restrictReader s m) = s.restrict (ofReader m) := by
-  funext i; ext x; by_cases h : i ∈ s <;> simp [restrictReader, restrict, h]
+    ofReader (restrictReader s m) = restrict s.cells (ofReader m) := funext fun i => by
+  by_cases h : i ∈ s
+  · rw [restrict_apply_of_mem h]; ext x; simp [restrictReader, h]
+  · rw [restrict_apply_of_not_mem h]; ext x; simp [restrictReader, h]
 
 theorem ofReader_eraseReader [DecidablePred (· ∈ s)] (m : Nat → Option α) :
-    ofReader (eraseReader s m) = s.erase (ofReader m) := by
-  funext i; ext x; by_cases h : i ∈ s <;> simp [eraseReader, erase, h]
+    ofReader (eraseReader s m) = s.erase (ofReader m) := funext fun i => by
+  by_cases h : i ∈ s
+  · rw [erase_apply_of_mem h]; ext x; simp [eraseReader, h]
+  · rw [erase_apply_of_not_mem h]; ext x; simp [eraseReader, h]
 
 theorem ofReader_overwriteReader [DecidablePred (· ∈ s)] (q p : Nat → Option α) :
-    ofReader (overwriteReader s q p) = s.overwrite (ofReader q) (ofReader p) := by
-  funext i; ext x; by_cases h : i ∈ s <;> simp [overwriteReader, overwrite, h]
+    ofReader (overwriteReader s q p) = s.overwrite (ofReader q) (ofReader p) := funext fun i => by
+  by_cases h : i ∈ s
+  · rw [overwrite_apply_of_mem h]; ext x; simp [overwriteReader, h]
+  · rw [overwrite_apply_of_not_mem h]; ext x; simp [overwriteReader, h]
 
 theorem ofReader_patchReader (q p : Nat → Option α) :
     ofReader (patchReader q p) = patch (ofReader q) (ofReader p) :=
