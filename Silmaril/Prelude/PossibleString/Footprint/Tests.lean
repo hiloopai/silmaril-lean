@@ -40,6 +40,11 @@ example : Tiles (fun b : Bool => bif b then single 0 else single 1) (ofFinset {0
   rw [hu]
   exact tiles_cond_iff.2 (by simp)
 
+/-! Membership of the finite constructors is decided. -/
+
+example : (1 : Nat) ∉ ofFinset {0, 2} := by decide
+example : (0 : Nat) ∈ single 0 := by decide
+
 /-! Finiteness and bounds. -/
 
 example : (ofFinset {0, 2}).Finite := finite_ofFinset _

@@ -53,6 +53,13 @@ def single (x : Nat) : Footprint := ⟨{x}⟩
 /-- The footprint with the addresses of a finite set. -/
 def ofFinset (s : Finset Nat) : Footprint := ⟨↑s⟩
 
+/-- Membership of a finite constructor is decidable; membership of a general
+footprint is not. -/
+instance (y x : Nat) : Decidable (x ∈ single y) := inferInstanceAs (Decidable (x = y))
+
+instance (s : Finset Nat) (x : Nat) : Decidable (x ∈ ofFinset s) :=
+  inferInstanceAs (Decidable (x ∈ s))
+
 /-! ## Order and Boolean algebra -/
 
 instance : LE Footprint := ⟨fun f g => f.cells ≤ g.cells⟩
