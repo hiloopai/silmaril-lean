@@ -191,10 +191,16 @@ tab("overview", "Overview", null, v => {
     el("div", {}, "HDD pilot ELF ", el("code", {}, id.elf.producer), ` → ${fmt(id.elf.bytes)} B, SHA-256 `, el("code", {}, id.elf.sha256))));
   const src = CENSUS.datasets.find(d => d.id === "source_files").summary;
   const fn = CENSUS.datasets.find(d => d.id === "elf_functions").summary;
+  const bb = CENSUS.datasets.find(d => d.id === "basic_blocks");
+  const fnTiles = "positive_defined_mapped_rows" in fn
+    ? [["ELF function rows (all sizes)", fn.positive_defined_mapped_rows], ["rows > 4096 B", fn.rows_gt_4096],
+       ["distinct ranges > 4096 B", fn.distinct_ranges_gt_4096], ["max function width (B)", fn.max_function_width],
+       ["declared bytes (row sum)", fn.declared_bytes_all_rows], ["union bytes", fn.union_bytes]]
+    : [["eligible function symbols", fn.eligible_symbols], ["distinct function ranges", fn.distinct_ranges], ["function union bytes", fn.union_byte_sum]];
+  if (bb && bb.summary) fnTiles.push(["static basic blocks", bb.summary.blocks]);
   v.append(el("h2", {}, "Headline totals"), el("div", { class: "tiles" },
     [["tracked files", src.files], ["tracked bytes", src.bytes], ["files < 512 B", src.lt_512.files], ["bytes in < 512 B", src.lt_512.bytes],
-     ["files < 4 KiB", src.lt_4096.files], ["bytes in < 4 KiB", src.lt_4096.bytes], ["eligible function symbols", fn.eligible_symbols],
-     ["distinct function ranges", fn.distinct_ranges], ["function union bytes", fn.union_byte_sum]].map(([k, n]) => el("div", { class: "tile" }, el("b", {}, fmt(n)), el("span", {}, k)))));
+     ["files < 4 KiB", src.lt_4096.files], ["bytes in < 4 KiB", src.lt_4096.bytes], ...fnTiles].map(([k, n]) => el("div", { class: "tile" }, el("b", {}, fmt(n)), el("span", {}, k)))));
   v.append(el("h2", {}, "Datasets"), el("table", {}, el("thead", {}, el("tr", {}, ["dataset", "status", "rows", "source"].map(h => el("th", {}, h)))),
     el("tbody", {}, CENSUS.datasets.map(d => el("tr", {}, el("td", {}, d.title), el("td", {}, badge(d.status)), el("td", { class: "num" }, fmt(d.rows.length)),
       el("td", {}, d.provenance ? (d.provenance.pr ? "#" + d.provenance.pr : d.provenance.commit ? "main" : Object.values(d.provenance).map(p => "#" + p.pr).join(", ")) : "—")))),
@@ -211,6 +217,7 @@ const OPTS = {
   source_files: { hist: "bytes", sumCol: "bytes", sort: "path" },
   elf_functions: { hist: "width", sumCol: "width", sort: "file_offset" },
   lean_store: { hist: "source_bytes", sumCol: "source_bytes", sort: "module", log2: false },
+  basic_blocks: { hist: "bytes", sumCol: "bytes", sort: "file_offset" },
   preprocessing: {},
 };
 for (const ds of CENSUS.datasets) {

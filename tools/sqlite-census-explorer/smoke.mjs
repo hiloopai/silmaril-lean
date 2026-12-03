@@ -53,9 +53,20 @@ await bars[0].click();
 assert(/· bytes in \[/.test(await countText()), "source_files: histogram click drills down");
 
 await page.click('nav button[data-tab="elf_functions"]');
-assert((await countText()).startsWith("1,873 of 1,873 rows · Σ width = 640,608"), "elf_functions: 1,873 rows, 640,608 B");
-await page.selectOption('select[data-col="crosses_4k"]', "true");
-assert(/^\d+ of 1,873/.test(await countText()), `elf_functions: 4 KiB-crossing filter -> ${await countText()}`);
+const fnRows = census.datasets.find(d => d.id === "elf_functions").rows.length;
+if (fnRows === 1896) {
+  assert((await countText()).startsWith("1,896 of 1,896 rows · Σ width = 914,851"), "elf_functions: 1,896 rows, 914,851 B declared");
+  await page.selectOption('select[data-col="size_bucket"]', "> 4096");
+  assert((await countText()).startsWith("23 of 1,896 rows · Σ width = 274,243"), "elf_functions: > 4096 bucket = 23 rows, 274,243 B");
+  await page.selectOption('select[data-col="size_bucket"]', "< 4096");
+  assert((await countText()).startsWith("1,873 of 1,896 rows · Σ width = 640,608"), "elf_functions: < 4096 bucket = #7434's 1,873 rows, 640,608 B");
+  await page.click('nav button[data-tab="basic_blocks"]');
+  assert((await countText()).startsWith("52,473 of 52,473 rows · Σ bytes = 852,589"), "basic_blocks: 52,473 blocks, 852,589 B");
+  await (await page.$$("svg.hist rect[fill=transparent]"))[0].click();
+  assert((await countText()).includes("· bytes in ["), `basic_blocks: histogram drill-down -> ${await countText()}`);
+} else {
+  assert((await countText()).startsWith("1,873 of 1,873 rows · Σ width = 640,608"), "elf_functions: 1,873 rows, 640,608 B");
+}
 
 await page.click('nav button[data-tab="lean_store"]');
 assert((await countText()).startsWith("51 of 51 rows · Σ source_bytes = 2,753,106"), "lean_store: 51 modules, 2,753,106 B");
