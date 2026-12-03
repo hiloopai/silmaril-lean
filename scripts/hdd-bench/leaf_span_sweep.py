@@ -146,7 +146,8 @@ def run_case(args, source: Path, size: int, sha: str, sector: int, span: int, ou
         "output": str(store),
     }
     if status == "ok":
-        row.update(inventory(store), topology(store))
+        row.update(inventory(store))
+        row.update(topology(store))
     return row
 
 
