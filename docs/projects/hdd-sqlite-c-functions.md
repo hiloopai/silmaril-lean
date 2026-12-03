@@ -71,6 +71,39 @@ bytes, with 374 bytes of span overlap.
 Quantiles use nearest-rank order statistics. The receipt also contains the full
 top-level and nested classification counters and every selected span.
 
+Each AST declaration row carries an inclusive `inner` subtree node count. The
+count includes implicit nodes under that declaration. The translation unit is
+counted once in the raw AST totals. Nested declaration subtrees overlap and are
+reported as per-row metrics rather than summed into a translation-unit total.
+The first raw dump was 737,693,746 bytes. The receipt records native and
+canonical AST byte sizes and hashes separately.
+
+The retained normalized preprocessor pass measured 2,818,913 bytes for
+`clang -E -P` and 2,941,854 bytes for the line-marked `clang -E` buffer. `-P`
+removes line markers. The line-marked buffer is used for provenance mapping.
+Neither pass uses `-include`, `-imacros`, or a comment-preservation flag. The
+invocations retain the pinned target, C17 mode, `SQLITE_THREADSAFE=1`, and
+source compile warning flags. The preprocessed AST pass uses `-Wno-error`
+because the preprocessed translation unit exposes 120 parentheses-equality
+diagnostics. This warning handling is recorded in the receipt.
+
+Declaration identity maps by stable AST class, name, and original source line
+through `# line` provenance. The retained pass mapped 1,834 selected rows,
+reported 0 ambiguous rows, and left 18 rows unmapped. Preprocessed declaration
+lengths are kept in a separate distribution. No preprocessed offset is reused
+as a raw-source offset. The compact sanitized explorer artifact contains
+basenames, hashes, declaration identities, subtree counts, raw lengths, and
+preprocessed mapping statuses without native dump bytes or machine paths. Its
+schema is `silmaril.hdd.sqlite-c-functions.explorer-rows.v1`.
+
+For the selected raw top-level definitions, inclusive subtree node counts have
+these exact nearest-rank distributions. Function definitions have count 1,611,
+sum 283,297, p50 77, p90 385, p99 1,465, and max 12,934. Struct definitions
+have count 231, sum 3,023, p50 7, p90 25, p99 112, and max 280. Union
+definitions have count 10, sum 54, p50 3, p90 4, p99 24, and max 24. The
+selected total is count 1,852, sum 286,374, p50 62, p90 345, p99 1,409, and
+max 12,934. These subtree counts are per declaration and overlap.
+
 ## Kernel proof staging
 
 `prove.py` selects function definitions under explicit function and byte caps.
@@ -113,3 +146,35 @@ matched 4096-byte sector run. The topology metadata stays at 32 KiB leaves and
 fanout 4. The source benchmark uses only the vendored C file and does not
 modify fixtures, tactics, the amalgamation benchmark, or checked-in generated
 data.
+
+## Retained shared-HDD timings
+
+The shared generator at c64475bc was reproduced from commit
+`273a551d632dc394bd6cd090158594908e056943`. Its verified store has BLAKE3
+`20e340fb5262daf45e2793aa533dac9b9c877752f9c22409042d8fa73c0a3465`, 293
+32 KiB leaves, 100 branch nodes, 4 KiB pages, and fanout 4. Store compilation
+used 394 modules and four workers with one Lean thread per process. It took
+69.095346519 seconds wall time, 218.59 seconds user CPU, 39.57 seconds system
+CPU, and 677,412 KiB peak RSS in the pinned Lean 4.37.0-nightly container.
+
+The representative HDD-backed exact slice run imported
+`Generated.LeanHdd.Sqlite35401` and its compiled `Silmaril.Machine.HDD.Thms`
+closure through one `LEAN_PATH`. Three source functions were checked with
+`KBytes.leVal (tree.readRange offset length).toList = packedNat` using normal
+`decide +kernel`. The rows were `sqlite3_thread_cleanup` at `[7045540,7045576)`,
+`noopMutexEnd` at `[1321208,1321258)`, and `noopMutexInit` at
+`[1321156,1321207)`. Their union is 137 bytes. Fresh import took 0.231236777
+seconds wall, 0.14 user CPU, and 0.08 system CPU. The first proof took
+0.235865721 seconds wall, 0.15 user CPU, and 0.08 system CPU. Reuse took
+0.217761568 seconds wall, 0.15 user CPU, and 0.08 system CPU. Peak RSS was
+677,412 KiB. This is the HDD-store reader measurement and is separate from
+the direct `include_bytes` KBytes benchmark.
+
+The largest source function is `yy_reduce` at `[6762430,6835391)` and 72,961
+bytes. The retained scratch run generated 20 independent 4 KiB chunk
+certificates covering that span. No theorem composed those chunks into one
+whole-function equality, so the measured whole-function count is zero and the
+chunk evidence is bounded coverage only. Exact inputs, toolchain, layout,
+timing fields, and this limit are retained in
+`/work/out/sqlite-c-functions-additional-metrics.json` under schema
+`silmaril.hdd.sqlite-c-functions.additional-metrics.v1`.

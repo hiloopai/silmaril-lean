@@ -8,6 +8,7 @@ small receipt containing counts, spans, and the invocation that produced it.
 from __future__ import annotations
 
 import argparse
+import bisect
 from collections import Counter, defaultdict
 import hashlib
 import json
@@ -24,13 +25,15 @@ TARGET = "x86_64-unknown-linux-gnu"
 CLANG = "clang-19"
 CLANG_VERSION = "Debian clang version 19.1.7 (3+b1)"
 CLANG_PACKAGE = "1:19.1.7-3+b1"
-FLAGS = [
+BASE_FLAGS = [
     "--no-default-config", f"--target={TARGET}", "-x", "c", "-std=c17",
     "-O2", "-g0", "-march=x86-64", "-mtune=generic",
     "-ffile-prefix-map=/sqlite=. ".strip(), "-frandom-seed=sqlite3",
     "-Werror", "-Werror=date-time", "-DSQLITE_THREADSAFE=1", "-fPIC",
-    "-fsyntax-only", "-Xclang", "-ast-dump=json",
 ]
+FLAGS = [*BASE_FLAGS, "-fsyntax-only", "-Xclang", "-ast-dump=json"]
+PP_FLAGS = [*BASE_FLAGS, "-E", "-P"]
+PP_AST_FLAGS = [*BASE_FLAGS, "-Wno-error", "-fsyntax-only", "-Xclang", "-ast-dump=json"]
 
 
 def sha256(data: bytes) -> str:
@@ -154,12 +157,30 @@ def node_class(node: dict) -> str:
     }.get(kind, kind.lower())
 
 
+def subtree_size(node: dict) -> int:
+    return 1 + sum(subtree_size(child) for child in node.get("inner", []))
+
+
+def origin(node: dict) -> str:
+    file = loc_file(node.get("loc", {}))
+    if file is None:
+        return "unknown"
+    if file == "sqlite3.c" or file.endswith("/sqlite3.c"):
+        return "main"
+    if "/lib/clang/" in file or file.endswith("/clang/include"):
+        return "builtin"
+    if file.startswith("/usr/include/") or file.endswith(".h"):
+        return "header"
+    return "other"
+
+
 def walk(node: dict, depth: int, parent: str, source: bytes, rows: list[dict], exclusions: Counter,
-         raw_kinds: Counter, raw_classes: Counter):
+         raw_kinds: Counter, raw_classes: Counter, origins: Counter, sizes: dict[int, int], line_starts: list[int]):
     kind = node.get("kind", "")
     if kind and kind != "TranslationUnitDecl":
         raw_kinds[kind] += 1
         raw_classes[node_class(node)] += 1
+        origins[origin(node)] += 1
         span = physical_span(node, source)
         if node.get("isImplicit"):
             exclusions["implicit"] += 1
@@ -172,9 +193,12 @@ def walk(node: dict, depth: int, parent: str, source: bytes, rows: list[dict], e
             else:
                 rows.append({"kind": kind, "class": node_class(node), "depth": depth,
                              "parent": parent, "name": node.get("name", ""),
-                             "lo": lo, "hi": hi, "length": hi - lo})
+                             "lo": lo, "hi": hi, "length": hi - lo,
+                             "raw_line": bisect.bisect_right(line_starts, lo),
+                             "subtree_nodes_inclusive": sizes[id(node)],
+                             "origin": origin(node)})
     for child in node.get("inner", []):
-        walk(child, depth + 1, kind, source, rows, exclusions, raw_kinds, raw_classes)
+        walk(child, depth + 1, kind, source, rows, exclusions, raw_kinds, raw_classes, origins, sizes, line_starts)
 
 
 def quantile(values: list[int], p: int) -> int | None:
@@ -239,6 +263,94 @@ def calibration() -> dict:
                 "macro_expansion_present": True, "argv": argv}
 
 
+LINE_MARKER = re.compile(rb'^\s*#\s+(\d+)\s+"([^"]+)"(?:\s+.*)?$')
+
+
+def line_provenance(preprocessed: bytes, source_name: str) -> list[tuple[str | None, int | None]]:
+    """Map physical preprocessed lines to the active input file and line."""
+    mapping: list[tuple[str | None, int | None]] = []
+    current_file: str | None = None
+    current_line: int | None = None
+    for line in preprocessed.splitlines():
+        marker = LINE_MARKER.match(line)
+        if marker:
+            current_line = int(marker.group(1))
+            current_file = marker.group(2).decode()
+            mapping.append((None, None))
+            continue
+        mapping.append((current_file, current_line))
+        if current_line is not None:
+            current_line += 1
+    return mapping
+
+
+def pp_origin_file(file: str, source_name: str) -> bool:
+    return file == source_name or file.endswith("/" + source_name)
+
+
+def preprocess_metrics(source_path: Path, raw_rows: list[dict]) -> dict:
+    """Measure normalized PP bytes and map PP AST declarations by source identity."""
+    cwd = source_path.parent
+    source_name = source_path.name
+    normalized = subprocess.check_output([CLANG, *PP_FLAGS, source_name], cwd=cwd)
+    marked = subprocess.check_output([CLANG, *BASE_FLAGS, "-E", source_name], cwd=cwd)
+    provenance = line_provenance(marked, source_name)
+    with tempfile.TemporaryDirectory(prefix="sqlite-c-pp-") as temp:
+        pp_path = Path(temp) / "sqlite3.i"
+        pp_path.write_bytes(marked)
+        pp_ast = subprocess.check_output([CLANG, *PP_AST_FLAGS, pp_path.name], cwd=pp_path.parent)
+    candidates: list[dict] = []
+    for root in docs(pp_ast):
+        stack: list[tuple[dict, int]] = [(root, 0)]
+        while stack:
+            node, depth = stack.pop()
+            if depth == 1 and node.get("kind") in {"FunctionDecl", "RecordDecl"}:
+                span = physical_span(node, marked, {str(pp_path), pp_path.name})
+                if span is not None:
+                    lo, hi, _ = span
+                    line = int(node.get("loc", {}).get("line", 0))
+                    mapped = provenance[line - 1] if 0 < line <= len(provenance) else (None, None)
+                    candidates.append({"kind": node["kind"], "class": node_class(node),
+                                       "name": node.get("name", ""), "pp_length": hi - lo,
+                                       "mapped_file": mapped[0], "mapped_line": mapped[1]})
+            stack.extend((child, depth + 1) for child in reversed(node.get("inner", [])))
+    by_identity: dict[tuple[str, str, int], list[dict]] = defaultdict(list)
+    for candidate in candidates:
+        if candidate["mapped_file"] and pp_origin_file(candidate["mapped_file"], source_name):
+            by_identity[(candidate["class"], candidate["name"], candidate["mapped_line"])].append(candidate)
+    mapped_rows = []
+    ambiguous = 0
+    unmapped = 0
+    for row in raw_rows:
+        key = (row["class"], row["name"], row["raw_line"])
+        matches = by_identity.get(key, [])
+        if len(matches) == 1:
+            mapped_rows.append({"identity": {"class": row["class"], "name": row["name"],
+                                               "raw_line": row["raw_line"]},
+                                "status": "mapped", "pp_length": matches[0]["pp_length"]})
+        elif len(matches) > 1:
+            ambiguous += 1
+            mapped_rows.append({"identity": {"class": row["class"], "name": row["name"],
+                                               "raw_line": row["raw_line"]}, "status": "ambiguous",
+                                "candidate_count": len(matches)})
+        else:
+            unmapped += 1
+            mapped_rows.append({"identity": {"class": row["class"], "name": row["name"],
+                                               "raw_line": row["raw_line"]}, "status": "unmapped"})
+    mapped_lengths = [row["pp_length"] for row in mapped_rows if row["status"] == "mapped"]
+    return {"normalized": {"bytes": len(normalized), "sha256": sha256(normalized),
+                            "argv": [CLANG, *PP_FLAGS, source_name]},
+            "line_marked": {"bytes": len(marked), "sha256": sha256(marked),
+                            "argv": [CLANG, *BASE_FLAGS, "-E", source_name],
+                            "line_marker_mapping": "# line \"file\" records map each following physical PP line"},
+            "ast": {"bytes": len(pp_ast), "sha256": sha256(pp_ast),
+                    "argv": [CLANG, *PP_AST_FLAGS, "sqlite3.i"]},
+            "declaration_mapping": {"raw_rows": len(raw_rows), "pp_candidates": len(candidates),
+                                    "mapped": len(mapped_lengths), "ambiguous": ambiguous, "unmapped": unmapped,
+                                    "pp_length_distribution": distribution([{"lo": 0, "hi": n, "length": n} for n in mapped_lengths]),
+                                    "rows": sorted(mapped_rows, key=lambda row: (row["identity"]["class"], row["identity"]["name"], row["identity"]["raw_line"]))}}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ast", type=Path, help="existing native Clang AST JSON")
@@ -261,11 +373,24 @@ def main() -> None:
             result = build(ast_path, source, command, source_path, generated)
     else:
         result = build(ast_path, source, command, source_path, generated)
+    result["preprocess"] = preprocess_metrics(source_path, result["rows"])
     result["calibration"] = calibration() if generated else {
         "status": "not-run when consuming an existing AST",
         "required_command": "run without --ast to execute the pinned Clang calibration"}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+    explorer_rows = []
+    for row in result["rows"]:
+        explorer_rows.append({"class": row["class"], "name": row["name"], "raw_line": row["raw_line"],
+                              "raw_length": row["length"], "subtree_nodes_inclusive": row["subtree_nodes_inclusive"],
+                              "origin": row["origin"]})
+    explorer_rows.sort(key=lambda row: (row["class"], row["name"], row["raw_line"], row["raw_length"]))
+    explorer = {"schema": "silmaril.hdd.sqlite-c-functions.explorer-rows.v1",
+                "source": {"basename": source_path.name, "bytes": len(source), "sha256": sha256(source)},
+                "rows": explorer_rows,
+                "preprocess_rows": result["preprocess"]["declaration_mapping"]["rows"]}
+    explorer_path = args.out.with_name("explorer-rows.json")
+    explorer_path.write_text(json.dumps(explorer, indent=2, sort_keys=True) + "\n")
 
 
 def build(ast_path: Path, source: bytes, command: list[str], source_path: Path, generated: bool) -> dict:
@@ -273,16 +398,28 @@ def build(ast_path: Path, source: bytes, command: list[str], source_path: Path, 
     exclusions: Counter = Counter()
     raw_kinds: Counter = Counter()
     raw_classes: Counter = Counter()
+    origins: Counter = Counter()
     native_ast = ast_path.read_bytes()
     canonical_ast = stable_ast(native_ast)
     roots = list(docs(canonical_ast))
+    sizes: dict[int, int] = {}
+    def size_tree(node: dict) -> int:
+        size = 1 + sum(size_tree(child) for child in node.get("inner", []))
+        sizes[id(node)] = size
+        return size
     for root in roots:
-        walk(root, 0, "", source, rows, exclusions, raw_kinds, raw_classes)
+        size_tree(root)
+    line_starts = [0]
+    line_starts.extend(index + 1 for index, byte in enumerate(source) if byte == 10)
+    for root in roots:
+        walk(root, 0, "", source, rows, exclusions, raw_kinds, raw_classes, origins, sizes, line_starts)
     top = [r for r in rows if r["depth"] == 1]
     selected = [r for r in top if r["class"] in {"function_definition", "struct_definition", "union_definition"}]
     by_class = {name: distribution([r for r in selected if r["class"] == name])
                 for name in sorted({r["class"] for r in selected})}
     all_dist = distribution(selected)
+    subtree_rows = [{"lo": 0, "hi": row["subtree_nodes_inclusive"], "length": row["subtree_nodes_inclusive"]}
+                    for row in selected]
     return {
         "schema": "silmaril.hdd.sqlite-c-functions.census.v1",
         "source": {"path": str(source_path), "bytes": len(source), "sha256": sha256(source)},
@@ -295,14 +432,17 @@ def build(ast_path: Path, source: bytes, command: list[str], source_path: Path, 
                 "generated_in_run": generated, "root_documents": len(roots)},
         "active_nodes": {"all_physical_nodes": len(rows), "top_level_physical_nodes": len(top),
                          "nested_physical_nodes": len(rows) - len(top),
-                         "ast_nodes_seen": sum(raw_kinds.values()), "exclusions": dict(sorted(exclusions.items()))},
+                         "ast_nodes_seen": sum(raw_kinds.values()), "exclusions": dict(sorted(exclusions.items())),
+                         "origin": dict(sorted(origins.items()))},
         "classification": {"raw_ast_kinds": dict(sorted(raw_kinds.items())),
                             "raw_ast_classes": dict(sorted(raw_classes.items())),
                             "top_level": dict(sorted(Counter(r["class"] for r in top).items())),
                             "nested": dict(sorted(Counter(r["class"] for r in rows if r["depth"] > 1).items()))},
         "selected_scope": {"classes": ["function_definition", "struct_definition", "union_definition"],
                            "top_level": all_dist, "by_class": by_class,
-                           "overlap_bytes": sum(r["length"] for r in selected) - all_dist["union"]},
+                           "overlap_bytes": sum(r["length"] for r in selected) - all_dist["union"],
+                           "subtree_nodes_inclusive": distribution(subtree_rows),
+                           "subtree_implicit_policy": "count every AST node under each declaration, including implicit nodes. Subtrees overlap and are not summed into TU counts."},
         "calibration": {"source_has_non_ascii_bytes": any(b >= 128 for b in source),
                         "boundary_rule": "half-open [begin.offset, end.offset + end.tokLen), physical source bytes",
                         "name_and_boundary_bytes_checked": True,
