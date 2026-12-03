@@ -64,8 +64,8 @@ def inventory(store: Path) -> dict[str, int]:
     sources = list(store.rglob("*.lean"))
     oleans = list(store.rglob("*.olean"))
     return {
-        "source_files": len(sources),
-        "source_bytes": sum(path.stat().st_size for path in sources),
+        "lean_source_files": len(sources),
+        "lean_source_bytes": sum(path.stat().st_size for path in sources),
         "olean_files": len(oleans),
         "olean_bytes": sum(path.stat().st_size for path in oleans),
     }
