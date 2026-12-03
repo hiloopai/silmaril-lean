@@ -1,0 +1,66 @@
+module
+
+public import Silmaril.Prelude.PossibleString.Defs
+
+@[expose] public section
+namespace Silmaril.Machine
+
+/-- A deterministic partial byte range. `none` is an unknown or absent byte. -/
+abbrev Memory := Nat → Option UInt8
+
+def Memory.point (m : Memory) : Silmaril.PossibleString.Point UInt8 :=
+  fun address => match m address with
+    | none => ∅
+    | some byte => {byte}
+
+/-- Addresses with an executable byte. This is actual support, not a declared range bound. -/
+def Memory.footprint (m : Memory) : Set Nat := Silmaril.PossibleString.support m.point
+
+@[simp] theorem Memory.mem_footprint (m : Memory) (address : Nat) :
+    address ∈ m.footprint ↔ (m address).isSome := by
+  cases h : m address <;>
+    simp [Memory.footprint, Memory.point, h, Silmaril.PossibleString.support]
+
+noncomputable def Memory.ofPoint (p : Silmaril.PossibleString.Point UInt8)
+    (hp : Silmaril.PossibleString.Deterministic p) : Memory :=
+  by
+    classical
+    exact fun address =>
+      match hp address with
+      | _ => if h : (p address).Nonempty then some h.choose else none
+
+noncomputable def Memory.determinize (p : Silmaril.PossibleString.Point UInt8) : Memory :=
+  by
+    classical
+    exact fun address =>
+      if h : ∃ byte, p address = {byte} then some h.choose else none
+
+abbrev Memory.toPossible (m : Memory) : Silmaril.PossibleString.Point UInt8 := m.point
+
+noncomputable def Memory.ofPossible (p : Silmaril.PossibleString.Point UInt8)
+    (hp : Silmaril.PossibleString.Deterministic p) : Memory :=
+  Memory.ofPoint p hp
+
+theorem Memory.point_of_some (m : Memory) (address : Nat) (byte : UInt8)
+    (h : m address = some byte) : byte ∈ m.point address := by
+  simp [Memory.point, h]
+
+@[simp] theorem Memory.point_none (m : Memory) (address : Nat)
+    (h : m address = none) : m.point address = ∅ := by
+  simp [Memory.point, h]
+
+@[simp] theorem Memory.point_some (m : Memory) (address : Nat) (byte : UInt8)
+    (h : m address = some byte) : m.point address = {byte} := by
+  simp [Memory.point, h]
+
+theorem Memory.deterministic_point (m : Memory) :
+    Silmaril.PossibleString.Deterministic m.point := by
+  intro address x hx y hy
+  cases h : m address with
+  | none => simp [Memory.point, h] at hx
+  | some byte =>
+    have hx' : x = byte := by simpa [Memory.point, h] using hx
+    have hy' : y = byte := by simpa [Memory.point, h] using hy
+    exact hx'.trans hy'.symm
+
+end Silmaril.Machine
