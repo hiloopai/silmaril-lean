@@ -339,7 +339,7 @@
         "generated_declarations": 1711,
         "leaf_import_wall_seconds": 0.3195135129999471,
         "route_import_wall_seconds": 0.22240567207336426,
-        "root_import_wall_seconds": 0.3199731940003403,
+        "root_import_wall_seconds": 0.22267651557922363,
         "near_wall_seconds": 0.3704345109999849,
         "late_wall_seconds": 0.3186539039998024,
         "cross_branch_wall_seconds": 0.3193503189995681,
@@ -347,7 +347,8 @@
         "one_leaf_affected_modules": 4,
         "route_module_count": 3,
         "metadata_files_recorded": 3,
-        "route_import_status": "ok"
+        "route_import_status": "ok",
+        "root_import_status": "ok"
       },
       {
         "density": "dense",
@@ -358,7 +359,7 @@
         "generated_declarations": 1564,
         "leaf_import_wall_seconds": 0.31836864100023377,
         "route_import_wall_seconds": 0.20346879959106445,
-        "root_import_wall_seconds": 0.3213674759999776,
+        "root_import_wall_seconds": 0.2243199348449707,
         "near_wall_seconds": 0.31887763700069627,
         "late_wall_seconds": 0.31913610300034634,
         "cross_branch_wall_seconds": 0.32097678300033294,
@@ -366,7 +367,8 @@
         "one_leaf_affected_modules": 3,
         "route_module_count": 2,
         "metadata_files_recorded": 3,
-        "route_import_status": "ok"
+        "route_import_status": "ok",
+        "root_import_status": "ok"
       },
       {
         "density": "sparse",
@@ -377,7 +379,7 @@
         "generated_declarations": 1711,
         "leaf_import_wall_seconds": 0.3195954319999146,
         "route_import_wall_seconds": 0.25691962242126465,
-        "root_import_wall_seconds": 0.2691009820000545,
+        "root_import_wall_seconds": 0.25864696502685547,
         "near_wall_seconds": 0.26780887200038705,
         "late_wall_seconds": 0.2700219409998681,
         "cross_branch_wall_seconds": 0.31956173599974136,
@@ -385,7 +387,8 @@
         "one_leaf_affected_modules": 4,
         "route_module_count": 3,
         "metadata_files_recorded": 3,
-        "route_import_status": "ok"
+        "route_import_status": "ok",
+        "root_import_status": "ok"
       },
       {
         "density": "sparse",
@@ -396,7 +399,7 @@
         "generated_declarations": 1564,
         "leaf_import_wall_seconds": 0.3191282580000916,
         "route_import_wall_seconds": 0.2100813388824463,
-        "root_import_wall_seconds": 0.3185079999999753,
+        "root_import_wall_seconds": 0.21135425567626953,
         "near_wall_seconds": 0.2685127780005132,
         "late_wall_seconds": 0.26848556300046766,
         "cross_branch_wall_seconds": 0.2683216409996021,
@@ -404,7 +407,8 @@
         "one_leaf_affected_modules": 3,
         "route_module_count": 2,
         "metadata_files_recorded": 3,
-        "route_import_status": "ok"
+        "route_import_status": "ok",
+        "root_import_status": "ok"
       }
     ],
     "unmeasured": "The remaining 20 Lean cells were not run in this bounded pass. The 12-cell dense/sparse generation matrix is complete."

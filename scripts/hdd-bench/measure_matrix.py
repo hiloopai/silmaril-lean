@@ -146,11 +146,13 @@ def case(args, store, density, output):
     local.mkdir(exist_ok=True)
     leaf_import = local / "LeafImport.lean"
     route_import = local / "RouteImport.lean"
+    root_import = local / "RootImport.lean"
     write_module(leaf_import, (leaf_module,), f"example : True := by trivial\n")
     write_module(route_import, (route_module,), f"example : True := by trivial\n")
+    write_module(root_import, (root_module,), f"example : True := by trivial\n")
     result["phases"]["leaf_import"] = lean_module(args, leaf_import, store, local, "leaf-import")
     result["phases"]["route_import"] = lean_module(args, route_import, store, local, "route-import")
-    result["phases"]["root_import"] = lean_module(args, route_import, store, local, "root-import")
+    result["phases"]["root_import"] = lean_module(args, root_import, store, local, "root-import")
     source_bytes = Path(args.inputs[density]).read_bytes()
     expected = lambda offset, width: int.from_bytes(source_bytes[offset:offset + width], "little")
     proof_rows = []
