@@ -131,6 +131,24 @@ independently of frame placement. Replacement semantics are **stream-only**.
 
 ## Priorities and closure conditions
 
+### Declarative whole-file relation milestone
+
+The shared relation substrate now provides a category of byte-indexed table
+relations. The object is `(T, R)` with `R : Bytes → T → Prop`, and a morphism
+stores a table function plus relation preservation. The identity fiber is
+proved equivalent to pointwise inclusion, with the complete lattice inherited
+pointwise from `Prop`. Pullback and existential image are available with their
+adjunction. The concrete date-free carrier example and the first Parquet clause
+are documented in [declarative-format-relations](declarative-format-relations.md).
+
+The initial Parquet relation is an explicit whole-file flat PLAIN profile for
+one INT32 and one BYTE_ARRAY leaf, both uncompressed. Its derivation retains
+the checked footer, physical bindings, all row-group indices, and page-level
+`GroupWire` evidence. It does not claim unrestricted Parquet validity or
+general feature completeness. Feature allowlists are monotone. Arbitrary
+profile joins are included in the profile allowing the union of their feature
+sets, while equality is intentionally withheld for witness-based unions.
+
 1. **IPC and table operations.** The bounded flat Int32/Utf8 stream
    concatenation checks each source through exact EOS and requires an
    identical ordered schema. It preserves batch cuts and empty batches.
