@@ -145,8 +145,8 @@ jobs:
   prove:
     # Same-repository pull requests, main pushes, manual checks and the nightly check build and
     # check on hiloop's prove service (hiloop devops/deploy/hosted/prove.md): the worker restores
-    # from the pool, builds the targets with --wfail and runs `make check` in that checkout, so this
-    # runner downloads no toolchain and no build. It keeps the target choice, which reads Git
+    # from the pool, builds the targets with --wfail and runs `make check-prebuilt` in that
+    # checkout. This runner downloads no toolchain or build. It keeps the target choice, which reads Git
     # history, and runs the source gates itself when no Lake target is in scope. Main's build is
     # published by lake-publish.yml on the same push.
     if: >-
@@ -249,8 +249,9 @@ jobs:
           fi
           chunks=$(python3 scripts/ci-targets.py "$CHECK_TARGETS")
           mapfile -t target_chunks <<< "$chunks"
+          # The worker runs this recipe after --build succeeds on the same targets.
           # The client limits each argv entry. Join target chunks on the worker.
-          args+=(-- bash -c 'jobs=$1; shift; exec make check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs"' \
+          args+=(-- bash -c 'jobs=$1; shift; exec make check-prebuilt "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs"' \
             check "$check_jobs" "${target_chunks[@]}")
           hiloop-prove run "${args[@]}"
       - name: Retain native check results
