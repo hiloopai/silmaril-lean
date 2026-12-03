@@ -92,6 +92,14 @@ abbrev WordView (α : Type u) (width : Nat) := Fin width → Set α
 def consecutiveBlock (p : Point α) (width wordIndex : Nat) : WordView α width :=
   fun lane => p (wordIndex * width + lane.1)
 
+/-- The canonical contiguous window for one width-scaled word. -/
+def consecutiveWordWindow (p : Point UInt8) (width wordIndex : Nat) : Window UInt8 :=
+  ⟨wordIndex * width, width, consecutiveBlock p width wordIndex⟩
+
+/-- Pack one consecutive word using its source-coordinate view. -/
+def packConsecutiveBlockLE (p : Point UInt8) (width wordIndex : Nat) :
+    Set (PackedNat (8 * width)) := packWindowLE (consecutiveWordWindow p width wordIndex)
+
 /-- A finite consecutive block view, indexed by word and lane. -/
 def consecutiveBlocks (p : Point α) (width length : Nat) :
     Fin length → WordView α width :=

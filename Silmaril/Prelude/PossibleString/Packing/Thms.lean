@@ -95,6 +95,96 @@ theorem packWindowLE_empty_of_hole {w : Window UInt8} (i : Fin w.length)
   · intro hx
     exact hx.elim
 
+theorem packWindowBE_empty_of_hole {w : Window UInt8} (i : Fin w.length)
+    (hi : w.values i = ∅) : packWindowBE w = ∅ := by
+  ext x
+  constructor
+  · rintro ⟨values, hv, -⟩
+    have hvi := hv i
+    rw [hi] at hvi
+    exact hvi.elim
+  · intro hx
+    exact hx.elim
+
+theorem packWindowBE_subsingleton {w : Window UInt8}
+    (hdet : ∀ i, (w.values i).Subsingleton) :
+    (packWindowBE w).Subsingleton := by
+  intro x hx y hy
+  rcases hx with ⟨xs, hxs, hxe⟩
+  rcases hy with ⟨ys, hys, hye⟩
+  have hxy : xs = ys := by
+    funext i
+    exact hdet i (hxs i) (hys i)
+  subst ys
+  exact Option.some.inj (hxe.symm.trans hye)
+
+theorem packWindowBE_zero_width :
+    packWindowBE (emptyWindow 7 : Window UInt8) = {0} := by
+  ext x
+  constructor
+  · rintro ⟨values, -, hx⟩
+    apply PackedNat.ext
+    have hv : values = Fin.elim0 := by
+      funext i
+      exact Fin.elim0 i
+    subst values
+    have h := (PackedNat.ofListLE?_eq_some_iff [] x).1
+      (by simpa [emptyWindow, encodeBE?, PackedNat.ofListLE?, Silmaril.KBytes.leVal] using hx)
+    simpa [Silmaril.KBytes.leVal] using h.2
+  · intro hx
+    have : x = 0 := by simpa using hx
+    subst x
+    refine ⟨Fin.elim0, ?_, ?_⟩
+    · intro i
+      exact Fin.elim0 i
+    · change PackedNat.ofListLE? [] = some 0
+      exact PackedNat.ofListLE?_nil
+
+theorem packWindowLE_empty_iff_hole {w : Window UInt8} :
+    packWindowLE w = ∅ ↔ ∃ i, w.values i = ∅ := by
+  classical
+  constructor
+  · intro hempty
+    by_contra hno
+    push Not at hno
+    let values : Fin w.length → UInt8 := fun i =>
+      Classical.choose (hno i)
+    have hvalues : ∀ i, values i ∈ w.values i := by
+      intro i
+      exact Classical.choose_spec (hno i)
+    let xs := List.ofFn values
+    have henc : encodeLE? w.length xs =
+        some (PackedNat.ofListLEWrap xs) := by
+      exact PackedNat.ofListLE?_eq_some_ofListLEWrap (by simp [xs])
+    have hm : PackedNat.ofListLEWrap xs ∈ packWindowLE w := ⟨values, hvalues, henc⟩
+    rw [hempty] at hm
+    exact hm.elim
+  · rintro ⟨i, hi⟩
+    exact packWindowLE_empty_of_hole i hi
+
+theorem packWindowBE_empty_iff_hole {w : Window UInt8} :
+    packWindowBE w = ∅ ↔ ∃ i, w.values i = ∅ := by
+  classical
+  constructor
+  · intro hempty
+    by_contra hno
+    push Not at hno
+    let values : Fin w.length → UInt8 := fun i =>
+      Classical.choose (hno i)
+    have hvalues : ∀ i, values i ∈ w.values i := by
+      intro i
+      exact Classical.choose_spec (hno i)
+    let xs := List.ofFn values
+    have henc : encodeBE? w.length xs =
+        some (PackedNat.ofNatWrap (Silmaril.KBytes.leVal xs.reverse)) := by
+      exact PackedNat.ofListLE?_eq_some_ofListLEWrap (by simp [xs])
+    have hm : PackedNat.ofNatWrap (Silmaril.KBytes.leVal xs.reverse) ∈ packWindowBE w :=
+      ⟨values, hvalues, henc⟩
+    rw [hempty] at hm
+    exact hm.elim
+  · rintro ⟨i, hi⟩
+    exact packWindowBE_empty_of_hole i hi
+
 theorem packWindowLE_zero_width :
     packWindowLE (emptyWindow 7 : Window UInt8) = {0} := by
   ext x
@@ -148,6 +238,23 @@ theorem packing_empty_and_zero :
 theorem consecutiveBlock_coord (p : Point α) (width wordIndex : Nat)
     (lane : Fin width) :
     consecutiveBlock p width wordIndex lane = p (wordIndex * width + lane.1) := rfl
+
+theorem packConsecutiveBlockLE_mem_iff {p : BytePoint} {width wordIndex : Nat}
+    {x : PackedNat (8 * width)} :
+    x ∈ packConsecutiveBlockLE p width wordIndex ↔
+      ∃ values : Fin width → UInt8,
+        (∀ lane, values lane ∈ p (wordIndex * width + lane.1)) ∧
+          decodeLE x = List.ofFn values := by
+  exact mem_packWindowLE_iff
+
+theorem consecutiveWordWindow_source_coord (p : Point UInt8) (width wordIndex : Nat)
+    (lane : Fin width) :
+    (consecutiveWordWindow p width wordIndex).coord lane =
+      wordIndex * width + lane.1 := rfl
+
+theorem strided_source_coord_law (p : Point α) (start stride length : Nat)
+    (lane : Fin length) :
+    (strideWindow p start stride length).sourceCoord lane = start + stride * lane.1 := rfl
 
 theorem consecutiveBlocks_zero_width (p : Point α) (length : Nat) :
     ∀ wordIndex : Fin length, consecutiveBlocks p 0 length wordIndex = Fin.elim0 := by
