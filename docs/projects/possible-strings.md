@@ -31,6 +31,41 @@ See also [Fixed-width streams and compressed pages](fixed-streams.md) for the
 existing `Silmaril.Streams.FixedBits` and `Silmaril.Streams.PageContent` APIs
 discussed in Section 6.
 
+### Quick-start with shipped imports
+
+The snippet below illustrates the exact shipped imports and core patterns
+(adapted from the checked declarations in `Window/Thms.lean`,
+`Interval/Tests.lean`, `Runs/Tests.lean`, and
+`Machine/Stream/PossibleString/Examples.lean`; note that this combined
+documentation snippet was not executed through `lean` locally in a bare
+sandbox):
+
+```lean
+import Silmaril.Prelude.PossibleString.Basic
+import Silmaril.Prelude.PossibleString.Window
+import Silmaril.Prelude.PossibleString.Interval
+import Silmaril.Prelude.PossibleString.Runs
+import Silmaril.Machine.Stream.PossibleString.Thms
+
+open Silmaril.PossibleString
+
+-- 1. Point observations: stored zero vs hole (`#7475` + `#7481`)
+#check (ByteObservation.ofList [0xA3, 0x00]).toPoint
+#check ByteObservation.toPoint_eq_empty
+#check ByteObservation.ofList_eq_none_iff
+
+-- 2. Contiguous & strided windows, plus saturation (`#7475`)
+#check pointWindow
+#check strideWindow_source_observes
+#check marginal_le_iff
+#check consistent_saturatedJoin
+
+-- 3. Half-open intervals and sparse canonical runs (`#7477` + `#7480`)
+#check Interval.ofAbsolute
+#check Runs.eq_ofFinset_iff
+#check Runs.normalize_eq_normalize_iff
+```
+
 ## 2. Points, sets, and holes versus stored zero
 
 A point assigns a **set of possible values** to every natural coordinate:
@@ -336,6 +371,31 @@ separates adjacent runs):
   `normalize_eq_normalize_iff`, `covers_append_adjacent`,
   `normalize_append_adjacent`).
 
+#### Executable sparse example (from `Silmaril/Prelude/PossibleString/Runs/Tests.lean`)
+
+The shipped test module exercises `ofFinset`, `normalize`, and `Covers` on
+sparse high-address supports above `2 ^ 64` without enumerating the gaps:
+
+```lean
+module
+
+import Silmaril.Prelude.PossibleString.Runs
+meta import Silmaril.Prelude.PossibleString.Runs.Defs
+
+open Silmaril.PossibleString Silmaril.PossibleString.Runs
+
+-- Sparse high-address set: coalesces the three points without scanning gaps below 2^64.
+#guard ofFinset {2 ^ 64 + 5, 2 ^ 64, 2 ^ 64 + 1} ==
+    [⟨2 ^ 64, 2 ^ 64 + 2⟩, ⟨2 ^ 64 + 5, 2 ^ 64 + 6⟩]
+
+-- Merging interval families and deciding membership without enumerating points.
+example : normalize [⟨2 ^ 64, 2 ^ 65⟩, ⟨0, 1⟩] = [⟨0, 1⟩, ⟨2 ^ 64, 2 ^ 65⟩] := by decide
+example : Covers [⟨0, 1⟩, ⟨2 ^ 64, 2 ^ 65⟩] (2 ^ 64 + 7) := by decide
+```
+
+Footprint wrapper types (`Footprint`, `Memory.footprint`) and sparse packed
+trees are **not** yet on `main` and remain planned (Section 7).
+
 ## 6. Byte order, packing limits, and shipped partial byte-observation bridges
 
 The landed slices connect `PossibleString` to Silmaril's byte, stream, page,
@@ -432,17 +492,23 @@ When lifting byte-level `PossibleString` values to packed words (or back):
 1. **Byte order must be stated explicitly**: the same 4 bytes `A3 9C 20 E7`
    correspond to `0xA39C20E7` as a big-endian / whole word and `0xE7209CA3` as
    little-endian byte lanes.
-2. **Round-trip losslessness holds for deterministic, hole-free spans**: a
-   contiguous `k`-byte deterministic window with no `∅` slots packs injectively
-   into a single `BitVec (8 * k)` or `PackedNat (8 * k)` under a chosen byte
-   order.
-3. **Non-deterministic packing versus marginalizing**: packing a window of byte
-   sets produces a set of candidate words (their Cartesian product), whereas
-   marginalizing a general set of candidate words back to per-byte sets loses
-   cross-byte correlations (just as in Section 3's `00`/`11` example).
-4. **Holes cannot be packed by zero-filling**: if any byte in a `k`-byte span
-   is `∅`, no complete `k`-byte word is observed; substituting `0x00` would
-   silently turn an absent coordinate into a stored zero.
+2. **All nonempty independent lane sets are recoverable from complete product
+   marginals**: deterministic, hole-free spans (each packing injectively to a
+   single `BitVec (8 * k)` or `PackedNat (8 * k)`) are a **sufficient** special
+   case, not a necessary restriction. More generally, for *any* tuple of
+   **nonempty** independent lane sets `(S₀, …, S_{k-1})` (including
+   nondeterministic ones), projecting the complete Cartesian product
+   `S₀ × … × S_{k-1}` back to per-lane marginals recovers every `Sᵢ` verbatim.
+3. **A hole destroys other-lane information (and cannot be zero-filled)**: if
+   even one lane `Sⱼ` is `∅`, the complete Cartesian product is `∅` — no
+   complete `k`-byte word exists, so projecting back cannot recover the
+   nonempty sets in the remaining lanes. Substituting `0x00` for `∅` would
+   silently conflate an absent coordinate with a stored zero.
+4. **Arbitrary word sets can contain correlations**: starting from an arbitrary
+   subset of packed words (e.g., `{0x0000, 0xFFFF}`) and taking per-byte
+   marginals drops cross-byte correlations when re-forming the independent
+   product (`{0x00, 0xFF} × {0x00, 0xFF}`, admitting `0x00FF` and `0xFF00`,
+   just as in Section 3's `00`/`11` example).
 
 ### Actual support versus EOF zero padding in shipped neighbors
 
@@ -588,7 +654,18 @@ vocabulary and boundaries**, not landed Lean declarations:
   When comparing two points `left` and `right` over a region `R ⊆ Nat` (such as
   a half-open range `[start, stop)`), five distinct relations separate
   *value-set inclusion*, *presence/hole matching*, *one-sided exactness*,
-  *overlap compatibility*, and *full equality including holes*:
+  *overlap compatibility*, and *full exact equality*:
+
+  - Full **`AgreeOn`** compares **exact cell sets** at every address in scope
+    (`left i = right i`), so **hole `∅` ≠ stored zero `{0}`**.
+  - **`OverlapAgreesOn`** / compatibility concerns **shared support only**:
+    exact cell-set equality (`left i = right i`) wherever *both* sides are
+    nonempty, ignoring addresses where either side has a hole.
+  - **Sharing some candidate (`(left i ∩ right i).Nonempty`) is neither exact
+    agreement (`AgreeOn`) nor overlap equality (`OverlapAgreesOn`)**: for
+    instance, `{0x9C}` and `{0x9C, 0x9D}` share candidate `0x9C`, yet their
+    cell sets differ, so both `AgreeOn` and `OverlapAgreesOn` fail at that
+    coordinate.
 
   | Planned relation | Condition on `i ∈ R` | Hole → present? | Compares holes? | Symmetric? |
   | --- | --- | --- | --- | --- |
@@ -596,7 +673,7 @@ vocabulary and boundaries**, not landed Lean declarations:
   | `SameDefinedOn` | `(left i).Nonempty ↔ (right i).Nonempty` | No | Yes (presence only) | Yes |
   | `OnDefinedLeft` | `(left i).Nonempty → left i = right i` | Yes (when `left i = ∅`) | No | No (directional) |
   | `OverlapAgreesOn` | `(left i).Nonempty → (right i).Nonempty → left i = right i` | Yes (both directions) | No | Yes |
-  | `AgreeOn` | `left i = right i` | No | Yes (values & holes) | Yes |
+  | `AgreeOn` | `left i = right i` | No | Yes (values & holes; `∅ ≠ {0}`) | Yes |
 
   **Two traps to avoid when choosing a relation:**
   1. **Equal declared footprints are not equal actual supports**: for bounded
