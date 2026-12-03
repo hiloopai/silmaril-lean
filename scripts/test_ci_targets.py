@@ -40,5 +40,43 @@ class ChunkTests(unittest.TestCase):
         self.assertEqual(reconstructed, source)
 
 
+class MakeScopeTests(unittest.TestCase):
+    ROOT = "+Silmaril.Logic.ATP.LRAT.Examples"
+
+    def check_plan(self, targets, *, fragment=None):
+        files = [] if fragment is None else ["-f", "Makefile", "-f", "-"]
+        return subprocess.check_output(
+            ["make", "-n", "--no-print-directory", *files,
+             f"SHELL={HERE / 'check-build-targets.sh'}", "LAKE=:", "PYTHON=:",
+             f"CHECK_TARGETS={targets}", "CHECK_BUILD_TARGETS=", "check"],
+            cwd=HERE.parent, input=fragment, text=True,
+        )
+
+    def test_ordinary_check_builds_build_only_root(self):
+        plan = self.check_plan(self.ROOT)
+        self.assertIn(f'elif [ -n "{self.ROOT}" ]; then', plan)
+        self.assertIn(f": build --wfail {self.ROOT}", plan)
+
+    def test_verified_handoff_shares_the_check_recipe(self):
+        ordinary = self.check_plan(self.ROOT)
+        hosted = self.check_plan(self.ROOT, fragment=ci.PROVE_CHECK_MAKEFILE)
+        expected = ordinary.replace(f'elif [ -n "{self.ROOT}" ]; then', 'elif [ -n "" ]; then')
+        expected = expected.replace(f": build --wfail {self.ROOT};", ": build --wfail ;")
+        self.assertCountEqual(hosted.splitlines(), expected.splitlines())
+
+    def test_empty_scope_runs_source_checks_without_building(self):
+        plan = self.check_plan("")
+        self.assertIn("scripts/check-layout.sh", plan)
+        self.assertIn('elif [ -n "" ]; then', plan)
+        with self.assertRaisesRegex(ValueError, "source-only make check"):
+            ci.run_prove_checks([], 2)
+
+    def test_prebuilt_is_not_a_make_goal(self):
+        result = subprocess.run(["make", "-n", "check-prebuilt"], cwd=HERE.parent,
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No rule to make target 'check-prebuilt'", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
