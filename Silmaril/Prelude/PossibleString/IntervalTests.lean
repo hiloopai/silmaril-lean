@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Prelude.PossibleString.Interval
+import Silmaril.Prelude.PossibleString.Interval.Thms
 
 @[expose] public section
 namespace Silmaril.PossibleString
