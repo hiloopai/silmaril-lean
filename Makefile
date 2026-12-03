@@ -307,6 +307,7 @@ check:
 	$(PYTHON) -I tests/logic/acl2/test_prefixes.py
 	$(PYTHON) -I tests/logic/acl2/check_toy_defstobj.py
 	$(PYTHON) -I tests/logic/acl2/test_toy_defstobj.py
+	$(PYTHON) -I tests/tools/json-partition/test_json_partition.py
 	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),,$(MAKE) compiler-explorer-unit-check)
 	@if [ -n "$(LAKE_CACHE_RECORD)" ]; then \
 		cov-lake-cache build --repository hiloopai/silmaril-lean --record "$(LAKE_CACHE_RECORD)" -- $(CHECK_TARGETS); \
