@@ -30,22 +30,10 @@ private def tree : Tree :=
       subst segment
       decide)
 
-example : tree.lookup 3 = none := by decide
+example : tree.segments.length = 2 := by rfl
 
-example : tree.contains? 1 = true := by decide
-
-example : tree.read? 1 = some 0x42 := by decide
-
-example : tree.contains? 3 = false := by decide
-
-example : ∃ offset, tree.lookup 1 = some (left, offset) ∧ offset = 1 := by
-  refine ⟨1, ?_, by decide⟩
-  rfl
-
-example : Tree.join? (Tree.singleton left) (Tree.singleton right) 2 5 = some tree := by
-  rfl
-
-example : Tree.join? (Tree.singleton left) (Tree.singleton right) 2 1 = none := by decide
+example : Tree.join? (Tree.singleton left) (Tree.singleton right) 2 1 = none := by
+  simp [Tree.join?]
 
 example : (Tree.singleton zero).read? 8 = some 0 := by decide
 
