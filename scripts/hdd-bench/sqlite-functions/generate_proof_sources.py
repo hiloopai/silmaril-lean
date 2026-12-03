@@ -8,8 +8,8 @@ import argparse, json, tomllib
 from pathlib import Path
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--ranges',type=Path,default=Path('scripts/hdd-bench/sqlite-functions/eligible-ranges.json')); ap.add_argument('--fixture',type=Path,required=True); ap.add_argument('--out',type=Path,required=True); a=ap.parse_args()
-    d=json.loads(a.ranges.read_text()); store=a.fixture/'examples/lean-hdd-sqlite/stores/4096'; meta=tomllib.loads((store/'Store.toml').read_text()); regs=[json.loads(x) for x in (store/meta['registry_path']).read_text().splitlines()]; nodes={x['module']:x for x in regs}; root=meta['module']
+    ap=argparse.ArgumentParser(); ap.add_argument('--ranges',type=Path,default=Path('scripts/hdd-bench/sqlite-functions/eligible-ranges.json')); ap.add_argument('--fixture',type=Path,required=True); ap.add_argument('--elf',type=Path,required=True); ap.add_argument('--out',type=Path,required=True); a=ap.parse_args()
+    d=json.loads(a.ranges.read_text()); blob=a.elf.read_bytes(); store=a.fixture/'examples/lean-hdd-sqlite/stores/4096'; meta=tomllib.loads((store/'Store.toml').read_text()); regs=[json.loads(x) for x in (store/meta['registry_path']).read_text().splitlines()]; nodes={x['module']:x for x in regs}; root=meta['module']
     seen=set(); rows=[]
     for x in d['ranges']:
         k=(x['file_offset'],x['width'])
@@ -26,7 +26,7 @@ def main():
             if hit is None: raise ValueError((off,w,m,local))
             b,st=hit; out.append((b['theorem'],local-st)); local-=st; m=b['target']
         return out,m,local
-    def val(x): return '0x'+bytes.fromhex(x['bytes_hex'])[::-1].hex().lstrip('0') or '0'
+    def val(x): return '0x'+blob[x['file_offset']:x['end_exclusive']][::-1].hex().lstrip('0') or '0'
     def head(ns): return ['module','import HddSqlite.S4096.Full',f'namespace {ns}','open Silmaril Silmaril.Machine.HDD']
     contained=head('HddFunctionRoute4096'); cross=head('HddFunctionCrossLeaf4096'); ci=xi=0
     for x in rows:
