@@ -146,11 +146,11 @@ end Internal
 structure Prepared (limits : Limits) where
   private mk ::
   checked : Events.Checked
-  private predicate : Internal.Predicate checked
-  private logical : Logical.Binding checked.schema
-  private normalized : Logical.bind checked.schema = .ok logical
-  private groups : List (Internal.Group limits.group checked predicate)
-  private ordered : groups.map Internal.Group.ordinal = checked.indices
+  predicate : Internal.Predicate checked
+  logical : Logical.Binding checked.schema
+  normalized : Logical.bind checked.schema = .ok logical
+  groups : List (Internal.Group limits.group checked predicate)
+  ordered : groups.map Internal.Group.ordinal = checked.indices
   preparationWork : Nat
   preparation_le : preparationWork ≤ limits.maxPreparationWork
 
