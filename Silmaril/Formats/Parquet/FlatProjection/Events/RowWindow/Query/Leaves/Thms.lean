@@ -17,6 +17,35 @@ open Arrow.RowSlice (Window)
 
 variable {limits : Limits} {snapshot : Snapshot.Checked} {group : Nat}
 
+theorem sequence_each_ok {ε : Type} {n : Nat} {α : Fin n → Type}
+    {read : (i : Fin n) → Except ε (α i)} {values : (i : Fin n) → α i}
+    (ran : sequence read = .ok values) : ∀ i, read i = .ok (values i) := by
+  induction n with
+  | zero => intro i; exact i.elim0
+  | succ n ih =>
+    cases first : read 0 with
+    | error cause => simp [sequence, first, Bind.bind, Except.bind] at ran
+    | ok head =>
+      cases rest : sequence (fun i : Fin n => read i.succ) with
+      | error cause => simp [sequence, first, rest, Bind.bind, Except.bind] at ran
+      | ok tail =>
+        have shape : values = Fin.cases head tail := by
+          simpa [sequence, first, rest, Bind.bind, Except.bind, Pure.pure, Except.pure] using ran.symm
+        intro i
+        cases i using Fin.cases with
+        | zero => simpa [shape] using first
+        | succ j =>
+          simpa [shape] using ih rest j
+
+theorem sequence_each_indexed {ε : Type} {n : Nat} {α : Fin n → Type}
+    {read : (i : Fin n) → Except ε (α i)} {columns expected : (i : Fin n) → α i}
+    (ran : sequence read = .ok columns)
+    (each : ∀ i, read i = .ok (expected i)) :
+    ∀ i, columns i = expected i := by
+  intro i
+  have observed := sequence_each_ok ran i
+  exact Except.ok.inj (observed.symm.trans (each i))
+
 /-- The Int32 branch of the public leaf executor is exactly the selected
     slice and retains the original page callback ordinals. -/
 /- The bridge deliberately takes a row-window witness. The witness is the
@@ -152,8 +181,5 @@ theorem group_readWindow_rowCount {limits : Query.Limits} {checked : Events.Chec
     simp only [gathered, Except.map, Except.ok.injEq] at ran
     cases ran
     rfl
-
-
-
 
 end Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Leaves
