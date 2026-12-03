@@ -143,13 +143,16 @@ independently of frame placement. Replacement semantics are **stream-only**.
    page cuts, an excluded middle group and a preparation-time corruption
    refusal. The next scope is additional ordered flat leaves.
    [Mixed selective groups](parquet-mixed-selective-query.md#ordered-footer-groups)
-3. **Parquet encodings and time.** Extend the bounded modern TIMESTAMP
-   DELTA_BINARY_PACKED file writer to ordered row groups. The [landed writer](https://github.com/hiloopai/silmaril-lean/pull/7366)
-   emits one required or optional signed INT64 leaf and one uncompressed
-   DataPage V1 for a nonempty group. Lean checks original spans and exact
-   tick and annotation readback. PyArrow and Thrift verify actual Lean files
-   in milliseconds, microseconds and nanoseconds with UTC and local metadata.
-   [Writer](parquet-timestamp-delta-v1-writer.md) · [Reader](parquet-timestamp-delta.md)
+3. **Parquet encodings and time.** The modern TIMESTAMP
+   DELTA_BINARY_PACKED writer now emits ordered nonempty row groups with
+   one uncompressed DataPage V1 per group and a flat required or optional
+   signed INT64 leaf. Each group restarts deltas. Lean checks whole-file
+   readback, original extents and exact optional ticks. PyArrow and Thrift
+   check actual Lean files across all scales and UTC/local annotations.
+   The next scope is an interoperable compression profile for these
+   measured delta pages.
+   [Ordered group writer](parquet-timestamp-delta-v1-writer.md#ordered-row-groups) ·
+   [Matching reader](parquet-timestamp-delta.md)
 4. **Codec limits.** The linked LZ4 history and counted frame decoders
    have landed, along with opt-in plain and typed dictionary IPC readers.
    Typed streams cover full bases, appends and replacements. Typed indexed

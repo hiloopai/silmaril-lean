@@ -101,11 +101,18 @@ def chunk (rows : Nat) (index : Compact.ColumnIndex) : Compact.Write Unit := do
   Compact.octet 0
   Compact.octet 0
 
-/-- Plan scalar, level, header and footer lengths before materializing the page. -/
-def plan (limits : Limits) (input : Input) : Except Error Plan := do
-  let footer := limits.snapshot.footer
-  if footer.compact.maxCollectionSize < 2 ||
-      max 6 input.name.utf8ByteSize > footer.compact.maxBinaryBytes then throw .schemaLimit
+structure PagePlan where
+  rows : Nat
+  scalar : DeltaBinaryPacked.Writer.Internal.Measured
+  levelSectionBytes : Nat
+  header : Bytes
+
+def PagePlan.bodySize (page : PagePlan) : Nat := page.levelSectionBytes + page.scalar.bytes
+
+def PagePlan.size (page : PagePlan) : Nat := page.header.length + page.bodySize
+
+/-- Plan exactly one independent delta stream and its V1 level and header lengths. -/
+def planPage (limits : Limits) (input : Input) : Except Error PagePlan := do
   let rowCap := min (min limits.leaf.maxRows limits.leaf.page.levels.values) (Hybrid.runLimit - 1)
   let rows := (input.slots.take (rowCap + 1)).length
   if rowCap < rows then throw .rowLimit
@@ -123,13 +130,22 @@ def plan (limits : Limits) (input : Input) : Except Error Plan := do
   if bodyCap < body then throw .pageBytes
   if limits.leaf.framing.maxPages = 0 then throw .headerLimit
   let pageHeader ← (header rows body limits.leaf.framing.maxHeaderBytes).mapError (fun _ => .headerLimit)
-  let stop := 4 + pageHeader.length + body
+  return ⟨rows, scalar, levelSectionBytes, pageHeader⟩
+
+/-- Plan scalar, level, header and footer lengths before materializing the page. -/
+def plan (limits : Limits) (input : Input) : Except Error Plan := do
+  let footer := limits.snapshot.footer
+  if footer.compact.maxCollectionSize < 2 ||
+      max 6 input.name.utf8ByteSize > footer.compact.maxBinaryBytes then throw .schemaLimit
+  let page ← planPage limits input
+  let fileCap := min limits.maxFileBytes (2 ^ 63 - 1)
+  let stop := 4 + page.size
   if fileCap < stop + 8 then throw .fileLimit
   let footerCap := min (min footer.maxFooterBytes (2 ^ 32 - 1)) (fileCap - stop - 8)
   let index : Compact.ColumnIndex := ⟨input.name, input.nullable, ⟨4, stop⟩⟩
   let footer ← (Compact.encodeGroupsWith footerCap [FromIpc.Internal.leaf input.descriptor index]
-    (Compact.groupWith chunk Compact.ColumnIndex.size) [(rows, [index])]).mapError .footer
-  return ⟨rows, scalar, levelSectionBytes, pageHeader, footer⟩
+    (Compact.groupWith chunk Compact.ColumnIndex.size) [(page.rows, [index])]).mapError .footer
+  return ⟨page.rows, page.scalar, page.levelSectionBytes, page.header, footer⟩
 
 def levelSection (input : Input) : Bytes :=
   if input.nullable then

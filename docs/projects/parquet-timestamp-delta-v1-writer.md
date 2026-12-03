@@ -75,3 +75,53 @@ python -I scripts/parquet-timestamp-delta-v1-writer/check.py
 [defs]: ../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Defs.lean
 [thms]: ../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Thms.lean
 [oracle]: ../../scripts/parquet-timestamp-delta-v1-writer/check.py
+
+## Ordered row groups
+
+`Writer.Groups.emit` writes the same modern flat required or optional
+INT64 TIMESTAMP leaf and exactly one uncompressed DataPage V1 per input
+group. The input is a list of ordered optional tick lists. Each group
+starts a fresh signed delta stream. Across a group boundary, even a
+jump from near signed minimum to signed maximum needs no delta. Within
+a group, an overflowing signed difference reports the zero-based group
+and destination present-scalar ordinal, including across nulls.
+A nonempty all-null optional group is valid. A zero-row group refuses at
+its original group ordinal, and an empty group list refuses as an empty
+file plan.
+
+The new inclusive defaults are 4,096 groups and 1,048,576 total rows.
+The original page, level, scalar and framing caps apply at each group.
+The original 32 MiB file cap and Compact reader limits apply to the
+whole file. The shared page planner measures each header, level section
+and fresh scalar stream. The group walk adds their sizes in order and
+checks the cumulative extent while reserving the trailer. The shared
+Compact writer then encodes one footer within the remaining file and
+footer caps. Planning retains bounded header and footer bytes and scalar
+plans before page-body packing.
+
+`Groups.emit_fileWire` binds the measured layout and adjoining original
+spans to the emitted snapshot. `Groups.emit_readback` folds the public
+`Delta.readGroup` over the exact footer ordinals and recovers the original
+group cuts, nullable ticks, scale and UTC/local annotation. The ordinal
+page witness identifies the original frame and exact scalar and level
+sections on those bytes.
+[Ordered writer](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Groups/Defs.lean) ·
+[Readback laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Groups/Thms.lean)
+
+The native regression checks multiple groups, an all-null optional
+group, signed extrema in separate groups, a signed-overflow refusal
+across a null within one group, and exact and one-under group, row, file
+and footer limits. The oracle independently checks six hash-pinned
+complete Lean-emitted files covering all three scales and both
+annotations. It checks each Thrift page header, level section, bound
+column extent and group/footer count, and uses PyArrow 26.0.1 to recover
+each group's ticks in order. The Thrift version is 0.25.0.
+
+```sh
+roots='parquet-page-regression +Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Writer.Groups.Axioms'
+make check CHECK_TARGETS="$roots"
+lake env leanchecker --fresh Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Writer.Groups.Thms
+python -I scripts/parquet-timestamp-delta-v1-groups/check.py
+```
+
+[Independent multi-group oracle](../../scripts/parquet-timestamp-delta-v1-groups/check.py)
