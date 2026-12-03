@@ -6,7 +6,7 @@
     "cells": 24,
     "rows": [
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 512,
         "leaf_bytes": 32768,
         "status": "ok",
@@ -19,7 +19,7 @@
         "max_source_module_bytes": 159985
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 1024,
         "leaf_bytes": 32768,
         "status": "ok",
@@ -32,7 +32,7 @@
         "max_source_module_bytes": 108118
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 4096,
         "leaf_bytes": 32768,
         "status": "ok",
@@ -45,7 +45,7 @@
         "max_source_module_bytes": 73788
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 512,
         "leaf_bytes": 65536,
         "status": "ok",
@@ -58,7 +58,7 @@
         "max_source_module_bytes": 340865
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 1024,
         "leaf_bytes": 65536,
         "status": "ok",
@@ -71,7 +71,7 @@
         "max_source_module_bytes": 226590
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 4096,
         "leaf_bytes": 65536,
         "status": "ok",
@@ -84,7 +84,7 @@
         "max_source_module_bytes": 149976
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 512,
         "leaf_bytes": 131072,
         "status": "ok",
@@ -97,7 +97,7 @@
         "max_source_module_bytes": 724563
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 1024,
         "leaf_bytes": 131072,
         "status": "ok",
@@ -110,7 +110,7 @@
         "max_source_module_bytes": 474536
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 4096,
         "leaf_bytes": 131072,
         "status": "ok",
@@ -123,7 +123,7 @@
         "max_source_module_bytes": 305102
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 512,
         "leaf_bytes": 262144,
         "status": "ok",
@@ -136,7 +136,7 @@
         "max_source_module_bytes": 1535739
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 1024,
         "leaf_bytes": 262144,
         "status": "ok",
@@ -149,7 +149,7 @@
         "max_source_module_bytes": 992380
       },
       {
-        "density": null,
+        "density": "dense",
         "sector_bytes": 4096,
         "leaf_bytes": 262144,
         "status": "ok",
@@ -162,7 +162,7 @@
         "max_source_module_bytes": 620840
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 512,
         "leaf_bytes": 32768,
         "status": "ok",
@@ -175,7 +175,7 @@
         "max_source_module_bytes": 158528
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 1024,
         "leaf_bytes": 32768,
         "status": "ok",
@@ -188,7 +188,7 @@
         "max_source_module_bytes": 107424
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 4096,
         "leaf_bytes": 32768,
         "status": "ok",
@@ -201,7 +201,7 @@
         "max_source_module_bytes": 73651
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 512,
         "leaf_bytes": 65536,
         "status": "ok",
@@ -214,7 +214,7 @@
         "max_source_module_bytes": 337885
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 1024,
         "leaf_bytes": 65536,
         "status": "ok",
@@ -227,7 +227,7 @@
         "max_source_module_bytes": 225166
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 4096,
         "leaf_bytes": 65536,
         "status": "ok",
@@ -240,7 +240,7 @@
         "max_source_module_bytes": 149688
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 512,
         "leaf_bytes": 131072,
         "status": "ok",
@@ -253,7 +253,7 @@
         "max_source_module_bytes": 718535
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 1024,
         "leaf_bytes": 131072,
         "status": "ok",
@@ -266,7 +266,7 @@
         "max_source_module_bytes": 471636
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 4096,
         "leaf_bytes": 131072,
         "status": "ok",
@@ -279,7 +279,7 @@
         "max_source_module_bytes": 304474
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 512,
         "leaf_bytes": 262144,
         "status": "ok",
@@ -292,7 +292,7 @@
         "max_source_module_bytes": 1523638
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 1024,
         "leaf_bytes": 262144,
         "status": "ok",
@@ -305,7 +305,7 @@
         "max_source_module_bytes": 986359
       },
       {
-        "density": null,
+        "density": "sparse",
         "sector_bytes": 4096,
         "leaf_bytes": 262144,
         "status": "ok",
