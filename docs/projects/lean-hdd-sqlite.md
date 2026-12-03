@@ -16,11 +16,9 @@ Use a new output directory and the pinned producer command.
 ```sh
 out=build/sqlite-hdd/pilot
 bash tools/hdd-sqlite/build.sh "$out"
-python3 -m venv /tmp/lean-hdd-env
-/tmp/lean-hdd-env/bin/pip install -r tools/lean-hdd/requirements.txt
-/tmp/lean-hdd-env/bin/python examples/lean-hdd-sqlite/fixture.py generate \
+python3 examples/lean-hdd-sqlite/fixture.py generate \
   "$out/libsqlite3.so" --stores build/sqlite-hdd/generated
-/tmp/lean-hdd-env/bin/python examples/lean-hdd-sqlite/fixture.py verify \
+python3 examples/lean-hdd-sqlite/fixture.py verify \
   "$out/libsqlite3.so" --stores build/sqlite-hdd/generated
 ```
 
