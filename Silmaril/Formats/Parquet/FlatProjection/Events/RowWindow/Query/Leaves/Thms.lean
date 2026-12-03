@@ -131,6 +131,29 @@ def LeafReadback {limits : Query.Limits} {checked : Events.Checked}
       (window.select (batch.values i),
         (Selective.pieces window 0 (group.leaves i).pages).map Selective.Piece.ordinal)
 
+theorem group_readWindow_rowCount {limits : Query.Limits} {checked : Events.Checked}
+    {predicate : Internal.Predicate checked} (group : Internal.Group limits checked predicate)
+    {budget : FlatColumn.Window.Selective.Limits} {window : Window}
+    {output : Internal.WindowResult checked}
+    (ran : group.readWindow budget window = .ok output) :
+    output.1.rowCount = window.length := by
+  unfold Internal.Group.readWindow at ran
+  let each : (i : Fin checked.width) →
+      Except Leaves.Error (Column (checked.schema.kind i).2 window.length × List Nat) := fun i => do
+    let (slots, callbacks) ← (group.leaves i).read i.val budget window
+    if exact : slots.length = window.length then return (⟨slots, exact⟩, callbacks)
+    else throw (.alignment group.ordinal i.val (checked.bindings i).ordinal)
+  change (sequence each).map (fun columns =>
+    (⟨window.length, fun i => (columns i).1.val, fun i => (columns i).1.property⟩,
+      List.ofFn fun i => (columns i).2)) = .ok output at ran
+  cases gathered : sequence each with
+  | error cause => simp only [gathered, Except.map, reduceCtorEq] at ran
+  | ok columns =>
+    simp only [gathered, Except.map, Except.ok.injEq] at ran
+    cases ran
+    rfl
+
+
 
 
 end Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Leaves
