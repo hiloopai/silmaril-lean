@@ -59,6 +59,9 @@ theorem support_erase_subset {α : Type u} (m : PointMemory α) (region : Set Na
     change (cell m address).Nonempty
     simpa [erase, hr] using ha
 
+theorem restriction_eq_restrict {α : Type u} (m : PointMemory α) (region : Set Nat) :
+    restriction m region = restrict region m := rfl
+
 theorem support_restriction_subset {α : Type u} (m : PointMemory α) (region : Set Nat) :
     support (restriction m region) ⊆ support m ∩ region := by
   intro address ha
@@ -66,8 +69,8 @@ theorem support_restriction_subset {α : Type u} (m : PointMemory α) (region : 
   by_cases hr : address ∈ region
   · refine ⟨?_, hr⟩
     change (cell m address).Nonempty
-    simpa [restriction, hr] using ha
-  · simp [restriction, hr] at ha
+    simpa [restriction, restrict, cell, hr] using ha
+  · simp [restriction, restrict, hr] at ha
 
 theorem support_patch_subset {α : Type u} (m source : PointMemory α)
     (destination length : Nat) :
