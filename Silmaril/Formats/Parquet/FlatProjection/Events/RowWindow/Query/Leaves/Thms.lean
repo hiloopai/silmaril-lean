@@ -46,6 +46,24 @@ theorem sequence_each_indexed {ε : Type} {n : Nat} {α : Fin n → Type}
   have observed := sequence_each_ok ran i
   exact Except.ok.inj (observed.symm.trans (each i))
 
+theorem group_readWindow_values {limits : Query.Limits} {checked : Events.Checked}
+    {predicate : Internal.Predicate checked}
+    (group : Internal.Group limits checked predicate)
+    {budget : FlatColumn.Window.Selective.Limits} {window : Window}
+    {output : Internal.WindowResult checked}
+    (ran : group.readWindow budget window = .ok output) :
+    ∃ columns, group.readColumns budget window = .ok columns ∧
+      (output.1.values = fun i => (columns i).1.val) ∧
+      output.2 = List.ofFn (fun i => (columns i).2) := by
+  unfold Internal.Group.readWindow at ran
+  cases gathered : group.readColumns budget window with
+  | error cause => simp [gathered] at ran
+  | ok columns =>
+    simp only [gathered, Bind.bind, Except.bind, Pure.pure, Except.pure] at ran
+    cases ran
+    exact ⟨columns, rfl, rfl, rfl⟩
+
+
 /-- The Int32 branch of the public leaf executor is exactly the selected
     slice and retains the original page callback ordinals. -/
 /- The bridge deliberately takes a row-window witness. The witness is the

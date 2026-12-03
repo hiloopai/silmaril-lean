@@ -236,15 +236,19 @@ def Schedule.readWork (schedule : Schedule limits checked predicate comparison v
 
 abbrev WindowResult (checked : Events.Checked) := Batch checked × List (List Nat)
 
-def Group.readWindow (group : Group limits checked predicate) (budget : Selective.Limits)
-    (window : Window) : Except Leaves.Error (WindowResult checked) := do
-  let columns ← sequence (α := fun i => Column (checked.schema.kind i).2 window.length × List Nat) fun i => do
+def Group.readColumns (group : Group limits checked predicate) (budget : Selective.Limits)
+    (window : Window) : Except Leaves.Error
+      ((i : Fin checked.width) → Column (checked.schema.kind i).2 window.length × List Nat) :=
+  sequence (α := fun i => Column (checked.schema.kind i).2 window.length × List Nat) fun i => do
     let (slots, callbacks) ← (group.leaves i).read i.val budget window
     if exact : slots.length = window.length then return (⟨slots, exact⟩, callbacks)
     else throw (.alignment group.ordinal i.val (checked.bindings i).ordinal)
+
+def Group.readWindow (group : Group limits checked predicate) (budget : Selective.Limits)
+    (window : Window) : Except Leaves.Error (WindowResult checked) := do
+  let columns ← group.readColumns budget window
   return (⟨window.length, fun i => (columns i).1.val, fun i => (columns i).1.property⟩,
     List.ofFn fun i => (columns i).2)
-
 
 structure Completed (checked : Events.Checked) where
   batches : List (Batch checked)
