@@ -35,6 +35,22 @@ theorem restricted_iSup_le {ι : Sort*} (Feature : Type u) (base : FormatRelatio
   obtain ⟨index, valid⟩ := valid
   exact ⟨valid.1, Set.Subset.trans valid.2 (Set.subset_iUnion allowed index)⟩
 
+inductive MixedFeature where
+  | int32
+  | utf8
+  | gzip
+  deriving DecidableEq
+
+def mixedInt32 : Set MixedFeature := {MixedFeature.int32}
+
+def mixedUtf8Gzip : Set MixedFeature := {MixedFeature.utf8, MixedFeature.gzip}
+
+theorem mixed_profile_join (base : FormatRelation Table)
+    (used : Silmaril.Formats.Bytes → Table → Set MixedFeature) :
+    restricted base used mixedInt32 ⊔ restricted base used mixedUtf8Gzip ≤
+      restricted base used (mixedInt32 ∪ mixedUtf8Gzip) :=
+  restricted_sup_le MixedFeature base used mixedInt32 mixedUtf8Gzip
+
 theorem restricted_inf (Feature : Type u) (base : FormatRelation Table)
     (used : Silmaril.Formats.Bytes → Table → Set Feature) (left right : Set Feature) :
     restricted base used left ⊓ restricted base used right =
@@ -121,5 +137,38 @@ theorem projectedImage_witness {bytes : Silmaril.Formats.Bytes} {table : RichTab
   ⟨table, rfl, valid⟩
 
 end DateFreeExample
+
+namespace DateFreeSumExample
+
+inductive Cell where
+  | int32 (value : Int32)
+  | text (value : String)
+
+structure NarrowTable where
+  rows : List (Option Cell)
+
+structure RichTable where
+  rows : List (Option Cell ⊕ Option Int32)
+
+def embed (table : NarrowTable) : RichTable :=
+  ⟨table.rows.map fun cell => .inl cell⟩
+
+def project : RichTable → NarrowTable
+  | ⟨rows⟩ => ⟨rows.map fun cell => cell.elim id (fun _ => none)⟩
+
+theorem project_embed (table : NarrowTable) : project (embed table) = table := by
+  cases table
+  simp [embed, project]
+
+variable (rich : FormatRelation RichTable)
+
+def narrow : FormatRelation NarrowTable := pullback embed rich
+
+def embedding : FormatObject.Hom ⟨NarrowTable, narrow rich⟩ ⟨RichTable, rich⟩ :=
+  ⟨embed, fun _bytes _table valid => valid⟩
+
+def projectedImage : FormatRelation NarrowTable := image project rich
+
+end DateFreeSumExample
 
 end Silmaril.Relational.FormatRelation

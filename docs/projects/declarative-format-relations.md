@@ -12,18 +12,21 @@ identifies that fiber with pointwise relation inclusion. The relation type has
 the complete lattice inherited from functions into `Prop`. Its pointwise
 supremum is disjunction, its infimum is conjunction, and arbitrary joins and
 meets are existential and universal quantification over the index.
+`FormatRelation.Subrelation valid` is the complete interval of relations below
+a fixed valid relation.
 
 `pullback f S b t := S b (f t)` and
 `image f R b u := ∃ t, f t = u ∧ R b t` are exposed together with their
 adjunction. `imageHom` is the canonical morphism into the image relation.
 
 `DateFreeExample` gives a concrete carrier with integer and text cells and a
-richer carrier with an additional date slot. The embedding inserts `none` for
-the date slot and is a category morphism by pullback. A projected view uses
-the explicit image relation. No conversion function inserts or coerces a date.
-An independent `noDates` policy can be met with the rich relation before
-pullback. Format-specific whole-file clauses consume this substrate in their
-own modules and retain physical provenance in their derivations.
+richer carrier with an additional date slot. `DateFreeSumExample` instead
+embeds each cell into a richer sum carrier and proves `project_embed`, so it
+does not construct an all-null date column. A projected view uses the explicit
+image relation. No conversion function inserts or coerces a date. An
+independent `noDates` policy can be met with the rich relation before
+pullback. `mixed_profile_join` demonstrates a strict mixed-feature join
+inclusion for witness-based allowlists.
 
 Scoped verification from the repository root:
 
@@ -31,6 +34,5 @@ Scoped verification from the repository root:
 docker run --rm --network host \
   -v "$PWD:/workspaces/silmaril" -w /workspaces/silmaril \
   silmaril-lean-dev lake build --wfail \
-  +Silmaril.Semantics.Relational.FormatRelation.Thms \
-  +Silmaril.Formats.Parquet.WholeFile.Thms
+  +Silmaril.Semantics.Relational.FormatRelation.Thms
 ```

@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Formats.Bytes
 public import Mathlib.CategoryTheory.Functor.Basic
+public import Mathlib.CategoryTheory.Types.Basic
 public import Mathlib.Order.CompleteLattice.Basic
+public import Mathlib.Order.CompleteLatticeIntervals
 public import Mathlib.Data.Set.Lattice.Order
 
 /-! Declarative byte-to-table relations.
@@ -58,6 +60,12 @@ def forgetTable (object : FormatObject) : Type u := object.Table
 
 def forgetHom {A B : FormatObject} (morphism : FormatObject.Hom A B) :
     forgetTable A → forgetTable B := morphism.toFun
+
+def forget : FormatObject ⥤ Type u where
+  obj object := object.Table
+  map morphism := TypeCat.ofHom morphism.toFun
+  map_id _ := by apply TypeCat.Hom.ext; rfl
+  map_comp _ _ := by apply TypeCat.Hom.ext; rfl
 
 theorem forgetHom_id (object : FormatObject) :
     forgetHom (FormatObject.id object) = (fun x => x) := rfl
@@ -138,6 +146,19 @@ theorem restricted_mono {Feature : Type u} {base : FormatRelation Table}
     (h : left ⊆ right) : restricted base used left ≤ restricted base used right := by
   intro bytes table valid
   exact ⟨valid.1, valid.2.trans h⟩
+
+def Subrelation (valid : FormatRelation Table) := Set.Iic valid
+
+instance subrelationCompleteLattice (valid : FormatRelation Table) :
+    CompleteLattice (Subrelation valid) :=
+  @Set.Iic.instCompleteLattice (FormatRelation Table)
+    FormatRelation.instCompleteLattice valid
+
+def subrelationMk {valid relation : FormatRelation Table} (below : relation ≤ valid) :
+    Subrelation valid := ⟨relation, below⟩
+
+@[simp] theorem subrelationMk_val {valid relation : FormatRelation Table}
+    (below : relation ≤ valid) : ((subrelationMk below : Subrelation valid) : FormatRelation Table) = relation := rfl
 
 end FormatRelation
 
