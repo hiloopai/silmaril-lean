@@ -4,6 +4,7 @@ public import Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Lea
 import all Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Leaves.Defs
 import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Int32.Thms
 import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Thms
+import Silmaril.Formats.Parquet.FlatColumn.Window.Selective.Thms
 
 public section
 
@@ -12,7 +13,12 @@ namespace Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Leaves
 open Silmaril.Relational
 open FlatColumn.Window
 open Snapshot.FlatInt32.Pruning (Comparison)
+open Arrow.RowSlice (Window)
 
+variable {limits : Limits} {snapshot : Snapshot.Checked} {group : Nat}
+
+/-- The Int32 branch of the public leaf executor is exactly the selected
+    slice and retains the original page callback ordinals. -/
 /- The bridge deliberately takes a row-window witness. The witness is the
    checked per-leaf readback obligation, while the theorem itself compares
    the resulting logical scan with the ordinary full scan. -/
@@ -61,5 +67,69 @@ theorem run_equivalent_of_rows {limits : Limits} (prepared : Prepared limits)
       (prepared.reference comparison value selection) := by
   rw [executor]
   exact scan_batches_equivalent prepared full_trace rows
+
+
+theorem leaf_int32_read_exact {name : String} {layout : FlatColumn.Layout}
+    {binding : FlatColumn.Binding snapshot ⟨name, .int32, layout⟩}
+    {plan : Selective.Prepared binding (Internal.ColumnLimits limits.group)
+      Plain.ByteArray.File.policy
+      (Int32ByteArrayGroup.decodeInt32 limits.group.reader.primitive.column layout) group}
+    {budget : FlatColumn.Window.Selective.Limits} {window : Window}
+    {raw : List (Option Int32)} {output : Internal.Slots (.int32 name layout binding)}
+    (full : FlatColumn.readColumn binding (Internal.ColumnLimits limits.group)
+      Plain.ByteArray.File.policy
+      (Int32ByteArrayGroup.decodeInt32 limits.group.reader.primitive.column layout) group = .ok raw)
+    (ran : Internal.Leaf.read 0 budget window (Internal.Leaf.int32 plan) = .ok output) :
+    output = (window.select raw, (Selective.pieces window 0 plan.pages).map Selective.Piece.ordinal) := by
+  unfold Internal.Leaf.read at ran
+  cases physical : plan.read budget [window] with
+  | error cause => simp [physical, Except.mapError, Bind.bind, Except.bind] at ran
+  | ok parts =>
+    obtain ⟨decoded, decodedFull, observed⟩ := plan.read_exact physical
+    have same : decoded = raw := by
+      exact Except.ok.inj (decodedFull.symm.trans full)
+    subst raw
+    simp [physical, observed, Except.mapError, Bind.bind, Except.bind,
+      Pure.pure, Except.pure] at ran
+    exact ran.symm
+
+/-- The UTF-8 branch first applies the checked nullable decoder, then selects
+    the same source slots and callback ordinals. -/
+theorem leaf_utf8_read_exact {name : String} {layout : FlatColumn.Layout}
+    {binding : FlatColumn.Binding snapshot ⟨name, .byteArray, layout⟩}
+    {annotation : Plain.ByteArray.Utf8.Annotation}
+    {plan : Selective.Prepared binding (Internal.ColumnLimits limits.group)
+      Plain.ByteArray.File.policy
+      (Int32ByteArrayGroup.decodeByteArray limits.group.reader.primitive.column layout) group}
+    {budget : FlatColumn.Window.Selective.Limits} {window : Window}
+    {raw : List (Option Bytes)} {texts : List (Option String)}
+    {output : Internal.Slots (.utf8 name layout binding annotation)}
+    (full : FlatColumn.readColumn binding (Internal.ColumnLimits limits.group)
+      Plain.ByteArray.File.policy
+      (Int32ByteArrayGroup.decodeByteArray limits.group.reader.primitive.column layout) group = .ok raw)
+    (decoded : Plain.ByteArray.Utf8.decodeSlots group raw = .ok texts)
+    (sliced : Plain.ByteArray.Utf8.decodeSlots group (window.select raw) =
+      .ok (window.select texts))
+    (ran : Internal.Leaf.read 0 budget window (Internal.Leaf.utf8 plan) = .ok output) :
+    output = (window.select texts, (Selective.pieces window 0 plan.pages).map Selective.Piece.ordinal) := by
+  unfold Internal.Leaf.read at ran
+  cases physical : plan.read budget [window] with
+  | error cause => simp [physical, Except.mapError, Bind.bind, Except.bind] at ran
+  | ok parts =>
+    obtain ⟨bytes, bytesFull, observed⟩ := plan.read_exact physical
+    have same : bytes = raw := Except.ok.inj (bytesFull.symm.trans full)
+    subst raw
+    simp [physical, observed, sliced, Except.mapError, Bind.bind, Except.bind,
+      Pure.pure, Except.pure] at ran
+    exact ran.symm
+
+def LeafReadback {limits : Query.Limits} {checked : Events.Checked}
+    {predicate : Internal.Predicate checked} (group : Internal.Group limits checked predicate)
+    (budget : FlatColumn.Window.Selective.Limits) (window : Window) (batch : Batch checked) : Prop :=
+  ∀ i : Fin checked.width,
+    (group.leaves i).read i.val budget window = .ok
+      (window.select (batch.values i),
+        (Selective.pieces window 0 (group.leaves i).pages).map Selective.Piece.ordinal)
+
 
 end Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Leaves
