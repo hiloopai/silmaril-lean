@@ -182,7 +182,7 @@ def generate(root: Path, output: Path, rows: list[dict[str, str]], options: argp
                     raise ValueError("page size must be a power of two")
                 stream.write(f"def {name} : File {page_log} := {{ height := {height},\n")
                 stream.write(f"  byteLength := { (root / path).stat().st_size },\n")
-                stream.write(f"  root := ({term} : Tree {page_log} {height}), fits := by decide +kernel }}\n\n")
+                stream.write(f"  root := ({term} : Tree {page_log} {height}), fits := (by decide +kernel) }}\n\n")
             stream.write(f"def source : SourceIdentity := {{ fossilId := {lean_string(FOSSIL_ID)},\n")
             stream.write(f"  manifestSha256 := {lean_string(stats['manifest_sha256'])}, trackedFileCount := {stats['tracked_file_count']},\n")
             stream.write(f"  trackedBytes := {stats['tracked_bytes']}, selectedFileCount := {len(defs)},\n")
