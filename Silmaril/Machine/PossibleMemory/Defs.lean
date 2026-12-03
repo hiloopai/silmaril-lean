@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
+public import Silmaril.Prelude.PossibleString.Agreement.Defs
 public import Silmaril.Prelude.PossibleString.Union.Defs
 
 @[expose] public section
@@ -56,9 +57,10 @@ def rangeFootprint (destination length : Nat) : Set Nat :=
 
 def readRange (address length : Nat) : Set Nat := rangeFootprint address length
 
-noncomputable def restriction {α : Type u} (m : PointMemory α) (region : Set Nat) : PointMemory α := by
-  classical
-  exact fun address => if address ∈ region then cell m address else ∅
+/-- Restriction to a region: the canonical `PossibleString.restrict`, argument order
+memory first. -/
+noncomputable def restriction {α : Type u} (m : PointMemory α) (region : Set Nat) : PointMemory α :=
+  restrict region m
 
 noncomputable def overwrite {α : Type u} (clearHoles : Bool) (m : PointMemory α)
     (destination : Nat) (source : PointMemory α) (length : Nat) : PointMemory α :=
