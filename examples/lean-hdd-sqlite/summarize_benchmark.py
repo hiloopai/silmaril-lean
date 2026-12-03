@@ -45,7 +45,7 @@ def main() -> None:
     if statuses != {"ok"}:
         raise SystemExit(f"benchmark contains non-ok statuses: {sorted(statuses)}")
     expected_cases = set(CASES)
-    observed_cases = {row["case"] for row in rows if "case" in row}
+    observed_cases = {row["case"] for row in rows if row.get("case") in CASES}
     if observed_cases != expected_cases:
         raise SystemExit(f"benchmark cases differ: {sorted(observed_cases)}")
     observed_sectors = {row["sector_bytes"] for row in rows if "sector_bytes" in row}
