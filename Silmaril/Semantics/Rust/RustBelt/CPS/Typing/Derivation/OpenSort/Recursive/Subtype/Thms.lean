@@ -26,6 +26,11 @@ theorem LifetimeIncl.interp (env : Env GF Γ) {short long : LftTerm Γ}
       (env.resolveLft short) (env.resolveLft long) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.lifetime_incl_interp env incl
 
+theorem LifetimeIncl.subst {Δ : List VarSort} {short long : LftTerm Γ}
+    (incl : LifetimeIncl E L short long) (σ : Substitution Γ Δ) :
+    LifetimeIncl (E.replace σ) (L.replace σ) (short.replace σ) (long.replace σ) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.lifetime_incl_subst incl σ
+
 /-- [T-rec](https://plv.mpi-sws.org/rustbelt/popl18/appendix.pdf#page=10)
 at one ambient valuation. The two body environments extend that same
 valuation with independently chosen, directionally related self types.

@@ -182,7 +182,7 @@ def truth (value : Value) (heap : Heap := .empty) : Bool :=
   | .flatList object => (Core.Closure.Value.flatList object).truth heap
   | .dictionaryView identity => (Core.Closure.Value.dictionaryView identity).truth heap
   | .stockSet identity => (Core.Closure.Value.stockSet identity).truth heap
-  | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ => true
+  | .localModule _ | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ => true
   | .function closure => (Core.Closure.Value.function closure).truth heap
   | .boundMethod _ | .tupleIterator _ | .listIterator _ | .boundIteratorNext _ | .boundDictionary .. => true
   | .returnedTuple items => !items.isEmpty
@@ -243,6 +243,7 @@ def Effect.returnedFunctions (effect : Effect) : List Function :=
   | some globals => { space with moduleGlobals := globals }
 
 def ordinaryValue? : Value → Option Core.Closure.Value
+  | .localModule value => some (.localModule value)
   | .int value => some (.int value)
   | .bool value => some (.bool value)
   | .float64 value => some (.float64 value)
@@ -292,6 +293,8 @@ def ordinaryValue? : Value → Option Core.Closure.Value
   | .builtin .issubclass => some (.stockBuiltin .issubclass)
   | .builtin .len => some (.stockBuiltin .len)
   | .builtin .eval => some (.stockBuiltin .eval)
+  | .builtin .range => some (.stockBuiltin .range)
+  | .builtin .print => some (.stockBuiltin .print)
   | .builtin .super => some (.stockBuiltin .super)
   | .builtin .exec => some (.stockBuiltin .exec)
   | .builtin .bytes => some (.stockBuiltin .bytes)
@@ -314,10 +317,13 @@ def seededStockBuiltin : Core.Closure.StockBuiltin → Core.Module.SeededCall.Bu
   | .len => .len
   | .eval => .eval
   | .super => .super
+  | .range => .range
+  | .print => .print
   | .exec => .exec
   | .bytes => .bytes
 
 def seededValue : Core.Closure.Value → Value
+  | .localModule value => .localModule value
   | .int value => .int value
   | .bool value => .bool value
   | .float64 value => .float64 value
@@ -534,18 +540,16 @@ def assertDictionaryMembership (heap : Heap) (expected : Bool) (key : Value)
     | none => .error .unsupported
   ⟨result, none⟩
 
-/-- Reuse the existing assertion delivery and receipt on the first
-matching stock class. An unmatched exception keeps its exact payload. -/
-def observeDictionaryExpectation (classes : List Core.Closure.ExceptionClass)
-    (onReturn : AssertionArgument) (result : Result) : CallObservation :=
-  let matched := match result with
-    | .error (.raised error) => Core.Closure.matchingExceptionClass classes error.classify
-    | _ => some .exception
-  match matched with
-  | some expected =>
-    let expectation : Expectation := ⟨expected, onReturn⟩
-    ⟨expectation.deliver result, expectation.caught? result⟩
-  | none => ⟨result, none⟩
+/-- A matching callback error carries its payload in the receipt.
+The helper only needs completion and discards the successful value. -/
+def observeNativeExpectation {α : Type} (classes : List Core.Closure.ExceptionClass)
+    (onReturn : AssertionArgument) : Except Failure α → CallObservation
+  | .ok _ => ⟨.error (.raised (.assertionError onReturn)), none⟩
+  | .error (.raised error) =>
+    if (Core.Closure.matchingExceptionClass classes error.classify).isSome then
+      ⟨.ok .none, some error⟩
+    else ⟨.error (.raised error), none⟩
+  | .error .unsupported => ⟨.error .unsupported, none⟩
 
 /-- A stock text conversion materializes one tuple element per stored
 Python code point. Scalar helper dispatch keeps its existing receipts. -/
@@ -562,7 +566,15 @@ def invokeDescriptor (heap : Heap) (callee : Value) (arguments : List Value)
     | none => (⟨.error .unsupported, none⟩, heap)
     | some classes =>
       let (result, reached) := observeBoundDictionary heap method receiver values
-      (observeDictionaryExpectation classes onReturn result, reached)
+      (observeNativeExpectation classes onReturn result, reached)
+  | .helper (.assertRaises onReturn), expected :: .builtin .range :: values =>
+    match (ordinaryValue? expected).bind Core.Closure.Value.exceptionTargets? with
+    | none => (⟨.error .unsupported, none⟩, heap)
+    | some classes =>
+      let result := (Core.Closure.Executor.prepareStockRange heap ordinaryValue? values).mapError fun
+        | .defined error => Failure.raised (.runtime error)
+        | _ => .unsupported
+      (observeNativeExpectation classes onReturn result, heap)
   | .builtin .tuple, [.text text] =>
     let (value, reached) := heap.materializeFreshTuple (text.singletons.map .text)
     (⟨.ok (seededValue value), none⟩, reached)
@@ -614,6 +626,8 @@ def invokeDescriptor (heap : Heap) (callee : Value) (arguments : List Value)
       | some operands => observeNativeValue (Core.Closure.invokeAssertIsNot operands)
       | none => .error .unsupported
     (⟨result, none⟩, heap)
+  | .builtin .range, values =>
+    (⟨observeNativeValue (Core.Closure.Executor.invokeStockRange heap ordinaryValue? values), none⟩, heap)
   | .builtin .super, values =>
     (⟨observeNativeValue (Core.Closure.Class.invokeStockSuper heap ordinaryValue? values), none⟩, heap)
   | .builtin .exec, values =>
@@ -697,7 +711,7 @@ def observeFactory (space : Namespace) (state : Core.Closure.Executor.State) :
   | .finished heap (.ok (.float64 _)) | .finished heap (.ok (.exceptionClass _))
   | .finished heap (.ok (.exceptionInstance _)) | .finished heap (.ok (.exceptionTypeTuple _)) | .finished heap (.ok (.updateSequence _))
   | .finished heap (.ok (.functionTuple ..))
-  | .finished heap (.ok (.bytes _))
+  | .finished heap (.ok (.localModule _)) | .finished heap (.ok (.bytes _))
   | .finished heap (.ok (.text _)) | .finished heap (.ok (.tuple _)) | .finished heap (.ok (.tupleObject _))
   | .finished heap (.ok (.flatListData ..)) | .finished heap (.ok (.nestedListData ..))
   | .finished heap (.ok (.flatList _)) | .finished heap (.ok .stockListClass)
@@ -1179,6 +1193,16 @@ def observeComputedDictionary (space : Namespace) (context : CallContext) (name 
     | .error error => (⟨.error error, calls, none⟩, reached)
   finishGlobalWrites space result
 
+def observeAugmentedAssignment (space : Namespace) (context : CallContext) (name : String)
+    (op : Core.Closure.IntegerAugment) (right : Argument) (trackTuple : Bool) : Effect × Heap :=
+  let invocation := prepareAugmentedAssignment (callbackSession space context.heap) name op right trackTuple
+  let (observed, reached) := observeDirectCall space (invocation.runPrefix context.table context.fuel).2.state
+  let binding := do
+    let observation ← observed
+    let value ← observation.result.mapError .ofCall
+    return some (name, value)
+  finishGlobalWrites space (⟨binding, [], none⟩, reached)
+
 def observeUnpack (space : Namespace) (context : CallContext) (plan : SequenceUnpack Argument) :
     Effect × Heap :=
   let (observed, calls, reached) := observeArgumentIn space context plan.source
@@ -1417,7 +1441,7 @@ def tupleBinding (space : Namespace) : Option Core.Module.TupleDispatch.TypeBind
   (space.lookupGlobal "tuple").map fun
     | .builtin .tuple => .stockTuple
     | .none => .noneValue
-    | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .returnedTuple _ | .functionTuple .. | .listObject _ | .flatList _ | .nestedListData ..
+    | .localModule _ | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .returnedTuple _ | .functionTuple .. | .listObject _ | .flatList _ | .nestedListData ..
     | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObject _ | .linkedInstance _
     | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ | .exceptionTypeTuple _ | .updateSequence _ | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ => .nonCallable
     | .exceptionClass _ | .helper _ | .builtin _ | .function _ | .boundMethod _ | .boundIteratorNext _ | .boundDictionary .. | .stockObjectClass | .stockTypeClass | .linkedClass _ => .outsideProfile
@@ -1641,6 +1665,13 @@ def observeSequenceRead (space : Namespace) (heap : Heap)
       acceptCall destination value reached
     (⟨checked.mapError .ofCall, [], none⟩, reached)
 
+def observeLocalImport (space : Namespace) (context : CallContext) (body : LocalImportBody) :
+    Effect × Heap :=
+  let invocation := prepareLocalImport (callbackSession space context.heap) body
+  let (observed, reached) := observeDirectCall space (invocation.runPrefix context.table context.fuel).2.state
+  let completion := observed.bind fun receipt => receipt.result.mapError .ofCall
+  (⟨completion.map (fun _ => none), [], none⟩, reached)
+
 def observeModuleEvaluation (space : Namespace) (heap : Heap) (action : ModuleEvaluation) :
     Effect × Heap :=
   let globals name := (space.lookupGlobal name).bind ordinaryValue?
@@ -1687,6 +1718,9 @@ def tryCallStep {scope : Scope} (space : Namespace) (context : CallContext)
   let current := before.namespaceIn space
   let context := { context with heap := before.heap, escaped := before.escaped }
   fun
+  | .localImport body =>
+    let (item, heap) := observeLocalImport current context body
+    settleTryCall before current false item heap
   | .plain action =>
     match exceptionalStep before.heap current action with
     | .ok next => ⟨{ before with globals := next.moduleGlobals }, .ok ()⟩
@@ -1760,6 +1794,7 @@ def runTryCalls {scope : Scope} (space : Namespace) (context : CallContext)
 def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruction : Instruction scope)
     (lists : ListHeap := .empty) : Effect × Heap :=
   match instruction with
+  | .localImport body => finishGlobalWrites space (observeLocalImport space context body)
   | .scalar action => (⟨scalarBinding space context.heap action, [], none⟩, context.heap)
   | .exceptionalTry plan =>
     let outcome := runExceptionalTry space plan context.heap
@@ -1773,6 +1808,7 @@ def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruct
     let (object, heap) := context.heap.materializeDictionary display
     (⟨.ok (some (name, .dictionary object)), [], none⟩, heap)
   | .bindComputedDictionary name items => observeComputedDictionary space context name items
+  | .augAssign name op right trackTuple => observeAugmentedAssignment space context name op right trackTuple
   | .textAssertion plan => observeTextAssertion space context.heap plan
   | .sequenceUnpack plan => finishGlobalWrites space (observeUnpack space context plan)
   | .itemMutation operation => finishGlobalWrites space (observeItemMutation space context operation)

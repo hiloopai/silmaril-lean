@@ -38,9 +38,10 @@ local bi (IProp GF)
 /-- The admitted interpretation uses the same physical state in every source
 field and the borrow world's call name in the public-call interpretation. -/
 def Interp (names : Names) (targetProgram sourceProgram : Program.Table) (scalar : OpenCall.ScalarRel)
-    (maps : Maps) (target source : Sparse.State) : IProp GF :=
+    (maps : Maps) (target source : Sparse.State)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := TagView.Mixed.ReservedControl) : IProp GF :=
   iprop(Program.TablesAt names.programs targetProgram sourceProgram ∗
-    World names.borrow scalar maps.calls maps.tags maps.target maps.source target source ∗
+    World names.borrow scalar maps.calls maps.tags maps.target maps.source target source reservedAt ∗
     Public.InterpAt names.publicCalls names.borrow.calls maps.publicCalls target source ∗
     Taint.InterpAt names.taint maps.taint source)
 
@@ -48,8 +49,9 @@ def Interp (names : Names) (targetProgram sourceProgram : Program.Table) (scalar
 borrow-world projections. The underlying pure world remains available to
 existing physical restoration rules. -/
 def WithPublicHeap (names : Names) (targetProgram sourceProgram : Program.Table)
-    (scalar : OpenCall.ScalarRel) (maps : Maps) (t s : Sparse.State) : IProp GF :=
-  iprop(Interp names targetProgram sourceProgram scalar maps t s ∗
+    (scalar : OpenCall.ScalarRel) (maps : Maps) (t s : Sparse.State)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := TagView.Mixed.ReservedControl) : IProp GF :=
+  iprop(Interp names targetProgram sourceProgram scalar maps t s reservedAt ∗
     PublicHeap.Related names.borrow.tags names.publicCalls
       (heapletProjection s.blocks.layout maps.tags maps.target)
       (callProjection s.blocks.layout maps.calls) t s)

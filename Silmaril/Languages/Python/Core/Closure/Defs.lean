@@ -6,6 +6,7 @@ public import Silmaril.Languages.Python.Core.Module.ListObject.Defs
 public import Silmaril.Languages.Python.Core.Module.StockSet.Defs
 public import Silmaril.Languages.Python.Core.Text.Defs
 public import Silmaril.Languages.Python.Core.EvalText.Defs
+public import Mathlib.Data.Int.Bitwise
 
 /-! # Slot and cell interfaces for lowered Python closures -/
 
@@ -72,6 +73,8 @@ inductive ExceptionClass where
   | attributeError
   | keyError
   | indexError
+  | importError
+  | moduleNotFoundError
   | nameError
   | unboundLocalError
   | typeError
@@ -85,7 +88,8 @@ inductive ExceptionClass where
 
 /-- The ancestry relation of the represented stock classes. -/
 def ExceptionClass.catches (expected actual : ExceptionClass) : Prop :=
-  expected = .exception ∨ expected = actual ∨ (expected = .nameError ∧ actual = .unboundLocalError)
+  expected = .exception ∨ expected = actual ∨ (expected = .nameError ∧ actual = .unboundLocalError) ∨
+    (expected = .importError ∧ actual = .moduleNotFoundError)
 
 instance (expected actual : ExceptionClass) : Decidable (expected.catches actual) := by
   unfold ExceptionClass.catches
@@ -111,6 +115,10 @@ inductive StockBuiltin where
   | eval
   | exec
   | super
+  | range
+  /-- Lookup can select the stock print callable before operand preparation.
+  Its stream effects are outside the checked invocation profile. -/
+  | print
   | bytes
   deriving DecidableEq, Repr
 
@@ -217,7 +225,17 @@ inductive ListIteratorCursor where
   | exhausted
   deriving DecidableEq, Repr
 
+/-- One immutable, preinitialized module in an explicitly supplied manifest.
+Unique names in that manifest distinguish module identities. A source run
+uses a single manifest throughout. -/
+structure LocalModule where
+  name : String
+  origin : String
+  exports : List (String × Core.Module.Dictionary.Atom)
+  deriving DecidableEq, Repr
+
 inductive Value where
+  | localModule (value : LocalModule)
   | none
   | int (value : Int)
   | bool (value : Bool)
@@ -368,7 +386,7 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .int value => some (.int value)
   | .bool value => some (.bool value)
   | .none => some .none
-  | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => Option.none
+  | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => Option.none
   | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => Option.none
 
@@ -507,6 +525,7 @@ inductive Failure where
   | unsupportedStockClassReceiver
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
+  | unsupportedAugmentedAssignment
   | unsupportedPreparedCall
   | unsupportedExceptionContext
   | unsupportedHandlerFilter
@@ -529,7 +548,7 @@ def Value.asInt? : Value → Option Int
   | .int value => some value
   | .bool false => some 0
   | .bool true => some 1
-  | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => Option.none
+  | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => Option.none
   | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => Option.none
 
@@ -539,7 +558,7 @@ def Value.equalInt : Value → Int → Except Failure Value
   | .int value, right => .ok (.bool (decide (value = right)))
   | .bool false, right => .ok (.bool (decide (0 = right)))
   | .bool true, right => .ok (.bool (decide (1 = right)))
-  | .none, _ | .text _, _ | .bytes _, _ | .exceptionClass _, _ | .exceptionTypeTuple _, _ | .updateSequence _, _ | .flatList _, _ | .flatListData .., _ | .nestedListData .., _ | .dictionaryView _, _ | .dictionaryViewData .., _ | .stockSet _, _ | .stockSetData _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .functionTuple .., _ | .tupleObject _, _
+  | .localModule _, _ | .none, _ | .text _, _ | .bytes _, _ | .exceptionClass _, _ | .exceptionTypeTuple _, _ | .updateSequence _, _ | .flatList _, _ | .flatListData .., _ | .nestedListData .., _ | .dictionaryView _, _ | .dictionaryViewData .., _ | .stockSet _, _ | .stockSetData _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .functionTuple .., _ | .tupleObject _, _
   | .dictionary _, _ | .dictionaryData _, _ | .namespaceDictionaryData _, _ | .stockObjectClass, _ | .stockTypeClass, _
   | .stockObject _, _ | .linkedClass _, _ | .linkedInstance _, _ | .boundMethod _, _ | .linkedInstanceData .., _
   | .assertEqualHelper, _ | .assertIsHelper, _ | .assertIsNotHelper, _ | .assertTrueHelper, _ | .assertFalseHelper, _ | .assertFailHelper, _ | .stockHasattr, _ | .stockIsinstance, _ | .stockBuiltin _, _ | .stockStrClass, _ | .stockBoolClass, _ | .stockListClass, _ | .stockDictClass, _ | .stockSetClass, _ | .assertInHelper, _ | .assertNotInHelper, _
@@ -594,6 +613,44 @@ def trueDivideInt (numerator divisor : Int) : Except RuntimeError Silmaril.Numer
   (Core.Binary64.trueDivide numerator divisor).mapError fun
     | .zeroDivisionError => .arithmetic .zeroDivisionError
     | .overflowError => .overflowError
+
+/-- Arithmetic used by an augmented assignment after both exact integer
+operands have been saved. The divisor and shift errors retain their stock payloads. -/
+inductive IntegerAugment where
+  | add | sub | mul | trueDiv | floorDiv | modulo | pow
+  | bitAnd | bitOr | bitXor | shiftLeft | shiftRight
+
+def IntegerAugment.eval (op : IntegerAugment) (left right : Value) : Except Failure Value := do
+  let .int lhs := left | throw .unsupportedAugmentedAssignment
+  let .int rhs := right | throw .unsupportedAugmentedAssignment
+  match op with
+  | .add => return .int (IntegerOp.add.eval lhs rhs)
+  | .sub => return .int (lhs - rhs)
+  | .mul => return .int (IntegerOp.mul.eval lhs rhs)
+  | .trueDiv =>
+    (trueDivideInt lhs rhs).map .float64 |>.mapError fun
+      | .arithmetic .zeroDivisionError => error .zeroDivisionError "division by zero"
+      | .overflowError => error .overflowError "integer division result too large for a float"
+      | other => .defined other
+  | .floorDiv => divide .floorDiv "integer division or modulo by zero" lhs rhs
+  | .modulo => divide .modulo "integer modulo by zero" lhs rhs
+  | .bitAnd => return .int (Int.land lhs rhs)
+  | .bitOr => return .int (Int.lor lhs rhs)
+  | .bitXor => return .int (Int.xor lhs rhs)
+  | .pow =>
+    unless 0 ≤ rhs ∧ (lhs.natAbs.log2 + 1) * rhs.toNat ≤ 4096 do throw .unsupportedAugmentedAssignment
+    return .int (lhs ^ rhs.toNat)
+  | .shiftLeft | .shiftRight =>
+    if rhs < 0 then throw (error .valueError "negative shift count")
+    unless rhs ≤ 4096 do throw .unsupportedAugmentedAssignment
+    return .int (match op with
+      | .shiftLeft => lhs <<< rhs.toNat
+      | _ => lhs >>> rhs.toNat)
+where
+  error (cls : ExceptionClass) (message : String) : Failure :=
+    .defined (.raisedInstance (.message cls (Core.Text.ofString message)))
+  divide (op : IntDivModOp) (message : String) (lhs rhs : Int) : Except Failure Value :=
+    (op.eval lhs rhs).map .int |>.mapError fun _ => error .zeroDivisionError message
 
 def floatDivisionResult
     (result : Except Core.Binary64.FloatDivisionError Silmaril.Numeric.Ieee754.F64.Finite) :
@@ -1114,7 +1171,7 @@ def Value.truth (value : Value) (heap : Heap) : Bool :=
   | .float64 value => !value.val.isZero
   | .text value => value.truth
   | .bytes contents => !contents.isEmpty
-  | .exceptionClass _ | .exceptionInstance _ | .function _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _
+  | .localModule _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _
   | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => true
   | .tuple items => !items.isEmpty
   | .functionTuple .. => true

@@ -25,6 +25,10 @@ theorem CallSignature.interp_subst (sig : CallSignature Γ m n) (σ : Substituti
     (sig.subst σ).interp env selected = sig.interp (σ.environment env) selected :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.call_signature_subst sig σ env selected
 
+theorem Types.interp_toList (tys : Types Γ n) (env : Env GF Γ) :
+    (tys.interp env).toList = tys.toList.map (·.interp env) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.interp_toList tys env
+
 theorem CallSignature.inputs_interp (sig : CallSignature Γ m n) (choices : Vector (LftTerm Γ) m)
     (paths : Vector (Path Γ) n) (env : Env GF Γ) :
     (sig.inputs choices paths).interp env =

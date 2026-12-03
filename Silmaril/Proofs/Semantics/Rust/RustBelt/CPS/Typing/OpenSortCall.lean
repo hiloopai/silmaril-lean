@@ -62,7 +62,7 @@ theorem call_signature_subst (sig : CallSignature Γ m n) (σ : Substitution Γ 
   funext fresh
   rw [Substitution.environment_lift (b := .lft) _ _ fresh, Substitution.environment_liftLfts]
 
-private theorem interp_toList {n : Nat} (tys : Types Γ n) (env : Env GF Γ) :
+theorem interp_toList {n : Nat} (tys : Types Γ n) (env : Env GF Γ) :
     (tys.interp env).toList = tys.toList.map (·.interp env) :=
   match tys with
   | .nil => rfl

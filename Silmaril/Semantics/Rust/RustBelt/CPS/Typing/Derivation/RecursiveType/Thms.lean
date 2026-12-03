@@ -21,6 +21,16 @@ theorem mapLifetime_comp {α β γ : Type} (f : α → β) (g : β → γ) (body
     (body.mapLifetime f).mapLifetime g = body.mapLifetime (g ∘ f) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.RecursiveBody.mapLifetime_comp f g body
 
+theorem requirements_map {α β : Type} (f : α → β)
+    (self : Requirements α) (body : RecursiveBody α) :
+    (body.requirements self).map f = (body.mapLifetime f).requirements (self.map f) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.RecursiveBody.requirements_map f self body
+
+theorem fixed_requirements_map {α β : Type} (f : α → β)
+    (body : RecursiveBody α) :
+    body.fixedRequirements.map f = (body.mapLifetime f).fixedRequirements :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.RecursiveBody.fixed_requirements_map f body
+
 theorem interp_width (body : RecursiveBody) (self : PackedType GF) :
     (body.interp self).size = body.width self.size :=
   Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.RecursiveBody.interp_width body self

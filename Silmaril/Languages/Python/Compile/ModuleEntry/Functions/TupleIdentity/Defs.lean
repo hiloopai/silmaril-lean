@@ -66,7 +66,9 @@ def identify (heap : Heap) : Value → Option Identity
 allocations may describe one CPython object. -/
 def Identity.sameObject : Identity → Identity → Option Bool
   | .origin first, .origin second => if first = second then some true else none
-  | .origin _, _ | _, .origin _ => none
+  | .origin first, .allocated second | .allocated second, .origin first =>
+    if first = second then none else some false
+  | .origin _, .empty | .empty, .origin _ => some false
   | first, second => some (decide (first = second))
 
 /-- Repeated reads of the same binding have one object even when the tuple

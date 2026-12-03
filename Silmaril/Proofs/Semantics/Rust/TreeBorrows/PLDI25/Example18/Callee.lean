@@ -12,7 +12,7 @@ open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee
 open OpenCall (Program ResultRel ScalarRel PreservesCaller seq callExpr overwrite)
 
-private theorem bounds (program : Program) : Source.HeadBounds (BodyHead program) := by
+theorem bounds (program : Program) : Source.HeadBounds (BodyHead program) := by
   refine ⟨fun step => Or.inr (Or.inr (.copyBind step)), ?_⟩
   intro e s e' s' spawned h
   rcases h with h | (h | h) | h

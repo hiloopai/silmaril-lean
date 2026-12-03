@@ -404,6 +404,7 @@ inductive Error where
   | percentIntegerType (conversion : UInt8) (value : Value)
   | percentFloatInfinity (conversion : UInt8)
   | percentFloatNaN (conversion : UInt8)
+  | percentFloatType (conversion : UInt8) (value : Value)
   | percentCharacterCode (number : Int)
   | percentCharacterString
   | percentCharacterType (value : Value)

@@ -370,4 +370,48 @@ y = unknown") with
     reached.project.dictionaryEntries? ⟨2⟩ == some [] && reached.next == execInput.next
   | _ => false
 
+private def printLookup : Closure.Executor.GlobalLookup :=
+  fun name => if name == "print" then some (.stockBuiltin .print) else none
+
+private def printArguments (arguments : List (Closure.Executor.Operand callerLayout)) : State :=
+  .running ⟨heap, frame⟩ (.invoke (.readGlobal "print") arguments none) []
+
+private def earlierDictionary : Closure.Executor.Operand callerLayout :=
+  .dictionaryDisplay [(.int 1, .int 2)]
+
+#guard match advanceIn ∅ printLookup
+    (printArguments [earlierDictionary, .read (.owned 0), .dictionaryDisplay []]) with
+  | some (none, .delivering reached [] (.error (.unboundOwned 0))) =>
+    reached.next == 2 && reached.project.dictionaryEntries? ⟨1⟩ == some [(.int 1, .int 2)]
+  | _ => false
+
+#guard match advanceIn ∅ Closure.Executor.emptyGlobals
+    (printArguments [earlierDictionary, .read (.owned 0)]) with
+  | some (none, .delivering reached [] (.error (.nameError "print"))) =>
+    reached.next == 1
+  | _ => false
+
+#guard match advanceIn ∅ printLookup (printArguments [earlierDictionary]) with
+  | some (some (.fault .unsupportedPreparedCall), .faulted reached [] .unsupportedPreparedCall) =>
+    reached.next == 2 && reached.project.dictionaryEntries? ⟨1⟩ == some [(.int 1, .int 2)]
+  | _ => false
+
+private def partialImport : State :=
+  let moduleValue : LocalModule := ⟨"sample", "/manifest/sample.py", [("x", .int 5)]⟩
+  let saved : Slot callerLayout := .local 0
+  let read field := Closure.Executor.Operand.localModuleRead (.member (.slot saved) field true)
+  .running ⟨heap, frame⟩
+    (.store saved (.localModuleRead (.resolve "sample" (some moduleValue)))
+      (.storeGlobal "early" (read "x")
+        (.storeGlobal "missing" (read "absent")
+          (.storeGlobal "late" (read "x") (.ret (.literal .none)))))) []
+
+#guard match runPrefix (∅ : CodeRows) 8 partialImport with
+  | (_, .finished reached (.error (.raisedInstance (.message .importError message)))) =>
+    let lookup := reached.project.lookupGlobal Closure.Executor.emptyGlobals
+    message == Core.Text.ofString "cannot import name 'absent' from 'sample' (/manifest/sample.py)" &&
+      (match lookup "early" with | some (.int 5) => true | _ => false) &&
+      (lookup "missing").isNone && (lookup "late").isNone && reached.next == heap.next
+  | _ => false
+
 end Silmaril.Languages.Python.Core.Closure.Finite.Executor

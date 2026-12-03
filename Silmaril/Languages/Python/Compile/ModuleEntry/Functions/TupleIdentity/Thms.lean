@@ -36,6 +36,11 @@ theorem differentOrigins_unknown {first second : Nat} (different : first ≠ sec
     (Identity.origin first).sameObject (.origin second) = none := by
   simp [Identity.sameObject, different]
 
+theorem origin_fresh_distinct {origin fresh : Nat} (different : origin ≠ fresh) :
+    (Identity.origin origin).sameObject (.allocated fresh) = some false ∧
+    (Identity.allocated fresh).sameObject (.origin origin) = some false := by
+  simp [Identity.sameObject, different]
+
 theorem evaluate_same_origin {ε : Type} (heap : Heap) (lookup : String → Except ε (Option Value))
     (unsupported : ε) (left right : Operand) {value : Value} {address : Nat}
     (first : left.read lookup = .ok (some value)) (second : right.read lookup = .ok (some value))

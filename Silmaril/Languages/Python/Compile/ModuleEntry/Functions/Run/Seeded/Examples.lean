@@ -4,6 +4,7 @@ import Batteries.Data.Except
 import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NormalTry.Thms
 import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.ExceptionalTry.Thms
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry.Defs
+meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Defs
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Defs
 meta import Silmaril.Languages.Python.Core.Module.Functions.Defs
@@ -717,5 +718,160 @@ open Core.Closure in
 #guard match Class.invokeStockSuper Heap.empty some [.stockTypeClass, .stockBuiltin .int] with
   | .error .unsupportedPreparedCall => true
   | _ => false
+
+private def rangeErrorEvidence (placement : SeedPlacement) : Bool := Id.run do
+  let call expected arguments := Source.Stmt.expression
+    (.call (.name "require") (.name expected :: .name "constructor" :: arguments))
+  let source : Source.Module := ⟨[
+    call "TypeError" [],
+    call "ValueError" [.integer 1, .integer 2, .boolean false],
+    .try_ [call "TypeError" [.integer 5]]
+      [⟨some (.name "AssertionError"), none, [.assign "returned" (.integer 1)]⟩] [] []]⟩
+  let .ok compiled := Run.compile source | return false
+  let extra : Core.Module.SeededCall.Bindings :=
+    [("require", .helper (.assertRaises (.text "did not raise exception"))),
+     ("constructor", .builtin .range), ("TypeError", .exceptionClass .typeError),
+     ("ValueError", .exceptionClass .valueError), ("AssertionError", .exceptionClass .assertionError)]
+  let space : Namespace := match placement with
+    | .builtin => ⟨[], extra⟩
+    | .preamble => ⟨extra, []⟩
+  let reached := run space compiled
+  let arity := Core.Closure.Class.typeError "range expected at least 1 argument, got 0"
+  let zero := Core.Closure.RuntimeError.raisedInstance
+    (.message .valueError (Core.Text.ofString "range() arg 3 must not be zero"))
+  return reached.completion == .ok () && reached.heap.next == 0 &&
+    reached.residual.lookupGlobal "returned" == some (.int 1) &&
+    reached.calls.map (fun call => (call.observation.result, call.observation.caught)) ==
+      [(.ok .none, some (.runtime arity)), (.ok .none, some (.runtime zero)),
+       (.error (.raised (.assertionError (.text "did not raise exception"))), none)]
+
+#guard rangeErrorEvidence .builtin
+#guard rangeErrorEvidence .preamble
+
+open Core.Closure in
+#guard Executor.prepareStockRange .empty some [.bool true, .int (-5), .int (-2)] ==
+  .ok ⟨1, -5, -2⟩
+
+open Core.Closure in
+#guard match Executor.invokeStockRange .empty some [.int (2 ^ 120)] with
+  | .error .unsupportedPreparedCall => true
+  | _ => false
+
+private def unboundPrintEvidence (placement : SeedPlacement) : Bool := Id.run do
+  let source : Source.Module := ⟨[
+    .functionDef "probe" [] [
+      .expression (.call (.name "print") [.name "local_value"]),
+      .assign "local_value" (.integer 1)] [] none,
+    .expression (.call (.name "expect") [.name "UnboundLocalError", .name "probe"])]⟩
+  let .ok compiled := Run.compile source | return false
+  let extra : Core.Module.SeededCall.Bindings := [
+    ("print", .builtin .print), ("UnboundLocalError", .exceptionClass .unboundLocalError),
+    ("expect", .helper (.assertRaises (.text "did not raise exception")))]
+  let space : Namespace := match placement with
+    | .builtin => ⟨[], extra⟩
+    | .preamble => ⟨extra, []⟩
+  let reached := run space compiled
+  let some (.function probe) := reached.residual.lookupGlobal "probe" | return false
+  let error := Core.Closure.RuntimeError.unboundLocal 0
+  let diagnostic := Core.Closure.ExceptionInstance.message .unboundLocalError
+    (Core.Text.ofString "cannot access local variable 'local_value' where it is not associated with a value")
+  return reached.completion == .ok () && reached.heap.next == 0 &&
+    reached.calls.map (fun call => (call.observation.result, call.observation.caught)) ==
+      [(.ok .none, some (.runtime error))] &&
+    compiled.unboundException? probe.code.key error == some diagnostic
+
+#guard unboundPrintEvidence .builtin
+#guard unboundPrintEvidence .preamble
+
+private def augAssignEvidence (divisor : Int) (expected : Int) (completion : Except ModuleFailure Unit) :
+    Bool := Id.run do
+  let source : Source.Module := ⟨[
+    .assign "x" (.integer 17),
+    .assign "alias" (.name "x"),
+    .functionDef "rhs" [] [
+      .globalDecl ["x"], .assign "x" (.integer 90), .return_ (some (.integer divisor))] [] none,
+    .augAssign "x" .floorDiv (.call (.name "rhs") []),
+    .assign "tail" (.integer 1)]⟩
+  let .ok compiled := Run.compile source | return false
+  let reached := run Namespace.empty compiled
+  return reached.completion == completion &&
+    reached.residual.lookupGlobal "x" == some (.int expected) &&
+    reached.residual.lookupGlobal "alias" == some (.int 17) &&
+    reached.residual.lookupGlobal "tail" == (if completion.isOk then some (.int 1) else none)
+
+#guard augAssignEvidence 5 3 (.ok ())
+#guard augAssignEvidence 0 90 (.error (.raised (.runtime (.raisedInstance
+  (.message .zeroDivisionError (Core.Text.ofString "integer division or modulo by zero"))))))
+
+#guard
+  let source : Source.Module := ⟨[.assign "x" (.integer 3), .augAssign "x" .trueDiv (.integer 6),
+    .assert_ (.comparison (.name "x") [(.eq, .floatDecimal 5 (-1))]) none]⟩
+  match Run.compile source with
+  | .ok compiled => (run Namespace.empty compiled).completion.isOk
+  | .error _ => false
+
+private def tupleAugmentEvidence (op : Source.BinaryOperator) (right : Source.Expr)
+    (items : List Core.Module.TupleDispatch.Element) : Bool := Id.run do
+  let source : Source.Module := ⟨[
+    .assign "value" (.tuple [.integer 1, .integer 2]),
+    .assign "saved" (.name "value"),
+    .augAssign "value" op right,
+    .expression (.call (.name "check") [.comparison (.name "value") [(.isNot, .name "saved")]])]⟩
+  let .ok compiled := Run.compile source | return false
+  return [SeedPlacement.builtin, .preamble].all fun placement => Id.run do
+    let extra : Core.Module.SeededCall.Bindings := [("check", .helper .assertTrue)]
+    let space : Namespace := match placement with
+      | .builtin => ⟨[], extra⟩
+      | .preamble => ⟨extra, []⟩
+    let reached := run space compiled
+    let some (.tupleObject result) := reached.residual.lookupGlobal "value" | return false
+    return reached.completion == .ok () && result.contents == items &&
+      reached.heap.tupleWitness? result == some .allocated &&
+      reached.residual.lookupGlobal "saved" == some (.tupleObject ⟨some 0, [.int 1, .int 2]⟩) &&
+      reached.calls.map (fun call => (call.callee, call.observation.result)) == [("check", .ok .none)]
+
+#guard tupleAugmentEvidence .add (.tuple [.integer 3]) [.int 1, .int 2, .int 3]
+#guard tupleAugmentEvidence .mul (.integer 2) [.int 1, .int 2, .int 1, .int 2]
+
+private def localImportEvidence (placement : SeedPlacement) : Bool := Id.run do
+  let support : Source.Module := ⟨[.assign "x" (.integer 5)]⟩
+  let some manifest := LocalModules.Manifest.check
+    [⟨"sample", "/manifest/sample.py", support⟩, ⟨"other", "/manifest/other.py", support⟩]
+    | return false
+  let source : Source.Module := ⟨[
+    .importModule ⟨"sample", none⟩, .importModule ⟨"sample", some "alias"⟩,
+    .importModule ⟨"other", some "distinct"⟩,
+    .assert_ (.comparison (.name "sample") [(.is_, .name "alias")]) none,
+    .assert_ (.comparison (.name "alias") [(.isNot, .name "distinct")]) none,
+    .assert_ (.comparison (.attribute (.name "alias") "x") [(.eq, .integer 5)]) none,
+    .assign "late" (.integer 9),
+    .try_ [
+      .importFrom ["sample"] 0 [⟨"x", some "early"⟩, ⟨"absent", none⟩, ⟨"x", some "late"⟩],
+      .assert_ (.boolean false) none]
+      [⟨some (.name "ImportError"), some "caught", [.assign "saved" (.name "caught")]⟩]
+      [] [.assign "cleanup" (.name "early")]]⟩
+  let .error .localModulesRequired := Run.compile source | return false
+  let .ok compiled := Run.compileWithLocalModules source (some manifest) | return false
+  let extra : Core.Module.SeededCall.Bindings := [("ImportError", .exceptionClass .importError)]
+  let space : Namespace := match placement with
+    | .builtin => ⟨[], extra⟩
+    | .preamble => ⟨extra, []⟩
+  let initial := (Run.seed .empty).bindGlobal "ImportError" (.exceptionClass .importError)
+  let (_, state) := Run.runPrefix compiled.table 128 (.ready initial compiled.instructions)
+  let .finished ordinary .normal := state | return false
+  let seeded := run space compiled
+  let caught := Core.Closure.ExceptionInstance.message .importError
+    (Core.Text.ofString "cannot import name 'absent' from 'sample' (/manifest/sample.py)")
+  let expected := [("early", some (.int 5)), ("late", some (.int 9)), ("cleanup", some (.int 5)),
+    ("saved", some (.exceptionInstance caught)), ("caught", none), ("absent", none)]
+  return seeded.completion.isOk && seeded.calls.isEmpty &&
+    expected.all (fun (name, value) =>
+      (ordinary.globals name).map seededValue == value && seeded.residual.lookupGlobal name == value)
+
+#guard localImportEvidence .builtin
+#guard localImportEvidence .preamble
+
+#guard (LocalModules.Manifest.check [⟨"a", "a.py", ⟨[.expression (.name "side_effect")]⟩⟩]).isNone
+#guard (LocalModules.Manifest.check [⟨"a", "a.py", ⟨[]⟩⟩, ⟨"a", "other.py", ⟨[]⟩⟩]).isNone
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

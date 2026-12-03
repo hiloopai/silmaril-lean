@@ -3,9 +3,11 @@ module
 public import Silmaril.Languages.Python.Compile.Closure.Body.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ClosedGuard.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecimalLiteral.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Dictionary.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ListDisplay.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NormalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NumericArgument.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TextAssertion.Defs
@@ -246,26 +248,6 @@ inductive CallValue (scope : Scope) where
   | tuple (items : List Core.Closure.GlobalTupleItem)
   | text (value : Core.Text)
   | textSlice (receiver : Core.Text) (bounds : Core.SliceBounds)
-
-/-- Recognize a decimal token with at most one source unary sign. -/
-def decimalCallLiteral? : Source.Expr → Option (Bool × Nat × Int)
-  | .floatDecimal coefficient exponent | .unary .positive (.floatDecimal coefficient exponent) =>
-    some (false, coefficient, exponent)
-  | .unary .negative (.floatDecimal coefficient exponent) => some (true, coefficient, exponent)
-  | _ => none
-
-inductive DecimalCallLiteral (source : Source.Expr) (value : F64.Finite) : Prop where
-  | rounded {negative coefficient exponent}
-      (shape : decimalCallLiteral? source = some (negative, coefficient, exponent))
-      (result : Core.Binary64.ofDecimal? negative coefficient exponent = some value)
-
-def lowerDecimalCallLiteral? (source : Source.Expr) : Option {value // DecimalCallLiteral source value} :=
-  match shape : decimalCallLiteral? source with
-  | some (negative, coefficient, exponent) =>
-    match rounded : Core.Binary64.ofDecimal? negative coefficient exponent with
-    | some value => some ⟨value, .rounded shape rounded⟩
-    | none => none
-  | none => none
 
 inductive FloatOperandsTranslation : Source.Expr → Source.Expr → Core.Binary64.FloatOperands → Prop where
   | intFloat {left right integer floating}
@@ -797,6 +779,7 @@ receiver before using its profiled semantics. -/
 structure ModuleReceivers where
   instances : List Name := []
   dictionaries : List Name := []
+  localModules : List Name := []
 
 def lowerDictionaryMembership (scope : Scope) (negated : Bool) (key : Source.Expr) (receiver : Name) :
     Except Error {argument // ArgumentTranslation scope
@@ -1450,6 +1433,7 @@ def contextTest? (scope : Scope) :
 /-- Suites reuse the ordinary named positional call check. The remaining
 steps are the existing checked scalar and raise steps. -/
 inductive CallStep (scope : Scope) where
+  | localImport (statement : LocalModules.Statement)
   | plain (step : Step scope)
   | assertContext (test : ContextTest scope)
   | sequenceRead (destination : Destination scope) (read : SequenceRead scope)
@@ -1491,6 +1475,10 @@ inductive CallSuite (scope : Scope) (inactive : Bool) : List Source.Stmt → Lis
       (checked : SequenceUnpackTranslation scope source plan)
       (remaining : CallSuite scope inactive rest tail) :
       CallSuite scope inactive (source :: rest) (.sequenceUnpack plan :: tail)
+  | localImport {source rest statement tail}
+      (checked : LocalModules.Translation scope source statement)
+      (remaining : CallSuite scope inactive rest tail) :
+      CallSuite scope inactive (source :: rest) (.localImport statement :: tail)
   | textAssertion {source rest plan tail}
       (checked : TextAssertion.Translation scope source plan)
       (remaining : CallSuite scope inactive rest tail) :
@@ -1521,6 +1509,10 @@ def callSuite? (scope : Scope) (receivers : ModuleReceivers) (inactive : Bool) :
     (source : List Source.Stmt) → Option {steps // CallSuite scope inactive source steps}
   | [] => some ⟨[], .nil⟩
   | statement :: rest => do
+    if let some checked := LocalModules.check scope receivers.localModules statement then
+      let after := { receivers with localModules := checked.val.moduleNames receivers.localModules }
+      let tail ← callSuite? scope after inactive rest
+      return ⟨.localImport checked.val :: tail.val, .localImport checked.property tail.property⟩
     let tail ← callSuite? scope receivers inactive rest
     if let some bare := bareRaise? statement then
       return ⟨.reraise :: tail.val, .reraise bare.down tail.property⟩
@@ -1643,8 +1635,26 @@ def lowerDictionaryItems (scope : Scope) (receivers : ModuleReceivers) :
     return ⟨first.val :: second.val :: tail.val, .cons first.property second.property tail.property⟩
   | (none, _) :: _ => .error (.scalar .expressionProfile)
 
+def integerAugment? : Source.BinaryOperator → Option Core.Closure.IntegerAugment
+  | .add => some .add
+  | .sub => some .sub
+  | .mul => some .mul
+  | .trueDiv => some .trueDiv
+  | .floorDiv => some .floorDiv
+  | .modulo => some .modulo
+  | .pow => some .pow
+  | .bitAnd => some .bitAnd
+  | .bitOr => some .bitOr
+  | .bitXor => some .bitXor
+  | .shiftLeft => some .shiftLeft
+  | .shiftRight => some .shiftRight
+  | .matrixMul => none
+
 inductive Action (scope : Scope) where
+  | localImport (statement : LocalModules.Statement)
   | scalar (action : ModuleEntry.Action scope)
+  | augAssign (name : Name) (reference : GlobalReference scope name)
+      (operator : Core.Closure.IntegerAugment) (right : CallArgument scope)
   | exceptionalTry (plan : ExceptionalTry.Plan (ExceptionalTry.Step scope))
   | tryCalls (plan : ExceptionalTry.Plan (ExceptionalTry.ProtectedStep scope))
   | assertCall (plan : CallAssertion.Plan (CallArgument scope) (CallValue scope))
@@ -1702,6 +1712,11 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
   | scalar {index statement rest actions tail}
       (first : ModuleEntry.Translation tree.scope [statement] actions) (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (actions.map .scalar ++ tail)
+  | augAssign {index name operator source op value reference rest tail}
+      (checked : integerAugment? operator = some op)
+      (right : ArgumentTranslation tree.scope source value)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (.augAssign name operator source :: rest) (.augAssign name reference op value :: tail)
   | unpack {index statement rest actions tail}
       (checked : Unpack.Translation tree.scope statement actions) (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (actions.map .scalar ++ tail)
@@ -1762,6 +1777,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : SequenceUnpackTranslation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.sequenceUnpack plan :: tail)
+  | localImport {index source rest statement tail}
+      (checked : LocalModules.Translation tree.scope source statement)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (source :: rest) (.localImport statement :: tail)
   | textAssertion {index statement rest plan tail}
       (checked : TextAssertion.Translation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
@@ -1882,6 +1901,16 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
   | [] =>
     if covered : index = tree.children.length then .ok ⟨[], .done covered⟩
     else .error (.functionScope tree.scope.context.path)
+  | .augAssign name operator source :: rest => do
+    match checked : integerAugment? operator with
+    | none => throw (.scalar .statementProfile)
+    | some op =>
+      let some reference := globalReference? tree.scope name | throw (.unresolvedGlobal name)
+      let right ← lowerCallArgument tree.scope receivers source
+      let tail ← lowerPlan tree index rest { receivers with
+        instances := receivers.instances.filter (· != name)
+        dictionaries := receivers.dictionaries.filter (· != name) }
+      return ⟨.augAssign name reference op right.val :: tail.val, .augAssign checked right.property tail.property⟩
   | .functionDef name declaration body [] none :: rest => do
     let path := tree.scope.context.path ++ [index]
     match located : tree.children[index]? with
@@ -1936,7 +1965,11 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
       let tail ← lowerPlan tree index rest receivers
       return ⟨.textAssertion checked.val :: tail.val, .textAssertion checked.property tail.property⟩
   | statement :: rest => do
-    if let some checked := ClosedGuard.omitted? statement then
+    if let some checked := LocalModules.check tree.scope receivers.localModules statement then
+      let after := { receivers with localModules := checked.val.moduleNames receivers.localModules }
+      let tail ← lowerPlan tree index rest after
+      return ⟨.localImport checked.val :: tail.val, .localImport checked.property tail.property⟩
+    else if let some checked := ClosedGuard.omitted? statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨tail.val, .omittedIf checked.property tail.property⟩
     else if let some selected := NormalTry.check tree.scope statement then
@@ -2135,7 +2168,9 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         | some (name, .name original) =>
           { instances := if receivers.instances.contains original then name :: receivers.instances else receivers.instances
             dictionaries := if receivers.dictionaries.contains original then
-              name :: receivers.dictionaries else receivers.dictionaries }
+              name :: receivers.dictionaries else receivers.dictionaries
+            localModules := if receivers.localModules.contains original then name :: receivers.localModules
+              else receivers.localModules.filter (· != name) }
         | _ => receivers
       let tail ← lowerPlan tree index rest reached
       return ⟨first.val.map .scalar ++ tail.val, .scalar first.property tail.property⟩

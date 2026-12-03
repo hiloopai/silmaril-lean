@@ -81,13 +81,17 @@ mutual
     | ty :: types => width selfWidth ty :: widths selfWidth types
 end
 
-/-- The lifetime metadata computed by the source's type constructor instances. -/
-structure Requirements where
-  lifetimes : List Lft
-  external : ExternalCtx
+/-- Ordered lifetime metadata. The same calculation works on scoped
+lifetime atoms and on interpreted lifetimes. -/
+structure Requirements (α : Type := Lft) where
+  lifetimes : List α
+  external : List (α × α)
+
+def Requirements.map {α β : Type} (f : α → β) (req : Requirements α) : Requirements β :=
+  ⟨req.lifetimes.map f, req.external.map (fun (κ, parent) => (f κ, f parent))⟩
 
 mutual
-  def requirements (self : Requirements) : RecursiveBody → Requirements
+  def requirements {α : Type} (self : Requirements α) : RecursiveBody α → Requirements α
     | .self => self
     | .unit | .integer | .boolean => ⟨[], []⟩
     | .owned _ ty => requirements self ty
@@ -96,7 +100,7 @@ mutual
       ⟨[κ], inside.external ++ inside.lifetimes.map (fun α => (κ, α))⟩
     | .product types | .sum types => requirementsList self types
 
-  def requirementsList (self : Requirements) : List RecursiveBody → Requirements
+  def requirementsList {α : Type} (self : Requirements α) : List (RecursiveBody α) → Requirements α
     | [] => ⟨[], []⟩
     | ty :: types =>
       let first := requirements self ty
@@ -104,8 +108,10 @@ mutual
       ⟨first.lifetimes ++ rest.lifetimes, first.external ++ rest.external⟩
 end
 
-/-- Frozen two-pass metadata calculation for a recursive type. -/
-def fixedRequirements (body : RecursiveBody) : Requirements :=
+/-- Frozen [`type_fixpoint_wf`](https://gitlab.mpi-sws.org/iris/lambda-rust/blob/eec05e0aa61e2e8346ab380d0930bbaca4cc1a31/theories/typing/fixpoint.v#L20-37).
+Pass one interprets self with empty lifetime and edge lists. Pass two
+uses the discovered lifetime list for self, with its edge list still empty. -/
+def fixedRequirements {α : Type} (body : RecursiveBody α) : Requirements α :=
   let lifetimes := (body.requirements ⟨[], []⟩).lifetimes
   ⟨lifetimes, (body.requirements ⟨lifetimes, []⟩).external⟩
 

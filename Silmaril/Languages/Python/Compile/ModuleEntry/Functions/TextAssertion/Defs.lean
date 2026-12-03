@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecimalLiteral.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Dictionary.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TextSlice.Defs
 public import Silmaril.Languages.Python.Core.Closure.Executor.Defs
@@ -61,6 +62,8 @@ def stockClassTest? (scope : Scope) : Expr → Option Input
 inductive Expression (scope : Scope) : Expr → Input → Prop where
   | literal {source value} (checked : Dictionary.atom? source = some value) :
       Expression scope source (.literal (Core.Closure.Value.ofTupleElement value))
+  | finiteFloat {source value} (checked : DecimalCallLiteral source value) :
+      Expression scope source (.literal (.float64 value))
   | global {name} (reference : GlobalReference scope name) :
       Expression scope (.name name) (.readGlobal name)
   | tuple {elements items} (checked : elements.mapM Dictionary.atom? = some items) :
@@ -144,9 +147,12 @@ def lower (scope : Scope) : (source : Expr) → Option {operand // Expression sc
     match checked : Dictionary.atom? source with
     | some value => some ⟨.literal (Core.Closure.Value.ofTupleElement value), .literal checked⟩
     | none =>
-      match checked : stockClassTest? scope source with
-      | some operand => some ⟨operand, .classTest checked⟩
-      | none => none
+      if let some rounded := lowerDecimalCallLiteral? source then
+        some ⟨.literal (.float64 rounded.val), .finiteFloat rounded.property⟩
+      else
+        match checked : stockClassTest? scope source with
+        | some operand => some ⟨operand, .classTest checked⟩
+        | none => none
 
 inductive Plan where
   | assertion (test : Input) (message : Option Input)

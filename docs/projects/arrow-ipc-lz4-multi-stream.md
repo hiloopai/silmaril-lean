@@ -100,3 +100,76 @@ make arrow-ipc-metadata-check
 lake env leanchecker Silmaril.Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.Readback
 python3.13 -I scripts/arrow-ipc-lz4-multi-oracle/check.py
 ```
+
+## Independent multi-block record writer
+
+`Multi.Writer.emitBody` takes already materialized logical byte arrays
+and produces the padded body and ordered descriptors for one record.
+`Multi.Writer.emitRecord` also packs the stock flat signed Int32 and
+UTF-8 column inputs and writes checked V5 BUFFER/LZ4_FRAME metadata. Its
+result contains the record metadata and body. The oracle assembles one
+whole stream from that result, the stock Schema frame and exact EOS.
+
+A zero-byte array produces a zero-length descriptor with no prefix. A
+nonempty array with a frame that reduces the padded buffer extent gets
+its exact decoded size as a little-endian signed i64 prefix. The frame
+uses the standalone 64 KiB independent writer's measured run and
+stored blocks, exact content size and XXH32 checksums. When the frame
+offers no padded savings, the writer emits signed i64 `-1` and the
+literal bytes. Descriptor lengths exclude zero padding, and empty
+descriptors can share the following offset. The one-block writer
+retains its own entry point.
+[Writer](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Writer/Defs.lean) ·
+[Independent frame writer](lz4-frame-independent-blocks.md#standalone-writer-with-run-compression)
+
+The operation uses the counted reader's limit structure across the
+whole body. Before scanning contents, it checks descriptor count,
+total logical bytes, signed length width, per-buffer bytes, and
+planning work. Frame planning retains the source cuts and choices for
+candidate arrays. It computes the exact frame sizes without materializing
+encoded payloads. The writer checks total padded physical bytes,
+compressed payload bytes, total emitted LZ4 blocks, per-buffer
+compressed-plus-decoded bytes, and total work before encoding or
+packing the body. Literal and empty buffers consume zero emitted block
+units. Arrays considered for compression still pay their planning work
+when selected as literals.
+
+The logical planning charge is four units per source byte and
+descriptor plus the standalone planning charge for each candidate.
+Final work adds the standalone assembly and validation charge for
+each selected frame and 64 units per padded physical byte, decoded
+byte, descriptor and emitted block for body packing and checked
+expansion. These are conservative pass charges. In the typed path,
+bounded row and field checks precede the stock shape and byte sizing.
+The writer reserves another 32 units per logical byte, cell and
+record metadata byte before allocating typed logical buffers.
+The record metadata has its own IPC limit and the padded body must fit
+both the IPC and codec body caps. The supplied source arrays or typed
+columns are already materialized.
+
+`emitBody_readback` binds the selected modes, measured charges, and
+original ordered bytes. `Readback.packed_wire` proves exact descriptor
+offsets and zero padding, while `Readback.decoded_wire` applies the
+public counted reader's original span and budget witness.
+`emitRecord_readback` additionally recovers the exact nodes, row count
+and ordered nullable typed columns from the emitted metadata and body.
+[Readback laws](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Writer/Thms.lean)
+
+The native controls include two compressed descriptors sharing a
+block quota, a literal after an unsuccessful frame sizing, an empty
+descriptor, and exact and one-under body and record caps. The standalone
+stream fixture contains one 66,563-byte UTF-8 buffer with a 267-byte
+match block and a 1,027-byte stored block. Pinned liblz4 v1.10.0 verifies
+that sized payload, and PyArrow 26.0.1 reads the actual Lean carrier.
+The oracle checks the original descriptors, zero padding, other
+literal and empty buffers, signed endpoints, nulls and UTF-8.
+[Oracle](../../scripts/arrow-ipc-lz4-multi-writer-oracle/check.py)
+
+```sh
+roots='arrow_ipc_metadata_tests +Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Writer.Axioms'
+make check CHECK_TARGETS="$roots"
+lake env leanchecker --fresh Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Writer.Thms
+fixture_dir="$(mktemp -d)"
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures "$fixture_dir"
+python3.13 -I scripts/arrow-ipc-lz4-multi-writer-oracle/check.py "$fixture_dir/lz4-multi-record-writer.arrows"
+```

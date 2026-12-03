@@ -97,6 +97,7 @@ mutual
   inductive Stmt where
     | assign (target : Name) (value : Expr)
     | assignTargets (targets : List Target) (value : Expr)
+    | augAssign (target : Name) (operator : BinaryOperator) (value : Expr)
     | delete (target : Name)
     | deleteTargets (targets : List Target)
     | expression (value : Expr)
@@ -112,6 +113,7 @@ mutual
     | while_ (condition : Expr) (body otherwise : List Stmt)
     | for_ (target : Target) (iterator : Expr) (body otherwise : List Stmt)
     | try_ (body : List Stmt) (handlers : List ExceptHandler) (otherwise cleanup : List Stmt)
+    | importModule (name : ImportName)
     | importFrom (modulePath : List Name) (level : Nat) (names : List ImportName)
     | functionDef (name : Name) (parameters : List Parameter) (body : List Stmt)
         (decorators : List Expr := []) (returnAnnotation : Option Expr := none)

@@ -47,6 +47,44 @@ mutual
 end
 
 mutual
+  theorem requirements_map {α β : Type} (f : α → β)
+    (self : Requirements α) (body : RecursiveBody α) :
+      (body.requirements self).map f = (body.mapLifetime f).requirements (self.map f) := by
+    cases body with
+    | self | unit | integer | boolean => rfl
+    | owned _ body => exact requirements_map f self body
+    | unique κ body | shared κ body =>
+      simp only [requirements, mapLifetime]
+      rw [← requirements_map f self body]
+      simp only [Requirements.map, List.map_append, List.map_map, Function.comp_def, List.map_cons, List.map_nil]
+    | product fields | sum fields => exact requirements_list_map f self fields
+  termination_by structural body
+
+  private theorem requirements_list_map {α β : Type} (f : α → β)
+    (self : Requirements α) (fields : List (RecursiveBody α)) :
+      (requirementsList self fields).map f =
+        requirementsList (self.map f) (mapLifetimes f fields) := by
+    cases fields with
+    | nil => rfl
+    | cons head tail =>
+      simp only [requirementsList, mapLifetimes]
+      rw [← requirements_map f self head, ← requirements_list_map f self tail]
+      simp only [Requirements.map, List.map_append]
+  termination_by structural fields
+end
+
+theorem fixed_requirements_map {α β : Type} (f : α → β)
+    (body : RecursiveBody α) :
+    body.fixedRequirements.map f = (body.mapLifetime f).fixedRequirements := by
+  let lifetimes := (body.requirements ⟨[], []⟩).lifetimes
+  have support : ((body.mapLifetime f).requirements ⟨[], []⟩).lifetimes = lifetimes.map f :=
+    (congrArg Requirements.lifetimes (requirements_map f ⟨[], []⟩ body)).symm
+  unfold fixedRequirements
+  rw [support]
+  exact congrArg (Requirements.mk (lifetimes.map f))
+    (congrArg Requirements.external (requirements_map f ⟨lifetimes, []⟩ body))
+
+mutual
   theorem interp_width (body : RecursiveBody) (self : PackedType GF) :
       (body.interp self).size = body.width self.size := by
     cases body with

@@ -280,3 +280,24 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run \
 cmp "$starlark_unicode_check/lean-bits.txt" "$starlark_unicode_check/go-bits.txt"
 python3 scripts/starlark/unicode/percent-float-int-cpython.py "$starlark_unicode_check"
 ```
+
+### Fixed-precision float fields
+
+The fixtures exercise the shared finite `%f` cases, the pinned Go
+`%F` behavior, integer coercion, and failures and effects at the output
+boundary. The bit-grid drivers compare both signs and eight fractions
+for every binary64 exponent. Each record holds the unsigned bits and
+the exact text from both fields.
+
+```bash
+lake build --wfail +Silmaril.Languages.Starlark.Frontend.Module.PercentFloatDecimalChecks \
+  +Silmaril.Languages.Starlark.Binary64.DecimalFormat.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true --run \
+  scripts/starlark/unicode/PercentFloatDecimalFixtures.lean "$starlark_unicode_check"
+(
+  cd "$starlark_unicode_check/oracle"
+  go run "$starlark_repo/scripts/starlark/unicode/percent-float-decimal-oracle.go" "$starlark_unicode_check"
+)
+cmp "$starlark_unicode_check/lean-bits.txt" "$starlark_unicode_check/go-bits.txt"
+python3 scripts/starlark/unicode/percent-float-decimal-cpython.py "$starlark_unicode_check"
+```

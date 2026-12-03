@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Languages.Starlark.Binary64.DecimalFormat.Operational.Defs
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Defs
 public import Silmaril.Languages.Starlark.Binary64.Truncation.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Operational.Defs
@@ -8,6 +9,7 @@ public section
 
 namespace Silmaril.Languages.Starlark.Lists
 
+open Silmaril.Languages.Starlark.Binary64
 open Functions.Builtins (FormatPiece RendersFormat)
 
 inductive PercentIntegerOperands (conversion : UInt8) : Value → Except Error Int → Prop where
@@ -18,6 +20,25 @@ inductive PercentIntegerOperands (conversion : UInt8) : Value → Except Error I
   | invalid {value : Value} :
       (∀ number, value ≠ .scalar (.int number)) → (∀ bits, value ≠ .scalar (.float bits)) →
       PercentIntegerOperands conversion value (.error (.percentIntegerType conversion value))
+
+inductive PercentFloatOperands (conversion : UInt8) : Value → Except Error UInt64 → Prop where
+  | float (bits : UInt64) : PercentFloatOperands conversion (.scalar (.float bits)) (.ok bits)
+  | integer {number : Int} {bits : UInt64} :
+      intToFinite? number = some bits → PercentFloatOperands conversion (.scalar (.int number)) (.ok bits)
+  | overflow {number : Int} :
+      intToFinite? number = none →
+      PercentFloatOperands conversion (.scalar (.int number)) (.ok (percentFloatOverflowBits number))
+  | invalid {value : Value} :
+      (∀ bits, value ≠ .scalar (.float bits)) → (∀ number, value ≠ .scalar (.int number)) →
+      PercentFloatOperands conversion value (.error (.percentFloatType conversion value))
+
+inductive DecimalPercents (conversion : UInt8) (upper : Bool) (value : Value) :
+    Except Error FormatPiece → Prop where
+  | rendered {bits : UInt64} {text : String} :
+      PercentFloatOperands conversion value (.ok bits) → DecimalFloatText bits upper text →
+      DecimalPercents conversion upper value (.ok (.bytes text.toUTF8.data))
+  | fault {error : Error} :
+      PercentFloatOperands conversion value (.error error) → DecimalPercents conversion upper value (.error error)
 
 inductive NumericPercents (conversion : UInt8) (value : Value) : Except Error FormatPiece → Prop where
   | converted {base : Nat} {upper : Bool} {out : Except Error Int} :
@@ -66,9 +87,13 @@ inductive PercentConverts (value : Value) : UInt8 → Except Error FormatPiece �
   | quoted {out : Except Error FormatPiece} : RendersFormat true value out → PercentConverts value 114 out
   | percent : PercentConverts value 37 (.ok (.byte 37))
   | character {out : Except Error FormatPiece} : PercentCharacters value out → PercentConverts value 99 out
+  | decimal {byte : UInt8} {upper : Bool} {out : Except Error FormatPiece} :
+      byte ≠ 115 → byte ≠ 114 → byte ≠ 37 → byte ≠ 99 →
+      percentDecimalStyle byte = some upper → DecimalPercents byte upper value out →
+      PercentConverts value byte out
   | numeric {byte : UInt8} {out : Except Error FormatPiece} :
       byte ≠ 115 → byte ≠ 114 → byte ≠ 37 → byte ≠ 99 →
-      NumericPercents byte value out → PercentConverts value byte out
+      percentDecimalStyle byte = none → NumericPercents byte value out → PercentConverts value byte out
 
 /-- Use the canonical checked dictionary read, with a separate interpolation
 fault on absence. Host mappings are outside the value language. -/

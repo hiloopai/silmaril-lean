@@ -21,6 +21,17 @@ theorem mapLifetime_comp (f : α → β) (g : β → γ) (body : ParametricRecur
     (body.mapLifetime f).mapLifetime g = body.mapLifetime (g ∘ f) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.ParametricRecursiveBody.map_lifetime_comp f g body
 
+theorem requirements_map {α β : Type} {arity : Nat} (f : α → β)
+    (parameters : Fin arity → RecursiveBody.Requirements α) (self : RecursiveBody.Requirements α) (body : ParametricRecursiveBody α arity) :
+    (body.requirements parameters self).map f = (body.mapLifetime f).requirements (fun i => (parameters i).map f) (self.map f) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.ParametricRecursiveBody.requirements_map f parameters self body
+
+theorem fixed_requirements_map {α β : Type} {arity : Nat} (f : α → β)
+    (parameters : Fin arity → RecursiveBody.Requirements α) (body : ParametricRecursiveBody α arity) :
+    (body.fixedRequirements parameters).map f =
+      (body.mapLifetime f).fixedRequirements (fun i => (parameters i).map f) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.ParametricRecursiveBody.fixed_requirements_map f parameters body
+
 theorem interp_width (body : ParametricRecursiveBody Lft arity)
     (parameters : Fin arity → PackedType GF) (self : PackedType GF) :
     (interp parameters self body).size = body.width (fun i => (parameters i).size) self.size :=

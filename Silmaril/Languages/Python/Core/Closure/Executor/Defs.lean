@@ -45,7 +45,15 @@ structure CodeNamesTest (layout : Layout) where
   receiver : NameRead layout
   needle : List UInt32
 
+/-- Reads in the closed, immutable local-module profile. The resolver receives
+only the manifest entry for the requested name. -/
+inductive LocalModuleRead (layout : Layout) where
+  | resolve (requested : String) (entry : Option LocalModule)
+  | member (receiver : NameRead layout) (field : String) (fromImport : Bool)
+  | identity (left right : NameRead layout) (negated : Bool)
+
 inductive Operand (layout : Layout) where
+  | localModuleRead (operation : LocalModuleRead layout)
   | literal (value : Value)
   | read (slot : Slot layout)
   | readGlobal (name : String)
@@ -81,7 +89,9 @@ inductive Operand (layout : Layout) where
   | scalarEquality (left right : NameRead layout)
   | dictionaryEquality (left right : NameRead layout)
   | binaryInt (op : IntegerOp) (left right : Operand layout)
+  | augment (op : IntegerAugment) (left right : Slot layout)
   | tuple (items : List (TupleItem layout))
+  | trackedTuple (items : List (TupleItem layout)) (origin : Bool)
   | argumentTuple (items : List (TupleItem layout))
   | nestedListDisplay (items : List (ListDisplayItem (TupleItem layout)))
   | flatListEqual (left right : Operand layout)
@@ -158,6 +168,7 @@ inductive Fault where
   | unsupportedStockClassReceiver
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
+  | unsupportedAugmentedAssignment
   | unsupportedPreparedCall
   | unsupportedExceptionContext
   | unsupportedHandlerFilter
@@ -259,7 +270,7 @@ def readMetadata (field : MetadataField) (table : CodeTable) : Value → Except 
       match field.select definition with
       | some names => .ok names
       | none => .error (field.unavailable fn.code definition)
-  | .int _ | .bool _ | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .tuple _ | .functionTuple .. | .tupleObject _
+  | .localModule _ | .int _ | .bool _ | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .tuple _ | .functionTuple .. | .tupleObject _
   | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => .error .nonFunction
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _
   | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error .nonFunction
@@ -404,6 +415,30 @@ def linkedHasattrWith {H : Type} (ops : Preparation H) (heap : H)
   else withHeap heap ((Class.instanceAttribute (ops.project heap) instanceValue name).map
     fun (_, value) => .bool value.isSome)
 
+def LocalModuleRead.evalIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layout) :
+    LocalModuleRead layout → Except Failure Value
+  | .resolve requested entry =>
+    match entry with
+    | some value => .ok (.localModule value)
+    | none =>
+      .error (.defined (.raisedInstance (.message .moduleNotFoundError
+        (Core.Text.ofString s!"No module named '{requested}'"))))
+  | .member receiver field fromImport => do
+    let .localModule value ← receiver.evalIn globals heap frame | throw .unsupportedPreparedCall
+    match value.exports.lookup field with
+    | some exported => return Value.ofTupleElement exported
+    | none =>
+      let (kind, message) := if fromImport then
+        (ExceptionClass.importError, s!"cannot import name '{field}' from '{value.name}' ({value.origin})")
+      else (ExceptionClass.attributeError, s!"module '{value.name}' has no attribute '{field}'")
+      throw (.defined (.raisedInstance (.message kind (Core.Text.ofString message))))
+  | .identity left right negated => do
+    let lhs ← left.evalIn globals heap frame
+    let rhs ← right.evalIn globals heap frame
+    match lhs, rhs with
+    | .localModule first, .localModule second => return .bool ((decide (first = second)) != negated)
+    | _, _ => throw .unsupportedEqualityOperands
+
 def readValueAttribute (heap : Heap) (receiver : Value) (field : String) : Except Failure Value :=
   if field = Iterator.nextAttribute then Iterator.bindNext heap receiver
   else if field = Exception.contextAttribute then Exception.readContext heap receiver
@@ -449,6 +484,74 @@ def prepareBoundDictionaryClear (heap : Heap) (object : Core.Module.Dictionary.O
 def allocateReference {H : Type} (ops : Preparation H) (heap : H)
     (reference : CellId → Value) (data : Value) : EStateM.Result Failure H Value :=
   .ok (reference ⟨(ops.project heap).next⟩) (ops.allocate heap data)
+
+open Core.Module.TupleDispatch (Element) in
+/-- Use the existing tuple witness convention. A fresh object's cell stores
+its contents, while a closed constant's cell stores its origin descriptor. -/
+def allocateTrackedTuple {H : Type} (ops : Preparation H) (heap : H) (origin : Bool)
+    (contents : List Element) : EStateM.Result Failure H Value :=
+  match contents with
+  | [] => .ok (.tuple []) heap
+  | _ :: _ =>
+    let value := Value.tupleObject ⟨some (ops.project heap).next, contents⟩
+    .ok value (ops.allocate heap (if origin then value else .tuple contents))
+
+abbrev AugmentResult := Value ⊕ List Core.Module.TupleDispatch.Element
+
+def augmentTupleLimit : Nat := 4096
+
+def prepareTupleConcat (heap : Heap) (left right : Value)
+    (contents : List Core.Module.TupleDispatch.Element) : Except Failure AugmentResult := do
+  let some suffix := heap.flatTupleContents? right | do
+    let some cls := Class.exactInstanceClass? heap right | throw .unsupportedAugmentedAssignment
+    throw (.defined (Class.typeError s!"can only concatenate tuple (not \"{cls.name}\") to tuple"))
+  Core.Module.TupleDispatch.concatWith contents suffix (.ok (.inl left)) (.ok (.inl right)) fun lhs rhs =>
+    if lhs.length + rhs.length ≤ augmentTupleLimit then .ok (.inr (lhs ++ rhs))
+    else .error .unsupportedAugmentedAssignment
+
+def prepareTupleRepeat (heap : Heap) (tuple count : Value)
+    (contents : List Core.Module.TupleDispatch.Element) : Except Failure AugmentResult := do
+  let some copies := count.asInt? | do
+    let some cls := Class.exactInstanceClass? heap count | throw .unsupportedAugmentedAssignment
+    throw (.defined (Class.typeError s!"can't multiply sequence by non-int of type '{cls.name}'"))
+  unless -(2 ^ 63 : Int) ≤ copies ∧ copies < 2 ^ 63 do
+    throw (.defined (.raisedInstance (.message .overflowError
+      (Core.Text.ofString "cannot fit 'int' into an index-sized integer"))))
+  if contents.isEmpty || copies ≤ 0 then return .inl (.tuple [])
+  if copies = 1 then return .inl tuple
+  unless contents.length * copies.toNat ≤ augmentTupleLimit do throw .unsupportedAugmentedAssignment
+  return .inr (List.replicate copies.toNat contents).flatten
+
+def prepareAugment (heap : Heap) (op : IntegerAugment) (lhs rhs : Value) : Except Failure AugmentResult :=
+  match op with
+  | .add =>
+    match heap.flatTupleContents? lhs with
+    | some contents => prepareTupleConcat heap lhs rhs contents
+    | none => (op.eval lhs rhs).map .inl
+  | .mul =>
+    match heap.flatTupleContents? lhs, lhs.asInt?.bind (fun _ => heap.flatTupleContents? rhs) with
+    | some contents, _ => prepareTupleRepeat heap lhs rhs contents
+    | none, some contents => prepareTupleRepeat heap rhs lhs contents
+    | none, none => (op.eval lhs rhs).map .inl
+  | _ => (op.eval lhs rhs).map .inl
+
+def evalAugmentWith {H : Type} (ops : Preparation H) (heap : H) (frame : Frame layout)
+    (op : IntegerAugment) (left right : Slot layout) : EStateM.Result Failure H Value :=
+  let source := ops.project heap
+  let checked := do
+    let lhs ← frame.read source left
+    let rhs ← frame.read source right
+    prepareAugment source op lhs rhs
+  match checked with
+  | .ok (.inl value) => .ok value heap
+  | .ok (.inr contents) => allocateTrackedTuple ops heap false contents
+  | .error failure => .error failure heap
+
+def evalTrackedTupleWith {H : Type} (ops : Preparation H) (heap : H) (globals : GlobalLookup)
+    (frame : Frame layout) (items : List (TupleItem layout)) (origin : Bool) : EStateM.Result Failure H Value :=
+  match evalTupleContentsIn globals (ops.project heap) frame items with
+  | .ok contents => allocateTrackedTuple ops heap origin contents
+  | .error failure => .error failure heap
 
 def allocateFlatList {H : Type} (ops : Preparation H) (heap : H)
     (contents : List Core.Module.TupleDispatch.Element) : EStateM.Result Failure H Value :=
@@ -751,22 +854,71 @@ def invokeBoundDictionary {H Input : Type} (ops : Preparation H) (heap : H)
   | .items => invokeDictionaryView ops heap .items object arguments.length
   | .get | .getItem | .contains => withHeap heap (readBoundDictionary project (ops.project heap) object method arguments)
 
+/-- Normalized positional inputs to the stock constructor. This profile
+does not expose the Python range object. -/
+structure RangeArguments where
+  start : Int
+  stop : Int
+  step : Int
+  deriving DecidableEq, Repr
+
+/-- Inspect only exact represented types. A value that could invoke
+a custom index protocol is outside the checked profile. -/
+def readRangeIndex {Input : Type} (heap : Heap) (project : Input → Option Value)
+    (input : Input) : Except Failure Int := do
+  let some value := project input | throw .unsupportedPreparedCall
+  if let some integer := value.asInt? then return integer
+  let some cls := Class.exactInstanceClass? heap value | throw .unsupportedPreparedCall
+  throw (.defined (Class.typeError s!"'{cls.name}' object cannot be interpreted as an integer"))
+
+/-- Arity is checked after expression evaluation. Stock index conversion
+then checks start, stop, and step in order, followed by the zero-step check. -/
+def prepareStockRange {Input : Type} (heap : Heap) (project : Input → Option Value) :
+    List Input → Except Failure RangeArguments
+  | [] => .error (.defined (Class.typeError "range expected at least 1 argument, got 0"))
+  | [stop] => do
+    return ⟨0, ← readRangeIndex heap project stop, 1⟩
+  | [start, stop] => do
+    let first ← readRangeIndex heap project start
+    return ⟨first, ← readRangeIndex heap project stop, 1⟩
+  | [start, stop, step] => do
+    let first ← readRangeIndex heap project start
+    let last ← readRangeIndex heap project stop
+    let stride ← readRangeIndex heap project step
+    if stride = 0 then
+      throw (.defined (.raisedInstance (.message .valueError
+        (Core.Text.ofString "range() arg 3 must not be zero"))))
+    return ⟨first, last, stride⟩
+  | arguments =>
+    .error (.defined (Class.typeError s!"range expected at most 3 arguments, got {arguments.length}"))
+
+/-- Direct calls expose checked constructor errors. A successful call
+would need a represented range object, so it stays outside this profile. -/
+def invokeStockRange {Input : Type} (heap : Heap) (project : Input → Option Value)
+    (arguments : List Input) : Except Failure Value :=
+  (prepareStockRange heap project arguments).bind fun _ => .error .unsupportedPreparedCall
+
 /-- A normal callback result raises the configured assertion. A matching
 exception returns None. Other failures leave with their reached heap. -/
-def settleDictionaryExpectation {H : Type} (expected : List ExceptionClass) (onReturn : Option String) :
-    EStateM.Result Failure H Value → EStateM.Result Failure H Value
+def settleNativeExpectation {H Result : Type} (expected : List ExceptionClass) (onReturn : Option String) :
+    EStateM.Result Failure H Result → EStateM.Result Failure H Value
   | .ok _ reached => .error (.defined (onReturn.elim .assertionError (assertFailError ∘ Core.Text.ofString))) reached
   | .error (.defined error) reached =>
     if (matchingExceptionClass expected error.classify).isSome then .ok .none reached
     else .error (.defined error) reached
   | .error failure reached => .error failure reached
 
-def expectDictionaryException {H : Type} (ops : Preparation H) (heap : H) (onReturn : Option String) :
+def expectNativeException {H : Type} (ops : Preparation H) (heap : H) (onReturn : Option String) :
     List Value → EStateM.Result Failure H Value
   | expected :: .boundDictionary method object :: arguments =>
     match expected.exceptionTargets? with
     | some classes =>
-      settleDictionaryExpectation classes onReturn (invokeBoundDictionary ops heap some method object arguments)
+      settleNativeExpectation classes onReturn (invokeBoundDictionary ops heap some method object arguments)
+    | none => .error .unsupportedPreparedCall heap
+  | expected :: .stockBuiltin .range :: arguments =>
+    match expected.exceptionTargets? with
+    | some classes =>
+      settleNativeExpectation classes onReturn (withHeap heap (prepareStockRange (ops.project heap) some arguments))
     | none => .error .unsupportedPreparedCall heap
   | _ => .error .unsupportedPreparedCall heap
 
@@ -998,6 +1150,7 @@ def invokeImmediate {H : Type} (ops : Preparation H) (heap : H) (arguments : Lis
   | .stockBuiltin .issubclass =>
     withHeap heap (Class.ClassTest.invoke (ops.project heap) .subclassOf arguments)
   | .stockBuiltin .len => withHeap heap (invokeStockLen (ops.project heap) some arguments)
+  | .stockBuiltin .range => withHeap heap (invokeStockRange (ops.project heap) some arguments)
   | .stockBuiltin .super => withHeap heap (Class.invokeStockSuper (ops.project heap) some arguments)
   | .stockBuiltin .exec => invokeStockExec ops heap some arguments
   | .stockBuiltin .bytes => withHeap heap (invokeStockBytes (ops.project heap) some arguments)
@@ -1008,7 +1161,7 @@ def invokeImmediate {H : Type} (ops : Preparation H) (heap : H) (arguments : Lis
   | .boundIteratorNext receiver =>
     applyIteratorAction ops heap (Iterator.prepareBoundNext (ops.project heap) receiver arguments)
   | .boundDictionary method object => invokeBoundDictionary ops heap some method object arguments
-  | .assertRaises onReturn => expectDictionaryException ops heap onReturn arguments
+  | .assertRaises onReturn => expectNativeException ops heap onReturn arguments
   | native => withHeap heap (native.invokePure (ops.project heap) arguments)
 
 def invokePrepared {H : Type} (ops : Preparation H) (heap : H) (callee : Value)
@@ -1164,6 +1317,11 @@ def callTextPartition (heap : Heap) (receiver : Core.Text) (reverse : Bool)
 
 def compareStockFlatEquality (heap : Heap) (left right : Value) : Except Failure Bool :=
   match left, right with
+  | .float64 first, .float64 second => .ok (Core.Binary64.equal first second)
+  | .float64 floating, other | other, .float64 floating =>
+    match other.asInt? with
+    | some integer => .ok (Core.Binary64.equalInt floating integer)
+    | none => .error .unsupportedEqualityOperands
   | .flatList first, .flatList second => heap.listEqual first second
   | _, _ =>
     match heap.flatTupleContents? left, heap.flatTupleContents? right with
@@ -1326,8 +1484,10 @@ def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (
   | .readGlobal name => readHeap ops ((NameRead.global name).evalIn globals · frame)
   | .intDivMod op numerator divisor => fun heap =>
     withHeap heap ((op.eval numerator divisor).map Value.int |>.mapError .defined)
+  | .augment op left right => fun heap => evalAugmentWith ops heap frame op left right
   | .dictionaryGet test => readHeap ops (fun heap => evalDictionaryGet heap (heap.lookupGlobal globals) test)
   | .instanceDictionary receiver => readDictionaryWith ops globals frame receiver
+  | .localModuleRead operation => readHeap ops (fun heap => operation.evalIn globals heap frame)
   | .readAttribute receiver field => readHeap ops fun heap =>
     (receiver.evalIn globals heap frame).bind (fun value => readValueAttribute heap value field)
   | .readReceiverAttribute receiver field => do
@@ -1360,6 +1520,7 @@ def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (
     let second ← right.evalIn globals heap frame
     compareDictionaryValues heap first second
   | .tuple items => readHeap ops (evalTupleIn globals · frame items)
+  | .trackedTuple items origin => fun heap => evalTrackedTupleWith ops heap globals frame items origin
   | .argumentTuple items => readHeap ops (evalArgumentTupleIn globals · frame items)
   | .nestedListDisplay items => evalNestedListDisplayWith ops globals frame items
   | .flatListEqual left right => do
@@ -1471,6 +1632,7 @@ def fail (heap : Heap) (stack : Stack) : Failure → Transition
   | .unsupportedStockClassReceiver => fault heap stack .unsupportedStockClassReceiver
   | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
+  | .unsupportedAugmentedAssignment => fault heap stack .unsupportedAugmentedAssignment
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
   | .unsupportedExceptionContext => fault heap stack .unsupportedExceptionContext
   | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
@@ -1680,6 +1842,12 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
   | intDivMod (heap : Heap) (op : IntDivModOp) (numerator divisor : Int) :
       EvaluatesIn globals frame heap (.intDivMod op numerator divisor)
         (withHeap heap ((op.eval numerator divisor).map Value.int |>.mapError .defined))
+  | augment (heap : Heap) (op : IntegerAugment) (left right : Slot layout) :
+      EvaluatesIn globals frame heap (.augment op left right)
+        (evalAugmentWith Preparation.ordinary heap frame op left right)
+  | trackedTuple (heap : Heap) (items : List (TupleItem layout)) (origin : Bool) :
+      EvaluatesIn globals frame heap (.trackedTuple items origin)
+        (evalTrackedTupleWith Preparation.ordinary heap globals frame items origin)
   | dictionaryGet (heap : Heap) (test : Core.Module.Dictionary.Get) :
       EvaluatesIn globals frame heap (.dictionaryGet test) (withHeap heap (evalDictionaryGet heap (heap.lookupGlobal globals) test))
   | checkUnpack (heap : Heap) (source : NameRead layout) (expected : Nat) :
@@ -1736,6 +1904,9 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
   | instanceDictionary (heap : Heap) (receiver : NameRead layout) :
       EvaluatesIn globals frame heap (.instanceDictionary receiver)
         (readDictionaryWith Preparation.ordinary globals frame receiver heap)
+  | localModuleRead (heap : Heap) (operation : LocalModuleRead layout) :
+      EvaluatesIn globals frame heap (.localModuleRead operation)
+        (withHeap heap (operation.evalIn globals heap frame))
   | readAttribute (heap : Heap) (receiver : NameRead layout) (field : String) :
       EvaluatesIn globals frame heap (.readAttribute receiver field)
         (withHeap heap ((receiver.evalIn globals heap frame).bind fun value => readValueAttribute heap value field))
@@ -1890,6 +2061,8 @@ inductive Rejects (table : CodeTable) (arguments : List Value) (heap : Heap) :
       Rejects table arguments heap (.float64 value) (.call (.defined .notCallable))
   | nonCallableBytes (value : List UInt8) :
       Rejects table arguments heap (.bytes value) (.call (.defined .notCallable))
+  | nonCallableLocalModule (value : LocalModule) :
+      Rejects table arguments heap (.localModule value) (.call (.defined .notCallable))
   | nonCallableText (value : Core.Text) :
       Rejects table arguments heap (.text value) (.call (.defined .notCallable))
   | nonCallableDictionaryView (identity : CellId) :

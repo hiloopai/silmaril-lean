@@ -83,7 +83,7 @@ theorem protected_runtime : CallResource.ProtectedAt protectedState protector wr
 theorem ensures : CallResource.Ensures payload writerTag address :=
   ⟨Iris.Std.insert ∅ address (.ensuringAccess .strongly), rfl, rfl⟩
 
-private theorem interprets : CallResource.Interprets calls protectedState := by
+theorem interprets : CallResource.Interprets calls protectedState := by
   constructor
   · intro c p lookup
     obtain ⟨rfl, rfl⟩ := call_key lookup
@@ -108,7 +108,7 @@ private theorem interprets : CallResource.Interprets calls protectedState := by
   · intro c d p q tag xs ys first second _ _
     exact (call_key first).1.trans (call_key second).1.symm
 
-private theorem interpretation : TagView.Mixed.Interpretation protectedTags views views
+theorem interpretation : TagView.Mixed.Interpretation protectedTags views views
     protectedState protectedState := by
   have projects : TagView.Mixed.Projects protectedTags views protectedState := by
     constructor
@@ -148,7 +148,7 @@ private theorem projection_key {c : CallId} {entries : List (Tag × Location)}
   | none => simp [lookup] at found
   | some payload => exact (call_key lookup).1
 
-private theorem related :
+theorem related :
     StateRel Eq (heapletProjection protectedState.blocks.layout protectedTags views)
       (callProjection protectedState.blocks.layout calls) protectedState protectedState := by
   refine ⟨fun _ => rfl, blocks_related, rfl, rfl, rfl, ?_, ?_, ?_⟩

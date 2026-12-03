@@ -50,29 +50,32 @@ def LocalRootControl (s : Sparse.State) (loc : Location) (tag : Sparse.NumericTa
     writer.effective loc.2 = ⟨.initialized, .active⟩
 
 def Control (kind : Kind) (s : Sparse.State) (loc : Location) (tag : Sparse.NumericTag)
-    (value : Sparse.Scalar) : Prop :=
+    (value : Sparse.Scalar)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := ReservedControl) : Prop :=
   match kind with
   | .localTag => LocalRootControl s loc tag value
   | .active => ActiveControl s loc tag value
   | .publicTag => PublicControl s loc tag value
-  | .reserved => ReservedControl s loc tag value
+  | .reserved => reservedAt s loc tag value
 
 /-- One paired interpretation for local roots, protected Reserved and Active
 unique views, and public views. The same source map represents all kinds. -/
-structure Projects (tags : Table) (heap : HeapView.Map) (state : Sparse.State) : Prop where
+structure Projects (tags : Table) (heap : HeapView.Map) (state : Sparse.State)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := ReservedControl) : Prop where
   kind {tag : Sparse.NumericTag} {block : Block} {bytes : Contents} :
     get? heap (tag, block) = some bytes →
     ∃ kind, get? tags tag = some kind ∧ (kind = .localTag → bytes ≠ ∅)
   oneBlock {tag : Sparse.NumericTag} {first second : Block} {xs ys : Contents} :
     get? heap (tag, first) = some xs → get? heap (tag, second) = some ys → first = second
   control {tag : Sparse.NumericTag} {loc : Location} {value : Sparse.Scalar} {kind : Kind} :
-    get? tags tag = some kind → viewByte heap tag loc = some value → Control kind state loc tag value
+    get? tags tag = some kind → viewByte heap tag loc = some value → Control kind state loc tag value reservedAt
 
-structure Interpretation (tags : Table) (mt ms : HeapView.Map) (t s : Sparse.State) : Prop where
+structure Interpretation (tags : Table) (mt ms : HeapView.Map) (t s : Sparse.State)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := ReservedControl) : Prop where
   fresh {tag : Sparse.NumericTag} {kind : Kind} :
     get? tags tag = some kind → tag < t.nextTag ∧ tag < s.nextTag
-  target : Projects tags mt t
-  source : Projects tags ms s
+  target : Projects tags mt t reservedAt
+  source : Projects tags ms s reservedAt
   domains (tag : Sparse.NumericTag) (loc : Location) :
     (viewByte mt tag loc).isSome = (viewByte ms tag loc).isSome
 
@@ -108,8 +111,9 @@ local bi (IProp GF)
 
 /-- Tag authority and the two heap authorities, each at its original name. -/
 def Views (tagName targetName sourceName : GName) (tags : Table) (mt ms : HeapView.Map)
-    (t s : Sparse.State) : IProp GF :=
-  iprop(⌜Interpretation tags mt ms t s⌝ ∗ Authority tagName tags ∗
+    (t s : Sparse.State)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := ReservedControl) : IProp GF :=
+  iprop(⌜Interpretation tags mt ms t s reservedAt⌝ ∗ Authority tagName tags ∗
     ghost_map_auth targetName (.own 1) mt ∗ ghost_map_auth sourceName (.own 1) ms)
 
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.TagView.Mixed

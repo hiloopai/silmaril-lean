@@ -8,6 +8,11 @@ namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee
 
 open OpenCall (Program ResultRel ScalarRel PreservesCaller seq callExpr)
 
+/-- The installed body relation contains the physical copy and let rules and
+admits the standard head inversion. -/
+theorem bounds (program : Program) : Source.HeadBounds (BodyHead program) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.bounds program
+
 /-- The callee body heads present exactly the post-entry leaf reductions. -/
 theorem prim_iff {program : Program} {s s' : Sparse.State} {e : Source.Expr} {next : Thread} :
     Activation.Step program s e next s' ↔

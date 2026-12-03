@@ -107,6 +107,20 @@ def slot? (scope : Scope) (name : Name) :
     | _ => none
   | _ => none
 
+/-- Render a slot error using the failing code block's source scope.
+The caller supplies the scope at the fault, including for a free read. -/
+def unboundException? (scope : Scope) : Core.Closure.RuntimeError → Option Core.Closure.ExceptionInstance
+  | .unboundLocal index => (ordinaryNames scope)[index]?.map localError
+  | .unboundOwned index => scope.cells[index]?.map localError
+  | .unboundCapture index => scope.captures[index]?.map fun capture =>
+    .message .nameError (Core.Text.ofString
+      s!"cannot access free variable '{capture.name}' where it is not associated with a value in enclosing scope")
+  | _ => none
+where
+  localError (name : Name) : Core.Closure.ExceptionInstance :=
+    .message .unboundLocalError
+      (Core.Text.ofString s!"cannot access local variable '{name}' where it is not associated with a value")
+
 def captureOperand {parent : Scope} (entry : Entry parent) :
     Core.Closure.CaptureSlot (frameLayout parent) :=
   match entry.slot with

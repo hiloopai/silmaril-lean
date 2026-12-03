@@ -46,6 +46,46 @@ mutual
 end
 
 mutual
+  theorem requirements_map {α β : Type} {arity : Nat} (f : α → β)
+    (parameters : Fin arity → RecursiveBody.Requirements α) (self : RecursiveBody.Requirements α) (body : ParametricRecursiveBody α arity) :
+      (body.requirements parameters self).map f = (body.mapLifetime f).requirements (fun i => (parameters i).map f) (self.map f) := by
+    cases body with
+    | parameter => rfl
+    | data body => exact RecursiveBody.requirements_map f self body
+    | owned _ body => exact requirements_map f parameters self body
+    | unique κ body | shared κ body =>
+      simp only [requirements, mapLifetime]
+      rw [← requirements_map f parameters self body]
+      simp only [RecursiveBody.Requirements.map, List.map_append, List.map_map, Function.comp_def, List.map_cons, List.map_nil]
+    | product fields | sum fields => exact requirements_list_map f parameters self fields
+  termination_by structural body
+
+  private theorem requirements_list_map {α β : Type} {arity : Nat} (f : α → β)
+    (parameters : Fin arity → RecursiveBody.Requirements α) (self : RecursiveBody.Requirements α) (fields : List (ParametricRecursiveBody α arity)) :
+      (requirementsList parameters self fields).map f =
+        requirementsList (fun i => (parameters i).map f) (self.map f) (mapLifetimes f fields) := by
+    cases fields with
+    | nil => rfl
+    | cons head tail =>
+      simp only [requirementsList, mapLifetimes]
+      rw [← requirements_map f parameters self head, ← requirements_list_map f parameters self tail]
+      simp only [RecursiveBody.Requirements.map, List.map_append]
+  termination_by structural fields
+end
+
+theorem fixed_requirements_map {α β : Type} {arity : Nat} (f : α → β)
+    (parameters : Fin arity → RecursiveBody.Requirements α) (body : ParametricRecursiveBody α arity) :
+    (body.fixedRequirements parameters).map f =
+      (body.mapLifetime f).fixedRequirements (fun i => (parameters i).map f) := by
+  let lifetimes := (body.requirements parameters ⟨[], []⟩).lifetimes
+  have support : ((body.mapLifetime f).requirements (fun i => (parameters i).map f) ⟨[], []⟩).lifetimes = lifetimes.map f :=
+    (congrArg RecursiveBody.Requirements.lifetimes (requirements_map f parameters ⟨[], []⟩ body)).symm
+  unfold fixedRequirements
+  rw [support]
+  exact congrArg (RecursiveBody.Requirements.mk (lifetimes.map f))
+    (congrArg RecursiveBody.Requirements.external (requirements_map f parameters ⟨lifetimes, []⟩ body))
+
+mutual
   theorem interp_width (body : ParametricRecursiveBody Lft arity)
       (parameters : Fin arity → PackedType GF) (self : PackedType GF) :
       (interp parameters self body).size = body.width (fun i => (parameters i).size) self.size := by

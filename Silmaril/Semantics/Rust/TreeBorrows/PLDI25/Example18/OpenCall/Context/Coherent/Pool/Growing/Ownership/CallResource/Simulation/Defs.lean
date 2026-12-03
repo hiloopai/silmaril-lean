@@ -41,10 +41,11 @@ local bi (IProp GF)
 /-- One world for the supported write rule, with the pure state relation
 indexed by the same tables as the owned authority. -/
 def World (names : Names) (scalar : OpenCall.ScalarRel) (table : CallResource.Table)
-    (tags : TagView.Table) (mt ms : HeapView.Map) (t s : Sparse.State) : IProp GF :=
+    (tags : TagView.Table) (mt ms : HeapView.Map) (t s : Sparse.State)
+    (reservedAt : Sparse.State → Location → Sparse.NumericTag → Sparse.Scalar → Prop := TagView.Mixed.ReservedControl) : IProp GF :=
   iprop(⌜StateRel scalar (heapletProjection s.blocks.layout tags mt)
       (callProjection s.blocks.layout table) t s⌝ ∗
-    CallResource.World names.calls table t s ∗ Views names.tags names.target names.source tags mt ms t s)
+    CallResource.World names.calls table t s ∗ Views names.tags names.target names.source tags mt ms t s reservedAt)
 
 omit [CallResource.Resource GF] in
 /-- Linear fragments used or returned by the selected physical store. -/

@@ -159,6 +159,18 @@ private def hasYield (path : BlockPath) : Option Bool :=
         rejected = emit(source, destination, "with resource: pass\n", check=False)
         assert rejected.returncode == 1 and "unsupported With" in rejected.stderr, rejected
         assert not destination.exists()
+        emit(source, destination, "x += y\n")
+        check_lean(destination, """
+#guard match analyze pythonSource with
+  | .ok tree => tree.scope.occurrences.map (fun use => (use.occurrence.name, use.occurrence.use)) ==
+      [("x", .read), ("y", .read), ("x", .assign)]
+  | .error _ => false
+""")
+        destination.unlink()
+        for outside in ("x[0] += 1\n", "x.value += 1\n", "x @= y\n", "def f():\n    x += 1\n"):
+            rejected = emit(source, destination, outside, check=False)
+            assert rejected.returncode == 1 and "unsupported AugAssign" in rejected.stderr, rejected
+            assert not destination.exists()
 
 
 # Original MIT-licensed fixtures. Run only the successful intersection on CPython.

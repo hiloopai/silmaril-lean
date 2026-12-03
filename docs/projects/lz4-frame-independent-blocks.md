@@ -71,3 +71,113 @@ lake env leanchecker --fresh Silmaril.Formats.Compression.Lz4Frame.Multi.Thms
 python3 -I scripts/lz4-frame-multi-oracle/check.py
 python3 -I scripts/lz4-raw-oracle/check.py
 ```
+
+## Standalone stored-block writer
+
+`Multi.Writer.emit` takes an immutable `ByteArray` and emits one V1 frame
+with independent 64 KiB blocks. Each full block consumes 65,536 source
+bytes and the last block consumes any remainder. The writer emits
+stored size words, including for compressible input. Its fixed header
+advertises the unsigned 64-bit content size and both optional checksums.
+The required header checksum covers the descriptor. The per-block
+XXH32 covers the block payload and the content XXH32 covers the original
+source. Empty input emits a 23-byte frame with content size zero, no data
+blocks, and a content checksum after EndMark.
+
+For source size `n` and block count `k = ceil(n / 65536)`, the exact
+encoded size is `23 + n + 8*k`. The preflight checks the content-size
+field width and the inclusive decoded, block-count, encoded and work
+caps using the array's size before copying any bytes. The defaults are
+8 MiB decoded, 128 blocks, 9 MiB encoded and 288 Mi work units. The work
+charge is `16 * (encoded + decoded + blocks)`, a conservative allowance
+for the linear byte and block passes in partitioning, assembly,
+checksums and the checked readback. The source array is already
+materialized. Admitted writes allocate byte lists for the frame and
+run the independent reader once with the same caps.
+
+`preflight_refusal` preserves the preflight error. `emit_readback`
+relates successful emission to the public reader's exact block count
+and original bytes, and `emit_wire` gives the reader's exact consumption
+and budget witness. `emit_layout` describes the original header,
+adjacent size words, payload extents and checksums, exact source
+concatenation, EndMark, and trailer. `StoredBlocks.block_at` identifies
+the exact encoded and source intervals by block ordinal. Compressed
+data blocks, linked encoding and IPC binding are outside this writer profile.
+[Writer](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Defs.lean) ·
+[Public laws](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Thms.lean)
+
+The native controls use two full blocks and a short tail, a corrupted
+stored payload, zero-block empty input and exact and one-under caps.
+The pinned liblz4 v1.10.0 oracle decodes actual Lean output and checks
+the flags, content size, every stored word and payload, exact EndMark
+and trailer extent, and the original bytes. It pins the emitted hashes
+for an empty frame, one exact-size block and two full blocks with a
+short third block.
+[Writer oracle](../../scripts/lz4-frame-multi-oracle/check_writer.py)
+
+```sh
+roots='parquet-flat-scan-regression +Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Axioms'
+make check CHECK_TARGETS="$roots"
+lake env leanchecker --fresh Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Thms
+python3 -I scripts/lz4-frame-multi-oracle/check_writer.py
+```
+
+## Standalone writer with run compression
+
+`Multi.Writer.Compress.emit` uses the same independent 64 KiB cuts,
+content-size field, and XXH32 checksums as the stored writer. For a
+homogeneous cut of at least 13 bytes it measures the existing raw
+distance-one representation, which emits one literal, an overlapping
+match, and five final literals. It chooses that representation only if
+the payload is strictly smaller than the source cut. Other cuts use
+stored blocks. Empty input yields the same 23-byte frame as the
+stored writer. The compression profile is limited to homogeneous cuts.
+
+The input array is already materialized. The initial preflight checks
+its 64-bit size, total decoded bytes, block count, minimum envelope
+size, and planning work before conversion to a list. Planning retains
+the source cuts and the choice for each cut. It scans for homogeneity
+and measures the raw representation without allocating encoded
+payloads. For `k` cuts and encoded payload sizes `pᵢ`, it checks the exact
+carrier length `23 + 8*k + Σ pᵢ` and the full work charge before encoding
+the blocks or constructing the carrier. Each assembled payload is at
+most the size of its source cut. The admitted path allocates
+intermediate blocks and validates their checksums and interpretation,
+including one raw expansion per compressed block, then reads the
+whole carrier with the public independent reader.
+
+The default limits are 8 MiB decoded, 128 blocks, 9 MiB encoded, and
+640 Mi work units. Planning reserves `8 * (decoded + blocks)`.
+The final charge adds `32 * (encoded + decoded + blocks)` for the
+bounded passes in encoding, checksums, block verification and full
+readback. Both checks use the same work cap across the entire frame.
+The work units describe byte and block passes. The encoded cap covers
+the final carrier, while the source and selected payload sizes bound
+the intermediate byte lists.
+
+`choose_size` and `assemble_size` prove the payload and envelope
+measurements. `emit_readback` and `emit_wire` relate the emitted
+carrier to exact same-cap consumption. `BlocksWire.block_at` and
+`BlocksWire.reconstruct` identify the original compressed or stored
+intervals and their source cuts. Each compressed block has the raw LZ4
+denotation with empty history. The existing one-block Arrow writer
+shares the raw run helper for its original profile.
+[Writer](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Compress/Defs.lean) ·
+[Public laws](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Compress/Thms.lean)
+
+Pinned liblz4 v1.10.0 decodes a 66,117-byte Lean-emitted frame containing
+two 267-byte compressed blocks around a 65,536-byte stored block. The
+oracle checks the two offset-one match sequences, their final literals,
+exact physical extents and the full 196,608 decoded bytes. It also
+checks empty parity against the stored writer pin. The native controls
+exercise exact and one-under cumulative quotas and a short run that
+uses stored encoding.
+[Compression oracle](../../scripts/lz4-frame-multi-oracle/check_compressed_writer.py)
+
+```sh
+roots='parquet-flat-scan-regression +Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Compress.Axioms'
+make check CHECK_TARGETS="$roots"
+lake env leanchecker --fresh Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Compress.Thms
+python3 -I scripts/lz4-frame-multi-oracle/check_compressed_writer.py
+python3 -I scripts/lz4-frame-multi-oracle/check_writer.py
+```

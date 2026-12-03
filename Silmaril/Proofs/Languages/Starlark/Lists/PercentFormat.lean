@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Operational.Defs
 import Silmaril.Languages.Starlark.Binary64.Truncation.Thms
+import Silmaril.Languages.Starlark.Binary64.DecimalFormat.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Thms
 import Silmaril.Proofs.Languages.Starlark.Lists.PercentFormat.Character
 
@@ -10,6 +11,7 @@ public section
 namespace Silmaril.Proofs.Languages.Starlark.Lists
 
 open Silmaril.Languages.Starlark.Lists
+open Silmaril.Languages.Starlark.Binary64
 open Silmaril.Languages.Starlark.Functions.Builtins
 
 private theorem operand_eq {conversion} {value : Value} {out} (ran : PercentIntegerOperands conversion value out) :
@@ -36,6 +38,49 @@ private theorem operand_run (conversion : UInt8) (value : Value) :
     | _ => exact .invalid (by intro _ h; cases h) (by intro _ h; cases h)
   | _ => exact .invalid (by intro _ h; cases h) (by intro _ h; cases h)
 
+private theorem floatOperand_eq {conversion} {value : Value} {out} (ran : PercentFloatOperands conversion value out) :
+    percentFloatOperand conversion value = out := by
+  cases ran with
+  | float => rfl
+  | integer read | overflow read => simp [percentFloatOperand, read]
+  | invalid noFloat noInt =>
+    cases value with
+    | scalar scalar =>
+      cases scalar with
+      | float => exact (noFloat _ rfl).elim
+      | int => exact (noInt _ rfl).elim
+      | _ => rfl
+    | _ => rfl
+
+private theorem floatOperand_run (conversion : UInt8) (value : Value) :
+    PercentFloatOperands conversion value (percentFloatOperand conversion value) := by
+  cases value with
+  | scalar scalar =>
+    cases scalar with
+    | float bits => exact .float bits
+    | int number =>
+      cases read : intToFinite? number with
+      | some bits => simpa [percentFloatOperand, read] using PercentFloatOperands.integer (conversion := conversion) read
+      | none => simpa [percentFloatOperand, read] using PercentFloatOperands.overflow (conversion := conversion) read
+    | _ => exact .invalid (by intro _ h; cases h) (by intro _ h; cases h)
+  | _ => exact .invalid (by intro _ h; cases h) (by intro _ h; cases h)
+
+private theorem decimal_eq {byte upper} {value : Value} {out} (ran : DecimalPercents byte upper value out) :
+    percentFloat byte upper value = out := by
+  cases ran with
+  | rendered operand rendered =>
+    simp [percentFloat, floatOperand_eq operand, (decimalFloatText_iff ..).mp rendered, Except.map]
+  | fault operand => simp [percentFloat, floatOperand_eq operand, Except.map]
+
+private theorem decimal_run (byte : UInt8) (upper : Bool) (value : Value) :
+    DecimalPercents byte upper value (percentFloat byte upper value) := by
+  have operand := floatOperand_run byte value
+  cases read : percentFloatOperand byte value with
+  | ok bits =>
+    exact decimal_eq (.rendered (read ▸ operand) ((decimalFloatText_iff ..).mpr rfl)) ▸
+      DecimalPercents.rendered (read ▸ operand) ((decimalFloatText_iff ..).mpr rfl)
+  | error => exact decimal_eq (.fault (read ▸ operand)) ▸ DecimalPercents.fault (read ▸ operand)
+
 private theorem numeric_eq {byte} {value : Value} {out} (ran : NumericPercents byte value out) :
     percentNumeric byte value = out := by
   cases ran with
@@ -60,8 +105,10 @@ private theorem converts_eq {byte} {value : Value} {out} (ran : PercentConverts 
   | plain rendered | quoted rendered => exact (rendersFormat_iff ..).mp rendered
   | percent => rfl
   | character rendered => exact (percentCharacters_iff ..).mp rendered
-  | numeric notPlain notQuote notPercent notChar numeric =>
-    simp [percentConversion, notPlain, notQuote, notPercent, notChar, numeric_eq numeric]
+  | decimal notPlain notQuote notPercent notChar style decimal =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, style, decimal_eq decimal]
+  | numeric notPlain notQuote notPercent notChar style numeric =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, style, numeric_eq numeric]
 
 private theorem converts_run (byte : UInt8) (value : Value) :
     PercentConverts value byte (percentConversion byte value) := by
@@ -76,9 +123,15 @@ private theorem converts_run (byte : UInt8) (value : Value) :
       · by_cases character : byte = 99
         · subst byte
           exact .character ((percentCharacters_iff ..).mpr rfl)
-        · simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
-            ite_eq_right character] using
-            PercentConverts.numeric plain quoted percent character (numeric_run byte value)
+        · cases style : percentDecimalStyle byte with
+          | none =>
+            simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+              ite_eq_right character, style] using
+              PercentConverts.numeric plain quoted percent character style (numeric_run byte value)
+          | some upper =>
+            simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+              ite_eq_right character, style] using
+              PercentConverts.decimal plain quoted percent character style (decimal_run byte upper value)
 
 private theorem names_eq {heap rhs key out} (ran : PercentNames heap rhs key out) :
     percentNamed heap rhs key = out := by

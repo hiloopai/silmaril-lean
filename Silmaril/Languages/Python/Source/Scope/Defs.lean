@@ -248,6 +248,8 @@ mutual
   private def collectStmt (block : Collecting) : Stmt → Except Diagnostic Collecting
     | .assign target value => do return (← collectExpr block value).bindName target .assign
     | .assignTargets targets value => do collectTargets .assign (← collectExpr block value) targets
+    | .augAssign target _ value => do
+      return (← collectExpr (block.readName target) value).bindName target .assign
     | .delete target => .ok (block.bindName target .delete)
     | .deleteTargets targets => collectTargets .delete block targets
     | .expression value | .return_ (some value) => collectExpr block value
@@ -270,6 +272,7 @@ mutual
     | .try_ body handlers otherwise cleanup => do
       let afterHandlers ← collectHandlers (← collect block body) handlers
       collect (← collect afterHandlers otherwise) cleanup
+    | .importModule name => block.importName name
     | .importFrom _ _ names => names.foldlM Collecting.importName block
     | .functionDef name parameters body decorators returnAnnotation => do
       let outer ← collectDefaults block parameters

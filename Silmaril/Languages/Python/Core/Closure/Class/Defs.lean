@@ -337,6 +337,8 @@ def exceptionTypeName : ExceptionClass → String
   | .attributeError => "AttributeError"
   | .keyError => "KeyError"
   | .indexError => "IndexError"
+  | .importError => "ImportError"
+  | .moduleNotFoundError => "ModuleNotFoundError"
   | .nameError => "NameError"
   | .unboundLocalError => "UnboundLocalError"
   | .typeError => "TypeError"
@@ -399,6 +401,7 @@ def invokeStockSuper {Input : Type} (heap : Heap) (project : Input → Option Va
     .error (.defined (typeError s!"super() expected at most 2 arguments, got {arguments.length}"))
 
 def valueTypeName (heap : Heap) : Value → Option String
+  | .localModule _ => some "module"
   | .int _ => some "int"
   | .bool _ => some "bool"
   | .float64 _ => some "float"
@@ -416,6 +419,7 @@ def valueTypeName (heap : Heap) : Value → Option String
   | .flatList _ => some "list"
   | .dictionaryView identity => (heap.dictionaryView? identity).map fun (kind, _) => "dict_" ++ kind.name
   | .stockSet _ => some "set"
+  | .stockBuiltin .print
   | .stockHasattr | .stockIsinstance | .stockBuiltin .issubclass | .stockBuiltin .len | .stockBuiltin .eval | .stockBuiltin .exec | .stockIterator _ =>
     some "builtin_function_or_method"
   | .tupleIterator _ => some "tuple_iterator"
@@ -423,7 +427,7 @@ def valueTypeName (heap : Heap) : Value → Option String
   | .stockObject _ => some "object"
   | .stockObjectClass | .stockTypeClass | .stockStrClass | .stockBoolClass | .stockListClass
   | .stockDictClass | .stockSetClass | .linkedClass _ | .exceptionClass _
-  | .stockBuiltin .int | .stockBuiltin .float | .stockBuiltin .tuple | .stockBuiltin .super | .stockBuiltin .bytes => some "type"
+  | .stockBuiltin .int | .stockBuiltin .float | .stockBuiltin .tuple | .stockBuiltin .super | .stockBuiltin .range | .stockBuiltin .bytes => some "type"
   | .linkedInstance instanceValue => (instanceParts heap instanceValue).toOption.map
       fun (definition, _, _) => definition.name
   | .exceptionInstance exception => some (exceptionTypeName exception.classify)

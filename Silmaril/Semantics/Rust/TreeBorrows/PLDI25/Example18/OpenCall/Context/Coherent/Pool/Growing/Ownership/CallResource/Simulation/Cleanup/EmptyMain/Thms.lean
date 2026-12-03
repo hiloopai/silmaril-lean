@@ -6,6 +6,7 @@ public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Cont
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.Defs
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Public.Defs
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.Client
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.Physical
 
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain
@@ -60,6 +61,16 @@ variable {GF : BundledGFunctors.{0, 0, 0}} [CallResource.Resource GF]
   [TagView.Resource GF] [HeapView.Resource GF]
 
 local bi (IProp GF)
+
+/-- The isolated two-tag write preserves physical well-formedness. -/
+theorem written_wf (value : Int) : Source.StateWF (Guarded.EmptyMain.written value) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.written_wf value
+
+/-- Actual writer-tag copy of the stored byte with the physical protector live. -/
+theorem written_copy (value : Int) :
+    (Guarded.EmptyMain.written value).copy ⟨address, writerTag, 1⟩ =
+      some ([.integer value], Guarded.EmptyMain.written value) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.written_copy value
 
 /-- Consume initialized writer ownership through publication, close, and free on the actual heaps. -/
 theorem restored_cleanup :

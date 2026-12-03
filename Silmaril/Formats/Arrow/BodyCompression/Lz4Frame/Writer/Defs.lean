@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Defs
 public import Silmaril.Formats.Arrow.Writer.Defs
+public import Silmaril.Formats.Compression.Lz4Raw.Run.Defs
 
 /-! Emit bounded Arrow BUFFER/LZ4_FRAME bodies. Each compressed frame uses
 the independent 64 KiB profile with either one stored block or one
@@ -72,13 +73,10 @@ def header : Header := ⟨0x60, blockDescriptor, [], headerChecksum [0x60, block
 /-- Begin with one literal, extend it with a distance-one match, and leave
 five final literals. A run of at least 13 bytes satisfies both tail rules. -/
 def runBlock (byte : UInt8) (count : Nat) : List UInt8 :=
-  let code := count - 10
-  let extension := if code < 15 then [] else Compression.Lz4Raw.encodeExtension (code - 15)
-  [UInt8.ofNat (0x10 + min 15 code), byte, 1, 0] ++ extension ++
-    Compression.Lz4Raw.encodeLiteral (List.replicate 5 byte)
+  Compression.Lz4Raw.Run.encode byte count
 
 def runBlockSize (count : Nat) : Nat :=
-  10 + if count < 25 then 0 else 1 + (count - 25) / 255
+  Compression.Lz4Raw.Run.encodedSize count
 
 def frameBytes (payload : List UInt8) (stored : Bool) : List UInt8 :=
   let block : Block := ⟨KBytes.unpack 4 (payload.length + if stored then 2^31 else 0), payload, []⟩

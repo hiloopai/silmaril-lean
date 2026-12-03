@@ -61,16 +61,61 @@ def LayoutContents.subst (σ : Substitution Γ Δ) : LayoutContents Γ → Layou
   | .typed ty => .typed (ty.subst σ)
   | .uninit width => .uninit (width.subst σ)
 
+mutual
+  /-- Packed pointees for layout paths. Products retain field order, and
+  each pointer can contain a layout-dependent pointee. -/
+  inductive LayoutType (Γ : List VarSort) where
+    | plain : Ty Γ → LayoutType Γ
+    | owned : LayoutWidth Γ → LayoutType Γ → LayoutType Γ
+    | unique : LftTerm Γ → LayoutType Γ → LayoutType Γ
+    | shared : LftTerm Γ → LayoutType Γ → LayoutType Γ
+    | product : LayoutTypes Γ → LayoutType Γ
+
+  inductive LayoutTypes (Γ : List VarSort) where
+    | nil : LayoutTypes Γ
+    | cons : LayoutType Γ → LayoutTypes Γ → LayoutTypes Γ
+end
+
+mutual
+  noncomputable def LayoutType.interp (env : Env GF Γ) : LayoutType Γ → Packed.PackedType GF
+    | .plain ty => (ty.interp env).ty
+    | .owned allocation ty => Shared.OwnedPointer.packedOwnPtr (allocation.interp env) (ty.interp env)
+    | .unique κ ty => Shared.UniqueRef.packedUniqueRef (env.resolveLft κ) (ty.interp env)
+    | .shared κ ty => Packed.sharedRef (env.resolveLft κ) (ty.interp env)
+    | .product fields => Packed.packedProduct (fields.interp env)
+
+  noncomputable def LayoutTypes.interp (env : Env GF Γ) : LayoutTypes Γ → List (Packed.PackedType GF)
+    | .nil => []
+    | .cons ty fields => ty.interp env :: fields.interp env
+end
+
+mutual
+  def LayoutType.subst (σ : Substitution Γ Δ) : LayoutType Γ → LayoutType Δ
+    | .plain ty => .plain (ty.subst σ)
+    | .owned allocation ty => .owned (allocation.subst σ) (ty.subst σ)
+    | .unique κ ty => .unique (κ.replace σ) (ty.subst σ)
+    | .shared κ ty => .shared (κ.replace σ) (ty.subst σ)
+    | .product fields => .product (fields.subst σ)
+
+  def LayoutTypes.subst (σ : Substitution Γ Δ) : LayoutTypes Γ → LayoutTypes Δ
+    | .nil => .nil
+    | .cons ty fields => .cons (ty.subst σ) (fields.subst σ)
+end
+
 /-- An owned slice carries its allocation denominator independently of its
 own width. A plain entry keeps its original sorted interpretation. -/
 inductive LayoutResource (Γ : List VarSort) where
   | plain : Resource Γ → LayoutResource Γ
   | hasty : LayoutPath Γ → Ty Γ → LayoutResource Γ
+  | hastyLayout : LayoutPath Γ → LayoutType Γ → LayoutResource Γ
+  | blockedLayout : LayoutPath Γ → LftTerm Γ → LayoutType Γ → LayoutResource Γ
   | owned : LayoutPath Γ → LayoutWidth Γ → LayoutContents Γ → LayoutResource Γ
 
 noncomputable def LayoutResource.interp (env : Env GF Γ) : LayoutResource Γ → TypeCtxEntry GF
   | .plain entry => entry.interp env
   | .hasty path ty => .hasty (path.interp env) (ty.interp env).ty.own
+  | .hastyLayout path ty => .hasty (path.interp env) (ty.interp env).own
+  | .blockedLayout path κ ty => .blocked (path.interp env) (env.resolveLft κ) (ty.interp env).own
   | .owned path allocation contents =>
     let (width, own) := contents.interp env
     .hasty (path.interp env) (ownPtrOwnership (allocation.interp env) width own)
@@ -78,6 +123,8 @@ noncomputable def LayoutResource.interp (env : Env GF Γ) : LayoutResource Γ �
 def LayoutResource.subst (σ : Substitution Γ Δ) : LayoutResource Γ → LayoutResource Δ
   | .plain entry => .plain (entry.subst σ)
   | .hasty path ty => .hasty (path.subst σ) (ty.subst σ)
+  | .hastyLayout path ty => .hastyLayout (path.subst σ) (ty.subst σ)
+  | .blockedLayout path κ ty => .blockedLayout (path.subst σ) (κ.replace σ) (ty.subst σ)
   | .owned path allocation contents => .owned (path.subst σ) (allocation.subst σ) (contents.subst σ)
 
 abbrev LayoutResources (Γ : List VarSort) := List (LayoutResource Γ)
@@ -142,8 +189,11 @@ inductive LayoutCode (Γ : List VarSort) where
   | sumMemcpy : Nat → LayoutPath Γ → LayoutWidth Γ → LayoutPath Γ → LayoutCode Γ
   | new : LayoutWidth Γ → LayoutCode Γ
   | delete : LayoutWidth Γ → LayoutPath Γ → LayoutCode Γ
+  | call {n : Nat} : LayoutPath Γ → Vector (LayoutPath Γ) n → Val Γ → LayoutCode Γ
   | letIn : LayoutCode Γ → LetTail Γ → LayoutCode Γ
   | letLayout : LayoutCode Γ → LayoutLetTail Γ → LayoutCode Γ
+  | newLifetime : LayoutCode Γ → LayoutCode Γ
+  | endLifetime : LayoutCode Γ → LayoutCode Γ
 
 def LayoutCode.jump {n : Nat} (target : Val Γ) (args : Vector (Path Γ) n) : LayoutCode Γ :=
   .plain (.jump target args)
@@ -161,8 +211,12 @@ noncomputable def LayoutCode.interp (code : LayoutCode Γ) (env : Env GF Γ) : E
     sumMemcpyExpr (tag : Int) (width.interp env : Int) (dst.interp env) (src.interp env)
   | .new width => newExpr (width.interp env : Int)
   | .delete width addr => deleteExpr (width.interp env : Int) (addr.interp env)
+  | .call callee args target =>
+    callPaths (callee.interp env) (args.toList.map (LayoutPath.interp env)) (env.resolveVal target)
   | .letIn rhs tail => .letIn tail.binder (rhs.interp env) (tail.interp env)
   | .letLayout rhs tail => .letIn tail.binder (rhs.interp env) ((tail.resolve env).interp env)
+  | .newLifetime body => .letIn .anon newLifetimeExpr (body.interp env)
+  | .endLifetime body => .letIn .anon endLifetimeExpr (body.interp env)
 
 def LayoutCode.subst (code : LayoutCode Γ) (σ : Substitution Γ Δ) : LayoutCode Δ :=
   match code with
@@ -175,8 +229,11 @@ def LayoutCode.subst (code : LayoutCode Γ) (σ : Substitution Γ Δ) : LayoutCo
   | .sumMemcpy tag dst width src => .sumMemcpy tag (dst.subst σ) (width.subst σ) (src.subst σ)
   | .new width => .new (width.subst σ)
   | .delete width addr => .delete (width.subst σ) (addr.subst σ)
+  | .call callee args target => .call (callee.subst σ) (args.map (LayoutPath.subst σ)) (target.replace σ)
   | .letIn rhs tail => .letIn (rhs.subst σ) (tail.subst σ)
   | .letLayout rhs tail => .letLayout (rhs.subst σ) (tail.subst σ)
+  | .newLifetime body => .newLifetime (body.subst σ)
+  | .endLifetime body => .endLifetime (body.subst σ)
 
 structure LayoutBodyJudgment (Γ : List VarSort) where
   external : Edges Γ

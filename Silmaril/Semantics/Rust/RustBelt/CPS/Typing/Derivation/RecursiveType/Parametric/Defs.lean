@@ -76,8 +76,8 @@ end
 open RecursiveBody (Requirements)
 
 mutual
-  def requirements (parameters : Fin arity → Requirements) (selfReq : Requirements) :
-      ParametricRecursiveBody Lft arity → Requirements
+  def requirements (parameters : Fin arity → Requirements α) (selfReq : Requirements α) :
+      ParametricRecursiveBody α arity → Requirements α
     | .data body => body.requirements selfReq
     | .parameter slot => parameters slot
     | .owned _ body => requirements parameters selfReq body
@@ -86,8 +86,8 @@ mutual
       ⟨[κ], inside.external ++ inside.lifetimes.map (κ, ·)⟩
     | .product fields | .sum fields => requirementsList parameters selfReq fields
 
-  def requirementsList (parameters : Fin arity → Requirements) (selfReq : Requirements) :
-      List (ParametricRecursiveBody Lft arity) → Requirements
+  def requirementsList (parameters : Fin arity → Requirements α) (selfReq : Requirements α) :
+      List (ParametricRecursiveBody α arity) → Requirements α
     | [] => ⟨[], []⟩
     | ty :: rest =>
       let first := requirements parameters selfReq ty
@@ -97,8 +97,8 @@ end
 
 /-- Compute the same two passes as frozen `type_fixpoint_wf`, with the
 outer parameter metadata held fixed on both passes. -/
-def fixedRequirements (body : ParametricRecursiveBody Lft arity) (parameters : Fin arity → Requirements) :
-    Requirements :=
+def fixedRequirements (body : ParametricRecursiveBody α arity) (parameters : Fin arity → Requirements α) :
+    Requirements α :=
   let lifetimes := (body.requirements parameters ⟨[], []⟩).lifetimes
   ⟨lifetimes, (body.requirements parameters ⟨lifetimes, []⟩).external⟩
 

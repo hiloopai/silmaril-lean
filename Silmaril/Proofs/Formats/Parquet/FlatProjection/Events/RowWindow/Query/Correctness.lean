@@ -4,11 +4,13 @@ public import Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Def
 import all Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Defs
 import all Silmaril.Formats.Parquet.ColumnIndex.Signed.Defs
 import all Silmaril.Formats.Parquet.FlatProjection.Events.Defs
+import all Silmaril.Formats.Parquet.FlatProjection.Defs
 import all Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Defs
 import all Silmaril.Formats.Parquet.Int32ByteArrayGroup.Defs
 import Silmaril.Formats.Parquet.ColumnIndex.Signed.Pruning.Thms
 import Silmaril.Formats.Parquet.FlatColumn.Window.Selective.Thms
 import Silmaril.Formats.Parquet.FlatProjection.Events.Thms
+import Silmaril.Formats.Parquet.Snapshot.Thms
 import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Int32.Thms
 import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Thms
 import Silmaril.Semantics.Relational.Table.Thms
@@ -122,7 +124,7 @@ private theorem bound_logical (pair : Pair) : bind pair.native.schema = .ok pair
   rw [finOne j]
   rfl
 
-private theorem normalize_collect (pair : Pair) (batches : List pair.Batch) :
+theorem normalize_collect (pair : Pair) (batches : List pair.Batch) :
     (pair.normalize batches).collect =
       .ok ⟨⟨pair.logical.schema, (batches.flatMap (·.toRows)).map pair.logical.row⟩, .eos⟩ :=
   collect_ofParquet ⟨batches, .eos⟩ (bound_logical pair)
@@ -191,33 +193,80 @@ private theorem sliced_scan (prepared : Prepared limits group) (batch : prepared
   simp only [Except.map, List.flatMap_cons, List.flatMap_nil, List.append_nil, predicate_exact, Scan.select]
   rw [rowsEqual]
 
+theorem execute_equivalent (prepared : Prepared limits group) {budget : Selective.Limits}
+    {comparison : Comparison} {value : Int32} {selection : Selection}
+    {request : Request prepared budget comparison value selection}
+    {result : Execution prepared.pair}
+    (ran : prepared.execute request = .ok result) :
+    Arrow.Events.EventStream.Equivalent
+      (scanInt32 (prepared.pair.normalize result.batches) ⟨0, comparison, value⟩ selection)
+      (prepared.reference comparison value selection) := by
+  obtain ⟨batch, full⟩ := prepared.full
+  cases readNumber : prepared.numberPlan.read { budget with maxWork := request.numberWork } request.windows with
+  | error cause => simp [Prepared.execute, readNumber, Except.mapError, Bind.bind, Except.bind] at ran
+  | ok numbers =>
+    cases readText : prepared.textPlan.read { budget with maxWork := request.textWork } request.windows with
+    | error cause =>
+      simp [Prepared.execute, readNumber, readText, Except.mapError, Bind.bind, Except.bind] at ran
+    | ok texts =>
+      obtain ⟨ints, intFull, numberEq⟩ := prepared.numberPlan.read_exact readNumber
+      obtain ⟨raw, rawFull, textEq⟩ := prepared.textPlan.read_exact readText
+      have intEq : ints = batch.values 0 := Except.ok.inj (intFull.symm.trans (full_signed full))
+      have assembly : prepared.pair.assemble group numbers texts =
+          .ok (request.windows.map fun w => sliceBatch w batch) := by
+        rw [numberEq, textEq, intEq]
+        exact assemble_exact batch request.windows _ _ raw (full_text full rawFull)
+      simp only [Prepared.execute, readNumber, readText, Except.mapError, Bind.bind, Except.bind,
+        assembly, Pure.pure, Except.pure] at ran
+      cases ran
+      rw [request.retained]
+      exact sliced_scan prepared batch full comparison value selection
+
+theorem full_read (prepared : Prepared limits group) :
+    ∃ batch, prepared.pair.native.readGroup limits.reader group = .ok batch :=
+  prepared.full
+
 theorem run_equivalent (prepared : Prepared limits group) {budget : Selective.Limits}
     {comparison : Comparison} {value : Int32} {selection : Selection} {result : Result}
     (ran : prepared.run budget comparison value selection = .ok result) :
     Arrow.Events.EventStream.Equivalent result.stream (prepared.reference comparison value selection) := by
-  obtain ⟨batch, full⟩ := prepared.full
-  cases plan : prepared.preflight budget comparison value selection with
+  cases plan : prepared.plan budget comparison value selection with
   | error cause => simp [Prepared.run, plan, Bind.bind, Except.bind] at ran
   | ok request =>
-    obtain ⟨⟨windows, numberWork, textWork⟩, retained⟩ := request
-    cases readNumber : prepared.numberPlan.read { budget with maxWork := numberWork } windows with
-    | error cause => simp [Prepared.run, plan, readNumber, Except.mapError, Bind.bind, Except.bind] at ran
-    | ok numbers =>
-      cases readText : prepared.textPlan.read { budget with maxWork := textWork } windows with
-      | error cause =>
-        simp [Prepared.run, plan, readNumber, readText, Except.mapError, Bind.bind, Except.bind] at ran
-      | ok texts =>
-        obtain ⟨ints, intFull, numberEq⟩ := prepared.numberPlan.read_exact readNumber
-        obtain ⟨raw, rawFull, textEq⟩ := prepared.textPlan.read_exact readText
-        have intEq : ints = batch.values 0 := Except.ok.inj (intFull.symm.trans (full_signed full))
-        have assembly : prepared.pair.assemble group numbers texts =
-            .ok (windows.map fun w => sliceBatch w batch) := by
-          rw [numberEq, textEq, intEq]
-          exact assemble_exact batch windows _ _ raw (full_text full rawFull)
-        simp only [Prepared.run, plan, readNumber, readText, Except.mapError, Bind.bind, Except.bind,
-          assembly, Pure.pure, Except.pure] at ran
-        cases ran
-        rw [show windows = prepared.windows comparison value from retained]
-        exact sliced_scan prepared batch full comparison value selection
+    cases executed : prepared.execute request with
+    | error cause => simp [Prepared.run, plan, executed, Bind.bind, Except.bind] at ran
+    | ok output =>
+      simp only [Prepared.run, plan, executed, Bind.bind, Except.bind, Pure.pure, Except.pure] at ran
+      cases ran
+      exact execute_equivalent prepared executed
+
+theorem openFile_exact {limits : Parquet.FlatProjection.Events.Limits} {source : Bytes}
+    {numberOrdinal textOrdinal : Nat} {pair : Pair}
+    (bound : Pair.openFile limits source numberOrdinal textOrdinal = .ok pair) :
+    pair.snapshot.bytes = source ∧ pair.number.columnOrdinal = numberOrdinal ∧
+      pair.text.columnOrdinal = textOrdinal := by
+  cases opened : Parquet.FlatProjection.Events.openFile limits source #[numberOrdinal, textOrdinal] with
+  | error cause => simp [Pair.openFile, opened, Except.mapError, Bind.bind, Except.bind] at bound
+  | ok native =>
+    have ⟨snapshot, width, bindings⟩ := Parquet.FlatProjection.Events.openFile_exact opened
+    simp only [Pair.openFile, opened, Except.mapError, Bind.bind, Except.bind] at bound
+    split at bound
+    next enough =>
+      have intOrdinal := (bindings ⟨0, Nat.zero_lt_of_lt enough⟩).2
+      have textOrdinal := (bindings ⟨1, enough⟩).2
+      split at bound
+      next name layout integer heq =>
+        split at bound
+        next tname tlayout text annotation teq =>
+          simp only [Pure.pure, Except.pure, Except.ok.injEq] at bound
+          subst pair
+          refine ⟨Snapshot.check_bytes snapshot, ?_, ?_⟩
+          · simpa [heq, Parquet.FlatProjection.Events.Bound.ordinal, FlatProjection.Bound.ordinal,
+              FlatProjection.Bound.binding] using intOrdinal
+          · simpa [teq, Parquet.FlatProjection.Events.Bound.ordinal, FlatProjection.Bound.ordinal,
+              FlatProjection.Bound.binding] using textOrdinal
+        next => cases bound
+      next => cases bound
+    next => cases bound
 
 end Silmaril.Proofs.Formats.Parquet.FlatProjection.Events.RowWindow.Query

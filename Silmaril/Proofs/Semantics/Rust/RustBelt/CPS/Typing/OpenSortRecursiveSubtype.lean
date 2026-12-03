@@ -38,6 +38,16 @@ theorem types_get_interp (types : Types Γ n) (env : Env GF Γ) (i : Fin n) :
         rw [Vector.getElem_append_right _ (Nat.succ_le_succ (Nat.zero_le _))]
         exact ih tail j
 
+theorem lifetime_incl_subst {Δ : List VarSort} {short long : LftTerm Γ} (witness : LifetimeIncl E L short long)
+    (σ : Substitution Γ Δ) :
+    LifetimeIncl (E.replace σ) (L.replace σ) (short.replace σ) (long.replace σ) := by
+  induction witness with
+  | refl κ => exact .refl (κ.replace σ)
+  | localParent entry parent =>
+    exact .localParent (List.mem_map.mpr ⟨_, entry, rfl⟩) (List.mem_map.mpr ⟨_, parent, rfl⟩)
+  | externalEdge edge => exact .externalEdge (List.mem_map.mpr ⟨_, edge, rfl⟩)
+  | trans _ _ first second => exact .trans first second
+
 private theorem lifetime_incl_resolve {short long : LftTerm Γ}
     (incl : LifetimeIncl E L short long) (env : Env GF Γ) :
     LifetimeInclusion (L.interp env) (E.interp env) (env.resolveLft short) (env.resolveLft long) := by

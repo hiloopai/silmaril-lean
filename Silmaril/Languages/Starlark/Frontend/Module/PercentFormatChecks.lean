@@ -77,9 +77,10 @@ private def cases : List (String × String × Error) :=
    ("key_without_conversion", faultCall "%(x)" "{'x': 1}", .percentIncomplete),
    ("mapping_advances", faultCall "%(x)d %s" "{'x': 1}", .percentNotEnough),
    ("integer_bool", faultCall "%d" "True", .percentIntegerType 100 (.scalar (.bool true))),
-   ("float_conversion", faultCall "%f" "2", .percentUnsupported 102),
    ("oversize", oversize, .sequenceSizeLimit 65540),
    ("late_unknown", lateUnknown, .percentUnknown 113)]
+
+private def decimal : String := faultCall "%f" "2"
 
 private def character : String := faultCall "%c" "65"
 
@@ -87,7 +88,7 @@ private def aggregate : String := faultCall "%s" "((1, 2),)"
 
 public def percentFormatFixtures : List (String × String) :=
   [("shared", shared), ("quotes", quotes), ("mapped_percent", mappedPercent),
-    ("raw", raw), ("left_fault", leftFault), ("aggregate", aggregate), ("char_conversion", character)] ++
+    ("raw", raw), ("left_fault", leftFault), ("aggregate", aggregate), ("char_conversion", character), ("float_conversion", decimal)] ++
     cases.map fun (name, source, _) => (name, source)
 
 private def observations (source : String) (checks : List (String × Lists.Value)) : Bool :=
@@ -102,6 +103,7 @@ private def observations (source : String) (checks : List (String × Lists.Value
   ("mapped", .string "雪 4 雪"), ("unused_map", .string "%"), ("num", .scalar (.int 2)),
   ("float_mod", .scalar (.bool true)),
   ("at_cap", .string ("aa\"" ++ String.join (List.replicate 10922 r#"\u200b"#) ++ "\""))]
+#guard observations decimal [("out", .string "2.000000")]
 #guard observations character [("out", .string "A")]
 #guard observations quotes [("out", .string r#""é""#)]
 #guard observations mappedPercent [("out", .string "%")]

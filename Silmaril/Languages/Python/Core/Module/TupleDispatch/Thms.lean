@@ -34,18 +34,18 @@ theorem construct_nonCallable (heap reached : Heap) (object : Object)
   simp [construct, constructWith, prepared, Except.bind]
 
 theorem concat_empty_left (heap : Heap) (left right : Object) (empty : left.contents = []) :
-    concat heap left right = (right, heap) := by simp [concat, empty]
+    concat heap left right = (right, heap) := by simp [concat, concatWith, empty]
 
 theorem concat_empty_right (heap : Heap) (left right : Object) (nonempty : left.contents ≠ [])
     (empty : right.contents = []) : concat heap left right = (left, heap) := by
-  simp [concat, nonempty, empty]
+  simp [concat, concatWith, nonempty, empty]
 
 theorem concat_nonempty (heap : Heap) (left right : Object)
     (leftPresent : left.contents ≠ []) (rightPresent : right.contents ≠ []) :
     concat heap left right =
       (⟨some heap.objects.size, left.contents ++ right.contents⟩,
         ⟨heap.objects.push (left.contents ++ right.contents)⟩) := by
-  cases left with | mk address contents => cases contents <;> simp_all [concat, Heap.materialize]
+  cases left with | mk address contents => cases contents <;> simp_all [concat, concatWith, Heap.materialize]
 
 theorem callUnbound_lookup_failure (heap : Heap) (binding : Option TypeBinding) (method : Method)
     (receiver argument : Literal) (error : Failure) (failed : lookupUnbound binding method = .error error) :

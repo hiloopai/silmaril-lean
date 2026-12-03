@@ -42,10 +42,16 @@ def Heap.materialize (heap : Heap) (contents : List Element) : Object × Heap :=
   | [] => (⟨none, []⟩, heap)
   | _ :: _ => (⟨some heap.objects.size, contents⟩, ⟨heap.objects.push contents⟩)
 
+/-- Select the reused operand before allocating the result of concatenation. -/
+def concatWith {α : Type} (left right : List Element) (reuseLeft reuseRight : α)
+    (fresh : List Element → List Element → α) : α :=
+  if left.isEmpty then reuseRight
+  else if right.isEmpty then reuseLeft
+  else fresh left right
+
 def concat (heap : Heap) (left right : Object) : Object × Heap :=
-  if left.contents.isEmpty then (right, heap)
-  else if right.contents.isEmpty then (left, heap)
-  else heap.materialize (left.contents ++ right.contents)
+  concatWith left.contents right.contents (left, heap) (right, heap)
+    (fun lhs rhs => heap.materialize (lhs ++ rhs))
 
 def equalContents (left right : List Element) : Bool :=
   left.isEqv right Element.equal

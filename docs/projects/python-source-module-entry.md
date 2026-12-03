@@ -1035,7 +1035,10 @@ when binding a closed nonempty display. The witness occupies a slot in the
 same closure heap and follows the descriptor through assignment and stock
 `tuple(existing)`. Equal witnesses prove positive identity. Different
 closed origins leave both identity operators undefined in this profile,
-since CPython can share a constant across literal sites.
+since CPython can share a constant across literal sites. A fresh runtime
+allocation at a different address is distinct from a saved constant.
+An origin witness always describes a nonempty tuple, so it is also
+distinct from the canonical empty tuple.
 
 The opt-in `legacyTupleIdentitySeed` supplies the stock `___assertTrue`
 helper. For a Boolean argument, the helper's receipt records `None` on success
@@ -1182,6 +1185,86 @@ overwrites, assertion failure, an unbound read and arithmetic failure.
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Thms
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Run.Thms
 ```
+
+## Module-level augmented assignment
+
+The source runner accepts augmented assignment to a bare name in the
+module body. It reads the target through the live module and builtin
+lookup, saves that value, and prepares the RHS once with the existing
+argument evaluator. A successful operation binds the result in the
+module. Any RHS writes already reached survive an operand or arithmetic
+failure, including writes to the target. Ordinary and Finite execution
+share the same body, with the existing projection preserving its event
+sequence and reached state.
+
+The numeric profile accepts exact integers for addition, subtraction,
+multiplication, true division, floor division, remainder, power, shifts
+and bitwise operations. True division uses the checked binary64 result.
+Zero divisors and negative shift counts raise their stock exceptions.
+Powers require a nonnegative exponent and a conservative 4096-bit
+result bound. Shifts accept counts up to 4096. Attribute and indexed
+targets, nested augmented statements, matrix multiplication, and mutable
+or custom in-place dispatch are outside this profile.
+
+The unchanged `testaugassign1.py` through `testaugassign11.py` family
+uses only module bindings and exact integer operands. It needs no
+supplemental names. The division fixture checks its result with a
+finite decimal literal using the stock numerical equality rules.
+
+Flat exact tuples share this preparation path for `+=` and `*=`.
+Concatenation reuses the other operand when either side is empty.
+Repetition admits an exact integer or Boolean count on either side of
+the tuple. It checks the signed 64-bit index range before the empty
+shortcut, returns the canonical empty tuple for nonpositive counts,
+and reuses a nonempty tuple for a count of one. Both operators cap
+new results at 4096 elements before allocating. New nonempty results
+use the existing fresh tuple witness. With an identity observation,
+a direct tuple display on the RHS keeps its own witness even if
+concatenation reuses it. Nested tuple elements and custom index
+protocols remain outside the checked tuple profile.
+
+The unchanged `tuple-add.py` and `tuple-mul.py` complete with the
+represented `___assertTrue` helper. The fixed profiles complete the
+assignment and reach the missing helper on line 4.
+
+## Stock print lookup and unbound arguments
+
+The supplemental replay can resolve the stock `print` descriptor. The
+ordinary and Finite executors resolve the callee before evaluating
+arguments from left to right. A defined argument error delivers the
+exception with the reached heap in a silent step. Both a missing callee
+and an argument failure stop preparation at the reached operand.
+
+Unchanged `unbound-local.py` completes under both represented-helper
+placements. The first callback faults on an uninitialized owned cell
+before invoking `print`. The second faults on a free read of the
+enclosing cell. The linked diagnostic readback takes the failing code
+key and uses its source scope to render the CPython exception class and
+message. Execution and helper receipts retain their typed slot errors.
+
+Fully prepared stock `print` calls reach a profile fault with the
+prepared heap. Stream output, formatting, and keyword handling remain
+outside this profile. The four fixed replay namespaces retain their
+existing bindings.
+
+## Stock range validation
+
+The supplemental runner binds stock `range`. Direct calls and the
+represented `assertRaises` helper share positional validation. Calls
+prepare the callee and argument expressions before checking arity.
+Index conversion then checks start, stop and step in order, before
+rejecting a zero step. Exact integers and Booleans normalize to
+unbounded integer parameters. Represented exact types without an
+index protocol raise their stock TypeError.
+
+The helper can discard a successful constructor result and raise its
+usual assertion. A matching exception records the exact caught payload,
+and a mismatched exception propagates. The ordinary and Finite executors
+agree on the outcome and reached heap. The unchanged `range-errs.py`
+completes with the supplemental binding and pinned helper.
+
+Returning a range object to Python code, range iteration, keyword calls
+and custom `__index__` remain outside the checked profile.
 
 ## Explicit stock super argument errors
 
@@ -1612,3 +1695,35 @@ its existing [seeded operands](python-seeded-module-runner.md).
 ```sh
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms
 ```
+
+### Checked local-module imports
+
+`Run.compileWithLocalModules` accepts an explicit, closed
+`LocalModules.Manifest`. Its checker takes module names, origin strings and
+source ASTs. It accepts up to 32 distinct flat names and up to 32 distinct
+scalar or text literal assignments per support module. The checked exports
+are preinitialized. The profile assumes stock imports in an isolated module
+registry with these entries, and a single manifest per source run.
+
+The consumer admits a single flat `import name [as alias]` and absolute
+`from name import member [as alias], ...`, including in the checked
+module-level protected suite. All imports of one entry share its nominal
+identity. The checker supports direct equality assertions over a known
+module receiver's export and identity assertions between profiled module
+bindings. Named imports resolve once and bind each member in source order.
+A missing member raises `ImportError` with the supplied origin in its
+message. A missing manifest entry raises `ModuleNotFoundError`. Earlier
+bindings survive either a caught or propagated failure. The native
+Ordinary and Finite prefix theorem covers the reached writes and error
+delivery.
+
+The default compiler requires an explicit manifest at import sites.
+The legacy replay links unchanged `testimport1.py` to unchanged
+`module1.py` by an explicit recipe with both source hashes checked.
+Its fixed namespaces leave the handler name `ImportError` unbound. The
+supplemental stock recipe supplies that class explicitly.
+
+The profile excludes packages, relative and wildcard imports, comma-separated
+plain imports, function-level imports, module metadata and mutation,
+custom import hooks, cache manipulation and general module initialization.
+Exception observations cover the checked class and message.

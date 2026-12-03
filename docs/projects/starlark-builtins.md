@@ -100,8 +100,9 @@ and uses the common integer, Boolean and `None` spellings. `%r`
 quotes Starlark strings, including malformed bytes. The integer forms
 `%d`, `%i`, `%o`, `%x`, and `%X` use exact signed integer
 spellings without prefixes. They accept integers and truncate finite
-binary64 values toward zero. Booleans fault in those forms. The float
-forms and aggregate rendering remain open.
+binary64 values toward zero. Booleans fault in those forms. The fixed decimal
+fields follow the pinned Go behavior described below. Aggregate rendering
+and the remaining float forms stay outside this slice.
 Flags, width, precision and length modifiers are outside the grammar.
 Numeric modulo and the existing augmentation rules retain their dispatch.
 
@@ -130,6 +131,68 @@ precedence of incomplete format text on an exhausted operand. Pinned
 Go and CPython can return the 65,540-byte result that reaches the checked
 cap. Raw-fragment source controls compare byte output with pinned Go.
 [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFormatChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#string-percent-formatting)
+
+### Fixed-precision float fields
+
+The checked `%f` gives the ordinary fixed decimal spelling with six
+fractional digits. It decodes the represented binary64 into exact dyadic
+units, scales the magnitude by one million, and uses arbitrary-precision
+quotient and remainder. The independent rules choose the nearer scaled
+integer and the even integer at an exact tie. The bits retain the sign on
+zero and on negative magnitudes that round to zero. The fixed spelling
+pads the fractional component with zeros. For both `%f` and `%F`, pinned
+Starlark-Go spells the specials `+inf`, `-inf`, and `nan`, ignoring the
+NaN sign and its payload. The written spec says `%F` is equivalent to
+`%f`. Pinned Go forwards finite `%F` to `strconv.FormatFloat`, which
+returns the literal text `%F`. The checked field follows this Go result.
+[Interpolation spec][spec-percent] · [Pinned Starlark-Go renderer][go-float-display] · [Go decimal dispatch][go-decimal-dispatch] · [Go decimal tie rule][go-decimal-tie]
+
+Both fields accept direct binary64 values and integers. Integer operands
+round once to binary64, with nearest-even rounding and signed infinity at
+overflow. This uses the existing exact integer coercion and its overflow
+midpoint, with the `AsFloat` result policy used by pinned Go for these
+fields. The ordinary arithmetic path retains its finite-only coercion.
+Argument evaluation and field selection precede the type check. Invalid
+operands, including Booleans, raise the reached conversion's type fault.
+A later reached error can precede the shared 65,536-byte preflight.
+Rendering preserves the reached store and uses the same raw-byte result
+construction as the other percent fields.
+[Pinned Go parser][go-percent] · [Pinned integer conversion][go-int-float] · [Exact rounding and text rules](../../Silmaril/Languages/Starlark/Binary64/DecimalFormat/Thms.lean) · [Integer coercion](../../Silmaril/Languages/Starlark/Binary64/Arithmetic/Thms.lean) · [Interpolation agreement](../../Silmaril/Languages/Starlark/Lists/PercentFormat/Thms.lean)
+
+Same-source Go and CPython controls cover ties, signed zeros, subnormals,
+carry, powers of ten, the largest finite value, integer overflow, and
+reached effects. CPython formats `%F` numerically, uses uppercase special
+spellings for it, omits the positive-infinity sign for `%f`, accepts
+Booleans and raises on integer coercion overflow. A separate binary64
+grid compares both fields against Go across all exponents, both signs,
+and eight representative fractions.
+[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatDecimalChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#fixed-precision-float-fields)
+
+#### Remaining float spelling sites
+
+Pinned `%e` and `%E` round to seven significant digits, printing one
+digit before the point and six after it. They normalize the exponent
+after carry, retain the finite sign, and print a signed exponent with
+at least two digits. The marker uses the conversion's case.
+`%g` and `%G` instead request the shortest round-tripping significand.
+Go's shortest-mode threshold for scientific notation is a decimal
+exponent below −4 or at least 6. Otherwise it uses fixed notation.
+Starlark appends `.0` when the shortest result has neither a point nor
+an exponent. The marker is uppercase for `%G`, and the special spellings
+remain lowercase for all six conversions.
+[Pinned Starlark-Go renderer][go-float-display] · [Go shortest and notation code][go-decimal-dispatch] · [Go exponent spelling][go-decimal-exponent]
+
+Stock `str(float)` and `repr(float)` use the lowercase shortest path
+in pinned Go. The same spelling applies to percent `%s` and `%r`, and to
+default, `!s`, or `!r` format fields for float operands. Stock calls check
+expanded arguments, keywords and arity before rendering. A reached format
+field resolves its operand before validating its spec and conversion.
+Nonempty format specs remain unsupported by pinned Go. The checked
+profile still excludes these float operands at those sites. Scientific
+normalization and its carry rule are the next fixed-precision step.
+Shortest roundtrip selection is a separate proof obligation, as is
+recursive aggregate rendering.
+[Stock calls](#stock-repr-and-str) · [Format field order](#bound-string-format) · [Pinned Go repr][go-repr] · [Pinned Go str][go-str] · [Pinned Go format][go-string-format]
 
 ### Float operands in integer percent fields
 
@@ -193,9 +256,8 @@ check. The shared renderer keeps the 65,536-byte preflight and preserves
 the full reached state on either exit.
 [Character and interpolation proofs](../../Silmaril/Languages/Starlark/Lists/PercentFormat/Thms.lean)
 
-The next numeric slice is matching pinned Go's float spellings,
-including the explicit float conversions and the default scalar
-representation. Aggregate and cyclic rendering remain open.
+The remaining float spellings and aggregate rendering are tracked with
+the [fixed-precision fields](#fixed-precision-float-fields).
 
 ## Materializing ranges
 
@@ -1504,3 +1566,9 @@ git -C "$oracle" checkout --detach 4f4267fb140d1e8b91c9bce55cee2f809e8840dd
 [spec-percent]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#string-interpolation
 [go-percent-number-to-int]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/int.go#L427-L466
 [go-percent]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1525-L1646
+
+[go-float-display]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L435-L471
+[go-int-float]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/int.go#L207-L236
+[go-decimal-dispatch]: https://github.com/golang/go/blob/go1.25.14/src/strconv/ftoa.go#L106-L235
+[go-decimal-tie]: https://github.com/golang/go/blob/go1.25.14/src/strconv/decimal.go#L335-L357
+[go-decimal-exponent]: https://github.com/golang/go/blob/go1.25.14/src/strconv/ftoa.go#L381-L418
