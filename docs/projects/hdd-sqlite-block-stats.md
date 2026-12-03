@@ -17,14 +17,16 @@ file-offset calculations agree. `.dynsym` contributes 339 function rows and
 `.symtab` contributes 1,689. The report keeps table and entry-index provenance
 for every retained row.
 
-| Size bucket | Rows | Denominator share | Declared machine-code bytes | p50 | p90 | p99 | max |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `>= 4096` | 23 | 23 / 2,028 (1.13%) | 274,243 | 10,324 | 21,538 | 42,827 | 42,827 |
-| `> 4096` | 23 | 23 / 2,028 (1.13%) | 274,243 | 10,324 | 21,538 | 42,827 | 42,827 |
-| `= 4096` | 0 | 0 / 2,028 (0%) | 0 | — | — | — | — |
+| Size bucket | Symbol rows | Distinct ranges | Row denominator share | Row-sum bytes | Row-size p50 | Row-size p90 | Row-size p99 | Row-size max |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `>= 4096` | 23 | 22 | 23 / 2,028 (1.13%) | 274,243 | 10,324 | 21,538 | 42,827 | 42,827 |
+| `> 4096` | 23 | 22 | 23 / 2,028 (1.13%) | 274,243 | 10,324 | 21,538 | 42,827 | 42,827 |
+| `= 4096` | 0 | 0 | 0 / 2,028 (0%) | 0 | — | — | — | — |
 
-The 23 `>= 4096` rows are all strictly greater than 4096. The complete
-positive mapped set has 1,896 rows and 852,589 declared bytes. The remaining
+The 23 `>= 4096` rows are all strictly greater than 4096. They occupy 22
+distinct ranges. The complete positive mapped set has 1,896 rows and 914,851
+row-sum bytes. Its 1,617 distinct ranges total 852,589 bytes before the range
+union is formed. The remaining
 132 function rows are 126 undefined and six zero-size entries. No mapping,
 file-bound, or executable-section exclusions occurred.
 
@@ -37,10 +39,24 @@ rows and exposes the exact-threshold buckets.
 ## Mapped ranges and aliases
 
 The 1,896 retained rows collapse to 1,617 distinct `(file offset, length)`
-ranges with 852,589 bytes. There are 279 exact-range alias groups containing
+ranges with 852,589 distinct-range bytes. There are 279 exact-range alias groups containing
 279 extra symbol rows. Counting aliases as rows gives 279 overlap pairs. The
 range union has 1,492 intervals and 852,589 bytes. Alias rows are deduplicated
 by `(offset, length)` for aggregate code coverage and block counts.
+
+All-size distinct-function-range lengths have p50 176 bytes, p90 1,019 bytes, p99
+4,934 bytes, and maximum 42,827 bytes.
+
+| Distinct-range size bucket | Ranges | Distinct-range denominator share | Distinct-range bytes |
+|---|---:|---:|---:|
+| `< 512` | 1,297 | 1,297 / 1,617 (80.2%) | 207,264 |
+| `512–<4096` | 298 | 298 / 1,617 (18.4%) | 384,881 |
+| `4096–<32768` | 21 | 21 / 1,617 (1.3%) | 217,617 |
+| `>=32768` | 1 | 1 / 1,617 (0.06%) | 42,827 |
+
+The big-function row count uses the 2,028-function-row denominator. Distinct
+range counts use the 1,617-distinct-range denominator. Row sums include aliases,
+while distinct-range and union bytes count each `(offset, length)` once.
 
 The two executable mapping views are recorded in the generated JSON receipt.
 The section-derived offset is required to equal the file-backed executable
@@ -89,16 +105,21 @@ LC_ALL=C readelf --wide --sections --program-headers --dyn-syms --syms \
   "$out/libsqlite3.so" > "$out/readelf-symbols.txt"
 python3 scripts/hdd-bench/sqlite-block-stats/measure.py \
   "$out/libsqlite3.so" --readelf "$out/readelf-symbols.txt" \
-  --quick --out /work/out/sqlite-block-stats-quick.json
+  --quick --out /work/out/sqlite-block-stats-quick.json \
+  --sanitized-out /work/out/sqlite-block-stats-quick-sanitized.json
 python3 scripts/hdd-bench/sqlite-block-stats/measure.py \
   "$out/libsqlite3.so" --readelf "$out/readelf-symbols.txt" \
-  --out /work/out/sqlite-block-stats.json
+  --out /work/out/sqlite-block-stats.json \
+  --sanitized-out /work/out/sqlite-block-stats-sanitized.json
 ```
 
 The quick invocation publishes the symbol and mapping audit before the complete
-decoder pass. The complete receipt is a measurement summary with tool and
-input provenance. No ELF, raw disassembly listing, or annotated assembly is
-committed.
+decoder pass. The `*-sanitized.json` files are the parent-explorer handoff.
+They contain only input and tool provenance, scalar symbol census metrics,
+size buckets, percentiles, transfer counts, and coverage. They contain no raw
+code bytes, symbol-name lists, mappings, instruction text, or disassembly.
+The full receipts are local audit records and are not parent-explorer inputs.
+No ELF, raw disassembly listing, or annotated assembly is committed.
 
 The output is written under `/work/out`, where otto copies retained artifacts
 to the configured task output store.

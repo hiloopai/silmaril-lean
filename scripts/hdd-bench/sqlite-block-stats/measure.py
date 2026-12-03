@@ -51,6 +51,16 @@ def percentiles(values: list[int]) -> dict[str, int | None]:
     return {"p50": nearest(0.50), "p90": nearest(0.90), "p99": nearest(0.99), "max": ordered[-1]}
 
 
+def size_buckets(values: list[int]) -> dict[str, dict[str, int]]:
+    ranges = (("lt_512", lambda value: value < 512),
+              ("512_to_lt_4096", lambda value: 512 <= value < 4096),
+              ("4096_to_lt_32768", lambda value: 4096 <= value < 32768),
+              ("ge_32768", lambda value: value >= 32768))
+    return {name: {"count": sum(predicate(value) for value in values),
+                   "bytes": sum(value for value in values if predicate(value))}
+            for name, predicate in ranges}
+
+
 def load_elf(blob: bytes):
     if len(blob) < ELF_HDR.size:
         raise ValueError("truncated ELF header")
@@ -145,12 +155,15 @@ def census(blob: bytes):
         else:
             union.append([start, end])
     size_values = [row["width"] for row in rows]
+    distinct_size_values = [width for _, width in spans]
     counts = {
         "function_entries": categories["function_entries"],
+        "function_row_denominator": categories["function_entries"],
         "eligible_symbols": len(rows),
         "positive_defined_mapped": len(rows),
+        "positive_mapped_row_byte_sum": sum(size_values),
         "distinct_ranges": len(spans),
-        "distinct_range_byte_sum": sum(width for _, width in spans),
+        "distinct_range_byte_sum": sum(distinct_size_values),
         "union_intervals": len(union), "union_byte_sum": sum(end - start for start, end in union),
         "alias_groups": len(alias_groups), "alias_extra_symbols": len(rows) - len(spans),
         "distinct_range_overlap_pairs": overlap_pairs,
@@ -162,25 +175,35 @@ def census(blob: bytes):
         "ge_4096": [row for row in rows if row["width"] >= 4096],
         "gt_4096": [row for row in rows if row["width"] > 4096],
     }
-    bucket_stats = {name: {"symbols": len(values), "declared_bytes": sum(x["width"] for x in values),
-                           "size_bytes": percentiles([x["width"] for x in values])}
+    bucket_stats = {name: {"symbol_rows": len(values), "row_denominator": categories["function_entries"],
+                           "row_sum_bytes": sum(x["width"] for x in values),
+                           "row_size_bytes": percentiles([x["width"] for x in values])}
                     for name, values in buckets.items()}
     predicates = {"lt_4096": lambda width: width < 4096,
                   "eq_4096": lambda width: width == 4096,
                   "ge_4096": lambda width: width >= 4096,
                   "gt_4096": lambda width: width > 4096}
+    distinct_bucket_stats = {
+        name: {"distinct_ranges": sum(predicate(width) for _, width in spans),
+               "distinct_range_denominator": len(spans),
+               "distinct_range_bytes": sum(width for _, width in spans if predicate(width))}
+        for name, predicate in predicates.items()
+    }
     table_bucket_stats = {}
     for table in sorted({row["table"] for row in rows}):
         table_rows = [row for row in rows if row["table"] == table]
         table_bucket_stats[table] = {}
         for name, predicate in predicates.items():
             values = [row["width"] for row in table_rows if predicate(row["width"])]
-            table_bucket_stats[table][name] = {"symbols": len(values), "declared_bytes": sum(values)}
+            table_bucket_stats[table][name] = {"symbol_rows": len(values), "row_sum_bytes": sum(values)}
     return {"header": header, "sections": sections, "loads": loads, "tables": tables,
             "categories": dict(sorted(categories.items())), "rows": rows, "spans": spans,
             "aliases": alias_groups, "union": union, "counts": counts,
             "bucket_stats": bucket_stats, "table_bucket_stats": table_bucket_stats,
-            "size_bytes": percentiles(size_values)}
+            "size_bytes": percentiles(size_values),
+            "distinct_range_size_bytes": percentiles(distinct_size_values),
+            "distinct_range_buckets": size_buckets(distinct_size_values),
+            "distinct_bucket_stats": distinct_bucket_stats}
 
 
 def objdump_instructions(path: Path, tool: str):
@@ -300,6 +323,8 @@ def main() -> None:
     parser.add_argument("--objdump-version", default="GNU objdump (GNU Binutils for Debian) 2.44")
     parser.add_argument("--quick", action="store_true",
                         help="write the symbol and mapping audit without disassembly")
+    parser.add_argument("--sanitized-out", type=Path,
+                        help="write metrics-only JSON without symbol names, mappings, or code bytes")
     args = parser.parse_args()
     blob = args.elf.read_bytes()
     digest = hashlib.sha256(blob).hexdigest()
@@ -334,6 +359,10 @@ def main() -> None:
                     "section_and_pt_load_file_offsets_must_agree": True},
         "symbol_tables": audit["tables"], "symbol_categories": audit["categories"],
         "counts": audit["counts"], "bucket_stats": audit["bucket_stats"], "function_size_bytes": audit["size_bytes"],
+        "row_size_bytes": audit["size_bytes"],
+        "distinct_range_size_bytes": audit["distinct_range_size_bytes"],
+        "distinct_range_buckets": audit["distinct_range_buckets"],
+        "distinct_bucket_stats": audit["distinct_bucket_stats"],
         "table_bucket_stats": audit["table_bucket_stats"],
         "aliases": audit["aliases"], "overlap_pairs": audit["counts"]["overlap_pairs"],
         "block_stats": {"status": "quick_audit_only" if args.quick else "complete",
@@ -353,6 +382,37 @@ def main() -> None:
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.sanitized_out:
+        sanitized = {
+            "schema": "silmaril.hdd.sqlite-block-stats.sanitized.v1",
+            "input": {"bytes": report["input"]["bytes"], "sha256": report["input"]["sha256"]},
+            "producer": report["producer"],
+            "decoder": {"version": report["decoder"]["version"], "policy": report["decoder"]["policy"]},
+            "readelf_transcript": ({"sha256": report["readelf_transcript"]["sha256"],
+                                    "bytes": report["readelf_transcript"]["bytes"]}
+                                   if report["readelf_transcript"] else None),
+            "symbol_census": {
+                "function_row_denominator": report["counts"]["function_row_denominator"],
+                "positive_mapped_rows": report["counts"]["positive_defined_mapped"],
+                "positive_mapped_row_byte_sum": report["counts"]["positive_mapped_row_byte_sum"],
+                "distinct_ranges": report["counts"]["distinct_ranges"],
+                "distinct_range_byte_sum": report["counts"]["distinct_range_byte_sum"],
+                "union_intervals": report["counts"]["union_intervals"],
+                "union_byte_sum": report["counts"]["union_byte_sum"],
+                "alias_groups": report["counts"]["alias_groups"],
+                "alias_extra_symbols": report["counts"]["alias_extra_symbols"],
+                "overlap_pairs": report["counts"]["overlap_pairs"],
+                "row_size_buckets": report["bucket_stats"],
+                "row_size_bytes": report["row_size_bytes"],
+                "distinct_range_size_bytes": report["distinct_range_size_bytes"],
+                "distinct_range_buckets": report["distinct_range_buckets"],
+                "distinct_bucket_stats": report["distinct_bucket_stats"],
+            },
+            "blocks": report["block_stats"],
+            "limits": report["limits"],
+        }
+        args.sanitized_out.parent.mkdir(parents=True, exist_ok=True)
+        args.sanitized_out.write_text(json.dumps(sanitized, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({"input": report["input"], "counts": report["counts"], "bucket_stats": report["bucket_stats"],
                       "block_stats": report["block_stats"]}, sort_keys=True))
 
