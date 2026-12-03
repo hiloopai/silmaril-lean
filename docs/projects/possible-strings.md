@@ -415,11 +415,72 @@ boundaries**, not landed Lean declarations:
   - Opt-in **FiniteMemory** and **BoundedMemory** refinements when finiteness
     or an explicit upper bound is needed, keeping **actual support** (which
     coordinates are present) distinct from **EOF / capacity bounds**.
-- **Footprints on memories, sparse packed trees, and scoped predicates**:
-  - Building on the landed `Interval` (`#7477`) and `Runs` (`#7480`) geometry
-    to attach footprints to memories and sparse packed tree storage.
-  - Scoped deterministic, top, and total predicates relative to a footprint
-    rather than globally over all of `Nat`.
+- **Footprints, actual support versus declared bounds, and coverage vs touching (in-flight, `#7487` / `#7489` / bridge slices)**:
+  - **Actual footprint (`Memory.footprint`) versus declared bound / EOF**:
+    - A first-class **actual footprint** records only the addresses where a
+      cell is actually present (`(p i).Nonempty`), excluding every hole (`∅`)
+      and every out-of-bounds zero tail.
+    - A **declared bound** (such as a capacity bound `[0, n)`, a window's
+      declared span `[start, start + length)`, or a stream/file/page logical
+      EOF) is an upper envelope on where cells *may* live, not a guarantee that
+      every address inside it is present.
+    - For example, a sparse memory bounded by `8` with bytes only at `{0, 2}`
+      has declared bound `[0, 8)` (size 8) but actual footprint `{0, 2}` (size
+      2); reading a window `[4, 8)` past the data has a nonempty declared range
+      `[4, 8)` and an **empty** actual support.
+    - For dense value-only bridges (finite byte streams, `PageContent h`, and
+      `HDD.File`), the actual footprint tracks logical `byteLength` / `2 ^ h`
+      strictly (`[0, byteLength)` or `[0, 2 ^ h)`): stored `0x00` bytes before
+      EOF are in the actual footprint, while out-of-bounds zero padding from
+      zero-tailed readers is never counted.
+  - **Fully covered versus touches (and disjointness / tiling)**:
+    When relating a read scope `R` to a write scope `W` (or a family of parts):
+
+    | Relationship | Meaning | Frame effect on reading `R` after writing `W` |
+    | --- | --- | --- |
+    | **Disjoint** (`R ∩ W = ∅`) | No shared addresses. | Reading `R` is completely unchanged. |
+    | **Touches** (`R ∩ W ≠ ∅`) | At least one shared address (partial overlap suffices). | Reading `R` *may* observe mixed old and new cells; neither pure-preservation nor full-replacement applies without splitting `R`. |
+    | **Fully covered** (`R ⊆ W`, or `R ⊆ ⋃ᵢ Wᵢ`) | Every address of `R` lies inside `W` (or the union of the family). | A full overwrite on `W` determines every cell read from `R`. |
+    | **Tiles** (`R = ⋃ᵢ Wᵢ`, pairwise disjoint) | Fully covers `R` with no overlap between parts. | Every address in `R` belongs to a unique part `Wᵢ`. |
+
+    For example, on `R = [0, 4)`: `[2, 6)` **touches** `[0, 4)` (sharing
+    `{2, 3}`) without covering it; `[0, 2)` and `[2, 4)` are pairwise disjoint
+    and **tile** `[0, 4)`.
+  - **Sparse packed trees and scoped predicates**:
+    - Building on the landed `Interval` (`#7477`) and `Runs` (`#7480`) geometry
+      to attach footprints to memories and sparse packed tree storage.
+    - Scoped deterministic, top, and total predicates relative to a footprint
+      rather than globally over all of `Nat`.
+- **Update policy differences: scoped `overwrite` versus `patch` (in-flight, `#7489`)**:
+  Two natural update policies behave identically on present source cells and
+  **differ sharply at holes (`∅`)**:
+  - **Scoped `overwrite` (on scope `S`)**: replaces *every* coordinate `i ∈ S`
+    with the source cell — **holes included**. A hole in the source inside `S`
+    **erases** the destination cell to `∅`; coordinates outside `S` are
+    untouched.
+  - **`patch` (no erasure of holes)**: writes *only* coordinates where the
+    source is present (nonempty) and **preserves** the base cell wherever the
+    source has a hole (`∅`).
+
+  Concrete 4-byte example on `[0, 4)`:
+
+  ```text
+  index:                   0     1     2     3
+  base:                  {A3}  {9C}  {20}  {E7}
+  source:                {11}   ∅    {00}   ∅
+  overwrite on [0, 3):   {11}   ∅    {00}  {E7}   (index 1 erased; index 3 outside scope)
+  patch with source:     {11}  {9C}  {00}  {E7}   (index 1 preserved; stored {00} written at 2)
+  ```
+
+  Notice two consequences:
+  1. Stored zero (`{00}` at index `2`) overwrites the base cell under **both**
+     policies, whereas a hole (`∅` at index `1`) erases under `overwrite` and
+     leaves the base cell intact under `patch`.
+  2. A scoped `overwrite` on `S` is equivalent to erasing `S` from `base` and
+     then patching `source` restricted to `S`; `overwrite` and `patch` coincide
+     precisely when `S` equals the source's actual support (no holes inside
+     `S`). Exact Lean theorem names will be added to the shipped sections once
+     the footprint and bridge PRs compile and merge to `main`.
 - **Region-scoped agreement and refinement relations (in-flight, draft `#7485`)**:
   When comparing two points `left` and `right` over a region `R ⊆ Nat` (such as
   a half-open range `[start, stop)`), five distinct relations separate
