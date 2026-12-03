@@ -34,18 +34,25 @@ bash tools/hdd-sqlite/build.sh build/sqlite-hdd/pilot
 lake build +Silmaril.Machine.HDD.Thms +Silmaril.Formats.ELF.HeaderSlice.Thms
 
 # 3. Run the leaf-layout benchmark
+#    If not on origin/codex/hdd-generator, provide --generator explicitly:
 bash scripts/hdd-bench/sqlite-one-leaf/bench.sh \
-    --elf  build/sqlite-hdd/pilot/libsqlite3.so \
-    --out  build/hdd-bench/one-leaf \
-    --samples 3 \
-    --pool  20 \
-    --lean-j 20
+    --elf       build/sqlite-hdd/pilot/libsqlite3.so \
+    --out       build/hdd-bench/one-leaf \
+    --samples   3 \
+    --pool      20 \
+    --lean-j    20 \
+    --generator tools/lean-hdd/lean_hdd.py   # path to lean_hdd.py from hdd-generator branch
 ```
 
 The generator uses `tools/lean-hdd/lean_hdd.py` from `origin/codex/hdd-generator`.
 Raw JSON-Lines output lands at `build/hdd-bench/one-leaf/timings.jsonl`.
 The machine-readable samples recorded in this sandbox are in
 `scripts/hdd-bench/sqlite-one-leaf/timings.jsonl`.
+
+The script has been smoke-tested end-to-end (32 KiB config, 1 sample) and
+produced 59 valid JSON Lines with all expected phases and 51 `.olean` files.
+The `--generator` flag is required when running from a branch that does not
+include `tools/lean-hdd/lean_hdd.py` (i.e. not on `origin/codex/hdd-generator`).
 
 ## Host conditions (sandbox run, 2026-12-03)
 
@@ -59,14 +66,19 @@ The machine-readable samples recorded in this sandbox are in
 | `lean -j` per data-only process | **1** (explicit); 2 MiB leaf uses **20** |
 | Parallel pool | **xargs -P 20 lean -j1** (pool of independent processes) |
 
-> **CPU budget note.** The 2 MiB configuration has only one leaf, so a process
-> pool cannot help it; `lean -j20` runs 20 intra-process worker threads instead.
-> The 32/128/256 KiB configurations use a fixed pool of 20 processes each running
-> `lean -j1`. These are *not equal budgets*: 20 intra-process threads and 20
-> independent processes are different scheduling strategies even at the same slot
-> count. The 2 MiB `lean -j20` number and the 32 KiB pool-20 number should be
-> read as "best-effort parallelism given the available units", not as a
-> controlled comparison on equal footings.
+> **CPU budget note.** `nproc` reflects what the kernel exposes, not what a
+> scheduler will grant. In a container or gvisor environment the kernel may
+> expose more CPUs than the cgroup quota permits concurrently; `nproc=20` is
+> not a guarantee that 20 threads run simultaneously.
+>
+> The 2 MiB configuration has only one leaf, so a process pool cannot help it;
+> `lean -j20` runs 20 intra-process worker threads instead. The 32/128/256 KiB
+> configurations use a fixed pool of 20 processes each running `lean -j1`.
+> These are *not equal budgets*: 20 intra-process threads and 20 independent
+> processes are different scheduling strategies even at the same slot count.
+> The 2 MiB `lean -j20` number and the 32 KiB pool-20 number should be read
+> as "best-effort parallelism given the available units", not as a controlled
+> comparison on equal footings.
 >
 > A fair equal-budget comparison would run all configs with `lean -j1` serial
 > (summing module times) or with a single fixed thread budget applied
