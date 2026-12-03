@@ -24,9 +24,12 @@ python3 scripts/hdd-bench/leaf_span_sweep.py \
   --provenance candidate=tools/hdd-sqlite/pilot.elf.json
 ```
 
-Use `--synthetic-bytes` for deterministic dense inputs that exercise larger
-stress spans without adding a fixture. Keep stress sizes bounded and inspect
-the recorded `stored_bytes` and `logical_bytes` density before comparing runs.
+Use `--synthetic-bytes` with `--synthetic-density 1.0` for deterministic dense
+inputs, or a value such as `0.10` for a deterministic sparse input. The driver
+records both source density and stored density, so a sparse run can be compared
+with a dense run at the same logical size without importing a generated fixture.
+Keep stress sizes bounded and require several populated leaf modules at the
+largest span.
 
 The existing matched slice driver in [`scripts/hdd-bench/bench.py`](../../scripts/hdd-bench/bench.py)
 measures fresh import, first proof, proof import and named reuse. Point its
@@ -55,9 +58,9 @@ window in this first pass and is recorded as incomplete. No generated output
 or cache from that run is committed.
 
 The comparison is a measurement of this source, topology, toolchain and
-concurrency configuration. A practical sector-specific choice requires the
-remaining 512/1024/4096 KiB sweep, sparse and dense inputs, and the matched
-slice phases before selecting a default.
+concurrency configuration. The broad generation sweep is complete for the
+real input. Sparse and dense synthetic runs and matched slice phases are still
+needed before selecting a sector-specific default.
 
 ## Generation-only sweep snapshot
 
@@ -72,3 +75,24 @@ larger source inventories caused by wider numeral rendering at smaller sector
 widths. The complete JSONL and generated stores are in
 `/work/out/hdd-leaf-span-sweep/raw-pinned.jsonl` and
 `/work/out/hdd-leaf-span-sweep/real-pinned` for this run.
+
+The bounded synthetic density runs used a 2 MiB deterministic input with the
+same four spans and sector widths. At 4 KiB sectors, dense source bytes were
+4,790,981, 4,834,513, 4,898,635 and 4,976,101 for 32, 64, 128 and 256 KiB
+leaves. The corresponding 10% sparse source bytes were 4,778,869, 4,822,401,
+4,886,523 and 4,963,989. Stored bytes were 2,097,152 for dense and 209,717
+for sparse. Largest source modules grew from about 74 KiB to 621 KiB as the
+logical span grew, while generator RSS stayed between 23,560 and 23,652 KiB.
+All 12 cases completed. Raw JSONL is in
+`/work/out/hdd-density-dense.jsonl` and `/work/out/hdd-density-sparse.jsonl`.
+
+## Storage and compile-unit budgets
+
+`leaf_bytes` is the logical storage-unit span. It determines which sectors a
+read traverses and how many populated leaf modules the tree contains. Each
+generated `.lean` file is an independent Lean compile unit. The driver records
+the number of source modules, total source bytes and largest source module for
+each case. These fields allow a large logical storage unit to be paired with a
+separate source or compile-unit budget when the Lean import and proof phases
+are run. A smaller logical span does not imply a smaller declaration budget
+when sector numerals dominate the source.

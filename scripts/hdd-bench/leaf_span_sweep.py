@@ -41,14 +41,16 @@ def list_arg(text: str) -> tuple[int, ...]:
     return values
 
 
-def digest(path: Path) -> tuple[int, str]:
+def digest(path: Path) -> tuple[int, str, int]:
     sha = hashlib.sha256()
     size = 0
+    nonzero = 0
     with path.open("rb") as source:
         for block in iter(lambda: source.read(1024 * 1024), b""):
             size += len(block)
+            nonzero += sum(byte != 0 for byte in block)
             sha.update(block)
-    return size, sha.hexdigest()
+    return size, sha.hexdigest(), nonzero
 
 
 def time_row(path: Path) -> tuple[float | None, int | None]:
@@ -63,9 +65,11 @@ def time_row(path: Path) -> tuple[float | None, int | None]:
 def inventory(store: Path) -> dict[str, int]:
     sources = list(store.rglob("*.lean"))
     oleans = list(store.rglob("*.olean"))
+    source_sizes = [path.stat().st_size for path in sources]
     return {
         "lean_source_files": len(sources),
-        "lean_source_bytes": sum(path.stat().st_size for path in sources),
+        "lean_source_bytes": sum(source_sizes),
+        "max_source_module_bytes": max(source_sizes, default=0),
         "olean_files": len(oleans),
         "olean_bytes": sum(path.stat().st_size for path in oleans),
     }
@@ -89,7 +93,8 @@ def topology(store: Path) -> dict[str, int]:
     }
 
 
-def run_case(args, source: Path, size: int, sha: str, sector: int, span: int, output: Path) -> dict:
+def run_case(args, source: Path, size: int, sha: str, nonzero: int,
+             sector: int, span: int, output: Path) -> dict:
     name = f"S{sector}L{span}"
     store = output / name
     generator_log = output / f"{name}.generator.log"
@@ -140,6 +145,8 @@ def run_case(args, source: Path, size: int, sha: str, sector: int, span: int, ou
         "fanout": args.fanout,
         "jobs": args.jobs,
         "source_bytes": size,
+        "source_nonzero_bytes": nonzero,
+        "source_density": nonzero / size if size else 0.0,
         "source_sha256": sha,
         "generator_wall_seconds": wall if wall is not None else time.monotonic() - started,
         "generator_peak_rss_kib": rss,
@@ -158,16 +165,24 @@ def main(args: argparse.Namespace) -> int:
     if args.synthetic_bytes:
         temporary_source = tempfile.NamedTemporaryFile(prefix="hdd-sweep-", delete=False)
         with temporary_source as target:
+            threshold = int(args.synthetic_density * 1_000_000)
             for offset in range(0, args.synthetic_bytes, 4096):
-                block = bytes(((offset // 4096 + index) * 131 + 17) & 255 for index in range(4096))
+                block = bytearray()
+                for index in range(4096):
+                    position = offset + index
+                    selected = (position * 1103515245 + 12345) % 1_000_000 < threshold
+                    value = (position * 131 + 17) & 255
+                    block.append(value if selected and value else (1 if selected else 0))
                 target.write(block[: min(4096, args.synthetic_bytes - offset)])
         source = Path(temporary_source.name)
     if source is None:
         raise SystemExit("one of --input or --synthetic-bytes is required")
-    size, sha = digest(source)
+    size, sha, nonzero = digest(source)
     config = {
         "schema": 1,
-        "input": {"path": str(source), "bytes": size, "sha256": sha},
+        "input": {"path": str(source), "bytes": size, "sha256": sha,
+                  "nonzero_bytes": nonzero,
+                  "density": nonzero / size if size else 0.0},
         "generator": str(args.generator),
         "fanout": args.fanout,
         "jobs": args.jobs,
@@ -181,7 +196,7 @@ def main(args: argparse.Namespace) -> int:
             if span % max(args.sectors) != 0:
                 raise SystemExit(f"leaf span {span} is not a multiple of the largest sector")
             for sector in args.sectors:
-                row = run_case(args, source, size, sha, sector, span, args.output)
+                row = run_case(args, source, size, sha, nonzero, sector, span, args.output)
                 rows.append(row)
                 print(json.dumps(row, sort_keys=True), flush=True)
     finally:
@@ -195,6 +210,7 @@ def main(args: argparse.Namespace) -> int:
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--input", type=Path)
 parser.add_argument("--synthetic-bytes", type=positive)
+parser.add_argument("--synthetic-density", type=float, default=1.0)
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--generator", type=Path, required=True)
 parser.add_argument("--python", default="python3")
@@ -210,4 +226,6 @@ args = parser.parse_args()
 args.provenance = dict(item.split("=", 1) for item in args.provenance)
 if args.input is not None and args.synthetic_bytes is not None:
     parser.error("choose one of --input and --synthetic-bytes")
+if not 0.0 <= args.synthetic_density <= 1.0:
+    parser.error("--synthetic-density must be between 0 and 1")
 raise SystemExit(main(args))
