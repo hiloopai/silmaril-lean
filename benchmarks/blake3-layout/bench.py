@@ -91,10 +91,11 @@ def phases(mods: list[dict]) -> dict:
 
 
 def build(store: Path, build_dir: Path, jobs: int, timeout: float | None, only: list[str] | None = None,
-          seed: Path | None = None) -> dict:
+          seed: Path | None = None, threads: int = 1) -> dict:
     if seed is not None:
         shutil.copytree(seed, build_dir)
-    cmd = [sys.executable, "-I", str(TOOL / "build_store.py"), str(store), str(build_dir), "--jobs", str(jobs)]
+    cmd = [sys.executable, "-I", str(TOOL / "build_store.py"), str(store), str(build_dir), "--jobs", str(jobs),
+           "--threads", str(threads)]
     if timeout:
         cmd += ["--timeout", str(timeout)]
     for m in only or []:
@@ -121,6 +122,7 @@ def main() -> int:
     ap.add_argument("--literal-bytes", type=int, default=None)
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--jobs", default="20", help="comma-separated process budgets")
+    ap.add_argument("--threads", type=int, default=1, help="lean -j per process")
     ap.add_argument("--timeout", type=float, default=None, help="per-module timeout (s)")
     ap.add_argument("--root-only", action="store_true")
     ap.add_argument("--baseline", action="store_true", help="also time blake3_pages_def on the input")
@@ -187,13 +189,13 @@ def main() -> int:
                         bdir = args.out / f"{tag}-j{jobs}-t{trial}"
                         if bdir.exists():
                             shutil.rmtree(bdir)
-                        r = build(store, bdir, jobs, args.timeout, seed=hdd_seed)
+                        r = build(store, bdir, jobs, args.timeout, seed=hdd_seed, threads=args.threads)
                         mods = r["modules"]
                         row = {"schema": "silmaril.blake3-layout-bench", "kind": "build", "input": label,
                                "page_size": page, "mode": mode, "leaf_bytes": leaf_bytes, "fanout": args.fanout,
                                "batch_bytes": args.batch_bytes or leaf_bytes,
                                "literal_bytes": args.literal_bytes if args.literal_bytes and args.literal_bytes < page else page,
-                               "jobs": jobs, "threads": 1, "trial": trial, "ok": r["summary"]["ok"],
+                               "jobs": jobs, "threads": args.threads, "trial": trial, "ok": r["summary"]["ok"],
                                "generate_wall_s": g["wall_s"], "generate_rss_kib": g["max_rss_kib"],
                                "modules": len(mods), "source_bytes": src_bytes,
                                "olean_bytes": sum(p.stat().st_size for p in (bdir / "Generated" / "Blake3Layout").rglob("*.olean")),

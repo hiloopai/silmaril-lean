@@ -36,29 +36,35 @@ def main() -> int:
     keys = []
     for r in builds:
         k = (r["input"], r["leaf_bytes"], r["page_size"], r["mode"], r["jobs"], r.get("hdd_bridge", False),
-             r.get("batch_bytes"), r.get("literal_bytes"))
+             r.get("batch_bytes"), r.get("literal_bytes"), r.get("fanout"), r.get("threads", 1))
         if k not in keys:
             keys.append(k)
     print("| Input | Leaf module | Page | Mode | Jobs | Modules | Total wall s | Generate s | Build wall s | "
-          "Leaf phase end s | Branch phase s | Root s | Bridge s | Σ module s | user s | sys s | Proc RSS GiB | "
-          "Peak conc. RSS GiB | OK |")
+          "Leaf phase end s | After leaves s | Root s | Bridge s | Leaf user s (mean) | Σ user s | Σ sys s | "
+          "Proc RSS GiB | Peak conc. RSS GiB | OK |")
     print("|" + "---|" * 19)
     for k in keys:
         sel = [r for r in builds if (r["input"], r["leaf_bytes"], r["page_size"], r["mode"], r["jobs"],
-                                     r.get("hdd_bridge", False), r.get("batch_bytes"), r.get("literal_bytes")) == k]
+                                     r.get("hdd_bridge", False), r.get("batch_bytes"), r.get("literal_bytes"),
+                                     r.get("fanout"), r.get("threads", 1)) == k]
         ph = lambda name, field: [r["phases"][name][field] for r in sel if r["phases"].get(name)]
-        branch = [r["phases"]["branch"]["end_s"] - r["phases"]["branch"]["start_s"] for r in sel
-                  if r["phases"].get("branch")]
+        after = [r["build_wall_s"] - r["phases"]["leaf"]["end_s"] for r in sel if r["phases"].get("leaf")]
+        leaf_user = [r["phases"]["leaf"]["user_s"] / r["phases"]["leaf"]["modules"] for r in sel
+                     if r["phases"].get("leaf")]
         mode = k[3] + (" + HDD bridge" if k[5] else "")
         if k[7] and k[7] != k[2]:
             mode += f", {k[7]} B literals"
         if k[6] and k[6] != k[1]:
-            mode += f", {k[6]} B batches"
+            mode += f", {k[6] // 1024} KiB batches"
+        if k[8] and k[8] != 4:
+            mode += f", fanout {k[8]}"
+        if k[9] and k[9] != 1:
+            mode += f", lean -j{k[9]}"
         print(f"| {k[0]} | {k[1] // 1024} KiB | {k[2]} | {mode} | {k[4]} | {sel[0]['modules']} | "
               f"{fmt([r['total_wall_s'] for r in sel])} | {fmt([r['generate_wall_s'] for r in sel])} | "
-              f"{fmt([r['build_wall_s'] for r in sel])} | {fmt(ph('leaf', 'end_s'))} | {fmt(branch)} | "
+              f"{fmt([r['build_wall_s'] for r in sel])} | {fmt(ph('leaf', 'end_s'))} | {fmt(after)} | "
               f"{fmt(ph('root', 'max_s'))} | {fmt(ph('bridge', 'max_s'))} | "
-              f"{fmt([r['sum_module_s'] for r in sel])} | {fmt([r['user_s'] for r in sel])} | "
+              f"{fmt(leaf_user)} | {fmt([r['user_s'] for r in sel])} | "
               f"{fmt([r['sys_s'] for r in sel])} | {gib(max(r['max_proc_rss_kib'] for r in sel))} | "
               f"{gib(max(r['peak_concurrent_rss_kib'] for r in sel))} | "
               f"{sum(r['ok'] for r in sel)}/{len(sel)} |")

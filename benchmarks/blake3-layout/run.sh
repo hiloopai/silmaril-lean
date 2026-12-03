@@ -42,3 +42,15 @@ python3 -I -c "import random,sys; r=random.Random(7); sys.stdout.buffer.write(by
 # E. A smaller input with the HDD grouping.
 "${bench[@]}" --input "$out/random-100k.bin" --label random-100k --out "$out/work" --trials "$trials" \
     --jobs 20 --modes staged,staged-serial,direct --baseline > "$out/e-small.jsonl"
+# F. Supplements: the staged mode without the bridge at the HDD grouping; flatter and other
+#    groupings; one module with intra-process threads.
+"${bench[@]}" --input "$elf" --label sqlite --out "$out/work" --trials "$trials" --jobs 20 \
+    --modes staged > "$out/f-staged.jsonl"
+"${bench[@]}" --input "$elf" --label sqlite --out "$out/work" --trials "$trials" --jobs 20 \
+    --modes staged --leaf-bytes 65536,131072,262144 --fanout 16 --batch-bytes 32768 > "$out/f-fanout16.jsonl"
+"${bench[@]}" --input "$elf" --label sqlite --out "$out/work" --trials "$trials" --jobs 20 \
+    --modes staged --leaf-bytes 65536,262144 --batch-bytes 32768 > "$out/f-grouping.jsonl"
+"${bench[@]}" --input "$elf" --label sqlite --out "$out/work" --trials 2 --jobs 1 --threads 20 \
+    --layouts 4096 --modes staged --leaf-bytes 2097152 --batch-bytes 32768 > "$out/f-threads.jsonl"
+"${bench[@]}" --input "$elf" --label sqlite --out "$out/work" --trials "$trials" --jobs 20 \
+    --modes staged-serial --leaf-bytes 131072 --fanout 16 --batch-bytes 32768 > "$out/f-serial128.jsonl"

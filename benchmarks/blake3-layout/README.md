@@ -18,9 +18,9 @@ layout, from generated source to the checked root module.
   not timed. The HDD store needed by the bridge is generated and built before the timed build and
   reported separately (it is the existing fixture's cost, not this proof's).
 * **Budget.** `--jobs J` processes of `lean -j1` at once, the same `J` for every layout and mode in
-  a table. A module starts when its children are built. `lean -j1` is used because the generated
-  modules gain nothing from more threads (a 1.2 MB single module took 18.7 s with `-j20` and 23.8 s
-  with `-j1`, its user time 19.5 s: the kernel checks run serially).
+  a comparison (20 unless noted; sweep B uses 8). A module starts when its children are built.
+  `lean -j1` is used because the generated modules gain little from more threads: one module
+  holding the whole file built in 19.6 s with `-j20` and 21.9 s with `-j1` (sweep F).
 * **Phases.** Per-module wall time, user and system time and peak RSS come from `wait4`. "Leaf
   phase end" is when the last leaf module finished; "branch phase" spans the branch modules; "root"
   is the root module; "bridge" is `<root>.Hdd`. "Peak conc. RSS" adds the peak RSS of modules whose
@@ -30,16 +30,22 @@ layout, from generated source to the checked root module.
 * **Baseline.** The existing checked-file loader `blake3_pages_def` (#7012) on the same file in one
   module, with `maxHeartbeats 0` (it exceeds the default at this size); it reads the file at
   elaboration time and checks one `PageChunk.cvSwar` theorem per chunk and a root fold.
-* **Trials.** Each configuration ran 3 times (`trial` in the JSON); tables show the median and the
-  range.
+* **Trials.** Each configuration ran 3 times (2 for the `-j20` single module; `trial` in the
+  JSON); tables show the median and the range.
+* **Correctness of every row.** Each build ends with the root's `hash_eq` (and the bridge's) checked
+  by the kernel; a failed module marks the row `ok: false`. All recorded rows are `ok`.
 
 ## Files
 
 * `bench.py`: one sweep; JSON Lines on stdout (`kind`: `env`, `build`, `root-only`, `baseline`,
   `hdd-store`).
-* `run.sh`: the recorded sweeps A–E.
+* `run.sh`: the recorded sweeps: A (HDD grouping, all layouts and modes, root-only rebuilds, HDD
+  bridge, baseline), A' (1 KiB literals for 4 KiB pages), B (8 processes), C and F (grouping, fanout,
+  threads, staged without the bridge, serial at the fastest grouping), E (small input).
 * `summarize.py`: Markdown tables from the JSON Lines.
-* `results-2026-12-03/*.jsonl`: the raw results of the recorded run.
+* `results-2026-12-03/*.jsonl`: the raw results of the recorded run (code at `01ba027bcc`; the
+  later commits change documentation, defaults and this driver's options only), and
+  `summary.md`, their tables.
 
 ## Confounders
 

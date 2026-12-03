@@ -5,7 +5,10 @@ The file becomes a `PagedBytes (PackedLog h)`: its size and a left-balanced tree
 pages of 512, 1024 or 4096 bytes (`--page-size`). Modules follow the Lean HDD generator's
 grouping (`tools/lean-hdd/geometry.py`): `Leaf_<index>` modules of `--leaf-bytes` and
 `Tile_<level>_<index>` branch modules of up to `--fanout` children, under one root module.
-The physical page, the 1024-byte BLAKE3 chunk and the module grouping are independent.
+`--leaf-bytes 32768 --fanout 4 --layout hierarchical` reproduces the SQLite HDD fixture's
+modules; the defaults (131072, 16) were the fastest measured
+(`docs/projects/blake3-page-layouts.md`). The physical page, the 1024-byte BLAKE3 chunk, the
+certificate batch and the module grouping are independent.
 
 Proof modes (`--mode`):
 
@@ -66,7 +69,7 @@ class Store:
             raise ValueError("page size must be 512, 1024 or 4096")
         self.root_module = f"{PREFIX}.{name}"
         self.certs: dict[tuple[int, int], str] = {}
-        self.batch = (batch_bytes or leaf_bytes) // page_size
+        self.batch = min(batch_bytes or 32768, leaf_bytes) // page_size
         self.literal = literal_bytes or page_size
         if self.literal > page_size or page_size % self.literal or self.literal & (self.literal - 1):
             raise ValueError("literal size must be a power of two dividing the page size")
@@ -359,14 +362,16 @@ def main() -> int:
     ap.add_argument("output", type=Path, help="new directory")
     ap.add_argument("--name", required=True)
     ap.add_argument("--page-size", type=int, choices=(512, 1024, 4096), default=4096)
-    ap.add_argument("--leaf-bytes", type=int, default=32768)
-    ap.add_argument("--fanout", type=int, default=4)
+    ap.add_argument("--leaf-bytes", type=int, default=131072,
+                    help="leaf module span (the HDD fixture uses 32768; 131072 was fastest measured)")
+    ap.add_argument("--fanout", type=int, default=16,
+                    help="branch module fanout (the HDD fixture uses 4; 16 was fastest measured)")
     ap.add_argument("--layout", choices=("auto", "tiny", "hierarchical"), default="auto")
     ap.add_argument("--mode", choices=MODES, default="staged")
     ap.add_argument("--hdd-module", default=None,
                     help="also emit `<root>.Hdd`, proving the digest of this HDD root module's `file`")
     ap.add_argument("--batch-bytes", type=int, default=None,
-                    help="largest full group certified by one wide batch (default: --leaf-bytes)")
+                    help="largest full group certified by one wide batch (default: 32768, at most --leaf-bytes)")
     ap.add_argument("--literal-bytes", type=int, default=None,
                     help="write each page as PackedLog.join of literals of this size (default: one per page)")
     args = ap.parse_args()
