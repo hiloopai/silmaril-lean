@@ -46,23 +46,56 @@ def Ordered : List Segment → Prop
   | [] => True
   | head :: tail => (∀ child ∈ tail, head.stop ≤ child.start) ∧ Ordered tail
 
+inductive Shape where
+  | empty
+  | leaf (segment : Segment)
+  | node (left right : Shape)
+
+namespace Shape
+
+def segments : Shape → List Segment
+  | .empty => []
+  | .leaf segment => [segment]
+  | .node left right => left.segments ++ right.segments
+
+end Shape
+
 structure Tree where
-  segments : List Segment
-  ordered : Ordered segments
+  shape : Shape
+  ordered : Ordered shape.segments
 
 namespace Tree
 
-def empty : Tree := ⟨[], trivial⟩
+def segments (tree : Tree) : List Segment := tree.shape.segments
 
-def singleton (segment : Segment) : Tree := ⟨[segment], by simp [Ordered]⟩
+def empty : Tree := ⟨.empty, trivial⟩
 
-/-! Checked construction is the entry point for callers that have a candidate ordered map. -/
-def checked (segments : List Segment) (h : Ordered segments) : Tree := ⟨segments, h⟩
+def singleton (segment : Segment) : Tree := ⟨.leaf segment, by simp [Shape.segments, Ordered]⟩
+
+/-! Checked construction is the entry point for callers that have a candidate ordered shape. -/
+def checked (shape : Shape) (h : Ordered shape.segments) : Tree := ⟨shape, h⟩
+
+def node (left right : Tree) (h : Ordered (left.segments ++ right.segments)) : Tree :=
+  ⟨.node left.shape right.shape, by simpa [segments, Shape.segments] using h⟩
 
 def footprint (tree : Tree) : Set Nat :=
   {position | ∃ segment ∈ tree.segments, segment.contains position}
 
 def contains (tree : Tree) (position : Nat) : Prop := position ∈ tree.footprint
+
+instance (tree : Tree) (position : Nat) : Decidable (tree.contains position) :=
+  inferInstanceAs (Decidable (∃ segment ∈ tree.segments, segment.contains position))
+
+def contains? (tree : Tree) (position : Nat) : Bool := decide (tree.contains position)
+
+def lookupShape : Shape → Nat → Option (Segment × Nat)
+  | .empty, _ => none
+  | .leaf segment, position =>
+    if segment.contains position then some (segment, segment.localOffset position) else none
+  | .node left right, position =>
+    match lookupShape left position with
+    | some result => some result
+    | none => lookupShape right position
 
 def lookupList : List Segment → Nat → Option (Segment × Nat)
   | [], _ => none
@@ -71,7 +104,7 @@ def lookupList : List Segment → Nat → Option (Segment × Nat)
     else lookupList rest position
 
 def lookup (tree : Tree) (position : Nat) : Option (Segment × Nat) :=
-  lookupList tree.segments position
+  lookupShape tree.shape position
 
 def read? (tree : Tree) (position : Nat) : Option UInt8 :=
   match tree.lookup position with
