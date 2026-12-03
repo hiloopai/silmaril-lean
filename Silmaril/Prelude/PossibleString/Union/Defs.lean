@@ -5,6 +5,8 @@ public import Silmaril.Prelude.PossibleString.Defs
 @[expose] public section
 namespace Silmaril.PossibleString
 
+universe u
+
 def compatible {α : Type u} (p q : Point α) : Prop :=
   ∀ n ⦃x y : α⦄, x ∈ p n → y ∈ q n → x = y
 

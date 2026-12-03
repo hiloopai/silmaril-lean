@@ -4,6 +4,8 @@ import Silmaril.Prelude.PossibleString.Union.Thms
 
 namespace Silmaril.Proofs.Prelude.PossibleString.Union
 
+universe u
+
 open Silmaril.PossibleString
 
 theorem defined_iff {α : Type u} (p q : DPoint α) :

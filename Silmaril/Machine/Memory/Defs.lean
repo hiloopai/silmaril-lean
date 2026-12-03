@@ -21,19 +21,19 @@ def Memory.footprint (m : Memory) : Set Nat := Silmaril.PossibleString.support m
   cases h : m address <;>
     simp [Memory.footprint, Memory.point, h, Silmaril.PossibleString.support]
 
-noncomputable def Memory.ofPoint (p : Silmaril.PossibleString.Point UInt8)
-    (hp : Silmaril.PossibleString.Deterministic p) : Memory :=
-  by
-    classical
-    exact fun address =>
-      match hp address with
-      | _ => if h : (p address).Nonempty then some h.choose else none
-
+/-- Keep exactly the singleton cells of a point: a cell `{byte}` reads `some byte`, while
+holes and ambiguous cells (two or more possible bytes) read `none`. -/
 noncomputable def Memory.determinize (p : Silmaril.PossibleString.Point UInt8) : Memory :=
   by
     classical
     exact fun address =>
       if h : ∃ byte, p address = {byte} then some h.choose else none
+
+/-- The memory of a deterministic point. The evidence `hp` is what makes this an inverse
+of `Memory.point` (`Memory.point_ofPoint`); computationally it is `Memory.determinize`. -/
+noncomputable def Memory.ofPoint (p : Silmaril.PossibleString.Point UInt8)
+    (_hp : Silmaril.PossibleString.Deterministic p) : Memory :=
+  Memory.determinize p
 
 abbrev Memory.toPossible (m : Memory) : Silmaril.PossibleString.Point UInt8 := m.point
 
