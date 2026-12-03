@@ -42,9 +42,6 @@ theorem mem_iff_mem_cells : x ∈ f ↔ x ∈ f.cells := Iff.rfl
 @[ext] theorem ext (h : ∀ x, x ∈ f ↔ x ∈ g) : f = g :=
   cells_injective (Set.ext h)
 
-theorem ext_iff' : f = g ↔ ∀ x, x ∈ f ↔ x ∈ g :=
-  ⟨fun h _ => h ▸ Iff.rfl, ext⟩
-
 theorem cells_inj : f.cells = g.cells ↔ f = g := cells_injective.eq_iff
 
 /-! ## Order and lattice -/
@@ -96,7 +93,7 @@ theorem lt_iff_cells_ssubset : f < g ↔ f.cells ⊂ g.cells := Iff.rfl
   simp [mem_iff_mem_cells]
 
 theorem eq_bot_iff_forall_not_mem : f = ⊥ ↔ ∀ x, x ∉ f := by
-  simp [ext_iff']
+  simp [Footprint.ext_iff]
 
 theorem ne_bot_iff_exists_mem : f ≠ ⊥ ↔ ∃ x, x ∈ f := by
   simp [eq_bot_iff_forall_not_mem]
