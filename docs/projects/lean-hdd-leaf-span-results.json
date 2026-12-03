@@ -344,7 +344,9 @@
         "late_wall_seconds": 0.3186539039998024,
         "cross_branch_wall_seconds": 0.3193503189995681,
         "one_leaf_edit_wall_seconds": 2.288117535999845,
-        "one_leaf_affected_modules": 4
+        "one_leaf_affected_modules": 4,
+        "route_module_count": 3,
+        "metadata_files_recorded": 3
       },
       {
         "density": "dense",
@@ -360,7 +362,9 @@
         "late_wall_seconds": 0.31913610300034634,
         "cross_branch_wall_seconds": 0.32097678300033294,
         "one_leaf_edit_wall_seconds": 9.11488239299888,
-        "one_leaf_affected_modules": 3
+        "one_leaf_affected_modules": 3,
+        "route_module_count": 2,
+        "metadata_files_recorded": 3
       },
       {
         "density": "sparse",
@@ -376,7 +380,9 @@
         "late_wall_seconds": 0.2700219409998681,
         "cross_branch_wall_seconds": 0.31956173599974136,
         "one_leaf_edit_wall_seconds": 2.2382629319990883,
-        "one_leaf_affected_modules": 4
+        "one_leaf_affected_modules": 4,
+        "route_module_count": 3,
+        "metadata_files_recorded": 3
       },
       {
         "density": "sparse",
@@ -392,7 +398,9 @@
         "late_wall_seconds": 0.26848556300046766,
         "cross_branch_wall_seconds": 0.2683216409996021,
         "one_leaf_edit_wall_seconds": 8.911425735000194,
-        "one_leaf_affected_modules": 3
+        "one_leaf_affected_modules": 3,
+        "route_module_count": 2,
+        "metadata_files_recorded": 3
       }
     ],
     "unmeasured": "The remaining 20 Lean cells were not run in this bounded pass. The 12-cell dense/sparse generation matrix is complete."
