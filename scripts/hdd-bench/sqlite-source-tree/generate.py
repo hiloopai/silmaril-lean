@@ -177,7 +177,7 @@ def generate(root: Path, output: Path, rows: list[dict[str, str]], options: argp
         with lean.open("w", encoding="utf-8", newline="\n") as stream:
             stream.write("module\n\npublic import Silmaril.Machine.HDD.FilesystemPrototype.Thms\n\n")
             stream.write("@[expose] public section\n\nnamespace " + module + "\n\n")
-            stream.write("open Silmaril.Machine.HDD Silmaril.Machine.HDD.FilesystemPrototype\n\n")
+            stream.write("open Silmaril Silmaril.Machine.HDD Silmaril.Machine.HDD.FilesystemPrototype\n\n")
             for name, path in defs:
                 term, actual_page_log, height = tree_term(root / path, options.page_size)
                 if actual_page_log != page_log:
