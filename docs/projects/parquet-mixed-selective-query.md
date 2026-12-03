@@ -143,3 +143,7 @@ python3 -I scripts/parquet-mixed-selective-groups/Oracle.py
 
 [Ordered-group regression](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Tests.lean) ·
 [PyArrow and Thrift oracle](../../scripts/parquet-mixed-selective-groups/Oracle.py)
+
+## Ordered selected leaves
+
+The opt-in `Query.Leaves` profile opens one immutable V1 uncompressed snapshot with the signed nullable Int32 predicate at position zero and additional distinct nullable UTF-8 or Int32 leaves. It rejects repeated physical ordinals, non-predicate first leaves, unsupported kinds, and any full-read or index error before repeat-query callbacks. Predicate-retained windows are shared across every selected leaf, and the query charges all leaf windows and work across all footer groups under one budget. `scripts/parquet-mixed-selective-leaves/Oracle.py` pins PyArrow 26.0.1 and Thrift 0.25.0, checks independent cuts `[[0,4,8,12],[0,2,6,8,12],[0,4,6,10,12]]`, permuted nullable projection, original spans, and invalid UTF-8 refusal in an excluded group.
