@@ -29,7 +29,7 @@ The selective-import test is [Tactic.lean](../../Silmaril/Machine/HDD/Ergonomics
 [RouteFacts.lean](../../Silmaril/Machine/HDD/Ergonomics/RouteFacts.lean), and
 [Tests.lean](../../Silmaril/Machine/HDD/Ergonomics/Tests.lean).
 The copied route is in [ContainedFacts.lean](../../Silmaril/Machine/HDD/Ergonomics/ContainedFacts.lean),
-and missing-name behavior is checked in [Negative.lean](../../Silmaril/Machine/HDD/Ergonomics/Negative.lean).
+and missing-name and ambiguous-registry behavior is checked in [Negative.lean](../../Silmaril/Machine/HDD/Ergonomics/Negative.lean).
 
 The targeted exact-head validation command is
 
