@@ -22,6 +22,9 @@ import Silmaril.Formats.Email.Schema.Audits
 import Silmaril.Formats.Email.Dasl.Audits
 import Silmaril.Formats.Email.CAS.Audits
 import Silmaril.Formats.Email.Integration.Audits
+import all Silmaril.Formats.Email.Category.Defs
+import all Silmaril.Formats.Email.Category.Thms
+import all Silmaril.Formats.Email.Category.Examples
 import Lean
 
 /-! Aggregate check of the whole email stack, including examples and proofs. -/
