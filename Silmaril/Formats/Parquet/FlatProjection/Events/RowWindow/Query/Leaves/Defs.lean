@@ -245,6 +245,7 @@ def Group.readWindow (group : Group limits checked predicate) (budget : Selectiv
   return (⟨window.length, fun i => (columns i).1.val, fun i => (columns i).1.property⟩,
     List.ofFn fun i => (columns i).2)
 
+
 structure Completed (checked : Events.Checked) where
   batches : List (Batch checked)
   visit : Visit
