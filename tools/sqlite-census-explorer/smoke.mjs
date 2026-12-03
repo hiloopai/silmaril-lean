@@ -71,6 +71,21 @@ if (fnRows === 1896) {
 await page.click('nav button[data-tab="lean_store"]');
 assert((await countText()).startsWith("51 of 51 rows · Σ source_bytes = 2,753,106"), "lean_store: 51 modules, 2,753,106 B");
 
+if (census.datasets.some(d => d.id === "c_definitions" && d.status !== "pending")) {
+  await page.click('nav button[data-tab="c_definitions"]');
+  assert((await countText()).startsWith("1,852 of 1,852 rows"), "c_definitions: 1,852 selected definitions");
+  await page.selectOption('select[data-col="class"]', "function_definition");
+  assert((await countText()).startsWith("1,611 of 1,852 rows · Σ width = 2,156,120"), "c_definitions: 1,611 functions, 2,156,120 source bytes");
+  await page.selectOption('select[data-col="size_bucket"]', "> 4096");
+  assert((await countText()).startsWith("111 of 1,852"), "c_definitions: 111 functions > 4096 B");
+  const eq = await page.$$eval('select[data-col="size_bucket"] option', os => os.filter(o => o.value === "= 4096").length);
+  assert(eq === 0, "c_definitions: no = 4096 B bucket (0 functions)");
+  await page.click('nav button[data-tab="clang_ast"]');
+  assert((await countText()).includes("Σ nodes = 526,936"), "clang_ast: kind counts sum to 526,936 nodes");
+  await page.click('nav button[data-tab="c_declarations"]');
+  assert(/^\d+ of \d+ rows/.test(await countText()), `c_declarations: per-class summary ${await countText()}`);
+}
+
 const tele = await page.evaluate(() => TELEMETRY);
 if (tele && tele.runs) {
   await page.click('nav button[data-tab="telemetry"]');

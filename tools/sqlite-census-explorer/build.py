@@ -4,17 +4,20 @@
 Every row comes from a public archive or a pinned commit of this repository. The script
 re-derives the numbers it can (the per-file census from the public SQLite source archive,
 the ELF function rows from #7434's manifest, the all-size function and static block census
-that `blocks.py` reproduces from #7438, the Lean store source sizes from #7424's tree) and
+that `blocks.py` reproduces from #7438, the Clang 19 source census that `clang.py` reduces
+from #7446, the Lean store source sizes from #7424's tree) and
 fails if they disagree with the totals the measurements state. Output is deterministic: no
 timestamps, sorted keys, sorted rows.
 
     python3 -I tools/sqlite-census-explorer/build.py \
         --sqlite-src-zip /path/to/sqlite-src-3540100.zip \
-        --blocks build/sqlite-census-explorer/blocks.v1.json --out build/sqlite-census-explorer
+        --blocks build/sqlite-census-explorer/blocks.v1.json \\
+        --clang build/sqlite-census-explorer/clang.v1.json --out build/sqlite-census-explorer
 
 Writes `census.v2.json`, `telemetry.v2.json` (optional Lean telemetry, separate so it can be
 refreshed without touching the census) and `index.html` (both JSON documents embedded).
-Without `--blocks` the ELF tab is #7434's < 4096 subset and basic blocks stay pending.
+Without `--blocks` the ELF tab is #7434's < 4096 subset and basic blocks stay pending; without
+`--clang` the Clang tabs stay pending.
 """
 
 from __future__ import annotations
@@ -384,7 +387,7 @@ def preprocessing(checks: list[dict]) -> dict:
            "output_bytes": len(tu), "output_lines": tu.count(b"\n"),
            "compiler": meta["compiler"], "flags": " ".join(flags)}
     return {
-        "id": "preprocessing", "title": "Preprocessing sizes",
+        "id": "preprocessing", "title": "GCC whole-TU preprocessing (not Clang)",
         "status": "merged-repository",
         "provenance": {**MAIN_PREPROCESS, "path": f"{base}/preprocessing.json",
                        "method": "Sizes of the committed amalgamation and its committed "
@@ -395,6 +398,89 @@ def preprocessing(checks: list[dict]) -> dict:
                     "output_lines", "compiler", "flags"],
         "rows": [row],
     }
+
+
+CLANG_SCHEMA = "silmaril.sqlite-census-explorer.clang-decls.v1"
+PR_CLANG = {"pr": 7446, "branch": "codex/sqlite-c-functions-hdd",
+            "commit": "ab5fe34e3826a84347126105464ba0d708ffdb7f"}
+
+
+def clang_datasets(clang: dict, checks: list[dict]) -> list[dict]:
+    """#7446's Clang 19 physical-source census of the vendored sqlite3.c, as reduced by clang.py."""
+    if clang.get("schema") != CLANG_SCHEMA or clang["provenance"]["commit"] != PR_CLANG["commit"]:
+        fail("clang JSON is not clang.py output for the pinned #7446 commit")
+    if clang["input"]["sha256"] != "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52":
+        fail("clang JSON is not for the vendored amalgamation")
+    checks.extend({**c, "check": "#7446 " + c["check"]} for c in clang["checks"])
+    cc = clang["compiler"]
+    provenance = {**PR_CLANG, "path": clang["provenance"]["path"], "method": clang["provenance"]["method"]
+                  + f" ({cc['version']}, package {cc['package']}, image {cc['image']})."}
+    source = (f"Vendored amalgamation {clang['input']['path']} ({clang['input']['bytes']:,} B, "
+              f"SHA-256 {clang['input']['sha256']}). Offsets are byte offsets in this C source, not ELF "
+              "file offsets; these rows are not paired with the ELF tabs.")
+    flags = f" Clang flags: {cc['flags']} ({'; '.join(cc['deviations'])})."
+    top, nested = clang["classification"]["top_level"], clang["classification"]["nested"]
+    by = clang["selected"]["by_class"]
+    summary_rows = []
+    for name in sorted(set(top) | set(nested)):
+        d = by.get(name, {})
+        summary_rows.append({"class": name, "top_level": top.get(name, 0), "nested": nested.get(name, 0),
+                             "spans_listed": name in by, "sum_bytes": d.get("sum"), "union_bytes": d.get("union"),
+                             "p50": d.get("p50"), "p90": d.get("p90"), "p99": d.get("p99"), "max": d.get("max"),
+                             "lt_4096": d.get("lt4096"), "eq_4096": d.get("eq4096"),
+                             "gt_4096": d["count"] - d["lt4096"] - d["eq4096"] if d else None,
+                             "straddles_4096": d.get("straddles4096")})
+    functions = by["function_definition"]
+    summary = {
+        "id": "c_declarations", "title": "Clang 19 source declarations (per class)",
+        "status": "measured-open-pr", "provenance": provenance,
+        "scope": source + " Counts of active AST nodes with valid physical spans, by class: top-level "
+                 "(depth 1) and nested. Byte distributions only for the selected classes (top-level "
+                 "function, struct and union definitions). One SQLITE_THREADSAFE=1 configuration; header, "
+                 "implicit, macro/mixed and invalid spans excluded." + flags,
+        "units": {"*_bytes, p50..max": "source bytes, half-open [begin, end + final token length)",
+                  "quantiles": "nearest rank"},
+        "summary": {"function_definitions": functions["count"], "functions_lt_4096": functions["lt4096"],
+                    "functions_eq_4096": functions["eq4096"],
+                    "functions_gt_4096": functions["count"] - functions["lt4096"] - functions["eq4096"],
+                    "function_p50": functions["p50"], "function_p90": functions["p90"],
+                    "function_p99": functions["p99"], "function_max": functions["max"],
+                    "selected_union_bytes": clang["selected"]["all"]["union"],
+                    "selected_overlap_bytes": clang["selected"]["overlap_bytes"]},
+        "columns": ["class", "top_level", "nested", "spans_listed", "sum_bytes", "union_bytes", "p50", "p90",
+                    "p99", "max", "lt_4096", "eq_4096", "gt_4096", "straddles_4096"],
+        "rows": summary_rows,
+    }
+    definitions = {
+        "id": "c_definitions", "title": "Clang 19 source definitions (functions, structs, unions)",
+        "status": "measured-open-pr", "provenance": provenance,
+        "scope": source + " One row per selected top-level definition with a validated physical span. "
+                 "Width is the source span, not machine-code size.",
+        "units": {"source_offset": "byte offset in sqlite3.c", "width": "source bytes",
+                  "sector_4k": "source_offset // 4096", "leaf_32k": "source_offset // 32768"},
+        "summary": {"rows": len(clang["rows"]), "function_definitions": functions["count"]},
+        "columns": ["class", "name", "kind", "size_bucket", "source_offset", "end_exclusive", "width",
+                    "sector_4k", "straddles_4k", "leaf_32k"],
+        "rows": clang["rows"],
+    }
+    nodes = clang["nodes"]
+    kinds = clang["classification"]["raw_ast_kinds"]
+    check("#7446 AST kind counts sum to nodes seen", sum(kinds.values()), nodes["ast_nodes_seen"], checks)
+    ast = {
+        "id": "clang_ast", "title": "Clang 19 AST node kinds",
+        "status": "measured-open-pr", "provenance": provenance,
+        "scope": source + " Counts per Clang AST node kind over the active translation unit "
+                 f"({nodes['ast_nodes_seen']:,} nodes, {nodes['all_physical_nodes']:,} with valid physical "
+                 f"spans). The AST itself ({clang['ast']['canonical_bytes']:,} B canonicalized, SHA-256 "
+                 f"{clang['ast']['canonical_sha256']}) is a scratch artifact and is not shown." + flags,
+        "units": {"nodes": "AST nodes of this kind"},
+        "summary": {"ast_nodes": nodes["ast_nodes_seen"], "physical_span_nodes": nodes["all_physical_nodes"],
+                    "kinds": len(kinds)},
+        "exclusions": clang["exclusions"],
+        "columns": ["kind", "nodes"],
+        "rows": [{"kind": k, "nodes": n} for k, n in sorted(kinds.items())],
+    }
+    return [summary, definitions, ast]
 
 
 def pending(id_: str, title: str, needs: str) -> dict:
@@ -560,6 +646,7 @@ def main() -> None:
     parser.add_argument("--sqlite-src-zip", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--telemetry", type=Path, help="use this telemetry JSON instead of #7428's")
+    parser.add_argument("--clang", type=Path, help="clang.py output (#7446); without it the Clang tabs stay pending")
     parser.add_argument("--blocks", type=Path,
                         help="blocks.py output; without it the ELF tab is #7434's < 4096 subset "
                              "and basic blocks stay pending")
@@ -579,11 +666,13 @@ def main() -> None:
         basic,
         preprocessing(checks),
         lean_store(checks),
-        pending("c_declarations", "Raw C declarations and functions",
-                "Pending: no durable per-declaration census of the SQLite 3.54.1 sources exists yet."),
-        pending("clang_ast", "Clang AST nodes",
-                "Pending: no durable, verified Clang AST node census for SQLite 3.54.1 exists yet; "
-                "no Clang data is shown."),
+        *(clang_datasets(json.loads(args.clang.read_text()), checks) if args.clang else [
+            pending("c_declarations", "Clang 19 source declarations (per class)",
+                    "Pending in this build: run clang.py over #7446's receipt and pass --clang."),
+            pending("clang_ast", "Clang 19 AST node kinds", "Pending in this build: pass --clang.")]),
+        pending("clang_preprocessing", "Clang preprocessed output",
+                "Pending: no durable Clang preprocessed (-E) output paired with the #7446 AST run exists. "
+                "The GCC whole-TU preprocessing tab is a different compiler and is not this."),
     ]
     census = {
         "schema": SCHEMA,

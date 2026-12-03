@@ -198,6 +198,9 @@ tab("overview", "Overview", null, v => {
        ["declared bytes (row sum)", fn.declared_bytes_all_rows], ["union bytes", fn.union_bytes]]
     : [["eligible function symbols", fn.eligible_symbols], ["distinct function ranges", fn.distinct_ranges], ["function union bytes", fn.union_byte_sum]];
   if (bb && bb.summary) fnTiles.push(["static basic blocks", bb.summary.blocks]);
+  const cd = CENSUS.datasets.find(d => d.id === "c_declarations");
+  if (cd && cd.summary) fnTiles.push(["Clang source function definitions", cd.summary.function_definitions],
+    ["Clang source functions > 4096 B", cd.summary.functions_gt_4096], ["Clang max function span (B)", cd.summary.function_max]);
   v.append(el("h2", {}, "Headline totals"), el("div", { class: "tiles" },
     [["tracked files", src.files], ["tracked bytes", src.bytes], ["files < 512 B", src.lt_512.files], ["bytes in < 512 B", src.lt_512.bytes],
      ["files < 4 KiB", src.lt_4096.files], ["bytes in < 4 KiB", src.lt_4096.bytes], ...fnTiles].map(([k, n]) => el("div", { class: "tile" }, el("b", {}, fmt(n)), el("span", {}, k)))));
@@ -219,6 +222,9 @@ const OPTS = {
   lean_store: { hist: "source_bytes", sumCol: "source_bytes", sort: "module", log2: false },
   basic_blocks: { hist: "bytes", sumCol: "bytes", sort: "file_offset" },
   preprocessing: {},
+  c_declarations: { sort: "class" },
+  c_definitions: { hist: "width", sumCol: "width", sort: "source_offset" },
+  clang_ast: { sumCol: "nodes", sort: "nodes" },
 };
 for (const ds of CENSUS.datasets) {
   tab(ds.id, ds.title, ds.status, v => {
