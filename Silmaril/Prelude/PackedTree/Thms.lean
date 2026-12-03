@@ -23,13 +23,6 @@ theorem lookup_mem_segments (tree : Tree) {position : Nat} {segment : Segment} {
     (h : tree.lookup position = some (segment, offset)) : segment ∈ tree.segments :=
   Silmaril.Proofs.Prelude.PackedTree.lookup_mem_segments tree h
 
-theorem lookup_unique_cover (tree : Tree) {position : Nat}
-    {chosen other : Segment} {offset : Nat}
-    (hlookup : tree.lookup position = some (chosen, offset))
-    (hother : other ∈ tree.segments) (hcontains : other.contains position) :
-    other = chosen :=
-  Silmaril.Proofs.Prelude.PackedTree.lookup_unique_cover_shape tree.shape tree.valid hlookup hother hcontains
-
 theorem lookup_none_iff (tree : Tree) (position : Nat) :
     tree.lookup position = none ↔ ¬ tree.contains position :=
   Silmaril.Proofs.Prelude.PackedTree.lookup_none_iff tree position

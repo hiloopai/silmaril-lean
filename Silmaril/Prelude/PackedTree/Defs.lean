@@ -43,22 +43,23 @@ def Ordered : List Segment → Prop
 inductive Shape where
   | empty
   | leaf (segment : Segment)
-  | node (left right : Shape) (split : Nat)
+  | node (left right : Shape) (leftStop rightStart : Nat)
 
 namespace Shape
 
 def segments : Shape → List Segment
   | .empty => []
   | .leaf segment => [segment]
-  | .node left right _ => left.segments ++ right.segments
+  | .node left right _ _ => left.segments ++ right.segments
 
 def Valid : Shape → Prop
   | .empty => True
   | .leaf _ => True
-  | .node left right split =>
+  | .node left right leftStop rightStart =>
       left.Valid ∧ right.Valid ∧
-        (∀ segment ∈ left.segments, segment.stop ≤ split) ∧
-        (∀ segment ∈ right.segments, split ≤ segment.start)
+        leftStop ≤ rightStart ∧
+        (∀ segment ∈ left.segments, segment.stop ≤ leftStop) ∧
+        (∀ segment ∈ right.segments, rightStart ≤ segment.start)
 
 end Shape
 
@@ -75,21 +76,25 @@ def empty : Tree := ⟨.empty, trivial⟩
 def singleton (segment : Segment) : Tree := ⟨.leaf segment, trivial⟩
 
 /-! Checked construction stores the split and both subtree routing bounds. -/
-def checkedNode (left right : Tree) (split : Nat)
-    (leftBound : ∀ segment ∈ left.segments, segment.stop ≤ split)
-    (rightBound : ∀ segment ∈ right.segments, split ≤ segment.start) : Tree :=
-  ⟨.node left.shape right.shape split,
-    ⟨left.valid, right.valid, leftBound, rightBound⟩⟩
+def checkedNode (left right : Tree) (leftStop rightStart : Nat)
+    (separated : leftStop ≤ rightStart)
+    (leftBound : ∀ segment ∈ left.segments, segment.stop ≤ leftStop)
+    (rightBound : ∀ segment ∈ right.segments, rightStart ≤ segment.start) : Tree :=
+  ⟨.node left.shape right.shape leftStop rightStart,
+    ⟨left.valid, right.valid, separated, leftBound, rightBound⟩⟩
 
-def node (left right : Tree) (split : Nat)
-    (leftBound : ∀ segment ∈ left.segments, segment.stop ≤ split)
-    (rightBound : ∀ segment ∈ right.segments, split ≤ segment.start) : Tree :=
-  checkedNode left right split leftBound rightBound
+def node (left right : Tree) (leftStop rightStart : Nat)
+    (separated : leftStop ≤ rightStart)
+    (leftBound : ∀ segment ∈ left.segments, segment.stop ≤ leftStop)
+    (rightBound : ∀ segment ∈ right.segments, rightStart ≤ segment.start) : Tree :=
+  checkedNode left right leftStop rightStart separated leftBound rightBound
 
-def join? (left right : Tree) (split : Nat) : Option Tree :=
-  if hleft : ∀ segment ∈ left.segments, segment.stop ≤ split then
-    if hright : ∀ segment ∈ right.segments, split ≤ segment.start then
-      some (checkedNode left right split hleft hright)
+def join? (left right : Tree) (leftStop rightStart : Nat) : Option Tree :=
+  if hsep : leftStop ≤ rightStart then
+    if hleft : ∀ segment ∈ left.segments, segment.stop ≤ leftStop then
+      if hright : ∀ segment ∈ right.segments, rightStart ≤ segment.start then
+        some (checkedNode left right leftStop rightStart hsep hleft hright)
+      else none
     else none
   else none
 
@@ -101,17 +106,17 @@ def contains (tree : Tree) (position : Nat) : Prop := position ∈ tree.footprin
 instance (tree : Tree) (position : Nat) : Decidable (tree.contains position) :=
   inferInstanceAs (Decidable (∃ segment ∈ tree.segments, segment.contains position))
 
-def contains? (tree : Tree) (position : Nat) : Bool := decide (tree.contains position)
-
 def lookupShape : Shape → Nat → Option (Segment × Nat)
   | .empty, _ => none
   | .leaf segment, position =>
     if segment.contains position then some (segment, segment.localOffset position) else none
-  | .node left right split, position =>
-    if position < split then lookupShape left position else lookupShape right position
+  | .node left right _ rightStart, position =>
+    if position < rightStart then lookupShape left position else lookupShape right position
 
 def lookup (tree : Tree) (position : Nat) : Option (Segment × Nat) :=
   lookupShape tree.shape position
+
+def contains? (tree : Tree) (position : Nat) : Bool := (tree.lookup position).isSome
 
 def lookupList : List Segment → Nat → Option (Segment × Nat)
   | [], _ => none

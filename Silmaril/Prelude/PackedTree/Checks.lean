@@ -16,7 +16,7 @@ private def zero : Segment :=
   { start := 8, bytes := KBytes.leaf 1 0, positive := by decide, wellFormed := by decide }
 
 private def tree : Tree :=
-  Tree.node (Tree.singleton left) (Tree.singleton right) 5
+  Tree.node (Tree.singleton left) (Tree.singleton right) 2 5 (by decide)
     (by
       intro segment hsegment
       have hsegment' : segment = left := by
@@ -42,10 +42,10 @@ example : ∃ offset, tree.lookup 1 = some (left, offset) ∧ offset = 1 := by
   refine ⟨1, ?_, by decide⟩
   rfl
 
-example : Tree.join? (Tree.singleton left) (Tree.singleton right) 5 = some tree := by
+example : Tree.join? (Tree.singleton left) (Tree.singleton right) 2 5 = some tree := by
   rfl
 
-example : Tree.join? (Tree.singleton left) (Tree.singleton right) 1 = none := by decide
+example : Tree.join? (Tree.singleton left) (Tree.singleton right) 2 1 = none := by decide
 
 example : (Tree.singleton zero).read? 8 = some 0 := by decide
 

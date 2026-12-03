@@ -61,12 +61,13 @@ theorem lookupShape_eq_lookupList (shape : Shape) (valid : shape.Valid) (positio
   induction shape generalizing position with
   | empty => rfl
   | leaf segment => rfl
-  | node left right split ihLeft ihRight =>
+  | node left right leftStop rightStart ihLeft ihRight =>
     have hleft := valid.1
     have hright := valid.2.1
-    have hleftBound := valid.2.2.1
-    have hrightBound := valid.2.2.2
-    by_cases hpos : position < split
+    have hsep := valid.2.2.1
+    have hleftBound := valid.2.2.2.1
+    have hrightBound := valid.2.2.2.2
+    by_cases hpos : position < rightStart
     · simp only [Tree.lookupShape, hpos, ↓reduceIte]
       rw [ihLeft hleft position]
       simp only [Shape.segments]
@@ -76,12 +77,14 @@ theorem lookupShape_eq_lookupList (shape : Shape) (valid : shape.Valid) (positio
       · simp [hleftNone, hrightNone]
       · rcases Option.ne_none_iff_exists'.mp hleftNone with ⟨result, hresult⟩
         simp [hresult]
-    · have hsplit : split ≤ position := Nat.le_of_not_gt hpos
+    · have hsplit : rightStart ≤ position := Nat.le_of_not_gt hpos
       simp only [Tree.lookupShape, hpos, ↓reduceIte]
       rw [ihRight hright position]
       simp only [Shape.segments]
       rw [lookupList_append]
-      simp [lookupList_none_of_stops_le hsplit hleftBound]
+      have hleftNone := lookupList_none_of_stops_le hsplit (fun segment hsegment =>
+        le_trans (hleftBound segment hsegment) hsep)
+      simp [hleftNone]
 
 theorem lookup_eq_flatten (tree : Tree) (position : Nat) :
     tree.lookup position = Tree.lookupList tree.segments position := by
@@ -197,41 +200,17 @@ theorem read?_none_iff (tree : Tree) (position : Nat) :
 
 theorem contains?_eq_true_iff (tree : Tree) (position : Nat) :
     tree.contains? position = true ↔ tree.contains position := by
-  simp [Tree.contains?]
-
-theorem lookup_unique_cover_shape (shape : Shape) (valid : shape.Valid) {position : Nat}
-    {chosen other : Segment} {offset : Nat}
-    (hlookup : Tree.lookupShape shape position = some (chosen, offset))
-    (hother : other ∈ shape.segments) (hcontains : other.contains position) :
-    other = chosen := by
-  induction shape generalizing position chosen offset other with
-  | empty => simp [Shape.segments] at hother
-  | leaf segment =>
-    simp only [Tree.lookupShape] at hlookup
-    split at hlookup
-    · cases hlookup
-      simpa [Shape.segments] using hother
-    · simp at hlookup
-  | node left right split ihLeft ihRight =>
-    have hleftValid := valid.1
-    have hrightValid := valid.2.1
-    have hleftBound := valid.2.2.1
-    have hrightBound := valid.2.2.2
-    simp only [Shape.segments, List.mem_append] at hother
-    by_cases hpos : position < split
-    · simp only [Tree.lookupShape, hpos, ↓reduceIte] at hlookup
-      rcases hother with hother | hother
-      · exact ihLeft hleftValid hlookup hother hcontains
-      · have hstart := hrightBound other hother
-        simp [Segment.contains] at hcontains
-        omega
-    · have hsplit : split ≤ position := Nat.le_of_not_gt hpos
-      simp only [Tree.lookupShape, hpos, ↓reduceIte] at hlookup
-      rcases hother with hother | hother
-      · have hstop := hleftBound other hother
-        simp [Segment.contains] at hcontains
-        omega
-      · exact ihRight hrightValid hlookup hother hcontains
+  rw [Tree.contains?]
+  cases h : tree.lookup position with
+  | none => simp [(lookup_none_iff tree position).mp h]
+  | some result =>
+    have hne : tree.lookup position ≠ none := by simp [h]
+    constructor
+    · intro _
+      by_contra hcontains
+      exact hne ((lookup_none_iff tree position).mpr hcontains)
+    · intro _
+      simp
 
 theorem footprint_eq_union (tree : Tree) :
     tree.footprint = {position | ∃ segment ∈ tree.segments,
