@@ -34,11 +34,15 @@ example : walk { observe with permission := fun args => .ofList [integer 0, args
     (integer 7) (integer 9) systemState control =
       .ofList [Pml4Returns.pageFault, integer 7, systemState] := by decide +kernel
 
+example : prelude (logicalCalls observe.permission observe.pdpt) (fun args => args 1)
+    (integer (2 ^ 39 + 7)) (integer 4105) systemState = integer 4104 := by decide +kernel
+
 #print axioms markingView_equation
 #print axioms markingViewA_equation
 #print axioms readMarking_equation
 #print axioms markingView_of_not_recordP
 #print axioms walk_equation
+#print axioms logicalWalk_equation
 #print axioms AppView.xr_equation
 #print axioms PhysicalRead.read64_equation
 #print axioms PeripheralWrite.write64_equation
