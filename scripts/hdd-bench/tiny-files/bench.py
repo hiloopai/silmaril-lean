@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import resource
 import subprocess
 import sys
 import time
@@ -98,6 +99,7 @@ def run_timed(argv: list[str], cwd: Path, log: Path, timeout: int,
     timing = log.with_suffix(".time")
     log.parent.mkdir(parents=True, exist_ok=True)
     command = ["/usr/bin/time", "-f", "%e %U %S %M", "-o", str(timing), "--", *argv]
+    usage_before = resource.getrusage(resource.RUSAGE_CHILDREN)
     started = time.perf_counter()
     with log.open("wb") as stream:
         process = subprocess.Popen(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT,
@@ -110,11 +112,25 @@ def run_timed(argv: list[str], cwd: Path, log: Path, timeout: int,
             process.wait()
             code = -9
             status = "timeout"
+    usage_after = resource.getrusage(resource.RUSAGE_CHILDREN)
     lines = timing.read_text().splitlines()
     fields = lines[-1].split()
-    return {"status": status, "exit_code": code, "wall_seconds": float(fields[0]),
-            "user_seconds": float(fields[1]), "sys_seconds": float(fields[2]),
-            "peak_rss_kib": int(fields[3]), "elapsed_seconds": time.perf_counter() - started,
+    user_seconds, sys_seconds = float(fields[1]), float(fields[2])
+    rusage_user = usage_after.ru_utime - usage_before.ru_utime
+    rusage_sys = usage_after.ru_stime - usage_before.ru_stime
+    accounting_error = (rusage_user - user_seconds) + (rusage_sys - sys_seconds)
+    time_wall = float(fields[0])
+    elapsed_seconds = time.perf_counter() - started
+    return {"status": status, "exit_code": code, "wall_seconds": time_wall,
+            "user_seconds": user_seconds, "sys_seconds": sys_seconds,
+            "rusage_user_seconds": rusage_user, "rusage_sys_seconds": rusage_sys,
+            "cpu_accounting_error_seconds": accounting_error,
+            "cpu_accounting": "verified" if abs(accounting_error) <= 0.05 else "provisional",
+            "cpu_vs_wall": "cpu_sum_exceeds_wall" if user_seconds + sys_seconds > time_wall + 0.05
+            else "serial_plausible",
+            "wall_signal_error_seconds": elapsed_seconds - time_wall,
+            "wall_signal": "verified" if abs(elapsed_seconds - time_wall) <= 0.1 else "provisional",
+            "peak_rss_kib": int(fields[3]), "elapsed_seconds": elapsed_seconds,
             "log": str(log)}
 
 
@@ -163,7 +179,62 @@ def expected_facts(data: bytes, page: int) -> list[dict[str, object]]:
         shifted, shifted_len = value(1, size - 1)
         facts.append({"op": "range", "offset": 1, "count": size - 1, "expected": shifted,
                       "length": shifted_len, "width": size - 1, "label": "full-file-unaligned"})
+    for fact in facts:
+        off, count = fact["offset"], fact["count"]
+        if fact.get("label"):
+            fact["edge"] = fact["label"]
+        elif count == 0:
+            fact["edge"] = "empty"
+        elif off >= size:
+            fact["edge"] = "eof"
+        elif off + count > size:
+            fact["edge"] = "clipped-eof"
+        elif off % page + count > page:
+            fact["edge"] = "page-crossing"
+        elif off % page == 0:
+            fact["edge"] = "aligned"
+        else:
+            fact["edge"] = "interior"
     return facts
+
+
+ESTIMATE_GROUPS = (
+    ("byte", 1, "interior"),
+    ("range", 8, "interior"),
+    ("range", 64, "interior"),
+    ("range", 512, "interior"),
+    ("slice", 64, "interior"),
+    ("range", 8, "page-crossing"),
+    ("padded", 512, "clipped-eof"),
+    ("range", 8, "eof"),
+)
+ESTIMATE_NS = (8, 16, 32)
+
+
+def loaded_candidates(data: bytes, page: int, operation: str, width: int,
+                      edge: str) -> list[dict[str, object]]:
+    size = len(data)
+    candidates = []
+    offsets = []
+    if edge == "interior":
+        offsets = list(range(0, max(0, size - width + 1)))
+    elif edge == "page-crossing":
+        offsets = list(range(max(0, page - width + 1), min(size - width + 1, page)))
+    elif edge == "clipped-eof":
+        offsets = list(range(max(0, size - width + 1), size))
+    elif edge == "eof":
+        offsets = list(range(size, size + 64))
+    for off in offsets:
+        expected = int.from_bytes(data[off:off + width], "little")
+        if operation in ("slice", "padded"):
+            expected = int.from_bytes(data[off:off + width].ljust(width, b"\0"), "little")
+            length = width
+        else:
+            length = len(data[off:off + width])
+        candidates.append({"op": operation, "offset": off, "count": width,
+                           "expected": expected, "length": length, "width": width,
+                           "edge": edge})
+    return candidates
 
 
 def representative_facts(facts: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -256,7 +327,102 @@ def check_module(directory: Path, module: str, imports: list[str], body: str, ou
                         "-DwarningAsError=true", "-o",
                         str(source.with_suffix(".olean")), str(source)], ROOT,
                        directory / f"{out_name}.log", timeout, env)
-    rows.append({**tag, **result, "module": module, "source": str(source)})
+    rows.append({**tag, **result, "module": module, "source_file": str(source)})
+
+
+def loaded_batch(directory: Path, name: str, imports: list[str], namespace: str,
+                 facts: list[dict[str, object]], mode: str, timeout: int,
+                 env: dict[str, str], tag: dict[str, object],
+                 results: list[dict[str, object]]) -> None:
+    if mode == "kernel":
+        declarations = "\n".join(
+            f"public theorem checked_{i} : {fact_term(namespace, fact)} := by decide +kernel"
+            for i, fact in enumerate(facts))
+    else:
+        declarations = "\n".join(
+            f"public theorem checked_{i} : (0x{fact['expected']:x} : Nat) = 0x{fact['expected']:x} := by decide +kernel"
+            for i, fact in enumerate(facts))
+    module = f"{name}_{mode}_{len(facts)}"
+    check_module(directory, module, imports, declarations, module, timeout, results,
+                 {**tag, "phase": f"loaded-{mode}", "n": len(facts)}, env)
+
+
+def loaded_estimates(source: str, page: int, data: bytes, adapters: Path,
+                     adapter_mod: str, env: dict[str, str], timeout: int,
+                     results: list[dict[str, object]], samples: int) -> None:
+    for operation, width, edge in ESTIMATE_GROUPS:
+        candidates = loaded_candidates(data, page, operation, width, edge)
+        if len(candidates) < max(ESTIMATE_NS):
+            continue
+        for sample in range(1, samples + 1):
+            for n in ESTIMATE_NS:
+                facts = candidates[:n]
+                tag = {"source": source, "page_bytes": page, "operation": operation,
+                       "width": width, "edge": edge, "sample": sample, "bytes": len(data)}
+                loaded_batch(adapters, f"{adapter_mod}_Estimate_{operation}_{width}_{edge}_{sample}",
+                             [adapter_mod], adapter_mod, facts, "baseline", timeout, env, tag, results)
+                loaded_batch(adapters, f"{adapter_mod}_Estimate_{operation}_{width}_{edge}_{sample}",
+                             [adapter_mod], adapter_mod, facts, "kernel", timeout, env, tag, results)
+
+
+def write_loaded_estimates(output: Path, results: list[dict[str, object]]) -> None:
+    rows = [row for row in results if row["phase"] in ("loaded-baseline", "loaded-kernel")]
+    by_key = {}
+    for row in rows:
+        key = (row["source"], row["page_bytes"], row["operation"], row["width"],
+               row["edge"], row["sample"], row["n"])
+        by_key.setdefault(key, {})[row["phase"]] = row
+    estimates = []
+    for key, pair in sorted(by_key.items()):
+        baseline, kernel = pair.get("loaded-baseline"), pair.get("loaded-kernel")
+        if baseline is None or kernel is None:
+            continue
+        baseline_cpu = baseline["user_seconds"] + baseline["sys_seconds"]
+        kernel_cpu = kernel["user_seconds"] + kernel["sys_seconds"]
+        n = key[-1]
+        estimates.append({"source": key[0], "page_bytes": key[1], "operation": key[2],
+                          "width": key[3], "edge": key[4], "sample": key[5], "n": n,
+                          "bytes": next(row["bytes"] for row in results
+                                         if row.get("source") == key[0] and "bytes" in row),
+                          "baseline_cpu_seconds": baseline_cpu,
+                          "kernel_cpu_seconds": kernel_cpu,
+                          "cpu_delta_seconds": kernel_cpu - baseline_cpu,
+                          "cpu_op_nominal_seconds": kernel_cpu / n,
+                          "cpu_op_baseline_subtracted_seconds": (kernel_cpu - baseline_cpu) / n,
+                          "baseline_wall_seconds": baseline["wall_seconds"],
+                          "kernel_wall_seconds": kernel["wall_seconds"],
+                          "baseline_status": baseline["status"], "kernel_status": kernel["status"],
+                          "cpu_accounting": "provisional" if
+                          baseline["cpu_accounting"] == "provisional" or
+                          kernel["cpu_accounting"] == "provisional" else "verified",
+                          "timing_provisional": baseline["cpu_vs_wall"] == "cpu_sum_exceeds_wall" or
+                          kernel["cpu_vs_wall"] == "cpu_sum_exceeds_wall"})
+    with (output / "loaded-estimates.jsonl").open("w") as stream:
+        for row in estimates:
+            stream.write(json.dumps(row, sort_keys=True) + "\n")
+    groups = {}
+    for row in estimates:
+        key = (row["source"], row["page_bytes"], row["operation"], row["width"], row["edge"])
+        groups.setdefault(key, []).append(row)
+    with (output / "loaded-summary.json").open("w") as stream:
+        json.dump({"schema": 1, "groups": [
+            {"source": key[0], "page_bytes": key[1], "operation": key[2], "width": key[3],
+             "edge": key[4], "n_values": sorted({row["n"] for row in rows}),
+             "samples": sorted({row["sample"] for row in rows}),
+             "cpu_op_nominal_seconds": [row["cpu_op_nominal_seconds"] for row in rows],
+             "cpu_op_baseline_subtracted_seconds": [row["cpu_op_baseline_subtracted_seconds"] for row in rows],
+             "min_delta": min(row["cpu_op_baseline_subtracted_seconds"] for row in rows),
+             "max_delta": max(row["cpu_op_baseline_subtracted_seconds"] for row in rows),
+             "variation_is_retained": True}
+            for key, rows in sorted(groups.items())]}, stream, indent=2)
+        stream.write("\n")
+
+
+def write_case_results(output: Path, results: list[dict[str, object]]) -> None:
+    with (output / "case-results.jsonl").open("w") as stream:
+        for row in results:
+            if row.get("phase") == "first":
+                stream.write(json.dumps(row, sort_keys=True) + "\n")
 
 
 def benchmark_source(source: Path, source_name: str, store: Path, page: int, adapters: Path,
@@ -288,7 +454,9 @@ def benchmark_source(source: Path, source_name: str, store: Path, page: int, ada
             check_module(adapters, out_name, imports, body, out_name, timeout, results,
                          {"source": source_name, "page_bytes": page, "phase": "first",
                           "sample": sample, "operation": fact["op"], "offset": fact["offset"],
-                          "count": fact["count"], "width": fact.get("width")}, env)
+                          "count": fact["count"], "width": fact.get("width"),
+                          "edge": fact.get("edge"), "expected_hex": f"0x{fact['expected']:x}",
+                          "bytes": len(data)}, env)
         chosen = (facts if full_matrix else measured_facts)[: min(64, len(facts))]
         batch_name = f"{name}_Batch_{sample}"
         declarations = "\n".join(f"public theorem {batch_name}.checked_{i} : {fact_term(namespace, fact)} := by decide +kernel"
@@ -303,6 +471,7 @@ def benchmark_source(source: Path, source_name: str, store: Path, page: int, ada
                      reuse_name, timeout, results,
                      {"source": source_name, "page_bytes": page, "phase": "named-reuse",
                       "count": len(chosen)}, env)
+    loaded_estimates(source_name, page, data, adapters, adapter_mod, env, timeout, results, samples)
     import_name = f"{name}_Import"
     check_module(adapters, import_name, imports, "public theorem imported : True := by trivial\n",
                  import_name, timeout, results,
@@ -357,6 +526,8 @@ def main() -> int:
                 "sources": inventory, "physical_pages": PHYSICAL_PAGES, "widths": WIDTHS,
                 "samples": args.samples, "concurrency": 1, "commands": commands}
     (output / "run.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    write_loaded_estimates(output, results)
+    write_case_results(output, results)
     with (output / "measurements.jsonl").open("w") as stream:
         for row in results:
             stream.write(json.dumps(row, sort_keys=True) + "\n")

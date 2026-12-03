@@ -39,8 +39,11 @@ python3 scripts/hdd-bench/tiny-files/bench.py \
   --synthetic-only --output /tmp/silmaril-hdd-tiny-files-A --samples 1
 ```
 
-The script records exact commands and source hashes in `run.json`, and one JSON
-object per measured process in `measurements.jsonl`. It invokes the generator
+The script records exact commands and source hashes in `run.json`, one JSON
+object per measured process in `measurements.jsonl`, and durable first-check
+rows in `case-results.jsonl`. Each case row includes logical file, page size,
+operation, width, edge classification, offset, expected Nat, byte count, CPU,
+wall, and RSS. It invokes the generator
 from [tools/lean-hdd/lean_hdd.py](../../tools/lean-hdd/lean_hdd.py) and verifies
 the archive before selecting real files. The output directory is required to be
 new.
@@ -65,11 +68,39 @@ The run is sequential with concurrency 1. It does not clear the operating
 system or Lean caches. The result below is therefore a single host observation,
 with process CPU and RSS recorded in the raw JSONL output.
 
+## Loaded-operation estimates
+
+`loaded-estimates.jsonl` pairs identically imported modules containing N
+distinct new kernel checks with modules containing N trivial Nat equalities over
+the same expected numerals. N is 8, 16, or 32. The pairs cover byte, range,
+slice, padded, page-crossing, and EOF groups where at least 32 distinct source
+offsets exist. Each row records the exact logical byte count, N, user plus
+system CPU for both modules, nominal CPU per kernel check, and the
+baseline-subtracted CPU per check. Negative deltas remain negative. No named
+theorem reuse is included in these estimates.
+
+`loaded-summary.json` retains all samples and reports the observed variation
+for each logical-file/page-size/operation/width/edge group. A bounded synthetic
+run with two samples produced 156 loaded estimates across 26 groups. The
+complete retained run produced 156 loaded estimates across 52 groups.
+`/usr/bin/time` CPU values were cross-checked against
+`getrusage(RUSAGE_CHILDREN)` values. Rows where CPU user plus system exceeds
+wall time by more than 50 ms are marked `timing_provisional`. The retained
+loaded pairs had maximum absolute `/usr/bin/time` versus `getrusage` CPU
+disagreement of 20 ms. Wall timing signal error stayed below 64 ms. CPU
+accounting matched for all sampled processes. The complete retained process log
+has 135 rows whose CPU sum exceeds wall time by more than 50 ms, so those CPU
+deltas retain the provisional timing label. The loaded-operation
+baseline-subtracted CPU/op values range from -0.018125 s to 0.017500 s in the
+two-sample synthetic run. Negative values are retained as measurements of
+subtractive noise.
+
 ## First bounded result
 
-The bounded synthetic/real run used one sample and all four files. It had 128
-successful process rows. The complete matrix used one sample and the same four
-files. It had 634 successful rows.
+The bounded synthetic/real run used one sample and all four files. Its prior
+first-check matrix had 128 successful process rows. The complete retained run
+has 946 successful process rows, including the prior 586 first checks and the
+new matched loaded pairs. The first-check matrix was not rerun for this update.
 
 | Run and phase | Rows | Median wall s | Median user s | Median sys s | Max RSS KiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -90,7 +121,11 @@ files, all four requested widths, page reads, full-file aligned and unaligned
 ranges, and EOF cases. The machine-readable results are in
 `/work/out/hdd-tiny-files-A-bounded-real/run.json`,
 `/work/out/hdd-tiny-files-A-bounded-real/measurements.jsonl`, and
-`/work/out/hdd-tiny-files-A-final/summary.json`.
+`/work/out/hdd-tiny-files-A-final/summary.json`. Retained loaded-pair outputs
+are under `/work/out/hdd-tiny-files-A-loaded/`, and the complete retained
+per-case outputs are under `/work/out/hdd-tiny-files-A-complete/`. The compact
+checkpoint receipt is
+[`lean-hdd-tiny-files-loaded-receipt.json`](lean-hdd-tiny-files-loaded-receipt.json).
 
 The benchmark does not change the HDD definitions, theorem statements, or
 kernel trust policy. It records measurements of the existing readers.
