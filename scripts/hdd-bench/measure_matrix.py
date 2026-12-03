@@ -13,14 +13,11 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict, deque
-import hashlib
 import json
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
-import tempfile
 import time
 import tomllib
 
@@ -120,7 +117,6 @@ def case(args, store, density, output):
     sources = source_inventory(store)
     ordered = source_order(store)
     root_module = metadata["module"]
-    root_source = store / metadata["source_path"]
     leaf = leaves[0]
     leaf_module = leaf["module"]
     leaf_source = store / leaf["source_path"]
