@@ -84,7 +84,7 @@ theorem productMap_mono {f : α → β → γ} {p r : Point α} {q s : Point β}
     productMap f p q ≤ productMap f r s := map_mono (product_mono hp hq)
 
 theorem singleton_mem (i j : Nat) (x : α) : x ∈ singleton i x j ↔ i = j := by
-  simp [singleton]
+  simp [singleton, eq_comm]
 
 theorem singleton_le_iff {i : Nat} {x : α} {p : Point α} : singleton i x ≤ p ↔ x ∈ p i := by
   constructor
