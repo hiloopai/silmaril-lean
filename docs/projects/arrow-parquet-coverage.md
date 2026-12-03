@@ -135,10 +135,14 @@ independently of frame placement. Replacement semantics are **stream-only**.
    successful collection equals ordered table append through EOS.
    PyArrow regenerates both inputs and reads the actual Lean output.
    [Stream concatenation](arrow-stream-concat.md) · [Positional take](arrow-row-take.md)
-2. **Parquet pruning and Hive.** Extend the prepared mixed page query
-   to additional ordered flat leaves or groups while charging all
-   selected schedules and retaining checked admission and nullable query
-   equivalence. [Mixed selective baseline](parquet-mixed-selective-query.md)
+2. **Parquet pruning and Hive.** The prepared mixed Int32/UTF-8 page
+   query now covers ordered footer groups on one immutable snapshot.
+   It preflights cumulative preparation and repeat work across both
+   columns, and agrees with the unpruned nullable query through EOS.
+   Native checks and PyArrow/Thrift cover a three-group pin with unequal
+   page cuts, an excluded middle group and a preparation-time corruption
+   refusal. The next scope is additional ordered flat leaves.
+   [Mixed selective groups](parquet-mixed-selective-query.md#ordered-footer-groups)
 3. **Parquet encodings and time.** Extend the bounded modern TIMESTAMP
    DELTA_BINARY_PACKED file writer to ordered row groups. The [landed writer](https://github.com/hiloopai/silmaril-lean/pull/7366)
    emits one required or optional signed INT64 leaf and one uncompressed

@@ -46,12 +46,59 @@ slices, strict UTF-8 selection and the shared Events collector. After
 admission and query-budget success it gives equality of the ordered
 projected rows, schema and EOS with `Prepared.reference`, which reads the
 same checked group in full. Each unsupported condition refuses the
-relevant admission step. The API covers the selected pair in one group.
+relevant admission step. The single-group API remains available alongside
+the ordered file API below.
 
 [API](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Defs.lean) ·
 [Query law](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Thms.lean) ·
 [Signed omission](parquet-column-index-pruning.md) ·
 [Independent per-column windows](parquet-selective-column-window.md)
+
+## Ordered footer groups
+
+`Query.Groups.prepare` opens and binds the pair once, then prepares
+every original row group in footer order. It shares the immutable input,
+the original physical leaf ordinals and the exact reader and index limits
+across that sequence. The same signed certificate, uncompressed PLAIN
+V1/V2 profile and independent per-column row cuts apply to each group.
+Admission failures identify the original group and retain the underlying
+single-group cause. Preparation requires successful complete selected
+reads, including UTF-8 validation on pages that a later query may omit.
+
+The default preparation allowance is 268,435,456 units. It charges the
+input byte extent at open, then checks the sum of the selected group
+charges before decoding any selected bodies. Each group charges one
+dispatch unit, five times its row count for the three predicate and two
+text full decodes, five predicate-chunk spans and three text-chunk spans
+for the framing passes, the footer extent for the signed order check,
+and the predicate ColumnIndex and OffsetIndex extents. Extents come from
+checked bounds on the original file. The file length supplies a
+conservative charge for an unusable referenced extent and the original
+reader still checks validity. This is a volume allowance. The individual
+reader caps still govern header lookahead, page traversal and decoding.
+
+`Groups.Prepared.run` first charges one plus projected width for the
+result schema and a dispatch unit per original group. It debits the
+remaining window and work quotas using the single-group planner, with
+work for both columns, before any repeat-query body calls. A window
+counts once as a group-relative row interval. Both columns' page visits
+and callback charges count toward work. A rejected plan reports the
+original group and the local cause under the remaining allowance.
+Successful visits include the original footer ordinal, retained
+group-relative intervals and actual decoder callback ordinals in each
+column. A group with no retained intervals has an empty visit.
+Preparation reads and validates the immutable input. Repeat queries
+save decoder calls on captured bytes.
+
+`prepare_snapshot` fixes the original input and selected ordinals,
+`Prepared.full_trace` witnesses the unpruned file's EOS, and
+`Prepared.run_equivalent` equates the common logical result with the
+ordinary ordered full-file query. The result preserves the shared
+nullable predicate, ordered projection and EOS, with cumulative caps
+and the original group ordinals. Retained windows may induce a different
+logical batch partition.
+[Ordered file API](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Defs.lean) ·
+[Proofs](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Thms.lean)
 
 ## Reproduction
 
@@ -75,3 +122,24 @@ python3 -I scripts/parquet-mixed-row-window/Oracle.py
 
 [Native regression](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Tests.lean) ·
 [Independent oracle](../../scripts/parquet-mixed-row-window/Oracle.py)
+
+The ordered-group regression uses a separate [three-group PyArrow pin](../../data/parquet-mixed-selective-groups/mixed-v1.parquet).
+The predicate `number > 0` retains `[4,8)` in groups 0 and 2 and has no
+retained intervals in group 1. Each retained interval invokes predicate
+page 1 and UTF-8 pages 1 and 2. The six ordered text rows include two
+nulls, and the projection omits the predicate column. The native checks
+exercise the exact 14,743-unit preparation cap, the 1,024-unit repeat cap
+and two-window cap, their one-under refusals, and a corrupt UTF-8 value
+in the excluded middle group. PyArrow 26.0.1 and Thrift 0.25.0 regenerate
+the input, inspect unequal cuts and extents in all groups, compare the
+nullable projected rows, and independently refuse the same corruption.
+
+```sh
+roots='parquet-flat-scan-regression +Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Groups.Axioms'
+make check CHECK_TARGETS="$roots"
+lake env leanchecker --fresh Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query.Groups.Thms
+python3 -I scripts/parquet-mixed-selective-groups/Oracle.py
+```
+
+[Ordered-group regression](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Tests.lean) ·
+[PyArrow and Thrift oracle](../../scripts/parquet-mixed-selective-groups/Oracle.py)

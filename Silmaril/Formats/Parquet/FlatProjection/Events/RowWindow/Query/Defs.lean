@@ -89,9 +89,9 @@ structure Prepared (limits : Limits) (group : Nat) where
     (Int32ByteArrayGroup.decodeByteArray limits.reader.primitive.column pair.textLayout) group
   private full : ∃ batch, pair.native.readGroup limits.reader group = .ok batch
 
-def prepare (limits : Limits) (source : Bytes) (group numberOrdinal textOrdinal : Nat) :
-    Except Error (Prepared limits group) := do
-  let pair ← Pair.openFile limits.reader source numberOrdinal textOrdinal
+/-- Admit an original group on an already opened, typed pair. -/
+def preparePair (limits : Limits) (pair : Pair) (group : Nat) :
+    Except Error {prepared : Prepared limits group // prepared.pair = pair} := do
   match full : pair.native.readGroup limits.reader group with
   | .error cause => throw (.source cause)
   | .ok batch =>
@@ -100,7 +100,12 @@ def prepare (limits : Limits) (source : Bytes) (group numberOrdinal textOrdinal 
       (ColumnIndex.Signed.decodePage limits.signed.scalar pair.numberLayout) group).mapError .number
     let textPlan ← (Selective.prepare pair.text limits.reader.primitive.column.column Plain.ByteArray.File.policy
       (Int32ByteArrayGroup.decodeByteArray limits.reader.primitive.column pair.textLayout) group).mapError .text
-    return ⟨pair, predicate, numberPlan, textPlan, ⟨batch, full⟩⟩
+    return ⟨⟨pair, predicate, numberPlan, textPlan, ⟨batch, full⟩⟩, rfl⟩
+
+def prepare (limits : Limits) (source : Bytes) (group numberOrdinal textOrdinal : Nat) :
+    Except Error (Prepared limits group) := do
+  let pair ← Pair.openFile limits.reader source numberOrdinal textOrdinal
+  (preparePair limits pair group).map Subtype.val
 
 def Pair.assemble (pair : Pair) (group : Nat) :
     List (Selective.Result Int32) → List (Selective.Result Bytes) → Except Error (List pair.Batch)
@@ -136,37 +141,66 @@ def Prepared.reference (prepared : Prepared limits group) (comparison : Comparis
   Logical.scanInt32 (Logical.ofParquet (.ok ⟨prepared.pair.native.schema,
     prepared.pair.native.traceGroups limits.reader [group]⟩)) ⟨0, comparison, value⟩ selection
 
+/-- A reusable request on the original group and query. The stored charges
+    come from the shared checked planner. -/
+structure Request (prepared : Prepared limits group) (budget : Selective.Limits)
+    (comparison : Comparison) (value : Int32) (selection : Selection) where
+  private mk ::
+  windows : List Window
+  private numberWork : Nat
+  private textWork : Nat
+  work : Nat
+  private retained : windows = prepared.windows comparison value
+  windows_le : windows.length ≤ budget.maxWindows
+  work_le : work ≤ budget.maxWork
+
 /-- Charge both independent column schedules together before executing
 either. Include the second planning pass and the generated row/field work. -/
-private def Prepared.preflight (prepared : Prepared limits group) (budget : Selective.Limits)
+def Prepared.plan (prepared : Prepared limits group) (budget : Selective.Limits)
     (comparison : Comparison) (value : Int32) (selection : Selection) :
-    Except Error {request : List Window × Nat × Nat // request.1 = prepared.windows comparison value} := do
+    Except Error (Request prepared budget comparison value selection) := do
   let decisionWork := prepared.numberPlan.pages.length
   if budget.maxWork < decisionWork then return ← throw (.workLimit budget.maxWork decisionWork)
   let windows := prepared.windows comparison value
-  if budget.maxWindows < windows.length then return ← throw (.windowLimit budget.maxWindows windows.length)
-  let planning := decisionWork + Selective.planningWork prepared.numberPlan.pages windows +
-    Selective.planningWork prepared.textPlan.pages windows
-  if budget.maxWork < planning then return ← throw (.workLimit budget.maxWork planning)
-  let outputWidth := (selection prepared.pair.logical.schema).width
-  if limits.reader.primitive.maxFields < outputWidth then
-    throw (.projectionLimit limits.reader.primitive.maxFields outputWidth)
-  let numberWork := Selective.queryWork prepared.numberPlan.pages windows
-  let textWork := Selective.queryWork prepared.textPlan.pages windows
-  let rows := (windows.map Window.length).sum
-  let work := planning + numberWork + textWork + rows * (rows + 1) * (2 + outputWidth)
-  if budget.maxWork < work then return ← throw (.workLimit budget.maxWork work)
-  return ⟨(windows, numberWork, textWork), rfl⟩
+  if overWindows : budget.maxWindows < windows.length then
+    throw (.windowLimit budget.maxWindows windows.length)
+  else
+    let planning := decisionWork + Selective.planningWork prepared.numberPlan.pages windows +
+      Selective.planningWork prepared.textPlan.pages windows
+    if budget.maxWork < planning then return ← throw (.workLimit budget.maxWork planning)
+    let outputWidth := (selection prepared.pair.logical.schema).width
+    if limits.reader.primitive.maxFields < outputWidth then
+      throw (.projectionLimit limits.reader.primitive.maxFields outputWidth)
+    let numberWork := Selective.queryWork prepared.numberPlan.pages windows
+    let textWork := Selective.queryWork prepared.textPlan.pages windows
+    let rows := (windows.map Window.length).sum
+    let work := planning + numberWork + textWork + rows * (rows + 1) * (2 + outputWidth)
+    if overWork : budget.maxWork < work then throw (.workLimit budget.maxWork work)
+    else
+      return ⟨windows, numberWork, textWork, work, rfl,
+        Nat.le_of_not_gt overWindows, Nat.le_of_not_gt overWork⟩
+
+structure Execution (pair : Pair) where
+  batches : List pair.Batch
+  decodedPages : List (List Nat × List Nat)
+
+/-- Execute the two charged schedules once, before the common logical scan. -/
+def Prepared.execute (prepared : Prepared limits group) {budget : Selective.Limits}
+    {comparison : Comparison} {value : Int32} {selection : Selection}
+    (request : Request prepared budget comparison value selection) :
+    Except Error (Execution prepared.pair) := do
+  let numbers ← (prepared.numberPlan.read { budget with maxWork := request.numberWork } request.windows).mapError .number
+  let texts ← (prepared.textPlan.read { budget with maxWork := request.textWork } request.windows).mapError .text
+  let batches ← prepared.pair.assemble group numbers texts
+  return ⟨batches, (numbers.map Selective.Result.decodedPages).zip (texts.map Selective.Result.decodedPages)⟩
 
 /-- Execute the two admitted schedules and apply the shared query to the
 assembled predicate and payload rows. -/
 def Prepared.run (prepared : Prepared limits group) (budget : Selective.Limits)
     (comparison : Comparison) (value : Int32) (selection : Selection) : Except Error Result := do
-  let ⟨(windows, numberWork, textWork), _⟩ ← prepared.preflight budget comparison value selection
-  let numbers ← (prepared.numberPlan.read { budget with maxWork := numberWork } windows).mapError .number
-  let texts ← (prepared.textPlan.read { budget with maxWork := textWork } windows).mapError .text
-  let batches ← prepared.pair.assemble group numbers texts
-  return ⟨Logical.scanInt32 (prepared.pair.normalize batches) ⟨0, comparison, value⟩ selection,
-    (numbers.map Selective.Result.decodedPages).zip (texts.map Selective.Result.decodedPages)⟩
+  let request ← prepared.plan budget comparison value selection
+  let result ← prepared.execute request
+  return ⟨Logical.scanInt32 (prepared.pair.normalize result.batches) ⟨0, comparison, value⟩ selection,
+    result.decodedPages⟩
 
 end Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Query
