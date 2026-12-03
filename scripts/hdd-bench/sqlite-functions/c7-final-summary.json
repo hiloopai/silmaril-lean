@@ -102,6 +102,36 @@
       "cpu_quota_interpretation": "24 CPUs",
       "cpuset": "0-23",
       "whole_session_setup_excluded": true
+    },
+    "independent_counter_check": {
+      "artifact": "/work/out/hdd-c7-independent-cpu-fixed.json",
+      "status": "contained-only isolated check passed",
+      "clock_ticks_per_second": 100,
+      "calibration": {
+        "wall_seconds": 2.024,
+        "rusage_cpu_seconds": 1.98,
+        "cpuacct_delta_ns": 2050000000,
+        "pid_ticks": 189,
+        "task_ticks_sum": 189,
+        "task_count_max": 1
+      },
+      "matched_import": {
+        "wall_seconds": 0.306,
+        "rusage_cpu_seconds": 0.29,
+        "cpuacct_delta_ns": 310000000,
+        "pid_ticks": 21,
+        "task_ticks_sum": 21,
+        "task_count_max": 4
+      },
+      "contained": {
+        "wall_seconds": 63.408,
+        "rusage_cpu_seconds": 1146.52,
+        "cpuacct_delta_ns": 1154660000000,
+        "pid_ticks": 114650,
+        "task_ticks_sum": 114538,
+        "task_count_max": 1579
+      },
+      "interpretation": "cgroup cpuacct and /proc ticks agree in scale with child rusage, but task count and system CPU indicate substantial kernel/helper activity. CPU throughput remains observational and is not presented as validated Lean compute throughput."
     }
   },
   "artifacts": {

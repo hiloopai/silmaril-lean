@@ -86,7 +86,7 @@ uses explicit named route certificates.
 
 The passed theorem-module set is recorded exactly in `c7-final-summary.json`. It includes the reader/full-file modules, the three 4 KiB tile modules, all 4 KiB leaf modules, and the two scratch proof modules `HddFunctionRoute4096.RouteBatchLocal` and `HddFunctionCrossLeaf4096.CrossLcaBatch`. The cross-leaf proof unfolds only the local lowest common tree node, applies `Tree.readRange_branch_cross` to form the two-leaf append, and closes each resulting local read with kernel reduction.
 
-The timing audit observed one Lean child at a time under `-j1`. The sandbox exposes cgroup v1 with a 2.4 CPU quota, a 24-CPU cpuset, and a 726,299,660,288-byte memory limit. GNU `/usr/bin/time` is unavailable. CPU figures therefore use independent child `rusage` and are reported as observed aggregate CPU, with no worker-slot estimate.
+The timing audit observed one direct Lean process under `-j1`. The sandbox exposes cgroup v1 with a raw CPU quota of 2,400,000/100,000, which is 24 CPUs, a 24-CPU cpuset, and a 726,299,660,288-byte memory limit. GNU `/usr/bin/time` is unavailable. CPU figures therefore use independent child `rusage` and are reported as observed aggregate CPU, with no worker-slot estimate.
 
 
 ## Direct-Lean timing and replay
@@ -119,3 +119,6 @@ export LEAN_PATH
 ```
 
 The generator reports 1,576 contained and 19 cross-leaf ranges. It emits proof source only. The fixture stores and producer ELF remain external inputs.
+
+
+An isolated counter check recorded `/proc/PID/stat`, summed `/proc/PID/task/*/stat`, cgroup-v1 `cpuacct.usage`, and child `rusage`. A one-process 2-second Python calibration measured 1.98 CPU seconds, 2.05 CPU seconds by cgroup accounting, and 189 ticks at 100 Hz. The contained pair measured 63.408 seconds wall, 1,146.52 child CPU seconds, 1,154.66 cgroup CPU seconds, 114,650 PID ticks, and 114,538 summed task ticks. The counters agree in scale, but task counts and high system CPU indicate substantial kernel or helper activity. CPU throughput remains observational and is excluded from claims of validated Lean compute throughput. Compact evidence is [`/work/out/hdd-c7-independent-cpu-fixed.json`](/work/out/hdd-c7-independent-cpu-fixed.json).
