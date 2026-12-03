@@ -89,9 +89,24 @@ and remain outside the repository. No compiled `.olean` or Lean build timing is
 claimed because a Lean toolchain is unavailable in the execution environment.
 The exact commands and compact machine-readable census are tracked beside the prototype.
 
-The current scope records generation, verification, path semantics and source
-identity. A full 2,287-file Lean compile remains a later bounded measurement and
-does not block the main fixture merge.
+## Stage 1 Lean build evidence
+
+The exact pinned toolchain compiled the bounded target through PR #7443's prove
+workflow after the PR was marked ready. The workflow selected exactly
+`+Silmaril.Machine.HDD.FilesystemPrototype.Tests`, which imports the prototype
+definitions, theorem header, generated Stage 1 module and six kernel proof tests.
+The target completed successfully on the pinned
+`leanprover/lean4:nightly-2026-11-05` toolchain. The target build reported
+`Tests (157 ms)`, with a prove worker time of 1.05 s and 0.56 s build time. The
+full scoped `make check` wrapper then completed successfully in 53.19 s. These
+times include hosted cache setup and scoped checks as reported by prove. No
+`.olean` byte sizes were exposed by the hosted log.
+
+The generation numbers above measure this prototype's bare generator output only.
+They do not claim byte or module-format equivalence with the separate HDD fixture
+generator used by task c64475bc / PR #7442. Full 2,287-file Lean compilation and
+`.olean` inventory remain later bounded measurements. Full generated source stays
+outside the repository.
 
 ## References
 
