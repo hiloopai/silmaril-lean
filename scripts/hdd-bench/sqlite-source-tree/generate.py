@@ -129,14 +129,16 @@ def tree_term(path: Path, page_size: int) -> tuple[str, int, int]:
     page_log = page_size.bit_length() - 1
     leaves: list[str] = []
     for chunk in pages(path, page_size):
-        leaves.append(f".leaf (PackedNat.ofNatLt 0x{int.from_bytes(chunk, 'little'):x} (by decide +kernel))")
+        leaves.append(f"(Tree.leaf (PackedNat.ofNatLt 0x{int.from_bytes(chunk, 'little'):x} (by decide +kernel)) : Tree {page_log} 0)")
     if not leaves:
-        leaves = [".zero"]
+        leaves = [f"(Tree.zero : Tree {page_log} 0)"]
     target = 1 << (len(leaves) - 1).bit_length()
-    leaves.extend([".zero"] * (target - len(leaves)))
+    leaves.extend([f"(Tree.zero : Tree {page_log} 0)"] * (target - len(leaves)))
     height = 0
     while len(leaves) > 1:
-        leaves = [f".branch {leaves[index]} {leaves[index + 1]}" for index in range(0, len(leaves), 2)]
+        child_height = height
+        leaves = [f"(Tree.branch (height := {child_height}) {leaves[index]} {leaves[index + 1]} : Tree {page_log} {child_height + 1})"
+                  for index in range(0, len(leaves), 2)]
         height += 1
     return leaves[0], page_log, height
 
