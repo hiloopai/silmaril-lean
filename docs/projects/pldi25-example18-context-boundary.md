@@ -1748,16 +1748,16 @@ heaps. This covers finite singleton, no-fork schedules. Arbitrary
 contexts, divergence, concurrency, program ghost ownership, and
 the full frozen `state_interp` remain open here.
 
-`finite_return_refinement` packages this result as a pure finite-return
-theorem over every actual target schedule with a returned slot. Its writer
-component is obtained through `Guarded.Adequacy.finite_allocated` from the
-empty-main Iris allocation and the scheduled prologue bridge. The cleanup
-component reattaches the physical prologue and uses the actual close and free
-replay. It exposes related public results, endpoint well-formedness, dead
-issued-protector evidence and the final empty-heap observation without an
-enumerated matching trace. The theorem remains a fixed installed,
-singleton no-fork fragment. Arbitrary contexts, divergence, concurrency and
-the complete frozen interpretation remain open.
+`Composite.WriteCopy.Example.finite_return_refinement` packages this result
+as a pure finite-return theorem over every actual target schedule with a
+returned slot. `Guarded.Adequacy.finite_allocated` eliminates the guarded
+simulation that starts with the empty-main Iris allocation, scheduled
+prologue and installed writer. Its postcondition supplies the source suffix,
+related public result, endpoint well-formedness and dead issued-protector
+evidence, so the theorem does not conjoin an independent writer-return
+witness with a separate canonical replay. The endpoint is the physical
+EndCall/public return. Deallocation, arbitrary contexts, divergence,
+concurrency and the complete frozen interpretation remain open.
 
 The exported `finite_sample` applies the same theorem to the checked eighteen-selection target schedule.
 

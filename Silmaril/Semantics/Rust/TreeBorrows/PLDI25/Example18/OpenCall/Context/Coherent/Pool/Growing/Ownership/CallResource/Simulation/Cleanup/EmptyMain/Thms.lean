@@ -105,6 +105,12 @@ local bi (IProp GF)
 theorem written_wf (value : Int) : Source.StateWF (Guarded.EmptyMain.written value) :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.written_wf value
 
+theorem closed_wf : Source.StateWF closed :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.closed_wf
+
+theorem closed_dead : Dead closed closed protector :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.closed_dead
+
 /-- Actual writer-tag copy of the stored byte with the physical protector live. -/
 theorem written_copy (value : Int) :
     (Guarded.EmptyMain.written value).copy ⟨address, writerTag, 1⟩ =

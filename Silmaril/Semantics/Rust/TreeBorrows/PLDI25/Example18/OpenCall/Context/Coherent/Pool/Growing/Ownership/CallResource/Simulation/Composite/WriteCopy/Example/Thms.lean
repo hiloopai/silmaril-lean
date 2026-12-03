@@ -53,4 +53,20 @@ theorem initialized_sequence :
       simulation names (position .ready start) :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example.initialized_sequence
 
+/-- Finite return refinement for the installed writer, public copy, and close.
+The source suffix is eliminated from the same guarded simulation that starts at
+the empty entry, and the endpoint is the physical close/public return. -/
+theorem finite_return_refinement (GF : BundledGFunctors.{0, 0, 0})
+    [CallResource.Resource GF] [TagView.Resource GF] [HeapView.Resource GF]
+    [Program.Resource GF] [CallResource.Public.Resource GF] [Taint.Resource GF]
+    {schedule : List Nat} {last : Example18.Pool}
+    (run : Concurrent.PoolSteps (Activation.Step (Program.denote table)) start schedule last)
+    (returned : last.threads[0]? = some (.inr (.val [.integer 0]))) :
+    ∃ sourceEnd,
+      Replay (Activation.Step (Program.denote table)) 0 start sourceEnd ∧
+      sourceEnd.threads[0]? = some (.inr (.val [.integer 0])) ∧
+      Source.StateWF last.state ∧ Source.StateWF sourceEnd.state ∧
+      CallResource.Public.Dead last.state sourceEnd.state protector :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example.finite_return_refinement GF run returned
+
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example

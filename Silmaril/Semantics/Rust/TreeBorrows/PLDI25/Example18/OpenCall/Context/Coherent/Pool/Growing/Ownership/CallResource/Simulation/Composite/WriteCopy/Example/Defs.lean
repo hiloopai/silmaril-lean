@@ -97,7 +97,8 @@ def localResources (names : Composite.Names) : Assertion GF Phase :=
   | .closed => caller names
 
 def post (names : Composite.Names) : Assertion GF Phase :=
-  fun pos => iprop(⌜pos.target = done ∧ pos.source = done ∧
+  fun pos => iprop(⌜pos.slot = 0 ∧ pos.target = done ∧ pos.source = done ∧
+      Source.StateWF pos.target.state ∧ Source.StateWF pos.source.state ∧
       CallResource.Public.Dead pos.target.state pos.source.state protector⌝ ∗
     Results names.borrow.tags names.publicCalls [.integer 0] [.integer 0] ∗ caller names)
 

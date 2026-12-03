@@ -605,16 +605,20 @@ theorem final_empty : freed.heap = Sparse.empty.heap ∧ freed.blocks = Sparse.e
   · funext b
     by_cases here : b = address.1 <;> simp [freed, freeCell, closed, written_blocks, Sparse.empty, here]
 
+theorem closed_wf : Source.StateWF closed := by
+  exact exit_preserves_stable_wf (written_wf 0) close_leaf rfl
+
 /-- The concrete cleanup endpoint retains the physical well-formedness
 obligation carried by the protected writer through close and free. -/
 theorem freed_wf : Source.StateWF freed := by
-  have closedWF : Source.StateWF closed :=
-    exit_preserves_stable_wf (written_wf 0) close_leaf rfl
-  exact free_preserves_wf closedWF freed_cell
+  exact free_preserves_wf closed_wf freed_cell
 
 theorem stop_wf : Source.StateWF stop.state := freed_wf
 
 theorem stop_dead : CallResource.Public.Dead stop.state stop.state protector := by
+  refine ⟨by decide, by decide, by decide, by decide⟩
+
+theorem closed_dead : CallResource.Public.Dead closed closed protector := by
   refine ⟨by decide, by decide, by decide, by decide⟩
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain

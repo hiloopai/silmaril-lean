@@ -6,6 +6,7 @@ import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coh
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.Copy.Selected.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.Adequacy.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Program.Thms
@@ -31,6 +32,7 @@ attribute [local instance] lexOrd
 
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.Adequacy
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain (address writerTag rootTag protector written protectedState protectedTags payload)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame (Let fillPool)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example
@@ -100,7 +102,7 @@ private theorem done_sim (names : Composite.Names) (dead : CallResource.Public.D
   isimp only [localResources, position] at owned
   dsimp only [post, position]
   iframe world results owned
-  exact pure_intro ⟨rfl, rfl, dead⟩
+  exact pure_intro ⟨rfl, rfl, rfl, Cleanup.EmptyMain.closed_wf, Cleanup.EmptyMain.closed_wf, dead⟩
 
 private theorem close_sim (names : Composite.Names) :
     ⊢ Results (GF := GF) names.borrow.tags names.publicCalls [.integer 0] [.integer 0] -∗
@@ -402,5 +404,59 @@ theorem initialized_sequence :
     iframe tables world registry taint heap call writer root
     exact pure_intro ⟨source_safe, rfl, rfl⟩
   · iapply guarded_sequence
+
+private def finite_observation : Adequacy.Observation :=
+  fun slot target source =>
+    slot = 0 ∧
+    target.threads[0]? = some (.inr (.val [.integer 0])) ∧
+    source.threads[0]? = some (.inr (.val [.integer 0])) ∧
+    Source.StateWF target.state ∧ Source.StateWF source.state ∧
+    CallResource.Public.Dead target.state source.state protector
+
+private theorem finite_terminal : Adequacy.Terminal
+    (Activation.Step (Program.denote table)) finite_observation := by
+  intro slot target source next observed edge
+  have slotZero := observed.1
+  subst slot
+  exact returned_stuck observed.2.1 edge
+
+omit [CallResource.Resource GF] [HeapView.Resource GF] [Program.Resource GF] [Taint.Resource GF] in
+private theorem finite_projection (names : Composite.Names) (p : Position Phase) :
+    post (GF := GF) names p ⊢ ⌜finite_observation p.slot p.target p.source⌝ := by
+  dsimp only [post, finite_observation]
+  iintro ⟨%facts, _, _⟩
+  rcases facts with ⟨slot, target, source, wfT, wfS, dead⟩
+  ipureintro
+  exact ⟨slot, target ▸ rfl, source ▸ rfl, wfT, wfS, dead⟩
+
+/-- Finite adequacy eliminates the same installed store/copy/EndCall
+simulation. The source suffix and return observation come from its post,
+with the physical close as the endpoint. -/
+theorem finite_return_refinement (GF : BundledGFunctors.{0, 0, 0})
+    [CallResource.Resource GF] [TagView.Resource GF] [HeapView.Resource GF]
+    [Program.Resource GF] [CallResource.Public.Resource GF] [Taint.Resource GF]
+    {schedule : List Nat} {last : Example18.Pool}
+    (run : Concurrent.PoolSteps (Activation.Step (Program.denote table)) start schedule last)
+    (returned : last.threads[0]? = some (.inr (.val [.integer 0]))) :
+    ∃ sourceEnd,
+      Replay (Activation.Step (Program.denote table)) 0 start sourceEnd ∧
+      sourceEnd.threads[0]? = some (.inr (.val [.integer 0])) ∧
+      Source.StateWF last.state ∧ Source.StateWF sourceEnd.state ∧
+      CallResource.Public.Dead last.state sourceEnd.state protector := by
+  obtain ⟨_, shape⟩ := singleton_schedule (p := start) (q := last)
+    (by rfl) run
+  have repeated : Concurrent.PoolSteps (Activation.Step (Program.denote table)) start
+      (List.replicate schedule.length 0) last := shape ▸ run
+  have outcome := finite_allocated
+    (p := position .ready start) (n := schedule.length) (last := last)
+    (targetStep := Activation.Step (Program.denote table))
+    (sourceStep := Activation.Step (Program.denote table))
+    (observe := finite_observation) finite_terminal
+    (fun names p => finite_projection names p) repeated (initialized_sequence (GF := GF))
+  obtain ⟨sourceEnd, replay, progress | observed⟩ := outcome
+  · obtain ⟨_, edge⟩ := progress
+    exact (returned_stuck returned edge).elim
+  · obtain ⟨_, targetReturned, sourceReturned, wfT, wfS, dead⟩ := observed
+    exact ⟨sourceEnd, replay, sourceReturned, wfT, wfS, dead⟩
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example
