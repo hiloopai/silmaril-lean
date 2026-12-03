@@ -41,12 +41,12 @@ The first bounded run used the real pinned 1,208,128-byte SQLite ELF from the
 landed fixture, fanout four, and Lean 4.37.0-nightly-2026-11-05. It ran in the
 pinned Ubuntu development image on a 20-vCPU sandbox with serial Lean jobs.
 The source SHA-256 was
-`fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
+`1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660`.
 
 | logical leaf | generator wall | generator peak RSS | generated files | clean root build wall | clean root build peak RSS |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 32 KiB | 0.12 s | 23,616 KiB | 103 | 68.81 s | 1,127,372 KiB |
-| 2 MiB | 0.10 s | 25,772 KiB | 5 | 70.08 s | 1,814,860 KiB |
+| 32 KiB | 0.11 s | 23,624 KiB | 103 | 68.81 s | 1,127,372 KiB |
+| 2 MiB | 0.10 s | 25,876 KiB | 5 | 70.08 s | 1,814,860 KiB |
 
 The clean builds produced 2,752,959 source bytes and 2,639,048 `.olean` bytes
 for 32 KiB leaves, and 2,993,798 source bytes and 2,048,352 `.olean` bytes for
