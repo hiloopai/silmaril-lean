@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Inclusion.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Conversion.Thms
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.OwnerConversion.Thms
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Thms
 
 import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSortLayoutInclusion
@@ -67,6 +68,20 @@ theorem LayoutExtract.hasty_here_copy {p : LayoutPath Γ} {a b : LayoutType Γ} 
     LayoutExtract E L [target] (source :: rest) (source :: rest) :=
   LayoutIncl.trans (.frameRight rest (.copy sourceEntry copy))
     (.frameRight (source :: rest) (.subtype sourceEntry targetEntry sub))
+
+/-- Transfer an owning argument while keeping its allocation mode and
+the caller's remaining entries. -/
+theorem LayoutExtract.owning_here {p : LayoutPath Γ} {mode : LayoutOwnerMode Γ}
+    {a b : Ty Γ} {source target : LayoutResource Γ}
+    (sourceOwner : LayoutOwnedAt p mode a source) (targetOwner : LayoutOwnedAt p mode b target)
+    (sub : LayoutPointeeSubtype E L a b) (rest : LayoutResources Γ) :
+    LayoutExtract E L [target] (source :: rest) rest :=
+  LayoutIncl.frameRight rest (.owningSubtype sourceOwner targetOwner sub)
+
+theorem LayoutExtract.box_here (path : LayoutPath Γ) {a b : Ty Γ}
+    (sub : LayoutPointeeSubtype E L a b) (rest : LayoutResources Γ) :
+    LayoutExtract E L [path.hasty (.box b)] (path.hasty (.box a) :: rest) rest :=
+  LayoutExtract.owning_here (.box path a) (.box path b) sub rest
 
 /-- Skip a caller entry without moving its position in the residual context. -/
 theorem LayoutExtract.further {entry x : LayoutResource Γ} {T rest : LayoutResources Γ}

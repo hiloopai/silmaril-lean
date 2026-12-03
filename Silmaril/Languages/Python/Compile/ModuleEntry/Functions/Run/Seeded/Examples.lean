@@ -4,6 +4,7 @@ import Batteries.Data.Except
 import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NormalTry.Thms
 import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.ExceptionalTry.Thms
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry.Defs
+meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Defs
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Defs
 meta import Silmaril.Languages.Python.Core.Module.Functions.Defs
@@ -831,5 +832,46 @@ private def tupleAugmentEvidence (op : Source.BinaryOperator) (right : Source.Ex
 
 #guard tupleAugmentEvidence .add (.tuple [.integer 3]) [.int 1, .int 2, .int 3]
 #guard tupleAugmentEvidence .mul (.integer 2) [.int 1, .int 2, .int 1, .int 2]
+
+private def localImportEvidence (placement : SeedPlacement) : Bool := Id.run do
+  let support : Source.Module := ⟨[.assign "x" (.integer 5)]⟩
+  let some manifest := LocalModules.Manifest.check
+    [⟨"sample", "/manifest/sample.py", support⟩, ⟨"other", "/manifest/other.py", support⟩]
+    | return false
+  let source : Source.Module := ⟨[
+    .importModule ⟨"sample", none⟩, .importModule ⟨"sample", some "alias"⟩,
+    .importModule ⟨"other", some "distinct"⟩,
+    .assert_ (.comparison (.name "sample") [(.is_, .name "alias")]) none,
+    .assert_ (.comparison (.name "alias") [(.isNot, .name "distinct")]) none,
+    .assert_ (.comparison (.attribute (.name "alias") "x") [(.eq, .integer 5)]) none,
+    .assign "late" (.integer 9),
+    .try_ [
+      .importFrom ["sample"] 0 [⟨"x", some "early"⟩, ⟨"absent", none⟩, ⟨"x", some "late"⟩],
+      .assert_ (.boolean false) none]
+      [⟨some (.name "ImportError"), some "caught", [.assign "saved" (.name "caught")]⟩]
+      [] [.assign "cleanup" (.name "early")]]⟩
+  let .error .localModulesRequired := Run.compile source | return false
+  let .ok compiled := Run.compileWithLocalModules source (some manifest) | return false
+  let extra : Core.Module.SeededCall.Bindings := [("ImportError", .exceptionClass .importError)]
+  let space : Namespace := match placement with
+    | .builtin => ⟨[], extra⟩
+    | .preamble => ⟨extra, []⟩
+  let initial := (Run.seed .empty).bindGlobal "ImportError" (.exceptionClass .importError)
+  let (_, state) := Run.runPrefix compiled.table 128 (.ready initial compiled.instructions)
+  let .finished ordinary .normal := state | return false
+  let seeded := run space compiled
+  let caught := Core.Closure.ExceptionInstance.message .importError
+    (Core.Text.ofString "cannot import name 'absent' from 'sample' (/manifest/sample.py)")
+  let expected := [("early", some (.int 5)), ("late", some (.int 9)), ("cleanup", some (.int 5)),
+    ("saved", some (.exceptionInstance caught)), ("caught", none), ("absent", none)]
+  return seeded.completion.isOk && seeded.calls.isEmpty &&
+    expected.all (fun (name, value) =>
+      (ordinary.globals name).map seededValue == value && seeded.residual.lookupGlobal name == value)
+
+#guard localImportEvidence .builtin
+#guard localImportEvidence .preamble
+
+#guard (LocalModules.Manifest.check [⟨"a", "a.py", ⟨[.expression (.name "side_effect")]⟩⟩]).isNone
+#guard (LocalModules.Manifest.check [⟨"a", "a.py", ⟨[]⟩⟩, ⟨"a", "other.py", ⟨[]⟩⟩]).isNone
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

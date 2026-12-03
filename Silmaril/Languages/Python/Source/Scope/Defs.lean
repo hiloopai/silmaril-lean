@@ -272,6 +272,7 @@ mutual
     | .try_ body handlers otherwise cleanup => do
       let afterHandlers ← collectHandlers (← collect block body) handlers
       collect (← collect afterHandlers otherwise) cleanup
+    | .importModule name => block.importName name
     | .importFrom _ _ names => names.foldlM Collecting.importName block
     | .functionDef name parameters body decorators returnAnnotation => do
       let outer ← collectDefaults block parameters

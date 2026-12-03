@@ -396,4 +396,22 @@ private def earlierDictionary : Closure.Executor.Operand callerLayout :=
     reached.next == 2 && reached.project.dictionaryEntries? ⟨1⟩ == some [(.int 1, .int 2)]
   | _ => false
 
+private def partialImport : State :=
+  let moduleValue : LocalModule := ⟨"sample", "/manifest/sample.py", [("x", .int 5)]⟩
+  let saved : Slot callerLayout := .local 0
+  let read field := Closure.Executor.Operand.localModuleRead (.member (.slot saved) field true)
+  .running ⟨heap, frame⟩
+    (.store saved (.localModuleRead (.resolve "sample" (some moduleValue)))
+      (.storeGlobal "early" (read "x")
+        (.storeGlobal "missing" (read "absent")
+          (.storeGlobal "late" (read "x") (.ret (.literal .none)))))) []
+
+#guard match runPrefix (∅ : CodeRows) 8 partialImport with
+  | (_, .finished reached (.error (.raisedInstance (.message .importError message)))) =>
+    let lookup := reached.project.lookupGlobal Closure.Executor.emptyGlobals
+    message == Core.Text.ofString "cannot import name 'absent' from 'sample' (/manifest/sample.py)" &&
+      (match lookup "early" with | some (.int 5) => true | _ => false) &&
+      (lookup "missing").isNone && (lookup "late").isNone && reached.next == heap.next
+  | _ => false
+
 end Silmaril.Languages.Python.Core.Closure.Finite.Executor

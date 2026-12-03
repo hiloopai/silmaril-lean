@@ -17,6 +17,12 @@ import tokenize
 import warnings
 
 PIN = "b7ff99372dd24845cf84e58c96b877f15764b276"
+LOCAL_IMPORT_PROGRAM = "original/k-python/programs/testimport1.py"
+LOCAL_IMPORT_SUPPORT = "original/k-python/programs/module1.py"
+LOCAL_IMPORT_HASHES = {
+    LOCAL_IMPORT_PROGRAM: "4cd6b4d674371502d1da7668ddf371ff74fcba290834d566dec3a952d01500a4",
+    LOCAL_IMPORT_SUPPORT: "5a361ff4a8804de1551efd8d6e56a444d97ffe19a9e29e7ed5a524b0da464014",
+}
 
 PREAMBLE = """
 module
@@ -26,6 +32,7 @@ import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms
 meta import Lean.Data.Json
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Defs
 meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Defs
+meta import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 meta import Silmaril.Languages.Python.Source.Syntax.Defs
 meta import Silmaril.Languages.Python.Core.Closure.Defs
 meta import Silmaril.Languages.Python.Core.Closure.Executor.Defs
@@ -36,6 +43,7 @@ set_option maxRecDepth 4096
 set_option maxHeartbeats 0
 
 open Lean Silmaril.Languages.Python
+open Compile.ModuleEntry.Functions
 open Compile.ModuleEntry.Functions.Run
 
 """
@@ -81,6 +89,7 @@ private def stock (placement : Seeded.SeedPlacement) : Namespace :=
     ("ValueError", .exceptionClass .valueError), ("KeyError", .exceptionClass .keyError),
     ("IndexError", .exceptionClass .indexError), ("RuntimeError", .exceptionClass .runtimeError),
     ("SyntaxError", .exceptionClass .syntaxError),
+    ("ImportError", .exceptionClass .importError), ("ModuleNotFoundError", .exceptionClass .moduleNotFoundError),
     ("StopIteration", .exceptionClass .stopIteration), ("NameError", .exceptionClass .nameError),
     ("UnboundLocalError", .exceptionClass .unboundLocalError), ("AttributeError", .exceptionClass .attributeError),
     ("ZeroDivisionError", .exceptionClass .zeroDivisionError), ("OverflowError", .exceptionClass .overflowError),
@@ -121,8 +130,13 @@ private def profiles {source : Source.Module} (compiled : Compiled source) (_nam
 """
 
 REPLAY = """
-private def replay (path : String) (source : Source.Module) (names : List String) : IO Unit := do
-  let data := match compile source with
+private def replay (path : String) (source : Source.Module) (names : List String)
+    (inputs : List LocalModules.Input) : IO Unit := do
+  let manifest ← if inputs.isEmpty then pure none else do
+    let some checked := LocalModules.Manifest.check inputs
+      | throw (IO.userError "invalid local module manifest")
+    pure (some checked)
+  let data := match compileWithLocalModules source manifest with
     | .error _ => Json.mkObj [("compiler", toJson ("rejected" : String))]
     | .ok compiled => Json.mkObj (("compiler", toJson ("admitted" : String)) :: profiles compiled names)
   IO.println ("PY_REPLAY " ++ (Json.mkObj [("path", toJson path), ("data", data)]).compress)
@@ -164,10 +178,26 @@ def run_batch(repository, preamble, text):
         return {row["path"]: row["data"] for row in rows}
 
 
+def local_import_support(root, emitter):
+    """Build the single explicit link recipe from its unchanged pinned sources."""
+    for identifier, expected in LOCAL_IMPORT_HASHES.items():
+        actual = hashlib.sha256((root / "programs" / identifier).read_bytes()).hexdigest()
+        if actual != expected:
+            raise ValueError(f"{identifier}: expected SHA-256 {expected}, received {actual}")
+    path = root / "programs" / LOCAL_IMPORT_SUPPORT
+    with tokenize.open(path) as source:
+        text = source.read()
+    support = ast.parse(text, filename=LOCAL_IMPORT_SUPPORT, feature_version=(3, 7))
+    _, marker, lean = emitter["emit"](support, text).partition("public def pythonSource")
+    assert marker
+    return lean.replace(" : Module ", " : Source.Module ", 1)
+
+
 def replay(repository, upstream, mode, jobs):
     root, identifiers = inputs(upstream)
     preamble = PREAMBLE + (FIXED if mode == "fixed" else SUPPLEMENTAL) + REPLAY
     emitter = runpy.run_path(str(repository / "tools/python-source/source_ast.py"))
+    support = local_import_support(root, emitter)
     snippets, finished = [], {}
     warnings.simplefilter("ignore", SyntaxWarning)
     for identifier in identifiers:
@@ -182,11 +212,20 @@ def replay(repository, upstream, mode, jobs):
             continue
         _, marker, source = code.partition("public def pythonSource")
         assert marker
-        names = sorted({node.id for node in ast.walk(parsed) if isinstance(node, ast.Name)})
+        names = {node.id for node in ast.walk(parsed) if isinstance(node, ast.Name)}
         quote = emitter["quote"]
+        index = len(snippets)
+        linked_source = ""
+        manifest = "[]"
+        if identifier == LOCAL_IMPORT_PROGRAM:
+            names.update(node.asname or node.name for node in ast.walk(parsed) if isinstance(node, ast.alias))
+            linked_source = f"private def support_{index}{support}\n"
+            manifest = f"[⟨{quote('module1')}, {quote(LOCAL_IMPORT_SUPPORT)}, support_{index}⟩]"
         snippets.append(
-            f"section\nopen Source\nprivate def source_{len(snippets)}{source.replace(" : Module ", " : Source.Module ", 1)}\n"
-            f"#eval replay {quote(identifier)} source_{len(snippets)} {emitter['lean_list'](map(quote, names))}\nend\n"
+            f"section\nopen Source\n{linked_source}"
+            f"private def source_{index}{source.replace(' : Module ', ' : Source.Module ', 1)}\n"
+            f"#eval replay {quote(identifier)} source_{index} {emitter['lean_list'](map(quote, sorted(names)))} "
+            f"{manifest}\nend\n"
         )
     chunks = [snippets[i:i + 10] for i in range(0, len(snippets), 10)]
     with ThreadPoolExecutor(max_workers=jobs) as pool:

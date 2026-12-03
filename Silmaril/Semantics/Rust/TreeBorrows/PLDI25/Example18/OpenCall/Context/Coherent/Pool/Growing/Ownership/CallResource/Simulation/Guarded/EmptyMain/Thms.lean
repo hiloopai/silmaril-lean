@@ -49,6 +49,10 @@ theorem state_related :
       (callProjection protectedState.blocks.layout calls) protectedState protectedState :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain.related
 
+/-- Physical well-formedness after the protected writer's allocation and retag. -/
+theorem prologue_wf : Source.StateWF protectedState :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain.prologue_wf
+
 /-- The original Reserved write selects the checked tree effect. -/
 theorem write_run :
     ProtectedWrite.write oldTree protectedState.calls ⟨address, writerTag, 1⟩ = some writtenTree :=

@@ -17,24 +17,30 @@ open Silmaril.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection.Internal
 open Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection (Selection observe)
 open Silmaril.Formats.Csv hiding decode encode
 open Silmaril.Formats.Csv.Internal (escape fieldDataFor quote quoteField render renderRow)
-open Silmaril.Formats.Csv.Utf8 (Dialect fieldOK rowsOK)
+open Silmaril.Formats.Csv.Utf8 (fieldOK rowsOK)
 open Silmaril.Formats.Spki (decimal isDecimal_iff isDigit)
 
-private theorem measureTextFrom_eq (text : String) (offset total : Nat) :
+@[simp] private theorem stockQuote (stock : StockDialect) :
+    stock.dialect.alphabet.quoteByte = quote := by cases stock <;> rfl
+
+@[simp] private theorem stockEnding (stock : StockDialect) :
+    stock.dialect.recordEnding = .crlf := by cases stock <;> rfl
+
+private theorem measureTextFrom_eq (stock : StockDialect) (text : String) (offset total : Nat) :
     let suffix := text.toByteArray.data.toList.drop offset
-    measureTextFrom text offset total =
-      if suffix.all (fieldDataFor Dialect.tsv.alphabet) then
+    measureTextFromWith stock text offset total =
+      if suffix.all (fieldDataFor stock.dialect.alphabet) then
         some (total + (escape suffix quote).length)
       else none := by
   dsimp only
-  rw [measureTextFrom]
+  rw [measureTextFromWith]
   split
   next bound =>
     have inBounds : offset < text.toByteArray.data.toList.length := by simpa using bound
     have byte : text.getUTF8Byte ⟨offset⟩ bound = text.toByteArray.data.toList[offset] := by
       simp [String.getUTF8Byte, ByteArray.getElem_eq_getElem_data]
     rw [byte, List.drop_eq_getElem_cons inBounds]
-    by_cases valid : fieldDataFor Dialect.tsv.alphabet text.toByteArray.data.toList[offset] = true
+    by_cases valid : fieldDataFor stock.dialect.alphabet text.toByteArray.data.toList[offset] = true
     · simp only [valid, ite_true, List.all_cons, Bool.true_and]
       rw [measureTextFrom_eq]
       split
@@ -47,8 +53,8 @@ private theorem measureTextFrom_eq (text : String) (offset total : Nat) :
     simp [escape]
 termination_by text.utf8ByteSize - offset
 
-private def fieldSize (field : Field) : Option Nat :=
-  if fieldOK field .tsv then some (quoteField field quote).length else none
+private def fieldSize (stock : StockDialect) (field : Field) : Option Nat :=
+  if fieldOK field stock.dialect then some (quoteField field quote).length else none
 
 private theorem validateString (s : String) :
     (⟨s.toByteArray.data.toList.toArray⟩ : ByteArray).validateUTF8 = true := by
@@ -58,8 +64,8 @@ private theorem validateString (s : String) :
   rw [same, ByteArray.validateUTF8_eq_true_iff]
   exact s.isValidUTF8
 
-private theorem measureText_eq (s : String) :
-    measureTextFrom s 0 2 = fieldSize s.toByteArray.data.toList := by
+private theorem measureText_eq (stock : StockDialect) (s : String) :
+    measureTextFromWith stock s 0 2 = fieldSize stock s.toByteArray.data.toList := by
   rw [measureTextFrom_eq]
   simp only [List.drop_zero, fieldSize, fieldOK, validateString, Bool.and_true, quoteField,
     List.length_cons, List.length_append]
@@ -67,8 +73,8 @@ private theorem measureText_eq (s : String) :
   · simp; omega
   · rfl
 
-private theorem measureTaggedText_eq (s : String) :
-    measureTextFrom s 0 3 = fieldSize (Typed.Internal.textTag :: s.toByteArray.data.toList) := by
+private theorem measureTaggedText_eq (stock : StockDialect) (s : String) :
+    measureTextFromWith stock s 0 3 = fieldSize stock (Typed.Internal.textTag :: s.toByteArray.data.toList) := by
   have tag : Typed.Internal.textTag :: s.toByteArray.data.toList =
       ("T" ++ s).toByteArray.data.toList := by
     rw [String.toByteArray_append, ByteArray.toList_data_append]
@@ -77,7 +83,7 @@ private theorem measureTaggedText_eq (s : String) :
     (⟨(Typed.Internal.textTag :: s.toByteArray.data.toList).toArray⟩ : ByteArray).validateUTF8 = true by
       rw [tag]; exact validateString _]
   rw [measureTextFrom_eq]
-  have admitted : fieldDataFor Dialect.tsv.alphabet Typed.Internal.textTag = true := by decide
+  have admitted : fieldDataFor stock.dialect.alphabet Typed.Internal.textTag = true := by cases stock <;> decide
   have distinct : Typed.Internal.textTag ≠ quote := by decide
   simp only [List.drop_zero, admitted, distinct, List.all_cons, Bool.true_and, Bool.and_true,
     quoteField, escape, ite_false, List.length_cons, List.length_append]
@@ -112,11 +118,11 @@ private theorem escape_eq (field : Field) (h : ∀ b ∈ field, b ≠ quote) :
   | cons b tail ih =>
     rw [escape, ite_eq_right (h b List.mem_cons_self), ih (fun c mem => h c (List.mem_cons_of_mem _ mem))]
 
-private theorem measureInteger_eq (value : Int32) :
+private theorem measureInteger_eq (stock : StockDialect) (value : Int32) :
     some (3 + decimalWidth value.toInt.natAbs + if value.toInt < 0 then 1 else 0) =
-      fieldSize (Typed.Internal.textTag :: Typed.Codecs.int32Text value) := by
+      fieldSize stock (Typed.Internal.textTag :: Typed.Codecs.int32Text value) := by
   let field := Typed.Internal.textTag :: Typed.Codecs.int32Text value
-  change some _ = fieldSize field
+  change some _ = fieldSize stock field
   have byteKind : ∀ b ∈ field, b = 0x54 ∨ b = 0x2D ∨ (0x30 ≤ b ∧ b ≤ 0x39) := by
     intro b mem
     simp only [field, List.mem_cons] at mem
@@ -130,11 +136,11 @@ private theorem measureInteger_eq (value : Int32) :
       · exact Or.inr (digit_range mem)
     · exact Or.inr (digit_range mem)
   have okByte : ∀ (b : UInt8), b = 0x54 ∨ b = 0x2D ∨ (0x30 ≤ b ∧ b ≤ 0x39) →
-      fieldDataFor Dialect.tsv.alphabet b = true ∧ b < 0x80 ∧ b ≠ quote := by
+      fieldDataFor stock.dialect.alphabet b = true ∧ b < 0x80 ∧ b ≠ quote := by
     intro b h
     rcases h with rfl | rfl | ⟨lo, hi⟩
-    · decide
-    · decide
+    · cases stock <;> decide
+    · cases stock <;> decide
     have space := UInt8.le_trans (by decide : (0x20 : UInt8) ≤ 0x30) lo
     have tilde := UInt8.le_trans hi (by decide : (0x39 : UInt8) ≤ 0x7E)
     have ascii := UInt8.lt_of_le_of_lt hi (by decide : (0x39 : UInt8) < 0x80)
@@ -146,8 +152,16 @@ private theorem measureInteger_eq (value : Int32) :
     have bare : Silmaril.Formats.Csv.Internal.bareData (.delimited 0x09 quote) b = true := by
       simp only [Silmaril.Formats.Csv.Internal.bareData, bne, beq_eq_false_iff_ne.mpr (ne 0x09 (by decide)),
         beq_eq_false_iff_ne.mpr (ne quote (by decide)), Bool.not_false, space, tilde, decide_true, Bool.true_and, Bool.true_or]
-    exact ⟨by simp [fieldDataFor, Silmaril.Formats.Csv.Internal.quotedDataFor, show
-      Dialect.tsv.alphabet = .delimited 0x09 quote from rfl, bare], ascii, ne quote (by decide)⟩
+    have digit : 0x2D ≤ b := UInt8.le_trans (by decide : (0x2D : UInt8) ≤ 0x30) lo
+    have admitted : fieldDataFor stock.dialect.alphabet b = true := by
+      cases stock with
+      | csv =>
+        simp [StockDialect.dialect, fieldDataFor, Silmaril.Formats.Csv.Internal.quotedDataFor,
+          Silmaril.Formats.Csv.Internal.bareData, Silmaril.Formats.Csv.Internal.textData, digit, tilde]
+      | tsv =>
+        simp [fieldDataFor, Silmaril.Formats.Csv.Internal.quotedDataFor, show
+          (StockDialect.tsv.dialect).alphabet = .delimited 0x09 quote from rfl, bare]
+    exact ⟨admitted, ascii, ne quote (by decide)⟩
   have valid := Silmaril.Formats.Utf8.isWellFormed_of_ascii
     (w := field) (fun b mem => (okByte b (byteKind b mem)).2.1)
   have utf8 : (⟨field.toArray⟩ : ByteArray).validateUTF8 = true :=
@@ -160,40 +174,41 @@ private theorem measureInteger_eq (value : Int32) :
   unfold Typed.Codecs.int32Text Typed.Codecs.Internal.signedText
   split <;> simp <;> omega
 
-private theorem measureCell_eq (column : Column) (index : Nat)
+private theorem measureCell_eq (stock : StockDialect) (column : Column) (index : Nat)
     (value : Option Silmaril.Formats.Arrow.MixedFlat.Events.Cell) :
-    measureCell column index value =
-      (Typed.Internal.exportCell (Csv.codecs column) index value).map fieldSize := by
+    measureCellWith stock column index value =
+      (Typed.Internal.exportCell (Csv.codecs column) index value).map (fieldSize stock) := by
   cases value with
   | none =>
-    change (Except.ok (ε := Typed.Error) (some 3)) = .ok (fieldSize [Typed.Internal.nullTag])
-    rfl
+    change (Except.ok (ε := Typed.Error) (some 3)) = .ok (fieldSize stock [Typed.Internal.nullTag])
+    cases stock <;> rfl
   | some value =>
     rcases value with (v | _ | _)
     · cases column <;> cases v <;>
-        simp [measureCell, Typed.Internal.exportCell, Csv.codecs, Typed.Codecs.int32,
-          Typed.Utf8.string, Except.map, measureInteger_eq, measureTaggedText_eq]
+        simp [measureCellWith, Typed.Internal.exportCell, Csv.codecs, Typed.Codecs.int32,
+          Typed.Utf8.string, Except.map, ← measureInteger_eq stock, measureTaggedText_eq]
     · cases column <;> rfl
     · cases column <;> rfl
 
-private def renderTsvRow (row : Formats.Csv.Row) : Bytes := renderRow row 0x09 .crlf quote
+private def renderStockRow (stock : StockDialect) (row : Formats.Csv.Row) : Bytes :=
+  renderRow row stock.dialect.separator .crlf quote
 
-private def rowSize (row : Formats.Csv.Row) : Option Nat :=
-  if rowsOK [row] .tsv then some (renderTsvRow row).length else none
+private def rowSize (stock : StockDialect) (row : Formats.Csv.Row) : Option Nat :=
+  if rowsOK [row] stock.dialect then some (renderStockRow stock row).length else none
 
-private theorem measureRecord_eq (first second : Field) :
-    measureRecord (fieldSize first) (fieldSize second) = rowSize [first, second] := by
+private theorem measureRecord_eq (stock : StockDialect) (first second : Field) :
+    measureRecord (fieldSize stock first) (fieldSize stock second) = rowSize stock [first, second] := by
   unfold measureRecord fieldSize rowSize
   simp only [rowsOK, List.all_cons, List.all_nil, List.isEmpty_cons, Bool.not_false,
     Bool.and_true, Bool.true_and, Bool.and_eq_true]
   split <;> split <;>
-    simp_all [Bind.bind, Option.bind, renderTsvRow, renderRow, RecordEnding.bytes]; omega
+    simp_all [Bind.bind, Option.bind, renderStockRow, renderRow, RecordEnding.bytes]; omega
 
-private theorem measureHeader_eq (descriptor : Descriptor) :
-    measureHeader descriptor = rowSize (Typed.header (Csv.csvSchema descriptor)) := by
+private theorem measureHeader_eq (stock : StockDialect) (descriptor : Descriptor) :
+    measureHeaderWith stock descriptor = rowSize stock (Typed.header (Csv.csvSchema descriptor)) := by
   rcases descriptor with ⟨order, integer, text⟩
   cases order <;>
-    simp [measureHeader, Descriptor.arrange, Typed.header, Csv.csvSchema, Descriptor.schema,
+    simp [measureHeaderWith, Descriptor.arrange, Typed.header, Csv.csvSchema, Descriptor.schema,
       Descriptor.fields, Silmaril.Formats.Arrow.MixedFlat.Events.schema, List.ofFn_succ,
       measureText_eq, measureRecord_eq]
   all_goals rfl
@@ -215,41 +230,42 @@ private theorem exportRow_two (descriptor : Descriptor) (row : Silmaril.Formats.
     generalize Typed.Internal.exportCell (Csv.codecs _) 1 (row (Fin.succ 0)) = second
     cases first <;> cases second <;> rfl
 
-private theorem measureRow_eq (descriptor : Descriptor) (row : Silmaril.Formats.Sqlite.ResultInterop.Utf8.Row descriptor) :
-    measureRow descriptor row =
-      (Typed.Internal.exportRow (Csv.csvSchema descriptor) Csv.codecs row).map rowSize := by
+private theorem measureRow_eq (stock : StockDialect) (descriptor : Descriptor) (row : Silmaril.Formats.Sqlite.ResultInterop.Utf8.Row descriptor) :
+    measureRowWith stock descriptor row =
+      (Typed.Internal.exportRow (Csv.csvSchema descriptor) Csv.codecs row).map (rowSize stock) := by
   rw [exportRow_two]
-  simp only [measureRow, measureCell_eq]
+  simp only [measureRowWith, measureCell_eq]
   cases Typed.Internal.exportCell (Csv.codecs (descriptor.arrange Column.integer Column.text).1)
     0 (row (0 : Fin 2)) <;>
     cases Typed.Internal.exportCell (Csv.codecs (descriptor.arrange Column.integer Column.text).2)
       1 (row (1 : Fin 2)) <;>
     simp [Except.map, Bind.bind, Except.bind, Pure.pure, Except.pure, measureRecord_eq]
 
-private def renderTsv (rows : Rows) : Bytes := render rows 0x09 .crlf quote
+private def renderStock (stock : StockDialect) (rows : Rows) : Bytes :=
+  render rows stock.dialect.separator .crlf quote
 
-private theorem measuredRows (rows : Rows) (total : Option Nat) :
-    rows.foldl (fun total row => addSize total (rowSize row)) total =
-      if rowsOK rows .tsv then total.map (· + (renderTsv rows).length) else none := by
+private theorem measuredRows (stock : StockDialect) (rows : Rows) (total : Option Nat) :
+    rows.foldl (fun total row => addSize total (rowSize stock row)) total =
+      if rowsOK rows stock.dialect then total.map (· + (renderStock stock rows).length) else none := by
   induction rows generalizing total with
   | nil => cases total <;> rfl
   | cons row rows ih =>
     rw [List.foldl_cons, ih]
-    have valid : rowsOK (row :: rows) .tsv = (rowsOK [row] .tsv && rowsOK rows .tsv) := by
+    have valid : rowsOK (row :: rows) stock.dialect = (rowsOK [row] stock.dialect && rowsOK rows stock.dialect) := by
       simp [rowsOK]
     rw [valid]
-    have size : (renderTsv (row :: rows)).length =
-        (renderTsvRow row).length + (renderTsv rows).length := by
-      simp [renderTsv, renderTsvRow, render]
+    have size : (renderStock stock (row :: rows)).length =
+        (renderStockRow stock row).length + (renderStock stock rows).length := by
+      simp [renderStock, renderStockRow, render]
     rw [size]
-    cases total <;> cases head : rowsOK [row] .tsv <;> cases tail : rowsOK rows .tsv <;>
+    cases total <;> cases head : rowsOK [row] stock.dialect <;> cases tail : rowsOK rows stock.dialect <;>
       simp [rowSize, head, addSize, Bind.bind, Option.bind, Nat.add_assoc]
 
-private theorem measuredBody (descriptor : Descriptor) (table : Table descriptor)
+private theorem measuredBody (stock : StockDialect) (descriptor : Descriptor) (table : Table descriptor)
     (total : Option Nat) :
-    table.foldlM (fun total row => (measureRow descriptor row).map (addSize total)) total =
+    table.foldlM (fun total row => (measureRowWith stock descriptor row).map (addSize total)) total =
       (table.mapM (Typed.Internal.exportRow (Csv.csvSchema descriptor) Csv.codecs)).map
-        (fun rows => rows.foldl (fun total row => addSize total (rowSize row)) total) := by
+        (fun rows => rows.foldl (fun total row => addSize total (rowSize stock row)) total) := by
   induction table generalizing total with
   | nil => rfl
   | cons row table ih =>
@@ -257,50 +273,50 @@ private theorem measuredBody (descriptor : Descriptor) (table : Table descriptor
       Typed.Internal.exportRow (Csv.csvSchema descriptor) Csv.codecs
     change (row :: table).foldlM _ total = ((row :: table).mapM emitRow).map _
     rw [List.foldlM_cons, List.mapM_cons, measureRow_eq]
-    change ((emitRow row).map rowSize).map (addSize total) >>= _ = _
+    change ((emitRow row).map (rowSize stock)).map (addSize total) >>= _ = _
     cases h : emitRow row with
     | error e => rfl
     | ok emitted =>
-      change table.foldlM _ (addSize total (rowSize emitted)) = _
+      change table.foldlM _ (addSize total (rowSize stock emitted)) = _
       rw [ih]
       change ((table.mapM emitRow).map _) = _
       cases table.mapM emitRow <;> rfl
 
-private theorem measureTable_eq (descriptor : Descriptor) (table : Table descriptor) :
-    measureTable descriptor table =
-      (Typed.Utf8.encode (Csv.csvSchema descriptor) Csv.codecs table .tsv).map List.length := by
-  simp only [measureTable, measureHeader_eq, measuredBody, Typed.Utf8.encode, Typed.exportRows]
+theorem measureTableWith_eq (stock : StockDialect) (descriptor : Descriptor) (table : Table descriptor) :
+    measureTableWith stock descriptor table =
+      (Typed.Utf8.encode (Csv.csvSchema descriptor) Csv.codecs table stock.dialect).map List.length := by
+  simp only [measureTableWith, measureHeader_eq, measuredBody, Typed.Utf8.encode, Typed.exportRows]
   cases table.mapM (Typed.Internal.exportRow (Csv.csvSchema descriptor) Csv.codecs) with
   | error e => rfl
   | ok rows =>
     simp only [Except.map, Bind.bind, Except.bind, Pure.pure, Except.pure]
     let header := Typed.header (Csv.csvSchema descriptor)
-    have init : addSize (some 0) (rowSize header) = rowSize header := by
-      cases rowSize header <;> simp [addSize, Bind.bind, Option.bind]
-    have allRows : (header :: rows).foldl (fun total row => addSize total (rowSize row)) (some 0) =
-        rows.foldl (fun total row => addSize total (rowSize row)) (rowSize header) := by
+    have init : addSize (some 0) (rowSize stock header) = rowSize stock header := by
+      cases rowSize stock header <;> simp [addSize, Bind.bind, Option.bind]
+    have allRows : (header :: rows).foldl (fun total row => addSize total (rowSize stock row)) (some 0) =
+        rows.foldl (fun total row => addSize total (rowSize stock row)) (rowSize stock header) := by
       rw [List.foldl_cons, init]
     rw [← allRows]
     rw [measuredRows]
     change _ = (Except.map List.length
-      (match Silmaril.Formats.Csv.Utf8.encode (header :: rows) .tsv with
+      (match Silmaril.Formats.Csv.Utf8.encode (header :: rows) stock.dialect with
       | some wire => Except.ok (ε := Typed.Error) wire
       | none => Except.error .unrepresentableWire))
-    cases good : rowsOK (header :: rows) .tsv with
+    cases good : rowsOK (header :: rows) stock.dialect with
     | false => simp [Silmaril.Formats.Csv.Utf8.encode, good, Except.map]
     | true =>
-      simp only [good, ite_true, Option.map_some, Nat.zero_add, Silmaril.Formats.Csv.Utf8.encode, Except.map]
+      simp only [good, ite_true, Option.map_some, Nat.zero_add, stockQuote, stockEnding, Silmaril.Formats.Csv.Utf8.encode, Except.map]
       rfl
 
 variable {Expr : Type} {schema : TableSchema Affinity Expr}
 variable {sem : TableSemantics SqlValue Affinity Expr}
 
-theorem measure_of_encode {limits : Csv.Limits} {selection : Selection schema}
+theorem measureWith_of_encodeWith {stock : StockDialect} {limits : Csv.Limits} {selection : Selection schema}
     {source : CheckedTable ValueModel.sqlValue sem schema} {wire : Bytes}
-    (written : encode limits selection source = .ok wire) :
-    Csv.Projection.measure limits.maxRows selection source = .ok wire.length := by
-  unfold encode at written
-  unfold Csv.Projection.measure prepare
+    (written : encodeWith stock limits selection source = .ok wire) :
+    Csv.Projection.measureWith stock limits.maxRows selection source = .ok wire.length := by
+  unfold encodeWith at written
+  unfold Csv.Projection.measureWith prepareWith
   split at written <;> rename_i cap
   · cases written
   rw [ite_eq_right cap]
@@ -310,8 +326,8 @@ theorem measure_of_encode {limits : Csv.Limits} {selection : Selection schema}
   cases converted : toTable selection.descriptor (observe selection source) with
   | error cause => simp [converted, Except.mapError, Bind.bind, Except.bind] at written
   | ok table =>
-    simp only [Except.mapError, Bind.bind, Except.bind, measureTable_eq]
-    cases emitted : Typed.Utf8.encode (Csv.csvSchema selection.descriptor) Csv.codecs table .tsv with
+    simp only [Except.mapError, Bind.bind, Except.bind, measureTableWith_eq]
+    cases emitted : Typed.Utf8.encode (Csv.csvSchema selection.descriptor) Csv.codecs table stock.dialect with
     | error cause => simp [converted, emitted, Except.mapError, Bind.bind, Except.bind] at written
     | ok bytes =>
       simp only [converted, emitted, Except.mapError, Bind.bind, Except.bind] at written
@@ -320,10 +336,10 @@ theorem measure_of_encode {limits : Csv.Limits} {selection : Selection schema}
       · cases written
         rfl
 
-theorem encodePreflight_eq_encode (limits : Csv.Limits) (selection : Selection schema)
+theorem encodePreflightWith_eq_encodeWith (stock : StockDialect) (limits : Csv.Limits) (selection : Selection schema)
     (source : CheckedTable ValueModel.sqlValue sem schema) :
-    encodePreflight limits selection source = encode limits selection source := by
-  unfold encodePreflight prepare encode
+    encodePreflightWith stock limits selection source = encodeWith stock limits selection source := by
+  unfold encodePreflightWith prepareWith encodeWith
   split <;> rename_i cap
   · rfl
   have rows := (Parquet.Projection.observe_eq selection source)
@@ -333,18 +349,18 @@ theorem encodePreflight_eq_encode (limits : Csv.Limits) (selection : Selection s
   cases toTable selection.descriptor (observe selection source) with
   | error cause => rfl
   | ok table =>
-    simp only [Except.mapError, Bind.bind, Except.bind, measureTable_eq]
-    cases emitted : Typed.Utf8.encode (Csv.csvSchema selection.descriptor) Csv.codecs table .tsv with
+    simp only [Except.mapError, Bind.bind, Except.bind, measureTableWith_eq]
+    cases emitted : Typed.Utf8.encode (Csv.csvSchema selection.descriptor) Csv.codecs table stock.dialect with
     | error cause => rfl
     | ok bytes => simp [emitted, Except.map, Pure.pure, Except.pure]
 
-theorem encodePreflight_byteLimit {limits : Csv.Limits} {selection : Selection schema}
+theorem encodePreflightWith_byteLimit {stock : StockDialect} {limits : Csv.Limits} {selection : Selection schema}
     {source : CheckedTable ValueModel.sqlValue sem schema} {size : Nat}
-    (measured : measure limits.maxRows selection source = .ok size) (over : size > limits.maxBytes) :
-    encodePreflight limits selection source = .error (.byteLimit limits.maxBytes size) := by
-  unfold Csv.Projection.measure at measured
-  unfold encodePreflight
-  cases prepared : prepare limits.maxRows selection source with
+    (measured : measureWith stock limits.maxRows selection source = .ok size) (over : size > limits.maxBytes) :
+    encodePreflightWith stock limits selection source = .error (.byteLimit limits.maxBytes size) := by
+  unfold Csv.Projection.measureWith at measured
+  unfold encodePreflightWith
+  cases prepared : prepareWith stock limits.maxRows selection source with
   | error cause => simp [prepared, Except.map] at measured
   | ok values =>
     rcases values with ⟨count, table⟩
@@ -352,13 +368,35 @@ theorem encodePreflight_byteLimit {limits : Csv.Limits} {selection : Selection s
     subst size
     simp [over, Bind.bind, Except.bind]
 
-theorem encodePreflight_readback {limits : Csv.Limits} {selection : Selection schema}
+theorem encodePreflightWith_atSize {stock : StockDialect} {maxRows : Nat} {selection : Selection schema}
+    {source : CheckedTable ValueModel.sqlValue sem schema} {size : Nat}
+    (measured : measureWith stock maxRows selection source = .ok size) :
+    ∃ wire, encodePreflightWith stock ⟨size, maxRows⟩ selection source = .ok wire ∧
+      wire.length = size := by
+  unfold measureWith prepareWith at measured
+  unfold encodePreflightWith prepareWith
+  split at measured
+  · cases measured
+  rename_i bound
+  rw [ite_eq_right bound]
+  cases converted : toTable selection.descriptor (observe selection source) with
+  | error cause => simp [converted, Except.mapError, Except.map, Bind.bind, Except.bind] at measured
+  | ok table =>
+    simp only [converted, Except.mapError, Bind.bind, Except.bind, measureTableWith_eq] at measured ⊢
+    cases emitted : Typed.Utf8.encode (Csv.csvSchema selection.descriptor) Csv.codecs table stock.dialect with
+    | error cause => simp [emitted, Except.map] at measured
+    | ok bytes =>
+      simp [emitted, Except.map, Pure.pure, Except.pure] at measured
+      subst size
+      exact ⟨bytes, by simp [emitted, Except.map, Pure.pure, Except.pure], rfl⟩
+
+theorem encodePreflightWith_readback {stock : StockDialect} {limits : Csv.Limits} {selection : Selection schema}
     {source : CheckedTable ValueModel.sqlValue sem schema} {wire : Bytes}
-    (written : encodePreflight limits selection source = .ok wire) :
+    (written : encodePreflightWith stock limits selection source = .ok wire) :
     ∃ table : Table selection.descriptor,
       toTable selection.descriptor (observe selection source) = .ok table ∧
-      Csv.decode limits selection.descriptor wire .tsv = .ok ⟨table, observe selection source⟩ := by
-  rw [encodePreflight_eq_encode] at written
-  exact encode_readback written
+      Csv.decode limits selection.descriptor wire stock.dialect = .ok ⟨table, observe selection source⟩ := by
+  rw [encodePreflightWith_eq_encodeWith] at written
+  exact encodeWith_readback written
 
 end Silmaril.Proofs.Formats.Sqlite.ResultInterop.Utf8.Csv.Projection

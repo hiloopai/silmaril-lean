@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Conversion.Defs
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.OwnerConversion.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.Layout.Borrow.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Derivation.OpenSort.Judgment.SumCase.Defs
 
@@ -37,6 +37,8 @@ inductive LayoutIncl (E : Edges Γ) (L : LocalLifetimes Γ) :
       LifetimeAlive E L κ → LayoutIncl E L [.hastyLayout path (.unique κ ty)] [.hastyLayout path (.shared κ ty)]
   | subtype {p a b source target} : LayoutHasty p a source → LayoutHasty p b target →
       LayoutSubtype E L a b → LayoutIncl E L [source] [target]
+  | owningSubtype {p mode a b source target} : LayoutOwnedAt p mode a source → LayoutOwnedAt p mode b target →
+      LayoutPointeeSubtype E L a b → LayoutIncl E L [source] [target]
   | copy {p ty source} : LayoutHasty p ty source → LayoutCopy ty →
       LayoutIncl E L [source] [source, source]
   | ownedContents (path : LayoutPath Γ) (allocation : LayoutWidth Γ) (ty : Ty Γ) :

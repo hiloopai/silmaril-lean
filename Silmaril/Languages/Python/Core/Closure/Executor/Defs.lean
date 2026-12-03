@@ -45,7 +45,15 @@ structure CodeNamesTest (layout : Layout) where
   receiver : NameRead layout
   needle : List UInt32
 
+/-- Reads in the closed, immutable local-module profile. The resolver receives
+only the manifest entry for the requested name. -/
+inductive LocalModuleRead (layout : Layout) where
+  | resolve (requested : String) (entry : Option LocalModule)
+  | member (receiver : NameRead layout) (field : String) (fromImport : Bool)
+  | identity (left right : NameRead layout) (negated : Bool)
+
 inductive Operand (layout : Layout) where
+  | localModuleRead (operation : LocalModuleRead layout)
   | literal (value : Value)
   | read (slot : Slot layout)
   | readGlobal (name : String)
@@ -262,7 +270,7 @@ def readMetadata (field : MetadataField) (table : CodeTable) : Value → Except 
       match field.select definition with
       | some names => .ok names
       | none => .error (field.unavailable fn.code definition)
-  | .int _ | .bool _ | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .tuple _ | .functionTuple .. | .tupleObject _
+  | .localModule _ | .int _ | .bool _ | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .tuple _ | .functionTuple .. | .tupleObject _
   | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => .error .nonFunction
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _
   | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error .nonFunction
@@ -406,6 +414,30 @@ def linkedHasattrWith {H : Type} (ops : Preparation H) (heap : H)
     withHeap heap ((Class.instanceParts (ops.project heap) instanceValue).map fun _ => .bool true)
   else withHeap heap ((Class.instanceAttribute (ops.project heap) instanceValue name).map
     fun (_, value) => .bool value.isSome)
+
+def LocalModuleRead.evalIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layout) :
+    LocalModuleRead layout → Except Failure Value
+  | .resolve requested entry =>
+    match entry with
+    | some value => .ok (.localModule value)
+    | none =>
+      .error (.defined (.raisedInstance (.message .moduleNotFoundError
+        (Core.Text.ofString s!"No module named '{requested}'"))))
+  | .member receiver field fromImport => do
+    let .localModule value ← receiver.evalIn globals heap frame | throw .unsupportedPreparedCall
+    match value.exports.lookup field with
+    | some exported => return Value.ofTupleElement exported
+    | none =>
+      let (kind, message) := if fromImport then
+        (ExceptionClass.importError, s!"cannot import name '{field}' from '{value.name}' ({value.origin})")
+      else (ExceptionClass.attributeError, s!"module '{value.name}' has no attribute '{field}'")
+      throw (.defined (.raisedInstance (.message kind (Core.Text.ofString message))))
+  | .identity left right negated => do
+    let lhs ← left.evalIn globals heap frame
+    let rhs ← right.evalIn globals heap frame
+    match lhs, rhs with
+    | .localModule first, .localModule second => return .bool ((decide (first = second)) != negated)
+    | _, _ => throw .unsupportedEqualityOperands
 
 def readValueAttribute (heap : Heap) (receiver : Value) (field : String) : Except Failure Value :=
   if field = Iterator.nextAttribute then Iterator.bindNext heap receiver
@@ -1455,6 +1487,7 @@ def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (
   | .augment op left right => fun heap => evalAugmentWith ops heap frame op left right
   | .dictionaryGet test => readHeap ops (fun heap => evalDictionaryGet heap (heap.lookupGlobal globals) test)
   | .instanceDictionary receiver => readDictionaryWith ops globals frame receiver
+  | .localModuleRead operation => readHeap ops (fun heap => operation.evalIn globals heap frame)
   | .readAttribute receiver field => readHeap ops fun heap =>
     (receiver.evalIn globals heap frame).bind (fun value => readValueAttribute heap value field)
   | .readReceiverAttribute receiver field => do
@@ -1871,6 +1904,9 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
   | instanceDictionary (heap : Heap) (receiver : NameRead layout) :
       EvaluatesIn globals frame heap (.instanceDictionary receiver)
         (readDictionaryWith Preparation.ordinary globals frame receiver heap)
+  | localModuleRead (heap : Heap) (operation : LocalModuleRead layout) :
+      EvaluatesIn globals frame heap (.localModuleRead operation)
+        (withHeap heap (operation.evalIn globals heap frame))
   | readAttribute (heap : Heap) (receiver : NameRead layout) (field : String) :
       EvaluatesIn globals frame heap (.readAttribute receiver field)
         (withHeap heap ((receiver.evalIn globals heap frame).bind fun value => readValueAttribute heap value field))
@@ -2025,6 +2061,8 @@ inductive Rejects (table : CodeTable) (arguments : List Value) (heap : Heap) :
       Rejects table arguments heap (.float64 value) (.call (.defined .notCallable))
   | nonCallableBytes (value : List UInt8) :
       Rejects table arguments heap (.bytes value) (.call (.defined .notCallable))
+  | nonCallableLocalModule (value : LocalModule) :
+      Rejects table arguments heap (.localModule value) (.call (.defined .notCallable))
   | nonCallableText (value : Core.Text) :
       Rejects table arguments heap (.text value) (.call (.defined .notCallable))
   | nonCallableDictionaryView (identity : CellId) :

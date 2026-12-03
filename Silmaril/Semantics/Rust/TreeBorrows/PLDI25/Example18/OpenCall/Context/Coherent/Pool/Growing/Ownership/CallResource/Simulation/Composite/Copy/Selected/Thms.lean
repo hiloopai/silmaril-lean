@@ -84,6 +84,36 @@ theorem match_selected (names : Composite.Names)
         Results names.borrow.tags names.publicCalls vt vs ∗ frame :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.Copy.Selected.match_selected names targetAt sourceAt size targetWF sourceWF safe actual frame
 
+/-- Install the copy rule in a simulation whose world and local resources
+are indexed by an enclosing phase. Opening and closing the copy's resources
+use the real selected pools, and preserve the phase. -/
+theorem guarded_copy_with {Phase : Type} (names : Composite.Names)
+    {target source : Program.Table} {scalar : OpenCall.ScalarRel} {maps : Composite.Maps}
+    {t s : Example18.Pool} {kt ks : List Let} {i : Nat} {p q : Sparse.Place}
+    (targetAt : t.threads[i]? = some (.inl (.copy (.place q))))
+    (sourceAt : s.threads[i]? = some (.inl (.copy (.place p))))
+    (size : q.size = p.size) (pPhase : Phase) (frame : IProp GF)
+    (world localResources post : Assertion GF Phase)
+    (openCopy : (world ⟨pPhase, i, fillPool kt i t, fillPool ks i s⟩ ∗
+        localResources ⟨pPhase, i, fillPool kt i t, fillPool ks i s⟩) ⊢
+      ⌜Source.StateWF t.state ∧ Source.StateWF s.state⌝ ∗
+        WithReadPublicHeap names target source scalar maps t.state s.state ∗ frame)
+    (closeCopy : ∀ next back : Example18.Pool,
+      (⌜Source.StateWF next.state ∧ Source.StateWF back.state⌝ ∗
+        WithReadPublicHeap names target source scalar maps next.state back.state ∗ frame) ⊢
+      world ⟨pPhase, i, next, back⟩ ∗ localResources ⟨pPhase, i, next, back⟩) :
+    let sim := Sim (Activation.Step (Program.denote target)) (Activation.Step (Program.denote source))
+      world localResources post;
+    ⊢ PublicScalar.Related names.borrow.tags names.publicCalls
+        (.pointer q.location q.tag) (.pointer p.location p.tag) -∗
+      (∀ vt : Sparse.Value, ∀ vs : Sparse.Value, ∀ next : Example18.Pool, ∀ back : Example18.Pool,
+        ⌜next = returned kt i t vt next.state ∧ back = returned ks i s vs back.state ∧
+          Concurrent.PoolStep (Activation.Step (Program.denote target)) (fillPool kt i t) i next ∧
+          Concurrent.PoolStep (Activation.Step (Program.denote source)) (fillPool ks i s) i back⌝ -∗
+        Results names.borrow.tags names.publicCalls vt vs -∗ ▷ sim ⟨pPhase, i, next, back⟩) -∗
+      sim ⟨pPhase, i, fillPool kt i t, fillPool ks i s⟩ :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.Copy.Selected.guarded_copy_with names targetAt sourceAt size pPhase frame world localResources post openCopy closeCopy
+
 /-- Introduce guarded simulation for a public copy at the selected slot under
 runtime let frames. The continuation receives related actual results after
 one positive source selection, with the original slot, phase and postcondition. -/

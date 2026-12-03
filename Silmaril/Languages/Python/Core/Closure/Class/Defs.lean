@@ -337,6 +337,8 @@ def exceptionTypeName : ExceptionClass → String
   | .attributeError => "AttributeError"
   | .keyError => "KeyError"
   | .indexError => "IndexError"
+  | .importError => "ImportError"
+  | .moduleNotFoundError => "ModuleNotFoundError"
   | .nameError => "NameError"
   | .unboundLocalError => "UnboundLocalError"
   | .typeError => "TypeError"
@@ -399,6 +401,7 @@ def invokeStockSuper {Input : Type} (heap : Heap) (project : Input → Option Va
     .error (.defined (typeError s!"super() expected at most 2 arguments, got {arguments.length}"))
 
 def valueTypeName (heap : Heap) : Value → Option String
+  | .localModule _ => some "module"
   | .int _ => some "int"
   | .bool _ => some "bool"
   | .float64 _ => some "float"

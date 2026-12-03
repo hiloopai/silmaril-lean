@@ -1695,3 +1695,35 @@ its existing [seeded operands](python-seeded-module-runner.md).
 ```sh
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms
 ```
+
+### Checked local-module imports
+
+`Run.compileWithLocalModules` accepts an explicit, closed
+`LocalModules.Manifest`. Its checker takes module names, origin strings and
+source ASTs. It accepts up to 32 distinct flat names and up to 32 distinct
+scalar or text literal assignments per support module. The checked exports
+are preinitialized. The profile assumes stock imports in an isolated module
+registry with these entries, and a single manifest per source run.
+
+The consumer admits a single flat `import name [as alias]` and absolute
+`from name import member [as alias], ...`, including in the checked
+module-level protected suite. All imports of one entry share its nominal
+identity. The checker supports direct equality assertions over a known
+module receiver's export and identity assertions between profiled module
+bindings. Named imports resolve once and bind each member in source order.
+A missing member raises `ImportError` with the supplied origin in its
+message. A missing manifest entry raises `ModuleNotFoundError`. Earlier
+bindings survive either a caught or propagated failure. The native
+Ordinary and Finite prefix theorem covers the reached writes and error
+delivery.
+
+The default compiler requires an explicit manifest at import sites.
+The legacy replay links unchanged `testimport1.py` to unchanged
+`module1.py` by an explicit recipe with both source hashes checked.
+Its fixed namespaces leave the handler name `ImportError` unbound. The
+supplemental stock recipe supplies that class explicitly.
+
+The profile excludes packages, relative and wildcard imports, comma-separated
+plain imports, function-level imports, module metadata and mutation,
+custom import hooks, cache manipulation and general module initialization.
+Exception observations cover the checked class and message.

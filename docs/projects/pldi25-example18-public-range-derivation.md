@@ -446,3 +446,57 @@ and their resource handoffs. The copy rule uses the supported
 read-mode interpretation and leaves general writes, EndCall,
 arbitrary contexts and interference, full frozen `state_interp`,
 and whole-program adequacy open.
+
+## Protected write followed by public copy in one world
+
+These anchors use the same frozen archive and SHA-256 as above.
+
+- `tree_borrows/step_laws/steps_unique.v:245,583` supplies the physical
+  activation rule with the unique tag, both full view fragments, and an
+  ensuring-access entry in the full call fragment. Its continuation receives
+  Active ownership and the same call fragment. The protected store itself
+  can write different values. `tree_borrows/steps_wf.v:1941` restores WF
+  after the actual write.
+- `tree_borrows/step_laws/steps_opt.v:33` supplies the logical publication
+  boundary. The published bytes need a value relation. Logical permission
+  to observe the tag is independent of physically closing the call.
+  `tree_borrows/logical_state.v:145,165,342,579,749,1253` pins the public
+  heap, projected state, call map, tag views, source taint and scalar
+  obligations. `simulation/closed_sim.v:35–55,427` and
+  `tree_borrows/step_laws/steps_read_write_simple.v:87` pin the selected,
+  guarded context and copy interfaces.
+
+The existing installed writer and call-closing proofs use a strict
+Reserved view with a full call fragment. The read-mode composite
+allows a live conflicted Reserved view. `WriteCopy.as_read` transports
+the strict interpretation to that read mode at the same names and
+physical states. The store still opens the strict interpretation.
+
+`WriteCopy.publish_after_store` consumes the updated Active world from
+the actual paired literal store. It reindexes the public-call and
+source taint interpretations using the actual store steps, and
+preserves the immutable installed tables. Publication uses the
+owned relation on the written bytes, returns the selected full call
+fragment with an empty payload, and supplies the persistent public tag
+and byte resources. Outside the single written byte, both heaps
+are unchanged. The singleton represented writer cannot justify any
+other private location, so the old public heap covers those locations
+after the update. The same authority names delimit the entire handoff.
+
+`Copy.Selected.guarded_copy_with` opens and closes the copy interface
+inside a phase-indexed world. The continuation receives both actual
+selections along with the related byte lists at the replugged successors.
+`WriteCopy.Example.initialized_sequence` supplies one initialized
+Iris input and a single guarded proof from the installed call. The
+callee writes the integer 0 to the protected byte, publishes it, and
+takes a physical copy through the published writer tag under a named
+let. The final binding returns 0. The spare public-root token and the
+empty full call fragment are available in the final postcondition.
+The physical call remains live. The fixed two-tag activation has a
+checked post-store WF proof, and the contextual copy restores WF at
+both selected successors.
+
+This client starts from the initialized no-fork pool. Its read of the
+actual written byte uses agreeing stores because publication requires
+related scalars. General write WF, arbitrary interference, EndCall,
+full frozen `state_interp` and whole-program adequacy remain open.

@@ -978,38 +978,7 @@ theorem copy_freezes_child :
 section ReservedCopy
 
 open CallResource.Simulation.Guarded.EmptyMain
-  (allocated opened protectedState protectedTags views address rootTag writerTag oldTree calls protector payload)
-
-private theorem prologue_wf : Source.StateWF protectedState := by
-  have emptyWF : Source.StateWF Sparse.empty := by
-    refine ⟨⟨⟨⟨[], ?_⟩, ⟨[], ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-    all_goals simp [Sparse.empty, Sparse.Blocks.layout]
-  have allocatedWF : Source.StateWF allocated :=
-    Entry.Allocation.state_with_cell_wf emptyWF ⟨by simp [Sparse.empty], .inl rfl⟩ .poison
-  let view : HeapletView := ⟨fun _ => False, fun _ _ => False⟩
-  let own : CallMap := fun _ => none
-  have related : StateRel Eq view own allocated allocated := by
-    refine ⟨fun _ => rfl, ?_, rfl, rfl, rfl, ?_, by simp [own], by simp [own, CallMap.uniqueOwner]⟩
-    · intro b
-      by_cases root : b = address.1
-      · subst b
-        change ProtectedWrite.SparseTreeEqual _ .forwards [Entry.Allocation.root rootTag]
-          [Entry.Allocation.root rootTag]
-        intro off
-        refine ⟨rfl, ?_⟩
-        intro x hx y hy _
-        rw [List.mem_singleton.mp hx, List.mem_singleton.mp hy]
-        exact ⟨rfl, .refl _⟩
-      · simp [allocated, Entry.Allocation.withCell, Sparse.empty, replaceBlock, root, ProtectorEnd.BlockEqual]
-    · exact fun _ _ => Or.inl (fun scalar lookup => ⟨scalar, lookup, rfl⟩)
-  obtain ⟨_, _, wt, ws, paired, fresh, below⟩ :=
-    Entry.start_entry_call (programT := fun _ => none) (programS := fun _ => none)
-      related allocatedWF allocatedWF (by simp [Entry.OwnersBelow, own])
-  have rootAt : opened.blocks address.1 = some [Entry.Allocation.root rootTag] := rfl
-  obtain ⟨_, _, _, result, _⟩ :=
-    Entry.retag_common_root paired wt ws rootAt rootAt rfl rfl fresh
-      (Entry.next_call_no_protector allocatedWF) below
-  exact result
+  (allocated opened protectedState protectedTags views address rootTag writerTag oldTree calls protector payload prologue_wf)
 
 private theorem reserved_is_public :
     ¬ (heapletProjection protectedState.blocks.layout protectedTags views).privateAt

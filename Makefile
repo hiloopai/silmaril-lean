@@ -249,6 +249,8 @@ check-sqlite-seams:
 # that wasm-opt imports puts only wasm-opt in scope, so the other release binaries are built first.
 RELEASE_BINARIES := wasm-opt wasm-as wasm-dis wasm-merge wasm-shell wasm-ctor-eval wasm-metadce wasm-shell-lean
 
+# The prove handoff supplies a second makefile after a strict build of CHECK_TARGETS.
+check: private override CHECK_BUILD_TARGETS = $(CHECK_TARGETS)
 check:
 	scripts/check-layout.sh
 	$(PYTHON) -B tests/acl2/check_dependencies.py
@@ -308,8 +310,8 @@ check:
 	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),,$(MAKE) compiler-explorer-unit-check)
 	@if [ -n "$(LAKE_CACHE_RECORD)" ]; then \
 		cov-lake-cache build --repository hiloopai/silmaril-lean --record "$(LAKE_CACHE_RECORD)" -- $(CHECK_TARGETS); \
-	elif [ -n "$(strip $(CHECK_TARGETS))" ]; then \
-		$(LAKE) build --wfail $(CHECK_TARGETS); \
+	elif [ -n "$(strip $(CHECK_BUILD_TARGETS))" ]; then \
+		$(LAKE) build --wfail $(CHECK_BUILD_TARGETS); \
 	fi
 	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) build --wfail ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine)
 	$(MAKE) check-prebuild

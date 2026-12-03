@@ -146,32 +146,41 @@ private theorem returned_present {frames : List Let} {i : Nat} {pool : Example18
   rw [lookup_here]
   simp [Concurrent.Pool.replace, List.getElem?_set_self bound]
 
-/-- Introduce guarded simulation for a public copy at the selected slot under
-runtime let frames. The continuation receives related actual results after
-one positive source selection, with the original slot, phase and postcondition. -/
-theorem guarded_copy {Phase : Type} (names : Composite.Names)
+/-- Install the copy rule in a simulation whose world and local resources
+are indexed by an enclosing phase. Opening and closing the copy's resources
+use the real selected pools, and preserve the phase. -/
+theorem guarded_copy_with {Phase : Type} (names : Composite.Names)
     {target source : Program.Table} {scalar : OpenCall.ScalarRel} {maps : Composite.Maps}
     {t s : Example18.Pool} {kt ks : List Let} {i : Nat} {p q : Sparse.Place}
     (targetAt : t.threads[i]? = some (.inl (.copy (.place q))))
     (sourceAt : s.threads[i]? = some (.inl (.copy (.place p))))
-    (size : q.size = p.size) (phase : Phase) (frame : IProp GF) (post : Assertion GF Phase) :
+    (size : q.size = p.size) (pPhase : Phase) (frame : IProp GF)
+    (world localResources post : Assertion GF Phase)
+    (openCopy : (world ⟨pPhase, i, fillPool kt i t, fillPool ks i s⟩ ∗
+        localResources ⟨pPhase, i, fillPool kt i t, fillPool ks i s⟩) ⊢
+      ⌜Source.StateWF t.state ∧ Source.StateWF s.state⌝ ∗
+        WithReadPublicHeap names target source scalar maps t.state s.state ∗ frame)
+    (closeCopy : ∀ next back : Example18.Pool,
+      (⌜Source.StateWF next.state ∧ Source.StateWF back.state⌝ ∗
+        WithReadPublicHeap names target source scalar maps next.state back.state ∗ frame) ⊢
+      world ⟨pPhase, i, next, back⟩ ∗ localResources ⟨pPhase, i, next, back⟩) :
     let sim := Sim (Activation.Step (Program.denote target)) (Activation.Step (Program.denote source))
-      (world names target source scalar maps) (fun _ => frame) post;
+      world localResources post;
     ⊢ PublicScalar.Related names.borrow.tags names.publicCalls
         (.pointer q.location q.tag) (.pointer p.location p.tag) -∗
       (∀ vt : Sparse.Value, ∀ vs : Sparse.Value, ∀ next : Example18.Pool, ∀ back : Example18.Pool,
-        ⌜next = returned kt i t vt next.state ∧ back = returned ks i s vs back.state⌝ -∗
-        Results names.borrow.tags names.publicCalls vt vs -∗ ▷ sim ⟨phase, i, next, back⟩) -∗
-      sim ⟨phase, i, fillPool kt i t, fillPool ks i s⟩ := by
+        ⌜next = returned kt i t vt next.state ∧ back = returned ks i s vs back.state ∧
+          Concurrent.PoolStep (Activation.Step (Program.denote target)) (fillPool kt i t) i next ∧
+          Concurrent.PoolStep (Activation.Step (Program.denote source)) (fillPool ks i s) i back⌝ -∗
+        Results names.borrow.tags names.publicCalls vt vs -∗ ▷ sim ⟨pPhase, i, next, back⟩) -∗
+      sim ⟨pPhase, i, fillPool kt i t, fillPool ks i s⟩ := by
   dsimp only
   iintro #pointer continuation
   iapply intro_step
   iintro input
   iunfold Input at input
-  icases input with ⟨%poolInput, world, frame⟩
-  iunfold Selected.world at world
-  icases world with ⟨%wf, world⟩
-  isimp only [fillPool] at world
+  icases input with ⟨%poolInput, world, owned⟩
+  ihave ⟨%wf, world, frame⟩ := openCopy $$ [$world $owned]
   ihave ⟨progress, world, _, frame⟩ :=
     reducible names (kt := kt) targetAt sourceAt size wf.1 poolInput.1 frame $$ [$world $pointer $frame]
   imodintro
@@ -192,24 +201,66 @@ theorem guarded_copy {Phase : Type} (names : Composite.Names)
       exact returned_present (by rw [sourceAt]; rfl)
     have nextSafe : Concurrent.PoolSafe (Activation.Step (Program.denote source)) back :=
       replay_safe (replay_single sourceStep) poolInput.1
-    ihave laterSim := continuation $$ %vt %vs %next %back %(And.intro targetEq sourceEq) results
+    ihave laterSim := continuation $$ %vt %vs %next %back %(And.intro targetEq
+      (And.intro sourceEq (And.intro actual sourceStep))) results
+    have restoredWF := And.intro wt ws
+    ihave ⟨world, owned⟩ := closeCopy next back $$ [world frame]
+    · iframe %restoredWF world frame
     imodintro
     iunfold Matched
-    iexists phase, fillPool ks i s, back
-    isplitr [world frame laterSim]
+    iexists pPhase, fillPool ks i s, back
+    isplitr [world owned laterSim]
     · exact pure_intro ⟨replay_refl, sourceStep⟩
     · inext
       isplitr [laterSim]
       · iunfold Input
-        iunfold Selected.world
-        isimp only [Position.after]
+        dsimp only [Position.after]
         have ready : Concurrent.PoolSafe (Activation.Step (Program.denote source)) back ∧
             (next.threads[i]?).isSome = true ∧ (back.threads[i]?).isSome = true :=
           ⟨nextSafe, targetPresent, sourcePresent⟩
-        have readyWF := And.intro wt ws
-        iframe %ready %readyWF world frame
+        iframe %ready world owned
       · dsimp only [Position.after]
         iexact laterSim
+
+/-- Introduce guarded simulation for a public copy at the selected slot under
+runtime let frames. The continuation receives related actual results after
+one positive source selection, with the original slot, phase and postcondition. -/
+theorem guarded_copy {Phase : Type} (names : Composite.Names)
+    {target source : Program.Table} {scalar : OpenCall.ScalarRel} {maps : Composite.Maps}
+    {t s : Example18.Pool} {kt ks : List Let} {i : Nat} {p q : Sparse.Place}
+    (targetAt : t.threads[i]? = some (.inl (.copy (.place q))))
+    (sourceAt : s.threads[i]? = some (.inl (.copy (.place p))))
+    (size : q.size = p.size) (phase : Phase) (frame : IProp GF) (post : Assertion GF Phase) :
+    let sim := Sim (Activation.Step (Program.denote target)) (Activation.Step (Program.denote source))
+      (world names target source scalar maps) (fun _ => frame) post;
+    ⊢ PublicScalar.Related names.borrow.tags names.publicCalls
+        (.pointer q.location q.tag) (.pointer p.location p.tag) -∗
+      (∀ vt : Sparse.Value, ∀ vs : Sparse.Value, ∀ next : Example18.Pool, ∀ back : Example18.Pool,
+        ⌜next = returned kt i t vt next.state ∧ back = returned ks i s vs back.state⌝ -∗
+        Results names.borrow.tags names.publicCalls vt vs -∗ ▷ sim ⟨phase, i, next, back⟩) -∗
+      sim ⟨phase, i, fillPool kt i t, fillPool ks i s⟩ := by
+  dsimp only
+  iintro pointer continuation
+  have openCopy :
+      (Selected.world names target source scalar maps ⟨phase, i, fillPool kt i t, fillPool ks i s⟩ ∗ frame) ⊢
+        ⌜Source.StateWF t.state ∧ Source.StateWF s.state⌝ ∗
+          WithReadPublicHeap names target source scalar maps t.state s.state ∗ frame := by
+    dsimp only [Selected.world, fillPool]
+    iintro ⟨⟨wf, world⟩, frame⟩
+    iframe wf world frame
+  have closeCopy (next back : Example18.Pool) :
+      (⌜Source.StateWF next.state ∧ Source.StateWF back.state⌝ ∗
+          WithReadPublicHeap names target source scalar maps next.state back.state ∗ frame) ⊢
+        Selected.world names target source scalar maps ⟨phase, i, next, back⟩ ∗ frame := by
+    dsimp only [Selected.world]
+    iintro ⟨wf, world, frame⟩
+    iframe wf world frame
+  iapply (guarded_copy_with (maps := maps) (scalar := scalar) names targetAt sourceAt size phase frame
+    (Selected.world names target source scalar maps) (fun _ => frame) post openCopy closeCopy) $$
+    pointer [continuation]
+  iintro %vt %vs %next %back %edge results
+  iapply continuation $$ %vt %vs %next %back %(And.intro edge.1 edge.2.1) results
+
 
 end IrisRules
 

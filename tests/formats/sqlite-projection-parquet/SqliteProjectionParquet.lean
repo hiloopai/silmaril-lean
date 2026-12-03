@@ -230,8 +230,107 @@ private def checkTsvOracle (input nulInput output : System.FilePath) : IO Unit :
     | throw (IO.userError "preflight refused the independently measured TSV size")
   IO.FS.writeBinFile output ⟨wire.toArray⟩
 
+private def csvQuotedText : String := "café,\"quoted\"\r\n雪"
+
+private def csvFixture : List (TableRow ValueModel.sqlValue schema) :=
+  tsvFixture.set 3 (storedRow 2 40 (.integer 9) (some csvQuotedText))
+
+private def csvExpected : List (List SqlValue) :=
+  tsvExpected.set 3 [.text (.utf8 csvQuotedText), .integer 9]
+
+private def checkCsvHeader : IO Unit := do
+  let headerSchema : TableSchema Affinity Empty := {
+    schema with
+      column i := if i.val = 3 then { schema.column i with name := "雪,\"字\"\r\n" } else schema.column i
+      uniqueNames := by decide
+  }
+  let .ok selection := resolve headerSchema "n" "雪,\"字\"\r\n" true
+    | throw (IO.userError "could not resolve the CSV header control")
+  let some table := CheckedTable.check (sem := semantics) ([] : List (TableRow ValueModel.sqlValue headerSchema))
+    | throw (IO.userError "expected an admitted empty SQLite table")
+  let expected := "\"雪,\"\"字\"\"\r\n\",\"n\"\r\n".toByteArray.data.toList
+  let exact : Csv.Limits := ⟨expected.length, 0⟩
+  check "empty CSV emits and measures the quoted multibyte header"
+    (Csv.Projection.measureWith .csv 0 selection table = .ok expected.length ∧
+      Csv.Projection.encodePreflightWith .csv exact selection table = .ok expected)
+  check "one-under CSV header-only cap"
+    (Csv.Projection.encodePreflightWith .csv { exact with maxBytes := expected.length - 1 } selection table =
+      .error (.byteLimit (expected.length - 1) expected.length))
+
+private def checkCsvErrors (selection : Selection schema) : IO Unit := do
+  let nul ← checked fixture
+  let tab ← checked tsvFixture
+  let tiny : Csv.Limits := { maxBytes := 0 }
+  for table in [nul, tab] do
+    check "CSV reports its lexical refusal before the byte cap"
+      (Csv.Projection.encodeWith .csv tiny selection table = .error (.wire .unrepresentableWire) ∧
+        Csv.Projection.encodePreflightWith .csv tiny selection table = .error (.wire .unrepresentableWire))
+  let late ← checked (fixture ++ [storedRow 26 70 (.integer 2147483648) none])
+  check "stock CSV narrowing error in a later row precedes lexical refusal"
+    (Csv.Projection.encodeWith .csv tiny selection late =
+      .error (.result (.row 6 (.sqlite (.integerOutOfRange 2147483648)))) ∧
+      Csv.Projection.encodePreflightWith .csv tiny selection late =
+        .error (.result (.row 6 (.sqlite (.integerOutOfRange 2147483648)))))
+  check "CSV row cap precedes conversion and lexical failures"
+    (Csv.Projection.encodePreflightWith .csv { tiny with maxRows := 6 } selection late =
+      .error (.rowLimit 6))
+  let lexical : Row selection.descriptor := fun i =>
+    if i.val = 0 then some (.primitive (.utf8 nulText)) else some (.primitive (.int32 9))
+  let wrong : Row selection.descriptor := fun _ => some (.primitive (.int32 9))
+  check "typed print error takes precedence over earlier unrepresentable wire"
+    (Csv.Projection.Internal.measureTableWith .csv selection.descriptor [lexical, wrong] =
+      .error (.printCell 0) ∧
+      Silmaril.Formats.Csv.Typed.Utf8.encode (Csv.csvSchema selection.descriptor) Csv.codecs
+        [lexical, wrong] .csv = .error (.printCell 0))
+
+private def nativeCsvChecks : IO Unit := do
+  let table ← checked csvFixture
+  let selection ← select "n" "payload"
+  let .ok wire := Csv.Projection.encodeWith .csv {} selection table
+    | throw (IO.userError "stock CSV refused the ordered rows")
+  let exact : Csv.Limits := ⟨wire.length, csvFixture.length⟩
+  check "exact CSV preflight and stock bytes"
+    (Csv.Projection.measureWith .csv exact.maxRows selection table = .ok wire.length ∧
+      Csv.Projection.encodePreflightWith .csv exact selection table = .ok wire)
+  check "one-under CSV byte cap"
+    (Csv.Projection.encodePreflightWith .csv { exact with maxBytes := wire.length - 1 } selection table =
+      .error (.byteLimit (wire.length - 1) wire.length))
+  check "CSV readback preserves nulls, values and row order"
+    ((Csv.decode exact selection.descriptor wire .csv).map Csv.Readback.rows = .ok csvExpected)
+  let integerFirst ← select "n" "payload" false
+  let .ok reordered := Csv.Projection.encodePreflightWith .csv exact integerFirst table
+    | throw (IO.userError "CSV refused reversed columns")
+  check "reordered CSV header and selected cells"
+    ((Csv.decode exact integerFirst.descriptor reordered .csv).map Csv.Readback.rows =
+      .ok (csvExpected.map List.reverse))
+  checkCsvHeader
+  checkCsvErrors selection
+  IO.println "SQLite checked projection CSV: exact preflight, order, quoting and stock refusals passed"
+
+private def checkCsvOracle (input nulInput output : System.FilePath) : IO Unit := do
+  let selection ← select "n" "payload"
+  let reference := (← IO.FS.readBinFile input).data.toList
+  let referenceNul := (← IO.FS.readBinFile nulInput).data.toList
+  check "CPython CSV decodes in SQLite order"
+    ((Csv.decode {} selection.descriptor reference .csv).map Csv.Readback.rows = .ok csvExpected)
+  check "CPython NUL-containing CSV import refuses"
+    ((Csv.decode {} selection.descriptor referenceNul .csv).map Csv.Readback.rows =
+      .error (.wire .malformedWire))
+  checkCsvErrors selection
+  let table ← checked csvFixture
+  let limits : Csv.Limits := ⟨reference.length, csvFixture.length⟩
+  check "preflight counts the exact independent CSV extent"
+    (Csv.Projection.measureWith .csv limits.maxRows selection table = .ok reference.length)
+  check "one byte below independent CSV size"
+    (Csv.Projection.encodePreflightWith .csv { limits with maxBytes := reference.length - 1 } selection table =
+      .error (.byteLimit (reference.length - 1) reference.length))
+  let .ok wire := Csv.Projection.encodePreflightWith .csv limits selection table
+    | throw (IO.userError "preflight refused the independently measured CSV size")
+  IO.FS.writeBinFile output ⟨wire.toArray⟩
+
 public def main : List String → IO Unit
-  | [] => nativeChecks *> nativeTsvChecks
+  | [] => nativeChecks *> nativeTsvChecks *> nativeCsvChecks
   | [path] => exportFixture path
   | ["tsv", input, nulInput, output] => checkTsvOracle input nulInput output
-  | _ => throw (IO.userError "expected no arguments, one Parquet path, or tsv INPUT NUL_INPUT OUTPUT")
+  | ["csv", input, nulInput, output] => checkCsvOracle input nulInput output
+  | _ => throw (IO.userError "expected no arguments, one Parquet path, or csv|tsv INPUT NUL_INPUT OUTPUT")

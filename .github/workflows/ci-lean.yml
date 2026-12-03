@@ -145,8 +145,8 @@ jobs:
   prove:
     # Same-repository pull requests, main pushes, manual checks and the nightly check build and
     # check on hiloop's prove service (hiloop devops/deploy/hosted/prove.md): the worker restores
-    # from the pool, builds the targets with --wfail and runs `make check` in that checkout, so this
-    # runner downloads no toolchain and no build. It keeps the target choice, which reads Git
+    # from the pool, builds the targets with --wfail and runs the checks in that checkout.
+    # This runner downloads no toolchain or build. It keeps the target choice, which reads Git
     # history, and runs the source gates itself when no Lake target is in scope. Main's build is
     # published by lake-publish.yml on the same push.
     if: >-
@@ -235,24 +235,18 @@ jobs:
           uv venv -q "$RUNNER_TEMP/prove"
           VIRTUAL_ENV="$RUNNER_TEMP/prove" uv pip install -q --require-hashes -r requirements.txt
           VIRTUAL_ENV="$RUNNER_TEMP/prove" uv pip install -q --no-deps ./*.whl
+          "$RUNNER_TEMP/prove/bin/python" "$GITHUB_WORKSPACE/scripts/ci-prove-check-tests.py"
           echo "$RUNNER_TEMP/prove/bin" >> "$GITHUB_PATH"
       # The release suites write build/wasm-checks.json, which comes back for the artifact.
       - name: Build the Lake targets and run the checks they select, on prove
         if: env.CHECK_TARGETS != ''
         run: |
-          args=()
-          for target in $CHECK_TARGETS; do args+=(--build "$target"); done
-          case " $CHECK_TARGETS " in *" wasm-opt "*) args+=(--out build/wasm-checks.json) ;; esac
           check_jobs=2
           if [[ '${{ steps.targets.outputs.full-suite }}' == 'true' ]]; then
             check_jobs=3
           fi
-          chunks=$(python3 scripts/ci-targets.py "$CHECK_TARGETS")
-          mapfile -t target_chunks <<< "$chunks"
-          # The client limits each argv entry. Join target chunks on the worker.
-          args+=(-- bash -c 'jobs=$1; shift; exec make check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs"' \
-            check "$check_jobs" "${target_chunks[@]}")
-          hiloop-prove run "${args[@]}"
+          "$RUNNER_TEMP/prove/bin/python" scripts/ci-targets.py \
+            --prove-check-jobs "$check_jobs" "$CHECK_TARGETS"
       - name: Retain native check results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

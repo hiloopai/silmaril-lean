@@ -99,7 +99,10 @@ def SequenceIndex.lower {layout : Layout} (read : SequenceIndex) : Core.Closure.
 
 abbrev CallAssertionPlan := CallAssertion.Plan Argument Core.Module.Functions.Operand
 
+abbrev LocalImportBody := Body ⟨1, 0, 0⟩
+
 inductive TryStep (scope : Scope) where
+  | localImport (body : LocalImportBody)
   | plain (step : ExceptionalTry.Step scope)
   | assertContext (test : ExceptionalTry.ContextTest scope)
   | sequenceRead (destination : Core.Module.Functions.Destination) (read : SequenceIndex)
@@ -114,6 +117,7 @@ inductive TryStep (scope : Scope) where
   | nested (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Argument)
 
 inductive Instruction (scope : Scope) where
+  | localImport (body : LocalImportBody)
   | scalar (action : ModuleEntry.Action scope)
   | augAssign (name : String) (operator : Core.Closure.IntegerAugment) (right : Argument) (trackTuple : Bool := false)
   | exceptionalTry (plan : ExceptionalTry.Plan (ExceptionalTry.Step scope))
@@ -161,6 +165,7 @@ inductive CompileError where
   | incomingCaptures (path : Source.BlockPath)
   | functionBody (error : Compile.Closure.Run.Error)
   | callOperand
+  | localModulesRequired
   deriving Repr
 
 def callOperand? {scope : Scope} : Operand scope → Option Core.Module.Functions.Operand
@@ -254,7 +259,28 @@ def lowerFlatListAction {scope : Scope} : FlatListAction scope → Option Module
       | .display display => some (lowerSequenceInput display).lower
     return ⟨destination target, .flatListCall method (.readGlobal receiver) operand⟩
 
-def lowerTryStep {scope : Scope} : ExceptionalTry.CallStep scope → Except CompileError (TryStep scope)
+def lowerLocalImport (manifest : Option LocalModules.Manifest)
+    (statement : LocalModules.Statement) : Except CompileError LocalImportBody := do
+  let some manifest := manifest | throw .localModulesRequired
+  let saved : Slot ⟨1, 0, 0⟩ := .local 0
+  let resolve name := Core.Closure.Executor.Operand.localModuleRead
+    (.resolve name (manifest.resolve name))
+  let finish : LocalImportBody := .ret (.literal .none)
+  return match statement with
+    | .importModule requested bound => .storeGlobal bound (resolve requested) finish
+    | .importMembers requested bindings =>
+      let store (binding : Source.ImportName) (next : LocalImportBody) :=
+        Body.storeGlobal (binding.alias.getD binding.member)
+          (.localModuleRead (.member (.slot saved) binding.member true)) next
+      .store saved (resolve requested) (bindings.foldr store finish)
+    | .assertMember receiver field expected =>
+      .assert (.stockEquality false (.localModuleRead (.member (.global receiver) field false))
+        (.literal (Value.ofTupleElement expected))) finish
+    | .assertIdentity left right negated =>
+      .assert (.localModuleRead (.identity (.global left) (.global right) negated)) finish
+
+def lowerTryStep {scope : Scope} (manifest : Option LocalModules.Manifest) : ExceptionalTry.CallStep scope → Except CompileError (TryStep scope)
+  | .localImport statement => (lowerLocalImport manifest statement).map .localImport
   | .plain step => .ok (.plain step)
   | .assertContext test => .ok (.assertContext test)
   | .sequenceRead target read =>
@@ -278,9 +304,9 @@ def lowerTryStep {scope : Scope} : ExceptionalTry.CallStep scope → Except Comp
     (operands.mapM callArgument?).elim (.error .callOperand) fun arguments =>
       .ok (.nested (destination target) name arguments)
 
-def lowerProtectedStep {scope : Scope} : ExceptionalTry.ProtectedStep scope → Except CompileError (TryStep scope)
-  | .leaf step => lowerTryStep step
-  | .enter plan => (plan.mapM lowerTryStep).map .enter
+def lowerProtectedStep {scope : Scope} (manifest : Option LocalModules.Manifest) : ExceptionalTry.ProtectedStep scope → Except CompileError (TryStep scope)
+  | .leaf step => lowerTryStep manifest step
+  | .enter plan => (plan.mapM (lowerTryStep manifest)).map .enter
 
 /-- The literal belongs to the function's linked entry. The zero-positional
 binder must succeed before this store initializes the keyword-only local. -/
@@ -289,129 +315,135 @@ def initializeKeywordDefault {layout : Layout} (code : Compile.Closure.Body.Code
   | none => code
   | some (slot, value) => .assign (.local slot) (.integer value) code
 
-def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) : List (Functions.Action scope) →
-    Except CompileError (List (Instruction scope) × List Compile.Closure.Link.Block)
+def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (actions : List (Functions.Action scope))
+    (manifest : Option LocalModules.Manifest := none) :
+    Except CompileError (List (Instruction scope) × List Compile.Closure.Link.Block) :=
+  match actions with
   | [] => .ok ([], [])
+  | .localImport statement :: rest => do
+    let body ← lowerLocalImport manifest statement
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.localImport body :: instructions, blocks)
   | .scalar action :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.scalar action :: instructions, blocks)
   | .augAssign name _ op right :: rest => do
     let some operand := callArgument? right | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.augAssign name op operand :: instructions, blocks)
   | .exceptionalTry plan :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.exceptionalTry plan :: instructions, blocks)
   | .tryCalls plan :: rest => do
-    let lowered ← plan.mapM lowerProtectedStep
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let lowered ← plan.mapM (lowerProtectedStep manifest)
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.tryCalls lowered :: instructions, blocks)
   | .bindText name _ value :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.bindText name value :: instructions, blocks)
   | .bindDictionary name _ display :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.bindDictionary name display :: instructions, blocks)
   | .bindComputedDictionary name _ items :: rest => do
     let some prepared := items.mapM callArgument? | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.bindComputedDictionary name prepared :: instructions, blocks)
   | .readDictionary name _ test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.readDictionary name test :: instructions, blocks)
   | .clearDictionary destination call :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.clearDictionary destination call :: instructions, blocks)
   | .flatList action :: rest => do
     let some code := lowerFlatListAction action | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.evaluateList code :: instructions, blocks)
   | .sequenceRead target read :: rest => do
     let some code := lowerSequenceIndex read | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.sequenceRead (destination target) code :: instructions, blocks)
   | .textAssertion plan :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.textAssertion plan :: instructions, blocks)
   | .sequenceUnpack plan :: rest => do
     let some source := callArgument? plan.source | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.sequenceUnpack ⟨plan.names, source⟩ :: instructions, blocks)
   | .itemMutation operation :: rest => do
     let some checked := operation.mapM callArgument? | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.itemMutation checked :: instructions, blocks)
   | .bindTuple name _ items :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.bindTuple name items :: instructions, blocks)
   | .assertNot condition :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertNot condition :: instructions, blocks)
   | .assertCall plan :: rest => do
     let some checked := lowerCallAssertion plan | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertCall checked :: instructions, blocks)
   | .assertIntegerBuiltin test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertIntegerBuiltin test :: instructions, blocks)
   | .assertBoolIdentity test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertBoolIdentity test :: instructions, blocks)
   | .assertListConstruction test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertListConstruction test :: instructions, blocks)
   | .assertTupleChain test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertTupleChain test :: instructions, blocks)
   | .textSliceGuard test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.textSliceGuard test :: instructions, blocks)
   | .assertVarNames receiver _ needle :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.assertVarNames receiver needle :: instructions, blocks)
   | .call target name _ operands :: rest => do
     let some arguments := operands.mapM callOperand? | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.call (destination target) name arguments :: instructions, blocks)
   | .callTupleIdentity target name _ test :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.callTupleIdentity (destination target) name test :: instructions, blocks)
   | .callTupleFromListDisplay target name _ contents arguments :: rest => do
     let some outer := arguments.mapM (fun rest => (rest.mapM callArgument?).map (name, ·)) | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.callTupleFromListDisplay (destination target) contents outer :: instructions, blocks)
   | .callListDisplay target name _ display :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.callListDisplay (destination target) name display :: instructions, blocks)
   | .adjacentKeywordDiscard name _ value :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.adjacentKeywordDiscard name value :: instructions, blocks)
   | .nestedCall target name _ operands :: rest => do
     let some arguments := operands.mapM callArgument? | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.nestedCall (destination target) name arguments :: instructions, blocks)
   | .chainedCall target factory _ inputs operands :: rest => do
     let some first := inputs.mapM callValue? | throw .callOperand
     let some arguments := operands.mapM callArgument? | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.chainedCall (destination target) factory first arguments :: instructions, blocks)
   | .bindSetAlgebra name _ op left right :: rest => do
     let some lhs := lowerSetSide left | throw .callOperand
     let some rhs := lowerSetSide right | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.bindSetAlgebra name op lhs rhs :: instructions, blocks)
   | .bindAttribute name _ read :: rest => do
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.bindAttribute name (lowerAttribute read) :: instructions, blocks)
   | .attributeCall target read operands :: rest => do
     let some arguments := operands.mapM callArgument? | throw .callOperand
-    let (instructions, blocks) ← lowerInstructions tree next rest
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.attributeCall (destination target) (lowerAttribute read) arguments :: instructions, blocks)
   | .define name _ child parameters code keywordDefault :: rest => do
     let layout := frameLayout child.scope
     if captures : layout.captures = 0 then
       let nested := Compile.Closure.Link.linkBody (next + 1) tree (initializeKeywordDefault code keywordDefault)
-      let (instructions, blocks) ← lowerInstructions tree (next + 1 + nested.children.length) rest
+      let (instructions, blocks) ← lowerInstructions tree (next + 1 + nested.children.length) rest manifest
       let root : Compile.Closure.Link.Block :=
         ⟨child.scope.context.path, ⟨layout, { parameters, body := nested.code }⟩⟩
       let profiled := match keywordDefault with
@@ -453,12 +485,16 @@ def Compiled.unboundException? {source : Source.Module} (compiled : Compiled sou
   let scope ← Compile.Closure.Link.blockScope? compiled.checked.tree block
   Compile.Closure.unboundException? scope.val error
 
-def compile (source : Source.Module) : Except CompileError (Compiled source) := do
+def compileWithLocalModules (source : Source.Module) (manifest : Option LocalModules.Manifest) :
+    Except CompileError (Compiled source) := do
   let checked ← (Functions.check source).mapError .source
-  let (instructions, blocks) ← lowerInstructions checked.tree 0 checked.actions
+  let (instructions, blocks) ← lowerInstructions checked.tree 0 checked.actions manifest
   let linked := Compile.Closure.VarNames.attach checked.tree blocks
   let table ← (Compile.Closure.Run.lowerTable linked).mapError .functionBody
   return ⟨checked, retainTupleOrigins instructions, linked, table.val, table.property⟩
+
+def compile (source : Source.Module) : Except CompileError (Compiled source) :=
+  compileWithLocalModules source none
 
 def embed : Core.Module.Value → Value
   | .int value => .int value
@@ -482,7 +518,7 @@ inductive Completion where
 def tupleBinding (session : Session) : Option Core.Module.TupleDispatch.TypeBinding :=
   (session.globals "tuple").map fun
     | .none => .noneValue
-    | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .tuple _ | .functionTuple .. | .tupleObject _
+    | .localModule _ | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .tuple _ | .functionTuple .. | .tupleObject _
     | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObject _ => .nonCallable
     | .linkedInstance _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ => .nonCallable
     | .exceptionClass _ | .function _ | .linkedClass _ | .boundMethod _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .outsideProfile
@@ -595,6 +631,10 @@ def Argument.emit {layout : Layout} (destination scratch : Fin layout.locals) (n
     .store (.local destination) (.readGlobal name) <|
       .call (.local scratch) read.lower (arguments.map Core.Module.Functions.Operand.lower) <|
         .call (.local destination) (.read (.local destination)) [.read (.local scratch)] next
+
+def prepareLocalImport (session : Session) (body : LocalImportBody) : Invocation :=
+  let frame : Frame ⟨1, 0, 0⟩ := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
+  ⟨session.globals, .discard, .running session.heap frame body [], session.lists, session.classBuilder⟩
 
 def prepareModuleEvaluation (session : Session) (action : ModuleEvaluation) : Invocation :=
   let frame : Frame ⟨0, 0, 0⟩ := ⟨Fin.elim0, Fin.elim0, Fin.elim0⟩
@@ -877,6 +917,8 @@ def advanceTry {scope : Scope} (table : CodeTable) : TryState scope → List Eve
   | .suite session [] phase => ([], finishTrySuite session .normal phase)
   | .suite session (step :: rest) phase =>
     match step with
+    | .localImport body =>
+      ([], .calling (prepareLocalImport session body) rest phase false)
     | .plain action =>
       ([], match exceptionalStep session action with
         | .ok reached => .suite reached rest phase
@@ -1054,6 +1096,7 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
   | .ready session [] => ([], .finished session .normal)
   | .ready session (instruction :: rest) =>
     match instruction with
+    | .localImport body => ([], .calling (prepareLocalImport session body) rest)
     | .scalar action => ([], match scalarStep session action with
       | .ok reached => .ready reached rest
       | .error error => .finished session error)

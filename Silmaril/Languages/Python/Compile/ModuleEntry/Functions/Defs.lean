@@ -7,6 +7,7 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecimalLit
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Dictionary.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ListDisplay.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NormalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NumericArgument.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TextAssertion.Defs
@@ -778,6 +779,7 @@ receiver before using its profiled semantics. -/
 structure ModuleReceivers where
   instances : List Name := []
   dictionaries : List Name := []
+  localModules : List Name := []
 
 def lowerDictionaryMembership (scope : Scope) (negated : Bool) (key : Source.Expr) (receiver : Name) :
     Except Error {argument // ArgumentTranslation scope
@@ -1431,6 +1433,7 @@ def contextTest? (scope : Scope) :
 /-- Suites reuse the ordinary named positional call check. The remaining
 steps are the existing checked scalar and raise steps. -/
 inductive CallStep (scope : Scope) where
+  | localImport (statement : LocalModules.Statement)
   | plain (step : Step scope)
   | assertContext (test : ContextTest scope)
   | sequenceRead (destination : Destination scope) (read : SequenceRead scope)
@@ -1472,6 +1475,10 @@ inductive CallSuite (scope : Scope) (inactive : Bool) : List Source.Stmt → Lis
       (checked : SequenceUnpackTranslation scope source plan)
       (remaining : CallSuite scope inactive rest tail) :
       CallSuite scope inactive (source :: rest) (.sequenceUnpack plan :: tail)
+  | localImport {source rest statement tail}
+      (checked : LocalModules.Translation scope source statement)
+      (remaining : CallSuite scope inactive rest tail) :
+      CallSuite scope inactive (source :: rest) (.localImport statement :: tail)
   | textAssertion {source rest plan tail}
       (checked : TextAssertion.Translation scope source plan)
       (remaining : CallSuite scope inactive rest tail) :
@@ -1502,6 +1509,10 @@ def callSuite? (scope : Scope) (receivers : ModuleReceivers) (inactive : Bool) :
     (source : List Source.Stmt) → Option {steps // CallSuite scope inactive source steps}
   | [] => some ⟨[], .nil⟩
   | statement :: rest => do
+    if let some checked := LocalModules.check scope receivers.localModules statement then
+      let after := { receivers with localModules := checked.val.moduleNames receivers.localModules }
+      let tail ← callSuite? scope after inactive rest
+      return ⟨.localImport checked.val :: tail.val, .localImport checked.property tail.property⟩
     let tail ← callSuite? scope receivers inactive rest
     if let some bare := bareRaise? statement then
       return ⟨.reraise :: tail.val, .reraise bare.down tail.property⟩
@@ -1640,6 +1651,7 @@ def integerAugment? : Source.BinaryOperator → Option Core.Closure.IntegerAugme
   | .matrixMul => none
 
 inductive Action (scope : Scope) where
+  | localImport (statement : LocalModules.Statement)
   | scalar (action : ModuleEntry.Action scope)
   | augAssign (name : Name) (reference : GlobalReference scope name)
       (operator : Core.Closure.IntegerAugment) (right : CallArgument scope)
@@ -1765,6 +1777,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : SequenceUnpackTranslation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.sequenceUnpack plan :: tail)
+  | localImport {index source rest statement tail}
+      (checked : LocalModules.Translation tree.scope source statement)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (source :: rest) (.localImport statement :: tail)
   | textAssertion {index statement rest plan tail}
       (checked : TextAssertion.Translation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
@@ -1891,7 +1907,7 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     | some op =>
       let some reference := globalReference? tree.scope name | throw (.unresolvedGlobal name)
       let right ← lowerCallArgument tree.scope receivers source
-      let tail ← lowerPlan tree index rest {
+      let tail ← lowerPlan tree index rest { receivers with
         instances := receivers.instances.filter (· != name)
         dictionaries := receivers.dictionaries.filter (· != name) }
       return ⟨.augAssign name reference op right.val :: tail.val, .augAssign checked right.property tail.property⟩
@@ -1949,7 +1965,11 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
       let tail ← lowerPlan tree index rest receivers
       return ⟨.textAssertion checked.val :: tail.val, .textAssertion checked.property tail.property⟩
   | statement :: rest => do
-    if let some checked := ClosedGuard.omitted? statement then
+    if let some checked := LocalModules.check tree.scope receivers.localModules statement then
+      let after := { receivers with localModules := checked.val.moduleNames receivers.localModules }
+      let tail ← lowerPlan tree index rest after
+      return ⟨.localImport checked.val :: tail.val, .localImport checked.property tail.property⟩
+    else if let some checked := ClosedGuard.omitted? statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨tail.val, .omittedIf checked.property tail.property⟩
     else if let some selected := NormalTry.check tree.scope statement then
@@ -2148,7 +2168,9 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         | some (name, .name original) =>
           { instances := if receivers.instances.contains original then name :: receivers.instances else receivers.instances
             dictionaries := if receivers.dictionaries.contains original then
-              name :: receivers.dictionaries else receivers.dictionaries }
+              name :: receivers.dictionaries else receivers.dictionaries
+            localModules := if receivers.localModules.contains original then name :: receivers.localModules
+              else receivers.localModules.filter (· != name) }
         | _ => receivers
       let tail ← lowerPlan tree index rest reached
       return ⟨first.val.map .scalar ++ tail.val, .scalar first.property tail.property⟩

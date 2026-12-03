@@ -19,11 +19,6 @@ open Iris Iris.BI Lifetime Packed
 variable {Γ : List VarSort} {m n : Nat}
 variable {GF : BundledGFunctors} [TypeG GF]
 
-private theorem path_hasty_interp (path : LayoutPath Γ) (ty : Ty Γ) (env : Env GF Γ) :
-    (path.hasty ty).interp env = .hasty (path.interp env) (ty.interp env).ty.own := by
-  rcases path with ⟨base, offset⟩
-  cases offset <;> rfl
-
 theorem layout_call_inputs (site : LayoutCallSite Γ m n) (sig : CallSignature Γ m n)
     (env : Env GF Γ) :
     (site.inputs sig).interp env =
@@ -35,7 +30,7 @@ theorem layout_call_inputs (site : LayoutCallSite Γ m n) (sig : CallSignature �
   rw [Types.interp_toList] at types
   simp only [LayoutResources.interp, LayoutCallSite.inputs, callPathInputs, CallSignature.interp,
     functionParams, Vector.toList_map, ← types, List.map_zipWith, List.zipWith_map_left,
-    List.zipWith_map_right, path_hasty_interp, Ty.interp, Shared.OwnedPointer.packedBox_own, Typing.packedBox]
+    List.zipWith_map_right, LayoutPath.hasty_interp, Ty.interp, Shared.OwnedPointer.packedBox_own, Typing.packedBox]
 
 theorem layout_call_result (site : LayoutCallSite Γ m n) (sig : CallSignature Γ m n)
     (env : Env GF Γ) (r : Value) :
@@ -69,7 +64,7 @@ theorem layout_call_valid_at {E : Edges Γ} {L : LocalLifetimes Γ} {C : LayoutC
   have memFn : .hasty (site.callee.interp env) (functionOwnership fp) ∈ T.interp env := by
     have entry : (site.callee.hasty sig.type).interp env ∈ T.interp env :=
       List.mem_map.mpr ⟨_, callable, rfl⟩
-    rw [path_hasty_interp] at entry
+    rw [LayoutPath.hasty_interp] at entry
     exact entry
   have memK : (⟨env.resolveVal site.target, L.interp env, 1, out⟩ : ContCtxEntry GF) ∈ C.interp env :=
     List.mem_map.mpr ⟨_, target, rfl⟩

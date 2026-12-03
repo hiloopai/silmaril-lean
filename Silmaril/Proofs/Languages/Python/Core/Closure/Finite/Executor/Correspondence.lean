@@ -648,6 +648,7 @@ private theorem evalWith_project {layout : Layout} (globals : GlobalLookup) (fra
     cases receiver.evalWith preparation globals frame heap with
     | error => rfl
     | ok _ reached => exact withHeap_project reached _
+  | localModuleRead operation => exact withHeap_project heap (operation.evalIn globals heap.project frame)
   | instanceDictionary receiver => exact readDictionaryWith_project globals frame receiver heap
   | setDisplay _ | setAlgebra _ _ _ => exact applyStockSet_project heap _
   | nestedListDisplay items =>

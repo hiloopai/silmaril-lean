@@ -213,6 +213,8 @@ def statement(node, *, module_body=False):
             return constructor("for_", binding_target(target), expression(iterator), suite(body), suite(otherwise))
         case ast.Try(body=body, handlers=handlers, orelse=otherwise, finalbody=cleanup):
             return constructor("try_", suite(body), lean_list(map(handler, handlers)), suite(otherwise), suite(cleanup))
+        case ast.Import(names=[name]) if "." not in name.name:
+            return constructor("importModule", import_name(name))
         case ast.ImportFrom(module=module, level=level, names=names):
             path = [] if module is None else module.split(".")
             return constructor("importFrom", lean_list(map(quote, path)), str(level), lean_list(map(import_name, names)))

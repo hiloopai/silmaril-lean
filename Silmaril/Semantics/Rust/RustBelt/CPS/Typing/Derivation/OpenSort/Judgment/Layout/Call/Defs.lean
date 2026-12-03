@@ -9,13 +9,6 @@ namespace Silmaril.Semantics.Rust.RustBelt.CPS.Typing.OpenSort
 
 variable {Γ Δ : List VarSort} {m n : Nat}
 
-/-- At an ordinary path keep the ordinary resource representation. This
-also lets an instruction result feed a call directly from its value slot. -/
-def LayoutPath.hasty (path : LayoutPath Γ) (ty : Ty Γ) : LayoutResource Γ :=
-  match path.offset with
-  | none => .plain (.hasty path.base ty)
-  | some _ => .hasty path ty
-
 structure LayoutCallSite (Γ : List VarSort) (lifetimes arity : Nat) where
   callee : LayoutPath Γ
   args : Vector (LayoutPath Γ) arity
