@@ -27,17 +27,28 @@ of the output type.
 **Use the wire adapters.** `Dasl.rawLinkParser`, `Dasl.parsedParser`, and
 `Dasl.pairedParser` accept `ByteArray` through the existing `Object.decode?` and
 select its bare, parsed, or paired constructor respectively. They return a
-`RawCid`, `Parsed`, or `WithRaw`, not a shared output sum. For byte-to-byte
-projection, `certifyPair?` checks that both projected objects can be encoded by
-the bounded canonical writer. `projectableParser` runs the same paired decoder
-on those bytes; `forgetCertificate` includes it into the unrestricted paired
-parser. The square is guaranteed for every success on the certified carrier.
-There is no claimed total projection on unrestricted paired wire bytes.
+`RawCid`, `Parsed`, or `WithRaw`, not a shared output sum.
+
+- **Wire to node:** `toRawLinkNode` and `toParsedNode` start at the unrestricted
+  `pairedParser` and target `rawLinkNodeParser` and `parsedNodeParser`. Their
+  transports encode the retained field as a DASL `Node` using a total shape
+  encoder. They preserve every successful paired wire decode, without a
+  certificate or any claim about bounded byte encodability.
+- **Wire to wire:** `certifyPair?` checks that both projected objects can be
+  encoded by the bounded canonical writer. `certifyPair_sound` proves a successful
+  certificate retains the original bytes and witnesses paired decode success.
+  `projectableParser` runs the same paired decoder on those bytes;
+  `forgetCertificate` includes it into the unrestricted paired parser. The
+  byte-to-byte squares are guaranteed on the certified carrier, not on arbitrary
+  paired wire bytes.
 
 ```lean
 import Silmaril.Formats.Email
 
 open CategoryTheory Silmaril.Formats.Email
+
+def pairedToBareLink (block : ByteArray) : Option Dasl.RawCid :=
+  (Dasl.toRawLinkNode.transport block).bind Dasl.rawLinkNodeParser.parse
 
 def pairedToBareBytes (block : ByteArray) : Option ByteArray :=
   (Dasl.certifyPair? block).bind Dasl.toRawLink.transport
@@ -48,9 +59,9 @@ def acceptsViaBare (block : ByteArray) : Option (ULift Unit) := do
   Dasl.rawLinkParser.acceptance.parse bare
 ```
 
-The output maps `Dasl.toRawLink.project` and `Dasl.toParsed.project` just drop a
-field of `WithRaw`. The first does not hash or resolve anything; the second
-leaves the parsed detail and normalization policy untouched. For exact source,
+Both routes use the same field projections from `WithRaw`. The raw projection
+neither hashes nor resolves anything; the parsed projection leaves the detail
+and normalization policy untouched. For exact source,
 use a `RawReader` and `RawCid.resolve?`: `rawProjection_exactSource` proves the
 pair and its retained link make the same observation with that resolver. LF
 normalization is provably lossy (`lf_normalization_lossy`). For EML, the

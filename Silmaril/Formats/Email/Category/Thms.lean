@@ -28,6 +28,18 @@ end Parser
 
 namespace Dasl
 
+/-- Successful certification keeps the input byte-for-byte and witnesses a successful paired decode. -/
+theorem certifyPair_sound {block : ByteArray} {certified : ProjectableBlock}
+    (h : certifyPair? block = some certified) :
+    certified.val = block ∧ ∃ both, pairedParser.parse block = some both := by
+  unfold certifyPair? at h
+  split at h
+  · contradiction
+  · split at h
+    · cases h
+      exact ⟨rfl, ⟨_, by assumption⟩⟩
+    · contradiction
+
 /-- The certificate does not change the decoding result. -/
 theorem projectable_parse (block : ProjectableBlock) :
     projectableParser.parse block = pairedParser.parse block.val := rfl

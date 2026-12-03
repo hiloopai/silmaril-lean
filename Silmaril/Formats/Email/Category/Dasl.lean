@@ -29,6 +29,33 @@ abbrev pairedParser : Parser where
   retention := .parsedPlusRaw
   parse b := (Object.decode? b).bind fun | .parsedRaw both => some both | _ => none
 
+/-- Decode the existing bare DASL shape, without a wire encoding step. -/
+abbrev rawLinkNodeParser : Parser := ⟨Node, RawCid, .rawLink, Shape.raw.decode?⟩
+
+/-- Decode the existing parsed-only DASL shape, without a wire encoding step. -/
+abbrev parsedNodeParser : Parser := ⟨Node, Parsed, .parsed, Shape.parsed.decode?⟩
+
+/-- Project every successful paired wire decode to a bare DASL node.
+Shape encoding is total, so this does not require a wire certificate. -/
+def toRawLinkNode : pairedParser ⟶ rawLinkNodeParser where
+  transport b := (pairedParser.parse b).map fun both => Shape.raw.encode both.raw
+  project := WithRaw.raw
+  profile_le := le_top
+  preserves {x both} h := by
+    change ((pairedParser.parse x).map _).bind Shape.raw.decode? = some both.raw
+    rw [h]
+    exact Shape.raw.recovers both.raw
+
+/-- Project every successful paired wire decode to a parsed-only DASL node. -/
+def toParsedNode : pairedParser ⟶ parsedNodeParser where
+  transport b := (pairedParser.parse b).map fun both => Shape.parsed.encode both.parsed
+  project := WithRaw.parsed
+  profile_le := le_top
+  preserves {x both} h := by
+    change ((pairedParser.parse x).map _).bind Shape.parsed.decode? = some both.parsed
+    rw [h]
+    exact Shape.parsed.recovers both.parsed
+
 /-- The same paired wire bytes, with evidence that every successful decode
 has bounded canonical encodings of its two projections. No EML or CAS access
 is needed, and no encode-totality claim about arbitrary bytes is required. -/

@@ -16,6 +16,13 @@ example : parsedParser.parse (Examples.simpleBytes [0]).toByteArray = some Examp
 example : (rawLinkParser.parse Examples.pairedBytes.toByteArray).isNone := by decide +kernel
 example : (parsedParser.parse Examples.bareBlock).isNone := by decide +kernel
 example : (certifyPair? Examples.bareBlock).isNone := by decide +kernel
+example : (certifyPair? Examples.pairedBytes.toByteArray).map Subtype.val =
+    some Examples.pairedBytes.toByteArray := by decide +kernel
+
+example : (toRawLinkNode.transport Examples.pairedBytes.toByteArray).bind rawLinkNodeParser.parse =
+    some Examples.key := by decide +kernel
+example : (toParsedNode.transport Examples.pairedBytes.toByteArray).bind parsedNodeParser.parse =
+    some Examples.structured := by decide +kernel
 
 example : (do
   let b ← certifyPair? Examples.pairedBytes.toByteArray
