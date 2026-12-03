@@ -184,9 +184,12 @@ Until #7452 lands, nothing here imports it.
 
 - **Python checks.** They are a fast pre-filter and diagnostic. They decide no grammar
   question.
-- **Kernel cost.** The Lean examples are tiny and bounded. The `parseCst?` kernel check
-  works on `List Char`, so whole-file grammar checks for large inputs need a different
-  strategy, such as per-line or per-page checks, or a compiled checker under a trust policy.
+- **Kernel cost.** The Lean examples are tiny and bounded. A scratch run of the same HDD
+  example at 16 KiB with 4 KiB pages did not compile with default settings. The 16 KiB
+  string literal hit `maxRecDepth`, and the `decide +kernel` checks hit the kernel's
+  deterministic timeout after about 4.8 minutes. The `parseCst?` kernel check works on
+  `List Char`, so larger inputs need `KBytes` literals instead of string literals, plus
+  per-line or per-page checks, or a compiled checker under a trust policy.
 - **Clang.** The Clang large-JSON work reads runtime `Bytes` and has no committed fixture.
   This pilot generates its own samples instead.
 - **No adversarial fuzzing.** Malformed inputs and corrupted manifests are covered by fixed
