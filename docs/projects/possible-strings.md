@@ -413,50 +413,67 @@ General endian-packing modules on `Point`/`Window` remain a follow-on slice.
 Across all byte observations and bridges, two contracts are critical:
 **explicit byte order** and **actual support versus EOF zero padding**.
 
-### Shipped partial byte observations (`Silmaril.Machine.Stream.PossibleString`, `#7481`)
+### Shipped partial byte observations (`Silmaril.Machine.Stream.PossibleString.Thms`, `#7481`)
 
-`ByteObservation := Nat → Option UInt8` is an observation interface: `none`
-means **absence** (a generic `ByteObservation` may have interior holes, present
-bytes after a hole, or infinitely many present offsets), while a stored zero
-reads `some 0`, never `none`.
+`Silmaril.PossibleString.ByteObservation` (`abbrev ByteObservation := Nat → Option UInt8`)
+is a deterministic partial byte reader, **not** a memory store with writes or
+ownership:
 
-Embedding into `BytePoint`:
+- **Generic `none` = absence (interior holes allowed)**: for an arbitrary
+  `ByteObservation`, `none` means only that the offset is absent — an
+  observation may have interior holes, present bytes after a hole, or
+  infinitely many present offsets. (In `Examples.lean`, the holed observation
+  with `1 ↦ none` and `2 ↦ some 0` is proved unequal to `ofList xs` for every
+  `xs`.) A stored zero always reads `some 0`, never `none`.
+- **Dense finite-source adapters (`none` = at or past logical end)**: every
+  shipped finite-source adapter below is **dense** — every offset strictly
+  below the source's logical end is `some b`, and `none` holds **if and only
+  if** the offset is at or past that logical end (the `_eq_none_iff` laws).
+- **No flattening or cost promise beyond what the underlying reads do**: each
+  adapter delegates directly to its source's indexed or clipped read operation
+  (`bytes[i]?` for `List`/`ByteArray`, `KBytes.get?`, `ByteStream.get`,
+  `PageContent.read`, `(file.readRange i 1).get? 0`). The `ofList` equations
+  are extensional specification theorems; callers should not assume any
+  additional non-flattening or complexity guarantee beyond what those
+  underlying read functions themselves perform.
 
-- `ByteObservation.toPoint` maps `some b ↦ {b}` and `none ↦ ∅`, satisfying
-  `mem_toPoint`, `toPoint_eq_empty`, `deterministic_toPoint`,
-  `support_toPoint` (`support m.toPoint = {i | (m i).isSome = true}`), and
-  `toPoint_injective`.
+Embedding into `BytePoint` (`Silmaril.PossibleString.ByteObservation.toPoint`):
 
-Direct finite-source adapters (each reads its source without flattening to a
-list, commutes with `ofList`, and is **dense**, so `none` holds iff the offset
-is at or past the logical end):
+- `toPoint (m : ByteObservation) : BytePoint` maps `some b ↦ {b}` and
+  `none ↦ ∅`, satisfying `mem_toPoint`, `toPoint_eq_empty`,
+  `deterministic_toPoint`, `support_toPoint`
+  (`support m.toPoint = {i | (m i).isSome = true}`), and `toPoint_injective`.
 
-| Adapter (`ByteObservation.*`) | Source | Logical end (`_eq_none_iff`) | Checked laws on `main` |
+Shipped finite-source adapters (all in `Silmaril.PossibleString.ByteObservation`,
+verified against `origin/main` at `f75020caff`):
+
+| Adapter (`ByteObservation.*`) | Underlying read | Logical end (`_eq_none_iff`) | Checked laws on `main` |
 | --- | --- | --- | --- |
-| `ofList` | `List UInt8` | `bytes.length ≤ i` | `ofList_apply`, `ofList_eq_none_iff`, `ofList_inj` |
-| `ofByteArray` | `ByteArray` | `bytes.size ≤ i` | `ofByteArray_eq_ofList`, `ofByteArray_eq_none_iff`, `ofByteArray_toByteArray` |
-| `ofKBytes` | `KBytes` | `bytes.len ≤ i` (no `wf` needed) | `ofKBytes_eq_ofList` (under `wf`), `ofKBytes_eq_ofByteArray` (under `wf`), `ofKBytes_eq_none_iff`, `ofKBytes_of_le` |
-| `ofByteStream` | `Streams.ByteStream` + `logicalLength` | `logicalLength ≤ i` | `ofByteStream_of_lt`, `ofByteStream_of_le`, `ofByteStream_eq_none_iff`, `ofByteStream_eq_some_zero_iff`, `ofByteStream_eq_ofList` |
-| `ofByteAligned` | `Streams.ByteAligned` | `bytes.byteLength ≤ i` | `ofByteAligned_eq_ofList`, `ofByteAligned_eq_none_iff`, `ofByteAligned_ofBytes` |
-| `ofFixedBits` | `Streams.FixedBits (8 * width)` | `width ≤ i` | `ofFixedBits_eq_ofList`, `ofFixedBits_eq_none_iff`, `ofFixedBits_ofPackedLE` |
-| `ofPage` | `Streams.PageContent h` | `2 ^ h ≤ i` | `ofPage_of_lt`, `ofPage_of_le`, `ofPage_eq_none_iff`, `ofPage_eq_ofByteStream`, `ofPage_eq_ofFixedBits`, `ofFixedBits_eq_ofPage`, `ofPage_eq_ofList`, `ofPage_ofPage`, `ofPage_inj` |
-| `ofFile` | `Machine.HDD.File pageLog` | `file.byteLength ≤ i` | `ofFile_eq_ofList`, `ofFile_eq_ofByteStream`, `ofFile_eq_ofByteAligned`, `ofFile_inj`, `byteLength_eq_of_ofFile_eq`, `ofFile_eq_none_iff`, `ofFile_eq_some_zero_iff` |
+| `ofList` | `bytes[i]?` | `bytes.length ≤ i` | `ofList_apply`, `ofList_eq_none_iff`, `ofList_inj` |
+| `ofByteArray` | `bytes[i]?` | `bytes.size ≤ i` | `ofByteArray_eq_ofList`, `ofByteArray_eq_none_iff`, `ofByteArray_toByteArray` |
+| `ofKBytes` | `bytes.get?` | `bytes.len ≤ i` (no `wf` needed) | `ofKBytes_eq_ofList` (`wf`), `ofKBytes_eq_ofByteArray` (`wf`), `ofKBytes_eq_none_iff`, `ofKBytes_of_le` |
+| `ofByteStream` | `if i < logicalLength then some (bytes.get i) else none` | `logicalLength ≤ i` | `ofByteStream_of_lt`, `ofByteStream_of_le`, `ofByteStream_eq_none_iff`, `ofByteStream_eq_some_zero_iff`, `ofByteStream_eq_ofList` |
+| `ofByteAligned` | `ofByteStream bytes.val.bits.toBytes bytes.byteLength` | `bytes.byteLength ≤ i` | `ofByteAligned_eq_ofList`, `ofByteAligned_eq_none_iff`, `ofByteAligned_ofBytes` |
+| `ofFixedBits` | `ofByteAligned bytes.toByteAligned` | `width ≤ i` | `ofFixedBits_eq_ofList`, `ofFixedBits_eq_none_iff`, `ofFixedBits_ofPackedLE` |
+| `ofPage` | `if hi : i < 2 ^ h then some (page.read ⟨i, hi⟩) else none` | `2 ^ h ≤ i` | `ofPage_of_lt`, `ofPage_of_le`, `ofPage_eq_none_iff`, `ofPage_eq_ofByteStream`, `ofPage_eq_ofFixedBits`, `ofFixedBits_eq_ofPage`, `ofPage_eq_ofList`, `ofPage_ofPage`, `ofPage_inj` |
+| `ofFile` | `(file.readRange i 1).get? 0` | `file.byteLength ≤ i` | `ofFile_eq_ofList`, `ofFile_eq_ofByteStream`, `ofFile_eq_ofByteAligned`, `ofFile_inj`, `byteLength_eq_of_ofFile_eq`, `ofFile_eq_none_iff`, `ofFile_eq_some_zero_iff` |
 
-Additional checked results in `#7481`:
+Key checked theorem signatures in `Silmaril.Machine.Stream.PossibleString.Thms`:
 
-- **Exact parser span membership**: `spanCandidate source span candidate`
-  holds iff `span.Fits source.len` and `candidate` is the slice of
-  `source.toList`, proved equivalent to checked `KBytes.sliceSpan?` by
-  `spanCandidate_iff_sliceSpan?`.
-- **Value-only device observations**: `ofPage_inj` identifies equal extensional
-  `PageContent` values (not tree shapes), and `ofFile_inj` compares logical
-  bytes and length (`byteLength_eq_of_ofFile_eq`) regardless of page size,
-  tree height, sparse zero subtrees, or physical bytes past EOF.
-- **Kernel-checked examples** (`Silmaril.Machine.Stream.PossibleString.Examples`):
-  checks `A3 9C 20 E7` against `0xE7209CA3` (packed LE) vs `0xA39C20E7`
-  (whole word), stored `some 0` vs EOF `none` on `KBytes`, `ByteAligned`, and
-  `HDD.File`, an interior-holed `ByteObservation` that no list observes, and
-  two differently structured `HDD.File` trees with equal `ofFile`.
+- `ByteObservation.ofKBytes_eq_ofByteArray {bytes : KBytes} (hwf : bytes.wf = true) : ofKBytes bytes = ofByteArray bytes.toByteArray`
+- `ByteObservation.ofFile_eq_ofByteAligned {pageLog : Nat} (file : File pageLog) : ofFile file = ofByteAligned file.toByteAligned`
+- `ByteObservation.ofFile_eq_none_iff {pageLog : Nat} (file : File pageLog) (i : Nat) : ofFile file i = none ↔ file.byteLength ≤ i`
+- `ByteObservation.ofFile_inj {pageLog otherLog : Nat} {f : File pageLog} {g : File otherLog} : ofFile f = ofFile g ↔ f.toList = g.toList`
+  (compares logical byte lists — values and logical length via
+  `byteLength_eq_of_ofFile_eq` — **not** tree structure, page size, height,
+  sparse zero subtrees, or physical bytes past EOF)
+- `Silmaril.PossibleString.spanCandidate_iff_sliceSpan? {source : KBytes} (hwf : source.wf = true) {span : Span.Absolute} {candidate : List UInt8} : spanCandidate source span candidate ↔ ∃ result, source.sliceSpan? span = some result ∧ result.toList = candidate`
+
+Kernel-checked examples (`Silmaril.Machine.Stream.PossibleString.Examples`)
+verify `A3 9C 20 E7` against `0xE7209CA3` (packed LE) vs `0xA39C20E7` (whole
+word), stored `some 0` vs EOF `none` on `KBytes`, `ByteAligned`, and
+`HDD.File`, the interior-holed `ByteObservation` observed by no list, and two
+differently structured `HDD.File` trees with equal `ofFile`.
 
 ### Explicit byte order: whole word versus little-endian byte lanes
 
@@ -526,13 +543,16 @@ out-of-bounds zero padding:
 | `Silmaril.Streams.PageContent h` | `PageContent.toByteStream`, `PageContent.toFixedBits`, `PageContent.get_toByteStream`, `PageContent.get_toByteStream_of_ge`, `PageContent.toPackedLE_toFixedBits`, `PageContent.fixedBitsEquiv`, `PageContent.page4KEquiv` | Value-only extensional quotient of `2 ^ h` bytes; `toByteStream` returns `0` for `i ≥ 2 ^ h` (`get_toByteStream_of_ge`). | `ofPage` puts `none` iff `2 ^ h ≤ i` (`ofPage_eq_none_iff`); out-of-range zeros from `toByteStream` are excluded (`ofPage_eq_ofByteStream`). |
 | `Silmaril.Machine.HDD.File pageLog` | `File.toList`, `File.toByteStream`, `File.toByteAligned`, `File.readRange`, `File.readRange_eof`, `File.readPadded`, `File.readByte`, `File.readByte_eof`, `File.readAligned`, `File.toBytes_readAligned`, `File.toBytes_toByteAligned` | Sparse value-only disk image with logical `byteLength`. `readRange` clips at EOF (`readRange_eof` returns `KBytes.empty`), whereas `readPadded`, `readByte` (`readByte_eof`), `toByteStream`, and `readAligned` supply `0` past EOF. | `ofFile` reads via clipped `readRange` so `none` holds iff `file.byteLength ≤ i` (`ofFile_eq_none_iff`) and `some 0` holds only before EOF (`ofFile_eq_some_zero_iff`). |
 
-## 7. Planned terminology and design boundaries (not yet landed)
+## 7. Planned terminology and design boundaries (provisional)
 
 Follow-on slices build on `#7475`, `#7477`, `#7480`, and `#7481` toward a
-canonical byte memory layer. The terms below describe **planned design
-vocabulary and boundaries**, not landed Lean declarations:
+canonical byte memory layer. The items below — including canonical `Memory`
+(`#7493`), footprint/point/window adapters (`#7489`, `#7491`), endian packing
+on `Point`/`Window` (`#7484`), and region agreement (`#7485`) — are kept
+**provisional** here until promoted into the shipped sections against merged
+`main` declarations:
 
-- **Canonical value-only byte memory naming**:
+- **Canonical value-only byte memory naming (provisional `#7493`)**:
   - **Generic layer (shipped)**: retain generic
     `Silmaril.PossibleString.Point α` (and `BytePoint := Point UInt8`).
   - **`PossibleMemory`** (canonical set-valued byte memory): `Point UInt8` with
@@ -584,7 +604,7 @@ vocabulary and boundaries**, not landed Lean declarations:
        Tight bounds therefore live on opt-in finite/bounded layers or finite
        representations (such as `Runs` or sparse packed trees), not as a
        general executable promise on unrestricted `Memory`.
-- **Footprints, actual support versus declared bounds, and coverage vs touching (in-flight, `#7487` / `#7489` / bridge slices)**:
+- **Footprints, actual support versus declared bounds, and coverage vs touching (provisional `#7489` / `#7491` / `#7493`)**:
   - **Actual footprint (`Memory.footprint`) versus declared bound / EOF**:
     - A first-class **actual footprint** records only the addresses where a
       cell is actually present (`(p i).Nonempty`), excluding every hole (`∅`)
@@ -620,7 +640,7 @@ vocabulary and boundaries**, not landed Lean declarations:
       to attach footprints to memories and sparse packed tree storage.
     - Scoped deterministic, top, and total predicates relative to a footprint
       rather than globally over all of `Nat`.
-- **Update policy differences: scoped `overwrite` versus `patch` (in-flight, `#7489`)**:
+- **Update policy differences: scoped `overwrite` versus `patch` (provisional `#7489` / `#7491`)**:
   Two natural update policies behave identically on present source cells and
   **differ sharply at holes (`∅`)**:
   - **Scoped `overwrite` (on scope `S`)**: replaces *every* coordinate `i ∈ S`
@@ -773,12 +793,13 @@ Current boundaries of the landed `PossibleString` slices:
 
 - **No cross-coordinate correlations**: `Point` and `Window` capture per-cell
   sets only; saturation closes under independent products.
-- **Partial byte observations landed; general endian packing & canonical `Memory`
-  wrapper pending**: `#7481` ships deterministic `ByteObservation` adapters and
+- **Partial byte observations landed; general endian packing (`#7484`) &
+  canonical `Memory` wrapper (`#7493`) / adapters (`#7489`, `#7491`)
+  provisional**: `#7481` ships deterministic `ByteObservation` adapters and
   `toPoint` for `ByteArray`, `KBytes`, `ByteStream`, `ByteAligned`,
   `FixedBits`, `PageContent`, and `HDD.File`, while general endian packing on
   `Point`/`Window` and the canonical `Memory`/`PossibleMemory`/`FiniteMemory`/
-  `BoundedMemory` layers remain follow-on slices.
+  `BoundedMemory` layers remain provisional in Section 7 until promoted.
 - **No sparse update/copy/segment layer yet on `main`**: `PossibleString`
   currently ships read/observation and closure laws (`Point`, `Window`,
   `StridedWindow`, `observe`, `marginal`, `saturate`, `Consistent`,
