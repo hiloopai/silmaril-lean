@@ -1,0 +1,49 @@
+{
+  "branch": "codex/hdd-sqlite-source-tree-bench",
+  "base_head": "ef1c502eb9a68e79144c28b293a97f836eba6b09",
+  "toolchain": "leanprover/lean4:nightly-2026-11-05",
+  "lean_commit": "67dafde474fbaf278d6d7f822068549bf6e532fa",
+  "container_build": "silmaril-lean-pinned-bench from .devcontainer/Dockerfile with docker build --network host",
+  "limits": {
+    "cpus": 2,
+    "memory_gib": 8,
+    "lean_threads": 1
+  },
+  "stage1": {
+    "page_512": {
+      "generated_source_bytes": 20929,
+      "generation_seconds": 0.572,
+      "flat_olean_bytes": 43864,
+      "flat_compile_seconds": 0.322,
+      "root_import_olean_bytes": 1360,
+      "root_import_seconds": 0.209,
+      "selective_import_olean_bytes": 1360,
+      "selective_import_seconds": 0.203,
+      "one_file_olean_bytes": 13312,
+      "one_file_compile_seconds": 0.225
+    },
+    "page_4096": {
+      "generated_source_bytes": 19095,
+      "generation_seconds": 0.463,
+      "flat_olean_bytes": 34400,
+      "flat_compile_seconds": 0.322,
+      "root_import_olean_bytes": 1360,
+      "root_import_seconds": 0.209,
+      "selective_import_olean_bytes": 1360,
+      "selective_import_seconds": 0.227,
+      "one_file_olean_bytes": 13312,
+      "one_file_compile_seconds": 0.232
+    }
+  },
+  "larger_shard": {
+    "prefix": "src",
+    "tracked_files": 154,
+    "source_bytes": 8641510,
+    "page_size": 4096,
+    "generated_source_bytes": 17601746,
+    "generation_seconds": 0.562,
+    "olean_bytes": 10269720,
+    "compile_seconds": 94.673
+  },
+  "interpretation": "Root and selective imports have the same generated module closure because the current prototype emits one flat module. The one-file shard demonstrates the bounded locality baseline. Full-tree compile was not attempted."
+}
