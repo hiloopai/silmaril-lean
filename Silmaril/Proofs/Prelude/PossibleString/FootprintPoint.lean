@@ -13,74 +13,83 @@ open Silmaril.PossibleString Silmaril.PossibleString.Footprint
 
 universe u
 
-variable {α : Type u} {p q : Point α} {s : Footprint}
+variable {α : Type u} {p q : Point α} {s t : Footprint} {i : Nat}
 
-theorem restrict_eq_self_iff' : s.restrict p = p ↔ ofSupport p ≤ s := by
+private theorem restrict_of_mem (h : i ∈ s) (p : Point α) : restrict s.cells p i = p i := by
+  simp [restrict, show i ∈ s.cells from h]
+
+private theorem restrict_of_not_mem (h : i ∉ s) (p : Point α) : restrict s.cells p i = ∅ := by
+  simp [restrict, show i ∉ s.cells from h]
+
+theorem restrict_mono' (hst : s ≤ t) (hpq : p ≤ q) :
+    restrict s.cells p ≤ restrict t.cells q := fun i => by
+  by_cases hs : i ∈ s
+  · rw [restrict_of_mem hs, restrict_of_mem (hst hs)]; exact hpq i
+  · rw [restrict_of_not_mem hs]; exact Set.empty_subset _
+
+theorem restrict_restrict' (s t : Footprint) (p : Point α) :
+    restrict s.cells (restrict t.cells p) = restrict (s ⊓ t).cells p := by
+  funext i
+  by_cases hs : i ∈ s
+  · by_cases ht : i ∈ t
+    · rw [restrict_of_mem hs, restrict_of_mem ht, restrict_of_mem (s := s ⊓ t) ⟨hs, ht⟩]
+    · rw [restrict_of_mem hs, restrict_of_not_mem ht,
+        restrict_of_not_mem (s := s ⊓ t) fun h => ht h.2]
+  · rw [restrict_of_not_mem hs, restrict_of_not_mem (s := s ⊓ t) fun h => hs h.1]
+
+theorem restrict_eq_self_iff' : restrict s.cells p = p ↔ ofSupport p ≤ s := by
   constructor
-  · intro h i ⟨x, hx⟩
-    rw [← h] at hx
-    exact hx.1
+  · intro h i hi
+    by_contra hs
+    have := congrFun h i
+    rw [restrict_of_not_mem hs] at this
+    exact Set.not_nonempty_empty (this ▸ hi : (∅ : Set α).Nonempty)
   · intro h
     funext i
-    ext x
-    exact ⟨fun hx => hx.2, fun hx => ⟨h ⟨x, hx⟩, hx⟩⟩
+    by_cases hs : i ∈ s
+    · exact restrict_of_mem hs p
+    · rw [restrict_of_not_mem hs]
+      exact (Set.not_nonempty_iff_eq_empty.1 fun hi => hs (h hi)).symm
 
 theorem erase_eq_self_iff' : s.erase p = p ↔ Disjoint (ofSupport p) s := by
-  rw [disjoint_iff_forall_mem]
-  constructor
-  · intro h i ⟨x, hx⟩
-    rw [← h] at hx
-    exact hx.1
-  · intro h
-    funext i
-    ext x
-    exact ⟨fun hx => hx.2, fun hx => ⟨h i ⟨x, hx⟩, hx⟩⟩
+  rw [erase, restrict_eq_self_iff', disjoint_iff_forall_mem]
+  exact ⟨fun h i hi hs => h hi hs, fun h i hi hs => h i hi hs⟩
 
-private theorem patch_apply (q p : Point α) (i : Nat) :
-    patch q p i = {x | ((q i).Nonempty ∧ x ∈ q i) ∨ (¬ (q i).Nonempty ∧ x ∈ p i)} := rfl
+private theorem overwrite_of_mem (h : i ∈ s) (q p : Point α) : s.overwrite q p i = q i := by
+  show restrict s.cells q i ∪ restrict sᶜ.cells p i = q i
+  rw [restrict_of_mem h, restrict_of_not_mem (s := sᶜ) (not_not.2 h), Set.union_empty]
 
-theorem ofSupport_patch' (q p : Point α) :
-    ofSupport (patch q p) = ofSupport q ⊔ ofSupport p := by
-  ext i
-  show (patch q p i).Nonempty ↔ (q i).Nonempty ∨ (p i).Nonempty
-  rw [patch_apply]
-  by_cases h : (q i).Nonempty
-  · simp [h]
-  · simp [h, Set.nonempty_def]
+private theorem overwrite_of_not_mem (h : i ∉ s) (q p : Point α) : s.overwrite q p i = p i := by
+  show restrict s.cells q i ∪ restrict sᶜ.cells p i = p i
+  rw [restrict_of_not_mem h, restrict_of_mem (s := sᶜ) h, Set.empty_union]
 
 theorem le_patch_right_of_disjoint' (h : Disjoint (ofSupport q) (ofSupport p)) :
     p ≤ patch q p := by
   intro i x hx
   have hq : i ∉ ofSupport q := fun hq => (disjoint_iff_forall_mem.1 h) i hq ⟨x, hx⟩
-  exact Or.inr ⟨hq, hx⟩
+  rw [patch, overwrite_of_not_mem hq]
+  exact hx
 
 theorem overwrite_eq_patch' (s : Footprint) (q p : Point α) :
-    s.overwrite q p = patch (s.restrict q) (s.erase p) := by
+    s.overwrite q p = patch (restrict s.cells q) (s.erase p) := by
   funext i
-  ext x
-  have key : (s.restrict q i).Nonempty ↔ i ∈ s ∧ (q i).Nonempty :=
-    ⟨fun ⟨y, hs, hy⟩ => ⟨hs, y, hy⟩, fun ⟨hs, y, hy⟩ => ⟨y, hs, hy⟩⟩
-  rw [patch_apply, Set.mem_ofPred_eq, key]
-  simp only [overwrite, restrict, erase, Set.mem_ofPred_eq]
   by_cases hs : i ∈ s
   · by_cases hq : (q i).Nonempty
-    · simp [hs, hq]
-    · have hx : x ∉ q i := fun hx => hq ⟨x, hx⟩
-      simp [hs, hx]
-  · simp [hs]
-
-theorem agreeOn_iff_restrict_eq' {p q : Point α} : AgreeOn s p q ↔ s.restrict p = s.restrict q := by
-  constructor
-  · intro h
-    funext i
-    ext x
-    by_cases hi : i ∈ s
-    · simp [restrict, hi, h i hi]
-    · simp [restrict, hi]
-  · intro h i hi
-    have := congrFun h i
-    ext x
-    have hx := Set.ext_iff.1 this x
-    simpa [restrict, hi] using hx
+    · have hr : i ∈ ofSupport (restrict s.cells q) := by
+        show (restrict s.cells q i).Nonempty
+        rwa [restrict_of_mem hs]
+      rw [overwrite_of_mem hs, patch, overwrite_of_mem hr, restrict_of_mem hs]
+    · have hr : i ∉ ofSupport (restrict s.cells q) := by
+        show ¬ (restrict s.cells q i).Nonempty
+        rwa [restrict_of_mem hs]
+      rw [overwrite_of_mem hs, patch, overwrite_of_not_mem hr, erase,
+        restrict_of_not_mem (s := sᶜ) (not_not.2 hs)]
+      exact Set.not_nonempty_iff_eq_empty.1 hq
+  · have hr : i ∉ ofSupport (restrict s.cells q) := by
+      show ¬ (restrict s.cells q i).Nonempty
+      rw [restrict_of_not_mem hs]
+      exact Set.not_nonempty_empty
+    rw [overwrite_of_not_mem hs, patch, overwrite_of_not_mem hr, erase,
+      restrict_of_mem (s := sᶜ) hs]
 
 end Silmaril.Proofs.Prelude.PossibleString.FootprintPoint

@@ -49,17 +49,31 @@ theorem ofWindow_clipWindow' (s : Footprint) (w : Window α) :
   · rintro ⟨hs, j, rfl, x, hx⟩
     exact ⟨j, rfl, x, hs, hx⟩
 
-theorem observes_restrict_iff' : Observes (s.restrict p) w ↔ Observes p w ∧ ofWindow w ≤ s := by
+theorem pointWindow_restrict' (s : Footprint) (p : Point α) (start length : Nat) :
+    pointWindow (restrict s.cells p) start length = clipWindow s (pointWindow p start length) := by
+  simp only [pointWindow, clipWindow]
+  congr 1
+  funext j
+  ext x
+  by_cases h : start + j.1 ∈ s
+  · simp [restrict_apply_of_mem h, Window.coord, h]
+  · simp [restrict_apply_of_not_mem h, Window.coord, h]
+
+theorem observes_restrict_iff' : Observes (restrict s.cells p) w ↔ Observes p w ∧ ofWindow w ≤ s := by
   constructor
   · intro h
-    refine ⟨fun j _ hx => (h j hx).2, ?_⟩
+    refine ⟨fun j => (h j).trans (restrict_le s p _), ?_⟩
     rintro _ ⟨j, rfl, x, hx⟩
-    exact (h j hx).1
+    by_contra hs
+    have := h j hx
+    rw [restrict_apply_of_not_mem hs] at this
+    exact this
   · rintro ⟨h, hs⟩ j x hx
-    exact ⟨hs ⟨j, rfl, x, hx⟩, h j hx⟩
+    rw [restrict_apply_of_mem (hs ⟨j, rfl, x, hx⟩)]
+    exact h j hx
 
 theorem pointWindow_congr' {start length : Nat}
-    (h : AgreeOn (ofInterval ⟨start, start + length⟩) p q) :
+    (h : AgreeOn (ofInterval ⟨start, start + length⟩).cells p q) :
     pointWindow p start length = pointWindow q start length := by
   simp only [pointWindow]
   congr 1
