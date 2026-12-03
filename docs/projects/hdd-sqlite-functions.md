@@ -70,21 +70,20 @@ Three fresh-process repetitions used the pinned nightly toolchain with `-j1`, `-
 
 The detached C7 run used the generated 4 KiB tree, checked route certificates,
 `readRange_inFile`, and local leaf reductions. It did not use a full-tree
-`decide`. Of 1,595 distinct ranges, 1,576 were proved, covering 574,749
-bytes. This includes 126 distinct ranges crossing a 4 KiB sector boundary.
-The remaining 19 distinct ranges cross a 32 KiB leaf boundary and need an
-explicit two-leaf append proof. The eligibility scope has 145 distinct
-sector-crossing ranges, 19 distinct leaf-crossing ranges, 278 alias groups,
-and 1,474 union intervals covering 592,145 bytes.
+`decide`. All 1,595 distinct ranges were proved, covering the full 592,145 distinct bytes. This includes all 145 distinct 4 KiB sector-crossing ranges and all 19 32 KiB leaf-crossing ranges. The eligibility scope has 278 alias groups and 1,474 union intervals covering 592,145 bytes.
 
-The 1,576-range proof process took 73.2518 seconds elapsed, 1,274.71
-aggregate child CPU seconds, and 4,162,948 KiB maximum RSS. Matched import-only
+The 1,576-range contained proof process took 82.3579 seconds elapsed, 1,457.66 aggregate child CPU seconds, and 4,154,544 KiB maximum RSS. The 19-range leaf-crossing append batch then passed in 4.2777 seconds through Lake, with an independently invoked Lean process taking 0.5985 seconds and 0.65 child CPU seconds. Matched import-only
 runs took 3.1990 to 4.1880 seconds and 11.04 to 12.64 child CPU seconds, with
 1,114,860 to 1,116,856 KiB RSS. These are fresh-process measurements from the
 pinned nightly toolchain. The machine-readable summary is
-[`route-summary.json`](../../scripts/hdd-bench/sqlite-functions/route-summary.json).
+[`c7-final-summary.json`](../../scripts/hdd-bench/sqlite-functions/c7-final-summary.json). The earlier [`route-summary.json`](../../scripts/hdd-bench/sqlite-functions/route-summary.json) remains the pre-append intermediate result.
 
 The `hdd_route` tactic was separately compiled and passed on a named
 `@[hdd_fact]` wrapper around one generated route theorem. Generated route
 entries currently have no `hdd_fact` attribute, so the full batch records and
 uses explicit named route certificates.
+
+
+The passed theorem-module set is recorded exactly in `c7-final-summary.json`. It includes the reader/full-file modules, the three 4 KiB tile modules, all 4 KiB leaf modules, and the two scratch proof modules `HddFunctionRoute4096.RouteBatchLocal` and `HddFunctionCrossLeaf4096.CrossLcaBatch`. The cross-leaf proof unfolds only the local lowest common tree node, applies `Tree.readRange_branch_cross` to form the two-leaf append, and closes each resulting local read with kernel reduction.
+
+The timing audit observed one Lean child at a time under `-j1`. The sandbox exposes cgroup v1 with a 2.4 CPU quota, a 24-CPU cpuset, and a 726,299,660,288-byte memory limit. GNU `/usr/bin/time` is unavailable. CPU figures therefore use independent child `rusage` and are reported as observed aggregate CPU, with no worker-slot estimate.
