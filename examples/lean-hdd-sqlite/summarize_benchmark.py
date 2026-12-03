@@ -35,7 +35,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--stores", type=Path, default=Path("examples/lean-hdd-sqlite/stores"))
-    parser.add_argument("--base", default="codex/hdd-integration-base")
+    parser.add_argument("--base", default="origin/main")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 

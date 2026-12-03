@@ -510,8 +510,8 @@
   },
   "git": {
     "base": "origin/main",
-    "measured_head": "b1ce774f8ebcf54b6df1f47a97e77171e6574435",
-    "packed_delta_estimate_bytes": 1391515
+    "measured_head": "05b3f6b40bef5efa98101aef6501377fa8f70e99",
+    "packed_delta_estimate_bytes": 1392779
   },
   "input": {
     "bytes": 1208128,
