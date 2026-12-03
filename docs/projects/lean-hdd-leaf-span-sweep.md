@@ -76,6 +76,24 @@ widths. The complete JSONL and generated stores are in
 `/work/out/hdd-leaf-span-sweep/raw-pinned.jsonl` and
 `/work/out/hdd-leaf-span-sweep/real-pinned` for this run.
 
+## Lean composition subset
+
+The serialized result file is
+[`lean-hdd-leaf-span-results.json`](lean-hdd-leaf-span-results.json). A shared
+`Silmaril.Machine.HDD.Thms` build took 2.84 s at one job with peak RSS of
+1,157,584 KiB. Four balanced Lean cells were then measured, covering dense and
+10% sparse inputs at 4 KiB sectors and 32 or 256 KiB leaves. Generated compile
+wall times were 69.19–72.50 s for clean builds and 69.14–73.74 s for cache-hit
+rebuilds. Leaf, route and root import-only phases were below 0.33 s. Near, late
+and cross-branch matched range proofs were below 0.38 s. One-leaf edits rebuilt
+four modules at 32 KiB and three modules at 256 KiB, including the leaf's route
+ancestors and the recorded metadata files.
+
+Each dense and sparse 12-cell generation matrix is serialized in that artifact.
+The Lean phase subset is explicitly bounded at four of 24 density variants.
+The remaining Lean cells are unmeasured because generated compilation is the
+dominant cost. No whole-file or 2 MiB `decide` phase was run.
+
 The bounded synthetic density runs used a 2 MiB deterministic input with the
 same four spans and sector widths. At 4 KiB sectors, dense source bytes were
 4,790,981, 4,834,513, 4,898,635 and 4,976,101 for 32, 64, 128 and 256 KiB
