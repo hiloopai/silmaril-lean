@@ -65,6 +65,7 @@ structure Derivation (limits : Limits) where
   checked : Checked int32 byteArray
   groups : List (List Row)
   opened : openFile limits bytes int32 byteArray = .ok checked
+  ordered : openFileOrdered limits bytes int32 byteArray = .ok checked
   allLeaves : checked.snapshot.metadata.schema.length = 3
   orderedBindings : checked.int32Binding.columnOrdinal = 0 ∧
     checked.byteArrayBinding.columnOrdinal = 1

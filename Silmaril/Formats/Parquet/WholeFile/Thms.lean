@@ -37,6 +37,23 @@ theorem swapped_schema_control {limits : Limits} {derivation : Derivation limits
   have impossible : (0 : Nat) = 1 := derivation.orderedBindings.1.symm.trans swapped
   exact Nat.noConfusion impossible
 
+theorem openFileOrdered_rejects_int32_position {limits : Limits} {source : Silmaril.Formats.Bytes}
+    {int32 byteArray : Field} {checked : Checked int32 byteArray}
+    (opened : openFile limits source int32 byteArray = .ok checked)
+    (position : checked.int32Binding.columnOrdinal = 1) :
+    openFileOrdered limits source int32 byteArray =
+      .error (.inr (.int32Position 1)) := by
+  simp [openFileOrdered, opened, position]
+
+theorem openFileOrdered_rejects_byteArray_position {limits : Limits} {source : Silmaril.Formats.Bytes}
+    {int32 byteArray : Field} {checked : Checked int32 byteArray}
+    (opened : openFile limits source int32 byteArray = .ok checked)
+    (int32Position : checked.int32Binding.columnOrdinal = 0)
+    (position : checked.byteArrayBinding.columnOrdinal = 0) :
+    openFileOrdered limits source int32 byteArray =
+      .error (.inr (.byteArrayPosition 0)) := by
+  simp [openFileOrdered, opened, int32Position, position]
+
 theorem flatPlain_le_universal : valid ≤ (FormatRelation.universal) :=
   FormatRelation.le_universal valid
 
