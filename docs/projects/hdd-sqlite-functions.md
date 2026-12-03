@@ -87,3 +87,35 @@ uses explicit named route certificates.
 The passed theorem-module set is recorded exactly in `c7-final-summary.json`. It includes the reader/full-file modules, the three 4 KiB tile modules, all 4 KiB leaf modules, and the two scratch proof modules `HddFunctionRoute4096.RouteBatchLocal` and `HddFunctionCrossLeaf4096.CrossLcaBatch`. The cross-leaf proof unfolds only the local lowest common tree node, applies `Tree.readRange_branch_cross` to form the two-leaf append, and closes each resulting local read with kernel reduction.
 
 The timing audit observed one Lean child at a time under `-j1`. The sandbox exposes cgroup v1 with a 2.4 CPU quota, a 24-CPU cpuset, and a 726,299,660,288-byte memory limit. GNU `/usr/bin/time` is unavailable. CPU figures therefore use independent child `rusage` and are reported as observed aggregate CPU, with no worker-slot estimate.
+
+
+## Direct-Lean timing and replay
+
+The final timing uses the pinned `lean` executable directly. Every run reused the same captured `/work/out/hdd-c7-lean-env.txt` from `lake env env`, with `-j1`, `-M4096`, `-DwarningAsError=true`, and `-DautoImplicit=false`. Three proof/import pairs passed for the contained 1,576-range batch and three matching pairs passed for the 19-range cross-leaf batch.
+
+| batch | proof wall mean | proof CPU mean | matched import CPU mean | matched delta CPU mean | gross MB/CPU s | delta MB/CPU s | proved bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| contained | 65.186 s | 1,202.11 s | 0.320 s | 1,201.79 s | 0.0004781 | 0.0004782 | 574,749 |
+| cross-leaf | 0.6727 s | 0.6233 s | 0.2933 s | 0.3300 s | 0.0279080 | 0.0527152 | 17,396 |
+| full distinct union | — | 1,202.733 s | 0.6133 s | 1,202.12 s | 0.0004924 | 0.0004925 | 592,145 |
+
+Gross rates divide actual proved distinct bytes by observed aggregate child CPU. Delta rates subtract the matched import-only CPU before division. No theorem reuse is included as new payload. Whole-session setup is excluded because these are direct Lean invocations with the captured environment. Lake-wrapper observations remain separate.
+
+The process evidence and all per-sample user/sys/RSS rows are in [`direct-lean-timing.json`](../../scripts/hdd-bench/sqlite-functions/direct-lean-timing.json). The replay generator is [`generate_proof_sources.py`](../../scripts/hdd-bench/sqlite-functions/generate_proof_sources.py). A reproducible replay from a detached fixture checkout is:
+
+```sh
+python3 scripts/hdd-bench/sqlite-functions/generate_proof_sources.py \
+  --fixture /tmp/hdd-sqlite-proof \
+  --elf /tmp/hdd-sqlite-proof-producer/libsqlite3.so \
+  --out /tmp/c7-regenerated
+LEAN_PATH="$(sed -n 's/^LEAN_PATH=//p' /work/out/hdd-c7-lean-env.txt)
+export LEAN_PATH
+/tmp/elan-home/toolchains/leanprover--lean4-nightly---nightly-2026-11-05/bin/lean \
+  -j1 -M4096 -DwarningAsError=true -DautoImplicit=false \
+  --root=/tmp/hdd-sqlite-proof /tmp/c7-regenerated/RouteBatchLocal.lean
+/tmp/elan-home/toolchains/leanprover--lean4-nightly---nightly-2026-11-05/bin/lean \
+  -j1 -M4096 -DwarningAsError=true -DautoImplicit=false \
+  --root=/tmp/hdd-sqlite-proof /tmp/c7-regenerated/CrossLcaBatch.lean
+```
+
+The generator reports 1,576 contained and 19 cross-leaf ranges. It emits proof source only. The fixture stores and producer ELF remain external inputs.
