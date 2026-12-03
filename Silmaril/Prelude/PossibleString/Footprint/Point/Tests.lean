@@ -25,7 +25,7 @@ example : scope.overwrite source target 1 = ∅ :=
 
 -- Patch preserves the target byte at the hole.
 example : patch source target 1 = {11} := by
-  rw [patch_apply_of_eq_empty (by simp [source])]; simp [target]
+  rw [patch_apply_hole (by simp [source])]; simp [target]
 
 -- Both write address 0, and both keep address 2, outside the scope.
 example : scope.overwrite source target 0 = {20} :=
@@ -40,16 +40,16 @@ example : scope.overwrite source target ≠ patch source target := by
   intro h
   have h1 := congrFun h 1
   rw [overwrite_apply_hole (by decide) (by simp [source]),
-    patch_apply_of_eq_empty (by simp [source])] at h1
+    patch_apply_hole (by simp [source])] at h1
   simp [target] at h1
 
 -- A restriction to the empty scope is the empty point; address zero is an ordinary cell.
-example : (⊥ : Footprint).restrict target = empty := restrict_bot _
-example : (single 0).restrict target 0 = {10} :=
+example : restrict (⊥ : Footprint).cells target = empty := restrict_bot _
+example : restrict (single 0).cells target 0 = {10} :=
   (restrict_apply_of_mem rfl _).trans (by simp [target])
-example : (single 0).restrict target 1 = ∅ := restrict_apply_of_not_mem (by decide) _
+example : restrict (single 0).cells target 1 = ∅ := restrict_apply_of_not_mem (by decide) _
 
 -- The overwrite agrees with the source on the scope, holes included.
-example : AgreeOn scope (scope.overwrite source target) source := agreeOn_overwrite _ _ _
+example : AgreeOn scope.cells (scope.overwrite source target) source := agreeOn_overwrite _ _ _
 
 end Silmaril.PossibleString.Footprint.Point.Tests

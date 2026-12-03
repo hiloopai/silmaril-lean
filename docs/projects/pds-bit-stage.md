@@ -89,11 +89,14 @@ In the order of [the machine bridge](pds-machine-bridge.md)'s list, with the fir
 now done for the number reader:
 
 1. ~~sequencing~~ and ~~a Boolean-input stage~~ — this topic.
-2. **Machine-level composition of different machines**: `RunsTo.trans` composes runs of *one*
-   program. Running two *separately written* machines in sequence needs a combined program
-   over the disjoint union of their labels, with a relabelling lemma; not built.
-3. **The rest of the decoder and the checker as machines**: the length-prefixed list loops,
-   the token lists, the work lists, the validator's scans and rebuilds, the solver core.
+2. ~~**Machine-level composition of different machines**~~: done for stages sharing their
+   stacks and state type by [the list stage](pds-list-stage.md)'s label lifting, whose run
+   simulation is step for step. A stage with a *different* stack family or state type still
+   needs an embedding of those.
+3. **The rest of the decoder and the checker as machines**: the length-prefixed list loops
+   are done for one field by [the list stage](pds-list-stage.md); the nested fields of the
+   grammar, the work lists, the validator's scans and rebuilds and the solver core are
+   not.
 4. **The number-to-word adapter** above.
 5. **Fuel arithmetic, allocation and simulation overhead**: still uncharged and
    unimplemented.

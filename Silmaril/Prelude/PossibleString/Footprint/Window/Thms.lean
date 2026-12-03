@@ -88,7 +88,8 @@ theorem clipWindow_values (s : Footprint) (w : Window α) (j : Fin w.length) :
 
 /-- Reading a window from a restricted point is clipping the read. -/
 theorem pointWindow_restrict (s : Footprint) (p : Point α) (start length : Nat) :
-    pointWindow (s.restrict p) start length = clipWindow s (pointWindow p start length) := rfl
+    pointWindow (restrict s.cells p) start length = clipWindow s (pointWindow p start length) :=
+  pointWindow_restrict' s p start length
 
 /-! ## Observation -/
 
@@ -96,17 +97,18 @@ theorem Observes.ofWindow_le (h : Observes p w) : ofWindow w ≤ ofSupport p := 
   rintro _ ⟨j, rfl, hj⟩; exact hj.mono (h j)
 
 theorem Observes.clipWindow (h : Observes p w) (s : Footprint) :
-    Observes (s.restrict p) (clipWindow s w) := fun j _ hx => ⟨hx.1, h j hx.2⟩
+    Observes (restrict s.cells p) (clipWindow s w) := fun j _ hx =>
+  (restrict_apply_of_mem hx.1 p).symm ▸ h j hx.2
 
 /-- A restricted point observes a window exactly when the unrestricted point does
 and the window's actual support is inside the scope. -/
-theorem observes_restrict_iff : Observes (s.restrict p) w ↔ Observes p w ∧ ofWindow w ≤ s :=
+theorem observes_restrict_iff : Observes (restrict s.cells p) w ↔ Observes p w ∧ ofWindow w ≤ s :=
   observes_restrict_iff'
 
 /-! ## Frame laws -/
 
 /-- A contiguous read depends only on the cells of its declared range. -/
-theorem pointWindow_congr {start length : Nat} (h : AgreeOn (ofInterval ⟨start, start + length⟩) p q) :
+theorem pointWindow_congr {start length : Nat} (h : AgreeOn (ofInterval ⟨start, start + length⟩).cells p q) :
     pointWindow p start length = pointWindow q start length :=
   pointWindow_congr' h
 
