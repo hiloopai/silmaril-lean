@@ -136,6 +136,7 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
 	'tools/sqlite-call-graph/**' \
+	'tools/blake3-layout/**' 'tests/tools/blake3-layout/**' 'benchmarks/blake3-layout/**' \
 	policy.toml regions.toml
 
 # Inputs of standalone check recipes that no Lake target reads. A change to them selects
