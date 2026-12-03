@@ -205,7 +205,7 @@ tab("overview", "Overview", null, v => {
     el("tbody", {}, CENSUS.datasets.map(d => el("tr", {}, el("td", {}, d.title), el("td", {}, badge(d.status)), el("td", { class: "num" }, fmt(d.rows.length)),
       el("td", {}, d.provenance ? (d.provenance.pr ? "#" + d.provenance.pr : d.provenance.commit ? "main" : Object.values(d.provenance).map(p => "#" + p.pr).join(", ")) : "—")))),
     el("tr", {}, el("td", {}, "Lean load/build/slice telemetry (optional)"), el("td", {}, TELEMETRY ? badge(TELEMETRY.status) : badge("pending")),
-      el("td", { class: "num" }, TELEMETRY ? fmt(TELEMETRY.rows.length) : "0"), el("td", {}, TELEMETRY && TELEMETRY.provenance.pr ? "#" + TELEMETRY.provenance.pr : "—"))));
+      el("td", { class: "num" }, TELEMETRY ? fmt(TELEMETRY.rows.length) : "0"), el("td", {}, TELEMETRY && TELEMETRY.runs ? TELEMETRY.runs.map(r => "#" + r.provenance.pr).join(", ") : "—"))));
   v.append(el("h2", {}, "Status legend"), el("div", { class: "prov" }, Object.entries(CENSUS.status_legend).map(([k, t]) => el("div", {}, badge(k), " ", t))));
   v.append(el("h2", {}, `Build-time cross-checks (${CENSUS.checks.length}, all matched)`));
   const box = el("div");
@@ -231,10 +231,19 @@ for (const ds of CENSUS.datasets) {
 }
 tab("telemetry", "Lean telemetry (optional)", TELEMETRY ? TELEMETRY.status : "pending", v => {
   if (!TELEMETRY) { v.append(el("div", { class: "pendingbox" }, "No telemetry document embedded.")); return; }
-  const ds = { id: "telemetry", title: "Lean load/build/slice telemetry", columns: [], rows: TELEMETRY.rows, provenance: TELEMETRY.provenance, scope: TELEMETRY.scope, units: TELEMETRY.units };
-  v.append(el("h2", {}, ds.title, badge(TELEMETRY.status)), provBox(ds),
-    el("div", { class: "prov" }, Object.entries(TELEMETRY.run).map(([k, val]) => el("div", {}, k + ": ", el("code", {}, String(val))))));
-  const box = el("div"); v.append(box); explorer(box, ds, { hist: "wall_s", log2: false, sort: "kind" });
+  const ds = { id: "telemetry", title: "Lean load/build/slice telemetry", columns: TELEMETRY.columns || [], rows: TELEMETRY.rows, provenance: null, scope: TELEMETRY.scope, units: TELEMETRY.units };
+  v.append(el("h2", {}, ds.title, badge(TELEMETRY.status)), provBox(ds));
+  for (const run of TELEMETRY.runs || []) {
+    const kv = (k, val) => el("div", {}, k + ": ", typeof val === "object" ? el("code", {}, JSON.stringify(val)) : el("code", {}, String(val)));
+    v.append(el("h2", {}, "Run ", el("code", {}, run.id), badge(run.status), " — input: ", run.input.label),
+      provBox({ provenance: run.provenance, scope: run.input.kind + (run.input.path ? " · " + run.input.path : "") + " · SHA-256 " + run.input.sha256, units: {} }),
+      el("div", { class: "prov", "data-run": run.id },
+        kv("geometry", run.geometry), run.topology ? kv("generated topology and artifacts", run.topology) : null,
+        ["toolchain", "lean_commit", "generator_commit"].filter(k => run[k]).map(k => kv(k, run[k])),
+        (run.notes || []).map(n => el("div", {}, "• " + n))));
+  }
+  v.append(el("h2", {}, "Measured phases (filter by run, input, process or cache)"));
+  const box = el("div"); v.append(box); explorer(box, ds, { hist: "wall_s", log2: false, sort: "run" });
 });
 
 const nav = document.getElementById("tabs"), view = document.getElementById("view");

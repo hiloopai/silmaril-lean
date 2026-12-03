@@ -71,6 +71,19 @@ if (fnRows === 1896) {
 await page.click('nav button[data-tab="lean_store"]');
 assert((await countText()).startsWith("51 of 51 rows · Σ source_bytes = 2,753,106"), "lean_store: 51 modules, 2,753,106 B");
 
+const tele = await page.evaluate(() => TELEMETRY);
+if (tele && tele.runs) {
+  await page.click('nav button[data-tab="telemetry"]');
+  for (const run of tele.runs) assert(await page.$(`[data-run="${run.id}"]`), `telemetry: run ${run.id} card (${run.input.label})`);
+  const n = tele.rows.length, amal = tele.rows.filter(r => r.run === "amalgamation-store").length;
+  assert((await countText()).startsWith(`${n} of ${n} rows`), `telemetry: ${n} rows`);
+  await page.selectOption('select[data-col="run"]', "amalgamation-store");
+  assert((await countText()).startsWith(`${amal} of ${n} rows`), `telemetry: amalgamation run filter -> ${amal} rows`);
+  await page.selectOption('select[data-col="run"]', "");
+  await page.selectOption('select[data-col="process"]', "fresh process");
+  assert(/^\d+ of /.test(await countText()), `telemetry: fresh-process filter -> ${await countText()}`);
+}
+
 await page.click('nav button[data-tab="overview"]');
 if (shot) await page.screenshot({ path: shot, fullPage: false });
 assert(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));

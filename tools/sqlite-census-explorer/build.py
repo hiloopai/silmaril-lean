@@ -12,7 +12,7 @@ timestamps, sorted keys, sorted rows.
         --sqlite-src-zip /path/to/sqlite-src-3540100.zip \
         --blocks build/sqlite-census-explorer/blocks.v1.json --out build/sqlite-census-explorer
 
-Writes `census.v2.json`, `telemetry.v1.json` (optional Lean telemetry, separate so it can be
+Writes `census.v2.json`, `telemetry.v2.json` (optional Lean telemetry, separate so it can be
 refreshed without touching the census) and `index.html` (both JSON documents embedded).
 Without `--blocks` the ELF tab is #7434's < 4096 subset and basic blocks stay pending.
 """
@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 
 SCHEMA = "silmaril.sqlite-census-explorer.v2"
-TELEMETRY_SCHEMA = "silmaril.sqlite-census-explorer.lean-telemetry.v1"
+TELEMETRY_SCHEMA = "silmaril.sqlite-census-explorer.lean-telemetry.v2"
 BLOCKS_SCHEMA = "silmaril.sqlite-census-explorer.elf-blocks.v1"
 
 # Public upstream archive and its identity (stated in #7433; re-verified by this script).
@@ -44,9 +44,9 @@ SOURCE_ID = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4
 CHECKIN = "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"
 
 # Pinned repository commits (heads of the measurement pull requests when this was built).
-MAIN = {"pr": None, "branch": "main", "commit": "32f14702a10cd4995d6cb716f5395f1a04cebfa4"}
-# #7433 merged as 32f14702 on main.
-PR_CENSUS = {"pr": 7433, "branch": "main", "commit": MAIN["commit"], "merged": True}
+MAIN = {"pr": None, "branch": "main", "commit": "4dd17ce4370ea3737ba21de0f5e4f588ff0cc751"}
+# #7433 merged as 32f14702; #7441 (its excluding-test-db correction) merged as 4dd17ce4.
+PR_CENSUS = {"pr": 7433, "branch": "main", "commit": MAIN["commit"], "merged": True, "corrected_by": 7441}
 PR_FUNCTIONS = {"pr": 7434, "branch": "codex/hdd-sqlite-function-eligibility",
                 "commit": "1a7b78b7066cc92e4c0944cdc559e87286c0a616"}
 PR_STORE = {"pr": 7424, "branch": "codex/hdd-sqlite-integration",
@@ -145,6 +145,12 @@ def source_files(zip_path: Path, checks: list[dict]) -> dict:
     for label, want in stated.items():
         got = [r["bytes"] for r in rows if r["bucket"] == label]
         check(f"bucket {label} (files, bytes)", [len(got), sum(got)], list(want), checks)
+    excl = {"< 512 B": (37, 11_019), "512 B – < 4 KiB": (1021, 2_249_605),
+            "4 KiB – < 32 KiB": (1018, 11_340_903), "32 KiB – < 128 KiB": (151, 9_135_653),
+            "128 KiB – < 1 MiB": (45, 13_822_624), ">= 1 MiB": (5, 10_770_286)}
+    for label, want in excl.items():
+        got = [r["bytes"] for r in rows if r["bucket"] == label and not r["test_db"]]
+        check(f"bucket {label} excluding test/*.db (files, bytes; #7441)", [len(got), sum(got)], list(want), checks)
     # Directory and C/header census added to #7433 before it merged.
     dirs = {"test": (1303, 87_948_787), "ext": (654, 13_187_650), "src": (154, 8_641_510),
             "autosetup": (22, 1_140_484), "tool": (95, 1_028_041), "art": (6, 471_575),
@@ -166,15 +172,11 @@ def source_files(zip_path: Path, checks: list[dict]) -> dict:
         "provenance": {**PR_CENSUS, "path": "docs/projects/hdd-sqlite-source-sizes.md",
                        "method": "Rows re-derived from the public source archive's Fossil "
                                  "manifest F records, each file's SHA3-256/SHA1 checked; totals "
-                                 "must equal those #7433 states (merged on main as 32f14702)."},
+                                 "must equal those #7433 states, as corrected by #7441 (main 4dd17ce4)."},
         "scope": "Fossil-tracked files of the full source tree (not the vendored amalgamation). "
                  "manifest, manifest.tags and manifest.uuid are export metadata, not F records. "
-                 "test_db marks the 10 test/*.db files (65,627,648 B) #7433 calls fuzz databases "
-                 "(8 are fuzzdata1-8.db; the others are dbfuzz2-seed1.db and sessionfuzz-data1.db, "
-                 "not fuzzdata9/10 as its directory note says); "
-                 "its excluding-them bucket table lists 13,852,544 B (128 KiB – < 1 MiB) and "
-                 "10,768,566 B (>= 1 MiB), where these rows give 13,822,624 B and 10,770,286 B "
-                 "(same total, 47,330,090 B).",
+                 "test_db marks the 10 test/*.db files (65,627,648 B): fuzzdata1-8.db, dbfuzz2-seed1.db "
+                 "and sessionfuzz-data1.db.",
         "units": {"bytes": "raw file bytes"},
         "summary": {"files": len(rows), "bytes": total,
                     "lt_512": {"files": len(lt512), "bytes": sum(r["bytes"] for r in lt512)},
@@ -243,7 +245,7 @@ def elf_functions(checks: list[dict]) -> dict:
 
 
 PR_BLOCKS = {"pr": 7438, "branch": "codex/hdd-sqlite-block-stats",
-             "commit": "e4a9c67cf3798d45965cae889fb3ae76026593b2"}
+             "commit": "8fa6369acb509d688147a97c1dd79db89ad795de"}
 
 
 def elf_all_sizes(blocks: dict, subset: dict, checks: list[dict]) -> tuple[dict, dict]:
@@ -268,15 +270,14 @@ def elf_all_sizes(blocks: dict, subset: dict, checks: list[dict]) -> tuple[dict,
     check("max width", max(r["width"] for r in rows), 42_827, checks)
     sm = blocks["summary"]
     check("union bytes (not the row sum)", sm["union_bytes"], 852_589, checks)
-    check("declared bytes, all rows", sum(r["width"] for r in rows), 914_851, checks)
+    check("row-sum bytes, all rows", sum(r["width"] for r in rows), 914_851, checks)
     scope = (f"Pinned libsqlite3.so ({ELF_BYTES:,} B, SHA-256 {ELF_SHA256}). Every defined, "
              "positive-size STT_FUNC row of .dynsym and .symtab wholly inside one executable "
              "section and one file-backed executable PT_LOAD with agreeing offsets: 1,896 of 2,028 "
              "function entries (126 undefined, 6 zero-size excluded). Rows < 4096 equal #7434's "
              "1,873 rows. 23 rows are > 4096 (22 distinct ranges, max 42,827 B); none is exactly "
-             "4096. Rows declare 914,851 B in total; aliases collapse them to 1,617 distinct ranges "
-             "whose union is 852,589 B (#7438's document calls 852,589 the set's declared bytes; "
-             "it is the union).")
+             "4096. Row sum 914,851 B (aliases counted per row); 1,617 distinct (offset, length) "
+             "ranges total 852,589 B, and their union is also 852,589 B (1,492 intervals).")
     provenance = {**PR_BLOCKS, "path": "scripts/hdd-bench/sqlite-block-stats/measure.py",
                   "method": "measure.py from the pinned commit, rerun by tools/sqlite-census-explorer/"
                             "blocks.py over a fresh tools/hdd-sqlite/build.sh ELF ("
@@ -291,7 +292,7 @@ def elf_all_sizes(blocks: dict, subset: dict, checks: list[dict]) -> tuple[dict,
                   "sector_4k": "file_offset // 4096", "leaf_32k": "file_offset // 32768"},
         "summary": {k: sm[k] for k in ("positive_defined_mapped_rows", "rows_lt_4096", "rows_eq_4096",
                                        "rows_gt_4096", "distinct_ranges_gt_4096", "max_function_width",
-                                       "declared_bytes_all_rows", "declared_bytes_gt_4096",
+                                       "row_sum_bytes_all_rows", "row_sum_bytes_gt_4096", "distinct_range_bytes",
                                        "distinct_ranges", "union_intervals", "union_bytes")},
         "exclusions": blocks["exclusions"],
         "columns": ["name", "table", "symbol_index", "section", "size_bucket", "file_offset", "width",
@@ -401,30 +402,146 @@ def pending(id_: str, title: str, needs: str) -> dict:
             "scope": needs, "units": {}, "columns": [], "rows": []}
 
 
-def telemetry() -> dict:
+PR_AMALGAMATION = {"pr": 7442, "branch": "codex/sqlite-amalgamation-hdd-bench",
+                   "commit": "273a551d632dc394bd6cd090158594908e056943"}
+AMALGAMATION_BYTES = 9_582_521
+AMALGAMATION_SHA256 = "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52"
+TELEMETRY_COLUMNS = ["run", "input", "phase", "config", "process", "cache", "workers", "lean_threads",
+                     "sample", "wall_s", "cpu_user_s", "cpu_sys_s", "peak_rss_kib", "peak_rss_mib",
+                     "modules", "leaves", "source_bytes", "olean_bytes", "generated_bytes", "note"]
+ELF_INPUT = f"HDD pilot ELF libsqlite3.so ({ELF_BYTES:,} B)"
+AMALGAMATION_INPUT = f"vendored amalgamation sqlite3.c ({AMALGAMATION_BYTES:,} B)"
+
+
+def telemetry_row(**values: object) -> dict:
+    return {column: values.get(column) for column in TELEMETRY_COLUMNS}
+
+
+def elf_store_run() -> tuple[dict, list[dict]]:
+    """#7428: Lean HDD stores of the pinned ELF at four leaf sizes."""
     path = "scripts/hdd-bench/sqlite-one-leaf/timings.jsonl"
     lines = git_show(PR_BENCH["commit"], path).decode().splitlines()
     header = json.loads(lines[0])
-    keep_header = {k: header[k] for k in ("toolchain", "lean_commit", "generator_commit",
-                                          "integration_commit", "elf_sha256", "elf_bytes",
-                                          "lean_j_flag_note", "rss_note", "shared_deps_note")}
-    allowed = re.compile(r"^(kind|config|page_size|leaf_bytes|fanout|layout|modules|leaves|branches|"
-                         r"root_height|leaf_height|nonzero_pages|source_bytes_total|olean_bytes_total|"
-                         r"padding_pages|zero_tail_bytes|sample|phase|pool|lean_j|branch_level|module|"
-                         r"cache|tactic|exit|wall_s.*|serial_total_s|parallel_.*|per_leaf_.*|"
-                         r".*rss.*|note)$")
+    if header["elf_sha256"] != ELF_SHA256 or header["elf_bytes"] != ELF_BYTES:
+        fail("#7428 timings are not for the pinned ELF")
     rows = []
     for line in lines[1:]:
-        record = json.loads(line)
-        rows.append({k: v for k, v in record.items() if allowed.match(k)})
+        r = json.loads(line)
+        kind = r["kind"]
+        fresh = kind.startswith("import_") or kind.endswith("_proof")
+        rows.append(telemetry_row(
+            run="elf-store", input=ELF_INPUT, phase=kind, config=r.get("config"),
+            process="fresh process" if fresh else "build process" if "build" in kind else "generator process",
+            cache="warm (OS cache)" if r.get("cache") == "os_warm" or fresh else "not controlled",
+            workers=r.get("pool") if isinstance(r.get("pool"), int) else r.get("parallel_pool") or 1,
+            lean_threads=r.get("lean_j"), sample=r.get("sample"),
+            wall_s=r.get("wall_s", r.get("wall_s_mean")),
+            peak_rss_mib=r.get("per_proc_peak_rss_mib", r.get("peak_rss_outer_mib")),
+            modules=r.get("modules"), leaves=r.get("leaves"), source_bytes=r.get("source_bytes_total"),
+            olean_bytes=r.get("olean_bytes_total"),
+            note=r.get("note") or (f"branch level {r['branch_level']}, wall is the per-module mean"
+                                   if kind == "branch_build" else None)))
+    run = {
+        "id": "elf-store", "status": "measured-open-pr", "provenance": {**PR_BENCH, "path": path},
+        "input": {"kind": "ELF", "label": ELF_INPUT, "bytes": ELF_BYTES, "sha256": ELF_SHA256},
+        "geometry": {"page_size": 4096, "leaf_bytes": [32768, 131072, 262144, 2097152],
+                     "fanout": 4, "layout": "hierarchical"},
+        "toolchain": header["toolchain"], "lean_commit": header["lean_commit"],
+        "generator_commit": header["generator_commit"],
+        "notes": [header["lean_j_flag_note"], header["rss_note"], header["shared_deps_note"],
+                  "Imports and proofs are fresh processes over pre-built .olean files with a warm OS "
+                  "cache; build-phase cache state was not controlled."],
+    }
+    return run, rows
+
+
+def amalgamation_run(checks: list[dict]) -> tuple[dict, list[dict]]:
+    """#7442: a Lean HDD store of the exact vendored amalgamation bytes (not the ELF)."""
+    path = "docs/projects/hdd-sqlite-amalgamation.md"
+    doc = git_show(PR_AMALGAMATION["commit"], path).decode()
+    src = git_show(MAIN["commit"], "corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c")
+    check("#7442 input bytes (vendored sqlite3.c)", len(src), AMALGAMATION_BYTES, checks)
+    check("#7442 input SHA-256", hashlib.sha256(src).hexdigest(), AMALGAMATION_SHA256, checks)
+    if f"{AMALGAMATION_BYTES:,} bytes" not in doc or AMALGAMATION_SHA256 not in doc:
+        fail("#7442 document does not name the vendored amalgamation")
+    num = lambda text: float(text.replace(",", "").split()[0])
+    phases = {}
+    for m in re.finditer(r"^\| (Generate|Exact verify|Clean generated compile|Fresh root import|"
+                         r"Fresh one-leaf import) \| ([\d.]+) s \| ([\d.]+) s \| ([\d.]+) s \| "
+                         r"([\d,]+) KiB \|$", doc, re.M):
+        phases[m[1]] = (num(m[2]), num(m[3]), num(m[4]), int(num(m[5])))
+    want = {"Generate": (34.1646, 33.48, 0.18, 38_880), "Exact verify": (34.7129, 33.96, 0.24, 38_880),
+            "Clean generated compile": (76.9454, 246.43, 40.99, 687_224),
+            "Fresh root import": (0.2686, 0.16, 0.07, 662_656),
+            "Fresh one-leaf import": (0.2176, 0.14, 0.05, 662_656)}
+    check("#7442 phase table (wall, user, sys, RSS KiB)", phases, want, checks)
+    samples = [float(x) for x in re.findall(r"([\d.]+) ms", doc.split("Three wall samples were", 1)[1].split(".\n", 1)[0])]
+    check("#7442 warm cat samples (ms)", samples, [3.245, 3.002, 2.725], checks)
+    topology = {"leaves": 293, "branches_by_level": [74, 19, 5, 2], "roots": 1, "lean_sources": 394,
+                "lean_source_bytes": 21_862_324, "generated_bytes": 23_487_118, "olean_bytes": 20_915_424}
+    for text in ("293 leaf modules", "74, 19, 5, and 2", "394 Lean source files totaling 21,862,324 bytes",
+                 "All generated files total 23,487,118 bytes", "20,915,424 bytes of `.olean` files",
+                 "four-worker pool, and one Lean thread per worker", "4 KiB pages, 32 KiB leaves",
+                 "fanout 4", "All 394 modules passed"):
+        if text not in doc:
+            fail(f"#7442 document no longer states {text!r}")
+    check("#7442 module count = leaves + branches + root", 293 + 74 + 19 + 5 + 2 + 1, 394, checks)
+    base = dict(run="amalgamation-store", input=AMALGAMATION_INPUT, config="32kib")
+    rows = [telemetry_row(**base, phase="os_read_cat", process="fresh child process",
+                          cache="warm (default FS cache)", workers=1, sample=k + 1, wall_s=ms / 1000,
+                          note="cat sqlite3.c > /dev/null; child CPU 0.00 s user, 0.00-0.01 s sys")
+            for k, ms in enumerate(samples)]
+    meta = {"Generate": ("generate", "generator process", 1, None, dict(modules=394, leaves=293,
+                         source_bytes=21_862_324, generated_bytes=23_487_118)),
+            "Exact verify": ("exact_verify", "generator process", 1, None,
+                             dict(note="regenerated bytes compared exactly")),
+            "Clean generated compile": ("clean_compile", "worker pool (4 Lean processes)", 4, 1,
+                                        dict(modules=394, olean_bytes=20_915_424,
+                                             note="CPU is child rusage summed over workers; RSS is the largest worker VmHWM")),
+            "Fresh root import": ("import_root", "fresh process", 1, None,
+                                  dict(note="checks Generated.LeanHdd.Sqlite35401.file")),
+            "Fresh one-leaf import": ("import_leaf", "fresh process", 1, None,
+                                      dict(note="checks Leaf_00000000.tree"))}
+    for name, (wall, user, sys_, rss) in phases.items():
+        phase, process, workers, threads, extra = meta[name]
+        rows.append(telemetry_row(**base, phase=phase, process=process, cache="warm (default FS cache)",
+                                  workers=workers, lean_threads=threads, sample=1, wall_s=wall,
+                                  cpu_user_s=user, cpu_sys_s=sys_, peak_rss_kib=rss, **extra))
+    run = {
+        "id": "amalgamation-store", "status": "measured-open-pr",
+        "provenance": {**PR_AMALGAMATION, "path": path,
+                       "driver": "scripts/hdd-bench/sqlite-amalgamation/bench.py"},
+        "input": {"kind": "C source (vendored amalgamation, exact bytes; not the ELF)",
+                  "label": AMALGAMATION_INPUT, "path": "corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c",
+                  "bytes": AMALGAMATION_BYTES, "sha256": AMALGAMATION_SHA256},
+        "geometry": {"page_size": 4096, "leaf_bytes": 32768, "fanout": 4, "layout": "hierarchical"},
+        "topology": topology,
+        "notes": ["Warm default filesystem cache throughout; no cold-cache or direct-I/O measurement.",
+                  "Imports are fresh Lean processes over already built .olean files.",
+                  "Shared dependency Silmaril.Machine.HDD.Thms was prebuilt outside the timings.",
+                  "Generation, compile and import timings only; they are not proof throughput and "
+                  "are not extrapolated to it."],
+    }
+    return run, rows
+
+
+def telemetry(checks: list[dict]) -> dict:
+    runs, rows = [], []
+    for run, run_rows in (elf_store_run(), amalgamation_run(checks)):
+        runs.append(run)
+        rows.extend(run_rows)
     return {
-        "schema": TELEMETRY_SCHEMA, "census_schema": SCHEMA,
-        "status": "measured-open-pr",
-        "provenance": {**PR_BENCH, "path": path},
-        "scope": "Lean generate/build/import/proof timings for the pinned ELF's HDD stores. "
-                 "OS-cache-warm imports; RSS is per-process peak. Optional: the census does not depend on it.",
-        "units": {"wall_s": "seconds", "*_rss_*": "MiB", "*_bytes*": "bytes"},
-        "run": keep_header,
+        "schema": TELEMETRY_SCHEMA, "census_schema": SCHEMA, "status": "measured-open-pr",
+        "scope": "Optional Lean HDD generate/verify/build/import timings, by run. Each run names its "
+                 "input: the pinned ELF (#7428) or the exact vendored amalgamation source (#7442). "
+                 "Not proof throughput; nothing is extrapolated. The census does not depend on this document.",
+        "units": {"wall_s": "seconds", "cpu_user_s": "seconds", "cpu_sys_s": "seconds",
+                  "peak_rss_kib": "KiB (#7442)", "peak_rss_mib": "MiB (#7428)",
+                  "source_bytes": "generated .lean bytes", "olean_bytes": ".olean bytes",
+                  "generated_bytes": "all generated files"},
+        "columns": TELEMETRY_COLUMNS,
+        "checks": checks,
+        "runs": runs,
         "rows": rows,
     }
 
@@ -487,18 +604,18 @@ def main() -> None:
         "checks": checks,
         "datasets": datasets,
     }
-    tele = json.loads(args.telemetry.read_text()) if args.telemetry else telemetry()
+    tele = json.loads(args.telemetry.read_text()) if args.telemetry else telemetry([])
     if tele.get("schema") != TELEMETRY_SCHEMA:
         fail(f"telemetry schema must be {TELEMETRY_SCHEMA}")
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "census.v2.json").write_text(dump(census))
-    (args.out / "telemetry.v1.json").write_text(dump(tele))
+    (args.out / "telemetry.v2.json").write_text(dump(tele))
     template = (HERE / "viewer.html").read_text()
     html = template.replace("/*CENSUS_JSON*/null", embed(census)).replace("/*TELEMETRY_JSON*/null", embed(tele))
     (args.out / "index.html").write_text(html)
     print(f"{len(checks)} checks matched; wrote {args.out}/index.html "
-          f"({len(html):,} B), census.v2.json, telemetry.v1.json")
+          f"({len(html):,} B), census.v2.json, telemetry.v2.json")
 
 
 if __name__ == "__main__":

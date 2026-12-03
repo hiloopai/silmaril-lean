@@ -7,7 +7,7 @@ sortable tables with drill-down histograms, provenance, units and scope for each
 |---|---|---|---|
 | `blocks.v1.json` | `silmaril.sqlite-census-explorer.elf-blocks.v1` | `blocks.py` | #7438's all-size ELF function rows and static blocks: names, offsets, widths, counts |
 | `census.v2.json` | `silmaril.sqlite-census-explorer.v2` | `build.py` | identity, cross-checks, datasets |
-| `telemetry.v1.json` | `silmaril.sqlite-census-explorer.lean-telemetry.v1` | `build.py` | optional Lean build/import/proof timings |
+| `telemetry.v2.json` | `silmaril.sqlite-census-explorer.lean-telemetry.v2` | `build.py` | optional Lean generate/verify/build/import timings, one entry per run with its input, geometry and cache/process labels |
 | `index.html` | — | `build.py` | `viewer.html` with census and telemetry embedded; no network requests |
 
 All output is deterministic (sorted keys and rows, no timestamps). Telemetry is a separate
@@ -17,17 +17,19 @@ document so it can be refreshed (`build.py --telemetry new.json`) without changi
 
 | Dataset | Status | Source |
 |---|---|---|
-| `source_files` | merged | #7433 (main `32f14702`); rows re-derived from the public `sqlite-src-3540100.zip` Fossil F records |
-| `elf_functions` | open PR | #7438 `measure.py` at `e4a9c67c`, rerun by `blocks.py`: 1,896 rows of every size. Its < 4096 rows must equal #7434's `eligible-ranges.json` |
+| `source_files` | merged | #7433, corrected by #7441 (main `4dd17ce4`); rows re-derived from the public `sqlite-src-3540100.zip` Fossil F records |
+| `elf_functions` | open PR | #7438 `measure.py` at `8fa6369a`, rerun by `blocks.py`: 1,896 rows of every size. Its < 4096 rows must equal #7434's `eligible-ranges.json` |
 | `basic_blocks` | open PR | #7438, same run: 52,473 static heuristic blocks (offset, length, instruction count) |
 | `preprocessing` | merged | `corpus/sqlite/semantic-inputs/3.54.1/default/x86_64/O2/build-queries/` on main |
 | `lean_store` | open PR | #7424 tree (source sizes), #7433 on main (per-module `.olean` sizes) |
 | `c_declarations`, `clang_ast` | pending | no durable verified artifact; no rows, no Clang data |
-| telemetry | open PR | #7428 `scripts/hdd-bench/sqlite-one-leaf/timings.jsonl` |
+| telemetry run `elf-store` | open PR | #7428 `scripts/hdd-bench/sqlite-one-leaf/timings.jsonl`: stores of the pinned ELF (1,208,128 B) at four leaf sizes |
+| telemetry run `amalgamation-store` | open PR | #7442 `docs/projects/hdd-sqlite-amalgamation.md`: a store of the exact vendored `sqlite3.c` (9,582,521 B), not the ELF; warm default cache, fresh-process imports |
 
 Each source is pinned by commit. The build fails if a recomputed total differs from what
-the measurement states; the page lists every check. In #7438's terms, 852,589 B is the
-union of the 1,617 distinct ranges; the 1,896 rows declare 914,851 B.
+the measurement states; the page lists every check. In #7438's terms the 1,896 rows sum to
+914,851 B, and the 1,617 distinct ranges and their union are both 852,589 B. Telemetry
+records measured timings only; it is not proof throughput and nothing is extrapolated.
 
 The explorer carries names, paths, counts, offsets, sizes and provenance only. `blocks.py`
 decodes the ELF in memory; no ELF bytes, instruction text, assembly, logs or host details

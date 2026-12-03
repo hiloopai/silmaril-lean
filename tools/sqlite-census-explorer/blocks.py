@@ -26,7 +26,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 SCHEMA = "silmaril.sqlite-census-explorer.elf-blocks.v1"
 PR_BLOCKS = {"pr": 7438, "branch": "codex/hdd-sqlite-block-stats",
-             "commit": "e4a9c67cf3798d45965cae889fb3ae76026593b2"}
+             "commit": "8fa6369acb509d688147a97c1dd79db89ad795de"}
 MEASURE = "scripts/hdd-bench/sqlite-block-stats/measure.py"
 DOC = "docs/projects/hdd-sqlite-block-stats.md"
 ELF_SHA256 = "1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660"
@@ -79,20 +79,27 @@ def main() -> None:
     check("union bytes", c["union_byte_sum"], 852_589, checks)
     check("alias groups", c["alias_groups"], 279, checks)
     check("alias extra rows", c["alias_extra_symbols"], 279, checks)
-    check("rows < 4096 (#7434 subset)", b["lt_4096"]["symbols"], 1873, checks)
-    check("declared bytes < 4096 (#7434 subset)", b["lt_4096"]["declared_bytes"], 640_608, checks)
-    check("rows = 4096", b["eq_4096"]["symbols"], 0, checks)
-    check("rows > 4096", b["gt_4096"]["symbols"], 23, checks)
-    check("rows >= 4096", b["ge_4096"]["symbols"], 23, checks)
-    check("declared bytes > 4096", b["gt_4096"]["declared_bytes"], 274_243, checks)
-    check("max function width", b["gt_4096"]["size_bytes"]["max"], 42_827, checks)
+    check("rows < 4096 (#7434 subset)", b["lt_4096"]["symbol_rows"], 1873, checks)
+    check("row-sum bytes < 4096 (#7434 subset)", b["lt_4096"]["row_sum_bytes"], 640_608, checks)
+    check("rows = 4096", b["eq_4096"]["symbol_rows"], 0, checks)
+    check("rows > 4096", b["gt_4096"]["symbol_rows"], 23, checks)
+    check("rows >= 4096", b["ge_4096"]["symbol_rows"], 23, checks)
+    check("row-sum bytes > 4096", b["gt_4096"]["row_sum_bytes"], 274_243, checks)
+    check("max function width", b["gt_4096"]["row_size_bytes"]["max"], 42_827, checks)
     check("> 4096 width p50/p90/p99",
-          [b["gt_4096"]["size_bytes"][k] for k in ("p50", "p90", "p99")], [10_324, 21_538, 42_827], checks)
+          [b["gt_4096"]["row_size_bytes"][k] for k in ("p50", "p90", "p99")], [10_324, 21_538, 42_827], checks)
     big_spans = {(r["file_offset"], r["width"]) for r in rows if r["width"] > 4096}
     check("distinct ranges > 4096", len(big_spans), 22, checks)
     declared = sum(r["width"] for r in rows)
-    # #7438 calls 852,589 "declared bytes" of the full set; it is the union (and distinct-range) sum.
-    check("declared bytes, all rows (#7434 + > 4096 rows)", declared, 640_608 + 274_243, checks)
+    check("row-sum bytes, all rows", c["positive_mapped_row_byte_sum"], 914_851, checks)
+    check("row-sum bytes = #7434 subset + > 4096 rows", declared, 640_608 + 274_243, checks)
+    check("distinct-range bytes", c["distinct_range_byte_sum"], 852_589, checks)
+    check("distinct ranges >= 4096", audit["distinct_bucket_stats"]["ge_4096"]["distinct_ranges"], 22, checks)
+    check("distinct-range length p50/p90/p99/max",
+          list(audit["distinct_range_size_bytes"].values()), [176, 1_019, 4_934, 42_827], checks)
+    check("distinct-range buckets (< 512, 512-<4096, 4096-<32768, >= 32768)",
+          [[v["count"], v["bytes"]] for v in audit["distinct_range_buckets"].values()],
+          [[1297, 207_264], [298, 384_881], [21, 217_617], [1, 42_827]], checks)
 
     instructions, _ = measure.objdump_instructions(args.elf, args.objdump)
     blocks, diagnostics, transfers = measure.decode_stats(rows, instructions)
@@ -155,12 +162,12 @@ def main() -> None:
                     "accepted only inside the same extent; indirect transfers and jump tables unresolved"},
         "summary": {
             "function_entries": c["function_entries"], "positive_defined_mapped_rows": len(rows),
-            "declared_bytes_all_rows": declared, "distinct_ranges": c["distinct_ranges"],
+            "row_sum_bytes_all_rows": declared, "distinct_range_bytes": c["distinct_range_byte_sum"], "distinct_ranges": c["distinct_ranges"],
             "union_intervals": c["union_intervals"], "union_bytes": c["union_byte_sum"],
-            "rows_lt_4096": b["lt_4096"]["symbols"], "rows_gt_4096": b["gt_4096"]["symbols"],
-            "rows_eq_4096": b["eq_4096"]["symbols"], "distinct_ranges_gt_4096": len(big_spans),
-            "declared_bytes_gt_4096": b["gt_4096"]["declared_bytes"],
-            "max_function_width": b["gt_4096"]["size_bytes"]["max"],
+            "rows_lt_4096": b["lt_4096"]["symbol_rows"], "rows_gt_4096": b["gt_4096"]["symbol_rows"],
+            "rows_eq_4096": b["eq_4096"]["symbol_rows"], "distinct_ranges_gt_4096": len(big_spans),
+            "row_sum_bytes_gt_4096": b["gt_4096"]["row_sum_bytes"],
+            "max_function_width": b["gt_4096"]["row_size_bytes"]["max"],
             "blocks": len(blocks), "valid_instruction_starts": diagnostics["valid_instruction_starts"],
             "unresolved_indirect_transfers": transfers["indirect"],
             "unresolved_direct_targets": transfers["unresolved_direct_targets"],
