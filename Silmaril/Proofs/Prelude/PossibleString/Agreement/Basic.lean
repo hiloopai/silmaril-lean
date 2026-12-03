@@ -342,11 +342,8 @@ theorem optionPoint_some_mem_iff {point : Point α} {i : Nat} {x : α} :
   classical
   by_cases h : (point i).Nonempty
   · simp [optionPoint, h]
-  · constructor
-    · intro hx
-      simp [optionPoint, h] at hx
-    · intro hx
-      exact False.elim (h ⟨x, hx⟩)
+  · have hxne : x ∉ point i := fun hx => h ⟨x, hx⟩
+    simp [optionPoint, h, hxne]
 
 theorem optionPoint_none_mem_iff {point : Point α} {i : Nat} :
     none ∈ optionPoint point i ↔ ¬(point i).Nonempty := by
@@ -355,6 +352,29 @@ theorem optionPoint_none_mem_iff {point : Point α} {i : Nat} :
   · simp [optionPoint, h]
   · simp [optionPoint, h]
 
+theorem sameDeclaredFootprint_not_sameActualSupport :
+    ∃ (region : Set Nat) (left right : Point Bool),
+      SameDeclaredFootprint region region ∧ ¬SameActualSupportOn region left right := by
+  let region : Set Nat := {0}
+  let left : Point Bool := empty
+  let right : Point Bool := singleton 0 true
+  refine ⟨region, left, right, rfl, ?_⟩
+  intro h
+  have h0 := Set.ext_iff.mp h 0
+  simp [region, left, right, ActualSupportOn, support, singleton] at h0
+
+theorem sameActualSupport_not_agree :
+    ∃ (region : Set Nat) (left right : Point Bool),
+      SameActualSupportOn region left right ∧ ¬AgreeOn region left right := by
+  let region : Set Nat := {0}
+  let left : Point Bool := singleton 0 true
+  let right : Point Bool := singleton 0 false
+  refine ⟨region, left, right, ?_, ?_⟩
+  · ext i
+    simp [region, left, right, ActualSupportOn, support, singleton]
+  · intro h
+    have h0 := h 0 (Set.mem_singleton 0)
+    simp [left, right, singleton] at h0
 theorem product_eq_without_agreement :
     ∃ (p r : Point Bool) (q : Point Unit),
       product p q = product r q ∧ ¬ AgreeOn ({0} : Set Nat) p r := by

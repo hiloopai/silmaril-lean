@@ -22,7 +22,11 @@ under the stated support-inclusion and determinism hypotheses. The
 `optionPoint` lemmas provide the common `some` and `none` membership interface
 for byte and Option exercises. Overlap compatibility remains a relation on
 the common support and does not become full equality for nondeterministic
-points.
+points. The checked witnesses `sameDeclaredFootprint_not_sameActualSupport`
+and `sameActualSupport_not_agree` keep declared bounds, actual support and
+value equality distinct. `optionPoint` is the explicit-hole-tag embedding from
+`Point` to `Point (Option α)`. It remains separate from a future shared reader
+to-Point embedding.
 
 This slice depends on provisional core commit `e7323b0f8ad4451de7cdb1d9d12e94c79e99adb3`
 from [PR #7475](https://github.com/hiloopai/silmaril-lean/pull/7475). The final

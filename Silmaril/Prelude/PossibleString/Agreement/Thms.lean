@@ -168,6 +168,16 @@ theorem optionPoint_some_mem_iff {point : Point α} {i : Nat} {x : α} :
 theorem optionPoint_none_mem_iff {point : Point α} {i : Nat} :
     none ∈ optionPoint point i ↔ ¬(point i).Nonempty := Proofs.optionPoint_none_mem_iff
 
+theorem sameDeclaredFootprint_not_sameActualSupport :
+    ∃ (region : Set Nat) (left right : Point Bool),
+      SameDeclaredFootprint region region ∧ ¬SameActualSupportOn region left right :=
+  Proofs.sameDeclaredFootprint_not_sameActualSupport
+
+theorem sameActualSupport_not_agree :
+    ∃ (region : Set Nat) (left right : Point Bool),
+      SameActualSupportOn region left right ∧ ¬AgreeOn region left right :=
+  Proofs.sameActualSupport_not_agree
+
 theorem byteAgreeOn_iff_mutual_subOn {region : Set Nat} {left right : BytePoint} :
     ByteAgreeOn region left right ↔ ByteSubOn region left right ∧ ByteSubOn region right left :=
   agreeOn_iff_mutual_subOn
