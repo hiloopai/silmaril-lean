@@ -4,6 +4,7 @@ public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Defs
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Thms
 import Silmaril.Formats.Arrow.BodyCompression.Thms
 import Silmaril.Formats.Arrow.Writer.Thms
+import Silmaril.Formats.Compression.Lz4Raw.Run.Thms
 import Silmaril.Prelude.Bytes.Thms
 import Silmaril.Prelude.Bytes.Digits.Thms
 
@@ -18,13 +19,8 @@ open Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer
 open Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Internal
 open Silmaril.Formats.Compression.Lz4Frame (Frame Header Block magic endMark)
 
-theorem runBlock_size (byte : UInt8) (count : Nat) : (runBlock byte count).length = runBlockSize count := by
-  by_cases short : count < 25
-  · have nibble : count - 10 < 15 := by omega
-    simp [runBlock, runBlockSize, Compression.Lz4Raw.encodeLiteral, short, nibble]
-  · have nibble : ¬ count - 10 < 15 := by omega
-    simp [runBlock, runBlockSize, Compression.Lz4Raw.encodeLiteral, Compression.Lz4Raw.encodeExtension, short, nibble]
-    omega
+theorem runBlock_size (byte : UInt8) (count : Nat) : (runBlock byte count).length = runBlockSize count :=
+  Compression.Lz4Raw.Run.encode_size byte count
 
 private theorem frame_size (bytes : List UInt8) (stored : Bool) :
     (frameBytes bytes stored).length = 15 + bytes.length := by
