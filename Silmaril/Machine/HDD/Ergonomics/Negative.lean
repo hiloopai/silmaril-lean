@@ -15,6 +15,7 @@ example {pageLog height : Nat} (left right : Tree pageLog height)
     (fits : off + count ≤ capacity pageLog height) :
     (Tree.branch left right).readRange off count = left.readRange off count := by
   fail_if_success hdd_route using definitelyMissing
+  fail_if_success hdd_route
   rw [leftRange left right nonempty fits]
 
 end Silmaril.Machine.HDD.Ergonomics
