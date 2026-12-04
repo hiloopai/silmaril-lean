@@ -58,12 +58,12 @@ example :
 /-- `normalize` of a two-byte leaf is a flat 2-child branch. -/
 example :
     NBytes.normalize (NTree.leaf (2, 0xBEEF)) =
-    NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2 := by decide +kernel
+    NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2 := rfl
 
 /-- `normalize` of a flat branch of single-byte leaves is a structurally identical tree. -/
 example :
     let t : NBytes := NTree.branch [NTree.leaf (1, 0xAA), NTree.leaf (1, 0xBB)] [1, 1] 2
-    NBytes.normalize t = t := by decide +kernel
+    NBytes.normalize t = t := rfl
 
 /-- `normalize` of a nested tree is the same flat branch as `normalize` of an equivalent flat tree. -/
 example :
@@ -74,7 +74,7 @@ example :
     let flat : NBytes := NTree.branch
       [NTree.leaf (1, 0x01), NTree.leaf (1, 0x02), NTree.leaf (2, 0x0304)]
       [1, 1, 2] 4
-    NBytes.normalize nested = NBytes.normalize flat := by decide +kernel
+    NBytes.normalize nested = NBytes.normalize flat := rfl
 
 -- ---------------------------------------------------------------------------
 -- 3. Idempotence
@@ -83,34 +83,33 @@ example :
 /-- Applying `normalize` twice to a two-byte leaf gives the same result as once. -/
 example :
     let t : NBytes := NTree.leaf (2, 0xBEEF)
-    NBytes.normalize (NBytes.normalize t) = NBytes.normalize t := by decide +kernel
+    NBytes.normalize (NBytes.normalize t) = NBytes.normalize t := rfl
 
 /-- Applying `normalize` twice to a nested tree gives the same result as once. -/
 example :
     let t : NBytes := NTree.branch
       [NTree.leaf (1, 0xAA), NTree.branch [NTree.leaf (1, 0xBB), NTree.leaf (1, 0xCC)] [1, 1] 2]
       [1, 2] 3
-    NBytes.normalize (NBytes.normalize t) = NBytes.normalize t := by decide +kernel
+    NBytes.normalize (NBytes.normalize t) = NBytes.normalize t := rfl
 
 -- ---------------------------------------------------------------------------
 -- 4. Empty / zero / unary boundary cases
 -- ---------------------------------------------------------------------------
 
 /-- `normalize` of the empty tree is the empty branch. -/
-example : NBytes.normalize NBytes.empty = NTree.branch [] [] 0 := by decide +kernel
+example : NBytes.normalize NBytes.empty = NTree.branch [] [] 0 := rfl
 
 /-- `normalize` of a zero-byte leaf is the empty branch. -/
-example : NBytes.normalize (NTree.leaf (0, 42)) = NTree.branch [] [] 0 := by decide +kernel
+example : NBytes.normalize (NTree.leaf (0, 42)) = NTree.branch [] [] 0 := rfl
 
 /-- `normalize` of a single-byte tree is a one-child flat branch. -/
 example :
-    NBytes.normalize (NTree.leaf (1, 0xAB)) = NTree.branch [NTree.leaf (1, 0xAB)] [1] 1 := by
-  decide +kernel
+    NBytes.normalize (NTree.leaf (1, 0xAB)) = NTree.branch [NTree.leaf (1, 0xAB)] [1] 1 := rfl
 
 /-- A unary branch containing a single-byte leaf normalizes correctly. -/
 example :
     let t : NBytes := NTree.branch [NTree.leaf (1, 0x42)] [1] 1
-    NBytes.normalize t = t := by decide +kernel
+    NBytes.normalize t = t := rfl
 
 -- ---------------------------------------------------------------------------
 -- 5. Chunk-boundary independence (packed-chunk identity ≠ byte identity)
@@ -131,7 +130,7 @@ example :
     let split2 : NBytes := NTree.branch
       [NTree.leaf (2, 0xCDEF), NTree.leaf (1, 0xAB)] [2, 1] 3
     NBytes.normalize packed = NBytes.normalize split1 ∧
-    NBytes.normalize packed = NBytes.normalize split2 := by decide +kernel
+    NBytes.normalize packed = NBytes.normalize split2 := ⟨rfl, rfl⟩
 
 -- ---------------------------------------------------------------------------
 -- 6. normalize_wf: the canonical tree is always well-formed

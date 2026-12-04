@@ -54,7 +54,7 @@ universe u
 variable {τ : Type u}
 
 /-- Two token trees denote the same token sequence. -/
-def Equiv (a b : NTokens τ) : Prop := a.toList = b.toList
+@[reducible] def Equiv (a b : NTokens τ) : Prop := a.toList = b.toList
 
 /-- The `Setoid (NTokens τ)` induced by denotational equality.
 

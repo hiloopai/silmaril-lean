@@ -78,8 +78,10 @@ example :
     NTokens.Q.mk (NTree.leaf (2, 0xBEEF)) ≠
     NTokens.Q.mk (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) := by
   intro h
-  have := Quotient.exact h
-  simp [NTokens.Equiv, NTokens.toList, NTree.toListChildren] at this
+  have heq : NTokens.Equiv (NTree.leaf (2, 0xBEEF))
+      (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) :=
+    Quotient.exact h
+  exact absurd heq (by decide +kernel)
 
 -- ---------------------------------------------------------------------------
 -- 4. Q.lift: use the quotient to define denotation functions

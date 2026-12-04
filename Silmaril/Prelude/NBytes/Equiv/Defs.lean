@@ -55,7 +55,7 @@ equivalence or normal-form results.
 namespace Silmaril.NBytes
 
 /-- Two byte trees denote the same byte sequence. -/
-def Equiv (a b : NBytes) : Prop := a.toList = b.toList
+@[reducible] def Equiv (a b : NBytes) : Prop := a.toList = b.toList
 
 /-- The `Setoid NBytes` induced by denotational equality.
 
