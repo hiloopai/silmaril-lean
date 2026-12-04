@@ -1150,3 +1150,8 @@ path = "tools/parquet-flat-scan/fixtures/flat-plain-v1.parquet"
 [[input_file]]
 name = "parquetFlatScanV2"
 path = "tools/parquet-flat-scan/fixtures/flat-plain-v2.parquet"
+
+[[lean_exe]]
+name = "silmaril-parse"
+root = "SilmarilParse"
+srcDir = "tools/silmaril-parse"

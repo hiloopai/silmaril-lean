@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Category.Parser.Defs
+public import Silmaril.Formats.Category.Parser.Partition.Defs
 public import Silmaril.Formats.Category.Thms
 public import Silmaril.Formats.ELF.Cst
 
@@ -45,6 +45,14 @@ def forget : ElfLike ⥤ ByteUnambiguousRelationCat where
   map_comp _ _ := rfl
 
 def toFunRel : ElfLike ⥤ FunRelParser := forget ⋙ FunRelParser.ofByteUnambiguous
+
+/-- Attach named, possibly overlapping regions to the same parser that carries the
+disjoint byte tree. The tree and the overlay share their AST and success relation. -/
+def ofPartition {Tag : Type} (p : PartitionedParser Tag) {H : Type} (header : p.parser.obj.ast → H)
+    (regions : p.parser.obj.ast → List (Located Nat))
+    (bounded : ∀ {bytes ast}, p.parser.obj.rel bytes ast → ∀ region ∈ regions ast,
+      region.span.start ≤ region.span.stop ∧ region.span.stop ≤ bytes.length) : ElfLike :=
+  ⟨p.parser, H, header, regions, bounded⟩
 
 def headerView (X : ElfLike) : ByteUnambiguousRelationCat := FunEncCat.view X.parser X.header
 

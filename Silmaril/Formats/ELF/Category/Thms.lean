@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.ELF.Category.Defs
 public import Silmaril.Formats.Category.Parser.Thms
+public import Silmaril.Formats.Category.Parser.Partition.Thms
 import Silmaril.Proofs.Formats.ELF.Category.Readers
 
 @[expose] public section
@@ -32,6 +33,17 @@ theorem sliceDecoder_parse {X : ElfLike} {bytes : Bytes} {ast : X.parser.obj.ast
   rw [(decoderOfFunctional_graph _ X.parser.property _ _).mpr h]; rfl
 
 end ElfLike
+
+/-- A checked tree can supply the AST-only serializer of a lossless ELF-like view. -/
+def LosslessElfLike.ofPartitionDecoder {Tag A H : Type}
+    (decode : Bytes → Option (PartitionedParser.Packed Tag × A)) (fallback : Tag)
+    (header : PartitionedParser.Packed Tag × A → H)
+    (regions : PartitionedParser.Packed Tag × A → List (Located Nat))
+    (bounded : ∀ {bytes ast}, (PartitionedParser.ofDecoder decode fallback).parser.obj.rel bytes ast →
+      ∀ region ∈ regions ast, region.span.start ≤ region.span.stop ∧ region.span.stop ≤ bytes.length) :
+    LosslessElfLike :=
+  ⟨ElfLike.ofPartition (PartitionedParser.ofDecoder decode fallback) header regions bounded,
+    fun ast => Bytes.ofList ast.1.tree.bytes, PartitionedParser.ofDecoder_lossless decode fallback⟩
 
 namespace ELF
 

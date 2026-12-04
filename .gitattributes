@@ -36,3 +36,6 @@ Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Extended.lean linguist-generate
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Default.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Extended.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/*/DiscoveryData.lean linguist-generated
+
+# The Email fixture is an RFC 5322 wire message with significant CRLF bytes.
+tools/binja-silmaril/fixtures/*.eml -text whitespace=cr-at-eol
