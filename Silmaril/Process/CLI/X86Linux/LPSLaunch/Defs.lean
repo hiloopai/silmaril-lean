@@ -6,8 +6,8 @@ public import Silmaril.Process.LPS.Machines.X86Launch
 /-!
 # The CLI image of an LPS image
 
-`Image.ofLPS` reads an LPS loaded image (`Process.LPS.Image`, as produced by
-`ELFImage.parse`/`loadX86` and launched by `X86Launch.init`) as a `CLI.Image`: the
+`Image.ofLPS` reads an LPS loaded image (`Process.LPS.Image`, the output of
+`ELFImage.parse`/`loadX86` that `X86Launch.init` launches) as a `CLI.Image`: the
 entry is the LPS entry, and each LPS segment becomes the CLI segment with the same base,
 memory size, `"rwx"` permissions (`LPS.Machines.segmentPermissions`) and bytes.
 
