@@ -1,6 +1,5 @@
 module
 
-import Std.Tactic.BVDecide
 public import Silmaril.Machine.Abi.Linux.Pid.Defs
 
 @[expose] public section
@@ -248,7 +247,27 @@ example : decodeKillNative (BitVec.ofNat 64 ((1 <<< 32) ||| (2 ^ 31 - 1))) =
 example : decodeKillNative (BitVec.ofNat 64 (2 ^ 63)) =
     decodeKill (CInt.mk (BitVec.ofNat 32 0)) := by rfl
 example : decodeWaitPid (CInt.mk (BitVec.ofNat 32 0)) = .ok .callerGroup := by rfl
+example : decodeWaitPid (CInt.mk (BitVec.ofNat 32 (2 ^ 32 - 1))) = .ok .anyChild := by rfl
+example : decodeWaitPid (CInt.mk (BitVec.ofNat 32 (2 ^ 32 - 2))) =
+    .ok (.processGroup ⟨2, by decide, by decide⟩) := by rfl
+example : decodeWaitPid (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) =
+    .error (.unsupported (CInt.mk (BitVec.ofNat 32 (2 ^ 31)))) := by rfl
+example : decodeTgkill (CInt.mk (BitVec.ofNat 32 1))
+    (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1))) =
+    .ok ⟨⟨1, by decide, by decide⟩, ⟨2 ^ 31 - 1, by decide, by decide⟩⟩ := by rfl
+example : decodeTgkill (CInt.mk (BitVec.ofNat 32 0))
+    (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1))) =
+    .error (.unsupported (CInt.mk (BitVec.ofNat 32 0))
+      (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1)))) := by rfl
+example : decodeTgkill (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1)))
+    (CInt.mk (BitVec.ofNat 32 0)) =
+    .error (.unsupported (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1)))
+      (CInt.mk (BitVec.ofNat 32 0))) := by rfl
 example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 0)) = .noStatusWnohang := by rfl
 example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 (2 ^ 32 - 1))) = .failure := by rfl
+example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 7)) =
+    .child ⟨7, by decide, by decide⟩ := by rfl
+example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) =
+    .unexpected (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) := by rfl
 
 end Silmaril.Machine.Abi.Linux.Pid

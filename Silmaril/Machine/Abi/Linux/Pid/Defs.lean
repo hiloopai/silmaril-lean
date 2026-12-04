@@ -22,6 +22,17 @@ before a group magnitude is formed. Every rejected input, including a rejected
 explicit WNOHANG no-status interpretation, and its minus-one case is a libc
 failure result. No selector meaning or errno is inferred from that result.
 
+For the pinned Linux profile, the `kill` minus-one selector records the
+broadcast candidate scope. Linux v6.16 still applies the syscall's ordinary
+permission checks and excludes candidates whose virtual PID is at most one or
+which are in the caller's thread group. The codec records this selector scope
+without asserting that any candidate exists, is live, or will receive a signal.
+
+The `waitpid` zero selector records children in the caller's process group.
+The interpretation follows the POSIX `waitpid` rule for `pid == 0`, and a zero
+libc result is classified as no status only under the caller's `WNOHANG`
+observation.
+
 Sources checked:
 
 * POSIX.1-2024 `kill`:
@@ -30,6 +41,8 @@ Sources checked:
   <https://pubs.opengroup.org/onlinepubs/9799919799/functions/waitpid.html>
 * Linux v6.16 `kill` selector exclusions and process-group scope:
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/kernel/signal.c>
+  The broadcast candidate filter is at lines 1591--1595 and requires
+  `task_pid_vnr(p) > 1` with a different thread group.
 * Linux v6.16 `tgkill` positivity checks:
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/kernel/signal.c>
 * Linux v6.16 `wait4` option validation before its `INT_MIN` guard:
@@ -122,9 +135,13 @@ def selectorShape (raw : CInt) : SelectorShape :=
     | none => .invalid
 
 inductive KillSelector where
+  /-- A positive process ID, scoped to that process. -/
   | process (value : PositiveId)
+  /-- The caller's process group, selected by `kill`'s zero argument. -/
   | callerGroup
+  /-- The `kill(-1, sig)` broadcast candidate scope under Linux v6.16. -/
   | allProcesses
+  /-- A process group selected by a negative `kill` argument. -/
   | processGroup (value : GroupId)
   deriving DecidableEq, Repr
 
@@ -147,9 +164,13 @@ def encodeKill : KillSelector → CInt
   | .processGroup value => value.cInt
 
 inductive WaitPidSelector where
+  /-- A positive child process ID. -/
   | child (value : PositiveId)
+  /-- Children in the caller's process group, selected by `waitpid`'s zero argument. -/
   | callerGroup
+  /-- Any child, selected by `waitpid`'s minus-one argument. -/
   | anyChild
+  /-- Children in a selected negative process group. -/
   | processGroup (value : GroupId)
   deriving DecidableEq, Repr
 
@@ -189,9 +210,13 @@ def encodeTgkill (value : TgkillArgs) : CInt × CInt :=
   (value.tgid.cInt, value.tid.cInt)
 
 inductive WaitPidResult where
+  /-- A positive child ID returned by libc. -/
   | child (value : PositiveId)
+  /-- Zero returned with the caller's `WNOHANG` observation and no status. -/
   | noStatusWnohang
+  /-- Minus one returned by libc to report failure. -/
   | failure
+  /-- Any other raw libc result, retained exactly. -/
   | unexpected (raw : CInt)
   deriving DecidableEq, Repr
 
