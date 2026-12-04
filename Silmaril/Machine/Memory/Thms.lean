@@ -1,86 +1,96 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
-import Silmaril.Proofs.Machine.Memory.Laws
-
-/-! # Laws of `Memory.determinize` and the `Memory.point` / `Memory.ofPoint` round trips
-
-`Memory.determinize` keeps exactly the singleton cells of a point: a singleton `{byte}`
-reads `some byte`, while holes and ambiguous cells read `none`. On deterministic points it
-inverts `Memory.point`, and `Memory.ofPoint` is that inverse.
-
-`Memory.ofReader` and `Memory.readByte?` are the reader seam: they are mutually inverse, a
-memory is determined by its reads, and a byte is possible at an address exactly when it is
-the byte read there (the graph of the reader). -/
+public import Silmaril.Prelude.PossibleString.PackedSlice.Thms
 
 @[expose] public section
 namespace Silmaril.Machine
 
-open Silmaril.PossibleString
+open Silmaril Silmaril.PossibleString
 
-/-- A singleton cell is preserved. -/
-theorem Memory.determinize_apply_of_eq_singleton {p : Point UInt8} {address : Nat}
-    {byte : UInt8} (h : p address = {byte}) : Memory.determinize p address = some byte :=
-  Proofs.Machine.Memory.determinize_apply_of_eq_singleton h
+/-- Reader fields are determined by their certified semantic point. -/
+theorem Memory.readByte?_ext {m m' : Memory}
+    (hp : ∀ address, m.point address = m'.point address) :
+    m.readByte? = m'.readByte? := by
+  funext address
+  apply Option.ext
+  intro byte
+  rw [m.readByte?_iff, m'.readByte?_iff, hp address]
 
-theorem Memory.determinize_apply_eq_some_iff {p : Point UInt8} {address : Nat} {byte : UInt8} :
-    Memory.determinize p address = some byte ↔ p address = {byte} :=
-  Proofs.Machine.Memory.determinize_apply_eq_some_iff
+/-- Semantic identity is determined by the dependent agreement relation. -/
+theorem Memory.ext_agrees {m m' : Memory}
+    (h : ∀ s v, m.toExtension.Agrees s v ↔ m'.toExtension.Agrees s v) : m = m' := by
+  have hp : ∀ address, m.point address = m'.point address := by
+    intro address
+    apply Set.ext
+    intro byte
+    constructor
+    · intro hb
+      obtain ⟨v, hv, hget⟩ :=
+        (PackedSlice.mem_iff_read_one m.point address byte).mp hb
+      have hv' := (h ⟨address, 1⟩ v).mp ((m.toNondet.coherent _ _).mpr hv)
+      exact (PackedSlice.mem_iff_read_one m'.point address byte).mpr
+        ⟨v, (m'.toNondet.coherent _ _).mp hv', hget⟩
+    · intro hb
+      obtain ⟨v, hv, hget⟩ :=
+        (PackedSlice.mem_iff_read_one m'.point address byte).mp hb
+      have hv' := (h ⟨address, 1⟩ v).mpr ((m'.toNondet.coherent _ _).mpr hv)
+      exact (PackedSlice.mem_iff_read_one m.point address byte).mpr
+        ⟨v, (m.toNondet.coherent _ _).mp hv', hget⟩
+  have hr := Memory.readByte?_ext hp
+  cases m with
+  | mk n r cert det =>
+    cases m' with
+    | mk n' r' cert' det' =>
+      cases n with
+      | mk e p law =>
+        cases n' with
+        | mk e' p' law' =>
+          simp only at hp hr ⊢
+          have hpEq : p = p' := funext hp
+          cases hpEq
+          have he : e = e' := by
+            cases e with
+            | mk rel =>
+              cases e' with
+              | mk rel' =>
+                congr
+                funext s v
+                exact propext (h s v)
+          cases he
+          cases hr
+          rfl
 
-theorem Memory.determinize_apply_eq_none_iff {p : Point UInt8} {address : Nat} :
-    Memory.determinize p address = none ↔ ¬ ∃ byte, p address = {byte} :=
-  Proofs.Machine.Memory.determinize_apply_eq_none_iff
+@[simp] theorem Memory.ofReader_readByte? (m : Memory) :
+    Memory.ofReader m.readByte? = m := by
+  have hp : (Memory.ofReader m.readByte?).point = m.point := by
+    apply funext
+    intro address
+    apply Set.ext
+    intro byte
+    exact ((Memory.ofReader m.readByte?).readByte?_iff address byte).symm.trans
+      (m.readByte?_iff address byte)
+  apply Memory.ext_agrees
+  intro s v
+  rw [Memory.coherent_iff, Memory.coherent_iff, hp]
 
-/-- An ambiguous cell is dropped. -/
-theorem Memory.determinize_apply_of_not_subsingleton {p : Point UInt8} {address : Nat}
-    (h : ¬ (p address).Subsingleton) : Memory.determinize p address = none :=
-  Proofs.Machine.Memory.determinize_apply_of_not_subsingleton h
-
-/-- A hole stays a hole. -/
-theorem Memory.determinize_apply_of_eq_empty {p : Point UInt8} {address : Nat}
-    (h : p address = ∅) : Memory.determinize p address = none :=
-  Proofs.Machine.Memory.determinize_apply_of_eq_empty h
-
-@[simp] theorem Memory.determinize_point (m : Memory) : Memory.determinize m.point = m :=
-  Proofs.Machine.Memory.determinize_point m
-
-theorem Memory.point_determinize_of_deterministic {p : Point UInt8} (hp : Deterministic p) :
-    (Memory.determinize p).point = p :=
-  Proofs.Machine.Memory.point_determinize_of_deterministic hp
-
-theorem Memory.ofPoint_eq_determinize (p : Point UInt8) (hp : Deterministic p) :
-    Memory.ofPoint p hp = Memory.determinize p := rfl
-
-@[simp] theorem Memory.ofPoint_point (m : Memory) (hp : Deterministic m.point) :
-    Memory.ofPoint m.point hp = m :=
-  Memory.determinize_point m
-
-@[simp] theorem Memory.point_ofPoint (p : Point UInt8) (hp : Deterministic p) :
-    (Memory.ofPoint p hp).point = p :=
-  Memory.point_determinize_of_deterministic hp
-
-/-! ## Reader seam -/
-
-@[simp] theorem Memory.readByte?_ofReader (read : Nat → Option UInt8) (address : Nat) :
-    (Memory.ofReader read).readByte? address = read address := rfl
-
-@[simp] theorem Memory.ofReader_readByte? (m : Memory) : Memory.ofReader m.readByte? = m := rfl
-
-/-- Memories with the same reads are equal. -/
-theorem Memory.ext_readByte? {m m' : Memory}
-    (h : ∀ address, m.readByte? address = m'.readByte? address) : m = m' :=
-  funext h
-
-/-- The possible bytes at an address are the graph of the reader there. -/
 @[simp] theorem Memory.mem_point_iff_readByte? (m : Memory) (address : Nat) (byte : UInt8) :
     byte ∈ m.point address ↔ m.readByte? address = some byte := by
-  cases h : m address <;> simp [Memory.point, Memory.readByte?, h, eq_comm]
+  exact (m.readByte?_iff address byte).symm
 
 theorem Memory.mem_point_ofReader (read : Nat → Option UInt8) (address : Nat) (byte : UInt8) :
     byte ∈ (Memory.ofReader read).point address ↔ read address = some byte := by
-  simp
+  exact ((Memory.ofReader read).readByte?_iff address byte).symm
 
-example : (Memory.ofReader fun address => if address = 3 then some 7 else none).readByte? 3 =
-    some 7 := rfl
+@[simp] theorem Memory.Uninit.freeze_point' (u : Memory.Uninit) :
+    u.freeze.point = u.point := rfl
+
+theorem Memory.Uninit.ext {u v : Memory.Uninit} (h : u.freeze = v.freeze) : u = v := by
+  rcases u with ⟨nu, hu⟩
+  rcases v with ⟨nv, hv⟩
+  have hp := congrArg Memory.Nondet.point h
+  change nu = nv at hp
+  subst nv
+  rfl
 
 end Silmaril.Machine

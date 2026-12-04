@@ -7,7 +7,7 @@ import Silmaril.Proofs.Machine.Memory.Footprint
 /-!
 # Executable scope operations on memories: theorems
 
-The actual support of `Memory.point` is the canonical `Memory.footprint`
+The actual support of `m.point` is the canonical `Memory.footprint`
 (`cells_ofSupport_point`), and `point` sends `restrictScope`, `eraseScope`,
 `overwriteScope` and `patchDefined` to the canonical `restrict` and to `Footprint.erase`,
 `Footprint.overwrite` and `Footprint.patch`. Determinism of `point` is the canonical
@@ -26,7 +26,7 @@ variable {s : Footprint} {m : Memory} {i : Nat}
 /-- The actual support of a memory's point is the canonical `Memory.footprint`. -/
 theorem cells_ofSupport_point (m : Memory) : (ofSupport m.point).cells = m.footprint := rfl
 
-@[simp high] theorem mem_ofSupport_point : i ∈ ofSupport m.point ↔ (m i).isSome :=
+@[simp high] theorem mem_ofSupport_point : i ∈ ofSupport m.point ↔ (m.readByte? i).isSome :=
   Memory.mem_footprint m i
 
 theorem point_restrictScope [DecidablePred (· ∈ s)] (m : Memory) :

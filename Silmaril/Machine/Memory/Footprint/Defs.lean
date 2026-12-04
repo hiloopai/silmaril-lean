@@ -33,19 +33,20 @@ namespace Silmaril.Machine.Memory
 open Silmaril.PossibleString
 
 /-- Read inside the scope; `none` outside. -/
-def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
-  fun i => if i ∈ s then m i else none
+noncomputable def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
+  Memory.ofReader (fun i => if i ∈ s then m.readByte? i else none)
 
 /-- `none` inside the scope; read outside. -/
-def eraseScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
-  fun i => if i ∈ s then none else m i
+noncomputable def eraseScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
+  Memory.ofReader (fun i => if i ∈ s then none else m.readByte? i)
 
 /-- Read `q` inside the scope, `none` included, and `p` outside. -/
-def overwriteScope (s : Footprint) [DecidablePred (· ∈ s)] (q p : Memory) : Memory :=
-  fun i => if i ∈ s then q i else p i
+noncomputable def overwriteScope (s : Footprint) [DecidablePred (· ∈ s)] (q p : Memory) : Memory :=
+  Memory.ofReader (fun i => if i ∈ s then q.readByte? i else p.readByte? i)
 
 /-- Read `q` where it returns a byte and `p` elsewhere. Named apart from
 `PossibleMemory.patch` (an offset copy) and `Footprint.patch` (its set-valued meaning). -/
-def patchDefined (q p : Memory) : Memory := fun i => (q i).or (p i)
+noncomputable def patchDefined (q p : Memory) : Memory :=
+  Memory.ofReader (fun i => (q.readByte? i).or (p.readByte? i))
 
 end Silmaril.Machine.Memory
