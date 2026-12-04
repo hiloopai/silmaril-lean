@@ -3,9 +3,14 @@
 This guide maps what main already has, from ELF bytes on disk to the memory an ISA step reads.
 It records which definitions are duplicates and which only look alike, and it sets the gates
 that later memory, syscall and observation work must pass. It introduces no hierarchy and no
-semantics. Every claim links to source at main
+semantics. The audit is of main at
 [`4167dde139`](https://github.com/hiloopai/silmaril-lean/tree/4167dde1391c58699e7b4078d08003b66d10a134).
-Line anchors are relative to that commit.
+
+**How to read the links.** Source links are checkout-relative: they resolve against whatever
+revision you are viewing. Their line anchors were checked at the audit commit. For the audited
+text, open the same path under the permalink, for example
+[`Process/Memory.lean` L55-57 at `4167dde139`](https://github.com/hiloopai/silmaril-lean/blob/4167dde1391c58699e7b4078d08003b66d10a134/Silmaril/Process/Memory.lean#L55-L57).
+On a later revision a line anchor may have moved even though the link still resolves.
 
 Related guides cover single layers in more depth, so this one links to them rather than
 repeating them: [ELF process support](elf.md#layers), [the staged ELF API](elf-staged-api.md),
@@ -41,6 +46,13 @@ Main has **two loader models, with no shared types**.
    * [`ELFImage.parse` L128-133](../../Silmaril/Process/LPS/ELFImage.lean#L128-L133): parses the
      records and checks `RecordsValid`. The parse lemmas at L140-203 cover the file and BSS
      bytes and disjointness.
+   * The loader is deliberately restricted. `HeaderSupported` (L63-71) accepts only `ET_EXEC`
+     (`fileType = 2`) with no `PT_INTERP`. `ValidLoad` (L79-86) checks sizes, bounds, alignment
+     and page congruence, and `RecordsValid` (L113-119) requires the segments to be pairwise disjoint. Interpreters, `ET_DYN` and
+     relocation are rejected by construction.
+   * By contrast, `Elf.Parse.header`
+     ([`Parse/Defs.lean` L58-82](../../Silmaril/Elf/Parse/Defs.lean#L58-L82)) reads `e_machine`
+     without a guard and establishes no alignment or overlap facts.
    * [`ELFImage.load` L256-259](../../Silmaril/Process/LPS/ELFImage.lean#L256-L259): gated by
      `ImageWf`.
    * [`ELFImageX86.loadX86` L87-89](../../Silmaril/Process/LPS/ELFImageX86.lean#L87-L89): the x86
@@ -171,7 +183,10 @@ Memory per ISA state:
 | [#7455](https://github.com/hiloopai/silmaril-lean/pull/7455) | lossless ELF region partition, validator, fixture | ELF layout tooling |
 | [#7452](https://github.com/hiloopai/silmaril-lean/pull/7452) | tagged byte trees (`TBytes`) and the sparse HDD relation | not on main. Main has [`Machine/HDD/Defs.lean`](../../Silmaril/Machine/HDD/Defs.lean) (zero-padded read-only trees) and [`Prelude/Bytes/Defs.lean`](../../Silmaril/Prelude/Bytes/Defs.lean) `KBytes` |
 
-[#7517](https://github.com/hiloopai/silmaril-lean/pull/7517) (draft) is an earlier docs-only map of the same area, kept as a reference. This guide is the canonical one.
+[#7517](https://github.com/hiloopai/silmaril-lean/pull/7517) (draft, audited at `2c71a229`) is an
+earlier map-only draft from the same work. This guide **supersedes** it. Its useful items are
+folded in here and marked "from #7517": the stage naming, the extra rows in §3, the
+header-reader candidate and the dynamic-loading gate.
 
 [#7506](https://github.com/hiloopai/silmaril-lean/pull/7506), the additive `Machine.Memory`
 reader seam, landed as `2c71a229`. No file in §1 changed between that commit and `4167dde1`.
@@ -181,7 +196,7 @@ reader seam, landed as `2c71a229`. No file in §1 changed between that commit an
 | pair | verdict | exact condition / difference |
 |---|---|---|
 | `X86.Sys.cut rs a n` ([L107-111](../../Silmaril/X86/Sys/Defs.lean#L107-L111)) vs `LPS.Machines.regionsSubtract rs lo hi` ([L45-55](../../Silmaril/Process/LPS/Machines/ProcessMemory.lean#L45-L55)) | **duplicate on region lists** | equal for every list when `hi = a + n`, hence for `lo ≤ hi` (proved, §4). They can differ when `hi < lo` (proved witness) |
-| `X86.Sys.munmap` vs `LPS.Machines.unmapRange` | **different** | X86 leaves the bytes in place. LPS erases the range's bytes modulo `2^64`. They read the same through permission-checked access but differ under `readBacking` and later remapping |
+| `X86.Sys.munmap` vs `LPS.Machines.unmapRange` | **different** | X86 leaves the bytes in place. LPS erases the range's bytes modulo `2^64`. They differ under `readBacking` and after any later remapping. The checked reads after one unmap agree only under the projection conditions below, and that is not a trace-wide refinement |
 | Raw `cutR` ([`Raw/Elf/Link/Dyn/Streams/Total.lean` L729](../../Silmaril/Raw/Elf/Link/Dyn/Streams/Total.lean#L729)) vs `cut` | **different list** | always emits two pieces, possibly empty. It agrees on `permits` only (`any_cut`). It is Raw, not an API, and is out of scope |
 | `Process.Memory.permits` vs `MemImage.findSegment` + permission | **different** | any-region-per-byte against the first whole-span segment. They disagree on adjacent coverage and on overlap |
 | `Process.Region.imageByte` vs `ProcessMemorySupport.segmentsView` vs `findSegment` | **different overlap policy** | exactly one owner, against last-installed wins, against first fitting segment |
@@ -189,6 +204,29 @@ reader seam, landed as `2c71a229`. No file in §1 changed between that commit an
 | `Formats.ELF.Segment` ([Types L82-93](../../Silmaril/Formats/ELF/Types.lean#L82-L93)) vs `LPS.Segment` vs `Machine.Region.Segment` | **different types** | decoding-independent segment, LPS `"rwx"` string with bytes, and a label range. They are related by functions, not equal |
 | `Process.Memory` `none` vs `ImageAccess` `.fault`/`.unavailable`/`.ub` vs `Page` UB vs `PossibleString` ∅ | **different meanings** | fault (permission or backing merged), routing policy, page-language UB, and absence. Do not identify them |
 | `Machine.Memory` vs `PossibleMemory` | **related by laws** | `point`/`determinize` with the inverse laws. Owned by #7511/#7514 |
+| `Machine.Memory` vs `Process.Memory` | **different** | a partial byte lookup, against permissioned regions with backing and span checks. A bridge must preserve lookup, region membership, permission checks and write/frame behaviour |
+| `Machine.Memory.footprint` vs declared ELF/process extents | **different** | the actual support of a reader, against a claimed or validated interval. Equal only under a proved support-completeness theorem over the interval |
+| `PossibleMemory.patch` vs `Footprint.patchDefined` | **different** | an offset copy into a set-valued point, against a left-biased overlay of defined bytes. Equating them needs the same address formula, hole policy and source/destination order |
+| `Elf.Parse.read` vs `Elf.Staged.readLayout`/`readLoader` | **staged split** | a whole-AST parse, against sub-readers. They are related by `parses_iff` ([`Staged/Thms.lean` L37](../../Silmaril/Elf/Staged/Thms.lean#L37)), not by replacing one reader with the other |
+| `Elf.Parse.parse` vs `ELFImage.parse` | **different acceptance** | a general metadata parse (any `e_machine`), against a restricted `ET_EXEC` image parse (§1.2). Both consume the `Formats.ELF` record shapes |
+| `Elf.Staged` spans vs `LPS.Segment` | **different** | a file offset and length, against initialized virtual-address bytes with permissions and BSS. Relating them needs a placement relation and an exact file/BSS byte theorem, so a type alias is invalid |
+| `X86.MState` vs `LPS.UserIsa` state | **interface / instance** | concrete registers and memory, against an abstract interface with effects and access reports. An instance supplies every `UserIsa` field and obligation |
+| `X86.MemEvent.Event` vs syscall events | **different** | instruction memory accesses, against externally observed I/O and syscall outcomes. Combine them only under an explicit labelled event sum and an observation projection |
+
+**Conditions for checked reads to agree after an unmap.** Let `X86.Sys.munmap` and
+`LPS.Machines.unmapRange` act on the same pre-state and the same range `[a, a + n)`. A later
+checked read `readWith acc addr len` gives the same answer on both sides only if all of the
+following hold:
+* `a + n ≤ 2^64`, so the range does not wrap, and `addr + len ≤ addressLimit`. LPS erases
+  modulo `2^64`, but `cut` does not wrap.
+* The region lists are equal after the unmap. §4 proves this for the same `(a, n)` from equal
+  pre-states, so both sides have the same effective permissions.
+* No mapping, `mprotect` or `mremap` touches the removed range in between.
+* The checked observable backing is identical outside the removed range.
+
+Inside the range both sides fault, because no region permits it. This is a statement about one
+checked observation from one state. It is not proved here, and it gives no refinement of
+traces or of `readBacking`.
 
 ### Decision record (phase-one convention)
 
@@ -197,8 +235,11 @@ main has no range-first memory `Agrees`, and this pull request defines none. The
 sibling (#7511/#7514) owns the memory definitions and their implementation. This guide only
 fixes how later work states its claims.
 
-1. **Range-first semantic agreement.** Two memories are compared on ranges first. The future
-   `Agrees` takes a span and says that the two memories agree on it. The point view
+1. **Range-first semantic agreement, label `Agrees`.** Two memories are compared on ranges
+   first. The chosen label is **`Agrees`**, with the intended reading `Agrees s m m'`: memories
+   `m` and `m'` agree on span `s : Span.Absolute`. This fixes the label and the reading only. No
+   declaration with this name exists on main, and its signature and home are for the memory
+   sibling to decide. The point view
    (`Machine.Memory.point`, `PossibleString.Point`) and the executable reader
    (`Machine.Memory.readByte?`, `Process.Memory.readWith`) are **derived** from that range
    statement, and coherence laws tie them to it.
@@ -246,7 +287,13 @@ fixes how later work states its claims.
      permission/routing side.
 5. **Established versus needed laws.** A law counts as established only when a theorem on main
    proves it (table below). `Task.*` propositions, header comments and roadmap items are needs.
-6. **Ownership.** `Process/Memory/Canonical`, `Machine`/`MemoryLike` (#7511), `CellMap`/`ByteCells`
+6. **Names for stages.** `File`/`Ast.File` is a complete on-disk parse. `Layout` is metadata and
+   byte spans without payloads. `Loader` is the dynamic-loader view. `Image` is initialized
+   segments plus entry and stack metadata. `Memory` is always namespace-qualified:
+   `Machine.Memory` is the deterministic partial reader, `Process.Memory` is permissioned
+   mapped memory, and `PossibleString.Point`/`PossibleMemory` are set-valued. This naming is
+   from #7517.
+7. **Ownership.** `Process/Memory/Canonical`, `Machine`/`MemoryLike` (#7511), `CellMap`/`ByteCells`
    (#7514) and the projection transforms (#7492) are not duplicated here. The UB census is not
    repeated.
 
@@ -269,7 +316,7 @@ fixes how later work states its claims.
 | LPS overlay ↔ `Process.Memory` effect correspondence | **needed** (stated in the header only) | [`ProcessMemory.lean` L22-25](../../Silmaril/Process/LPS/Machines/ProcessMemory.lean#L22-L25) |
 | `Task.elfImage_agrees` (AST parse = LPS records) | **needed** | [`Elf/Bridge/Defs.lean` L100-103](../../Silmaril/Elf/Bridge/Defs.lean#L100-L103) |
 | `initialMemory` satisfies `Dyn.ExeLoaded`/#883 `ImageLoaded` | **needed** | — |
-| `findSegment`/`imageByte`/`segmentsView` agree under disjointness | **needed** | §3 |
+| `findSegment`/`imageByte`/`segmentsView` agree on a stated fragment: disjoint segments, each read inside one segment, backing complete up to `size`, permission filter matched, no wrap | **needed**; disjointness alone is not enough | §3, §5 overlap |
 | page base alignment `PageBase` | **trusted**, not provable from the file | [`Loader/Defs.lean` L249](../../Silmaril/Elf/Link/Dyn/Loader/Defs.lean#L249) |
 
 ### Ranked safe dedup candidates
@@ -284,8 +331,19 @@ fixes how later work states its claims.
    subtraction, likely `Process.Memory`.
 3. **The `munmap`/`unmapRange` dedup, not safe.** The byte semantics differ (above).
 4. **The overlap policies (`imageByte`/`segmentsView`/`findSegment`), not dedup.** They are
-   different semantics. Unify them only behind an explicit overlap hypothesis such as
-   `Memory.WellFormed` disjointness, which would make all three agree.
+   different semantics, and disjointness alone does not make them agree:
+   * `findSegment` needs the whole span inside one segment, while `Process.Memory.permits`
+     covers a span byte by byte across adjacent regions;
+   * the permission filters differ (`loadedMapping` keeps only `X`);
+   * backing can fall short of `size`, and BSS is part of the bytes;
+   * `findSegment` uses `Int` bounds, and `installWrapping` wraps modulo `2^64`.
+
+   Any relation states all four conditions.
+5. **Extracting the shared ELF header readers, later.** `Elf.Parse` and `ELFImage.parse` read
+   the same record shapes. Extraction needs equality of the accepted byte sequences, offsets,
+   failures and record fields. The regression targets would be the `Elf.Parse` theorems,
+   `parse_sound` and the `parsed_*` lemmas. Their rejection policies differ, so this needs its
+   own reviewed module (from #7517).
 
 ## 4. The change in this pull request
 
@@ -314,13 +372,14 @@ its gate before any broad implementation.
 
 | later work | gate |
 |---|---|
-| memory signature (`MemoryLike`, #7511) | Laws are range-first: agreement on `Span.Absolute`, with the point and reader views derived. Each instance says which `none` it means (§3 last rows). `Process.Memory` instances keep the any-region `permits` and do not adopt `findSegment` |
-| typed syscall composition and refinement | It builds on `TypedSyscall.Signature.Hom` and `step_push_iff`. The memory calls (`mmap`, `munmap`, `brk`, `mremap`, `mprotect`) first get a signature whose response type names the `X86.Sys`/LPS difference (stale backing against erased). Refinement between the two must state the observation under which they agree, namely permission-checked reads |
+| memory signature (`MemoryLike`, #7511) | Laws are range-first: `Agrees s m m'` on `s : Span.Absolute` (label only, §3), with the point and reader views derived. Each instance says which `none` it means (§3 last rows). `Process.Memory` instances keep the any-region `permits` and do not adopt `findSegment` |
+| typed syscall composition and refinement | It builds on `TypedSyscall.Signature.Hom` and `step_push_iff`. The memory calls (`mmap`, `munmap`, `brk`, `mremap`, `mprotect`) share one response ABI: the result or `-errno` the caller sees. Hidden storage effects, such as stale backing in X86 against erased bytes in LPS, stay in the hidden state and are **not** part of the response type. A refinement between the two relates hidden states through an observation projection. For one unmap step that projection needs at least the conditions listed in §3, and it does not claim trace-wide equality |
 | observation projections | `/proc` (absent on main), descriptors and network (`LPS/State.lean` `FsState`/`fds`, `Sys/FdEvents`, `Sys/Socket`), `MemEvent` events, LPS traces and loader effects are **projections**, not inverses. A projection lemma names its source, states what it hides and how much it covers, and claims no inverse and no equivalence by default. No theorem recovers process state from a projection |
-| overlap | The three overlap policies (`findSegment` first fit, `segmentsView` last write, `imageByte` exactly one owner) stay distinct. They are related only under an explicit disjointness hypothesis (`Memory.WellFormed`, `parsed_segments_disjoint`), and any later unification picks exactly one owner, never a first-owner guess |
-| SC / DRF | Uses the existing `Process/Mt` `MemSys` (`sc`, `tso`) and the `Mt/Drf` labels, synchronisation and `drf_sc` obligations. It does not start a new memory-model hierarchy. The DRF cell memory (`Nat → Nat`) and `Process.Memory` are related only by a stated refinement, and so is the shared-store note ([process-shared-store-sc.md](process-shared-store-sc.md)). Phase one adds no DRF theorem |
+| overlap | The three overlap policies stay distinct: `findSegment` takes the first segment holding the whole span, `segmentsView` lets the last write win, and `imageByte` needs exactly one owner. Disjointness (`Memory.WellFormed`, `parsed_segments_disjoint`) is necessary to relate them but not sufficient. A relation also states single-segment containment against bytewise adjacent coverage, the permission filter, backing and BSS up to `size`, and the range and wrapping bounds. Any later unification picks exactly one owner, never a first-owner guess |
+| SC / DRF | Builds on the existing `Process/Mt` `MemSys` (`sc`, `tso`) and `Mt/Drf`. It starts no new memory-model hierarchy. Before any implementation, a proposal states four things. (1) **Initialized shared state**: the initial shared memory is the loaded image (`initialMemory`) with an owner for each cell. The DRF cells (`Nat → Nat`) are tied to `Process.Memory` bytes by an explicit encoding (`PackedNat` little-endian) and a stated refinement, and so is the shared-store note ([process-shared-store-sc.md](process-shared-store-sc.md)). (2) **Event atomicity and schedule**: which `MemEvent` events are single-copy atomic (`Event.singleCopy`), which steps are atomic `sync` steps, and that the `Mt` scheduler is nondeterministic over steppable threads, with syscalls requiring `synced` threads ([`Mt/Defs.lean` L66-70](../../Silmaril/Process/Mt/Defs.lean#L66-L70)). (3) **Happens-before and races**: main has no explicit happens-before relation. Race freedom is the ownership certificate `Cert` ([`Mt/Drf/Defs.lean` L239-251](../../Silmaril/Process/Mt/Drf/Defs.lean#L239-L251)), so a proposal either uses `Cert` or proves its happens-before notion implies it. (4) **The model theorem**: a `drf_sc`-style statement for the chosen `Model`, saying which outcomes are preserved. Phase one adds no DRF theorem |
 | partial-image ownership | `ImageAccess` `.hidden`/`.delegate` and `Process.Region.ofLoaded` with omitted data are the existing shapes. Ownership is exactly one owner (`imageByte`), never a first-owner guess, and omitted data is never filled with zeros |
-| label and control modeling | `Machine.Region` `Label`/`Segment`/`translate` is the place for it. CFG edges, jumps, summaries, relocation targets and the UB policy need a control/event relation with explicit open-domain behaviour. Adding allowed targets can remove a UB case, so monotonicity is stated in that direction only. ELF `executableMapping` (file-backed) and LPS `loadedMapping` (with BSS) stay distinct until an extent hypothesis relates them |
+| label and control modeling | `Machine.Region` `Label`/`Segment`/`translate` is the place for it. Before any implementation, a proposal states four things. (1) **Decode**: which decoder tower is used, over which bytes. (2) **Relocation**: file bytes or relocated bytes, using the untouched-range facts (#883 `Unrelocated`). (3) **Successors**: the next-PC set of each instruction, including indirect edges. (4) **Outcomes**: kept distinct, with fault (`ImageAccess.Stop.fault`), unavailable and UB on one side and normal return and divergence on the other, and no one of them read as another. It also states whether the domain is **open** (unknown targets and external calls are delegated or unknown, not UB) or **closed** (every target enumerated). Adding allowed targets can remove a UB case, so monotonicity is stated in that direction only. ELF `executableMapping` (file-backed) and LPS `loadedMapping` (with BSS) stay distinct until an extent hypothesis relates them |
+| dynamic `.so` loading | Needs relocation and link preconditions, compatible footprints and frames, and concretizations. The static `ELFImage` loader deliberately provides none of these (from #7517) |
 | ELF → memory routes | LPS `initialMemory`, `Dyn.ExeLoaded` and #883 `ImageLoaded` are three routes. Unify them only through a proved instance of `Task.elfImage_agrees` and a theorem that `initialMemory` satisfies the relevant predicate, not by renaming |
 
 Smaller follow-ups found by this audit:
