@@ -229,7 +229,7 @@ namespace NDualTokens
 @[inline] def val (ts : NDualTokens τ) : NDualTree τ := ts.1
 
 /-- The well-formedness certificate. -/
-@[inline] def property (ts : NDualTokens τ) : ts.val.wf = true := ts.2
+theorem property (ts : NDualTokens τ) : ts.val.wf = true := ts.2
 
 /-- The cached token count. -/
 @[inline] def size (ts : NDualTokens τ) : Nat := ts.val.tokenCount
