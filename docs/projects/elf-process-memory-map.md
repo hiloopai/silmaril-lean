@@ -102,6 +102,9 @@ is not connected to ELF loading: it imports only its contract and `Process.Memor
 | page store | [`Semantics/Page/Defs.lean` L13-29](../../Silmaril/Semantics/Page/Defs.lean#L13-L29), `Step` L129-144 | abstract pages `absent`/`undef`/`defined` | reading an absent or undef page is **UB** in that page language. This is not `Process` semantics |
 | partial reader | [`Machine/Memory/Defs.lean` L11-25](../../Silmaril/Machine/Memory/Defs.lean#L11-L25) | `Nat → Option UInt8`, `ofReader`, `readByte?`, `point`, `footprint` | `none` means no byte is available, never an unknown value. Inverse and graph laws are in [`Thms.lean` L64-79](../../Silmaril/Machine/Memory/Thms.lean#L64-L79) |
 | possible values | [`Prelude/PossibleString/Defs.lean` L24-33](../../Silmaril/Prelude/PossibleString/Defs.lean#L24-L33) | `Point α := Nat → Set α` | an empty fiber is absence, and several values are ambiguity. Neither is execution UB |
+| SC / TSO memory systems | [`Process/Mt/Defs.lean` L116-167](../../Silmaril/Process/Mt/Defs.lean#L116-L167) | `MemSys` over `Process.Memory`: `sc` (one memory) and `tso` (store buffers, `overlay`) | per-thread `view`; `synced` threads see the shared memory |
+| DRF thread systems | [`Process/Mt/Drf/Defs.lean` L84-211](../../Silmaril/Process/Mt/Drf/Defs.lean#L84-L211) | `Mem := Nat → Nat` cells, labels `Lab` (plain reads/writes, `sfence`), `ScStep`, `BStep` per `Model` | a separate, total cell memory, not `Process.Memory` |
+| instruction memory events | [`X86/MemEvent/Defs.lean` L57-110](../../Silmaril/X86/MemEvent/Defs.lean#L57-L110) | `Event` (kind, address, size), `readSet`/`writeSet`, `Agree`, `Patched` | locality theorems (`ext_local`, `ext8_local`, …) in `Thms.lean` |
 | executable ops | [`Machine/Memory/Footprint/Defs.lean` L36-49](../../Silmaril/Machine/Memory/Footprint/Defs.lean#L36-L49), [`Machine/PossibleMemory/Defs.lean` L13-88](../../Silmaril/Machine/PossibleMemory/Defs.lean#L13-L88) | `restrictScope`, `eraseScope`, `overwriteScope`, `patchDefined`; `read`, `readFill`, `overwrite`, `copy`, `erase` | `readFill` turns holes into zero, as an explicit choice |
 
 Memory per ISA state:
@@ -168,6 +171,8 @@ Memory per ISA state:
 | [#7455](https://github.com/hiloopai/silmaril-lean/pull/7455) | lossless ELF region partition, validator, fixture | ELF layout tooling |
 | [#7452](https://github.com/hiloopai/silmaril-lean/pull/7452) | tagged byte trees (`TBytes`) and the sparse HDD relation | not on main. Main has [`Machine/HDD/Defs.lean`](../../Silmaril/Machine/HDD/Defs.lean) (zero-padded read-only trees) and [`Prelude/Bytes/Defs.lean`](../../Silmaril/Prelude/Bytes/Defs.lean) `KBytes` |
 
+[#7517](https://github.com/hiloopai/silmaril-lean/pull/7517) (draft) is an earlier docs-only map of the same area, kept as a reference. This guide is the canonical one.
+
 [#7506](https://github.com/hiloopai/silmaril-lean/pull/7506), the additive `Machine.Memory`
 reader seam, landed as `2c71a229`. No file in §1 changed between that commit and `4167dde1`.
 
@@ -185,27 +190,87 @@ reader seam, landed as `2c71a229`. No file in §1 changed between that commit an
 | `Process.Memory` `none` vs `ImageAccess` `.fault`/`.unavailable`/`.ub` vs `Page` UB vs `PossibleString` ∅ | **different meanings** | fault (permission or backing merged), routing policy, page-language UB, and absence. Do not identify them |
 | `Machine.Memory` vs `PossibleMemory` | **related by laws** | `point`/`determinize` with the inverse laws. Owned by #7511/#7514 |
 
-### Decision record
+### Decision record (phase-one convention)
 
-* **Names.** No new public aliases. The legacy names (`cut`, `regionsSubtract`, `Region.subtract`)
-  keep their meaning. An alias that only renames an internal legacy name is not added.
-* **Type and operation boundaries.** Semantic memory agreement is stated on ranges first. A
-  span is `Span.Absolute (start, length)`
-  ([`Prelude/Span/Defs.lean` L13-29](../../Silmaril/Prelude/Span/Defs.lean#L13-L29)), with
-  `ofBounds` rejecting reversed bounds. `cut` takes a start and a length, and `regionsSubtract`
-  takes a start and an end, so the bridge states the end as `a + n`, exactly where
-  `ofBounds` would succeed. The point view and the executable reader are derived and must stay
-  coherent with the range view. Window observation follows `observe`/`marginal`/`saturate`
-  ([`PossibleString/Window/Defs.lean` L84-91](../../Silmaril/Prelude/PossibleString/Window/Defs.lean#L84-L91)).
-  Packed widths follow `PackedNat`
-  ([`Prelude/PackedNat/Defs.lean` L100-106](../../Silmaril/Prelude/PackedNat/Defs.lean#L100-L106)).
-* **ELF stage boundary.** The payload stage, meaning the bytes and BSS of a segment, is separate
-  from permission and routing. ELF modules decide which bytes exist where.
-  `Process.Memory` permissions and `ImageAccess` routes decide who may read them.
-* **Checked versus needed laws.** A law is listed as checked only when a theorem on main proves
-  it. Stated `Task.*` propositions and header claims are needs, not results.
-* **Compatibility and ownership.** `Process/Memory/Canonical`, `Machine`/`MemoryLike`, `CellMap`
-  and `ByteCells` belong to #7511/#7514. The UB census is not repeated here.
+This records the conventions agreed for phase one. It is **a convention, not a landed API**:
+main has no range-first memory `Agrees`, and this pull request defines none. The memory
+sibling (#7511/#7514) owns the memory definitions and their implementation. This guide only
+fixes how later work states its claims.
+
+1. **Range-first semantic agreement.** Two memories are compared on ranges first. The future
+   `Agrees` takes a span and says that the two memories agree on it. The point view
+   (`Machine.Memory.point`, `PossibleString.Point`) and the executable reader
+   (`Machine.Memory.readByte?`, `Process.Memory.readWith`) are **derived** from that range
+   statement, and coherence laws tie them to it.
+   * The nearest thing on main is
+     [`X86.MemEvent.Agree R m m'` L99-100](../../Silmaril/X86/MemEvent/Defs.lean#L99-L100). It
+     takes a predicate, not a span, and it is specific to `Process.Memory`: equal region lists,
+     equal bytes on `R`. Its laws are `Agree.refl` and `Agree.mono`
+     ([`Thms.lean` L62-67](../../Silmaril/X86/MemEvent/Thms.lean#L62-L67)).
+   * A future `Agrees` either specialises to `X86.MemEvent.Agree` (with `R` the membership
+     predicate of a span) or is related to it by a theorem. It is not a second, unrelated
+     notion under a near-identical name.
+2. **No redundant public aliases.** No public alias is added for a name that is internal-only
+   or legacy. `cut`, `regionsSubtract` and `Region.subtract` keep their names and meaning, and
+   the bridge in §4 is a theorem, not an alias. Compatibility aliases for `Point`/`CellMap` are
+   decided by #7514.
+3. **Existing vocabulary to build on, not to re-define:**
+   * **Spans.** [`Span.Absolute` L13-39](../../Silmaril/Prelude/Span/Defs.lean#L13-L39) is a
+     `(start, length)` pair. `stop` is `start + length`. `ofBounds start stop` rejects reversed
+     bounds. `Fits` and `Within` give containment. The laws are `ofBounds_eq_none_iff`,
+     `ofBounds_eq_some_iff` and `reconstruct_erase`/`erase_reconstruct`
+     ([`Thms.lean` L12-48](../../Silmaril/Prelude/Span/Thms.lean#L12-L48)).
+     * `X86.Sys.cut` already takes `(start, length)`, while `regionsSubtract` takes
+       `(start, stop)`.
+     * The bridge in §4 states the stop as `a + n`, exactly the case where `ofBounds` succeeds.
+       The reversed-bounds witness is the case `ofBounds` rejects.
+   * **Windows.** `observe`/`marginal`/`saturate`
+     ([`PossibleString/Window/Defs.lean` L84-91](../../Silmaril/Prelude/PossibleString/Window/Defs.lean#L84-L91))
+     relate a point to the windows it explains. The laws are `marginal_observe`,
+     `marginal_le_iff`, `saturate_idem` and `consistent_iff_fixed`
+     ([`Thms.lean` L68-120](../../Silmaril/Prelude/PossibleString/Window/Thms.lean#L68-L120)).
+     A window has an explicit start and length, so a range-first statement can be read as a
+     window observation.
+   * **Packing.** [`PackedNat bits` L100-106](../../Silmaril/Prelude/PackedNat/Defs.lean#L100-L106)
+     is little-endian: byte `j` is `val / 256 ^ j % 256`. The laws are `slice_eq`, `slice_byte`,
+     `slice_setSlice_self` and `slice_setSlice_of_disjoint`
+     ([`Thms.lean` L34-84](../../Silmaril/Prelude/PackedNat/Thms.lean#L34-L84)). Multi-byte
+     values in memory follow this layout rather than a new one.
+4. **The ELF segment payload stage stops at bytes.** ELF and loader modules decide which bytes
+   exist at which address: file bytes, BSS zeros, the boot stack (§1.2). Permissions and routing
+   are separate stages: who may read, write or fetch is `Process.Memory.permits`/`checkSpan`, and
+   whether a read is served locally, hidden or delegated is `ImageAccess.Route`.
+   * A payload theorem does not mention permissions.
+   * A permission or routing theorem takes the payload as given.
+   * `Process.Region.loadedMapping`, which filters on `X`, and `ImageAccess` are on the
+     permission/routing side.
+5. **Established versus needed laws.** A law counts as established only when a theorem on main
+   proves it (table below). `Task.*` propositions, header comments and roadmap items are needs.
+6. **Ownership.** `Process/Memory/Canonical`, `Machine`/`MemoryLike` (#7511), `CellMap`/`ByteCells`
+   (#7514) and the projection transforms (#7492) are not duplicated here. The UB census is not
+   repeated.
+
+### Laws: established versus needed
+
+| law | status | source |
+|---|---|---|
+| `Machine.Memory` reader ↔ point: `readByte?_ofReader`, `ofReader_readByte?`, `mem_point_iff_readByte?`, `ofPoint_point`/`point_ofPoint` | established | [`Machine/Memory/Thms.lean` L54-79](../../Silmaril/Machine/Memory/Thms.lean#L54-L79) |
+| window closure: `marginal_observe`, `saturate_idem` | established | [`Window/Thms.lean` L68-120](../../Silmaril/Prelude/PossibleString/Window/Thms.lean#L68-L120) |
+| span bounds: `ofBounds_eq_some_iff` | established | [`Span/Thms.lean` L16](../../Silmaril/Prelude/Span/Thms.lean#L16) |
+| packing: `slice_setSlice_self`, `slice_setSlice_of_disjoint` | established | [`PackedNat/Thms.lean` L81-84](../../Silmaril/Prelude/PackedNat/Thms.lean#L81-L84) |
+| `Process.Memory` frame and range: `WritesWithin.*`, `writeBytes_*`, `readWith_sub_range`, `*_append` | established | [`Process/Memory.lean` L128-529](../../Silmaril/Process/Memory.lean#L128-L529) |
+| predicate agreement on `Process.Memory`: `X86.MemEvent.Agree.refl`/`mono` | established | [`MemEvent/Thms.lean` L62-67](../../Silmaril/X86/MemEvent/Thms.lean#L62-L67) |
+| ELF parse → LPS bytes: `parse_sound`, `segment_file_byte`, `segment_bss_byte`, `parsed_segments_disjoint` | established | [`ELFImage.lean` L140-203](../../Silmaril/Process/LPS/ELFImage.lean#L140-L203) |
+| launched memory is `initialMemory`: `init_native_memory` | established (`rfl`) | [`X86Launch.lean` L171-174](../../Silmaril/Process/LPS/Machines/X86Launch.lean#L171-L174) |
+| `cut = regionsSubtract` on ordered bounds | established by this PR | §4 |
+| DRF ⇒ SC for the `Mt/Drf` thread systems: `drf_sc`, `drf_sc_safety` | established (for that model) | [`Mt/Drf/Thms.lean` L39-56](../../Silmaril/Process/Mt/Drf/Thms.lean#L39-L56) |
+| range `Agrees` ⇒ point and reader coherence | **needed** | owned by the memory sibling |
+| range `Agrees` ↔ `X86.MemEvent.Agree` on `Process.Memory` | **needed** | — |
+| LPS overlay ↔ `Process.Memory` effect correspondence | **needed** (stated in the header only) | [`ProcessMemory.lean` L22-25](../../Silmaril/Process/LPS/Machines/ProcessMemory.lean#L22-L25) |
+| `Task.elfImage_agrees` (AST parse = LPS records) | **needed** | [`Elf/Bridge/Defs.lean` L100-103](../../Silmaril/Elf/Bridge/Defs.lean#L100-L103) |
+| `initialMemory` satisfies `Dyn.ExeLoaded`/#883 `ImageLoaded` | **needed** | — |
+| `findSegment`/`imageByte`/`segmentsView` agree under disjointness | **needed** | §3 |
+| page base alignment `PageBase` | **trusted**, not provable from the file | [`Loader/Defs.lean` L249](../../Silmaril/Elf/Link/Dyn/Loader/Defs.lean#L249) |
 
 ### Ranked safe dedup candidates
 
@@ -251,10 +316,11 @@ its gate before any broad implementation.
 |---|---|
 | memory signature (`MemoryLike`, #7511) | Laws are range-first: agreement on `Span.Absolute`, with the point and reader views derived. Each instance says which `none` it means (§3 last rows). `Process.Memory` instances keep the any-region `permits` and do not adopt `findSegment` |
 | typed syscall composition and refinement | It builds on `TypedSyscall.Signature.Hom` and `step_push_iff`. The memory calls (`mmap`, `munmap`, `brk`, `mremap`, `mprotect`) first get a signature whose response type names the `X86.Sys`/LPS difference (stale backing against erased). Refinement between the two must state the observation under which they agree, namely permission-checked reads |
-| observation projections | `/proc` (absent on main), descriptors and network (`LPS/State.lean` `FsState`/`fds`, `Sys/FdEvents`, `Sys/Socket`) are projections of process state, not inverses. No theorem may recover state from them. A projection lemma states its source and what it forgets |
-| SC / DRF | Only after a single-threaded memory signature exists. The shared-store SC note ([process-shared-store-sc.md](process-shared-store-sc.md)) stays a separate model until its store is related to `Process.Memory` by a stated refinement |
+| observation projections | `/proc` (absent on main), descriptors and network (`LPS/State.lean` `FsState`/`fds`, `Sys/FdEvents`, `Sys/Socket`), `MemEvent` events, LPS traces and loader effects are **projections**, not inverses. A projection lemma names its source, states what it hides and how much it covers, and claims no inverse and no equivalence by default. No theorem recovers process state from a projection |
+| overlap | The three overlap policies (`findSegment` first fit, `segmentsView` last write, `imageByte` exactly one owner) stay distinct. They are related only under an explicit disjointness hypothesis (`Memory.WellFormed`, `parsed_segments_disjoint`), and any later unification picks exactly one owner, never a first-owner guess |
+| SC / DRF | Uses the existing `Process/Mt` `MemSys` (`sc`, `tso`) and the `Mt/Drf` labels, synchronisation and `drf_sc` obligations. It does not start a new memory-model hierarchy. The DRF cell memory (`Nat → Nat`) and `Process.Memory` are related only by a stated refinement, and so is the shared-store note ([process-shared-store-sc.md](process-shared-store-sc.md)). Phase one adds no DRF theorem |
 | partial-image ownership | `ImageAccess` `.hidden`/`.delegate` and `Process.Region.ofLoaded` with omitted data are the existing shapes. Ownership is exactly one owner (`imageByte`), never a first-owner guess, and omitted data is never filled with zeros |
-| label and control modeling | `Machine.Region` `Label`/`Segment`/`translate` is the place for it. ELF `executableMapping` (file-backed) and LPS `loadedMapping` (with BSS) stay distinct until an extent hypothesis relates them |
+| label and control modeling | `Machine.Region` `Label`/`Segment`/`translate` is the place for it. CFG edges, jumps, summaries, relocation targets and the UB policy need a control/event relation with explicit open-domain behaviour. Adding allowed targets can remove a UB case, so monotonicity is stated in that direction only. ELF `executableMapping` (file-backed) and LPS `loadedMapping` (with BSS) stay distinct until an extent hypothesis relates them |
 | ELF → memory routes | LPS `initialMemory`, `Dyn.ExeLoaded` and #883 `ImageLoaded` are three routes. Unify them only through a proved instance of `Task.elfImage_agrees` and a theorem that `initialMemory` satisfies the relevant predicate, not by renaming |
 
 Smaller follow-ups found by this audit:
