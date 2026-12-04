@@ -17,8 +17,9 @@ The explicit model sequences results and UB reasons separately. `Explicit.bind` 
 reasons of the first stage and of every reachable second stage. Collapse respects the two
 binds (`Explicit.collapse_bind`): any possible reason takes precedence.
 
-Divergence is not modelled here; an empty defined set only means that no ordinary result is
-recorded. Trace-level semantics keep their own divergence treatment.
+This carrier has no intrinsic divergence outcome; an empty defined set only means that no
+ordinary result is recorded. An application can encode divergence in its `Result` type.
+Trace-level semantics keep their own divergence treatment.
 -/
 
 @[expose] public section

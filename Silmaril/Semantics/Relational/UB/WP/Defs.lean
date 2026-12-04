@@ -18,8 +18,10 @@ premise is `stagedNonemptyWp Q x k`: every result of `x` has a continuation with
 success. It implies the flat property of the bind (`nonemptyWp_bind_of_staged`) but is not
 implied by it (`nonemptyWp_bind_not_staged`).
 
-`Catastrophic` erases divergence, so a nonempty result set does not prove termination. These
-transformers do not change the divergence treatment of trace semantics.
+This carrier has no intrinsic divergence outcome. When a projection into it erases divergence,
+neither WP proves termination: a nonempty result set does not exclude a diverging run. An
+application can instead encode divergence in its `Result` type. These transformers do not
+change the divergence treatment of trace semantics.
 
 `Triple P f Q` is a Hoare triple over an input precondition: `P s` implies `wp Q (f s)`. It is
 stated over Kleisli arrows `σ → Catastrophic τ`, not over the PDL-based
@@ -66,7 +68,8 @@ that some reached branch has a result, not that every intermediate branch does. 
 (staged) nonempty success is the pair of hypotheses of `nonemptyTriple_bind`, a
 `NonemptyTriple` for each stage. It is sufficient for the flat conclusion but not implied by
 it (`nonemptyTriple_bind_not_staged`).
-Neither form proves termination, because `Catastrophic` erases divergence. -/
+This carrier has no intrinsic divergence outcome; when a projection erases divergence, neither
+form proves termination. An application can encode divergence in its `Result` type. -/
 def NonemptyTriple (P : σ → Prop) (f : σ → Catastrophic τ) (Q : τ → Prop) : Prop :=
   ∀ s, P s → nonemptyWp Q (f s)
 
