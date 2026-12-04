@@ -40,7 +40,8 @@ Sources checked for this lane:
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/arch/x86/include/uapi/asm/mman.h>,
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/arch/x86/kernel/sys_x86_64.c>,
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/mm/mmap.c>,
-  <https://raw.githubusercontent.com/torvalds/linux/v6.16/mm/mprotect.c>
+  <https://raw.githubusercontent.com/torvalds/linux/v6.16/mm/mprotect.c>,
+  <https://raw.githubusercontent.com/torvalds/linux/v6.16/arch/x86/mm/pkeys.c>
 * glibc 2.40 declarations and x86-64 syscall lowering:
   <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/misc/sys/mman.h>,
   <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/sysdeps/unix/sysv/linux/mmap.c>,
