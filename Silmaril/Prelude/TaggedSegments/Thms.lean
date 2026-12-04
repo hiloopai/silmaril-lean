@@ -33,6 +33,9 @@ def PackedLeaves : LeafFamily.{0} where
 abbrev PackedSegment (Ann : Type) (Tag : Type) (n : Nat) :=
   Segment PackedLeaves Ann Tag n
 
+abbrev PackedLeafProjection (Ann : Type) (Tag : Type) :=
+  Segment.LeafProjection PackedLeaves Ann Tag
+
 theorem PackedLeaves.byte_length {n : Nat} (x : PackedLeaves.Leaf n) :
     x.toListLE.length = n := by
   change PackedNat (8 * n) at x

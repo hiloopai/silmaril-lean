@@ -98,6 +98,38 @@ def getPayload : {n : Nat} → (layout : Layout Ann Tag n) → Payload F Ann Tag
 def get (segment : Segment F Ann Tag n) (index : Fin n) : UInt8 :=
   getPayload segment.layout segment.payload index
 
+/-- A dependent catamorphism over a layout and its payload. The leaf callback receives the
+size, annotation, tag, and exact payload. -/
+def foldPayload {β : Type u}
+    (leaf : {n : Nat} → Option Ann → Option Tag → LeafFamily.Leaf F n → β)
+    (empty : β) (node : Option Ann → β → β → β) :
+    {n : Nat} → (layout : Layout Ann Tag n) → Payload F Ann Tag layout → β
+  | _, .empty, _ => empty
+  | _, .leaf annotation tag _, payload => leaf annotation tag payload
+  | _, .node annotation left right, payload =>
+      node annotation (foldPayload leaf empty node left payload.1)
+        (foldPayload leaf empty node right payload.2)
+
+/-- One projected leaf, with its relative byte offset and dependent payload. -/
+structure LeafProjection (F : LeafFamily) (Ann : Type u) (Tag : Type u) where
+  offset : Nat
+  annotation : Option Ann
+  tag : Option Tag
+  size : Nat
+  payload : LeafFamily.Leaf F size
+
+def projectLeavesPayload : {n : Nat} → (layout : Layout Ann Tag n) →
+    Payload F Ann Tag layout → (start : Nat) → List (LeafProjection F Ann Tag)
+  | _, .empty, _, _ => []
+  | _, .leaf annotation tag size, payload, start =>
+      [{ offset := start, annotation := annotation, tag := tag, size := size, payload := payload }]
+  | _, .node _ left right, payload, start =>
+      projectLeavesPayload left payload.1 start ++
+        projectLeavesPayload right payload.2 (start + left.size)
+
+def projectLeaves (segment : Segment F Ann Tag n) : List (LeafProjection F Ann Tag) :=
+  projectLeavesPayload segment.layout segment.payload 0
+
 structure LeafIso (F G : LeafFamily) where
   equiv : (n : Nat) → LeafFamily.Leaf F n ≃ LeafFamily.Leaf G n
   bytes_eq : {n : Nat} → (x : LeafFamily.Leaf F n) → LeafFamily.bytes G ((equiv n) x) = LeafFamily.bytes F x
