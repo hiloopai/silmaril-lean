@@ -154,6 +154,7 @@ example : fixture.lookup 6 = some rightLeaf := by
 example : fixture.lookup 5 = some rightLeaf := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
     Leaf.covers, Span.Absolute.stop]
+example : ¬ middleLeaf.covers 5 := by decide
 example : fixture.lookup 7 = none := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
     Leaf.covers, Span.Absolute.stop]
