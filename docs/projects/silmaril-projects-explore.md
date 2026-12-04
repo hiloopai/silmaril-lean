@@ -124,7 +124,7 @@ The page first requests the 100-byte SQLite header with `Range: bytes=0-99` (nev
 - **206 Partial Content, identity bytes, `Content-Range: bytes 0-99/<length>` and a strong
   `ETag`.** SQLite runs in a worker using [sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs).
   Each cache miss requests an aligned 64 KiB range by default to reduce sequential round
-  trips.
+  trips. Sparse queries can transfer extra pages within each range.
 - **Other responses.** When lazy loading is unavailable, plain sql.js opens the database
   from a single full response. The fallback caps downloads at 256 MiB unless the reader
   chooses **Read it whole anyway** or uses `?load=full`. When the page was generated next to the

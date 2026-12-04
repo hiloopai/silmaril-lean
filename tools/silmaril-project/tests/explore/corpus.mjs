@@ -39,7 +39,9 @@ try{
   await page.waitForFunction(()=>window.explore?.ready&&!window.explore.busy,null,{timeout:60000});
   assert.match(await page.locator('#main').innerText(),/Software under test/);
   const landingHTTPBytes=databaseHTTPBytes();
-  assert.ok(landingHTTPBytes<2*1024*1024,'Corpus landing fetches less than 2 MiB of SQLite over HTTP');
+  // With 64 KiB chunks the sparse artifact lookups also fetch adjacent pages.
+  // Keep the query's separate 2 MiB page-read budget below.
+  assert.ok(landingHTTPBytes<12*1024*1024,`Corpus landing fetches ${landingHTTPBytes} bytes over HTTP (budget < 12 MiB)`);
   console.log('Corpus landing SQLite page bytes:',await checkReadBudget('Corpus landing'),'HTTP bytes:',landingHTTPBytes);
   assert.match(await page.locator('#main').innerText(),/32 contextual C → ELF statements/);
   assert.match(await page.locator('#main').innerText(),/15 registered function-equivalence statements · 15 connected binary viewer entries/);
