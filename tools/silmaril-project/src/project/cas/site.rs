@@ -102,6 +102,9 @@ pub fn verify(cas: Arc<dyn Cas>, site: &Value, verified: Option<&Value>) -> Resu
     let trees = Trees::new(cas.clone());
     for (path, storage) in blobs {
         let parts = components(path)?;
+        if path != SQLITE_PATH && path.eq_ignore_ascii_case(SQLITE_PATH) {
+            bail!("site blob {path} is a case variant of the reserved {SQLITE_PATH}");
+        }
         for (end, _) in path.match_indices('/').skip(1) {
             if blobs.contains_key(&path[..end]) {
                 bail!("site blob {path} is nested under blob {}", &path[..end]);
@@ -224,6 +227,7 @@ mod tests {
             ("/a//b", "unsafe Explorer filename"),
             ("/a/../b", "unsafe Explorer filename"),
             ("/", "unsafe Explorer filename"),
+            ("/Project.SQLite", "case variant of the reserved"),
         ] {
             rejects(&cas, &site(&[path]), reason);
         }

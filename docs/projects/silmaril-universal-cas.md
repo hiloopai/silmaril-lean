@@ -226,7 +226,8 @@ its kind. `size`, `sha256` and, for Xorb, `raw_cid` describe the file's
 logical bytes, so a reader can answer `HEAD` and build `Content-Range`
 without opening a pack. Every path has one source: a `blobs` path may not
 name a tree entry, lie below a tree leaf, or lie below another `blobs`
-path. The closure of a site record is exactly the bytes it serves.
+path. ASCII case variants of `/project.sqlite` are rejected, as in the
+tree. The closure of a site record is exactly the bytes it serves.
 
 Verification checks the record's fields, the tree, each blob's bytes
 against its `StorageRef`, and the one-source rule. For a snapshot it also
