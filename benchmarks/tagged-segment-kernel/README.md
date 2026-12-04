@@ -36,13 +36,13 @@ for three processes, with the fixed `control` row shown for scale.
 
 Median kernel milliseconds per check
 
-| bytes | control | KBytes bytes | fixed-tree bytes | packed bytes | generic bytes | full packed-leaf bytes | packedSlice? | generic slice ref | full packed-leaf lookup | sameBytes crossing-negative |
+| bytes | control | KBytes bytes | fixed-tree bytes | packed bytes | generic bytes | full packed-leaf bytes | packedSlice? | generic slice ref | full packed-leaf midpoint lookup | sameBytes negative (16-byte boundary) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 16 | 0.082 | 1.900 | 2.599 | 3.112 | 3.308 | 1.930 | 3.164 | 4.003 | 0.246 | 0.979 |
-| 64 | 0.093 | 6.317 | 8.631 | 8.803 | 8.742 | 7.348 | 5.511 | 5.732 | 0.283 | 0.763 |
-| 128 | 0.098 | 10.549 | 13.561 | 14.195 | 15.971 | 10.952 | 6.592 | 7.347 | 0.269 | 0.710 |
-| 512 | 0.092 | 45.950 | 52.595 | 53.814 | 56.246 | 47.272 | 20.985 | 22.066 | 0.289 | 0.702 |
-| 1024 | 0.092 | 105.382 | 135.041 | 131.065 | 128.764 | 109.658 | 43.844 | 44.467 | 0.297 | 0.751 |
+| 16 | 0.082 | 1.900 | 2.599 | 3.112 | 3.308 | 1.930 | 3.164 | 4.003 | 0.309 | 0.979 |
+| 64 | 0.093 | 6.317 | 8.631 | 8.803 | 8.742 | 7.348 | 5.511 | 5.732 | 0.304 | 0.763 |
+| 128 | 0.098 | 10.549 | 13.561 | 14.195 | 15.971 | 10.952 | 6.592 | 7.347 | 0.288 | 0.710 |
+| 512 | 0.092 | 45.950 | 52.595 | 53.814 | 56.246 | 47.272 | 20.985 | 22.066 | 0.311 | 0.702 |
+| 1024 | 0.092 | 105.382 | 135.041 | 131.065 | 128.764 | 109.658 | 43.844 | 44.467 | 0.344 | 0.751 |
 
 The 1 KiB run completed within the 180-second per-process cap. These are kernel declaration
 checks, not native execution timings. The fixed tree has four equal leaves. The slice rows all
