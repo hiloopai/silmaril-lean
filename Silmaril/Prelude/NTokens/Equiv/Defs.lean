@@ -73,7 +73,7 @@ def Q (τ : Type u) : Type u := Quotient (NTokens.setoid τ)
 def Q.mk (t : NTokens τ) : NTokens.Q τ := Quotient.mk (NTokens.setoid τ) t
 
 /-- Lift a function on `NTokens τ` through the quotient. -/
-def Q.lift {τ : Type u} {α : Sort*} (f : NTokens τ → α)
+def Q.lift.{v} {τ : Type u} {α : Sort v} (f : NTokens τ → α)
     (h : ∀ a b, NTokens.Equiv a b → f a = f b) : NTokens.Q τ → α :=
   Quotient.lift f (fun _ _ hab => h _ _ hab)
 

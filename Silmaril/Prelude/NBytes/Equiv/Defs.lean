@@ -74,7 +74,7 @@ def Q : Type := Quotient NBytes.setoid
 def Q.mk (t : NBytes) : NBytes.Q := Quotient.mk NBytes.setoid t
 
 /-- Lift a function on `NBytes` through the quotient. -/
-def Q.lift {α : Sort*} (f : NBytes → α)
+def Q.lift.{v} {α : Sort v} (f : NBytes → α)
     (h : ∀ a b, NBytes.Equiv a b → f a = f b) : NBytes.Q → α :=
   Quotient.lift f (fun _ _ hab => h _ _ hab)
 
