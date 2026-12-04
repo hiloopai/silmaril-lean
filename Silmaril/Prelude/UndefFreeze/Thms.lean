@@ -25,7 +25,10 @@ public import Silmaril.Prelude.UndefNSetBot.Thms
 * **Embeddings.** `Undef.toUndefNSet`, `Undef.toUndefSet` and `UndefNSet.toUndefSet` preserve
   both strata; `UndefSet.defined ∅` is defined (it is not `undef`), on every carrier.
 * **Top against bottom.** `UndefNSet.equivBot` preserves both strata and commutes with freeze,
-  but is not monotone, and neither is its inverse.
+  but is not monotone, and neither is its inverse. On ordinary pairs the foundation's partial
+  `UndefNSet.inter?` succeeds exactly where the bottom-tagged `⊓` is ordinary, with the same
+  result, and fails exactly where `⊓` is the marker; on the marker, `inter?` is neutral and `⊓`
+  absorbing.
 -/
 
 public section
@@ -211,6 +214,33 @@ above. -/
 theorem not_monotone_equivBot_symm :
     ¬ Monotone (equivBot.symm : UndefNSetBot α → UndefNSet α) :=
   fun h => not_undef_le_defined NSet'.univ (h (UndefNSetBot.undef_le UndefNSetBot.full))
+
+/-! ### The two partial and total meets
+
+The top-tagged `UndefNSet.inter?` and the bottom-tagged `⊓` agree on ordinary pairs whenever the
+intersection is admissible. They differ on disjoint pairs (outer `none` against the bottom) and on
+the marker (neutral against absorbing). -/
+
+/-- On ordinary pairs, a successful top-tagged `inter?` is the bottom-tagged meet. -/
+theorem defined_inter?_eq_some_iff_inf {s t u : NSet' α} :
+    (defined s).inter? (defined t) = some (defined u) ↔
+      UndefNSetBot.defined s ⊓ UndefNSetBot.defined t = UndefNSetBot.defined u := by
+  rw [defined_inter?_defined, UndefNSetBot.inf_defined_eq_defined_iff, ← NSet'.inter?_eq_some_iff]
+  cases s.inter? t <;> simp
+
+/-- On ordinary pairs, the top-tagged `inter?` fails exactly where the bottom-tagged meet is the
+marker. -/
+theorem defined_inter?_eq_none_iff_inf {s t : NSet' α} :
+    (defined s).inter? (defined t) = none ↔
+      UndefNSetBot.defined s ⊓ UndefNSetBot.defined t = UndefNSetBot.undef := by
+  rw [defined_inter?_defined, UndefNSetBot.inf_defined_eq_undef_iff, ← NSet'.inter?_eq_none_iff]
+  cases s.inter? t <;> simp
+
+/-- The marker is neutral for the top-tagged `inter?` and absorbing for the bottom-tagged `⊓`. -/
+theorem undef_inter?_full_ne_inf :
+    (undef : UndefNSet α).inter? full = some full ∧
+      (UndefNSetBot.undef ⊓ UndefNSetBot.full : UndefNSetBot α) = UndefNSetBot.undef :=
+  ⟨rfl, rfl⟩
 
 end UndefNSet
 

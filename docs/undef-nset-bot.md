@@ -67,9 +67,15 @@ it is monotone, on `Bool` it is not. It is always monotone on the ordinary branc
 ## The top-tagged `UndefNSet` is unchanged
 
 `UndefNSet α` keeps its order (`.undef` a fresh top) and its absence of meets
-(`UndefNSet.no_inf`). There, the partial intersection stays `NSet'.inter?`, whose `none` is an
-outer absence; a meet that "returned `undef`" would be an upper bound, not a lower one. In
-`UndefNSetBot` the same `none` becomes the bottom, which is why the bottom order is a lattice.
+(`UndefNSet.no_inf`). Its partial meet is the foundation's `UndefNSet.inter?`, which returns
+`Option`. There `.undef` is neutral, ordinary pairs meet by `NSet'.inter?`, and `none` is an
+outer absence: the pair has no lower bound. A meet that "returned `undef`" would be an upper
+bound, not a lower one. In `UndefNSetBot` the same `none` becomes the bottom, which is why the
+bottom order is a lattice. On ordinary pairs the two agree: `inter?` gives `some (.defined u)`
+iff `⊓` gives `.defined u`, and `none` iff `⊓` gives `.undef`
+(`UndefNSet.defined_inter?_eq_some_iff_inf`, `UndefNSet.defined_inter?_eq_none_iff_inf`). On
+the marker they differ: `inter?` treats it as neutral, `⊓` as absorbing
+(`UndefNSet.undef_inter?_full_ne_inf`).
 
 `UndefNSet.equivBot : UndefNSet α ≃ UndefNSetBot α` relabels one as the other. It preserves both
 strata and commutes with freeze (`freeze_equivBot`), but is not monotone, and neither is its
