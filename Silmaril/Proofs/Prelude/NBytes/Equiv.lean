@@ -79,7 +79,7 @@ private theorem map_mod256_eq_id (bs : List Nat) (h : ∀ b ∈ bs, b < 256) :
   | nil => intro _; rfl
   | cons b rest ih =>
     intro h
-    have hb    : b % 256 = b := Nat.mod_eq_of_lt (h b (List.mem_cons_self _ _))
+    have hb    : b % 256 = b := Nat.mod_eq_of_lt (h b List.mem_cons_self)
     have hrest : ∀ b' ∈ rest, b' < 256 :=
       fun b' hb' => h b' (List.mem_cons_of_mem _ hb')
     simp only [List.map_cons, hb, ih hrest]
@@ -105,10 +105,8 @@ theorem toListChildren_map_singleLeaf (bs : List Nat) :
   induction bs with
   | nil => rfl
   | cons b rest ih =>
-    -- leafBytes (1, b) = [b % 256] by definitional evaluation
-    have hleaf : NBytes.leafBytes (1, b) = [b % 256] := rfl
-    simp only [List.map_cons, NTree.toListChildren_cons_eq, NTree.toList_leaf_eq, hleaf,
-               List.singleton_append]
+    simp only [List.map_cons, NTree.toListChildren_cons_eq, NTree.toList_leaf_eq,
+               NBytes.leafBytes, List.singleton_append]
     rw [ih]
 
 -- ---------------------------------------------------------------------------
