@@ -10,6 +10,14 @@ The `Silmaril.Span.Relative` type is the only slice seam. Bit-vector spans measu
 
 The constructors provide native modulo wrapping, exact checked `Nat` bounds, `toNat` laws, named width casts, Fin-indexed byte lookup, checked lookup, and checked/proof-taking slices. List and `ByteArray` conversion keeps an explicit exact length. `PackedBytes.ofBits?` checks divisibility by eight before the width cast, and its theorem records the payload round trip.
 
+## Coordination seams
+
+The stream coordination uses the existing `Silmaril.Prelude.Span.Defs` API. Public contained slices take `r : Span.Relative` and `r.Fits n`, with `r.length` as the result width. Bit-vector spans measure bits and byte-vector spans measure bytes. The empty span at `n` is valid and is covered by the focused tests. No Memory or Cellwise import is needed.
+
+The downstream `Silmaril/Prelude/PossibleString/PackedSlice/Defs.lean` API currently uses absolute addresses and `PackedNat (8 * s.length)`. A future adapter can re-base the absolute span through the existing Span functions and transport widths explicitly with `Nat.mul_comm` between `8 * n` and `n * 8`. That migration remains outside this PR.
+
+The fixed-stream boundary is documented in [`docs/projects/fixed-streams.md`](fixed-streams.md). `FixedBits.bitVecEquiv` and `FixedBits.packedWordEquiv` are whole-word MSB-first views. `FixedBits.packedLEEquiv`, `PackedLog`, and `PageContent` use address zero at the low byte lane while retaining MSB-first order inside each byte. The existing `FixedBits.getByte_word_reverse` and `PageContent.toPackedLE_toFixedBits` laws record the boundary. `PackedBytes.ofBits?` keeps partial bit lengths explicit by accepting only widths divisible by eight.
+
 ## What survives from held reference #7541
 
 The reusable part is the raw codec shape. The held branch's shift and mask operations, little-endian byte order, exact-length list conversion, and division/bitwise proof strategy remain applicable when a later implementation needs a kernel-oriented codec. Those ideas are restated here against native `BitVec` operations and the current `Span.Relative` seam.
