@@ -176,3 +176,39 @@ main definitions and theorems, and accurately reported checks. Publish draft PRs
 early; make them ready for CI once their scope is reviewable. Release only after
 the required checks pass. Code and documentation must be understandable and
 verifiable using this repository and its public dependencies.
+
+## Process memory adapter
+
+This slice keeps the existing Linux process model and adds a direct value-only
+projection in [`Silmaril.Process.Memory.Canonical`](../Silmaril/Process/Memory/Canonical.lean).
+`Process.Memory` retains a finite `Std.ExtHashMap Nat (BitVec 8)` backing and
+`List Region` metadata. Its existing `permits`, `checkSpan`, `readWith`,
+`writeBytes` and `WritesWithin` definitions remain the access and frame boundary.
+
+`backing` constructs canonical `Silmaril.Machine.Memory` through the named
+`Memory.ofReader` seam. The laws use `Memory.readByte?`,
+`Memory.readByte?_ofReader`, `Memory.ofReader_readByte?` and
+`Memory.mem_point_iff_readByte?`. `Projection` retains regions beside the
+value-only memory. Finite-map recomposition is a same-region replacement and
+its actual backing agreement is stated separately. BitVec 8/UInt8 agreement,
+stored zero, holes, checked reads, writes, metadata retention and outside-span
+framing remain explicit in this adapter. The general read and write projection
+lemmas reuse `readWith_get`, `writeBytes_get` and `writeBytes_writesOnly`, while
+`readWith_eq` supplies the converse under its existing permission and backing
+premises.
+
+The adapter keeps its interface direct and value-only. It adds no range-first agreement, span,
+packed-byte or permission representation. It does not change mapping, access,
+load, route or UB behavior. Existing ImageAccess definitions and checks continue
+to distinguish mapped permission reads, execute reads, `.fault`, `.unavailable`,
+`.ub` and `.delegate` routes. Empty reads follow the existing positive-address
+limit convention. Loaded range agreement remains with its separate owner.
+
+Focused checks use the pinned Docker toolchain with host networking.
+
+```sh
+lake build --wfail Silmaril.Process.Memory.Canonical \
+  Silmaril.Process.Memory.Canonical.Checks \
+  Silmaril.Process.ImageAccess.X86.Checks \
+  Silmaril.Process.ImageAccess.X86.FragmentChecks
+```
