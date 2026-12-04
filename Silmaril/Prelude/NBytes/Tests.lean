@@ -25,37 +25,43 @@ example : (singleton 1 0xAB).byteLen = 1 := by decide +kernel
 example : (singleton 3 0xABCDEF).wf = true := by decide +kernel
 example : (singleton 3 0xABCDEF).byteLen = 3 := by decide +kernel
 
+-- Raw construction wraps high bits explicitly, while checked construction rejects them.
+example : (singleton 1 0x1AB).toList = [0xAB] := by decide +kernel
+example : (singletonChecked? 1 0x1AB : Option NBytes) = none := by decide +kernel
+example : (singletonChecked? 1 0xAB : Option NBytes).isSome := by decide +kernel
+
 -- unary branch
 example :
-    let t : NBytes := branch [leaf (2, 0xBEEF)] [2] 2
+    let t : NBytes := branch [leaf (rawPayload 2 0xBEEF)] [2] 2
     t.wf = true := by decide +kernel
 
 -- binary branch
 example :
-    let t : NBytes := branch [leaf (1, 0xAA), leaf (2, 0xBBCC)] [1, 2] 3
+    let t : NBytes := branch [leaf (rawPayload 1 0xAA), leaf (rawPayload 2 0xBBCC)] [1, 2] 3
     t.wf = true := by decide +kernel
 
 -- nested branches
 example :
-    let left  : NBytes := branch [leaf (1, 0x01), leaf (1, 0x02)] [1, 1] 2
-    let right : NBytes := branch [leaf (2, 0x0304)] [2] 2
+    let left  : NBytes := branch [leaf (rawPayload 1 0x01), leaf (rawPayload 1 0x02)] [1, 1] 2
+    let right : NBytes := branch [leaf (rawPayload 2 0x0304)] [2] 2
     let t : NBytes := branch [left, right] [2, 2] 4
     t.wf = true := by decide +kernel
 
 /-! ## leafBytes expansion -/
 
 -- zero-byte leaf: empty list
-example : leafBytes (0, 42) = [] := by decide +kernel
+example : leafBytes (rawPayload 0 42) = [] := by decide +kernel
 
 -- one-byte leaf: single byte (0xAB = 171)
-example : leafBytes (1, 0xAB) = [0xAB] := by decide +kernel
+example : leafBytes (rawPayload 1 0xAB) = [0xAB] := by decide +kernel
 
 -- two-byte leaf: little-endian order
 -- 0xBEEF = 48879; byte 0 = 0xEF (= 239), byte 1 = 0xBE (= 190)
-example : leafBytes (2, 0xBEEF) = [0xEF, 0xBE] := by decide +kernel
+example : leafBytes (rawPayload 2 0xBEEF) = [0xEF, 0xBE] := by decide +kernel
 
 -- three-byte leaf: 0xABCDEF; bytes [0xEF, 0xCD, 0xAB]
-example : leafBytes (3, 0xABCDEF) = [0xEF, 0xCD, 0xAB] := by decide +kernel
+example : leafBytes (rawPayload 3 0xABCDEF) = [0xEF, 0xCD, 0xAB] := by decide +kernel
+example : leafBytes (rawPayload 3 0xAB0000) = [0x00, 0x00, 0xAB] := by decide +kernel
 
 /-! ## toList (byte stream denotation) -/
 
@@ -69,13 +75,13 @@ example : (singleton 2 0xBEEF).toList = [0xEF, 0xBE] := by decide +kernel
 
 -- flat branch: concatenates leaf byte streams
 example :
-    let t : NBytes := branch [leaf (1, 0xAA), leaf (1, 0xBB)] [1, 1] 2
+    let t : NBytes := branch [leaf (rawPayload 1 0xAA), leaf (rawPayload 1 0xBB)] [1, 1] 2
     t.toList = [0xAA, 0xBB] := by decide +kernel
 
 -- nested: check in-order byte stream
 example :
-    let left  : NBytes := branch [leaf (1, 0x01), leaf (1, 0x02)] [1, 1] 2
-    let right : NBytes := branch [leaf (2, 0x0304)] [2] 2
+    let left  : NBytes := branch [leaf (rawPayload 1 0x01), leaf (rawPayload 1 0x02)] [1, 1] 2
+    let right : NBytes := branch [leaf (rawPayload 2 0x0304)] [2] 2
     let t : NBytes := branch [left, right] [2, 2] 4
     t.toList = [0x01, 0x02, 0x04, 0x03] := by decide +kernel
 
@@ -84,7 +90,7 @@ example :
 example : NBytes.empty.byteLen = 0 := by decide +kernel
 example : (singleton 3 0).byteLen = 3 := by decide +kernel
 example :
-    NBytes.byteLen (branch [leaf (1, 0xAA), leaf (2, 0xBBCC)] [1, 2] 3 : NBytes) = 3 :=
+    NBytes.byteLen (branch [leaf (rawPayload 1 0xAA), leaf (rawPayload 2 0xBBCC)] [1, 2] 3 : NBytes) = 3 :=
   by decide +kernel
 
 /-! ## get? routing -/
@@ -108,7 +114,7 @@ example : (singleton 2 0xBEEF).get? 2 = none := by decide +kernel
 -- Flat branch: routes across child caches
 -- 0xBBCC: byte 0 = 0xCC, byte 1 = 0xBB
 example :
-    let t : NBytes := branch [leaf (1, 0xAA), leaf (2, 0xBBCC)] [1, 2] 3
+    let t : NBytes := branch [leaf (rawPayload 1 0xAA), leaf (rawPayload 2 0xBBCC)] [1, 2] 3
     t.get? 0 = some 0xAA ∧
     t.get? 1 = some 0xCC ∧
     t.get? 2 = some 0xBB ∧
@@ -117,8 +123,8 @@ example :
 
 -- Nested routing: routes through inner branch caches
 example :
-    let left  : NBytes := branch [leaf (1, 0x01), leaf (1, 0x02)] [1, 1] 2
-    let right : NBytes := branch [leaf (2, 0x0304)] [2] 2
+    let left  : NBytes := branch [leaf (rawPayload 1 0x01), leaf (rawPayload 1 0x02)] [1, 1] 2
+    let right : NBytes := branch [leaf (rawPayload 2 0x0304)] [2] 2
     let t : NBytes := branch [left, right] [2, 2] 4
     t.get? 0 = some 0x01 ∧
     t.get? 1 = some 0x02 ∧
@@ -139,6 +145,6 @@ example :
 /-! ## toList_length theorem instance check -/
 
 example :
-    let t : NBytes := branch [leaf (1, 0xAA), leaf (2, 0xBBCC)] [1, 2] 3
+    let t : NBytes := branch [leaf (rawPayload 1 0xAA), leaf (rawPayload 2 0xBBCC)] [1, 2] 3
     t.toList.length = t.byteLen :=
   NBytes.toList_length (by decide +kernel)

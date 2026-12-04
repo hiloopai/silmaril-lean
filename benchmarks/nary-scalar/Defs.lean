@@ -123,14 +123,10 @@ def ntokFlat (bs : List UInt8) : NTokens UInt8 :=
     NTree.branch (bs.map NTree.leaf) (bs.map (fun _ => 1)) bs.length
 
 /-- Build a balanced `arity`-ary `NBytes` tree from a byte list.
-    Each leaf holds one byte as `(1, b.toNat)`.
-    **Migration note (session 2b05af7c):** when `NBytes` migrates from `NTree (Nat × Nat)` to
-    `NTree PackedByte` (or equivalent named struct), update this leaf constructor and the
-    prebuilt literals `nb2S`/`nb4S`/`nb8S` below.  `NBytes.get?` returns `Option Nat`
-    regardless, so agreement examples and bench.py routing claims need no change. -/
+    Each leaf holds one byte through `NBytes.rawPayload 1 b.toNat`. -/
 def nbytesNAryGo (arity fuel : Nat) : List UInt8 → NBytes
   | [] => NTree.empty
-  | [b] => NTree.leaf (1, b.toNat)  -- raw (Nat × Nat) leaf; update when struct lands
+  | [b] => NTree.leaf (NBytes.rawPayload 1 b.toNat)
   | bs =>
     if fuel = 0 then NTree.empty
     else
@@ -188,29 +184,24 @@ private def ntokFin2S : NTokens UInt8 :=
   let right : NTokens UInt8 := NTree.branch [NTree.leaf 69, NTree.leaf 70, NTree.leaf 71, NTree.leaf 72] [1,1,1,1] 4
   NTokens.ofFin 2 fun | ⟨0, _⟩ => left | ⟨_, _⟩ => right
 
--- Migration note (session 2b05af7c): nb2S / nb4S / nb8S use raw `NTree.leaf (Nat × Nat)`
--- leaf syntax.  After the NBytes leaf-struct migration, replace `(1, N)` with the new
--- constructor (e.g. `⟨1, N⟩` or `.mk 1 N`).  The agreement examples below use
--- `NBytes.get?` which returns `Option Nat` and do not need changing.
-
 /-- Binary `NBytes` for `sample8` (prebuilt literal, single-byte leaves). -/
 private def nb2S : NBytes := NTree.branch
-  [ NTree.branch [NTree.leaf (1,65), NTree.leaf (1,66), NTree.leaf (1,67), NTree.leaf (1,68)] [1,1,1,1] 4
-  , NTree.branch [NTree.leaf (1,69), NTree.leaf (1,70), NTree.leaf (1,71), NTree.leaf (1,72)] [1,1,1,1] 4
+  [ NTree.branch [NTree.leaf (NBytes.rawPayload 1 65), NTree.leaf (NBytes.rawPayload 1 66), NTree.leaf (NBytes.rawPayload 1 67), NTree.leaf (NBytes.rawPayload 1 68)] [1,1,1,1] 4
+  , NTree.branch [NTree.leaf (NBytes.rawPayload 1 69), NTree.leaf (NBytes.rawPayload 1 70), NTree.leaf (NBytes.rawPayload 1 71), NTree.leaf (NBytes.rawPayload 1 72)] [1,1,1,1] 4
   ] [4, 4] 8
 
 /-- 4-ary `NBytes` for `sample8` (prebuilt literal, single-byte leaves). -/
 private def nb4S : NBytes := NTree.branch
-  [ NTree.branch [NTree.leaf (1,65), NTree.leaf (1,66)] [1,1] 2
-  , NTree.branch [NTree.leaf (1,67), NTree.leaf (1,68)] [1,1] 2
-  , NTree.branch [NTree.leaf (1,69), NTree.leaf (1,70)] [1,1] 2
-  , NTree.branch [NTree.leaf (1,71), NTree.leaf (1,72)] [1,1] 2
+  [ NTree.branch [NTree.leaf (NBytes.rawPayload 1 65), NTree.leaf (NBytes.rawPayload 1 66)] [1,1] 2
+  , NTree.branch [NTree.leaf (NBytes.rawPayload 1 67), NTree.leaf (NBytes.rawPayload 1 68)] [1,1] 2
+  , NTree.branch [NTree.leaf (NBytes.rawPayload 1 69), NTree.leaf (NBytes.rawPayload 1 70)] [1,1] 2
+  , NTree.branch [NTree.leaf (NBytes.rawPayload 1 71), NTree.leaf (NBytes.rawPayload 1 72)] [1,1] 2
   ] [2, 2, 2, 2] 8
 
 /-- 8-ary `NBytes` for `sample8` (prebuilt literal, single-byte leaves, depth 1). -/
 private def nb8S : NBytes := NTree.branch
-  [ NTree.leaf (1,65), NTree.leaf (1,66), NTree.leaf (1,67), NTree.leaf (1,68)
-  , NTree.leaf (1,69), NTree.leaf (1,70), NTree.leaf (1,71), NTree.leaf (1,72)
+  [ NTree.leaf (NBytes.rawPayload 1 65), NTree.leaf (NBytes.rawPayload 1 66), NTree.leaf (NBytes.rawPayload 1 67), NTree.leaf (NBytes.rawPayload 1 68)
+  , NTree.leaf (NBytes.rawPayload 1 69), NTree.leaf (NBytes.rawPayload 1 70), NTree.leaf (NBytes.rawPayload 1 71), NTree.leaf (NBytes.rawPayload 1 72)
   ] [1,1,1,1,1,1,1,1] 8
 
 -- END DEFINITIONS
