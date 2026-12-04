@@ -1,0 +1,144 @@
+module
+
+public import Silmaril.Prelude.NBytes.Equiv.Defs
+import Silmaril.Prelude.NBytes.Thms
+import Silmaril.Prelude.NTree.Thms
+import Init.Data.List.Lemmas
+import Init.Omega
+
+/-! Proof helpers for `Silmaril.NBytes.Equiv`.  Imported (non-publicly) by
+    `Silmaril.Prelude.NBytes.Equiv.Thms`. -/
+
+public section
+namespace Silmaril.Proofs.Prelude.NBytes.Equiv
+
+open Silmaril Silmaril.NBytes Silmaril.NTree
+
+-- ---------------------------------------------------------------------------
+-- Range: every byte from `leafBytes` and `toList` is < 256
+-- ---------------------------------------------------------------------------
+
+/-- Every element of `leafBytes (len, val)` is a byte (< 256). -/
+theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) : b < 256 := by
+  induction len generalizing val with
+  | zero => simp [NBytes.leafBytes] at hb
+  | succ n ih =>
+    simp only [NBytes.leafBytes, List.mem_cons] at hb
+    rcases hb with rfl | hb'
+    · exact Nat.mod_lt _ (by norm_num)
+    · exact ih (val / 256) hb'
+
+/-- Every element of `toList t` is a byte (< 256).
+
+    Proved by mutual recursion on `NTree (Nat × Nat)` and its child list.
+    `termination_by sizeOf` follows the pattern in `Silmaril.Proofs.Prelude.NTree.Basic`. -/
+mutual
+  private theorem toList_lt_tree (t : NBytes) (b : Nat) (hb : b ∈ NBytes.toList t) : b < 256 := by
+    cases t with
+    | leaf p =>
+      obtain ⟨len, val⟩ := p
+      simp only [NBytes.toList, NTree.toList] at hb
+      exact leafBytes_lt len val b hb
+    | branch cs csz tot =>
+      simp only [NBytes.toList, NTree.toList] at hb
+      exact toList_lt_children cs b hb
+  termination_by sizeOf t
+
+  private theorem toList_lt_children (cs : List NBytes) (b : Nat)
+      (hb : b ∈ NTree.toListChildren NBytes.leafBytes cs) : b < 256 := by
+    cases cs with
+    | nil => simp [NTree.toListChildren] at hb
+    | cons c rest =>
+      simp only [NTree.toListChildren, List.mem_append] at hb
+      rcases hb with hc | hrest
+      · exact toList_lt_tree c b hc
+      · exact toList_lt_children rest b hrest
+  termination_by sizeOf cs
+end
+
+/-- Public wrapper: every element of `NBytes.toList t` is < 256. -/
+theorem toList_lt (t : NBytes) (b : Nat) (hb : b ∈ t.toList) : b < 256 :=
+  toList_lt_tree t b hb
+
+-- ---------------------------------------------------------------------------
+-- Auxiliary: list of bytes reduced modulo 256
+-- ---------------------------------------------------------------------------
+
+/-- If every element of `bs` is < 256, then `bs.map (· % 256) = bs`. -/
+private theorem map_mod256_eq_id (bs : List Nat) (h : ∀ b ∈ bs, b < 256) :
+    bs.map (· % 256) = bs := by
+  induction bs with
+  | nil => rfl
+  | cons b rest ih =>
+    simp only [List.map_cons, List.cons.injEq]
+    exact ⟨Nat.mod_eq_of_lt (h b (List.mem_cons_self _ _)),
+           ih (fun b' hb' => h b' (List.mem_cons_of_mem _ hb'))⟩
+
+-- ---------------------------------------------------------------------------
+-- Sum of a list of ones
+-- ---------------------------------------------------------------------------
+
+/-- `(List.replicate n 1).sum = n`. -/
+private theorem replicate_one_sum (n : Nat) : (List.replicate n 1).sum = n := by
+  induction n with
+  | zero => simp [List.replicate]
+  | succ k ih => simp only [List.replicate_succ, List.sum_cons, ih]; omega
+
+-- ---------------------------------------------------------------------------
+-- toListChildren of a mapped list of single-byte leaves
+-- ---------------------------------------------------------------------------
+
+/-- Expanding bytes as single-byte leaves then re-collecting yields `bs.map (· % 256)`. -/
+theorem toListChildren_map_singleLeaf (bs : List Nat) :
+    NTree.toListChildren NBytes.leafBytes (bs.map (fun b => NTree.leaf (1, b))) =
+    bs.map (· % 256) := by
+  induction bs with
+  | nil => rfl
+  | cons b rest ih =>
+    simp only [List.map_cons, NTree.toListChildren, NTree.toList, NBytes.leafBytes]
+    exact ih
+
+-- ---------------------------------------------------------------------------
+-- Main normal-form lemmas
+-- ---------------------------------------------------------------------------
+
+/-- `normalize t` is always well-formed. -/
+theorem normalize_wf (t : NBytes) : (NBytes.normalize t).wf = true := by
+  simp only [NBytes.normalize]
+  rw [NBytes.wf_branch]
+  refine ⟨?_, ?_, ?_⟩
+  · simp [List.length_map, List.length_replicate]
+  · exact replicate_one_sum _
+  · generalize t.toList = bs
+    induction bs with
+    | nil => rfl
+    | cons b rest ih =>
+      simp only [List.map_cons, List.length_cons, List.replicate_succ, NTree.wfChildren_cons]
+      exact ⟨rfl, rfl, ih⟩
+
+/-- `toList (normalize t) = (toList t).map (· % 256)`.
+
+    Holds by definitional reduction: `normalize t` is a flat branch, `toList` unfolds to
+    `toListChildren leafBytes`, and each single-byte leaf contributes `[b % 256]`. -/
+theorem normalize_toList_map (t : NBytes) :
+    (NBytes.normalize t).toList = t.toList.map (· % 256) :=
+  toListChildren_map_singleLeaf t.toList
+
+/-- `toList (normalize t) = toList t` (bytes in `toList t` are already in [0, 255]). -/
+theorem normalize_toList_eq (t : NBytes) : (NBytes.normalize t).toList = t.toList :=
+  (normalize_toList_map t).trans (map_mod256_eq_id _ (fun b hb => toList_lt t b hb))
+
+/-- `normalize a = normalize b ↔ a.toList = b.toList`.
+
+    The ← direction is immediate from the definition (normalize only reads `toList`).
+    The → direction uses `normalize_toList_eq` to cancel normalize on both sides. -/
+theorem normalize_eq_iff (a b : NBytes) :
+    NBytes.normalize a = NBytes.normalize b ↔ a.toList = b.toList := by
+  constructor
+  · intro h
+    have := congr_arg NBytes.toList h
+    rwa [normalize_toList_eq, normalize_toList_eq] at this
+  · intro h
+    simp only [NBytes.normalize, h]
+
+end Silmaril.Proofs.Prelude.NBytes.Equiv
