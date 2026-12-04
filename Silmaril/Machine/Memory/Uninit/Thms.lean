@@ -105,13 +105,6 @@ theorem Nondet.toUninit_le_iff {n : Nondet} {u : Uninit} :
 theorem Nondet.toUninit_least {n : Nondet} {u : Uninit} (h : n ≼ u.freeze) :
     n.toUninit.freeze ≼ u.freeze := Nondet.toUninit_le_iff.mpr h
 
-theorem Uninit.toUninit_freeze (u : Uninit) :
-    u.freeze.toUninit = u := by
-  apply Uninit.ext
-  apply Nondet.ext
-  funext a
-  exact normalizeCell_eq_of_cellOK (u.fiber_kind a)
-
 theorem Nondet.ext {a b : Nondet} (h : a.point = b.point) : a = b := by
   cases a with
   | mk ea pa ha =>
@@ -128,6 +121,13 @@ theorem Nondet.ext {a b : Nondet} (h : a.point = b.point) : a = b := by
             exact propext (ha s v |>.trans (hb s v).symm)
       cases he
       rfl
+
+theorem Uninit.toUninit_freeze (u : Uninit) :
+    u.freeze.toUninit = u := by
+  apply Uninit.ext
+  apply Nondet.ext
+  funext a
+  exact normalizeCell_eq_of_cellOK (u.fiber_kind a)
 
 @[simp] theorem Nondet.toUninit_idempotent (n : Nondet) :
     n.toUninit.freeze.toUninit = n.toUninit := by
@@ -168,8 +168,14 @@ theorem strictOverapprox_not_reverse :
     ¬ strictOverapprox.toUninit.freeze ≼ strictOverapprox := by
   rw [Nondet.le_iff_point_subset]
   intro h
-  have h2 := h 0 (by rw [Memory.Nondet.toUninit_point]; simp [strictOverapprox])
-  simpa [strictOverapprox] using h2
+  have h2 : (2 : UInt8) ∈ strictOverapprox.toUninit.point 0 := by
+    rw [Memory.Nondet.toUninit_point]
+    have hn : ¬ (({0, 1} : Set UInt8).Subsingleton) := by
+      intro hs
+      exact (by decide : (0 : UInt8) ≠ 1) (hs (by simp) (by simp))
+    simp [strictOverapprox, normalizeCell, hn]
+  have h3 := h 0 h2
+  simp [strictOverapprox] at h3
 
 end
 end Silmaril.Machine.Memory
