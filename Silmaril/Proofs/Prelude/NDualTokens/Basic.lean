@@ -35,7 +35,6 @@ theorem wfChildren_cons_iff {c : NDualTree τ} {cs : List (NDualTree τ)}
     wf c = true ∧ t = c.tokenCount ∧ b = c.byteSpan ∧ wfChildren cs ct cb = true := by
   simp only [NDualTree.wfChildren, Bool.and_eq_true, beq_iff_eq, and_assoc]
 
-/-- wfChildren implies equal lengths. -/
 theorem wfChildren_lengths {cs : List (NDualTree τ)} {ct cb : List Nat}
     (hwfc : wfChildren cs ct cb = true) :
     cs.length = ct.length ∧ cs.length = cb.length := by
@@ -51,158 +50,197 @@ theorem wfChildren_lengths {cs : List (NDualTree τ)} {ct cb : List Nat}
     obtain ⟨hl1, hl2⟩ := ih hrest
     exact ⟨by simp [hl1], by simp [hl2]⟩
 
-/-- For wfChildren, any element is well-formed. -/
-theorem wfChildren_get_wf {cs : List (NDualTree τ)} {ct cb : List Nat}
+/-- For wfChildren, element `i` is well-formed and its caches are correct. -/
+theorem wfChildren_get {cs : List (NDualTree τ)} {ct cb : List Nat}
     (hwfc : wfChildren cs ct cb = true)
-    (i : Nat) (hi : i < cs.length) : wf (cs.get ⟨i, hi⟩) = true := by
-  induction cs generalizing ct cb i with
-  | nil => exact absurd hi (Nat.not_lt_zero _)
+    (i : Fin cs.length) :
+    wf (cs.get i) = true ∧
+    ct.get ⟨i.val, (wfChildren_lengths hwfc).1 ▸ i.isLt⟩ = (cs.get i).tokenCount ∧
+    cb.get ⟨i.val, (wfChildren_lengths hwfc).2 ▸ i.isLt⟩ = (cs.get i).byteSpan := by
+  induction cs generalizing ct cb with
+  | nil => exact Fin.elim0 i
   | cons c cs' ih =>
     rcases ct with _ | ⟨t, ct'⟩
     · exact absurd (wfChildren_lengths hwfc).1 (by simp)
     · rcases cb with _ | ⟨b, cb'⟩
       · exact absurd (wfChildren_lengths hwfc).2 (by simp)
       · rw [wfChildren_cons_iff] at hwfc
-        obtain ⟨hcwf, _, _, hrest⟩ := hwfc
-        cases i with
-        | zero => simpa using hcwf
-        | succ i' =>
-          exact ih hrest i' (Nat.lt_of_succ_lt_succ (List.length_cons c cs' ▸ hi))
-
-/-- For wfChildren, the token cache entry for child i equals (toList cs[i]).length. -/
-theorem wfChildren_token_len {cs : List (NDualTree τ)} {ct cb : List Nat}
-    (hwfc : wfChildren cs ct cb = true)
-    (i : Nat) (hi : i < cs.length) :
-    ct.get ⟨i, (wfChildren_lengths hwfc).1 ▸ hi⟩ =
-      (toList (cs.get ⟨i, hi⟩)).length := by
-  induction cs generalizing ct cb i with
-  | nil => exact absurd hi (Nat.not_lt_zero _)
-  | cons c cs' ih =>
-    rcases ct with _ | ⟨t, ct'⟩
-    · exact absurd (wfChildren_lengths hwfc).1 (by simp)
-    · rcases cb with _ | ⟨b, cb'⟩
-      · exact absurd (wfChildren_lengths hwfc).2 (by simp)
-      · rw [wfChildren_cons_iff] at hwfc
-        obtain ⟨hcwf, htc, _, hrest⟩ := hwfc
-        cases i with
-        | zero =>
-          simp only [List.get_cons_zero]
-          rw [htc]; exact (toList_length_eq_tokenCount_of_wf hcwf).symm
-        | succ i' =>
-          exact ih hrest i' (Nat.lt_of_succ_lt_succ (List.length_cons c cs' ▸ hi))
-
-/-- For wfChildren, the byte cache entry for child i equals ((toList cs[i]).map snd).sum. -/
-theorem wfChildren_byte_sum {cs : List (NDualTree τ)} {ct cb : List Nat}
-    (hwfc : wfChildren cs ct cb = true)
-    (i : Nat) (hi : i < cs.length) :
-    cb.get ⟨i, (wfChildren_lengths hwfc).2 ▸ hi⟩ =
-      ((toList (cs.get ⟨i, hi⟩)).map Prod.snd).sum := by
-  induction cs generalizing ct cb i with
-  | nil => exact absurd hi (Nat.not_lt_zero _)
-  | cons c cs' ih =>
-    rcases ct with _ | ⟨t, ct'⟩
-    · exact absurd (wfChildren_lengths hwfc).1 (by simp)
-    · rcases cb with _ | ⟨b, cb'⟩
-      · exact absurd (wfChildren_lengths hwfc).2 (by simp)
-      · rw [wfChildren_cons_iff] at hwfc
-        obtain ⟨hcwf, _, hbc, hrest⟩ := hwfc
-        cases i with
-        | zero =>
-          simp only [List.get_cons_zero]
-          rw [hbc]; exact (toList_map_snd_sum_eq_byteSpan_of_wf hcwf).symm
-        | succ i' =>
-          exact ih hrest i' (Nat.lt_of_succ_lt_succ (List.length_cons c cs' ▸ hi))
+        obtain ⟨hcwf, htc, hbc, hrest⟩ := hwfc
+        cases i using Fin.cases with
+        | zero => exact ⟨hcwf, htc, hbc⟩
+        | succ i' => exact ih hrest i'
 
 /-! ## Actual measure = cached measure for wf trees -/
 
-theorem tokenMeasure_eq_tokenCount_of_wf : ∀ {t : NDualTree τ},
-    t.wf = true → t.tokenMeasure = t.tokenCount := by
-  intro t hwf
-  match t with
-  | leaf v w => rfl
-  | branch cs ct cb tt tb =>
-    rw [wf_branch_iff] at hwf
-    obtain ⟨_, _, htt, _, hwfc⟩ := hwf
-    simp only [NDualTree.tokenMeasure, NDualTree.tokenCount, ← htt]
-    induction cs generalizing ct cb with
+mutual
+  private theorem tokenMeasure_eq_tokenCount_of_wf_core (t : NDualTree τ)
+      (hwf : t.wf = true) : t.tokenMeasure = t.tokenCount := by
+    cases t with
+    | leaf v w => rfl
+    | branch cs ct cb tt tb =>
+      rw [wf_branch_iff] at hwf
+      obtain ⟨_, _, htt, _, hwfc⟩ := hwf
+      simp only [NDualTree.tokenMeasure, NDualTree.tokenCount, ← htt]
+      exact tokenMeasureList_eq_sum_core cs ct cb hwfc
+  termination_by sizeOf t
+
+  private theorem tokenMeasureList_eq_sum_core (cs : List (NDualTree τ))
+      (ct cb : List Nat) (hwfc : wfChildren cs ct cb = true) :
+      tokenMeasureList cs = ct.sum := by
+    cases cs with
     | nil =>
       rcases ct with _ | _
       · simp [NDualTree.tokenMeasureList]
-      · simp [NDualTree.wfChildren] at hwfc
-    | cons c cs' ih =>
+      · exact absurd (wfChildren_lengths hwfc).1 (by simp)
+    | cons c cs' =>
       rcases ct with _ | ⟨t', ct'⟩
-      · simp [NDualTree.wfChildren] at hwfc
+      · exact absurd (wfChildren_lengths hwfc).1 (by simp)
       · rcases cb with _ | ⟨b', cb'⟩
-        · simp [NDualTree.wfChildren] at hwfc
+        · exact absurd (wfChildren_lengths hwfc).2 (by simp)
         · rw [wfChildren_cons_iff] at hwfc
           obtain ⟨hcwf, htc, _, hrest⟩ := hwfc
           simp only [NDualTree.tokenMeasureList, List.sum_cons]
-          rw [← tokenMeasure_eq_tokenCount_of_wf hcwf, ← htc]
-          congr 1; exact ih hrest
-termination_by t => t
+          rw [htc, tokenMeasure_eq_tokenCount_of_wf_core c hcwf]
+          congr 1
+          exact tokenMeasureList_eq_sum_core cs' ct' cb' hrest
+  termination_by sizeOf cs
+end
 
-theorem byteMeasure_eq_byteSpan_of_wf : ∀ {t : NDualTree τ},
-    t.wf = true → t.byteMeasure = t.byteSpan := by
-  intro t hwf
-  match t with
-  | leaf v w => rfl
-  | branch cs ct cb tt tb =>
-    rw [wf_branch_iff] at hwf
-    obtain ⟨_, _, _, htb, hwfc⟩ := hwf
-    simp only [NDualTree.byteMeasure, NDualTree.byteSpan, ← htb]
-    induction cs generalizing ct cb with
+theorem tokenMeasure_eq_tokenCount_of_wf {t : NDualTree τ} (hwf : t.wf = true) :
+    t.tokenMeasure = t.tokenCount :=
+  tokenMeasure_eq_tokenCount_of_wf_core t hwf
+
+mutual
+  private theorem byteMeasure_eq_byteSpan_of_wf_core (t : NDualTree τ)
+      (hwf : t.wf = true) : t.byteMeasure = t.byteSpan := by
+    cases t with
+    | leaf v w => rfl
+    | branch cs ct cb tt tb =>
+      rw [wf_branch_iff] at hwf
+      obtain ⟨_, _, _, htb, hwfc⟩ := hwf
+      simp only [NDualTree.byteMeasure, NDualTree.byteSpan, ← htb]
+      exact byteMeasureList_eq_sum_core cs ct cb hwfc
+  termination_by sizeOf t
+
+  private theorem byteMeasureList_eq_sum_core (cs : List (NDualTree τ))
+      (ct cb : List Nat) (hwfc : wfChildren cs ct cb = true) :
+      byteMeasureList cs = cb.sum := by
+    cases cs with
     | nil =>
       rcases cb with _ | _
       · simp [NDualTree.byteMeasureList]
-      · simp [NDualTree.wfChildren] at hwfc
-    | cons c cs' ih =>
+      · exact absurd (wfChildren_lengths hwfc).2 (by simp)
+    | cons c cs' =>
       rcases ct with _ | ⟨t', ct'⟩
-      · simp [NDualTree.wfChildren] at hwfc
+      · exact absurd (wfChildren_lengths hwfc).1 (by simp)
       · rcases cb with _ | ⟨b', cb'⟩
-        · simp [NDualTree.wfChildren] at hwfc
+        · exact absurd (wfChildren_lengths hwfc).2 (by simp)
         · rw [wfChildren_cons_iff] at hwfc
           obtain ⟨hcwf, _, hbc, hrest⟩ := hwfc
           simp only [NDualTree.byteMeasureList, List.sum_cons]
-          rw [← byteMeasure_eq_byteSpan_of_wf hcwf, ← hbc]
-          congr 1; exact ih hrest
-termination_by t => t
+          rw [hbc, byteMeasure_eq_byteSpan_of_wf_core c hcwf]
+          congr 1
+          exact byteMeasureList_eq_sum_core cs' ct' cb' hrest
+  termination_by sizeOf cs
+end
 
-/-! ## toList length lemmas -/
+theorem byteMeasure_eq_byteSpan_of_wf {t : NDualTree τ} (hwf : t.wf = true) :
+    t.byteMeasure = t.byteSpan :=
+  byteMeasure_eq_byteSpan_of_wf_core t hwf
 
-theorem toList_length_eq_tokenMeasure : ∀ (t : NDualTree τ),
-    (toList t).length = tokenMeasure t := by
-  intro t
-  match t with
-  | leaf v w => simp [NDualTree.toList, NDualTree.tokenMeasure]
-  | branch cs _ _ _ _ =>
-    simp only [NDualTree.toList, NDualTree.tokenMeasure]
-    induction cs with
+/-! ## toList length and byte-sum lemmas -/
+
+mutual
+  private theorem toList_length_eq_tokenMeasure_core (t : NDualTree τ) :
+      (toList t).length = tokenMeasure t := by
+    cases t with
+    | leaf v w => simp [NDualTree.toList, NDualTree.tokenMeasure]
+    | branch cs _ _ _ _ =>
+      simp only [NDualTree.toList, NDualTree.tokenMeasure]
+      exact toListChildren_length_eq_tokenMeasureList_core cs
+  termination_by sizeOf t
+
+  private theorem toListChildren_length_eq_tokenMeasureList_core (cs : List (NDualTree τ)) :
+      (toListChildren cs).length = tokenMeasureList cs := by
+    cases cs with
     | nil => simp [NDualTree.toListChildren, NDualTree.tokenMeasureList]
-    | cons c cs' ih =>
-      simp [NDualTree.toListChildren, NDualTree.tokenMeasureList, List.length_append,
-            toList_length_eq_tokenMeasure c, ih]
+    | cons c cs' =>
+      simp only [NDualTree.toListChildren, NDualTree.tokenMeasureList,
+                 List.length_append]
+      have h1 := toList_length_eq_tokenMeasure_core c
+      have h2 := toListChildren_length_eq_tokenMeasureList_core cs'
+      omega
+  termination_by sizeOf cs
+end
 
 theorem toList_length_eq_tokenCount_of_wf {t : NDualTree τ} (hwf : t.wf = true) :
     (toList t).length = tokenCount t :=
-  (toList_length_eq_tokenMeasure t).trans (tokenMeasure_eq_tokenCount_of_wf hwf)
+  (toList_length_eq_tokenMeasure_core t).trans (tokenMeasure_eq_tokenCount_of_wf hwf)
 
-theorem toList_map_snd_sum_eq_byteMeasure : ∀ (t : NDualTree τ),
-    ((toList t).map Prod.snd).sum = byteMeasure t := by
-  intro t
-  match t with
-  | leaf v w => simp [NDualTree.toList, NDualTree.byteMeasure]
-  | branch cs _ _ _ _ =>
-    simp only [NDualTree.toList, NDualTree.byteMeasure]
-    induction cs with
+mutual
+  private theorem toList_map_snd_sum_eq_byteMeasure_core (t : NDualTree τ) :
+      ((toList t).map Prod.snd).sum = byteMeasure t := by
+    cases t with
+    | leaf v w => simp [NDualTree.toList, NDualTree.byteMeasure]
+    | branch cs _ _ _ _ =>
+      simp only [NDualTree.toList, NDualTree.byteMeasure]
+      exact toListChildren_map_snd_sum_eq_byteMeasureList_core cs
+  termination_by sizeOf t
+
+  private theorem toListChildren_map_snd_sum_eq_byteMeasureList_core (cs : List (NDualTree τ)) :
+      ((toListChildren cs).map Prod.snd).sum = byteMeasureList cs := by
+    cases cs with
     | nil => simp [NDualTree.toListChildren, NDualTree.byteMeasureList]
-    | cons c cs' ih =>
-      simp [NDualTree.toListChildren, NDualTree.byteMeasureList,
-            List.map_append, List.sum_append,
-            toList_map_snd_sum_eq_byteMeasure c, ih]
+    | cons c cs' =>
+      simp only [NDualTree.toListChildren, NDualTree.byteMeasureList,
+                 List.map_append, List.sum_append]
+      have h1 := toList_map_snd_sum_eq_byteMeasure_core c
+      have h2 := toListChildren_map_snd_sum_eq_byteMeasureList_core cs'
+      omega
+  termination_by sizeOf cs
+end
 
 theorem toList_map_snd_sum_eq_byteSpan_of_wf {t : NDualTree τ} (hwf : t.wf = true) :
     ((toList t).map Prod.snd).sum = byteSpan t :=
-  (toList_map_snd_sum_eq_byteMeasure t).trans (byteMeasure_eq_byteSpan_of_wf hwf)
+  (toList_map_snd_sum_eq_byteMeasure_core t).trans (byteMeasure_eq_byteSpan_of_wf hwf)
+
+/-! ## findChild helper lemmas (identical structure to NTree) -/
+
+private theorem findChild_go_succ (csz : List Nat) (k base : Nat) :
+    NDualTree.findChild.go csz k (base + 1) =
+    (NDualTree.findChild.go csz k base).map (fun p => (p.1 + 1, p.2)) := by
+  induction csz generalizing k base with
+  | nil => simp [NDualTree.findChild.go]
+  | cons s ss ih =>
+    simp only [NDualTree.findChild.go]
+    by_cases hk : k < s
+    · simp [hk]
+    · simp only [hk, ite_false]
+      exact ih (k - s) (base + 1)
+
+theorem findChild_cons_lt {s : Nat} (ss : List Nat) {k : Nat} (hk : k < s) :
+    NDualTree.findChild (s :: ss) k = some (0, k) := by
+  simp [NDualTree.findChild, NDualTree.findChild.go, hk]
+
+theorem findChild_cons_ge {s : Nat} (ss : List Nat) {k : Nat} (hk : ¬ k < s) :
+    NDualTree.findChild (s :: ss) k =
+    (NDualTree.findChild ss (k - s)).map (fun p => (p.1 + 1, p.2)) := by
+  simp only [NDualTree.findChild, NDualTree.findChild.go, hk, ite_false]
+  exact findChild_go_succ ss (k - s) 0
+
+theorem findChild_lt_len {csz : List Nat} {k i lk : Nat}
+    (h : NDualTree.findChild csz k = some (i, lk)) : i < csz.length := by
+  induction csz generalizing k i lk with
+  | nil => simp [NDualTree.findChild, NDualTree.findChild.go] at h
+  | cons s ss ih =>
+    by_cases hk : k < s
+    · simp only [findChild_cons_lt ss hk, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨hi, _⟩ := h; simp only [List.length_cons]; omega
+    · rw [findChild_cons_ge ss hk] at h
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨⟨i', lk'⟩, hss, hi⟩ := h
+      simp only [Prod.mk.injEq] at hi
+      have hlt := ih hss; simp only [List.length_cons]; omega
 
 /-! ## getAtToken? spec -/
 
@@ -235,8 +273,8 @@ private theorem toListChildren_token_eq_core (cs : List (NDualTree τ)) :
   induction cs with
   | nil =>
     intro ct k hlen _
-    rcases ct with _ | _
-    · simp [NDualTree.toListChildren, findChild, findChild.go]
+    rcases ct with _ | ⟨_, _⟩
+    · simp [NDualTree.toListChildren, NDualTree.findChild, NDualTree.findChild.go]
     · simp at hlen
   | cons c cs' ih_list =>
     intro ct k hlen hsize
@@ -250,23 +288,19 @@ private theorem toListChildren_token_eq_core (cs : List (NDualTree τ)) :
         intro i hi; have := hsize (i + 1) (Nat.succ_lt_succ hi); simpa using this
       simp only [NDualTree.toListChildren]
       by_cases hk : k < tc
-      · rw [show findChild (tc :: ct') k = some (0, k) from by
-          simp [findChild, findChild.go, hk]]
-        simp only [List.getElem?_cons_zero]
+      · rw [findChild_cons_lt ct' hk]
         exact List.getElem?_append_left (htc_len ▸ hk)
-      · rw [show findChild (tc :: ct') k =
-            (findChild ct' (k - tc)).map (fun p => (p.1 + 1, p.2)) from by
-          simp only [findChild, findChild.go]
-          exact if_neg (Nat.not_lt.mpr (Nat.le_of_not_lt hk))]
-        rw [List.getElem?_append_right (htc_len ▸ Nat.le_of_not_lt hk), htc_len]
+      · rw [findChild_cons_ge ct' (by omega)]
+        rw [List.getElem?_append_right (by rw [htc_len]; omega), htc_len]
         rw [ih_list ct' (k - tc) hlen' hsize']
         cases h : findChild ct' (k - tc) with
         | none => simp
         | some p =>
+          simp only [Option.map_some]
           rcases p with ⟨i', lk'⟩
-          simp [List.getElem?_cons_succ]
+          simp only [List.getElem?_cons_succ]
 
-/-! ## getByToken? spec -/
+/-! ## getByToken? spec (mutual recursion) -/
 
 mutual
   private theorem getByToken?_spec_core (t : NDualTree τ) (hwf : t.wf = true) (k : Nat) :
@@ -278,21 +312,22 @@ mutual
       | zero => simp [List.getElem?_cons_zero]
       | succ k' =>
         simp only [Nat.succ_ne_zero, not_false_eq_true, ite_false]
-        exact (List.getElem?_eq_none _ _ (by
-          simp only [List.length_cons, List.length_nil]; omega)).symm
+        exact (List.getElem?_eq_none _ _ (by simp only [List.length_cons, List.length_nil]; omega)).symm
     | branch cs ct cb tt tb =>
       rw [wf_branch_iff] at hwf
       obtain ⟨_, _, _, _, hwfc⟩ := hwf
       simp only [NDualTree.getByToken?, NDualTree.toList]
-      rw [toListChildren_token_eq_core cs ct k
-            (wfChildren_lengths hwfc).1
-            (fun i hi => wfChildren_token_len hwfc i hi)]
+      have hsize_ok : ∀ i (hi : i < cs.length),
+          (toList (cs.get ⟨i, hi⟩)).length = ct.get ⟨i, (wfChildren_lengths hwfc).1 ▸ hi⟩ := by
+        intro i hi
+        obtain ⟨hwf_i, htok, _⟩ := wfChildren_get hwfc ⟨i, hi⟩
+        rw [htok]; exact toList_length_eq_tokenCount_of_wf hwf_i
+      rw [toListChildren_token_eq_core cs ct k (wfChildren_lengths hwfc).1 hsize_ok]
       cases h : findChild ct k with
       | none => rfl
       | some p =>
         rcases p with ⟨i, lk⟩
-        have hlt : i < cs.length :=
-          (wfChildren_lengths hwfc).1 ▸ findChild_lt_len h
+        have hlt : i < cs.length := (wfChildren_lengths hwfc).1 ▸ findChild_lt_len h
         rw [getAtToken?_spec cs i lk, List.getElem?_eq_getElem hlt]
         exact getByToken?_spec_children cs ct cb hwfc i hlt lk
   termination_by sizeOf t
@@ -301,29 +336,35 @@ mutual
       (hwfc : wfChildren cs ct cb = true)
       (i : Nat) (hlt : i < cs.length) (lk : Nat) :
       getByToken? (cs.get ⟨i, hlt⟩) lk = (toList (cs.get ⟨i, hlt⟩))[lk]? := by
-    exact getByToken?_spec_core (cs.get ⟨i, hlt⟩) (wfChildren_get_wf hwfc i hlt) lk
+    cases cs with
+    | nil => exact absurd hlt (Nat.not_lt_zero _)
+    | cons c cs' =>
+      cases i with
+      | zero =>
+        change getByToken? c lk = (toList c)[lk]?
+        rcases ct with _ | ⟨t', ct'⟩
+        · exact absurd (wfChildren_lengths hwfc).1 (by simp)
+        · rcases cb with _ | ⟨b', cb'⟩
+          · exact absurd (wfChildren_lengths hwfc).2 (by simp)
+          · rw [wfChildren_cons_iff] at hwfc
+            obtain ⟨hcwf, _, _, _⟩ := hwfc
+            exact getByToken?_spec_core c hcwf lk
+      | succ i' =>
+        have hlt' : i' < cs'.length := by simp only [List.length_cons] at hlt; omega
+        change getByToken? (cs'.get ⟨i', hlt'⟩) lk = (toList (cs'.get ⟨i', hlt'⟩))[lk]?
+        rcases ct with _ | ⟨t', ct'⟩
+        · exact absurd (wfChildren_lengths hwfc).1 (by simp)
+        · rcases cb with _ | ⟨b', cb'⟩
+          · exact absurd (wfChildren_lengths hwfc).2 (by simp)
+          · rw [wfChildren_cons_iff] at hwfc
+            obtain ⟨_, _, _, hrest⟩ := hwfc
+            exact getByToken?_spec_children cs' ct' cb' hrest i' hlt' lk
   termination_by sizeOf cs
 end
 
 theorem getByToken?_spec {t : NDualTree τ} (hwf : t.wf = true) (k : Nat) :
     getByToken? t k = (toList t)[k]? :=
   getByToken?_spec_core t hwf k
-
-/-! ## findChild_lt_len (token and byte) -/
-
-theorem findChild_lt_len {csz : List Nat} {k i lk : Nat}
-    (h : findChild csz k = some (i, lk)) : i < csz.length := by
-  unfold findChild at h
-  suffices ∀ base, findChild.go csz k base = some (i, lk) → i - base < csz.length by
-    have := this 0 h; omega
-  induction csz with
-  | nil => intro base h; simp [findChild.go] at h
-  | cons s ss ih =>
-    intro base h
-    simp only [findChild.go] at h
-    split at h
-    · cases h; simp; omega
-    · have hlt := ih (base + 1) h; simp only [List.length_cons]; omega
 
 /-! ## listGetByByte? helper lemmas -/
 
@@ -361,7 +402,9 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
     · by_cases hb : offset' < w
       · exact ⟨_, by simp [hw, hb]⟩
       · push_neg at hb; exact ih (offset' - w) (by omega)
-    · push_neg at hw; simp only [Nat.not_lt, Nat.le_zero] at hw; simp [hw] at *
+    · push_neg at hw
+      simp only [Nat.not_lt, Nat.le_zero] at hw
+      simp [hw] at *
       exact ih offset' (by omega)
 
 theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
@@ -421,8 +464,8 @@ private theorem toListChildren_byte_eq_core (cs : List (NDualTree τ)) :
   induction cs with
   | nil =>
     intro cb b hlen _
-    rcases cb with _ | _
-    · simp [NDualTree.toListChildren, findChild, findChild.go,
+    rcases cb with _ | ⟨_, _⟩
+    · simp [NDualTree.toListChildren, NDualTree.findChild, NDualTree.findChild.go,
             listGetByByte?, listGetByByte?.go]
     · simp at hlen
   | cons c cs' ih_list =>
@@ -437,17 +480,12 @@ private theorem toListChildren_byte_eq_core (cs : List (NDualTree τ)) :
         intro i hi; have := hbytes (i + 1) (Nat.succ_lt_succ hi); simpa using this
       simp only [NDualTree.toListChildren, listGetByByte?_append]
       by_cases hb : b < bc
-      · rw [show findChild (bc :: cb') b = some (0, b) from by
-          simp [findChild, findChild.go, hb]]
+      · rw [findChild_cons_lt cb' hb]
         simp only [List.getElem?_cons_zero]
         obtain ⟨p, hp⟩ := listGetByByte?_some_lt (hbc_sum ▸ hb)
         simp [hp]
       · push_neg at hb
-        rw [show findChild (bc :: cb') b =
-            (findChild cb' (b - bc)).map (fun p => (p.1 + 1, p.2)) from by
-          simp only [findChild, findChild.go]
-          exact if_neg (Nat.not_lt.mpr hb)]
-        -- sum = bc and bc ≤ b, so listGetByByte? on xs = none; normalize offset
+        rw [findChild_cons_ge cb' (Nat.not_lt.mpr hb)]
         have hcnone : listGetByByte? (toList c) b = none :=
           listGetByByte?_none (hbc_sum ▸ hb)
         simp only [hcnone, hbc_sum]
@@ -455,35 +493,42 @@ private theorem toListChildren_byte_eq_core (cs : List (NDualTree τ)) :
         cases h : findChild cb' (b - bc) with
         | none => simp
         | some p =>
+          simp only [Option.map_some]
           rcases p with ⟨i', lb'⟩
-          simp [List.getElem?_cons_succ]
+          simp only [List.getElem?_cons_succ]
 
-/-! ## getByByte? spec -/
+/-! ## getByByte? spec (mutual recursion) -/
 
 mutual
   private theorem getByByte?_spec_core (t : NDualTree τ) (hwf : t.wf = true) (b : Nat) :
       getByByte? t b = listGetByByte? (toList t) b := by
     cases t with
     | leaf v w =>
-      simp only [NDualTree.getByByte?, NDualTree.toList, listGetByByte?, listGetByByte?.go]
-      by_cases hw : 0 < w
-      · by_cases hb : b < w
-        · simp [hw, hb]
-        · push_neg at hb; simp [Nat.not_lt.mpr hb, hw]
-      · push_neg at hw; simp only [Nat.not_lt, Nat.le_zero] at hw; simp [hw]
+      simp only [NDualTree.getByByte?, NDualTree.toList, listGetByByte?]
+      unfold listGetByByte?.go
+      by_cases hb : b < w
+      · have hw : 0 < w := by omega
+        simp [hb, hw]
+      · push_neg at hb
+        have hnlt : ¬ b < w := Nat.not_lt.mpr hb
+        simp only [hnlt, ite_false]
+        have hcond : ¬ (0 < w ∧ b < w) := fun ⟨_, h⟩ => hnlt h
+        simp [hcond, listGetByByte?.go]
     | branch cs ct cb tt tb =>
       rw [wf_branch_iff] at hwf
       obtain ⟨_, _, _, _, hwfc⟩ := hwf
       simp only [NDualTree.getByByte?, NDualTree.toList]
-      rw [toListChildren_byte_eq_core cs cb b
-            (wfChildren_lengths hwfc).2
-            (fun i hi => wfChildren_byte_sum hwfc i hi)]
+      have hbytes_ok : ∀ i (hi : i < cs.length),
+          ((toList (cs.get ⟨i, hi⟩)).map Prod.snd).sum = cb.get ⟨i, (wfChildren_lengths hwfc).2 ▸ hi⟩ := by
+        intro i hi
+        obtain ⟨hwf_i, _, hbyt⟩ := wfChildren_get hwfc ⟨i, hi⟩
+        rw [hbyt]; exact toList_map_snd_sum_eq_byteSpan_of_wf hwf_i
+      rw [toListChildren_byte_eq_core cs cb b (wfChildren_lengths hwfc).2 hbytes_ok]
       cases h : findChild cb b with
       | none => rfl
       | some p =>
         rcases p with ⟨i, lb⟩
-        have hlt : i < cs.length :=
-          (wfChildren_lengths hwfc).2 ▸ findChild_lt_len h
+        have hlt : i < cs.length := (wfChildren_lengths hwfc).2 ▸ findChild_lt_len h
         rw [getAtByte?_spec cs i lb, List.getElem?_eq_getElem hlt]
         exact getByByte?_spec_children cs ct cb hwfc i hlt lb
   termination_by sizeOf t
@@ -492,7 +537,30 @@ mutual
       (hwfc : wfChildren cs ct cb = true)
       (i : Nat) (hlt : i < cs.length) (lb : Nat) :
       getByByte? (cs.get ⟨i, hlt⟩) lb = listGetByByte? (toList (cs.get ⟨i, hlt⟩)) lb := by
-    exact getByByte?_spec_core (cs.get ⟨i, hlt⟩) (wfChildren_get_wf hwfc i hlt) lb
+    cases cs with
+    | nil => exact absurd hlt (Nat.not_lt_zero _)
+    | cons c cs' =>
+      cases i with
+      | zero =>
+        change getByByte? c lb = listGetByByte? (toList c) lb
+        rcases ct with _ | ⟨t', ct'⟩
+        · exact absurd (wfChildren_lengths hwfc).1 (by simp)
+        · rcases cb with _ | ⟨b', cb'⟩
+          · exact absurd (wfChildren_lengths hwfc).2 (by simp)
+          · rw [wfChildren_cons_iff] at hwfc
+            obtain ⟨hcwf, _, _, _⟩ := hwfc
+            exact getByByte?_spec_core c hcwf lb
+      | succ i' =>
+        have hlt' : i' < cs'.length := by simp only [List.length_cons] at hlt; omega
+        change getByByte? (cs'.get ⟨i', hlt'⟩) lb =
+               listGetByByte? (toList (cs'.get ⟨i', hlt'⟩)) lb
+        rcases ct with _ | ⟨t', ct'⟩
+        · exact absurd (wfChildren_lengths hwfc).1 (by simp)
+        · rcases cb with _ | ⟨b', cb'⟩
+          · exact absurd (wfChildren_lengths hwfc).2 (by simp)
+          · rw [wfChildren_cons_iff] at hwfc
+            obtain ⟨_, _, _, hrest⟩ := hwfc
+            exact getByByte?_spec_children cs' ct' cb' hrest i' hlt' lb
   termination_by sizeOf cs
 end
 
@@ -512,7 +580,6 @@ theorem wfChildren_ofFn {n : Nat} (children : Fin n → NDualTree τ)
   | succ m ih =>
     rw [List.ofFn_succ, List.ofFn_succ, List.ofFn_succ]
     rw [wfChildren_cons_iff]
-    -- List.ofFn_succ tail uses children ⟨i+1, _⟩ = children i.succ (not castSucc)
     refine ⟨hwf ⟨0, Nat.zero_lt_succ m⟩, rfl, rfl, ?_⟩
     exact ih (fun i => children i.succ) (fun i => hwf i.succ)
 
