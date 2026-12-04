@@ -80,18 +80,16 @@ namespace Silmaril.Process.Permission.ELF
 open Silmaril.Process
 open Silmaril.Permission
 
-/-- The neutral RWX meaning of arbitrary ELF flags, retaining only PF_R/W/X. -/
-def flagsToRWX (flags : Nat) : RWX :=
-  ⟨⟨(if flags / 4 % 2 = 1 then 4 else 0) +
-      (if flags / 2 % 2 = 1 then 2 else 0) +
-      (if flags % 2 = 1 then 1 else 0), by
-        have hr : (if flags / 4 % 2 = 1 then 4 else 0) ≤ 4 := by split <;> omega
-        have hw : (if flags / 2 % 2 = 1 then 2 else 0) ≤ 2 := by split <;> omega
-        have hx : (if flags % 2 = 1 then 1 else 0) ≤ 1 := by split <;> omega
-        omega⟩⟩
-
+/-- The permission meaning of arbitrary ELF flags, retaining only PF_R/W/X. -/
 def flagsToPermissions (flags : Nat) : Permissions :=
   ⟨decide (flags / 4 % 2 = 1), decide (flags / 2 % 2 = 1), decide (flags % 2 = 1)⟩
+
+/-- The neutral RWX meaning of arbitrary ELF flags, retaining only PF_R/W/X. -/
+def flagsToRWX (flags : Nat) : RWX := (flagsToPermissions flags).toRWX
+
+theorem flagsToRWX_toPermissions (flags : Nat) :
+    (flagsToRWX flags).toPermissions = flagsToPermissions flags := by
+  exact RWX.toPermissions_toRWX (flagsToPermissions flags)
 
 theorem flagsToPermissions_agrees (flags : Nat) :
     flagsToPermissions flags =
@@ -109,6 +107,14 @@ theorem flagsToPermissions_segment (file : Silmaril.Formats.ELF.Bytes)
         (Silmaril.Process.LPS.ELFImage.segment file header) := by
   rw [flagsToPermissions_agrees]
   rfl
+
+/-- The neutral ELF meaning agrees directly with the LPS segment permissions. -/
+theorem flagsToRWX_segment (file : Silmaril.Formats.ELF.Bytes)
+    (header : Silmaril.Formats.ELF.ProgramHeader) :
+    (flagsToRWX header.flags).toPermissions =
+      Silmaril.Process.LPS.Machines.segmentPermissions
+        (Silmaril.Process.LPS.ELFImage.segment file header) := by
+  rw [flagsToRWX_toPermissions, flagsToPermissions_segment]
 
 end Silmaril.Process.Permission.ELF
 
@@ -224,6 +230,14 @@ theorem elf_segment_permissions_agree (file : Silmaril.Formats.ELF.Bytes)
   constructor
   · rfl
   · constructor <;> rfl
+/-- Every process access observes the same neutral ELF and LPS permissions. -/
+theorem elf_segment_allows_agree (file : Silmaril.Formats.ELF.Bytes)
+    (header : Silmaril.Formats.ELF.ProgramHeader) (access : Access) :
+    (ELF.flagsToRWX header.flags).allows access =
+      (Silmaril.Process.LPS.Machines.segmentPermissions
+        (Silmaril.Process.LPS.ELFImage.segment file header)).allows access := by
+  rw [← Silmaril.Permission.RWX.toPermissions_allows,
+    ELF.flagsToRWX_segment]
 
 /-- Linux base fixtures cover all eight validated values. -/
 theorem linux_base_fixtures :
@@ -237,11 +251,10 @@ theorem linux_base_fixtures :
     Linux.baseToRWX (⟨7, by decide⟩ : Silmaril.Machine.Abi.Linux.Prot.Base) = ⟨⟨7, by decide⟩⟩ := by decide
 
 theorem encoding_fixtures :
-    ELF.flagsToRWX 4 = ⟨⟨4, by decide⟩⟩ ∧
-    Linux.baseToRWX (⟨1, by decide⟩ : Silmaril.Machine.Abi.Linux.Prot.Base) = ⟨⟨4, by decide⟩⟩ ∧
-    Linux.baseToRWX (⟨4, by decide⟩ : Silmaril.Machine.Abi.Linux.Prot.Base) = ⟨⟨1, by decide⟩⟩ ∧
-    ELF.flagsToRWX 1 = ⟨⟨1, by decide⟩⟩ ∧
-    ELF.flagsToRWX 2 = ⟨⟨2, by decide⟩⟩ ∧
-    ELF.flagsToRWX 0 = ⟨⟨0, by decide⟩⟩ := by decide
+    ELF.flagsToRWX 4 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_READ ∧
+    ELF.flagsToRWX 1 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_EXEC ∧
+    ELF.flagsToRWX 2 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_WRITE ∧
+    ELF.flagsToRWX 0 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_NONE := by decide
+
 
 end Silmaril.Process.Permission
