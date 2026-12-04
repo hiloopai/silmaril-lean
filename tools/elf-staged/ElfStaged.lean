@@ -1,3 +1,6 @@
+module
+
+import Lean.Data.Json
 import Silmaril.Elf.Staged.Defs
 import Silmaril.Elf.Staged.Symbols.Defs
 import Silmaril.Elf.Staged.Leaf.Defs
@@ -8,6 +11,7 @@ import Silmaril.Elf.Link.Dyn.Pages.Defs
 
 ```
 elf-staged layout FILE                 the stage-1 layout: sections, segments, spans
+elf-staged layout --json FILE          layout, symbol tables and native coverage as JSON
 elf-staged bench FILE [TILES]          time every stage natively (fastRead and pageRead)
 elf-staged emit FILE OUT.lean [opts]   a Lean module that kernel-checks stages (paranoid mode)
 ```
@@ -555,12 +559,97 @@ def gaps (L : Layout) (len : Nat) (read : List Span) : List Span :=
     read.map (fun s => (s.off, s.len)) ++ L.sections.map fun s => (s.span.off, s.span.len)
   let spans := mergeSpans (used.filter (0 < ·.2))
   let (acc, pos) := spans.foldl (fun (acc, pos) s =>
-    (if pos < s.off then acc ++ [(⟨pos, s.off - pos⟩ : Span)] else acc, max pos (s.off + s.len)))
+    (if pos < s.off then (⟨pos, s.off - pos⟩ : Span) :: acc else acc, max pos (s.off + s.len)))
     (([] : List Span), 0)
-  if pos < len then acc ++ [⟨pos, len - pos⟩] else acc
+  (if pos < len then ⟨pos, len - pos⟩ :: acc else acc).reverse
 
-def allZero (a : ByteArray) (s : Span) : Bool :=
-  (List.range s.len).all fun i => a.get! (s.off + i) == 0
+def allZero (a : ByteArray) (s : Span) : Bool := Id.run do
+  for i in [s.off:s.off + s.len] do
+    if a.get! i != 0 then return false
+  return true
+
+/-! ## The native layout JSON sidecar -/
+
+open Lean (Json toJson)
+
+private def headerJson (h : Header) : Json := Json.mkObj [
+  ("type", toJson h.fileType), ("machine", toJson h.machine), ("entry", toJson h.entry),
+  ("phoff", toJson h.programOffset), ("shoff", toJson h.sectionOffset),
+  ("flags", toJson h.flags), ("ehsize", toJson h.headerSize), ("phentsize", toJson h.programEntrySize),
+  ("phnum", toJson h.programCount), ("shentsize", toJson h.sectionEntrySize),
+  ("shnum", toJson h.sectionCount), ("shstrndx", toJson h.sectionNameIndex)]
+
+private def segmentJson (p : ProgramHeader) (i : Nat) : Json := Json.mkObj [
+  ("index", toJson i), ("kind", toJson p.kind), ("flags", toJson p.flags), ("offset", toJson p.offset),
+  ("vaddr", toJson p.virtualAddress), ("paddr", toJson p.physicalAddress), ("filesz", toJson p.fileSize),
+  ("memsz", toJson p.memorySize), ("align", toJson p.alignment)]
+
+private def sectionJson (s : Sec) (i : Nat) : Json :=
+  let h := s.header
+  Json.mkObj [("index", toJson i), ("name", toJson (nameStr s.name)), ("kind", toJson h.kind),
+    ("flags", toJson h.flags), ("addr", toJson h.address), ("offset", toJson h.offset), ("size", toJson h.size),
+    ("link", toJson h.link), ("info", toJson h.info), ("align", toJson h.alignment), ("entsize", toJson h.entrySize),
+    ("file_backed", toJson (decide (s.span.len > 0)))]
+
+private def symbolJson (table : String) (s : ObjectSymbol) (i : Nat) : Json := Json.mkObj [
+  ("table", toJson table), ("index", toJson i), ("name", toJson (nameStr s.name)), ("value", toJson s.raw.value),
+  ("size", toJson s.raw.size), ("info", toJson s.raw.info), ("other", toJson s.raw.other),
+  ("shndx", toJson s.raw.sectionIndex)]
+
+/-- The intersection of a declared span with the actual file. -/
+private def clipSpan (len : Nat) (s : Span) : Span :=
+  ⟨min len s.off, min len (s.off + s.len) - s.off⟩
+
+private def regionsJson (L : Layout) (len : Nat) : Json := Id.run do
+  let h := L.header
+  let rows : List (String × String × Span × Option Nat) := [
+    ("elf_header", "ELF header", ⟨0, h.headerSize⟩, none),
+    ("program_header_table", "Program header table", ⟨h.programOffset, h.programEntrySize * h.programCount⟩, none),
+    ("section_header_table", "Section header table", ⟨h.sectionOffset, h.sectionEntrySize * h.sectionCount⟩, none)] ++
+    L.sections.zipIdx.map fun (s, i) => ("section", nameStr s.name, s.span, some i)
+  let rows := rows.toArray.map fun (k, n, s, i) => (k, n, clipSpan len s, i)
+  return .arr <| (rows.filter (fun (_, _, s, _) => s.len > 0)).qsort (fun (_, _, a, _) (_, _, b, _) =>
+    a.off < b.off || (a.off == b.off && a.len < b.len)) |>.map fun (k, n, s, i) => Json.mkObj [
+      ("kind", toJson k), ("name", toJson n), ("offset", toJson s.off), ("length", toJson s.len),
+      ("section_index", toJson i)]
+
+/-- Layout reads take precedence over section payload wherever they overlap. -/
+private def coverageJson (L : Layout) (a : ByteArray) (read : List Span) : Json := Id.run do
+  let gapRuns := (gaps L a.size read).map fun s =>
+    let s := clipSpan a.size s
+    (s, if allZero a s then "zero_pad" else "nonzero_gap")
+  let runs := ((read.map fun s => (clipSpan a.size s, "layout_decoded")) ++ gapRuns).toArray
+  let runJson (s : Span) (kind : String) := Json.mkObj [
+    ("offset", toJson s.off), ("length", toJson s.len), ("kind", toJson kind)]
+  let mut rows := #[]
+  let mut pos := 0
+  for (s, k) in (runs.filter (fun (s, _) => s.len > 0)).qsort (fun a b => a.1.off < b.1.off) do
+    if pos < s.off then rows := rows.push (runJson ⟨pos, s.off - pos⟩ "section_payload")
+    rows := rows.push (runJson s k)
+    pos := s.off + s.len
+  if pos < a.size then rows := rows.push (runJson ⟨pos, a.size - pos⟩ "section_payload")
+  return .arr rows
+
+def exportLayout (path : String) : IO Unit := do
+  let a ← readFile path
+  let src := fastRead a
+  let L ← layoutOrFail src
+  let shs := L.shs
+  let mut symbols := #[]
+  let mut unread := #[]
+  for (s, i) in L.sections.zipIdx do
+    if s.header.kind == SHT_SYMTAB || s.header.kind == SHT_DYNSYM then
+      if let some (.symbols _ es) := (Parse.body shs s.header).run src then
+        symbols := symbols ++ es.zipIdx.toArray.map fun (e, j) => symbolJson (nameStr s.name) e j
+      else
+        unread := unread.push i
+  IO.println <| Json.compress <| Json.mkObj [
+    ("schema", toJson "silmaril.elf-staged.layout.v1"),
+    ("file", Json.mkObj [("path", toJson path), ("size", toJson a.size)]), ("header", headerJson L.header),
+    ("segments", .arr (L.phdrs.zipIdx.toArray.map fun (p, i) => segmentJson p i)),
+    ("sections", .arr (L.sections.zipIdx.toArray.map fun (s, i) => sectionJson s i)),
+    ("symbols", .arr symbols), ("unparsed_symbol_tables", toJson unread), ("regions", regionsJson L a.size),
+    ("coverage", coverageJson L a (footprint src readLayout))]
 
 /-! ## Function decompositions (`Decomp.lean`) -/
 
@@ -1051,7 +1140,7 @@ theorem pad_{k} : ZerosAt F {g.off} {g.len} :=
   IO.println report
 
 def usage : String :=
-  "usage: elf-staged layout FILE | emit-reader FILE NAME SHA256 TITLE DIR [--namespace NS --include-path REL --generator SCRIPT [--max-table-entries N]] | bench FILE [TILES] | emit-example FILE DEFS_MODULE DEFS.lean THMS.lean --bytes-const NAME [--import M] [--namespace NS] [--tiles TILES --function F] | emit FILE OUT.lean [--rela-windows N] [--rela-window N] [--tiles TILES] [--tile-count N] [--tile-from OFFSET] [--whole] [--bodies] [--bytes-const NAME] [--import MODULE] [--namespace NS]"
+  "usage: elf-staged layout [--json] FILE | emit-reader FILE NAME SHA256 TITLE DIR [--namespace NS --include-path REL --generator SCRIPT [--max-table-entries N]] | bench FILE [TILES] | emit-example FILE DEFS_MODULE DEFS.lean THMS.lean --bytes-const NAME [--import M] [--namespace NS] [--tiles TILES --function F] | emit FILE OUT.lean [--rela-windows N] [--rela-window N] [--tiles TILES] [--tile-count N] [--tile-from OFFSET] [--whole] [--bodies] [--bytes-const NAME] [--import MODULE] [--namespace NS]"
 
 partial def parseOpts : List String → EmitOpts → EmitOpts
   | "--rela-windows" :: n :: rest, o => parseOpts rest { o with relaWindows := n.toNat! }
@@ -1069,8 +1158,9 @@ partial def parseOpts : List String → EmitOpts → EmitOpts
 end ElfStaged
 
 open ElfStaged in
-def main (args : List String) : IO UInt32 := do
+public def main (args : List String) : IO UInt32 := do
   match args with
+  | ["layout", "--json", path] => exportLayout path; pure 0
   | ["layout", path] =>
     let a ← readFile path
     let L ← layoutOrFail (fastRead a)
