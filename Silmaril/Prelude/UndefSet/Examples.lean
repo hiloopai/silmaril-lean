@@ -88,4 +88,56 @@ example : (NSet'.singleton true).inter? (NSet'.singleton false) = none :=
 example : (NSet'.univ : NSet' Bool).inter? (NSet'.singleton true) = some (NSet'.singleton true) :=
   NSet'.inter?_eq_some_iff.mpr (by simp)
 
+/-! ## The partial meet on the top-tagged variant -/
+
+/-- `undef` is neutral: with `full` it gives `full`, and two markers give the marker. -/
+example : (UndefNSet.undef : UndefNSet Bool).inter? .full = some .full := rfl
+example : (UndefNSet.full : UndefNSet Bool).inter? .undef = some .full := rfl
+example : (UndefNSet.undef : UndefNSet Bool).inter? .undef = some .undef := rfl
+
+/-- A disjoint ordinary pair has no meet: `none`, not `undef`. -/
+example : (UndefNSet.defined (NSet'.singleton true)).inter? (.defined (NSet'.singleton false)) =
+    none := by
+  simp only [UndefNSet.defined_inter?_defined, Option.map_eq_none_iff]
+  exact NSet'.inter?_eq_none_iff.mpr ⟨⟨true⟩, by simp⟩
+
+/-- ... which is exactly the absence of a lower bound. -/
+example : ¬ ∃ z : UndefNSet Bool,
+    z ≤ .defined (NSet'.singleton true) ∧ z ≤ .defined (NSet'.singleton false) :=
+  UndefNSet.inter?_eq_none_iff.mp (by
+    simp only [UndefNSet.defined_inter?_defined, Option.map_eq_none_iff]
+    exact NSet'.inter?_eq_none_iff.mpr ⟨⟨true⟩, by simp⟩)
+
+/-- An overlapping ordinary pair meets in its intersection. -/
+example : (UndefNSet.full : UndefNSet Bool).inter? (.defined (NSet'.singleton true)) =
+    some (.defined (NSet'.singleton true)) := by
+  change Option.map _ ((NSet'.univ : NSet' Bool).inter? (NSet'.singleton true)) = _
+  rw [(NSet'.inter?_eq_some_iff (u := NSet'.singleton true)).mpr (by simp)]
+  rfl
+
+/-- On an empty carrier every ordinary pair meets (in `full = ∅`): `inter?` is never `none`. -/
+example (x y : UndefNSet Empty) : x.inter? y ≠ none := by
+  rw [Ne, UndefNSet.inter?_eq_none_iff, not_not]
+  rcases UndefNSet.eq_full_or_eq_undef x with rfl | rfl <;>
+    rcases UndefNSet.eq_full_or_eq_undef y with rfl | rfl <;>
+    exact ⟨.full, by first | exact le_rfl | exact UndefNSet.le_undef _,
+      by first | exact le_rfl | exact UndefNSet.le_undef _⟩
+
+/-! ## More exact premises -/
+
+/-- `UndefSet.freeze'` keeps the ordinary empty set, unlike the marker. -/
+example : (UndefSet.defined (∅ : Set Bool)).freeze' = ∅ := rfl
+example : (UndefSet.undef : UndefSet Bool).freeze' = Set.univ := rfl
+
+/-- With the premise met (`Nonempty Unit → Nonempty Bool`), the image is admissible. -/
+example : ((NSet'.univ : NSet' Bool).image (fun _ => ()) fun _ => ⟨true⟩ : Set Unit) = {()} := by
+  ext; simp
+
+/-- A nonempty index suffices for `NSet.iUnion`, and is needed: an empty family has empty union. -/
+example (f : Empty → NSet Bool) : ¬ (⋃ i, (f i : Set Bool)).Nonempty := by
+  rw [NSet.iUnion_nonempty_iff]; exact fun ⟨e⟩ => e.elim
+
+/-- A preimage along a non-surjection may be empty: `preimageOf` needs its premise. -/
+example : (fun _ : Bool => true) ⁻¹' ({false} : Set Bool) = ∅ := by ext; simp
+
 end Silmaril.UndefSetExamples

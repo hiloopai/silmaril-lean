@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Prelude.UndefSet.Defs
 public import Mathlib.Order.Monotone.Defs
+public import Mathlib.Order.Bounds.Defs
 import Silmaril.Prelude.NSet.Thms
 
 /-! Proofs for `Silmaril.Prelude.UndefSet.Thms`. -/
@@ -81,5 +82,44 @@ theorem no_inf [Nontrivial α] :
   obtain ⟨a, b, hab⟩ := exists_pair_ne α
   exact not_exists_lowerBound (s := NSet'.singleton a) (t := NSet'.singleton b)
     (Set.singleton_nonempty a) (Set.disjoint_singleton.mpr hab) ⟨_, hm _ _⟩
+
+theorem inter?_isGLB {x y z : UndefNSet α} (h : x.inter? y = some z) : IsGLB {x, y} z := by
+  rcases x with s | _ <;> rcases y with t | _
+  · simp only [UndefNSet.inter?, Option.map_eq_some_iff] at h
+    obtain ⟨u, hu, rfl⟩ := h
+    have hg := NSet'.isGLB_of_inter?_eq_some hu
+    refine ⟨?_, fun v hv => ?_⟩
+    · rintro w (rfl | rfl)
+      · exact hg.1 (Set.mem_insert _ _)
+      · exact hg.1 (Set.mem_insert_of_mem _ rfl)
+    · rcases v with w | _
+      · exact hg.2 fun r hr => by
+          rcases hr with rfl | rfl
+          · exact hv (Set.mem_insert _ _)
+          · exact hv (Set.mem_insert_of_mem _ rfl)
+      · exact (hv (Set.mem_insert _ _) : False).elim
+  all_goals
+    simp only [UndefNSet.inter?, Option.some.injEq] at h
+    subst h
+    refine ⟨?_, fun v hv => ?_⟩
+    · rintro w (rfl | rfl) <;> first | exact le_rfl | exact le_top
+    · first | exact hv (Set.mem_insert _ _) | exact hv (Set.mem_insert_of_mem _ rfl)
+
+theorem inter?_eq_none_iff {x y : UndefNSet α} :
+    x.inter? y = none ↔ ¬ ∃ z, z ≤ x ∧ z ≤ y := by
+  constructor
+  · intro h ⟨z, hx, hy⟩
+    rcases x with s | _ <;> rcases y with t | _ <;>
+      simp only [UndefNSet.inter?, reduceCtorEq, Option.map_eq_none_iff] at h
+    rcases z with u | _
+    · obtain ⟨hα, he⟩ := NSet'.inter?_eq_none_iff.mp h
+      obtain ⟨a, ha⟩ := (NSet'.exists_lowerBound_iff s t).mp ⟨u, hx, hy⟩ hα
+      exact he.subset ha
+    · exact (hx : False)
+  · intro h
+    match hxy : x.inter? y with
+    | none => rfl
+    | some z => exact (h ⟨z, (inter?_isGLB hxy).1 (Set.mem_insert _ _),
+        (inter?_isGLB hxy).1 (Set.mem_insert_of_mem _ rfl)⟩).elim
 
 end Silmaril.Proofs.Prelude.UndefSet

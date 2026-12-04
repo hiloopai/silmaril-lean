@@ -3,6 +3,7 @@ module
 public import Silmaril.Prelude.UndefSet.Defs
 public import Silmaril.Prelude.NSet.Thms
 public import Mathlib.Order.Monotone.Defs
+public import Mathlib.Order.Bounds.Defs
 import Silmaril.Proofs.Prelude.UndefSet
 
 /-! # Value-level `undef` and top-tagged sets: facts
@@ -15,12 +16,15 @@ import Silmaril.Proofs.Prelude.UndefSet
 * **Freeze.** `freeze` is a monotone retraction of `.defined` that sends `undef` to the full set.
   It is neither injective nor order-reflecting: `undef` and `full` freeze to the same set. The
   squares: `UndefNSet.freeze'` is the coercion of `UndefNSet.freeze` and also
-  `UndefSet.freeze ∘ UndefNSet.toUndefSet`; `freezeStrict` has the same underlying set.
+  `UndefSet.freeze' ∘ UndefNSet.toUndefSet`, where `UndefSet.freeze'` is `UndefSet.freeze`;
+  `freezeStrict` has the same underlying set.
 * **Naturality.** `freeze` commutes with `map f` (image) for every value iff `f` is surjective:
   `undef` freezes to `univ` in the target but to `range f` through the source.
 * **No meets.** On a carrier with two distinct elements, `UndefNSet` has no binary lower bound
   operation (`UndefNSet.no_inf`): two disjoint ordinary nonempty sets have no lower bound at all,
-  since `undef` is above them and no admissible set is below both. Use `NSet'.inter?`.
+  since `undef` is above them and no admissible set is below both. `UndefNSet.inter?` is the
+  partial meet: `undef` is neutral, ordinary pairs meet by `NSet'.inter?`, a result is the
+  greatest lower bound, and `none` means exactly that no lower bound exists.
 
 Longer proofs are in `Silmaril.Proofs.Prelude.UndefSet`.
 -/
@@ -100,6 +104,11 @@ theorem freeze_not_injective : ¬ Function.Injective (UndefSet.freeze : UndefSet
 theorem freeze_not_reflect :
     (undef : UndefSet α).freeze ≤ (full : UndefSet α).freeze ∧ ¬ (undef : UndefSet α) ≤ full :=
   ⟨le_rfl, nofun⟩
+
+/-- `freeze'` is `freeze`: unconditional, and `.defined ∅` stays `∅`. -/
+theorem freeze'_eq_freeze (x : UndefSet α) : x.freeze' = x.freeze := rfl
+@[simp] theorem freeze'_defined (s : Set α) : (defined s).freeze' = s := rfl
+@[simp] theorem freeze'_undef : (undef : UndefSet α).freeze' = Set.univ := rfl
 
 @[simp] theorem map_defined (f : α → β) (s : Set α) : (defined s).map f = defined (f '' s) := rfl
 @[simp] theorem map_undef (f : α → β) : (undef : UndefSet α).map f = undef := rfl
@@ -183,6 +192,10 @@ freezing there. -/
 theorem freeze'_eq_freeze_toUndefSet (x : UndefNSet α) : x.freeze' = x.toUndefSet.freeze := by
   cases x <;> rfl
 
+/-- The same square, with `UndefSet.freeze'` spelled uniformly. -/
+theorem freeze'_eq_freeze'_toUndefSet (x : UndefNSet α) : x.freeze' = x.toUndefSet.freeze' :=
+  freeze'_eq_freeze_toUndefSet x
+
 @[simp] theorem freeze'_defined (s : NSet' α) : (defined s).freeze' = s := rfl
 @[simp] theorem freeze'_undef : (undef : UndefNSet α).freeze' = Set.univ := rfl
 
@@ -245,6 +258,30 @@ theorem not_exists_lowerBound {s t : NSet' α} (hs : (s : Set α).Nonempty)
 theorem no_inf [Nontrivial α] :
     ¬ ∃ m : UndefNSet α → UndefNSet α → UndefNSet α, ∀ x y, m x y ≤ x ∧ m x y ≤ y :=
   Proofs.Prelude.UndefSet.no_inf
+
+@[simp] theorem undef_inter? (y : UndefNSet α) : undef.inter? y = some y := rfl
+@[simp] theorem defined_inter?_undef (s : NSet' α) :
+    (defined s).inter? undef = some (defined s) := rfl
+/-- `undef` is neutral on both sides. -/
+theorem inter?_undef (x : UndefNSet α) : x.inter? undef = some x := by
+  cases x <;> rfl
+@[simp] theorem defined_inter?_defined (s t : NSet' α) :
+    (defined s).inter? (defined t) = (s.inter? t).map defined := rfl
+
+/-- A result of `inter?` is the greatest lower bound of the pair. -/
+theorem isGLB_of_inter?_eq_some {x y z : UndefNSet α} (h : x.inter? y = some z) :
+    IsGLB {x, y} z :=
+  Proofs.Prelude.UndefSet.inter?_isGLB h
+
+/-- `inter?` is `none` exactly when the pair has no lower bound. -/
+theorem inter?_eq_none_iff {x y : UndefNSet α} :
+    x.inter? y = none ↔ ¬ ∃ z, z ≤ x ∧ z ≤ y :=
+  Proofs.Prelude.UndefSet.inter?_eq_none_iff
+
+/-- `inter?` never invents the marker: its result is `undef` only when both operands are. -/
+theorem inter?_eq_some_undef_iff {x y : UndefNSet α} :
+    x.inter? y = some undef ↔ x = undef ∧ y = undef := by
+  rcases x with s | _ <;> rcases y with t | _ <;> simp
 
 /-- Hence no meet-semilattice (and no lattice) has this order. -/
 theorem no_semilatticeInf [Nontrivial α] (L : SemilatticeInf (UndefNSet α))

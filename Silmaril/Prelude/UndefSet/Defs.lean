@@ -30,7 +30,8 @@ from every ordinary set, the full one included, also on an empty carrier where `
 `Nonempty β → Nonempty α` (see `NSet'.image`); the premise is an argument, not a default.
 
 The top-tagged `UndefNSet α` has no meets in general (`UndefNSet.no_inf`): use the partial
-`NSet'.inter?` or a witnessed intersection on the ordinary branch instead.
+`UndefNSet.inter?` (with `undef` neutral and `NSet'.inter?` on ordinary pairs), or a witnessed
+intersection on the ordinary branch, instead.
 -/
 
 @[expose] public section
@@ -134,6 +135,9 @@ protected def freeze : UndefSet α → Set α
   | defined s => s
   | undef => Set.univ
 
+/-- `freeze`, spelled as for `UndefNSet.freeze'`: unconditional, into a plain set. -/
+def freeze' (x : UndefSet α) : Set α := x.freeze
+
 /-- Image on the ordinary branch; the marker stays the marker. -/
 def map (f : α → β) : UndefSet α → UndefSet β
   | defined s => defined (f '' s)
@@ -217,6 +221,15 @@ def freeze' (x : UndefNSet α) : Set α := x.freeze
 
 /-- `freeze` into a nonempty set: the stronger result available on a nonempty carrier. -/
 def freezeStrict [Nonempty α] (x : UndefNSet α) : NSet α := x.freeze.toNSet
+
+/-- The partial meet: `undef` is neutral (`undef` with `y` is `some y`, so two markers give
+`some undef`), and two ordinary sets meet by `NSet'.inter?`. `none` means the pair has no lower
+bound at all (`UndefNSet.inter?_eq_none_iff`); a disjoint pair is never sent to `undef`, which
+lies above both. -/
+noncomputable def inter? : UndefNSet α → UndefNSet α → Option (UndefNSet α)
+  | undef, y => some y
+  | x, undef => some x
+  | defined s, defined t => (s.inter? t).map defined
 
 /-- Image on the ordinary branch, given that `β` is nonempty only if `α` is; the marker stays the
 marker. -/

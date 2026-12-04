@@ -74,9 +74,9 @@ are different, and stay different when there are no values.
 
 | Function | Type | Premise |
 |---|---|---|
-| `UndefSet.freeze` | `UndefSet α → Set α` | none; fixes every ordinary set, `∅` included |
+| `UndefSet.freeze`, `UndefSet.freeze'` | `UndefSet α → Set α` | none; fixes every ordinary set, `∅` included (`freeze'` is the same function, for uniform spelling) |
 | `UndefNSet.freeze` | `UndefNSet α → NSet' α` | none; a retraction of `.defined` |
-| `UndefNSet.freeze'` | `UndefNSet α → Set α` | none; `= ↑freeze = UndefSet.freeze ∘ toUndefSet` |
+| `UndefNSet.freeze'` | `UndefNSet α → Set α` | none; `= ↑freeze = UndefSet.freeze' ∘ toUndefSet` |
 | `UndefNSet.freezeStrict` | `UndefNSet α → NSet α` | `Nonempty α` |
 
 All send `.undef` to the full set and are monotone for the top order. They are not injective and
@@ -90,7 +90,20 @@ Adding a top does not add lower bounds: two disjoint ordinary nonempty sets have
 in `UndefNSet α` (`UndefNSet.not_exists_lowerBound`), so there is no `Inf`, `SemilatticeInf` or
 `Lattice` for this order when `α` has two elements (`UndefNSet.no_inf`,
 `UndefNSet.no_semilatticeInf`). A meet that "returns `undef`" would be an upper bound, not a
-lower one. Intersect on the ordinary branch with `NSet'.inter?` or a witnessed `interOf`/`interAt`.
+lower one.
+
+`UndefNSet.inter? : UndefNSet α → UndefNSet α → Option (UndefNSet α)` is the partial meet:
+
+* `undef` is neutral: `undef.inter? y = some y` and `x.inter? undef = some x`, so two markers give
+  `some undef`;
+* two ordinary sets meet by `NSet'.inter?`: `some (.defined (s ∩ t))` when the intersection is
+  admissible, `none` otherwise.
+
+A `some` result is the greatest lower bound (`UndefNSet.isGLB_of_inter?_eq_some`), and `none`
+holds exactly when the pair has no lower bound (`UndefNSet.inter?_eq_none_iff`). A disjoint pair
+is never turned into `undef` (`UndefNSet.inter?_eq_some_undef_iff`: only two markers give it). On an
+empty carrier `inter?` is never `none`. The witnessed `interOf`/`interAt` remain available on the
+ordinary branch.
 A bottom-tagged variant with an actual lattice is separate work.
 
 ## Five different things
@@ -102,13 +115,16 @@ Keep these apart when modelling a language:
 2. **Ordinary arbitrary choice**: a set of possible values, e.g. `.defined univ`. Any value may be
    observed, and the program is still defined. An empty ordinary set (only in `UndefSet`, or on an
    empty carrier) means no value can be produced.
-3. **Poison**: a value that is fine to compute with but makes later uses undefined. It is a
-   propagation discipline over a value domain; these types provide the marker, not the
-   propagation rules.
+3. **Poison**: in LLVM-like semantics, a value that may be computed with but makes certain later
+   uses undefined, with rules for how it propagates through operations. These wrappers provide
+   **no** poison marker and no propagation: `.undef` is a value-level undef marker only. A poison
+   model needs its own marker and its own propagation rules, on top of or beside these types.
 4. **Value-level `undef`**: the marker `.undef`, distinct from every set of ordinary values and
    above them in the order. `freeze` resolves it to the full ordinary choice.
-5. **Execution undefined behaviour**: the whole execution has no meaning past this point. It lives
-   in the semantics of runs (traces, outcomes), not in a value type, and is not modelled here.
+5. **Execution undefined behaviour**: a judgment, or a tag on an outcome, in a separate execution
+   semantics (traces, outcomes, refinement), not a value. Whether such a semantics keeps
+   guarantees about the observable prefix before the undefined step is a choice of that semantics;
+   nothing here fixes it, and nothing here models execution UB.
 
 LLVM's `undef`, `poison` and `freeze` inspired the names, but their exact semantics (per-use
 choice of `undef`, poison propagation through instructions, immediate UB) are not encoded by these
