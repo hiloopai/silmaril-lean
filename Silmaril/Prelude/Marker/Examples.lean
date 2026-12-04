@@ -45,4 +45,20 @@ example (f : Nat → Nat) (x : Poison Nat) :
     Poison.equivOption (x.map f) = (Poison.equivOption x).map f :=
   Poison.equivOption_map f x
 
+/-! ## Recognition on the nominal carriers
+
+Each carrier recognises exactly its own constructor, decidably and with no `DecidableEq` on the
+payload. -/
+
+/-- A payload type without decidable equality. -/
+example : IsPoison (Poison.poison : Poison (Nat → Nat)) := by decide
+example : ¬ IsPoison (Poison.defined id : Poison (Nat → Nat)) := by decide
+example : IsUninit (Uninit.uninit : Uninit (Nat → Nat)) := by decide
+example : (HasPoison.poison : Poison Nat) = .poison := by simp
+example : (HasUninit.uninit : Uninit Nat) = .uninit := by simp
+
+/-- In `Poison (Uninit Nat)` only the outer carrier is recognised as poison; the inner `uninit`
+is an ordinary value of the outer carrier. -/
+example : ¬ IsPoison (Poison.defined Uninit.uninit : Poison (Uninit Nat)) := by decide
+
 end Silmaril.MarkerExamples

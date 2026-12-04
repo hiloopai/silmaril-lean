@@ -157,7 +157,27 @@ to `a` and an outer `.ub` to `HasUB.ub`. It is an algebra for the join (`UB.fold
 | `UB.assert' P a` (classical) | same | `UB α` | the check fails: `UB.assert'_eq_ub_iff` |
 | `assertOn P a` (`[HasUB α]`) `= UB.fold (UB.assert P a)` | same | `α` | the check fails **or** `a` was UB already: `NoUB (assertOn P a) ↔ P a ∧ NoUB a` |
 
-Nothing here adds an order, definedness, divergence or unreachability notion. Sets of outcomes,
+### Recognising and choosing markers
+
+Each marker has a recognition class and a separate choice class, shaped like
+`RecognizesUB`/`HasUB`. The predicates are exported; the chosen values stay qualified, so that
+they do not collide with the constructors.
+
+| Recognition (predicate) | Choice (value, law) | Module | Instances |
+|---|---|---|---|
+| `RecognizesUB` (`IsUB`) | `HasUB` (`HasUB.ub`, `HasUB.ub_isUB`) | `Prelude.UB.Defs` | `UB α` |
+| `RecognizesPoison` (`IsPoison`) | `HasPoison` (`HasPoison.poison`, `HasPoison.poison_isPoison`) | `Prelude.Marker.Defs` | `Poison α` |
+| `RecognizesUninit` (`IsUninit`) | `HasUninit` (`HasUninit.uninit`, `HasUninit.uninit_isUninit`) | `Prelude.Marker.Defs` | `Uninit α` |
+| `RecognizesUnreachable` (`IsUnreachable`) | `HasUnreachable` (`HasUnreachable.unreachable`, `HasUnreachable.unreachable_isUnreachable`) | `Prelude.Unreachable.Defs` | none |
+
+On the nominal carriers the predicate is exactly the constructor (`Poison.isPoison_iff`,
+`Uninit.isUninit_iff`), decidable with no `DecidableEq` on the payload. No uniqueness is
+required, and the classes are independent of one another. A type may carry several, with
+overlapping or disjoint recognised values, and none implies another
+(`Prelude.Unreachable.Examples`). There are no instances on `Option`, bare `Set`, or an order's
+`⊥`/`⊤`.
+
+Nothing here adds an order, definedness, divergence or propagation notion. Sets of outcomes,
 Hoare/WP rules and a bind API are left to other work.
 
 LLVM's `undef`, `poison` and `freeze` inspired the names, but their exact semantics (per-use

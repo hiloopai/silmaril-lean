@@ -13,6 +13,10 @@ For each carrier:
 * **Shape.** `equivOption` and `equivUndef` send `map f` to `Option.map f` and `Undef.map f`, so
   any further `Option` or `Undef` law about maps transfers through them.
 
+* **Recognition.** `HasPoison.isPoison_poison` and `HasUninit.isUninit_uninit` for any instance;
+  on the nominal carriers `Poison.isPoison_iff`, `Poison.not_isPoison_defined`,
+  `Poison.hasPoison_poison` and the `Uninit` counterparts.
+
 Nothing here relates a marker to definedness, an order or execution UB.
 -/
 
@@ -24,7 +28,20 @@ universe u v w
 
 variable {α : Type u} {β : Type v} {γ : Type w}
 
+theorem HasPoison.isPoison_poison [RecognizesPoison α] [HasPoison α] :
+    IsPoison (HasPoison.poison : α) :=
+  HasPoison.poison_isPoison
+
+theorem HasUninit.isUninit_uninit [RecognizesUninit α] [HasUninit α] :
+    IsUninit (HasUninit.uninit : α) :=
+  HasUninit.uninit_isUninit
+
 namespace Poison
+
+@[simp] theorem isPoison_iff {x : Poison α} : IsPoison x ↔ x = poison := Iff.rfl
+@[simp] theorem hasPoison_poison : (HasPoison.poison : Poison α) = poison := rfl
+theorem isPoison_poison : IsPoison (poison : Poison α) := rfl
+theorem not_isPoison_defined (a : α) : ¬ IsPoison (defined a) := nofun
 
 theorem defined_injective : Function.Injective (defined : α → Poison α) :=
   fun _ _ h => Poison.defined.inj h
@@ -69,6 +86,11 @@ theorem equivUndef_map (f : α → β) (x : Poison α) :
 end Poison
 
 namespace Uninit
+
+@[simp] theorem isUninit_iff {x : Uninit α} : IsUninit x ↔ x = uninit := Iff.rfl
+@[simp] theorem hasUninit_uninit : (HasUninit.uninit : Uninit α) = uninit := rfl
+theorem isUninit_uninit : IsUninit (uninit : Uninit α) := rfl
+theorem not_isUninit_defined (a : α) : ¬ IsUninit (defined a) := nofun
 
 theorem defined_injective : Function.Injective (defined : α → Uninit α) :=
   fun _ _ h => Uninit.defined.inj h

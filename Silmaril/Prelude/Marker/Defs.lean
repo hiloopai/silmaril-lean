@@ -25,6 +25,19 @@ Shared shape, named and never a coercion or instance:
   `undef` in a given language. Composing two of them (`Poison α ≃ Undef α ≃ Uninit α`) is
   likewise only a relabelling. A model that has both markers keeps them apart, for example in
   `Poison (Uninit α)` (`Examples`).
+
+Recognising a marker and choosing one are separate classes, as for `RecognizesUB`/`HasUB`:
+
+* `RecognizesPoison α` gives `IsPoison : α → Prop`; `HasPoison α` chooses `HasPoison.poison`
+  with `HasPoison.poison_isPoison`. Likewise `RecognizesUninit`/`IsUninit` and
+  `HasUninit`/`HasUninit.uninit`/`HasUninit.uninit_isUninit`.
+* The chosen values are not exported, to keep them apart from the constructors `Poison.poison` and
+  `Uninit.uninit`. No uniqueness is required, and nothing relates the two recognisers to each
+  other, to `IsUB`, to definedness or to unreachability: one type may carry several, overlapping
+  or not.
+* The nominal carriers recognise exactly their constructor: `IsPoison x ↔ x = .poison` and
+  `IsUninit x ↔ x = .uninit`, decidable with no requirement on `α`, and choose that constructor.
+  No other type receives an instance here.
 -/
 
 @[expose] public section
@@ -49,9 +62,50 @@ inductive Uninit (α : Type u) where
   | uninit
   deriving DecidableEq, Repr
 
+/-- Which values are poison. -/
+class RecognizesPoison (α : Type u) where
+  /-- The value is poison. -/
+  IsPoison : α → Prop
+
+export RecognizesPoison (IsPoison)
+
+/-- A chosen poison value. Only that it is recognised as poison is required; other poison values
+may exist. The field is not exported, to keep it apart from the constructor `Poison.poison`. -/
+class HasPoison (α : Type u) [RecognizesPoison α] where
+  /-- The chosen poison value. -/
+  poison : α
+  /-- The chosen value is recognised as poison. -/
+  poison_isPoison : IsPoison poison
+
+/-- Which values are uninitialised. -/
+class RecognizesUninit (α : Type u) where
+  /-- The value is uninitialised. -/
+  IsUninit : α → Prop
+
+export RecognizesUninit (IsUninit)
+
+/-- A chosen uninitialised value. Only that it is recognised as uninitialised is required; other
+uninitialised values may exist. The field is not exported, to keep it apart from the constructor
+`Uninit.uninit`. -/
+class HasUninit (α : Type u) [RecognizesUninit α] where
+  /-- The chosen uninitialised value. -/
+  uninit : α
+  /-- The chosen value is recognised as uninitialised. -/
+  uninit_isUninit : IsUninit uninit
+
 variable {α : Type u} {β : Type v} {γ : Type w}
 
 namespace Poison
+
+/-- On the nominal carrier, poison is the constructor `.poison`. -/
+instance : RecognizesPoison (Poison α) := ⟨(· = poison)⟩
+
+/-- Decided by the constructor, with no requirement on `α`. -/
+instance : (x : Poison α) → Decidable (IsPoison x)
+  | defined _ => isFalse nofun
+  | poison => isTrue rfl
+
+instance : HasPoison (Poison α) := ⟨poison, rfl⟩
 
 /-- Eliminate a possibly poisoned value: `p` for the marker, `f` for an ordinary value. -/
 def elim (p : γ) (f : α → γ) : Poison α → γ
@@ -81,6 +135,16 @@ def equivUndef : Poison α ≃ Undef α where
 end Poison
 
 namespace Uninit
+
+/-- On the nominal carrier, uninitialised is the constructor `.uninit`. -/
+instance : RecognizesUninit (Uninit α) := ⟨(· = uninit)⟩
+
+/-- Decided by the constructor, with no requirement on `α`. -/
+instance : (x : Uninit α) → Decidable (IsUninit x)
+  | defined _ => isFalse nofun
+  | uninit => isTrue rfl
+
+instance : HasUninit (Uninit α) := ⟨uninit, rfl⟩
 
 /-- Eliminate a possibly uninitialised value: `u` for the marker, `f` for an ordinary value. -/
 def elim (u : γ) (f : α → γ) : Uninit α → γ
