@@ -32,6 +32,13 @@ variable {α β γ : Type u}
     UndefSet.bind (.defined s) f = .undef ↔ ∃ a ∈ s, f a = .undef := by
   simp [Silmaril.UndefSet.bind]
 
+theorem bind_eq_undef_iff (x : UndefSet α) (f : α → UndefSet β) :
+    UndefSet.bind x f = .undef ↔
+      x = .undef ∨ ∃ a ∈ UndefSet.values x, f a = .undef := by
+  cases x with
+  | undef => simp [Silmaril.UndefSet.bind]
+  | defined s => simp [Silmaril.UndefSet.bind]
+
 theorem bind_defined_mem_defined (s : Set α) (f : α → UndefSet β)
     (hf : ¬ ∃ a ∈ s, f a = .undef) (b : β) :
     b ∈ UndefSet.values (UndefSet.bind (.defined s) f) ↔
