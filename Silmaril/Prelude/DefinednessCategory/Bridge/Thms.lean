@@ -9,6 +9,7 @@ import Silmaril.Proofs.Prelude.DefinednessCategory.Bridge.Basic
 
 namespace Silmaril.Prelude.DefinednessCategory.Bridge
 
+set_option linter.style.haveILetI false
 open Silmaril CategoryTheory
 
 universe u v
@@ -54,6 +55,23 @@ theorem collapse_factor_exists {α β : Type u} [HasDefinedness α] [HasDefinedn
     {f : α → β} (h : collapseDescent f) :
     ∃ g : Collapse α → Collapse β, ∀ x, g (Collapse.mk x) = Collapse.mk (f x) := by
   exact ⟨Collapse.lift (fun x => Collapse.mk (f x)) h, fun x => rfl⟩
+
+/-- Definedness preservation alone does not force the source undefined stratum to be constant modulo a target collapse. -/
+theorem preservesDefined_not_collapseDescent :
+    letI : HasDefinedness (Option Unit) := ⟨fun _ => False⟩
+    letI : HasDefinedness Bool := ⟨fun b => b = true⟩
+    ∃ f : Option Unit → Bool, PreservesDefined f ∧ ¬ collapseDescent f := by
+  letI : HasDefinedness (Option Unit) := ⟨fun _ => False⟩
+  letI : HasDefinedness Bool := ⟨fun b => b = true⟩
+  let f : Option Unit → Bool := fun x => match x with | none => false | some _ => true
+  refine ⟨f, ?_, ?_⟩
+  · intro x hx
+    exact False.elim hx
+  · intro h
+    have e := h (x := none) (y := some ()) (by simp [IsUndefined]) (by simp [IsUndefined])
+    rcases Collapse.mk_eq_mk_iff.mp e with hxy | ⟨_, hu⟩
+    · simp [f] at hxy
+    · simp [f, IsUndefined] at hu
 
 /-- A strict map preserves undefinedness when the source marker is the unique undefined value. -/
 theorem strict_preservesUndefined_of_unique {α β : Type u} [HasDefinedness α] [HasDefinedness β]
