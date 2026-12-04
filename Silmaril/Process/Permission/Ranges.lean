@@ -104,11 +104,36 @@ theorem ofPlaced_scope (placed : Placed) :
 
 theorem ofPlaced_permissionAt (placed : Placed) (address : Nat) :
     (ofPlaced placed).permissionAt address = placed.permissionAt address := by
-  by_cases hcover : placed.span.start ≤ address ∧ address < placed.span.start + placed.span.length
-  · simp [ofPlaced, singleton, permissionAt, TaggedScope.lookup, TaggedScope.scan,
-      Placed.permissionAt, Placed.scope, hcover, Leaf.covers, Span.Absolute.stop]
-  · simp [ofPlaced, singleton, permissionAt, TaggedScope.lookup, TaggedScope.scan,
-      Placed.permissionAt, Placed.scope, hcover, Leaf.covers, Span.Absolute.stop]
+  cases hlookup : (ofPlaced placed).table.lookup address with
+  | some leaf =>
+      have hfound := (TaggedScope.lookup_eq_some_iff.mp hlookup)
+      have hscope : address ∈ (ofPlaced placed).scope :=
+        (TaggedScope.scope_mem_iff_exists_cover.mpr ⟨leaf, hfound.1, hfound.2⟩)
+      have hplaced : address ∈ placed.scope := by
+        rw [← ofPlaced_scope placed]
+        exact hscope
+      have htag : leaf.tag = placed.permissions := by
+        have hmem := hfound.1
+        simp [ofPlaced, singleton] at hmem
+        cases hmem
+        rfl
+      rw [permissionAt_of_mem hlookup]
+      simp [ofPlaced, singleton, Placed.permissionAt, hplaced, htag]
+  | none =>
+      have hscope : address ∉ (ofPlaced placed).scope := by
+        intro inside
+        obtain ⟨leaf, hmem, hcover⟩ :=
+          TaggedScope.scope_mem_iff_exists_cover.mp inside
+        have hsome := (TaggedScope.lookup_eq_some_iff.mpr ⟨hmem, hcover⟩)
+        rw [hlookup] at hsome
+        cases hsome
+      have hplaced : address ∉ placed.scope := by
+        intro inside
+        apply hscope
+        rw [ofPlaced_scope placed]
+        exact inside
+      rw [permissionAt_of_not_mem hlookup]
+      simp [Placed.permissionAt, hplaced]
 
 theorem ofPlaced_restrictedMemory (placed : Placed) :
     (ofPlaced placed).restrictedMemory = placed.restrictedMemory := by
@@ -145,26 +170,44 @@ def fixtureMemory : Machine.Memory :=
 
 def leftFixture : Leaf Nat := ⟨1, ⟨0, 2⟩, by decide⟩
 def rightFixture : Leaf Nat := ⟨2, ⟨2, 2⟩, by decide⟩
+def laterFixture : Leaf Nat := ⟨3, ⟨6, 1⟩, by decide⟩
 def fixture : Ranges Nat :=
   { table :=
-      { leaves := [leftFixture, rightFixture]
+      { leaves := [leftFixture, rightFixture, laterFixture]
         disjoint := by
-          simp [leftFixture, rightFixture, Leaf.scope, Interval.ofAbsolute,
-            Span.Absolute.stop]
-          exact Footprint.disjoint_ofInterval_of_adjacent
-            (i := ⟨0, 2⟩) (j := ⟨2, 4⟩) (Or.inl rfl) }
+          rw [List.pairwise_cons]
+          constructor
+          · intro leaf hleaf
+            simp at hleaf
+            rcases hleaf with rfl | rfl
+            · simpa [leftFixture, rightFixture, Leaf.scope, Interval.ofAbsolute,
+                Span.Absolute.stop] using Footprint.disjoint_ofInterval_of_adjacent
+                  (i := ⟨0, 2⟩) (j := ⟨2, 4⟩) (Or.inl rfl)
+            · simpa [leftFixture, laterFixture, Leaf.scope, Interval.ofAbsolute,
+                Span.Absolute.stop] using Footprint.disjoint_ofInterval_of_separated
+                  (i := ⟨0, 2⟩) (j := ⟨6, 7⟩) (Or.inl (by decide))
+          · rw [List.pairwise_cons]
+            constructor
+            · intro leaf hleaf
+              simp at hleaf
+              rcases hleaf with rfl
+              simpa [rightFixture, laterFixture, Leaf.scope, Interval.ofAbsolute,
+                Span.Absolute.stop] using Footprint.disjoint_ofInterval_of_separated
+                  (i := ⟨2, 4⟩) (j := ⟨6, 7⟩) (Or.inl (by decide))
+            · simp }
     permissions := fun tag => if tag = 1 then ⟨true, false, false⟩ else ⟨false, false, false⟩
     memory := fixtureMemory }
 
 example : fixture.permissionAt 2 = some (fixture.permissions 2) := by
   simp [fixture, permissionAt, TaggedScope.lookup, TaggedScope.scan, leftFixture,
-    rightFixture, Leaf.covers, Span.Absolute.stop]
+    rightFixture, laterFixture, Leaf.covers, Span.Absolute.stop]
 
 example : fixture.backed 4 ∧ fixture.permissionAt 4 = none ∧ fixture.restrictedRead 4 = none := by
   have hscope : 4 ∉ fixture.scope := by
     change 4 ∉ fixture.table.scope
     rw [TaggedScope.scope_mem_iff_exists_cover]
-    simp [fixture, leftFixture, rightFixture, Leaf.covers, Span.Absolute.stop]
+    simp [fixture, leftFixture, rightFixture, laterFixture, Leaf.covers,
+      Span.Absolute.stop]
   have hlookup : fixture.table.lookup 4 = none :=
     (TaggedScope.lookup_eq_none_iff).mpr (by
       intro leaf hmem hcover
@@ -175,20 +218,26 @@ example : fixture.backed 4 ∧ fixture.permissionAt 4 = none ∧ fixture.restric
       change (if 4 ∈ fixture.scope then fixture.memory.readByte? 4 else none) = none
       simp [hscope]⟩
 
-example : fixture.backed 3 ∧ fixture.permissionAt 3 = some (fixture.permissions 2) := by
+example :
+    fixture.backed 3 ∧
+      (fixture.permissionAt 3).map (fun permissions => permissions.allows .read) = some false := by
   simp [backed, fixture, fixtureMemory, permissionAt, TaggedScope.lookup,
-    TaggedScope.scan, leftFixture, rightFixture, Leaf.covers, Span.Absolute.stop,
-    Memory.mem_footprint, Machine.Memory.ofReader]
+    TaggedScope.scan, leftFixture, rightFixture, laterFixture, Leaf.covers,
+    Span.Absolute.stop, Memory.mem_footprint, Machine.Memory.ofReader,
+    Process.Permissions.allows]
 
-example : fixture.permissionAt 1 = some (fixture.permissions 1) ∧ fixture.restrictedRead 1 = none := by
+example :
+    (fixture.permissionAt 1).map (fun permissions => permissions.allows .read) = some true ∧
+      fixture.restrictedRead 1 = none := by
   have hscope : 1 ∈ fixture.scope := by
     change 1 ∈ fixture.table.scope
     rw [TaggedScope.scope_mem_iff_exists_cover]
-    exact ⟨leftFixture, by simp [fixture, leftFixture, rightFixture], by
+    exact ⟨leftFixture, by simp [fixture, leftFixture, rightFixture, laterFixture], by
       simp [leftFixture, Leaf.covers, Span.Absolute.stop]⟩
   constructor
   · simp [fixture, permissionAt, TaggedScope.lookup, TaggedScope.scan, leftFixture,
-      rightFixture, Leaf.covers, Span.Absolute.stop]
+      rightFixture, laterFixture, Leaf.covers, Span.Absolute.stop,
+      Process.Permissions.allows]
   · change (if 1 ∈ fixture.scope then fixture.memory.readByte? 1 else none) = none
     simp only [hscope, ite_true]
     change fixtureMemory.readByte? 1 = none
