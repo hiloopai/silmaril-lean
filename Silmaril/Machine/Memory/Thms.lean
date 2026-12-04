@@ -7,7 +7,11 @@ import Silmaril.Proofs.Machine.Memory.Laws
 
 `Memory.determinize` keeps exactly the singleton cells of a point: a singleton `{byte}`
 reads `some byte`, while holes and ambiguous cells read `none`. On deterministic points it
-inverts `Memory.point`, and `Memory.ofPoint` is that inverse. -/
+inverts `Memory.point`, and `Memory.ofPoint` is that inverse.
+
+`Memory.ofReader` and `Memory.readByte?` are the reader seam: they are mutually inverse, a
+memory is determined by its reads, and a byte is possible at an address exactly when it is
+the byte read there (the graph of the reader). -/
 
 @[expose] public section
 namespace Silmaril.Machine
@@ -54,5 +58,29 @@ theorem Memory.ofPoint_eq_determinize (p : Point UInt8) (hp : Deterministic p) :
 @[simp] theorem Memory.point_ofPoint (p : Point UInt8) (hp : Deterministic p) :
     (Memory.ofPoint p hp).point = p :=
   Memory.point_determinize_of_deterministic hp
+
+/-! ## Reader seam -/
+
+@[simp] theorem Memory.readByte?_ofReader (read : Nat → Option UInt8) (address : Nat) :
+    (Memory.ofReader read).readByte? address = read address := rfl
+
+@[simp] theorem Memory.ofReader_readByte? (m : Memory) : Memory.ofReader m.readByte? = m := rfl
+
+/-- Memories with the same reads are equal. -/
+theorem Memory.ext_readByte? {m m' : Memory}
+    (h : ∀ address, m.readByte? address = m'.readByte? address) : m = m' :=
+  funext h
+
+/-- The possible bytes at an address are the graph of the reader there. -/
+@[simp] theorem Memory.mem_point_iff_readByte? (m : Memory) (address : Nat) (byte : UInt8) :
+    byte ∈ m.point address ↔ m.readByte? address = some byte := by
+  cases h : m address <;> simp [Memory.point, Memory.readByte?, h, eq_comm]
+
+theorem Memory.mem_point_ofReader (read : Nat → Option UInt8) (address : Nat) (byte : UInt8) :
+    byte ∈ (Memory.ofReader read).point address ↔ read address = some byte := by
+  simp
+
+example : (Memory.ofReader fun address => if address = 3 then some 7 else none).readByte? 3 =
+    some 7 := rfl
 
 end Silmaril.Machine
