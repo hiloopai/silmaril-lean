@@ -134,8 +134,8 @@ inductive PosixName where
 /-- The one numeric source for glibc 2.40 POSIX advice values. -/
 def posixInt : PosixName → Int
   | .normal => 0
-  | .sequential => 1
-  | .random => 2
+  | .random => 1
+  | .sequential => 2
   | .willneed => 3
   | .dontneed => 4
 
