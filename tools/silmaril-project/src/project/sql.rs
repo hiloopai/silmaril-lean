@@ -133,7 +133,7 @@ pub fn logical_dump(conn: &rusqlite::Connection) -> Result<String> {
 /// Build `db` from the SQL text (replacing any old file), `VACUUM` it, and check that its
 /// logical dump is the text and that it has exactly the indexes of [`schema::INDEXES`]. With
 /// `httpvfs = Some(page_size)`, also set the page size (one HTTP Range request reads at least a
-/// page) and `journal_mode = DELETE`, for lazy reads; the content is the same.
+/// page) and `journal_mode = DELETE`, and collect edge statistics for lazy reads.
 ///
 /// The database is built and checked in a temporary file next to `db` and then renamed over it,
 /// so `db` is always either the old file or the complete new one: a server or an explorer page
@@ -179,6 +179,13 @@ fn build_db(sql: &str, db: &Path, httpvfs: Option<u32>) -> Result<()> {
     conn.execute_batch(&format!("BEGIN;\n{sql}COMMIT;\n{tail}VACUUM;\0"))
         .into_diagnostic()
         .wrap_err("could not load the SQL text")?;
+    if httpvfs.is_some() {
+        // The instance edge kind can match thousands of rows. Give the planner its
+        // cardinality so registry queries can start with selective argument lookups.
+        conn.execute_batch("ANALYZE edges;")
+            .into_diagnostic()
+            .wrap_err("could not collect SQLite edge statistics")?;
+    }
     let back = logical_dump(&conn)?;
     if back != sql {
         bail!("internal: the database's logical dump differs from the SQL text");

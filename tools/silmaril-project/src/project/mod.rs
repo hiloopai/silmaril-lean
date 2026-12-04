@@ -99,7 +99,7 @@ pub enum Command {
         #[arg(long, default_value = ".lake/silmaril/project.sqlite")]
         db: PathBuf,
         /// Tune the file for lazy reads over HTTP (`sil project explore`): set the page size and
-        /// `journal_mode = DELETE` (the content and indexes are the canonical ones)
+        /// `journal_mode = DELETE` and collect edge statistics
         #[arg(long)]
         httpvfs: bool,
         /// The SQLite page size with `--httpvfs` (one HTTP Range request reads at least a page)

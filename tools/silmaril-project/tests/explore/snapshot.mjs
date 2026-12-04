@@ -96,7 +96,10 @@ try {
   const settle = () => p.waitForFunction(() => window.explore && window.explore.ready && !window.explore.busy, null, { timeout: 60000 });
   const shot = async (n) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await p.screenshot({ path: path.join(shots, n) }); } };
   const pageText = () => p.evaluate(() => document.body.innerText);
-  const go = async (h) => { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(20); await settle(); };
+  const go = async (h) => {
+    await p.evaluate((h) => { location.hash = h; }, h);
+    await p.waitForFunction((h) => window.explore.hash === h && !window.explore.busy, h, { timeout: 60000 });
+  };
   const names = execFileSync("python3", ["-I", "-c",
     "import sqlite3,sys;print('\\n'.join(r[0] for r in sqlite3.connect(sys.argv[1]).execute('select name from problems order by name desc limit 40')))", v1])
     .toString().trim().split("\n");
@@ -205,13 +208,21 @@ try {
       const dst = path.join(root2, "project.sqlite");
       fs.copyFileSync(v3, dst + ".tmp"); fs.utimesSync(dst + ".tmp", t0, t0); fs.renameSync(dst + ".tmp", dst);
       // problems not read before the replacement: their titles must be v1's, not v3's upper case
-      let mixed = 0;
+      const mismatches = [];
       for (const t of titled.slice(0, 12)) {
         await go("#/problem/" + encodeURIComponent(t.name));
-        const text = await p.evaluate(() => document.querySelector("#main").innerText);
-        if (!text.includes(t.title) || /malformed/i.test(text)) mixed++;
+        // Source excerpts can legitimately mention malformed Wasm. Inspect the row's
+        // rendered title and the route's own error element.
+        const actual = await p.evaluate(() => ({
+          name: document.querySelector("#main > h2 > code")?.textContent,
+          title: document.querySelector("#main > h2 + p")?.textContent,
+          error: document.querySelector("#main > .err")?.textContent,
+        }));
+        if (actual.name !== t.name || actual.title !== t.title || actual.error) mismatches.push(t.name);
       }
-      check(mixed === 0, `6. ${mode}: a same-size, same-second replacement leaves the opened snapshot intact (${mixed} of 12 unread problems differ)`);
+      check(titled.length === 12 && mismatches.length === 0,
+        `6. ${mode}: a same-size, same-second replacement leaves all 12 unread problem titles intact` +
+        (mismatches.length ? ` (different: ${mismatches.join(", ")})` : ` (${titled.length} checked)`));
       if (mode === "lastmod") {
         await p.goto(`http://127.0.0.1:${port2}/index.html?cache=off&whole-limit=100000&n=${++loads}#/problems`);
         await p.waitForSelector("button.loadwhole", { timeout: 30000 });

@@ -239,8 +239,9 @@ queried with `sqlite3`:
 larger (9.97 MB instead of 7.52 MB on the large project measured below).
 
 `--httpvfs` tunes the file using `PRAGMA page_size` (`--page-size`, 4096 by default),
-`journal_mode = DELETE`, and `VACUUM`. This controls the database layout. The browser
-chooses its transport block size when it opens the file.
+`journal_mode = DELETE`, and `VACUUM`. It also runs `ANALYZE edges` so SQLite can
+estimate how many rows match an edge kind and choose selective indexes for registry joins.
+The browser chooses its transport block size when it opens the file.
 
 sql.js-httpvfs supports fixed-size server files through `serverMode: "chunked"`.
 The explorer describes a single server file and requests byte ranges within it.

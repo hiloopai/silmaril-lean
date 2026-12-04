@@ -484,21 +484,36 @@ fn arguments_are_checked_first() {
 #[test]
 fn sql_text_is_stable_across_runs() {
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/project/ok");
-    let run = || {
+    let run = |options: &[&str]| {
         let tmp = tempfile::tempdir().unwrap();
         let sql = tmp.path().join("p.sql");
+        let db = tmp.path().join("p.sqlite");
         let st = Command::new(env!("CARGO_BIN_EXE_silmaril-project"))
             .args(["sqlite", "--dump", "dump.json", "--sql"])
             .arg(&sql)
             .arg("--db")
-            .arg(tmp.path().join("p.sqlite"))
+            .arg(&db)
+            .args(options)
             .current_dir(&case)
             .output()
             .unwrap();
         assert!(st.status.success());
+        if !options.is_empty() {
+            let conn = rusqlite::Connection::open(&db).unwrap();
+            let n: i64 = conn
+                .query_row(
+                    "SELECT count(*) FROM sqlite_stat1 WHERE tbl = 'edges' AND idx = 'edges_kind'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 1, "the HTTP database includes edge cardinalities");
+        }
         fs::read(&sql).unwrap()
     };
-    assert_eq!(run(), run());
+    let plain = run(&[]);
+    assert_eq!(plain, run(&[]));
+    assert_eq!(plain, run(&["--httpvfs"]));
 }
 
 /// The marking queries over the `markings` case's database, against `markings/queries.txt`.
