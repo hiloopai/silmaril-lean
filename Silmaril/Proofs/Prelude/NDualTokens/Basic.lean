@@ -312,7 +312,7 @@ mutual
       simp only [NDualTree.getByToken?, NDualTree.toList]
       cases k with
       | zero => rfl
-      | succ k' => simp [Nat.succ_ne_zero, List.getElem?_cons_succ, List.getElem?_nil]
+      | succ k' => simp
     | branch cs ct cb tt tb =>
       rw [wf_branch_iff] at hwf
       obtain ⟨_, _, _, _, hwfc⟩ := hwf
@@ -328,10 +328,10 @@ mutual
       | some p =>
         rcases p with ⟨i, lk⟩
         have hlt : i < cs.length := (wfChildren_lengths hwfc).1 ▸ findChild_lt_len h
+        simp only [h]
         rw [getAtToken?_spec cs i lk]
         simp only [List.getElem?_eq_getElem hlt]
         exact getByToken?_spec_children cs ct cb hwfc i hlt lk
-  termination_by sizeOf t
 
   private theorem getByToken?_spec_children (cs : List (NDualTree τ)) (ct cb : List Nat)
       (hwfc : wfChildren cs ct cb = true)
@@ -402,7 +402,8 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
     by_cases hw : 0 < w
     · by_cases hb : offset' < w
       · exact ⟨_, by simp [hw, hb]⟩
-      · exact ih (offset' - w) (by omega)
+      · rw [if_neg (fun ⟨_, h⟩ => hb h)]
+        exact ih (offset' - w) (by omega)
     · simp only [Nat.not_lt, Nat.le_zero] at hw
       simp [hw] at *
       exact ih offset' (by omega)
@@ -425,13 +426,11 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
   | cons p rest ih =>
     obtain ⟨v, w⟩ := p
     intro ys' offset'
-    simp only [listGetByByte?.go, List.append_cons, List.map_cons, List.sum_cons]
-    split
-    · simp
-    · rw [ih ys' (offset' - w)]
-      cases hr : listGetByByte?.go rest (offset' - w) with
-      | none => simp
-      | some r => simp [hr]
+    simp only [List.cons_append, listGetByByte?.go, List.map_cons, List.sum_cons]
+    by_cases hcond : 0 < w ∧ offset' < w
+    · simp [if_pos hcond]
+    · simp only [if_neg hcond]
+      rw [ih ys' (offset' - w)]
 
 /-! ## getAtByte? spec -/
 
@@ -524,9 +523,10 @@ mutual
       | some p =>
         rcases p with ⟨i, lb⟩
         have hlt : i < cs.length := (wfChildren_lengths hwfc).2 ▸ findChild_lt_len h
-        rw [getAtByte?_spec cs i lb, List.getElem?_eq_getElem hlt]
+        simp only [h]
+        rw [getAtByte?_spec cs i lb]
+        simp only [List.getElem?_eq_getElem hlt]
         exact getByByte?_spec_children cs ct cb hwfc i hlt lb
-  termination_by sizeOf t
 
   private theorem getByByte?_spec_children (cs : List (NDualTree τ)) (ct cb : List Nat)
       (hwfc : wfChildren cs ct cb = true)
@@ -571,7 +571,7 @@ theorem wfChildren_ofFn {n : Nat} (children : Fin n → NDualTree τ)
       (List.ofFn (fun i => (children i).tokenCount))
       (List.ofFn (fun i => (children i).byteSpan)) = true := by
   induction n with
-  | zero => simp [List.ofFn_zero, NDualTree.wfChildren]
+  | zero => simp [List.ofFn_zero]
   | succ m ih =>
     rw [List.ofFn_succ, List.ofFn_succ, List.ofFn_succ]
     rw [wfChildren_cons_iff]
@@ -592,7 +592,7 @@ theorem wf_ofFin (n : Nat) (children : Fin n → NDualTree τ)
 theorem getByToken?_none_of_ge {t : NDualTree τ} (hwf : t.wf = true) {k : Nat}
     (hk : t.tokenCount ≤ k) : getByToken? t k = none := by
   rw [getByToken?_spec hwf]
-  exact List.getElem?_eq_none _ _ (toList_length_eq_tokenCount_of_wf hwf ▸ hk)
+  exact List.getElem?_eq_none (toList_length_eq_tokenCount_of_wf hwf ▸ hk)
 
 theorem getByByte?_none_of_ge {t : NDualTree τ} (hwf : t.wf = true) {b : Nat}
     (hb : t.byteSpan ≤ b) : getByByte? t b = none := by

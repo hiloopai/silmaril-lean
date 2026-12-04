@@ -26,7 +26,7 @@ example : (NTokensOf.singleton 42).get? 1 = none := by decide +kernel
 -- mk from a concrete tree
 example :
     let t : NTokens Nat := NTree.branch [NTree.leaf 1, NTree.leaf 2, NTree.leaf 3] [1,1,1] 3
-    let x := NTokensOf.mk t (by decide +kernel) (by decide +kernel)
+    let x := NTokensOf.mk t (by decide +kernel) rfl
     x.toList = [1, 2, 3] ∧ x.get? 0 = some 1 ∧ x.get? 2 = some 3 ∧ x.get? 3 = none :=
   by decide +kernel
 
@@ -40,7 +40,7 @@ example :
 -- forget/construction roundtrip
 example :
     let t : NTokens Nat := NTree.branch [NTree.leaf 7] [1] 1
-    let x := NTokensOf.mk t (by decide +kernel) (by decide +kernel)
+    let x := NTokensOf.mk t (by decide +kernel) rfl
     x.forget = t := by decide +kernel
 
 /-! ## NBytesOf -/
@@ -80,8 +80,8 @@ example :
 
 -- weaken increases bound: a singleton (count 1) fits within bound 5
 example :
-    let x : NTokensBounded Nat 2 := NTokensBounded.ofExact (NTokensOf.singleton 42)
-    let y := NTokensBounded.weaken (m := 2) (n := 5) (by norm_num) x
+    let x : NTokensBounded Nat 1 := NTokensBounded.ofExact (NTokensOf.singleton 42)
+    let y := NTokensBounded.weaken (m := 1) (n := 5) (by omega) x
     y.count ≤ 5 := y.count_le
 
 -- toExact recovers exact tree
