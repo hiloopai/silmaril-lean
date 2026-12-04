@@ -400,8 +400,10 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
     simp only [listGetByByte?.go, List.map_cons, List.sum_cons] at *
     by_cases hw : 0 < w
     · by_cases hb : offset' < w
-      · exact ⟨(v, w), by rw [ite_eq_left ⟨hw, hb⟩]⟩
-      · rw [ite_eq_right (fun ⟨_, h⟩ => hb h)]
+      · have hcond : 0 < w ∧ offset' < w := ⟨hw, hb⟩
+        exact ⟨(v, w), by simp only [hcond, ite_true]⟩
+      · have hncond : ¬(0 < w ∧ offset' < w) := fun ⟨_, h⟩ => hb h
+        simp only [hncond, ite_false]
         exact ih (offset' - w) (by omega)
     · simp only [Nat.not_lt, Nat.le_zero] at hw
       simp [hw] at *
@@ -427,8 +429,8 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
     intro ys' offset'
     simp only [List.cons_append, listGetByByte?.go, List.map_cons, List.sum_cons]
     by_cases hcond : 0 < w ∧ offset' < w
-    · simp [ite_eq_left hcond]
-    · simp only [ite_eq_right hcond]
+    · simp [hcond]
+    · simp only [hcond, ite_false]
       rw [ih ys' (offset' - w)]
 
 /-! ## getAtByte? spec -/
