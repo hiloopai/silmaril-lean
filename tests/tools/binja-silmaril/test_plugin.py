@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from contextlib import redirect_stderr, redirect_stdout
+from copy import copy
 from dataclasses import dataclass
 from hashlib import sha256
 import importlib.util
-from itertools import count
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -25,30 +26,14 @@ from silmaril_bn.mapping import FileMapping
 from silmaril_bn.runner import export_view, find_elf_staged, run_layout
 from silmaril_bn.schema import LAYOUT, PAGES, PARTITION, Span, normalize
 
-TOKENS = SimpleNamespace(TextToken=0, AnnotationToken=9)
+from bn6_mock import (
+    BasicBlock, BinaryView, BranchType, CoreSymbol, DisassemblyTextLine, FlowGraph,
+    FlowGraphNode, InstructionTextToken, InstructionTextTokenType as TOKENS, LinearDisassemblyLine,
+    LinearDisassemblyLineType, RenderLayer, Segment, Symbol, Tag, TagReference, TagType,
+    make_views as make_bn_views,
+)
+
 RAW_BYTES = bytes(0x80)
-IDS = count()
-
-
-@dataclass
-class InstructionTextToken:
-    type: int
-    text: str
-
-
-@dataclass
-class DisassemblyTextLine:
-    tokens: list
-    address: int | None = None
-
-
-@dataclass
-class LinearDisassemblyLine:
-    type: int
-    function: object
-    block: object
-    contents: DisassemblyTextLine
-    view: object
 
 
 @dataclass
@@ -59,150 +44,8 @@ class LegacyLinearDisassemblyLine:
     contents: DisassemblyTextLine
 
 
-class RenderLayer:
-    registered = []
-
-    @classmethod
-    def register(cls):
-        cls.registered.append(cls.name)
-
-    def apply_to_flow_graph(self, graph):
-        for node in graph.nodes:
-            if node.basic_block:
-                node.lines = self.apply_to_block(node.basic_block, node.lines)
-
-
-class FlowGraph:
-    def __init__(self):
-        self.nodes = []
-        self.is_addressable = False
-
-    def append(self, node):
-        self.nodes.append(node)
-
-
-class FlowGraphNode:
-    def __init__(self, graph):
-        self.graph = graph
-        self.lines = []
-        self.edges = []
-        self.basic_block = None
-
-    def add_outgoing_edge(self, branch, target):
-        self.edges.append((branch, target))
-
-
-class TagType:
-    def __init__(self, name, icon):
-        self.name, self.icon, self.id = name, icon, str(next(IDS))
-
-
-class Tag:
-    def __init__(self, tag_type, text):
-        self.type, self.data, self.id = tag_type, text, str(next(IDS))
-
-
-@dataclass
-class Symbol:
-    raw_name: str
-    address: int
-
-
-@dataclass
-class Segment:
-    data_offset: int
-    data_length: int
-    start: int
-    end: int
-
-
-class BinaryView:
-    def __init__(self, kind, blob, segments=(), symbols=(), rebase=0, missing_forward=False):
-        self.view_type, self.bytes = kind, blob
-        self.segments = list(segments)
-        self.original_image_base = 0x400000
-        self.image_base = self.original_image_base + rebase
-        self.missing_forward = missing_forward
-        self.start = 0
-        self.symbols = defaultdict(list)
-        for symbol in symbols:
-            self.symbols[symbol.raw_name].append(symbol)
-        self.metadata, self.tag_types, self.comments = {}, {}, {}
-        self.tags = []
-        self.file = None
-
-    def __len__(self):
-        return len(self.bytes)
-
-    def read(self, addr, length):
-        return self.bytes[addr:addr + length]
-
-    def get_address_for_data_offset(self, off):
-        if not self.missing_forward:
-            for s in self.segments:
-                if s.data_offset <= off < s.data_offset + s.data_length:
-                    return s.start + off - s.data_offset
-        return None
-
-    def get_segment_at(self, addr):
-        return next((s for s in self.segments if s.start <= addr < s.end), None)
-
-    def get_data_offset_for_address(self, addr):
-        s = self.get_segment_at(addr)
-        if s is not None and addr < s.start + s.data_length:
-            return s.data_offset + addr - s.start
-        return None
-
-    def is_valid_offset(self, addr):
-        return self.get_segment_at(addr) is not None
-
-    def store_metadata(self, key, value):
-        self.metadata[key] = value
-
-    def query_metadata(self, key):
-        return self.metadata[key]
-
-    def remove_metadata(self, key):
-        self.metadata.pop(key, None)
-
-    def create_tag_type(self, name, icon):
-        tag_type = TagType(name, icon)
-        self.tag_types[name] = tag_type
-        return tag_type
-
-    def get_tag_type(self, name):
-        return self.tag_types.get(name)
-
-    def tags_by_type(self, tag_type):
-        return [(addr, tag) for addr, tag in self.tags if tag.type == tag_type]
-
-    def remove_tag_type(self, name):
-        self.tags = [(addr, tag) for addr, tag in self.tags if tag.type.name != name]
-        self.tag_types.pop(name)
-
-    def add_tag(self, addr, name, data, user=True):
-        self.tags.append((addr, Tag(self.tag_types[name], data)))
-
-    def get_tags(self, auto=None):
-        return list(self.tags)
-
-    def remove_user_data_tag(self, addr, tag):
-        self.tags.remove((addr, tag))
-
-    def get_comment_at(self, addr):
-        return self.comments.get(addr, "")
-
-    def set_comment_at(self, addr, text):
-        self.comments[addr] = text
-
-
-def make_views(blob=RAW_BYTES, loads=(), symbols=(), **kwargs):
-    raw = BinaryView("Raw", blob)
-    elf = BinaryView("ELF", blob, loads, symbols, **kwargs)
-    views = {"Raw": raw, "ELF": elf}
-    file = SimpleNamespace(raw=raw, original_filename="", existing_views=list(views), get_view_of_type=views.get)
-    raw.file = elf.file = file
-    return raw, elf
+def make_views(blob=RAW_BYTES, *args, **kwargs):
+    return make_bn_views(blob, *args, **kwargs)
 
 
 def layout_document():
@@ -284,11 +127,12 @@ class PluginTests(unittest.TestCase):
     def setUp(self):
         mock = ModuleType("binaryninja")
         for cls in (BinaryView, TagType, Tag, FlowGraph, FlowGraphNode, RenderLayer,
-                    LinearDisassemblyLine, DisassemblyTextLine, InstructionTextToken, Symbol):
+                    LinearDisassemblyLine, DisassemblyTextLine, InstructionTextToken, BasicBlock):
             setattr(mock, cls.__name__, cls)
         mock.InstructionTextTokenType = TOKENS
         mock.RenderLayerDefaultEnableState = SimpleNamespace(DisabledByDefaultRenderLayerDefaultEnableState=0)
-        mock.BranchType = SimpleNamespace(UnconditionalBranch=0)
+        mock.BranchType = BranchType
+        mock.LinearDisassemblyLineType = LinearDisassemblyLineType
         self.mock = mock
         patcher = patch.dict(sys.modules, binaryninja=mock)
         patcher.start()
@@ -298,9 +142,9 @@ class PluginTests(unittest.TestCase):
         self.addCleanup(annotator._cache.clear)
 
     def assertGraphSize(self, graph, nodes, edges):
-        self.assertTrue(graph.is_addressable)
+        self.assertFalse(graph.is_addressable)
         self.assertEqual(len(graph.nodes), nodes)
-        self.assertEqual(sum(len(node.edges) for node in graph.nodes), edges)
+        self.assertEqual(sum(len(node.outgoing_edges) for node in graph.nodes), edges)
 
     def test_normalize_three_schemas(self):
         layout, pages, partition = map(normalize, (layout_document(), pages_document(), partition_document()))
@@ -374,34 +218,83 @@ class PluginTests(unittest.TestCase):
         raw, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
         self.annotator.annotate_views(elf, layout_document())
         self.assertGraphSize(self.graphs.layout_graph(self.annotator.loaded_artifact(raw)), 11, 10)
-        self.assertGraphSize(self.graphs.layout_graph(self.annotator.loaded_artifact(elf)), 12, 11)
+        report = self.graphs.layout_graph(self.annotator.loaded_artifact(elf))
+        self.assertGraphSize(report, 12, 11)
+        report_labels = [line.tokens[0].text for node in report.nodes for line in node.lines]
+        self.assertIn("View address 0x400010", report_labels)
+        self.assertIn("file [0x50, 0x58)", report_labels)
         self.annotator.annotate_views(elf, pages_document())
         # A fresh cache reads the persisted sidecar.
         self.annotator._cache.clear()
-        line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "nop")], 0x400010)
-        linear = LinearDisassemblyLine(0, None, None, line, elf)
+        proof_type = elf.get_tag_type("Silmaril Theorem")
+        proof_tag = Tag(proof_type, "proof")
+        line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "nop")], 0x400010, tags=[proof_tag])
+        linear = LinearDisassemblyLine(LinearDisassemblyLineType.CodeDisassemblyLineType, None, None, line, elf)
         decorated, = self.layer.apply_to_linear_view_object(None, None, None, [linear])
         self.assertEqual(len(line.tokens), 1)
+        self.assertEqual(decorated.contents.tags, [proof_tag])
         self.assertIn("raw · .text · 1 theorem(s), axioms Quot.sound", decorated.contents.tokens[-1].text)
         graph = FlowGraph()
         node = FlowGraphNode(graph)
-        node.basic_block = SimpleNamespace(view=elf)
+        node.basic_block = BasicBlock(elf)
         node.lines = [line]
         graph.append(node)
         self.layer.apply_to_flow_graph(graph)
-        self.assertEqual(node.lines, [decorated.contents])
+        self.assertEqual(node.lines[0].tokens, decorated.contents.tokens)
+        self.assertEqual(node.lines[0].address, decorated.contents.address)
+        self.assertEqual(decorated._to_core_struct().contents.addr, 0x400010)
         self.assertGraphSize(self.graphs.provenance_graph(self.annotator.loaded_artifact(elf)), 9, 8)
         self.annotator.annotate_views(elf, partition_document())
         self.assertGraphSize(self.graphs.cst_graph(self.annotator.loaded_artifact(elf)), 4, 3)
 
     def test_wrong_input_and_in_memory_export(self):
-        raw, elf = make_views(b"x" + RAW_BYTES[1:])
+        raw, elf = make_views(b"x" + RAW_BYTES[1:], loads=[Segment(0, 0x40, 0x400000, 0x400050)], raw_start=0x1000)
+        self.assertEqual(raw.length, len(RAW_BYTES))
+        with self.assertRaises(TypeError):
+            len(raw)
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             self.annotator.annotate_views(elf, pages_document())
         self.assertEqual(raw.tags, [])
         with export_view(elf) as path:
-            self.assertEqual(path.read_bytes(), raw.bytes)
+            self.assertEqual(path.read_bytes(), raw.read(raw.start, raw.length))
         self.assertFalse(path.exists())
+        artifact = self.annotator.annotate_views(elf, layout_document())
+        mapping = FileMapping(raw, artifact)
+        self.assertEqual(mapping.offset_to_address(0x10), 0x1010)
+        self.assertEqual(mapping.address_to_offset(0x1010), 0x10)
+        self.assertTrue(any(addr == 0x1018 and tag.type.name == "Silmaril Symbol Diff" for addr, tag in raw.tags))
+
+    def test_binaryview_wrapper_identity_and_tag_scope(self):
+        raw, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
+        first, second = elf.file.raw, elf.file.raw
+        self.assertIsNot(first, second)
+        self.assertEqual(first, second)
+        self.assertEqual(hash(first), hash(second))
+        self.annotator.annotate_views(elf, layout_document())
+        self.assertIs(self.annotator.loaded_artifact(first), self.annotator.loaded_artifact(second))
+        tag_type = raw.get_tag_type("Silmaril Decoded")
+        auto = Tag(tag_type, "existing auto tag")
+        function = Tag(tag_type, "existing function tag")
+        raw._tag_refs.extend((TagReference(0, auto, user=False), TagReference(0, function, user=True, data=False)))
+        self.assertEqual(raw.get_tags(auto=True), [(0, auto)])
+        self.annotator.clear_annotations(second)
+        self.assertEqual(raw.get_tags(auto=False), [])
+        self.assertEqual(raw.tags_by_type(tag_type), [(0, auto), (0, function)])
+        self.assertIsNone(self.annotator.loaded_artifact(first))
+        with self.assertRaises(KeyError):
+            raw.query_metadata(self.annotator.ARTIFACT)
+        self.annotator.clear_annotations(raw)
+
+    def test_symbol_mapping_falls_back_for_non_utf8_raw_names(self):
+        symbol = CoreSymbol(b"\xff", 0x400010)
+        with self.assertRaises(UnicodeDecodeError):
+            _ = symbol.raw_name
+        _, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)], symbols=[symbol])
+        document = layout_document()
+        document["symbols"][0]["name"] = "\xff"
+        artifact = self.annotator.annotate_views(elf, document)
+        diffs = list(self.annotator.symbol_diffs(elf, FileMapping(elf, artifact)))
+        self.assertFalse(any("\xff" in diff.text for diff in diffs))
 
     def test_older_linear_layer_uses_function_or_block_context(self):
         _, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
@@ -445,23 +338,17 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(elf.metadata, {})
 
     def test_headless_cli_writes_annotated_database(self):
-        from contextlib import contextmanager, redirect_stdout
-        from io import StringIO
         from silmaril_bn.annotate_bndb import main
 
         raw, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
+        elf.file.database_contents = b"test database"
+        loaded = copy(elf)
 
-        def save(path):
-            self.assertTrue(raw.tags and elf.tags)
-            Path(path).write_bytes(b"test database")
-            return True
+        def load(source, update_analysis=True, progress_func=None, options=None):
+            self.assertEqual(Path(source).read_bytes(), RAW_BYTES)
+            self.assertTrue(update_analysis)
+            return loaded
 
-        @contextmanager
-        def load(path):
-            self.assertEqual(Path(path).read_bytes(), RAW_BYTES)
-            yield elf
-
-        elf.create_database = save
         self.mock.load = load
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()):
             binary, sidecar, database = (Path(temp) / n for n in ("file.elf", "sidecar.json", "view.bndb"))
@@ -469,25 +356,113 @@ class PluginTests(unittest.TestCase):
             sidecar.write_text(json.dumps(layout_document()))
             self.assertEqual(main([str(binary), "--json", str(sidecar), "--out", str(database)]), 0)
             self.assertEqual(database.read_bytes(), b"test database")
+        self.assertTrue(raw.tags and elf.tags)
+        self.assertTrue(elf.file.closed)
+        with self.assertRaises(ReferenceError):
+            hash(loaded)
+        self.assertEqual(self.annotator._cache, {})
+
+    def test_headless_reports_native_loader_exception(self):
+        from silmaril_bn.annotate_bndb import main
+
+        def load(source):
+            raise Exception("Unable to create new BinaryView")
+
+        self.mock.load = load
+        with tempfile.TemporaryDirectory() as temp, redirect_stderr(StringIO()) as err:
+            sidecar = Path(temp) / "artifact.json"
+            sidecar.write_text(json.dumps(layout_document()))
+            with self.assertRaises(SystemExit) as exc:
+                main(["missing.elf", "--json", str(sidecar), "--out", str(Path(temp) / "out.bndb")])
+        self.assertEqual(exc.exception.code, 1)
+        self.assertIn("Binary Ninja could not load missing.elf: Unable to create new BinaryView", err.getvalue())
 
     def test_plugin_entry_registers_commands_setting_and_layer(self):
         commands, settings = [], {}
-        self.mock.BackgroundTaskThread = object
-        self.mock.PluginCommand = SimpleNamespace(register=lambda name, *_: commands.append(name))
-        self.mock.Settings = lambda: SimpleNamespace(
-            register_group=lambda *_: None,
-            register_setting=lambda key, value: settings.update({key: json.loads(value)}),
-        )
+
+        class BackgroundTaskThread:
+            def __init__(self, initial_progress_text="", can_cancel=False):
+                assert isinstance(initial_progress_text, str) and isinstance(can_cancel, bool)
+
+            def start(self):
+                self.run()
+
+        class PluginCommand:
+            @classmethod
+            def register(cls, name, description, action, is_valid=None):
+                assert isinstance(name, str) and isinstance(description, str) and callable(action)
+                commands.append((name, action))
+
+        class Settings:
+            def register_group(self, group, title):
+                assert isinstance(group, str) and isinstance(title, str)
+                return True
+
+            def register_setting(self, key, properties):
+                settings[key] = json.loads(properties)
+                return True
+
+            def get_string(self, key, resource=None):
+                assert isinstance(resource, BinaryView)
+                assert key in settings
+                return "/opt/silmaril/elf-staged"
+
+        self.mock.BackgroundTaskThread, self.mock.PluginCommand, self.mock.Settings = BackgroundTaskThread, PluginCommand, Settings
+        callbacks = []
+        information = []
+
+        def execute_on_main_thread(func):
+            assert callable(func)
+            callbacks.append(func)
+
+        def get_open_filename_input(prompt, ext=""):
+            assert isinstance(prompt, str) and ext == "*.json"
+            return str(sidecar)
+
+        def get_choice_input(prompt, title, choices):
+            assert isinstance(prompt, str) and title == "Silmaril" and len(choices) == 2
+            return 1
+
+        def show_message_box(title, text, buttons=0, icon=0):
+            assert title == "Silmaril" and icon == 3
+            information.append(text)
+
+        self.mock.execute_on_main_thread = execute_on_main_thread
+        self.mock.get_open_filename_input = get_open_filename_input
+        self.mock.get_choice_input = get_choice_input
+        self.mock.show_message_box = show_message_box
+        self.mock.MessageBoxIcon = SimpleNamespace(ErrorIcon=3)
+        self.mock.log_error = self.mock.log_info = information.append
+
         spec = importlib.util.spec_from_file_location("silmaril", PLUGIN / "__init__.py")
         package = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, silmaril=package), patch.object(RenderLayer, "registered", []):
             spec.loader.exec_module(package)
             self.assertEqual(RenderLayer.registered, ["Silmaril"])
+            self.assertEqual([name for name, _ in commands], [
+                r"Silmaril\Run elf-staged on Current File", r"Silmaril\Load Silmaril JSON Sidecar...",
+                r"Silmaril\Show Structure / Proof FlowGraph", r"Silmaril\Clear Silmaril Annotations",
+            ])
+            run, load, show, clear = [action for _, action in commands]
+            gui = sys.modules["silmaril.silmaril_bn.commands"]
+            raw, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
+            with tempfile.TemporaryDirectory() as temp:
+                sidecar = Path(temp) / "pages.json"
+                sidecar.write_text(json.dumps(pages_document()))
+                load(elf)
+                self.assertEqual(elf.tags, [])
+                callbacks.pop()()
+                self.assertTrue(elf.tags and raw.tags)
+            show(elf)
+            self.assertIn("Lean theorem provenance", elf.reports[0][0])
+            with patch.object(gui, "run_view", side_effect=ValueError("invalid <ELF> with A & B")) as run_view:
+                run(elf)
+                run_view.assert_called_once_with(elf, "/opt/silmaril/elf-staged")
+                callbacks.pop()()
+            self.assertEqual(information[-1], "<pre>invalid &lt;ELF&gt; with A &amp; B</pre>")
+            clear(elf)
+            self.assertEqual(elf.tags + raw.tags, [])
         self.assertEqual(settings["silmaril.elfStagedPath"]["type"], "string")
-        self.assertEqual(commands, [
-            r"Silmaril\Run elf-staged on Current File", r"Silmaril\Load Silmaril JSON Sidecar...",
-            r"Silmaril\Show Structure / Proof FlowGraph", r"Silmaril\Clear Silmaril Annotations",
-        ])
         del self.mock.RenderLayer
         messages = []
         self.mock.log_info = messages.append
@@ -527,7 +502,7 @@ class PluginTests(unittest.TestCase):
             self.assertTrue(any(addr == off and name in tag.data for addr, tag in raw.tags))
         self.assertTrue(any(addr == text.addr + rebased and ".text" in tag.data for addr, tag in elf.tags))
         raw_text = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "bytes")], names[".symtab"].span.offset)
-        line = LinearDisassemblyLine(0, None, None, raw_text, raw)
+        line = LinearDisassemblyLine(LinearDisassemblyLineType.DataVariableLineType, None, None, raw_text, raw)
         rendered, = self.layer.apply_to_linear_view_object(None, None, None, [line])
         self.assertIn(".symtab", rendered.contents.tokens[-1].text)
         expected = 5 + len(artifact.segments) + len(artifact.regions) + len({c.kind for c in artifact.coverage})

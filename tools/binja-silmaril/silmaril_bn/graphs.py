@@ -12,23 +12,22 @@ REPORT_LIMIT = 800
 class Report:
     def __init__(self, state):
         self.state = state
+        # These reports mix structural labels and real addresses. FlowGraphNode.lines
+        # serializes address=None as the first token's address (0 for text tokens).
         self.graph = bn.FlowGraph()
         if hasattr(self.graph, "is_addressable"):
-            self.graph.is_addressable = True
+            self.graph.is_addressable = False
 
     def node(self, title, *details, parent=None, span=None):
         node = bn.FlowGraphNode(self.graph)
-        address = None
         if span is not None:
             address = next(
                 (p.address for p in self.state.mapping.split(span) if p.address is not None), None,
             )
             details = (span.label(), *details)
-        lines = [bn.DisassemblyTextLine(
-            [bn.InstructionTextToken(bn.InstructionTextTokenType.TextToken, text)],
-            address=address,
-        ) for text in (title, *details)]
-        node.lines = lines
+            if address is not None and not self.state.mapping.raw:
+                details = (f"View address {address:#x}", *details)
+        node.lines = [title, *details]
         self.graph.append(node)
         if parent is not None:
             parent.add_outgoing_edge(bn.BranchType.UnconditionalBranch, node)

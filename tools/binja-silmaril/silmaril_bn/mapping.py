@@ -23,7 +23,7 @@ class FileMapping:
         self.rebase = 0 if self.raw else self._image_slide()
         self.sections = {s.index: s for s in artifact.sections}
         if self.raw:
-            self.chunks = (MappedSpan(Span(0, artifact.size), 0),)
+            self.chunks = (MappedSpan(Span(0, artifact.size), bv.start),)
         else:
             # BN can map relocatable ELF sections and custom segments absent from PT_LOAD.
             cuts = {0, artifact.size}
@@ -97,7 +97,8 @@ class FileMapping:
 
     def address_to_offset(self, address):
         if self.raw:
-            return address if 0 <= address < self.artifact.size else None
+            offset = address - self.view.start
+            return offset if 0 <= offset < self.artifact.size else None
         off = self.view.get_data_offset_for_address(address)
         if off is not None and 0 <= off < self.artifact.size:
             return off

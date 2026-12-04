@@ -144,10 +144,8 @@ class SymbolDiff:
 
 def symbol_diffs(bv, mapping):
     """Compare defined, addressable symbols by raw name and mapped address."""
-    names = defaultdict(set)
-    for name, symbols in bv.symbols.items():
-        for symbol in symbols:
-            names[symbol.raw_name or name].add(symbol.address)
+    # SymbolMapping already keys by raw name, decoding non-UTF-8 names with charmap.
+    names = {name: {symbol.address for symbol in symbols} for name, symbols in bv.symbols.items()}
     seen = set()
     for symbol in mapping.artifact.symbols:
         if (not symbol.name or symbol.shndx == 0 or
@@ -219,7 +217,9 @@ def _apply(bv, data, state, diffs):
         block = "[Silmaril proofs]\n" + "\n\n".join(map(_proof_text, theorems)) + "\n[/Silmaril proofs]"
         comments.append((addr, block))
     for diff in diffs:
-        addr = diff.offset if state.mapping.raw else diff.address
+        addr = diff.address
+        if state.mapping.raw:
+            addr = state.mapping.offset_to_address(diff.offset) if diff.offset is not None else None
         if addr is not None:
             tags[addr].add(("Symbol Diff", diff.text))
 
@@ -233,7 +233,7 @@ def _apply(bv, data, state, diffs):
                 created_types.append((name, bv.create_tag_type(name, TAG_ICONS[kind]).id))
         for addr, entries in tags.items():
             for kind, text in sorted(entries):
-                bv.add_tag(addr, f"Silmaril {kind}", text)
+                bv.add_tag(addr, f"Silmaril {kind}", text, user=True)
         for addr, block in comments:
             old = bv.get_comment_at(addr)
             bv.set_comment_at(addr, old + "\n\n" + block if old else block)
@@ -248,7 +248,6 @@ def _apply(bv, data, state, diffs):
             "tags": added, "comments": applied_comments, "types": created_types,
         }, ensure_ascii=False))
     bv.store_metadata(ARTIFACT, json.dumps(data, separators=(",", ":"), ensure_ascii=False))
-    _remember(bv, state)
 
 
 def annotate_views(bv, data):

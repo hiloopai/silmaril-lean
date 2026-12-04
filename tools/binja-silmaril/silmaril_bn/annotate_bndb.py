@@ -31,7 +31,12 @@ def main(argv=None):
         data = load_document(args.json) if args.json else run_layout(
             args.binary, find_elf_staged(args.elf_staged, args.binary),
         )
-        with bn.load(str(args.binary)) as bv:
+        try:
+            view = bn.load(str(args.binary))
+        except Exception as exc:
+            # Binary Ninja raises a plain Exception if it cannot construct a view.
+            raise ValueError(f"Binary Ninja could not load {args.binary}: {exc}") from exc
+        with view as bv:
             annotate_views(bv, data)
             if not bv.create_database(str(args.out)):
                 raise ValueError(f"Could not save {args.out}")

@@ -1,5 +1,6 @@
 """Register the GUI entry points and their setting."""
 
+from html import escape
 import json
 import subprocess
 
@@ -14,7 +15,7 @@ from .schema import load_document
 
 def _error(exc):
     bn.log_error(f"Silmaril: {exc}")
-    bn.show_message_box("Silmaril", str(exc), icon=bn.MessageBoxIcon.ErrorIcon)
+    bn.show_message_box("Silmaril", f"<pre>{escape(str(exc))}</pre>", icon=bn.MessageBoxIcon.ErrorIcon)
 
 
 class _LoadTask(bn.BackgroundTaskThread):

@@ -50,17 +50,19 @@ def run_layout(binary, executable):
 
 
 def raw_chunks(raw):
-    for offset in range(0, len(raw), 1024 * 1024):
-        length = min(1024 * 1024, len(raw) - offset)
-        chunk = raw.read(raw.start + offset, length)
+    start, size = raw.start, raw.length
+    for offset in range(0, size, 1024 * 1024):
+        length = min(1024 * 1024, size - offset)
+        chunk = raw.read(start + offset, length)
         if len(chunk) != length:
             raise ValueError(f"Could not read Raw bytes at file offset {offset:#x}")
         yield chunk
 
 
 def validate_input(raw, artifact):
-    if len(raw) != artifact.size:
-        raise ValueError(f"Sidecar describes {artifact.size} bytes but Raw contains {len(raw)} bytes")
+    size = raw.length
+    if size != artifact.size:
+        raise ValueError(f"Sidecar describes {artifact.size} bytes but Raw contains {size} bytes")
     if artifact.sha256:
         digest = sha256()
         for chunk in raw_chunks(raw):
