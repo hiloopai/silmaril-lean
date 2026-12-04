@@ -17,13 +17,20 @@ open Silmaril.Proofs.Prelude.NBytes
 /-! ## leafBytes -/
 
 /-- Every dependent leaf payload expands to exactly its length. -/
-theorem leafBytes_length_eq (payload : Sigma PackedBytes) :
-    (leafBytes payload).length = payload.1 :=
+theorem leafBytes_length_eq (payload : NBytes.Payload) :
+    (leafBytes payload).length = payload.length :=
   leafBytes_length payload
+
+/-- Raw payload keeps the old low-width modulo value explicitly. -/
+theorem rawPayload_val (len val : Nat) :
+    (rawPayload len val).val.val = val % 2 ^ (8 * len) := by
+  change (PackedNat.ofNatWrap val).val = _
+  rw [PackedNat.val_ofNatWrap]
+  congr 1
 
 /-! ## wf -/
 
-@[simp] theorem wf_leaf (payload : Sigma PackedBytes) :
+@[simp] theorem wf_leaf (payload : NBytes.Payload) :
     wf (NTree.leaf payload) = true := rfl
 
 /-- A branch is well-formed iff cached lengths and sums agree with actual byte lengths. -/

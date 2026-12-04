@@ -39,22 +39,41 @@ wrapping behavior for values with high bits.  Setting `len = 0` creates a zero-b
 @[expose] public section
 namespace Silmaril
 
+namespace NBytes
+
+/-- A named dynamic NBytes leaf payload. -/
+structure Payload where
+  length : Nat
+  bytes : PackedBytes length
+
+namespace Payload
+
+@[inline] def val (p : Payload) : PackedBytes p.length := p.bytes
+
+@[inline] def toList (p : Payload) : List UInt8 := p.bytes.toList
+
+@[inline] def toByteArray (p : Payload) : ByteArray := p.bytes.toByteArray
+
+end Payload
+
+end NBytes
+
 /-- An n-ary tree of dependent packed byte payloads. -/
-abbrev NBytes := NTree (Sigma PackedBytes)
+abbrev NBytes := NTree NBytes.Payload
 
 namespace NBytes
 
 /-! ## Measure: `leafSize ⟨len, _⟩ = len` -/
 
 /-- The byte-length leaf-size function. -/
-@[inline] def byteLeafSize : Sigma PackedBytes → Nat := Sigma.fst
+@[inline] def byteLeafSize : Payload → Nat := Payload.length
 
 /-- The actual total byte length of `t` (without using the cache). -/
 @[inline] def byteMeasure : NBytes → Nat := NTree.measure byteLeafSize
 
 /-- The cached total byte length. -/
 def byteLen : NBytes → Nat
-  | NTree.leaf payload => payload.1
+  | NTree.leaf payload => payload.length
   | NTree.branch _ _ tot => tot
 
 /-! ## Well-formedness -/
@@ -65,13 +84,13 @@ def byteLen : NBytes → Nat
 /-! ## Denotation: in-order byte stream -/
 
 /-- Expand a dependent packed payload into its little-endian bytes. -/
-def leafBytes : Sigma PackedBytes → List Nat :=
-  fun payload => payload.2.toList.map UInt8.toNat
+def leafBytes : NBytes.Payload → List Nat :=
+  fun payload => payload.bytes.toList.map UInt8.toNat
 
 /-- `leafBytes` has the expected length. -/
-theorem leafBytes_length (payload : Sigma PackedBytes) :
-    (leafBytes payload).length = payload.1 := by
-  simp [leafBytes, payload.2.length_toList]
+theorem leafBytes_length (payload : NBytes.Payload) :
+    (leafBytes payload).length = payload.length := by
+  simp [leafBytes, payload.bytes.length_toList]
 
 /-- The in-order byte stream.  `toList t` has one entry per byte.
     Specification: every other byte-access operation is consistent with `toList`. -/
@@ -81,8 +100,8 @@ theorem leafBytes_length (payload : Sigma PackedBytes) :
 
 /-- Look up the byte at byte-offset `b` within leaf payload `p`.
     Returns byte `b` as `val / 256^b % 256` when `b < len`, else `none`. -/
-@[inline] def leafGet (b : Nat) (payload : Sigma PackedBytes) : Option Nat :=
-  if b < payload.1 then some (payload.2.toPacked.getByte b |>.toNat) else none
+@[inline] def leafGet (b : Nat) (payload : NBytes.Payload) : Option Nat :=
+  if b < payload.length then some (payload.bytes.toPacked.getByte b |>.toNat) else none
 
 /-- Look up the byte at byte-offset `b`.  For well-formed trees, equals `toList t [b]`.
     Uses cached byte lengths for routing; no flattening. -/
@@ -94,11 +113,11 @@ theorem leafBytes_length (payload : Sigma PackedBytes) :
 @[inline] def empty : NBytes := NTree.empty
 
 /-- A raw-compatible payload. Values above the fixed width are wrapped explicitly. -/
-def rawPayload (len val : Nat) : Sigma PackedBytes :=
+def rawPayload (len val : Nat) : Payload :=
   ⟨len, ⟨PackedNat.ofNatWrap val⟩⟩
 
 /-- A checked payload. Values with any high bit are rejected. -/
-def checkedPayload? (len val : Nat) : Option (Sigma PackedBytes) :=
+def checkedPayload? (len val : Nat) : Option Payload :=
   (PackedBytes.ofNat? val).map (fun bytes => ⟨len, bytes⟩)
 
 /-- A tree containing one raw-compatible payload. -/

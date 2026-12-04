@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Prelude.PackedBytes.Defs
 public import Silmaril.Prelude.PackedNat.Words.Thms
+public import Mathlib.Logic.Equiv.Defs
 import Silmaril.Proofs.Prelude.PackedBytes.Basic
 
 /-! # Checked packed byte-array laws -/
@@ -82,6 +83,118 @@ theorem toList_ofListExact?_of_length {bs : List UInt8} {x : PackedBytes n}
 
 theorem toByteArray_data (x : PackedBytes n) : x.toByteArray.data.toList = x.toList := rfl
 
+theorem toSizedByteArray_data (x : PackedBytes n) :
+    (x.toSizedByteArray).1.data.toList = x.toList := rfl
+
+theorem ofSizedByteArray?_eq_some_iff (b : SizedByteArray n) (x : PackedBytes n) :
+    ofSizedByteArray? b = some x ↔ x.val = KBytes.leVal b.1.data.toList := by
+  simpa [ofSizedByteArray?, b.2] using
+    (ofListExact?_eq_some_iff (n := n) b.1.data.toList x)
+
+theorem toSizedByteArray_injective {x y : PackedBytes n}
+    (h : x.toSizedByteArray = y.toSizedByteArray) : x = y := by
+  cases x with
+  | mk px =>
+    cases y with
+    | mk py =>
+      have hl : px.toListLE = py.toListLE :=
+        congrArg (fun b : SizedByteArray n => b.1.data.toList) h
+      have hp : px = py := PackedNat.toListLE_injective (by omega) hl
+      cases hp
+      rfl
+
+@[simp] theorem ofSizedByteArray_toSizedByteArray (x : PackedBytes n) :
+    ofSizedByteArray x.toSizedByteArray = x := by
+  cases x with
+  | mk packed =>
+    change (⟨⟨KBytes.leVal packed.toListLE, _⟩⟩ : PackedBytes n) = ⟨packed⟩
+    congr 1
+    apply PackedNat.ext
+    change KBytes.leVal packed.toListLE = packed.val
+    have hn : (8 * n) / 8 = n := by omega
+    rw [show packed.toListLE = KBytes.unpack ((8 * n) / 8) packed.val from rfl,
+      hn, KBytes.leVal_unpack]
+    have hpow : (256 : Nat) ^ n = 2 ^ (8 * n) := by
+      rw [show (256 : Nat) = 2 ^ 8 by decide, ← Nat.pow_mul]
+    exact Nat.mod_eq_of_lt (hpow ▸ packed.isLt)
+
+@[simp] theorem toSizedByteArray_ofSizedByteArray (b : SizedByteArray n) :
+    (ofSizedByteArray b).toSizedByteArray = b := by
+  cases b with
+  | mk bytes h =>
+    cases bytes with
+    | mk arr =>
+      cases arr with
+      | mk xs =>
+        change xs.length = n at h
+        subst n
+        apply Subtype.ext
+        simp only [toSizedByteArray, ofSizedByteArray, toByteArray, toList,
+          PackedNat.toListLE]
+        apply ByteArray.ext
+        change Array.mk (KBytes.unpack ((8 * xs.length) / 8) (KBytes.leVal xs)) = Array.mk xs
+        apply congrArg Array.mk
+        rw [show (8 * xs.length) / 8 = xs.length by omega]
+        exact KBytes.unpack_leVal xs
+
+/-- A fixed-width representation equivalence with a size-certified `ByteArray`. -/
+def sizedByteArrayEquiv (n : Nat) : PackedBytes n ≃ SizedByteArray n :=
+  ⟨toSizedByteArray, ofSizedByteArray, ofSizedByteArray_toSizedByteArray,
+    toSizedByteArray_ofSizedByteArray⟩
+
+theorem Dynamic.toByteArray_ofByteArray (b : ByteArray) :
+    (Dynamic.ofByteArray b).toByteArray = b := by
+  cases b with
+  | mk data =>
+    cases data with
+    | mk xs =>
+      simp only [Dynamic.ofByteArray, Dynamic.toByteArray, toByteArray]
+      apply ByteArray.ext
+      change Array.mk (KBytes.unpack ((8 * xs.length) / 8) (KBytes.leVal xs)) = Array.mk xs
+      rw [show (8 * xs.length) / 8 = xs.length by omega]
+      exact congrArg Array.mk (KBytes.unpack_leVal xs)
+
+theorem packedBytes_heq {m n : Nat} (h : m = n) (x : PackedBytes m) (y : PackedBytes n)
+    (hv : x.toPacked.val = y.toPacked.val) : HEq x y := by
+  subst n
+  cases x with
+  | mk px =>
+    cases y with
+    | mk py =>
+      apply heq_of_eq
+      congr 1
+      apply PackedNat.ext
+      exact hv
+
+theorem Dynamic.ext {x y : Dynamic} (hl : x.length = y.length)
+    (hb : HEq x.bytes y.bytes) : x = y := by
+  cases x
+  cases y
+  cases hl
+  cases hb
+  rfl
+
+theorem Dynamic.ofByteArray_toByteArray (x : Dynamic) :
+    Dynamic.ofByteArray x.toByteArray = x := by
+  cases x with
+  | mk length bytes =>
+    cases bytes with
+    | mk packed =>
+      simp only [Dynamic.toByteArray, Dynamic.ofByteArray, PackedBytes.toByteArray,
+        PackedBytes.toList, PackedNat.toListLE]
+      have hn : (8 * length) / 8 = length := by omega
+      have hlen : (KBytes.unpack ((8 * length) / 8) packed.val).length = length := by
+        rw [hn]
+        exact KBytes.length_unpack _ _
+      have hval : KBytes.leVal (KBytes.unpack ((8 * length) / 8) packed.val) = packed.val := by
+        rw [KBytes.leVal_unpack]
+        have hpow : (256 : Nat) ^ ((8 * length) / 8) = 2 ^ (8 * length) := by
+          rw [hn, show (256 : Nat) = 2 ^ 8 by decide, ← Nat.pow_mul]
+        exact Nat.mod_eq_of_lt (hpow ▸ packed.isLt)
+      apply Dynamic.ext hlen
+      apply packedBytes_heq hlen
+      exact hval
+
 theorem ofByteArray?_eq_some_iff (bs : ByteArray) (x : PackedBytes n) :
     ofByteArray? bs = some x ↔ bs.data.toList.length = n ∧ x.val = KBytes.leVal bs.data.toList := by
   simpa [ofByteArray?] using (ofListExact?_eq_some_iff (n := n) bs.data.toList x)
@@ -111,7 +224,10 @@ theorem get_toList (x : PackedBytes n) (i : Fin n) : x.toList[i.val] = x.get i :
 
 theorem slice?_eq_none_iff (x : PackedBytes n) (offset length : Nat) :
     x.slice? offset length = none ↔ n < offset + length := by
-  by_cases h : offset + length ≤ n <;> simp [slice?, h] <;> omega
+  by_cases h : offset + length ≤ n
+  · simp [slice?, h]
+  · simp [slice?, h]
+    omega
 
 theorem get_slice (x : PackedBytes n) (offset length : Nat) (h : offset + length ≤ n)
     (i : Fin length) :

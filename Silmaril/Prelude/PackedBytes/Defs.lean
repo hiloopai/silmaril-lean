@@ -25,6 +25,14 @@ namespace PackedBytes
 
 variable {n : Nat}
 
+/-- A byte array whose length is carried as a proposition. -/
+def SizedByteArray (n : Nat) := { bytes : ByteArray // bytes.data.toList.length = n }
+
+/-- A dynamically sized packed byte array. -/
+structure Dynamic where
+  length : Nat
+  bytes : PackedBytes length
+
 @[inline] def zero : PackedBytes n := ⟨0⟩
 
 instance : Inhabited (PackedBytes n) := ⟨zero⟩
@@ -39,6 +47,30 @@ instance : Zero (PackedBytes n) := ⟨zero⟩
 
 /-- The fixed number of bytes as a native byte array. -/
 @[inline] def toByteArray (x : PackedBytes n) : ByteArray := ⟨⟨x.toList⟩⟩
+
+/-- The fixed-size byte-array view. -/
+def toSizedByteArray (x : PackedBytes n) : SizedByteArray n :=
+  ⟨x.toByteArray, by
+    change x.toPacked.toListLE.length = n
+    rw [PackedNat.length_toListLE]
+    omega⟩
+
+/-! The total inverse on a size-certified byte array uses the same little-endian
+    value as the checked list constructor. -/
+
+def ofSizedByteArray (b : SizedByteArray n) : PackedBytes n :=
+  ⟨⟨KBytes.leVal b.1.data.toList, by
+    apply PackedNat.leVal_lt_of_length_le
+    simp [b.2]⟩⟩
+
+@[inline] def Dynamic.toByteArray (x : Dynamic) : ByteArray := x.bytes.toByteArray
+
+/-- Pack a native byte array at its exact dynamic length. -/
+def Dynamic.ofByteArray (b : ByteArray) : Dynamic :=
+  let xs := b.data.toList
+  ⟨xs.length, ⟨KBytes.leVal xs, by
+    apply PackedNat.leVal_lt_of_length_le
+    omega⟩⟩
 
 /-- Checked construction from a raw number.  A number with any high bit is rejected. -/
 def ofNat? (v : Nat) : Option (PackedBytes n) :=
@@ -55,6 +87,10 @@ def ofListDynamic? (bs : List UInt8) : Option (PackedBytes bs.length) :=
 /-- Checked construction from a list of exactly `n` bytes. -/
 def ofListExact? (bs : List UInt8) : Option (PackedBytes n) :=
   if _h : bs.length = n then ofList? bs else none
+
+/-- Checked construction from a fixed-size byte array. -/
+def ofSizedByteArray? (b : SizedByteArray n) : Option (PackedBytes n) :=
+  ofListExact? b.1.data.toList
 
 /-- Checked construction from a native byte array of exactly `n` bytes. -/
 def ofByteArray? (bs : ByteArray) : Option (PackedBytes n) :=

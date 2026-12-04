@@ -29,6 +29,9 @@ example : (singleton 3 0xABCDEF).byteLen = 3 := by decide +kernel
 example : (singleton 1 0x1AB).toList = [0xAB] := by decide +kernel
 example : (singletonChecked? 1 0x1AB : Option NBytes) = none := by decide +kernel
 example : (singletonChecked? 1 0xAB : Option NBytes).isSome := by decide +kernel
+example : (rawPayload 0 0x1234).val.val = 0 := by decide +kernel
+example : (rawPayload 1 0x1AB).val.val = 0xAB := by decide +kernel
+example : (rawPayload 3 0xAB0000).toList = [0x00, 0x00, 0xAB] := by decide +kernel
 
 -- unary branch
 example :

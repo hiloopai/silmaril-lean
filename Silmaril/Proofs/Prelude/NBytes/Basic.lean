@@ -13,7 +13,7 @@ open Silmaril Silmaril.NBytes Silmaril.NTree
 
 /-! ## wf and byteLen -/
 
-theorem wf_leaf_eq (payload : Sigma PackedBytes) :
+theorem wf_leaf_eq (payload : NBytes.Payload) :
     NBytes.wf (NTree.leaf payload) = true := rfl
 
 theorem wf_branch_iff (cs : List NBytes) (csz : List Nat) (tot : Nat) :
@@ -36,7 +36,7 @@ theorem byteLen_eq_byteMeasure_of_wf {t : NBytes} (hwf : t.wf = true) :
 /-! ## leafGet agrees with leafBytes -/
 
 /-- `leafGet b p = (leafBytes p)[b]?`: the byte lookup matches the denotation. -/
-theorem leafGet_eq (b : Nat) (p : Sigma PackedBytes) :
+theorem leafGet_eq (b : Nat) (p : NBytes.Payload) :
     NBytes.leafGet b p = (NBytes.leafBytes p)[b]? := by
   rcases p with ⟨len, bytes⟩
   by_cases h : b < len
