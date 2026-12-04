@@ -9,7 +9,8 @@ The image holds 1202 bytes of generated JSON Lines in three 512-byte sectors, wi
 fourth page. One string token straddles the boundary at byte 512; the manifest's sidecar
 records that cut. The checks:
 
-* the image's logical bytes are `source` (byte fidelity of the page map);
+* the image's logical bytes are exactly `source` (byte identity; the only check that fixes
+  the bytes — no digest is used as evidence);
 * every token and delimiter partitions the file (coverage);
 * the straddling token reads the same from the image as from `source`, and as the two
   page-local reads on either side of its cut;
@@ -179,5 +180,28 @@ example : cuts.all (fun c => (parse? (read c.start c.length)).isSome) = true := 
 example (off count : Nat) :
     (image.readRange off count).toList = (source.toList.drop off).take count := by
   rw [File.toList_readRange, image_toList]
+
+/-! ### A same-width edit inside the straddling token
+
+`edited` has page 0 of `image` with byte 510 changed from `a` to `b`. That byte lies inside the
+straddling string token `[503, 573)`, before the cut at 512. Every line still parses into
+the manifest's rows, so grammar and coverage accept the edited image. The exact comparisons
+with `source` reject it: the whole image, and the straddling token's read. -/
+
+def edited : File 9 :=
+  ⟨2, 1202, .branch (.branch (.leaf (PackedNat.ofNatWrap (page0.val + 1 <<< (8 * 510))))
+    (.leaf page1)) (.branch (.leaf page2) .zero), by decide⟩
+
+def readEdited (off count : Nat) : Bytes := ⟨(edited.readRange off count).toByteArray⟩
+
+example : source.toList[510]? = some 0x61 ∧ (readEdited 510 1).toList = [0x62] := by
+  decide +kernel
+example : lines.all (fun l =>
+    (parseCst? .rfc8259 (readEdited l.start (l.contentStop - l.start))).map
+      (fun cst => cst.events.map fun e => (e.kind, e.span.start + l.start, e.span.stop + l.start))
+      == some l.rows) = true := by decide +kernel
+example : edited.toList ≠ source.toList := by decide +kernel
+example : cuts.all (fun c => (readEdited c.start c.length).toList ==
+    (source.toList.drop c.start).take c.length) = false := by decide +kernel
 
 end Silmaril.Machine.HDD.JsonManifest.Examples

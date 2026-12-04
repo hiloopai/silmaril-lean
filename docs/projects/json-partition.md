@@ -69,12 +69,13 @@ Tokens can sit at any byte position; there is no grid. Trivia are explicit token
 is a cache key for finding reusable definitions. It is not evidence that two subtrees are
 equal.
 
-## Four separate checks
+## Five separate checks
 
 | Check | Untrusted (Python `check`) | Lean |
 | --- | --- | --- |
 | Coverage | Rows are ordered, gap-free and positive-width over `[0, length)` | `JsonWire.partitions` |
-| Byte fidelity | `length`, `sha256` and inline `hex` agree with the input | `serialize? source rows = some source`. For a page image, `image.toList = source.toList` and `File.toList_readRange`. |
+| Reassembly | Inline `hex` agrees with the input slice | `serialize? source rows = some source`. This holds for whatever `source` the rows are paired with, so it does not fix the bytes. |
+| Byte identity | `length` and `sha256` agree with the input. This is a pre-filter only. | An exact comparison with literal bytes: `cstRope_toList` for the per-token leaves, `image_toList` for a page image, then `File.toList_readRange` for any read. No digest is evidence in Lean. |
 | Shape | A single root, existing parents, no cycles, orders `0..k-1`, child token ranges inside the parent and in order, spans consistent with tokens, `rel_offset` | Relative content placed with `Span.Relative.reconstruct`. Two `KBytes` ropes over the same leaves. |
 | Grammar | Not checked | `parseCst?` returns exactly the manifest's rows. `parse?_isSome_iff` turns acceptance into membership in `JsonBytes.language .rfc8259`. |
 
@@ -85,8 +86,13 @@ module as a sanity check only.
 Lean checks the manifest against the reader. The examples show that the checks are
 independent:
 
-- **Relabelled kind.** A manifest that relabels one token's kind passes coverage and byte
-  fidelity, but fails the reader check.
+- **Relabelled kind.** A manifest that relabels one token's kind passes coverage and
+  reassembly, but fails the reader check.
+- **Same-width digit edit.** Changing the number `0` at byte 64 of `tiny.json` to `1`
+  (`digitEdit`) keeps every row, so coverage, reassembly and the reader check all accept it.
+  Only the exact leaf comparison rejects it: `cstRope.toList ≠ digitEdit.toList`, and the
+  edited leaf breaks `sameBytes`. Changing the comma at byte 27 to a space also keeps every
+  width, and the reader rejects that one.
 - **Merged rows.** A manifest that merges two rows is still a partition, but it is not the
   reader's.
 - **Rejected inputs.** The reader rejects a trailing comma, a raw LF inside a string and a
@@ -99,7 +105,7 @@ Every check is `decide +kernel`. The theorems use only `propext`, `Classical.cho
 
 - **Fixtures.** `tiny.json` (122 bytes) has CRLF and tab whitespace, the escapes `é`
   and `\"`, and the raw multibyte strings `😀猫` and `é`. For it and `tiny.jsonc`, Lean
-  checks coverage, fidelity, and agreement with the reader's rows.
+  checks coverage, reassembly, and agreement with the reader's rows.
 - **Membership theorem.** `tinyJson_mem` states membership in the RFC 8259 language.
 - **JSON Lines.** `tiny.jsonl` has CRLF, LF and CRLF delimiters, padded records, and a last
   line without a terminator. Lean checks the physical partition with `none` as the
@@ -127,7 +133,12 @@ Every check is `decide +kernel`. The theorems use only `propext`, `Classical.cho
 
   Moving the cut by one byte fails.
 
-Build time on this machine is about 12 s for the Formats module and 20 s for the HDD module.
+  `edited` changes byte 510 from `a` to `b`. That byte is inside the straddling token
+  `[503, 573)` and on page 0, before the cut. Every line of the edited image still parses
+  into the manifest's rows. The exact checks reject it: `edited.toList ≠ source.toList`, and
+  the straddler's read differs from the source slice.
+
+Build time on this machine is about 17 s for the Formats module and 48 s for the HDD module.
 
 ## Larger sample and packing (scratch)
 

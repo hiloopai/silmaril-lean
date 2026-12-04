@@ -9,16 +9,23 @@ import Silmaril.Prelude.Bytes.Thms
 An untrusted producer ([`tools/json-partition`](../../../../../tools/json-partition/json_partition.py))
 lists every token of a JSON, JSONC or JSON Lines input as a half-open byte span, including
 whitespace, comments and line ends. This module checks its output with landed APIs and keeps
-four claims apart:
+these claims apart:
 
 * **coverage**: the rows partition the input in order (`partitions`);
-* **byte fidelity**: the slices concatenate back to the input (`serialize?`);
+* **reassembly**: the slices concatenate back to the paired input (`serialize?`). This is
+  relative to whatever `Bytes` the rows are paired with, so it does not pin the bytes;
 * **grammar**: the proven reader `parseCst?` returns exactly these rows, so the input is in
   `JsonBytes.language .rfc8259` (`parse?_isSome_iff`);
 * **shape**: a subtree's relative content placed at two offsets, and two `KBytes` ropes over
-  the same leaves.
+  the same leaves;
+* **byte identity**: an exact comparison with literal leaves (`cstRope_toList`). Only this
+  check fixes the bytes. The manifest's `sha256`, inline hex and `content_key` are not
+  checked here and are not evidence.
 
-A manifest can pass coverage and fidelity and still fail grammar (`mislabelled` below).
+A same-width edit that keeps the syntax (one digit for another) passes coverage, reassembly
+and grammar, and only the leaf comparison rejects it (`digitEdit` below).
+
+A manifest can pass coverage and reassembly and still fail grammar (`mislabelled` below).
 The data between `BEGIN GENERATED` and `END GENERATED` markers is written by
 `python3 tools/json-partition/json_partition.py lean`. See
 [the project page](../../../../../docs/projects/json-partition.md).
@@ -303,5 +310,31 @@ example : readerRows .rfc8259 ⟨cstRope.toByteArray⟩ = some tinyJsonRows := b
 -- The escaped-and-accented string token, read through the balanced index.
 example : tinyJsonRows[4]? = some (.string, 9, 27) ∧
     balancedRope.readLE 9 (27 - 9) = some (leaf4.read 0 leaf4.len) := by decide +kernel
+
+/-! ### A same-width edit is caught only by the exact leaf comparison
+
+`digitEdit` changes the number `0` at byte 64 to `1`. The manifest rows still partition it,
+reassemble it and are exactly the reader's rows, so coverage, reassembly and grammar all
+accept it. The literal leaves reject it. -/
+
+def setByte (b : Bytes) (i : Nat) (v : UInt8) : Bytes := Bytes.ofList (b.toList.set i v)
+
+def digitEdit : Bytes := setByte tinyJson 64 0x31
+
+example : tinyJson.toList[64]? = some 0x30 ∧ tinyJsonRows[19]? = some (.number, 64, 65) := by
+  decide +kernel
+example : digitEdit.length = tinyJson.length ∧
+    partitions digitEdit (located tinyJsonRows) = true ∧
+    serialize? digitEdit (located tinyJsonRows) = some digitEdit ∧
+    readerRows .rfc8259 digitEdit = some tinyJsonRows := by decide +kernel
+example : cstRope.toList ≠ digitEdit.toList := by decide +kernel
+-- The same edit as a leaf: one width, another value; the ropes no longer hold the same bytes.
+def leaf19Edit : KBytes := .leaf leaf19.len (leaf19.read 0 leaf19.len + 1)
+example : leaf19.len = 1 ∧ (leaf19 ++ leaf20).sameBytes 65536 (leaf19Edit ++ leaf20) = false := by
+  decide +kernel
+-- A same-width edit that breaks syntax: the comma at byte 27 becomes a space.
+example : tinyJsonRows[5]? = some (.comma, 27, 28) ∧
+    partitions (setByte tinyJson 27 0x20) (located tinyJsonRows) = true ∧
+    readerRows .rfc8259 (setByte tinyJson 27 0x20) ≠ some tinyJsonRows := by decide +kernel
 
 end Silmaril.Formats.JsonWire.Manifest.Examples
