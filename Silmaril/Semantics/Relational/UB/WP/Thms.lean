@@ -114,6 +114,15 @@ theorem mustTriple_bind {P : σ → Prop} {f : σ → Catastrophic τ} {g : τ �
     MustTriple P (fun s => bind (f s) g) Q :=
   fun s h => mustWp_bind_of_staged (Proofs.Relational.UB.Catastrophic.mustWp_mono tg (tf s h))
 
+/-- The flat triple of a bind does not give staged must-success: here the first stage has a
+result (`false`) whose continuation has none, yet the composite `MustTriple` holds. -/
+theorem mustTriple_bind_not_staged :
+    ∃ (f : Unit → Catastrophic Bool) (g : Bool → Catastrophic Unit),
+      MustTriple (fun _ => True) (fun s => bind (f s) g) (fun _ => True) ∧
+        ¬ MustTriple (fun _ => True) f (fun a => mustWp (fun _ => True) (g a)) :=
+  let ⟨x, k, h, n⟩ := mustWp_bind_not_staged
+  ⟨fun _ => x, k, fun _ _ => h, fun t => n (t () trivial)⟩
+
 theorem mustTriple_pure (f : σ → τ) (Q : τ → Prop) :
     MustTriple (Q ∘ f) (fun s => pure (f s)) Q :=
   fun _ h => (mustWp_pure _).mpr h

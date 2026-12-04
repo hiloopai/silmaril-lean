@@ -52,7 +52,13 @@ possible UB and every result satisfies `Q`. -/
 def Triple (P : σ → Prop) (f : σ → Catastrophic τ) (Q : τ → Prop) : Prop :=
   ∀ s, P s → wp Q (f s)
 
-/-- Must-success triple: in addition every admitted input has at least one result. -/
+/-- Must-success triple: in addition every admitted input has at least one result.
+
+This is *flat*: it constrains only the final result set of `f s`. If `f` is a bind, it says
+that some reached branch has a result, not that every intermediate branch does. Per-branch
+(staged) must-success is the hypothesis of `mustTriple_bind`: a `MustTriple` for each stage.
+It is sufficient for the flat conclusion but not implied by it (`mustTriple_bind_not_staged`).
+Neither form proves termination, because `Catastrophic` erases divergence. -/
 def MustTriple (P : σ → Prop) (f : σ → Catastrophic τ) (Q : τ → Prop) : Prop :=
   ∀ s, P s → mustWp Q (f s)
 
