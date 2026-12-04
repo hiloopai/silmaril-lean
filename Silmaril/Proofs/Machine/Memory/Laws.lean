@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
-public import Silmaril.Machine.Memory.Thms
 
 public section
 
@@ -63,19 +62,11 @@ theorem determinize_apply_of_eq_empty {p : Point UInt8} {address : Nat}
   exact Set.singleton_ne_empty byte (hb ▸ h)
 
 theorem determinize_point (m : Memory) : Memory.determinize m.point = m := by
-  apply Memory.ext_agrees
-  intro s v
-  rw [Memory.coherent_iff, Memory.coherent_iff]
-  have hp : (Memory.determinize m.point).point = m.point := by
-    funext address
-    cases h : m.readByte? address with
-    | none =>
-      rw [Memory.point_none _ _ (determinize_apply_of_eq_empty (Memory.point_none m address h)),
-        Memory.point_none m address h]
-    | some byte =>
-      rw [Memory.point_some _ _ _ (determinize_apply_of_eq_singleton
-        (Memory.point_some m address byte h)), Memory.point_some m address byte h]
-  rw [hp]
+  apply Memory.ext_readByte?
+  funext address
+  cases h : m.readByte? address with
+  | none => exact determinize_apply_of_eq_empty (Memory.point_none m address h)
+  | some byte => exact determinize_apply_of_eq_singleton (Memory.point_some m address byte h)
 
 theorem point_determinize_of_deterministic {p : Point UInt8} (hp : Deterministic p) :
     (Memory.determinize p).point = p := by

@@ -154,6 +154,44 @@ theorem Memory.point_of_some (m : Memory) (address : Nat) (byte : UInt8)
     (h : m.readByte? address = some byte) : byte ∈ m.point address :=
   (m.readByte?_iff address byte).mp h
 
+theorem Memory.ext_readByte? {m m' : Memory}
+    (h : m.readByte? = m'.readByte?) : m = m' := by
+  have hp : m.point = m'.point := by
+    funext address
+    apply Set.ext
+    intro byte
+    constructor
+    · intro hb
+      apply (m'.readByte?_iff address byte).mp
+      rw [← h]
+      exact (m.readByte?_iff address byte).mpr hb
+    · intro hb
+      apply (m.readByte?_iff address byte).mp
+      rw [h]
+      exact (m'.readByte?_iff address byte).mpr hb
+  cases m with
+  | mk n r cert det =>
+    cases m' with
+    | mk n' r' cert' det' =>
+      cases n with
+      | mk e p law =>
+        cases n' with
+        | mk e' p' law' =>
+          simp only at hp h ⊢
+          have hpEq : p = p' := hp
+          cases hpEq
+          have he : e = e' := by
+            cases e with
+            | mk rel =>
+              cases e' with
+              | mk rel' =>
+                congr
+                funext s v
+                exact propext (law s v |>.trans (law' s v).symm)
+          cases he
+          cases h
+          rfl
+
 /-- The point field is the semantic reader view. -/
 abbrev Memory.toPossible (m : Memory) : Silmaril.PossibleString.Point UInt8 := m.point
 

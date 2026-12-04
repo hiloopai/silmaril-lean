@@ -105,6 +105,13 @@ theorem Nondet.toUninit_le_iff {n : Nondet} {u : Uninit} :
 theorem Nondet.toUninit_least {n : Nondet} {u : Uninit} (h : n ≼ u.freeze) :
     n.toUninit.freeze ≼ u.freeze := Nondet.toUninit_le_iff.mpr h
 
+theorem Uninit.toUninit_freeze (u : Uninit) :
+    u.freeze.toUninit = u := by
+  apply Uninit.ext
+  apply Nondet.ext
+  funext a
+  exact normalizeCell_eq_of_cellOK (u.fiber_kind a)
+
 theorem Nondet.ext {a b : Nondet} (h : a.point = b.point) : a = b := by
   cases a with
   | mk ea pa ha =>
@@ -152,6 +159,17 @@ theorem strictOverapprox_not_uninit :
   · have h2 : (2 : UInt8) ∈ u.point 0 := by rw [hu]; exact Set.mem_univ 2
     rw [h'] at h2
     simp at h2
+
+theorem strictOverapprox_le_toUninit :
+    strictOverapprox ≼ strictOverapprox.toUninit.freeze :=
+  Nondet.le_toUninit strictOverapprox
+
+theorem strictOverapprox_not_reverse :
+    ¬ strictOverapprox.toUninit.freeze ≼ strictOverapprox := by
+  rw [Nondet.le_iff_point_subset]
+  intro h
+  have h2 := h 0 (by rw [Memory.Nondet.toUninit_point]; simp [strictOverapprox])
+  simpa [strictOverapprox] using h2
 
 end
 end Silmaril.Machine.Memory
