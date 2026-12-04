@@ -5,8 +5,16 @@ public import Silmaril.Prelude.PossibleString.Defs
 @[expose] public section
 namespace Silmaril.Machine
 
-/-- A deterministic partial byte range. `none` is an unknown or absent byte. -/
+/-- A deterministic partial byte range. `some byte` is the byte stored at an address;
+`none` means no byte is available there (absent or unavailable), never a present byte whose
+value is unknown. -/
 abbrev Memory := Nat → Option UInt8
+
+/-- The memory whose byte at each address is given by a partial reader. -/
+def Memory.ofReader (read : Nat → Option UInt8) : Memory := read
+
+/-- The byte stored at an address, or `none` when no byte is available there. -/
+def Memory.readByte? (m : Memory) (address : Nat) : Option UInt8 := m address
 
 def Memory.point (m : Memory) : Silmaril.PossibleString.Point UInt8 :=
   fun address => match m address with
