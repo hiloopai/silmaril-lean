@@ -113,11 +113,11 @@ def GenericLeaves : LeafFamily where
   get x i := x.getByte i
   length_bytes x := by
     rw [PackedNat.length_toListLE]
-    simpa [Nat.mul_comm] using (Nat.mul_div_left n 8)
+    simp [Nat.mul_comm]
   get_eq_bytes x i := by
     have hlen : i.1 < x.toListLE.length := by
       rw [PackedNat.length_toListLE]
-      simpa [Nat.mul_comm] using i.2
+      simp [Nat.mul_comm]
     exact (PackedNat.getElem_toListLE x hlen).symm
 '''
     defs = f'''import Lean.Elab.Command
