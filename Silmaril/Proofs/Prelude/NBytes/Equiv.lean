@@ -18,7 +18,7 @@ open Silmaril Silmaril.NBytes Silmaril.NTree
 -- Range: every byte from `leafBytes` and `toList` is < 256
 -- ---------------------------------------------------------------------------
 
-/-- Every element of `leafBytes (len, val)` is a byte (< 256). -/
+/-- Every element of `leafBytes payload` is a byte (< 256). -/
 theorem leafBytes_lt (payload : NBytes.Payload) (b : Nat)
     (hb : b ∈ NBytes.leafBytes payload) : b < 256 := by
   simp [NBytes.leafBytes] at hb
@@ -27,7 +27,7 @@ theorem leafBytes_lt (payload : NBytes.Payload) (b : Nat)
   simpa only [show (2 : Nat) ^ 8 = 256 by decide] using h
 
 -- Every element of `toList t` is a byte (< 256).
--- Proved by mutual recursion on `NTree (Nat × Nat)` and its child list.
+-- Proved by mutual recursion on `NTree NBytes.Payload` and its child list.
 -- `termination_by sizeOf` follows the pattern in `Silmaril.Proofs.Prelude.NTree.Basic`.
 mutual
   private theorem toList_lt_tree (t : NBytes) (b : Nat) (hb : b ∈ NBytes.toList t) : b < 256 := by

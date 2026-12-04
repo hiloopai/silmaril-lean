@@ -142,6 +142,15 @@ example :
     let t : NBytes := NTree.branch [NTree.leaf (NBytes.rawPayload 1 0x42)] [1] 1
     (NBytes.normalize t).toList = t.toList := by decide +kernel
 
+/-! Equivalence and normalization continue to use the denotation when a cache is malformed. -/
+
+example :
+    let malformed : NBytes :=
+      NTree.branch [NTree.leaf (NBytes.rawPayload 1 0xAA),
+        NTree.leaf (NBytes.rawPayload 1 0xBB)] [1, 1] 999
+    malformed.wf = false ∧ malformed.toList = [0xAA, 0xBB] ∧
+      (NBytes.normalize malformed).toList = [0xAA, 0xBB] := by decide +kernel
+
 -- ---------------------------------------------------------------------------
 -- 6. Chunk-boundary independence (packed-chunk identity ≠ byte identity)
 -- ---------------------------------------------------------------------------

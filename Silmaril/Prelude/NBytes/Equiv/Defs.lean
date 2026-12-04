@@ -10,9 +10,8 @@ sequence under `NBytes.toList`:
   `NBytes.Equiv a b  ↔  a.toList = b.toList`
 
 The induced `Setoid` is exposed as the **named definition** `NBytes.setoid` — not a
-global `Setoid NBytes` instance.  `NBytes = NTree (Nat × Nat)` is an `abbrev`, so a
-global instance would clash with any `Setoid (NTokens (Nat × Nat))` instance
-(since `NTokens (Nat × Nat) = NTree (Nat × Nat)` by the same route).  Bring the
+global `Setoid NBytes` instance.  `NBytes` is an abbreviation over the named `NBytes.Payload`, so its setoid is independent of the token-tree setoid.
+The token relation remains available through `NTokens.Equiv` for `NTokens τ`.  Bring the
 setoid into scope locally with:
 
   `letI : Setoid NBytes := NBytes.setoid`
@@ -59,10 +58,8 @@ namespace Silmaril.NBytes
 
 /-- The `Setoid NBytes` induced by denotational equality.
 
-    **Named definition, not a global instance.**  `NBytes` is an abbreviation of
-    `NTree (Nat × Nat)`, so a global `Setoid NBytes` instance would conflict with
-    any `Setoid (NTokens (Nat × Nat))` instance during typeclass search.  Bring it
-    into scope with `letI : Setoid NBytes := NBytes.setoid`. -/
+    **Named definition, not a global instance.**  Bring it into scope with
+    `letI : Setoid NBytes := NBytes.setoid`. -/
 def setoid : Setoid NBytes where
   r     := Equiv
   iseqv := ⟨fun _ => rfl, Eq.symm, Eq.trans⟩

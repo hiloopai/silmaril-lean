@@ -5,27 +5,20 @@ import Silmaril.Prelude.NTokens.Equiv.Thms
 
 /-! # Combined examples: byte denotation vs. token denotation for packed payloads
 
-`NBytes = NTree (Nat × Nat)` and `NTokens (Nat × Nat) = NTree (Nat × Nat)` are
-**the same underlying type** (both are abbreviations of `NTree (Nat × Nat)`).  Yet
-`NBytes.Equiv` and `NTokens.Equiv` on this shared type are **different relations**:
+`NBytes` stores named `NBytes.Payload` leaves and `NTokens τ` stores `τ` leaves.
+Their relations are distinct and their payload types are independent:
 
 | Relation | `a ≡ b` iff |
 |----------|-------------|
-| `NBytes.Equiv a b` | `a.toList = b.toList` where `toList` runs `leafBytes`, unpacking each `(len, val)` pair into `len` little-endian bytes |
-| `NTokens.Equiv a b` | `a.toList = b.toList` where `toList` returns each `(len, val)` pair as a **single token** (no byte-level unpacking) |
+| `NBytes.Equiv a b` | `a.toList = b.toList` where `toList` expands each `NBytes.Payload` into its little-endian bytes |
+| `NTokens.Equiv a b` | `a.toList = b.toList` where `toList` returns each token unchanged |
 
-The two setoids and quotients are exposed only as named definitions; no global
-instance is registered for `NTree (Nat × Nat)`.
+The two setoids and quotients are exposed only as named definitions.
 
-## Payload: packed byte segment `(len, val)`
+## Payloads
 
-A **packed byte segment** `(len, val) : Nat × Nat` stores `len` little-endian bytes.
-When used as an `NBytes` leaf it *denotes* the byte sequence
-`[val % 256, (val/256) % 256, …]` (length `len`).
-When used as an `NTokens (Nat × Nat)` leaf it denotes the *single token* `(len, val)`.
-
-This is the core distinction: same in-memory tree, different denotation, different
-equivalence, different quotient.
+`NBytes.rawPayload len val` stores `len` little-endian bytes with the explicit legacy low-width wrap.
+An `NTokens (Nat × Nat)` leaf stores the pair `(len, val)` as one token. These examples keep the two payload APIs separate.
 -/
 
 open Silmaril Silmaril.NBytes Silmaril.NTokens Silmaril.NTree

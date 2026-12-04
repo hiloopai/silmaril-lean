@@ -41,7 +41,7 @@ construction.
 
 `NBytes` leaves store `NBytes.Payload` where its `bytes` field encodes `length` bytes in
 little-endian order.  The packing laws (proved in `Thms`) state:
-* `NBytes.leafBytes_length` — `(leafBytes (len, val)).length = len`  (already in core)
+* `NBytes.leafBytes_length` — `(leafBytes (NBytes.rawPayload len val)).length = len`  (already in core)
 * `NBytes.get?_eq_leafGet` — single-leaf byte lookup matches `val / 256^b % 256`  (already in core)
 
 This module exposes a compatibility constructor `NBytesOf.packed` that builds an `NBytesOf n`
