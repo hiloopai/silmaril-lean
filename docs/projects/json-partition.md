@@ -36,6 +36,9 @@ The workflow [`json-partition.yml`](../../.github/workflows/json-partition.yml) 
 `lean --check` and the generator tests on a sparse clean checkout. It runs for pull requests and main pushes
 that touch the tool, its tests, this page or either Lean example. The main CI builds the Lean
 examples.
+`ci-lean.yml` lists the workflow, the tool and its tests in `SCOPE_WORKFLOW_EXCLUSIONS`.
+Lake reads none of them, so changing them selects no Lean target. The two generated Lean
+examples stay in Lake scope.
 
 ## Manifest, version 0
 

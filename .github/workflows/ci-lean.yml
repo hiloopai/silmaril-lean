@@ -22,12 +22,17 @@ env:
   # Only benchmark directories with an explicit target injection below are
   # excluded (json-kernel-bench, blake3-chunk-perf, blake3-paged-packed); all
   # other benchmark directories retain the original full-scope fallback on change.
+  # The path-scoped json-partition.yml generator job owns its workflow, tool and tests; it
+  # also runs when either checked-in generated Lean example changes. Those two Lean modules
+  # stay in Lake scope.
   SCOPE_WORKFLOW_EXCLUSIONS: >-
     scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"
     ".github/workflows/sqlite-replay-ledger.yml" "tools/sqlite-replay-ledger/**"
     "examples/sqlite-named-bag/**"
     "benchmarks/json-kernel-bench/**"
     "benchmarks/blake3-chunk-perf/**" "benchmarks/blake3-paged-packed/**"
+    ".github/workflows/json-partition.yml" "tools/json-partition/**"
+    "tests/tools/json-partition/**"
   # These inputs run through the explicit Python integration target selection
   # and have no Lake module dependencies of their own.
   PYTHON_SOURCE_CHECK_INPUTS: >-
