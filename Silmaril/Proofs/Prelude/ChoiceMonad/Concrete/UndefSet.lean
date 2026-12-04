@@ -68,6 +68,18 @@ theorem eq_of_undef_iff_of_values_eq {x y : UndefSet α}
   | defined t =>
     simp [Silmaril.UndefSet.bind, h]
 
+@[simp] theorem bind_pure (x : UndefSet α) :
+    UndefSet.bind x (fun a => .defined {a}) = x := by
+  cases x with
+  | undef => rfl
+  | defined S =>
+    simp only [Silmaril.UndefSet.bind]
+    split
+    · simp at ‹∃ a ∈ S, UndefSet.defined {a} = UndefSet.undef›
+    · congr 1
+      ext b
+      simp
+
 theorem bind_assoc (s : UndefSet α) (f : α → UndefSet β) (g : β → UndefSet γ) :
     UndefSet.bind (UndefSet.bind s f) g =
       UndefSet.bind s (fun a => UndefSet.bind (f a) g) := by
@@ -132,6 +144,21 @@ theorem bind_assoc (s : UndefSet α) (f : α → UndefSet β) (g : β → UndefS
         rcases (mem_values_bind g hfa c).1 hac with ⟨b, hab, hbc⟩
         exact (mem_values_bind g hl c).2 ⟨b,
           (mem_values_bind f hi b).2 ⟨a, ha, hab⟩, hbc⟩
+
+theorem lawfulMonad : LawfulMonad UndefSet :=
+  LawfulMonad.mk' (m := UndefSet)
+    (id_map := by
+      intro α x
+      cases x with
+      | defined s =>
+        simp only [Functor.map, Silmaril.UndefSet.bind]
+        split
+        · simp at ‹∃ a ∈ s, UndefSet.defined {a} = UndefSet.undef›
+        · congr 1
+          ext b
+          simp
+      | undef => rfl)
+    (pure_bind := pure_bind) (bind_assoc := bind_assoc)
 
 end UndefSet
 
