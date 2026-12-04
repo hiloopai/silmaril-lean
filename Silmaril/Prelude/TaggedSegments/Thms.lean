@@ -33,6 +33,11 @@ def PackedLeaves : LeafFamily.{0} where
 abbrev PackedSegment (Ann : Type) (Tag : Type) (n : Nat) :=
   Segment PackedLeaves Ann Tag n
 
+def packedLeaf {Ann Tag : Type} {n : Nat} (annotation : Option Ann) (tag : Option Tag)
+    (payload : PackedNat (8 * n)) : PackedSegment Ann Tag n := by
+  change PackedNat (8 * n) at payload
+  exact ⟨.leaf annotation tag n, payload⟩
+
 abbrev PackedLeafProjection (Ann : Type) (Tag : Type) :=
   Segment.LeafProjection PackedLeaves Ann Tag
 

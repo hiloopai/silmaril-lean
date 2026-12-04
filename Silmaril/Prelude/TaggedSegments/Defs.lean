@@ -85,14 +85,12 @@ def getPayload : {n : Nat} → (layout : Layout Ann Tag n) → Payload F Ann Tag
   | _, .empty, _, index => nomatch index
   | _, .leaf _ _ _, payload, index => LeafFamily.get F payload index
   | _, .node _ (m := m) (n := k) left right, payload, index =>
-      if h : index.1 < left.size then
+      if h : index.1 < m then
         getPayload left payload.1 ⟨index.1, by simpa [Layout.size_eq_index left] using h⟩
       else
-        getPayload right payload.2 ⟨index.1 - left.size, by
-          have hle : left.size ≤ index.1 := Nat.le_of_not_gt h
+        getPayload right payload.2 ⟨index.1 - m, by
+          have hle : m ≤ index.1 := Nat.le_of_not_gt h
           have hi : index.1 < m + k := index.2
-          have hl : left.size = m := Layout.size_eq_index left
-          have hr : right.size = k := Layout.size_eq_index right
           omega⟩
 
 def get (segment : Segment F Ann Tag n) (index : Fin n) : UInt8 :=
