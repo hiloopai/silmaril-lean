@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.TaggedSegments.Advanced
+public import Silmaril.Prelude.TaggedSegments.Thms
 public import Silmaril.Prelude.PossibleString.PackedSlice.Defs
 
 @[expose] public section
@@ -53,8 +54,10 @@ decreasing_by
 def packedSliceArithmetic? {Ann Tag : Type} {n : Nat}
     (segment : PackedSegment Ann Tag n) (off len : Nat) :
     Option (PackedNat (8 * len)) :=
-  if _h : off + len ≤ n then
-    packedSliceArithmeticPayload segment.layout segment.payload off len
+  if h : off + len ≤ n then
+    if hlen : len = 0 then
+      some ⟨0, by simpa [hlen] using (Nat.two_pow_pos 0)⟩
+    else packedSliceArithmeticPayload segment.layout segment.payload off len
   else none
 
 end Silmaril.TaggedSegments.Segment
