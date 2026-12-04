@@ -14,9 +14,9 @@ instance placed on one leaks onto `Option`, `WithTop` or another wrapper.
 * `UndefNSet α`: the same with an admissible set `NSet' α` as its safe branch
   (`UndefNSet.orderIsoWithTop`).
 
-`Undef α → UndefNSet α → UndefSet α` (`Undef.toUndefNSet`, `UndefNSet.toUndefSet`) are injective
-and send `.defined` to `.defined` and `.undef` to `.undef`. The marker is distinct from every
-ordinary set, the full one included, also on an empty carrier where `∅ = univ`.
+`Undef α → UndefNSet α → UndefSet α` (`Undef.toUndefNSet`, `UndefNSet.toUndefSet`) are
+injective and send `.defined` to `.defined` and `.undef` to `.undef`. The marker is distinct
+from every ordinary set, the full one included, also on an empty carrier where `∅ = univ`.
 
 `freeze` resolves the marker to the ordinary full choice and fixes ordinary sets:
 
@@ -82,6 +82,14 @@ def map (f : α → β) : Undef α → Undef β
   | defined a => defined (f a)
   | undef => undef
 
+/-- `Undef α` has the shape of `Option α`. This is a plain equivalence, not an instance or a
+coercion: `none` (outer absence) and `undef` (a value-level marker) are different readings. -/
+def equivOption : Undef α ≃ Option α where
+  toFun | defined a => some a | undef => none
+  invFun | some a => defined a | none => undef
+  left_inv | defined _ => rfl | undef => rfl
+  right_inv | some _ => rfl | none => rfl
+
 end Undef
 
 namespace UndefSet
@@ -140,6 +148,21 @@ def toWithTop : UndefSet α → WithTop (Set α)
 def ofWithTop : WithTop (Set α) → UndefSet α
   | (s : Set α) => defined s
   | ⊤ => undef
+
+/-- `UndefSet α` is `WithTop (Set α)` as an order; the wrapper keeps `WithTop`'s other instances
+(lattice, `Option` coercions) off this type. -/
+def orderIsoWithTop : UndefSet α ≃o WithTop (Set α) where
+  toFun := toWithTop
+  invFun := ofWithTop
+  left_inv | defined _ => rfl | undef => rfl
+  right_inv | (_ : Set α) => rfl | ⊤ => rfl
+  map_rel_iff' {a b} := by
+    change toWithTop a ≤ toWithTop b ↔ a ≤ b
+    cases a <;> cases b
+    · exact WithTop.coe_le_coe
+    · exact iff_of_true le_top trivial
+    · exact iff_of_false (WithTop.not_top_le_coe _) fun h => (h : False)
+    · exact iff_of_true le_rfl trivial
 
 end UndefSet
 
@@ -210,6 +233,22 @@ def toWithTop : UndefNSet α → WithTop (NSet' α)
 def ofWithTop : WithTop (NSet' α) → UndefNSet α
   | (s : NSet' α) => defined s
   | ⊤ => undef
+
+/-- `UndefNSet α` is `WithTop (NSet' α)` as an order; the wrapper keeps `WithTop`'s other
+instances (`Option` coercions) off this type. `NSet' α` has no meets, and neither does this
+order (`UndefNSet.no_inf`). -/
+def orderIsoWithTop : UndefNSet α ≃o WithTop (NSet' α) where
+  toFun := toWithTop
+  invFun := ofWithTop
+  left_inv | defined _ => rfl | undef => rfl
+  right_inv | (_ : NSet' α) => rfl | ⊤ => rfl
+  map_rel_iff' {a b} := by
+    change toWithTop a ≤ toWithTop b ↔ a ≤ b
+    cases a <;> cases b
+    · exact WithTop.coe_le_coe
+    · exact iff_of_true le_top trivial
+    · exact iff_of_false (WithTop.not_top_le_coe _) fun h => (h : False)
+    · exact iff_of_true le_rfl trivial
 
 end UndefNSet
 
