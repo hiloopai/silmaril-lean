@@ -53,7 +53,7 @@ lands a named packed-leaf type, `NBytesOf.packed` will wrap that exact construct
 namespace Silmaril
 
 universe u
-variable {τ : Type u}
+variable {τ : Type u} {n : Nat}
 
 /-! ## NTokensOf: size-indexed token tree -/
 
@@ -101,12 +101,11 @@ theorem mk_val (x : NTokensOf τ n) :
   cases x; rfl
 
 /-- Extensionality: equal underlying trees give equal size-indexed trees.
-    Uses proof irrelevance for the Prop fields. -/
+    Uses Lean 4's kernel proof irrelevance for the `Prop` fields. -/
 theorem ext {a b : NTokensOf τ n} (h : a.val = b.val) : a = b := by
   obtain ⟨va, hwfa, hna⟩ := a; obtain ⟨vb, hwfb, hnb⟩ := b
   simp only at h; subst h
-  exact congrArg₂ (fun (p : va.wf = true) (q : va.tokenCount = n) => NTokensOf.mk va p q)
-    (proof_irrel hwfa hwfb) (proof_irrel hna hnb)
+  rfl
 
 /-- `forget_mk`: forget is the left inverse of construction. -/
 @[simp] theorem forget_mk (t : NTokens τ) (hwf : t.wf = true) (hn : t.tokenCount = n) :
@@ -177,12 +176,11 @@ theorem mk_val (x : NBytesOf n) :
   cases x; rfl
 
 /-- Extensionality: equal underlying trees give equal size-indexed byte trees.
-    Uses proof irrelevance for the Prop fields. -/
+    Uses Lean 4's kernel proof irrelevance for the `Prop` fields. -/
 theorem ext {a b : NBytesOf n} (h : a.val = b.val) : a = b := by
   obtain ⟨va, hwfa, hna⟩ := a; obtain ⟨vb, hwfb, hnb⟩ := b
   simp only at h; subst h
-  exact congrArg₂ (fun (p : va.wf = true) (q : va.byteLen = n) => NBytesOf.mk va p q)
-    (proof_irrel hwfa hwfb) (proof_irrel hna hnb)
+  rfl
 
 @[simp] theorem forget_mk (t : NBytes) (hwf : t.wf = true) (hn : t.byteLen = n) :
     (NBytesOf.mk t hwf hn).forget = t := rfl

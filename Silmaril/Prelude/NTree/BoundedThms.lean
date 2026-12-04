@@ -14,7 +14,7 @@ All proofs are inline (they fit in three lines or fewer each).
 namespace Silmaril
 
 universe u
-variable {τ : Type u}
+variable {τ : Type u} {n : Nat}
 
 /-! ## NTokensOf laws -/
 
