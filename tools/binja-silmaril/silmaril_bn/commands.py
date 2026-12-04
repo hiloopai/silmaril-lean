@@ -46,7 +46,11 @@ class _LoadTask(bn.BackgroundTaskThread):
         def apply():
             try:
                 with self.view.undoable_transaction():
-                    artifact = annotate_views(self.view, data)
+                    if self.view.view_type == "EML":
+                        from .eml_view import install_document
+                        artifact = install_document(self.view, data)
+                    else:
+                        artifact = annotate_views(self.view, data)
                     views = ", ".join(view.view_type for view in annotation_views(self.view, artifact.format))
                 bn.log_info(
                     f"Silmaril: loaded {artifact.schema} ({artifact.format}) for {artifact.path} "
@@ -91,12 +95,12 @@ def _show(bv):
         artifact = state.artifact
         if artifact.cst_nodes:
             reports.append(("TBytes decomposition tree", cst_graph))
-        if artifact.segments or artifact.sections:
-            reports.append(("ELF layout and file regions", layout_graph))
+        if artifact.segments or artifact.sections or artifact.coverage or artifact.regions:
+            reports.append(("Structure & file regions", layout_graph))
         if artifact.process_diagram or artifact.morphisms or artifact.theorems:
             reports.append(("Parser process diagram & provenance", provenance_graph))
         if not reports:
-            reports.append(("File regions and coverage", layout_graph))
+            reports.append(("Structure & file regions", layout_graph))
         choice = 0 if len(reports) == 1 else bn.get_choice_input(
             "Select a report", "Silmaril", [title for title, _ in reports],
         )
@@ -136,6 +140,9 @@ def register():
     bn.PluginCommand.register(r"Silmaril\Load Silmaril JSON Sidecar...", "Load a Silmaril JSON document", _load)
     bn.PluginCommand.register(r"Silmaril\Show Structure / Proof FlowGraph", "Open a Silmaril graph report", _show)
     bn.PluginCommand.register(r"Silmaril\Clear Silmaril Annotations", "Clear Silmaril tags and comments", _clear)
+    if hasattr(bn, "BinaryView"):
+        from .eml_view import register_eml_view
+        register_eml_view()
     if hasattr(bn, "RenderLayer"):
         from .render_layer import SilmarilRenderLayer
         SilmarilRenderLayer.register()

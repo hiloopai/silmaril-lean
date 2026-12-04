@@ -22,14 +22,15 @@ ROOT = Path(__file__).resolve().parents[3]
 PLUGIN = ROOT / "tools/binja-silmaril"
 sys.path.insert(0, str(PLUGIN))
 
-from silmaril_bn.mapping import FileMapping
+from silmaril_bn.mapping import FileMapping, related_views
 from silmaril_bn.runner import export_view, find_elf_staged, run_layout, run_parser, run_view
 from silmaril_bn.schema import LAYOUT, PAGES, PARTITION, PARSE_TREE, Span, normalize
 
 from bn6_mock import (
     BasicBlock, BinaryView, BranchType, CoreSymbol, DisassemblyTextLine, FileMetadata, FlowGraph,
     FlowGraphNode, InstructionTextToken, InstructionTextTokenType as TOKENS, LinearDisassemblyLine,
-    LinearDisassemblyLineType, RenderLayer, Segment, Symbol, Tag, TagReference, TagType,
+    LinearDisassemblyLineType, RenderLayer, SectionSemantics, Segment, SegmentFlag, Symbol,
+    SymbolType, Tag, TagReference, TagType, Type,
     make_views as make_bn_views,
 )
 
@@ -184,21 +185,28 @@ class PluginTests(unittest.TestCase):
     def setUp(self):
         mock = ModuleType("binaryninja")
         for cls in (BinaryView, TagType, Tag, FlowGraph, FlowGraphNode, RenderLayer,
-                    LinearDisassemblyLine, DisassemblyTextLine, InstructionTextToken, BasicBlock):
+                    LinearDisassemblyLine, DisassemblyTextLine, InstructionTextToken, BasicBlock,
+                    SectionSemantics, SegmentFlag, SymbolType, Type):
             setattr(mock, cls.__name__, cls)
         mock.InstructionTextTokenType = TOKENS
         mock.RenderLayerDefaultEnableState = SimpleNamespace(DisabledByDefaultRenderLayerDefaultEnableState=0)
         mock.BranchType = BranchType
         mock.LinearDisassemblyLineType = LinearDisassemblyLineType
+        mock.BinaryViewType = {}
+        mock.Symbol = Symbol
+        mock.Settings = lambda: SimpleNamespace(get_string=lambda key, view: "")
+        self.warnings = []
+        mock.log_warn = self.warnings.append
         self.mock = mock
         patcher = patch.dict(sys.modules, binaryninja=mock)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.annotator = importlib.import_module("silmaril_bn.annotator")
+        self.eml = importlib.import_module("silmaril_bn.eml_view")
         self.graphs = importlib.import_module("silmaril_bn.graphs")
         render_layer = importlib.import_module("silmaril_bn.render_layer")
         self.layer = render_layer.SilmarilRenderLayer()
-        self.addCleanup(self.annotator._cache.clear)
+        self.addCleanup(self.annotator.reset_artifact_cache)
 
     def assertGraphSize(self, graph, nodes, edges):
         self.assertFalse(graph.is_addressable)
@@ -352,9 +360,9 @@ class PluginTests(unittest.TestCase):
     def test_render_layers_and_graphs(self):
         raw, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
         self.annotator.annotate_views(elf, layout_document())
-        self.assertGraphSize(self.graphs.layout_graph(self.annotator.loaded_artifact(raw)), 11, 10)
+        self.assertGraphSize(self.graphs.layout_graph(self.annotator.loaded_artifact(raw)), 15, 14)
         report = self.graphs.layout_graph(self.annotator.loaded_artifact(elf))
-        self.assertGraphSize(report, 12, 11)
+        self.assertGraphSize(report, 16, 15)
         report_labels = [line.tokens[0].text for node in report.nodes for line in node.lines]
         self.assertIn("View address 0x400010", report_labels)
         self.assertIn("file [0x50, 0x58)", report_labels)
@@ -613,6 +621,7 @@ class PluginTests(unittest.TestCase):
         with patch.dict(sys.modules, silmaril=package), patch.object(RenderLayer, "registered", []):
             spec.loader.exec_module(package)
             self.assertEqual(RenderLayer.registered, ["Silmaril"])
+            self.assertIn("EML", self.mock.BinaryViewType)
             self.assertEqual([name for name, _ in commands], [
                 r"Silmaril\Run Silmaril Parser on Current File", r"Silmaril\Load Silmaril JSON Sidecar...",
                 r"Silmaril\Show Structure / Proof FlowGraph", r"Silmaril\Clear Silmaril Annotations",
@@ -718,26 +727,217 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(len(artifact.overlays), 3)
         self.assertEqual(artifact.segments + artifact.sections + artifact.symbols, ())
 
-    def test_native_parse_tree_in_both_views(self):
+    def raw_email(self, blob, path):
+        raw = BinaryView("Raw", blob, start=0x1000)
+        raw.file = FileMetadata({"Raw": raw}, str(path))
+        return raw
+
+    def test_eml_probe_and_related_views(self):
+        valid = b"From: sender@example.org\r\nReceived: first\r\n\tsecond\r\n\r\nText"
+        for filename, blob in (("no-extension", valid), ("mail.EML", b"unparsed email"),
+                               ("wire", b"Subject: Test\r\n"), ("wire", b"Subject: Test\n\nbody")):
+            with self.subTest(filename=filename, blob=blob):
+                self.assertTrue(self.eml.EmlView.is_valid_for_data(self.raw_email(blob, filename)))
+        magic = (b"\x7fELF", b"MZ", b"\xfe\xed\xfa\xce", b"%PDF", b"PK\x03\x04",
+                 b"\x89PNG\r\n\x1a\n", b"GIF89a", b"\x1f\x8b", b"SQLite format 3\x00")
+        for wire in (*magic, b""):
+            self.assertFalse(self.eml.EmlView.is_valid_for_data(self.raw_email(wire, "binary.eml")))
+        for wire in (b"x", b"abc", b"Subject: \x00x\r\n\r\n", b": malformed\r\n\r\n",
+                     b"Subject: x\r\nnot a field\r\n\r\n"):
+            self.assertFalse(self.eml.EmlView.is_valid_for_data(self.raw_email(wire, "binary")))
+        self.assertFalse(self.eml.EmlView.is_valid_for_data(SimpleNamespace()))
+        raw = self.raw_email(valid, "sample.eml")
+        elf, eml = BinaryView("ELF", valid), self.eml.EmlView(raw)
+        elf.file = raw.file
+        raw.file._views.update(ELF=elf, EML=eml)
+        self.assertEqual([v.view_type for v in related_views(raw)], ["Raw", "ELF", "EML"])
+        self.assertEqual([v.view_type for v in related_views(elf)], ["ELF", "Raw", "EML"])
+        self.assertEqual([v.view_type for v in related_views(eml)], ["EML", "Raw", "ELF"])
+
+    def test_eml_init_fallback(self):
+        blob = b"malformed data"
+        for failure in (FileNotFoundError("missing parser"), ValueError("rejected input")):
+            with self.subTest(failure=failure), patch.object(self.eml, "run_view", side_effect=failure):
+                raw = self.raw_email(blob, "message.eml")
+                active = self.eml.EmlView(raw)
+                self.assertTrue(active.init())
+                self.assertTrue(active.init())
+                self.assertEqual(active.segments, [Segment(0, len(blob), 0, len(blob))])
+                self.assertEqual(active.segment_flags, [SegmentFlag.SegmentReadable])
+                self.assertFalse(active.sections or active.data_vars or active.auto_symbols or active.tags)
+                self.assertIn(str(failure), self.warnings[-1])
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.eml, "run_view") as parser:
+            path = Path(temp) / "message.eml"
+            Path(f"{path}.silmaril.json").write_text("{invalid", encoding="utf-8")
+            active = self.eml.EmlView(self.raw_email(blob, path))
+            self.assertTrue(active.init())
+            self.assertEqual(len(active.segments), 1)
+            self.assertFalse(active.tags)
+            parser.assert_not_called()
+
+    def test_eml_disambiguates_received_and_rejects_stale_sidecar(self):
         executable = ROOT / ".lake/build/bin/silmaril-parse"
         if not executable.is_file():
             self.skipTest("build silmaril-parse to run the native integration test")
-        for fixture, fmt in ((ROOT / "examples/dyn/pinned/hello-gcc", "elf"),
-                             (PLUGIN / "fixtures/sample.eml", "email")):
-            with self.subTest(format=fmt):
+        wire = b"Received: first\r\nReceived: second\r\nSubject: example\r\n\r\nPayload"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "message.eml"
+            path.write_bytes(wire)
+            parsed = run_parser(path, executable)
+            sidecar = Path(f"{path}.silmaril.json")
+            sidecar.write_text(json.dumps(parsed), encoding="utf-8")
+            raw = self.raw_email(wire, path)
+            self.annotator.annotate_views(raw, parsed)
+            active = self.eml.EmlView(raw)
+            raw.file._views["EML"] = active
+            self.assertEqual(self.annotator.loaded_artifact(active).raw_source, raw)
+            with patch.object(active, "define_auto_data_var", None):
+                self.assertTrue(active.init())
+            names = {symbol.raw_name for symbol in active.auto_symbols}
+            self.assertTrue({"hdr_received", "hdr_received_2"} <= names)
+            before = active.tags
+            self.eml.install_document(active, parsed)
+            self.assertEqual(before, active.tags)
+            stale = self.eml.EmlView(self.raw_email(wire.replace(b"Payload", b"Changed"), path))
+            self.assertTrue(stale.init())
+            self.assertFalse(stale.sections or stale.data_vars or stale.tags)
+            self.assertIn("SHA-256", self.warnings[-1])
+
+            sidecar.unlink()
+            raw = self.raw_email(wire, path)
+            delayed = self.eml.EmlView(raw)
+            raw.file._views["EML"] = delayed
+            with patch.object(self.eml, "run_view", side_effect=FileNotFoundError("missing parser")):
+                self.assertTrue(delayed.init())
+            self.assertFalse(delayed.data_vars)
+            self.eml.install_document(delayed, parsed)
+            self.assertTrue(delayed.data_vars and delayed.tags)
+
+    def assert_email_native_view(self, view, artifact):
+        self.assertEqual(view.segments, [Segment(0, artifact.size, 0, artifact.size)])
+        self.assertEqual(view.segment_flags, [SegmentFlag.SegmentReadable])
+        self.assertTrue(any(name.startswith("header_block") for name in view.sections))
+        self.assertTrue(any(name.startswith("header_body_separator") for name in view.sections))
+        self.assertTrue(any(name.startswith("body_") for name in view.sections))
+        self.assertEqual({a: t.width for a, t in view.data_vars.items()},
+                         {t.span.offset: t.span.length for t in artifact.tokens})
+        self.assertTrue(any(t.element.kind == "char" for t in view.data_vars.values()))
+        names = {symbol.raw_name for symbol in view.auto_symbols}
+        self.assertTrue({"eml_message", "eml_body", "hdr_subject"} <= names)
+        self.assertEqual(len(names), len(view.auto_symbols))
+        for s in artifact.overlays:
+            if s.kind in {"mime_part", "attachment", "transfer_payload"}:
+                self.assertTrue(any(name.startswith(s.kind) and (off, n) == (s.span.offset, s.span.length)
+                                    for name, (off, n, _) in view.sections.items()))
+            if s.kind == "attachment":
+                self.assertTrue(any(kind == SectionSemantics.ReadWriteDataSectionSemantics
+                                    and (off, n) == (s.span.offset, s.span.length)
+                                    for off, n, kind in view.sections.values()))
+                self.assertTrue(any(s.span.offset <= off < s.span.end and t.element.kind == "uint"
+                                    for off, t in view.data_vars.items()))
+        state = self.annotator.loaded_artifact(view)
+        self.assertEqual(state.mapping.offset_to_address(0), 0)
+        self.assertEqual(state.mapping.address_to_offset(artifact.size - 1), artifact.size - 1)
+        self.assertIn("decode_lossless", view.get_comment_at(0))
+
+    def test_native_parse_tree_in_both_views(self):
+        from silmaril_bn.annotate_bndb import main
+
+        executable = ROOT / ".lake/build/bin/silmaril-parse"
+        if not executable.is_file():
+            self.skipTest("build silmaril-parse to run the native integration test")
+        elf_fixture = ROOT / "examples/dyn/pinned/hello-gcc"
+        emails = tuple(sorted((PLUGIN / "fixtures").glob("*.eml")))
+        self.assertEqual(len(emails), 5)
+        for fixture in (elf_fixture, *emails):
+            email = fixture in emails
+            with self.subTest(input=fixture.name), tempfile.TemporaryDirectory() as temp:
                 blob = fixture.read_bytes()
                 doc = run_parser(fixture, executable)
                 artifact = normalize(doc)
                 self.assertEqual(artifact.schema, PARSE_TREE)
-                self.assertEqual(artifact.format, fmt)
+                self.assertEqual(artifact.format, "email" if email else "elf")
                 self.assertEqual(artifact.sha256, sha256(blob).hexdigest())
                 self.assertTrue(artifact.byte_exact)
-                self.assertTrue(artifact.morphisms)
                 diagram = artifact.process_diagram
                 self.assertIsNotNone(diagram)
                 wires = {w.id: w for w in diagram.wires}
-                self.assertEqual(sum(t.span.length for t in artifact.tokens), len(blob))
-                if fmt == "elf":
+                self.assertTrue(artifact.overlays and artifact.morphisms and artifact.theorems)
+                for theorem in artifact.theorems:
+                    declaration = (ROOT / theorem.file).read_text().splitlines()[theorem.line - 1]
+                    self.assertIn(theorem.decl.split(".")[-1], declaration)
+                    self.assertIn("theorem ", declaration)
+                    self.assertTrue(theorem.statement and theorem.windows and theorem.kernel_only)
+                    self.assertEqual(theorem.status, "proved")
+                    self.assertLessEqual(set(theorem.axioms), {"propext", "Classical.choice", "Quot.sound"})
+                for partition in (artifact.tokens, artifact.coverage):
+                    cursor = 0
+                    for row in partition:
+                        self.assertEqual(row.span.offset, cursor)
+                        self.assertGreater(row.span.length, 0)
+                        cursor = row.span.end
+                    self.assertEqual(cursor, len(blob))
+                if email:
+                    self.assertEqual(diagram.category, "Graded Retention DecoderParser")
+                    self.assertEqual(artifact.sections + artifact.segments, ())
+                    transfers = [edge for edge in artifact.morphisms if edge.target == "TransferDecoded"]
+                    discards = [box for box in diagram.boxes if box.op == "discard"]
+                    self.assertEqual(len(discards), len(transfers))
+                    for edge in transfers:
+                        self.assertEqual(edge.retention, {"retains_raw_link": False, "retains_parsed": True})
+                    for box in discards:
+                        self.assertEqual(wires[box.inputs[0]].object, "RawLink")
+                    self.assertEqual(run_parser(fixture, executable, format="email"), doc)
+                    copied = Path(temp) / fixture.name
+                    copied.write_bytes(blob)
+                    raw = self.raw_email(blob, copied)
+                    active = self.eml.EmlView(raw)
+                    raw.file._views["EML"] = active
+                    self.assertEqual(run_view(raw, str(executable)),
+                                     dict(doc, file=dict(doc["file"], path=str(copied))))
+                    if fixture.name == "sample.eml":
+                        self.assertEqual(len(transfers), 1)
+                        self.assertEqual(len(discards), 1)
+                        Path(f"{copied}.silmaril.json").write_text(json.dumps(doc), encoding="utf-8")
+                        with patch.object(self.eml, "run_view") as parser:
+                            self.assertTrue(active.init())
+                            parser.assert_not_called()
+                    else:
+                        with patch.object(self.mock, "Settings", lambda: SimpleNamespace(
+                                get_string=lambda key, view: str(executable))):
+                            self.assertTrue(active.init())
+                    self.assertEqual(self.warnings, [])
+                    sections = active.sections.copy()
+                    tags = list(active.tags)
+                    self.assertTrue(active.init())
+                    self.assertEqual((active.sections, active.tags), (sections, tags))
+                    self.assert_email_native_view(active, artifact)
+                    if fixture.name == "plain.eml":
+                        self.assertTrue(artifact.header["plain_verified"])
+                        self.assertTrue(any(t.decl.endswith("Eml.Plain.parse_sound") for t in artifact.theorems))
+                    if fixture.name == "rfc6532_utf8.eml":
+                        self.assertEqual(artifact.header["subject"].strip(), "Réunion — 東京")
+                    if fixture.name in {"multipart_mixed.eml", "nested_multipart.eml", "sample.eml"}:
+                        boundary_nodes = [node for node in artifact.cst_nodes if node.kind == "boundary"]
+                        self.assertTrue(boundary_nodes)
+                        self.assertTrue({"header_block", "header_body_separator", "mime_part"} <=
+                                        {n.kind for n in artifact.cst_nodes})
+                        self.assertTrue(any(box.op == "split" and box.label == "MIME boundary split"
+                                            for box in diagram.boxes))
+                        for node in boundary_nodes:
+                            wire = blob[node.span.offset:node.span.end]
+                            self.assertRegex(wire, rb"^(?:\r\n)?--[^\r\n]+(?:\r\n)?$")
+                        self.assertTrue({"preamble", "epilogue"} <= {n.kind for n in artifact.cst_nodes})
+                    if fixture.name == "multipart_mixed.eml":
+                        self.assertEqual({v.meta["encoding"].lower().strip() for v in artifact.overlays
+                                          if v.kind == "transfer_payload"}, {"base64", "quoted-printable"})
+                    if fixture.name == "nested_multipart.eml":
+                        self.assertEqual(sum(e.target == "MultipartMime" for e in artifact.morphisms), 2)
+                        self.assertTrue(any(e.label == "message/rfc822" for e in artifact.morphisms))
+                        embedded, = [box for box in diagram.boxes if box.label == "message/rfc822"]
+                        self.assertEqual(wires[embedded.outputs[0]].object, "Email")
+                        self.assertTrue(any(box.inputs == embedded.outputs for box in diagram.boxes))
+                else:
                     loads = [Segment(s.span.offset, s.span.length, s.vaddr, s.vaddr + s.memsz)
                              for s in artifact.segments if s.kind == 1]
                     raw, active = make_views(blob, loads)
@@ -750,33 +950,30 @@ class PluginTests(unittest.TestCase):
                         self.assertEqual([wires[w].object for w in box.inputs],
                                          ["SymbolTableSlice", "StringTableSlice"])
                         self.assertEqual([wires[w].object for w in box.outputs], ["SymbolTable"])
-                else:
-                    raw = active = BinaryView("Raw", blob, start=0x1000)
-                    raw.file = FileMetadata({"Raw": raw}, str(fixture))
-                    self.assertEqual(run_view(raw, str(executable)), doc)
-                    self.assertEqual(artifact.sections + artifact.segments, ())
-                    transfer, = [edge for edge in artifact.morphisms if edge.target == "TransferDecoded"]
-                    self.assertEqual(transfer.retention, {"retains_raw_link": False, "retains_parsed": True})
-                    self.assertTrue({"header_block", "header_body_separator", "mime_part", "boundary",
-                                     "preamble", "epilogue"} <= {n.kind for n in artifact.cst_nodes})
-                    self.assertEqual(diagram.category, "Graded Retention DecoderParser")
-                    self.assertTrue(any(b.op == "split" and b.label == "MIME boundary split" for b in diagram.boxes))
-                    discard, = [b for b in diagram.boxes if b.op == "discard"]
-                    self.assertEqual(wires[discard.inputs[0]].object, "RawLink")
                 self.annotator.annotate_views(active, doc)
-                state = self.annotator.loaded_artifact(raw)
-                tag_types = {tag.type.name for _, tag in raw.tags}
-                self.assertTrue({"Silmaril Token", "Silmaril CST", "Silmaril Morphism"} <= tag_types)
-                if fmt == "email":
-                    self.assertEqual(raw.file.view_requests, [])
-                    self.assertFalse(any(".text" in tag.data for _, tag in raw.tags))
-                else:
-                    self.assertTrue(active.tags)
-                for graph in (self.graphs.cst_graph, self.graphs.layout_graph, self.graphs.provenance_graph):
-                    self.assertTrue(graph(state).nodes)
-                if fmt == "elf":
+                for view in (raw, active):
+                    state = self.annotator.loaded_artifact(view)
+                    tag_types = {tag.type.name for _, tag in view.tags}
+                    expected_tags = {"Silmaril Theorem"}
+                    if email or view.view_type == "Raw":
+                        expected_tags.update(("Silmaril Token", "Silmaril CST", "Silmaril Morphism"))
+                    self.assertTrue(expected_tags <= tag_types, tag_types)
+                    for graph in (self.graphs.cst_graph, self.graphs.layout_graph):
+                        self.assertTrue(graph(state).nodes)
+                    provenance = self.graphs.provenance_graph(state)
+                    titles = {node.lines[0].tokens[0].text for node in provenance.nodes}
+                    self.assertTrue(any(title.startswith("IN │ ") for title in titles))
+                    self.assertTrue({theorem.decl for theorem in artifact.theorems} <= titles)
+                    address = view.start if email or view.view_type == "Raw" else loads[0].start
+                    line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "data")], address)
+                    linear = LinearDisassemblyLine(LinearDisassemblyLineType.DataVariableLineType,
+                                                   None, None, line, view)
+                    rendered, = self.layer.apply_to_linear_view_object(None, None, None, [linear])
+                    self.assertIn("Silmaril", rendered.contents.tokens[-1].text)
+
+                if not email:
                     with patch.object(self.graphs, "REPORT_LIMIT", 24):
-                        reduced = self.graphs.provenance_graph(state)
+                        reduced = self.graphs.provenance_graph(self.annotator.loaded_artifact(raw))
                     labels = {node: node.lines[0].tokens[0].text for node in reduced.nodes}
                     self.assertTrue(any("more section lanes" in title for title in labels.values()))
                     self.assertTrue(any(title.startswith("Read ELF64 header") for title in labels.values()))
@@ -785,20 +982,25 @@ class PluginTests(unittest.TestCase):
                                     for _, target in parent.outgoing_edges if target is node]
                         self.assertEqual(len(upstream), 2)
                     self.assertEqual(sum(title.startswith("Resolve symbols") for title in labels.values()), 2)
-                raw_line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "data")], raw.start)
-                line = LinearDisassemblyLine(LinearDisassemblyLineType.DataVariableLineType, None, None, raw_line, raw)
-                rendered, = self.layer.apply_to_linear_view_object(None, None, None, [line])
-                self.assertIn("Silmaril", rendered.contents.tokens[-1].text)
-                if fmt == "email":
-                    from silmaril_bn.annotate_bndb import main
-                    self.annotator._cache.clear()
-                    raw.file.database_contents = b"mock raw database"
-                    self.mock.load = lambda path: raw
-                    with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()):
-                        database = Path(temp) / "sample.eml.bndb"
+
+                if email:
+                    self.assertFalse(any(".text" in tag.data for _, tag in raw.tags))
+                self.annotator.reset_artifact_cache()
+                if not email:
+                    raw.file.database_contents = b"mock ELF database"
+                    self.mock.load = lambda path: copy(active)
+                sidecar, db = Path(temp) / "artifact.json", Path(temp) / "export.bndb"
+                sidecar.write_text(json.dumps(doc), encoding="utf-8")
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(main([str(fixture), "--json", str(sidecar), "--out", str(db)]), 0)
+                self.assertEqual(db.read_bytes(), b"mock EML database" if email else b"mock ELF database")
+                if fixture.name == "sample.eml":
+                    native_db = Path(temp) / "native.bndb"
+                    with redirect_stdout(StringIO()):
                         self.assertEqual(main([str(fixture), "--parser", str(executable),
-                                               "--out", str(database)]), 0)
-                        self.assertEqual(database.read_bytes(), b"mock raw database")
+                                               "--out", str(native_db)]), 0)
+                    self.assertEqual(native_db.read_bytes(), b"mock EML database")
+
                 doc["tokens"][0]["length"] += 1
                 with self.assertRaisesRegex(ValueError, "partition"):
                     normalize(doc)
@@ -855,7 +1057,8 @@ class PluginTests(unittest.TestCase):
         line = LinearDisassemblyLine(LinearDisassemblyLineType.DataVariableLineType, None, None, raw_text, raw)
         rendered, = self.layer.apply_to_linear_view_object(None, None, None, [line])
         self.assertIn(".symtab", rendered.contents.tokens[-1].text)
-        expected = 5 + len(artifact.segments) + len(artifact.regions) + len({c.kind for c in artifact.coverage})
+        expected = 6 + len(artifact.segments) + len(artifact.sections) + len(artifact.regions)
+        expected += len({c.kind for c in artifact.coverage})
         self.assertGraphSize(self.graphs.layout_graph(state), expected, expected - 1)
 
         # The layout reader skips e_ident padding. A changed byte there should

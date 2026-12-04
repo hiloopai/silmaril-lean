@@ -68,6 +68,15 @@ def Morphism.json (m : Morphism) : Json :=
   Json.mkObj ([("source", toJson m.source), ("target", toJson m.target), ("kind", toJson m.kind),
     ("label", toJson m.label)] ++ spanFields m.span ++ optional "retention" m.retention)
 
+/-- Provenance for a kernel-checked declaration whose contract applies at these file windows. -/
+def theoremJson (decl kind : String) (part : Option String) (windows : List Span.Absolute)
+    (axioms : List String) (statement file : String) (line : Nat) : Json :=
+  Json.mkObj [
+    ("decl", toJson decl), ("kind", toJson kind), ("part", toJson part),
+    ("windows", toJson (windows.map fun s => #[s.start, s.length])),
+    ("axioms", toJson axioms), ("kernelOnly", toJson true), ("statement", toJson statement),
+    ("line", toJson line), ("file", toJson file), ("status", toJson "proved")]
+
 structure Traversal where
   tokens : Array Json := #[]
   nodes : Array Json := #[]

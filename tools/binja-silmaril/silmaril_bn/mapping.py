@@ -19,11 +19,12 @@ class FileMapping:
         self.view = bv
         self.artifact = artifact
         self.raw = bv.view_type == "Raw"
+        self.direct = self.raw or bv.view_type == "EML"
         self.loads = tuple(seg for seg in artifact.segments if seg.kind == 1)
-        self.rebase = 0 if self.raw else self._image_slide()
+        self.rebase = 0 if self.direct else self._image_slide()
         self.sections = {s.index: s for s in artifact.sections}
-        if self.raw:
-            self.chunks = (MappedSpan(Span(0, artifact.size), bv.start),)
+        if self.direct:
+            self.chunks = (MappedSpan(Span(0, artifact.size), bv.start if self.raw else 0),)
         else:
             # BN can map relocatable ELF sections and custom segments absent from PT_LOAD.
             cuts = {0, artifact.size}
@@ -96,8 +97,8 @@ class FileMapping:
         return next((p.address for p in self.split(Span(offset, 1))), None)
 
     def address_to_offset(self, address):
-        if self.raw:
-            offset = address - self.view.start
+        if self.direct:
+            offset = address - self.chunks[0].address
             return offset if 0 <= offset < self.artifact.size else None
         off = self.view.get_data_offset_for_address(address)
         if off is not None and 0 <= off < self.artifact.size:
@@ -127,9 +128,14 @@ class FileMapping:
 
 
 def related_views(bv):
-    """Use the active view and Raw. Also find an existing ELF view when invoked in Raw."""
-    if bv.view_type == "Raw":
-        elf = bv.file.get_view_of_type("ELF") if "ELF" in bv.file.existing_views else None
-        return (bv, elf) if elf is not None else (bv,)
+    """Use the active view, Raw, and any already open format views."""
+    views = [bv]
     raw = bv.file.raw
-    return (bv, raw) if raw is not None and raw != bv else (bv,)
+    if raw is not None and raw != bv:
+        views.append(raw)
+    for name in ("ELF", "EML"):
+        if bv.view_type != name and name in bv.file.existing_views:
+            view = bv.file.get_view_of_type(name)
+            if view is not None:
+                views.append(view)
+    return tuple(views)

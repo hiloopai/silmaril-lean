@@ -291,6 +291,13 @@ Path(sys.argv[5]).write_bytes(b'mock bndb')
         self.assertEqual(output.read_bytes(), b"mock bndb")
         self.assertEqual(json.loads(output.with_suffix(".parse-tree.json").read_bytes())["format"], "email")
 
+    def test_quick_open_gui_email_uses_the_eml_view(self):
+        self.fake_mac()
+        message = self.plugin / "fixtures/sample.eml"
+        output = self.run_script("open-in-binja-macos.sh", message)
+        self.assertEqual(output, "")
+        self.assertEqual(self.opened.read_text().splitlines()[-1], str(message))
+
     def test_quick_open_gui_fallback_keeps_sidecar(self):
         self.fake_mac()
         out = self.root / "Output space/result.bndb"

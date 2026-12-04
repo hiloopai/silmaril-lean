@@ -245,7 +245,7 @@ CHECK_TARGETS += $(SQLITE_SEAM_CHECK_TARGETS)
 check-sqlite-seams:
 	$(MAKE) check CHECK_TARGETS='$(SQLITE_SEAM_CHECK_TARGETS)'
 
-CHECK_TARGETS += silmaril-parse elf-staged
+CHECK_TARGETS += silmaril-parse elf-staged +Silmaril.Formats.Email.Partition.Thms +Silmaril.Elf.Staged.Partition.Thms
 
 # The release suites run when CHECK_TARGETS holds the executables. A change scoped to a library
 # that wasm-opt imports puts only wasm-opt in scope, so the other release binaries are built first.

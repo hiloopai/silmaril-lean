@@ -6,7 +6,7 @@ import subprocess
 
 from .annotator import annotate_views, reset_artifact_cache
 from .runner import find_elf_staged, run_file, run_layout
-from .schema import load_document
+from .schema import PARSE_TREE, load_document, normalize
 
 
 def main(argv=None):
@@ -35,14 +35,25 @@ def main(argv=None):
             data = run_layout(args.binary, find_elf_staged(args.elf_staged, args.binary))
         else:
             data = run_file(args.binary, args.parser)
+        artifact = normalize(data)
+        email = artifact.schema == PARSE_TREE and artifact.format == "email"
         try:
-            view = bn.load(str(args.binary))
+            if email:
+                from .eml_view import install_document, open_email
+                view = open_email(args.binary, data)
+            else:
+                view = bn.load(str(args.binary))
+            if view is None:
+                raise ValueError("No BinaryView was created")
         except Exception as exc:
             # Binary Ninja raises a plain Exception if it cannot construct a view.
             raise ValueError(f"Binary Ninja could not load {args.binary}: {exc}") from exc
         with view as bv:
             try:
-                annotate_views(bv, data)
+                if email:
+                    install_document(bv, data)
+                else:
+                    annotate_views(bv, data)
                 if not bv.create_database(str(args.out)):
                     raise ValueError(f"Could not save {args.out}")
             finally:
