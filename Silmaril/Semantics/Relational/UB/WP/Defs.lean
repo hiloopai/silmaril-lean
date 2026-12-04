@@ -22,8 +22,10 @@ transformers do not change the divergence treatment of trace semantics.
 `Triple P f Q` is a Hoare triple over an input precondition: `P s` implies `wp Q (f s)`. It is
 stated over Kleisli arrows `σ → Catastrophic τ`, not over the PDL-based
 `Silmaril.Logic.Hoare.Triple`. The `Semantics` region may not import `Logic`. Its outcomes are
-completed executions only, and they do not record UB. `Process.ImageAccess.Program.wp` is a
-deterministic total WP. Neither is bridged here.
+completed executions only, and they do not record UB. In particular its PDL test `.test p`
+(`Valid.test`) filters: a failing test has no transition and passes partial correctness
+vacuously, whereas a failing catastrophic assertion is `⊤` and fails `wp`.
+`Process.ImageAccess.Program.wp` is a deterministic total WP. Neither is bridged here.
 -/
 
 @[expose] public section
