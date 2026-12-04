@@ -315,7 +315,8 @@ theorem scope_eq_source (table : TaggedScope Tag) :
   | some tree =>
       have hperm := leaves_perm table hbuild
       ext address
-      rw [View.scope, ofTaggedScope, View.dataScope.eq_def, hbuild, union_mem_iff,
+      change address ∈ View.dataScope (build table) ↔ address ∈ table.scope
+      rw [hbuild, View.dataScope.eq_def, union_mem_iff,
         scope_mem_iff_exists_cover]
       constructor
       · rintro ⟨footprint, hfootprint, haddress⟩

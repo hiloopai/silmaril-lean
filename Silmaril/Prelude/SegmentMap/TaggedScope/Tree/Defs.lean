@@ -57,10 +57,11 @@ def build (table : TaggedScope Tag) : Option (ATree Nat (Leaf Tag)) :=
 structure View (Tag : Type u) where
   source : TaggedScope Tag
   data : Option (ATree Nat (Leaf Tag))
+  valid : data = build source
 
 /-- Build a lookup tree from a validated tagged scope. -/
 def ofTaggedScope (table : TaggedScope Tag) : View Tag :=
-  ⟨table, build table⟩
+  ⟨table, build table, rfl⟩
 
 namespace View
 
