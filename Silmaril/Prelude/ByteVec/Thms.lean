@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.Prelude.ByteVec.Defs
-public import Silmaril.Prelude.Bytes.Digits.Thms
-import Init.Omega
+import Silmaril.Proofs.Prelude.ByteVec.Basic
 
 /-! Laws for the native bit and byte-vector foundation. -/
 
@@ -13,122 +12,111 @@ namespace Silmaril
 namespace BitVec
 
 theorem ofNatWrap_toNat (width value : Nat) :
-    (ofNatWrap width value).toNat = value % 2 ^ width := by
-  simp [ofNatWrap, BitVec.toNat_ofNat]
+    (ofNatWrap width value).toNat = value % 2 ^ width :=
+  Proofs.Prelude.ByteVec.BitVec.ofNatWrap_toNat width value
 
 theorem ofNat?_eq_some_iff {width value : Nat} :
-    (ofNat? width value).isSome = (value < 2 ^ width) := by
-  simp [ofNat?]
+    (ofNat? width value).isSome = (value < 2 ^ width) :=
+  Proofs.Prelude.ByteVec.BitVec.ofNat?_eq_some_iff
 
 theorem ofNat?_toNat {width value : Nat} {x : BitVec width}
-    (h : ofNat? width value = some x) : x.toNat = value := by
-  simp [ofNat?] at h
-  obtain ⟨_, hx⟩ := h
-  rw [← hx]
-  exact BitVec.toNat_ofNatLT _ _
+    (h : ofNat? width value = some x) : x.toNat = value :=
+  Proofs.Prelude.ByteVec.BitVec.ofNat?_toNat h
 
 theorem castWidth_toNat {n m : Nat} (h : n = m) (x : BitVec n) :
     (castWidth h x).toNat = x.toNat :=
-  BitVec.toNat_cast h x
+  Proofs.Prelude.ByteVec.BitVec.castWidth_toNat h x
 
 theorem join_toNat {lo hi : Nat} (low : BitVec lo) (high : BitVec hi) :
-    (join low high).toNat = high.toNat <<< lo ||| low.toNat := by
-  simp [join, BitVec.toNat_append]
+    (join low high).toNat = high.toNat <<< lo ||| low.toNat :=
+  Proofs.Prelude.ByteVec.BitVec.join_toNat low high
 
 theorem slice?_eq_some_iff {n : Nat} {x : BitVec n} {span : Span.Relative} :
-    (slice? x span).isSome = span.Fits n := by
-  simp [slice?]
+    (slice? x span).isSome = span.Fits n :=
+  Proofs.Prelude.ByteVec.BitVec.slice?_eq_some_iff
 
 theorem slice_toNat {n : Nat} (x : BitVec n) (span : Span.Relative) (h : span.Fits n) :
-    (slice x span h).toNat = x.toNat >>> span.offset % 2 ^ span.length := by
-  simp [slice, BitVec.extractLsb'_toNat]
+    (slice x span h).toNat = x.toNat >>> span.offset % 2 ^ span.length :=
+  Proofs.Prelude.ByteVec.BitVec.slice_toNat x span h
 
 end BitVec
 
 namespace ByteVec
 
 theorem ofNatWrap_toNat (n value : Nat) :
-    (ofNatWrap n value).toNat = value % 2 ^ (n * 8) := by
-  simp [ofNatWrap, BitVec.toNat_ofNat]
+    (ofNatWrap n value).toNat = value % 2 ^ (n * 8) :=
+  Proofs.Prelude.ByteVec.ByteVec.ofNatWrap_toNat n value
 
 theorem ofNat?_eq_some_iff {n value : Nat} :
-    (ofNat? n value).isSome = (value < 2 ^ (n * 8)) := by
-  simp [ofNat?]
+    (ofNat? n value).isSome = (value < 2 ^ (n * 8)) :=
+  Proofs.Prelude.ByteVec.ByteVec.ofNat?_eq_some_iff
 
 theorem ofNat?_toNat {n value : Nat} {x : ByteVec n}
-    (h : ofNat? n value = some x) : x.toNat = value := by
-  simp [ofNat?] at h
-  obtain ⟨_, hx⟩ := h
-  rw [← hx]
-  exact BitVec.toNat_ofNatLT _ _
+    (h : ofNat? n value = some x) : x.toNat = value :=
+  Proofs.Prelude.ByteVec.ByteVec.ofNat?_toNat h
 
 theorem castWidth_toNat {n m : Nat} (h : n = m) (x : ByteVec n) :
-    (castWidth h x).toNat = x.toNat := by
-  apply BitVec.toNat_cast
+    (castWidth h x).toNat = x.toNat :=
+  Proofs.Prelude.ByteVec.ByteVec.castWidth_toNat h x
 
 theorem getByte_toNat {n : Nat} (x : ByteVec n) (i : Fin n) :
-    (getByte x i).toNat = x.toNat >>> (8 * i.val) % 2 ^ 8 := by
-  simp [getByte, BitVec.extractLsb'_toNat]
+    (getByte x i).toNat = x.toNat >>> (8 * i.val) % 2 ^ 8 :=
+  Proofs.Prelude.ByteVec.ByteVec.getByte_toNat x i
 
 theorem getByte?_eq_some_iff {n : Nat} (x : ByteVec n) (i : Nat) :
-    (getByte? x i).isSome = (i < n) := by
-  simp [getByte?]
+    (getByte? x i).isSome = (i < n) :=
+  Proofs.Prelude.ByteVec.ByteVec.getByte?_eq_some_iff x i
 
 theorem slice?_eq_some_iff {n : Nat} {x : ByteVec n} {span : Span.Relative} :
-    (slice? x span).isSome = span.Fits n := by
-  simp [slice?]
+    (slice? x span).isSome = span.Fits n :=
+  Proofs.Prelude.ByteVec.ByteVec.slice?_eq_some_iff
 
 theorem slice_toNat {n : Nat} (x : ByteVec n) (span : Span.Relative) (h : span.Fits n) :
-    (slice x span h).toNat = x.toNat >>> (8 * span.offset) % 2 ^ (8 * span.length) := by
-  simp [slice, BitVec.extractLsb'_toNat]
+    (slice x span h).toNat = x.toNat >>> (8 * span.offset) % 2 ^ (8 * span.length) :=
+  Proofs.Prelude.ByteVec.ByteVec.slice_toNat x span h
 
-theorem toListLE_length {n : Nat} (x : ByteVec n) : x.toListLE.length = n := by
-  simp [toListLE, KBytes.length_unpack]
+theorem toListLE_length {n : Nat} (x : ByteVec n) : x.toListLE.length = n :=
+  Proofs.Prelude.ByteVec.ByteVec.toListLE_length x
 
 theorem toListLE_ofListLE {n : Nat} (bs : List UInt8) (h : bs.length = n)
     (payload : KBytes.leVal bs < 2 ^ (n * 8)) :
-    (ofListLE bs h payload).toListLE = bs := by
-  simp [toListLE, ofListLE, BitVec.toNat_ofNatLT]
-  rw [← h]
-  exact KBytes.unpack_leVal bs
+    (ofListLE bs h payload).toListLE = bs :=
+  Proofs.Prelude.ByteVec.ByteVec.toListLE_ofListLE bs h payload
 
 theorem ofListLE_toNat {n : Nat} (bs : List UInt8) (h : bs.length = n)
     (payload : KBytes.leVal bs < 2 ^ (n * 8)) :
-    (ofListLE bs h payload).toNat = KBytes.leVal bs := by
-  exact BitVec.toNat_ofNatLT _ _
+    (ofListLE bs h payload).toNat = KBytes.leVal bs :=
+  Proofs.Prelude.ByteVec.ByteVec.ofListLE_toNat bs h payload
 
 theorem ofBits?_isSome {width : Nat} (x : BitVec width) :
-    (PackedBytes.ofBits? x).isSome = (width % 8 = 0) := by
-  simp [PackedBytes.ofBits?]
+    (PackedBytes.ofBits? x).isSome = (width % 8 = 0) :=
+  Proofs.Prelude.ByteVec.ByteVec.ofBits?_isSome x
 
 theorem ofBits?_toBits {width : Nat} (x : BitVec width) {p : PackedBytes}
-    (h : PackedBytes.ofBits? x = some p) : p.toBits.toNat = x.toNat := by
-  simp [PackedBytes.ofBits?] at h
-  obtain ⟨_, rfl⟩ := h
-  rfl
+    (h : PackedBytes.ofBits? x = some p) : p.toBits.toNat = x.toNat :=
+  Proofs.Prelude.ByteVec.ByteVec.ofBits?_toBits x h
 
 theorem ofListLE?_isSome {n : Nat} (bs : List UInt8) :
     (ofListLE? n bs).isSome =
-      (bs.length = n ∧ KBytes.leVal bs < 2 ^ (n * 8)) := by
-  by_cases h : bs.length = n <;> simp [ofListLE?, h]
-
+      (bs.length = n ∧ KBytes.leVal bs < 2 ^ (n * 8)) :=
+  Proofs.Prelude.ByteVec.ByteVec.ofListLE?_isSome bs
 
 end ByteVec
 
 namespace PackedBits
 
 theorem width_value (x : PackedBits) : x.value.toNat < 2 ^ x.width :=
-  x.value.isLt
+  Proofs.Prelude.ByteVec.PackedBits.width_value x
 
 end PackedBits
 
 namespace PackedBytes
 
 theorem byteLength_value (x : PackedBytes) : x.value.toNat < 2 ^ (x.byteLength * 8) :=
-  x.value.isLt
+  Proofs.Prelude.ByteVec.PackedBytes.byteLength_value x
 
 theorem toListLE_length (x : PackedBytes) : x.toListLE.length = x.byteLength :=
-  ByteVec.toListLE_length x.value
+  Proofs.Prelude.ByteVec.PackedBytes.toListLE_length x
 
 end PackedBytes
 
