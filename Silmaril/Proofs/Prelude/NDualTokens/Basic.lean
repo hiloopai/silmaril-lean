@@ -402,10 +402,14 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
     · by_cases hb : offset' < w
       · exact ⟨(v, w), by
           simp [decide_eq_true_eq.mpr hw, decide_eq_true_eq.mpr hb]⟩
-      · have hfalse : decide (0 < w) && decide (offset' < w) ≠ true := by
-          simp only [Bool.and_eq_true, decide_eq_true_eq]
-          exact fun _ hob => hb hob
-        simp [hfalse]
+      · have hbool : decide (0 < w) && decide (offset' < w) = false := by
+          simp only [decide_eq_true_eq.mpr hw, Bool.true_and, decide_eq_false_iff_not]
+          exact hb
+        have hred : (if (decide (0 < w) && decide (offset' < w)) = true then some (v, w)
+            else listGetByByte?.go rest (offset' - w)) =
+            listGetByByte?.go rest (offset' - w) := by
+          rw [hbool]; rfl
+        rw [hred]
         exact ih (offset' - w) (by omega)
     · simp only [Nat.not_lt, Nat.le_zero] at hw
       simp [hw] at *
@@ -432,11 +436,20 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
     simp only [List.cons_append, listGetByByte?.go, List.map_cons, List.sum_cons]
     by_cases hcond : 0 < w ∧ offset' < w
     · simp [decide_eq_true_eq.mpr hcond.1, decide_eq_true_eq.mpr hcond.2]
-    · have hfalse : decide (0 < w) && decide (offset' < w) ≠ true := by
-        simp only [Bool.and_eq_true, decide_eq_true_eq]
-        exact fun hw hob => hcond ⟨hw, hob⟩
-      simp [hfalse]
-      rw [ih ys' (offset' - w)]
+    · have hbool : decide (0 < w) && decide (offset' < w) = false := by
+        by_cases hw : 0 < w
+        · simp only [decide_eq_true_eq.mpr hw, Bool.true_and, decide_eq_false_iff_not]
+          intro hob; exact hcond ⟨hw, hob⟩
+        · simp only [decide_eq_false_iff_not.mpr hw, Bool.false_and]
+      have hredL : (if (decide (0 < w) && decide (offset' < w)) = true then some (v, w)
+          else listGetByByte?.go (rest ++ ys') (offset' - w)) =
+          listGetByByte?.go (rest ++ ys') (offset' - w) := by
+        rw [hbool]; rfl
+      have hredR : (if (decide (0 < w) && decide (offset' < w)) = true then some (v, w)
+          else listGetByByte?.go rest (offset' - w)) =
+          listGetByByte?.go rest (offset' - w) := by
+        rw [hbool]; rfl
+      rw [hredL, hredR, ih ys' (offset' - w)]
 
 /-! ## getAtByte? spec -/
 
