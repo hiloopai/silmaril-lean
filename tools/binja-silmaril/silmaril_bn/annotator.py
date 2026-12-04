@@ -234,12 +234,12 @@ def _apply(bv, data, state, diffs):
             if piece.address is not None:
                 kind = COVERAGE_TAGS.get(row.kind, "Region")
                 tags[piece.address].add((kind, f"{row.kind}: {piece.span.label()}"))
-    regions = state.artifact.overlays if state.mapping.raw and state.artifact.overlays else state.regions
+    regions = state.artifact.overlays if state.mapping.direct and state.artifact.overlays else state.regions
     for row in regions:
         for piece in state.mapping.split(row.span):
             if piece.address is not None:
                 tags[piece.address].add(("Region", f"{row.kind} · {row.name or row.kind}: {piece.span.label()}"))
-    if state.mapping.raw:
+    if state.mapping.direct:
         for kind, entries in (("Token", state.artifact.tokens), ("CST", state.artifact.cst_nodes)):
             for row in entries:
                 if row.span.length:
@@ -290,9 +290,9 @@ def _apply(bv, data, state, diffs):
 
 
 def annotation_views(bv, format_name):
-    if format_name != "elf" and bv.view_type == "Raw":
-        return (bv,)
-    return related_views(bv)
+    """Annotate the active view, Raw, and the matching structured view when present."""
+    matching = {"elf": "ELF", "email": "EML"}.get(format_name)
+    return tuple(view for view in related_views(bv) if view == bv or view.view_type in ("Raw", matching))
 
 
 def annotate_views(bv, data):

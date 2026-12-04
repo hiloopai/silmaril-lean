@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import IntEnum, IntFlag
 from itertools import count
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 
@@ -171,8 +172,44 @@ class CoreSymbol:
         return self.raw_bytes.decode("utf-8")
 
 
-def Symbol(raw_name, addr):
-    """Create a test fixture with the CoreSymbol shape returned by SymbolMapping."""
+class SymbolType(IntEnum):
+    DataSymbol = 1
+
+
+class SegmentFlag(IntFlag):
+    SegmentReadable = 4
+
+
+class SectionSemantics(IntEnum):
+    ReadOnlyDataSectionSemantics = 1
+    ReadWriteDataSectionSemantics = 2
+
+
+@dataclass(frozen=True)
+class Type:
+    kind: str
+    width: int
+    element: Type | None = None
+    count: int = 0
+
+    @staticmethod
+    def char():
+        return Type("char", 1)
+
+    @staticmethod
+    def int(width, signed=True):
+        return Type("int" if signed else "uint", width)
+
+    @staticmethod
+    def array(element, count):
+        return Type("array", element.width * count, element, count)
+
+
+def Symbol(kind, addr, raw_name=None):
+    if raw_name is None:
+        raw_name = kind
+    else:
+        assert kind == SymbolType.DataSymbol
     return CoreSymbol(raw_name.encode(), addr)
 
 
@@ -227,8 +264,28 @@ class FileMetadata:
         self.closed = True
 
 
+class ViewType:
+    def __init__(self, view_class):
+        self.view_class = view_class
+
+    def create(self, raw):
+        view = self.view_class(raw)
+        raw.file._views[view.view_type] = view
+        assert view.init()
+        return view
+
+    def open(self, path):
+        raw = BinaryView("Raw", Path(path).read_bytes())
+        raw.file = FileMetadata({"Raw": raw}, str(path))
+        raw.file.database_contents = b"mock EML database"
+        return self.create(raw)
+
+
 class BinaryView:
-    def __init__(self, kind, blob, segments=(), symbols=(), rebase=0, missing_forward=False, start=0):
+    def __init__(self, kind=None, blob=None, segments=(), symbols=(), rebase=0, missing_forward=False,
+                 start=0, *, file_metadata=None, parent_view=None):
+        if parent_view is not None:
+            kind, blob = self.name, parent_view._bytes
         self._handle = next(_IDS)
         self.view_type, self._bytes, self.start = kind, blob, start
         self.segments = list(segments)
@@ -244,7 +301,36 @@ class BinaryView:
             self._symbols.setdefault(name, []).append(sym)
         self._metadata, self._tag_types, self._comments = {}, {}, {}
         self._tag_refs, self.reports = [], []
-        self.file = None
+        self.file = file_metadata
+        self.parse_only = False
+        self.data_vars, self.sections, self.auto_symbols = {}, {}, []
+        self.segment_flags = []
+
+    @classmethod
+    def register(cls):
+        sys.modules["binaryninja"].BinaryViewType[cls.name] = ViewType(cls)
+
+    def add_auto_segment(self, start, length, data_offset, data_length, flags):
+        assert isinstance(flags, SegmentFlag)
+        self.segments.append(Segment(data_offset, data_length, start, start + length))
+        self.segment_flags.append(flags)
+
+    def add_auto_section(self, name, start, length, semantics):
+        assert name not in self.sections and length > 0 and isinstance(semantics, SectionSemantics)
+        self.sections[name] = (start, length, semantics)
+
+    def define_data_var(self, address, type):
+        assert address >= 0 and type.width > 0
+        assert not any(address < off + t.width and off < address + type.width
+                       for off, t in self.data_vars.items())
+        self.data_vars[address] = type
+
+    define_auto_data_var = define_data_var
+
+    def define_auto_symbol(self, symbol):
+        assert isinstance(symbol, CoreSymbol)
+        self.auto_symbols.append(symbol)
+        self._symbols.setdefault(symbol.raw_name, []).append(symbol)
 
     @property
     def handle(self):

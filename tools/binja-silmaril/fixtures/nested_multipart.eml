@@ -1,0 +1,34 @@
+Date: Fri, 21 Nov 1997 12:05:06 -0600
+From: alice@example.org
+To: bob@example.net
+Subject: Release notes and forwarded message
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=release-notes
+
+Release materials follow.
+--release-notes
+Content-Type: multipart/alternative;
+ boundary="release-alternative"
+
+Alternative presentations follow.
+--release-alternative
+Content-Type: text/plain
+
+Release 1.0 is available now.
+--release-alternative
+Content-Type: text/html
+
+<strong>Release 1.0 is available now.</strong>
+--release-alternative--
+End of alternatives.
+--release-notes
+Content-Type: message/rfc822
+
+Date: Fri, 21 Nov 1997 11:05:06 -0600
+From: carol@example.org
+To: alice@example.org
+Subject: Release approval
+
+Approved for release.
+--release-notes--
+End of release materials.

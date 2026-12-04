@@ -5,7 +5,7 @@ from collections import Counter, defaultdict, deque
 import binaryninja as bn
 
 from .process import legacy_diagram
-from .schema import Span
+from .schema import Span, email_structure
 
 REPORT_LIMIT = 800
 
@@ -26,7 +26,7 @@ class Report:
                 (p.address for p in self.state.mapping.split(span) if p.address is not None), None,
             )
             details = (span.label(), *details)
-            if address is not None and not self.state.mapping.raw:
+            if address is not None and not self.state.mapping.direct:
                 details = (f"View address {address:#x}", *details)
         node.lines = [title, *details]
         self.graph.append(node)
@@ -44,6 +44,14 @@ def layout_graph(state):
         for segment in artifact.segments:
             report.node(f"{segment.name} #{segment.index}", f"VA {segment.vaddr:#x}, memsz {segment.memsz:#x}",
                         parent=segments, span=segment.span)
+    sections = tuple(email_structure(artifact)) if artifact.format == "email" else artifact.sections
+    if sections:
+        group = report.node(f"Logical sections ({len(sections)})", parent=root)
+        for section in sections[:REPORT_LIMIT]:
+            detail = section.kind if artifact.format == "email" else f"VA {section.addr:#x}"
+            report.node(section.name or "Unnamed section", detail, parent=group, span=section.span)
+        if len(sections) > REPORT_LIMIT:
+            report.node(f"{len(sections) - REPORT_LIMIT:,} more sections", parent=group)
     regions = report.node(f"File regions ({len(artifact.regions)})", parent=root)
     for row in artifact.regions[:REPORT_LIMIT]:
         report.node(row.name or row.kind, row.kind, parent=regions, span=row.span)

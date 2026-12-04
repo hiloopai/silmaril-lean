@@ -4,6 +4,7 @@ public import Silmaril.Prelude.Defs
 public import Silmaril.Prelude.NShape.Thms
 public import Silmaril.Prelude.NShape.FinThms
 public import Silmaril.Data.TimeSeries
+public import Silmaril.Formats.Email.Partition.Thms
 
 public import Silmaril.Wasm.Binary.Extensions.SharedMemory.CoreEmbedding
 public import Silmaril.Wasm.Binaryen.ArbitraryProfileCompiler

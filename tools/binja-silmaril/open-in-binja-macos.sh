@@ -38,6 +38,14 @@ if [[ -n "$out" && "$out" != /* ]]; then out="$PWD/$out"; fi
 app="$(silmaril_helper app)"
 headless=false
 if silmaril_probe_headless; then headless=true; fi
+case "$binary" in
+    *.[eE][mM][lL])
+        if [[ "$headless" = false && -z "$sidecar" && -z "$out" ]]; then
+            open -a "$app" "$binary"
+            exit 0
+        fi
+        ;;
+esac
 if [[ -z "$out" && ( -z "$sidecar" || "$headless" = true ) ]]; then
     output_dir="$(mktemp -d "${TMPDIR:-/tmp}/silmaril-binja.XXXXXXXX")"
     out="$output_dir/${binary##*/}.bndb"

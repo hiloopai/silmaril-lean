@@ -514,5 +514,21 @@ def normalize(data: dict) -> SilmarilArtifact:
     return artifact
 
 
+def email_structure(artifact):
+    """Return the nonempty section windows in Email wire order."""
+    nodes = {"header_block", "header_body_separator", "body", "boundary", "preamble", "epilogue"}
+    overlays = {"mime_part", "attachment", "transfer_payload"}
+    kinds = {n.id: n.kind for n in artifact.cst_nodes}
+    rows = [n for n in artifact.cst_nodes
+            if n.kind in nodes and n.span.length and kinds.get(n.parent) != n.kind]
+    rows.extend(v for v in artifact.overlays if v.kind in overlays and v.span.length)
+    seen = set()
+    for row in sorted(rows, key=lambda r: (r.span.offset, -r.span.length)):
+        key = (row.kind, row.name, row.span)
+        if key not in seen:
+            seen.add(key)
+            yield row
+
+
 def load_document(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))

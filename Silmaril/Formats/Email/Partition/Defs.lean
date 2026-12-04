@@ -102,9 +102,9 @@ private def bodyBytes (frame : Frame) : List UInt8 := frame.body.getD []
 /-- The depth limit bounds recursion on untrusted input. Every nested entity must
 also consume precisely the part returned by the enclosing MIME boundary parser. -/
 private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Bool)
-    (process : ProcessDiagram) (inputId : Nat) : Option (Packed EmailTag × Details × ProcessDiagram) := do
+    (frame : Frame) (process : ProcessDiagram) (inputId : Nat) :
+      Option (Packed EmailTag × Details × ProcessDiagram) := do
   let fuel + 1 := fuel | none
-  let frame ← IMF.Wire.scan input.toList
   if !part then guard (!frame.fields.isEmpty)
   let headers ← frame.fields.mapM Eml.mimeField?
   let mime ← Entity.headers? (if part then .part else .message) headers true
@@ -181,9 +181,10 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
         let (selected, partEdge) ← observe bodyInput bodyBase ⟨start, rawPart.length⟩
           "MultipartMime" "MimePart" s!"Part {i + 1}" some
         guard (selected == payload)
+        let subframe ← IMF.Wire.scan selected.toList
         let slot ← partSlots[i]?
         let id ← ids[slot]?
-        let (tree, details, next) ← entity fuel selected (bodyBase + start) true diagram id
+        let (tree, details, next) ← entity fuel selected (bodyBase + start) true subframe diagram id
         diagram := next
         let markerBytes := (wire.drop pos).take (start - pos)
         children := children.push (pack (tag "boundary" boundary .structural) markerBytes)
@@ -197,6 +198,22 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
       children := children.push (pack (tag "boundary" (boundary ++ " closing") .structural) closing)
       children := children.push (pack (tag "epilogue" "Epilogue" .opaque) epilogue)
       bodyChildren := #[.group (tag "multipart_mime" s!"multipart/{media.minor}" .structural) groupTag children]
+  if bodyChildren.isEmpty && frame.body.isSome then
+    if let some media := mime.media then
+      let nested := media.major == "message" && ["rfc822", "global"].contains media.minor
+      if nested && (encoding == .sevenBit || encoding == .eightBit || encoding == .binary) then
+        let content := Formats.Bytes.ofList wire
+        if let some subframe := IMF.Wire.scan content.toList then
+          let label := s!"message/{media.minor}"
+          let (next, emailId) := diagram.unary "DecoderParser" label bodyId
+            ⟨"Email", bodySpan, "bytes", none⟩
+          if let some (tree, details, next) := entity fuel content bodyBase false subframe next emailId then
+            diagram := next
+            bodyChildren := #[tree]
+            out := { out with
+              views := out.views ++ details.views
+              morphisms := (out.morphisms.push ⟨bodySource, "Email", "DecoderParser",
+                bodySpan, label, none⟩) ++ details.morphisms }
   if bodyChildren.isEmpty then
     let label := mime.mechanism.getD "Body bytes"
     let mut coverage := Coverage.opaque
@@ -211,7 +228,12 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
         diagram := (next.emit .discard "Graded DecoderParser" "Drop raw link · parsedPlusRaw → parsed"
           edge.span #[rawId] #[] edge.retention).1
       coverage := .decoded
-    bodyChildren := #[pack (tag "payload" label coverage) wire]
+    let media := (mime.media.map fun m => s!"{m.major}/{m.minor}").getD "text/plain"
+    let attachment := (disposition frame.fields).any fun s =>
+      "attachment".isPrefixOf s.trimAscii.toString.toLower
+    let attributes := Lean.Json.mkObj [("content_type", toJson media),
+      ("encoding", toJson (mime.mechanism.getD "7bit")), ("attachment", toJson attachment)]
+    bodyChildren := #[pack (tag "payload" label coverage (some attributes)) wire]
   if part then
     let media := mime.media.map fun m => s!"{m.major}/{m.minor}"
     let disp := disposition frame.fields
@@ -226,11 +248,34 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
   return (.group root groupTag #[headerTree,
     .leaf (tag "header_body_separator" "Header / body separator" .structural) separator, body], out, diagram)
 
-def decode (input : Formats.Bytes) : Option (Packed EmailTag × Details) := do
+private def provenance (size : Nat) (plain : Bool) : Array Lean.Json :=
+  let file := "Silmaril/Formats/Email/Partition/Thms.lean"
+  let axioms := ["propext", "Classical.choice", "Quot.sound"]
+  let whole := [⟨0, size⟩]
+  let entries := #[
+    theoremJson "Silmaril.Formats.Email.Partition.decode_lossless" "parses" none whole axioms
+      "PartitionedParser.checked decode bytes = some ast → Bytes.ofList ast.1.tree.bytes = bytes"
+      file 18,
+    theoremJson "Silmaril.Formats.Email.Partition.decode_scan" "contract" (some "RFC 5322 frame")
+      whole axioms
+      "decode bytes = some ast → ∃ frame, IMF.Wire.scan bytes.toList = some frame ∧ frame.wire = bytes.toList"
+      file 24]
+  if plain then entries.push (theoremJson "Silmaril.Formats.Email.Eml.Plain.parse_sound" "contract"
+    (some "Strict plain email") whole axioms "Plain.parse? src = some r → Reads {} src.data.toList (.plain r)"
+    "Silmaril/Formats/Email/Eml/Thms.lean" 14)
+  else entries
+
+def decodeScanned (input : Formats.Bytes) (frame : Frame) : Option (Packed EmailTag × Details) := do
   let diagram := ProcessDiagram.start "Graded Retention DecoderParser"
     ⟨"Email", ⟨0, input.length⟩, "bytes", none⟩
-  let (tree, details, diagram) ← entity 64 input 0 false diagram 0
-  return (tree, { details with processDiagram := some diagram })
+  let (tree, details, diagram) ← entity 64 input 0 false frame diagram 0
+  let plain := (Eml.Plain.parse? input.data).isSome
+  let header := details.header.map fun h => h.setObjVal! "plain_verified" (toJson plain)
+  pure (tree, { details with header, theorems := provenance input.length plain, processDiagram := some diagram })
+
+/-- Run the wire scanner and retain its exact framing in the exported tree. -/
+@[expose] def decode (input : Formats.Bytes) : Option (Packed EmailTag × Details) :=
+  (IMF.Wire.scan input.toList).bind (decodeScanned input)
 
 /-- A first RFC 5322 field with its exact colon can identify an extensionless message. -/
 def hasHeaderPrefix (input : Formats.Bytes) : Bool :=

@@ -61,8 +61,8 @@ def run_layout(binary, executable):
     return _run(binary, executable, ["layout", "--json"], LAYOUT)
 
 
-def run_parser(binary, executable):
-    return _run(binary, executable, ["--format", "auto", "--json"], PARSE_TREE)
+def run_parser(binary, executable, *, format="auto"):
+    return _run(binary, executable, ["--format", format, "--json"], PARSE_TREE)
 
 
 def run_file(binary, configured="", legacy="", *, origin=None):
@@ -119,12 +119,16 @@ def export_view(bv):
     return _export_raw(bv.file.raw, bv.file.original_filename)
 
 
-def run_raw(raw, original, configured="", legacy=""):
+def run_raw(raw, original, configured="", legacy="", *, format="auto"):
     with _export_raw(raw, original) as path:
-        data = run_file(path, configured, legacy, origin=original)
+        if format == "auto":
+            data = run_file(path, configured, legacy, origin=original)
+        else:
+            data = run_parser(path, find_parser(configured, original), format=format)
     data["file"]["path"] = original or "Current Raw view"
     return data
 
 
-def run_view(bv, configured="", legacy=""):
-    return run_raw(bv.file.raw, bv.file.original_filename, configured, legacy)
+def run_view(bv, configured="", legacy="", *, format="auto"):
+    file = bv.file
+    return run_raw(file.raw, file.original_filename, configured, legacy, format=format)

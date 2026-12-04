@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Email.Eml.Projection
+public import Silmaril.Formats.Email.Eml.Plain
 import Silmaril.Proofs.Formats.Email.Eml.Basic
 
 public section
@@ -9,6 +10,9 @@ namespace Silmaril.Formats.Email.Eml
 
 theorem parse_sound {src r} (h : Plain.parse? src = some r) :
     Reads {} src.data.toList (.plain r) := Proofs.Formats.Email.Eml.parse_sound h
+
+theorem Plain.parse_sound {src r} (h : Plain.parse? src = some r) :
+    Reads {} src.data.toList (.plain r) := Eml.parse_sound h
 
 /-- RFC 2045 receipt preserves the complete strict derivation's bytes, typed
 message, header observations and recursive content. -/

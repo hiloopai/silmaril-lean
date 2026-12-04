@@ -219,10 +219,22 @@ def decode (bytes : Formats.Bytes) : Option LayoutAst := do
         -- Retain legacy overlays for unusual section links accepted by the staged reader.
         views := views ++ (symbols.zipIdx.map fun (sym, j) =>
           symbolView layout bytes.length entry.name sym j).toArray
+  let file := "Silmaril/Elf/Staged/Partition/Thms.lean"
+  let axioms := ["propext", "Classical.choice", "Quot.sound"]
+  let sectionWindows := (layout.sections.zip sections).filterMap fun (sec, view) =>
+    if sec.header.kind == 0 || sec.header.kind == SHT_NOBITS then none else some view.span
+  let theorems := #[
+    theoremJson "Silmaril.Elf.Staged.Partition.decode_lossless" "parses" none [⟨0, bytes.length⟩]
+      axioms "PartitionedParser.checked decode bytes = some ast → Bytes.ofList ast.1.tree.bytes = bytes"
+      file 13,
+    theoremJson "Silmaril.Elf.Staged.Partition.regions_bounded" "layout" (some "File-backed sections")
+      sectionWindows axioms
+      ("PartitionedParser.checked decode bytes = some ast → ∀ region ∈ regions ast, " ++
+        "region.span.start ≤ region.span.stop ∧ region.span.stop ≤ bytes.length") file 18]
   return (primary bytes tables sections, (layout, {
     views, morphisms := lanes.map (fun lane =>
       if lane.edge.target == "StringTableSlice" then { lane.edge with target := "SectionPayload" }
       else lane.edge), header := some (headerJson layout.header),
-    processDiagram := some diagram }))
+    theorems, processDiagram := some diagram }))
 
 end Silmaril.Elf.Staged.Partition

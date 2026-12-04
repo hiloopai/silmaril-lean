@@ -9,6 +9,12 @@ import Silmaril.Proofs.Elf.Staged.Partition
 namespace Silmaril.Elf.Staged.Partition
 open Formats
 
+/-- Serializing the retained ELF tree recovers the original file. -/
+theorem decode_lossless {bytes : Bytes} {ast : LayoutAst}
+    (h : PartitionedParser.checked decode bytes = some ast) :
+    Bytes.ofList ast.1.tree.bytes = bytes :=
+  PartitionedParser.ofDecoder_lossless decode rootTag h
+
 theorem regions_bounded {bytes : Bytes} {ast : LayoutAst}
     (h : PartitionedParser.checked decode bytes = some ast) : ∀ region ∈ regions ast,
     region.span.start ≤ region.span.stop ∧ region.span.stop ≤ bytes.length :=
