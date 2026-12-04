@@ -1,6 +1,6 @@
 module
 
-public import Mathlib.Data.BitVec
+public import Silmaril.Machine.Abi.Linux.CInt.Defs
 
 /-!
 # Linux x86-64 LP64 protection-word codec
@@ -124,16 +124,7 @@ def decodeUnsignedLong : Raw → Except DecodeError Base := decode
 
 /-! ## Signed C `int` view -/
 
-/-- A native signed C `int`, retaining its exact 32-bit representation. -/
-structure CInt where
-  raw : BitVec 32
-  deriving DecidableEq, Repr
-
-/-- The signed mathematical view of a C `int` bit pattern. -/
-def CInt.signed (value : CInt) : Int := value.raw.toInt
-
-/-- The unsigned bit-pattern view of a C `int`. -/
-def CInt.unsigned (value : CInt) : Nat := value.raw.toNat
+open Silmaril.Machine.Abi.Linux (CInt)
 
 /-- Encode a normalized base value as a signed C `int` bit pattern. -/
 def encodeCInt (value : Base) : CInt := ⟨BitVec.ofNat 32 value.val⟩
