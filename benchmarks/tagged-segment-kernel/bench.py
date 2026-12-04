@@ -132,7 +132,7 @@ set_option exponentiation.threshold 200000
 def KB : KBytes := {leaf(bs)}
 def KF : KBytes := {fixed_tree(bs)}
 def KBadLast : KBytes := {leaf(bad_last)}
-def KBadCross : KBytes := {leaf(bad_cross)}
+def KBadCross : KBytes := {fixed_tree(bad_cross)}
 {packed}
 {generic}
 def PS : PackedSegment Unit Unit {n} := {segment_tree(bs, False)}
