@@ -28,6 +28,14 @@ theorem rawPayload_val (len val : Nat) :
   rw [PackedNat.val_ofNatWrap]
   congr 1
 
+theorem rawPayload_leafBytes (len val : Nat) :
+    leafBytes (rawPayload len val) = (KBytes.unpack len val).map UInt8.toNat := by
+  unfold leafBytes rawPayload PackedBytes.toList PackedNat.toListLE
+  have hpow : (2 : Nat) ^ (8 * len) = 256 ^ len := by
+    rw [show (256 : Nat) = 2 ^ 8 by decide, ← Nat.pow_mul]
+  rw [show (8 * len) / 8 = len by omega, PackedNat.val_ofNatWrap, hpow,
+    Base256.unpack_mod_pow]
+
 /-! ## wf -/
 
 @[simp] theorem wf_leaf (payload : NBytes.Payload) :

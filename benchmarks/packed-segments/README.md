@@ -9,7 +9,9 @@ literal construction are outside the timed interval.  The right-hand byte lists 
 independently in Python and every claim must reduce to `true`.
 
 The rows include direct `KBytes.unpack`, direct `KBytes.unpackFast`, rolling mask/shift decode,
-chunked mask/shift decode, `PackedBytes.toList`, direct indexed lookup, and arithmetic slicing.
+chunked mask/shift decode, `PackedBytes.toList`, direct indexed lookup, arithmetic slicing, and
+both accepted and rejected checked raw constructors.  The rejection row adds one full-width high
+bit, so it records the bound check independently of the successful decoder claims.
 The rolling and chunked correctness theorems are in `Silmaril.Prelude.PackedBytes.Thms`.
 
 Run from the repository root after building the target.
@@ -32,7 +34,7 @@ storage modules are changed here.
 
 ## Recorded run
 
-`kernel-2026-12-04.tsv` records three fresh Lean processes per length, five checks per case per process, on the pinned Lean nightly in the repository container. The median kernel microseconds per declaration were as follows.
+`kernel-2026-12-04.tsv` records three fresh Lean processes per length, five checks per case per process, on the pinned Lean nightly in the repository container. The recorded run covers 0, 1, 8, and 64 bytes.  Larger generated workloads and compiled throughput are separate follow-up measurements.
 
 | bytes | unpack | unpackFast | rolling | chunked | packed `toList` | packed indexed get | packed slice |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

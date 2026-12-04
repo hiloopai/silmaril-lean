@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Prelude.NBytes.Thms
+import Silmaril.Prelude.NBytes.Binary.Thms
+import Silmaril.Prelude.Span.NBytes.Thms
 
 /-! Tests for `Silmaril.NBytes`.  All checked by the kernel via `decide +kernel`. -/
 
@@ -151,3 +153,20 @@ example :
     let t : NBytes := branch [leaf (rawPayload 1 0xAA), leaf (rawPayload 2 0xBBCC)] [1, 2] 3
     t.toList.length = t.byteLen :=
   NBytes.toList_length (by decide +kernel)
+
+/-! ## Binary and span adapters -/
+
+example : (NBytes.toKBytes (NBytes.singleton 2 0xBEEF)).toList = [0xEF, 0xBE] := by
+  rw [NBytes.toKBytes_toList_eq]
+  decide +kernel
+
+example : (NBytes.ofKBytes (KBytes.leaf 2 0xBEEF)).toList = [0xEF, 0xBE] := by
+  have h := NBytes.toList_ofKBytes (KBytes.leaf 2 0xBEEF)
+  decide +kernel
+
+example :
+    (NBytes.sliceSpan? (NBytes.singleton 3 0xABCDEF) ⟨1, 1⟩).map KBytes.toList =
+      some [0xCD] := by decide +kernel
+
+example :
+    NBytes.sliceSpan? (NBytes.singleton 3 0xABCDEF) ⟨3, 1⟩ = none := by decide +kernel

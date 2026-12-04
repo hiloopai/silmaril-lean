@@ -70,6 +70,8 @@ def cases(length: int, case: int) -> tuple[list[str], list[tuple[str, str]]]:
         ("rolling", f"(decodeRolling {length} X == {expected}) = true"),
         ("chunked", f"(decodeChunked {chunk} {length // chunk} X == {expected}) = true"),
         ("packed_toList", f"(P.toList == {expected}) = true"),
+        ("checked_accept", f"((PackedBytes.ofNat? X : Option (PackedBytes {length})).isSome) = true"),
+        ("checked_reject", f"((PackedBytes.ofNat? (X + 2 ^ (8 * {length})) : Option (PackedBytes {length})).isNone) = true"),
     ]
     if length:
         i = length // 2
