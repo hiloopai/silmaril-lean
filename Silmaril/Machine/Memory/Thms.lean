@@ -82,9 +82,6 @@ theorem Memory.mem_point_ofReader (read : Nat → Option UInt8) (address : Nat) 
     byte ∈ (Memory.ofReader read).point address ↔ read address = some byte := by
   exact ((Memory.ofReader read).readByte?_iff address byte).symm
 
-@[simp] theorem Memory.Uninit.freeze_point' (u : Memory.Uninit) :
-    u.freeze.point = u.point := rfl
-
 theorem Memory.Uninit.ext {u v : Memory.Uninit} (h : u.freeze = v.freeze) : u = v := by
   rcases u with ⟨nu, hu⟩
   rcases v with ⟨nv, hv⟩

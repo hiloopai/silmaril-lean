@@ -33,20 +33,20 @@ namespace Silmaril.Machine.Memory
 open Silmaril.PossibleString
 
 /-- Read inside the scope; `none` outside. -/
-noncomputable def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
+def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
   Memory.ofReader (fun i => if i ∈ s then m.readByte? i else none)
 
 /-- `none` inside the scope; read outside. -/
-noncomputable def eraseScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
+def eraseScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
   Memory.ofReader (fun i => if i ∈ s then none else m.readByte? i)
 
 /-- Read `q` inside the scope, `none` included, and `p` outside. -/
-noncomputable def overwriteScope (s : Footprint) [DecidablePred (· ∈ s)] (q p : Memory) : Memory :=
+def overwriteScope (s : Footprint) [DecidablePred (· ∈ s)] (q p : Memory) : Memory :=
   Memory.ofReader (fun i => if i ∈ s then q.readByte? i else p.readByte? i)
 
 /-- Read `q` where it returns a byte and `p` elsewhere. Named apart from
 `PossibleMemory.patch` (an offset copy) and `Footprint.patch` (its set-valued meaning). -/
-noncomputable def patchDefined (q p : Memory) : Memory :=
+def patchDefined (q p : Memory) : Memory :=
   Memory.ofReader (fun i => (q.readByte? i).or (p.readByte? i))
 
 @[simp] theorem restrictScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]

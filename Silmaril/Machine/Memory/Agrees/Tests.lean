@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Machine.Memory.Agrees
 public import Silmaril.Machine.PossibleMemory
+public meta import Silmaril.Machine.Memory.Defs
+public meta import Silmaril.Machine.Memory.Agrees.Defs
 
 /-! Executable checks of `readPacked?`, and a hole next to a defined byte. -/
 
@@ -11,6 +13,10 @@ namespace Silmaril.Machine.Memory.AgreesTests
 def demo : Memory := Memory.ofReader fun a =>
   if a < 2 then some (UInt8.ofNat (a + 1)) else if a = 3 then some 0 else
     if a = 4 then some 9 else none
+
+#eval (Memory.ofReader (fun a => if a = 0 then some 0x41 else none)).readByte? 0
+#eval decide ((Memory.ofReader (fun a => if a = 0 then some 0x41 else none)).readPacked? ⟨0, 1⟩ =
+  some (PackedNat.ofListLEWrap [0x41]))
 
 -- Little-endian: address 0 is the low byte.
 example : (demo.readPacked? ⟨0, 2⟩).map (·.val) = some 0x0201 := by decide
