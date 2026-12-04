@@ -104,6 +104,7 @@ pub struct ProjectionInputs<'a> {
     pub dump: Option<&'a Path>,
     pub sqlite: Option<&'a Path>,
     pub explorer_dir: Option<&'a Path>,
+    pub site_csp: Option<&'a str>,
 }
 
 pub fn run(

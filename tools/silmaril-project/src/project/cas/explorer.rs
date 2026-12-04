@@ -9,15 +9,16 @@ use std::{
 use covalence_cas_fs::{Entry, EntryKind, LeafMode, Trees};
 use covalence_cas_trait::Cas;
 use covalence_lib_cid::Format;
+use covalence_lib_dasl::Value;
 use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
 
-use super::{pack, schema::Link, store};
+use super::{pack, schema::Link, store, xorb};
 
 pub const SQLITE_NAME: &str = "project.sqlite";
-const MAX_STATIC_BYTES: u64 = super::xorb::MAX_BLOCK_BYTES as u64;
-const MAX_DEPTH: usize = 128;
+const MAX_STATIC_BYTES: u64 = xorb::MAX_BLOCK_BYTES as u64;
+pub const MAX_DEPTH: usize = 128;
 
-fn name(bytes: &[u8]) -> Result<&str> {
+pub fn name(bytes: &[u8]) -> Result<&str> {
     let name = std::str::from_utf8(bytes)
         .into_diagnostic()
         .wrap_err("non-UTF-8 Explorer filename")?;
@@ -27,7 +28,25 @@ fn name(bytes: &[u8]) -> Result<&str> {
     Ok(name)
 }
 
-pub fn pack(cas: Arc<dyn Cas>, root: &Path, sqlite: &Path) -> Result<Link> {
+/// Large files of the bundle, keyed by absolute site path.
+pub type Blobs = BTreeMap<String, Value>;
+
+struct Packer<'a> {
+    cas: Arc<dyn Cas>,
+    sqlite: &'a Path,
+    threshold: u64,
+    blobs: Blobs,
+}
+
+/// Pack a static bundle. Files up to the threshold become raw leaves of the
+/// returned tree. Larger files become Xorb `StorageRef` values in the returned
+/// map and are omitted from the tree, as is the reserved root database.
+pub fn pack(
+    cas: Arc<dyn Cas>,
+    root: &Path,
+    sqlite: &Path,
+    threshold: usize,
+) -> Result<(Link, Blobs)> {
     let root: std::path::PathBuf = root.components().collect();
     for path in root.ancestors().filter(|p| !p.as_os_str().is_empty()) {
         if fs::symlink_metadata(path)
@@ -41,54 +60,77 @@ pub fn pack(cas: Arc<dyn Cas>, root: &Path, sqlite: &Path) -> Result<Link> {
             );
         }
     }
-    pack_directory(cas, &root, sqlite, 0)
+    let mut packer = Packer {
+        cas,
+        sqlite,
+        threshold: (threshold as u64).min(MAX_STATIC_BYTES),
+        blobs: Blobs::new(),
+    };
+    let tree = packer.directory(&root, "", 0)?;
+    Ok((tree, packer.blobs))
 }
 
-fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &Path, depth: usize) -> Result<Link> {
-    if depth > MAX_DEPTH {
-        bail!("Explorer tree too deep");
-    }
-    let mut children = Vec::new();
-    for entry in fs::read_dir(path)
-        .into_diagnostic()
-        .wrap_err_with(|| format!("read Explorer directory {}", path.display()))?
-    {
-        let entry = entry.into_diagnostic()?;
-        let path = entry.path();
-        let filename = entry.file_name();
-        let filename = name(filename.as_encoded_bytes())?;
-        let kind = entry.file_type().into_diagnostic()?;
-        if kind.is_symlink() {
-            bail!("Explorer symlink: {}", path.display());
+impl Packer<'_> {
+    fn directory(&mut self, path: &Path, site_path: &str, depth: usize) -> Result<Link> {
+        if depth > MAX_DEPTH {
+            bail!("Explorer tree too deep");
         }
-        if depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
-            if filename != SQLITE_NAME || !kind.is_file() {
-                bail!("reserved Explorer path must be a regular file named {SQLITE_NAME}");
+        let mut children = Vec::new();
+        for entry in fs::read_dir(path)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("read Explorer directory {}", path.display()))?
+        {
+            let entry = entry.into_diagnostic()?;
+            let path = entry.path();
+            let filename = entry.file_name();
+            let filename = name(filename.as_encoded_bytes())?;
+            let site_path = format!("{site_path}/{filename}");
+            let kind = entry.file_type().into_diagnostic()?;
+            if kind.is_symlink() {
+                bail!("Explorer symlink: {}", path.display());
             }
-            check_sqlite(&path, sqlite)?;
-        } else if kind.is_dir() {
-            children.push(Entry {
-                name: filename.as_bytes().to_vec().into(),
-                kind: EntryKind::Directory,
-                cid: pack_directory(cas.clone(), &path, sqlite, depth + 1)?,
-            });
-        } else if kind.is_file() {
-            let file = fs::File::open(&path).into_diagnostic()?;
-            check_size(file.metadata().into_diagnostic()?.len(), &path.display())?;
-            let mut bytes = Vec::new();
-            file.take(MAX_STATIC_BYTES + 1)
-                .read_to_end(&mut bytes)
-                .into_diagnostic()?;
-            check_size(bytes.len() as u64, &path.display())?;
-            children.push(pack::leaf(filename, store::put_raw(cas.as_ref(), bytes)?));
-        } else {
-            bail!(
-                "Explorer entry must be a regular file or directory: {}",
-                path.display()
-            );
+            if depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
+                if filename != SQLITE_NAME || !kind.is_file() {
+                    bail!("reserved Explorer path must be a regular file named {SQLITE_NAME}");
+                }
+                check_sqlite(&path, self.sqlite)?;
+            } else if kind.is_dir() {
+                children.push(Entry {
+                    name: filename.as_bytes().to_vec().into(),
+                    kind: EntryKind::Directory,
+                    cid: self.directory(&path, &site_path, depth + 1)?,
+                });
+            } else if kind.is_file() {
+                let file = fs::File::open(&path).into_diagnostic()?;
+                if file.metadata().into_diagnostic()?.len() > self.threshold {
+                    let storage = xorb::storage(self.cas.as_ref(), file, true)
+                        .wrap_err_with(|| format!("pack {}", path.display()))?;
+                    self.blobs.insert(site_path, storage);
+                    continue;
+                }
+                let mut bytes = Vec::new();
+                file.take(self.threshold + 1)
+                    .read_to_end(&mut bytes)
+                    .into_diagnostic()?;
+                if bytes.len() as u64 > self.threshold {
+                    bail!(
+                        "Explorer static asset {} grew while packing",
+                        path.display()
+                    );
+                }
+                children.push(pack::leaf(
+                    filename,
+                    store::put_raw(self.cas.as_ref(), bytes)?,
+                ));
+            } else {
+                bail!(
+                    "Explorer entry must be a regular file or directory: {}",
+                    path.display()
+                );
+            }
         }
+        pack::directory(self.cas.clone(), children)
     }
-    pack::directory(cas, children)
 }
 
 fn check_sqlite(path: &Path, sqlite: &Path) -> Result<()> {

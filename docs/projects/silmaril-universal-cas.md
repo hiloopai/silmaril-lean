@@ -49,7 +49,7 @@ distinct wire types.
 | `edge` | `record_kind`, `record_name`, `pos`, `edge_kind`, `parent`, `parent_sid?`, `child`, `child_sid?`, `via?` |
 | `marking` | `kind`, `key`, `target`, `class?`, `summary?`, `replacement?`, `payload` |
 | `trust` | `schema` (`silmaril.trust-core.v1`), `toolchain?`, `producer`, `enforcement` (`report_only` or `strict`), `status` (`verified`, `violations`, or `incomplete`), `export_blob`, `exclusions_blob?`, `inputs`, `summary`, `violations_map?` |
-| `projection` | `db_schema` (`silmaril.project-db.v0.1`), `projector_version`, `canonical_sql_sha256`, `canonical_sql?`, `sqlite?`, `sqlite_manifest?`, `sqlite_page_size?`, `httpvfs?`, `explorer_tree?` |
+| `projection` | `db_schema` (`silmaril.project-db.v0.1`), `projector_version`, `canonical_sql_sha256`, `canonical_sql?`, `sqlite?`, `sqlite_manifest?`, `sqlite_page_size?`, `httpvfs?`, `explorer_tree?`, `site?` |
 
 The project SID is 64 lowercase hex digits. `git_commit` is 40 lowercase
 hex digits. The native links `parent`, `git_repo`, and `lean_export` point
@@ -151,20 +151,26 @@ sil project cas pack --dump .lake/silmaril/dump.json \
   --sqlite _site/project.sqlite --explorer-dir _site --store dir:blocks
 ```
 
+The packer writes two things for a bundle: a tree of its small files and
+a [site record](#site-record) that a gateway serves from.
+
+Every file follows one size rule. A file up to the Xorb threshold is a raw
+leaf of the tree. A larger file is omitted from the tree and listed in the
+site record's `blobs` map as a Xorb `StorageRef`. The threshold is
+`--xorb-threshold` (8 MiB by default), capped at 32 MiB when packing with
+`--explorer-dir` or `--sqlite`. Larger files stream through FastCDC to
+Xorb v1 packs with a 31 MiB input budget per pack and a 32 MiB physical
+block limit, so every block of a site fits one portable block. The Xorb
+manifest keeps the whole-file raw CID as an identity.
+
 The root path `project.sqlite` is reserved, including ASCII case variants.
 When the input bundle contains that file, its bytes must match
 `projection.sqlite` exactly and the packer omits the file from the tree.
-The database lives in its existing `StorageRef`, with Xorb above the
-default 8 MiB threshold. When packing with `--explorer-dir` or
-`--sqlite`, SQLite raw storage is capped at 32 MiB even if
-`--xorb-threshold` is higher. Larger databases stream through FastCDC
-to Xorb v1 packs with a 31 MiB input budget per pack and a 32 MiB
-physical block limit. The Xorb manifest keeps the whole-file raw CID
-as an identity. Verification streams reconstructed bytes through the
-SQLite page and whole-file digest checks. A bundle may omit the file because materialization
-always restores it from the projection. Materialization restores static
-files and empty directories under `_site/` and copies the database there
-from `.lake/silmaril/project.sqlite`.
+The database lives in its existing `StorageRef` and is mounted in the site
+record at `/project.sqlite`, raw up to the threshold and Xorb above it.
+A bundle may omit the file because the site record always mounts it from
+the projection. Verification streams reconstructed bytes through the SQLite
+page and whole-file digest checks.
 
 `projection.explorer_tree` is a native link to a
 [`covalence-cas-fs` directory](https://github.com/hiloopai/covalence/blob/050232b6f64c9e209cfa759955ecc5231692435e/crates/cas/fs/README.md#directory-format-v1)
@@ -183,7 +189,7 @@ encoded as the following DRISL tuple.
   other filesystem entries besides regular files and directories. The
   maximum directory depth is 128 below the root.
 - Kind `0` points to exact file bytes with a raw BLAKE3 CID
-  (`01 55 1e 20` plus the digest). Each static asset fits in one block
+  (`01 55 1e 20` plus the digest). Each leaf fits in one block
   of at most 32 MiB. Kind `1` points to another directory with a
   DRISL BLAKE3 CID (`01 71 1e 20` plus the digest).
 - Links are CBOR tag 42 over a byte string containing a leading `00`
@@ -191,17 +197,49 @@ encoded as the following DRISL tuple.
   and the content hash of every linked block. Both block transport
   and CARv2 include all these links in the snapshot closure.
 
-A gateway can resolve the snapshot's projection and look up each
-URL-decoded path component by exact UTF-8 bytes in the tree. Route
-directory requests to the directory's `index.html` when present and
-serve raw leaves with the appropriate media type. Resolve the root
-`/project.sqlite` from `projection.sqlite`. For raw storage, serve
-identity-encoded byte ranges from the raw block. For Xorb storage,
-reconstruct the requested range from the portable Xorb blocks, or
-use `/xorb/blobs/<manifest_cid>` where the Hosted CAS endpoint supports
-the blob's size and has the exact manifest. The Xorb `raw_cid` identifies the whole SQLite file.
-Return HTTP `206` with `Content-Range` for valid range requests.
-Clients can use `projection.sqlite_manifest` to verify range bytes.
+### Site record
+
+`projection.site` is a native link to a `vc.hiloop.site.v1` record. The
+record is generic: it names no Silmaril type, and a reader needs only this
+section to serve the site. It uses the wire format above. `$type` is the
+literal `vc.hiloop.site.v1`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `tree` | native link | A `covalence.fs.dir.v1` directory with every directory in mode `0`. The packer writes `projection.explorer_tree` here. |
+| `blobs?` | map from absolute path to `StorageRef` | Large files at exact paths such as `/project.sqlite`. Omitted when empty. |
+| `csp?` | text | A Content-Security-Policy for the site, from `--site-csp`. Printable ASCII. |
+| `fallback?`, `not_found?` | text | Absolute paths of a shell page and of an error page. |
+| `immutable?` | list of text | Absolute path prefixes whose files never change. |
+| `isolation?` | text | `cross-origin`. |
+| `source_cid?` | text | Provenance as CID text, never a link. |
+
+The packer emits `tree` and `blobs`, and `csp` when `--site-csp` is given.
+It never emits the remaining fields. The verifier accepts them with the
+types above and rejects any other field. The packer omits `source_cid`
+because the snapshot links the site record, so the record cannot name the
+snapshot's CID.
+
+A `blobs` key starts with `/` and joins components that satisfy the tree's
+name rules with `/`. Each value is a `StorageRef` with exactly the fields of
+its kind. `size`, `sha256` and, for Xorb, `raw_cid` describe the file's
+logical bytes, so a reader can answer `HEAD` and build `Content-Range`
+without opening a pack. Every path has one source: a `blobs` path may not
+name a tree entry, lie below a tree leaf, or lie below another `blobs`
+path. The closure of a site record is exactly the bytes it serves.
+
+Verification checks the record's fields, the tree, each blob's bytes
+against its `StorageRef`, and the one-source rule. For a snapshot it also
+requires `site.tree` to equal `projection.explorer_tree` and
+`site.blobs["/project.sqlite"]` to equal `projection.sqlite`. The fields
+`explorer_tree` and `site` appear together. The
+[golden vectors](../schemas/silmaril-cas-golden-vectors.v1.json)
+`project_ok_site` and `project_ok_site_xorb` hold a raw mount and Xorb
+mounts with a policy.
+
+The site record is the gateway contract. Clients can use
+`projection.sqlite_manifest` to verify range bytes of the database.
+Materialization restores the tree and every `blobs` path under `_site/`.
 
 ## Transport and migration
 
@@ -227,6 +265,17 @@ uses a JSON raw CID with `If-None-Match: *` for create or a quoted
 before changing the ref. A stale revision or missing target leaves the
 ref untouched.
 
+A project with a site publishes two refs. One names the snapshot for
+project consumers (`--ref-url`, for example `refs/main`). The other names
+the site record for the gateway (`--site-ref-url`, for example
+`refs/site`, with `--site-revision`). `cas publish` checks the snapshot
+closure and the site closure in their collections before it moves either
+ref, then moves the snapshot ref and the site ref in that order. The two
+updates are separate compare-and-swap requests. If the second is refused,
+run the command again with only the site ref. To roll a site back without
+moving the project head, publish the earlier snapshot with only
+`--site-ref-url`.
+
 1. Keep `silmaril.toml`, authored records and the locked artifact registry
    in Git. Run `sil project lock` and `sil project lint`.
 2. Run `sil project cas pack --store dir:blocks`. Add `--dump dump.json`
@@ -237,7 +286,8 @@ ref untouched.
 4. Publish blocks with `cas publish <cid> --store car:project.car
    --endpoint <namespace-url>`. To move a collection ref in the same
    command, supply its URL with `--ref-url` and optionally
-   `--revision`. Hosted credentials come from `SIL_CAS_TOKEN`.
+   `--revision`. Add `--site-ref-url` to move the site ref. Hosted
+   credentials come from `SIL_CAS_TOKEN`.
 5. Consumers pin the snapshot CID, compare Prolly roots with `cas diff`,
    inspect links with `cas inspect`, or query `cas sqlite-query` with
    `--verified-ranges` for a trusted page manifest. Use
@@ -252,10 +302,10 @@ buffering a CAR in memory and works when the archive exceeds the
 server's aggregate request limit. CAR upload spools to a temporary
 file. Opening a `car:` store loads the archive's blocks into memory.
 
-For large databases, serve ranges from the portable Xorb closure.
-The current Hosted logical Xorb endpoint limits the entire blob to
-256 MiB. For supported blobs with Hosted-compatible packing, use
-`--xorb-endpoint` for logical Hosted upload and SQLite reads.
+A site is served from the portable Xorb blocks its record links. The
+Hosted logical Xorb endpoint is not part of that path. It limits a blob to
+256 MiB, and `--xorb-endpoint` remains an option for `cas sqlite-query`
+on blobs it supports.
 
 The source-only packer includes local registry artifacts and links
 in-tree Lake path imports. Dump-backed packing also checks the existing

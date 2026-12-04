@@ -7,7 +7,7 @@ use std::{
 };
 
 use covalence_cas_trait::Cas;
-use covalence_cas_xorb::{XorbStore, put_large_blob};
+use covalence_cas_xorb::XorbStore;
 use covalence_lib_cid::{Format, Multicodec};
 use covalence_lib_dasl::Value;
 use covalence_sqlite_cas::{
@@ -92,9 +92,11 @@ pub fn project(
         sql::write_db(&sql, &database, Some(page_size))?;
         page_size
     };
-    let explorer_tree = inputs
+    // The site applies one large-file rule to every asset and to the database.
+    let bounded = inputs.explorer_dir.is_some() || inputs.sqlite.is_some();
+    let explorer = inputs
         .explorer_dir
-        .map(|path| super::explorer::pack(cas.clone(), &root.join(path), &database))
+        .map(|path| super::explorer::pack(cas.clone(), &root.join(path), &database, threshold))
         .transpose()?;
     let manifest = Manifest::read(
         Multicodec::BLAKE3,
@@ -102,13 +104,7 @@ pub fn project(
         File::open(&database).into_diagnostic()?,
     )
     .into_diagnostic()?;
-    let sqlite = pack_database(
-        cas.as_ref(),
-        &database,
-        manifest.size(),
-        threshold,
-        inputs.explorer_dir.is_some() || inputs.sqlite.is_some(),
-    )?;
+    let sqlite = pack_database(cas.as_ref(), &database, manifest.size(), threshold, bounded)?;
     let manifest = store::put_record(cas.as_ref(), &manifest.to_value())?;
     let d = Digests::of(sql.as_bytes());
     let canonical = storage(cas.as_ref(), sql.into_bytes(), &d, threshold)?;
@@ -118,15 +114,23 @@ pub fn project(
         ("projector_version", string(env!("CARGO_PKG_VERSION"))),
         ("canonical_sql_sha256", string(d.sha256)),
         ("canonical_sql", canonical),
-        ("sqlite", sqlite),
+        ("sqlite", sqlite.clone()),
         ("sqlite_manifest", Value::Link(manifest)),
         ("sqlite_page_size", Value::Integer(page_size.into())),
         ("httpvfs", Value::Bool(true)),
     ]) else {
         unreachable!()
     };
-    if let Some(tree) = explorer_tree {
+    if let Some((tree, mut blobs)) = explorer {
+        // The gateway contract: small files in the tree, large files and the
+        // database as typed blob references at exact absolute paths.
+        blobs.insert(super::site::SQLITE_PATH.into(), sqlite);
+        let site = super::site::record(tree, blobs, inputs.site_csp)?;
         projection.insert("explorer_tree".into(), Value::Link(tree));
+        projection.insert(
+            "site".into(),
+            Value::Link(store::put_record(cas.as_ref(), &site)?),
+        );
     }
     snapshot.insert(
         "projection".into(),
@@ -152,41 +156,11 @@ fn pack_database(
         let digests = Digests::of(&bytes);
         return storage(cas, bytes, &digests, threshold);
     }
-    let mut file = File::open(path).into_diagnostic()?;
-    let mut sha = Sha256::new();
-    let mut reader = ShaReader {
-        file: &mut file,
-        sha: &mut sha,
-    };
-    let (blob, manifest) = if bounded {
-        super::xorb::pack(cas, &mut reader)?
-    } else {
-        // Preserve the existing pack layout for legacy dump-only snapshots.
-        put_large_blob(cas, &mut reader, &Default::default()).into_diagnostic()?
-    };
-    Ok(map([
-        ("kind", string("xorb")),
-        ("manifest", Value::Link(manifest.cast().into_diagnostic()?)),
-        ("raw_cid", string(blob.blob_cid().to_string())),
-        (
-            "size",
-            Value::Integer(i64::try_from(size).into_diagnostic()?),
-        ),
-        ("sha256", string(hex(&sha.finalize()))),
-    ]))
-}
-
-struct ShaReader<'a> {
-    file: &'a mut File,
-    sha: &'a mut Sha256,
-}
-
-impl Read for ShaReader<'_> {
-    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
-        let n = self.file.read(bytes)?;
-        self.sha.update(&bytes[..n]);
-        Ok(n)
+    let storage = super::xorb::storage(cas, File::open(path).into_diagnostic()?, bounded)?;
+    if field(&storage, "size")? != &Value::Integer(i64::try_from(size).into_diagnostic()?) {
+        bail!("SQLite database changed while packing");
     }
+    Ok(storage)
 }
 
 pub fn query(

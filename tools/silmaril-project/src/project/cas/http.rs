@@ -225,15 +225,15 @@ pub fn collection_blocks(ref_url: &str) -> Result<Arc<dyn Cas>> {
     open(&format!("{collection}/blocks"), true)
 }
 
-pub fn write_ref(url: &str, snapshot: super::schema::Link, revision: Option<&str>) -> Result<()> {
+pub fn write_ref(url: &str, target: super::schema::Link, revision: Option<&str>) -> Result<()> {
     use miette::IntoDiagnostic;
     let token = std::env::var("SIL_CAS_TOKEN").ok();
     if !(url.starts_with("https://") || url.starts_with("http://") && token.is_none()) {
         bail!("ref update requires an HTTP(S) URL and HTTPS for bearer authentication");
     }
-    let cid = snapshot
+    let cid = target
         .raw_blake3()
-        .ok_or_else(|| miette::miette!("expected BLAKE3 snapshot"))?;
+        .ok_or_else(|| miette::miette!("expected BLAKE3 ref target"))?;
     let agent = ureq::Agent::config_builder()
         .max_redirects(0)
         .timeout_global(Some(std::time::Duration::from_secs(60)))

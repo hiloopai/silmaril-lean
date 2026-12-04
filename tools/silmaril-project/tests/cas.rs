@@ -22,6 +22,56 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/project/ok")
 }
 
+type Link = covalence_lib_cid::Cid<covalence_lib_cid::Bdasl>;
+type Record = std::collections::BTreeMap<String, covalence_lib_dasl::Value>;
+
+fn block_path(blocks: &Path, cid: Link) -> PathBuf {
+    let digest = data_encoding::BASE32_NOPAD
+        .encode(cid.digest())
+        .to_ascii_lowercase();
+    blocks.join("blake3").join(digest).join("bytes")
+}
+
+fn read_record(blocks: &Path, cid: Link) -> Record {
+    use covalence_lib_dasl::Value;
+    let Value::Map(record) = Value::decode(&fs::read(block_path(blocks, cid)).unwrap()).unwrap()
+    else {
+        panic!("expected record map")
+    };
+    record
+}
+
+fn write_record(blocks: &Path, record: Record) -> Link {
+    use covalence_lib_cid::{Codec, HashFn};
+    use covalence_lib_dasl::{DecodeProfile, Value};
+    let bytes = Value::Map(record)
+        .encode_with_profile(DecodeProfile::Bdasl)
+        .unwrap();
+    let cid = Link::of(Codec::Drisl, HashFn::Blake3, &bytes);
+    let path = block_path(blocks, cid);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, bytes).unwrap();
+    cid
+}
+
+fn link(value: &covalence_lib_dasl::Value) -> Link {
+    let covalence_lib_dasl::Value::Link(cid) = value else {
+        panic!("expected link")
+    };
+    *cid
+}
+
+/// The projection of a snapshot in a `dir:` store, and its site record.
+fn site_record(blocks: &Path, snapshot: &str) -> (Record, Link, Record) {
+    let projection = read_record(
+        blocks,
+        link(&read_record(blocks, snapshot.parse().unwrap())["projection"]),
+    );
+    let site = link(&projection["site"]);
+    let record = read_record(blocks, site);
+    (projection, site, record)
+}
+
 fn golden_vector(kind: &str) -> serde_json::Value {
     let golden: serde_json::Value = serde_json::from_str(include_str!(
         "../../../docs/schemas/silmaril-cas-golden-vectors.v1.json"
@@ -226,8 +276,7 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
     let served_ranges = ranges.clone();
     let server = std::thread::spawn(move || {
         let mut blocks = BTreeMap::<String, Vec<u8>>::new();
-        let mut revision = 0;
-        let mut reference = Vec::new();
+        let mut refs = BTreeMap::<String, (u64, Vec<u8>)>::new();
         let mut archive = Vec::new();
         let mut blobs = BTreeMap::<String, Vec<u8>>::new();
         for stream in listener.incoming() {
@@ -259,30 +308,34 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
             let mut status = "200 OK";
             let mut bytes = &[][..];
             let mut content_range = String::new();
-            if route == "/collections/demo/refs/main" && method == "GET" {
-                bytes = &reference;
-            } else if route == "/collections/demo/refs/main" {
-                assert_eq!(method, "PUT");
-                let doc: serde_json::Value = serde_json::from_slice(&input).unwrap();
-                let cid: covalence_lib_cid::Blake3 = doc["cid"].as_str().unwrap().parse().unwrap();
-                let digest = data_encoding::BASE32_NOPAD
-                    .encode(cid.digest())
-                    .to_ascii_lowercase();
-                let conditional = if revision == 0 {
-                    headers
-                        .get("if-none-match")
-                        .is_some_and(|value| value == "*")
+            if let Some(name) = route.strip_prefix("/collections/demo/refs/") {
+                let (revision, reference) = refs.entry(name.to_owned()).or_default();
+                if method == "GET" {
+                    bytes = reference;
                 } else {
-                    headers.get("if-match") == Some(&format!("\"{revision}\""))
-                };
-                if !conditional {
-                    status = "412 Precondition Failed";
-                } else if !blocks.contains_key(&digest) {
-                    status = "409 Conflict";
-                } else {
-                    revision += 1;
-                    reference = input;
-                    status = "204 No Content";
+                    assert_eq!(method, "PUT");
+                    let doc: serde_json::Value = serde_json::from_slice(&input).unwrap();
+                    let cid: covalence_lib_cid::Blake3 =
+                        doc["cid"].as_str().unwrap().parse().unwrap();
+                    let digest = data_encoding::BASE32_NOPAD
+                        .encode(cid.digest())
+                        .to_ascii_lowercase();
+                    let conditional = if *revision == 0 {
+                        headers
+                            .get("if-none-match")
+                            .is_some_and(|value| value == "*")
+                    } else {
+                        headers.get("if-match") == Some(&format!("\"{revision}\""))
+                    };
+                    if !conditional {
+                        status = "412 Precondition Failed";
+                    } else if !blocks.contains_key(&digest) {
+                        status = "409 Conflict";
+                    } else {
+                        *revision += 1;
+                        *reference = input;
+                        status = "204 No Content";
+                    }
                 }
             } else if route == "/xorb/blobs" {
                 assert_eq!(method, "POST");
@@ -406,6 +459,34 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
         .send(body.as_bytes())
         .unwrap_err();
     assert!(matches!(status, ureq::Error::StatusCode(409)));
+    // The gateway follows its own ref. It names the site record and moves
+    // independently of the project head.
+    let blocks = temp.path().join("blocks");
+    let site_ref = format!("{base}/collections/demo/refs/site");
+    let read_ref = |url: &str| {
+        let body = ureq::get(url)
+            .call()
+            .unwrap()
+            .body_mut()
+            .read_to_vec()
+            .unwrap();
+        let doc: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let cid: covalence_lib_cid::Blake3 = doc["cid"].as_str().unwrap().parse().unwrap();
+        cid.digest().to_vec()
+    };
+    let (_, site_cid, _) = site_record(&blocks, snapshot);
+    let mut both = publish.to_vec();
+    both.extend(["--revision", "2", "--site-ref-url", &site_ref]);
+    assert!(tool(&both).contains(&format!("site {site_cid}")));
+    assert_eq!(read_ref(&site_ref), site_cid.digest());
+    assert_eq!(
+        read_ref(&ref_url),
+        snapshot.parse::<Link>().unwrap().digest()
+    );
+    let no_site = tool(&["pack", "--dir", local.to_str().unwrap(), "--store", &store]);
+    let mut site_only = vec!["publish", no_site.trim(), "--store", &store];
+    site_only.extend(["--endpoint", &endpoint, "--site-ref-url", &site_ref]);
+    cas_reject(&site_only, "snapshot has no site record");
     let archive = format!("car:{}", temp.path().join("downloaded.car").display());
     let hosted = format!("hosted:{base}");
     tool(&[
@@ -465,6 +546,18 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
         "--xorb-endpoint",
         &base,
     ]);
+    // Roll the site alone to another release. A stale site revision is refused.
+    let (_, xorb_site, _) = site_record(&blocks, xorb);
+    assert_ne!(xorb_site, site_cid);
+    site_only[1] = xorb;
+    cas_reject(&site_only, "412");
+    site_only.extend(["--site-revision", "1"]);
+    tool(&site_only);
+    assert_eq!(read_ref(&site_ref), xorb_site.digest());
+    assert_eq!(
+        read_ref(&ref_url),
+        snapshot.parse::<Link>().unwrap().digest()
+    );
     let previous = ranges.load(Ordering::Relaxed);
     let count = tool(&[
         "sqlite-query",
@@ -843,9 +936,16 @@ fn explorer_round_trip_and_sqlite_identity() {
     let root = fixture();
     let site = temp.path().join("site");
     fs::create_dir_all(site.join("_docs/empty")).unwrap();
-    let files: [(&str, &[u8]); 2] = [
+    fs::create_dir(site.join("assets")).unwrap();
+    // One asset above the default 8 MiB threshold, beside a small sibling.
+    let large: Vec<u8> = (0..8 * 1024 * 1024 + 1)
+        .map(|i: usize| (i * 31 + i / 4096) as u8)
+        .collect();
+    let files: [(&str, &[u8]); 4] = [
         ("index.html", b"<h1>Explorer</h1>"),
         ("_docs/README.md", b"# Explorer"),
+        ("assets/small.txt", b"small"),
+        ("assets/large.bin", &large),
     ];
     for (path, bytes) in files {
         fs::write(site.join(path), bytes).unwrap();
@@ -903,7 +1003,53 @@ fn explorer_round_trip_and_sqlite_identity() {
     };
     let sqlite_bytes = fs::read(supplied).unwrap();
     assert!(!digest(&sqlite_bytes).exists());
+    assert!(!digest(&large).exists());
+
+    // The site record is the whole gateway contract: the tree of small files
+    // and one typed reference per large file, the database included.
+    let (projection, site_cid, site_fields) = site_record(&blocks, snapshot);
+    assert_eq!(
+        site_fields.keys().collect::<Vec<_>>(),
+        ["$type", "blobs", "tree"]
+    );
+    assert_eq!(
+        site_fields["$type"],
+        Value::String("vc.hiloop.site.v1".into())
+    );
+    assert_eq!(site_fields["tree"], projection["explorer_tree"]);
+    let Value::Map(blobs) = &site_fields["blobs"] else {
+        panic!("blobs map")
+    };
+    assert_eq!(
+        blobs.keys().collect::<Vec<_>>(),
+        ["/assets/large.bin", "/project.sqlite"]
+    );
+    assert_eq!(blobs["/project.sqlite"], projection["sqlite"]);
+    for (path, bytes) in [
+        ("/assets/large.bin", &large),
+        ("/project.sqlite", &sqlite_bytes),
+    ] {
+        use sha2::{Digest, Sha256};
+        let Value::Map(storage) = &blobs[path] else {
+            panic!("storage reference")
+        };
+        assert_eq!(
+            storage.keys().collect::<Vec<_>>(),
+            ["kind", "manifest", "raw_cid", "sha256", "size"]
+        );
+        assert_eq!(storage["kind"], Value::String("xorb".into()));
+        assert_eq!(storage["size"], Value::Integer(bytes.len() as i64));
+        assert_eq!(
+            storage["sha256"],
+            Value::String(data_encoding::HEXLOWER.encode(&Sha256::digest(bytes)))
+        );
+        assert_eq!(
+            storage["raw_cid"],
+            Value::String(covalence_lib_cid::Blake3::of(bytes).to_string())
+        );
+    }
     let inspect = tool(&["inspect", snapshot, "--store", &store]);
+    assert!(inspect.contains(&format!("site {site_cid}")));
     let tree = inspect
         .lines()
         .find_map(|line| line.strip_prefix("explorer_tree "))
@@ -937,9 +1083,24 @@ fn explorer_round_trip_and_sqlite_identity() {
         names,
         [
             Value::Bytes(b"_docs".to_vec().into()),
+            Value::Bytes(b"assets".to_vec().into()),
             Value::Bytes(b"index.html".to_vec().into()),
         ]
     );
+    // The large asset has one source. Its directory keeps only the sibling.
+    let Value::List(assets) = &children[1] else {
+        panic!("child tuple")
+    };
+    let assets_tree = link(&assets[2]);
+    let Value::List(assets) =
+        Value::decode(&fs::read(block_path(&blocks, assets_tree)).unwrap()).unwrap()
+    else {
+        panic!("directory tuple")
+    };
+    let Value::List(assets) = &assets[2] else {
+        panic!("children list")
+    };
+    assert_eq!(assets.len(), 1);
 
     let restored = temp.path().join("restored");
     tool(&[
@@ -959,11 +1120,123 @@ fn explorer_round_trip_and_sqlite_identity() {
     }
 
     let asset = digest(files[1].1);
+    let original = fs::read(&asset).unwrap();
     fs::write(&asset, b"tampered").unwrap();
     let verify = ["verify", snapshot, "--store", &store];
     cas_reject(&verify, "bytes do not hash to the CID");
-    fs::remove_file(asset).unwrap();
+    fs::remove_file(&asset).unwrap();
     cas_reject(&verify, "missing block");
+    fs::write(&asset, original).unwrap();
+    tool(&verify);
+
+    // Verification binds the site record to the projection it restates.
+    let snapshot_cid: Link = snapshot.parse().unwrap();
+    let reject_site = |edit: &dyn Fn(&mut Record, &mut Record), reason: &str| {
+        let mut root = read_record(&blocks, snapshot_cid);
+        let (mut projection, _, mut site) = site_record(&blocks, snapshot);
+        edit(&mut projection, &mut site);
+        if projection.contains_key("site") {
+            projection.insert("site".into(), Value::Link(write_record(&blocks, site)));
+        }
+        root.insert(
+            "projection".into(),
+            Value::Link(write_record(&blocks, projection)),
+        );
+        let root = write_record(&blocks, root).to_string();
+        cas_reject(&["verify", &root, "--store", &store], reason);
+    };
+    reject_site(
+        &|projection, _| {
+            projection.remove("site");
+        },
+        "explorer_tree and site must appear together",
+    );
+    reject_site(
+        &|_, site| {
+            site.insert("tree".into(), Value::Link(assets_tree));
+        },
+        "site record does not match the projection",
+    );
+    let blobs = blobs.clone();
+    reject_site(
+        &|_, site| {
+            let mut blobs = blobs.clone();
+            blobs.insert("/project.sqlite".into(), blobs["/assets/large.bin"].clone());
+            site.insert("blobs".into(), Value::Map(blobs));
+        },
+        "site record does not match the projection",
+    );
+    reject_site(
+        &|_, site| {
+            let mut blobs = blobs.clone();
+            let Value::Map(mut storage) = blobs["/assets/large.bin"].clone() else {
+                panic!("storage reference")
+            };
+            storage.insert("sha256".into(), Value::String("0".repeat(64)));
+            blobs.insert("/assets/large.bin".into(), Value::Map(storage));
+            site.insert("blobs".into(), Value::Map(blobs));
+        },
+        "storage digest mismatch",
+    );
+    reject_site(
+        &|_, site| {
+            let mut blobs = blobs.clone();
+            blobs.insert("/index.html".into(), blobs["/assets/large.bin"].clone());
+            site.insert("blobs".into(), Value::Map(blobs));
+        },
+        "collides with the site tree",
+    );
+    reject_site(
+        &|_, site| {
+            site.insert("headers".into(), Value::String("x".into()));
+        },
+        "unsupported site field",
+    );
+}
+
+#[test]
+fn site_record_golden_vectors() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = fixture();
+    let site = temp.path().join("site");
+    fs::create_dir_all(site.join("assets")).unwrap();
+    fs::write(site.join("index.html"), b"<h1>Explorer</h1>").unwrap();
+    let data: Vec<u8> = (0..=255u8).cycle().take(20_000).collect();
+    fs::write(site.join("assets/data.bin"), data).unwrap();
+    let blocks = temp.path().join("blocks");
+    let store = format!("dir:{}", blocks.display());
+    let base = [
+        "pack",
+        "--dir",
+        root.to_str().unwrap(),
+        "--dump",
+        "dump.json",
+    ];
+    // A raw database mount, then Xorb mounts of the database and an asset
+    // with a policy. Other readers of the record decode these same bytes.
+    let csp = [
+        "--xorb-threshold",
+        "4096",
+        "--site-csp",
+        "default-src 'self'",
+    ];
+    for (kind, extra) in [
+        ("project_ok_site", &[][..]),
+        ("project_ok_site_xorb", &csp[..]),
+    ] {
+        let mut args = base.to_vec();
+        args.extend(["--explorer-dir", site.to_str().unwrap(), "--store", &store]);
+        args.extend(extra);
+        let snapshot = tool(&args);
+        let (_, cid, _) = site_record(&blocks, snapshot.trim());
+        let golden = golden_vector(kind);
+        assert_eq!(cid.to_string(), golden["drisl_cid"], "{kind}");
+        assert_eq!(
+            data_encoding::HEXLOWER.encode(&fs::read(block_path(&blocks, cid)).unwrap()),
+            golden["cbor_hex"],
+            "{kind}"
+        );
+    }
 }
 
 #[test]
@@ -984,13 +1257,32 @@ fn explorer_rejects_invalid_inputs() {
     ];
     cas_reject(&args, "--dump");
     args.extend(["--dump", "dump.json"]);
+    // An asset beyond one raw block is a site blob, whatever the threshold.
     let large = site.join("large.bin");
     fs::File::create(&large)
         .unwrap()
         .set_len(32 * 1024 * 1024 + 1)
         .unwrap();
-    cas_reject(&args, "exceeds the 32 MiB");
+    let mut raised = args.clone();
+    raised.extend(["--xorb-threshold", "1073741824"]);
+    let snapshot = tool(&raised);
+    let (_, _, record) = site_record(&temp.path().join("blocks"), snapshot.trim());
+    let covalence_lib_dasl::Value::Map(blobs) = &record["blobs"] else {
+        panic!("blobs map")
+    };
+    assert_eq!(
+        blobs.keys().collect::<Vec<_>>(),
+        ["/large.bin", "/project.sqlite"]
+    );
+    for block in fs::read_dir(temp.path().join("blocks/blake3")).unwrap() {
+        let size = fs::metadata(block.unwrap().path().join("bytes")).unwrap();
+        assert!(size.len() <= 32 * 1024 * 1024);
+    }
     fs::remove_file(large).unwrap();
+    cas_reject(
+        &[&args[..], &["--site-csp", "a\nb"]].concat(),
+        "printable ASCII",
+    );
     #[cfg(unix)]
     {
         use std::os::unix::{ffi::OsStrExt, fs::symlink};

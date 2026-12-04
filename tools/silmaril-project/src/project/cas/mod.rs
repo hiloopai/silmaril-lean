@@ -6,6 +6,7 @@ mod materialize;
 mod pack;
 mod records;
 mod schema;
+mod site;
 mod sqlite;
 mod store;
 mod trust;

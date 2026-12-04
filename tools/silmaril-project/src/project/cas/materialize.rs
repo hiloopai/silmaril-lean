@@ -138,15 +138,32 @@ fn restore(cas: Arc<dyn Cas>, cid: Link, root: &Path, depth: usize) -> Result<()
                 write(root, Path::new(path), &bytes)?;
             }
         }
-        if let Some(explorer) = verify::fields(&projection)?.get("explorer_tree") {
-            let site = root.join("_site");
-            fs::create_dir(&site).into_diagnostic()?;
-            tree(cas.as_ref(), &trees, schema::link(explorer)?, &site, 0)?;
-            fs::copy(
-                root.join(".lake/silmaril/project.sqlite"),
-                site.join(super::explorer::SQLITE_NAME),
-            )
-            .into_diagnostic()?;
+        if let Some(site) = verify::fields(&projection)?.get("site") {
+            // Restore what a gateway serves: the tree, then each mounted blob.
+            let site = store::record(cas.as_ref(), schema::link(site)?)?;
+            let out = root.join("_site");
+            fs::create_dir(&out).into_diagnostic()?;
+            tree(
+                cas.as_ref(),
+                &trees,
+                schema::link(field(&site, "tree")?)?,
+                &out,
+                0,
+            )?;
+            if let Some(blobs) = verify::fields(&site)?.get("blobs") {
+                for (path, storage) in verify::fields(blobs)? {
+                    super::site::components(path)?;
+                    let path = out.join(relative(&path[1..])?);
+                    fs::create_dir_all(path.parent().expect("path under root"))
+                        .into_diagnostic()?;
+                    let mut file = fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(path)
+                        .into_diagnostic()?;
+                    verify::storage_copy(cas.as_ref(), storage, &mut file)?;
+                }
+            }
         }
     }
     if let Value::List(imports) = field(&snapshot, "imports")? {

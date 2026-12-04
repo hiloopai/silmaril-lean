@@ -96,6 +96,8 @@ mod tests {
             "project_ok_snapshot",
             "project_ok_projection",
             "trust_core_v1",
+            "project_ok_site",
+            "project_ok_site_xorb",
         ];
         let vectors = golden["vectors"].as_array().unwrap();
         assert_eq!(
@@ -123,16 +125,14 @@ mod tests {
                     let Value::Map(record) = record else {
                         panic!("expected {kind} map")
                     };
-                    let suffix = match kind {
-                        "project_ok_snapshot" => "snapshot",
-                        "project_ok_projection" => "projection",
-                        "trust_core_v1" => "trust",
+                    let expected = match kind {
+                        "project_ok_snapshot" => "vc.cov.silmaril.project.snapshot.v1",
+                        "project_ok_projection" => "vc.cov.silmaril.project.projection.v1",
+                        "trust_core_v1" => "vc.cov.silmaril.project.trust.v1",
+                        "project_ok_site" | "project_ok_site_xorb" => super::super::site::SITE,
                         _ => unreachable!(),
                     };
-                    assert_eq!(
-                        record["$type"],
-                        string(format!("vc.cov.silmaril.project.{suffix}.v1"))
-                    );
+                    assert_eq!(record["$type"], string(expected));
                 }
             }
             let mut tampered = bytes;
