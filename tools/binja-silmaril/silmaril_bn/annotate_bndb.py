@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import subprocess
 
-from .annotator import annotate_views
+from .annotator import annotate_views, reset_artifact_cache
 from .runner import find_elf_staged, run_file, run_layout
 from .schema import load_document
 
@@ -41,9 +41,12 @@ def main(argv=None):
             # Binary Ninja raises a plain Exception if it cannot construct a view.
             raise ValueError(f"Binary Ninja could not load {args.binary}: {exc}") from exc
         with view as bv:
-            annotate_views(bv, data)
-            if not bv.create_database(str(args.out)):
-                raise ValueError(f"Could not save {args.out}")
+            try:
+                annotate_views(bv, data)
+                if not bv.create_database(str(args.out)):
+                    raise ValueError(f"Could not save {args.out}")
+            finally:
+                reset_artifact_cache()
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Silmaril: {exc}\n")
     print(args.out)

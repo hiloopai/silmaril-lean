@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from copy import copy
 from dataclasses import dataclass
 from hashlib import sha256
@@ -34,6 +34,7 @@ from bn6_mock import (
 )
 
 RAW_BYTES = bytes(0x80)
+EMAIL_BYTES = b"Subject: Example\r\n"
 
 
 @dataclass
@@ -46,6 +47,28 @@ class LegacyLinearDisassemblyLine:
 
 def make_views(blob=RAW_BYTES, *args, **kwargs):
     return make_bn_views(blob, *args, **kwargs)
+
+
+def make_email_views(segments=()):
+    raw = BinaryView("Raw", EMAIL_BYTES, start=0x1000)
+    mapped = BinaryView("Mapped", EMAIL_BYTES, segments)
+    raw.file = mapped.file = FileMetadata({"Raw": raw, "Mapped": mapped}, "example.eml")
+    return raw, mapped
+
+
+def email_document():
+    span = dict(offset=0, length=len(EMAIL_BYTES))
+    field = dict(span, kind="header", name="Subject", coverage="decoded")
+    root = dict(field, kind="message", name="Message", id=0, parent=None, first_token=0, token_count=1)
+    return dict(
+        schema=PARSE_TREE, format="email", byte_exact=True,
+        file=dict(path="example.eml", size=len(EMAIL_BYTES), sha256=sha256(EMAIL_BYTES).hexdigest()),
+        tokens=[dict(field, node=1)],
+        cst_nodes=[root, dict(root, **field, id=1, parent=0)],
+        coverage=[dict(span, kind="decoded")],
+        views=[field],
+        morphisms=[dict(span, source="Email", target="HeaderBlock", kind="DecoderParser")],
+    )
 
 
 def layout_document():
@@ -137,9 +160,11 @@ class PluginTests(unittest.TestCase):
         patcher = patch.dict(sys.modules, binaryninja=mock)
         patcher.start()
         self.addCleanup(patcher.stop)
-        from silmaril_bn import annotator, graphs, render_layer
-        self.annotator, self.graphs, self.layer = annotator, graphs, render_layer.SilmarilRenderLayer()
-        self.addCleanup(annotator._cache.clear)
+        self.annotator = importlib.import_module("silmaril_bn.annotator")
+        self.graphs = importlib.import_module("silmaril_bn.graphs")
+        render_layer = importlib.import_module("silmaril_bn.render_layer")
+        self.layer = render_layer.SilmarilRenderLayer()
+        self.addCleanup(self.annotator._cache.clear)
 
     def assertGraphSize(self, graph, nodes, edges):
         self.assertFalse(graph.is_addressable)
@@ -284,6 +309,45 @@ class PluginTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             raw.query_metadata(self.annotator.ARTIFACT)
         self.annotator.clear_annotations(raw)
+
+    def test_email_annotations_on_mapped_and_raw(self):
+        for segments in ((), (Segment(0, len(EMAIL_BYTES), 0x4000, 0x4000 + len(EMAIL_BYTES)),)):
+            with self.subTest(mapped=bool(segments)):
+                raw, mapped = make_email_views(segments)
+                doc = email_document()
+                artifact = self.annotator.annotate_views(mapped, doc)
+                for view in (mapped, raw):
+                    self.assertEqual(json.loads(view.query_metadata(self.annotator.ARTIFACT)), doc)
+                    self.assertIn(self.annotator.ANNOTATIONS, view.metadata)
+                    with patch.object(view, "query_metadata", side_effect=AssertionError("expected cached artifact")):
+                        self.assertIs(self.annotator.loaded_artifact(view).artifact, artifact)
+                self.assertTrue(any(addr == raw.start for addr, _ in raw.tags))
+                if segments:
+                    self.assertTrue(any(addr == segments[0].start for addr, _ in mapped.tags))
+                else:
+                    self.assertEqual(mapped.tags, [])
+                    self.assertEqual(json.loads(mapped.query_metadata(self.annotator.ANNOTATIONS)),
+                                     dict(tags=[], comments=[], types=[]))
+
+    def test_email_mapped_view_falls_back_to_raw_metadata(self):
+        for missing in ("absent", "", None):
+            with self.subTest(metadata=missing):
+                raw, mapped = make_email_views()
+                doc = email_document()
+                self.annotator.annotate_views(raw, doc)
+                self.assertNotIn(self.annotator.ANNOTATIONS, mapped.metadata)
+                self.assertNotIn(self.annotator.ARTIFACT, mapped.metadata)
+                if missing != "absent":
+                    mapped._metadata[self.annotator.ARTIFACT] = missing
+                state = self.annotator.loaded_artifact(mapped)
+                self.assertEqual(state.artifact.path, "example.eml")
+                self.assertIs(state.mapping.view, mapped)
+                self.assertEqual(state.mapping.unmapped, (Span(0, len(EMAIL_BYTES)),))
+                doc["file"]["path"] = "updated.eml"
+                self.annotator.annotate_views(raw, doc)
+                self.assertEqual(self.annotator.loaded_artifact(mapped).artifact.path, "updated.eml")
+                self.annotator.clear_annotations(raw)
+                self.assertIsNone(self.annotator.loaded_artifact(mapped))
 
     def test_symbol_mapping_falls_back_for_non_utf8_raw_names(self):
         symbol = CoreSymbol(b"\xff", 0x400010)
@@ -455,13 +519,28 @@ class PluginTests(unittest.TestCase):
                 self.assertTrue(elf.tags and raw.tags)
             show(elf)
             self.assertIn("Parser morphisms & provenance", elf.reports[0][0])
-            with patch.object(gui, "run_view", side_effect=ValueError("invalid <ELF> with A & B")) as run_view:
+            with patch.object(gui, "run_raw", side_effect=ValueError("invalid <ELF> with A & B")) as run_raw:
                 run(elf)
-                run_view.assert_called_once_with(elf, "/opt/silmaril/silmaril-parse", "/opt/silmaril/elf-staged")
+                run_raw.assert_called_once_with(raw, "", "/opt/silmaril/silmaril-parse", "/opt/silmaril/elf-staged")
                 callbacks.pop()()
             self.assertEqual(information[-1], "<pre>invalid &lt;ELF&gt; with A &amp; B</pre>")
+            self.assertFalse(any("Traceback" in message for message in information))
             clear(elf)
             self.assertEqual(elf.tags + raw.tags, [])
+
+            email_raw, mapped = make_email_views()
+            with patch.object(gui, "run_raw", return_value=email_document()) as run_raw:
+                run(mapped)
+                run_raw.assert_called_once_with(
+                    email_raw, "example.eml", "/opt/silmaril/silmaril-parse", "/opt/silmaril/elf-staged",
+                )
+            self.assertIn("running parser on Mapped view", information[-1])
+            callbacks.pop()()
+            self.assertIn("loaded silmaril.parse-tree.v1 (email)", information[-1])
+            self.assertIn("on Mapped, Raw (CST nodes: 2, tokens: 1)", information[-1])
+            self.mock.get_choice_input = lambda prompt, title, choices: choices.index("TBytes decomposition tree")
+            show(mapped)
+            self.assertIn("TBytes decomposition tree", mapped.reports[0][0])
         self.assertEqual(settings["silmaril.elfStagedPath"]["type"], "string")
         self.assertEqual(settings["silmaril.parserPath"]["type"], "string")
         del self.mock.RenderLayer
@@ -473,6 +552,50 @@ class PluginTests(unittest.TestCase):
             spec.loader.exec_module(package)
         self.assertEqual(len(commands), 4)
         self.assertIn("require Binary Ninja 5.0 or later", messages[0])
+
+    def test_load_task_reports_unexpected_worker_and_transaction_errors(self):
+        class BackgroundTaskThread:
+            def __init__(self, *_):
+                pass
+
+        callbacks, logs, dialogs = [], [], []
+        self.mock.BackgroundTaskThread = BackgroundTaskThread
+        self.mock.execute_on_main_thread = callbacks.append
+        self.mock.log_error = logs.append
+        self.mock.show_message_box = lambda title, text, **_: dialogs.append(text)
+        self.mock.MessageBoxIcon = SimpleNamespace(ErrorIcon=3)
+        from silmaril_bn.commands import _LoadTask
+
+        raw, mapped = make_email_views()
+
+        def fail_read():
+            raise RuntimeError("worker failed")
+
+        _LoadTask(mapped, fail_read).run()
+        self.assertEqual(dialogs, [])
+        callbacks.pop()()
+        self.assertEqual(dialogs, ["<pre>worker failed</pre>"])
+        self.assertIn("Traceback (most recent call last)", logs[0])
+        self.assertIn("RuntimeError: worker failed", logs[0])
+
+        @contextmanager
+        def fail_commit():
+            yield
+            # Simulate a core transaction discarding both views' pending metadata.
+            self.assertIsNotNone(self.annotator.loaded_artifact(mapped))
+            for view in (mapped, raw):
+                view.remove_metadata(self.annotator.ARTIFACT)
+            raise AttributeError("transaction failed")
+
+        with patch.object(mapped, "undoable_transaction", fail_commit):
+            _LoadTask(mapped, email_document).run()
+            self.assertEqual(len(dialogs), 1)
+            callbacks.pop()()
+        self.assertEqual(dialogs[-1], "<pre>transaction failed</pre>")
+        self.assertIn("Traceback (most recent call last)", logs[-2])
+        self.assertIn("AttributeError: transaction failed", logs[-2])
+        self.assertIsNone(self.annotator.loaded_artifact(mapped))
+        self.assertIsNone(self.annotator.loaded_artifact(raw))
 
     def test_legacy_partition_with_generic_overlays(self):
         doc = partition_document()

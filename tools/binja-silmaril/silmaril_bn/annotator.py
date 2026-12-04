@@ -27,14 +27,16 @@ _cache = OrderedDict()
 
 def _metadata(bv, key):
     try:
-        return json.loads(bv.query_metadata(key))
+        value = bv.query_metadata(key)
     except KeyError:
         return None
+    return json.loads(value) if value else None
 
 
 class ViewArtifact:
-    def __init__(self, bv, artifact):
+    def __init__(self, bv, artifact, raw_source=None):
         self.artifact = artifact
+        self.raw_source = raw_source
         self.mapping = FileMapping(bv, artifact)
         self.coverage = artifact.coverage
         self.coverage_starts = tuple(row.span.offset for row in self.coverage)
@@ -114,9 +116,19 @@ def loaded_artifact(bv):
         _cache.move_to_end(bv)
         return _cache[bv]
     data = _metadata(bv, ARTIFACT)
-    if data is not None:
-        return _remember(bv, ViewArtifact(bv, normalize(data)))
-    return None
+    source = None
+    if data is None:
+        raw = bv.file.raw
+        if raw is not None and raw != bv:
+            data = _metadata(raw, ARTIFACT)
+            source = raw
+    if data is None:
+        return None
+    return _remember(bv, ViewArtifact(bv, normalize(data), source))
+
+
+def reset_artifact_cache():
+    _cache.clear()
 
 
 def clear_annotations(bv):
@@ -124,9 +136,10 @@ def clear_annotations(bv):
     state = _metadata(bv, ANNOTATIONS)
     if state:
         owned_tags = set(state["tags"])
-        for addr, tag in bv.get_tags(auto=False):
-            if tag.id in owned_tags:
-                bv.remove_user_data_tag(addr, tag)
+        if owned_tags:
+            for addr, tag in bv.get_tags(auto=False):
+                if tag.id in owned_tags:
+                    bv.remove_user_data_tag(addr, tag)
         for addr, block in state["comments"]:
             comment = bv.get_comment_at(addr) or ""
             for owned in ("\n\n" + block, block + "\n\n", block):
@@ -141,6 +154,9 @@ def clear_annotations(bv):
         bv.remove_metadata(ANNOTATIONS)
     bv.remove_metadata(ARTIFACT)
     _cache.pop(bv, None)
+    for view, cached in tuple(_cache.items()):
+        if cached.raw_source is not None and cached.raw_source == bv:
+            _cache.pop(view)
 
 
 @dataclass(frozen=True)
@@ -152,6 +168,8 @@ class SymbolDiff:
 
 def symbol_diffs(bv, mapping):
     """Compare defined, addressable symbols by raw name and mapped address."""
+    if not mapping.artifact.symbols:
+        return
     # SymbolMapping already keys by raw name, decoding non-UTF-8 names with charmap.
     names = {name: {symbol.address for symbol in symbols} for name, symbols in bv.symbols.items()}
     seen = set()
@@ -243,7 +261,7 @@ def _apply(bv, data, state, diffs):
         if addr is not None:
             tags[addr].add(("Symbol Diff", diff.text))
 
-    tag_ids_before = {tag.id for _, tag in bv.get_tags(auto=False)}
+    tag_ids_before = {tag.id for _, tag in bv.get_tags(auto=False)} if tags else set()
     applied_comments = []
     try:
         kinds = {kind for entries in tags.values() for kind, _ in entries}
@@ -260,7 +278,7 @@ def _apply(bv, data, state, diffs):
             applied_comments.append((addr, block))
     finally:
         added = [
-            tag.id for addr, tag in bv.get_tags(auto=False)
+            tag.id for addr, tag in (bv.get_tags(auto=False) if tags else ())
             if tag.id not in tag_ids_before and tag.type.name.startswith("Silmaril ")
             and (tag.type.name.removeprefix("Silmaril "), tag.data) in tags.get(addr, ())
         ]
@@ -268,6 +286,13 @@ def _apply(bv, data, state, diffs):
             "tags": added, "comments": applied_comments, "types": created_types,
         }, ensure_ascii=False))
     bv.store_metadata(ARTIFACT, json.dumps(data, separators=(",", ":"), ensure_ascii=False))
+    _remember(bv, state)
+
+
+def annotation_views(bv, format_name):
+    if format_name != "elf" and bv.view_type == "Raw":
+        return (bv,)
+    return related_views(bv)
 
 
 def annotate_views(bv, data):
@@ -277,7 +302,7 @@ def annotate_views(bv, data):
     if raw is None:
         raise ValueError("The active BinaryView has no Raw backing")
     validate_input(raw, artifact)
-    views = related_views(bv) if artifact.format == "elf" else (raw,)
+    views = annotation_views(bv, artifact.format)
     states = [(view, ViewArtifact(view, artifact)) for view in views]
     diffs = {view: tuple(symbol_diffs(view, state.mapping)) for view, state in states if not state.mapping.raw}
     raw_diffs = next(iter(diffs.values()), ())

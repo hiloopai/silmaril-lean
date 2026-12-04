@@ -101,15 +101,12 @@ def validate_input(raw, artifact):
 
 
 @contextmanager
-def export_view(bv):
-    """Export the current Raw bytes, including unsaved changes, to a private file."""
-    raw = bv.file.raw
+def _export_raw(raw, original):
     if raw is None:
         raise ValueError("The active BinaryView has no Raw backing")
     with tempfile.TemporaryDirectory(prefix="silmaril-") as directory:
         # Preserve the .eml hint while still exporting unsaved Raw edits.
-        original = bv.file.original_filename or ""
-        suffix = ".eml" if Path(original).suffix.lower() == ".eml" else ""
+        suffix = ".eml" if Path(original or "").suffix.lower() == ".eml" else ""
         path = Path(directory) / ("input" + suffix)
         with path.open("wb") as output:
             for chunk in raw_chunks(raw):
@@ -117,9 +114,17 @@ def export_view(bv):
         yield path
 
 
-def run_view(bv, configured="", legacy=""):
-    original = bv.file.original_filename
-    with export_view(bv) as path:
+def export_view(bv):
+    """Export the current Raw bytes, including unsaved changes, to a private file."""
+    return _export_raw(bv.file.raw, bv.file.original_filename)
+
+
+def run_raw(raw, original, configured="", legacy=""):
+    with _export_raw(raw, original) as path:
         data = run_file(path, configured, legacy, origin=original)
     data["file"]["path"] = original or "Current Raw view"
     return data
+
+
+def run_view(bv, configured="", legacy=""):
+    return run_raw(bv.file.raw, bv.file.original_filename, configured, legacy)

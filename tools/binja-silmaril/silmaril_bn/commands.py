@@ -3,19 +3,30 @@
 from html import escape
 import json
 import subprocess
+import traceback
 
 import binaryninja as bn
 
-from .annotator import annotate_views, clear_annotations, loaded_artifact
+from .annotator import (
+    annotate_views, annotation_views, clear_annotations, loaded_artifact, reset_artifact_cache,
+)
 from .graphs import cst_graph, layout_graph, provenance_graph
 from .mapping import related_views
-from .runner import LEGACY_SETTING, SETTING, run_view
+from .runner import LEGACY_SETTING, SETTING, run_raw
 from .schema import load_document
 
 
-def _error(exc):
+def _error(exc, trace=None):
+    if trace:
+        bn.log_error(trace)
     bn.log_error(f"Silmaril: {exc}")
     bn.show_message_box("Silmaril", f"<pre>{escape(str(exc))}</pre>", icon=bn.MessageBoxIcon.ErrorIcon)
+
+
+def _unexpected_trace(exc):
+    if not isinstance(exc, (ValueError, OSError, subprocess.SubprocessError)):
+        return traceback.format_exc()
+    return None
 
 
 class _LoadTask(bn.BackgroundTaskThread):
@@ -27,61 +38,83 @@ class _LoadTask(bn.BackgroundTaskThread):
     def run(self):
         try:
             data = self.load()
-        except (ValueError, OSError, subprocess.SubprocessError) as exc:
-            bn.execute_on_main_thread(lambda error=exc: _error(error))
+        except Exception as exc:
+            trace = _unexpected_trace(exc)
+            bn.execute_on_main_thread(lambda error=exc: _error(error, trace))
             return
 
         def apply():
             try:
                 with self.view.undoable_transaction():
                     artifact = annotate_views(self.view, data)
-                bn.log_info(f"Silmaril: loaded {artifact.schema} for {artifact.path}")
-            except (ValueError, OSError) as exc:
-                _error(exc)
+                    views = ", ".join(view.view_type for view in annotation_views(self.view, artifact.format))
+                bn.log_info(
+                    f"Silmaril: loaded {artifact.schema} ({artifact.format}) for {artifact.path} "
+                    f"on {views} (CST nodes: {len(artifact.cst_nodes)}, tokens: {len(artifact.tokens)})"
+                )
+            except Exception as exc:
+                # Undo can restore the previous metadata after a view has been cached.
+                reset_artifact_cache()
+                _error(exc, _unexpected_trace(exc))
 
         bn.execute_on_main_thread(apply)
 
 
 def _run(bv):
-    settings = bn.Settings()
-    executable = settings.get_string(SETTING, bv)
-    legacy = settings.get_string(LEGACY_SETTING, bv)
-    _LoadTask(bv, lambda: run_view(bv, executable, legacy)).start()
+    try:
+        bn.log_info(f"Silmaril: running parser on {bv.view_type} view")
+        settings = bn.Settings()
+        executable = settings.get_string(SETTING, bv)
+        legacy = settings.get_string(LEGACY_SETTING, bv)
+        file = bv.file
+        original, raw = file.original_filename, file.raw
+        _LoadTask(bv, lambda: run_raw(raw, original, executable, legacy)).start()
+    except Exception as exc:
+        _error(exc, _unexpected_trace(exc))
 
 
 def _load(bv):
-    path = bn.get_open_filename_input("Load a Silmaril JSON sidecar", "*.json")
-    if path:
-        _LoadTask(bv, lambda: load_document(path)).start()
+    try:
+        path = bn.get_open_filename_input("Load a Silmaril JSON sidecar", "*.json")
+        if path:
+            _LoadTask(bv, lambda: load_document(path)).start()
+    except Exception as exc:
+        _error(exc, _unexpected_trace(exc))
 
 
 def _show(bv):
-    state = loaded_artifact(bv)
-    if state is None:
-        _error("Run the Silmaril parser or load a Silmaril JSON sidecar first.")
-        return
-    reports = []
-    artifact = state.artifact
-    if artifact.cst_nodes:
-        reports.append(("TBytes decomposition tree", cst_graph))
-    if artifact.segments or artifact.sections:
-        reports.append(("ELF layout and file regions", layout_graph))
-    if artifact.morphisms or artifact.theorems:
-        reports.append(("Parser morphisms & provenance", provenance_graph))
-    if not reports:
-        reports.append(("File regions and coverage", layout_graph))
-    choice = 0 if len(reports) == 1 else bn.get_choice_input(
-        "Select a report", "Silmaril", [title for title, _ in reports],
-    )
-    if choice is not None:
-        title, build = reports[choice]
-        bv.show_graph_report(f"Silmaril · {title}", build(state))
+    try:
+        state = loaded_artifact(bv)
+        if state is None:
+            raise ValueError("Run the Silmaril parser or load a Silmaril JSON sidecar first.")
+        reports = []
+        artifact = state.artifact
+        if artifact.cst_nodes:
+            reports.append(("TBytes decomposition tree", cst_graph))
+        if artifact.segments or artifact.sections:
+            reports.append(("ELF layout and file regions", layout_graph))
+        if artifact.morphisms or artifact.theorems:
+            reports.append(("Parser morphisms & provenance", provenance_graph))
+        if not reports:
+            reports.append(("File regions and coverage", layout_graph))
+        choice = 0 if len(reports) == 1 else bn.get_choice_input(
+            "Select a report", "Silmaril", [title for title, _ in reports],
+        )
+        if choice is not None:
+            title, build = reports[choice]
+            bv.show_graph_report(f"Silmaril · {title}", build(state))
+    except Exception as exc:
+        _error(exc, _unexpected_trace(exc))
 
 
 def _clear(bv):
-    with bv.undoable_transaction():
-        for view in related_views(bv):
-            clear_annotations(view)
+    try:
+        with bv.undoable_transaction():
+            for view in related_views(bv):
+                clear_annotations(view)
+    except Exception as exc:
+        reset_artifact_cache()
+        _error(exc, _unexpected_trace(exc))
 
 
 def register():
