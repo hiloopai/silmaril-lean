@@ -1,8 +1,9 @@
-// Default to one SQLite page per demand read. An explicit larger block is
-// reduced for small databases so opening them need not read the whole file.
+// Read 64 KiB per cache miss by default. Reduce larger blocks for small
+// databases so opening them need not read the whole file.
+const DEFAULT_VFS_CHUNK = 64 * 1024;
 const MAX_VFS_CHUNK = 4 * 1024 * 1024;
 function vfsChunkSize(setting, pageSize, size) {
-  const bytes = Number(setting);
+  const bytes = setting === null ? DEFAULT_VFS_CHUNK : Number(setting);
   const valid = Number.isSafeInteger(bytes) && bytes >= pageSize && bytes <= MAX_VFS_CHUNK && bytes % pageSize === 0;
   if (!valid) return pageSize;
   return size > bytes ? bytes : Math.max(pageSize, Math.floor(size / (2 * pageSize)) * pageSize);

@@ -123,8 +123,8 @@ The page first requests the 100-byte SQLite header with `Range: bytes=0-99` (nev
 
 - **206 Partial Content, identity bytes, `Content-Range: bytes 0-99/<length>` and a strong
   `ETag`.** SQLite runs in a worker using [sql.js-httpvfs](https://github.com/phiresky/sql.js-httpvfs).
-  Each miss requests one aligned SQLite page by default. This bounds the bytes fetched for
-  sparse requests such as the corpus landing page.
+  Each cache miss requests an aligned 64 KiB range by default to reduce sequential round
+  trips.
 - **Other responses.** When lazy loading is unavailable, plain sql.js opens the database
   from a single full response. The fallback caps downloads at 256 MiB unless the reader
   chooses **Read it whole anyway** or uses `?load=full`. When the page was generated next to the
@@ -146,10 +146,10 @@ workers to compare without an existing controller. The VFS caches blocks in memo
 the visit. For cross-origin databases, the server must expose `Content-Range`, `ETag`, and
 `Content-Encoding` via CORS.
 
-**Experiment knobs.** Pass a page-aligned byte count up to 4 MiB to opt in to larger
-ranges, for example `?vfs-chunk=1048576` for 1 MiB. The loader reduces the block size for
+**Experiment knobs.** Pass a page-aligned byte count up to 4 MiB to override the
+range size, for example `?vfs-chunk=1048576` for 1 MiB. The loader reduces the block size for
 databases that would otherwise fit in one block, down to one SQLite page, and trims the
-last block at EOF. `?vfs-chunk=page` and invalid choices use the one-page default.
+last block at EOF. `?vfs-chunk=page` and invalid choices use one SQLite page.
 The worker fetches only on demand. Changing this setting leaves the physical SQLite page
 size intact.
 

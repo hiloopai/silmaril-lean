@@ -18,6 +18,7 @@ const log = path.join(tmp, "requests.jsonl");
 const chunk = 1024 * 1024;
 const chunkQuery = `&vfs-chunk=${chunk}`;
 const pageSize = 4096;
+const defaultChunk = 64 * 1024;
 const port = 8766 + (process.pid % 500);
 const server = `http://127.0.0.1:${port}`;
 
@@ -84,18 +85,18 @@ try {
 
   clear();
   const ordinary = await open();
-  assert.match(ordinary.mode, /^lazy .*4096 B chunks/);
+  assert.match(ordinary.mode, /^lazy .*65536 B chunks/);
   assert.equal(ordinary.profiling, false);
   checkRangeOnly();
-  const pageRanges = ranges();
-  assert.ok(pageRanges.length > 0);
-  for (const { range } of pageRanges) {
+  const defaultRanges = ranges();
+  assert.ok(defaultRanges.length > 0);
+  for (const { range } of defaultRanges) {
     const [, first, last] = /^bytes=(\d+)-(\d+)$/.exec(range);
-    assert.equal(Number(first) % pageSize, 0);
-    assert.equal(Number(last) - Number(first) + 1, pageSize);
+    assert.equal(Number(first) % defaultChunk, 0);
+    assert.equal(Number(last) - Number(first) + 1, defaultChunk);
   }
   assert.ok(ordinary.stats.totalFetchedBytes < chunk);
-  console.log("ok default reads aligned SQLite pages without HEAD or profiling");
+  console.log("ok default reads aligned 64 KiB chunks without HEAD or profiling");
 
   clear();
   const optedIn = await open(chunkQuery);
@@ -184,9 +185,9 @@ try {
     await brokenOrigin.close();
   }
 
-  const custom = await open("&vfs-profile=1&vfs-chunk=65536");
-  assert.equal((await trace()).chunkSize, 65536);
-  assert.match(custom.mode, /65536 B chunks/);
+  const custom = await open("&vfs-profile=1&vfs-chunk=131072");
+  assert.equal((await trace()).chunkSize, 131072);
+  assert.match(custom.mode, /131072 B chunks/);
   await open("&vfs-profile=1&vfs-chunk=page");
   assert.equal((await trace()).chunkSize, pageSize);
   await open("&vfs-profile=1&vfs-chunk=12345");
@@ -198,7 +199,7 @@ try {
   const full = await open("&load=full");
   assert.match(full.mode, /^whole file/);
   assert.equal(full.stats.totalFetchedBytes, size);
-  console.log("ok chunk overrides, invalid-value default, one-page Range and explicit whole mode");
+  console.log("ok chunk overrides, invalid-value fallback, one-page Range and explicit whole mode");
 } finally {
   await browser.close();
   srv.kill();
