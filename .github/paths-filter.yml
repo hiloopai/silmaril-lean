@@ -2,7 +2,8 @@
 lean:
   - 'Silmaril/**'
   - '*.lean'
-  - 'benchmarks/**'
+  - 'benchmarks/**/*.lean'
+  - 'benchmarks/**/*.py'
   - 'tools/**'
   - 'tests/tools/lean-hdd/**'
   - 'tests/calculi/blc_turing/**'
