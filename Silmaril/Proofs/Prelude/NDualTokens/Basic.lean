@@ -439,6 +439,8 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
         exact absurd hb hcond
       | false =>
         rw [ih ys' (offset' - w)]
+        simp only [← Nat.sub_sub]
+        rfl
 
 /-! ## getAtByte? spec -/
 
