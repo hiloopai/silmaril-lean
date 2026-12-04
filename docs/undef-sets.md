@@ -126,6 +126,40 @@ Keep these apart when modelling a language:
    guarantees about the observable prefix before the undefined step is a choice of that semantics;
    nothing here fixes it, and nothing here models execution UB.
 
+## `Poison`, `Uninit` and the `UB` result tag
+
+Modules: `Silmaril.Prelude.Marker.{Defs,Thms,Examples}` and
+`Silmaril.Prelude.UB.{Defs,Thms,Examples}`. Namespace `Silmaril`.
+
+| Type | Ordinary branch | Marker | Attached semantics |
+|---|---|---|---|
+| `Poison α` | `.defined a` | `.poison` | none: no definedness, order or propagation |
+| `Uninit α` | `.defined a` | `.uninit` | none: no definedness, order or readability |
+| `UB α` | `.ok a` | `.ub` | `IsUB x ↔ x = .ub` (decidable); the chosen marker is `.ub` |
+
+`Poison` and `Uninit` are nominal types with the shape of `Undef`. They are linked to it only by
+the named, interpretation-only `equivUndef`, and to `Option` by `equivOption`. A model that has
+both keeps them apart (for example `Poison (Uninit α)`).
+
+`UB α` tags an *execution result* (item 5 above), not a value. Recognition and choice are
+separate classes, as `HasDefinedness`/`HasUndef` are:
+
+* `RecognizesUB α` with `IsUB : α → Prop`. `NoUB a := ¬ IsUB a` is decidable when `IsUB a` is.
+* `HasUB α` chooses `HasUB.ub : α` with `HasUB.ub_isUB`. Uniqueness is the separate `UniqueUB α`.
+
+`UB.flatten : UB (UB α) → UB α` is the join. `UB.fold : UB α → α` (given `HasUB α`) sends `.ok a`
+to `a` and an outer `.ub` to `HasUB.ub`. It is an algebra for the join (`UB.fold_ok`,
+`UB.fold_flatten`) and equals `flatten` on `UB (UB β)`.
+
+| Assertion | Source | Result | Recognised as UB when |
+|---|---|---|---|
+| `UB.assert P a` (`[Decidable (P a)]`) | `P : α → Prop` on `a : α` | `UB α` | the check fails: `IsUB (UB.assert P a) ↔ ¬ P a` |
+| `UB.assert' P a` (classical) | same | `UB α` | the check fails: `UB.assert'_eq_ub_iff` |
+| `assertOn P a` (`[HasUB α]`) `= UB.fold (UB.assert P a)` | same | `α` | the check fails **or** `a` was UB already: `NoUB (assertOn P a) ↔ P a ∧ NoUB a` |
+
+Nothing here adds an order, definedness, divergence or unreachability notion. Sets of outcomes,
+Hoare/WP rules and a bind API are left to other work.
+
 LLVM's `undef`, `poison` and `freeze` inspired the names, but their exact semantics (per-use
 choice of `undef`, poison propagation through instructions, immediate UB) are not encoded by these
 types.
