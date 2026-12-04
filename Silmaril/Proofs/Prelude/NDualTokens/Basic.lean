@@ -43,12 +43,14 @@ theorem wfChildren_lengths {cs : List (NDualTree τ)} {ct cb : List Nat}
     rcases ct with _ | _ <;> rcases cb with _ | _ <;>
       simp_all [NDualTree.wfChildren]
   | cons c cs' ih =>
-    rcases ct with _ | ⟨t, ct'⟩ <;> rcases cb with _ | ⟨b, cb'⟩ <;>
-      simp_all [NDualTree.wfChildren]
-    rw [wfChildren_cons_iff] at hwfc
-    obtain ⟨_, _, _, hrest⟩ := hwfc
-    obtain ⟨hl1, hl2⟩ := ih hrest
-    exact ⟨by simp [hl1], by simp [hl2]⟩
+    rcases ct with _ | ⟨t, ct'⟩
+    · simp [NDualTree.wfChildren] at hwfc
+    · rcases cb with _ | ⟨b, cb'⟩
+      · simp [NDualTree.wfChildren] at hwfc
+      · rw [wfChildren_cons_iff] at hwfc
+        obtain ⟨_, _, _, hrest⟩ := hwfc
+        obtain ⟨hl1, hl2⟩ := ih hrest
+        exact ⟨by simp [hl1], by simp [hl2]⟩
 
 /-- For wfChildren, element `i` is well-formed and its caches are correct. -/
 theorem wfChildren_get {cs : List (NDualTree τ)} {ct cb : List Nat}
@@ -309,10 +311,8 @@ mutual
     | leaf v w =>
       simp only [NDualTree.getByToken?, NDualTree.toList]
       cases k with
-      | zero => simp [List.getElem?_cons_zero]
-      | succ k' =>
-        simp only [Nat.succ_ne_zero, not_false_eq_true, ite_false]
-        exact (List.getElem?_eq_none _ _ (by simp only [List.length_cons, List.length_nil]; omega)).symm
+      | zero => rfl
+      | succ k' => simp [Nat.succ_ne_zero, List.getElem?_cons_succ, List.getElem?_nil]
     | branch cs ct cb tt tb =>
       rw [wf_branch_iff] at hwf
       obtain ⟨_, _, _, _, hwfc⟩ := hwf
@@ -328,7 +328,8 @@ mutual
       | some p =>
         rcases p with ⟨i, lk⟩
         have hlt : i < cs.length := (wfChildren_lengths hwfc).1 ▸ findChild_lt_len h
-        rw [getAtToken?_spec cs i lk, List.getElem?_eq_getElem hlt]
+        rw [getAtToken?_spec cs i lk]
+        simp only [List.getElem?_eq_getElem hlt]
         exact getByToken?_spec_children cs ct cb hwfc i hlt lk
   termination_by sizeOf t
 
@@ -382,7 +383,7 @@ theorem listGetByByte?_none {items : List (τ × Nat)} {offset : Nat}
     intro offset' hge
     simp only [listGetByByte?.go, List.map_cons, List.sum_cons] at *
     split
-    · omega
+    · next h => simp only [Bool.and_eq_true, decide_eq_true_eq] at h; omega
     · exact ih (offset' - w) (by omega)
 
 theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
@@ -401,9 +402,8 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
     by_cases hw : 0 < w
     · by_cases hb : offset' < w
       · exact ⟨_, by simp [hw, hb]⟩
-      · push_neg at hb; exact ih (offset' - w) (by omega)
-    · push_neg at hw
-      simp only [Nat.not_lt, Nat.le_zero] at hw
+      · exact ih (offset' - w) (by omega)
+    · simp only [Nat.not_lt, Nat.le_zero] at hw
       simp [hw] at *
       exact ih offset' (by omega)
 
@@ -413,7 +413,7 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
     | some v => some v
     | none => listGetByByte? ys (offset - (xs.map Prod.snd).sum) := by
   unfold listGetByByte?
-  suffices ∀ xs' ys' offset',
+  suffices ∀ (xs' ys' : List (τ × Nat)) (offset' : Nat),
       listGetByByte?.go (xs' ++ ys') offset' =
       match listGetByByte?.go xs' offset' with
       | some v => some v
@@ -430,8 +430,8 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
     · simp
     · rw [ih ys' (offset' - w)]
       cases hr : listGetByByte?.go rest (offset' - w) with
-      | none => simp; congr 1; omega
-      | some v => simp [hr]
+      | none => simp
+      | some r => simp [hr]
 
 /-! ## getAtByte? spec -/
 
@@ -484,10 +484,9 @@ private theorem toListChildren_byte_eq_core (cs : List (NDualTree τ)) :
         simp only [List.getElem?_cons_zero]
         obtain ⟨p, hp⟩ := listGetByByte?_some_lt (hbc_sum ▸ hb)
         simp [hp]
-      · push_neg at hb
-        rw [findChild_cons_ge cb' (Nat.not_lt.mpr hb)]
+      · rw [findChild_cons_ge cb' hb]
         have hcnone : listGetByByte? (toList c) b = none :=
-          listGetByByte?_none (hbc_sum ▸ hb)
+          listGetByByte?_none (by rw [hbc_sum]; omega)
         simp only [hcnone, hbc_sum]
         rw [ih_list cb' (b - bc) hlen' hbytes']
         cases h : findChild cb' (b - bc) with
@@ -509,11 +508,7 @@ mutual
       by_cases hb : b < w
       · have hw : 0 < w := by omega
         simp [hb, hw]
-      · push_neg at hb
-        have hnlt : ¬ b < w := Nat.not_lt.mpr hb
-        simp only [hnlt, ite_false]
-        have hcond : ¬ (0 < w ∧ b < w) := fun ⟨_, h⟩ => hnlt h
-        simp [hcond, listGetByByte?.go]
+      · simp [hb, listGetByByte?.go]
     | branch cs ct cb tt tb =>
       rw [wf_branch_iff] at hwf
       obtain ⟨_, _, _, _, hwfc⟩ := hwf

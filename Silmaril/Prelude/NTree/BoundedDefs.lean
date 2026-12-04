@@ -229,7 +229,7 @@ namespace NTokensBounded
 
 /-- Promote a size-indexed tree to a bounded tree with the same bound. -/
 def ofExact (x : NTokensOf τ n) : NTokensBounded τ n :=
-  ⟨x.val, x.wf_ok, x.count_ok.le⟩
+  ⟨x.val, x.wf_ok, Nat.le_of_eq x.count_ok⟩
 
 /-- Weaken the bound: if `m ≤ n`, then `NTokensBounded τ m → NTokensBounded τ n`. -/
 def weaken {m n : Nat} (h : m ≤ n) (x : NTokensBounded τ m) : NTokensBounded τ n :=
@@ -241,8 +241,7 @@ def toExact (x : NTokensBounded τ n) : NTokensOf τ x.count :=
 
 /-- Forget/construction: `ofExact` followed by `toExact` preserves the tree. -/
 theorem toExact_ofExact (x : NTokensOf τ n) :
-    (ofExact x).toExact = NTokensOf.mk' x.val x.wf_ok := by
-  simp [toExact, NTokensOf.mk', ofExact, count, x.count_ok]
+    (ofExact x).toExact = NTokensOf.mk' x.val x.wf_ok := rfl
 
 end NTokensBounded
 
