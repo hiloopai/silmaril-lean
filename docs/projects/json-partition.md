@@ -32,6 +32,11 @@ python3 -I tests/tools/json-partition/test_json_partition.py
 lake build --wfail +Silmaril.Formats.JsonWire.Manifest.Examples +Silmaril.Machine.HDD.JsonManifest.Examples
 ```
 
+The workflow [`json-partition.yml`](../../.github/workflows/json-partition.yml) runs
+`lean --check` and the generator tests on a sparse clean checkout. It runs for pull requests and main pushes
+that touch the tool, its tests, this page or either Lean example. The main CI builds the Lean
+examples.
+
 ## Manifest, version 0
 
 The manifest is one JSON object. With `generate --jsonl`, the same rows are written as JSON
