@@ -16,32 +16,39 @@ for three processes, with the fixed `control` row shown for scale.
 
 * `decode/*` forces equality of the complete materialized byte list against the independent
   Python byte list. Length-only checks are fixture checks and are not timed.
-* `decode/packed_leaf` is the direct fixed-width packed leaf materialization path.
+* `decode/packed_leaf_full` is a full-width direct fixed-width packed leaf path. The
+  `decode/packed_leaf_quarter` row is a separate quarter-length fixture and is not used in the
+  comparison table.
 * `lookup/*` reads low, middle, and final bytes. It does not flatten a segment first.
 * `slice/*` reads an eight-byte window from a single-leaf or fixed-tree `KBytes` value, and times
   stable `packedSlice?` plus generic `sliceBytes?` reference paths. These are reference/flatten
   paths, not the pending packed validator implementation.
-* `same_bytes/*` exercises the window-based `KBytes.sameBytes` checker. The last-byte check is
-  negative. For sizes at least 32, the crossing case flips byte `n/2 - 1`, so a 16-byte checker
-  window starting at zero crosses the changed byte's window boundary. The 16-byte case is named
-  `negative_boundary_byte` because it cannot contain a distinct crossing window.
+* `same_bytes/*` exercises the window-based `KBytes.sameBytes` checker at width 15. The positive
+  control uses the same width. The negative operand is a fixed-tree byte rope with a deliberately
+  ragged first leaf of length one and flips byte one. The first checker window starts at zero, so
+  it crosses that shared leaf boundary for every accepted size. The last-byte mismatch is a
+  separate negative path.
 * `tagged_bridge/positive` checks `TBytes.placedCheck` for the packed segment.
 * `arith/*` and `range/*` are positive and negative equality/range checks, independent of byte
   decoding.
+* `--mock-failure error` and `--mock-failure timeout` exercise recorded failure rows and the
+  nonzero exit path without invoking Lean.
 
 Median kernel milliseconds per check
 
-| bytes | control | KBytes bytes | fixed-tree bytes | packed bytes | generic bytes | packed-leaf bytes | packedSlice? | generic slice ref | packed-leaf lookup | sameBytes crossing-negative |
+| bytes | control | KBytes bytes | fixed-tree bytes | packed bytes | generic bytes | full packed-leaf bytes | packedSlice? | generic slice ref | full packed-leaf lookup | sameBytes crossing-negative |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 16 | 0.091 | 1.802 | 2.605 | 3.160 | 3.017 | 1.015 | 2.665 | 2.792 | 0.304 | 0.822 |
-| 64 | 0.085 | 6.433 | 7.310 | 9.309 | 8.084 | 2.561 | 4.252 | 4.001 | 0.304 | 0.816 |
-| 128 | 0.079 | 9.734 | 13.088 | 13.404 | 13.384 | 3.539 | 5.113 | 4.289 | 0.282 | 1.113 |
-| 512 | 0.078 | 40.119 | 50.978 | 50.782 | 57.277 | 16.685 | 12.499 | 11.992 | 0.268 | 2.807 |
-| 1024 | 0.070 | 83.086 | 109.443 | 107.552 | 120.922 | 27.806 | 21.013 | 23.322 | 0.262 | 4.181 |
+| 16 | 0.082 | 1.900 | 2.599 | 3.112 | 3.308 | 1.930 | 3.164 | 4.003 | 0.246 | 0.979 |
+| 64 | 0.093 | 6.317 | 8.631 | 8.803 | 8.742 | 7.348 | 5.511 | 5.732 | 0.283 | 0.763 |
+| 128 | 0.098 | 10.549 | 13.561 | 14.195 | 15.971 | 10.952 | 6.592 | 7.347 | 0.269 | 0.710 |
+| 512 | 0.092 | 45.950 | 52.595 | 53.814 | 56.246 | 47.272 | 20.985 | 22.066 | 0.289 | 0.702 |
+| 1024 | 0.092 | 105.382 | 135.041 | 131.065 | 128.764 | 109.658 | 43.844 | 44.467 | 0.297 | 0.751 |
 
 The 1 KiB run completed within the 180-second per-process cap. These are kernel declaration
-checks, not native execution timings. The fixed tree has four equal leaves. `sameBytes` uses a
-16-byte window, so its cost grows with the number of windows. The generic segment's lookup is
+checks, not native execution timings. The fixed tree has four equal leaves. The slice rows all
+use offset `n/2 - 1` and width eight, which crosses a fixed leaf boundary. `sameBytes` uses a
+15-byte window, and the ragged negative operand guarantees that the first checker window crosses
+its one-byte leaf boundary. The generic segment's lookup is
 dependent and traverses the shape without flattening, while its byte-fold row intentionally
 measures the separate decode path. Python source generation is deterministic and takes less than
 one second per size. A nonzero Lean exit, missing labeled sample, or timeout exits the generator
