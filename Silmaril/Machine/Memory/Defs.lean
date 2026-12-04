@@ -58,7 +58,7 @@ structure Memory extends Memory.Nondet where
   m.toNondet.coherent s v
 
 /-- The memory whose byte at each address is given by a partial reader. -/
-noncomputable def Memory.ofReader (read : Nat → Option UInt8) : Memory where
+def Memory.ofReader (read : Nat → Option UInt8) : Memory where
   toNondet := Nondet.mk
     ⟨fun s v => PackedSlice.Agrees (fun address =>
       match read address with
@@ -138,6 +138,10 @@ def Memory.footprint (m : Memory) : Set Nat := Silmaril.PossibleString.support m
 
 theorem Memory.deterministic_point (m : Memory) :
     Silmaril.PossibleString.Deterministic m.point := m.deterministic
+
+theorem Memory.point_of_some (m : Memory) (address : Nat) (byte : UInt8)
+    (h : m.readByte? address = some byte) : byte ∈ m.point address :=
+  (m.readByte?_iff address byte).mp h
 
 /-- The point field is the semantic reader view. -/
 abbrev Memory.toPossible (m : Memory) : Silmaril.PossibleString.Point UInt8 := m.point

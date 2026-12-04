@@ -49,4 +49,19 @@ noncomputable def overwriteScope (s : Footprint) [DecidablePred (· ∈ s)] (q p
 noncomputable def patchDefined (q p : Memory) : Memory :=
   Memory.ofReader (fun i => (q.readByte? i).or (p.readByte? i))
 
+@[simp] theorem restrictScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]
+    (m : Memory) (i : Nat) :
+    (restrictScope s m).readByte? i = if i ∈ s then m.readByte? i else none := rfl
+
+@[simp] theorem eraseScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]
+    (m : Memory) (i : Nat) :
+    (eraseScope s m).readByte? i = if i ∈ s then none else m.readByte? i := rfl
+
+@[simp] theorem overwriteScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]
+    (q p : Memory) (i : Nat) :
+    (overwriteScope s q p).readByte? i = if i ∈ s then q.readByte? i else p.readByte? i := rfl
+
+@[simp] theorem patchDefined_readByte? (q p : Memory) (i : Nat) :
+    (patchDefined q p).readByte? i = (q.readByte? i).or (p.readByte? i) := rfl
+
 end Silmaril.Machine.Memory
