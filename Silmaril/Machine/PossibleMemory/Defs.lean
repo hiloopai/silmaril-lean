@@ -52,8 +52,9 @@ noncomputable def readFill {α : Type u} (zero : α) (m : PointMemory α)
 def slice {α : Type u} (m : PointMemory α) (address length : Nat) : PointMemory α :=
   fun offset => if offset < length then cell m (address + offset) else ∅
 
+/-- The `length` addresses from `destination`: the canonical half-open `Range`. -/
 def rangeFootprint (destination length : Nat) : Set Nat :=
-  {address | destination ≤ address ∧ address < destination + length}
+  Range destination (destination + length)
 
 def readRange (address length : Nat) : Set Nat := rangeFootprint address length
 
@@ -82,8 +83,8 @@ noncomputable def clearOverwrite {α : Type u} (m : PointMemory α) (destination
 noncomputable def copy {α : Type u} (m : PointMemory α) (source destination length : Nat) : PointMemory α :=
   clearOverwrite m destination (slice m source length) length
 
-noncomputable def erase {α : Type u} (m : PointMemory α) (region : Set Nat) : PointMemory α := by
-  classical
-  exact fun address => if address ∈ region then ∅ else cell m address
+/-- Empty the cells inside a region: the canonical `restrict` to its complement. -/
+noncomputable def erase {α : Type u} (m : PointMemory α) (region : Set Nat) : PointMemory α :=
+  restrict regionᶜ m
 
 end Silmaril.Machine.PossibleMemory

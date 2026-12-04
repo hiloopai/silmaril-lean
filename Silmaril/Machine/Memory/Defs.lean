@@ -55,12 +55,7 @@ theorem Memory.point_of_some (m : Memory) (address : Nat) (byte : UInt8)
 
 theorem Memory.deterministic_point (m : Memory) :
     Silmaril.PossibleString.Deterministic m.point := by
-  intro address x hx y hy
-  cases h : m address with
-  | none => simp [Memory.point, h] at hx
-  | some byte =>
-    have hx' : x = byte := by simpa [Memory.point, h] using hx
-    have hy' : y = byte := by simpa [Memory.point, h] using hy
-    exact hx'.trans hy'.symm
+  intro address
+  cases h : m address <;> simp [Memory.point, h]
 
 end Silmaril.Machine
