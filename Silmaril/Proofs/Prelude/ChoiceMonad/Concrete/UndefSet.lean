@@ -45,6 +45,22 @@ theorem bind_defined_mem_defined (s : Set α) (f : α → UndefSet β)
       ∃ a ∈ s, b ∈ UndefSet.values (f a) := by
     simp [Silmaril.UndefSet.bind, hf]
 
+theorem mem_values_bind {x : UndefSet α} (f : α → UndefSet β)
+    (h : UndefSet.bind x f ≠ .undef) (b : β) :
+    b ∈ UndefSet.values (UndefSet.bind x f) ↔
+      ∃ a ∈ UndefSet.values x, b ∈ UndefSet.values (f a) := by
+  cases x with
+  | undef => exact (h rfl).elim
+  | defined s =>
+    apply bind_defined_mem_defined
+    intro hf
+    exact h ((bind_defined_eq_undef_iff s f).2 hf)
+
+theorem eq_of_undef_iff_of_values_eq {x y : UndefSet α}
+    (ht : (x = .undef ↔ y = .undef))
+    (hv : UndefSet.values x = UndefSet.values y) : x = y := by
+  cases x <;> cases y <;> simp_all [Silmaril.UndefSet.values]
+
 @[simp] theorem pure_bind (a : α) (f : α → UndefSet β) :
     UndefSet.bind (.defined {a}) f = f a := by
   cases h : f a with
