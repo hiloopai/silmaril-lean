@@ -16,7 +16,8 @@ theorem determinize_apply_of_eq_singleton {p : Point UInt8} {address : Nat} {byt
   have hex : ∃ b, p address = {b} := ⟨byte, h⟩
   have he : hex.choose = byte := Set.singleton_eq_singleton_iff.mp
     (hex.choose_spec.symm.trans h)
-  change (if h : ∃ b, p address = {b} then some h.choose else none) = some byte
+  change (Silmaril.PossibleString.Point.determinizeReader p address) = some byte
+  simp only [Silmaril.PossibleString.Point.determinizeReader]
   simp [hex, he]
 
 theorem determinize_apply_eq_some_iff {p : Point UInt8} {address : Nat} {byte : UInt8} :
@@ -25,11 +26,13 @@ theorem determinize_apply_eq_some_iff {p : Point UInt8} {address : Nat} {byte : 
   refine ⟨fun h => ?_, determinize_apply_of_eq_singleton⟩
   by_cases hex : ∃ b, p address = {b}
   · have hb := hex.choose_spec
-    change (if h : ∃ b, p address = {b} then some h.choose else none) = some byte at h
+    change Silmaril.PossibleString.Point.determinizeReader p address = some byte at h
+    simp only [Silmaril.PossibleString.Point.determinizeReader] at h
     simp [hex] at h
     rw [h] at hb
     exact hb
-  · simp [Memory.determinize, hex] at h
+  · change (if h : ∃ b, p address = {b} then some h.choose else none) = some byte at h
+    simp [hex] at h
 
 theorem determinize_apply_eq_none_iff {p : Point UInt8} {address : Nat} :
     (Memory.determinize p).readByte? address = none ↔ ¬ ∃ byte, p address = {byte} := by
@@ -38,7 +41,14 @@ theorem determinize_apply_eq_none_iff {p : Point UInt8} {address : Nat} :
   · obtain ⟨b, hb⟩ := hex
     simp only [determinize_apply_of_eq_singleton hb, reduceCtorEq, false_iff, not_not]
     exact ⟨b, hb⟩
-  · simp [Memory.determinize, hex]
+  · constructor
+    · intro h
+      change (if h : ∃ b, p address = {b} then some h.choose else none) = none at h
+      simp [hex] at h
+      exact hex
+    · intro _
+      change (if h : ∃ b, p address = {b} then some h.choose else none) = none
+      simp [hex]
 
 theorem determinize_apply_of_not_subsingleton {p : Point UInt8} {address : Nat}
     (h : ¬ (p address).Subsingleton) : (Memory.determinize p).readByte? address = none := by

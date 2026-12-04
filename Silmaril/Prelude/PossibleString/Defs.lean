@@ -29,6 +29,9 @@ def support (p : Point α) : Set Nat := {i | (p i).Nonempty}
 /-- Every observed coordinate has at most one value. -/
 def Deterministic (p : Point α) : Prop := ∀ i, (p i).Subsingleton
 
+noncomputable def Point.determinizeReader (p : Point UInt8) : Nat → Option UInt8 :=
+  fun address => if h : ∃ byte, p address = {byte} then some h.choose else none
+
 /-- The support of a point is finite. -/
 def FiniteSupport (p : Point α) : Prop := (support p).Finite
 

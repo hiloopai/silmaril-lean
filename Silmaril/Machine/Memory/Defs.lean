@@ -81,9 +81,7 @@ def Memory.ofReader (read : Nat → Option UInt8) : Memory where
     | some value => simp [h]
 
 noncomputable def Memory.determinize (p : Silmaril.PossibleString.Point UInt8) : Memory := by
-  classical
-  exact Memory.ofReader (fun address =>
-    if h : ∃ byte, p address = {byte} then some h.choose else none)
+  exact Memory.ofReader (Silmaril.PossibleString.Point.determinizeReader p)
 
 noncomputable def Memory.ofPoint (p : Silmaril.PossibleString.Point UInt8)
     (_hp : Silmaril.PossibleString.Deterministic p) : Memory :=

@@ -2,6 +2,8 @@ module
 
 import Silmaril.Machine.Memory.Footprint
 import Silmaril.Prelude.PossibleString.Footprint.Interval
+public meta import Silmaril.Machine.Memory.Footprint.Defs
+public meta import Silmaril.Prelude.PossibleString.Footprint.Interval
 
 namespace Silmaril.Machine.Memory.Footprint.Tests
 
@@ -15,6 +17,11 @@ def source : Memory := Memory.ofReader (fun i => if i = 0 then some 20 else none
 
 /-- The write scope `[0, 2)`; its membership is decided from the endpoints. -/
 abbrev scope : Footprint := ofInterval ⟨0, 2⟩
+
+#eval (Memory.restrictScope (single 0) target).readByte? 0
+#eval (Memory.eraseScope (single 0) target).readByte? 0
+#eval (Memory.overwriteScope scope source target).readByte? 1
+#eval (Memory.patchDefined source target).readByte? 1
 
 -- Overwrite copies the hole at 1; patch keeps the target byte there.
 example : (Memory.overwriteScope scope source target).readByte? 1 = none := by decide
