@@ -23,11 +23,11 @@ PLUGIN = ROOT / "tools/binja-silmaril"
 sys.path.insert(0, str(PLUGIN))
 
 from silmaril_bn.mapping import FileMapping
-from silmaril_bn.runner import export_view, find_elf_staged, run_layout
-from silmaril_bn.schema import LAYOUT, PAGES, PARTITION, Span, normalize
+from silmaril_bn.runner import export_view, find_elf_staged, run_layout, run_parser, run_view
+from silmaril_bn.schema import LAYOUT, PAGES, PARTITION, PARSE_TREE, Span, normalize
 
 from bn6_mock import (
-    BasicBlock, BinaryView, BranchType, CoreSymbol, DisassemblyTextLine, FlowGraph,
+    BasicBlock, BinaryView, BranchType, CoreSymbol, DisassemblyTextLine, FileMetadata, FlowGraph,
     FlowGraphNode, InstructionTextToken, InstructionTextTokenType as TOKENS, LinearDisassemblyLine,
     LinearDisassemblyLineType, RenderLayer, Segment, Symbol, Tag, TagReference, TagType,
     make_views as make_bn_views,
@@ -405,7 +405,7 @@ class PluginTests(unittest.TestCase):
             def get_string(self, key, resource=None):
                 assert isinstance(resource, BinaryView)
                 assert key in settings
-                return "/opt/silmaril/elf-staged"
+                return "/opt/silmaril/silmaril-parse" if key == "silmaril.parserPath" else "/opt/silmaril/elf-staged"
 
         self.mock.BackgroundTaskThread, self.mock.PluginCommand, self.mock.Settings = BackgroundTaskThread, PluginCommand, Settings
         callbacks = []
@@ -440,7 +440,7 @@ class PluginTests(unittest.TestCase):
             spec.loader.exec_module(package)
             self.assertEqual(RenderLayer.registered, ["Silmaril"])
             self.assertEqual([name for name, _ in commands], [
-                r"Silmaril\Run elf-staged on Current File", r"Silmaril\Load Silmaril JSON Sidecar...",
+                r"Silmaril\Run Silmaril Parser on Current File", r"Silmaril\Load Silmaril JSON Sidecar...",
                 r"Silmaril\Show Structure / Proof FlowGraph", r"Silmaril\Clear Silmaril Annotations",
             ])
             run, load, show, clear = [action for _, action in commands]
@@ -454,15 +454,16 @@ class PluginTests(unittest.TestCase):
                 callbacks.pop()()
                 self.assertTrue(elf.tags and raw.tags)
             show(elf)
-            self.assertIn("Lean theorem provenance", elf.reports[0][0])
+            self.assertIn("Parser morphisms & provenance", elf.reports[0][0])
             with patch.object(gui, "run_view", side_effect=ValueError("invalid <ELF> with A & B")) as run_view:
                 run(elf)
-                run_view.assert_called_once_with(elf, "/opt/silmaril/elf-staged")
+                run_view.assert_called_once_with(elf, "/opt/silmaril/silmaril-parse", "/opt/silmaril/elf-staged")
                 callbacks.pop()()
             self.assertEqual(information[-1], "<pre>invalid &lt;ELF&gt; with A &amp; B</pre>")
             clear(elf)
             self.assertEqual(elf.tags + raw.tags, [])
         self.assertEqual(settings["silmaril.elfStagedPath"]["type"], "string")
+        self.assertEqual(settings["silmaril.parserPath"]["type"], "string")
         del self.mock.RenderLayer
         messages = []
         self.mock.log_info = messages.append
@@ -472,6 +473,95 @@ class PluginTests(unittest.TestCase):
             spec.loader.exec_module(package)
         self.assertEqual(len(commands), 4)
         self.assertIn("require Binary Ninja 5.0 or later", messages[0])
+
+    def test_legacy_partition_with_generic_overlays(self):
+        doc = partition_document()
+        doc["format"] = "email"
+        for row in doc["views"]:
+            for key in ("vaddr", "mem_length", "nobits", "meta"):
+                row.pop(key)
+        artifact = normalize(doc)
+        self.assertEqual(artifact.format, "email")
+        self.assertEqual(len(artifact.overlays), 3)
+        self.assertEqual(artifact.segments + artifact.sections + artifact.symbols, ())
+
+    def test_native_parse_tree_in_both_views(self):
+        executable = ROOT / ".lake/build/bin/silmaril-parse"
+        if not executable.is_file():
+            self.skipTest("build silmaril-parse to run the native integration test")
+        for fixture, fmt in ((ROOT / "examples/dyn/pinned/hello-gcc", "elf"),
+                             (PLUGIN / "fixtures/sample.eml", "email")):
+            with self.subTest(format=fmt):
+                blob = fixture.read_bytes()
+                doc = run_parser(fixture, executable)
+                artifact = normalize(doc)
+                self.assertEqual(artifact.schema, PARSE_TREE)
+                self.assertEqual(artifact.format, fmt)
+                self.assertEqual(artifact.sha256, sha256(blob).hexdigest())
+                self.assertTrue(artifact.byte_exact)
+                self.assertTrue(artifact.morphisms)
+                self.assertEqual(sum(t.span.length for t in artifact.tokens), len(blob))
+                if fmt == "elf":
+                    loads = [Segment(s.span.offset, s.span.length, s.vaddr, s.vaddr + s.memsz)
+                             for s in artifact.segments if s.kind == 1]
+                    raw, active = make_views(blob, loads)
+                    self.assertTrue(artifact.sections and artifact.symbols)
+                else:
+                    raw = active = BinaryView("Raw", blob, start=0x1000)
+                    raw.file = FileMetadata({"Raw": raw}, str(fixture))
+                    self.assertEqual(run_view(raw, str(executable)), doc)
+                    self.assertEqual(artifact.sections + artifact.segments, ())
+                    transfer, = [edge for edge in artifact.morphisms if edge.target == "TransferDecoded"]
+                    self.assertEqual(transfer.retention, {"retains_raw_link": False, "retains_parsed": True})
+                    self.assertTrue({"header_block", "header_body_separator", "mime_part", "boundary",
+                                     "preamble", "epilogue"} <= {n.kind for n in artifact.cst_nodes})
+                self.annotator.annotate_views(active, doc)
+                state = self.annotator.loaded_artifact(raw)
+                tag_types = {tag.type.name for _, tag in raw.tags}
+                self.assertTrue({"Silmaril Token", "Silmaril CST", "Silmaril Morphism"} <= tag_types)
+                if fmt == "email":
+                    self.assertEqual(raw.file.view_requests, [])
+                    self.assertFalse(any(".text" in tag.data for _, tag in raw.tags))
+                else:
+                    self.assertTrue(active.tags)
+                for graph in (self.graphs.cst_graph, self.graphs.layout_graph, self.graphs.provenance_graph):
+                    self.assertTrue(graph(state).nodes)
+                raw_line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "data")], raw.start)
+                line = LinearDisassemblyLine(LinearDisassemblyLineType.DataVariableLineType, None, None, raw_line, raw)
+                rendered, = self.layer.apply_to_linear_view_object(None, None, None, [line])
+                self.assertIn("Silmaril", rendered.contents.tokens[-1].text)
+                if fmt == "email":
+                    from silmaril_bn.annotate_bndb import main
+                    self.annotator._cache.clear()
+                    raw.file.database_contents = b"mock raw database"
+                    self.mock.load = lambda path: raw
+                    with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()):
+                        database = Path(temp) / "sample.eml.bndb"
+                        self.assertEqual(main([str(fixture), "--parser", str(executable),
+                                               "--out", str(database)]), 0)
+                        self.assertEqual(database.read_bytes(), b"mock raw database")
+                doc["tokens"][0]["length"] += 1
+                with self.assertRaisesRegex(ValueError, "partition"):
+                    normalize(doc)
+
+    def test_native_nested_multipart(self):
+        executable = ROOT / ".lake/build/bin/silmaril-parse"
+        if not executable.is_file():
+            self.skipTest("build silmaril-parse to run the native integration test")
+        source = (PLUGIN / "fixtures/sample.eml").read_bytes()
+        original = b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
+        replacement = (b"Content-Type: multipart/alternative; boundary=inner\r\n\r\n"
+                       b"--inner\r\n" + original + b"First version\r\n--inner\r\n" + original)
+        nested = source.replace(original, replacement, 1).replace(
+            b"\r\nHere are the notes we discussed.\r\n",
+            b"\r\nHere are the notes we discussed.\r\n--inner--\r\n", 1)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "without-extension"
+            path.write_bytes(nested)
+            tree = normalize(run_parser(path, executable))
+        self.assertEqual(sum(n.kind == "multipart_mime" for n in tree.cst_nodes), 2)
+        self.assertEqual(sum(e.target == "MultipartMime" for e in tree.morphisms), 2)
+        self.assertEqual(tree.sha256, sha256(nested).hexdigest())
 
     def test_real_export_to_annotations_layer_and_layout_graph(self):
         executable = ROOT / ".lake/build/bin/elf-staged"

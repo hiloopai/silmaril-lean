@@ -16,6 +16,7 @@ ANNOTATIONS = "silmaril.annotations"
 TAG_ICONS = {
     "Decoded": "🔵", "Zero Pad": "⚪", "Nonzero Gap": "🔴",
     "Theorem": "🟣", "Region": "🟢", "Symbol Diff": "🟠",
+    "Token": "🔹", "CST": "🌿", "Morphism": "➡️",
 }
 COVERAGE_TAGS = {
     "layout_decoded": "Decoded", "decoded": "Decoded", "zero_pad": "Zero Pad", "nonzero_gap": "Nonzero Gap",
@@ -37,6 +38,7 @@ class ViewArtifact:
         self.mapping = FileMapping(bv, artifact)
         self.coverage = artifact.coverage
         self.coverage_starts = tuple(row.span.offset for row in self.coverage)
+        self.token_starts = tuple(row.span.offset for row in artifact.tokens)
         self.regions = sorted(artifact.regions, key=lambda r: r.span.offset)
         self.region_starts = tuple(r.span.offset for r in self.regions)
         max_end = 0
@@ -79,6 +81,10 @@ class ViewArtifact:
             if i >= 0 and off < self.coverage[i].span.end:
                 kind = self.coverage[i].kind
                 parts.append(COVERAGE_TAGS.get(kind, kind.replace("_", " ")))
+            i = bisect_right(self.token_starts, off) - 1
+            if i >= 0 and off < self.artifact.tokens[i].span.end:
+                token = self.artifact.tokens[i]
+                parts.append(token.name or token.kind)
             i = bisect_right(self.region_starts, off) - 1
             region = None
             while i >= 0 and self.region_ends[i] > off:
@@ -87,7 +93,9 @@ class ViewArtifact:
                     region = row
                 i -= 1
             if region is not None:
-                parts.append(region.name or region.kind)
+                name = region.name or region.kind
+                if name not in parts:
+                    parts.append(name)
         if addr in self.proof_badges:
             parts.append(self.proof_badges[addr])
         return " · ".join(parts)
@@ -208,10 +216,22 @@ def _apply(bv, data, state, diffs):
             if piece.address is not None:
                 kind = COVERAGE_TAGS.get(row.kind, "Region")
                 tags[piece.address].add((kind, f"{row.kind}: {piece.span.label()}"))
-    for row in state.regions:
+    regions = state.artifact.overlays if state.mapping.raw and state.artifact.overlays else state.regions
+    for row in regions:
         for piece in state.mapping.split(row.span):
             if piece.address is not None:
-                tags[piece.address].add(("Region", f"{row.name or row.kind}: {piece.span.label()}"))
+                tags[piece.address].add(("Region", f"{row.kind} · {row.name or row.kind}: {piece.span.label()}"))
+    if state.mapping.raw:
+        for kind, entries in (("Token", state.artifact.tokens), ("CST", state.artifact.cst_nodes)):
+            for row in entries:
+                if row.span.length:
+                    addr = state.mapping.offset_to_address(row.span.offset)
+                    if addr is not None:
+                        tags[addr].add((kind, f"{row.name or row.kind} · {row.kind}: {row.span.label()}"))
+        for edge in state.artifact.morphisms:
+            addr = state.mapping.offset_to_address(edge.span.offset)
+            if addr is not None:
+                tags[addr].add(("Morphism", f"{edge.description} · {edge.kind}: {edge.span.label()}"))
     for addr, theorems in state.proofs.items():
         tags[addr].add(("Theorem", state.proof_badges[addr]))
         block = "[Silmaril proofs]\n" + "\n\n".join(map(_proof_text, theorems)) + "\n[/Silmaril proofs]"
@@ -257,7 +277,8 @@ def annotate_views(bv, data):
     if raw is None:
         raise ValueError("The active BinaryView has no Raw backing")
     validate_input(raw, artifact)
-    states = [(view, ViewArtifact(view, artifact)) for view in related_views(bv)]
+    views = related_views(bv) if artifact.format == "elf" else (raw,)
+    states = [(view, ViewArtifact(view, artifact)) for view in views]
     diffs = {view: tuple(symbol_diffs(view, state.mapping)) for view, state in states if not state.mapping.raw}
     raw_diffs = next(iter(diffs.values()), ())
     for view, state in states:

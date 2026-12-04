@@ -13,7 +13,8 @@ import stat
 import subprocess
 import tempfile
 
-from .runner import SETTING, run_layout
+from .runner import SETTING, run_parser
+from .schema import normalize
 
 
 def read_app_version(app):
@@ -76,7 +77,7 @@ def _atomic_write(path, payload, mode=0o600):
 
 
 def update_settings(path, executable=None):
-    """Set the absolute exporter path, or remove the key when executable is None."""
+    """Set the checkout executable path, preserving a local symlink if present."""
     path = Path(path).expanduser().resolve()
     original, data = _read_settings(path)
     if executable is None:
@@ -84,7 +85,7 @@ def update_settings(path, executable=None):
             return None
         del data[SETTING]
     else:
-        value = str(Path(executable).expanduser().resolve())
+        value = str(Path(executable).expanduser().absolute())
         if data.get(SETTING) == value:
             return None
         data[SETTING] = value
@@ -159,7 +160,7 @@ def main(argv=None):
     uninstall = sub.add_parser("uninstall")
     uninstall.add_argument("user_dir", type=Path)
     sub.add_parser("demo-dir")
-    layout = sub.add_parser("layout")
+    layout = sub.add_parser("parse")
     layout.add_argument("executable", type=Path)
     layout.add_argument("binary", type=Path)
     layout.add_argument("output", type=Path)
@@ -172,8 +173,11 @@ def main(argv=None):
             print(f"Binary Ninja {version} (build {build}) at {args.app}")
         elif args.action == "demo-dir":
             print(demo_directory())
-        elif args.action == "layout":
-            data = run_layout(args.binary, args.executable)
+        elif args.action == "parse":
+            data = run_parser(args.binary, args.executable)
+            artifact = normalize(data)
+            if not artifact.byte_exact or not artifact.cst_nodes or not artifact.morphisms:
+                raise ValueError("Expected a byte-exact parse tree and parser morphisms")
             _atomic_write(args.output, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         else:
             user_dir = args.user_dir.expanduser().resolve()

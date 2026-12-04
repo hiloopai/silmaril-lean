@@ -10,7 +10,7 @@ silmaril_macos_only() {
 silmaril_macos_paths() {
     plugin_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
     repo_dir="$(cd -P -- "$plugin_dir/../.." && pwd)"
-    exporter="$repo_dir/.lake/build/bin/elf-staged"
+    exporter="$repo_dir/.lake/build/bin/silmaril-parse"
     python3_bin="$(command -v python3)" || silmaril_die "Install Python 3.9 or later and put python3 on PATH."
     "$python3_bin" -c 'import sys; sys.exit(sys.version_info < (3, 9))' ||
         silmaril_die "Python 3.9 or later is required by the setup scripts."

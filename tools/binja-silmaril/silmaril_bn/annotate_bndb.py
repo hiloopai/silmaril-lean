@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 
 from .annotator import annotate_views
-from .runner import find_elf_staged, run_layout
+from .runner import find_elf_staged, run_file, run_layout
 from .schema import load_document
 
 
@@ -14,7 +14,8 @@ def main(argv=None):
     parser.add_argument("binary", type=Path)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--json", type=Path, help="load an existing Silmaril sidecar")
-    source.add_argument("--elf-staged", help="path to the native elf-staged executable")
+    source.add_argument("--parser", help="path to the native silmaril-parse executable")
+    source.add_argument("--elf-staged", help="use the legacy ELF layout exporter")
     parser.add_argument("--out", type=Path, required=True, help="new Binary Ninja .bndb")
     args = parser.parse_args(argv)
     if args.out.suffix.lower() != ".bndb" or args.out.exists():
@@ -28,9 +29,12 @@ def main(argv=None):
         parser.error("Use the Python API from a licensed Binary Ninja Commercial installation")
 
     try:
-        data = load_document(args.json) if args.json else run_layout(
-            args.binary, find_elf_staged(args.elf_staged, args.binary),
-        )
+        if args.json:
+            data = load_document(args.json)
+        elif args.elf_staged:
+            data = run_layout(args.binary, find_elf_staged(args.elf_staged, args.binary))
+        else:
+            data = run_file(args.binary, args.parser)
         try:
             view = bn.load(str(args.binary))
         except Exception as exc:

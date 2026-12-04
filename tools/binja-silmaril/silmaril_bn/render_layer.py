@@ -28,10 +28,12 @@ class SilmarilRenderLayer(bn.RenderLayer):
         states = {}
         for line in lines:
             view = getattr(line, "view", None)
-            if view is None and line.function is not None:
-                view = line.function.view
-            if view is None and line.block is not None:
-                view = line.block.view
+            if view is None:
+                function = getattr(line, "function", None)
+                block = getattr(line, "block", None)
+                view = getattr(function, "view", None) or getattr(block, "view", None)
+            if view is None:
+                view = getattr(obj, "view", None)
             if view is None:
                 result.append(line)
                 continue

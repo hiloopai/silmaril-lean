@@ -38,7 +38,7 @@ class MacosSetupTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.settings = self.root / "BN User/settings.json"
-        self.exporter = self.root / "Silmaril Checkout/.lake/build/bin/elf-staged"
+        self.exporter = self.root / "Silmaril Checkout/.lake/build/bin/silmaril-parse"
         self.link = self.settings.parent / "plugins/silmaril"
         self.source = self.root / "plugin source"
         self.source.mkdir()
@@ -69,6 +69,14 @@ class MacosSetupTests(unittest.TestCase):
         self.assertEqual(json.loads(self.settings.read_bytes()), dict(json.loads(original), **{SETTING: str(self.exporter)}))
         update_settings(self.settings)
         self.assertEqual(json.loads(self.settings.read_bytes()), json.loads(original))
+
+    def test_settings_keep_checkout_symlink(self):
+        self.exporter.parent.mkdir(parents=True)
+        target = self.root / "nix-store-parser"
+        target.touch()
+        self.exporter.symlink_to(target)
+        update_settings(self.settings, self.exporter)
+        self.assertEqual(json.loads(self.settings.read_bytes())[SETTING], str(self.exporter))
 
     def test_invalid_settings_block_install_without_side_effects(self):
         self.settings.parent.mkdir(parents=True)
@@ -182,12 +190,25 @@ else
     exec "$SILMARIL_TEST_PYTHON" -S "$@"
 fi
 """)
-        exporter = self.checkout / ".lake/build/bin/elf-staged"
+        exporter = self.checkout / ".lake/build/bin/silmaril-parse"
         exporter.parent.mkdir(parents=True)
         exporter.write_text("""#!/bin/bash
 set -eu
-[[ "$1" == layout && "$2" == --json ]]
-printf '{"schema":"silmaril.elf-staged.layout.v1","file":{"size":7}}\\n'
+[[ "$1" == --format && "$2" == auto && "$3" == --json ]]
+"$SILMARIL_TEST_PYTHON" - "$4" <<'PYDOC'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+size = path.stat().st_size
+fmt = "email" if path.suffix == ".eml" else "elf"
+row = dict(offset=0, length=size, kind="decoded", name=fmt, coverage="decoded")
+print(json.dumps(dict(
+    schema="silmaril.parse-tree.v1", file=dict(path=str(path), size=size), format=fmt,
+    byte_exact=True, tokens=[dict(row, node=1)], coverage=[row],
+    cst_nodes=[dict(row, id=i, parent=p, first_token=0, token_count=1)
+               for i, p in [(0, None), (1, 0)]],
+    morphisms=[dict(row, source=fmt, target="header")],
+)))
+PYDOC
 """)
         exporter.chmod(0o755)
         return exporter
@@ -208,13 +229,14 @@ printf '{"schema":"silmaril.elf-staged.layout.v1","file":{"size":7}}\\n'
         self.assertIn("--install-python-api", output)
         self.assertIn("5.3.9434 (build 9434)", output)
         self.assertEqual(self.opened.read_text().splitlines(), ["-a", str(self.app), str(self.fixture)])
-        self.assertTrue((self.demo / "hello-gcc.layout.json").is_file())
+        self.assertTrue((self.demo / "hello-gcc.parse-tree.json").is_file())
+        self.assertEqual(json.loads((self.demo / "sample.eml.parse-tree.json").read_bytes())["format"], "email")
         self.assertEqual((self.user / "plugins/silmaril").resolve(), self.plugin)
         settings = self.user / "settings.json"
         self.assertEqual(json.loads(settings.read_bytes()), {SETTING: str(exporter)})
         self.run_script("setup-macos.sh", *override, "--skip-build")
         calls = self.log.read_text().splitlines()
-        self.assertEqual(calls.count("lake build --wfail elf-staged"), 1)
+        self.assertEqual(calls.count("lake build --wfail silmaril-parse"), 1)
         self.assertEqual(sum(line.startswith("unittest ") for line in calls), 2)
         self.assertFalse(list(self.user.glob("settings.json.*.bak")))
         self.run_script("setup-macos.sh", "--uninstall", "--bn-user-dir", self.user)
@@ -243,7 +265,7 @@ from pathlib import Path
 import sys
 assert binaryninja.core_version() == '5.3.9434'
 assert sys.argv[2] == '--json' and sys.argv[4] == '--out'
-assert json.loads(Path(sys.argv[3]).read_bytes())['schema'] == 'silmaril.elf-staged.layout.v1'
+assert json.loads(Path(sys.argv[3]).read_bytes())['schema'] == 'silmaril.parse-tree.v1'
 Path(sys.argv[5]).write_bytes(b'mock bndb')
 """)
         args = ("--skip-build", "--install-python-api", "--open")
@@ -252,22 +274,28 @@ Path(sys.argv[5]).write_bytes(b'mock bndb')
         self.assertIn("called install_api.py --silent", self.log.read_text())
         demo = self.demo / "hello-gcc.bndb"
         self.assertEqual(demo.read_bytes(), b"mock bndb")
+        self.assertEqual((self.demo / "sample.eml.bndb").read_bytes(), b"mock bndb")
         self.assertEqual(self.opened.read_text().splitlines()[-1], str(demo))
         self.env["PYTHONPATH"] = str(resources / "python")
         output = self.run_script("setup-macos.sh", "--skip-build", "--install-python-api")
         self.assertIn("already installed", output)
         self.assertEqual(self.log.read_text().count("called install_api.py --silent"), 1)
         target = self.root / "Output space/result.bndb"
-        self.run_script("open-in-binja-macos.sh", self.fixture, "--json", self.demo / "hello-gcc.layout.json",
+        self.run_script("open-in-binja-macos.sh", self.fixture, "--json", self.demo / "hello-gcc.parse-tree.json",
                         "--out", target)
         self.assertEqual(self.opened.read_text().splitlines()[-1], str(target))
         self.assertEqual(target.read_bytes(), b"mock bndb")
+        message = self.plugin / "fixtures/sample.eml"
+        output = self.root / "Output space/sample.eml.bndb"
+        self.run_script("open-in-binja-macos.sh", message, "--out", output)
+        self.assertEqual(output.read_bytes(), b"mock bndb")
+        self.assertEqual(json.loads(output.with_suffix(".parse-tree.json").read_bytes())["format"], "email")
 
     def test_quick_open_gui_fallback_keeps_sidecar(self):
         self.fake_mac()
         out = self.root / "Output space/result.bndb"
         output = self.run_script("open-in-binja-macos.sh", self.fixture, "--out", out)
-        sidecar = out.with_suffix(".layout.json")
+        sidecar = out.with_suffix(".parse-tree.json")
         self.assertIn(str(sidecar), output)
         self.assertEqual(json.loads(sidecar.read_bytes())["file"]["size"], 7)
         self.assertFalse(out.exists())

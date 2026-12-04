@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 from pathlib import Path
 
 LAYOUT = "silmaril.elf-staged.layout.v1"
 PAGES = "silmaril.elf-pages.v1"
 PARTITION = "silmaril.region-partition.v0"
+PARSE_TREE = "silmaril.parse-tree.v1"
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,8 @@ class Token:
     name: str
     span: Span
     digest: str | None
+    coverage: str = ""
+    meta: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -125,13 +128,28 @@ class View:
     kind: str
     name: str
     span: Span
-    vaddr: int
-    mem_length: int
+    vaddr: int | None
+    mem_length: int | None
     nobits: bool
     relation: str
     node: int | None
     alias_of: int | None
     meta: dict
+
+
+@dataclass(frozen=True)
+class Morphism:
+    source: str
+    target: str
+    kind: str
+    span: Span
+    label: str
+    retention: dict | str | None
+
+    @property
+    def description(self):
+        arrow = f"{self.source} → {self.target}"
+        return f"{arrow} · {self.label}" if self.label else arrow
 
 
 @dataclass(frozen=True)
@@ -151,6 +169,13 @@ class SilmarilArtifact:
     cst_nodes: tuple[CSTNode, ...] = ()
     views: tuple[View, ...] = ()
     unparsed_symbol_tables: tuple[int, ...] = ()
+    format: str = "elf"
+    morphisms: tuple[Morphism, ...] = ()
+    byte_exact: bool = False
+
+    @property
+    def overlays(self):
+        return self.views
 
 
 def _span(offset, length, size, *, clip=False):
@@ -193,13 +218,7 @@ def _elf(data, schema, size, path):
         coverage = tuple(Coverage(_span(o, n, size), kinds.get(k, k)) for o, n, k in data["coverage"])
     else:
         coverage = tuple(Coverage(_span(r["offset"], r["length"], size), r["kind"]) for r in data["coverage"])
-    theorems = tuple(
-        Theorem(
-            r["decl"], r["kind"], r["part"], tuple(_span(o, n, size) for o, n in r["windows"]),
-            tuple(r["axioms"]), r["kernelOnly"], r["statement"], r["line"], r["file"], r["status"],
-        )
-        for r in data.get("theorems", ())
-    )
+    theorems = _theorems(data, size)
     return SilmarilArtifact(
         schema, path, size, sha256=data.get("sha256"), header=data["header"],
         segments=tuple(segments), sections=tuple(sections), symbols=symbols,
@@ -208,44 +227,144 @@ def _elf(data, schema, size, path):
     )
 
 
-def _partition(data, size, path):
-    tokens = tuple(
-        Token(r["id"], r["node"], r["kind"], r["name"], _span(r["offset"], r["length"], size), r.get("digest"))
-        for r in data["tokens"]
+def _theorems(data, size):
+    return tuple(
+        Theorem(
+            r["decl"], r["kind"], r.get("part"),
+            tuple(_span(o, n, size) for o, n in r.get("windows", ())),
+            tuple(r.get("axioms", ())), r.get("kernelOnly", False), r.get("statement"),
+            r.get("line"), r.get("file", ""), r.get("status", ""),
+        )
+        for r in data.get("theorems", ())
     )
-    nodes = tuple(
-        CSTNode(r["id"], r["parent"], r["order"], r["kind"], r["name"], _span(r["offset"], r["length"], size),
-                r["provenance"], r["rel_offset"], r["first_token"], r["token_count"], r["leaf"], r["meta"])
-        for r in data["cst_nodes"]
+
+
+def _view(row, index, size, legacy):
+    meta = row.get("meta") or {}
+    if legacy:
+        kind = row["view"]
+        span = _span(row["file_offset"], row["file_length"], size)
+    else:
+        kind = row["kind"]
+        span = _span(row["offset"], row["length"], size)
+    return View(
+        row.get("id", index), kind, row["name"], span, row.get("vaddr", meta.get("vaddr")),
+        row.get("mem_length", meta.get("mem_length")), row.get("nobits", meta.get("nobits", False)),
+        row.get("relation", "overlay"), row.get("node"), row.get("alias_of"), meta,
     )
-    if len({n.id for n in nodes}) != len(nodes) or sum(n.parent is None for n in nodes) != 1:
-        raise ValueError("Expected a CST with unique nodes and one root")
-    views = tuple(
-        View(r["id"], r["view"], r["name"], _span(r["file_offset"], r["file_length"], size),
-             r["vaddr"], r["mem_length"], r["nobits"], r["relation"], r["node"], r.get("alias_of"), r["meta"])
-        for r in data["views"]
-    )
-    segments, sections, symbols, regions = [], [], [], []
+
+
+def _elf_overlays(views):
+    segments, sections, symbols = [], [], []
     for v in views:
-        if v.kind == "segment":
-            segments.append(Segment(v.id, v.meta["p_type"], v.name, v.span, v.vaddr, v.mem_length))
-        if v.kind == "section":
-            index = v.meta["shndx"]
-            sections.append(Section(index, v.name, v.meta["sh_type"], v.span, v.vaddr, v.mem_length))
-        if v.kind == "symbol":
-            symbols.append(Symbol(v.meta["table"], v.meta["index"], v.name, v.vaddr, v.mem_length, None))
-        if v.kind != "segment" and v.span.length:
-            regions.append(Region(v.kind, v.name, v.span, v.meta.get("shndx")))
+        if v.vaddr is None or v.mem_length is None:
+            continue
+        meta = v.meta
+        if v.kind == "segment" and "p_type" in meta:
+            segments.append(Segment(meta.get("index", v.id), meta["p_type"], v.name, v.span, v.vaddr, v.mem_length))
+        elif v.kind == "section" and {"shndx", "sh_type"} <= meta.keys():
+            sections.append(Section(meta["shndx"], v.name, meta["sh_type"], v.span, v.vaddr, v.mem_length))
+        elif v.kind == "symbol" and {"table", "index"} <= meta.keys():
+            symbols.append(Symbol(meta["table"], meta["index"], v.name, v.vaddr, v.mem_length,
+                                  meta.get("shndx"), meta.get("info"), meta.get("other")))
+    return tuple(segments), tuple(sections), tuple(symbols)
+
+
+def _partition(data, size, path, schema):
+    legacy = schema == PARTITION
     kinds = {
         "padding": "zero_pad", "gap": "nonzero_gap", "elf_header": "structural",
         "program_header": "structural", "section_header": "structural",
     }
-    coverage = tuple(Coverage(t.span, kinds.get(t.kind, "section_payload")) for t in tokens)
-    return SilmarilArtifact(
-        PARTITION, path, size, sha256=data["input"]["sha256"], segments=tuple(segments),
-        sections=tuple(sections), symbols=tuple(symbols), regions=tuple(regions),
-        coverage=coverage, tokens=tokens, cst_nodes=nodes, views=views,
+    nodes = tuple(
+        CSTNode(r["id"], r["parent"], r.get("order", i), r["kind"], r["name"],
+                _span(r["offset"], r["length"], size), r.get("provenance", r.get("coverage", "")),
+                r.get("rel_offset", 0), r["first_token"], r["token_count"], r.get("leaf", False), r.get("meta", {}))
+        for i, r in enumerate(data["cst_nodes"])
     )
+    leaf_ids = {r.id for r in nodes} - {r.parent for r in nodes}
+    if not legacy:
+        nodes = tuple(replace(n, leaf=n.id in leaf_ids and n.token_count == 1) for n in nodes)
+    leaf_tokens = {n.first_token: n.id for n in nodes if n.leaf}
+    tokens = tuple(
+        Token(r.get("id", i), r.get("node", leaf_tokens.get(i)), r["kind"], r["name"],
+              _span(r["offset"], r["length"], size), r.get("digest"),
+              r.get("coverage", kinds.get(r["kind"], "section_payload")), r.get("meta", {}))
+        for i, r in enumerate(data["tokens"])
+    )
+    if len({n.id for n in nodes}) != len(nodes) or (nodes and sum(n.parent is None for n in nodes) != 1):
+        raise ValueError("Expected a CST with unique nodes and one root")
+    views = tuple(_view(v, i, size, legacy) for i, v in enumerate(data.get("views", ())))
+    descriptor = data["input"] if legacy else data["file"]
+    detected = "elf" if any(_elf_overlays(views)) else "unknown"
+    format = data.get("format", descriptor.get("format", detected)) if legacy else data["format"]
+    segments, sections, symbols = _elf_overlays(views) if format == "elf" else ((), (), ())
+    regions = tuple(Region(v.kind, v.name, v.span, v.meta.get("shndx") if format == "elf" else None)
+                    for v in views if v.span.length and v.kind != "segment")
+    primary = tuple(Coverage(t.span, t.coverage) for t in tokens)
+    if legacy:
+        coverage = primary
+    else:
+        coverage = tuple(Coverage(_span(r["offset"], r["length"], size), r["kind"]) for r in data["coverage"])
+        _check_cst(nodes, tokens, size)
+        token_cursor = 0
+        for run in coverage:
+            while token_cursor < len(tokens) and tokens[token_cursor].span.offset < run.span.end:
+                token = tokens[token_cursor]
+                if token.span.end > run.span.end or token.coverage != run.kind:
+                    raise ValueError("Coverage classes disagree with the primary tokens")
+                token_cursor += 1
+    morphisms = tuple(
+        Morphism(r["source"], r["target"], r["kind"], _span(r["offset"], r["length"], size),
+                 r.get("label", ""), r.get("retention"))
+        for r in data.get("morphisms", ())
+    )
+    return SilmarilArtifact(
+        schema, path, size, sha256=descriptor.get("sha256"), header=data.get("header", {}),
+        segments=segments, sections=sections, symbols=symbols, regions=regions,
+        coverage=coverage, theorems=_theorems(data, size), tokens=tokens, cst_nodes=nodes, views=views,
+        format=format, morphisms=morphisms, byte_exact=data.get("byte_exact") is True,
+    )
+
+
+def _check_cst(nodes, tokens, size):
+    cursor = 0
+    for token in tokens:
+        if token.span.offset != cursor or not token.span.length:
+            raise ValueError("Tokens must be an ordered, positive-length file partition")
+        cursor = token.span.end
+    if cursor != size:
+        raise ValueError("Tokens must reach the end of the file")
+    if not nodes:
+        if size:
+            raise ValueError("Expected a CST for a non-empty file")
+        return
+    root = next(n for n in nodes if n.parent is None)
+    if (root.span, root.first_token, root.token_count) != (Span(0, size), 0, len(tokens)):
+        raise ValueError("The CST root must cover the whole file")
+    children = {n.id: [] for n in nodes}
+    seen = set()
+    for node in nodes:
+        if node.parent is not None:
+            if node.parent not in seen:
+                raise ValueError("CST parents must precede their children")
+            children[node.parent].append(node)
+        seen.add(node.id)
+        if (node.first_token < 0 or node.token_count < 0
+                or node.first_token + node.token_count > len(tokens)):
+            raise ValueError("Invalid CST token range")
+    for node in nodes:
+        cursor, index = node.span.offset, node.first_token
+        for child in children[node.id]:
+            if (cursor, index) != (child.span.offset, child.first_token):
+                raise ValueError("CST children must partition their parent")
+            cursor, index = child.span.end, index + child.token_count
+        if node.leaf:
+            token = tokens[node.first_token]
+            if token.node != node.id or token.span != node.span:
+                raise ValueError("Each CST leaf must own its primary token")
+        elif (cursor, index) != (node.span.end, node.first_token + node.token_count):
+            raise ValueError("CST children must cover their parent")
 
 
 def normalize(data: dict) -> SilmarilArtifact:
@@ -259,12 +378,15 @@ def normalize(data: dict) -> SilmarilArtifact:
         elif schema == PAGES:
             artifact = _elf(data, schema, data["size"], data["path"])
         elif schema == PARTITION:
-            artifact = _partition(data, data["input"]["length"], data["input"]["label"])
+            artifact = _partition(data, data["input"]["length"], data["input"]["label"], schema)
+        elif schema == PARSE_TREE:
+            artifact = _partition(data, data["file"]["size"], data["file"]["path"], schema)
         else:
             raise ValueError(f"Unsupported Silmaril schema {schema!r}")
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"Malformed {schema} sidecar: {exc}") from exc
-    if type(artifact.size) is not int or artifact.size < 0 or not isinstance(artifact.path, str):
+    if (type(artifact.size) is not int or artifact.size < 0 or not isinstance(artifact.path, str)
+            or not isinstance(artifact.format, str) or not artifact.format):
         raise ValueError("Invalid input file description")
     cursor = 0
     for row in artifact.coverage:

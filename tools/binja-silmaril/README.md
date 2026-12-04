@@ -8,7 +8,7 @@ Quit Binary Ninja before setup so it reads the new settings on launch. Run from 
 ./tools/binja-silmaril/setup-macos.sh
 ```
 
-The script finds Binary Ninja, builds `elf-staged`, links the plugin, and writes the exporter's absolute path to Binary Ninja's `settings.json` so the Finder and Dock launches can run it. It backs up settings before changes, runs the tests, and writes the demo sidecar to `/tmp/silmaril-binja-demo/hello-gcc.layout.json`. If the Python API loads from system Python or from the app bundle, setup also creates `/tmp/silmaril-binja-demo/hello-gcc.bndb` as a headless smoke test.
+The script builds `silmaril-parse`, links the plugin, and sets `silmaril.parserPath` in Binary Ninja's `settings.json` to the checkout executable. The setting preserves a checkout-local symlink when the executable comes from Nix. Setup backs up changed settings, runs the tests, and writes parse-tree sidecars for `sample.eml` and the pinned `hello-gcc` when present under `/tmp/silmaril-binja-demo/`. With the Python API available from the active interpreter or application bundle, setup also saves and checks a database for each fixture.
 
 ```sh
 ./tools/binja-silmaril/setup-macos.sh --open
@@ -18,14 +18,15 @@ The script finds Binary Ninja, builds `elf-staged`, links the plugin, and writes
 
 Use `--app '/path/to/Binary Ninja.app'` or `BINARYNINJA_APP` to select an app, and `--bn-user-dir PATH` or `BN_USER_DIRECTORY` for a custom user directory. The default directory is `~/Library/Application Support/Binary Ninja`. `--force` moves an existing `silmaril` plugin directory to a timestamped backup outside `plugins`. `--uninstall` removes the symlink and exporter setting. If Binary Ninja was open during setup, restart it to pick up the plugin and setting.
 
-### Open an ELF from the terminal
+### Open an ELF or Email file from the terminal
 
 ```sh
 ./tools/binja-silmaril/open-in-binja-macos.sh ./my.elf
+./tools/binja-silmaril/open-in-binja-macos.sh tools/binja-silmaril/fixtures/sample.eml
 ./tools/binja-silmaril/open-in-binja-macos.sh ./my.elf --json ./analysis.json --out ./my.bndb
 ```
 
-The helper opens an annotated database when the headless API loads. Otherwise it opens the ELF and prints the path to load with **Plugins → Silmaril → Load Silmaril JSON Sidecar...**. Add `--json` to reuse an analysis, or `--out` to choose a new database path. With a GUI-only install, a generated sidecar uses the same output stem with `.layout.json`.
+The helper generates `<file>.parse-tree.json` and opens the annotated `<file>.bndb` when the headless API loads. On a GUI-only install it opens the source and prints the sidecar path for **Plugins → Silmaril → Load Silmaril JSON Sidecar...**. Use `--json` to reuse an analysis and `--out` to choose an output stem. The default output directory is a fresh temporary directory.
 
 ## Binary Ninja compatibility
 
@@ -33,33 +34,38 @@ Tags, proof comments, reports and headless export use the public APIs available 
 
 ## Manual installation
 
-Build the exporter and link the plugin from the Silmaril checkout. The following commands use the Linux user directory.
+Build the parser and link the plugin from the Silmaril checkout. The following commands use the Linux user directory.
 
 ```sh
-lake build --wfail elf-staged
+lake build --wfail silmaril-parse
 mkdir -p ~/.binaryninja/plugins
 ln -s "$(pwd)/tools/binja-silmaril" ~/.binaryninja/plugins/silmaril
 ```
 
-Restart Binary Ninja. Open an ELF64 little-endian binary, then use **Plugins → Silmaril → Run elf-staged on Current File**. The command reads the current Raw bytes, including unsaved edits, and runs the exporter on a temporary copy. Configure **Silmaril → elf-staged executable** in Binary Ninja Settings with an absolute path if needed. The plugin then checks, in order, the setting, `SILMARIL_ELF_STAGED`, `.lake/build/bin/elf-staged` under the plugin, input and working directories or their ancestors, and `PATH`.
-
-You can also export the layout and load it as a sidecar.
+Restart Binary Ninja and use **Plugins → Silmaril → Run Silmaril Parser on Current File**. The command exports the current Raw bytes, including unsaved edits, to a temporary file and runs the parser in auto mode. Configure the parser executable in Binary Ninja Settings, or set `SILMARIL_PARSER`. Executable discovery also checks the checkout build and `PATH`. Older installations can use `silmaril.elfStagedPath` or `SILMARIL_ELF_STAGED` for the legacy ELF layout exporter.
 
 ```sh
-.lake/build/bin/elf-staged layout --json examples/dyn/pinned/hello-gcc > hello-gcc.layout.json
+.lake/build/bin/silmaril-parse --format auto --json examples/dyn/pinned/hello-gcc > hello-gcc.parse-tree.json
+.lake/build/bin/silmaril-parse --format auto --json tools/binja-silmaril/fixtures/sample.eml > sample.eml.parse-tree.json
 ```
 
-Choose **Load Silmaril JSON Sidecar...** for that file, the `elf/f/SLUG.json` output from `elf-pages OUTDIR`, or a `silmaril.region-partition.v0` JSON manifest. Sidecars must match the Raw file size and, when supplied, SHA-256. The native layout format supplies the size. The `elf-pages` and region-partition formats also supply a hash. [ELF reader](../../docs/projects/elf-reader.md) · [Region-partition manifest](https://github.com/hiloopai/silmaril-lean/pull/7455)
+**Load Silmaril JSON Sidecar...** accepts `silmaril.parse-tree.v1`, `silmaril.elf-staged.layout.v1`, `silmaril.elf-pages.v1`, and `silmaril.region-partition.v0`. Loading checks the Raw file size and SHA-256 when the sidecar includes a digest. [ELF reader](../../docs/projects/elf-reader.md) · [Region-partition manifest](https://github.com/hiloopai/silmaril-lean/pull/7455)
 
 ## Explore the annotated file
 
-- Switch between **ELF** and **Raw** using Binary Ninja's view selector. ELF shows virtual addresses and the loader's Memory Map. Raw shows file offsets in Hex and Linear views, including unmapped symbol tables, section names, and gaps. The plugin annotates both the active ELF and its underlying Raw view in a single operation.
+- Switch between **ELF** and **Raw** using Binary Ninja's view selector. ELF shows virtual addresses and the loader's Memory Map. Raw shows file offsets in Hex and Linear views, including unmapped symbol tables, section names, and gaps. The plugin annotates both ELF views in a single operation. Open Email directly in Raw to inspect header fields, MIME boundaries, and encoded attachment bytes.
 - Use the **Tags** sidebar to find range starts and symbol differences. Compare the orange **Silmaril Symbol Diff** tags with Binary Ninja's Symbols sidebar. The plugin compares defined, addressable symbol names and addresses and shows differences without changing Binary Ninja's symbol table.
 - Enable **Silmaril** in the Linear or Graph view **Render Layers** menu. The layer shows coverage and the containing region on addressed lines. Theorem counts and axiom summaries appear at proof-window starts. Comments at those addresses include the Lean declaration, source line, statement and recorded kernel status.
-- Use **Show Structure / Proof FlowGraph** to open a layout report, the CST tree when available, or theorem provenance grouped by claim. The layout report lists bytes with no address in the current view. Large reports show up to 800 region, CST or theorem detail nodes and count omitted rows. The loaded sidecar and annotations retain the full data.
+- Use **Show Structure / Proof FlowGraph** to open the TBytes tree, the ELF layout when present, or parser morphisms and theorem provenance. The layout report lists bytes with no address in the current view. Large reports limit region, CST, morphism and theorem detail nodes and count omitted rows. The loaded sidecar and annotations retain the full data.
 - **Clear Silmaril Annotations** removes the tags and proof comment blocks created by the plugin. It keeps other tags and user comment text, including edits made inside a generated block.
 
-The native layout classifies layout reads, remaining section payload, all-zero gaps, and gaps containing at least one nonzero byte. Intervals are half-open file ranges. Overlapping layout reads take precedence over section payload, and regions are bounded by the input size. Symbol table parse failures are recorded in `unparsed_symbol_tables` by section index. Only `elf-pages` supplies recorded Lean theorem provenance. Loading a sidecar displays its claims.
+## Parse-tree contract
+
+Both modes emit the same schema. Positive-width TBytes leaves generate contiguous tokens over the file, branches generate CST nodes, and adjacent tokens of the same coverage class form coverage runs. The producer checks that the tree serializes to the original bytes before emitting JSON. The sidecar includes the source SHA-256. Overlays describe named file spans that may overlap. Parser morphisms record successful decoder observations over those spans. An optional theorem record describes a separate Lean declaration or certificate.
+
+ELF uses the staged ELF64 little-endian reader. Structural tables take precedence over overlapping section payloads. The primary tree accounts for padding and unclaimed bytes. Segments, sections, and successfully read symbols remain available as overlays.
+
+Email uses RFC 5322 framing and MIME boundary and transfer readers. Folded fields retain their wire spelling. Multipart bodies use a depth limit of 64, and parts with valid base64 or quoted-printable encodings report the decoded byte count as a graded parser observation. The primary partition keeps the encoded octets. Header validation covers RFC 5322 framing and MIME fields.
 
 ## Save a headless database
 
@@ -67,10 +73,10 @@ Use a local Python interpreter configured for your licensed Binary Ninja Commerc
 
 ```sh
 python3 tools/binja-silmaril/annotate_bndb.py examples/dyn/pinned/hello-gcc \
-  --elf-staged .lake/build/bin/elf-staged --out hello-gcc.bndb
+  --parser .lake/build/bin/silmaril-parse --out hello-gcc.bndb
 
-python3 tools/binja-silmaril/annotate_bndb.py examples/dyn/pinned/hello-gcc \
-  --json hello-gcc.layout.json --out hello-gcc-sidecar.bndb
+python3 tools/binja-silmaril/annotate_bndb.py tools/binja-silmaril/fixtures/sample.eml \
+  --json sample.eml.parse-tree.json --out sample.eml.bndb
 ```
 
 The script saves the annotated analysis in a new `.bndb`. Install the plugin in the GUI to access the RenderLayer and FlowGraph commands when you reopen it.
@@ -81,4 +87,4 @@ The script saves the annotated analysis in a new `.bndb`. Install the plugin in 
 python3 -m unittest discover -s tests/tools/binja-silmaril -v
 ```
 
-The tests use an in-memory Binary Ninja API double. When `.lake/build/bin/elf-staged` exists, they also run the native exporter on the pinned ELF and feed the resulting JSON into annotations, the render layer and a layout graph.
+The tests use an in-memory Binary Ninja API double. When `.lake/build/bin/silmaril-parse` exists, they exercise native ELF, Email and nested MIME exports through normalization and mock Binary Ninja views. Building `elf-staged` also enables the original layout regression.

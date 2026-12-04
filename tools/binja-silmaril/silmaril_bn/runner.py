@@ -9,44 +9,73 @@ import shutil
 import subprocess
 import tempfile
 
-from .schema import LAYOUT
+from .schema import LAYOUT, PARSE_TREE
 
-SETTING = "silmaril.elfStagedPath"
-BUILD_PATH = Path(".lake/build/bin/elf-staged")
+SETTING = "silmaril.parserPath"
+LEGACY_SETTING = "silmaril.elfStagedPath"
 
 
-def find_elf_staged(configured="", binary=None):
-    chosen = configured or os.environ.get("SILMARIL_ELF_STAGED")
+def _find(program, setting, env, configured, binary):
+    chosen = configured or os.environ.get(env)
     if chosen:
         candidate = shutil.which(str(Path(chosen).expanduser()))
         if candidate:
-            return Path(candidate).resolve()
-        raise ValueError(f"elf-staged is missing or not executable: {chosen}")
+            return Path(candidate).absolute()
+        raise ValueError(f"{program} is missing or not executable: {chosen}")
     roots = [Path.cwd(), Path(__file__).resolve().parent]
     if binary:
         roots.append(Path(binary).expanduser().resolve().parent)
     for root in roots:
         for directory in (root, *root.parents):
-            candidate = directory / BUILD_PATH
+            candidate = directory / ".lake" / "build" / "bin" / program
             if candidate.is_file() and os.access(candidate, os.X_OK):
                 return candidate
-    candidate = shutil.which("elf-staged")
+    candidate = shutil.which(program)
     if candidate:
-        return Path(candidate).resolve()
-    raise ValueError(f"Build elf-staged and set {SETTING} or SILMARIL_ELF_STAGED")
+        return Path(candidate).absolute()
+    raise FileNotFoundError(f"Build {program} and set {setting} or {env}")
 
 
-def run_layout(binary, executable):
+def find_elf_staged(configured="", binary=None):
+    return _find("elf-staged", LEGACY_SETTING, "SILMARIL_ELF_STAGED", configured, binary)
+
+
+def find_parser(configured="", binary=None):
+    return _find("silmaril-parse", SETTING, "SILMARIL_PARSER", configured, binary)
+
+
+def _run(binary, executable, arguments, schema):
     proc = subprocess.run(
-        [str(executable), "layout", "--json", str(Path(binary).resolve())],
+        [str(executable), *arguments, str(Path(binary).resolve())],
         capture_output=True, encoding="utf-8", timeout=120, check=False,
     )
     if proc.returncode:
-        raise ValueError(proc.stderr.strip() or f"elf-staged exited with status {proc.returncode}")
+        raise ValueError(proc.stderr.strip() or f"{Path(executable).name} exited with status {proc.returncode}")
     data = json.loads(proc.stdout)
-    if not isinstance(data, dict) or data.get("schema") != LAYOUT:
-        raise ValueError("Expected a silmaril.elf-staged.layout.v1 response")
+    if not isinstance(data, dict) or data.get("schema") != schema:
+        raise ValueError(f"Expected a {schema} response")
     return data
+
+
+def run_layout(binary, executable):
+    return _run(binary, executable, ["layout", "--json"], LAYOUT)
+
+
+def run_parser(binary, executable):
+    return _run(binary, executable, ["--format", "auto", "--json"], PARSE_TREE)
+
+
+def run_file(binary, configured="", legacy="", *, origin=None):
+    origin = origin or binary
+    try:
+        executable = find_parser(configured, origin)
+    except FileNotFoundError as missing_parser:
+        try:
+            executable = find_elf_staged(legacy, origin)
+        except FileNotFoundError:
+            raise missing_parser from None
+        return run_layout(binary, executable)
+    return run_parser(binary, executable)
 
 
 def raw_chunks(raw):
@@ -78,17 +107,19 @@ def export_view(bv):
     if raw is None:
         raise ValueError("The active BinaryView has no Raw backing")
     with tempfile.TemporaryDirectory(prefix="silmaril-") as directory:
-        path = Path(directory) / "input.elf"
+        # Preserve the .eml hint while still exporting unsaved Raw edits.
+        original = bv.file.original_filename or ""
+        suffix = ".eml" if Path(original).suffix.lower() == ".eml" else ""
+        path = Path(directory) / ("input" + suffix)
         with path.open("wb") as output:
             for chunk in raw_chunks(raw):
                 output.write(chunk)
         yield path
 
 
-def run_view(bv, configured=""):
+def run_view(bv, configured="", legacy=""):
     original = bv.file.original_filename
-    executable = find_elf_staged(configured, original)
     with export_view(bv) as path:
-        data = run_layout(path, executable)
+        data = run_file(path, configured, legacy, origin=original)
     data["file"]["path"] = original or "Current Raw view"
     return data

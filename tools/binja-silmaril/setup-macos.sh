@@ -7,9 +7,9 @@ silmaril_macos_only
 usage() {
     cat <<'USAGE'
 Usage: setup-macos.sh [options]
-  --skip-build          Use the existing .lake/build/bin/elf-staged
+  --skip-build          Use the existing .lake/build/bin/silmaril-parse
   --install-python-api  Install Binary Ninja's API for the active python3
-  --open                Open the annotated demo database or the demo ELF
+  --open                Open the annotated demo database or the demo input
   --app PATH            Choose a Binary Ninja.app bundle
   --bn-user-dir PATH    Choose the Binary Ninja user folder
   --force               Back up and replace an existing silmaril plugin directory
@@ -58,7 +58,7 @@ if ! "$skip_build"; then
         export PATH="$HOME/.elan/bin:$PATH"
     fi
     command -v lake >/dev/null || silmaril_die "Install elan so lake can use the toolchain pinned in lean-toolchain."
-    (cd "$repo_dir" && lake build --wfail elf-staged)
+    (cd "$repo_dir" && lake build --wfail silmaril-parse)
 fi
 silmaril_require_exporter
 
@@ -70,30 +70,44 @@ fi
 (cd "$repo_dir" && "$python3_bin" -m unittest discover -s tests/tools/binja-silmaril -v)
 
 demo_dir="$(silmaril_helper demo-dir)"
-fixture="$repo_dir/examples/dyn/pinned/hello-gcc"
-sidecar="$demo_dir/hello-gcc.layout.json"
-silmaril_helper layout "$exporter" "$fixture" "$sidecar"
-open_target="$fixture"
+fixtures=("$repo_dir/tools/binja-silmaril/fixtures/sample.eml")
+elf_fixture="$repo_dir/examples/dyn/pinned/hello-gcc"
+if [[ -f "$elf_fixture" ]]; then fixtures=("$elf_fixture" "${fixtures[@]}"); fi
 
 export BN_USER_DIRECTORY="$bn_user_dir"
 if "$install_api"; then
     silmaril_install_python_api
 fi
+headless=false
 if silmaril_probe_headless; then
-    # Stage the smoke-test output separately so a failed run leaves the last good demo intact.
+    headless=true
+    # Stage each database so an unsuccessful run keeps the last working demo.
     staging="$(mktemp -d "$demo_dir/.headless.XXXXXXXX")"
     trap 'rm -rf -- "$staging"' EXIT
-    silmaril_write_bndb "$fixture" --json "$sidecar" --out "$staging/hello-gcc.bndb"
-    [[ -s "$staging/hello-gcc.bndb" ]] || silmaril_die "Binary Ninja did not create the demo database."
-    open_target="$demo_dir/hello-gcc.bndb"
-    "$python3_bin" -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$staging/hello-gcc.bndb" "$open_target"
-    printf 'Headless smoke test wrote %s\n' "$open_target"
-else
+fi
+
+open_target=""
+for fixture in "${fixtures[@]}"; do
+    name="${fixture##*/}"
+    sidecar="$demo_dir/$name.parse-tree.json"
+    silmaril_helper parse "$exporter" "$fixture" "$sidecar"
+    target="$fixture"
+    if "$headless"; then
+        silmaril_write_bndb "$fixture" --json "$sidecar" --out "$staging/$name.bndb"
+        [[ -s "$staging/$name.bndb" ]] || silmaril_die "Binary Ninja did not create $name.bndb."
+        target="$demo_dir/$name.bndb"
+        "$python3_bin" -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$staging/$name.bndb" "$target"
+        printf 'Headless smoke test wrote %s\n' "$target"
+    fi
+    if [[ -z "$open_target" ]]; then open_target="$target"; fi
+    printf 'Sidecar: %s\n' "$sidecar"
+done
+if ! "$headless"; then
     printf 'GUI setup is complete. To wire python3 for headless use, rerun with --skip-build --install-python-api.\n'
 fi
 
-printf '\nPlugin: %s\nExporter: %s\nSidecar: %s\n' "$bn_user_dir/plugins/silmaril" "$exporter" "$sidecar"
-printf 'Restart Binary Ninja if it is running. Open an ELF, then choose Plugins → Silmaril → Run elf-staged on Current File.\n'
+printf '\nPlugin: %s\nParser: %s\n' "$bn_user_dir/plugins/silmaril" "$exporter"
+printf 'Restart Binary Ninja if it is running. Open an ELF or .eml, then choose Plugins → Silmaril → Run Silmaril Parser on Current File.\n'
 if "$open_demo"; then
     open -a "$app" "$open_target"
 fi

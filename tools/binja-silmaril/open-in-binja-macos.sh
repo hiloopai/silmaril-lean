@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/macos-common.sh"
 silmaril_macos_only
 
 usage() {
-    printf 'Usage: %s ELF_FILE [--json SIDECAR.json] [--out FILE.bndb]\n' "${0##*/}"
+    printf 'Usage: %s FILE [--json SIDECAR.json] [--out FILE.bndb]\n' "${0##*/}"
 }
 
 if [[ "${1:-}" == --help ]]; then usage; exit 0; fi
@@ -27,7 +27,7 @@ while (($#)); do
 done
 
 silmaril_macos_paths
-[[ -f "$binary" ]] || silmaril_die "ELF file not found at $binary"
+[[ -f "$binary" ]] || silmaril_die "Input file not found at $binary"
 if [[ -n "$sidecar" && ! -f "$sidecar" ]]; then silmaril_die "Sidecar not found at $sidecar"; fi
 if [[ -n "$out" && "$out" != *.bndb ]]; then silmaril_die "--out must end in .bndb."; fi
 if [[ -n "$out" && ( -e "$out" || -L "$out" ) ]]; then silmaril_die "Output already exists at $out"; fi
@@ -44,9 +44,9 @@ if [[ -z "$out" && ( -z "$sidecar" || "$headless" = true ) ]]; then
 fi
 if [[ -z "$sidecar" ]]; then
     silmaril_require_exporter
-    sidecar="${out%.bndb}.layout.json"
+    sidecar="${out%.bndb}.parse-tree.json"
     [[ ! -e "$sidecar" && ! -L "$sidecar" ]] || silmaril_die "Sidecar already exists at $sidecar"
-    silmaril_helper layout "$exporter" "$binary" "$sidecar"
+    silmaril_helper parse "$exporter" "$binary" "$sidecar"
 fi
 
 if "$headless"; then
