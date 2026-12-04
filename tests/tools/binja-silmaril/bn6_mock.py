@@ -27,6 +27,8 @@ class LinearDisassemblyLineType(IntEnum):
 
 class BranchType(IntEnum):
     UnconditionalBranch = 0
+    TrueBranch = 1
+    FalseBranch = 2
 
 
 class MetadataStoreFlag(IntFlag):

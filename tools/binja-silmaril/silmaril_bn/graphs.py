@@ -4,6 +4,7 @@ from collections import Counter, defaultdict, deque
 
 import binaryninja as bn
 
+from .process import legacy_diagram
 from .schema import Span
 
 REPORT_LIMIT = 800
@@ -112,22 +113,116 @@ def cst_graph(state):
     return report.graph
 
 
+def _retention(grade):
+    if isinstance(grade, dict):
+        retained = [k.removeprefix("retains_").replace("_", " ") for k, kept in grade.items() if kept]
+        return f"retains {', '.join(retained) or 'none'}"
+    return str(grade) if grade else ""
+
+
+def _ports(ids, wires):
+    names = [wires[w].object for w in ids]
+    if len(names) > 6:
+        names = [*names[:5], f"… ({len(ids)} wires)"]
+    return " ⊗ ".join(names)
+
+
+def _visible_boxes(diagram, producers, wires, limit):
+    if len(diagram.boxes) <= limit:
+        return {b.id for b in diagram.boxes}
+    by_id = {b.id: b for b in diagram.boxes}
+    important = {"Header", "SymbolTable", "SymbolTableSlice", "StringTableSlice"}
+    ranked = sorted(diagram.boxes, key=lambda b: (
+        -int(len(b.inputs) > 1),
+        -int(any(wires[w].object in important for w in b.outputs)),
+    ))
+    visible = set()
+    for box in ranked:
+        needed, queue = set(), [box.id]
+        while queue:
+            key = queue.pop()
+            if key in visible or key in needed:
+                continue
+            needed.add(key)
+            queue.extend(producers[w] for w in by_id[key].inputs if w in producers)
+        if len(visible) + len(needed) <= limit:
+            visible.update(needed)
+        if len(visible) == limit:
+            break
+    return visible
+
+
+def _draw_process(report, diagram):
+    wires = {w.id: w for w in diagram.wires}
+    producers = {w: b.id for b in diagram.boxes for w in b.outputs}
+    visible = _visible_boxes(diagram, producers, wires, max(1, REPORT_LIMIT // 2))
+    styles = {
+        "decoded": bn.BranchType.TrueBranch,
+        "grade_lowered": bn.BranchType.TrueBranch,
+        "dropped": bn.BranchType.FalseBranch,
+    }
+
+    def connect(source, target, wire_id):
+        source.add_outgoing_edge(styles.get(wires[wire_id].kind, bn.BranchType.UnconditionalBranch), target)
+
+    sources = {}
+    for wire_id in diagram.inputs:
+        wire = wires[wire_id]
+        sources[wire_id] = report.node(f"IN │ {wire.object}", diagram.category, diagram.monoidal, span=wire.span)
+    nodes = {}
+    for box in diagram.boxes:
+        if box.id not in visible:
+            continue
+        title = {"copy": "Δ  ", "split": "⊗  ", "discard": "⏚  ", "morphism": ""}[box.op] + box.label
+        if box.op == "morphism":
+            title += f"  [{box.kind}]"
+        details = [f"in: {_ports(box.inputs, wires)}"]
+        if box.op == "split":
+            details.append(box.kind)
+        if box.outputs:
+            details.append(f"out: {_ports(box.outputs, wires)}")
+        if retention := _retention(box.retention):
+            details.append(retention)
+        nodes[box.id] = report.node(title, *details, span=box.span)
+        sources.update((w, nodes[box.id]) for w in box.outputs)
+    for box in diagram.boxes:
+        if box.id in nodes:
+            for wire_id in box.inputs:
+                connect(sources[wire_id], nodes[box.id], wire_id)
+    omitted = [b for b in diagram.boxes if b.id not in visible]
+    outputs = [w for w in diagram.outputs if w in sources]
+    budget = max(0, REPORT_LIMIT - len(nodes) - len(diagram.inputs))
+    if omitted or len(outputs) > budget:
+        budget = max(0, budget - 1)
+    for wire_id in outputs[:budget]:
+        wire = wires[wire_id]
+        details = tuple(filter(None, (_retention(wire.retention),)))
+        node = report.node(f"OUT │ {wire.object}", *details, span=wire.span)
+        connect(sources[wire_id], node, wire_id)
+
+    if omitted or len(outputs) > budget:
+        section_lanes = sum(
+            wires[w].object == "SectionPayload" for b in omitted for w in b.outputs
+        )
+        title = f"{section_lanes:,} more section lanes" if section_lanes else "More process steps"
+        summary = report.node(title, f"{len(omitted):,} boxes and {max(0, len(outputs) - budget):,} visible-lane endpoints omitted")
+        anchor = next((w for b in omitted for w in b.inputs if w in sources), None)
+        if anchor is None and len(outputs) > budget:
+            anchor = outputs[budget]
+        if anchor is not None:
+            connect(sources[anchor], summary, anchor)
+
+
 def provenance_graph(state):
     report = Report(state)
-    theorems = state.artifact.theorems
-    morphisms = state.artifact.morphisms
-    root = report.node("Parser morphisms & provenance", f"{len(morphisms):,} morphisms · {len(theorems):,} declarations")
-    if morphisms:
-        group = report.node("Parser morphisms", parent=root)
-        for edge in morphisms[:REPORT_LIMIT]:
-            retention = edge.retention
-            if isinstance(retention, dict):
-                retention = ", ".join(key.removeprefix("retains_").replace("_", " ")
-                                      for key, kept in retention.items() if kept) or "none"
-            details = f"{edge.kind} · retains {retention}" if retention else edge.kind
-            report.node(edge.description, details, parent=group, span=edge.span)
-        if len(morphisms) > REPORT_LIMIT:
-            report.node(f"{len(morphisms) - REPORT_LIMIT:,} more morphisms", parent=group)
+    artifact = state.artifact
+    diagram = artifact.process_diagram or legacy_diagram(artifact)
+    if diagram is not None:
+        _draw_process(report, diagram)
+    theorems = artifact.theorems
+    if not theorems:
+        return report.graph
+    root = report.node("Lean theorem provenance", f"{len(theorems):,} declarations")
     groups = defaultdict(list)
     for theorem in theorems:
         groups[theorem.group].append(theorem)

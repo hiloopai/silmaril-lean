@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from graphlib import CycleError, TopologicalSorter
 import json
 from pathlib import Path
 
@@ -153,6 +154,37 @@ class Morphism:
 
 
 @dataclass(frozen=True)
+class Wire:
+    id: str
+    object: str
+    span: Span
+    kind: str
+    retention: dict | str | None = None
+
+
+@dataclass(frozen=True)
+class ProcessBox:
+    id: str
+    op: str
+    kind: str
+    label: str
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
+    span: Span
+    retention: dict | str | None = None
+
+
+@dataclass(frozen=True)
+class ProcessDiagram:
+    category: str
+    monoidal: str
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
+    wires: tuple[Wire, ...]
+    boxes: tuple[ProcessBox, ...]
+
+
+@dataclass(frozen=True)
 class SilmarilArtifact:
     schema: str
     path: str
@@ -172,6 +204,7 @@ class SilmarilArtifact:
     format: str = "elf"
     morphisms: tuple[Morphism, ...] = ()
     byte_exact: bool = False
+    process_diagram: ProcessDiagram | None = None
 
     @property
     def overlays(self):
@@ -270,6 +303,88 @@ def _elf_overlays(views):
     return tuple(segments), tuple(sections), tuple(symbols)
 
 
+def _process_diagram(data, size):
+    def strings(values):
+        if not isinstance(values, list) or any(not isinstance(v, str) or not v for v in values):
+            raise ValueError("Process ports must be arrays of wire IDs")
+        return tuple(values)
+
+    def text(row, key):
+        value = row[key]
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"Expected a nonempty process {key}")
+        return value
+
+    wires = tuple(
+        Wire(text(r, "id"), text(r, "object"), _span(r["offset"], r["length"], size),
+             text(r, "kind"), r.get("retention")) for r in data["wires"]
+    )
+    boxes = tuple(
+        ProcessBox(text(r, "id"), text(r, "op"), text(r, "kind"), text(r, "label"),
+                   strings(r["inputs"]), strings(r["outputs"]), _span(r["offset"], r["length"], size),
+                   r.get("retention")) for r in data["boxes"]
+    )
+    inputs, outputs = strings(data["inputs"]), strings(data["outputs"])
+    by_id = {w.id: w for w in wires}
+    if len(by_id) != len(wires) or len({b.id for b in boxes}) != len(boxes):
+        raise ValueError("Duplicate process wire or box ID")
+
+    producers = {}
+    consumers = set()
+
+    def produce(ids, producer):
+        for wire_id in ids:
+            if wire_id not in by_id or wire_id in producers:
+                raise ValueError(f"Invalid or duplicate producer for process wire {wire_id}")
+            producers[wire_id] = producer
+
+    produce(inputs, None)
+    for box in boxes:
+        produce(box.outputs, box.id)
+        for wire_id in box.inputs:
+            if wire_id not in by_id or wire_id in consumers:
+                raise ValueError(f"Unknown or multiply consumed process wire {wire_id}")
+            consumers.add(wire_id)
+        _check_process_box(box, by_id)
+
+    if by_id.keys() != producers.keys():
+        raise ValueError("Every process wire must have a producer")
+    if len(set(outputs)) != len(outputs) or set(outputs) != by_id.keys() - consumers:
+        raise ValueError("Process outputs must list exactly the unconsumed wires")
+
+    order = TopologicalSorter({b.id: {producers[w] for w in b.inputs if producers[w] is not None}
+                               for b in boxes})
+    try:
+        list(order.static_order())
+    except CycleError as exc:
+        raise ValueError("Process boxes must form an acyclic diagram") from exc
+    return ProcessDiagram(text(data, "category"), text(data, "monoidal"), inputs, outputs, wires, boxes)
+
+
+def _check_process_box(box, wires):
+    n_in, n_out = len(box.inputs), len(box.outputs)
+    if box.op == "morphism" and n_in and n_out:
+        return
+    if box.op == "discard" and (n_in, n_out) == (1, 0):
+        return
+    if box.op in ("copy", "split") and n_in == 1 and n_out >= 2:
+        source = wires[box.inputs[0]]
+        if box.op == "copy":
+            if all((wires[w].object, wires[w].span) == (source.object, source.span) for w in box.outputs):
+                return
+            raise ValueError("Process copy outputs must match the copied wire")
+        cursor = source.span.offset
+        for wire_id in box.outputs:
+            span = wires[wire_id].span
+            if span.offset != cursor:
+                raise ValueError("Process split must partition its input span")
+            cursor = span.end
+        if cursor == source.span.end:
+            return
+        raise ValueError("Process split must reach the end of its input span")
+    raise ValueError(f"Invalid process operation or arity for {box.op}")
+
+
 def _partition(data, size, path, schema):
     legacy = schema == PARTITION
     kinds = {
@@ -324,6 +439,7 @@ def _partition(data, size, path, schema):
         segments=segments, sections=sections, symbols=symbols, regions=regions,
         coverage=coverage, theorems=_theorems(data, size), tokens=tokens, cst_nodes=nodes, views=views,
         format=format, morphisms=morphisms, byte_exact=data.get("byte_exact") is True,
+        process_diagram=_process_diagram(data["process_diagram"], size) if "process_diagram" in data else None,
     )
 
 

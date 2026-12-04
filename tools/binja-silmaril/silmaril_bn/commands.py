@@ -93,8 +93,8 @@ def _show(bv):
             reports.append(("TBytes decomposition tree", cst_graph))
         if artifact.segments or artifact.sections:
             reports.append(("ELF layout and file regions", layout_graph))
-        if artifact.morphisms or artifact.theorems:
-            reports.append(("Parser morphisms & provenance", provenance_graph))
+        if artifact.process_diagram or artifact.morphisms or artifact.theorems:
+            reports.append(("Parser process diagram & provenance", provenance_graph))
         if not reports:
             reports.append(("File regions and coverage", layout_graph))
         choice = 0 if len(reports) == 1 else bn.get_choice_input(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from copy import copy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
 import importlib.util
@@ -69,6 +69,40 @@ def email_document():
         views=[field],
         morphisms=[dict(span, source="Email", target="HeaderBlock", kind="DecoderParser")],
     )
+
+
+def email_process_document():
+    doc = email_document()
+    size = doc["file"]["size"]
+    retained = dict(retains_parsed=True, retains_raw_link=False)
+    original = dict(retains_parsed=False, retains_raw_link=True)
+
+    def wire(index, obj, offset, length, kind="bytes", retention=None):
+        return dict(id=f"w{index}", object=obj, offset=offset, length=length, kind=kind, retention=retention)
+
+    def box(index, op, label, inputs, outputs, offset, length, retention=None):
+        return dict(id=f"b{index}", op=op, label=label, kind="DecoderParser", offset=offset, length=length,
+                    inputs=[f"w{i}" for i in inputs], outputs=[f"w{i}" for i in outputs], retention=retention)
+
+    doc["process_diagram"] = dict(
+        category="Graded Retention DecoderParser", monoidal="SymmetricMonoidal + CopyDelete",
+        inputs=["w0"], outputs=["w3", "w5", "w6"],
+        wires=[
+            wire(0, "Email", 0, size), wire(1, "HeaderWire", 0, 8), wire(2, "BodySlice", 8, size - 8),
+            wire(3, "HeaderBlock", 0, 6), wire(4, "MultipartMime", 8, size - 8),
+            wire(5, "MimePart 1", 8, 5), wire(6, "TransferDecoded", 13, size - 13, "decoded", retained),
+            wire(7, "RawLink", 13, size - 13, "dropped", original), wire(8, "MimePart 2", 13, size - 13),
+        ],
+        boxes=[
+            box(0, "split", "RFC 5322 frame split", [0], [1, 2], 0, size),
+            box(1, "morphism", "Read RFC 5322 fields", [1], [3], 0, 6),
+            box(2, "morphism", "Read MIME boundary", [2], [4], 8, size - 8),
+            box(3, "split", "MIME boundary split", [4], [5, 8], 8, size - 8),
+            box(4, "morphism", "base64", [8], [6, 7], 13, size - 13, retained),
+            box(5, "discard", "Drop raw link", [7], [], 13, size - 13, retained),
+        ],
+    )
+    return doc
 
 
 def layout_document():
@@ -170,6 +204,82 @@ class PluginTests(unittest.TestCase):
         self.assertFalse(graph.is_addressable)
         self.assertEqual(len(graph.nodes), nodes)
         self.assertEqual(sum(len(node.outgoing_edges) for node in graph.nodes), edges)
+
+    def test_process_diagram_validation(self):
+        doc = email_process_document()
+        diagram = normalize(doc).process_diagram
+        self.assertEqual(diagram.boxes[0].outputs, ("w1", "w2"))
+        self.assertEqual(diagram.wires[6].kind, "decoded")
+        for change, error in (
+            (lambda d: d["boxes"][1]["inputs"].append("missing"), "Unknown"),
+            (lambda d: d["boxes"][3]["inputs"].append("w1"), "multiply consumed"),
+            (lambda d: d["boxes"][4]["outputs"].append("w1"), "duplicate producer"),
+            (lambda d: d["outputs"].append("w0"), "unconsumed wires"),
+            (lambda d: d["boxes"][0]["outputs"].reverse(), "split must partition"),
+        ):
+            bad = deepcopy(doc)
+            change(bad["process_diagram"])
+            with self.assertRaisesRegex(ValueError, error):
+                normalize(bad)
+        bad = deepcopy(doc)
+        # Splice a closed loop into a valid process so each cyclic wire still has one consumer.
+        cycle = bad["process_diagram"]
+        cycle["wires"].append(dict(cycle["wires"][0], id="loop"))
+        cycle["boxes"].append(dict(cycle["boxes"][1], id="cycle", inputs=["loop"], outputs=["loop"]))
+        with self.assertRaisesRegex(ValueError, "acyclic"):
+            normalize(bad)
+
+    def test_email_process_native_flowgraph(self):
+        raw, _ = make_email_views()
+        doc = email_process_document()
+        doc["theorems"] = [dict(decl="Demo.header", kind="parses")]
+        self.annotator.annotate_views(raw, doc)
+        graph = self.graphs.provenance_graph(self.annotator.loaded_artifact(raw))
+        by_title = {node.lines[0].tokens[0].text: node for node in graph.nodes}
+        root = by_title["IN │ Email"]
+        split = by_title["⊗  RFC 5322 frame split"]
+        header = by_title["Read RFC 5322 fields  [DecoderParser]"]
+        mime = by_title["Read MIME boundary  [DecoderParser]"]
+        multipart = by_title["⊗  MIME boundary split"]
+        self.assertEqual(root.outgoing_edges, [(BranchType.UnconditionalBranch, split)])
+        self.assertEqual([target for _, target in split.outgoing_edges], [header, mime])
+        self.assertEqual(mime.outgoing_edges, [(BranchType.UnconditionalBranch, multipart)])
+        transfer = by_title["base64  [DecoderParser]"]
+        self.assertIn((BranchType.UnconditionalBranch, transfer), multipart.outgoing_edges)
+        self.assertIn((BranchType.FalseBranch, by_title["⏚  Drop raw link"]), transfer.outgoing_edges)
+        self.assertIn((BranchType.TrueBranch, by_title["OUT │ TransferDecoded"]), transfer.outgoing_edges)
+        provenance = by_title["Lean theorem provenance"]
+        self.assertFalse(any(target is provenance for node in graph.nodes for _, target in node.outgoing_edges))
+        self.assertTrue(provenance.outgoing_edges)
+
+    def test_legacy_process_uses_span_containment_and_copy(self):
+        from silmaril_bn.process import legacy_diagram
+
+        doc = email_document()
+        doc["morphisms"] = [
+            dict(source=src, target=dst, kind="DecoderParser", offset=offset, length=width,
+                 label=dst, retention=retention)
+            for src, dst, offset, width, retention in (
+                ("Email", "HeaderBlock", 0, 6, None),
+                ("Email", "BodySlice", 8, 10, None),
+                ("BodySlice", "MimePart", 8, 10, None),
+                ("BodySlice", "MimePart", 12, 6, None),
+                ("MimePart", "TransferDecoded", 13, 5, {"retains_raw_link": False}),
+            )
+        ]
+        raw, _ = make_email_views()
+        artifact = self.annotator.annotate_views(raw, doc)
+        self.assertIsNone(artifact.process_diagram)
+        diagram = legacy_diagram(artifact)
+        self.assertEqual({box.op for box in diagram.boxes}, {"copy", "split", "morphism", "discard"})
+        by_wire = {w.id: w for w in diagram.wires}
+        transfer = next(box for box in diagram.boxes if box.label == "TransferDecoded")
+        self.assertEqual(by_wire[transfer.inputs[0]].span, Span(12, 6))
+        graph = self.graphs.provenance_graph(self.annotator.loaded_artifact(raw))
+        labels = [node.lines[0].tokens[0].text for node in graph.nodes]
+        self.assertIn("Δ  Share source bytes", labels)
+        self.assertIn("⊗  Split disjoint spans", labels)
+        self.assertIn("⏚  Drop raw link", labels)
 
     def test_normalize_three_schemas(self):
         layout, pages, partition = map(normalize, (layout_document(), pages_document(), partition_document()))
@@ -518,7 +628,7 @@ class PluginTests(unittest.TestCase):
                 callbacks.pop()()
                 self.assertTrue(elf.tags and raw.tags)
             show(elf)
-            self.assertIn("Parser morphisms & provenance", elf.reports[0][0])
+            self.assertIn("Parser process diagram & provenance", elf.reports[0][0])
             with patch.object(gui, "run_raw", side_effect=ValueError("invalid <ELF> with A & B")) as run_raw:
                 run(elf)
                 run_raw.assert_called_once_with(raw, "", "/opt/silmaril/silmaril-parse", "/opt/silmaril/elf-staged")
@@ -623,12 +733,23 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(artifact.sha256, sha256(blob).hexdigest())
                 self.assertTrue(artifact.byte_exact)
                 self.assertTrue(artifact.morphisms)
+                diagram = artifact.process_diagram
+                self.assertIsNotNone(diagram)
+                wires = {w.id: w for w in diagram.wires}
                 self.assertEqual(sum(t.span.length for t in artifact.tokens), len(blob))
                 if fmt == "elf":
                     loads = [Segment(s.span.offset, s.span.length, s.vaddr, s.vaddr + s.memsz)
                              for s in artifact.segments if s.kind == 1]
                     raw, active = make_views(blob, loads)
                     self.assertTrue(artifact.sections and artifact.symbols)
+                    self.assertEqual(diagram.category, "DecoderParser")
+                    self.assertEqual(diagram.boxes[0].op, "copy")
+                    resolvers = [b for b in diagram.boxes if len(b.inputs) == 2]
+                    self.assertEqual(len(resolvers), 2)
+                    for box in resolvers:
+                        self.assertEqual([wires[w].object for w in box.inputs],
+                                         ["SymbolTableSlice", "StringTableSlice"])
+                        self.assertEqual([wires[w].object for w in box.outputs], ["SymbolTable"])
                 else:
                     raw = active = BinaryView("Raw", blob, start=0x1000)
                     raw.file = FileMetadata({"Raw": raw}, str(fixture))
@@ -638,6 +759,10 @@ class PluginTests(unittest.TestCase):
                     self.assertEqual(transfer.retention, {"retains_raw_link": False, "retains_parsed": True})
                     self.assertTrue({"header_block", "header_body_separator", "mime_part", "boundary",
                                      "preamble", "epilogue"} <= {n.kind for n in artifact.cst_nodes})
+                    self.assertEqual(diagram.category, "Graded Retention DecoderParser")
+                    self.assertTrue(any(b.op == "split" and b.label == "MIME boundary split" for b in diagram.boxes))
+                    discard, = [b for b in diagram.boxes if b.op == "discard"]
+                    self.assertEqual(wires[discard.inputs[0]].object, "RawLink")
                 self.annotator.annotate_views(active, doc)
                 state = self.annotator.loaded_artifact(raw)
                 tag_types = {tag.type.name for _, tag in raw.tags}
@@ -649,6 +774,17 @@ class PluginTests(unittest.TestCase):
                     self.assertTrue(active.tags)
                 for graph in (self.graphs.cst_graph, self.graphs.layout_graph, self.graphs.provenance_graph):
                     self.assertTrue(graph(state).nodes)
+                if fmt == "elf":
+                    with patch.object(self.graphs, "REPORT_LIMIT", 24):
+                        reduced = self.graphs.provenance_graph(state)
+                    labels = {node: node.lines[0].tokens[0].text for node in reduced.nodes}
+                    self.assertTrue(any("more section lanes" in title for title in labels.values()))
+                    self.assertTrue(any(title.startswith("Read ELF64 header") for title in labels.values()))
+                    for node in (n for n, title in labels.items() if title.startswith("Resolve symbols")):
+                        upstream = [parent for parent in reduced.nodes
+                                    for _, target in parent.outgoing_edges if target is node]
+                        self.assertEqual(len(upstream), 2)
+                    self.assertEqual(sum(title.startswith("Resolve symbols") for title in labels.values()), 2)
                 raw_line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "data")], raw.start)
                 line = LinearDisassemblyLine(LinearDisassemblyLineType.DataVariableLineType, None, None, raw_line, raw)
                 rendered, = self.layer.apply_to_linear_view_object(None, None, None, [line])
@@ -684,6 +820,7 @@ class PluginTests(unittest.TestCase):
             tree = normalize(run_parser(path, executable))
         self.assertEqual(sum(n.kind == "multipart_mime" for n in tree.cst_nodes), 2)
         self.assertEqual(sum(e.target == "MultipartMime" for e in tree.morphisms), 2)
+        self.assertEqual(sum(b.label == "MIME boundary split" for b in tree.process_diagram.boxes), 2)
         self.assertEqual(tree.sha256, sha256(nested).hexdigest())
 
     def test_real_export_to_annotations_layer_and_layout_graph(self):
