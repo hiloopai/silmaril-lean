@@ -62,11 +62,11 @@ theorem equiv_iff_normalize_eq {a b : NBytes} : a ≈ b ↔ normalize a = normal
 /-- Well-formed trees with equal `toList` have equal `byteLen`. -/
 theorem byteLen_eq_of_equiv {a b : NBytes} (ha : a.wf = true) (hb : b.wf = true)
     (h : a ≈ b) : a.byteLen = b.byteLen := by
-  rw [← NBytes.toList_length ha, ← NBytes.toList_length hb, equiv_iff.mp h]
+  rw [← toList_length ha, ← toList_length hb, equiv_iff.mp h]
 
 /-- Well-formed trees with equal `toList` give the same result at every byte offset. -/
 theorem get?_eq_of_equiv {a b : NBytes} (ha : a.wf = true) (hb : b.wf = true)
     (h : a ≈ b) (i : Nat) : a.get? i = b.get? i := by
-  rw [NBytes.get?_spec ha, NBytes.get?_spec hb, equiv_iff.mp h]
+  rw [get?_spec ha, get?_spec hb, equiv_iff.mp h]
 
 end Silmaril.NBytes

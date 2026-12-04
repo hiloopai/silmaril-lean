@@ -65,11 +65,11 @@ theorem equiv_iff_normalize_eq {a b : NTokens τ} : a ≈ b ↔ normalize a = no
 /-- Well-formed trees with equal `toList` have equal `tokenCount`. -/
 theorem tokenCount_eq_of_equiv {a b : NTokens τ} (ha : a.wf = true) (hb : b.wf = true)
     (h : a ≈ b) : a.tokenCount = b.tokenCount := by
-  rw [← NTokens.toList_length ha, ← NTokens.toList_length hb, equiv_iff.mp h]
+  rw [← toList_length ha, ← toList_length hb, equiv_iff.mp h]
 
 /-- Well-formed trees with equal `toList` give the same result at every token index. -/
 theorem get?_eq_of_equiv {a b : NTokens τ} (ha : a.wf = true) (hb : b.wf = true)
     (h : a ≈ b) (k : Nat) : a.get? k = b.get? k := by
-  rw [NTokens.get?_spec ha, NTokens.get?_spec hb, equiv_iff.mp h]
+  rw [get?_spec ha, get?_spec hb, equiv_iff.mp h]
 
 end Silmaril.NTokens

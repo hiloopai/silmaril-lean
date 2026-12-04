@@ -25,9 +25,10 @@ theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) 
     -- leafBytes (0, _) = [] so membership is vacuously false
     simp [NBytes.leafBytes] at hb
   | succ n ih =>
-    -- leafBytes (n+1, val) = val % 256 :: leafBytes (n, val/256) by definition
-    have heq : NBytes.leafBytes (n + 1, val) = val % 256 :: NBytes.leafBytes (n, val / 256) := rfl
-    rw [heq, List.mem_cons] at hb
+    -- leafBytes (Nat.succ n, val) = val % 256 :: leafBytes (n, val/256) by definition
+    simp only [show NBytes.leafBytes (Nat.succ n, val) =
+                 val % 256 :: NBytes.leafBytes (n, val / 256) from rfl,
+               List.mem_cons] at hb
     rcases hb with rfl | hb'
     · exact Nat.mod_lt _ (by omega)
     · exact ih (val / 256) hb'
@@ -41,13 +42,13 @@ mutual
     cases t with
     | leaf p =>
       obtain ⟨len, val⟩ := p
-      -- NBytes.toList (leaf p) reduces to leafBytes p via toList_leaf_eq
-      simp only [NTree.toList_leaf_eq] at hb
-      exact leafBytes_lt len val b hb
+      -- NBytes.toList (leaf p) = leafBytes (len, val) by definitional equality
+      have hb' : b ∈ NBytes.leafBytes (len, val) := hb
+      exact leafBytes_lt len val b hb'
     | branch cs csz tot =>
-      -- NBytes.toList (branch cs csz tot) reduces to toListChildren leafBytes cs
-      simp only [NTree.toList_branch_eq] at hb
-      exact toList_lt_children cs b hb
+      -- NBytes.toList (branch cs csz tot) = toListChildren leafBytes cs definitionally
+      have hb' : b ∈ NTree.toListChildren NBytes.leafBytes cs := hb
+      exact toList_lt_children cs b hb'
   termination_by sizeOf t
 
   private theorem toList_lt_children (cs : List NBytes) (b : Nat)
@@ -74,9 +75,12 @@ theorem toList_lt (t : NBytes) (b : Nat) (hb : b ∈ t.toList) : b < 256 :=
 /-- If every element of `bs` is < 256, then `bs.map (· % 256) = bs`. -/
 private theorem map_mod256_eq_id (bs : List Nat) (h : ∀ b ∈ bs, b < 256) :
     bs.map (· % 256) = bs := by
+  -- Revert h so the IH includes it as a parameter
+  revert h
   induction bs with
-  | nil => rfl
+  | nil => intro _; rfl
   | cons b rest ih =>
+    intro h
     have hb    : b % 256 = b := Nat.mod_eq_of_lt (h b (List.mem_cons_self _ _))
     have hrest : ∀ b' ∈ rest, b' < 256 :=
       fun b' hb' => h b' (List.mem_cons_of_mem _ hb')
