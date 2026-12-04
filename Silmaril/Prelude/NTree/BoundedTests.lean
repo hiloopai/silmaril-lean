@@ -41,7 +41,7 @@ example :
 example :
     let t : NTokens Nat := NTree.branch [NTree.leaf 7] [1] 1
     let x := NTokensOf.mk t (by decide +kernel) rfl
-    x.forget = t := by decide +kernel
+    x.forget = t := rfl
 
 /-! ## NBytesOf -/
 
@@ -82,7 +82,8 @@ example :
 example :
     let x : NTokensBounded Nat 1 := NTokensBounded.ofExact (NTokensOf.singleton 42)
     let y := NTokensBounded.weaken (m := 1) (n := 5) (by omega) x
-    y.count ≤ 5 := y.count_le
+    y.count ≤ 5 := by
+  intro x y; exact y.count_le
 
 -- toExact recovers exact tree
 example :
