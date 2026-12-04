@@ -38,13 +38,13 @@ inductive Tag where
 namespace RWX
 
 /-- Test the read mask (`4`). -/
-def read (p : RWX) : Bool := decide (p.bits.val / 4 % 2 = 1)
+def read (p : RWX) : Bool := decide ((p.bits.val &&& 4) = 4)
 
 /-- Test the write mask (`2`). -/
-def write (p : RWX) : Bool := decide (p.bits.val / 2 % 2 = 1)
+def write (p : RWX) : Bool := decide ((p.bits.val &&& 2) = 2)
 
 /-- Test the execute mask (`1`). -/
-def execute (p : RWX) : Bool := decide (p.bits.val % 2 = 1)
+def execute (p : RWX) : Bool := decide ((p.bits.val &&& 1) = 1)
 
 /-- W^X safety: write and execute may not both be present. -/
 def wxSafe (p : RWX) : Bool := !(p.write && p.execute)
