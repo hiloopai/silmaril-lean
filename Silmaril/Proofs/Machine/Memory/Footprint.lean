@@ -18,37 +18,37 @@ theorem point_restrictScope' [DecidablePred (· ∈ s)] (m : Memory) :
   funext i
   apply Set.ext
   intro x
-  rw [mem_point (Memory.restrictScope s m) i x]
+  rw [Memory.restrictScope, Memory.point_ofReader]
   by_cases h : i ∈ s
-  · simp [Memory.restrictScope, h, mem_point]
-  · simp [Memory.restrictScope, h, mem_point]
+  · simp [h]
+  · simp [h]
 
 theorem point_eraseScope' [DecidablePred (· ∈ s)] (m : Memory) :
     (Memory.eraseScope s m).point = s.erase m.point := by
   funext i
   apply Set.ext
   intro x
-  rw [mem_point (Memory.eraseScope s m) i x]
+  rw [Memory.eraseScope, Memory.point_ofReader]
   by_cases h : i ∈ s
-  · simp [Memory.eraseScope, h, mem_point]
-  · simp [Memory.eraseScope, h, mem_point]
+  · simp [h]
+  · simp [h]
 
 theorem point_overwriteScope' [DecidablePred (· ∈ s)] (q p : Memory) :
     (Memory.overwriteScope s q p).point = s.overwrite q.point p.point := by
   funext i
   apply Set.ext
   intro x
-  rw [mem_point (Memory.overwriteScope s q p) i x]
+  rw [Memory.overwriteScope, Memory.point_ofReader]
   by_cases h : i ∈ s
-  · simp [Memory.overwriteScope, h, mem_point]
-  · simp [Memory.overwriteScope, h, mem_point]
+  · simp [h]
+  · simp [h]
 
 theorem point_patchDefined' (q p : Memory) :
     (Memory.patchDefined q p).point = Footprint.patch q.point p.point := by
   funext i
   apply Set.ext
   intro x
-  rw [mem_point (Memory.patchDefined q p) i x]
+  rw [Memory.patchDefined, Memory.point_ofReader]
   cases hq : q.readByte? i <;> cases hp : p.readByte? i <;>
     simp [hq, hp, mem_point, Footprint.patch]
 

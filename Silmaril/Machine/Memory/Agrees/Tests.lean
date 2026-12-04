@@ -36,7 +36,7 @@ example : Silmaril.PossibleString.PackedSlice.read demo.point ⟨1, 2⟩ = ∅ :
   (Memory.readPacked?_eq_none_iff demo _).mp (by decide)
 
 example : PossibleMemory.read demo.point 1 2 = [{2}, ∅] := by
-  simp [PossibleMemory.read, PossibleMemory.cell, Memory.point, demo, Memory.ofReader,
+  simp [PossibleMemory.read, PossibleMemory.cell, demo, Memory.ofReader,
     List.range_succ]
 
 example : PossibleMemory.readFill 0 demo.point demo.deterministic_point 1 2 = [2, 0] := by
