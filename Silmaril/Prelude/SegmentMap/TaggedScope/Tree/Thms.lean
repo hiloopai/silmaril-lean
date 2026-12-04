@@ -371,6 +371,43 @@ private def laterLeaf : Leaf Nat := ⟨20, ⟨8, 2⟩, by decide⟩
 private def directTree : ATree Nat (Leaf Nat) :=
   .node 10 (.node 5 (.leaf leftLeaf) (.leaf rightLeaf)) (.leaf laterLeaf)
 
+private theorem sorted_fixture : sorted fixture = [leftLeaf, rightLeaf, laterLeaf] := by
+  let R : Leaf Nat → Leaf Nat → Prop := fun left right =>
+    left.span.start < right.span.start ∨ left = right
+  apply List.Perm.eq_of_pairwise (le := R)
+  · intro a b ha hb hab hba
+    rcases hab with hab | rfl
+    · rcases hba with hba | hba
+      · omega
+      · exact hba.symm
+    · rfl
+  · apply List.Pairwise.imp (R := fun left right : Leaf Nat =>
+      left.span.stop ≤ right.span.start)
+    · intro left right h
+      exact Or.inl (by
+        have hpositive : left.span.start < left.span.stop := by
+          simpa [Span.Absolute.stop] using left.positive
+        omega)
+    · exact sorted_ordered fixture
+  · simp [R, leftLeaf, rightLeaf, laterLeaf]
+  · have p0 : [laterLeaf, leftLeaf, rightLeaf].Perm [leftLeaf, rightLeaf, laterLeaf] :=
+      (List.Perm.swap leftLeaf laterLeaf [rightLeaf]).trans
+        (List.Perm.cons leftLeaf (List.Perm.swap rightLeaf laterLeaf []))
+    exact (sorted_perm fixture).trans (by
+      convert p0 using 1
+      simp [fixture, leftLeaf, rightLeaf, laterLeaf])
+
+private def builtTree : ATree Nat (Leaf Nat) :=
+  (BinTree.balanced (materialize [leftLeaf, rightLeaf, laterLeaf] leftLeaf) 3).annotate
+    measure combine
+
+private theorem build_fixture : build fixture = some builtTree := by
+  rw [build, sorted_fixture]
+  rfl
+
+example : View.lookup (ofTaggedScope emptyFixture) 0 = none := by
+  simp [View.lookup, ofTaggedScope, build, sorted, emptyFixture]
+
 example : lookupATree 2 directTree = some leftLeaf := by rfl
 
 example : lookupATree 3 directTree = some rightLeaf := by rfl
