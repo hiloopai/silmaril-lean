@@ -255,8 +255,9 @@ file. Opening a `car:` store loads the archive's blocks into memory.
 For large databases, serve ranges from the portable Xorb closure.
 The current Hosted logical Xorb endpoint limits the entire blob to
 256 MiB. For supported blobs with Hosted-compatible packing, use
-`--xorb-endpoint` for logical Hosted upload and SQLite reads. The source-only packer
-includes local registry artifacts and links in-tree Lake path imports. Dump-backed packing also checks the
-existing Lake inputs and derives the SQL projection from the existing
-checker. Git repo and Lean export links are reserved by the schema for
+`--xorb-endpoint` for logical Hosted upload and SQLite reads.
+
+The source-only packer includes local registry artifacts and links
+in-tree Lake path imports. Dump-backed packing also checks the existing
+Lake inputs and derives the SQL projection from the existing checker. Git repo and Lean export links are reserved by the schema for
 producers that supply those blocks.

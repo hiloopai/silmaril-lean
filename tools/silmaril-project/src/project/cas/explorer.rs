@@ -65,27 +65,7 @@ fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &Path, depth: usize) -
             if filename != SQLITE_NAME || !kind.is_file() {
                 bail!("reserved Explorer path must be a regular file named {SQLITE_NAME}");
             }
-            let mut actual = fs::File::open(&path).into_diagnostic()?;
-            let mut expected = fs::File::open(sqlite).into_diagnostic()?;
-            let mut remaining = expected.metadata().into_diagnostic()?.len();
-            let mut left = [0; 64 * 1024];
-            let mut right = [0; 64 * 1024];
-            while remaining != 0 {
-                let len = remaining.min(left.len() as u64) as usize;
-                expected.read_exact(&mut left[..len]).into_diagnostic()?;
-                match actual.read_exact(&mut right[..len]) {
-                    Ok(()) if left[..len] == right[..len] => {}
-                    Ok(()) => bail!("{} differs from projection.sqlite", path.display()),
-                    Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
-                        bail!("{} differs from projection.sqlite", path.display());
-                    }
-                    Err(e) => return Err(e).into_diagnostic(),
-                }
-                remaining -= len as u64;
-            }
-            if actual.read(&mut [0]).into_diagnostic()? != 0 {
-                bail!("{} differs from projection.sqlite", path.display());
-            }
+            check_sqlite(&path, sqlite)?;
         } else if kind.is_dir() {
             children.push(Entry {
                 name: filename.as_bytes().to_vec().into(),
@@ -109,6 +89,34 @@ fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &Path, depth: usize) -
         }
     }
     pack::directory(cas, children)
+}
+
+fn check_sqlite(path: &Path, sqlite: &Path) -> Result<()> {
+    let mut actual = fs::File::open(path).into_diagnostic()?;
+    let mut expected = fs::File::open(sqlite).into_diagnostic()?;
+    let mut remaining = expected.metadata().into_diagnostic()?.len();
+    if actual.metadata().into_diagnostic()?.len() != remaining {
+        bail!("{} differs from projection.sqlite", path.display());
+    }
+    let mut left = [0; 64 * 1024];
+    let mut right = [0; 64 * 1024];
+    while remaining != 0 {
+        let len = remaining.min(left.len() as u64) as usize;
+        expected.read_exact(&mut left[..len]).into_diagnostic()?;
+        match actual.read_exact(&mut right[..len]) {
+            Ok(()) if left[..len] == right[..len] => {}
+            Ok(()) => bail!("{} differs from projection.sqlite", path.display()),
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                bail!("{} differs from projection.sqlite", path.display());
+            }
+            Err(e) => return Err(e).into_diagnostic(),
+        }
+        remaining -= len as u64;
+    }
+    if actual.read(&mut [0]).into_diagnostic()? != 0 {
+        bail!("{} differs from projection.sqlite", path.display());
+    }
+    Ok(())
 }
 
 fn check_size(size: u64, file: &impl std::fmt::Display) -> Result<()> {
