@@ -3,22 +3,13 @@ module
 public import Silmaril.Formats.PER.Category.Defs
 public import Silmaril.Semantics.CategoryTheory.Nonempty
 
-public import Silmaril.Proofs.Formats.PER.Category.Basic
+import Silmaril.Proofs.Formats.PER.Category.Basic
 
 @[expose] public section
 
 open CategoryTheory
 
 namespace Silmaril.Formats.PER.Category
-
-def nonemptyToPER : Silmaril.Semantics.CategoryTheory.NonemptyType ⥤ Obj :=
-  Silmaril.Proofs.Formats.PER.Category.nonemptyToPER
-
-def pointedToPER : Pointed.{0} ⥤ Obj :=
-  Silmaril.Proofs.Formats.PER.Category.pointedToPER
-
-noncomputable def partialFunToPER : PartialFun.{0} ⥤ Obj :=
-  Silmaril.Proofs.Formats.PER.Category.partialFunToPER
 
 def StrictPERMap {X Y : Pointed.{0}} (f : pointedToPER.obj X ⟶ pointedToPER.obj Y) : Prop :=
   (f.fn ⟨X.point, by change X.point = X.point; rfl⟩).val = Y.point
@@ -30,11 +21,17 @@ theorem pointedToPER_map_range_iff {X Y : Pointed.{0}} (f : pointedToPER.obj X �
 theorem pointedToPER_not_full : ¬ pointedToPER.Full :=
   Silmaril.Proofs.Formats.PER.Category.pointedToPER_not_full
 
+
+instance : nonemptyToPER.Faithful := Silmaril.Proofs.Formats.PER.Category.nonemptyToPER_faithful
+instance : nonemptyToPER.Full := Silmaril.Proofs.Formats.PER.Category.nonemptyToPER_full
+instance : pointedToPER.Faithful := Silmaril.Proofs.Formats.PER.Category.pointedToPER_faithful
+instance : partialFunToPER.Faithful := Silmaril.Proofs.Formats.PER.Category.partialFunToPER_faithful
 def falsePointed : Pointed.{0} := Pointed.of (false : Bool)
 def trueConstant : pointedToPER.obj falsePointed ⟶ pointedToPER.obj falsePointed :=
   { fn := fun _ => ⟨true, rfl⟩, respects := by intro x y h; rfl }
 
 example : ¬ StrictPERMap trueConstant := by
-  exact Silmaril.Proofs.Formats.PER.Category.trueConstant_not_strict
+  intro h
+  exact Bool.noConfusion h
 
 end Silmaril.Formats.PER.Category

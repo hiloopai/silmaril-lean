@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.PER.Defs
 public import Mathlib.CategoryTheory.Category.Basic
+public import Silmaril.Semantics.CategoryTheory.Nonempty
 
 @[expose] public section
 
@@ -30,5 +31,24 @@ def quotientMap {X Y : Obj} (f : X ⟶ Y) : X.per.Quotient → Y.per.Quotient :=
   PER.Map.quotient f
 
 def equalityPER (α : Type) : Obj := { carrier := α, per := PER.equality α }
+
+def nonemptyToPER : Silmaril.Semantics.CategoryTheory.NonemptyType ⥤ Obj where
+  obj X := equalityPER X.obj
+  map f :=
+    { fn := fun x => ⟨f.hom x.val, by change f.hom x.val = f.hom x.val; rfl⟩
+      respects := by intro x y h; change f.hom x.val = f.hom y.val; exact congrArg (fun z => f.hom z) h }
+  map_id := by intro X; cases X; rfl
+  map_comp := by intro X Y Z f g; cases X; cases Y; cases Z; cases f; cases g; rfl
+
+def pointedToPER : Pointed.{0} ⥤ Obj where
+  obj X := equalityPER X.X
+  map f :=
+    { fn := fun x => ⟨f.toFun x.val, by change f.toFun x.val = f.toFun x.val; rfl⟩
+      respects := by intro x y h; change f.toFun x.val = f.toFun y.val; exact congrArg f.toFun h }
+  map_id := by intro X; cases X; rfl
+  map_comp := by intro X Y Z f g; cases X; cases Y; cases Z; cases f; cases g; rfl
+
+noncomputable def partialFunToPER : PartialFun.{0} ⥤ Obj :=
+  partialFunToPointed ⋙ pointedToPER
 
 end Silmaril.Formats.PER.Category
