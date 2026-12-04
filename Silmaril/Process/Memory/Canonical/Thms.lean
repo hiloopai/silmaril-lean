@@ -39,6 +39,32 @@ theorem backing_eq_some_iff {memory : Silmaril.Process.Memory} {address : Nat}
   | none => simp
   | some raw => simp
 
+/-- A successful permission-checked read agrees with the canonical backing at each lane. -/
+theorem readWith_backing_get {memory : Silmaril.Process.Memory} {access : Access}
+    {address length : Nat} {bytes : List Byte}
+    (read : memory.readWith access address length = some bytes)
+    (index : Nat) (bound : index < bytes.length) :
+    memory.backing.readByte? (address + index) = some (UInt8.ofBitVec (bytes[index])) := by
+  rw [backing_apply, readWith_get read index bound]
+  rfl
+
+/-- A successful checked write projects each written byte through the canonical backing. -/
+theorem writeBytes_backing_get {before after : Silmaril.Process.Memory}
+    {address : Nat} {bytes : List Byte}
+    (written : before.writeBytes address bytes = some after)
+    (index : Nat) (bound : index < bytes.length) :
+    after.backing.readByte? (address + index) = some (UInt8.ofBitVec (bytes[index])) := by
+  rw [backing_apply, writeBytes_get written index bound]
+  rfl
+
+/-- A checked write preserves projected backing outside its byte footprint. -/
+theorem writeBytes_backing_outside {before after : Silmaril.Process.Memory}
+    {address : Nat} {bytes : List Byte}
+    (written : before.writeBytes address bytes = some after) {location : Nat}
+    (outside : location < address ∨ address + bytes.length ≤ location) :
+    after.backing.readByte? location = before.backing.readByte? location := by
+  rw [backing_apply, backing_apply, writeBytes_writesOnly written |>.2 location outside]
+
 @[simp] theorem project_regions (memory : Silmaril.Process.Memory) :
     (project memory).regions = memory.regions := rfl
 

@@ -35,7 +35,7 @@ The caller supplies finiteness through the concrete `ByteMemory` argument. -/
 def recompose (regions : List Region) (bytes : ByteMemory) : Silmaril.Process.Memory :=
   ⟨regions, bytes⟩
 
-/-- Recompose the value projection using a supplied finite backing map. -/
+/-- Replace the retained regions with a supplied finite backing map. The canonical backing in the projection is checked separately by `recomposeBacking_agrees`. -/
 def recomposeBacking (projection : Projection) (bytes : ByteMemory) : Silmaril.Process.Memory :=
   recompose projection.regions bytes
 

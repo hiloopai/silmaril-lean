@@ -189,9 +189,13 @@ projection in [`Silmaril.Process.Memory.Canonical`](../Silmaril/Process/Memory/C
 `Memory.ofReader` seam. The laws use `Memory.readByte?`,
 `Memory.readByte?_ofReader`, `Memory.ofReader_readByte?` and
 `Memory.mem_point_iff_readByte?`. `Projection` retains regions beside the
-value-only memory. Finite-map recomposition, BitVec 8/UInt8 agreement, stored
-zero, holes, checked reads, writes, metadata retention and outside-span framing
-remain explicit in this adapter.
+value-only memory. Finite-map recomposition is a same-region replacement and
+its actual backing agreement is stated separately. BitVec 8/UInt8 agreement,
+stored zero, holes, checked reads, writes, metadata retention and outside-span
+framing remain explicit in this adapter. The general read and write projection
+lemmas reuse `readWith_get`, `writeBytes_get` and `writeBytes_writesOnly`, while
+`readWith_eq` supplies the converse under its existing permission and backing
+premises.
 
 The adapter keeps its interface direct and value-only. It adds no range-first agreement, span,
 packed-byte or permission representation. It does not change mapping, access,
