@@ -3,6 +3,7 @@ module
 public import Silmaril.Prelude.BinTree.Thms
 public import Silmaril.Prelude.SegmentMap.TaggedScope.Thms
 public import Silmaril.Prelude.SegmentMap.TaggedScope.Tree.Defs
+public meta import Silmaril.Prelude.SegmentMap.TaggedScope.Tree.Defs
 
 @[expose] public section
 
@@ -404,6 +405,14 @@ private def builtTree : ATree Nat (Leaf Nat) :=
 private theorem build_fixture : build fixture = some builtTree := by
   rw [build, sorted_fixture]
   rfl
+
+private def observed (leaf : Leaf Nat) : Nat × Nat × Nat :=
+  (leaf.tag, leaf.span.start, leaf.span.length)
+
+#guard ((View.lookup (ofTaggedScope fixture) 2).map observed == some (10, 0, 3))
+#guard ((View.lookup (ofTaggedScope fixture) 3).map observed == some (10, 3, 2))
+#guard ((View.lookup (ofTaggedScope fixture) 6).map observed == none)
+#guard ((View.lookup (ofTaggedScope fixture) 10).map observed == none)
 
 example : View.lookup (ofTaggedScope emptyFixture) 0 = none := by
   simp [View.lookup, ofTaggedScope, build, sorted, emptyFixture]
