@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Category.Parser.Defs
+public import Silmaril.Formats.Category.Parser.Monoidal.Thms
 public import Mathlib.CategoryTheory.Limits.Shapes.Terminal
 public import Mathlib.CategoryTheory.Limits.Shapes.FiniteLimits
 public import Mathlib.CategoryTheory.Limits.Preserves.Finite

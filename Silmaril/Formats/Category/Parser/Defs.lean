@@ -120,6 +120,17 @@ instance : Category DecoderParser where
   comp_id f := Hom.ext (funext fun x => Option.bind_fun_some (f.transport x)) rfl
   assoc f g h := Hom.ext (funext fun x => Option.bind_assoc (f.transport x) g.transport h.transport) rfl
 
+/-- Enrich a successful parse with its input, retaining the same success domain. -/
+def retainInput (X : DecoderParser) : DecoderParser :=
+  ⟨X.Input, X.Input × X.Output, fun x => (X.parse x).map (x, ·)⟩
+
+/-- Forget the retained input while keeping the parser square on the original carrier. -/
+def toParsed (X : DecoderParser) : X.retainInput ⟶ X :=
+  ⟨some, Prod.snd, by
+    intro x a h
+    obtain ⟨out, hout, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact hout⟩
+
 /-- Present an executable parser by its graph, retaining the whole square. -/
 def toFunRel : DecoderParser ⥤ FunRelParser where
   obj := graph

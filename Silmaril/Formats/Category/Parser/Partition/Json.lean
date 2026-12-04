@@ -1,6 +1,6 @@
 module
 
-public import Lean.Data.Json
+public import Silmaril.Formats.Category.Parser.Partition.Process.Defs
 public import Silmaril.Formats.Category.Parser.Partition.Defs
 
 /-! The parse-tree sidecar uses file offsets throughout. Overlays refer to the original
@@ -48,6 +48,7 @@ structure Details where
   morphisms : Array Morphism := #[]
   header : Option Json := none
   theorems : Array Json := #[]
+  processDiagram : Option ProcessDiagram := none
 
 def spanFields (s : Span.Absolute) : List (String × Json) :=
   [("offset", toJson s.start), ("length", toJson s.length)]
@@ -121,7 +122,8 @@ def exportTree {Tag : Type} (render : Tag → TagInfo) (format path : String) (b
     ("views", .arr (details.views.map Overlay.json)), ("morphisms", .arr (details.morphisms.map Morphism.json)),
     ("coverage", .arr (s.coverage.map fun (span, k) =>
       Json.mkObj (spanFields span ++ [("kind", toJson k.label)])))] ++
-    optional "header" details.header ++ optional "theorems"
+    optional "header" details.header ++ optional "process_diagram" (details.processDiagram.map ProcessDiagram.json) ++
+    optional "theorems"
       (if details.theorems.isEmpty then none else some (.arr details.theorems)))
 
 /-- Run a slice decoder in the coordinates of the parent. The reported arrow is the

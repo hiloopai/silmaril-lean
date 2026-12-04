@@ -120,6 +120,54 @@ file-backed section spans. Their overlaps are preserved. -/
   (ELF.sectionRegions Sec.header ast.2.1.sections).map fun r =>
     ⟨r.kind, ⟨min ast.1.width r.span.start, min ast.1.width (max r.span.start r.span.stop)⟩⟩
 
+private def isSymbolTable (sh : SectionHeader) : Bool :=
+  sh.kind == SHT_SYMTAB || sh.kind == SHT_DYNSYM
+
+private def sliceObject (sh : SectionHeader) : String :=
+  if isSymbolTable sh then "SymbolTableSlice"
+  else if sh.kind == SHT_STRTAB then "StringTableSlice" else "SectionPayload"
+
+/-- Run the staged symbol reader against two independent byte slices. The reader sees
+a virtual adjacent layout even if the source ELF's on-disk sections overlap. -/
+private def symbolDecoder (entrySize : Nat) : DecoderParser :=
+  ⟨Formats.Bytes × Formats.Bytes, List ObjectSymbol, fun (sym, strings) => do
+    guard (entrySize == 24)
+    let strs : SectionHeader := ⟨0, SHT_STRTAB, 0, 0, sym.length, strings.length, 0, 0, 1, 0⟩
+    let source (off width : Nat) : Option Nat :=
+      if off < sym.length then fastRead sym.data off width
+      else fastRead strings.data (off - sym.length) width
+    (Parse.records 0 24 (sym.length / 24) (Parse.symbol strs)).run source⟩
+
+/-- The resolver square retains both input slices on the source side of its success
+domain. Its total output projection selects the resolved symbol table. -/
+private def readSymbolSlices (entrySize : Nat) (sym strings : Formats.Bytes) : Option (List ObjectSymbol) := do
+  let decoder := symbolDecoder entrySize
+  let parsed ← decoder.retainInput.parse (sym, strings)
+  return decoder.toParsed.project parsed
+
+private def sliceBytes (bytes : Formats.Bytes) (span : Silmaril.Span.Absolute) : Formats.Bytes :=
+  ⟨bytes.data.extract span.start span.stop⟩
+
+private structure Lane where
+  edge : Morphism
+  sectionIndex : Option Nat := none
+
+private def outputWire (lane : Lane) : Wire :=
+  ⟨lane.edge.target, lane.edge.span, "bytes", none⟩
+
+private def headerAndSectionLanes (bytes : Formats.Bytes) (layout : Layout)
+    (sections : List Overlay) : Array Lane := Id.run do
+  let mut lanes := #[]
+  if let some (_, edge) := observe bytes 0 ⟨0, min bytes.length layout.header.headerSize⟩
+      "ELF" "Header" "Read ELF64 header" (fun b => Parse.header.run (fastRead b.data)) then
+    lanes := lanes.push ⟨edge, none⟩
+  for ((s, i), entry) in layout.sections.zipIdx.zip sections do
+    if entry.span.length > 0 then
+      if let some (_, edge) := observe bytes 0 entry.span "ELF" (sliceObject s.header)
+          s!"{i}: {entry.name}" some then
+        lanes := lanes.push ⟨edge, some i⟩
+  return lanes
+
 def decode (bytes : Formats.Bytes) : Option LayoutAst := do
   let src := fastRead bytes.data
   let layout ← readLayout.run src
@@ -127,21 +175,54 @@ def decode (bytes : Formats.Bytes) : Option LayoutAst := do
   let sections := layout.sections.zipIdx.map fun (s, i) => sectionView bytes.length i s
   let mut views := (layout.phdrs.zipIdx.map fun (p, i) => segmentView bytes.length i p).toArray
   views := views ++ sections.toArray ++ tables.toArray
-  let mut morphisms := #[]
-  if let some (_, edge) := observe bytes 0 ⟨0, min bytes.length layout.header.headerSize⟩
-      "ELF" "Header" "Read ELF64 header" (fun b => Parse.header.run (fastRead b.data)) then
-    morphisms := morphisms.push edge
+  let lanes := headerAndSectionLanes bytes layout sections
+  let root : Wire := ⟨"ELF", ⟨0, bytes.length⟩, "bytes", none⟩
+  let rootDiagram := ProcessDiagram.start "DecoderParser" root
+  let (initial, copies) := if lanes.size > 1 then
+    rootDiagram.emit .copy "DecoderParser" "Share the ELF file" root.span #[0] (lanes.map fun _ => root)
+    else (rootDiagram, #[0])
+  let mut diagram := initial
+  let mut sectionIds : Array (Option Nat) := Array.replicate sections.length none
+  for (lane, inputId) in lanes.zip copies do
+    let (next, id) := diagram.unary lane.edge.kind lane.edge.label inputId (outputWire lane)
+    diagram := next
+    if let some i := lane.sectionIndex then
+      sectionIds := sectionIds.set! i (some id)
   for ((s, i), entry) in layout.sections.zipIdx.zip sections do
-    if entry.span.length > 0 then
-      let target := if s.header.kind == SHT_SYMTAB || s.header.kind == SHT_DYNSYM
-        then "SymbolTableSlice" else "SectionPayload"
-      if let some (_, edge) := observe bytes 0 entry.span "ELF" target s!"{i}: {entry.name}" some then
-        morphisms := morphisms.push edge
-    if s.header.kind == SHT_SYMTAB || s.header.kind == SHT_DYNSYM then
-      -- Symbol names can depend on a separate string table in the same ELF.
-      if let some (.symbols _ symbols) := (Parse.body layout.shs s.header).run src then
+    if isSymbolTable s.header then
+      let linked := s.header.link
+      let product := do
+        let strings ← sections[linked]?
+        let some si ← sectionIds[i]? | none
+        let some st ← sectionIds[linked]? | none
+        let strHeader ← layout.sections[linked]?
+        guard (strHeader.header.kind == SHT_STRTAB && entry.span.length == s.header.size &&
+          strings.span.length == strHeader.header.size)
+        let symbols ← readSymbolSlices s.header.entrySize (sliceBytes bytes entry.span)
+          (sliceBytes bytes strings.span)
+        return (strings, si, st, symbols)
+      if let some (strings, si, st, symbols) := product then
+        let strWire : Wire := ⟨"StringTableSlice", strings.span, "bytes", none⟩
+        let (next, copies) := diagram.emit .copy "DecoderParser" s!"Share {strings.name}"
+          strings.span #[st] #[strWire, strWire]
+        let kept ← copies[0]?
+        let used ← copies[1]?
+        sectionIds := sectionIds.set! linked (some kept)
+        let span : Silmaril.Span.Absolute :=
+          let lo := min entry.span.start strings.span.start
+          ⟨lo, max entry.span.stop strings.span.stop - lo⟩
+        diagram := (next.emit .morphism "DecoderParser" s!"Resolve symbols ({entry.name} ⊗ {strings.name})"
+          span #[si, used] #[⟨"SymbolTable", entry.span, "decoded", none⟩]).1
         views := views ++ (symbols.zipIdx.map fun (sym, j) =>
           symbolView layout bytes.length entry.name sym j).toArray
-  return (primary bytes tables sections, (layout, ⟨views, morphisms, some (headerJson layout.header), #[]⟩))
+      else if let some (.symbols _ symbols) := (Parse.body layout.shs s.header).run src then
+        -- Retain legacy overlays for unusual section links accepted by the staged reader.
+        views := views ++ (symbols.zipIdx.map fun (sym, j) =>
+          symbolView layout bytes.length entry.name sym j).toArray
+  return (primary bytes tables sections, (layout, {
+    views, morphisms := lanes.map (fun lane =>
+      if lane.edge.target == "StringTableSlice" then { lane.edge with target := "SectionPayload" }
+      else lane.edge), header := some (headerJson layout.header),
+    processDiagram := some diagram }))
 
 end Silmaril.Elf.Staged.Partition

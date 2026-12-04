@@ -61,6 +61,11 @@ private def summary (fields : List RawField) : Lean.Json :=
   Lean.Json.mkObj (keys.filterMap fun key =>
     (fields.find? fun f => (fieldName f).toLower == key).map fun f => (key, toJson (headerValue f)))
 
+private def gradeJson (grade : Retention) : Option Lean.Json :=
+  some (Lean.Json.mkObj [
+    ("retains_raw_link", toJson grade.retainsRawLink),
+    ("retains_parsed", toJson grade.retainsParsed)])
+
 private def observeTransfer (body : List UInt8) (offset : Nat) (label : String)
     (encoding : Transfer.Encoding) : Option (Overlay × Morphism) := do
   let target : Parser := ⟨⟨Formats.Bytes, _, fun bytes =>
@@ -74,10 +79,7 @@ private def observeTransfer (body : List UInt8) (offset : Nat) (label : String)
   let span := ⟨offset, body.length⟩
   let view := ⟨"transfer_payload", label, span,
     some (Lean.Json.mkObj [("encoding", toJson label), ("decoded_size", toJson output.length)])⟩
-  let grade := some (Lean.Json.mkObj [
-    ("retains_raw_link", toJson target.grade.retainsRawLink),
-    ("retains_parsed", toJson target.grade.retainsParsed)])
-  return (view, ⟨"PartBody", "TransferDecoded", "Graded DecoderParser", span, label, grade⟩)
+  return (view, ⟨"PartBody", "TransferDecoded", "Graded DecoderParser", span, label, gradeJson target.grade⟩)
 
 private def boundaryOffsets (boundary : String) (wire : List UInt8) : Array (Nat × Nat) := Id.run do
   let dash := [45, 45] ++ boundary.toUTF8.data.toList
@@ -99,8 +101,8 @@ private def bodyBytes (frame : Frame) : List UInt8 := frame.body.getD []
 
 /-- The depth limit bounds recursion on untrusted input. Every nested entity must
 also consume precisely the part returned by the enclosing MIME boundary parser. -/
-private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Bool) :
-    Option (Packed EmailTag × Details) := do
+private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Bool)
+    (process : ProcessDiagram) (inputId : Nat) : Option (Packed EmailTag × Details × ProcessDiagram) := do
   let fuel + 1 := fuel | none
   let frame ← IMF.Wire.scan input.toList
   if !part then guard (!frame.fields.isEmpty)
@@ -127,6 +129,21 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
     let (_, edge) ← observe input base ⟨bodyStart, wire.length⟩
       (if part then "MimePart" else "Email") bodySource "Select original body bytes" some
     out := { out with morphisms := out.morphisms.push edge }
+  let frameSpan : Span.Absolute := ⟨base, input.length⟩
+  let bodySpan : Span.Absolute := ⟨bodyBase, wire.length⟩
+  let mut diagram := process
+  let mut headerId := inputId
+  let mut bodyId := inputId
+  if frame.body.isSome then
+    let (next, ports) := diagram.emit .split "RFC 5322 · separator CRLF on HeaderWire"
+      "RFC 5322 frame split" frameSpan #[inputId]
+      #[⟨"HeaderWire", ⟨base, bodyStart⟩, "bytes", none⟩,
+        ⟨bodySource, bodySpan, "bytes", none⟩]
+    diagram := next
+    headerId ← ports[0]?
+    bodyId ← ports[1]?
+  diagram := (diagram.unary headerEdge.kind headerEdge.label headerId
+    ⟨"HeaderBlock", headerEdge.span, "bytes", none⟩).1
   let mut bodyChildren := #[]
   if let some media := mime.media then
     guard (Entity.labelAllowed media encoding)
@@ -138,6 +155,23 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
       out := { out with morphisms := out.morphisms.push edge }
       let offsets := boundaryOffsets boundary wire
       guard (offsets.size == split.parts.length + 1)
+      let (next, multipartId) := diagram.unary edge.kind boundary bodyId
+        ⟨"MultipartMime", bodySpan, "bytes", none⟩
+      let mut ports : Array Wire := #[]
+      let mut partSlots := #[]
+      let mut stop := 0
+      for (rawPart, i) in split.parts.zipIdx do
+        let (_, start) ← offsets[i]?
+        if stop < start then
+          ports := ports.push ⟨"MIME framing", ⟨bodyBase + stop, start - stop⟩, "framing", none⟩
+        partSlots := partSlots.push ports.size
+        ports := ports.push ⟨s!"MimePart {i + 1}", ⟨bodyBase + start, rawPart.length⟩, "bytes", none⟩
+        stop := start + rawPart.length
+      if stop < wire.length then
+        ports := ports.push ⟨"Closing delimiter and epilogue",
+          ⟨bodyBase + stop, wire.length - stop⟩, "framing", none⟩
+      let (next, ids) := next.emit .split "MIME" "MIME boundary split" bodySpan #[multipartId] ports
+      diagram := next
       let preamble := split.preamble.getD []
       let mut children := #[pack (tag "preamble" "Preamble" .opaque) preamble]
       let mut pos := preamble.length
@@ -147,7 +181,10 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
         let (selected, partEdge) ← observe bodyInput bodyBase ⟨start, rawPart.length⟩
           "MultipartMime" "MimePart" s!"Part {i + 1}" some
         guard (selected == payload)
-        let (tree, details) ← entity fuel selected (bodyBase + start) true
+        let slot ← partSlots[i]?
+        let id ← ids[slot]?
+        let (tree, details, next) ← entity fuel selected (bodyBase + start) true diagram id
+        diagram := next
         let markerBytes := (wire.drop pos).take (start - pos)
         children := children.push (pack (tag "boundary" boundary .structural) markerBytes)
         children := children.push tree
@@ -166,6 +203,13 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
     if encoding == .base64 || encoding == .quotedPrintable then
       let (view, edge) ← observeTransfer wire bodyBase label encoding
       out := { out with views := out.views.push view, morphisms := out.morphisms.push edge }
+      if frame.body.isSome then
+        let (next, ports) := diagram.emit .morphism edge.kind label edge.span #[bodyId]
+          #[⟨"TransferDecoded", edge.span, "decoded", edge.retention⟩,
+            ⟨"RawLink", edge.span, "dropped", gradeJson .rawLink⟩] edge.retention
+        let rawId ← ports[1]?
+        diagram := (next.emit .discard "Graded DecoderParser" "Drop raw link · parsedPlusRaw → parsed"
+          edge.span #[rawId] #[] edge.retention).1
       coverage := .decoded
     bodyChildren := #[pack (tag "payload" label coverage) wire]
   if part then
@@ -180,9 +224,13 @@ private def entity (fuel : Nat) (input : Formats.Bytes) (base : Nat) (part : Boo
     groupTag bodyChildren
   let root := if part then tag "mime_part" "MIME part" .structural else rootTag
   return (.group root groupTag #[headerTree,
-    .leaf (tag "header_body_separator" "Header / body separator" .structural) separator, body], out)
+    .leaf (tag "header_body_separator" "Header / body separator" .structural) separator, body], out, diagram)
 
-def decode (input : Formats.Bytes) : Option (Packed EmailTag × Details) := entity 64 input 0 false
+def decode (input : Formats.Bytes) : Option (Packed EmailTag × Details) := do
+  let diagram := ProcessDiagram.start "Graded Retention DecoderParser"
+    ⟨"Email", ⟨0, input.length⟩, "bytes", none⟩
+  let (tree, details, diagram) ← entity 64 input 0 false diagram 0
+  return (tree, { details with processDiagram := some diagram })
 
 /-- A first RFC 5322 field with its exact colon can identify an extensionless message. -/
 def hasHeaderPrefix (input : Formats.Bytes) : Bool :=
