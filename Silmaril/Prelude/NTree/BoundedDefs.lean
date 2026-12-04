@@ -45,8 +45,7 @@ little-endian order.  The packing laws (proved in `Thms`) state:
 * `NBytes.get?_eq_leafGet` — single-leaf byte lookup matches `val / 256^b % 256`  (already in core)
 
 This module exposes a compatibility constructor `NBytesOf.packed` that builds an `NBytesOf n`
-from a packed `(n, val)` leaf, with the index immediately visible.  Once session `2b05af7c`
-lands a named packed-leaf type, `NBytesOf.packed` will wrap that exact constructor.
+from `NBytes.rawPayload n val`, with the index immediately visible.
 -/
 
 @[expose] public section

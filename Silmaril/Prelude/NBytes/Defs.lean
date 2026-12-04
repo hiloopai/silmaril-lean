@@ -12,7 +12,7 @@ The leaf contributes `len` bytes to the total byte count.  Every branch caches p
 **byte lengths** (not payload counts), so routing into the tree is by byte offset.
 
 ## Design
-`NBytes := NTree (Sigma PackedBytes)`, specialised with `leafSize ⟨len, _⟩ := len`.  The measure
+`NBytes := NTree NBytes.Payload`, specialised with `leafSize payload := payload.length`.  The measure
 is the total byte count; the cache is correct iff the cached `childSize` lists and `totalSize` agree
 with the actual byte lengths.
 

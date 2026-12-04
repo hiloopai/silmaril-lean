@@ -29,14 +29,15 @@ kernel timings only and makes no default representation choice.
 
 The API deliberately keeps the raw checked constructor `PackedBytes.ofNat?` separate from the
 list constructor.  A number at or above `2^(8*n)` is rejected, while list constructors retain
-their documented short-list zero padding and exact-length checks.  No `NBytes` files or shared
-storage modules are changed here.
+their documented short-list zero padding and exact-length checks.  The generated benchmark
+harness imports the packed-byte API directly and keeps its fixtures and timing code isolated from
+NBytes and shared storage modules.
 
 ## Recorded run
 
 `kernel-2026-12-04.tsv` records three fresh Lean processes per length, five checks per case per process, on the pinned Lean nightly in the repository container. The recorded run covers 0, 1, 8, and 64 bytes.  Larger generated workloads and compiled throughput are separate follow-up measurements.
 
-| bytes | unpack | unpackFast | rolling | chunked | packed `toList` | packed indexed get | packed slice |
+| bytes | unpack (µs/check) | unpackFast (µs/check) | rolling (µs/check) | chunked (µs/check) | packed `toList` (µs/check) | packed indexed get (µs/check) | packed slice (µs/check) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 238.8 | 333.9 | 240.2 | 244.1 | 267.8 | — | — |
 | 1 | 441.3 | 536.7 | 461.6 | 590.0 | 485.1 | 342.8 | — |
