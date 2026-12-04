@@ -18,4 +18,5 @@ example :
       ¬ StrictPERMap f := by
   refine ⟨{ fn := fun _ => ⟨some PUnit.unit, rfl⟩, respects := by intro x y h; rfl }, ?_⟩
   intro h
-  exact Option.noConfusion h
+  change some PUnit.unit = none at h
+  cases h
