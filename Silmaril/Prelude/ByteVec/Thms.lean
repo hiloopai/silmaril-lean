@@ -59,6 +59,10 @@ theorem castWidth_toNat {n m : Nat} (h : n = m) (x : ByteVec n) :
     (castWidth h x).toNat = x.toNat :=
   Proofs.Prelude.ByteVec.ByteVec.castWidth_toNat h x
 
+theorem join_toNat {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) :
+    (join low high).toNat = high.toNat <<< (lo * 8) ||| low.toNat :=
+  Proofs.Prelude.ByteVec.ByteVec.join_toNat low high
+
 theorem getByte_toNat {n : Nat} (x : ByteVec n) (i : Fin n) :
     (getByte x i).toNat = x.toNat >>> (8 * i.val) % 2 ^ 8 :=
   Proofs.Prelude.ByteVec.ByteVec.getByte_toNat x i
@@ -81,27 +85,50 @@ theorem toListLE_length {n : Nat} (x : ByteVec n) : x.toListLE.length = n :=
 theorem toByteArray_size {n : Nat} (x : ByteVec n) : x.toByteArray.size = n :=
   Proofs.Prelude.ByteVec.ByteVec.toByteArray_size x
 
-theorem toListLE_ofListLE {n : Nat} (bs : List UInt8) (h : bs.length = n)
-    (payload : KBytes.leVal bs < 2 ^ (n * 8)) :
-    (ofListLE bs h payload).toListLE = bs :=
-  Proofs.Prelude.ByteVec.ByteVec.toListLE_ofListLE bs h payload
+theorem ofByteArray?_isSome {n : Nat} (bytes : ByteArray) :
+    (ofByteArray? n bytes).isSome = (bytes.size = n) :=
+  Proofs.Prelude.ByteVec.ByteVec.ofByteArray?_isSome bytes
 
-theorem ofListLE_toNat {n : Nat} (bs : List UInt8) (h : bs.length = n)
-    (payload : KBytes.leVal bs < 2 ^ (n * 8)) :
-    (ofListLE bs h payload).toNat = KBytes.leVal bs :=
-  Proofs.Prelude.ByteVec.ByteVec.ofListLE_toNat bs h payload
+theorem ofByteArray_toByteArray {n : Nat} (bytes : ByteArray) (h : bytes.size = n) :
+    (ofByteArray n bytes h).toByteArray = bytes :=
+  Proofs.Prelude.ByteVec.ByteVec.ofByteArray_toByteArray bytes h
+
+theorem ofByteArray?_toByteArray {n : Nat} (bytes : ByteArray) {x : ByteVec n}
+    (h : ofByteArray? n bytes = some x) : x.toByteArray = bytes :=
+  Proofs.Prelude.ByteVec.ByteVec.ofByteArray?_toByteArray bytes h
+
+theorem ofByteArray_toByteArray_of_vec {n : Nat} (x : ByteVec n) :
+    ofByteArray n x.toByteArray (toByteArray_size x) = x :=
+  Proofs.Prelude.ByteVec.ByteVec.ofByteArray_toByteArray_of_vec x
+
+theorem toListLE_ofListLE {n : Nat} (bs : List UInt8) (h : bs.length = n) :
+    (ofListLE bs h).toListLE = bs :=
+  Proofs.Prelude.ByteVec.ByteVec.toListLE_ofListLE bs h
+
+theorem ofListLE_toListLE {n : Nat} (x : ByteVec n) :
+    ofListLE x.toListLE (toListLE_length x) = x :=
+  Proofs.Prelude.ByteVec.ByteVec.ofListLE_toListLE x
+
+theorem ofListLE_toNat {n : Nat} (bs : List UInt8) (h : bs.length = n) :
+    (ofListLE bs h).toNat = KBytes.leVal bs :=
+  Proofs.Prelude.ByteVec.ByteVec.ofListLE_toNat bs h
 
 theorem ofBits?_isSome {width : Nat} (x : BitVec width) :
     (PackedBytes.ofBits? x).isSome = (width % 8 = 0) :=
   Proofs.Prelude.ByteVec.ByteVec.ofBits?_isSome x
 
+theorem ofBits?_spec {width : Nat} (x : BitVec width) {p : PackedBytes}
+    (h : PackedBytes.ofBits? x = some p) :
+    ∃ hw : width = p.1 * 8, BitVec.cast hw x = p.toBits ∧ p.toBits.toNat = x.toNat :=
+  Proofs.Prelude.ByteVec.ByteVec.ofBits?_spec x h
+
 theorem ofBits?_toBits {width : Nat} (x : BitVec width) {p : PackedBytes}
-    (h : PackedBytes.ofBits? x = some p) : p.toBits.toNat = x.toNat :=
+    (h : PackedBytes.ofBits? x = some p) :
+    ∃ hw : width = p.1 * 8, BitVec.cast hw x = p.toBits :=
   Proofs.Prelude.ByteVec.ByteVec.ofBits?_toBits x h
 
 theorem ofListLE?_isSome {n : Nat} (bs : List UInt8) :
-    (ofListLE? n bs).isSome =
-      (bs.length = n ∧ KBytes.leVal bs < 2 ^ (n * 8)) :=
+    (ofListLE? n bs).isSome = (bs.length = n) :=
   Proofs.Prelude.ByteVec.ByteVec.ofListLE?_isSome bs
 
 end ByteVec

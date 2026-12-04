@@ -67,6 +67,10 @@ def ofNat? (n value : Nat) : Option (ByteVec n) :=
 def castWidth {n m : Nat} (h : n = m) (x : ByteVec n) : ByteVec m :=
   BitVec.cast (by simpa [ByteVec] using congrArg (· * 8) h) x
 
+/-- The little-endian concatenation of byte vectors. The first operand occupies low bytes. -/
+def join {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) : ByteVec (lo + hi) :=
+  BitVec.cast (Nat.add_mul lo hi 8).symm (BitVec.join low high)
+
 /-- Byte `i`, with byte zero at the low end. -/
 def getByte {n : Nat} (x : ByteVec n) (i : Fin n) : UInt8 :=
   UInt8.ofBitVec (BitVec.extractLsb' (8 * i.val) 8 x)
@@ -93,19 +97,21 @@ def toByteArray {n : Nat} (x : ByteVec n) : ByteArray :=
   ⟨⟨toListLE x⟩⟩
 
 /-- Build a byte vector from an exact little-endian byte list. -/
-def ofListLE {n : Nat} (bs : List UInt8) (_h : bs.length = n)
-    (payload : KBytes.leVal bs < 2 ^ (n * 8)) : ByteVec n :=
-  BitVec.ofNatLT (KBytes.leVal bs) payload
+def ofListLE {n : Nat} (bs : List UInt8) (_h : bs.length = n) : ByteVec n :=
+  BitVec.ofNat (n * 8) (KBytes.leVal bs)
 
 /-- Checked little-endian byte-list conversion. -/
 def ofListLE? (n : Nat) (bs : List UInt8) : Option (ByteVec n) :=
-  if h : bs.length = n then
-    if p : KBytes.leVal bs < 2 ^ (n * 8) then some (ofListLE bs h p) else none
-  else none
+  if h : bs.length = n then some (ofListLE bs h) else none
 
-/-- Checked byte-array conversion with an explicit exact-length result. -/
+/-- Build a byte vector from an exactly sized byte array. -/
+def ofByteArray (n : Nat) (bytes : ByteArray) (_h : bytes.size = n) : ByteVec n :=
+  ofListLE bytes.data.toList (by
+    rw [Array.length_toList, ByteArray.size_data, _h])
+
+/-- Checked byte-array conversion with an explicit exact-size result. -/
 def ofByteArray? (n : Nat) (bytes : ByteArray) : Option (ByteVec n) :=
-  ofListLE? n bytes.data.toList
+  if h : bytes.size = n then some (ofByteArray n bytes h) else none
 
 /-- Package a width-indexed byte vector. -/
 def pack {n : Nat} (x : ByteVec n) : PackedBytes := ⟨n, x⟩

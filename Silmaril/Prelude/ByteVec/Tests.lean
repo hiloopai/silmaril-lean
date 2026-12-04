@@ -19,39 +19,62 @@ example : BitVec.ofNat? 0 1 |>.isNone := by decide +kernel
 example : (BitVec.ofNatWrap 0 1).toNat = 0 := by decide +kernel
 
 /-! Byte zero is low and nonuniform bytes cross the requested byte boundary. -/
-def sample : ByteVec 3 := ByteVec.ofNatWrap 3 0xA1B2C3
+def sample : ByteVec 4 := ByteVec.ofNatWrap 4 0x00A1B2C3
 example : ByteVec.getByte sample ⟨0, by decide⟩ = 0xC3 := by decide +kernel
 example : ByteVec.getByte sample ⟨1, by decide⟩ = 0xB2 := by decide +kernel
 example : ByteVec.getByte sample ⟨2, by decide⟩ = 0xA1 := by decide +kernel
-example : ByteVec.getByte? sample 3 = none := by decide +kernel
+example : ByteVec.getByte sample ⟨3, by decide⟩ = 0x00 := by decide +kernel
+example : ByteVec.getByte? sample 4 = none := by decide +kernel
 
 /-! Checked and proof-taking spans, including empty spans at the high boundary. -/
-def middle : Span.Relative := ⟨1, 1⟩
-def emptyAtEnd : Span.Relative := ⟨3, 0⟩
+def middle : Span.Relative := ⟨1, 2⟩
+def emptyAtEnd : Span.Relative := ⟨4, 0⟩
 example : ByteVec.slice? sample middle |>.isSome := by decide +kernel
 example : ByteVec.slice? sample emptyAtEnd |>.isSome := by decide +kernel
-example : ByteVec.slice? sample ⟨3, 1⟩ |>.isNone := by decide +kernel
-example : (ByteVec.slice sample middle (by decide +kernel)).toNat = 0xB2 := by decide +kernel
+example : ByteVec.slice? sample ⟨4, 1⟩ |>.isNone := by decide +kernel
+example : (ByteVec.slice sample middle (by decide +kernel)).toListLE = [0xB2, 0xA1] := by
+  decide +kernel
 example : (ByteVec.slice sample emptyAtEnd (by decide +kernel)).toNat = 0 := by decide +kernel
 
-/-! Little-endian join puts its first operand in low bits. -/
+/-! Little-endian joins put the first operand in low bits and low bytes. -/
 example : (BitVec.join (BitVec.ofNatWrap 8 0x34) (BitVec.ofNatWrap 8 0x12)).toNat = 0x1234 := by
   decide +kernel
+example : (ByteVec.join (ByteVec.ofNatWrap 2 0x12A0) (ByteVec.ofNatWrap 1 0x34)).toNat =
+    0x3412A0 := by decide +kernel
+example : (ByteVec.join (ByteVec.ofNatWrap 2 0x12A0) (ByteVec.ofNatWrap 1 0x34)).toNat =
+    (ByteVec.ofNatWrap 1 0x34).toNat <<< 16 ||| (ByteVec.ofNatWrap 2 0x12A0).toNat := by
+  exact ByteVec.join_toNat _ _
 
-/-! Exact list and byte-array boundaries, including leading zero bytes. -/
-def leading : ByteVec 3 :=
-  ByteVec.ofListLE [0x00, 0x12, 0xA0] (by decide) (by decide)
-example : leading.toListLE = [0x00, 0x12, 0xA0] := ByteVec.toListLE_ofListLE _ (by decide) (by decide)
-example : leading.toByteArray.data.toList = [0x00, 0x12, 0xA0] := by decide +kernel
-example : leading.toByteArray.size = 3 := ByteVec.toByteArray_size leading
-example : ByteVec.ofListLE? 3 [0x00, 0x12, 0xA0] |>.isSome := by decide +kernel
-example : ByteVec.ofListLE? 2 [0x00, 0x12, 0xA0] |>.isNone := by decide +kernel
-example : ByteVec.ofByteArray? 3 leading.toByteArray |>.isSome := by decide +kernel
+/-! Exact list and byte-array boundaries, including zero width and high-end zero bytes. -/
+def highEnd : ByteVec 3 := ByteVec.ofListLE [0xA0, 0x12, 0x00] (by decide)
+def emptyBytes : ByteVec 0 := ByteVec.ofListLE [] rfl
+example : highEnd.toListLE = [0xA0, 0x12, 0x00] := ByteVec.toListLE_ofListLE _ (by decide)
+example : ByteVec.ofListLE highEnd.toListLE (ByteVec.toListLE_length highEnd) = highEnd :=
+  ByteVec.ofListLE_toListLE highEnd
+example : highEnd.toByteArray.data.toList = [0xA0, 0x12, 0x00] := by decide +kernel
+example : highEnd.toByteArray.size = 3 := ByteVec.toByteArray_size highEnd
+example : emptyBytes.toListLE = [] := by decide +kernel
+example : emptyBytes.toByteArray.size = 0 := ByteVec.toByteArray_size emptyBytes
+example : ByteVec.ofByteArray? 0 emptyBytes.toByteArray |>.isSome := by decide +kernel
+example : ByteVec.ofListLE? 0 [] = some emptyBytes := by decide +kernel
+example : ByteVec.ofListLE? 3 [0xA0, 0x12, 0x00] |>.isSome := by decide +kernel
+example : ByteVec.ofListLE? 2 [0xA0, 0x12, 0x00] |>.isNone := by decide +kernel
+example : ByteVec.ofByteArray? 3 highEnd.toByteArray |>.isSome := by decide +kernel
+example : (ByteVec.ofByteArray 3 highEnd.toByteArray (by decide)).toByteArray = highEnd.toByteArray :=
+  ByteVec.ofByteArray_toByteArray _ _
+example : ByteVec.ofByteArray 3 highEnd.toByteArray (by decide) = highEnd :=
+  ByteVec.ofByteArray_toByteArray_of_vec highEnd
+example : ByteVec.ofByteArray? 3 highEnd.toByteArray = some highEnd := by decide +kernel
 
-/-! Byte-to-bit conversion checks divisibility instead of silently truncating. -/
-example : PackedBytes.ofBits? (BitVec.ofNatWrap 16 0x1234) |>.isSome := by decide +kernel
+/-! Byte-to-bit conversion checks divisibility and records the exact aligned width. -/
+def alignedBits : BitVec 16 := BitVec.ofNatWrap 16 0x1234
+def alignedPacked : PackedBytes := ⟨2, ByteVec.ofNatWrap 2 0x1234⟩
+example : PackedBytes.ofBits? alignedBits |>.isSome := by decide +kernel
 example : PackedBytes.ofBits? (BitVec.ofNatWrap 7 0x7F) |>.isNone := by decide +kernel
-example : (PackedBytes.toBits ⟨2, ByteVec.ofNatWrap 2 0x1234⟩).toNat = 0x1234 := by
+example : (PackedBytes.toBits alignedPacked).toNat = 0x1234 := by decide +kernel
+example : ∃ hw : 16 = alignedPacked.1 * 8,
+    BitVec.cast hw alignedBits = alignedPacked.toBits ∧ alignedPacked.toBits.toNat = alignedBits.toNat := by
+  apply ByteVec.ofBits?_spec alignedBits
   decide +kernel
 
 end Silmaril.ByteVec.Tests
