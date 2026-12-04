@@ -43,6 +43,7 @@ def leading : ByteVec 3 :=
   ByteVec.ofListLE [0x00, 0x12, 0xA0] (by decide) (by decide)
 example : leading.toListLE = [0x00, 0x12, 0xA0] := ByteVec.toListLE_ofListLE _ (by decide) (by decide)
 example : leading.toByteArray.data.toList = [0x00, 0x12, 0xA0] := by decide +kernel
+example : leading.toByteArray.size = 3 := ByteVec.toByteArray_size leading
 example : ByteVec.ofListLE? 3 [0x00, 0x12, 0xA0] |>.isSome := by decide +kernel
 example : ByteVec.ofListLE? 2 [0x00, 0x12, 0xA0] |>.isNone := by decide +kernel
 example : ByteVec.ofByteArray? 3 leading.toByteArray |>.isSome := by decide +kernel

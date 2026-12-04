@@ -78,6 +78,9 @@ theorem slice_toNat {n : Nat} (x : ByteVec n) (span : Span.Relative) (h : span.F
 theorem toListLE_length {n : Nat} (x : ByteVec n) : x.toListLE.length = n :=
   Proofs.Prelude.ByteVec.ByteVec.toListLE_length x
 
+theorem toByteArray_size {n : Nat} (x : ByteVec n) : x.toByteArray.size = n :=
+  Proofs.Prelude.ByteVec.ByteVec.toByteArray_size x
+
 theorem toListLE_ofListLE {n : Nat} (bs : List UInt8) (h : bs.length = n)
     (payload : KBytes.leVal bs < 2 ^ (n * 8)) :
     (ofListLE bs h payload).toListLE = bs :=
