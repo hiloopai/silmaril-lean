@@ -60,29 +60,7 @@ theorem leftTotal_iff_dom_eq_univ {R : Rel α β} : LeftTotal R ↔ (toSetRel R)
     exact ha
 end Rel
 
-def RelCat := Type u
-namespace RelCat
-instance : Category (RelCat) where
-  Hom X Y := Rel X Y
-  id _ := Rel.id
-  comp f g := Rel.comp f g
-  id_comp := by intro _ _ f; exact Rel.id_comp f
-  comp_id := by intro _ _ f; exact Rel.comp_id f
-  assoc := by intro _ _ _ _ f g h; exact Rel.comp_assoc f g h
-end RelCat
-namespace Rel
-variable {α : Type u} {β : Type v}
-def toMathlibFunctor : RelCat ⥤ CategoryTheory.RelCat where
-  obj X := X
-  map f := .ofRel (toSetRel f)
-instance toMathlibFunctor_faithful : (toMathlibFunctor ).Faithful where
-  map_injective {X Y} f g h := by
-    apply Rel.ext; intro x y
-    have hp := congrArg (fun k : SetRel X Y => (x, y) ∈ k)
-      (congrArg (fun k : CategoryTheory.RelCat.Hom X Y => k.rel) h)
-    change ((x, y) ∈ toSetRel f) ↔ ((x, y) ∈ toSetRel g)
-    exact eq_iff_iff.mp hp
-end Rel
+abbrev RelCat := CategoryTheory.RelCat
 structure LeftTotalRel (α : Type u) (β : Type v) where
   rel : Rel α β
   left_total : Rel.LeftTotal rel
@@ -108,23 +86,8 @@ instance : Category (LeftTotalRelCat) where
   id_comp := by intro _ _ f; exact LeftTotalRel.id_comp f
   comp_id := by intro _ _ f; exact LeftTotalRel.comp_id f
   assoc := by intro _ _ _ _ f g h; exact LeftTotalRel.comp_assoc f g h
-def toRelFunctor : LeftTotalRelCat ⥤ RelCat where
-  obj X := X
-  map f := f.rel
-  map_id := by intro; rfl
-  map_comp := by intro _ _ _ f g; rfl
-instance toRelFunctor_faithful : (toRelFunctor ).Faithful where map_injective h := LeftTotalRel.ext h
 end LeftTotalRelCat
 
-namespace LeftTotalRelCat
-
-def toTotalUndefFunctor : LeftTotalRelCat u ⥤ TotalUndefRelCat u where
-  obj X := X
-  map f := TotalUndefRel.embed f
-  map_id := by intro; rfl
-  map_comp := by intro _ _ _ f g; rfl
-
-end LeftTotalRelCat
 inductive UndefRel (α : Type u) (β : Type v) where
 | rel (rel : Rel α β)
 | undef
@@ -138,7 +101,6 @@ def id : UndefRel α α := .rel Rel.id
 theorem comp_assoc (R : UndefRel α β) (S : UndefRel β γ) (T : UndefRel γ δ) : (R ○ S) ○ T = R ○ (S ○ T) := by cases R <;> cases S <;> cases T <;> simp [comp, Rel.comp_assoc]
 def embed (R : Rel α β) : UndefRel α β := .rel R
 theorem embed_injective : Function.Injective (embed : Rel α β → UndefRel α β) := by intro R S h; cases h; rfl
-def toMathlibRel : UndefRel α β → SetRel α β | .rel R => Rel.toSetRel R | .undef => Set.univ
 end UndefRel
 def UndefRelCat := Type u
 namespace UndefRelCat
@@ -149,12 +111,6 @@ instance : Category (UndefRelCat) where
   id_comp := by intro _ _ f; exact UndefRel.id_comp f
   comp_id := by intro _ _ f; exact UndefRel.comp_id f
   assoc := by intro _ _ _ _ f g h; exact UndefRel.comp_assoc f g h
-def embedFunctor : RelCat ⥤ UndefRelCat where
-  obj X := X
-  map f := UndefRel.embed f
-  map_id := by intro; rfl
-  map_comp := by intro _ _ _ f g; rfl
-instance embedFunctor_faithful : (embedFunctor ).Faithful where map_injective h := UndefRel.embed_injective h
 end UndefRelCat
 inductive TotalUndefRel (α : Type u) (β : Type v) where
 | rel (rel : LeftTotalRel α β)

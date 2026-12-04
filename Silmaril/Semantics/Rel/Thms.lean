@@ -44,15 +44,6 @@ theorem empty_id_not_globallyNonempty : ¬ GloballyNonempty (id : Rel Empty Empt
   rintro ⟨a, _, _⟩
   exact nomatch a
 
-theorem globallyNonempty_comp_counterexample :
-    GloballyNonempty ({p : PUnit × Bool | p.2 = true} : Rel PUnit Bool) ∧
-      GloballyNonempty ({p : Bool × PUnit | p.1 = false} : Rel Bool PUnit) ∧
-      ¬ GloballyNonempty
-        (comp ({p : PUnit × Bool | p.2 = true} : Rel PUnit Bool)
-          ({p : Bool × PUnit | p.1 = false} : Rel Bool PUnit)) := by
-  refine ⟨⟨PUnit.unit, true, rfl⟩, ⟨false, PUnit.unit, rfl⟩, ?_⟩
-  rintro ⟨a, c, ⟨b, hb, hb'⟩⟩
-  cases b <;> simp_all
 end Rel
 
 namespace UndefRel
@@ -62,10 +53,4 @@ theorem undef_not_embed : ¬ ∃ R : Rel α β, embed R = (undef : UndefRel α �
   cases h
 end UndefRel
 
-namespace LeftTotalRelCat
-variable {α : Type u} {β : Type v}
-theorem toUndef_commutes (R : LeftTotalRel α β) :
-    TotalUndefRel.toUndef ((toTotalUndefFunctor.map R)) =
-      UndefRel.embed (toRelFunctor.map R) := rfl
-end LeftTotalRelCat
 end Silmaril
