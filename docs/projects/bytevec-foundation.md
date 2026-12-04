@@ -40,4 +40,4 @@ docker run --rm --network host -u vscode -v "$PWD:/workspaces/silmaril" \
   Silmaril.Prelude.ByteVec.Tests
 ```
 
-The current checked paths are the three `Silmaril/Prelude/ByteVec` modules above and this note. The scoped change contains only these foundation files and its focused documentation.
+The current checked paths are the three `Silmaril/Prelude/ByteVec` modules, `Silmaril/Proofs/Prelude/ByteVec/Basic.lean`, and this note. The scoped change contains only these foundation files and its focused documentation.
