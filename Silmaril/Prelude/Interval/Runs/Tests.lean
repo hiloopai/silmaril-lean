@@ -1,11 +1,11 @@
 module
 
-import Silmaril.Prelude.PossibleString.Runs
-meta import Silmaril.Prelude.PossibleString.Runs.Defs
+import Silmaril.Prelude.Interval.Runs
+meta import Silmaril.Prelude.Interval.Runs.Defs
 
-namespace Silmaril.PossibleString.Runs.Tests
+namespace Silmaril.Interval.Runs.Tests
 
-open Silmaril.PossibleString Silmaril.PossibleString.Runs
+open Silmaril.Interval Silmaril.Interval.Runs
 
 -- Empty support.
 example : ofFinset ∅ = [] := ofFinset_empty
@@ -38,4 +38,4 @@ example : normalize [⟨2 ^ 64, 2 ^ 65⟩, ⟨0, 1⟩] = [⟨0, 1⟩, ⟨2 ^ 64,
 -- Membership is decided without enumerating runs.
 example : Covers [⟨0, 1⟩, ⟨2 ^ 64, 2 ^ 65⟩] (2 ^ 64 + 7) := by decide
 
-end Silmaril.PossibleString.Runs.Tests
+end Silmaril.Interval.Runs.Tests

@@ -1,16 +1,16 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Runs.Defs
-import Silmaril.Prelude.PossibleString.Interval.Thms
+public import Silmaril.Prelude.Interval.Runs.Defs
+import Silmaril.Prelude.Interval.Thms
 import Init.Omega
 
-/-! Proofs for `Silmaril.Prelude.PossibleString.Runs.Thms`. -/
+/-! Proofs for `Silmaril.Prelude.Interval.Runs.Thms`. -/
 
 public section
 
-namespace Silmaril.Proofs.Prelude.PossibleString.Runs
+namespace Silmaril.Proofs.Prelude.Interval.Runs
 
-open Silmaril.PossibleString Silmaril.PossibleString.Runs
+open Silmaril.Interval Silmaril.Interval.Runs
 
 theorem covers_nil (x : Nat) : ¬ Covers [] x := by
   simp [Covers]
@@ -30,10 +30,10 @@ theorem covers_append {rs ss : List Interval} {x : Nat} :
     · exact ⟨r, .inl hr, hx⟩
     · exact ⟨r, .inr hr, hx⟩
 
-theorem mem_toFinset {runs : List Interval} {x : Nat} : x ∈ toFinset runs ↔ Covers runs x := by
+theorem mem_toFinset {runs : List Interval} {x : Nat} : x ∈ Runs.toFinset runs ↔ Covers runs x := by
   induction runs with
-  | nil => simp [toFinset, covers_nil]
-  | cons r rs ih => simp [toFinset, ih, covers_cons]
+  | nil => simp [Runs.toFinset, covers_nil]
+  | cons r rs ih => simp [Runs.toFinset, ih, covers_cons]
 
 /-! ## Canonical run lists -/
 
@@ -315,4 +315,4 @@ theorem covers_append_adjacent {rs ss : List Interval} {a b : Interval} (ha : a.
   simp only [Interval.mem_iff]
   omega
 
-end Silmaril.Proofs.Prelude.PossibleString.Runs
+end Silmaril.Proofs.Prelude.Interval.Runs

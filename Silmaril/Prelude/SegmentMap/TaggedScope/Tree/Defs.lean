@@ -14,7 +14,7 @@ annotations cache the greatest exclusive end in the subtree.
 
 namespace Silmaril.SegmentMap
 
-open Silmaril.PossibleString
+open Silmaril.Footprint Silmaril.Interval
 
 universe u
 

@@ -17,12 +17,12 @@ and a *reversed* interval (`hi < lo`) is allowed and also has no points.
 * `splitAt` cuts an interval at a boundary;
 * `ofAbsolute` and `toAbsolute?` translate to and from `Silmaril.Span.Absolute`.
 
-Theorems are in `Silmaril.Prelude.PossibleString.Interval.Thms`.
+Theorems are in `Silmaril.Prelude.Interval.Thms`.
 -/
 
 @[expose] public section
 
-namespace Silmaril.PossibleString
+namespace Silmaril
 
 /-- The half-open natural interval `[lo, hi)`. Reversed endpoints (`hi < lo`) are allowed and
 denote no points. -/
@@ -92,4 +92,4 @@ def toAbsolute? (i : Interval) : Option Span.Absolute := Span.Absolute.ofBounds 
 
 end Interval
 
-end Silmaril.PossibleString
+end Silmaril

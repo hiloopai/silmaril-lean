@@ -1,14 +1,14 @@
 module
 
 public import Silmaril.Prelude.SegmentMap.TaggedScope.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Thms
-public import Silmaril.Prelude.PossibleString.Interval.Thms
+public import Silmaril.Prelude.Footprint.Interval.Thms
+public import Silmaril.Prelude.Interval.Thms
 
 @[expose] public section
 
 namespace Silmaril.SegmentMap
 
-open Silmaril.PossibleString
+open Silmaril.Footprint Silmaril.Interval
 
 universe u
 

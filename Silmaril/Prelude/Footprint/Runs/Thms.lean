@@ -1,9 +1,9 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Runs.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Thms
-public import Silmaril.Prelude.PossibleString.Runs.Thms
-import Silmaril.Proofs.Prelude.PossibleString.FootprintRuns
+public import Silmaril.Prelude.Footprint.Runs.Defs
+public import Silmaril.Prelude.Footprint.Interval.Thms
+public import Silmaril.Prelude.Interval.Runs.Thms
+import Silmaril.Proofs.Prelude.Footprint.Runs
 
 /-!
 # Footprints of run lists: theorems
@@ -17,9 +17,11 @@ footprint (`exists_unique_runs`). Consecutive canonical runs leave a hole
 
 public section
 
-namespace Silmaril.PossibleString.Footprint
+namespace Silmaril.Footprint
 
-open Silmaril.Proofs.Prelude.PossibleString.FootprintRuns
+open Silmaril.Interval Silmaril.Interval.Runs
+
+open Silmaril.Proofs.Prelude.Footprint.Runs
 
 variable {runs runs' : List Interval} {x : Nat}
 
@@ -75,4 +77,4 @@ theorem hi_not_mem_ofRuns_cons_cons {r s : Interval} (h : Runs.Canonical (r :: s
     r.hi ∉ ofRuns (r :: s :: runs) :=
   hi_not_mem_ofRuns_cons_cons' h
 
-end Silmaril.PossibleString.Footprint
+end Silmaril.Footprint

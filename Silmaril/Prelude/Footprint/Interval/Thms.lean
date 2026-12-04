@@ -1,9 +1,9 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Thms
-public import Silmaril.Prelude.PossibleString.Interval.Thms
-import Silmaril.Proofs.Prelude.PossibleString.FootprintInterval
+public import Silmaril.Prelude.Footprint.Interval.Defs
+public import Silmaril.Prelude.Footprint.Thms
+public import Silmaril.Prelude.Interval.Thms
+import Silmaril.Proofs.Prelude.Footprint.Interval
 
 /-!
 # Footprints of half-open intervals: theorems
@@ -17,9 +17,9 @@ footprint is `Interval.toFinset`.
 
 public section
 
-namespace Silmaril.PossibleString.Footprint
+namespace Silmaril.Footprint
 
-open Silmaril.Proofs.Prelude.PossibleString.FootprintInterval
+open Silmaril.Proofs.Prelude.Footprint.Interval
 
 variable {i j : Interval} {x n : Nat}
 
@@ -98,4 +98,4 @@ theorem boundedBy_iff_le_ofInterval {f : Footprint} : f.BoundedBy n ↔ f ≤ of
     Touches f (ofInterval i) ↔ ∃ x ∈ f, i.lo ≤ x ∧ x < i.hi := by
   simp [Touches, Interval.mem_iff]
 
-end Silmaril.PossibleString.Footprint
+end Silmaril.Footprint

@@ -1,10 +1,10 @@
 module
 
-import Silmaril.Prelude.PossibleString.Footprint
+import Silmaril.Prelude.Footprint
 
-namespace Silmaril.PossibleString.Footprint.Tests
+namespace Silmaril.Footprint.Tests
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.Footprint
 
 /-! Address zero is an ordinary address, and the empty footprint is not `single 0`. -/
 
@@ -63,4 +63,4 @@ example : ¬ (⊤ : Footprint).Bounded := fun h => not_finite_top (finite_iff_bo
 example : (2 ^ 64 + 5 : Nat) ∈ ofFinset {2 ^ 64 + 5} := by simp
 example : (single (2 ^ 64)).BoundedBy (2 ^ 64 + 1) := by simp
 
-end Silmaril.PossibleString.Footprint.Tests
+end Silmaril.Footprint.Tests

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Prelude.PossibleString.Footprint.Window.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Thms
+public import Silmaril.Prelude.Footprint.Interval.Thms
 public import Silmaril.Prelude.PossibleString.Footprint.Point.Thms
 public import Silmaril.Prelude.PossibleString.Window.Thms
 import Silmaril.Proofs.Prelude.PossibleString.FootprintWindow
@@ -28,6 +28,8 @@ import Silmaril.Proofs.Prelude.PossibleString.FootprintWindow
 public section
 
 namespace Silmaril.PossibleString.Footprint
+
+open Silmaril.Footprint Silmaril.Interval
 
 open Silmaril.Proofs.Prelude.PossibleString.FootprintWindow
 
@@ -82,12 +84,12 @@ theorem ofWindow_pointWindow_restrict (s : Footprint) (p : Point α) (start leng
   rw [ofWindow_pointWindow, ofSupport_restrict]
 
 theorem ofWindow_pointWindow_erase (s : Footprint) (p : Point α) (start length : Nat) :
-    ofWindow (pointWindow (s.erase p) start length) =
+    ofWindow (pointWindow (Silmaril.PossibleString.Footprint.erase s p) start length) =
       ofSupport p \ s ⊓ ofInterval ⟨start, start + length⟩ := by
   rw [ofWindow_pointWindow, ofSupport_erase]
 
 theorem ofWindow_pointWindow_overwrite (s : Footprint) (q p : Point α) (start length : Nat) :
-    ofWindow (pointWindow (s.overwrite q p) start length) =
+    ofWindow (pointWindow (Silmaril.PossibleString.Footprint.overwrite s q p) start length) =
       (s ⊓ ofSupport q ⊔ ofSupport p \ s) ⊓ ofInterval ⟨start, start + length⟩ := by
   rw [ofWindow_pointWindow, ofSupport_overwrite]
 
@@ -99,7 +101,7 @@ theorem ofWindow_pointWindow_patch (q p : Point α) (start length : Nat) :
 /-- An address of the read range where the overwrite's source has a hole is not in the
 support of the read. -/
 theorem not_mem_ofWindow_pointWindow_overwrite_hole {start length : Nat} (h : i ∈ s)
-    (hq : q i = ∅) (p : Point α) : i ∉ ofWindow (pointWindow (s.overwrite q p) start length) := by
+    (hq : q i = ∅) (p : Point α) : i ∉ ofWindow (pointWindow (Silmaril.PossibleString.Footprint.overwrite s q p) start length) := by
   rw [ofWindow_pointWindow, mem_inf, mem_ofSupport, overwrite_apply_hole h hq p]
   exact fun hi => Set.not_nonempty_empty hi.1
 
@@ -155,14 +157,14 @@ theorem pointWindow_congr {start length : Nat} (h : AgreeOn (ofInterval ⟨start
 /-- An overwrite disjoint from the declared range does not change a read. -/
 theorem pointWindow_overwrite_of_disjoint {start length : Nat}
     (h : Disjoint s (ofInterval ⟨start, start + length⟩)) (q p : Point α) :
-    pointWindow (s.overwrite q p) start length = pointWindow p start length :=
+    pointWindow (Silmaril.PossibleString.Footprint.overwrite s q p) start length = pointWindow p start length :=
   pointWindow_congr fun _ hi =>
     overwrite_apply_of_not_mem (fun hs => disjoint_iff_forall_mem.1 h _ hs hi) q p
 
 /-- An overwrite covering the declared range reads its source, holes included. -/
 theorem pointWindow_overwrite_of_le {start length : Nat}
     (h : ofInterval ⟨start, start + length⟩ ≤ s) (q p : Point α) :
-    pointWindow (s.overwrite q p) start length = pointWindow q start length :=
+    pointWindow (Silmaril.PossibleString.Footprint.overwrite s q p) start length = pointWindow q start length :=
   pointWindow_congr fun _ hi => overwrite_apply_of_mem (h hi) q p
 
 /-! ## Strided windows -/

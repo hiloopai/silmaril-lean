@@ -1,17 +1,17 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Defs
+public import Silmaril.Prelude.Footprint.Defs
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Order.Interval.Set.Infinite
 import Mathlib.Data.Set.Finite.Lattice
 
-/-! Proofs for `Silmaril.Prelude.PossibleString.Footprint.Thms`. -/
+/-! Proofs for `Silmaril.Prelude.Footprint.Thms`. -/
 
 public section
 
-namespace Silmaril.Proofs.Prelude.PossibleString.Footprint
+namespace Silmaril.Proofs.Prelude.Footprint
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.Footprint
 
 variable {f g : Footprint}
 
@@ -87,4 +87,4 @@ theorem finite_iff_bounded' : f.Finite ↔ f.Bounded := by
   · rintro ⟨n, hn⟩
     exact (Set.finite_lt_nat n).subset fun x hx => hn x hx
 
-end Silmaril.Proofs.Prelude.PossibleString.Footprint
+end Silmaril.Proofs.Prelude.Footprint

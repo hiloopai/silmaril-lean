@@ -18,8 +18,7 @@ namespace Silmaril.Process.Permission
 
 open Silmaril
 open Silmaril.Machine
-open Silmaril.PossibleString
-open Silmaril.PossibleString.Footprint
+open Silmaril.PossibleString.Footprint Silmaril.Footprint Silmaril.Interval
 open Silmaril.SegmentMap
 
 universe u

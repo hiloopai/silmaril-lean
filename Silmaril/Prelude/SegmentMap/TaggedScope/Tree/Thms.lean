@@ -9,7 +9,7 @@ public meta import Silmaril.Prelude.SegmentMap.TaggedScope.Tree.Defs
 
 namespace Silmaril.SegmentMap
 
-open Silmaril.PossibleString
+open Silmaril.Footprint Silmaril.Interval
 
 universe u
 

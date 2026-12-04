@@ -1,10 +1,10 @@
 module
 
-import Silmaril.Prelude.PossibleString.Footprint.Interval
+import Silmaril.Prelude.Footprint.Interval
 
-namespace Silmaril.PossibleString.Footprint.Interval.Tests
+namespace Silmaril.Footprint.Interval.Tests
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.Footprint
 
 -- Membership is decided from the endpoints, including address zero.
 example : (0 : Nat) ∈ ofInterval ⟨0, 1⟩ := by decide
@@ -46,4 +46,4 @@ example : (ofInterval ⟨2, 5⟩).toFinset (finite_ofInterval _) = {2, 3, 4} := 
 example : (ofFinset {0, 2}).BoundedBy 3 ↔ ofFinset {0, 2} ≤ ofInterval ⟨0, 3⟩ :=
   boundedBy_iff_le_ofInterval
 
-end Silmaril.PossibleString.Footprint.Interval.Tests
+end Silmaril.Footprint.Interval.Tests

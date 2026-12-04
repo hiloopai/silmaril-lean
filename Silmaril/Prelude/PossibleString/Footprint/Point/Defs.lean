@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Defs
+public import Silmaril.Prelude.Footprint.Defs
 public import Silmaril.Prelude.PossibleString.Agreement.Defs
 
 /-!
@@ -31,6 +31,8 @@ Theorems are in `Silmaril.Prelude.PossibleString.Footprint.Point.Thms`.
 
 namespace Silmaril.PossibleString.Footprint
 
+open Silmaril.Footprint
+
 universe u
 
 variable {α : Type u}
@@ -44,9 +46,9 @@ noncomputable def erase (s : Footprint) (p : Point α) : Point α := restrict s�
 /-- Take every cell inside the scope from `q`, holes included, and every other cell
 from `p`. -/
 noncomputable def overwrite (s : Footprint) (q p : Point α) : Point α :=
-  pointSup (restrict s.cells q) (s.erase p)
+  pointSup (restrict s.cells q) (Silmaril.PossibleString.Footprint.erase s p)
 
 /-- Take the cells where `q` is nonempty from `q` and every other cell from `p`. -/
-noncomputable def patch (q p : Point α) : Point α := (ofSupport q).overwrite q p
+noncomputable def patch (q p : Point α) : Point α := Silmaril.PossibleString.Footprint.overwrite (ofSupport q) q p
 
 end Silmaril.PossibleString.Footprint

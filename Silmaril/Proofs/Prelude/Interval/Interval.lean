@@ -1,17 +1,17 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Interval.Defs
+public import Silmaril.Prelude.Interval.Defs
 import Silmaril.Prelude.Span.Thms
 import Mathlib.Order.Interval.Set.Defs
 import Init.Omega
 
-/-! Proofs for `Silmaril.Prelude.PossibleString.Interval.Thms`. -/
+/-! Proofs for `Silmaril.Prelude.Interval.Thms`. -/
 
 public section
 
-namespace Silmaril.Proofs.Prelude.PossibleString.Interval
+namespace Silmaril.Proofs.Prelude.Interval
 
-open Silmaril.PossibleString Silmaril.PossibleString.Interval
+open Silmaril.Interval
 
 theorem toSet_eq_empty_iff {i : Interval} : i.toSet = ∅ ↔ ¬ i.Nonempty := by
   constructor
@@ -94,4 +94,4 @@ theorem ofAbsolute_of_toAbsolute?_eq_some {i : Interval} {span : Span.Absolute}
   cases i
   simp only [ofAbsolute, start, stop]
 
-end Silmaril.Proofs.Prelude.PossibleString.Interval
+end Silmaril.Proofs.Prelude.Interval

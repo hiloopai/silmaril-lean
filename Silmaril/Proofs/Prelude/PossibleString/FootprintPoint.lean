@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Prelude.PossibleString.Footprint.Point.Defs
-import Silmaril.Prelude.PossibleString.Footprint.Thms
+import Silmaril.Prelude.Footprint.Thms
 
 /-! Proofs for `Silmaril.Prelude.PossibleString.Footprint.Point.Thms`. -/
 
@@ -9,7 +9,7 @@ public section
 
 namespace Silmaril.Proofs.Prelude.PossibleString.FootprintPoint
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.PossibleString Silmaril.PossibleString.Footprint Silmaril.Footprint
 
 universe u
 
@@ -51,15 +51,15 @@ theorem restrict_eq_self_iff' : restrict s.cells p = p ↔ ofSupport p ≤ s := 
     · rw [restrict_of_not_mem hs]
       exact (Set.not_nonempty_iff_eq_empty.1 fun hi => hs (h hi)).symm
 
-theorem erase_eq_self_iff' : s.erase p = p ↔ Disjoint (ofSupport p) s := by
+theorem erase_eq_self_iff' : Silmaril.PossibleString.Footprint.erase s p = p ↔ Disjoint (ofSupport p) s := by
   rw [erase, restrict_eq_self_iff', disjoint_iff_forall_mem]
   exact ⟨fun h i hi hs => h hi hs, fun h i hi hs => h i hi hs⟩
 
-private theorem overwrite_of_mem (h : i ∈ s) (q p : Point α) : s.overwrite q p i = q i := by
+private theorem overwrite_of_mem (h : i ∈ s) (q p : Point α) : Silmaril.PossibleString.Footprint.overwrite s q p i = q i := by
   show restrict s.cells q i ∪ restrict sᶜ.cells p i = q i
   rw [restrict_of_mem h, restrict_of_not_mem (s := sᶜ) (not_not.2 h), Set.union_empty]
 
-private theorem overwrite_of_not_mem (h : i ∉ s) (q p : Point α) : s.overwrite q p i = p i := by
+private theorem overwrite_of_not_mem (h : i ∉ s) (q p : Point α) : Silmaril.PossibleString.Footprint.overwrite s q p i = p i := by
   show restrict s.cells q i ∪ restrict sᶜ.cells p i = p i
   rw [restrict_of_not_mem h, restrict_of_mem (s := sᶜ) h, Set.empty_union]
 
@@ -71,7 +71,7 @@ theorem le_patch_right_of_disjoint' (h : Disjoint (ofSupport q) (ofSupport p)) :
   exact hx
 
 theorem overwrite_eq_patch' (s : Footprint) (q p : Point α) :
-    s.overwrite q p = patch (restrict s.cells q) (s.erase p) := by
+    Silmaril.PossibleString.Footprint.overwrite s q p = patch (restrict s.cells q) (Silmaril.PossibleString.Footprint.erase s p) := by
   funext i
   by_cases hs : i ∈ s
   · by_cases hq : (q i).Nonempty

@@ -4,7 +4,7 @@ import Silmaril.Prelude.PossibleString.Footprint.Point
 
 namespace Silmaril.PossibleString.Footprint.Point.Tests
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.PossibleString Silmaril.Footprint
 
 /-- Target: bytes at addresses 0, 1 and 2. -/
 def target : Point Nat := fun i => if i < 3 then {10 + i} else ∅
@@ -20,7 +20,7 @@ example : ofSupport source = single 0 := by
   ext i; by_cases h : i = 0 <;> simp [source, h]
 
 -- Overwrite copies the hole at address 1: the target byte there is erased.
-example : scope.overwrite source target 1 = ∅ :=
+example : Silmaril.PossibleString.Footprint.overwrite scope source target 1 = ∅ :=
   overwrite_apply_hole (by decide) (by simp [source]) _
 
 -- Patch preserves the target byte at the hole.
@@ -28,15 +28,15 @@ example : patch source target 1 = {11} := by
   rw [patch_apply_hole (by simp [source])]; simp [target]
 
 -- Both write address 0, and both keep address 2, outside the scope.
-example : scope.overwrite source target 0 = {20} :=
+example : Silmaril.PossibleString.Footprint.overwrite scope source target 0 = {20} :=
   (overwrite_apply_of_mem (by decide) _ _).trans (by simp [source])
 example : patch source target 0 = {20} :=
   (patch_apply_of_nonempty (by simp [source]) _).trans (by simp [source])
-example : scope.overwrite source target 2 = {12} :=
+example : Silmaril.PossibleString.Footprint.overwrite scope source target 2 = {12} :=
   (overwrite_apply_of_not_mem (by decide) _ _).trans (by simp [target])
 
 -- Overwrite and patch differ exactly because of the hole.
-example : scope.overwrite source target ≠ patch source target := by
+example : Silmaril.PossibleString.Footprint.overwrite scope source target ≠ patch source target := by
   intro h
   have h1 := congrFun h 1
   rw [overwrite_apply_hole (by decide) (by simp [source]),
@@ -50,6 +50,6 @@ example : restrict (single 0).cells target 0 = {10} :=
 example : restrict (single 0).cells target 1 = ∅ := restrict_apply_of_not_mem (by decide) _
 
 -- The overwrite agrees with the source on the scope, holes included.
-example : AgreeOn scope.cells (scope.overwrite source target) source := agreeOn_overwrite _ _ _
+example : AgreeOn scope.cells (Silmaril.PossibleString.Footprint.overwrite scope source target) source := agreeOn_overwrite _ _ _
 
 end Silmaril.PossibleString.Footprint.Point.Tests

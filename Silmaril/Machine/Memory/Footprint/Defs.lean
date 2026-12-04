@@ -30,7 +30,7 @@ Theorems are in `Silmaril.Machine.Memory.Footprint.Thms`.
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril.PossibleString
+open Silmaril.PossibleString Silmaril.Footprint
 
 /-- Read inside the scope; `none` outside. -/
 def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=

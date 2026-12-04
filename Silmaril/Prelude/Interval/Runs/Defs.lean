@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Interval.Defs
+public import Silmaril.Prelude.Interval.Defs
 public import Mathlib.Data.Finset.Sort
 
 /-!
@@ -9,7 +9,7 @@ public import Mathlib.Data.Finset.Sort
 A run list is a `List Interval`. It is `Canonical` when every run is nonempty and each run ends
 strictly before the next one starts, so at least one missing point separates consecutive runs.
 Every finite set of naturals is covered by exactly one canonical run list: its maximal contiguous
-runs in increasing order (`Silmaril.PossibleString.Runs.eq_ofFinset_iff`).
+runs in increasing order (`Silmaril.Interval.Runs.eq_ofFinset_iff`).
 
 * `ofFinset s` computes those runs by sorting `s` and coalescing consecutive members
   (`ofSorted`). It sorts `s` and makes one linear pass, and never visits a point outside `s`,
@@ -17,12 +17,12 @@ runs in increasing order (`Silmaril.PossibleString.Runs.eq_ofFinset_iff`).
 * `add i runs` adds an interval to a run list and merges the runs it overlaps or touches.
   `normalize` folds `add` over any family of intervals. Neither enumerates points.
 
-Theorems are in `Silmaril.Prelude.PossibleString.Runs.Thms`.
+Theorems are in `Silmaril.Prelude.Interval.Runs.Thms`.
 -/
 
 @[expose] public section
 
-namespace Silmaril.PossibleString.Runs
+namespace Silmaril.Interval.Runs
 
 /-- Some run contains `x`. -/
 def Covers (runs : List Interval) (x : Nat) : Prop := ∃ r ∈ runs, x ∈ r
@@ -76,4 +76,4 @@ def add (i : Interval) : List Interval → List Interval
 /-- The canonical run list covering the same points as a family of intervals. -/
 def normalize (family : List Interval) : List Interval := family.foldr add []
 
-end Silmaril.PossibleString.Runs
+end Silmaril.Interval.Runs

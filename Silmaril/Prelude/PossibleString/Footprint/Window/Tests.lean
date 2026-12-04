@@ -4,7 +4,7 @@ import Silmaril.Prelude.PossibleString.Footprint.Window
 
 namespace Silmaril.PossibleString.Footprint.Window.Tests
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.PossibleString Silmaril.Footprint Silmaril.Interval
 
 /-- Data at addresses 0 and 2, with a hole at 1 and nothing from 3 on. -/
 def data : Point Nat := fun i => if i = 0 ∨ i = 2 then {i} else ∅
@@ -39,7 +39,7 @@ example : ofWindow (clipWindow (ofFinset {2, 3}) (pointWindow data 0 5)) = singl
 
 /-- An overwrite of `[10, 20)` does not change a read of `[0, 5)`. -/
 example (q : Point Nat) :
-    pointWindow ((ofInterval ⟨10, 20⟩).overwrite q data) 0 5 = pointWindow data 0 5 :=
+    pointWindow (Silmaril.PossibleString.Footprint.overwrite (ofInterval ⟨10, 20⟩) q data) 0 5 = pointWindow data 0 5 :=
   pointWindow_overwrite_of_disjoint
     (disjoint_iff.2 (by rw [ofInterval_inf]; exact ofInterval_eq_bot_iff.2 (by decide))) q data
 

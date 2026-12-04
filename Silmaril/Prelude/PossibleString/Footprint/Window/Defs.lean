@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Defs
+public import Silmaril.Prelude.Footprint.Interval.Defs
 public import Silmaril.Prelude.PossibleString.Footprint.Point.Defs
 public import Silmaril.Prelude.PossibleString.Window.Defs
 
@@ -28,6 +28,8 @@ Theorems are in `Silmaril.Prelude.PossibleString.Footprint.Window.Thms`.
 @[expose] public section
 
 namespace Silmaril.PossibleString.Footprint
+
+open Silmaril.Footprint Silmaril.Interval
 
 universe u
 

@@ -1,10 +1,10 @@
 module
 
-import Silmaril.Prelude.PossibleString.Interval
+import Silmaril.Prelude.Interval
 
-namespace Silmaril.PossibleString.Interval.Tests
+namespace Silmaril.Interval.Tests
 
-open Silmaril.PossibleString
+open Silmaril.Interval
 
 example : (3 : Nat) ∈ (⟨2, 5⟩ : Interval) := by decide
 example : (5 : Nat) ∉ (⟨2, 5⟩ : Interval) := by decide
@@ -45,4 +45,4 @@ example : Interval.ofAbsolute ⟨4, 3⟩ = ⟨4, 7⟩ := rfl
 example : (⟨4, 7⟩ : Interval).toAbsolute? = some ⟨4, 3⟩ := by decide
 example : (⟨7, 4⟩ : Interval).toAbsolute? = none := by decide
 
-end Silmaril.PossibleString.Interval.Tests
+end Silmaril.Interval.Tests

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Footprint
-public import Silmaril.Prelude.PossibleString.Footprint.Interval
+public import Silmaril.Prelude.Footprint.Interval
 public import Silmaril.Process.Memory
 
 /-!
@@ -21,8 +21,7 @@ namespace Silmaril.Process.Permission
 
 open Silmaril
 open Silmaril.Machine
-open Silmaril.PossibleString
-open Silmaril.PossibleString.Footprint
+open Silmaril.PossibleString.Footprint Silmaril.Footprint Silmaril.Interval
 
 structure Placed where
   span : Span.Absolute

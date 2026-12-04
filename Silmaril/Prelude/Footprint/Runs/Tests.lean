@@ -1,11 +1,11 @@
 module
 
-import Silmaril.Prelude.PossibleString.Footprint.Runs
+import Silmaril.Prelude.Footprint.Runs
 import Silmaril.Prelude.PossibleString.Footprint.Window
 
-namespace Silmaril.PossibleString.Footprint.Runs.Tests
+namespace Silmaril.Footprint.Runs.Tests
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.Footprint
 
 -- Run lists decide membership from their endpoints.
 example : (1 : Nat) ∉ ofRuns [⟨0, 1⟩, ⟨2, 3⟩] := by decide
@@ -55,4 +55,4 @@ example (p : Point Nat) (start length : Nat) :
     ∃! runs, Runs.Canonical runs ∧ ofRuns runs = ofWindow (pointWindow p start length) :=
   exists_unique_runs (finite_ofWindow _)
 
-end Silmaril.PossibleString.Footprint.Runs.Tests
+end Silmaril.Footprint.Runs.Tests

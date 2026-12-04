@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Prelude.PossibleString.Footprint.Window.Defs
-import Silmaril.Prelude.PossibleString.Footprint.Interval.Thms
+import Silmaril.Prelude.Footprint.Interval.Thms
 import Silmaril.Prelude.PossibleString.Footprint.Point.Thms
 
 /-! Proofs for `Silmaril.Prelude.PossibleString.Footprint.Window.Thms`. -/
@@ -10,7 +10,7 @@ public section
 
 namespace Silmaril.Proofs.Prelude.PossibleString.FootprintWindow
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.PossibleString Silmaril.PossibleString.Footprint Silmaril.Footprint Silmaril.Interval
 
 universe u
 

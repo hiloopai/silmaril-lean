@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Prelude.Span.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Defs
+public import Silmaril.Prelude.Footprint.Interval.Defs
 
 /-! # Finite disjoint tagged scopes
 
@@ -14,7 +14,7 @@ that list and therefore needs no ordering or equality decision on tags.
 
 namespace Silmaril.SegmentMap
 
-open Silmaril.PossibleString
+open Silmaril.Footprint Silmaril.Interval
 
 universe u
 

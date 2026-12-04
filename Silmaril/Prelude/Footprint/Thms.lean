@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Defs
-import Silmaril.Proofs.Prelude.PossibleString.Footprint
+public import Silmaril.Prelude.Footprint.Defs
+import Silmaril.Proofs.Prelude.Footprint.Footprint
 
 /-!
 # Natural-address footprints: theorems
@@ -12,14 +12,14 @@ Membership is the `simp` normal form: `mem_sup`, `mem_inf`, `mem_sdiff`, `mem_co
 `CoveredBy`, `Tiles`, `Finite` and `BoundedBy` are characterized by membership and
 related to the lattice; `finite_iff_bounded` says that a set of naturals is finite
 exactly when it is bounded. Longer proofs are in
-`Silmaril.Proofs.Prelude.PossibleString.Footprint`.
+`Silmaril.Proofs.Prelude.Footprint.Footprint`.
 -/
 
 public section
 
-namespace Silmaril.PossibleString.Footprint
+namespace Silmaril.Footprint
 
-open Silmaril.Proofs.Prelude.PossibleString.Footprint
+open Silmaril.Proofs.Prelude.Footprint
 
 variable {f g h f' g' : Footprint} {x n m : Nat}
 
@@ -302,4 +302,4 @@ theorem ofFinset_sdiff (s t : Finset Nat) : ofFinset (s \ t) = ofFinset s \ ofFi
 theorem finite_iff_exists_finset : f.Finite ↔ ∃ s : Finset Nat, ofFinset s = f :=
   ⟨fun hf => ⟨f.toFinset hf, ofFinset_toFinset hf⟩, fun ⟨s, hs⟩ => hs ▸ finite_ofFinset s⟩
 
-end Silmaril.PossibleString.Footprint
+end Silmaril.Footprint

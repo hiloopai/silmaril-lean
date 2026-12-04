@@ -8,7 +8,7 @@ public import Mathlib.Data.Set.Finite.Basic
 
 A `Footprint` is a set of natural addresses, wrapped in a structure so that it has
 its own name, membership, extensionality and order. It depends on Mathlib only; the
-adapters to `PossibleString.Interval` and to `PossibleString.Point` are separate
+adapters to `Interval` and to `Cellwise.Point` are separate
 modules (`Footprint.Interval`, `Footprint.Point`).
 
 The order is inclusion of addresses, and `Footprint` is a complete Boolean algebra
@@ -29,12 +29,12 @@ only from a proof of finiteness and is noncomputable. Executable enumeration
 belongs to the finite constructors (for example `Interval.toFinset`), never to a
 `Set`.
 
-Theorems are in `Silmaril.Prelude.PossibleString.Footprint.Thms`.
+Theorems are in `Silmaril.Prelude.Footprint.Thms`.
 -/
 
 @[expose] public section
 
-namespace Silmaril.PossibleString
+namespace Silmaril
 
 /-- A set of natural addresses. -/
 structure Footprint where
@@ -122,4 +122,4 @@ noncomputable def toFinset (f : Footprint) (h : f.Finite) : Finset Nat := Set.Fi
 
 end Footprint
 
-end Silmaril.PossibleString
+end Silmaril

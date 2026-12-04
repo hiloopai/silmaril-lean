@@ -1,16 +1,16 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Defs
-import Silmaril.Prelude.PossibleString.Footprint.Thms
-import Silmaril.Prelude.PossibleString.Interval.Thms
+public import Silmaril.Prelude.Footprint.Interval.Defs
+import Silmaril.Prelude.Footprint.Thms
+import Silmaril.Prelude.Interval.Thms
 
-/-! Proofs for `Silmaril.Prelude.PossibleString.Footprint.Interval.Thms`. -/
+/-! Proofs for `Silmaril.Prelude.Footprint.Interval.Thms`. -/
 
 public section
 
-namespace Silmaril.Proofs.Prelude.PossibleString.FootprintInterval
+namespace Silmaril.Proofs.Prelude.Footprint.Interval
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.Footprint
 
 theorem tiles_splitAt' (i : Interval) (cut : Nat) (h : i.lo ≤ cut ∧ cut ≤ i.hi) :
     Tiles (fun b : Bool => bif b then ofInterval (i.splitAt cut).1
@@ -27,4 +27,4 @@ theorem tiles_splitAt' (i : Interval) (cut : Nat) (h : i.lo ≤ cut ∧ cut ≤ 
     omega
   exact hu ▸ tiles_cond_iff.2 hd
 
-end Silmaril.Proofs.Prelude.PossibleString.FootprintInterval
+end Silmaril.Proofs.Prelude.Footprint.Interval

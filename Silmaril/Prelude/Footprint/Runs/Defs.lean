@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Footprint.Interval.Defs
-public import Silmaril.Prelude.PossibleString.Runs.Defs
+public import Silmaril.Prelude.Footprint.Interval.Defs
+public import Silmaril.Prelude.Interval.Runs.Defs
 
 /-!
 # Footprints of run lists
@@ -15,12 +15,14 @@ noncomputable, because a footprint's set carries no enumeration; executable run
 lists come from finite constructors (`Runs.ofFinset`, `Runs.normalize`). A hole
 between two runs of a canonical list is not in the footprint.
 
-Theorems are in `Silmaril.Prelude.PossibleString.Footprint.Runs.Thms`.
+Theorems are in `Silmaril.Prelude.Footprint.Runs.Thms`.
 -/
 
 @[expose] public section
 
-namespace Silmaril.PossibleString.Footprint
+namespace Silmaril.Footprint
+
+open Silmaril.Interval Silmaril.Interval.Runs
 
 /-- The footprint covered by a run list. -/
 def ofRuns (runs : List Interval) : Footprint := ⟨Runs.toSet runs⟩
@@ -32,4 +34,4 @@ instance (runs : List Interval) (x : Nat) : Decidable (x ∈ ofRuns runs) :=
 noncomputable def toRuns (f : Footprint) (h : f.Finite) : List Interval :=
   Runs.ofFinset (f.toFinset h)
 
-end Silmaril.PossibleString.Footprint
+end Silmaril.Footprint
