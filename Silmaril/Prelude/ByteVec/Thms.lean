@@ -47,6 +47,10 @@ theorem ofNatWrap_toNat (n value : Nat) :
     (ofNatWrap n value).toNat = value % 2 ^ (n * 8) :=
   Proofs.Prelude.ByteVec.ByteVec.ofNatWrap_toNat n value
 
+theorem ofNatLT_toNat {n value : Nat} (h : value < 2 ^ (n * 8)) :
+    (ofNatLT value h).toNat = value :=
+  Proofs.Prelude.ByteVec.ByteVec.ofNatLT_toNat h
+
 theorem ofNat?_eq_some_iff {n value : Nat} :
     (ofNat? n value).isSome = (value < 2 ^ (n * 8)) :=
   Proofs.Prelude.ByteVec.ByteVec.ofNat?_eq_some_iff
@@ -63,6 +67,15 @@ theorem join_toNat {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) :
     (join low high).toNat = high.toNat <<< (lo * 8) ||| low.toNat :=
   Proofs.Prelude.ByteVec.ByteVec.join_toNat low high
 
+theorem join_toListLE {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) :
+    (join low high).toListLE = low.toListLE ++ high.toListLE :=
+  Proofs.Prelude.ByteVec.ByteVec.join_toListLE low high
+
+theorem getByte_toListLE {n : Nat} (x : ByteVec n) (i : Fin n) :
+    getByte x i = x.toListLE[i.val]'(by
+      simp [Silmaril.ByteVec.toListLE, KBytes.length_unpack, i.isLt]) :=
+  Proofs.Prelude.ByteVec.ByteVec.getByte_toListLE x i
+
 theorem getByte_toNat {n : Nat} (x : ByteVec n) (i : Fin n) :
     (getByte x i).toNat = x.toNat >>> (8 * i.val) % 2 ^ 8 :=
   Proofs.Prelude.ByteVec.ByteVec.getByte_toNat x i
@@ -70,6 +83,11 @@ theorem getByte_toNat {n : Nat} (x : ByteVec n) (i : Fin n) :
 theorem getByte?_eq_some_iff {n : Nat} (x : ByteVec n) (i : Nat) :
     (getByte? x i).isSome = (i < n) :=
   Proofs.Prelude.ByteVec.ByteVec.getByte?_eq_some_iff x i
+
+theorem slice_toListLE {n : Nat} (x : ByteVec n) (r : Span.Relative)
+    (h : r.Fits n) :
+    (slice x r h).toListLE = (x.toListLE.drop r.offset).take r.length :=
+  Proofs.Prelude.ByteVec.ByteVec.slice_toListLE x r h
 
 theorem slice?_eq_some_iff {n : Nat} {x : ByteVec n} {span : Span.Relative} :
     (slice? x span).isSome = span.Fits n :=

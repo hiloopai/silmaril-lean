@@ -55,9 +55,78 @@ private theorem powBytes (n : Nat) : 2 ^ (n * 8) = 256 ^ n := by
 private theorem powBytesRev (n : Nat) : 2 ^ (8 * n) = 256 ^ n := by
   rw [Nat.pow_mul]
 
+private theorem unpack_mod (k v : Nat) :
+    KBytes.unpack k (v % 256 ^ k) = KBytes.unpack k v := by
+  induction k generalizing v with
+  | zero => rfl
+  | succ k ih =>
+    simp only [KBytes.unpack]
+    have h1 : UInt8.ofNat (v % 256 ^ (k + 1)) = UInt8.ofNat v := by
+      apply UInt8.toNat.inj
+      have h : v % 256 ^ (k + 1) % 256 = v % 256 := by
+        rw [Nat.pow_succ, Nat.mod_mul_left_mod]
+      simpa using h
+    have h2 : v % 256 ^ (k + 1) / 256 = v / 256 % 256 ^ k := by
+      rw [Nat.pow_succ, Nat.mul_comm (256 ^ k) 256, Nat.mod_mul_right_div_self]
+    simp [h1, h2, ih]
+
+private theorem drop_unpack : ∀ (k v i : Nat),
+    (KBytes.unpack k v).drop i = KBytes.unpack (k - i) (v / 256 ^ i)
+  | k, v, 0 => by simp
+  | 0, v, i + 1 => by simp [KBytes.unpack]
+  | k + 1, v, i + 1 => by
+    rw [KBytes.unpack, List.drop_succ_cons, drop_unpack k (v / 256) i,
+      Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm (256 ^ i) 256]
+    congr 1 <;> omega
+
+private theorem take_unpack : ∀ (k v j : Nat),
+    (KBytes.unpack k v).take j = KBytes.unpack (min j k) v
+  | k, v, 0 => by simp [KBytes.unpack]
+  | 0, v, j + 1 => by simp [KBytes.unpack]
+  | k + 1, v, j + 1 => by
+    rw [KBytes.unpack, List.take_succ_cons, take_unpack k (v / 256) j,
+      Nat.add_min_add_right, KBytes.unpack]
+
+private theorem leVal_append : ∀ (xs ys : List UInt8),
+    KBytes.leVal (xs ++ ys) = KBytes.leVal xs + 256 ^ xs.length * KBytes.leVal ys
+  | [], ys => by simp [KBytes.leVal]
+  | x :: xs, ys => by
+    simp only [List.cons_append, KBytes.leVal, leVal_append xs ys, List.length_cons, Nat.pow_succ]
+    rw [Nat.mul_add, Nat.mul_comm (256 ^ xs.length) 256, Nat.mul_assoc]
+    omega
+
+private theorem leVal_inj {xs ys : List UInt8} (hl : xs.length = ys.length)
+    (h : KBytes.leVal xs = KBytes.leVal ys) : xs = ys := by
+  rw [← KBytes.unpack_leVal xs, ← KBytes.unpack_leVal ys, hl, h]
+
 theorem ofNatWrap_toNat (n value : Nat) :
     (Silmaril.ByteVec.ofNatWrap n value).toNat = value % 2 ^ (n * 8) := by
   simp [Silmaril.ByteVec.ofNatWrap, BitVec.toNat_ofNat]
+
+private theorem getElem?_unpack : ∀ (k v j : Nat),
+    (KBytes.unpack k v)[j]? =
+      if j < k then some (UInt8.ofNat (v / 256 ^ j)) else none
+  | 0, _, _ => by simp [KBytes.unpack]
+  | k + 1, v, 0 => by simp [KBytes.unpack]
+  | k + 1, v, j + 1 => by
+    simp only [KBytes.unpack, List.getElem?_cons_succ]
+    rw [getElem?_unpack k (v / 256) j]
+    simp only [Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm (256 ^ j) 256]
+    simp only [Nat.mul_comm 256 (256 ^ j)]
+    split <;> split <;> first | rfl | omega
+
+private theorem getElem_unpack (k v j : Nat)
+    (h : j < (KBytes.unpack k v).length) :
+    (KBytes.unpack k v)[j] = UInt8.ofNat (v / 256 ^ j) := by
+  have he := getElem?_unpack k v j
+  rw [List.getElem?_eq_getElem h] at he
+  have hk : j < k := by simpa [KBytes.length_unpack] using h
+  simp [hk] at he
+  exact he
+
+theorem ofNatLT_toNat {n value : Nat} (h : value < 2 ^ (n * 8)) :
+    (Silmaril.ByteVec.ofNatLT value h).toNat = value :=
+  BitVec.toNat_ofNatLT value h
 
 theorem ofNat?_eq_some_iff {n value : Nat} :
     (Silmaril.ByteVec.ofNat? n value).isSome = (value < 2 ^ (n * 8)) := by
@@ -79,9 +148,61 @@ theorem join_toNat {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) :
   simpa [Silmaril.ByteVec.join, Nat.mul_add, Nat.add_mul] using
     (BitVec.join_toNat low high)
 
+theorem join_toListLE {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) :
+    (Silmaril.ByteVec.join low high).toListLE = low.toListLE ++ high.toListLE := by
+  apply leVal_inj
+  · simp [Silmaril.ByteVec.toListLE, KBytes.length_unpack]
+  · rw [Silmaril.ByteVec.toListLE, KBytes.leVal_unpack]
+    rw [leVal_append]
+    simp only [Silmaril.ByteVec.toListLE, KBytes.leVal_unpack]
+    have hlow : low.toNat < 2 ^ (lo * 8) := low.isLt
+    have hnum : (Silmaril.ByteVec.join low high).toNat =
+        low.toNat + 2 ^ (lo * 8) * high.toNat := by
+      rw [join_toNat, Nat.shiftLeft_eq, Nat.mul_comm]
+      rw [← Nat.two_pow_add_eq_or_of_lt hlow high.toNat]
+      omega
+    have hlow' : low.toNat < 256 ^ lo := by
+      simpa [powBytes lo] using hlow
+    have hhigh' : high.toNat < 256 ^ hi := by
+      simpa [powBytes hi] using high.isLt
+    have hj : (Silmaril.ByteVec.join low high).toNat < 256 ^ (lo + hi) := by
+      simpa [powBytes (lo + hi)] using (Silmaril.ByteVec.join low high).isLt
+    rw [Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hlow', Nat.mod_eq_of_lt hhigh']
+    simp [KBytes.length_unpack, hnum, powBytes lo]
+
+theorem slice_toListLE {n : Nat} (x : ByteVec n) (r : Span.Relative)
+    (h : r.Fits n) :
+    (Silmaril.ByteVec.slice x r h).toListLE =
+      (x.toListLE.drop r.offset).take r.length := by
+  rw [Silmaril.ByteVec.toListLE, Silmaril.ByteVec.toListLE,
+    Silmaril.ByteVec.slice]
+  rw [BitVec.toNat_cast, BitVec.extractLsb'_toNat]
+  have hr : r.offset + r.length ≤ n := h
+  have hrest : r.length ≤ n - r.offset := by omega
+  rw [drop_unpack,
+    take_unpack]
+  simp only [Nat.min_eq_left hrest]
+  rw [Nat.shiftRight_eq_div_pow, powBytesRev r.length]
+  rw [unpack_mod]
+  congr 1
+  have hp : 2 ^ (8 * r.offset) = 256 ^ r.offset := powBytesRev r.offset
+  rw [hp]
+
+theorem getByte_toListLE {n : Nat} (x : ByteVec n) (i : Fin n) :
+    Silmaril.ByteVec.getByte x i =
+      x.toListLE[i.val]'(by simp [Silmaril.ByteVec.toListLE, KBytes.length_unpack, i.isLt]) := by
+  have hi : i.val < (KBytes.unpack n x.toNat).length := by
+    simp [KBytes.length_unpack, i.isLt]
+  apply UInt8.toNat.inj
+  change (Silmaril.ByteVec.getByte x i).toNat =
+    ((KBytes.unpack n x.toNat)[i.val]'hi).toNat
+  rw [getElem_unpack _ _ _ hi]
+  simp [Silmaril.ByteVec.getByte, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, powBytesRev i.val]
+
+
 theorem getByte_toNat {n : Nat} (x : ByteVec n) (i : Fin n) :
     (Silmaril.ByteVec.getByte x i).toNat = x.toNat >>> (8 * i.val) % 2 ^ 8 := by
-  simp [Silmaril.ByteVec.getByte, BitVec.extractLsb'_toNat]
+  simp [Silmaril.ByteVec.getByte, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, powBytesRev i.val]
 
 theorem getByte?_eq_some_iff {n : Nat} (x : ByteVec n) (i : Nat) :
     (Silmaril.ByteVec.getByte? x i).isSome = (i < n) := by

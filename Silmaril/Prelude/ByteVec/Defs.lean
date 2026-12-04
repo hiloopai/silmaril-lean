@@ -59,6 +59,10 @@ namespace ByteVec
 /-- Construct a byte vector by wrapping its payload modulo `2 ^ (8 * n)`. -/
 def ofNatWrap (n value : Nat) : ByteVec n := BitVec.ofNat (n * 8) value
 
+/-- Build a byte vector from a natural below its exact bound. -/
+def ofNatLT {n : Nat} (value : Nat) (h : value < 2 ^ (n * 8)) : ByteVec n :=
+  BitVec.ofNatLT value h
+
 /-- Check a natural number against the exact byte-vector bound. -/
 def ofNat? (n value : Nat) : Option (ByteVec n) :=
   if h : value < 2 ^ (n * 8) then some (BitVec.ofNatLT value h) else none

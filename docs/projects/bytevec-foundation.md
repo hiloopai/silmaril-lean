@@ -8,7 +8,7 @@ This scoped foundation starts from `origin/main` at `cff6ae02ea` and is intentio
 
 The `Silmaril.Span.Relative` type is the only slice seam. Bit-vector spans measure bits, byte-vector spans measure bytes, and both checked forms return `Option`. Proof-taking forms require `span.Fits width`, including the valid empty span at the upper boundary. Byte zero is the low eight bits. `BitVec.join` puts its first argument in low bits through the explicit native append cast.
 
-The constructors provide native modulo wrapping, exact checked `Nat` bounds, `toNat` laws, named width casts, Fin-indexed byte lookup, checked lookup, and checked/proof-taking slices. `ByteVec.join` uses native bit join with an explicit `(lo + hi) * 8` cast. List and `ByteArray` conversion keeps an explicit exact length. Proof-taking and checked inverse laws cover both list and array representations. `PackedBytes.ofBits?` checks divisibility by eight before the width cast, and its theorem records the payload round trip.
+The constructors provide native modulo wrapping, exact checked `Nat` bounds, a named proof-taking `ofNatLT` constructor, `toNat` laws, named width casts, Fin-indexed byte lookup, checked lookup, and checked/proof-taking slices. Named list laws cover low-first join composition, relative slicing, and Fin-indexed byte lookup. `ByteVec.join` uses native bit join with an explicit `(lo + hi) * 8` cast. List and `ByteArray` conversion keeps an explicit exact length. Proof-taking and checked inverse laws cover both list and array representations. `PackedBytes.ofBits?` checks divisibility by eight before the width cast, and its theorem records the payload round trip.
 
 ## Coordination seams
 
