@@ -106,35 +106,14 @@ theorem leftBalanced (table : TaggedScope Tag) {tree : ATree Nat (Leaf Tag)}
 private def Ordered (leaves : List (Leaf Tag)) : Prop :=
   leaves.Pairwise (fun left right => left.span.stop ≤ right.span.start)
 
-private theorem nodup_of_disjoint {leaves : List (Leaf Tag)}
-    (hpair : leaves.Pairwise (fun left right => Disjoint left.scope right.scope)) :
-    leaves.Nodup := by
-  induction leaves with
-  | nil => simp
-  | cons head tail ih =>
-      rw [List.pairwise_cons] at hpair
-      rw [List.nodup_cons]
-      constructor
-      · intro mem
-        have hd := hpair.1 head mem
-        have hcover : head.covers head.span.start := by
-          constructor
-          · exact Nat.le_refl _
-          · simpa [Span.Absolute.stop] using head.positive
-        exact (Footprint.disjoint_iff_forall_mem.mp hd) head.span.start
-          (by simpa [Leaf.scope, Leaf.covers, Interval.ofAbsolute] using hcover)
-          (by simpa [Leaf.scope, Leaf.covers, Interval.ofAbsolute] using hcover)
-      · exact ih hpair.2
-
 private theorem ordered_of_sorted {xs : List (Leaf Tag)}
     (starts : List.Pairwise (fun left right : Leaf Tag => left.span.start ≤ right.span.start) xs)
-    (disjoint : List.Pairwise (fun left right : Leaf Tag => Disjoint left.scope right.scope) xs)
-    (nodup : xs.Nodup) : Ordered xs := by
+    (disjoint : List.Pairwise (fun left right : Leaf Tag => Disjoint left.scope right.scope) xs) :
+    Ordered xs := by
   induction xs with
   | nil => exact List.Pairwise.nil
   | cons head tail ih =>
       rw [List.pairwise_cons] at starts disjoint
-      rw [List.nodup_cons] at nodup
       apply List.pairwise_cons.mpr
       constructor
       · intro right hr
@@ -147,14 +126,44 @@ private theorem ordered_of_sorted {xs : List (Leaf Tag)}
         exact (Footprint.disjoint_iff_forall_mem.mp hd) right.span.start
           (by simpa [Leaf.scope, Leaf.covers, Interval.ofAbsolute] using hleft)
           (by simpa [Leaf.scope, Leaf.covers, Interval.ofAbsolute] using hright')
-      · exact ih starts.2 disjoint.2 nodup.2
+      · exact ih starts.2 disjoint.2
 
 private theorem sorted_ordered (table : TaggedScope Tag) : Ordered (sorted table) := by
   apply ordered_of_sorted (sorted_pairwise_start table)
   · apply List.Perm.pairwise (sorted_perm table).symm table.disjoint
     intro left right h
     exact h.symm
-  · exact (sorted_perm table).symm.nodup (nodup_of_disjoint table.disjoint)
+
+theorem flattened_perm (view : View Tag) :
+    view.flattenedLeaves.Perm view.source.leaves := by
+  cases hdata : view.data with
+  | none =>
+      have hbuild : build view.source = none := by
+        rw [← view.valid, hdata]
+      have hs : sorted view.source = [] := by
+        cases hs : sorted view.source with
+        | nil => rfl
+        | cons fallback rest => simp [build, hs] at hbuild
+      simp only [View.flattenedLeaves, hdata]
+      exact hs ▸ sorted_perm view.source
+  | some tree =>
+      have hbuild : build view.source = some tree := by
+        rw [← view.valid, hdata]
+      simp only [View.flattenedLeaves, hdata]
+      exact leaves_perm view.source hbuild
+
+theorem flattened_ordered (view : View Tag) :
+    List.Pairwise (fun left right : Leaf Tag => left.span.stop ≤ right.span.start)
+      view.flattenedLeaves := by
+  cases hdata : view.data with
+  | none => simp [View.flattenedLeaves, hdata]
+  | some tree =>
+      have hbuild : build view.source = some tree := by
+        rw [← view.valid, hdata]
+      simp only [View.flattenedLeaves, hdata]
+      change Ordered tree.forget.leaves
+      rw [build_forget view.source hbuild]
+      exact sorted_ordered view.source
 
 private theorem maxStop_eq_fold {tree : ATree Nat (Leaf Tag)}
     (measured : tree.Measured measure combine) :
@@ -233,8 +242,6 @@ private theorem lookupATree_some_iff {tree : ATree Nat (Leaf Tag)}
           exact False.elim (hcover cover)
   | node cached left right ihLeft ihRight =>
       rcases measured with ⟨hcache, hleft, hright⟩
-      have hcache' : cached = max (maxStop left) (maxStop right) := by
-        simp [hcache, combine, maxStop_eq_fold hleft, maxStop_eq_fold hright]
       have hparts := List.pairwise_append.mp ordered
       by_cases route : address < maxStop left
       · simp only [lookupATree, route, ↓reduceIte]
@@ -246,7 +253,6 @@ private theorem lookupATree_some_iff {tree : ATree Nat (Leaf Tag)}
           rcases List.mem_append.mp mem with mem | mem
           · exact (ihLeft hparts.1 hleft).mpr ⟨mem, cover⟩
           · have upper := left_max_le_right_member hparts.2.2 hleft mem
-            have hc := hcache'
             exact False.elim ((Nat.not_lt_of_ge (upper.trans cover.1)) route)
       · simp only [lookupATree, route, ↓reduceIte]
         constructor
@@ -256,7 +262,6 @@ private theorem lookupATree_some_iff {tree : ATree Nat (Leaf Tag)}
         · rintro ⟨mem, cover⟩
           rcases List.mem_append.mp mem with mem | mem
           · have upper := maxStop_mem hleft mem
-            have hc := hcache'
             exact False.elim (route (Nat.lt_of_lt_of_le cover.2 upper))
           · exact (ihRight hparts.2.1 hright).mpr ⟨mem, cover⟩
 
@@ -330,9 +335,9 @@ theorem scope_eq_source (table : TaggedScope Tag) :
 
 /-! ## Executable fixtures -/
 
-def unsortedFixture : TaggedScope Nat :=
+private def fixture : TaggedScope Nat :=
   { leaves := [⟨20, ⟨8, 2⟩, by decide⟩, ⟨10, ⟨0, 3⟩, by decide⟩,
-      ⟨20, ⟨3, 2⟩, by decide⟩]
+      ⟨10, ⟨3, 2⟩, by decide⟩]
     disjoint := by
       simp only [List.pairwise_cons]
       constructor
@@ -354,60 +359,30 @@ def unsortedFixture : TaggedScope Nat :=
               (Or.inl rfl)
         · simp }
 
-def adjacentFixture : TaggedScope Nat :=
-  { leaves := [⟨1, ⟨0, 2⟩, by decide⟩, ⟨1, ⟨2, 3⟩, by decide⟩]
-    disjoint := by
-      simp only [List.pairwise_cons]
-      constructor
-      · intro leaf hleaf
-        simp at hleaf
-        rcases hleaf with rfl
-        simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
-          Footprint.disjoint_ofInterval_of_adjacent (i := ⟨0, 2⟩) (j := ⟨2, 5⟩)
-            (Or.inl rfl)
-      · simp }
+private def emptyFixture : TaggedScope Nat := ⟨[], by simp⟩
 
-def gapFixture : TaggedScope Nat :=
-  { leaves := [⟨1, ⟨0, 2⟩, by decide⟩, ⟨2, ⟨4, 1⟩, by decide⟩]
-    disjoint := by
-      simp only [List.pairwise_cons]
-      constructor
-      · intro leaf hleaf
-        simp at hleaf
-        rcases hleaf with rfl
-        simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
-          Footprint.disjoint_ofInterval_of_separated (i := ⟨0, 2⟩) (j := ⟨4, 5⟩)
-            (Or.inl (by decide))
-      · simp }
+example : (ofTaggedScope fixture).flattenedLeaves.Perm fixture.leaves :=
+  flattened_perm _
 
-def emptyFixture : TaggedScope Nat := ⟨[], by simp⟩
+private def leftLeaf : Leaf Nat := ⟨10, ⟨0, 3⟩, by decide⟩
+private def rightLeaf : Leaf Nat := ⟨10, ⟨3, 2⟩, by decide⟩
+private def laterLeaf : Leaf Nat := ⟨20, ⟨8, 2⟩, by decide⟩
 
-example : View.lookup (ofTaggedScope unsortedFixture) 1 =
-    some ⟨10, ⟨0, 3⟩, by decide⟩ := by
-  rw [lookup_eq_source]
-  simp [unsortedFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+private def directTree : ATree Nat (Leaf Nat) :=
+  .node 10 (.node 5 (.leaf leftLeaf) (.leaf rightLeaf)) (.leaf laterLeaf)
 
-example : View.lookup (ofTaggedScope adjacentFixture) 1 =
-    some ⟨1, ⟨0, 2⟩, by decide⟩ := by
-  rw [lookup_eq_source]
-  simp [adjacentFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+example : lookupATree 2 directTree = some leftLeaf := by rfl
 
-example : View.lookup (ofTaggedScope adjacentFixture) 2 =
-    some ⟨1, ⟨2, 3⟩, by decide⟩ := by
-  rw [lookup_eq_source]
-  simp [adjacentFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+example : lookupATree 3 directTree = some rightLeaf := by rfl
 
-example : View.lookup (ofTaggedScope adjacentFixture) 5 = none := by
-  rw [lookup_eq_source]
-  simp [adjacentFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+example : ¬ leftLeaf.covers 3 := by decide
 
-example : View.lookup (ofTaggedScope gapFixture) 3 = none := by
-  rw [lookup_eq_source]
-  simp [gapFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+example : lookupATree 6 directTree = none := by rfl
 
-example : View.lookup (ofTaggedScope emptyFixture) 0 = none := by
-  rw [lookup_eq_source]
-  simp [emptyFixture, TaggedScope.lookup, scan]
+example : lookupATree 10 directTree = none := by rfl
+
+example : build emptyFixture = none := by
+  simp [build, sorted, emptyFixture]
 
 end TaggedScope.Tree
 

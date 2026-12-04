@@ -74,6 +74,11 @@ def dataScope : Option (ATree Nat (Leaf Tag)) → Footprint
 
 def scope (tree : View Tag) : Footprint := dataScope tree.data
 
+def flattenedLeaves (tree : View Tag) : List (Leaf Tag) :=
+  match tree.data with
+  | none => []
+  | some tree => tree.leaves
+
 end View
 
 end Tree
