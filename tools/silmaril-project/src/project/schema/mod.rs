@@ -362,6 +362,8 @@ pub const INDEXES: &[(&str, &str, &[&str])] = &[
     ("summary_verdict", "summary", &["verdict", "summary"]),
     ("objects_kind", "objects", &["kind"]),
     ("problems_detached", "problems", &["detached", "name"]),
+    // The source view finds the first problem named by a Lean declaration.
+    ("problems_decl", "problems", &["decl", "name"]),
     // the explorer's status index (explore/table.js `problemIndex`) reads every problem's name,
     // kind, arity and expectation: a covering index, much narrower than the table's rows
     (

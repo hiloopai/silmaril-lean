@@ -232,7 +232,7 @@ queried with `sqlite3`:
 
 - edges by parent, child and kind; `summary(verdict, summary)`; `problems(detached, name)`;
   `objects(kind)` (a narrow index for counts by kind);
-- reverse lookups by problem, value, CID and format (`answers(problem)`,
+- reverse lookups by declaration, problem, value, CID and format (`problems(decl, name)`, `answers(problem)`,
   `problem_inputs(value)`, `value_sources(cid)`, `formats(base)` and so on).
 
 `write_db` checks that the built file has exactly these indexes. They make the file about 30%
