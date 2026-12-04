@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 import re
-import statistics
 import subprocess
 import tempfile
 import time
@@ -23,7 +21,7 @@ REPEATS = 3
 
 HARNESS = r'''
 open Lean Elab Term Meta in
-elab "#kernel_time " claim:term : command => Command.liftTermElabM do
+elab "#kernel_time " tag:ident " : " claim:term : command => Command.liftTermElabM do
   let boolType := Lean.mkConst ``Bool
   let claim ← elabTerm claim (some boolType)
   Term.synthesizeSyntheticMVarsNoPostponing
@@ -35,7 +33,7 @@ elab "#kernel_time " claim:term : command => Command.liftTermElabM do
   let start ← IO.monoNanosNow
   addDecl (.thmDecl { name, levelParams := [], type := proposition, value := proof })
   let elapsed := (← IO.monoNanosNow) - start
-  logInfo m!"KERNEL_MS {elapsed.toFloat / 1e6}"
+  logInfo m!"KERNEL_MS {tag.getId} {elapsed.toFloat / 1e6}"
 
 open Lean Elab Term Meta in
 elab "#kernel_refl " name:ident " : " claim:term : command => Command.liftTermElabM do
@@ -62,7 +60,11 @@ def nat(bs: bytes) -> int:
 
 
 def lit(bs: bytes) -> str:
-    return str(nat(bs))
+    return f"0x{nat(bs):x}"
+
+
+def byte_list(bs: bytes) -> str:
+    return "[" + ", ".join(str(b) for b in bs) + "]"
 
 
 def leaf(bs: bytes) -> str:
@@ -100,7 +102,8 @@ def source(n: int) -> tuple[str, dict[str, int]]:
     expected = {i: bs[i] for i in positions}
     bad_last = bytes(bs[:-1] + bytes([bs[-1] ^ 1]))
     bad_cross = bytearray(bs)
-    bad_cross[n // 2] ^= 1
+    crossing_offset = n // 2 - 1
+    bad_cross[crossing_offset] ^= 1
     bad_cross = bytes(bad_cross)
     chunks = [bs[i * (n // 4):(i + 1) * (n // 4)] for i in range(4)]
     packed = "".join(
@@ -121,6 +124,7 @@ def GenericLeaves : LeafFamily where
     exact (PackedNat.getElem_toListLE x hlen).symm
 '''
     defs = f'''import Lean.Elab.Command
+import Silmaril.Prelude.TaggedSegments.AdvancedThms
 import Silmaril.Prelude.TaggedSegments.Bridge.Thms
 open Silmaril Silmaril.KBytes Silmaril.PackedNat Silmaril.TaggedSegments
 set_option Elab.async false
@@ -137,6 +141,7 @@ def KBadCross : KBytes := {fixed_tree(bad_cross)}
 {generic}
 def PS : PackedSegment Unit Unit {n} := {segment_tree(bs, False)}
 def GS : Segment GenericLeaves Unit Unit {n} := {segment_tree(bs, True)}
+def EXPECTED : List UInt8 := {byte_list(bs)}
 
 -- Fixture and shape checks run before timing.
 #kernel_refl kb_wf : KB.wf = true
@@ -146,16 +151,22 @@ def GS : Segment GenericLeaves Unit Unit {n} := {segment_tree(bs, True)}
 '''
     claims: dict[str, str] = {
         "control": "true",
-        "decode/kbytes_length": f"decide (KB.toList.length = {n})",
-        "decode/fixed_length": f"decide (KF.toList.length = {n})",
-        "decode/packed_segment": f"decide (PS.bytes.length = {n})",
-        "decode/generic_segment": f"decide (GS.bytes.length = {n})",
+        "decode/kbytes": "decide (KB.toList = EXPECTED)",
+        "decode/fixed": "decide (KF.toList = EXPECTED)",
+        "decode/packed_segment": "decide (PS.bytes = EXPECTED)",
+        "decode/generic_segment": "decide (GS.bytes = EXPECTED)",
+        "decode/packed_leaf": f"decide (P0.toListLE = EXPECTED.take {n//4})",
         "slice/kbytes_single": f"decide (KB.read {n//2 - 1} 8 = {nat(bs[n//2-1:n//2+7])})",
         "slice/kbytes_fixed": f"decide (KF.read {n//2 - 1} 8 = {nat(bs[n//2-1:n//2+7])})",
         "same_bytes/positive": "KBytes.sameBytes 16 KB KF",
         "same_bytes/negative_last": "!KBytes.sameBytes 16 KB KBadLast",
-        "same_bytes/negative_crossing": "!KBytes.sameBytes 16 KB KBadCross",
+        ("same_bytes/negative_crossing_window" if n >= 32 else
+         "same_bytes/negative_boundary_byte"): "!KBytes.sameBytes 16 KB KBadCross",
         "tagged_bridge/positive": f"TBytes.placedCheck 16 KB 0 (PS.toTBytes packedCodec)",
+        "slice/packedSlice_checked":
+            f"decide (PS.packedSlice? {n//4 - 2} 8 = some (⟨{lit(bs[n//4-2:n//4+6])}, by decide⟩ : PackedNat (8 * 8)))",
+        "slice/generic_reference":
+            f"decide (GS.sliceBytes? {n//4 - 2} 8 = some {byte_list(bs[n//4-2:n//4+6])})",
         "arith/positive": f"decide ({n//2 - 1} + 8 ≤ {n})",
         "arith/negative": f"!decide ({n} + 1 ≤ {n})",
         "range/positive": f"decide (Nat.shiftRight {nat(bs)} (8 * {n}) = 0)",
@@ -166,9 +177,10 @@ def GS : Segment GenericLeaves Unit Unit {n} := {segment_tree(bs, True)}
         claims[f"lookup/kbytes_fixed/{i}"] = f"decide (KF.byte {pos} = {expected[pos]})"
         claims[f"lookup/packed_segment/{i}"] = f"decide (PS.get ⟨{pos}, by decide⟩ = UInt8.ofNat {expected[pos]})"
         claims[f"lookup/generic_segment/{i}"] = f"decide (GS.get ⟨{pos}, by decide⟩ = UInt8.ofNat {expected[pos]})"
+    claims["lookup/packed_leaf/0"] = f"decide (P0.getByte 0 = UInt8.ofNat {expected[0]})"
     for name, claim in claims.items():
         safe = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
-        defs += f"\n-- {name}\n#kernel_time {claim}\n#kernel_time {claim}\n"
+        defs += f"\n-- {name}\n#kernel_time {safe}_0 : {claim}\n#kernel_time {safe}_1 : {claim}\n"
     return defs, {"n": n, "bytes": n, "sha256": hashlib.sha256(bs).hexdigest(),
                   "cases": len(claims), "names": list(claims)}
 
@@ -186,15 +198,18 @@ def run_case(n: int, timeout_s: int, lean_cmd: list[str]) -> tuple[list[str], di
             output = proc.stdout + proc.stderr
         except subprocess.TimeoutExpired as exc:
             status = "timeout"
-            output = (exc.stdout or "") + (exc.stderr or "")
+            stdout = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+            stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+            output = stdout + stderr
         wall = time.monotonic() - started
-    times = [float(x) for x in re.findall(r"KERNEL_MS ([0-9.eE+-]+)", output)]
-    expected = meta["cases"] * 2
+    matches = re.findall(r"KERNEL_MS ([A-Za-z0-9_]+)_([01]) ([0-9.eE+-]+)", output)
+    samples = {(name, int(sample)): float(value) for name, sample, value in matches}
     rows = []
-    if status == "ok" and len(times) != expected:
+    if status == "ok" and len(samples) != meta["cases"] * 2:
         status = "error"
     for i in range(meta["cases"]):
-        vals = times[2 * i:2 * i + 2]
+        safe = re.sub(r"[^A-Za-z0-9]+", "_", meta["names"][i]).strip("_")
+        vals = [samples.get((safe, sample), "") for sample in (0, 1)] if status == "ok" else ["", ""]
         rows.append((i, vals[0] if vals else "", vals[1] if len(vals) > 1 else "", status))
     meta.update(status=status, wall_s=f"{wall:.3f}", output_tail=output[-500:])
     return rows, meta
@@ -208,7 +223,14 @@ def main() -> None:
     ap.add_argument("--raw", type=Path, default=Path("benchmarks/tagged-segment-kernel/raw.tsv"))
     ap.add_argument("--lean", nargs="+", default=["lake", "env", "lean"])
     args = ap.parse_args()
-    sizes = [int(x) for x in args.sizes.split(",") if x]
+    if args.runs <= 0 or args.timeout_s <= 0:
+        ap.error("--runs and --timeout-s must be positive")
+    try:
+        sizes = [int(x) for x in args.sizes.split(",") if x]
+    except ValueError as exc:
+        ap.error(f"invalid --sizes: {exc}")
+    if not sizes or any(n < 16 or n % 4 for n in sizes):
+        ap.error("every size must be at least 16 bytes and divisible by 4")
     args.raw.parent.mkdir(parents=True, exist_ok=True)
     with args.raw.open("w") as out:
         out.write("size\trun\tcase\tfirst_ms\tsecond_ms\tstatus\twall_s\tsha256\n")
@@ -221,6 +243,7 @@ def main() -> None:
                 out.flush()
                 if meta["status"] != "ok":
                     print(f"{n} run {rep}: {meta['status']}\n{meta['output_tail']}")
+                    raise SystemExit(1)
 
 
 if __name__ == "__main__":
