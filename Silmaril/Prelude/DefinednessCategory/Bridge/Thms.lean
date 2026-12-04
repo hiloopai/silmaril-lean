@@ -14,6 +14,8 @@ open Silmaril CategoryTheory
 
 universe u v
 
+variable {α : Type u}
+
 /-- The defined-stratum restriction computes on representatives. -/
 theorem restrictDefined_apply {α β : Type u} {P : α → Prop} {Q : β → Prop}
     (f : α → β) (hf : PreservesDefinedBy P Q f) (a : {x : α // P x}) :
@@ -56,6 +58,15 @@ theorem collapse_factor_exists {α β : Type u} [HasDefinedness α] [HasDefinedn
     ∃ g : Collapse α → Collapse β, ∀ x, g (Collapse.mk x) = Collapse.mk (f x) := by
   exact ⟨Collapse.lift (fun x => Collapse.mk (f x)) h, fun x => rfl⟩
 
+/-- Complement copy equivalences preserve both strata. -/
+theorem undefinedIn_complement_preservesDefinedness (s : Set α) :
+    PreservesDefinedness (UndefinedIn.equivDefinedInCompl s) :=
+  UndefinedIn.preservesDefinedness_equivDefinedInCompl s
+
+theorem definedIn_complement_preservesDefinedness (s : Set α) :
+    PreservesDefinedness (DefinedIn.equivUndefinedInCompl s) :=
+  DefinedIn.preservesDefinedness_equivUndefinedInCompl s
+
 /-- Definedness preservation alone does not force the source undefined stratum to be constant modulo a target collapse. -/
 theorem preservesDefined_not_collapseDescent :
     letI : HasDefinedness (Option Unit) := ⟨fun _ => False⟩
@@ -72,6 +83,20 @@ theorem preservesDefined_not_collapseDescent :
     rcases Collapse.mk_eq_mk_iff.mp e with hxy | ⟨_, hu⟩
     · simp [f] at hxy
     · simp [f, IsUndefined] at hu
+
+/-- Strictness at one marker does not preserve undefinedness when another source undefined value maps
+into the defined stratum. -/
+theorem strict_not_preservesUndefined_without_unique :
+    letI : HasDefinedness (Option Unit) := ⟨fun _ => False⟩
+    letI : HasDefinedness Bool := ⟨fun b => b = true⟩
+    ∃ f : Option Unit → Bool, f none = false ∧ ¬ PreservesUndefined f := by
+  letI : HasDefinedness (Option Unit) := ⟨fun _ => False⟩
+  letI : HasDefinedness Bool := ⟨fun b => b = true⟩
+  let f : Option Unit → Bool := fun x => match x with | none => false | some _ => true
+  refine ⟨f, rfl, ?_⟩
+  intro h
+  have hf := h (some ()) (by simp)
+  exact hf rfl
 
 /-- A strict map preserves undefinedness when the source marker is the unique undefined value. -/
 theorem strict_preservesUndefined_of_unique {α β : Type u} [HasDefinedness α] [HasDefinedness β]
