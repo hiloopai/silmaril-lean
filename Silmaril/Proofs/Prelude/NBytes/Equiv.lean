@@ -21,11 +21,15 @@ open Silmaril Silmaril.NBytes Silmaril.NTree
 /-- Every element of `leafBytes (len, val)` is a byte (< 256). -/
 theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) : b < 256 := by
   induction len generalizing val with
-  | zero => simp [NBytes.leafBytes] at hb
+  | zero =>
+    -- leafBytes (0, _) = [] so membership is vacuously false
+    simp [NBytes.leafBytes] at hb
   | succ n ih =>
-    simp only [NBytes.leafBytes, List.mem_cons] at hb
+    -- leafBytes (n+1, val) = val % 256 :: leafBytes (n, val/256) by definition
+    have heq : NBytes.leafBytes (n + 1, val) = val % 256 :: NBytes.leafBytes (n, val / 256) := rfl
+    rw [heq, List.mem_cons] at hb
     rcases hb with rfl | hb'
-    · exact Nat.mod_lt _ (by norm_num)
+    · exact Nat.mod_lt _ (by omega)
     · exact ih (val / 256) hb'
 
 /-- Every element of `toList t` is a byte (< 256).
@@ -37,19 +41,22 @@ mutual
     cases t with
     | leaf p =>
       obtain ⟨len, val⟩ := p
-      simp only [NBytes.toList, NTree.toList] at hb
+      -- NBytes.toList (leaf p) reduces to leafBytes p via toList_leaf_eq
+      simp only [NTree.toList_leaf_eq] at hb
       exact leafBytes_lt len val b hb
     | branch cs csz tot =>
-      simp only [NBytes.toList, NTree.toList] at hb
+      -- NBytes.toList (branch cs csz tot) reduces to toListChildren leafBytes cs
+      simp only [NTree.toList_branch_eq] at hb
       exact toList_lt_children cs b hb
   termination_by sizeOf t
 
   private theorem toList_lt_children (cs : List NBytes) (b : Nat)
       (hb : b ∈ NTree.toListChildren NBytes.leafBytes cs) : b < 256 := by
     cases cs with
-    | nil => simp [NTree.toListChildren] at hb
+    | nil =>
+      simp only [NTree.toListChildren_nil_eq, List.not_mem_nil] at hb
     | cons c rest =>
-      simp only [NTree.toListChildren, List.mem_append] at hb
+      simp only [NTree.toListChildren_cons_eq, List.mem_append] at hb
       rcases hb with hc | hrest
       · exact toList_lt_tree c b hc
       · exact toList_lt_children rest b hrest
@@ -70,9 +77,10 @@ private theorem map_mod256_eq_id (bs : List Nat) (h : ∀ b ∈ bs, b < 256) :
   induction bs with
   | nil => rfl
   | cons b rest ih =>
-    simp only [List.map_cons, List.cons.injEq]
-    exact ⟨Nat.mod_eq_of_lt (h b (List.mem_cons_self _ _)),
-           ih (fun b' hb' => h b' (List.mem_cons_of_mem _ hb'))⟩
+    have hb    : b % 256 = b := Nat.mod_eq_of_lt (h b (List.mem_cons_self _ _))
+    have hrest : ∀ b' ∈ rest, b' < 256 :=
+      fun b' hb' => h b' (List.mem_cons_of_mem _ hb')
+    simp only [List.map_cons, hb, ih hrest]
 
 -- ---------------------------------------------------------------------------
 -- Sum of a list of ones
@@ -95,8 +103,11 @@ theorem toListChildren_map_singleLeaf (bs : List Nat) :
   induction bs with
   | nil => rfl
   | cons b rest ih =>
-    simp only [List.map_cons, NTree.toListChildren, NTree.toList, NBytes.leafBytes]
-    exact ih
+    -- leafBytes (1, b) = [b % 256] by definitional evaluation
+    have hleaf : NBytes.leafBytes (1, b) = [b % 256] := rfl
+    simp only [List.map_cons, NTree.toListChildren_cons_eq, NTree.toList_leaf_eq, hleaf,
+               List.singleton_append]
+    rw [ih]
 
 -- ---------------------------------------------------------------------------
 -- Main normal-form lemmas
@@ -104,7 +115,7 @@ theorem toListChildren_map_singleLeaf (bs : List Nat) :
 
 /-- `normalize t` is always well-formed. -/
 theorem normalize_wf (t : NBytes) : (NBytes.normalize t).wf = true := by
-  simp only [NBytes.normalize]
+  unfold NBytes.normalize
   rw [NBytes.wf_branch]
   refine ⟨?_, ?_, ?_⟩
   · simp [List.length_map, List.length_replicate]
@@ -136,9 +147,10 @@ theorem normalize_eq_iff (a b : NBytes) :
     NBytes.normalize a = NBytes.normalize b ↔ a.toList = b.toList := by
   constructor
   · intro h
-    have := congr_arg NBytes.toList h
+    have := congrArg NBytes.toList h
     rwa [normalize_toList_eq, normalize_toList_eq] at this
   · intro h
-    simp only [NBytes.normalize, h]
+    unfold NBytes.normalize
+    rw [h]
 
 end Silmaril.Proofs.Prelude.NBytes.Equiv

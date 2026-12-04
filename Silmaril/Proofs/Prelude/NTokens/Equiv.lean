@@ -37,7 +37,9 @@ theorem toListChildren_map_singleLeaf (toks : List τ) :
   induction toks with
   | nil => rfl
   | cons tok rest ih =>
-    simp [NTree.toListChildren, NTree.toList, ih]
+    simp only [List.map_cons, NTree.toListChildren_cons_eq, NTree.toList_leaf_eq,
+               List.singleton_append]
+    rw [ih]
 
 -- ---------------------------------------------------------------------------
 -- Main normal-form lemmas
@@ -45,7 +47,7 @@ theorem toListChildren_map_singleLeaf (toks : List τ) :
 
 /-- `normalize t` is always well-formed. -/
 theorem normalize_wf (t : NTokens τ) : (NTokens.normalize t).wf = true := by
-  simp only [NTokens.normalize]
+  unfold NTokens.normalize
   rw [NTokens.wf_branch]
   refine ⟨?_, ?_, ?_⟩
   · simp [List.length_map, List.length_replicate]
@@ -57,10 +59,12 @@ theorem normalize_wf (t : NTokens τ) : (NTokens.normalize t).wf = true := by
       simp only [List.map_cons, List.length_cons, List.replicate_succ, NTree.wfChildren_cons]
       exact ⟨rfl, rfl, ih⟩
 
-/-- `toList (normalize t) = toList t`. -/
-theorem normalize_toList_eq (t : NTokens τ) : (NTokens.normalize t).toList = t.toList := by
-  simp only [NTokens.normalize, NTokens.toList, NTree.toList]
-  exact toListChildren_map_singleLeaf t.toList
+/-- `toList (normalize t) = toList t`.
+
+    Holds by definitional reduction: `normalize t` is a flat branch, `toList` unfolds to
+    `toListChildren (fun tok => [tok])`, and each singleton leaf contributes exactly its token. -/
+theorem normalize_toList_eq (t : NTokens τ) : (NTokens.normalize t).toList = t.toList :=
+  toListChildren_map_singleLeaf t.toList
 
 /-- `normalize a = normalize b ↔ a.toList = b.toList`.
 
@@ -70,9 +74,10 @@ theorem normalize_eq_iff (a b : NTokens τ) :
     NTokens.normalize a = NTokens.normalize b ↔ a.toList = b.toList := by
   constructor
   · intro h
-    have := congr_arg NTokens.toList h
+    have := congrArg NTokens.toList h
     rwa [normalize_toList_eq, normalize_toList_eq] at this
   · intro h
-    simp only [NTokens.normalize, h]
+    unfold NTokens.normalize
+    rw [h]
 
 end Silmaril.Proofs.Prelude.NTokens.Equiv
