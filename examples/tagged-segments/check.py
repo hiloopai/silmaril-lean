@@ -20,6 +20,10 @@ def run(args: list[str], root: Path, fail: bool = False) -> str:
     return p.stdout
 
 
+def fail_with_output(message: str, output: str) -> None:
+    raise SystemExit(f"{message}\n{output}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
@@ -27,6 +31,14 @@ def main() -> None:
     source_root = args.root.resolve()
     if not (source_root / ".git").exists() and not (source_root / ".git").is_file():
         raise SystemExit("refusing to mutate a path without a Git worktree")
+    status = subprocess.run(
+        ["git", "-C", str(source_root), "status", "--porcelain", "--untracked-files=all"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    if status.returncode != 0:
+        fail_with_output("could not inspect the supplied Git worktree", status.stdout)
+    if status.stdout:
+        fail_with_output("supplied Git worktree is not clean", status.stdout)
     with tempfile.TemporaryDirectory(prefix="tagged-segments-copy-") as parent:
         disposable = Path(parent) / "repo"
         shutil.copytree(source_root, disposable, ignore=shutil.ignore_patterns(".git", ".lake", "build"))
@@ -44,10 +56,10 @@ def main() -> None:
                  "--inline-bytes", "-o", str(manifest)], root)
             report = json.loads(run(["python3", str(tool), "check", str(manifest), str(source)], root))
             if any(report[key] for key in ("schema", "coverage", "fidelity", "shape", "views", "metadata")):
-                raise SystemExit(report)
+                fail_with_output("external manifest check rejected the fixture", json.dumps(report, indent=2))
             pages = json.loads(run(["python3", str(tool), "pages", str(manifest), "--page-size", "512"], root))
             if pages["cuts"] != [{"boundary": 512, "token": 88, "cut": 9}]:
-                raise SystemExit(pages)
+                fail_with_output("external page layout disagreed with the pinned fixture", json.dumps(pages, indent=2))
         run(["lake", "build", "--wfail", "TaggedSegmentDemo"], root)
         theorem_line = next(i for i, line in enumerate(
             (root / "examples/tagged-segments/Demo.lean").read_text().splitlines(), 1)
