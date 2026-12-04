@@ -269,5 +269,15 @@ theorem encoding_fixtures :
     ELF.flagsToPermissions_arithmetic 2, ELF.flagsToPermissions_arithmetic 0]
   decide
 
+theorem encoding_linux_fixtures :
+    ELF.flagsToRWX 4 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_READ ∧
+    ELF.flagsToRWX 1 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_EXEC ∧
+    ELF.flagsToRWX 2 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_WRITE ∧
+    ELF.flagsToRWX 0 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_NONE := by
+  unfold ELF.flagsToRWX
+  rw [ELF.flagsToPermissions_arithmetic 4, ELF.flagsToPermissions_arithmetic 1,
+    ELF.flagsToPermissions_arithmetic 2, ELF.flagsToPermissions_arithmetic 0]
+  decide
+
 
 end Silmaril.Process.Permission
