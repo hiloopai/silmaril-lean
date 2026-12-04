@@ -400,13 +400,12 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
     simp only [listGetByByte?.go, List.map_cons, List.sum_cons] at *
     by_cases hw : 0 < w
     · by_cases hb : offset' < w
-      · have hcond : 0 < w ∧ offset' < w := ⟨hw, hb⟩
-        refine ⟨(v, w), ?_⟩
-        rw [show (0 < w ∧ offset' < w) = True from propext ⟨fun _ => trivial, fun _ => hcond⟩]
-        simp
-      · have hncond : ¬(0 < w ∧ offset' < w) := fun ⟨_, h⟩ => hb h
-        rw [show (0 < w ∧ offset' < w) = False from propext ⟨hncond, False.elim⟩]
-        simp
+      · exact ⟨(v, w), by
+          simp [decide_eq_true_eq.mpr hw, decide_eq_true_eq.mpr hb]⟩
+      · have hfalse : decide (0 < w) && decide (offset' < w) ≠ true := by
+          simp only [Bool.and_eq_true, decide_eq_true_eq]
+          exact fun _ hob => hb hob
+        simp [hfalse]
         exact ih (offset' - w) (by omega)
     · simp only [Nat.not_lt, Nat.le_zero] at hw
       simp [hw] at *
@@ -432,10 +431,11 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
     intro ys' offset'
     simp only [List.cons_append, listGetByByte?.go, List.map_cons, List.sum_cons]
     by_cases hcond : 0 < w ∧ offset' < w
-    · rw [show (0 < w ∧ offset' < w) = True from propext ⟨fun _ => trivial, fun _ => hcond⟩]
-      simp
-    · rw [show (0 < w ∧ offset' < w) = False from propext ⟨hcond, False.elim⟩]
-      simp
+    · simp [decide_eq_true_eq.mpr hcond.1, decide_eq_true_eq.mpr hcond.2]
+    · have hfalse : decide (0 < w) && decide (offset' < w) ≠ true := by
+        simp only [Bool.and_eq_true, decide_eq_true_eq]
+        exact fun hw hob => hcond ⟨hw, hob⟩
+      simp [hfalse]
       rw [ih ys' (offset' - w)]
 
 /-! ## getAtByte? spec -/
