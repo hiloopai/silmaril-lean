@@ -66,10 +66,18 @@ theorem NSet.bind_mono {s t : NSet α} {f g : α → NSet β}
 theorem NSet.coe_pure (a : α) :
     ((pure a : NSet α) : Set α) = (pure a : SetM α) := rfl
 
+theorem NSet.coe_pure_setM (a : α) :
+    ((pure a : NSet α) : Set α) = SetM.run (pure a : SetM α) := rfl
+
 theorem NSet.coe_map (s : NSet α) (f : α → β) :
     ((f <$> s : NSet β) : Set β) = f <$> (s : Set α) := by
   rw [NSet.map_eq_image]
   rfl
+
+theorem NSet.coe_map_setM (s : NSet α) (f : α → β) :
+    ((f <$> s : NSet β) : Set β) =
+      SetM.run (f <$> ((s : Set α) : SetM α)) := by
+  exact NSet.coe_map s f
 
 theorem NSet.coe_bind_setM (s : NSet α) (f : α → NSet β) :
     ((NSet.bind s f : Set β)) =
