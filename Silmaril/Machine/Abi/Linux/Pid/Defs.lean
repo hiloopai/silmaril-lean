@@ -170,7 +170,7 @@ inductive WaitPidSelector where
   | callerGroup
   /-- Any child, selected by `waitpid`'s minus-one argument. -/
   | anyChild
-  /-- Children in a selected negative process group. -/
+  /-- Children in the positive-magnitude group selected by a negative argument. -/
   | processGroup (value : GroupId)
   deriving DecidableEq, Repr
 
@@ -220,8 +220,13 @@ inductive WaitPidResult where
   | unexpected (raw : CInt)
   deriving DecidableEq, Repr
 
-def decodeWaitPidResult (raw : CInt) : WaitPidResult :=
-  if raw.unsigned = 0 then .noStatusWnohang
+/-- Decode a libc `waitpid` result under the observed WNOHANG mode.
+With `wnohang = true`, zero means no status was available. With
+`wnohang = false`, zero remains an unexpected raw result. Minus one, positive
+child IDs, and all other raw bits retain their stated result classes. -/
+def decodeWaitPidResult (wnohang : Bool) (raw : CInt) : WaitPidResult :=
+  if raw.unsigned = 0 then
+    if wnohang then .noStatusWnohang else .unexpected raw
   else if raw.unsigned = int32Modulus - 1 then .failure
   else match positiveOfRaw raw with
   | some child => .child child

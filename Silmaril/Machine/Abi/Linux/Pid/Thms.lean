@@ -207,12 +207,14 @@ theorem decodeTgkill_recovery (tgid tid : CInt) :
           simp [decodeTgkill, hg, ht]
           exact Prod.ext (positiveOfRaw_encode tgid g hg) (positiveOfRaw_encode tid t ht)
 
-theorem decodeWaitPidResult_recovery (raw : CInt) :
-    encodeWaitPidResult (decodeWaitPidResult raw) = raw := by
+theorem decodeWaitPidResult_recovery (wnohang : Bool) (raw : CInt) :
+    encodeWaitPidResult (decodeWaitPidResult wnohang raw) = raw := by
   unfold decodeWaitPidResult
   by_cases hzero : raw.unsigned = 0
-  · rw [ite_eq_left hzero]
-    exact cIntOfNat_eq_of_unsigned raw 0 hzero
+  · by_cases hw : wnohang = true
+    · simp [hzero, hw, encodeWaitPidResult]
+      exact cIntOfNat_eq_of_unsigned raw 0 hzero
+    · simp [hzero, hw, encodeWaitPidResult]
   by_cases hminus : raw.unsigned = int32Modulus - 1
   · rw [ite_eq_right hzero, ite_eq_left hminus]
     exact cIntOfNat_eq_of_unsigned raw (int32Modulus - 1) hminus
@@ -263,11 +265,18 @@ example : decodeTgkill (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1)))
     (CInt.mk (BitVec.ofNat 32 0)) =
     .error (.unsupported (CInt.mk (BitVec.ofNat 32 (2 ^ 31 - 1)))
       (CInt.mk (BitVec.ofNat 32 0))) := by rfl
-example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 0)) = .noStatusWnohang := by rfl
-example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 (2 ^ 32 - 1))) = .failure := by rfl
-example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 7)) =
+example : decodeWaitPidResult true (CInt.mk (BitVec.ofNat 32 0)) = .noStatusWnohang := by rfl
+example : decodeWaitPidResult false (CInt.mk (BitVec.ofNat 32 0)) =
+    .unexpected (CInt.mk (BitVec.ofNat 32 0)) := by rfl
+example : decodeWaitPidResult true (CInt.mk (BitVec.ofNat 32 (2 ^ 32 - 1))) = .failure := by rfl
+example : decodeWaitPidResult false (CInt.mk (BitVec.ofNat 32 (2 ^ 32 - 1))) = .failure := by rfl
+example : decodeWaitPidResult true (CInt.mk (BitVec.ofNat 32 7)) =
     .child ⟨7, by decide, by decide⟩ := by rfl
-example : decodeWaitPidResult (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) =
+example : decodeWaitPidResult false (CInt.mk (BitVec.ofNat 32 7)) =
+    .child ⟨7, by decide, by decide⟩ := by rfl
+example : decodeWaitPidResult true (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) =
+    .unexpected (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) := by rfl
+example : decodeWaitPidResult false (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) =
     .unexpected (CInt.mk (BitVec.ofNat 32 (2 ^ 31))) := by rfl
 
 end Silmaril.Machine.Abi.Linux.Pid
