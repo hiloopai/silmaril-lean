@@ -67,7 +67,11 @@ namespace View
 def lookup (tree : View Tag) (address : Nat) : Option (Leaf Tag) :=
   tree.data.map (lookupATree address) |>.join
 
-def scope (tree : View Tag) : Footprint := tree.source.scope
+def dataScope : Option (ATree Nat (Leaf Tag)) → Footprint
+  | none => ⊥
+  | some tree => union (tree.leaves.map Leaf.scope)
+
+def scope (tree : View Tag) : Footprint := dataScope tree.data
 
 end View
 

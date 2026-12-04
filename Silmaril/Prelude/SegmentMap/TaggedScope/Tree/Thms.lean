@@ -301,7 +301,112 @@ theorem lookup_eq_source (table : TaggedScope Tag) (address : Nat) :
           simp [ofTaggedScope, View.lookup, hbuild, htree]
 
 theorem scope_eq_source (table : TaggedScope Tag) :
-    View.scope (ofTaggedScope table) = table.scope := rfl
+    View.scope (ofTaggedScope table) = table.scope := by
+  cases hbuild : build table with
+  | none =>
+      have hs : sorted table = [] := by
+        cases hs : sorted table with
+        | nil => rfl
+        | cons fallback rest => simp [build, hs] at hbuild
+      have htable : table.leaves = [] := by
+        have hperm : [].Perm table.leaves := hs ▸ sorted_perm table
+        exact List.Perm.eq_nil hperm.symm
+      simp [View.scope, View.dataScope, ofTaggedScope, hbuild, htable, scope, union]
+  | some tree =>
+      have hperm := leaves_perm table hbuild
+      ext address
+      rw [View.scope, ofTaggedScope, View.dataScope.eq_def, hbuild, union_mem_iff,
+        scope_mem_iff_exists_cover]
+      constructor
+      · rintro ⟨footprint, hfootprint, haddress⟩
+        rcases List.mem_map.mp hfootprint with ⟨leaf, hleaf, rfl⟩
+        exact ⟨leaf, hperm.mem_iff.mp hleaf, by
+          simpa [Leaf.scope, Leaf.covers, Interval.ofAbsolute] using haddress⟩
+      · rintro ⟨leaf, hleaf, hcover⟩
+        refine ⟨leaf.scope, ?_, ?_⟩
+        · exact List.mem_map.mpr ⟨leaf, hperm.mem_iff.mpr hleaf, rfl⟩
+        · simpa [Leaf.scope, Leaf.covers, Interval.ofAbsolute] using hcover
+
+/-! ## Executable fixtures -/
+
+def unsortedFixture : TaggedScope Nat :=
+  { leaves := [⟨20, ⟨8, 2⟩, by decide⟩, ⟨10, ⟨0, 3⟩, by decide⟩,
+      ⟨20, ⟨3, 2⟩, by decide⟩]
+    disjoint := by
+      simp only [List.pairwise_cons]
+      constructor
+      · intro leaf hleaf
+        simp at hleaf
+        rcases hleaf with rfl | rfl
+        · simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+            Footprint.disjoint_ofInterval_of_separated (i := ⟨8, 10⟩) (j := ⟨0, 3⟩)
+              (Or.inr (by decide))
+        · simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+            Footprint.disjoint_ofInterval_of_separated (i := ⟨8, 10⟩) (j := ⟨3, 5⟩)
+              (Or.inr (by decide))
+      · constructor
+        · intro leaf hleaf
+          simp at hleaf
+          rcases hleaf with rfl
+          simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+            Footprint.disjoint_ofInterval_of_adjacent (i := ⟨0, 3⟩) (j := ⟨3, 5⟩)
+              (Or.inl rfl)
+        · simp }
+
+def adjacentFixture : TaggedScope Nat :=
+  { leaves := [⟨1, ⟨0, 2⟩, by decide⟩, ⟨1, ⟨2, 3⟩, by decide⟩]
+    disjoint := by
+      simp only [List.pairwise_cons]
+      constructor
+      · intro leaf hleaf
+        simp at hleaf
+        rcases hleaf with rfl
+        simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+          Footprint.disjoint_ofInterval_of_adjacent (i := ⟨0, 2⟩) (j := ⟨2, 5⟩)
+            (Or.inl rfl)
+      · simp }
+
+def gapFixture : TaggedScope Nat :=
+  { leaves := [⟨1, ⟨0, 2⟩, by decide⟩, ⟨2, ⟨4, 1⟩, by decide⟩]
+    disjoint := by
+      simp only [List.pairwise_cons]
+      constructor
+      · intro leaf hleaf
+        simp at hleaf
+        rcases hleaf with rfl
+        simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+          Footprint.disjoint_ofInterval_of_separated (i := ⟨0, 2⟩) (j := ⟨4, 5⟩)
+            (Or.inl (by decide))
+      · simp }
+
+def emptyFixture : TaggedScope Nat := ⟨[], by simp⟩
+
+example : View.lookup (ofTaggedScope unsortedFixture) 1 =
+    some ⟨10, ⟨0, 3⟩, by decide⟩ := by
+  rw [lookup_eq_source]
+  simp [unsortedFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+
+example : View.lookup (ofTaggedScope adjacentFixture) 1 =
+    some ⟨1, ⟨0, 2⟩, by decide⟩ := by
+  rw [lookup_eq_source]
+  simp [adjacentFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+
+example : View.lookup (ofTaggedScope adjacentFixture) 2 =
+    some ⟨1, ⟨2, 3⟩, by decide⟩ := by
+  rw [lookup_eq_source]
+  simp [adjacentFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+
+example : View.lookup (ofTaggedScope adjacentFixture) 5 = none := by
+  rw [lookup_eq_source]
+  simp [adjacentFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+
+example : View.lookup (ofTaggedScope gapFixture) 3 = none := by
+  rw [lookup_eq_source]
+  simp [gapFixture, TaggedScope.lookup, scan, Leaf.covers, Span.Absolute.stop]
+
+example : View.lookup (ofTaggedScope emptyFixture) 0 = none := by
+  rw [lookup_eq_source]
+  simp [emptyFixture, TaggedScope.lookup, scan]
 
 end TaggedScope.Tree
 
