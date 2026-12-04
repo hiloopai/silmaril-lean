@@ -17,16 +17,31 @@ def mixedFlatSegment : Segment ByteLeaves Unit Nat 2 :=
       (flatLeaf (n := 1) (some 2) ⟨[0x11], by decide⟩)
       (flatLeaf (n := 1) (some 3) ⟨[0x22], by decide⟩))
 
-def byteIdentityIso : ByteLeafIso ByteLeaves where
+def flatByteIdentityIso : ByteLeafIso ByteLeaves where
   equiv _ := Equiv.refl _
   bytes_eq _ := rfl
 
-example : (flatByteSigmaEquiv 2 byteIdentityIso mixedFlatSegment).1 =
+example : (flatByteSigmaEquiv 2 flatByteIdentityIso mixedFlatSegment).1 =
     mixedFlatSegment.layout := rfl
 
-example : (flatByteSigmaEquiv 2 byteIdentityIso).symm
-    (flatByteSigmaEquiv 2 byteIdentityIso mixedFlatSegment) = mixedFlatSegment :=
-  (flatByteSigmaEquiv 2 byteIdentityIso).left_inv mixedFlatSegment
+example : (flatByteSigmaEquiv 2 flatByteIdentityIso).symm
+    (flatByteSigmaEquiv 2 flatByteIdentityIso mixedFlatSegment) = mixedFlatSegment :=
+  (flatByteSigmaEquiv 2 flatByteIdentityIso).left_inv mixedFlatSegment
+
+example :
+    (flatPayloadEquiv mixedFlatSegment.layout mixedFlatSegment.payload).val =
+      mixedFlatSegment.bytes := by
+  exact flatPayloadEquiv_val mixedFlatSegment.layout mixedFlatSegment.payload
+
+example :
+    (flatByteSigmaEquiv 2 flatByteIdentityIso mixedFlatSegment).2.1 =
+      mixedFlatSegment.bytes :=
+  flatByteSigmaEquiv_bytes flatByteIdentityIso mixedFlatSegment
+
+example {n : Nat} (segment : PackedSegment Unit Nat n) :
+    (packedFlatByteSigmaEquiv n).symm
+      (packedFlatByteSigmaEquiv n segment) = segment :=
+  (packedFlatByteSigmaEquiv n).left_inv segment
 
 end Silmaril.TaggedSegments
 

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Prelude.TaggedSegments.C2
+public import Silmaril.Prelude.TaggedSegments.C2Thms
 
 @[expose] public section
 
