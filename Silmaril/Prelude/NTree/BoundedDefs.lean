@@ -17,17 +17,18 @@ construction.
 
 | Operation              | Type                                | Description                           |
 |------------------------|-------------------------------------|---------------------------------------|
-| `NTokensOf.mk`         | `(t : NTokens τ) → t.wf = true → t.tokenCount = n → NTokensOf τ n` | Construction |
+| `NTokensOf.mk`         | `(val : NTokens τ) → val.wf = true → val.tokenCount = n → NTokensOf τ n` | Structure constructor |
 | `NTokensOf.val`        | `NTokensOf τ n → NTokens τ`        | Forget the index (keep the tree)      |
 | `NTokensOf.wf_ok`      | `(x : NTokensOf τ n) → x.val.wf = true` | Extract the wf proof              |
 | `NTokensOf.count_ok`   | `(x : NTokensOf τ n) → x.val.tokenCount = n` | Extract the count proof        |
-| `NBytesOf.mk`          | `(t : NBytes) → t.wf = true → t.byteLen = n → NBytesOf n` | Construction |
+| `NTokensOf.mk'`        | `(t : NTokens τ) → t.wf = true → NTokensOf τ t.tokenCount` | Auto-index smart constructor |
+| `NBytesOf.mk`          | `(val : NBytes) → val.wf = true → val.byteLen = n → NBytesOf n` | Structure constructor |
 | `NBytesOf.val`         | `NBytesOf n → NBytes`               | Forget the index                      |
 
 ## Forget/construction laws
 
-* `NTokensOf.val_mk`    — `(mk t h hn).val = t`
-* `NTokensOf.mk_val`    — `mk x.val x.wf_ok x.count_ok = x`
+* `NTokensOf.val_mk`    — `(⟨t, h, hn⟩ : NTokensOf τ n).val = t`
+* `NTokensOf.mk_val`    — `⟨x.val, x.wf_ok, x.count_ok⟩ = x`
 * `NTokensOf.ext`       — `a.val = b.val → a = b`
 * Analogues for `NBytesOf`.
 
@@ -43,8 +44,9 @@ little-endian order.  The packing laws (proved in `Thms`) state:
 * `NBytes.leafBytes_length` — `(leafBytes (len, val)).length = len`  (already in core)
 * `NBytes.get?_eq_leafGet` — single-leaf byte lookup matches `val / 256^b % 256`  (already in core)
 
-This module exposes a smart constructor `NBytesOf.packed` that builds an `NBytesOf n`
-from a packed `(n, val)` leaf, with the index immediately visible.
+This module exposes a compatibility constructor `NBytesOf.packed` that builds an `NBytesOf n`
+from a packed `(n, val)` leaf, with the index immediately visible.  Once session `2b05af7c`
+lands a named packed-leaf type, `NBytesOf.packed` will wrap that exact constructor.
 -/
 
 @[expose] public section
@@ -55,7 +57,8 @@ variable {τ : Type u}
 
 /-! ## NTokensOf: size-indexed token tree -/
 
-/-- A well-formed `NTokens τ` tree whose token count is exactly `n`. -/
+/-- A well-formed `NTokens τ` tree whose token count is exactly `n`.
+    The structure auto-generates `NTokensOf.mk`; use it directly. -/
 structure NTokensOf (τ : Type u) (n : Nat) where
   /-- The underlying tree. -/
   val : NTokens τ
@@ -66,11 +69,8 @@ structure NTokensOf (τ : Type u) (n : Nat) where
 
 namespace NTokensOf
 
-/-- Construct from a well-formed tree and a count proof. -/
-@[inline] def mk (t : NTokens τ) (hwf : t.wf = true) (hn : t.tokenCount = n) :
-    NTokensOf τ n := ⟨t, hwf, hn⟩
-
-/-- Construct directly from the tree, deriving the count index from the tree. -/
+/-- Construct directly from the tree, deriving the count index from the tree.
+    This is a smart constructor that avoids supplying `n` explicitly. -/
 @[inline] def mk' (t : NTokens τ) (hwf : t.wf = true) : NTokensOf τ t.tokenCount :=
   ⟨t, hwf, rfl⟩
 
@@ -93,24 +93,26 @@ def singleton (tok : τ) : NTokensOf τ 1 := ⟨NTokens.singleton tok, rfl, rfl�
 
 /-- `val_mk`: forgetting recovers the original tree. -/
 @[simp] theorem val_mk (t : NTokens τ) (hwf : t.wf = true) (hn : t.tokenCount = n) :
-    (mk t hwf hn).val = t := rfl
+    (NTokensOf.mk t hwf hn).val = t := rfl
 
 /-- `mk_val`: re-wrapping a size-indexed tree is the identity. -/
 theorem mk_val (x : NTokensOf τ n) :
-    mk x.val x.wf_ok x.count_ok = x := by
+    NTokensOf.mk x.val x.wf_ok x.count_ok = x := by
   cases x; rfl
 
-/-- Extensionality: equal underlying trees give equal size-indexed trees. -/
+/-- Extensionality: equal underlying trees give equal size-indexed trees.
+    Uses proof irrelevance for the Prop fields. -/
 theorem ext {a b : NTokensOf τ n} (h : a.val = b.val) : a = b := by
-  cases a; cases b
-  simp only [mk.injEq]
-  exact ⟨h, proof_irrel _ _, proof_irrel _ _⟩
+  obtain ⟨va, hwfa, hna⟩ := a; obtain ⟨vb, hwfb, hnb⟩ := b
+  simp only at h; subst h
+  exact congrArg₂ (fun (p : va.wf = true) (q : va.tokenCount = n) => NTokensOf.mk va p q)
+    (proof_irrel hwfa hwfb) (proof_irrel hna hnb)
 
 /-- `forget_mk`: forget is the left inverse of construction. -/
 @[simp] theorem forget_mk (t : NTokens τ) (hwf : t.wf = true) (hn : t.tokenCount = n) :
-    (mk t hwf hn).forget = t := rfl
+    (NTokensOf.mk t hwf hn).forget = t := rfl
 
-/-- `mk'` builds a tree indexed by its natural count; agrees with `mk` via `rfl`. -/
+/-- `mk'` builds a tree indexed by its natural count. -/
 theorem mk'_eq_mk' (t : NTokens τ) (hwf : t.wf = true) :
     (mk' t hwf).val = t := rfl
 
@@ -132,7 +134,8 @@ end NTokensOf
 
 /-! ## NBytesOf: size-indexed byte tree -/
 
-/-- A well-formed `NBytes` tree whose byte length is exactly `n`. -/
+/-- A well-formed `NBytes` tree whose byte length is exactly `n`.
+    The structure auto-generates `NBytesOf.mk`; use it directly. -/
 structure NBytesOf (n : Nat) where
   /-- The underlying tree. -/
   val : NBytes
@@ -142,10 +145,6 @@ structure NBytesOf (n : Nat) where
   len_ok : val.byteLen = n
 
 namespace NBytesOf
-
-/-- Construct from a well-formed tree and a length proof. -/
-@[inline] def mk (t : NBytes) (hwf : t.wf = true) (hn : t.byteLen = n) :
-    NBytesOf n := ⟨t, hwf, hn⟩
 
 /-- Construct directly from the tree, deriving the length index from the tree. -/
 @[inline] def mk' (t : NBytes) (hwf : t.wf = true) : NBytesOf t.byteLen :=
@@ -164,26 +163,29 @@ namespace NBytesOf
 def empty : NBytesOf 0 := ⟨NBytes.empty, rfl, rfl⟩
 
 /-- A packed leaf: `(n, val)` stores `n` bytes in little-endian order.
-    The index is immediately `n`, visible in the type. -/
+    Compatibility constructor; will wrap the named packed-leaf type once it lands. -/
 def packed (n : Nat) (val : Nat) : NBytesOf n :=
   ⟨NTree.leaf (n, val), rfl, rfl⟩
 
 /-! ## Forget/construction laws -/
 
 @[simp] theorem val_mk (t : NBytes) (hwf : t.wf = true) (hn : t.byteLen = n) :
-    (mk t hwf hn).val = t := rfl
+    (NBytesOf.mk t hwf hn).val = t := rfl
 
 theorem mk_val (x : NBytesOf n) :
-    mk x.val x.wf_ok x.len_ok = x := by
+    NBytesOf.mk x.val x.wf_ok x.len_ok = x := by
   cases x; rfl
 
+/-- Extensionality: equal underlying trees give equal size-indexed byte trees.
+    Uses proof irrelevance for the Prop fields. -/
 theorem ext {a b : NBytesOf n} (h : a.val = b.val) : a = b := by
-  cases a; cases b
-  simp only [mk.injEq]
-  exact ⟨h, proof_irrel _ _, proof_irrel _ _⟩
+  obtain ⟨va, hwfa, hna⟩ := a; obtain ⟨vb, hwfb, hnb⟩ := b
+  simp only at h; subst h
+  exact congrArg₂ (fun (p : va.wf = true) (q : va.byteLen = n) => NBytesOf.mk va p q)
+    (proof_irrel hwfa hwfb) (proof_irrel hna hnb)
 
 @[simp] theorem forget_mk (t : NBytes) (hwf : t.wf = true) (hn : t.byteLen = n) :
-    (mk t hwf hn).forget = t := rfl
+    (NBytesOf.mk t hwf hn).forget = t := rfl
 
 /-- The denotation has length `n`. -/
 theorem toList_length (x : NBytesOf n) : x.toList.length = n :=
@@ -202,7 +204,8 @@ theorem get?_none_of_ge (x : NBytesOf n) {b : Nat} (hb : n ≤ b) :
 /-- Packed NBytes: the byte at position `b < n` in a packed leaf is `val / 256^b % 256`. -/
 theorem packed_get? (n val b : Nat) (hb : b < n) :
     (packed n val).get? b = some (val / 256 ^ b % 256) := by
-  simp [packed, get?, NBytes.leafGet, if_pos hb]
+  show NBytes.leafGet b (n, val) = some (val / 256 ^ b % 256)
+  simp [NBytes.leafGet, hb]
 
 end NBytesOf
 
