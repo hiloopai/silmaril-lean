@@ -403,8 +403,9 @@ theorem listGetByByte?_some_lt {items : List (τ × Nat)} {offset : Nat}
       · exact ⟨(v, w), by
           simp [decide_eq_true_eq.mpr hw, decide_eq_true_eq.mpr hb]⟩
       · have hbool : decide (0 < w) && decide (offset' < w) = false := by
-          simp only [decide_eq_true_eq.mpr hw, Bool.true_and, decide_eq_false_iff_not]
-          exact hb
+          have h1 : decide (0 < w) = true := decide_eq_true_eq.mpr hw
+          have h2 : decide (offset' < w) = false := decide_eq_false_iff_not.mpr hb
+          rw [h1, h2]
         have hred : (if (decide (0 < w) && decide (offset' < w)) = true then some (v, w)
             else listGetByByte?.go rest (offset' - w)) =
             listGetByByte?.go rest (offset' - w) := by
@@ -438,9 +439,12 @@ theorem listGetByByte?_append (xs ys : List (τ × Nat)) (offset : Nat) :
     · simp [decide_eq_true_eq.mpr hcond.1, decide_eq_true_eq.mpr hcond.2]
     · have hbool : decide (0 < w) && decide (offset' < w) = false := by
         by_cases hw : 0 < w
-        · simp only [decide_eq_true_eq.mpr hw, Bool.true_and, decide_eq_false_iff_not]
-          intro hob; exact hcond ⟨hw, hob⟩
-        · simp only [decide_eq_false_iff_not.mpr hw, Bool.false_and]
+        · have h1 : decide (0 < w) = true := decide_eq_true_eq.mpr hw
+          have hob : ¬(offset' < w) := fun hob => hcond ⟨hw, hob⟩
+          have h2 : decide (offset' < w) = false := decide_eq_false_iff_not.mpr hob
+          rw [h1, h2]
+        · have h1 : decide (0 < w) = false := decide_eq_false_iff_not.mpr hw
+          rw [h1]
       have hredL : (if (decide (0 < w) && decide (offset' < w)) = true then some (v, w)
           else listGetByByte?.go (rest ++ ys') (offset' - w)) =
           listGetByByte?.go (rest ++ ys') (offset' - w) := by
