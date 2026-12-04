@@ -8,19 +8,10 @@ public import Silmaril.Machine.Abi.Linux.Siginfo.Segv.Defs
 
 namespace Silmaril.Machine.Abi.Linux.Siginfo.Segv
 
-open Silmaril.Machine.Abi.Linux (CInt)
-
-def encodeKnown : Known → CInt
-  | .generic name => genericCInt name
-  | .segv name => segvCInt name
+open Silmaril.Machine.Abi.Linux.Prot (CInt)
 
 theorem genericOf_segvInt (name : SegvName) : genericOf (segvInt name) = none := by
   cases name <;> decide
-
-theorem genericOf_one : genericOf 1 = none := by decide
-theorem genericOf_two : genericOf 2 = none := by decide
-theorem genericOf_three : genericOf 3 = none := by decide
-theorem genericOf_four : genericOf 4 = none := by decide
 
 theorem decodeSigsegv_encodeKnown (kind : Known) :
     decodeSigsegv (encodeKnown kind) = .known kind (encodeKnown kind) := by
@@ -30,25 +21,20 @@ theorem decodeSigsegv_encodeKnown (kind : Known) :
       simp [decodeSigsegv, encodeKnown, genericOf, genericNames,
         genericCInt, genericInt, CInt.signed]
   | segv name =>
-    cases name with
-    | mapErr =>
-      simp [decodeSigsegv, encodeKnown, genericOf_one, segvOf, segvNames,
-        segvCInt, segvInt, CInt.signed]
-    | accErr =>
-      simp [decodeSigsegv, encodeKnown, genericOf_two, segvOf, segvNames,
-        segvCInt, segvInt, CInt.signed]
-    | bndErr =>
-      simp [decodeSigsegv, encodeKnown, genericOf_three, segvOf, segvNames,
-        segvCInt, segvInt, CInt.signed]
-    | pkuErr =>
-      simp [decodeSigsegv, encodeKnown, genericOf_four, segvOf, segvNames,
-        segvCInt, segvInt, CInt.signed]
+    cases name <;> decide
 
 theorem decodeSigsegv_unknown (raw : CInt)
     (genericUnknown : genericOf raw.signed = none)
     (segvUnknown : segvOf raw.signed = none) :
     decodeSigsegv raw = .unknown raw := by
   simp [decodeSigsegv, genericUnknown, segvUnknown]
+
+theorem decodeSigsegv_raw (raw : CInt) :
+    (decodeSigsegv raw).raw = raw := by
+  unfold decodeSigsegv
+  split <;> rename_i h
+  · rfl
+  · split <;> rename_i h₂ <;> rfl
 
 example : SI_USER.signed = 0 := by
   simp [SI_USER, genericCInt, genericInt, CInt.signed]
@@ -64,6 +50,18 @@ example : SEGV_BNDERR.signed = 3 := by
   simp [SEGV_BNDERR, segvCInt, segvInt, CInt.signed]
 example : SEGV_PKUERR.signed = 4 := by
   simp [SEGV_PKUERR, segvCInt, segvInt, CInt.signed]
+example : SEGV_ACCADI.signed = 5 := by
+  simp [SEGV_ACCADI, segvCInt, segvInt, CInt.signed]
+example : SEGV_ADIDERR.signed = 6 := by
+  simp [SEGV_ADIDERR, segvCInt, segvInt, CInt.signed]
+example : SEGV_ADIPERR.signed = 7 := by
+  simp [SEGV_ADIPERR, segvCInt, segvInt, CInt.signed]
+example : SEGV_MTEAERR.signed = 8 := by
+  simp [SEGV_MTEAERR, segvCInt, segvInt, CInt.signed]
+example : SEGV_MTESERR.signed = 9 := by
+  simp [SEGV_MTESERR, segvCInt, segvInt, CInt.signed]
+example : SEGV_CPERR.signed = 10 := by
+  simp [SEGV_CPERR, segvCInt, segvInt, CInt.signed]
 
 example : decodeSigsegv SI_USER = .known (.generic .user) SI_USER := by
   exact decodeSigsegv_encodeKnown (.generic .user)
@@ -80,6 +78,10 @@ example : decodeSigsegv SEGV_BNDERR = .known (.segv .bndErr) SEGV_BNDERR := by
   exact decodeSigsegv_encodeKnown (.segv .bndErr)
 example : decodeSigsegv SEGV_PKUERR = .known (.segv .pkuErr) SEGV_PKUERR := by
   exact decodeSigsegv_encodeKnown (.segv .pkuErr)
+example : decodeSigsegv SEGV_CPERR = .known (.segv .cpErr) SEGV_CPERR := by
+  exact decodeSigsegv_encodeKnown (.segv .cpErr)
+example : decodeSigsegv SEGV_ACCADI = .known (.segv .accAdi) SEGV_ACCADI := by
+  exact decodeSigsegv_encodeKnown (.segv .accAdi)
 
 example : decodeSigsegv (CInt.mk (BitVec.ofInt 32 (-8))) =
     .unknown (CInt.mk (BitVec.ofInt 32 (-8))) := by

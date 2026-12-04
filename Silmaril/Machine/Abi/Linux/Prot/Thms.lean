@@ -87,6 +87,13 @@ example : decodeCInt (CInt.mk (BitVec.ofNat 32 0xffffffff)) =
     .error (.unsupported (BitVec.ofNat 32 0xffffffff)) := by
   simp [decodeCInt, CInt.unsigned, BitVec.toNat_ofNat]
 
+example : Silmaril.Machine.Abi.Linux.Prot.CInt.signed
+    (Silmaril.Machine.Abi.Linux.Prot.CInt.mk (BitVec.ofNat 32 1)) = 1 := by
+  rfl
+example : Silmaril.Machine.Abi.Linux.Prot.CInt.raw
+    (Silmaril.Machine.Abi.Linux.Prot.CInt.mk (BitVec.ofNat 32 1)) = BitVec.ofNat 32 1 := by
+  rfl
+
 example : decode (BitVec.ofNat 64 (1 <<< 32 ||| 1)) =
     .error (.unsupported (BitVec.ofNat 64 (1 <<< 32 ||| 1))) := by
   simp [decode, BitVec.toNat_ofNat]
