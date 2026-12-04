@@ -7,12 +7,19 @@ public import Silmaril.Prelude.NBytes.Defs
 Two `NBytes` trees are **denotationally equivalent** when they yield the same byte
 sequence under `NBytes.toList`:
 
-  `a ≈ b  ↔  a.toList = b.toList`
+  `NBytes.Equiv a b  ↔  a.toList = b.toList`
 
-This is Lean's `HasEquiv`, via a `Setoid NBytes` instance.  The relation is
-**independent of tree shape**: a flat branch of single-byte leaves and a nested tree
-packing the same bytes into multi-byte leaves are equivalent, even when structurally
-different.
+The induced `Setoid` is exposed as the **named definition** `NBytes.setoid` — not a
+global `Setoid NBytes` instance.  `NBytes = NTree (Nat × Nat)` is an `abbrev`, so a
+global instance would clash with any `Setoid (NTokens (Nat × Nat))` instance
+(since `NTokens (Nat × Nat) = NTree (Nat × Nat)` by the same route).  Bring the
+setoid into scope locally with:
+
+  `letI : Setoid NBytes := NBytes.setoid`
+
+or open the namespace and use `NBytes.Equiv` directly.  The relation is **independent
+of tree shape**: a flat branch of single-byte leaves and a nested tree packing the
+same bytes into multi-byte leaves are equivalent, even when structurally different.
 
 ## Normal form
 
@@ -50,10 +57,30 @@ namespace Silmaril.NBytes
 /-- Two byte trees denote the same byte sequence. -/
 def Equiv (a b : NBytes) : Prop := a.toList = b.toList
 
-/-- `Setoid NBytes` from denotational equality. -/
-instance instSetoid : Setoid NBytes where
+/-- The `Setoid NBytes` induced by denotational equality.
+
+    **Named definition, not a global instance.**  `NBytes` is an abbreviation of
+    `NTree (Nat × Nat)`, so a global `Setoid NBytes` instance would conflict with
+    any `Setoid (NTokens (Nat × Nat))` instance during typeclass search.  Bring it
+    into scope with `letI : Setoid NBytes := NBytes.setoid`. -/
+def setoid : Setoid NBytes where
   r     := Equiv
   iseqv := ⟨fun _ => rfl, Eq.symm, Eq.trans⟩
+
+/-- The quotient of `NBytes` by denotational equivalence. -/
+def Q : Type := Quotient NBytes.setoid
+
+/-- Inject an `NBytes` tree into the quotient. -/
+def Q.mk (t : NBytes) : NBytes.Q := Quotient.mk NBytes.setoid t
+
+/-- Lift a function on `NBytes` through the quotient. -/
+def Q.lift {α : Sort*} (f : NBytes → α)
+    (h : ∀ a b, NBytes.Equiv a b → f a = f b) : NBytes.Q → α :=
+  Quotient.lift f (fun _ _ hab => h _ _ hab)
+
+/-- The quotient `sound` direction: equal denotations give the same `Q` element. -/
+theorem Q.sound {a b : NBytes} (h : NBytes.Equiv a b) : Q.mk a = Q.mk b :=
+  Quotient.sound h
 
 /-- The canonical flat representative of a byte tree.
 

@@ -43,6 +43,18 @@ example :
 -- 2. normalize produces a flat single-byte tree
 -- ---------------------------------------------------------------------------
 
+/-- `NBytes.Equiv` is defined on the toList equality, independent of `≈` notation. -/
+example :
+    NBytes.Equiv (NTree.leaf (2, 0xBEEF))
+      (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) := by
+  decide +kernel
+
+/-- `Q.mk` sends equivalent trees to the same quotient element. -/
+example :
+    NBytes.Q.mk (NTree.leaf (2, 0xBEEF)) =
+    NBytes.Q.mk (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) :=
+  NBytes.Q.sound (by decide +kernel)
+
 /-- `normalize` of a two-byte leaf is a flat 2-child branch. -/
 example :
     NBytes.normalize (NTree.leaf (2, 0xBEEF)) =

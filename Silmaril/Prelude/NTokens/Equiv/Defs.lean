@@ -7,11 +7,17 @@ public import Silmaril.Prelude.NTokens.Defs
 Two `NTokens τ` trees are **denotationally equivalent** when they yield the same
 token sequence under `NTokens.toList`:
 
-  `a ≈ b  ↔  a.toList = b.toList`
+  `NTokens.Equiv a b  ↔  a.toList = b.toList`
 
-This is Lean's `HasEquiv`, via a `Setoid (NTokens τ)` instance.  The relation is
-**independent of tree shape**: a flat branch of singleton leaves and a nested tree
-holding the same tokens are equivalent, even when structurally different.
+The induced `Setoid` is exposed as the **named definition** `NTokens.setoid` — not a
+global `Setoid (NTokens τ)` instance.  `NTokens τ = NTree τ` is an `abbrev`, so for
+`τ := Nat × Nat` a global instance would conflict with any `Setoid NBytes` instance
+(since `NBytes = NTree (Nat × Nat)`).  Bring it into scope with:
+
+  `letI : Setoid (NTokens τ) := NTokens.setoid τ`
+
+The relation is **independent of tree shape**: a flat branch of singleton leaves and a
+nested tree holding the same tokens are equivalent, even when structurally different.
 
 ## Normal form
 
@@ -50,10 +56,30 @@ variable {τ : Type u}
 /-- Two token trees denote the same token sequence. -/
 def Equiv (a b : NTokens τ) : Prop := a.toList = b.toList
 
-/-- `Setoid (NTokens τ)` from denotational equality. -/
-instance instSetoid : Setoid (NTokens τ) where
+/-- The `Setoid (NTokens τ)` induced by denotational equality.
+
+    **Named definition, not a global instance.**  `NTokens τ` is an abbreviation of
+    `NTree τ`, so for `τ := Nat × Nat` a global instance would conflict with any
+    `Setoid NBytes` instance.  Bring it into scope with
+    `letI : Setoid (NTokens τ) := NTokens.setoid τ`. -/
+def setoid (τ : Type u) : Setoid (NTokens τ) where
   r     := Equiv
   iseqv := ⟨fun _ => rfl, Eq.symm, Eq.trans⟩
+
+/-- The quotient of `NTokens τ` by denotational equivalence. -/
+def Q (τ : Type u) : Type u := Quotient (NTokens.setoid τ)
+
+/-- Inject an `NTokens τ` tree into the quotient. -/
+def Q.mk (t : NTokens τ) : NTokens.Q τ := Quotient.mk (NTokens.setoid τ) t
+
+/-- Lift a function on `NTokens τ` through the quotient. -/
+def Q.lift {τ : Type u} {α : Sort*} (f : NTokens τ → α)
+    (h : ∀ a b, NTokens.Equiv a b → f a = f b) : NTokens.Q τ → α :=
+  Quotient.lift f (fun _ _ hab => h _ _ hab)
+
+/-- The quotient `sound` direction: equal denotations give the same `Q` element. -/
+theorem Q.sound {a b : NTokens τ} (h : NTokens.Equiv a b) : Q.mk a = Q.mk b :=
+  Quotient.sound h
 
 /-- The canonical flat representative of a token tree.
 
