@@ -17,10 +17,10 @@ they are ordered: those are separate, named hypotheses.
   equality it is `UniqueUndefined`; with `≤` it is `UndefinedEquivalent` (mutual `≤`, without
   antisymmetry); with a supplied setoid it says the undefined values form one class.
   `DefinednessRespects r` says definedness is invariant along `r`.
-* `PreservesDefined f`, `PreservesUndefined f` and `PreservesDefinedness f` (both) are the
-  generic conditions on a map `f : α → β` between types with definedness. Definedness is read
-  from instances; with a bare predicate `P`, use `@PreservesDefined α β ⟨P⟩ ⟨Q⟩ f`, which
-  unfolds to `∀ a, P a → Q (f a)` (`preservesDefined_mk_iff`).
+* `PreservesDefinedBy P Q f`, `PreservesUndefinedBy P Q f` and `PreservesDefinednessBy P Q f`
+  (both) are the conditions on a map `f : α → β` with definedness given by explicit predicates.
+  `PreservesDefined f`, `PreservesUndefined f` and `PreservesDefinedness f` are the same
+  conditions read from the `HasDefinedness` instances (abbreviations, so lemmas transfer).
 * `BelowDefined`, `AboveDefined` and `IncomparableDefined` place a value relative to the
   *defined* stratum only. They are kept apart from the global notions Mathlib's `IsBot`, `IsTop`
   and `IsIsolated` below, which quantify over all values. `Thms` relates the two under
@@ -83,18 +83,39 @@ single class. -/
 def DefinednessRespects [HasDefinedness α] (r : α → α → Prop) : Prop :=
   ∀ a b : α, r a b → (IsDefined a ↔ IsDefined b)
 
+section MapsBy
+
+variable {β : Type v}
+
+/-- With definedness given by explicit predicates, `f` sends `P`-values to `Q`-values. -/
+def PreservesDefinedBy (P : α → Prop) (Q : β → Prop) (f : α → β) : Prop :=
+  ∀ a : α, P a → Q (f a)
+
+/-- With definedness given by explicit predicates, `f` sends non-`P` values to non-`Q` values. -/
+def PreservesUndefinedBy (P : α → Prop) (Q : β → Prop) (f : α → β) : Prop :=
+  ∀ a : α, ¬ P a → ¬ Q (f a)
+
+/-- `PreservesDefinedBy P Q f ∧ PreservesUndefinedBy P Q f`. -/
+def PreservesDefinednessBy (P : α → Prop) (Q : β → Prop) (f : α → β) : Prop :=
+  PreservesDefinedBy P Q f ∧ PreservesUndefinedBy P Q f
+
+end MapsBy
+
 section Maps
 
 variable {β : Type v} [HasDefinedness α] [HasDefinedness β]
 
 /-- `f` sends defined values to defined values. -/
-def PreservesDefined (f : α → β) : Prop := ∀ a : α, IsDefined a → IsDefined (f a)
+abbrev PreservesDefined (f : α → β) : Prop :=
+  PreservesDefinedBy (IsDefined : α → Prop) (IsDefined : β → Prop) f
 
 /-- `f` sends undefined values to undefined values. -/
-def PreservesUndefined (f : α → β) : Prop := ∀ a : α, IsUndefined a → IsUndefined (f a)
+abbrev PreservesUndefined (f : α → β) : Prop :=
+  PreservesUndefinedBy (IsDefined : α → Prop) (IsDefined : β → Prop) f
 
 /-- `f` preserves both strata: `PreservesDefined f ∧ PreservesUndefined f`. -/
-def PreservesDefinedness (f : α → β) : Prop := PreservesDefined f ∧ PreservesUndefined f
+abbrev PreservesDefinedness (f : α → β) : Prop :=
+  PreservesDefinednessBy (IsDefined : α → Prop) (IsDefined : β → Prop) f
 
 end Maps
 

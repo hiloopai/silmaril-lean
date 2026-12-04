@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Prelude.Definedness.Defs
 public import Mathlib.Order.Basic
+public import Mathlib.Data.Set.Operations
 import Silmaril.Proofs.Prelude.Definedness
 
 /-! # Laws of definedness and relative order
@@ -93,6 +94,57 @@ section Maps
 
 variable {β : Type v} {γ : Type w} [HasDefinedness β] [HasDefinedness γ]
 
+section By
+
+variable {P : α → Prop} {Q : β → Prop} {R : γ → Prop}
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+/-- Explicit-predicate preservation is Mathlib's `Set.MapsTo` on the predicates' sets. -/
+theorem preservesDefinedBy_iff_mapsTo {f : α → β} :
+    PreservesDefinedBy P Q f ↔ Set.MapsTo f {a | P a} {b | Q b} :=
+  ⟨fun h _ ha => h _ ha, fun h _ ha => h ha⟩
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+/-- Preserving the undefined stratum is preserving the complementary predicates. -/
+theorem preservesUndefinedBy_iff {f : α → β} :
+    PreservesUndefinedBy P Q f ↔ PreservesDefinedBy (fun a => ¬ P a) (fun b => ¬ Q b) f :=
+  Iff.rfl
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+/-- Preserving both strata is reflecting and preserving the predicate. -/
+theorem preservesDefinednessBy_iff {f : α → β} :
+    PreservesDefinednessBy P Q f ↔ ∀ a, Q (f a) ↔ P a :=
+  ⟨fun h a => ⟨fun hf => not_not.1 fun ha => h.2 a ha hf, h.1 a⟩,
+    fun h => ⟨fun a => (h a).2, fun a ha hf => ha ((h a).1 hf)⟩⟩
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+theorem preservesDefinedBy_id : PreservesDefinedBy P P id := fun _ h => h
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+theorem preservesUndefinedBy_id : PreservesUndefinedBy P P id := fun _ h => h
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+theorem preservesDefinednessBy_id : PreservesDefinednessBy P P id :=
+  ⟨preservesDefinedBy_id, preservesUndefinedBy_id⟩
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+theorem PreservesDefinedBy.comp {g : β → γ} {f : α → β} (hg : PreservesDefinedBy Q R g)
+    (hf : PreservesDefinedBy P Q f) : PreservesDefinedBy P R (g ∘ f) :=
+  fun a ha => hg _ (hf a ha)
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+theorem PreservesUndefinedBy.comp {g : β → γ} {f : α → β} (hg : PreservesUndefinedBy Q R g)
+    (hf : PreservesUndefinedBy P Q f) : PreservesUndefinedBy P R (g ∘ f) :=
+  fun a ha => hg _ (hf a ha)
+
+omit [HasDefinedness α] [HasDefinedness β] [HasDefinedness γ] in
+theorem PreservesDefinednessBy.comp {g : β → γ} {f : α → β}
+    (hg : PreservesDefinednessBy Q R g) (hf : PreservesDefinednessBy P Q f) :
+    PreservesDefinednessBy P R (g ∘ f) :=
+  ⟨hg.1.comp hf.1, hg.2.comp hf.2⟩
+
+end By
+
 omit [HasDefinedness α] [HasDefinedness β] in
 /-- With bare predicates as definedness, preservation is implication along `f`. -/
 theorem preservesDefined_mk_iff (P : α → Prop) (Q : β → Prop) (f : α → β) :
@@ -105,8 +157,7 @@ theorem preservesUndefined_mk_iff (P : α → Prop) (Q : β → Prop) (f : α �
 /-- Preserving both strata is reflecting and preserving definedness. -/
 theorem preservesDefinedness_iff {f : α → β} :
     PreservesDefinedness f ↔ ∀ a, IsDefined (f a) ↔ IsDefined a :=
-  ⟨fun h a => ⟨fun hf => not_not.1 fun ha => h.2 a ha hf, h.1 a⟩,
-    fun h => ⟨fun a => (h a).2, fun a ha hf => ha ((h a).1 hf)⟩⟩
+  preservesDefinednessBy_iff
 
 theorem preservesDefined_id : PreservesDefined (id : α → α) := fun _ h => h
 

@@ -48,12 +48,17 @@ example : PreservesDefinedness (WithBot.map Nat.succ) :=
 /-- A map that preserves undefinedness into a type with a unique undefined value fixes the
 marker. -/
 example : WithBot.map Nat.succ (undef : WithBot ℕ) = undef :=
-  PreservesUndefined.map_undef (fun a (ha : ¬ a ≠ ⊥) => by simp_all [IsUndefined, IsDefined])
+  PreservesUndefined.map_undef (fun a (ha : ¬ a ≠ ⊥) => by simp_all [IsDefined])
     (fun a b (ha : ¬ a ≠ ⊥) (hb : ¬ b ≠ ⊥) => by simp_all)
 
 end WithBotNat
 
-/-- Definedness given by bare predicates, with no instance in scope. -/
+/-- Definedness given by explicit predicates, with no instance in scope. -/
+example : PreservesDefinednessBy (fun n : ℕ => n ≠ 0) (fun b : Bool => b = true)
+    (fun n => decide (n ≠ 0)) :=
+  preservesDefinednessBy_iff.2 fun n => by simp
+
+/-- Definedness given by bare predicates as anonymous instances. -/
 example : @PreservesDefined ℕ (WithBot ℕ) ⟨fun _ => True⟩ ⟨(· ≠ ⊥)⟩ (↑) :=
   (preservesDefined_mk_iff _ _ _).2 fun _ _ => WithBot.coe_ne_bot
 
