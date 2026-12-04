@@ -155,7 +155,7 @@ theorem Memory.point_of_some (m : Memory) (address : Nat) (byte : UInt8)
   (m.readByte?_iff address byte).mp h
 
 theorem Memory.ext_readByte? {m m' : Memory}
-    (h : m.readByte? = m'.readByte?) : m = m' := by
+    (h : ∀ address, m.readByte? address = m'.readByte? address) : m = m' := by
   have hp : m.point = m'.point := by
     funext address
     apply Set.ext
@@ -163,11 +163,11 @@ theorem Memory.ext_readByte? {m m' : Memory}
     constructor
     · intro hb
       apply (m'.readByte?_iff address byte).mp
-      rw [← h]
+      rw [← h address]
       exact (m.readByte?_iff address byte).mpr hb
     · intro hb
       apply (m.readByte?_iff address byte).mp
-      rw [h]
+      rw [h address]
       exact (m'.readByte?_iff address byte).mpr hb
   cases m with
   | mk n r cert det =>
@@ -189,7 +189,8 @@ theorem Memory.ext_readByte? {m m' : Memory}
                 funext s v
                 exact propext (law s v |>.trans (law' s v).symm)
           cases he
-          cases h
+          have hr : r = r' := funext h
+          cases hr
           rfl
 
 /-- The point field is the semantic reader view. -/

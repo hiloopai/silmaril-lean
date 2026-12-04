@@ -40,6 +40,7 @@ example : (snapshot after).readByte? 2 = (snapshot memory).readByte? 2 := by
   change (after.bytes.get? 2).map UInt8.ofBitVec = (memory.bytes.get? 2).map UInt8.ofBitVec
   rw [(Silmaril.Process.Memory.writeBytes_writesOnly written).2 2 (Or.inr (by decide))]
 
-example : after.regions = memory.regions := by rfl
+example : after.regions = memory.regions :=
+  (Silmaril.Process.Memory.writeBytes_writesOnly written).1
 
 end Silmaril.Machine.Memory.ProcessTests

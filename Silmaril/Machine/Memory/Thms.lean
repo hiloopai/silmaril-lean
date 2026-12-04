@@ -79,42 +79,17 @@ theorem Memory.ext_agrees {m m' : Memory}
       have hv' := (h ⟨address, 1⟩ v).mpr ((m'.toNondet.coherent _ _).mpr hv)
       exact (PackedSlice.mem_iff_read_one m.point address byte).mpr
         ⟨v, (m.toNondet.coherent _ _).mp hv', hget⟩
-  have hr := Memory.readByte?_ext hp
-  cases m with
-  | mk n r cert det =>
-    cases m' with
-    | mk n' r' cert' det' =>
-      cases n with
-      | mk e p law =>
-        cases n' with
-        | mk e' p' law' =>
-          simp only at hp hr ⊢
-          have hpEq : p = p' := funext hp
-          cases hpEq
-          have he : e = e' := by
-            cases e with
-            | mk rel =>
-              cases e' with
-              | mk rel' =>
-                congr
-                funext s v
-                exact propext (h s v)
-          cases he
-          cases hr
-          rfl
+  apply Memory.ext_readByte?
+  intro address
+  apply Option.ext
+  intro byte
+  rw [m.readByte?_iff, m'.readByte?_iff, hp address]
 
 @[simp] theorem Memory.ofReader_readByte? (m : Memory) :
     Memory.ofReader m.readByte? = m := by
-  have hp : (Memory.ofReader m.readByte?).point = m.point := by
-    apply funext
-    intro address
-    apply Set.ext
-    intro byte
-    exact ((Memory.ofReader m.readByte?).readByte?_iff address byte).symm.trans
-      (m.readByte?_iff address byte)
-  apply Memory.ext_agrees
-  intro s v
-  rw [Memory.coherent_iff, Memory.coherent_iff, hp]
+  apply Memory.ext_readByte?
+  intro address
+  rfl
 
 @[simp] theorem Memory.mem_point_iff_readByte? (m : Memory) (address : Nat) (byte : UInt8) :
     byte ∈ m.point address ↔ m.readByte? address = some byte := by

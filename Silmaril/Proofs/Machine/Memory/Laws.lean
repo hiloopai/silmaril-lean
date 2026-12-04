@@ -63,7 +63,7 @@ theorem determinize_apply_of_eq_empty {p : Point UInt8} {address : Nat}
 
 theorem determinize_point (m : Memory) : Memory.determinize m.point = m := by
   apply Memory.ext_readByte?
-  funext address
+  intro address
   cases h : m.readByte? address with
   | none => exact determinize_apply_of_eq_empty (Memory.point_none m address h)
   | some byte => exact determinize_apply_of_eq_singleton (Memory.point_some m address byte h)
