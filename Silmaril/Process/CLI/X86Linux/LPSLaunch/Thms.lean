@@ -15,9 +15,9 @@ entry block (`X86Launch.entryStack`). The CLI side is the image `Image.ofLPS sna
 
 * `loaded_of_validEntry`: from `X86Launch.ValidEntry isa snapshot en inp`, for any LPS ISA, and
   `snapshot.image.initPc < 2 ^ 64`, the x86 initial state `X86Launch.init x86ExtNative …`
-  satisfies `X86Linux.Loaded`. The x86 adapters (`x86ExtNative`, `x86Wire`,
-  `x86WireDf0RepStosq`, their flag-oracle wrappers) all inherit `x86Ext.init`, so this is
-  their launch state as well. `ValidEntry` is placement and layout validity (segment sizes,
+  satisfies `X86Linux.Loaded`. `x86ExtNative`, `x86Wire` and `x86WireDf0RepStosq` inherit
+  `x86Ext.init`, so this is their launch state as well. The flag-oracle wrappers keep it as
+  their `native` component (`X86FlagOracle`: `init … := ⟨x86ExtNative.init …, 0⟩`). `ValidEntry` is placement and layout validity (segment sizes,
   disjointness, the stack, brk and mmap windows, the entry block's page top, segments below
   the stack reservation), not stack contents or byte reads. Every `Loaded` field is derived
   from it: `image.Mapped`, `rip`, `StackLayout`, the writable stack room and `rdx = 0`.
