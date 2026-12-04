@@ -132,8 +132,70 @@ manifest from `covalence-sqlite-cas`. Use download verification to hash
 the entire database before opening it. Use manifest verification to
 check HTTP range responses before SQLite sees those bytes. The trusted
 input for this mode is the snapshot CID and its linked manifest.
-`sqlite_page_size` and `httpvfs` describe the SQLite projection, and
-`explorer_tree` can link a CAS filesystem tree for the Explorer bundle.
+`sqlite_page_size` and `httpvfs` describe the SQLite projection.
+
+### Explorer website
+
+Use `cas pack --dump <dump> --explorer-dir _site --store dir:blocks` to
+include a completed static bundle. Paths are relative to the project
+directory, and absolute paths are accepted. The default SQLite projection
+is generated from the checked dump. Supply `--sqlite <path>` with
+`--dump` to store the exact bytes of an existing standalone SQLite
+database in rollback journal mode. The packer checks the canonical project
+rows against the dump and allows additional tables, such as the corpus
+tables added by `make pages`. The page size and range manifest describe
+the stored bytes. This command packs the output of `make pages`.
+
+```sh
+sil project cas pack --dump .lake/silmaril/dump.json \
+  --sqlite _site/project.sqlite --explorer-dir _site --store dir:blocks
+```
+
+The root path `project.sqlite` is reserved, including ASCII case variants.
+When the input bundle contains that file, its bytes must match
+`projection.sqlite` exactly and the packer omits the file from the tree.
+The database lives in its existing `StorageRef`, with Xorb above the
+default 8 MiB threshold. A bundle may omit the file because materialization
+always restores it from the projection. Materialization restores static
+files and empty directories under `_site/` and copies the database there
+from `.lake/silmaril/project.sqlite`.
+
+`projection.explorer_tree` is a native link to a
+[`covalence-cas-fs` directory](https://github.com/hiloopai/covalence/blob/050232b6f64c9e209cfa759955ecc5231692435e/crates/cas/fs/README.md#directory-format-v1)
+encoded as the following DRISL tuple.
+
+```text
+["covalence.fs.dir.v1", 0, [[name_bytes, kind, link], ...]]
+```
+
+- Mode `0` means `LeafMode::Bytes` at every directory. Each directory
+  occupies one block, including an empty directory with children `[]`.
+- Each name is a CBOR byte string containing one UTF-8 path component.
+  Children have unique names sorted lexicographically by unsigned bytes.
+  Names preserve case and Unicode bytes. Empty names, `.`, `..`, slashes,
+  backslashes, colons and NUL are rejected. The packer rejects symlinks and
+  other filesystem entries besides regular files and directories. The
+  maximum directory depth is 128 below the root.
+- Kind `0` points to exact file bytes with a raw BLAKE3 CID
+  (`01 55 1e 20` plus the digest). Each static asset fits in one block
+  of at most 32 MiB. Kind `1` points to another directory with a
+  DRISL BLAKE3 CID (`01 71 1e 20` plus the digest).
+- Links are CBOR tag 42 over a byte string containing a leading `00`
+  followed by the binary CIDv1. Verification checks directory structure
+  and the content hash of every linked block. Both block transport
+  and CARv2 include all these links in the snapshot closure.
+
+A gateway can resolve the snapshot's projection and look up each
+URL-decoded path component by exact UTF-8 bytes in the tree. Route
+directory requests to the directory's `index.html` when present and
+serve raw leaves with the appropriate media type. Resolve the root
+`/project.sqlite` from `projection.sqlite`. For raw storage, serve
+identity-encoded byte ranges from the raw block. For Xorb storage,
+serve logical byte ranges through `/xorb/blobs/<manifest_cid>` on
+Hosted CAS or reconstruct the requested range from the portable
+Xorb blocks. The Xorb `raw_cid` identifies the whole SQLite file.
+Return HTTP `206` with `Content-Range` for valid range requests.
+Clients can use `projection.sqlite_manifest` to verify range bytes.
 
 ## Transport and migration
 
@@ -182,5 +244,5 @@ portable closure blocks. For logical Hosted Xorb upload and SQLite reads,
 set `--xorb-endpoint` to the Hosted CAS root URL. The source-only packer
 includes local registry artifacts and links in-tree Lake path imports. Dump-backed packing also checks the
 existing Lake inputs and derives the SQL projection from the existing
-checker. Git repo, Lean export, and Explorer tree links are reserved
-by the schema for producers that supply those blocks.
+checker. Git repo and Lean export links are reserved by the schema for
+producers that supply those blocks.

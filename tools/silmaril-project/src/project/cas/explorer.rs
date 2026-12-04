@@ -1,0 +1,192 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::Read,
+    path::Path,
+    sync::Arc,
+};
+
+use covalence_cas_fs::{Entry, EntryKind, LeafMode, Trees};
+use covalence_cas_trait::Cas;
+use covalence_lib_cid::Format;
+use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
+
+use super::{pack, schema::Link, store};
+
+pub const SQLITE_NAME: &str = "project.sqlite";
+const MAX_STATIC_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_DEPTH: usize = 128;
+
+fn name(bytes: &[u8]) -> Result<&str> {
+    let name = std::str::from_utf8(bytes)
+        .into_diagnostic()
+        .wrap_err("non-UTF-8 Explorer filename")?;
+    if matches!(name, "" | "." | "..") || name.contains(['/', '\\', ':', '\0']) {
+        bail!("unsafe Explorer filename {name:?}");
+    }
+    Ok(name)
+}
+
+pub fn pack(cas: Arc<dyn Cas>, root: &Path, sqlite: &[u8]) -> Result<Link> {
+    let root: std::path::PathBuf = root.components().collect();
+    for path in root.ancestors().filter(|p| !p.as_os_str().is_empty()) {
+        if fs::symlink_metadata(path)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("resolve Explorer directory {}", path.display()))?
+            .is_symlink()
+        {
+            bail!(
+                "Explorer directory path crosses a symlink: {}",
+                path.display()
+            );
+        }
+    }
+    pack_directory(cas, &root, sqlite, 0)
+}
+
+fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &[u8], depth: usize) -> Result<Link> {
+    if depth > MAX_DEPTH {
+        bail!("Explorer tree too deep");
+    }
+    let mut children = Vec::new();
+    for entry in fs::read_dir(path)
+        .into_diagnostic()
+        .wrap_err_with(|| format!("read Explorer directory {}", path.display()))?
+    {
+        let entry = entry.into_diagnostic()?;
+        let path = entry.path();
+        let filename = entry.file_name();
+        let filename = name(filename.as_encoded_bytes())?;
+        let kind = entry.file_type().into_diagnostic()?;
+        if kind.is_symlink() {
+            bail!("Explorer symlink: {}", path.display());
+        }
+        if depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
+            if filename != SQLITE_NAME || !kind.is_file() {
+                bail!("reserved Explorer path must be a regular file named {SQLITE_NAME}");
+            }
+            let mut file = fs::File::open(&path).into_diagnostic()?;
+            if file.metadata().into_diagnostic()?.len() != sqlite.len() as u64 {
+                bail!("{} differs from projection.sqlite", path.display());
+            }
+            let mut buffer = [0; 64 * 1024];
+            for expected in sqlite.chunks(buffer.len()) {
+                let chunk = &mut buffer[..expected.len()];
+                file.read_exact(chunk).into_diagnostic()?;
+                if chunk != expected {
+                    bail!("{} differs from projection.sqlite", path.display());
+                }
+            }
+            if file.read(&mut [0]).into_diagnostic()? != 0 {
+                bail!("{} differs from projection.sqlite", path.display());
+            }
+        } else if kind.is_dir() {
+            children.push(Entry {
+                name: filename.as_bytes().to_vec().into(),
+                kind: EntryKind::Directory,
+                cid: pack_directory(cas.clone(), &path, sqlite, depth + 1)?,
+            });
+        } else if kind.is_file() {
+            let file = fs::File::open(&path).into_diagnostic()?;
+            check_size(file.metadata().into_diagnostic()?.len(), &path.display())?;
+            let mut bytes = Vec::new();
+            file.take(MAX_STATIC_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .into_diagnostic()?;
+            check_size(bytes.len() as u64, &path.display())?;
+            children.push(pack::leaf(filename, store::put_raw(cas.as_ref(), bytes)?));
+        } else {
+            bail!(
+                "Explorer entry must be a regular file or directory: {}",
+                path.display()
+            );
+        }
+    }
+    pack::directory(cas, children)
+}
+
+fn check_size(size: u64, file: &impl std::fmt::Display) -> Result<()> {
+    if size > MAX_STATIC_BYTES {
+        bail!("Explorer static asset {file} exceeds the 32 MiB raw block limit");
+    }
+    Ok(())
+}
+
+pub fn verify(cas: Arc<dyn Cas>, root: Link) -> Result<()> {
+    let trees = Trees::new(cas.clone());
+    let mut pending = vec![(root, 0)];
+    let mut depths = BTreeMap::new();
+    let mut leaves = BTreeSet::new();
+    while let Some((cid, depth)) = pending.pop() {
+        if depth > MAX_DEPTH {
+            bail!("Explorer tree too deep");
+        }
+        if depths.get(&cid).is_some_and(|previous| *previous >= depth) {
+            continue;
+        }
+        depths.insert(cid, depth);
+        let dir = trees
+            .load(cid)
+            .into_diagnostic()?
+            .ok_or_else(|| miette!("missing Explorer directory {cid}"))?;
+        if dir.mode() != LeafMode::Bytes {
+            bail!("Explorer directory {cid} requires byte leaves");
+        }
+        for entry in dir.children() {
+            let filename = name(&entry.name)?;
+            if depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
+                bail!("Explorer tree contains reserved root path {filename}");
+            }
+            match entry.kind {
+                EntryKind::Directory => pending.push((entry.cid, depth + 1)),
+                EntryKind::Leaf => {
+                    if entry.cid.format() != Format::BLAKE3 {
+                        bail!("Explorer leaf {filename} requires a raw BLAKE3 CID");
+                    }
+                    if leaves.insert(entry.cid) {
+                        check_size(store::get(cas.as_ref(), entry.cid)?.len() as u64, &filename)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_nested_directory_mode_and_reserved_root() {
+        let cas = Arc::new(covalence_cas_memory::MemoryCas::default());
+        let trees = Trees::new(cas.clone());
+        let child = trees
+            .store(&covalence_cas_fs::Directory::new(LeafMode::Dasl, vec![]).unwrap())
+            .unwrap();
+        let root = pack::directory(
+            cas.clone(),
+            vec![Entry {
+                name: b"nested".to_vec().into(),
+                kind: EntryKind::Directory,
+                cid: child,
+            }],
+        )
+        .unwrap();
+        assert!(
+            verify(cas.clone(), root)
+                .unwrap_err()
+                .to_string()
+                .contains("requires byte leaves")
+        );
+
+        let blob = store::put_raw(cas.as_ref(), vec![]).unwrap();
+        let root = pack::directory(cas.clone(), vec![pack::leaf(SQLITE_NAME, blob)]).unwrap();
+        assert!(
+            verify(cas, root)
+                .unwrap_err()
+                .to_string()
+                .contains("reserved root path")
+        );
+    }
+}

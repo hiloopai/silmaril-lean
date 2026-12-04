@@ -21,6 +21,12 @@ pub enum Command {
         /// Lean dump path relative to the project
         #[arg(long)]
         dump: Option<PathBuf>,
+        /// Existing standalone SQLite database relative to the project
+        #[arg(long, requires = "dump")]
+        sqlite: Option<PathBuf>,
+        /// Static Explorer directory relative to the project
+        #[arg(long, requires = "dump")]
+        explorer_dir: Option<PathBuf>,
         /// Parent project snapshot CID, already in the store
         #[arg(long)]
         parent: Option<Link>,
@@ -147,6 +153,8 @@ pub fn run(command: Command) -> Result<()> {
             store: spec,
             xorb_threshold,
             dump,
+            sqlite,
+            explorer_dir,
             parent,
             trust,
             strict_trust,
@@ -183,7 +191,11 @@ pub fn run(command: Command) -> Result<()> {
                 cas.clone(),
                 &dir,
                 xorb_threshold,
-                dump.as_deref(),
+                pack::ProjectionInputs {
+                    dump: dump.as_deref(),
+                    sqlite: sqlite.as_deref(),
+                    explorer_dir: explorer_dir.as_deref(),
+                },
                 parent,
                 trust,
                 judgments,
@@ -309,6 +321,15 @@ pub fn run(command: Command) -> Result<()> {
             let cas = store::open(&spec, true)?;
             let value = verify::snapshot(cas.as_ref(), snapshot)?;
             println!("{value:#?}");
+            let projection = verify::fields(&value)?
+                .get("projection")
+                .map(|link| store::record(cas.as_ref(), super::schema::link(link)?))
+                .transpose()?;
+            if let Some(projection) = &projection
+                && let Some(tree) = verify::fields(projection)?.get("explorer_tree")
+            {
+                println!("explorer_tree {}", super::schema::link(tree)?);
+            }
             let cas_url = cas_url.as_deref().or_else(|| spec.strip_prefix("public:"));
             if let Some(cas_url) = cas_url {
                 if let Some(galadriel) = galadriel_url {
@@ -324,19 +345,18 @@ pub fn run(command: Command) -> Result<()> {
                         .collect();
                     println!("{galadriel}?cas={snapshot}&casUrl={encoded}");
                 }
-                if let Some(projection) = verify::fields(&value)?.get("projection") {
-                    let projection = store::record(cas.as_ref(), super::schema::link(projection)?)?;
-                    let sqlite = verify::field(&projection, "sqlite")?;
-                    if let Some(blob) = verify::fields(sqlite)?.get("blob") {
-                        let raw = super::schema::link(blob)?
-                            .raw_blake3()
-                            .ok_or_else(|| miette::miette!("expected raw BLAKE3 CID"))?;
-                        println!(
-                            "project.sqlite {}/{}",
-                            cas_url.trim_end_matches('/'),
-                            store::digest_path(&raw)
-                        );
-                    }
+                if let Some(projection) = &projection
+                    && let Some(sqlite) = verify::fields(projection)?.get("sqlite")
+                    && let Some(blob) = verify::fields(sqlite)?.get("blob")
+                {
+                    let raw = super::schema::link(blob)?
+                        .raw_blake3()
+                        .ok_or_else(|| miette::miette!("expected raw BLAKE3 CID"))?;
+                    println!(
+                        "project.sqlite {}/{}",
+                        cas_url.trim_end_matches('/'),
+                        store::digest_path(&raw)
+                    );
                 }
             }
         }

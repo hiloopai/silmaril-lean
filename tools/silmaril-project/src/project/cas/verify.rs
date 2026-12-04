@@ -97,6 +97,8 @@ pub fn closure(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> 
                 {
                     validate_snapshot(&cas, &value)?;
                 }
+                // Native links in directory tuples travel through the same closure
+                // as record links, including raw Explorer leaves.
                 pending.extend(value.events().filter_map(|event| match event {
                     covalence_lib_dasl::Event::Link(cid) => Some(cid),
                     _ => None,
@@ -142,10 +144,12 @@ fn validate_snapshot(cas: &Arc<dyn Cas>, snapshot: &Value) -> Result<()> {
         storage_bytes(cas.as_ref(), field(dump, "storage")?)?;
     }
     if let Some(projection) = fields(snapshot)?.get("projection") {
-        super::sqlite::verify(
-            cas.as_ref(),
-            &store::record(cas.as_ref(), schema::link(projection)?)?,
-        )?;
+        let projection = store::record(cas.as_ref(), schema::link(projection)?)?;
+        super::sqlite::verify(cas.as_ref(), &projection)?;
+        if let Some(tree) = fields(&projection)?.get("explorer_tree") {
+            field(&projection, "sqlite")?;
+            super::explorer::verify(cas.clone(), schema::link(tree)?)?;
+        }
     }
 
     if let Some(trust) = fields(snapshot)?.get("trust") {

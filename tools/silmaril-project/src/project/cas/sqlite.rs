@@ -7,10 +7,10 @@ use covalence_sqlite_cas::{
     Database, Options,
     verify::{Manifest, Verification},
 };
-use miette::{IntoDiagnostic, Result, bail};
+use miette::{IntoDiagnostic, Result, bail, miette};
 
 use super::{
-    pack::storage,
+    pack::{ProjectionInputs, storage},
     schema::{self, Link, map, string},
     store,
     verify::field,
@@ -20,10 +20,13 @@ use crate::project::{checked, hash::Digests, read_dump, sql};
 pub fn project(
     cas: Arc<dyn Cas>,
     root: &Path,
-    dump_path: &Path,
+    inputs: ProjectionInputs<'_>,
     threshold: usize,
     snapshot: &mut BTreeMap<String, Value>,
 ) -> Result<()> {
+    let dump_path = inputs
+        .dump
+        .ok_or_else(|| miette!("projection requires --dump"))?;
     let outcome = checked(root, dump_path)?;
     if !outcome.errors.is_empty() {
         bail!(
@@ -47,16 +50,43 @@ pub fn project(
     let sql = sql::text(&outcome.db)?;
     let temp = tempfile::tempdir().into_diagnostic()?;
     let path = temp.path().join("project.sqlite");
-    const PAGE: u32 = 4096;
-    sql::write_db(&sql, &path, Some(PAGE))?;
-    let bytes = fs::read(path).into_diagnostic()?;
-    let manifest = Manifest::blake3(PAGE.into(), &bytes).into_diagnostic()?;
+    let (bytes, page_size) = if let Some(input) = inputs.sqlite {
+        let bytes = fs::read(root.join(input)).into_diagnostic()?;
+        // Check the exact captured bytes in isolation from any source journals.
+        if bytes.get(..16) != Some(b"SQLite format 3\0") || bytes.get(18..20) != Some(&[1, 1]) {
+            bail!("--sqlite requires a standalone SQLite database in rollback journal mode");
+        }
+        fs::write(&path, &bytes).into_diagnostic()?;
+        let conn = rusqlite::Connection::open_with_flags(
+            &path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .into_diagnostic()?;
+        conn.execute_batch("PRAGMA trusted_schema = OFF")
+            .into_diagnostic()?;
+        let page_size: u32 = conn
+            .query_row("PRAGMA page_size", [], |row| row.get(0))
+            .into_diagnostic()?;
+        if sql::logical_dump(&conn)? != sql {
+            bail!("--sqlite canonical project rows differ from the checked dump");
+        }
+        (bytes, page_size)
+    } else {
+        let page_size = 4096;
+        sql::write_db(&sql, &path, Some(page_size))?;
+        (fs::read(path).into_diagnostic()?, page_size)
+    };
+    let explorer_tree = inputs
+        .explorer_dir
+        .map(|path| super::explorer::pack(cas.clone(), &root.join(path), &bytes))
+        .transpose()?;
+    let manifest = Manifest::blake3(page_size.into(), &bytes).into_diagnostic()?;
     let manifest = store::put_record(cas.as_ref(), &manifest.to_value())?;
     let d = Digests::of(&bytes);
     let sqlite = storage(cas.as_ref(), bytes, &d, threshold)?;
     let d = Digests::of(sql.as_bytes());
     let canonical = storage(cas.as_ref(), sql.into_bytes(), &d, threshold)?;
-    let projection = map([
+    let Value::Map(mut projection) = map([
         ("$type", string("vc.cov.silmaril.project.projection.v1")),
         ("db_schema", string("silmaril.project-db.v0.1")),
         ("projector_version", string(env!("CARGO_PKG_VERSION"))),
@@ -64,12 +94,17 @@ pub fn project(
         ("canonical_sql", canonical),
         ("sqlite", sqlite),
         ("sqlite_manifest", Value::Link(manifest)),
-        ("sqlite_page_size", Value::Integer(PAGE.into())),
+        ("sqlite_page_size", Value::Integer(page_size.into())),
         ("httpvfs", Value::Bool(true)),
-    ]);
+    ]) else {
+        unreachable!()
+    };
+    if let Some(tree) = explorer_tree {
+        projection.insert("explorer_tree".into(), Value::Link(tree));
+    }
     snapshot.insert(
         "projection".into(),
-        Value::Link(store::put_record(cas.as_ref(), &projection)?),
+        Value::Link(store::put_record(cas.as_ref(), &Value::Map(projection))?),
     );
     Ok(())
 }

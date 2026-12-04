@@ -51,7 +51,8 @@ fn dump_projection_car_and_materialization() {
         &store,
     ]);
     let snapshot = snapshot.trim();
-    assert!(snapshot.starts_with("bafyr4i"));
+    let golden = golden_vector("project_ok_snapshot");
+    assert_eq!(snapshot, golden["drisl_cid"]);
     assert!(tool(&["verify", snapshot, "--store", &store]).contains(" blocks "));
     let mut car = covalence_cas_car::CarV2Reader::open(
         fs::File::open(temp.path().join("snapshot.car")).unwrap(),
@@ -60,6 +61,7 @@ fn dump_projection_car_and_materialization() {
     .unwrap();
     use covalence_lib_dasl::Value;
     let bytes = car.get_block(&snapshot.parse().unwrap()).unwrap().unwrap();
+    assert_eq!(data_encoding::HEXLOWER.encode(&bytes), golden["cbor_hex"]);
     let Value::Map(root) = Value::decode(&bytes).unwrap() else {
         panic!("expected snapshot map")
     };
@@ -203,12 +205,17 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
     let temp = tempfile::tempdir().unwrap();
     let store = format!("dir:{}", temp.path().join("blocks").display());
     let local = fixture();
+    let site = temp.path().join("site");
+    fs::create_dir(&site).unwrap();
+    fs::write(site.join("index.html"), b"hosted Explorer").unwrap();
     let snapshot = tool(&[
         "pack",
         "--dir",
         local.to_str().unwrap(),
         "--dump",
         "dump.json",
+        "--explorer-dir",
+        site.to_str().unwrap(),
         "--store",
         &store,
     ]);
@@ -422,6 +429,7 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
     ]);
     tool(&["verify", snapshot, "--store", &archive]);
     let public = format!("public:{base}");
+    tool(&["verify", snapshot, "--store", &public]);
     let count = tool(&[
         "sqlite-query",
         snapshot,
@@ -812,4 +820,192 @@ fn verify_rejects_wrong_root_type_and_tampered_prolly_node() {
     bytes[0] ^= 1;
     fs::write(block, bytes).unwrap();
     reject(cid, "bytes do not hash to the CID");
+}
+
+fn cas_reject(args: &[&str], expected: &str) {
+    let output = Command::new(env!("CARGO_BIN_EXE_silmaril-project"))
+        .arg("cas")
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{args:?}");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains(expected), "{args:?}: {error}");
+}
+
+#[test]
+fn explorer_round_trip_and_sqlite_identity() {
+    use covalence_lib_dasl::Value;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = fixture();
+    let site = temp.path().join("site");
+    fs::create_dir_all(site.join("_docs/empty")).unwrap();
+    let files: [(&str, &[u8]); 2] = [
+        ("index.html", b"<h1>Explorer</h1>"),
+        ("_docs/README.md", b"# Explorer"),
+    ];
+    for (path, bytes) in files {
+        fs::write(site.join(path), bytes).unwrap();
+    }
+    let blocks = temp.path().join("blocks");
+    let store = format!("dir:{}", blocks.display());
+    let pack = [
+        "pack",
+        "--dir",
+        root.to_str().unwrap(),
+        "--dump",
+        "dump.json",
+        "--store",
+        &store,
+    ];
+    let base = tool(&pack);
+    let base_out = temp.path().join("base");
+    tool(&[
+        "materialize",
+        base.trim(),
+        "--store",
+        &store,
+        "--out",
+        base_out.to_str().unwrap(),
+    ]);
+    let generated = base_out.join(".lake/silmaril/project.sqlite");
+    let mut args = pack.to_vec();
+    args.extend(["--explorer-dir", site.to_str().unwrap()]);
+    let without_sqlite = tool(&args);
+    let sqlite = site.join("project.sqlite");
+    fs::copy(&generated, &sqlite).unwrap();
+    assert_eq!(tool(&args), without_sqlite);
+    let mut mismatched = fs::read(&sqlite).unwrap();
+    mismatched[0] ^= 1;
+    fs::write(&sqlite, mismatched).unwrap();
+    cas_reject(&args, "differs from projection.sqlite");
+
+    // Model Pages adding tables to the canonical database. Force Xorb at the
+    // default threshold and check that only its portable blocks are stored.
+    let supplied = temp.path().join("supplied.sqlite");
+    fs::copy(&generated, &supplied).unwrap();
+    rusqlite::Connection::open(&supplied).unwrap().execute_batch(
+        "CREATE TABLE corpus_extra (data BLOB); INSERT INTO corpus_extra VALUES (zeroblob(9000000));",
+    ).unwrap();
+    fs::copy(&supplied, &sqlite).unwrap();
+    args.extend(["--sqlite", supplied.to_str().unwrap()]);
+    let snapshot = tool(&args);
+    let snapshot = snapshot.trim();
+    let digest = |bytes: &[u8]| {
+        let digest = data_encoding::BASE32_NOPAD.encode(blake3::hash(bytes).as_bytes());
+        blocks
+            .join("blake3")
+            .join(digest.to_ascii_lowercase())
+            .join("bytes")
+    };
+    let sqlite_bytes = fs::read(supplied).unwrap();
+    assert!(!digest(&sqlite_bytes).exists());
+    let inspect = tool(&["inspect", snapshot, "--store", &store]);
+    let tree = inspect
+        .lines()
+        .find_map(|line| line.strip_prefix("explorer_tree "))
+        .unwrap();
+    let archive = temp.path().join("site.car");
+    let car_store = format!("car:{}", archive.display());
+    tool(&["fetch", snapshot, "--store", &store, "--to", &car_store]);
+    tool(&["verify", snapshot, "--store", &car_store]);
+    let mut car =
+        covalence_cas_car::CarV2Reader::open(fs::File::open(archive).unwrap(), &Default::default())
+            .unwrap();
+    let node = car.get_block(&tree.parse().unwrap()).unwrap().unwrap();
+    let Value::List(fields) = Value::decode(&node).unwrap() else {
+        panic!("directory tuple")
+    };
+    assert_eq!(fields[0], Value::String("covalence.fs.dir.v1".into()));
+    assert_eq!(fields[1], Value::Integer(0));
+    let Value::List(children) = &fields[2] else {
+        panic!("children list")
+    };
+    let names: Vec<_> = children
+        .iter()
+        .map(|child| {
+            let Value::List(tuple) = child else {
+                panic!("child tuple")
+            };
+            tuple[0].clone()
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            Value::Bytes(b"_docs".to_vec().into()),
+            Value::Bytes(b"index.html".to_vec().into()),
+        ]
+    );
+
+    let restored = temp.path().join("restored");
+    tool(&[
+        "materialize",
+        snapshot,
+        "--store",
+        &car_store,
+        "--out",
+        restored.to_str().unwrap(),
+    ]);
+    for (path, bytes) in files {
+        assert_eq!(fs::read(restored.join("_site").join(path)).unwrap(), bytes);
+    }
+    assert!(restored.join("_site/_docs/empty").is_dir());
+    for path in ["_site/project.sqlite", ".lake/silmaril/project.sqlite"] {
+        assert_eq!(fs::read(restored.join(path)).unwrap(), sqlite_bytes);
+    }
+
+    let asset = digest(files[1].1);
+    fs::write(&asset, b"tampered").unwrap();
+    let verify = ["verify", snapshot, "--store", &store];
+    cas_reject(&verify, "bytes do not hash to the CID");
+    fs::remove_file(asset).unwrap();
+    cas_reject(&verify, "missing block");
+}
+
+#[test]
+fn explorer_rejects_invalid_inputs() {
+    let temp = tempfile::tempdir().unwrap();
+    let fixture = fixture();
+    let site = temp.path().join("site");
+    fs::create_dir(&site).unwrap();
+    let store = format!("dir:{}", temp.path().join("blocks").display());
+    let mut args = vec![
+        "pack",
+        "--dir",
+        fixture.to_str().unwrap(),
+        "--store",
+        &store,
+        "--explorer-dir",
+        site.to_str().unwrap(),
+    ];
+    cas_reject(&args, "--dump");
+    args.extend(["--dump", "dump.json"]);
+    let large = site.join("large.bin");
+    fs::File::create(&large)
+        .unwrap()
+        .set_len(32 * 1024 * 1024 + 1)
+        .unwrap();
+    cas_reject(&args, "exceeds the 32 MiB");
+    fs::remove_file(large).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::{ffi::OsStrExt, fs::symlink};
+        let link = site.join("project.sqlite");
+        symlink(fixture.join("dump.json"), &link).unwrap();
+        cas_reject(&args, "Explorer symlink");
+        fs::remove_file(link).unwrap();
+
+        let invalid = site.join(std::ffi::OsStr::from_bytes(b"\xff"));
+        fs::write(&invalid, b"invalid name").unwrap();
+        cas_reject(&args, "non-UTF-8 Explorer filename");
+        fs::remove_file(invalid).unwrap();
+
+        let link = temp.path().join("site-link");
+        symlink(&site, &link).unwrap();
+        let trailing_slash = format!("{}/", link.display());
+        args[6] = &trailing_slash;
+        cas_reject(&args, "crosses a symlink");
+    }
 }

@@ -38,12 +38,12 @@ fn write(root: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
 
 fn tree(cas: &dyn Cas, trees: &Trees, cid: Link, root: &Path, depth: usize) -> Result<()> {
     if depth > 128 {
-        bail!("source tree too deep");
+        bail!("filesystem tree too deep");
     }
     let directory = trees
         .load(cid)
         .into_diagnostic()?
-        .ok_or_else(|| miette!("missing source directory {cid}"))?;
+        .ok_or_else(|| miette!("missing filesystem directory {cid}"))?;
     for entry in directory.children() {
         let name = relative(std::str::from_utf8(&entry.name).into_diagnostic()?)?;
         if name.components().count() != 1 {
@@ -137,6 +137,16 @@ fn restore(cas: Arc<dyn Cas>, cid: Link, root: &Path, depth: usize) -> Result<()
                 let bytes = verify::storage_bytes(cas.as_ref(), storage)?;
                 write(root, Path::new(path), &bytes)?;
             }
+        }
+        if let Some(explorer) = verify::fields(&projection)?.get("explorer_tree") {
+            let site = root.join("_site");
+            fs::create_dir(&site).into_diagnostic()?;
+            tree(cas.as_ref(), &trees, schema::link(explorer)?, &site, 0)?;
+            fs::copy(
+                root.join(".lake/silmaril/project.sqlite"),
+                site.join(super::explorer::SQLITE_NAME),
+            )
+            .into_diagnostic()?;
         }
     }
     if let Value::List(imports) = field(&snapshot, "imports")? {

@@ -1,5 +1,6 @@
 pub(super) mod cli;
 mod diff;
+mod explorer;
 mod http;
 mod materialize;
 mod pack;
