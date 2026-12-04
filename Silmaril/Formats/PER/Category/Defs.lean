@@ -11,6 +11,10 @@ open Silmaril.Formats
 
 namespace Silmaril.Formats.PER.Category
 
+/-! `equalityPER` has full support: every carrier element satisfies the PER.
+The pointed/partial embeddings therefore do not encode undefinedness as a PER
+gap. Strictness is a property of which arrows lie in the selected image. -/
+
 /-! The existing PER API is Type 0, so this comparison category is Type 0. -/
 structure Obj where
   carrier : Type
