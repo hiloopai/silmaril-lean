@@ -37,6 +37,22 @@ theorem decodeCInt_encodeCInt (value : Base) :
         exact hmod
     · next hh => omega
 
+theorem base_views_coherent (name : BaseName) :
+    name.raw.toNat = name.nat ∧
+      name.int = Int.ofNat name.nat ∧
+      name.cInt.unsigned = name.nat := by
+  cases name <;>
+    simp [BaseName.raw, BaseName.nat, BaseName.int, BaseName.cInt,
+      BaseName.base, baseCode, CInt.unsigned, BitVec.toNat_ofNat]
+
+theorem extension_views_coherent (value : Extension) :
+    value.raw.toNat = value.nat ∧
+      value.int = Int.ofNat value.nat ∧
+      value.cInt.unsigned = value.nat := by
+  cases value <;>
+    simp [Extension.raw, Extension.nat, Extension.int, Extension.cInt,
+      extensionRaw, CInt.unsigned, BitVec.toNat_ofNat]
+
 example : decode (BitVec.ofNat 64 0) = .ok PROT_NONE := by
   simp [decode, PROT_NONE, baseCode, BitVec.toNat_ofNat]
 example : decode (BitVec.ofNat 64 1) = .ok PROT_READ := by
@@ -85,6 +101,9 @@ example : decode (extensionRaw .sem) =
 
 example : decodeExtension (extensionRaw .growsDown) =
     some (.growsDown, extensionRaw .growsDown) := by
+  simp [decodeExtension, extensionRaw]
+
+example : decodeExtension (BitVec.ofNat 64 (0x01000000 ||| 1)) = none := by
   simp [decodeExtension, extensionRaw]
 
 example : decode (BitVec.ofNat 64 (0x01000000 ||| 1)) =

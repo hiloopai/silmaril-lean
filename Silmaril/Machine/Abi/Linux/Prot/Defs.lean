@@ -27,7 +27,10 @@ corresponds to its LP64 `Scalar.uint64` type tag, which selects the C type
 `unsigned long`; those tags are type classifications, not value
 representations. The raw native word is preserved in rejection and in the
 separate known-extension view. C rejection preserves the exact 32-bit C raw
-word as well.
+word as well. The existing C API value machinery uses `BitVec 32` for its
+`int32` value, but its surrounding signature layer is not a small Linux value
+dependency. This leaf keeps `CInt` as an independent reusable 32-bit Linux
+ABI value type for future constant families.
 
 Sources checked for this lane:
 
@@ -87,6 +90,20 @@ def PROT_WRITE : Base := baseCode .write
 /-- Linux `PROT_EXEC`. -/
 def PROT_EXEC : Base := baseCode .exec
 
+/-! ## Base named views -/
+
+/-- The normalized base value named by a `BaseName`. -/
+def BaseName.base (name : BaseName) : Base := baseCode name
+
+/-- The unsigned natural-number view of a named base constant. -/
+def BaseName.nat (name : BaseName) : Nat := name.base.val
+
+/-- The native raw view of a named base constant. -/
+def BaseName.raw (name : BaseName) : Raw := BitVec.ofNat 64 name.nat
+
+/-- The signed mathematical view of a named base constant. -/
+def BaseName.int (name : BaseName) : Int := Int.ofNat name.nat
+
 /-- Encode a normalized base value as a native 64-bit protection word. -/
 def encode (value : Base) : Raw := BitVec.ofNat 64 value.val
 
@@ -121,6 +138,9 @@ def CInt.unsigned (value : CInt) : Nat := value.raw.toNat
 /-- Encode a normalized base value as a signed C `int` bit pattern. -/
 def encodeCInt (value : Base) : CInt := ⟨BitVec.ofNat 32 value.val⟩
 
+/-- The signed C `int` view of a named base constant. -/
+def BaseName.cInt (name : BaseName) : CInt := ⟨BitVec.ofNat 32 name.nat⟩
+
 /-- A C `int` rejected by the base codec, preserving its exact raw bits. -/
 inductive CIntDecodeError where
   | unsupported (raw : BitVec 32)
@@ -147,7 +167,30 @@ def extensionRaw : Extension → Raw
   | .growsDown => BitVec.ofNat 64 0x01000000
   | .growsUp => BitVec.ofNat 64 0x02000000
 
-/-- Recognize a known extension while retaining the exact input word. -/
+/-- Linux `PROT_SEM`, retained as an extension outside `Base`. -/
+def PROT_SEM : Extension := .sem
+/-- Linux `PROT_GROWSDOWN`, retained as an extension outside `Base`. -/
+def PROT_GROWSDOWN : Extension := .growsDown
+/-- Linux `PROT_GROWSUP`, retained as an extension outside `Base`. -/
+def PROT_GROWSUP : Extension := .growsUp
+
+/-! ## Extension named views -/
+
+/-- The native raw view of a named extension constant. -/
+def Extension.raw (value : Extension) : Raw := extensionRaw value
+
+/-- The unsigned natural-number view of a named extension constant. -/
+def Extension.nat (value : Extension) : Nat := value.raw.toNat
+
+/-- The signed mathematical view of a named extension constant. -/
+def Extension.int (value : Extension) : Int := Int.ofNat value.nat
+
+/-- The signed C `int` bit-pattern view of a named extension constant. -/
+def Extension.cInt (value : Extension) : CInt :=
+  ⟨BitVec.ofNat 32 value.nat⟩
+
+/-- Recognize one exact extension-only word while retaining the input word.
+Mixed base and extension flags remain outside this recognizer. -/
 def decodeExtension (raw : Raw) : Option (Extension × Raw) :=
   if raw = extensionRaw .sem then some (.sem, raw)
   else if raw = extensionRaw .growsDown then some (.growsDown, raw)
