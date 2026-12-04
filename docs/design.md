@@ -193,7 +193,7 @@ value-only memory. Finite-map recomposition, BitVec 8/UInt8 agreement, stored
 zero, holes, checked reads, writes, metadata retention and outside-span framing
 remain explicit in this adapter.
 
-The adapter does not add a generic memory class, range-first agreement, span,
+The adapter keeps its interface direct and value-only. It adds no range-first agreement, span,
 packed-byte or permission representation. It does not change mapping, access,
 load, route or UB behavior. Existing ImageAccess definitions and checks continue
 to distinguish mapped permission reads, execute reads, `.fault`, `.unavailable`,
