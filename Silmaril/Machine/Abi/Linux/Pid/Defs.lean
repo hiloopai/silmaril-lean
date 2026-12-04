@@ -28,14 +28,21 @@ Sources checked:
   <https://pubs.opengroup.org/onlinepubs/9799919799/functions/kill.html>
 * POSIX.1-2024 `waitpid`:
   <https://pubs.opengroup.org/onlinepubs/9799919799/functions/waitpid.html>
-* Linux v6.16 signal selector handling and `INT_MIN` guard:
+* Linux v6.16 `kill` selector exclusions and process-group scope:
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/kernel/signal.c>
-* Linux v6.16 wait selector handling and `INT_MIN` guard:
+* Linux v6.16 `tgkill` positivity checks:
+  <https://raw.githubusercontent.com/torvalds/linux/v6.16/kernel/signal.c>
+* Linux v6.16 `wait4` option validation before its `INT_MIN` guard:
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/kernel/exit.c>
+* Linux v6.16 syscall declarations and native low-32 argument wrappers:
+  <https://raw.githubusercontent.com/torvalds/linux/v6.16/include/linux/syscalls.h>,
+  <https://raw.githubusercontent.com/torvalds/linux/v6.16/arch/x86/include/asm/syscall_wrapper.h>
 * glibc 2.40 x86 `pid_t` typedef:
   <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/sysdeps/unix/sysv/linux/x86/bits/typesizes.h>
 * glibc 2.40 x86-64 syscall argument lowering:
   <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/sysdeps/unix/sysv/linux/x86_64/sysdep.h>
+* glibc 2.40 Linux `waitpid` wrapper through `wait4`:
+  <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/posix/waitpid.c>
 -/
 
 @[expose] public section
@@ -204,6 +211,8 @@ def encodeWaitPidResult : WaitPidResult → CInt
 def cIntFromNative (raw : NativeWord) : CInt :=
   ⟨BitVec.truncate 32 raw⟩
 
+/-- Store a CInt's raw bits in a native-width container. The zero-extension is
+representation-only and supports the codec's native round-trip theorem. -/
 def nativeFromCInt (raw : CInt) : NativeWord := BitVec.zeroExtend 64 raw.raw
 
 def decodeKillNative (raw : NativeWord) : Except KillDecodeError KillSelector :=
