@@ -101,4 +101,25 @@ example : (⟨1, 3⟩ : Span.Absolute).Fits 5 ∧ (⟨2, 3⟩ : Span.Absolute).F
 example : (cst.toKBytes.canon 2).read 1 2 = KBytes.leVal [0x32, 0x33] :=
   read_canon 2 cst (by decide)
 
+/-! ## Kernel rejections -/
+
+/-- Same width, one changed byte (`124` for `123`). -/
+def srcChanged : KBytes := .node 5 (.leaf 2 0x2020) (.leaf 3 0x343231)
+
+example : placedCheck 4096 srcChanged 2 cst = false := by decide
+/-- Out of bounds (`3 + 3 > 5`), a zero window width, and a malformed length cache. -/
+example : placedCheck 4096 src 3 cst = false := by decide
+example : placedCheck 0 src 2 cst = false := by decide
+example : placedCheck 4096 (.node 9 (.leaf 2 0x2020) (.leaf 3 0x333231)) 2 cst = false := by
+  decide
+/-- A partition must end exactly at `stop`. -/
+example : partitionCheck 0 3 [⟨0, 2⟩] = false ∧ partitionCheck 1 0 [] = false := by decide
+/-- Every zero-length tree denotes no bytes (`empty` is the only constructor at index 0
+reachable without a proof of `0 < 0`). -/
+example (t : TBytes Tag 0) : t.bytes = [] := List.eq_nil_of_length_eq_zero (length_bytes t)
+/-- Leaf digits above the width are ignored: byte equality is not term equality. -/
+def flatHigh : TBytes Tag 3 := .leaf .int 3 0x99333231 (by decide)
+
+example : flatHigh ≈ flat := by show flatHigh.bytes = flat.bytes; decide
+
 end Silmaril.TBytes.Tests

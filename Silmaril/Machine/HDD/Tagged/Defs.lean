@@ -32,8 +32,9 @@ variable {pageLog : Nat} {α : Type u} {n : Nat}
 /-- The file's logical bytes are exactly the tree's bytes. -/
 def Denotes (f : File pageLog) (t : TBytes α n) : Prop := f.byteLength = n ∧ f.toList = t.bytes
 
-/-- Check `Denotes` with `w`-byte windows on the sparse reader (no dense expansion of
-the tree; the read is clipped at EOF). -/
+/-- A sufficient check of `Denotes` with `w`-byte windows on the sparse reader (no dense
+expansion of the tree; the read is clipped at EOF, so physical bytes past `byteLength` are
+never compared). Soundness is `denotes_of_check`; completeness is not claimed. -/
 def denotesCheck (w : Nat) (f : File pageLog) (t : TBytes α n) : Bool :=
   f.byteLength == n && KBytes.sameBytes w (f.readRange 0 n) t.toKBytes
 

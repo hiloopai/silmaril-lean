@@ -184,8 +184,9 @@ the placement fact kept apart from the position-free content `t`. -/
 def Placed {n : Nat} (src : List UInt8) (off : Nat) (t : TBytes α n) : Prop :=
   off + n ≤ src.length ∧ (src.drop off).take n = t.bytes
 
-/-- A kernel-evaluable check of `Placed src.toList off t`, comparing `w`-byte windows
-(`KBytes.sameBytes`). -/
+/-- A kernel-evaluable sufficient check of `Placed src.toList off t`, comparing `w`-byte
+windows (`KBytes.sameBytes`). Soundness is `placed_of_placedCheck`; completeness is not
+claimed (for example `w = 0` rejects every nonempty `t`). -/
 def placedCheck (w : Nat) (src : KBytes) (off : Nat) {n : Nat} (t : TBytes α n) : Bool :=
   src.wf && decide (off + n ≤ src.len) && KBytes.sameBytes w (src.slice off n) t.toKBytes
 

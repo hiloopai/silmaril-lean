@@ -71,4 +71,33 @@ def oneLeaf : TBytes Unit 10 := .leaf () 10 0x0a090000000004030201 (by decide)
 
 example : image.Denotes oneLeaf := File.denotes_of_check (w := 4) (by decide)
 
+/-! ## Kernel rejections -/
+
+/-- Same width, one changed byte in token `c`. -/
+def tokensChanged : TBytes Tag 10 :=
+  .node .file
+    (.node .header (.leaf .a 3 0x030201 (by decide)) (.leaf .b 3 0x000004 (by decide)))
+    (.leaf .c 4 0x0b090000 (by decide))
+
+/-- Same width, a nonzero byte where the sparse zero page is. -/
+def tokensSparse : TBytes Unit 10 := .leaf () 10 0x0a090000010004030201 (by decide)
+
+/-- The physical byte past EOF is not part of the file. -/
+def tokensPastEof : TBytes Unit 11 := .leaf () 11 0xff0a090000000004030201 (by decide)
+
+/-- A strict prefix of the file. -/
+def tokensShort : TBytes Unit 9 := .leaf () 9 0x090000000004030201 (by decide)
+
+example : File.denotesCheck 4096 image tokensChanged = false ∧
+    File.denotesCheck 4096 image tokensSparse = false ∧
+    File.denotesCheck 4096 image tokensPastEof = false ∧
+    File.denotesCheck 4096 image tokensShort = false ∧
+    File.denotesCheck 0 image tokens = false := by decide
+
+/-- The empty file over a nonzero backing page denotes the empty tree. -/
+def emptyImage : File 2 := ⟨0, 0, .leaf p2, by decide⟩
+
+example : emptyImage.Denotes (TBytes.empty : TBytes Tag 0) :=
+  File.denotes_of_check (w := 4096) (by decide)
+
 end Silmaril.Machine.HDD.Tagged.Tests

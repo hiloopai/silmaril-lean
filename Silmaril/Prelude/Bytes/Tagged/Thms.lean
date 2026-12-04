@@ -185,23 +185,29 @@ theorem placed_of_placedCheck {w : Nat} {src : KBytes} {off : Nat} {t : TBytes �
     (h : placedCheck w src off t = true) : Placed src.toList off t :=
   tbytes_placedCheck h
 
-/-! ## Recognizers -/
-
-theorem Recognizer.functional_ofParse (p : List UInt8 → Option β) :
-    Recognizer.Functional (Recognizer.ofParse p) :=
-  fun _ _ _ hy hz => Option.some.inj (hy.symm.trans hz)
-
-/-- A functional recognizer gives byte-equivalent trees the same observable output. It says
-nothing about their tags or shapes. -/
-theorem Recognizer.output_unique {R : List UInt8 → β → Prop} (hR : Recognizer.Functional R)
-    {a b : TBytes α n} (hab : a ≈ b) {y z : β} (ha : R a.bytes y) (hb : R b.bytes z) : y = z :=
-  hR ha (hab ▸ hb)
-
 /-- Parsing the bytes is invariant on all trees. -/
 theorem parse_invariant (p : List UInt8 → Option β) :
     Invariant (fun _ => True) (fun t : TBytes α n => p t.bytes) :=
   invariant_of_factor p fun _ _ => rfl
 
 end TBytes
+
+/-! ## Recognizers -/
+
+namespace Recognizer
+
+variable {α : Type u} {β : Type v} {n : Nat}
+
+theorem functional_ofParse (p : List UInt8 → Option β) :
+    Functional (ofParse p) :=
+  fun _ _ _ hy hz => Option.some.inj (hy.symm.trans hz)
+
+/-- A functional recognizer gives byte-equivalent trees the same observable output. It says
+nothing about their tags or shapes. -/
+theorem output_unique {R : List UInt8 → β → Prop} (hR : Functional R)
+    {a b : TBytes α n} (hab : a ≈ b) {y z : β} (ha : R a.bytes y) (hb : R b.bytes z) : y = z :=
+  hR ha (hab ▸ hb)
+
+end Recognizer
 
 end Silmaril
