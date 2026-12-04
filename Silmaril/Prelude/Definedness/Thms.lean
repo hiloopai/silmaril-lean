@@ -28,7 +28,7 @@ public section
 
 namespace Silmaril
 
-universe u
+universe u v w
 
 variable {α : Type u} [HasDefinedness α]
 
@@ -86,6 +86,56 @@ theorem setoid_r_undef_iff [HasUndef α] (s : Setoid α) (hR : DefinednessRespec
     (hU : UndefinedRelated s.r) {a : α} : s.r a undef ↔ IsUndefined a :=
   ⟨fun h ha => undef_not_defined ((hR a undef h).1 ha),
     fun ha => hU a undef ha undef_not_defined⟩
+
+/-! ## Maps preserving definedness -/
+
+section Maps
+
+variable {β : Type v} {γ : Type w} [HasDefinedness β] [HasDefinedness γ]
+
+omit [HasDefinedness α] [HasDefinedness β] in
+/-- With bare predicates as definedness, preservation is implication along `f`. -/
+theorem preservesDefined_mk_iff (P : α → Prop) (Q : β → Prop) (f : α → β) :
+    @PreservesDefined α β ⟨P⟩ ⟨Q⟩ f ↔ ∀ a, P a → Q (f a) := Iff.rfl
+
+omit [HasDefinedness α] [HasDefinedness β] in
+theorem preservesUndefined_mk_iff (P : α → Prop) (Q : β → Prop) (f : α → β) :
+    @PreservesUndefined α β ⟨P⟩ ⟨Q⟩ f ↔ ∀ a, ¬ P a → ¬ Q (f a) := Iff.rfl
+
+/-- Preserving both strata is reflecting and preserving definedness. -/
+theorem preservesDefinedness_iff {f : α → β} :
+    PreservesDefinedness f ↔ ∀ a, IsDefined (f a) ↔ IsDefined a :=
+  ⟨fun h a => ⟨fun hf => not_not.1 fun ha => h.2 a ha hf, h.1 a⟩,
+    fun h => ⟨fun a => (h a).2, fun a ha hf => ha ((h a).1 hf)⟩⟩
+
+theorem preservesDefined_id : PreservesDefined (id : α → α) := fun _ h => h
+
+theorem preservesUndefined_id : PreservesUndefined (id : α → α) := fun _ h => h
+
+theorem preservesDefinedness_id : PreservesDefinedness (id : α → α) :=
+  ⟨preservesDefined_id, preservesUndefined_id⟩
+
+theorem PreservesDefined.comp {g : β → γ} {f : α → β} (hg : PreservesDefined g)
+    (hf : PreservesDefined f) : PreservesDefined (g ∘ f) := fun a ha => hg _ (hf a ha)
+
+theorem PreservesUndefined.comp {g : β → γ} {f : α → β} (hg : PreservesUndefined g)
+    (hf : PreservesUndefined f) : PreservesUndefined (g ∘ f) := fun a ha => hg _ (hf a ha)
+
+theorem PreservesDefinedness.comp {g : β → γ} {f : α → β} (hg : PreservesDefinedness g)
+    (hf : PreservesDefinedness f) : PreservesDefinedness (g ∘ f) :=
+  ⟨hg.1.comp hf.1, hg.2.comp hf.2⟩
+
+/-- A map preserving undefinedness sends the marker to an undefined value. -/
+theorem PreservesUndefined.isUndefined_undef [HasUndef α] {f : α → β}
+    (h : PreservesUndefined f) : IsUndefined (f undef) := h undef undef_not_defined
+
+/-- Into a type with a unique undefined value, preserving undefinedness sends the marker to
+the marker. -/
+theorem PreservesUndefined.map_undef [HasUndef α] [HasUndef β] {f : α → β}
+    (h : PreservesUndefined f) (hU : UniqueUndefined β) : f undef = undef :=
+  hU _ _ h.isUndefined_undef undef_not_defined
+
+end Maps
 
 /-! ## Relative order against global order -/
 

@@ -41,7 +41,21 @@ example : BelowDefined (undef : WithBot ℕ) := IsBot.belowDefined fun _ => bot_
 example : ¬ IsIsolated (undef : WithBot ℕ) := fun h =>
   (h (0 : ℕ) WithBot.coe_ne_bot).1 bot_le
 
+/-- `WithBot.map` preserves both strata. -/
+example : PreservesDefinedness (WithBot.map Nat.succ) :=
+  preservesDefinedness_iff.2 fun a => by cases a <;> simp [IsDefined]
+
+/-- A map that preserves undefinedness into a type with a unique undefined value fixes the
+marker. -/
+example : WithBot.map Nat.succ (undef : WithBot ℕ) = undef :=
+  PreservesUndefined.map_undef (fun a (ha : ¬ a ≠ ⊥) => by simp_all [IsUndefined, IsDefined])
+    (fun a b (ha : ¬ a ≠ ⊥) (hb : ¬ b ≠ ⊥) => by simp_all)
+
 end WithBotNat
+
+/-- Definedness given by bare predicates, with no instance in scope. -/
+example : @PreservesDefined ℕ (WithBot ℕ) ⟨fun _ => True⟩ ⟨(· ≠ ⊥)⟩ (↑) :=
+  (preservesDefined_mk_iff _ _ _).2 fun _ _ => WithBot.coe_ne_bot
 
 section WithTopNat
 

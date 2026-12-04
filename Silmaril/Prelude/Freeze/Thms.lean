@@ -35,11 +35,11 @@ variable [HasDefinedness Src] [Freeze Src Dst]
 
 /-- Freeze undoes an injective safe inclusion that it preserves. -/
 theorem freeze_inclusion {ι : Dst → Src} (hι : Function.Injective ι) (hS : SafeInclusion ι)
-    (hP : PreservesDefined (Dst := Dst) ι) (d : Dst) : freeze (ι d) = d :=
+    (hP : FixesDefined (Dst := Dst) ι) (d : Dst) : freeze (ι d) = d :=
   hι (hP (ι d) (hS d))
 
 /-- A preserved defined value is in the range of the inclusion. -/
-theorem PreservesDefined.mem_range {ι : Dst → Src} (hP : PreservesDefined (Dst := Dst) ι)
+theorem FixesDefined.mem_range {ι : Dst → Src} (hP : FixesDefined (Dst := Dst) ι)
     {s : Src} (hs : IsDefined s) : ∃ d, ι d = s :=
   ⟨freeze s, hP s hs⟩
 
@@ -72,9 +72,31 @@ end Choice
 choice determine the freeze operation. -/
 theorem ext_of_laws [HasDefinedness Src] [HasUndef Src] {F G : Freeze Src Dst} {ι : Dst → Src}
     (hι : Function.Injective ι) (hU : UniqueUndefined Src) {c : Dst}
-    (hFP : PreservesDefined (F := F) ι) (hGP : PreservesDefined (F := G) ι)
+    (hFP : FixesDefined (F := F) ι) (hGP : FixesDefined (F := G) ι)
     (hFc : FreezesUndefTo (F := F) c) (hGc : FreezesUndefTo (F := G) c) : F = G :=
   Proofs.Prelude.Freeze.ext_of_laws hι hU hFP hGP hFc hGc
+
+/-! ## Freeze as a map between strata -/
+
+section Strata
+
+variable [HasDefinedness Src] [HasDefinedness Dst] [Freeze Src Dst]
+
+omit [Freeze Src Dst] in
+/-- A safe inclusion preserves definedness. -/
+theorem SafeInclusion.preservesDefined {ι : Dst → Src} (h : SafeInclusion ι) :
+    PreservesDefined ι := fun d _ => h d
+
+/-- Defined results make freeze preserve definedness. -/
+theorem ResultDefined.preservesDefined (h : ResultDefined (Src := Src) (Dst := Dst)) :
+    PreservesDefined (freeze : Src → Dst) := fun s _ => h s
+
+/-- With a marker and defined results, freeze does not preserve undefinedness. -/
+theorem ResultDefined.not_preservesUndefined [HasUndef Src]
+    (h : ResultDefined (Src := Src) (Dst := Dst)) :
+    ¬ PreservesUndefined (freeze : Src → Dst) := fun hU => hU undef undef_not_defined (h undef)
+
+end Strata
 
 /-! ## Monotonicity for supplied orders -/
 

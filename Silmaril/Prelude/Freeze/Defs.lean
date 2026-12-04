@@ -11,7 +11,7 @@ frozen into several legitimate targets (the same type, a type without undefined 
 The laws are separate propositions, assumed only where a result needs them:
 
 * `SafeInclusion ι`: an inclusion `ι : Dst → Src` lands in the defined stratum;
-* `PreservesDefined ι`: a defined value comes back unchanged through `ι` after freezing;
+* `FixesDefined ι`: a defined value comes back unchanged through `ι` after freezing;
 * `ResultDefined`: every frozen value is defined in `Dst`;
 * `FreezesUndefTo c`: the chosen marker freezes to the specified value `c`;
   `FreezesUndefinedBy choice`: every undefined value `s` freezes to `choice s`.
@@ -41,7 +41,7 @@ variable {Src : Type u} {Dst : Type v}
 def SafeInclusion [HasDefinedness Src] (ι : Dst → Src) : Prop := ∀ d : Dst, IsDefined (ι d)
 
 /-- Freezing a defined value and including the result back gives the value itself. -/
-def PreservesDefined [F : Freeze Src Dst] [HasDefinedness Src] (ι : Dst → Src) : Prop :=
+def FixesDefined [F : Freeze Src Dst] [HasDefinedness Src] (ι : Dst → Src) : Prop :=
   ∀ s : Src, IsDefined s → ι (F.freeze s) = s
 
 /-- Every frozen value is defined. -/

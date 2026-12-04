@@ -38,7 +38,7 @@ local instance : Freeze (WithBot ℕ) (WithBot ℕ) := ⟨fun x => (x.unbotD 0 :
 
 example : SafeInclusion ((↑) : ℕ → WithBot ℕ) := fun _ => WithBot.coe_ne_bot
 
-example : PreservesDefined (Dst := ℕ) ((↑) : ℕ → WithBot ℕ) := by
+example : FixesDefined (Dst := ℕ) ((↑) : ℕ → WithBot ℕ) := by
   rintro (_ | n) h
   · exact absurd rfl h
   · rfl
@@ -53,7 +53,7 @@ example (n : ℕ) : (freeze ((n : WithBot ℕ)) : ℕ) = n :=
     · exact absurd rfl h
     · rfl) n
 
-example : PreservesDefined (Dst := WithBot ℕ) (id : WithBot ℕ → WithBot ℕ) := by
+example : FixesDefined (Dst := WithBot ℕ) (id : WithBot ℕ → WithBot ℕ) := by
   rintro (_ | n) h
   · exact absurd rfl h
   · rfl
@@ -61,6 +61,12 @@ example : PreservesDefined (Dst := WithBot ℕ) (id : WithBot ℕ → WithBot �
 example : FreezesUndefTo (Src := WithBot ℕ) ((0 : ℕ) : WithBot ℕ) := rfl
 
 example : ResultDefined (Src := WithBot ℕ) (Dst := WithBot ℕ) := fun _ => WithBot.coe_ne_bot
+
+/-- Freezing into `ℕ` keeps defined values defined and makes `⊥` defined. -/
+example : PreservesDefined (freeze : WithBot ℕ → ℕ) ∧
+    ¬ PreservesUndefined (freeze : WithBot ℕ → ℕ) :=
+  ⟨ResultDefined.preservesDefined (fun _ => trivial),
+    ResultDefined.not_preservesUndefined (fun _ => trivial)⟩
 
 /-- `⊥ ≤ ↑0` but `5 ≰ 0`: the marker's choice breaks monotonicity. -/
 example : ¬ Monotone (freeze : WithBot ℕ → ℕ) := fun h =>

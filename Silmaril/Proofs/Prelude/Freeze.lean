@@ -18,7 +18,7 @@ variable {Src : Type u} {Dst : Type v}
 
 theorem ext_of_laws [HasDefinedness Src] [HasUndef Src] {F G : Freeze Src Dst} {ι : Dst → Src}
     (hι : Function.Injective ι) (hU : UniqueUndefined Src) {c : Dst}
-    (hFP : PreservesDefined (F := F) ι) (hGP : PreservesDefined (F := G) ι)
+    (hFP : FixesDefined (F := F) ι) (hGP : FixesDefined (F := G) ι)
     (hFc : FreezesUndefTo (F := F) c) (hGc : FreezesUndefTo (F := G) c) : F = G := by
   obtain ⟨f⟩ := F
   obtain ⟨g⟩ := G
