@@ -6,12 +6,13 @@ public import Mathlib.Data.BitVec
 # Linux x86-64 LP64 protection-word codec
 
 This is an opt-in value codec for the base `PROT_*` values used by Linux
-`mmap`, `mprotect`, and `pkey_mprotect`. It is pinned to the native x86-64
-LP64 profile of Linux v6.16. The kernel declarations use full-width
-`unsigned long` registers for the protection word, while the POSIX and glibc
-C declarations use a signed `int` parameter. These entry points are kept
-separate here. This module does not perform C-to-kernel argument marshalling
-and does not state a memory-permission policy.
+`mmap` and `mprotect`. It is pinned to the native x86-64 LP64 profile of
+Linux v6.16. The kernel declarations use full-width `unsigned long` registers
+for the protection word, while the POSIX and glibc C declarations for these
+functions use a signed `int` parameter. `pkey_mprotect` is a Linux and glibc
+extension and is not a POSIX function. These entry points are kept separate
+here. This module does not perform C-to-kernel argument marshalling and does
+not state a memory-permission policy.
 
 The base values are the Linux numeric values. POSIX.1-2024 requires the names
 and their stated meanings but assigns no portable numeric values. POSIX also
@@ -20,10 +21,13 @@ protection, subject to its prohibition on writes without `PROT_WRITE` and all
 access with `PROT_NONE`; a decoded word is therefore not an assertion about
 hardware-effective permissions.
 
-The signed C `int` view corresponds to `Scalar.int32` in
-`Silmaril.Machine.Abi.CtypeBridge`, while the native `unsigned long` view
-corresponds to its LP64 `Scalar.uint64` representation. The raw native word
-is preserved in rejection and in the separate known-extension view.
+The signed C `int` view corresponds to the `Scalar.int32` type tag in
+`Silmaril.Machine.Abi.CtypeBridge`. The native `unsigned long` view
+corresponds to its LP64 `Scalar.uint64` type tag, which selects the C type
+`unsigned long`; those tags are type classifications, not value
+representations. The raw native word is preserved in rejection and in the
+separate known-extension view. C rejection preserves the exact 32-bit C raw
+word as well.
 
 Sources checked for this lane:
 
@@ -34,12 +38,13 @@ Sources checked for this lane:
 * Linux v6.16 UAPI values and syscall declarations:
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/include/uapi/asm-generic/mman-common.h>,
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/arch/x86/include/uapi/asm/mman.h>,
+  <https://raw.githubusercontent.com/torvalds/linux/v6.16/arch/x86/kernel/sys_x86_64.c>,
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/mm/mmap.c>,
   <https://raw.githubusercontent.com/torvalds/linux/v6.16/mm/mprotect.c>
 * glibc 2.40 declarations and x86-64 syscall lowering:
-  <https://raw.githubusercontent.com/bminor/glibc/release/2.40/master/misc/sys/mman.h>,
-  <https://raw.githubusercontent.com/bminor/glibc/release/2.40/master/sysdeps/unix/sysv/linux/mmap.c>,
-  <https://raw.githubusercontent.com/bminor/glibc/release/2.40/master/sysdeps/unix/sysv/linux/x86_64/sysdep.h>
+  <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/misc/sys/mman.h>,
+  <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/sysdeps/unix/sysv/linux/mmap.c>,
+  <https://raw.githubusercontent.com/bminor/glibc/glibc-2.40/sysdeps/unix/sysv/linux/x86_64/sysdep.h>
 
 Downstream migration of legacy LPS constants and callers is intentionally
 deferred.
@@ -101,10 +106,30 @@ def decodeUnsignedLong : Raw → Except DecodeError Base := decode
 
 /-! ## Signed C `int` view -/
 
-/-- Decode the signed mathematical value supplied to the C `int` parameter.
-Only values in the normalized base range are accepted. -/
-def decodeCInt (value : Int) : Option Base :=
-  if h : 0 ≤ value ∧ value < 8 then some ⟨value.toNat, by omega⟩ else none
+/-- A native signed C `int`, retaining its exact 32-bit representation. -/
+structure CInt where
+  raw : BitVec 32
+  deriving DecidableEq, Repr
+
+/-- The signed mathematical view of a C `int` bit pattern. -/
+def CInt.signed (value : CInt) : Int := value.raw.toInt
+
+/-- The unsigned bit-pattern view of a C `int`. -/
+def CInt.unsigned (value : CInt) : Nat := value.raw.toNat
+
+/-- Encode a normalized base value as a signed C `int` bit pattern. -/
+def encodeCInt (value : Base) : CInt := ⟨BitVec.ofNat 32 value.val⟩
+
+/-- A C `int` rejected by the base codec, preserving its exact raw bits. -/
+inductive CIntDecodeError where
+  | unsupported (raw : BitVec 32)
+  deriving DecidableEq, Repr
+
+/-- Decode a signed C `int`, preserving the raw word on rejection. -/
+def decodeCInt (value : CInt) : Except CIntDecodeError Base :=
+  if h : value.unsigned < 8 then
+    .ok ⟨value.unsigned, h⟩
+  else .error (.unsupported value.raw)
 
 /-! ## Known extensions -/
 
@@ -123,11 +148,9 @@ def extensionRaw : Extension → Raw
 
 /-- Recognize a known extension while retaining the exact input word. -/
 def decodeExtension (raw : Raw) : Option (Extension × Raw) :=
-  match raw with
-  | _ =>
-    if raw = extensionRaw .sem then some (.sem, raw)
-    else if raw = extensionRaw .growsDown then some (.growsDown, raw)
-    else if raw = extensionRaw .growsUp then some (.growsUp, raw)
-    else none
+  if raw = extensionRaw .sem then some (.sem, raw)
+  else if raw = extensionRaw .growsDown then some (.growsDown, raw)
+  else if raw = extensionRaw .growsUp then some (.growsUp, raw)
+  else none
 
 end Silmaril.Machine.Abi.Linux.Prot

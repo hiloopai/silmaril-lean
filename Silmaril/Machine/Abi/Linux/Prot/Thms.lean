@@ -23,6 +23,20 @@ theorem decode_unsignedLong_encode (value : Base) :
     decodeUnsignedLong (encode value) = .ok value :=
   decode_encode value
 
+theorem decodeCInt_encodeCInt (value : Base) :
+    decodeCInt (encodeCInt value) = .ok value := by
+  cases value with
+  | mk value hvalue =>
+    unfold decodeCInt encodeCInt CInt.unsigned
+    simp only [BitVec.toNat_ofNat]
+    have hmod : value % 2 ^ 32 = value := Nat.mod_eq_of_lt (by omega)
+    split
+    · next hh =>
+        congr 1
+        apply Fin.ext
+        exact hmod
+    · next hh => omega
+
 example : decode (BitVec.ofNat 64 0) = .ok PROT_NONE := by
   simp [decode, PROT_NONE, baseCode, BitVec.toNat_ofNat]
 example : decode (BitVec.ofNat 64 1) = .ok PROT_READ := by
@@ -40,12 +54,22 @@ example : decode (BitVec.ofNat 64 6) = .ok ⟨6, by decide⟩ := by
 example : decode (BitVec.ofNat 64 7) = .ok ⟨7, by decide⟩ := by
   simp [decode, BitVec.toNat_ofNat]
 
-example : decodeCInt 0 = some PROT_NONE := by
-  simp [decodeCInt, PROT_NONE, baseCode]
-example : decodeCInt 1 = some PROT_READ := by
-  simp [decodeCInt, PROT_READ, baseCode]
-example : decodeCInt (-1) = none := by decide
-example : decodeCInt 8 = none := by decide
+example : decodeCInt (encodeCInt PROT_NONE) = .ok PROT_NONE := by
+  exact decodeCInt_encodeCInt PROT_NONE
+example : decodeCInt (encodeCInt PROT_READ) = .ok PROT_READ := by
+  exact decodeCInt_encodeCInt PROT_READ
+
+example : (CInt.mk (BitVec.ofNat 32 0x80000001)).signed = -2147483647 := by
+  simp [CInt.signed]
+example : (CInt.mk (BitVec.ofNat 32 0x80000001)).unsigned = 0x80000001 := by
+  simp [CInt.unsigned, BitVec.toNat_ofNat]
+example : (CInt.mk (BitVec.ofNat 32 0xffffffff)).signed = -1 := by
+  simp [CInt.signed]
+example : (CInt.mk (BitVec.ofNat 32 0xffffffff)).unsigned = 0xffffffff := by
+  simp [CInt.unsigned, BitVec.toNat_ofNat]
+example : decodeCInt (CInt.mk (BitVec.ofNat 32 0xffffffff)) =
+    .error (.unsupported (BitVec.ofNat 32 0xffffffff)) := by
+  simp [decodeCInt, CInt.unsigned, BitVec.toNat_ofNat]
 
 example : decode (BitVec.ofNat 64 (1 <<< 32 ||| 1)) =
     .error (.unsupported (BitVec.ofNat 64 (1 <<< 32 ||| 1))) := by
@@ -62,5 +86,9 @@ example : decode (extensionRaw .sem) =
 example : decodeExtension (extensionRaw .growsDown) =
     some (.growsDown, extensionRaw .growsDown) := by
   simp [decodeExtension, extensionRaw]
+
+example : decode (BitVec.ofNat 64 (0x01000000 ||| 1)) =
+    .error (.unsupported (BitVec.ofNat 64 (0x01000000 ||| 1))) := by
+  simp [decode, BitVec.toNat_ofNat]
 
 end Silmaril.Machine.Abi.Linux.Prot
