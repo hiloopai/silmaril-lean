@@ -1,0 +1,12 @@
+{
+  "pluginmetadataversion": 2,
+  "name": "Silmaril",
+  "author": "Silmaril contributors",
+  "description": "View Silmaril ELF layouts and proof provenance in Binary Ninja.",
+  "license": {"name": "MIT"},
+  "version": "0.1.0",
+  "type": ["ui", "helper"],
+  "api": ["python3"],
+  "platforms": ["Linux", "Darwin", "Windows"],
+  "minimumbinaryninjaversion": 5747
+}
