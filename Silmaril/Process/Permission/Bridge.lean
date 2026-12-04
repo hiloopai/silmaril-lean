@@ -11,7 +11,8 @@ public import Silmaril.Prelude.Permission.Thms
 
 This module relates the process, ELF, Linux and neutral three-bit permission views.
 ELF flags retain arbitrary upper bits at their source.  The bridge projects only
-`PF_R = 4`, `PF_W = 2` and `PF_X = 1`.
+`PF_R = 4`, `PF_W = 2` and `PF_X = 1`.  These permission meanings make no claim
+about mapping, byte backing or hardware behavior.
 -/
 
 @[expose] public section
@@ -80,9 +81,11 @@ namespace Silmaril.Process.Permission.ELF
 open Silmaril.Process
 open Silmaril.Permission
 
-/-- The permission meaning of arbitrary ELF flags, retaining only PF_R/W/X. -/
+/-- The permission meaning of arbitrary ELF flags, observed through LPS's string view. -/
 def flagsToPermissions (flags : Nat) : Permissions :=
-  ⟨decide (flags / 4 % 2 = 1), decide (flags / 2 % 2 = 1), decide (flags % 2 = 1)⟩
+  ⟨(Silmaril.Process.LPS.ELFImage.permissions flags).contains 'r',
+   (Silmaril.Process.LPS.ELFImage.permissions flags).contains 'w',
+   (Silmaril.Process.LPS.ELFImage.permissions flags).contains 'x'⟩
 
 /-- The neutral RWX meaning of arbitrary ELF flags, retaining only PF_R/W/X. -/
 def flagsToRWX (flags : Nat) : RWX := (flagsToPermissions flags).toRWX
@@ -96,6 +99,13 @@ theorem flagsToPermissions_agrees (flags : Nat) :
       ⟨(Silmaril.Process.LPS.ELFImage.permissions flags).contains 'r',
        (Silmaril.Process.LPS.ELFImage.permissions flags).contains 'w',
        (Silmaril.Process.LPS.ELFImage.permissions flags).contains 'x'⟩ := by
+  rfl
+
+/-- LPS's arbitrary-Nat string projection equals the ELF PF_R/W/X arithmetic tests. -/
+theorem flagsToPermissions_arithmetic (flags : Nat) :
+    flagsToPermissions flags =
+      ⟨decide (flags / 4 % 2 = 1), decide (flags / 2 % 2 = 1),
+       decide (flags % 2 = 1)⟩ := by
   unfold flagsToPermissions Silmaril.Process.LPS.ELFImage.permissions
   split <;> split <;> split <;>
     simp_all
@@ -251,10 +261,13 @@ theorem linux_base_fixtures :
     Linux.baseToRWX (⟨7, by decide⟩ : Silmaril.Machine.Abi.Linux.Prot.Base) = ⟨⟨7, by decide⟩⟩ := by decide
 
 theorem encoding_fixtures :
-    ELF.flagsToRWX 4 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_READ ∧
-    ELF.flagsToRWX 1 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_EXEC ∧
-    ELF.flagsToRWX 2 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_WRITE ∧
-    ELF.flagsToRWX 0 = Linux.baseToRWX Silmaril.Machine.Abi.Linux.Prot.PROT_NONE := by decide
+    ELF.flagsToPermissions 4 = ⟨true, false, false⟩ ∧
+    ELF.flagsToPermissions 1 = ⟨false, false, true⟩ ∧
+    ELF.flagsToPermissions 2 = ⟨false, true, false⟩ ∧
+    ELF.flagsToPermissions 0 = ⟨false, false, false⟩ := by
+  rw [ELF.flagsToPermissions_arithmetic 4, ELF.flagsToPermissions_arithmetic 1,
+    ELF.flagsToPermissions_arithmetic 2, ELF.flagsToPermissions_arithmetic 0]
+  decide
 
 
 end Silmaril.Process.Permission
