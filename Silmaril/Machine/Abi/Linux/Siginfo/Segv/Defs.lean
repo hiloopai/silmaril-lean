@@ -113,9 +113,6 @@ def segvInt : SegvName → Int
   | .mtesErr => 9
   | .cpErr => 10
 
-/-- The pinned Linux signal number for the surrounding context. -/
-def SIGSEGV : Nat := 11
-
 /-- A named generic code as a signed C integer. -/
 def genericCInt (name : GenericName) : CInt :=
   ⟨BitVec.ofInt 32 (genericInt name)⟩
