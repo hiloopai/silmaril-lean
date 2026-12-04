@@ -100,6 +100,15 @@ def toRelFunctor : LeftTotalRelCat ⥤ RelCat where
   map_id := by intro; rfl
   map_comp := by intro _ _ _ f g; rfl
 
+instance toRelFunctor_faithful : toRelFunctor.Faithful where
+  map_injective {X Y} f g h := by
+    apply LeftTotalRel.ext
+    apply Rel.ext
+    intro a b
+    have hp := congrArg (fun k : RelCat.Hom X Y => (a, b) ∈ k.rel) h
+    change ((a, b) ∈ Rel.toSetRel f.rel) = ((a, b) ∈ Rel.toSetRel g.rel) at hp
+    exact eq_iff_iff.mp hp
+
 end LeftTotalRelCat
 
 inductive UndefRel (α : Type u) (β : Type v) where
@@ -135,6 +144,19 @@ def embedFunctor : RelCat ⥤ UndefRelCat where
   map_id := by intro; rfl
   map_comp := by intro _ _ _ f g; rfl
 
+instance embedFunctor_faithful : embedFunctor.Faithful where
+  map_injective {X Y} f g h := by
+    cases f with
+    | ofRel f =>
+      cases g with
+      | ofRel g =>
+        apply RelCat.Hom.ext
+        apply Set.ext
+        intro p
+        have hp := congrArg (fun k : UndefRel X Y =>
+          match k with | .rel r => p ∈ Rel.toSetRel r | .undef => False) h
+        exact eq_iff_iff.mp hp
+
 end UndefRelCat
 inductive TotalUndefRel (α : Type u) (β : Type v) where
 | rel (rel : LeftTotalRel α β)
@@ -167,6 +189,24 @@ def toUndefFunctor : TotalUndefRelCat ⥤ UndefRelCat where
   map_id := by intro; rfl
   map_comp := by intro _ _ _ f g; exact TotalUndefRel.toUndef_comp f g
 
+instance toUndefFunctor_faithful : toUndefFunctor.Faithful where
+  map_injective {X Y} f g h := by
+    cases f with
+    | undef => cases g with
+      | undef => rfl
+      | rel g => cases h
+    | rel f =>
+      cases g with
+      | undef => cases h
+      | rel g =>
+        apply congrArg TotalUndefRel.rel
+        apply LeftTotalRel.ext
+        apply Rel.ext
+        intro a b
+        have hp := congrArg (fun k : UndefRel X Y =>
+          match k with | .rel r => r a b | .undef => False) h
+        exact eq_iff_iff.mp hp
+
 end TotalUndefRelCat
 
 namespace LeftTotalRelCat
@@ -176,6 +216,11 @@ def toTotalUndefFunctor : LeftTotalRelCat ⥤ TotalUndefRelCat where
   map f := TotalUndefRel.embed f
   map_id := by intro; rfl
   map_comp := by intro _ _ _ f g; rfl
+
+instance toTotalUndefFunctor_faithful : toTotalUndefFunctor.Faithful where
+  map_injective {X Y} f g h := by
+    cases h
+    rfl
 
 def toUndefFunctor : LeftTotalRelCat ⥤ UndefRelCat where
   obj X := X
