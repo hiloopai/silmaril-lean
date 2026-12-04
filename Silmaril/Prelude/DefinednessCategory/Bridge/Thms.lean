@@ -13,6 +13,29 @@ open Silmaril CategoryTheory
 
 universe u v
 
+/-- The defined-stratum restriction computes on representatives. -/
+theorem restrictDefined_apply {α β : Type u} {P : α → Prop} {Q : β → Prop}
+    (f : α → β) (hf : PreservesDefinedBy P Q f) (a : {x : α // P x}) :
+    (restrictDefined f hf a).1 = f a.1 := rfl
+
+/-- The undefined-stratum restriction computes on representatives. -/
+theorem restrictUndefined_apply {α β : Type u} {P : α → Prop} {Q : β → Prop}
+    (f : α → β) (hf : PreservesUndefinedBy P Q f) (a : {x : α // ¬ P x}) :
+    (restrictUndefined f hf a).1 = f a.1 := rfl
+
+/-- Copy-map preservation follows the canonical inclusion laws. -/
+theorem definedIn_map_preservesDefined_iff {α : Type u} {s t : Set α} :
+    PreservesDefined (DefinedIn.map s t) ↔ s ⊆ t := DefinedIn.preservesDefined_map_iff
+
+theorem definedIn_map_preservesUndefined_iff {α : Type u} {s t : Set α} :
+    PreservesUndefined (DefinedIn.map s t) ↔ t ⊆ s := DefinedIn.preservesUndefined_map_iff
+
+theorem undefinedIn_map_preservesDefined_iff {α : Type u} {s t : Set α} :
+    PreservesDefined (UndefinedIn.map s t) ↔ t ⊆ s := UndefinedIn.preservesDefined_map_iff
+
+theorem undefinedIn_map_preservesUndefined_iff {α : Type u} {s t : Set α} :
+    PreservesUndefined (UndefinedIn.map s t) ↔ s ⊆ t := UndefinedIn.preservesUndefined_map_iff
+
 /-- Collapse descent is exactly constancy modulo the target collapse relation on undefined inputs. -/
 theorem collapseDescent_iff {α β : Type u} [HasDefinedness α] [HasDefinedness β] {f : α → β} :
     collapseDescent f ↔
