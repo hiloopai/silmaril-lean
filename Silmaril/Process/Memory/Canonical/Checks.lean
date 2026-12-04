@@ -82,7 +82,11 @@ end Silmaril.Process.Memory
 namespace Silmaril.Process.Memory
 
 example : rwxSample.readWith .read 0 0 = some [] := by
-  simp [Memory.readWith, Memory.checkSpan, addressLimit]
+  rw [Memory.readWith]
+  have h : rwxSample.checkSpan .read 0 0 = true := by
+    simp [Memory.checkSpan, addressLimit]
+  simp only [h, ↓reduceIte]
+  exact readBacking_zero rwxSample 0
 
 example : rwxSample.readWith .read addressLimit 0 = none := by
   simp [Memory.readWith, Memory.checkSpan, addressLimit]
