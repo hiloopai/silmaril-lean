@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Prelude.NTokens.Equiv.Defs
 import Silmaril.Proofs.Prelude.NTokens.Equiv
+import Silmaril.Prelude.NTokens.Thms
 
 /-! # NTokens: denotational equivalence and normal-form theorems
 

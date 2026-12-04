@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Prelude.NBytes.Equiv.Defs
 import Silmaril.Proofs.Prelude.NBytes.Equiv
+import Silmaril.Prelude.NBytes.Thms
 
 /-! # NBytes: denotational equivalence and normal-form theorems
 

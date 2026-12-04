@@ -25,10 +25,8 @@ theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) 
     -- leafBytes (0, _) = [] so membership is vacuously false
     simp [NBytes.leafBytes] at hb
   | succ n ih =>
-    -- leafBytes (Nat.succ n, val) = val % 256 :: leafBytes (n, val/256) by definition
-    simp only [show NBytes.leafBytes (Nat.succ n, val) =
-                 val % 256 :: NBytes.leafBytes (n, val / 256) from rfl,
-               List.mem_cons] at hb
+    -- leafBytes (n+1, val) = val % 256 :: leafBytes (n, val/256) by definition
+    simp [NBytes.leafBytes, List.mem_cons] at hb
     rcases hb with rfl | hb'
     · exact Nat.mod_lt _ (by omega)
     · exact ih (val / 256) hb'
