@@ -44,14 +44,25 @@ elab "#kb " tag:str reps:num claim:term : command => do
 '''
 
 
+CASE_NAMES = ("all_zero", "leading_zero", "trailing_zero", "high_bit")
+
+
 def value(length: int, case: int) -> int:
     raw = hashlib.sha256(f"packed-segments/{length}/{case}".encode()).digest()
     data = (raw * ((length + 31) // 32))[:length]
     if case == 0:
-        return int.from_bytes(data, "little")
+        return 0
     if case == 1:
-        return int.from_bytes(bytes([0] * (length // 3) + list(data[length // 3:])), "little")
-    return int.from_bytes(bytes([0] * max(0, length - 2) + [0x80, 0xFF][:length]), "little")
+        prefix = min(length, max(1, length // 3))
+        return int.from_bytes(bytes([0] * prefix) + data[prefix:], "little")
+    if case == 2:
+        suffix = min(length, max(1, length // 3))
+        return int.from_bytes(data[: length - suffix] + bytes([0] * suffix), "little")
+    if length == 0:
+        return 0
+    mutable = bytearray(data)
+    mutable[length // 2] |= 0x80
+    return int.from_bytes(mutable, "little")
 
 
 def list_literal(xs: list[int]) -> str:
@@ -84,9 +95,9 @@ def cases(length: int, case: int) -> tuple[list[str], list[tuple[str, str]]]:
 
 
 def run_kernel(lengths: list[int], runs: int, reps: int, raw_path: Path | None) -> None:
-    rows: list[tuple[int, int, str, float]] = []
+    rows: list[tuple[int, int, int, str, float]] = []
     for length in lengths:
-        for case in range(3):
+        for case in range(len(CASE_NAMES)):
             defs, claims = cases(length, case)
             source = KERNEL_HEADER + "\n".join(defs) + "\n" + "\n".join(
                 f'#kb "{tag}" {reps} {claim}' for tag, claim in claims
@@ -107,15 +118,15 @@ def run_kernel(lengths: list[int], runs: int, reps: int, raw_path: Path | None) 
                     for line in proc.stdout.splitlines():
                         parts = line.split("\t")
                         if len(parts) == 4 and parts[0] == "KB":
-                            rows.append((length, run, parts[1], int(parts[3]) / 1000))
+                            rows.append((length, run, case, parts[1], int(parts[3]) / 1000))
     if raw_path:
         with raw_path.open("w") as out:
-            out.write("length\trun\tcase\tus\n")
+            out.write("length\trun\tcorpus_case\toperation\tus\n")
             for row in rows:
                 out.write("\t".join(map(str, row)) + "\n")
     print("length\tcase\tn\tmedian_us\tmin_us\tmax_us")
     grouped: dict[tuple[int, str], list[float]] = {}
-    for length, _, tag, us in rows:
+    for length, _, _, tag, us in rows:
         grouped.setdefault((length, tag), []).append(us)
     for (length, tag), values in sorted(grouped.items()):
         print(f"{length}\t{tag}\t{len(values)}\t{statistics.median(values):.1f}\t{min(values):.1f}\t{max(values):.1f}")
