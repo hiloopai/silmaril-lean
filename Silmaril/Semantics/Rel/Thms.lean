@@ -54,3 +54,21 @@ theorem undef_not_embed : ¬ ∃ R : Rel α β, embed R = (undef : UndefRel α �
 end UndefRel
 
 end Silmaril
+
+@[expose] public section
+namespace Silmaril
+universe u
+namespace Rel
+
+theorem globallyNonempty_comp_disjoint_middle :
+    GloballyNonempty (fun (_ : PUnit) (b : Bool) => b = true) ∧
+      GloballyNonempty (fun (b : Bool) (_ : PUnit) => b = false) ∧
+      ¬ GloballyNonempty
+        (comp (fun (_ : PUnit) (b : Bool) => b = true)
+          (fun (b : Bool) (_ : PUnit) => b = false)) := by
+  refine ⟨⟨PUnit.unit, true, rfl⟩, ⟨false, PUnit.unit, rfl⟩, ?_⟩
+  rintro ⟨a, c, ⟨b, hb, hb'⟩⟩
+  cases b <;> simp_all
+
+end Rel
+end Silmaril

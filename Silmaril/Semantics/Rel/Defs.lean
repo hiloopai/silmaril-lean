@@ -166,6 +166,7 @@ def toUndefFunctor : TotalUndefRelCat ⥤ UndefRelCat where
   map f := TotalUndefRel.toUndef f
   map_id := by intro; rfl
   map_comp := by intro _ _ _ f g; exact TotalUndefRel.toUndef_comp f g
+
 end TotalUndefRelCat
 
 namespace LeftTotalRelCat
