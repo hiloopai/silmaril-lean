@@ -1,11 +1,17 @@
-use std::{io, sync::Arc};
+use std::{
+    io,
+    num::NonZeroUsize,
+    sync::{Arc, Mutex},
+    thread,
+    time::Duration,
+};
 
-use covalence_cas_trait::{AsyncGet, AsyncPut, Cas, CasFuture, Error, Get, Put, ready};
-use covalence_lib_cid::{Blake3, Cid};
+use covalence_cas_trait::{AsyncGet, AsyncPut, Cas, CasFuture, Error, Get, GetExt, Put, ready};
+use covalence_lib_cid::{Blake3, Cid, Format};
 use covalence_lib_data::Bytes;
-use miette::{Result, bail};
+use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
 
-use super::store::digest_path;
+use super::{schema::Link, store::digest_path, verify};
 
 struct HttpCas {
     base: String,
@@ -34,7 +40,7 @@ impl HttpCas {
         }
         let agent = ureq::Agent::config_builder()
             .max_redirects(0)
-            .timeout_global(Some(std::time::Duration::from_secs(60)))
+            .timeout_global(Some(Duration::from_secs(60)))
             .build()
             .new_agent();
         Ok(Self {
@@ -45,6 +51,23 @@ impl HttpCas {
             xorb: None,
         })
     }
+}
+
+/// Retry idempotent requests after brief transport or server failures.
+fn retry<T>(mut request: impl FnMut() -> Result<T, ureq::Error>) -> Result<T, ureq::Error> {
+    for delay in [100, 200, 400] {
+        match request() {
+            Err(
+                ureq::Error::StatusCode(500..=599)
+                | ureq::Error::Io(_)
+                | ureq::Error::Timeout(_)
+                | ureq::Error::HostNotFound
+                | ureq::Error::ConnectionFailed,
+            ) => thread::sleep(Duration::from_millis(delay)),
+            result => return result,
+        }
+    }
+    request()
 }
 
 fn error(message: impl Into<String>) -> Error {
@@ -69,7 +92,10 @@ impl HttpCas {
         Ok(format!("{}/{}", self.base, suffix))
     }
     fn get_request(&self, url: String) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
-        let request = self.agent.get(url);
+        self.authorize(self.agent.get(url))
+    }
+
+    fn authorize<B>(&self, request: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
         match &self.token {
             Some(token) => request.header("Authorization", format!("Bearer {token}")),
             None => request,
@@ -79,30 +105,28 @@ impl HttpCas {
 
 impl Get for HttpCas {
     fn get_unchecked(&self, key: &Cid) -> std::result::Result<Option<Bytes>, Error> {
-        match self.get_request(self.url(key)?).call() {
-            Ok(mut response) if response.status() == 200 => response
+        let url = self.url(key)?;
+        let result = retry(|| {
+            let mut response = self.get_request(url.clone()).call()?;
+            if response.status() != 200 {
+                return Err(ureq::Error::StatusCode(response.status().as_u16()));
+            }
+            response
                 .body_mut()
                 .with_config()
                 .limit(1024 * 1024 * 1024)
                 .read_to_vec()
-                .map(|v| Some(v.into()))
-                .map_err(|e| error(e.to_string())),
+        });
+        match result {
+            Ok(bytes) => Ok(Some(bytes.into())),
             Err(ureq::Error::StatusCode(404)) => Ok(None),
-            response => Err(error(format!(
-                "unexpected CAS GET result: {:?}",
-                response.map(|r| r.status())
-            ))),
+            Err(err) => Err(error(format!("CAS GET failed: {err}"))),
         }
     }
 
     fn size_unchecked(&self, key: &Cid) -> std::result::Result<Option<u64>, Error> {
-        let request = self.agent.head(self.url(key)?);
-        let response = match &self.token {
-            Some(token) => request
-                .header("Authorization", format!("Bearer {token}"))
-                .call(),
-            None => request.call(),
-        };
+        let url = self.url(key)?;
+        let response = retry(|| self.authorize(self.agent.head(&url)).call());
         match response {
             Ok(response) if response.status() == 200 => response
                 .headers()
@@ -167,17 +191,13 @@ impl Put for HttpCas {
             return Err(error("public edge is read-only"));
         }
         let cid = covalence_lib_cid::Blake3::of(&bytes).into();
-        let request = self
-            .agent
-            .put(self.url(&cid)?)
-            .header("Content-Type", "application/octet-stream");
-        let request = match &self.token {
-            Some(token) => request.header("Authorization", format!("Bearer {token}")),
-            None => request,
-        };
-        let response = request
-            .send(bytes.as_ref())
-            .map_err(|e| error(e.to_string()))?;
+        let url = self.url(&cid)?;
+        let response = retry(|| {
+            self.authorize(self.agent.put(&url))
+                .header("Content-Type", "application/octet-stream")
+                .send(bytes.as_ref())
+        })
+        .map_err(|e| error(e.to_string()))?;
         if !response.status().is_success() {
             return Err(error(format!(
                 "unexpected Hosted CAS PUT status {}",
@@ -222,24 +242,24 @@ pub fn collection_blocks(ref_url: &str) -> Result<Arc<dyn Cas>> {
     if name.is_empty() || name.contains(['/', '?', '#']) {
         bail!("invalid collection ref name in URL");
     }
-    open(&format!("{collection}/blocks"), true)
+    if collection
+        .rsplit_once("/namespaces/")
+        .is_some_and(|(_, slug)| !slug.is_empty() && !slug.contains(['/', '?', '#']))
+    {
+        open(collection, true)
+    } else {
+        open(&format!("{collection}/blocks"), true)
+    }
 }
 
-pub fn write_ref(url: &str, target: super::schema::Link, revision: Option<&str>) -> Result<()> {
-    use miette::IntoDiagnostic;
-    let token = std::env::var("SIL_CAS_TOKEN").ok();
-    if !(url.starts_with("https://") || url.starts_with("http://") && token.is_none()) {
-        bail!("ref update requires an HTTP(S) URL and HTTPS for bearer authentication");
-    }
+pub fn write_ref(url: &str, target: Link, revision: Option<&str>) -> Result<()> {
+    let http = HttpCas::open(url, true)?;
     let cid = target
         .raw_blake3()
         .ok_or_else(|| miette::miette!("expected BLAKE3 ref target"))?;
-    let agent = ureq::Agent::config_builder()
-        .max_redirects(0)
-        .timeout_global(Some(std::time::Duration::from_secs(60)))
-        .build()
-        .new_agent();
-    let request = agent.put(url).header("Content-Type", "application/json");
+    let request = http
+        .authorize(http.agent.put(url))
+        .header("Content-Type", "application/json");
     let request = if let Some(revision) = revision {
         if revision.is_empty()
             || !revision
@@ -251,10 +271,6 @@ pub fn write_ref(url: &str, target: super::schema::Link, revision: Option<&str>)
         request.header("If-Match", format!("\"{revision}\""))
     } else {
         request.header("If-None-Match", "*")
-    };
-    let request = match token {
-        Some(token) => request.header("Authorization", format!("Bearer {token}")),
-        None => request,
     };
     let body = serde_json::json!({"cid": cid.to_string()}).to_string();
     let response = request.send(body.as_bytes()).into_diagnostic()?;
@@ -313,15 +329,113 @@ pub fn download_car(endpoint: &str, snapshot: super::schema::Link) -> Result<Arc
     Ok(store)
 }
 
-pub fn read_ref(url: &str) -> Result<super::schema::Link> {
-    use covalence_lib_cid::{Blake3, Format};
-    use miette::IntoDiagnostic;
+pub fn publish_site(
+    source: Arc<dyn Cas>,
+    target: Link,
+    endpoint: &str,
+    ref_url: &str,
+    revision: Option<&str>,
+    cas_current: bool,
+    concurrency: NonZeroUsize,
+) -> Result<()> {
+    let destination = HttpCas::open(endpoint, true)?;
+    let collection = collection_blocks(ref_url)?;
+    let blocks = verify::site_closure(source.clone(), target)?;
+    let current = if cas_current {
+        read_ref_state(ref_url)?
+    } else {
+        None
+    };
+    let unchanged = current
+        .as_ref()
+        .is_some_and(|(cid, _)| cid.digest() == target.digest());
+    let revision = match &current {
+        Some((_, etag)) if !unchanged => {
+            let etag = etag
+                .as_deref()
+                .ok_or_else(|| miette!("ref response is missing an ETag"))?;
+            let etag = etag.strip_prefix("W/").unwrap_or(etag);
+            Some(
+                etag.strip_prefix('"')
+                    .and_then(|etag| etag.strip_suffix('"'))
+                    .ok_or_else(|| miette!("invalid ref ETag"))?,
+            )
+        }
+        _ => revision,
+    };
 
+    let workers = concurrency.get().min(blocks.len());
+    let pending = Mutex::new(blocks.into_iter().collect::<Vec<_>>());
+    // Each worker checks and transfers one block at a time. Read it back from
+    // the ref's collection, including blocks that already existed there.
+    thread::scope(|scope| -> Result<()> {
+        let workers: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| -> Result<()> {
+                    for cid in std::iter::from_fn(|| pending.lock().unwrap().pop()) {
+                        publish_block(source.as_ref(), &destination, collection.as_ref(), cid)
+                            .wrap_err_with(|| format!("publish site block {cid}"))
+                            .inspect_err(|_| pending.lock().unwrap().clear())?;
+                    }
+                    Ok(())
+                })
+            })
+            .collect();
+        for worker in workers {
+            worker.join().expect("site upload worker panicked")?;
+        }
+        Ok(())
+    })?;
+    if !unchanged {
+        write_ref(ref_url, target, revision)?;
+    }
+    Ok(())
+}
+
+fn publish_block(
+    source: &dyn Cas,
+    destination: &HttpCas,
+    collection: &dyn Cas,
+    cid: Blake3,
+) -> Result<()> {
+    let cid = cid.into();
+    if destination
+        .size_unchecked(&cid)
+        .into_diagnostic()?
+        .is_none()
+    {
+        let block = source
+            .get_fact(&cid)
+            .into_diagnostic()?
+            .ok_or_else(|| miette!("missing local block"))?;
+        destination.put(block.bytes().clone()).into_diagnostic()?;
+    }
+    if collection.get_fact(&cid).into_diagnostic()?.is_none() {
+        bail!("block is not readable from the ref's collection");
+    }
+    Ok(())
+}
+
+pub fn read_ref(url: &str) -> Result<Link> {
+    let (cid, _) = read_ref_state(url)?.ok_or_else(|| miette!("ref not found (404)"))?;
+    Link::new(Format::DRISL_BLAKE3, cid.digest()).into_diagnostic()
+}
+
+fn read_ref_state(url: &str) -> Result<Option<(Blake3, Option<String>)>> {
     let http = HttpCas::open(url, true)?;
-    let mut response = http.get_request(url.to_owned()).call().into_diagnostic()?;
+    let mut response = match retry(|| http.get_request(url.to_owned()).call()) {
+        Err(ureq::Error::StatusCode(404)) => return Ok(None),
+        result => result.into_diagnostic()?,
+    };
     if response.status() != 200 {
         bail!("unexpected ref read status {}", response.status());
     }
+    let etag = response
+        .headers()
+        .get("etag")
+        .map(|value| value.to_str().map(str::to_owned))
+        .transpose()
+        .into_diagnostic()?;
     #[derive(serde::Deserialize)]
     struct Ref {
         cid: String,
@@ -333,8 +447,14 @@ pub fn read_ref(url: &str) -> Result<super::schema::Link> {
         .read_to_vec()
         .into_diagnostic()?;
     let reference: Ref = serde_json::from_slice(&body).into_diagnostic()?;
-    let cid: Blake3 = reference.cid.parse().into_diagnostic()?;
-    super::schema::Link::new(Format::DRISL_BLAKE3, cid.digest()).into_diagnostic()
+    let cid: Cid = reference.cid.parse().into_diagnostic()?;
+    if !matches!(cid.format(), Format::BLAKE3 | Format::DRISL_BLAKE3) {
+        bail!("expected raw or DRISL BLAKE3 ref target");
+    }
+    let cid = cid
+        .raw_blake3()
+        .ok_or_else(|| miette!("expected BLAKE3 ref target"))?;
+    Ok(Some((cid, etag)))
 }
 
 pub fn xorb_reader(

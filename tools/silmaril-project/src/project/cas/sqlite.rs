@@ -96,7 +96,9 @@ pub fn project(
     let bounded = inputs.explorer_dir.is_some() || inputs.sqlite.is_some();
     let explorer = inputs
         .explorer_dir
-        .map(|path| super::explorer::pack(cas.clone(), &root.join(path), &database, threshold))
+        .map(|path| {
+            super::explorer::pack(cas.clone(), &root.join(path), Some(&database), threshold)
+        })
         .transpose()?;
     let manifest = Manifest::read(
         Multicodec::BLAKE3,
@@ -125,7 +127,14 @@ pub fn project(
         // The gateway contract: small files in the tree, large files and the
         // database as typed blob references at exact absolute paths.
         blobs.insert(super::site::SQLITE_PATH.into(), sqlite);
-        let site = super::site::record(tree, blobs, inputs.site_csp)?;
+        let site = super::site::record(
+            tree,
+            blobs,
+            super::site::Options {
+                csp: inputs.site_csp.map(str::to_owned),
+                ..Default::default()
+            },
+        )?;
         projection.insert("explorer_tree".into(), Value::Link(tree));
         projection.insert(
             "site".into(),

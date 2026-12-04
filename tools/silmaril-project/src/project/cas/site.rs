@@ -3,18 +3,19 @@
 //! small files. `blobs` mounts each large file as a typed `StorageRef` at an
 //! exact absolute path. Nothing in the record is specific to Silmaril.
 
-use std::{collections::BTreeMap, io, sync::Arc};
+use std::{collections::BTreeMap, io, path::Path, sync::Arc};
 
 use covalence_cas_fs::{EntryKind, Trees};
 use covalence_cas_trait::Cas;
+use covalence_lib_cid::Cid;
 use covalence_lib_dasl::Value;
 use miette::{IntoDiagnostic, Result, bail, miette};
 
 use super::{
     explorer,
     schema::{self, Link, string},
+    store,
     verify::{field, fields, storage_copy, storage_shape},
-    xorb::MAX_BLOCK_BYTES,
 };
 
 pub const SITE: &str = "vc.hiloop.site.v1";
@@ -40,8 +41,25 @@ fn check_csp(csp: &str) -> Result<()> {
     Ok(())
 }
 
+#[derive(Default)]
+pub struct Options {
+    pub fallback: Option<String>,
+    pub not_found: Option<String>,
+    pub immutable: Vec<String>,
+    pub isolation: Option<String>,
+    pub csp: Option<String>,
+    pub source_cid: Option<Cid>,
+}
+
+pub fn pack(cas: Arc<dyn Cas>, dir: &Path, threshold: usize, options: Options) -> Result<Link> {
+    let (tree, blobs) = explorer::pack(cas.clone(), dir, None, threshold)?;
+    let site = record(tree, blobs, options)?;
+    verify(cas.clone(), &site, None)?;
+    store::put_record(cas.as_ref(), &site)
+}
+
 /// Build the record. Absent optional fields are omitted.
-pub fn record(tree: Link, blobs: BTreeMap<String, Value>, csp: Option<&str>) -> Result<Value> {
+pub fn record(tree: Link, blobs: explorer::Blobs, options: Options) -> Result<Value> {
     let mut site = BTreeMap::from([
         ("$type".to_string(), string(SITE)),
         ("tree".to_string(), Value::Link(tree)),
@@ -49,9 +67,25 @@ pub fn record(tree: Link, blobs: BTreeMap<String, Value>, csp: Option<&str>) -> 
     if !blobs.is_empty() {
         site.insert("blobs".into(), Value::Map(blobs));
     }
-    if let Some(csp) = csp {
+    if let Some(csp) = &options.csp {
         check_csp(csp)?;
-        site.insert("csp".into(), string(csp));
+    }
+    if !options.immutable.is_empty() {
+        site.insert(
+            "immutable".into(),
+            Value::List(options.immutable.into_iter().map(string).collect()),
+        );
+    }
+    for (key, value) in [
+        ("fallback", options.fallback),
+        ("not_found", options.not_found),
+        ("isolation", options.isolation),
+        ("csp", options.csp),
+        ("source_cid", options.source_cid.map(|cid| cid.to_string())),
+    ] {
+        if let Some(value) = value {
+            site.insert(key.into(), string(value));
+        }
     }
     Ok(Value::Map(site))
 }
@@ -81,9 +115,10 @@ fn text<'a>(site: &'a Value, name: &str) -> Result<Option<&'a str>> {
 }
 
 /// Check a site record and everything it serves: the tree, each blob's
-/// bytes, and that every path has exactly one source. `verified` names a
-/// `StorageRef` whose bytes the caller has already checked.
-pub fn verify(cas: Arc<dyn Cas>, site: &Value, verified: Option<&Value>) -> Result<()> {
+/// bytes, and that every path has exactly one source. Snapshot verification
+/// supplies its already checked SQLite `StorageRef` and uses the projection's
+/// reserved database path and portable block limit.
+pub fn verify(cas: Arc<dyn Cas>, site: &Value, projection_sqlite: Option<&Value>) -> Result<()> {
     let record = fields(site)?;
     if record.get("$type") != Some(&string(SITE)) {
         bail!("expected {SITE}");
@@ -92,7 +127,9 @@ pub fn verify(cas: Arc<dyn Cas>, site: &Value, verified: Option<&Value>) -> Resu
         bail!("unsupported site field {key:?}");
     }
     let tree = schema::link(field(site, "tree")?)?;
-    explorer::verify(cas.clone(), tree)?;
+    let projection = projection_sqlite.is_some();
+    let raw_limit = explorer::raw_limit(projection) as i64;
+    explorer::verify(cas.clone(), tree, projection)?;
     let empty = BTreeMap::new();
     let blobs = match record.get("blobs") {
         None => &empty,
@@ -102,7 +139,7 @@ pub fn verify(cas: Arc<dyn Cas>, site: &Value, verified: Option<&Value>) -> Resu
     let trees = Trees::new(cas.clone());
     for (path, storage) in blobs {
         let parts = components(path)?;
-        if path != SQLITE_PATH && path.eq_ignore_ascii_case(SQLITE_PATH) {
+        if projection && path != SQLITE_PATH && path.eq_ignore_ascii_case(SQLITE_PATH) {
             bail!("site blob {path} is a case variant of the reserved {SQLITE_PATH}");
         }
         for (end, _) in path.match_indices('/').skip(1) {
@@ -128,11 +165,11 @@ pub fn verify(cas: Arc<dyn Cas>, site: &Value, verified: Option<&Value>) -> Resu
             }
         }
         if !storage_shape(storage)?
-            && !matches!(field(storage, "size")?, Value::Integer(size) if *size <= MAX_BLOCK_BYTES as i64)
+            && !matches!(field(storage, "size")?, Value::Integer(size) if *size <= raw_limit)
         {
-            bail!("site blob {path} exceeds the 32 MiB raw block limit");
+            bail!("site blob {path} exceeds the {raw_limit}-byte raw block limit");
         }
-        if Some(storage) != verified {
+        if Some(storage) != projection_sqlite {
             storage_copy(cas.as_ref(), storage, &mut io::sink())?;
         }
     }
@@ -203,7 +240,15 @@ mod tests {
                 .iter()
                 .map(|p| (p.to_string(), blob.clone()))
                 .collect();
-            record(tree, blobs, Some("default-src 'self'")).unwrap()
+            record(
+                tree,
+                blobs,
+                Options {
+                    csp: Some("default-src 'self'".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
         };
         let good = site(&["/assets/data.bin", "/media/clip.bin", SQLITE_PATH]);
         verify(cas.clone(), &good, None).unwrap();
@@ -212,7 +257,7 @@ mod tests {
             ["$type", "blobs", "csp", "tree"]
         );
         // A record without large files omits the optional map.
-        let bare = record(tree, BTreeMap::new(), None).unwrap();
+        let bare = record(tree, BTreeMap::new(), Options::default()).unwrap();
         verify(cas.clone(), &bare, None).unwrap();
         assert_eq!(
             fields(&bare).unwrap().keys().collect::<Vec<_>>(),
@@ -227,10 +272,17 @@ mod tests {
             ("/a//b", "unsafe Explorer filename"),
             ("/a/../b", "unsafe Explorer filename"),
             ("/", "unsafe Explorer filename"),
-            ("/Project.SQLite", "case variant of the reserved"),
         ] {
             rejects(&cas, &site(&[path]), reason);
         }
+        let variant = site(&["/Project.SQLite"]);
+        verify(cas.clone(), &variant, None).unwrap();
+        assert!(
+            verify(cas.clone(), &variant, Some(&blob))
+                .unwrap_err()
+                .to_string()
+                .contains("case variant of the reserved")
+        );
         rejects(&cas, &site(&["/a", "/a/b"]), "nested under blob /a");
 
         let edit = |name: &str, value: Value| {
@@ -263,7 +315,7 @@ mod tests {
             };
             storage.insert(name.into(), value);
             let blobs = BTreeMap::from([(SQLITE_PATH.to_string(), Value::Map(storage))]);
-            record(tree, blobs, None).unwrap()
+            record(tree, blobs, Options::default()).unwrap()
         };
         rejects(&cas, &tamper("size", Value::Integer(9)), "size mismatch");
         rejects(

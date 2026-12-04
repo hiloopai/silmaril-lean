@@ -15,14 +15,24 @@ use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
 use super::{pack, schema::Link, store, xorb};
 
 pub const SQLITE_NAME: &str = "project.sqlite";
-const MAX_STATIC_BYTES: u64 = xorb::MAX_BLOCK_BYTES as u64;
 pub const MAX_DEPTH: usize = 128;
+
+pub(super) fn raw_limit(projection: bool) -> u64 {
+    if projection {
+        xorb::MAX_BLOCK_BYTES as u64
+    } else {
+        64 * 1024 * 1024
+    }
+}
 
 pub fn name(bytes: &[u8]) -> Result<&str> {
     let name = std::str::from_utf8(bytes)
         .into_diagnostic()
         .wrap_err("non-UTF-8 Explorer filename")?;
-    if matches!(name, "" | "." | "..") || name.contains(['/', '\\', ':', '\0']) {
+    if matches!(name, "" | "." | "..")
+        || name.contains(['/', '\\', ':'])
+        || name.chars().any(char::is_control)
+    {
         bail!("unsafe Explorer filename {name:?}");
     }
     Ok(name)
@@ -33,18 +43,19 @@ pub type Blobs = BTreeMap<String, Value>;
 
 struct Packer<'a> {
     cas: Arc<dyn Cas>,
-    sqlite: &'a Path,
+    sqlite: Option<&'a Path>,
     threshold: u64,
     blobs: Blobs,
 }
 
 /// Pack a static bundle. Files up to the threshold become raw leaves of the
 /// returned tree. Larger files become Xorb `StorageRef` values in the returned
-/// map and are omitted from the tree, as is the reserved root database.
+/// map and are omitted from the tree. A project projection supplies its own
+/// database and reserves that root path.
 pub fn pack(
     cas: Arc<dyn Cas>,
     root: &Path,
-    sqlite: &Path,
+    sqlite: Option<&Path>,
     threshold: usize,
 ) -> Result<(Link, Blobs)> {
     let root: std::path::PathBuf = root.components().collect();
@@ -63,7 +74,7 @@ pub fn pack(
     let mut packer = Packer {
         cas,
         sqlite,
-        threshold: (threshold as u64).min(MAX_STATIC_BYTES),
+        threshold: (threshold as u64).min(raw_limit(sqlite.is_some())),
         blobs: Blobs::new(),
     };
     let tree = packer.directory(&root, "", 0)?;
@@ -89,11 +100,14 @@ impl Packer<'_> {
             if kind.is_symlink() {
                 bail!("Explorer symlink: {}", path.display());
             }
-            if depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
+            if let Some(sqlite) = self.sqlite
+                && depth == 0
+                && filename.eq_ignore_ascii_case(SQLITE_NAME)
+            {
                 if filename != SQLITE_NAME || !kind.is_file() {
                     bail!("reserved Explorer path must be a regular file named {SQLITE_NAME}");
                 }
-                check_sqlite(&path, self.sqlite)?;
+                check_sqlite(&path, sqlite)?;
             } else if kind.is_dir() {
                 children.push(Entry {
                     name: filename.as_bytes().to_vec().into(),
@@ -161,15 +175,9 @@ fn check_sqlite(path: &Path, sqlite: &Path) -> Result<()> {
     Ok(())
 }
 
-fn check_size(size: u64, file: &impl std::fmt::Display) -> Result<()> {
-    if size > MAX_STATIC_BYTES {
-        bail!("Explorer static asset {file} exceeds the 32 MiB raw block limit");
-    }
-    Ok(())
-}
-
-pub fn verify(cas: Arc<dyn Cas>, root: Link) -> Result<()> {
+pub fn verify(cas: Arc<dyn Cas>, root: Link, projection: bool) -> Result<()> {
     let trees = Trees::new(cas.clone());
+    let limit = raw_limit(projection);
     let mut pending = vec![(root, 0)];
     let mut depths = BTreeMap::new();
     let mut leaves = BTreeSet::new();
@@ -190,7 +198,7 @@ pub fn verify(cas: Arc<dyn Cas>, root: Link) -> Result<()> {
         }
         for entry in dir.children() {
             let filename = name(&entry.name)?;
-            if depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
+            if projection && depth == 0 && filename.eq_ignore_ascii_case(SQLITE_NAME) {
                 bail!("Explorer tree contains reserved root path {filename}");
             }
             match entry.kind {
@@ -199,8 +207,12 @@ pub fn verify(cas: Arc<dyn Cas>, root: Link) -> Result<()> {
                     if entry.cid.format() != Format::BLAKE3 {
                         bail!("Explorer leaf {filename} requires a raw BLAKE3 CID");
                     }
-                    if leaves.insert(entry.cid) {
-                        check_size(store::get(cas.as_ref(), entry.cid)?.len() as u64, &filename)?;
+                    if leaves.insert(entry.cid)
+                        && store::get(cas.as_ref(), entry.cid)?.len() as u64 > limit
+                    {
+                        bail!(
+                            "Explorer static asset {filename} exceeds the {limit}-byte raw block limit"
+                        );
                     }
                 }
             }
@@ -230,7 +242,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            verify(cas.clone(), root)
+            verify(cas.clone(), root, false)
                 .unwrap_err()
                 .to_string()
                 .contains("requires byte leaves")
@@ -239,7 +251,7 @@ mod tests {
         let blob = store::put_raw(cas.as_ref(), vec![]).unwrap();
         let root = pack::directory(cas.clone(), vec![pack::leaf(SQLITE_NAME, blob)]).unwrap();
         assert!(
-            verify(cas, root)
+            verify(cas, root, true)
                 .unwrap_err()
                 .to_string()
                 .contains("reserved root path")

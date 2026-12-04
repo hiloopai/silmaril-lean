@@ -79,11 +79,17 @@ jobs:
           chmod +x _site/.silmaril-project-bin
           _site/.silmaril-project-bin explore --db _site/project.sqlite --out _site/index.html \
             --source-url https://github.com/hiloopai/silmaril-lean --source-rev "$GITHUB_SHA"
+          cp _site/.silmaril-project-bin "$RUNNER_TEMP/silmaril-project"
           rm -f _site/.silmaril-project-bin
           test -f _site/_docs/projects/README.md
           test -f _site/_docs/projects/ssa.md
           test -f _site/explore-mermaid.js
           ls -l _site _site/_docs/projects | head -n 40
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: silmaril-project-bin
+          path: ${{ runner.temp }}/silmaril-project
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
@@ -147,6 +153,72 @@ jobs:
           name: explorer-screenshots-${{ matrix.group }}
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+
+  publish-cas-staging:
+    needs: [build, browser-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hiloopai/silmaril-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: silmaril-project-bin
+          path: ${{ runner.temp }}/bin
+      - name: Pack and publish the Explorer to Hosted CAS
+        env:
+          CAS_NAMESPACE: https://otel.staging.hiloop.ai/agent-traces/v1/cas/namespaces/c-staging-be884e58a92943f7b5ef4f6da726507d
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C "$RUNNER_TEMP/site"
+          project="$RUNNER_TEMP/bin/silmaril-project"
+          chmod +x "$project"
+          store="dir:$RUNNER_TEMP/cas-store"
+          SITE_CID=$("$project" cas pack-site --dir "$RUNNER_TEMP/site" --store "$store" --xorb-threshold 4194304)
+
+          token=$(curl -fsS --get --data-urlencode 'audience=https://cas.staging.hiloop.ai' \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            | jq -er '.value | select(type == "string" and length > 0)')
+          echo "::add-mask::$token"
+          export SIL_CAS_TOKEN="$token"
+          "$project" cas publish-site "$SITE_CID" --store "$store" \
+            --endpoint "$CAS_NAMESPACE" --ref-url "$CAS_NAMESPACE/refs/site" --cas-current
+        shell: bash
+      - name: Smoke-test the Hosted CAS site
+        env:
+          SITE_URL: https://silmaril.staging.hiloop.ai
+        run: |
+          smoke_test() {
+            local path status
+            for path in / /explore-sw.js /_docs/projects/README.md; do
+              status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$SITE_URL$path") || return 1
+              if [ "$status" != 200 ]; then
+                echo "$path returned HTTP $status"
+                return 1
+              fi
+            done
+            status=$(curl -sS --max-time 15 -D "$RUNNER_TEMP/cas-headers" -o "$RUNNER_TEMP/cas-range" \
+              -w '%{http_code}' -r 0-99 -H 'Accept-Encoding: identity' "$SITE_URL/project.sqlite") || return 1
+            if [ "$status" != 206 ] || ! grep -Eqi '^content-range: bytes 0-99/[0-9]+[[:space:]]*$' "$RUNNER_TEMP/cas-headers"; then
+              echo "/project.sqlite did not return the requested range (HTTP $status)"
+              return 1
+            fi
+            head -c 16 "$RUNNER_TEMP/cas-range" | cmp - <(printf 'SQLite format 3\0')
+          }
+          # Give the gateway's cached ref time to refresh, then retry briefly.
+          sleep 6
+          for attempt in 1 2 3 4 5; do
+            if smoke_test; then exit 0; fi
+            if [ "$attempt" != 5 ]; then sleep 3; fi
+          done
+          exit 1
+        shell: bash
 
   deploy:
     needs: [build, browser-tests]

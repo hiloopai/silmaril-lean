@@ -5,9 +5,10 @@ use std::{
 };
 
 use covalence_cas_prolly::Map;
-use covalence_cas_trait::Cas;
-use covalence_lib_cid::Format;
+use covalence_cas_trait::{Cas, Put};
+use covalence_lib_cid::{Blake3, Format};
 use covalence_lib_dasl::Value;
+use covalence_lib_data::Bytes;
 use miette::{IntoDiagnostic, Result, bail, miette};
 use sha2::{Digest, Sha256};
 
@@ -78,7 +79,12 @@ fn xorb_refs(value: &Value, found: &mut BTreeSet<Link>) -> Result<()> {
 
 pub fn closure(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> Result<Closure> {
     snapshot(cas.as_ref(), root)?;
-    walk(cas, root, destination)
+    walk(cas, root, |_, block| {
+        if let Some(destination) = destination {
+            Put::put(destination, block).into_diagnostic()?;
+        }
+        Ok(())
+    })
 }
 
 /// The `vc.hiloop.site.v1` record a snapshot's projection links, if any.
@@ -95,16 +101,24 @@ pub fn site(cas: &dyn Cas, snapshot: Link) -> Result<Option<Link>> {
 }
 
 /// Check a site record as a root. Its closure is exactly the bytes it serves.
-pub fn site_closure(
-    cas: Arc<dyn Cas>,
-    root: Link,
-    destination: Option<&dyn Cas>,
-) -> Result<Closure> {
+pub fn site_closure(cas: Arc<dyn Cas>, root: Link) -> Result<BTreeSet<Blake3>> {
     super::site::verify(cas.clone(), &store::record(cas.as_ref(), root)?, None)?;
-    walk(cas, root, destination)
+    let mut blocks = BTreeSet::new();
+    walk(cas, root, |cid, _| {
+        blocks.insert(
+            cid.raw_blake3()
+                .ok_or_else(|| miette!("expected BLAKE3 CID"))?,
+        );
+        Ok(())
+    })?;
+    Ok(blocks)
 }
 
-fn walk(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> Result<Closure> {
+fn walk(
+    cas: Arc<dyn Cas>,
+    root: Link,
+    mut visit: impl FnMut(Link, Bytes) -> Result<()>,
+) -> Result<Closure> {
     let mut pending = vec![root];
     let mut seen = BTreeSet::new();
     let mut report = Closure::default();
@@ -136,9 +150,7 @@ fn walk(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> Result<
             Format::BLAKE3 => {}
             _ => bail!("unsupported block format {cid}"),
         }
-        if let Some(destination) = destination {
-            covalence_cas_trait::Put::put(destination, block).into_diagnostic()?;
-        }
+        visit(cid, block)?;
     }
     report.blocks = seen.len();
     Ok(report)

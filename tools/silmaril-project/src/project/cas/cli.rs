@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::{num::NonZeroUsize, path::PathBuf};
 
 use clap::Subcommand;
+use covalence_lib_cid::Cid;
 use miette::{IntoDiagnostic, Result};
 
-use super::{pack, schema::Link, store, verify};
+use super::{http, pack, schema::Link, site, store, verify};
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -42,6 +43,59 @@ pub enum Command {
         /// Canonical external judgment block, as KIND=CID=PATH
         #[arg(long = "judgment")]
         judgments: Vec<String>,
+    },
+    /// Pack a directory as a vc.hiloop.site.v1 record
+    PackSite {
+        /// Directory of files to serve
+        #[arg(long)]
+        dir: PathBuf,
+        /// Block store (dir:, redb:, or car:)
+        #[arg(long)]
+        store: String,
+        /// Files above this size become Xorb blobs (raw blocks are capped at 64 MiB)
+        #[arg(long, default_value_t = 4 * 1024 * 1024)]
+        xorb_threshold: usize,
+        /// Absolute site path for fallback responses
+        #[arg(long)]
+        fallback: Option<String>,
+        /// Absolute site path for not-found responses
+        #[arg(long)]
+        not_found: Option<String>,
+        /// Absolute path prefix for immutable assets (repeatable)
+        #[arg(long)]
+        immutable: Vec<String>,
+        /// Cross-origin isolation policy
+        #[arg(long, value_parser = ["cross-origin"])]
+        isolation: Option<String>,
+        /// Content-Security-Policy text
+        #[arg(long)]
+        csp: Option<String>,
+        /// Source CID to record as metadata
+        #[arg(long)]
+        source_cid: Option<Cid>,
+    },
+    /// Upload a verified site closure and update a Hosted CAS ref
+    PublishSite {
+        /// Site record DRISL CID
+        site_cid: Link,
+        /// Local block store (dir:, redb:, or car:)
+        #[arg(long)]
+        store: String,
+        /// Hosted data endpoint ending in /namespaces/<collection>
+        #[arg(long)]
+        endpoint: String,
+        /// Full URL ending in /refs/<name>
+        #[arg(long)]
+        ref_url: String,
+        /// Expected ref revision. Omit both revision options for create-only
+        #[arg(long)]
+        revision: Option<String>,
+        /// Compare-and-swap using the current ref, or create it if absent
+        #[arg(long, conflicts_with = "revision")]
+        cas_current: bool,
+        /// Maximum number of concurrent block workers
+        #[arg(long, default_value = "16")]
+        concurrency: NonZeroUsize,
     },
     /// Upload a verified closure, then optionally update a Hosted CAS collection ref
     Publish {
@@ -215,6 +269,54 @@ pub fn run(command: Command) -> Result<()> {
             store::finish(&spec, cas.as_ref(), snapshot)?;
             println!("{snapshot}");
         }
+        Command::PackSite {
+            dir,
+            store: spec,
+            xorb_threshold,
+            fallback,
+            not_found,
+            immutable,
+            isolation,
+            csp,
+            source_cid,
+        } => {
+            let cas = store::open(&spec, false)?;
+            let cid = site::pack(
+                cas.clone(),
+                &dir,
+                xorb_threshold,
+                site::Options {
+                    fallback,
+                    not_found,
+                    immutable,
+                    isolation,
+                    csp,
+                    source_cid,
+                },
+            )?;
+            store::finish(&spec, cas.as_ref(), cid)?;
+            println!("{cid}");
+        }
+        Command::PublishSite {
+            site_cid,
+            store: spec,
+            endpoint,
+            ref_url,
+            revision,
+            cas_current,
+            concurrency,
+        } => {
+            http::publish_site(
+                store::open(&spec, true)?,
+                site_cid,
+                &endpoint,
+                &ref_url,
+                revision.as_deref(),
+                cas_current,
+                concurrency,
+            )?;
+            println!("{site_cid}");
+        }
         Command::Publish {
             snapshot,
             store: spec,
@@ -257,7 +359,7 @@ pub fn run(command: Command) -> Result<()> {
             if let Some((url, site)) = &site
                 && ref_url.as_deref().and_then(collection) != collection(url)
             {
-                verify::site_closure(super::http::collection_blocks(url)?, *site, None)?;
+                verify::site_closure(super::http::collection_blocks(url)?, *site)?;
             }
             if let Some(url) = ref_url {
                 super::http::write_ref(&url, snapshot, revision.as_deref())?;

@@ -1,5 +1,8 @@
 use std::{
+    collections::BTreeMap,
     fs,
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::Command,
 };
@@ -84,6 +87,43 @@ fn golden_vector(kind: &str) -> serde_json::Value {
         .find(|vector| vector["kind"] == kind)
         .unwrap()
         .clone()
+}
+
+struct Request {
+    method: String,
+    route: String,
+    headers: BTreeMap<String, String>,
+    body: Vec<u8>,
+}
+
+fn request(stream: &mut TcpStream) -> Request {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    let mut start = line.split_whitespace();
+    let method = start.next().unwrap().to_owned();
+    let route = start.next().unwrap().to_owned();
+    let mut headers = BTreeMap::new();
+    loop {
+        line.clear();
+        assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+        if line == "\r\n" {
+            break;
+        }
+        let (key, value) = line.split_once(':').unwrap();
+        headers.insert(key.to_ascii_lowercase(), value.trim().to_owned());
+    }
+    let length = headers
+        .get("content-length")
+        .map_or(0, |x| x.parse().unwrap());
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).unwrap();
+    Request {
+        method,
+        route,
+        headers,
+        body,
+    }
 }
 
 #[test]
@@ -245,12 +285,7 @@ fn xorb_round_trip_omits_whole_raw_blob() {
 
 #[test]
 fn hosted_blocks_refs_and_public_sqlite_ranges() {
-    use std::{
-        collections::BTreeMap,
-        io::{BufRead, BufReader, Read, Write},
-        net::TcpListener,
-        sync::atomic::{AtomicUsize, Ordering},
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     let temp = tempfile::tempdir().unwrap();
     let store = format!("dir:{}", temp.path().join("blocks").display());
@@ -281,30 +316,15 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
         let mut blobs = BTreeMap::<String, Vec<u8>>::new();
         for stream in listener.incoming() {
             let mut stream = stream.unwrap();
-            let mut reader = BufReader::new(&mut stream);
-            let mut line = String::new();
-            reader.read_line(&mut line).unwrap();
-            let mut start = line.split_whitespace();
-            let method = start.next().unwrap();
-            let route = start.next().unwrap();
+            let Request {
+                method,
+                route,
+                headers,
+                body: input,
+            } = request(&mut stream);
             if route == "/stop" {
                 return;
             }
-            let mut headers = BTreeMap::new();
-            loop {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                if line == "\r\n" {
-                    break;
-                }
-                let (key, value) = line.split_once(':').unwrap();
-                headers.insert(key.to_ascii_lowercase(), value.trim().to_owned());
-            }
-            let length = headers
-                .get("content-length")
-                .map_or(0, |x| x.parse().unwrap());
-            let mut input = vec![0; length];
-            reader.read_exact(&mut input).unwrap();
             let mut status = "200 OK";
             let mut bytes = &[][..];
             let mut content_range = String::new();
@@ -573,6 +593,394 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
     assert!(count.trim().parse::<usize>().unwrap() > 5);
     assert!(ranges.load(Ordering::Relaxed) > previous);
     let mut stop = std::net::TcpStream::connect(base.trim_start_matches("http://")).unwrap();
+    stop.write_all(b"GET /stop HTTP/1.1\r\n\r\n").unwrap();
+    server.join().unwrap();
+}
+
+fn site_fixture(dir: &Path) -> Vec<u8> {
+    fs::create_dir_all(dir.join("_docs")).unwrap();
+    for path in ["index.html", "_docs/index.html"] {
+        fs::write(dir.join(path), b"<h1>Site</h1>").unwrap();
+    }
+    let mut sqlite = vec![0; 4 * 1024 * 1024 + 1];
+    blake3::Hasher::new().finalize_xof().fill(&mut sqlite);
+    sqlite[..16].copy_from_slice(b"SQLite format 3\0");
+    fs::write(dir.join("project.sqlite"), &sqlite).unwrap();
+    sqlite
+}
+
+fn stored_blocks(dir: &Path) -> BTreeMap<covalence_lib_cid::Blake3, Vec<u8>> {
+    use covalence_lib_cid::Blake3;
+
+    fs::read_dir(dir.join("blake3"))
+        .unwrap()
+        .map(|block| {
+            let bytes = fs::read(block.unwrap().path().join("bytes")).unwrap();
+            (Blake3::of(&bytes), bytes)
+        })
+        .collect()
+}
+
+#[test]
+fn standalone_site_packs_byte_trees_and_xorb_mounts() {
+    use covalence_cas_fs::{LeafMode, Trees};
+    use covalence_cas_memory::MemoryCas;
+    use covalence_cas_trait::Put;
+    use covalence_lib_cid::Blake3;
+    use covalence_lib_dasl::Value;
+    use std::sync::Arc;
+
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("site");
+    let sqlite = site_fixture(&dir);
+    let blocks = temp.path().join("blocks");
+    let store = format!("dir:{}", blocks.display());
+    let args = [
+        "pack-site",
+        "--dir",
+        dir.to_str().unwrap(),
+        "--store",
+        &store,
+    ];
+    let source_cid = Blake3::of(b"source metadata").to_string();
+    let extended = [
+        &args[..],
+        &[
+            "--fallback",
+            "/index.html",
+            "--not-found",
+            "/_docs/index.html",
+            "--immutable",
+            "/_docs/",
+            "--immutable",
+            "/assets/",
+            "--isolation",
+            "cross-origin",
+            "--csp",
+            "default-src 'self'",
+            "--source-cid",
+            &source_cid,
+        ],
+    ]
+    .concat();
+    let cid = tool(&extended);
+    assert_eq!(cid, tool(&extended));
+    let record = read_record(&blocks, cid.trim().parse().unwrap());
+    let string = |text: &str| Value::String(text.into());
+    assert_eq!(record["$type"], string("vc.hiloop.site.v1"));
+    assert_eq!(record["fallback"], string("/index.html"));
+    assert_eq!(record["not_found"], string("/_docs/index.html"));
+    assert_eq!(
+        record["immutable"],
+        Value::List(vec![string("/_docs/"), string("/assets/")])
+    );
+    assert_eq!(record["isolation"], string("cross-origin"));
+    assert_eq!(record["csp"], string("default-src 'self'"));
+    assert_eq!(record["source_cid"], string(&source_cid));
+    let Value::Map(blobs) = &record["blobs"] else {
+        panic!("expected blobs")
+    };
+    assert_eq!(blobs.keys().collect::<Vec<_>>(), ["/project.sqlite"]);
+    let Value::Map(blob) = &blobs["/project.sqlite"] else {
+        panic!("expected StorageRef")
+    };
+    assert_eq!(blob["kind"], string("xorb"));
+    assert_eq!(blob["raw_cid"], string(&Blake3::of(&sqlite).to_string()));
+    assert_eq!(blob["size"], Value::Integer(sqlite.len() as i64));
+
+    // A SQLite file at the threshold is a regular byte leaf, even at the root.
+    let sqlite_header = b"SQLite format 3\0";
+    fs::write(dir.join("project.sqlite"), sqlite_header).unwrap();
+    let bare = tool(&[&args[..], &["--xorb-threshold", "16"]].concat());
+    let bare = read_record(&blocks, bare.trim().parse().unwrap());
+    assert_eq!(bare.keys().collect::<Vec<_>>(), ["$type", "tree"]);
+
+    let cas = Arc::new(MemoryCas::default());
+    for (_, bytes) in stored_blocks(&blocks) {
+        let _: covalence_lib_cid::Cid = cas.put(bytes.into()).unwrap();
+    }
+    let trees = Trees::new(cas.clone());
+    let root = trees.load(link(&record["tree"])).unwrap().unwrap();
+    assert_eq!(root.mode(), LeafMode::Bytes);
+    assert!(root.child(b"project.sqlite").is_none());
+    let docs = trees
+        .load(root.child(b"_docs").unwrap().cid)
+        .unwrap()
+        .unwrap();
+    assert_eq!(docs.mode(), LeafMode::Bytes);
+    assert_eq!(
+        docs.child(b"index.html").unwrap().cid,
+        root.child(b"index.html").unwrap().cid
+    );
+    let root = trees.load(link(&bare["tree"])).unwrap().unwrap();
+    assert_eq!(
+        root.child(b"project.sqlite").unwrap().cid.raw_blake3(),
+        Some(Blake3::of(sqlite_header))
+    );
+
+    let manifest = link(&blob["manifest"]).into();
+    let xorb = covalence_cas_xorb::XorbStore::open(cas.as_ref(), &manifest).unwrap();
+    assert!(
+        xorb.manifest()
+            .slices()
+            .iter()
+            .map(|s| s.chunk_end - s.chunk_start)
+            .sum::<u32>()
+            > 1
+    );
+    let restored = covalence_cas_xorb::get_large_blob_bytes(cas.as_ref(), &manifest).unwrap();
+    assert_eq!(restored.as_ref(), sqlite);
+
+    cas_reject(
+        &[&args[..], &["--fallback", "index.html"]].concat(),
+        "must be absolute",
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let invalid = dir.join("unsafe:name");
+        fs::write(&invalid, b"invalid").unwrap();
+        cas_reject(&args, "unsafe Explorer filename");
+        fs::remove_file(invalid).unwrap();
+        symlink("index.html", dir.join("symlink.html")).unwrap();
+        cas_reject(&args, "Explorer symlink");
+    }
+}
+
+#[test]
+fn publish_site_verifies_namespace_blocks_before_ref_cas() {
+    use covalence_lib_cid::{Blake3, Format};
+    use covalence_lib_dasl::Value;
+    use sha2::{Digest, Sha256};
+    use std::{
+        collections::BTreeSet,
+        sync::{Arc, Mutex},
+    };
+
+    const NAMESPACE: &str = "/v1/cas/namespaces/demo";
+    const REF: &str = "/v1/cas/namespaces/demo/refs/site";
+
+    #[derive(Default)]
+    struct Remote {
+        blocks: BTreeMap<Blake3, Vec<u8>>,
+        verified: BTreeSet<Blake3>,
+        checked: BTreeSet<Blake3>,
+        uploaded: BTreeSet<Blake3>,
+        hidden: Option<Blake3>,
+        target: Option<Blake3>,
+        revision: u64,
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("site");
+    let blocks = temp.path().join("blocks");
+    let store = format!("dir:{}", blocks.display());
+    site_fixture(&dir);
+    let cid = tool(&[
+        "pack-site",
+        "--dir",
+        dir.to_str().unwrap(),
+        "--store",
+        &store,
+    ]);
+    let first: Link = cid.trim().parse().unwrap();
+    let initial_blocks = stored_blocks(&blocks);
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let remote = Arc::new(Mutex::new(Remote::default()));
+    let state = remote.clone();
+    let server = std::thread::spawn(move || {
+        let mut disconnect_head = true;
+        let mut fail_put = true;
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let Request {
+                method,
+                route,
+                headers,
+                body,
+            } = request(&mut stream);
+            if route == "/stop" {
+                return;
+            }
+            let mut remote = state.lock().unwrap();
+            let mut output = Vec::new();
+            let mut etag = String::new();
+            let status = if route == REF {
+                if method == "GET" {
+                    remote.verified.clear();
+                    remote.checked.clear();
+                    remote.uploaded.clear();
+                    if let Some(target) = remote.target {
+                        let cid = if remote.revision == 1 {
+                            target.to_string()
+                        } else {
+                            Link::new(Format::DRISL_BLAKE3, target.digest())
+                                .unwrap()
+                                .to_string()
+                        };
+                        etag = format!("ETag: W/\"{}\"\r\n", remote.revision);
+                        output = serde_json::to_vec(&serde_json::json!({"cid": cid})).unwrap();
+                        "200 OK"
+                    } else {
+                        "404 Not Found"
+                    }
+                } else {
+                    assert_eq!(method, "PUT");
+                    assert_eq!(headers["content-type"], "application/json");
+                    let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                    let cid: covalence_lib_cid::Cid =
+                        value["cid"].as_str().unwrap().parse().unwrap();
+                    let cid = cid.raw_blake3().unwrap();
+                    let matches = if remote.target.is_none() {
+                        headers
+                            .get("if-none-match")
+                            .is_some_and(|value| value == "*")
+                    } else {
+                        headers.get("if-match") == Some(&format!("\"{}\"", remote.revision))
+                    };
+                    if matches {
+                        assert_eq!(remote.checked, remote.verified);
+                        assert!(remote.verified.contains(&cid));
+                        remote.target = Some(cid);
+                        remote.revision += 1;
+                        "204 No Content"
+                    } else {
+                        "412 Precondition Failed"
+                    }
+                }
+            } else {
+                let cid: Blake3 = route
+                    .strip_prefix(NAMESPACE)
+                    .unwrap()
+                    .strip_prefix('/')
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                match method.as_str() {
+                    "HEAD" if std::mem::take(&mut disconnect_head) => continue,
+                    "PUT" if std::mem::take(&mut fail_put) => "503 Service Unavailable",
+                    "HEAD" => {
+                        assert!(remote.checked.insert(cid));
+                        if let Some(block) = remote.blocks.get(&cid) {
+                            output = block.clone();
+                            "200 OK"
+                        } else {
+                            "404 Not Found"
+                        }
+                    }
+                    "PUT" => {
+                        assert!(remote.checked.contains(&cid));
+                        assert_eq!(cid, Blake3::of(&body));
+                        assert!(remote.blocks.insert(cid, body).is_none());
+                        remote.uploaded.insert(cid);
+                        "204 No Content"
+                    }
+                    "GET" if remote.hidden == Some(cid) => "404 Not Found",
+                    "GET" => {
+                        output = remote.blocks[&cid].clone();
+                        remote.verified.insert(cid);
+                        "200 OK"
+                    }
+                    _ => panic!("unexpected request {method} {route}"),
+                }
+            };
+            write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\n{etag}Connection: close\r\n\r\n",
+                output.len()
+            )
+            .unwrap();
+            if method != "HEAD" {
+                stream.write_all(&output).unwrap();
+            }
+        }
+    });
+
+    let endpoint = format!("http://{addr}{NAMESPACE}");
+    let ref_url = format!("http://{addr}{REF}");
+    let mut args = [
+        "publish-site",
+        cid.trim(),
+        "--store",
+        &store,
+        "--endpoint",
+        &endpoint,
+        "--ref-url",
+        &ref_url,
+        "--cas-current",
+        "--concurrency",
+        "3",
+    ];
+    assert_eq!(tool(&args), cid);
+    {
+        let remote = remote.lock().unwrap();
+        assert_eq!(remote.target, first.raw_blake3());
+        assert_eq!(remote.revision, 1);
+        assert_eq!(remote.blocks, initial_blocks);
+        assert_eq!(remote.verified, initial_blocks.keys().copied().collect());
+    }
+    tool(&args);
+    assert_eq!(remote.lock().unwrap().revision, 1);
+    assert!(remote.lock().unwrap().uploaded.is_empty());
+
+    // Reuse a tree leaf as a raw blob mount, so the new record is the only new block.
+    let mut record = read_record(&blocks, first);
+    let Value::Map(blobs) = record.get_mut("blobs").unwrap() else {
+        panic!("expected blobs")
+    };
+    let html = fs::read(dir.join("index.html")).unwrap();
+    let blob = Value::Map(BTreeMap::from([
+        ("kind".into(), Value::String("raw".into())),
+        (
+            "blob".into(),
+            Value::Link(Blake3::of(&html).cast().unwrap()),
+        ),
+        ("size".into(), Value::Integer(html.len() as i64)),
+        (
+            "sha256".into(),
+            Value::String(data_encoding::HEXLOWER.encode(&Sha256::digest(&html))),
+        ),
+    ]));
+    blobs.insert("/raw.html".into(), blob);
+    let second = write_record(&blocks, record);
+    let second_cid = second.to_string();
+    args[1] = &second_cid;
+    remote.lock().unwrap().hidden = second.raw_blake3();
+    cas_reject(&args, "block is not readable from the ref's collection");
+    {
+        let mut remote = remote.lock().unwrap();
+        assert_eq!(remote.revision, 1);
+        assert_eq!(
+            remote.uploaded,
+            BTreeSet::from([second.raw_blake3().unwrap()])
+        );
+        remote.hidden = None;
+    }
+    tool(&args);
+    assert_eq!(remote.lock().unwrap().target, second.raw_blake3());
+    tool(&args);
+    {
+        let remote = remote.lock().unwrap();
+        assert_eq!(remote.revision, 2);
+        assert!(remote.uploaded.is_empty());
+        assert!(!remote.verified.contains(&first.raw_blake3().unwrap()));
+        assert_eq!(remote.verified.len(), initial_blocks.len());
+    }
+
+    cas_reject(
+        &[&args[..], &["--revision", "1"]].concat(),
+        "cannot be used with",
+    );
+    args[10] = "0";
+    cas_reject(&args, "invalid value");
+    let index_path = block_path(&blocks, Blake3::of(&html).cast().unwrap());
+    fs::remove_file(index_path).unwrap();
+    args[10] = "3";
+    cas_reject(&args, "missing block");
+
+    let mut stop = TcpStream::connect(addr).unwrap();
     stop.write_all(b"GET /stop HTTP/1.1\r\n\r\n").unwrap();
     server.join().unwrap();
 }
