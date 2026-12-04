@@ -33,10 +33,9 @@ theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) 
     · exact Nat.mod_lt _ (by omega)
     · exact ih (val / 256) hcons
 
-/-- Every element of `toList t` is a byte (< 256).
-
-    Proved by mutual recursion on `NTree (Nat × Nat)` and its child list.
-    `termination_by sizeOf` follows the pattern in `Silmaril.Proofs.Prelude.NTree.Basic`. -/
+-- Every element of `toList t` is a byte (< 256).
+-- Proved by mutual recursion on `NTree (Nat × Nat)` and its child list.
+-- `termination_by sizeOf` follows the pattern in `Silmaril.Proofs.Prelude.NTree.Basic`.
 mutual
   private theorem toList_lt_tree (t : NBytes) (b : Nat) (hb : b ∈ NBytes.toList t) : b < 256 := by
     cases t with
