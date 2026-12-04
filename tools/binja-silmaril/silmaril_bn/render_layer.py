@@ -9,7 +9,6 @@ from .annotator import loaded_artifact
 
 class SilmarilRenderLayer(bn.RenderLayer):
     name = "Silmaril"
-    default_enable_state = bn.RenderLayerDefaultEnableState.DisabledByDefaultRenderLayerDefaultEnableState
 
     @staticmethod
     def _decorate(state, line):
@@ -28,9 +27,11 @@ class SilmarilRenderLayer(bn.RenderLayer):
         result = []
         states = {}
         for line in lines:
-            view = line.view
+            view = getattr(line, "view", None)
             if view is None and line.function is not None:
                 view = line.function.view
+            if view is None and line.block is not None:
+                view = line.block.view
             if view is None:
                 result.append(line)
                 continue
@@ -38,7 +39,8 @@ class SilmarilRenderLayer(bn.RenderLayer):
                 states[view] = loaded_artifact(view)
             contents = self._decorate(states[view], line.contents)
             if contents is not line.contents:
-                line = bn.LinearDisassemblyLine(line.type, line.function, line.block, contents, view)
+                line = copy(line)
+                line.contents = contents
             result.append(line)
         return result
 

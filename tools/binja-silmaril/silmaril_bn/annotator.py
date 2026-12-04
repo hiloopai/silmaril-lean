@@ -1,5 +1,7 @@
 """Apply and remove annotations owned by Silmaril."""
 
+from __future__ import annotations
+
 from bisect import bisect_right
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
@@ -123,10 +125,11 @@ def clear_annotations(bv):
                 if owned in comment:
                     bv.set_comment_at(addr, comment.replace(owned, "", 1))
                     break
-        for name, type_id in state["types"]:
-            tag_type = bv.get_tag_type(name)
-            if tag_type is not None and tag_type.id == type_id and not bv.tags_by_type(tag_type):
-                bv.remove_tag_type(name)
+        if hasattr(bv, "tags_by_type"):
+            for name, type_id in state["types"]:
+                tag_type = bv.get_tag_type(name)
+                if tag_type is not None and tag_type.id == type_id and not bv.tags_by_type(tag_type):
+                    bv.remove_tag_type(name)
         bv.remove_metadata(ANNOTATIONS)
     bv.remove_metadata(ARTIFACT)
     _cache.pop(bv, None)

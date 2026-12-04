@@ -1,5 +1,7 @@
 """Map file spans to a view, retaining the pieces with no virtual address."""
 
+from __future__ import annotations
+
 from bisect import bisect_right
 from dataclasses import dataclass
 
@@ -17,8 +19,8 @@ class FileMapping:
         self.view = bv
         self.artifact = artifact
         self.raw = bv.view_type == "Raw"
-        self.rebase = 0 if self.raw else bv.image_base - bv.original_image_base
         self.loads = tuple(seg for seg in artifact.segments if seg.kind == 1)
+        self.rebase = 0 if self.raw else self._image_slide()
         self.sections = {s.index: s for s in artifact.sections}
         if self.raw:
             self.chunks = (MappedSpan(Span(0, artifact.size), 0),)
@@ -40,6 +42,19 @@ class FileMapping:
                 for start, end in zip(bounds, bounds[1:])
             )
         self.starts = tuple(c.span.offset for c in self.chunks)
+
+    def _image_slide(self):
+        bv = self.view
+        if hasattr(bv, "original_image_base") and hasattr(bv, "image_base"):
+            return bv.image_base - bv.original_image_base
+        # Binary Ninja 4.1 exposes file mappings but lacks the image-base properties.
+        slides = set()
+        for seg in self.loads:
+            if seg.span.length:
+                addr = bv.get_address_for_data_offset(seg.span.offset)
+                if addr is not None:
+                    slides.add(addr - seg.vaddr)
+        return next(iter(slides)) if len(slides) == 1 else 0
 
     def _lookup(self, off):
         addr = self.view.get_address_for_data_offset(off)

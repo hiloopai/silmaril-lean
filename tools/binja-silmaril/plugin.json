@@ -8,5 +8,5 @@
   "type": ["ui", "helper"],
   "api": ["python3"],
   "platforms": ["Linux", "Darwin", "Windows"],
-  "minimumbinaryninjaversion": 10601
+  "minimumbinaryninjaversion": 5747
 }

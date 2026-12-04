@@ -1,10 +1,39 @@
 # Silmaril for Binary Ninja Commercial
 
-Stage 1 loads Silmaril JSON into Binary Ninja 6.0 (build 10601) or later. The plugin uses Python's standard library and the Binary Ninja API. The Lean executable runs as a separate process.
+## macOS setup
 
-## Install and run
+Quit Binary Ninja before setup so it reads the new settings on launch. Run from the Silmaril checkout with Binary Ninja Commercial, Python 3.9 or later, and the repository's Lean toolchain available through Lake.
 
-Build the exporter and link the plugin from the Silmaril checkout.
+```sh
+./tools/binja-silmaril/setup-macos.sh
+```
+
+The script finds Binary Ninja, builds `elf-staged`, links the plugin, and writes the exporter's absolute path to Binary Ninja's `settings.json` so the Finder and Dock launches can run it. It backs up settings before changes, runs the tests, and writes the demo sidecar to `/tmp/silmaril-binja-demo/hello-gcc.layout.json`. If the Python API loads from system Python or from the app bundle, setup also creates `/tmp/silmaril-binja-demo/hello-gcc.bndb` as a headless smoke test.
+
+```sh
+./tools/binja-silmaril/setup-macos.sh --open
+./tools/binja-silmaril/setup-macos.sh --skip-build --install-python-api
+./tools/binja-silmaril/setup-macos.sh --uninstall
+```
+
+Use `--app '/path/to/Binary Ninja.app'` or `BINARYNINJA_APP` to select an app, and `--bn-user-dir PATH` or `BN_USER_DIRECTORY` for a custom user directory. The default directory is `~/Library/Application Support/Binary Ninja`. `--force` moves an existing `silmaril` plugin directory to a timestamped backup outside `plugins`. `--uninstall` removes the symlink and exporter setting. If Binary Ninja was open during setup, restart it to pick up the plugin and setting.
+
+### Open an ELF from the terminal
+
+```sh
+./tools/binja-silmaril/open-in-binja-macos.sh ./my.elf
+./tools/binja-silmaril/open-in-binja-macos.sh ./my.elf --json ./analysis.json --out ./my.bndb
+```
+
+The helper opens an annotated database when the headless API loads. Otherwise it opens the ELF and prints the path to load with **Plugins → Silmaril → Load Silmaril JSON Sidecar...**. Add `--json` to reuse an analysis, or `--out` to choose a new database path. With a GUI-only install, a generated sidecar uses the same output stem with `.layout.json`.
+
+## Binary Ninja compatibility
+
+Tags, proof comments, reports and headless export use the public APIs available in Binary Ninja 4.1 stable (build 5747) and later. Render Layers are available in 5.x and 6.x. The plugin can decorate function lines and blocks in 5.x. In 6.x, Linear View also supplies the BinaryView directly on data lines, including Raw. The layer starts disabled. [Binary Ninja 4.1 API](https://github.com/Vector35/binaryninja-api/tree/v4.1.5747-stable/python) · [5.0 RenderLayer](https://github.com/Vector35/binaryninja-api/blob/v5.0.7648-stable/python/renderlayer.py) · [6.0 Linear View](https://github.com/Vector35/binaryninja-api/blob/stable/6.0.10601/python/lineardisassembly.py)
+
+## Manual installation
+
+Build the exporter and link the plugin from the Silmaril checkout. The following commands use the Linux user directory.
 
 ```sh
 lake build --wfail elf-staged

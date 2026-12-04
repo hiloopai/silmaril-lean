@@ -13,7 +13,8 @@ class Report:
     def __init__(self, state):
         self.state = state
         self.graph = bn.FlowGraph()
-        self.graph.is_addressable = True
+        if hasattr(self.graph, "is_addressable"):
+            self.graph.is_addressable = True
 
     def node(self, title, *details, parent=None, span=None):
         node = bn.FlowGraphNode(self.graph)

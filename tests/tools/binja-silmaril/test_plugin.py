@@ -1,11 +1,14 @@
 """Exercise the Silmaril plugin with public-API-shaped Binary Ninja doubles."""
 
+from __future__ import annotations
+
 from collections import defaultdict
 from dataclasses import dataclass
 from hashlib import sha256
 import importlib.util
 from itertools import count
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,7 +22,7 @@ PLUGIN = ROOT / "tools/binja-silmaril"
 sys.path.insert(0, str(PLUGIN))
 
 from silmaril_bn.mapping import FileMapping
-from silmaril_bn.runner import export_view, run_layout
+from silmaril_bn.runner import export_view, find_elf_staged, run_layout
 from silmaril_bn.schema import LAYOUT, PAGES, PARTITION, Span, normalize
 
 TOKENS = SimpleNamespace(TextToken=0, AnnotationToken=9)
@@ -46,6 +49,14 @@ class LinearDisassemblyLine:
     block: object
     contents: DisassemblyTextLine
     view: object
+
+
+@dataclass
+class LegacyLinearDisassemblyLine:
+    type: int
+    function: object
+    block: object
+    contents: DisassemblyTextLine
 
 
 class RenderLayer:
@@ -392,6 +403,73 @@ class PluginTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), raw.bytes)
         self.assertFalse(path.exists())
 
+    def test_older_linear_layer_uses_function_or_block_context(self):
+        _, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
+        self.annotator.annotate_views(elf, layout_document())
+        line = DisassemblyTextLine([InstructionTextToken(TOKENS.TextToken, "nop")], 0x400010)
+        for function, block in ((SimpleNamespace(view=elf), None), (None, SimpleNamespace(view=elf))):
+            original = LegacyLinearDisassemblyLine(0, function, block, line)
+            rendered, = self.layer.apply_to_linear_view_object(None, None, None, [original])
+            self.assertIsInstance(rendered, LegacyLinearDisassemblyLine)
+            self.assertIn(".text", rendered.contents.tokens[-1].text)
+            self.assertEqual(len(original.contents.tokens), 1)
+        missing_context = LegacyLinearDisassemblyLine(0, None, None, line)
+        rendered, = self.layer.apply_to_linear_view_object(None, None, None, [missing_context])
+        self.assertIs(rendered, missing_context)
+
+    def test_4_1_api_without_image_bases_tag_lookup_or_graph_addressability(self):
+        class LegacyView(BinaryView):
+            @property
+            def tags_by_type(self):
+                raise AttributeError("tags_by_type")
+
+        class LegacyFlowGraph:
+            def __init__(self):
+                self.nodes = []
+
+            def append(self, node):
+                self.nodes.append(node)
+
+        raw, _ = make_views()
+        elf = LegacyView("ELF", RAW_BYTES, [Segment(0, 0x40, 0x401000, 0x401050)])
+        elf.file = raw.file
+        del elf.image_base, elf.original_image_base
+        self.annotator.annotate_views(elf, pages_document())
+        state = self.annotator.loaded_artifact(elf)
+        self.assertEqual(state.mapping.rebase, 0x1000)
+        self.assertEqual(state.mapping.offset_to_address(0x10), 0x401010)
+        with patch.object(self.graphs.bn, "FlowGraph", LegacyFlowGraph):
+            self.assertEqual(len(self.graphs.provenance_graph(state).nodes), 9)
+        self.annotator.clear_annotations(elf)
+        self.assertEqual(elf.tags, [])
+        self.assertEqual(elf.metadata, {})
+
+    def test_headless_cli_writes_annotated_database(self):
+        from contextlib import contextmanager, redirect_stdout
+        from io import StringIO
+        from silmaril_bn.annotate_bndb import main
+
+        raw, elf = make_views(loads=[Segment(0, 0x40, 0x400000, 0x400050)])
+
+        def save(path):
+            self.assertTrue(raw.tags and elf.tags)
+            Path(path).write_bytes(b"test database")
+            return True
+
+        @contextmanager
+        def load(path):
+            self.assertEqual(Path(path).read_bytes(), RAW_BYTES)
+            yield elf
+
+        elf.create_database = save
+        self.mock.load = load
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()):
+            binary, sidecar, database = (Path(temp) / n for n in ("file.elf", "sidecar.json", "view.bndb"))
+            binary.write_bytes(RAW_BYTES)
+            sidecar.write_text(json.dumps(layout_document()))
+            self.assertEqual(main([str(binary), "--json", str(sidecar), "--out", str(database)]), 0)
+            self.assertEqual(database.read_bytes(), b"test database")
+
     def test_plugin_entry_registers_commands_setting_and_layer(self):
         commands, settings = [], {}
         self.mock.BackgroundTaskThread = object
@@ -410,13 +488,24 @@ class PluginTests(unittest.TestCase):
             r"Silmaril\Run elf-staged on Current File", r"Silmaril\Load Silmaril JSON Sidecar...",
             r"Silmaril\Show Structure / Proof FlowGraph", r"Silmaril\Clear Silmaril Annotations",
         ])
+        del self.mock.RenderLayer
+        messages = []
+        self.mock.log_info = messages.append
+        commands.clear()
+        package = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, silmaril=package):
+            spec.loader.exec_module(package)
+        self.assertEqual(len(commands), 4)
+        self.assertIn("require Binary Ninja 5.0 or later", messages[0])
 
     def test_real_export_to_annotations_layer_and_layout_graph(self):
         executable = ROOT / ".lake/build/bin/elf-staged"
         if not executable.is_file():
             self.skipTest("build elf-staged to run the native integration test")
         fixture = ROOT / "examples/dyn/pinned/hello-gcc"
-        document = run_layout(fixture, executable)
+        # Finder/Dock launch environment, with no elan or checkout entries in PATH.
+        with patch.dict(os.environ, PATH="/usr/bin:/bin"):
+            document = run_layout(fixture, find_elf_staged(str(executable)))
         artifact = normalize(document)
         self.assertEqual(artifact.schema, LAYOUT)
         self.assertEqual(artifact.size, fixture.stat().st_size)

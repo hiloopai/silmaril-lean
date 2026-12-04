@@ -8,7 +8,6 @@ import binaryninja as bn
 from .annotator import annotate_views, clear_annotations, loaded_artifact
 from .graphs import cst_graph, layout_graph, provenance_graph
 from .mapping import related_views
-from .render_layer import SilmarilRenderLayer
 from .runner import SETTING, run_view
 from .schema import load_document
 
@@ -90,4 +89,8 @@ def register():
     bn.PluginCommand.register(r"Silmaril\Load Silmaril JSON Sidecar...", "Load a Silmaril JSON document", _load)
     bn.PluginCommand.register(r"Silmaril\Show Structure / Proof FlowGraph", "Open a Silmaril graph report", _show)
     bn.PluginCommand.register(r"Silmaril\Clear Silmaril Annotations", "Clear Silmaril tags and comments", _clear)
-    SilmarilRenderLayer.register()
+    if hasattr(bn, "RenderLayer"):
+        from .render_layer import SilmarilRenderLayer
+        SilmarilRenderLayer.register()
+    else:
+        bn.log_info("Silmaril: this Binary Ninja build supports tags and reports. Render Layers require Binary Ninja 5.0 or later.")
