@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Prelude.CellMap.Defs
 public import Silmaril.Prelude.PossibleString.Defs
 
 @[expose] public section
@@ -29,13 +30,15 @@ def Memory.footprint (m : Memory) : Set Nat := Silmaril.PossibleString.support m
   cases h : m address <;>
     simp [Memory.footprint, Memory.point, h, Silmaril.PossibleString.support]
 
-/-- Keep exactly the singleton cells of a point: a cell `{byte}` reads `some byte`, while
-holes and ambiguous cells (two or more possible bytes) read `none`. -/
+/-- The byte bridge from cells to memory: read every cell with the shared singleton policy
+`CellMap.singletonValue?`. A cell `{byte}` reads `some byte`, while holes and ambiguous
+cells (two or more possible bytes) read `none`. -/
+noncomputable def _root_.Silmaril.CellMap.determinize (c : Silmaril.ByteCells) : Memory :=
+  Memory.ofReader c.determinizeReader
+
+/-- Compatibility name for `CellMap.determinize` on byte points. -/
 noncomputable def Memory.determinize (p : Silmaril.PossibleString.Point UInt8) : Memory :=
-  by
-    classical
-    exact fun address =>
-      if h : ∃ byte, p address = {byte} then some h.choose else none
+  Silmaril.CellMap.determinize p
 
 /-- The memory of a deterministic point. The evidence `hp` is what makes this an inverse
 of `Memory.point` (`Memory.point_ofPoint`); computationally it is `Memory.determinize`. -/
