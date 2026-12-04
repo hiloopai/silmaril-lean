@@ -167,7 +167,7 @@ def ofList (items : List (τ × Nat)) : NDualTokens τ :=
     let children := fun (i : Fin n) =>
       NDualTree.singleton items[i.val].1 items[i.val].2
     ⟨NDualTree.ofFin n children,
-     Proofs.Prelude.NDualTokens.wf_ofFin n children (fun _ => rfl)⟩
+     NDualTree.wf_ofFin_eq n children (fun _ => rfl)⟩
 
 /-- `ofList` on the empty list gives `empty`. -/
 @[simp] theorem ofList_nil : (ofList [] : NDualTokens τ) = empty := rfl
