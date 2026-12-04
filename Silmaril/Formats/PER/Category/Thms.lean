@@ -21,6 +21,15 @@ theorem pointedToPER_map_range_iff {X Y : Pointed.{0}} (f : pointedToPER.obj X �
 theorem pointedToPER_not_full : ¬ pointedToPER.Full :=
   Silmaril.Proofs.Formats.PER.Category.pointedToPER_not_full
 
+theorem partialFunToPER_map_range_iff {X Y : PartialFun.{0}}
+    (f : partialFunToPER.obj X ⟶ partialFunToPER.obj Y) :
+    (∃ g : X ⟶ Y, partialFunToPER.map g = f) ↔
+      (f.fn ⟨none, by change none = none; rfl⟩).val = none :=
+  Silmaril.Proofs.Formats.PER.Category.partialFunToPER_map_range_iff f
+
+theorem partialFunToPER_not_full : ¬ partialFunToPER.Full :=
+  Silmaril.Proofs.Formats.PER.Category.partialFunToPER_not_full
+
 
 instance : nonemptyToPER.Faithful := Silmaril.Proofs.Formats.PER.Category.nonemptyToPER_faithful
 instance : nonemptyToPER.Full := Silmaril.Proofs.Formats.PER.Category.nonemptyToPER_full

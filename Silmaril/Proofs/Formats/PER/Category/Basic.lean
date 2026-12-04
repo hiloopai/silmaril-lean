@@ -58,4 +58,39 @@ lemma pointedToPER_not_full : ¬ Functor.Full Silmaril.Formats.PER.Category.poin
   have hs := pointedToPER_map_range_iff bad |>.mp ⟨g, hg⟩
   exact Bool.noConfusion hs
 
+lemma partialFunToPER_map_range_iff {X Y : PartialFun.{0}}
+    (f : Silmaril.Formats.PER.Category.partialFunToPER.obj X ⟶
+      Silmaril.Formats.PER.Category.partialFunToPER.obj Y) :
+    (∃ g : X ⟶ Y, Silmaril.Formats.PER.Category.partialFunToPER.map g = f) ↔
+      (f.fn ⟨none, by change none = none; rfl⟩).val = none := by
+  constructor
+  · rintro ⟨g, rfl⟩
+    rfl
+  · intro hf
+    obtain ⟨g, hg⟩ := (partialFunEquivPointed.functor).map_surjective
+      (show partialFunToPointed.obj X ⟶ partialFunToPointed.obj Y from
+        { toFun := fun x => (f.fn ⟨x, by change x = x; rfl⟩).val
+          map_point := hf })
+    exact ⟨g, by
+      apply Silmaril.Formats.PER.Category.hom_ext
+      apply funext
+      intro x
+      have hx := congrFun (congrArg (fun q => q.toFun) hg) x.val
+      apply Subtype.ext
+      change (partialFunEquivPointed.functor.map g).toFun x.val =
+        (f.fn ⟨x.val, by change x.val = x.val; rfl⟩).val
+      exact hx⟩
+
+lemma partialFunToPER_not_full :
+    ¬ Functor.Full Silmaril.Formats.PER.Category.partialFunToPER := by
+  intro h
+  let bad : Silmaril.Formats.PER.Category.partialFunToPER.obj (↧PUnit) ⟶
+      Silmaril.Formats.PER.Category.partialFunToPER.obj (↧PUnit) :=
+    { fn := fun _ => ⟨some PUnit.unit, rfl⟩
+      respects := by intro x y h; rfl }
+  obtain ⟨g, hg⟩ := h.map_surjective bad
+  have hn := partialFunToPER_map_range_iff bad |>.mp ⟨g, hg⟩
+  change some PUnit.unit = none at hn
+  cases hn
+
 end Silmaril.Proofs.Formats.PER.Category

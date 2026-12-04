@@ -23,6 +23,12 @@ structure Obj where
 abbrev Support (X : Obj) := {x : X.carrier // X.per.Dom x}
 abbrev Hom (X Y : Obj) := PER.Map X.per Y.per
 
+@[ext] theorem hom_ext {X Y : Obj} {f g : Hom X Y} (h : f.fn = g.fn) : f = g := by
+  cases f
+  cases g
+  cases h
+  rfl
+
 instance : Category Obj where
   Hom := Hom
   id X := { fn := _root_.id, respects := by intro x y h; exact h }
