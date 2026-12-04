@@ -24,7 +24,7 @@ same bytes into multi-byte leaves are equivalent, even when structurally differe
 ## Normal form
 
 `NBytes.normalize t` is the **canonical flat representative**: a single-level branch
-where each child is a single-byte leaf `(1, b)` for each byte `b` in `t.toList`.  For
+where each child is a single-byte leaf `rawPayload 1 b` for each byte `b` in `t.toList`.  For
 the empty byte sequence this is the empty branch `NTree.branch [] [] 0`.
 
 Properties proved in `Silmaril.Prelude.NBytes.Equiv.Thms`:
@@ -84,7 +84,7 @@ theorem Q.sound {a b : NBytes} (h : NBytes.Equiv a b) : Q.mk a = Q.mk b :=
 
 /-- The canonical flat representative of a byte tree.
 
-    Every byte in `t.toList` becomes a single-byte leaf `(1, b)` in a flat branch.
+    Every byte in `t.toList` becomes a single-byte leaf `rawPayload 1 b` in a flat branch.
     The shape is always a width-`k` flat branch (`k = t.toList.length`), regardless
     of the input tree's structure.
 
@@ -97,6 +97,6 @@ theorem Q.sound {a b : NBytes} (h : NBytes.Equiv a b) : Q.mk a = Q.mk b :=
 def normalize (t : NBytes) : NBytes :=
   let bs := t.toList
   let n  := bs.length
-  NTree.branch (bs.map (fun b => NTree.leaf (1, b))) (List.replicate n 1) n
+  NTree.branch (bs.map (fun b => NTree.leaf (rawPayload 1 b))) (List.replicate n 1) n
 
 end Silmaril.NBytes

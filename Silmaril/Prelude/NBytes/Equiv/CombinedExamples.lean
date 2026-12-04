@@ -36,7 +36,7 @@ open Silmaril Silmaril.NBytes Silmaril.NTokens Silmaril.NTree
 -- ---------------------------------------------------------------------------
 
 /-- Two `(2, v)` leaves with different values are NOT byte-equivalent: different bytes. -/
-example : ¬ NBytes.Equiv (NTree.leaf (2, 0xBEEF)) (NTree.leaf (2, 0x1234)) := by
+example : ¬ NBytes.Equiv (NTree.leaf (NBytes.rawPayload 2 0xBEEF)) (NTree.leaf (NBytes.rawPayload 2 0x1234)) := by
   decide +kernel
 
 /-- But as token trees, different packed values are NOT token-equivalent either
@@ -51,8 +51,8 @@ example : ¬ NTokens.Equiv (NTree.leaf (2, 0xBEEF)) (NTree.leaf (2, 0x1234)) := 
 /-- `(2, 0xBEEF)` and `(1, 0xEF) :: (1, 0xBE)` yield the same bytes → byte-equivalent. -/
 example :
     NBytes.Equiv
-      (NTree.leaf (2, 0xBEEF))
-      (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) := by
+      (NTree.leaf (NBytes.rawPayload 2 0xBEEF))
+      (NTree.branch [NTree.leaf (NBytes.rawPayload 1 0xEF), NTree.leaf (NBytes.rawPayload 1 0xBE)] [1, 1] 2) := by
   decide +kernel
 
 /-- But as token trees, the TOKENS differ: one token `(2, 0xBEEF)` vs.
@@ -69,8 +69,8 @@ example :
 
 /-- The two trees are in the same `NBytes.Q` equivalence class. -/
 example :
-    NBytes.Q.mk (NTree.leaf (2, 0xBEEF)) =
-    NBytes.Q.mk (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) :=
+    NBytes.Q.mk (NTree.leaf (NBytes.rawPayload 2 0xBEEF)) =
+    NBytes.Q.mk (NTree.branch [NTree.leaf (NBytes.rawPayload 1 0xEF), NTree.leaf (NBytes.rawPayload 1 0xBE)] [1, 1] 2) :=
   NBytes.Q.sound (by decide +kernel)
 
 /-- But they are in DIFFERENT `NTokens.Q (Nat × Nat)` equivalence classes. -/
@@ -92,7 +92,7 @@ example :
 def byteListQ : NBytes.Q → List Nat :=
   NBytes.Q.lift NBytes.toList (fun _ _ h => h)
 
-example : byteListQ (NBytes.Q.mk (NTree.leaf (2, 0xBEEF))) = [0xEF, 0xBE] := by
+example : byteListQ (NBytes.Q.mk (NTree.leaf (NBytes.rawPayload 2 0xBEEF))) = [0xEF, 0xBE] := by
   decide +kernel
 
 /-- For token trees, the token-list function respects `NTokens.Equiv`. -/
