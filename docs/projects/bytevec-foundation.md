@@ -1,0 +1,35 @@
+# Native bit and byte-vector foundation
+
+This scoped foundation starts from `origin/main` at `cff6ae02ea` and is intentionally opt-in. Its public definitions are in [`Silmaril/Prelude/ByteVec/Defs.lean`](../../Silmaril/Prelude/ByteVec/Defs.lean), laws in [`Silmaril/Prelude/ByteVec/Thms.lean`](../../Silmaril/Prelude/ByteVec/Thms.lean), and boundary examples in [`Silmaril/Prelude/ByteVec/Tests.lean`](../../Silmaril/Prelude/ByteVec/Tests.lean).
+
+## Public representation and seam
+
+`ByteVec n` is the reducible alias `BitVec (n * 8)`. `PackedBits` is `Sigma BitVec`, and `PackedBytes` is `Sigma ByteVec`, so each dependent tag records its measured width. The API uses native `BitVec` values directly, with the three aliases above as its public representation.
+
+The `Silmaril.Span.Relative` type is the only slice seam. Bit-vector spans measure bits, byte-vector spans measure bytes, and both checked forms return `Option`. Proof-taking forms require `span.Fits width`, including the valid empty span at the upper boundary. Byte zero is the low eight bits. `BitVec.join` puts its first argument in low bits through the explicit native append cast.
+
+The constructors provide native modulo wrapping, exact checked `Nat` bounds, `toNat` laws, named width casts, Fin-indexed byte lookup, checked lookup, and checked/proof-taking slices. List and `ByteArray` conversion keeps an explicit exact length. `PackedBytes.ofBits?` checks divisibility by eight before the width cast, and its theorem records the payload round trip.
+
+## What survives from held reference #7541
+
+The reusable part is the raw codec shape. The held branch's shift and mask operations, little-endian byte order, exact-length list conversion, and division/bitwise proof strategy remain applicable when a later implementation needs a kernel-oriented codec. Those ideas are restated here against native `BitVec` operations and the current `Span.Relative` seam.
+
+The laws that need restating for this representation are the native payload laws. They include wrapping modulo `2 ^ width`, checked construction succeeding exactly below that bound, `BitVec.cast` preserving `toNat`, little-endian join order, byte lookup and slice bounds, byte alignment, leading-zero preservation, and exact list/array lengths. The new tests exercise width zero, high-bit rejection versus wrapping, nonuniform bytes, cross-byte slices, empty spans at the end, and byte-to-bit divisibility.
+
+The representative held definitions and callers are `Silmaril/Prelude/PackedBytes/Defs.lean`, `Silmaril/Prelude/PackedBytes/Thms.lean`, `Silmaril/Prelude/PackedBytes/Tests.lean`, `Silmaril/Prelude/NBytes/Defs.lean`, `Silmaril/Prelude/NBytes/Binary/Defs.lean`, and `Silmaril/Prelude/Span/NBytes/Defs.lean` in [#7541](https://github.com/hiloopai/silmaril-lean/pull/7541). Its proof dependence runs through `Silmaril/Proofs/Prelude/PackedBytes/Basic.lean`, `Silmaril/Proofs/Prelude/NBytes/Basic.lean`, `Silmaril/Proofs/Prelude/NBytes/Binary.lean`, and `Silmaril/Proofs/Prelude/NBytes/Equiv.lean`. Those modules are reference material only in this change.
+
+The parallel migration risk is an accidental dual API. Existing NBytes payload callers have byte-count caches, malformed-cache cases, and span adapters whose assumptions must be restated at their own seams. A later migration should preserve each caller's byte-unit invariant and move one reviewed seam at a time. Tagged segment code and the separate work in [#7549](https://github.com/hiloopai/silmaril-lean/pull/7549) are outside this foundation.
+
+## Verification
+
+From the repository root, with the pinned toolchain in the development container:
+
+```text
+docker build --network host -f .devcontainer/Dockerfile --target development -t silmaril-dev .
+docker run --rm --network host -u vscode -v "$PWD:/workspaces/silmaril" \
+  -w /workspaces/silmaril silmaril-dev lake build --wfail \
+  Silmaril.Prelude.ByteVec.Defs Silmaril.Prelude.ByteVec.Thms \
+  Silmaril.Prelude.ByteVec.Tests
+```
+
+The current checked paths are the three `Silmaril/Prelude/ByteVec` modules above and this note. The scoped change contains only these foundation files and its focused documentation.
