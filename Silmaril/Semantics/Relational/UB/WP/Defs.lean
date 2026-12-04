@@ -9,12 +9,14 @@ Two separate predicate transformers on `Catastrophic α`:
 
 * `wp Q x`: safety-sensitive, demonic and liberal. `x` is not `⊤` (no possible UB) and every
   recorded result satisfies `Q`. The empty defined set passes vacuously.
-* `mustWp Q x`: must-success. In addition the recorded result set is nonempty.
+* `nonemptyWp Q x`: flat nonempty success. In addition the *final* recorded result set is
+  nonempty. It says nothing about intermediate stages.
 
-`wp` composes through `bind` exactly (`wp_bind`). `mustWp` composes through the staged
-rule (`mustWp_bind_of_staged`) but not conversely: the nonemptiness of a bind's aggregate
-result set is existential over the reached continuations, so it cannot show that every
-reached continuation has a result (`mustWp_bind_not_staged`).
+`wp` composes through `bind` exactly (`wp_bind`). The flat `nonemptyWp` of a bind is existential
+over the reached continuations (`nonemptyWp_bind_iff`). The separate, stronger per-branch
+premise is `stagedNonemptyWp Q x k`: every result of `x` has a continuation with flat nonempty
+success. It implies the flat property of the bind (`nonemptyWp_bind_of_staged`) but is not
+implied by it (`nonemptyWp_bind_not_staged`).
 
 `Catastrophic` erases divergence, so a nonempty result set does not prove termination. These
 transformers do not change the divergence treatment of trace semantics.
@@ -34,33 +36,39 @@ namespace Silmaril.Relational.UB
 
 namespace Catastrophic
 
-variable {α σ τ : Type*}
+variable {α β σ τ : Type*}
 
 /-- Demonic liberal WP: no possible UB, and every recorded result satisfies `Q`. -/
 def wp (Q : α → Prop) : Catastrophic α → Prop
   | ⊤ => False
   | (s : Set α) => ∀ a ∈ s, Q a
 
-/-- Must-success WP: no possible UB, at least one recorded result, and every recorded result
-satisfies `Q`. -/
-def mustWp (Q : α → Prop) : Catastrophic α → Prop
+/-- Flat nonempty-success WP: no possible UB, at least one recorded result, and every recorded
+result satisfies `Q`. Only the final result set is constrained. -/
+def nonemptyWp (Q : α → Prop) : Catastrophic α → Prop
   | ⊤ => False
   | (s : Set α) => s.Nonempty ∧ ∀ a ∈ s, Q a
+
+/-- Staged (per-branch) nonempty success of `bind x k`: `x` has flat nonempty success and every
+one of its results `a` has `nonemptyWp Q (k a)`. Stronger than `nonemptyWp Q (bind x k)`. -/
+def stagedNonemptyWp (Q : β → Prop) (x : Catastrophic α) (k : α → Catastrophic β) : Prop :=
+  nonemptyWp (fun a => nonemptyWp Q (k a)) x
 
 /-- Partial-correctness triple with UB safety: from every input satisfying `P`, `f` has no
 possible UB and every result satisfies `Q`. -/
 def Triple (P : σ → Prop) (f : σ → Catastrophic τ) (Q : τ → Prop) : Prop :=
   ∀ s, P s → wp Q (f s)
 
-/-- Must-success triple: in addition every admitted input has at least one result.
+/-- Flat nonempty-success triple: in addition every admitted input has at least one result.
 
 This is *flat*: it constrains only the final result set of `f s`. If `f` is a bind, it says
 that some reached branch has a result, not that every intermediate branch does. Per-branch
-(staged) must-success is the hypothesis of `mustTriple_bind`: a `MustTriple` for each stage.
-It is sufficient for the flat conclusion but not implied by it (`mustTriple_bind_not_staged`).
+(staged) nonempty success is the pair of hypotheses of `nonemptyTriple_bind`, a
+`NonemptyTriple` for each stage. It is sufficient for the flat conclusion but not implied by
+it (`nonemptyTriple_bind_not_staged`).
 Neither form proves termination, because `Catastrophic` erases divergence. -/
-def MustTriple (P : σ → Prop) (f : σ → Catastrophic τ) (Q : τ → Prop) : Prop :=
-  ∀ s, P s → mustWp Q (f s)
+def NonemptyTriple (P : σ → Prop) (f : σ → Catastrophic τ) (Q : τ → Prop) : Prop :=
+  ∀ s, P s → nonemptyWp Q (f s)
 
 end Catastrophic
 

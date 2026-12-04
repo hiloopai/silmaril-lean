@@ -52,39 +52,38 @@ theorem wp_map (f : α → β) (x : Catastrophic α) (Q : β → Prop) :
     wp Q (map f x) ↔ wp (Q ∘ f) x := by
   rw [map, wp_bind]; simp [Function.comp_def]
 
-/-- Fail closed: `⊤` has no must-success WP. -/
-@[simp] theorem mustWp_top : ¬ mustWp Q ⊤ := id
+/-- Fail closed: `⊤` has no nonempty-success WP. -/
+@[simp] theorem nonemptyWp_top : ¬ nonemptyWp Q ⊤ := id
 
-@[simp] theorem mustWp_pure (a : α) : mustWp Q (pure a) ↔ Q a := by
-  simp [mustWp, pure, defined]
+@[simp] theorem nonemptyWp_pure (a : α) : nonemptyWp Q (pure a) ↔ Q a := by
+  simp [nonemptyWp, pure, defined]
 
-@[simp] theorem mustWp_bot : ¬ mustWp Q ⊥ := fun h => Set.not_nonempty_empty h.1
+@[simp] theorem nonemptyWp_bot : ¬ nonemptyWp Q ⊥ := fun h => Set.not_nonempty_empty h.1
 
-theorem mustWp_iff_wp_and_ne_bot (x : Catastrophic α) : mustWp Q x ↔ wp Q x ∧ x ≠ ⊥ :=
-  Proofs.Relational.UB.Catastrophic.mustWp_iff_wp_and_ne_bot x
+theorem nonemptyWp_iff_wp_and_ne_bot (x : Catastrophic α) : nonemptyWp Q x ↔ wp Q x ∧ x ≠ ⊥ :=
+  Proofs.Relational.UB.Catastrophic.nonemptyWp_iff_wp_and_ne_bot x
 
-theorem wp_of_mustWp {x : Catastrophic α} (h : mustWp Q x) : wp Q x :=
-  ((mustWp_iff_wp_and_ne_bot x).mp h).1
+theorem wp_of_nonemptyWp {x : Catastrophic α} (h : nonemptyWp Q x) : wp Q x :=
+  ((nonemptyWp_iff_wp_and_ne_bot x).mp h).1
 
-/-- The exact must-success condition of a bind: every reached stage is safe and satisfies
-the postcondition, but only *some* reached continuation needs a result. -/
-theorem mustWp_bind_iff (x : Catastrophic α) (k : α → Catastrophic β) (Q : β → Prop) :
-    mustWp Q (bind x k) ↔
+/-- The exact flat condition for a bind: every reached stage is safe and satisfies the
+postcondition, but only *some* reached continuation needs a result. -/
+theorem nonemptyWp_bind_iff (x : Catastrophic α) (k : α → Catastrophic β) (Q : β → Prop) :
+    nonemptyWp Q (bind x k) ↔
       wp (fun a => wp Q (k a)) x ∧ ∃ a ∈ x.forget, (k a).forget.Nonempty :=
-  Proofs.Relational.UB.Catastrophic.mustWp_bind_iff x k Q
+  Proofs.Relational.UB.Catastrophic.nonemptyWp_bind_iff x k Q
 
-/-- The staged must-success rule: a nonempty first stage whose every result has a
-must-success continuation. -/
-theorem mustWp_bind_of_staged {x : Catastrophic α} {k : α → Catastrophic β} {Q : β → Prop}
-    (h : mustWp (fun a => mustWp Q (k a)) x) : mustWp Q (bind x k) :=
-  Proofs.Relational.UB.Catastrophic.mustWp_bind_of_staged h
+/-- The staged rule: the per-branch premise gives flat nonempty success of the bind. -/
+theorem nonemptyWp_bind_of_staged {x : Catastrophic α} {k : α → Catastrophic β} {Q : β → Prop}
+    (h : stagedNonemptyWp Q x k) : nonemptyWp Q (bind x k) :=
+  Proofs.Relational.UB.Catastrophic.nonemptyWp_bind_of_staged h
 
-/-- The staged rule is not necessary: a bind can succeed with a nonempty aggregate while one
-reached continuation has no result. -/
-theorem mustWp_bind_not_staged :
+/-- The staged premise is not necessary: a bind can have a nonempty aggregate while one reached
+continuation has no result. -/
+theorem nonemptyWp_bind_not_staged :
     ∃ (x : Catastrophic Bool) (k : Bool → Catastrophic Unit),
-      mustWp (fun _ => True) (bind x k) ∧ ¬ mustWp (fun a => mustWp (fun _ => True) (k a)) x :=
-  Proofs.Relational.UB.Catastrophic.mustWp_bind_not_staged
+      nonemptyWp (fun _ => True) (bind x k) ∧ ¬ stagedNonemptyWp (fun _ => True) x k :=
+  Proofs.Relational.UB.Catastrophic.nonemptyWp_bind_not_staged
 
 /-! ### Triples -/
 
@@ -109,27 +108,27 @@ theorem triple_pure (f : σ → τ) (Q : τ → Prop) : Triple (Q ∘ f) (fun s 
 theorem triple_wp (f : σ → Catastrophic τ) (Q : τ → Prop) : Triple (fun s => wp Q (f s)) f Q :=
   fun _ h => h
 
-theorem mustTriple_bind {P : σ → Prop} {f : σ → Catastrophic τ} {g : τ → Catastrophic υ}
-    {R : τ → Prop} {Q : υ → Prop} (tf : MustTriple P f R) (tg : MustTriple R g Q) :
-    MustTriple P (fun s => bind (f s) g) Q :=
-  fun s h => mustWp_bind_of_staged (Proofs.Relational.UB.Catastrophic.mustWp_mono tg (tf s h))
+theorem nonemptyTriple_bind {P : σ → Prop} {f : σ → Catastrophic τ} {g : τ → Catastrophic υ}
+    {R : τ → Prop} {Q : υ → Prop} (tf : NonemptyTriple P f R) (tg : NonemptyTriple R g Q) :
+    NonemptyTriple P (fun s => bind (f s) g) Q :=
+  fun s h => nonemptyWp_bind_of_staged (Proofs.Relational.UB.Catastrophic.nonemptyWp_mono tg (tf s h))
 
-/-- The flat triple of a bind does not give staged must-success: here the first stage has a
-result (`false`) whose continuation has none, yet the composite `MustTriple` holds. -/
-theorem mustTriple_bind_not_staged :
+/-- The flat triple of a bind does not give the staged premises: here the first stage has a
+result (`false`) whose continuation has none, yet the composite `NonemptyTriple` holds. -/
+theorem nonemptyTriple_bind_not_staged :
     ∃ (f : Unit → Catastrophic Bool) (g : Bool → Catastrophic Unit),
-      MustTriple (fun _ => True) (fun s => bind (f s) g) (fun _ => True) ∧
-        ¬ MustTriple (fun _ => True) f (fun a => mustWp (fun _ => True) (g a)) :=
-  let ⟨x, k, h, n⟩ := mustWp_bind_not_staged
+      NonemptyTriple (fun _ => True) (fun s => bind (f s) g) (fun _ => True) ∧
+        ¬ NonemptyTriple (fun _ => True) f (fun a => nonemptyWp (fun _ => True) (g a)) :=
+  let ⟨x, k, h, n⟩ := nonemptyWp_bind_not_staged
   ⟨fun _ => x, k, fun _ _ => h, fun t => n (t () trivial)⟩
 
-theorem mustTriple_pure (f : σ → τ) (Q : τ → Prop) :
-    MustTriple (Q ∘ f) (fun s => pure (f s)) Q :=
-  fun _ h => (mustWp_pure _).mpr h
+theorem nonemptyTriple_pure (f : σ → τ) (Q : τ → Prop) :
+    NonemptyTriple (Q ∘ f) (fun s => pure (f s)) Q :=
+  fun _ h => (nonemptyWp_pure _).mpr h
 
-theorem triple_of_mustTriple {P : σ → Prop} {f : σ → Catastrophic τ} {Q : τ → Prop}
-    (t : MustTriple P f Q) : Triple P f Q :=
-  fun s h => wp_of_mustWp (t s h)
+theorem triple_of_nonemptyTriple {P : σ → Prop} {f : σ → Catastrophic τ} {Q : τ → Prop}
+    (t : NonemptyTriple P f Q) : Triple P f Q :=
+  fun s h => wp_of_nonemptyWp (t s h)
 
 end Catastrophic
 

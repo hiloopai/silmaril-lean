@@ -25,20 +25,20 @@ example (P : Prop) [Decidable P] (k : Unit → Catastrophic Nat) (Q : Nat → Pr
     wp Q (bind (guard P) k) ↔ P ∧ wp Q (k ()) := by
   rw [wp_bind, wp_guard]
 
--- Must-success for the same guard: a deterministic successful output carries the total post.
-example (P : Prop) [Decidable P] (Q : Unit → Prop) : mustWp Q (guard P) ↔ P ∧ Q () := by
+-- Flat nonempty success for the same guard: a deterministic successful output carries the total post.
+example (P : Prop) [Decidable P] (Q : Unit → Prop) : nonemptyWp Q (guard P) ↔ P ∧ Q () := by
   unfold guard; split <;> simp [*]
 
 -- Fail closed.
 example : ¬ wp (fun _ : Nat => True) ⊤ := wp_top
-example : ¬ mustWp (fun _ : Nat => True) ⊤ := mustWp_top
+example : ¬ nonemptyWp (fun _ : Nat => True) ⊤ := nonemptyWp_top
 
 -- The empty first stage reaches no continuation, even an always-`⊤` one,
--- and passes the liberal WP vacuously but not must-success.
+-- and passes the liberal WP vacuously but not nonempty success.
 example : bind (defined (∅ : Set Nat)) (fun _ => (⊤ : Catastrophic Nat)) = defined ∅ :=
   bind_empty _
 example : wp (fun _ : Nat => False) (bind (defined (∅ : Set Nat)) fun _ => ⊤) := by simp
-example : ¬ mustWp (fun _ : Nat => True) (defined ∅) := mustWp_bot
+example : ¬ nonemptyWp (fun _ : Nat => True) (defined ∅) := nonemptyWp_bot
 
 -- A reached `⊤` dominates other ordinary successors.
 example : bind (defined ({0, 1} : Set Nat)) (fun n => if n = 0 then pure 5 else ⊤) = ⊤ :=

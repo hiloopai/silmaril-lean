@@ -40,7 +40,7 @@ theorem wp_bind (x : Catastrophic α) (k : α → Catastrophic β) (Q : β → P
     · rintro h b ⟨a, ha, hb⟩
       exact ((wp_iff _).mp (h a ha)).2 b hb
 
-theorem mustWp_iff_wp_and_ne_bot (x : Catastrophic α) : mustWp Q x ↔ wp Q x ∧ x ≠ ⊥ := by
+theorem nonemptyWp_iff_wp_and_ne_bot (x : Catastrophic α) : nonemptyWp Q x ↔ wp Q x ∧ x ≠ ⊥ := by
   cases x using WithTop.recTopCoe with
   | top => exact iff_of_false id fun h => h.1
   | coe s =>
@@ -48,8 +48,8 @@ theorem mustWp_iff_wp_and_ne_bot (x : Catastrophic α) : mustWp Q x ↔ wp Q x �
     rw [Ne, WithTop.coe_inj, ← Ne, ← Set.nonempty_iff_ne_empty, and_comm]
     exact Iff.rfl
 
-theorem mustWp_mono {x : Catastrophic α} (h : ∀ a, Q a → R a) (m : mustWp Q x) : mustWp R x := by
-  rw [mustWp_iff_wp_and_ne_bot] at m ⊢
+theorem nonemptyWp_mono {x : Catastrophic α} (h : ∀ a, Q a → R a) (m : nonemptyWp Q x) : nonemptyWp R x := by
+  rw [nonemptyWp_iff_wp_and_ne_bot] at m ⊢
   rw [wp_iff] at m ⊢
   exact ⟨⟨m.1.1, fun a ha => h a (m.1.2 a ha)⟩, m.2⟩
 
@@ -61,38 +61,38 @@ private theorem ne_bot_iff_nonempty (x : Catastrophic α) (hx : x ≠ ⊤) :
     change (s : Catastrophic α) ≠ ((∅ : Set α) : Catastrophic α) ↔ s.Nonempty
     rw [Ne, WithTop.coe_inj, ← Ne, ← Set.nonempty_iff_ne_empty]
 
-theorem mustWp_bind_iff (x : Catastrophic α) (k : α → Catastrophic β) (Q : β → Prop) :
-    mustWp Q (bind x k) ↔
+theorem nonemptyWp_bind_iff (x : Catastrophic α) (k : α → Catastrophic β) (Q : β → Prop) :
+    nonemptyWp Q (bind x k) ↔
       wp (fun a => wp Q (k a)) x ∧ ∃ a ∈ x.forget, (k a).forget.Nonempty := by
-  rw [mustWp_iff_wp_and_ne_bot, wp_bind]
+  rw [nonemptyWp_iff_wp_and_ne_bot, wp_bind]
   refine and_congr_right fun h => ?_
   have t : bind x k ≠ ⊤ := fun e => by
     rw [← wp_bind, e] at h; exact h
   rw [ne_bot_iff_nonempty _ t, forget_bind_of_ne_top t]
   simp only [Set.nonempty_iUnion, exists_prop]
 
-theorem mustWp_bind_of_staged {x : Catastrophic α} {k : α → Catastrophic β} {Q : β → Prop}
-    (h : mustWp (fun a => mustWp Q (k a)) x) : mustWp Q (bind x k) := by
-  rw [mustWp_iff_wp_and_ne_bot] at h
+theorem nonemptyWp_bind_of_staged {x : Catastrophic α} {k : α → Catastrophic β} {Q : β → Prop}
+    (h : stagedNonemptyWp Q x k) : nonemptyWp Q (bind x k) := by
+  rw [stagedNonemptyWp, nonemptyWp_iff_wp_and_ne_bot] at h
   have hw := h.1
   rw [wp_iff] at hw
   obtain ⟨a, ha⟩ := (ne_bot_iff_nonempty x hw.1).mp h.2
-  have ka := (mustWp_iff_wp_and_ne_bot _).mp (hw.2 a ha)
+  have ka := (nonemptyWp_iff_wp_and_ne_bot _).mp (hw.2 a ha)
   have ka_top : k a ≠ ⊤ := ((wp_iff _).mp ka.1).1
-  refine (mustWp_bind_iff x k Q).mpr ⟨?_, a, ha, (ne_bot_iff_nonempty _ ka_top).mp ka.2⟩
-  exact (wp_iff x).mpr ⟨hw.1, fun b hb => ((mustWp_iff_wp_and_ne_bot _).mp (hw.2 b hb)).1⟩
+  refine (nonemptyWp_bind_iff x k Q).mpr ⟨?_, a, ha, (ne_bot_iff_nonempty _ ka_top).mp ka.2⟩
+  exact (wp_iff x).mpr ⟨hw.1, fun b hb => ((nonemptyWp_iff_wp_and_ne_bot _).mp (hw.2 b hb)).1⟩
 
 /-- `true` continues to `()`; `false` reaches a continuation with no result. -/
-theorem mustWp_bind_not_staged :
+theorem nonemptyWp_bind_not_staged :
     ∃ (x : Catastrophic Bool) (k : Bool → Catastrophic Unit),
-      mustWp (fun _ => True) (bind x k) ∧ ¬ mustWp (fun a => mustWp (fun _ => True) (k a)) x := by
+      nonemptyWp (fun _ => True) (bind x k) ∧ ¬ stagedNonemptyWp (fun _ => True) x k := by
   refine ⟨defined Set.univ, fun b => if b then pure () else ⊥, ?_, fun h => ?_⟩
-  · refine (mustWp_bind_iff _ _ _).mpr ⟨(wp_iff _).mpr ⟨WithTop.coe_ne_top, fun b _ => ?_⟩,
+  · refine (nonemptyWp_bind_iff _ _ _).mpr ⟨(wp_iff _).mpr ⟨WithTop.coe_ne_top, fun b _ => ?_⟩,
       true, Set.mem_univ _, ⟨(), rfl⟩⟩
     cases b
     · exact (wp_iff _).mpr ⟨WithTop.coe_ne_top, fun _ _ => trivial⟩
     · exact (wp_iff _).mpr ⟨WithTop.coe_ne_top, fun _ _ => trivial⟩
   · have := h.2 false (Set.mem_univ _)
-    exact ((mustWp_iff_wp_and_ne_bot _).mp this).2 rfl
+    exact ((nonemptyWp_iff_wp_and_ne_bot _).mp this).2 rfl
 
 end Silmaril.Proofs.Relational.UB.Catastrophic
