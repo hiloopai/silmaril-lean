@@ -25,13 +25,12 @@ theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) 
     -- leafBytes (0, _) = [] so membership is vacuously false
     simp [NBytes.leafBytes] at hb
   | succ n ih =>
-    -- Coerce through the definitional unfolding; Lean reduces leafBytes (n+1, val)
-    -- = val % 256 :: leafBytes (n, val/256) by iota reduction, no simp needed.
-    have hcons : b ∈ val % 256 :: NBytes.leafBytes (n, val / 256) := hb
-    simp only [List.mem_cons] at hcons
-    rcases hcons with rfl | hcons
+    -- NBytes.leafBytes is a plain def; simp unfolds it via its equational lemmas.
+    -- This is the same pattern used in NBytes.Proofs.Prelude.NBytes.Basic.
+    simp [NBytes.leafBytes, List.mem_cons] at hb
+    rcases hb with rfl | hb
     · exact Nat.mod_lt _ (by omega)
-    · exact ih (val / 256) hcons
+    · exact ih (val / 256) hb
 
 -- Every element of `toList t` is a byte (< 256).
 -- Proved by mutual recursion on `NTree (Nat × Nat)` and its child list.
