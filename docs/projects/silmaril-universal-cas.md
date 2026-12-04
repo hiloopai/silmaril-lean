@@ -155,7 +155,13 @@ The root path `project.sqlite` is reserved, including ASCII case variants.
 When the input bundle contains that file, its bytes must match
 `projection.sqlite` exactly and the packer omits the file from the tree.
 The database lives in its existing `StorageRef`, with Xorb above the
-default 8 MiB threshold. A bundle may omit the file because materialization
+default 8 MiB threshold. When packing with `--explorer-dir` or
+`--sqlite`, SQLite raw storage is capped at 32 MiB even if
+`--xorb-threshold` is higher. Larger databases stream through FastCDC
+to Xorb v1 packs with a 31 MiB input budget per pack and a 32 MiB
+physical block limit. The Xorb manifest keeps the whole-file raw CID
+as an identity. Verification streams reconstructed bytes through the
+SQLite page and whole-file digest checks. A bundle may omit the file because materialization
 always restores it from the projection. Materialization restores static
 files and empty directories under `_site/` and copies the database there
 from `.lake/silmaril/project.sqlite`.
@@ -191,9 +197,9 @@ directory requests to the directory's `index.html` when present and
 serve raw leaves with the appropriate media type. Resolve the root
 `/project.sqlite` from `projection.sqlite`. For raw storage, serve
 identity-encoded byte ranges from the raw block. For Xorb storage,
-serve logical byte ranges through `/xorb/blobs/<manifest_cid>` on
-Hosted CAS or reconstruct the requested range from the portable
-Xorb blocks. The Xorb `raw_cid` identifies the whole SQLite file.
+reconstruct the requested range from the portable Xorb blocks, or
+use `/xorb/blobs/<manifest_cid>` where the Hosted CAS endpoint supports
+the blob's size and has the exact manifest. The Xorb `raw_cid` identifies the whole SQLite file.
 Return HTTP `206` with `Content-Range` for valid range requests.
 Clients can use `projection.sqlite_manifest` to verify range bytes.
 
@@ -240,8 +246,16 @@ ref untouched.
 The CLI transports Hosted CAS closures as individual block requests or as
 CARv2 with `--car-transport`. Consumers can resolve a Hosted ref with
 `cas fetch --ref-url`. Xorb blobs can be reconstructed from their
-portable closure blocks. For logical Hosted Xorb upload and SQLite reads,
-set `--xorb-endpoint` to the Hosted CAS root URL. The source-only packer
+portable closure blocks. For large Explorer databases, pack and publish
+from a `dir:` store with the default per-block transport. It avoids
+buffering a CAR in memory and works when the archive exceeds the
+server's aggregate request limit. CAR upload spools to a temporary
+file. Opening a `car:` store loads the archive's blocks into memory.
+
+For large databases, serve ranges from the portable Xorb closure.
+The current Hosted logical Xorb endpoint limits the entire blob to
+256 MiB. For supported blobs with Hosted-compatible packing, use
+`--xorb-endpoint` for logical Hosted upload and SQLite reads. The source-only packer
 includes local registry artifacts and links in-tree Lake path imports. Dump-backed packing also checks the
 existing Lake inputs and derives the SQL projection from the existing
 checker. Git repo and Lean export links are reserved by the schema for

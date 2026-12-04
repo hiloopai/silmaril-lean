@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::Read,
+    io::{self, Read},
     path::Path,
     sync::Arc,
 };
@@ -14,7 +14,7 @@ use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
 use super::{pack, schema::Link, store};
 
 pub const SQLITE_NAME: &str = "project.sqlite";
-const MAX_STATIC_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_STATIC_BYTES: u64 = super::xorb::MAX_BLOCK_BYTES as u64;
 const MAX_DEPTH: usize = 128;
 
 fn name(bytes: &[u8]) -> Result<&str> {
@@ -27,7 +27,7 @@ fn name(bytes: &[u8]) -> Result<&str> {
     Ok(name)
 }
 
-pub fn pack(cas: Arc<dyn Cas>, root: &Path, sqlite: &[u8]) -> Result<Link> {
+pub fn pack(cas: Arc<dyn Cas>, root: &Path, sqlite: &Path) -> Result<Link> {
     let root: std::path::PathBuf = root.components().collect();
     for path in root.ancestors().filter(|p| !p.as_os_str().is_empty()) {
         if fs::symlink_metadata(path)
@@ -44,7 +44,7 @@ pub fn pack(cas: Arc<dyn Cas>, root: &Path, sqlite: &[u8]) -> Result<Link> {
     pack_directory(cas, &root, sqlite, 0)
 }
 
-fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &[u8], depth: usize) -> Result<Link> {
+fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &Path, depth: usize) -> Result<Link> {
     if depth > MAX_DEPTH {
         bail!("Explorer tree too deep");
     }
@@ -65,19 +65,25 @@ fn pack_directory(cas: Arc<dyn Cas>, path: &Path, sqlite: &[u8], depth: usize) -
             if filename != SQLITE_NAME || !kind.is_file() {
                 bail!("reserved Explorer path must be a regular file named {SQLITE_NAME}");
             }
-            let mut file = fs::File::open(&path).into_diagnostic()?;
-            if file.metadata().into_diagnostic()?.len() != sqlite.len() as u64 {
-                bail!("{} differs from projection.sqlite", path.display());
-            }
-            let mut buffer = [0; 64 * 1024];
-            for expected in sqlite.chunks(buffer.len()) {
-                let chunk = &mut buffer[..expected.len()];
-                file.read_exact(chunk).into_diagnostic()?;
-                if chunk != expected {
-                    bail!("{} differs from projection.sqlite", path.display());
+            let mut actual = fs::File::open(&path).into_diagnostic()?;
+            let mut expected = fs::File::open(sqlite).into_diagnostic()?;
+            let mut remaining = expected.metadata().into_diagnostic()?.len();
+            let mut left = [0; 64 * 1024];
+            let mut right = [0; 64 * 1024];
+            while remaining != 0 {
+                let len = remaining.min(left.len() as u64) as usize;
+                expected.read_exact(&mut left[..len]).into_diagnostic()?;
+                match actual.read_exact(&mut right[..len]) {
+                    Ok(()) if left[..len] == right[..len] => {}
+                    Ok(()) => bail!("{} differs from projection.sqlite", path.display()),
+                    Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                        bail!("{} differs from projection.sqlite", path.display());
+                    }
+                    Err(e) => return Err(e).into_diagnostic(),
                 }
+                remaining -= len as u64;
             }
-            if file.read(&mut [0]).into_diagnostic()? != 0 {
+            if actual.read(&mut [0]).into_diagnostic()? != 0 {
                 bail!("{} differs from projection.sqlite", path.display());
             }
         } else if kind.is_dir() {

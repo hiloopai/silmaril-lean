@@ -1,21 +1,33 @@
-use std::{collections::BTreeMap, fs, path::Path, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{self, Read, Write},
+    path::Path,
+    sync::Arc,
+};
 
 use covalence_cas_trait::Cas;
-use covalence_lib_cid::Format;
+use covalence_cas_xorb::{XorbStore, put_large_blob};
+use covalence_lib_cid::{Format, Multicodec};
 use covalence_lib_dasl::Value;
 use covalence_sqlite_cas::{
     Database, Options,
     verify::{Manifest, Verification},
 };
 use miette::{IntoDiagnostic, Result, bail, miette};
+use sha2::{Digest, Sha256};
 
 use super::{
     pack::{ProjectionInputs, storage},
     schema::{self, Link, map, string},
     store,
-    verify::field,
+    verify::{field, fields, storage_bytes},
 };
-use crate::project::{checked, hash::Digests, read_dump, sql};
+use crate::project::{
+    checked,
+    hash::{Digests, hex},
+    read_dump, sql,
+};
 
 pub fn project(
     cas: Arc<dyn Cas>,
@@ -49,16 +61,20 @@ pub fn project(
     );
     let sql = sql::text(&outcome.db)?;
     let temp = tempfile::tempdir().into_diagnostic()?;
-    let path = temp.path().join("project.sqlite");
-    let (bytes, page_size) = if let Some(input) = inputs.sqlite {
-        let bytes = fs::read(root.join(input)).into_diagnostic()?;
+    let database = temp.path().join("project.sqlite");
+    let page_size = if let Some(input) = inputs.sqlite {
         // Check the exact captured bytes in isolation from any source journals.
-        if bytes.get(..16) != Some(b"SQLite format 3\0") || bytes.get(18..20) != Some(&[1, 1]) {
+        fs::copy(root.join(input), &database).into_diagnostic()?;
+        let mut header = [0; 20];
+        File::open(&database)
+            .into_diagnostic()?
+            .read_exact(&mut header)
+            .into_diagnostic()?;
+        if &header[..16] != b"SQLite format 3\0" || header[18..20] != [1, 1] {
             bail!("--sqlite requires a standalone SQLite database in rollback journal mode");
         }
-        fs::write(&path, &bytes).into_diagnostic()?;
         let conn = rusqlite::Connection::open_with_flags(
-            &path,
+            &database,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )
         .into_diagnostic()?;
@@ -70,20 +86,30 @@ pub fn project(
         if sql::logical_dump(&conn)? != sql {
             bail!("--sqlite canonical project rows differ from the checked dump");
         }
-        (bytes, page_size)
+        page_size
     } else {
         let page_size = 4096;
-        sql::write_db(&sql, &path, Some(page_size))?;
-        (fs::read(path).into_diagnostic()?, page_size)
+        sql::write_db(&sql, &database, Some(page_size))?;
+        page_size
     };
     let explorer_tree = inputs
         .explorer_dir
-        .map(|path| super::explorer::pack(cas.clone(), &root.join(path), &bytes))
+        .map(|path| super::explorer::pack(cas.clone(), &root.join(path), &database))
         .transpose()?;
-    let manifest = Manifest::blake3(page_size.into(), &bytes).into_diagnostic()?;
+    let manifest = Manifest::read(
+        Multicodec::BLAKE3,
+        page_size.into(),
+        File::open(&database).into_diagnostic()?,
+    )
+    .into_diagnostic()?;
+    let sqlite = pack_database(
+        cas.as_ref(),
+        &database,
+        manifest.size(),
+        threshold,
+        inputs.explorer_dir.is_some() || inputs.sqlite.is_some(),
+    )?;
     let manifest = store::put_record(cas.as_ref(), &manifest.to_value())?;
-    let d = Digests::of(&bytes);
-    let sqlite = storage(cas.as_ref(), bytes, &d, threshold)?;
     let d = Digests::of(sql.as_bytes());
     let canonical = storage(cas.as_ref(), sql.into_bytes(), &d, threshold)?;
     let Value::Map(mut projection) = map([
@@ -107,6 +133,60 @@ pub fn project(
         Value::Link(store::put_record(cas.as_ref(), &Value::Map(projection))?),
     );
     Ok(())
+}
+
+fn pack_database(
+    cas: &dyn Cas,
+    path: &Path,
+    size: u64,
+    threshold: usize,
+    bounded: bool,
+) -> Result<Value> {
+    let threshold = if bounded {
+        threshold.min(super::xorb::MAX_BLOCK_BYTES)
+    } else {
+        threshold
+    };
+    if size <= threshold as u64 {
+        let bytes = fs::read(path).into_diagnostic()?;
+        let digests = Digests::of(&bytes);
+        return storage(cas, bytes, &digests, threshold);
+    }
+    let mut file = File::open(path).into_diagnostic()?;
+    let mut sha = Sha256::new();
+    let mut reader = ShaReader {
+        file: &mut file,
+        sha: &mut sha,
+    };
+    let (blob, manifest) = if bounded {
+        super::xorb::pack(cas, &mut reader)?
+    } else {
+        // Preserve the existing pack layout for legacy dump-only snapshots.
+        put_large_blob(cas, &mut reader, &Default::default()).into_diagnostic()?
+    };
+    Ok(map([
+        ("kind", string("xorb")),
+        ("manifest", Value::Link(manifest.cast().into_diagnostic()?)),
+        ("raw_cid", string(blob.blob_cid().to_string())),
+        (
+            "size",
+            Value::Integer(i64::try_from(size).into_diagnostic()?),
+        ),
+        ("sha256", string(hex(&sha.finalize()))),
+    ]))
+}
+
+struct ShaReader<'a> {
+    file: &'a mut File,
+    sha: &'a mut Sha256,
+}
+
+impl Read for ShaReader<'_> {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        let n = self.file.read(bytes)?;
+        self.sha.update(&bytes[..n]);
+        Ok(n)
+    }
 }
 
 pub fn query(
@@ -194,7 +274,6 @@ fn execute(db: Database, sql: &str) -> Result<()> {
 }
 
 pub fn verify(cas: &dyn Cas, projection: &Value) -> Result<()> {
-    use super::verify::{fields, storage_bytes};
     if field(projection, "$type")? != &string("vc.cov.silmaril.project.projection.v1")
         || field(projection, "db_schema")? != &string("silmaril.project-db.v0.1")
     {
@@ -207,16 +286,93 @@ pub fn verify(cas: &dyn Cas, projection: &Value) -> Result<()> {
         }
     }
     if let Some(sqlite) = fields(projection)?.get("sqlite") {
-        let bytes = storage_bytes(cas, sqlite)?;
-        if let Some(manifest) = fields(projection)?.get("sqlite_manifest") {
-            let cid = schema::link(manifest)?;
-            let actual = store::record(cas, cid)?;
-            let manifest = Manifest::from_value(&actual).into_diagnostic()?;
-            let expected = Manifest::blake3(manifest.chunk_size(), &bytes).into_diagnostic()?;
-            if actual != expected.to_value() {
-                bail!("SQLite verification manifest mismatch");
+        let manifest = fields(projection)?
+            .get("sqlite_manifest")
+            .map(|value| {
+                let value = store::record(cas, schema::link(value)?)?;
+                Manifest::from_value(&value).into_diagnostic()
+            })
+            .transpose()?;
+        if field(sqlite, "kind")? == &string("xorb") {
+            let cid = schema::link(field(sqlite, "manifest")?)?;
+            let blob = XorbStore::open(cas, &cid.into()).into_diagnostic()?;
+            let size = blob.manifest().total_bytes();
+            if field(sqlite, "size")? != &Value::Integer(i64::try_from(size).into_diagnostic()?)
+                || field(sqlite, "raw_cid")? != &string(blob.manifest().blob_cid().to_string())
+            {
+                bail!("SQLite Xorb size or raw CID mismatch");
+            }
+            let mut check = SqliteVerifier::new(manifest.as_ref(), size)?;
+            blob.write_to(&mut check).into_diagnostic()?;
+            if field(sqlite, "sha256")? != &string(hex(&check.sha.finalize())) {
+                bail!("SQLite Xorb SHA-256 mismatch");
+            }
+        } else {
+            let bytes = storage_bytes(cas, sqlite)?;
+            if let Some(manifest) = manifest {
+                let expected = Manifest::blake3(manifest.chunk_size(), &bytes).into_diagnostic()?;
+                if manifest != expected {
+                    bail!("SQLite verification manifest mismatch");
+                }
             }
         }
     }
     Ok(())
+}
+
+/// Xorb writes arbitrary chunk boundaries. Check SQLite pages incrementally
+/// and let XorbStore validate the whole BLAKE3 CID during reconstruction.
+struct SqliteVerifier<'a> {
+    sha: Sha256,
+    manifest: Option<&'a Manifest>,
+    size: u64,
+    offset: u64,
+    page: blake3::Hasher,
+}
+
+impl<'a> SqliteVerifier<'a> {
+    fn new(manifest: Option<&'a Manifest>, size: u64) -> Result<Self> {
+        if manifest.is_some_and(|m| m.size() != size || m.hash() != Multicodec::BLAKE3) {
+            bail!("SQLite verification manifest mismatch");
+        }
+        Ok(Self {
+            sha: Sha256::new(),
+            manifest,
+            size,
+            offset: 0,
+            page: blake3::Hasher::new(),
+        })
+    }
+}
+
+impl Write for SqliteVerifier<'_> {
+    fn write(&mut self, mut bytes: &[u8]) -> io::Result<usize> {
+        let len = bytes.len();
+        self.sha.update(bytes);
+        if let Some(manifest) = self.manifest {
+            let page_size = manifest.chunk_size();
+            while !bytes.is_empty() {
+                let page_index = self.offset / page_size;
+                let end = ((page_index + 1) * page_size).min(self.size);
+                let n = (end - self.offset).min(bytes.len() as u64) as usize;
+                let (head, rest) = bytes.split_at(n);
+                self.page.update(head);
+                self.offset += n as u64;
+                if self.offset == end {
+                    if manifest.digest(page_index) != Some(self.page.finalize().as_bytes())
+                        || n == 0
+                    {
+                        return Err(io::Error::other("SQLite verification manifest mismatch"));
+                    }
+                    self.page.reset();
+                }
+                bytes = rest;
+            }
+        }
+        Ok(len)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }

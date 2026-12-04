@@ -447,6 +447,8 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
         local.to_str().unwrap(),
         "--dump",
         "dump.json",
+        "--explorer-dir",
+        site.to_str().unwrap(),
         "--store",
         &store,
         "--xorb-threshold",

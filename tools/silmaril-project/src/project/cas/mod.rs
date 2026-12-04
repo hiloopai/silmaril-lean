@@ -10,3 +10,4 @@ mod sqlite;
 mod store;
 mod trust;
 mod verify;
+mod xorb;

@@ -267,18 +267,25 @@ pub fn write_ref(url: &str, snapshot: super::schema::Link, revision: Option<&str
 pub fn upload_car(endpoint: &str, source: &dyn Cas, snapshot: super::schema::Link) -> Result<()> {
     use miette::IntoDiagnostic;
     let http = HttpCas::open(endpoint, true)?;
-    let car = covalence_cas_car::export_closure(source, &[snapshot.into()], &Default::default())
-        .into_diagnostic()?;
+    let file = tempfile::tempfile().into_diagnostic()?;
+    let mut car =
+        covalence_cas_car::export_closure_to(source, &[snapshot.into()], &Default::default(), file)
+            .into_diagnostic()?;
+    let size = car.metadata().into_diagnostic()?.len();
+    std::io::Seek::rewind(&mut car).into_diagnostic()?;
     let url = format!("{}/car", http.base);
     let request = http
         .agent
         .post(url)
-        .header("Content-Type", "application/vnd.ipld.car");
+        .header("Content-Type", "application/vnd.ipld.car")
+        .header("Content-Length", size.to_string());
     let request = match http.token {
         Some(token) => request.header("Authorization", format!("Bearer {token}")),
         None => request,
     };
-    let response = request.send(car.as_slice()).into_diagnostic()?;
+    let response = request
+        .send(ureq::SendBody::from_reader(&mut car))
+        .into_diagnostic()?;
     if !response.status().is_success() {
         bail!("unexpected CAR upload status {}", response.status());
     }
@@ -344,6 +351,11 @@ pub fn upload_xorb(endpoint: &str, cas: &dyn Cas, manifest: super::schema::Link)
     use miette::IntoDiagnostic;
     let mut http = HttpCas::open(endpoint, true)?;
     let blob = covalence_cas_xorb::XorbStore::open(cas, &manifest.into()).into_diagnostic()?;
+    if blob.manifest().total_bytes() > 256 * 1024 * 1024 {
+        bail!(
+            "Hosted logical Xorb upload is limited to 256 MiB. Publish portable blocks without --xorb-endpoint and read ranges from the Xorb closure"
+        );
+    }
     let mut file = tempfile::tempfile().into_diagnostic()?;
     let size = blob.write_to(&mut file).into_diagnostic()?;
     std::io::Seek::rewind(&mut file).into_diagnostic()?;
