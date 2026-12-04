@@ -2,6 +2,10 @@ module
 public import Mathlib.Basic.Rel
 public import Mathlib.CategoryTheory.Category.Basic
 public import Mathlib.CategoryTheory.Category.RelCat
+/-! Per-input undefined values and Kleisli/powerset monads are separate topics.
+This file models whole-relation undefinedness by a distinct constructor.
+-/
+
 @[expose] public section
 open CategoryTheory
 namespace Silmaril
@@ -88,6 +92,16 @@ instance : Category (LeftTotalRelCat) where
   assoc := by intro _ _ _ _ f g h; exact LeftTotalRel.comp_assoc f g h
 end LeftTotalRelCat
 
+namespace LeftTotalRelCat
+
+def toRelFunctor : LeftTotalRelCat ⥤ RelCat where
+  obj X := X
+  map f := ⟨Rel.toSetRel f.rel⟩
+  map_id := by intro; rfl
+  map_comp := by intro _ _ _ f g; rfl
+
+end LeftTotalRelCat
+
 inductive UndefRel (α : Type u) (β : Type v) where
 | rel (rel : Rel α β)
 | undef
@@ -111,6 +125,16 @@ instance : Category (UndefRelCat) where
   id_comp := by intro _ _ f; exact UndefRel.id_comp f
   comp_id := by intro _ _ f; exact UndefRel.comp_id f
   assoc := by intro _ _ _ _ f g h; exact UndefRel.comp_assoc f g h
+end UndefRelCat
+
+namespace UndefRelCat
+
+def embedFunctor : RelCat ⥤ UndefRelCat where
+  obj X := X
+  map f := UndefRel.embed (Rel.ofSetRel f.rel)
+  map_id := by intro; rfl
+  map_comp := by intro _ _ _ f g; rfl
+
 end UndefRelCat
 inductive TotalUndefRel (α : Type u) (β : Type v) where
 | rel (rel : LeftTotalRel α β)
@@ -143,4 +167,22 @@ def toUndefFunctor : TotalUndefRelCat ⥤ UndefRelCat where
   map_id := by intro; rfl
   map_comp := by intro _ _ _ f g; exact TotalUndefRel.toUndef_comp f g
 end TotalUndefRelCat
+
+namespace LeftTotalRelCat
+
+def toTotalUndefFunctor : LeftTotalRelCat ⥤ TotalUndefRelCat where
+  obj X := X
+  map f := TotalUndefRel.embed f
+  map_id := by intro; rfl
+  map_comp := by intro _ _ _ f g; rfl
+
+def toUndefFunctor : LeftTotalRelCat ⥤ UndefRelCat where
+  obj X := X
+  map f := UndefRel.embed f.rel
+  map_id := by intro; rfl
+  map_comp := by intro _ _ _ f g; rfl
+
+
+
+end LeftTotalRelCat
 end Silmaril
