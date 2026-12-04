@@ -15,7 +15,7 @@ def testPacked16 (value : Nat) (bound : value < 65536) : PackedNat 16 :=
 
 def testPacked0 : PackedNat 0 := ⟨0, by decide⟩
 
-def ByteLeaves : LeafFamily where
+def TestByteLeaves : LeafFamily where
   Leaf n := {bs : List UInt8 // bs.length = n}
   bytes x := x.1
   get x i := x.1[i.1]'(by rw [x.2]; exact i.2)
@@ -23,7 +23,7 @@ def ByteLeaves : LeafFamily where
   get_eq_bytes x i := rfl
 
 def listLeaf {Ann Tag : Type} {n : Nat} (annotation : Option Ann) (tag : Option Tag)
-    (payload : LeafFamily.Leaf ByteLeaves n) : Segment ByteLeaves Ann Tag n := by
+    (payload : LeafFamily.Leaf TestByteLeaves n) : Segment TestByteLeaves Ann Tag n := by
   exact ⟨.leaf annotation tag n, payload⟩
 
 def nestedTest : PackedSegment Unit Nat 2 :=
@@ -35,12 +35,12 @@ def nestedTest : PackedSegment Unit Nat 2 :=
 def flatTest : PackedSegment Unit Nat 2 :=
   packedLeaf (n := 2) (some ()) (some 9) (show PackedNat (8 * 2) from ⟨0x2211, by decide⟩)
 
-def listNested : Segment ByteLeaves Unit Nat 2 :=
-  Segment.fuse (F := ByteLeaves) none
+def listNested : Segment TestByteLeaves Unit Nat 2 :=
+  Segment.fuse (F := TestByteLeaves) none
     (listLeaf (n := 1) (some ()) (some 1) ⟨[0x11], by decide⟩)
     (listLeaf (n := 1) none (some 2) ⟨[0x22], by decide⟩)
 
-def listFlat : Segment ByteLeaves Unit Nat 2 :=
+def listFlat : Segment TestByteLeaves Unit Nat 2 :=
   listLeaf (n := 2) none (some 3) ⟨[0x11, 0x22], by decide⟩
 
 def lookupSteps : {n : Nat} → (layout : Layout Unit Nat n) → Fin n → Nat
@@ -59,17 +59,17 @@ example : lookupSteps nestedTest.layout ⟨1, by decide⟩ = 3 := by
       ⟨1, by decide⟩ = 3
   rfl
 example : nestedTest.bytes.length = 2 := by exact nestedTest.bytes_length
-example : Segment.bytes (F := ByteLeaves) listNested = [0x11, 0x22] := by
+example : Segment.bytes (F := TestByteLeaves) listNested = [0x11, 0x22] := by
   change [0x11] ++ [0x22] = [0x11, 0x22]
   rfl
-example : Segment.bytes (F := ByteLeaves) listFlat = [0x11, 0x22] := by rfl
-example : Segment.ByteEq (F := ByteLeaves) listNested listFlat := by
+example : Segment.bytes (F := TestByteLeaves) listFlat = [0x11, 0x22] := by rfl
+example : Segment.ByteEq (F := TestByteLeaves) listNested listFlat := by
   change [0x11, 0x22] = [0x11, 0x22]
   rfl
-example : Segment.splitBytes? (F := ByteLeaves) listNested 1 = some ([0x11], [0x22]) := by
+example : Segment.splitBytes? (F := TestByteLeaves) listNested 1 = some ([0x11], [0x22]) := by
   change (if 1 ≤ 2 then some ([0x11], [0x22]) else none) = _
   simp
-example : Segment.sliceBytes? (F := ByteLeaves) listNested 1 1 = some [0x22] := by
+example : Segment.sliceBytes? (F := TestByteLeaves) listNested 1 1 = some [0x22] := by
   change (if 1 + 1 ≤ 2 then some [0x22] else none) = _
   simp
 
