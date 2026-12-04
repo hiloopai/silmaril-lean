@@ -68,6 +68,71 @@ theorem eq_of_undef_iff_of_values_eq {x y : UndefSet α}
   | defined t =>
     simp [Silmaril.UndefSet.bind, h]
 
+theorem bind_assoc (s : UndefSet α) (f : α → UndefSet β) (g : β → UndefSet γ) :
+    UndefSet.bind (UndefSet.bind s f) g =
+      UndefSet.bind s (fun a => UndefSet.bind (f a) g) := by
+  classical
+  cases s with
+  | undef => rfl
+  | defined S =>
+    let lhs := UndefSet.bind (UndefSet.bind (.defined S) f) g
+    let rhs := UndefSet.bind (.defined S) (fun a => UndefSet.bind (f a) g)
+    have ht : lhs = .undef ↔ rhs = .undef := by
+      constructor
+      · intro hl
+        rcases (bind_eq_undef_iff _ g).1 hl with hi | ⟨b, hb, hgb⟩
+        · rcases (bind_defined_eq_undef_iff S f).1 hi with ⟨a, ha, hfa⟩
+          exact (bind_defined_eq_undef_iff S _).2 ⟨a, ha,
+            (bind_eq_undef_iff (f a) g).2 (.inl hfa)⟩
+        · have hi : UndefSet.bind (.defined S) f ≠ .undef := by
+            intro hi
+            rw [hi] at hb
+            simp at hb
+          rcases (mem_values_bind f hi b).1 hb with ⟨a, ha, hab⟩
+          exact (bind_defined_eq_undef_iff S _).2 ⟨a, ha,
+            (bind_eq_undef_iff (f a) g).2 <| .inr ⟨b, hab, hgb⟩⟩
+      · intro hr
+        rcases (bind_defined_eq_undef_iff S _).1 hr with ⟨a, ha, ha'⟩
+        rcases (bind_eq_undef_iff (f a) g).1 ha' with hfa | ⟨b, hb, hgb⟩
+        · have hi : UndefSet.bind (.defined S) f = .undef :=
+            (bind_defined_eq_undef_iff S f).2 ⟨a, ha, hfa⟩
+          exact (bind_eq_undef_iff _ g).2 (.inl hi)
+        · by_cases hi : lhs = .undef
+          · exact hi
+          · apply (bind_eq_undef_iff _ g).2
+            right
+            exact ⟨b, (mem_values_bind f (by
+              intro h
+              exact hi ((bind_eq_undef_iff _ g).2 (.inl h))) b).2 ⟨a, ha, hb⟩, hgb⟩
+    apply eq_of_undef_iff_of_values_eq ht
+    by_cases hl : lhs = .undef
+    · have hr : rhs = .undef := ht.mp hl
+      simp [lhs, rhs, hl, hr]
+    · have hr : rhs ≠ .undef := fun h => hl (ht.mpr h)
+      have hi : UndefSet.bind (.defined S) f ≠ .undef := by
+        intro h
+        exact hl ((bind_eq_undef_iff _ g).2 (.inl h))
+      apply Set.ext
+      intro c
+      constructor
+      · intro hc
+        rcases (mem_values_bind g hl c).1 hc with ⟨b, hb, hbc⟩
+        rcases (mem_values_bind f hi b).1 hb with ⟨a, ha, hab⟩
+        have hfa : UndefSet.bind (f a) g ≠ .undef := by
+          intro h
+          exact hr ((bind_defined_eq_undef_iff S _).2 ⟨a, ha, h⟩)
+        exact (mem_values_bind (fun a => UndefSet.bind (f a) g) hr c).2
+          ⟨a, ha, (mem_values_bind g hfa c).2 ⟨b, hab, hbc⟩⟩
+      · intro hc
+        rcases (mem_values_bind (fun a => UndefSet.bind (f a) g) hr c).1 hc with
+          ⟨a, ha, hac⟩
+        have hfa : UndefSet.bind (f a) g ≠ .undef := by
+          intro h
+          exact hr ((bind_defined_eq_undef_iff S _).2 ⟨a, ha, h⟩)
+        rcases (mem_values_bind g hfa c).1 hac with ⟨b, hab, hbc⟩
+        exact (mem_values_bind g hl c).2 ⟨b,
+          (mem_values_bind f hi b).2 ⟨a, ha, hab⟩, hbc⟩
+
 end UndefSet
 
 end Silmaril.Proofs.Prelude.ChoiceMonad.Concrete
