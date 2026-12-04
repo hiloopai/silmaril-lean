@@ -15,6 +15,10 @@ open Silmaril
 
 variable {α β γ : Type u}
 
+@[simp] theorem NSet.mem_bind (s : NSet α) (f : α → NSet β) (b : β) :
+    b ∈ NSet.bind s f ↔ ∃ a ∈ s, b ∈ f a := by
+  simp [NSet.bind]
+
 @[simp] theorem NSet.coe_bind (s : NSet α) (f : α → NSet β) :
     (NSet.bind s f : Set β) = ⋃ a ∈ (s : Set α), (f a : Set β) := rfl
 
@@ -40,7 +44,39 @@ theorem NSet.bind_assoc (s : NSet α) (f : α → NSet β) (g : β → NSet γ) 
   · rintro ⟨a, ha, b, hb, hc⟩
     exact ⟨b, ⟨a, ha, hb⟩, hc⟩
 
-instance : LawfulMonad NSet :=
+theorem NSet.map_eq_image (s : NSet α) (f : α → β) :
+    f <$> s = NSet.image f s := by
+  change NSet.bind s (fun a => NSet.singleton (f a)) = NSet.image f s
+  apply SetLike.coe_injective
+  ext b
+  change b ∈ NSet.bind s (fun a => NSet.singleton (f a)) ↔ b ∈ NSet.image f s
+  rw [NSet.mem_bind]
+  constructor
+  · rintro ⟨a, ha, hb⟩
+    exact ⟨a, ha, Set.mem_singleton_iff.mp hb |>.symm⟩
+  · rintro ⟨a, ha, rfl⟩
+    exact ⟨a, ha, Set.mem_singleton_iff.mpr rfl⟩
+
+theorem NSet.bind_mono {s t : NSet α} {f g : α → NSet β}
+    (hst : s ≤ t) (hfg : ∀ a, f a ≤ g a) : NSet.bind s f ≤ NSet.bind t g := by
+  intro b hb
+  rcases NSet.mem_bind s f b |>.mp hb with ⟨a, ha, hba⟩
+  exact NSet.mem_bind t g b |>.mpr ⟨a, hst ha, hfg a hba⟩
+
+theorem NSet.coe_pure (a : α) :
+    ((pure a : NSet α) : Set α) = (pure a : SetM α) := rfl
+
+theorem NSet.coe_map (s : NSet α) (f : α → β) :
+    ((f <$> s : NSet β) : Set β) = f <$> (s : Set α) := by
+  rw [NSet.map_eq_image]
+  rfl
+
+theorem NSet.coe_bind_setM (s : NSet α) (f : α → NSet β) :
+    ((NSet.bind s f : Set β)) =
+      SetM.run (((s : Set α) : SetM α) >>= fun a => ((f a : Set β) : SetM β)) := by
+  rfl
+
+theorem NSet.lawfulMonad : LawfulMonad NSet :=
   LawfulMonad.mk' _
     (id_map := by
       intro α s

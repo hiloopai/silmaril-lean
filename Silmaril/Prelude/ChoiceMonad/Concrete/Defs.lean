@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.NSet.Defs
+public import Mathlib.Data.Set.Functor
 
 /-! # The genuine nonempty-set monad -/
 
@@ -10,7 +11,7 @@ namespace Silmaril.NSet
 
 universe u
 
-variable {α β γ : Type u}
+variable {α β : Type u}
 
 /-- Bind is the union of all continuation choices reachable from the input. -/
 def bind (s : NSet α) (f : α → NSet β) : NSet β :=
