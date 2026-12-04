@@ -4,6 +4,7 @@ public import Mathlib.Data.Set.Finite.Basic
 public import Mathlib.Data.Set.Lattice.Order
 public import Silmaril.Prelude.Bits.Defs
 public import Silmaril.Prelude.PackedNat.Defs
+public import Silmaril.Prelude.CellMap.Defs
 
 /-! # Set-valued indexed strings
 
@@ -20,8 +21,10 @@ universe u v w
 
 variable {α : Type u} {β : Type v} {γ : Type w}
 
-/-- Values that may occur at each natural coordinate. -/
-abbrev Point (α : Type u) := Nat → Set α
+/-- Values that may occur at each natural coordinate: the cell map over natural addresses.
+`Point α` and `Silmaril.CellMap Nat α` are definitionally the same type, so `CellMap`
+operations apply to points through dot notation. -/
+abbrev Point (α : Type u) := Silmaril.CellMap Nat α
 
 /-- Coordinates at which a point has at least one possible value. -/
 def support (p : Point α) : Set Nat := {i | (p i).Nonempty}

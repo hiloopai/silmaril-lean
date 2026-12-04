@@ -83,4 +83,13 @@ theorem Memory.mem_point_ofReader (read : Nat → Option UInt8) (address : Nat) 
 example : (Memory.ofReader fun address => if address = 3 then some 7 else none).readByte? 3 =
     some 7 := rfl
 
+/-! ## Byte bridge from cell maps -/
+
+theorem _root_.Silmaril.CellMap.determinize_eq (c : Silmaril.ByteCells) :
+    c.determinize = Memory.ofReader c.determinizeReader := rfl
+
+/-- The compatibility name is the byte bridge. -/
+theorem Memory.determinize_eq_cellMap_determinize (p : Point UInt8) :
+    Memory.determinize p = Silmaril.CellMap.determinize p := rfl
+
 end Silmaril.Machine
