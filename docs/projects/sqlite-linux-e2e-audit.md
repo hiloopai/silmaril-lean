@@ -335,3 +335,4 @@ done
 make check CHECK_TARGETS="+Silmaril.Elf.Corpus.SqliteLeafSeam.Checks +Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks"
 python3 -B tools/sqlite-replay-ledger/test_diagnostic_history.py
 ```
+
