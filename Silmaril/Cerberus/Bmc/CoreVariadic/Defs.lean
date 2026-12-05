@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.CoreOccurrenceIds.Defs
+public import Silmaril.Cerberus.Bmc.CoreDirectData.Defs
 
 @[expose] public section
 
@@ -108,13 +109,15 @@ abbrev Row := Path × CoreActionMetadata.Entry
 abbrev Occurrence (M : MemoryModel) (a : Type) := Path × PolarizedAction M a BaseType Sym
 
 /-- On an admitted body, restrict only the arities representable by the
-original `ScopedBody.Scope`. This is not an acceptance check. -/
+original `ScopedBody.Scope`, excluding named effectful sequences.
+This is not an acceptance check. -/
 def BinaryPar (e : E M a) : Prop :=
   match e with
-  | .mk _ (.if_ _ x y) | .mk _ (.wseq _ x y) | .mk _ (.sseq _ x y) | .mk _ (.par [x, y]) =>
+  | .mk _ (.if_ _ x y) | .mk _ (.wseq (.mk _ (.base (none, _))) x y)
+  | .mk _ (.sseq (.mk _ (.base (none, _))) x y) | .mk _ (.par [x, y]) =>
     BinaryPar x ∧ BinaryPar y
   | .mk _ (.let_ _ _ x) | .mk _ (.bound x) => BinaryPar x
-  | .mk _ (.par _) => False
+  | .mk _ (.wseq _ _ _) | .mk _ (.sseq _ _ _) | .mk _ (.par _) => False
   | _ => True
 termination_by structural e
 
@@ -186,6 +189,14 @@ inductive Lowers : CoreGuard.Bindings Sym σ → Path → E M a → Result σ �
       {x y : E M a} {l r : Result σ} :
       Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
       Lowers ρ p (.mk ann (.sseq (.mk pann (.base (none, ty))) x y)) (l.seq .strong r)
+  | weakDirect {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot} {s : Sym}
+      {x y : E M a} {l r : Result σ} {inputs : CoreDirectData.InputKeys} :
+      CoreDirectData.Link inputs s x y → Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
+      Lowers ρ p (.mk ann (.wseq (.mk pann (.base (some s, .loaded .integer))) x y)) (l.seq .weak r)
+  | strongDirect {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot} {s : Sym}
+      {x y : E M a} {l r : Result σ} {inputs : CoreDirectData.InputKeys} :
+      CoreDirectData.Link inputs s x y → Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
+      Lowers ρ p (.mk ann (.sseq (.mk pann (.base (some s, .loaded .integer))) x y)) (l.seq .strong r)
   | branch {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann : List Annot}
       {c : Pexpr M BaseType Sym} {x y : E M a} {l r : Result σ} {g : Guard σ} :
       CoreGuard.produce ρ c = some g → Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
@@ -210,8 +221,10 @@ inductive LowersArms : CoreGuard.Bindings Sym σ → Path → Nat → List (E M 
 end
 
 mutual
-/-- Check the whole normalized tree, including every inactive branch. -/
-def certify (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) :
+/-- Internal plan/layout check, including every inactive branch. The stricter
+entry point must also run the closed dependency walk. -/
+def certifyWith (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a)
+    (direct : Option CoreDirectData.InputKeys) :
     Option {r : Result σ // Lowers ρ p e r} :=
   match e with
   | .mk _ (.pure _) => some ⟨.empty, .pure⟩
@@ -220,48 +233,68 @@ def certify (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) :
     | none => none
     | some entry => some ⟨.action p entry, .action h⟩
   | .mk _ (.wseq (.mk _ (.base (none, _))) x y) => do
-    let l ← certify ρ (child p 0) x
-    let r ← certify ρ (child p 1) y
+    let l ← certifyWith ρ (child p 0) x direct
+    let r ← certifyWith ρ (child p 1) y direct
     return ⟨l.val.seq .weak r.val, .weak l.property r.property⟩
   | .mk _ (.sseq (.mk _ (.base (none, _))) x y) => do
-    let l ← certify ρ (child p 0) x
-    let r ← certify ρ (child p 1) y
+    let l ← certifyWith ρ (child p 0) x direct
+    let r ← certifyWith ρ (child p 1) y direct
     return ⟨l.val.seq .strong r.val, .strong l.property r.property⟩
+  | .mk _ (.wseq (.mk _ (.base (some s, .loaded .integer))) x y) => do
+    let inputs ← direct
+    if h : CoreDirectData.Link inputs s x y then
+      let l ← certifyWith ρ (child p 0) x none
+      let r ← certifyWith ρ (child p 1) y none
+      return ⟨l.val.seq .weak r.val, .weakDirect h l.property r.property⟩
+    else none
+  | .mk _ (.sseq (.mk _ (.base (some s, .loaded .integer))) x y) => do
+    let inputs ← direct
+    if h : CoreDirectData.Link inputs s x y then
+      let l ← certifyWith ρ (child p 0) x none
+      let r ← certifyWith ρ (child p 1) y none
+      return ⟨l.val.seq .strong r.val, .strongDirect h l.property r.property⟩
+    else none
   | .mk _ (.if_ c x y) =>
     match h : CoreGuard.produce ρ c with
     | none => none
     | some g => do
-      let l ← certify ρ (child p 0) x
-      let r ← certify ρ (child p 1) y
+      let l ← certifyWith ρ (child p 0) x direct
+      let r ← certifyWith ρ (child p 1) y direct
       return ⟨.branch g l.val r.val, .branch h l.property r.property⟩
   | .mk _ (.let_ (.mk _ (.base (some s, .boolean))) rhs x) =>
     match h : CoreGuard.produce ρ rhs with
     | none => none
     | some g => do
-      let r ← certify (CoreLet.extend ρ s g) (child p 0) x
+      let r ← certifyWith (CoreLet.extend ρ s g) (child p 0) x direct
       return ⟨r.val, .let_ h r.property⟩
   | .mk _ (.bound x) => do
-    let r ← certify ρ (child p 0) x
+    let r ← certifyWith ρ (child p 0) x direct
     return ⟨r.val, .bound r.property⟩
   | .mk _ (.par xs) =>
     if h : 2 ≤ xs.length then do
-      let rs ← certifyArms ρ p 0 xs
+      let rs ← certifyArmsWith ρ p 0 xs direct
       return ⟨.par rs.val, .par h rs.property⟩
     else none
   | _ => none
 termination_by sizeOf e
 
-def certifyArms (ρ : CoreGuard.Bindings Sym σ) (p : Path) (i : Nat) (xs : List (E M a)) :
-    Option {rs : List (Result σ) // LowersArms ρ p i xs rs} :=
+def certifyArmsWith (ρ : CoreGuard.Bindings Sym σ) (p : Path) (i : Nat) (xs : List (E M a))
+    (direct : Option CoreDirectData.InputKeys) : Option {rs : List (Result σ) // LowersArms ρ p i xs rs} :=
   match xs with
   | [] => some ⟨[], .nil⟩
   | x :: xs => do
-    let r ← certify ρ (child p i) x
-    let rs ← certifyArms ρ p (i+1) xs
+    let r ← certifyWith ρ (child p i) x direct
+    let rs ← certifyArmsWith ρ p (i+1) xs direct
     return ⟨r.val :: rs.val, .cons r.property rs.property⟩
 termination_by sizeOf xs
 end
 
+abbrev certify (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) := certifyWith ρ p e none
+
+abbrev certifyArms (ρ : CoreGuard.Bindings Sym σ) (p : Path) (i : Nat) (xs : List (E M a)) :=
+  certifyArmsWith ρ p i xs none
+
+/-- Dependency-free projection used by the legacy `generate` entry point. -/
 def Result.preexec (r : Result σ) : Preexecution σ := (r.plan.sourceInput ⟨[], [], []⟩).build
 
 abbrev Generated (σ : Type) := {r : Result σ // idsUnique r.preexec}
@@ -270,5 +303,67 @@ abbrev Generated (σ : Type) := {r : Result σ // idsUnique r.preexec}
 def generate (ρ : CoreGuard.Bindings Sym σ) (e : E M a) : Option (Generated σ) := do
   let r ← certify ρ [] e
   if h : (ids r.val.preexec).Nodup then some ⟨r.val, h⟩ else none
+
+def walkPair (env : CoreDirectData.Taints) (p : Path) (pat : Pattern Sym) (x y : E M a) :
+    Option (CoreDirectData.Taints × Edges) := do
+  let .mk _ (.base (some s, .loaded .integer)) := pat | none
+  let src := pathId (child p 0)
+  let dst := pathId (child p 1)
+  let ⟨[], data, []⟩ ← CoreDirectData.sourcePair env s x y src dst | none
+  return (CoreDirectData.bindLoad env s src, data)
+
+mutual
+/-- The closed dependency profile. Walk the actual tree in source order, even
+through inactive branches. Outside direct pairs, only operand-free leaves
+and literal conditions are admitted; no taint-bearing result can be rebound. -/
+def walkDirect (env : CoreDirectData.Taints) (p : Path) (e : E M a) :
+    Option (CoreDirectData.Taints × Edges) :=
+  match e with
+  | .mk _ (.pure (.mk _ .unit (.val .unit)))
+  | .mk _ (.action (.mk _ (.mk _ _ (.fence _)))) => some (env, [])
+  | .mk _ (.wseq (.mk _ (.base (none, _))) x y)
+  | .mk _ (.sseq (.mk _ (.base (none, _))) x y) => do
+    let (next, l) ← walkDirect env (child p 0) x
+    let (last, r) ← walkDirect next (child p 1) y
+    return (last, l ++ r)
+  | .mk _ (.wseq pat x y) | .mk _ (.sseq pat x y) => walkPair env p pat x y
+  | .mk _ (.if_ c x y) => do
+    let _ ← CoreDirectData.literalBool c
+    let (next, l) ← walkDirect env (child p 0) x
+    let (last, r) ← walkDirect next (child p 1) y
+    return (last, l ++ r)
+  | .mk _ (.bound x) => walkDirect env (child p 0) x
+  | .mk _ (.par xs) => walkDirectArms env p 0 xs
+  | _ => none
+termination_by sizeOf e
+
+def walkDirectArms (env : CoreDirectData.Taints) (p : Path) (i : Nat) (xs : List (E M a)) :
+    Option (CoreDirectData.Taints × Edges) :=
+  match xs with
+  | [] => some (env, [])
+  | x :: xs => do
+    let (next, l) ← walkDirect env (child p i) x
+    let (last, r) ← walkDirectArms next p (i+1) xs
+    return (last, l ++ r)
+termination_by sizeOf xs
+end
+
+structure DirectResult (σ : Type) where
+  body : Result σ
+  data : Edges
+
+def DirectResult.preexec (r : DirectResult σ) : Preexecution σ :=
+  (r.body.plan.sourceInput (CoreDirectData.candidates r.data)).build
+
+abbrev DirectGenerated (σ : Type) := {r : DirectResult σ // idsUnique r.preexec}
+
+/-- Strict profile of the same variadic lowerer. Inputs mark source-clean
+pointer keys, not edges, addresses, or values. No other operands may consume
+load taint. The regular entry point continues to reject named sequences. -/
+def generateDirect (inputs : CoreDirectData.InputKeys) (e : E M a) : Option (DirectGenerated σ) := do
+  let (_, data) ← walkDirect (fun _ => []) [] e
+  let r ← certifyWith (fun _ => none) [] e (some inputs)
+  let out : DirectResult σ := ⟨r.val, data⟩
+  if h : (ids out.preexec).Nodup then some ⟨out, h⟩ else none
 
 end Silmaril.Cerberus.Bmc.CoreVariadic

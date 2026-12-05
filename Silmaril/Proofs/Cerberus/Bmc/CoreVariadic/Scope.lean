@@ -34,6 +34,7 @@ theorem to_scoped (ρ : Bmc.CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) (r
     obtain ⟨l, hl'⟩ := to_scoped ρ _ _ _ hl (by rw [BinaryPar] at hb; exact hb.1)
     obtain ⟨r, hr'⟩ := to_scoped ρ _ _ _ hr (by rw [BinaryPar] at hb; exact hb.2)
     exact ⟨_, .strong hl' hr'⟩
+  | weakDirect _ _ _ | strongDirect _ _ _ => simp [BinaryPar] at hb
   | branch hc hl hr =>
     obtain ⟨l, hl'⟩ := to_scoped ρ _ _ _ hl (by rw [BinaryPar] at hb; exact hb.1)
     obtain ⟨r, hr'⟩ := to_scoped ρ _ _ _ hr (by rw [BinaryPar] at hb; exact hb.2)

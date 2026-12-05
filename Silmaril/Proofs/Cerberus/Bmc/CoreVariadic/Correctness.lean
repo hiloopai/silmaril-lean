@@ -173,6 +173,16 @@ theorem lowers_exact (ρ : Bmc.CoreGuard.Bindings Sym σ) (p : Path) (e : E M a)
     have r := lowers_exact ρ _ _ _ h₂
     exact ⟨lawful_seq .strong none l.lawful r.lawful, seq_align .strong l.aligned r.aligned,
       by rw [occurrences]; exact append_matches l.rows r.rows⟩
+  | weakDirect _ h₁ h₂ =>
+    have l := lowers_exact ρ _ _ _ h₁
+    have r := lowers_exact ρ _ _ _ h₂
+    exact ⟨lawful_seq .weak none l.lawful r.lawful, seq_align .weak l.aligned r.aligned,
+      by rw [occurrences]; exact append_matches l.rows r.rows⟩
+  | strongDirect _ h₁ h₂ =>
+    have l := lowers_exact ρ _ _ _ h₁
+    have r := lowers_exact ρ _ _ _ h₂
+    exact ⟨lawful_seq .strong none l.lawful r.lawful, seq_align .strong l.aligned r.aligned,
+      by rw [occurrences]; exact append_matches l.rows r.rows⟩
   | branch _ h₁ h₂ =>
     have l := lowers_exact ρ _ _ _ h₁
     have r := lowers_exact ρ _ _ _ h₂

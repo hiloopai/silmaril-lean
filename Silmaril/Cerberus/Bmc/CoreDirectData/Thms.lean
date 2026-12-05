@@ -16,6 +16,13 @@ theorem derive_sound (inputs : InputKeys) (p : Path) (e : TypedExpr M a) (scope 
     (h : derive inputs p e = some (scope, data)) : Derives inputs p e scope data :=
   Proofs.Cerberus.Bmc.CoreDirectData.derive_sound inputs p e scope data h
 
+/-- The local source rule is independent of the allocator: reuse it with
+any occurrence IDs, preserving cleanliness of the designated input keys. -/
+theorem pair_taint (inputs : InputKeys) (env : Taints) (s : Sym) (x y : TypedExpr M a)
+    (src dst : ActionId) (hc : Clean inputs env) (hl : Link inputs s x y) :
+    sourcePair env s x y src dst = some (candidates [(src, dst)]) ∧ Clean inputs (bindLoad env s src) :=
+  Proofs.Cerberus.Bmc.CoreDirectData.pair_taint inputs env s x y src dst hc hl
+
 /-- Exact candidate lists, in traversal order, under empty incoming taint at
 marked input keys. This includes candidates from inactive literal branches. -/
 theorem sourceWalk_exact {inputs : InputKeys} {p : Path} {e : TypedExpr M a}

@@ -106,4 +106,49 @@ private def nestedRhs : PE := .mk [] .boolean (.let_ (binder x) (cond true) (ref
 #guard (generate outer (.mk [] (.if_ (cond true) skip (bind x wrongType skip)))).isNone
 #guard (generate outer (.mk [] (.wseq (binder x) (fence .pos) (on x)))).isNone
 
+private def rd : Sym := ⟨⟨[]⟩, 20, .none⟩
+private def wr : Sym := ⟨⟨[]⟩, 21, .none⟩
+private def loaded : Sym := ⟨⟨[]⟩, 22, .none⟩
+private def later : Sym := ⟨⟨[]⟩, 23, .none⟩
+private def inactiveBinder : Sym := ⟨⟨[]⟩, 24, .none⟩
+private def keys : Bmc.CoreDirectData.InputKeys := fun k => k == rd.key || k == wr.key
+private def cty : PE := .mk [] .ctype (.val (.ctype (.mk [] (.basic (.integer (.signed .int))))))
+private def ptr (s : Sym) : PE := .mk [] (.object .pointer) (.sym s)
+private def load (pol : Core.Polarity) : EE := .mk [] (.action (.mk pol (.mk .unknown () (.load cty (ptr rd) .na))))
+private def store (dest value : Sym) : EE := .mk [] (.action (.mk .pos (.mk .unknown ()
+  (.store false cty (ptr dest) (.mk [] (.loaded .integer) (.sym value)) .na))))
+private def named (mode : Bmc.CorePreexec.SeqMode) (s : Sym) (l r : EE) : EE :=
+  .mk [] (Bmc.CoreDirectData.seqNode mode (.mk [] (.base (some s, .loaded .integer))) l r)
+private def motif (mode : Bmc.CorePreexec.SeqMode) (s : Sym) : EE := named mode s (load .neg) (store wr s)
+private def wideData : EE := weak (par [motif .strong loaded, fence .pos, motif .weak later,
+  .mk [] (.if_ (cond true) skip (motif .strong inactiveBinder))]) (fence .pos)
+
+-- The walk retains raw inactive and weak-negative candidates. Only ordinary
+-- po filters the latter; neither parallel siblings nor the continuation
+-- acquire data edges from the first arm's load.
+#guard match generateDirect (σ := Unit) keys wideData with
+  | none => false
+  | some g =>
+    let a := (pathId [0,0,0], pathId [0,0,1])
+    let b := (pathId [0,2,0], pathId [0,2,1])
+    let c := (pathId [0,3,1,0], pathId [0,3,1,1])
+    let ids' := [a.1, a.2, pathId [0,1], b.1, b.2, c.1, c.2, pathId [1]]
+    let r := g.val
+    let s := r.body.plan.sourceInput (Bmc.CoreDirectData.candidates r.data)
+    r.data == [a,b,c] && r.preexec.data == [a,c] && r.preexec.po == [a,c] &&
+      r.preexec.addr.isEmpty && r.preexec.ctrl.isEmpty && ids r.preexec == ids' &&
+      ids'.map s.threadOf == [2,2,3,4,4,5,5,1] &&
+      r.preexec.asw.contains (a.1, pathId [1]) &&
+      guardedB r.preexec r.preexec.data () a.1 a.2 && !guardedB r.preexec r.preexec.data () c.1 c.2
+
+private def rejects (e : EE) : Bool := (generateDirect (σ := Unit) keys e).isNone
+#guard rejects (par [motif .strong loaded, store wr loaded, skip])
+#guard rejects (par [motif .strong loaded, named .weak later (load .pos) (store wr loaded), skip])
+#guard rejects (named .strong loaded (load .pos) (store loaded loaded))
+#guard rejects (named .strong loaded (load .pos) (weak (store wr loaded) (store wr loaded)))
+#guard rejects (weak (motif .strong loaded) (on loaded))
+#guard rejects (.mk [] (.if_ (cond true) skip (named .weak loaded (load .pos) (store wr later))))
+#guard (generateDirect (σ := Unit) (fun _ => false) wideData).isNone
+#guard (generate (σ := Unit) (fun _ => none) wideData).isNone
+
 end Silmaril.Tests.Cerberus.BmcCoreVariadic

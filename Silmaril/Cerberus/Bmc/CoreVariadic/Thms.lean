@@ -4,6 +4,7 @@ public import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
 public import Silmaril.Cerberus.Bmc.CoreDirectFork.Defs
 public import Silmaril.Cerberus.Core.Dynamics.Defs
 import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Data
 import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Scope
 
 @[expose] public section
@@ -46,7 +47,29 @@ theorem generate_exact (ρ : CoreGuard.Bindings Sym σ) (e : E M a) (g : Generat
     (h : generate ρ e = some g) : Lowers ρ [] e g.val ∧ Exact [] e g.val :=
   Proofs.Cerberus.Bmc.CoreVariadic.generate_exact ρ e g h
 
-/-- On binary parallel syntax, a variadic receipt entails the existing scope
+/-- The local #8098 rule supplies exactly one pair with the variadic IDs,
+and preserves source cleanliness at marked inputs. -/
+theorem walk_direct_pair (inputs : CoreDirectData.InputKeys) (env : CoreDirectData.Taints)
+    (s : Sym) (p : Path) (ann pann : List Annot) (x y : E M a) (mode : SeqMode)
+    (hc : CoreDirectData.Clean inputs env) (hl : CoreDirectData.Link inputs s x y) :
+    let src := pathId (child p 0)
+    let dst := pathId (child p 1)
+    let next := CoreDirectData.bindLoad env s src
+    walkDirect env p (.mk ann (CoreDirectData.seqNode mode (.mk pann (.base (some s, .loaded .integer))) x y)) =
+      some (next, [(src, dst)]) ∧ CoreDirectData.Clean inputs next :=
+  Proofs.Cerberus.Bmc.CoreVariadic.walk_direct_pair inputs env s p ann pann x y mode hc hl
+
+/-- A checked strict body keeps its exact occurrence/layout receipt and uses
+only the closed source walk's candidates, with the ordinary `po` filter. -/
+theorem generate_direct_exact (inputs : CoreDirectData.InputKeys) (e : E M a) (g : DirectGenerated σ)
+    (h : generateDirect inputs e = some g) :
+    Lowers (fun _ => none) [] e g.val.body ∧ Exact [] e g.val.body ∧
+    (∃ env, walkDirect (fun _ => []) [] e = some (env, g.val.data)) ∧
+    g.val.preexec.addr = [] ∧ g.val.preexec.data = g.val.data.filter g.val.preexec.po.contains ∧
+    g.val.preexec.ctrl = [] :=
+  Proofs.Cerberus.Bmc.CoreVariadic.generate_direct_exact inputs e g h
+
+/-- On binary parallel syntax without named effectful sequences, a variadic receipt entails the existing scope
 derivation. This is a scope theorem, not equality between Preexec outputs. -/
 theorem Lowers.toScoped {ρ : CoreGuard.Bindings Sym σ} {p : Path} {e : E M a} {r : Result σ}
     (h : Lowers ρ p e r) (hb : BinaryPar e) : ∃ t, ScopedBody.Scoped ρ e t :=
