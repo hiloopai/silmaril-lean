@@ -63,6 +63,9 @@ has this form, with one canonical spin `br spin ()`.
   requests differ.
 - `Witness.region_obs_silent`: a region entering a silent row observes
   nothing.
+- `Witness.region_exit_one_iff`: the region records one exchange followed
+  by an exit exactly when the entry block's run does. A branch to a silent
+  row records no exit.
 
 Not covered:
 - silent transients (silent rows that leave the silent set);
@@ -111,6 +114,14 @@ theorem oneStepS_inversion' (hcl : SilentClosed req stay) {x x' : S}
           (Silmaril.Elgot.iter (oneStepS req K stay) t).outcomes =
             (Silmaril.Elgot.iter (oneStepS req K stay) t').outcomes :=
   oneStepS_inversion hcl h
+
+/-- **One exchange, then an exit**, observed exactly when one step makes it. -/
+theorem exit_one_iff' (hcl : SilentClosed req stay) (x : S) (b : B) (e : CEvent α Φ) :
+    ((Except.ok b, FreeMonoid.of e) : Except (CCall α Φ) B × FreeMonoid (CEvent α Φ)) ∈
+        (Silmaril.Elgot.iter (oneStepS req K stay) x).outcomes ↔
+      ((Except.ok (Sum.inl b), FreeMonoid.of e) : Except (CCall α Φ) (B ⊕ S) × FreeMonoid (CEvent α Φ)) ∈
+        (oneStepS req K stay x).outcomes :=
+  exit_one_iff hcl x b e
 
 end Loop
 
@@ -198,6 +209,24 @@ theorem Witness.region_pending_iff {ch : Choice α Φ} (htot : ChoiceTotal pe ch
       ((Except.error c, 1) : Except (CCall α Φ) (CVal α Φ (flatTy R D)) × FreeMonoid (CEvent α Φ)) ∈
         (mrun (choiceModel pe ch) (w.block ⟨i.val, hi⟩).letD (env₀.snoc v)).outcomes :=
   Witness.region_pending_iff_proof htot w hS hentry hi da ha c
+
+/-- **One exchange, then an exit**, at the graph level: a branch to a silent
+row records no exit. -/
+theorem Witness.region_exit_one_iff {ch : Choice α Φ} (htot : ChoiceTotal pe ch)
+    (w : Witness g BoundCtx.nil R D) {silent : Fin blocks → Bool} (hS : SpinRows pe w silent)
+    {i : Fin (blocks + exits)} {a : LTm 0} (hentry : g.entry = .br i a) (hi : i.val < blocks)
+    (da : LDer BoundCtx.nil a (R ⟨i.val, hi⟩)) {v : CVal α Φ (R ⟨i.val, hi⟩)}
+    (ha : ∀ ch, mrun (choiceModel pe ch) da env₀ = pure v) (b : CVal α Φ (packedExitType (List.ofFn D)))
+    (e : CEvent α Φ) :
+    ((Except.ok b, FreeMonoid.of e) : Except (CCall α Φ) (CVal α Φ (packedExitType (List.ofFn D))) ×
+        FreeMonoid (CEvent α Φ)) ∈
+        obs (packedExitType (List.ofFn D))
+          ((region (choicePrimitive pe ch) (encEnv (env₀ : BoundEnv (CVal α Φ) BoundCtx.nil)) g.erase >>= fun out =>
+            pure (packedExitValue out.1 out.2) : RT)) ↔
+      ((Except.ok (Sum.inl b : CVal α Φ (flatTy R D)), FreeMonoid.of e) :
+          Except (CCall α Φ) (CVal α Φ (flatTy R D)) × FreeMonoid (CEvent α Φ)) ∈
+        (mrun (choiceModel pe ch) (w.block ⟨i.val, hi⟩).letD (env₀.snoc v)).outcomes :=
+  Witness.region_exit_one_iff_proof htot w hS hentry hi da ha b e
 
 /-- **Entering a silent row observes nothing.** -/
 theorem Witness.region_obs_silent {ch : Choice α Φ} (htot : ChoiceTotal pe ch)

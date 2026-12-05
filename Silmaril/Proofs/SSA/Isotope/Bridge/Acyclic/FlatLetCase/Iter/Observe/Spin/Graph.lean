@@ -350,6 +350,21 @@ theorem error_mem_oneStepS {B S : Type} {req : S → Option (CCall α Φ)} {K : 
       cases h
       exact Or.inl ⟨rfl, rfl⟩
 
+/-- The compiled body at the packed entry state runs the entry block. -/
+theorem mrun_graphBody_packV (w : Witness g BoundCtx.nil R D) (ch : Choice α Φ) {j : Nat} (hj : j < blocks)
+    (v : CVal α Φ (R ⟨j, hj⟩)) :
+    mrun (choiceModel pe ch) (graphBodyD w) (env₀.snoc (packV j (Positional.Iter.ofFn_at R ⟨j, hj⟩ rfl) v)) =
+      mrun (choiceModel pe ch) (w.block ⟨j, hj⟩).letD (env₀.snoc v) := by
+  obtain ⟨hi', xs', ρ', u, hu, h⟩ := mrun_dispLD_packV (choiceModel pe ch) (List.ofFn R)
+    (fun i h k => underIterL k (flatL (g.block ⟨i, by simpa using h⟩)))
+    (fun i h xs => castCtxLD (getElem_ofFn_block R i h) (underIterLD (w.block ⟨i, by simpa using h⟩).letD xs))
+    [] env₀ j (Positional.Iter.ofFn_at R ⟨j, hj⟩ rfl) v
+  refine h.trans ?_
+  rw [mrun_castCtxLD, mrun_underIterLD]
+  have e : cast (congrArg (CVal α Φ) (getElem_ofFn_block R j hi').symm) u = v :=
+    eq_of_heq ((cast_heq _ _).trans hu)
+  rw [e]
+
 /-- **The pending first request, with its operand.** A graph's region
 records the pending first request `c`, with no events, exactly when its
 entry block's single run does. A spinning region records nothing. -/
@@ -367,18 +382,7 @@ theorem Witness.region_pending_iff_proof [DecidableEq α] {ch : Choice α Φ} (h
   obtain ⟨s, ds, req, K, stay, hcl, E, hs, hK⟩ := graph_loopS w hS hentry hi da ha
   rw [region_obs_loop htot w ds E (hs ch) (hK ch), pending_mem_iff hcl, ← error_mem_oneStepS (K := K) (stay := stay),
     ← hK ch]
-  obtain ⟨hi', xs', ρ', u, hu, h⟩ := mrun_dispLD_packV (choiceModel pe ch) (List.ofFn R)
-    (fun i h k => underIterL k (flatL (g.block ⟨i, by simpa using h⟩)))
-    (fun i h xs => castCtxLD (getElem_ofFn_block R i h) (underIterLD (w.block ⟨i, by simpa using h⟩).letD xs))
-    [] env₀ i.val (Positional.Iter.ofFn_at R ⟨i.val, hi⟩ rfl) v
-  have hb : mrun (choiceModel pe ch) (graphBodyD w) (env₀.snoc (packV i.val (Positional.Iter.ofFn_at R ⟨i.val, hi⟩ rfl) v)) =
-      mrun (choiceModel pe ch) (w.block ⟨i.val, hi⟩).letD (env₀.snoc v) := by
-    refine h.trans ?_
-    rw [mrun_castCtxLD, mrun_underIterLD]
-    have e : cast (congrArg (CVal α Φ) (getElem_ofFn_block R i.val hi').symm) u = v :=
-      eq_of_heq ((cast_heq _ _).trans hu)
-    rw [e]
-  rw [hb]
+  rw [mrun_graphBody_packV]
 
 theorem mrun_silent_block (w : Witness g BoundCtx.nil R D) {silent : Fin blocks → Bool} (hS : SpinRows pe w silent)
     {j : Fin blocks} (hj : silent j = true) (ch : Choice α Φ) (x : CVal α Φ (R j)) (c : CCall α Φ) :
@@ -461,6 +465,26 @@ theorem Witness.regionValidity_iff_obs_spin_proof (hvis : ∀ f : Φ, ¬ IsPure 
         (.iter (Morphism.CaseIter.embed s) (Morphism.CaseIter.embed (graphBodyL g R))) (packedExitType (List.ofFn D)) :=
       .equiv E
     exact A₁.trans (T.trans (.equiv E'.symm))
+
+/-- **One exchange, then an exit.** The region records the exchange `e`
+followed by the exit `b` exactly when the entry block's single run does. A
+branch to a silent row records no exit. -/
+theorem Witness.region_exit_one_iff_proof {ch : Choice α Φ} (htot : ChoiceTotal pe ch)
+    (w : Witness g BoundCtx.nil R D) {silent : Fin blocks → Bool} (hS : SpinRows pe w silent)
+    {i : Fin (blocks + exits)} {a : LTm 0} (hentry : g.entry = .br i a) (hi : i.val < blocks)
+    (da : LDer BoundCtx.nil a (R ⟨i.val, hi⟩)) {v : CVal α Φ (R ⟨i.val, hi⟩)}
+    (ha : ∀ ch, mrun (choiceModel pe ch) da env₀ = pure v) (b : CVal α Φ (packedExitType (List.ofFn D)))
+    (e : CEvent α Φ) :
+    ((Except.ok b, FreeMonoid.of e) : Except (CCall α Φ) (CVal α Φ (packedExitType (List.ofFn D))) ×
+        FreeMonoid (CEvent α Φ)) ∈
+        obs (packedExitType (List.ofFn D))
+          ((region (choicePrimitive pe ch) (encEnv (env₀ : BoundEnv (CVal α Φ) BoundCtx.nil)) g.erase >>= fun out =>
+            pure (packedExitValue out.1 out.2) : RT)) ↔
+      ((Except.ok (Sum.inl b : CVal α Φ (flatTy R D)), FreeMonoid.of e) :
+          Except (CCall α Φ) (CVal α Φ (flatTy R D)) × FreeMonoid (CEvent α Φ)) ∈
+        (mrun (choiceModel pe ch) (w.block ⟨i.val, hi⟩).letD (env₀.snoc v)).outcomes := by
+  obtain ⟨s, ds, req, K, stay, hcl, E, hs, hK⟩ := graph_loopS w hS hentry hi da ha
+  rw [region_obs_loop htot w ds E (hs ch) (hK ch), exit_one_iff hcl, ← hK ch, mrun_graphBody_packV]
 
 omit [DecidableEq α] in
 theorem SpinRowsSyn.spinRows (hvis : ∀ f : Φ, ¬ IsPure pe f) (w : Witness g BoundCtx.nil R D)

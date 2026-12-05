@@ -2980,11 +2980,60 @@ The continuation cannot jump back to its own label.
         equivalent to a pending request followed by the spin
         (`cyc_spin_invalid'`).
     - Not covered:
-      - silent transients and dead rows (classified graphs must drop dead
-        rows first, as in `cycFinal`);
+      - silent transients, and dead rows that have not been pruned (see
+        below);
       - captures and non-enumeration states;
       - mixed signatures with declared-pure primitives;
       - extracting the row classification from arbitrary source syntax;
+      - RTL.
+
+    *Classification, pruning and the converse, end to end*
+    ([`Prune/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Thms.lean),
+    [`Prune/Pipeline/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Pipeline/Thms.lean)).
+    - **Generic pruning.** `restrictFlat keep f h` renames every jump of `f`
+      to the retained rows' new indices.
+      - It takes a proof `h` that every target is retained, so deleted rows
+        receive no meaning or value.
+      - Payloads and the ordered exit list are unchanged.
+      - `prune_equiv'` is #8131's dead-row extension theorem: uniformity
+        along the pure inclusion of retained rows.
+    - **Classified graphs.** `retained` keeps the visible rows, plus the
+      chosen spin when it diverges. `hspin` requires the chosen spin to
+      diverge whenever some row diverges.
+      - The classification's exact targets prove that the entry and every
+        retained block jump only to retained rows (`classified_keep_entry'`,
+        `classified_keep_block'`).
+      - With no diverging row the classification is the deletion
+        (`classified_eq_deleted'`), so no spin row is kept.
+      - `FiniteCFG.pruned` lies in #8177's syntactic fragment
+        (`pruned_rows'`).
+    - **End to end** (`Witness.regionValidity_iff_obs_classified`). For two
+      original graphs, native region validity holds iff the typed weak
+      observations agree under every total choice. The hypotheses are:
+      - forwarding form (`SilentFwd`);
+      - every visible row a `oneRequestBlock`;
+      - enumeration parameters;
+      - a visible entry;
+      - a fully visible signature.
+
+      Observations move to the pruned graphs by soundness. #8177's converse
+      gives validity there, which returns along the same derivations.
+    - #8177's graph lemmas gain `Witness.region_exit_one_iff`: one exchange
+      then an exit is observed exactly when the entry block's run makes it.
+    - *Regression*
+      ([`Prune/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Example/Thms.lean)):
+      - #8152's state-dependent `escG` is expanded, normalized, classified
+        and pruned to `escP`: the request, then exit `1` (the second ordered
+        exit) on `inl`, or the spin on `inr`.
+      - A variant `escNormX` exits through exit `0` on `inr`; it prunes to a
+        one-row table with no spin.
+      - `esc_x_iff'` states the converse from the original `escG`.
+      - `esc_x_invalid'` rejects the pair. After the `inr` reply `escG`
+        never exits, and the variant does.
+    - Not covered:
+      - automatic source certificate extraction;
+      - captures;
+      - mixed signatures;
       - RTL.
 
     Also not covered: pair binders inside silent components, mixed

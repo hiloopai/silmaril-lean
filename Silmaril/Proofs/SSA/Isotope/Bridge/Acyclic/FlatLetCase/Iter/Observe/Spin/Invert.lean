@@ -143,4 +143,48 @@ theorem oneStepS_inversion (hcl : SilentClosed req stay) {x x' : S}
     exact absurd hp (ok_one_not_mem hcl t b')
   · exact Or.inr ⟨t, t', rfl, rfl, heq⟩
 
+theorem of_eq_of_mul_iff {E : Type} (e e' : E) (v : FreeMonoid E) :
+    FreeMonoid.of e = FreeMonoid.of e' * v ↔ e = e' ∧ v = 1 := by
+  constructor
+  · intro h
+    have := of_mul_inj (show FreeMonoid.of e * 1 = FreeMonoid.of e' * v by rw [mul_one]; exact h)
+    exact ⟨this.1, this.2.symm⟩
+  · rintro ⟨rfl, rfl⟩
+    rw [mul_one]
+
+/-- **A single exchange, then an exit**, is observed exactly when one step
+makes that exchange and exits. A step into a silent state is not an exit. -/
+theorem exit_one_iff (hcl : SilentClosed req stay) (x : S) (b : B) (e : CEvent α Φ) :
+    ((Except.ok b, FreeMonoid.of e) : Except (CCall α Φ) B × FreeMonoid (CEvent α Φ)) ∈
+        (Silmaril.Elgot.iter (oneStepS req K stay) x).outcomes ↔
+      ((Except.ok (Sum.inl b), FreeMonoid.of e) : Except (CCall α Φ) (B ⊕ S) × FreeMonoid (CEvent α Φ)) ∈
+        (oneStepS req K stay x).outcomes := by
+  cases hx : req x with
+  | none =>
+    rw [iter_silent hcl hx]
+    simp only [oneStepS, hx, mem_pure_iff, Set.mem_empty_iff_false, false_iff]
+    simp
+  | some c =>
+    rw [mem_iter_oneStepS hx]
+    simp only [oneStepS, hx]
+    rw [mem_pending_bind]
+    constructor
+    · rintro (⟨he, -⟩ | ⟨y, v, hv, hw⟩)
+      · cases he
+      · obtain ⟨rfl, rfl⟩ := (of_eq_of_mul_iff _ _ _).mp hw
+        refine Or.inr ⟨y, 1, ?_, (mul_one _).symm⟩
+        rw [mem_pure_iff]
+        rcases hK : K x ⟨c.generator, c.argument, y⟩ with b' | t <;> rw [hK] at hv
+        · simp only [Sum.elim_inl, mem_pure_iff, Prod.mk.injEq, Except.ok.injEq, and_true] at hv
+          rw [hv]
+        · exact absurd hv (ok_one_not_mem hcl t b)
+    · rintro (⟨he, -⟩ | ⟨y, v, hv, hw⟩)
+      · cases he
+      · obtain ⟨rfl, rfl⟩ := (of_eq_of_mul_iff _ _ _).mp hw
+        refine Or.inr ⟨y, 1, ?_, (mul_one _).symm⟩
+        rw [mem_pure_iff] at hv
+        simp only [Prod.mk.injEq, Except.ok.injEq, and_true] at hv
+        rw [← hv]
+        rfl
+
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase
