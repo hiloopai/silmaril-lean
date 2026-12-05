@@ -77,6 +77,59 @@ private def renameEdges (r : Renaming) (es : Edges) : Except String Edges :=
 private def restrict (ids : List Nat) (es : Edges) : Edges :=
   es.filter fun (a,b) => ids.contains a && ids.contains b
 
+/-- Compare the active extraction domain of any admitted NA integer candidate.
+The payloads and local address indices are supplied by its producer. -/
+def compareExtraction {σ : Type} (pre : Preexecution σ) (v : σ)
+    (cand : ConcreteRC11.Candidate (ids pre).length) (base : Vertex pre → SameLoc.Address)
+    (payload : CoreVariadic.ScalarValues (ids pre).length) (up : Capture) (r : Renaming)
+    (result : Int) : Except String Unit := do
+    require ((ids pre).eraseDups.length == (ids pre).length) "duplicate carrier ID"
+    let is := List.finRange (ids pre).length
+    let .ok (.execution view) := GenericExtraction.Cached.extract pre v cand false
+      | .error "candidate did not extract"
+    require (exactSet (r.events.map Prod.fst) (up.actions.map Row.id) &&
+      exactSet (r.events.map Prod.snd) view.blocking.guardTrue) "event bijection"
+    let ordinary := up.actions.filter fun a => a.thread != -1
+    require (ordinary.all (fun a => a.thread ≥ 0) &&
+      exactSet (r.threads.map Prod.fst) ((ordinary.map fun a => a.thread.toNat).eraseDups) &&
+      exactSet (r.threads.map Prod.snd) view.preexec.threads) "thread bijection"
+    let checkedRows ← up.actions.mapM fun a => do
+      let some id := r.events.lookup a.id | .error "unknown action"
+      let some i := is.find? fun i => actionId pre i == id | .error "unknown carrier row"
+      let e := cand.event i
+      let (kind, value) ← match e.form with
+        | .store .na => pure ("store-na", payload.storePayload i)
+        | .load .na => pure ("load-na", payload.readResult i)
+        | _ => .error "not an NA load/store"
+      let tid ← match e.thread with
+        | .initial => pure (-1 : Int)
+        | .ordinary t =>
+          let some (t', _) := r.threads.find? fun (_,v) => v == t | .error "unknown thread"
+          pure (Int.ofNat t')
+      require (a.kind == kind && a.thread == tid && a.value == value) "action kind, thread or payload"
+      return (a, id, base i)
+    for (a, _, x) in checkedRows do
+      for (b, _, y) in checkedRows do
+        require ((a.address == b.address) == (x == y)) "address partition"
+    let po ← renameEdges r up.po
+    let asw ← renameEdges r up.asw
+    let rf ← renameEdges r up.rf
+    let co ← renameEdges r up.co
+    let sameLoc ← renameEdges r up.sameLoc
+    let active := is.filter fun i => view.blocking.guardTrue.contains (actionId pre i)
+    let leanLoc := active.flatMap fun i => active.filterMap fun j =>
+      if cand.sameLoc i j then some (actionId pre i, actionId pre j) else none
+    require (exactSet sameLoc leanLoc) "same_loc"
+    let vis := view.preexec.actions.map ActionView.id
+    require (exactSet vis (checkedRows.filterMap fun (a, id, _) => if a.thread == -1 then none else some id))
+      "visible action set"
+    require (exactSet po (blockingRelation pre v cand false .po) && exactSet (restrict vis po) view.preexec.sb) "po / sb"
+    require (exactSet asw (blockingRelation pre v cand false .asw) && exactSet (restrict vis asw) view.preexec.asw) "asw"
+    require (exactSet rf view.blocking.rfTrue && exactSet (restrict vis rf) view.witness.rf) "rf"
+    require (exactSet co view.blocking.coTrue && exactSet (restrict vis co) view.witness.mo) "co / mo"
+    require (up.raceFree && view.raceFree) "not race-free"
+    require (up.result == result) "upstream return mismatch"
+
 variable {file : TypedFile} {conversion fn : Sym} {o : Observations} {ambient : Core.Dynamics.Env}
   {p : Prepared file conversion fn o ambient} {thread : Nat}
 
@@ -95,51 +148,8 @@ def compareGraph (g : Profile p thread) (c : Compiled g) (m : Model) (_ : (scrip
       of_decide_eq_true (List.all_eq_true.mp h i (List.mem_finRange i))
     let w := WitnessSmt.decode m hr
     let z := WitnessSmt.readInt m readName
-    let cand := g.candidate w z
-    let .ok (.execution view) := GenericExtraction.Cached.extract pre () cand false
-      | .error "staged witness did not extract"
-    require (exactSet (r.events.map Prod.fst) (up.actions.map Row.id) &&
-      exactSet (r.events.map Prod.snd) view.blocking.guardTrue) "event bijection"
-    let ordinary := up.actions.filter fun a => a.thread != -1
-    require (ordinary.all (fun a => a.thread ≥ 0) &&
-      exactSet (r.threads.map Prod.fst) ((ordinary.map fun a => a.thread.toNat).eraseDups) &&
-      exactSet (r.threads.map Prod.snd) view.preexec.threads) "thread bijection"
-    let payload := values p thread z
-    let checkedRows ← up.actions.mapM fun a => do
-      let some id := r.events.lookup a.id | .error "unknown action"
-      let some i := is.find? fun i => actionId pre i == id | .error "unknown carrier row"
-      let e := cand.event i
-      let (kind, value) ← match e.form with
-        | .store .na => pure ("store-na", payload.storePayload i)
-        | .load .na => pure ("load-na", payload.readResult i)
-        | _ => .error "not an NA load/store"
-      let tid ← match e.thread with
-        | .initial => pure (-1 : Int)
-        | .ordinary t =>
-          let some (t', _) := r.threads.find? fun (_,v) => v == t | .error "unknown thread"
-          pure (Int.ofNat t')
-      require (a.kind == kind && a.thread == tid && a.value == value) "action kind, thread or payload"
-      return (a, id, (span p thread i).base)
-    for (a, _, x) in checkedRows do
-      for (b, _, y) in checkedRows do
-        require ((a.address == b.address) == (x == y)) "address partition"
-    let po ← renameEdges r up.po
-    let asw ← renameEdges r up.asw
-    let rf ← renameEdges r up.rf
-    let co ← renameEdges r up.co
-    let sameLoc ← renameEdges r up.sameLoc
-    let leanLoc := is.flatMap fun i => is.filterMap fun j =>
-      if cand.sameLoc i j then some (actionId pre i, actionId pre j) else none
-    require (exactSet sameLoc leanLoc) "same_loc"
-    let vis := view.preexec.actions.map ActionView.id
-    require (exactSet vis (checkedRows.filterMap fun (a, id, _) => if a.thread == -1 then none else some id))
-      "visible action set"
-    require (exactSet po (blockingRelation pre () cand false .po) && exactSet (restrict vis po) view.preexec.sb) "po / sb"
-    require (exactSet asw (blockingRelation pre () cand false .asw) && exactSet (restrict vis asw) view.preexec.asw) "asw"
-    require (exactSet rf view.blocking.rfTrue && exactSet (restrict vis rf) view.witness.rf) "rf"
-    require (exactSet co view.blocking.coTrue && exactSet (restrict vis co) view.witness.mo) "co / mo"
-    require (up.raceFree && view.raceFree) "not race-free"
-    require (up.result == result && z == result) "upstream return, operational return or staged read"
+    compareExtraction pre () (g.candidate w z) (fun i => (span p thread i).base) (values p thread z) up r result
+    require (z == result) "operational return or staged read mismatch"
   else .error "witness range"
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1
