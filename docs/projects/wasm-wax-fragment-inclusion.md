@@ -312,14 +312,18 @@ taking the last parameter if a name repeats.
   `lowerEntry` and the resolver's local space satisfy `LocalsAgree`. That space is the
   parameter ids of the emitted type use (`funcType_paramIds`), then the allocated locals.
 
-**Counterexample: repeated parameter names.** The fragment compiler accepts
-`fn f(x: i32, x: i32) -> i32 { x }`, reading the second parameter. The full pipeline fails in
-resolution with `unknown local $x_2`.
-- `lowerFuncWith` renames the repeated parameter with `Namespace.add`.
-- The type use it emits keeps the source names (`Lower.funcType`).
+**Counterexample: repeated parameter names.** Take `fn f(x: i32, x: i32) -> i32 { x }`.
+- **Upstream Wax v0.3.0** (the pinned release binary, SHA-256 `b30db250…7c9ed`) rejects it with
+  `Several parameters have the same name 'x'`. No binding is selected.
+- **The full pipeline** also rejects it, but only in resolution, with `unknown local $x_2`.
+  `lowerFuncWith` renames the repeated parameter with `Namespace.add`, while the type use it
+  emits keeps the source names (`Lower.funcType`).
+- **The fragment compiler** accepts it, binding the last parameter. That is outside upstream's
+  language.
 
-So `LocalsAgree` is proved only for distinct names. The same renaming would apply to reserved
-words. The full parser rejected those tried as parameter names (`on`, `nan`, `open`).
+The comparison is on #7861 for the lowering owner, and the production fix is tracked in #8013;
+it should follow upstream. `LocalsAgree` keeps its premise that parameter names are distinct and
+not reserved. Upstream's parser and the full parser both reject `on` as a parameter name.
 
 ### Proved next: check position (`Fragment.LowerScalar.Checked`)
 
@@ -334,6 +338,17 @@ words. The full parser rejected those tried as parameter names (`on`, `nan`, `op
 - `elabSeqAt_scalar_frame`: so a sequence of scalar statements frames the store also when its
   trailing statement is checked against a single result, as in a function body.
 
+### Proved next: scalar function bodies (`Fragment.LowerScalar.Body`)
+
+- `funcBody_body`: whenever the production `funcBody` succeeds, it elaborated the body's
+  statement sequence from a state that keeps the scope invariant and frames the entry store.
+  The steps before it are covered: the result cells, `returns`, and the body label.
+- `elabFunc_scalar_body`: take `Elab.run` of a production function (`Elab.configWith`) with
+  scalar parameters and scalar statements. The body's statement sequence runs from a state
+  satisfying `EnvOk (paramsΓ ps)`, and the parameters' settled types survive to its end.
+- Not covered: the final check of the body's values against the results (`checkValues`). It
+  needs each statement's result cell (obligation 1).
+
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
    form: literal settling, `let`/`set`/`tee`, and block joins. Check position is done for
@@ -341,13 +356,13 @@ words. The full parser rejected those tried as parameter names (`on`, `nan`, `op
    that assumption. Reference statements need a weaker frame, by the
    counterexample above.
    The relation of `seqWith`'s result list to the statements (tree `i` is `Settled` for
-   statement `i`) is not yet stated.
-2. **Locals.** Entry is done for scalar parameters. Remaining:
-   - carry `EnvOk` through `funcBody`'s prelude (result cells and the body label) into
-     `elabSeqAt` (whose frame is now proved, `elabSeqAt_scalar_frame`);
+   statement `i`) is not yet stated. It is needed for the final `checkValues` of a function
+   body.
+2. **Locals.** Entry and the function prelude are done for scalar parameters. Remaining:
    - relate the elaborator's and the lowering's parameter lists (`funcSigOf`);
    - `let`/`set`/`tee`, with allocation order;
-   - repeated parameter names: a fix in full lowering, or an exclusion.
+   - repeated parameter names: upstream rejects them, and the fix belongs in the full pipeline
+     (#8013, #7861).
 3. **Literals.** The encoding layer is #7968 (fragment owner): `int_agrees`, `neg_int_agrees`,
    `float_agrees`. Still needed: literal typing (flexible literals and the elaborator's literal
    cells), and adding literal nodes to `scalarCode`, `Settled` and both dispatcher proofs.
@@ -377,5 +392,6 @@ lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Sequence.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Entry.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Checked.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Body.Thms
 bash scripts/check-layout.sh
 ```
