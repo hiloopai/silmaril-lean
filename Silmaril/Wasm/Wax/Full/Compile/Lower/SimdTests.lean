@@ -62,12 +62,14 @@ def v128 (member : String) (args : List (Instr Loc)) : Instr Loc :=
 /-! ## The dispatcher
 
 The shared dispatcher (`Elab.elabWith`, `Lower.lowerWith`), with the lanes in the registry
-order of #7730: control, numeric methods, (memory,) **SIMD**, handlers, direct calls. -/
+order of #7730: control, numeric methods, memory, **SIMD**, handlers, direct calls. -/
 
 def elabLanes : List ElabLane :=
-  [Elab.Control.lane, Elab.Methods.lane, Elab.Simd.lane, Elab.Handlers.lane, Elab.DirectCall.lane]
+  [Elab.Control.lane, Elab.Methods.lane, Elab.Memory.lane, Elab.Simd.lane, Elab.Handlers.lane,
+   Elab.DirectCall.lane]
 def lowerLanes : List LowerLane :=
-  [Lower.Control.lane, Lower.Methods.lane, Lower.Simd.lane, Lower.Handlers.lane, Lower.DirectCall.lane]
+  [Lower.Control.lane, Lower.Methods.lane, Lower.Memory.lane, Lower.Simd.lane, Lower.Handlers.lane,
+   Lower.DirectCall.lane]
 
 def elabT (i : Instr Loc) : ElabM TypedInstr := Elab.elabWith { lanes := elabLanes } i
 def lowerT (i : TypedInstr) : LowerM (List TInstr) := Lower.lowerWith lowerLanes i
