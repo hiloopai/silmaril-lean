@@ -267,23 +267,50 @@ def holeEvents.children : InstrDesc Loc → List (Instr Loc)
   | .select c a b => [a, b, c]
   | _ => []
 
-/-- `holeEvents` with explicit fuel (the nesting depth it may descend). -/
-def holeEventsAt : Nat → Instr Loc → List (Bool × Loc)
-  | 0, _ => []
-  | n + 1, i =>
-    match i.desc with
-    | .hole => [(true, i.info)]
-    | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
-    | d => (holeEvents.children d).flatMap (holeEventsAt n) ++ [(false, i.info)]
-
-/-- The fuel of `holeEvents`: a bound on operand nesting depth, far beyond any nesting the
-stack allows. With it `holeEvents` is a total function that proofs can unfold. -/
-def holeEventsFuel : Nat := 100000
+/-- Every operand is strictly smaller than the instruction it belongs to (`sizeOf`): the
+termination measure of `holeEvents`. -/
+theorem holeEvents.children_sizeOf_lt {d : InstrDesc Loc} {c : Instr Loc}
+    (h : c ∈ holeEvents.children d) : sizeOf c < sizeOf d := by
+  have hl : ∀ {l : List (Instr Loc)}, c ∈ l → sizeOf c < sizeOf l :=
+    fun h => List.sizeOf_lt_of_mem h
+  have hf : ∀ {fs : List (Ident × Option (Instr Loc))}, c ∈ fs.filterMap (·.2) →
+      sizeOf c < sizeOf fs := by
+    intro fs h
+    obtain ⟨⟨x, o⟩, hm, ho⟩ := List.mem_filterMap.1 h
+    cases ho
+    have := List.sizeOf_lt_of_mem hm
+    simp at this; omega
+  cases d <;> simp only [holeEvents.children] at h
+  all_goals try (simp at h; done)
+  all_goals try (rcases List.mem_append.1 h with h | h)
+  all_goals try (have := hl h; simp at this ⊢ <;> omega)
+  all_goals try (have := hf h; simp at this ⊢ <;> omega)
+  all_goals try (simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+                 rcases h with rfl | rfl | rfl <;> simp <;> omega)
+  all_goals
+    rename_i o
+    cases o <;> simp at h
+    subst h; simp; omega
 
 /-- The emission events of an operand tree, in order: `(true, loc)` for a hole (an
 ascribed hole `_ as t` emits nothing either), `(false, loc)` for an emitted
-instruction. Only the operand positions `count_holes` descends into are walked. -/
-def holeEvents (i : Instr Loc) : List (Bool × Loc) := holeEventsAt holeEventsFuel i
+instruction. Only the operand positions `count_holes` descends into are walked.
+
+The walk is unbounded: it recurses on every operand (`holeEvents.children`), by
+well-founded recursion on `sizeOf`, so it is total on every tree without a depth bound. -/
+def holeEvents (i : Instr Loc) : List (Bool × Loc) :=
+  match _h : i.desc with
+  | .hole => [(true, i.info)]
+  | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
+  | d => (holeEvents.children d).attach.flatMap (fun c => holeEvents c.1) ++ [(false, i.info)]
+termination_by sizeOf i
+decreasing_by
+  cases i
+  have hd : (Instr.mk _ _ _ : Instr Loc).desc = _ := _h
+  dsimp only [Instr.desc] at hd
+  subst hd
+  have := holeEvents.children_sizeOf_lt c.2
+  simp only [Instr.mk.sizeOf_spec]; omega
 
 /-- The parameter count of a block-like statement, which takes its arguments off the
 stack. -/
