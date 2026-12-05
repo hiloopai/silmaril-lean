@@ -2887,11 +2887,39 @@ The continuation cannot jump back to its own label.
     - `read_valid`: their compiled regions are therefore valid, derived
       through the block-read iff.
 
+    *Multi-request RTL blocks*
+    ([`compiledRegionValidity_iff_choiceObs_certified`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Thms.lean)).
+    The one-request premise can be replaced by an open SSA certificate
+    (#8104) on the capture-exposing elaboration, `O.g.erase = g.erase`.
+    Under the same source conditions (distinct, read-only, enumeration
+    captures; matched stores at each valuation; a visible signature),
+    compiled region validity holds iff the actual mutable RTL runs have
+    equal typed weak observations. The certificate supplies the entry,
+    row and phase types. The proof composes `choiceRun_eq_captures` with
+    `ocertified_regionValidity_iff_obs`.
+
+    Regression
+    ([`twoReq_split_choiceObs`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Cert/Example/Thms.lean)):
+    - `twoReqR`'s block `0` makes two requests, `r1 := poll(()); p := r1;
+      r2 := poll(())`. It then reads the capture `x` to jump to block `1`
+      or back to block `0`, or exits with `p`. The table is not
+      one-request.
+    - `splitR` is the same program with one request per block.
+    - Both are accepted in capture-exposing mode, and both are `ReadOnly`
+      by evaluation.
+    - Their elaborations carry certificates; in the inlined tail the
+      capture is `bv 5`.
+    - At every valuation, the certified step is exactly the specialized
+      split elaboration. So the compiled regions are valid by derivation,
+      and the iff then gives equal observations of the actual RTL runs.
+    - The certificate is checked on the elaborated SSA. A source-level RTL
+      certificate that elaborates to it is not yet proved.
+
     Writable captures, non-enumeration captures, and native RTL validity or
     refinement are not claimed.
-    Still excluded for named RTL tables: multi-request or silent blocks,
-    mixed pure signatures, non-enumeration parameters, RTL equivalence or
-    refinement, and unrestricted CFGs.
+    Still excluded for named RTL tables: silent blocks, multi-request blocks
+    without an SSA certificate, mixed pure signatures, non-enumeration
+    parameters, RTL equivalence or refinement, and unrestricted CFGs.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long

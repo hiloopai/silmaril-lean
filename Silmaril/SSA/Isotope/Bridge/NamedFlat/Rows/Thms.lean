@@ -6,7 +6,9 @@ public import Silmaril.SSA.Isotope.LambdaSSA.Semantics.ITree.Lift.Defs
 public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Captures.Defs
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.OneRequest.Observe.Thms
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Specialize.Thms
+public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Observe.OpenCert.Thms
 import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Rows.Observe
+import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Rows.Cert
 
 /-! # Capture-exposing elaboration and its compiled validity iff
 
@@ -42,6 +44,24 @@ for every total choice and every valuation, the actual RTL runs from stores
 holding it have equal typed weak observations. The certificate is
 `elaborateWith_oneRequest'`; the converse is the open SSA converse
 (#7975).
+
+**Multi-request blocks** (`compiledRegionValidity_iff_choiceObs_certified`).
+The one-request hypothesis can be replaced by a certificate on the
+elaborated SSA: an open certified graph (#8104) whose region is the
+elaboration's (`O.g.erase = g.erase`). Its rows may inline several requests,
+and its later segments may read captures directly. The conditions on the
+source are:
+- distinct captures;
+- read-only captures (`ReadOnly`);
+- per-valuation matching stores;
+- enumeration captures and states;
+- a fully visible signature.
+
+The certificate supplies the entry's shape, row types and segment
+structure. Compiled region validity holds iff the actual mutable RTL runs
+have equal typed weak observations. The converse is
+`ocertified_regionValidity_iff_obs`. The RTL source is not required to be
+one-request.
 
 **Not claimed.**
 - Writable captures.
@@ -149,5 +169,30 @@ theorem compiledRegionValidity_iff_choiceObs_blockRead (hvis : ∀ f : Φ, ¬ Is
           choiceObs pe ch graph' exits store' (packedExitType (List.ofFn D)) :=
   compiledRegionValidity_iff_choiceObs_blockRead_proof hvis graph graph' exits captures hinj accepted accepted'
     hro hro' hone hone' w w' hg hg' hβ hR hR' hentry hi hfa da hentry' hi' hfa' da'
+
+/-- **Compiled validity iff for certified multi-request RTL tables.** The
+elaborations carry open SSA certificates (#8104); blocks may make several
+requests and read read-only captures directly. -/
+theorem compiledRegionValidity_iff_choiceObs_certified (hvis : ∀ f : Φ, ¬ IsPure pe f)
+    (graph graph' : CFG V K Φ) (exits : List K) {c : Nat} (captures : Fin c → V)
+    (hinj : Function.Injective captures)
+    {g : LambdaSSA.FiniteCFG Φ graph.blocks.length exits.length c}
+    {g' : LambdaSSA.FiniteCFG Φ graph'.blocks.length exits.length c}
+    (accepted : elaborateCaptures graph exits captures = some g)
+    (accepted' : elaborateCaptures graph' exits captures = some g')
+    (hro : CFG.Cyclic.Captures.ReadOnly (Finset.univ.image captures) graph)
+    (hro' : CFG.Cyclic.Captures.ReadOnly (Finset.univ.image captures) graph')
+    {β : BoundCtx (Ty α) c} (hβ : ∀ i, IsEnum (β.get i)) {D : Fin exits.length → Ty α}
+    (O O' : OCertGraph α Φ β D) (hO : O.g.erase = g.erase) (hO' : O'.g.erase = g'.erase)
+    (hg : LambdaSSA.Region.HasType β.toList g.erase (List.ofFn D))
+    (hg' : LambdaSSA.Region.HasType β.toList g'.erase (List.ofFn D)) :
+    RepairedRegionValidity pe hg hg' ↔ ∀ ch, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) β,
+      ∀ store store' : V → Value (ULift.{1} (RAtom α Φ)),
+        (∀ i : Fin c, (encEnv ρ i.val).map ULift.up = store (captures i)) →
+        (∀ i : Fin c, (encEnv ρ i.val).map ULift.up = store' (captures i)) →
+        choiceObs pe ch graph exits store (packedExitType (List.ofFn D)) =
+          choiceObs pe ch graph' exits store' (packedExitType (List.ofFn D)) :=
+  compiledRegionValidity_iff_choiceObs_certified_proof hvis graph graph' exits captures hinj accepted accepted'
+    hro hro' hβ O O' hO hO' hg hg'
 
 end Silmaril.Isotope.Bridge.NamedFlat
