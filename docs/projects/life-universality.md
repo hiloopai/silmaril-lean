@@ -39,6 +39,11 @@ LeanTheory and Silmaril CA modules and accepts only `propext`,
 `Classical.choice` and `Quot.sound` as axioms. The dedicated universality header reaches LeanTheory through
 private imports of its proof modules.
 
+Overlapping runs on the same pull request can supersede each other when
+they check out the same test merge commit. The surviving run checks the
+pin, builds cold and audits the declaration bodies for that revision.
+Distinct test merge commits, main pushes and manual dispatches run independently.
+
 ## Sources
 
 - Siddhartha Gadgil and LeanTheory contributors, Apache-2.0. The reduction
