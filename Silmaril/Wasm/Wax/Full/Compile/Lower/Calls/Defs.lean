@@ -98,7 +98,7 @@ def targetsCarrier : TInstr → Bool
 
 /-- The placement check of `Validation.check_hints` for the instruction a call's hints
 land on. Upstream runs it on the lowered module (`wax` validates its output), so a
-hint that lands on an intrinsic (`i64.add128`, `atomic.fence`) or on the `return` of
+hint that lands on an intrinsic (`i64.add128`) or on the `return` of
 `become` on an intrinsic is rejected, not dropped. -/
 def checkCarrier (h : Hints) (code : List TInstr) : Except String Unit := do
   if Hints.isEmpty h then return
@@ -132,7 +132,6 @@ def callOp {ι : Type} (remap : String → String) (refType : Option ValType) :
     | some (.ref ⟨_, .type_ ft⟩) | some (.ref ⟨_, .exact ft⟩) => .ok (.callRef (index remap ft))
     | _ => .error "call_ref on a callee that is not a typed function reference"
   | .path ns n => match ns.desc, n.desc with
-    | "atomic", "fence" => .ok .atomicFence
     | "i64", "add128" => .ok .add128
     | "i64", "sub128" => .ok .sub128
     | "i64", "mul_wide_s" => .ok (.mulWide .signed)
@@ -141,12 +140,12 @@ def callOp {ι : Type} (remap : String → String) (refType : Option ValType) :
   | .method _ _ => .error "not lowered yet: method calls belong to the memory and gc lanes"
 
 /-- The calls the lowering owns: those `Elab.Calls.ownsCallee` accepted. After
-elaboration a `path` callee is one of this lane's intrinsics (`i64::…`,
-`atomic::fence`) or an error already reported, so only those two namespaces are kept. -/
+elaboration a `path` callee is one of this lane's `i64::…` intrinsics or an error
+already reported, so only that namespace is kept. -/
 def owns {ι : Type} (callee : Instr ι) : Bool :=
   match callee.desc with
   | .structGet .. => false
-  | .path ns _ => ns.desc == "i64" || ns.desc == "atomic"
+  | .path ns _ => ns.desc == "i64"
   | _ => true
 
 section Lower
@@ -174,14 +173,18 @@ def tailOf (code : List TInstr) : List TInstr :=
   | some r => code.dropLast ++ [r]
   | none => code ++ [.return]
 
-/-- The calls lane's lowering entry, with the node's hints applied. Any other
-instruction, and a call this lane does not own (`owns`), is not this lane's (`none`). -/
+/-- The calls lane's lowering entry, with the node's hints applied: every tail call,
+and the calls this lane owns (`owns`). Any other instruction is not this lane's
+(`none`). -/
 def lower? (i : TypedInstr) : Option (LowerM (List TInstr)) :=
   match i.desc with
   | .call f args => if owns f then some do
       hint (← read).info.remap i.hints (← lowerCall env recur f args) else none
-  | .tailCall f args => if owns f then some do
-      hint (← read).info.remap i.hints (tailOf (← lowerCall env recur f args)) else none
+  | .tailCall f args => some do
+    let code ← if owns f then lowerCall env recur f args
+      -- A call another lane owns: lowered by that lane from the call's annotation.
+      else recur (.mk (.call f args) i.info {})
+    hint (← read).info.remap i.hints (tailOf code)
   | _ => none
 
 /-- A name read as a value that denotes a function, not shadowed by a local: the

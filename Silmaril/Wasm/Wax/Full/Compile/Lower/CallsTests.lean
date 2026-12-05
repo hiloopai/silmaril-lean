@@ -76,7 +76,8 @@ def ft64Sig : FuncSig := ⟨[.i64], [.i32]⟩
 
 def moduleEnv : ModuleEnv where
   functions := [("id", ftSig), ("id2", ftSig), ("named", ftSig),
-    ("multi", ⟨[.i32, .i64], [.i32, .i64]⟩), ("none", ⟨[], []⟩), ("w", ⟨[], [.i64]⟩), ("apply", ⟨[ref "ft", .i32], [.i32]⟩)]
+    ("multi", ⟨[.i32, .i64], [.i32, .i64]⟩), ("none", ⟨[], []⟩), ("w", ⟨[], [.i64]⟩), ("apply", ⟨[ref "ft", .i32], [.i32]⟩),
+    ("apply2", ⟨[.ref ⟨true, .type_ (id "ft")⟩, .i32], [.i32]⟩)]
 
 def callsEnv : Elab.Calls.Env where
   funcTypes := [("ft", ftSig), ("ft2", ftSig), ("<func:id>", ftSig), ("<func:id2>", ftSig)]
@@ -92,7 +93,21 @@ def lowerEnv : Lower.Calls.Env where
 
 /-! ## Local dispatchers (the wiring stand-ins) -/
 
+/-- A stand-in for the memory lane's `atomic::fence()` (#7748), so that a tail call of a
+call another lane owns can be tested: the calls lane declines the call and handles the
+`become` around it. -/
+def isFence {ι : Type} (i : Instr ι) : Bool :=
+  match i.desc with
+  | .call (.mk (.path ns n) _ _) [] => ns.desc == "atomic" && n.desc == "fence"
+  | _ => false
+
 partial def elabI (i : Instr Loc) : ElabM TypedInstr :=
+  if isFence i then
+    match i.desc with
+    | .call (.mk (.path ns n) li _) _ =>
+      pure (.mk (.call (.mk (.path ns n) ⟨#[], li⟩ {}) []) ⟨#[], i.info⟩ i.hints)
+    | _ => fail i.info "unreachable"
+  else
   match Elab.Calls.elab? callsEnv elabI i with
   | some k => k
   | none => match i.desc with
@@ -103,6 +118,7 @@ partial def elabI (i : Instr Loc) : ElabM TypedInstr :=
     | _ => elabInstr i
 
 partial def lowerI (i : TypedInstr) : LowerM (List TInstr) :=
+  if isFence i then pure [.atomicFence] else
   match Lower.Calls.lower? lowerEnv lowerI i with
   | some k => k
   | none => match i.desc with
@@ -237,7 +253,7 @@ fn callnone() { none(); }
 fn exactref(g: &!ft) -> i32 { g(5); }          // -X custom-descriptors
 fn wide(a: i64, b: i64) -> (i64, i64) { i64::mul_wide_s(a, b); }
 fn wide4(a: i64, b: i64) -> (i64, i64) { become i64::add128(a, b, a, b); }
-fn fence() { atomic::fence(); }
+fn fence() { atomic::fence(); }               // memory lane (#7748)
 fn h2(g: &ft) -> i32 { #[targets(id: 0.25, id2: 0.5)] become g(1); }
 fn nested(a: i32) -> i32 { id(id2(a)); }
 fn ind64() -> i32 { t64[0](7); }               // table t64: i64 &?ft [4];
@@ -260,7 +276,6 @@ fn ind64() -> i32 { t64[0](7); }               // table t64: i64 &?ft [4];
 #guard compile [("a", .i64), ("b", .i64)] [.i64, .i64]
     [become (path "i64" "add128") [var "a", var "b", var "a", var "b"]] ==
   "local.get $a local.get $b local.get $a local.get $b i64.add128 return"
-#guard compile [] [] [call (path "atomic" "fence") []] == "atomic.fence"
 #guard compile [("g", ref "ft")] [.i32] [hinted [("id", 25), ("id2", 50)] (become (var "g") [int "1"])] ==
   "i32.const 1 local.get $g (@metadata.code.call_targets (target $id 25%) (target $id2 50%)) return_call_ref $ft"
 #guard compile [("a", .i32)] [.i32] [call (var "id") [call (var "id2") [var "a"]]] ==
@@ -316,9 +331,6 @@ def lowerRejects (results : List ValType) (params : List (String × ValType))
 -- #[freq = 4] become i64::add128(a, b, a, b);
 #guard lowerRejects [.i64, .i64] [("a", .i64), ("b", .i64)]
   [freq 34 (become (path "i64" "add128") [var "a", var "b", var "a", var "b"])]
-  "An instruction-frequency hint may only prefix a call or a control instruction"
--- #[freq = 4] atomic::fence();
-#guard lowerRejects [] [] [freq 34 (call (path "atomic" "fence") [])]
   "An instruction-frequency hint may only prefix a call or a control instruction"
 
 /-! ## Explicit type uses keep their index (`tests/wax-full/calls/indices.wax`)
@@ -403,7 +415,6 @@ The reference diagnostics, for the body of `fn t(g: &ft) -> i32 { … }` with ta
 | `i64::add128;` | The qualified name 'i64::add128' can only be used as a function call. |
 | `i64::foo(1);`, `foo::bar(1);` | There is no '…' intrinsic. |
 | `i64::add128(1, 2);` | This instruction expects 4 operand(s) but 2 … |
-| `atomic::fence(1);` | This instruction expects 0 operand(s) but 1 … |
 -/
 
 def rejects (body : List (Instr Loc)) (msg : String) : Bool :=
@@ -429,21 +440,53 @@ def rejects (body : List (Instr Loc)) (msg : String) : Bool :=
 #guard rejects [call (path "i64" "foo") [int "1"]] "unknown intrinsic `i64::foo`"
 #guard rejects [call (path "foo" "bar") [int "1"]] "unknown intrinsic `foo::bar`"
 #guard rejects [call (path "i64" "add128") [int "1", int "2"]] "expected 4 arguments, 2 provided"
-#guard rejects [call (path "atomic" "fence") [int "1"], int "0"] "expected 0 arguments"
 
 /-! ## Calls owned by other lanes: method calls, `v128::` and continuation constructors -/
 
 -- The calls lane declines them, so the dispatcher can offer the `call` node to the
 -- lane that owns it.
 def declined (callee : Instr Loc) : Bool :=
-  (Elab.Calls.elab? callsEnv elabI (call callee [])).isNone &&
-  (Elab.Calls.elab? callsEnv elabI (become callee [])).isNone &&
-  !Lower.Calls.owns callee
+  (Elab.Calls.elab? callsEnv elabI (call callee [])).isNone && !Lower.Calls.owns callee
 #guard declined (path "v128" "bitselect")
 #guard declined (path "k" "new")
+#guard declined (path "atomic" "fence")
 #guard declined (e (.structGet (var "g") (id "rotl")))
 -- An unknown namespace stays this lane's, and is reported as an unknown intrinsic.
 #guard !declined (path "foo" "bar") && !declined (var "g") && !declined (tabGet "t" (int "0"))
+
+/-! ## `become` around a call another lane owns
+
+The tail call stays with this lane: the inner `call` goes through the dispatcher (here
+to the `atomic::fence` stand-in), and the result is re-tagged. As upstream, an
+intrinsic has no tail form, so a `return` follows, and a hint lands on that `return`.
+
+```
+fn f() { become atomic::fence(); }          → atomic.fence return
+fn f() { #[freq = 4] become atomic::fence(); }   → rejected: frequency hint on `return`
+fn f(c: &k) { become c.resume(); }               → rejected: become on stack switching
+```
+-/
+
+#guard compile [] [] [become (path "atomic" "fence") []] == "atomic.fence return"
+#guard lowerRejects [] [] [freq 34 (become (path "atomic" "fence") [])]
+  "An instruction-frequency hint may only prefix a call or a control instruction"
+#guard rejects [become (e (.structGet (var "g") (id "resume"))) []] "stack-switching"
+#guard rejects [become (path "k" "new") [var "g"]] "stack-switching"
+
+/-! ## Reference arguments: equal by name, nullability widening
+
+`Env.check` compares reference types with their source locations. Here the argument's
+type `&ft` comes from `named`'s registration and the parameter's from `apply`'s
+signature, written at different places; they are the same type. An `&ft` is accepted
+where `&?ft` is expected, not the other way round.
+-/
+
+#guard compile [] [.i32] [call (var "apply") [e (.get ⟨"named", ⟨5, 10⟩⟩), int "2"]] ==
+  "ref.func $named i32.const 2 call $apply"
+#guard compile [("g", ref "ft")] [.i32] [call (var "apply2") [var "g", int "2"]] ==
+  "local.get $g i32.const 2 call $apply2"
+#guard compile [("h", ref? "ft")] [.i32] [call (var "apply") [var "h", int "2"]] ==
+  "elab error: type mismatch"
 
 end
 

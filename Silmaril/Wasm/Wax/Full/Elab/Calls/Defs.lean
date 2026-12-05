@@ -25,7 +25,7 @@ which instruction a call becomes:
 | `t[i]` | `t` is a table, not shadowed, of element type `&?ft` / `&ft` | `call_indirect $t (type $ft)` |
 | `(t[i] as &ft)` | `t` is a table, not shadowed | `call_indirect $t (type $ft)` |
 | `(t[i] as &fn(…) -> …)` | `t` is a table, not shadowed | `call_indirect $t (param …) (result …)` |
-| `ns::name` | — | an intrinsic (`i64::add128`, …, `atomic::fence`) |
+| `ns::name` | — | a wide-arithmetic intrinsic (`i64::add128`, …) |
 | `recv.meth` | — | a method intrinsic or a struct-field call: memory and gc lanes |
 | anything else | its value is `&ft`, `&?ft` or `&!ft` | `call_ref $ft` |
 
@@ -46,8 +46,8 @@ local, and the frequencies may add up to at most 100%.
 * Method calls (`recv.meth(…)`): memory, table, atomic, SIMD, array and numeric
   methods belong to the memory and gc lanes, and a call through a struct field needs
   the gc lane's field access.
-* `v128::…` free intrinsics (memory lane, SIMD) and `k::new`/`k::bind` on a
-  continuation type (handlers lane).
+* `v128::…` free intrinsics and `atomic::fence()` (memory lane) and `k::new`/`k::bind`
+  on a continuation type (handlers lane).
 
   `elab?` and `Lower.Calls.lower?` decline these calls (`ownsCallee`), so the shared
   dispatcher can offer the same `call` node to the lane that owns it.
@@ -129,14 +129,22 @@ def wideArity : String → Option Nat
   | "mul_wide_s" | "mul_wide_u" => some 2
   | _ => none
 
-/-- Whether the calls lane owns a call with this callee. A method call
-(`recv.meth(…)`) belongs to the memory or gc lane, a `v128::` path to the memory lane
-(SIMD) and `k::new`/`k::bind` on a continuation type to the handlers lane. Every other
-callee, including an unknown `ns::name`, is this lane's. -/
+/-- Whether the calls lane owns a call with this callee. It declines:
+* method calls `recv.meth(…)`: memory, table, atomic, SIMD, array and numeric methods,
+  stack-switching methods, and calls through a struct field (gc);
+* `v128::` paths (SIMD value intrinsics) and `atomic::fence` (memory lane, #7748);
+* `k::new`/`k::bind` on a continuation type (handlers lane).
+
+Which lane takes the SIMD value intrinsics and the numeric methods is the wiring's
+decision. Every other
+callee, including an unknown `ns::name`, is this lane's. `atomic::fence()` is the
+memory lane's (#7748). -/
 def ownsCallee {ι : Type} (env : Env) (callee : Instr ι) : Bool :=
   match callee.desc with
   | .structGet .. => false
-  | .path ns _ => ns.desc != "v128" && !env.contTypes.contains ns.desc
+  | .path ns n =>
+    ns.desc != "v128" && !(ns.desc == "atomic" && n.desc == "fence") &&
+      !env.contTypes.contains ns.desc
   | _ => true
 
 /-- Whether a call's hint list is acceptable (`check_call_targets_hint`), given whether
@@ -199,6 +207,30 @@ def oneValue (i : TypedInstr) : ElabM Cell :=
   | [c] => pure c
   | _ => fail i.info.loc "an expression with one value is expected here"
 
+/-- A heap type with the source locations of its type names dropped. -/
+def eraseHeap : HeapType → HeapType
+  | .type_ x => .type_ ⟨x.desc, ⟨0, 0⟩⟩
+  | .exact x => .exact ⟨x.desc, ⟨0, 0⟩⟩
+  | h => h
+
+/-- Whether reference `a` is accepted where `b` is expected, deciding only equal heap
+types (compared by name, not by where they were written) and nullability widening.
+`none` leaves the question to `Env.check` (the gc lane's subtyping). -/
+def refAccepts? (a b : RefType) : Option Bool :=
+  if eraseHeap a.typ == eraseHeap b.typ then some (!a.nullable || b.nullable) else none
+
+/-- `check` for an argument or a result. `Env.check` compares reference types
+structurally, source locations included, so `&ft` written at two places would differ;
+here an equal or nullability-widened reference is settled first. -/
+def checkValue (loc : Loc) (c : Cell) (expected : IValType) : ElabM Unit := do
+  match ← getT c, expected.typ with
+  | .valtype ⟨.ref a, _⟩, .ref b =>
+    match refAccepts? a b with
+    | some true => pure ()
+    | some false => fail loc "type mismatch"
+    | none => check loc c expected
+  | _, _ => check loc c expected
+
 /-- `typed_call_args` at known parameter types. The count is checked first. -/
 def elabArgs (loc : Loc) (params : List ValType) (args : List (Instr Loc)) :
     ElabM (List TypedInstr) := do
@@ -206,7 +238,7 @@ def elabArgs (loc : Loc) (params : List ValType) (args : List (Instr Loc)) :
     fail loc s!"expected {params.length} arguments, {args.length} provided"
   (args.zip params).mapM fun (a, p) => do
     let a' ← elabArg recur a
-    check a.info (← oneValue a') (← resolveValType a.info p)
+    checkValue a.info (← oneValue a') (← resolveValType a.info p)
     return a'
 
 def resultCells (loc : Loc) (results : List ValType) : ElabM (Array Cell) := do
@@ -280,20 +312,17 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
     let pathNode (args' : List TypedInstr) (cells : Array Cell) : TypedInstr :=
       node (.mk (.path ns name) ⟨#[], callee.info⟩ {}) args' cells
     match ns.desc, name.desc with
-    | "atomic", "fence" => do
-      unless args.isEmpty do fail callee.info s!"expected 0 arguments, {args.length} provided"
-      return pathNode [] #[]
     | "i64", n => do
       let some k := wideArity n | fail callee.info s!"unknown intrinsic `i64::{n}`"
       let args' ← elabArgs recur loc (List.replicate k .i64) args
       return pathNode args' #[← fresh (.valtype i64), ← fresh (.valtype i64)]
-    | "v128", _ => fail callee.info "a `v128::` intrinsic belongs to the memory lane (`ownsCallee`)"
+    | "v128", _ => fail callee.info "a `v128::` intrinsic is not the calls lane's (`ownsCallee`)"
     | n, _ =>
       if env.contTypes.contains n then
-        fail callee.info "a continuation constructor belongs to the handlers lane (`ownsCallee`)"
+        fail callee.info "a continuation constructor is not the calls lane's (`ownsCallee`)"
       else fail callee.info s!"unknown intrinsic `{ns.desc}::{name.desc}`"
   | .method _ _ =>
-    fail callee.info "a method call belongs to the memory or gc lane (`ownsCallee`)"
+    fail callee.info "a method call is not the calls lane's (`ownsCallee`)"
   | .ref => do
     -- `t[i]` on a table of abstract `&?func` elements has no function type to call.
     if let .arrayGet (.mk (.get tab) _ _) _ := callee.desc then
@@ -311,32 +340,60 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
     let args' ← elabArgs recur loc sig.params args
     return node callee' args' (← resultCells loc sig.results)
 
-/-- `become f(args)`: the call, whose results must match the function's declared
-results (`State.returns`). It leaves no value, and what follows is unreachable. -/
-def elabTailCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
-    ElabM TypedInstr := do
-  let call ← elabCall env recur i callee args
-  let .call callee' args' := call.desc | fail i.info "a tail call needs a call"
+/-- Check a tail call's results against the function's declared results
+(`State.returns`), then leave the stack polymorphic, like `return`. -/
+def checkTail (loc : Loc) (cells : Array Cell) : ElabM Unit := do
   let rets := (← get).returns
-  let cells := call.info.cells
   unless cells.size == rets.size do
-    fail i.info s!"the callee returns {cells.size} values, the function returns {rets.size}"
+    fail loc s!"the callee returns {cells.size} values, the function returns {rets.size}"
   for (c, r) in cells.toList.zip rets.toList do
     match ← getT r with
-    | .valtype t => check i.info c t
-    | _ => fail i.info "the function's result type is not settled"
-  -- Like `return`, a tail call leaves the stack polymorphic.
+    | .valtype t => checkValue loc c t
+    | _ => fail loc "the function's result type is not settled"
   modify fun s => { s with reachable := false }
-  return .mk (.tailCall callee' args') ⟨#[], i.info⟩ i.hints
 
-/-- The calls lane's entry: `call` and `tailCall` whose callee this lane owns
-(`ownsCallee`), a bare `path` and a stray `labelled`. Any other instruction, including a
-call whose callee is a method, a `v128::` intrinsic or a continuation constructor, is
-not this lane's (`none`): the dispatcher offers it to the memory, gc or handlers lane. -/
+/-- A stack-switching operation written as a call (`c.resume(…)`, `k::new(…)`), to
+which `become` cannot apply (`become_on_stack_switching`). -/
+def isStackSwitching {ι : Type} (env : Env) (callee : Instr ι) : Bool :=
+  match callee.desc with
+  | .structGet _ m => ["resume", "resume_throw", "resume_throw_ref", "switch"].contains m.desc
+  | .path ns _ => env.contTypes.contains ns.desc
+  | _ => false
+
+/-- `become f(args)` (the `TailCall` arm of `instruction`): typed exactly as the call,
+then its results are checked against the function's declared results. It leaves no
+value, and what follows is unreachable.
+
+The tail call is always this lane's, whoever owns the call. A call this lane does not
+own (`become mem.grow(n)`, `become atomic::fence()`) is elaborated through the
+dispatcher as a plain `call` node, and the result is re-tagged as a tail call. Its
+annotation keeps the call's result cells, so the owning lane can lower the inner call
+from the same annotation; the cells are never counted, since the point after a tail
+call is unreachable. -/
+def elabTailCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
+    ElabM TypedInstr := do
+  if isStackSwitching env callee then
+    fail i.info "`become` cannot apply to a stack-switching operation."
+  if ownsCallee env callee then
+    let call ← elabCall env recur i callee args
+    let .call callee' args' := call.desc | fail i.info "a tail call needs a call"
+    checkTail i.info call.info.cells
+    return .mk (.tailCall callee' args') ⟨#[], i.info⟩ i.hints
+  else
+    let call ← recur (.mk (.call callee args) i.info i.hints)
+    let .call callee' args' := call.desc
+      | fail i.info "`become` cannot apply to a stack-switching operation."
+    checkTail i.info call.info.cells
+    return .mk (.tailCall callee' args') ⟨call.info.cells, i.info⟩ i.hints
+
+/-- The calls lane's entry: a `call` whose callee this lane owns (`ownsCallee`), every
+`tailCall`, a bare `path` and a stray `labelled`. Any other instruction, including a
+call whose callee is a method, a `v128::` intrinsic, `atomic::fence` or a continuation
+constructor, is not this lane's (`none`): the dispatcher offers it to another lane. -/
 def elab? (i : Instr Loc) : Option (ElabM TypedInstr) :=
   match i.desc with
   | .call f args => if ownsCallee env f then some (elabCall env recur i f args) else none
-  | .tailCall f args => if ownsCallee env f then some (elabTailCall env recur i f args) else none
+  | .tailCall f args => some (elabTailCall env recur i f args)
   | .path ns name =>
     some (fail i.info s!"The qualified name `{ns.desc}::{name.desc}` can only be used as a \
       function call.")

@@ -28,3 +28,6 @@ fn fence() { atomic::fence(); }
 fn h2(g: &ft) -> i32 { #[targets(id: 0.25, id2: 0.5)] become g(1); }
 fn nested(a: i32) -> i32 { id(id2(a)); }
 fn ind64() -> i32 { t64[0](7); }
+fn apply2(g: &?ft, x: i32) -> i32 { g(x); }
+fn widen(g: &ft) -> i32 { apply2(g, 2); }
+fn tailfence() { become atomic::fence(); }

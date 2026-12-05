@@ -64,6 +64,22 @@ atomic::fence(1); 0;|expects 0 operand(s) but 1
 let (p, q) = #[targets(id: 0.5)] i64::add128(1, 2, 3, 4); 0;|A call-target hint may only prefix an indirect call (call_ref or
 #[freq = 4] atomic::fence(); 0;|An instruction-frequency hint may only prefix a call or a control
 CASES
+# A nullable reference where a non-null one is expected.
+printf 'type ft = fn(x: i32) -> i32;\nfn apply(g: &ft, x: i32) -> i32 { 0; }\nfn p(h: &?ft) -> i32 { apply(h, 2); }\n' > "$tmp/n.wax"
+if out=$("$wax" "$tmp/n.wax" -f wat 2>&1); then
+  echo "ACCEPTED (expected a rejection): &?ft argument for &ft"; status=1
+elif grep -qF "expected to have type '&ft'" <<<"$out"; then
+  echo "rejected: apply(h, 2) with h: &?ft"
+else
+  echo "REJECTED with another diagnostic: &?ft argument"; status=1
+fi
+# A frequency hint on `become atomic::fence()` lands on its `return`.
+printf 'fn f() { #[freq = 4] become atomic::fence(); }\n' > "$tmp/f.wax"
+if "$wax" "$tmp/f.wax" -f wat >/dev/null 2>&1; then
+  echo "ACCEPTED (expected a rejection): #[freq] become atomic::fence()"; status=1
+else
+  echo "rejected: #[freq = 4] become atomic::fence();"
+fi
 # `become` on an intrinsic needs a function returning (i64, i64).
 printf 'fn w(a: i64, b: i64) -> (i64, i64) { #[freq = 4] become i64::add128(a, b, a, b); }\n' > "$tmp/w.wax"
 if out=$("$wax" "$tmp/w.wax" -f wat 2>&1); then
