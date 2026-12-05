@@ -2376,6 +2376,16 @@ The continuation cannot jump back to its own label.
     iteration; least-fixed-point iterates of `CObs`), which agree level by
     level. Regression: the compiled `pollG` and `spinG` loops
     (`poll_irun_pending`, `poll_irun_done`, `spin_irun`).
+    Hence cyclic observational soundness
+    ([`obs_eq_of_abortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Sound/Thms.lean)):
+    repaired validity or LetIter `AbortEquiv` gives equal typed histories of
+    the raw runs under every total choice, at every encoded environment. For
+    typed flat graphs this holds of the original flat runs
+    (`Witness.region_obs_eq_of_valid`), in particular when their `.cfg`
+    regions are valid (`Witness.region_obs_eq_of_regionValidity`). Regression: programs abort-equivalent
+    to the compiled `pollG` loop have its unbounded pending histories.
+    Neither `pollG` nor `spinG` is abort-equivalent to an immediate return.
+    Reflection is not claimed.
     The converse of `denoteRegion_eq_of_valid` also holds on the original regions
     ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
     Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
