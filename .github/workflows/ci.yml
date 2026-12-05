@@ -114,7 +114,10 @@ jobs:
   # once its own jobs are done instead of beside them. The prove service admits workflow_dispatch
   # tokens, not workflow_run ones. A commit that main has moved past starts neither: the newer
   # commit's run starts both for the tree that includes it, as GitHub keeps only the newest waiting
-  # CI run on main. This runs beside the time budget and adds nothing to the time it counts.
+  # CI run on main. While pushes keep main's CI busy, the newest commit is still published once the
+  # last Lake pool run is 30 minutes old, so the pool and the page never fall far behind; a commit
+  # the pool's newest run already covers is not started again. This runs beside the time budget
+  # and adds nothing to the time it counts.
   publications:
     name: Start main's publications
     needs: result
@@ -131,7 +134,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [ "$head" != "$GITHUB_SHA" ]; then
+          read -r last_sha last_at < <(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow lake-publish.yml --limit 1 --json headSha,createdAt \
+            --jq '.[0] // {} | "\(.headSha // "-") \(.createdAt // "1970-01-01T00:00:00Z")"')
+          age=$(( $(date +%s) - $(date -d "$last_at" +%s) ))
+          if [ "$last_sha" = "$head" ]; then
+            echo "The Lake pool's newest run already publishes $head."
+            exit 0
+          fi
+          if [ "$head" != "$GITHUB_SHA" ] && [ "$age" -lt 1800 ]; then
             echo "main is at $head now; its CI run starts the publications."
             exit 0
           fi

@@ -76,7 +76,8 @@ variance.
    build of every `make check` target, with a seed for hosts that never installed
    silmaril-lean. The prove service refuses `workflow_run` tokens, so CI dispatches the
    workflows; a commit that main has already moved past starts neither, because the newer
-   commit's CI starts both. It publishes only a build that passes with `--wfail`. The
+   commit's CI starts both, unless the last Lake pool run is 30 minutes old, so a long run
+   of pushes still publishes. It publishes only a build that passes with `--wfail`. The
    runner assumes the one pool role, `gha-lean-cas`, which reads the client and puts the
    commit's source tree in the pool. Fork pull requests get no OIDC token: they build on
    a free runner without the pool, which does not fit the automatic limit.
