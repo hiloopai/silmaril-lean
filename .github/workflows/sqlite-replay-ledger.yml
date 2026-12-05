@@ -155,6 +155,10 @@ jobs:
             -v "$RUNNER_TEMP/sqlite-elan:/root/.elan" \
             -e LEAN_NUM_THREADS=4 sqlite-replay-ledger bash -euo pipefail -c '
               git config --global --add safe.directory /repo
+              # Preparation runs as the host user so it can materialize the seed.
+              jq -r ".packages[].name" lake-manifest.json | while IFS= read -r package; do
+                git config --global --add safe.directory "/repo/.lake/packages/$package"
+              done
               bash tools/sqlite-replay-ledger/legacy-clang.sh /evidence/legacy
               python3 -B tools/sqlite-replay-ledger/replay.py \
                 --matrix /evidence/matrix --legacy-clang /evidence/legacy/libsqlite3-clang-19.so \
