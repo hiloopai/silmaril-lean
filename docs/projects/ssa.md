@@ -2483,6 +2483,38 @@ The continuation cannot jump back to its own label.
     Regression: polling up to three times per iteration equals polling once
     (`three_one_poll_abortEquiv`). Its whole-run equality is computed by
     Elgot uniformity on the split loop.
+    Closed one-request-block flat graphs reflect natively
+    ([`Witness.regionValidity_iff_obs_oneRequest`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OneRequest/Thms.lean)).
+    Two original typed flat graphs have repaired-valid `.cfg` regions
+    (#7686) exactly when their original flat runs have equal typed weak
+    observations under every total choice. They may differ in size, and no
+    maps are supplied. The graphs must satisfy:
+    - no captures;
+    - the entry jumps to a block, with a fixed-value argument;
+    - enumeration block parameters;
+    - a fully visible signature;
+    - each block's compiled code makes one visible request followed by a
+      pure exit-or-jump (the #7913 phase witness, per block).
+
+    The bridge to the compiled loop is checked structurally:
+    - `dispatchG_graph_succ` proves, for every graph, the `hbody` premise of
+      `graphTm_equiv_iter` that was previously computed per graph;
+    - `graphTm_equiv_loop` exhibits the compiled loop as the embedding of
+      explicit LetCase code (`graphBodyL`), with a derivation from the
+      graph's typing witness;
+    - the loop body's one-request run is assembled from the block witnesses
+      through the pure dispatch on the packed state;
+    - #7831 then equates the loops.
+
+    The compiled graph loop is already in phase-split form. #7913 enters
+    when a graph is compared with a batched phase-chain program
+    (`graph_batched_abortEquiv_iff_obs`). Regression: a closed three-block
+    polling chain with early exits against a one-block polling graph, with
+    every hypothesis discharged on the actual graphs (`poll3_poll1_iff`).
+    Excluded: captures, branching or exiting entries, non-enumeration
+    parameters, silent or multi-request blocks, declared-pure primitives,
+    and RTL. The per-block witness is semantic; a syntactic sufficient
+    condition is not proved.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
