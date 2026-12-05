@@ -153,33 +153,26 @@ theorem map_node {digest : DigestFn} {c : Closure} {i : c.Index}
       cases next with
       | cons opening next =>
         rename_i openEffect _ openState
-        have opened : ∃ pos, fdLookup openState.model.fds p.fd = some (.file node.image.name pos) := by
+        have openFacts :
+            (∃ entry, (entry = .file node.image.name 0 ∨ entry = .dir) ∧
+              fdLookup openState.model.fds p.fd = some entry) ∧
+            fd32 p.fd = p.fd ∧ Framed (cleared i keep) [openEffect] := by
           cases opening with
           | syscall ok ret positive =>
-            have path := store_path (i := (Call.openat p.path (schedule == .topological)).input s.mem) (schedule == .topological) read (placement.storePath i).1
-              (placement.storePath i).2
-            obtain ⟨_, model, _⟩ := opened_file path original ok (by rwa [ret])
-            rw [model, ret]
-            exact ⟨0, fd_insert _ _ _⟩
-        have narrow : fd32 p.fd = p.fd := by
-          cases opening with
-          | syscall ok ret positive =>
-            have path := store_path (i := (Call.openat p.path (schedule == .topological)).input s.mem) (schedule == .topological) read (placement.storePath i).1
-              (placement.storePath i).2
-            obtain ⟨_, _, eq⟩ := opened_file path original ok (by rwa [ret])
-            rw [← ret, eq]
-            exact open_fd32 _
-        have openFrame : Framed (cleared i keep) [openEffect] := by
-          cases opening with
-          | syscall ok ret positive =>
-            have path := store_path (i := (Call.openat p.path (schedule == .topological)).input s.mem) (schedule == .topological) read (placement.storePath i).1
-              (placement.storePath i).2
-            obtain ⟨eq, _, _⟩ := opened_file path original ok (by rwa [ret])
-            rw [eq]
-            apply Framed.of_within (lo := 0) (hi := 0)
-            · constructor <;> simp [mkEffect, SyscallEffect.withCopyins]
-            · omega
-            · exact fun a _ => .inr (Nat.zero_le a)
+            let call := Call.openat p.path (schedule == .topological)
+            obtain ⟨entry, kind, eff, model, alloc⟩ :=
+              opened_path (i := call.input s.mem) (schedule == .topological) read original ok (by rwa [ret])
+            refine ⟨⟨entry, kind, ?_⟩, ?_, ?_⟩
+            · rw [model, ret]
+              exact fd_insert _ _ _
+            · rw [← ret, alloc]
+              exact open_fd32 _
+            · rw [eff]
+              apply Framed.of_within (lo := 0) (hi := 0)
+              · constructor <;> simp [mkEffect, SyscallEffect.withCopyins]
+              · omega
+              · exact fun a _ => .inr (Nat.zero_le a)
+        obtain ⟨⟨entry, kind, desc⟩, narrow, openFrame⟩ := openFacts
         change Run digest (((size ++ probe) ++ afterProbe) ++ [.syscall (.close p.fd) 0]) _ _ _ at next
         simp only [List.append_assoc] at next
         obtain ⟨prefixEs, restEs, sized, rfl, sizeRun, rest⟩ := run_split size next
@@ -189,14 +182,15 @@ theorem map_node {digest : DigestFn} {c : Closure} {i : c.Index}
         have sizedFacts :
             Framed (cleared i keep) prefixEs ∧
             ∃ pos, fdLookup sized.model.fds p.fd = some (.file node.image.name pos) := by
-          obtain ⟨pos, desc⟩ := opened
           cases schedule with
           | upstream =>
             change Run digest [.syscall (.seekEnd p.fd) len] _ _ _ at sizeRun
             obtain ⟨_, rfl, seek⟩ := run_one sizeRun
             cases seek with
             | syscall ok ret positive =>
-              obtain ⟨eq, model⟩ := sought desc ok (by rwa [ret])
+              have regular : entry = .file node.image.name 0 :=
+                kind.resolve_right (fun dir => directory_seek_unmodeled (dir ▸ desc) ok)
+              obtain ⟨eq, model⟩ := sought (regular ▸ desc) ok (by rwa [ret])
               rw [eq, model]
               exact ⟨Framed.empty_effect _ _, _, fd_insert _ _ _⟩
           | topological =>
@@ -208,9 +202,11 @@ theorem map_node {digest : DigestFn} {c : Closure} {i : c.Index}
               | statSize =>
                 cases stat with
                 | syscall ok ret positive =>
-                  obtain ⟨bs, len, bound, rfl, fds⟩ := stated desc fileAtStart ok (by rwa [ret])
+                  have regular : entry = .file node.image.name 0 :=
+                    kind.resolve_right (fun dir => directory_fstat_unmodeled (dir ▸ desc) ok)
+                  obtain ⟨bs, len, bound, rfl, fds⟩ := stated (regular ▸ desc) fileAtStart ok (by rwa [ret])
                   refine ⟨(Framed.of_within (within_store _ _) bound ?_).append
-                    (Framed.empty_effect _ _), pos, fds ▸ desc⟩
+                    (Framed.empty_effect _ _), 0, fds ▸ (regular ▸ desc)⟩
                   intro a ha
                   have hd := placement.stat rfl i a (scratch a (.inl ha))
                   change apart a 1 p.statbuf.toNat STAT_SIZE_X86.toNat at hd

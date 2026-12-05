@@ -65,8 +65,8 @@ import, and RELR entries and import targets are already image-relative.
 - `SysLoader.plan_effects` proves linearity and the caller's memory frame from
   the actual successful effects of both schedules. `SysLoader.plan_sound`
   establishes Phase 1's `StoreldLoaded` predicate directly. It uses
-  `FilesPresent`, normalized absolute store paths, scratch ranges clear of
-  the images and caller's frame, and a complete duplicate-free upstream order.
+  `FilesPresent`, scratch ranges clear of the images and caller's frame, and
+  a complete duplicate-free upstream order.
   The proof follows the opened descriptor through the size check and mappings,
   proves the file and BSS bytes pointwise, and accumulates each RELR
   occurrence before writing the slots and applying read-only RELRO.
