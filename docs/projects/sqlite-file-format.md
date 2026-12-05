@@ -25,3 +25,7 @@ databases generated with the pinned Linux x86-64 SQLite 3.54.1 corpus
 binary. It checks headers, signed rowids, raw bytes, interpreted records,
 malformed inputs and fixture preservation. The test covers a controlled
 table leaf. [Oracle provenance](../../corpus/sqlite/package.toml)
+
+For the broader map of SQLite formalizations (relational semantics, integrity
+checking, WAL, page databases, Lemon parser, VFS, and extensions), see
+[the SQLite entrypoint](sqlite.md).
