@@ -46,6 +46,11 @@ theorem inlineC_bsubst' {Φ : Type} {blocks exits c : Nat} (K : Flat Φ (blocks 
     (Flat.inlineC K θ s).bsubst τ = Flat.inlineAt (K.bsubst (LetCase.LocallyNameless.Tm.upSub σ)) (s.bsubst τ) :=
   inlineC_bsubst K σ τ θ s h
 
+/-- Substitutions on flat code compose. -/
+theorem Flat.bsubst_comp' {Φ : Type} {labels n m k : Nat} (σ : Fin n → LTm Φ m) (θ : Fin m → LTm Φ k)
+    (f : Flat Φ labels n) : (f.bsubst σ).bsubst θ = f.bsubst (fun i => (σ i).bsubst θ) :=
+  Flat.bsubst_comp σ θ f
+
 namespace ORowChain
 
 variable {α Φ : Type} [HasTy Φ (Ty α)] {exits c blocks : Nat} {β : BoundCtx (Ty α) c}

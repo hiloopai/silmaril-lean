@@ -2826,10 +2826,35 @@ The continuation cannot jump back to its own label.
     - each collapses to `spin` by derivation, keeping the request operand
       and the exit, and is repaired-valid against its collapse.
 
-    Mixed silent rows that reach a request or an exit depending on state
-    need a state-level classification and are not covered. Neither are pair
-    binders inside the component, mixed pure/effectful signatures, captures,
-    or the RTL bridge.
+    *State-dependent silent routing*
+    ([`Expand/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Expand/Thms.lean)).
+    `expand_equiv'` splits a row whose parameter has type `B + C` into
+    rows `jL : B` and `jR : C`.
+    - Rows `jL` and `jR` run the block on `inl x` and on `inr x`.
+    - A jump `br j a` becomes `let x := a; case x { br jL _ } { br jR _ }`,
+      so the operand is evaluated once and exit ordinals are kept.
+    - The equivalence is `uniformity` along the typed state map that cases
+      on `j`'s payload. Rows other than `j` follow by a leaf lemma, using
+      `inr_case`. Row `j` follows by a derived coprod eta law (`caseEta`,
+      `bindLetCase`, `letBeta`), and expansion commutes with substitution.
+    - Repeated splits give one `unit` row per state.
+    - `graphTm_block_congr'` replaces blocks by natively equivalent ones, so
+      each specialized block reduces to its exact destination.
+    - Then #8140 eliminates the escaping states and #8146 collapses closed
+      spins.
+
+    *Regression*
+    ([`esc_classified'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Expand/Example/Thms.lean)):
+    - A `query(inl ())` reply reaches a silent row whose state `inl`
+      escapes through exit `1` and whose state `inr` spins.
+    - Expansion, normalization by `caseBeta`/`letBeta`, and #8140's
+      elimination give the classified program: on `inl` exit with `()`, on
+      `inr` enter the canonical spin.
+    - The spin row is a closed silent component.
+    - Validity and equal observations follow; no observation is assumed.
+
+    Pair binders inside silent components, mixed pure/effectful signatures,
+    captures and the RTL bridge are not covered.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
