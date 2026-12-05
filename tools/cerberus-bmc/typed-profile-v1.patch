@@ -1,0 +1,187 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 18934c1..c5b3e18 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -520,6 +520,8 @@ let bmc (core_file  : unit file)
+         (ail_opt    : GenTypes.genTypeCategory AilSyntax.ail_program option) =
+   match Core_typing.typecheck_program core_file with
+   | Result typed_core -> begin
++      Stdlib.Option.iter (fun path -> Typed_profile_export.export path typed_core)
++        (Sys.getenv_opt "SILMARIL_BMC_TYPED_PROFILE");
+       let t = Sys.time() in
+       let core_to_check =
+           if !!bmc_conf.sequentialise then
+diff --git a/backend/bmc/typed_profile_export.ml b/backend/bmc/typed_profile_export.ml
+new file mode 100644
+index 0000000..0e10590
+--- /dev/null
++++ b/backend/bmc/typed_profile_export.ml
+@@ -0,0 +1,168 @@
++(* Opt-in exporter for the pinned BMC typed singleton-global profile. *)
++open Cerb_frontend
++open Core
++
++let reject what = failwith ("typed profile v1: unsupported " ^ what)
++let node t xs = "(" ^ String.concat " " (t :: xs) ^ ")"
++let leaf t = node t []
++let list f xs = node "$list" (List.map f xs)
++let pair f g (a,b) = node "$tuple" [f a; g b]
++let int = string_of_int
++let nat n = if n < 0 then reject "negative natural" else int n
++let opt f = function None -> leaf "$none" | Some x -> node "$some" [f x]
++let bool = function true -> leaf "$true" | false -> leaf "$false"
++let str s =
++  let b = Buffer.create (String.length s + 8) in
++  Buffer.add_char b '"';
++  String.iter (function
++    | '"' -> Buffer.add_string b "\\\""
++    | '\\' -> Buffer.add_string b "\\\\"
++    | '\n' -> Buffer.add_string b "\\n"
++    | '\r' -> Buffer.add_string b "\\r"
++    | '\t' -> Buffer.add_string b "\\t"
++    | c when Char.code c < 32 || Char.code c = 127 -> reject "control character"
++    | c -> Buffer.add_char b c) s;
++  Buffer.add_char b '"'; node "$str" [Buffer.contents b]
++
++(* Keep the cursor and preprocessor coordinates on the wire. Lean Loc has
++   only the source endpoints, so this envelope makes that projection explicit. *)
++let position (p : Cerb_position.t) =
++  let f = Cerb_position.to_file_lexing p in
++  node "$typed_pos" [str (Cerb_position.file p); int (Cerb_position.line p); str f.pos_fname;
++    int f.pos_lnum; int f.pos_bol; int f.pos_cnum]
++let cursor = function
++  | Cerb_location.NoCursor -> leaf "$typed_no_cursor"
++  | PointCursor p -> node "$typed_point_cursor" [position p]
++  | RegionCursor (l,r) -> node "$typed_region_cursor" [position l; position r]
++let loc = function
++  | Cerb_location.Loc_unknown -> leaf "$typed_loc_unknown"
++  | Loc_other s -> node "$typed_loc_other" [str s]
++  | Loc_point p -> node "$typed_loc_point" [position p]
++  | Loc_region (l,r,c) -> node "$typed_loc_region" [position l; position r; cursor c]
++  | Loc_regions _ -> reject "multi-region location"
++
++let sym (Symbol.Symbol (d,n,sd)) =
++  let d = if d = "" then "" else if String.length d = 16 then Digest.to_hex d else reject "digest width" in
++  let sd = match sd with
++    | SD_None -> leaf "SD_None" | SD_Return -> leaf "SD_Return"
++    | SD_Id s -> node "SD_Id" [str s]
++    | SD_ObjectAddress s -> node "SD_ObjectAddress" [str s]
++    | SD_FunArgValue s -> node "SD_FunArgValue" [str s]
++    | SD_FunArg (l,i) -> node "SD_FunArg" [loc l; nat i]
++    | _ -> reject "symbol description" in
++  node "Symbol" [str d; nat n; sd]
++
++let signed_int = node "Signed" [leaf "Int_"]
++let int_type = function IntegerType.Signed Int_ -> signed_int | _ -> reject "integer type"
++let attrs = function Annot.Attrs [] -> node "Attrs" [list str []] | _ -> reject "attributes"
++let annot = function
++  | Annot.Astd s -> node "Astd" [str s]
++  | Aloc l -> node "Aloc" [loc l]
++  | Auid s -> node "Auid" [str s]
++  | Amarker n -> node "Amarker" [nat n]
++  | Amarker_object_types n -> node "Amarker_object_types" [nat n]
++  | Aattrs a -> node "Aattrs" [attrs a]
++  | Avalue (Ainteger i) -> node "Avalue" [node "Ainteger" [int_type i]]
++  | Alabel LAreturn -> node "Alabel" [leaf "LAreturn"]
++  | Aexpr -> leaf "Aexpr" | Astmt -> leaf "Astmt"
++  | _ -> reject "annotation"
++let anns = list annot
++let ctype = function
++  | Ctype.Ctype (ann, Basic (Integer i)) -> node "Ctype" [anns ann; node "Basic" [node "Integer" [int_type i]]]
++  | _ -> reject "C type"
++let obj = function
++  | OTy_integer -> leaf "OTy_integer" | OTy_pointer -> leaf "OTy_pointer"
++  | _ -> reject "object base type"
++let bt = function
++  | BTy_unit -> leaf "BTy_unit" | BTy_ctype -> leaf "BTy_ctype"
++  | BTy_object t -> node "BTy_object" [obj t]
++  | BTy_loaded t -> node "BTy_loaded" [obj t]
++  | _ -> reject "base type"
++let ctor = function
++  | Civalignof -> leaf "Civalignof" | Cspecified -> leaf "Cspecified" | Cunspecified -> leaf "Cunspecified"
++  | _ -> reject "pure constructor"
++let value = function
++  | Vunit -> leaf "Vunit"
++  | Vctype t -> node "Vctype" [ctype t]
++  | Vloaded (LVspecified (OVinteger iv)) ->
++    (match Mem.eval_integer_value iv with
++     | Some n when iv = Impl_mem.integer_ival n ->
++       node "Vloaded" [node "LVspecified" [node "OVinteger" [node "$iv" [Nat_big_num.to_string n]]]]
++     | _ -> reject "integer other than a provenance-free literal")
++  | _ -> reject "pure value"
++let rec pat (Pattern (ann,p)) =
++  node "Pattern" [anns ann; match p with
++    | CaseBase (s,t) -> node "CaseBase" [pair (opt sym) bt (s,t)]
++    | CaseCtor (c,ps) -> node "CaseCtor" [ctor c; list pat ps]]
++let call (s,args) rec_pe = match s with
++  | Sym s -> node "PEcall" [node "Sym" [sym s]; list rec_pe args]
++  | _ -> reject "implementation call"
++let rec pe (Pexpr (ann,t,p)) =
++  node "Pexpr" [anns ann; bt t; match p with
++    | PEsym s -> node "PEsym" [sym s]
++    | PEval v -> node "PEval" [value v]
++    | PEctor (c,ps) -> node "PEctor" [ctor c; list pe ps]
++    | PEcall (s,ps) -> call (s,ps) pe
++    | PEcase (e,bs) -> node "PEcase" [pe e; list (pair pat pe) bs]
++    | PEundef (l,Undefined.UB088_reached_end_of_function) -> node "PEundef" [loc l; leaf "UB088_reached_end_of_function"]
++    | _ -> reject "pure expression"]
++let prefix = function
++  | Symbol.PrefSource (l,ss) -> node "PrefSource" [loc l; list sym ss]
++  | _ -> reject "allocation prefix"
++let unit = leaf "$unit"
++let action = function
++  | Paction (Pos, Action (l,(),op)) ->
++    node "Paction" [leaf "Pos"; node "Action" [loc l; unit; (match op with
++      | Create (a,t,p) -> node "Create" [pe a; pe t; prefix p]
++      | Store0 (false,t,p,v,Cmm_csem.NA) -> node "Store" [bool false; pe t; pe p; pe v; leaf "NA"]
++      | Load0 (t,p,Cmm_csem.NA) -> node "Load" [pe t; pe p; leaf "NA"]
++      | _ -> reject "action")]]
++  | _ -> reject "action polarity"
++let pass = function By_value -> leaf "By_value" | _ -> reject "pass mode"
++let save_arg = pair sym (pair (pair bt (opt (pair ctype pass))) pe)
++let rec expr (Expr (ann,e)) =
++  node "Expr" [anns ann; match e with
++    | Epure p -> node "Epure" [pe p]
++    | Esseq (p,l,r) -> node "Esseq" [pat p; expr l; expr r]
++    | Ewseq (p,l,r) -> node "Ewseq" [pat p; expr l; expr r]
++    | Ebound e -> node "Ebound" [expr e]
++    | Eaction a -> node "Eaction" [action a]
++    | Esave (s,args,e) -> node "Esave" [pair sym bt s; list save_arg args; expr e]
++    | Erun ((),s,args) -> node "Erun" [unit; sym s; list pe args]
++    | _ -> reject "effect expression"]
++let params = list (pair sym bt)
++let decl = function
++  | Proc (l,m,t,ps,e) -> node "Proc" [loc l; opt nat m; bt t; params ps; expr e]
++  | Fun (t,ps,e) -> node "Fun" [bt t; params ps; pe e]
++  | _ -> reject "function declaration"
++let global = function
++  | GlobalDef (t,e) -> node "GlobalDef" [pair bt ctype t; expr e]
++  | _ -> reject "global declaration"
++let info (l,a,t,ps,v,b) = node "$tuple" [loc l; attrs a; ctype t;
++  list (pair (opt sym) ctype) ps; bool v; bool b]
++let identifier (Symbol.Identifier (l,s)) = node "Identifier" [loc l; str s]
++let linkage = function
++  | LK_none -> leaf "LK_none"
++  | LK_normal s -> node "LK_normal" [sym s]
++  | LK_tentative s -> node "LK_tentative" [sym s]
++let extern = list (pair identifier (pair (list sym) linkage))
++let is_named name = function Symbol.Symbol (_,_,SD_Id s) -> s = name | _ -> false
++
++let export (path : string) (f : unit typed_file) =
++  if f.calling_convention <> Normal_callconv || f.main <> None then reject "non-library entry or calling convention";
++  if Pmap.bindings_list f.tagDefs <> [] || Pmap.bindings_list f.loop_attributes0 <> [] ||
++     Pmap.bindings_list f.visible_objects_env <> [] then reject "nonempty tag/loop/visible-object map";
++  let links = Pmap.bindings_list f.extern in
++  (match List.map (fun (Symbol.Identifier (_, s), _) -> s) links with
++   | ["g"; "read_g"] -> () | _ -> reject "external declarations");
++  let g = match f.globs with [g] -> g | _ -> reject "global count" in
++  let (r, fd) = match Pmap.bindings_list f.funs with
++    | [(r,fd)] when is_named "read_g" r -> r,fd | _ -> reject "reader declarations" in
++  let (rinfo, fi) = match Pmap.bindings_list f.funinfo with
++    | [i] -> i | _ -> reject "reader metadata count" in
++  let conv = match List.filter (fun (s,_) -> is_named "conv_loaded_int" s) (Pmap.bindings_list f.stdlib) with
++    | [d] -> d | _ -> reject "converter declarations" in
++  let payload = node "$bmc_typed_profile" ["1"; str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a";
++    leaf "Normal_callconv"; pair sym global g; pair sym decl (r,fd); pair sym info (rinfo,fi); pair sym decl conv; extern links] in
++  let out = open_out_bin path in
++  Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n"))
