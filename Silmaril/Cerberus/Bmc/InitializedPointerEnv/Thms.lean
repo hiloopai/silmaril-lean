@@ -33,8 +33,7 @@ theorem eval_symbol_iff (env : Env) (ptr : Sym) (file : Program) (fuel : Nat) (f
   Proofs.Cerberus.Bmc.InitializedPointerEnv.eval_symbol_iff env ptr file fuel f
 
 /-- An actual base-pattern match extends only its own key, including when
-the supplied bound value is Boolean or a loaded integer. This does not
-admit Boolean let syntax to the strict initialized generator. -/
+the supplied bound value is Boolean or a loaded integer. -/
 theorem named_scope_frame (env : Env) (ptr binder : Sym) (ann : List Annot) (ty : BaseType) (value : Val)
     (binds : Bindings) (h : matchPattern (.mk ann (.base (some binder, ty))) value = some binds)
     (hne : ptr.key ≠ binder.key) : (extendEnv binds env).lookup ptr = env.lookup ptr :=
@@ -45,13 +44,24 @@ theorem LocalBindings.matched {o : Occurrence M a} {q : CoreAdapter.Path} {pat :
     {value : Val} {binds : Bindings} (hs : (q, pat, x, y) ∈ sequenceSites [] e)
     (ho : o ∈ occurrences (CoreAdapter.child q 1) y) (hm : matchPattern pat value = some binds) :
     LocalBindings e o binds :=
-  fun _ hb => ⟨q, pat, x, y, value, binds, hs, ho, hm, hb⟩
+  fun _ hb => ⟨pat, value, binds, .inl ⟨q, x, y, hs, ho⟩, hm, hb⟩
+
+/-- An expression-let match contributes bindings only in its body. -/
+theorem LocalBindings.matchedLet {o : Occurrence M a} {q : CoreAdapter.Path} {pat : Pattern Sym} {x : E M a}
+    {value : Val} {binds : Bindings} (hs : (q, pat, x) ∈ letSites [] e)
+    (ho : o ∈ occurrences (CoreAdapter.child q 0) x) (hm : matchPattern pat value = some binds) :
+    LocalBindings e o binds :=
+  fun _ hb => ⟨pat, value, binds, .inr ⟨q, x, hs, ho⟩, hm, hb⟩
+
+theorem LocalBindings.append {o : Occurrence M a} {l r : Bindings}
+    (hl : LocalBindings e o l) (hr : LocalBindings e o r) : LocalBindings e o (l ++ r) :=
+  fun b hb => (List.mem_append.mp hb).elim (hl b) (hr b)
 
 /-- A retained signed-int memory operand evaluates to the projected runtime
 pointer in an incoming environment extended by matched bindings belonging
-to its lexical scope. Strict `Link` proves that neither the local integer
-binder nor any other retained named sequence can write a marked pointer key.
-This is static, even for a false-guard occurrence; no load result is inferred. -/
+to its lexical scope. Strict closure requires all Boolean let binders and
+local integer binders to be unmarked. This is static, even for a false-guard
+occurrence, and neither evaluates the let RHS nor infers a load result. -/
 theorem retained_resolves (c : Projection p (snapshot env) t) (i : Vertex p.body.metadata.preexec)
     (o : Occurrence M a) (ptr : Sym) (ho : (occurrences [] e)[i.val]? = some o)
     (hp : operand o.2 = some (.load ptr) ∨ operand o.2 = some (.store ptr))

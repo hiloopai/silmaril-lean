@@ -75,23 +75,24 @@ private theorem store_path {p : Path} {x : E M a} {shape : IntegerBaseType × Sy
     exact congrArg Prod.fst (List.mem_singleton.mp ho)
   · contradiction
 
-private theorem closed_stores {inputs : Bmc.CoreDirectData.InputKeys} {p : Path} {e : E M a} {ds : Edges}
-    (h : Closed inputs p e ds) : StoresCovered inputs (occurrences p e) ds (sequenceSites p e) := by
-  refine Closed.rec
-    (motive_1 := fun p e ds _ => StoresCovered inputs (occurrences p e) ds (sequenceSites p e))
-    (motive_2 := fun p i xs ds _ => StoresCovered inputs (armOccurrences p i xs) ds (armSequenceSites p i xs))
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
-  · intro p ann pann o ho
+private theorem closed_stores {inputs : Bmc.CoreDirectData.InputKeys} {bs : BoolKeys}
+    {p : Path} {e : E M a} {ds : Edges}
+    (h : ClosedAt inputs bs p e ds) : StoresCovered inputs (occurrences p e) ds (sequenceSites p e) := by
+  refine ClosedAt.rec
+    (motive_1 := fun _ p e ds _ => StoresCovered inputs (occurrences p e) ds (sequenceSites p e))
+    (motive_2 := fun _ p i xs ds _ => StoresCovered inputs (armOccurrences p i xs) ds (armSequenceSites p i xs))
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+  · intro _ p ann pann o ho
     simp only [occurrences, List.not_mem_nil] at ho
-  · intro p ann loc tag pol mo o ho entry hc hk
+  · intro _ p ann loc tag pol mo o ho entry hc hk
     rw [occurrences] at ho
     have he := List.mem_singleton.mp ho
     subst o
     cases hc
     contradiction
-  · intro p ann pann ty x y l r mode _ _ hl hr
+  · intro _ p ann pann ty x y l r mode _ _ hl hr
     cases mode <;> rw [Bmc.CoreDirectData.seqNode, occurrences, sequenceSites] <;> exact (hl.append hr).cons _
-  · intro p ann pann s x y mode hl
+  · intro _ p ann pann s x y mode hl _
     have hp : StoresCovered inputs (occurrences (child p 0) x ++ occurrences (child p 1) y)
         [(pathId (child p 0), pathId (child p 1))]
         ((p, .mk pann (.base (some s, .loaded .integer)), x, y) ::
@@ -108,19 +109,22 @@ private theorem closed_stores {inputs : Bmc.CoreDirectData.InputKeys} {p : Path}
             p, pann, s, x, y, List.mem_cons_self .., hl, hs, hsp, ho, store_path hy ho, rfl⟩
       next => contradiction
     cases mode <;> rw [Bmc.CoreDirectData.seqNode, occurrences, sequenceSites] <;> exact hp
-  · intro p ann c t x y l r _ _ _ hl hr
+  · intro _ p ann c x y l r _ _ _ hl hr
     rw [occurrences, sequenceSites]
     exact hl.append hr
-  · intro p ann x ds _ h
+  · intro _ p ann pann s rhs x ds _ _ _ h
     rw [occurrences, sequenceSites]
     exact h
-  · intro p ann xs ds _ _ h
+  · intro _ p ann x ds _ h
     rw [occurrences, sequenceSites]
     exact h
-  · intro p i o ho
+  · intro _ p ann xs ds _ _ h
+    rw [occurrences, sequenceSites]
+    exact h
+  · intro _ p i o ho
     rw [armOccurrences] at ho
     contradiction
-  · intro p i x xs l r _ _ hl hr
+  · intro _ p i x xs l r _ _ hl hr
     rw [armOccurrences, armSequenceSites]
     exact hl.append hr
 

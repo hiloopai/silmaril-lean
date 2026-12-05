@@ -69,7 +69,7 @@ def sequenceSites (p : CoreAdapter.Path) (e : E M a) : List (SeqSite M a) :=
   | .mk _ (.wseq pat x y) | .mk _ (.sseq pat x y) =>
       (p, pat, x, y) :: (sequenceSites (child p 0) x ++ sequenceSites (child p 1) y)
   | .mk _ (.if_ _ x y) => sequenceSites (child p 0) x ++ sequenceSites (child p 1) y
-  | .mk _ (.bound x) => sequenceSites (child p 0) x
+  | .mk _ (.let_ _ _ x) | .mk _ (.bound x) => sequenceSites (child p 0) x
   | .mk _ (.par xs) => armSequenceSites p 0 xs
   | _ => []
 termination_by sizeOf e

@@ -72,6 +72,14 @@ theorem Closed.data_unique {inputs : CoreDirectData.InputKeys} {p : Path} {e : E
     (hl : Closed inputs p e l) (hr : Closed inputs p e r) : l = r :=
   Option.some.inj ((certify_closed_iff.mpr hl).symm.trans (certify_closed_iff.mpr hr))
 
+/-- The scoped source walk preserves empty taint at both the marked pointer
+keys and the in-scope Boolean keys, emitting exactly the receipt's raw data. -/
+theorem ClosedAt.walk_exact {inputs : CoreDirectData.InputKeys} {bs : BoolKeys}
+    {p : Path} {e : E M a} {ds : Edges} (h : ClosedAt inputs bs p e ds)
+    (env : CoreDirectData.Taints) (hc : CoreDirectData.Clean inputs env) (hb : BoolClean bs env) :
+    ∃ last, walkDirectAt bs env p e = some (last, ds) ∧ CoreDirectData.Clean inputs last ∧ BoolClean bs last :=
+  Proofs.Cerberus.Bmc.CoreVariadic.closed_walk_exact_at h env hc hb
+
 /-- For any incoming table clean on the marked inputs, the independent
 source walk emits exactly the receipt's list and leaves those keys clean. -/
 theorem Closed.walk_exact {inputs : CoreDirectData.InputKeys} {p : Path} {e : E M a} {ds : Edges}

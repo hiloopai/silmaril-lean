@@ -36,13 +36,36 @@ def Marked (keys : CoreDirectData.InputKeys) : AddressOperand → Prop
 def Framed (keys : CoreDirectData.InputKeys) (binds : Bindings) : Prop :=
   ∀ b ∈ binds, keys b.1.key = false
 
+abbrev LetSite (M : MemoryModel) (a : Type) := CoreAdapter.Path × Pattern Sym × E M a
+
+mutual
+/-- Actual expression-body let sites, including those under inactive branches. -/
+def letSites {M : MemoryModel} {a : Type} (p : CoreAdapter.Path) (e : E M a) : List (LetSite M a) :=
+  match e with
+  | .mk _ (.let_ pat _ x) => (p, pat, x) :: letSites (CoreAdapter.child p 0) x
+  | .mk _ (.bound x) => letSites (CoreAdapter.child p 0) x
+  | .mk _ (.wseq _ x y) | .mk _ (.sseq _ x y) | .mk _ (.if_ _ x y) =>
+      letSites (CoreAdapter.child p 0) x ++ letSites (CoreAdapter.child p 1) y
+  | .mk _ (.par xs) => armLetSites p 0 xs
+  | _ => []
+termination_by sizeOf e
+
+def armLetSites {M : MemoryModel} {a : Type} (p : CoreAdapter.Path) (i : Nat)
+    (xs : List (E M a)) : List (LetSite M a) :=
+  match xs with
+  | [] => []
+  | x :: xs => letSites (CoreAdapter.child p i) x ++ armLetSites p (i + 1) xs
+termination_by sizeOf xs
+end
+
 open DirectScalarCandidate in
 /-- A possible lexical extension at an occurrence, using only matched
-bindings from named sequence RHS scopes. Values are supplied; this relation
-runs neither a sequence nor a load. Both branch arms are checked statically. -/
+bindings from sequence RHS scopes and expression-let bodies. Values are
+supplied; this relation evaluates neither the let RHS nor a load. -/
 def LocalBindings {M : MemoryModel} {a : Type} (e : E M a) (o : Occurrence M a) (binds : Bindings) : Prop :=
-  ∀ b ∈ binds, ∃ q pat x y value bs,
-    (q, pat, x, y) ∈ sequenceSites [] e ∧ o ∈ occurrences (CoreAdapter.child q 1) y ∧
+  ∀ b ∈ binds, ∃ pat value bs,
+    ((∃ q x y, (q, pat, x, y) ∈ sequenceSites [] e ∧ o ∈ occurrences (CoreAdapter.child q 1) y) ∨
+     (∃ q x, (q, pat, x) ∈ letSites [] e ∧ o ∈ occurrences (CoreAdapter.child q 0) x)) ∧
       matchPattern pat value = some bs ∧ b ∈ bs
 
 end Silmaril.Cerberus.Bmc.InitializedPointerEnv

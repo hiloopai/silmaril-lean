@@ -47,7 +47,19 @@ private def treeFor (b : Sym) : EE :=
 private def tree : EE := treeFor binder
 
 private def keys : CoreDirectData.InputKeys := fun k => k == arg.key || k == dst.key
-private abbrev P := Profile Unit param input keys tree
+private abbrev P (e : EE) := Profile Unit param input keys e
+
+private def boolKey : Sym := ⟨⟨[]⟩, 4, .id "condition"⟩
+private def boolRef : Sym := ⟨⟨[]⟩, 4, .id "condition use"⟩
+private def booleanPattern (b : Sym) : Pattern Sym := .mk [] (.base (some b, .boolean))
+private def boolLet (b : Sym) (rhs : PE) (body : EE) : EE := .mk [] (.let_ (booleanPattern b) rhs body)
+private def boolSym (s : Sym) : PE := .mk [] .boolean (.sym s)
+private def trueExpr : PE := .mk [] .boolean (.val .true)
+private def falseExpr : PE := .mk [] .boolean (.val .false)
+private def unitExpr : EE := .mk [] (.pure (.mk [] .unit (.val .unit)))
+private def branch (cond : PE) (yes no : EE) : EE := .mk [] (.if_ cond yes no)
+private def guarded (rhs : PE) : EE := boolLet boolKey rhs (branch (boolSym boolRef) tree unitExpr)
+private def guardedTree : EE := guarded (.mk [] .boolean (.not falseExpr))
 
 private def target : InitializedPointers.TargetInt := ⟨4, by decide, -128, 127, by decide⟩
 private def destination : InitializedPointers.EvaluatedBinding := .objectPointer ⟨18, ⟨108⟩⟩
@@ -61,7 +73,7 @@ private def runtimeEnv (argProvenance : Int) (destination : Core.Dynamics.Val) :
 private def file : Core.Dynamics.Program := ⟨none, .normal, ∅, ∅, ∅, [], ∅, ∅, ∅, ∅, ∅⟩
 
 -- Evaluate the small SMT blocks independently, including mismatch cases.
-private def check (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private def check {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
     Bool × Bool × Bool × Bool :=
   let x := p.fixed () obs loc
@@ -75,7 +87,7 @@ private def check (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.pre
     (CoreCopySmt.assertions p.table terms).all eval,
     eval p.initPayloadTerm)
 
-private def semanticCheck (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private def semanticCheck {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
   let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
   (x.witness w).check x.active x.initial && values.checkCopies x.active p.table.pairs &&
@@ -84,7 +96,7 @@ private def semanticCheck (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.meta
      | .ok checks => checks.all id
      | .error _ => false)
 
-private theorem semanticCheck_iff (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private theorem semanticCheck_iff {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
     semanticCheck p obs loc w values = true ↔ p.Bounded () obs loc w values := by
   let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
@@ -94,7 +106,7 @@ private theorem semanticCheck_iff (p : P) (obs : Inputs p) (loc : Cat.Matrix (id
   simp only [ha]
   cases Cat.RC11.program.evalChecks (x.env w) <;> simp [and_assoc, and_left_comm, and_comm]
 
-private def checkBounded (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private def checkBounded {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
   @decide (p.Bounded () obs loc w values) (decidable_of_iff _ (semanticCheck_iff p obs loc w values))
 
@@ -104,10 +116,10 @@ private theorem encodedRange {n : Nat} (w : WitnessSmt.Choices n) (values : Scal
   have he := (ScalarRfScript.encode_represents w values).rf i
   simp [WitnessSmt.readInt, he, (w.rf i).isLt]
 
--- The actual Core operands select entries in the supplied snapshot. The
--- destination's numeric span is disjoint, so it cannot supply the load.
-private def regression : Bool := Id.run do
-  let some p := compile Unit param input keys tree | return false
+-- The actual Core operands select runtime bindings. The destination's
+-- numeric span is disjoint, so it cannot supply the load.
+private def regression (e : EE) (readId storeId : ActionId) : Bool := Id.run do
+  let some p := compile Unit param input keys e | return false
   let [(r, s)] := p.body.table.pairs | return false
   let read := p.lift r
   let store := p.lift s
@@ -142,14 +154,14 @@ private def regression : Bool := Id.run do
   let pre := p.metadata.preexec
   let footprint := GenericExtraction.footprint pre () c false
   let reported := GenericExtraction.projectedActions pre () c false
-  return localFrame && ids p.metadata.preexec == [0, 2, 5] && p.metadata.preexec.data.isEmpty &&
+  return localFrame && ids p.metadata.preexec == [0, readId, storeId] && p.metadata.preexec.data.isEmpty &&
     (obs.span r).base.index == 100 && (obs.span r).max.index == 103 &&
     (obs.span s).base.index == 108 && (obs.span s).max.index == 111 &&
     decide (p.sites obs read = p.sites obs p.init) &&
     fixed.initial p.init && fixed.active p.init && loc read p.init && !loc read store &&
     recovered.rf read == p.init && checkBounded p obs loc recovered decoded &&
-    footprint.guardTrue == [0, 2, 5] && footprint.rfTrue == [(0, 2)] &&
-    reported.map GenericExtraction.ActionView.id == [2, 5] &&
+    footprint.guardTrue == [0, readId, storeId] && footprint.rfTrue == [(0, readId)] &&
+    reported.map GenericExtraction.ActionView.id == [readId, storeId] &&
     decide (typed.map InitializedReport.Row.erase = reported) &&
     decide (typed.map InitializedReport.Row.detail =
       [.signedIntLoad ⟨17, ⟨100⟩⟩ (-7), .signedIntStore ⟨18, ⟨108⟩⟩ (-7)]) &&
@@ -162,7 +174,46 @@ private def regression : Bool := Id.run do
     check p obs loc w (values (-7) (-7) (-8)) == (true, true, false, true) && -- copy mismatch
     check p obs loc { w with rf := fun _ => store } (values (-7) (-7) (-7)) == (false, false, true, true)
 
-#guard regression
+#guard regression tree 2 5
+#guard regression guardedTree (pathId [0, 0, 0]) (pathId [0, 0, 1])
+
+private def inactiveLetRegression : Bool := Id.run do
+  let some p := compile Unit param input keys (guarded falseExpr) | return false
+  let [(r, s)] := p.body.table.pairs | return false
+  let some projection := InitializedPointerEnv.project p (runtimeEnv 17 (.object (.pointer (.allocated 18 108)))) target
+    | return false
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let obs := InitializedThreads.observations projection flags
+  let some loc := p.location obs | return false
+  let x := p.fixed () obs loc
+  return x.active p.init && !x.active (p.lift r) && !x.active (p.lift s) &&
+    (InitializedPointerEnv.project p (Map.ofList [(arg, .object (.pointer (.allocated 17 100)))]) target).isNone
+
+#guard inactiveLetRegression
+
+-- Static writes clear the fresh Boolean key, even from a seeded table.
+#guard
+  let seed : CoreDirectData.Taints := fun k => if keys k then [] else [91]
+  match walkDirect seed [] guardedTree with
+  | some (last, data) =>
+    data == [(pathId [0, 0, 0], pathId [0, 0, 1])] &&
+      (last boolKey.key).isEmpty && last binder.key == [pathId [0, 0, 0]]
+  | none => false
+
+-- Actual runtime base-pattern matching preserves the destination pointer
+-- through the Boolean child and then the local integer binder.
+#guard
+  let env := runtimeEnv 17 (.object (.pointer (.allocated 18 108)))
+  match Core.Dynamics.matchPattern (booleanPattern boolKey) .true with
+  | none => false
+  | some binds =>
+    let body := Core.Dynamics.extendEnv binds env
+    match DirectScalarCandidate.bindResult (loadedPattern binder) (-7) body with
+    | none => false
+    | some storeEnv =>
+      match body.lookup boolRef, Core.Dynamics.evalUpdate ∅ 1 file (InitializedPointerEnv.symbolOperand dst) storeEnv with
+      | some .true, .ok (.object (.pointer (.allocated prov addr))) => prov == 18 && addr == 108
+      | _, _ => false
 
 -- Alias the destination numerically to admit a second bounded RF choice.
 -- The weak negative load has no po/data edge to the motif store. The test
@@ -241,12 +292,21 @@ private def emptyBlockingRegression : Bool := Id.run do
 -- The motif binder would overwrite the destination pointer's key, despite a different display name.
 #guard (compile Unit param input keys (treeFor ⟨⟨[]⟩, 2, .id "clobber"⟩)).isNone
 
--- General variadic lowering supports Boolean lets; the strict initialized body does not.
-private def boolLet (b : Sym) : EE :=
-  .mk [] (.let_ (.mk [] (.base (some b, .boolean))) (.mk [] .boolean (.val .true)) tree)
+-- The same-key integer motif would taint an active Boolean scope; the
+-- same-key parameter alias would destroy the pointer frame.
+#guard (compile Unit param input keys (boolLet binder trueExpr tree)).isNone &&
+  (compile Unit param input keys (boolLet argRef trueExpr tree)).isNone
 
-#guard (compile Unit param input keys (boolLet binder)).isNone &&
-  (compile Unit param input keys (boolLet arg)).isNone
+-- Unsupported syntax in a pure-if arm or effectful branch fails closed.
+private def unsupportedRhs : PE := .mk [] .boolean (.let_ (booleanPattern binder) trueExpr trueExpr)
+#guard (compile Unit param input keys (boolLet boolKey (.mk [] .boolean (.if_ trueExpr trueExpr unsupportedRhs)) tree)).isNone &&
+  (compile Unit param input keys (branch trueExpr unitExpr (boolLet boolKey unsupportedRhs tree))).isNone
+
+-- A same-key reference to an earlier load binder is not a lexical Boolean
+-- binding. Nor does a Boolean binding leak to a sequence continuation.
+private def discard (x y : EE) : EE := .mk [] (.wseq (.mk [] (.base (none, .unit))) x y)
+#guard (compile Unit param input keys (discard tree (boolLet boolKey (boolSym binder) unitExpr))).isNone &&
+  (compile Unit param input keys (discard guardedTree (branch (boolSym boolRef) tree unitExpr))).isNone
 
 private def inactive : EE :=
   .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) tree)

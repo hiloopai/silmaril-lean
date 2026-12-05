@@ -58,17 +58,17 @@ private theorem EndpointsIn.append {os ts : List (Occurrence M a)} {l r : Edges}
   · exact ⟨(hr _ hp).1.mono (fun _ h => List.mem_append_right _ h),
       (hr _ hp).2.mono (fun _ h => List.mem_append_right _ h)⟩
 
-private theorem closed_endpoints {inputs : Bmc.CoreDirectData.InputKeys} {p : Path} {e : E M a} {ds : Edges}
-    (h : Closed inputs p e ds) : EndpointsIn (occurrences p e) ds := by
-  refine Closed.rec
-    (motive_1 := fun p e ds _ => EndpointsIn (occurrences p e) ds)
-    (motive_2 := fun p i xs ds _ => EndpointsIn (armOccurrences p i xs) ds)
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+private theorem closed_endpoints {inputs : Bmc.CoreDirectData.InputKeys} {bs : BoolKeys}
+    {p : Path} {e : E M a} {ds : Edges} (h : ClosedAt inputs bs p e ds) : EndpointsIn (occurrences p e) ds := by
+  refine ClosedAt.rec
+    (motive_1 := fun _ p e ds _ => EndpointsIn (occurrences p e) ds)
+    (motive_2 := fun _ p i xs ds _ => EndpointsIn (armOccurrences p i xs) ds)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
   · exact fun _ hm => nomatch hm
   · exact fun _ hm => nomatch hm
-  · intro p ann pann ty x y l r mode _ _ hl hr
+  · intro _ p ann pann ty x y l r mode _ _ hl hr
     cases mode <;> rw [Bmc.CoreDirectData.seqNode, occurrences] <;> exact hl.append hr
-  · intro p ann pann s x y mode hl
+  · intro _ p ann pann s x y mode hl _
     unfold Bmc.CoreDirectData.Link at hl
     split at hl
     next hx hy =>
@@ -81,17 +81,20 @@ private theorem closed_endpoints {inputs : Bmc.CoreDirectData.InputKeys} {p : Pa
           (store_endpoint hy).mono (fun _ h => List.mem_append_right _ h)⟩
       cases mode <;> rw [Bmc.CoreDirectData.seqNode, occurrences] <;> exact hm
     next => contradiction
-  · intro p ann c t x y l r _ _ _ hl hr
+  · intro _ p ann c x y l r _ _ _ hl hr
     rw [occurrences]
     exact hl.append hr
-  · intro p ann x ds _ h
+  · intro _ p ann pann s rhs x ds _ _ _ h
     rw [occurrences]
     exact h
-  · intro p ann xs ds _ _ h
+  · intro _ p ann x ds _ h
+    rw [occurrences]
+    exact h
+  · intro _ p ann xs ds _ _ h
     rw [occurrences]
     exact h
   · exact fun _ hm => nomatch hm
-  · intro p i x xs l r _ _ hl hr
+  · intro _ p i x xs l r _ _ hl hr
     rw [armOccurrences]
     exact hl.append hr
 

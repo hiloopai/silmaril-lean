@@ -17,43 +17,65 @@ variable {M : MemoryModel} {a : Type} {keys : CoreDirectData.InputKeys}
 private def Patterns (keys : CoreDirectData.InputKeys) (sites : List (SeqSite M a)) : Prop :=
   ∀ site ∈ sites, ∀ value bs, matchPattern site.2.1 value = some bs → Framed keys bs
 
+private def LetPatterns (keys : CoreDirectData.InputKeys) (sites : List (LetSite M a)) : Prop :=
+  ∀ site ∈ sites, ∀ value bs, matchPattern site.2.1 value = some bs → Framed keys bs
+
 private structure Receipt (keys : CoreDirectData.InputKeys) (os : List (Occurrence M a))
-    (sites : List (SeqSite M a)) : Prop where
+    (sites : List (SeqSite M a)) (lets : List (LetSite M a)) : Prop where
   marked : ∀ o ∈ os, ∀ op, operand o.2 = some op → Marked keys op
   patterns : Patterns keys sites
+  letPatterns : LetPatterns keys lets
 
 private theorem Receipt.append {l r : List (Occurrence M a)} {ls rs : List (SeqSite M a)}
-    (hl : Receipt keys l ls) (hr : Receipt keys r rs) : Receipt keys (l ++ r) (ls ++ rs) where
+    {ll rl : List (LetSite M a)} (hl : Receipt keys l ls ll) (hr : Receipt keys r rs rl) :
+    Receipt keys (l ++ r) (ls ++ rs) (ll ++ rl) where
   marked o ho := (List.mem_append.mp ho).elim (hl.marked o) (hr.marked o)
   patterns site hs := (List.mem_append.mp hs).elim (hl.patterns site) (hr.patterns site)
+  letPatterns site hs := (List.mem_append.mp hs).elim (hl.letPatterns site) (hr.letPatterns site)
+
+private theorem frame_base (ann : List Annot) (s : Option Sym) (ty : BaseType) (value : Val)
+    (bs : Bindings) (hs : ∀ b ∈ s.toList, keys b.key = false)
+    (hb : matchPattern (.mk ann (.base (s, ty))) value = some bs) : Framed keys bs := by
+  cases s with
+  | none =>
+    change some [] = some bs at hb
+    cases hb
+    simp [Framed]
+  | some b =>
+    change some [(b, value)] = some bs at hb
+    cases hb
+    intro bind hbind
+    cases List.mem_singleton.mp hbind
+    exact hs b (by simp)
 
 private theorem Receipt.base {os : List (Occurrence M a)} {sites : List (SeqSite M a)}
-    (h : Receipt keys os sites) (p : CoreAdapter.Path) (ann : List Annot) (s : Option Sym) (ty : BaseType)
+    {lets : List (LetSite M a)} (h : Receipt keys os sites lets)
+    (p : CoreAdapter.Path) (ann : List Annot) (s : Option Sym) (ty : BaseType)
     (x y : E M a) (hs : ∀ b ∈ s.toList, keys b.key = false) :
-    Receipt keys os ((p, .mk ann (.base (s, ty)), x, y) :: sites) := by
-  refine ⟨h.marked, ?_⟩
+    Receipt keys os ((p, .mk ann (.base (s, ty)), x, y) :: sites) lets := by
+  refine ⟨h.marked, ?_, h.letPatterns⟩
   intro site hsite value bs hb
   rcases List.mem_cons.mp hsite with rfl | hsite
-  · cases s with
-    | none =>
-      change some [] = some bs at hb
-      cases hb
-      simp [Framed]
-    | some b =>
-      change some [(b, value)] = some bs at hb
-      cases hb
-      intro bind hbind
-      cases List.mem_singleton.mp hbind
-      exact hs b (by simp)
+  · exact frame_base ann s ty value bs hs hb
   · exact h.patterns site hsite value bs hb
+
+private theorem Receipt.let_base {os : List (Occurrence M a)} {sites : List (SeqSite M a)}
+    {lets : List (LetSite M a)} (h : Receipt keys os sites lets)
+    (p : CoreAdapter.Path) (ann : List Annot) (s : Sym) (x : E M a) (hs : keys s.key = false) :
+    Receipt keys os sites ((p, .mk ann (.base (some s, .boolean)), x) :: lets) := by
+  refine ⟨h.marked, h.patterns, ?_⟩
+  intro site hsite value bs hb
+  rcases List.mem_cons.mp hsite with rfl | hsite
+  · exact frame_base ann (some s) .boolean value bs (by simpa) hb
+  · exact h.letPatterns site hsite value bs hb
 
 private theorem load_receipt {p : CoreAdapter.Path} {x : E M a} {rank : IntegerBaseType} {ptr : Sym}
     (h : CoreDirectData.loadShape x = some (rank, ptr)) (hm : keys ptr.key = true) :
-    Receipt keys (occurrences p x) (sequenceSites p x) := by
+    Receipt keys (occurrences p x) (sequenceSites p x) (letSites p x) := by
   unfold CoreDirectData.loadShape at h
   split at h
   · cases h
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, by simp [Patterns, sequenceSites], by simp [LetPatterns, letSites]⟩
     · intro o ho op hp
       rw [occurrences] at ho
       cases List.mem_singleton.mp ho
@@ -62,16 +84,15 @@ private theorem load_receipt {p : CoreAdapter.Path} {x : E M a} {rank : IntegerB
       next =>
         cases hp
         simp_all only [Option.some.injEq, Prod.mk.injEq, Marked]
-    · simp [Patterns, sequenceSites]
   · contradiction
 
 private theorem store_receipt {p : CoreAdapter.Path} {x : E M a} {rank : IntegerBaseType} {ptr val : Sym}
     (h : CoreDirectData.storeShape x = some (rank, ptr, val)) (hm : keys ptr.key = true) :
-    Receipt keys (occurrences p x) (sequenceSites p x) := by
+    Receipt keys (occurrences p x) (sequenceSites p x) (letSites p x) := by
   unfold CoreDirectData.storeShape at h
   split at h
   · cases h
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, by simp [Patterns, sequenceSites], by simp [LetPatterns, letSites]⟩
     · intro o ho op hp
       rw [occurrences] at ho
       cases List.mem_singleton.mp ho
@@ -80,47 +101,49 @@ private theorem store_receipt {p : CoreAdapter.Path} {x : E M a} {rank : Integer
       next =>
         cases hp
         simp_all only [Option.some.injEq, Prod.mk.injEq, Marked]
-    · simp [Patterns, sequenceSites]
   · contradiction
 
-private theorem closed_receipt {p : CoreAdapter.Path} {e : E M a} {ds : Edges}
-    (h : Closed keys p e ds) : Receipt keys (occurrences p e) (sequenceSites p e) := by
-  refine Closed.rec
-    (motive_1 := fun p e _ _ => Receipt keys (occurrences p e) (sequenceSites p e))
-    (motive_2 := fun p i xs _ _ => Receipt keys (armOccurrences p i xs) (armSequenceSites p i xs))
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
-  · intro p ann pann
-    exact ⟨by simp [occurrences], by simp [Patterns, sequenceSites]⟩
-  · intro p ann loc tag pol mo
-    refine ⟨?_, by simp [Patterns, sequenceSites]⟩
+private theorem closed_receipt {bs : BoolKeys} {p : CoreAdapter.Path} {e : E M a} {ds : Edges}
+    (h : ClosedAt keys bs p e ds) : Receipt keys (occurrences p e) (sequenceSites p e) (letSites p e) := by
+  refine ClosedAt.rec
+    (motive_1 := fun _ p e _ _ => Receipt keys (occurrences p e) (sequenceSites p e) (letSites p e))
+    (motive_2 := fun _ p i xs _ _ => Receipt keys (armOccurrences p i xs) (armSequenceSites p i xs) (armLetSites p i xs))
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+  · intros
+    exact ⟨by simp [occurrences], by simp [Patterns, sequenceSites], by simp [LetPatterns, letSites]⟩
+  · intros
+    refine ⟨?_, by simp [Patterns, sequenceSites], by simp [LetPatterns, letSites]⟩
     intro o ho op hop
     rw [occurrences] at ho
     cases List.mem_singleton.mp ho
     cases hop
     trivial
-  · intro p ann pann ty x y l r mode _ _ hl hr
-    cases mode <;> rw [CoreDirectData.seqNode, occurrences, sequenceSites] <;>
+  · intro _ p ann pann ty x y l r mode _ _ hl hr
+    cases mode <;> rw [CoreDirectData.seqNode, occurrences, sequenceSites, letSites] <;>
       exact (hl.append hr).base p pann none ty x y (by simp)
-  · intro p ann pann s x y mode hlink
+  · intro _ p ann pann s x y mode hlink _
     unfold CoreDirectData.Link at hlink
     split at hlink <;> try contradiction
     next r rp w wp value hload hstore =>
       have hl := load_receipt (p := CoreAdapter.child p 0) hload hlink.2.2.1
       have hr := store_receipt (p := CoreAdapter.child p 1) hstore hlink.2.2.2.1
-      cases mode <;> rw [CoreDirectData.seqNode, occurrences, sequenceSites] <;>
+      cases mode <;> rw [CoreDirectData.seqNode, occurrences, sequenceSites, letSites] <;>
         exact (hl.append hr).base p pann (some s) (.loaded .integer) x y
           (fun b hb => by simpa using (show b = s from List.mem_singleton.mp hb) ▸ hlink.2.2.2.2)
-  · intro p ann c t x y l r _ _ _ hl hr
-    rw [occurrences, sequenceSites]
+  · intro _ p ann c x y l r _ _ _ hl hr
+    rw [occurrences, sequenceSites, letSites]
     exact hl.append hr
-  · intro p ann x ds _ ih
-    simpa only [occurrences, sequenceSites] using ih
-  · intro p ann xs ds _ _ ih
-    simpa only [occurrences, sequenceSites] using ih
-  · intro p i
-    exact ⟨by simp [armOccurrences], by simp [Patterns, armSequenceSites]⟩
-  · intro p i x xs l r _ _ hl hr
-    rw [armOccurrences, armSequenceSites]
+  · intro _ p ann pann s rhs x ds hk _ _ ih
+    rw [occurrences, sequenceSites, letSites]
+    exact ih.let_base p pann s x hk
+  · intro _ p ann x ds _ ih
+    simpa only [occurrences, sequenceSites, letSites] using ih
+  · intro _ p ann xs ds _ _ ih
+    simpa only [occurrences, sequenceSites, letSites] using ih
+  · intros
+    exact ⟨by simp [armOccurrences], by simp [Patterns, armSequenceSites], by simp [LetPatterns, armLetSites]⟩
+  · intro _ p i x xs l r _ _ hl hr
+    rw [armOccurrences, armSequenceSites, armLetSites]
     exact hl.append hr
 
 private theorem binding_iff (v : Val) (f : ObjectFields) :
@@ -179,8 +202,10 @@ theorem retained_resolves {σ : Type} {param : ScalarParamInit.Parameter}
     (fun hl => h.marked o (List.mem_of_getElem? ho) _ hl) (fun hs => h.marked o (List.mem_of_getElem? ho) _ hs)
   have hbind : Framed keys binds := by
     intro b hmem
-    obtain ⟨q, pat, x, y, value, bs, hsite, _, hmatch, hmem'⟩ := hb b hmem
-    exact h.patterns _ hsite _ _ hmatch b hmem'
+    obtain ⟨pat, value, bs, hsites, hmatch, hmem'⟩ := hb b hmem
+    rcases hsites with ⟨q, x, y, hsite, _⟩ | ⟨q, x, hsite, _⟩
+    · exact h.patterns _ hsite _ _ hmatch b hmem'
+    · exact h.letPatterns _ hsite _ _ hmatch b hmem'
   obtain ⟨f, hsnap, hf⟩ := c.memory_cell i o ptr ho hp
   have hget := (snapshot_iff env ptr f).mp hsnap
   refine ⟨f, hf, hk, hget, fun fuel file => ?_⟩
