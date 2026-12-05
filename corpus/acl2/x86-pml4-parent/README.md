@@ -63,5 +63,15 @@ MV to the explicit PAGING-ENTRY-NO-PAGE-FAULT-P call. With a NIL
 MV-NTH 0 of that call, the MV lambda evaluates to the #7398 finish
 projection of the explicit PDPT call. The fault arm stays Raw.
 
+MvEnv.lean closes the permission-argument and marking frames over the
+MV lambda, and the linear, base, entry-address and entry frames over
+those. mv_env lists the MV frame's sixteen input slots: MARKING-VIEW
+of X86, the U/S, R/W and XD entry fields and twelve carried bindings.
+With a NIL permission flag, the frames after the RM-LOW-64 read
+evaluate to the #7398 Pml4Walk.continuation, and the frames from the
+linear-address normalization evaluate to Pml4Walk.walk on the
+APP-VIEW branch they occupy. The outer frame, the APP-VIEW IF and its
+other branch, and the fault arm are not composed.
+
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
