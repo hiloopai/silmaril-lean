@@ -17,15 +17,18 @@ read-only image (`Overlay`). This file gives the LPS operations on `Process.Memo
 * the effect application of LPS `Run.apply_effect`, in LPS's order: unmaps (remove the
   ranges from the regions and the bytes), zeros (map read-write and zero), copies (from the
   pre-effect memory) and writes (install the bytes; the specification has already checked
-  that they are writable). Addresses wrap modulo `2^64` as LPS's `word` addresses do.
+  that they are writable), then permission replacements. Byte writes wrap modulo `2^64`
+  as LPS's `word` addresses do. Permission intervals are non-wrapping.
 
-The correspondence with LPS: for every address, `readByte` of the result equals LPS's
-`ms_read_byte` after `apply_effect`, provided that the memory before agreed with LPS's
+The reference correspondence concerns effects with an empty protection list. For every address,
+`viewByte` of the result should agree with LPS's `ms_read_byte` after `apply_effect`,
+provided that the memory before agreed with LPS's
 overlay and that every zeroed or written range lies in a region LPS also treats as writable
 memory. This is the invariant an instantiation proof maintains; it is not proved here.
 -/
 
 @[expose] public section
+set_option autoImplicit false
 
 namespace Silmaril.Process.LPS.Machines
 
@@ -80,6 +83,15 @@ def zeroRange (mem : Memory) (a n : Nat) : Memory :=
   { regions := ⟨a, n, ⟨true, true, false⟩⟩ :: regionsSubtract mem.regions a (a + n)
     bytes := installWrapping mem.bytes a (List.replicate n 0) }
 
+/-- Replace the permissions of `[a, a+n)`, retaining all backing bytes. -/
+def protectRange (mem : Memory) (a n : Nat) (permissions : Permissions) : Memory :=
+  if n = 0 then mem
+  else { mem with regions := ⟨a, n, permissions⟩ :: regionsSubtract mem.regions a (a + n) }
+
+/-- Apply one opt-in permission effect. -/
+def applyProtection (mem : Memory) (p : MemProt) : Memory :=
+  protectRange mem p.addr.toNat p.len.toNat ⟨p.read, p.write, p.exec⟩
+
 /-- Copy `c.len` bytes from the pre-effect memory `before` (absent bytes become absent). -/
 def copyRange (before mem : Memory) (c : MemCopy) : Memory :=
   { mem with
@@ -91,11 +103,15 @@ def copyRange (before mem : Memory) (c : MemCopy) : Memory :=
       | none => acc.erase dst) mem.bytes }
 
 /-- LPS `Run.v:175` `apply_effect`, memory part, on a `Process.Memory`. -/
-def applyMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
+def applyReferenceMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
   let unmapped := eff.unmaps.foldl (fun acc u => unmapRange acc u.1.toNat u.2.toNat) mem
   let zeroed := eff.zeros.foldl (fun acc z => zeroRange acc z.1.toNat z.2.toNat) unmapped
   let copied := eff.copies.foldl (copyRange mem) zeroed
   eff.writes.foldl (fun acc w => { acc with bytes := installWrapping acc.bytes w.1.toNat w.2 })
     copied
+
+/-- Reference effects followed by opt-in byte-preserving permission changes. -/
+def applyMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
+  eff.protects.foldl applyProtection (applyReferenceMemoryEffect mem eff)
 
 end Silmaril.Process.LPS.Machines

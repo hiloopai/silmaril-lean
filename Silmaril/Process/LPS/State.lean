@@ -49,6 +49,15 @@ structure MemCopy where
   len : Word
   deriving DecidableEq, Repr
 
+/-- Replace the permissions of a non-wrapping interval without changing its bytes. -/
+structure MemProt where
+  addr : Word
+  len : Word
+  read : Bool
+  write : Bool
+  exec : Bool
+  deriving DecidableEq, Repr
+
 /-- LPS `State.v:627` `SyscallEffect`: the return value and the declared memory effects.
 A syscall can change only the memory it declares (framing by construction). -/
 structure SyscallEffect where
@@ -58,6 +67,7 @@ structure SyscallEffect where
   unmaps : List (Word × Word) := []
   copies : List MemCopy := []
   copyins : List (Word × Nat) := []
+  protects : List MemProt := []
   deriving DecidableEq, Repr
 
 /-- LPS `State.v:637` `mkEffect`. -/
