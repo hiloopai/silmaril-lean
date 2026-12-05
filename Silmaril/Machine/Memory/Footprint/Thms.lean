@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Footprint.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Point.Thms
+public import Silmaril.Prelude.Cellwise.Footprint.Point.Thms
 import Silmaril.Proofs.Machine.Memory.Footprint
 
 /-!
@@ -18,7 +18,7 @@ public section
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril.PossibleString Silmaril.PossibleString.Footprint Silmaril.Footprint
+open Silmaril.Cellwise Silmaril.Cellwise.Footprint Silmaril.Footprint
 open Silmaril.Proofs.Machine.Memory.Footprint
 
 variable {s : Footprint} {m : Memory} {i : Nat}
@@ -34,15 +34,15 @@ theorem point_restrictScope [DecidablePred (· ∈ s)] (m : Memory) :
   point_restrictScope' m
 
 theorem point_eraseScope [DecidablePred (· ∈ s)] (m : Memory) :
-    (eraseScope s m).point = Silmaril.PossibleString.Footprint.erase s m.point :=
+    (eraseScope s m).point = Silmaril.Cellwise.Footprint.erase s m.point :=
   point_eraseScope' m
 
 theorem point_overwriteScope [DecidablePred (· ∈ s)] (q p : Memory) :
-    (overwriteScope s q p).point = Silmaril.PossibleString.Footprint.overwrite s q.point p.point :=
+    (overwriteScope s q p).point = Silmaril.Cellwise.Footprint.overwrite s q.point p.point :=
   point_overwriteScope' q p
 
 theorem point_patchDefined (q p : Memory) :
-    (patchDefined q p).point = Silmaril.PossibleString.Footprint.patch q.point p.point :=
+    (patchDefined q p).point = Silmaril.Cellwise.Footprint.patch q.point p.point :=
   point_patchDefined' q p
 
 end Silmaril.Machine.Memory

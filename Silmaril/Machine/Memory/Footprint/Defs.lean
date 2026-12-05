@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Point.Defs
+public import Silmaril.Prelude.Cellwise.Footprint.Point.Defs
 
 /-!
 # Executable scope operations on memories
@@ -18,8 +18,8 @@ membership is decidable (for example `ofInterval`, `ofFinset` or `single`):
 * `patchDefined q p` reads `q` where it returns a byte and `p` elsewhere.
 
 Each has, under `Memory.point`, the meaning of the set-valued operation of
-`PossibleString.Footprint.Point` (`point_overwriteScope`, …), with restriction the
-canonical `PossibleString.restrict`. No second reader-to-point embedding is defined, and
+`Cellwise.Footprint.Point` (`point_overwriteScope`, …), with restriction the
+canonical `Cellwise.restrict`. No second reader-to-point embedding is defined, and
 no executable inverse is claimed: `Memory.determinize` and `Memory.ofPoint` are
 noncomputable and are not used here.
 
@@ -30,7 +30,7 @@ Theorems are in `Silmaril.Machine.Memory.Footprint.Thms`.
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril.PossibleString Silmaril.Footprint
+open Silmaril.Cellwise Silmaril.Footprint
 
 /-- Read inside the scope; `none` outside. -/
 def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=

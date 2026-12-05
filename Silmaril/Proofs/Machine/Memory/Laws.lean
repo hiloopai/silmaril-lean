@@ -7,7 +7,7 @@ public section
 namespace Silmaril.Proofs.Machine.Memory
 
 open Silmaril.Machine
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 theorem determinize_apply_of_eq_singleton {p : Point UInt8} {address : Nat} {byte : UInt8}
     (h : p address = {byte}) : (Memory.determinize p).readByte? address = some byte := by
@@ -15,8 +15,8 @@ theorem determinize_apply_of_eq_singleton {p : Point UInt8} {address : Nat} {byt
   have hex : ∃ b, p address = {b} := ⟨byte, h⟩
   have he : hex.choose = byte := Set.singleton_eq_singleton_iff.mp
     (hex.choose_spec.symm.trans h)
-  change (Silmaril.PossibleString.Point.determinizeReader p address) = some byte
-  simp only [Silmaril.PossibleString.Point.determinizeReader]
+  change (Silmaril.Cellwise.Point.determinizeReader p address) = some byte
+  simp only [Silmaril.Cellwise.Point.determinizeReader]
   simp [hex, he]
 
 theorem determinize_apply_eq_some_iff {p : Point UInt8} {address : Nat} {byte : UInt8} :
@@ -25,8 +25,8 @@ theorem determinize_apply_eq_some_iff {p : Point UInt8} {address : Nat} {byte : 
   refine ⟨fun h => ?_, determinize_apply_of_eq_singleton⟩
   by_cases hex : ∃ b, p address = {b}
   · have hb := hex.choose_spec
-    change Silmaril.PossibleString.Point.determinizeReader p address = some byte at h
-    simp only [Silmaril.PossibleString.Point.determinizeReader] at h
+    change Silmaril.Cellwise.Point.determinizeReader p address = some byte at h
+    simp only [Silmaril.Cellwise.Point.determinizeReader] at h
     simp [hex] at h
     rw [h] at hb
     exact hb

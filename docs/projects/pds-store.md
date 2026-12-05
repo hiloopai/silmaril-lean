@@ -1571,6 +1571,7 @@ has to answer three questions without being told the answer, and each one was a 
 | Where does a rule's bytes end? | Its **own** target count — spent by its own loop |
 | Where is the accumulator? | Below the driver's mark, past rules of unknown length |
 | What does a rule's fold start from? | One clear bit a declaration record, written on the way back |
+| What is left of the list after a round? | A second copy the entry writes below everything it touches |
 
 ### The dispatch, flipped
 
@@ -1605,8 +1606,16 @@ next rule's fold starts from an accumulator the machine wrote.
 records are prepended, the whole accumulator is laid on the store stack, and the frame — the
 declarations, the frozen table, the exhausted count and the trailer — is handed back.
 
-`.dv0`–`.ds5` **entry**: the list's count is taken off the head of the rule store and put back
-below the driver's mark, where every turn reads it.
+`.dv0`–`.ds11` **entry**: the declaration records and the frozen table are parked, the rules are
+moved aside **twice** — one copy for the driver to consume, one written back below everything the
+driver touches, with the list's own count kept above it — and the working count is put back below
+the mark that says what to do when the list is spent. The kept copy is the input's own bytes,
+moved: nothing in it is Lean-computed, and it is what makes a second round possible without a
+fresh copy being supplied.
+
+`.dfm` **the list spent, dispatched**: the head of what the driver carries below its accumulator
+is read and left in place. The round's mark hands the records and the snapshot to the union loop;
+anything else halts the driver exactly as before.
 
 ### The exact theorems
 
@@ -1647,29 +1656,107 @@ the accumulator's size each capped (`CT`, `RS`, `SC`), and the per-turn charge
 
 | System | Transitions | What it shows |
 | --- | --- | --- |
-| `⟨[]⟩` | 157 | an empty list proposes **nothing** — not the empty obligation set |
-| `⟨[lr0, lr2]⟩` | 12 774 | three records, both rules' outputs, last rule first |
-| `⟨[lr0, lr0]⟩` | 995 | the **same** edge from two rules: both records kept |
-| `⟨[lr0, lr2]⟩` + trailer | 12 774 | the same count, and the trailer comes back |
+| `⟨[]⟩` | 167 | an empty list proposes **nothing** — not the empty obligation set |
+| `⟨[lr0, lr2]⟩` | 12 809 | three records, both rules' outputs, last rule first |
+| `⟨[lr0, lr0]⟩` | 1 017 | the **same** edge from two rules: both records kept |
+| `⟨[lr0, lr0]⟩` + trailer | 1 017 | the same count, the kept list and the trailer back |
 
 The store is the round's candidate set member for member, and *not* the enumeration's list: the
 turns write the last rule first, which is why the theorem is stated by membership. Duplicates are
-kept — suppressing them is the union's business, and `insertAll_dup` already shows the union doing
-it. Charges: `ruleListSetupBound 11 57 20 2 = 99`, `ruleListStepBound 11 57 20 2 9 4 = 219`,
-`ruleListFinishBound 11 57 18 9 = 136`.
+kept — suppressing them is the union's business, and the round below shows the union doing it.
+Charges: `ruleListSetupBound 11 57 20 2 = 132`, `ruleListStepBound 11 57 20 2 9 4 = 219`,
+`ruleListDigBound 9 18 = 41`, `ruleListHaltBound 11 57 18 = 96`.
 
-### What the rule-list driver does not do
+## One whole saturation round
 
-1. **The handoff.** `satStep_run`'s union loop wants the records on the candidate stack with the
-   table on the store stack; the driver leaves them the other way round, with the table still
-   framed. The exchange is two region transfers, and it is not written. What *is* proved is that
-   inserting the driver's records into the table gives `Saturation.satStep`'s edges
-   (`driver_insertAll_satStep`).
-2. **The round, iterated.** Repeating a round until nothing changes, with a cap on the number of
-   rounds, is not built.
+The driver's finish is now **routed into the union loop that already exists**, on the same
+`FinTM2`, and that closes a round: generation against a frozen snapshot, then one insertion pass
+into the table that snapshot initializes.
+
+### The transfer
+
+At the dispatch the spent list reaches, the frame holds exactly what a round needs, and in the
+right places: the candidate store is on the pending stack **reversed** (the finish's own scan put
+it there), the frozen snapshot is parked reversed, the declaration records are parked reversed,
+and what the driver carries — the round's mark, the kept rule list, the trailer — is on the frame.
+Eleven transfers later (`.rn0`–`.rn10`):
+
+* the consumed count's terminator is dropped;
+* the kept rule list is turned around below the round's mark, so the mark ends up where the
+  **next** round's entry reads it;
+* the declaration records go back;
+* the union loop's own stop mark (`StopMark.mark`) is written, so everything below it — the
+  declarations, the kept list, the trailer — survives the round untouched;
+* the candidate records are laid above it **in order**, record for record and token for token:
+  one reversal in the finish, one here;
+* and the snapshot is laid on the store stack, where it becomes the round's **mutable** table.
+
+That is the union loop's entry, exactly: `wsk [] [] (edgeStore A.edges) [] (edgeStore cands ++
+ssep :: after) []`.
+
+### The exact theorem
+
+```lean
+theorem satRound_machine (states) (A) (sys : System Nat Nat) (RB SC HD W : Nat) (trailer) (w)
+    (hrule : ∀ r ∈ sys.rules, ruleRuns states A RB SC r) (hHD …) (hes …) (hcs …) (hstates …)
+    (hroots …) :
+    ∃ j w' es cands,
+      j ≤ satRoundBound … W A.edges.length cands.length ∧
+      RunsTo wProgram j
+        (wcfg .dv0 w (wska [] [] [] []
+          (stateStore states ++ .ssep :: (edgeStore A.edges ++ .ssep
+            :: ((encListWith encRule sys.rules).map WSym.tok
+              ++ (.ssep :: WSym.xmark :: trailer)))) …))
+        (wcfg .over w' (wsk [] [] (edgeStore es) []
+          (stateStore states ++ .ssep :: ((encListWith encRule sys.rules).map WSym.tok
+            ++ .ssep :: WSym.xmark :: trailer)) [])) ∧
+      (∀ x, x ∈ es ↔ x ∈ (Saturation.satStep states sys A).edges) ∧
+      (A.edges.Nodup → es.Nodup) ∧
+      (∀ e, e ∈ cands ↔ e ∈ Saturation.satCandidates states sys A)
+```
+
+The membership half is `driver_insertAll_satStep` — inserting the driver's records into the
+snapshot gives `Saturation.satStep`'s edges — composed with the driver's own membership theorem;
+duplicate-freedom is `insertAll_nodup`. The charge is
+`ruleListSetupBound + ruleListLoopBound + roundTransferBound + unionBound`, every pass counted,
+with the transfer at `2·CP + SM + SL + AC + 15`.
+
+The exit is **reusable**: the new table is on the store stack and the frame holds the
+declarations, the canonically encoded rule list and the trailer — the next round's entry with the
+table region missing.
+
+### Computed — rounds, from the list to the table
+
+| System | Transitions | What it shows |
+| --- | --- | --- |
+| `⟨[]⟩` | 175 | no candidates: the round's table **is** the snapshot |
+| `⟨[lr0, lr0]⟩` | 1 269 | the same edge twice, already present: inserted once, table unchanged |
+| `⟨[lr0, lr2]⟩` | 13 418 | a **genuinely new** edge: seven edges where the snapshot had six, duplicate-free, `satStep`'s set member for member |
+| `⟨[lr0, lr2]⟩` + trailer | 13 418 | the same count, the kept list and the trailer back |
+
+Charge: `roundTransferBound 11 57 18 20 = 141`.
+
+### The snapshot is frozen, and what that costs
+
+Generation reads the snapshot, not the table the round is building. `lrE` — pops a symbol no edge
+of `lA2` carries, reads `[0]` from `inl 1` — proposes three edges against the snapshot; against
+the table **after** one round it proposes a fourth, `⟨inl 1, 2, {inr 1}⟩`, which is in neither the
+snapshot nor the first round's candidates, because `lr2` only adds `⟨inl 1, 0, {inr 1}⟩` during
+that round. One round is one generation against one frozen table. That fourth edge is what a
+second round is for, and nothing here claims it.
+
+### What the round does not do
+
+1. **Bounded iteration.** The exit is the next round's entry with the table region missing;
+   dropping the new table into that region is one order-preserving transfer (park the
+   declarations, lay the table down, hand them back). Neither that transfer nor a round counter is
+   written.
+2. **The stability test.** Deciding that a round changed nothing — what a fixed point needs — is
+   not built. `insertAll_nodup` keeps the table duplicate-free, which is what such a test would
+   compare.
 3. **Acceptance**, as before.
 
-None of 1–3 is built, and nothing claims them. No round, no fixed point, no reachability and no
+None of 1–3 is built, and nothing claims them. No fixed point, no full reachability and no
 complexity-class claim.
 
 ## What a general round still needs
@@ -1757,7 +1844,11 @@ between one rule's bytes and the next, each rule's own target count detecting it
 rule's identity accumulator written on the machine as the declaration records go back, and the
 records each rule proposes prepended to an accumulator the frame carries and found again through
 the driver's own mark — so **one whole system is one `RunsTo`** to the round's candidate store,
-proved to be exactly `Saturation.satCandidates states sys A` member for member,
+proved to be exactly `Saturation.satCandidates states sys A` member for member, and **one whole
+saturation round**: that driver's finish routed through an order-preserving transfer into the
+union loop on the same machine, the snapshot frozen throughout generation and then used to
+initialize the mutable table, so one `RunsTo` goes from the counted rule list, the declarations
+and the snapshot to a duplicate-free edge store denoting exactly `Saturation.satStep`,
 explicit polynomial-in-storage transition bounds, and simulation
 theorems against the saturation set
 model, the obligation DP's own layer entry, and the charged cost model.
@@ -1775,14 +1866,16 @@ model, the obligation DP's own layer entry, and the charged cost model.
    count, and its masks are **serialized as the round's candidate edge records**. The base layer,
    the **canonical word's preparation**, the **rule slice**, one target's gather and join from a
    carried accumulator, the **whole per-rule fold** and the **candidate records** are
-   machine-built, and so is the **rule list**: a whole system's candidates are one run. What
-   remains at the boundary is the **handoff** — the union loop wants the records on the candidate
-   stack with the table on the store stack, and the driver leaves them the other way round, with
-   the table still framed; the two region transfers are named, not written, though the insertion
-   itself is already proved to give `Saturation.satStep`'s edges — and then the capped iteration
-   and the acceptance check (the shortest path is spelled out above).
-2. **No saturation loop, no fixed point, no reachability checker.** One round, not
-   `saturateFix`, and nothing here decides acceptance.
+   machine-built, and so are the **rule list** and the **round**: a whole system's candidates and
+   the table they build are one run, with the handoff into the union loop written and counted.
+   What remains at the boundary is the **capped iteration** — the round's exit is the next
+   round's entry with the table region missing, one order-preserving transfer away — the
+   **stability test**, and the acceptance check (the shortest path is spelled out above).
+2. **No saturation loop, no fixed point, no reachability checker.** **One** round — generation
+   against a frozen snapshot, then one insertion pass — not `saturateFix`, and nothing here
+   decides acceptance. A kernel regression shows exactly what the frozen snapshot costs: a rule
+   whose candidates grow once the round's own new edge is in the table proposes that fourth edge
+   only in a **second** round, which is not built.
    [`Checker.valid_reach_iff`](pds-encoded-checker.md) is the semantic bridge this is all aimed
    at — for a valid query, the tabulated acceptance check on the **fixed point** holds exactly
    when the queried configuration is reachable. The machine reaches one round of that fixed

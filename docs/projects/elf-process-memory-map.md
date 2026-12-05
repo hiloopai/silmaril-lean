@@ -113,7 +113,7 @@ is not connected to ELF loading: it imports only its contract and `Process.Memor
 | routed image | [`Process/ImageAccess/Defs.lean` L21-63](../../Silmaril/Process/ImageAccess/Defs.lean#L21-L63) | `Memory` + `route : Read → Route` | the route is chosen first. `.mapped` reads with checks (`none` → `.fault`). `.hidden` → `.unavailable`/`.ub`. `.delegate` checks only range and length, with no local permissions or backing |
 | page store | [`Semantics/Page/Defs.lean` L13-29](../../Silmaril/Semantics/Page/Defs.lean#L13-L29), `Step` L129-144 | abstract pages `absent`/`undef`/`defined` | reading an absent or undef page is **UB** in that page language. This is not `Process` semantics |
 | partial reader | [`Machine/Memory/Defs.lean` L11-25](../../Silmaril/Machine/Memory/Defs.lean#L11-L25) | `Nat → Option UInt8`, `ofReader`, `readByte?`, `point`, `footprint` | `none` means no byte is available, never an unknown value. Inverse and graph laws are in [`Thms.lean` L64-79](../../Silmaril/Machine/Memory/Thms.lean#L64-L79) |
-| possible values | [`Prelude/PossibleString/Defs.lean` L24-33](../../Silmaril/Prelude/PossibleString/Defs.lean#L24-L33) | `Point α := Nat → Set α` | an empty fiber is absence, and several values are ambiguity. Neither is execution UB |
+| possible values | [`Prelude/Cellwise/Defs.lean` L24-33](../../Silmaril/Prelude/Cellwise/Defs.lean#L24-L33) | `Point α := Nat → Set α` | an empty fiber is absence, and several values are ambiguity. Neither is execution UB |
 | SC / TSO memory systems | [`Process/Mt/Defs.lean` L116-167](../../Silmaril/Process/Mt/Defs.lean#L116-L167) | `MemSys` over `Process.Memory`: `sc` (one memory) and `tso` (store buffers, `overlay`) | per-thread `view`; `synced` threads see the shared memory |
 | DRF thread systems | [`Process/Mt/Drf/Defs.lean` L84-211](../../Silmaril/Process/Mt/Drf/Defs.lean#L84-L211) | `Mem := Nat → Nat` cells, labels `Lab` (plain reads/writes, `sfence`), `ScStep`, `BStep` per `Model` | a separate, total cell memory, not `Process.Memory` |
 | instruction memory events | [`X86/MemEvent/Defs.lean` L57-110](../../Silmaril/X86/MemEvent/Defs.lean#L57-L110) | `Event` (kind, address, size), `readSet`/`writeSet`, `Agree`, `Patched` | locality theorems (`ext_local`, `ext8_local`, …) in `Thms.lean` |
@@ -177,9 +177,9 @@ Memory per ISA state:
 | PR | scope | relation |
 |---|---|---|
 | [#883](https://github.com/hiloopai/silmaril-lean/pull/883) | `Elf.Load`: `ReadOnlyAt`, `LoadRangesAre`, `ImageLoaded F A base mem`, a bridge to `Process.Memory` reads; stacked on #851 | a third ELF → `Process.Memory` route, again a predicate on memory ("does not claim a loader produced it"). Once merged, it belongs in §1.2 |
-| [#7511](https://github.com/hiloopai/silmaril-lean/pull/7511) | `Process.Memory` canonical backing projection, `Machine/Memory`, `PossibleMemory`, `PossibleString.Union` | owns `Process/Memory/Canonical` and the planned `Machine`/`MemoryLike`. No edits here |
+| [#7511](https://github.com/hiloopai/silmaril-lean/pull/7511) | `Process.Memory` canonical backing projection, `Machine/Memory`, `PossibleMemory`, `Cellwise.Union` | owns `Process/Memory/Canonical` and the planned `Machine`/`MemoryLike`. No edits here |
 | [#7514](https://github.com/hiloopai/silmaril-lean/pull/7514) | `Prelude.CellMap`, `ByteCells`, singleton cell policy | memory naming. Compatibility preview `335359860879da0218223c90a54374ef6409784f` keeps old `Point` defeq, imports and notation |
-| [#7492](https://github.com/hiloopai/silmaril-lean/pull/7492) | `PossibleString` D/Top/Total transforms | projection draft |
+| [#7492](https://github.com/hiloopai/silmaril-lean/pull/7492) | `Cellwise` D/Top/Total transforms | projection draft |
 | [#7455](https://github.com/hiloopai/silmaril-lean/pull/7455) | lossless ELF region partition, validator, fixture | ELF layout tooling |
 | [#7452](https://github.com/hiloopai/silmaril-lean/pull/7452) | tagged byte trees (`TBytes`) and the sparse HDD relation | not on main. Main has [`Machine/HDD/Defs.lean`](../../Silmaril/Machine/HDD/Defs.lean) (zero-padded read-only trees) and [`Prelude/Bytes/Defs.lean`](../../Silmaril/Prelude/Bytes/Defs.lean) `KBytes` |
 
@@ -202,7 +202,7 @@ reader seam, landed as `2c71a229`. No file in §1 changed between that commit an
 | `Process.Region.imageByte` vs `ProcessMemorySupport.segmentsView` vs `findSegment` | **different overlap policy** | exactly one owner, against last-installed wins, against first fitting segment |
 | `Elf.Region.executableMapping` vs `Process.Region.loadedMapping` | **different extent** | file-backed `[vaddr, vaddr + filesz)` against `[base, base + size)`, which includes BSS |
 | `Formats.ELF.Segment` ([Types L82-93](../../Silmaril/Formats/ELF/Types.lean#L82-L93)) vs `LPS.Segment` vs `Machine.Region.Segment` | **different types** | decoding-independent segment, LPS `"rwx"` string with bytes, and a label range. They are related by functions, not equal |
-| `Process.Memory` `none` vs `ImageAccess` `.fault`/`.unavailable`/`.ub` vs `Page` UB vs `PossibleString` ∅ | **different meanings** | fault (permission or backing merged), routing policy, page-language UB, and absence. Do not identify them |
+| `Process.Memory` `none` vs `ImageAccess` `.fault`/`.unavailable`/`.ub` vs `Page` UB vs `Cellwise` ∅ | **different meanings** | fault (permission or backing merged), routing policy, page-language UB, and absence. Do not identify them |
 | `Machine.Memory` vs `PossibleMemory` | **related by laws** | `point`/`determinize` with the inverse laws. Owned by #7511/#7514 |
 | `Machine.Memory` vs `Process.Memory` | **different** | a partial byte lookup, against permissioned regions with backing and span checks. A bridge must preserve lookup, region membership, permission checks and write/frame behaviour |
 | `Machine.Memory.footprint` vs declared ELF/process extents | **different** | the actual support of a reader, against a claimed or validated interval. Equal only under a proved support-completeness theorem over the interval |
@@ -242,7 +242,7 @@ fixes how later work states its claims.
    `m` and `m'` agree on span `s : Span.Absolute`. This fixes the label and the reading only. No
    declaration with this name exists on main, and its signature and home are for the memory
    sibling to decide. The point view
-   (`Machine.Memory.point`, `PossibleString.Point`) and the executable reader
+   (`Machine.Memory.point`, `Cellwise.Point`) and the executable reader
    (`Machine.Memory.readByte?`, `Process.Memory.readWith`) are **derived** from that range
    statement, and coherence laws tie them to it.
    * The nearest thing on main is
@@ -268,10 +268,10 @@ fixes how later work states its claims.
      * The bridge in §4 states the stop as `a + n`, exactly the case where `ofBounds` succeeds.
        The reversed-bounds witness is the case `ofBounds` rejects.
    * **Windows.** `observe`/`marginal`/`saturate`
-     ([`PossibleString/Window/Defs.lean` L84-91](../../Silmaril/Prelude/PossibleString/Window/Defs.lean#L84-L91))
+     ([`Cellwise/Window/Defs.lean` L84-91](../../Silmaril/Prelude/Cellwise/Window/Defs.lean#L84-L91))
      relate a point to the windows it explains. The laws are `marginal_observe`,
      `marginal_le_iff`, `saturate_idem` and `consistent_iff_fixed`
-     ([`Thms.lean` L68-120](../../Silmaril/Prelude/PossibleString/Window/Thms.lean#L68-L120)).
+     ([`Thms.lean` L68-120](../../Silmaril/Prelude/Cellwise/Window/Thms.lean#L68-L120)).
      A window has an explicit start and length, so a range-first statement can be read as a
      window observation.
    * **Packing.** [`PackedNat bits` L100-106](../../Silmaril/Prelude/PackedNat/Defs.lean#L100-L106)
@@ -293,7 +293,7 @@ fixes how later work states its claims.
    byte spans without payloads. `Loader` is the dynamic-loader view. `Image` is initialized
    segments plus entry and stack metadata. `Memory` is always namespace-qualified:
    `Machine.Memory` is the deterministic partial reader, `Process.Memory` is permissioned
-   mapped memory, and `PossibleString.Point`/`PossibleMemory` are set-valued. This naming is
+   mapped memory, and `Cellwise.Point`/`PossibleMemory` are set-valued. This naming is
    from #7517.
 7. **Ownership.** `Process/Memory/Canonical`, `Machine`/`MemoryLike` (#7511), `CellMap`/`ByteCells`
    (#7514) and the projection transforms (#7492) are not duplicated here. The UB census is not
@@ -304,7 +304,7 @@ fixes how later work states its claims.
 | law | status | source |
 |---|---|---|
 | `Machine.Memory` reader ↔ point: `readByte?_ofReader`, `ofReader_readByte?`, `mem_point_iff_readByte?`, `ofPoint_point`/`point_ofPoint` | established | [`Machine/Memory/Thms.lean` L54-79](../../Silmaril/Machine/Memory/Thms.lean#L54-L79) |
-| window closure: `marginal_observe`, `saturate_idem` | established | [`Window/Thms.lean` L68-120](../../Silmaril/Prelude/PossibleString/Window/Thms.lean#L68-L120) |
+| window closure: `marginal_observe`, `saturate_idem` | established | [`Window/Thms.lean` L68-120](../../Silmaril/Prelude/Cellwise/Window/Thms.lean#L68-L120) |
 | span bounds: `ofBounds_eq_some_iff` | established | [`Span/Thms.lean` L16](../../Silmaril/Prelude/Span/Thms.lean#L16) |
 | packing: `slice_setSlice_self`, `slice_setSlice_of_disjoint` | established | [`PackedNat/Thms.lean` L81-84](../../Silmaril/Prelude/PackedNat/Thms.lean#L81-L84) |
 | `Process.Memory` frame and range: `WritesWithin.*`, `writeBytes_*`, `readWith_sub_range`, `*_append` | established | [`Process/Memory.lean` L128-529](../../Silmaril/Process/Memory.lean#L128-L529) |

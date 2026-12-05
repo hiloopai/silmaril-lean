@@ -4,7 +4,7 @@ public import Silmaril.Machine.Memory.Agrees
 
 namespace Silmaril.Machine.Memory.UninitTests
 
-open Silmaril Silmaril.Machine Silmaril.PossibleString
+open Silmaril Silmaril.Machine Silmaril.Cellwise
 
 private def twoByte : Memory.Uninit where
   point := fun address => if address = 0 then {0x41} else if address = 1 then {0x42} else ∅

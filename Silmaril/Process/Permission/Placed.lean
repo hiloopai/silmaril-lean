@@ -21,7 +21,7 @@ namespace Silmaril.Process.Permission
 
 open Silmaril
 open Silmaril.Machine
-open Silmaril.PossibleString.Footprint Silmaril.Footprint Silmaril.Interval
+open Silmaril.Cellwise.Footprint Silmaril.Footprint Silmaril.Interval
 
 structure Placed where
   span : Span.Absolute

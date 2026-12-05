@@ -1,12 +1,12 @@
 module
 
 public import Silmaril.Machine.Memory.Footprint.Defs
-import Silmaril.Prelude.PossibleString.Footprint.Point.Thms
+import Silmaril.Prelude.Cellwise.Footprint.Point.Thms
 
 public section
 namespace Silmaril.Proofs.Machine.Memory.Footprint
 
-open Silmaril.Machine Silmaril.PossibleString Silmaril.PossibleString.Footprint Silmaril.Footprint
+open Silmaril.Machine Silmaril.Cellwise Silmaril.Cellwise.Footprint Silmaril.Footprint
 
 variable {s : Footprint} {m : Memory} {i : Nat}
 
@@ -29,7 +29,7 @@ theorem point_restrictScope' [DecidablePred (· ∈ s)] (m : Memory) :
     simp
 
 theorem point_eraseScope' [DecidablePred (· ∈ s)] (m : Memory) :
-    (Memory.eraseScope s m).point = Silmaril.PossibleString.Footprint.erase s m.point := by
+    (Memory.eraseScope s m).point = Silmaril.Cellwise.Footprint.erase s m.point := by
   funext i
   apply Set.ext
   intro x
@@ -44,7 +44,7 @@ theorem point_eraseScope' [DecidablePred (· ∈ s)] (m : Memory) :
     exact (mem_point m i x).symm
 
 theorem point_overwriteScope' [DecidablePred (· ∈ s)] (q p : Memory) :
-    (Memory.overwriteScope s q p).point = Silmaril.PossibleString.Footprint.overwrite s q.point p.point := by
+    (Memory.overwriteScope s q p).point = Silmaril.Cellwise.Footprint.overwrite s q.point p.point := by
   funext i
   apply Set.ext
   intro x
@@ -59,7 +59,7 @@ theorem point_overwriteScope' [DecidablePred (· ∈ s)] (q p : Memory) :
     exact (mem_point p i x).symm
 
 theorem point_patchDefined' (q p : Memory) :
-    (Memory.patchDefined q p).point = Silmaril.PossibleString.Footprint.patch q.point p.point := by
+    (Memory.patchDefined q p).point = Silmaril.Cellwise.Footprint.patch q.point p.point := by
   funext i
   apply Set.ext
   intro x

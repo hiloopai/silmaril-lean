@@ -10,6 +10,7 @@ public section
 
 namespace Silmaril.Proofs.Machine.Stream.PossibleString
 
+open Silmaril.Cellwise
 open Silmaril.PossibleString
 open Silmaril.Streams
 open Silmaril.Machine.HDD (File)

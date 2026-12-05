@@ -8,7 +8,7 @@ namespace Silmaril.Proofs.Machine.PossibleMemory
 
 open Silmaril.Machine
 open Silmaril.Machine.PossibleMemory
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 universe u
 

@@ -126,11 +126,15 @@ inductive WSym where
   candidate records already generated, so the driver finds its accumulator without knowing how
   long the rules are. -/
   | pmark
+  /-- **The round's own mark**, at the head of what the driver carries below its accumulator: the
+  driver's finish reads it and hands the candidate records and the frozen snapshot to the union
+  loop — one whole saturation round — instead of halting. -/
+  | xmark
   deriving DecidableEq, Repr
 
 instance : Fintype WSym where
   elems := {.sep, .ssep, .esep, .kmark, .qmark, .dmark, .bmark, .gmark, .tmark, .smark,
-    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .hmark, .pmark, .tok .u,
+    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .hmark, .pmark, .xmark, .tok .u,
     .tok .s, .tok .l, .tok .r}
   complete := by
     intro x
@@ -154,6 +158,7 @@ instance : Fintype WSym where
     | omark => simp
     | hmark => simp
     | pmark => simp
+    | xmark => simp
     | tok t => cases t <;> simp
 
 instance : Inhabited WSym := ⟨.sep⟩
@@ -897,12 +902,51 @@ inductive WLbl where
   | dv1
   /-- the list's own count taken off the head of the rule store, -/
   | ds2
-  /-- the rules themselves moved aside, -/
+  /-- the rules themselves moved aside **twice** — one copy to run, one to keep, -/
   | ds3
-  /-- the empty accumulator's own mark written, -/
+  /-- the mark that says what to do when the list is spent parked, -/
   | ds4
-  /-- and the count put back below the driver's mark, where every turn reads it. -/
+  /-- the kept copy's own terminator written, -/
   | ds5
+  /-- the kept rules written back below everything the driver will touch, -/
+  | ds6
+  /-- the count written above them and kept as well, so the copy is a canonical counted list, -/
+  | ds7
+  /-- the parked mark put back at the head of what the driver carries, -/
+  | ds8
+  /-- the accumulator's own mark written, -/
+  | ds9
+  /-- and the kept count turned around -/
+  | ds10
+  /-- and put back as the count every turn reads. -/
+  | ds11
+  /-- **The list spent, dispatched**: the head of what the driver carries below its accumulator
+  read, and left in place — the round's mark hands the records to the union loop, anything else
+  halts the driver exactly as before. -/
+  | dfm
+  /-- **The round's transfer**: the spent count's terminator dropped, -/
+  | rn0
+  /-- the round's mark parked, -/
+  | rn1
+  /-- the kept rule list moved aside, -/
+  | rn2
+  /-- the mark put back below it, where the next round reads it, -/
+  | rn3
+  /-- the kept list's own terminator, -/
+  | rn4
+  /-- the kept list itself, in order, -/
+  | rn5
+  /-- the declarations' terminator, -/
+  | rn6
+  /-- the declaration records back, -/
+  | rn7
+  /-- the union loop's own stop mark, so everything below it survives the round, -/
+  | rn8
+  /-- the candidate records laid above it **in order**, -/
+  | rn9
+  /-- and the frozen snapshot laid on the store stack, where it becomes the round's mutable
+  table. -/
+  | rn10
   /-- **A rule is done**: the declaration records parked, -/
   | dr0
   /-- the frozen table parked, -/
@@ -990,7 +1034,8 @@ instance : Fintype WLbl where
     .lp3, .lp4, .lp5, .lp6, .lp7, .lp8, .lp9, .lp10, .lp11, .lp12, .lp13, .lh0, .lh1, .lh2,
     .lh3, .lh4, .lh5, .n11a, .n11b, .n11c, .lhd, .cq0, .cq1, .cq2, .cq3, .cq4, .cq5, .cq6,
     .cq7, .cs0, .cs1, .ce1, .ce2, .ce3, .ce4, .ce5, .ce6, .ce6b, .ce7, .ce8, .ce9, .csf,
-    .csf2, .csf3, .dv0, .dv1, .ds2, .ds3, .ds4, .ds5, .dr0, .dr1, .dr2, .dr3, .dr4, .dv2, .dv3, .dv4, .dv5, .dv6,
+    .csf2, .csf3, .dv0, .dv1, .ds2, .ds3, .ds4, .ds5, .ds6, .ds7, .ds8, .ds9, .ds10, .ds11,
+    .dfm, .rn0, .rn1, .rn2, .rn3, .rn4, .rn5, .rn6, .rn7, .rn8, .rn9, .rn10, .dr0, .dr1, .dr2, .dr3, .dr4, .dv2, .dv3, .dv4, .dv5, .dv6,
     .dv7, .dv8, .dv9, .dv10, .dv11, .dv12, .dv13, .dv14, .df0, .df1, .df2, .df3, .df4, .df5,
     .df6, .df7, .df8, .df9, .df10, .df11}
   complete := by intro x; cases x <;> decide
@@ -1883,9 +1928,35 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
   | .dv0 => scanStore .cand .sbk .dv0 .dv1
   | .dv1 => scanStore .cand .obk .dv1 .ds2
   | .ds2 => moveNum .cand .kbk .ds2 .ds3
-  | .ds3 => scanStore .cand .cbk .ds3 .ds4
-  | .ds4 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .ds5)
-  | .ds5 => xfer .kbk .cand .ds5 .dv4 (fun w => { w with sym := none })
+  | .ds3 => scanStore2 .cand .cbk .npre .ds3 .ds4
+  | .ds4 => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.push .pbk (fun w => w.sym.getD .ssep) (TM2.Stmt.goto fun _ => .ds5))
+  | .ds5 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .ds6)
+  | .ds6 => xfer .npre .cand .ds6 .ds7 (fun w => { w with sym := none })
+  | .ds7 => xfer2 .kbk .cand .npre .ds7 .ds8 (fun w => { w with sym := none })
+  | .ds8 => xfer .pbk .cand .ds8 .ds9 (fun w => { w with sym := none })
+  | .ds9 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .ds10)
+  | .ds10 => xfer .npre .pbk .ds10 .ds11 (fun w => { w with sym := none })
+  | .ds11 => xfer .pbk .cand .ds11 .dv4 (fun w => { w with sym := none })
+  | .dfm => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.goto fun _ => .df4)
+        (TM2.Stmt.push .cand (fun w => w.sym.getD .ssep)
+          (TM2.Stmt.branch (fun w => w.sym == some .xmark)
+            (TM2.Stmt.goto fun _ => .rn0)
+            (TM2.Stmt.goto fun _ => .df4))))
+  | .rn0 => drain .kbk .rn0 .rn1
+  | .rn1 => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.push .pbk (fun w => w.sym.getD .ssep) (TM2.Stmt.goto fun _ => .rn2))
+  | .rn2 => scanStore .cand .cbk .rn2 .rn3
+  | .rn3 => xfer .pbk .cand .rn3 .rn4 (fun w => { w with sym := none })
+  | .rn4 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .rn5)
+  | .rn5 => xfer .cbk .cand .rn5 .rn6 (fun w => { w with sym := none })
+  | .rn6 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .rn7)
+  | .rn7 => xfer .sbk .cand .rn7 .rn8 (fun w => { w with sym := none })
+  | .rn8 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .rn9)
+  | .rn9 => xfer .npre .cand .rn9 .rn10 (fun w => { w with sym := none })
+  | .rn10 => xfer .obk .str .rn10 .loop (fun w => { w with sym := none })
   | .dr0 => scanStore .cand .sbk .dr0 .dr1
   | .dr1 => scanStore .cand .obk .dr1 .dr2
   | .dr2 => dropNum .cand .dr2 .dr3
@@ -1921,7 +1992,7 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
   | .df0 => moveNum .cand .kbk .df0 .df1
   | .df1 => xfer .str .npre .df1 .df2 (fun w => { w with sym := none })
   | .df2 => xfer .npre .cand .df2 .df3 (fun w => { w with sym := none })
-  | .df3 => scanStore .cand .npre .df3 .df4
+  | .df3 => scanStore .cand .npre .df3 .dfm
   | .df4 => xfer .npre .str .df4 .df5 (fun w => { w with sym := none })
   | .df5 => xfer .kbk .cand .df5 .df6 (fun w => { w with sym := none })
   | .df6 => xfer .cbk .cand .df6 .df7 (fun w => { w with sym := none })
@@ -2604,20 +2675,46 @@ rules still to run, `CT` the count, `SC` the records just written and `HD` the s
 def ruleListStepBound (SM SL RS CT SC HD : Nat) : Nat :=
   2 * SM + 2 * SL + 2 * RS + 2 * CT + 2 * SC + HD + 17
 
-/-- **The driver's entry**: the declaration records and the frozen table parked, the list's count
-taken off the head of the rule store and put back below the driver's own mark, and the rules
-moved aside. `CT` is the count — the number of rules. -/
-def ruleListSetupBound (SM SL RS CT : Nat) : Nat := SM + SL + RS + 2 * CT + 7
+/-- **The driver's entry**: the declaration records and the frozen table parked, the rules moved
+aside **twice** — one copy to run, one written back below everything the driver touches, so the
+rule list survives a round that consumes it — and the list's count taken off the head of the rule
+store, kept with that copy and put back below the driver's own mark, where every turn reads it.
+`CT` is the count — the number of rules. -/
+def ruleListSetupBound (SM SL RS CT : Nat) : Nat := SM + SL + 2 * RS + 4 * CT + 16
 
-/-- **The list spent**: the last records prepended, the whole accumulator laid on the store stack,
-and the frame handed back. `AC` is the accumulator, `SC` the records last written. -/
+/-- **The list spent**: the last records prepended and the whole accumulator moved aside, up to
+the dispatch that decides whether a round follows. `AC` is the accumulator, `SC` the records last
+written. -/
+def ruleListDigBound (SC AC : Nat) : Nat := 2 * SC + AC + 5
+
+/-- **And the driver's own halt**: the accumulator laid on the store stack and the frame handed
+back. -/
+def ruleListHaltBound (SM SL AC : Nat) : Nat := AC + SM + SL + 10
+
+/-- **The list spent, end to end.** -/
 def ruleListFinishBound (SM SL AC SC : Nat) : Nat :=
-  SM + SL + 2 * AC + 2 * SC + 14
+  ruleListDigBound SC AC + ruleListHaltBound SM SL AC
 
-/-- **The whole rule list**: one turn a rule — the driver's own frame work and that rule's whole
-run, charged at `RB` — then the list found spent. -/
+/-- **The whole rule list, to the dispatch**: one turn a rule — the driver's own frame work and
+that rule's whole run, charged at `RB` — then the list found spent. -/
+def ruleListLoopBound (SM SL RS CT SC HD AC RB K : Nat) : Nat :=
+  K * (ruleListStepBound SM SL RS CT SC HD + RB) + ruleListDigBound SC AC
+
+/-- **The whole rule list, halting.** -/
 def ruleListBound (SM SL RS CT SC HD AC RB K : Nat) : Nat :=
-  K * (ruleListStepBound SM SL RS CT SC HD + RB) + ruleListFinishBound SM SL AC SC
+  ruleListLoopBound SM SL RS CT SC HD AC RB K + ruleListHaltBound SM SL AC
+
+/-- **The round's transfer**: the kept rule list turned around below the round's mark, the
+declarations handed back, the candidate records laid above the union loop's stop mark **in order**,
+and the frozen snapshot laid on the store stack as the round's mutable table. `CP` is the kept
+list and `AC` the candidate store. -/
+def roundTransferBound (SM SL AC CP : Nat) : Nat := 2 * CP + SM + SL + AC + 15
+
+/-- **One whole saturation round**: the entry, the rule list, the transfer and the union. `W`
+bounds an edge record, `NE` the snapshot's edges and `NC` the round's candidates. -/
+def satRoundBound (SM SL RS CT SC HD AC RB K CP W NE NC : Nat) : Nat :=
+  ruleListSetupBound SM SL RS CT + ruleListLoopBound SM SL RS CT SC HD AC RB K
+    + roundTransferBound SM SL AC CP + unionBound W NE NC
 
 /-- **What one rule's run is charged against**, stated once so that a whole list of rules can be
 run under a single hypothesis: every cap the per-rule machinery needs, for every target of the

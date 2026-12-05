@@ -146,12 +146,23 @@ native formula decoder and establish scoping preservation for bounded images.
 The numeric rule functions compute the local conclusion checks and premise codes for
 `allI`, `allE`, `exI`, `exE` and `eqSub` on encoded native inputs. For `allE` and `eqSub`,
 the exact acceptance equations combine the numeric conclusion test with the native
-premise checks. The remaining validator must implement the local axiom and schema
-checks and the other inference rules. It also needs a recursive certificate verifier
-and a proof that its acceptance agrees with the native decoder and checker. The
-end-to-end goal is
-`Computable (fun code : Nat => Godel.coding.check code)`.
+premise checks.
 [Binding-rule premises](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/BindingRules/Thms.lean)
+
+The numeric axiom validator covers all nine ZF schemas and choice. Named analysis checks
+the grammar and name bounds, records every syntactic occurrence including binders, and
+lowers through a partial assignment with shadowing. The schema checks enforce the native
+distinctness and separation freshness conditions. The assignment decoder checks the exact
+length and bounds of every present index. Choice uses raw substitution into the native
+choice body. The leaf acceptance theorem holds for every raw goal and axiom payload,
+including malformed encodings. Assignment decoding and the choice computation have
+Mathlib `Primrec` proofs.
+[Named analysis](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Named/Thms.lean) · [Axiom validation](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Axiom/Thms.lean)
+
+The remaining effectiveness proof must cover numeric named analysis and the ZF schema
+dispatch. The remaining inference rules also need numeric checks. A recursive certificate
+verifier must combine those checks and prove acceptance agreement with the native decoder
+and checker. The end-to-end goal is `Computable (fun code : Nat => Godel.coding.check code)`.
 
 `refutationSearch` minimizes the exact closed refutation check. Its domain is native
 refutability. Given the computability proof above, Lean already proves partial recursiveness

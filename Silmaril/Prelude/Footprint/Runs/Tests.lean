@@ -1,11 +1,11 @@
 module
 
 import Silmaril.Prelude.Footprint.Runs
-import Silmaril.Prelude.PossibleString.Footprint.Window
+import Silmaril.Prelude.Cellwise.Footprint.Window
 
 namespace Silmaril.Footprint.Runs.Tests
 
-open Silmaril.Interval Silmaril.PossibleString Silmaril.PossibleString.Footprint Silmaril.Footprint
+open Silmaril.Interval Silmaril.Cellwise Silmaril.Cellwise.Footprint Silmaril.Footprint
 
 -- Run lists decide membership from their endpoints.
 example : (1 : Nat) ∉ ofRuns [⟨0, 1⟩, ⟨2, 3⟩] := by decide
@@ -37,7 +37,7 @@ def target : Point Nat := fun i => if i < 5 then {10 + i} else ∅
 def source : Point Nat := fun i => if i = 2 then {20} else ∅
 
 /-- Overwriting `[1, 3)` copies the hole at 1, which splits the read's runs. -/
-example : (ofWindow (pointWindow (Silmaril.PossibleString.Footprint.overwrite (ofInterval ⟨1, 3⟩) source target) 0 5)).toRuns
+example : (ofWindow (pointWindow (Silmaril.Cellwise.Footprint.overwrite (ofInterval ⟨1, 3⟩) source target) 0 5)).toRuns
     (finite_ofWindow _) = [⟨0, 1⟩, ⟨2, 5⟩] := by
   refine (toRuns_eq_iff _).2 ⟨by decide, ?_⟩
   rw [ofWindow_pointWindow_overwrite]

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Agrees.Defs
-public import Silmaril.Prelude.PossibleString.PackedSlice.Thms
+public import Silmaril.Prelude.Cellwise.PackedSlice.Thms
 import Silmaril.Proofs.Machine.Memory.Agrees
 
 /-! # Laws of packed memory reads
@@ -19,7 +19,7 @@ import Silmaril.Proofs.Machine.Memory.Agrees
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 theorem agrees_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
     m.toExtension.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) :=

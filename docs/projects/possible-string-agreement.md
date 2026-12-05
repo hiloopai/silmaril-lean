@@ -1,6 +1,6 @@
 # Possible string agreement
 
-The generic agreement API lives in `Silmaril.Prelude.PossibleString.Agreement`.
+The generic agreement API lives in `Silmaril.Prelude.Cellwise.Agreement`.
 `AgreeOn region left right` is equality of the complete possible-value set at
 each address. `SubOn` and `SameDefinedOn` expose weakening and support
 conditions separately. `RefinesOnSameSupport` combines those conditions, while
@@ -43,5 +43,5 @@ canonical Memory modules. This PR does not duplicate those types or codecs.
 docker build --network host -f .devcontainer/Dockerfile --target development -t silmaril-dev .
 docker run --network host --rm --user root \
   -v "$PWD:/workspaces/silmaril" -w /workspaces/silmaril silmaril-dev \
-  lake build --wfail +Silmaril.Prelude.PossibleString.Agreement.Thms
+  lake build --wfail +Silmaril.Prelude.Cellwise.Agreement.Thms
 ```
