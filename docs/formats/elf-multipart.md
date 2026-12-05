@@ -138,12 +138,53 @@ glob in `lakefile.toml` with no build or region configuration changes.
 
 ## 7. Future work (not in v1)
 
-- **Definition / interpretation registry (`Silmaril.SliceCert`, PR [#6887](https://github.com/hiloopai/silmaril-lean/pull/6887)):**
-  v1 uses explicit imported edge theorems with no registry or locator. Any registry consumer is
-  deferred until #6887 lands and its API (including how address space and interpretation/version
-  are encoded) is confirmed.
+- **Definition / interpretation registry (`Silmaril.SliceCert`, PR [#6887](https://github.com/hiloopai/silmaril-lean/pull/6887), merged at `49b4c5effc`):**
+  PR #6887 has now landed on `main`, but v1 `Silmaril.Elf.SymbolCode` remains main-only with
+  explicit imported edge theorems and does **not** integrate `Silmaril.SliceCert`. A registry
+  consumer (including how typed address spaces and interpretation/version tags are encoded) is
+  deferred to a separate follow-up once #6909 lands and the registry-adapter API is confirmed.
 - **Version-name resolution:** resolving `.gnu.version_d` / `.gnu.version_r` names beyond the raw
   `.gnu.version` index.
 - **Physical cross-4096 leaf-crossing fixtures:** exercising a real ELF symbol whose backing file
   extent straddles a 4 KiB `KBytes` leaf boundary (for example, `crc32_z` crossing `0x4000` in
   `examples/libs/zlib/pinned/libz.so.1.3.1-gcc-13`).
+
+### 7.1 Cross-format future design: canonical ELF byte root and derived views
+
+*(Future design only — no code or core changes in v1.)*
+
+The prototype in PR [#6909](https://github.com/hiloopai/silmaril-lean/pull/6909)
+([`Defs.lean`](../../Silmaril/Elf/SymbolCode/Defs.lean),
+[`Thms.lean`](../../Silmaril/Elf/SymbolCode/Thms.lean),
+[`Window/Defs.lean`](../../Silmaril/Elf/SymbolCode/Window/Defs.lean),
+[`Examples/HelloGcc/Edges.lean`](../../Silmaril/Elf/SymbolCode/Examples/HelloGcc/Edges.lean),
+[`Examples/HelloGcc/Checks.lean`](../../Silmaril/Elf/SymbolCode/Examples/HelloGcc/Checks.lean))
+establishes the **v1 byte-root layer**: an opaque pinned ELF root (`KBytes`/`Blob`) paired with
+explicitly imported adjacent window equations (`Win`) and checked exact-byte symbol claims
+(`SymCode`) keyed by `(qualifiedRoot, tableSectionIndex, entryIndex)`.
+
+In the broader cross-format design, **one pinned ELF binary remains the sole canonical byte root**,
+while external indices — such as SQLite tables, C-AST slices, or hash-indexed assembly rows — act
+as **derived views** over that root:
+
+- **Composite key and pinned build provenance:** derived rows key on
+  `(artifact / profile, tableSectionIndex, entryIndex)` (qualified root `Name` + `Profile` +
+  actual ELF table section index + entry index) and pin **source revision, toolchain, and
+  compiler/linker flags** together with **typed offsets** (keeping file offsets, virtual addresses,
+  and section-relative offsets distinct rather than raw `Nat`s).
+- **Hashes for candidate retrieval only:** byte or snippet hashes may index rows and propose
+  candidates, never prove equality — a hash collision can yield a candidate, whereas **exact
+  checked relations** (such as `Win` / `SymCode` byte equality) establish byte linkage
+  independently of the hash.
+- **Semantics remain unproved:** exact byte linkage ties a derived row to the pinned ELF bytes at
+  its declared extent, and does **not** prove C semantics, assembly decoding, or C-to-assembly
+  semantic equivalence.
+- **One-file-per-ELF vs. per-function rows:**
+  - *One-file-per-ELF* keeps the canonical root, ELF parse metadata, and shared headers together
+    with minimal file fanout, but couples unrelated symbols unless checked equations are split out.
+  - *Per-function rows* (or narrow per-symbol edge/equation units referencing the shared canonical
+    root) give fine-grained selective imports and incremental re-checking without umbrella modules,
+    at the cost of extra row-index and join bookkeeping.
+- **What remains future (not in #6909):** derived SQLite / C-AST / hash-indexed assembly views,
+  pinned source/toolchain/flag schemas, typed multi-space offset locators, and `SliceCert` (#6887)
+  registry integration.
