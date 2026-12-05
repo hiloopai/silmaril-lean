@@ -2504,6 +2504,17 @@ The continuation cannot jump back to its own label.
     (`encodeRegion_mapInstr`). Regression: `Example.nested_sat` derives the
     nested cross-level equation through the corridor from LetIter soundness
     and the certificate.
+    Refinement transfers too, model by model
+    ([`denoteRegion_le_iff`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Thms.lean)).
+    In a computation category with hom preorders and monotone composition
+    (the hypothesis form of `LetParIter.Refinement`), native region arrows
+    are ordered exactly when the arrows of their compiled programs are. The
+    transports are monotone and order-reflecting via `inv (J.map contextMap)`
+    and `encSum`. Quantifying over all such orders collapses refinement to
+    equality (`le_forall_orders_iff`), so a refinement class must fix the
+    order. Soundness of syntactic LetIter refinement for these orders remains
+    open: it needs monotone whiskering, case and `contextualLoop`, which main
+    does not provide for strong Elgot Freyd models.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
