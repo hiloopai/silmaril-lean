@@ -72,6 +72,11 @@ termination_by sizeOf e
 
 abbrev Ids := Path → Option ActionId
 
+/-- A row is for this very occurrence, with the supplied ID and derived static
+classifications. A positional relation on lists checks coverage in both directions. -/
+def RowMatches (idsOf : Ids) (occ : Path × PolarizedAction M a bty sym) (row : Path × Entry) : Prop :=
+  occ.1 = row.1 ∧ idsOf occ.1 = some row.2.id ∧ Classifies row.2.id occ.2 row.2
+
 def collect (idsOf : Ids) (xs : List (Path × PolarizedAction M a bty sym)) : Option (List (Path × Entry)) :=
   xs.mapM fun (p, act) => do
     let id ← idsOf p

@@ -16,6 +16,13 @@ theorem classify_iff (id : ActionId) (act : PolarizedAction M a bty sym) (entry 
     classify id act = some entry ↔ Classifies id act entry :=
   Proofs.Cerberus.Bmc.CoreActionMetadata.classify_iff id act entry
 
+/-- Exact positional correspondence, including occurrences in inactive arms. -/
+theorem generate_exact (ρ : CoreGuard.Bindings Sym σ) (idsOf : Ids) (e : Expr M a BaseType Sym)
+    (deps : DependencyCandidates) (out : Generated σ) (h : generate ρ idsOf e deps = some out) :
+    ScopedBody.lowerPreexec ρ (fun p _ => Entries.leafAt out.rows p) e deps = .ok out.preexec ∧
+    List.Forall₂ (RowMatches idsOf) (occurrences [] e) out.rows :=
+  Proofs.Cerberus.Bmc.CoreActionMetadata.generate_exact ρ idsOf e deps out h
+
 /-- Every generated row has a Core occurrence, its supplied ID, and a derived
 classification. The generator uses the same rows as its leaf facts. -/
 theorem generate_sound (ρ : CoreGuard.Bindings Sym σ) (idsOf : Ids) (e : Expr M a BaseType Sym)

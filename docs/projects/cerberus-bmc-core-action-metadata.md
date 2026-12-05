@@ -2,6 +2,8 @@
 
 [`CoreActionMetadata.generate`](../../Silmaril/Cerberus/Bmc/CoreActionMetadata/Defs.lean) uses the [strict scoped-body adapter](cerberus-bmc-scoped-body.md) but takes only an occurrence-ID lookup in place of caller-supplied leaf metadata. It derives a diagnostic label and `ConcreteRC11.Form` from each actual Core leaf. The table includes inactive arms; it is checked against the generated action list by `(ID, polarity)` in vertex order. Missing IDs, duplicates, unsupported action or operand shapes, failed scoped checks and alignment disagreements reject generation. Existing adapter entry points are unchanged.
 
+The [deterministic occurrence-ID entry point](cerberus-bmc-core-occurrence-ids.md) also removes the supplied ID lookup, using procedure-local paths and preserving exact static table alignment.
+
 The separate [store-value bridge](cerberus-bmc-core-store-value.md) closes one payload gap: concrete specified signed-integer store RHSs that are literals or bound symbols. It still requires the concrete environment at the action occurrence and leaves pointer/address evaluation, reads, target sorts and witness fact construction outside the bridge.
 
 ## Pinned static slice
