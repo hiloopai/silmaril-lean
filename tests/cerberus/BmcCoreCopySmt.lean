@@ -1,0 +1,148 @@
+module
+
+import Silmaril.Cerberus.Bmc.CoreCopySmt.Thms
+import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
+import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
+import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
+import Silmaril.Cerberus.Bmc.SameLoc.Defs
+import Silmaril.Cerberus.Codec.Mem.Defs
+meta import Silmaril.Cerberus.Bmc.CoreCopySmt.Defs
+meta import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
+meta import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
+meta import Silmaril.Cerberus.Bmc.SameLoc.Defs
+meta import Silmaril.Cerberus.Codec.Mem.Defs
+
+namespace Silmaril.Tests.Cerberus.BmcCoreCopySmt
+
+open Silmaril.Cerberus Silmaril.Logic.Smt
+open Bmc.CoreVariadic Bmc.CoreCopySmt Bmc.Preexec Bmc.PreexecCat
+
+private def symbolic : Inputs 2 :=
+  ⟨fun i => .var (if i == 0 then "load_active" else "store_active"),
+    fun _ => .var "read_present", fun _ => .var "write_present",
+    fun _ => .var "read_value", fun _ => .var "write_value"⟩
+
+private def symbolicDecls : List (String × Ty) :=
+  [("load_active", .bool), ("store_active", .bool), ("read_present", .bool), ("write_present", .bool),
+    ("read_value", .int), ("write_value", .int)]
+
+private def model (ra wa rp wp : Bool) (value : Int) : Model
+  | "load_active" => .bool ra
+  | "store_active" => .bool wa
+  | "read_present" => .bool rp
+  | "write_present" => .bool wp
+  | "read_value" => .int (-7)
+  | "write_value" => .int value
+  | _ => .bool false
+
+private def eval (ra wa rp wp : Bool) (value : Int) : Option Val :=
+  (copyTerm symbolic 0 1).eval symbolicDecls (model ra wa rp wp value)
+
+#guard eval true true true true (-7) == some (.bool true)
+#guard eval true true true true (-8) == some (.bool false)
+#guard eval true true false true (-7) == some (.bool false)
+#guard eval false true true true (-7) == some (.bool false)
+#guard eval false false false false (-8) == some (.bool true)
+#guard (copyTerm { symbolic with readResult := fun _ => .bool true, storePayload := fun _ => .bool true } 0 1).eval
+  symbolicDecls (model true true true true (-7)) == none
+
+open Core
+private abbrev EE := E Codec.wireModel Unit
+private abbrev PE := Pexpr Codec.wireModel BaseType Sym
+private def key (i : Nat) : Sym := ⟨⟨[]⟩, i, .none⟩
+private def p := key 1
+private def ty : PE := .mk [] .ctype (.val (.ctype (.mk [] (.basic (.integer (.signed .int))))))
+private def ptr (s : Sym) : PE := .mk [] (.object .pointer) (.sym s)
+private def motif (src dst bound : Sym) : EE :=
+  let ld : EE := .mk [] (.action (.mk .neg (.mk .unknown () (.load ty (ptr src) .relaxed))))
+  let st : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.store false ty (ptr dst)
+    (.mk [] (.loaded .integer) (.sym bound)) .relaxed))))
+  .mk [] (.wseq (.mk [] (.base (some bound, .loaded .integer))) ld st)
+
+private def toy : EE := motif p p (key 2)
+private def inputs : Bmc.CoreDirectData.InputKeys := fun k => k == p.key
+
+open Bmc.WitnessSmt in
+private def witnessOK {n : Nat} (x : Fixed n) (w : Choices n) : Bool :=
+  (x.witness w).check x.active x.initial &&
+    (match Bmc.Cat.RC11.program.evalChecks (x.env w) with
+    | .ok bs => bs.all id
+    | .error _ => false)
+
+open Bmc.WitnessSmt in
+private theorem witnessOK_iff {n : Nat} (x : Fixed n) (w : Choices n) :
+    witnessOK x w = true ↔ Passes x w := by
+  cases h : Bmc.Cat.RC11.program.evalChecks (x.env w) <;> simp [witnessOK, Passes, h]
+
+open Bmc.WitnessSmt in
+private def joined {n : Nat} (x : Fixed n) (copy : List Term) : Script :=
+  Bmc.CatSmt.script (declarations n) (assertions x ++ copy)
+
+-- Reuse the proven semantic evaluator rather than expanding the SMT
+-- transitive-closure terms under `Script.Holds` for the regression.
+open Bmc.WitnessSmt in
+private def jointHolds {n : Nat} (x : Fixed n) (w : Choices n) (copy : List Term) : Bool :=
+  witnessOK x w && copy.all (fun t => t.eval (declarations n) (encode w) == some (.bool true))
+
+open Bmc.WitnessSmt in
+private theorem joined_holds_iff {n : Nat} (x : Fixed n) (w : Choices n) (copy : List Term) :
+    (joined x copy).Holds (encode w) ↔ jointHolds x w copy = true := by
+  have h := script_holds_iff x (encode_wellTyped w) (encode_represents w)
+  have append : (joined x copy).Holds (encode w) ↔ (script x).Holds (encode w) ∧
+      copy.all (fun t => t.eval (declarations n) (encode w) == some (.bool true)) = true := by
+    simp [joined, script, Bmc.CatSmt.script, Script.Holds, Script.decls, Script.asserts,
+      List.filterMap_append, List.filterMap_map, and_assoc]
+  rw [append, h, jointHolds, Bool.and_eq_true, witnessOK_iff]
+
+open Bmc.WitnessSmt in
+private def checkJoined {n : Nat} (x : Fixed n) (w : Choices n) (copy : List Term) : Bool :=
+  @decide ((joined x copy).Holds (encode w)) (decidable_of_iff _ (joined_holds_iff x w copy).symm)
+
+/-- A model of the bounded fixed witness assertions, not a C execution.
+The span is supplied, and RF reads the only store at offset zero. -/
+private def joint : Bool :=
+  match h : generateDirect (σ := Unit) inputs toy with
+  | none => false
+  | some g => Id.run do
+    let m := g.metadata h
+    let pre := m.preexec
+    let table := g.copyTable h
+    let [(read, write)] := table.pairs | return false
+    let span : Vertex pre → Bmc.SameLoc.Span := fun _ => ⟨⟨100⟩, ⟨103⟩⟩
+    let kind := fun i => (m.entry i).form.kind
+    let some loc := Bmc.SameLoc.build kind span | return false
+    let event : Vertex pre → Bmc.ConcreteRC11.Event := fun i => ⟨.ordinary 1, (m.entry i).form⟩
+    let active := fun i => activeB pre () (actionId pre i)
+    let w : Bmc.WitnessSmt.Choices (ids pre).length := ⟨fun _ => write, fun i => i.val + 1⟩
+    let run := fun (values : ScalarValues (ids pre).length) =>
+      let facts : Bmc.BaseWitness.ValueFacts (ids pre).length :=
+        ⟨fun _ => false, fun _ _ => false, fun i => (values.readResult i).isSome,
+          fun _ => some true, fun r s =>
+            (span r).base.index == (span s).base.index &&
+              (match values.readResult r, values.storePayload s with
+               | some l, some v => l == v
+               | _, _ => false)⟩
+      let md : Bmc.PreexecSmt.Metadata pre := ⟨event, loc, facts⟩
+      let copy := Bmc.CoreCopySmt.assertions table (Inputs.literals active values)
+      (md.checkPartition && witnessOK (md.fixed ()) w, table.check () values, checkJoined (md.fixed ()) w copy)
+    let values := fun (r s : Int) =>
+      (⟨fun i => if i == read then some r else none, fun i => if i == write then some s else none⟩ :
+        ScalarValues (ids pre).length)
+    return pre.data.isEmpty && active read && active write &&
+      run (values (-7) (-7)) == (true, true, true) && run (values (-7) (-8)) == (false, false, false)
+
+#guard joint
+
+private def inactiveToy : EE :=
+  .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) toy)
+
+#guard match h : generateDirect (σ := Unit) inputs inactiveToy with
+  | none => false
+  | some g =>
+    let table := g.copyTable h
+    let pre := (g.metadata h).preexec
+    let active := fun i => activeB pre () (actionId pre i)
+    let ts := assertions table (Inputs.literals active ⟨fun _ => none, fun _ => none⟩)
+    ts.length == 1 && ts.all (fun t => t.eval [] (fun _ => .bool false) == some (.bool true))
+
+end Silmaril.Tests.Cerberus.BmcCoreCopySmt
