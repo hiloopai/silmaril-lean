@@ -84,6 +84,19 @@ def reencoded (b : ByteArray) : Option ByteArray :=
 #guard ((decodeModule golden).toOption.bind fun d => (moduleBytes d.output.payload).toOption).map
   (·.data) == (moduleBytes Binary.ModuleTests.fixture.payload).toOption.map (·.data)
 
+-- An empty hint record (here at ordinal 0 of function 0) does not change the writer's bytes
+-- (`outputBytes_dropEmptyHints`), and the decoder gives back the fixture's metadata.
+def withEmptyHint : Output :=
+  { Binary.ModuleTests.fixture with
+    metadata := { Binary.ModuleTests.metadata with
+      code := Binary.ModuleTests.metadata.code.map fun (k, c) =>
+        (k, if k = 0 then { c with hints := c.hints ++ [(0, {})] } else c) } }
+
+#guard withEmptyHint.metadata.code.any fun (_, c) => c.hints.any (·.2 == {})
+#guard (outputBytes withEmptyHint).toOption.map (·.data) == some golden.data
+#guard (decodeModule golden).toOption.map (·.output.metadata) ==
+  some (Norm.metadata withEmptyHint)
+
 /-! ## Metadata offsets
 
 The branch hint of `$f` sits at body offset 12. That is the `br_if` opcode, counting

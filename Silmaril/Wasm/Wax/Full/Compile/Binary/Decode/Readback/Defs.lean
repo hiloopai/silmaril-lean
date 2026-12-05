@@ -517,4 +517,11 @@ def CodeHints.hintsOf (L : CodeHints) (f : Nat) : List (Nat × Target.Hints Nat)
 def CodeHints.priorityOf (L : CodeHints) (f : Nat) : Option Target.Priority :=
   (L.find? (·.1 == f)).bind (·.2.2)
 
+/-- An output whose code metadata keeps every entry but drops the empty hints (`{}`) from
+each entry's hint list. The writer gives it the same bytes (`outputBytes_dropEmptyHints`), and
+`Norm.code` drops empty hints in the same way. -/
+def dropEmptyHints (o : Target.Output) : Target.Output :=
+  { o with metadata := { o.metadata with code := o.metadata.code.map fun (k, c) =>
+      (k, { c with hints := c.hints.filter (·.2 != {}) }) } }
+
 end Silmaril.Wasm.Wax.Full.Binary.Decode
