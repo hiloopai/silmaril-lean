@@ -881,8 +881,12 @@ def thenOnlySrc : String :=
   | _ => false
 #guard (compileWat {} .wax thenOnlySrc.toUTF8).toOption.isSome
 -- A reordered field order (an import after a definition, moved first) leaves the
--- provenance incomplete (`cond/owner/reorder.wax`).
-#guard match frontEndString {} nestedReorder with
+-- provenance incomplete (`cond/owner/reorder.wax`), with the owner plan.
+#guard (provOf nestedReorder none).map (·.2) == some false
+-- Without owner scopes nothing reads the provenance: its per-field pieces and the reorder
+-- test are skipped, and it is reported incomplete, even where the owner-mode provenance
+-- is complete (`provOf primaryThen none` above).
+#guard match frontEndString {} primaryThen with
   | .ok m => match Lower.lowerModuleProv m {} with
     | .ok (_, _, complete) => !complete
     | .error _ => false
