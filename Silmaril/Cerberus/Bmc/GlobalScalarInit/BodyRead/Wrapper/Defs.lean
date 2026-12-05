@@ -40,26 +40,38 @@ structure Control where
   returned : Sym
   fallbackLoc : Loc
 
+def discard (ann : List Annot) : Pattern Sym := .mk ann (.base (none, .unit))
+
+def Control.resultPattern (c : Control) : Pattern Sym := .mk c.ann.resultPattern (.base (some c.result, .loaded .integer))
+
+def Control.conversion {b : Type} (c : Control) (ctypeTy intValueTy : b) : Pexpr Codec.wireModel b Sym :=
+  .mk c.ann.call intValueTy (.call (.sym c.converter)
+    [.mk c.ann.destination ctypeTy (.val (.ctype (intType c.ann.destinationType))),
+     .mk c.ann.argument intValueTy (.sym c.argument)])
+
+def Control.transfer {b : Type} (c : Control) (ctypeTy intValueTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk c.ann.transfer (.run () c.runLabel [c.conversion ctypeTy intValueTy])
+
+def Control.epilogue {b : Type} (c : Control) (unitTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk c.ann.epilogue (.pure (.mk c.ann.unitValue unitTy (.val .unit)))
+
+def Control.savedBody {b : Type} (c : Control) (intValueTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk c.ann.savedBody (.pure (.mk c.ann.savedValue intValueTy (.sym c.returned)))
+
+def Control.save {b : Type} (c : Control) (intValueTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk c.ann.save (.save (c.saveLabel, .loaded .integer)
+    [(c.saved, ((.loaded .integer, some (intType c.ann.savedType, .value)),
+      .mk c.ann.fallback intValueTy (.undef c.fallbackLoc .UB088_reached_end_of_function)))]
+    (c.savedBody intValueTy))
+
 /-- Shared constructor for the typed fixture and its Dynamics instance. The
 latter changes pure-expression type payloads only; this is not an erasure pass. -/
 def Control.body {b : Type} (c : Control) (inner : Expr Codec.wireModel Unit b Sym)
     (ctypeTy intValueTy unitTy : b) : Expr Codec.wireModel Unit b Sym :=
   let a := c.ann
-  let discard := fun ann => Pattern.mk ann (.base (none, .unit))
-  let loadedInt : BaseType := .loaded .integer
-  let transfer : Expr Codec.wireModel Unit b Sym := .mk a.transfer (.run () c.runLabel
-    [.mk a.call intValueTy (.call (.sym c.converter)
-      [.mk a.destination ctypeTy (.val (.ctype (intType a.destinationType))),
-       .mk a.argument intValueTy (.sym c.argument)])])
-  let bind := Expr.mk a.resultSeq (.sseq (.mk a.resultPattern (.base (some c.result, loadedInt)))
-    (.mk a.bound (.bound inner)) transfer)
-  let epilogue := Expr.mk a.epilogue (.pure (.mk a.unitValue unitTy (.val .unit)))
-  let save := Expr.mk a.save (.save (c.saveLabel, loadedInt)
-    [(c.saved, ((loadedInt, some (intType a.savedType, .value)),
-      .mk a.fallback intValueTy (.undef c.fallbackLoc .UB088_reached_end_of_function)))]
-    (.mk a.savedBody (.pure (.mk a.savedValue intValueTy (.sym c.returned)))))
+  let bind := Expr.mk a.resultSeq (.sseq c.resultPattern (.mk a.bound (.bound inner)) (c.transfer ctypeTy intValueTy))
   .mk a.procedureSeq (.sseq (discard a.procedureDiscard)
-    (.mk a.epilogueSeq (.sseq (discard a.epilogueDiscard) bind epilogue)) save)
+    (.mk a.epilogueSeq (.sseq (discard a.epilogueDiscard) bind (c.epilogue unitTy))) (c.save intValueTy))
 
 def Control.typedBody (c : Control) (inner : Body) : Body := c.body inner .ctype (.loaded .integer) .unit
 

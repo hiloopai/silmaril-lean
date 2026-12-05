@@ -59,7 +59,8 @@ theorem select_iff (file : TypedFile) (converter fn : Sym) (s : Shape) :
 
 theorem occurrences (s : Shape) :
     Bmc.CoreVariadic.occurrences [] s.body = [([0, 0, 0, 0, 1], s.load.action)] := by
-  simp [Shape.body, Control.typedBody, Control.body, Load.body, Bmc.CoreVariadic.occurrences, Bmc.CoreAdapter.child]
+  simp [Shape.body, Control.typedBody, Control.body, Control.transfer, Control.epilogue, Control.save,
+    Load.body, Bmc.CoreVariadic.occurrences, Bmc.CoreAdapter.child]
 
 theorem inner_selected {file : TypedFile} {converter fn : Sym} {s : Shape}
     (checked : select file converter fn = some s) : BodyRead.select (s.innerFile file fn) fn = some s.load := by

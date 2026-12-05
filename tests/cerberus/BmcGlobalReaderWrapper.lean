@@ -1,7 +1,9 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Dynamics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Dynamics.Defs
 import Silmaril.Cerberus.Core.BoundSequence.Thms
 public import Silmaril.Cerberus.Core.Run.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Thms
@@ -81,8 +83,19 @@ private def wrappedFile (decl : FunDecl Codec.wireModel BaseType Unit := typedRe
 
 -- The recognizer uses exactly the typed syntax whose Unit-payload instance
 -- is used by the operational proof and captured-runtime regression below.
-example : BodyRead.Wrapper.select (wrappedFile typedReadG) convert reader =
-    some ⟨control, ⟨loc, none, [], [], [], [], [], global, pointer, loc, [], [], [], pointer⟩⟩ := rfl
+private def selectedShape : BodyRead.Wrapper.Shape :=
+  ⟨control, ⟨loc, none, [], [], [], [], [], global, pointer, loc, [], [], [], pointer⟩⟩
+
+example : BodyRead.Wrapper.select (wrappedFile typedReadG) convert reader = some selectedShape := rfl
+example : selectedShape.dynamics = wrapper () () () () := rfl
+
+-- The scope does not discard location annotations. A focused change is
+-- rejected by the constant-location premise; a repeated location is accepted.
+#guard
+  let c := { control with ann := { control.ann with transfer := [.expr, .loc (.other "return")] } }
+  let s := { selectedShape with control := c }
+  s.returnLocations { currentLocation := .other "return" } &&
+    !s.returnLocations { currentLocation := .other "load" }
 
 example : BodyRead.select (wrappedFile typedReadG) reader = none := rfl
 
@@ -308,7 +321,10 @@ private theorem wrapperReach (file : Program) (labels : Labels) (m m' : Mem.Conc
 /-- Run the composed fixture against the decoded runtime, not the BMC pretty
 print or a surrogate converter. Construct memory independently of the C front end. -/
 public def checkCaptured (file : Program) : IO Unit := do
-  unless (file.stdlib.lookup convert).isSome && ConvInt.isConvLoadedInt file convert do
+  let some selected := BodyRead.Wrapper.select (wrappedFile typedReadG) convert reader
+    | throw <| IO.userError "global reader: wrapper selection failed"
+  let converter := selected.control.converter
+  unless (file.stdlib.lookup converter).isSome && ConvInt.isConvLoadedInt file converter do
     throw <| IO.userError "captured stdlib conv_loaded_int key or checked call chain differs"
   let tags : Mem.Concrete.Tags := ⟨file.tagDefs, ∅⟩
   let .ok (ptr, created) := Mem.Concrete.allocateTyped tags {} 4 intTy
@@ -317,7 +333,7 @@ public def checkCaptured (file : Program) : IO Unit := do
     | throw <| IO.userError "global reader: initialize signed int"
   let env := extendEnv [(global, .object (.pointer ptr))] ∅
   let check := run file ∅ 10000
-    ⟨.effectExpr (wrapper () () () ()) env, [.procedureReturn installed], initialized⟩
+    ⟨.effectExpr selected.dynamics env, [.procedureReturn selected.labels], initialized⟩
   let actions := check.actions.filterMap (fun | .memory name => some name | _ => none)
   unless actions == ["Load"] do
     throw <| IO.userError s!"global reader: expected only Load, got {actions}"
