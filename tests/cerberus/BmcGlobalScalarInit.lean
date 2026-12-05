@@ -4,6 +4,8 @@ public import Silmaril.Logic.Smt.Defs
 
 import Silmaril.Logic.Smt.Exchange.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
@@ -258,19 +260,31 @@ private def simpleName (s : String) : Bool :=
   | c :: rest => "cat_".isPrefixOf s && letter c &&
       rest.all (fun x => letter x || x == '_' || ('0' ≤ x && x ≤ '9'))
 
+private def stagedControl : BodyRead.Wrapper.Control :=
+  ⟨{ resultSeq := [.loc location], save := [.label .return_] },
+    sym 12 "result", sym 12 "result use", converter,
+    sym 13 "run label", sym 13 "save label", sym 14 "saved", sym 14 "saved use", location⟩
+
+private def stagedFile : TypedFile :=
+  let f := readFile readGlobal
+  { f with funs := f.funs.insert reader (.procedure location none (.loaded .integer) []
+      (stagedControl.typedBody (loadBody readGlobal))) }
+
 private structure StagedFixture where
-  g : BodyRead.Prepared (readFile readGlobal) converter readName observed ambient
-  q : Profile g 4
+  wrapped : BodyRead.Wrapper.Prepared stagedFile converter readName observed ambient
+  q : Profile wrapped.inner 4
   cat : Staged.Compiled q
-  store : Fin (Rows g 4)
-  read : Fin (Rows g 4)
+  store : Fin (Rows wrapped.inner 4)
+  read : Fin (Rows wrapped.inner 4)
+
+private abbrev StagedFixture.g (f : StagedFixture) := f.wrapped.inner
 
 private def stagedFixture : Option StagedFixture := do
-  let g ← BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient
-  let [_, store, read] := Cat.vertices (Rows g 4) | none
-  let q ← profile g 4
+  let w ← BodyRead.Wrapper.prepare stagedFile converter readName observed 22 ambient
+  let [_, store, read] := Cat.vertices (Rows w.inner 4) | none
+  let q ← profile w.inner 4
   let cat ← (Staged.compile q).toOption
-  return ⟨g, q, cat, store, read⟩
+  return ⟨w, q, cat, store, read⟩
 
 private def checkReport (f : StagedFixture) (m : Model) : Bool := Id.run do
   let p := f.g.preexec 4

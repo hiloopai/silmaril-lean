@@ -13,6 +13,19 @@ open Bmc Bmc.Preexec Bmc.GlobalScalarInit Bmc.GlobalScalarInit.BodyRead Bmc.Init
 
 variable {file : TypedFile} {conversion fn : Sym} {o : Observations} {ambient : Env}
 
+theorem loadBody_iff (loc : Loc) (marker : Option Nat) (body : Body) (l : Load) :
+    loadBody loc marker body = some l ↔
+      l.procedureLoc = loc ∧ l.marker = marker ∧ body = l.body := by
+  constructor
+  · intro h
+    unfold loadBody at h
+    split at h
+    next => cases h; exact ⟨rfl, rfl, rfl⟩
+    next => contradiction
+  · rcases l with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _⟩
+    rintro ⟨rfl, rfl, rfl⟩
+    rfl
+
 theorem select_iff (file : TypedFile) (fn : Sym) (l : Load) :
     BodyRead.select file fn = some l ↔ BodyRead.Matches file fn l := by
   constructor
@@ -22,13 +35,15 @@ theorem select_iff (file : TypedFile) (fn : Sym) (l : Load) :
     next hsig =>
       obtain ⟨hcc, hinfo⟩ := Bool.and_eq_true_iff.mp hsig
       split at h
-      next hd => cases h; exact ⟨beq_iff_eq.mp hcc, hinfo, hd⟩
+      next hd =>
+        obtain ⟨hloc, hm, hb⟩ := (loadBody_iff _ _ _ _).mp h
+        exact ⟨beq_iff_eq.mp hcc, hinfo, by simpa [Load.declaration, hloc, hm, ← hb] using hd⟩
       next => contradiction
     next => contradiction
   · rintro ⟨hcc, hinfo, hd⟩
     simp only [BodyRead.select, hcc, hinfo, beq_self_eq_true, Bool.and_self, ite_true]
     rw [hd]
-    rfl
+    exact (loadBody_iff _ _ _ _).mpr ⟨rfl, rfl, rfl⟩
 
 private theorem insert_alias (env : Env) (s k : Sym) (v : Val) (h : s.key = k.key) :
     (env.insert k v).lookup s = some v := by

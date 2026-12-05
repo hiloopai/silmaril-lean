@@ -1,6 +1,7 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
 import Silmaril.Cerberus.Core.BoundSequence.Thms
 public import Silmaril.Cerberus.Core.Run.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Thms
@@ -50,12 +51,12 @@ private def saveReturn {b : Type} (intValueTy : b) : Expr Codec.wireModel Unit b
     [(saved, ((loadedInt, some (intTy, .value)), .mk [.std "§6.9.1#12"] intValueTy
       (.undef loc .UB088_reached_end_of_function)))] (savedBody intValueTy))
 
+private def control : BodyRead.Wrapper.Control :=
+  ⟨{ save := [.label .return_], fallback := [.std "§6.9.1#12"] },
+   result, result, convert, returnLabel, returnLabel, saved, saved, loc⟩
+
 private def wrapper {b : Type} (pointerTy ctypeTy intValueTy unitTy : b) : Expr Codec.wireModel Unit b Sym :=
-  .mk [] (.sseq discard
-    (.mk [] (.sseq discard
-      (.mk [] (.sseq resultPat (.mk [] (.bound (inner pointerTy ctypeTy))) (transfer ctypeTy intValueTy)))
-      (pureUnit unitTy)))
-    (saveReturn intValueTy))
+  control.body (inner pointerTy ctypeTy) ctypeTy intValueTy unitTy
 
 private def outerFrames (env : Env) (k : List Frame) : List Frame :=
   .strongBind discard (pureUnit ()) env :: .strongBind discard (saveReturn ()) env :: k
@@ -72,6 +73,48 @@ example : ∃ e, typedReadG = .procedure loc none loadedInt [] e ∧
     e ≠ inner (.object .pointer) .ctype := ⟨_, rfl, by intro h; cases h⟩
 
 example : saves (wrapper () () () ()) = [(returnLabel, [saved], savedBody ())] := rfl
+
+private def reader := sym 485 "read_g"
+private def wrappedFile (decl : FunDecl Codec.wireModel BaseType Unit := typedReadG) : TypedFile :=
+  ⟨none, .normal, ∅, ∅, ∅, [], Map.ofList [(reader, decl)], ∅,
+   Map.ofList [(reader, (loc, ⟨[]⟩, intTy, [], false, true))], ∅, ∅⟩
+
+-- The recognizer uses exactly the typed syntax whose Unit-payload instance
+-- is used by the operational proof and captured-runtime regression below.
+example : BodyRead.Wrapper.select (wrappedFile typedReadG) convert reader =
+    some ⟨control, ⟨loc, none, [], [], [], [], [], global, pointer, loc, [], [], [], pointer⟩⟩ := rfl
+
+example : BodyRead.select (wrappedFile typedReadG) reader = none := rfl
+
+private def withBody (body : Body) : TypedFile :=
+  wrappedFile (.procedure loc none loadedInt [] body)
+
+#guard Id.run do
+  let load := inner (.object .pointer) .ctype
+  let accepts := fun b => (BodyRead.Wrapper.select (withBody b) convert reader).isSome
+  let typed := fun (c : BodyRead.Wrapper.Control) => c.typedBody load
+  let use := sym 489 "result at use"
+  let annotated := { control with argument := use, ann := { control.ann with transfer := [.expr] } }
+  let retained := match BodyRead.Wrapper.select (withBody (typed annotated)) convert reader with
+    | some shape => shape.control.argument.description == use.description && shape.control.ann.transfer == [.expr]
+    | none => false
+  return accepts (typed control) && retained &&
+    !accepts (typed { control with argument := pointer }) &&
+    !accepts (typed { control with runLabel := sym 987 "wrong label" }) &&
+    !accepts (typed { control with returned := result }) &&
+    !accepts (typed { control with converter := sym 1 "conv_loaded_int" }) &&
+    !accepts (control.typedBody (.mk [] (.bound load))) &&
+    (BodyRead.Wrapper.select { wrappedFile typedReadG with stdlib := Map.ofList [(reader, typedReadG)] }
+      convert reader).isNone &&
+    (match typed control with
+      | .mk a (.sseq p lhs rhs) => !accepts (.mk a (.wseq p lhs rhs))
+      | _ => false) &&
+    -- The fall-through subtree is validated even though run bypasses it.
+    (match typed control with
+      | .mk a (.sseq p lhs (.mk sa (.save lbl [(s, (bt, _))] body))) =>
+          !accepts (.mk a (.sseq p lhs (.mk sa (.save lbl
+            [(s, (bt, .mk [] (.loaded .integer) (.sym saved)))] body))))
+      | _ => false)
 
 -- The two outer strong sequences remain on the stack up to the label transfer.
 private theorem enter (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :

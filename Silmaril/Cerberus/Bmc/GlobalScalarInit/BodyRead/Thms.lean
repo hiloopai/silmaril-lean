@@ -13,6 +13,11 @@ open Core Core.Dynamics Preexec InitializedPointers
 variable {file : TypedFile} {conversion fn : Sym} {o : Observations} {ambient : Env}
 
 /-- Selection preserves the actual typed declaration, including annotations and action location. -/
+theorem loadBody_iff (loc : Loc) (marker : Option Nat) (body : Body) (l : Load) :
+    loadBody loc marker body = some l ↔
+      l.procedureLoc = loc ∧ l.marker = marker ∧ body = l.body :=
+  Proofs.Cerberus.Bmc.GlobalScalarInit.BodyRead.loadBody_iff loc marker body l
+
 theorem select_iff (file : TypedFile) (fn : Sym) (l : Load) :
     select file fn = some l ↔ Matches file fn l :=
   Proofs.Cerberus.Bmc.GlobalScalarInit.BodyRead.select_iff file fn l

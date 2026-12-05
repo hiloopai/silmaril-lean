@@ -53,16 +53,20 @@ def signature (file : TypedFile) (fn : Sym) : Bool :=
 def Matches (file : TypedFile) (fn : Sym) (l : Load) : Prop :=
   file.callingConvention = .normal ∧ signature file fn = true ∧ file.funs.lookup fn = some l.declaration
 
+/-- Shared exact parser for the inner weak pointer-binding/load expression. -/
+def loadBody (loc : Loc) (marker : Option Nat) : Body → Option Load
+  | .mk ann (.wseq (.mk pat (.base (some b, .object .pointer)))
+      (.mk pureAnn (.pure (.mk ga (.object .pointer) (.sym g))))
+      (.mk la (.action (.mk .pos (.mk al () (.load
+        (.mk ca .ctype (.val (.ctype (.mk ta (.basic (.integer (.signed .int)))))))
+        (.mk pa (.object .pointer) (.sym ptr)) .na)))))) =>
+    some ⟨loc, marker, ann, pat, pureAnn, ga, la, g, b, al, ca, ta, pa, ptr⟩
+  | _ => none
+
 def select (file : TypedFile) (fn : Sym) : Option Load :=
   if file.callingConvention == .normal && signature file fn then
     match file.funs.lookup fn with
-    | some (.procedure loc marker (.loaded .integer) []
-        (.mk ann (.wseq (.mk pat (.base (some b, .object .pointer)))
-          (.mk pureAnn (.pure (.mk ga (.object .pointer) (.sym g))))
-          (.mk la (.action (.mk .pos (.mk al () (.load
-            (.mk ca .ctype (.val (.ctype (.mk ta (.basic (.integer (.signed .int)))))))
-            (.mk pa (.object .pointer) (.sym ptr)) .na)))))))) =>
-      some ⟨loc, marker, ann, pat, pureAnn, ga, la, g, b, al, ca, ta, pa, ptr⟩
+    | some (.procedure loc marker (.loaded .integer) [] body) => loadBody loc marker body
     | _ => none
   else none
 
