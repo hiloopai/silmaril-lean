@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 
 export const playwright = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const TIMEOUT_MS = 300_000;
+const TAB_TIMEOUT_MS = 120_000;
 
 export async function openSummary(page, url, { reload = false, timeout = TIMEOUT_MS } = {}) {
   const start = performance.now();
@@ -70,6 +71,10 @@ export function watchDatabase(context) {
 
 function rounded(ms) { return Number(ms.toFixed(2)); }
 
+function networkRanges(history, start = 0) {
+  return rangeStats([...history.values()].slice(start).filter((record) => !record.synthetic));
+}
+
 export function rangeStats(records) {
   const ranges = records.filter((record) => record.method === "GET" && record.status === 206);
   const durations = ranges.map((range) => range.timing?.responseEnd).filter((ms) => ms >= 0).sort((a, b) => a - b);
@@ -89,6 +94,71 @@ export function rangeStats(records) {
   return { requests: ranges.length, sizeHistogram: histogram, payloadBytes, timedRequests: durations.length, latencyMs };
 }
 
+export function discoverTabs(page) {
+  return page.locator('#nav a[href^="#/"]').evaluateAll((links) => links.map((link) => ({
+    href: link.getAttribute("href"), title: link.textContent.trim(),
+  })));
+}
+
+export async function waitForTab(page, href, timeout) {
+  return page.waitForFunction((id) => {
+    const state = window.explore;
+    const main = document.querySelector("#main");
+    if (!state || !main) return null;
+    const problem = state.failed || (main.querySelector("#reopen") && main.innerText.trim());
+    if (problem) return { error: problem };
+    if (!state.ready || state.busy || state.view !== id) return null;
+    const error = main.querySelector("p.err, #gcount .err");
+    if (error) return { error: error.textContent.trim() };
+    let evidence;
+    if (id === "summary") {
+      evidence = main.querySelector(".project-facts .fact-item dd")?.innerText;
+    } else if (id === "graph") {
+      const count = main.querySelector("#gcount")?.textContent.trim();
+      if (main.querySelector("#cy canvas") && /[1-9]\d* problems/.test(count)) evidence = count;
+    } else if (id === "compiler") {
+      // This view reads published JSON and can render its static links if the read fails.
+      evidence = [...main.querySelectorAll("p")].find((p) => /^[1-9]\d* committed fixture problems\./.test(p.textContent))?.textContent;
+    } else if (id === "c-artifacts") {
+      evidence = main.querySelector('li a[href^="#/c-artifact/"]')?.textContent;
+    } else {
+      evidence = main.querySelector("tbody tr td")?.closest("tr").innerText;
+    }
+    if (!evidence?.trim()) return { error: "view finished without populated data" };
+    return { evidence: evidence.trim().slice(0, 160), atMs: performance.now() };
+  }, href.slice(2), { timeout }).then((value) => value.jsonValue());
+}
+
+async function checkTabs(page, url, history) {
+  const tabs = await discoverTabs(page);
+  assert.ok(tabs.length > 1 && tabs.some(({ href }) => href === "#/summary"), "Explorer navigation must include Summary and other views");
+  const failures = [];
+  for (const { href, title } of tabs) {
+    if (href === "#/summary") continue;
+    const firstRequest = history.size;
+    const started = await page.evaluate(() => performance.now());
+    const startedAt = performance.now();
+    let data, failure;
+    try {
+      await page.locator(`#nav a[href=${JSON.stringify(href)}]`).click({ timeout: TAB_TIMEOUT_MS });
+      data = await waitForTab(page, href, Math.max(1, TAB_TIMEOUT_MS - (performance.now() - startedAt)));
+      failure = data.error;
+    } catch (error) {
+      failure = error.message;
+    }
+    console.log(`Tab ${title}: ${JSON.stringify({
+        elapsedMs: rounded(data?.atMs === undefined ? performance.now() - startedAt : data.atMs - started),
+      evidence: data?.evidence, error: failure, range: networkRanges(history, firstRequest),
+    })}`);
+    if (failure) {
+      failures.push(`${title} (${href}): ${failure}`);
+      // A timed-out view may still have a query running on the single SQLite worker.
+      await openSummary(page, url);
+    }
+  }
+  assert.deepEqual(failures, [], "Explorer views that did not render within the two-minute tab check");
+}
+
 async function smoke(url) {
   const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME || playwright.chromium.executablePath() });
   try {
@@ -98,16 +168,19 @@ async function smoke(url) {
     let summary, ranges;
     try {
       summary = await openSummary(page, url);
+      ranges = networkRanges(history);
+      console.log(`Summary rendered ${rounded(summary.browserMs)} ms after navigation start: ${JSON.stringify(summary)}`);
+      assert.match(summary.mode, /^lazy \(HTTP Range, 4096 B pages, 4096 B chunks,/);
+      assert.ok(ranges.sizeHistogram[4096] > 0, "Summary must read at least one 4 KiB SQLite range over HTTP");
+      assert.deepEqual(errors.console, [], "Explorer console errors");
+      assert.deepEqual(errors.page, [], "Explorer uncaught page errors");
+      await checkTabs(page, url, history);
+      assert.deepEqual(errors.console, [], "Explorer console errors");
+      assert.deepEqual(errors.page, [], "Explorer uncaught page errors");
     } finally {
-      ranges = rangeStats([...history.values()].filter((record) => !record.synthetic));
-      console.log(`SQLite HTTP 206: ${JSON.stringify(ranges)}`);
+      console.log(`Summary SQLite HTTP 206: ${JSON.stringify(ranges ?? networkRanges(history))}`);
       console.log(`Browser diagnostics: ${JSON.stringify(errors)}`);
     }
-    console.log(`Summary rendered ${rounded(summary.browserMs)} ms after navigation start: ${JSON.stringify(summary)}`);
-    assert.match(summary.mode, /^lazy \(HTTP Range, 4096 B pages, 4096 B chunks,/);
-    assert.ok(ranges.sizeHistogram[4096] > 0, "Summary must read at least one 4 KiB SQLite range over HTTP");
-    assert.deepEqual(errors.console, [], "Explorer console errors");
-    assert.deepEqual(errors.page, [], "Explorer uncaught page errors");
   } finally {
     await browser.close();
   }
