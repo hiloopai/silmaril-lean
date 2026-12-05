@@ -21,6 +21,11 @@ example : greedyFrom key [true] ([0, 2, 1, 4] : List Nat) = ([false, true], [1])
     ([[0, 2], [1, 3], [4, 6]] : List (List Nat)).flatten ==
     greedyFrom key [true] (blockHeads [[0, 2], [1, 3], [4, 6]])
 
+#guard greedyFrom key [true]
+    ([[0, 2], [1, 3], [4, 6]] : List (List Nat)).flatten == ([false, true], [1])
+#guard greedyFrom key [true] (blockHeads [[0, 2], [1, 3], [4, 6]]) ==
+    ([false, true], [1])
+
 example : blockHeads ([[0, 2], [1, 3], [4]] : List (List Nat)) = [0, 1, 4] := by decide
 
 example : ([[0, 1], [2], [3, 4]] : List (List Nat)).length ≤

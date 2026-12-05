@@ -19,23 +19,14 @@ Duplicate variable names use the existing enumerator. Its lookup semantics can
 shadow an earlier binding, which is outside the unique-name assumption needed by
 the pruning traversal.
 
-The next integration step belongs to owner task `b06e2003`. Its Pipeline change
-should replace the direct `Conditions.configurations` call with
-`Conditions.boundedConfigurations`, while retaining the current diagnostic
-mapping. The owner plan can continue to consume the returned representatives
-because satisfiability and outcome-vector deduplication remain exact. The
-representative order is preserved for isolated per-configuration lowering.
-
-`Conditions.PrunedGuarantees` is a separate composition contract. Its
-`FixedSound` assumption says that a block whose outcomes are fixed has one
-outcome for every completion. The first substantive increment proves that the
-greedy representative list for a nonempty outcome-constant block is its actual
-first configuration object. This is the first block-level increment toward the
-exact list theorem over flattened contiguous blocks. `nonempty_blocks_le_flatten_length`
-is only a list-length fact. It is not a claim about the visitor's search budget.
+`Conditions.PrunedGuarantees` proves the exact sequence theorem for this model.
+`greedyFrom_flatten_blocks` shows that, for outcome-constant blocks, greedy
+search over the flattened list returns the same full `(seen, accepted)` pair as
+search over the block heads. Its `FixedSound` assumption says that a block whose
+outcomes are fixed has one outcome for every completion.
 
 The exhaustive product budget, pruned search work, and distinct-outcome cap are
-left unconnected to this model until the visitor is given a structural total
-specification. The future composition will connect ordered mixed-radix blocks,
-`decode`, `fillFirst`, and the evaluator assumptions from #8261. This module does
-not define or totalize `evalPartial`.
+separate from this theorem. The module makes no claim about the production
+visitor or its budget accounting, and it does not define or totalize
+`evalPartial`. `nonempty_blocks_le_flatten_length` remains a standalone
+list-length fact.
