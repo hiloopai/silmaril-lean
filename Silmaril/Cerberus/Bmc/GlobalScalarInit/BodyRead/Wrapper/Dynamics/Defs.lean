@@ -7,16 +7,20 @@ public import Silmaril.Cerberus.Core.SeqReach.Defs
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper
 open Core Core.Dynamics
 
+def Shape.globalOperand (s : Shape) : PE := .mk s.load.globalAnn () (.sym s.load.globalRef)
+
+def Shape.loadType (s : Shape) : PE := .mk s.load.ctypeAnn () (.val (.ctype (intType s.load.objectAnn)))
+
+def Shape.loadOperand (s : Shape) : PE := .mk s.load.pointerAnn () (.sym s.load.pointer)
+
+def Shape.loadExpr (s : Shape) : EE := .mk s.load.loadAnn
+  (.action (.mk .pos (.mk s.load.actionLoc () (.load s.loadType s.loadOperand .na))))
+
 /-- Instantiate the selected weak sequence for Dynamics. Only the pure
 expression type payloads change: every annotation, symbol and action field is
 retained, including both occurrences of the pointer key. -/
 def Shape.innerDynamics (s : Shape) : EE :=
-  let l := s.load
-  .mk l.bodyAnn (.wseq l.pattern
-    (.mk l.pureAnn (.pure (.mk l.globalAnn () (.sym l.globalRef))))
-    (.mk l.loadAnn (.action (.mk .pos (.mk l.actionLoc () (.load
-      (.mk l.ctypeAnn () (.val (.ctype (intType l.objectAnn))))
-      (.mk l.pointerAnn () (.sym l.pointer)) .na))))))
+  .mk s.load.bodyAnn (.wseq s.load.pattern (.mk s.load.pureAnn (.pure s.globalOperand)) s.loadExpr)
 
 /-- This instance comes from the selected syntax, not from the fixture's
 chosen keys, empty annotations or a whole-file erasure function. -/
@@ -36,6 +40,15 @@ def Shape.loadState (s : Shape) (env : Env) (caller : List Frame)
     (m : Mem.Concrete.State) (ptr : Mem.Concrete.Pointer) : State :=
   ⟨.apply (.memory .load) [.ctype (intType s.load.objectAnn), .object (.pointer ptr)],
     .bound :: .strongBind s.control.resultPattern (s.control.transfer () ()) env :: s.returnFrames env caller, m⟩
+
+def Shape.entryState (s : Shape) (env : Env) (caller : List Frame) (m : Mem.Concrete.State) : State :=
+  ⟨.effectExpr s.dynamics env, .procedureReturn s.labels :: caller, m⟩
+
+/-- The two focused nodes on the entry path: the pure lvalue expression and
+then the positive load action. The weak binder and strong/bound containers
+do not focus their own locations. -/
+def Shape.loadMemory (s : Shape) (m : Mem.Concrete.State) : Mem.Concrete.State :=
+  Core.SeqReach.focusMemory s.load.loadAnn (Core.SeqReach.focusMemory s.load.pureAnn m)
 
 /-- Exactly the location-update test on a focused effect expression. Other
 annotations need not be empty. Non-library locations different from the

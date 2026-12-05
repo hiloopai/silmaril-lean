@@ -29,10 +29,11 @@ private def loc : Loc := .unknown
 
 -- The syntax is shared by the typed fixture and the dynamics instance below.
 -- Only pure-expression type payloads vary, not constructors, labels or sequencing.
-private def inner {b : Type} (pointerTy ctypeTy : b) : Expr Codec.wireModel Unit b Sym :=
+private def inner {b : Type} (pointerTy ctypeTy : b) (pureAnn loadAnn : List Annot := []) :
+    Expr Codec.wireModel Unit b Sym :=
   .mk [] (.wseq (.mk [] (.base (some pointer, .object .pointer)))
-    (.mk [] (.pure (.mk [] pointerTy (.sym global))))
-    (.mk [] (.action (.mk .pos (.mk loc () (.load
+    (.mk pureAnn (.pure (.mk [] pointerTy (.sym global))))
+    (.mk loadAnn (.action (.mk .pos (.mk loc () (.load
       (.mk [] ctypeTy (.val (.ctype intTy))) (.mk [] pointerTy (.sym pointer)) .na))))))
 
 private def conversion {b : Type} (ctypeTy intValueTy : b) : Pexpr Codec.wireModel b Sym :=
@@ -321,25 +322,31 @@ private theorem wrapperReach (file : Program) (labels : Labels) (m m' : Mem.Conc
 /-- Run the composed fixture against the decoded runtime, not the BMC pretty
 print or a surrogate converter. Construct memory independently of the C front end. -/
 public def checkCaptured (file : Program) : IO Unit := do
-  let some selected := BodyRead.Wrapper.select (wrappedFile typedReadG) convert reader
-    | throw <| IO.userError "global reader: wrapper selection failed"
-  let converter := selected.control.converter
-  unless (file.stdlib.lookup converter).isSome && ConvInt.isConvLoadedInt file converter do
-    throw <| IO.userError "captured stdlib conv_loaded_int key or checked call chain differs"
   let tags : Mem.Concrete.Tags := ⟨file.tagDefs, ∅⟩
   let .ok (ptr, created) := Mem.Concrete.allocateTyped tags {} 4 intTy
     | throw <| IO.userError "global reader: create signed int"
   let .ok (_, initialized) := Mem.Concrete.storeTyped tags created intTy ptr (.integer (.signed .int) 17)
     | throw <| IO.userError "global reader: initialize signed int"
   let env := extendEnv [(global, .object (.pointer ptr))] ∅
-  let check := run file ∅ 10000
-    ⟨.effectExpr selected.dynamics env, [.procedureReturn selected.labels], initialized⟩
-  let actions := check.actions.filterMap (fun | .memory name => some name | _ => none)
-  unless actions == ["Load"] do
-    throw <| IO.userError s!"global reader: expected only Load, got {actions}"
-  match check.ending with
-  | some (.defined (.loaded (.specified (.integer 17)))) =>
-    IO.println "captured runtime global reader: Load; returned specified(17)"
-  | _ => throw <| IO.userError "global reader: expected specified signed-int return 17"
+  let lvalueLoc := Loc.point "global-reader.c" 5 12
+  let loadLoc := Loc.point "global-reader.c" 5 5
+  let located := withBody (control.typedBody (inner (.object .pointer) .ctype [.loc lvalueLoc] [.loc loadLoc]))
+  for (typed, expected) in [(wrappedFile typedReadG, initialized.currentLocation), (located, loadLoc)] do
+    let some selected := BodyRead.Wrapper.select typed convert reader
+      | throw <| IO.userError "global reader: wrapper selection failed"
+    let converter := selected.control.converter
+    unless (file.stdlib.lookup converter).isSome && ConvInt.isConvLoadedInt file converter do
+      throw <| IO.userError "captured stdlib conv_loaded_int key or checked call chain differs"
+    let check := run file ∅ 10000 (selected.entryState env [] initialized)
+    let actions := check.actions.filterMap (fun | .memory name => some name | _ => none)
+    unless actions == ["Load"] do
+      throw <| IO.userError s!"global reader: expected only Load, got {actions}"
+    unless (selected.loadMemory initialized).currentLocation == expected &&
+        check.finalState.memory.currentLocation == expected do
+      throw <| IO.userError "global reader: actual or predicted load location differs"
+    match check.ending with
+    | some (.defined (.loaded (.specified (.integer 17)))) =>
+      IO.println s!"captured runtime global reader: Load; returned specified(17) at {locationText expected}"
+    | _ => throw <| IO.userError "global reader: expected specified signed-int return 17"
 
 end Tests.Cerberus.GlobalReaderWrapper
