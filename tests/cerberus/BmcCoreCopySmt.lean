@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.CoreCopySmt.Thms
+import Silmaril.Cerberus.Bmc.DirectScalarCandidate.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfSmt.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
@@ -9,6 +10,7 @@ import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.SameLoc.Defs
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.CoreCopySmt.Defs
+meta import Silmaril.Cerberus.Bmc.DirectScalarCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
 meta import Silmaril.Cerberus.Bmc.SameLoc.Defs
@@ -128,26 +130,23 @@ private theorem canonicalCheck_iff {m : Bmc.CoreActionMetadata.Generated Unit} {
   rw [holds_iff_joint, JointHolds, hw, ← witnessOK_iff, ht]
   simp [canonicalCheck, Bmc.CoreCopySmt.Holds, List.all_eq_true, beq_iff_eq, or_imp, forall_and]
 
-open Bmc.ScalarRfSmt Bmc.ScalarRfScript in
-private def checkCanonical {m : Bmc.CoreActionMetadata.Generated Unit} {raw : Edges} (table : CopyTable m raw)
-    (sites : Sites (ids m.preexec).length) (x : Bmc.WitnessSmt.Fixed (ids m.preexec).length)
-    (w : Bmc.WitnessSmt.Choices (ids m.preexec).length) (values : ScalarValues (ids m.preexec).length) : Bool :=
-  @decide ((script table sites x).Holds (encode w values)) (decidable_of_iff _ (canonicalCheck_iff table sites x w values).symm)
-
 /-- A model of the bounded fixed witness assertions, not a C execution.
 The span is supplied, and RF reads the only store at offset zero. -/
 private def joint : Bool :=
-  match h : generateDirect (σ := Unit) inputs toy with
+  match Bmc.DirectScalarCandidate.compile Unit inputs toy with
   | none => false
-  | some g => Id.run do
-    let m := g.metadata h
+  | some candidate => Id.run do
+    let m := candidate.metadata
     let pre := m.preexec
-    let table := g.copyTable h
+    let table := candidate.table
     let [(read, write)] := table.pairs | return false
     let span : Vertex pre → Bmc.SameLoc.Span := fun _ => ⟨⟨100⟩, ⟨103⟩⟩
     let kind := fun i => (m.entry i).form.kind
     let some loc := Bmc.SameLoc.build kind span | return false
-    let event : Vertex pre → Bmc.ConcreteRC11.Event := fun i => ⟨.ordinary 1, (m.entry i).form⟩
+    let obs : Bmc.DirectScalarCandidate.Inputs candidate :=
+      ⟨fun i => some ⟨.int, (span i).base.index, -128, 127⟩,
+        fun _ => .ordinary 1, loc, fun _ => false, fun _ _ => false⟩
+    let event : Vertex pre → Bmc.ConcreteRC11.Event := fun i => ⟨obs.thread i, (m.entry i).form⟩
     let active := fun i => activeB pre () (actionId pre i)
     let w : Bmc.WitnessSmt.Choices (ids pre).length := ⟨fun _ => write, fun i => i.val + 1⟩
     let run := fun (values : ScalarValues (ids pre).length) =>
@@ -160,9 +159,10 @@ private def joint : Bool :=
                | _, _ => false)⟩
       let md : Bmc.PreexecSmt.Metadata pre := ⟨event, loc, facts⟩
       let copy := Bmc.CoreCopySmt.assertions table (Inputs.literals active values)
-      let sites : Bmc.ScalarRfSmt.Sites (ids pre).length := fun i => some ⟨.int, (span i).base.index, -128, 127⟩
+      let checkScript : Decidable ((candidate.script () obs).Holds (Bmc.ScalarRfScript.encode w values)) :=
+        decidable_of_iff _ (canonicalCheck_iff table obs.sites (candidate.fixed () obs) w values).symm
       (md.checkPartition && witnessOK (md.fixed ()) w, table.check () values, checkJoined (md.fixed ()) w copy,
-        checkCanonical table sites (md.fixed ()) w values)
+        @decide _ checkScript)
     let values := fun (r s : Int) =>
       (⟨fun i => if i == read then some r else none, fun i => if i == write then some s else none⟩ :
         ScalarValues (ids pre).length)
@@ -170,6 +170,16 @@ private def joint : Bool :=
       run (values (-7) (-7)) == (true, true, true, true) && run (values (-7) (-8)) == (false, false, false, false)
 
 #guard joint
+
+-- The earlier operand evaluator accepts this literal form, but the strict
+-- generator needs a motif binder, not a guessed constant payload.
+private def constantStore : EE :=
+  .mk [] (.action (.mk .pos (.mk .unknown () (.store false ty (ptr p)
+    (.mk [] (.loaded .integer) (.val (.loaded (.specified (.integer (-7)))))) .relaxed))))
+
+#guard (Bmc.DirectScalarCandidate.compile Unit inputs constantStore).isNone
+#guard (Bmc.DirectScalarCandidate.compile Unit inputs
+  (.mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) constantStore))).isNone
 
 private def inactiveToy : EE :=
   .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) toy)

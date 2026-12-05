@@ -9,7 +9,6 @@ namespace Silmaril.Cerberus.Bmc.WitnessSmt
 
 open Silmaril.Logic.Smt
 
-/-- Identifier names are distinct across both fields and all vertices. -/
 theorem nameIndex_name (k : Nat) : nameIndex (name k) = k := Proofs.nameIndex_name k
 
 /-- Witness assertions refer only to their original declaration names.
@@ -24,6 +23,7 @@ theorem eval_assertion_bool {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model}
     ∃ b, t.eval (declarations n) ρ = some (.bool b) :=
   Proofs.eval_assertion_bool x ht hw h
 
+/-- Identifier names are distinct across both fields and all vertices. -/
 theorem declarations_nodup (n : Nat) : ((declarations n).map Prod.fst).Nodup :=
   Proofs.nodup_declarations n
 
