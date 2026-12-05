@@ -38,6 +38,20 @@ probes:
   - 'examples/verification-projects/theorem-dev/lps-probes/**'
   - '.github/**'
 
+redis-argrep:
+  - 'tests/servers/redis-data/probe_array_argrep.py'
+  - 'tests/servers/redis-data/probe_array_arscan.py'
+  - 'tests/servers/redis-data/check.py'
+  - 'docs/projects/redis-c1/reference.json'
+  - 'docs/projects/redis-c1/experimental/array-argrep.toml'
+  - 'Silmaril/Servers/Redis/Data/Arrays/Grep/**'
+  - 'Silmaril/Proofs/Servers/Redis/Data/Arrays/Grep/**'
+  - 'Makefile'
+  - '.github/paths-filter.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/ci-lean.yml'
+  - '.github/workflows/ci-redis-argrep.yml'
+
 environments:
   - '.devcontainer/**'
   - '.dockerignore'
