@@ -47,6 +47,7 @@ of MV around exactly the parent's fault arm, checked by rfl. A frame
 for that binder and a scope-transport equation move the arm between
 the two scopes. When VAL and X86 are MV-NTH 1 and 2 of a result, the
 arm evaluates to the #7398 faultReturn projection of that result.
+
 check_pml4_parent_outer.py generates OuterSource.lean, which keeps
 the APP-VIEW split that the frame generator skips: its
 (NOT (APP-VIEW X86)) test and its (T 0 X86) return arm. It checks
@@ -56,6 +57,7 @@ Outer.lean lowers the complete body, proves its raw equality with
 OuterSource.body by rfl, and evaluates the outer frame and IF as the
 #7398 Pml4Walk.prelude given the walking arm's evaluation as a
 hypothesis.
+
 FaultEnv.lean closes the MV and fault-binder frames over that
 continuation. fault_enter lists the binder's eighteen output slots:
 MV-NTH 0, 1 and 2 of MV, then fifteen carried bindings. mv_enter binds
