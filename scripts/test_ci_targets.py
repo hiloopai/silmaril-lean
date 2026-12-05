@@ -1,4 +1,5 @@
 import importlib.util
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -40,6 +41,15 @@ class ChunkTests(unittest.TestCase):
         self.assertEqual(reconstructed, source)
 
 
+def recipe_lines(plan):
+    """The plan's lines without make's "Nothing to be done" notes, which a parallel `make -n`
+    prints for a goal or not depending on whether another goal's line started meanwhile."""
+    return [line for line in plan.splitlines() if not NOTHING_TO_DO.match(line)]
+
+
+NOTHING_TO_DO = re.compile(r"^g?make(\[\d+\])?: Nothing to be done for '[^']*'\.$")
+
+
 class MakeScopeTests(unittest.TestCase):
     ROOT = "+Silmaril.Logic.ATP.LRAT.Examples"
 
@@ -62,7 +72,7 @@ class MakeScopeTests(unittest.TestCase):
         hosted = self.check_plan(self.ROOT, fragment=ci.PROVE_CHECK_MAKEFILE)
         expected = ordinary.replace(f'elif [ -n "{self.ROOT}" ]; then', 'elif [ -n "" ]; then')
         expected = expected.replace(f": build --wfail {self.ROOT};", ": build --wfail ;")
-        self.assertCountEqual(hosted.splitlines(), expected.splitlines())
+        self.assertCountEqual(recipe_lines(hosted), recipe_lines(expected))
 
     def test_empty_scope_runs_source_checks_without_building(self):
         plan = self.check_plan("")
