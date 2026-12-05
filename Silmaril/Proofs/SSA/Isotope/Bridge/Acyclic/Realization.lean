@@ -85,14 +85,14 @@ private theorem map_context_snoc {n : Nat} (β : BoundCtx τ n) (A : τ) :
       J.map (contextMap M β ▷ M.obj A) ≫ J.map (envSnocIso M Γ₀ β A).hom :=
   J.map_comp _ _
 
-private theorem context_bind {n : Nat} {β : BoundCtx τ n} {A : τ} {X : V}
+theorem context_bind {n : Nat} {β : BoundCtx τ n} {A : τ} {X : V}
     (f : J.obj (envObj M Γ₀ β) ⟶ J.obj (M.obj A))
     (g : J.obj (envObj M Γ₀ (β.snoc A)) ⟶ J.obj X) :
     bindArrow J (J.map (contextMap M β) ≫ f) (J.map (contextMap M (β.snoc A)) ≫ g) =
       J.map (contextMap M β) ≫ bindArrow J f (J.map (envSnocIso M Γ₀ β A).hom ≫ g) := by
   rw [map_context_snoc, Category.assoc, bind_pre_map]
 
-private theorem context_bind_pair {n : Nat} {β : BoundCtx τ n} {A B : τ} {X : V}
+theorem context_bind_pair {n : Nat} {β : BoundCtx τ n} {A B : τ} {X : V}
     (f : J.obj (envObj M Γ₀ β) ⟶ J.obj (M.obj (product A B)))
     (g : J.obj (envObj M Γ₀ ((β.snoc A).snoc B)) ⟶ J.obj X) :
     bindArrow J (J.map (contextMap M β) ≫ f)
@@ -104,7 +104,7 @@ private theorem context_bind_pair {n : Nat} {β : BoundCtx τ n} {A B : τ} {X :
     J.map_comp_assoc, ← J.map_comp_assoc, MonoidalCategory.id_tensorHom,
     MonoidalCategory.whisker_exchange, J.map_comp_assoc, bind_pre_map, MonoidalCategory.id_tensorHom]
 
-private theorem context_case {n : Nat} {β : BoundCtx τ n} {A B : τ} {X : V}
+theorem context_case {n : Nat} {β : BoundCtx τ n} {A B : τ} {X : V}
     (f : J.obj (envObj M Γ₀ β) ⟶ J.obj (M.obj (coprod A B)))
     (l : J.obj (envObj M Γ₀ (β.snoc A)) ⟶ J.obj X)
     (r : J.obj (envObj M Γ₀ (β.snoc B)) ⟶ J.obj X) :

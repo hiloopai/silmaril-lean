@@ -56,6 +56,14 @@ variable {τ Φ : Type u} [TypeFormers τ] [HasTy Φ τ]
   {ν : Type w'} [DecidableEq ν] {Γ : Isotope.Ctx ν τ}
   {L : LCtx τ} {n : Nat}
 
+omit [FreydCategory.CentralUnit J] in
+/-- `injD i hi d` denotes `d` followed by the packed injection at position `i`. -/
+theorem Iter.injD_denote {m : Nat} {β : BoundCtx τ m} {a : ITm ν Φ m} {L' : List τ} (i : Nat) {A : τ}
+    (hi : At L' i A) (d : IDer Φ Γ β a A) :
+    denote J M (Iter.injD i hi d) =
+      denote J M d ≫ J.map (LambdaSSA.Semantics.Categorical.packedLabelInject M i hi) :=
+  Iter.denote_injD J M i hi d
+
 theorem Table.iter_denote (p : Table Φ L n) (i : Fin n) {m : Nat}
     {β : BoundCtx τ m} {a : ITm ν Φ m} (da : IDer Φ Γ β a (p.types i))
     (shared : ∃ e : J.obj (envObj M Γ β) ⊗ J.obj (M.obj (packedExitType (List.ofFn p.types))) =

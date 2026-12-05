@@ -48,6 +48,14 @@ variable {τ Φ : Type u} [TypeFormers τ] [HasTy Φ τ]
   (M : TypeModel τ V) [InstructionModel J M Φ] [RegionTypingCoherent (Φ := Φ) J M]
   {L : LCtx τ} {n : Nat}
 
+omit [FreydCategory.CentralUnit J] [RegionTypingCoherent (Φ := Φ) J M] in
+/-- Including LetCase typing into LetIter preserves the denotation. -/
+theorem Iter.embedD_denote {ν : Type} [DecidableEq ν] {Γ : Isotope.Ctx ν τ} {m : Nat}
+    {β : BoundCtx τ m} {t : LetCase.LocallyNameless.Tm ν Φ m} {A : τ}
+    (d : LetCase.LocallyNameless.Derivation Φ Γ β t A) :
+    LetIter.Semantics.Categorical.denote J M (embedD d) = LetCase.Semantics.Categorical.denote J M d :=
+  Iter.denote_embedD J M d
+
 theorem Table.toSSA_denote_iter (p : Table Φ L n) (i : Fin n) {d : Nat} {β : BoundCtx τ d}
     (a : Operand Φ β (p.types i))
     (shared : ∃ e : J.obj (envObj M (Ctx.nil : Ctx Empty τ) β) ⊗

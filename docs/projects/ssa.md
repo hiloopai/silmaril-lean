@@ -2326,6 +2326,13 @@ The continuation cannot jump back to its own label.
     ([`Table.toSSA_denote_iter`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Region/Thms.lean)):
     with a LetCase entry operand, the region arrow is the compiled loop's
     LetIter arrow after `contextMap`, under `RegionTypingCoherent` in addition.
+    Flat CFG block and entry code (`let`, `let₂`, `case`, jumps) compiles to
+    LetIter code with the same structural region arrow
+    ([`Body.iterD_denotes`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Thms.lean)):
+    after `contextMap`, jumps are packed into `coprod (packed exits)
+    (packed block parameters)` and `decodeAll` restores the original labels.
+    Open: assembling a whole cyclic flat graph with captured variables into
+    one LetIter loop.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
