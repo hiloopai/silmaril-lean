@@ -43,17 +43,51 @@ import, and RELR entries and import targets are already image-relative.
   closure and its return stack and proves that Open9 returns 7 with the
   counter incremented from zero to one.
 
-`StoreldLoaded` is an input to the proof. It is independent of how the process
-was invoked. A later integration must establish it from the loader and its
-preflight checks, including binding the node digests and paths to the files
-authenticated by `storeld-run --verify`. The runtime closure pairs the
-reference-record path and digest with the selected node. Phase 1 does not
-change LPS or install a loader wrapper.
+## Phase 2 loader trace
+
+- `Silmaril.Process.LPS.LoaderMm.Native` installs the opt-in loader arms for
+  `mmap`, `mprotect` and `openat` on the exact native x86-64 syscall table.
+  The conservative-extension theorems preserve every modeled reference
+  outcome. New private file maps copy through the rounded page end, with
+  zero padding past EOF. Absolute-path opens use the flat filesystem and the
+  reference descriptor allocation policy. Added protection changes preserve
+  backing bytes, including during RELRO lockdown. Single-VMA read-write
+  requests in the reference domain retain the reference's behavior, which
+  assumes an RW or unbacked anonymous mapping.
+- `SysLoader.Run` relates actual LPS outcomes and permission-checked user
+  writes. The topological plan uses `fstat` and holds the probe through segment
+  mapping. The upstream-order plan uses `openat(O_RDONLY)`,
+  `lseek(SEEK_END)`, and drops each probe before reserving its image span.
+  It takes the discovered BFS order as an input and maps all images before
+  applying RELR, slot writes and RELRO. Both plans check preflight and digest
+  against probe bytes. `SysLoader.Sha256` supplies the optional SHA-256
+  instantiation in wire order. [Pinned loader](https://github.com/fzakaria/storeld/blob/70cd3b59a46bb54981a105546c9d83a86f831e6e/loader/main.c)
+- `SysLoader.checkImageEffects` checks the load extents and slot bytes by
+  symbolic replay. `SysLoader.loaded_of_run` uses the certified linear effects to establish the Phase 1 `StoreldLoaded` predicate and preserve
+  backing bytes and permissions in the caller's frame. The frame excludes
+  scratch writes and temporary mappings. `SysLoader.run_filesystem` proves
+  directly from the syscall specs that every run preserves the file-system
+  image.
+- `SysLoader.Example.files_present` binds the leaf, counter and root fixture
+  bytes to their store paths. `SysLoader.Example.execution_of_run` composes a
+  certified run on that filesystem and its return stack with Phase 1's Open9
+  theorem. It returns 7 with the counter incremented to one.
+
+The current theorem takes a successful trace and its image-effect certificate.
+Deriving the certificate from the loader plan for arbitrary valid closures
+and constructing the concrete three-file witness remain open. Phase 3 also
+covers the fail-closed preflight wrapper around the unmodified upstream
+executable and correspondence with its native loader control flow, including
+path discovery and failure handling.
 
 ## Check the Lean development
 
 ```sh
-lake build --wfail +Silmaril.Elf.Link.Storeld.Thms +Silmaril.Elf.Link.Storeld.Example.Thms
+lake build --wfail \
+  +Silmaril.Elf.Link.Storeld.Thms +Silmaril.Elf.Link.Storeld.Example.Thms \
+  +Silmaril.Elf.Link.Storeld.SysLoader.Example +Silmaril.Elf.Link.Storeld.SysLoader.Sha256 \
+  +Silmaril.Process.LPS.LoaderMm.Native \
+  +Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Lifecycle
 scripts/check-layout.sh
 ```
 
