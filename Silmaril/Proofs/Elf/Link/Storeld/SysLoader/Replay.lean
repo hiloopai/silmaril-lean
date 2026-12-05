@@ -107,7 +107,7 @@ theorem effect_bytes (mem : Memory) (e : SyscallEffect) (addr : Nat) (h : Linear
   let write := fun (s : Memory) (w : Word × List Byte) =>
     { s with bytes := installWrapping s.bytes w.1.toNat w.2 }
   let observe := fun s : Memory => s.bytes.get? addr
-  simp only [applyMemoryEffect, applyReferenceMemoryEffect, h.copies, List.foldl_nil, byteEffect]
+  simp only [applyMemoryEffect, h.copies, List.foldl_nil, byteEffect]
   change observe (List.foldl applyProtection
     (List.foldl write (List.foldl zero (List.foldl unm mem e.unmaps) e.zeros) e.writes) e.protects) = _
   rw [fold_observe observe applyProtection (fun b _ => b) _ _ (by
@@ -133,7 +133,7 @@ theorem effect_permissions (mem : Memory) (e : SyscallEffect) (access : Access) 
   let write := fun (s : Memory) (w : Word × List Byte) =>
     { s with bytes := installWrapping s.bytes w.1.toNat w.2 }
   let observe := fun s : Memory => s.permits access addr
-  simp only [applyMemoryEffect, applyReferenceMemoryEffect, h.copies, List.foldl_nil, permissionsEffect]
+  simp only [applyMemoryEffect, h.copies, List.foldl_nil, permissionsEffect]
   change observe (List.foldl applyProtection
     (List.foldl write (List.foldl zero (List.foldl unm mem e.unmaps) e.zeros) e.writes) e.protects) = _
   rw [fold_observe observe applyProtection
