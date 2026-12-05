@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
+public import Silmaril.Cerberus.Bmc.DirectScalarCandidate.Defs
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
@@ -401,6 +402,31 @@ private theorem model_trace (env body : Core.Dynamics.Env) (cells : ReadCells)
         some .false from Map.lookup_insert _ _ _]
     rfl
   exact .weak (pat := loadedPattern binder) hb .action .action
+
+-- Exercise the theorem composition with the satisfying model as an explicit
+-- premise (not an expanded SMT test). This is the nested-let fixture whose
+-- incoming binder already has a Boolean value.
+open InitializedGuardReadout InitializedModelReadout in
+example (p : P modelTree) (c : InitializedPointers.Projection p (InitializedPointerEnv.snapshot readoutEnv) target)
+    (flags : InitializedThreads.Flags p) (s : Script) (hs : InitializedThreads.script c () flags = some s)
+    (ρ : Model) (hm : s.Holds ρ)
+    (hselected : pathId (CoreAdapter.child selectedMotif 1) ∈ ordinaryIds p ()) :
+    ∃ loc, p.location (InitializedThreads.observations c flags) = some loc ∧
+      ∃ (hr : @WitnessSmt.InRange (ids p.metadata.preexec).length ρ) (fuel : Nat) (rows : List (Visit Unit)),
+        let x := p.fixed () (InitializedThreads.observations c flags) loc
+        let values := ScalarRfScript.decodeValues _ ρ
+        Trace file fuel (cells p x.active values) readoutEnv [] modelTree rows ∧
+          Nonempty (MotifOperands p x.active (WitnessSmt.decode ρ hr) values file rows selectedMotif
+            (loadedPattern binder) (.mk [] (.action loadAct)) (.mk [] (.action (storeAct binder)))) := by
+  obtain ⟨loc, hl, hr, _, _, _, hb, _, _, _, _, ⟨n, hn⟩, _, _⟩ :=
+    extract_readout c flags () s hs ρ hm false file
+  obtain ⟨rows, ht, hid⟩ := Trace.of_collects (hn n (Nat.le_refl _))
+  refine ⟨loc, hl, hr, n, rows, ht, motif_operands p () _ loc _ _ hb ht hid ?_ hselected⟩
+  simp only [modelTree, boolLet, branch, tree, treeFor]
+  rw [DirectScalarCandidate.sequenceSites, DirectScalarCandidate.sequenceSites, DirectScalarCandidate.sequenceSites]
+  apply List.mem_append_right
+  rw [DirectScalarCandidate.sequenceSites]
+  exact List.mem_cons_self
 
 private abbrev TypedCoreFile := Core.File Codec.wireModel BaseType Unit
 private abbrev TypedDecl := FunDecl Codec.wireModel BaseType Unit

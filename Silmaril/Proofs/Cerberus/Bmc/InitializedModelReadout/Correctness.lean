@@ -6,6 +6,7 @@ import Silmaril.Cerberus.Bmc.DirectScalarCandidate.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
+import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Trace.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
@@ -16,7 +17,7 @@ namespace Silmaril.Proofs.Cerberus.Bmc.InitializedModelReadout
 
 open Silmaril.Cerberus Core Core.Dynamics
 open Bmc Bmc.CoreAdapter Bmc.CoreVariadic Bmc.Preexec Bmc.PreexecCat Bmc.InitializedModelReadout
-open Bmc.InitializedGuardReadout (ordinaryIds sequenceEnv Collects Ready)
+open Bmc.InitializedGuardReadout (ordinaryIds sequenceEnv Collects Ready Trace Visit)
 open Bmc.DirectScalarCandidate (sequenceSites armSequenceSites SeqSite bindResult)
 open Bmc.InitializedPointers (Projection TargetInt)
 open Bmc.InitializedThreads (Flags observations script)
@@ -155,6 +156,81 @@ theorem motifs_agree (p : InitializedCandidate.Profile σ param input keys e) (v
   refine ⟨l, r, z, hp, hm, hl, hr, hlact, ha, hread, hstore, hc, hinit, ?_⟩
   obtain ⟨act, hm, hb⟩ := bound_at_store hlink q pann z
   exact ⟨act, hm, fun file env => ⟨by rw [sequenceEnv, hc]; rfl, hb file env⟩⟩
+
+private theorem direct_actions {s : Sym} {x y : E Codec.wireModel a} (h : CoreDirectData.Link keys s x y) :
+    (∃ ann act, x = .mk ann (.action act)) ∧ (∃ ann act, y = .mk ann (.action act)) := by
+  unfold CoreDirectData.Link at h
+  split at h
+  next hx hy =>
+    constructor
+    · unfold CoreDirectData.loadShape at hx
+      split at hx
+      · exact ⟨_, _, rfl⟩
+      · contradiction
+    · unfold CoreDirectData.storeShape at hy
+      split at hy
+      · exact ⟨_, _, rfl⟩
+      · contradiction
+  next => contradiction
+
+private theorem ordinary_ids_nodup (p : InitializedCandidate.Profile σ param input keys e) (v : σ) :
+    (ordinaryIds p v).Nodup := by
+  have hu := p.carrier.2.2
+  rw [idsUnique, ids, allActions, List.map_append] at hu
+  exact (List.filter_sublist.map Preexec.Action.id).nodup (List.nodup_append.mp hu).2.1
+
+private theorem visit_id_unique {rows : List (Visit a)} {x y : Visit a}
+    (h : (rows.map (fun row => pathId row.1.1)).Nodup) (hx : x ∈ rows) (hy : y ∈ rows)
+    (he : pathId x.1.1 = pathId y.1.1) : x = y := by
+  obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.mp hx
+  obtain ⟨j, hj, hjy⟩ := List.mem_iff_getElem.mp hy
+  have hij := h.getElem_inj_iff (hi := by simpa using hi) (hj := by simpa using hj)
+  have hh : i = j := hij.mp (by simpa [hix, hjy] using he)
+  subst j
+  exact hix.symm.trans hjy
+
+theorem motif_operands (p : InitializedCandidate.Profile σ param input keys e) (v : σ)
+    (obs : InitializedCandidate.Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+    (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length)
+    (hb : p.Bounded v obs loc w values) {file : Program} {fuel : Nat} {env : Env} {rows : List (Visit a)}
+    (ht : Trace file fuel (cells p (p.fixed v obs loc).active values) env [] e rows)
+    (hids : rows.map (fun row => pathId row.1.1) = ordinaryIds p v)
+    {q : Path} {pann : List Annot} {binder : Sym} {x y : E Codec.wireModel a}
+    (hs : (q, .mk pann (.base (some binder, .loaded .integer)), x, y) ∈ sequenceSites [] e)
+    (hsel : pathId (child q 1) ∈ ordinaryIds p v) :
+    Nonempty (MotifOperands p (p.fixed v obs loc).active w values file rows q
+      (.mk pann (.base (some binder, .loaded .integer))) x y) := by
+  have hd := (generate_direct_closed _ _ _ p.body.checked).2
+  obtain ⟨hlink, _⟩ := closed_sites hd _ _ _ _ _ hs
+  obtain ⟨⟨lann, loadAct, rfl⟩, ⟨rann, storeAct, rfl⟩⟩ := direct_actions hlink
+  obtain ⟨l, r, z, hp, hm, hlId, hrId, hla, hra, hread, hwrite, hz, hinit, _⟩ :=
+    motifs_agree p v obs loc w values hb _ _ _ _ _ hs hsel
+  rw [← hids] at hsel
+  obtain ⟨store, hsm, hsid⟩ := List.mem_map.mp hsel
+  have hsp := pathId_injective _ _ hsid
+  obtain ⟨hsa, before, hlm, hscope⟩ := Trace.direct_pair ht hs store hsm hsp
+  obtain ⟨after, rhs, hbind, hop, heval, hvalue⟩ := Bmc.DirectScalarCandidate.bound_store_rhs hlink
+    (show (child q 1, storeAct) ∈ occurrences (child q 1) (.mk rann (.action storeAct)) by
+      rw [occurrences]; exact List.mem_cons_self) pann file before z
+  have hbind' : bindResult (.mk pann (.base (some binder, .loaded .integer))) z before = some store.2 := by
+    rw [sequenceEnv, hz] at hscope
+    exact hscope
+  have hen : after = store.2 := Option.some.inj (hbind.symm.trans hbind')
+  have hnd : (rows.map (fun row => pathId row.1.1)).Nodup := hids ▸ ordinary_ids_nodup p v
+  refine ⟨{
+    readVertex := l, writeVertex := r, load := ((child q 0, loadAct), before), store := store, integer := z
+    pair_eq := hp, pair_mem := hm, load_path := rfl, store_path := hsp
+    load_source := ⟨lann, rfl⟩, store_source := ⟨rann, by rw [hsa]⟩
+    load_mem := hlm, store_mem := hsm, read_id := hlId, write_id := hrId
+    vertices_unique := ?_, load_unique := ?_, store_unique := ?_
+    read_active := hla, write_active := hra, read_eq := hread, write_eq := hwrite, cell_eq := hz, bind_eq := hbind'
+    evaluates := ⟨rhs, by rw [hsa]; exact hop, by rw [hsa, ← hen]; exact ⟨heval, hvalue⟩⟩
+    from_init := hinit }⟩
+  · intro i j hi hj
+    exact ⟨Fin.ext (p.carrier.2.2.getElem_inj_iff.mp (hi.trans hlId.symm)),
+      Fin.ext (p.carrier.2.2.getElem_inj_iff.mp (hj.trans hrId.symm))⟩
+  · exact fun row hrow he => visit_id_unique hnd hrow hlm he
+  · exact fun row hrow he => visit_id_unique hnd hrow hsm (he.trans hsid.symm)
 
 private theorem report_selected (p : InitializedCandidate.Profile σ param input keys e) (v : σ)
     (obs : InitializedCandidate.Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)

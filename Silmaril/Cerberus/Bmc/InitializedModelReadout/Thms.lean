@@ -7,8 +7,8 @@ import Silmaril.Proofs.Cerberus.Bmc.InitializedModelReadout.Correctness
 
 namespace Silmaril.Cerberus.Bmc.InitializedModelReadout
 
-open Core CoreVariadic Preexec Core.Dynamics
-open InitializedGuardReadout (Collects ordinaryIds)
+open Core CoreAdapter CoreVariadic Preexec Core.Dynamics
+open InitializedGuardReadout (Collects ordinaryIds Trace Visit)
 open InitializedPointers (Projection TargetInt)
 open InitializedThreads (Flags observations script)
 open Silmaril.Logic.Smt
@@ -25,6 +25,25 @@ theorem motifs_agree (p : InitializedCandidate.Profile σ param input keys e) (v
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length)
     (h : p.Bounded v obs loc w values) : MotifsAgree p v (p.fixed v obs loc).active w values :=
   Proofs.Cerberus.Bmc.InitializedModelReadout.motifs_agree p v obs loc w values h
+
+/-- At a selected checked motif, identify the unique two visits and finite
+vertices by their actual child IDs. The store's recorded environment is the
+result match from the load's recorded scope, using only the decoded cells;
+the actual Core RHS evaluates there to the shared integer. `extract_readout`
+provides the bounded decoded values and the ID derivation for the very same
+satisfying model; `Trace.of_collects` retains its environments. -/
+theorem motif_operands (p : InitializedCandidate.Profile σ param input keys e) (v : σ)
+    (obs : InitializedCandidate.Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+    (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length)
+    (hb : p.Bounded v obs loc w values) {file : Program} {fuel : Nat} {env : Env} {rows : List (Visit a)}
+    (ht : Trace file fuel (cells p (p.fixed v obs loc).active values) env [] e rows)
+    (hids : rows.map (fun row => pathId row.1.1) = ordinaryIds p v)
+    {q : Path} {pann : List Annot} {binder : Sym} {x y : E Codec.wireModel a}
+    (hs : (q, .mk pann (.base (some binder, .loaded .integer)), x, y) ∈ DirectScalarCandidate.sequenceSites [] e)
+    (hsel : pathId (child q 1) ∈ ordinaryIds p v) :
+    Nonempty (MotifOperands p (p.fixed v obs loc).active w values file rows q
+      (.mk pann (.base (some binder, .loaded .integer))) x y) :=
+  Proofs.Cerberus.Bmc.InitializedModelReadout.motif_operands p v obs loc w values hb ht hids hs hsel
 
 /-- Read out selected Core guards and match each selected motif using only
 cells from the very model consumed by the initialized report extractor.

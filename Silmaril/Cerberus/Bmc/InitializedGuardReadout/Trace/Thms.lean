@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Trace.Defs
+public import Silmaril.Cerberus.Bmc.DirectScalarCandidate.Defs
 import Silmaril.Proofs.Cerberus.Bmc.InitializedGuardReadout.Trace.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.InitializedGuardReadout.Trace.Pairs
 import Silmaril.Proofs.Cerberus.Bmc.InitializedGuardReadout.Correctness
 
 @[expose] public section
@@ -30,6 +32,17 @@ is the incoming one extended only by matches from that occurrence's scope. -/
 theorem Trace.local_bindings (h : Trace file fuel results env [] e rows) (row : Visit a) (hm : row ∈ rows) :
     row.1 ∈ occurrences [] e ∧ ∃ bs, row.2 = extendEnv bs env ∧ InitializedPointerEnv.LocalBindings e row.1 bs :=
   Proofs.Cerberus.Bmc.InitializedGuardReadout.Trace.local_bindings h row hm
+
+/-- A visited immediate right action of a source sequence has the sequence's
+actual store syntax and a left visit in the same trace. The two recorded
+scopes are related by that sequence's actual result binding. -/
+theorem Trace.direct_pair {root q : Path} (h : Trace file fuel results env root e rows) {pat : Pattern Sym}
+    {lann rann : List Annot} {load store : PolarizedAction Codec.wireModel a BaseType Sym}
+    (hs : (q, pat, .mk lann (.action load), .mk rann (.action store)) ∈ DirectScalarCandidate.sequenceSites root e)
+    (right : Visit a) (hr : right ∈ rows) (he : right.1.1 = child q 1) :
+    right.1.2 = store ∧ ∃ before, ((child q 0, load), before) ∈ rows ∧
+      sequenceEnv results q before pat = some right.2 :=
+  Proofs.Cerberus.Bmc.InitializedGuardReadout.Trace.direct_pair h hs right hr he
 
 /-- Run the actual symbol address operand in the recorded lexical scope after
 erasing its type annotation. The result is the full constructor that gave
