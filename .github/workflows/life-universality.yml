@@ -35,6 +35,8 @@ jobs:
             Silmaril/Automata/CA
             Silmaril/Proofs/Automata/CA
             tests/automata/life-universality
+      - name: Test Life source scope
+        run: python3 -I tests/automata/life-universality/test_standalone_exes.py
       - name: Check whether the PR changes Life source inputs
         id: scope
         if: github.event_name == 'pull_request'
@@ -57,6 +59,7 @@ jobs:
           use-mathlib-cache: "false"
           use-github-cache: "false"
       - name: Verify the retained source pin
+        id: pin
         shell: bash
         run: |
           url=$(jq -er '.packages[] | select(.name == "LeanTheory") | .url' lake-manifest.json)
@@ -70,8 +73,31 @@ jobs:
           test ! -e .lake/packages/LeanTheory/.lake/build
           echo "Fetched LeanTheory source $rev (retained by $tag)."
       - name: Build exact Life universality from source
+        id: build
         if: steps.scope.outputs.standalone_exes_only != 'true'
         run: lake build --no-cache --wfail +Silmaril.Automata.CA.Life.Universality.Thms
       - name: Audit private declaration bodies
+        id: audit
         if: steps.scope.outputs.standalone_exes_only != 'true'
         run: lake env lean -DautoImplicit=false -DwarningAsError=true tests/automata/life-universality/Audit.lean
+      - name: Summarize Life source verification
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          STANDALONE_EXES_ONLY: ${{ steps.scope.outputs.standalone_exes_only }}
+          PIN_OUTCOME: ${{ steps.pin.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+        run: |
+          {
+            echo '### Life universality source check'
+            echo
+            printf -- '- Retained source pin: **%s**\n' "$PIN_OUTCOME"
+            if [[ "$STANDALONE_EXES_ONLY" == true ]]; then
+              echo '- Scope: standalone executable registrations outside the Life checkout.'
+              echo '- Cold proof build and private declaration audit: **outside the PR scope**.'
+            else
+              printf -- '- Cold proof build: **%s**\n' "$BUILD_OUTCOME"
+              printf -- '- Private declaration audit: **%s**\n' "$AUDIT_OUTCOME"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -43,9 +43,13 @@ On pull requests that only add simple standalone executable targets under
 `tools/` to `lakefile.toml`, the workflow checks the retained pin and scopes
 the proof build to changes in its inputs. The added executable roots cannot
 select the explicitly named Life module, and their sources are outside the
-sparse checkout. The workflow still builds cold and audits when proof inputs
-change, the scope cannot be determined, a matching push reaches `main`, or
-the workflow is dispatched manually.
+sparse checkout. A concurrent Makefile edit is allowed because the check
+invokes Lake directly. The workflow uses the event's base SHA only when it
+matches the first parent of the checked-out test merge. A mismatch or missing
+base takes the full path. The workflow also builds cold and audits when proof
+inputs change, a matching push reaches `main`, or the workflow is dispatched
+manually. The job summary records the source-pin result and either the scoped
+decision or the cold build and audit results.
 
 ## Sources
 
