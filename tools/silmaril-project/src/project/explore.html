@@ -13,7 +13,7 @@
 <script>try{var t=localStorage.getItem("silmaril-explore-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" href="explore-assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="explore-assets/app.css">
-<link rel="modulepreload" href="explore-assets/app.js">
+<link rel="preload" href="explore-assets/app.js" as="script">
 __PRELOADS__
 </head>
 <body>
@@ -24,6 +24,6 @@ __PRELOADS__
 <script id="db-urls" data-vfs-chunk="__VFS_CHUNK__" type="application/json">__DB_URLS__</script>
 <script id="db-meta" type="application/json">__DB_META__</script>
 <script id="project-meta" type="application/json">__PROJECT_META__</script>
-<script type="module" src="explore-assets/app.js"></script>
+<script defer src="explore-assets/app.js"></script>
 </body>
 </html>

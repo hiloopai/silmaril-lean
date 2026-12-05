@@ -97,6 +97,8 @@ fetched.
 
 **Building the shell.** `npm ci && npm run build` in `tools/silmaril-project/explore-app` writes
 `dist/` (committed); `explore.rs` embeds it, so `cargo build` and `sil project explore` need no Node.
+`app.js` is a classic script (not a module), so a page opened from a file still loads it and offers
+the file picker.
 The build is deterministic: CI rebuilds it from `package-lock.json` and fails if `dist/` differs.
 
 **Performance and walkthrough gates.** `tests/explore/perf.mjs SITE_DIR [OUT_DIR]` serves the site

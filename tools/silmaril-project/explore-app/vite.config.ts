@@ -18,9 +18,13 @@ export default defineConfig({
     reportCompressedSize: false,
     modulePreload: false,
     assetsInlineLimit: 0,
+    // one stylesheet, linked by the page (render-blocking, so the skeleton is styled at once)
+    cssCodeSplit: false,
     rollupOptions: {
       input: "src/main.tsx",
       output: {
+        // a classic script (not a module): a page opened from a file can load it
+        format: "iife",
         entryFileNames: "app.js",
         chunkFileNames: "app-[name].js",
         assetFileNames: (info) => (info.names?.[0] ?? "").endsWith(".css") ? "app.css" : "[name][extname]",
