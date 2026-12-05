@@ -1,0 +1,654 @@
+{
+ "schema": 1,
+ "acl2_commit": "bc6f4f49e81a0711214a8d91f0d06e0e084d2204",
+ "acl2_tree": "66d80ea68f664b931f8982b607fe2305f3cec0e4",
+ "x86isa_exec": "nil",
+ "coverage": "source-event-identity",
+ "claims": "Source event identity, formals, arity, options and surface features; inventory arity, stobj and immediate-call agreement; closure coverage. No translation, admission, guard verification or evaluation.",
+ "target": "X86ISA::PAGING-ENTRY-NO-PAGE-FAULT-P/15",
+ "immediate_calls": [
+  {
+   "call": "ACL2::BINARY-LOGAND/2",
+   "event": "inventory-only",
+   "lean": null,
+   "status": "Lean definition Object.binaryLogand with recurrence lemmas; no translated-body equation is pointed to"
+  },
+  {
+   "call": "ACL2::LOGHEAD$INLINE/2",
+   "event": "inventory-only",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/Standard/BitSelection/Thms.lean",
+    "theorem": "loghead_source"
+   },
+   "status": "translated-body equation"
+  },
+  {
+   "call": "BITOPS::PART-SELECT-LOW-HIGH$INLINE/3",
+   "event": "inventory-only",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/Standard/BitSelection/Thms.lean",
+    "theorem": "partSelectLowHigh_source"
+   },
+   "status": "translated-body equation"
+  },
+  {
+   "call": "COMMON-LISP::CONS/2",
+   "event": "inventory-only",
+   "lean": null,
+   "status": "Translated primitive"
+  },
+  {
+   "call": "COMMON-LISP::EQUAL/2",
+   "event": "inventory-only",
+   "lean": null,
+   "status": "Translated primitive"
+  },
+  {
+   "call": "COMMON-LISP::IF/3",
+   "event": "inventory-only",
+   "lean": null,
+   "status": "Translated IF"
+  },
+  {
+   "call": "COMMON-LISP::NOT/1",
+   "event": "inventory-only",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/Standard/Pure/Thms.lean",
+    "theorem": "logicalNot_native"
+   },
+   "status": "translated-body equation"
+  },
+  {
+   "call": "X86ISA::PAGE-EXECUTE-DISABLE/1",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/X86Run/WithStep/Pml4EntryFields/Thms.lean",
+    "theorem": "pageExecuteDisable_equation"
+   },
+   "status": "pinned source equation"
+  },
+  {
+   "call": "X86ISA::PAGE-FAULT-ERR-NO/7",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": null,
+   "status": "unsupported: no Lean source or projection"
+  },
+  {
+   "call": "X86ISA::PAGE-FAULT-EXCEPTION/3",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": null,
+   "status": "unsupported: no Lean source or projection; reads FAULT and writes !FAULT of the X86 stobj"
+  },
+  {
+   "call": "X86ISA::PAGE-PRESENT/1",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/X86Run/WithStep/Pml4Marking/Thms.lean",
+    "theorem": "present_equation"
+   },
+   "status": "pinned source equation"
+  },
+  {
+   "call": "X86ISA::PAGE-READ-WRITE/1",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/X86Run/WithStep/Pml4EntryFields/Thms.lean",
+    "theorem": "pageWrite_equation"
+   },
+   "status": "pinned source equation"
+  },
+  {
+   "call": "X86ISA::PAGE-SIZE/1",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": null,
+   "status": "unsupported: no Lean source or projection"
+  },
+  {
+   "call": "X86ISA::PAGE-USER-SUPERVISOR/1",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": {
+    "file": "Silmaril/Logic/ACL2/X86Run/WithStep/Pml4EntryFields/Thms.lean",
+    "theorem": "pageUser_equation"
+   },
+   "status": "pinned source equation"
+  },
+  {
+   "call": "X86ISA::PAGING-ENTRY-NO-PAGE-FAULT-P-DID-FAULT?/11",
+   "event": "projects/x86isa/machine/paging.lisp",
+   "lean": null,
+   "status": "unsupported: no Lean source or projection"
+  }
+ ],
+ "closure": {
+  "declarations": 125,
+  "categories": {
+   "ordinary-object": 92,
+   "primitive": 27,
+   "stobj-bearing": 2,
+   "stobj-interface": 4
+  },
+  "self_recursive": [
+   "ACL2::ALISTP",
+   "ACL2::ASSOC-EQUAL",
+   "ACL2::BINARY-LOGAND",
+   "ACL2::LEN",
+   "ACL2::LEXORDER",
+   "ACL2::NONNEGATIVE-INTEGER-QUOTIENT",
+   "ACL2::STRING<-L",
+   "ACL2::TRUE-LISTP",
+   "COMMON-LISP::EXPT",
+   "X86ISA::RIP-RET-ALISTP",
+   "X86ISA::TLBP",
+   "X86ISA::TTY-BUFFERP",
+   "X86ISA::X86REC-GET1",
+   "X86ISA::X86REC-P",
+   "X86ISA::X86REC-P1",
+   "X86ISA::X86REC-SET1"
+  ],
+  "stobj_returning": [
+   "X86ISA::!FAULT",
+   "X86ISA::PAGE-FAULT-EXCEPTION",
+   "X86ISA::PAGING-ENTRY-NO-PAGE-FAULT-P"
+  ]
+ },
+ "pml4_call_site": [
+  [
+   "STRUCTURE-TYPE",
+   "'3"
+  ],
+  [
+   "LIN-ADDR",
+   "X86ISA::LIN-ADDR"
+  ],
+  [
+   "ENTRY",
+   "X86ISA::ENTRY"
+  ],
+  [
+   "U/S-ACC",
+   "X86ISA::U/S-ALL"
+  ],
+  [
+   "R/W-ACC",
+   "X86ISA::R/W-ALL"
+  ],
+  [
+   "X/D-ACC",
+   "X86ISA::X/D-ALL"
+  ],
+  [
+   "WP",
+   "X86ISA::WP"
+  ],
+  [
+   "SMEP",
+   "X86ISA::SMEP"
+  ],
+  [
+   "SMAP",
+   "X86ISA::SMAP"
+  ],
+  [
+   "AC",
+   "X86ISA::AC"
+  ],
+  [
+   "NXE",
+   "X86ISA::NXE"
+  ],
+  [
+   "IMPLICIT-SUPERVISOR-ACCESS",
+   "X86ISA::IMPLICIT-SUPERVISOR-ACCESS"
+  ],
+  [
+   "R-W-X",
+   "X86ISA::R-W-X"
+  ],
+  [
+   "CPL",
+   "X86ISA::CPL"
+  ],
+  [
+   "X86",
+   "X86ISA::X86"
+  ]
+ ],
+ "book": "projects/x86isa/machine/paging.lisp",
+ "book_sha256": "b1f702f54316d8211051ec21d4e7086cfdd04054272e8a90f8eca3f3235d08c1",
+ "events": [
+  {
+   "name": "PAGING-ENTRY-NO-PAGE-FAULT-P",
+   "macro": "DEFINE",
+   "lines": [
+    886,
+    1512
+   ],
+   "recursive": false,
+   "text_sha256": "c02073f8cd8820cee1fd1eb5679f322e434353aed4425ba9480cee09279e6f67",
+   "arity": 15,
+   "formals": [
+    {
+     "name": "STRUCTURE-TYPE",
+     "type": "(UNSIGNED-BYTE 2)"
+    },
+    {
+     "name": "LIN-ADDR",
+     "type": "(SIGNED-BYTE #.*MAX-LINEAR-ADDRESS-SIZE*)"
+    },
+    {
+     "name": "ENTRY",
+     "type": "(UNSIGNED-BYTE 64)"
+    },
+    {
+     "name": "U/S-ACC",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "R/W-ACC",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "X/D-ACC",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "WP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "SMEP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "SMAP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "AC",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "NXE",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "IMPLICIT-SUPERVISOR-ACCESS",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "R-W-X",
+     "type": "(MEMBER :R :W :X)"
+    },
+    {
+     "name": "CPL",
+     "type": "(UNSIGNED-BYTE 2)"
+    },
+    {
+     "name": "X86",
+     "type": null
+    }
+   ],
+   "options": [
+    ":GUARD",
+    ":LONG",
+    ":PREPWORK",
+    ":RETURNS",
+    ":SHORT"
+   ],
+   "guard": [
+    "(AND (NOT (APP-VIEW X86)) (OR (NOT (EQUAL IMPLICIT-SUPERVISOR-ACCESS 1)) (< CPL 3)))"
+   ],
+   "returns": [
+    "(MV FLG VAL (X86 X86P :HYP (X86P X86) :HINTS ((\"Goal\" :IN-THEORY (E/D () (X86P))))))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "and",
+    "b*",
+    "b*-when",
+    "if",
+    "let",
+    "logand",
+    "mbe",
+    "member-type",
+    "mv",
+    "not",
+    "or",
+    "part-select",
+    "read-time-eval",
+    "signed-byte-type",
+    "the",
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGING-ENTRY-NO-PAGE-FAULT-P-DID-FAULT?",
+   "macro": "DEFINE",
+   "lines": [
+    972,
+    1121
+   ],
+   "recursive": false,
+   "text_sha256": "a905a66feb8eb1d620bca8c46bc51a994f2c431725efba143d206210e79c7c3f",
+   "arity": 11,
+   "formals": [
+    {
+     "name": "U/S-ALL",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "R/W-ALL",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "X/D-ALL",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "WP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "SMEP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "SMAP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "AC",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "NXE",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "IMPLICIT-SUPERVISOR-ACCESS",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "R-W-X",
+     "type": "(MEMBER :R :W :X)"
+    },
+    {
+     "name": "CPL",
+     "type": "(UNSIGNED-BYTE 2)"
+    }
+   ],
+   "options": [
+    ":ENABLED",
+    ":GUARD",
+    ":RETURNS"
+   ],
+   "guard": [
+    "(OR (NOT (EQUAL IMPLICIT-SUPERVISOR-ACCESS 1)) (< CPL 3))"
+   ],
+   "returns": [
+    "(FAULT? BOOLEANP)"
+   ],
+   "post_events": false,
+   "body_forms": 1,
+   "body_features": [
+    "<",
+    "and",
+    "if",
+    "member-type",
+    "or",
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGE-FAULT-ERR-NO",
+   "macro": "DEFINE",
+   "lines": [
+    247,
+    314
+   ],
+   "recursive": false,
+   "text_sha256": "11c75fc4bc479a162297408fc50e40d3a9c05c1cc8cdf767b4789384cf8bfa2d",
+   "arity": 7,
+   "formals": [
+    {
+     "name": "P-FLAG",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "R-W-X",
+     "type": "(MEMBER :R :W :X)"
+    },
+    {
+     "name": "CPL",
+     "type": "(UNSIGNED-BYTE 2)"
+    },
+    {
+     "name": "RSVD",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "SMEP",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "PAE",
+     "type": "(UNSIGNED-BYTE 1)"
+    },
+    {
+     "name": "NXE",
+     "type": "(UNSIGNED-BYTE 1)"
+    }
+   ],
+   "options": [
+    ":PARENTS",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(ERRNO NATP :RULE-CLASSES :TYPE-PRESCRIPTION)"
+   ],
+   "post_events": false,
+   "body_forms": 1,
+   "body_features": [
+    "and",
+    "if",
+    "logior",
+    "member-type",
+    "or",
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGE-FAULT-EXCEPTION",
+   "macro": "DEFINE",
+   "lines": [
+    316,
+    374
+   ],
+   "recursive": false,
+   "text_sha256": "fb06caf97142e386411f749d94dbf0cd65d9d10d3e57f89c8eee85e0ad248c59",
+   "arity": 3,
+   "formals": [
+    {
+     "name": "ADDR",
+     "type": null
+    },
+    {
+     "name": "ERR-NO",
+     "type": null
+    },
+    {
+     "name": "X86",
+     "type": null
+    }
+   ],
+   "options": [
+    ":PARENTS",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(MV FLG ZERO (X86 X86P :HYP :GUARD))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "b*",
+    "cons",
+    "list",
+    "mv"
+   ]
+  },
+  {
+   "name": "PAGE-PRESENT",
+   "macro": "DEFINE",
+   "lines": [
+    380,
+    393
+   ],
+   "recursive": false,
+   "text_sha256": "09eae8a7392539bb281d0f95d1f0d69229e6629f22b5880d4dc6b61bfaf420c1",
+   "arity": 1,
+   "formals": [
+    {
+     "name": "ENTRY",
+     "type": "(UNSIGNED-BYTE 64)"
+    }
+   ],
+   "options": [
+    ":ENABLED",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(BIT (UNSIGNED-BYTE-P 1 BIT))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGE-SIZE",
+   "macro": "DEFINE",
+   "lines": [
+    395,
+    408
+   ],
+   "recursive": false,
+   "text_sha256": "261b468e924171f970d71e2fca0f14dac56655cf7faf79cbd8e435f000d1b243",
+   "arity": 1,
+   "formals": [
+    {
+     "name": "ENTRY",
+     "type": "(UNSIGNED-BYTE 64)"
+    }
+   ],
+   "options": [
+    ":ENABLED",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(BIT (UNSIGNED-BYTE-P 1 BIT))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGE-READ-WRITE",
+   "macro": "DEFINE",
+   "lines": [
+    410,
+    423
+   ],
+   "recursive": false,
+   "text_sha256": "146e3f218361ce4c3af5803635307baa733f593ae9e37907f06feacc5eedb832",
+   "arity": 1,
+   "formals": [
+    {
+     "name": "ENTRY",
+     "type": "(UNSIGNED-BYTE 64)"
+    }
+   ],
+   "options": [
+    ":ENABLED",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(BIT (UNSIGNED-BYTE-P 1 BIT))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGE-USER-SUPERVISOR",
+   "macro": "DEFINE",
+   "lines": [
+    425,
+    438
+   ],
+   "recursive": false,
+   "text_sha256": "729476d1db5df5ce79025b924e549e130a992760439598cb8d91879ccf4a8f3e",
+   "arity": 1,
+   "formals": [
+    {
+     "name": "ENTRY",
+     "type": "(UNSIGNED-BYTE 64)"
+    }
+   ],
+   "options": [
+    ":ENABLED",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(BIT (UNSIGNED-BYTE-P 1 BIT))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "unsigned-byte-type"
+   ]
+  },
+  {
+   "name": "PAGE-EXECUTE-DISABLE",
+   "macro": "DEFINE",
+   "lines": [
+    440,
+    453
+   ],
+   "recursive": false,
+   "text_sha256": "902df56ea47423e343189b37ee51f4922cd7086138a2cbe898ea556fd9b67916",
+   "arity": 1,
+   "formals": [
+    {
+     "name": "ENTRY",
+     "type": "(UNSIGNED-BYTE 64)"
+    }
+   ],
+   "options": [
+    ":ENABLED",
+    ":RETURNS"
+   ],
+   "guard": [],
+   "returns": [
+    "(BIT (UNSIGNED-BYTE-P 1 BIT))"
+   ],
+   "post_events": true,
+   "body_forms": 1,
+   "body_features": [
+    "unsigned-byte-type"
+   ]
+  }
+ ]
+}
