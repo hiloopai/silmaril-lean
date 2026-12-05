@@ -107,6 +107,11 @@ example : block.MembersFreshIn theoremWorld.signature := membersFresh
 #print axioms pairs_preserves_pair
 #print axioms no_pair_member
 #print axioms pairs_member_guards
+#print axioms Translated.Recursive.lowerBodyWith_oldGuards
+#print axioms pairs_old_guards
+#print axioms pair_guard_reached
+#print axioms strong_rejected
+#print axioms untaken_branch
 
 section OldCalls
 

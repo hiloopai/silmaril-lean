@@ -176,6 +176,38 @@ def MemberGuard (G : Guards.GuardTable S) {members : Signature}
   ∃ declared : S.arity state.symbol.val = some state.arity,
     G.external ⟨state.symbol.val, declared⟩ state.args = true
 
+/-! Reached old calls. -/
+
+/-- A property of the old-symbol calls a term reaches. The test of an IF is reached, and each branch
+only under the test outcome that selects it; every other subterm is reached. Each `.app` is checked
+at its arguments' values. -/
+def oldCallsSatisfy {T : Signature} (M : Model T) {n : Nat} (env : Fin n → M.primitives.Value)
+    (p : ∀ {k}, T.Symbol k → (Fin k → M.primitives.Value) → Prop) : Term T n → Prop
+  | .var _ | .nil | .truth | .int _ => True
+  | .app f args => (∀ i, oldCallsSatisfy M env p (args i)) ∧ p f (fun i => (args i).eval M env)
+  | .cons x y | .equal x y => oldCallsSatisfy M env p x ∧ oldCallsSatisfy M env p y
+  | .car x | .cdr x | .consp x => oldCallsSatisfy M env p x
+  | .ite x y z => oldCallsSatisfy M env p x ∧
+      (x.eval M env ≠ M.primitives.nil → oldCallsSatisfy M env p y) ∧
+      (x.eval M env = M.primitives.nil → oldCallsSatisfy M env p z)
+
+/-- The old calls a body reaches in its tests, base terms and member-call arguments, on the taken
+branches. A context term is not included: it is evaluated at the values of recursive results. -/
+def bodyOldCallsSatisfy {T R : Signature} (M : Model T) {n : Nat} (env : Fin n → M.primitives.Value)
+    (p : ∀ {k}, T.Symbol k → (Fin k → M.primitives.Value) → Prop) : ACL2.Recursive.Body T R n → Prop
+  | .base t => oldCallsSatisfy M env p t
+  | .call _ args => ∀ i, oldCallsSatisfy M env p (args i)
+  | .apply _ args => ∀ i, bodyOldCallsSatisfy M env p (args i)
+  | .ite test yes no => oldCallsSatisfy M env p test ∧
+      (test.eval M env ≠ M.primitives.nil → bodyOldCallsSatisfy M env p yes) ∧
+      (test.eval M env = M.primitives.nil → bodyOldCallsSatisfy M env p no)
+
+/-- The guard of an old-symbol call: the source guard table's guard of the same name, which the
+source signature declares at the call's arity, at the call's arguments. -/
+def OldGuard (G : Guards.GuardTable S) {P : Profile} {k : Nat} (f : P.old.Symbol k)
+    (args : Fin k → Standard.Object) : Prop :=
+  ∃ declared : S.arity f.val = some k, G.external ⟨f.val, declared⟩ args = true
+
 /-! The pure CDR-recursive profile, under its original names. -/
 
 /-- Project the old terms of the pure CDR-recursive profile. -/
