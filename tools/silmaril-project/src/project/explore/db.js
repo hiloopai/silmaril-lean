@@ -238,8 +238,11 @@ function showSnapshotUpdate(duringOpen = false) {
   button.textContent = "Reload";
   button.addEventListener("click", () => location.reload());
   banner.append(button);
-  if (duringOpen) $("#main").replaceChildren(banner);
-  else $("#main").prepend(banner);
+  const main = $("#main");
+  // A view can still finish asynchronous rendering after a read fails.
+  // Keep the banner above the layout so that rendering cannot remove it.
+  main.parentElement.before(banner);
+  if (duringOpen) main.replaceChildren();
 }
 async function boot() {
   renderNav();

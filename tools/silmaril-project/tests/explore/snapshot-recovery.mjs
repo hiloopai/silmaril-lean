@@ -103,9 +103,11 @@ print((db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'first_view'"
       assert.equal(await value(page), "one");
       current = "two";
       await page.evaluate((hash) => { location.hash = hash; }, query("later_view"));
-      const reload = page.locator("#main > #snapshot-update button");
+      const reload = page.locator("#snapshot-update button");
       await reload.waitFor({ timeout: 10_000 });
       await page.waitForFunction(() => !window.explore.busy);
+      assert.ok(await page.locator("#snapshot-update").evaluate((banner) =>
+        banner.nextElementSibling.contains(document.querySelector("#main"))));
       assert.equal(await value(page), "one");
       await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), reload.click()]);
       await settle(page);
