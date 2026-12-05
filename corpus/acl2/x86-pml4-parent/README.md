@@ -56,6 +56,12 @@ evaluate to the #7398 Pml4Walk.continuation, and the frames from the
 linear-address normalization evaluate to Pml4Walk.walk on the
 APP-VIEW branch they occupy. The outer frame, the APP-VIEW IF and its
 other branch, and the fault arm are not composed.
+FaultArm.lean covers the other FAULT-FLG arm. The #7398
+Pml4Returns.Source.fault is a binder of VAL and X86 to MV-NTH 1 and 2
+of MV around exactly the parent's fault arm, checked by rfl. A frame
+for that binder and a scope-transport equation move the arm between
+the two scopes. When VAL and X86 are MV-NTH 1 and 2 of a result, the
+arm evaluates to the #7398 faultReturn projection of that result.
 
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
