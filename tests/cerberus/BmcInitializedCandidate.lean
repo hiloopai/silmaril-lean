@@ -1,12 +1,14 @@
 module
 
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
+import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 meta import tests.cerberus.BmcCachedCatChecks
@@ -20,6 +22,7 @@ open Bmc Bmc.Preexec Bmc.PreexecCat Bmc.CoreVariadic Bmc.InitializedCandidate
 private abbrev EE := E Codec.wireModel Unit
 private abbrev PE := Pexpr Codec.wireModel BaseType Sym
 private def arg : Sym := ⟨⟨[]⟩, 1, .id "arg"⟩
+private def argRef : Sym := ⟨⟨[]⟩, 1, .id "load address"⟩
 private def dst : Sym := ⟨⟨[]⟩, 2, .id "destination"⟩
 private def binder : Sym := ⟨⟨[]⟩, 3, .id "read"⟩
 private def ty : Ctype := .mk [] (.basic (.integer (.signed .int)))
@@ -28,13 +31,19 @@ private def input : ScalarParamInit.ScalarInputs param := ⟨17, ⟨100⟩, 4, 4
 private def tyExpr : PE := .mk [] .ctype (.val (.ctype ty))
 private def ptr (s : Sym) : PE := .mk [] (.object .pointer) (.sym s)
 private def tree : EE :=
-  let load : EE := .mk [] (.action (.mk .neg (.mk .unknown () (.load tyExpr (ptr arg) .relaxed))))
+  let load : EE := .mk [] (.action (.mk .neg (.mk .unknown () (.load tyExpr (ptr argRef) .relaxed))))
   let store : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.store false tyExpr (ptr dst)
     (.mk [] (.loaded .integer) (.sym binder)) .relaxed))))
   .mk [] (.wseq (.mk [] (.base (some binder, .loaded .integer))) load store)
 
 private def keys : CoreDirectData.InputKeys := fun k => k == arg.key || k == dst.key
 private abbrev P := Profile Unit param input keys tree
+
+private def target : InitializedPointers.TargetInt := ⟨4, by decide, -128, 127, by decide⟩
+private def destination : InitializedPointers.EvaluatedBinding := .objectPointer ⟨18, ⟨108⟩⟩
+private def snapshot (provenance : Int) (binding : Option InitializedPointers.EvaluatedBinding) :
+    InitializedPointers.Snapshot :=
+  fun k => if k == arg.key then some (.objectPointer ⟨provenance, ⟨100⟩⟩) else if k == dst.key then binding else none
 
 -- Evaluate the small SMT blocks independently, including mismatch cases.
 private def check (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
@@ -74,17 +83,15 @@ private def checkBounded (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metad
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
   @decide (p.Bounded () obs loc w values) (decidable_of_iff _ (semanticCheck_iff p obs loc w values))
 
--- Explicit observations, not ABI/address evaluation. The destination's span
--- is disjoint, so it cannot supply the load. The load chooses the init write.
+-- The actual Core operands select entries in the supplied snapshot. The
+-- destination's numeric span is disjoint, so it cannot supply the load.
 private def regression : Bool := Id.run do
   let some p := compile Unit param input keys tree | return false
   let [(r, s)] := p.body.table.pairs | return false
   let read := p.lift r
   let store := p.lift s
-  let span : Vertex p.body.metadata.preexec → SameLoc.Span := fun i =>
-    if i == r then ⟨⟨100⟩, ⟨103⟩⟩ else ⟨⟨108⟩, ⟨111⟩⟩
-  let obs : Inputs p := ⟨span, fun i => some ⟨.int, (span i).base.index, -128, 127⟩,
-    -128, 127, fun _ => 1, fun _ => false, fun _ _ => false⟩
+  let some projected := InitializedPointers.project p (snapshot 17 (some destination)) target | return false
+  let obs := projected.inputs ⟨fun _ => 1, fun _ => false, fun _ _ => false⟩
   let some loc := p.location obs | return false
   let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨fun _ => p.init, fun i => i.val⟩
   let values := fun (init r s : Int) =>
@@ -105,6 +112,9 @@ private def regression : Bool := Id.run do
   let footprint := GenericExtraction.footprint pre () c false
   let reported := GenericExtraction.projectedActions pre () c false
   return ids p.metadata.preexec == [0, 2, 5] && p.metadata.preexec.data.isEmpty &&
+    (obs.span r).base.index == 100 && (obs.span r).max.index == 103 &&
+    (obs.span s).base.index == 108 && (obs.span s).max.index == 111 &&
+    decide (p.sites obs read = p.sites obs p.init) &&
     fixed.initial p.init && fixed.active p.init && loc read p.init && !loc read store &&
     recovered.rf read == p.init && checkBounded p obs loc recovered decoded &&
     footprint.guardTrue == [0, 2, 5] && footprint.rfTrue == [(0, 2)] &&
@@ -116,5 +126,22 @@ private def regression : Bool := Id.run do
     check p obs loc { w with rf := fun _ => store } (values (-7) (-7) (-7)) == (false, false, true, true)
 
 #guard regression
+
+#guard match compile Unit param input keys tree with
+  | none => false
+  | some p =>
+    -- Address 100 still matches, but the full parameter constructor does not.
+    (InitializedPointers.project p (snapshot 23 (some destination)) target).isNone &&
+    (InitializedPointers.project p (snapshot 17 none) target).isNone &&
+    (InitializedPointers.project p (snapshot 17 (some .other)) target).isNone &&
+    (InitializedPointers.project p (snapshot 17 (some destination)) { target with bytes := 8, positive := by decide }).isNone
+
+private def inactive : EE :=
+  .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) tree)
+
+-- No guard-based hiding of missing operand observations during projection.
+#guard match compile Unit param input keys inactive with
+  | none => false
+  | some p => (InitializedPointers.project p (snapshot 17 none) target).isNone
 
 end Silmaril.Tests.Cerberus.BmcInitializedCandidate
