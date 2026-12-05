@@ -78,6 +78,36 @@ theorem graphTm_bsubst' (σ : Fin c → LetCase.LocallyNameless.Tm Empty Φ c') 
 
 end Compile
 
+section Syntax
+
+variable {Φ : Type}
+
+/-- Substituting operation-free terms keeps a term operation-free. -/
+theorem opFree_bsubst' {n m : Nat} {σ : Fin n → LetCase.LocallyNameless.Tm Empty Φ m}
+    (hσ : ∀ i, opFree (σ i) = true) (t : LetCase.LocallyNameless.Tm Empty Φ n) (h : opFree t = true) :
+    opFree (t.bsubst σ) = true :=
+  opFree_bsubst hσ t h
+
+theorem opFree_upSub' {n m : Nat} {σ : Fin n → LetCase.LocallyNameless.Tm Empty Φ m}
+    (hσ : ∀ i, opFree (σ i) = true) (i : Fin (n + 1)) : opFree (LetCase.LocallyNameless.Tm.upSub σ i) = true :=
+  opFree_upSub hσ i
+
+/-- Specialization by operation-free terms keeps a one-request block one-request. -/
+theorem oneRequestBlock_bsubst' {labels n m : Nat} {σ : Fin n → LetCase.LocallyNameless.Tm Empty Φ m}
+    (hσ : ∀ i, opFree (σ i) = true) (f : Flat Φ labels n) (h : oneRequestBlock f = true) :
+    oneRequestBlock (f.bsubst σ) = true :=
+  oneRequestBlock_bsubst hσ f h
+
+variable {α : Type} [HasTy Φ (Ty α)]
+
+omit [HasTy Φ (Ty α)] in
+/-- A valuation's constructor terms are operation-free. -/
+theorem opFree_valσ {c : Nat} (β : BoundCtx (Ty α) c) (ρ : BoundEnv (CVal α Φ) β) (i : Fin c) :
+    opFree (valσ β ρ i) = true :=
+  opFree_valTm _ _
+
+end Syntax
+
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} [DecidableEq α]
   {blocks blocks' exits c : Nat} {g : FiniteCFG Φ blocks exits c} {g' : FiniteCFG Φ blocks' exits c}
   {β : BoundCtx (Ty α) c} {R : Fin blocks → Ty α} {R' : Fin blocks' → Ty α} {D : Fin exits → Ty α}

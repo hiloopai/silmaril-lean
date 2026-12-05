@@ -2693,6 +2693,41 @@ The continuation cannot jump back to its own label.
 
     Silent or divergent blocks, mixed pure signatures, captures and native RTL
     validity stay outside these theorems.
+
+    Certified graphs extend to read-only captures
+    ([`ocertified_regionValidity_iff_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OpenCert/Thms.lean)).
+    - **Capture-aware inlining.** In an open row certificate (`ORowChain`),
+      segments are typed over the captures and the segment's input.
+      `Flat.inlineC` inlines a tail that reads the captures directly, with the
+      capture substitution weakened under every binder.
+    - **Commutation** (`inlineC_bsubst'`). Specializing inlined code is the
+      closed inlining of the specialized parts. So a specialized certificate
+      certifies the specialized block (`ORowChain.spec_code'`).
+    - **Transport.** Depth, one-request segments and enumeration
+      intermediates carry over, and every block keeps its newest parameter.
+      For a valuation `ρ` of enumeration captures, `OCertGraph.spec` is a
+      closed certified graph with the same `pending`, the same ordered
+      exits, and an operation-free entry.
+    - **Normalization per valuation** (`spec_normalize'`). The substituted
+      compiled graph is natively equivalent to a one-request normal form, by
+      #8095's normalization and #7975's compiler commutation.
+    - **Open converse.** Repaired validity holds iff observations are equal
+      for every total choice and every valuation. Per valuation, #7975's
+      observation bridge feeds #8095's certified converse, and #7965's
+      `regionValidity_of_valuations` concludes.
+
+    *Regression*
+    ([`capG_split_valid'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OpenCert/Example/Thms.lean)):
+    - `capG`'s inlined row has a second segment that reads a capture
+      `b : unit + unit` (as `bv 6` after inlining) and jumps to row `1` or
+      back to row `0`.
+    - At every valuation, its specialized progress step is exactly the
+      specialized hand-split graph.
+    - So `capG` is valid against the split form by derivation alone, and
+      their observations agree under every total choice and valuation.
+
+    Captures are read-only SSA values, not writable RTL registers; silent
+    blocks and mixed signatures stay excluded.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
