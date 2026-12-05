@@ -56,8 +56,8 @@ structure SchemaWire (limits : Limits) (input : KBytes) where
   size : Nat
   fields : List Field
   envelope : readEnvelope limits input 8 = .ok (.metadata size)
-  message : readMessage limits (input.slice 16 size) =
-    .ok ⟨.schema fields, 0⟩
+  message : ∃ message, readMessage limits (input.slice 16 size) = .ok message ∧
+    message.header = .schema fields ∧ message.bodyLength = 0
 
 /-- One indexed record block and its ordered row observation.  The body
 decoding is expressed by `BatchWire`, independently of `decodeBatch`. -/

@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Feather.V2.Defs
+import Silmaril.Formats.Feather.V2.Thms
 public meta import Silmaril.Formats.Arrow.FileReader.Defs
 import Silmaril.Formats.Arrow.MixedFlat.File.Fixture
 meta import Silmaril.Formats.Arrow.MixedFlat.File.Fixture
@@ -44,6 +45,7 @@ private def fixtureObservation : Option (List Field × List (List Row)) := do
 #guard (FileReader.readIndex {} feather).isOk
 #guard fixtureObservation = some (expectedFields, expectedBatches)
 #guard (FileReader.readRows {} (patch feather 448 1 255)).isOk == false
+
 
 /- Referenced footer and record payload corruption are rejected by the framing
    layer before a whole-file witness can be assembled. -/
