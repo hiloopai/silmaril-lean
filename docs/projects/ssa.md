@@ -2612,9 +2612,23 @@ The continuation cannot jump back to its own label.
     the entry reads captured registers. Not covered: non-enumeration
     captures, non-injective capture names, and blocks that read captured
     registers.
- Excluded: captures,
-    multi-request or silent blocks, mixed pure signatures, non-enumeration
-    parameters, RTL equivalence or refinement, and unrestricted CFGs.
+
+    Regression with an observable capture
+    ([`capture_valid`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Capture/Thms.lean)).
+    Two written RTL tables, one and two polling blocks, read a
+    `unit + unit` capture at the entry and exit with it after any terminal
+    reply. They are checked as follows:
+    - elaboration, packet closure and block certificates hold by
+      evaluation;
+    - their actual RTL runs agree at every valuation from matched stores
+      (`capture_choiceObs`), proved without a validity premise;
+    - their compiled regions are therefore valid.
+
+    `capture_varies` shows the observations differ across capture values,
+    so mismatched stores break the equality.
+    Still excluded for named RTL tables: multi-request or silent blocks,
+    mixed pure signatures, non-enumeration parameters, RTL equivalence or
+    refinement, and unrestricted CFGs.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
