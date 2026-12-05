@@ -1,0 +1,53 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+index d8f85e2..709a064 100644
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -2674,4 +2674,48 @@ module GenericModel (M: CatModel) : MemoryModel = struct
+         acc && (List.length rel = 0)) true ubs_unless_empty in
+
++    (* Opt-in, before rendering: the display-filtered but initial-inclusive
++       universe used for positive blocking in this SAT model. *)
++    Stdlib.Option.iter (fun path ->
++      let reject what = failwith ("global execution v1: " ^ what) in
++      let number e =
++        let e = interp e in
++        if Arithmetic.is_int e then Z.to_string (Integer.get_big_int e)
++        else reject "not an integer numeral" in
++      let boolean e = match Boolean.get_bool_value (interp e) with
++        | L_TRUE -> true | L_FALSE -> false | _ -> reject "non-boolean cell" in
++      let json_list f xs = "[" ^ String.concat "," (List.map f xs) ^ "]" in
++      let pair (a,b) = sprintf "[%d,%d]" (aid_of_action a) (aid_of_action b) in
++      let edges r = json_list pair (List.map proj_fst r) in
++      let strict_edges rel = List.filter (fun ((_,a),(_,b)) -> boolean (rel (a,b))) prod in
++      let loaded_int v =
++        if boolean (LoadedInteger.is_specified v) then number (LoadedInteger.get_specified_value v)
++        else if boolean (LoadedInteger.is_unspecified v) then "null"
++        else reject "not a loaded integer constructor" in
++      let payload v =
++        if not (boolean (Loaded.is_loaded_int v)) then reject "not an integer payload";
++        loaded_int (Loaded.get_loaded_int v) in
++      let row kind id tid order loc v ct =
++        (match ct, order with
++         | Ctype.Ctype (_, Ctype.Basic (Integer (Signed Int_))), C_mem_order NA -> ()
++         | _ -> reject (sprintf "unsupported NA signed int projection at action %d: %s" id
++                    (pp_to_string (Pp_core_ctype.pp_ctype ct))));
++        sprintf "{\"address\":%s,\"id\":%d,\"kind\":\"%s\",\"thread\":%d,\"value\":%s}"
++          (number (PointerSort.get_index_from_addr loc)) id kind tid (payload v) in
++      let action (a,_) = match a with
++        | Load (id,tid,o,loc,v,ct) -> row "load-na" id tid o loc v ct
++        | Store (id,tid,o,loc,v,ct) -> row "store-na" id tid o loc v ct
++        | _ -> reject "unsupported action" in
++      if not (Sort.equal (Expr.get_sort ret) LoadedInteger.mk_sort) then reject "return sort";
++      let z = loaded_int ret in
++      if z = "null" then reject "unspecified return";
++      let record = sprintf
++          "{\"actions\":%s,\"asw\":%s,\"co\":%s,\"commit\":\"b3e11ea334e95359907d4abf9194f0e7fedc6c6a\",\"po\":%s,\"raceFree\":%b,\"result\":%s,\"rf\":%s,\"sameLoc\":%s,\"version\":1}\n"
++          (json_list action action_events) (edges (strict_edges fns.asw)) (edges (strict_edges fns.co))
++          (edges (strict_edges fns.po)) race_free z (edges (strict_edges fns.rf))
++          (edges (strict_edges fns.same_loc)) in
++      let ch = open_out_gen [Open_wronly; Open_creat; Open_append; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out ch) (fun () -> output_string ch record)
++    ) (Sys.getenv_opt "SILMARIL_BMC_EXECUTION_V1");
++
+     { z3_asserts = mk_and (List.concat [guard_asserts; rf_asserts; co_asserts])
+     ; ret = ret

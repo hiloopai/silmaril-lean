@@ -33,6 +33,9 @@ public def main : List String → IO Unit
       throw (IO.userError "decoded model did not produce the expected read and generic execution view")
     IO.println s!"sat: revalidated {checked.values.length} declared values and {sample.script.asserts.length} assertions"
     IO.println "read=17 visible RF=[(21,22)]; exact generic view matched"
+    if let .error e := sample.checkUpstream checked.model checked.holds then
+      throw (IO.userError s!"pre-render upstream differential: {e}")
+    IO.println "pre-render upstream graph matched under the checked event/thread renaming"
     unless (Exchange.decode sample.excludesLiteral reply).isNone do
       throw (IO.userError "original SAT reply was accepted after excluding global_read = 17")
     let no ← solve solver root "staged-global-excludes-literal" sample.excludesLiteral false

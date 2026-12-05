@@ -7,6 +7,8 @@ import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1.Defs
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Thms
@@ -305,6 +307,33 @@ private def checkReport (f : StagedFixture) (m : Model) : Bool := Id.run do
       derivedOK && view.ub == [("race", [])] && view.raceFree
   else return false
 
+open Staged.ExecutionV1 in
+private def checkUpstream (f : StagedFixture) (m : Model) (hm : (Staged.script f.q f.cat).Holds m) :
+    Except String Unit := do
+  let raw := include_str "fixtures/global-reader-execution-v1.jsonl"
+  let singleton ← decode raw
+  let branch ← decode (include_str "fixtures/global-reader-branch-execution-v1.jsonl")
+  let names : Renaming := ⟨[(0,20), (1,21), (2,22)], [(0,4)]⟩
+  let graph := fun up names => compareGraph f.q f.cat m hm up names 17
+  graph singleton names
+  graph {singleton with actions := singleton.actions.map fun a => {a with address := a.address + 100}} names
+  let splitAddress := { singleton with actions := singleton.actions.map fun a =>
+    if a.id == 2 then {a with address := a.address + 1} else a }
+  let wrongValue := { singleton with actions := singleton.actions.map fun a =>
+    if a.id == 0 then {a with value := some 17} else a }
+  let mustReject := [({singleton with co := []}, names), ({singleton with rf := [(0,2)]}, names),
+    ({singleton with po := []}, names), ({singleton with sameLoc := []}, names),
+    ({singleton with result := 18}, names), (splitAddress, names), (wrongValue, names),
+    (singleton, {names with events := [(0,20), (1,22), (2,21)]})]
+  unless mustReject.all (fun (up, ids) => (graph up ids).toOption.isNone) do
+    throw "out-of-profile graph or renaming was accepted"
+  let .error "event bijection" := graph branch names
+    | throw "the branch should first differ at the event carrier"
+  unless (decode (raw ++ raw)).toOption.isNone &&
+    (decode (raw.replace "\"version\":1" "\"version\":2")).toOption.isNone &&
+    (decode (raw.replace "\"version\":1" "\"version\":1,\"version\":1")).toOption.isNone do
+    throw "out-of-profile or ambiguous envelope was accepted"
+
 private def stagedRegression : IO Bool := do
   let some f := stagedFixture | return false
   let w : WitnessSmt.Choices (Rows f.g 4) := ⟨fun i => if i == f.read then f.store else i, fun i => i.val⟩
@@ -316,8 +345,11 @@ private def stagedRegression : IO Bool := do
   let cell := CatSmt.Staged.Ordinary.numbered "cat" 0 (0, f.store, f.read)
   let damaged : Model := fun x => if x == cell then .bool (m x != .bool true) else m x
   -- `Script.Holds` actually interprets all assertions, not cached verdicts.
+  if hm : script.Holds m then
+    if let .error e := checkUpstream f m hm then throw (IO.userError e)
+  else return false
   return script.wellFormed && f.cat.trace.checks.length == 5 &&
-    !newDecls.isEmpty && newDecls.all (simpleName ∘ Prod.fst) && decide (script.Holds m) &&
+    !newDecls.isEmpty && newDecls.all (simpleName ∘ Prod.fst) &&
     base.all (fun d => m d.1 == original d.1) &&
     m cell == .bool true && !decide (script.Holds damaged) &&
     f.cat.trace.final.definitions.any (fun t => t.eval script.decls damaged == some (.bool false)) &&
@@ -327,6 +359,7 @@ public structure SolverSample where
   script : Script
   excludesLiteral : Script
   checkReport : Model → Bool
+  checkUpstream : (m : Model) → script.Holds m → Except String Unit
 
 /-- The opt-in solver driver uses the very same checked fixture and report test.
 Its script deliberately does not fix irrelevant choices using the canonical model. -/
@@ -335,7 +368,7 @@ public def solverSample : Option SolverSample := do
   let script := Staged.script f.q f.cat
   let eq := WitnessSmt.bin .eq (.var BodyRead.Smt.readName) (.int 17)
   let deny := Term.app .not (.cons eq .nil)
-  return ⟨script, ⟨script.cmds.dropLast ++ [.assert deny, .checkSat]⟩, checkReport f⟩
+  return ⟨script, ⟨script.cmds.dropLast ++ [.assert deny, .checkSat]⟩, checkReport f, checkUpstream f⟩
 
 #eval do
   unless ← stagedRegression do
