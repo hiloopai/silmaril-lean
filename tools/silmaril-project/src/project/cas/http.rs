@@ -329,15 +329,47 @@ pub fn download_car(endpoint: &str, snapshot: super::schema::Link) -> Result<Arc
     Ok(store)
 }
 
+/// The CID a Hosted CAS ref stores for a BLAKE3 target: the raw (0x55) CIDv1 of the same digest,
+/// whatever codec the target names (`pack-site` prints a site record's DRISL CID, 0x71). The
+/// gateway reports it as `x-cas-release` and serves the release under `/_cas/releases/<it>/`.
+pub fn ref_cid(target: &Cid) -> Result<Blake3> {
+    if !matches!(target.format(), Format::BLAKE3 | Format::DRISL_BLAKE3) {
+        bail!("expected a raw or DRISL BLAKE3 CID");
+    }
+    target
+        .raw_blake3()
+        .ok_or_else(|| miette!("expected a raw or DRISL BLAKE3 CID"))
+}
+
+/// How `publish_site` moves a Hosted CAS ref to the site.
+pub struct RefSwap<'a> {
+    /// The ref's full URL, ending in /refs/<name>
+    pub url: &'a str,
+    /// The expected revision; with neither it nor `cas_current`, the ref is created
+    pub revision: Option<&'a str>,
+    /// Compare-and-swap against the ref's current revision, or create it if absent
+    pub cas_current: bool,
+    /// Read the ref back after the swap (see `verify_ref`)
+    pub verify: bool,
+}
+
+/// Upload the verified closure of the site record `target`, swap the ref to it, and (with
+/// `swap.verify`) read the ref back: it must then name the record's raw BLAKE3 CID, which is
+/// returned. A ref that already names the record is not written again.
 pub fn publish_site(
     source: Arc<dyn Cas>,
     target: Link,
     endpoint: &str,
-    ref_url: &str,
-    revision: Option<&str>,
-    cas_current: bool,
+    swap: RefSwap<'_>,
     concurrency: NonZeroUsize,
-) -> Result<()> {
+) -> Result<Blake3> {
+    let RefSwap {
+        url: ref_url,
+        revision,
+        cas_current,
+        verify,
+    } = swap;
+    let expected = ref_cid(&target.into())?;
     let destination = HttpCas::open(endpoint, true)?;
     let collection = collection_blocks(ref_url)?;
     let blocks = verify::site_closure(source.clone(), target)?;
@@ -389,7 +421,30 @@ pub fn publish_site(
     if !unchanged {
         write_ref(ref_url, target, revision)?;
     }
-    Ok(())
+    if verify {
+        verify_ref(ref_url, expected, !unchanged)?;
+    }
+    Ok(expected)
+}
+
+/// Read the ref back (bypassing HTTP caches) until it names `expected`; a control plane that
+/// answers from a replica may lag the write by a moment. After a write it must be the raw CID that
+/// was written, exactly; a ref this run left unchanged may name the same digest as DRISL.
+fn verify_ref(url: &str, expected: Blake3, written: bool) -> Result<()> {
+    let mut found = None;
+    for delay in [0, 200, 400, 800, 1600] {
+        thread::sleep(Duration::from_millis(delay));
+        let current = read_ref_cid(url, true)?.map(|(cid, _)| cid);
+        let named = current.as_ref().is_some_and(|cid| {
+            cid.raw_blake3() == Some(expected) && (!written || cid.format() == Format::BLAKE3)
+        });
+        if named {
+            return Ok(());
+        }
+        found = current;
+    }
+    let found = found.map_or_else(|| "no CID (404)".to_owned(), |cid| cid.to_string());
+    bail!("the ref {url} names {found} after the swap, not the site's raw BLAKE3 CID {expected}")
 }
 
 fn publish_block(
@@ -422,8 +477,24 @@ pub fn read_ref(url: &str) -> Result<Link> {
 }
 
 fn read_ref_state(url: &str) -> Result<Option<(Blake3, Option<String>)>> {
+    read_ref_cid(url, false)?
+        .map(|(cid, etag)| Ok((ref_cid(&cid)?, etag)))
+        .transpose()
+}
+
+/// The CID a ref names, as written (raw or DRISL BLAKE3), and its ETag; `None` for 404. `fresh`
+/// asks every cache on the way for a current answer.
+fn read_ref_cid(url: &str, fresh: bool) -> Result<Option<(Cid, Option<String>)>> {
     let http = HttpCas::open(url, true)?;
-    let mut response = match retry(|| http.get_request(url.to_owned()).call()) {
+    let request = || {
+        let request = http.get_request(url.to_owned());
+        if fresh {
+            request.header("Cache-Control", "no-cache").call()
+        } else {
+            request.call()
+        }
+    };
+    let mut response = match retry(request) {
         Err(ureq::Error::StatusCode(404)) => return Ok(None),
         result => result.into_diagnostic()?,
     };
@@ -451,9 +522,6 @@ fn read_ref_state(url: &str) -> Result<Option<(Blake3, Option<String>)>> {
     if !matches!(cid.format(), Format::BLAKE3 | Format::DRISL_BLAKE3) {
         bail!("expected raw or DRISL BLAKE3 ref target");
     }
-    let cid = cid
-        .raw_blake3()
-        .ok_or_else(|| miette!("expected BLAKE3 ref target"))?;
     Ok(Some((cid, etag)))
 }
 

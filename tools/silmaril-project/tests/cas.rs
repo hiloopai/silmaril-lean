@@ -748,6 +748,50 @@ fn standalone_site_packs_byte_trees_and_xorb_mounts() {
 }
 
 #[test]
+fn ref_cid_is_the_raw_form_of_a_site_record_cid() {
+    // The conversion workflows used to do in Python: a DRISL BLAKE3 CIDv1 (0x01 0x71 0x1e 0x20
+    // + digest) becomes the raw CIDv1 (0x55) of the same digest, base32 lower-case, no padding.
+    fn by_hand(cid: &str) -> String {
+        let bytes = data_encoding::BASE32_NOPAD
+            .decode(
+                cid.strip_prefix('b')
+                    .unwrap()
+                    .to_ascii_uppercase()
+                    .as_bytes(),
+            )
+            .unwrap();
+        assert_eq!(bytes.len(), 36);
+        assert_eq!(bytes[..4], [1, 0x71, 0x1e, 32]);
+        let raw = [&[1, 0x55][..], &bytes[2..]].concat();
+        format!(
+            "b{}",
+            data_encoding::BASE32_NOPAD
+                .encode(&raw)
+                .to_ascii_lowercase()
+        )
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("site");
+    site_fixture(&dir);
+    let store = format!("dir:{}", temp.path().join("blocks").display());
+    let site = tool(&[
+        "pack-site",
+        "--dir",
+        dir.to_str().unwrap(),
+        "--store",
+        &store,
+    ]);
+    let site = site.trim();
+    let reference = tool(&["ref-cid", site]);
+    assert_eq!(reference.trim(), by_hand(site));
+    assert!(reference.starts_with("bafkr4"), "{reference}");
+    // a raw CID is its own ref form; anything but BLAKE3 is refused
+    assert_eq!(tool(&["ref-cid", reference.trim()]), reference);
+    let sha256 = "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku";
+    cas_reject(&["ref-cid", sha256], "expected a raw or DRISL BLAKE3 CID");
+}
+
+#[test]
 fn publish_site_verifies_namespace_blocks_before_ref_cas() {
     use covalence_lib_cid::{Blake3, Format};
     use covalence_lib_dasl::Value;
@@ -769,6 +813,13 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
         hidden: Option<Blake3>,
         target: Option<Blake3>,
         revision: u64,
+        // The CID text of the last ref write, and whether this publication wrote it.
+        written: Option<String>,
+        wrote: bool,
+        // Fresh reads of the ref (the read-back after a swap), and a ref that keeps naming its
+        // previous target to them.
+        readbacks: usize,
+        stale: Option<String>,
     }
 
     let temp = tempfile::tempdir().unwrap();
@@ -808,10 +859,38 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
             let mut output = Vec::new();
             let mut etag = String::new();
             let status = if route == REF {
-                if method == "GET" {
+                if method == "GET"
+                    && headers
+                        .get("cache-control")
+                        .is_some_and(|v| v == "no-cache")
+                {
+                    // The read-back: what was written in this publication, else the stored form.
+                    remote.readbacks += 1;
+                    let cid = match (&remote.stale, remote.wrote, &remote.written, remote.target) {
+                        (Some(stale), ..) => Some(stale.clone()),
+                        (None, true, Some(written), _) => Some(written.clone()),
+                        (None, _, _, Some(target)) if remote.revision == 1 => {
+                            Some(target.to_string())
+                        }
+                        (None, _, _, Some(target)) => Some(
+                            Link::new(Format::DRISL_BLAKE3, target.digest())
+                                .unwrap()
+                                .to_string(),
+                        ),
+                        _ => None,
+                    };
+                    if let Some(cid) = cid {
+                        etag = format!("ETag: W/\"{}\"\r\n", remote.revision);
+                        output = serde_json::to_vec(&serde_json::json!({"cid": cid})).unwrap();
+                        "200 OK"
+                    } else {
+                        "404 Not Found"
+                    }
+                } else if method == "GET" {
                     remote.verified.clear();
                     remote.checked.clear();
                     remote.uploaded.clear();
+                    remote.wrote = false;
                     if let Some(target) = remote.target {
                         let cid = if remote.revision == 1 {
                             target.to_string()
@@ -843,6 +922,8 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
                     if matches {
                         assert_eq!(remote.checked, remote.verified);
                         assert!(remote.verified.contains(&cid));
+                        remote.written = Some(value["cid"].as_str().unwrap().to_owned());
+                        remote.wrote = true;
                         remote.target = Some(cid);
                         remote.revision += 1;
                         "204 No Content"
@@ -920,6 +1001,12 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
         assert_eq!(remote.revision, 1);
         assert_eq!(remote.blocks, initial_blocks);
         assert_eq!(remote.verified, initial_blocks.keys().copied().collect());
+        // the ref was read back once, and named the record's raw CID as written
+        assert_eq!(remote.readbacks, 1);
+        assert_eq!(
+            remote.written.as_deref(),
+            Some(first.raw_blake3().unwrap().to_string().as_str())
+        );
     }
     tool(&args);
     assert_eq!(remote.lock().unwrap().revision, 1);
@@ -967,6 +1054,48 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
         assert!(remote.uploaded.is_empty());
         assert!(!remote.verified.contains(&first.raw_blake3().unwrap()));
         assert_eq!(remote.verified.len(), initial_blocks.len());
+    }
+
+    // `--no-verify` skips the read-back; a ref that still names the previous site after the swap
+    // (a lagging or rejected write) fails the publication, naming both CIDs.
+    let readbacks = remote.lock().unwrap().readbacks;
+    let first_cid = cid.trim().to_owned();
+    let back = [
+        &["publish-site", first_cid.as_str()][..],
+        &args[2..],
+        &["--no-verify"],
+    ]
+    .concat();
+    tool(&back);
+    {
+        let remote = remote.lock().unwrap();
+        assert_eq!(remote.target, first.raw_blake3());
+        assert_eq!(remote.readbacks, readbacks);
+    }
+    remote.lock().unwrap().stale = Some(first.raw_blake3().unwrap().to_string());
+    let error = format!(
+        "names {} after the swap, not the site's raw BLAKE3 CID {}",
+        first.raw_blake3().unwrap(),
+        second.raw_blake3().unwrap()
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_silmaril-project"))
+        .arg("cas")
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    // the report wraps long lines: compare its words
+    let words = String::from_utf8_lossy(&output.stderr)
+        .split_whitespace()
+        .filter(|word| *word != "│")
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(words.contains(&error), "{words}");
+    {
+        let mut remote = remote.lock().unwrap();
+        assert_eq!(remote.target, second.raw_blake3());
+        assert_eq!(remote.readbacks, readbacks + 5);
+        remote.stale = None;
     }
 
     cas_reject(
@@ -1391,7 +1520,7 @@ fn explorer_round_trip_and_sqlite_identity() {
     fs::write(&sqlite, mismatched).unwrap();
     cas_reject(&args, "differs from projection.sqlite");
 
-    // Model Pages adding tables to the canonical database. Force Xorb at the
+    // Model `make pages` adding tables to the canonical database. Force Xorb at the
     // default threshold and check that only its portable blocks are stored.
     let supplied = temp.path().join("supplied.sqlite");
     fs::copy(&generated, &supplied).unwrap();

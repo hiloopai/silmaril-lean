@@ -74,7 +74,8 @@ pub enum Command {
         #[arg(long)]
         source_cid: Option<Cid>,
     },
-    /// Upload a verified site closure and update a Hosted CAS ref
+    /// Upload a verified site closure, update a Hosted CAS ref, and read the ref back: it must then
+    /// name the site record's raw BLAKE3 CID (stderr reports it; stdout prints the site CID)
     PublishSite {
         /// Site record DRISL CID
         site_cid: Link,
@@ -96,6 +97,15 @@ pub enum Command {
         /// Maximum number of concurrent block workers
         #[arg(long, default_value = "16")]
         concurrency: NonZeroUsize,
+        /// Do not read the ref back after the swap
+        #[arg(long)]
+        no_verify: bool,
+    },
+    /// Print the CID a Hosted CAS ref stores for a site: the raw (0x55) BLAKE3 CIDv1 of the
+    /// record's digest, which the gateway also sends as `x-cas-release`
+    RefCid {
+        /// The site record's CID as `pack-site` prints it (DRISL), or a raw BLAKE3 CID
+        cid: Cid,
     },
     /// Upload a verified closure, then optionally update a Hosted CAS collection ref
     Publish {
@@ -305,18 +315,26 @@ pub fn run(command: Command) -> Result<()> {
             revision,
             cas_current,
             concurrency,
+            no_verify,
         } => {
-            http::publish_site(
+            let reference = http::publish_site(
                 store::open(&spec, true)?,
                 site_cid,
                 &endpoint,
-                &ref_url,
-                revision.as_deref(),
-                cas_current,
+                http::RefSwap {
+                    url: &ref_url,
+                    revision: revision.as_deref(),
+                    cas_current,
+                    verify: !no_verify,
+                },
                 concurrency,
             )?;
+            if !no_verify {
+                eprintln!("verified {ref_url}: {reference}");
+            }
             println!("{site_cid}");
         }
+        Command::RefCid { cid } => println!("{}", http::ref_cid(&cid)?),
         Command::Publish {
             snapshot,
             store: spec,
