@@ -1360,7 +1360,7 @@ The route (`rt0`–`rt17`) is what the finish's dispatch hands over to, and the 
 targetRouteBound SM SL HD LOC SA = 2*HD + 2*LOC + 2*SA + 3*SM + SL + 17
 ruleSliceAccBound SM SL HD N LS SA = ruleSliceBound SM SL HD N LS + (2*SA + 3)
 targetLoopStepBound SM SL HD2 = 4*SM + 2*SL + 2*HD2 + 12      -- one turn's frame work
-targetLoopHaltBound SM SL HD2 = 2*SM + 2*SL + 2*HD2 + 9       -- the count spent
+targetLoopHaltBound SM SL HD2 = 2*SM + 2*SL + 2*HD2 + 10      -- the count spent
 targetLoopBound … NTG = NTG * targetIterBound … + targetLoopHaltBound …
 targetJoinAccBound W SM KQ NB SPT LOC SA = targetJoinBound W SM KQ NB SPT LOC + (2*SA + 3)
 wordPreBound SM SL SP = SP + SM + SL + 4        -- the word spent, up to the dispatch
@@ -1441,38 +1441,22 @@ location off the declared domain leaves the accumulator unchanged where `ruleSet
 
 | run | transitions | result |
 | --- | --- | --- |
-| **two targets**, `⟨1,[0]⟩` then `⟨1,[1]⟩`, from the identity | 11724 | `{inr 0, inr 1}`, `{inr 1}` |
-| the same, with two symbols of the **next rule** below the record | 11724 | the *same* count; the trailer comes back |
-| a **declared target with an empty entry** (`⟨1,[1,1]⟩`) and a second target | 12913 | nothing: annihilated |
-| **zero targets** | 151 | `{∅}` — the identity, which is `Obligation.joinStart` |
+| **two targets**, `⟨1,[0]⟩` then `⟨1,[1]⟩`, from the identity | 11725 | `{inr 0, inr 1}`, `{inr 1}` |
+| the same, with two symbols of the **next rule** below the record | 11725 | the *same* count; the trailer comes back |
+| a **declared target with an empty entry** (`⟨1,[1,1]⟩`) and a second target | 12914 | nothing: annihilated |
+| **zero targets** | 152 | `{∅}` — the identity, which is `Obligation.joinStart` |
 
 Each answer is `Obligation.ruleSets`' own, by `decide`, and the per-target entries are computed
 too: `leadSetsDp … [0] = {{inr 0}, {inr 0, inr 1}, ∅}` and `leadSetsDp … [1] = {{inr 1}}`, so both
 targets of the first run genuinely contribute — the first alone would leave three sets, the second
 alone one. The record comes back with its count exhausted (`encNat 0`) and the trailer untouched.
 
-### What the per-rule producer does not do
-
-1. **Candidate-edge serialization.** The masks are the obligation lists of the edges
-   `⟨inl r.source, r.pop, T⟩`; `satStep_run` already consumes a serialized candidate store. What
-   is missing is the pass that writes those masks out as `encEdge` records, with the decoded
-   tagged targets in canonical order.
-2. **The rule list.** One rule per run; a round is this run per rule of the system, with the
-   candidates accumulated — the same shape as this loop, one level up.
-3. **The round, the capped iteration and the acceptance check**, as before.
-
-None of 1–3 is built, and nothing claims them. No general saturation, no fixed point, no
-reachability and no complexity-class claim.
-
 ### The shortest path on from here — not claimed
 
-1. **Candidate-edge serialization**: the obligation masks one rule's loop leaves, written out as
-   `encEdge` records — the edges `satCandidates` proposes for that rule, which
-   `ruleSets_mem_satCandidates` already names.
-2. **The rule list**: this loop per rule of the system, with the candidates accumulated — the same
-   shape as the target loop, one level up.
-3. **One full round**: those candidates are what the existing union loop consumes
-   (`satStep_run`).
+1. **The rule list**: this run per rule of the system, with the candidate stores concatenated —
+   the same counted-loop shape as the target loop, one level up, over the encoded rule store.
+2. **One full round**: those candidates are what the existing union loop consumes
+   (`satStep_run`), one transfer from where the serializer leaves them.
 4. **Finite capped iteration**: the round count that can change anything is bounded by
    `candidateEdges`' length; what is missing is the stability test — comparing the table's record
    count before and after a round is one pass over separated records — and a bounded repeat driven
@@ -1484,6 +1468,100 @@ reachability and no complexity-class claim.
 None of 1–5 is built, and nothing here claims them. No saturation loop, no fixed point, no
 reachability checker and no complexity-class claim.
 
+
+## Candidate-edge serialization
+
+The loop leaves a rule's obligation sets as **masks**. What a saturation round consumes is a store
+of encoded edge records — `satStep_run`'s candidate list. The serializer writes the one into the
+other, on the same machine and from the same frame: the rule's source and the symbol it pops are
+still in the record, the declaration records are still in the frame, and each mask says which
+declarations its edge's obligation list holds.
+
+| change | where | flag absent | flag present |
+| --- | --- | --- | --- |
+| the loop's halt | `lp4` → new `lhd` reads the head of what follows the record | the count's terminator goes back and the loop halts exactly as before | the masks are written out as candidate records, the mark consumed |
+
+| phase | labels | what it does |
+| --- | --- | --- |
+| setup | `cq0`–`cq7` | the rule's head put back on the frame **and** kept, the frozen table and the records put back, the kept head turned around twice so it reads in order, and the control tag written above it — the prefix every record starts with |
+| mask | `cs0`, `cs1` | the next mask taken off the store and laid out in declaration order |
+| walk | `ce1`, `ce2` | one transition a bit and one a declaration symbol: every record copied back, the selected ones copied out and **counted** — one unit of the target list's count per selected position |
+| record | `ce3`–`ce9` | the prefix (once out, once kept), the count, its terminator, the selected declarations in declaration order, the record separator — then the prefix and the declarations put back |
+| finish | `csf`–`csf3` | the kept prefix dropped and the records laid on the store stack, in the order the masks stood in |
+
+```
+candSetupBound SM SL PF = SM + SL + 3*PF + 5
+candStepBound SM W PF   = 4*SM + 4*W + 2*PF + 11
+candFinishBound PF SC   = PF + SC + 4
+candBound SM SL W PF SC NB = candSetupBound + NB * candStepBound + candFinishBound
+```
+
+### What one record is
+
+```lean
+candRec_syms source pop T :
+  recSyms (encEdge ⟨inl source, pop, T⟩)
+    = candPrefix source pop                       -- the source tagged, the symbol popped
+      ++ (replicate T.length (tok u) ++ tok s     -- the target list's own unary count
+        :: ((T.flatMap encState).map tok ++ [sep]))   -- the targets, then the separator
+```
+
+Nothing is precomputed: the count is taken by **counting the positions the mask selects** as it is
+walked against the declaration records, and those records are the frame's own — the walk copies
+each back as it goes, so the frame is restored exactly and the next mask reads the same
+declarations.
+
+### The exact theorem
+
+```lean
+ruleCandidates_machine states A … (r : Rule Nat Nat) trailer w … :
+  ∃ j w' cands, j ≤ (the loop) + 1 + candBound … ∧
+    RunsTo wProgram j
+      (.lp0, declarations ‖ frozen edges ‖ (encRule r).map tok ‖ cmark ‖ trailer,
+             serialized joinStart on `str`)
+      (halted, edgeStore cands on `str`,
+               declarations ‖ frozen edges ‖ source ‖ pop ‖ count 0 ‖ trailer) ∧
+    (∀ e, e ∈ cands ↔ ∃ T ∈ Obligation.ruleSets states A r,
+            e = ⟨inl r.source, r.pop, T⟩) ∧
+    cands.length ≤ 2 ^ states.length ∧
+    (∀ e ∈ cands, e.source = inl r.source ∧ e.letter = r.pop
+      ∧ ∃ T, e.targets = Saturation.canon states T)
+
+candEdges_satCandidates … :
+  e ∈ cands ↔ e ∈ Saturation.satCandidates states ⟨[r]⟩ A
+```
+
+So the records really are the rule's slice of the round's candidates — against
+`Saturation.satCandidates` itself, not the DP form, for the system whose only rule is this one.
+The targets are canonical because the masks are (`maskOf_maskFor`), which is what the
+duplicate-free declaration list buys; the cap is the fold's own.
+
+### Computed — the records, from the rules
+
+| run | transitions | records |
+| --- | --- | --- |
+| **two targets** (two masks) | **11883** | `⟨inl 1, 0, {inr 0, inr 1}⟩`, `⟨inl 1, 0, {inr 1}⟩` |
+| the same with the **next rule's bytes** below the mark | 11883 | the *same* count; the trailer comes back |
+| **zero targets** — the **empty obligation set** | 224 | one record, `⟨inl 1, 0, ∅⟩`, with a zero target count |
+| an **annihilated** fold (a declared target with an empty entry) | 12930 | **no** records: the store is empty |
+| **mixed tags at index 1** (`inl 1` and `inr 1` both selected) | 7095 | `⟨inl 1, 0, {inl 1, inr 1}⟩` — the tags kept apart by `encState` |
+
+The first and the last are checked **both ways** against `Saturation.satCandidates` of the
+one-rule system. The original enumeration repeats one of the two-target edges, which is why
+membership — not list equality — is what the theorem states.
+
+### What the candidate serializer does not do
+
+1. **The rule list.** A round is this run per rule of the system, with the candidate stores
+   concatenated — the same counted-loop shape as the target loop, one level up, over the encoded
+   rule store.
+2. **The round.** Those candidates are what `satStep_run`'s union loop consumes: it wants them on
+   the candidate stack with the table on the store stack, which is one transfer from where this
+   run leaves them.
+3. **Finite capped iteration and the acceptance check**, as before.
+
+None of 1–3 is built, and nothing claims them. No round, no fixed point, no reachability and no
+complexity-class claim.
 
 ## What a general round still needs
 
@@ -1560,7 +1638,11 @@ step once per unit of a rule record's own target count, carrying the accumulator
 iterations on the store stack and halting on the spent count without reading a target, so **one
 whole rule is one `RunsTo`** from its canonical `encRule` record to canonical obligation masks
 denoting `Obligation.ruleSets` — the per-rule fold `satCandidates` draws its obligation sets
-from — member for member,
+from — member for member, and a **candidate serializer** that writes those masks out as canonical
+`encEdge` records, one a mask: the source tagged as a control state, the symbol popped, the target
+list's own count taken by counting the positions the mask selects, and the selected declarations
+in declaration order — so one rule's run ends with the round's own candidate store, proved against
+`Saturation.satCandidates` itself,
 explicit polynomial-in-storage transition bounds, and simulation
 theorems against the saturation set
 model, the obligation DP's own layer entry, and the charged cost model.
@@ -1575,11 +1657,11 @@ model, the obligation DP's own layer entry, and the charged cost model.
    (serialized, denoting `Obligation.baseTable`), and the word is framed last letter first: the
    pass that turns a canonically encoded word around on the frame is named, not built. The
    several-target recursion is now the **machine's own loop**, over the record's unary target
-   count. The base layer, the **canonical word's preparation**, the **rule slice**, one target's
-   gather and join from a carried accumulator, and the **whole per-rule fold** are machine-built;
-   what remains at the boundary is **candidate-edge serialization**, the rule list, and then the
-   round, the capped iteration and the acceptance check (the shortest path is spelled out
-   above).
+   count, and its masks are **serialized as the round's candidate edge records**. The base layer,
+   the **canonical word's preparation**, the **rule slice**, one target's gather and join from a
+   carried accumulator, the **whole per-rule fold** and the **candidate records** are
+   machine-built; what remains at the boundary is the **rule list**, and then the round, the
+   capped iteration and the acceptance check (the shortest path is spelled out above).
 2. **No saturation loop, no fixed point, no reachability checker.** One round, not
    `saturateFix`, and nothing here decides acceptance.
    [`Checker.valid_reach_iff`](pds-encoded-checker.md) is the semantic bridge this is all aimed

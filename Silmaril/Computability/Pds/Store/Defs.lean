@@ -117,12 +117,16 @@ inductive WSym where
   and the loop takes over — the spent suffix table dropped, the count read, the next target run —
   instead of halting. -/
   | omark
+  /-- **The candidate serializer's mark**: the target loop's halt reads it at the head of what
+  follows the rule record and writes the fold's masks out as encoded candidate edges, instead of
+  halting. -/
+  | cmark
   deriving DecidableEq, Repr
 
 instance : Fintype WSym where
   elems := {.sep, .ssep, .esep, .kmark, .qmark, .dmark, .bmark, .gmark, .tmark, .smark,
-    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .tok .u, .tok .s, .tok .l,
-    .tok .r}
+    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .cmark, .tok .u, .tok .s,
+    .tok .l, .tok .r}
   complete := by
     intro x
     cases x with
@@ -143,6 +147,7 @@ instance : Fintype WSym where
     | rmark => simp
     | amark => simp
     | omark => simp
+    | cmark => simp
     | tok t => cases t <;> simp
 
 instance : Inhabited WSym := ⟨.sep⟩
@@ -828,6 +833,57 @@ inductive WLbl where
   | n11c
   /-- **The route's last push**: the spent table's own end mark, so the loop can drop it. -/
   | rt17
+  /-- **The loop's halt, dispatched**: the head of what follows the record read — absent, the loop
+  halts exactly as before; present, the fold's masks are written out as candidate edges. -/
+  | lhd
+  /-- **The serializer's setup**, from the dig the loop's halt left: the rule's head put back on
+  the frame **and** kept, -/
+  | cq0
+  /-- the table's mark, -/
+  | cq1
+  /-- the frozen table, -/
+  | cq2
+  /-- the records' mark, -/
+  | cq3
+  /-- the declaration records, -/
+  | cq4
+  /-- then the kept head turned around, -/
+  | cq5
+  /-- and again, so it reads in order, -/
+  | cq6
+  /-- with the control tag above it: the record prefix is complete. -/
+  | cq7
+  /-- **One candidate record**: the next mask taken off the store, -/
+  | cs0
+  /-- its bits laid out in declaration order, -/
+  | cs1
+  /-- then, bit by bit: another declaration to weigh, or the mask spent, -/
+  | ce1
+  /-- that declaration's record copied back, and out when its bit is set — one unit of the target
+  count per selected position, -/
+  | ce2
+  /-- then the record written: its prefix, -/
+  | ce3
+  /-- the target count, -/
+  | ce4
+  /-- its terminator, -/
+  | ce5
+  /-- the selected declarations turned around, -/
+  | ce6
+  /-- and written in declaration order, -/
+  | ce6b
+  /-- the record's own separator, -/
+  | ce7
+  /-- the prefix kept for the next record, -/
+  | ce8
+  /-- and the declarations put back. -/
+  | ce9
+  /-- **The masks are spent**: the kept prefix dropped, -/
+  | csf
+  /-- the candidate records laid on the store stack, -/
+  | csf2
+  /-- and the machine halts. -/
+  | csf3
   deriving DecidableEq, Repr
 
 set_option maxRecDepth 8000 in
@@ -852,7 +908,9 @@ instance : Fintype WLbl where
     .rt0, .rt1, .rt2, .rt3, .rt4, .rt5, .rt6, .rt7, .rt8, .rt9, .rt10, .rt11, .rt12, .rt13,
     .rt14, .rt15, .rt16, .rt17, .ac0, .ac1, .ac2, .ac3, .ac4, .lpz, .lpz2, .lp0, .lp1, .lp2,
     .lp3, .lp4, .lp5, .lp6, .lp7, .lp8, .lp9, .lp10, .lp11, .lp12, .lp13, .lh0, .lh1, .lh2,
-    .lh3, .lh4, .lh5, .n11a, .n11b, .n11c}
+    .lh3, .lh4, .lh5, .n11a, .n11b, .n11c, .lhd, .cq0, .cq1, .cq2, .cq3, .cq4, .cq5, .cq6,
+    .cq7, .cs0, .cs1, .ce1, .ce2, .ce3, .ce4, .ce5, .ce6, .ce6b, .ce7, .ce8, .ce9, .csf,
+    .csf2, .csf3}
   complete := by intro x; cases x <;> decide
 
 instance : Inhabited WLbl := ⟨.cmp⟩
@@ -1665,8 +1723,18 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
         (TM2.Stmt.goto fun _ => .lh0)
         (TM2.Stmt.branch (fun w => w.sym == some (.tok .u))
           (TM2.Stmt.goto fun _ => .lp5)
-          (TM2.Stmt.push .cand (fun w => w.sym.getD (.tok .s))
-            (TM2.Stmt.goto fun _ => .lh0))))
+          (TM2.Stmt.goto fun _ => .lhd)))
+  -- **The loop's halt, dispatched.** The spent count is off and what follows the record is looked
+  -- at: no mark and the count's terminator goes back and the loop halts exactly as before; the
+  -- serializer's mark and the fold's masks are written out as encoded candidate edges, the mark
+  -- itself consumed.
+  | .lhd => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.branch (fun w => w.sym == some .cmark)
+        (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .cq0))
+        (TM2.Stmt.branch (fun w => w.sym.isNone)
+          (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .lh0))
+          (TM2.Stmt.push .cand (fun w => w.sym.getD .ssep)
+            (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .lh0)))))
   | .lp5 => xfer .kbk .cand .lp5 .lp6 (fun w => { w with sym := none })
   | .lp6 => TM2.Stmt.push .cand (fun _ => .esep) (TM2.Stmt.goto fun _ => .lp7)
   | .lp7 => xfer .obk .cand .lp7 .lp8 (fun w => { w with sym := none })
@@ -1682,6 +1750,49 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
   | .lh3 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .lh4)
   | .lh4 => xfer .sbk .cand .lh4 .lh5 (fun w => { w with sym := none })
   | .lh5 => TM2.Stmt.halt
+  -- **The candidate serializer.** One canonical `encEdge` record per mask of the fold's output:
+  -- the rule's source tagged as a control state and its popped symbol make a prefix kept for
+  -- every record, and then each mask is walked against the declaration records — the selected
+  -- ones counted for the target list's own count prefix and written in declaration order. The
+  -- declaration records, the frozen table, the rule's head and the trailer are all put back.
+  | .cq0 => xfer2 .kbk .cand .cbk .cq0 .cq1 (fun w => { w with sym := none })
+  | .cq1 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .cq2)
+  | .cq2 => xfer .obk .cand .cq2 .cq3 (fun w => { w with sym := none })
+  | .cq3 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .cq4)
+  | .cq4 => xfer .sbk .cand .cq4 .cq5 (fun w => { w with sym := none })
+  | .cq5 => xfer .cbk .sbk .cq5 .cq6 (fun w => { w with sym := none })
+  | .cq6 => xfer .sbk .kbk .cq6 .cq7 (fun w => { w with sym := none })
+  | .cq7 => TM2.Stmt.push .kbk (fun _ => .tok .l) (TM2.Stmt.goto fun _ => .cs0)
+  | .cs0 => scanRec .str .sbk .cs0 .cs1 .csf
+  | .cs1 => xfer .sbk .key .cs1 .ce1 (fun w => { w with sym := none })
+  | .ce1 => TM2.Stmt.pop .key (fun w v => { sym := v, eq := w.eq, hit := v == some (.tok .s) })
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.goto fun _ => .ce3)
+        (TM2.Stmt.goto fun _ => .ce2))
+  | .ce2 => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.goto fun _ => .ce3)
+        (TM2.Stmt.branch (fun w => w.sym == some .sep)
+          (TM2.Stmt.push .cbk (fun _ => .sep)
+            (TM2.Stmt.branch (fun w => w.hit)
+              (TM2.Stmt.push .npre (fun _ => .tok .u) (TM2.Stmt.goto fun _ => .ce1))
+              (TM2.Stmt.goto fun _ => .ce1)))
+          (TM2.Stmt.branch (fun w => w.hit)
+            (TM2.Stmt.push .cbk (fun w => w.sym.getD .sep)
+              (TM2.Stmt.push .obk (fun w => w.sym.getD .sep) (TM2.Stmt.goto fun _ => .ce2)))
+            (TM2.Stmt.push .cbk (fun w => w.sym.getD .sep)
+              (TM2.Stmt.goto fun _ => .ce2)))))
+  | .ce3 => xfer2 .kbk .out .pbk .ce3 .ce4 (fun w => { w with sym := none })
+  | .ce4 => xfer .npre .out .ce4 .ce5 (fun w => { w with sym := none })
+  | .ce5 => TM2.Stmt.push .out (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .ce6)
+  | .ce6 => xfer .obk .npre .ce6 .ce6b (fun w => { w with sym := none })
+  | .ce6b => xfer .npre .out .ce6b .ce7 (fun w => { w with sym := none })
+  | .ce7 => TM2.Stmt.push .out (fun _ => .sep) (TM2.Stmt.goto fun _ => .ce8)
+  | .ce8 => xfer .pbk .kbk .ce8 .ce9 (fun w => { w with sym := none })
+  | .ce9 => xfer .cbk .cand .ce9 .cs0 (fun w => { w with sym := none })
+  | .csf => drain .kbk .csf .csf2
+  | .csf2 => xfer .out .str .csf2 .csf3 (fun w => { w with sym := none })
+  | .csf3 => TM2.Stmt.halt
 
 /-- **The store machine, bundled.** The key stack is the input and the store is the output:
 the operations are run from an explicit configuration, and what they leave on `str` is the
@@ -2284,7 +2395,11 @@ def targetLoopStepBound (SM SL HD2 : Nat) : Nat := 4 * SM + 2 * SL + 2 * HD2 + 1
 
 /-- **The count spent**: the same dig, then the rule's head, the frozen table and the records
 handed back, and the halt. -/
-def targetLoopHaltBound (SM SL HD2 : Nat) : Nat := 2 * SM + 2 * SL + 2 * HD2 + 9
+def targetLoopHaltBound (SM SL HD2 : Nat) : Nat := 2 * SM + 2 * SL + 2 * HD2 + 10
+
+/-- **The count found spent**: the declaration records and the frozen table parked and the rule's
+source and popped symbol moved aside — the dig the halt and the serializer share. -/
+def targetLoopDigBound (SM SL HD2 : Nat) : Nat := SM + SL + HD2 + 3
 
 /-- **One whole iteration of the target loop**: the loop's frame work, the slice with the
 accumulator written into the frame, the word turned around, the base layer, the dynamic program up
@@ -2309,5 +2424,38 @@ def targetLoopBound (W NT ST SM SS KQ WG N SL STL M LT SLM SQ SP NB K SW LEN HD 
     NTG : Nat) : Nat :=
   NTG * targetIterBound W NT ST SM SS KQ WG N SL STL M LT SLM SQ SP NB K SW LEN HD HD2 LOC LS SA
     + targetLoopHaltBound SM SL HD2
+
+/-- **The candidate serializer's setup**, from the dig the loop's halt leaves: the rule's head put
+back on the frame and kept, the frozen table and the declaration records put back, and the kept
+head turned around twice so it reads in order — with the control tag above it, which is the prefix
+every candidate record starts with. `PF` is that prefix. -/
+def candSetupBound (SM SL PF : Nat) : Nat := SM + SL + 3 * PF + 5
+
+/-- **One candidate record**: the mask taken off the store and laid out in declaration order, the
+declarations walked against it — one transition a bit and one a declaration symbol, the selected
+ones copied out and counted — and the record written: the prefix (once out, once kept), the target
+count, the selected declarations and the separators. The selected declarations' tokens are charged at the whole declaration store, which bounds them. -/
+def candStepBound (SM W PF : Nat) : Nat := 4 * SM + 4 * W + 2 * PF + 11
+
+/-- **The masks spent**: the kept prefix dropped and the candidate records laid on the store
+stack. `SC` is the candidate store's symbols. -/
+def candFinishBound (PF SC : Nat) : Nat := PF + SC + 4
+
+/-- **The whole serialization**: the setup, one record a mask, and the finish. `NB` bounds the
+masks — the canonical cap does, at `2 ^ W`. -/
+def candBound (SM SL W PF SC NB : Nat) : Nat :=
+  candSetupBound SM SL PF + NB * candStepBound SM W PF + candFinishBound PF SC
+
+/-- **The prefix every candidate record of one rule starts with**: the rule's source, tagged as a
+control state, and the symbol it pops. The serializer keeps it and writes it once a mask. -/
+def candPrefix (source pop : Nat) : List WSym :=
+  (encState (Sum.inl source) ++ encNat pop).map WSym.tok
+
+/-- **The candidate edges one rule's fold proposes**: one edge per mask of the fold's output, with
+the rule's source tagged as a control state, the symbol it pops, and the declarations the mask
+selects — in declaration order. -/
+def candEdges (states : List (Nat ⊕ Nat)) (source pop : Nat) (ms : List (List Bool)) :
+    List (Edge (Nat ⊕ Nat) Nat) :=
+  ms.map fun m => ⟨Sum.inl source, pop, maskOf states m⟩
 
 end Silmaril.Computability.Pds.Store

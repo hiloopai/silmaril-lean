@@ -6,6 +6,7 @@ import Silmaril.Proofs.Computability.Pds.Store.Mask
 import Silmaril.Proofs.Computability.Pds.Store.Slot
 import Silmaril.Proofs.Computability.Pds.Store.Seq
 import Silmaril.Proofs.Computability.Pds.Store.Base
+import Silmaril.Proofs.Computability.Pds.Store.Cands
 
 public section
 
@@ -2555,11 +2556,13 @@ theorem targetIter_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat
           [] [] [] [] [WSym.rmark])) :=
   Proofs.Computability.Pds.Store.targetIter_run states A source pop n loc push rest st w
 
-/-- **The count spent**: the loop reads the counter's terminator, puts it back, hands the rule's
-head, the frozen table and the declaration records back, and halts — with the accumulator it
-carried still on the store stack and **no target read**. -/
+/-- **The count spent, end to end**: the dig and the halt — the record back exactly as it went
+in, its count exhausted, and the accumulator still on the store stack. The halt is dispatched on
+the head of what follows the record, so a caller that asks for candidate records gets them
+instead; with no mark the run is the one that was there before. -/
 theorem targetHalt_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
-    (source pop : Nat) (trailer st : List WSym) (w : WSt) :
+    (source pop : Nat) (trailer st : List WSym) (w : WSt)
+    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
             ((encNat source ++ encNat pop).map WSym.tok).length ∧
@@ -2572,13 +2575,13 @@ theorem targetHalt_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
             :: ((encNat source ++ encNat pop).map WSym.tok
               ++ ((encNat 0).map WSym.tok ++ trailer)))) [] [] [] [] [])) :=
-  Proofs.Computability.Pds.Store.targetHalt_run states A source pop trailer st w
+  Proofs.Computability.Pds.Store.targetHalt_run states A source pop trailer st w htr
 
 /-- **The counted target loop.** One iteration per unit of the record's own target count, with
-the accumulator carried from one target to the next on the store stack; the count spent returns
-that accumulator. The invariant is stated for an **arbitrary** carried accumulator and an
-arbitrary suffix of the target list, which is what makes it an induction — and what the semantics
-below is an instance of. -/
+the accumulator carried from one target to the next on the store stack; the count spent ends the
+loop at the dispatch its halt reads. The invariant is stated for an **arbitrary** carried
+accumulator and an arbitrary suffix of the target list, which is what makes it an induction — and
+what the semantics below is an instance of. -/
 theorem targets_loop (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (NT ST SS KQ WG STL ME SLM SQ K LT SP SW LEN LOC LS NTG : Nat) (source pop : Nat)
     (trailer : List WSym)
@@ -2615,7 +2618,11 @@ theorem targets_loop (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) 
               (2 ^ states.length) K SW LEN
               (((encNat source ++ encNat pop).map WSym.tok).length + (NTG + 1) + LOC)
               (((encNat source ++ encNat pop).map WSym.tok).length + (NTG + 1))
-              LOC LS (2 ^ states.length * (states.length + 1)) ts.length ∧
+              LOC LS (2 ^ states.length * (states.length + 1)) ts.length
+            - targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
+                (((encNat source ++ encNat pop).map WSym.tok).length + (NTG + 1))
+            + targetLoopDigBound (stateStore states).length (edgeStore A.edges).length
+                (((encNat source ++ encNat pop).map WSym.tok).length + (NTG + 1)) ∧
         RunsTo wProgram j
           (wcfg .lp0 w (wska [] [] (storeSyms (accM.map maskToks)) []
             (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
@@ -2623,10 +2630,9 @@ theorem targets_loop (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) 
                 ++ ((encNat ts.length).map WSym.tok
                   ++ ((ts.flatMap encTarget).map WSym.tok ++ trailer)))))
             [] [] [] [] []))
-          (whlt w' (wska [] [] (storeSyms (res.map maskToks)) []
-            (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
-              :: ((encNat source ++ encNat pop).map WSym.tok
-                ++ ((encNat 0).map WSym.tok ++ trailer)))) [] [] [] [] [])) ∧
+          (wcfg .lhd w' (wska [] ((encNat source ++ encNat pop).map WSym.tok).reverse
+            (storeSyms (res.map maskToks)) (stateStore states).reverse trailer [] []
+            (edgeStore A.edges).reverse [] [])) ∧
         (∀ T, T ∈ Obligation.joinAll states
             (fun tg => Obligation.leadSetsDp states A (Sum.inl tg.location) tg.push) ts D
           ↔ ∃ m ∈ res, T = maskOf states m) ∧
@@ -2653,6 +2659,7 @@ theorem ruleSets_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ N
     (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
     (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
     (hnd : states.Nodup) (hLOCKQ : LOC ≤ KQ)
+    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark)
     (hts : ∀ tg ∈ r.targets, (Sum.inl tg.location : Nat ⊕ Nat) ∈ states
       ∧ (encNat tg.location).length ≤ LOC
       ∧ tg.push.length ≤ LEN
@@ -2690,7 +2697,7 @@ theorem ruleSets_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ N
       res.Nodup ∧ (∀ m ∈ res, ∃ T, m = maskFor states T) ∧
       res.length ≤ 2 ^ states.length :=
   Proofs.Computability.Pds.Store.ruleSets_machine states A NT ST SS KQ WG STL ME SLM SQ K LT SP
-    SW LEN LOC LS r trailer w hW hKQ hSPcap hnd hLOCKQ hts
+    SW LEN LOC LS r trailer w hW hKQ hSPcap hnd hLOCKQ htr hts
 
 /-- **And those are the rule's slice of the round's candidates.** Each obligation set the
 machine's masks denote gives the edge `⟨inl r.source, r.pop, T⟩` that `Saturation.satCandidates`
@@ -2802,7 +2809,10 @@ theorem targetLoopStepBound_def (SM SL HD2 : Nat) :
     targetLoopStepBound SM SL HD2 = 4 * SM + 2 * SL + 2 * HD2 + 12 := rfl
 
 theorem targetLoopHaltBound_def (SM SL HD2 : Nat) :
-    targetLoopHaltBound SM SL HD2 = 2 * SM + 2 * SL + 2 * HD2 + 9 := rfl
+    targetLoopHaltBound SM SL HD2 = 2 * SM + 2 * SL + 2 * HD2 + 10 := rfl
+
+theorem targetLoopDigBound_def (SM SL HD2 : Nat) :
+    targetLoopDigBound SM SL HD2 = SM + SL + HD2 + 3 := rfl
 
 theorem targetLoopBound_def (W NT ST SM SS KQ WG N SL STL M LT SLM SQ SP NB K SW LEN HD HD2
     LOC LS SA NTG : Nat) :
@@ -2858,6 +2868,206 @@ that seems shortest:
 
 None of 1–5 is claimed here: this file stops at one letter-by-letter dynamic program per word. No
 saturation loop, no fixed point, no reachability checker and no complexity-class claim. -/
+
+/-! ## Candidate-edge serialization
+
+The target loop leaves a rule's obligation sets as **masks**. What a round consumes is a store of
+encoded edge records — `satStep_run`'s candidate list. The serializer writes the one into the
+other, on the same machine and from the same frame: the rule's source and the symbol it pops are
+still in the record, the declaration records are still in the frame, and each mask says which
+declarations its edge's obligation list holds.
+
+The loop's halt is dispatched on a mark at the head of what follows the record: absent, the loop
+halts exactly as before; present, the masks are written out. One record a mask — the source tagged
+as a control state, the popped symbol, the target list's own unary count, and the selected
+declarations in declaration order, which is `Encode.encEdge` of the edge the round proposes.
+
+```
+candSetupBound SM SL PF = SM + SL + 3*PF + 5
+candStepBound SM W PF   = 4*SM + 4*W + 2*PF + 11
+candFinishBound PF SC   = PF + SC + 4
+candBound SM SL W PF SC NB = candSetupBound + NB * candStepBound + candFinishBound
+```
+-/
+
+/-- **One mask, walked against the declaration records.** One transition a bit and one a
+declaration symbol: the records come back on the copy exactly as they were, the selected ones go
+out in declaration order, and the count holds one unit per selected position — which is
+`maskOf states bits`, the declarations the mask denotes. Nothing is precomputed. -/
+theorem csWalk_run :
+    ∀ (states : List (Nat ⊕ Nat)) (bits : List Bool)
+      (kb st sb cb ou ob np pb rest : List WSym) (w : WSt),
+      bits.length = states.length →
+      ∃ (w' : WSt), RunsTo wProgram ((stateStore states).length + bits.length + 1)
+        (wcfg .ce1 w (wska (maskSyms bits) kb st sb (stateStore states ++ rest) cb ou ob np pb))
+        (wcfg .ce3 w' (wska [] kb st sb rest ((stateStore states).reverse ++ cb) ou
+          ((((maskOf states bits).flatMap encState).map WSym.tok).reverse ++ ob)
+          (List.replicate (maskOf states bits).length (WSym.tok Tok.u) ++ np) pb)) :=
+  Proofs.Computability.Pds.Store.csWalk_run
+
+/-- **What one record is**: the prefix — the source tagged as a control state and the symbol the
+rule pops — the target list's own unary count, the selected declarations' encodings, and the
+record separator. Which is `Encode.encEdge` of the edge the round proposes, serialized as the
+candidate store's records are. -/
+theorem candRec_syms (source pop : Nat) (T : List (Nat ⊕ Nat)) :
+    recSyms (encEdge ⟨Sum.inl source, pop, T⟩)
+      = candPrefix source pop ++ (List.replicate T.length (WSym.tok Tok.u)
+          ++ WSym.tok Tok.s :: ((T.flatMap encState).map WSym.tok ++ [WSym.sep])) :=
+  Proofs.Computability.Pds.Store.candRec_syms source pop T
+
+/-- **One mask, one record**: the mask taken off the store and laid out in declaration order,
+walked against the declaration records — which come back exactly as they were — and the record
+written to the output. The prefix is kept for the next mask. -/
+theorem candRec_run (states : List (Nat ⊕ Nat)) (source pop : Nat) (m : List Bool)
+    (strRest ou rest : List WSym) (w : WSt) (hlen : m.length = states.length) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ candStepBound (stateStore states).length states.length
+            (candPrefix source pop).length ∧
+      RunsTo wProgram j
+        (wcfg .cs0 w (wska [] (candPrefix source pop) (maskSyms m ++ WSym.sep :: strRest) []
+          (stateStore states ++ WSym.ssep :: rest) [] ou [] [] []))
+        (wcfg .cs0 w' (wska [] (candPrefix source pop) strRest []
+          (stateStore states ++ WSym.ssep :: rest) []
+          ((recSyms (encEdge ⟨Sum.inl source, pop, maskOf states m⟩)).reverse ++ ou)
+          [] [] [])) :=
+  Proofs.Computability.Pds.Store.candRec_run states source pop m strRest ou rest w hlen
+
+/-- **From the fold's masks to the candidate store.** No target list and no record is supplied:
+the count is taken by counting the positions a mask selects as it is walked against the
+declaration records, and those records are the frame's own. The declaration records, the frozen
+table, the rule's head and what follows it all come back. -/
+theorem candSyms_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (source pop : Nat) (ms : List (List Bool)) (trailer : List WSym) (w : WSt)
+    (hms : ∀ m ∈ ms, m.length = states.length) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ candBound (stateStore states).length (edgeStore A.edges).length states.length
+            (candPrefix source pop).length
+            (edgeStore (candEdges states source pop ms)).length ms.length ∧
+      RunsTo wProgram j
+        (wcfg .cq0 w (wska [] ((encNat source ++ encNat pop).map WSym.tok).reverse
+          (storeSyms (ms.map maskToks)) (stateStore states).reverse
+          (WSym.tok Tok.s :: trailer) [] [] (edgeStore A.edges).reverse [] []))
+        (whlt w' (wska [] [] (edgeStore (candEdges states source pop ms)) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encNat source ++ encNat pop).map WSym.tok
+              ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) :=
+  Proofs.Computability.Pds.Store.candSyms_run states A source pop ms trailer w hms
+
+/-- The records' edges, by membership. -/
+theorem mem_candEdges (states : List (Nat ⊕ Nat)) (source pop : Nat) (ms : List (List Bool))
+    (e : Edge (Nat ⊕ Nat) Nat) :
+    e ∈ candEdges states source pop ms
+      ↔ ∃ m ∈ ms, e = ⟨Sum.inl source, pop, maskOf states m⟩ :=
+  Proofs.Computability.Pds.Store.mem_candEdges states source pop ms e
+
+/-- **One rule, from its canonical record to its candidate edge records.** The input is the
+record, the declaration records, the frozen encoded edge store, the serialized identity
+accumulator, and the serializer's mark at the head of what follows the record. The machine runs
+the target loop — one iteration per unit of the record's **own** count — and then writes one
+`Encode.encEdge` record per mask of the fold's output: the source tagged as a control state, the
+symbol it pops, the target list's own count, and the declarations the mask selects, in declaration
+order.
+
+What it halts with is exactly the rule's slice of the round's candidates — the edges whose
+obligation lists are `Obligation.ruleSets states A r` — serialized as a candidate store on the
+store stack, with the record, the declaration records and the frozen table still framed. -/
+theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (NT ST SS KQ WG STL ME SLM SQ K LT SP SW LEN LOC LS : Nat) (r : Rule Nat Nat)
+    (trailer : List WSym) (w : WSt)
+    (hW : ∀ rec ∈ A.edges.map encEdge, rec.length ≤ WG)
+    (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
+    (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
+    (hnd : states.Nodup) (hLOCKQ : LOC ≤ KQ)
+    (hts : ∀ tg ∈ r.targets, (Sum.inl tg.location : Nat ⊕ Nat) ∈ states
+      ∧ (encNat tg.location).length ≤ LOC
+      ∧ tg.push.length ≤ LEN
+      ∧ ((tg.push.flatMap encNat).map WSym.tok).length ≤ LS
+      ∧ (letterStore tg.push.reverse).length ≤ SW
+      ∧ (∀ γ ∈ tg.push, (encNat γ).length ≤ LT
+        ∧ (∀ q ∈ states, (edgeHead q γ).length ≤ WG ∧ (encState q).length ≤ KQ
+            ∧ (storeSyms (genRecs (edgeHead q γ) [] (A.edges.map encEdge)).reverse).length ≤ STL
+            ∧ (Obligation.edgesFrom A q γ).length ≤ ME
+            ∧ (storeSyms ((edgeMasks states A q γ).map maskToks)).length ≤ SLM
+            ∧ (∀ e ∈ Obligation.edgesFrom A q γ, e.targets.length ≤ NT
+                ∧ (encListWith encState e.targets).length ≤ ST
+                ∧ (stateStore e.targets).length ≤ SS))
+        ∧ (maskSeqSyms (states.map fun q => edgeMasks states A q γ)).length ≤ SQ
+        ∧ (∀ q ∈ states, ∀ e ∈ Obligation.edgesFrom A q γ,
+            e.targets = Saturation.canon states e.targets)
+        ∧ (∀ q ∈ states, (Obligation.edgesFrom A q γ).length ≤ K))) :
+    ∃ (j : Nat) (w' : WSt) (cands : List (Edge (Nat ⊕ Nat) Nat)),
+      j ≤ (targetLoopBound states.length NT ST (stateStore states).length SS KQ WG
+              (A.edges.map encEdge).length (edgeStore A.edges).length STL ME LT SLM SQ SP
+              (2 ^ states.length) K SW LEN
+              (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                + (r.targets.length + 1) + LOC)
+              (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                + (r.targets.length + 1))
+              LOC LS (2 ^ states.length * (states.length + 1)) r.targets.length
+            - targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
+                (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                  + (r.targets.length + 1))
+            + targetLoopDigBound (stateStore states).length (edgeStore A.edges).length
+                (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                  + (r.targets.length + 1)))
+          + (1 + candBound (stateStore states).length (edgeStore A.edges).length states.length
+              (candPrefix r.source r.pop).length (edgeStore cands).length
+              (2 ^ states.length)) ∧
+      RunsTo wProgram j
+        (wcfg .lp0 w (wska [] [] (storeSyms [maskToks (maskFor states [])]) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encRule r).map WSym.tok ++ WSym.cmark :: trailer))) [] [] [] [] []))
+        (whlt w' (wska [] [] (edgeStore cands) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encNat r.source ++ encNat r.pop).map WSym.tok
+              ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) ∧
+      (∀ e, e ∈ cands ↔ ∃ T ∈ Obligation.ruleSets states A r,
+        e = ⟨Sum.inl r.source, r.pop, T⟩) ∧
+      cands.length ≤ 2 ^ states.length ∧
+      (∀ e ∈ cands, e.source = Sum.inl r.source ∧ e.letter = r.pop
+        ∧ ∃ T, e.targets = Saturation.canon states T) :=
+  Proofs.Computability.Pds.Store.ruleCandidates_machine states A NT ST SS KQ WG STL ME SLM SQ K
+    LT SP SW LEN LOC LS r trailer w hW hKQ hSPcap hnd hLOCKQ hts
+
+/-- **And those records are the round's candidates for this rule.** For the system whose only
+rule is this one, the serialized records are exactly `Saturation.satCandidates`' edges — member
+for member, with nothing left to compute but the union `satStep_run` already performs. -/
+theorem candEdges_satCandidates (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (r : Rule Nat Nat) (cands : List (Edge (Nat ⊕ Nat) Nat))
+    (hcands : ∀ e, e ∈ cands ↔ ∃ T ∈ Obligation.ruleSets states A r,
+      e = ⟨Sum.inl r.source, r.pop, T⟩)
+    (hstates : ∀ e ∈ A.edges, ∀ q ∈ e.targets, q ∈ states)
+    (hroots : ∀ tg ∈ r.targets, (Sum.inl tg.location : Nat ⊕ Nat) ∈ states)
+    (e : Edge (Nat ⊕ Nat) Nat) :
+    e ∈ cands ↔ e ∈ Saturation.satCandidates states ⟨[r]⟩ A :=
+  Proofs.Computability.Pds.Store.candEdges_satCandidates states A r cands hcands hstates hroots e
+
+theorem candSetupBound_def (SM SL PF : Nat) :
+    candSetupBound SM SL PF = SM + SL + 3 * PF + 5 := rfl
+
+theorem candStepBound_def (SM W PF : Nat) :
+    candStepBound SM W PF = 4 * SM + 4 * W + 2 * PF + 11 := rfl
+
+theorem candFinishBound_def (PF SC : Nat) : candFinishBound PF SC = PF + SC + 4 := rfl
+
+theorem candBound_def (SM SL W PF SC NB : Nat) :
+    candBound SM SL W PF SC NB
+      = candSetupBound SM SL PF + NB * candStepBound SM W PF + candFinishBound PF SC := rfl
+
+/-! ### What the candidate serializer does not do
+
+`ruleCandidates_machine` is **one rule's** candidate records. What is still not built, named:
+
+1. **The rule list.** A round is this run per rule of the system, with the candidate stores
+   concatenated — the same counted-loop shape as the target loop, one level up, over the encoded
+   rule store.
+2. **The round.** Those candidates are what `satStep_run`'s union loop consumes: it wants them on
+   the candidate stack with the table on the store stack, which is one transfer from where this
+   run leaves them.
+3. **Finite capped iteration and acceptance**, as before.
+
+None of 1–3 is built, and nothing claims them. No round, no fixed point, no reachability and no
+complexity-class claim. -/
 
 /-! ## The simulation
 

@@ -10,6 +10,12 @@ name: Lake pool
 # controls). `publish-build` publishes only a build that passes with --wfail.
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: >-
+          The main commit CI read; the job is skipped if main's head is no longer it. Empty by hand.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -22,7 +28,9 @@ concurrency:
 jobs:
   publish:
     name: Publish main's Lake build
-    if: github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/main' &&
+      (inputs.commit == '' || inputs.commit == github.sha)
     runs-on: ubuntu-24.04
     # A publication after a toolchain change builds cold on the worker.
     timeout-minutes: 90

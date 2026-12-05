@@ -71,9 +71,9 @@ highlighting.
 ## The published explorer
 
 `.github/workflows/pages.yml` publishes silmaril's own project at
-<https://hiloopai.github.io/silmaril-lean/>. Main's CI run starts it by `workflow_dispatch` once its
-jobs finish (and it runs by hand), and it builds on hiloop's prove service (`make pages`). It is not
-a `workflow_run` of CI, because the prove service refuses OIDC tokens of `workflow_run` events. The worker restores main's build from the
+<https://hiloopai.github.io/silmaril-lean/>. It runs on every push to `main` (and by hand), and
+builds on hiloop's prove service (`make pages`). It is not a `workflow_run` of CI, because the prove
+service refuses OIDC tokens of `workflow_run` events. The worker restores main's build from the
 shared Lake pool and runs `sil project dump`, `check`,
 `sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, then the
 runner's exact-revision checkout runs a final `sil project explore` pass so `_site/_docs/` and

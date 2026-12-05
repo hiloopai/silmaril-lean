@@ -33,6 +33,13 @@ table entry sizes, that names are NUL-terminated inside their string tables (by 
 (any machine parses), alignment, overlap and the agreement of the section and loader views
 (`DynConsistent`, `Silmaril.Elf.Lookup`). Extended numbering (`e_shnum = 0` with a large
 `sh_size` of section 0) is not supported: such a file parses with no sections.
+
+**Against the certified record readers** (`Silmaril.Formats.ELF`, `Thms`). The header is
+exactly `readHeader` (`Parse.header_run_blobRead`). The tables are read more permissively:
+`readProgramHeaders` and `readSectionHeaders` are `phdrs` and `shdrs` restricted to
+`PhdrsProfile` and `ShdrsProfile` (`Parse.readProgramHeaders_eq`, `Parse.readSectionHeaders_eq`).
+In particular the certified reader rejects extended numbering, which `shdrs` reads as no
+sections. Section bodies, names and the loader view have no certified counterpart.
 -/
 
 @[expose] public section
@@ -54,7 +61,8 @@ def name (o fuel : Nat) : Rd NameBytes := do
   let n ← cstr o fuel
   pure (toName n)
 
-/-- The ELF header (as `Silmaril.Formats.ELF.readHeader`). -/
+/-- The ELF header: on a file, exactly `Silmaril.Formats.ELF.readHeader`
+(`Parse.header_run_blobRead`), and `HeaderSlice.decodeFields` on every oracle. -/
 def header : Rd Header := do
   Rd.guard ((← u32 0) = 0x464c457f)
   Rd.guard ((← u8 4) = 2)
@@ -116,6 +124,30 @@ def shdrs (h : Header) : Rd (List SectionHeader) :=
   if h.sectionCount = 0 then pure [] else do
     Rd.guard (h.sectionEntrySize = 64)
     (List.range h.sectionCount).mapM fun i => shdr (h.sectionOffset + 64 * i)
+
+/-- **The header conditions `phdrs` does not check** and the certified table reader
+`Silmaril.Formats.ELF.readProgramHeaders` does: `e_phnum` is not `PN_XNUM` (`0xffff`), and a
+present table starts after the ELF header. On a file, `readProgramHeaders` is `phdrs` under
+exactly this profile (`Parse.readProgramHeaders_eq`, `Thms`): the entry size and the table
+fitting in the file are checked by both. -/
+def PhdrsProfile (h : Header) : Prop :=
+  h.programCount < 0xffff ∧ (h.programCount ≠ 0 → 64 ≤ h.programOffset)
+
+instance (h : Header) : Decidable (PhdrsProfile h) := inferInstanceAs (Decidable (_ ∧ _))
+
+/-- **The header conditions `shdrs` does not check** and the certified table reader
+`Silmaril.Formats.ELF.readSectionHeaders` does: no extended numbering or index escapes
+(`e_shnum` and `e_shstrndx` below `SHN_LORESERVE`), an absent table has zero `e_shoff` and
+`e_shstrndx` (so `e_shnum = 0` with a non-zero `e_shoff`, which `shdrs` reads as no sections,
+is rejected), and a present table starts after the ELF header and contains `e_shstrndx`.
+On a file, `readSectionHeaders` is `shdrs` under exactly this profile
+(`Parse.readSectionHeaders_eq`, `Thms`). -/
+def ShdrsProfile (h : Header) : Prop :=
+  h.sectionCount < 0xff00 ∧ h.sectionNameIndex < 0xff00 ∧
+  (if h.sectionCount = 0 then h.sectionOffset = 0 ∧ h.sectionNameIndex = 0
+   else 64 ≤ h.sectionOffset ∧ h.sectionNameIndex < h.sectionCount)
+
+instance (h : Header) : Decidable (ShdrsProfile h) := by unfold ShdrsProfile; infer_instance
 
 /-- The name at offset `i` of the string table `strs` (a section header). -/
 def strAt (strs : SectionHeader) (i : Nat) : Rd NameBytes := do

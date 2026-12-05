@@ -243,4 +243,5 @@ examples/elf/pin.sh --check
 | [elf-region-cfg.md](elf-region-cfg.md) | Byte-grounded direct CFG certificates, execution/interference contract, explorer region/graph tabs |
 | [elf-process-memory-map.md](elf-process-memory-map.md) | Cross-layer audit from ELF bytes through `LPS.ELFImage` and `Dyn.ExeLoaded` to `Process.Memory` and ISA memory |
 | [dyn.md](dyn.md) | Dynamically linked x86-64 Linux process model (`Silmaril.Elf.Link.Dyn`), glibc contracts, GNU `sha256sum` |
+| [elf-c-bridge.md](elf-c-bridge.md) | C ABI program and section tables (`Silmaril.Elf.CAbi`) against the certified readers and the parse: agreement, preconditions, disagreements |
 | [sqlelf.md](sqlelf.md) | Parser-independent SQLELF row-shape schema (`Silmaril.Elf.Sqlelf.Defs`) |

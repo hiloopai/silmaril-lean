@@ -1813,7 +1813,7 @@ def lrA : Rule Nat Nat := ⟨1, 0, [⟨1, [1, 1]⟩, ⟨1, [1]⟩]⟩
 
 The suffix table of `[0]` gives the location `inl 1` three alternatives — `{inr 0}`,
 `{inr 0, inr 1}` and the empty set — and that of `[1]` gives it one, `{inr 1}`. Folded in the
-record's order from the identity: eleven thousand seven hundred and twenty-four transitions, and
+record's order from the identity: eleven thousand seven hundred and twenty-five transitions, and
 two obligation sets. Both targets matter: the first alone would leave three sets, the second alone
 one. -/
 
@@ -1822,7 +1822,7 @@ example : Obligation.leadSetsDp jstates lA2 (Sum.inl 1) [0]
 
 example : Obligation.leadSetsDp jstates lA2 (Sum.inl 1) [1] = [[Sum.inr 1]] := by decide
 
-example : rlobs jstates lA2 lr2 [] 11724 = some (true, true, true, true) := by decide
+example : rlobs jstates lA2 lr2 [] 11725 = some (true, true, true, true) := by decide
 
 example : rlsets jstates lA2 lr2 = [[Sum.inr 0, Sum.inr 1], [Sum.inr 1]] := by decide
 
@@ -1836,18 +1836,18 @@ example : Obligation.ruleSets jstates lA2 lr2 = [[Sum.inr 0, Sum.inr 1], [Sum.in
 The same run with two symbols of the rule store below the record: the **same** count, and the
 trailer comes back. -/
 
-example : rlobs jstates lA2 lr2 [WSym.sep, WSym.tok Tok.l] 11724
+example : rlobs jstates lA2 lr2 [WSym.sep, WSym.tok Tok.l] 11725
     = some (true, true, true, true) := by decide
 
 /-! ### A declared target with an empty entry annihilates
 
 Reading `[1, 1]` from the location `inl 1` leads nowhere — the table's entry there is empty — so
 the fold has nothing to conjoin with and **no** obligation set survives, whatever the second
-target offers: twelve thousand nine hundred and thirteen transitions and an empty answer. -/
+target offers: twelve thousand nine hundred and fourteen transitions and an empty answer. -/
 
 example : Obligation.leadSetsDp jstates lA2 (Sum.inl 1) [1, 1] = [] := by decide
 
-example : rlobs jstates lA2 lrA [] 12913 = some (true, true, true, true) := by decide
+example : rlobs jstates lA2 lrA [] 12914 = some (true, true, true, true) := by decide
 
 example : rlsets jstates lA2 lrA = [] := by decide
 
@@ -1855,11 +1855,11 @@ example : Obligation.ruleSets jstates lA2 lrA = [] := by decide
 
 /-! ### Zero targets
 
-The count is spent before any target is read: a hundred and fifty-one transitions — the frame dug
+The count is spent before any target is read: a hundred and fifty-two transitions — the frame dug
 and handed back — and the carried identity comes out, which is `Obligation.joinStart`: the one
 empty obligation set, so a rule with no targets proposes exactly one edge. -/
 
-example : rlobs jstates lA2 lr0 [] 151 = some (true, true, true, true) := by decide
+example : rlobs jstates lA2 lr0 [] 152 = some (true, true, true, true) := by decide
 
 example : rlsets jstates lA2 lr0 = [[]] := by decide
 
@@ -1873,8 +1873,116 @@ One iteration per target, each charged at the record's own caps, then the count 
 
 example : targetLoopStepBound 11 57 4 = 178 := by decide
 
-example : targetLoopHaltBound 11 57 4 = 153 := by decide
+example : targetLoopHaltBound 11 57 4 = 154 := by decide
 
 example : ruleSliceAccBound 11 57 8 2 3 6 = 219 := by decide
+
+/-! ## The candidate records one rule proposes
+
+The loop leaves a rule's obligation sets as masks; the serializer writes them out as the round's
+own candidate edge records. The mark at the head of what follows the record is what asks for
+them — with no mark the loop halts exactly as it did above. -/
+
+/-- Two targets whose fold leaves one set holding **both** tags of index 1. -/
+def lrM : Rule Nat Nat := ⟨1, 0, [⟨1, []⟩, ⟨1, [1]⟩]⟩
+
+/-- The entry: the record, the declaration records, the frozen edge store, the serialized
+identity accumulator — and the serializer's mark at the head of what follows the record. -/
+def xcentry (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (r : Rule Nat Nat)
+    (trailer : List WSym) : TM2.Cfg wAlph WLbl WSt :=
+  wcfg .lp0 wStart (wska [] [] (storeSyms [maskToks (maskFor sts [])]) []
+    (stateStore sts ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+      :: ((encRule r).map WSym.tok ++ WSym.cmark :: trailer))) [] [] [] [] [])
+
+/-- The edges the machine should have written: one a mask, with the source tagged as a control
+state, the symbol the rule pops, and the declarations the mask selects. -/
+def xcexp (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (r : Rule Nat Nat) :
+    List (Edge (Nat ⊕ Nat) Nat) :=
+  candEdges sts r.source r.pop (rlexp sts A r)
+
+/-- What we observe at the halt: the candidate store on the store stack, the record back with its
+count exhausted, the declaration records and the frozen edge store in the frame, the trailer
+untouched, and every borrowed stack empty. -/
+def xcobs (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (r : Rule Nat Nat)
+    (trailer : List WSym) (n : Nat) : Option (Bool × Bool × Bool × Bool) :=
+  (runSteps wProgram n (xcentry sts A r trailer)).map fun c =>
+    (c.l.isNone, c.stk WStk.str == edgeStore (xcexp sts A r),
+      c.stk WStk.cand == stateStore sts ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+        :: ((encNat r.source ++ encNat r.pop).map WSym.tok
+          ++ (WSym.tok Tok.s :: trailer))),
+      c.stk WStk.key == [] && c.stk WStk.kbk == [] && c.stk WStk.sbk == []
+        && c.stk WStk.cbk == [] && c.stk WStk.out == [] && c.stk WStk.obk == []
+        && c.stk WStk.npre == [] && c.stk WStk.pbk == [])
+
+/-! ### Multiple masks, and the round's own candidates
+
+The rule with two targets leaves two obligation sets, so the machine writes **two** records —
+`⟨inl 1, 0, {inr 0, inr 1}⟩` and `⟨inl 1, 0, {inr 1}⟩` — in eleven thousand eight hundred and
+eighty-three transitions. Those are exactly the edges `Saturation.satCandidates` proposes for that
+rule, member for member: the original enumeration repeats one of them, which is why membership,
+not list equality, is what the theorem states. -/
+
+example : xcobs jstates lA2 lr2 [] 11883 = some (true, true, true, true) := by decide
+
+example : xcexp jstates lA2 lr2
+    = [⟨Sum.inl 1, 0, [Sum.inr 0, Sum.inr 1]⟩, ⟨Sum.inl 1, 0, [Sum.inr 1]⟩] := by decide
+
+example : ((xcexp jstates lA2 lr2).all
+      (fun e => e ∈ Saturation.satCandidates jstates ⟨[lr2]⟩ lA2))
+    && ((Saturation.satCandidates jstates ⟨[lr2]⟩ lA2).all
+      (fun e => e ∈ xcexp jstates lA2 lr2)) := by decide
+
+/-! ### The next rule's bytes, untouched
+
+The same run with two symbols below the serializer's mark: the **same** count, and the trailer
+comes back. -/
+
+example : xcobs jstates lA2 lr2 [WSym.sep, WSym.tok Tok.l] 11883
+    = some (true, true, true, true) := by decide
+
+/-! ### The empty obligation set is a record; no obligation set is no record
+
+A rule with no targets proposes exactly one edge, whose obligation list is **empty** — one record,
+with a zero target count — in two hundred and twenty-four transitions. A rule one of whose
+declared targets has an empty suffix entry proposes **none**: the fold is annihilated, so the
+store the machine leaves is empty. The two are different, and the records show it. -/
+
+example : xcobs jstates lA2 lr0 [] 224 = some (true, true, true, true) := by decide
+
+example : xcexp jstates lA2 lr0 = [⟨Sum.inl 1, 0, []⟩] := by decide
+
+example : edgeStore (xcexp jstates lA2 lr0)
+    = (encEdge ⟨Sum.inl 1, 0, []⟩).map WSym.tok ++ [WSym.sep] := by decide
+
+example : xcobs jstates lA2 lrA [] 12930 = some (true, true, true, true) := by decide
+
+example : xcexp jstates lA2 lrA = [] := by decide
+
+example : edgeStore (xcexp jstates lA2 lrA) = [] := by decide
+
+/-! ### Mixed tags at the same index
+
+`jstates` declares both the control root of index 1 and the auxiliary state of index 1. A rule
+whose fold selects **both** writes them both into one record, in declaration order, and the
+encoding keeps them apart — `encState`'s tag is the first token of each. -/
+
+example : xcobs jstates lA2 lrM [] 7095 = some (true, true, true, true) := by decide
+
+example : xcexp jstates lA2 lrM = [⟨Sum.inl 1, 0, [Sum.inl 1, Sum.inr 1]⟩] := by decide
+
+example : encState (Sum.inl 1) ≠ encState (Sum.inr 1) := by decide
+
+example : ((xcexp jstates lA2 lrM).all
+      (fun e => e ∈ Saturation.satCandidates jstates ⟨[lrM]⟩ lA2))
+    && ((Saturation.satCandidates jstates ⟨[lrM]⟩ lA2).all
+      (fun e => e ∈ xcexp jstates lA2 lrM)) := by decide
+
+/-! ### The charges -/
+
+example : candSetupBound 11 57 4 = 85 := by decide
+
+example : candStepBound 11 3 4 = 75 := by decide
+
+example : candFinishBound 4 9 = 17 := by decide
 
 end Silmaril.Computability.Pds.Store.Examples
