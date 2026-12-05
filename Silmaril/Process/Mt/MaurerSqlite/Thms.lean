@@ -47,6 +47,28 @@ theorem cache_store_step {s : ThreadState} {m m' : Memory} {value : X86.Word}
       (.step (s.resume next true) (some [sharedCache.event s.placement .store]) m') :=
   Proofs.Process.Mt.MaurerSqlite.cache_store_step headStep written
 
+/-- The phase relation replays through the PGA process at each live configuration. -/
+theorem protocol_replay {C' : Config} (live : C.status = none) (step : ProtocolStep p locks C C') :
+    MtReach (isa size Unit) sc Prim.table base C C' :=
+  Proofs.Process.Mt.MaurerSqlite.phase_replay live step
+
+theorem protocol_invariant (valid : InitialMemory p m₀)
+    (run : MtReach (isa size Unit) sc Prim.table base (initial p locks n m₀) C) :
+    ProtocolInvariant p locks m₀ C :=
+  Proofs.Process.Mt.MaurerSqlite.protocol_reachable valid run
+
+theorem phase_unique {a b : Phase} {r s : Registers}
+    (h : atPhase p locks a r = atPhase p locks b s) : a = b :=
+  Proofs.Process.Mt.MaurerSqlite.phase_unique h
+
+theorem guard_read {m : Memory} (valid : InitialMemory p m) :
+    ∃ tag : Byte, p.bytes m lifecycle.start = some tag ∧
+      m.readBytes (p.address lifecycle.start) 1 = some [tag] :=
+  Proofs.Process.Mt.MaurerSqlite.guard_read valid
+
+theorem checked_tag (tag : Byte) : checked [tag] = if tag = 1 then .body else .leave :=
+  Proofs.Process.Mt.MaurerSqlite.checked_tag tag
+
 /-- The link-time config range can be paired with any bounded, disjoint
 runtime connection range. -/
 theorem pinned_valid (dbBase : Nat)
