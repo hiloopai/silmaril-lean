@@ -38,8 +38,10 @@ theorem pagesOf_eq (tree : BTree) : pagesOf tree = tree.pages :=
 theorem orderedOk_iff (tree : BTree) : orderedOk tree = true ↔ tree.Ordered :=
   Proofs.Formats.Sqlite.Integrity.Integrated.orderedOk_iff tree
 
-/-- The ownership claims are every page of every extracted tree. -/
-theorem claims_pages (e : Extraction) : e.claims.pages = e.trees.flatMap BTree.pages :=
+/-- The ownership claims are the freelist's trunk and leaf pages and every
+page of every extracted tree. -/
+theorem claims_pages (e : Extraction) :
+    e.claims.pages = e.freelist.trunks ++ e.freelist.leaves ++ e.trees.flatMap BTree.pages :=
   Proofs.Formats.Sqlite.Integrity.Integrated.claims_pages e
 
 /-! ## Extraction -/

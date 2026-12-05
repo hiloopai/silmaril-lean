@@ -22,9 +22,10 @@ Nothing is read from the bytes here that those modules do not read.
 
 **The class.** The verdict is `pass` or `invalid` only for a file whose
 extraction succeeds (`Extracted`). That needs a rollback-journal, UTF-8,
-non-auto-vacuum file with no freelist pages, and a frame from the landed
-`File.parse?` that agrees with the header. The schema b-tree at page 1 must
-have a `TableTree`, and so must the root of every table the schema declares.
+non-auto-vacuum file, a frame from the landed `File.parse?` that agrees with
+the header, and a freelist the landed `File.freelist?` reads. The schema
+b-tree at page 1 must have a `TableTree`, and so must the root of every table
+the schema declares.
 Every schema row must be read by the trusted interpretation, every object must
 be a table (no index), and no interior page may have freeblocks. Every row must
 decode and have the record shape the row checks read. Everything else is
@@ -37,9 +38,9 @@ is never reported as unused pages: it is `unsupported`, not `invalid`.
 
 **The checks** (`Checks`):
 
-* ownership: the trees' pages (page 1's tree and one tree per table root) own
-  `1..pageCount` exactly, with no chains and an empty freelist
-  (`Ownership.Exact`);
+* ownership: the trees' pages (page 1's tree and one tree per table root) and
+  the freelist's trunk and leaf pages own `1..pageCount` exactly, with no
+  chains (`Ownership.Exact`);
 * interior coverage: on each interior page the cells do not overlap, and the
   fragment count is exactly the content-area bytes in no cell (`Coverage`,
   from `checkTreePage`'s coverage pass, `sqlite3.c` 83818–83894);
@@ -63,22 +64,27 @@ open Silmaril.Formats.Sqlite.Integrity.Tree (BTree TableTree TablePage)
 
 /-! ## Header and frame admission -/
 
-/-- Header gates the class adds to `Tree.Scope`: UTF-8 text, a known schema
-format, and no freelist pages. With an empty freelist, stock's
-`checkList(…, 1, 0, 0)` (83993–83999) references no page. -/
+/-- Header gates the class adds to `Tree.Scope`: UTF-8 text and a known
+schema format. -/
 structure Gates (header : Header) : Prop where
   encoding : header.encoding = 1
   schemaFormat : 1 ≤ header.schemaFormat ∧ header.schemaFormat ≤ 4
-  freelist : header.freelistTrunk = 0 ∧ header.freelistCount = 0
 
 instance (header : Header) : Decidable (Gates header) :=
-  decidable_of_iff (_ ∧ _ ∧ _)
-    ⟨fun ⟨a, b, c⟩ => ⟨a, b, c⟩, fun ⟨a, b, c⟩ => ⟨a, b, c⟩⟩
+  decidable_of_iff (_ ∧ _)
+    ⟨fun ⟨a, b⟩ => ⟨a, b⟩, fun ⟨a, b⟩ => ⟨a, b⟩⟩
 
 /-- The ownership frame of a file: the landed parser's `File.Image`, as the
 ownership topic's composition contract requires (premise 1). `File.parse?`
 rejects a file whose length is not a whole number of pages. -/
 def frame? (file : Bytes) : Option Ownership.Frame := (File.parse? file).map Ownership.Frame.ofImage
+
+/-- The freelist the landed parser reads from the frame's image: the trunk
+chain from the header's `freelistTrunk`, each trunk's leaves, and a page count
+equal to `freelistCount` (stock's `checkList(…, 1, aData[32], aData[36])`,
+83993–83999). An empty freelist reads as no trunks and no leaves. A freelist
+the parser rejects, corrupt or not, is outside the class. -/
+def freelist? (file : Bytes) : Option File.Freelist := (File.parse? file).bind File.freelist?
 
 /-- The frame agrees with the header's page count, is admitted by the
 ownership classifier, and has no pointer-map pages. -/
@@ -184,10 +190,12 @@ def orderedOk (tree : BTree) : Bool :=
 /-! ## Extraction -/
 
 /-- What the walk extracts from a file: the header, the ownership frame, the
-schema tree at page 1, and one tree per table object, in schema order. -/
+freelist, the schema tree at page 1, and one tree per table object, in schema
+order. -/
 structure Extraction where
   header : Header
   frame : Ownership.Frame
+  freelist : File.Freelist
   schema : BTree
   tables : List BTree
 
@@ -206,8 +214,9 @@ def objects (e : Extraction) (interp : Interpretation) : List Object := schemaOb
 def trees (e : Extraction) : List BTree := e.schema :: e.tables
 
 /-- The ownership claims: one tree claim per extracted tree, no overflow
-chain, and an empty freelist. -/
-def claims (e : Extraction) : Ownership.Claims := ⟨e.trees.map treeClaim, [], ⟨[], []⟩⟩
+chain, and the extracted freelist. -/
+def claims (e : Extraction) : Ownership.Claims :=
+  ⟨e.trees.map treeClaim, [], .ofFile e.freelist⟩
 
 /-- Each table object with its tree. -/
 def tableTrees (e : Extraction) (interp : Interpretation) : List ((Object × TableDef) × BTree) :=
@@ -220,6 +229,7 @@ end Extraction
 * `gates`, `frame`, `frameAdmitted`: header and frame admission. The schema
   tree's `TableTree.scope` adds `HeaderAt`, the geometry, an authoritative page
   count, a rollback journal, no auto-vacuum and pages before the lock byte.
+* `freelist`: the landed parser reads the freelist.
 * `schema`: page 1 is the root of a table b-tree in the class (multi-page
   allowed).
 * `schemaDecoded`, `schemaSupported`, `tablesOnly`, `coherent`: every schema
@@ -237,6 +247,7 @@ structure Extracted (interp : Interpretation) (file : Bytes) (e : Extraction) : 
   gates : Gates e.header
   frame : frame? file = some e.frame
   frameAdmitted : FrameAdmitted e.header e.frame
+  freelist : freelist? file = some e.freelist
   schema : TableTree file e.header 1 e.schema
   schemaDecoded : ∀ cell ∈ e.schema.rows, cell.Decoded
   schemaSupported : ∀ cell ∈ e.schema.rows, SchemaCellSupported interp cell
@@ -261,7 +272,7 @@ instance (table : TableDef) (row : Row) : Decidable (table.NotNull row) := by
 /-- The checks both profiles run on an extraction. -/
 structure Checks (interp : Interpretation) (e : Extraction) : Prop where
   /-- "2nd reference to page", "never used", "invalid page number" (83448–83459,
-  84056–84059) over every page of every tree. -/
+  84056–84059) over every page of every tree and of the freelist. -/
   ownership : Ownership.Exact e.frame e.claims
   /-- The coverage pass on every interior page. -/
   coverage : ∀ tree ∈ e.trees, ∀ entry ∈ tree.nodes, Covered e.header.usableSize entry.2
@@ -294,6 +305,8 @@ inductive Gap where
   | header
   /-- `File.parse?` fails, or its frame is not `FrameAdmitted`. -/
   | frame
+  /-- `File.freelist?` rejects the freelist (a corrupt one included). -/
+  | freelist
   /-- Page 1 has no `TableTree`. -/
   | schemaTree
   /-- A value does not decode (TEXT that is not UTF-8). -/
@@ -369,6 +382,7 @@ def extract? (interp : Interpretation) (file : Bytes) : Except Gap Extraction :=
   ensure .header (decide (Gates header)) fun _ =>
   need .frame (frame? file) fun frame =>
   ensure .frame (decide (FrameAdmitted header frame)) fun _ =>
+  need .freelist (freelist? file) fun freelist =>
   need .schemaTree (Tree.walk? file header 1) fun schema =>
   ensure .text (decide (∀ cell ∈ rowsOf schema, cell.Decoded)) fun _ =>
   ensure .schema (decide (∀ cell ∈ rowsOf schema, SchemaCellSupported interp cell)) fun _ =>
@@ -377,7 +391,7 @@ def extract? (interp : Interpretation) (file : Bytes) : Except Gap Extraction :=
     object.Coherent (schemaObjects interp schema))) fun _ =>
   match walkTables file header (tablesOf (schemaObjects interp schema)) with
   | .error gap => .error gap
-  | .ok tables => finish interp ⟨header, frame, schema, tables⟩
+  | .ok tables => finish interp ⟨header, frame, freelist, schema, tables⟩
 
 /-- The first failed check of either profile, in `Checks`'s field order. -/
 def quickFailure? (interp : Interpretation) (e : Extraction) : Option Failure :=
@@ -466,7 +480,7 @@ def shapeOk (file : Bytes) (header : Header) (root : Nat) (tree : BTree) : Bool 
 tree page is the page its number denotes (`pagesOk`). -/
 def certifyShape (interp : Interpretation) (file : Bytes) (e : Extraction) : Bool :=
   decide (Gates e.header) && decide (frame? file = some e.frame) &&
-    decide (FrameAdmitted e.header e.frame) &&
+    decide (FrameAdmitted e.header e.frame) && decide (freelist? file = some e.freelist) &&
     shapeOk file e.header 1 e.schema &&
     decide (∀ cell ∈ rowsOf e.schema, cell.Decoded) &&
     decide (∀ cell ∈ rowsOf e.schema, SchemaCellSupported interp cell) &&

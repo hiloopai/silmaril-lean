@@ -65,18 +65,18 @@ theorem extract?_eq_ok_iff (interp : Interpretation) (file : Bytes) (e : Extract
     extract? interp file = .ok e ↔ Extracted interp file e := by
   simp only [extract?, need_eq_ok, ensure_eq_ok, decide_eq_true_eq, List.isEmpty_iff, rowsOf_eq]
   constructor
-  · rintro ⟨h, hh, gates, f, hf, adm, s, hs, dec, sup, idx, coh, rest⟩
+  · rintro ⟨h, hh, gates, f, hf, adm, fl, hfl, s, hs, dec, sup, idx, coh, rest⟩
     split at rest
     next => cases rest
     next ts hw =>
       obtain ⟨rfl, free, decs, recs, aff⟩ := (finish_eq_ok_iff ..).mp rest
-      exact ⟨gates, hf, adm, (walk?_eq_some_iff _ _ _ _).mp hs, dec, sup, idx, coh,
+      exact ⟨gates, hf, adm, hfl, (walk?_eq_some_iff _ _ _ _).mp hs, dec, sup, idx, coh,
         (walkTables_eq_ok_iff _ _ _ _).mp hw, free, decs, recs, aff⟩
   · intro h
-    obtain ⟨header, frame, schema, tables⟩ := e
+    obtain ⟨header, frame, freelist, schema, tables⟩ := e
     refine ⟨header, decodeHeader?_of_headerAt h.schema.scope.headerAt, h.gates, frame, h.frame,
-      h.frameAdmitted, schema, h.schema.walk?, h.schemaDecoded, h.schemaSupported, h.tablesOnly,
-      h.coherent, ?_⟩
+      h.frameAdmitted, freelist, h.freelist, schema, h.schema.walk?, h.schemaDecoded,
+      h.schemaSupported, h.tablesOnly, h.coherent, ?_⟩
     have hw : walkTables file header (tablesOf (schemaObjects interp schema)) = .ok tables :=
       (walkTables_eq_ok_iff ..).mpr h.trees
     rw [hw]
@@ -230,9 +230,10 @@ theorem quickSpec_owned {interp : Interpretation} {file : Bytes} (h : QuickSpec 
 
 /-! ## Consequences -/
 
-theorem claims_pages (e : Extraction) : e.claims.pages = e.trees.flatMap BTree.pages := by
+theorem claims_pages (e : Extraction) :
+    e.claims.pages = e.freelist.trunks ++ e.freelist.leaves ++ e.trees.flatMap BTree.pages := by
   simp only [Extraction.claims, Integrity.Ownership.Claims.pages,
-    Integrity.Ownership.Claims.entries]
+    Integrity.Ownership.Claims.entries, Integrity.Ownership.FreelistClaim.ofFile]
   simp [List.map_flatMap, List.flatMap_map, treeClaim, Function.comp_def, treeClaim_pages]
 
 theorem forall₂_zip {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}

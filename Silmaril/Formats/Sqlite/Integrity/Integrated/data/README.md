@@ -14,7 +14,7 @@ no auto-vacuum. The data is benign: small integers, ASCII digits, two words.
 | `interior-freeblock.db` | 140 | `21552df75575ec954f4d065347d3e9b435c6c39f27ac5c7d7eff21a7b34d7043` | ok | ok | `unsupported interiorFreeblock` |
 | `indexed.db` | 7 | `966d95ffe347bbc0657b3f658dcf872c5f64a3f03de656c76c9c2585420a59d4` | ok | ok | `unsupported index` |
 | `overflow.db` | 7 | `a68bff3e9715468a53ef2338d747592d5d71e5078fc7888c3bcb05928042835a` | ok | ok | `unsupported (tableTree 3)` |
-| `freelist.db` | 6 | `50e7e95f1b9b745d574953517891a653397795376e0929da93c3ba39fea4aead` | ok | ok | `unsupported header` |
+| `freelist.db` | 6 | `50e7e95f1b9b745d574953517891a653397795376e0929da93c3ba39fea4aead` | ok | ok | `pass` (`#guard`) |
 
 `freelist.db` has a freelist of 3 pages; the others have none.
 
