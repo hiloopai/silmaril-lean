@@ -170,8 +170,9 @@ async function smoke(url) {
       summary = await openSummary(page, url);
       ranges = networkRanges(history);
       console.log(`Summary rendered ${rounded(summary.browserMs)} ms after navigation start: ${JSON.stringify(summary)}`);
-      assert.match(summary.mode, /^lazy \(HTTP Range, 4096 B pages, 4096 B chunks,/);
-      assert.ok(ranges.sizeHistogram[4096] > 0, "Summary must read at least one 4 KiB SQLite range over HTTP");
+      const mode = /^lazy \(HTTP Range, 4096 B pages, (\d+) B chunks,/.exec(summary.mode);
+      assert.ok(mode, `Expected a 4 KiB SQLite database opened through HTTP Range, got ${summary.mode}`);
+      assert.ok(ranges.sizeHistogram[Number(mode[1])] > 0, "Summary must read a full configured SQLite chunk over HTTP");
       assert.deepEqual(errors.console, [], "Explorer console errors");
       assert.deepEqual(errors.page, [], "Explorer uncaught page errors");
       await checkTabs(page, url, history);
