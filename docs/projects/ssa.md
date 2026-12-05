@@ -2581,6 +2581,28 @@ The continuation cannot jump back to its own label.
     closed graph (commuting capture substitution with `graphTm`), which is
     what would let the closed one-request converse and RTL initial stores
     discharge each instance. Non-enumeration captures are not covered.
+    Specializing the captures commutes exactly with compilation
+    ([`graphTm_bsubst'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Specialize/Thms.lean)).
+    `FiniteCFG.bsubst` substitutes a graph's captures: the entry at its own
+    depth, and each row under its parameter. Labels, block count and exits
+    are unchanged. Compiling the result is syntactically equal to
+    substituting the compiled graph. The proof is modular: emitters, then
+    block weakening and dispatch, then the outer loop.
+    For an enumeration valuation, the specialized graph's runs have the
+    original graph's typed weak observations at that valuation
+    (`obs_specialize'`).
+    This upgrades the one-request converse to open graphs with finite
+    enumeration captures (`Witness.regionValidity_iff_obs_open`). Region
+    validity holds iff the original runs agree at every valuation. The
+    hypotheses that survive specialization:
+    - one-request blocks;
+    - the entry jump;
+    - an operation-free entry argument;
+    - enumeration block parameters.
+
+    RTL tables with captures are not claimed. Matching register stores
+    through `run_tree`'s `inputs` has not yet been shown to give this
+    valuation premise.
  Excluded: captures,
     multi-request or silent blocks, mixed pure signatures, non-enumeration
     parameters, RTL equivalence or refinement, and unrestricted CFGs.
