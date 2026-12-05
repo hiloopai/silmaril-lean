@@ -54,6 +54,8 @@ MODULE_DIRS = [
 CONFIG = ["lean-toolchain", "lake-manifest.json", "lakefile.*", "lake-*"]
 
 PATH = r"[A-Za-z0-9_.@+-]+(/[A-Za-z0-9_.@+-]+)+"
+HEADER_IMPORT = re.compile(r"\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?[\w.'«»]+\s*(?:--.*)?")
+IMPORT_LIKE = re.compile(r"\s*(?:(?:public|private|meta)\s+)*import\b")
 IMPORT = re.compile(r"^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.'«»]+)", re.M)
 STRING = re.compile(r'"([^"\n\\]{1,400})"')
 BUILT = re.compile(r"\bBuilt ([\w.'«»]+)")
@@ -145,8 +147,28 @@ def modules(tree, config):
         for src in src_dirs:
             prefix = "" if src == "." else src + "/"
             if path.endswith(".lean") and path.startswith(prefix):
-                found.setdefault(path[len(prefix):-5].replace("/", "."), path)
+                name = path[len(prefix):-5].replace("/", ".")
+                if found.setdefault(name, path) != path:
+                    raise ValueError(f"module {show(name)} maps to {show(found[name])} and {show(path)}")
     return found
+
+
+def check_header(path, text):
+    """Fail on an import line in the header that the import pattern does not read."""
+    comment = False
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if comment:
+            comment = "-/" not in stripped
+        elif stripped.startswith("/-"):
+            comment = "-/" not in stripped[2:]
+        elif not stripped or stripped.startswith("--") or stripped in ("module", "prelude"):
+            continue
+        elif IMPORT_LIKE.match(line):
+            if not HEADER_IMPORT.fullmatch(line):
+                raise ValueError(f"unrecognized import in {show(path)}: {show(line)}")
+        else:
+            return
 
 
 def closure(tree, start):
@@ -159,6 +181,7 @@ def closure(tree, start):
         if module in seen or module not in files_of:
             continue
         seen.add(module)
+        check_header(files_of[module], tree.read(files_of[module]))
         stack.extend(IMPORT.findall(tree.read(files_of[module])))
     lean = {files_of[m] for m in seen}
     read = set()

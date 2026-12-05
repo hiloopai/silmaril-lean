@@ -248,6 +248,21 @@ class RouteTest(unittest.TestCase):
             self.assertNotIn(text, line.split(": ")[0])
         self.assertEqual(route.json.loads(line[2:line.index('": ') + 1]), path)
 
+    def test_unrecognized_import_or_duplicate_module_selects_the_replay(self):
+        self.repo.write({"Silmaril/Core/Dep.lean": "module\n\nimport Silmaril.A Silmaril.B\n"})
+        head = self.repo.commit()
+        with self.assertRaisesRegex(ValueError, "unrecognized import"):
+            route.route(self.repo.base, head, self.repo.root)
+        self.repo.git("checkout", "-q", "--detach", self.repo.base)
+        self.repo.write({"tools/sqlite-propose/Silmaril/Core/Dep.lean": "module\n"})
+        head = self.repo.commit()
+        with self.assertRaisesRegex(ValueError, "maps to"):
+            route.route(self.repo.base, head, self.repo.root)
+
+    def test_header_forms(self):
+        route.check_header("x", "/- doc\n import not header -/\nmodule\n-- c\npublic meta import all A.B\n"
+                                "import «C».D -- why\nprelude\n\npublic section\nimport words in prose\n")
+
     def test_check_built(self):
         log = "✔ [1/9] Built Silmaril.Core.Dep (1s)\n✔ [2/9] Built Mathlib.Logic.Basic:c.o (1s)\n"
         built, outside = route.check_built(log, self.repo.base, self.repo.root)
