@@ -312,6 +312,17 @@ decreasing_by
   have := holeEvents.children_sizeOf_lt c.2
   simp only [Instr.mk.sizeOf_spec]; omega
 
+/-- **The unfolding of `holeEvents`**, its stable interface for proofs: a hole is one hole event;
+otherwise the events of every operand (`holeEvents.children`), in order, then the instruction.
+There is no depth bound: this holds for every tree. -/
+theorem holeEvents_eq (i : Instr Loc) :
+    holeEvents i = match i.desc with
+      | .hole => [(true, i.info)]
+      | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
+      | d => (holeEvents.children d).flatMap holeEvents ++ [(false, i.info)] := by
+  rw [holeEvents]
+  split <;> simp_all [List.flatMap_subtype]
+
 /-- The parameter count of a block-like statement, which takes its arguments off the
 stack. -/
 def blockParams : InstrDesc Loc → Nat
