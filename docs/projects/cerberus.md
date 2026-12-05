@@ -1,5 +1,8 @@
 # Cerberus C semantics in Lean
 
+For the independent finite CAT evaluator and pinned RC11 transcription, see
+[Cerberus BMC CAT](cerberus-bmc-cat.md).
+
 This area is a Lean port of the [Cerberus](https://github.com/rems-project/cerberus)
 C semantics. Cerberus handles C in stages. It parses preprocessed C into **Cabs**,
 its abstract syntax tree. It desugars Cabs into **Ail**, which is C with names
