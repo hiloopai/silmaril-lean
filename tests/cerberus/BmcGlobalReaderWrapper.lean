@@ -7,6 +7,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Dynamics.Def
 import Silmaril.Cerberus.Core.BoundSequence.Thms
 public import Silmaril.Cerberus.Core.Run.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Thms
+import Silmaril.Compiler.Core.Verified.GlobalReader.Allocate.Thms
 
 namespace Tests.Cerberus.GlobalReaderWrapper
 open Silmaril.Cerberus Silmaril.Cerberus.Core Silmaril.Cerberus.Core.Dynamics
@@ -319,31 +320,58 @@ private theorem wrapperReach (file : Program) (labels : Labels) (m m' : Mem.Conc
   advance bind
   exact returnReach file labels m' env k z lo hi checked bounds fits
 
+private def withInitializer (typed : TypedFile) (z : Int) : TypedFile :=
+  let a : Annotations := ⟨[], [], [], [], [], [], [], [], [], [], [], [], [], [],
+    [], [], [], [], [], [], [], [], [], [], []⟩
+  let ptrBind := sym 501 "global allocation"
+  let valBind := sym 502 "global initializer"
+  let s : Selected := ⟨global, [], ⟨a, loc, loc, loc, global, ptrBind, valBind,
+    ptrBind, valBind, ptrBind, convert, z⟩⟩
+  let signature : FunDecl Codec.wireModel BaseType Unit :=
+    .function loadedInt [(sym 503 "ctype argument", .ctype), (valBind, loadedInt)] (.mk [] loadedInt (.sym valBind))
+  {typed with globs := [s.declaration], stdlib := typed.stdlib.insert convert signature}
+
 /-- Run the composed fixture against the decoded runtime, not the BMC pretty
 print or a surrogate converter. Construct memory independently of the C front end. -/
 public def checkCaptured (file : Program) : IO Unit := do
-  let tags : Mem.Concrete.Tags := ⟨file.tagDefs, ∅⟩
-  let .ok (ptr, created) := Mem.Concrete.allocateTyped tags {} 4 intTy
-    | throw <| IO.userError "global reader: create signed int"
-  let env := extendEnv [(global, .object (.pointer ptr))] ∅
+  let seed : Mem.Concrete.State := { nextId := 6, lastAddress := 109 }
+  let other : Mem.Concrete.State :=
+    {nextId := 9, lastAddress := 339, allocations := Map.ofList [(8, {base := 400, size := 4})]}
   let lvalueLoc := Loc.point "global-reader.c" 5 12
   let loadLoc := Loc.point "global-reader.c" 5 5
   let located := withBody (control.typedBody (inner (.object .pointer) .ctype [.loc lvalueLoc] [.loc loadLoc]))
+  let prepare := fun typed mem readId =>
+    Silmaril.Compiler.Core.Verified.GlobalReader.Allocate.prepare typed convert reader file mem ∅ 20 21 readId
   for z in ([17, -7, -2147483648, 2147483647] : List Int) do
-    let .ok (_, initialized) := Mem.Concrete.storeTyped tags created intTy ptr (.integer (.signed .int) z)
-      | throw <| IO.userError s!"global reader: initialize signed int {z}"
-    for (typed, expected) in [(wrappedFile typedReadG, initialized.currentLocation), (located, loadLoc)] do
-      let some selected := BodyRead.Wrapper.select typed convert reader
-        | throw <| IO.userError "global reader: wrapper selection failed"
-      let converter := selected.control.converter
-      unless (file.stdlib.lookup converter).isSome && ConvInt.isConvLoadedInt file converter do
-        throw <| IO.userError "captured stdlib conv_loaded_int key or checked call chain differs"
+    for (typed, mem, addr, expected) in
+        [(wrappedFile typedReadG, seed, (104 : Int), seed.currentLocation), (located, other, 332, loadLoc)] do
+      let some p := prepare (withInitializer typed z) mem 22
+        | throw <| IO.userError s!"global reader: allocation-derived preparation failed for {z}"
+      unless p.id == mem.nextId && p.addr == addr &&
+          p.reader.inner.global.observed.allocation == p.id.toNat &&
+          p.reader.inner.global.observed.base.index == addr do
+        throw <| IO.userError "global reader: observations differ from local allocation"
+      let some profile := BodyRead.Smt.profile p.reader.inner 3
+        | throw <| IO.userError "global reader: bad allocation-derived same-location profile"
+      unless (BodyRead.Smt.Staged.compile profile).isOk do
+        throw <| IO.userError "global reader: could not compile staged profile"
+      let source := p.source.shape
+      let converted := run file ∅ 10000
+        ⟨.pureExpr (.mk source.ann.convert () (.call (.sym source.converter) p.conversionArgs)) p.conversionEnv,
+          [], p.created⟩
+      match converted.ending with
+      | some (.defined (.loaded (.specified (.integer n)))) =>
+        unless n == z do throw <| IO.userError "global reader: initializer conversion disagreed with store"
+      | _ => throw <| IO.userError "global reader: initializer conversion failed"
+      let selected := p.reader.shape
+      let initialized := p.initialized
+      let env := BodyRead.entryEnv p.reader.inner.global ∅
       let check := run file ∅ 10000 (selected.entryState env [] initialized)
       let actions := check.actions.filterMap (fun | .memory name => some name | _ => none)
       unless actions == ["Load"] do
         throw <| IO.userError s!"global reader: expected only Load, got {actions}"
       unless (selected.loadMemory initialized).currentLocation == expected &&
-          check.finalState.memory.currentLocation == expected do
+          check.finalState.memory.currentLocation == expected && check.finalState.memory.lastUsed == some p.id do
         throw <| IO.userError "global reader: actual or predicted load location differs"
       match check.ending with
       | some (.defined (.loaded (.specified (.integer returned)))) =>
@@ -351,9 +379,28 @@ public def checkCaptured (file : Program) : IO Unit := do
           throw <| IO.userError s!"global reader: returned {returned}, expected {z}"
         IO.println s!"captured runtime global reader: Load; returned specified({z}) at {locationText expected}"
       | _ => throw <| IO.userError s!"global reader: expected specified signed-int return {z}"
+  let good := withInitializer located (-7)
+  let some inRange := prepare good seed 22
+    | throw <| IO.userError "global reader: could not prepare the signed-int range control"
   for z in ([-2147483649, 2147483648] : List Int) do
-    match Mem.Concrete.storeTyped tags created intTy ptr (.integer (.signed .int) z) with
-    | .ok _ => throw <| IO.userError s!"global reader: accepted out-of-range initializer {z}"
-    | .error _ => IO.println s!"typed initialization rejected out-of-range signed int {z}"
+    unless (prepare (withInitializer located z) seed 22).isNone do
+      throw <| IO.userError s!"global reader: accepted out-of-range initializer {z}"
+    match Mem.Concrete.storeTyped (PureEval.tagsOf file inRange.created) inRange.created intTy
+        (.allocated inRange.id inRange.addr) (.integer (.signed .int) z) with
+    | .ok _ => throw <| IO.userError s!"global reader: accepted out-of-range typed store {z}"
+    | .error _ => pure ()
+  let used : Mem.Concrete.Allocation := {base := 200, size := 4}
+  let badRuntime := {file with stdlib := ∅}
+  unless (Silmaril.Compiler.Core.Verified.GlobalReader.Allocate.prepare
+      good convert reader badRuntime seed ∅ 20 21 22).isNone && (prepare located seed 22).isNone &&
+      (prepare {good with globs := good.globs ++ good.globs} seed 22).isNone &&
+      (prepare good seed 21).isNone &&
+      (prepare good {seed with lastAddress := 4} 22).isNone &&
+      (prepare good {seed with nextId := -1} 22).isNone &&
+      (prepare good {seed with dead := [seed.nextId]} 22).isNone &&
+      (prepare good {seed with allocations := seed.allocations.insert seed.nextId used} 22).isNone &&
+      (prepare good {seed with allocations := seed.allocations.insert 2 {used with base := 104}} 22).isNone do
+    throw <| IO.userError "global reader: accepted an unsupported source, action ID or allocator seed"
+  IO.println "allocation-derived preparation rejected unsupported source, action IDs, bounds and seeds"
 
 end Tests.Cerberus.GlobalReaderWrapper
