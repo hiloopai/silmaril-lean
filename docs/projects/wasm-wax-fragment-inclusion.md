@@ -297,6 +297,30 @@ They differ in four ways:
 cell at `.null`, so the cell no longer holds a value type. So the frame is a hypothesis on each
 statement, discharged for scalar statements. It is not a theorem about every statement.
 
+### Proved next: the local environments at function entry (`Fragment.LowerScalar.Entry`)
+
+For scalar parameters `ps`, `paramsΓ ps` maps each name to its parameter's position and type,
+taking the last parameter if a name repeats.
+- **Full elaborator.** `elabFuncWith_eq` splits `Elab.elabFuncWith` definitionally into
+  parameter binding and the rest. `elab_run_entry` restates `Elab.run` on a function with
+  scalar parameters as elaborating it with none, starting from `paramState ps`.
+  `envOk_entry` proves `EnvOk (paramsΓ ps) (paramState ps)`.
+- **Fragment.** `varsAgree_entry`: the parameter variables that the fragment's module
+  elaborator builds (`fragParamVars`) satisfy `VarsAgree`.
+- **Lowering and resolution.** `lowerFuncWith_eq`: `Lower.lowerFuncWith` lowers the body from
+  `lowerEntry`. `localsAgree_entry`: for distinct parameter names that are not reserved,
+  `lowerEntry` and the resolver's local space satisfy `LocalsAgree`. That space is the
+  parameter ids of the emitted type use (`funcType_paramIds`), then the allocated locals.
+
+**Counterexample: repeated parameter names.** The fragment compiler accepts
+`fn f(x: i32, x: i32) -> i32 { x }`, reading the second parameter. The full pipeline fails in
+resolution with `unknown local $x_2`.
+- `lowerFuncWith` renames the repeated parameter with `Namespace.add`.
+- The type use it emits keeps the source names (`Lower.funcType`).
+
+So `LocalsAgree` is proved only for distinct names. The same renaming would apply to reserved
+words. The full parser rejected those tried as parameter names (`on`, `nan`, `open`).
+
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
    form: literal settling, `let`/`set`/`tee`, `check` (the trailing hypothesis of
@@ -304,9 +328,12 @@ statement, discharged for scalar statements. It is not a theorem about every sta
    counterexample above.
    The relation of `seqWith`'s result list to the statements (tree `i` is `Settled` for
    statement `i`) is not yet stated.
-2. **Locals.** Establish `EnvOk`/`VarsAgree`/`LocalsAgree` at function entry: parameters in
-   `elabFuncWith`, the `Namespace` in `lowerFuncWith`, and the resolver's local space. Then
-   `let`/`set`/`tee`, with allocation order.
+2. **Locals.** Entry is done for scalar parameters. Remaining:
+   - carry `EnvOk` through `funcBody`'s prelude (result cells and the body label) into
+     `seqWith`, whose trailing statement is checked against a single result;
+   - relate the elaborator's and the lowering's parameter lists (`funcSigOf`);
+   - `let`/`set`/`tee`, with allocation order;
+   - repeated parameter names: a fix in full lowering, or an exclusion.
 3. **Literals.** The encoding layer is #7968 (fragment owner): `int_agrees`, `neg_int_agrees`,
    `float_agrees`. Still needed: literal typing (flexible literals and the elaborator's literal
    cells), and adding literal nodes to `scalarCode`, `Settled` and both dispatcher proofs.
@@ -334,5 +361,6 @@ of these, and can follow.
 ```sh
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Sequence.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Entry.Thms
 bash scripts/check-layout.sh
 ```
