@@ -3114,6 +3114,53 @@ The continuation cannot jump back to its own label.
       - extracting row classifications from arbitrary RTL source;
       - native RTL validity or refinement.
 
+    *A writable register through versioned packets*
+    ([`NamedFlat/Mutable/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Thms.lean)).
+    - **Existing infrastructure.** `CFG.Cyclic.Versioning.compile` already
+      threads every read register through the packets of internal jumps:
+      - reads use the current version;
+      - each write installs a new version once;
+      - external exits keep their payload.
+      `Versioning.run_commutes` holds in any lawful Elgot monad, including
+      the weak ITree model.
+    - **The bridge** (`mutable_run_tree`). For a table accepted by
+      `NamedFlat.compile`, the actual mutable RTL run is the elaborated
+      region's run, at any environment that holds the initial store at the
+      input names.
+      - A writable register is initialized from the RTL store, as an input
+        name.
+      - It is carried along every internal jump as a typed block-parameter
+        field, and is not reset between blocks.
+      - It needs no read-only condition. Registers are names, so there is no
+        aliasing.
+    - **What returns expose.**
+      - `mutable_run_tree`: `obs` drops the final store, so the register is
+        internal, as in #8202.
+      - `mutable_run_tree_liveOut`: `LiveOut.attach fields` reads chosen
+        registers into each exit payload, and the elaboration runs the
+        original table and projects its actual final store.
+    - *Regression*
+      ([`NamedFlat/Mutable/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Example/Thms.lean)).
+      `loopR` runs `y := query(r); r := y`. It then leaves through the
+      second ordered exit on `y = 0`, or jumps back otherwise.
+      - `r` is not read-only (`not_readOnly'`).
+      - The versioned compilation is accepted and typed: every row
+        parameter is `unit × (num × unit)`.
+      - The actual mutable RTL run is its region run.
+      - The stale compilation (`elaborateCaptures`, which treats `r` as a
+        read-only capture) is also accepted, and its run is the lexical run
+        that restarts every visit from the initial store.
+      - From `r = 7`, after the reply `3`, the mutable run asks `query 3`
+        but the stale run asks `query 7` (`mut_ne_stale'`). So the two
+        compilations have different runs (`bridge_and_separation'`).
+    - Not covered:
+      - The compiled-validity iff for writable registers. The versioned rows
+        unpack packets before their request and branch, so they need new
+        source certificates.
+      - General aliasing.
+      - Arbitrary graph extraction.
+      - Native RTL refinement.
+
     Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
