@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Wasm.Wax.Full.Conditions.PrunedGuarantees
+meta import Silmaril.Wasm.Wax.Full.Conditions.PrunedGuarantees
 
 namespace Silmaril.Wasm.Wax.Full.Conditions.PrunedGuaranteesTests
 
@@ -15,6 +16,10 @@ example : greedyFirst key ([0, 2, 4] : List Nat) = [0] := by
   rcases hy with rfl | rfl <;> rfl
 
 example : greedyFrom key [true] ([0, 2, 1, 4] : List Nat) = ([false, true], [1]) := by decide
+
+#guard greedyFrom key [true]
+    ([[0, 2], [1, 3], [4, 6]] : List (List Nat)).flatten ==
+    greedyFrom key [true] (blockHeads [[0, 2], [1, 3], [4, 6]])
 
 example : blockHeads ([[0, 2], [1, 3], [4]] : List (List Nat)) = [0, 1, 4] := by decide
 

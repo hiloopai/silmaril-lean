@@ -98,6 +98,39 @@ theorem greedyFrom_seen_block {α β : Type} [BEq β] [ReflBEq β]
     have hyseen : seen.contains (key y) = true := by simp [hy, hseen]
     simp [greedyFrom, hyseen, ih hys]
 
+theorem greedyFrom_seen_prefix_append {α β : Type} [BEq β] [ReflBEq β]
+    (key : α → β) (seen : List β) {k : β} {xs suffix : List α}
+    (hseen : seen.contains k = true)
+    (hconst : ∀ y ∈ xs, key y = k) :
+    greedyFrom key seen (xs ++ suffix) = greedyFrom key seen suffix := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    have hx : key x = k := hconst x (by simp)
+    have hxs : ∀ y ∈ xs, key y = k := by
+      intro y hy
+      exact hconst y (by simp [hy])
+    have hxseen : seen.contains (key x) = true := by simp [hx, hseen]
+    simp only [List.cons_append, greedyFrom, hxseen, ↓reduceIte]
+    exact ih hxs
+
+theorem greedyFrom_block_append {α β : Type} [BEq β] [ReflBEq β]
+    (key : α → β) (seen : List β) {x : α} {xs suffix : List α}
+    (hconst : ∀ y ∈ xs, key y = key x) :
+    greedyFrom key seen ((x :: xs) ++ suffix) =
+      greedyFrom key seen (x :: suffix) := by
+  by_cases hseen : seen.contains (key x) = true
+  · have hdrop := greedyFrom_seen_prefix_append key seen hseen
+      (xs := xs) (suffix := suffix) hconst
+    simp only [List.cons_append, greedyFrom, hseen, ↓reduceIte]
+    exact hdrop
+  · have hnew : (key x :: seen).contains (key x) = true := by simp
+    have hdrop := greedyFrom_seen_prefix_append key (key x :: seen) hnew
+      (xs := xs) (suffix := suffix) hconst
+    have hseenFalse : seen.contains (key x) = false := by simp [hseen]
+    simpa [greedyFrom, hseenFalse] using
+      congrArg (fun p : List β × List α => (p.1, x :: p.2)) hdrop
+
 def blockHeads {α : Type} : List (List α) → List α :=
   List.filterMap List.head?
 
@@ -106,6 +139,35 @@ def BlocksConstant {α β : Type} (key : α → β) (blocks : List (List α)) : 
 
 def OrderedBlocks {α : Type} (blocks : List (List α)) : Prop :=
   blocks.all (· ≠ [])
+
+theorem greedyFrom_flatten_blocks {α β : Type} [BEq β] [ReflBEq β]
+    (key : α → β) (seen : List β) (blocks : List (List α))
+    (hblocks : OrderedBlocks blocks)
+    (hconstant : BlocksConstant key blocks) :
+    greedyFrom key seen blocks.flatten =
+      greedyFrom key seen (blockHeads blocks) := by
+  induction blocks generalizing seen with
+  | nil => rfl
+  | cons block rest ih =>
+    simp only [OrderedBlocks, List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hblocks
+    have hrest : OrderedBlocks rest := hblocks.2
+    have hconstantRest : BlocksConstant key rest := by
+      intro b hb
+      exact hconstant b (by simp [hb])
+    obtain ⟨x, xs, rfl, hconst⟩ := hconstant block (by simp)
+    have hstep := greedyFrom_block_append key seen (xs := xs)
+      (suffix := rest.flatten) hconst
+    change greedyFrom key seen ((x :: xs) ++ rest.flatten) =
+      greedyFrom key seen (x :: blockHeads rest)
+    rw [hstep]
+    by_cases hseen : seen.contains (key x) = true
+    · simp only [greedyFrom, hseen, ↓reduceIte]
+      exact ih seen hrest hconstantRest
+    · have hnew : (key x :: seen).contains (key x) = true := by simp
+      have hseenFalse : seen.contains (key x) = false := by simp [hseen]
+      simpa [greedyFrom, hseenFalse] using
+        congrArg (fun p : List β × List α => (p.1, x :: p.2))
+          (ih (key x :: seen) hrest hconstantRest)
 
 theorem nonempty_blocks_le_flatten_length {α : Type} {blocks : List (List α)}
     (hblocks : OrderedBlocks blocks) : blocks.length ≤ blocks.flatten.length := by
