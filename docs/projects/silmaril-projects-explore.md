@@ -148,7 +148,9 @@ the visit. For cross-origin databases, the server must expose `Content-Range`, `
 
 **Demand reads.** Explorer uses one SQLite page per request unless configured.
 The published Explorer is generated with `explore --vfs-chunk 65536` for its default
-database. Pass a page-aligned byte count up to 4 MiB to override the setting in
+database. Direct Corpus links use single-page reads to limit bandwidth. Tab
+switches retain the chunk size chosen when the database opened. Pass a
+page-aligned byte count up to 4 MiB to override the setting in
 the browser, for example `?vfs-chunk=1048576` for 1 MiB. The loader reduces the block size for
 databases that would otherwise fit in one block, down to one SQLite page, and trims the
 last block at EOF. `?vfs-chunk=page` and invalid choices use one SQLite page.

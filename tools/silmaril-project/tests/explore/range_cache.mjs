@@ -83,7 +83,7 @@ try {
   };
 
   clear();
-  const ordinary = await open();
+  const ordinary = await open("&vfs-chunk=page");
   assert.match(ordinary.mode, /^lazy .*4096 B chunks/);
   assert.equal(ordinary.profiling, false);
   checkRangeOnly();
@@ -95,7 +95,7 @@ try {
     assert.equal(Number(last) - Number(first) + 1, pageSize);
   }
   assert.ok(ordinary.stats.totalFetchedBytes < chunk);
-  console.log("ok default reads aligned SQLite pages without HEAD or profiling");
+  console.log("ok page mode reads aligned SQLite pages without HEAD or profiling");
 
   clear();
   const optedIn = await open(chunkQuery);
