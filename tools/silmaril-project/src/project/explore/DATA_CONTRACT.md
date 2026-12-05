@@ -15,6 +15,11 @@ else openSystemsThroughSQLite();
 
 The loader shares in-flight and successful reads for the lifetime of the default source. It returns `null` on a missing resource, a failed validation or a file/overridden source. Failed fetches can be retried. Source changes invalidate pending reads. Never combine a cached page's counts with rows from a different snapshot. In the existing shell, a bounded, linked first viewport can paint during SQLite initialization. The full renderer takes over sorting, live filters, deep links and pagination when ready.
 
+The app shell (`tools/silmaril-project/explore-app`) reads the manifest for its navigation (which
+views are listed, and their counts). It draws the views themselves from `explore-data/` (the exact
+results of their first renderings and the full problem index; docs/projects/silmaril-projects-explore.md),
+so it does not paint these first viewports; the runtime still paints them when SQLite cannot open.
+
 ## Wire types
 
 ```ts

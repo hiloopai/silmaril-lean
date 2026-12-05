@@ -58,7 +58,7 @@ print((db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'first_view'"
       res.writeHead(206, headers).end(data.subarray(start, end + 1));
     } else {
       // the page's own files (explore-assets/, explore-data/), as a static host serves them
-      const file = path.join(site, decodeURIComponent(pathname).replace(/^\/(?:_cas\/releases\/(?:one|two)\/)?/, ""));
+      const file = path.join(site, decodeURIComponent(pathname).replace(/^\/(?:_cas\/releases\/(?:one|two)\/)?(?:nested\/)?/, ""));
       if (file.startsWith(site + path.sep) && existsSync(file) && statSync(file).isFile()) {
         const type = file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".json") ? "application/json"
           : file.endsWith(".woff2") ? "font/woff2" : file.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";

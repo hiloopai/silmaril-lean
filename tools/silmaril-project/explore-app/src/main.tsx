@@ -8,7 +8,7 @@
 import "./styles/app.css";
 import { render } from "preact";
 import { xs } from "./env";
-import { loadShards } from "./data/shards";
+import { loadManifest, loadShards } from "./data/shards";
 import { startRuntime } from "./data/runtime";
 import { stats as queryStats } from "./data/query";
 import { App } from "./shell/App";
@@ -26,8 +26,9 @@ const t0 = performance.now();
 xs().app = { start: t0, queries: queryStats, timings: [] };
 
 void loadShards();
+void loadManifest();
 const root = document.getElementById("app")!;
 root.textContent = "";
 render(<App><Palette /></App>, root);
-startRuntime({ route: () => reroute(), navChanged: () => void show() });
+startRuntime({ route: (initial) => reroute(initial), navChanged: () => void show() });
 startPrefetch();

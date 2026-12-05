@@ -359,6 +359,7 @@ td.nw, th.nw { white-space: nowrap; width: 1%; }
 td.mono { font-family: var(--mono); font-size: 12px; }
 td.dim { color: var(--muted-fg); }
 td.rownum, th.rownum { width: 1%; color: var(--faint); text-align: right; font: 11px var(--mono); user-select: none; }
+tbody th.rownum { position: static; background: transparent; border-bottom: 1px solid var(--border-soft); padding: 7px 10px 7px 12px; font-weight: 400; letter-spacing: 0; }
 .th-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; }
 .th-sort:hover, .th-sort.on { color: var(--fg); }
 .sort-ind { font-size: 9px; opacity: .45; }

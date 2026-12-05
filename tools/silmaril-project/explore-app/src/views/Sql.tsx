@@ -131,7 +131,7 @@ function Result({ r, index }: { r: { columns: string[]; values: unknown[][] }; i
         <table>
           <thead><tr><th class="rownum" aria-label="row" />{r.columns.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
           <tbody>{shown.map((row, i) => (
-            <tr key={i}><td class="rownum">{i + 1}</td>{row.map((v, j) => {
+            <tr key={i}><th class="rownum" scope="row">{i + 1}</th>{row.map((v, j) => {
               const h = link(v);
               return <td key={j} class={typeof v === "number" ? "num" : undefined}>{h ? <a href={h}>{String(v)}</a> : cellText(v)}</td>;
             })}</tr>
@@ -181,7 +181,7 @@ function SchemaSide({ onInsert, onQuery }: { onInsert: (s: string) => void; onQu
 
 type Outcome = { at: number; sql: string; ms: number; result?: { columns: string[]; values: unknown[][] }[]; error?: string };
 
-function Sql({ route, ready }: NativeProps) {
+function Sql({ route, ready, fail }: NativeProps) {
   const [sql, setSql] = useState(route.arg || lastSql);
   const [out, setOut] = useState<Outcome | null>(null);
   const [running, setRunning] = useState(false);
@@ -203,6 +203,9 @@ function Sql({ route, ready }: NativeProps) {
       setOut({ at: Date.now(), sql: stmt, ms: performance.now() - t0, result });
     } catch (e) {
       if (mine !== seq.current || (e as Error)?.name === "Superseded") return;
+      // a newer snapshot: the first reading reopens the database (db.js); later, what is shown
+      // stays as it was read, under the update banner
+      if (legacy.value?.isSourceChanged(e)) { fail(e); ready("sql"); return; }
       setOut({ at: Date.now(), sql: stmt, ms: performance.now() - t0, error: String((e as Error)?.message || e) });
     } finally {
       if (mine === seq.current) setRunning(false);

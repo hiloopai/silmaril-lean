@@ -46,7 +46,7 @@ export interface Legacy {
   sourceDialog(): Promise<void>;
   helpDialog(): Promise<void>;
   beginRoute(): number;
-  renderView(view: LegacyView, arg: string, hooks: { commit(): void }): Promise<"done" | "superseded" | "error">;
+  renderView(view: LegacyView, arg: string, hooks: { commit(): void; initial?: boolean }): Promise<"done" | "changed" | "superseded" | "error">;
   prefetchView(view: LegacyView, arg: string): Promise<boolean>;
   updateStats(): Promise<void>;
   problemIndex(): Promise<{ list: { name: string; kind: string; arity: number | null; row: import("./lib/status").StatusRow; st: import("./lib/status").ProblemStatus }[]; byName: Map<string, unknown>; tooLarge?: number }>;

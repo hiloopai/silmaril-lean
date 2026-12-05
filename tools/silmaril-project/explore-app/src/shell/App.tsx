@@ -4,10 +4,10 @@ import { computed, effect, signal } from "@preact/signals";
 import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { PROJECT_META } from "../config";
-import { legacy, runtimeError, sourceProblem } from "../data/runtime";
+import { legacy, runtimeError, snapshotNotice } from "../data/runtime";
 import { bootstrap, problemShard } from "../data/shards";
 import { num } from "../lib/format";
-import { corpusOnly, groupOf, navGroups, tabOf, titleOf } from "../nav";
+import { corpusOnly, groupOf, navGroups, pageManifest, tabOf, titleOf } from "../nav";
 import { route } from "../router";
 import { AlertTriangle, ChevronDown, CircleHelp, Command, Icon, Menu, Moon, RefreshCw, Search, Sun, X } from "../ui/icons";
 import { openPalette } from "./Palette";
@@ -48,6 +48,10 @@ function toggleGroup(key: string) {
 
 /** Row counts beside the sidebar entries, from explore-data/ (no queries). */
 const counts = computed<Record<string, number | null | undefined>>(() => {
+  const man = pageManifest.value;
+  // counts of records only (not the dashboard's metrics, the graph's edges or the families)
+  const NO_COUNT = new Set(["summary", "progress", "graph", "browse", "sql", "docs", "schema"]);
+  if (man) return Object.fromEntries(Object.entries(man.views).filter(([id]) => !NO_COUNT.has(id)).map(([id, v]) => [id, v.available ? v.total : null]));
   const b = bootstrap.value;
   if (!b) return {};
   const rows = new Map(b.objects.map((o) => [o.name, o.rows]));
@@ -178,14 +182,15 @@ function TopBar() {
 
 function Banner() {
   const err = runtimeError.value;
-  const changed = sourceProblem.value;
-  if (!err && !changed) return null;
-  if (changed) {
+  const notice = snapshotNotice.value;
+  if (!err && !notice) return null;
+  if (notice) {
+    // db.js showSnapshotUpdate: the view on screen stays as it was read (nothing is mixed)
     return (
-      <div class="banner banner-info" role="status">
+      <div id="snapshot-update" class="banner banner-info note" role="status">
         <RefreshCw size={15} />
-        <span><b>A new version of the database is available.</b> What is on screen was read from the version this page opened; nothing was mixed.</span>
-        <button type="button" class="btn btn-primary" onClick={() => { const s = legacy.value?.source(); if (s?.label) void legacy.value?.openUrl(s.label); }}>Load the new version</button>
+        <span>{notice === "open" ? "The database is being updated — Reload to try again." : "A newer snapshot was published — Reload to update."}</span>
+        <button type="button" class="btn btn-primary" onClick={() => location.reload()}>Reload</button>
       </div>
     );
   }

@@ -305,6 +305,7 @@ pub fn page_with_data(
     project: Option<&ProjectMeta>,
     data: &[&str],
 ) -> String {
+    let build = meta.and_then(|m| m.build_id.clone());
     let meta = meta.map_or(
         serde_json::Value::Null,
         |m| serde_json::json!({ "url": db_urls.first(), "size": m.size, "buildId": m.build_id, "sha256": m.sha256 }),
@@ -333,16 +334,23 @@ pub fn page_with_data(
     };
     let name = project.and_then(|p| p.name.as_deref()).unwrap_or("Project");
     // The first view reads these: fetch them with the app, in parallel.
-    let preloads: String = ["bootstrap.json", "problems.json"]
-        .iter()
-        .filter(|f| data.contains(f))
-        .map(|f| {
-            format!(
-                "<link rel=\"preload\" href=\"{}/{f}\" as=\"fetch\" crossorigin>\n",
-                crate::project::explore_data::DATA_DIR
-            )
-        })
-        .collect::<String>()
+    // the published collection manifest (explore_index.rs), which the navigation reads
+    let manifest = build.map_or_else(String::new, |b| {
+        format!(
+            "<link rel=\"preload\" href=\"data/bootstrap.json?v={b}\" as=\"fetch\" crossorigin>\n"
+        )
+    });
+    let preloads: String = manifest
+        + &["bootstrap.json", "problems.json"]
+            .iter()
+            .filter(|f| data.contains(f))
+            .map(|f| {
+                format!(
+                    "<link rel=\"preload\" href=\"{}/{f}\" as=\"fetch\" crossorigin>\n",
+                    crate::project::explore_data::DATA_DIR
+                )
+            })
+            .collect::<String>()
         + &format!("<link rel=\"preload\" href=\"{ASSETS_DIR}/legacy.js\" as=\"script\">");
     TEMPLATE
         .replace("__TITLE__", &html_escape(title))

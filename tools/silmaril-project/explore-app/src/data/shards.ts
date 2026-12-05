@@ -3,7 +3,7 @@
 // (the same probe the runtime makes to open it) and uses the data only when both match; for any
 // other file every view reads SQLite as before.
 import { signal } from "@preact/signals";
-import { DATA, PARAMS, defaultDbUrl } from "../config";
+import { DATA, DB_META, PARAMS, defaultDbUrl } from "../config";
 import { S, type ProblemStatus, type StatusRow } from "../lib/status";
 
 export interface DbObject { name: string; type: "table" | "view"; rows: number | null; columns: string[] }
@@ -17,8 +17,6 @@ export interface Bootstrap {
   projects: Record<string, unknown>[];
   meta: Record<string, unknown>[];
   names: Partial<Record<"value" | "format" | "machine" | "artifact", string[]>>;
-  /** Which files next to the page the views read were there when the page was written. */
-  sidecars?: Record<string, boolean> | null;
   shards: { problems?: string; queries?: Record<string, string> };
 }
 
@@ -43,6 +41,26 @@ export interface ProblemIndex {
 }
 
 const FORMAT = "silmaril.explore-data.v1";
+
+/** The published collection manifest (`data/bootstrap.json`, explore_index.rs; DATA_CONTRACT.md):
+ * which views have records and how many, for the page's own database. */
+export interface Manifest {
+  version: 1;
+  buildId: string;
+  dbSha256: string;
+  dbSizeBytes: number;
+  projectMeta: { name: string | null; corpusOnly: boolean };
+  views: Record<string, { title: string; group: string; available: boolean; total: number }>;
+}
+export const manifest = signal<Manifest | null>(null);
+/** The same rules as the runtime's loader (shards.js): http(s), the page's build, its database. */
+export async function loadManifest(): Promise<void> {
+  const build = DB_META?.buildId;
+  if (!/^https?:$/.test(location.protocol) || !/^[0-9a-f]{64}$/.test(build || "") || PARAMS.has("db") || PARAMS.has("load")) return;
+  const m = await fetchJson<Manifest>(`data/bootstrap.json?v=${build}`);
+  if (m && m.version === 1 && m.buildId === build && m.dbSha256 === DB_META!.sha256 && m.dbSizeBytes === DB_META!.size &&
+      m.views && typeof m.views === "object" && m.projectMeta) manifest.value = m;
+}
 
 /** "loading" until the probe and bootstrap.json are in; then whether the data applies. */
 export const shardState = signal<"loading" | "valid" | "absent">("loading");

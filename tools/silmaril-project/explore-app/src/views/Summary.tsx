@@ -10,7 +10,7 @@ import { errorText, shardApplies, useAsync, useProblemIndex, titlesOf } from "..
 import type { ProblemEntry } from "../data/shards";
 import { num } from "../lib/format";
 import { S } from "../lib/status";
-import { GROUPS, navGroups } from "../nav";
+import { corpusOnly, GROUPS, NATIVE_IDS, navGroups } from "../nav";
 import { StatusBadge } from "../ui/badge";
 import { ArrowRight, BookOpen, ExternalLink, Search } from "../ui/icons";
 import { RouteSkeleton } from "../ui/skeleton";
@@ -150,14 +150,17 @@ function ProblemTable({ list, limit }: { list: ProblemEntry[]; limit: number }) 
   );
 }
 
+// The map of the project's areas: every featured view the runtime registers (as the runtime's own
+// index did), whether or not its collection has records yet; the sidebar lists only those that do.
 function ExploreCards() {
-  const groups = navGroups.value;
+  navGroups.value;
+  const l = legacy.value;
   const shown = GROUPS.map((g) => {
-    const live = groups.find((x) => x.key === g.key);
     const f = FEATURED[g.key];
-    const items = (f?.featured || []).map((id) => live?.items.find((i) => i.id === id)).filter(Boolean) as { id: string; title: string; hint: string }[];
+    const items = (f?.featured || []).map((id) => g.items.find((i) => i.id === id))
+      .filter((i): i is (typeof g.items)[number] => !!i && (!l || l.views.has(i.id) || NATIVE_IDS.has(i.id)));
     return { g, f, items };
-  }).filter((x) => x.items.length);
+  }).filter((x) => x.items.length && !corpusOnly.value);
   return (
     <section class="explore-index" aria-label="Explore the project">
       {shown.map(({ g, f, items }) => (

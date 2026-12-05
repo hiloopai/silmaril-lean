@@ -3,7 +3,7 @@
 // through `window.ExploreApp` (the hooks below), and the shell calls it through
 // `window.ExploreLegacy` (explore/main.js).
 import { signal } from "@preact/signals";
-import { ASSETS, DATA, PARAMS } from "../config";
+import { ASSETS, DATA, DB_META, PARAMS } from "../config";
 import type { Backend, Legacy } from "../env";
 import { xs } from "../env";
 import { problemShard, shardDbUrl, shardState, bootstrap, takeProbe } from "./shards";
@@ -15,6 +15,8 @@ export const dbVersion = signal(0);
 export const tablesSig = signal<Set<string> | null>(null);
 /** Whether the open database is the one explore-data/ describes. */
 export const precomputedOpen = signal(false);
+/** Whether the open database is the page's own (DB_META; the manifest describes it). */
+export const ownOpen = signal(true);
 export const navVersion = signal(0);
 export const runtimeError = signal<string | null>(null);
 /** The open database changed on the server (the runtime's `noteChanged`): the banner offers it. */
@@ -77,9 +79,12 @@ function sqlJsWasm(): Promise<ArrayBuffer> {
 }
 
 export interface AppHooks {
-  route(): Promise<void>;
+  route(initial: boolean): Promise<void>;
   navChanged(): void;
 }
+/** A newer snapshot was published (db.js `showSnapshotUpdate`): "read" while the page reads the
+ * one it opened, "open" when opening failed because of it. The banner offers a reload. */
+export const snapshotNotice = signal<"read" | "open" | null>(null);
 
 /** Install `window.ExploreApp` and load the runtime. */
 export function startRuntime(hooks: AppHooks): void {
@@ -91,6 +96,7 @@ export function startRuntime(hooks: AppHooks): void {
       // at the probed length (vfs.js then pins its ETag); a whole download is not checked here.
       const pre = shardState.value === "valid" && url === shardDbUrl && /^lazy/.test(b.mode) && b.size === bootstrap.value?.db.size;
       precomputedOpen.value = pre;
+      ownOpen.value = label === DB_META?.url && b.size === DB_META?.size && !b.mode.includes("differs");
       current = wrap(b, pre);
       return current;
     },
@@ -112,7 +118,8 @@ export function startRuntime(hooks: AppHooks): void {
     },
     navChanged: () => { navVersion.value++; hooks.navChanged(); },
     sourceChanged: (message: string) => { sourceProblem.value = message; },
-    route: () => hooks.route(),
+    route: (initial = false) => hooks.route(initial),
+    snapshotUpdate: (kind: "read" | "open" | null) => { snapshotNotice.value = kind; },
     legacyReady(bridge: Legacy) {
       setRouteToken(() => bridge.routeToken());
       legacy.value = bridge;
@@ -142,6 +149,10 @@ export function startRuntime(hooks: AppHooks): void {
       await Promise.all([vendor("httpvfs"), vendor("sqljs"), sourceMeta()]);
       await loadScript(ASSETS + "legacy.js");
       if (!legacy.value) throw new Error("the view runtime did not start");
+      // the runtime's own reader of the published manifest (shards.js): its navigation rules and,
+      // when SQLite cannot open, its static first views (db.js boot) use it
+      const shards = (window as unknown as { ExplorerShards?: { bootstrap(): Promise<unknown> } }).ExplorerShards;
+      if (shards) await shards.bootstrap().catch(() => null);
       if (PARAMS.get("boot") !== "off") await legacy.value.boot();
     } catch (e) {
       runtimeError.value = String((e as Error)?.message || e);

@@ -21,7 +21,8 @@ reads a declaration's file from `raw.githubusercontent.com` at the pinned commit
 | `explore-assets/app.js`, `app.css`, `*.woff2` | the app shell (`tools/silmaril-project/explore-app`, below) and its fonts (Inter, JetBrains Mono; OFL-1.1) |
 | `explore-assets/legacy.js` | the view runtime, bundled from the files of `explore/` |
 | `explore-assets/vendor/…` | the pinned sql.js, sql.js-httpvfs, cytoscape, dagre and cytoscape-dagre ([vendor/README.md](../../tools/silmaril-project/src/project/explore/vendor/README.md)) |
-| `explore-data/` | data precomputed for the default database (below), and the source links' module map |
+| `data/` | the published collections of the default database ([DATA_CONTRACT.md](../../tools/silmaril-project/src/project/explore/DATA_CONTRACT.md): the manifest of views with their counts, and first-viewport collections) |
+| `explore-data/` | the exact first-rendering results and the full problem index for the default database (below), and the source links' module map |
 | `explore-sw.js`, `explore-mermaid.js` | the range cache and the Mermaid bundle |
 
 `explore-assets/` and `explore-data/` belong to `sil project explore`, which replaces them on every
@@ -60,8 +61,8 @@ the same place, so a view another task registers needs nothing from the shell.
 what the first views would otherwise read over HTTP (`explore_data.rs`):
 
 - `bootstrap.json`: the database's identity (size, SHA-256, its 100-byte SQLite header), its tables
-  and views with their columns and row counts, its indexes, the project and meta rows, the name lists
-  of the small registries, and which of the files other views read are next to the page;
+  and views with their columns and row counts, its indexes, the project and meta rows, and the name
+  lists of the small registries;
 - `problems.json`: every problem, columnar, with exactly what the status semantics read and the
   title, module and detachment the lists show (16,488 problems: 30 kB gzipped);
 - `q/<view>.json`: the results of the statements each view runs on its first rendering, listed in
@@ -70,8 +71,13 @@ what the first views would otherwise read over HTTP (`explore_data.rs`):
   (statements for tables a database lacks are skipped), and each result is what SQLite returns for
   that statement on those bytes.
 
-The page uses this data only for the file it describes: it reads the served file's length and first
-100 bytes (one Range request, made in parallel with `bootstrap.json`) and compares them. For any other
+The navigation lists the views the collection manifest (`data/bootstrap.json`, DATA_CONTRACT.md)
+says have records, with their counts, so a project without Wasm, ELF or WAST files shows none of
+those views; another database (a `?db=` URL, a chosen file) is read for its tables instead.
+
+The page uses `explore-data/` only for the file it describes: it reads the served file's length and
+first 100 bytes (the Range request that opens it, made in parallel with `bootstrap.json`) and
+compares them. For any other
 file (a `?db=` URL, a chosen file, a rebuilt database) every view reads SQLite as before, and
 `?data=off` turns the data off. On silmaril's own 880 MB database the first view is drawn in about
 0.3 s from a cold browser, before SQLite has opened, where the earlier page read 19 MB in 293 range
@@ -459,7 +465,7 @@ Explorer.registerView({
 
 The shell groups the navigation (`explore-app/src/nav.ts`: Overview, Problems & proofs, Logic &
 models, Programs & binaries, Project data) and lists a view only when the database has its tables,
-or, for the views that read files next to the page, when those files were there when `explore` ran.
+or, for the views that read files next to the page, when the collection manifest lists records.
 A registered top-level route outside the listed groups appears under More. A detail route
 highlights its `tab` and keeps its own hash. Narrow screens open the same navigation with the
 **Browse views** button.

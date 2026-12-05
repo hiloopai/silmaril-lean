@@ -21,7 +21,7 @@ export interface ProjectMeta {
 
 export const PARAMS = new URLSearchParams(location.search);
 export const DB_URLS: string[] = json<string[]>("db-urls", []);
-export const DB_META = json<{ url: string; size: number; sha256: string } | null>("db-meta", null);
+export const DB_META = json<{ url: string; size: number; sha256: string; buildId?: string | null } | null>("db-meta", null);
 export const PROJECT_META = json<ProjectMeta | null>("project-meta", null);
 export const PAGE_TITLE = document.title;
 

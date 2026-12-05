@@ -49,21 +49,6 @@ pub struct Precomputed {
     pub notes: Vec<String>,
 }
 
-/// Files next to the page that views read (written by other tools, e.g. `make pages`): the page
-/// lists a view only when what it reads is there. Missing at generation time means missing.
-pub const SIDECARS: &[&str] = &[
-    "compiler/integration.json",
-    "compiler-artifacts/index.json",
-    "elf/index.json",
-    "elf/sqlelf/index.json",
-    "wasm/index.json",
-    "wast/report.json",
-    "containers-examples.json",
-    "component-tests/report.json",
-    "acceptor-runs.json",
-    "named-logic.json",
-];
-
 /// What the page knows about the database file it was generated for.
 pub struct DbIdentity<'a> {
     /// The URL the page opens it at, relative to the page.
@@ -396,7 +381,6 @@ pub fn precompute(
     db_path: &Path,
     db: &DbIdentity<'_>,
     manifest: &str,
-    site: Option<&Path>,
 ) -> Result<Precomputed, String> {
     let conn = Connection::open_with_flags(
         db_path,
@@ -501,9 +485,6 @@ pub fn precompute(
         "projects": if has("projects") { objects(&conn, "SELECT * FROM projects ORDER BY origin DESC, name LIMIT 50") } else { Vec::new() },
         "meta": if has("meta") { objects(&conn, "SELECT * FROM meta LIMIT 100") } else { Vec::new() },
         "names": name_lists,
-        "sidecars": site.map_or(Value::Null, |dir| Value::Object(
-            SIDECARS.iter().map(|f| (f.to_string(), json!(dir.join(f).is_file()))).collect(),
-        )),
         "shards": shards,
     });
     files.insert(0, ("bootstrap.json".to_string(), json_bytes(&bootstrap)));
@@ -565,17 +546,13 @@ mod tests {
             {"kind": "query", "sql": "SELECT * FROM missing_table", "params": []},
             {"kind": "query", "sql": "DELETE FROM problems", "params": []},
             {"kind": "exec", "sql": "SELECT b FROM blobs", "params": []}]}}"#;
-        std::fs::create_dir_all(_d.path().join("wasm")).unwrap();
-        std::fs::write(_d.path().join("wasm/index.json"), "{}").unwrap();
-        let out = precompute(&path, &id(b"SQLite format 3\0"), manifest, Some(_d.path())).unwrap();
+        let out = precompute(&path, &id(b"SQLite format 3\0"), manifest).unwrap();
         let file = |n: &str| -> Value {
             serde_json::from_slice(&out.files.iter().find(|(f, _)| f == n).unwrap().1).unwrap()
         };
         let boot = file("bootstrap.json");
         assert_eq!(boot["format"], FORMAT);
         assert_eq!(boot["schema"], "silmaril.project-db.v0.1");
-        assert_eq!(boot["sidecars"]["wasm/index.json"], true);
-        assert_eq!(boot["sidecars"]["wast/report.json"], false);
         assert_eq!(boot["db"]["header"], "U1FMaXRlIGZvcm1hdCAzAA==");
         let problems = boot["objects"]
             .as_array()

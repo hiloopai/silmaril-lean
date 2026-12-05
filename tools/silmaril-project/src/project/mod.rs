@@ -1634,7 +1634,6 @@ pub fn run(command: Command) -> Result<()> {
                                 header: &header,
                             },
                             explore_data::HOT_QUERIES,
-                            Some(out_parent),
                         )
                         .map_err(|e| eprintln!("note: no precomputed data ({e})"))
                         .ok(),

@@ -19,6 +19,8 @@ export interface NativeProps {
   ready: (from?: "data" | "sql" | "cache") => void;
   /** The view has drawn its primary content; the rest follows (ready then settles the route). */
   paint: (from?: "data" | "sql" | "cache") => void;
+  /** The view's first reading failed in a way the database open handles (a snapshot change). */
+  fail: (e: unknown) => void;
 }
 export interface NativeView {
   id: string;
@@ -86,26 +88,32 @@ function settle(id: string, from: "data" | "sql" | "cache", tok: number) {
   if (legacy.value?.backend()) void legacy.value.updateStats().catch(() => {});
 }
 
-function showNative(v: NativeView, r: Route, tok: number) {
+function showNative(v: NativeView, r: Route, tok: number): Promise<void> {
   const l = legacy.value;
   if (l) l.beginRoute();
   if (!main!.contains(nativeHost)) main!.replaceChildren(nativeHost);
   let done = false;
+  let resolveFirst!: () => void, rejectFirst!: (e: unknown) => void;
+  const first = new Promise<void>((res, rej) => { resolveFirst = res; rejectFirst = rej; });
+  first.catch(() => {});
   const ready = (from: "data" | "sql" | "cache" = "data") => {
     if (done || tok !== token) return;
     done = true;
     settle(v.id, from, tok);
+    resolveFirst();
   };
+  const fail = (e: unknown) => { if (!done && tok === token) rejectFirst(e); };
   const paint = (from: "data" | "sql" | "cache" = "data") => {
     markPaint(v.id, from, tok);
     if (tok === token) { pending.value = false; main!.removeAttribute("aria-busy"); }
   };
   const C = v.component;
-  render(<C key={v.id} route={r} ready={ready} paint={paint} />, nativeHost);
+  render(<C key={v.id} route={r} ready={ready} paint={paint} fail={fail} />, nativeHost);
   nativeMounted = true;
+  return first;
 }
 
-async function showLegacy(id: string, r: Route, tok: number) {
+async function showLegacy(id: string, r: Route, tok: number, initial: boolean) {
   const l = legacy.value;
   if (!l || !l.backend()) {
     // the runtime or the database is still opening: a skeleton, unless a page is on screen
@@ -128,16 +136,19 @@ async function showLegacy(id: string, r: Route, tok: number) {
   if (tok !== token) return;
   const before = performance.now();
   const res = await l.renderView(view, r.arg, {
-    commit() {
-      unmountNative();
-    },
+    initial,
+    // the runtime's page replaces whatever was there (a native view, detached, stays mounted
+    // until the new page is in, so a snapshot change can put it back)
+    commit() {},
   });
   if (tok !== token || res === "superseded") return;
+  if (res !== "changed") unmountNative();
   settle(view.id, performance.now() - before < 30 ? "cache" : "sql", tok);
 }
 
-/** Show the current route. `force`: re-render even if it is on screen (a new database). */
-export async function show(force = false, silent = false) {
+/** Show the current route. `force`: re-render even if it is on screen (a new database);
+ * `initial`: the database's first rendering, whose failure the database open handles (thrown). */
+export async function show(force = false, silent = false, initial = false) {
   if (!main) return;
   const r = route.value;
   const id = resolveId(r);
@@ -153,7 +164,7 @@ export async function show(force = false, silent = false) {
     if (!xs().busy) xs().hash = location.hash;
     if (native && nativeMounted && main.contains(nativeHost)) {
       const C = native.component;
-      render(<C key={native.id} route={r} ready={() => {}} paint={() => {}} />, nativeHost);
+      render(<C key={native.id} route={r} ready={() => {}} paint={() => {}} fail={() => {}} />, nativeHost);
     }
     return;
   }
@@ -176,9 +187,11 @@ export async function show(force = false, silent = false) {
         last = null;
         return;
       }
-      showNative(native, r, tok);
-    } else await showLegacy(id, r, tok);
+      const first = showNative(native, r, tok);
+      if (initial && native.db) await first;
+    } else await showLegacy(id, r, tok, initial);
   } catch (e) {
+    if (initial) throw e;
     if (tok === token) { s.busy = false; pending.value = false; console.error(e); }
   }
   if (tok === token && !native && !legacy.value?.backend()) last = null;
@@ -195,10 +208,10 @@ export function startOutlet(el: HTMLElement) {
   });
 }
 
-/** The runtime opened a database (`useDb` calls `route()`): draw the current route on it. */
-export function reroute(): Promise<void> {
+/** The runtime opened a database (`useDb` calls `route(true)`) or re-renders: draw the route on it. */
+export function reroute(initial = false): Promise<void> {
   last = null;
-  return show(true);
+  return show(true, false, initial);
 }
 
 export const currentRoute = () => parseHash(location.hash);

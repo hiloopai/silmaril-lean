@@ -3,8 +3,8 @@
 // registers with a navigation position and no group here is listed under More. Every route stays
 // reachable by its link whether or not it is listed.
 import { computed } from "@preact/signals";
-import { bootstrap } from "./data/shards";
-import { legacy, navVersion, tablesSig } from "./data/runtime";
+import { bootstrap, manifest } from "./data/shards";
+import { legacy, navVersion, ownOpen, tablesSig } from "./data/runtime";
 
 export type Icon =
   | "gauge" | "trend" | "graph" | "folder" | "list" | "sigma" | "logic" | "system" | "translate" | "language"
@@ -14,11 +14,9 @@ export type Icon =
 export interface NavItem { id: string; title: string; icon: Icon; hint: string; when?: (t: Avail) => boolean }
 export interface NavGroup { key: string; title: string; items: NavItem[] }
 
-export interface Avail { has(t: string): boolean; rows(t: string): number | null; known: boolean; file(f: string): boolean }
+export interface Avail { has(t: string): boolean; rows(t: string): number | null; known: boolean }
 
 const any = (...ts: string[]) => (a: Avail) => ts.some((t) => a.has(t) && a.rows(t) !== 0);
-/** A view that reads files next to the page: listed when one of them is there. */
-const file = (...fs: string[]) => (a: Avail) => fs.some((f) => a.file(f));
 
 export const GROUPS: NavGroup[] = [
   { key: "overview", title: "Overview", items: [
@@ -39,14 +37,14 @@ export const GROUPS: NavGroup[] = [
   ] },
   { key: "toolchain", title: "Programs & binaries", items: [
     { id: "corpus", title: "Corpus", icon: "corpus", hint: "The public binary corpus", when: any("corpus_artifacts") },
-    { id: "compiler", title: "Compiler", icon: "compiler", hint: "Compiler explorer fixtures", when: file("compiler/integration.json") },
+    { id: "compiler", title: "Compiler", icon: "compiler", hint: "Compiler explorer fixtures" },
     { id: "ir", title: "IR", icon: "ir", hint: "Typed IR families, subsets and models", when: any("ir_families") },
-    { id: "c-artifacts", title: "C", icon: "c", hint: "C artifacts and their checks", when: file("compiler-artifacts/index.json") },
-    { id: "elf", title: "ELF", icon: "chip", hint: "ELF files: regions, functions, theorems", when: file("elf/index.json", "compiler-artifacts/index.json") },
-    { id: "wasm", title: "Wasm", icon: "wasm", hint: "Wasm components, modules and function CFGs", when: file("wasm/index.json") },
-    { id: "wast", title: "WAST", icon: "flask", hint: "The spec test-suite slice", when: file("wast/report.json") },
-    { id: "containers", title: "Containers", icon: "box", hint: "Container worked examples", when: file("containers-examples.json") },
-    { id: "component-tests", title: "Component tests", icon: "test", hint: "Component test runs and the oracle", when: file("component-tests/report.json") },
+    { id: "c-artifacts", title: "C", icon: "c", hint: "C artifacts and their checks" },
+    { id: "elf", title: "ELF", icon: "chip", hint: "ELF files: regions, functions, theorems" },
+    { id: "wasm", title: "Wasm", icon: "wasm", hint: "Wasm components, modules and function CFGs" },
+    { id: "wast", title: "WAST", icon: "flask", hint: "The spec test-suite slice" },
+    { id: "containers", title: "Containers", icon: "box", hint: "Container worked examples" },
+    { id: "component-tests", title: "Component tests", icon: "test", hint: "Component test runs and the oracle" },
     { id: "machines", title: "Machines", icon: "machine", hint: "Finite machine documents", when: any("machines") },
   ] },
   { key: "data", title: "Project data", items: [
@@ -75,16 +73,17 @@ export const avail = computed<Avail>(() => {
   const t = tablesSig.value;
   const boot = bootstrap.value;
   const counts = new Map((boot?.objects || []).map((o) => [o.name, o.rows]));
-  const files = boot?.sidecars;
-  // unknown (no explore-data/, or written before it said): listed, as before
-  const file = (f: string) => !files || !(f in files) || files[f];
-  if (t) return { has: (n) => t.has(n), rows: (n) => (counts.has(n) ? counts.get(n)! : null), known: true, file };
-  if (boot) return { has: (n) => counts.has(n), rows: (n) => counts.get(n) ?? null, known: true, file };
-  return { has: () => true, rows: () => null, known: false, file };
+  if (t) return { has: (n) => t.has(n), rows: (n) => (counts.has(n) ? counts.get(n)! : null), known: true };
+  if (boot) return { has: (n) => counts.has(n), rows: (n) => counts.get(n) ?? null, known: true };
+  return { has: () => true, rows: () => null, known: false };
 });
 
+/** The published manifest, while the open database is the page's own (else live discovery). */
+export const pageManifest = computed(() => (ownOpen.value ? manifest.value : null));
+
 /** A standalone corpus database (corpus tables, no project): only Corpus and SQL. */
-export const corpusOnly = computed(() => avail.value.known && avail.value.has("corpus_artifacts") && !avail.value.has("projects"));
+export const corpusOnly = computed(() => pageManifest.value?.projectMeta.corpusOnly ??
+  (avail.value.known && avail.value.has("corpus_artifacts") && !avail.value.has("projects")));
 
 export interface ShownGroup { key: string; title: string; items: NavItem[] }
 
@@ -96,7 +95,11 @@ export const navGroups = computed<ShownGroup[]>(() => {
     return [{ key: "corpus", title: "Corpus", items: [GROUPS[3].items[0], GROUPS[4].items[3]] }];
   }
   const registered = l?.views;
-  const listed = (i: NavItem) => (!i.when || !a.known || i.when(a)) && (!registered || registered.has(i.id) || NATIVE_IDS.has(i.id));
+  const man = pageManifest.value;
+  // the manifest says which collections have records (registries and the files next to the page);
+  // a view it does not list, or another database, is decided by the tables
+  const has = (i: NavItem) => (man && man.views[i.id] ? man.views[i.id].available : !i.when || !a.known || i.when(a));
+  const listed = (i: NavItem) => has(i) && (!registered || registered.has(i.id) || NATIVE_IDS.has(i.id));
   const groups: ShownGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter(listed) })).filter((g) => g.items.length);
   if (registered) {
     const known = new Set(GROUPS.flatMap((g) => g.items.map((i) => i.id)));
