@@ -276,9 +276,11 @@ jobs:
       - name: Build the Lake targets and run the checks they select, on prove
         if: env.CHECK_TARGETS != ''
         run: |
+          # The full suite runs its check groups four at a time, which splits check-runtime-core
+          # (Makefile CHECK_GROUPS); scoped runs keep two.
           check_jobs=2
           if [[ '${{ steps.targets.outputs.full-suite }}' == 'true' ]]; then
-            check_jobs=3
+            check_jobs=4
           fi
           "$RUNNER_TEMP/prove/bin/python" scripts/ci-targets.py \
             --prove-check-jobs "$check_jobs" "$CHECK_TARGETS"
