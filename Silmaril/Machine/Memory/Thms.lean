@@ -1,13 +1,13 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
-public import Silmaril.Prelude.PossibleString.PackedSlice.Thms
+public import Silmaril.Prelude.Cellwise.PackedSlice.Thms
 import Silmaril.Proofs.Machine.Memory.Laws
 
 @[expose] public section
 namespace Silmaril.Machine
 
-open Silmaril Silmaril.PossibleString
+open Silmaril Silmaril.Cellwise
 
 theorem Memory.determinize_apply_of_eq_singleton {p : Point UInt8} {address : Nat}
     {byte : UInt8} (h : p address = {byte}) :

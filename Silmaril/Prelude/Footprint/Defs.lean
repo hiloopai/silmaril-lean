@@ -8,8 +8,8 @@ public import Mathlib.Data.Set.Finite.Basic
 
 A `Footprint` is a set of natural addresses, wrapped in a structure so that it has
 its own name, membership, extensionality and order. It depends on Mathlib only; the
-adapters to `Interval` and to `PossibleString.Point` are separate
-modules (`Footprint.Interval`, `Silmaril.Prelude.PossibleString.Footprint.Point`).
+adapters to `Interval` and to `Cellwise.Point` are separate
+modules (`Footprint.Interval`, `Silmaril.Prelude.Cellwise.Footprint.Point`).
 
 The order is inclusion of addresses, and `Footprint` is a complete Boolean algebra
 (`⊥` has no address, `⊤` has every address, `⊔`, `⊓`, `\` and `ᶜ` act on addresses).

@@ -7,7 +7,7 @@ public meta import Silmaril.Prelude.Footprint.Interval
 
 namespace Silmaril.Machine.Memory.Footprint.Tests
 
-open Silmaril.Machine Silmaril.PossibleString Silmaril.PossibleString.Footprint Silmaril.Footprint Silmaril.Interval
+open Silmaril.Machine Silmaril.Cellwise Silmaril.Cellwise.Footprint Silmaril.Footprint Silmaril.Interval
 
 /-- Target bytes at addresses 0, 1 and 2. -/
 def target : Memory := Memory.ofReader (fun i => if i < 3 then some (UInt8.ofNat (10 + i)) else none)
@@ -37,9 +37,9 @@ example : (Memory.eraseScope (single 0) target).readByte? 0 = none := by decide
 
 -- Under the canonical embedding the executable results are the set-valued operations.
 example : (Memory.overwriteScope scope source target).point =
-    Silmaril.PossibleString.Footprint.overwrite scope source.point target.point :=
+    Silmaril.Cellwise.Footprint.overwrite scope source.point target.point :=
   Memory.point_overwriteScope _ _
-example : (Memory.patchDefined source target).point = Silmaril.PossibleString.Footprint.patch source.point target.point :=
+example : (Memory.patchDefined source target).point = Silmaril.Cellwise.Footprint.patch source.point target.point :=
   Memory.point_patchDefined _ _
 example : (Memory.restrictScope scope target).point = restrict scope.cells target.point :=
   Memory.point_restrictScope _

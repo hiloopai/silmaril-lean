@@ -1,8 +1,8 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
-public import Silmaril.Prelude.PossibleString.Agreement.Defs
-public import Silmaril.Prelude.PossibleString.Union.Defs
+public import Silmaril.Prelude.Cellwise.Agreement.Defs
+public import Silmaril.Prelude.Cellwise.Union.Defs
 
 @[expose] public section
 
@@ -10,13 +10,13 @@ universe u
 
 namespace Silmaril.Machine
 
-abbrev PossibleMemory := Silmaril.PossibleString.Point UInt8
+abbrev PossibleMemory := Silmaril.Cellwise.Point UInt8
 
 end Silmaril.Machine
 
 namespace Silmaril.Machine.PossibleMemory
 
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 abbrev PointMemory (α : Type u) := Point α
 
@@ -58,7 +58,7 @@ def rangeFootprint (destination length : Nat) : Set Nat :=
 
 def readRange (address length : Nat) : Set Nat := rangeFootprint address length
 
-/-- Restriction to a region: the canonical `PossibleString.restrict`, argument order
+/-- Restriction to a region: the canonical `Cellwise.restrict`, argument order
 memory first. -/
 noncomputable def restriction {α : Type u} (m : PointMemory α) (region : Set Nat) : PointMemory α :=
   restrict region m

@@ -2,14 +2,14 @@ module
 
 public import Silmaril.Machine.Memory.Agrees.Defs
 public import Silmaril.Machine.Memory.Thms
-public import Silmaril.Prelude.PossibleString.PackedSlice.Thms
+public import Silmaril.Prelude.Cellwise.PackedSlice.Thms
 public import Silmaril.Prelude.PackedNat.Bytes.Thms
 
 public section
 
 namespace Silmaril.Proofs.Machine.Memory.Agrees
 
-open Silmaril Silmaril.Machine Silmaril.PossibleString
+open Silmaril Silmaril.Machine Silmaril.Cellwise
 
 variable {m m' : Memory}
 

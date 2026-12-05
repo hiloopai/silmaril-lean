@@ -8,7 +8,7 @@ namespace Silmaril.Machine.PossibleMemory
 
 universe u
 
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 theorem read_length {α : Type u} (m : PointMemory α) (address length : Nat) :
     (read m address length).length = length := by

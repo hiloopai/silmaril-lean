@@ -14,6 +14,7 @@ and packed little-endian words are observed low lane first.
 
 namespace Silmaril.PossibleString.ByteObservation
 
+open Silmaril.Cellwise
 open Silmaril.Streams
 open Silmaril.Machine.HDD (File)
 

@@ -38,7 +38,7 @@ at address 2. The packed read is empty, while the indexed and filled reads of
 
 example : demo.readPacked? ⟨1, 2⟩ = none := by decide
 
-example : Silmaril.PossibleString.PackedSlice.read demo.point ⟨1, 2⟩ = ∅ :=
+example : Silmaril.Cellwise.PackedSlice.read demo.point ⟨1, 2⟩ = ∅ :=
   (Memory.readPacked?_eq_none_iff demo _).mp (by decide)
 
 example : PossibleMemory.read demo.point 1 2 = [{2}, ∅] := by

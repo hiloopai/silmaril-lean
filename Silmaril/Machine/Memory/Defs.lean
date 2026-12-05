@@ -1,12 +1,12 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Defs
-public import Silmaril.Prelude.PossibleString.PackedSlice.Defs
+public import Silmaril.Prelude.Cellwise.Defs
+public import Silmaril.Prelude.Cellwise.PackedSlice.Defs
 
 @[expose] public section
 namespace Silmaril.Machine
 
-open Silmaril Silmaril.PossibleString
+open Silmaril Silmaril.Cellwise
 
 /-- Raw packed-span observations. -/
 structure Memory.Extension where
@@ -80,15 +80,15 @@ def Memory.ofReader (read : Nat → Option UInt8) : Memory where
     | none => simp [h]
     | some value => simp [h]
 
-noncomputable def Memory.determinize (p : Silmaril.PossibleString.Point UInt8) : Memory := by
-  exact Memory.ofReader (Silmaril.PossibleString.Point.determinizeReader p)
+noncomputable def Memory.determinize (p : Silmaril.Cellwise.Point UInt8) : Memory := by
+  exact Memory.ofReader (Silmaril.Cellwise.Point.determinizeReader p)
 
-noncomputable def Memory.ofPoint (p : Silmaril.PossibleString.Point UInt8)
-    (_hp : Silmaril.PossibleString.Deterministic p) : Memory :=
+noncomputable def Memory.ofPoint (p : Silmaril.Cellwise.Point UInt8)
+    (_hp : Silmaril.Cellwise.Deterministic p) : Memory :=
   Memory.determinize p
 
-noncomputable def Memory.ofPossible (p : Silmaril.PossibleString.Point UInt8)
-    (hp : Silmaril.PossibleString.Deterministic p) : Memory :=
+noncomputable def Memory.ofPossible (p : Silmaril.Cellwise.Point UInt8)
+    (hp : Silmaril.Cellwise.Deterministic p) : Memory :=
   Memory.ofPoint p hp
 
 @[simp] theorem Memory.readByte?_ofReader (read : Nat → Option UInt8) (address : Nat) :
@@ -100,7 +100,7 @@ noncomputable def Memory.ofPossible (p : Silmaril.PossibleString.Point UInt8)
       | some byte => {byte} := rfl
 
 /-- Addresses with an executable byte. This is actual support, not a declared range bound. -/
-def Memory.footprint (m : Memory) : Set Nat := Silmaril.PossibleString.support m.point
+def Memory.footprint (m : Memory) : Set Nat := Silmaril.Cellwise.support m.point
 
 @[simp] theorem Memory.mem_footprint (m : Memory) (address : Nat) :
     address ∈ m.footprint ↔ (m.readByte? address).isSome := by
@@ -148,7 +148,7 @@ def Memory.footprint (m : Memory) : Set Nat := Silmaril.PossibleString.support m
     exact h
 
 theorem Memory.deterministic_point (m : Memory) :
-    Silmaril.PossibleString.Deterministic m.point := m.deterministic
+    Silmaril.Cellwise.Deterministic m.point := m.deterministic
 
 theorem Memory.point_of_some (m : Memory) (address : Nat) (byte : UInt8)
     (h : m.readByte? address = some byte) : byte ∈ m.point address :=
@@ -194,7 +194,7 @@ theorem Memory.ext_readByte? {m m' : Memory}
           rfl
 
 /-- The point field is the semantic reader view. -/
-abbrev Memory.toPossible (m : Memory) : Silmaril.PossibleString.Point UInt8 := m.point
+abbrev Memory.toPossible (m : Memory) : Silmaril.Cellwise.Point UInt8 := m.point
 
 
 end Silmaril.Machine

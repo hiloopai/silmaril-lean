@@ -5,7 +5,7 @@ public import Mathlib.Data.Set.Subsingleton
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril Silmaril.PossibleString
+open Silmaril Silmaril.Cellwise
 
 noncomputable section
 
