@@ -42,7 +42,9 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if python3 tests/automata/life-universality/standalone_exes.py "$PR_BASE"; then
+          scope=tests/automata/life-universality/standalone_exes.py
+          # An edit to the classifier itself must take the full proof path.
+          if git diff --quiet "$PR_BASE" HEAD -- "$scope" && python3 -I "$scope" "$PR_BASE"; then
             echo 'standalone_exes_only=true' >> "$GITHUB_OUTPUT"
             echo 'The Lake change only adds standalone executables outside the Life checkout.'
           fi

@@ -28,7 +28,7 @@ def only_adds_standalone_exes(base):
     if b".github/workflows/life-universality.yml" in changed.split(b"\0"):
         return False
     in_checkout = git("sparse-checkout", "check-rules", "-z", input=changed)
-    # This workflow calls Lake directly. It does not read the Makefile.
+    # The proof workflow invokes Lake directly, independently of the Makefile.
     if set(in_checkout.rstrip(b"\0").split(b"\0")) not in (
         {b"lakefile.toml"}, {b"lakefile.toml", b"Makefile"}
     ):
