@@ -33,7 +33,19 @@ def walking : Raw := .lambda Source.linearFormals
     (.lambda Source.baseFormals
       (.lambda Source.addressFormals
         (.lambda Source.entryFormals
-          (Source.remainder)
+          (.lambda Source.permissionUserFormals
+            (.lambda Source.permissionWriteFormals
+              (.lambda Source.permissionExecuteFormals
+                (.lambda Source.markingFormals
+                  (.lambda Source.mvFormals
+                    (.lambda Source.faultFormals
+                      (Source.remainder)
+                      Source.faultActuals)
+                    Source.mvActuals)
+                  Source.markingActuals)
+                Source.permissionExecuteActuals)
+              Source.permissionWriteActuals)
+            Source.permissionUserActuals)
           Source.entryActuals)
         Source.addressActuals)
       Source.baseActuals)

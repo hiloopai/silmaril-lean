@@ -73,5 +73,13 @@ OuterSource.body by rfl, and evaluates the outer frame and IF as the
 #7398 Pml4Walk.prelude given the walking arm's evaluation as a
 hypothesis.
 
+BodyEval.lean composes these. Through the fault frame the fault arm's
+hypotheses hold by rfl, so both permission arms of the frames after
+the entry read are the #7398 continuation, and the pinned walking arm
+is #7398's walk on its APP-VIEW branch. With Outer.split_eval, the
+complete pinned parent body evaluates to Pml4Walk.walk for every
+supplied Pml4Walk.Calls. The calls are not instantiated, and no
+external binding is closed.
+
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
