@@ -1,10 +1,14 @@
 module
 
+public import Silmaril.Logic.Smt.Defs
+
+import Silmaril.Logic.Smt.Exchange.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Thms
+meta import Silmaril.Logic.Smt.Exchange.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Defs
@@ -254,20 +258,22 @@ private def simpleName (s : String) : Bool :=
   | c :: rest => "cat_".isPrefixOf s && letter c &&
       rest.all (fun x => letter x || x == '_' || ('0' ≤ x && x ≤ '9'))
 
--- No cached CAT verdicts in this test: `Script.Holds` runs `Term.eval`
--- on all assertions in the complete script and checks the final sorts.
-private def stagedRegression : IO Bool := do
-  let some g := BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient | return false
-  let p := g.preexec 4
-  let [_, store, read] := Cat.vertices (ids p).length | return false
-  let some q := profile g 4 | return false
-  let .ok cat := Staged.compile q | return false
-  let w₀ : WitnessSmt.Choices (ids p).length := ⟨fun i => if i == read then store else i, fun i => i.val⟩
-  let original := encode w₀ 17
-  let m ← populate cat.trace original
-  let script := Staged.script q cat
-  let cell := CatSmt.Staged.Ordinary.numbered "cat" 0 (0, store, read)
-  let damaged : Model := fun x => if x == cell then .bool (m x != .bool true) else m x
+private structure StagedFixture where
+  g : BodyRead.Prepared (readFile readGlobal) converter readName observed ambient
+  q : Profile g 4
+  cat : Staged.Compiled q
+  store : Fin (Rows g 4)
+  read : Fin (Rows g 4)
+
+private def stagedFixture : Option StagedFixture := do
+  let g ← BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient
+  let [_, store, read] := Cat.vertices (Rows g 4) | none
+  let q ← profile g 4
+  let cat ← (Staged.compile q).toOption
+  return ⟨g, q, cat, store, read⟩
+
+private def checkReport (f : StagedFixture) (m : Model) : Bool := Id.run do
+  let p := f.g.preexec 4
   if h : (List.finRange (ids p).length).all (fun i =>
       let v := WitnessSmt.readInt m (WitnessSmt.name i.val)
       decide (0 ≤ v ∧ v < (ids p).length)) = true then
@@ -275,25 +281,53 @@ private def stagedRegression : IO Bool := do
       of_decide_eq_true (List.all_eq_true.mp h i (List.mem_finRange i))
     let w := WitnessSmt.decode m hm
     let z := WitnessSmt.readInt m BodyRead.Smt.readName
-    let .ok (.execution view) := GenericExtraction.Cached.extract p () (q.candidate w z) false | return false
+    let .ok (.execution view) := GenericExtraction.Cached.extract p () (f.q.candidate w z) false | return false
     let derivedOK := match view.derived with
       | [(.prim .addr, []), (.prim .data, [])] => true
       | _ => false
-    let newDecls := script.decls.drop (declarations (ids p).length).length
-    return script.wellFormed && cat.trace.checks.length == 5 &&
-      !newDecls.isEmpty && newDecls.all (simpleName ∘ Prod.fst) && decide (script.Holds m) &&
-      ((declarations (ids p).length).all fun d => m d.1 == original d.1) &&
-      m cell == .bool true && !decide (script.Holds damaged) &&
-      cat.trace.final.definitions.any (fun t => t.eval script.decls damaged == some (.bool false)) &&
-      (Staged.localAssertions q).all (fun t => t.eval script.decls damaged == some (.bool true)) &&
-      w.rf read == store && z == 17 &&
+    return w.rf f.read == f.store && z == 17 &&
       view.preexec == ⟨[⟨21, 4, .store .na⟩, ⟨22, 4, .load .na⟩], [4], [(21, 22)], []⟩ &&
       view.witness == ⟨[(21, 22)], [], []⟩ && view.blocking == ⟨[20, 21, 22], [(21, 22)], [(20, 21)]⟩ &&
       derivedOK && view.ub == [("race", [])] && view.raceFree
   else return false
 
+private def stagedRegression : IO Bool := do
+  let some f := stagedFixture | return false
+  let w : WitnessSmt.Choices (Rows f.g 4) := ⟨fun i => if i == f.read then f.store else i, fun i => i.val⟩
+  let original := encode w 17
+  let m ← populate f.cat.trace original
+  let script := Staged.script f.q f.cat
+  let base := declarations (Rows f.g 4)
+  let newDecls := script.decls.drop base.length
+  let cell := CatSmt.Staged.Ordinary.numbered "cat" 0 (0, f.store, f.read)
+  let damaged : Model := fun x => if x == cell then .bool (m x != .bool true) else m x
+  -- `Script.Holds` actually interprets all assertions, not cached verdicts.
+  return script.wellFormed && f.cat.trace.checks.length == 5 &&
+    !newDecls.isEmpty && newDecls.all (simpleName ∘ Prod.fst) && decide (script.Holds m) &&
+    base.all (fun d => m d.1 == original d.1) &&
+    m cell == .bool true && !decide (script.Holds damaged) &&
+    f.cat.trace.final.definitions.any (fun t => t.eval script.decls damaged == some (.bool false)) &&
+    (Staged.localAssertions f.q).all (fun t => t.eval script.decls damaged == some (.bool true)) && checkReport f m
+
+public structure SolverSample where
+  script : Script
+  excludesLiteral : Script
+  checkReport : Model → Bool
+
+/-- The opt-in solver driver uses the very same checked fixture and report test.
+Its script deliberately does not fix irrelevant choices using the canonical model. -/
+public def solverSample : Option SolverSample := do
+  let f ← stagedFixture
+  let script := Staged.script f.q f.cat
+  let eq := WitnessSmt.bin .eq (.var BodyRead.Smt.readName) (.int 17)
+  let deny := Term.app .not (.cons eq .nil)
+  return ⟨script, ⟨script.cmds.dropLast ++ [.assert deny, .checkSat]⟩, checkReport f⟩
+
 #eval do
   unless ← stagedRegression do
     throw (IO.userError "the complete staged global-reader script regression failed")
+  let some sample := solverSample | throw (IO.userError "cannot prepare the staged solver fixture")
+  unless (Exchange.request sample.script true).isSome && (Exchange.request sample.excludesLiteral false).isSome do
+    throw (IO.userError "the staged fixture did not round-trip through the SMT-LIB byte reader")
 
 end Silmaril.Tests.Cerberus.BmcGlobalScalarInit
