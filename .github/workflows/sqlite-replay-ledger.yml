@@ -1,33 +1,61 @@
 name: SQLite strict replay
 
+# Pull requests: the `route` job (tools/sqlite-replay-ledger/route.py) reads the merge commit's
+# change from its base and runs the cold replay when a changed path can reach what the replay
+# reads: its drivers, recipes, fixtures and pins, the import closure of roots.txt, the files
+# those modules read, and Lake configuration. Scheduled and manual runs always replay.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/sqlite-replay-ledger.yml'
-      - 'tools/sqlite-*/**'
-      - 'tools/compiler-explorer/Replay.lean'
-      - 'scripts/sqlite-pure-batch-a/**'
-      - 'corpus/**/sqlite/**'
-      - 'Silmaril/**/*Sqlite*/**'
-      - 'Silmaril/**/LeafBundle/**'
-      - 'Silmaril/**/PureLeaf/**'
-      - 'Silmaril/**/TranslationRecord/**'
-      - 'examples/sqlite-source-spec/**'
-      - 'lean-toolchain'
-      - 'lake-manifest.json'
+  # Nightly on main, a backstop to the pull-request routing.
+  schedule:
+    - cron: '43 6 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A pull request's new push cancels its own running replay. Scheduled and manual runs each get a
+# group of their own: nothing cancels them, and they cancel nothing.
 concurrency:
-  group: sqlite-replay-${{ github.ref }}
-  cancel-in-progress: true
+  group: sqlite-replay-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  route:
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.route.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its base, HEAD^1.
+          fetch-depth: 2
+      - name: Test the router
+        run: python3 -B tools/sqlite-replay-ledger/test_route.py
+      - name: Choose whether the change reaches the replay
+        id: route
+        shell: bash
+        # The base's router decides when it has one, so a change cannot route itself.
+        run: |
+          router=tools/sqlite-replay-ledger/route.py
+          if git cat-file -e "HEAD^1:$router" 2>/dev/null; then
+            git show "HEAD^1:$router" > "$RUNNER_TEMP/route.py"
+          else
+            cp "$router" "$RUNNER_TEMP/route.py"
+          fi
+          python3 -I -B "$RUNNER_TEMP/route.py" --base HEAD^1 --head HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+
   strict:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: route
+    # A pull request replays unless the router succeeded and found no path that reaches it.
+    if: >-
+      !cancelled() && !github.event.pull_request.draft &&
+      (github.event_name != 'pull_request' || needs.route.result != 'success' ||
+       needs.route.outputs.full != 'false')
     runs-on: ubuntu-24.04
     # A cold runner also builds the Mathlib closure for the source and IR checks.
     timeout-minutes: 75
@@ -65,11 +93,24 @@ jobs:
               sha256sum ledger.json first-milestone.json > SHA256SUMS
             ' 2>&1 | tee "$RUNNER_TEMP/sqlite-ledger/replay.log"
           test -s "$RUNNER_TEMP/sqlite-ledger/replay/ledger.json"
+      - name: Check that roots.txt covers every module the replay built
+        run: python3 -I -B tools/sqlite-replay-ledger/route.py --check-built "$RUNNER_TEMP/sqlite-ledger/replay.log"
+      - name: Record the run
+        if: always()
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          jq -n --arg event "$EVENT" --arg ref "$REF" --arg commit "$(git rev-parse HEAD)" \
+            --arg workflow_sha "$WORKFLOW_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{$event, $ref, $commit, $workflow_sha, $run, $attempt}' > "$RUNNER_TEMP/sqlite-ledger/run.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: sqlite-strict-replay
           path: |
+            ${{ runner.temp }}/sqlite-ledger/run.json
             ${{ runner.temp }}/sqlite-ledger/replay.log
             ${{ runner.temp }}/sqlite-ledger/replay/ledger.json
             ${{ runner.temp }}/sqlite-ledger/replay/first-milestone.json
@@ -88,4 +129,5 @@ jobs:
             ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-diagnostic-predicates/live-records.json
             ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-getters-*/*.txt
             ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-getters-*/*.lean
-          retention-days: 14
+          # Main's scheduled and manual receipts are kept longer, to find the last passing commit.
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 30 }}

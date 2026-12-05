@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Decide whether a pull request needs the cold SQLite strict replay.
+
+A changed path selects the replay when it is:
+- Lake configuration, the manifest or the toolchain;
+- a Lean module in the replay's import closure at the base or at the head: the
+  modules `roots.txt` names and everything they import;
+- a file a closure module names in a string literal (`include_bytes`,
+  `kbytes_def … from_file`), or a `needs` input of a library holding one;
+- under DRIVERS: the replay's workflow, drivers, recipes, fixtures and pins;
+- under MODULE_DIRS, unless it is an added Lean module outside the closure.
+
+DRIVERS and MODULE_DIRS are the workflow's former `paths` filter. A rename is
+a deletion and an addition, so both names are checked. Both trees are read
+through Git, so the number of changed files does not matter. Any error selects
+the replay.
+
+`--check-built LOG` keeps `roots.txt` complete: it fails when the replay's log
+shows Lake building a workspace module outside the closure.
+"""
+
+import argparse
+import os
+import posixpath
+import re
+import subprocess
+import sys
+import tomllib
+
+ROOTS = "tools/sqlite-replay-ledger/roots.txt"
+DRIVERS = [
+    ".github/workflows/sqlite-replay-ledger.yml",
+    "tools/sqlite-*/**",
+    "tools/compiler-explorer/Replay.lean",
+    "scripts/sqlite-pure-batch-a/**",
+    "corpus/**/sqlite/**",
+    "examples/sqlite-source-spec/**",
+    "tests/cfront/word-diamond/**",
+]
+MODULE_DIRS = [
+    "Silmaril/**/*Sqlite*/**",
+    "Silmaril/**/LeafBundle/**",
+    "Silmaril/**/PureLeaf/**",
+    "Silmaril/**/TranslationRecord/**",
+]
+CONFIG = ["lean-toolchain", "lake-manifest.json", "lakefile.*", "lake-*"]
+
+IMPORT = re.compile(r"^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.'«»]+)", re.M)
+STRING = re.compile(r'"([^"\n\\]{1,400})"')
+BUILT = re.compile(r"\bBuilt ([\w.'«»]+)")
+
+
+def matches(path, globs):
+    for pattern in globs:
+        regex = re.escape(pattern).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*")
+        if re.fullmatch(regex.replace(r"\*", "[^/]*"), path):
+            return True
+    return False
+
+
+class Tree:
+    """The files of one revision, read through one `git cat-file` process."""
+
+    def __init__(self, rev, root="."):
+        self.rev, self.cache = rev, {}
+        out = subprocess.run(["git", "-C", root, "ls-tree", "-r", "-z", "--name-only", rev],
+                             check=True, capture_output=True).stdout
+        self.paths = set(out.decode().split("\0")) - {""}
+        self.git = subprocess.Popen(["git", "-C", root, "cat-file", "--batch"],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def read(self, path):
+        if path not in self.cache:
+            self.git.stdin.write(f"{self.rev}:{path}\n".encode())
+            self.git.stdin.flush()
+            header = self.git.stdout.readline().split()
+            if len(header) != 3:
+                raise ValueError(f"cannot read {path} at {self.rev}")
+            self.cache[path] = self.git.stdout.read(int(header[2]) + 1)[:-1].decode(errors="replace")
+        return self.cache[path]
+
+    def close(self):
+        self.git.stdin.close()
+        self.git.wait()
+        self.git.stdout.close()
+
+
+def roots(tree):
+    if ROOTS not in tree.paths:
+        return set()
+    return {line.strip() for line in tree.read(ROOTS).splitlines()
+            if line.strip() and not line.startswith("#")}
+
+
+def lake_glob(module, pattern):
+    if pattern.endswith(".+"):
+        return module.startswith(pattern[:-1])
+    if pattern.endswith(".*"):
+        return module == pattern[:-2] or module.startswith(pattern[:-1])
+    return module == pattern
+
+
+def modules(tree, config):
+    """Each workspace module's file, for every library and executable source directory."""
+    targets = config.get("lean_lib", []) + config.get("lean_exe", [])
+    src_dirs = sorted({t.get("srcDir", ".").strip("/") or "." for t in targets} | {"."})
+    found = {}
+    for path in sorted(tree.paths):
+        for src in src_dirs:
+            prefix = "" if src == "." else src + "/"
+            if path.endswith(".lean") and path.startswith(prefix):
+                found.setdefault(path[len(prefix):-5].replace("/", "."), path)
+    return found
+
+
+def closure(tree, start):
+    """The closure's module names and files, and the other files its modules read."""
+    config = tomllib.loads(tree.read("lakefile.toml"))
+    files_of = modules(tree, config)
+    seen, stack = set(), sorted(start)
+    while stack:
+        module = stack.pop().replace("«", "").replace("»", "")
+        if module in seen or module not in files_of:
+            continue
+        seen.add(module)
+        stack.extend(IMPORT.findall(tree.read(files_of[module])))
+    lean = {files_of[m] for m in seen}
+    read = set()
+    for path in lean:
+        for literal in set(STRING.findall(tree.read(path))):
+            for candidate in (posixpath.join(posixpath.dirname(path), literal), literal):
+                if posixpath.normpath(candidate) in tree.paths:
+                    read.add(posixpath.normpath(candidate))
+    inputs = {i["name"]: i["path"] for i in config.get("input_file", []) + config.get("input_dir", [])}
+    for lib in config.get("lean_lib", []):
+        if lib.get("needs") and any(lake_glob(m, g) for m in seen for g in lib.get("globs", [])):
+            read.update(inputs.get(need, need) for need in lib["needs"])
+    return seen, lean, read
+
+
+def parse(out):
+    """`git diff --no-renames --name-status -z` output as (status, path) pairs."""
+    fields = out.split("\0")
+    if fields.pop() != "" or len(fields) % 2:
+        raise ValueError("unexpected git diff output")
+    pairs = list(zip(fields[::2], fields[1::2]))
+    for status, path in pairs:
+        if status not in ("A", "D", "M", "T"):
+            raise ValueError(f"unexpected change status {status} for {path}")
+    return pairs
+
+
+def decide(pairs, base, head):
+    """The reasons the change needs the replay; empty when it cannot reach it."""
+    start = roots(base) | roots(head)
+    if not start:
+        raise ValueError(f"{ROOTS} names no module")
+    _, base_lean, base_read = closure(base, start)
+    _, head_lean, head_read = closure(head, start)
+    lean, read = base_lean | head_lean, base_read | head_read
+    reasons = []
+    for status, path in pairs:
+        if matches(path, CONFIG):
+            reasons.append(f"{status} {path}: Lake configuration, manifest or toolchain")
+        elif path in lean:
+            reasons.append(f"{status} {path}: in the replay's import closure")
+        elif any(path == f or path.startswith(f.rstrip("/") + "/") for f in read):
+            reasons.append(f"{status} {path}: read by a module in the replay's closure")
+        elif matches(path, DRIVERS):
+            reasons.append(f"{status} {path}: replay workflow, driver, recipe, fixture or pin")
+        elif matches(path, MODULE_DIRS) and not (status == "A" and path.endswith(".lean")):
+            reasons.append(f"{status} {path}: in a replay module directory")
+    return reasons
+
+
+def route(base, head, root="."):
+    out = subprocess.run(["git", "-C", root, "diff", "--no-renames", "--name-status", "-z", base, head],
+                         check=True, capture_output=True).stdout.decode()
+    trees = Tree(base, root), Tree(head, root)
+    try:
+        return decide(parse(out), *trees)
+    finally:
+        for tree in trees:
+            tree.close()
+
+
+def check_built(log, rev="HEAD", root="."):
+    """The workspace modules the log shows Lake building, and those outside the closure."""
+    tree = Tree(rev, root)
+    try:
+        workspace = modules(tree, tomllib.loads(tree.read("lakefile.toml")))
+        built = {m for m in BUILT.findall(log) if m in workspace}
+        if not built:
+            raise ValueError("the log shows no workspace module built")
+        seen, _, _ = closure(tree, roots(tree))
+    finally:
+        tree.close()
+    return built, sorted(built - seen)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--base", default="HEAD^1")
+    parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--check-built", metavar="LOG")
+    args = parser.parse_args()
+    if args.check_built:
+        with open(args.check_built, errors="replace") as log:
+            built, outside = check_built(log.read(), args.head, args.root)
+        if outside:
+            print(f"The replay built modules outside the import closure of {ROOTS}; add the modules"
+                  " the drivers build to it:", *outside, sep="\n  ")
+            return 1
+        print(f"All {len(built)} workspace modules the replay built are in the closure of {ROOTS}.")
+        return 0
+    print(f"Changes from {args.base} to {args.head}:")
+    try:
+        reasons = route(args.base, args.head, args.root)
+    except Exception as error:  # noqa: BLE001 - any failure selects the replay
+        reasons = [f"Routing failed, so the replay runs: {error!r}"]
+    for reason in reasons[:50]:
+        print(reason)
+    if len(reasons) > 50:
+        print(f"… and {len(reasons) - 50} more")
+    full = bool(reasons)
+    print("The strict replay runs." if full else "No changed path reaches the strict replay.")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            out.write(f"full={str(full).lower()}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
