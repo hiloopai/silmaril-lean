@@ -153,7 +153,7 @@ function ProblemTable({ list, limit }: { list: ProblemEntry[]; limit: number }) 
 // The map of the project's areas: every featured view the runtime registers (as the runtime's own
 // index did), whether or not its collection has records yet; the sidebar lists only those that do.
 function ExploreCards() {
-  navGroups.value;
+  const listed = new Set(navGroups.value.flatMap((g) => g.items.map((i) => i.id)));
   const l = legacy.value;
   const shown = GROUPS.map((g) => {
     const f = FEATURED[g.key];
@@ -167,9 +167,32 @@ function ExploreCards() {
         <section key={g.key} class="explore-card">
           <h3>{g.title}</h3>
           <p>{f.description}</p>
-          <ul>{items.map((i) => <li key={i.id}><a href={`#/${i.id}`} title={i.hint}>{i.title}<ArrowRight size={13} /></a></li>)}</ul>
+          <ul>{items.map((i) => {
+            const empty = !listed.has(i.id);
+            return <li key={i.id}><a href={`#/${i.id}`} class={empty ? "empty-view" : undefined}
+              title={empty ? `${i.hint} (no records in this database)` : i.hint}>{i.title}<ArrowRight size={13} /></a></li>;
+          })}</ul>
         </section>
       ))}
+    </section>
+  );
+}
+
+/** A database with no problems: the views that have its records. */
+function InThisDatabase() {
+  const items = navGroups.value.flatMap((g) => g.items).filter((i) => i.id !== "summary");
+  if (!items.length) return null;
+  return (
+    <section class="section" aria-label="In this database">
+      <h2>In this database</h2>
+      <p class="muted">This database records no problems; these views have its data.</p>
+      <div class="att">
+        {items.map((i) => (
+          <a key={i.id} class="card k-open" href={`#/${i.id}`} title={i.hint}>
+            <b class="card-title">{i.title}</b>{i.hint}<ArrowRight size={14} class="card-go" />
+          </a>
+        ))}
+      </div>
     </section>
   );
 }
@@ -297,7 +320,8 @@ function Summary({ ready }: NativeProps) {
         </Section>
       )}
 
-      <div class="summary-grid">
+      {model.problems.length === 0 && !data!.tooLarge && <InThisDatabase />}
+      <div class={`summary-grid${model.problems.length === 0 ? " solo" : ""}`}>
         <div class="summary-main">
           {ATTENTION.map((a) => {
             const l = by[a.key];
