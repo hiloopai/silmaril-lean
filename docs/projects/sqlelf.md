@@ -24,3 +24,35 @@ from a view that was not registered.
 The API is deliberately independent of the concrete ELF parser. A later adapter can map the verified
 `Silmaril.Elf.File`, LIEF, or a sub-ELF representation into these rows and can state preservation for
 any function `E → E'` without changing the row declarations.
+
+## Named table wrappers
+
+`Silmaril.Elf.Sqlelf.Tables` also exposes one distinct Lean structure for each of the twelve
+registered tables (`DynamicEntriesTable I`, `HeadersTable I`, `InstructionsTable I`,
+`SectionsTable I`, `StringsTable I`, `SymbolsTable I`, `RelocationsTable I`,
+`VersionRequirementsTable I`, `VersionDefinitionsTable I`, `DwarfDiesTable I`,
+`DwarfDiesGraphTable I`, and `DwarfDebugLinesTable I`), together with a named equivalence
+`<Name>Table.rowsEquiv I` to the matching `Rows I s` type and the schema-indexed `Table I s` /
+`tableRowsEquiv I s`.
+
+The parameter `I : Type` is uniform across all twelve wrappers: it flows through to
+`InstructionRow I` in `InstructionsTable I` and is phantom for the other eleven tables. Each
+wrapper stores only its upstream `rows` list, preserving row shape and duplicate multiplicity.
+
+```lean
+import Silmaril.Elf.Sqlelf.Tables
+
+open Silmaril.Elf.Sqlelf
+
+-- Named table structure and equivalence to the dependent `Rows` type:
+#check (DynamicEntriesTable.rowsEquiv String :
+  DynamicEntriesTable String ≃ Rows String .dynamicEntries)
+
+-- Custom instruction mnemonic domain flowing through `InstructionsTable`:
+#check (InstructionsTable.rowsEquiv :
+  ∀ (I : Type), InstructionsTable I ≃ Rows I .instructions)
+
+-- Schema-indexed family and generic equivalence:
+#check (tableRowsEquiv String :
+  ∀ (s : Schema), Table String s ≃ Rows String s)
+```
