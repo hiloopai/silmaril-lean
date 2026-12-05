@@ -2331,8 +2331,14 @@ The continuation cannot jump back to its own label.
     ([`Body.iterD_denotes`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Thms.lean)):
     after `contextMap`, jumps are packed into `coprod (packed exits)
     (packed block parameters)` and `decodeAll` restores the original labels.
-    Open: assembling a whole cyclic flat graph with captured variables into
-    one LetIter loop.
+    A whole cyclic flat graph with captured variables is one LetIter loop
+    ([`Witness.graphD_denotes`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/Thms.lean)):
+    `case (entry) (exit) (iter state (dispatch))`, whose arrow after
+    `contextMap` and `unpackLabel` is a structural denotation of the original
+    `.cfg` region (back edges allowed, at least one block), given a central
+    unit and a central transported diagonal of the captured context. The
+    proof relates the two loops by the pure state map `snd ≫ packLabel`
+    (contextual uniformity) without unfolding either.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
