@@ -59,3 +59,5 @@ lake env lean -DwarningAsError=true -DautoImplicit=false --run tools/cerberus-bm
 ```
 
 The runner writes both requests and the captured responses to the output directory. The SAT run acquired all 340 declared values; Lean revalidated all 365 assertions, then checked `17`, visible RF `[(21, 22)]`, and the exact generic view above. Adding `(assert (not (= global_read 17)))` makes the checker reject the original SAT response; a separate solver request reports `unsat`. That last status is an external observation, not an accepted proof certificate. No solver is added to the default build or trusted for SAT acceptance.
+
+The separate [pinned upstream executable comparison](cerberus-bmc-upstream-global-reader.md) compares the corresponding C fixture's observed actions, value, `sb` and RF under an explicit ID map. It records where the whole translated procedure first exceeds the Lean input shape.
