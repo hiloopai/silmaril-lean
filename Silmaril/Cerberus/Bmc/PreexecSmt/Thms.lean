@@ -32,6 +32,13 @@ theorem script_sat_iff (m : Metadata p) (v : σ) (hp : m.checkPartition = true) 
     (m.script v).Sat ↔ ∃ w r, ConcreteRC11.run p v (m.candidate w) display = .ok (.checked r) ∧
       r.consistent = true := Proofs.sat_iff m v hp display
 
+/-- The generic extractor accepts an already checked semantic witness on
+matched metadata; UB observations need not be empty. -/
+theorem extract_of_passes (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool)
+    (w : Choices (ids p).length) (h : Passes (m.fixed v) w) :
+    ∃ view, GenericExtraction.extract p v (m.candidate w) display = .ok (.execution view) :=
+  Proofs.extract_of_passes m v hp display w h
+
 /-- Decode a satisfying model and use the resulting candidate with the existing
 Lean extraction function, without requiring its report to be race-free. -/
 theorem extract_decoded (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool)

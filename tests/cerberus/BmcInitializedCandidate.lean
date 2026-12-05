@@ -3,9 +3,13 @@ module
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
+import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
+import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
+meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
+meta import tests.cerberus.BmcCachedCatChecks
 meta import Silmaril.Cerberus.Codec.Mem.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcInitializedCandidate
@@ -32,8 +36,7 @@ private def tree : EE :=
 private def keys : CoreDirectData.InputKeys := fun k => k == arg.key || k == dst.key
 private abbrev P := Profile Unit param input keys tree
 
--- Evaluate the base witness and the small RF/copy/initializer blocks. The
--- library's per-model theorem retains the ordinary CAT assertions as well.
+-- Evaluate the small SMT blocks independently, including mismatch cases.
 private def check (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
     Bool × Bool × Bool × Bool :=
@@ -47,6 +50,29 @@ private def check (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.pre
     (ScalarRfSmt.rfAssertions sites x terms).all eval,
     (CoreCopySmt.assertions p.table terms).all eval,
     eval p.initPayloadTerm)
+
+private def semanticCheck (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+    (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
+  let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
+  (x.witness w).check x.active x.initial && values.checkCopies x.active p.table.pairs &&
+    values.storePayload p.init == some input.specifiedInteger &&
+    (match CachedCatChecks.evalChecks (x.env w) Cat.RC11.program with
+     | .ok checks => checks.all id
+     | .error _ => false)
+
+private theorem semanticCheck_iff (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+    (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
+    semanticCheck p obs loc w values = true ↔ p.Bounded () obs loc w values := by
+  let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
+  unfold semanticCheck Profile.Bounded WitnessSmt.Passes
+  simp only [CachedCatChecks.evalChecks_eq, Bool.and_eq_true, ScalarValues.checkCopies_iff, beq_iff_eq]
+  have ha : (ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values).active = (p.fixed () obs loc).active := rfl
+  simp only [ha]
+  cases Cat.RC11.program.evalChecks (x.env w) <;> simp [and_assoc, and_left_comm, and_comm]
+
+private def checkBounded (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+    (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
+  @decide (p.Bounded () obs loc w values) (decidable_of_iff _ (semanticCheck_iff p obs loc w values))
 
 -- Explicit observations, not ABI/address evaluation. The destination's span
 -- is disjoint, so it cannot supply the load. The load chooses the init write.
@@ -66,8 +92,24 @@ private def regression : Bool := Id.run do
       fun i => if i == p.init then some init else if i == store then some s else none⟩ :
         ScalarValues (ids p.metadata.preexec).length)
   let fixed := p.fixed () obs loc
+  let good := values (-7) (-7) (-7)
+  let ρ := ScalarRfScript.encode w good
+  have hr : @WitnessSmt.InRange (ids p.metadata.preexec).length ρ := by
+    intro i
+    have he := (ScalarRfScript.encode_represents w good).rf i
+    simp [WitnessSmt.readInt, show ρ (WitnessSmt.name i.val) = _ from he, (w.rf i).isLt]
+  let decoded := ScalarRfScript.decodeValues _ ρ
+  let recovered := WitnessSmt.decode ρ hr
+  let c := (p.decodedMetadata () obs loc decoded).candidate recovered
+  let pre := p.metadata.preexec
+  let footprint := GenericExtraction.footprint pre () c false
+  let reported := GenericExtraction.projectedActions pre () c false
   return ids p.metadata.preexec == [0, 2, 5] && p.metadata.preexec.data.isEmpty &&
     fixed.initial p.init && fixed.active p.init && loc read p.init && !loc read store &&
+    recovered.rf read == p.init && checkBounded p obs loc recovered decoded &&
+    footprint.guardTrue == [0, 2, 5] && footprint.rfTrue == [(0, 2)] &&
+    reported.map GenericExtraction.ActionView.id == [2, 5] &&
+    (GenericExtraction.reportRelation pre () c false .rf).isEmpty &&
     check p obs loc w (values (-7) (-7) (-7)) == (true, true, true, true) &&
     check p obs loc w (values (-8) (-8) (-8)) == (true, true, true, false) && -- initializer mismatch
     check p obs loc w (values (-7) (-7) (-8)) == (true, true, false, true) && -- copy mismatch

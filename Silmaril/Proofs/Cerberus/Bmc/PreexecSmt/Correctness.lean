@@ -80,15 +80,20 @@ theorem sat_iff (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (displa
   rw [Metadata.script, WitnessSmt.script_sat_iff]
   exact exists_congr fun w => passes_iff m v hp w display
 
+theorem extract_of_passes (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool)
+    (w : Choices (ids p).length) (h : Passes (m.fixed v) w) :
+    ∃ view, GenericExtraction.extract p v (m.candidate w) display = .ok (.execution view) := by
+  obtain ⟨r, hrun, hcons⟩ := (passes_iff m v hp w display).mp h
+  simp [GenericExtraction.extract, hrun, hcons, Bind.bind, Except.bind]
+  exact ⟨_, rfl⟩
+
 theorem extract_decoded (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool)
     {ρ : Silmaril.Logic.Smt.Model} (hm : (m.script v).Holds ρ) :
     ∃ (hr : @WitnessSmt.InRange (ids p).length ρ) (view : GenericExtraction.ExecutionView),
       Represents ρ (decode ρ hr) ∧
       GenericExtraction.extract p v (m.candidate (decode ρ hr)) display = .ok (.execution view) := by
   obtain ⟨hr, hrep, hpasses⟩ := WitnessSmt.decode_of_holds hm
-  obtain ⟨r, hrun, hcons⟩ := (passes_iff m v hp (decode ρ hr) display).mp hpasses
-  refine ⟨hr, ?_⟩
-  simp [GenericExtraction.extract, hrun, hcons, Bind.bind, Except.bind, hrep]
-  exact ⟨_, rfl⟩
+  obtain ⟨view, he⟩ := extract_of_passes m v hp display (decode ρ hr) hpasses
+  exact ⟨hr, view, hrep, he⟩
 
 end Silmaril.Cerberus.Bmc.PreexecSmt.Proofs

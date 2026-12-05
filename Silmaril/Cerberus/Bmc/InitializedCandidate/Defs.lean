@@ -100,4 +100,20 @@ def Profile.scriptAt (p : Profile σ param input keys e) (v : σ) (obs : Inputs 
 def Profile.script (p : Profile σ param input keys e) (v : σ) (obs : Inputs p) : Option Script :=
   (p.location obs).map (p.scriptAt v obs)
 
+/-- The finite semantic obligations, before the report visibility mask. -/
+def Profile.Bounded (p : Profile σ param input keys e) (v : σ) (obs : Inputs p)
+    (loc : Cat.Matrix (ids p.metadata.preexec).length) (w : WitnessSmt.Choices (ids p.metadata.preexec).length)
+    (values : ScalarValues (ids p.metadata.preexec).length) : Prop :=
+  let x := p.fixed v obs loc
+  WitnessSmt.Passes (ScalarRfSmt.decodedFixed (p.sites obs) x values) w ∧
+    values.Copies x.active p.table.pairs ∧ values.storePayload p.init = some input.specifiedInteger
+
+/-- Feed the decoded scalar checks into the existing generic extractor. The
+extractor reports IDs/forms, not these scalar values or the supplied spans. -/
+def Profile.decodedMetadata (p : Profile σ param input keys e) (v : σ) (obs : Inputs p)
+    (loc : Cat.Matrix (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
+    PreexecSmt.Metadata p.metadata.preexec :=
+  let x := p.fixed v obs loc
+  ⟨x.event, x.sameLoc, (ScalarRfSmt.decodedFixed (p.sites obs) x values).value⟩
+
 end Silmaril.Cerberus.Bmc.InitializedCandidate

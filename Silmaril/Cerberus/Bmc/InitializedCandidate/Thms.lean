@@ -1,8 +1,10 @@
 module
 
 public import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
+public import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Proofs.Cerberus.Bmc.InitializedCandidate.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.InitializedCandidate.Recovery
 
 @[expose] public section
 
@@ -103,5 +105,32 @@ theorem Profile.copy_from_init (p : Profile σ param input keys e) (v : σ) (obs
     values.readResult r = some p.row.input.specifiedInteger ∧
       values.storePayload s = some p.row.input.specifiedInteger :=
   Proofs.Cerberus.Bmc.InitializedCandidate.copy_from_init p v obs loc w values r s hm ha hrf hp hc hi
+
+/-- Satisfiability of the emitted script, using the matrix returned by the
+checked span builder, not an arbitrary location relation. -/
+theorem Profile.sat_iff (p : Profile σ param input keys e) (v : σ) (obs : Inputs p) (s : Script)
+    (hs : p.script v obs = some s) : s.Sat ↔
+    ∃ loc, p.location obs = some loc ∧ ∃ w values, p.Bounded v obs loc w values :=
+  Proofs.Cerberus.Bmc.InitializedCandidate.sat_iff p v obs s hs
+
+/-- The combined carrier's reserved initial role matches its partition. -/
+theorem Profile.decoded_partition (p : Profile σ param input keys e) (v : σ) (obs : Inputs p)
+    (loc : Cat.Matrix (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
+    (p.decodedMetadata v obs loc values).checkPartition = true :=
+  Proofs.Cerberus.Bmc.InitializedCandidate.partition p v obs loc values
+
+/-- Recover full-carrier choices and scalar cells, then apply the pinned
+ID-level generic extractor. The model evidence remains unmasked, including
+RF from initial vertices; report visibility is applied only by `extract`. -/
+theorem Profile.extract_decoded (p : Profile σ param input keys e) (v : σ) (obs : Inputs p) (s : Script)
+    (hs : p.script v obs = some s) (ρ : Model) (hm : s.Holds ρ) (display : Bool) :
+    ∃ loc, p.location obs = some loc ∧
+      ∃ (hr : @WitnessSmt.InRange (ids p.metadata.preexec).length ρ) (view : GenericExtraction.ExecutionView),
+        let w := WitnessSmt.decode ρ hr
+        let values := ScalarRfScript.decodeValues (ids p.metadata.preexec).length ρ
+        WitnessSmt.Represents ρ w ∧ p.Bounded v obs loc w values ∧
+          GenericExtraction.extract p.metadata.preexec v ((p.decodedMetadata v obs loc values).candidate w)
+            display = .ok (.execution view) :=
+  Proofs.Cerberus.Bmc.InitializedCandidate.extract_decoded p v obs s hs ρ hm display
 
 end Silmaril.Cerberus.Bmc.InitializedCandidate
