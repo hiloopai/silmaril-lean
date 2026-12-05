@@ -3161,6 +3161,70 @@ The continuation cannot jump back to its own label.
       - Arbitrary graph extraction.
       - Native RTL refinement.
 
+    *Compiled validity of one internal writable register*
+    ([`Reparam/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Thms.lean),
+    [`NamedFlat/Mutable/Valid/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Valid/Thms.lean)).
+    - **Packing, audited.** The versioned entry packs the register's initial
+      store value into the packet. Each row has parameter type
+      `unit × (T × unit)` (a `unit` argument and the one-register packet).
+      It unpacks the packet with operation-free `let₂`, requests at the
+      current version, and carries the new version on every backedge.
+    - **Finite parameter normalization** (`reparam_equiv'`). Every row of a
+      closed flat graph can be reparameterized along operation-free terms
+      `enc k : R k ⊢ R₂ k` and `dec k : R₂ k ⊢ R k` with a derivable
+      retraction `dec ∘ enc ≡ id`.
+      - The new row decodes its parameter. Every jump into it encodes its
+        operand once. Exits keep their ordinals and payloads.
+      - The graphs are LetIter `Equiv`, by uniformity along the encoding
+        state map; the square plumbing of #8186's expansion is abstracted
+        row by row.
+      - `packRet'`: the packet `unit × (T × unit)` retracts onto `T`, by
+        `pairEta`, `unitEta`, commuting conversions and `letBeta`. A
+        product is never read as a sum.
+    - **Prefixed one-request rows.** `prefixOneRequest` allows operation-free
+      `let₁`/`let₂` bindings before `let₁ (op f x) k`. Such a row runs as one
+      exchange (`Witness.block_phaseOneStep_prefix'`), and decoded rows keep
+      the shape (`prefixOneRequest_reparam_block'`).
+    - **The open converse** (`Witness.regionValidity_iff_obs_reparam`). With
+      enumeration captures, prefixed rows and row retractions onto
+      enumerations, repaired region validity holds iff region observations
+      agree under every total choice and valuation. Per valuation, the
+      specialized graph is reparameterized, its entry argument encoded, and
+      #7926's semantic converse applied.
+    - **RTL** (`compiledRegionValidity_iff_choiceObs_register`,
+      `RegTable.compiledRegionValidity_iff_choiceObs`). Consider one internal
+      register `r` of enumeration type, `unit` block arguments, a fully
+      visible signature, and a dropped final store. Compiled region
+      validity of two versioned elaborations holds iff the actual mutable
+      RTL runs have equal typed weak observations, for every total choice,
+      initial value of `r`, and stores holding it.
+      - `choiceRun_eq_versioned'` lowers the mutable run to the versioned
+        region (#8209 with #7950's lift).
+      - `RegTable` supplies every SSA hypothesis by decidable checks on the
+        compiler's output: acceptance, `Body.check?` typing, prefixed rows,
+        and the entry jump.
+    - *Regression*
+      ([`NamedFlat/Mutable/Valid/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Valid/Example/Thms.lean)).
+      `loopR` runs `y := query(r); r := y`. It leaves through the second
+      ordered exit on `inl`, and jumps back on `inr`. `staleR` omits the
+      write.
+      - The compiler's output is checked exactly (`loopR_accepted'`).
+      - Both tables are source-checked, and the iff is instantiated
+        (`loop_stale_iff'`).
+      - From `r = inl ()`, after the reply `inr ()`, the actual mutable run
+        of `loopR` asks `query(inr ())` and `staleR` asks `query(inl ())`
+        (`loop_ne_stale'`). The versioned regions differ too
+        (`loopG_ne_staleG'`).
+    - Not covered:
+      - The versioned-source certificate transport: the checks are made on
+        the compiled table, not derived for every source in the fragment.
+      - Observation-level rejection of the pair, which needs a two-exchange
+        argument.
+      - Several registers or non-`unit` block arguments.
+      - Silent forwarding rows and exposed live-outs.
+      - General aliasing, arbitrary graph extraction, and native RTL
+        refinement.
+
     Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
