@@ -347,17 +347,31 @@ not reserved. Upstream's parser and the full parser both reject `on` as a parame
 - `elabFunc_scalar_body`: take `Elab.run` of a production function (`Elab.configWith`) with
   scalar parameters and scalar statements. The body's statement sequence runs from a state
   satisfying `EnvOk (paramsΓ ps)`, and the parameters' settled types survive to its end.
-- Not covered: the final check of the body's values against the results (`checkValues`). It
-  needs each statement's result cell (obligation 1).
+- The final check of the body's values against the results is covered by the next section.
+
+### Proved next: the full scalar sequencing law (`Fragment.LowerScalar.Function`)
+
+A function body relates to its source expressions by `List.Forall₂ (StmtOf Γ) body es`.
+- `countHoles_scalar`: a scalar statement has no holes (by `holeEvents_eq`), so `seqWith`'s
+  hole and block-parameter paths are not taken.
+- `elabChecked_scalar_settled`: in check position, with the production configuration, a scalar
+  statement elaborates to the same `Settled` tree as in synthesis.
+- `seqAt_scalar_settled`, **the sequencing law**: `elabSeqAt` returns the statements' trees in
+  order, each `Settled` for its source expression at the final store. The stack is exactly
+  their result cells, the end is reachable, and the store is framed.
+- `checkValues_settled`: the function's final check of values against result cells only reads
+  the state.
+- `elabFunc_scalar` and `elabFunc_scalar_typedAs`: `Elab.run` of a production function with
+  scalar parameters and statements returns trees that are `Settled` (so `TypedAs`) in order, at
+  a store that frames the parameters' entry store.
 
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
    form: literal settling, `let`/`set`/`tee`, and block joins. Check position is done for
    scalar statements, with no hypothesis on the gc lane. Reference statements need a weaker frame, by the
    counterexample above.
-   The relation of `seqWith`'s result list to the statements (tree `i` is `Settled` for
-   statement `i`) is not yet stated. It is needed for the final `checkValues` of a function
-   body.
+   For scalar statements, the relation of `seqWith`'s result list to the statements and the
+   function's final `checkValues` are now proved (`seqAt_scalar_settled`, `elabFunc_scalar`).
 2. **Locals.** Entry and the function prelude are done for scalar parameters. Remaining:
    - relate the elaborator's and the lowering's parameter lists (`funcSigOf`);
    - `let`/`set`/`tee`, with allocation order;
@@ -393,5 +407,6 @@ lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Sequence.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Entry.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Checked.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Body.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Function.Thms
 bash scripts/check-layout.sh
 ```

@@ -19,9 +19,9 @@ This composes function entry (`Fragment.LowerScalar.Entry`) with check position
   parameters and scalar statements. The body's statement sequence runs from a state satisfying
   `EnvOk (paramsΓ ps)`, and the parameters' settled types survive to its end.
 
-**Not covered:** the final check of the body's values against the results (`checkValues`).
-It needs each statement's result cell, that is, the relation of `seqWith`'s result list to
-the statements, which is not yet stated.
+**Not covered here:** the final check of the body's values against the results (`checkValues`).
+It is proved, with the relation of `seqWith`'s result list to the statements, in
+`Fragment.LowerScalar.Function` (`elabFunc_scalar`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Fragment
