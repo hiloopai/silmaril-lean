@@ -165,7 +165,7 @@ try {
   try {
     const badResponse = brokenOrigin.waitForEvent("response", {
       predicate: res => res.fromServiceWorker() && new URL(res.url()).searchParams.has("__sil_part"),
-    });
+    }).then(async res => ({ status: res.status(), length: await res.headerValue("content-length") }));
     // Keep the probe valid, then have the origin ignore Range on the tagged read.
     await brokenOrigin.route(url => url.pathname === "/project.sqlite" && url.searchParams.has("__sil_part"),
       route => route.fulfill({ status: 200, body: "the origin's whole-file response" }));
@@ -173,11 +173,11 @@ try {
     await failed.goto(`${server}/index.html`);
     await failed.waitForFunction(() => window.explore?.failed);
     const response = await badResponse;
-    assert.equal(response.status(), 200);
-    assert.equal((await response.body()).length, 0);
+    assert.deepEqual(response, { status: 200, length: null });
     const failure = await failed.evaluate(() => window.explore.failed);
     assert.match(failure, /range received HTTP 200/);
     assert.ok(!(await failed.evaluate(() => window.explore.ready)));
+    assert.equal(await failed.locator("#snapshot-update button").innerText(), "Reload");
     checkRangeOnly();
     console.log("ok an origin that stops honoring Range fails the open without accepting a whole response");
   } finally {

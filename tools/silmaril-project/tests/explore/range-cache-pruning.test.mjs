@@ -7,7 +7,7 @@ const worker = await readFile(new URL("../../src/project/explore-sw.js", import.
 
 test("range cache enumerates keys once per validated database version", async () => {
   const blocks = new Map(), events = new Map();
-  let scans = 0, version = "first";
+  let scans = 0, version = "first", ignoresRange = false;
   const cache = {
     match: async (key) => blocks.get(key)?.clone(),
     put: async (key, response) => { blocks.set(key, response); },
@@ -21,22 +21,24 @@ test("range cache enumerates keys once per validated database version", async ()
     self: { addEventListener: (name, fn) => events.set(name, fn) },
     URL, Headers, Response,
     caches: { open: async () => cache },
-    fetch: async (request) => new Response(new Uint8Array(4), {
-      status: 206,
-      headers: {
-        ETag: `"${version}"`,
-        "Content-Range": `bytes ${request.headers.get("range").slice(6)}/8`,
-      },
-    }),
+    fetch: async (request) => ignoresRange
+      ? new Response(new Uint8Array(8), { headers: { "Content-Length": "8" } })
+      : new Response(new Uint8Array(4), {
+        status: 206,
+        headers: {
+          ETag: `"${version}"`,
+          "Content-Range": `bytes ${request.headers.get("range").slice(6)}/8`,
+        },
+      }),
   });
-  async function read(wantedVersion, range) {
+  async function read(wantedVersion, range, expectedStatus = 206) {
     const request = new Request(`https://example.test/project.sqlite?__sil_v=${wantedVersion}-8&__sil_part=0`, {
       headers: { Range: `bytes=${range}` },
     });
     let pending;
     events.get("fetch")({ request, respondWith: (response) => { pending = response; } });
     const response = await pending;
-    assert.equal(response.status, 206);
+    assert.equal(response.status, expectedStatus);
     return response;
   }
 
@@ -50,4 +52,9 @@ test("range cache enumerates keys once per validated database version", async ()
   assert.equal(scans, 2);
   assert.equal(blocks.size, 2);
   assert.ok([...blocks.keys()].every((key) => new URL(key).searchParams.get("__sil_v") === "second-8"));
+  ignoresRange = true;
+  const rejected = await read("third", "0-3", 200);
+  assert.equal(rejected.headers.get("content-length"), null);
+  assert.equal((await rejected.arrayBuffer()).byteLength, 0);
+  assert.equal(blocks.size, 2);
 });

@@ -238,8 +238,8 @@ function showSnapshotUpdate(duringOpen = false) {
   button.textContent = "Reload";
   button.addEventListener("click", () => location.reload());
   banner.append(button);
-  $("#main").before(banner);
-  if (duringOpen) $("#main").replaceChildren();
+  if (duringOpen) $("#main").replaceChildren(banner);
+  else $("#main").prepend(banner);
 }
 async function boot() {
   renderNav();
