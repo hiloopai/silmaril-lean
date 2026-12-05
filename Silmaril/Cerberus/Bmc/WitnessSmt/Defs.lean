@@ -140,7 +140,10 @@ Fail closed if a future change breaks its name resolution. -/
 def catTerms {n : Nat} (x : Fixed n) : List Term :=
   (CatSmt.compileChecks RC11.program (catInputs x)).toOption.getD [.bool false]
 
-def assertions {n : Nat} (x : Fixed n) : List Term := ranges n ++ baseTerms x ++ catTerms x
+/-- The per-input checks, apart from the common selector ranges. -/
+def bodyTerms {n : Nat} (x : Fixed n) : List Term := baseTerms x ++ catTerms x
+
+def assertions {n : Nat} (x : Fixed n) : List Term := ranges n ++ bodyTerms x
 
 def script {n : Nat} (x : Fixed n) : Script := CatSmt.script (declarations n) (assertions x)
 
