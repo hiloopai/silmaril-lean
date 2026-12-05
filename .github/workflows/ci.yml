@@ -110,16 +110,18 @@ jobs:
               end)
           ' <<< "$RESULTS"
 
-  # Pages and the Lake pool build on the same prove worker as the checks, so main's run starts them
-  # once its own jobs are done instead of beside them. The prove service admits workflow_dispatch
-  # tokens, not workflow_run ones. A commit that main has moved past starts neither: the newer
-  # commit's run starts both for the tree that includes it, as GitHub keeps only the newest waiting
-  # CI run on main. While pushes keep main's CI busy, the newest commit is still published once the
-  # last Lake pool run is 30 minutes old, so the pool and the page never fall far behind; a commit
-  # the pool's newest run already covers is not started again. This runs beside the time budget
-  # and adds nothing to the time it counts.
+  # The Lake pool builds on the same prove worker as the checks, so main's run starts it once its
+  # own jobs are done instead of beside them. The prove service admits workflow_dispatch tokens,
+  # not workflow_run ones. (Pages stays on push: see pages.yml.) A commit that main has moved past
+  # starts none: the newer commit's run starts one for the tree that includes it, as GitHub keeps
+  # only the newest waiting CI run on main. While pushes keep main's CI busy, main's head is still
+  # published once main's last Lake pool run that was not skipped is 30 minutes old, and a commit
+  # that run already covers is not started again. The dispatch names the commit it read, and the
+  # Lake pool skips its job if main moved before GitHub resolved the ref. This guards only against
+  # main having moved at dispatch: a push that lands after it still runs its CI beside the
+  # publication. This runs beside the time budget and adds nothing to the time it counts.
   publications:
-    name: Start main's publications
+    name: Start main's Lake pool publication
     needs: result
     if: >-
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
@@ -129,14 +131,15 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Start Pages and the Lake pool for this commit
+      - name: Start the Lake pool for main's head
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           read -r last_sha last_at < <(gh run list --repo "$GITHUB_REPOSITORY" \
-            --workflow lake-publish.yml --limit 1 --json headSha,createdAt \
-            --jq '.[0] // {} | "\(.headSha // "-") \(.createdAt // "1970-01-01T00:00:00Z")"')
+            --workflow lake-publish.yml --branch main --limit 20 --json headSha,createdAt,conclusion \
+            --jq '[.[] | select(.conclusion != "skipped" and .conclusion != "cancelled")][0] // {}
+              | "\(.headSha // "-") \(.createdAt // "1970-01-01T00:00:00Z")"')
           age=$(( $(date +%s) - $(date -d "$last_at" +%s) ))
           if [ "$last_sha" = "$head" ]; then
             echo "The Lake pool's newest run already publishes $head."
@@ -146,8 +149,7 @@ jobs:
             echo "main is at $head now; its CI run starts the publications."
             exit 0
           fi
-          gh workflow run lake-publish.yml --repo "$GITHUB_REPOSITORY" --ref main
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run lake-publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f commit="$head"
 
   time-budget:
     name: CI time budget
