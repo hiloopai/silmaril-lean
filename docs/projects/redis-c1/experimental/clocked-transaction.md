@@ -275,10 +275,14 @@ checks, separate from Lean proofs.
 
 ## Proposed future `WATCH` seam (source findings & next audit — NOT B4 behavior)
 
-> **Status:** `WATCH` and `UNWATCH` are **not implemented** in Stage B4. The
-> behaviors below are **source findings from pinned Redis 8.12.0**
-> (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`) defining the proposed seam,
-> remaining source audits, and probe proposals for a future stage.
+> **Status:** `WATCH` and `UNWATCH` are **not implemented** in Stage B4 itself.
+> They are now implemented on top of B4 in the separate
+> [clocked multi-database WATCH profile](clocked-watch.md)
+> ([tranche 1 #6843](https://github.com/hiloopai/silmaril-lean/pull/6843) and
+> [tranche 2 #6848](https://github.com/hiloopai/silmaril-lean/pull/6848) merged
+> on `main`; [tranche 3 #6851](https://github.com/hiloopai/silmaril-lean/pull/6851)
+> pending merge). The notes below preserve the B4-era source findings that
+> motivated that follow-on profile.
 
 ### 1. Exact `(db, key)` witnesses vs. post-state diffs and expiry snapshots
 
