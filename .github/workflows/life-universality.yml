@@ -30,10 +30,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           sparse-checkout: |
             Silmaril/Automata/CA
             Silmaril/Proofs/Automata/CA
             tests/automata/life-universality
+      - name: Check whether the PR changes Life source inputs
+        id: scope
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if python3 tests/automata/life-universality/standalone_exes.py "$PR_BASE"; then
+            echo 'standalone_exes_only=true' >> "$GITHUB_OUTPUT"
+            echo 'The Lake change only adds standalone executables outside the Life checkout.'
+          fi
       - uses: leanprover/lean-action@f061402b660e0c34644504b324e830f2991d4865 # v1.6.1
         with:
           auto-config: "false"
@@ -56,6 +68,8 @@ jobs:
           test ! -e .lake/packages/LeanTheory/.lake/build
           echo "Fetched LeanTheory source $rev (retained by $tag)."
       - name: Build exact Life universality from source
+        if: steps.scope.outputs.standalone_exes_only != 'true'
         run: lake build --no-cache --wfail +Silmaril.Automata.CA.Life.Universality.Thms
       - name: Audit private declaration bodies
+        if: steps.scope.outputs.standalone_exes_only != 'true'
         run: lake env lean -DautoImplicit=false -DwarningAsError=true tests/automata/life-universality/Audit.lean
