@@ -61,8 +61,8 @@ print((db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'first_view'"
   await once(server, "listening");
   const origin = `http://127.0.0.1:${server.address().port}`;
   const url = (table, prefix = "") => origin + prefix + "/index.html?vfs-chunk=page" + query(table);
-  const settle = (page) => page.waitForFunction(() => window.explore.failed ||
-    (window.explore.ready && !window.explore.busy), null, { timeout: 20_000 });
+  const settle = (page) => page.waitForFunction(() => window.explore?.failed ||
+    (window.explore?.ready && !window.explore.busy), null, { timeout: 20_000 });
   const value = async (page) => {
     const state = await page.evaluate(() => ({ failed: window.explore.failed, mode: window.explore.mode, main: document.querySelector("#main").innerText }));
     assert.equal(state.failed, null, JSON.stringify({ state, requests }));
@@ -107,7 +107,7 @@ print((db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'first_view'"
       await reload.waitFor({ timeout: 10_000 });
       await page.waitForFunction(() => !window.explore.busy);
       assert.equal(await value(page), "one");
-      await reload.click();
+      await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), reload.click()]);
       await settle(page);
       assert.equal(await value(page), "two");
       const versions = await cacheVersions(page);
