@@ -321,16 +321,30 @@ resolution with `unknown local $x_2`.
 So `LocalsAgree` is proved only for distinct names. The same renaming would apply to reserved
 words. The full parser rejected those tried as parameter names (`on`, `nan`, `open`).
 
+### Proved next: check position (`Fragment.LowerScalar.Checked`)
+
+- `checkWith_numeric`: checking a cell settled at a scalar type, against any expected type,
+  only reads the state.
+- `elabCheckedAt_scalar_keeps`: in check position (`Elab.elabCheckedAt`), a scalar statement
+  keeps `EnvOk` and frames the store, if each lane's check mode does.
+- `configWith_checked_keeps`: for the production configuration, the control and handlers check
+  modes decline scalar statements (proved). The gc check mode is assumed to decline them
+  (`GCCheckDeclines`): `GC.construct?` is a `partial def` in a mutual block, so a proof cannot
+  evaluate it.
+- `elabSeqAt_scalar_frame`: so a sequence of scalar statements frames the store also when its
+  trailing statement is checked against a single result, as in a function body.
+
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
-   form: literal settling, `let`/`set`/`tee`, `check` (the trailing hypothesis of
-   `seqWith_frame`), and block joins. Reference statements need a weaker frame, by the
+   form: literal settling, `let`/`set`/`tee`, and block joins. Check position is done for
+   scalar statements, assuming `GCCheckDeclines`; making `GC.construct?` total would remove
+   that assumption. Reference statements need a weaker frame, by the
    counterexample above.
    The relation of `seqWith`'s result list to the statements (tree `i` is `Settled` for
    statement `i`) is not yet stated.
 2. **Locals.** Entry is done for scalar parameters. Remaining:
    - carry `EnvOk` through `funcBody`'s prelude (result cells and the body label) into
-     `seqWith`, whose trailing statement is checked against a single result;
+     `elabSeqAt` (whose frame is now proved, `elabSeqAt_scalar_frame`);
    - relate the elaborator's and the lowering's parameter lists (`funcSigOf`);
    - `let`/`set`/`tee`, with allocation order;
    - repeated parameter names: a fix in full lowering, or an exclusion.
@@ -362,5 +376,6 @@ of these, and can follow.
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Sequence.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Entry.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Checked.Thms
 bash scripts/check-layout.sh
 ```
