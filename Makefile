@@ -119,6 +119,9 @@ CHECK_TARGETS += +Silmaril.Formats.Tokenization.Institution.Thms
 CHECK_TARGETS += +Silmaril.Formats.Tokenization.Institution.Examples
 CHECK_TARGETS += +Silmaril.Formats.Tokenization.Category.Thms
 CHECK_TARGETS += +Silmaril.Formats.Tokenization.Examples.SExpr
+DATETIME_FALSEHOOD_TARGETS := DatetimeFalsehoodClockTests DateTimeFalsehoodsZoneTests \
+	DatetimeFalsehoodsTimeScaleTests DatetimeFalsehoodNumericTests DatetimeFalsehoodWireTests
+CHECK_TARGETS += $(DATETIME_FALSEHOOD_TARGETS)
 
 SQLITE_LEMON_SOURCE_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Thms
 SQLITE_LEMON_TARGETS += $(SQLITE_LEMON_SOURCE_TARGET)
@@ -163,10 +166,8 @@ cache:
 	fi
 
 CHECK_TARGETS += PEGStructuredThetaTests
-CHECK_TARGETS += DateTimeFalsehoodsZoneTests
 CHECK_TARGETS += arrow_ipc_metadata_tests
 CHECK_TARGETS += +Silmaril.Formats.IonTimestamp.Tests
-CHECK_TARGETS += DatetimeFalsehoodsTimeScaleTests
 CHECK_TARGETS += +Silmaril.Formats.MessagePack.Thms messagepack-timestamp-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Footer.Thms parquet-footer-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Page.Thms parquet-page-regression
@@ -350,7 +351,10 @@ check-prebuild:
 
 # Runtime observations read the completed build.
 .PHONY: check-prebuild check-runtime check-runtime-core check-runtime-rvsdg check-integrations $(CHECK_INTEGRATION_GROUPS) tla-import-check tla-acp-source-check
-.PHONY: datetime-interop-check
+.PHONY: datetime-falsehoods-check datetime-interop-check
+datetime-falsehoods-check:
+	$(LAKE) build --wfail $(DATETIME_FALSEHOOD_TARGETS)
+
 datetime-interop-check:
 	$(LAKE) build --wfail +Silmaril.Formats.DatetimeInterop.Thms +Silmaril.Formats.Cbor.Temporal.Thms +Silmaril.Formats.DateInterop.Thms +Silmaril.Formats.ISO8601.Date.Defs
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/formats/DatetimeInterop.lean
@@ -366,6 +370,8 @@ check-runtime-core:
 		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/TypedDemo.lean)
 	examples/layout/gen-lean.sh --check
 	$(if $(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Numeric.TimeZone.Thms +Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Database.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/datetime-falsehoods/Policy.lean)
+	$(if $(filter DatetimeFalsehoodNumericTests +Policy,$(CHECK_TARGETS)),,$(if \
+		$(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Policy))
 	$(if $(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.% +Silmaril.Formats.TZif.LocalTypes.% +Silmaril.Formats.TZif.Defs,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Numeric.TimeZone.Policy.Thms +Silmaril.Formats.TZif.LocalTypes.Defs +Silmaril.Data.IncludeBytes && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/daylight-saving/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.Dependencies.Defs,$(CHECK_TARGETS)),\
 		$(LAKE) build --wfail +Silmaril.Logic.ACL2.X86Run.Source && \
