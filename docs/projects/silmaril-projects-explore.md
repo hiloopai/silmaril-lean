@@ -114,7 +114,7 @@ fetched.
 `dist/` (committed); `explore.rs` embeds it, so `cargo build` and `sil project explore` need no Node.
 `app.js` is a classic script (not a module), so a page opened from a file still loads it and offers
 the file picker. The build is deterministic: rebuilding from `package-lock.json` reproduces `dist/`
-byte for byte (`npm run verify` checks it).
+byte for byte (`npm run verify` checks it; CI runs it and fails if `dist/` differs).
 
 **Performance and walkthrough gates.** `tests/explore/perf.mjs SITE_DIR [OUT_DIR]` serves the site
 with a round trip on every request (`pages_server.py --latency-ms 30`), loads it in a fresh
@@ -133,7 +133,8 @@ after; the workspace tokens are on screen (canvas, sidebar, header, selected row
 the system fonts and no font file; the theme menu applies a choice at once, keeps it across a reload
 and returns to the viewer's preference; and every text of every view in the navigation, a problem
 page, the command palette, the SQL console and the narrow-screen drawer meets the WCAG AA contrast
-(4.5:1, 3:1 for large text) against what is behind it, in light and in dark.
+(4.5:1, 3:1 for large text) against what is behind it, in light and in dark. The three run in the
+Pages workflow on the site it builds (the `experience` browser-test group).
 
 ## Graph, evidence and sources
 
