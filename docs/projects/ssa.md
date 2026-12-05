@@ -2418,6 +2418,17 @@ The continuation cannot jump back to its own label.
     (`pollLoop_pending`, `parityLoop_pending`). The premises are discharged
     by computing single-step runs. Not covered: loops matched only by
     regrouping steps, e.g. polling twice per iteration against once.
+    For original flat graphs whose entry jumps to a block, the compiled
+    graph is natively one loop
+    ([`graphTm_equiv_iter`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Graph/Thms.lean)),
+    so an observed common quotient of the compiled loops gives native
+    repaired region validity of the `.cfg` regions
+    (`Witness.regionValidity_of_obsQuotient`). Regression: `pollG` and a
+    parity-tracking polling graph are region-valid
+    (`pollG_parityG_regionValidity`). By soundness, the parity graph's
+    original run has every pending history of `pollG`
+    (`parityG_region_pending`). The state maps are supplied, not derived
+    from whole-run observations.
     The converse of `denoteRegion_eq_of_valid` also holds on the original regions
     ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
     Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
