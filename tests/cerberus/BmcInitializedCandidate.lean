@@ -2,6 +2,7 @@ module
 
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
+import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
@@ -9,6 +10,7 @@ import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 meta import tests.cerberus.BmcCachedCatChecks
@@ -91,7 +93,8 @@ private def regression : Bool := Id.run do
   let read := p.lift r
   let store := p.lift s
   let some projected := InitializedPointers.project p (snapshot 17 (some destination)) target | return false
-  let obs := projected.inputs ⟨fun _ => 1, fun _ => false, fun _ _ => false⟩
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let obs := InitializedThreads.observations projected flags
   let some loc := p.location obs | return false
   let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨fun _ => p.init, fun i => i.val⟩
   let values := fun (init r s : Int) =>
@@ -143,5 +146,42 @@ private def inactive : EE :=
 #guard match compile Unit param input keys inactive with
   | none => false
   | some p => (InitializedPointers.project p (snapshot 17 none) target).isNone
+
+private def nested : EE :=
+  let seq (x y : EE) : EE := .mk [] (.sseq (.mk [] (.base (none, .unit))) x y)
+  let unit : EE := .mk [] (.pure (.mk [] .unit (.val .unit)))
+  .mk [] (.par [seq (seq tree tree) (.mk [] (.par [tree, unit])), tree])
+
+-- Same-thread sequential read, direct child read, and sibling-arm read all
+-- select the first ordinary store. The first read selects the initializer.
+private def forkRegression : Bool := Id.run do
+  let some p := compile Unit param input keys nested | return false
+  let [(r₀, s₀), (r₁, _), (r₂, _), (r₃, _)] := p.body.table.pairs | return false
+  let env := snapshot 17 (some (.objectPointer ⟨17, ⟨100⟩⟩))
+  let some projection := InitializedPointers.project p env target | return false
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let obs := InitializedThreads.observations projection flags
+  let some loc := p.location obs | return false
+  let x := p.fixed () obs loc
+  let w : WitnessSmt.Choices (ids p.metadata.preexec).length :=
+    ⟨fun i => if i == p.lift r₀ then p.init else p.lift s₀, fun i => i.val⟩
+  let η := x.env w
+  let a := p.lift s₀
+  let b := p.lift r₁
+  let c := p.lift r₂
+  let d := p.lift r₃
+  let pair := fun i j => (actionId p.metadata.preexec i, actionId p.metadata.preexec j)
+  return (Cat.vertices (ids p.body.metadata.preexec).length).map (InitializedThreads.ordinaryTag p) ==
+      [2, 2, 2, 2, 3, 3, 5, 5] &&
+    ((ScalarRfSmt.gateFixed (p.sites obs) x).witness w).check x.active x.initial &&
+    p.metadata.preexec.po.contains (pair a b) && !p.metadata.preexec.asw.contains (pair a b) &&
+    !p.metadata.preexec.po.contains (pair a c) && p.metadata.preexec.asw.contains (pair a c) &&
+    !p.metadata.preexec.po.contains (pair a d) && !p.metadata.preexec.asw.contains (pair a d) &&
+    η.baseRel .rfi a b && !η.baseRel .rfe a b &&
+    !η.baseRel .rfi a c && η.baseRel .rfe a c &&
+    !η.baseRel .rfi a d && η.baseRel .rfe a d &&
+    !η.baseRel .rfi p.init (p.lift r₀) && η.baseRel .rfe p.init (p.lift r₀)
+
+#guard forkRegression
 
 end Silmaril.Tests.Cerberus.BmcInitializedCandidate
