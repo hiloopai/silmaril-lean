@@ -5,39 +5,92 @@ function corpusStatementLink(s) {
 // A dedicated corpus view over additive metadata tables. No ELF bytes are embedded.
 async function corpusPage(arg, ctx) {
   if (!tables.has("corpus_artifacts")) return '<h2>Corpus</h2><p>No corpus inventory is available in this database.</p>';
-  const counts = (await ctx.q("SELECT (SELECT count(*) FROM corpus_artifacts) artifacts,(SELECT count(DISTINCT project) FROM corpus_artifacts) projects,(SELECT count(DISTINCT sha256) FROM corpus_artifacts) hashes"))[0];
-  const statementCounts = Object.fromEntries((await ctx.q("SELECT key,value FROM corpus_meta WHERE key LIKE '%_statements'")).map(r=>[r.key,Number(r.value)]));
-  const tvCount=statementCounts.contextual_c_to_elf_statements||0, eqCount=statementCounts.functional_equivalence_statements||0;
   const columns={project:'project',version:'version',configuration:"json_extract(metadata,'$.build.configuration')",target:'target',optimization:'optimization',stripping:'stripping'};
+  const [stmtRows, initialRows] = await Promise.all([
+    ctx.q("SELECT key,value FROM corpus_meta WHERE key LIKE '%_statements'"),
+    ctx.q("SELECT id,project,version,target,optimization,stripping,name,sha256,json_extract(metadata,'$.build.configuration') configuration,json_extract(metadata,'$.lean_status') lean_status,json_extract(metadata,'$.functional_equivalence_statements') equivalence_statements,json_extract(metadata,'$.contextual_c_to_elf_statements') tv_statements FROM corpus_artifacts ORDER BY project,version,target,optimization,stripping,name LIMIT 1001"),
+  ]);
+  const statementCounts = Object.fromEntries(stmtRows.map(r=>[r.key,Number(r.value)]));
+  const tvCount=statementCounts.contextual_c_to_elf_statements||0, eqCount=statementCounts.functional_equivalence_statements||0;
+  const completeInMemory = initialRows.length <= 1000;
+  let counts;
   const choices = {};
-  for (const [column,expression] of Object.entries(columns))
-    choices[column] = await ctx.q(`SELECT DISTINCT ${expression} value FROM corpus_artifacts ORDER BY value`);
+  if (completeInMemory) {
+    counts = {
+      artifacts: initialRows.length,
+      projects: new Set(initialRows.map(r => r.project)).size,
+      hashes: new Set(initialRows.map(r => r.sha256)).size,
+    };
+    for (const column of Object.keys(columns)) {
+      const vals = [...new Set(initialRows.map(r => r[column]))].sort((a, b) => String(a ?? "").localeCompare(String(b ?? "")));
+      choices[column] = vals.map(value => ({ value }));
+    }
+  } else {
+    counts = (await ctx.q("SELECT (SELECT count(*) FROM corpus_artifacts) artifacts,(SELECT count(DISTINCT project) FROM corpus_artifacts) projects,(SELECT count(DISTINCT sha256) FROM corpus_artifacts) hashes"))[0];
+    for (const [column,expression] of Object.entries(columns))
+      choices[column] = await ctx.q(`SELECT DISTINCT ${expression} value FROM corpus_artifacts ORDER BY value`);
+  }
+  const CORPUS_PAGE_SIZE = 50;
   const select = (column) => `<label>${esc(column)} <select data-corpus-filter="${column}" aria-label="${column}"><option value="">All</option>${choices[column].map(r => `<option>${esc(r.value)}</option>`).join("")}</select></label>`;
+  const firstShown = initialRows.slice(0, 1000);
+  const countText = (rows) => `${rows.length} matching artifacts${rows.length === 1000 ? ' (first 1,000)' : ''}`;
+  const tableHtml = (rows, start = 0) => {
+    const pageRows = rows.slice(start, start + CORPUS_PAGE_SIZE);
+    const pager = rows.length > CORPUS_PAGE_SIZE
+      ? `<div class="controls" style="margin-top:8px"><button type="button" id="corpus-prev"${start === 0 ? " disabled" : ""}>◀ previous</button><button type="button" id="corpus-next"${start + CORPUS_PAGE_SIZE >= rows.length ? " disabled" : ""}>next ▶</button><span class="muted">showing ${start + 1}–${start + pageRows.length} of ${rows.length}</span></div>`
+      : "";
+    return `<table><thead><tr><th>Project / release</th><th>Build</th><th>Artifact</th><th>Coverage</th></tr></thead><tbody>${pageRows.map(r => {
+      return `<tr><td><strong>${esc(r.project)}</strong><br>${esc(r.version)}</td><td>${esc(r.target)}<br>${esc(r.configuration)}<br><code>-${esc(r.optimization)}</code> · ${esc(r.stripping)}</td><td><a href="#/corpus-artifact/${encodeURIComponent(r.id)}">${esc(r.name)}</a><br><small><code>${esc(r.sha256.slice(0, 16))}…</code></small></td><td>${esc(r.lean_status)}<br><span class="muted">TV: ${Number(r.tv_statements)||0} stated · equivalence: ${Number(r.equivalence_statements)||0} stated</span></td></tr>`;
+    }).join("")}</tbody></table>${pager}`;
+  };
   return { html: `<section><h2>Software under test</h2><p class="muted">Browse projects, releases, build settings and exact artifacts.</p>
     ${tables.has("projects") ? '<p><a href="#/compiler">Compiler explorer integration and source ↔ target viewer</a></p>' : ""}
     <div class="corpus-metrics"><div><h3>${counts.projects} projects</h3><p>${counts.artifacts} delivered artifact rows · ${counts.hashes} unique contents</p></div>
     <div><h3>${tvCount} contextual C → ELF statements</h3><p>${eqCount} registered function-equivalence statements · ${statementCounts.binary_viewer_statements||0} connected binary viewer entries · stated, unproved. Source metadata and structural decompositions remain separate from semantic validation.</p></div></div>
     <p>Only completed, hash-checked artifacts appear. Instruction census results are static tool evidence; imports do not demonstrate runtime use.</p>
     <div class="corpus-filters" id="corpus-filters">${Object.keys(choices).map(select).join(" ")}</div>
-    <p id="corpus-count" aria-live="polite"></p><div id="corpus-results"></div></section>`,
+    <p id="corpus-count" aria-live="polite">${esc(countText(firstShown))}</p><div id="corpus-results">${tableHtml(firstShown, 0)}</div></section>`,
     init: async () => {
       let request = 0;
+      let start = 0;
+      let currentRows = firstShown;
+      const wirePager = () => {
+        const resEl = document.querySelector("#corpus-results");
+        if (!resEl) return;
+        resEl.querySelector("#corpus-prev")?.addEventListener("click", () => { start = Math.max(0, start - CORPUS_PAGE_SIZE); drawTable(); });
+        resEl.querySelector("#corpus-next")?.addEventListener("click", () => { if (start + CORPUS_PAGE_SIZE < currentRows.length) { start += CORPUS_PAGE_SIZE; drawTable(); } });
+      };
+      const drawTable = () => {
+        const resEl = document.querySelector("#corpus-results");
+        if (!resEl) return;
+        resEl.innerHTML = tableHtml(currentRows, start);
+        wirePager();
+      };
       const refresh = async () => {
         const token = ++request;
+        const activeFilters = [];
         const clauses = [], params = [];
         for (const element of document.querySelectorAll("[data-corpus-filter]")) if (element.value) {
+          activeFilters.push([element.dataset.corpusFilter, element.value]);
           clauses.push(columns[element.dataset.corpusFilter] + " = ?"); params.push(element.value);
         }
-        const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
-        const rows = await ctx.q("SELECT id,project,version,target,optimization,stripping,name,sha256,json_extract(metadata,'$.build.configuration') configuration,json_extract(metadata,'$.lean_status') lean_status,json_extract(metadata,'$.functional_equivalence_statements') equivalence_statements,json_extract(metadata,'$.contextual_c_to_elf_statements') tv_statements FROM corpus_artifacts" + where + " ORDER BY project,version,target,optimization,stripping,name LIMIT 1000", params);
+        let rows;
+        if (completeInMemory) {
+          rows = activeFilters.length === 0
+            ? firstShown
+            : firstShown.filter(r => activeFilters.every(([col, val]) => String(r[col] ?? "") === val));
+        } else {
+          const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
+          rows = await ctx.q("SELECT id,project,version,target,optimization,stripping,name,sha256,json_extract(metadata,'$.build.configuration') configuration,json_extract(metadata,'$.lean_status') lean_status,json_extract(metadata,'$.functional_equivalence_statements') equivalence_statements,json_extract(metadata,'$.contextual_c_to_elf_statements') tv_statements FROM corpus_artifacts" + where + " ORDER BY project,version,target,optimization,stripping,name LIMIT 1000", params);
+        }
         if (!ctx.alive() || token !== request) return;
-        document.querySelector("#corpus-count").textContent = `${rows.length} matching artifacts${rows.length === 1000 ? ' (first 1,000)' : ''}`;
-        document.querySelector("#corpus-results").innerHTML = `<table><thead><tr><th>Project / release</th><th>Build</th><th>Artifact</th><th>Coverage</th></tr></thead><tbody>${rows.map(r => {
-          return `<tr><td><strong>${esc(r.project)}</strong><br>${esc(r.version)}</td><td>${esc(r.target)}<br>${esc(r.configuration)}<br><code>-${esc(r.optimization)}</code> · ${esc(r.stripping)}</td><td><a href="#/corpus-artifact/${encodeURIComponent(r.id)}">${esc(r.name)}</a><br><small><code>${esc(r.sha256.slice(0, 16))}…</code></small></td><td>${esc(r.lean_status)}<br><span class="muted">TV: ${Number(r.tv_statements)||0} stated · equivalence: ${Number(r.equivalence_statements)||0} stated</span></td></tr>`;
-        }).join("")}</tbody></table>`;
+        currentRows = rows;
+        start = 0;
+        document.querySelector("#corpus-count").textContent = countText(rows);
+        drawTable();
       };
+      wirePager();
       for (const element of document.querySelectorAll("[data-corpus-filter]")) element.addEventListener("change", () => refresh().catch(e => { if (ctx.alive()) document.querySelector("#corpus-count").textContent = e.message; }));
-      await refresh();
     } };
 }
 

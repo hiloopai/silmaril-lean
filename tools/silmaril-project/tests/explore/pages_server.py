@@ -55,6 +55,8 @@ def main():
     gzip_bodies = {}
 
     class H(http.server.BaseHTTPRequestHandler):
+        disable_nagle_algorithm = True
+
         def log_message(self, *a):
             pass
 
@@ -77,7 +79,7 @@ def main():
                 refresh_files()
                 p = files.get(key)
             if p is None:
-                self.send_response(404); self.end_headers(); self.record(404, 0); return
+                self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers(); self.record(404, 0); return
             st = os.stat(p)
             length = st.st_size
             tag = '"%x-%x"' % (int(st.st_mtime), length)
@@ -97,6 +99,7 @@ def main():
                      "text/markdown; charset=utf-8" if p.endswith(".md") else
                      "image/svg+xml" if p.endswith(".svg") else
                      "image/png" if p.endswith(".png") else
+                     "application/wasm" if p.endswith(".wasm") else
                      "application/octet-stream")
             rng = self.headers.get("Range")
             gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
@@ -114,7 +117,7 @@ def main():
                 cached = gzip_bodies.get(p)
                 if cached is None or cached[0] != version:
                     with open(p, "rb") as stream:
-                        cached = (version, gzip.compress(stream.read()))
+                        cached = (version, gzip.compress(stream.read(), compresslevel=1))
                     gzip_bodies[p] = cached
                 body = cached[1]
                 self.send_response(200)

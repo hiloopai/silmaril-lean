@@ -43,6 +43,11 @@ print((db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'first_view'"
       res.writeHead(200, { "Content-Type": "text/javascript" }).end(stalledWorker
         ? 'self.addEventListener("activate", (event) => event.waitUntil(new Promise(() => {})));'
         : worker);
+    } else if (/\/explore-[a-z0-9.-]+\.(?:js|wasm)$/.test(pathname)) {
+      const fname = pathname.slice(pathname.lastIndexOf("/") + 1);
+      readFile(path.join(site, fname)).then((buf) => {
+        res.writeHead(200, { "Content-Type": fname.endsWith(".wasm") ? "application/wasm" : "text/javascript" }).end(buf);
+      }, () => res.writeHead(404).end());
     } else if (pathname.endsWith("/project.sqlite")) {
       const [ , pinned ] = /^\/_cas\/releases\/(one|two)\//.exec(pathname) || [];
       const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || "");

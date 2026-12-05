@@ -41,18 +41,21 @@ async function machinePage(name) {
       els.push({ data: { id: "e" + (i++), source: "s:" + e.source, target: "s:" + e.target, all: e.labels,
         label: c.length > 3 ? `${c.slice(0, 3).join("\n")}\n+${c.length - 3} more` : c.join("\n") } });
     }
+    const pal = typeof ExploreTheme !== "undefined" ? ExploreTheme.cytoscapePalette() : {
+      nodeBg: "#fff", nodeFg: "#1d2329", edgeLine: "#9aa0a6", edgeLabelBg: "#fbfbfa", regionFg: "#52514e",
+    };
     mcy = cytoscape({ container: $("#mcy"), elements: els, wheelSensitivity: 0.2,
       layout: big ? { name: "dagre", rankDir: "LR", nodeSep: 70, rankSep: 220, edgeSep: 30 }
         : { name: "dagre", rankDir: "LR", nodeSep: 40, rankSep: 90 },
       style: [
-        { selector: "node", style: { label: "data(label)", "background-color": "#fff", "border-color": "data(color)", "border-width": "data(bw)",
-          "border-style": "data(bs)", color: "#1d2329", "font-size": big ? 12 : 11, "text-valign": "center", "text-halign": "center", shape: "round-rectangle",
+        { selector: "node", style: { label: "data(label)", "background-color": pal.nodeBg, "border-color": "data(color)", "border-width": "data(bw)",
+          "border-style": "data(bs)", color: pal.nodeFg, "font-size": big ? 12 : 11, "text-valign": "center", "text-halign": "center", shape: "round-rectangle",
           "text-wrap": "wrap", width: "label", height: big ? "label" : 26, padding: big ? 10 : 8 } },
         { selector: "edge", style: { label: "data(label)", "curve-style": "bezier", "target-arrow-shape": "triangle", width: 1.2,
-          "line-color": "#9aa0a6", "target-arrow-color": "#9aa0a6", "font-size": big ? 9 : 9, "text-wrap": "wrap",
-          "text-background-color": "#fbfbfa", "text-background-opacity": big ? 0.9 : 0.85, "text-background-padding": big ? 2 : 0,
+          "line-color": pal.edgeLine, "target-arrow-color": pal.edgeLine, color: pal.nodeFg, "font-size": big ? 9 : 9, "text-wrap": "wrap",
+          "text-background-color": pal.edgeLabelBg, "text-background-opacity": big ? 0.9 : 0.85, "text-background-padding": big ? 2 : 0,
           "text-rotation": big ? "autorotate" : "none", "control-point-step-size": big ? 60 : 40 } },
-        { selector: ":selected", style: { "line-color": "#2f5d9e", "target-arrow-color": "#2f5d9e", "border-color": "#2f5d9e" } }] });
+        { selector: ":selected", style: { "line-color": "#6366f1", "target-arrow-color": "#6366f1", "border-color": "#6366f1" } }] });
     // A wide graph fitted to the box is unreadable: start at a readable zoom on the initial state.
     if (mcy.zoom() < 0.5) {
       const n = mcy.getElementById("s:" + ((ly.initial || [])[0] || doc.states[0]));

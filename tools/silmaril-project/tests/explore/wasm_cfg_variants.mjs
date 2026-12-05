@@ -20,7 +20,11 @@ import path from "node:path";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
 const fx = fs.mkdtempSync(path.join(os.tmpdir(), "wasm-cfg-variants-"));
-for (const f of ["index.html", "project.sqlite", "explore-sw.js"]) if (fs.existsSync(path.join(site, f))) fs.copyFileSync(path.join(site, f), path.join(fx, f));
+for (const f of fs.readdirSync(site)) {
+  if (f === "index.html" || f === "project.sqlite" || f.startsWith("explore-")) {
+    fs.copyFileSync(path.join(site, f), path.join(fx, f));
+  }
+}
 fs.mkdirSync(path.join(fx, "wasm/m"), { recursive: true });
 fs.copyFileSync(path.join(site, "wasm/index.json"), path.join(fx, "wasm/index.json"));
 const slug = "silmaril.wasm.examples.rust_door";

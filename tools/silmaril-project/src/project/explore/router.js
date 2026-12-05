@@ -51,6 +51,8 @@ async function route(initial = false) {
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.getAttribute("href") === "#/" + view.tab);
   window.explore.busy = true;
   window.explore.view = view.id;
+  const missesBefore = typeof ExploreQueryCache !== "undefined" ? ExploreQueryCache.stats.peek().misses : -1;
+  if (!initial) main.setAttribute("data-transitioning", "true");
   markNavigationLocation(view);
   let previous;
   try {
@@ -62,6 +64,7 @@ async function route(initial = false) {
     if (typeof r === "string") r = { html: r };
     const preview = main.querySelector(":scope > [data-shard-view]");
     previous = [...main.childNodes].filter(node => node !== preview);
+    main.removeAttribute("data-transitioning");
     main.innerHTML = r.html;
     if (r.dispose) disposers.push(r.dispose);
     if (view.id !== "graph") window.scrollTo(0, 0);
@@ -73,6 +76,7 @@ async function route(initial = false) {
     if (db.changed?.()) throw db.changed();
   } catch (e) {
     if (tok !== routeTok || e instanceof Superseded) return;
+    main.removeAttribute("data-transitioning");
     ExplorerShards.finish(paint);
     if (e instanceof SourceChanged) {
       if (initial) throw e;
@@ -81,7 +85,12 @@ async function route(initial = false) {
     } else main.innerHTML = `<p class="err">${esc(e.stack || e.message || e)}</p>`;
   } finally {
     if (tok === routeTok) {
-      if (!db.changed?.()) await updateStats(db, tok);
+      main.removeAttribute("data-transitioning");
+      const missesAfter = typeof ExploreQueryCache !== "undefined" ? ExploreQueryCache.stats.peek().misses : 0;
+      if (!db.changed?.() && (initial || missesAfter !== missesBefore || !window.explore.stats)) {
+        if (initial || !window.explore.stats) await updateStats(db, tok);
+        else updateStats(db, tok);
+      }
       if (tok === routeTok) { window.explore.hash = hash; window.explore.busy = false; }
     }
   }

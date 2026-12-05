@@ -45,6 +45,7 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     script!("view-registry.js"),
     script!("navigation.js"),
     script!("router.js"),
+    script!("reactive.js"),
     script!("graphs.js"),
     script!("vendor/marked.js"),
     script!("docs.js"),
@@ -109,6 +110,41 @@ pub const MERMAID_BUNDLE: &[u8] = include_bytes!("explore/vendor/mermaid.min.js"
 
 /// The local Mermaid bundle's file name, next to the page.
 pub const MERMAID_BUNDLE_NAME: &str = "explore-mermaid.js";
+
+/// The local pinned sql.js-httpvfs 0.8.12, sql.js 1.12.0, cytoscape 3.30.2, dagre 0.8.5 and
+/// cytoscape-dagre 2.5.0 runtime written next to the page (`explore-vendor.js`).
+pub const VENDOR_BUNDLE: &[u8] = include_bytes!("explore/vendor/explore-vendor.js");
+
+/// The local vendor bundle's file name, next to the page.
+pub const VENDOR_BUNDLE_NAME: &str = "explore-vendor.js";
+
+/// The local pinned sql.js-httpvfs 0.8.12 worker script written next to the page.
+pub const SQLITE_WORKER_BUNDLE: &[u8] = include_bytes!("explore/vendor/sqlite.worker.js");
+
+/// The local SQLite worker's file name, next to the page.
+pub const SQLITE_WORKER_NAME: &str = "explore-sqlite-worker.js";
+
+/// The local pinned sql.js-httpvfs 0.8.12 WASM binary written next to the page.
+pub const HTTPVFS_WASM_BUNDLE: &[u8] = include_bytes!("explore/vendor/httpvfs-sql-wasm.wasm");
+
+/// The local sql.js-httpvfs WASM binary's file name, next to the page.
+pub const HTTPVFS_WASM_NAME: &str = "explore-httpvfs.wasm";
+
+/// The local pinned sql.js 1.12.0 WASM binary written next to the page.
+pub const SQLJS_WASM_BUNDLE: &[u8] = include_bytes!("explore/vendor/sqljs-sql-wasm.wasm");
+
+/// The local sql.js WASM binary's file name, next to the page.
+pub const SQLJS_WASM_NAME: &str = "explore-sql.wasm";
+
+/// All companion assets written next to the output HTML page.
+pub const COMPANION_ASSETS: &[(&str, &[u8])] = &[
+    (SERVICE_WORKER_NAME, SERVICE_WORKER.as_bytes()),
+    (MERMAID_BUNDLE_NAME, MERMAID_BUNDLE),
+    (VENDOR_BUNDLE_NAME, VENDOR_BUNDLE),
+    (SQLITE_WORKER_NAME, SQLITE_WORKER_BUNDLE),
+    (HTTPVFS_WASM_NAME, HTTPVFS_WASM_BUNDLE),
+    (SQLJS_WASM_NAME, SQLJS_WASM_BUNDLE),
+];
 
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -186,6 +222,7 @@ pub struct ProjectMeta {
     pub help_doc: Option<String>,
     pub docs_index: Option<String>,
     pub docs_dirs: Vec<String>,
+    pub has_shards: bool,
 }
 
 /// Whether `repo` is a GitHub repository URL the page may link to and read raw files from.
@@ -236,6 +273,7 @@ pub fn page(
             "helpDoc": p.help_doc,
             "docsIndex": p.docs_index,
             "docsDirs": p.docs_dirs,
+            "hasShards": p.has_shards,
         })
     });
     // The script goes in last, so that no placeholder text inside it is replaced.
@@ -331,9 +369,11 @@ pub fn preflight_explore_output(out_parent: &Path, out_path: &Path) -> std::io::
         ));
     }
     ensure_no_symlink_ancestors(out_parent)?;
-    let sw = out_path.with_file_name(SERVICE_WORKER_NAME);
-    let mmd = out_path.with_file_name(MERMAID_BUNDLE_NAME);
-    for asset in [out_path, sw.as_path(), mmd.as_path()] {
+    let mut assets = vec![out_path.to_path_buf()];
+    for &(name, _) in COMPANION_ASSETS {
+        assets.push(out_path.with_file_name(name));
+    }
+    for asset in &assets {
         let rel = asset.strip_prefix(out_parent).map_err(|_| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -1279,6 +1319,10 @@ mod tests {
         let p = page("t", &["project.sqlite".into()], None, None, None, None);
         assert!(p.contains("// ===== explore/main.js ====="));
         assert!(!p.contains("__EXPLORE_SCRIPT__"));
+        assert!(
+            !p.contains("cdn.jsdelivr.net") && !p.contains("cdnjs.cloudflare.com"),
+            "page must not reference external CDN scripts"
+        );
     }
 
     /// The service worker and the VFS use the same strong validator and cache tag.

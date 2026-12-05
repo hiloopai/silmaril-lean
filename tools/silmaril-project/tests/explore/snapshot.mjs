@@ -26,7 +26,11 @@ const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.reso
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "explore-snapshot-"));
 const root = path.join(work, "site");
 fs.mkdirSync(root);
-for (const f of ["index.html", "explore-sw.js", "project.sqlite"]) fs.copyFileSync(path.join(site, f), path.join(root, f));
+for (const f of fs.readdirSync(site)) {
+  if (f === "index.html" || f === "project.sqlite" || f.startsWith("explore-")) {
+    fs.copyFileSync(path.join(site, f), path.join(root, f));
+  }
+}
 const v1 = path.join(work, "v1.sqlite"), v2 = path.join(work, "v2.sqlite"), v3 = path.join(work, "v3.sqlite"), bad = path.join(work, "bad.sqlite");
 fs.copyFileSync(path.join(site, "project.sqlite"), v1);
 // Use a compact project-only copy for transport mutation cases. The complete
@@ -192,7 +196,9 @@ try {
   for (const [i, mode] of ["weak", "lastmod", "none"].entries()) {
     const root2 = path.join(work, "site-" + mode), port2 = 8798 + i;
     fs.mkdirSync(root2);
-    for (const f of ["index.html", "explore-sw.js"]) fs.copyFileSync(path.join(site, f), path.join(root2, f));
+    for (const f of fs.readdirSync(site)) {
+      if (f === "index.html" || f.startsWith("explore-")) fs.copyFileSync(path.join(site, f), path.join(root2, f));
+    }
     fs.copyFileSync(v1, path.join(root2, "project.sqlite"));
     const t0 = new Date(Math.floor(Date.now() / 1000) * 1000);
     fs.utimesSync(path.join(root2, "project.sqlite"), t0, t0);

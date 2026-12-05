@@ -133,7 +133,7 @@ await synthetic();
 async function synthetic() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sqlelf-synthetic-"));
   for (const f of ["index.html", "project.sqlite"]) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
-  for (const f of fs.readdirSync(site)) if (/^explore-.*\.js$/.test(f)) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+  for (const f of fs.readdirSync(site)) if (/^explore-.*\.(?:js|wasm)$/.test(f)) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
   const real = json("f/example-exec.json");
   const STD = real.standardAxioms;
   const th = (decl, rel, claim, axioms = STD) => ({ decl: "Synthetic." + decl, short: decl, module: "Synthetic", file: "Synthetic.lean", line: 1,

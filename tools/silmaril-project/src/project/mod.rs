@@ -1592,6 +1592,7 @@ pub fn run(command: Command) -> Result<()> {
                 .filter(|s| !s.is_empty());
             let (docs_index, help_doc, docs_dirs) =
                 explore::package_project_docs(&dir, out_parent, manifest_help).into_diagnostic()?;
+            let has_shards = out_parent.join("data/bootstrap.json").is_file();
             let project_meta = explore::ProjectMeta {
                 name: Some(p.name.clone()),
                 description: p
@@ -1609,6 +1610,7 @@ pub fn run(command: Command) -> Result<()> {
                 help_doc,
                 docs_index,
                 docs_dirs,
+                has_shards,
             };
             let meta = explore_index::for_page(
                 &dir.join(&db),
@@ -1626,16 +1628,11 @@ pub fn run(command: Command) -> Result<()> {
             );
             explore::write_regular_file_bounded(out_parent, &out_path, page.as_bytes())
                 .into_diagnostic()?;
-            let sw = out_path.with_file_name(explore::SERVICE_WORKER_NAME);
-            explore::write_regular_file_bounded(
-                out_parent,
-                &sw,
-                explore::SERVICE_WORKER.as_bytes(),
-            )
-            .into_diagnostic()?;
-            let mmd = out_path.with_file_name(explore::MERMAID_BUNDLE_NAME);
-            explore::write_regular_file_bounded(out_parent, &mmd, explore::MERMAID_BUNDLE)
-                .into_diagnostic()?;
+            for &(asset_name, asset_bytes) in explore::COMPANION_ASSETS {
+                let asset_path = out_path.with_file_name(asset_name);
+                explore::write_regular_file_bounded(out_parent, &asset_path, asset_bytes)
+                    .into_diagnostic()?;
+            }
             eprintln!("wrote {shown}; it opens {}", urls.join(", then "));
             if !dir.join(&db).exists() {
                 eprintln!(

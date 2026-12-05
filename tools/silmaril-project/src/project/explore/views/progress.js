@@ -95,20 +95,52 @@ if (typeof registerView === "function") {
     const { esc, link } = Explorer.ui;
     const has = (t) => tables.has(t);
     if (!has("problems") || !has("edges")) return '<p class="muted">This database has no problems or edges.</p>';
-    const proj = (await ctx.tq("projects", "SELECT name, root FROM projects WHERE origin = 'local' LIMIT 1"))[0];
-    if (!proj || !proj.root) return '<p class="muted">The project has no root group.</p>';
     const idx = await problemIndex();
-    const kindOf = new Map((await ctx.q("SELECT name, kind, detached FROM problems")).map((r) => [r.name, r]));
-    const isGroup = (n) => (kindOf.get(n) || {}).kind === "group";
-    const kids = new Map();
-    for (const e of await ctx.q("SELECT parent, child FROM edges WHERE kind = 'sub' AND record_kind = 'children'")) {
-      if (!kids.has(e.parent)) kids.set(e.parent, []);
-      kids.get(e.parent).push(e.child);
+    const hasFastIdx = !idx.tooLarge && idx.byName && idx.byName.size > 0;
+    const fastGroups = hasFastIdx ? idx.list.filter((e) => e.kind === "group").map((e) => e.name) : [];
+    const stdPh = LEAN_STANDARD_AXIOMS.map(() => "?").join(", ");
+    const [projRows, detachedRows, axioms, groupEdgeRows] = await Promise.all([
+      ctx.tq("projects", "SELECT name, root FROM projects WHERE origin = 'local' LIMIT 1"),
+      ctx.q("SELECT name FROM problems WHERE detached = 1"),
+      has("answer_axioms") && has("answers")
+        ? ctx.q(
+            `SELECT a.problem FROM answers a JOIN answer_axioms x ON x.decl = a.decl WHERE a.problem < 'silmaril.wasm_wast.' AND x.axiom NOT IN (${stdPh}) ` +
+            `UNION SELECT a.problem FROM answers a JOIN answer_axioms x ON x.decl = a.decl WHERE a.problem >= 'silmaril.wasm_wast/' AND x.axiom NOT IN (${stdPh})`,
+            LEAN_STANDARD_AXIOMS.concat(LEAN_STANDARD_AXIOMS)
+          )
+        : Promise.resolve([]),
+      fastGroups.length > 0 && fastGroups.length <= 600
+        ? inChunks("SELECT record_name AS parent, group_concat(child, ' ') AS children FROM edges WHERE record_kind = 'children' AND record_name IN ($) GROUP BY record_name", fastGroups)
+        : Promise.resolve(null),
+    ]);
+    const proj = projRows[0];
+    if (!proj || !proj.root) return '<p class="muted">The project has no root group.</p>';
+    const detachedSet = new Set(detachedRows.map((r) => r.name));
+    let kindOf, tier;
+    if (hasFastIdx) {
+      kindOf = new Map();
+      tier = new Map();
+      for (const e of idx.list) {
+        kindOf.set(e.name, { name: e.name, kind: e.kind, detached: detachedSet.has(e.name) ? 1 : 0 });
+        if (e.row && e.row.tier) tier.set(e.name, e.row.tier);
+      }
+    } else {
+      kindOf = new Map((await ctx.q("SELECT name, kind, detached FROM problems")).map((r) => [r.name, r]));
+      tier = new Map(has("summary") ? (await ctx.q("SELECT problem, tier FROM summary")).map((r) => [r.problem, r.tier]) : []);
     }
-    const tier = new Map(has("summary") ? (await ctx.q("SELECT problem, tier FROM summary")).map((r) => [r.problem, r.tier]) : []);
-    const axioms = has("answer_axioms") && has("answers") ? await ctx.q(
-      `SELECT DISTINCT a.problem FROM answer_axioms x JOIN answers a ON a.decl = x.decl
-       WHERE x.axiom NOT IN (${LEAN_STANDARD_AXIOMS.map(() => "?").join(", ")})`, LEAN_STANDARD_AXIOMS) : [];
+    const isGroup = (n) => (kindOf.get(n) || {}).kind === "group";
+    const groups = fastGroups.length ? fastGroups : [...kindOf.keys()].filter(isGroup);
+    const kids = new Map();
+    if (groupEdgeRows) {
+      for (const r of groupEdgeRows) {
+        if (r.children) kids.set(r.parent, r.children.split(" "));
+      }
+    } else {
+      for (const e of await ctx.q("SELECT parent, child FROM edges WHERE kind = 'sub' AND record_kind = 'children'")) {
+        if (!kids.has(e.parent)) kids.set(e.parent, []);
+        kids.get(e.parent).push(e.child);
+      }
+    }
     const axiomatic = new Set(axioms.map((row) => row.problem));
     const info = (n) => {
       const e = idx.byName && idx.byName.get(n);
@@ -121,7 +153,6 @@ if (typeof registerView === "function") {
     const titles = await problemTitles(families);
     const famLabel = (f) => link("problem", f) + (titles.get(f) ? `<div class="muted" style="max-width:420px">${esc(titles.get(f))}</div>` : "");
     const all = progressLeaves(proj.root, kids, isGroup);
-    const groups = [...kindOf.keys()].filter(isGroup);
     const dims = progressDimensions(groups, kids, isGroup);
     let h = `<h2>Verification progress</h2><p class="muted">Every family of ${esc(proj.name)} (the children of ${link("problem", proj.root)}), ` +
       "with each problem counted once per family. holds + fails + open = problems; the columns after the bar are counted apart. " +

@@ -151,21 +151,24 @@ async function wasmComponentPage(slug, ctx) {
   return { html: h, init: () => wireSha(s.slug) };
 }
 function graphStyle(extra) {
+  const pal = typeof ExploreTheme !== "undefined" ? ExploreTheme.cytoscapePalette() : {
+    nodeBg: "#fff", nodeFg: "#1d2329", groupBorder: "#2f5d9e", stackBg: "#f4f6f8", edgeLine: "#8a939c", edgeLabelBg: "#fbfbfa",
+  };
   return [{ selector: "node", style: { label: "data(label)", "text-wrap": "wrap", "text-max-width": 260, "font-size": 12,
       "text-valign": "center", "text-halign": "center", shape: "round-rectangle", width: "label", height: "label", padding: 8,
-      "background-color": "#fff", "border-width": 1.5, "border-color": "#2f5d9e", color: "#1d2329" } },
-    { selector: "node[kind = 'import']", style: { "border-style": "dashed", "border-color": "#8a939c", "background-color": "#f4f6f8" } },
-    { selector: "node[kind = 'unknown']", style: { shape: "diamond", "border-color": "#d9a400", "background-color": "#fff6dc", padding: 14 } },
-    { selector: "node[kind = 'special']", style: { "border-color": "#d64545" } },
-    { selector: "node[kind = 'exit']", style: { "border-color": "#2e9d4f", "border-width": 3 } },
+      "background-color": pal.nodeBg, "border-width": 1.5, "border-color": pal.groupBorder, color: pal.nodeFg } },
+    { selector: "node[kind = 'import']", style: { "border-style": "dashed", "border-color": "#8a939c", "background-color": pal.stackBg } },
+    { selector: "node[kind = 'unknown']", style: { shape: "diamond", "border-color": "#d9a400", "background-color": pal.stackBg, padding: 14 } },
+    { selector: "node[kind = 'special']", style: { "border-color": "#f43f5e" } },
+    { selector: "node[kind = 'exit']", style: { "border-color": "#34d399", "border-width": 3 } },
     { selector: "node[entry = 1]", style: { "border-width": 4 } },
-    { selector: "node[focus = 1]", style: { "underlay-color": "#f2c94c", "underlay-opacity": 0.6, "underlay-padding": 6 } },
+    { selector: "node[focus = 1]", style: { "underlay-color": "#6366f1", "underlay-opacity": 0.45, "underlay-padding": 6 } },
     { selector: "edge", style: { label: "data(label)", "font-size": 10, "curve-style": "bezier", "target-arrow-shape": "triangle", width: 1.3,
-      "line-color": "#8a939c", "target-arrow-color": "#8a939c", "text-background-color": "#fbfbfa", "text-background-opacity": 0.85 } },
-    { selector: "edge[kind = 'effect']", style: { "line-style": "dashed", "line-color": "#d64545", "target-arrow-color": "#d64545", color: "#b03030" } },
+      "line-color": pal.edgeLine, "target-arrow-color": pal.edgeLine, color: pal.nodeFg, "text-background-color": pal.edgeLabelBg, "text-background-opacity": 0.85 } },
+    { selector: "edge[kind = 'effect']", style: { "line-style": "dashed", "line-color": "#f43f5e", "target-arrow-color": "#f43f5e", color: "#fb7185" } },
     { selector: "edge[kind = 'tail']", style: { "line-style": "dotted" } },
-    { selector: "edge[back = 1]", style: { "line-color": "#2f5d9e", "target-arrow-color": "#2f5d9e", width: 2 } },
-    { selector: ":selected", style: { "overlay-color": "#2f5d9e", "overlay-opacity": 0.2 } }].concat(extra || []);
+    { selector: "edge[back = 1]", style: { "line-color": "#818cf8", "target-arrow-color": "#818cf8", width: 2 } },
+    { selector: ":selected", style: { "overlay-color": "#6366f1", "overlay-opacity": 0.2 } }].concat(extra || []);
 }
 function zoomControls() {
   return '<button id="wfit">fit</button><button id="wzin">+</button><button id="wzout">−</button>';

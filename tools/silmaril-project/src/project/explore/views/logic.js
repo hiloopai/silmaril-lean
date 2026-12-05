@@ -49,23 +49,23 @@
     const s = document.createElement("style");
     s.id = STYLE;
     s.textContent =
-      ".lg-tabs { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 10px; } .lg-tabs a { border:1px solid var(--line); border-radius:4px; padding:2px 8px; text-decoration:none; background:var(--panel); } " +
-      ".lg-tabs a.on { background:var(--accent); color:#fff; border-color:var(--accent); } .lg-tabs a span { color:inherit; opacity:.75; } " +
-      ".lg-proved { color:#137333; font-weight:600; white-space:nowrap; } .lg-defined { color:#1a73e8; white-space:nowrap; } .lg-registered { color:#7b1fa2; white-space:nowrap; } .lg-absent { color:#80868b; white-space:nowrap; } " +
+      ".lg-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; } .lg-tabs a { border:1px solid var(--line); border-radius:6px; padding:4px 10px; text-decoration:none; background:var(--panel); color:var(--fg); font-size:13px; transition:border-color .15s, background .15s; } " +
+      ".lg-tabs a:hover { border-color:var(--accent); } .lg-tabs a.on { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:500; } .lg-tabs a span { color:inherit; opacity:.75; font-variant-numeric:tabular-nums; } " +
+      ".lg-proved { color:var(--ok-fg, #34d399); font-weight:600; white-space:nowrap; } .lg-defined { color:var(--accent); white-space:nowrap; } .lg-registered { color:#c084fc; white-space:nowrap; } .lg-absent { color:var(--muted); white-space:nowrap; } " +
       "#lg-matrix td.lg-mx { min-width:120px; vertical-align:top; font-size:12px; } #lg-matrix .lg-mx-decls a { font-family:monospace; } #lg-matrix .lg-mx-note { font-size:11px; } " +
-      ".lg-views { display:inline-flex; margin-right:10px; } .lg-views a { border-radius:0; } .lg-views a:first-child { border-radius:4px 0 0 4px; } .lg-views a:last-child { border-radius:0 4px 4px 0; border-left:0; } " +
-      ".pill { font-size:11px; border:1px solid var(--line); border-radius:8px; padding:0 5px; white-space:nowrap; } " +
+      ".lg-views { display:inline-flex; margin-right:10px; } .lg-views a { border-radius:0; } .lg-views a:first-child { border-radius:6px 0 0 6px; } .lg-views a:last-child { border-radius:0 6px 6px 0; border-left:0; } " +
+      ".pill { font-size:11px; border:1px solid var(--line); border-radius:999px; padding:1px 7px; white-space:nowrap; background:var(--surface-hover, rgba(255,255,255,0.04)); } " +
       "#lgwrap { display:flex; gap:12px; height:calc(100vh - 230px); min-height:440px; } " +
-      "#lgcy { flex:1 1 auto; border:1px solid var(--line); background:var(--panel); min-width:0; position:relative; } " +
-      "#lgcy:focus-visible { outline:3px solid var(--accent); outline-offset:1px; } " +
-      "#lgside { flex:0 0 380px; overflow:auto; border:1px solid var(--line); background:var(--panel); padding:8px 10px; } " +
+      "#lgcy { flex:1 1 auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); min-width:0; position:relative; } " +
+      "#lgcy:focus-visible { outline:2px solid var(--accent); outline-offset:1px; } " +
+      "#lgside { flex:0 0 380px; overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:12px 14px; } " +
       "#lgside h3 { margin:4px 0 6px; font-size:14px; overflow-wrap:anywhere; } #lgside dd { overflow-wrap:anywhere; } .lg-empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); padding:20px; text-align:center; } " +
-      ".lg-legend { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; font-size:13px; margin:4px 0 8px; } .lg-legend svg { vertical-align:middle; } " +
-      ".lg-node { display:inline-block; width:16px; height:11px; border:1.5px solid #52514e; border-radius:3px; vertical-align:middle; background:#fff; } " +
-      ".lg-node.room { border-radius:50%; background:#f1f3f5; } .lg-node.fam { border-style:dashed; } " +
+      ".lg-legend { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; font-size:12.5px; margin:6px 0 10px; color:var(--muted); } .lg-legend svg { vertical-align:middle; } " +
+      ".lg-node { display:inline-block; width:16px; height:11px; border:1.5px solid var(--muted); border-radius:3px; vertical-align:middle; background:var(--panel); } " +
+      ".lg-node.room { border-radius:50%; background:var(--surface-hover, #27272a); } .lg-node.fam { border-style:dashed; } " +
       "table.lg-grid th button { font:inherit; font-weight:600; border:0; background:none; padding:0; cursor:pointer; color:inherit; } " +
       "table.lg-grid th[aria-sort=ascending] button::after { content:' ▲'; } table.lg-grid th[aria-sort=descending] button::after { content:' ▼'; } " +
-      ".lg-stats { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; } .lg-stat { border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:6px 12px; min-width:110px; text-decoration:none; color:var(--fg); } " +
+      ".lg-stats { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 14px; } .lg-stat { border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:8px 14px; min-width:120px; text-decoration:none; color:var(--fg); } " +
       ".lg-stat b { display:block; font-size:20px; font-variant-numeric:tabular-nums; } .lg-stat span { color:var(--muted); font-size:12px; } " +
       ".lg-dir { font-size:12px; color:var(--muted); } " +
       "@media (max-width: 800px) { #lgwrap { flex-direction:column; height:auto; } #lgcy { height:62vh; flex:0 0 auto; } #lgside { flex-basis:auto; max-height:none; } .lg-tabs a { padding:4px 8px; } }";
@@ -73,44 +73,210 @@
   }
 
   // ---------- data ----------
+  let logicDataCache = { db: null, promise: null };
   async function load(ctx) {
-    const q = (t, sql) => has(t) ? ctx.q(sql + " LIMIT " + LIMIT) : Promise.resolve([]);
-    const [institutions, rooms, comorphisms, morphisms, corridors, facts, kinds] = await Promise.all([
-      q("institutions", "SELECT * FROM institutions ORDER BY name"),
-      q("rooms", "SELECT * FROM rooms ORDER BY name"),
-      q("comorphisms", "SELECT * FROM comorphisms ORDER BY name"),
-      q("morphisms", "SELECT * FROM morphisms ORDER BY name"),
-      q("corridors", "SELECT * FROM corridors ORDER BY name"),
-      q("logic_facts", "SELECT * FROM logic_facts ORDER BY kind, edge, pos"),
-      q("logic_edge_kinds", "SELECT * FROM logic_edge_kinds"),
-    ]);
-    const factsOf = new Map();
-    for (const f of facts) { const k = f.kind + ":" + f.edge; if (!factsOf.has(k)) factsOf.set(k, []); factsOf.get(k).push(f); }
-    const tag = (kind) => (r) => Object.assign(r, { kind, id: kind + ":" + r.name, facts: factsOf.get(kind + ":" + r.name) || [] });
-    const { consequence, consRel } = await loadConsequence(ctx);
-    return { institution: institutions.map(tag("institution")), room: rooms.map(tag("room")), comorphism: comorphisms.map(tag("comorphism")),
-      morphism: morphisms.map(tag("morphism")), corridor: corridors.map(tag("corridor")), kinds, consequence, consRel };
+    if (logicDataCache.db === be && logicDataCache.promise) {
+      return logicDataCache.promise;
+    }
+    const currentDb = be;
+    const promise = (async () => {
+      const q = (t, sql) => has(t) ? ctx.q(sql + " LIMIT " + LIMIT) : Promise.resolve([]);
+      const [institutions, rooms, comorphisms, morphisms, corridors, facts, kinds, consequence] = await Promise.all([
+        q("institutions", "SELECT * FROM institutions ORDER BY name"),
+        q("rooms", "SELECT * FROM rooms ORDER BY name"),
+        q("comorphisms", "SELECT * FROM comorphisms ORDER BY name"),
+        q("morphisms", "SELECT * FROM morphisms ORDER BY name"),
+        q("corridors", "SELECT * FROM corridors ORDER BY name"),
+        q("logic_facts", "SELECT * FROM logic_facts ORDER BY kind, edge, pos"),
+        q("logic_edge_kinds", "SELECT * FROM logic_edge_kinds"),
+        has("consequence_systems")
+          ? ctx.q("SELECT name, title, doc, reading, room, room_at, room_term, room_lift, decl, module, contexts, conclusions " +
+              "FROM consequence_systems WHERE room IS NOT NULL OR name LIKE 'logic.consequence.%' ORDER BY name LIMIT 2000").catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      const factsOf = new Map();
+      for (const f of facts) { const k = f.kind + ":" + f.edge; if (!factsOf.has(k)) factsOf.set(k, []); factsOf.get(k).push(f); }
+      const tag = (kind) => (r) => Object.assign({}, r, { kind, id: kind + ":" + r.name, facts: factsOf.get(kind + ":" + r.name) || [] });
+      return { institution: institutions.map(tag("institution")), room: rooms.map(tag("room")), comorphism: comorphisms.map(tag("comorphism")),
+        morphism: morphisms.map(tag("morphism")), corridor: corridors.map(tag("corridor")), kinds, consequence, consRel: null };
+    })();
+    logicDataCache = { db: currentDb, promise };
+    promise.then((d) => {
+      setTimeout(() => {
+        try { prewarmDefaultClusters(d); } catch { /* ignore */ }
+      }, 0);
+    }, () => { if (logicDataCache.promise === promise) logicDataCache = { db: null, promise: null }; });
+    return promise;
   }
-  // The consequence systems of the logics: those over a registered room (Lean checked the room and,
-  // for a semantic reading, that the system is the room's consequence) and those registered with
-  // the logic graph (`logic.consequence.*`), with the standard problems relating them.
-  async function loadConsequence(ctx) {
-    if (!has("consequence_systems")) return { consequence: [], consRel: [] };
-    const consequence = await ctx.q("SELECT name, title, doc, reading, room, room_at, room_term, room_lift, decl, module, contexts, conclusions " +
-      "FROM consequence_systems WHERE room IS NOT NULL OR name LIKE 'logic.consequence.%' ORDER BY name LIMIT 2000").catch(() => []);
-    if (!consequence.length || !has("consequence_problems")) return { consequence, consRel: [] };
-    const marks = consequence.map(() => "?").join(",");
-    const rows = await ctx.q(`SELECT problem, shape, role, system, summary, title FROM consequence_problems WHERE problem IN ` +
-      `(SELECT problem FROM consequence_problems WHERE system IN (${marks})) ORDER BY problem, pos LIMIT 5000`, consequence.map((c) => c.name)).catch(() => []);
+
+  function computeClusterPositionsFor(d, level, kindsSet, iso, group, shownNodes, bundleList, regionOf) {
+    const cacheKey = `${level}|${[...kindsSet].sort().join(",")}|${iso ? 1 : 0}|${group ? 1 : 0}|${shownNodes.length}|${bundleList.length}`;
+    if (!d._clusterPosCache) d._clusterPosCache = new Map();
+    if (d._clusterPosCache.has(cacheKey)) return d._clusterPosCache.get(cacheKey);
+    const ratio = 1.6;
+    const posMap = new Map();
+    const packPts = (blocks, width, gapX, gapY) => {
+      let x = 0, y = 0, rowH = 0;
+      for (const b of blocks) {
+        if (x > 0 && x + b.w > width) { x = 0; y += rowH + gapY; rowH = 0; }
+        const dx = x - b.x1, dy = y - b.y1;
+        for (const id of b.ids) {
+          const p = posMap.get(id);
+          posMap.set(id, { x: p.x + dx, y: p.y + dy });
+        }
+        x += b.w + gapX;
+        rowH = Math.max(rowH, b.h);
+      }
+    };
+    const makeBlock = (ids) => {
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const id of ids) {
+        const p = posMap.get(id);
+        const hw = 80, hh = 20;
+        if (p.x - hw < x1) x1 = p.x - hw;
+        if (p.y - hh < y1) y1 = p.y - hh;
+        if (p.x + hw > x2) x2 = p.x + hw;
+        if (p.y + hh > y2) y2 = p.y + hh;
+      }
+      return { ids, w: Math.max(1, x2 - x1), h: Math.max(1, y2 - y1), x1, y1 };
+    };
+    const groups = new Map();
+    for (const n of shownNodes) {
+      const g = group ? "region:" + regionOf(n) : "all";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(n);
+    }
+    const regions = [];
+    for (const [, nodeArr] of [...groups].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) {
+      const nodeSet = new Set(nodeArr.map((n) => n.id));
+      const adj = new Map();
+      const outBundles = new Map();
+      for (const n of nodeArr) {
+        adj.set(n.id, []);
+        outBundles.set(n.id, []);
+      }
+      for (const b of bundleList) {
+        if (b.source !== b.target && nodeSet.has(b.source) && nodeSet.has(b.target)) {
+          adj.get(b.source).push(b.target);
+          adj.get(b.target).push(b.source);
+          outBundles.get(b.source).push(b);
+        }
+      }
+      const seen = new Set();
+      const comps = [];
+      const aloneNodes = [];
+      for (const n of nodeArr) {
+        if (seen.has(n.id)) continue;
+        seen.add(n.id);
+        const nbs = adj.get(n.id);
+        if (!nbs || !nbs.length) {
+          aloneNodes.push(n);
+          continue;
+        }
+        const compIds = [n.id];
+        const compBundles = [...outBundles.get(n.id)];
+        const q = [n.id];
+        while (q.length) {
+          const cur = q.pop();
+          for (const nb of adj.get(cur)) {
+            if (!seen.has(nb)) {
+              seen.add(nb);
+              compIds.push(nb);
+              for (const cb of outBundles.get(nb)) compBundles.push(cb);
+              q.push(nb);
+            }
+          }
+        }
+        comps.push({ ids: compIds, bundles: compBundles });
+      }
+      const blocks = [];
+      for (const comp of comps.sort((a, b) => b.ids.length - a.ids.length)) {
+        if (typeof dagre !== "undefined" && dagre.graphlib) {
+          const dg = new dagre.graphlib.Graph({ multigraph: true });
+          dg.setGraph({ rankdir: "TB", nodesep: 18, ranksep: 60, edgesep: 8 });
+          dg.setDefaultEdgeLabel(() => ({}));
+          for (const id of comp.ids) dg.setNode(id, { width: 160, height: 38 });
+          for (const b of comp.bundles) dg.setEdge(b.source, b.target, {}, b.id);
+          dagre.layout(dg);
+          for (const id of comp.ids) {
+            const dn = dg.node(id);
+            posMap.set(id, { x: dn ? dn.x : 0, y: dn ? dn.y : 0 });
+          }
+        } else {
+          comp.ids.forEach((id, idx) => posMap.set(id, { x: (idx % 4) * 180, y: Math.floor(idx / 4) * 70 }));
+        }
+        blocks.push(makeBlock(comp.ids));
+      }
+      if (aloneNodes.length) {
+        const cols = Math.max(1, Math.ceil(Math.sqrt(aloneNodes.length * 1.6)));
+        const sortedAlone = aloneNodes.slice().sort((a, b) => (label(a) < label(b) ? -1 : 1));
+        const aloneIds = [];
+        sortedAlone.forEach((n, i) => {
+          posMap.set(n.id, { x: (i % cols) * 175, y: Math.floor(i / cols) * 52 });
+          aloneIds.push(n.id);
+        });
+        blocks.push(makeBlock(aloneIds));
+      }
+      const area = blocks.reduce((a, b) => a + (b.w + 40) * (b.h + 50), 0);
+      packPts(blocks, Math.max(Math.sqrt(area * 1.4), ...blocks.map((b) => b.w)), 40, 50);
+      regions.push(makeBlock(nodeArr.map((n) => n.id)));
+    }
+    const totalArea = regions.reduce((a, b) => a + (b.w + 60) * (b.h + 70), 0);
+    packPts(regions, Math.max(Math.sqrt(totalArea * ratio), ...regions.map((b) => b.w)), 60, 70);
+    d._clusterPosCache.set(cacheKey, posMap);
+    return posMap;
+  }
+
+  function prewarmDefaultClusters(d) {
+    if (!d || !d.institution || !d.institution.length) return;
+    const shownNodes = d.institution;
+    const ids = new Set(shownNodes.map((n) => n.id));
+    const kindsSet = new Set(EDGES);
+    const edges = EDGES.flatMap((k) => d[k]).filter((e) => ids.has(nodeKind(e.kind) + ":" + e.src) && ids.has(nodeKind(e.kind) + ":" + e.dst));
+    const bmap = new Map();
+    for (const e of edges) {
+      const s = nodeKind(e.kind) + ":" + e.src, t = nodeKind(e.kind) + ":" + e.dst, key = `${e.kind}|${s}|${t}`;
+      if (!bmap.has(key)) bmap.set(key, { key, kind: e.kind, source: s, target: t, members: [] });
+      bmap.get(key).members.push(e);
+    }
+    for (const b of bmap.values()) b.id = b.members.length === 1 ? b.members[0].id : "bundle:" + b.key;
+    const first = (n) => n.name.split(".")[0];
+    const sizes = new Map();
+    for (const n of shownNodes) sizes.set(first(n), (sizes.get(first(n)) || 0) + 1);
+    const regionOf = (n) => sizes.get(first(n)) > 30 ? n.name.split(".").slice(0, 2).join(".") : first(n);
+    computeClusterPositionsFor(d, "institution", kindsSet, true, true, shownNodes, [...bmap.values()], regionOf);
+  }
+  // The consequence relations of the logics, loaded on demand for #/logic-consequence.
+  async function ensureConsRel(ctx, d) {
+    if (d.consRel !== null) return d.consRel;
+    if (!d.consequence.length || !has("consequence_problems")) { d.consRel = []; return d.consRel; }
+    const marks = d.consequence.map(() => "?").join(",");
+    const rows = await ctx.q(`SELECT problem, shape, role, system, summary, title FROM consequence_problems WHERE system IN (SELECT name FROM consequence_systems) AND problem IN ` +
+      `(SELECT problem FROM consequence_problems WHERE system IN (${marks})) ORDER BY problem, pos LIMIT 5000`, d.consequence.map((c) => c.name)).catch(() => []);
     const by = new Map();
     for (const r of rows) {
       if (!by.has(r.problem)) by.set(r.problem, { problem: r.problem, shape: r.shape.replace(/^silmaril\.shapes\.consequence\./, ""), summary: r.summary, title: r.title });
       by.get(r.problem)[r.role] = r.system;
     }
-    return { consequence, consRel: [...by.values()] };
+    d.consRel = [...by.values()];
+    return d.consRel;
   }
   const nodeKind = (k) => k === "corridor" ? "room" : "institution";
-  const label = (r) => r.title || short(r.name);
+  const wrapLabel = (s, max = 22) => {
+    const str = String(s || "");
+    if (str.length <= max || str.includes("\n")) return str;
+    const words = str.split(/\s+/);
+    const lines = [];
+    let cur = "";
+    for (const w of words) {
+      if (!cur) cur = w;
+      else if (cur.length + 1 + w.length <= max) cur += " " + w;
+      else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    return lines.join("\n");
+  };
+  const label = (r) => wrapLabel(r.title || short(r.name), 22);
   const params = (arg) => {
     const i = arg.indexOf("?");
     return { sel: decodeURIComponent(i < 0 ? arg : arg.slice(0, i)), p: new URLSearchParams(i < 0 ? "" : arg.slice(i + 1)) };
@@ -317,6 +483,7 @@
     style();
     if (!has("institutions")) return tabs("logic-consequence") + missing;
     const d = await load(ctx);
+    await ensureConsRel(ctx, d);
     const byName = new Map(d.consequence.map((c) => [c.name, c]));
     const roomOf = new Map(d.room.map((r) => [r.name, r]));
     const sys = (n) => byName.has(n) ? consLink(byName.get(n)) : `<a href="#/system/${encodeURIComponent(n)}">${ui.esc(n)}</a>`;
@@ -461,61 +628,8 @@ This is the registry of this repository, not Hets's logic graph: see <a href="#/
       };
       // The clusters layout: each region laid out on its own (layered, top-down; its unconnected logics in a grid below), and the
       // regions packed in rows to the viewport's proportions. Deterministic: the same database draws the same picture.
-      // Shelf packing: place the blocks (each { coll, w, h, x1, y1 }) in rows of about `width`.
-      const pack = (blocks, width, gapX, gapY) => {
-        let x = 0, y = 0, rowH = 0;
-        for (const b of blocks) {
-          if (x > 0 && x + b.w > width) { x = 0; y += rowH + gapY; rowH = 0; }
-          b.coll.shift({ x: x - b.x1, y: y - b.y1 });
-          x += b.w + gapX; rowH = Math.max(rowH, b.h);
-        }
-      };
-      const block = (coll) => { const bb = coll.boundingBox({ includeLabels: false }); return { coll, w: bb.w, h: bb.h, x1: bb.x1, y1: bb.y1 }; };
-      // The clusters layout: within each region, every connected component laid out on its own
-      // (layered, top-down) and its unconnected logics in a grid, packed to a near-square block; then
-      // the regions packed in rows to the viewport's proportions. Deterministic: the same database
-      // draws the same picture.
-      const clusters = () => {
-        const groups = new Map();
-        for (const n of cyi.nodes().filter((x) => !x.data("region"))) {
-          const g = n.data("parent") || "all";
-          if (!groups.has(g)) groups.set(g, cyi.collection());
-          groups.set(g, groups.get(g).union(n));
-        }
-        const ratio = Math.max(0.6, (cyi.width() || 900) / (cyi.height() || 600));
-        const regions = [];
-        for (const [, ns] of [...groups].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) {
-          const inner = ns.edgesWith(ns).filter((e) => !e.isLoop());
-          const blocks = [];
-          const seen = new Set();
-          const comps = [];
-          for (const n of ns) {
-            if (seen.has(n.id())) continue;
-            let comp = n.union(n), frontier = n.union(n);
-            while (frontier.length) {
-              const next = frontier.connectedEdges().intersection(inner).connectedNodes().intersection(ns).not(comp);
-              comp = comp.union(next); frontier = next;
-            }
-            comp.forEach((x) => seen.add(x.id()));
-            comps.push(comp);
-          }
-          const alone = cyi.collection().union(comps.filter((c) => c.length === 1).reduce((a, c) => a.union(c), cyi.collection()));
-          for (const comp of comps.filter((c) => c.length > 1).sort((a, b) => b.length - a.length)) {
-            comp.union(inner.intersection(comp.connectedEdges())).layout({ name: "dagre", rankDir: "TB", nodeSep: 18, rankSep: 60, edgeSep: 8, animate: false, fit: false }).run();
-            blocks.push(block(comp));
-          }
-          if (alone.length) {
-            const cols = Math.max(1, Math.ceil(Math.sqrt(alone.length * 1.6)));
-            alone.sort((a, b) => (a.data("label") < b.data("label") ? -1 : 1)).forEach((n, i) => n.position({ x: (i % cols) * 175, y: Math.floor(i / cols) * 52 }));
-            blocks.push(block(alone));
-          }
-          const area = blocks.reduce((a, b) => a + (b.w + 40) * (b.h + 50), 0);
-          pack(blocks, Math.max(Math.sqrt(area * 1.4), ...blocks.map((b) => b.w)), 40, 50);
-          regions.push(block(ns));
-        }
-        const area = regions.reduce((a, b) => a + (b.w + 60) * (b.h + 70), 0);
-        pack(regions, Math.max(Math.sqrt(area * ratio), ...regions.map((b) => b.w)), 60, 70);
-      };
+      const computeClusterPositions = (shownNodes, bundleList, regionOf) =>
+        computeClusterPositionsFor(d, state.level, state.kinds, state.iso, state.group, shownNodes, bundleList, regionOf);
       const draw = () => {
         const showInst = state.level !== "room", showRoom = state.level !== "institution";
         const nodes = [...(showInst ? d.institution : []), ...(showRoom ? d.room : [])];
@@ -531,11 +645,26 @@ This is the registry of this repository, not Hets's logic graph: see <a href="#/
         for (const n of shownNodes) sizes.set(first(n), (sizes.get(first(n)) || 0) + 1);
         const regionOf = (n) => sizes.get(first(n)) > 30 ? n.name.split(".").slice(0, 2).join(".") : first(n);
         const regions = state.group ? [...new Set(shownNodes.map(regionOf))] : [];
+        const bundleList = [...bundle(edges).values()];
+        const pairCounts = new Map();
+        for (const b of bundleList) {
+          const pk = b.source < b.target ? `${b.source}|${b.target}` : `${b.target}|${b.source}`;
+          pairCounts.set(pk, (pairCounts.get(pk) || 0) + 1);
+        }
+        const useClusters = state.layout !== "layered" || state.group;
+        const clusterPositions = useClusters && shownNodes.length ? computeClusterPositions(shownNodes, bundleList, regionOf) : null;
         const els = regions.map((g) => ({ data: { id: "region:" + g, label: g, region: 1 } }))
-          .concat(shownNodes.map((n) => ({ data: Object.assign({ id: n.id, label: label(n) + (n.arity ? " ⋯" : ""), kind: n.kind, fam: n.arity ? 1 : 0 },
-            state.group ? { parent: "region:" + regionOf(n) } : {}) })))
-          .concat([...bundle(edges).values()].map((b) => ({ data: { id: b.id, source: b.source, target: b.target, kind: b.kind, n: b.members.length,
-            label: (b.members.length > 1 ? `${b.members.length} ${b.kind}s` : short(b.members[0].name)) + (b.members.some((e) => e.facts.length) ? " ✓" : "") } })))
+          .concat(shownNodes.map((n) => ({
+            data: Object.assign({ id: n.id, label: label(n) + (n.arity ? " ⋯" : ""), kind: n.kind, fam: n.arity ? 1 : 0 },
+              state.group ? { parent: "region:" + regionOf(n) } : {}),
+            ...(clusterPositions && clusterPositions.has(n.id) ? { position: clusterPositions.get(n.id) } : {}),
+          })))
+          .concat(bundleList.map((b) => {
+            const pk = b.source < b.target ? `${b.source}|${b.target}` : `${b.target}|${b.source}`;
+            return { data: { id: b.id, source: b.source, target: b.target, kind: b.kind, n: b.members.length,
+              curved: b.source === b.target || (pairCounts.get(pk) || 0) > 1 ? 1 : 0,
+              label: (b.members.length > 1 ? `${b.members.length} ${b.kind}s` : short(b.members[0].name)) + (b.members.some((e) => e.facts.length) ? " ✓" : "") } };
+          }))
           .concat(fibers.filter((r) => shownNodes.some((n) => n.id === r.id)).map((r) => ({ data: { id: "fiber:" + r.name, source: r.id, target: "institution:" + r.institution, kind: "fiber", label: "" } })));
         if (cyi) { cyi.destroy(); cyi = null; }
         const box = document.getElementById("lgcy");
@@ -547,27 +676,31 @@ This is the registry of this repository, not Hets's logic graph: see <a href="#/
           box.insertAdjacentHTML("beforeend", `<div class="lg-empty">${total ? "Nothing matches these filters. Reset, or choose another level." : "No institution or room is registered yet."}</div>`);
           return;
         }
+        const pal = typeof ExploreTheme !== "undefined" ? ExploreTheme.cytoscapePalette() : {
+          nodeBg: "#fff", nodeFg: "#0b0b0b", nodeBorder: "#52514e", stackBg: "#f1f3f5",
+          edgeLabelBg: "#fcfcfb", regionBg: "#f4f6f8", regionBorder: "#c9ced3", regionFg: "#52514e",
+        };
         cyi = cytoscape({ container: box, elements: els, minZoom: 0.1, maxZoom: 3, wheelSensitivity: 0.25,
           style: [
-            { selector: "node", style: { label: "data(label)", "text-wrap": "wrap", "text-max-width": 150, "font-size": 11, "text-valign": "center", "text-halign": "center",
-              width: 160, height: 38, shape: "round-rectangle", "background-color": "#fff", color: "#0b0b0b", "border-width": 1.5, "border-color": "#52514e" } },
-            { selector: "node[kind = 'room']", style: { shape: "ellipse", "background-color": "#f1f3f5", width: 140, height: 40 } },
+            { selector: "node", style: { label: "data(label)", "text-wrap": "wrap", "font-size": 11, "text-valign": "center", "text-halign": "center",
+              width: 160, height: 38, shape: "round-rectangle", "background-color": pal.nodeBg, color: pal.nodeFg, "border-width": 1.5, "border-color": pal.nodeBorder } },
+            { selector: "node[kind = 'room']", style: { shape: "ellipse", "background-color": pal.stackBg, width: 140, height: 40 } },
             { selector: "node[fam = 1]", style: { "border-style": "dashed" } },
-            { selector: "edge", style: { width: 2, "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 1.1, label: "data(label)", "font-size": 9,
-              "text-rotation": "autorotate", "text-background-color": "#fcfcfb", "text-background-opacity": 0.9, "text-background-padding": 2, color: "#52514e" } },
+            { selector: "edge", style: { width: 2, "curve-style": "straight", "target-arrow-shape": "triangle", "arrow-scale": 1.1, label: "data(label)", "font-size": 9,
+              "text-background-color": pal.edgeLabelBg, "text-background-opacity": 0.85, "text-background-padding": 1, color: pal.regionFg } },
+            { selector: "edge[curved = 1]", style: { "curve-style": "bezier" } },
             ...EDGES.map((k) => ({ selector: `edge[kind = '${k}']`, style: { "line-color": KIND[k].color, "target-arrow-color": KIND[k].color, "line-style": KIND[k].line === "solid" ? "solid" : KIND[k].line } })),
             { selector: "edge[kind = 'morphism']", style: { "line-dash-pattern": [7, 4] } },
             { selector: "edge[kind = 'corridor']", style: { "line-dash-pattern": [2, 3], width: 2.5 } },
             { selector: "edge:loop", style: { "loop-direction": "-30deg", "loop-sweep": "-70deg", "control-point-step-size": 70 } },
             { selector: "edge[kind = 'fiber']", style: { "line-color": "#9aa0a6", "target-arrow-shape": "none", "line-style": "dotted", width: 1.2 } },
-            { selector: "node[region = 1]", style: { shape: "round-rectangle", "background-color": "#f4f6f8", "background-opacity": 0.6, "border-width": 1,
-              "border-color": "#c9ced3", label: "data(label)", "text-valign": "top", "text-halign": "center", "font-size": 13, "font-weight": 600, color: "#52514e", padding: 14 } },
+            { selector: "node[region = 1]", style: { shape: "round-rectangle", "background-color": pal.regionBg, "background-opacity": 0.6, "border-width": 1,
+              "border-color": pal.regionBorder, label: "data(label)", "text-valign": "top", "text-halign": "center", "font-size": 13, "font-weight": 600, color: pal.regionFg, padding: 14 } },
             { selector: ".faded", style: { opacity: 0.18 } },
             { selector: ".hit", style: { "underlay-color": "#eda100", "underlay-opacity": 0.45, "underlay-padding": 5 } },
-            { selector: ":selected", style: { "border-width": 3, "border-color": "#2f5d9e", width: 3, "overlay-color": "#2f5d9e", "overlay-opacity": 0.12 } },
+            { selector: ":selected", style: { "border-width": 3, "border-color": "#6366f1", width: 3, "overlay-color": "#6366f1", "overlay-opacity": 0.12 } },
           ],
           layout: state.layout === "layered" && !state.group ? { name: "dagre", rankDir: "LR", nodeSep: 24, rankSep: 80, edgeSep: 10, animate: false } : { name: "preset" } });
-        if (state.layout !== "layered" || state.group) clusters();
         cyi.on("tap", "node, edge", (e) => { if (e.target.data("region")) return;
           const b = [...bundles.values()].find((x) => x.id === e.target.id());
           select(b ? b.members[0].id : e.target.id(), false); });

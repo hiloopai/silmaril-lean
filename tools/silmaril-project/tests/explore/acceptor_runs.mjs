@@ -74,8 +74,10 @@ const slug = SAT;   // wasm-pages: the registered name (no character outside [A-
 function mkSite(name, runs) {
   const d = path.join(root, name);
   fs.mkdirSync(path.join(d, "wasm/c"), { recursive: true });
-  for (const f of ["index.html", "project.sqlite", "explore-sw.js", "wasm/index.json"])
+  for (const f of ["index.html", "project.sqlite", "wasm/index.json"])
     if (fs.existsSync(path.join(site, f))) fs.copyFileSync(path.join(site, f), path.join(d, f));
+  for (const f of fs.readdirSync(site))
+    if (f.startsWith("explore-")) fs.copyFileSync(path.join(site, f), path.join(d, f));
   // every component page the site has (all acceptor components), at least the SAT one
   for (const f of fs.readdirSync(path.join(site, "wasm/c")).filter((f) => f.endsWith(".json")))
     fs.copyFileSync(path.join(site, "wasm/c", f), path.join(d, "wasm/c", f));

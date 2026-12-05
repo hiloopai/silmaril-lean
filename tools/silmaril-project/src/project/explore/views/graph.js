@@ -182,25 +182,30 @@ async function drawGraph(focus, depth, maxNodes, withDetached, root) {
   $("#gcount").textContent = ` · ${keep.size} problems (${shown.length} drawn` + (nStacked ? `, ${nStacked} in ${nStacks} stacks` : "") + `), ${i} edges${note}`;
   window.explore.graph = { problems: keep.size, drawn: shown.length, stacks: nStacks, stacked: nStacked,
     stackMembers: [...stacked].filter((n) => !drawn.has(n)) };
+  const pal = typeof ExploreTheme !== "undefined" ? ExploreTheme.cytoscapePalette() : {
+    nodeBg: "#fff", nodeFg: "#1d2329", nodeBorder: "#7b848d", badBg: "#fdecec", badBorder: "#d64545", badFg: "#9b1c1c",
+    depFg: "#66707a", depBg: "#f4f6f8", stackBg: "#f4f6f8", stackBorder: "#9aa0a6", stackUnderlay: "#c9ced3",
+    groupBg: "#f4f6f8", groupBorder: "#2f5d9e", rootBorder: "#111", focusUnderlay: "#f2c94c", edgeLine: "#8a939c",
+  };
   if (cy) cy.destroy();
   cy = cytoscape({
     container: $("#cy"), elements: els, minZoom: 0.05,
     style: [
       { selector: "node", style: { label: "data(label)", "text-wrap": "wrap", "text-overflow-wrap": "anywhere", "text-max-width": 140, "font-size": 10, "text-valign": "center", "text-halign": "center",
-        width: 150, height: 34, shape: "round-rectangle", "background-color": "#fff", color: "#1d2329", "text-outline-width": 0,
-        "border-width": 1, "border-color": "#7b848d" } },
-      { selector: "node[att = 'bad']", style: { "background-color": "#fdecec", "border-color": "#d64545", "border-width": 2, color: "#9b1c1c" } },
-      { selector: "node[att = 'dep']", style: { color: "#66707a", "background-color": "#f4f6f8" } },
-      { selector: "node[stack = 1]", style: { shape: "round-rectangle", width: 110, height: 30, "background-color": "#f4f6f8", "border-color": "#9aa0a6",
-        "border-width": 1, "font-size": 11, "underlay-color": "#c9ced3", "underlay-opacity": 1, "underlay-padding": 3, "underlay-shape": "round-rectangle" } },
-      { selector: "node[group = 1]", style: { shape: "rectangle", "background-color": "#f4f6f8", color: "#1d2329", width: 180, height: 44, "border-width": 2, "border-color": "#2f5d9e", "font-weight": 600 } },
+        width: 150, height: 34, shape: "round-rectangle", "background-color": pal.nodeBg, color: pal.nodeFg, "text-outline-width": 0,
+        "border-width": 1, "border-color": pal.nodeBorder } },
+      { selector: "node[att = 'bad']", style: { "background-color": pal.badBg, "border-color": pal.badBorder, "border-width": 2, color: pal.badFg } },
+      { selector: "node[att = 'dep']", style: { color: pal.depFg, "background-color": pal.depBg } },
+      { selector: "node[stack = 1]", style: { shape: "round-rectangle", width: 110, height: 30, "background-color": pal.stackBg, "border-color": pal.stackBorder,
+        "border-width": 1, "font-size": 11, "underlay-color": pal.stackUnderlay, "underlay-opacity": 1, "underlay-padding": 3, "underlay-shape": "round-rectangle" } },
+      { selector: "node[group = 1]", style: { shape: "rectangle", "background-color": pal.groupBg, color: pal.nodeFg, width: 180, height: 44, "border-width": 2, "border-color": pal.groupBorder, "font-weight": 600 } },
       { selector: "node[detached = 1]", style: { "border-style": "dashed", opacity: 0.75 } },
-      { selector: "node[root = 1]", style: { "border-width": 4, "border-color": "#111" } },
-      { selector: "node[focus = 1]", style: { "underlay-color": "#f2c94c", "underlay-opacity": 0.6, "underlay-padding": 6 } },
-      { selector: "node:selected", style: { "overlay-color": "#2f5d9e", "overlay-opacity": 0.25 } },
-      { selector: "edge", style: { width: 1.4, "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 0.8, "line-color": "#8a939c", "target-arrow-color": "#8a939c" } },
-      { selector: "edge[kind = 'refute']", style: { "line-style": "dashed", "line-color": "#c46a6a", "target-arrow-color": "#c46a6a" } },
-      { selector: "edge[kind = 'instance']", style: { "line-style": "dotted", "line-color": "#5b7fb5", "target-arrow-color": "#5b7fb5" } },
+      { selector: "node[root = 1]", style: { "border-width": 4, "border-color": pal.rootBorder } },
+      { selector: "node[focus = 1]", style: { "underlay-color": pal.focusUnderlay, "underlay-opacity": 0.45, "underlay-padding": 6 } },
+      { selector: "node:selected", style: { "overlay-color": "#6366f1", "overlay-opacity": 0.25 } },
+      { selector: "edge", style: { width: 1.4, "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 0.8, "line-color": pal.edgeLine, "target-arrow-color": pal.edgeLine } },
+      { selector: "edge[kind = 'refute']", style: { "line-style": "dashed", "line-color": "#f43f5e", "target-arrow-color": "#f43f5e" } },
+      { selector: "edge[kind = 'instance']", style: { "line-style": "dotted", "line-color": "#60a5fa", "target-arrow-color": "#60a5fa" } },
       { selector: "edge[via != '']", style: { width: 2.2 } },
     ],
     layout: { name: "dagre", rankDir: "TB", nodeSep: 20, rankSep: 50, animate: false },

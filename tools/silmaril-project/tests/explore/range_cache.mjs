@@ -21,7 +21,9 @@ const pageSize = 4096;
 const port = 8766 + (process.pid % 500);
 const server = `http://127.0.0.1:${port}`;
 
-for (const f of ["index.html", "explore-sw.js"]) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+for (const f of fs.readdirSync(site)) {
+  if (f === "index.html" || f.startsWith("explore-")) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+}
 execFileSync("python3", ["-I", "-c", `
 import shutil, sqlite3, sys
 db = sqlite3.connect(sys.argv[1])

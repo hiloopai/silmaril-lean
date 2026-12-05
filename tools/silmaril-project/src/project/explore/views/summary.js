@@ -171,7 +171,12 @@ async function openHelpDialog() {
 
 // Every query here is an aggregate, has a LIMIT, or is the shared problem index.
 async function summary() {
-  const proj = await tq("projects", "SELECT * FROM projects ORDER BY origin DESC, name LIMIT 50");
+  const [proj, idx, artifactRows, answerRows] = await Promise.all([
+    tq("projects", "SELECT * FROM projects ORDER BY origin DESC, name LIMIT 50"),
+    tables.has("problems") ? problemIndex() : Promise.resolve({ list: [] }),
+    tq("artifacts", "SELECT count(*) AS n FROM artifacts"),
+    tq("answers", "SELECT count(*) AS n FROM answers"),
+  ]);
   const local = proj.find((p) => p.origin === "local");
   if (local?.root) await resolve([local], ["root"], HINTS, false);
   const isSilmarilRepo = SOURCE?.repo.toLowerCase() === "https://github.com/hiloopai/silmaril-lean";
@@ -190,12 +195,10 @@ async function summary() {
   } else if (ghDocs) {
     docsHtml = `<p class="index-docs"><a href="${esc(ghDocs.blob)}">Project documentation</a></p>`;
   }
-  let h = `<section class="index-intro"><div class="index-intro-head"><h2>${esc(local?.name || (PROJECT_META && PROJECT_META.name) || "Project index")}</h2>` +
-    `<button type="button" class="help-btn summary-help-btn" data-open-help="1" aria-haspopup="dialog">Help</button></div>` +
+  let h = `<section class="index-intro"><div class="index-intro-head"><h2>${esc(local?.name || (PROJECT_META && PROJECT_META.name) || "Project index")}</h2></div>` +
     (description ? `<p class="project-description">${esc(description)}</p>` : "") +
     docsHtml +
     root + "</section>";
-  const idx = tables.has("problems") ? await problemIndex() : { list: [] };
   if (idx.tooLarge) h += `<p class="muted">${idx.tooLarge} problems: too many to classify here; use the problem list and SQL.</p>`;
   const problemsOnly = idx.list.filter((e) => e.kind !== "group");
   const groupsCount = idx.list.length - problemsOnly.length;
@@ -205,10 +208,6 @@ async function summary() {
     if (e.st.attention.list) by[e.st.attention.list].push(e);
     else if (e.st.attention.excluded) excluded[e.st.attention.excluded].push(e);
   }
-  const [artifactRows, answerRows] = await Promise.all([
-    tq("artifacts", "SELECT count(*) AS n FROM artifacts"),
-    tq("answers", "SELECT count(*) AS n FROM answers"),
-  ]);
   const artifactCount = (artifactRows[0] && artifactRows[0].n) || 0;
   const answerCount = (answerRows[0] && answerRows[0].n) || 0;
   if (problemsOnly.length || idx.tooLarge || artifactCount || answerCount) {

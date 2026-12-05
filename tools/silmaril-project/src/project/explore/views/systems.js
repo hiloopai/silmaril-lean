@@ -197,7 +197,7 @@ refutation that is refuted counts as met.</span></p>`;
     const out = new Map();
     const rows = await ctx.q("SELECT cp.system, cp.problem, cp.summary, " +
       "(SELECT i.term FROM instance_args i JOIN consequence_shape_roles r ON r.shape = cp.shape AND r.pos = i.pos WHERE i.problem = cp.problem AND r.role = 'rules') AS rules " +
-      "FROM consequence_problems cp WHERE cp.shape = ? AND cp.role = 'S' LIMIT 5000", [PREFIX + "gentzen_closed"]);
+      "FROM consequence_problems cp WHERE cp.system IN (SELECT name FROM consequence_systems) AND cp.shape = ? AND cp.role = 'S' LIMIT 5000", [PREFIX + "gentzen_closed"]);
     for (const r of rows) { if (!out.has(r.system)) out.set(r.system, []); out.get(r.system).push(r); }
     return out;
   }
@@ -228,7 +228,7 @@ refutation that is refuted counts as met.</span></p>`;
       "SELECT DISTINCT cp.problem, cp.shape, cp.expect, cp.summary, cp.verdict, cp.title, p.arity, " + ESTABLISHED + ", " +
       "(SELECT group_concat(a.status || coalesce(': ' || a.witness, ''), '; ') FROM answers a WHERE a.problem = cp.problem) AS answers, " +
       "(SELECT a.decl FROM answers a WHERE a.problem = cp.problem LIMIT 1) AS proof, (SELECT a.module FROM answers a WHERE a.problem = cp.problem LIMIT 1) AS module " +
-      `FROM consequence_problems cp JOIN problems p ON p.name = cp.problem WHERE cp.shape IN (${marks})` +
+      `FROM consequence_problems cp JOIN problems p ON p.name = cp.problem WHERE cp.system IN (SELECT name FROM consequence_systems) AND cp.shape IN (${marks})` +
       (system ? " AND cp.problem IN (SELECT problem FROM consequence_problems WHERE system = ?)" : "") +
       " ORDER BY cp.shape, cp.problem LIMIT 2000", system ? [...shapes, system] : shapes);
     const args = await argsOf(ctx, rows.map((r) => r.problem));
@@ -262,15 +262,20 @@ or <b>unknown</b>.</p><div class="tablebox"><table id="systems-relations"><thead
     if (!has()) return `<h2>Consequence systems</h2>${missing}`;
     const view = new URLSearchParams((arg || "").replace(/^\?/, "")).get("view") || "all";
     const hasDef = await hasColumn(ctx, "consequence_interpretations", "definedness");
-    const all = await ctx.q(
-      "SELECT c.*, " + (hasDef ? "(SELECT ci.definedness FROM consequence_interpretations ci WHERE ci.name = c.interpretation) AS definedness, " : "") +
-      "(SELECT count(*) FROM consequence_operands o WHERE o.system = c.name) AS n_operands " +
-      "FROM consequence_systems c ORDER BY c.name LIMIT " + (LIMIT + 1));
-    const gz = await gentzenOf(ctx);
+    const [all, gz, provedRows, probRows] = await Promise.all([
+      ctx.q(
+        "SELECT c.*, " + (hasDef ? "(SELECT ci.definedness FROM consequence_interpretations ci WHERE ci.name = c.interpretation) AS definedness, " : "") +
+        "(SELECT count(*) FROM consequence_operands o WHERE o.system = c.name) AS n_operands " +
+        "FROM consequence_systems c ORDER BY c.name LIMIT " + (LIMIT + 1)),
+      gentzenOf(ctx),
+      ctx.q("SELECT DISTINCT cp.system, cp.shape, cp.problem FROM consequence_problems cp WHERE cp.system IN (SELECT name FROM consequence_systems) AND cp.role = 'S' AND cp.summary = 'THM' AND cp.shape IN (" +
+        Object.keys(SHAPE_EVIDENCE).map(() => "?").join(",") + ") LIMIT 5000", Object.keys(SHAPE_EVIDENCE).map((k) => PREFIX + k)),
+      ctx.q("SELECT DISTINCT cp.system, cp.problem, cp.expect, cp.summary, cp.verdict, p.arity, " + ESTABLISHED + " " +
+        "FROM consequence_problems cp JOIN problems p ON p.name = cp.problem WHERE cp.system IN (SELECT name FROM consequence_systems) LIMIT 20000"),
+    ]);
     // proved shape evidence per system (THM only): the exact property, never a generic label
     const proved = new Map();
-    for (const r of await ctx.q("SELECT DISTINCT cp.system, cp.shape, cp.problem FROM consequence_problems cp WHERE cp.role = 'S' AND cp.summary = 'THM' AND cp.shape IN (" +
-        Object.keys(SHAPE_EVIDENCE).map(() => "?").join(",") + ") LIMIT 5000", Object.keys(SHAPE_EVIDENCE).map((k) => PREFIX + k))) {
+    for (const r of provedRows) {
       if (!proved.has(r.system)) proved.set(r.system, []);
       proved.get(r.system).push(r);
     }
@@ -279,8 +284,7 @@ or <b>unknown</b>.</p><div class="tablebox"><table id="systems-relations"><thead
     const rows = all.filter((r) => test(r, certified));
     // the problems of each system, once each (a problem naming it as S and as T counts once)
     const probs = new Map();
-    for (const r of await ctx.q("SELECT DISTINCT cp.system, cp.problem, cp.expect, cp.summary, cp.verdict, p.arity, " + ESTABLISHED + " " +
-        "FROM consequence_problems cp JOIN problems p ON p.name = cp.problem LIMIT 20000")) {
+    for (const r of probRows) {
       if (!probs.has(r.system)) probs.set(r.system, []);
       probs.get(r.system).push(r);
     }
@@ -552,7 +556,7 @@ Applying it to an artifact can still fail earlier, when the bytes do not decode;
           "count(DISTINCT CASE WHEN cp.summary IN ('CSA','UNS','contingent') THEN cp.problem END) AS n_counter, " +
           "count(DISTINCT CASE WHEN coalesce(cp.summary,'OPN') IN ('OPN','UNK') THEN cp.problem END) AS n_unknown " +
           "FROM consequence_problems cp JOIN consequence_systems c ON c.name = cp.system " +
-          "WHERE c.interpretation IS NOT NULL GROUP BY c.interpretation) " +
+          "WHERE cp.system IN (SELECT name FROM consequence_systems) AND c.interpretation IS NOT NULL GROUP BY c.interpretation) " +
           "SELECT i.name, i.decl, i.input, i.contexts, i.conclusions, i.abi, i.environment, i.doc, " +
           (d ? "i.definedness, i.env, " : "") +
           "(SELECT group_concat(c.name, ' ') FROM consequence_systems c WHERE c.interpretation = i.name) AS users, " +

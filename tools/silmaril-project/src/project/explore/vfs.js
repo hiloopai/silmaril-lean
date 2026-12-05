@@ -69,6 +69,16 @@ class SourceChanged extends Error {
     this.name = "SourceChanged"; Object.assign(this, { url, was, now, why });
   }
 }
+let vfsRuntimeAssets = null;
+function loadVfsRuntimeAssets() {
+  if (!vfsRuntimeAssets) {
+    vfsRuntimeAssets = Promise.all([
+      sriAsset(HTTPVFS_WORKER_URL, HTTPVFS_WORKER_SRI).then(r => r.text()),
+      sriAsset(HTTPVFS_WASM_URL, HTTPVFS_WASM_SRI).then(r => r.arrayBuffer()),
+    ]).catch((err) => { vfsRuntimeAssets = null; throw err; });
+  }
+  return vfsRuntimeAssets;
+}
 async function lazyBackend(url, rangeUrl, pageSize, { size, etag }) {
   if (typeof createDbWorker !== "function") throw new Error("sql.js-httpvfs did not load");
   const tag = versionOf(etag, size), prefix = vfsRangePrefix(rangeUrl, tag);
@@ -80,10 +90,7 @@ async function lazyBackend(url, rangeUrl, pageSize, { size, etag }) {
   const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk") ?? configured, pageSize, size);
   const profile = PARAMS.get("vfs-profile") === "1";
   const snapshot = { rangeUrl: prefix + "0", etag, size };
-  const [code, wasmBytes] = await Promise.all([
-    sriAsset(HTTPVFS + "sqlite.worker.js", HTTPVFS_WORKER_SRI).then(r => r.text()),
-    sriAsset(HTTPVFS + "sql-wasm.wasm", HTTPVFS_WASM_SRI).then(r => r.arrayBuffer()),
-  ]);
+  const [code, wasmBytes] = await loadVfsRuntimeAssets();
   const setup = `const silVfsPageSize = ${pageSize};
 const silVfsTrace = ${profile ? `(${makeVfsTrace})(silVfsPageSize)` : "null"};
 const silVfsRangeFailure = (${guardVfsRanges})(${JSON.stringify(snapshot)}, ${strongETag}, ${versionOf}, silVfsTrace?.record);

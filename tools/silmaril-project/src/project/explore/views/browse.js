@@ -107,7 +107,7 @@ async function browse() {
     };
     let timer = null;
     form.addEventListener("change", (e) => { if (e.target.name !== "q") apply(); });
-    form.querySelector("input[name=q]").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(apply, 400); });
+    form.querySelector("input[name=q]").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(apply, 100); });
     $("#bclear").addEventListener("click", () => { location.hash = "#/browse/" + encodeURIComponent(f.path); });
     // keep the focus in the name field across the re-render a search causes
     if (f.q && document.activeElement === document.body) { const i = form.querySelector("input[name=q]"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }

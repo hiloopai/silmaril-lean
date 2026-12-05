@@ -7,8 +7,8 @@ function loadRuntime() {
     new Promise(resolve => {
       const script = document.createElement("script");
       script.async = false;
-      script.integrity = config.integrity;
-      script.crossOrigin = config.crossOrigin;
+      if (config.integrity) script.integrity = config.integrity;
+      if (config.crossOrigin) script.crossOrigin = config.crossOrigin;
       script.src = config.dataset.runtimeSrc;
       // Each backend handles its own missing dependency, including fallback to sql.js.
       script.onload = script.onerror = resolve;
@@ -18,14 +18,14 @@ function loadRuntime() {
 function isSqlite(buf) { return buf.length >= 16 && new TextDecoder().decode(buf.slice(0, 15)) === "SQLite format 3"; }
 // Worker and WASM assets are verified before they are run from same-origin blobs.
 async function sriAsset(url, integrity) {
-  const r = await fetch(url, { integrity, mode: "cors" });
+  const r = await fetch(url, { integrity });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r;
 }
 let sqlJs = null;
 function loadSqlJs() {
   return sqlJs || (sqlJs = (async () => {
-    const r = await sriAsset(SQLJS + "sql-wasm.wasm", SQLJS_WASM_SRI);
+    const r = await sriAsset(SQLJS_WASM_URL, SQLJS_WASM_SRI);
     return initSqlJs({ wasmBinary: await r.arrayBuffer() });
   })());
 }
@@ -318,6 +318,9 @@ function wireTooLarge(root) {
 async function useDb(b, label, tok) {
   if (label !== DB_META?.url || b.size !== DB_META?.size || b.mode.includes("differs")) ExplorerShards.disable();
   if (be && be.close) try { be.close(); } catch (e) { /* ignore */ }
+  if (typeof ExploreQueryCache !== "undefined" && ExploreQueryCache.wrapBackend) {
+    ExploreQueryCache.wrapBackend(b);
+  }
   be = b;
   if (b.profile) window.explore.vfsProfile = b.profile;
   else delete window.explore.vfsProfile;
@@ -325,10 +328,11 @@ async function useDb(b, label, tok) {
   routeTok++;   // whatever the old database's route still awaits is superseded
   known = Object.fromEntries(KINDS.map((k) => [k, new Map()]));
   verdictOf = new Map(); summaryOf = new Map(); statusOf = new Map();
-  let ts, ix, metaRows = [];
+  let metaRows = [];
   try {
-    ts = await q("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')");
-    ix = await q("SELECT name FROM sqlite_master WHERE type = 'index'");
+    const schemaRows = await q("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view', 'index')");
+    const ts = schemaRows.filter((r) => r.type === "table" || r.type === "view");
+    const ix = schemaRows.filter((r) => r.type === "index");
     if (ts.some((r) => r.name === "meta")) metaRows = await q("SELECT value FROM meta WHERE key = 'schema'");
     else if (ts.some((r) => r.name === "corpus_meta")) metaRows = await q("SELECT value FROM corpus_meta WHERE key = 'schema'");
     tables = new Set(ts.map((r) => r.name));

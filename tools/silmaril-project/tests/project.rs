@@ -605,6 +605,10 @@ fn explore_root_output_isolates_docs_and_refuses_symlinks() {
     assert!(d.join("explore.html").is_file());
     assert!(d.join("explore-sw.js").is_file());
     assert!(d.join("explore-mermaid.js").is_file());
+    assert!(d.join("explore-vendor.js").is_file());
+    assert!(d.join("explore-sqlite-worker.js").is_file());
+    assert!(d.join("explore-httpvfs.wasm").is_file());
+    assert!(d.join("explore-sql.wasm").is_file());
     // Source docs/ is preserved intact and staged docs live under _docs/
     assert_eq!(
         fs::read_to_string(d.join("docs/projects/README.md")).unwrap(),

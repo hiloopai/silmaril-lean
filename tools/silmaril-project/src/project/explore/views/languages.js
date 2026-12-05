@@ -90,26 +90,42 @@
     if (f.op) { where.push("l.op = ?"); params.push(f.op); }
     if (f.dep === "hide") where.push("d.name IS NULL");
     if (f.dep === "only") where.push("d.name IS NOT NULL");
-    const rows = await ctx.q(
-      "SELECT l.name, l.title, l.domain, l.op, l.semantics, l.measure, l.bound, l.carrier, l.identity_hash, l.source, " +
-      "d.name AS deprecated, (SELECT count(*) FROM language_problems lp WHERE lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS problems, " +
-      // closed membership examples of this construction: accepted (THM), rejected (CSA/UNS), unknown (no answer)
-      "(SELECT count(*) FROM language_problems lp JOIN problems pp ON pp.name = lp.problem WHERE pp.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member') AND lp.summary = 'THM' AND lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS accepted, " +
-      "(SELECT count(*) FROM language_problems lp JOIN problems pp ON pp.name = lp.problem WHERE pp.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member') AND lp.summary IN ('CSA','UNS') AND lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS rejected, " +
-      "(SELECT count(*) FROM language_problems lp JOIN problems pp ON pp.name = lp.problem WHERE pp.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member') AND coalesce(lp.summary, 'OPN') NOT IN ('THM','CSA','UNS') AND lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS unknown, " +
-      "l.decl " +
-      "FROM languages l LEFT JOIN deprecations d ON d.name = l.name AND d.kind = 'language' " +
-      (where.length ? "WHERE " + where.join(" AND ") + " " : "") + "ORDER BY l.name LIMIT " + (LIMIT + 1), params);
-    // the problems of the listed constructions, for the expectations column (bounded)
+    const [rows, domains, ops, ms, is] = await Promise.all([
+      ctx.q(
+        "SELECT l.name, l.title, l.domain, l.op, l.semantics, l.measure, l.bound, l.carrier, l.identity_hash, l.source, " +
+        "d.name AS deprecated, l.decl " +
+        "FROM languages l LEFT JOIN deprecations d ON d.name = l.name AND d.kind = 'language' " +
+        (where.length ? "WHERE " + where.join(" AND ") + " " : "") + "ORDER BY l.name LIMIT " + (LIMIT + 1), params),
+      ctx.q("SELECT name, carrier, monoid, letters, doc FROM language_domains ORDER BY name LIMIT 200"),
+      ctx.q("SELECT DISTINCT op FROM languages ORDER BY op LIMIT 20"),
+      ctx.q("SELECT name, domain, decl, codomain, doc FROM measures ORDER BY name LIMIT 200"),
+      ctx.q("SELECT name, domain, decl, input, abi, environment, doc FROM language_interpretations ORDER BY name LIMIT 200"),
+    ]);
+    // the problems of the listed constructions, for the counts and expectations columns (bounded)
     const hashes = [...new Set(rows.slice(0, LIMIT).map((r) => r.identity_hash))];
     const probs = hashes.length ? await ctx.q(
-      "SELECT DISTINCT l.identity_hash, lp.problem, lp.expect, lp.summary, lp.verdict, p.arity, " + ESTABLISHED() + "1 AS _ FROM language_problems lp " +
+      "SELECT l.identity_hash, lp.problem, lp.role, lp.shape, lp.expect, lp.summary, lp.verdict, p.arity, " + ESTABLISHED() + "1 AS _ FROM language_problems lp " +
       "JOIN languages l ON l.name = lp.language JOIN problems p ON p.name = lp.problem " +
-      `WHERE l.identity_hash IN (${hashes.map(() => "?").join(",")}) LIMIT 5000`, hashes) : [];
+      `WHERE lp.language IN (SELECT name FROM languages) AND l.identity_hash IN (${hashes.map(() => "?").join(",")}) LIMIT 5000`, hashes) : [];
     const byHash = new Map();
-    for (const p of probs) { if (!byHash.has(p.identity_hash)) byHash.set(p.identity_hash, []); byHash.get(p.identity_hash).push(p); }
-    const domains = await ctx.q("SELECT name, carrier, monoid, letters, doc FROM language_domains ORDER BY name LIMIT 200");
-    const ops = await ctx.q("SELECT DISTINCT op FROM languages ORDER BY op LIMIT 20");
+    const countsByHash = new Map();
+    for (const p of probs) {
+      if (!byHash.has(p.identity_hash)) byHash.set(p.identity_hash, []);
+      byHash.get(p.identity_hash).push(p);
+      let c = countsByHash.get(p.identity_hash);
+      if (!c) { c = { problems: 0, accepted: 0, rejected: 0, unknown: 0 }; countsByHash.set(p.identity_hash, c); }
+      c.problems++;
+      if (p.arity === 0 && p.role === "L" && (p.shape === "silmaril.shapes.language.member" || p.shape === "silmaril.shapes.language.bytes_member")) {
+        const s = p.summary || "OPN";
+        if (s === "THM") c.accepted++;
+        else if (s === "CSA" || s === "UNS") c.rejected++;
+        else c.unknown++;
+      }
+    }
+    for (const r of rows) {
+      const c = countsByHash.get(r.identity_hash) || { problems: 0, accepted: 0, rejected: 0, unknown: 0 };
+      r.problems = c.problems; r.accepted = c.accepted; r.rejected = c.rejected; r.unknown = c.unknown;
+    }
     const opt = (v, cur, label) => `<option value="${ui.esc(v)}"${v === cur ? " selected" : ""}>${ui.esc(label || v)}</option>`;
     let h = `<h2>Languages</h2>
 <p class="muted">A language is a set over a domain, built by a Lean definition the registry generates or checks.
@@ -135,10 +151,8 @@ Membership, emptiness, inclusion and equality are undecidable in general: a ques
     h += `<h3>Domains</h3><div class="tablebox"><table><thead><tr><th>domain</th><th>carrier</th><th>monoid</th><th>letters</th><th>doc</th></tr></thead><tbody>` +
       domains.map((d) => `<tr><td><a href="#/languages/?domain=${encodeURIComponent(d.name)}">${ui.esc(d.name)}</a></td><td>${code(d.carrier)}</td>` +
         `<td>${d.monoid ? "yes" : ""}</td><td>${code(d.letters)}</td><td>${ui.esc(d.doc || "")}</td></tr>`).join("") + `</tbody></table></div>`;
-    const ms = await ctx.q("SELECT name, domain, decl, codomain, doc FROM measures ORDER BY name LIMIT 200");
     h += `<h3>Measures</h3><div class="tablebox"><table><thead><tr><th>measure</th><th>domain</th><th>definition</th><th>into</th><th>doc</th></tr></thead><tbody>` +
       ms.map((m) => `<tr><td>${ui.esc(m.name)}</td><td>${ui.esc(m.domain)}</td><td>${code(m.decl)}</td><td>${code(m.codomain)}</td><td>${ui.esc(m.doc || "")}</td></tr>`).join("") + `</tbody></table></div>`;
-    const is = await ctx.q("SELECT name, domain, decl, input, abi, environment, doc FROM language_interpretations ORDER BY name LIMIT 200");
     h += `<h3>Interpretations</h3><p class="muted">How an artifact's decoded value denotes a language; the ABI and environment occur in the definition.</p>` +
       `<div class="tablebox"><table><thead><tr><th>interpretation</th><th>domain</th><th>definition</th><th>reads</th><th>ABI</th><th>environment</th></tr></thead><tbody>` +
       is.map((i) => `<tr><td title="${ui.esc(i.doc || "")}">${ui.esc(i.name)}</td><td>${ui.esc(i.domain)}</td><td>${code(i.decl)}</td><td>${code(i.input)}</td><td>${code(i.abi)}</td><td>${code(i.environment)}</td></tr>`).join("") + `</tbody></table></div>`;
@@ -146,12 +160,18 @@ Membership, emptiness, inclusion and equality are undecidable in general: a ques
       html: h,
       init: () => {
         const form = document.getElementById("lang-filter");
-        form.addEventListener("submit", (ev) => {
-          ev.preventDefault();
+        const applyFilter = () => {
           const p = new URLSearchParams();
           for (const [k, v] of new FormData(form)) if (v) p.set(k, v);
           location.hash = "#/languages/?" + p.toString();
+        };
+        form.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          applyFilter();
         });
+        for (const sel of form.querySelectorAll("select")) {
+          sel.addEventListener("change", applyFilter);
+        }
       },
     };
   }

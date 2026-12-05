@@ -168,28 +168,74 @@ const EXAMPLES = {
   "values and their files": "SELECT v.name, s.format, s.cid, ap.path FROM value_defs v JOIN value_sources s ON s.value = v.name JOIN artifacts a ON a.cid = s.cid LEFT JOIN artifact_paths ap ON ap.artifact = a.sid LIMIT 200;",
 };
 let lastSql = EXAMPLES["tables"];
+let lastSqlResultObjects = [];
 function sqlPage(arg) {
   if (arg) lastSql = arg;
-  const html = '<h2>SQL</h2>' + sqlTabs("sql") + '<div class="controls"><select id="ex"><option value="">examples…</option>' +
+  const html = '<h2>SQL</h2>' + sqlTabs("sql") + '<div class="controls"><select id="ex" aria-label="SQL examples"><option value="">examples…</option>' +
     Object.keys(EXAMPLES).map((k) => `<option>${esc(k)}</option>`).join("") +
-    '</select><button id="run">Run (Ctrl+Enter)</button><span class="muted">results link known names. ' +
+    '</select><button type="button" id="run">Run (Ctrl+Enter)</button>' +
+    '<button type="button" id="sql-copy-json" title="Copy result rows as JSON">Copy JSON</button>' +
+    '<button type="button" id="sql-export-csv" title="Download result rows as CSV">Export CSV</button>' +
+    '<button type="button" id="sql-export-json" title="Download result rows as JSON">Export JSON</button>' +
+    '<span id="sql-status-pill" class="pill" hidden></span>' +
+    '<span class="muted">results link known names. ' +
     "Over HTTP the database is read lazily: a query reads only the pages it touches, so prefer a LIMIT and indexed columns.</span></div>" +
-    '<textarea id="sqltext" spellcheck="false"></textarea><div id="sqlout"></div>';
+    '<textarea id="sqltext" spellcheck="false" aria-label="SQL query"></textarea><div id="sqlout"></div>';
   const init = async () => {
     const ta = $("#sqltext"); ta.value = lastSql;
+    const pill = $("#sql-status-pill");
     const run = async () => {
       lastSql = ta.value;
+      lastSqlResultObjects = [];
       $("#sqlout").innerHTML = '<p class="muted">running…</p>';
+      const t0 = performance.now();
       try {
         const res = await dbExec(ta.value);
+        const dt = (performance.now() - t0).toFixed(1);
         let h = "";
-        for (const r of res) h += `<p class="muted">${r.values.length} rows</p>` +
-          await table(r.values.map((row) => Object.fromEntries(r.columns.map((c, i) => [c, row[i]]))), r.columns, { all: true });
+        let totalRows = 0;
+        for (const r of res) {
+          const objs = r.values.map((row) => Object.fromEntries(r.columns.map((c, i) => [c, row[i]])));
+          lastSqlResultObjects = objs;
+          totalRows += r.values.length;
+          h += `<p class="muted">${r.values.length} rows (${dt} ms)</p>` +
+            await table(objs, r.columns, { all: true });
+        }
+        if (pill) {
+          pill.hidden = false;
+          pill.textContent = `${totalRows} rows · ${dt} ms`;
+        }
         $("#sqlout").innerHTML = h || '<p class="muted">no result set</p>';
-      } catch (e) { $("#sqlout").innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
+      } catch (e) {
+        if (pill) pill.hidden = true;
+        $("#sqlout").innerHTML = `<p class="err">${esc(e.message || e)}</p>`;
+      }
       updateStats();
     };
+    const downloadBlob = (content, filename, mime) => {
+      const url = URL.createObjectURL(new Blob([content], { type: mime }));
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
     $("#run").addEventListener("click", run);
+    $("#sql-copy-json")?.addEventListener("click", async () => {
+      const json = JSON.stringify(lastSqlResultObjects, null, 2);
+      try { await navigator.clipboard.writeText(json); } catch { /* ignore */ }
+      const btn = $("#sql-copy-json");
+      if (btn) { const old = btn.textContent; btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = old; }, 1200); }
+    });
+    $("#sql-export-json")?.addEventListener("click", () => {
+      downloadBlob(JSON.stringify(lastSqlResultObjects, null, 2), "silmaril-query.json", "application/json");
+    });
+    $("#sql-export-csv")?.addEventListener("click", () => {
+      if (!lastSqlResultObjects.length) return;
+      const cols = Object.keys(lastSqlResultObjects[0]);
+      const csvEsc = (v) => v == null ? "" : `"${String(v).replaceAll('"', '""')}"`;
+      const lines = [cols.map(csvEsc).join(","), ...lastSqlResultObjects.map((r) => cols.map((c) => csvEsc(r[c])).join(","))];
+      downloadBlob(lines.join("\n") + "\n", "silmaril-query.csv", "text/csv;charset=utf-8");
+    });
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
     $("#ex").addEventListener("change", (e) => { if (EXAMPLES[e.target.value]) { ta.value = EXAMPLES[e.target.value]; run(); } });
     await run();

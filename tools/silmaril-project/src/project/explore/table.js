@@ -31,31 +31,52 @@ function problemIndex() {
   const db = be;
   const query = (sql) => db.query(sql, []);
   const promise = (async () => {
-    const n = (await query("SELECT count(*) AS n FROM problems"))[0].n;
-    if (n > PINDEX_MAX) return { tooLarge: n, list: [], byName: new Map() };
     const has = (t) => tables.has(t);
     // narrow reads: the covering index `problems_status` (when the database has it) and `summary`
-    const rows = await query("SELECT name, kind, arity, expect FROM problems ORDER BY name");
-    const summ = new Map(has("summary") ? (await query("SELECT problem, summary, verdict FROM summary")).map((r) => [r.problem, r]) : []);
+    const rows = await query("SELECT name, kind, arity, expect FROM problems ORDER BY name LIMIT " + (PINDEX_MAX + 1));
+    if (rows.length > PINDEX_MAX) {
+      const n = (await query("SELECT count(*) AS n FROM problems"))[0].n;
+      return { tooLarge: n, list: [], byName: new Map() };
+    }
+    const [summRows, statusRows, depRows, finRows, eoRows] = await Promise.all([
+      has("summary") ? query("SELECT problem, summary, verdict, tier FROM summary") : Promise.resolve([]),
+      has("statuses") ? query("SELECT problem, status FROM statuses") : Promise.resolve([]),
+      has("deprecated_problems") ? query("SELECT problem, via_kind FROM deprecated_problems") : Promise.resolve([]),
+      has("findings") ? query("SELECT problem, classification FROM findings") : Promise.resolve([]),
+      has("expected_open") ? query("SELECT problem, reason, note FROM expected_open") : Promise.resolve([]),
+    ]);
+    const summ = new Map(summRows.map((r) => [r.problem, r]));
     const est = new Map();
-    if (has("statuses")) for (const r of await query("SELECT problem, status FROM statuses")) {
+    for (const r of statusRows) {
       if (!est.has(r.problem)) est.set(r.problem, []);
       est.get(r.problem).push(r.status);
     }
-    const dep = new Map(has("deprecated_problems") ? (await query("SELECT problem, via_kind FROM deprecated_problems")).map((r) => [r.problem, r.via_kind]) : []);
-    const fin = new Map(has("findings") ? (await query("SELECT problem, classification FROM findings")).map((r) => [r.problem, r.classification]) : []);
-    const eo = new Map(has("expected_open") ? (await query("SELECT problem, reason, note FROM expected_open")).map((r) => [r.problem, { reason: r.reason, note: r.note }]) : []);
+    const dep = new Map(depRows.map((r) => [r.problem, r.via_kind]));
+    const fin = new Map(finRows.map((r) => [r.problem, r.classification]));
+    const eo = new Map(eoRows.map((r) => [r.problem, { reason: r.reason, note: r.note }]));
     const list = rows.map((r) => {
       const sm = summ.get(r.name) || {};
-      const row = { summary: sm.summary || "OPN", verdict: sm.verdict || "unknown", expect: r.expect || null, arity: r.arity,
+      const row = { summary: sm.summary || "OPN", verdict: sm.verdict || "unknown", tier: sm.tier || null,
+        hasSummary: Boolean(sm.summary), expect: r.expect || null, arity: r.arity,
         established: est.get(r.name) || [], deprecated: dep.get(r.name) || null, finding: fin.get(r.name) || null, expectedOpen: eo.get(r.name) || null };
       return { name: r.name, kind: r.kind, arity: r.arity, row, st: StatusSemantics.problemStatus(row) };
     });
     return { list, byName: new Map(list.map((e) => [e.name, e])) };
   })();
-  pindex = { db, promise };
-  promise.then((idx) => { if (pindex.db === db) for (const e of idx.list) if (!statusOf.has(e.name)) statusOf.set(e.name, e.row); },
-    () => { if (pindex.promise === promise) pindex = { db: null, promise: null }; });
+  pindex = { db, promise, resolvedList: null };
+  promise.then((idx) => {
+    if (pindex.db === db) {
+      pindex.resolvedList = idx.list;
+      for (const e of idx.list) {
+        if (!statusOf.has(e.name)) statusOf.set(e.name, e.row);
+        if (known && known.problem) known.problem.set(e.name, true);
+        if (e.row) {
+          verdictOf.set(e.name, e.row.verdict);
+          summaryOf.set(e.name, e.row.summary);
+        }
+      }
+    }
+  }, () => { if (pindex.promise === promise) pindex = { db: null, promise: null, resolvedList: null }; });
   return guarded(routeTok, be, promise);
 }
 // The titles of some problems (primary-key lookups; the index leaves titles out): name -> title.

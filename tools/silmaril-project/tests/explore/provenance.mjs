@@ -186,7 +186,9 @@ try {
       await shot("source-page-json-format.png");
 
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "provenance-ranges-"));
-      for (const f of ["index.html", "explore-sw.js"]) if (fs.existsSync(path.join(site, f))) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+      for (const f of fs.readdirSync(site)) {
+        if (f === "index.html" || f.startsWith("explore-")) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+      }
       fs.copyFileSync(path.join(site, "project.sqlite"), path.join(tmp, "project.sqlite"));
       execFileSync("python3", ["-I", "-c", "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);" +
         "c.execute('CREATE TABLE IF NOT EXISTS decl_locations(decl TEXT PRIMARY KEY, module TEXT NOT NULL, line INTEGER NOT NULL, col INTEGER NOT NULL, " +

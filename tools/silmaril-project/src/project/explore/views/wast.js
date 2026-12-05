@@ -186,8 +186,22 @@ if (typeof registerView === "function") {
     const s = WastModel.summarize(report, oracle);
     // The Lean side: which rows the loaded database has, with their answers.
     const db = new Map();
-    if (tables.has("answers")) for (const r of await ctx.tq("problems", "SELECT p.name AS name, a.status AS status, a.decl AS decl, a.tier AS tier " +
-      "FROM problems p LEFT JOIN answers a ON a.problem = p.name WHERE p.name LIKE 'silmaril.wasm_wast.%'")) db.set(r.name, r);
+    if (tables.has("answers") && tables.has("problems")) {
+      const idx = await problemIndex();
+      if (!idx.tooLarge && idx.list && idx.list.length) {
+        for (const e of idx.list) {
+          if (e.name.startsWith("silmaril.wasm_wast.")) {
+            const hasAns = e.row && e.row.hasSummary && e.row.summary !== "OPN";
+            db.set(e.name, { name: e.name, status: hasAns ? e.row.summary : null, tier: hasAns ? e.row.tier : null });
+          }
+        }
+      } else {
+        for (const r of await ctx.tq("problems", "SELECT p.name AS name, a.status AS status, a.decl AS decl, a.tier AS tier " +
+          "FROM problems p LEFT JOIN answers a ON a.problem = p.name WHERE p.name >= 'silmaril.wasm_wast.' AND p.name < 'silmaril.wasm_wast/' AND p.name LIKE 'silmaril.wasm_wast.%'")) {
+          db.set(r.name, r);
+        }
+      }
+    }
     const [fs, ff] = (arg || "").split("|");
     let h = "<h2>WAST: the spec test suite, command by command</h2>";
     h += `<p>WebAssembly/spec <code>${esc((report.spec.rev || "").slice(0, 12))}</code> (archive SHA-256 <code>${esc(report.spec.archive_sha256 || "")}</code>), ` +
@@ -206,8 +220,8 @@ if (typeof registerView === "function") {
     h += "<h3>Files</h3>" + tbl(Object.entries(s.byFile), [["file", ([f]) => `<a href="#/wast/|${encodeURIComponent(f)}">${esc(f)}.wast</a>`],
       ...WastModel.STATUS_ORDER.map((k) => [k, ([, c]) => String(c[k] || 0)]), ["total", ([, c]) => String(c.total)]]);
     const rows = WastModel.rows(report, oracle, { status: fs || "", file: ff || "" });
-    h += `<h3>Commands${fs ? " (" + esc(fs) + ")" : ""}${ff ? " in " + esc(ff) + ".wast" : ""}: ${rows.length}</h3>`;
-    h += tbl(rows.slice(0, 2000), [
+    const WAST_PAGE_SIZE = 150;
+    const cols = [
       ["command", (r) => `<code>${esc(r.id)}</code> ${esc(r.type)}`],
       ["input", (r) => `<code>${esc(r.input)}</code>`],
       ["expected", (r) => `<code>${esc(r.expected)}</code>`],
@@ -228,9 +242,41 @@ if (typeof registerView === "function") {
         (r.observation ? `<br><span class="muted">observation: ${esc(r.observation)}</span>` : "")],
       ["reason", (r) => esc(r.reason)],
       ["oracle", (r) => esc(r.oracle || "")],
-    ]);
-    if (rows.length > 2000) h += `<p class="muted">first 2000 of ${rows.length}</p>`;
-    return h;
+    ];
+    h += `<h3>Commands${fs ? " (" + esc(fs) + ")" : ""}${ff ? " in " + esc(ff) + ".wast" : ""}: ${rows.length}</h3>`;
+    h += `<div class="controls"><label>Filter commands <input type="search" id="wast-search" placeholder="id, input, problem, reason…" size="32"></label>` +
+      `<button type="button" id="wast-prev" disabled>◀ previous</button>` +
+      `<button type="button" id="wast-next"${rows.length <= WAST_PAGE_SIZE ? " disabled" : ""}>next ▶</button>` +
+      `<span id="wast-range" class="muted">showing ${rows.length ? 1 : 0}–${Math.min(WAST_PAGE_SIZE, rows.length)} of ${rows.length}</span></div>`;
+    h += `<div id="wast-table-wrap">${tbl(rows.slice(0, WAST_PAGE_SIZE), cols)}</div>`;
+    const init = () => {
+      const searchEl = document.getElementById("wast-search");
+      const prevEl = document.getElementById("wast-prev");
+      const nextEl = document.getElementById("wast-next");
+      const rangeEl = document.getElementById("wast-range");
+      const wrapEl = document.getElementById("wast-table-wrap");
+      if (!searchEl || !wrapEl) return;
+      let off = 0;
+      let filtered = rows;
+      const drawPage = () => {
+        const q = searchEl.value.trim().toLowerCase();
+        filtered = !q ? rows : rows.filter((r) =>
+          [r.id, r.type, r.input, r.expected, r.observed, r.problem, r.reason, r.status].some((v) => v && String(v).toLowerCase().includes(q))
+        );
+        if (off >= filtered.length) off = Math.max(0, Math.floor((filtered.length - 1) / WAST_PAGE_SIZE) * WAST_PAGE_SIZE);
+        const page = filtered.slice(off, off + WAST_PAGE_SIZE);
+        wrapEl.innerHTML = tbl(page, cols);
+        rangeEl.textContent = filtered.length
+          ? `showing ${off + 1}–${off + page.length} of ${filtered.length}${q ? ` matching (${rows.length} total)` : ""}`
+          : `0 of ${rows.length} match`;
+        prevEl.disabled = off === 0;
+        nextEl.disabled = off + WAST_PAGE_SIZE >= filtered.length;
+      };
+      searchEl.addEventListener("input", () => { off = 0; drawPage(); });
+      prevEl.addEventListener("click", () => { off = Math.max(0, off - WAST_PAGE_SIZE); drawPage(); });
+      nextEl.addEventListener("click", () => { if (off + WAST_PAGE_SIZE < filtered.length) { off += WAST_PAGE_SIZE; drawPage(); } });
+    };
+    return { html: h, init };
   }
   registerView({ id: "wast", title: "WAST", nav: 82, render: wastPage });
 }

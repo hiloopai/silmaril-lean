@@ -2,6 +2,7 @@
 // Every view has registered itself by now (explore.rs bundles main.js last).
 wireAxiomDetails();
 wireNavigation();
+if (typeof wireReactiveShell === "function") wireReactiveShell();
 if ($("#help-btn") && typeof openHelpDialog === "function") {
   $("#help-btn").addEventListener("click", () => openHelpDialog());
 }
