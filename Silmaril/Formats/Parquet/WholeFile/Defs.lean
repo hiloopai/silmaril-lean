@@ -43,6 +43,7 @@ def observation (int32 byteArray : Field) (groups : List (List Row)) :
   ⟨schema int32 byteArray, groups.flatten.map (valueRow int32 byteArray)⟩
 
 inductive OrderError where
+  | schemaLength (actual : Nat)
   | int32Position (actual : Nat)
   | byteArrayPosition (actual : Nat)
   deriving DecidableEq, Repr
@@ -64,9 +65,12 @@ def readFileOrdered (limits : Limits) (source : Silmaril.Formats.Bytes)
   match openFileOrdered limits source int32 byteArray with
   | .error reason => .error reason
   | .ok checked =>
-    match (List.range checked.snapshot.groupCount).mapM (checked.readGroup limits) with
-    | .error reason => .error (.inl reason)
-    | .ok groups => .ok (observation int32 byteArray groups)
+    if checked.snapshot.metadata.schema.length != 3 then
+      .error (.inr (.schemaLength checked.snapshot.metadata.schema.length))
+    else
+      match (List.range checked.snapshot.groupCount).mapM (checked.readGroup limits) with
+      | .error reason => .error (.inl reason)
+      | .ok groups => .ok (observation int32 byteArray groups)
 
 structure Derivation (limits : Limits) where
   bytes : Silmaril.Formats.Bytes
