@@ -22,19 +22,35 @@ Local types are always concrete:
   at their default (`resolve_omitted_valtype`);
 * reading a variable gives a fresh cell holding its type.
 
-The dispatcher is `partial`: it is executable code whose specification is the
-reference implementation and the tests.
+The dispatcher is a total function of explicit fuel (`elabAt`, `dispatchFuel`): each step
+(`elabDescWith`) takes the recursion as a parameter, so properties of the dispatcher can be
+proved by induction on the fuel.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Elab
 
-mutual
+/-- The fuel of the dispatcher: a bound on instruction nesting depth. The dispatcher is a
+total function of its fuel (`elabAt`), so that it can be reasoned about; the bound is far
+beyond any nesting the stack allows. -/
+def dispatchFuel : Nat := 100000
 
-partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
+/-- The hooks a lane receives, from the dispatcher's recursion: `ei` elaborates an
+instruction, `ec` elaborates one in check position. -/
+def hooksOf (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
+    (ec : IValType → Instr Loc → ElabM TypedInstr) : Hooks :=
+  { elabInstr := ei, elabSeq := fun body => seqWith ei body, refs := cfg.refs
+    elabChecked := ec
+    elabSeqAt := fun r body => seqWith ei body (r.map (·, ec))
+    elabSeqFrom := fun entry r body => seqWith ei body (r.map (·, ec)) (initial := entry) }
+
+/-- One step of the dispatcher on `i`, with every recursive elaboration (of operands, and in
+the lanes' hooks) done by `ei` and `ec`. -/
+def elabDescWith (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
+    (ec : IValType → Instr Loc → ElabM TypedInstr) (i : Instr Loc) : ElabM TypedInstr := do
   let loc := i.info
   let mk (d : InstrDesc Annot) (cells : Array Cell) : TypedInstr := .mk d (annot cells loc) i.hints
   -- Offer the instruction to the registered lanes.
-  let hooks := mkHooks cfg
+  let hooks := hooksOf cfg ei ec
   let offer : ElabM TypedInstr := do
     for l in cfg.lanes do
       if let some r ← l.run hooks i then return r
@@ -50,8 +66,8 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
     | some c => return mk .hole #[c]
     | none => fail loc "Expecting 1 value(s) from the stack, but there are 0."
   | .binOp op a b => do
-    let a' ← elabWith cfg a
-    let b' ← elabWith cfg b
+    let a' ← ei a
+    let b' ← ei b
     let ca ← one a'
     let cb ← one b'
     let isRefish (t : InferredType) : Bool := match t with
@@ -66,7 +82,7 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
       | _, _ => typeBinOp op ca cb
     return mk (.binOp op a' b') #[c]
   | .unOp op a => do
-    let a' ← elabWith cfg a
+    let a' ← ei a
     let c ← typeUnOp op (← one a')
     return mk (.unOp op a') #[c]
   | .cast v typ => do
@@ -74,7 +90,7 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
     -- loads, the gc lane's reference casts); otherwise it is numeric.
     for l in cfg.lanes do
       if let some r ← l.run hooks i then return r
-    let v' ← elabWith cfg v
+    let v' ← ei v
     let c ← typeConversion loc (← one v') typ
     return mk (.cast v' typ) #[c]
   | .get x => do
@@ -93,7 +109,7 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
         | _ => fail x.loc "a local's type is not settled"
       | .global m t => if m then resolveValType x.loc t else fail x.loc s!"global `{x.desc}` is immutable"
       | .func _ => fail x.loc s!"cannot assign to function `{x.desc}`"
-    let v' ← if op.isNone then hooks.elabChecked target v else elabWith cfg v
+    let v' ← if op.isNone then hooks.elabChecked target v else ei v
     let cv ← one v'
     -- The local is initialized once its value is computed.
     if let .local_ l ← resolveVariable x then
@@ -106,7 +122,7 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
       checkWith hooks o.loc r target
     return mk (.set x op v') #[]
   | .tee x v => do
-    let v' ← elabWith cfg v
+    let v' ← ei v
     match ← resolveVariable x with
     | .local_ l => do
       modify fun s => { s with uninit := s.uninit.erase l.cell }
@@ -132,7 +148,7 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
     -- A single annotated binding elaborates its initializer in check position.
     let v' ← match pats with
       | [(_, some t)] => do hooks.elabChecked (← resolveValType v.info t) v
-      | _ => elabWith cfg v
+      | _ => ei v
     let cells := v'.info.cells
     unless cells.size == pats.length do
       fail v.info s!"expected {pats.length} values, the initializer provides {cells.size}"
@@ -147,34 +163,50 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
       pats' := pats'.push (n, some (t.getD ity.toValType))
     return mk (.let_ pats'.toList (some v')) #[]
   | .sequence is => do
-    let is' ← is.mapM (elabWith cfg)
+    let is' ← is.mapM (ei)
     return mk (.sequence is') (is'.foldl (fun acc j => acc ++ j.info.cells) #[])
   | _ => offer
 
-/-- `check_instruction`: offer the instruction to the lanes' check modes, else
-elaborate it and check it against the expected type. -/
-partial def elabCheckedWith (cfg : Config) (e : IValType) (i : Instr Loc) : ElabM TypedInstr := do
-  let hooks := mkHooks cfg
+/-- One step of `check_instruction`: offer `i` to the lanes' check modes, else elaborate it
+with `ei` and check it against the expected type. -/
+def elabCheckedDescWith (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
+    (ec : IValType → Instr Loc → ElabM TypedInstr) (e : IValType) (i : Instr Loc) :
+    ElabM TypedInstr := do
+  let hooks := hooksOf cfg ei ec
   for ck in cfg.checked do
     if let some r ← ck hooks e i then return r
-  let i' ← elabWith cfg i
+  let i' ← ei i
   checkWith hooks i.info (← one i') e
   return i'
 
-/-- The hooks of this dispatcher. -/
-partial def mkHooks (cfg : Config) : Hooks :=
-  { elabInstr := elabWith cfg, elabSeq := elabSeqWith cfg, refs := cfg.refs
-    elabChecked := elabCheckedWith cfg
-    elabSeqAt := fun r body => seqWith (elabWith cfg) body (r.map (·, elabCheckedWith cfg))
-    elabSeqFrom := fun entry r body =>
-      seqWith (elabWith cfg) body (r.map (·, elabCheckedWith cfg)) (initial := entry) }
+mutual
 
-/-- A statement sequence in a fresh scope, with this dispatcher (`seqWith`). -/
-partial def elabSeqWith (cfg : Config) (body : List (Instr Loc)) :
-    ElabM (List TypedInstr × Array Cell × Bool) :=
-  seqWith (elabWith cfg) body
+/-- The dispatcher with explicit fuel. -/
+def elabAt (cfg : Config) : Nat → Instr Loc → ElabM TypedInstr
+  | 0, i => fail i.info "elaboration: instructions nested too deeply"
+  | n + 1, i => elabDescWith cfg (elabAt cfg n) (elabCheckedAt cfg n) i
+
+/-- `check_instruction` with explicit fuel. -/
+def elabCheckedAt (cfg : Config) : Nat → IValType → Instr Loc → ElabM TypedInstr
+  | 0, _, i => fail i.info "elaboration: instructions nested too deeply"
+  | n + 1, e, i => elabCheckedDescWith cfg (elabAt cfg n) (elabCheckedAt cfg n) e i
 
 end
+
+/-- Elaborate one instruction (`elabAt` with `dispatchFuel`). -/
+def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := elabAt cfg dispatchFuel i
+
+/-- `check_instruction` (`elabCheckedAt` with `dispatchFuel`). -/
+def elabCheckedWith (cfg : Config) (e : IValType) (i : Instr Loc) : ElabM TypedInstr :=
+  elabCheckedAt cfg dispatchFuel e i
+
+/-- The hooks of this dispatcher. -/
+def mkHooks (cfg : Config) : Hooks := hooksOf cfg (elabWith cfg) (elabCheckedWith cfg)
+
+/-- A statement sequence in a fresh scope, with this dispatcher (`seqWith`). -/
+def elabSeqWith (cfg : Config) (body : List (Instr Loc)) :
+    ElabM (List TypedInstr × Array Cell × Bool) :=
+  seqWith (elabWith cfg) body
 
 /-- A function: bind the named parameters, elaborate the statements in a fresh scope,
 and check the values they leave against the results. -/
