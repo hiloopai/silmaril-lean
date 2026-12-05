@@ -5,6 +5,7 @@ import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
 import Silmaril.Cerberus.Bmc.InitializedModelReadout.Thms
+import Silmaril.Cerberus.Bmc.InitializedFile.Thms
 import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
@@ -19,6 +20,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedModelReadout.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedFile.Defs
 meta import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
@@ -93,16 +95,18 @@ private def check {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.m
     (CoreCopySmt.assertions p.table terms).all eval,
     eval p.initPayloadTerm)
 
-private def semanticCheck {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private def semanticCheck {parameter : ScalarParamInit.Parameter} {scalar : ScalarParamInit.ScalarInputs parameter}
+    {e : EE} (p : Profile Unit parameter scalar keys e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
   let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
   (x.witness w).check x.active x.initial && values.checkCopies x.active p.table.pairs &&
-    values.storePayload p.init == some input.specifiedInteger &&
+    values.storePayload p.init == some scalar.specifiedInteger &&
     (match CachedCatChecks.evalChecks (x.env w) Cat.RC11.program with
      | .ok checks => checks.all id
      | .error _ => false)
 
-private theorem semanticCheck_iff {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private theorem semanticCheck_iff {parameter : ScalarParamInit.Parameter} {scalar : ScalarParamInit.ScalarInputs parameter}
+    {e : EE} (p : Profile Unit parameter scalar keys e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) :
     semanticCheck p obs loc w values = true ↔ p.Bounded () obs loc w values := by
   let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
@@ -112,7 +116,8 @@ private theorem semanticCheck_iff {e : EE} (p : P e) (obs : Inputs p) (loc : Cat
   simp only [ha]
   cases Cat.RC11.program.evalChecks (x.env w) <;> simp [and_assoc, and_left_comm, and_comm]
 
-private def checkBounded {e : EE} (p : P e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
+private def checkBounded {parameter : ScalarParamInit.Parameter} {scalar : ScalarParamInit.ScalarInputs parameter}
+    {e : EE} (p : Profile Unit parameter scalar keys e) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
   @decide (p.Bounded () obs loc w values) (decidable_of_iff _ (semanticCheck_iff p obs loc w values))
 
@@ -376,8 +381,54 @@ example (cells : ReadCells) (h : cells selectedMotif = some (-7)) :
     rfl
   exact .weak (pat := loadedPattern binder) hb .action .action
 
+private abbrev TypedCoreFile := Core.File Codec.wireModel BaseType Unit
+private abbrev TypedDecl := FunDecl Codec.wireModel BaseType Unit
+private def procKey : Sym := ⟨⟨[]⟩, 11, .id "target procedure"⟩
+private def infoKey : Sym := ⟨⟨[]⟩, 11, .id "funinfo description"⟩
+private def queryKey : Sym := ⟨⟨[]⟩, 11, .id "query description"⟩
+private def mainKey : Sym := ⟨⟨[]⟩, 12, .id "not selected"⟩
+private def paramAnnots : List Annot := [.loc .unknown]
+private def annotatedInt : Ctype := .mk paramAnnots (.basic (.integer (.signed .int)))
+private def proc (params : List (Sym × BaseType)) (body : EE) : TypedDecl :=
+  .procedure .unknown (some 23) .unit params body
+private def coreParams : List (Sym × BaseType) := [(arg, .object .pointer)]
+private def annotations : List (Option Sym × Ctype) := [(some argRef, annotatedInt)]
+private def info (params : List (Option Sym × Ctype)) (variadic : Bool := false) :
+    Loc × Attributes × Ctype × List (Option Sym × Ctype) × Bool × Bool :=
+  (.unknown, .mk [], .mk [] .void, params, variadic, true)
+private def coreFile (decl : TypedDecl) (params : List (Option Sym × Ctype)) : TypedCoreFile :=
+  ⟨some mainKey, .normal, ∅, ∅, ∅, [], Map.ofList [(procKey, decl)], ∅,
+    Map.ofList [(infoKey, info params)], ∅, ∅⟩
+private def typedFile : TypedCoreFile := coreFile (proc coreParams modelTree) annotations
+private def observe : InitializedFile.Observations := fun _ => ⟨17, ⟨100⟩, 4, 4, -7, by decide, by decide⟩
+
+-- File lookup, including the actual annotation list and body, is by the
+-- function and parameter keys, despite their distinct display descriptions.
+example : InitializedFile.select typedFile queryKey = some ⟨arg, paramAnnots, modelTree⟩ := rfl
+
+#guard
+  let rejects := fun f : TypedCoreFile => (InitializedFile.select f queryKey).isNone
+  let decl := proc coreParams modelTree
+  (InitializedFile.select typedFile mainKey).isNone &&
+    rejects { typedFile with funInfo := Map.ofList [(mainKey, info annotations)] } &&
+    rejects (coreFile decl [(some dst, annotatedInt)]) && rejects (coreFile decl [(none, annotatedInt)]) &&
+    rejects (coreFile decl [(some arg, .mk [] (.basic (.integer (.unsigned .int))))]) &&
+    rejects (coreFile decl []) && rejects (coreFile decl (annotations ++ annotations)) &&
+    rejects (coreFile (proc [] modelTree) annotations) &&
+    rejects (coreFile (proc (coreParams ++ [(dst, .object .pointer)]) modelTree) annotations) &&
+    rejects (coreFile (proc [(arg, .loaded .pointer)] modelTree) annotations) &&
+    rejects (coreFile (.procedureDecl .unknown .unit [.object .pointer]) annotations) &&
+    rejects { typedFile with funInfo := Map.ofList [(infoKey, info annotations true)] } &&
+    rejects { typedFile with callingConvention := .innerArg } &&
+    rejects { typedFile with globs := [(dst, .declaration (.object .pointer, ty))] }
+
+#guard
+  let bad := coreFile (proc coreParams (boolLet boolKey unsupportedRhs modelTree)) annotations
+  (InitializedFile.select bad queryKey).isSome && (InitializedFile.compile Unit bad queryKey keys observe).isNone
+
 private def modelReadoutRegression : Bool := Id.run do
-  let some p := compile Unit param input keys modelTree | return false
+  let some selected := InitializedFile.compile Unit typedFile queryKey keys observe | return false
+  let p := selected.profile
   let [(l₀, r₀), (l₁, r₁)] := p.table.pairs | return false
   let some projected := InitializedPointerEnv.project p readoutEnv target | return false
   let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
@@ -396,7 +447,7 @@ private def modelReadoutRegression : Bool := Id.run do
   let bodyEnv := Core.Dynamics.extendEnv [(boolKey, .false)] readoutEnv
   let some storeEnv := InitializedGuardReadout.sequenceEnv cells selectedMotif bodyEnv (loadedPattern binder)
     | return false
-  let [_, _, _, (_, store)] := occurrences [] modelTree | return false
+  let [_, _, _, (_, store)] := occurrences [] selected.source.body | return false
   let some rows := InitializedReport.decodeRows projected flags () model hr false | return false
   let chosen := [pathId [0, 1, 0], pathId [0, 1, 1]]
   return checkBounded p obs loc choices decoded && choices.rf l₁ == p.init &&
