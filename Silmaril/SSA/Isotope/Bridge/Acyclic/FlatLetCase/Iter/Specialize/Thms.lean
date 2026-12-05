@@ -92,6 +92,12 @@ theorem opFree_upSub' {n m : Nat} {σ : Fin n → LetCase.LocallyNameless.Tm Emp
     (hσ : ∀ i, opFree (σ i) = true) (i : Fin (n + 1)) : opFree (LetCase.LocallyNameless.Tm.upSub σ i) = true :=
   opFree_upSub hσ i
 
+/-- Substituting operation-free terms keeps flat code operation-free. -/
+theorem flat_opFree_bsubst' {labels n m : Nat} {σ : Fin n → LetCase.LocallyNameless.Tm Empty Φ m}
+    (hσ : ∀ i, opFree (σ i) = true) (f : Flat Φ labels n) (h : Flat.opFree f = true) :
+    Flat.opFree (f.bsubst σ) = true :=
+  flat_opFree_bsubst hσ f h
+
 /-- Specialization by operation-free terms keeps a one-request block one-request. -/
 theorem oneRequestBlock_bsubst' {labels n m : Nat} {σ : Fin n → LetCase.LocallyNameless.Tm Empty Φ m}
     (hσ : ∀ i, opFree (σ i) = true) (f : Flat Φ labels n) (h : oneRequestBlock f = true) :

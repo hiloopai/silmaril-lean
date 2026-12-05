@@ -2769,8 +2769,38 @@ The continuation cannot jump back to its own label.
       argument (`TObs.pend`), so it does not have that defect.
     - The silent-row results here use no observation at all.
 
-    Silent rows reached from visible rows (mid-loop hops), infinite silent
-    cycles, mixed pure/effectful signatures and captures are not covered.
+    *Rows reached mid-loop*
+    ([`Forward/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Forward/Thms.lean)).
+    `inlineRowAll_equiv'`: a row that does not jump to itself can be inlined
+    at every jump to it, in the entry and in every block. This is a LetIter
+    `Equiv`.
+    - **Codiagonal split.** The compiled loop is a nested loop. Its inner
+      body runs a block and sends row `j` back into the inner loop, and
+      sends every other row and exit out (`codiagonal`, plus packed-sum eta).
+    - **Inner loop.** `fixpoint` turns the inner loop into a route map on
+      each block. Re-entering at `j` runs row `j` once and leaves, because
+      row `j` never takes its own route branch.
+    - **Leaves.** The route map pushes into every jump by commuting
+      conversions.
+    - Afterwards nothing jumps to the row (`inlineRowAll_dead'`), so
+      `embed_equiv'` drops it. One-request blocks stay one-request
+      (`oneRequestBlock_inlineRow'`).
+    - Lists of rows are eliminated in turn while each row lacks a self-jump
+      (`NoSelfAlong`, decidable). A ranked silent list satisfies this.
+    - A self-looping row is an infinite silent cycle. One-shot inlining
+      cannot remove it; that needs a separate law, not run simulation.
+
+    *Regression*
+    ([`fwdG_small'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Forward/Example/Thms.lean)):
+    - A visible `query(inl ())` sends its reply to a silent row.
+    - The silent row routes `inl` to the next `query` with operand `inr ()`,
+      and `inr` to exit `1` of two ordered exits.
+    - Eliminating the silent row gives a two-row graph of one-request
+      blocks, by derivation. The two are repaired-valid, with equal
+      operand-recording observations.
+
+    Infinite silent cycles, mixed pure/effectful signatures, captures and
+    the RTL bridge are not covered.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
