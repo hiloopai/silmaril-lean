@@ -2,6 +2,7 @@ module
 
 import Silmaril.Cerberus.Bmc.CoreCopySmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
+import Silmaril.Cerberus.Bmc.ScalarRfSmt.Thms
 import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.SameLoc.Defs
@@ -10,6 +11,7 @@ meta import Silmaril.Cerberus.Bmc.CoreCopySmt.Defs
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
 meta import Silmaril.Cerberus.Bmc.SameLoc.Defs
+meta import Silmaril.Cerberus.Bmc.ScalarRfSmt.Defs
 meta import Silmaril.Cerberus.Codec.Mem.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcCoreCopySmt
@@ -144,5 +146,60 @@ private def inactiveToy : EE :=
     let active := fun i => activeB pre () (actionId pre i)
     let ts := assertions table (Inputs.literals active ⟨fun _ => none, fun _ => none⟩)
     ts.length == 1 && ts.all (fun t => t.eval [] (fun _ => .bool false) == some (.bool true))
+
+open Bmc.ScalarRfSmt in
+/-- Both loads select the *other arm's* store. The symbolic inputs on the
+RF and copy sides are literally the same terms. The negative models change
+only the observations, not the finite selector choices. -/
+private def symbolicRfAndCopy : Bool :=
+  let q := key 3
+  let keys : Bmc.CoreDirectData.InputKeys := fun k => k == p.key || k == q.key
+  let tree : EE := .mk [] (.par [motif p q (key 4), motif q p (key 5)])
+  match h : generateDirect (σ := Unit) keys tree with
+  | none => false
+  | some g => Id.run do
+    let m := g.metadata h
+    let pre := m.preexec
+    let table := g.copyTable h
+    let [(readA, writeA), (readB, writeB)] := table.pairs | return false
+    let firstSlot := fun i => i == readA || i == writeB
+    let span : Vertex pre → Bmc.SameLoc.Span := fun i =>
+      if firstSlot i then ⟨⟨100⟩, ⟨103⟩⟩ else ⟨⟨108⟩, ⟨111⟩⟩
+    let sites : Sites (ids pre).length := fun i => some ⟨.int, (span i).base.index, -128, 127⟩
+    let some loc := Bmc.SameLoc.build (fun i => (m.entry i).form.kind) span | return false
+    let x := onPreexec m () (fun i => .ordinary (if i == readA || i == writeA then 1 else 2)) loc
+      ⟨fun _ => false, fun _ _ => false, fun _ => false, fun _ => none, fun _ _ => false⟩
+    let choices : Bmc.WitnessSmt.Choices (ids pre).length :=
+      ⟨fun i => if i == readA then writeB else writeA, fun i => i.val + 1⟩
+    let terms : Inputs (ids pre).length :=
+      ⟨fun i => .bool (x.active i), fun i => .bool (i == readA || i == readB),
+        fun i => .bool (i == writeA || i == writeB),
+        fun i => .var (if i == readA then "val_ra" else "val_rb"),
+        fun i => .var (if i == writeA then "val_wa" else "val_wb")⟩
+    let Γ := Bmc.WitnessSmt.declarations (ids pre).length ++
+      [ ("val_ra", .int), ("val_wa", .int), ("val_rb", .int), ("val_wb", .int) ]
+    let assignment := fun (ra wa rb wb : Int) (s : String) =>
+      match s with
+      | "val_ra" => Val.int ra
+      | "val_wa" => .int wa
+      | "val_rb" => .int rb
+      | "val_wb" => .int wb
+      | _ => Bmc.WitnessSmt.encode choices s
+    let valid := fun (ρ : Model) (ts : List Term) => ts.all (fun t => t.eval Γ ρ == some (.bool true))
+    let rf := rfAssertions sites x terms
+    let copy := assertions table terms
+    let run := fun ra wa rb wb =>
+      let ρ := assignment ra wa rb wb
+      (valid ρ rf, valid ρ copy)
+    let good := assignment (-7) (-7) (-7) (-7)
+    let offset := fun i => if i == writeB then some ⟨.int, 101, -128, 127⟩ else sites i
+    let unspecified := { x with value := { x.value with wholeWriteUnspecified := fun i => i == writeB } }
+    return choices.rf readA != writeA && choices.rf readB != writeB && pre.data.isEmpty &&
+      (Γ.all fun d => (good d.1).hasSort d.2) && run (-7) (-7) (-7) (-7) == (true, true) &&
+      run (-8) (-8) (-7) (-7) == (false, true) && run (-8) (-7) (-7) (-8) == (true, false) &&
+      run (-129) (-129) (-129) (-129) == (false, true) &&
+      !(valid good (rfAssertions offset x terms)) && !(valid good (rfAssertions sites unspecified terms))
+
+#guard symbolicRfAndCopy
 
 end Silmaril.Tests.Cerberus.BmcCoreCopySmt
