@@ -2,6 +2,8 @@
 
 [`CoreDirectFork`](../../Silmaril/Cerberus/Bmc/CoreDirectFork/Thms.lean) checks one actual Core `wseq` or `sseq` from a normalized singleton load, store, or fence (with a wildcard result pattern) into a **flat three-arm `Epar`**. It also recognizes the statement wrapper `wseq _ : (unit, unit, unit) (Epar ...) (pure unit)`. Each arm is checked by the existing `ScopedBody` and `CoreAdapter` path, which includes nested **binary** `Epar`. This is a separate entry point: the original binary-only APIs are unchanged. All arms are checked, including inactive subexpressions. There is no action-bearing suffix or inserted join.
 
+The later [variadic body adapter](cerberus-bmc-core-variadic.md) generalizes the plan algebra and proves this fragment's schedule and source-input construction are instances of it.
+
 ## Pinned thread and order rules
 
 At [Cerberus `b3e11ea3`](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a):

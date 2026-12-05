@@ -1,0 +1,246 @@
+module
+
+public import Silmaril.Cerberus.Bmc.CoreOccurrenceIds.Defs
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.CoreVariadic
+
+open Core CoreAdapter CorePreexec Preexec
+
+variable {σ a : Type} {M : MemoryModel}
+
+/-- Self-delimiting child codes: `i` ones then a zero. Within a path their
+length sums to at most the number of child slots in the source tree. -/
+def pathBits : Path → Path
+  | [] => []
+  | i :: rest => List.replicate i 1 ++ 0 :: pathBits rest
+
+/-- The fallback is unreachable: `pathBits` yields only binary digits. This ID
+space is local to a procedure, without an arity bound or a global allocator. -/
+def pathId (p : Path) : ActionId := (CoreOccurrenceIds.idOf (pathBits p)).getD 0
+
+/-- A compositional body plan. The layout is parameterized by the current
+ordinary thread and next fresh thread; the two are not action IDs. -/
+structure Plan (σ : Type) where
+  actions : List (Preexec.Action σ)
+  order : OrderPlan
+  layout : ThreadId → ThreadId → Layout
+  slots : Nat
+
+def Plan.empty : Plan σ := ⟨[], ⟨[], [], []⟩, fun _ n => ⟨[], [], n⟩, 0⟩
+
+def Plan.action (act : Preexec.Action σ) : Plan σ :=
+  ⟨[act], ⟨[act.id], if act.polarity == .pos then [act.id] else [], []⟩,
+    fun t n => ⟨[(act.id, t)], [], n⟩, 0⟩
+
+def Plan.sameThread (l r : Plan σ) (t n : ThreadId) : Layout :=
+  let x := l.layout t n
+  x.join (r.layout t x.next)
+
+def Plan.branch (yes no : Guard σ) (l r : Plan σ) : Plan σ :=
+  ⟨l.actions.map (guardAction yes) ++ r.actions.map (guardAction no),
+    l.order.join r.order, l.sameThread r, l.slots + r.slots⟩
+
+def Plan.sequenceSources (mode : SeqMode) (l : Plan σ) : List ActionId :=
+  match mode with | .weak => l.order.positive | .strong => l.order.ids
+
+/-- `none` means drop-continuation is identically false. A strong sequence
+exposes all left IDs as effective-positive to its enclosing syntax, but it
+never rewrites the syntax polarity in `actions`. -/
+def Plan.seq (mode : SeqMode) (drop : Option (Guard σ)) (l r : Plan σ) : Plan σ :=
+  let src := l.sequenceSources mode
+  let right := match drop with
+    | none => r.actions
+    | some d => r.actions.map (guardAction fun v => !(d v))
+  ⟨l.actions ++ right,
+    ⟨l.order.ids ++ r.order.ids, src ++ r.order.positive,
+      cross src r.order.ids ++ l.order.order ++ r.order.order⟩,
+    l.sameThread r, l.slots + r.slots⟩
+
+/-- Save the direct parent for all siblings; allocate a slot even for an
+arm with no actions, and pass each child the supply left by its predecessors. -/
+def schedule (parent next : ThreadId) : List (Plan σ) → Layout
+  | [] => ⟨[], [], next⟩
+  | p :: ps =>
+    let x := p.layout next (next + 1)
+    let rest := schedule parent x.next ps
+    ⟨x.tags ++ rest.tags, (next, parent) :: (x.parents ++ rest.parents), rest.next⟩
+
+inductive Schedules (parent : ThreadId) : ThreadId → List (Plan σ) → Layout → Prop where
+  | nil (n : ThreadId) : Schedules parent n [] ⟨[], [], n⟩
+  | cons {n : ThreadId} {p : Plan σ} {ps : List (Plan σ)} {x rest : Layout} :
+      p.layout n (n + 1) = x → Schedules parent x.next ps rest →
+      Schedules parent n (p :: ps) ⟨x.tags ++ rest.tags, (n, parent) :: (x.parents ++ rest.parents), rest.next⟩
+
+def forkSlots (ps : List (Plan σ)) : Nat := (ps.map fun p => 1 + p.slots).sum
+
+/-- Parallel order is arm concatenation only. Sons' effective polarities are
+exported unchanged, including those promoted by nested strong sequences. -/
+def Plan.par (ps : List (Plan σ)) : Plan σ :=
+  let os := ps.map Plan.order
+  ⟨ps.flatMap Plan.actions, ⟨os.flatMap OrderPlan.ids, os.flatMap OrderPlan.positive, os.flatMap OrderPlan.order⟩,
+    fun t n => schedule t n ps, forkSlots ps⟩
+
+def Plan.sourceInput (p : Plan σ) (deps : DependencyCandidates) : SourceInput σ :=
+  let ts := p.layout 0 1
+  { actions := p.actions
+    initialThread := 0
+    threadOf := fun id => ((ts.tags.lookup id).getD 0).succ
+    parent := fun | 0 => none | t + 1 => (ts.parents.lookup t).map Nat.succ
+    order := p.order.order
+    deps := deps }
+
+/-- Layout and order tables must enumerate the very same action list, and use
+exactly a contiguous fresh interval for parent keys. -/
+structure Plan.Lawful (p : Plan σ) : Prop where
+  orderIds : p.order.ids = p.actions.map Preexec.Action.id
+  tagIds : ∀ t n, (p.layout t n).tags.map Prod.fst = p.actions.map Preexec.Action.id
+  next : ∀ t n, (p.layout t n).next = n + p.slots
+  keys : ∀ t n, (p.layout t n).parents.map Prod.fst = List.range' n p.slots
+
+/-- Exact access to a legacy binary body plan, without changing IDs, guards,
+thread layout, or any list ordering. -/
+def Plan.ofBinary (b : Body σ) : Plan σ := ⟨b.lowerActions, b.orderPlan, b.layout, b.freshCount⟩
+
+abbrev E (M : MemoryModel) (a : Type) := Expr M a BaseType Sym
+abbrev Row := Path × CoreActionMetadata.Entry
+abbrev Occurrence (M : MemoryModel) (a : Type) := Path × PolarizedAction M a BaseType Sym
+
+mutual
+/-- Static DFS leaves in the admitted syntax, including inactive branches.
+Enumeration alone is not an acceptance check. -/
+def occurrences (p : Path) (e : E M a) : List (Occurrence M a) :=
+  match e with
+  | .mk _ (.action act) => [(p, act)]
+  | .mk _ (.if_ _ x y) | .mk _ (.wseq _ x y) | .mk _ (.sseq _ x y) =>
+      occurrences (child p 0) x ++ occurrences (child p 1) y
+  | .mk _ (.bound x) => occurrences (child p 0) x
+  | .mk _ (.par xs) => armOccurrences p 0 xs
+  | _ => []
+termination_by sizeOf e
+
+def armOccurrences (p : Path) (i : Nat) (xs : List (E M a)) : List (Occurrence M a) :=
+  match xs with
+  | [] => []
+  | x :: xs => occurrences (child p i) x ++ armOccurrences p (i+1) xs
+termination_by sizeOf xs
+end
+
+structure Result (σ : Type) where
+  plan : Plan σ
+  rows : List Row
+
+def Result.empty : Result σ := ⟨Plan.empty, []⟩
+
+def Result.action (p : Path) (e : CoreActionMetadata.Entry) : Result σ :=
+  ⟨Plan.action ⟨e.id, e.polarity, fun _ => true, e.leaf.label⟩, [(p, e)]⟩
+
+def Result.seq (mode : SeqMode) (l r : Result σ) : Result σ :=
+  ⟨Plan.seq mode none l.plan r.plan, l.rows ++ r.rows⟩
+
+def Result.branch (g : Guard σ) (l r : Result σ) : Result σ :=
+  ⟨Plan.branch g (fun v => !(g v)) l.plan r.plan, l.rows ++ r.rows⟩
+
+def Result.par (rs : List (Result σ)) : Result σ := ⟨Plan.par (rs.map Result.plan), rs.flatMap Result.rows⟩
+
+def signature (a : Preexec.Action σ) : ActionId × Preexec.Polarity := (a.id, a.polarity)
+
+def signatures (rows : List Row) : List (ActionId × Preexec.Polarity) :=
+  rows.map (CoreActionMetadata.Entry.signature ∘ Prod.snd)
+
+abbrev RowMatches {m : MemoryModel} {ann : Type} :=
+  CoreActionMetadata.RowMatches (M := m) (a := ann) (bty := BaseType) (sym := Sym) (some ∘ pathId)
+
+structure Exact (p : Path) (e : E M a) (r : Result σ) : Prop where
+  lawful : r.plan.Lawful
+  aligned : signatures r.rows = r.plan.actions.map signature
+  rows : List.Forall₂ RowMatches (occurrences p e) r.rows
+
+mutual
+/-- A syntax- and path-indexed receipt. No effectful result or continuation
+input is supplied: every admitted expression has false drop-continuation. -/
+inductive Lowers (ρ : CoreGuard.Bindings Sym σ) : Path → E M a → Result σ → Prop where
+  | pure {p : Path} {ann : List Annot} {pe : Pexpr M BaseType Sym} : Lowers ρ p (.mk ann (.pure pe)) .empty
+  | action {p : Path} {ann : List Annot} {act : PolarizedAction M a BaseType Sym} {entry : CoreActionMetadata.Entry} :
+      CoreActionMetadata.classify (pathId p) act = some entry →
+      Lowers ρ p (.mk ann (.action act)) (.action p entry)
+  | weak {p : Path} {ann pann : List Annot} {ty : BaseType} {x y : E M a} {l r : Result σ} :
+      Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
+      Lowers ρ p (.mk ann (.wseq (.mk pann (.base (none, ty))) x y)) (l.seq .weak r)
+  | strong {p : Path} {ann pann : List Annot} {ty : BaseType} {x y : E M a} {l r : Result σ} :
+      Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
+      Lowers ρ p (.mk ann (.sseq (.mk pann (.base (none, ty))) x y)) (l.seq .strong r)
+  | branch {p : Path} {ann : List Annot} {c : Pexpr M BaseType Sym} {x y : E M a} {l r : Result σ} {g : Guard σ} :
+      CoreGuard.produce ρ c = some g → Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
+      Lowers ρ p (.mk ann (.if_ c x y)) (Result.branch g l r)
+  | bound {p : Path} {ann : List Annot} {x : E M a} {r : Result σ} :
+      Lowers ρ (child p 0) x r → Lowers ρ p (.mk ann (.bound x)) r
+  | par {p : Path} {ann : List Annot} {xs : List (E M a)} {rs : List (Result σ)} :
+      2 ≤ xs.length → LowersArms ρ p 0 xs rs → Lowers ρ p (.mk ann (.par xs)) (.par rs)
+
+/-- Enumerate the source list with its actual child indices, not a synthetic
+binary bracket or a thread ID. -/
+inductive LowersArms (ρ : CoreGuard.Bindings Sym σ) : Path → Nat → List (E M a) → List (Result σ) → Prop where
+  | nil {p : Path} {i : Nat} : LowersArms ρ p i [] []
+  | cons {p : Path} {i : Nat} {x : E M a} {xs : List (E M a)} {r : Result σ} {rs : List (Result σ)} :
+      Lowers ρ (child p i) x r → LowersArms ρ p (i + 1) xs rs → LowersArms ρ p i (x :: xs) (r :: rs)
+end
+
+mutual
+/-- Check the whole normalized tree, including every inactive branch. -/
+def certify (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) :
+    Option {r : Result σ // Lowers ρ p e r} :=
+  match e with
+  | .mk _ (.pure _) => some ⟨.empty, .pure⟩
+  | .mk _ (.action act) =>
+    match h : CoreActionMetadata.classify (pathId p) act with
+    | none => none
+    | some entry => some ⟨.action p entry, .action h⟩
+  | .mk _ (.wseq (.mk _ (.base (none, _))) x y) => do
+    let l ← certify ρ (child p 0) x
+    let r ← certify ρ (child p 1) y
+    return ⟨l.val.seq .weak r.val, .weak l.property r.property⟩
+  | .mk _ (.sseq (.mk _ (.base (none, _))) x y) => do
+    let l ← certify ρ (child p 0) x
+    let r ← certify ρ (child p 1) y
+    return ⟨l.val.seq .strong r.val, .strong l.property r.property⟩
+  | .mk _ (.if_ c x y) =>
+    match h : CoreGuard.produce ρ c with
+    | none => none
+    | some g => do
+      let l ← certify ρ (child p 0) x
+      let r ← certify ρ (child p 1) y
+      return ⟨.branch g l.val r.val, .branch h l.property r.property⟩
+  | .mk _ (.bound x) => do
+    let r ← certify ρ (child p 0) x
+    return ⟨r.val, .bound r.property⟩
+  | .mk _ (.par xs) =>
+    if h : 2 ≤ xs.length then do
+      let rs ← certifyArms ρ p 0 xs
+      return ⟨.par rs.val, .par h rs.property⟩
+    else none
+  | _ => none
+termination_by sizeOf e
+
+def certifyArms (ρ : CoreGuard.Bindings Sym σ) (p : Path) (i : Nat) (xs : List (E M a)) :
+    Option {rs : List (Result σ) // LowersArms ρ p i xs rs} :=
+  match xs with
+  | [] => some ⟨[], .nil⟩
+  | x :: xs => do
+    let r ← certify ρ (child p i) x
+    let rs ← certifyArms ρ p (i+1) xs
+    return ⟨r.val :: rs.val, .cons r.property rs.property⟩
+termination_by sizeOf xs
+end
+
+def Result.preexec (r : Result σ) : Preexecution σ := (r.plan.sourceInput ⟨[], [], []⟩).build
+
+abbrev Generated (σ : Type) := {r : Result σ // idsUnique r.preexec}
+
+/-- The bounded body slice supplies no taint candidates or initial events. -/
+def generate (ρ : CoreGuard.Bindings Sym σ) (e : E M a) : Option (Generated σ) := do
+  let r ← certify ρ [] e
+  if h : (ids r.val.preexec).Nodup then some ⟨r.val, h⟩ else none
+
+end Silmaril.Cerberus.Bmc.CoreVariadic

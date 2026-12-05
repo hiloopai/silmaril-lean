@@ -1,0 +1,102 @@
+module
+
+public import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
+public import Silmaril.Cerberus.Bmc.CoreDirectFork.Defs
+import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Correctness
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.CoreVariadic
+
+open Core CoreAdapter CorePreexec Preexec
+
+variable {σ a : Type} {M : MemoryModel}
+
+theorem pathId_encoding (p : Path) : CoreOccurrenceIds.idOf (pathBits p) = some (pathId p) :=
+  Proofs.Cerberus.Bmc.CoreVariadic.pathId_encoding p
+
+/-- Full paths are injective without an arity bound. -/
+theorem pathId_injective (p q : Path) (h : pathId p = pathId q) : p = q :=
+  Proofs.Cerberus.Bmc.CoreVariadic.pathId_injective p q h
+
+/-- The schedule visits each child at a fresh slot, always under the same saved parent. -/
+theorem schedules_iff (parent n : ThreadId) (ps : List (Plan σ)) (l : Layout) :
+    Schedules parent n ps l ↔ schedule parent n ps = l :=
+  Proofs.Cerberus.Bmc.CoreVariadic.schedules_iff parent n ps l
+
+/-- No tags are lost or reordered and the fresh parent keys form an exact interval. -/
+theorem schedule_exact (ps : List (Plan σ)) (h : ∀ p ∈ ps, Plan.Lawful p) (t n : ThreadId) :
+    let l := schedule t n ps
+    l.tags.map Prod.fst = (ps.flatMap Plan.actions).map Preexec.Action.id ∧
+    l.next = n + forkSlots ps ∧ l.parents.map Prod.fst = List.range' n (forkSlots ps) :=
+  Proofs.Cerberus.Bmc.CoreVariadic.schedule_exact ps h t n
+
+theorem lawful_par (ps : List (Plan σ)) (h : ∀ p ∈ ps, Plan.Lawful p) : (Plan.par ps).Lawful :=
+  Proofs.Cerberus.Bmc.CoreVariadic.lawful_par ps h
+
+/-- A complete positional receipt: exact source occurrences and static rows,
+matching action/ID/tag enumerations, and exact fresh-thread consumption. -/
+theorem lowers_exact (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) (r : Result σ)
+    (h : Lowers ρ p e r) : Exact p e r :=
+  Proofs.Cerberus.Bmc.CoreVariadic.lowers_exact ρ p e r h
+
+theorem generate_exact (ρ : CoreGuard.Bindings Sym σ) (e : E M a) (g : Generated σ)
+    (h : generate ρ e = some g) : Lowers ρ [] e g.val ∧ Exact [] e g.val :=
+  Proofs.Cerberus.Bmc.CoreVariadic.generate_exact ρ e g h
+
+/-- Body-only plans have no initial vertices, and partitioning preserves action order. -/
+theorem source_carrier (p : Plan σ) (deps : DependencyCandidates) :
+    (p.sourceInput deps).build.initialActions = [] ∧ allActions (p.sourceInput deps).build = p.actions :=
+  Proofs.Cerberus.Bmc.CoreVariadic.source_carrier p deps
+
+/-- The raw sequence product precedes the two sub-orders. Weak mode reads
+exported effective positives, which need not be the original syntax tags. -/
+theorem seq_order_iff (mode : SeqMode) (drop : Option (Guard σ)) (l r : Plan σ) (i j : ActionId) :
+    (i, j) ∈ (Plan.seq mode drop l r).order.order ↔
+      (i ∈ l.sequenceSources mode ∧ j ∈ r.order.ids) ∨ (i, j) ∈ l.order.order ∨ (i, j) ∈ r.order.order :=
+  Proofs.Cerberus.Bmc.CoreVariadic.seq_order_iff mode drop l r i j
+
+/-- `Epar` does not generate a product between arms. -/
+theorem par_order_iff (ps : List (Plan σ)) (i j : ActionId) :
+    (i, j) ∈ (Plan.par ps).order.order ↔ ∃ p ∈ ps, (i, j) ∈ p.order.order :=
+  Proofs.Cerberus.Bmc.CoreVariadic.par_order_iff ps i j
+
+/-- Those promoted on the strong left escape into the next enclosing weak
+sequence, even when their syntax polarity is negative. -/
+theorem strong_effective (drop : Option (Guard σ)) (l r : Plan σ) :
+    (Plan.seq .strong drop l r).sequenceSources .weak = l.order.ids ++ r.order.positive := rfl
+
+theorem source_edges (p : Plan σ) (deps : DependencyCandidates) (i j : ActionId) :
+    let s := p.sourceInput deps
+    ((i, j) ∈ s.build.po ↔ (i, j) ∈ p.order.order ∧ s.threadOf i = s.threadOf j) ∧
+    ((i, j) ∈ s.build.asw ↔ (i, j) ∈ p.order.order ∧
+      (s.parent (s.threadOf i) = some (s.threadOf j) ∨ s.parent (s.threadOf j) = some (s.threadOf i))) :=
+  Proofs.Cerberus.Bmc.CoreVariadic.source_edges p deps i j
+
+/-- The binary embedding preserves the raw lists, guards, TIDs, and IDs. -/
+theorem ofBinary_source (b : Body σ) (deps : DependencyCandidates) :
+    (Plan.ofBinary b).sourceInput deps = b.sourceInput deps := rfl
+
+theorem ofBinary_lawful (b : Body σ) : (Plan.ofBinary b).Lawful :=
+  Proofs.Cerberus.Bmc.CoreVariadic.ofBinary_lawful b
+
+theorem ofBinary_seq (mode : SeqMode) (drop : Guard σ) (l r : Body σ) :
+    Plan.ofBinary (.seq mode drop l r) = Plan.seq mode (some drop) (Plan.ofBinary l) (Plan.ofBinary r) := rfl
+
+theorem ofBinary_par (l r : Body σ) :
+    Plan.ofBinary (.par l r) = Plan.par [Plan.ofBinary l, Plan.ofBinary r] :=
+  Proofs.Cerberus.Bmc.CoreVariadic.ofBinary_par l r
+
+/-- The prior direct fork's schedule is an instance of the variadic traversal. -/
+theorem schedule_refines (parent next : ThreadId) (bs : List (Body σ)) :
+    schedule parent next (bs.map Plan.ofBinary) = CoreDirectFork.schedule parent next bs :=
+  Proofs.Cerberus.Bmc.CoreVariadic.schedule_refines parent next bs
+
+/-- Reuse the prior direct fork's leaf IDs: no renumbering is needed for this
+refinement of the plan algebra, including its raw `SourceInput`. -/
+theorem direct_source_refines (r : CoreDirectFork.Raw σ) :
+    (Plan.seq r.mode none (Plan.action r.prefixAction) (Plan.par (r.arms.map Plan.ofBinary))).sourceInput
+      ⟨[], [], []⟩ = r.sourceInput :=
+  Proofs.Cerberus.Bmc.CoreVariadic.direct_source_refines r
+
+end Silmaril.Cerberus.Bmc.CoreVariadic
