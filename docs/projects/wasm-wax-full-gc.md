@@ -78,6 +78,14 @@ lane supplies all three:
 -- lowering: [..., Lower.GC.lane L, Handlers.lane, Calls.lane]
 ```
 
+**Check mode's syntactic guard.** `GC.elabChecked?` first tests `GC.constructForm`, a total
+match that lists exactly the allocations `construct?` claims (`struct`, `structDefault`,
+`structDesc`, `structDefaultDesc`, `string`, `arraySegment`, `array`, `arrayDefault`,
+`arrayFixed`). Every other form is declined without entering the partial mutual block
+(`checked`, `structFields`, `descOperand`, `construct?`), so proofs can see that check mode
+declines it. `Lower.GC.Tests` checks the guard against `construct?` on every `InstrDesc`
+constructor, in synthesis and in check position. The mutual block itself is still `partial`.
+
 `Lower.GC.Tests` runs exactly this configuration through `elabWith`/`lowerWith`. The
 module driver wires all of it: the registry slots, the custom-descriptors flag (`cd`)
 and the element-segment names for the lowering (`LEnv`, #7868), and each type's

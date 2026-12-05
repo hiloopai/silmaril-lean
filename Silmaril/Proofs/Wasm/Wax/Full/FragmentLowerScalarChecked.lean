@@ -12,7 +12,9 @@ See `Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Checked.Thms` for the statement
 * `elabChecked_scalar_keeps`: `elabCheckedAt` unfolded. The lanes' check modes are a `forIn`
   with early return, kept statement by statement. The synthesized tree is `Settled`
   (`elab_scalar`), and its single cell is checked by `checkWith_numeric`.
-* `control_checked_none`, `handlers_checked_none`: those check modes decline scalar shapes.
+* `control_checked_none`, `handlers_checked_none`, `gc_elabChecked_none`: the production check
+  modes decline scalar shapes. The gc one does so through its total syntactic guard
+  (`GC.constructForm`), before the partial `GC.construct?`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -92,9 +94,20 @@ theorem keeps_pure_none (P : State → Prop) {α : Type} :
     Keeps (FrameKeep P) (pure (none : Option α) : ElabM (Option α)) := by
   intro env σ a σ' h; cases h; exact frameKeep_refl P σ
 
+/-- The gc check mode's syntactic guard rejects scalar shapes. -/
+theorem constructForm_scalar (l : Loc) {Γ : ScalarLocals} {e : Wax.Instr} {c k}
+    (he : scalarCode Γ e = some (c, k)) : GC.constructForm (embedInstr l e).desc = false := by
+  rcases scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
+
+/-- So the gc check mode declines scalar statements, without entering `GC.construct?`. -/
+theorem gc_elabChecked_none (G : GC.GCEnv) (recur : GC.Recur) (t : IValType) (l : Loc)
+    {Γ : ScalarLocals} {e : Wax.Instr} {c k} (he : scalarCode Γ e = some (c, k)) :
+    GC.elabChecked? G recur t (embedInstr l e) = none := by
+  simp only [GC.elabChecked?, constructForm_scalar l he, Bool.false_eq_true, ↓reduceIte]
+
 theorem config_checked_keeps (fr : List (String × String × Bool)) (cd : Bool) (P : State → Prop)
     (t : IValType) (l : Loc) {Γ : ScalarLocals} {e : Wax.Instr} {c k}
-    (he : scalarCode Γ e = some (c, k)) (hgc : GCCheckDeclines t (embedInstr l e)) :
+    (he : scalarCode Γ e = some (c, k)) :
     ∀ ck ∈ (configWith fr cd).checked, ∀ hooks,
       Keeps (FrameKeep P) (ck hooks t (embedInstr l e)) := by
   intro ck hck hooks
@@ -102,13 +115,13 @@ theorem config_checked_keeps (fr : List (String × String × Bool)) (cd : Bool) 
   rcases hck with rfl | rfl | rfl
   · rw [control_checked_none hooks t l he]; exact keeps_pure_none P
   · intro env σ a σ' h hP
-    simp only [GC.checkedMode, GC.checkedWith, GC.elabChecked?, bind, ReaderT.bind,
+    simp only [GC.checkedMode, GC.checkedWith, bind, ReaderT.bind,
       StateT.bind, Except.bind, read, MonadReader.read, ReaderT.read, pure, ReaderT.pure,
       StateT.pure, Except.pure] at h
     have hr : (readThe ModuleEnv : ElabM ModuleEnv) env σ = .ok (env, σ) := rfl
     rw [hr] at h
     simp only at h
-    rw [hgc (GC.GCEnv.ofModuleEnv env cd) hooks.elabInstr] at h
+    rw [gc_elabChecked_none _ hooks.elabInstr t l he] at h
     cases h; exact ⟨hP, Proofs.UF.frame_refl _⟩
   · rw [handlers_checked_none hooks t l he]; exact keeps_pure_none P
 theorem seqAt_scalar_frame (fr : List (String × String × Bool)) (cd : Bool) {Γ : ScalarLocals}
@@ -120,9 +133,9 @@ theorem seqAt_scalar_frame (fr : List (String × String × Bool)) (cd : Bool) {�
   refine seqWith_frame (EnvOk Γ) (envOk_mod Γ) (fun _ _ h hf => Proofs.envOk_frame h hf)
     (elabWith (configWith fr cd)) body (fun j hj => ?_) _ (fun t ck htr j hj => ?_) #[] menv σ σ'
     res henv h
-  · obtain ⟨l, e, c, k, rfl, he, hn, -⟩ := hbody j hj
+  · obtain ⟨l, e, c, k, rfl, he, hn⟩ := hbody j hj
     exact elab_scalar_keeps _ Γ _ ⟨l, e, c, k, rfl, he, by omega⟩
-  · obtain ⟨l, e, c, k, rfl, he, hn, hgc⟩ := hbody j hj
+  · obtain ⟨l, e, c, k, rfl, he, hn⟩ := hbody j hj
     cases single with
     | none => cases htr
     | some t0 =>
@@ -132,6 +145,6 @@ theorem seqAt_scalar_frame (fr : List (String × String × Bool)) (cd : Bool) {�
     unfold elabCheckedWith
     rw [hd]
     exact elabChecked_scalar_keeps _ Γ l he (by rw [hd] at hn; omega) t
-      (config_checked_keeps fr cd _ t l he (hgc t))
+      (config_checked_keeps fr cd _ t l he)
 
 end Silmaril.Wasm.Wax.Full.Fragment.Proofs.Checked

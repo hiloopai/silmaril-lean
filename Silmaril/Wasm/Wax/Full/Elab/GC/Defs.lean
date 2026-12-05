@@ -512,10 +512,21 @@ def elab? (G : GCEnv) (recur : Recur) (i : Instr Loc) : ElabM (Option TypedInstr
       | none => return none
     | _ => return none
 
-/-- A construction where a value of type `e` is expected; `none` if `i` is not one. -/
+/-- The forms `construct?` claims: the allocations. This is a total syntactic dispatch, listing
+exactly the arms of `construct?` that return `some`; its fallback `_ => none` covers the rest.
+Check mode tests it before entering the partial mutual block, so proofs can see that check mode
+declines every other form. `Compile/Lower/GC/Tests.lean` compares it with `construct?` on
+every recognized form and on non-construction forms. -/
+def constructForm : InstrDesc Loc → Bool
+  | .struct .. | .structDefault .. | .structDesc .. | .structDefaultDesc .. | .string ..
+  | .arraySegment .. | .array .. | .arrayDefault .. | .arrayFixed .. => true
+  | _ => false
+
+/-- A construction where a value of type `e` is expected; `none` if `i` is not one. Forms that
+are not constructions (`constructForm`) are declined without entering `construct?`. -/
 def elabChecked? (G : GCEnv) (recur : Recur) (e : IValType) (i : Instr Loc) :
     Option (ElabM TypedInstr) :=
-  construct? G recur (some e) i
+  if constructForm i.desc then construct? G recur (some e) i else none
 
 /-- Hook for the numeric lane's signed casts (`signed_cast`): when the operand is a
 packed read (`int8`/`int16`) or a reference, the result cell of `e as t_s`/`t_u`;

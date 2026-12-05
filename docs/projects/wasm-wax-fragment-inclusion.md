@@ -331,10 +331,11 @@ not reserved. Upstream's parser and the full parser both reject `on` as a parame
   only reads the state.
 - `elabCheckedAt_scalar_keeps`: in check position (`Elab.elabCheckedAt`), a scalar statement
   keeps `EnvOk` and frames the store, if each lane's check mode does.
-- `configWith_checked_keeps`: for the production configuration, the control and handlers check
-  modes decline scalar statements (proved). The gc check mode is assumed to decline them
-  (`GCCheckDeclines`): `GC.construct?` is a `partial def` in a mutual block, so a proof cannot
-  evaluate it.
+- `configWith_checked_keeps`: for the production configuration, all three check modes (control,
+  gc, handlers) decline scalar statements. The gc check mode does so through its total syntactic
+  guard `GC.constructForm` (`gc_elabChecked_none`), before the partial `GC.construct?`.
+  An earlier version (#8023) assumed this as the hypothesis `GCCheckDeclines`; the hypothesis
+  is now removed.
 - `elabSeqAt_scalar_frame`: so a sequence of scalar statements frames the store also when its
   trailing statement is checked against a single result, as in a function body.
 
@@ -352,8 +353,7 @@ not reserved. Upstream's parser and the full parser both reject `on` as a parame
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
    form: literal settling, `let`/`set`/`tee`, and block joins. Check position is done for
-   scalar statements, assuming `GCCheckDeclines`; making `GC.construct?` total would remove
-   that assumption. Reference statements need a weaker frame, by the
+   scalar statements, with no hypothesis on the gc lane. Reference statements need a weaker frame, by the
    counterexample above.
    The relation of `seqWith`'s result list to the statements (tree `i` is `Settled` for
    statement `i`) is not yet stated. It is needed for the final `checkValues` of a function

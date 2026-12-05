@@ -12,9 +12,10 @@ import Silmaril.Proofs.Wasm.Wax.Full.FragmentLowerScalarChecked
   leaves the state unchanged (or fails).
 * `elabCheckedAt_scalar_keeps`: in check position, a scalar statement keeps `EnvOk` and frames
   the store, if each lane's check mode does.
-* `configWith_checked_keeps`: for the production configuration (`Elab.configWith`), the
-  control and handlers check modes decline scalar statements (proved). The gc check mode
-  declines under the hypothesis `GCCheckDeclines`, since `GC.construct?` is `partial`.
+* `gc_elabChecked_none`: the gc check mode declines scalar statements. Its total syntactic guard
+  (`GC.constructForm`) rejects them before the partial `GC.construct?` is entered.
+* `configWith_checked_keeps`: for the production configuration (`Elab.configWith`), all three
+  check modes (control, gc, handlers) decline scalar statements.
 * `elabSeqAt_scalar_frame`: with the production configuration, a sequence of scalar statements
   frames the store, also when its trailing statement is checked against a single result
   (`Hooks.elabSeqAt`, as a function body with one result is elaborated).
@@ -40,15 +41,19 @@ theorem elabCheckedAt_scalar_keeps (cfg : Config) {Γ : ScalarLocals} (l : Loc) 
     Keeps (FrameKeep (EnvOk Γ)) (elabCheckedAt cfg (n + 1) t (embedInstr l e)) :=
   Proofs.Checked.elabChecked_scalar_keeps cfg Γ l he hn t hck
 
-/-- The production check modes keep any invariant on a scalar statement, given that the gc
-check mode declines it. -/
+/-- The gc check mode declines scalar statements (its syntactic guard). -/
+theorem gc_elabChecked_none (G : GC.GCEnv) (recur : GC.Recur) (t : IValType) (l : Loc)
+    {Γ : ScalarLocals} {e : Wax.Instr} {c : List Silmaril.Wasm.Instr} {k : Scalar}
+    (he : scalarCode Γ e = some (c, k)) : GC.elabChecked? G recur t (embedInstr l e) = none :=
+  Proofs.Checked.gc_elabChecked_none G recur t l he
+
+/-- The production check modes keep any invariant on a scalar statement. -/
 theorem configWith_checked_keeps (fr : List (String × String × Bool)) (cd : Bool)
     (P : State → Prop) (t : IValType) (l : Loc) {Γ : ScalarLocals} {e : Wax.Instr}
-    {c : List Silmaril.Wasm.Instr} {k : Scalar} (he : scalarCode Γ e = some (c, k))
-    (hgc : GCCheckDeclines t (embedInstr l e)) :
+    {c : List Silmaril.Wasm.Instr} {k : Scalar} (he : scalarCode Γ e = some (c, k)) :
     ∀ ck ∈ (configWith fr cd).checked, ∀ hooks,
       Keeps (FrameKeep P) (ck hooks t (embedInstr l e)) :=
-  Proofs.Checked.config_checked_keeps fr cd P t l he hgc
+  Proofs.Checked.config_checked_keeps fr cd P t l he
 
 /-- **Sequences with a checked trailing statement.** With the production configuration, a
 sequence of scalar statements, elaborated by `elabSeqAt` (whose trailing statement is checked

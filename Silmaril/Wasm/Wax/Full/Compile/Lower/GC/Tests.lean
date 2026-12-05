@@ -855,6 +855,61 @@ def impTypes : TypeTable := TypeTable.ofFlat [
 #guard !types.heapSub (.exact (id "point3")) (.exact (id "point"))
 #guard !types.heapSub (.type_ (id "point3")) (.exact (id "point3"))
 
+/-! ### Check mode's syntactic guard agrees with `construct?`
+
+`elabChecked?` declines every form that `constructForm` rejects, without entering the partial
+`construct?`. The guard is faithful exactly when `construct?` claims (`some`) precisely the
+`constructForm` forms. Below, every `InstrDesc` constructor is compared, in check position
+against `i32` and against a struct type. -/
+
+def eblk : Located (List (Instr Loc)) := ⟨[], l⟩
+def ft0 : FuncType := ⟨[], []⟩
+def allForms : List (InstrDesc Loc) := [
+  -- The recognized forms: allocations.
+  .struct (some (id "point")) [(id "x", some (int "1")), (id "y", some (int "2"))],
+  .struct none [], .structDefault (some (id "point")), .structDefault none,
+  .structDesc (get "d") [], .structDefaultDesc (get "d"), .string none [104, 105],
+  .string (some (id "bytes")) [], .arraySegment (some (id "bytes")) (id "d") (int "0") (int "1"),
+  .array (some (id "bytes")) (int "0") (int "1"), .array none (int "0") (int "1"),
+  .arrayDefault (some (id "bytes")) (int "1"), .arrayFixed (some (id "bytes")) [int "1"],
+  .arrayFixed none [],
+  -- Every other constructor.
+  .block none ft0 eblk, .loop none ft0 eblk, .while_ none (get "c") none eblk,
+  .if_ none ft0 (get "c") eblk none, .tryTable none ft0 [] eblk, .try_ none ft0 eblk [] none,
+  .tryCatch none ft0 eblk [], .unreachable, .nop, .hole, .null, .get (id "x"),
+  .path (id "m") (id "x"), .set (id "x") none (int "1"), .tee (id "x") (int "1"),
+  .call (get "f") [int "1"], .tailCall (get "f") [], .labelled (id "a") (int "1"), .char 'a',
+  .int "1", .float "1.0", .cast (int "1") (.valtype .i64), .castDesc (get "p") false (get "d"),
+  .test (get "p") ⟨true, .eq⟩, .nonNull (get "p"), .structGet (get "p") (id "x"),
+  .getDescriptor (get "p"), .structSet (get "p") (id "x") (int "1"),
+  .arrayGet (get "a") (int "0"), .arraySet (get "a") (int "0") (int "1"),
+  .binOp ⟨.add, l⟩ (int "1") (int "2"), .unOp ⟨.neg, l⟩ (get "x"), .let_ [] none,
+  .br (id "b") none, .brIf (id "b") (get "c"), .brTable [id "b"] (get "c"),
+  .dispatch (get "c") [] (id "b") [], .match_ (get "p") [] eblk, .brOnNull (id "b") (get "p"),
+  .brOnNonNull (id "b") (get "p"), .brOnCast (id "b") ⟨true, .eq⟩ (get "p"),
+  .brOnCastFail (id "b") ⟨true, .eq⟩ (get "p"),
+  .brOnCastDescEq (id "b") false (get "p") (get "d"),
+  .brOnCastDescEqFail (id "b") false (get "p") (get "d"), .throw (id "t") [],
+  .throwRef (get "x"), .contNew (id "k") (get "f"), .contBind (id "k") (id "k2") [],
+  .suspend (id "t") [], .resume (id "k") [] [], .resumeThrow (id "k") (id "t") [] [],
+  .resumeThrowRef (id "k") [] [], .switch (id "k") (id "t") [], .on (get "x") [],
+  .return_ none, .sequence [], .select (get "c") (int "1") (int "2"),
+  .ifAnnotation (.var ⟨"x", l⟩) eblk none]
+
+-- 14 samples of the 9 allocation constructors, and one of each of the 58 other constructors
+-- (`InstrDesc` has 67).
+#guard (allForms.filter constructForm).length == 14
+#guard allForms.length == 72
+-- `construct?` claims exactly the `constructForm` forms, in check position and in synthesis.
+#guard allForms.all fun d =>
+  (construct? G (dispatch G) (some ⟨.i32, none⟩) (e d)).isSome == constructForm d &&
+  (construct? G (dispatch G) (some ⟨tref "point", none⟩) (e d)).isSome == constructForm d &&
+  (construct? G (dispatch G) none (e d)).isSome == constructForm d
+-- So the guarded check mode claims the same forms as `construct?`.
+#guard allForms.all fun d =>
+  (elabChecked? G (dispatch G) ⟨.i32, none⟩ (e d)).isSome ==
+    (construct? G (dispatch G) (some ⟨.i32, none⟩) (e d)).isSome
+
 end
 
 end Silmaril.Wasm.Wax.Full.Lower.GC.Tests
