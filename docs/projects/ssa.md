@@ -2417,6 +2417,20 @@ The continuation cannot jump back to its own label.
     equivalence is proved only within `RegionTypingCoherent` models
     (`Witness.regionValidity_iff_coherentValidity`). Extending it would need,
     for example, the repaired syntactic model to be `RegionTypingCoherent`.
+    Full native syntax (nested CFGs anywhere, any block counts, cross-level
+    back edges) is covered by the existing native compiler `SSAIter.encodeRegion`
+    ([`encodeRegion_denotes`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Thms.lean)):
+    for every exactly typed native region, the compiled LetIter program's arrow,
+    after `contextMap` and decoded by `decSum`, is a structural `RegionDenotes`
+    arrow of the original region. The model is a central-unit strong Elgot Freyd
+    model with central transported diagonals, and the result holds without
+    `RegionTypingCoherent`. The proof goes by induction on the region, with
+    sound emitters and a generic assembly of each CFG binder. Over free type
+    codes `Ty α`, two native regions therefore have equal `denoteRegion` in
+    every repaired-class model exactly when their compiled programs are
+    LetIter abort-equivalent (`encodeRegion_regionValidity_iff_iterAbortEquiv`).
+    The regression `Example.nested` has a back edge from an inner CFG to its
+    outer block.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
