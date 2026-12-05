@@ -130,7 +130,8 @@ theorem hashes_authenticated :
     · exact (cert.row j).file.hashed.trans hh.symm
   · intro h hh
     let file := (cert.row cert.root).file
-    exact ⟨file.bytes, path ▸ file.present, file.hashed.trans (pin h (by simp [hh]))⟩
+    have hash : file.hash = h := (Option.some.inj ((pin.resolve_left (by simp [hh])).symm.trans hh))
+    exact ⟨file.bytes, path ▸ file.present, file.hashed.trans hash⟩
 
 theorem entry_mapped :
     let im := (cert.row cert.root).file.image
