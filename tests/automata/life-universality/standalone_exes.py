@@ -8,11 +8,11 @@ import sys
 import tomllib
 
 
-def git(*args, input=None):
+def git(*args: str, input: bytes | None = None) -> bytes:
     return subprocess.run(["git", *args], input=input, capture_output=True, check=True).stdout
 
 
-def only_adds_standalone_exes(base):
+def only_adds_standalone_exes(base: str) -> bool:
     # Compare the actual test merge to its base parent. Unknown input runs the cold check.
     if (
         not re.fullmatch(r"[0-9a-f]{40}", base)
@@ -49,9 +49,9 @@ def only_adds_standalone_exes(base):
     )
     new_config = tomllib.loads(after)
     old_text = json.dumps(old_config, ensure_ascii=False)
-    added = []
+    added: list[dict[str, str]] = []
 
-    def remove_new_exe(match):
+    def remove_new_exe(match: re.Match[str]) -> str:
         name, root, src_dir = match.groups()
         if name in old_text or root in old_text:
             return match[0]
