@@ -299,7 +299,7 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
     return node callee' args' (← resultCells loc sig.results)
 
 /-- `become f(args)`: the call, whose results must match the function's declared
-results (`State.returns`). It leaves no value. -/
+results (`State.returns`). It leaves no value, and what follows is unreachable. -/
 def elabTailCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
     ElabM TypedInstr := do
   let call ← elabCall env recur i callee args
@@ -312,6 +312,8 @@ def elabTailCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) 
     match ← getT r with
     | .valtype t => check i.info c t
     | _ => fail i.info "the function's result type is not settled"
+  -- Like `return`, a tail call leaves the stack polymorphic.
+  modify fun s => { s with reachable := false }
   return .mk (.tailCall callee' args') ⟨#[], i.info⟩ i.hints
 
 /-- The calls lane's entry: `call`, `tailCall`, a bare `path` and a stray `labelled`.

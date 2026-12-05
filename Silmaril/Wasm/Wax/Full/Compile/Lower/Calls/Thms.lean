@@ -17,7 +17,8 @@ public section
 * **Losslessness.** The tail form `return_call*` keeps every immediate (`callForm?`
   inverts `returnForm?`). Hints keep their values: under an injective name remap,
   equal lowered hints come from equal source hints. Attaching hints leaves the code
-  unchanged up to the advisory `hinted` wrappers.
+  unchanged up to the advisory `hinted` wrappers, and a call-target hint that passes
+  the placement check is on an indirect call.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Lower.Calls
@@ -75,5 +76,12 @@ theorem lowerHints_values {r : String → String} (hr : Function.Injective r) {h
 theorem unhint_withHints (r : String → String) (h : Hints) (code : List TInstr) :
     (withHints r h code).map unhint = code.map unhint :=
   Proofs.Wasm.Wax.Full.Compile.Lower.Calls.unhint_withHints r h code
+
+/-- A call-target hint that passes the placement check sits on `call_ref`,
+`call_indirect` or their tail forms. -/
+theorem checkCarrier_targets {h : Hints} {code : List TInstr} {last : TInstr}
+    (hc : checkCarrier h code = .ok ()) (ht : h.targets.isSome) (hl : code.getLast? = some last) :
+    targetsCarrier last = true :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.Calls.checkCarrier_targets hc ht hl
 
 end Silmaril.Wasm.Wax.Full.Lower.Calls

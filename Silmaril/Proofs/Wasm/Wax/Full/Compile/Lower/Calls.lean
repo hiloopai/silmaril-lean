@@ -73,4 +73,18 @@ theorem lowerHints_values {r : String → String} (hr : Function.Injective r) {h
   cases t₁ <;> cases t₂ <;> simp_all
   exact key _ _ ht
 
+theorem checkCarrier_targets {h : Hints} {code : List TInstr} {last : TInstr}
+    (hc : checkCarrier h code = .ok ()) (ht : h.targets.isSome) (hl : code.getLast? = some last) :
+    targetsCarrier last = true := by
+  rcases h with ⟨b, f, t⟩
+  cases t with
+  | none => simp at ht
+  | some t =>
+    cases htc : targetsCarrier last
+    · exfalso
+      cases b <;> cases f <;> cases hf : freqCarrier last <;>
+        simp_all [checkCarrier, Hints.isEmpty, bind, Except.bind, throw,
+          throwThe, MonadExceptOf.throw]
+    · rfl
+
 end Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Calls

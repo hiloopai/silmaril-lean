@@ -1,0 +1,9 @@
+type ft = fn(x: i32) -> i32;
+table t: &?ft [4];
+fn id(x: i32) -> i32 { x; }
+fn h1(g: &ft) -> i32 { #[freq = 4] g(1); }
+fn h2(a: i32) -> i32 { #[freq = 4] id(a); }
+fn h4(i: i32) -> i32 { #[targets(id: 0.5)] t[i](7); }
+fn h5(i: i32) -> i32 { #[always_opt] become t[i](7); }
+fn h6(g: &ft) -> i32 { #[targets(id: 0.5)] #[freq = 2] g(1); }
+fn h7(i: i32) -> i32 { 7; t[i]; #[targets(id: 0.5)] _(_); }

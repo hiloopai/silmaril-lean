@@ -21,7 +21,9 @@ the hint transfer of `instruction`.
   form (`returnForm?`). An intrinsic has no tail form: its result is returned with
   `return`, as upstream does.
 * Hints. Upstream puts a node's hints on the head of its folded node, which is the
-  last instruction of a call's flat code. `withHints` does the same.
+  last instruction of a call's flat code. `withHints` does the same, after
+  `checkCarrier` has run upstream's placement check (`Validation.check_hints`) on that
+  instruction. No call hint is dropped: every call lowers to a single folded node.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Lower.Calls
@@ -82,6 +84,37 @@ def withHints (remap : String → String) (h : Hints) (code : List TInstr) : Lis
     | some last => code.dropLast ++ [.hinted (lowerHints remap h) last]
     | none => code
 
+/-- Whether an instruction carries a frequency hint (`Validation.is_instr_freq_target`;
+`if` and the conditional branches qualify too, but a call never lowers to them). -/
+def freqCarrier : TInstr → Bool
+  | .call _ | .callRef _ | .callIndirect _ _ | .returnCall _ | .returnCallRef _
+  | .returnCallIndirect _ _ | .block .. | .loop .. | .if .. | .tryTable .. | .try .. => true
+  | _ => false
+
+/-- Whether an instruction carries a call-target hint (`is_call_targets_target`). -/
+def targetsCarrier : TInstr → Bool
+  | .callRef _ | .callIndirect _ _ | .returnCallRef _ | .returnCallIndirect _ _ => true
+  | _ => false
+
+/-- The placement check of `Validation.check_hints` for the instruction a call's hints
+land on. Upstream runs it on the lowered module (`wax` validates its output), so a
+hint that lands on an intrinsic (`i64.add128`, `atomic.fence`) or on the `return` of
+`become` on an intrinsic is rejected, not dropped. -/
+def checkCarrier (h : Hints) (code : List TInstr) : Except String Unit := do
+  if Hints.isEmpty h then return
+  let some last := code.getLast? | throw "a hint on code with no instruction"
+  if h.branch.isSome then
+    throw "A branch hint may only prefix a conditional branch (if, br_if, or br_on_*)."
+  if h.freq.isSome && !freqCarrier last then
+    throw "An instruction-frequency hint may only prefix a call or a control instruction."
+  if h.targets.isSome && !targetsCarrier last then
+    throw "A call-target hint may only prefix an indirect call (call_ref or call_indirect)."
+
+/-- Check the carrier, then attach the hints. -/
+def hint (remap : String → String) (h : Hints) (code : List TInstr) : LowerM (List TInstr) := do
+  liftE (checkCarrier h code)
+  return withHints remap h code
+
 /-- The type use of a `call_indirect`: a named type stays named, an inline signature
 stays inline. -/
 def namedUse (remap : String → String) (ft : Ident) : TTypeUse := (some (index remap ft), none)
@@ -137,9 +170,9 @@ instruction is not this lane's (`none`). -/
 def lower? (i : TypedInstr) : Option (LowerM (List TInstr)) :=
   match i.desc with
   | .call f args => some do
-    return withHints (← read).info.remap i.hints (← lowerCall env recur f args)
+    hint (← read).info.remap i.hints (← lowerCall env recur f args)
   | .tailCall f args => some do
-    return withHints (← read).info.remap i.hints (tailOf (← lowerCall env recur f args))
+    hint (← read).info.remap i.hints (tailOf (← lowerCall env recur f args))
   | _ => none
 
 /-- A name read as a value that denotes a function, not shadowed by a local: the
