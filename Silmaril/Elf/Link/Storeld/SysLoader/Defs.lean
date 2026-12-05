@@ -195,8 +195,6 @@ def plan (schedule : Schedule) (c : Closure) (order : List c.Index)
 the caller's frame. Path strings are read-only inputs to the trace. -/
 structure PlanPlacement (schedule : Schedule) (c : Closure) (place : c.Index → Placement)
     (keep : Nat → Prop) : Prop where
-  storePath : ∀ i, normalizedAbsolutePath (c.node i).image.name = true ∧
-    referenceAbsolutePath (c.node i).image.name = false
   image : ∀ i a, keep a → ¬ c.InSpan i a
   probe : ∀ i a, (keep a ∨ ∃ j, c.InSpan j a) →
     apart a 1 (place i).probe.toNat (pageUp (c.node i).file.len)
