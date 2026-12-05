@@ -136,10 +136,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          # Only a run that succeeded or has not finished covers its commit and restarts the
+          # 30 minutes: a failed, cancelled or skipped run covers nothing, so the next CI run, or a
+          # rerun of this job, starts it again.
           read -r last_sha last_at < <(gh run list --repo "$GITHUB_REPOSITORY" \
-            --workflow lake-publish.yml --branch main --limit 20 --json headSha,createdAt,conclusion \
-            --jq '[.[] | select(.conclusion != "skipped" and .conclusion != "cancelled")][0] // {}
-              | "\(.headSha // "-") \(.createdAt // "1970-01-01T00:00:00Z")"')
+            --workflow lake-publish.yml --branch main --limit 50 \
+            --json headSha,createdAt,updatedAt,status,conclusion \
+            --jq '[.[] | select(.status != "completed" or .conclusion == "success")][0] // {}
+              | "\(.headSha // "-") \(if .status == "completed" then .updatedAt else .createdAt end
+                  // "1970-01-01T00:00:00Z")"')
           age=$(( $(date +%s) - $(date -d "$last_at" +%s) ))
           if [ "$last_sha" = "$head" ]; then
             echo "The Lake pool's newest run already publishes $head."
