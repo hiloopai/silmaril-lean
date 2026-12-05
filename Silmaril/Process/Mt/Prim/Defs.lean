@@ -219,7 +219,7 @@ def execRmw (n : Nat) (f : Nat → List Word → Option Nat × Nat) (args : List
   else none
 
 /-- Run a standard primitive: its result and shared state, or `none` (blocked, outside its
-precondition, or not executable here: `recLock`, `recUnlock`, `mutexTrylock`, the list). -/
+precondition, or not executable here: `mutexTrylock` and the list operations). -/
 def Std.exec : Std → Nat → List Word → Sh γ → Option (Word × Sh γ)
   | .fence, _, _, sh => some (0, sh)
   | .load n, _, args, sh => execRmw n (fun o _ => (none, o)) args sh
@@ -236,6 +236,23 @@ def Std.exec : Std → Nat → List Word → Sh γ → Option (Word × Sh γ)
     if sh.ps.locks (arg args 0) = some (t, 1) then
       some (0, { sh with ps := { locks := upd sh.ps.locks (arg args 0) none } })
     else none
+  | .recLock, t, args, sh =>
+    let address := arg args 0
+    match sh.ps.locks address with
+    | none => some (0, { sh with ps := ⟨upd sh.ps.locks address (some (t, 1))⟩ })
+    | some (owner, depth) =>
+      if owner = t then
+        some (0, { sh with ps := ⟨upd sh.ps.locks address (some (t, depth + 1))⟩ })
+      else none
+  | .recUnlock, t, args, sh =>
+    let address := arg args 0
+    match sh.ps.locks address with
+    | none => none
+    | some (owner, depth) =>
+      if owner = t ∧ 0 < depth then
+        let next := if depth ≤ 1 then none else some (t, depth - 1)
+        some (0, { sh with ps := ⟨upd sh.ps.locks address next⟩ })
+      else none
   | _, _, _, _ => none
 
 /-- Run primitive number `p` of the standard table. -/
