@@ -383,6 +383,19 @@ A function body relates to its source expressions by `List.Forall₂ (StmtOf Γ)
   - that the full elaboration succeeds;
   - the resolver's local space for the function.
 
+### Proved next: scalar `set` statements (`Fragment.LowerScalar.Set`)
+
+`x = v`, for a scalar local `x` at index `i` and type `k` and a scalar expression `v` of type `k`:
+- `elab_set_scalar`: in synthesis, the production elaborator returns a `set` node over a
+  `Settled` value tree, with no result cells. Only the store, which is framed, and `uninit`
+  change. `envOk_erase` shows that `EnvOk` is kept.
+- `frag_stmt_set`: the fragment emits the value's code, then `local.set i`.
+- `lower_set`: the full lowering emits the value's code, then `local.set` of the local's Wasm
+  name, which resolves to `i`.
+- `scalar_set_commutes`: the three combined, for one statement.
+
+A trailing `set` is never checked against a result, because `classifyTrailing` is `false`.
+
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
    form: literal settling, `let`/`set`/`tee`, and block joins. Check position is done for
@@ -392,7 +405,9 @@ A function body relates to its source expressions by `List.Forall₂ (StmtOf Γ)
    function's final `checkValues` are now proved (`seqAt_scalar_settled`, `elabFunc_scalar`).
 2. **Locals.** Entry and the function prelude are done for scalar parameters. Remaining:
    - relate the elaborator's and the lowering's parameter lists (`funcSigOf`);
-   - `let`/`set`/`tee`, with allocation order;
+   - `set` is done for one statement (`scalar_set_commutes`). Still needed: sequences that mix
+     expression statements and `set`, and the function-level result over them;
+   - `tee` (an expression), then `let`, with allocation order;
    - repeated parameter names: rejected by #8031, as upstream does. `paramNames_nodup_of_check`
      turns that check into the distinct-name premise.
 3. **Literals.** The encoding layer is #7968 (fragment owner): `int_agrees`, `neg_int_agrees`,
@@ -432,5 +447,6 @@ lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Checked.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Body.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Function.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.FunctionLowering.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Set.Thms
 bash scripts/check-layout.sh
 ```
