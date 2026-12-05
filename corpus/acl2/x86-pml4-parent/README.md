@@ -73,5 +73,13 @@ linear-address normalization evaluate to Pml4Walk.walk on the
 APP-VIEW branch they occupy. The outer frame, the APP-VIEW IF and its
 other branch, and the fault arm are not composed.
 
+BodyEval.lean composes these. Through the fault frame the fault arm's
+hypotheses hold by rfl, so both permission arms of the frames after
+the entry read are the #7398 continuation, and the pinned walking arm
+is #7398's walk on its APP-VIEW branch. With Outer.split_eval, the
+complete pinned parent body evaluates to Pml4Walk.walk for every
+supplied Pml4Walk.Calls. The calls are not instantiated, and no
+external binding is closed.
+
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
