@@ -6,7 +6,7 @@ The [adapter theorems](../../Silmaril/Cerberus/Bmc/PreexecSmt/Thms.lean) show th
 
 `extract_decoded` passes a decoded satisfying model to [`GenericExtraction.extract`](../../Silmaril/Cerberus/Bmc/GenericExtraction/Defs.lean) and proves that it returns an execution view. Extraction runs in Lean after decoding with the requested display setting. The SMT script does not compute UB, display masks, or projections to source IDs. The checked regression uses two supplied Preexec actions at original IDs 41 and 92 and proves that a satisfying model decodes to an execution view with the RF edge and a reported race.
 
-No source realization, external solver equivalence, C input generation, or full Core correspondence is claimed. The supplied event kinds, value facts and location facts are not reconstructed or checked against source execution in this adapter.
+No source realization, external solver equivalence, C input generation, or full Core correspondence is claimed. The supplied event kinds, value facts and location facts are not reconstructed or checked against source execution in this adapter. A separate [finite valuation union](cerberus-bmc-finite-valuations.md) quantifies over a supplied list of valuations using this same interface.
 
 ```sh
 lake build --wfail +Silmaril.Cerberus.Bmc.PreexecSmt.Tests \

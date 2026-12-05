@@ -28,6 +28,22 @@ theorem decode_encode {n : Nat} (w : Choices n) : decode (encode w) (encode_inRa
 theorem decode_represents {n : Nat} {ρ : Model} (hs : WellTyped n ρ) (hr : @InRange n ρ) :
     Represents ρ (decode ρ hr) := Proofs.decode_represents hs hr
 
+/-- Semantics of packaging assertions under the common witness declarations. -/
+theorem script_holds_terms {n : Nat} {ρ : Model} {ts : List Term} :
+    (CatSmt.script (declarations n) ts).Holds ρ ↔
+      WellTyped n ρ ∧ ∀ t ∈ ts, t.eval (declarations n) ρ = some (.bool true) :=
+  Proofs.holds_terms
+
+/-- The common range assertions are equivalent to bounded selectors. -/
+theorem eval_ranges_iff {n : Nat} {ρ : Model} (hs : WellTyped n ρ) :
+    (∀ t ∈ ranges n, t.eval (declarations n) ρ = some (.bool true)) ↔ @InRange n ρ :=
+  Proofs.ranges_iff hs
+
+/-- All body terms evaluate to Booleans, whether or not their checks pass. -/
+theorem body_eval_bool {n : Nat} {ρ : Model} {w : Choices n} (h : Represents ρ w) (x : Fixed n)
+    (t : Term) (ht : t ∈ bodyTerms x) : ∃ b, t.eval (declarations n) ρ = some (.bool b) :=
+  Proofs.body_eval_bool h x t ht
+
 /-- Every sorted model representing these choices passes the script exactly
 when the choices pass BaseWitness and all ordinary pinned RC11 checks. -/
 theorem script_holds_iff {n : Nat} {ρ : Model} {w : Choices n} (x : Fixed n)
