@@ -1,9 +1,11 @@
 module
 
 public import Silmaril.Elf.Link.Storeld.SysLoader.ExampleDefs
+public import Silmaril.Elf.Link.Storeld.SysLoader.Sha256
 public import Silmaril.Elf.Link.Storeld.SysLoader.Thms
 public import Silmaril.Elf.Link.Storeld.Example.Thms
 import Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Example
+import Silmaril.Proofs.Elf.Link.Storeld.SysLoader.ExampleRun
 
 @[expose] public section
 set_option autoImplicit false
@@ -30,5 +32,21 @@ theorem execution_of_run {digest : DigestFn} {effects : List SyscallEffect} {out
         returnedSeven t ∧ counterValue t = some 1 ∧ StoreldResident closure t.m ∧
         (closure.separation components).Inv t :=
   Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Example.execution_of_run core ghost schedule pc sp loadedRun cert
+
+/-- A successful upstream-order syscall trace from the fixture filesystem and stack. -/
+theorem exists_run :
+    ∃ effects out, Run sha256 (plan .upstream closure upstreamOrder place) effects initial out :=
+  Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Example.exists_run
+
+/-- Load the three fixture files through LPS and enter the root in Open9. The
+program returns 7 and increments the counter to one. -/
+theorem execution_from_fs (core : Silmaril.X86.State) (ghost : Ghost)
+    (pc : core.rip = rootBase + BitVec.ofNat 64 codeOffset) (sp : core.read .rsp = initialSP) :
+    ∃ effects out, Run sha256 (plan .upstream closure upstreamOrder place) effects initial out ∧
+      StoreldLoaded closure ⟨core, out.mem⟩ ∧ out.model.fsys.image = filesystem ∧
+      ∃ (n : Nat) (t : PState), run Silmaril.X86.Open9.step n ⟨core, out.mem⟩ = some t.m ∧
+        returnedSeven t ∧ counterValue t = some 1 ∧ StoreldResident closure t.m ∧
+        (closure.separation components).Inv t :=
+  Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Example.execution_from_fs core ghost pc sp
 
 end Silmaril.Elf.Link.Storeld.SysLoader.Example

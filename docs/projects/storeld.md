@@ -62,23 +62,26 @@ import, and RELR entries and import targets are already image-relative.
   applying RELR, slot writes and RELRO. Both plans check preflight and digest
   against probe bytes. `SysLoader.Sha256` supplies the optional SHA-256
   instantiation in wire order. [Pinned loader](https://github.com/fzakaria/storeld/blob/70cd3b59a46bb54981a105546c9d83a86f831e6e/loader/main.c)
-- `SysLoader.checkImageEffects` checks the load extents and slot bytes by
-  symbolic replay. `SysLoader.loaded_of_run` uses the certified linear effects to establish the Phase 1 `StoreldLoaded` predicate and preserve
-  backing bytes and permissions in the caller's frame. The frame excludes
-  scratch writes and temporary mappings. `SysLoader.run_filesystem` proves
-  directly from the syscall specs that every run preserves the file-system
-  image.
-- `SysLoader.Example.files_present` binds the leaf, counter and root fixture
-  bytes to their store paths. `SysLoader.Example.execution_of_run` composes a
-  certified run on that filesystem and its return stack with Phase 1's Open9
-  theorem. It returns 7 with the counter incremented to one.
+- `SysLoader.plan_effects` proves linearity and the caller's memory frame from
+  the actual successful effects of both schedules. `SysLoader.plan_sound`
+  establishes Phase 1's `StoreldLoaded` predicate directly. It uses
+  `FilesPresent`, scratch ranges clear of the images and caller's frame, and
+  a complete duplicate-free upstream order.
+  The proof follows the opened descriptor through the size check and mappings,
+  proves the file and BSS bytes pointwise, and accumulates each RELR
+  occurrence before writing the slots and applying read-only RELRO.
+  The filesystem image is preserved. The Phase 2a effect checker remains
+  available for trace certificates.
+- `SysLoader.Example.exists_run` constructs the upstream-order LPS trace from
+  the three-file fixture filesystem and the entry stack. The probes authenticate
+  the actual fixture bytes with `SysLoader.sha256`.
+  `SysLoader.Example.execution_from_fs` then enters the verified root in
+  Open9, returns 7, and leaves the counter at one. Its input registers set RIP
+  to the root entry and RSP to the fixture stack.
 
-The current theorem takes a successful trace and its image-effect certificate.
-Deriving the certificate from the loader plan for arbitrary valid closures
-and constructing the concrete three-file witness remain open. Phase 3 also
-covers the fail-closed preflight wrapper around the unmodified upstream
-executable and correspondence with its native loader control flow, including
-path discovery and failure handling.
+Phase 3 covers the fail-closed preflight wrapper around the unmodified
+upstream `storeld-run --verify` executable and correspondence with its native
+loader control flow, including path discovery and failure handling.
 
 ## Check the Lean development
 
