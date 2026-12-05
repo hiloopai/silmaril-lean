@@ -3,6 +3,7 @@ module
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Frames
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Pdpt
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.FaultEnv
+import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.MvEnv
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Structural
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent
@@ -59,5 +60,17 @@ example (calls : Pml4Walk.Calls) :
 #print axioms FaultEnv.faultTerm_eval_of_nil
 #print axioms FaultEnv.mv_enter
 #print axioms FaultEnv.mvTerm_eval_of_nil
+#print axioms MvEnv.entryTerm_source
+#print axioms MvEnv.linearTerm_source
+#print axioms MvEnv.mv_env
+#print axioms MvEnv.permissionCall_env
+#print axioms MvEnv.entryTerm_eval_of_nil
+#print axioms MvEnv.linear_enter
+#print axioms MvEnv.base_enter
+#print axioms MvEnv.address_enter
+#print axioms MvEnv.entry_enter
+#print axioms MvEnv.linearTerm_eval_frames
+#print axioms MvEnv.linearTerm_eval_of_nil
+#print axioms MvEnv.walk_eq_linearTerm
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent
