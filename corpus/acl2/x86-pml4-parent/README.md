@@ -56,6 +56,12 @@ Outer.lean lowers the complete body, proves its raw equality with
 OuterSource.body by rfl, and evaluates the outer frame and IF as the
 #7398 Pml4Walk.prelude given the walking arm's evaluation as a
 hypothesis.
+FaultEnv.lean closes the MV and fault-binder frames over that
+continuation. fault_enter lists the binder's eighteen output slots:
+MV-NTH 0, 1 and 2 of MV, then fifteen carried bindings. mv_enter binds
+MV to the explicit PAGING-ENTRY-NO-PAGE-FAULT-P call. With a NIL
+MV-NTH 0 of that call, the MV lambda evaluates to the #7398 finish
+projection of the explicit PDPT call. The fault arm stays Raw.
 
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
