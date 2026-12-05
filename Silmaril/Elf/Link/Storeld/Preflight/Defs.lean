@@ -185,7 +185,7 @@ def Layout.Valid (data : Layout digest fs) (rootPath : Fs.Path) (expectedRoot : 
   data.rows.size ≤ maxImages ∧
   (data.row data.root).file.path = rootPath ∧
   (data.row data.root).file.image.header.entry ≠ 0 ∧
-  (∀ h ∈ expectedRoot.toList, (data.row data.root).file.hash = h) ∧
+  (expectedRoot = none ∨ expectedRoot = some (data.row data.root).file.hash) ∧
   data.bfsOrder.Nodup ∧ (∀ i, i ∈ data.bfsOrder) ∧
   (∀ i, ((data.row i).file.image.name : Fs.Path) = (data.row i).file.path) ∧
   (∀ i j, (data.row i).file.image.name = (data.row j).file.image.name → i = j) ∧
@@ -236,13 +236,14 @@ abbrev SpanLayout {rootPath : Fs.Path} {expectedRoot : Option Digest}
 def makeLayout (found : Discovery digest fs) : Except Error (Layout digest fs) := do
   let order ← sort found.2
   let target := fun row => order.idxOf? row
-  let rows ← order.toArray.mapM fun row => do
+  let sorted ← order.mapM fun row => do
     let some file := found.1[row]? | throw .binding
     let some refs := found.2[row]? | throw .binding
     let targets ← refs.mapM fun slot => do
       let some index := target slot | throw .binding
       pure index
-    return ⟨row, file, targets⟩
+    return (⟨row, file, targets⟩ : Row digest fs)
+  let rows := sorted.toArray
   let index := fun row => do
     let n ← target row
     if h : n < rows.size then some (⟨n, h⟩ : Fin rows.size) else none
