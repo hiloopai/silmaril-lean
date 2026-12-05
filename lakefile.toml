@@ -907,6 +907,12 @@ name = "elf-pages"
 root = "ElfPages"
 srcDir = "tools/elf-pages"
 
+# Temporary PR fixture for the Life workflow's standalone executable scope.
+[[lean_exe]]
+name = "life-scope-ci-probe"
+root = "LifeScopeCIProbe"
+srcDir = "tools/life-scope-ci-probe"
+
 [[lean_exe]]
 name = "wasm-region-map"
 root = "Report"

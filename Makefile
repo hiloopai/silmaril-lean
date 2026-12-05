@@ -938,3 +938,8 @@ cerberus-oracle:
 	.lake/build/bin/ci_cerberus_elaboration_oracle $(CERBERUS_ORACLE)
 	.lake/build/bin/ci_cerberus_integer_cast $(CERBERUS_ORACLE)
 	.lake/build/bin/ci_cerberus_parameter_call $(CERBERUS_ORACLE)/call-id/core.sexp.gz
+
+# Temporary Life workflow fixture.
+.PHONY: life-scope-ci-probe
+life-scope-ci-probe:
+	lake build life-scope-ci-probe
