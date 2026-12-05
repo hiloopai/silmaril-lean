@@ -2671,8 +2671,15 @@ The continuation cannot jump back to its own label.
     - The default elaborator rejects them (`readRA_elaborate_none'`).
     - The capture-exposing mode yields the written flat graphs.
     - `ReadOnly` holds by evaluation.
-    - The iff is instantiated on them; their observations are not
-      computed.
+    - The iff is instantiated on them (`readRA_readRB_iff`).
+    - `read_choiceObs` shows, without a validity premise, that at every
+      total choice and capture valuation, the actual mutable runs from
+      matched stores have equal typed weak observations. The proof
+      lowers through `choiceRun_eq_captures`, specializes the valuation
+      so blocks exit with a constant, computes both compiled loops, and
+      forgets the block by Elgot uniformity.
+    - `read_valid`: their compiled regions are therefore valid, derived
+      through the block-read iff.
 
     Writable captures, non-enumeration captures, and native RTL validity or
     refinement are not claimed.

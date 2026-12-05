@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Rows.Example.Defs
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Rows.Thms
 import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Rows.Example
+import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Rows.Example.Runs
 
 /-! # Regression: RTL blocks that read a capture
 
@@ -17,7 +18,19 @@ block*. They are checked as follows:
 - One-request blocks, by `rfl`.
 
 `readRA_readRB_iff` instantiates the block-read compiled validity iff on
-them. The observations themselves are not computed here.
+them.
+
+**Proved without assuming validity** (`read_choiceObs`): for every total
+choice, every valuation of the capture and any stores holding it, the
+actual mutable RTL runs have equal typed weak observations. The proof:
+1. lowers each run to the capture-exposing elaboration
+   (`choiceRun_eq_captures`);
+2. specializes the valuation (#7975), so each block exits with a constant;
+3. computes the compiled loop bodies;
+4. relates the two loops by Elgot uniformity, forgetting the block.
+
+`read_valid`: the compiled regions are therefore valid, derived through
+the block-read iff.
 -/
 
 public section
@@ -55,5 +68,21 @@ theorem readRA_readRB_iff :
     readRB_readOnly rfl rfl readAW readBW _ _ (fun i => by fin_cases i; exact .coprod .unit .unit)
     (fun _ => .unit) (fun _ => .unit) (i := 0) (a := .unit) rfl (by decide) rfl .unit
     (i' := 0) (a' := .unit) rfl (by decide) rfl .unit
+
+/-- **All-valuation equality of the actual RTL runs.** -/
+theorem read_choiceObs (ch : LetCase.Structural.Finite.Stop.PureAtom.Choice Unit PollOp) (htot : ChoiceTotal false ch)
+    (ρ : Isotope.Semantics.BoundEnv (CVal Unit PollOp) readCtx)
+    (store store' : ULift.{1} Nat → Value (ULift.{1} (RAtom Unit PollOp)))
+    (hs : ∀ i : Fin 1, (encEnv ρ i.val).map ULift.up = store (![N 7] i))
+    (hs' : ∀ i : Fin 1, (encEnv ρ i.val).map ULift.up = store' (![N 7] i)) :
+    choiceObs false ch readRA [N 9] store (packedExitType (List.ofFn (fun _ : Fin 1 => UU))) =
+      choiceObs false ch readRB [N 9] store' (packedExitType (List.ofFn (fun _ : Fin 1 => UU))) :=
+  read_choiceObs_proof ch htot ρ store store' hs hs'
+
+/-- **Compiled region validity of the block-read tables.** -/
+theorem read_valid :
+    RepairedRegionValidity (false : Bool) (LambdaSSA.FiniteCFG.HasType.erase readAW.typed)
+      (LambdaSSA.FiniteCFG.HasType.erase readBW.typed) :=
+  readRA_readRB_iff.mpr read_choiceObs
 
 end Silmaril.Isotope.Bridge.NamedFlat.RowsExample
