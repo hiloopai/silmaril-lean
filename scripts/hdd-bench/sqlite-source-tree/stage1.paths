@@ -1,0 +1,7 @@
+.fossil-settings/binary-glob
+.fossil-settings/empty-dirs
+VERSION
+src/mem0.c
+src/os_win.h
+src/random.c
+src/vxworks.h
