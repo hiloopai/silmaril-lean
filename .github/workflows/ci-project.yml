@@ -96,6 +96,13 @@ jobs:
         env:
           PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
         run: node tools/silmaril-project/tests/explore/profiles.mjs build/bin/silmaril-project "$RUNNER_TEMP/explorer-profiles"
+
+      # `--out SITE/index.html` and `--out SITE/explore.html` (beside a site's own landing page, at
+      # the root and in a subdirectory), served as Hosted CAS serves a release.
+      - name: Check the Explorer under any page name, as a Hosted CAS release
+        env:
+          PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
+        run: node tools/silmaril-project/tests/explore/entry.mjs build/bin/silmaril-project "$RUNNER_TEMP/explorer-entry"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

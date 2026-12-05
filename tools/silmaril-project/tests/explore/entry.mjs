@@ -1,0 +1,145 @@
+// The page under any name, at a host's root or below it, served as the Hosted CAS gateway serves a
+// published release (pages_server.py --release-root: `x-cas-release-root` at the site paths, the
+// same files immutable under `/_cas/releases/<release>/`). For `index.html`, and for `explore.html`
+// beside a site's own landing page (Erebor's `scripts/site.sh` layout), at the root and in a
+// subdirectory, in Chromium: the shell starts, its first view comes from explore-data/ (checked
+// against the database), every asset loads from next to the page, the database is read through the
+// release it was published in, the range cache registers for the page's directory, and views of
+// the shell and of the runtime, a problem page and a SQL query work.
+//
+//   node entry.mjs SILMARIL_PROJECT_BINARY [SHOTS_DIR]
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const binary = path.resolve(process.argv[2] || "");
+const shots = process.argv[3] && path.resolve(process.argv[3]);
+assert.ok(fs.existsSync(binary), "usage: node entry.mjs SILMARIL_PROJECT_BINARY [SHOTS_DIR]");
+const RELEASE = "bafkr4ientryreleasefixture";
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "explore-entry-"));
+const fails = [];
+const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails.push(what); };
+
+// a project database next to each page
+function site(dir, page, landing) {
+  fs.mkdirSync(dir, { recursive: true });
+  const db = path.join(dir, "project.sqlite");
+  execFileSync("python3", ["-I", "-c", `
+import pathlib, sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as c:
+    c.executescript(pathlib.Path(sys.argv[2]).read_text())
+`, db, path.join(here, "../project/ok/project.sql")]);
+  if (landing) fs.writeFileSync(path.join(dir, "index.html"), landing);
+  execFileSync(binary, ["explore", "--db", db, "--out", path.join(dir, page)], { stdio: ["ignore", "ignore", "inherit"] });
+}
+const LANDING = "<!doctype html><title>landing</title><p>The site's own landing page.</p>\n";
+const rootA = path.join(tmp, "a"), rootB = path.join(tmp, "b");
+site(rootA, "index.html");
+site(rootB, "explore.html", LANDING);
+site(path.join(rootB, "sub"), "explore.html", LANDING);
+
+const servers = [];
+async function serve(root, port) {
+  const log = path.join(tmp, `requests-${port}.jsonl`);
+  servers.push(spawn("python3", ["-I", path.join(here, "pages_server.py"), "--root", root, "--port", String(port),
+    "--log", log, "--release-root", RELEASE], { stdio: "ignore" }));
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`http://127.0.0.1:${port}/`, { method: "HEAD" }).then((r) => r.ok, () => false)) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`no server on ${port}`);
+}
+const portA = 9700 + (process.pid % 50), portB = portA + 50;
+
+let browser;
+try {
+  await serve(rootA, portA);
+  await serve(rootB, portB);
+  browser = await pw.chromium.launch({ executablePath: process.env.CHROME ||
+    (fs.existsSync("/opt/ms-playwright/chromium-1248/chrome-linux64/chrome") ? "/opt/ms-playwright/chromium-1248/chrome-linux64/chrome" : undefined) });
+  const cases = [
+    { name: "index.html at the root", origin: `http://127.0.0.1:${portA}`, page: "/", dir: "/" },
+    { name: "explore.html beside a landing page", origin: `http://127.0.0.1:${portB}`, page: "/explore.html", dir: "/" },
+    { name: "explore.html in a subdirectory", origin: `http://127.0.0.1:${portB}`, page: "/sub/explore.html", dir: "/sub/" },
+  ];
+  for (const c of cases) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const errors = [], requests = [];
+    context.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+    context.on("weberror", (e) => errors.push(`page: ${e.error().message}`));
+    context.on("requestfailed", (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText || "")) errors.push(`failed: ${r.url()}`); });
+    context.on("response", (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
+    context.on("request", (r) => {
+      const u = new URL(r.url());
+      if (/^https?:$/.test(u.protocol) && u.origin !== c.origin) errors.push(`other origin: ${r.url()}`);
+      requests.push(u);
+    });
+    const page = await context.newPage();
+    const settle = (h) => page.waitForFunction((h) => {
+      const s = window.explore;
+      return s?.ready && !s.busy && s.hash === location.hash && (!h || location.hash.startsWith(h));
+    }, h, { timeout: 60000 });
+    await page.goto(c.origin + c.page + "#/summary");
+    await settle("#/summary");
+    const state = await page.evaluate(() => ({
+      painted: window.explore.painted?.from, title: document.querySelector("#main .index-intro h2")?.textContent,
+      font: getComputedStyle(document.body).fontFamily.split(",")[0],
+    }));
+    check(state.painted === "data" && !!state.title && state.font === "ui-sans-serif",
+      `${c.name}: the shell's Summary drawn from explore-data/ (${state.painted}, “${state.title}”)`);
+    // every asset from next to the page; the database read through the release it was published in
+    const db = c.dir + "project.sqlite", pinned = `/_cas/releases/${RELEASE}${c.dir}project.sqlite`;
+    const assets = requests.filter((u) => /\/explore-(assets|data)\//.test(u.pathname));
+    check(assets.length > 3 && assets.every((u) => u.pathname.startsWith(c.dir + "explore-") ||
+      u.pathname.startsWith(`/_cas/releases/${RELEASE}${c.dir}explore-`)),
+      `${c.name}: ${assets.length} assets, all from ${c.dir}`);
+    await page.evaluate(() => { location.hash = "#/artifacts"; });
+    await settle("#/artifacts");
+    const rows = await page.locator("#main table tbody tr").count();
+    const reads = requests.filter((u) => u.pathname === db || u.pathname === pinned);
+    check(rows > 0 && reads.some((u) => u.pathname === pinned) && reads.slice(1).every((u) => u.pathname === pinned),
+      `${c.name}: the runtime's Artifacts (${rows} rows) over ${reads.length} database reads, all after the probe under /_cas/releases/${RELEASE}${c.dir}`);
+    // the range cache serves the page's directory
+    const sw = await page.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      return r ? { scope: new URL(r.scope).pathname, script: new URL((r.active || r.installing || r.waiting).scriptURL).pathname } : null;
+    });
+    check(sw?.scope === c.dir && sw.script === c.dir + "explore-sw.js", `${c.name}: the range cache registered for ${sw?.scope} (${sw?.script})`);
+    // a problem page, the native list, and a query
+    await page.evaluate(() => { location.hash = "#/problems"; });
+    await settle("#/problems");
+    const first = await page.locator('#list td a[href^="#/problem/"]').first().getAttribute("href");
+    await page.evaluate((h) => { location.hash = h; }, first);
+    await settle("#/problem/");
+    await page.waitForFunction(() => !document.querySelector(".body-skeleton"), null, { timeout: 60000 });
+    check(/Problem/.test(await page.locator("#main h2").first().innerText()), `${c.name}: the problem page ${decodeURIComponent(first.slice(10))}`);
+    await page.evaluate(() => { location.hash = "#/sql"; });
+    await settle("#/sql");
+    await page.fill("#sqltext", "SELECT name FROM problems ORDER BY name LIMIT 3");
+    await page.click("#run");
+    await page.waitForFunction(() => document.querySelectorAll("#sqlout tbody tr").length === 3, null, { timeout: 60000 });
+    check(true, `${c.name}: a SQL query`);
+    if (shots) {
+      fs.mkdirSync(shots, { recursive: true });
+      await page.screenshot({ path: path.join(shots, `entry-${c.name.replace(/[^a-z0-9]+/gi, "-")}.png`) });
+    }
+    check(!errors.length, `${c.name}: no errors (${errors.slice(0, 5).join("; ")})`);
+    await context.close();
+  }
+  // the named page left the site's own landing page as it was
+  for (const p of ["/", "/sub/"]) {
+    const body = await fetch(`http://127.0.0.1:${portB}${p}`).then((r) => r.text());
+    check(body === LANDING, `the landing page ${p} is the site's own`);
+  }
+} finally {
+  await browser?.close();
+  for (const s of servers) s.kill();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+if (fails.length) { console.log(`${fails.length} failed`); process.exit(1); }
+console.log("all ok");

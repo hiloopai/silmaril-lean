@@ -678,3 +678,103 @@ fn explore_root_output_isolates_docs_and_refuses_symlinks() {
         "symlinked ancestor target must not be touched"
     );
 }
+
+/// `sil project explore --out SITE/<page>.html` writes everything the page loads next to it, for
+/// `index.html` as for a named page beside a site's own landing page (Erebor's `scripts/site.sh`
+/// writes `OUT/explore.html` next to `OUT/index.html`), at the site's root or in a subdirectory.
+/// The page names only relative URLs, so the same files serve from a host root, a subpath, or a
+/// Hosted CAS release (`/_cas/releases/<cid>/...`); tests/explore/entry.mjs loads them in Chromium.
+#[test]
+fn explore_writes_its_assets_next_to_an_index_or_a_named_page() {
+    let tmp = tempfile::tempdir().unwrap();
+    let project = tmp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join("lakefile.toml"), "name = \"entry_demo\"\n").unwrap();
+    let sql = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/project/ok/project.sql"),
+    )
+    .unwrap();
+    for (site, page) in [
+        ("root", "index.html"),
+        ("named", "explore.html"),
+        ("nested/sub", "explore.html"),
+    ] {
+        let dir = tmp.path().join(site);
+        fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("project.sqlite");
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .execute_batch(&sql)
+            .unwrap();
+        let landing = "<!doctype html><p>the site's own landing page</p>\n";
+        if page != "index.html" {
+            fs::write(dir.join("index.html"), landing).unwrap();
+        }
+        let out = dir.join(page);
+        let (ok, text) = sil(
+            &project,
+            &[
+                "explore",
+                "--db",
+                db.to_str().unwrap(),
+                "--out",
+                out.to_str().unwrap(),
+            ],
+        );
+        assert!(ok, "{site}/{page}: {text}");
+        let html = fs::read_to_string(&out).unwrap();
+        // every file the page names (scripts, styles, preloads) is next to it, by a relative URL
+        let mut named = Vec::new();
+        for attr in [" src=\"", " href=\""] {
+            for (i, _) in html.match_indices(attr) {
+                let rest = &html[i + attr.len()..];
+                let url = &rest[..rest.find('"').unwrap()];
+                if url.starts_with("data:") || url.starts_with('#') {
+                    continue;
+                }
+                assert!(
+                    !url.contains("://") && !url.starts_with('/') && !url.contains(".."),
+                    "{site}/{page} names {url}"
+                );
+                let path = url.split(['?', '#']).next().unwrap();
+                assert!(
+                    dir.join(path).is_file(),
+                    "{site}/{page} names missing {url}"
+                );
+                named.push(path.to_owned());
+            }
+        }
+        for loaded in [
+            "explore-assets/app.js",
+            "explore-assets/app.css",
+            "explore-assets/legacy.js",
+            "explore-data/bootstrap.json",
+        ] {
+            assert!(
+                named.iter().any(|n| n == loaded),
+                "{site}/{page} does not load {loaded}"
+            );
+        }
+        // what the page fetches later: the runtime's libraries, the range cache, data/
+        for companion in [
+            "explore-assets/vendor/sql.js-httpvfs/index.js",
+            "explore-assets/vendor/sql.js-httpvfs/sqlite.worker.js",
+            "explore-assets/vendor/sql.js/sql-wasm.wasm",
+            "explore-assets/vendor/cytoscape/cytoscape.min.js",
+            "explore-data/problems.json",
+            "explore-sw.js",
+            "explore-mermaid.js",
+            "data/bootstrap.json",
+        ] {
+            assert!(dir.join(companion).is_file(), "{site}: no {companion}");
+        }
+        // the database is the one next to the page
+        assert!(
+            html.contains(r#"type="application/json">["project.sqlite"]</script>"#),
+            "{site}/{page}: database URLs"
+        );
+        if page != "index.html" {
+            assert_eq!(fs::read_to_string(dir.join("index.html")).unwrap(), landing);
+        }
+    }
+}
