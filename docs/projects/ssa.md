@@ -3067,9 +3067,52 @@ The continuation cannot jump back to its own label.
       - writable captures;
       - native RTL refinement.
 
-      Composition with #8115/#8122's RTL source certificates is the next
-      slice: those elaborate to graphs with no silent rows, so a
-      source-side forwarding certificate is needed first.
+      The RTL composition follows below.
+
+    *Capture-branch forwarding rows and the compiled RTL iff*
+    ([`Branch/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Branch/Thms.lean),
+    [`NamedFlat/Branch/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Branch/Thms.lean)).
+    - **SSA.** A silent row may be a tree of `case` on a capture with unit
+      jumps at the leaves (`fwdTree`).
+      - Specialization makes every scrutinee a constructor
+        (`branchSpec_bsubst'`, with sum-typed captures).
+      - `pick_norm'` derives each such row equal to its selected unit jump,
+        by `caseBeta` and `letBeta`.
+      - `cert_of_branch'` then builds #8195's per-valuation certificate and
+        derivation from checks on the open graph.
+      - `region_obs_branchNorm'`: the observations at a valuation are those
+        of the normalized table.
+    - **RTL source** (`BranchTable`).
+      - Forwarding rows are checked on source syntax: `fwdSrc` covers
+        `case κ x {…} y {…}` and `br L ()`, with captures not shadowed.
+        `fwdTree_term'` carries the check through the elaborator.
+      - The typing witness is computed by `Body.check?`; no SSA witness is
+        written by hand.
+      - Visible rows are checked one-request on the elaboration. The spin
+        choice is evaluated per valuation.
+    - **The iff** (`compiledRegionValidity_iff_choiceObs_branch`). For two
+      such tables with distinct, sum-typed, read-only captures and a fully
+      visible signature, compiled region validity holds iff the actual
+      mutable RTL runs have equal typed weak observations under every total
+      choice, capture valuation and matching initial stores.
+    - **Audit.** #8115's `choiceRun_eq_captures` equates whole interaction
+      trees, so pending requests, silent divergence and returns transfer
+      independently of termination. Stores matter only at the read-only
+      captures.
+    - *Regression*
+      ([`NamedFlat/Branch/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Branch/Example/Thms.lean)):
+      - `spinR` runs `r := query(κ)`, then a silent row that branches on
+        `κ`. On `inl` it enters a two-row silent cycle; on `inr` it takes
+        the second ordered exit.
+      - It is compared with `retR`, which returns after the same request.
+      - Both are accepted and read-only, and both are certified from
+        source, so the iff is instantiated (`spin_ret_iff'`).
+      - The pair is rejected (`spin_ret_invalid'`), so some actual mutable
+        runs disagree (`spin_ret_choiceObs_ne'`).
+    - Not covered:
+      - writable captures;
+      - extracting row classifications from arbitrary RTL source;
+      - native RTL validity or refinement.
 
     Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
