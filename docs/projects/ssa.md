@@ -2447,6 +2447,22 @@ The continuation cannot jump back to its own label.
     outer block. Its compiled program unfolds by native LetIter equations to
     `inl ()` (`nested_cert`), so it equals the direct exit `br 0 ()`
     natively in every repaired-class model (`nested_regionValidity`).
+    The same compiler also preserves raw runs on full native syntax
+    ([`runTm_encodeRegion`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Run/Thms.lean)).
+    For every raw primitive and environment, the LetIter run of
+    `encodeRegion r` equals the native interaction run `Interaction.region r`
+    with the exit packed, as a weak bisimilarity. The proof is by induction on
+    the region, with #7677's uniformity argument at each CFG binder and a
+    scope lemma (`region_bind_congr`) for re-emitted nested exits. The older
+    `Raw` results `encodeRegion_eval_iff` and `encodeRegion_diverges_iff`
+    concern the relational big-step semantics and are not used. Consequently
+    (`region_obs_eq_of_regionValidity`), over `Ty α`, native regions valid in
+    the repaired class have native runs with equal typed finite histories
+    under every total choice-induced primitive (with #7708); reflection is not
+    claimed. Regressions: `nested_obs`, and `effNested`, a nested region whose
+    inner block calls a primitive and jumps back to the outer block. Its
+    native run equals that of `let y = f () in br 0 y` under every primitive
+    (`region_effNested`), so their compiled programs have equal raw trees.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
