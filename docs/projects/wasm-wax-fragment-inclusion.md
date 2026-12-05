@@ -365,18 +365,36 @@ A function body relates to its source expressions by `List.Forall₂ (StmtOf Γ)
   scalar parameters and statements returns trees that are `Settled` (so `TypedAs`) in order, at
   a store that frames the parameters' entry store.
 
+### Proved next: lowering commutation for scalar functions (`Fragment.LowerScalar.FunctionLowering`)
+
+- `frag_stmts_scalar`: the fragment's `Wax.Elab.stmts` on scalar statements emits their codes
+  concatenated.
+- `lower_body_scalar`: the full lowering of typing-agreeing trees, from a state satisfying
+  `LocalsAgree`, emits code that resolves to that concatenation.
+- `scalar_function_lowering_commutes`: for a function with scalar parameters and statements,
+  the fragment's body code equals the resolved code of the production full elaborator
+  (`elabFunc_scalar`) followed by the full lowering from `lowerEntry`, the state
+  `Lower.lowerFuncWith` uses.
+- `paramNames_nodup_of_check`: distinct parameter names follow from #8031's
+  `Lower.Check.checkUniqueParams`, which `Lower.lowerModule` runs on every signature. Unreserved
+  names remain a hypothesis.
+- Explicit hypotheses:
+  - the fuel bounds on both sides;
+  - that the full elaboration succeeds;
+  - the resolver's local space for the function.
+
 ### Next proof obligations
 1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
    form: literal settling, `let`/`set`/`tee`, and block joins. Check position is done for
-   scalar statements, with no hypothesis on the gc lane. Reference statements need a weaker frame, by the
-   counterexample above.
+   scalar statements, with no hypothesis on the gc lane. Reference statements need a weaker
+   frame, by the counterexample above.
    For scalar statements, the relation of `seqWith`'s result list to the statements and the
    function's final `checkValues` are now proved (`seqAt_scalar_settled`, `elabFunc_scalar`).
 2. **Locals.** Entry and the function prelude are done for scalar parameters. Remaining:
    - relate the elaborator's and the lowering's parameter lists (`funcSigOf`);
    - `let`/`set`/`tee`, with allocation order;
-   - repeated parameter names: upstream rejects them, and the fix belongs in the full pipeline
-     (#8013, #7861).
+   - repeated parameter names: rejected by #8031, as upstream does. `paramNames_nodup_of_check`
+     turns that check into the distinct-name premise.
 3. **Literals.** The encoding layer is #7968 (fragment owner): `int_agrees`, `neg_int_agrees`,
    `float_agrees`. Still needed: literal typing (flexible literals and the elaborator's literal
    cells), and adding literal nodes to `scalarCode`, `Settled` and both dispatcher proofs.
@@ -385,6 +403,11 @@ A function body relates to its source expressions by `List.Forall₂ (StmtOf Γ)
    fused case.
 5. **Statements and control** (blocks, `if`, `loop`, `br`, `return`), then calls.
 6. **Module assembly, resolution and the bridge,** giving `LowerValidAgreesOn` on the profile.
+   Function bodies commute for scalar functions (`scalar_function_lowering_commutes`). The
+   remaining links to the module are:
+   - `Lower.lowerModule` calling `elabFuncWith` and `lowerFuncWith` per function;
+   - the fragment's module elaborator calling `stmts`;
+   - the resolver's local space for the emitted function (`hloc`).
 
 The separate legacy-parser proof (universal `ParserSound` for `Wax.parseString`) is independent
 of these, and can follow.
@@ -408,5 +431,6 @@ lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Entry.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Checked.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Body.Thms
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Function.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.FunctionLowering.Thms
 bash scripts/check-layout.sh
 ```
