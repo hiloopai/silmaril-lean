@@ -21,8 +21,8 @@ export function SkeletonRows({ rows = 8, cols = 4 }: { rows?: number; cols?: num
 export function RouteSkeleton() {
   return (
     <div class="page" aria-busy="true" aria-label="Loading">
-      <div class="page-head"><Line w={120} h={10} /><Line w={280} h={26} /><Line w="55%" /></div>
-      <div class="kpis">{[0, 1, 2, 3].map((i) => <div class="kpi" key={i}><Line w={90} h={10} /><Line w={70} h={24} /><Line w="80%" /></div>)}</div>
+      <div class="page-head"><Line w={240} h={24} /><Line w="55%" h={14} /></div>
+      <div class="kpis">{[0, 1, 2, 3].map((i) => <div class="kpi" key={i}><Line w={90} h={10} /><Line w={70} h={26} /><Line w="70%" h={10} /></div>)}</div>
       <SkeletonRows />
     </div>
   );

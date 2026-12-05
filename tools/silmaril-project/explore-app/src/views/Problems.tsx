@@ -101,7 +101,6 @@ function ProblemsList({ route, ready }: NativeProps) {
   return (
     <div class="page problems">
       <div class="page-head">
-        <p class="eyebrow">// problems</p>
         <h2>Problems <span class="count">{num(data.list.length)}</span></h2>
         <p class="lede muted">Every problem and group of the project. Search names, titles and modules; filter by displayed status; click a column to sort.</p>
       </div>

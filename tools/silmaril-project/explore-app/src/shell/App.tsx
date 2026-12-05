@@ -1,17 +1,20 @@
-// The page chrome: top bar (brand, breadcrumbs, search, database, theme, help), the grouped
-// sidebar (a drawer on narrow screens) and #main, whose content the outlet manages.
-import { computed, effect, signal } from "@preact/signals";
+// The page chrome, as the Hiloop console lays it out: the grouped sidebar (autoresearch's mark and
+// the project's name at its head; a drawer on narrow screens) and beside it the page's header bar
+// (breadcrumbs, search, database, theme, help) over #main, whose content the outlet manages.
+import { computed, signal } from "@preact/signals";
 import { Component, type ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { PROJECT_META } from "../config";
 import { legacy, runtimeError, snapshotNotice } from "../data/runtime";
 import { bootstrap, problemShard } from "../data/shards";
 import { num } from "../lib/format";
 import { corpusOnly, groupOf, navGroups, pageManifest, tabOf, titleOf } from "../nav";
 import { route } from "../router";
-import { AlertTriangle, ChevronDown, CircleHelp, Command, Icon, Menu, Moon, RefreshCw, Search, Sun, X } from "../ui/icons";
+import { BrandMark } from "../ui/brand";
+import { AlertTriangle, Check, ChevronDown, CircleHelp, Command, Icon, Menu, Monitor, Moon, RefreshCw, Search, Sun, X } from "../ui/icons";
 import { openPalette } from "./Palette";
 import { pending, startOutlet } from "./outlet";
+import { setThemeMode, theme, themeMode, type ThemeMode } from "./theme";
 
 /** An element the runtime owns (it sets its content): rendered once, never diffed again. */
 class Foreign extends Component<{ tag: "button" | "span" | "h1" | "div"; id: string; class?: string; attrs?: Record<string, string>; text?: string }> {
@@ -20,19 +23,6 @@ class Foreign extends Component<{ tag: "button" | "span" | "h1" | "div"; id: str
     const { tag: Tag, id, class: cls, attrs, text } = this.props;
     return <Tag id={id} class={cls} {...(attrs || {})}>{text}</Tag>;
   }
-}
-
-// ---------- theme ----------
-const THEME_KEY = "silmaril-explore-theme";
-export const theme = signal<"dark" | "light">(document.documentElement.dataset.theme === "light" ? "light" : "dark");
-effect(() => {
-  document.documentElement.dataset.theme = theme.value;
-  document.documentElement.style.colorScheme = theme.value;
-});
-export function toggleTheme() {
-  theme.value = theme.value === "dark" ? "light" : "dark";
-  try { localStorage.setItem(THEME_KEY, theme.value); } catch { /* private mode */ }
-  window.dispatchEvent(new CustomEvent("explore:theme", { detail: theme.value }));
 }
 
 // ---------- sidebar ----------
@@ -72,6 +62,7 @@ function Sidebar() {
   const c = counts.value;
   return (
     <aside class={`sidebar${open ? " open" : ""}`} aria-label="Views">
+      <div class="sidebar-head"><Brand /></div>
       <nav id="nav" aria-label="Explorer views" data-expanded={open ? "" : undefined}
         onClick={(e) => {
           const a = (e.target as HTMLElement).closest("a");
@@ -120,9 +111,10 @@ function Crumbs() {
   const tab = tabOf(r.id);
   const g = groupOf(r.id);
   const parts: { label: string; href?: string; mono?: boolean }[] = [];
-  if (g && !corpusOnly.value) parts.push({ label: g.title });
+  // a list: its group and its name; a detail page: the list it belongs to and its own name
+  if (g && !corpusOnly.value && !r.path) parts.push({ label: g.title });
   parts.push({ label: titleOf(tab), href: `#/${tab}` });
-  if (r.id !== tab) parts.push({ label: titleOf(r.id), href: r.path ? undefined : `#/${r.id}` });
+  if (r.id !== tab && !r.path) parts.push({ label: titleOf(r.id), href: `#/${r.id}` });
   if (r.path) {
     const p = r.path.length > 64 ? r.path.slice(0, 30) + "…" + r.path.slice(-30) : r.path;
     parts.push({ label: p, mono: true });
@@ -147,6 +139,71 @@ const brandName = computed(() => {
   return (local?.name as string) || PROJECT_META?.name || "Project";
 });
 
+function Brand({ compact }: { compact?: boolean }) {
+  return (
+    <a class={`brand${compact ? " brand-compact" : ""}`} href="#/summary" aria-label={`${brandName.value} explorer home`}>
+      <BrandMark /><span class="brand-name">{brandName.value}</span>
+    </a>
+  );
+}
+
+const MODES: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
+  { mode: "system", label: "System", icon: Monitor },
+  { mode: "light", label: "Light", icon: Sun },
+  { mode: "dark", label: "Dark", icon: Moon },
+];
+
+/** The theme menu: System (the viewer's preference), Light or Dark, kept across visits. */
+function ThemeMenu() {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const mode = themeMode.value;
+  const current = MODES.find((m) => m.mode === mode)!;
+  // before the browser paints the menu: its keys work from the first frame it is on screen
+  useLayoutEffect(() => {
+    if (!open) return;
+    const items = () => [...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') || [])];
+    (items().find((b) => b.getAttribute("aria-checked") === "true") || items()[0])?.focus();
+    const onDown = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); button.current?.focus(); return; }
+      if (e.key === "Tab") { setOpen(false); return; }
+      if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+        const list = items();
+        const i = list.indexOf(document.activeElement as HTMLButtonElement);
+        const n = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+        list[n]?.focus();
+        e.preventDefault();
+      }
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("pointerdown", onDown, true); document.removeEventListener("keydown", onKey, true); };
+  }, [open]);
+  const Current = current.icon;
+  return (
+    <div class="menu-wrap" ref={wrap}>
+      <button ref={button} type="button" class="icon-btn theme-btn" aria-haspopup="menu" aria-expanded={open ? "true" : "false"}
+        aria-label={`Theme: ${current.label}`} title={`Theme: ${current.label}${mode === "system" ? ` (${theme.value})` : ""}`}
+        onClick={() => setOpen(!open)}>
+        <Current size={16} />
+      </button>
+      {open && (
+        <div class="menu" role="menu" aria-label="Theme">
+          <div class="menu-label" aria-hidden="true">Theme</div>
+          {MODES.map(({ mode: m, label, icon: I }) => (
+            <button key={m} type="button" role="menuitemradio" aria-checked={mode === m ? "true" : "false"}
+              onClick={() => { setThemeMode(m); setOpen(false); button.current?.focus(); }}>
+              <I size={14} />{label}{mode === m && <Check size={14} class="menu-check" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TopBar() {
   const busy = pending.value;
   return (
@@ -156,11 +213,7 @@ function TopBar() {
         aria-label="Browse views" onClick={() => { drawerOpen.value = !drawerOpen.value; }}>
         {drawerOpen.value ? <X size={18} /> : <Menu size={18} />}
       </button>
-      <a class="brand" href="#/summary" aria-label={`${brandName.value} explorer home`}>
-        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v20M3 7l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/></svg></span>
-        <span class="brand-name">{brandName.value}</span>
-        <span class="brand-tag">Explorer</span>
-      </a>
+      <Brand compact />
       <Foreign tag="h1" id="title" class="sr-only" text={document.title} />
       <Crumbs />
       <div class="topbar-spacer" />
@@ -169,9 +222,7 @@ function TopBar() {
       </button>
       <Foreign tag="span" id="stats" class="stats" attrs={{ "aria-live": "polite" }} />
       <Foreign tag="button" id="source" class="source-chip" attrs={{ type: "button", "aria-haspopup": "dialog" }} text="loading…" />
-      <button type="button" class="icon-btn" onClick={toggleTheme} aria-label={theme.value === "dark" ? "Switch to light theme" : "Switch to dark theme"} title="Theme">
-        {theme.value === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-      </button>
+      <ThemeMenu />
       <button type="button" id="help-btn" class="icon-btn help-btn" aria-haspopup="dialog" aria-label="Help" title="Help"
         disabled={!legacy.value} onClick={() => void legacy.value?.helpDialog()}>
         <CircleHelp size={16} /><span class="help-label">Help</span>
@@ -223,12 +274,14 @@ export function App({ children }: { children?: ComponentChildren }) {
   return (
     <>
       <a class="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
-      <TopBar />
-      <Banner />
       <div class="explore-layout">
         <Sidebar />
         {drawerOpen.value && <div class="scrim" onClick={() => { drawerOpen.value = false; }} />}
-        <div class="content"><Main /></div>
+        <div class="content">
+          <TopBar />
+          <Banner />
+          <Main />
+        </div>
       </div>
       <div id="drop">Drop a project.sqlite to open it</div>
       {children}

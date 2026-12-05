@@ -8,7 +8,7 @@
 //! the page.
 //!
 //! Everything the page loads is written next to it, so it makes no request elsewhere:
-//! - `explore-assets/`: the app shell (`explore-app/dist`: Preact, its styles and fonts), the view
+//! - `explore-assets/`: the app shell (`explore-app/dist`: Preact and its styles; system fonts), the view
 //!   runtime `legacy.js` bundled from [`SCRIPTS`] (files in `explore/`), and the pinned libraries of
 //!   `explore/vendor/` (sql.js, sql.js-httpvfs, cytoscape, dagre);
 //! - `explore-data/`: data precomputed for the default database (`explore_data.rs`) and the source
@@ -128,18 +128,6 @@ const OWNED_MARKER: &str = ".silmaril-explore-generated";
 pub const APP_ASSETS: &[(&str, &[u8])] = &[
     ("app.js", include_bytes!("../../explore-app/dist/app.js")),
     ("app.css", include_bytes!("../../explore-app/dist/app.css")),
-    (
-        "inter-latin-wght-normal.woff2",
-        include_bytes!("../../explore-app/dist/inter-latin-wght-normal.woff2"),
-    ),
-    (
-        "inter-latin-ext-wght-normal.woff2",
-        include_bytes!("../../explore-app/dist/inter-latin-ext-wght-normal.woff2"),
-    ),
-    (
-        "jetbrains-mono-latin-wght-normal.woff2",
-        include_bytes!("../../explore-app/dist/jetbrains-mono-latin-wght-normal.woff2"),
-    ),
 ];
 
 /// The pinned libraries (`explore/vendor/README.md` lists their versions and SRI hashes), by

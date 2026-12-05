@@ -32,7 +32,6 @@ function Statuses({ ready }: NativeProps) {
   return (
     <div class="page statuses">
       <div class="page-head">
-        <p class="eyebrow">// reference</p>
         <h2>What the status codes mean</h2>
         <p class="lede muted">The database stores SZS codes (<a href={SZS} target="_blank" rel="noopener noreferrer">SZS ontology</a>). The code shown depends on whether a problem has parameters.</p>
       </div>

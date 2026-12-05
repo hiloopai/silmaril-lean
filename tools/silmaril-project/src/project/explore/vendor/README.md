@@ -23,6 +23,5 @@ replace the file from the npm tarball, update its hash here, in `explore-app/src
 (the shell loads the scripts) and in `explore/core.js` (the runtime fetches the worker and WASM),
 and review `explore/vfs.js`'s worker adapter against the new upstream source.
 
-The fonts of the app shell (Inter and JetBrains Mono, both SIL Open Font License 1.1) come from
-`@fontsource-variable/inter` 5.3.0 and `@fontsource-variable/jetbrains-mono` 5.3.0 and are
-bundled by `explore-app` (`npm run build`).
+The app shell bundles no font: it uses the system's sans and mono fonts, as the Hiloop workspace
+design does.

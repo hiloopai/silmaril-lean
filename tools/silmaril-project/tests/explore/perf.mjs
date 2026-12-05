@@ -8,6 +8,7 @@
 //
 //   node perf.mjs SITE_DIR [OUT_DIR]        (SITE_DIR: a `make pages` output)
 //   PERF_LATENCY_MS=30 PERF_BUDGET_MS=300 PERF_COLD_BUDGET_MS=1000 node perf.mjs …
+//   COLOR_SCHEME=light|dark node perf.mjs …   (the viewer's theme; default: the browser's, light)
 //
 // The report (OUT_DIR/perf.json and perf.md) lists every measurement and how each view was
 // answered: `data` (explore-data/, precomputed by `sil project explore`), `cache` (results already
@@ -50,7 +51,7 @@ const record = (r) => {
 
 // One measurement pass in a fresh browser context: every view, interaction and drill-down.
 async function measurePass(browser, errors, record) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: process.env.COLOR_SCHEME || "light" });
     try {
     context.on("console", (m) => { if (m.type() === "error") errors.console.push(m.text()); });
     context.on("weberror", (e) => errors.page.push(e.error().message));

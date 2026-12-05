@@ -1,7 +1,7 @@
 import {
   Activity, ArrowRight, BookOpen, Box, Boxes, Braces, Check, ChevronDown, ChevronRight, CircleDot, CircleHelp, Code,
   Command, Copy, Cpu, Database, Download, ExternalLink, File, FileBox, FileCode, FlaskConical, FolderTree, Gauge,
-  History, Info, Languages, ListChecks, LoaderCircle, Menu, Moon, Network, Package, Play, RefreshCw, Search, Sigma,
+  History, Info, Languages, ListChecks, LoaderCircle, Menu, Monitor, Moon, Network, Package, Play, RefreshCw, Search, Sigma,
   SquareTerminal, Sun, Table2, TestTube, TrendingUp, AlertTriangle, Variable, Waypoints, Workflow, X, Binary, Hash,
 } from "lucide-preact";
 import type { ComponentType } from "preact";
@@ -23,5 +23,5 @@ export function Icon({ name, size = 16, class: cls }: { name: IconName; size?: n
 
 export {
   ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Command, Copy, Database, Download, ExternalLink,
-  History, LoaderCircle, Menu, Moon, Play, RefreshCw, Search, Sun, Table2, X, AlertTriangle, Hash,
+  History, LoaderCircle, Menu, Monitor, Moon, Play, RefreshCw, Search, Sun, Table2, X, AlertTriangle, Hash,
 };

@@ -241,7 +241,6 @@ function Sql({ route, ready, fail }: NativeProps) {
   return (
     <div class="page sql-page">
       <div class="page-head">
-        <p class="eyebrow">// sql console</p>
         <h2>SQL</h2>
         <nav class="tabs" aria-label="SQL pages"><a class="tab on" aria-current="page" href="#/sql">Query</a><a class="tab" href="#/schema">Schema</a><a class="tab" href="#/about">About</a></nav>
       </div>

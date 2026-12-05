@@ -18,7 +18,7 @@ reads a declaration's file from `raw.githubusercontent.com` at the pinned commit
 | path | what it is |
 |---|---|
 | `explore.html` (`index.html` on the published site) | the page: about 3 kB, the shell's skeleton and what `explore` knew about the database |
-| `explore-assets/app.js`, `app.css`, `*.woff2` | the app shell (`tools/silmaril-project/explore-app`, below) and its fonts (Inter, JetBrains Mono; OFL-1.1) |
+| `explore-assets/app.js`, `app.css` | the app shell (`tools/silmaril-project/explore-app`, below); it uses the system's fonts and loads none |
 | `explore-assets/legacy.js` | the view runtime, bundled from the files of `explore/` |
 | `explore-assets/vendor/…` | the pinned sql.js, sql.js-httpvfs, cytoscape, dagre and cytoscape-dagre ([vendor/README.md](../../tools/silmaril-project/src/project/explore/vendor/README.md)) |
 | `data/` | the published collections of the default database ([DATA_CONTRACT.md](../../tools/silmaril-project/src/project/explore/DATA_CONTRACT.md): the manifest of views with their counts, and first-viewport collections) |
@@ -52,10 +52,25 @@ picker and a URL field to open another database.
 The page is an app shell (Preact, `@preact/signals`, TypeScript, Tailwind CSS, built by Vite) around
 the view runtime. The shell owns the chrome and the routing: a grouped sidebar (a drawer on narrow
 screens), breadcrumbs, the command palette (⌘K, Ctrl+K or `/`: every view, every problem, the
-registries, the tables, the docs and a few actions), the light and dark themes, and `#main`, where
-each route renders. Summary, Browse, Problems, the status codes and the SQL console are the shell's
+registries, the tables, the docs and a few actions), the theme menu, and `#main`, where each route
+renders. Summary, Browse, Problems, the status codes and the SQL console are the shell's
 own views; every other view is the runtime's (`views/*.js`, registered as before) and renders into
 the same place, so a view another task registers needs nothing from the shell.
+
+**Its look** is the Hiloop workspace design that otto and the staff console (admin.hiloop) share
+(hiloopai/hiloop `libs/ts/ui/src/workspace-theme.css`, `apps/admin/src/styles.css` and
+`apps/admin/src/ui.tsx`): the same warm neutral tokens (canvas, surface, popover, sunken, hover,
+selected, line, ink; link, good, warning and critical with their soft tints), each one value with its
+light and dark pair by `light-dark()`, the system sans and mono fonts, and the console's grammar:
+a page title over its description, sections whose headings sit over a fine rule with their tables on
+the page itself (quiet small column headings, compact rows), figures with their labels above them,
+thin meters, soft rounded status badges, flat tinted notices, monochrome primary buttons, and
+popovers (the palette, menus, dialogs) one step above the page. The sidebar carries autoresearch's
+mark beside the project's name, and the page's icon is autoresearch's favicon (inline, so no
+request). The theme is the viewer's `prefers-color-scheme` unless the theme menu picks Light or Dark
+(kept in `localStorage`); a script in the page's head applies it before the first paint, so a chosen
+theme never flashes the other, and the browser's `theme-color` follows it. The runtime's own view
+styles (`views/*.js`) are redrawn in the same tokens, so every view reads the same in both themes.
 
 **Precomputed data.** `sil project explore` has the whole database in front of it, so it answers
 what the first views would otherwise read over HTTP (`explore_data.rs`):
@@ -98,8 +113,8 @@ fetched.
 **Building the shell.** `npm ci && npm run build` in `tools/silmaril-project/explore-app` writes
 `dist/` (committed); `explore.rs` embeds it, so `cargo build` and `sil project explore` need no Node.
 `app.js` is a classic script (not a module), so a page opened from a file still loads it and offers
-the file picker.
-The build is deterministic: CI rebuilds it from `package-lock.json` and fails if `dist/` differs.
+the file picker. The build is deterministic: rebuilding from `package-lock.json` reproduces `dist/`
+byte for byte (`npm run verify` checks it).
 
 **Performance and walkthrough gates.** `tests/explore/perf.mjs SITE_DIR [OUT_DIR]` serves the site
 with a round trip on every request (`pages_server.py --latency-ms 30`), loads it in a fresh
@@ -109,10 +124,16 @@ Each must settle within 300 ms (the cold first view within 1 s; WAST, whose repo
 within 1.5 s), with no console or page error, no failed or 4xx/5xx request and no request to another
 origin; it writes `perf.json` and `perf.md`. A measurement over budget is measured again in a second
 fresh browser, and only one that is over budget both times fails the gate (CI runners share their
-CPUs). `tests/explore/walkthrough.mjs SITE_DIR [SHOTS_DIR]`
-opens every view at 1440, 1280, 768 and 390 px wide (no error, nothing wider than the screen) and
-checks the palette, the theme, the drawer, the SQL console and Back/Forward. Both run in the Pages
-workflow on the site it builds.
+CPUs); `COLOR_SCHEME=dark` runs it in the dark theme. `tests/explore/walkthrough.mjs SITE_DIR
+[SHOTS_DIR]` opens every view at 1440, 1280, 768 and 390 px wide (two sizes in each theme; no error,
+nothing wider than the screen) and checks the palette, the theme menu, the drawer, the SQL console and
+Back/Forward. `tests/explore/theme.mjs SITE_DIR [SHOTS_DIR]` checks the design in both themes: the
+first frame is drawn in the right theme (the viewer's, or a stored choice over it) and never changes
+after; the workspace tokens are on screen (canvas, sidebar, header, selected row, ink, the mark) with
+the system fonts and no font file; the theme menu applies a choice at once, keeps it across a reload
+and returns to the viewer's preference; and every text of every view in the navigation, a problem
+page, the command palette, the SQL console and the narrow-screen drawer meets the WCAG AA contrast
+(4.5:1, 3:1 for large text) against what is behind it, in light and in dark.
 
 ## Graph, evidence and sources
 

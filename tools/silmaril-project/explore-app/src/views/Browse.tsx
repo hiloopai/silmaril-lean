@@ -133,7 +133,6 @@ function Browse({ route, ready }: NativeProps) {
   return (
     <div class="page browse">
       <div class="page-head">
-        <p class="eyebrow">// problems by namespace</p>
         <h2>Browse</h2>
         <nav class="crumbs" aria-label="namespace">
           <a href={to("")}>all</a>

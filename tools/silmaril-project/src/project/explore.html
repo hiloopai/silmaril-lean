@@ -1,25 +1,33 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f3">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0e">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Crect width='32' height='32' fill='%23EAEAE6'/%3E%3Cg transform='translate(5 5) scale(2)'%3E%3Cg fill='%23121211'%3E%3Crect x='0' y='0' width='11' height='1'/%3E%3Crect x='0' y='2' width='5' height='1'/%3E%3Crect x='6' y='2' width='5' height='1'/%3E%3Crect x='2' y='4' width='3' height='1'/%3E%3Crect x='8' y='4' width='3' height='1'/%3E%3Crect x='0' y='6' width='3' height='1'/%3E%3Crect x='6' y='6' width='3' height='1'/%3E%3Crect x='0' y='8' width='7' height='1'/%3E%3Crect x='0' y='0' width='1' height='10'/%3E%3Crect x='2' y='2' width='1' height='5'/%3E%3Crect x='4' y='2' width='1' height='3'/%3E%3Crect x='6' y='0' width='1' height='9'/%3E%3Crect x='8' y='2' width='1' height='5'/%3E%3Crect x='10' y='2' width='1' height='3'/%3E%3C/g%3E%3Crect x='0' y='10' width='1' height='1' fill='%23FF6600'/%3E%3C/g%3E%3C/svg%3E">
 <title>__TITLE__</title>
 <!-- Written by `sil project explore` (tools/silmaril-project/src/project/explore.html). The page holds no data:
      it opens a separate project.sqlite, and draws its first views from explore-data/, precomputed for that
-     file. Everything it loads is next to it (explore-assets/: the app, its fonts, the view runtime and the
-     pinned sql.js 1.12.0, sql.js-httpvfs 0.8.12, cytoscape 3.30.2, dagre 0.8.5, cytoscape-dagre 2.5.0). -->
-<script>try{var t=localStorage.getItem("silmaril-explore-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="preload" href="explore-assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+     file. Everything it loads is next to it (explore-assets/: the app, the view runtime and the pinned
+     sql.js 1.12.0, sql.js-httpvfs 0.8.12, cytoscape 3.30.2, dagre 0.8.5, cytoscape-dagre 2.5.0). Its look is
+     the Hiloop workspace design (admin.hiloop, otto); the stored theme mode is applied before the first
+     paint, so a chosen mode never flashes the other. -->
+<script>(function(){var d=document.documentElement,m=null;try{m=localStorage.getItem("silmaril-explore-theme")}catch(e){}if(m!=="light"&&m!=="dark")m=null;var t=m||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");d.classList.add(t);d.dataset.theme=t;d.dataset.themeMode=m||"system"})()</script>
 <link rel="stylesheet" href="explore-assets/app.css">
 <link rel="preload" href="explore-assets/app.js" as="script">
 __PRELOADS__
 </head>
 <body>
 <div id="app" class="app-boot">
-  <header class="topbar"><span class="brand"><span class="logo"></span><span class="brand-name">__NAME__</span><span class="brand-tag">Explorer</span></span></header>
-  <div class="explore-layout"><aside class="sidebar"></aside><div class="content"><main id="main"><div class="page"><div class="page-head"><span class="skel" style="width:120px;height:10px"></span><span class="skel" style="width:300px;height:28px"></span><span class="skel" style="width:55%;height:12px"></span></div></div></main></div></div>
+  <div class="explore-layout">
+    <aside class="sidebar"><div class="sidebar-head"><span class="brand"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 11" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="11" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="6" y="2" width="5" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="8" y="4" width="3" height="1"/><rect x="0" y="6" width="3" height="1"/><rect x="6" y="6" width="3" height="1"/><rect x="0" y="8" width="7" height="1"/><rect x="0" y="0" width="1" height="10"/><rect x="2" y="2" width="1" height="5"/><rect x="4" y="2" width="1" height="3"/><rect x="6" y="0" width="1" height="9"/><rect x="8" y="2" width="1" height="5"/><rect x="10" y="2" width="1" height="3"/></g><rect x="0" y="10" width="1" height="1" fill="#FF6600"/></svg><span class="brand-name">__NAME__</span></span></div></aside>
+    <div class="content">
+      <header class="topbar"><span class="brand brand-compact"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 11" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="11" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="6" y="2" width="5" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="8" y="4" width="3" height="1"/><rect x="0" y="6" width="3" height="1"/><rect x="6" y="6" width="3" height="1"/><rect x="0" y="8" width="7" height="1"/><rect x="0" y="0" width="1" height="10"/><rect x="2" y="2" width="1" height="5"/><rect x="4" y="2" width="1" height="3"/><rect x="6" y="0" width="1" height="9"/><rect x="8" y="2" width="1" height="5"/><rect x="10" y="2" width="1" height="3"/></g><rect x="0" y="10" width="1" height="1" fill="#FF6600"/></svg><span class="brand-name">__NAME__</span></span></header>
+      <main id="main"><div class="page"><div class="page-head"><span class="skel" style="width:240px;height:24px"></span><span class="skel" style="width:55%;height:14px"></span></div></div></main>
+    </div>
+  </div>
 </div>
 <script id="db-urls" data-vfs-chunk="__VFS_CHUNK__" type="application/json">__DB_URLS__</script>
 <script id="db-meta" type="application/json">__DB_META__</script>

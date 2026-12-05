@@ -12,7 +12,7 @@ import { EXTRA, navGroups, type Icon as IconName } from "../nav";
 import { navigate } from "../router";
 import { StatusBadge } from "../ui/badge";
 import { ArrowRight, Icon, Search } from "../ui/icons";
-import { toggleTheme } from "./App";
+import { setThemeMode, themeMode } from "./theme";
 import { prefetchHref } from "./prefetch";
 
 export const paletteOpen = signal(false);
@@ -143,7 +143,10 @@ function PaletteDialog() {
       for (const r of recents()) out.unshift({ id: "r:" + r.href, section: "Recent", label: r.label, sub: r.section, href: r.href, icon: "dot", score: 200 });
     }
     const actions: Item[] = [
-      { id: "a:theme", section: "Actions", label: "Toggle light / dark theme", icon: "info", run: toggleTheme, score: score("toggle theme dark light", needle) },
+      ...(["system", "light", "dark"] as const).filter((m) => m !== themeMode.value).map((m): Item => ({
+        id: "a:theme-" + m, section: "Actions", label: m === "system" ? "Theme: follow the system" : `Theme: ${m}`, icon: "info",
+        run: () => setThemeMode(m), score: score(`theme ${m} appearance mode`, needle),
+      })),
       { id: "a:db", section: "Actions", label: "Open another database…", icon: "file", run: () => void legacy.value?.sourceDialog(), score: score("open database file url sqlite", needle) },
       { id: "a:link", section: "Actions", label: "Copy link to this page", icon: "dot", run: () => void copyText(location.href), score: score("copy link url share", needle) },
       { id: "a:help", section: "Actions", label: "Help", icon: "info", run: () => void legacy.value?.helpDialog(), score: score("help", needle) },

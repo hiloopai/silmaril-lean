@@ -1,7 +1,7 @@
 // Every view of the explorer at four screen sizes, in Chromium: each view in the navigation
 // renders (no error block, no page or console error, no failed or 4xx/5xx request, no request to
 // another origin) and fits the screen (no horizontal scroll of the page), and the shell's
-// workflows work: the command palette by keyboard, "/" and Escape, the theme switch (kept across a
+// workflows work: the command palette by keyboard, "/" and Escape, the theme menu (kept across a
 // reload), the drawer on narrow screens, Back and Forward, the SQL console (⌘/Ctrl+Enter, an
 // error shown in place), and breadcrumbs.
 //
@@ -23,12 +23,13 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "explore-walk-"));
 const server = spawn("python3", ["-I", path.join(here, "pages_server.py"), "--root", site, "--port", String(port),
   "--log", path.join(tmp, "requests.jsonl")], { stdio: "ignore" });
 const base = `http://127.0.0.1:${port}/index.html`;
+// Each size in one of the two themes (the viewer's preference; COLOR_SCHEME=light|dark sets all).
 const VIEWPORTS = [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "laptop", width: 1280, height: 800 },
-  { name: "tablet", width: 768, height: 1024, isMobile: true, hasTouch: true },
-  { name: "phone", width: 390, height: 844, isMobile: true, hasTouch: true },
-];
+  { name: "desktop", width: 1440, height: 900, scheme: "light" },
+  { name: "laptop", width: 1280, height: 800, scheme: "dark" },
+  { name: "tablet", width: 768, height: 1024, isMobile: true, hasTouch: true, scheme: "light" },
+  { name: "phone", width: 390, height: 844, isMobile: true, hasTouch: true, scheme: "dark" },
+].map((v) => ({ ...v, scheme: process.env.COLOR_SCHEME || v.scheme }));
 const fails = [];
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails.push(what); };
 
@@ -41,7 +42,8 @@ try {
   browser = await pw.chromium.launch({ executablePath: process.env.CHROME ||
     (fs.existsSync("/opt/ms-playwright/chromium-1248/chrome-linux64/chrome") ? "/opt/ms-playwright/chromium-1248/chrome-linux64/chrome" : undefined) });
   for (const vp of VIEWPORTS) {
-    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
+    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: vp.scheme, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
+    console.log(`${vp.name} (${vp.width}×${vp.height}, ${vp.scheme})`);
     const errors = [];
     context.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
     context.on("weberror", (e) => errors.push(`page: ${e.error().message}`));
@@ -88,7 +90,8 @@ try {
     await page.evaluate((h) => { location.hash = h; }, first);
     await settle("#/problem/");
     const crumbs = await page.evaluate(() => [...document.querySelectorAll(".crumbs-bar li")].map((l) => l.textContent.replace("/", "").trim()));
-    check(narrow || (crumbs.includes("Problems") && crumbs.length >= 3), `${vp.name}: breadcrumbs on a problem page: ${crumbs.join(" / ")}`);
+    const named = decodeURIComponent(first.slice("#/problem/".length));
+    check(narrow || (crumbs[0] === "Problems" && crumbs.at(-1) === named), `${vp.name}: breadcrumbs on a problem page: ${crumbs.join(" / ")}`);
     check(await overflow() <= 1, `${vp.name}: a problem page fits the screen`);
     await shot("problem-page");
     // Back and Forward restore the routes
@@ -116,17 +119,21 @@ try {
       await page.waitForSelector("#palette input");
       await page.keyboard.press("Escape");
       check(!(await page.locator("#palette").count()), "palette: / opens it and Escape closes it");
-      // the theme switch is kept across a reload
+      // the theme menu: the other theme at once, kept across a reload, then the system's again
       const before = await page.evaluate(() => document.documentElement.dataset.theme);
-      await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
+      const other = before === "dark" ? "Light" : "Dark";
+      await page.getByRole("button", { name: /^Theme:/ }).click();
+      await page.getByRole("menuitemradio", { name: other }).click();
       const after = await page.evaluate(() => document.documentElement.dataset.theme);
       await page.reload();
       await settle();
-      check(before !== after && (await page.evaluate(() => document.documentElement.dataset.theme)) === after, `theme: ${before} → ${after}, kept after a reload`);
+      check(after === other.toLowerCase() && (await page.evaluate(() => document.documentElement.dataset.theme)) === after, `theme: ${before} → ${after}, kept after a reload`);
       await page.goto(base + "#/summary");
       await settle("#/summary");
       await shot(`summary-${after}`);
-      await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
+      await page.getByRole("button", { name: /^Theme:/ }).click();
+      await page.getByRole("menuitemradio", { name: "System" }).click();
+      check((await page.evaluate(() => document.documentElement.dataset.theme)) === before, `theme: System returns to the viewer's ${before}`);
       // the SQL console: ⌘/Ctrl+Enter runs, a mistake shows SQLite's message in place
       await page.goto(base + "#/sql");
       await settle("#/sql");

@@ -260,7 +260,6 @@ function Summary({ ready }: NativeProps) {
   return (
     <div class="page summary">
       <section class="index-intro hero">
-        <p class="eyebrow">// project</p>
         <div class="index-intro-head">
           <h2>{name}</h2>
         </div>
@@ -307,7 +306,7 @@ function Summary({ ready }: NativeProps) {
           <p class="muted">{num(model.active)} active problem{model.active === 1 ? "" : "s"}. Open problems and problems whose statuses differ from what was expected.</p>
           <div class="att">
             {ATTENTION.map((a) => (
-              <a key={a.key} class={`card k-${a.key}`} href={browseHref("", { attention: a.key })} title={a.text}>
+              <a key={a.key} class={`card k-${a.key}${by[a.key].length ? " nonzero" : ""}`} href={browseHref("", { attention: a.key })} title={a.text}>
                 <b>{by[a.key].length}</b>{a.title}<ArrowRight size={14} class="card-go" />
               </a>
             ))}
