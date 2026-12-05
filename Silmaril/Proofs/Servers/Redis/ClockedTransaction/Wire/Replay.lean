@@ -28,20 +28,28 @@ theorem decode_iff (limits : Limits) (argv : List Bytes) (action : Action) :
     | inl reason =>
       cases reason <;> cases argv <;> simp [decode, base]
 
-theorem decodeClient_iff (limits : Limits) (log : ClientLog) (calls : History Action) :
-    decodeClient limits log = some calls ↔
+theorem decodeClientWith_iff {Req : Type}
+    {decode : Nat → Bytes → List WireHistory.Slot → Option (History Req)}
+    {decodes : Nat → Bytes → List WireHistory.Slot → History Req → Prop}
+    (agrees : ∀ client bytes slots calls, decode client bytes slots = some calls ↔ decodes client bytes slots calls)
+    (log : ClientLog) (calls : History Req) :
+    decodeClientWith decode log = some calls ↔
       log.slots.Pairwise (fun a b => a.invoked < b.invoked ∧ a.returned < b.returned) ∧
-      Decodes limits log.client log.bytes log.slots calls := by
+      decodes log.client log.bytes log.slots calls := by
   by_cases ordered : log.slots.Pairwise (fun a b => a.invoked < b.invoked ∧ a.returned < b.returned) <;>
-    simp [decodeClient, ordered, WireHistory.decodeLogWithAt_iff (decode_iff limits)]
+    simp [decodeClientWith, ordered, agrees]
 
-theorem decodeHistory_iff (limits : Limits) (clients : List ClientLog) (history : History Action) :
-    decodeHistory limits clients = some history ↔ Framed limits clients history := by
-  have scanned (clients : List ClientLog) (logs : List (History Action)) :
-      clients.mapM (decodeClient limits) = some logs ↔
+theorem decodeHistoryWith_iff {Req : Type}
+    {decode : Nat → Bytes → List WireHistory.Slot → Option (History Req)}
+    {decodes : Nat → Bytes → List WireHistory.Slot → History Req → Prop}
+    (agrees : ∀ client bytes slots calls, decode client bytes slots = some calls ↔ decodes client bytes slots calls)
+    (clients : List ClientLog) (history : History Req) :
+    decodeHistoryWith decode clients = some history ↔ FramedWith decodes clients history := by
+  have scanned (clients : List ClientLog) (logs : List (History Req)) :
+      clients.mapM (decodeClientWith decode) = some logs ↔
         List.Forall₂ (fun log calls =>
           log.slots.Pairwise (fun a b => a.invoked < b.invoked ∧ a.returned < b.returned) ∧
-          Decodes limits log.client log.bytes log.slots calls) clients logs := by
+          decodes log.client log.bytes log.slots calls) clients logs := by
     induction clients generalizing logs with
     | nil => cases logs <;> simp [pure]
     | cons log rest ih =>
@@ -52,14 +60,26 @@ theorem decodeHistory_iff (limits : Limits) (clients : List ClientLog) (history 
           Option.some.injEq, List.cons.injEq, List.forall₂_cons]
         constructor
         · rintro ⟨_, one, _, after, rfl, rfl⟩
-          exact ⟨(decodeClient_iff ..).mp one, (ih _).mp after⟩
+          exact ⟨(decodeClientWith_iff agrees ..).mp one, (ih _).mp after⟩
         · rintro ⟨one, after⟩
-          exact ⟨_, (decodeClient_iff ..).mpr one, _, (ih _).mpr after, rfl, rfl⟩
+          exact ⟨_, (decodeClientWith_iff agrees ..).mpr one, _, (ih _).mpr after, rfl, rfl⟩
   by_cases order : (clients.map WireHistory.ClientLog.client).Nodup
-  · simp only [decodeHistory, order, ite_true, Framed, true_and, Option.map_eq_some_iff, scanned, eq_comm]
-  · simp [decodeHistory, Framed, order]
+  · simp only [decodeHistoryWith, order, ite_true, FramedWith, true_and, Option.map_eq_some_iff, scanned]
+    exact exists_congr fun _ => and_congr_right fun _ => eq_comm
+  · simp [decodeHistoryWith, FramedWith, order]
 
-theorem tape_iff (schedule : Schedule) (order : History Action) (events : List Input) :
+theorem decodeClient_iff (limits : Limits) (log : ClientLog) (calls : History Action) :
+    decodeClient limits log = some calls ↔
+      log.slots.Pairwise (fun a b => a.invoked < b.invoked ∧ a.returned < b.returned) ∧
+      Decodes limits log.client log.bytes log.slots calls :=
+  decodeClientWith_iff (WireHistory.decodeLogWithAt_iff (decode_iff limits)) log calls
+
+theorem decodeHistory_iff (limits : Limits) (clients : List ClientLog) (history : History Action) :
+    decodeHistory limits clients = some history ↔ Framed limits clients history :=
+  decodeHistoryWith_iff (WireHistory.decodeLogWithAt_iff (decode_iff limits)) clients history
+
+theorem tape_iff {Req : Type} (schedule : Schedule) (order : History Req)
+    (events : List (ClockedSession.Event (Invocation Req))) :
     tape schedule order = some events ↔
       events.filterMap call? = order ∧ events.map shape = schedule.map shape := by
   induction schedule generalizing order events with
@@ -82,7 +102,7 @@ theorem runWire_iff (limits : Limits) (s : Server) (clients : List ClientLog)
   · rintro ⟨history, order, events, framed, choices, calls, positions, replay⟩
     exact ⟨history, framed, order, choices, events, ⟨calls, positions⟩, replay⟩
 
-private theorem schedule_for (events : List Input) (choices : List Nat)
+theorem schedule_for {Req : Type} (events : List (ClockedSession.Event (Invocation Req))) (choices : List Nat)
     (count : choices.length = (events.filterMap call?).length) :
     ∃ schedule : Schedule, schedule.filterMap call? = choices ∧ schedule.map shape = events.map shape := by
   induction events generalizing choices with
