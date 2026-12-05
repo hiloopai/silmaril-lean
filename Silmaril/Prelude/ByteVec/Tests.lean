@@ -32,8 +32,8 @@ example : ByteVec.getByte sample ⟨1, by decide⟩ =
   ByteVec.getByte_toListLE sample ⟨1, by decide⟩
 
 /-! Checked and proof-taking spans, including empty spans at the high boundary. -/
-def middle : Span.Relative := ⟨1, 2⟩
-def emptyAtEnd : Span.Relative := ⟨4, 0⟩
+def middle : Span := ⟨1, 2⟩
+def emptyAtEnd : Span := ⟨4, 0⟩
 example : ByteVec.slice? sample middle |>.isSome := by decide +kernel
 example : ByteVec.slice? sample emptyAtEnd |>.isSome := by decide +kernel
 example : ByteVec.slice? sample ⟨4, 1⟩ |>.isNone := by decide +kernel

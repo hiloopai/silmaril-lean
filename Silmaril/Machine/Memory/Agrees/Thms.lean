@@ -21,7 +21,7 @@ namespace Silmaril.Machine.Memory
 
 open Silmaril.Cellwise
 
-theorem agrees_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem agrees_iff (m : Memory) (s : Span) (v : PackedNat (8 * s.length)) :
     m.toExtension.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) :=
   Proofs.Machine.Memory.Agrees.agrees_iff m s v
 
@@ -29,15 +29,15 @@ theorem readBytes?_eq_some_iff (m : Memory) (a n : Nat) (bs : List UInt8) :
     m.readBytes? a n = some bs ↔ bs.length = n ∧ ∀ i < n, m.readByte? (a + i) = bs[i]? :=
   Proofs.Machine.Memory.Agrees.readBytes?_eq_some_iff m a n bs
 
-theorem readPacked?_eq_some_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem readPacked?_eq_some_iff (m : Memory) (s : Span) (v : PackedNat (8 * s.length)) :
     m.readPacked? s = some v ↔ m.toExtension.Agrees s v :=
   Proofs.Machine.Memory.Agrees.readPacked?_eq_some_iff m s v
 
-theorem readPacked?_eq_none_iff (m : Memory) (s : Span.Absolute) :
+theorem readPacked?_eq_none_iff (m : Memory) (s : Span) :
     m.readPacked? s = none ↔ PackedSlice.read m.point s = ∅ :=
   Proofs.Machine.Memory.Agrees.readPacked?_eq_none_iff m s
 
-theorem readPacked?_eq_none_iff_hole (m : Memory) (s : Span.Absolute) :
+theorem readPacked?_eq_none_iff_hole (m : Memory) (s : Span) :
     m.readPacked? s = none ↔ ∃ i < s.length, m.readByte? (s.start + i) = none :=
   Proofs.Machine.Memory.Agrees.readPacked?_eq_none_iff_hole m s
 
@@ -50,7 +50,7 @@ theorem readPacked?_zero (m : Memory) (a : Nat) : m.readPacked? ⟨a, 0⟩ = som
 
 /-- A successful read of a span gives the read of every contained span. A failed read says
 nothing about contained spans. -/
-theorem readPacked?_of_within {m : Memory} {s t : Span.Absolute} {v : PackedNat (8 * s.length)}
+theorem readPacked?_of_within {m : Memory} {s t : Span} {v : PackedNat (8 * s.length)}
     (h : m.readPacked? s = some v) (ht : t.Within s) :
     m.readPacked? t = some (PackedSlice.sub v (t.start - s.start) t.length) :=
   Proofs.Machine.Memory.Agrees.readPacked?_of_within h ht
@@ -61,14 +61,14 @@ theorem readPacked?_join_iff {m : Memory} {a n k : Nat} (v₁ : PackedNat (8 * n
       m.readPacked? ⟨a, n⟩ = some v₁ ∧ m.readPacked? ⟨a + n, k⟩ = some v₂ :=
   Proofs.Machine.Memory.Agrees.readPacked?_join_iff v₁ v₂
 
-theorem readPacked?_subset_iff {m m' : Memory} {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
+theorem readPacked?_subset_iff {m m' : Memory} {s : Span} :
+    (∀ t : Span, t.Within s → ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
       ∀ i < s.length, ∀ b, m.readByte? (s.start + i) = some b →
         m'.readByte? (s.start + i) = some b :=
   Proofs.Machine.Memory.Agrees.readPacked?_subset_iff
 
-theorem readPacked?_eq_iff {m m' : Memory} {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → m.readPacked? t = m'.readPacked? t) ↔
+theorem readPacked?_eq_iff {m m' : Memory} {s : Span} :
+    (∀ t : Span, t.Within s → m.readPacked? t = m'.readPacked? t) ↔
       ∀ i < s.length, m.readByte? (s.start + i) = m'.readByte? (s.start + i) :=
   Proofs.Machine.Memory.Agrees.readPacked?_eq_iff
 

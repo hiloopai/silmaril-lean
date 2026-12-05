@@ -26,7 +26,7 @@ theorem word_fits {window : WordWindow} {source : KBytes} (valid : window.Valid 
     window.byteOffset ordinal + 8 ≤ source.len := by
   obtain ⟨_, _, lower, upper⟩ := valid
   change window.sourceBase ≤ window.span.start at lower
-  simp only [Span.Absolute.stop] at upper
+  simp only [Span.stop] at upper
   unfold WordWindow.byteOffset WordWindow.count at *
   omega
 
@@ -34,7 +34,7 @@ theorem keyRange (window : WordWindow) {source : KBytes} (valid : window.Valid s
     (window.first ≤ key ∧ key - window.first < window.count) ↔
       window.span.start ≤ 8 * key ∧ 8 * key + 8 ≤ window.span.stop := by
   have ⟨offset, length, _⟩ := valid
-  unfold WordWindow.first WordWindow.count Span.Absolute.stop
+  unfold WordWindow.first WordWindow.count Span.stop
   omega
 
 theorem byteOffset_of_key {window : WordWindow} {source : KBytes} (valid : window.Valid source)

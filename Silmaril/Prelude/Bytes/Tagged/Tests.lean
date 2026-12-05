@@ -95,7 +95,7 @@ example : cst.leafSpans 2 = [⟨2, 1⟩, ⟨3, 2⟩] := by decide
 example : partitionCheck 2 5 (cst.leafSpans 2) = true := partitionCheck_leafSpans cst 2
 
 /-- Secondary views may overlap; they only need to fit. -/
-example : (⟨1, 3⟩ : Span.Absolute).Fits 5 ∧ (⟨2, 3⟩ : Span.Absolute).Fits 5 := by decide
+example : (⟨1, 3⟩ : Span).Fits 5 ∧ (⟨2, 3⟩ : Span).Fits 5 := by decide
 
 /-- A balanced offset index over the same leaves answers reads as the CST does. -/
 example : (cst.toKBytes.canon 2).read 1 2 = KBytes.leVal [0x32, 0x33] :=

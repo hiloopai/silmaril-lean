@@ -84,7 +84,7 @@ theorem permissionAt_of_not_mem {ranges : Ranges Tag} {address : Nat}
 
 /-! ## Canonical single-range adapter -/
 
-def singleton (tag : Tag) (span : Span.Absolute) (positive : 0 < span.length)
+def singleton (tag : Tag) (span : Span) (positive : 0 < span.length)
     (permissions : Tag → Process.Permissions) (memory : Machine.Memory) : Ranges Tag :=
   { table :=
       { leaves := [{ tag := tag, span := span, positive := positive }]
@@ -180,10 +180,10 @@ def fixture : Ranges Nat :=
             simp at hleaf
             rcases hleaf with rfl | rfl
             · simpa [leftFixture, rightFixture, Leaf.scope, Interval.ofAbsolute,
-                Span.Absolute.stop] using Footprint.disjoint_ofInterval_of_adjacent
+                Span.stop] using Footprint.disjoint_ofInterval_of_adjacent
                   (i := ⟨0, 2⟩) (j := ⟨2, 4⟩) (Or.inl rfl)
             · simpa [leftFixture, laterFixture, Leaf.scope, Interval.ofAbsolute,
-                Span.Absolute.stop] using Footprint.disjoint_ofInterval_of_separated
+                Span.stop] using Footprint.disjoint_ofInterval_of_separated
                   (i := ⟨0, 2⟩) (j := ⟨6, 7⟩) (Or.inl (by decide))
           · rw [List.pairwise_cons]
             constructor
@@ -191,7 +191,7 @@ def fixture : Ranges Nat :=
               simp at hleaf
               rcases hleaf with rfl
               simpa [rightFixture, laterFixture, Leaf.scope, Interval.ofAbsolute,
-                Span.Absolute.stop] using Footprint.disjoint_ofInterval_of_separated
+                Span.stop] using Footprint.disjoint_ofInterval_of_separated
                   (i := ⟨2, 4⟩) (j := ⟨6, 7⟩) (Or.inl (by decide))
             · simp }
     permissions := fun tag => if tag = 1 then ⟨true, false, false⟩ else ⟨false, false, false⟩
@@ -199,14 +199,14 @@ def fixture : Ranges Nat :=
 
 example : fixture.permissionAt 2 = some (fixture.permissions 2) := by
   simp [fixture, permissionAt, TaggedScope.lookup, TaggedScope.scan, leftFixture,
-    rightFixture, laterFixture, Leaf.covers, Span.Absolute.stop]
+    rightFixture, laterFixture, Leaf.covers, Span.stop]
 
 example : fixture.backed 4 ∧ fixture.permissionAt 4 = none ∧ fixture.restrictedRead 4 = none := by
   have hscope : 4 ∉ fixture.scope := by
     change 4 ∉ fixture.table.scope
     rw [TaggedScope.scope_mem_iff_exists_cover]
     simp [fixture, leftFixture, rightFixture, laterFixture, Leaf.covers,
-      Span.Absolute.stop]
+      Span.stop]
   have hlookup : fixture.table.lookup 4 = none :=
     (TaggedScope.lookup_eq_none_iff).mpr (by
       intro leaf hmem hcover
@@ -222,7 +222,7 @@ example :
       (fixture.permissionAt 3).map (fun permissions => permissions.allows .read) = some false := by
   simp [backed, fixture, fixtureMemory, permissionAt, TaggedScope.lookup,
     TaggedScope.scan, leftFixture, rightFixture, laterFixture, Leaf.covers,
-    Span.Absolute.stop, Memory.mem_footprint, Machine.Memory.ofReader,
+    Span.stop, Memory.mem_footprint, Machine.Memory.ofReader,
     Process.Permissions.allows]
 
 example :
@@ -232,10 +232,10 @@ example :
     change 1 ∈ fixture.table.scope
     rw [TaggedScope.scope_mem_iff_exists_cover]
     exact ⟨leftFixture, by simp [fixture, leftFixture, rightFixture, laterFixture], by
-      simp [leftFixture, Leaf.covers, Span.Absolute.stop]⟩
+      simp [leftFixture, Leaf.covers, Span.stop]⟩
   constructor
   · simp [fixture, permissionAt, TaggedScope.lookup, TaggedScope.scan, leftFixture,
-      rightFixture, laterFixture, Leaf.covers, Span.Absolute.stop,
+      rightFixture, laterFixture, Leaf.covers, Span.stop,
       Process.Permissions.allows]
   · change (if 1 ∈ fixture.scope then fixture.memory.readByte? 1 else none) = none
     simp only [hscope, ite_true]

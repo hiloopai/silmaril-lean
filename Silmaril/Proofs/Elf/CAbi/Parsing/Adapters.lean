@@ -50,7 +50,9 @@ theorem decodePrefixVec_eq_decodePrefixList (d : Decoder α) {n : Nat} (input : 
     unfold decodePrefixVec decodePrefixList
     rw [dite_eq_left h, dite_eq_left hList]
     dsimp only
-    have headEq : input.slice ⟨0, d.width⟩ (by simpa [Span.Relative.Fits] using h) =
+    have headEq : input.slice ⟨0, d.width⟩ (by
+        change 0 + d.width ≤ n
+        simpa using h) =
         ByteVec.ofListLE (input.toListLE.take d.width)
           (by rw [List.length_take, Nat.min_eq_left hList]) := by
       apply BitVec.eq_of_toNat_eq
@@ -127,13 +129,21 @@ theorem isTotal_map {β : Type} (d : Decoder α) (f : α → β) (h : d.IsTotal)
 theorem isTotal_pair {β : Type} (d₁ : Decoder α) (d₂ : Decoder β)
     (h₁ : d₁.IsTotal) (h₂ : d₂.IsTotal) : (d₁.pair d₂).IsTotal := by
   intro (bytes : ByteVec (d₁.width + d₂.width))
-  have h1 := h₁ (ByteVec.slice bytes ⟨0, d₁.width⟩ (by simp [Span.Relative.Fits]))
-  have h2 := h₂ (ByteVec.slice bytes ⟨d₁.width, d₂.width⟩ (by simp [Span.Relative.Fits]))
+  have h1 := h₁ (ByteVec.slice bytes ⟨0, d₁.width⟩ (by
+    change 0 + d₁.width ≤ d₁.width + d₂.width
+    omega))
+  have h2 := h₂ (ByteVec.slice bytes ⟨d₁.width, d₂.width⟩ (by
+    change d₁.width + d₂.width ≤ d₁.width + d₂.width
+    rfl))
   dsimp only [Decoder.pair]
-  cases hd1 : d₁.decode (ByteVec.slice bytes ⟨0, d₁.width⟩ (by simp [Span.Relative.Fits])) with
+  cases hd1 : d₁.decode (ByteVec.slice bytes ⟨0, d₁.width⟩ (by
+    change 0 + d₁.width ≤ d₁.width + d₂.width
+    omega)) with
   | none => simp [hd1] at h1
   | some a =>
-    cases hd2 : d₂.decode (ByteVec.slice bytes ⟨d₁.width, d₂.width⟩ (by simp [Span.Relative.Fits])) with
+    cases hd2 : d₂.decode (ByteVec.slice bytes ⟨d₁.width, d₂.width⟩ (by
+      change d₁.width + d₂.width ≤ d₁.width + d₂.width
+      rfl)) with
     | none => simp [hd2] at h2
     | some b => rfl
 
@@ -161,12 +171,16 @@ theorem isTotal_exactList_isOk (d : Decoder α) (ht : d.IsTotal) (input : List U
 
 theorem isTotal_decodePrefixVec_isOk (d : Decoder α) (ht : d.IsTotal) {n : Nat} (input : ByteVec n)
     (h : d.width ≤ n) : ∃ v rest, d.decodePrefixVec input = .ok (v, rest) := by
-  let first := ByteVec.slice input ⟨0, d.width⟩ (by simpa [Span.Relative.Fits] using h)
+  let first := ByteVec.slice input ⟨0, d.width⟩ (by
+    change 0 + d.width ≤ n
+    simpa using h)
   have hb := ht first
   cases hd : d.decode first with
   | none => simp [hd] at hb
   | some v =>
-    exact ⟨v, ByteVec.slice input ⟨d.width, n - d.width⟩ (by simp [Span.Relative.Fits]; omega),
+    exact ⟨v, ByteVec.slice input ⟨d.width, n - d.width⟩ (by
+      change d.width + (n - d.width) ≤ n
+      omega),
       by simp [decodePrefixVec, h, first, hd]⟩
 
 theorem isTotal_decodePrefixByteArray_isOk (d : Decoder α) (ht : d.IsTotal) (input : ByteArray)
@@ -193,10 +207,12 @@ theorem pair_decode_join {β : Type} (d₁ : Decoder α) (d₂ : Decoder β)
       match d₁.decode a, d₂.decode b with
       | some x, some y => some (x, y)
       | _, _ => none := by
-  have hFits1 : ({ offset := 0, length := d₁.width } : Span.Relative).Fits (d₁.width + d₂.width) := by
-    simp [Span.Relative.Fits]
-  have hFits2 : ({ offset := d₁.width, length := d₂.width } : Span.Relative).Fits (d₁.width + d₂.width) := by
-    simp [Span.Relative.Fits]
+  have hFits1 : ({ start := 0, length := d₁.width } : Span).Fits (d₁.width + d₂.width) := by
+    change 0 + d₁.width ≤ d₁.width + d₂.width
+    omega
+  have hFits2 : ({ start := d₁.width, length := d₂.width } : Span).Fits (d₁.width + d₂.width) := by
+    change d₁.width + d₂.width ≤ d₁.width + d₂.width
+    rfl
   have hLeft : ByteVec.slice (ByteVec.join a b) ⟨0, d₁.width⟩ hFits1 = a := by
     apply BitVec.eq_of_toNat_eq
     rw [← ByteVec.ofListLE_toListLE (ByteVec.slice (ByteVec.join a b) ⟨0, d₁.width⟩ hFits1),

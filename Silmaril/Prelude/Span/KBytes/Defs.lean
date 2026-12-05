@@ -11,11 +11,11 @@ The byte-level contracts require a source with well-formed caches. -/
 namespace Silmaril.KBytes
 
 /-- Slice the half-open window when it fits the source's cached length. -/
-def sliceSpan? (source : KBytes) (span : Span.Absolute) : Option KBytes :=
+def sliceSpan? (source : KBytes) (span : Span) : Option KBytes :=
   if span.Fits source.len then some (source.slice span.start span.length) else none
 
 /-- Read the half-open window as a little-endian natural number. -/
-def readSpanLE? (source : KBytes) (span : Span.Absolute) : Option Nat :=
+def readSpanLE? (source : KBytes) (span : Span) : Option Nat :=
   source.readLE span.start span.length
 
 /-- The binary shape and the length of each leaf. The lengths determine a contiguous
@@ -30,7 +30,7 @@ def length : SpanLayout → Nat
   | .leaf n => n
   | .node left right => left.length + right.length
 
-def spanAt (layout : SpanLayout) (start : Nat) : Span.Absolute :=
+def spanAt (layout : SpanLayout) (start : Nat) : Span :=
   ⟨start, layout.length⟩
 
 /-- Rebuild the recorded shape using a window of the supplied source. Leaves hold

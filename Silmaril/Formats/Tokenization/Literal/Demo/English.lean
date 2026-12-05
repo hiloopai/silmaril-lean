@@ -61,9 +61,9 @@ theorem emitted_tokens :
     significant.map (fun t => t.token.emit) =
       [.literal "Birds".toList, .mapped .fly, .literal ['.']] := by cbv
 
-abbrev Label := String × Span.Absolute
+abbrev Label := String × Silmaril.Span
 
-def extent (first last : Leaf) : Span.Absolute :=
+def extent (first last : Leaf) : Silmaril.Span :=
   ⟨first.start, last.stop - first.start⟩
 
 def tagged (tag : String) (leaf : Leaf) : NaryTree Label Leaf :=
@@ -113,7 +113,7 @@ def fileSpan (t : Leaf) : FileSpan.FileSpan String := ⟨"birds.txt", extent t t
 
 def sourceBytes : KBytes := KBytes.ofChunks 1 source.toBytes.length (source.toBytes.map UInt8.toNat)
 
-def sliceAt (span : Span.Absolute) : Option Bytes :=
+def sliceAt (span : Silmaril.Span) : Option Bytes :=
   (sourceBytes.sliceSpan? span).map KBytes.toList
 
 /-- Every retained tree leaf has its original spelling at its file-relative

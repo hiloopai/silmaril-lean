@@ -10,7 +10,7 @@ A `RCST Ann Val` is a typed tree in which internal nodes carry an annotation
 and an absolute source span, while leaves are either:
 
 - **supplied**: a caller-provided value together with its absolute span, or
-- **ref**: a `Span.Relative` encoding the leaf's position relative to the
+- **ref**: a `Span` encoding the leaf's position relative to the
   root node's span (the value has been erased or not yet materialised).
 
 ## Structural distinction
@@ -62,15 +62,15 @@ The two constructors are intentionally distinct: a `ref` does not contain a
 value and cannot be confused with a `supplied` leaf that has empty content.
 Callers must reconstruct before reading leaf bytes. -/
 inductive CSLeaf (Val : Type v) where
-  | supplied (abs : Span.Absolute) (value : Val)
-  | ref      (rel : Span.Relative)
+  | supplied (abs : Span) (value : Val)
+  | ref      (rel : Span)
   deriving Repr
 
 /-- A relative CST: internal nodes carry an annotation and an absolute span;
 leaves are `CSLeaf`. -/
 inductive RCST (Ann : Type u) (Val : Type v) where
   | leaf (l : CSLeaf Val)
-  | node (ann : Ann) (span : Span.Absolute) (children : List (RCST Ann Val))
+  | node (ann : Ann) (span : Span) (children : List (RCST Ann Val))
   deriving Repr
 
 variable {Ann : Type u} {Val : Type v}
@@ -78,7 +78,7 @@ variable {Ann : Type u} {Val : Type v}
 namespace RCST
 
 /-- The source span of a subtree: defined for nodes and supplied leaves, absent for refs. -/
-def span? : RCST Ann Val → Option Span.Absolute
+def span? : RCST Ann Val → Option Span
   | .leaf (.supplied abs _) => some abs
   | .leaf (.ref _)          => none
   | .node _ span _          => some span
@@ -91,14 +91,14 @@ def mapLeaves {Val' : Type v'} (f : CSLeaf Val → CSLeaf Val') : RCST Ann Val �
 /-! Erase concrete leaf values, encoding positions as relative spans from `root`.
 Returns `none` when a supplied leaf does not lie within `root`. -/
 mutual
-  def erase (root : Span.Absolute) : RCST Ann Val → Option (RCST Ann Unit)
+  def erase (root : Span) : RCST Ann Val → Option (RCST Ann Unit)
     | .leaf (.supplied abs _) =>
-        (Span.Relative.erase root abs).map (fun rel => .leaf (.ref rel))
+        (Span.erase root abs).map (fun rel => .leaf (.ref rel))
     | .leaf (.ref rel) => some (.leaf (.ref rel))
     | .node a span cs  =>
         eraseAll root cs >>= fun cs' => some (.node a span cs')
 
-  def eraseAll (root : Span.Absolute) : List (RCST Ann Val) → Option (List (RCST Ann Unit))
+  def eraseAll (root : Span) : List (RCST Ann Val) → Option (List (RCST Ann Unit))
     | []      => some []
     | c :: cs => do
         let c'  ← erase root c
@@ -112,7 +112,7 @@ Returns `none` when any ref does not fit within `source`. -/
 -- `Option.{0} KBytes` (universe 0) while the outer Option would be `Option.{u}`.
 -- Explicit `match` bypasses the monadic universe unification constraint.
 mutual
-  def reconstruct (source : KBytes) (root : Span.Absolute) :
+  def reconstruct (source : KBytes) (root : Span) :
       RCST Ann Unit → Option (RCST Ann KBytes)
     | .leaf (.ref rel) =>
         match rel.reconstruct root with
@@ -130,7 +130,7 @@ mutual
         | none => none
         | some cs' => some (.node a span cs')
 
-  def reconstructAll (source : KBytes) (root : Span.Absolute) :
+  def reconstructAll (source : KBytes) (root : Span) :
       List (RCST Ann Unit) → Option (List (RCST Ann KBytes))
     | []      => some []
     | c :: cs =>
@@ -174,7 +174,7 @@ whose content may be missing (ref leaves, dropped subtrees, etc.).
 -/
 structure ASTObs (N : Type u) (FileId : Type v) [DecidableEq FileId] where
   /-- The source span of a node, if recorded. -/
-  nodeSpan    : N → Option Span.Absolute
+  nodeSpan    : N → Option Span
   /-- The number of children, for internal nodes; `none` for leaves. -/
   childCount  : N → Option Nat
   /-- Whether the node is a concrete leaf (no children in the concrete syntax). -/
@@ -196,17 +196,17 @@ absolute span fits `source`).
 Pass a proof of this to `erase_reconstruct_tree` (from `Silmaril.Formats.RelativeCST.Thms`)
 to obtain the full roundtrip guarantee. -/
 inductive SourceConsistent {Ann : Type u} {Val : Type v}
-    (source : KBytes) (root : Span.Absolute) :
+    (source : KBytes) (root : Span) :
     RCST Ann Val → Prop where
-  | supplied {abs : Span.Absolute} {val : Val}
+  | supplied {abs : Span} {val : Val}
       (h_within : abs.Within root)
       (h_fits   : abs.Fits source.len) :
       SourceConsistent source root (.leaf (.supplied abs val))
-  | ref {rel : Span.Relative} {abs : Span.Absolute} {bytes : KBytes}
+  | ref {rel : Span} {abs : Span} {bytes : KBytes}
       (h_abs   : rel.reconstruct root = some abs)
       (h_bytes : source.sliceSpan? abs = some bytes) :
       SourceConsistent source root (.leaf (.ref rel))
-  | node {ann : Ann} {span : Span.Absolute} {children : List (RCST Ann Val)}
+  | node {ann : Ann} {span : Span} {children : List (RCST Ann Val)}
       (h_children : ∀ c ∈ children, SourceConsistent source root c) :
       SourceConsistent source root (.node ann span children)
 

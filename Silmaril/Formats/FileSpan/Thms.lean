@@ -31,7 +31,7 @@ theorem within_trans {a b c : FileSpan FileId}
 
 @[simp] theorem empty_stop (file : FileId) (pos : Nat) :
     (FileSpan.empty file pos).span.stop = pos := by
-  simp [Span.Absolute.stop, FileSpan.empty]
+  simp [Span.stop, FileSpan.empty]
 
 theorem empty_not_overlaps (file : FileId) (pos : Nat) (b : FileSpan FileId) :
     ¬ (FileSpan.empty file pos).Overlaps b :=

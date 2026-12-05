@@ -9,7 +9,7 @@ public import Silmaril.Prelude.Tokens.Defs
 
 This module provides the same lexical analysis as `JsonDemo.Lexer.Defs` but
 reads bytes from a `KBytes` tree via `KBytes.get?` and annotates each
-significant token with its exact `Span.Absolute` — the half-open byte range
+significant token with its exact `Span` — the half-open byte range
 `[start, stop)` derived directly from the cursor position before and after
 consuming the token's bytes, without inferring ends from subsequent starts.
 
@@ -35,7 +35,7 @@ open Silmaril
 /-- A token with its half-open byte span `[span.start, span.stop)`. -/
 structure KToken where
   kind  : TokenKind
-  span  : Span.Absolute
+  span  : Span
   deriving BEq, Repr
 
 namespace KToken
@@ -245,7 +245,7 @@ def kLexLoop : Nat → KCursor → KTokens KToken → Except LexError KLexed
           | some kind => pure (kind, c.advance 1)
           | none      => kReadScalar n b c
         -- stop comes directly from the post-consumption cursor position.
-        let span : Span.Absolute := ⟨tokenStart, rest.offset - tokenStart⟩
+        let span : Span := ⟨tokenStart, rest.offset - tokenStart⟩
         kLexLoop n rest (ts.push ⟨kind, span⟩)
 
 end Internal

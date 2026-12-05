@@ -17,7 +17,7 @@ theorem mem_point (m : Memory) (a : Nat) (b : UInt8) :
     b ∈ m.point a ↔ m.readByte? a = some b :=
   (m.readByte?_iff a b).symm
 
-theorem agrees_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem agrees_iff (m : Memory) (s : Span) (v : PackedNat (8 * s.length)) :
     m.toExtension.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) := by
   rw [m.toNondet.coherent, PackedSlice.agrees_iff]
   simp only [mem_point]
@@ -50,7 +50,7 @@ theorem readBytes?_eq_some_iff (m : Memory) : ∀ (a n : Nat) (bs : List UInt8),
         rw [show a + (j + 1) = a + 1 + j by omega] at this
         simpa using this
 
-theorem readPacked?_eq_some_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem readPacked?_eq_some_iff (m : Memory) (s : Span) (v : PackedNat (8 * s.length)) :
     m.readPacked? s = some v ↔ m.toExtension.Agrees s v := by
   rw [agrees_iff]
   simp only [Memory.readPacked?, Option.bind_eq_some_iff]
@@ -66,7 +66,7 @@ theorem readPacked?_eq_some_iff (m : Memory) (s : Span.Absolute) (v : PackedNat 
     rw [PackedNat.getElem?_toListLE v (by omega)]
     exact h i hi
 
-theorem readPacked?_eq_none_iff (m : Memory) (s : Span.Absolute) :
+theorem readPacked?_eq_none_iff (m : Memory) (s : Span) :
     m.readPacked? s = none ↔ PackedSlice.read m.point s = ∅ := by
   constructor
   · intro h
@@ -89,7 +89,7 @@ theorem point_eq_empty_iff (m : Memory) (a : Nat) : m.point a = ∅ ↔ m.readBy
   simp only [mem_point]
   cases m.readByte? a <;> simp
 
-theorem readPacked?_eq_none_iff_hole (m : Memory) (s : Span.Absolute) :
+theorem readPacked?_eq_none_iff_hole (m : Memory) (s : Span) :
     m.readPacked? s = none ↔ ∃ i < s.length, m.readByte? (s.start + i) = none := by
   rw [readPacked?_eq_none_iff, PackedSlice.read_eq_empty_iff]
   simp only [point_eq_empty_iff]
@@ -108,7 +108,7 @@ theorem readPacked?_one (m : Memory) (a : Nat) :
 theorem readPacked?_zero (m : Memory) (a : Nat) : m.readPacked? ⟨a, 0⟩ = some 0 :=
   (readPacked?_eq_some_iff m _ 0).mpr ((agrees_iff m _ 0).mpr fun _ hi => absurd hi (Nat.not_lt_zero _))
 
-theorem readPacked?_of_within {s t : Span.Absolute} {v : PackedNat (8 * s.length)}
+theorem readPacked?_of_within {s t : Span} {v : PackedNat (8 * s.length)}
     (h : m.readPacked? s = some v) (ht : t.Within s) :
     m.readPacked? t = some (PackedSlice.sub v (t.start - s.start) t.length) :=
   (readPacked?_eq_some_iff m t _).mpr
@@ -128,13 +128,13 @@ theorem readPacked?_join_iff {a n k : Nat} (v₁ : PackedNat (8 * n)) (v₂ : Pa
     exact PackedSlice.agrees_join_iff v₁ v₂ |>.mpr
       ⟨(m.coherent _ _).mp h.1, (m.coherent _ _).mp h.2⟩
 
-theorem readPacked?_subset_iff {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
+theorem readPacked?_subset_iff {s : Span} :
+    (∀ t : Span, t.Within s → ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
       ∀ i < s.length, ∀ b, m.readByte? (s.start + i) = some b →
         m'.readByte? (s.start + i) = some b := by
-  have key : (∀ t : Span.Absolute, t.Within s →
+  have key : (∀ t : Span, t.Within s →
       ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
-      ∀ t : Span.Absolute, t.Within s → PackedSlice.read m.point t ⊆ PackedSlice.read m'.point t := by
+      ∀ t : Span, t.Within s → PackedSlice.read m.point t ⊆ PackedSlice.read m'.point t := by
     constructor
     · intro h t ht v hv
       exact (m'.coherent _ _).mp
@@ -148,19 +148,19 @@ theorem readPacked?_subset_iff {s : Span.Absolute} :
   rw [key, PackedSlice.read_subset_iff]
   constructor
   · intro h i hi b hb
-    have := h (s.start + i) (Set.mem_Ico.mpr ⟨by omega, by simp only [Span.Absolute.stop]; omega⟩)
+    have := h (s.start + i) (Set.mem_Ico.mpr ⟨by omega, by simp only [Span.stop]; omega⟩)
       ((mem_point _ _ _).mpr hb)
     exact (mem_point _ _ _).mp this
   · intro h a ha b hb
     obtain ⟨ha₁, ha₂⟩ := Set.mem_Ico.mp ha
-    simp only [Span.Absolute.stop] at ha₂
+    simp only [Span.stop] at ha₂
     have e : s.start + (a - s.start) = a := by omega
     have := h (a - s.start) (by omega) b
     rw [e] at this
     exact (mem_point _ _ _).mpr (this ((mem_point _ _ _).mp hb))
 
-theorem readPacked?_eq_iff {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → m.readPacked? t = m'.readPacked? t) ↔
+theorem readPacked?_eq_iff {s : Span} :
+    (∀ t : Span, t.Within s → m.readPacked? t = m'.readPacked? t) ↔
       ∀ i < s.length, m.readByte? (s.start + i) = m'.readByte? (s.start + i) := by
   constructor
   · intro h i hi

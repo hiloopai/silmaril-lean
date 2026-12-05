@@ -17,7 +17,7 @@ universe u
 variable {τ : Type u}
 
 /-- Slice the half-open token window when it fits within the source's cached size. -/
-def sliceSpan? (source : KTokens τ) (span : Span.Absolute) : Option (KTokens τ) :=
+def sliceSpan? (source : KTokens τ) (span : Span) : Option (KTokens τ) :=
   if span.Fits source.size then some (source.slice span.start span.length) else none
 
 /-- Erase payloads and retain the binary tree shape. The shape records which left and right

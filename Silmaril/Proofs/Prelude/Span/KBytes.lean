@@ -11,13 +11,13 @@ namespace Silmaril.Proofs.Prelude.Span.KBytes
 
 open Silmaril Silmaril.KBytes
 
-theorem slice_eq_some_iff {source result : KBytes} {span : Span.Absolute} :
+theorem slice_eq_some_iff {source result : KBytes} {span : Span} :
     source.sliceSpan? span = some result ↔
       span.Fits source.len ∧ result = source.slice span.start span.length := by
   unfold sliceSpan?
   split <;> simp_all [eq_comm]
 
-theorem slice_spec {source result : KBytes} {span : Span.Absolute} (wf : source.wf = true)
+theorem slice_spec {source result : KBytes} {span : Span} (wf : source.wf = true)
     (h : source.sliceSpan? span = some result) :
     result.wf = true ∧ result.len = span.length ∧
       result.toList = (source.toList.drop span.start).take span.length := by
@@ -67,7 +67,7 @@ private theorem go_bytes (source : KBytes) (wf : source.wf = true)
   induction layout generalizing start with
   | leaf n => exact unpack_read source wf fits
   | node left right leftIH rightIH =>
-    simp only [SpanLayout.spanAt, Span.Absolute.Fits, Span.Absolute.stop, SpanLayout.length] at fits
+    simp only [SpanLayout.spanAt, Span.Fits, Span.stop, SpanLayout.length] at fits
     have leftFits : (left.spanAt start).Fits source.len := by
       change start + left.length ≤ source.len
       omega
@@ -100,7 +100,7 @@ theorem reconstruct_erase (source : KBytes) (wf : source.wf = true) :
       result.eraseSpanLayout = source.eraseSpanLayout ∧ result ≈ source := by
   have length := length_erase source wf
   have fits : (source.eraseSpanLayout.spanAt 0).Fits source.len := by
-    simp [SpanLayout.spanAt, Span.Absolute.Fits, Span.Absolute.stop, length]
+    simp [SpanLayout.spanAt, Span.Fits, Span.stop, length]
   have rebuilt : source.eraseSpanLayout.reconstruct source 0 =
       some (SpanLayout.reconstruct.go source source.eraseSpanLayout 0) := by
     simp [SpanLayout.reconstruct, fits]

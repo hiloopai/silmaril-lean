@@ -21,7 +21,7 @@ theorem toListLE_eq_ofFn {len : Nat} (v : PackedNat (8 * len)) :
   · intro i h1 h2
     rw [PackedNat.getElem_toListLE, List.getElem_ofFn]
 
-theorem agrees_iff (p : BytePoint) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem agrees_iff (p : BytePoint) (s : Span) (v : PackedNat (8 * s.length)) :
     Agrees p s v ↔ ∀ i < s.length, v.getByte i ∈ p (s.start + i) := by
   refine Iff.trans (mem_packWindowLE_iff (w := pointWindow p s.start s.length) (x := v)) ?_
   constructor
@@ -36,7 +36,7 @@ theorem agrees_iff (p : BytePoint) (s : Span.Absolute) (v : PackedNat (8 * s.len
   · intro h
     exact ⟨fun i => v.getByte i, fun i => h i i.2, toListLE_eq_ofFn v⟩
 
-theorem agrees_iff_observes (p : BytePoint) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem agrees_iff_observes (p : BytePoint) (s : Span) (v : PackedNat (8 * s.length)) :
     Agrees p s v ↔ Observes p ⟨s.start, s.length, fun j => {v.getByte j}⟩ := by
   rw [agrees_iff]
   constructor
@@ -76,13 +76,13 @@ theorem read_zero (p : BytePoint) (a : Nat) : read p ⟨a, 0⟩ = {0} := by
   · rintro rfl
     exact (agrees_iff _ _ _).mpr fun i hi => absurd hi (Nat.not_lt_zero _)
 
-theorem read_eq_empty_iff (p : BytePoint) (s : Span.Absolute) :
+theorem read_eq_empty_iff (p : BytePoint) (s : Span) :
     read p s = ∅ ↔ ∃ i < s.length, p (s.start + i) = ∅ := by
   show packWindowLE (pointWindow p s.start s.length) = ∅ ↔ _
   rw [packWindowLE_empty_iff_hole]
   exact ⟨fun ⟨i, h⟩ => ⟨i, i.2, h⟩, fun ⟨i, hi, h⟩ => ⟨⟨i, hi⟩, h⟩⟩
 
-theorem read_subsingleton {s : Span.Absolute}
+theorem read_subsingleton {s : Span}
     (h : ∀ i < s.length, (p (s.start + i)).Subsingleton) : (read p s).Subsingleton :=
   packWindowLE_subsingleton fun i => h i i.2
 
@@ -98,13 +98,13 @@ theorem getByte_sub {bits : Nat} (v : PackedNat bits) {off len i : Nat} (hi : i 
   rw [List.getElem?_drop, PackedNat.getElem?_toListLE v (by omega)]
   rfl
 
-theorem agrees_sub_of_within {s t : Span.Absolute} {v : PackedNat (8 * s.length)}
+theorem agrees_sub_of_within {s t : Span} {v : PackedNat (8 * s.length)}
     (h : Agrees p s v) (ht : t.Within s) :
     Agrees p t (sub v (t.start - s.start) t.length) := by
   rw [agrees_iff] at h ⊢
   intro i hi
   obtain ⟨h1, h2⟩ := ht
-  simp only [Span.Absolute.stop] at h2
+  simp only [Span.stop] at h2
   rw [getByte_sub v hi (by omega)]
   have := h (t.start - s.start + i) (by omega)
   rwa [show s.start + (t.start - s.start + i) = t.start + i by omega] at this
@@ -157,18 +157,18 @@ theorem mem_read_append_iff {a n k : Nat} (v : PackedNat (8 * (n + k))) :
   · rintro ⟨v₁, h₁, v₂, h₂, rfl⟩
     exact (agrees_join_iff v₁ v₂).mpr ⟨h₁, h₂⟩
 
-theorem within_one {s : Span.Absolute} {i : Nat} (hi : i < s.length) :
-    (⟨s.start + i, 1⟩ : Span.Absolute).Within s :=
-  ⟨by simp, by simp only [Span.Absolute.stop]; omega⟩
+theorem within_one {s : Span} {i : Nat} (hi : i < s.length) :
+    (⟨s.start + i, 1⟩ : Span).Within s :=
+  ⟨by simp, by simp only [Span.stop]; omega⟩
 
-theorem mem_range_iff {s : Span.Absolute} {a : Nat} :
+theorem mem_range_iff {s : Span} {a : Nat} :
     a ∈ Range s.start s.stop ↔ ∃ i < s.length, s.start + i = a := by
   rw [Range, Set.mem_Ico]
-  simp only [Span.Absolute.stop]
+  simp only [Span.stop]
   exact ⟨fun ⟨h1, h2⟩ => ⟨a - s.start, by omega, by omega⟩, fun ⟨i, hi, he⟩ => ⟨by omega, by omega⟩⟩
 
-theorem read_subset_iff {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → read p t ⊆ read q t) ↔
+theorem read_subset_iff {s : Span} :
+    (∀ t : Span, t.Within s → read p t ⊆ read q t) ↔
       SubOn (Range s.start s.stop) p q := by
   constructor
   · intro h a ha b hb
@@ -181,11 +181,11 @@ theorem read_subset_iff {s : Span.Absolute} :
     rw [agrees_iff] at hv' ⊢
     intro i hi
     obtain ⟨h1, h2⟩ := ht
-    simp only [Span.Absolute.stop] at h2
+    simp only [Span.stop] at h2
     exact h _ (mem_range_iff.mpr ⟨t.start - s.start + i, by omega, by omega⟩) (hv' i hi)
 
-theorem read_eq_iff {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → read p t = read q t) ↔
+theorem read_eq_iff {s : Span} :
+    (∀ t : Span, t.Within s → read p t = read q t) ↔
       AgreeOn (Range s.start s.stop) p q := by
   constructor
   · intro h a ha

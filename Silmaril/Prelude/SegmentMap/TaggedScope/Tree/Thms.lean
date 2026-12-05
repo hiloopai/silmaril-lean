@@ -120,7 +120,7 @@ private theorem ordered_of_sorted {xs : List (Leaf Tag)}
       · intro right hr
         by_contra hstop
         have hright : right.span.start < right.span.stop := by
-          simpa [Span.Absolute.stop] using right.positive
+          simpa [Span.stop] using right.positive
         have hleft : head.covers right.span.start := ⟨starts.1 right hr, by omega⟩
         have hright' : right.covers right.span.start := ⟨by omega, hright⟩
         have hd := disjoint.1 right hr
@@ -345,17 +345,17 @@ private def fixture : TaggedScope Nat :=
       · intro leaf hleaf
         simp at hleaf
         rcases hleaf with rfl | rfl
-        · simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+        · simpa [Leaf.scope, Interval.ofAbsolute, Span.stop] using
             Footprint.disjoint_ofInterval_of_separated (i := ⟨8, 10⟩) (j := ⟨0, 3⟩)
               (Or.inr (by decide))
-        · simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+        · simpa [Leaf.scope, Interval.ofAbsolute, Span.stop] using
             Footprint.disjoint_ofInterval_of_separated (i := ⟨8, 10⟩) (j := ⟨3, 5⟩)
               (Or.inr (by decide))
       · constructor
         · intro leaf hleaf
           simp at hleaf
           rcases hleaf with rfl
-          simpa [Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+          simpa [Leaf.scope, Interval.ofAbsolute, Span.stop] using
             Footprint.disjoint_ofInterval_of_adjacent (i := ⟨0, 3⟩) (j := ⟨3, 5⟩)
               (Or.inl rfl)
         · simp }
@@ -387,7 +387,7 @@ private theorem sorted_fixture : sorted fixture = [leftLeaf, rightLeaf, laterLea
     · intro left right h
       exact Or.inl (by
         have hpositive : left.span.start < left.span.stop := by
-          simpa [Span.Absolute.stop] using left.positive
+          simpa [Span.stop] using left.positive
         omega)
     · exact sorted_ordered fixture
   · simp [R, leftLeaf, rightLeaf, laterLeaf]

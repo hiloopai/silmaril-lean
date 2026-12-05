@@ -9,7 +9,7 @@ public section
 namespace Silmaril.Formats.Email.IMF.Wire.Source
 
 open FieldValues Message
-variable {enc : Encoding} {p : Profile} {src : ByteArray} {f : Frame} {span : Span.Absolute}
+variable {enc : Encoding} {p : Profile} {src : ByteArray} {f : Frame} {span : Span}
 
 theorem frame_iff :
     frame? enc p src = some f ↔ f.wire.toByteArray = src ∧ framed enc p f := by
@@ -61,7 +61,7 @@ theorem readSimpleAt_sound {a : SimpleAddress} (h : readSimpleAt? src span = som
 /-- The receive-only witness separates the profiles even inside arbitrary surrounding bytes. -/
 theorem address_window_strict (enc : Encoding) (pre post : Octets) :
     ∃ s : Octets, let src := (pre ++ s ++ post).toByteArray
-      let span : Span.Absolute := ⟨pre.length, s.length⟩
+      let span : Span := ⟨pre.length, s.length⟩
       (∃ a, ReadsAt (Wire.address enc .receive) src span a) ∧
         ¬ ∃ a, ReadsAt (Wire.address enc .modern) src span a :=
   Proofs.Formats.Email.IMF.Wire.Source.strict_windows enc pre post

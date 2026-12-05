@@ -10,12 +10,12 @@ open Silmaril Silmaril.Cellwise
 
 /-- Raw packed-span observations. -/
 structure Memory.Extension where
-  Agrees : (s : Span.Absolute) → PackedNat (8 * s.length) → Prop
+  Agrees : (s : Span) → PackedNat (8 * s.length) → Prop
 
 /-- A packed-span relation with an exact independent-byte point. -/
 structure Memory.Nondet extends Memory.Extension where
   point : BytePoint
-  coherent : ∀ (s : Span.Absolute) (v : PackedNat (8 * s.length)),
+  coherent : ∀ (s : Span) (v : PackedNat (8 * s.length)),
     toExtension.Agrees s v ↔ PackedSlice.Agrees point s v
 
 def Memory.CellOK (s : Set UInt8) : Prop := s.Subsingleton ∨ s = Set.univ
@@ -52,7 +52,7 @@ structure Memory extends Memory.Nondet where
     readByte? address = some byte ↔ byte ∈ toNondet.point address
   deterministic : ∀ address, (toNondet.point address).Subsingleton
 
-@[simp] theorem Memory.coherent_iff (m : Memory) (s : Span.Absolute)
+@[simp] theorem Memory.coherent_iff (m : Memory) (s : Span)
     (v : PackedNat (8 * s.length)) :
     m.toExtension.Agrees s v ↔ PackedSlice.Agrees m.point s v :=
   m.toNondet.coherent s v

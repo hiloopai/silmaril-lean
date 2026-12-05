@@ -30,7 +30,7 @@ The requested half-open range is also in file coordinates. Only the requested of
 length need eight-byte alignment. An empty range can sit at either boundary if aligned. -/
 structure WordWindow where
   sourceBase : Nat
-  span : Span.Absolute
+  span : Span
   deriving DecidableEq, Repr
 
 namespace WordWindow

@@ -660,11 +660,11 @@ def lean_formats_blocks() -> dict[str, str]:
     blocks["edit"] = (
         f"def tinyEdit : Bytes := ⟨{lean_string(new_data)}.toUTF8⟩\n\n"
         f"/-- `{old_node['kind']}` content with spans relative to its own start. -/\n"
-        f"def subtree : List (TokenKind × Span.Relative) :=\n  [{relative}]\n\n"
+        f"def subtree : List (TokenKind × Silmaril.Span) :=\n  [{relative}]\n\n"
         f"/-- Placements: (first token, absolute span) in the original and the edit. -/\n"
-        f"def before : Nat × Span.Absolute := ({old_node['first_token']}, "
+        f"def before : Nat × Silmaril.Span := ({old_node['first_token']}, "
         f"⟨{old_node['offset']}, {old_node['length']}⟩)\n"
-        f"def after : Nat × Span.Absolute := ({new_node['first_token']}, "
+        f"def after : Nat × Silmaril.Span := ({new_node['first_token']}, "
         f"⟨{new_node['offset']}, {new_node['length']}⟩)\n")
     # One `KBytes` leaf per primary token of `tiny.json`, a rope in CST order and a
     # balanced index over the same leaf definitions.

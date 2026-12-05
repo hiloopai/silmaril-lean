@@ -44,7 +44,7 @@ theorem exactlyCovered_singleton (s : FileSpan FileId) :
   -- where h = ⟨s.file, ⟨s.span.start, s.span.stop - s.span.start⟩⟩
   intro pos h1 h2
   -- Unfold .stop everywhere so omega sees s.span.start + s.span.length forms.
-  simp only [Span.Absolute.stop] at h2 ⊢
+  simp only [Span.stop] at h2 ⊢
   -- h1 : s.span.start ≤ pos  (definitionally, from struct literal .start)
   -- h2 : pos < s.span.start + (s.span.start + s.span.length - s.span.start)
   -- Goal: ∃ r ∈ [s], r.span.start ≤ pos ∧ pos < r.span.start + r.span.length

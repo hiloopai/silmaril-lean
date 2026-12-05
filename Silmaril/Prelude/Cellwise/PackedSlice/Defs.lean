@@ -28,11 +28,11 @@ adjacency laws. Laws are in `Silmaril.Prelude.Cellwise.PackedSlice.Thms`. -/
 namespace Silmaril.Cellwise.PackedSlice
 
 /-- Packed little-endian values allowed by a byte point on a span. -/
-def read (p : BytePoint) (s : Span.Absolute) : Set (PackedNat (8 * s.length)) :=
+def read (p : BytePoint) (s : Span) : Set (PackedNat (8 * s.length)) :=
   packPointWindowLE p s.start s.length
 
 /-- The packed value `v` is allowed by `p` on the span `s`. -/
-def Agrees (p : BytePoint) (s : Span.Absolute) (v : PackedNat (8 * s.length)) : Prop :=
+def Agrees (p : BytePoint) (s : Span) (v : PackedNat (8 * s.length)) : Prop :=
   v ∈ read p s
 
 /-- The `length` bytes of `v` from byte `offset`, as a packed value. -/

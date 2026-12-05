@@ -53,7 +53,7 @@ checked `Silmaril.Formats.Ascii.Checked.Char` and `Text`
 | Exactly 512 bytes as one bounded number (sectors) | `Silmaril.Sector` | `Silmaril.Prelude.Sector.Thms` | `val < 2 ^ 4096`, little-endian (byte 0 least significant); checked `ofNat?`/`ofListLE?` vs wrapping `ofNatWrap`; `Vector UInt8 512` round trips in both byte orders; `getByte`/`setByte` laws; `<` is `memcmp` order of the big-endian bytes. |
 | The 1024 input bytes of one BLAKE3 chunk as two sectors | `Silmaril.Blake3Page` | `Silmaril.Prelude.Sector.Page.Thms` | `first` = bytes 0–511, `second` = 512–1023 (stream order); `toNat < 2 ^ 8192` is their little-endian value (`toNat_eq_leVal`, `getByte_eq`), so a bounded-number 1024-byte chunk converts by `toNat`/`ofNatWrap`; `<` is lexicographic on `(second, first)` and `memcmp` on `toListBE`. No hashing. |
 | Raw binary text with cached LF / line / word counts (no UTF-8 assumption) | `KLBytes` / `KWBytes` (spec: `ByteText`) | `Silmaril.Prelude.KLBytes.Thms`, `Silmaril.Prelude.KWBytes.Thms`, `Silmaril.Prelude.ByteText.Thms` | Preserves arbitrary bytes including NUL and invalid UTF-8; O(1) cached `append` without rescanning; lossless LF-terminated `lines`, lossy C-locale `words`. |
-| Half-open coordinate spans & multi-file source ranges | `Span.Absolute` / `Relative` / `SignedRelative` / `EndRelative`, `FileSpan` | `Silmaril.Prelude.Span.Thms`, `Silmaril.Prelude.Span.KBytes.Thms`, `Silmaril.Formats.FileSpan.Defs` | Checked `ofBounds`, `Fits`, `Within`, `reconstruct`/`erase` round-trips, `KBytes.sliceSpan?`, `FileSpan.hull`. Empty spans `[p, p)` do not `Overlaps` anything. |
+| Half-open coordinate spans & multi-file source ranges | `Span` / `Relative` / `SignedRelative` / `EndRelative`, `FileSpan` | `Silmaril.Prelude.Span.Thms`, `Silmaril.Prelude.Span.KBytes.Thms`, `Silmaril.Formats.FileSpan.Defs` | Checked `ofBounds`, `Fits`, `Within`, `reconstruct`/`erase` round-trips, `KBytes.sliceSpan?`, `FileSpan.hull`. Empty spans `[p, p)` do not `Overlaps` anything. |
 | Polymorphic byte denotation allowing partiality or non-unique spellings | `Silmaril.BytesLike` | `Silmaril.Prelude.Bytes.Like` | Relational `denote : α → List UInt8 → Prop` with opt-in `Functional`, `Total`, `Surjective`, `Injective`, `BytesToList`, `PartialEncoder`, `FromByteList`. Raw `KBytes` is partial (`wf = true`); `{t : KBytes // t.wf = true}` is total. |
 | Polymorphic byte-language membership (`b ∈ᴮ L`) | `Silmaril.Formats.Accept.BytesLike` / `LawfulBytesLike` | `Silmaril.Formats.Accept.Defs` | Total projection `toBytes : β → List UInt8` for Mathlib `Language UInt8` membership. `KBytes` projects via `KBytes.toList` directly. |
 | Validated UTF-8 bytes ↔ `String` / `List Char` | `Silmaril.Formats.Utf8` / `Silmaril.Unicode` | `Silmaril.Formats.Utf8.Thms`, `Silmaril.Encoding.Unicode` | Unicode Table 3-7 / RFC 3629; bridges directly to Lean core `ByteArray.IsValidUTF8`, `ByteArray.validateUTF8`, `String.fromUTF8?`. |
@@ -102,10 +102,10 @@ failure** — out-of-range or reversed bounds return `none` instead of silently 
 - `Formats.Bytes.slice? bytes start stop` (`stop : Option Nat`, where `none` means `bytes.length`):
   succeeds iff `start ≤ stop.getD bytes.length ∧ stop.getD bytes.length ≤ bytes.length`
   (`Bytes.slice?_eq_some_iff`, `Bytes.length_of_slice?`).
-- `Span.Absolute.ofBounds start stop`: returns `none` iff `stop < start`
-  (`Span.Absolute.ofBounds_eq_none_iff`). Empty spans `[p, p)` fit at `p ≤ limit` (`Fits`).
-- `Span.Relative.erase` / `reconstruct` round-trip exactly under `Within` / `Fits`
-  (`Relative.reconstruct_erase`, `Relative.erase_reconstruct` in
+- `Span.ofBounds start stop`: returns `none` iff `stop < start`
+  (`Span.ofBounds_eq_none_iff`). Empty spans `[p, p)` fit at `p ≤ limit` (`Fits`).
+- `Span.erase` / `reconstruct` round-trip exactly under `Within` / `Fits`
+  (`reconstruct_erase`, `erase_reconstruct` in
   [`Silmaril/Prelude/Span/Thms.lean`](../../Silmaril/Prelude/Span/Thms.lean)).
 - `KBytes.sliceSpan?` checks `span.Fits source.len` and preserves `wf` (`sliceSpan?_spec` in
   [`Silmaril/Prelude/Span/KBytes/Thms.lean`](../../Silmaril/Prelude/Span/KBytes/Thms.lean)).

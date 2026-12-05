@@ -81,9 +81,11 @@ def pair {α β : Type} (d₁ : Decoder α) (d₂ : Decoder β) : Decoder (α ×
   width := d₁.width + d₂.width
   decode bytes :=
     let left := ByteVec.slice bytes ⟨0, d₁.width⟩ (by
-      simp [Span.Relative.Fits])
+      change 0 + d₁.width ≤ d₁.width + d₂.width
+      omega)
     let right := ByteVec.slice bytes ⟨d₁.width, d₂.width⟩ (by
-      simp [Span.Relative.Fits])
+      change d₁.width + d₂.width ≤ d₁.width + d₂.width
+      rfl)
     match d₁.decode left, d₂.decode right with
     | some a, some b => some (a, b)
     | _, _ => none
@@ -163,9 +165,10 @@ def decodePrefixVec {α : Type} (d : Decoder α) {n : Nat} (input : ByteVec n) :
     Except Error (α × ByteVec (n - d.width)) :=
   if h : d.width ≤ n then
     let first := ByteVec.slice input ⟨0, d.width⟩ (by
-      simpa [Span.Relative.Fits] using h)
+      change 0 + d.width ≤ n
+      simpa using h)
     let rest := ByteVec.slice input ⟨d.width, n - d.width⟩ (by
-      simp only [Span.Relative.Fits]
+      change d.width + (n - d.width) ≤ n
       omega)
     match d.decode first with
     | some value => .ok (value, rest)

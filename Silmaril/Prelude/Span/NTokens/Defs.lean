@@ -36,7 +36,7 @@ variable {τ : Type u}
     source's cached token count; `none` if the span is out of range.
     For well-formed sources the denotation, count, and lookup of the result
     equal those of the corresponding sublist of `source.toList`. -/
-def sliceSpan? (source : NTokens τ) (span : Span.Absolute) : Option (KTokens τ) :=
+def sliceSpan? (source : NTokens τ) (span : Span) : Option (KTokens τ) :=
   if span.Fits source.tokenCount then
     some (source.toKTokens.slice span.start span.length)
   else none

@@ -33,7 +33,7 @@ namespace Silmaril.NBytes
     length; `none` if the span is out of range.
     For well-formed sources the byte denotation and length of the result equal those of the
     corresponding sublist of `source.toList.map UInt8.ofNat`. -/
-def sliceSpan? (source : NBytes) (span : Span.Absolute) : Option KBytes :=
+def sliceSpan? (source : NBytes) (span : Span) : Option KBytes :=
   if span.Fits source.byteLen then
     some (source.toKBytes.slice span.start span.length)
   else none

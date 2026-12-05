@@ -33,14 +33,14 @@ variable {τ : Type u}
 -- ============================================================
 
 /-- `sliceSpan?` succeeds exactly when the span fits the token count. -/
-theorem sliceSpan?_eq_some_iff {source : NTokens τ} {span : Absolute}
+theorem sliceSpan?_eq_some_iff {source : NTokens τ} {span : Span}
     {result : KTokens τ} :
     source.sliceSpan? span = some result ↔
     span.Fits source.tokenCount ∧
     result = source.toKTokens.slice span.start span.length :=
   Silmaril.Proofs.Prelude.Span.NTokens.slice_eq_some_iff
 
-theorem sliceSpan?_eq_none_iff {source : NTokens τ} {span : Absolute} :
+theorem sliceSpan?_eq_none_iff {source : NTokens τ} {span : Span} :
     source.sliceSpan? span = none ↔ ¬ span.Fits source.tokenCount := by
   unfold NTokens.sliceSpan?
   split <;> simp_all
@@ -51,7 +51,7 @@ theorem sliceSpan?_eq_none_iff {source : NTokens τ} {span : Absolute} :
 
 /-- For well-formed sources, the binary result has exactly `span.length` tokens. -/
 theorem size_sliceSpan? {source : NTokens τ} (hwf : source.wf = true)
-    {span : Absolute} {result : KTokens τ}
+    {span : Span} {result : KTokens τ}
     (h : source.sliceSpan? span = some result) :
     result.size = span.length :=
   (Silmaril.Proofs.Prelude.Span.NTokens.slice_spec hwf h).1
@@ -63,7 +63,7 @@ theorem size_sliceSpan? {source : NTokens τ} (hwf : source.wf = true)
 /-- For well-formed sources, the ordered token list of the binary slice equals the
     corresponding sublist of the source's in-order traversal. -/
 theorem toList_sliceSpan? {source : NTokens τ} (hwf : source.wf = true)
-    {span : Absolute} {result : KTokens τ}
+    {span : Span} {result : KTokens τ}
     (h : source.sliceSpan? span = some result) :
     result.toList = (source.toList.drop span.start).take span.length :=
   (Silmaril.Proofs.Prelude.Span.NTokens.slice_spec hwf h).2
@@ -74,7 +74,7 @@ theorem toList_sliceSpan? {source : NTokens τ} (hwf : source.wf = true)
 
 /-- For well-formed sources, indexed lookup on the binary slice agrees with the source. -/
 theorem get?_sliceSpan? {source : NTokens τ} (hwf : source.wf = true)
-    {span : Absolute} {result : KTokens τ}
+    {span : Span} {result : KTokens τ}
     (h : source.sliceSpan? span = some result)
     (index : Nat) :
     result.get? index =

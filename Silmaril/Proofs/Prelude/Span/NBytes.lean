@@ -14,19 +14,19 @@ namespace Silmaril.Proofs.Prelude.Span.NBytes
 open Silmaril Silmaril.NBytes Silmaril.Span
 
 /-- `sliceSpan?` succeeds exactly when the span fits the byte length. -/
-theorem slice_eq_some_iff {source : NBytes} {span : Absolute} {result : KBytes} :
+theorem slice_eq_some_iff {source : NBytes} {span : Span} {result : KBytes} :
     source.sliceSpan? span = some result ↔
     span.Fits source.byteLen ∧ result = source.toKBytes.slice span.start span.length := by
   unfold NBytes.sliceSpan?
   split <;> simp_all [eq_comm]
 
 /-- For well-formed sources, a successful slice has the right byte length and ordered bytes. -/
-theorem slice_spec {source : NBytes} (hwf : source.wf = true) {span : Absolute}
+theorem slice_spec {source : NBytes} (hwf : source.wf = true) {span : Span}
     {result : KBytes} (h : source.sliceSpan? span = some result) :
     result.len = span.length ∧
     result.toList = (source.toList.map (fun b => UInt8.ofNat b) |>.drop span.start).take span.length := by
   obtain ⟨fits, rfl⟩ := slice_eq_some_iff.mp h
-  simp only [Absolute.Fits, Absolute.stop] at fits
+  simp only [Span.Fits, Span.stop] at fits
   have hlen : source.toKBytes.len = source.byteLen := NBytes.toKBytes_byteLen_eq hwf
   constructor
   · exact KBytes.len_slice source.toKBytes span.start span.length

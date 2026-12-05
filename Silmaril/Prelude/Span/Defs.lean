@@ -7,64 +7,49 @@ whose start is expressed as a signed displacement. Empty spans may sit on a boun
 
 @[expose] public section
 
-namespace Silmaril.Span
+namespace Silmaril
 
-/-- The interval `[start, start + length)` in absolute coordinates. -/
-structure Absolute where
+/-- The interval `[start, start + length)`. The same structure is used for ambient and
+parent-relative natural coordinates. -/
+structure Span where
   start : Nat
   length : Nat
   deriving DecidableEq, Repr
 
-namespace Absolute
+namespace Span
 
 /-- The exclusive end of the span. -/
-def stop (span : Absolute) : Nat := span.start + span.length
+def stop (span : Span) : Nat := span.start + span.length
 
 /-- Build a span from a start and exclusive end, rejecting reversed bounds. -/
-def ofBounds (start stop : Nat) : Option Absolute :=
+def ofBounds (start stop : Nat) : Option Span :=
   if start ≤ stop then some ⟨start, stop - start⟩ else none
 
 /-- The span lies in the coordinate space `[0, limit)`. An empty span at `limit` fits. -/
-def Fits (span : Absolute) (limit : Nat) : Prop := span.stop ≤ limit
+def Fits (span : Span) (limit : Nat) : Prop := span.stop ≤ limit
 
-instance (span : Absolute) (limit : Nat) : Decidable (span.Fits limit) :=
+instance (span : Span) (limit : Nat) : Decidable (span.Fits limit) :=
   inferInstanceAs (Decidable (span.stop ≤ limit))
 
 /-- Both boundaries of the child lie between the parent's boundaries. -/
-def Within (child parent : Absolute) : Prop :=
+def Within (child parent : Span) : Prop :=
   parent.start ≤ child.start ∧ child.stop ≤ parent.stop
 
-instance (child parent : Absolute) : Decidable (child.Within parent) :=
+instance (child parent : Span) : Decidable (child.Within parent) :=
   inferInstanceAs (Decidable (parent.start ≤ child.start ∧ child.stop ≤ parent.stop))
 
-end Absolute
+/-- Restore a child from parent-relative natural coordinates when it fits. -/
+def reconstruct (relative parent : Span) : Option Span :=
+  if relative.Fits parent.length then
+    some ⟨parent.start + relative.start, relative.length⟩
+  else none
 
-/-- A natural start offset from the parent's start, with a natural length. -/
-structure Relative where
-  offset : Nat
-  length : Nat
-  deriving DecidableEq, Repr
-
-namespace Relative
-
-def Fits (span : Relative) (parentLength : Nat) : Prop :=
-  span.offset + span.length ≤ parentLength
-
-instance (span : Relative) (parentLength : Nat) : Decidable (span.Fits parentLength) :=
-  inferInstanceAs (Decidable (span.offset + span.length ≤ parentLength))
-
-/-- Restore an absolute child when the relative span fits inside the parent. -/
-def reconstruct (span : Relative) (parent : Absolute) : Option Absolute :=
-  if span.Fits parent.length then some ⟨parent.start + span.offset, span.length⟩ else none
-
-/-- Erase the absolute origin of a contained child. -/
-def erase (parent child : Absolute) : Option Relative :=
+/-- Erase the parent's origin from a contained child. -/
+def erase (parent child : Span) : Option Span :=
   if child.Within parent then some ⟨child.start - parent.start, child.length⟩ else none
 
-end Relative
-
 /-- A signed displacement from the parent's start. Negative offsets place the start before
-the parent's start. This coordinate type can describe spans outside the parent. -/
+ the parent's start. This coordinate type can describe spans outside the parent. -/
 structure SignedRelative where
   offset : Int
   length : Nat
@@ -82,14 +67,14 @@ instance (span : SignedRelative) (parentStart limit : Nat) : Decidable (span.Fit
     (0 ≤ (parentStart : Int) + span.offset ∧
       (parentStart : Int) + span.offset + (span.length : Int) ≤ (limit : Int)))
 
-/-- Restore an absolute span, rejecting a negative absolute start. Use `Fits` when the
+/-- Restore a natural span, rejecting a negative absolute start. Use `Fits` when the
 ambient coordinate space also has an upper bound. -/
-def reconstruct (span : SignedRelative) (parentStart : Nat) : Option Absolute :=
+def reconstruct (span : SignedRelative) (parentStart : Nat) : Option Span :=
   let start := (parentStart : Int) + span.offset
   if 0 ≤ start then some ⟨start.toNat, span.length⟩ else none
 
 /-- Erase the origin using signed subtraction, so starts before the origin are preserved. -/
-def erase (parentStart : Nat) (child : Absolute) : SignedRelative :=
+def erase (parentStart : Nat) (child : Span) : SignedRelative :=
   ⟨(child.start : Int) - (parentStart : Int), child.length⟩
 
 end SignedRelative
@@ -104,20 +89,22 @@ structure EndRelative where
 namespace EndRelative
 
 /-- The restored start and exclusive end lie in the ambient coordinate space. -/
-def Fits (span : EndRelative) (parent : Absolute) (limit : Nat) : Prop :=
+def Fits (span : EndRelative) (parent : Span) (limit : Nat) : Prop :=
   SignedRelative.Fits ⟨span.offset, span.length⟩ parent.stop limit
 
-instance (span : EndRelative) (parent : Absolute) (limit : Nat) : Decidable (span.Fits parent limit) :=
+instance (span : EndRelative) (parent : Span) (limit : Nat) : Decidable (span.Fits parent limit) :=
   inferInstanceAs (Decidable (SignedRelative.Fits ⟨span.offset, span.length⟩ parent.stop limit))
 
 /-- Restore from the parent's exclusive end, rejecting a negative absolute start. -/
-def reconstruct (span : EndRelative) (parent : Absolute) : Option Absolute :=
+def reconstruct (span : EndRelative) (parent : Span) : Option Span :=
   SignedRelative.reconstruct ⟨span.offset, span.length⟩ parent.stop
 
 /-- Erase the origin using the parent's exclusive end as the reference point. -/
-def erase (parent child : Absolute) : EndRelative :=
+def erase (parent child : Span) : EndRelative :=
   ⟨(child.start : Int) - (parent.stop : Int), child.length⟩
 
 end EndRelative
 
-end Silmaril.Span
+end Span
+
+end Silmaril

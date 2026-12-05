@@ -29,12 +29,12 @@ open Silmaril.Span Silmaril.Proofs.Prelude.Span.NBytes
 -- ============================================================
 
 /-- `sliceSpan?` succeeds exactly when the span fits the byte length. -/
-theorem sliceSpan?_eq_some_iff {source : NBytes} {span : Absolute} {result : KBytes} :
+theorem sliceSpan?_eq_some_iff {source : NBytes} {span : Span} {result : KBytes} :
     source.sliceSpan? span = some result ↔
     span.Fits source.byteLen ∧ result = source.toKBytes.slice span.start span.length :=
   Silmaril.Proofs.Prelude.Span.NBytes.slice_eq_some_iff
 
-theorem sliceSpan?_eq_none_iff {source : NBytes} {span : Absolute} :
+theorem sliceSpan?_eq_none_iff {source : NBytes} {span : Span} :
     source.sliceSpan? span = none ↔ ¬ span.Fits source.byteLen := by
   unfold NBytes.sliceSpan?
   split <;> simp_all
@@ -44,7 +44,7 @@ theorem sliceSpan?_eq_none_iff {source : NBytes} {span : Absolute} :
 -- ============================================================
 
 /-- The binary slice always has the requested byte length. -/
-theorem len_sliceSpan? {source : NBytes} {span : Absolute} {result : KBytes}
+theorem len_sliceSpan? {source : NBytes} {span : Span} {result : KBytes}
     (h : source.sliceSpan? span = some result) :
     result.len = span.length := by
   obtain ⟨_, rfl⟩ := sliceSpan?_eq_some_iff.mp h
@@ -57,7 +57,7 @@ theorem len_sliceSpan? {source : NBytes} {span : Absolute} {result : KBytes}
 /-- For well-formed sources, the byte list of the slice equals the corresponding sublist of
     `source.toList.map UInt8.ofNat` (the n-ary byte stream embedded into `UInt8`). -/
 theorem toList_sliceSpan? {source : NBytes} (hwf : source.wf = true)
-    {span : Absolute} {result : KBytes}
+    {span : Span} {result : KBytes}
     (h : source.sliceSpan? span = some result) :
     result.toList =
     (source.toList.map (fun b => UInt8.ofNat b) |>.drop span.start).take span.length :=

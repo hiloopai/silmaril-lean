@@ -81,16 +81,16 @@ theorem adjacent_union (left right : Interval) (hleft : left.lo ≤ left.hi)
   simp only [toFinset, Finset.mem_union, Finset.mem_Ico]
   omega
 
-theorem toAbsolute?_ofAbsolute (span : Span.Absolute) :
+theorem toAbsolute?_ofAbsolute (span : Span) :
     (ofAbsolute span).toAbsolute? = some span :=
-  Span.Absolute.ofBounds_eq_some_iff.mpr ⟨rfl, rfl⟩
+  Span.ofBounds_eq_some_iff.mpr ⟨rfl, rfl⟩
 
 theorem toAbsolute?_eq_none_iff {i : Interval} : i.toAbsolute? = none ↔ i.hi < i.lo :=
-  Span.Absolute.ofBounds_eq_none_iff
+  Span.ofBounds_eq_none_iff
 
-theorem ofAbsolute_of_toAbsolute?_eq_some {i : Interval} {span : Span.Absolute}
+theorem ofAbsolute_of_toAbsolute?_eq_some {i : Interval} {span : Span}
     (h : i.toAbsolute? = some span) : ofAbsolute span = i := by
-  obtain ⟨start, stop⟩ := Span.Absolute.ofBounds_eq_some_iff.mp h
+  obtain ⟨start, stop⟩ := Span.ofBounds_eq_some_iff.mp h
   cases i
   simp only [ofAbsolute, start, stop]
 

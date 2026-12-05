@@ -84,7 +84,7 @@ def ofFile {pageLog : Nat} (file : Machine.HDD.File pageLog) : ByteObservation :
 end ByteObservation
 
 /-- `candidate` is the slice of `source` selected by a span that fits inside it. -/
-def spanCandidate (source : KBytes) (span : Span.Absolute) (candidate : List UInt8) : Prop :=
+def spanCandidate (source : KBytes) (span : Span) (candidate : List UInt8) : Prop :=
   span.Fits source.len ∧ candidate = (source.toList.drop span.start).take span.length
 
 end Silmaril.PossibleString

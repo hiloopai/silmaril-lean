@@ -18,15 +18,15 @@ variable {Ann : Type u} {Val : Type v}
 
 /-- Erasing a supplied leaf produces a ref whose relative span reconstructs
 to the original absolute span. -/
-theorem erase_supplied_ref {root abs : Span.Absolute} {val : Val}
+theorem erase_supplied_ref {root abs : Span} {val : Val}
     (h : abs.Within root) :
-    ∃ rel : Span.Relative,
+    ∃ rel : Span,
       RCST.erase root (.leaf (.supplied abs val) : RCST Ann Val) = some (.leaf (.ref rel)) ∧
       rel.reconstruct root = some abs :=
   Silmaril.Proofs.Formats.RelativeCST.erase_supplied_ref h
 
 /-- Erase then reconstruct recovers the byte slice when the source is consistent. -/
-theorem reconstruct_erase_supplied {root abs : Span.Absolute} {source : KBytes}
+theorem reconstruct_erase_supplied {root abs : Span} {source : KBytes}
     {bytes : KBytes} {val : Val}
     (h_within : abs.Within root)
     (h_slice  : source.sliceSpan? abs = some bytes) :
@@ -36,12 +36,12 @@ theorem reconstruct_erase_supplied {root abs : Span.Absolute} {source : KBytes}
   Silmaril.Proofs.Formats.RelativeCST.reconstruct_erase_supplied h_within h_slice
 
 /-- A ref leaf is a fixed point of erase. -/
-@[simp] theorem erase_ref {root : Span.Absolute} {rel : Span.Relative} :
+@[simp] theorem erase_ref {root : Span} {rel : Span} :
     RCST.erase root (.leaf (.ref rel) : RCST Ann Val) = some (.leaf (.ref rel)) :=
   Silmaril.Proofs.Formats.RelativeCST.erase_ref_self
 
 /-- A node's shape (annotation and span) is preserved by erase. -/
-theorem erase_node_shape {root : Span.Absolute} {ann : Ann} {span : Span.Absolute}
+theorem erase_node_shape {root : Span} {ann : Ann} {span : Span}
     {children : List (RCST Ann Val)} {erased : RCST Ann Unit}
     (h : RCST.erase root (.node ann span children) = some erased) :
     ∃ cs', erased = .node ann span cs' :=
@@ -52,7 +52,7 @@ theorem erase_node_shape {root : Span.Absolute} {ann : Ann} {span : Span.Absolut
 /-- **Full tree-level coherence**: under `SourceConsistent`, erasing and then
 reconstructing a tree both succeed. The mutual inductive proof proceeds through
 all children simultaneously. -/
-theorem erase_reconstruct_tree {source : KBytes} {root : Span.Absolute}
+theorem erase_reconstruct_tree {source : KBytes} {root : Span}
     {tree : RCST Ann Val}
     (hcons : SourceConsistent source root tree) :
     ∃ (erased : RCST Ann Unit) (result : RCST Ann KBytes),

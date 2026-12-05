@@ -31,12 +31,12 @@ theorem join_toNat {lo hi : Nat} (low : BitVec lo) (high : BitVec hi) :
     (join low high).toNat = high.toNat <<< lo ||| low.toNat :=
   Proofs.Prelude.ByteVec.BitVec.join_toNat low high
 
-theorem slice?_eq_some_iff {n : Nat} {x : BitVec n} {span : Span.Relative} :
+theorem slice?_eq_some_iff {n : Nat} {x : BitVec n} {span : Span} :
     (slice? x span).isSome = span.Fits n :=
   Proofs.Prelude.ByteVec.BitVec.slice?_eq_some_iff
 
-theorem slice_toNat {n : Nat} (x : BitVec n) (span : Span.Relative) (h : span.Fits n) :
-    (slice x span h).toNat = x.toNat >>> span.offset % 2 ^ span.length :=
+theorem slice_toNat {n : Nat} (x : BitVec n) (span : Span) (h : span.Fits n) :
+    (slice x span h).toNat = x.toNat >>> span.start % 2 ^ span.length :=
   Proofs.Prelude.ByteVec.BitVec.slice_toNat x span h
 
 end BitVec
@@ -84,17 +84,17 @@ theorem getByte?_eq_some_iff {n : Nat} (x : ByteVec n) (i : Nat) :
     (getByte? x i).isSome = (i < n) :=
   Proofs.Prelude.ByteVec.ByteVec.getByte?_eq_some_iff x i
 
-theorem slice_toListLE {n : Nat} (x : ByteVec n) (r : Span.Relative)
+theorem slice_toListLE {n : Nat} (x : ByteVec n) (r : Span)
     (h : r.Fits n) :
-    (slice x r h).toListLE = (x.toListLE.drop r.offset).take r.length :=
+    (slice x r h).toListLE = (x.toListLE.drop r.start).take r.length :=
   Proofs.Prelude.ByteVec.ByteVec.slice_toListLE x r h
 
-theorem slice?_eq_some_iff {n : Nat} {x : ByteVec n} {span : Span.Relative} :
+theorem slice?_eq_some_iff {n : Nat} {x : ByteVec n} {span : Span} :
     (slice? x span).isSome = span.Fits n :=
   Proofs.Prelude.ByteVec.ByteVec.slice?_eq_some_iff
 
-theorem slice_toNat {n : Nat} (x : ByteVec n) (span : Span.Relative) (h : span.Fits n) :
-    (slice x span h).toNat = x.toNat >>> (8 * span.offset) % 2 ^ (8 * span.length) :=
+theorem slice_toNat {n : Nat} (x : ByteVec n) (span : Span) (h : span.Fits n) :
+    (slice x span h).toNat = x.toNat >>> (8 * span.start) % 2 ^ (8 * span.length) :=
   Proofs.Prelude.ByteVec.ByteVec.slice_toNat x span h
 
 theorem toListLE_length {n : Nat} (x : ByteVec n) : x.toListLE.length = n :=

@@ -24,7 +24,7 @@ open Silmaril.Machine
 open Silmaril.Cellwise.Footprint Silmaril.Footprint Silmaril.Interval
 
 structure Placed where
-  span : Span.Absolute
+  span : Span
   nonempty : 0 < span.length
   permissions : Process.Permissions
   memory : Machine.Memory
@@ -88,7 +88,7 @@ example :
       placed.restrictedRead 4 = some 0x2A := by
   simp [backed, restrictedRead, restrictedMemory, permissionAt, scope,
     Memory.mem_footprint, Machine.Memory.restrictScope,
-    Machine.Memory.ofReader, Process.Permissions.allows, Span.Absolute.stop]
+    Machine.Memory.ofReader, Process.Permissions.allows, Span.stop]
 
 example :
     let placed : Placed :=
@@ -99,7 +99,7 @@ example :
       placed.restrictedRead 5 = none := by
   simp [restrictedRead, restrictedMemory, permissionAt, scope,
     Machine.Memory.restrictScope, Machine.Memory.ofReader,
-    Process.Permissions.allows, Span.Absolute.stop]
+    Process.Permissions.allows, Span.stop]
 
 example :
     let placed : Placed :=
@@ -109,7 +109,7 @@ example :
     placed.backed 8 ∧ placed.permissionAt 8 = none ∧ placed.restrictedRead 8 = none := by
   simp [backed, restrictedRead, restrictedMemory, permissionAt, scope,
     Memory.mem_footprint, Machine.Memory.restrictScope,
-    Machine.Memory.ofReader, Span.Absolute.stop]
+    Machine.Memory.ofReader, Span.stop]
 
 example :
     let placed : Placed :=
@@ -118,7 +118,7 @@ example :
     placed.span.start + placed.span.length = 7 ∧
       placed.permissionAt 7 = none ∧ placed.restrictedRead 7 = none := by
   simp [restrictedRead, restrictedMemory, permissionAt, scope,
-    Machine.Memory.restrictScope, Machine.Memory.ofReader, Span.Absolute.stop]
+    Machine.Memory.restrictScope, Machine.Memory.ofReader, Span.stop]
 
 end Placed
 

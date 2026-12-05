@@ -92,14 +92,14 @@ significant tokens.  Returns `none` when the tokens are immediately adjacent
 The gap bytes are **known uncovered**: they are JSON whitespace that `klex`
 intentionally dropped.  They are not unknown source — the lexer accounted
 for them. -/
-def triviaGap (a b : KToken) : Option Span.Absolute :=
+def triviaGap (a b : KToken) : Option Span :=
   if a.span.stop < b.span.start
   then some ⟨a.span.stop, b.span.start - a.span.stop⟩
   else none
 
 /-- All known uncovered regions between consecutive tokens in the list.
 Each entry is a whitespace byte range not covered by any token. -/
-def triviaGaps (toks : List KToken) : List Span.Absolute :=
+def triviaGaps (toks : List KToken) : List Span :=
   (toks.zip toks.tail).filterMap (fun (a, b) => triviaGap a b)
 
 -- ---------------------------------------------------------------------------
@@ -147,9 +147,9 @@ def innerTokensFootprint (file : FileId) (innerToks : List KToken) : Footprint F
 
 /-- Build the erased leaf (a `ref`) for `tok` relative to `root`.  Returns
 `none` when `tok.span` does not lie within `root`. -/
-def tokenErasedRCST (root : Span.Absolute) (tok : KToken) :
+def tokenErasedRCST (root : Span) (tok : KToken) :
     Option (RCST Unit Unit) := do
-  let rel ← Span.Relative.erase root tok.span
+  let rel ← Span.erase root tok.span
   return .leaf (.ref rel)
 
 /-- Build an `RCST Unit KBytes` leaf for `tok` by slicing `source`.  Returns

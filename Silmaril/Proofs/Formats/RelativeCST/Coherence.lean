@@ -17,26 +17,38 @@ variable {Ann : Type u} {Val : Type v}
 
 /-! ## Leaf-level coherence -/
 
-/-- `Span.Relative.erase root abs = some rel` whenever `abs.Within root`. -/
-private theorem relative_erase_some {root abs : Span.Absolute} (h : abs.Within root) :
-    ∃ rel, Span.Relative.erase root abs = some rel :=
+/-- `Span.erase root abs = some rel` whenever `abs.Within root`. -/
+private theorem relative_erase_some {root abs : Span} (h : abs.Within root) :
+    ∃ rel, Span.erase root abs = some rel :=
   -- Provide explicit witness to avoid metavariable holes from anonymous `_`.
-  ⟨⟨abs.start - root.start, abs.length⟩, by simp [Span.Relative.erase, h]⟩
+  ⟨⟨abs.start - root.start, abs.length⟩, by simp [Span.erase, h]⟩
 
 /-- Erasing a supplied leaf produces a ref whose relative span reconstructs
 to the original absolute span. -/
-theorem erase_supplied_ref {root abs : Span.Absolute} {val : Val}
+theorem erase_supplied_ref {root abs : Span} {val : Val}
     (h : abs.Within root) :
-    ∃ rel : Span.Relative,
+    ∃ rel : Span,
       RCST.erase root (.leaf (.supplied abs val) : RCST Ann Val) = some (.leaf (.ref rel)) ∧
       rel.reconstruct root = some abs := by
   obtain ⟨rel, h_rel⟩ := relative_erase_some h
   exact ⟨rel,
     by simp [RCST.erase, h_rel],
-    by rwa [← Span.Relative.erase_eq_some_iff]⟩
+    by
+      apply Span.reconstruct_eq_some_iff.mpr
+      rcases Span.erase_eq_some_iff.mp h_rel with ⟨h_within, h_start, h_length⟩
+      change root.start ≤ abs.start ∧ abs.start + abs.length ≤ root.start + root.length at h_within
+      constructor
+      · change rel.start + rel.length ≤ root.length
+        rw [h_start, h_length]
+        change abs.start - root.start + abs.length ≤ root.length
+        omega
+      · constructor
+        · change abs.start = root.start + rel.start
+          omega
+        · exact h_length.symm⟩
 
 /-- Erase then reconstruct recovers the byte slice when the source is consistent. -/
-theorem reconstruct_erase_supplied {root abs : Span.Absolute} {source : KBytes}
+theorem reconstruct_erase_supplied {root abs : Span} {source : KBytes}
     {bytes : KBytes} {val : Val}
     (h_within : abs.Within root)
     (h_slice  : source.sliceSpan? abs = some bytes) :
@@ -47,7 +59,7 @@ theorem reconstruct_erase_supplied {root abs : Span.Absolute} {source : KBytes}
   exact ⟨.leaf (.ref rel), h_erase, by simp [RCST.reconstruct, h_rel, h_slice]⟩
 
 /-- A ref leaf is a fixed point of erase. -/
-theorem erase_ref_self {root : Span.Absolute} {rel : Span.Relative} :
+theorem erase_ref_self {root : Span} {rel : Span} :
     RCST.erase root (.leaf (.ref rel) : RCST Ann Val) = some (.leaf (.ref rel)) := rfl
 
 /-! ## Full tree-level coherence
@@ -61,7 +73,7 @@ node. -/
 -- Under SourceConsistent, erase and reconstruct both succeed.
 -- Note: erase_reconstruct_tree is non-private because Thms.lean re-exports it.
 mutual
-  theorem erase_reconstruct_tree {source : KBytes} {root : Span.Absolute}
+  theorem erase_reconstruct_tree {source : KBytes} {root : Span}
       {tree : RCST Ann Val}
       (hcons : SourceConsistent source root tree) :
       ∃ (erased : RCST Ann Unit) (result : RCST Ann KBytes),
@@ -91,7 +103,7 @@ mutual
                by simp [RCST.reconstruct, h_r]⟩
   termination_by sizeOf tree
 
-  private theorem erase_reconstruct_list {source : KBytes} {root : Span.Absolute}
+  private theorem erase_reconstruct_list {source : KBytes} {root : Span}
       {trees : List (RCST Ann Val)}
       (hcons : ∀ c ∈ trees, SourceConsistent source root c) :
       ∃ (erased : List (RCST Ann Unit)) (result : List (RCST Ann KBytes)),
@@ -122,7 +134,7 @@ mutual
 end
 
 /-- `erase` is shape-preserving: a node stays a node with the same annotation and span. -/
-theorem erase_node_shape {root : Span.Absolute} {ann : Ann} {span : Span.Absolute}
+theorem erase_node_shape {root : Span} {ann : Ann} {span : Span}
     {children : List (RCST Ann Val)} {erased : RCST Ann Unit}
     (h : RCST.erase root (.node ann span children) = some erased) :
     ∃ cs', erased = .node ann span cs' := by
