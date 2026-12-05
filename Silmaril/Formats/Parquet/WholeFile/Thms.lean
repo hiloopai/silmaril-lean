@@ -1,8 +1,10 @@
 module
 
 public import Silmaril.Formats.Parquet.WholeFile.Defs
-import Silmaril.Formats.Parquet.Int32ByteArrayGroup.Thms
+public import Silmaril.Formats.Parquet.Int32ByteArrayGroup.Thms
 import Silmaril.Semantics.Relational.FormatRelation.Thms
+import Batteries.Data.List.Lemmas
+public import Mathlib.Data.List.Forall2
 
 /-! Soundness and profile laws for the declarative whole-file clause. -/
 
@@ -28,7 +30,7 @@ theorem derivation_group_wire {limits : Limits} {derivation : Derivation limits}
       GroupWire derivation.checked limits index rows :=
   derivation.groupWire index bound
 
-theorem derivation_of_complete_read
+def derivation_of_complete_read
     {limits : Limits} {source : Silmaril.Formats.Bytes} {int32 byteArray : Field}
     {checked : Checked int32 byteArray} {groups : List (List Row)}
     (openedPlain : openFile limits source int32 byteArray = .ok checked)
@@ -37,14 +39,38 @@ theorem derivation_of_complete_read
     (orderedBindings : checked.int32Binding.columnOrdinal = 0 ∧
       checked.byteArrayBinding.columnOrdinal = 1)
     (read : (List.range checked.snapshot.groupCount).mapM
-      (checked.readGroup limits) = .ok groups)
-    (groupCount : groups.length = checked.snapshot.groupCount)
-    (groupWire : ∀ index, index < checked.snapshot.groupCount →
-      ∃ rows, groups[index]? = some rows ∧ GroupWire checked limits index rows) :
-    ∃ derivation : Derivation limits,
-      derivation.bytes = source ∧ derivation.groups = groups := by
-  exact ⟨⟨source, int32, byteArray, checked, groups, openedPlain, opened,
-    allLeaves, orderedBindings, read, groupCount, groupWire⟩, rfl, rfl⟩
+      (checked.readGroup limits) = .ok groups) :
+    Derivation limits := by
+  have paired : List.Forall₂
+      (fun index rows => checked.readGroup limits index = .ok rows)
+      (List.range checked.snapshot.groupCount) groups :=
+    (List.mapM_eq_ok_iff_forall₂).mp read
+  have groupCount : groups.length = checked.snapshot.groupCount := by
+    exact paired.length_eq.symm.trans List.length_range
+  have groupWire : ∀ index, index < checked.snapshot.groupCount →
+      ∃ rows, groups[index]? = some rows ∧ GroupWire checked limits index rows := by
+    intro index bound
+    have groupBound : index < groups.length := by simpa [groupCount] using bound
+    let rows := groups.get ⟨index, groupBound⟩
+    have decoded : checked.readGroup limits index = .ok rows :=
+      by simpa [rows] using paired.get (by simpa using bound) groupBound
+    exact ⟨rows, by simp [rows, groupBound], readGroup_wire decoded⟩
+  exact ⟨source, int32, byteArray, checked, groups, openedPlain, opened,
+    allLeaves, orderedBindings, read, groupCount, groupWire⟩
+
+theorem valid_of_complete_read
+    {limits : Limits} {source : Silmaril.Formats.Bytes} {int32 byteArray : Field}
+    {checked : Checked int32 byteArray} {groups : List (List Row)}
+    (openedPlain : openFile limits source int32 byteArray = .ok checked)
+    (opened : openFileOrdered limits source int32 byteArray = .ok checked)
+    (allLeaves : checked.snapshot.metadata.schema.length = 3)
+    (orderedBindings : checked.int32Binding.columnOrdinal = 0 ∧
+      checked.byteArrayBinding.columnOrdinal = 1)
+    (read : (List.range checked.snapshot.groupCount).mapM
+      (checked.readGroup limits) = .ok groups) :
+    valid source (observation int32 byteArray groups) := by
+  refine ⟨limits, derivation_of_complete_read openedPlain opened allLeaves orderedBindings read, rfl, ?_⟩
+  rfl
 
 theorem derivation_schema_order {limits : Limits} {derivation : Derivation limits} :
     derivation.checked.int32Binding.columnOrdinal = 0 ∧

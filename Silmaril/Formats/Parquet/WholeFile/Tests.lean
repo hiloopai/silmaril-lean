@@ -24,22 +24,50 @@ private def v1 : Bytes :=
 private def badV1 : Bytes :=
   ⟨include_bytes "../../../../data/parquet-plain-byte-array-file/plain-byte-array-v1-bad-length.parquet"⟩
 
+private def reversedV1 : Bytes :=
+  ⟨include_bytes "../../../../data/parquet-plain-byte-array-file/reversed-plain-v1.parquet"⟩
+
 private def ordinal : Field := ⟨"ordinal", .required⟩
 private def payload : Field := ⟨"payload", .optional⟩
+
+private def payloadSlots (group : Nat) : List (Option Bytes) :=
+  if group = 0 then
+    [some .empty, none, some (Bytes.ofList [0xFF, 0, 0x80, 0]),
+      some (Bytes.ofList (List.replicate 48 120 ++ [0]))] ++
+      List.replicate 4 none ++
+      [some (Bytes.ofList [0, 0]), some (Bytes.ofList [0xC3, 0xA9, 0]), none,
+        some (Bytes.ofList (List.replicate 36 121 ++ [0]))]
+  else
+    [some .empty, none, some (Bytes.ofList [0xFF, 0, 0x80, 1]),
+      some (Bytes.ofList (List.replicate 48 120 ++ [1]))] ++
+      List.replicate 4 none ++
+      [some (Bytes.ofList [0, 1]), some (Bytes.ofList [0xC3, 0xA9, 1]), none,
+        some (Bytes.ofList (List.replicate 36 121 ++ [1]))]
+
+private def expectedRows (group : Nat) : List Row :=
+  (payloadSlots group).zipIdx.map fun (value, row) =>
+    (some (Int32.ofNat (12 * group + row)), value)
 
 #guard match openFileOrdered {} v1 ordinal payload with
   | .ok checked =>
       checked.int32Binding.columnOrdinal = 0 && checked.byteArrayBinding.columnOrdinal = 1
   | .error _ => False
 
+#guard readFileRowGroup {} v1 ordinal payload 0 = .ok (expectedRows 0)
+#guard readFileRowGroup {} v1 ordinal payload 1 = .ok (expectedRows 1)
+
 #guard match openFileOrdered {} v1 payload ordinal with
   | .error (.inl (.bind .int32 (.leafMismatch 1 _))) => True
   | _ => False
 
+#guard match openFileOrdered {} reversedV1 ordinal payload with
+  | .error (.inr (.int32Position 1)) => True
+  | _ => False
+
 #guard match openFileOrdered {} badV1 ordinal payload with
-  | .ok checked => match checked.readGroup {} 1 with
-      | .error _ => True
-      | .ok _ => False
+  | .ok checked => checked.readGroup {} 1 ==
+      .error (.byteArray (.page 1 1 "payload" 1 608
+        (.decode (.scalar (.plain .truncated)))))
   | .error _ => False
 
 end Silmaril.Formats.Parquet.WholeFile
