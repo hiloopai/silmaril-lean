@@ -1,14 +1,20 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
+import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
+import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
+meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
+meta import tests.cerberus.BmcCachedCatChecks
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcGlobalScalarInit
 
 open Silmaril.Cerberus Core Bmc Bmc.GlobalScalarInit Bmc.Preexec Bmc.PreexecCat
+open Bmc.CoreVariadic (ScalarValues)
 
 private def sym (n : Nat) (display : String) : Sym := ⟨⟨[]⟩, n, .id display⟩
 private def global : Sym := sym 1 "g"
@@ -108,5 +114,103 @@ private def tail : SourceInput Unit :=
       ⟨fun i => i.val == 0, fun _ _ => false, fun _ => false, fun _ => none, fun _ _ => false⟩⟩
   return c.checkPartition p && (GenericExtraction.projectedActions p () c false).map (fun a => a.id) == [21] &&
     (GenericExtraction.footprint p () c false).guardTrue == [20, 21]
+
+private def reader : Sym := sym 10 "read_g"
+private def loadBinder : Sym := sym 11 "rvalue binder"
+private def loadRef : Sym := sym 11 "rvalue alias"
+private def loadBody (address : Sym) (operand : Sym := loadRef) : Body :=
+  .mk [] (.wseq (.mk [] (.base (some loadBinder, .object .pointer)))
+    (.mk [] (.pure (pexpr address)))
+    (action (.load ctype (.mk [.loc location] (.object .pointer) (.sym operand)) .na)))
+
+private def readFile (address : Sym) (operand : Sym := loadRef) : TypedFile :=
+  { file with
+    funs := Map.ofList [(reader, .procedure location none (.loaded .integer) [] (loadBody address operand))]
+    funInfo := Map.ofList [(sym 10 "funinfo alias", (location, ⟨[]⟩, ty, [], false, true))] }
+
+private def readName : Sym := sym 10 "query alias"
+private def readGlobal : Sym := sym 1 "global load alias"
+private def erasedProgram : Core.Dynamics.Program := ⟨none, .normal, ∅, ∅, ∅, [], ∅, ∅, ∅, ∅, ∅⟩
+private def wrong : Core.Dynamics.Val := .object (.pointer (.allocated 99 240))
+private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (pointer, .false), (loadRef, wrong)]
+
+#guard Id.run do
+  let f := readFile readGlobal
+  let some p := BodyRead.prepare f converter readName observed 22 ambient | return false
+  let env := BodyRead.entryEnv p.global ambient
+  let e := p.load
+  let .ok v := Core.Dynamics.evalUpdate ∅ 1 erasedProgram (.mk e.globalAnn () (.sym e.globalRef)) env | return false
+  let some binds := Core.Dynamics.matchPattern e.pattern v | return false
+  let hasValue := match Core.Dynamics.evalUpdate ∅ 1 erasedProgram
+      (.mk e.pointerAnn () (.sym e.pointer)) (Core.Dynamics.extendEnv binds env), env.lookup pointer with
+    | .ok (.object (.pointer (.allocated prov base))), some .false => prov == 9 && base == 240
+    | _, _ => false
+  return hasValue && e.globalRef.key == global.key && e.pointer.key == loadBinder.key &&
+    (CoreVariadic.occurrences [] e.body).map Prod.fst == [[1]] && e.pointerAnn == [.loc location] &&
+    CoreActionMetadata.classify p.id e.action == some ⟨22, .pos, .load .na⟩ &&
+    p.span.base.index == 240 && p.span.max.index == 243 && p.site == some ⟨.int, 240, -128, 127⟩ &&
+    (BodyRead.readPointer p.global p.load ambient).isNone && -- same address, wrong provenance
+    (BodyRead.readPointer p.global p.load ∅).isNone
+
+#guard
+  let f := readFile readGlobal
+  let reject := fun f => (BodyRead.prepare f converter readName observed 22 ambient).isNone
+  reject (readFile pointer) && -- private create binder, not the global key
+  reject (readFile readGlobal readGlobal) && -- bypasses the weak-sequence binder
+  reject {f with funInfo := ∅} &&
+  reject {f with funInfo := Map.ofList [(reader, (location, ⟨[]⟩, ty, [], true, true))]} &&
+  reject {f with funs := Map.ofList [(reader, .procedure location none (.loaded .integer)
+    [(value, .loaded .integer)] (loadBody readGlobal))]} &&
+  (BodyRead.prepare f converter readName observed 21 ambient).isNone
+
+private theorem encodedRange {n : Nat} (w : WitnessSmt.Choices n) (vs : ScalarValues n) :
+    @WitnessSmt.InRange n (ScalarRfScript.encode w vs) := by
+  intro i
+  have he := (ScalarRfScript.encode_represents w vs).rf i
+  simp [WitnessSmt.readInt, he, (w.rf i).isLt]
+
+-- Bounded RC11 checks and the unchanged generic projection on one decoded
+-- model. No expanded-script or external-solver evaluation is used here.
+#guard Id.run do
+  let some g := BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient | return false
+  let source := g.global.source 5 (g.tail 4)
+  let p := g.preexec 4
+  let [init, store, read] := Cat.vertices (ids p).length | return false
+  let event := fun i => if i == init then g.global.event 4 .create else
+    if i == store then g.global.event 4 .store else g.load.event 4
+  let span := fun i => if i == read then g.span else g.global.span
+  let some loc := SameLoc.build (fun i => (event i).form.kind) span | return false
+  let metadata : PreexecSmt.Metadata p := ⟨event, loc,
+    ⟨fun i => i == init, fun _ _ => false, fun _ => false, fun _ => none, fun _ _ => false⟩⟩
+  let fixed := metadata.fixed ()
+  let sites : ScalarRfSmt.Sites (ids p).length := fun i =>
+    if i == read then g.site else if i == store then
+      some ⟨.int, g.global.pointer.2.index, g.global.observed.lo, g.global.observed.hi⟩
+    else none
+  let bounded := fun (w : WitnessSmt.Choices (ids p).length) (vs : ScalarValues (ids p).length) =>
+    let x := ScalarRfSmt.decodedFixed sites fixed vs
+    metadata.checkPartition && (vs.storePayload init).isNone && vs.storePayload store == g.global.payload .store &&
+      (x.witness w).check x.active x.initial &&
+      (match CachedCatChecks.evalChecks (x.env w) Cat.RC11.program with
+      | .ok checks => checks.length == 5 && checks.all id
+      | .error _ => false)
+  let choices : WitnessSmt.Choices (ids p).length := ⟨fun i => if i == read then store else i, fun i => i.val⟩
+  let values : ScalarValues (ids p).length :=
+    ⟨fun i => if i == read then some 17 else none, fun i => if i == store then g.global.payload .store else none⟩
+  let model := ScalarRfScript.encode choices values
+  let w := WitnessSmt.decode model (encodedRange choices values)
+  let decoded := ScalarRfScript.decodeValues _ model
+  let c := metadata.candidate w
+  let blocked := GenericExtraction.footprint p () c false
+  return source.order == [(21, 22), (20, 22), (20, 21)] &&
+    ids p == [20, 21, 22] && p.po == [(21, 22)] && p.asw.isEmpty && p.data.isEmpty && bounded w decoded &&
+    w.rf read == store && decoded.readResult read == some 17 && decoded.storePayload store == some 17 &&
+    !(bounded { w with rf := fun i => if i == read then init else w.rf i } decoded) &&
+    !(bounded w { decoded with readResult := fun _ => some 18 }) &&
+    !(bounded w { readResult := fun _ => some 18, storePayload := fun i => if i == store then some 18 else none }) &&
+    (GenericExtraction.projectedActions p () c false).map (·.id) == [21, 22] &&
+    GenericExtraction.reportRelation p () c false .rf == [(21, 22)] &&
+    GenericExtraction.reportRelation p () c false .co == [] &&
+    blocked.guardTrue == [20, 21, 22] && blocked.rfTrue == [(21, 22)] && blocked.coTrue == [(20, 21)]
 
 end Silmaril.Tests.Cerberus.BmcGlobalScalarInit
