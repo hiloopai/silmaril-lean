@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Frames
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Pdpt
+import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.FaultEnv
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Structural
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent
@@ -44,5 +45,19 @@ example (calls : Pml4Walk.Calls) (env : Fin 18 → Object) (h : env 0 = .nil) :
 #print axioms Pdpt.finish_eval
 #print axioms Pdpt.nilFault_eval
 #print axioms Pdpt.continuation_eval_of_nil
+
+example (calls : Pml4Walk.Calls) :
+    (FaultEnv.mvTerm calls).raw = .lambda Source.mvFormals
+      (.lambda Source.faultFormals Source.remainder Source.faultActuals) Source.mvActuals :=
+  FaultEnv.mvTerm_source calls
+
+#print axioms FaultEnv.faultFormals_eq
+#print axioms FaultEnv.remainder_source
+#print axioms FaultEnv.faultTerm_source
+#print axioms FaultEnv.mvTerm_source
+#print axioms FaultEnv.fault_enter
+#print axioms FaultEnv.faultTerm_eval_of_nil
+#print axioms FaultEnv.mv_enter
+#print axioms FaultEnv.mvTerm_eval_of_nil
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent
