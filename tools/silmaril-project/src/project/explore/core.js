@@ -10,7 +10,8 @@ const HTTPVFS_WORKER_SRI = "sha384-BrR3wW39f7nMD+hl+U8cK/5koOrbeue14Qauqf765b5XI
 const HTTPVFS_WASM_SRI = "sha384-CwaF51S8nw9DzEnqyuX2TtKOMgGc+3pdu8lNwsR0A95D6qEFmY6iEyTn4d4PiHGK";
 const SCHEMA = "silmaril.project-db.v0.1";
 const PARAMS = new URLSearchParams(location.search);
-const DB_URLS = JSON.parse(document.getElementById("db-urls").textContent);
+const DB_CONFIG = document.getElementById("db-urls");
+const DB_URLS = JSON.parse(DB_CONFIG.textContent);
 // The size and SHA-256 of the default database when the page was generated (or null).
 const DB_META = JSON.parse(document.getElementById("db-meta").textContent || "null");
 // Optional project metadata from silmaril.toml and packaged docs when the page was generated (or null).

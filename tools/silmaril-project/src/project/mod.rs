@@ -116,6 +116,9 @@ pub enum Command {
         /// The page
         #[arg(long, default_value = ".lake/silmaril/explore.html")]
         out: PathBuf,
+        /// HTTP Range chunk size in bytes for the default database
+        #[arg(long, value_parser = clap::value_parser!(u32).range(512..=4194304))]
+        vfs_chunk: Option<u32>,
         /// The GitHub repository of the project's sources (https://github.com/<owner>/<repo>):
         /// problems and answers link to their modules there, at `--source-rev`
         #[arg(long, requires = "source_rev")]
@@ -1550,6 +1553,7 @@ pub fn run(command: Command) -> Result<()> {
             dir: DirArg { dir },
             db,
             out,
+            vfs_chunk,
             source_url,
             source_rev,
         } => {
@@ -1614,6 +1618,7 @@ pub fn run(command: Command) -> Result<()> {
             let page = explore::page(
                 &format!("{} · silmaril project", p.name),
                 &urls,
+                vfs_chunk,
                 meta.as_ref(),
                 source.as_ref(),
                 Some(&project_meta),

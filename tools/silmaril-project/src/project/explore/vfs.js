@@ -1,10 +1,6 @@
-// Coalesce demand reads for large databases without making small fixtures
-// fetch disproportionately large blocks.
 const MAX_VFS_CHUNK = 4 * 1024 * 1024;
-const LARGE_DATABASE_BYTES = 64 * 1024 * 1024;
-const LARGE_DATABASE_CHUNK = 64 * 1024;
 function vfsChunkSize(setting, pageSize, size) {
-  const bytes = setting === null && size >= LARGE_DATABASE_BYTES ? LARGE_DATABASE_CHUNK : Number(setting);
+  const bytes = Number(setting);
   const valid = Number.isSafeInteger(bytes) && bytes >= pageSize && bytes <= MAX_VFS_CHUNK && bytes % pageSize === 0;
   if (!valid) return pageSize;
   return size > bytes ? bytes : Math.max(pageSize, Math.floor(size / (2 * pageSize)) * pageSize);
@@ -71,7 +67,9 @@ class SourceChanged extends Error {
 async function lazyBackend(url, pageSize, { size, etag }) {
   if (typeof createDbWorker !== "function") throw new Error("sql.js-httpvfs did not load");
   const tag = versionOf(etag, size), prefix = vfsRangePrefix(url, tag);
-  const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk"), pageSize, size);
+  const defaultUrl = DB_URLS[0] && new URL(DB_URLS[0], location.href).href;
+  const configured = url === defaultUrl ? DB_CONFIG.dataset.vfsChunk : undefined;
+  const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk") ?? configured, pageSize, size);
   const profile = PARAMS.get("vfs-profile") === "1";
   const snapshot = { rangeUrl: prefix + "0", etag, size };
   const [code, wasmBytes] = await Promise.all([
