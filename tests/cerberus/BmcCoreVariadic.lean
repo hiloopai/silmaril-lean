@@ -2,7 +2,7 @@ module
 
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 import Silmaril.Cerberus.Codec.Mem.Defs
-meta import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
+meta import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 meta import Silmaril.Cerberus.Codec.Mem.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcCoreVariadic
@@ -155,6 +155,35 @@ private def seeded : Bmc.CoreDirectData.Taints := fun k => if keys k then [] els
 example (g : DirectGenerated Unit) (h : generateDirect keys wideData = some g) :
     ∃ last, walkDirect seeded [] wideData = some (last, g.val.data) ∧ Bmc.CoreDirectData.Clean keys last :=
   (generate_direct_closed keys wideData g h).2.walk_exact seeded (by intro k hk; simp [seeded, hk])
+
+open Bmc.PreexecCat in
+-- The second load is weak-negative, so its motif survives as a copy but
+-- not as a data edge. This check is independent of the load's chosen RF
+-- source: here that source is the store in the first arm (at offset zero
+-- in the separately supplied RF facts).
+#guard match h : generateDirect (σ := Unit) keys wideData with
+  | none => false
+  | some g =>
+    let m := g.metadata h
+    let copies := g.copyTable h
+    match copies.pairs with
+    | [(readA, writeA), (readB, writeB), (_, writeInactive)] =>
+      let active := fun i => activeB m.preexec () (actionId m.preexec i)
+      let values : ScalarValues (ids m.preexec).length :=
+        ⟨fun i => if i == readA || i == readB then some 7 else none,
+          fun i => if i == writeA || i == writeB then some 7 else none⟩
+      let mismatch := { values with storePayload := fun i => if i == writeB then some 8 else values.storePayload i }
+      let missing := { values with readResult := fun i => if i == readB then none else values.readResult i }
+      let witness : Bmc.BaseWitness.Witness (ids m.preexec).length :=
+        ⟨fun i => (m.entry i).form.kind, fun r s => r == readB && s == writeA,
+          fun _ => writeA, fun _ => 1,
+          ⟨fun _ => false, fun _ _ => false, fun _ => true, fun _ => none,
+            fun r s => values.readResult r == values.storePayload s⟩⟩
+      active readB && active writeB && !active writeInactive &&
+        !(m.preexec.data.contains (actionId m.preexec readB, actionId m.preexec writeB)) &&
+        copies.check () values && !(copies.check () mismatch) && !(copies.check () missing) &&
+        witness.rfInv readB != writeB && witness.checkRead active readB
+    | _ => false
 
 private def rejects (e : EE) : Bool := (generateDirect (σ := Unit) keys e).isNone
 #guard rejects (par [motif .strong loaded, store wr loaded, skip])

@@ -4,6 +4,7 @@ public import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
 public import Silmaril.Cerberus.Bmc.CoreDirectFork.Defs
 public import Silmaril.Cerberus.Core.Dynamics.Defs
 import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Copy
 import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Data
 import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Scope
 
@@ -94,6 +95,50 @@ theorem generate_direct_exact (inputs : CoreDirectData.InputKeys) (e : E M a) (g
     g.val.preexec.addr = [] ∧ g.val.preexec.data = g.val.data.filter g.val.preexec.po.contains ∧
     g.val.preexec.ctrl = [] :=
   Proofs.Cerberus.Bmc.CoreVariadic.generate_direct_exact inputs e g h
+
+theorem DirectGenerated.aligned (g : DirectGenerated σ) {e : E M a} (h : Exact [] e g.val.body) :
+    signatures g.val.body.rows = (allActions g.val.preexec).map signature :=
+  Proofs.Cerberus.Bmc.CoreVariadic.direct_aligned g h
+
+/-- View the variadic receipt in the existing indexed metadata API. -/
+def DirectGenerated.metadata {inputs : CoreDirectData.InputKeys} {e : E M a} (g : DirectGenerated σ)
+    (h : generateDirect inputs e = some g) : CoreActionMetadata.Generated σ :=
+  ⟨g.val.preexec, g.val.body.rows, g.aligned (generate_direct_exact _ _ _ h).2.1⟩
+
+/-- Every raw motif endpoint is its corresponding load or store in the finite
+carrier. It is immaterial whether its data edge survived `po`. -/
+theorem DirectGenerated.copyEnds {inputs : CoreDirectData.InputKeys} {e : E M a} (g : DirectGenerated σ)
+    (h : generateDirect inputs e = some g) : ∀ edge ∈ g.val.data, CopyEnds (g.metadata h) edge :=
+  Proofs.Cerberus.Bmc.CoreVariadic.copy_ends _ g.property
+    (generate_direct_closed _ _ _ h).2 (generate_direct_exact _ _ _ h).2.1.rows
+
+open PreexecCat in
+theorem copyIndex_ids (m : CoreActionMetadata.Generated σ) (raw : Edges) (h : ∀ pair ∈ raw, CopyEnds m pair) :
+    (copyIndex m raw h).map (fun (l, r) => (actionId m.preexec l, actionId m.preexec r)) = raw :=
+  Proofs.Cerberus.Bmc.CoreVariadic.copy_index_ids m raw h
+
+open PreexecCat in
+theorem copyIndex_kinds (m : CoreActionMetadata.Generated σ) (raw : Edges) (h : ∀ pair ∈ raw, CopyEnds m pair)
+    (x : Vertex m.preexec × Vertex m.preexec) (hx : x ∈ copyIndex m raw h) :
+    (m.entry x.1).form.kind = .load ∧ (m.entry x.2).form.kind = .store :=
+  Proofs.Cerberus.Bmc.CoreVariadic.copy_index_kinds m raw h x hx
+
+/-- Total reindexing of the raw receipt for any accepted direct profile. -/
+def DirectGenerated.copyTable {inputs : CoreDirectData.InputKeys} {e : E M a} (g : DirectGenerated σ)
+    (h : generateDirect inputs e = some g) : CopyTable (g.metadata h) g.val.data :=
+  ⟨copyIndex _ _ (g.copyEnds h), copyIndex_ids _ _ _, copyIndex_kinds _ _ _⟩
+
+theorem ScalarValues.checkCopies_iff {n : Nat} (values : ScalarValues n) (active : Fin n → Bool)
+    (pairs : List (Fin n × Fin n)) : values.checkCopies active pairs = true ↔ values.Copies active pairs :=
+  Proofs.Cerberus.Bmc.CoreVariadic.check_copies_iff values active pairs
+
+open PreexecCat in
+/-- The finite check is exact: every active store uses the same specified
+integer as the result of its active motif load. No RF premise is involved. -/
+theorem CopyTable.check_iff {m : CoreActionMetadata.Generated σ} {raw : Edges} (table : CopyTable m raw)
+    (v : σ) (values : ScalarValues (ids m.preexec).length) :
+    table.check v values = true ↔ values.Copies (fun i => activeB m.preexec v (actionId m.preexec i)) table.pairs :=
+  values.checkCopies_iff _ _
 
 /-- On binary parallel syntax without named effectful sequences, a variadic receipt entails the existing scope
 derivation. This is a scope theorem, not equality between Preexec outputs. -/

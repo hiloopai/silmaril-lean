@@ -450,4 +450,62 @@ def generateDirect (inputs : CoreDirectData.InputKeys) (e : E M a) : Option (Dir
   let out : DirectResult σ := ⟨r.val, ds.val⟩
   if h : (ids out.preexec).Nodup then some ⟨out, h⟩ else none
 
+/-- Two independent observations per vertex. `none` does not denote an
+integer (e.g. no supplied specified scalar result/payload). Integer range
+and defined execution are separate obligations, not encoded by `Int`. -/
+structure ScalarValues (n : Nat) where
+  readResult : Fin n → Option Int
+  storePayload : Fin n → Option Int
+
+/-- The store's guard triggers the operand obligation. A store cannot use an
+inactive source load or an absent/unspecified scalar. This is not RF. -/
+def ScalarValues.checkCopy {n : Nat} (values : ScalarValues n) (active : Fin n → Bool)
+    (pair : Fin n × Fin n) : Bool :=
+  if active pair.2 then
+    active pair.1 && (match values.readResult pair.1, values.storePayload pair.2 with
+      | some x, some y => x == y
+      | _, _ => false)
+  else true
+
+def ScalarValues.checkCopies {n : Nat} (values : ScalarValues n) (active : Fin n → Bool)
+    (pairs : List (Fin n × Fin n)) : Bool :=
+  pairs.all (values.checkCopy active)
+
+/-- Store-active projection of the specified scalar copy obligation. -/
+def ScalarValues.Copies {n : Nat} (values : ScalarValues n) (active : Fin n → Bool)
+    (pairs : List (Fin n × Fin n)) : Prop :=
+  ∀ pair ∈ pairs, active pair.2 = true → active pair.1 = true ∧
+    ∃ z, values.readResult pair.1 = some z ∧ values.storePayload pair.2 = some z
+
+open PreexecCat in
+/-- Static evidence at the index of each endpoint. -/
+structure CopyEnds (m : CoreActionMetadata.Generated σ) (pair : ActionId × ActionId) : Prop where
+  loadMem : pair.1 ∈ ids m.preexec
+  storeMem : pair.2 ∈ ids m.preexec
+  loadKind : (m.entry (actionIndex m.preexec pair.1 loadMem)).form.kind = .load
+  storeKind : (m.entry (actionIndex m.preexec pair.2 storeMem)).form.kind = .store
+
+open PreexecCat in
+def copyIndex (m : CoreActionMetadata.Generated σ) (raw : Edges)
+    (h : ∀ pair ∈ raw, CopyEnds m pair) : List (Vertex m.preexec × Vertex m.preexec) :=
+  raw.attach.map fun x =>
+    (actionIndex m.preexec x.val.1 (h x.val x.property).loadMem,
+      actionIndex m.preexec x.val.2 (h x.val x.property).storeMem)
+
+open PreexecCat in
+/-- Ordered reindexing of raw motif pairs, with kinds from the existing
+occurrence metadata in the actual finite Preexec carrier. -/
+structure CopyTable (m : CoreActionMetadata.Generated σ) (raw : Edges) where
+  pairs : List (Vertex m.preexec × Vertex m.preexec)
+  exactIds : pairs.map (fun (l, r) => (actionId m.preexec l, actionId m.preexec r)) = raw
+  kinds : ∀ (pair : Vertex m.preexec × Vertex m.preexec), pair ∈ pairs →
+    (m.entry pair.1).form.kind = .load ∧ (m.entry pair.2).form.kind = .store
+
+open PreexecCat in
+/-- Check only this receipt's copies, at the supplied guard valuation. The
+receipt is built from raw motifs, not from `preexec.data`. -/
+def CopyTable.check {m : CoreActionMetadata.Generated σ} {raw : Edges} (table : CopyTable m raw)
+    (v : σ) (values : ScalarValues (ids m.preexec).length) : Bool :=
+  values.checkCopies (fun i => activeB m.preexec v (actionId m.preexec i)) table.pairs
+
 end Silmaril.Cerberus.Bmc.CoreVariadic
