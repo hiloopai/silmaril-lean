@@ -105,7 +105,9 @@ Chromium, then times every view in the navigation (first visit and again), the i
 repeat (search, status filter, sort, paging, a SQL query, the palette), drill-downs and Back/Forward.
 Each must settle within 300 ms (the cold first view within 1 s; WAST, whose report is a 9 MB file,
 within 1.5 s), with no console or page error, no failed or 4xx/5xx request and no request to another
-origin; it writes `perf.json` and `perf.md`. `tests/explore/walkthrough.mjs SITE_DIR [SHOTS_DIR]`
+origin; it writes `perf.json` and `perf.md`. A measurement over budget is measured again in a second
+fresh browser, and only one that is over budget both times fails the gate (CI runners share their
+CPUs). `tests/explore/walkthrough.mjs SITE_DIR [SHOTS_DIR]`
 opens every view at 1440, 1280, 768 and 390 px wide (no error, nothing wider than the screen) and
 checks the palette, the theme, the drawer, the SQL console and Back/Forward. Both run in the Pages
 workflow on the site it builds.
