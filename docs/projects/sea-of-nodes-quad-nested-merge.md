@@ -1230,6 +1230,55 @@ gives the normalized scan's predecessor slots, outer values, restart bits,
 latch values, and output. The final booleans check θ history equality,
 refusal of a missing commit, and refusal of an inserted non-firing.
 
+### Compare original coloured logs to typed CF and positional Φ
+
+Import `Outer.Numbered.Petri.Trace.Log.Normalize.CF.Thms` for
+`Log.original_cf`. The theorem starts with `FireComplete` on the
+original flat log, including early θ entry. It extracts the ordered
+activation rows from the original θ marking changes. Each row reads the
+full outer γ result and the full latch packet from the completed live
+body. The outer predecessor and slot distinguish the selected γ route.
+The actual emitted CF terminator independently selects the same latch
+slot, with the full carried bank on feedback or the typed word on exit.
+The positional Φ readback uses the checked rows of the emitted CF.
+The complete CF run returns the original committed word at the source
+visit count for the recovered activations plus the synthetic CF return
+visit.
+[Public theorem](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Normalize/CF/Thms.lean)
+
+`originalObservations_order` identifies the preheader bank at the first
+row and the previous row’s full carried bank at each later row. At a
+fixed input, `originalObservations_same` compares these full typed rows
+across complete logs. The observation is at the completed body cut.
+It records the outer join and latch and leaves the transient inner child
+tag and firing positions outside the comparison.
+
+Build the import below with `lake build --wfail +<module>`. Paste it into
+`QuadSharedPetriCF.lean` and run
+`lake env lean -DautoImplicit=false -DwarningAsError=true QuadSharedPetriCF.lean`.
+
+```lean
+module
+
+meta import Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.Shared.Outer.Numbered.Petri.Trace.Log.Normalize.CF.Example.Defs
+
+open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.Shared.Outer.Numbered.Petri.Log.Normalize.CF.Example
+
+#eval report
+```
+
+```text
+(some false, true, true, true, [((6, 0), 15, (9, 0), 17), ((6, 0), 73, (9, 0), 75), ((7, 0), 150, (9, 1), 152)], true,
+  true, 26, some 152, none)
+```
+
+The first four fields show early entry in the first log, acceptance of
+both logs, a different inner child history, and equality of the ordered
+full typed rows. Each displayed row gives the outer arrival, its result
+slot, the latch occurrence, and the next bank's result slot. The next
+two booleans check emitted Φ rows and CF latch slots. The emitted CF
+returns 152 at budget 26 and exhausts at 25.
+
 ## Complete the emitted loop by coloured firing
 
 The `Backends/Petri/Thms` import adds completion laws for the numbered
