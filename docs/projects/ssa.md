@@ -2931,10 +2931,61 @@ The continuation cannot jump back to its own label.
     - **Composed with #8152** (`esc_generic'`): state expansion and
       normalization of `escG`, then the generic classifier.
 
-    Not covered:
-    - an observation iff for programs that can spin;
-    - automatic extraction of the forwarding interface from arbitrary
-      source syntax.
+    Not covered: automatic extraction of the forwarding interface from
+    arbitrary source syntax.
+
+    *The observational converse with a canonical spin*
+    ([`Spin/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Spin/Thms.lean)).
+    - **Audit.** #7930's inversion separated an exit from a continuation by
+      the pending first request that every one-request iteration exhibits.
+      A spin state has no such request, so that argument does not cover it
+      as stated. In `CObs` the three behaviors are still distinct:
+      - a pending request `c` with no reply is `(error c, 1)`, with its
+        operand;
+      - an immediate return is `(ok b, 1)`;
+      - silent divergence has no outcome at all (`iter_silent'`, from the
+        least fixed point).
+
+      The raw observations record exactly these outcomes.
+    - **Loops** (`oneStepS`): each state either makes one visible request,
+      or is silent and moves within a closed silent set (`SilentClosed`).
+      - `oneStepS_inversion'`: equal outcomes give equal request options and
+        reply-wise matching exits or continuations. A silent continuation is
+        matched only by a silent one.
+      - `iter_abortEquiv_of_obsRuns_oneStepS`: #7930's constructed quotient
+        extended to silent states. The silent states form one class, and
+        the loop equation is derived by contextual uniformity
+        (`iter_abortEquiv_of_obsQuotient`), not by rewriting with equal runs.
+    - **Graphs** (`SpinRows`): visible rows make one request; silent rows are
+      operation-free jumps to silent rows, such as a canonical spin
+      `br spin ()`. The other conditions are closed, enumeration
+      parameters, a direct entry and a fully visible signature.
+      - `graphBody_oneStepS'`: the compiled loop body runs as `oneStepS`.
+      - `Witness.regionValidity_iff_obs_spin` (and `_syntactic`): native
+        region validity holds iff the typed weak observations agree under
+        every total choice.
+      - `Witness.region_pending_iff`: the region records the pending first
+        request exactly when the entry block's run does.
+      - `Witness.not_regionValidity_of_pending`: rejects a pair whose entry
+        requests differ.
+      - `Witness.region_obs_silent`: a region that enters a silent row
+        observes nothing.
+    - *Regression*
+      ([`Spin/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Spin/Example/Thms.lean)):
+      - #8156's `cycFinal` (query, then spin or exit `1`) satisfies the
+        syntactic hypotheses, and the converse is instantiated against its
+        `inl ()`-operand variant.
+      - The variant is rejected (`cyc_opL_invalid'`).
+      - A program that spins at once observes nothing, so it is not
+        equivalent to a pending request followed by the spin
+        (`cyc_spin_invalid'`).
+    - Not covered:
+      - silent transients and dead rows (classified graphs must drop dead
+        rows first, as in `cycFinal`);
+      - captures and non-enumeration states;
+      - mixed signatures with declared-pure primitives;
+      - extracting the row classification from arbitrary source syntax;
+      - RTL.
 
     Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
