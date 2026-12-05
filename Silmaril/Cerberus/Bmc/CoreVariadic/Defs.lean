@@ -348,6 +348,90 @@ def walkDirectArms (env : CoreDirectData.Taints) (p : Path) (i : Nat) (xs : List
 termination_by sizeOf xs
 end
 
+mutual
+/-- An independent derivation of the closed source-taint fragment. Pair
+candidates follow the source traversal, before polarity or activity filters. -/
+inductive Closed (inputs : CoreDirectData.InputKeys) : Path → E M a → Edges → Prop where
+  | unit {p : Path} {ann pann : List Annot} :
+      Closed inputs p (.mk ann (.pure (.mk pann .unit (.val .unit)))) []
+  | fence {p : Path} {ann : List Annot} {loc : Loc} {tag : a}
+      {pol : Core.Polarity} {mo : MemoryOrder} :
+      Closed inputs p (.mk ann (.action (.mk pol (.mk loc tag (.fence mo))))) []
+  | discard {p : Path} {ann pann : List Annot} {ty : BaseType} {x y : E M a} {l r : Edges}
+      (mode : SeqMode) :
+      Closed inputs (child p 0) x l → Closed inputs (child p 1) y r →
+      Closed inputs p (.mk ann (CoreDirectData.seqNode mode (.mk pann (.base (none, ty))) x y)) (l ++ r)
+  | pair {p : Path} {ann pann : List Annot} {s : Sym} {x y : E M a} (mode : SeqMode) :
+      CoreDirectData.Link inputs s x y →
+      Closed inputs p (.mk ann (CoreDirectData.seqNode mode (.mk pann (.base (some s, .loaded .integer))) x y))
+        [(pathId (child p 0), pathId (child p 1))]
+  | branch {p : Path} {ann : List Annot} {c : Pexpr M BaseType Sym} {t : Bool} {x y : E M a} {l r : Edges} :
+      CoreDirectData.literalBool c = some t → Closed inputs (child p 0) x l → Closed inputs (child p 1) y r →
+      Closed inputs p (.mk ann (.if_ c x y)) (l ++ r)
+  | bound {p : Path} {ann : List Annot} {x : E M a} {ds : Edges} :
+      Closed inputs (child p 0) x ds → Closed inputs p (.mk ann (.bound x)) ds
+  | par {p : Path} {ann : List Annot} {xs : List (E M a)} {ds : Edges} :
+      2 ≤ xs.length → ClosedArms inputs p 0 xs ds → Closed inputs p (.mk ann (.par xs)) ds
+
+inductive ClosedArms (inputs : CoreDirectData.InputKeys) : Path → Nat → List (E M a) → Edges → Prop where
+  | nil {p : Path} {i : Nat} : ClosedArms inputs p i [] []
+  | cons {p : Path} {i : Nat} {x : E M a} {xs : List (E M a)} {l r : Edges} :
+      Closed inputs (child p i) x l → ClosedArms inputs p (i + 1) xs r → ClosedArms inputs p i (x :: xs) (l ++ r)
+end
+
+mutual
+/-- Produce the structural receipt; this check does not run or assume a
+particular source taint table. -/
+def certifyClosed (inputs : CoreDirectData.InputKeys) (p : Path) (e : E M a) :
+    Option {ds : Edges // Closed inputs p e ds} :=
+  match e with
+  | .mk _ (.pure (.mk _ .unit (.val .unit))) => some ⟨[], .unit⟩
+  | .mk _ (.action (.mk _ (.mk _ _ (.fence _)))) => some ⟨[], .fence⟩
+  | .mk _ (.wseq (.mk _ (.base (none, _))) x y) => do
+    let l ← certifyClosed inputs (child p 0) x
+    let r ← certifyClosed inputs (child p 1) y
+    return ⟨l.val ++ r.val, .discard .weak l.property r.property⟩
+  | .mk _ (.sseq (.mk _ (.base (none, _))) x y) => do
+    let l ← certifyClosed inputs (child p 0) x
+    let r ← certifyClosed inputs (child p 1) y
+    return ⟨l.val ++ r.val, .discard .strong l.property r.property⟩
+  | .mk _ (.wseq (.mk _ (.base (some s, .loaded .integer))) x y) =>
+    if h : CoreDirectData.Link inputs s x y then
+      some ⟨[(pathId (child p 0), pathId (child p 1))], .pair .weak h⟩
+    else none
+  | .mk _ (.sseq (.mk _ (.base (some s, .loaded .integer))) x y) =>
+    if h : CoreDirectData.Link inputs s x y then
+      some ⟨[(pathId (child p 0), pathId (child p 1))], .pair .strong h⟩
+    else none
+  | .mk _ (.if_ c x y) =>
+    match h : CoreDirectData.literalBool c with
+    | none => none
+    | some _ => do
+      let l ← certifyClosed inputs (child p 0) x
+      let r ← certifyClosed inputs (child p 1) y
+      return ⟨l.val ++ r.val, .branch h l.property r.property⟩
+  | .mk _ (.bound x) => do
+    let t ← certifyClosed inputs (child p 0) x
+    return ⟨t.val, .bound t.property⟩
+  | .mk _ (.par xs) =>
+    if h : 2 ≤ xs.length then do
+      let t ← certifyClosedArms inputs p 0 xs
+      return ⟨t.val, .par h t.property⟩
+    else none
+  | _ => none
+termination_by sizeOf e
+
+def certifyClosedArms (inputs : CoreDirectData.InputKeys) (p : Path) (i : Nat) (xs : List (E M a)) :
+    Option {ds : Edges // ClosedArms inputs p i xs ds} :=
+  match xs with
+  | [] => some ⟨[], .nil⟩
+  | x :: xs => do
+    let l ← certifyClosed inputs (child p i) x
+    let r ← certifyClosedArms inputs p (i + 1) xs
+    return ⟨l.val ++ r.val, .cons l.property r.property⟩
+termination_by sizeOf xs
+end
+
 structure DirectResult (σ : Type) where
   body : Result σ
   data : Edges
@@ -361,9 +445,9 @@ abbrev DirectGenerated (σ : Type) := {r : DirectResult σ // idsUnique r.preexe
 pointer keys, not edges, addresses, or values. No other operands may consume
 load taint. The regular entry point continues to reject named sequences. -/
 def generateDirect (inputs : CoreDirectData.InputKeys) (e : E M a) : Option (DirectGenerated σ) := do
-  let (_, data) ← walkDirect (fun _ => []) [] e
+  let ds ← certifyClosed inputs [] e
   let r ← certifyWith (fun _ => none) [] e (some inputs)
-  let out : DirectResult σ := ⟨r.val, data⟩
+  let out : DirectResult σ := ⟨r.val, ds.val⟩
   if h : (ids out.preexec).Nodup then some ⟨out, h⟩ else none
 
 end Silmaril.Cerberus.Bmc.CoreVariadic

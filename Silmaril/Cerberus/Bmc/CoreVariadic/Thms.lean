@@ -59,6 +59,32 @@ theorem walk_direct_pair (inputs : CoreDirectData.InputKeys) (env : CoreDirectDa
       some (next, [(src, dst)]) ∧ CoreDirectData.Clean inputs next :=
   Proofs.Cerberus.Bmc.CoreVariadic.walk_direct_pair inputs env s p ann pann x y mode hc hl
 
+/-- The structural checker accepts exactly the inductive closed fragment,
+returning its ordered raw candidates. -/
+theorem certify_closed_iff {inputs : CoreDirectData.InputKeys} {p : Path} {e : E M a} {ds : Edges} :
+    (certifyClosed inputs p e).map Subtype.val = some ds ↔ Closed inputs p e ds := by
+  refine ⟨fun h => ?_, Proofs.Cerberus.Bmc.CoreVariadic.certify_closed_exact⟩
+  obtain ⟨r, _, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact r.property
+
+theorem Closed.data_unique {inputs : CoreDirectData.InputKeys} {p : Path} {e : E M a} {l r : Edges}
+    (hl : Closed inputs p e l) (hr : Closed inputs p e r) : l = r :=
+  Option.some.inj ((certify_closed_iff.mpr hl).symm.trans (certify_closed_iff.mpr hr))
+
+/-- For any incoming table clean on the marked inputs, the independent
+source walk emits exactly the receipt's list and leaves those keys clean. -/
+theorem Closed.walk_exact {inputs : CoreDirectData.InputKeys} {p : Path} {e : E M a} {ds : Edges}
+    (h : Closed inputs p e ds) (env : CoreDirectData.Taints) (hc : CoreDirectData.Clean inputs env) :
+    ∃ last, walkDirect env p e = some (last, ds) ∧ CoreDirectData.Clean inputs last :=
+  Proofs.Cerberus.Bmc.CoreVariadic.closed_walk_exact h env hc
+
+/-- Successful strict generation certifies both the original body layout
+and the closed source dependency derivation, without reading a taint table. -/
+theorem generate_direct_closed (inputs : CoreDirectData.InputKeys) (e : E M a) (g : DirectGenerated σ)
+    (h : generateDirect inputs e = some g) :
+    Lowers (fun _ => none) [] e g.val.body ∧ Closed inputs [] e g.val.data :=
+  Proofs.Cerberus.Bmc.CoreVariadic.generate_direct_closed inputs e g h
+
 /-- A checked strict body keeps its exact occurrence/layout receipt and uses
 only the closed source walk's candidates, with the ordinary `po` filter. -/
 theorem generate_direct_exact (inputs : CoreDirectData.InputKeys) (e : E M a) (g : DirectGenerated σ)

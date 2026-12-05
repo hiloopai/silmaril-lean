@@ -141,6 +141,21 @@ private def wideData : EE := weak (par [motif .strong loaded, fence .pos, motif 
       r.preexec.asw.contains (a.1, pathId [1]) &&
       guardedB r.preexec r.preexec.data () a.1 a.2 && !guardedB r.preexec r.preexec.data () c.1 c.2
 
+-- Arbitrary incoming taint at unmarked keys does not affect the ordered
+-- candidates; even the inactive arm's binder is written by the source walk.
+private def seeded : Bmc.CoreDirectData.Taints := fun k => if keys k then [] else [999]
+
+#guard match (certifyClosed keys [] wideData).map Subtype.val, walkDirect seeded [] wideData with
+  | some expected, some (last, actual) => expected == actual &&
+      last rd.key == [] && last wr.key == [] && last input.key == [999] &&
+      last loaded.key == [pathId [0,0,0]] && last later.key == [pathId [0,2,0]] &&
+      last inactiveBinder.key == [pathId [0,3,1,0]]
+  | _, _ => false
+
+example (g : DirectGenerated Unit) (h : generateDirect keys wideData = some g) :
+    ∃ last, walkDirect seeded [] wideData = some (last, g.val.data) ∧ Bmc.CoreDirectData.Clean keys last :=
+  (generate_direct_closed keys wideData g h).2.walk_exact seeded (by intro k hk; simp [seeded, hk])
+
 private def rejects (e : EE) : Bool := (generateDirect (σ := Unit) keys e).isNone
 #guard rejects (par [motif .strong loaded, store wr loaded, skip])
 #guard rejects (par [motif .strong loaded, named .weak later (load .pos) (store wr loaded), skip])
