@@ -39,5 +39,12 @@ Pml4Returns.Source.finish source, checked by rfl, and its evaluation
 is the #7398 finish projection of the PDPT call. The permission, PDPT
 and address calls stay explicit Pml4Walk.Calls parameters.
 
+FaultArm.lean covers the other FAULT-FLG arm. The #7398
+Pml4Returns.Source.fault is a binder of VAL and X86 to MV-NTH 1 and 2
+of MV around exactly the parent's fault arm, checked by rfl. A frame
+for that binder and a scope-transport equation move the arm between
+the two scopes. When VAL and X86 are MV-NTH 1 and 2 of a result, the
+arm evaluates to the #7398 faultReturn projection of that result.
+
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
