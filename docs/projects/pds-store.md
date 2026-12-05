@@ -2027,7 +2027,8 @@ set, and the same pass accepts. Charges: `acceptStepBound 3 = 8`, `acceptBound 3
    declarations; the saturation before it is charged separately and is exponential in the
    declaration count. No end-to-end query bound, no EXPTIME claim.
 
-None of 1–3 is built, and nothing claims them.
+The typed raw boundary in item 1 is built. Its finite-stack continuation and the bounds and
+complexity claims in items 2–3 remain outside this module.
 
 ## The word run, coupled to the acceptance decision
 
@@ -2259,10 +2260,14 @@ and no round makes it so. Charges: `queryMoveBound 2 1 6 3 = 31`,
 
 ### What the prepared query does not do
 
-1. **Raw-query validation.** Reading the declarations, the rules, the letter scope, the input
-   automaton, the word and the control tag out of a raw input — and checking that they are
-   well-formed — is [the validator's](pds-validator.md) job. This run assumes the prepared regions,
-   and nothing here checks them.
+1. **Raw-query validation.** `Silmaril.Computability.Pds.Raw` now gives the typed raw boundary.
+   `rawQuery` decodes the bit-pair transport and consumes `Encode.decQuery` completely.
+   `rawFrame` applies `Checker.valid` and packs the declarations, edge snapshot, rules, letters,
+   word, query root, finals and trailer through the same encoders as `queryFrame`. The theorem
+   `rawFrame_encQuery` proves exact packing for every valid canonical query, while
+   `rawFrame_eq_some_iff` characterizes acceptance and the examples cover malformed and trailing
+   input. The physical `wProgram` continuation that performs these moves on finite stacks is
+   still a separate step. The prepared run continues to assume its packed regions.
 2. **Uniform bounds.** Two charges are **assumed**, as hypotheses: `RD` for one round, over every
    table the rounds reach, and `JW` for the word-and-acceptance run, over every table the rounds
    could leave. `roundRuns_of_satRound` and `wordAccepts_of_caps` discharge each for a *given*
