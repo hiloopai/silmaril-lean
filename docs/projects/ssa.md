@@ -2322,6 +2322,15 @@ The continuation cannot jump back to its own label.
     unit and a shared tensor comparison at the loop state (both hold in the
     repaired class). The proof conjugates the native step by the packing
     isomorphism (pure uniformity), with no unfolding.
+    Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
+    two cyclic tables agree natively in every repaired-class model exactly
+    when their compiled loops are LetIter abort-equivalent (an equational
+    characterization with uniformity, not a decision procedure). With finite
+    unfolding certificates this reduces to LetCase `AbortEquiv`
+    (`Table.nativeAgree_iff_abortEquiv`, via `unfold_validAt_iff`); since
+    positional blocks branch only on primitive results, such certificates
+    exist essentially when the entry reaches no cycle. Open: adequacy of
+    `NativeAgree` for the operational runs of cyclic tables.
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the
