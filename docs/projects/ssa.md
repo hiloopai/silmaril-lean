@@ -2626,6 +2626,17 @@ The continuation cannot jump back to its own label.
 
     `capture_varies` shows the observations differ across capture values,
     so mismatched stores break the equality.
+    Blocks may also read captured registers that nothing writes
+    ([`run_readOnly_obs`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Captures/Thms.lean)).
+    Suppose no instruction assigns a register of `C`, no block parameter is
+    in `C`, and blocks read only their parameter and `C` (`ReadOnly C`).
+    Then the actual mutable run projects to the lexical run. The proof
+    tracks an invariant on continuations and uses Elgot uniformity along
+    the subtype of transfers that hold the captures. `ReadOnly ∅` is
+    exactly `PacketClosed` (`readOnly_empty_iff`). Compiled validity for
+    block-read captures is not claimed: `elaborate` hides captures from
+    blocks, so a capture-exposing elaborator and its `run_tree` are still
+    needed.
     Still excluded for named RTL tables: multi-request or silent blocks,
     mixed pure signatures, non-enumeration parameters, RTL equivalence or
     refinement, and unrestricted CFGs.
