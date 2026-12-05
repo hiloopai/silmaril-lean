@@ -14,6 +14,18 @@ abbrev Glob := Global Codec.wireModel Unit BaseType
 abbrev Saved := Sym × ((BaseType × Option (Ctype × PassBy)) × Pure)
 abbrev Info := Loc × Attributes × Ctype × List (Option Sym × Ctype) × Bool × Bool
 
+inductive Profile where
+  | singleton | branch
+  deriving DecidableEq
+
+def Profile.tag : Profile → String
+  | .singleton => "$bmc_typed_profile"
+  | .branch => "$bmc_typed_branch"
+
+def branchTags : List String := ["$bmc_typed_branch", "BTy_boolean", "BTy_tuple", "Ctuple", "Ecase",
+  "End", "Eif", "Eunseq", "LVunspecified", "Neg", "OpEq", "PEif", "PEnot", "PEop",
+  "Vfalse", "Vobject", "Vtrue"]
+
 def fields (tag : String) : Wire → Option (List Wire)
   | .tag name _ cs => if name = tag then some (List.ofFn cs) else none
   | _ => none
@@ -70,13 +82,16 @@ def supportedSymbol (w : Wire) : Bool :=
 
 /-- Projection to the port's location vocabulary. The original wire tree
 remains in `Capture`, including all lexing positions and cursors. -/
-def projectLocations : Nat → Wire → Option Wire
+def projectLocationsFor (profile : Profile) : Nat → Wire → Option Wire
   | 0, _ => none
   | fuel + 1, w@(.tag tag _ cs) =>
     if tag.startsWith "$typed_loc_" then Codec.encodeLoc <$> wireLocation w
-    else if !allowedTags.contains tag || (tag == "Symbol" && !supportedSymbol w) then none
-    else node tag <$> (List.ofFn cs).mapM (projectLocations fuel)
+    else if !(allowedTags.contains tag || (profile == .branch && branchTags.contains tag)) ||
+        (tag == "Symbol" && !supportedSymbol w) then none
+    else node tag <$> (List.ofFn cs).mapM (projectLocationsFor profile fuel)
   | _ + 1, w@(.atom _) => some w
+
+def projectLocations := projectLocationsFor .singleton
 
 def annotations := list Codec.annot
 
@@ -87,6 +102,9 @@ def pureNode (recurse : Wire → Option Pure) : Wire → Option (PexprNode Codec
     | "PEval", [v] => return .val (← Codec.value.dec v)
     | "PEctor", [c, args] => return .ctor (← Codec.ctor.dec c) (← (← fields "$list" args).mapM recurse)
     | "PEcall", [name, args] => return .call (← Codec.name.dec name) (← (← fields "$list" args).mapM recurse)
+    | "PEop", [op, l, r] => return .op (← Codec.binOp.dec op) (← recurse l) (← recurse r)
+    | "PEnot", [p] => return .not (← recurse p)
+    | "PEif", [c, l, r] => return .if_ (← recurse c) (← recurse l) (← recurse r)
     | "PEcase", [scrutinee, branches] =>
       let branches ← (← fields "$list" branches).mapM fun w => do
         let [pat, p] ← fields "$tuple" w | none
@@ -137,6 +155,14 @@ def expr : Nat → Wire → Option Body
       | "Esseq", [pat, l, r] => pure (.sseq (← Codec.pattern.dec pat) (← expr fuel l) (← expr fuel r))
       | "Ewseq", [pat, l, r] => pure (.wseq (← Codec.pattern.dec pat) (← expr fuel l) (← expr fuel r))
       | "Eaction", [a] => pure (.action (← typedAction p a))
+      | "Eif", [c, l, r] => pure (.if_ (← p c) (← expr fuel l) (← expr fuel r))
+      | "Ecase", [scrutinee, alternatives] => do
+        let bs ← (← fields "$list" alternatives).mapM fun w => do
+          let [pat, e] ← fields "$tuple" w | none
+          return (← Codec.pattern.dec pat, ← expr fuel e)
+        pure (.case_ (← p scrutinee) bs)
+      | "Eunseq", [es] => pure (.unseq (← (← fields "$list" es).mapM (expr fuel)))
+      | "End", [es] => pure (.nd (← (← fields "$list" es).mapM (expr fuel)))
       | "Erun", [u, s, args] => do
         let _ ← Codec.unit.dec u
         pure (.run () (← Codec.sym.dec s) (← (← fields "$list" args).mapM p))
@@ -187,16 +213,24 @@ structure Capture where
   selectedGlobal : Silmaril.Cerberus.Bmc.GlobalScalarInit.select file converter = some global
   selectedReader : BodyRead.Wrapper.select file converter reader = some wrapper
 
+structure FileProjection where
+  wire : Wire
+  file : TypedFile
+  converter : Sym
+  reader : Sym
+  global : Selected
+  selectedGlobal : Silmaril.Cerberus.Bmc.GlobalScalarInit.select file converter = some global
+
 def commit := "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"
 
-/-- Check the pinned envelope, its distinct singleton map keys, and the exact
-existing typed selectors. This file is a profile projection, not a runtime. -/
-def decode (input : String) : Option Capture := do
+/-- Check the pinned envelope and singleton declaration and linkage keys.
+The caller must still select its admitted reader, even when unreachable. -/
+def decodeFile (profile : Profile) (input : String) : Option FileProjection := do
   if input.utf8ByteSize > 131072 then none else
     let raw ← Silmaril.Formats.SExpEncoding.parseTagged? input
     if Silmaril.Formats.SExpEncoding.printTagged raw ++ "\n" != input then none else
-    let w ← projectLocations 256 raw
-    let [.atom "1", pin, cc, g, reader, info, converter, links] ← fields "$bmc_typed_profile" w | none
+    let w ← projectLocationsFor profile 256 raw
+    let [.atom "1", pin, cc, g, reader, info, converter, links] ← fields profile.tag w | none
     let some [] := fields "Normal_callconv" cc | none
     if (← str.dec pin) != commit then none else
       let (g, glob) ← decodeGlobal g
@@ -213,9 +247,14 @@ def decode (input : String) : Option Capture := do
           Map.ofList [(r, decl)], Map.ofList links, Map.ofList [(i, metadata)], ∅, ∅⟩
         match sg : Silmaril.Cerberus.Bmc.GlobalScalarInit.select f conv with
         | none => none
-        | some global =>
-          match sr : BodyRead.Wrapper.select f conv r with
-          | none => none
-          | some wrapper => some ⟨raw, f, conv, r, global, wrapper, sg, sr⟩
+        | some global => some ⟨raw, f, conv, r, global, sg⟩
+
+/-- Original v1 singleton profile. The branch envelope and its additional
+constructor tags are not admitted here. -/
+def decode (input : String) : Option Capture := do
+  let p ← decodeFile .singleton input
+  match sr : BodyRead.Wrapper.select p.file p.converter p.reader with
+  | none => none
+  | some wrapper => some ⟨p.wire, p.file, p.converter, p.reader, p.global, wrapper, p.selectedGlobal, sr⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile

@@ -81,8 +81,10 @@ def Shape.occurrences (s : Shape) : List (PathRoot × Site) :=
    (.initializer, ⟨s.global.aid .store, Stage.path .store⟩)] ++ s.body.sites.map (.reader, ·)
 
 def loadAction (site : Site) : Action ReadValues := ⟨site.id, .pos, fun _ => true, "load-na"⟩
+/-- Assignment stores have negative polarity. The normalized walk already
+checks the enclosing strong sequencing; it does not recompute weak sequencing. -/
 def storeAction (site : Site) (test : Guard ReadValues) : Action ReadValues :=
-  ⟨site.id, .pos, test, "store-na"⟩
+  ⟨site.id, .neg, test, "store-na"⟩
 
 def Body.branch (b : Body) : Fragment ReadValues :=
   ⟨[storeAction b.yes b.taken, storeAction b.no (! b.taken ·)], []⟩

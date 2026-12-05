@@ -2,11 +2,11 @@ module
 
 public import Silmaril.Logic.Smt.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.Thms
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.Defs
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Staged.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Defs
 
@@ -17,14 +17,30 @@ open Branch
 open BodyRead.Smt.Staged.ExecutionV1 (compareExtraction decode)
 open Silmaril.Logic.Smt
 
-/-- Paths in the admitted normalized shape, not a typed branch capture. The
-initializer does use the separately captured and selected typed declaration. -/
-private def body : Branch.Body :=
-  ⟨⟨22,[0,0]⟩, ⟨23,[0,1,0]⟩, ⟨24,[0,1,1]⟩, ⟨25,[1]⟩, 17, 23, 31⟩
+private def source := include_str "fixtures/global-reader-branch-typed-v1.sexp"
 
-private def selectedGlobal : Option Projected := do
-  let typed ← TypedProfile.decode (include_str "fixtures/global-reader-typed-v1.sexp")
-  project typed.file typed.converter ⟨20,21,6,⟨104⟩,4,4,-2147483648,2147483647,some 17⟩
+/-- Local initializer observations, independently checked against the typed global.
+Neither the branch operands nor their order are supplied here. -/
+private def observations : Observations := ⟨20,21,6,⟨104⟩,4,4,-2147483648,2147483647,some 17⟩
+
+private def selected : Option (TypedBranch.Capture × Shape) := do
+  let captured ← TypedBranch.decode source
+  let shape ← captured.prepare observations 22
+  return (captured, shape)
+
+private def malformed : List String := [
+  source.replace "($bmc_typed_branch 1" "($bmc_typed_branch 2",
+  source.replace "(End " "(Eunseq ",
+  source.replace "(PEsym (Symbol ($str \"12a4a8b95f573cba0ba5597d7def89b1\") 504 (SD_None)))"
+    "(PEsym (Symbol ($str \"12a4a8b95f573cba0ba5597d7def89b1\") 502 (SD_None)))",
+  source.replace "(Paction (Neg)" "(Paction (Pos)",
+  source.replace " 4 (SD_Id ($str \"conv_int\"))" " 7 (SD_Id ($str \"conv_int\"))"]
+
+/-- Change the comparison literal, not the earlier initializer literal. -/
+private def falseArmSource : Option String :=
+  match source.splitOn "($iv 17)" with
+  | [a, b, c] => some (a ++ "($iv 17)" ++ b ++ "($iv 18)" ++ c)
+  | _ => none
 
 private def witness (first last : Fin Rows) : WitnessSmt.Choices Rows :=
   ⟨fun i => if i == ReadSite.guard.index then first else if i == ReadSite.result.index then last else i,
@@ -49,13 +65,24 @@ private def checkStaged (s : Shape) (v : ReadValues) : IO Unit := do
   else throw (IO.userError "accepted read values not enumerated")
 
 private def regression : IO Unit := do
-  let some g := selectedGlobal | throw (IO.userError "typed initializer selection")
-  let some s := prepare g body | throw (IO.userError "admitted branch rejected")
+  let some (captured, s) := selected | throw (IO.userError "typed branch selection")
+  let body := captured.reader.body 22
+  let g := s.global
+  unless [body.guard.path, body.yes.path, body.no.path, body.result.path] ==
+      [[0,0,0,0,0,0,0,0,1], [0,0,1,1,0,0,0,1,0], [0,0,1,1,1,0,0,1,0], [0,1,0,0,0,1]] do
+    throw (IO.userError "unexpected typed Core effect paths")
+  unless malformed.all (fun input => input != source && (TypedBranch.decode input).isNone) &&
+      (TypedProfile.decode source).isNone &&
+      (TypedBranch.decode (include_str "fixtures/global-reader-typed-v1.sexp")).isNone &&
+      ((TypedBranch.decode (source.replace "($iv 31)" "($iv 2147483648)")).bind
+        (fun c => c.prepare observations 22)).isNone do
+    throw (IO.userError "invalid typed alternative or profile admitted")
   unless (prepare g {body with no := {body.no with id := body.yes.id}}).isNone &&
       (prepare g {body with no := {body.no with path := body.yes.path}}).isNone &&
       (prepare g {body with noValue := 2147483648}).isNone do
     throw (IO.userError "malformed inactive arm was admitted")
-  unless ids s.preexec == [20,21,22,23,24,25] && (s.source 4).order.contains (20,21) do
+  unless ids s.preexec == [20,21,22,23,24,25] && (s.source 4).order.contains (20,21) &&
+      s.preexec.actions.map (fun a => a.polarity) == [.pos, .pos, .neg, .neg, .pos] do
     throw (IO.userError "carrier or raw initializer edge")
   unless s.preexec.po == [(21,25),(21,24),(21,23),(21,22),(24,25),(23,25),(22,25),(22,24),(22,23)] &&
       s.preexec.ctrl == [(22,24),(22,23)] do
@@ -67,7 +94,8 @@ private def regression : IO Unit := do
   unless !(checked s v (witness 0 3)) && !(checked s v (witness 1 4)) &&
       !(checked s {v with result := v.guard} w) do
     throw (IO.userError "unchecked initial/inactive source or bogus payload")
-  let some other := prepare g {body with compare := 18} | throw (IO.userError "alternate comparison")
+  let some other := falseArmSource.bind TypedBranch.decode |>.bind (fun c => c.prepare observations 22)
+    | throw (IO.userError "alternate typed comparison")
   let w' := witness 1 4
   let some v' := other.recover w' | throw (IO.userError "readback of false arm")
   unless v'.result == 31 && checked other v' w' && !activeB other.preexec v' 23 &&
@@ -112,8 +140,7 @@ public structure SolverCase where
 /-- Reuse the same shape and compare only after a solver reply has been checked.
 No case is chosen from the reference witness. -/
 public def solverCases : Option (List SolverCase) := do
-  let g ← selectedGlobal
-  let s ← prepare g body
+  let (_, s) ← selected
   let family ← (Staged.compile s 4).toOption
   return (Staged.readCases s).attach.map fun ⟨v, hv⟩ =>
     ⟨s!"{v.guard}/{v.result}", Staged.script (family v hv), fun m _ => compareModel s v m⟩

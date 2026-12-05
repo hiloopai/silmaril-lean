@@ -1,0 +1,167 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index c5b3e18..06e6c06 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -522,6 +522,8 @@ let bmc (core_file  : unit file)
+   | Result typed_core -> begin
+       Stdlib.Option.iter (fun path -> Typed_profile_export.export path typed_core)
+         (Sys.getenv_opt "SILMARIL_BMC_TYPED_PROFILE");
++      Stdlib.Option.iter (fun path -> Typed_profile_export.export_branch path typed_core)
++        (Sys.getenv_opt "SILMARIL_BMC_TYPED_BRANCH");
+       let t = Sys.time() in
+       let core_to_check =
+           if !!bmc_conf.sequentialise then
+diff --git a/backend/bmc/typed_profile_export.ml b/backend/bmc/typed_profile_export.ml
+index 0e10590..f70b50f 100644
+--- a/backend/bmc/typed_profile_export.ml
++++ b/backend/bmc/typed_profile_export.ml
+@@ -2,6 +2,8 @@
+ open Cerb_frontend
+ open Core
+
++type profile = Singleton | Branch
++
+ let reject what = failwith ("typed profile v1: unsupported " ^ what)
+ let node t xs = "(" ^ String.concat " " (t :: xs) ^ ")"
+ let leaf t = node t []
+@@ -73,15 +75,19 @@ let ctype = function
+ let obj = function
+   | OTy_integer -> leaf "OTy_integer" | OTy_pointer -> leaf "OTy_pointer"
+   | _ -> reject "object base type"
+-let bt = function
++let rec bt profile = function
++  | BTy_boolean when profile = Branch -> leaf "BTy_boolean"
++  | BTy_tuple ts when profile = Branch -> node "BTy_tuple" [list (bt profile) ts]
+   | BTy_unit -> leaf "BTy_unit" | BTy_ctype -> leaf "BTy_ctype"
+   | BTy_object t -> node "BTy_object" [obj t]
+   | BTy_loaded t -> node "BTy_loaded" [obj t]
+   | _ -> reject "base type"
+-let ctor = function
++let ctor profile = function
++  | Ctuple when profile = Branch -> leaf "Ctuple"
+   | Civalignof -> leaf "Civalignof" | Cspecified -> leaf "Cspecified" | Cunspecified -> leaf "Cunspecified"
+   | _ -> reject "pure constructor"
+-let value = function
++let value profile = function
++  | Vloaded (LVunspecified t) when profile = Branch -> node "Vloaded" [node "LVunspecified" [ctype t]]
+   | Vunit -> leaf "Vunit"
+   | Vctype t -> node "Vctype" [ctype t]
+   | Vloaded (LVspecified (OVinteger iv)) ->
+@@ -90,53 +96,72 @@ let value = function
+        node "Vloaded" [node "LVspecified" [node "OVinteger" [node "$iv" [Nat_big_num.to_string n]]]]
+      | _ -> reject "integer other than a provenance-free literal")
+   | _ -> reject "pure value"
+-let rec pat (Pattern (ann,p)) =
++let rec pat profile (Pattern (ann,p)) =
+   node "Pattern" [anns ann; match p with
+-    | CaseBase (s,t) -> node "CaseBase" [pair (opt sym) bt (s,t)]
+-    | CaseCtor (c,ps) -> node "CaseCtor" [ctor c; list pat ps]]
++    | CaseBase (s,t) -> node "CaseBase" [pair (opt sym) (bt profile) (s,t)]
++    | CaseCtor (c,ps) -> node "CaseCtor" [ctor profile c; list (pat profile) ps]]
+ let call (s,args) rec_pe = match s with
+   | Sym s -> node "PEcall" [node "Sym" [sym s]; list rec_pe args]
+   | _ -> reject "implementation call"
+-let rec pe (Pexpr (ann,t,p)) =
+-  node "Pexpr" [anns ann; bt t; match p with
++let rec pe profile (Pexpr (ann,t,p)) =
++  let pe = pe profile in
++  node "Pexpr" [anns ann; bt profile t; match p with
++    | PEval Vtrue when profile = Branch -> node "PEval" [leaf "Vtrue"]
++    | PEval Vfalse when profile = Branch -> node "PEval" [leaf "Vfalse"]
++    | PEval (Vobject (OVinteger iv)) when profile = Branch ->
++      (match Mem.eval_integer_value iv with
++       | Some n when iv = Impl_mem.integer_ival n ->
++         node "PEval" [node "Vobject" [node "OVinteger" [node "$iv" [Nat_big_num.to_string n]]]]
++       | _ -> reject "object integer other than a provenance-free literal")
++    | PEop (OpEq,l,r) when profile = Branch -> node "PEop" [leaf "OpEq"; pe l; pe r]
++    | PEnot p when profile = Branch -> node "PEnot" [pe p]
++    | PEif (c,l,r) when profile = Branch -> node "PEif" [pe c; pe l; pe r]
+     | PEsym s -> node "PEsym" [sym s]
+-    | PEval v -> node "PEval" [value v]
+-    | PEctor (c,ps) -> node "PEctor" [ctor c; list pe ps]
++    | PEval v -> node "PEval" [value profile v]
++    | PEctor (c,ps) -> node "PEctor" [ctor profile c; list pe ps]
+     | PEcall (s,ps) -> call (s,ps) pe
+-    | PEcase (e,bs) -> node "PEcase" [pe e; list (pair pat pe) bs]
++    | PEcase (e,bs) -> node "PEcase" [pe e; list (pair (pat profile) pe) bs]
+     | PEundef (l,Undefined.UB088_reached_end_of_function) -> node "PEundef" [loc l; leaf "UB088_reached_end_of_function"]
+     | _ -> reject "pure expression"]
+ let prefix = function
+   | Symbol.PrefSource (l,ss) -> node "PrefSource" [loc l; list sym ss]
+   | _ -> reject "allocation prefix"
+ let unit = leaf "$unit"
+-let action = function
+-  | Paction (Pos, Action (l,(),op)) ->
+-    node "Paction" [leaf "Pos"; node "Action" [loc l; unit; (match op with
++let action profile = function
++  | Paction (pol, Action (l,(),op)) when pol = Pos || profile = Branch ->
++    let pe = pe profile in
++    node "Paction" [leaf (if pol = Pos then "Pos" else "Neg"); node "Action" [loc l; unit; (match op with
+       | Create (a,t,p) -> node "Create" [pe a; pe t; prefix p]
+       | Store0 (false,t,p,v,Cmm_csem.NA) -> node "Store" [bool false; pe t; pe p; pe v; leaf "NA"]
+       | Load0 (t,p,Cmm_csem.NA) -> node "Load" [pe t; pe p; leaf "NA"]
+       | _ -> reject "action")]]
+   | _ -> reject "action polarity"
+ let pass = function By_value -> leaf "By_value" | _ -> reject "pass mode"
+-let save_arg = pair sym (pair (pair bt (opt (pair ctype pass))) pe)
+-let rec expr (Expr (ann,e)) =
++let save_arg profile = pair sym (pair (pair (bt profile) (opt (pair ctype pass))) (pe profile))
++let rec expr profile (Expr (ann,e)) =
++  let pe = pe profile in
++  let expr = expr profile in
++  let pat = pat profile in
+   node "Expr" [anns ann; match e with
++    | Eif (c,l,r) when profile = Branch -> node "Eif" [pe c; expr l; expr r]
++    | Ecase (p,bs) when profile = Branch -> node "Ecase" [pe p; list (pair pat expr) bs]
++    | Eunseq es when profile = Branch -> node "Eunseq" [list expr es]
++    | End es when profile = Branch -> node "End" [list expr es]
+     | Epure p -> node "Epure" [pe p]
+     | Esseq (p,l,r) -> node "Esseq" [pat p; expr l; expr r]
+     | Ewseq (p,l,r) -> node "Ewseq" [pat p; expr l; expr r]
+     | Ebound e -> node "Ebound" [expr e]
+-    | Eaction a -> node "Eaction" [action a]
+-    | Esave (s,args,e) -> node "Esave" [pair sym bt s; list save_arg args; expr e]
++    | Eaction a -> node "Eaction" [action profile a]
++    | Esave (s,args,e) -> node "Esave" [pair sym (bt profile) s; list (save_arg profile) args; expr e]
+     | Erun ((),s,args) -> node "Erun" [unit; sym s; list pe args]
+     | _ -> reject "effect expression"]
+-let params = list (pair sym bt)
+-let decl = function
+-  | Proc (l,m,t,ps,e) -> node "Proc" [loc l; opt nat m; bt t; params ps; expr e]
+-  | Fun (t,ps,e) -> node "Fun" [bt t; params ps; pe e]
++let params profile = list (pair sym (bt profile))
++let decl profile = function
++  | Proc (l,m,t,ps,e) -> node "Proc" [loc l; opt nat m; bt profile t; params profile ps; expr profile e]
++  | Fun (t,ps,e) -> node "Fun" [bt profile t; params profile ps; pe profile e]
+   | _ -> reject "function declaration"
+ let global = function
+-  | GlobalDef (t,e) -> node "GlobalDef" [pair bt ctype t; expr e]
++  | GlobalDef (t,e) -> node "GlobalDef" [pair (bt Singleton) ctype t; expr Singleton e]
+   | _ -> reject "global declaration"
+ let info (l,a,t,ps,v,b) = node "$tuple" [loc l; attrs a; ctype t;
+   list (pair (opt sym) ctype) ps; bool v; bool b]
+@@ -148,7 +173,7 @@ let linkage = function
+ let extern = list (pair identifier (pair (list sym) linkage))
+ let is_named name = function Symbol.Symbol (_,_,SD_Id s) -> s = name | _ -> false
+
+-let export (path : string) (f : unit typed_file) =
++let export_profile profile (path : string) (f : unit typed_file) =
+   if f.calling_convention <> Normal_callconv || f.main <> None then reject "non-library entry or calling convention";
+   if Pmap.bindings_list f.tagDefs <> [] || Pmap.bindings_list f.loop_attributes0 <> [] ||
+      Pmap.bindings_list f.visible_objects_env <> [] then reject "nonempty tag/loop/visible-object map";
+@@ -162,7 +187,13 @@ let export (path : string) (f : unit typed_file) =
+     | [i] -> i | _ -> reject "reader metadata count" in
+   let conv = match List.filter (fun (s,_) -> is_named "conv_loaded_int" s) (Pmap.bindings_list f.stdlib) with
+     | [d] -> d | _ -> reject "converter declarations" in
+-  let payload = node "$bmc_typed_profile" ["1"; str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a";
+-    leaf "Normal_callconv"; pair sym global g; pair sym decl (r,fd); pair sym info (rinfo,fi); pair sym decl conv; extern links] in
++  let tag = if profile = Singleton then "$bmc_typed_profile" else "$bmc_typed_branch" in
++  let payload = node tag ["1"; str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a";
++    leaf "Normal_callconv"; pair sym global g; pair sym (decl profile) (r,fd); pair sym info (rinfo,fi);
++    pair sym (decl Singleton) conv; extern links] in
++  if profile = Branch && String.length payload >= 131072 then reject "branch capture over 128 KiB";
+   let out = open_out_bin path in
+   Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n"))
++
++let export = export_profile Singleton
++let export_branch = export_profile Branch
