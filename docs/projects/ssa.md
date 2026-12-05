@@ -2429,6 +2429,19 @@ The continuation cannot jump back to its own label.
     semantic whole-run equality (`parity_poll_abortEquiv`). Out of scope:
     regrouped steps, pure tests, captured variables and non-enumeration
     states.
+    Regrouped requests reduce to one request per step
+    ([`regroup_abortEquiv`](../../Silmaril/SSA/Isotope/LetIter/Regroup/Thms.lean)).
+    A two-phase loop is natively equal to its phase-split loop on `S + M`,
+    whose enumeration component records the next phase. The phases are
+    one-variable terms `p₁ : S ⊢ B + M` and `p₂ : M ⊢ B + S`. The derivation
+    is a dinaturality instance from the LetIter axioms (uniformity along
+    `inl`, `fixpoint`, `codiagonal`, commuting conversions); no observation
+    is used. Composed with the constructed quotient, a loop polling twice
+    per iteration (`twoPoll`, exiting after any terminal reply) equals the
+    one-poll loop (`two_one_poll_abortEquiv`). #7831 alone does not apply,
+    because one step of `twoPoll` completes two exchanges
+    (`twoBody_not_oneStep`). Scope: two phases that read only their input;
+    longer phase cycles are not stated.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
