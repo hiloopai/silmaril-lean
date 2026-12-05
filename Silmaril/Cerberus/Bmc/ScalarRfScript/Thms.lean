@@ -29,6 +29,18 @@ theorem decode_encode {n : Nat} (w : WitnessSmt.Choices n) (values : ScalarValue
     decodeValues n (encode w values) = values :=
   Proofs.Cerberus.Bmc.ScalarRfScript.decode_encode w values
 
+/-- Packaging assertions in the canonical context does not introduce duplicate
+names or move declarations past the check command. -/
+theorem context_wellFormed (n : Nat) (ts : List Term) :
+    (CatSmt.script (declarations n) ts).wellFormed = true :=
+  Proofs.Cerberus.Bmc.ScalarRfScript.context_wellFormed n ts
+
+/-- The default model of the canonical context respects all declared sorts,
+independently of the assertion list. -/
+theorem context_default_sorted (n : Nat) (ts : List Term) :
+    Sorted n (CatSmt.script (declarations n) ts).defaultModel :=
+  Proofs.Cerberus.Bmc.ScalarRfScript.context_default_sorted n ts
+
 theorem script_wellFormed {σ : Type} {m : CoreActionMetadata.Generated σ} {raw : Edges}
     (table : CopyTable m raw) (sites : Sites (ids m.preexec).length) (x : WitnessSmt.Fixed (ids m.preexec).length) :
     (script table sites x).wellFormed = true :=

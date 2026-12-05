@@ -36,12 +36,15 @@ private theorem command_order (Γ : List (String × Ty)) (ts : List Term) :
   | nil => exact assert_order ts
   | cons _ _ ih => exact ih
 
-theorem script_wellFormed {σ : Type} {m : CoreActionMetadata.Generated σ} {raw : Edges}
-    (table : CopyTable m raw) (sites : Sites (ids m.preexec).length) (x : WitnessSmt.Fixed (ids m.preexec).length) :
-    (script table sites x).wellFormed = true := by
-  unfold script Script.wellFormed
+theorem context_wellFormed (n : Nat) (ts : List Term) :
+    (CatSmt.script (declarations n) ts).wellFormed = true := by
+  unfold Script.wellFormed
   rw [cat_decls, nodup_check _ (declarations_nodup _), command_order]
   rfl
+
+theorem script_wellFormed {σ : Type} {m : CoreActionMetadata.Generated σ} {raw : Edges}
+    (table : CopyTable m raw) (sites : Sites (ids m.preexec).length) (x : WitnessSmt.Fixed (ids m.preexec).length) :
+    (script table sites x).wellFormed = true := context_wellFormed _ _
 
 private theorem holds_cat_script (Γ : List (String × Ty)) (ts : List Term) (ρ : Model) :
     (CatSmt.script Γ ts).Holds ρ ↔ (Γ.all fun d => (ρ d.1).hasSort d.2) = true ∧ Holds Γ ρ ts := by
@@ -66,19 +69,25 @@ private theorem defaults {n : Nat} {d : String × Ty} (hm : d ∈ declarations n
     ((CatSmt.script (declarations n) []).defaultModel d.1) = d.2.default := by
   simp [Script.defaultModel, cat_decls, lookup_of_mem (declarations_nodup n) hm]
 
+theorem context_default_sorted (n : Nat) (ts : List Term) :
+    Sorted n (CatSmt.script (declarations n) ts).defaultModel := by
+  have hm : (CatSmt.script (declarations n) ts).defaultModel = (CatSmt.script (declarations n) []).defaultModel := by
+    funext s
+    simp [Script.defaultModel, cat_decls]
+  rw [hm]
+  apply List.all_eq_true.mpr
+  intro d hd
+  rw [defaults hd]
+  rcases d with ⟨_, ty⟩
+  cases ty <;> simp [Ty.default, Val.hasSort]
+  exact Nat.pow_pos (by decide)
+
 theorem script_wellSorted {σ : Type} {m : CoreActionMetadata.Generated σ} {raw : Edges}
     (table : CopyTable m raw) (sites : Sites (ids m.preexec).length) (x : WitnessSmt.Fixed (ids m.preexec).length) :
     (script table sites x).wellSorted = true := by
   let n := (ids m.preexec).length
   let ρ := (CatSmt.script (declarations n) []).defaultModel
-  have ht : Sorted n ρ := by
-    apply List.all_eq_true.mpr
-    intro d hd
-    change ((CatSmt.script (declarations n) []).defaultModel d.1).hasSort d.2 = true
-    rw [defaults hd]
-    rcases d with ⟨_, ty⟩
-    cases ty <;> simp [Ty.default, Val.hasSort]
-    exact Nat.pow_pos (by decide)
+  have ht : Sorted n ρ := context_default_sorted n []
   have hbase : WitnessSmt.WellTyped n ρ := List.all_eq_true.mpr (fun d h => List.all_eq_true.mp ht d (old_decl h))
   have hzero (k : Nat) (hk : k < n+n) : ρ (WitnessSmt.name k) = .int 0 :=
     defaults (old_decl (List.mem_ofFn.mpr ⟨⟨k, hk⟩, rfl⟩))
