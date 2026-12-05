@@ -52,6 +52,7 @@ jobs:
           # whole tree (about 22 s on main).
           sparse-checkout: |
             /.github/paths-filter.yml
+            /scripts/ci-wax-path-filter.py
             /scripts/ci-lake-publication.py
           sparse-checkout-cone-mode: false
       # GitHub keeps only the newest waiting CI run on main, so a push can replace pushes whose CI
@@ -75,6 +76,8 @@ jobs:
           # Empty except on main's pushes, where paths-filter then diffs base..main.
           base: ${{ steps.base.outputs.base }}
           ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || '' }}
+      - name: Check the Wax path-filter cases
+        run: python3 scripts/ci-wax-path-filter.py
 
   helpers:
     uses: ./.github/workflows/ci-helpers.yml
