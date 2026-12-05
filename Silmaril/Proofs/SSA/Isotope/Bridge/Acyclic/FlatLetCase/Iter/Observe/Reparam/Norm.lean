@@ -526,6 +526,12 @@ the packet's enumeration.** -/
 def rowNorm (Ts : List (Ty α)) (h : ∀ T ∈ Ts, isUC T = true) : Retract Φ pe (regRowTy Ts) (enumL Ts) :=
   (Retract.unitL (packL Ts)).trans (packNorm Ts h)
 
+/-- **A row with a finite argument and the registers' packet retracts onto
+an enumeration**: `P × packL Ts ⇄ P ⊗ enumL Ts`. -/
+def argNorm (P : Ty α) (hP : isUC P = true) (Ts : List (Ty α)) (h : ∀ T ∈ Ts, isUC T = true) :
+    Retract Φ pe (argRowTy P Ts) (enumMul P (enumL Ts)) :=
+  (Retract.prodR P (packNorm Ts h)).trans (prodNorm P hP (enumL Ts))
+
 omit [HasTy Φ (Ty α)] in
 theorem isEnum_enumMul : ∀ (A : Ty α), isUC A = true → ∀ {E : Ty α}, IsEnum E → IsEnum (enumMul A E)
   | .unit, _, _, hE => hE

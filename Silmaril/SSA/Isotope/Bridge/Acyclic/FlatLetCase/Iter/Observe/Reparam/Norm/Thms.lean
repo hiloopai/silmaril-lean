@@ -25,7 +25,9 @@ No product is read as a sum: every step is a derivable LetIter equation.
 **Packets** (`rowNorm_nonempty'`, `isEnum_enumL'`). Take register types
 built from `unit` and `+` (`isUC`). A row with a `unit` argument and the
 packet of those registers, `unit × (T₁ × (… × (Tₖ × unit)))`, retracts onto
-the enumeration `enumL Ts = T₁ ⊗ (… ⊗ (Tₖ ⊗ unit))`. This is exactly the
+the enumeration `enumL Ts = T₁ ⊗ (… ⊗ (Tₖ ⊗ unit))`. A row with an
+argument `P` built from `unit` and `+`, `P × packL Ts`, retracts onto
+`P ⊗ enumL Ts` (`argNorm_nonempty'`). This is exactly the
 data `reparam_equiv'` and `Witness.regionValidity_iff_obs_reparam` take to
 move several-register rows to enumeration rows.
 
@@ -43,6 +45,18 @@ variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
 theorem rowNorm_nonempty' (Ts : List (Ty α)) (h : ∀ T ∈ Ts, isUC T = true) :
     Nonempty (Retract Φ pe (regRowTy Ts) (enumL Ts)) :=
   ⟨rowNorm Ts h⟩
+
+/-- **Rows with a finite argument retract onto an enumeration**: the true
+packet `P × (T₁ × (… × (Tₖ × unit)))` of an argument and the registers
+retracts onto `P ⊗ enumL Ts`, the product distributed over the argument's
+sums. -/
+theorem argNorm_nonempty' (P : Ty α) (hP : isUC P = true) (Ts : List (Ty α)) (h : ∀ T ∈ Ts, isUC T = true) :
+    Nonempty (Retract Φ pe (argRowTy P Ts) (enumMul P (enumL Ts))) :=
+  ⟨argNorm P hP Ts h⟩
+
+omit [HasTy Φ (Ty α)] in
+theorem isEnum_enumMul' (P : Ty α) (hP : isUC P = true) {E : Ty α} (hE : IsEnum E) : IsEnum (enumMul P E) :=
+  isEnum_enumMul P hP hE
 
 omit [HasTy Φ (Ty α)] in
 theorem isEnum_enumL' (Ts : List (Ty α)) (h : ∀ T ∈ Ts, isUC T = true) : IsEnum (enumL Ts) :=

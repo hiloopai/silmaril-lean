@@ -3374,12 +3374,64 @@ The continuation cannot jump back to its own label.
           `query((inl (), inr ()))` (`choiceObs_two_ne_stale'`).
         - Through the iff, the pair is not compiled-valid
           (`two_stale_invalid'`).
+    - **Finite block arguments**
+      ([`Mutable/Args/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Thms.lean)).
+      - Fragment (`ArgsSource source regs p`):
+        - each label `ℓ` has an argument type `ptys ℓ`, built from `unit`
+          and `+`;
+        - every block's formal is the same name `p`, and `p` is not a
+          register. The versioner counts a formal that a body reads as a
+          register of every other block, so a shared formal is what keeps
+          the packet layout the same at every label;
+        - the register support without `p` is the fixed ordered layout
+          `regs`;
+        - rows are fully visible one-request rows, and the final store is
+          dropped;
+        - the entry is the fixed literal `br L ()` with `ptys L = unit`.
+          An entry argument read from outside would need an
+          external-context API and is not covered.
+      - The true packets: row `ℓ` reads
+        `ptys ℓ × (T₁ × (… × (Tₖ × unit)))` (`argsR`). The argument and the
+        registers are separate packet components, so each is preserved
+        independently.
+      - Transport:
+        - `compile_entry_args'`: the entry jumps to the entry label's row
+          with `()` and the captured initial values;
+        - `compile_block_typedArgs'`: every row of an `argsTypedD` source has
+          a typed `Body` at its own label's row type. A jump `br ℓ' a`
+          checks `a : ptys ℓ'` and packs all current register values.
+      - Normalization (`argNorm_nonempty'`, in `Reparam/Norm/Thms`):
+        `P × packL Ts` retracts onto `P ⊗ enumL Ts`, with the product
+        distributed over the argument's sums.
+      - `ArgsSource.compiledRegionValidity_iff_choiceObs`: the open converse
+        with per-row retractions. Compiled validity holds iff the actual
+        mutable RTL runs have equal typed weak observations.
+      - `obs_vis_cancel` (in `RawChoice/Observe/Next/Thms`): equal
+        observations after a common first request stay equal at every
+        typed reply. So a separation at a later exchange lifts through a
+        common prefix.
+      - Tests
+        ([`Mutable/Args/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Example/Thms.lean)):
+        - Block `A` takes `p : unit` and block `B` takes
+          `p : unit + unit`. There is one Boolean register `a`.
+        - `A` requests `qa(a)`, writes `a := inl ()`, and passes the reply
+          to `B`. `B` requests `qb((p, a))` and loops with the new reply.
+          `staleArgR` loops with the old `p`.
+        - Both sources compile exactly to explicit versioned graphs and
+          check from the sources. Typing `B` at `unit` is rejected.
+        - From `a = inl ()`, both runs ask `qa(inl ())`, then
+          `qb((inr (), inl ()))`. After the reply `inl ()`, `argR` asks
+          `qb((inl (), inl ()))` and `staleArgR` asks
+          `qb((inr (), inl ()))` (`choiceObs_arg_ne_stale'`).
+        - Through the iff, the pair is not compiled-valid
+          (`arg_stale_invalid'`).
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
       - `empty` register types and register layouts that differ from the
         versioner's support.
-      - Non-`unit` block arguments.
+      - Entry arguments other than the literal `()`, and distinct block
+        formals.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.

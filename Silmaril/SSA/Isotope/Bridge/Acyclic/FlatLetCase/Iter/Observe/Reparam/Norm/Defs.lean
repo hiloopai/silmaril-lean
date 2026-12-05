@@ -13,7 +13,8 @@ derivable `let x := enc p; dec x ≡ p`. This is exactly the data
 **Packets of enumerations.**
 - `packL [T₁, …, Tₖ] = T₁ × (T₂ × (… × unit))` is the packet of `k`
   registers.
-- A row with a `unit` argument has type `unit × packL Ts` (`regRowTy`).
+- A row with a `unit` argument has type `unit × packL Ts` (`regRowTy`). A
+  row with an argument of type `P` has type `P × packL Ts` (`argRowTy`).
 - `enumMul A E` distributes `A × E` over the sums of `A`:
   `unit ⊗ E = E` and `(A + B) ⊗ E = A ⊗ E + B ⊗ E`.
 - `enumL Ts` is the enumeration `T₁ ⊗ (T₂ ⊗ (… ⊗ unit))`.
@@ -68,5 +69,8 @@ def enumL : List (Ty α) → Ty α
 
 /-- A row with a `unit` argument and the registers' packet. -/
 abbrev regRowTy (Ts : List (Ty α)) : Ty α := .product .unit (packL Ts)
+
+/-- A row with an argument of type `P` and the registers' packet. -/
+abbrev argRowTy (P : Ty α) (Ts : List (Ty α)) : Ty α := .product P (packL Ts)
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase
