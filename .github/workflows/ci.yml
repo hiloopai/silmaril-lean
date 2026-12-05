@@ -41,8 +41,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # On PRs, paths-filter reads the rules locally and lists changed files via the API.
-          sparse-checkout: ${{ github.event_name == 'pull_request' && '/.github/paths-filter.yml' || '' }}
+          # paths-filter reads the rules locally. On PRs it lists changed files via the API; on
+          # pushes it fetches the previous tip and diffs the two commits' trees
+          # (`git diff --no-renames --name-status`), which needs neither blobs nor a working
+          # tree. A sparse checkout is a blobless partial clone, so this job skips writing the
+          # whole tree (about 22 s on main).
+          sparse-checkout: /.github/paths-filter.yml
           sparse-checkout-cone-mode: false
       - uses: dorny/paths-filter@15192bc058cc28a13dbf6cde61f19e18988b7af6 # v3
         id: paths
