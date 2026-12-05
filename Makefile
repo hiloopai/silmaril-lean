@@ -135,7 +135,8 @@ SQLITE_LEMON_TARGETS += +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.GrammarSo
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
-	'tools/sqlite-call-graph/**' \
+	'tools/sqlite-call-graph/**' 'tools/c-call-graph/**' 'corpus/sqlite-source/**' \
+	'.github/workflows/ci-c-call-graph.yml' \
 	policy.toml regions.toml
 
 # Inputs of standalone check recipes that no Lake target reads. A change to them selects

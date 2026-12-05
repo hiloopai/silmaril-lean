@@ -1,0 +1,52 @@
+name: C source call graph
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-c-call-graph.yml'
+      - 'tools/c-call-graph/**'
+      - 'corpus/sqlite-source/**'
+      - 'corpus/sqlite/package.toml'
+      - 'corpus/sqlite/upstream.sha256'
+      - 'corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ci-c-call-graph.yml'
+      - 'tools/c-call-graph/**'
+      - 'corpus/sqlite-source/**'
+      - 'corpus/sqlite/package.toml'
+      - 'corpus/sqlite/upstream.sha256'
+      - 'corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    container: debian:13-slim
+    timeout-minutes: 8
+    steps:
+      - name: Install C preprocessing and parser dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates git python3-clang-19 clang-19 libc6-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/c-call-graph/
+            /corpus/sqlite-source/
+            /corpus/sqlite/package.toml
+            /corpus/sqlite/upstream.sha256
+            /corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c
+      - name: Run capture and projection regressions
+        run: python3 -B -m unittest discover -s tools/c-call-graph -v
+      - name: Replay all releases and compare two exports
+        run: |
+          output=$(mktemp -d)
+          python3 -B tools/c-call-graph/replay.py "$output/first"
+          python3 -B tools/c-call-graph/replay.py "$output/second"
+          diff -qr "$output/first" "$output/second"

@@ -7,7 +7,7 @@ source of every ELF file is that `upstream/` tree, its `generated/` files and it
 
 | package | licence (SPDX) |
 |---|---|
-| sqlite | blessing (public domain) |
+| sqlite, sqlite-source | blessing (public domain) |
 | coreutils | GPL-3.0-or-later |
 | openssl | Apache-2.0 |
 | jemalloc | BSD-2-Clause |

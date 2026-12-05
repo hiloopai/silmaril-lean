@@ -1,0 +1,23 @@
+name = "sqlite-source"
+category = "SQLite source-only call-graph subjects"
+summary = "Historical SQLite amalgamation library translation units, kept verbatim for source analysis."
+license = "blessing"
+license_files = [
+  "upstream/sqlite-amalgamation-3220000/sqlite3.c",
+  "upstream/sqlite-amalgamation-3400100/sqlite3.c",
+]
+homepage = "https://sqlite.org/"
+
+[[archive]]
+version = "3.22.0"
+url = "https://sqlite.org/2018/sqlite-amalgamation-3220000.zip"
+sha256 = "0db7cb47613475c5060ce47ad24dc73875cddeda4d13196ab3a98b356326ac72"
+root = "sqlite-amalgamation-3220000"
+retrieved = "2026-11-30"
+
+[[archive]]
+version = "3.40.1"
+url = "https://sqlite.org/2022/sqlite-amalgamation-3400100.zip"
+sha256 = "49112cc7328392aa4e3e5dae0b2f6736d0153430143d21f69327788ff4efe734"
+root = "sqlite-amalgamation-3400100"
+retrieved = "2026-11-30"
