@@ -2404,6 +2404,13 @@ The continuation cannot jump back to its own label.
     derivations, full reflection is expected to fail for signatures with
     product-valued pure primitives and a pure test. That argument is cited,
     not formalized. The case without pure sum-valued tests is open.
+    Loop-free runs make boundedly many visible events
+    ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
+    at most `opCount` per outcome). So a program with unboundedly long
+    observed histories is not `AbortEquiv` to any loop-free term
+    (`not_abortEquiv_embed`) and has no finite-unfolding certificate. This
+    holds for the polling loop and the compiled `pollG`
+    (`pollLoop_not_finite`, `pollG_not_finite`).
     Loops that do not unfold finitely reflect when an observed one-step
     simulation exists
     ([`iter_abortEquiv_of_obsQuotient`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Thms.lean)).
