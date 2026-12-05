@@ -43,6 +43,9 @@ const GRAPH_ROUTES = new Set(["graph", "machine", "logic-graph", "wasm-module", 
 const NO_SCROLL_RESET = new Set(["graph"]);
 
 let main: HTMLElement | undefined;
+// A database (re)open mounts the views that read it afresh, so their first reading is of it.
+let dbEpoch = 0;
+const mountKey = (v: NativeView) => (v.db ? `${v.id}:${dbEpoch}` : v.id);
 const nativeHost = document.createElement("div");
 nativeHost.className = "view-root";
 let nativeMounted = false;
@@ -108,7 +111,7 @@ function showNative(v: NativeView, r: Route, tok: number): Promise<void> {
     if (tok === token) { pending.value = false; main!.removeAttribute("aria-busy"); }
   };
   const C = v.component;
-  render(<C key={v.id} route={r} ready={ready} paint={paint} fail={fail} />, nativeHost);
+  render(<C key={mountKey(v)} route={r} ready={ready} paint={paint} fail={fail} />, nativeHost);
   nativeMounted = true;
   return first;
 }
@@ -164,7 +167,7 @@ export async function show(force = false, silent = false, initial = false) {
     if (!xs().busy) xs().hash = location.hash;
     if (native && nativeMounted && main.contains(nativeHost)) {
       const C = native.component;
-      render(<C key={native.id} route={r} ready={() => {}} paint={() => {}} fail={() => {}} />, nativeHost);
+      render(<C key={mountKey(native)} route={r} ready={() => {}} paint={() => {}} fail={() => {}} />, nativeHost);
     }
     return;
   }
@@ -211,6 +214,7 @@ export function startOutlet(el: HTMLElement) {
 /** The runtime opened a database (`useDb` calls `route(true)`) or re-renders: draw the route on it. */
 export function reroute(initial = false): Promise<void> {
   last = null;
+  dbEpoch++;
   return show(true, false, initial);
 }
 

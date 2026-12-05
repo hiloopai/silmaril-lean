@@ -13,7 +13,7 @@ import { startRuntime } from "./data/runtime";
 import { stats as queryStats } from "./data/query";
 import { App } from "./shell/App";
 import { Palette } from "./shell/Palette";
-import { reroute, show } from "./shell/outlet";
+import { reroute } from "./shell/outlet";
 import { startPrefetch } from "./shell/prefetch";
 import "./views/Summary";
 import "./views/Browse";
@@ -30,5 +30,6 @@ void loadManifest();
 const root = document.getElementById("app")!;
 root.textContent = "";
 render(<App><Palette /></App>, root);
-startRuntime({ route: (initial) => reroute(initial), navChanged: () => void show() });
+// The runtime re-renders through `route` (a database opened); a new navigation only redraws the sidebar.
+startRuntime({ route: (initial) => reroute(initial), navChanged: () => {} });
 startPrefetch();
