@@ -2430,7 +2430,9 @@ The continuation cannot jump back to its own label.
     every repaired-class model exactly when their compiled programs are
     LetIter abort-equivalent (`encodeRegion_regionValidity_iff_iterAbortEquiv`).
     The regression `Example.nested` has a back edge from an inner CFG to its
-    outer block.
+    outer block. Its compiled program unfolds by native LetIter equations to
+    `inl ()` (`nested_cert`), so it equals the direct exit `br 0 ()`
+    natively in every repaired-class model (`nested_regionValidity`).
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
