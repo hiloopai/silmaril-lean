@@ -6,10 +6,11 @@ fn read(path: &Path) -> Value {
 
 fn run(dir: &Path) -> String {
     let path = dir.join("project.sqlite");
-    let meta = super::super::explore::database_meta(&path)
+    for_page(&path, dir, &ProjectMeta::default(), None)
         .unwrap()
-        .unwrap();
-    generate(&path, dir, &meta, &ProjectMeta::default(), None).unwrap()
+        .unwrap()
+        .build_id
+        .unwrap()
 }
 
 #[test]
@@ -106,10 +107,7 @@ fn refuses_symlinks_and_unowned_output_collisions() {
         .unwrap()
         .execute_batch("CREATE TABLE sample(name)")
         .unwrap();
-    let meta = super::super::explore::database_meta(&path)
-        .unwrap()
-        .unwrap();
-    let build = || generate(&path, root, &meta, &ProjectMeta::default(), None);
+    let build = || for_page(&path, root, &ProjectMeta::default(), None);
     std::os::unix::fs::symlink(other.path(), root.join("data")).unwrap();
     assert!(build().is_err());
     assert_eq!(other.path().read_dir().unwrap().count(), 0);
@@ -140,6 +138,98 @@ fn rebuild_removes_stale_shards_and_preserves_neighbors() {
     assert!(!old.exists());
     assert_eq!(
         fs::read_to_string(root.join("data/other.json")).unwrap(),
+        "keep"
+    );
+}
+
+#[test]
+fn wal_rows_are_not_in_the_published_main_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let path = root.join("project.sqlite");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE machines(name,n_states,n_labels,n_edges,deterministic,module);
+        PRAGMA wal_checkpoint(TRUNCATE); INSERT INTO machines VALUES ('wal-only',1,0,0,1,'M')").unwrap();
+    let meta = for_page(&path, root, &ProjectMeta::default(), None)
+        .unwrap()
+        .unwrap();
+    let boot = read(&root.join("data/bootstrap.json"));
+    assert_eq!(boot["dbSha256"], meta.sha256);
+    assert_eq!(boot["views"]["machines"]["total"], 0);
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM machines", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn incompatible_standalone_table_names_keep_the_sql_reader() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let path = root.join("project.sqlite");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TABLE projects(unrelated INTEGER)")
+        .unwrap();
+    assert!(
+        for_page(&path, root, &ProjectMeta::default(), None)
+            .unwrap()
+            .unwrap()
+            .build_id
+            .is_none()
+    );
+    assert!(!root.join("data/bootstrap.json").exists());
+}
+
+#[test]
+fn family_series_deduplicates_shared_leaves_and_terminates_on_cycles() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("project.sqlite");
+    Connection::open(&path).unwrap().execute_batch("
+        CREATE TABLE projects(name,origin,root);
+        INSERT INTO projects VALUES('test','local','all');
+        CREATE TABLE edges(parent,child,kind,record_kind,pos);
+        INSERT INTO edges(parent,child,kind,record_kind) VALUES('all','a','sub','children'),('a','b','sub','children'),
+            ('b','a','sub','children'),('b','p','sub','children'),('a','p','sub','children');
+        CREATE TABLE problems(name,kind,title,module,arity,expect);
+        INSERT INTO problems(name,kind) VALUES('all','group'),('a','group'),('b','group'),('p','prop');
+        CREATE TABLE summary(problem,summary,verdict);
+        INSERT INTO summary VALUES('p','THM','holds');
+    ").unwrap();
+    run(tmp.path());
+    let progress = read(&tmp.path().join("data/views/progress.json"));
+    assert_eq!(
+        progress["rows"],
+        json!([{"family":"a","problems":1,"holds":1,"fails":0,"open":0}])
+    );
+    let summary = read(&tmp.path().join("data/bootstrap.json"))["summary"].clone();
+    assert_eq!(summary["groups"], 3);
+    assert_eq!(summary["activeProblems"], 1);
+    assert_eq!(summary["holds"], 1);
+}
+
+#[test]
+fn removing_the_database_cleans_only_generated_data() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let path = root.join("project.sqlite");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TABLE t(name)")
+        .unwrap();
+    run(root);
+    fs::write(root.join("data/views/other.json"), "keep").unwrap();
+    fs::remove_file(&path).unwrap();
+    assert!(
+        for_page(&path, root, &ProjectMeta::default(), None)
+            .unwrap()
+            .is_none()
+    );
+    assert!(!root.join("data/bootstrap.json").exists());
+    assert!(!root.join("data/views/sql.json").exists());
+    assert_eq!(
+        fs::read_to_string(root.join("data/views/other.json")).unwrap(),
         "keep"
     );
 }

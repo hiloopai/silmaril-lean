@@ -4,7 +4,7 @@ const ExplorerShards = (() => {
   const build = DB_META?.buildId;
   let enabled = /^https?:$/.test(location.protocol) && /^[0-9a-f]{64}$/.test(build || "") &&
     !PARAMS.has("db") && !PARAMS.has("load");
-  let epoch = 0;
+  let epoch = 0, manifest = null;
   const requests = new Map();
   function load(path, validate) {
     if (!enabled) return Promise.resolve(null);
@@ -32,14 +32,17 @@ const ExplorerShards = (() => {
       }
     }
     Object.assign(b.summary, { displayStatuses, attention, excluded });
+    manifest = b;
     return true;
   });
   const view = id => /^[a-z][a-z0-9-]*$/.test(id) && VIEWS.has(id)
-    ? load("views/" + id, v => v.id === id && Array.isArray(v.rows) && v.total >= v.rows.length)
+    ? load("views/" + id, v => v.id === id && Array.isArray(v.rows) &&
+      v.rows.every(r => r && typeof r === "object" && !Array.isArray(r)) &&
+      Number.isSafeInteger(v.total) && v.total >= v.rows.length)
     : Promise.resolve(null);
   function clear() { $("#main > [data-shard-view]")?.remove(); }
-  function disable() { enabled = false; epoch++; clear(); requests.clear(); }
-  function finish(hash) { if (hash === location.hash) { epoch++; clear(); } }
+  function disable() { enabled = false; manifest = null; epoch++; clear(); requests.clear(); }
+  function finish(token) { if (token === epoch) { epoch++; clear(); } }
   const targets = {
     browse: ["name","browse"], problems: ["name","problem"], artifacts: ["cid","artifact"],
     formats: ["name","format"], machines: ["name","machine"], values: ["name","value"],
@@ -53,9 +56,11 @@ const ExplorerShards = (() => {
   async function paint() {
     const token = ++epoch, hash = location.hash;
     clear();
-    if (!enabled || !/^(?:#\/?[a-z0-9-]*\/?)?$/.test(hash)) return;
+    if (!enabled) return;
     const b = await bootstrap();
     if (!b || token !== epoch || hash !== location.hash) return;
+    if ($("#nav").dataset.build !== build) renderNav();
+    if (!/^(?:#\/?[a-z0-9-]*\/?)?$/.test(hash)) return;
     const requested = hash.replace(/^#\/?/, "").replace(/\/$/, "");
     const id = requested || (b.projectMeta.corpusOnly ? "corpus" : "summary");
     const entry = b.views[id];
@@ -75,13 +80,11 @@ const ExplorerShards = (() => {
     $("#main").prepend(panel);
     for (const a of document.querySelectorAll("#nav a")) {
       a.classList.toggle("on", a.hash === "#/" + VIEWS.get(id)?.tab);
-      const item = b.views[a.hash.slice(2)];
-      if (item) a.title = item.title + " (" + item.total + ")";
     }
     markNavigationLocation(VIEWS.get(id));
     return true;
   }
-  return Object.freeze({ bootstrap, view, disable, finish, paint });
+  return Object.freeze({ bootstrap, view, disable, finish, paint, get manifest() { return manifest; }, get token() { return epoch; } });
 })();
 window.ExplorerShards = ExplorerShards;
 

@@ -106,3 +106,7 @@ node "$T/shard-latency.mjs" http://127.0.0.1:8766/ --cold --no-sqlite
 ```
 
 Set `CHROME` and `PLAYWRIGHT_CORE` to local installations if needed. Each JSONL row records elapsed time to visible populated data across a rendering opportunity, its source, and observed SQLite bytes and requests. `--cold` creates a fresh browser context for each direct URL. The default measures first and repeat visits in one context. `--full` also waits for the existing view's controls and queries to settle. `--legacy` measures the pre-shard renderer without enforcing the new first-viewport budget. Add `--audit=/tmp/trace.jsonl --drill` to record actual SQL and bindings from the available landing and sampled detail routes.
+
+For a schema audit, run `python3 tools/silmaril-project/tests/explore/query-audit.py /tmp/project.sqlite /tmp/trace.jsonl > /tmp/plans.json`. It indexes expanded statements and their bound query plans, maps the SQL literals in all view modules and shared readers to the trace, and plans the remaining literal queries locally. The trace includes whichever filters and detail records were exercised. User-entered SQL is open-ended.
+
+The shell uses manifest availability and counts when building the navigation. Opening a file or an overridden URL switches back to live schema discovery. If an unrelated SQLite schema reuses a registry table name with incompatible columns, generation keeps the standalone reader. A WAL-backed build projects only the main database file's contents, which are the bytes served at the public database URL.

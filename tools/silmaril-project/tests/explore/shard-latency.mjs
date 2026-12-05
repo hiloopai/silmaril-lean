@@ -16,10 +16,7 @@ async function open() {
   await context?.close();
   context = await browser.newContext();
   ({ history } = watchDatabase(context));
-  if (offline) await context.route("**/*.sqlite*", r => new Promise(resolve => {
-    // Hold the open until after first paint. Avoid an artificial early open error replacing the page.
-    setTimeout(() => resolve(r.abort().catch(() => {})), 3000).unref();
-  }));
+  if (offline) await context.route("**/*.sqlite*", request => request.abort());
   await context.addInitScript(capture => {
     if (capture) document.addEventListener("DOMContentLoaded", () => {
       window.sqlTrace = [];
@@ -46,14 +43,14 @@ function painted({ id, full }) {
   const state = window.explore, main = document.getElementById("main");
   if (!main) return false;
   const preview = main.querySelector(`[data-shard-view="${id}"] tbody tr:first-child`);
-  const live = state?.ready && !state.busy && state.view === id;
+  const live = !preview && state?.ready && !state.busy && state.view === id;
   const evidence = id === "graph" ? main.querySelector("#gcount") :
     id === "compiler" ? [...main.querySelectorAll("p")].find(p => /\d+ committed fixture problems/.test(p.textContent)) :
     id === "c-artifacts" ? main.querySelector('a[href^="#/c-artifact/"]') :
     id === "docs" ? main.querySelector(".doc-body") : main.querySelector("tbody td, .project-facts dd");
   const row = (!full && preview) || (live && evidence);
   if (live && main.querySelector("p.err, #gcount .err")) throw Error(main.innerText.slice(0, 400));
-  if (!row || !row.innerText.trim()) return false;
+  if (!row || !row.checkVisibility({ visibilityProperty: true }) || !row.innerText.trim()) return false;
   return new Promise(resolve => requestAnimationFrame(() => resolve({
     at: performance.now(), source: row === preview ? "shard" : "live", evidence: row.innerText.trim().slice(0, 100),
   })));

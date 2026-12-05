@@ -16,28 +16,31 @@ const NAV_GROUPS = [
 ];
 
 function corpusOnlyNavigation() {
-  return tables.has("corpus_artifacts") && !tables.has("projects");
+  return ExplorerShards.manifest?.projectMeta.corpusOnly ?? (tables.has("corpus_artifacts") && !tables.has("projects"));
 }
 
-function navigationGroups() {
+function navigationGroups(availableOnly = false) {
   const groups = corpusOnlyNavigation()
     ? [{ title: "Corpus", routes: ["corpus", "sql"] }]
     : NAV_GROUPS;
   const used = new Set(groups.flatMap((g) => g.routes));
-  const items = (routes) => routes.map((id) => VIEWS.get(id)).filter((v) => typeof v?.nav === "number");
+  const visible = v => typeof v?.nav === "number" && (!availableOnly || ExplorerShards.manifest?.views[v.id]?.available !== false);
+  const items = routes => routes.map(id => VIEWS.get(id)).filter(visible);
   const result = groups.map((g) => ({ ...g, views: items(g.routes) })).filter((g) => g.views.length);
-  const more = [...VIEWS.values()].filter((v) => typeof v.nav === "number" && !used.has(v.id)).sort((a, b) => a.nav - b.nav);
+  const more = [...VIEWS.values()].filter((v) => visible(v) && !used.has(v.id)).sort((a, b) => a.nav - b.nav);
   if (!corpusOnlyNavigation() && more.length) result.push({ title: "More", views: more });
   return result;
 }
 
-function navigationLink(view) {
-  return `<a href="#/${esc(view.id)}">${esc(view.title)}</a>`;
+function navigationLink(view, count) {
+  const badge = count == null ? "" : ` <small aria-hidden="true">${esc(count)}</small>`;
+  return `<a href="#/${esc(view.id)}">${esc(view.title)}</a>${badge}`;
 }
 
 function renderNav() {
-  $("#nav").innerHTML = navigationGroups().map((g) => `<div class="nav-group">
-    <p>${esc(g.title)}</p><ul>${g.views.map((v) => `<li>${navigationLink(v)}</li>`).join("")}</ul></div>`).join("");
+  $("#nav").dataset.build = ExplorerShards.manifest?.buildId || "";
+  $("#nav").innerHTML = navigationGroups(true).map((g) => `<div class="nav-group">
+    <p>${esc(g.title)}</p><ul>${g.views.map((v) => `<li>${navigationLink(v, ExplorerShards.manifest?.views[v.id]?.total)}</li>`).join("")}</ul></div>`).join("");
 }
 
 function markNavigationLocation(view) {

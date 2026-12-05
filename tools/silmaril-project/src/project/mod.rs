@@ -1566,9 +1566,6 @@ pub fn run(command: Command) -> Result<()> {
             if !urls.iter().any(|u| u == "project.sqlite") {
                 urls.push("project.sqlite".into());
             }
-            // The size and SHA-256 of the default database, when it exists now: the page checks
-            // the served file against them.
-            let mut meta = explore::database_meta(&dir.join(&db)).into_diagnostic()?;
             let source = match (source_url, source_rev) {
                 (Some(repo), Some(rev)) => {
                     if !explore::source_repo_ok(&repo) {
@@ -1613,15 +1610,12 @@ pub fn run(command: Command) -> Result<()> {
                 docs_index,
                 docs_dirs,
             };
-            if let Some(meta) = &mut meta {
-                meta.build_id = Some(explore_index::generate(
-                    &dir.join(&db),
-                    out_parent,
-                    meta,
-                    &project_meta,
-                    source.as_ref().map(|s| s.rev.as_str()),
-                )?);
-            }
+            let meta = explore_index::for_page(
+                &dir.join(&db),
+                out_parent,
+                &project_meta,
+                source.as_ref().map(|s| s.rev.as_str()),
+            )?;
             let page = explore::page(
                 &format!("{} · silmaril project", p.name),
                 &urls,

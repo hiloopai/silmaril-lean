@@ -146,14 +146,76 @@ fn bounded_rows(rows: &mut Rows, budget: usize) -> Result<()> {
     Ok(())
 }
 
-pub fn generate(
+/// Pin the read transaction before hashing the published bytes. SQLite can keep newer
+/// committed rows in a WAL which the static site does not serve. In that case inspect
+/// a private copy of the main file in isolation, exactly as the reader will see it.
+pub fn for_page(
     path: &Path,
+    out: &Path,
+    project: &ProjectMeta,
+    rev: Option<&str>,
+) -> Result<Option<DbMeta>> {
+    let before = match fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            remove_generated(out)?;
+            return Ok(None);
+        }
+        result => result.into_diagnostic()?,
+    };
+    let live = Db::open(path)?;
+    let mode: String = live
+        .conn
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .into_diagnostic()?;
+    let copy;
+    let copied;
+    let (db, bytes) = if mode == "wal" {
+        copy = tempfile::tempdir().into_diagnostic()?;
+        copied = copy.path().join("snapshot.sqlite");
+        fs::copy(path, &copied).into_diagnostic()?;
+        (Db::open(&copied)?, copied.as_path())
+    } else {
+        (live, path)
+    };
+    let mut meta = super::explore::database_meta(bytes)
+        .into_diagnostic()?
+        .ok_or_else(|| miette::miette!("database disappeared during explore"))?;
+    let after = fs::metadata(path).into_diagnostic()?;
+    let changed = before.len() != after.len() || before.modified().ok() != after.modified().ok();
+    #[cfg(unix)]
+    let changed = {
+        use std::os::unix::fs::MetadataExt;
+        changed || (before.dev(), before.ino()) != (after.dev(), after.ino())
+    };
+    if changed {
+        bail!("database changed during explore; run again against the new snapshot")
+    }
+    meta.build_id = match generate(&db, out, &meta, project, rev) {
+        Ok(build) => Some(build),
+        // A standalone SQLite file can reuse a Silmaril table name with different columns.
+        // Preserve the generic SQL reader when the known projections cannot be prepared.
+        Err(e)
+            if e.chain().any(|cause| {
+                cause.to_string().starts_with("no such column:")
+                    || cause.to_string().starts_with("no such table:")
+            }) =>
+        {
+            eprintln!("note: incompatible Explorer collection schema; using SQLite directly ({e})");
+            remove_generated(out)?;
+            None
+        }
+        Err(e) => return Err(e),
+    };
+    Ok(Some(meta))
+}
+
+fn generate(
+    db: &Db,
     out: &Path,
     meta: &DbMeta,
     project: &ProjectMeta,
     rev: Option<&str>,
 ) -> Result<String> {
-    let db = Db::open(path)?;
     let local = db
         .optional_rows(
             "projects",
@@ -185,15 +247,29 @@ pub fn generate(
         "root": local["root"], "revision": rev.or(local["rev"].as_str()).or(corpus_rev.as_ref().and_then(|r|r["value"].as_str())),
         "schemaVersion": schema.as_ref().map(|s| &s["value"]), "corpusOnly": is_corpus
     });
-    let summary = catalog::summary(&db)?;
+    let summary = catalog::summary(db)?;
     let mut views = Map::new();
     let mut payloads = Vec::new();
     let mut search = Vec::new();
+    let mut key_problems = BTreeSet::new();
+    if let Some(root) = local["root"].as_str() {
+        key_problems.insert(root);
+    }
+    for finding in summary["highlights"].as_array().into_iter().flatten() {
+        if let Some(name) = finding["problem"].as_str() {
+            key_problems.insert(name);
+        }
+    }
+    for name in &key_problems {
+        if name.len() <= 512 {
+            search.push(json!({"kind":"problem","label":name,"route":"problem","arg":name}));
+        }
+    }
     for &(id, title, group) in catalog::VIEWS {
-        let mut d = if is_corpus && !matches!(id, "corpus" | "sql" | "schema") {
+        let mut d = if is_corpus && !matches!(id, "corpus" | "sql") {
             Dataset::default()
         } else {
-            catalog::view(&db, id, out, project, &summary)?
+            catalog::view(db, id, out, project, &summary)?
         };
         let available = d.total > 0;
         views.insert(
@@ -213,7 +289,10 @@ pub fn generate(
         };
         if let Some(kind) = kind {
             for row in d.rows.iter().take(16) {
-                if let Some(name) = row["name"].as_str().filter(|s| s.len() <= 512) {
+                if let Some(name) = row["name"]
+                    .as_str()
+                    .filter(|s| s.len() <= 512 && (kind != "problem" || !key_problems.contains(s)))
+                {
                     search.push(json!({"kind":kind,"label":name,"route":kind,"arg":name}));
                 }
             }
@@ -268,9 +347,9 @@ pub fn generate(
     let mut obsolete = Vec::new();
     for &(id, _, _) in catalog::VIEWS {
         let name = pages.join(format!("{id}.json"));
-        if validate_destination(&name, Some(id))?
-            && !views[id]["available"].as_bool().unwrap_or(false)
-        {
+        if views[id]["available"] == true {
+            validate_destination(&name, Some(id))?;
+        } else if owned_file(&name, Some(id))? {
             obsolete.push(name);
         }
     }
@@ -284,28 +363,56 @@ pub fn generate(
     Ok(build)
 }
 
-fn validate_destination(path: &Path, id: Option<&str>) -> Result<bool> {
+fn owned_file(path: &Path, id: Option<&str>) -> Result<bool> {
     let meta = match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         other => other.into_diagnostic()?,
     };
     if !meta.is_file() || meta.len() > MAX_BOOT as u64 {
-        bail!("refusing to replace {}", path.display())
+        return Ok(false);
     }
-    let old: Value =
-        serde_json::from_reader(fs::File::open(path).into_diagnostic()?).into_diagnostic()?;
-    let ours = old["version"] == 1
+    let Ok(old) = serde_json::from_reader::<_, Value>(fs::File::open(path).into_diagnostic()?)
+    else {
+        return Ok(false);
+    };
+    Ok(old["version"] == 1
         && old["buildId"]
             .as_str()
             .is_some_and(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
         && match id {
             Some(id) => old["id"] == id && old["rows"].is_array(),
             None => old["views"].is_object() && old["dbSha256"].is_string(),
-        };
-    if !ours {
+        })
+}
+
+fn validate_destination(path: &Path, id: Option<&str>) -> Result<()> {
+    if fs::symlink_metadata(path).is_ok() && !owned_file(path, id)? {
         bail!("refusing to overwrite unrelated {}", path.display())
     }
-    Ok(true)
+    Ok(())
+}
+
+// A page rebuilt without its default database must not publish the previous project's data.
+fn remove_generated(out: &Path) -> Result<()> {
+    let dir = out.join("data");
+    // Without an owned manifest there is nothing here to maintain.
+    if !fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+        return Ok(());
+    }
+    let manifest = dir.join("bootstrap.json");
+    if !owned_file(&manifest, None)? {
+        return Ok(());
+    }
+    let pages = dir.join("views");
+    super::explore::ensure_no_symlink_ancestors(&pages).into_diagnostic()?;
+    for &(id, _, _) in catalog::VIEWS {
+        let path = pages.join(format!("{id}.json"));
+        if owned_file(&path, Some(id))? {
+            fs::remove_file(path).into_diagnostic()?;
+        }
+    }
+    fs::remove_file(manifest).into_diagnostic()?;
+    Ok(())
 }
 
 fn publish(dest: &Path, bytes: &[u8]) -> Result<()> {

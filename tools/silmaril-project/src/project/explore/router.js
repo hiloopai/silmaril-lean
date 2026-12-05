@@ -42,7 +42,7 @@ async function route(initial = false) {
   const hash = location.hash, db = be, main = $("#main");
   if (db.changed?.()) { window.explore.hash = hash; return; }
   disposeRoute();
-  const tok = ++routeTok;
+  const tok = ++routeTok, paint = ExplorerShards.token;
   const parts = hash.replace(/^#\/?/, "").split("/");
   const corpusOnly = corpusOnlyNavigation();
   const requested = VIEWS.get(parts[0]);
@@ -69,11 +69,11 @@ async function route(initial = false) {
       if (preview && hash === location.hash) main.prepend(preview);
       await r.init();
     }
-    if (tok === routeTok) ExplorerShards.finish(hash);
+    if (tok === routeTok) ExplorerShards.finish(paint);
     if (db.changed?.()) throw db.changed();
   } catch (e) {
     if (tok !== routeTok || e instanceof Superseded) return;
-    ExplorerShards.finish(hash);
+    ExplorerShards.finish(paint);
     if (e instanceof SourceChanged) {
       if (initial) throw e;
       if (previous) main.replaceChildren(...previous);
