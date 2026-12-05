@@ -2522,6 +2522,49 @@ The continuation cannot jump back to its own label.
     fully visible signature (`Witness.block_phaseOneStep'`). Regression: the
     three-block polling chain, with every block discharged by `rfl`
     (`poll3_poll1_iff_syntactic`).
+    Single flat blocks may also make several requests in a bounded straight
+    line
+    ([`chainGraph_regionValidity_iff_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Inline/Thms.lean)).
+    A `SegChain` is a typed chain of syntactic one-request segments. Label
+    `0` continues to the next segment or, from the last, back to the loop
+    head. Intermediate values pass through one typed variable. The block
+    `SegChain.code` inlines the chain (`Flat.inline0`). For two or more
+    segments it is not a one-request block.
+    - *Normalization, derivable*:
+      - `inline_equiv'`: inlining at label `0` is natively (LetIter `Equiv`)
+        a case on the segment's result. The proof uses only commuting
+        conversions, sum β laws and the empty-initial law.
+      - `chain_equiv'`: by induction, the compiled block's packed dispatch
+        is the #7913 batched phase chain of the segments.
+      - `chainGraph_equiv_batch'`: so the compiled one-block graph is
+        natively that batched loop, which #7888 splits into one request per
+        step.
+    - *Hypotheses that survive*: typing (`Body.inline0`, `chainGraphW`),
+      the one-request phase witnesses (`SegChain.steps'`), and enumeration
+      intermediates (`SegChain.pchain_enum'`). The `steps'` lemma needs a
+      fully visible signature and an inhabited exit packet.
+    - *Simulation vs derivable equivalence*: the converse transfers only
+      along the derivable equivalence. Equal observations with a normal form
+      would not give `AbortEquiv`.
+    - *Converses*: `chainGraph_regionValidity_iff_obs` compares two such
+      graphs, with enumeration head parameters and intermediates and
+      entries running to fixed values. Their compiled regions are
+      repaired-valid iff their flat runs have equal typed weak observations
+      under every total choice. `oneRequest_chainGraph_regionValidity_iff_obs`
+      gives the same iff between a syntactic one-request-block graph, with
+      any number of blocks, and a single-block chain.
+    - *Regression*
+      ([`one_two_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Inline/Example/Thms.lean)):
+      - a block polling up to twice per iteration inlines to the written
+        `twoBlock`, which is not a one-request block;
+      - its iff against the split two-block graph is instantiated
+        (`splitTwo_two_iff`);
+      - against polling once, the observations are computed without a
+        validity premise (`one_two_obs'`), so the regions are valid.
+    - *Excluded*: multi-block graphs whose blocks make several requests,
+      hand-off of more than one variable, silent or divergent blocks, mixed
+      pure signatures, non-enumeration states, captures, and RTL validity or
+      refinement.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
