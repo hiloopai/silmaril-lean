@@ -7,6 +7,8 @@ A changed path selects the replay when it is:
   modules `roots.txt` names and everything they import;
 - a file a closure module names in a string literal (`include_bytes`,
   `kbytes_def … from_file`), or a `needs` input of a library holding one;
+- a file, or a directory at least two levels deep, that a non-Markdown file
+  under DRIVERS names by path (the scripts the drivers run and the data they read);
 - under DRIVERS: the replay's workflow, drivers, recipes, fixtures and pins;
 - under MODULE_DIRS, unless it is an added Lean module outside the closure.
 
@@ -46,6 +48,7 @@ MODULE_DIRS = [
 ]
 CONFIG = ["lean-toolchain", "lake-manifest.json", "lakefile.*", "lake-*"]
 
+PATH = r"[A-Za-z0-9_.@+-]+(/[A-Za-z0-9_.@+-]+)+"
 IMPORT = re.compile(r"^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.'«»]+)", re.M)
 STRING = re.compile(r'"([^"\n\\]{1,400})"')
 BUILT = re.compile(r"\bBuilt ([\w.'«»]+)")
@@ -63,7 +66,7 @@ class Tree:
     """The files of one revision, read through one `git cat-file` process."""
 
     def __init__(self, rev, root="."):
-        self.rev, self.cache = rev, {}
+        self.rev, self.root, self.cache = rev, root, {}
         out = subprocess.run(["git", "-C", root, "ls-tree", "-r", "-z", "--name-only", rev],
                              check=True, capture_output=True).stdout
         self.paths = set(out.decode().split("\0")) - {""}
@@ -93,6 +96,24 @@ def show(text):
     for char in "`~<>&:":
         quoted = quoted.replace(char, f"\\u{ord(char):04x}")
     return quoted
+
+
+def named(tree):
+    """Files, and directories at least two levels deep, that the drivers' text names by path."""
+    specs = [":(glob)" + g for g in DRIVERS] + [":(exclude,glob)**/*.md"]
+    run = subprocess.run(["git", "-C", tree.root, "grep", "-I", "-z", "-o", "-E", PATH, tree.rev, "--"] + specs,
+                         capture_output=True)
+    if run.returncode not in (0, 1):
+        raise ValueError(f"git grep failed: {run.stderr.decode(errors='replace')}")
+    dirs = {"/".join(p.split("/")[:n]) for p in tree.paths for n in range(2, p.count("/") + 1)}
+    found = set()
+    for line in run.stdout.decode(errors="replace").splitlines():
+        source, _, token = line.removeprefix(tree.rev + ":").partition("\0")
+        for candidate in (token, posixpath.join(posixpath.dirname(source), token)):
+            candidate = posixpath.normpath(candidate)
+            if candidate in tree.paths or candidate in dirs:
+                found.add(candidate)
+    return found
 
 
 def roots(tree):
@@ -168,6 +189,7 @@ def decide(pairs, base, head):
     _, base_lean, base_read = closure(base, start)
     _, head_lean, head_read = closure(head, start)
     lean, read = base_lean | head_lean, base_read | head_read
+    script = named(base) | named(head)
     reasons = []
     for status, path in pairs:
         if matches(path, CONFIG):
@@ -176,6 +198,8 @@ def decide(pairs, base, head):
             reasons.append(f"{status} {show(path)}: in the replay's import closure")
         elif any(path == f or path.startswith(f.rstrip("/") + "/") for f in read):
             reasons.append(f"{status} {show(path)}: read by a module in the replay's closure")
+        elif any(path == f or path.startswith(f + "/") for f in script):
+            reasons.append(f"{status} {show(path)}: named by a replay driver")
         elif matches(path, DRIVERS):
             reasons.append(f"{status} {show(path)}: replay workflow, driver, recipe, fixture or pin")
         elif matches(path, MODULE_DIRS) and not (status == "A" and path.endswith(".lean")):

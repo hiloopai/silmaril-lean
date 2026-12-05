@@ -50,9 +50,12 @@ jobs:
           fi
           token=$(openssl rand -hex 16)
           echo "::stop-commands::$token"
-          python3 -I -B route.py --root "$GITHUB_WORKSPACE" --base HEAD^1 --head HEAD | tee route.txt
+          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" GIT_CONFIG_NOSYSTEM=1 GITHUB_OUTPUT="$GITHUB_OUTPUT" \
+            /usr/bin/python3 -I -B route.py --root "$GITHUB_WORKSPACE" --base HEAD^1 --head HEAD | tee route.txt
           echo "::$token::"
           { echo '```text'; cat route.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # The pull request's own router tests run after the decision. Their failure fails this job,
+      # and a failed route job runs the replay.
       - name: Test the router
         run: python3 -B tools/sqlite-replay-ledger/test_route.py
 

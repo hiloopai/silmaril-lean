@@ -37,7 +37,10 @@ BASE = {
     "Silmaril/Records/Load.lean": "module\n",
     "data/records/a.json": "{}\n",
     "tools/sqlite-propose/Propose.lean": "import Silmaril.Core.Dep\n",
-    "tools/sqlite-replay-ledger/replay.py": "print('replay')\n",
+    "tools/sqlite-replay-ledger/replay.py": "run('scripts/check-table.py', 'data/fixtures', 'data')\n",
+    "scripts/check-table.py": "print('table')\n",
+    "data/fixtures/a.csv": "a\n",
+    "data/other.csv": "b\n",
     "Silmaril/Other/Unrelated.lean": "module\n",
     "Silmaril/Elf/SqliteOld/Thms.lean": "module\n",
     "docs/notes.md": "notes\n",
@@ -157,6 +160,14 @@ class RouteTest(unittest.TestCase):
         reasons = self.repo.change(write={route.ROOTS: BASE[route.ROOTS] + "Silmaril.Other.Unrelated\n",
                                           "Silmaril/Other/Unrelated.lean": "module\n-- x\n"})
         self.assertFull(reasons, "M Silmaril/Other/Unrelated.lean: in the replay's import closure")
+
+    def test_files_and_directories_named_by_drivers_run(self):
+        self.assertFull(self.repo.change(write={"scripts/check-table.py": "print(1)\n"}),
+                        "scripts/check-table.py: named by a replay driver")
+        self.assertFull(self.repo.change(write={"data/fixtures/new.csv": "c\n"}),
+                        "data/fixtures/new.csv: named by a replay driver")
+        # A one-component directory name is too coarse to route on.
+        self.assertEqual(self.repo.change(write={"data/other.csv": "c\n"}), [])
 
     def test_large_diff_has_no_file_limit(self):
         many = {f"docs/many/{i}.md": "x\n" for i in range(400)}

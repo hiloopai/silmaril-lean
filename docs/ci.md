@@ -51,12 +51,16 @@ about 40–65 minutes. It runs in three ways:
   - a Lean module in the import closure of
     [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt), at the base or at the head.
   - a file that a closure module names, or a `needs` input of its library.
+  - a file, or a directory at least two levels deep, that the code under those driver paths
+    names by path: the scripts the drivers run and the data they read.
   - `lakefile.*`, `lake-manifest.json` or `lean-toolchain`.
   - any other path under the former module filters (`*Sqlite*`, `LeafBundle`, `PureLeaf`,
     `TranslationRecord`), unless it is an added Lean module that the closure does not reach.
 
-  If the router fails or reports nothing, the replay runs. The base's router decides when
-  the base has one. After each replay, `route.py --check-built` fails if Lake built a
+  If the router or its tests fail, or it reports nothing, the replay runs. The base's
+  router decides, when the base has one, before any of the pull request's code runs. This
+  is a conservative path and import check, not a model of the build graph; the nightly
+  run is its backstop. After each replay, `route.py --check-built` fails if Lake built a
   workspace module outside the closure of `roots.txt`. Add the new roots there.
 - **Nightly on main** at 06:43 UTC. This is a backstop, not a substitute for the pull
   request's own run.
