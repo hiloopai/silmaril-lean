@@ -19,8 +19,17 @@ polling block) are checked as follows:
 `rtl3_rtl1_iff` instantiates `compiledRegionValidity_iff_choiceObs`.
 Validity of the compiled regions is equivalent to equality of the typed
 weak observations of the two tables' actual mutable RTL runs under every
-total choice, from any register stores. The observations themselves are not
-computed here.
+total choice, from any register stores.
+
+The observation premise is then discharged independently:
+- `rtl3_rtl1_choiceObs`: the two tables' actual RTL runs have equal typed
+  weak observations under every total choice. The proof computes the
+  compiled loops' bodies explicitly (`body3_step`, `body1_step`), reaches
+  them through the structural equations `graphTm ≡ loop`, and relates the
+  loops by Elgot uniformity with the phase forgotten (`iter3_iter1`).
+  Neither validity nor `AbortEquiv` of the two programs is assumed.
+- `rtl3_rtl1_valid`: the compiled regions of the two RTL tables are
+  therefore valid in the repaired class (compiled region validity, #7686).
 -/
 
 public section
@@ -53,5 +62,16 @@ theorem rtl3_rtl1_iff (store store' : ULift.{1} Nat → Value (ULift.{1} (RAtom 
     rtl3_closed rtl1_closed rfl rfl poll3W poll1W _ _ (fun _ => .unit) (fun _ => .unit)
     (i := 0) (a := .unit) rfl (by decide) (.unit) (v := ()) (fun _ => rfl)
     (i' := 0) (a' := .unit) rfl (by decide) (.unit) (v' := ()) (fun _ => rfl) store store'
+
+/-- **Equal typed weak observations of the actual RTL runs.** -/
+theorem rtl3_rtl1_choiceObs (ch : LetCase.Structural.Finite.Stop.PureAtom.Choice Unit PollOp)
+    (htot : ChoiceTotal false ch) (store store' : ULift.{1} Nat → Value (ULift.{1} (RAtom Unit PollOp))) :
+    choiceObs false ch rtl3 [N 9] store (packedExitType (List.ofFn (fun _ : Fin 1 => (Ty.unit : Ty Unit)))) =
+      choiceObs false ch rtl1 [N 9] store' (packedExitType (List.ofFn (fun _ : Fin 1 => (Ty.unit : Ty Unit)))) :=
+  rtl3_rtl1_choiceObs_proof ch htot store store'
+
+/-- **Compiled region validity of the two RTL polling tables.** -/
+theorem rtl3_rtl1_valid : RepairedRegionValidity (false : Bool) poll3W.typed.erase poll1W.typed.erase :=
+  (rtl3_rtl1_iff (fun _ => .unit) (fun _ => .unit)).mpr fun ch htot => rtl3_rtl1_choiceObs ch htot _ _
 
 end Silmaril.Isotope.Bridge.NamedFlat.ObserveExample

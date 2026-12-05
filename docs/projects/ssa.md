@@ -2557,7 +2557,15 @@ The continuation cannot jump back to its own label.
 
     Regression: two written RTL polling tables, three blocks against one,
     elaborate exactly to the polling graphs and instantiate the converse
-    (`rtl3_rtl1_iff`). The observations are not computed. Excluded: captures,
+    (`rtl3_rtl1_iff`). Their actual RTL runs have equal typed weak
+    observations under every total choice (`rtl3_rtl1_choiceObs`). This is
+    proved without any validity premise:
+    - the compiled loop bodies are computed explicitly;
+    - they are reached through the structural `graphTm ≡ loop` equations;
+    - the two loops are equated by Elgot uniformity with the phase
+      forgotten.
+
+    Hence their compiled regions are valid (`rtl3_rtl1_valid`). Excluded: captures,
     multi-request or silent blocks, mixed pure signatures, non-enumeration
     parameters, RTL equivalence or refinement, and unrestricted CFGs.
     Loop-free runs make boundedly many visible events
