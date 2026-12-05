@@ -207,7 +207,10 @@ if (typeof registerView === "function") {
       ...WastModel.STATUS_ORDER.map((k) => [k, ([, c]) => String(c[k] || 0)]), ["total", ([, c]) => String(c.total)]]);
     const rows = WastModel.rows(report, oracle, { status: fs || "", file: ff || "" });
     h += `<h3>Commands${fs ? " (" + esc(fs) + ")" : ""}${ff ? " in " + esc(ff) + ".wast" : ""}: ${rows.length}</h3>`;
-    h += tbl(rows.slice(0, 2000), [
+    // The first rows now and the rest on request, appended in place: thousands of rows at once
+    // would take longer to lay out than everything else on the page.
+    const FIRST = 200, MORE = 500, LIMIT = 2000;
+    const cols = [
       ["command", (r) => `<code>${esc(r.id)}</code> ${esc(r.type)}`],
       ["input", (r) => `<code>${esc(r.input)}</code>`],
       ["expected", (r) => `<code>${esc(r.expected)}</code>`],
@@ -228,9 +231,26 @@ if (typeof registerView === "function") {
         (r.observation ? `<br><span class="muted">observation: ${esc(r.observation)}</span>` : "")],
       ["reason", (r) => esc(r.reason)],
       ["oracle", (r) => esc(r.oracle || "")],
-    ]);
-    if (rows.length > 2000) h += `<p class="muted">first 2000 of ${rows.length}</p>`;
-    return h;
+    ];
+    const rowHtml = (list) => list.map((r) => "<tr>" + cols.map(([, f]) => `<td>${f(r)}</td>`).join("") + "</tr>").join("");
+    const shown = Math.min(rows.length, LIMIT);
+    h += tbl(rows.slice(0, FIRST), cols).replace('<div class="tablebox">', '<div class="tablebox" id="wast-commands">');
+    h += `<p class="muted" id="wast-more-line"><span id="wast-shown">${Math.min(FIRST, shown)}</span> of ${rows.length} shown` +
+      (shown > FIRST ? ` <button type="button" id="wast-more">Show ${Math.min(MORE, shown - FIRST)} more</button>` : "") +
+      (rows.length > LIMIT ? ` (at most ${LIMIT}; filter by status or file for the rest)` : "") + "</p>";
+    const init = () => {
+      const b = document.getElementById("wast-more");
+      if (!b) return;
+      let n = FIRST;
+      b.addEventListener("click", () => {
+        const next = rows.slice(n, Math.min(shown, n + MORE));
+        document.querySelector("#wast-commands tbody").insertAdjacentHTML("beforeend", rowHtml(next));
+        n += next.length;
+        document.getElementById("wast-shown").textContent = String(n);
+        if (n >= shown) b.remove(); else b.textContent = `Show ${Math.min(MORE, shown - n)} more`;
+      });
+    };
+    return { html: h, init };
   }
   registerView({ id: "wast", title: "WAST", nav: 82, render: wastPage });
 }

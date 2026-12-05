@@ -22,7 +22,7 @@ export async function openSummary(page, url, { reload = false, timeout = TIMEOUT
       text: item.querySelector("dd")?.textContent.trim(),
     }));
     const opening = /^Opening .*project\.sqlite/.test(document.querySelector("#main #msg")?.textContent.trim() || "");
-    const loaded = project && metrics.length > 0 && metrics.some(({ value }) => Number(value) > 0);
+    const loaded = project && metrics.length > 0 && metrics.some(({ value }) => Number(String(value).replace(/,/g, "")) > 0);
     if (window.explore?.failed || document.querySelector("#main .err")) {
       return { error: document.querySelector("#main .err")?.textContent || window.explore.failed };
     }

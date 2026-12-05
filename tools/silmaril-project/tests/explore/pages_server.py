@@ -7,6 +7,9 @@ https://hiloopai.github.io/silmaril-lean/ on 2026-11-13):
   strong ETag `"<mtime>-<length>"`;
 * `Cache-Control: max-age=600` everywhere, and query strings are ignored.
 
+`--latency-ms N` delays every response by N milliseconds (a network round trip, for the
+performance test; perf.mjs).
+
 `--validators` changes what names the file's version: `strong` (the above, the default), `weak`
 (a weak ETag and Last-Modified), `lastmod` (Last-Modified only, one-second resolution) or `none`,
 to test servers that do not name a version reliably.
@@ -22,8 +25,8 @@ import gzip
 import http.server
 import json
 import os
-import urllib.parse
 import time
+import urllib.parse
 
 
 def main():

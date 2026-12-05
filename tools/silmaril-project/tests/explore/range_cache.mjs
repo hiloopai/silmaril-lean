@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { waitForPagesServer } from "./pages-server-ready.mjs";
+import { copyPageAssets } from "./site-assets.mjs";
 
 const site = path.resolve(process.argv[2]);
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
@@ -22,6 +23,7 @@ const port = 8766 + (process.pid % 500);
 const server = `http://127.0.0.1:${port}`;
 
 for (const f of ["index.html", "explore-sw.js"]) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+copyPageAssets(site, tmp);
 execFileSync("python3", ["-I", "-c", `
 import shutil, sqlite3, sys
 db = sqlite3.connect(sys.argv[1])

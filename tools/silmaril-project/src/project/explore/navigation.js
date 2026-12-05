@@ -37,7 +37,10 @@ function navigationLink(view, count) {
   return `<a href="#/${esc(view.id)}">${esc(view.title)}</a>${badge}`;
 }
 
+// The shell (explore-app) draws the navigation from the registered views, the open database and
+// the published manifest (data/bootstrap.json); without the shell, the plain list.
 function renderNav() {
+  if (window.ExploreApp) { window.ExploreApp.navChanged(); return; }
   $("#nav").dataset.build = ExplorerShards.manifest?.buildId || "";
   $("#nav").innerHTML = navigationGroups(true).map((g) => `<div class="nav-group">
     <p>${esc(g.title)}</p><ul>${g.views.map((v) => `<li>${navigationLink(v, ExplorerShards.manifest?.views[v.id]?.total)}</li>`).join("")}</ul></div>`).join("");

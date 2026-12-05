@@ -16,6 +16,7 @@ mod cas;
 mod check;
 mod edges;
 mod explore;
+mod explore_data;
 mod explore_index;
 mod hash;
 mod query;
@@ -1616,27 +1617,54 @@ pub fn run(command: Command) -> Result<()> {
                 &project_meta,
                 source.as_ref().map(|s| s.rev.as_str()),
             )?;
-            let page = explore::page(
+            // What the first views show, answered now from the database the page opens first
+            // (explore-data/; the page checks the file's header and length before using it).
+            let pre = match (&meta, urls.first()) {
+                (Some(m), Some(url)) => {
+                    let mut header = [0u8; 100];
+                    let read = fs::File::open(dir.join(&db))
+                        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut header));
+                    match read {
+                        Ok(()) => explore_data::precompute(
+                            &dir.join(&db),
+                            &explore_data::DbIdentity {
+                                url,
+                                size: m.size,
+                                sha256: &m.sha256,
+                                header: &header,
+                            },
+                            explore_data::HOT_QUERIES,
+                            Some(out_parent),
+                        )
+                        .map_err(|e| eprintln!("note: no precomputed data ({e})"))
+                        .ok(),
+                        Err(_) => None,
+                    }
+                }
+                _ => None,
+            };
+            let data = pre.as_ref().map(|p| p.files.as_slice()).unwrap_or_default();
+            for note in pre.iter().flat_map(|p| &p.notes) {
+                eprintln!("note: {note}");
+            }
+            let names: Vec<&str> = data.iter().map(|(n, _)| n.as_str()).collect();
+            let page = explore::page_with_data(
                 &format!("{} · silmaril project", p.name),
                 &urls,
                 vfs_chunk,
                 meta.as_ref(),
                 source.as_ref(),
                 Some(&project_meta),
+                &names,
             );
             explore::write_regular_file_bounded(out_parent, &out_path, page.as_bytes())
                 .into_diagnostic()?;
-            let sw = out_path.with_file_name(explore::SERVICE_WORKER_NAME);
-            explore::write_regular_file_bounded(
-                out_parent,
-                &sw,
-                explore::SERVICE_WORKER.as_bytes(),
-            )
-            .into_diagnostic()?;
-            let mmd = out_path.with_file_name(explore::MERMAID_BUNDLE_NAME);
-            explore::write_regular_file_bounded(out_parent, &mmd, explore::MERMAID_BUNDLE)
-                .into_diagnostic()?;
-            eprintln!("wrote {shown}; it opens {}", urls.join(", then "));
+            explore::write_site(out_parent, &out_path, source.as_ref(), data).into_diagnostic()?;
+            eprintln!(
+                "wrote {shown}, explore-assets/ and explore-data/ ({} precomputed files); it opens {}",
+                data.len(),
+                urls.join(", then ")
+            );
             if !dir.join(&db).exists() {
                 eprintln!(
                     "note: {} does not exist yet; run `sil project sqlite`",

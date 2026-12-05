@@ -11,6 +11,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { copyPageAssets } from "./site-assets.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
 const port = 8797;
@@ -25,6 +26,7 @@ for (const f of fs.readdirSync(site)) {
   if (fs.statSync(src).isFile()) fs.copyFileSync(src, dst);
   else if (f === "_docs" && fs.statSync(src).isDirectory()) fs.cpSync(src, dst, { recursive: true });
 }
+copyPageAssets(site, tmp);
 const py = (code, ...args) => execFileSync("python3", ["-I", "-c", code, ...args], { encoding: "utf8" });
 const marked = py(`
 import sqlite3, sys

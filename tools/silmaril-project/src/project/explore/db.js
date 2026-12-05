@@ -25,6 +25,9 @@ async function sriAsset(url, integrity) {
 let sqlJs = null;
 function loadSqlJs() {
   return sqlJs || (sqlJs = (async () => {
+    // A page opened from a file cannot fetch its neighbours: the shell loads the same WASM from a
+    // script next to the page (explore-assets/vendor/sql.js/sql-wasm.wasm.js) instead.
+    if (location.protocol === "file:" && window.ExploreApp) return initSqlJs({ wasmBinary: await window.ExploreApp.sqlJsWasm() });
     const r = await sriAsset(SQLJS + "sql-wasm.wasm", SQLJS_WASM_SRI);
     return initSqlJs({ wasmBinary: await r.arrayBuffer() });
   })());
@@ -220,7 +223,8 @@ async function openSource(label, make) {
   disposeRoute();
   routeTok++;   // the current view stops here: its late queries are superseded
   window.explore.ready = false;
-  $("#snapshot-update")?.remove();
+  if (window.ExploreApp) window.ExploreApp.snapshotUpdate(null);
+  else $("#snapshot-update")?.remove();
   $("#main").innerHTML = `<div id="msg">Opening ${esc(label)}…</div>`;
   try {
     await loadRuntime();
@@ -246,6 +250,12 @@ function noteChanged(e) {
 }
 function showSnapshotUpdate(duringOpen = false) {
   ExplorerShards.disable();
+  // The shell draws the banner above its layout (explore-app, App.tsx), with the same id and button.
+  if (window.ExploreApp) {
+    window.ExploreApp.snapshotUpdate(duringOpen ? "open" : "read");
+    if (duringOpen) $("#main").replaceChildren();
+    return;
+  }
   if ($("#snapshot-update")) return;
   const banner = document.createElement("div");
   banner.id = "snapshot-update";
@@ -318,12 +328,15 @@ function wireTooLarge(root) {
 async function useDb(b, label, tok) {
   if (label !== DB_META?.url || b.size !== DB_META?.size || b.mode.includes("differs")) ExplorerShards.disable();
   if (be && be.close) try { be.close(); } catch (e) { /* ignore */ }
-  be = b;
+  // The shell wraps the backend with its query cache and scheduler (explore-app data/query.ts).
+  const opened = window.ExploreApp ? window.ExploreApp.wrapBackend(b, label) : b;
+  be = opened;
   if (b.profile) window.explore.vfsProfile = b.profile;
   else delete window.explore.vfsProfile;
   disposeRoute();
   routeTok++;   // whatever the old database's route still awaits is superseded
   known = Object.fromEntries(KINDS.map((k) => [k, new Map()]));
+  knownComplete = new Set();
   verdictOf = new Map(); summaryOf = new Map(); statusOf = new Map();
   let ts, ix, metaRows = [];
   try {
@@ -332,6 +345,9 @@ async function useDb(b, label, tok) {
     if (ts.some((r) => r.name === "meta")) metaRows = await q("SELECT value FROM meta WHERE key = 'schema'");
     else if (ts.some((r) => r.name === "corpus_meta")) metaRows = await q("SELECT value FROM corpus_meta WHERE key = 'schema'");
     tables = new Set(ts.map((r) => r.name));
+    // Precomputed name lists and statuses for this exact snapshot (explore-data/), when the shell
+    // has them: cross-links and badges then need no lookups.
+    if (window.ExploreApp) window.ExploreApp.dbOpened({ label, tables, prefill });
     $("#title").textContent = tables.has("corpus_artifacts") && !tables.has("projects") ? "Silmaril corpus explorer" : originalTitle;
     renderNav();
     indexes = new Set(ix.map((r) => r.name));
@@ -340,11 +356,11 @@ async function useDb(b, label, tok) {
     renderSource();
     Object.assign(window.explore, { mode: b.mode, source: label, changed: null, failed: null });
     await route(true);
-    if (be !== b || tok !== openTok) throw new Superseded();
+    if (be !== opened || tok !== openTok) throw new Superseded();
     if (b.changed?.()) throw b.changed();
   } catch (e) {
     // Errors from the first view count as open failures too.
-    if (be === b) {
+    if (be === opened) {
       be = null;
       Object.assign(window.explore, { ready: false, busy: false });
       delete window.explore.vfsProfile;

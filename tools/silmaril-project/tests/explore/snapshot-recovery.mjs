@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -55,7 +56,15 @@ print((db.execute("SELECT rootpage FROM sqlite_master WHERE name = 'first_view'"
         "Cache-Control": pinned ? "public, max-age=31536000, immutable" : "no-store" };
       if (pin && !pinned) headers["x-cas-release-root"] = ROOT + version + "/";
       res.writeHead(206, headers).end(data.subarray(start, end + 1));
-    } else res.writeHead(404).end();
+    } else {
+      // the page's own files (explore-assets/, explore-data/), as a static host serves them
+      const file = path.join(site, decodeURIComponent(pathname).replace(/^\/(?:_cas\/releases\/(?:one|two)\/)?/, ""));
+      if (file.startsWith(site + path.sep) && existsSync(file) && statSync(file).isFile()) {
+        const type = file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".json") ? "application/json"
+          : file.endsWith(".woff2") ? "font/woff2" : file.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
+        readFile(file).then((body) => res.writeHead(200, { "Content-Type": type }).end(body), () => res.writeHead(500).end());
+      } else res.writeHead(404).end();
+    }
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

@@ -18,6 +18,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { copyPageAssets } from "./site-assets.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../..");
@@ -134,6 +135,7 @@ async function synthetic() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sqlelf-synthetic-"));
   for (const f of ["index.html", "project.sqlite"]) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
   for (const f of fs.readdirSync(site)) if (/^explore-.*\.js$/.test(f)) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
+  copyPageAssets(site, tmp);
   const real = json("f/example-exec.json");
   const STD = real.standardAxioms;
   const th = (decl, rel, claim, axioms = STD) => ({ decl: "Synthetic." + decl, short: decl, module: "Synthetic", file: "Synthetic.lean", line: 1,

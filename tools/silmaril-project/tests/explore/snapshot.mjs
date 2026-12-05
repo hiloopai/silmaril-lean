@@ -21,12 +21,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkSnapshotRecovery } from "./snapshot-recovery.mjs";
+import { copyPageAssets } from "./site-assets.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "explore-snapshot-"));
 const root = path.join(work, "site");
 fs.mkdirSync(root);
 for (const f of ["index.html", "explore-sw.js", "project.sqlite"]) fs.copyFileSync(path.join(site, f), path.join(root, f));
+copyPageAssets(site, root);
 const v1 = path.join(work, "v1.sqlite"), v2 = path.join(work, "v2.sqlite"), v3 = path.join(work, "v3.sqlite"), bad = path.join(work, "bad.sqlite");
 fs.copyFileSync(path.join(site, "project.sqlite"), v1);
 // Use a compact project-only copy for transport mutation cases. The complete
@@ -193,6 +195,7 @@ try {
     const root2 = path.join(work, "site-" + mode), port2 = 8798 + i;
     fs.mkdirSync(root2);
     for (const f of ["index.html", "explore-sw.js"]) fs.copyFileSync(path.join(site, f), path.join(root2, f));
+    copyPageAssets(site, root2);
     fs.copyFileSync(v1, path.join(root2, "project.sqlite"));
     const t0 = new Date(Math.floor(Date.now() / 1000) * 1000);
     fs.utimesSync(path.join(root2, "project.sqlite"), t0, t0);

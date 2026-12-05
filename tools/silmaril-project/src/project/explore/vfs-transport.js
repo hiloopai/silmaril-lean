@@ -3,7 +3,10 @@
 const DB_HEADER_RANGE = "bytes=0-99";
 const RELEASE_ROOT = /^\/_cas\/releases\/[a-z0-9]+\/$/;
 function fetchDbHeader(url) {
-  return fetch(url, { headers: { Range: DB_HEADER_RANGE }, cache: "no-store" });
+  // The shell probes the default database while the page loads (to check explore-data/ against
+  // it); the first open takes that response instead of requesting the same 100 bytes again.
+  const early = globalThis.ExploreApp?.takeProbe(url);
+  return early || fetch(url, { headers: { Range: DB_HEADER_RANGE }, cache: "no-store" });
 }
 function strongETag(value) {
   return /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(value || "") ? value : null;

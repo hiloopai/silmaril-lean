@@ -37,56 +37,62 @@ function disposeRoute() {
   const ds = disposers; disposers = [];
   for (const d of ds) try { d(); } catch (e) { /* a view's cleanup must not stop the next one */ }
 }
-async function route(initial = false) {
-  if (!be || (!initial && !window.explore.ready)) return;
-  const hash = location.hash, db = be, main = $("#main");
-  if (db.changed?.()) { window.explore.hash = hash; return; }
-  disposeRoute();
-  const tok = ++routeTok, paint = ExplorerShards.token;
-  const parts = hash.replace(/^#\/?/, "").split("/");
-  const corpusOnly = corpusOnlyNavigation();
-  const requested = VIEWS.get(parts[0]);
-  const view = corpusOnly ? (requested && (requested.id.startsWith("corpus") || requested.id === "sql") ? requested : VIEWS.get("corpus"))
-    : requested || VIEWS.get("summary");
-  for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.getAttribute("href") === "#/" + view.tab);
-  window.explore.busy = true;
-  window.explore.view = view.id;
-  markNavigationLocation(view);
+// The app shell (explore-app; explore.rs writes it next to the page) owns the hash router: it
+// renders its native views itself and calls `renderView` for the views registered here, so the
+// navigation, the route state (`window.explore`) and the transitions are the same for both.
+// `route(initial)` re-renders the current route on the open database; `initial` is its first
+// rendering (db.js `useDb`), whose snapshot change reopens the database instead of keeping the
+// page. `beginRoute()` starts a new route: the previous one's queries reject with `Superseded`.
+function beginRoute() { disposeRoute(); return ++routeTok; }
+function route(initial = false) {
+  if (!be || (!initial && !window.explore.ready)) return Promise.resolve();
+  return window.ExploreApp ? window.ExploreApp.route(initial) : Promise.resolve();
+}
+// Render `view` for `arg` into #main. `hooks.commit()` runs just before the view's HTML replaces
+// the current page (the shell keeps the previous page until then: no blank page while loading);
+// `hooks.initial` is the database's first rendering. A snapshot change keeps the page that was
+// there (the shell shows the update banner), except on the first rendering, where it is thrown.
+// Resolves to "done", "changed", "superseded" or "error".
+async function renderView(view, arg, hooks) {
+  const db = be, main = $("#main");
+  if (db.changed?.()) return "changed";
+  const tok = beginRoute();
+  const live = () => tok === routeTok;
   let previous;
   try {
-    let arg;
-    try { arg = decodeURIComponent(parts.slice(1).join("/")); }
-    catch { throw new Error("Malformed route encoding"); }
-    let r = await view.render(arg, routeCtx(tok, be, arg));
-    if (tok !== routeTok) return;
+    let r = await view.render(arg, routeCtx(tok, db, arg));
+    if (!live()) return "superseded";
     if (typeof r === "string") r = { html: r };
-    const preview = main.querySelector(":scope > [data-shard-view]");
-    previous = [...main.childNodes].filter(node => node !== preview);
+    previous = [...main.childNodes];
+    hooks.commit();
     main.innerHTML = r.html;
     if (r.dispose) disposers.push(r.dispose);
-    if (view.id !== "graph") window.scrollTo(0, 0);
-    if (r.init) {
-      if (preview && hash === location.hash) main.prepend(preview);
-      await r.init();
-    }
-    if (tok === routeTok) ExplorerShards.finish(paint);
+    if (r.init) await r.init();
     if (db.changed?.()) throw db.changed();
+    return live() ? "done" : "superseded";
   } catch (e) {
-    if (tok !== routeTok || e instanceof Superseded) return;
-    ExplorerShards.finish(paint);
+    if (!live() || e instanceof Superseded) return "superseded";
     if (e instanceof SourceChanged) {
-      if (initial) throw e;
+      if (hooks.initial) throw e;
       if (previous) main.replaceChildren(...previous);
       noteChanged(e);
-    } else main.innerHTML = `<p class="err">${esc(e.stack || e.message || e)}</p>`;
-  } finally {
-    if (tok === routeTok) {
-      if (!db.changed?.()) await updateStats(db, tok);
-      if (tok === routeTok) { window.explore.hash = hash; window.explore.busy = false; }
+      return "changed";
     }
+    hooks.commit();
+    main.innerHTML = `<p class="err">${esc(e.stack || e.message || e)}</p>`;
+    return "error";
+  } finally {
+    if (live() && !db.changed?.()) await updateStats(db, tok);
   }
 }
-window.addEventListener("hashchange", () => { ExplorerShards.paint(); route(); });
+// Warm the caches a view's first rendering reads (queries and the view's own fetches) without
+// showing it: the shell calls this when a link is hovered or the page is idle. The rendering is
+// dropped; a newer route supersedes it like any other.
+async function prefetchView(view, arg) {
+  const tok = routeTok;
+  try { await view.render(arg, routeCtx(tok, be, arg)); return true; }
+  catch { return false; }
+}
 // Event handlers of a superseded route may still be awaiting a query: their rejection is expected.
 window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof Superseded) e.preventDefault(); });
 

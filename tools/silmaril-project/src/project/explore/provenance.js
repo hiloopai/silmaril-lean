@@ -204,9 +204,14 @@ async function fillSource(el, module, decl, pageLink) {
 // The source view of `decl` as HTML for any view, filled once it is in the page; "" when the page
 // has no sources for `module` (and no `decl_locations` table that could name another module).
 // `opts.pageLink: false` leaves out the link to the `#/source/<decl>` page.
+// The file is read from GitHub: inside another view the block offers it (one click), so opening a
+// page makes no request elsewhere; `opts.auto` reads it at once (the source page, which is asked for).
 function sourceBlock(module, decl, opts) {
   if (!SOURCE || (!moduleFile(module) && !tables.has("decl_locations"))) return "";
-  return `<div class="lean-src" data-module="${esc(module || "")}" data-decl="${esc(decl || "")}"${opts && opts.pageLink === false ? ' data-nopage="1"' : ""} data-pending="1"><p class="muted">reading the Lean source…</p></div>`;
+  const attrs = `class="lean-src" data-module="${esc(module || "")}" data-decl="${esc(decl || "")}"${opts && opts.pageLink === false ? ' data-nopage="1"' : ""}`;
+  return opts && opts.auto ? `<div ${attrs} data-pending="1"><p class="muted">reading the Lean source…</p></div>`
+    : `<div ${attrs}><p class="src-offer"><button type="button" class="src-load">Show the Lean source</button> ` +
+      `<span class="muted">read from GitHub at commit <code>${esc(SOURCE.rev.slice(0, 10))}</code></span></p></div>`;
 }
 new MutationObserver(() => {
   for (const el of document.querySelectorAll(".lean-src[data-pending]")) {
@@ -240,8 +245,15 @@ async function showBytes(url, meta) {
     body.innerHTML = `<p class="err">could not read ${esc(url)}: ${esc(e.message || e)}</p>`;
   }
 }
-// Buttons anywhere in the page: [class=srcview] shows a declaration, [data-bytes] a file.
+// Buttons anywhere in the page: [class=srcview] shows a declaration, [data-bytes] a file,
+// [class=src-load] fills the source block it is in.
 document.addEventListener("click", (e) => {
+  const load = e.target.closest && e.target.closest("button.src-load");
+  if (load) {
+    const el = load.closest(".lean-src");
+    if (el) { el.innerHTML = '<p class="muted">reading the Lean source…</p>'; fillSource(el, el.dataset.module, el.dataset.decl, !el.dataset.nopage); }
+    return;
+  }
   const b = e.target.closest && e.target.closest("button.srcview, button[data-bytes]");
   if (!b) return;
   if (b.classList.contains("srcview")) showSource(b.dataset.module, b.dataset.decl);

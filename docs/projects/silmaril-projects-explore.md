@@ -1,8 +1,8 @@
 # Exploring a project database
 
-`sil project explore` writes one static page, `.lake/silmaril/explore.html`, that opens a silmaril
-project's database in the browser. It complements [silmaril-projects.md](silmaril-projects.md), which
-describes the database itself (`sil project sqlite`).
+`sil project explore` writes a static site, `.lake/silmaril/explore.html` and the files next to it,
+that opens a silmaril project's database in the browser. It complements
+[silmaril-projects.md](silmaril-projects.md), which describes the database itself (`sil project sqlite`).
 
 ```
 sil project sqlite [--httpvfs [--page-size 4096]]   # writes .lake/silmaril/project.sql and .lake/silmaril/project.sqlite (with its indexes)
@@ -11,7 +11,21 @@ sil project explore [--dir .] [--db .lake/silmaril/project.sqlite] [--out .lake/
 ```
 
 The page holds no data. Project databases can grow large, so the page never embeds the database
-or its SQL text; it opens a separate `.sqlite` file. The page is about 160 kB.
+or its SQL text; it opens a separate `.sqlite` file. Everything the page loads is written next to it,
+so it makes no request to another origin (the one exception is the optional Lean source view, which
+reads a declaration's file from `raw.githubusercontent.com` at the pinned commit, below):
+
+| path | what it is |
+|---|---|
+| `explore.html` (`index.html` on the published site) | the page: about 3 kB, the shell's skeleton and what `explore` knew about the database |
+| `explore-assets/app.js`, `app.css`, `*.woff2` | the app shell (`tools/silmaril-project/explore-app`, below) and its fonts (Inter, JetBrains Mono; OFL-1.1) |
+| `explore-assets/legacy.js` | the view runtime, bundled from the files of `explore/` |
+| `explore-assets/vendor/…` | the pinned sql.js, sql.js-httpvfs, cytoscape, dagre and cytoscape-dagre ([vendor/README.md](../../tools/silmaril-project/src/project/explore/vendor/README.md)) |
+| `explore-data/` | data precomputed for the default database (below), and the source links' module map |
+| `explore-sw.js`, `explore-mermaid.js` | the range cache and the Mermaid bundle |
+
+`explore-assets/` and `explore-data/` belong to `sil project explore`, which replaces them on every
+run; like `_docs/`, a directory of either name that it did not make is refused and left alone.
 
 ## How the page finds the database
 
@@ -31,6 +45,64 @@ The header shows how many bytes have been read so far and a compact source butto
 `lazy`, `whole file` or `local file`, and `!` when something needs attention). The button opens a
 dialog with the source, how it is read, the schema version and the transfer counts, and with a file
 picker and a URL field to open another database.
+
+## The shell, its data and its speed
+
+The page is an app shell (Preact, `@preact/signals`, TypeScript, Tailwind CSS, built by Vite) around
+the view runtime. The shell owns the chrome and the routing: a grouped sidebar (a drawer on narrow
+screens), breadcrumbs, the command palette (⌘K, Ctrl+K or `/`: every view, every problem, the
+registries, the tables, the docs and a few actions), the light and dark themes, and `#main`, where
+each route renders. Summary, Browse, Problems, the status codes and the SQL console are the shell's
+own views; every other view is the runtime's (`views/*.js`, registered as before) and renders into
+the same place, so a view another task registers needs nothing from the shell.
+
+**Precomputed data.** `sil project explore` has the whole database in front of it, so it answers
+what the first views would otherwise read over HTTP (`explore_data.rs`):
+
+- `bootstrap.json`: the database's identity (size, SHA-256, its 100-byte SQLite header), its tables
+  and views with their columns and row counts, its indexes, the project and meta rows, the name lists
+  of the small registries, and which of the files other views read are next to the page;
+- `problems.json`: every problem, columnar, with exactly what the status semantics read and the
+  title, module and detachment the lists show (16,488 problems: 30 kB gzipped);
+- `q/<view>.json`: the results of the statements each view runs on its first rendering, listed in
+  `explore/hot-queries.json`. `tests/explore/record-hot-queries.mjs SITE_DIR` records that list from
+  the page; it holds statements only, which `explore` runs on the database it writes the page for
+  (statements for tables a database lacks are skipped), and each result is what SQLite returns for
+  that statement on those bytes.
+
+The page uses this data only for the file it describes: it reads the served file's length and first
+100 bytes (one Range request, made in parallel with `bootstrap.json`) and compares them. For any other
+file (a `?db=` URL, a chosen file, a rebuilt database) every view reads SQLite as before, and
+`?data=off` turns the data off. On silmaril's own 880 MB database the first view is drawn in about
+0.3 s from a cold browser, before SQLite has opened, where the earlier page read 19 MB in 293 range
+requests first.
+
+**Queries.** Every statement goes through one layer (`explore-app/src/data/query.ts`) that keeps the
+results of the open snapshot in memory (a lazily read database never changes under the page), so a
+view, tab, filter or page seen before is answered at once; answers from `explore-data/` first; and
+queues statements for the single SQLite worker, dropping those whose route was superseded before
+their turn, so rapid navigation and typing never pile up stale work. Views keep showing their previous
+content while the next loads, and filters, searches, sorting and pages are in the URL.
+
+**Prefetching.** A link that is hovered or focused gets its data ready (precomputed results, or a
+background rendering of the views whose rendering only reads), and once the page is idle the listed
+views' precomputed results and the small files the Wasm, ELF, compiler and container views read are
+fetched.
+
+**Building the shell.** `npm ci && npm run build` in `tools/silmaril-project/explore-app` writes
+`dist/` (committed); `explore.rs` embeds it, so `cargo build` and `sil project explore` need no Node.
+The build is deterministic: CI rebuilds it from `package-lock.json` and fails if `dist/` differs.
+
+**Performance and walkthrough gates.** `tests/explore/perf.mjs SITE_DIR [OUT_DIR]` serves the site
+with a round trip on every request (`pages_server.py --latency-ms 30`), loads it in a fresh
+Chromium, then times every view in the navigation (first visit and again), the interactions people
+repeat (search, status filter, sort, paging, a SQL query, the palette), drill-downs and Back/Forward.
+Each must settle within 300 ms (the cold first view within 1 s; WAST, whose report is a 9 MB file,
+within 1.5 s), with no console or page error, no failed or 4xx/5xx request and no request to another
+origin; it writes `perf.json` and `perf.md`. `tests/explore/walkthrough.mjs SITE_DIR [SHOTS_DIR]`
+opens every view at 1440, 1280, 768 and 390 px wide (no error, nothing wider than the screen) and
+checks the palette, the theme, the drawer, the SQL console and Back/Forward. Both run in the Pages
+workflow on the site it builds.
 
 ## Graph, evidence and sources
 
@@ -329,24 +401,24 @@ requests add latency.
 
 ## Pinned scripts
 
-The page loads these exact versions, each checked against an SRI hash. The worker and the WASM
-files are fetched with `fetch(…, {integrity})`. The VFS worker is adapted after integrity
+The page loads these exact versions from `explore-assets/vendor/`, each checked against an SRI hash
+(the hashes the page used to pin them on the CDNs; the files are byte-identical). The worker and the
+WASM files are fetched with `fetch(…, {integrity})`. The VFS worker is adapted after integrity
 verification and runs with its WASM from `blob:` URLs. Review the exact-match adapter
-against the upstream source when changing the VFS version.
+against the upstream source when changing the VFS version. The SQL and graph libraries load when a
+view needs them, not with the page.
 
-| library | version | from | files |
-|---|---|---|---|
-| sql.js-httpvfs | 0.8.12 | jsdelivr | `index.js`, `sqlite.worker.js`, `sql-wasm.wasm` |
-| sql.js | 1.12.0 | cdnjs | `sql-wasm.js`, `sql-wasm.wasm` |
-| cytoscape | 3.30.2 | cdnjs | |
-| dagre | 0.8.5 | cdnjs | |
-| cytoscape-dagre | 2.5.0 | jsdelivr | |
+| library | version | files |
+|---|---|---|
+| sql.js-httpvfs | 0.8.12 | `index.js`, `sqlite.worker.js`, `sql-wasm.wasm` |
+| sql.js | 1.12.0 | `sql-wasm.js`, `sql-wasm.wasm` (and `sql-wasm.wasm.js`, the same bytes for a page opened from a file) |
+| cytoscape | 3.30.2 | `cytoscape.min.js` |
+| dagre | 0.8.5 | `dagre.min.js` |
+| cytoscape-dagre | 2.5.0 | `cytoscape-dagre.js` |
 
-cdnjs does not carry sql.js-httpvfs. Its jsdelivr files are byte-identical to the npm tarball.
-
-The template is `tools/silmaril-project/src/project/explore.html` (the shell and its styles).
-`explore.rs` fills in the title and the database URLs, and bundles the script from the files of
-`explore/` in the order of its `SCRIPTS` list into one `<script>`:
+The template is `tools/silmaril-project/src/project/explore.html`. `explore.rs` fills in the title and
+the database URLs, and bundles the view runtime (`explore-assets/legacy.js`) from the files of
+`explore/` in the order of its `SCRIPTS` list:
 
 | file | what it holds |
 |---|---|
@@ -360,12 +432,12 @@ The template is `tools/silmaril-project/src/project/explore.html` (the shell and
 | `data.js` | bounded SQLite queries and row adapters shared by answer and formal views |
 | `axioms.js` | dependency profiles, chips and accessible details |
 | `view-registry.js` | route IDs, renderers and parent tabs |
-| `navigation.js`, `shell.css` | grouped navigation, index links and shell styling |
-| `router.js` | hash routing, per-route query context and the `Explorer` API |
+| `navigation.js` | the runtime's view groups (the shell draws the navigation) |
+| `router.js` | per-route query context, `renderView` (the shell routes) and the `Explorer` API |
 | `graphs.js` | dominators and dominator trees shared by graph views |
 | `docs.js` | sanitized Markdown and strict Mermaid SVG renderer for packaged project guides |
 | `views/*.js` | the views, each registering itself |
-| `main.js` | start the shell after all views register |
+| `main.js` | the bridge to the shell (`window.ExploreLegacy`) |
 
 ### Views
 
@@ -385,9 +457,12 @@ Explorer.registerView({
 });
 ```
 
-The navigation and index share their route groups in `navigation.js`. A registered top-level
-route outside the listed groups appears under More. A detail route highlights its `tab` and
-keeps its own hash. Narrow screens open the same navigation with the **Browse views** button.
+The shell groups the navigation (`explore-app/src/nav.ts`: Overview, Problems & proofs, Logic &
+models, Programs & binaries, Project data) and lists a view only when the database has its tables,
+or, for the views that read files next to the page, when those files were there when `explore` ran.
+A registered top-level route outside the listed groups appears under More. A detail route
+highlights its `tab` and keeps its own hash. Narrow screens open the same navigation with the
+**Browse views** button.
 
 ### Axiom profiles
 
@@ -484,8 +559,8 @@ a language with `Explorer.ui.href("languages", key)`.
 
 ## Limitations
 
-- The page needs network access to the CDNs. It does not work offline unless the browser has
-  already cached the scripts.
+- The Lean source view reads the declaration's file from `raw.githubusercontent.com` at the pinned
+  commit; everything else the page loads is next to it.
 - sql.js-httpvfs opens one database per worker. When a file is opened afterwards, the old
   worker stays until the page is closed.
 - A lazily read database stays on the version it was opened at. When the file on the server is

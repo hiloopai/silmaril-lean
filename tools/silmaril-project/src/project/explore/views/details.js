@@ -5,6 +5,19 @@ async function problemDetail(name) {
   if (!p) return `<p class="err">no problem ${esc(name)}</p>`;
   const s = (await tq("summary", "SELECT * FROM summary WHERE problem = ?", [name]))[0];
   await resolve([{ problem: name }], ["problem"], HINTS, false);
+  return problemHead(name, p) + await problemBody(name, p, s);
+}
+// The page of a problem below its head (the shell draws the head from explore-data/ at once and
+// this as it arrives): "" when there is no such problem.
+async function problemBodyOf(name) {
+  const p = (await q("SELECT * FROM problems WHERE name = ?", [name]))[0];
+  if (!p) return "";
+  const s = (await tq("summary", "SELECT * FROM summary WHERE problem = ?", [name]))[0];
+  await resolve([{ problem: name }], ["problem"], HINTS, false);
+  return problemBody(name, p, s);
+}
+// The head: where the problem is, its name and status, its title and what its status means.
+function problemHead(name, p) {
   const parts = StatusSemantics.splitName(name);
   const crumbs = parts.slice(0, -1).map((part, i) => `<a href="#/browse/${encodeURIComponent(parts.slice(0, i + 1).join("."))}"><code>${esc(part)}</code></a>`);
   let h = `<nav class="crumbs" aria-label="namespace"><a href="#/browse/">all</a>${crumbs.map((c) => " . " + c).join("")}</nav>`;
@@ -12,7 +25,10 @@ async function problemDetail(name) {
   if (p.title) h += `<p>${esc(p.title)}</p>`;
   h += statusSentence(statusOf.get(name), p);
   h += `<p class="muted">${link("graph", name, "show in graph")}</p>`;
-  h += await markings(name);
+  return h;
+}
+async function problemBody(name, p, s) {
+  let h = await markings(name);
   h += await evidence(p, s);
   h += "<h2>Judgement</h2>" + await dl(Object.fromEntries(Object.entries(p).filter(([k, v]) => v !== null && k !== "title")), { name: "", spec: "", model: "" });
   if (s) h += `<p class="muted">summary tier: ${esc(s.tier)}</p>`;

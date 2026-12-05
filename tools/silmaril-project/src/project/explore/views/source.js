@@ -20,7 +20,7 @@ async function sourcePage(decl, ctx) {
   if (answer) about.push(`an answer to problem ${link("problem", answer.problem)}`);
   if (about.length) h += `<p>This declaration is ${about.join(" and ")}${module ? `, in module <code>${esc(module)}</code>` : ""}.</p>`;
   if (!module) return h + '<p class="muted">The database names no module for this declaration.</p>';
-  const block = sourceBlock(module, decl, { pageLink: false });
+  const block = sourceBlock(module, decl, { pageLink: false, auto: true });
   return h + (block || '<p class="muted">This page was generated without sources (<code>--source-url</code>, <code>--source-rev</code>): it cannot show the file.</p>');
 }
 registerView({ id: "source", title: "Lean source", tab: "problems", render: sourcePage });
