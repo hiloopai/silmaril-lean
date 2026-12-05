@@ -6,9 +6,9 @@ public import Silmaril.Wasm.Wax.Full.Conditions.Defs
 
 /-! # Contracts for pruned representative search
 
-These theorems deliberately do not mention `evalPartial`. A later Conditions
-follow-up can instantiate `fixedSound` with its total evaluator and
-`evalPartial_sound`. The search itself supplies ordered contiguous blocks. -/
+The search contract is parameterized over a sound fixed-outcome predicate. The
+proofs here concern actual configuration representatives, before connecting the
+predicate to `evalPartial` or to the recursive visitor. -/
 
 namespace Silmaril.Wasm.Wax.Full.Conditions
 
@@ -22,56 +22,101 @@ theorem fixedOutcome_head {α β : Type} (outcome : Vector α β) {block : List 
   exact h.2 _ (List.head_mem h.1)
 
 def FixedSound {α β : Type} (outcome : Vector α β)
-    (suffix : List α) (v : β) : Prop :=
-  ∀ x ∈ suffix, outcome x = v
+    (block : List α) (v : β) : Prop :=
+  ∀ x ∈ block, outcome x = v
 
-theorem prune_sound {α β : Type} (outcome : Vector α β)
-    {suffix : List α} {v : β}
-    (hfixed : FixedSound outcome suffix v) :
-    ∀ x ∈ suffix, outcome x = v := by
-  exact hfixed
+theorem fixedSound_first {α β : Type} (outcome : Vector α β)
+    {block : List α} {v : β} (hne : block ≠ [])
+    (hfixed : FixedSound outcome block v) :
+    outcome (block.head hne) = v :=
+  hfixed _ (List.head_mem hne)
 
-theorem prune_first {α β : Type} (outcome : Vector α β)
-    {suffix : List α} {v : β} (hne : suffix ≠ [])
-    (hfixed : FixedSound outcome suffix v) :
-    outcome (suffix.head hne) = v := by
-  exact hfixed _ (List.head_mem hne)
+def greedyFrom {α β : Type} [BEq β] (key : α → β)
+    (seen : List β) : List α → List β × List α
+  | [] => (seen, [])
+  | x :: xs =>
+    if seen.contains (key x) then
+      greedyFrom key seen xs
+    else
+      let (seen', out) := greedyFrom key (key x :: seen) xs
+      (seen', x :: out)
+
+def greedyFirst {α β : Type} [BEq β] (key : α → β) (xs : List α) : List α :=
+  (greedyFrom key [] xs).2
+
+theorem greedyFrom_single_key {α β : Type} [BEq β] [ReflBEq β] (key : α → β)
+    (seen : List β) {x : α} {xs : List α}
+    (hseen : (key x :: seen).contains (key x) = true)
+    (hconst : ∀ y ∈ xs, key y = key x) :
+    (greedyFrom key (key x :: seen) xs).2 = [] := by
+  induction xs with
+  | nil => rfl
+  | cons y ys ih =>
+    have hy : key y = key x := hconst y (by simp)
+    have hys : ∀ z ∈ ys, key z = key x := by
+      intro z hz
+      exact hconst z (by simp [hz])
+    have hyseen : (key x :: seen).contains (key y) = true := by simp [hy, hseen]
+    simp only [greedyFrom, hyseen, ↓reduceIte]
+    exact ih hys
+
+theorem greedyFirst_constant_block {α β : Type} [BEq β] [ReflBEq β] (key : α → β)
+    {x : α} {xs : List α} (hconst : ∀ y ∈ xs, key y = key x) :
+    greedyFirst key (x :: xs) = [x] := by
+  have hseen : (key x :: ([] : List β)).contains (key x) = true := by simp
+  have hrest := greedyFrom_single_key key [] hseen hconst
+  simp [greedyFirst, greedyFrom, hrest]
+
+theorem greedyFrom_seen {α β : Type} [BEq β] [ReflBEq β] (key : α → β)
+    (seen : List β) {x : α} {xs : List α}
+    (hconst : ∀ y ∈ xs, key y = key x) :
+    (greedyFrom key (key x :: seen) xs).2 = [] := by
+  induction xs with
+  | nil => rfl
+  | cons y ys ih =>
+    have hy : key y = key x := hconst y (by simp)
+    have hys : ∀ z ∈ ys, key z = key x := by
+      intro z hz
+      exact hconst z (by simp [hz])
+    have hcontains : (key x :: seen).contains (key y) = true := by simp [hy]
+    simp only [greedyFrom, hcontains, ↓reduceIte]
+    exact ih hys
+
+theorem greedyFrom_seen_block {α β : Type} [BEq β] [ReflBEq β]
+    (key : α → β) (seen : List β) {x : α} {xs : List α}
+    (hseen : seen.contains (key x) = true)
+    (hconst : ∀ y ∈ xs, key y = key x) :
+    greedyFrom key seen (x :: xs) = (seen, []) := by
+  simp only [greedyFrom, hseen, ↓reduceIte]
+  induction xs with
+  | nil => rfl
+  | cons y ys ih =>
+    have hy : key y = key x := hconst y (by simp)
+    have hys : ∀ z ∈ ys, key z = key x := by
+      intro z hz
+      exact hconst z (by simp [hz])
+    have hyseen : seen.contains (key y) = true := by simp [hy, hseen]
+    simp [greedyFrom, hyseen, ih hys]
+
+def blockHeads {α : Type} : List (List α) → List α :=
+  List.filterMap List.head?
+
+def BlocksConstant {α β : Type} (key : α → β) (blocks : List (List α)) : Prop :=
+  ∀ block ∈ blocks, ∃ x xs, block = x :: xs ∧ ∀ y ∈ xs, key y = key x
 
 def OrderedBlocks {α : Type} (blocks : List (List α)) : Prop :=
   blocks.all (· ≠ [])
 
-def Work {α : Type} (blocks : List (List α)) : Nat := blocks.length
-
-theorem work_le_exhaustive {α : Type} {blocks : List (List α)}
-    (hblocks : OrderedBlocks blocks) : Work blocks ≤ (List.flatten blocks).length := by
+theorem nonempty_blocks_le_flatten_length {α : Type} {blocks : List (List α)}
+    (hblocks : OrderedBlocks blocks) : blocks.length ≤ blocks.flatten.length := by
   induction blocks with
-  | nil => simp [Work]
+  | nil => simp
   | cons block rest ih =>
     simp only [OrderedBlocks, List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hblocks
-    have hb : block ≠ [] := hblocks.1
-    have hr : OrderedBlocks rest := by
-      simpa [OrderedBlocks] using hblocks.2
-    have hlen : 0 < block.length := List.length_pos_iff.mpr hb
-    simp only [Work, List.length_flatten] at ih
-    have hrest := ih hr
-    simp only [Work, List.length_cons, List.length_flatten, List.map_cons, List.sum_cons]
+    have hlen : 0 < block.length := List.length_pos_iff.mpr hblocks.1
+    simp only [List.length_flatten] at ih
+    have hrest := ih hblocks.2
+    simp only [List.length_cons, List.length_flatten, List.map_cons, List.sum_cons]
     omega
-
-/- The parity relation is the composition boundary. The exhaustive search and
-the pruned search agree whenever both provide the same first unique vectors. -/
-def FirstUniqueVectors {α β : Type} [BEq β] (outcome : Vector α β)
-    (exhaustive pruned : List α) : Prop :=
-  pruned.map outcome = (exhaustive.map outcome).eraseDups
-
-theorem parity_when_both_finish {α β : Type} [BEq β]
-    (outcome : Vector α β) {exhaustive pruned : List α}
-    (hparity : FirstUniqueVectors outcome exhaustive pruned) :
-    pruned.map outcome = (exhaustive.map outcome).eraseDups :=
-  hparity
-
-theorem budget_exit_is_search_work {α : Type}
-    {blocks : List (List α)} {budget : Nat}
-    (hbudget : budget < Work blocks) : Work blocks > budget := by
-  exact hbudget
 
 end Silmaril.Wasm.Wax.Full.Conditions
