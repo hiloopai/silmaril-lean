@@ -203,22 +203,28 @@ private theorem checkedForest_member {ctx : Context} {proof : Level1.Appeal}
     · exact eq ▸ checks.1
     · exact ih checks.2 inTail
 
-theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
-    (compiled : compile ctx input = some proof) :
+theorem compileCore_checked {ctx : Context} {env : Option (Induct.FormulaEnvironment ctx)}
+    {input : Input} {proof : Level1.Appeal}
+    (compiled : compileCore ctx env input = some proof) :
     input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim := by
   by_cases source : input.sourceOk ctx = true
   · refine ⟨source, Level1.accepts_iff.mpr ?_⟩
-    cases history : input.skeleton.compileHistory ctx input.children with
-    | none => simp [compile, source, history] at compiled
+    cases history : input.skeleton.compileHistory ctx env input.children with
+    | none => simp [compileCore, source, history] at compiled
     | some original =>
       by_cases checked : Level1.Appeal.checkForest ctx original = true
       · have selected : original.find? (fun p => p.claim == input.claim) = some proof := by
-          simp [compile, source, history, checked] at compiled
+          simp [compileCore, source, history, checked] at compiled
           exact compiled.2
         have exactClaim := List.find?_some selected
         exact ⟨checkedForest_member checked (List.mem_of_find?_eq_some selected), beq_iff_eq.mp exactClaim⟩
-      · simp [compile, source, history, checked] at compiled
-  · simp [compile, source] at compiled
+      · simp [compileCore, source, history, checked] at compiled
+  · simp [compileCore, source] at compiled
+
+theorem compile_checked {ctx : Context} {input : Input} {proof : Level1.Appeal}
+    (compiled : compile ctx input = some proof) :
+    input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim :=
+  compileCore_checked compiled
 
 def level_refines : level.Refines Level1.level where
   reduce := compile
