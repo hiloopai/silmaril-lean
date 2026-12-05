@@ -35,10 +35,25 @@ theorem readIndex_witness {limits : Limits} {input : KBytes}
     readFooterSpan limits input = .ok index.span ∧
       readFileFooter limits (input.slice index.span.start index.span.length) = .ok index.footer ∧
       readEnvelope limits input 8 = .ok (.metadata (index.schemaEnd - 16)) ∧
+      index.schemaEnd = 16 + (index.schemaEnd - 16) ∧
       (∃ message, readMessage limits (input.slice 16 (index.schemaEnd - 16)) = .ok message ∧
         message.header = .schema index.footer.fields ∧ message.bodyLength = 0 ∧
         readEnvelope limits input (index.span.start - 8) = .ok .eos) := by
   exact FileReader.readIndex_exact read
+
+theorem readIndex_schema_end {limits : Limits} {input : KBytes}
+    {index : FileReader.Index input}
+    (read : readIndex limits input = .ok index) :
+    16 ≤ index.schemaEnd ∧ 16 + (index.schemaEnd - 16) = index.schemaEnd := by
+  obtain ⟨_, _, _, hEnd, _⟩ := readIndex_witness read
+  exact ⟨by omega, hEnd.symm⟩
+
+theorem readIndex_blocks_start {limits : Limits} {input : KBytes}
+    {index : FileReader.Index input}
+    (read : readIndex limits input = .ok index) :
+    BlocksFit index.span.start (16 + (index.schemaEnd - 16)) index.footer.blocks := by
+  have h := (readIndex_schema_end read).2
+  simpa [h] using index.fits
 
 private theorem recordWire_of_read {limits : ObservationLimits} {input : KBytes}
     {index : FileReader.Index input} {block : FileBlock}

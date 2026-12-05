@@ -52,6 +52,7 @@ theorem readIndex_exact {limits : Limits} {input : KBytes} {index : Index input}
     readFooterSpan limits input = .ok index.span ∧
       readFileFooter limits (input.slice index.span.start index.span.length) = .ok index.footer ∧
       readEnvelope limits input 8 = .ok (.metadata (index.schemaEnd - 16)) ∧
+      index.schemaEnd = 16 + (index.schemaEnd - 16) ∧
       ∃ message, readMessage limits (input.slice 16 (index.schemaEnd - 16)) = .ok message ∧
         message.header = .schema index.footer.fields ∧ message.bodyLength = 0 ∧
       readEnvelope limits input (index.span.start - 8) = .ok .eos := by

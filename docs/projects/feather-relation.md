@@ -17,7 +17,10 @@ flattened view retains schema, nulls, order, multiplicity, and row count.
 The exact EOS rule is the modern eight-byte EOS envelope immediately before the
 footer. `BlocksFit` requires every indexed block to start at the previous
 cursor, remain aligned, and end before that EOS. Configured metadata, body,
-field, batch, row, cell, and aggregate budgets are part of each record witness.
+field, batch, row, and cell limits are part of the checked implementation
+profile. The aggregate `Body.checkBudget` bound is an implementation guard on
+materialization. It remains separate from the structural wire relation unless a
+future fixed-limits theorem explicitly makes the two equivalent.
 
 The first profile is the uncompressed flat signed Int32/Utf8 subset already
 covered by the checked Arrow IPC V5 layers. It admits explicit nulls, empty
