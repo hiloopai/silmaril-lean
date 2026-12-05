@@ -84,4 +84,12 @@ theorem eval_rawRfCo {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model} (h : R
   have hc := (interprets h x).rel .co a b
   exact ⟨(term_append _ hr ρ).trans hr, (term_append _ hc ρ).trans hc⟩
 
+theorem interprets_append {n : Nat} {w : Choices n} {ρ : Model} (h : Represents ρ w)
+    (x : Fixed n) (Δ : List (String × Ty)) :
+    CatSmt.Interprets (declarations n ++ Δ) ρ (catInputs x) (x.env w) := by
+  have hi := interprets h x
+  exact ⟨fun i => (term_append _ (hi.active i) ρ).trans (hi.active i),
+    fun q i => (term_append _ (hi.set q i) ρ).trans (hi.set q i),
+    fun r a b => (term_append _ (hi.rel r a b) ρ).trans (hi.rel r a b)⟩
+
 end Silmaril.Cerberus.Bmc.WitnessSmt.Proofs

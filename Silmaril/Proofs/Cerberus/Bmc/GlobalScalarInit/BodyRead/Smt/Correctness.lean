@@ -2,6 +2,10 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Defs
 public import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Defs
+import Silmaril.Cerberus.Bmc.CatSmt.Thms
+import Silmaril.Cerberus.Bmc.CatSmt.Staged.Ordinary.Thms
+import Silmaril.Logic.Smt.FiniteGuarded.Staged.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
 import Silmaril.Cerberus.Bmc.CoreCopySmt.Thms
@@ -284,5 +288,100 @@ theorem extract_decoded (g : Profile p thread) (display : Bool) {ρ : Model} (h 
       (WitnessSmt.decode ρ hr) := hb
   obtain ⟨view, hv⟩ := PreexecSmt.extract_of_passes _ () (partition g _) display _ hm
   exact ⟨hr, view, hz, hv⟩
+
+
+open FiniteGuarded.Staged (Agrees eval_append)
+
+private theorem holds_append (Γ : List (String × Ty)) (ρ : Model) (as bs : List Term) :
+    (CatSmt.script Γ (as ++ bs)).Holds ρ ↔
+      CoreCopySmt.Holds Γ ρ as ∧ (CatSmt.script Γ bs).Holds ρ := by
+  simp only [holds_cat, CoreCopySmt.Holds, List.mem_append, or_imp, forall_and]
+  tauto
+
+private theorem scope (g : Profile p thread) (c : Staged.Compiled g) :
+    ∃ Δ, c.trace.final.decls = declarations (Rows p thread) ++ Δ :=
+  (CatSmt.Staged.Ordinary.declarations_prefix c).elim fun Δ h => ⟨Δ, h.symm⟩
+
+private theorem witness_scope (g : Profile p thread) {ρ : Model} {t : Term}
+    (ht : t ∈ WitnessSmt.ranges (Rows p thread) ++ WitnessSmt.baseTerms (Staged.gate g))
+    (Δ : List (String × Ty)) :
+    t.eval (declarations (Rows p thread) ++ Δ) ρ = t.eval (WitnessSmt.declarations (Rows p thread)) ρ := by
+  rw [declarations, List.append_assoc]
+  exact WitnessSmt.eval_assertion_append (Staged.gate g) (List.mem_append_left _ ht) _ ρ
+
+private theorem parts (g : Profile p thread) {ρ : Model} (hs : Sorted (Rows p thread) ρ)
+    (hr : @WitnessSmt.InRange (Rows p thread) ρ) :
+    g.script.Holds ρ ↔
+      CoreCopySmt.Holds (declarations (Rows p thread)) ρ (Staged.localAssertions g) ∧
+      ∃ bs, Cat.RC11.program.evalChecks ((Staged.gate g).env (WitnessSmt.decode ρ hr)) = .ok bs ∧
+        bs.all id = true := by
+  let x := Staged.gate g
+  have hi := WitnessSmt.interprets_append (WitnessSmt.decode_represents (typed hs) hr) x []
+  simp only [List.append_nil] at hi
+  have hc : CatSmt.compileChecks Cat.RC11.program (WitnessSmt.catInputs x) = .ok (WitnessSmt.catTerms x) := rfl
+  have hcat := CatSmt.script_holds_iff hi hc
+  rw [holds_cat] at hcat
+  have ht := typed hs
+  change ((WitnessSmt.declarations (Rows p thread)).all _) = true at ht
+  simp only [ht, true_and] at hcat
+  simp only [blocks, hs, true_and, WitnessSmt.script, WitnessSmt.assertions, holds_append, Staged.localAssertions]
+  have he (t : Term) (h : t ∈ WitnessSmt.ranges (Rows p thread) ++ WitnessSmt.baseTerms x) :
+      t.eval (declarations (Rows p thread)) ρ = t.eval (WitnessSmt.declarations (Rows p thread)) ρ := by
+    simpa only [List.append_nil] using witness_scope g h [] (ρ := ρ)
+  simp only [holds_cat, ht, true_and]
+  dsimp only [x, Staged.gate] at hcat
+  rw [hcat]
+  have hbase : CoreCopySmt.Holds (declarations (Rows p thread)) ρ
+      (WitnessSmt.ranges (Rows p thread) ++ WitnessSmt.baseTerms x) ↔
+      CoreCopySmt.Holds (WitnessSmt.declarations (Rows p thread)) ρ
+        (WitnessSmt.ranges (Rows p thread) ++ WitnessSmt.baseTerms x) :=
+    ⟨fun h t ht => he t ht ▸ h t ht, fun h t ht => (he t ht).symm ▸ h t ht⟩
+  have ha (ts us : List Term) : CoreCopySmt.Holds (declarations (Rows p thread)) ρ (ts ++ us) ↔
+      CoreCopySmt.Holds (declarations (Rows p thread)) ρ ts ∧
+        CoreCopySmt.Holds (declarations (Rows p thread)) ρ us := by
+    simp only [CoreCopySmt.Holds, List.mem_append, or_imp, forall_and]
+  rw [ha, hbase]
+  exact ⟨fun ⟨⟨ha, hc⟩, hb⟩ => ⟨⟨ha, hb⟩, hc⟩, fun ⟨⟨ha, hb⟩, hc⟩ => ⟨⟨ha, hc⟩, hb⟩⟩
+
+private theorem local_transfer (g : Profile p thread) {ρ : Model} (hs : Sorted (Rows p thread) ρ)
+    (hr : @WitnessSmt.InRange (Rows p thread) ρ) (Δ : List (String × Ty)) :
+    CoreCopySmt.Holds (declarations (Rows p thread) ++ Δ) ρ (Staged.localAssertions g) ↔
+      CoreCopySmt.Holds (declarations (Rows p thread)) ρ (Staged.localAssertions g) := by
+  have he (t : Term) (ht : t ∈ Staged.localAssertions g) :
+      t.eval (declarations (Rows p thread) ++ Δ) ρ = t.eval (declarations (Rows p thread)) ρ := by
+    rcases List.mem_append.mp ht with h | h
+    · have h₀ := witness_scope g h [] (ρ := ρ)
+      rw [List.append_nil] at h₀
+      exact (witness_scope g h Δ).trans h₀.symm
+    · obtain ⟨r, _, hm⟩ := List.mem_flatMap.mp h
+      obtain ⟨s, _, rfl⟩ := List.mem_map.mp hm
+      have hv := ScalarRfSmt.eval_selected (sites p thread) g.fixed (fun _ => old_decl)
+        (WitnessSmt.decode_represents (typed hs) hr) (agrees g hs) r s
+      exact (eval_append (Δ := Δ) (fun _ _ => rfl) hv).trans hv.symm
+  exact ⟨fun h t ht => he t ht ▸ h t ht, fun h t ht => (he t ht).symm ▸ h t ht⟩
+
+theorem staged_project (g : Profile p thread) (c : Staged.Compiled g) {ρ : Model}
+    (h : (Staged.script g c).Holds ρ) : g.script.Holds ρ := by
+  obtain ⟨Δ, hd⟩ := scope g c
+  obtain ⟨hl, hc⟩ := (holds_append ..).mp h
+  have hs : Sorted (Rows p thread) ρ := List.all_eq_true.mpr fun d hm =>
+    List.all_eq_true.mp (holds_cat .. |>.mp hc).1 d (hd ▸ List.mem_append_left Δ hm)
+  have hr : @WitnessSmt.InRange (Rows p thread) ρ := (WitnessSmt.ranges_holds_iff (typed hs)).mp fun t ht =>
+    witness_scope g (List.mem_append_left _ ht) Δ ▸
+      (hd ▸ hl : CoreCopySmt.Holds _ ρ _) t (List.mem_append_left _ (List.mem_append_left _ ht))
+  have hi := WitnessSmt.interprets_append (WitnessSmt.decode_represents (typed hs) hr) (Staged.gate g) readDecl
+  exact (parts g hs hr).mpr ⟨(local_transfer g hs hr Δ).mp (hd ▸ hl),
+    ((CatSmt.Staged.Ordinary.script_holds_iff c hi).mp hc).2⟩
+
+theorem staged_complete (g : Profile p thread) (c : Staged.Compiled g) {ρ : Model} (h : g.script.Holds ρ) :
+    ∃ τ, (Staged.script g c).Holds τ ∧ Agrees (declarations (Rows p thread)) ρ τ := by
+  obtain ⟨hs, hr, _⟩ := (holds_iff g ρ).mp h
+  obtain ⟨hl, hc⟩ := (parts g hs hr).mp h
+  have hi := WitnessSmt.interprets_append (WitnessSmt.decode_represents (typed hs) hr) (Staged.gate g) readDecl
+  obtain ⟨he, ha⟩ := CatSmt.Staged.Ordinary.script_extension c (List.all_eq_true.mp hs) hi hc
+  obtain ⟨Δ, hd⟩ := scope g c
+  refine ⟨_, (holds_append ..).mpr ⟨?_, he⟩, ha⟩
+  rw [hd]
+  exact fun t ht => eval_append ha (hl t ht)
 
 end Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt

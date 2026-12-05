@@ -1,12 +1,12 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Thms
 import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Defs
 meta import tests.cerberus.BmcCachedCatChecks
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
@@ -202,5 +202,91 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     GenericExtraction.reportRelation p () c false .rf == [(21, 22)] &&
     GenericExtraction.reportRelation p () c false .co == [] &&
     blocked.guardTrue == [20, 21, 22] && blocked.rfTrue == [(21, 22)] && blocked.coTrue == [(20, 21)]
+
+-- Freeze finite models between blocks rather than repeatedly calling a
+-- nested chain of extension closures. Lookup is exact on every cached key.
+private theorem lookupSnapshot {α : Type} (xs : List String) (f : String → α) {x : String} (hx : x ∈ xs) :
+    (xs.map (fun k => (k, f k))).lookup x = some (f x) := by
+  induction xs with
+  | nil => contradiction
+  | cons k ks ih =>
+    by_cases he : x = k
+    · subst k; simp
+    · have hn : (x == k) = false := by simp [he]
+      simpa [List.lookup, hn] using ih ((List.mem_cons.mp hx).resolve_left he)
+
+@[noinline] private def snapshot (Γ : List (String × Ty)) (ρ : Model) : Model × Unit :=
+  let cells := (Γ.map Prod.fst).map (fun k => (k, ρ k))
+  (fun x => (cells.lookup x).getD (.bool false), ())
+
+private theorem snapshot_agrees (Γ : List (String × Ty)) (ρ : Model) :
+    FiniteGuarded.Staged.Agrees Γ ρ (snapshot Γ ρ).1 := by
+  intro d hd
+  change (((Γ.map Prod.fst).map fun k => (k, ρ k)).lookup d.1).getD (.bool false) = ρ d.1
+  rw [lookupSnapshot _ _ (List.mem_map.mpr ⟨d, hd, rfl⟩)]
+  rfl
+
+open FiniteGuarded.Staged in
+@[noinline] private def cachedBlock {n : Nat} {Γ : List (String × Ty)} {ks : List (Fin n)}
+    {r : FiniteGuarded.TermMatrix n} (b : Block Γ ks r) (m : Model) (v : FiniteGuarded.BoolMatrix n) : Model × Unit :=
+  let cells := valuation b.names ks v
+  (fun x => match cells.lookup x with | some z => .bool z | none => m x, ())
+
+private theorem cachedBlock_eq {n : Nat} {Γ : List (String × Ty)} {ks : List (Fin n)}
+    {r : FiniteGuarded.TermMatrix n} (b : FiniteGuarded.Staged.Block Γ ks r)
+    (m : Model) (v : FiniteGuarded.BoolMatrix n) : (cachedBlock b m v).1 = b.extend m v := rfl
+
+open CatSmt.Staged.Ordinary in
+private def populate {n : Nat} {ι : CatSmt.Inputs n} : {s : State n} → {is : List Instruction} →
+    Trace ι s is → Model → IO Model
+  | _, _, .done _, ρ => pure ρ
+  | s, _, .step (i := i) b tail, ρ => do
+    let matrix := fun a z => (i.input ι s a z).eval s.context.decls ρ == some (.bool true)
+    populate tail (snapshot b.decls (cachedBlock b ρ matrix).1).1
+
+-- All generated identifiers use the unquoted ASCII subset of simple
+-- SMT-LIB symbols. No caller-controlled prefix is serialized here.
+private def simpleName (s : String) : Bool :=
+  let letter := fun c : Char => 'a' ≤ c && c ≤ 'z'
+  match s.toList with
+  | [] => false
+  | c :: rest => "cat_".isPrefixOf s && letter c &&
+      rest.all (fun x => letter x || x == '_' || ('0' ≤ x && x ≤ '9'))
+
+-- No cached CAT verdicts in this test: `Script.Holds` runs `Term.eval`
+-- on all assertions in the complete script and checks the final sorts.
+private def stagedRegression : IO Bool := do
+  let some g := BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient | return false
+  let p := g.preexec 4
+  let [_, store, read] := Cat.vertices (ids p).length | return false
+  let some q := profile g 4 | return false
+  let .ok cat := Staged.compile q | return false
+  let w₀ : WitnessSmt.Choices (ids p).length := ⟨fun i => if i == read then store else i, fun i => i.val⟩
+  let original := encode w₀ 17
+  let m ← populate cat.trace original
+  let script := Staged.script q cat
+  let cell := CatSmt.Staged.Ordinary.numbered "cat" 0 (0, store, read)
+  let damaged : Model := fun x => if x == cell then .bool (m x != .bool true) else m x
+  if h : (List.finRange (ids p).length).all (fun i =>
+      let v := WitnessSmt.readInt m (WitnessSmt.name i.val)
+      decide (0 ≤ v ∧ v < (ids p).length)) = true then
+    have hm : @WitnessSmt.InRange (ids p).length m := fun i =>
+      of_decide_eq_true (List.all_eq_true.mp h i (List.mem_finRange i))
+    let w := WitnessSmt.decode m hm
+    let z := WitnessSmt.readInt m BodyRead.Smt.readName
+    let visibleRf := GenericExtraction.reportRelation p () (q.candidate w z) false .rf
+    let newDecls := script.decls.drop (declarations (ids p).length).length
+    return script.wellFormed && cat.trace.checks.length == 5 &&
+      !newDecls.isEmpty && newDecls.all (simpleName ∘ Prod.fst) && decide (script.Holds m) &&
+      ((declarations (ids p).length).all fun d => m d.1 == original d.1) &&
+      m cell == .bool true && !decide (script.Holds damaged) &&
+      cat.trace.final.definitions.any (fun t => t.eval script.decls damaged == some (.bool false)) &&
+      (Staged.localAssertions q).all (fun t => t.eval script.decls damaged == some (.bool true)) &&
+      w.rf read == store && z == 17 && visibleRf == [(21, 22)]
+  else return false
+
+#eval do
+  unless ← stagedRegression do
+    throw (IO.userError "the complete staged global-reader script regression failed")
 
 end Silmaril.Tests.Cerberus.BmcGlobalScalarInit

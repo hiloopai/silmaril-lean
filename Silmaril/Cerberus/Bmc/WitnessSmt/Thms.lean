@@ -31,6 +31,17 @@ theorem eval_assertion_bool {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model}
     ∃ b, t.eval (declarations n) ρ = some (.bool b) :=
   Proofs.eval_assertion_bool x ht hw h
 
+/-- CAT's original witness inputs ignore extra declarations. -/
+theorem interprets_append {n : Nat} {w : Choices n} {ρ : Model} (h : Represents ρ w)
+    (x : Fixed n) (Δ : List (String × Ty)) :
+    CatSmt.Interprets (declarations n ++ Δ) ρ (catInputs x) (x.env w) :=
+  Proofs.interprets_append h x Δ
+
+/-- Selector-range assertions characterize the range of a sorted model. -/
+theorem ranges_holds_iff {n : Nat} {ρ : Model} (hs : WellTyped n ρ) :
+    (∀ t ∈ ranges n, t.eval (declarations n) ρ = some (.bool true)) ↔ @InRange n ρ :=
+  Proofs.ranges_iff hs
+
 /-- Identifier names are distinct across both fields and all vertices. -/
 theorem declarations_nodup (n : Nat) : ((declarations n).map Prod.fst).Nodup :=
   Proofs.nodup_declarations n

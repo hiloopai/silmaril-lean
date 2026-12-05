@@ -29,6 +29,10 @@ theorem cat_error_iff (p : Program) (Γ : List (String × Ty)) (ι : Inputs n) (
     (η : Env n) : compile p Γ ι names = .error (.cat e) ↔ p.evalChecks η = .error e :=
   Proofs.Cerberus.Bmc.CatSmt.Staged.Ordinary.cat_error_iff p Γ ι names e η
 
+/-- Staging appends fresh declarations after the original context. -/
+theorem declarations_prefix (c : Compiled p Γ ι) : Γ <+: c.trace.final.decls :=
+  (Proofs.Cerberus.Bmc.CatSmt.Staged.Ordinary.prefixes c.trace).1
+
 /-- A sorted model of the final equations projects to the ordered original
 verdicts. No hypothesis of intermediate satisfaction is needed. -/
 theorem project (c : Compiled p Γ ι) (h : Interprets Γ ρ ι η) (hf : c.trace.final.Holds ρ) :

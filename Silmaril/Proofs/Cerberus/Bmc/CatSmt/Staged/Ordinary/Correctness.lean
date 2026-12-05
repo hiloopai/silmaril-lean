@@ -54,7 +54,7 @@ private theorem head_verdict (h : Matches s ρ ι η bs) (b : Step ι s i) (hb :
     have hv := eval_checkOutput h.1 h.2 k.kind k.body b hb
     exact congrArg (fun v => [v]) hv
 
-private theorem prefixes (t : Trace ι s is) : s.context.decls <+: t.final.decls ∧
+theorem prefixes (t : Trace ι s is) : s.context.decls <+: t.final.decls ∧
     s.context.definitions <+: t.final.definitions := by
   induction t with
   | done s => exact ⟨List.prefix_refl _, List.prefix_refl _⟩
