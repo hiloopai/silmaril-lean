@@ -2312,6 +2312,16 @@ The continuation cannot jump back to its own label.
     model is `RegionTypingCoherent`. Without either, typing does not fix the
     row type (`Card` sums sizes), and uniqueness is not claimed. This
     certifies one bounded run only; it is not a cyclic completeness result.
+    Cyclic positional tables compile to one LetIter loop
+    ([`Table.iter_denote`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Thms.lean)):
+    the state is the packed sum of the block parameter types, the body cases
+    on it and routes local targets to `inr` and ordered exits to `inl`. For
+    every table (back edges included, no ranking) the compiled loop's
+    denotation is the entry value followed by the native dispatcher
+    `resultAt` and exit packing, in strong Elgot Freyd models with a central
+    unit and a shared tensor comparison at the loop state (both hold in the
+    repaired class). The proof conjugates the native step by the packing
+    isomorphism (pure uniformity), with no unfolding.
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the
