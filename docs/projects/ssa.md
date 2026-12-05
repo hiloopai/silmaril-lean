@@ -2349,6 +2349,24 @@ The continuation cannot jump back to its own label.
     unfolds the compiled `loopT` twice to `inl ()`, and `loopT_regionDenotes`
     recovers, through the general bridge, the residual found directly by
     `Cyclic.loopT_denotes`. Loops without a finite certificate are not covered.
+    Operationally
+    ([`runTm_graphTm`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Run/Thms.lean)),
+    the raw erased run of the compiled LetIter loop (`runTm`, with `iter` as
+    the actual weak interaction-tree iterator) equals the run of the original
+    flat graph under `Interaction.region`, with exits packed. This holds for
+    every raw primitive and environment, any number of blocks, and no typing,
+    ranking or certificate. The equality is weak bisimilarity, so typed
+    finite histories of choice-induced primitives coincide
+    (`obs_runTm_graphTm`). Regression: an effectful polling loop repeats
+    without bound (`poll_pending`, `poll_done`), and an effect-free self loop
+    is silent divergence with no observation (`spin_obs`). This preserves
+    behavior between a graph and its compilation; it is not an adequacy
+    criterion between different programs.
+    Valid LetIter equations, loops included, hold in every admissible choice
+    model: `irun` runs a LetIter derivation in the finite-history monad
+    `CObs`, whose Elgot iteration is the least fixed point of finite runs, and
+    [`irun_choice_eq_of_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Thms.lean)
+    applies repaired validity to the existing Kleisli model of `CObs`.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational

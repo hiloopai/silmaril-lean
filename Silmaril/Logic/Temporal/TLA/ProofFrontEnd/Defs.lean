@@ -52,18 +52,39 @@ inductive FactRef where
   | step (name : StepName)
   deriving DecidableEq, Repr
 
-/-- The status of a source proof leaf after scope checking. -/
+/-- The status of a source proof leaf after scope checking. `defs` lists the
+source units of the operator definitions named by `DEF`, in citation order. -/
 inductive Unresolved where
   | missing
   | omitted
   | obvious
-  | byFacts (only : Bool) (facts : List FactRef)
+  | byFacts (only : Bool) (facts : List FactRef) (defs : List Nat := [])
   deriving DecidableEq, Repr
+
+/-- A cited fact's formula and, for a cited `ASSUME … PROVE` theorem, its
+hypotheses in order. -/
+structure CitationView (signature : DataElab.ExternalSignature) where
+  conclusion : Option (Term signature)
+  premises : List (Option (Term signature))
+
+/-- The formulas a `BY` leaf can compare, lowered with every source operator
+definition outside the leaf's `DEF` list kept as an external application.
+Statement names and `LET` definitions still expand. A view is absent when the
+kept operator cannot be an external application, for example when it takes an
+operator argument. These views only restrict which facts are usable. They are
+not evidence for the denoted judgment. -/
+structure LeafViews where
+  signature : DataElab.ExternalSignature
+  goal : Option (Term signature)
+  citations : List (CitationView signature)
+
+/-- The views of a leaf without citations. -/
+def LeafViews.empty : LeafViews := ⟨noPrimitives, none, []⟩
 
 /-- A sequence of formula assertions with their own proofs, ending in a leaf.
 For a sequence of assertions, the final leaf is the proof of QED. -/
 inductive FormulaProof where
-  | leaf (status : Unresolved)
+  | leaf (status : Unresolved) (views : LeafViews)
   | step (name : StepName) (goal : Proposition) (proof rest : FormulaProof)
 
 structure FormulaStep where
@@ -72,11 +93,11 @@ structure FormulaStep where
   proof : FormulaProof
 
 def FormulaProof.conclusion : FormulaProof → Unresolved
-  | .leaf status => status
+  | .leaf status _ => status
   | .step _ _ _ rest => rest.conclusion
 
 def FormulaProof.steps : FormulaProof → List FormulaStep
-  | .leaf _ => []
+  | .leaf .. => []
   | .step name goal proof rest => ⟨name.label, goal, proof⟩ :: rest.steps
 
 /-- The flat proof leaf or the QED leaf of this assertion. -/
@@ -179,6 +200,8 @@ inductive Diagnostic where
   | duplicateStepLabel (unit level : Nat) (label : Surface.Ident)
   | factNotInScope (unit : Nat) (name : Surface.Ident)
   | hypothesisNotInScope (unit : Nat) (owner label : Surface.Ident)
+  /-- `DEF` must name a source operator definition declared before the citing theorem. -/
+  | definitionNotInScope (unit : Nat) (name : Surface.Ident)
   | stepNotInScope (unit level : Nat) (label : Surface.Ident)
   | resolution (error : Resolution.Diagnostic)
   | levels (error : Levels.Diagnostic)
@@ -247,13 +270,20 @@ private def projectSteps (unit level : Nat) (qedLabel : StepLabel) (qed : Option
 termination_by sizeOf steps
 end
 
+/-- A source operator definition: its name, source unit and projected unit. -/
+private structure SourceDefinition where
+  name : Option Ident
+  unit : Nat
+  projected : Nat
+
 /-- Project expressions to nullary definitions for the existing resolver and lowerer.
 Local hypotheses and step goals get fresh private-to-the-projection names. -/
 private def project (source : Surface.Module) :
-    Except Diagnostic (Surface.Module × List StatementPlan) := do
+    Except Diagnostic (Surface.Module × List StatementPlan × List SourceDefinition) := do
   unless source.extendsModules.isEmpty do throw .imports
   let mut projected := #[]
   let mut plans := []
+  let mut definitions := []
   let mut names : List Ident := []
   for (unit, index) in source.units.zipIdx do
     let (kind, name, hypotheses, goal) :
@@ -271,7 +301,14 @@ private def project (source : Surface.Module) :
             | _ => throw (.unsupportedStatement index)
           pure (.theoremDecl proof, name, hypotheses, goal)
         | _ => throw (.unsupportedStatement index)
-      | .constants _ | .variables _ | .definition (.operator ..) =>
+      | .definition (.operator _ head _) =>
+        let name := match head with
+          | .ident name _ => some name
+          | _ => none
+        definitions := ⟨name, index, projected.size⟩ :: definitions
+        projected := projected.push unit
+        continue
+      | .constants _ | .variables _ =>
         projected := projected.push unit
         continue
       | _ => throw (.unsupportedUnit index)
@@ -297,33 +334,50 @@ private def project (source : Surface.Module) :
     projected := projected.push (expressionUnit goalIndex
       (if hypotheses.isEmpty then name else none) goal)
     plans := ⟨index, kind, name, goalIndex, locals.reverse⟩ :: plans
-  return ({ source with units := projected.toList }, plans.reverse)
+  return ({ source with units := projected.toList }, plans.reverse, definitions.reverse)
 
-private def resolveLeaf (unit : Nat) (name : Option Ident) (hypotheses : List LocalHypothesis)
-    (known : List (Ident × FactRef)) (visible : List StepName) :
-    Option Proof → Except Diagnostic Unresolved
-  | none => pure .missing
-  | some .omitted => pure .omitted
-  | some .obvious => pure .obvious
+/-- A fact citation with the projected units of its formula and, for a theorem,
+its hypotheses. -/
+private abbrev CitedFact := FactRef × Nat × List Nat
+
+private def resolveLeaf (unit : Nat) (name : Option Ident) (hypotheses : List (Nat × Option Ident))
+    (known : List (Ident × CitedFact)) (definitions : List (Ident × Nat × Nat))
+    (views : List Nat → List (Nat × List Nat) → LeafViews) (visible : List (StepName × Nat)) :
+    Option Proof → Except Diagnostic (Unresolved × LeafViews)
+  | none => pure (.missing, .empty)
+  | some .omitted => pure (.omitted, .empty)
+  | some .obvious => pure (.obvious, .empty)
   | some (.steps ..) => throw (.unsupportedProof unit)
   | some (.byFacts only citations) => do
-    unless citations.defs.isEmpty && !citations.facts.isEmpty do
-      throw (.unsupportedCitation unit)
-    let facts ← citations.facts.mapM fun
+    if citations.facts.isEmpty then throw (.unsupportedCitation unit)
+    let facts : List CitedFact ← citations.facts.mapM fun
       | .expr (.ref (.operator (.ident cited)) [] []) =>
         match known.lookup cited with
         | some fact => pure fact
         | none => throw (.factNotInScope unit cited)
       | .expr (.ref (.operator (.ident owner)) [] [.named (.ident label) []]) =>
-        if name == some owner && hypotheses.any (·.label == some label) then
-          pure (.hypothesis label)
-        else throw (.hypothesisNotInScope unit owner label)
+        match hypotheses.find? (·.2 == some label) with
+        | some (index, _) =>
+          if name == some owner then pure (.hypothesis label, index, [])
+          else throw (.hypothesisNotInScope unit owner label)
+        | none => throw (.hypothesisNotInScope unit owner label)
       | .expr (.ref (.step ⟨.explicit citedLevel, label⟩) [] []) =>
         let cited : StepName := ⟨citedLevel, label⟩
-        if visible.contains cited then pure (.step cited)
-        else throw (.stepNotInScope unit citedLevel label)
+        match visible.lookup cited with
+        | some index => pure (.step cited, index, [])
+        | none => throw (.stepNotInScope unit citedLevel label)
       | _ => throw (.unsupportedCitation unit)
-    return .byFacts only facts
+    -- Only operator definitions declared before this theorem can be unfolded.
+    -- Formals, LET definitions, labels and statement names are not in this list.
+    let defs ← citations.defs.mapM fun
+      | .expr (.ref (.operator (.ident cited)) [] []) =>
+        match definitions.lookup cited with
+        | some (sourceUnit, projected) => pure (sourceUnit, projected)
+        | none => throw (.definitionNotInScope unit cited)
+      | _ => throw (.unsupportedCitation unit)
+    let defs := defs.eraseDups
+    return (.byFacts only (facts.map (·.1)) (defs.map (·.1)),
+      views (defs.map (·.2)) (facts.map (·.2)))
 
 private def lower (registry : CheckedRegistry) (levels : Levels.CheckedLevels)
     (maxDepth index : Nat) : Except Diagnostic Proposition := do
@@ -333,15 +387,36 @@ private def lower (registry : CheckedRegistry) (levels : Levels.CheckedLevels)
   unless level.result.floor = .constant do throw (.expectedConstant site level.result.floor)
   (DataElab.lowerDefinition registry noPrimitives maxDepth id).mapError .lowering
 
+/-- Views of a leaf's goal and citations. Every source operator definition is
+admitted as an external declaration at its arity, and the ones outside `defs`
+are kept folded. -/
+private def leafViews (registry : CheckedRegistry) (maxDepth : Nat) (definitions : List Nat)
+    (goal : Nat) (defs : List Nat) (cited : List (Nat × List Nat)) : LeafViews :=
+  let id := fun (index : Nat) => BindingId.declared ⟨registry.root, [.unit index]⟩
+  let foldable := definitions.map id
+  let signature : DataElab.ExternalSignature := fun target =>
+    if foldable.contains target then
+      (registry.findBinding target).map (·.slots.length)
+    else none
+  let kept := fun target => foldable.contains target && !(defs.map id).contains target
+  let view := fun (index : Nat) =>
+    ((DataElab.lowerDefinitionKeeping registry signature maxDepth kept (id index)).toOption.map
+      (·.term) : Option (Term signature))
+  ⟨signature, view goal, cited.map fun (conclusion, premises) =>
+    ⟨view conclusion, premises.map view⟩⟩
+
 private def resolveProof (lowerGoal : Nat → Except Diagnostic Proposition)
-    (scopeLeaf : List StepName → Option Proof → Except Diagnostic Unresolved)
-    (visible : List StepName) : ProofPlan → Except Diagnostic FormulaProof
-  | .leaf source => return .leaf (← scopeLeaf visible source)
+    (scopeLeaf : Nat → List (StepName × Nat) → Option Proof →
+      Except Diagnostic (Unresolved × LeafViews))
+    (goal : Nat) (visible : List (StepName × Nat)) : ProofPlan → Except Diagnostic FormulaProof
+  | .leaf source => do
+    let (status, views) ← scopeLeaf goal visible source
+    return .leaf status views
   | .step name index proof rest => do
-    let goal ← lowerGoal index
-    let child ← resolveProof lowerGoal scopeLeaf visible proof
-    let tail ← resolveProof lowerGoal scopeLeaf (name :: visible) rest
-    return .step name goal child tail
+    let asserted ← lowerGoal index
+    let child ← resolveProof lowerGoal scopeLeaf index visible proof
+    let tail ← resolveProof lowerGoal scopeLeaf goal ((name, index) :: visible) rest
+    return .step name asserted child tail
 
 -- The parser converts numeric levels to Nat. SANY resolves a padded reference
 -- such as <01>a differently from <1>a, so require canonical spellings here.
@@ -356,7 +431,7 @@ private def checkLevelSpellings (source : String) : Except Diagnostic Unit := do
 is scoped here and can be passed to the separate exact checker. -/
 public def prepare (source : String) (maxDepth : Nat := 64) : Except Diagnostic Context := do
   let parsed ← (Surface.Parser.parseModule source).mapError .parse
-  let (projected, plans) ← project parsed
+  let (projected, plans, definitions) ← project parsed
   if plans.any (fun plan => match plan.kind with
       | .theoremDecl (.step ..) => true
       | _ => false) then
@@ -364,6 +439,7 @@ public def prepare (source : String) (maxDepth : Nat := 64) : Except Diagnostic 
   let registry ← (Resolution.resolveWith .levelSyntax
     [(parsed.name, .parsed projected [])] parsed.name).mapError .resolution
   let levels ← (Levels.check registry).mapError .levels
+  let views := leafViews registry maxDepth (definitions.map (·.projected))
   let mut known := []
   let mut assumptions := []
   let mut theorems := []
@@ -373,39 +449,119 @@ public def prepare (source : String) (maxDepth : Nat := 64) : Except Diagnostic 
           ((registry.moduleAt parsed.name).bind (·.bindingAt (.ident name))).isSome then
         throw (.nameConflict plan.unit name)
     let goal ← lower registry levels maxDepth plan.goal
-    let fact ← match plan.kind with
+    let fact : CitedFact ← match plan.kind with
       | .assumption =>
         assumptions := ⟨plan.unit, plan.name, goal⟩ :: assumptions
-        pure (.assumption plan.unit)
+        pure (.assumption plan.unit, plan.goal, [])
       | .theoremDecl proof =>
         let hypotheses ← plan.hypotheses.mapM fun (index, label) => do
           return ⟨label, ← lower registry levels maxDepth index⟩
+        let inScope := definitions.filterMap fun definition => do
+          let name ← definition.name
+          if definition.unit < plan.unit then some (name, definition.unit, definition.projected)
+          else none
         let proof ← resolveProof (lower registry levels maxDepth)
-          (resolveLeaf plan.unit plan.name hypotheses known) [] proof
+          (fun goal => resolveLeaf plan.unit plan.name plan.hypotheses known inScope (views goal))
+          plan.goal [] proof
         theorems := ⟨plan.unit, plan.name, hypotheses, goal, proof⟩ :: theorems
-        pure (.theoremDecl plan.unit)
+        pure (.theoremDecl plan.unit, plan.goal, plan.hypotheses.map (·.1))
     if let some name := plan.name then
       known := (name, fact) :: known
   return ⟨assumptions.reverse, theorems.reverse⟩
 
-/-- Compare a small fragment of expanded expressions. Every successful match
-contains an equality of the actual evaluated terms. -/
-private def matchTerm (left right : Term noPrimitives) : Option (PLift (left = right)) :=
-  match left, right with
+private def matchQuantifier : (left right : Surface.Quantifier) → Option (PLift (left = right))
+  | .exists, .exists | .forall, .forall => some ⟨rfl⟩
+  | _, _ => none
+
+private def matchJunction : (left right : Surface.Junction) → Option (PLift (left = right))
+  | .conjunction, .conjunction | .disjunction, .disjunction => some ⟨rfl⟩
+  | _, _ => none
+
+mutual
+/-- Compare a fragment of expanded expressions. Every successful match
+contains an equality of the actual terms. Witness slots are compared exactly,
+so bound occurrences must refer to the same binder. -/
+private def matchTerm {signature : DataElab.ExternalSignature} :
+    (left right : Term signature) → Option (PLift (left = right))
   | .rigid x, .rigid y => if h : x = y then some ⟨congrArg Term.rigid h⟩ else none
+  | .witness x, .witness y => if h : x = y then some ⟨congrArg Term.witness h⟩ else none
   | .numeral x, .numeral y => if h : x = y then some ⟨congrArg Term.numeral h⟩ else none
   | .boolean x, .boolean y => if h : x = y then some ⟨congrArg Term.boolean h⟩ else none
+  | .booleanSet, .booleanSet => some ⟨rfl⟩
   | .eq n l r, .eq m l' r' => do
     if hn : n = m then
       let ⟨hl⟩ ← matchTerm l l'
       let ⟨hr⟩ ← matchTerm r r'
-      return ⟨by
-        cases hn
-        cases hl
-        cases hr
-        rfl⟩
+      return ⟨by subst hn hl hr; rfl⟩
+    else none
+  | .mem n l r, .mem m l' r' => do
+    if hn : n = m then
+      let ⟨hl⟩ ← matchTerm l l'
+      let ⟨hr⟩ ← matchTerm r r'
+      return ⟨by subst hn hl hr; rfl⟩
+    else none
+  | .not x, .not y => do
+    let ⟨h⟩ ← matchTerm x y
+    return ⟨by subst h; rfl⟩
+  | .logic op l r, .logic op' l' r' => do
+    if hop : op = op' then
+      let ⟨hl⟩ ← matchTerm l l'
+      let ⟨hr⟩ ← matchTerm r r'
+      return ⟨by subst hop hl hr; rfl⟩
+    else none
+  | .junction kind xs, .junction kind' ys => do
+    let ⟨hk⟩ ← matchJunction kind kind'
+    let ⟨h⟩ ← matchTerms xs ys
+    return ⟨by subst hk h; rfl⟩
+  | .enum xs, .enum ys => do
+    let ⟨h⟩ ← matchTerms xs ys
+    return ⟨by subst h; rfl⟩
+  | .quant kind slot bound body, .quant kind' slot' bound' body' => do
+    let ⟨hk⟩ ← matchQuantifier kind kind'
+    if hs : slot = slot' then
+      let ⟨hb⟩ ← matchBound bound bound'
+      let ⟨h⟩ ← matchTerm body body'
+      return ⟨by subst hk hs hb h; rfl⟩
+    else none
+  | .external id arity _ args, .external id' arity' _ args' => do
+    if hid : id = id' then
+      if ha : arity = arity' then
+        let ⟨h⟩ ← matchTerms args args'
+        return ⟨by subst hid ha h; rfl⟩
+      else none
     else none
   | _, _ => none
+
+private def matchBound {signature : DataElab.ExternalSignature} :
+    (left right : Option (Term signature)) → Option (PLift (left = right))
+  | none, none => some ⟨rfl⟩
+  | some x, some y => do
+    let ⟨h⟩ ← matchTerm x y
+    return ⟨by subst h; rfl⟩
+  | _, _ => none
+
+private def matchTerms {signature : DataElab.ExternalSignature} :
+    (left right : List (Term signature)) → Option (PLift (left = right))
+  | [], [] => some ⟨rfl⟩
+  | x :: xs, y :: ys => do
+    let ⟨h⟩ ← matchTerm x y
+    let ⟨t⟩ ← matchTerms xs ys
+    return ⟨by subst h t; rfl⟩
+  | _, _ => none
+end
+
+/-- Two present views with the same folded syntax. -/
+private def LeafViews.agree (views : LeafViews) :
+    Option (Term views.signature) → Option (Term views.signature) → Bool
+  | some left, some right => (matchTerm left right).isSome
+  | _, _ => false
+
+private def LeafViews.conclusion (views : LeafViews) (index : Nat) : Option (Term views.signature) :=
+  (views.citations[index]?).bind (·.conclusion)
+
+private def LeafViews.premise (views : LeafViews) (index premise : Nat) :
+    Option (Term views.signature) :=
+  ((views.citations[index]?).bind (·.premises[premise]?)).join
 
 private abbrev CertifiedStep (obligation : Obligation) :=
   StepName × ((goal : Proposition) × ExactCertificate (obligation.withGoal goal))
@@ -429,21 +585,25 @@ private def Obligation.checkFact (obligation : Obligation)
 
 private def Obligation.checkProof (obligation : Obligation)
     (checkLeaf : (goal : Proposition) → List (CertifiedStep obligation) → List FactRef →
-      Option (ExactCertificate (obligation.withGoal goal)))
+      LeafViews → Option (ExactCertificate (obligation.withGoal goal)))
     (goal : Proposition) (checked : List (CertifiedStep obligation)) :
     FormulaProof → Option (ExactCertificate (obligation.withGoal goal))
-  | .leaf (.byFacts _ facts) => checkLeaf goal checked facts
-  | .leaf _ => none
+  | .leaf (.byFacts _ facts _) views => checkLeaf goal checked facts views
+  | .leaf .. => none
   | .step name asserted proof rest => do
     let certificate ← obligation.checkProof checkLeaf asserted checked proof
     -- A child returns evidence for its assertion, and its local steps go out of scope.
     obligation.checkProof checkLeaf goal ((name, ⟨asserted, certificate⟩) :: checked) rest
 
 /-- Check exact single citations of module assumptions, local hypotheses and
-earlier certified steps visible in the current proof block. -/
+earlier certified steps visible in the current proof block. The cited formula
+must also match the goal with only the leaf's `DEF` definitions unfolded. -/
 public def Obligation.checkExact (obligation : Obligation) : Option (ExactCertificate obligation) :=
-  obligation.checkProof (fun goal steps facts => match facts with
-    | [fact] => (obligation.withGoal goal).checkFact steps fact
+  obligation.checkProof (fun goal steps facts views => match facts with
+    | [fact] =>
+      if views.agree (views.conclusion 0) views.goal then
+        (obligation.withGoal goal).checkFact steps fact
+      else none
     | _ => none) obligation.goal [] obligation.proof
 
 private theorem Context.assumptions_mono (context : Context) {earlier current : TheoremStatement}
@@ -479,46 +639,69 @@ private def Context.checkTheorem (context : Context) (statement : TheoremStateme
 
 private def Context.checkRule (context : Context) (statement : TheoremStatement)
     (checked : List (CheckedTheorem context))
-    (steps : List (CertifiedStep (context.obligation statement))) (facts : List FactRef) :
+    (steps : List (CertifiedStep (context.obligation statement))) (facts : List FactRef)
+    (views : LeafViews) :
     Option (ExactCertificate (context.obligation statement)) := do
-  let units := facts.filterMap fun
-    | .theoremDecl unit => some unit
+  let units := facts.zipIdx.filterMap fun
+    | (.theoremDecl unit, position) => some (unit, position)
     | _ => none
-  let cited ← units.mapM (findCertified checked)
-  let (formulas, rules) := cited.partition (·.1.hypotheses.isEmpty)
-  let [⟨earlier, certificate⟩] := rules | none
+  let cited : List (Nat × CertifiedTheorem context) ← units.mapM fun (unit, position) => do
+    return (position, ← findCertified checked unit)
+  let (formulas, rules) := cited.partition (·.2.1.hypotheses.isEmpty)
+  let [(position, ⟨earlier, certificate⟩)] := rules | none
+  unless views.agree (views.conclusion position) views.goal do none
   if before : earlier.unit < statement.unit then
     let ⟨termEq⟩ ← matchTerm earlier.goal.term statement.goal.term
-    let checkPremise (hypothesis : LocalHypothesis) :
+    -- A premise is usable when its folded view matches a cited fact's view.
+    let checkPremise (hypothesis : LocalHypothesis) (index : Nat) :
         Option (ExactCertificate ((context.obligation statement).withGoal hypothesis.proposition)) := by
       let target := { statement with goal := hypothesis.proposition }
       change Option (ExactCertificate (context.obligation target))
-      exact (facts.findSome? ((context.obligation target).checkFact steps)).orElse fun _ =>
-        formulas.findSome? (context.checkTheorem target)
-    if covered : earlier.hypotheses.all (fun hypothesis => (checkPremise hypothesis).isSome) then
+      let premise := views.premise position index
+      let sameHypothesis := (earlier.hypotheses[index]?).any fun listed =>
+        (matchTerm listed.proposition.term hypothesis.proposition.term).isSome
+      exact if sameHypothesis then
+        (facts.zipIdx.findSome? fun (fact, cited) =>
+          if views.agree (views.conclusion cited) premise then
+            (context.obligation target).checkFact steps fact
+          else none).orElse fun _ =>
+        formulas.findSome? fun (cited, formula) =>
+          if views.agree (views.conclusion cited) premise then context.checkTheorem target formula
+          else none
+      else none
+    let search := fun (hypothesis : LocalHypothesis) =>
+      (List.range earlier.hypotheses.length).findSome? (checkPremise hypothesis)
+    if covered : earlier.hypotheses.all (fun hypothesis => (search hypothesis).isSome) then
       return .applyRule (context.obligation earlier) certificate before
         (context.assumptions_mono before)
         (fun hypothesis member =>
-          (checkPremise hypothesis).get (List.all_eq_true.mp covered hypothesis member))
+          (search hypothesis).get (List.all_eq_true.mp covered hypothesis member))
         termEq
     else none
   else none
 
 /-- Check obligations in declaration order and proof steps in proof order.
-A multi-fact leaf can apply one certified rule with explicitly cited premises. -/
+A multi-fact leaf can apply one certified rule with explicitly cited premises.
+Every comparison must also hold between the leaf's folded views, so a source
+definition is unfolded only when the leaf names it in `DEF`. -/
 public def Context.checkExact (context : Context) :
     List ((obligation : Obligation) × Option (ExactCertificate obligation)) := Id.run do
   let mut checked : List (CheckedTheorem context) := []
   for statement in context.statements do
     let obligation := context.obligation statement
-    let checkLeaf := fun goal steps facts => by
+    let checkLeaf := fun goal steps facts (views : LeafViews) => by
       let target := { statement with goal }
       change Option (ExactCertificate (context.obligation target))
       exact match facts with
-        | [.theoremDecl unit] => do
-          context.checkTheorem target (← findCertified checked unit)
-        | [fact] => (context.obligation target).checkFact steps fact
-        | _ :: _ :: _ => context.checkRule target checked steps facts
+        | [.theoremDecl unit] =>
+          if views.agree (views.conclusion 0) views.goal then do
+            context.checkTheorem target (← findCertified checked unit)
+          else none
+        | [fact] =>
+          if views.agree (views.conclusion 0) views.goal then
+            (context.obligation target).checkFact steps fact
+          else none
+        | _ :: _ :: _ => context.checkRule target checked steps facts views
         | [] => none
     let certificate := obligation.checkProof checkLeaf obligation.goal [] obligation.proof
     checked := ⟨statement, certificate⟩ :: checked

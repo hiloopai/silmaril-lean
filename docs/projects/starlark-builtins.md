@@ -100,9 +100,9 @@ and uses the common integer, Boolean and `None` spellings. `%r`
 quotes Starlark strings, including malformed bytes. The integer forms
 `%d`, `%i`, `%o`, `%x`, and `%X` use exact signed integer
 spellings without prefixes. They accept integers and truncate finite
-binary64 values toward zero. Booleans fault in those forms. The fixed decimal
-fields follow the pinned Go behavior described below. Aggregate rendering
-and the remaining float forms stay outside this slice.
+binary64 values toward zero. Booleans fault in those forms. The `%f`, `%F`,
+`%e`, and `%E` fields follow the pinned Go behavior described below.
+Aggregate rendering and the remaining float forms stay outside this slice.
 Flags, width, precision and length modifiers are outside the grammar.
 Numeric modulo and the existing augmentation rules retain their dispatch.
 
@@ -168,13 +168,37 @@ grid compares both fields against Go across all exponents, both signs,
 and eight representative fractions.
 [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatDecimalChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#fixed-precision-float-fields)
 
+#### Scientific float fields
+
+Checked `%e` and `%E` start from the exact represented binary64 value, not
+from the source token or a shortest decimal. For a nonzero magnitude `x`,
+the independent rules locate the unique decade `k` with `10^k ≤ x < 10^(k+1)`
+by inequalities on integers after clearing denominators. They round
+`(x / 10^k) × 10^6` to the nearest integer (even at a tie). A coefficient
+of `10^7` becomes `10^6` and increments `k`; every other nonzero result
+already has seven digits. Zero prints `0.000000` at exponent `+00`, with
+its original sign bit. The suffix has the conversion's `e`/`E`, an
+explicit sign, and at least two decimal digits. The Lean theorem proves
+agreement for every input word, including signed zeros, infinities and
+NaNs. The percent proof then connects those rules to field dispatch and
+the same first-fault scan, reached state, and 65,536-byte cap.
+[Scientific rules and agreement](../../Silmaril/Languages/Starlark/Binary64/ScientificFormat/Thms.lean)
+
+The [written spec][spec-percent] specifies exponential format and case,
+but leaves the detailed `%e` rules unspecified. Pinned Starlark-Go uses
+`AsFloat`: float operands keep their represented value, integers round
+once to binary64 (including signed overflow to infinity), and Booleans
+fault. Go passes finite operands to `strconv.FormatFloat` with precision
+six; it intercepts nonfinite operands first and prints `+inf`, `-inf`,
+and `nan` in both cases. CPython agrees on the sampled finite default
+spellings but omits the positive-infinity sign, prints uppercase specials
+for `%E`, accepts Booleans and flags/width/precision, and raises
+`OverflowError` for integers that overflow binary64.
+[Pinned Go parser][go-percent] · [Go integer conversion][go-int-float] · [Go exponent spelling][go-decimal-exponent] · [Source and oracle controls](../../scripts/starlark/unicode/README.md#scientific-float-fields)
+
 #### Remaining float spelling sites
 
-Pinned `%e` and `%E` round to seven significant digits, printing one
-digit before the point and six after it. They normalize the exponent
-after carry, retain the finite sign, and print a signed exponent with
-at least two digits. The marker uses the conversion's case.
-`%g` and `%G` instead request the shortest round-tripping significand.
+`%g` and `%G` request the shortest round-tripping significand in pinned Go.
 Go's shortest-mode threshold for scientific notation is a decimal
 exponent below −4 or at least 6. Otherwise it uses fixed notation.
 Starlark appends `.0` when the shortest result has neither a point nor
@@ -188,10 +212,9 @@ default, `!s`, or `!r` format fields for float operands. Stock calls check
 expanded arguments, keywords and arity before rendering. A reached format
 field resolves its operand before validating its spec and conversion.
 Nonempty format specs remain unsupported by pinned Go. The checked
-profile still excludes these float operands at those sites. Scientific
-normalization and its carry rule are the next fixed-precision step.
-Shortest roundtrip selection is a separate proof obligation, as is
-recursive aggregate rendering.
+profile still excludes these float operands at those sites and does not
+implement `%g` or `%G`. Shortest-roundtrip selection and recursive
+aggregate rendering remain separate proof obligations.
 [Stock calls](#stock-repr-and-str) · [Format field order](#bound-string-format) · [Pinned Go repr][go-repr] · [Pinned Go str][go-str] · [Pinned Go format][go-string-format]
 
 ### Float operands in integer percent fields

@@ -573,4 +573,16 @@ public def lowerDefinition (registry : CheckedRegistry) (signature : ExternalSig
   let (home, body) ← definitionBody registry id
   lowerBody registry signature .core false maxDepth home body
 
+/-- Expand a nullary source definition as `lowerDefinition` does, except that
+parsed operators selected by `keep` stay external applications. A kept
+operator needs expression parameters and an arity admitted by `signature`.
+Other operators expand through the same binding-identity environments, so
+actuals keep their call-site bindings and each binder expansion gets a fresh
+witness slot. -/
+public def lowerDefinitionKeeping (registry : CheckedRegistry) (signature : ExternalSignature)
+    (maxDepth : Nat) (keep : BindingId → Bool) (id : BindingId) :
+    Except Diagnostic (CheckedExpr signature) := do
+  let (home, body) ← definitionBody registry id
+  lowerBody registry signature .core false maxDepth home body (profile := { parsedPrimitive := keep })
+
 end Silmaril.Logic.Temporal.TLA.DataElab

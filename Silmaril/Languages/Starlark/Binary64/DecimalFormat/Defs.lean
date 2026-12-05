@@ -9,13 +9,16 @@ namespace Silmaril.Languages.Starlark.Binary64
 def decimalScale : Nat := 10 ^ 6
 def decimalDenominator : Nat := 2 ^ 1074
 
-def decimalRound (magnitude : Nat) : Nat :=
-  let scaled := magnitude * decimalScale
-  let quotient := scaled / decimalDenominator
-  let remainder := scaled % decimalDenominator
-  if decimalDenominator < remainder * 2 then quotient + 1
-  else if decimalDenominator = remainder * 2 ∧ quotient % 2 = 1 then quotient + 1
+/-- Round an exact nonnegative ratio to the nearest integer, ties to even. -/
+def roundNearestEven (numerator denominator : Nat) : Nat :=
+  let quotient := numerator / denominator
+  let remainder := numerator % denominator
+  if denominator < remainder * 2 then quotient + 1
+  else if denominator = remainder * 2 ∧ quotient % 2 = 1 then quotient + 1
   else quotient
+
+def decimalRound (magnitude : Nat) : Nat :=
+  roundNearestEven (magnitude * decimalScale) decimalDenominator
 
 def decimalDigits (value width : Nat) : List Char :=
   let digits := Nat.toDigits 10 value

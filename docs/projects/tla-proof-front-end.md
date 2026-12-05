@@ -37,14 +37,26 @@ lists the outermost assertions before QED. Each assertion has its own
   no bare expression names. The proof profile restricts `T!H` to the
   owning proof, where the hypothesis is a known fact. That restriction
   leaves out the general use of subexpression names as formulas. Bare
-  forward and self citations, other selectors, formula citations, module
-  citations and `DEF` are rejected. A scoped theorem citation records its
-  source unit, independently of its proof status.
+  forward and self citations, other selectors, formula citations and module
+  citations are rejected. A scoped theorem citation records its source unit,
+  independently of its proof status.
   [TLA+ Version 2, §6.4](https://lamport.azurewebsites.net/tla/tla2-guide.pdf#page=18) ·
   [TLA+ Version 2, §§7.2–7.3](https://lamport.azurewebsites.net/tla/tla2-guide.pdf#page=22) ·
   [TLA+ Version 2, §7.6.2](https://lamport.azurewebsites.net/tla/tla2-guide.pdf#page=34) ·
   [TLAPS known and usable facts](https://proofs.tlapl.us/doc/web/content/Documentation/Tutorial/Hierarchical_proofs.html) ·
   [TLAPS prover tactics](https://proofs.tlapl.us/doc/web/content/Documentation/Tutorial/Tactics.html)
+- A `BY` or `BY ONLY` leaf with at least one fact can add `DEF` names. Each
+  must name a source operator definition declared before the citing theorem.
+  As in TLAPS, a source operator definition is usable at a leaf only when
+  that leaf names it. `Unresolved.byFacts` records the cited definitions'
+  source units. A missing or later definition, a `LET` definition, a formal
+  parameter, a constant, a statement name, a label or a selector is rejected
+  at the citing theorem with `definitionNotInScope` or
+  `unsupportedCitation`. Statement names used as formulas are always
+  expanded, as before. `USE`, `HIDE` and their implicit facts are outside
+  the profile.
+  [TLA+ Version 2, §§7.2–7.3](https://lamport.azurewebsites.net/tla/tla2-guide.pdf#page=22) ·
+  [TLAPS tactics and definitions](https://proofs.tlapl.us/doc/web/content/Documentation/Tutorial/Tactics.html)
 - Each proof block contains one or more named formula assertions and ends in
   `QED` with a leaf proof. An assertion can itself have a proof block. The
   surface parser allows up to 99 blocks followed by a leaf on a path.
@@ -108,8 +120,11 @@ formulas. This profile has no domain formulas from declarations.
   local hypothesis, the current leaf must cite it. Assertion certificates
   share the enclosing theorem's module assumptions and local hypotheses.
 - **Term matching.** Exact reuse compares expanded typed data terms. The
-  matcher covers rigid declaration identities, numerals, Boolean literals
-  and structurally matching equality or disequality. A successful
+  matcher covers rigid declaration identities, numerals, Boolean literals,
+  `BOOLEAN`, witness slots, external applications and structurally matching
+  equality, membership, negation, binary connectives, junction lists, set
+  enumerations and bounded or unbounded `\A`/`\E`. Witness slots must agree
+  exactly, so a bound occurrence must refer to the same binder. A successful
   `ExactCertificate` carries the Lean equality and the in-scope evidence.
   A subproof certifies its assertion in the same denoted context as the
   enclosing theorem. Its QED supplies the certificate used for later
@@ -118,6 +133,20 @@ formulas. This profile has no domain formulas from declarations.
   `checkExact_sound` theorem. A failed match, an uncovered premise or a theorem
   citation without a certificate leaves the proof unresolved. Multiple
   citations require exactly one conditional rule.
+- **Definition use.** `prepare` stores `LeafViews` with each leaf: its goal,
+  its cited formulas and the hypotheses of a cited rule, lowered by
+  `DataElab.lowerDefinitionKeeping`. In those views every source operator
+  definition outside the leaf's `DEF` list stays an external application at
+  its arity. Listed definitions expand through the lowerer's binding-identity
+  environments. Actuals are lowered in the caller's scope before the body is
+  entered, and each binder expansion takes a fresh witness slot, so a binder
+  in the body cannot capture a variable of an actual. A hidden definition
+  inside an unfolded body stays folded. A definition with an operator
+  parameter has no folded view, so leaving it hidden fails the leaf. Every
+  comparison the checker makes must succeed both on the folded views and on
+  the expanded terms. Only the expanded equality enters `ExactCertificate`,
+  so soundness does not depend on the views. They only restrict which facts
+  a leaf may use.
 - **Supplied.** A Lean caller can separately furnish `SuppliedEvidence` for
   `Obligation.Valid`. Its proof is scoped to the supplied interpretation and
   does not change the source proof status.
@@ -148,6 +177,24 @@ THEOREM BySteps == ASSUME K :: D = 1 PROVE E = 2
 ====
 ```
 
+`T` unfolds `Id` to match its own hypothesis. `Hidden` has the same
+statement without `DEF Id` and stays unresolved. In `Actual`, `Has(y)`
+unfolds without capturing the caller's `y`, so it matches `H`. `Captured`
+cites the captured reading and stays unresolved.
+
+```tla
+---- MODULE DefinitionUse ----
+Id(p) == p
+THEOREM T == ASSUME H :: TRUE PROVE Id(TRUE) BY T!H DEF Id
+THEOREM Hidden == ASSUME H :: TRUE PROVE Id(TRUE) BY Hidden!H
+Has(a) == \E y \in {0, 1} : y = a
+THEOREM Actual == ASSUME H :: \A y \in {0, 1} : \E z \in {0, 1} : z = y
+  PROVE \A y \in {0, 1} : Has(y) BY Actual!H DEF Has
+THEOREM Captured == ASSUME H :: \A y \in {0, 1} : \E z \in {0, 1} : z = z
+  PROVE \A y \in {0, 1} : Has(y) BY Captured!H DEF Has
+====
+```
+
 The soundness theorem covers these exact rules over the landed data
 denotation. General source proof checking, TLAPS correspondence and
 whole-module validity are outside the contract.
@@ -170,6 +217,15 @@ assertions, rule application, owning-hypothesis citations, and reuse of
 the same numeric name in separate sibling blocks. They check failed
 certification for missing or mismatched QED, an omitted inner step, and
 uncited rule premises under both `BY` and `BY ONLY`.
+The definition regressions certify `Id(TRUE)` from `H :: TRUE` with
+`DEF Id`, and leave it unresolved without `DEF`. They unfold the nonidentity
+`Equal(n) == C = n` in goals, hypotheses and a rule's premise and
+conclusion, and reject a wrong actual or the wrong `DEF` list. A nested
+`Twice(q) == Id(Id(q))` needs both `DEF Twice, Id`, and `Call(Id, TRUE)`
+needs both `Call` and its operator argument. The capture pair, a step leaf
+with `DEF`, and the out-of-scope `DEF` and `USE` rejections are in the same
+module, which also fixes the axiom closure of both `checkExact_sound`
+theorems with `#guard_msgs`.
 The same module proves an example of separately supplied Lean evidence.
 [Regressions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Examples.lean)
 
@@ -183,7 +239,14 @@ SANY also resolves a reference to the assertion being proved, accepts
 subproofs of QED, and supports selectors into labelled expressions. This
 profile confines evidence to completed formula assertions, explicit leaf
 citations and whole owning hypotheses. SANY checks source forms and
-reference resolution. Lean checks certificate validity. The
+reference resolution. Lean checks certificate validity.
+SANY v1.7.4 accepts the definition regression module and the
+`Id`/`T` statement. It rejects `DEF` of a missing, later or `LET`-local
+name, a formal parameter, a constant, a label and `T!H`, in each case
+because the DEF entry does not describe a defined operator. It accepts
+`DEF` of an assumption or theorem name, including the theorem being
+proved. This profile rejects those forms, because it always expands
+statement names. The
 `tla2tools.jar` SHA-256 is
 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`.
 [SANY distribution](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4)

@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Frames
+import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Pdpt
 import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Structural
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent
@@ -22,5 +23,26 @@ example {S : Signature} {scope : List Name}
 
 #print axioms Frame.eval_close
 #print axioms Term.eval_branch
+
+example (calls : Pml4Walk.Calls) : (Pdpt.continuation calls).raw = Pdpt.located.2 :=
+  Pdpt.continuation_source calls
+
+example (calls : Pml4Walk.Calls) (env : Fin 18 → Object) (h : env 0 = .nil) :
+    (Pdpt.continuation calls).eval (interpretation calls) env =
+      Pml4Returns.finish (Pml4Walk.returnCalls calls) (env 15) (env 17)
+        (calls.pdpt ![env 3, Pml4EntryFields.tableBase (env 16), env 4, env 5, env 6, env 7, env 8,
+          env 9, env 10, env 11, env 12, env 13, env 14, env 2]) :=
+  Pdpt.continuation_eval_of_nil calls env h
+
+#print axioms Pdpt.located_scope
+#print axioms Pdpt.continuation_source
+#print axioms Pdpt.finish_source
+#print axioms Pdpt.continuation_eval
+#print axioms Pdpt.nilFault_eval_frames
+#print axioms Pdpt.pdptBase_enter
+#print axioms Pdpt.pdpt_enter
+#print axioms Pdpt.finish_eval
+#print axioms Pdpt.nilFault_eval
+#print axioms Pdpt.continuation_eval_of_nil
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent

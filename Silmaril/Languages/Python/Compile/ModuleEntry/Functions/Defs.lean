@@ -8,6 +8,7 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Dictionary
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ListDisplay.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ModuleClass.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NormalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NumericArgument.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TextAssertion.Defs
@@ -82,6 +83,7 @@ def Destination.placement {scope : Scope} : Destination scope → Placement
 inductive Error where
   | scope (diagnostic : Source.Diagnostic)
   | moduleScope
+  | moduleClassProfile (name : Name)
   | scalar (error : ModuleEntry.Error)
   | functionBody (error : Compile.Closure.Body.Error)
   | functionScope (path : BlockPath)
@@ -780,6 +782,7 @@ structure ModuleReceivers where
   instances : List Name := []
   dictionaries : List Name := []
   localModules : List Name := []
+  classes : List Name := []
 
 def lowerDictionaryMembership (scope : Scope) (negated : Bool) (key : Source.Expr) (receiver : Name) :
     Except Error {argument // ArgumentTranslation scope
@@ -1651,6 +1654,7 @@ def integerAugment? : Source.BinaryOperator → Option Core.Closure.IntegerAugme
   | .matrixMul => none
 
 inductive Action (scope : Scope) where
+  | classBody (body : ModuleClass.Code)
   | localImport (statement : LocalModules.Statement)
   | scalar (action : ModuleEntry.Action scope)
   | augAssign (name : Name) (reference : GlobalReference scope name)
@@ -1709,6 +1713,16 @@ abbrev Action.assertSequenceLength {scope : Scope} (test : SequenceLengthTest sc
 
 inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Action tree.scope) → Prop where
   | done {index} (covered : index = tree.children.length) : Translation tree index [] []
+  | classDef {index name bases source rest child code tail}
+      (found : tree.children[index]? = some child)
+      (located : child.scope.context.path = tree.scope.context.path ++ [index])
+      (checked : ModuleClass.define? tree.scope child.scope name bases source = some code)
+      (remaining : Translation tree (index + 1) rest tail) :
+      Translation tree index (.classDef name bases source [] [] :: rest) (.classBody code :: tail)
+  | classUse {index classes statement rest use tail}
+      (checked : ModuleClass.use? tree.scope classes statement = some use)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.classBody use.code :: tail)
   | scalar {index statement rest actions tail}
       (first : ModuleEntry.Translation tree.scope [statement] actions) (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (actions.map .scalar ++ tail)
@@ -1911,6 +1925,19 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         instances := receivers.instances.filter (· != name)
         dictionaries := receivers.dictionaries.filter (· != name) }
       return ⟨.augAssign name reference op right.val :: tail.val, .augAssign checked right.property tail.property⟩
+  | .classDef name bases body [] [] :: rest => do
+    let path := tree.scope.context.path ++ [index]
+    match found : tree.children[index]? with
+    | none => throw (.functionScope path)
+    | some child =>
+      if located : child.scope.context.path = path then
+        match checked : ModuleClass.define? tree.scope child.scope name bases body with
+        | none => throw (.moduleClassProfile name)
+        | some code =>
+          let tail ← lowerPlan tree (index + 1) rest { receivers with classes := name :: receivers.classes }
+          return ⟨.classBody code :: tail.val, .classDef found located checked tail.property⟩
+      else throw (.functionScope path)
+  | .classDef name .. :: _ => .error (.moduleClassProfile name)
   | .functionDef name declaration body [] none :: rest => do
     let path := tree.scope.context.path ++ [index]
     match located : tree.children[index]? with
@@ -1955,15 +1982,20 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     return ⟨.scalar (ModuleEntry.Action.assertion (.boolean value)).inLiteralArm :: tail.val,
       .literalBooleanAssertion tail.property⟩
   | .assert_ (.unary .not_ condition) none :: rest => do
-    match lowerTest tree.scope condition with
-    | .ok operand =>
+    let statement := Source.Stmt.assert_ (.unary .not_ condition) none
+    if checked : (ModuleClass.use? tree.scope receivers.classes statement).isSome then
+      let use := (ModuleClass.use? tree.scope receivers.classes statement).get checked
       let tail ← lowerPlan tree index rest receivers
-      return ⟨.assertNot operand.val :: tail.val, .assertNot operand.property tail.property⟩
-    | .error error =>
-      let some checked := TextAssertion.check tree.scope (.assert_ (.unary .not_ condition) none)
-        | throw (.scalar error)
-      let tail ← lowerPlan tree index rest receivers
-      return ⟨.textAssertion checked.val :: tail.val, .textAssertion checked.property tail.property⟩
+      return ⟨.classBody use.code :: tail.val, .classUse (Option.some_get checked).symm tail.property⟩
+    else
+      match lowerTest tree.scope condition with
+      | .ok operand =>
+        let tail ← lowerPlan tree index rest receivers
+        return ⟨.assertNot operand.val :: tail.val, .assertNot operand.property tail.property⟩
+      | .error error =>
+        let some checked := TextAssertion.check tree.scope statement | throw (.scalar error)
+        let tail ← lowerPlan tree index rest receivers
+        return ⟨.textAssertion checked.val :: tail.val, .textAssertion checked.property tail.property⟩
   | statement :: rest => do
     if let some checked := LocalModules.check tree.scope receivers.localModules statement then
       let after := { receivers with localModules := checked.val.moduleNames receivers.localModules }
@@ -1972,6 +2004,11 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     else if let some checked := ClosedGuard.omitted? statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨tail.val, .omittedIf checked.property tail.property⟩
+    else if checked : (ModuleClass.use? tree.scope receivers.classes statement).isSome then
+      let use := (ModuleClass.use? tree.scope receivers.classes statement).get checked
+      let after := { receivers with classes := use.aliasName.toList ++ receivers.classes }
+      let tail ← lowerPlan tree index rest after
+      return ⟨.classBody use.code :: tail.val, .classUse (Option.some_get checked).symm tail.property⟩
     else if let some selected := NormalTry.check tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨selected.val.map .scalar ++ tail.val, .normalTry selected.property tail.property⟩

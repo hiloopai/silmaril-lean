@@ -319,7 +319,7 @@ theorem step_c8_nil (w : WSt) (s : WStk → List WSym) (h : s .cand = []) :
 
 theorem step_c8_other (w : WSt) (s : WStk → List WSym) (x : WSym) (xs : List WSym)
     (h : s .cand = x :: xs) (hx : x ≠ WSym.tmark) (hx2 : x ≠ WSym.nmark)
-    (hx3 : x ≠ WSym.jmark) (hx4 : x ≠ WSym.amark) :
+    (hx3 : x ≠ WSym.jmark) (hx4 : x ≠ WSym.amark) (hx5 : x ≠ WSym.ymark) :
     TM2.step wProgram (wcfg .c8 w s) = some (whlt { w with sym := some x } s) := by
   show some (TM2.stepAux (wProgram .c8) w s) = _
   have hb : ((some x == some WSym.tmark) = false) := by
@@ -334,7 +334,10 @@ theorem step_c8_other (w : WSt) (s : WStk → List WSym) (x : WSym) (xs : List W
   have hb4 : ((some x == some WSym.amark) = false) := by
     simp only [beq_eq_false_iff_ne, ne_eq, Option.some.injEq]
     exact hx4
-  simp only [wProgram, TM2.stepAux, h, List.head?_cons, List.tail_cons, hb, hb2, hb3, hb4,
+  have hb5 : ((some x == some WSym.ymark) = false) := by
+    simp only [beq_eq_false_iff_ne, ne_eq, Option.some.injEq]
+    exact hx5
+  simp only [wProgram, TM2.stepAux, h, List.head?_cons, List.tail_cons, hb, hb2, hb3, hb4, hb5,
     Option.isNone_some, Bool.cond_false, Option.getD_some, Function.update_idem,
     Function.update_self]
   rw [← h, upd_id]
@@ -793,7 +796,7 @@ theorem mask_run_cont (states targets : List (Nat ⊕ Nat)) (KQ : Nat) (m : WSym
 theorem mask_run (states targets : List (Nat ⊕ Nat)) (KQ : Nat) (tl : List WSym) (w : WSt)
     (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ)
     (htl : ∀ x ∈ tl.head?, x ≠ WSym.tmark ∧ x ≠ WSym.nmark ∧ x ≠ WSym.jmark
-      ∧ x ≠ WSym.amark) :
+      ∧ x ≠ WSym.amark ∧ x ≠ WSym.ymark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ maskBound states.length (stateStore targets).length KQ targets.length ∧
       RunsTo wProgram j
@@ -826,7 +829,8 @@ theorem mask_run (states targets : List (Nat ⊕ Nat)) (KQ : Nat) (tl : List WSy
     | nil => exact ⟨_, step_c8_nil _ _ (wska_at_cand ..)⟩
     | cons x xs =>
       exact ⟨_, step_c8_other _ _ x xs (wska_at_cand ..) (htl x (by simp)).1
-        (htl x (by simp)).2.1 (htl x (by simp)).2.2.1 (htl x (by simp)).2.2.2⟩
+        (htl x (by simp)).2.1 (htl x (by simp)).2.2.1 (htl x (by simp)).2.2.2.1
+        (htl x (by simp)).2.2.2.2⟩
   have c1 := RunsTo.trans h1 (RunsTo.one h2)
   have c2 := RunsTo.trans c1 h3
   have hchain := RunsTo.trans c2 (RunsTo.one h4)
@@ -853,7 +857,7 @@ own answer. The mask comes out as a record on the output stack; no mask was supp
 theorem tailMask_machine (states targets : List (Nat ⊕ Nat)) (KQ : Nat)
     (tl : List WSym) (w : WSt) (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ)
     (htl : ∀ x ∈ tl.head?, x ≠ WSym.tmark ∧ x ≠ WSym.nmark ∧ x ≠ WSym.jmark
-      ∧ x ≠ WSym.amark) :
+      ∧ x ≠ WSym.amark ∧ x ≠ WSym.ymark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ tailMaskBound states.length targets.length (stateStore targets).length KQ ∧
       RunsTo wProgram j

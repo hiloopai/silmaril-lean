@@ -29,5 +29,16 @@ Run the warning-strict checks.
     lake build --wfail +Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Tests
     python3 -I tools/acl2-x86isa/check_pml4_parent.py
 
+Pdpt.lean continues after the fault binder. It locates that binder's
+scope and IF by descending the lambda bodies of the generated
+remainder, so it restates none of the preceding frames. Term.branch
+splits on FAULT-FLG and keeps the fault arm as the exact pinned Raw
+subterm. The nil-fault arm closes two frames, the shifted PDPT base
+and the MV binding of the explicit PDPT call, around the post-PDPT
+MV binder and return. That body is the body of the #7398
+Pml4Returns.Source.finish source, checked by rfl, and its evaluation
+is the #7398 finish projection of the PDPT call. The permission, PDPT
+and address calls stay explicit Pml4Walk.Calls parameters.
+
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.

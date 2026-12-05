@@ -1472,9 +1472,52 @@ error propagates as the completion.
 Entered calls inside these suites, handler targets, nested try, cleanup,
 and exception chaining are outside the profile.
 
-A linked class statement uses the builtin `__build_class__` slot.
-It resolves that slot before evaluating the optional base and tests a
-present callable after base evaluation. The base uses the enclosing
+### Module class statements
+
+The module-level profile uses the same native class operation for a method-free
+body of at most 32 statements (`pass`, literal assignments, or simple name
+reads). It takes no base, one reached name/scalar base, or two explicit
+base names. Reads proceed left to right after resolving the builtin
+builder. For the pair, each reached value must be exact stock `object`,
+`int`, `list`, or a live, method-free single-inheritance chain rooted at
+`object`. These admitted classes all use stock `type`; a class with slots,
+custom metaclass/hooks, an unrepresented layout, or an existing pair is
+not a checked base. The zero/single-base path keeps its previous supported
+bases and scalar non-type failures.
+
+The class body runs before `type` checks layout and MRO. For a pair, the
+builder chooses the first base on the winning solid-layout path, rejects
+incomparable native layouts and duplicate identities, and runs C3 on both
+base linearizations and the ordered direct pair, rejecting a conflict.
+Successful construction stores a new class in the module **after** its body
+and base settlement. Failure leaves the earlier binding in place. Ordinary
+and Seeded run this native body; Finite projects ordered base preparation,
+settlement, and the reached class observations.
+
+Checked observations on a reached class include its truth, alias identity,
+scalar namespace members, `__doc__ is None`, `__module__`, `__name__`, and
+ordered identity assertions for `__bases__` and `__mro__`. Those assertions
+do not expose general class tuples or tuple identity. Inherited scalar
+lookup follows the checked MRO but stops if it would have to look in a
+native `int` or `list` namespace. Instance construction and using a pair
+as a base are excluded. The byte-exact prefix of `testclasses1.py` now
+passes through line 14, including `class B(int, A)` and its two identity
+assertions. The **whole fixture remains rejected** at line 16,
+`class C(B, * (int, A))`: it needs starred expansion, a three-base vector,
+and a previously paired base. Unchanged `testbools8.py` still runs with
+explicit stock seeds. `testclasses4.py` keeps its separate bounded `exec`
+path and obtains `__module__` from the supplied builtins mapping. Methods,
+decorators, class mutation, and general descriptor access remain excluded.
+
+```sh
+python3.13 -IB scripts/check-python-module-class.py /path/to/pinned/rigorous /tmp/module-class.json
+```
+
+### Linked classes inside functions
+
+A linked class statement resolves the builtin `__build_class__` slot
+before evaluating the optional base and tests a present callable after
+base evaluation. The base uses the enclosing
 function's reads and checked operand preparation. The ordinary stock
 builder admits no explicit base, the exact stock `object` class, or a
 validated linked class. The supported scalar non-type bases run the body

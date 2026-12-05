@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Operational.Defs
 import Silmaril.Languages.Starlark.Binary64.Truncation.Thms
 import Silmaril.Languages.Starlark.Binary64.DecimalFormat.Thms
+import Silmaril.Languages.Starlark.Binary64.ScientificFormat.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Thms
 import Silmaril.Proofs.Languages.Starlark.Lists.PercentFormat.Character
 
@@ -81,6 +82,22 @@ private theorem decimal_run (byte : UInt8) (upper : Bool) (value : Value) :
       DecimalPercents.rendered (read ▸ operand) ((decimalFloatText_iff ..).mpr rfl)
   | error => exact decimal_eq (.fault (read ▸ operand)) ▸ DecimalPercents.fault (read ▸ operand)
 
+private theorem scientific_eq {byte upper} {value : Value} {out} (ran : ScientificPercents byte upper value out) :
+    percentScientific byte upper value = out := by
+  cases ran with
+  | rendered operand rendered =>
+    simp [percentScientific, floatOperand_eq operand, (scientificFloatText_iff ..).mp rendered, Except.map]
+  | fault operand => simp [percentScientific, floatOperand_eq operand, Except.map]
+
+private theorem scientific_run (byte : UInt8) (upper : Bool) (value : Value) :
+    ScientificPercents byte upper value (percentScientific byte upper value) := by
+  have operand := floatOperand_run byte value
+  cases read : percentFloatOperand byte value with
+  | ok =>
+    have ran := ScientificPercents.rendered (read ▸ operand) ((scientificFloatText_iff _ upper _).mpr rfl)
+    exact scientific_eq ran ▸ ran
+  | error => exact scientific_eq (.fault (read ▸ operand)) ▸ ScientificPercents.fault (read ▸ operand)
+
 private theorem numeric_eq {byte} {value : Value} {out} (ran : NumericPercents byte value out) :
     percentNumeric byte value = out := by
   cases ran with
@@ -107,8 +124,10 @@ private theorem converts_eq {byte} {value : Value} {out} (ran : PercentConverts 
   | character rendered => exact (percentCharacters_iff ..).mp rendered
   | decimal notPlain notQuote notPercent notChar style decimal =>
     simp [percentConversion, notPlain, notQuote, notPercent, notChar, style, decimal_eq decimal]
-  | numeric notPlain notQuote notPercent notChar style numeric =>
-    simp [percentConversion, notPlain, notQuote, notPercent, notChar, style, numeric_eq numeric]
+  | scientific notPlain notQuote notPercent notChar fixed style scientific =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, fixed, style, scientific_eq scientific]
+  | numeric notPlain notQuote notPercent notChar fixed style numeric =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, fixed, style, numeric_eq numeric]
 
 private theorem converts_run (byte : UInt8) (value : Value) :
     PercentConverts value byte (percentConversion byte value) := by
@@ -125,9 +144,15 @@ private theorem converts_run (byte : UInt8) (value : Value) :
           exact .character ((percentCharacters_iff ..).mpr rfl)
         · cases style : percentDecimalStyle byte with
           | none =>
-            simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
-              ite_eq_right character, style] using
-              PercentConverts.numeric plain quoted percent character style (numeric_run byte value)
+            cases scientific : percentScientificStyle byte with
+            | none =>
+              simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+                ite_eq_right character, style, scientific] using
+                PercentConverts.numeric plain quoted percent character style scientific (numeric_run byte value)
+            | some upper =>
+              simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+                ite_eq_right character, style, scientific] using
+                PercentConverts.scientific plain quoted percent character style scientific (scientific_run byte upper value)
           | some upper =>
             simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
               ite_eq_right character, style] using

@@ -1665,12 +1665,14 @@ def observeSequenceRead (space : Namespace) (heap : Heap)
       acceptCall destination value reached
     (⟨checked.mapError .ofCall, [], none⟩, reached)
 
-def observeLocalImport (space : Namespace) (context : CallContext) (body : LocalImportBody) :
-    Effect × Heap :=
-  let invocation := prepareLocalImport (callbackSession space context.heap) body
+def observeNativeModuleBody (space : Namespace) (context : CallContext)
+    (body : Core.Closure.Executor.Body ⟨1, 0, 0⟩) : Effect × Heap :=
+  let invocation := prepareNativeModuleBody (callbackSession space context.heap) body
   let (observed, reached) := observeDirectCall space (invocation.runPrefix context.table context.fuel).2.state
   let completion := observed.bind fun receipt => receipt.result.mapError .ofCall
   (⟨completion.map (fun _ => none), [], none⟩, reached)
+
+abbrev observeLocalImport := observeNativeModuleBody
 
 def observeModuleEvaluation (space : Namespace) (heap : Heap) (action : ModuleEvaluation) :
     Effect × Heap :=
@@ -1794,7 +1796,7 @@ def runTryCalls {scope : Scope} (space : Namespace) (context : CallContext)
 def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruction : Instruction scope)
     (lists : ListHeap := .empty) : Effect × Heap :=
   match instruction with
-  | .localImport body => finishGlobalWrites space (observeLocalImport space context body)
+  | .localImport body | .classBody body => finishGlobalWrites space (observeNativeModuleBody space context body)
   | .scalar action => (⟨scalarBinding space context.heap action, [], none⟩, context.heap)
   | .exceptionalTry plan =>
     let outcome := runExceptionalTry space plan context.heap

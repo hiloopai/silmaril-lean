@@ -1933,11 +1933,99 @@ Charges: `fuelDoubleBound 3 = 34`, `fuelMulBound 8 2 = 39`, `fuelGenBound 4 0 6 
 
 1. **Raw-query validator integration.** The prepared regions are the input; reading them out of a
    raw query and composing the two machines is the handoff spelled out below. Not built.
-2. **Acceptance.** The run leaves a saturated store; deciding a configuration against it is
-   [`Checker.valid_reach_iff`](pds-encoded-checker.md)'s business.
-3. **Any complexity-class statement.** The generator's bound is exponential in the declaration
+2. **Any complexity-class statement.** The generator's bound is exponential in the declaration
    count, the round charge is assumed uniformly, and nothing here is a time bound for a query. No
    EXPTIME claim follows.
+
+Neither is built, and nothing claims them.
+
+## The acceptance decision
+
+After saturation, a query is one question: reading the initial stack word from the initial control
+state, is some obligation set **entirely final**? The suffix table the word machinery builds holds
+those sets as masks, one slot per declaration (`word_leadTable`'s `LayerDen`). This pass decides
+the slot.
+
+### The final mask is written, not supplied
+
+The writer that produces an edge's mask produces this one, from the **final-state declarations**
+against the declaration records — and its return (`.c8`) gains one branch, the acceptance mark, so
+the decision begins with the final mask on the output stack and the flag set. No mask, no final
+mask and no answer is computed in Lean.
+
+### The decision
+
+`.ay0` walks one obligation set against the final mask, one declaration at a time:
+
+* a **set** bit the final mask does not carry clears the flag, and what is walked of the final
+  mask is parked so the next set can have it back;
+* the record's separator with the flag still **set** accepts;
+* the entry's own end — no sets at all — **rejects**.
+
+An empty obligation set has no set bits, so it accepts: that is the difference between "one
+choice, demanding nothing" and "no choices", and the machine makes it. The answer is a token on
+the key stack, `s` or `u`, with the final-state declarations and the trailer preserved.
+
+### The exact theorems
+
+```lean
+theorem accept_run (states finals) (ms : List (List Bool)) (KQ) (rest) (w)
+    (hKQ …) (hms : ∀ m ∈ ms, m.length = states.length) :
+    ∃ j w', j ≤ maskBound … + acceptBound states.length ms.length … ∧
+      RunsTo wProgram j
+        (wcfg .c0 w (wska [] [] (stateStore finals) []
+          (stateStore states ++ .ssep :: .ymark
+            :: (storeSyms (ms.map maskToks) ++ .ssep :: rest)) …))
+        (whlt w' (wska [bitSym (decide (∃ m ∈ ms, ∀ q ∈ maskOf states m, q ∈ finals))] []
+          (stateStore finals) [] rest …))
+```
+
+and against the repository's own semantics:
+
+```lean
+theorem accepts_machine … (hden : ∀ T, T ∈ Obligation.leadSetsDp states A q₀ word
+      ↔ ∃ b ∈ ms, T = maskOf states b) :
+    ∃ j w', … ∧ RunsTo wProgram j (…) (whlt w' (wska [bitSym (acceptsCheck A q₀ word)] …)) 
+```
+
+`Saturation.acceptsCheck_eq_true_iff` makes that `A.Accepts q₀ word` exactly. The semantic step is
+new and small: **acceptance is a final obligation set** —
+`Saturation.accepts_iff_exists_leads_final` — with `leads_mem_states` and `mem_canon_iff_of_subset`
+carrying the DP's canonicalization across, and `Obligation.mem_leadSetsDp_iff` relating the slot
+to `Automaton.Leads`.
+
+`hden` is exactly what a layer slot denotes: `layerDen_mem` reads it off `LayerDen`, which is what
+`word_leadTable` proves of the whole layer. That is the **interface** between the word run and
+this pass.
+
+### Computed — accept, reject, and what saturation decides
+
+| Run | Transitions | Answer |
+| --- | --- | --- |
+| one set `{inr 0}`, final | 95 | `s` |
+| one set `{inr 1}`, not final | 99 | `u` |
+| the **empty** obligation set | 95 | `s` |
+| **no** sets at all | 93 | `u` |
+| `{inr 1}` then the empty set | 101 | `s` — the second is tried |
+| the first run with a trailer | 95 | `s`, trailer back |
+| `lA2`'s slot for `inl 1` reading `1` | 152 | `u` |
+| the **saturated** table's slot, same query | 155 | `s` |
+
+The last two are the point: `lA2` reading `1` from `inl 1` leads only to `{inr 1}`, which is not
+final; one round of `⟨[lrP]⟩` adds `⟨inl 1, 1, ∅⟩`, so the same reading also leads to the empty
+set, and the same pass accepts. Charges: `acceptStepBound 3 = 8`, `acceptBound 3 2 9 = 50`.
+
+### What the acceptance pass does not do
+
+1. **The coupling to the word run.** `word_leadTable` leaves the whole suffix table as a
+   serialized layer on the store stack; this pass takes **one slot** of it as a mask store on the
+   frame, with the final-state declarations on the store stack. Selecting that slot and
+   rearranging those regions — a keyed gather and two region transfers, both shapes the machine
+   already has — is not written; `layerDen_mem` is the exact interface in the meantime.
+2. **The raw-query validator handoff**, as everywhere in this topic.
+3. **Any complexity-class statement.** The decision's charge is linear in the entry and the
+   declarations; the saturation before it is charged separately and is exponential in the
+   declaration count. No end-to-end query bound, no EXPTIME claim.
 
 None of 1–3 is built, and nothing claims them.
 
@@ -2054,13 +2142,13 @@ model, the obligation DP's own layer entry, and the charged cost model.
    and letter records, are one run — from prepared canonical regions with no fuel to a saturated
    store. What remains at the boundary is **raw-query integration** (the validator reading those
    regions out of a query) and the acceptance check.
-2. **A saturated store, not a decision.** The iteration runs exactly the rounds its count holds —
-   `Saturation.saturate`, member for member — and the count is now computed on the machine from
-   the prepared declaration and letter records, at the finite-universe bound, which makes the
-   result `Saturation.SatClosed`. What is **not** done: reading those regions out of a raw query
-   (the validator's job), and deciding acceptance against the saturated store. A kernel regression
-   shows what the frozen snapshot costs round by round: an edge one round adds is proposed only by
-   the **next** round.
+2. **A saturated store and a decided slot, not an end-to-end query.** The iteration runs exactly
+   the rounds its count holds — `Saturation.saturate`, member for member — with the count computed
+   on the machine at the finite-universe bound, which makes the result `Saturation.SatClosed`; and
+   the acceptance pass decides a suffix-table slot against the machine-written final mask, proved
+   equal to `Saturation.acceptsCheck`. What is **not** done: reading the prepared regions out of a
+   raw query (the validator's job), and coupling the word run's layer to the decision's slot
+   (`layerDen_mem` is the stated interface).
    [`Checker.valid_reach_iff`](pds-encoded-checker.md) is the semantic bridge this is all aimed
    at — for a valid query, the tabulated acceptance check on the **fixed point** holds exactly
    when the queried configuration is reachable. The machine reaches one round of that fixed

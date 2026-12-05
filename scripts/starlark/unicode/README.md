@@ -301,3 +301,37 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run \
 cmp "$starlark_unicode_check/lean-bits.txt" "$starlark_unicode_check/go-bits.txt"
 python3 scripts/starlark/unicode/percent-float-decimal-cpython.py "$starlark_unicode_check"
 ```
+
+### Scientific float fields
+
+The Go driver runs unchanged source at the same pin and compares every
+listed result byte (including the raw byte and exactly 65,536 bytes).
+Lean tests faults and the reached store: bad types, missing and surplus
+operands, missing keys, flags, first-field failure, and a late field
+failure that beats output preflight. A 65,537-byte output and `%g`/`%G`
+are deliberate checked-profile rejections, not Go errors. Source covers
+both signs of integer coercion around the binary64 overflow midpoint
+and overflow of integers wider than 1024 bits.
+
+The encoded-operand oracle compares both `%e` and `%E` via the checked
+percent dispatcher and pinned Starlark-Go. It covers both sign bits and
+eight fraction patterns at all 2,048 binary exponents, neighbors of
+representations of decimal decades and carry boundaries, exact halfway
+cases with both parities (and a carry on a tie), and 8,192 deterministic
+full words. The records are deduplicated. CPython separately checks
+shared finite defaults and the special, Boolean, overflow, and flag
+differences. This is differential evidence, not a proof about Go or CPython.
+
+```bash
+lake build --wfail +Silmaril.Languages.Starlark.Frontend.Module.PercentFloatScientificChecks \
+  +Silmaril.Languages.Starlark.Lists.PercentFormat.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true --run \
+  scripts/starlark/unicode/PercentFloatScientificFixtures.lean emit "$starlark_unicode_check"
+(
+  cd "$starlark_unicode_check/oracle"
+  GOTOOLCHAIN=local go run "$starlark_repo/scripts/starlark/unicode/percent-float-scientific-oracle.go" "$starlark_unicode_check"
+)
+lake env lean -DautoImplicit=false -DwarningAsError=true --run \
+  scripts/starlark/unicode/PercentFloatScientificFixtures.lean verify "$starlark_unicode_check"
+python3 scripts/starlark/unicode/percent-float-scientific-cpython.py "$starlark_unicode_check"
+```

@@ -117,6 +117,7 @@ inductive TryStep (scope : Scope) where
   | nested (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Argument)
 
 inductive Instruction (scope : Scope) where
+  | classBody (body : ModuleClass.Code)
   | localImport (body : LocalImportBody)
   | scalar (action : ModuleEntry.Action scope)
   | augAssign (name : String) (operator : Core.Closure.IntegerAugment) (right : Argument) (trackTuple : Bool := false)
@@ -351,6 +352,9 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
     Except CompileError (List (Instruction scope) × List Compile.Closure.Link.Block) :=
   match actions with
   | [] => .ok ([], [])
+  | .classBody body :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.classBody body :: instructions, blocks)
   | .localImport statement :: rest => do
     let body ← lowerLocalImport manifest statement
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
@@ -663,9 +667,11 @@ def Argument.emit {layout : Layout} (destination scratch : Fin layout.locals) (n
       .call (.local scratch) read.lower (arguments.map Core.Module.Functions.Operand.lower) <|
         .call (.local destination) (.read (.local destination)) [.read (.local scratch)] next
 
-def prepareLocalImport (session : Session) (body : LocalImportBody) : Invocation :=
+def prepareNativeModuleBody (session : Session) (body : Body ⟨1, 0, 0⟩) : Invocation :=
   let frame : Frame ⟨1, 0, 0⟩ := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
   ⟨session.globals, .discard, .running session.heap frame body [], session.lists, session.classBuilder⟩
+
+abbrev prepareLocalImport := prepareNativeModuleBody
 
 def prepareModuleEvaluation (session : Session) (action : ModuleEvaluation) : Invocation :=
   let frame : Frame ⟨0, 0, 0⟩ := ⟨Fin.elim0, Fin.elim0, Fin.elim0⟩
@@ -1127,7 +1133,7 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
   | .ready session [] => ([], .finished session .normal)
   | .ready session (instruction :: rest) =>
     match instruction with
-    | .localImport body => ([], .calling (prepareLocalImport session body) rest)
+    | .localImport body | .classBody body => ([], .calling (prepareNativeModuleBody session body) rest)
     | .scalar action => ([], match scalarStep session action with
       | .ok reached => .ready reached rest
       | .error error => .finished session error)

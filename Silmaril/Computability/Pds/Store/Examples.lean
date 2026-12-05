@@ -2474,6 +2474,144 @@ example : fuelFrameBound 11 57 20 9 48 = 155 := by decide
 
 example : fuelGenBound 4 0 6 3 1 1 = 85 := by decide
 
+/-! ## The acceptance decision
+
+After saturation, a query is one question: reading the initial stack word from the initial control
+state, is some obligation set **entirely final**? The suffix table holds those sets as masks, one
+slot per declaration; these runs decide the slot.
+
+Nothing is handed to the machine as a mask or an answer: the final mask is written by the same
+writer the edge machinery uses, from the **final-state declarations**, and the answer is the token
+the machine halts with on the key stack — `s` accepted, `u` rejected. -/
+
+/-- Two declarations, of which the first is final. -/
+def astates : List (Nat ⊕ Nat) := [Sum.inr 0, Sum.inr 1]
+
+/-- The final-state declarations, canonically encoded like any other. -/
+def afinals : List (Nat ⊕ Nat) := [Sum.inr 0]
+
+/-- The entry: the final-state declarations on the store stack, the declaration records and the
+acceptance mark on the frame, and below them the initial state's obligation entry and a
+trailer. -/
+def acentry (sts finals : List (Nat ⊕ Nat)) (ms : List (List Bool)) (trailer : List WSym) :
+    TM2.Cfg wAlph WLbl WSt :=
+  wcfg .c0 wStart (wska [] [] (stateStore finals) []
+    (stateStore sts ++ WSym.ssep :: WSym.ymark
+      :: (storeSyms (ms.map maskToks) ++ WSym.ssep :: trailer)) [] [] [] [] [])
+
+/-- What we observe at the halt: the answer on the key stack, the final-state declarations and
+the trailer preserved, and every borrowed stack empty. -/
+def acobs (sts finals : List (Nat ⊕ Nat)) (ms : List (List Bool)) (trailer : List WSym)
+    (n : Nat) : Option (Bool × Bool × Bool × Bool) :=
+  (runSteps wProgram n (acentry sts finals ms trailer)).map fun c =>
+    (c.l.isNone,
+      c.stk WStk.key == [bitSym (decide (∃ m ∈ ms, ∀ q ∈ maskOf sts m, q ∈ finals))],
+      c.stk WStk.cand == trailer && c.stk WStk.str == stateStore finals,
+      c.stk WStk.kbk == [] && c.stk WStk.sbk == [] && c.stk WStk.cbk == []
+        && c.stk WStk.out == [] && c.stk WStk.obk == [] && c.stk WStk.npre == []
+        && c.stk WStk.pbk == [])
+
+/-! ### Accepted, and rejected
+
+One obligation set holding only the final declaration is accepted in ninety-five transitions; one
+holding the non-final declaration is rejected in ninety-nine — the extra steps are the final mask
+being put back for a next set that is not there. -/
+
+example : acobs astates afinals [maskFor astates [Sum.inr 0]] [] 95
+    = some (true, true, true, true) := by decide
+
+example : (runSteps wProgram 95 (acentry astates afinals [maskFor astates [Sum.inr 0]] [])).map
+    (fun c => c.stk WStk.key) = some [WSym.tok Tok.s] := by decide
+
+example : acobs astates afinals [maskFor astates [Sum.inr 1]] [] 99
+    = some (true, true, true, true) := by decide
+
+example : (runSteps wProgram 99 (acentry astates afinals [maskFor astates [Sum.inr 1]] [])).map
+    (fun c => c.stk WStk.key) = some [WSym.tok Tok.u] := by decide
+
+/-! ### An empty obligation set, against no entry at all
+
+The empty obligation set has no set bits, so nothing is required of it: **accepted**. An entry
+with no sets at all is **rejected**. That distinction is the whole difference between "one
+choice, demanding nothing" and "no choices", and the machine makes it. -/
+
+example : acobs astates afinals [maskFor astates []] [] 95
+    = some (true, true, true, true) := by decide
+
+example : (runSteps wProgram 95 (acentry astates afinals [maskFor astates []] [])).map
+    (fun c => c.stk WStk.key) = some [WSym.tok Tok.s] := by decide
+
+example : acobs astates afinals [] [] 93 = some (true, true, true, true) := by decide
+
+example : (runSteps wProgram 93 (acentry astates afinals [] [])).map
+    (fun c => c.stk WStk.key) = some [WSym.tok Tok.u] := by decide
+
+/-- And a second set is tried when the first fails: rejected, then accepted. -/
+example : acobs astates afinals [maskFor astates [Sum.inr 1], maskFor astates []] [] 101
+    = some (true, true, true, true) := by decide
+
+/-! ### The empty word
+
+Reading nothing from a state leaves that state itself as the only obligation, so the empty word is
+accepted exactly when the state is final — and that is what the slot the pass decides says. -/
+
+example : Obligation.leadSetsDp astates ⟨[], afinals⟩ (Sum.inr 0) ([] : List Nat)
+    = [[Sum.inr 0]] := by decide
+
+example : acobs astates afinals [maskFor astates [Sum.inr 0]] [] 95
+    = some (true, true, true, true) := by decide
+
+/-! ### The trailer, untouched
+
+The same decision with two symbols below the entry: the **same** count, and the trailer comes
+back. -/
+
+example : acobs astates afinals [maskFor astates [Sum.inr 0]] [WSym.sep, WSym.ssep] 95
+    = some (true, true, true, true) := by decide
+
+/-! ### A query whose answer saturation decides
+
+`lA2` reading the letter `1` from the control root `inl 1` leads to `{inr 1}`, which is not final:
+**rejected**. One round of the system `⟨[lrP]⟩` adds `⟨inl 1, 1, ∅⟩`, so the same reading also
+leads to the **empty** obligation set — and the same pass, on the slot of the saturated table,
+**accepts**. The answer is a fact about the table saturation produced, not about the query's
+syntax. -/
+
+example : Saturation.acceptsCheck lA2 (Sum.inl 1) [1] = false := by decide
+
+example : Saturation.acceptsCheck (Saturation.satStep jstates ⟨[lrP]⟩ lA2) (Sum.inl 1) [1]
+    = true := by decide
+
+example : Obligation.leadSetsDp jstates lA2 (Sum.inl 1) [1] = [[Sum.inr 1]] := by decide
+
+example : Obligation.leadSetsDp jstates (Saturation.satStep jstates ⟨[lrP]⟩ lA2) (Sum.inl 1) [1]
+    = [[], [Sum.inr 1]] := by decide
+
+example : acobs jstates lA2.final
+      ((Obligation.leadSetsDp jstates lA2 (Sum.inl 1) [1]).map (maskFor jstates)) [] 152
+    = some (true, true, true, true) := by decide
+
+example : (runSteps wProgram 152 (acentry jstates lA2.final
+      ((Obligation.leadSetsDp jstates lA2 (Sum.inl 1) [1]).map (maskFor jstates)) [])).map
+    (fun c => c.stk WStk.key) = some [WSym.tok Tok.u] := by decide
+
+example : acobs jstates lA2.final
+      ((Obligation.leadSetsDp jstates (Saturation.satStep jstates ⟨[lrP]⟩ lA2)
+        (Sum.inl 1) [1]).map (maskFor jstates)) [] 155
+    = some (true, true, true, true) := by decide
+
+example : (runSteps wProgram 155 (acentry jstates lA2.final
+      ((Obligation.leadSetsDp jstates (Saturation.satStep jstates ⟨[lrP]⟩ lA2)
+        (Sum.inl 1) [1]).map (maskFor jstates)) [])).map
+    (fun c => c.stk WStk.key) = some [WSym.tok Tok.s] := by decide
+
+/-! ### The charges -/
+
+example : acceptStepBound 3 = 8 := by decide
+
+example : acceptBound 3 2 9 = 50 := by decide
+
 end Silmaril.Computability.Pds.Store.Examples
+
 
 

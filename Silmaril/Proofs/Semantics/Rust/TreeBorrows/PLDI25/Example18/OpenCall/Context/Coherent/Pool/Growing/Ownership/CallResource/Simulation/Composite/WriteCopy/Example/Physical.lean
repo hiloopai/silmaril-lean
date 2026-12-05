@@ -244,6 +244,52 @@ theorem scheduled_pointer_suffix_iff {schedule : List Nat} {last : Example18.Poo
   · intro run
     exact Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.lift_run run
 
+/-- A scheduled step from the caller-framed active slot lowers to the
+underlying Activation step. The premise keeps the selected inner expression
+running, so the caller-frame return bind is handled separately. -/
+theorem framed_active_step {p q : Example18.Pool} {i : Nat} {inner : Source.Expr}
+    (single : p.threads.length = 1)
+    (found : p.threads[0]? = some (.inl inner))
+    (canonical : Canonical p 0)
+    (safe : Concurrent.PoolSafe (Activation.Step (Program.denote table)) p)
+    (step : Concurrent.PoolStep (Entry.Scheduled.Step (Program.denote table))
+      (fillPool [callerFrame] 0 p) i q) :
+    ∃ r, Concurrent.PoolStep (Activation.Step (Program.denote table)) p 0 r ∧
+      q = fillPool [callerFrame] 0 r := by
+  cases step with
+  | run lookup effect =>
+    have index : i = 0 := by
+      have len : (fillPool [callerFrame] 0 p).threads.length = 1 := by
+        simpa [fillPool] using single
+      exact Nat.lt_one_iff.mp (len ▸ (List.getElem?_eq_some_iff.mp lookup).1)
+    subst i
+    let code : Source.Expr := .letE callerFrame.binder inner callerFrame.tail
+    have codeShape : fillThread [callerFrame] (.inl inner) = .inl code := by rfl
+    rw [lookup_here, found] at lookup
+    simp only [Option.map_some] at lookup
+    rw [codeShape] at lookup
+    have eqCode := Sum.inl.inj (Option.some.inj lookup)
+    subst_vars
+    obtain ⟨next, state, innerStep⟩ :
+        ∃ next state, Activation.Step (Program.denote table) p.state inner next state :=
+      safe .refl found
+    obtain ⟨frameCode, frameShape, frameEffect⟩ :=
+      Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame.fill_leaf [callerFrame] innerStep
+    have sameCode : frameCode = code := by
+      apply Sum.inl.inj
+      exact frameShape.symm.trans codeShape
+    subst frameCode
+    have ready : Concurrent.Reducible (Activation.Step (Program.denote table))
+        (fillPool [callerFrame] 0 p).state code :=
+      ⟨_, _, frameEffect⟩
+    have active : Activation.Step (Program.denote table)
+        (fillPool [callerFrame] 0 p).state code _ _ :=
+      (Entry.Scheduled.activation_step_iff ready).mp effect
+    obtain ⟨r, inverse, shape⟩ :=
+      Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame.invert_selected found (canonical inner found)
+        (.run (by rw [lookup_here, found]; simp [codeShape]) active)
+    exact ⟨r, inverse, shape⟩
+
 /-- Dispatch, activate, discard the store's administrative poison, physically
 copy through the writer, bind the observed scalar, and close before returning. -/
 theorem physical_run :
@@ -266,6 +312,22 @@ theorem pointer_physical_run :
 theorem empty_ready_framed :
     Guarded.EmptyMain.ready = fillPool [callerFrame] 0 pointerStart := by
   rfl
+
+/-- The first actual scheduled step from EmptyMain's ready pool lowers through
+the caller frame at the initialized pointer handoff. -/
+theorem ready_framed_active_step {q : Example18.Pool} {i : Nat}
+    (step : Concurrent.PoolStep (Entry.Scheduled.Step (Program.denote table))
+      Guarded.EmptyMain.ready i q) :
+    ∃ r, Concurrent.PoolStep (Activation.Step (Program.denote table)) pointerStart 0 r ∧
+      q = fillPool [callerFrame] 0 r := by
+  have canonical : Canonical pointerStart 0 := by
+    intro e found
+    change some (Sum.inl (OpenCall.callExpr "f" publicArg)) = some (Sum.inl e) at found
+    injection found with same
+    cases same
+    rfl
+  apply framed_active_step rfl rfl canonical pointer_safe
+  simpa only [empty_ready_framed] using step
 
 theorem framed_pointer_physical_run :
     Concurrent.PoolSteps (Activation.Step (Program.denote table))
