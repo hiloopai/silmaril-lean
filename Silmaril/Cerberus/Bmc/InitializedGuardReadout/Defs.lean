@@ -1,0 +1,79 @@
+module
+
+public import Silmaril.Cerberus.Bmc.ConcreteSelection.Defs
+public import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.InitializedGuardReadout
+
+open Core CoreAdapter CoreVariadic Core.Dynamics Preexec
+open ConcreteSelection (TypedPure Evaluates)
+
+variable {a : Type}
+
+/-- Supplied integer observation at the left action of a named motif. This
+has no RF or memory semantics. -/
+abbrev ReadResults := Path → Int
+
+/-- Scope for the right child, with no termination premise. A named motif
+matches the supplied result; wildcard sequences keep the parent scope. -/
+def sequenceEnv (results : ReadResults) (p : Path) (env : Env) (pat : Pattern Sym) : Option Env :=
+  match pat with
+  | .mk _ (.base (none, _)) => some env
+  | .mk _ (.base (some _, .loaded .integer)) => DirectScalarCandidate.bindResult pat (results (child p 0)) env
+  | _ => none
+
+mutual
+/-- Selected ordinary IDs in source order. Read only the pure predicates and
+let RHSs reached on the selected paths. This is lexical readout, not Core
+stepping: there is no pure-result evaluation, action execution or joining. -/
+inductive Collects (file : Program) (fuel : Nat) (results : ReadResults) :
+    Env → Path → E Codec.wireModel a → List ActionId → Prop where
+  | pure {env : Env} {p : Path} {ann : List Annot} {pe : TypedPure} :
+      Collects file fuel results env p (.mk ann (.pure pe)) []
+  | action {env : Env} {p : Path} {ann : List Annot} {act : PolarizedAction Codec.wireModel a BaseType Sym} :
+      Collects file fuel results env p (.mk ann (.action act)) [pathId p]
+  | branch {env : Env} {p : Path} {ann : List Annot} {cond : TypedPure} {x y : E Codec.wireModel a}
+      {b : Bool} {ids : List ActionId} :
+      Evaluates file fuel env cond b →
+      Collects file fuel results env (child p (if b then 0 else 1)) (if b then x else y) ids →
+      Collects file fuel results env p (.mk ann (.if_ cond x y)) ids
+  | let_ {env : Env} {p : Path} {ann pann : List Annot} {s : Sym} {rhs : TypedPure}
+      {x : E Codec.wireModel a} {b : Bool} {bs : Bindings} {ids : List ActionId} :
+      Evaluates file fuel env rhs b → matchPattern (.mk pann (.base (some s, .boolean))) (boolean b) = some bs →
+      Collects file fuel results (extendEnv bs env) (child p 0) x ids →
+      Collects file fuel results env p (.mk ann (.let_ (.mk pann (.base (some s, .boolean))) rhs x)) ids
+  | weak {env body : Env} {p : Path} {ann : List Annot} {pat : Pattern Sym} {x y : E Codec.wireModel a}
+      {xs ys : List ActionId} :
+      sequenceEnv results p env pat = some body → Collects file fuel results env (child p 0) x xs →
+      Collects file fuel results body (child p 1) y ys →
+      Collects file fuel results env p (.mk ann (.wseq pat x y)) (xs ++ ys)
+  | strong {env body : Env} {p : Path} {ann : List Annot} {pat : Pattern Sym} {x y : E Codec.wireModel a}
+      {xs ys : List ActionId} :
+      sequenceEnv results p env pat = some body → Collects file fuel results env (child p 0) x xs →
+      Collects file fuel results body (child p 1) y ys →
+      Collects file fuel results env p (.mk ann (.sseq pat x y)) (xs ++ ys)
+  | bound {env : Env} {p : Path} {ann : List Annot} {x : E Codec.wireModel a} {ids : List ActionId} :
+      Collects file fuel results env (child p 0) x ids → Collects file fuel results env p (.mk ann (.bound x)) ids
+  | par {env : Env} {p : Path} {ann : List Annot} {xs : List (E Codec.wireModel a)} {ids : List ActionId} :
+      CollectsArms file fuel results env p 0 xs ids → Collects file fuel results env p (.mk ann (.par xs)) ids
+
+/-- Each parallel arm starts in the same lexical parent environment. -/
+inductive CollectsArms (file : Program) (fuel : Nat) (results : ReadResults) :
+    Env → Path → Nat → List (E Codec.wireModel a) → List ActionId → Prop where
+  | nil {env : Env} {p : Path} {i : Nat} : CollectsArms file fuel results env p i [] []
+  | cons {env : Env} {p : Path} {i : Nat} {x : E Codec.wireModel a} {xs : List (E Codec.wireModel a)}
+      {l r : List ActionId} :
+      Collects file fuel results env (child p i) x l → CollectsArms file fuel results env p (i + 1) xs r →
+      CollectsArms file fuel results env p i (x :: xs) (l ++ r)
+end
+
+/-- The initialized carrier's ordinary active IDs in source order. The
+parameter initializer is separate from the Core body readout. -/
+def ordinaryIds {σ : Type} {param : ScalarParamInit.Parameter} {input : ScalarParamInit.ScalarInputs param}
+    {keys : CoreDirectData.InputKeys} {e : E Codec.wireModel a}
+    (p : InitializedCandidate.Profile σ param input keys e) (v : σ) : List ActionId :=
+  (p.metadata.preexec.actions.filter (fun a => a.guard v)).map Preexec.Action.id
+
+end Silmaril.Cerberus.Bmc.InitializedGuardReadout

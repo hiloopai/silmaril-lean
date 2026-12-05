@@ -17,7 +17,7 @@ open Bmc.CoreAdapter Bmc.CorePreexec Bmc.Preexec Bmc.ScopedBody Bmc.ConcreteSele
 
 variable {σ : Type}
 
-private theorem erases_of_lowers {ρ : Bmc.CoreGuard.Bindings Sym σ}
+theorem erases_of_lowers {ρ : Bmc.CoreGuard.Bindings Sym σ}
     {p : TypedPure} {p' : PE} {g : Guard σ} (h : Bmc.CoreGuard.Lowers ρ p p' g) : Erases p p' := by
   induction h with
   | true_ ann => exact .true_ ann
@@ -37,7 +37,7 @@ private theorem erases_unique {p : TypedPure} {p' p'' : PE}
     cases h' with
     | if_ hc hp hq => rw [ic hc, ip hp, iq hq]
 
-private theorem evaluates_unique {file : Program} {fuel : Nat} {env : Env} {p : TypedPure}
+theorem evaluates_unique {file : Program} {fuel : Nat} {env : Env} {p : TypedPure}
     {a b : Bool} (h : Evaluates file fuel env p a) (h' : Evaluates file fuel env p b) : a = b := by
   obtain ⟨p', hp, ha⟩ := h
   obtain ⟨p'', hp', hb⟩ := h'

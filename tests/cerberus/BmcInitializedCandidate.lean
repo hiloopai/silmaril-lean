@@ -3,6 +3,7 @@ module
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
+import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
 import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Thms
@@ -14,6 +15,7 @@ import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Defs
@@ -307,6 +309,47 @@ private def unsupportedRhs : PE := .mk [] .boolean (.let_ (booleanPattern binder
 private def discard (x y : EE) : EE := .mk [] (.wseq (.mk [] (.base (none, .unit))) x y)
 #guard (compile Unit param input keys (discard tree (boolLet boolKey (boolSym binder) unitExpr))).isNone &&
   (compile Unit param input keys (discard guardedTree (branch (boolSym boolRef) tree unitExpr))).isNone
+
+-- The inner let reads the outer value before shadowing its key. Its false
+-- branch is taken, but the sibling fork arm and discard continuation still
+-- see the outer true value. The inactive RHS would need greater eval fuel.
+private def readoutFence : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.fence .seqCst))))
+private def slowRhs : PE := .mk [] .boolean (.not (.mk [] .boolean (.not trueExpr)))
+private def readoutTree : EE := boolLet boolKey trueExpr (discard
+  (.mk [] (.par [
+    boolLet boolRef (.mk [] .boolean (.not (boolSym boolKey)))
+      (branch (boolSym boolKey) (boolLet boolKey slowRhs readoutFence) (.mk [] (.bound tree))),
+    branch (boolSym boolRef) readoutFence unitExpr,
+    unitExpr]))
+  (branch (boolSym boolRef) readoutFence unitExpr))
+
+private def readoutIds : List ActionId :=
+  [[0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 1, 0, 1], [0, 0, 1, 0], [0, 1, 0]].map pathId
+
+#guard match compile Unit param input keys readoutTree with
+  | none => false
+  | some p => InitializedGuardReadout.ordinaryIds p () == readoutIds
+
+private def readoutEnv : Core.Dynamics.Env :=
+  Core.Dynamics.extendEnv [(boolRef, .false)] (runtimeEnv 17 (.object (.pointer (.allocated 18 108))))
+
+example : ∃ rhs', ConcreteSelection.Erases slowRhs rhs' ∧
+    Core.Dynamics.evalUpdate ∅ 2 file rhs' readoutEnv = .error (.unsupported "SeqRMW pure evaluation depth") :=
+  ⟨_, .not (.not (.true_ [])), rfl⟩
+
+-- Construct a concrete witness with only two units of fuel per selected
+-- pure operand. No proof of evaluation is supplied for the inactive RHS.
+open InitializedGuardReadout in
+example : Collects file 2 (fun _ => -7) readoutEnv [] readoutTree readoutIds := by
+  refine .let_ (b := true) (bs := [(boolKey, .true)]) ⟨_, .true_ [], rfl⟩ rfl ?_
+  refine .weak (pat := .mk [] (.base (none, .unit))) (xs := readoutIds.take 3) (ys := readoutIds.drop 3) rfl ?_ ?_
+  · refine .par (.cons (l := readoutIds.take 2) ?_
+      (.cons (l := [pathId [0, 0, 1, 0]]) ?_ (.cons .pure .nil)))
+    · refine .let_ (b := false) (bs := [(boolRef, .false)]) ⟨_, .not (.sym [] boolKey), rfl⟩ rfl ?_
+      exact .branch (b := false) ⟨_, .sym [] boolKey, rfl⟩
+        (.bound (.weak (pat := loadedPattern binder) rfl .action .action))
+    · exact .branch (b := true) ⟨_, .sym [] boolRef, rfl⟩ .action
+  · exact .branch (b := true) ⟨_, .sym [] boolRef, rfl⟩ .action
 
 private def inactive : EE :=
   .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) tree)

@@ -10,6 +10,14 @@ namespace Silmaril.Cerberus.Bmc.ConcreteSelection
 
 open Core.Dynamics Preexec
 
+theorem Erases.of_lowers {σ : Type} {ρ : CoreGuard.Bindings Sym σ}
+    {p : TypedPure} {p' : PE} {g : Guard σ} (h : CoreGuard.Lowers ρ p p' g) : Erases p p' :=
+  Proofs.Cerberus.Bmc.ConcreteSelection.erases_of_lowers h
+
+theorem Evaluates.unique {file : Program} {fuel : Nat} {env : Env} {p : TypedPure} {a b : Bool}
+    (h : Evaluates file fuel env p a) (h' : Evaluates file fuel env p b) : a = b :=
+  Proofs.Cerberus.Bmc.ConcreteSelection.evaluates_unique h h'
+
 /-- The concrete traversal is deterministic at a fixed depth and environment. -/
 theorem collects_unique {leaf : Leaves} {file : Program} {fuel : Nat} {env : Env}
     {p : CoreAdapter.Path} {e : TypedBody} {xs ys : List ActionId}
