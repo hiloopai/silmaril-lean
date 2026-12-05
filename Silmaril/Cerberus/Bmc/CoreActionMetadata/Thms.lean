@@ -16,6 +16,11 @@ theorem classify_iff (id : ActionId) (act : PolarizedAction M a bty sym) (entry 
     classify id act = some entry ↔ Classifies id act entry :=
   Proofs.Cerberus.Bmc.CoreActionMetadata.classify_iff id act entry
 
+/-- Collection preserves the exact order and classification of the supplied occurrences. -/
+theorem collect_exact (idsOf : Ids) (xs : List (Path × PolarizedAction M a bty sym))
+    (rows : List (Path × Entry)) (h : collect idsOf xs = some rows) : List.Forall₂ (RowMatches idsOf) xs rows :=
+  Proofs.Cerberus.Bmc.CoreActionMetadata.collect_exact idsOf xs rows h
+
 /-- Exact positional correspondence, including occurrences in inactive arms. -/
 theorem generate_exact (ρ : CoreGuard.Bindings Sym σ) (idsOf : Ids) (e : Expr M a BaseType Sym)
     (deps : DependencyCandidates) (out : Generated σ) (h : generate ρ idsOf e deps = some out) :

@@ -20,7 +20,7 @@ theorem classify_iff (id : ActionId) (act : PolarizedAction M a bty sym) (entry 
   · intro h
     cases h <;> rfl
 
-private theorem collect_exact (idsOf : Ids) (xs : List (Path × PolarizedAction M a bty sym))
+theorem collect_exact (idsOf : Ids) (xs : List (Path × PolarizedAction M a bty sym))
     (rows : List (Path × Entry)) (h : collect idsOf xs = some rows) :
     List.Forall₂ (RowMatches idsOf) xs rows := by
   induction xs generalizing rows with

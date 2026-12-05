@@ -2,7 +2,7 @@
 
 This milestone composes already-lowered symbolic action leaves for a finite, post-inlining/post-SSA **procedure body**. It is not a Core interpreter, a bounded inliner, or whole-file BMC generation. See [definitions and pointwise specifications](../../Silmaril/Cerberus/Bmc/CorePreexec/Defs.lean), [theorems](../../Silmaril/Cerberus/Bmc/CorePreexec/Thms.lean), and the [Preexec/CAT regression](../../tests/cerberus/BmcCorePreexec.lean).
 
-The [checked Core syntax adapter](cerberus-bmc-core-adapter.md) is a separate entry point for a subset of `Core.Expr`.
+The [checked Core syntax adapter](cerberus-bmc-core-adapter.md) is a separate entry point for a subset of `Core.Expr`. The [direct three-arm fork](cerberus-bmc-core-direct-fork.md) extends one actual-Core shape without translating a flat `Epar` to a nested binary `Body`.
 
 ## Pinned phase boundary
 
