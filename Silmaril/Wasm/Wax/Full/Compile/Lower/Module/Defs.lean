@@ -164,7 +164,7 @@ def lowerModule (m : Module Loc) (opts : ModuleOptions := {}) : Except String Te
         let i' ← elabWith Elab.config init
         let c ← one i'
         let ity ← match typ with
-          | some t => do let it ← resolveValType f.loc t; checkWith ⟨elabWith Elab.config, elabSeqWith Elab.config, Elab.config.refs⟩ f.loc c it; pure it
+          | some t => do let it ← resolveValType f.loc t; checkWith (mkHooks Elab.config) f.loc c it; pure it
           | none => resolveOmitted f.loc c
         let store := (← get).store
         match ((lowerWith Lower.lanes i').run ⟨store, {}⟩).run {} with

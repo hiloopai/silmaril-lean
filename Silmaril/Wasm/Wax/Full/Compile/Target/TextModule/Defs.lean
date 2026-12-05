@@ -23,6 +23,11 @@ As upstream, the text instance keeps:
 - hints on the instructions, as `hinted` nodes (the WAT `(@metadata.code.…)` annotations).
 
 The resolver separates the payload from the metadata. Source locations are not modelled.
+
+Conventions:
+* A function or tag type use may be `(none, none)`, which denotes the empty signature,
+  as upstream's `(None, Some empty)` does.
+* `memoryInit` and `tableInit` carry their immediates in text order.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Target.Text

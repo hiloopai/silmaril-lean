@@ -34,7 +34,7 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
   let loc := i.info
   let mk (d : InstrDesc Annot) (cells : Array Cell) : TypedInstr := .mk d (annot cells loc) i.hints
   -- Offer the instruction to the registered lanes.
-  let hooks : Hooks := ⟨elabWith cfg, elabSeqWith cfg, cfg.refs⟩
+  let hooks := mkHooks cfg
   let offer : ElabM TypedInstr := do
     for l in cfg.lanes do
       if let some r ← l.run hooks i then return r
@@ -47,7 +47,18 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
   | .binOp op a b => do
     let a' ← elabWith cfg a
     let b' ← elabWith cfg b
-    let c ← typeBinOp op (← one a') (← one b')
+    let ca ← one a'
+    let cb ← one b'
+    let isRefish (t : InferredType) : Bool := match t with
+      | .valtype ⟨.ref _, _⟩ | .null | .unknownRef => true
+      | _ => false
+    let refOperand := isRefish (← getT ca) || isRefish (← getT cb)
+    let c ← match op.desc, refOperand with
+      | .eq, true | .ne, true => do
+        match ← cfg.refs.eq op.loc ca cb with
+        | some c => pure c
+        | none => typeBinOp op ca cb
+      | _, _ => typeBinOp op ca cb
     return mk (.binOp op a' b') #[c]
   | .unOp op a => do
     let a' ← elabWith cfg a
@@ -68,14 +79,14 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
     -- A function used as a value (`ref.func`) belongs to the gc lane.
     | .func _ => offer
   | .set x op v => do
-    let v' ← elabWith cfg v
-    let cv ← one v'
     let target ← match ← resolveVariable x with
       | .local_ l => match ← getT l.cell with
         | .valtype t => pure t
         | _ => fail x.loc "a local's type is not settled"
       | .global m t => if m then resolveValType x.loc t else fail x.loc s!"global `{x.desc}` is immutable"
       | .func _ => fail x.loc s!"cannot assign to function `{x.desc}`"
+    let v' ← if op.isNone then hooks.elabChecked target v else elabWith cfg v
+    let cv ← one v'
     match op with
     | none => checkWith hooks v.info cv target
     | some o => do
@@ -97,7 +108,10 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
         bindLocal n.desc (← fresh (.valtype ity)) n.loc
     return mk (.let_ pats none) #[]
   | .let_ pats (some v) => do
-    let v' ← elabWith cfg v
+    -- A single annotated binding elaborates its initializer in check position.
+    let v' ← match pats with
+      | [(_, some t)] => do hooks.elabChecked (← resolveValType v.info t) v
+      | _ => elabWith cfg v
     let cells := v'.info.cells
     unless cells.size == pats.length do
       fail v.info s!"expected {pats.length} values, the initializer provides {cells.size}"
@@ -115,6 +129,21 @@ partial def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := do
     let is' ← is.mapM (elabWith cfg)
     return mk (.sequence is') (is'.foldl (fun acc j => acc ++ j.info.cells) #[])
   | _ => offer
+
+/-- `check_instruction`: offer the instruction to the lanes' check modes, else
+elaborate it and check it against the expected type. -/
+partial def elabCheckedWith (cfg : Config) (e : IValType) (i : Instr Loc) : ElabM TypedInstr := do
+  let hooks := mkHooks cfg
+  for l in cfg.lanes do
+    if let some r ← l.runChecked hooks e i then return r
+  let i' ← elabWith cfg i
+  checkWith hooks i.info (← one i') e
+  return i'
+
+/-- The hooks of this dispatcher. -/
+partial def mkHooks (cfg : Config) : Hooks :=
+  { elabInstr := elabWith cfg, elabSeq := elabSeqWith cfg, refs := cfg.refs
+    elabChecked := elabCheckedWith cfg }
 
 /-- A statement sequence in a fresh scope, with this dispatcher (`seqWith`). -/
 partial def elabSeqWith (cfg : Config) (body : List (Instr Loc)) :
@@ -138,7 +167,7 @@ def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (resul
   if reach then
     unless stack.size == results.length do
       fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
-    checkValues ⟨elabWith cfg, elabSeqWith cfg, cfg.refs⟩ loc stack rets.toArray
+    checkValues (mkHooks cfg) loc stack rets.toArray
   return body'
 
 /-- Run an elaboration from an empty function state. -/

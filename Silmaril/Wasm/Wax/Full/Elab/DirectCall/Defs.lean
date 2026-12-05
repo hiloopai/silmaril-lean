@@ -47,6 +47,6 @@ def elabLane (h : Hooks) (i : Instr Loc) : ElabM (Option TypedInstr) :=
   | .tailCall f args => elabCall h true f args
   | _ => pure none
 
-def lane : ElabLane := ⟨"direct calls (interim)", elabLane⟩
+def lane : ElabLane := { name := "direct calls (interim)", run := elabLane }
 
 end Silmaril.Wasm.Wax.Full.Elab.DirectCall

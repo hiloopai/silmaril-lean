@@ -64,6 +64,10 @@ partial def lowerDesc (lanes : List LowerLane) (i : TypedInstr) : LowerM (List T
   | .char c => return [.const (.i32 (toString c.toNat))]
   | .nop => return [.nop]
   | .binOp op a b => do
+    -- `==`/`!=` on references is `ref.eq` (the gc lane's).
+    if let some (.ref _) := t.valType? a then
+      for l in lanes do
+        if let some r ← l.run hooks i then return r
     let ca ← lowerWith lanes a
     let cb ← lowerWith lanes b
     let ty ← operandType a

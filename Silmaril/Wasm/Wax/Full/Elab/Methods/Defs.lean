@@ -88,6 +88,6 @@ def elabLane (h : Hooks) (i : Instr Loc) : ElabM (Option TypedInstr) :=
   | .call ⟨.structGet recv meth, floc, _⟩ args => elabMethod h floc recv meth args
   | _ => pure none
 
-def lane : ElabLane := ⟨"numeric methods", elabLane⟩
+def lane : ElabLane := { name := "numeric methods", run := elabLane }
 
 end Silmaril.Wasm.Wax.Full.Elab.Methods

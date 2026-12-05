@@ -266,10 +266,22 @@ To implement a lane:
 
 Elaboration:
 - `Hooks` carries `elabInstr`, `elabSeq` and `refs : RefOps`.
-- `RefOps` holds `join : Loc → Cell → Cell → ElabM (Option Cell)` (the reference arms of
-  `join_value_types`, returning a fresh bound cell) and
-  `sub : Loc → Cell → IValType → ElabM (Option Bool)` (reference subtyping). The gc lane
-  supplies them, and the registry puts them into `Config.refs`.
+- `RefOps` holds three operations, which the gc lane supplies and the registry puts into
+  `Config.refs`:
+  - `join : Loc → Cell → Cell → ElabM (Option Cell)`, the reference arms of
+    `join_value_types`, returning a fresh bound cell;
+  - `sub : Loc → Cell → IValType → ElabM (Option Bool)`, reference subtyping;
+  - `eq : Loc → Cell → Cell → ElabM (Option Cell)`, `==`/`!=` on references
+    (`ref.eq`). The core calls it before the numeric operator rules.
+- `Hooks.elabChecked e i` elaborates in check position (`check_instruction`). It is used
+  for a single annotated `let` and for `x = e`. Lanes with a check mode provide
+  `ElabLane.runChecked`, for example the gc lane naming an omitted struct type from the
+  expected type. Otherwise the instruction is elaborated, then checked.
+- A `cast`, and in the lowering a `binOp` whose left operand is a reference, are offered
+  to the lanes before the core's numeric rules. This covers the memory lane's fused
+  narrow loads and the gc lane's reference casts, `i31.get`, packed reads and `ref.eq`.
+- The lowering attaches each instruction's own hints to the last instruction it emitted
+  (`attachHintsLast`). Lanes don't attach them.
 - Shared helpers:
   - `joinCells h` (returns the joined cell) and `joinExits h` (collects the joined
     cells);
@@ -373,6 +385,17 @@ Each track uses the text module in one direction:
 | T8 lowering | produces it |
 | T3 resolver | consumes it and produces `Target.Output` (`Target.Module.Defs` in the T2 shape) |
 | T4 printer | prints it |
+
+Conventions of the text contract, as T3 (#7744) relies on them:
+- **Absent type use.** A function or tag with no type use may be `(none, none)`, which
+  reads as the empty signature. Upstream's parser produces `(None, Some empty)`; both
+  denote the same type.
+- **Immediate order.** `memoryInit` and `tableInit` carry their immediates in text order
+  (memory or table first, then the segment) in both instances. The binary encoder
+  writes the wire order.
+- **Hints and priorities.** Hints stay on instructions as `hinted` nodes, and
+  compilation priorities stay on `.func`. The resolver moves both to the
+  ordinal-keyed `Metadata`.
 
 ## Target gap analysis: Silmaril's Wasm stack
 
