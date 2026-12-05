@@ -26,3 +26,25 @@ References
 The strict profile is intentionally narrower than whole-file ELF validity. It checks the identity and machine/profile fields while retaining arbitrary raw table offsets, counts, flags and padding. A representative 64-byte Linux x86-64 header is accepted, while the same bytes with `ELFOSABI_SYSV = 0` remain raw-readable and are rejected by `parseStrict`.
 
 Additional typed constants include `ELFCLASSNONE`, `ELFCLASS32`, `ELFDATANONE`, `ELFDATA2MSB`, `EV_NONE`, common OSABI values, and representative machine values. The header offset and width declarations are exposed as `e_*Offset` and `e_*Size` definitions.
+
+## Reduced representations
+
+Import `Silmaril.Elf.CAbi.Header.Reduced.Thms` for header data that physically
+stores only the fields a profile stage leaves free. Each stage fixes the fields
+of the previous one and more:
+
+| Reduced structure | Equivalence | Fields no longer stored |
+| --- | --- | --- |
+| `Reduced.Magic` | `magicReducedEquiv : MagicEhdr ≃ _` | `ei_mag0`–`ei_mag3` |
+| `Reduced.ClassDataVersion` | `classDataVersionReducedEquiv` | `ei_class`, `ei_data`, `ei_version`, `e_version` |
+| `Reduced.LinuxAbi` | `linuxAbiReducedEquiv` | `ei_osabi`, `ei_abiversion` |
+| `Reduced.X86_64` | `x86_64ReducedEquiv : X86_64Ehdr ≃ _` | `e_machine` |
+
+The structures contain no validity proofs. `Reduced.Pad` holds the seven
+`e_ident` padding bytes and `Reduced.Tail` holds the remaining header fields
+other than `e_machine` and `e_version`; both are kept unchanged at every stage.
+Each stage has `erase : RawEhdr → _`, which drops fixed fields, `reinsert`, which
+writes the stage's fixed values back into a raw header, and `toEhdr`, which pairs
+that header with its profile proofs. `*.reinsert_erase` states that `erase` then
+`reinsert` restores any raw header satisfying the stage's checks. The `After*`
+wrappers and parsers are unchanged.
