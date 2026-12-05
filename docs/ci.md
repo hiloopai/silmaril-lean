@@ -15,6 +15,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
+| SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, on the paths in its workflow or by hand | 75 minutes |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS
@@ -33,6 +34,32 @@ changed. These changes check everything:
 - any other file that is not in the Makefile's `SCOPE_EXCLUDE` list (files that
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
+
+## SQLite strict replay
+
+[`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) rebuilds the pinned
+SQLite artifacts and replays the ledger from a cold Lean build, about 40–65 minutes. It runs
+by hand, or on a ready pull request that changes a path in its `paths` filter. On a pull
+request, the `route` job (about a minute) can skip the replay. The skip needs all of:
+
+- the merge diff adds new regular Lean modules under the filter's module directories
+  (`*Sqlite*`, `LeafBundle`, `PureLeaf`, `TranslationRecord`);
+- the replay does not read those modules: they are outside the import closure of
+  [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt) and not named by the drivers;
+- no other changed path anywhere in the diff is a replay input. That rules out drivers,
+  pins, Lake configuration, the toolchain, closure modules, the files they read, and the
+  paths the drivers name.
+
+[`route.py`](../tools/sqlite-replay-ledger/route.py) reads both trees through Git, so no limit
+applies to the number of changed files. A rename counts as both of its names. Main's copy of
+the router decides, in a clean environment, before the pull request's code runs. Any error, or
+any diff entry it cannot parse, runs the replay. After each replay, `route.py --check-built`
+fails if Lake built a workspace module outside the closure of `roots.txt`.
+
+The `paths` filter has known gaps; the skip rule does not change them. The replay does not run
+for edits that are only to `lakefile.*`, to closure modules outside its globs, or to paths the
+drivers name outside them, such as `tests/cfront/word-diamond`. GitHub also applies `paths` to
+at most 300 changed files.
 
 ## CI time budget
 
