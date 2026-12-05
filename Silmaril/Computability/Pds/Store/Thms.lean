@@ -7,6 +7,7 @@ import Silmaril.Proofs.Computability.Pds.Store.Slot
 import Silmaril.Proofs.Computability.Pds.Store.Seq
 import Silmaril.Proofs.Computability.Pds.Store.Base
 import Silmaril.Proofs.Computability.Pds.Store.Cands
+import Silmaril.Proofs.Computability.Pds.Store.Rules
 
 public section
 
@@ -2558,11 +2559,11 @@ theorem targetIter_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat
 
 /-- **The count spent, end to end**: the dig and the halt — the record back exactly as it went
 in, its count exhausted, and the accumulator still on the store stack. The halt is dispatched on
-the head of what follows the record, so a caller that asks for candidate records gets them
-instead; with no mark the run is the one that was there before. -/
+the head of what follows the record: the halt mark, or the end of the frame, halts the loop as
+it did, and anything else there asks for the fold's candidate records instead. -/
 theorem targetHalt_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (source pop : Nat) (trailer st : List WSym) (w : WSt)
-    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark) :
+    (htr : ∀ x ∈ trailer.head?, x = WSym.hmark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
             ((encNat source ++ encNat pop).map WSym.tok).length ∧
@@ -2659,7 +2660,7 @@ theorem ruleSets_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ N
     (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
     (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
     (hnd : states.Nodup) (hLOCKQ : LOC ≤ KQ)
-    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark)
+    (htr : ∀ x ∈ trailer.head?, x = WSym.hmark)
     (hts : ∀ tg ∈ r.targets, (Sum.inl tg.location : Nat ⊕ Nat) ∈ states
       ∧ (encNat tg.location).length ≤ LOC
       ∧ tg.push.length ≤ LEN
@@ -2935,7 +2936,8 @@ theorem candRec_run (states : List (Nat ⊕ Nat)) (source pop : Nat) (m : List B
 /-- **From the fold's masks to the candidate store.** No target list and no record is supplied:
 the count is taken by counting the positions a mask selects as it is walked against the
 declaration records, and those records are the frame's own. The declaration records, the frozen
-table, the rule's head and what follows it all come back. -/
+table, the rule's head and what follows it all come back, and the run ends at the rule-list
+driver's own dispatch. -/
 theorem candSyms_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (source pop : Nat) (ms : List (List Bool)) (trailer : List WSym) (w : WSt)
     (hms : ∀ m ∈ ms, m.length = states.length) :
@@ -2947,7 +2949,7 @@ theorem candSyms_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) 
         (wcfg .cq0 w (wska [] ((encNat source ++ encNat pop).map WSym.tok).reverse
           (storeSyms (ms.map maskToks)) (stateStore states).reverse
           (WSym.tok Tok.s :: trailer) [] [] (edgeStore A.edges).reverse [] []))
-        (whlt w' (wska [] [] (edgeStore (candEdges states source pop ms)) []
+        (wcfg .dr0 w' (wska [] [] (edgeStore (candEdges states source pop ms)) []
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
             :: ((encNat source ++ encNat pop).map WSym.tok
               ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) :=
@@ -2962,18 +2964,20 @@ theorem mem_candEdges (states : List (Nat ⊕ Nat)) (source pop : Nat) (ms : Lis
 
 /-- **One rule, from its canonical record to its candidate edge records.** The input is the
 record, the declaration records, the frozen encoded edge store, the serialized identity
-accumulator, and the serializer's mark at the head of what follows the record. The machine runs
+accumulator, and anything but the halt mark at the head of what follows the record. The machine runs
 the target loop — one iteration per unit of the record's **own** count — and then writes one
 `Encode.encEdge` record per mask of the fold's output: the source tagged as a control state, the
 symbol it pops, the target list's own count, and the declarations the mask selects, in declaration
 order.
 
-What it halts with is exactly the rule's slice of the round's candidates — the edges whose
-obligation lists are `Obligation.ruleSets states A r` — serialized as a candidate store on the
-store stack, with the record, the declaration records and the frozen table still framed. -/
+What it ends with — at the rule-list driver's dispatch, what follows the record untouched — is
+exactly the rule's slice of the round's candidates: the edges whose obligation lists are
+`Obligation.ruleSets states A r`, serialized as a candidate store on the store stack, with the
+record, the declaration records and the frozen table still framed. -/
 theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (NT ST SS KQ WG STL ME SLM SQ K LT SP SW LEN LOC LS : Nat) (r : Rule Nat Nat)
     (trailer : List WSym) (w : WSt)
+    (hne : trailer ≠ []) (htr : ∀ y ∈ trailer.head?, y ≠ WSym.hmark)
     (hW : ∀ rec ∈ A.edges.map encEdge, rec.length ≤ WG)
     (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
     (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
@@ -3016,8 +3020,8 @@ theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat
       RunsTo wProgram j
         (wcfg .lp0 w (wska [] [] (storeSyms [maskToks (maskFor states [])]) []
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
-            :: ((encRule r).map WSym.tok ++ WSym.cmark :: trailer))) [] [] [] [] []))
-        (whlt w' (wska [] [] (edgeStore cands) []
+            :: ((encRule r).map WSym.tok ++ trailer))) [] [] [] [] []))
+        (wcfg .dr0 w' (wska [] [] (edgeStore cands) []
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
             :: ((encNat r.source ++ encNat r.pop).map WSym.tok
               ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) ∧
@@ -3027,7 +3031,7 @@ theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat
       (∀ e ∈ cands, e.source = Sum.inl r.source ∧ e.letter = r.pop
         ∧ ∃ T, e.targets = Saturation.canon states T) :=
   Proofs.Computability.Pds.Store.ruleCandidates_machine states A NT ST SS KQ WG STL ME SLM SQ K
-    LT SP SW LEN LOC LS r trailer w hW hKQ hSPcap hnd hLOCKQ hts
+    LT SP SW LEN LOC LS r trailer w hne htr hW hKQ hSPcap hnd hLOCKQ hts
 
 /-- **And those records are the round's candidates for this rule.** For the system whose only
 rule is this one, the serialized records are exactly `Saturation.satCandidates`' edges — member
@@ -3054,17 +3058,228 @@ theorem candBound_def (SM SL W PF SC NB : Nat) :
     candBound SM SL W PF SC NB
       = candSetupBound SM SL PF + NB * candStepBound SM W PF + candFinishBound PF SC := rfl
 
-/-! ### What the candidate serializer does not do
+/-! ## The counted rule list, driven
 
-`ruleCandidates_machine` is **one rule's** candidate records. What is still not built, named:
+A system is a counted list of rules, canonically encoded: the count, then the rules' own records,
+with **nothing** between one rule's bytes and the next. The driver runs each of them in turn,
+against the same frozen edge store, and keeps the records they propose in an accumulator the
+frame carries.
 
-1. **The rule list.** A round is this run per rule of the system, with the candidate stores
-   concatenated — the same counted-loop shape as the target loop, one level up, over the encoded
-   rule store.
-2. **The round.** Those candidates are what `satStep_run`'s union loop consumes: it wants them on
-   the candidate stack with the table on the store stack, which is one transfer from where this
-   run leaves them.
-3. **Finite capped iteration and acceptance**, as before.
+Three things make a turn work without Lean's help.
+
+| What is needed | How the machine gets it |
+| --- | --- |
+| where a rule's bytes end | the rule's **own** target count, spent by its own loop |
+| where the accumulator is | the driver's mark, between the rules still to run and the records |
+| what a rule's fold starts from | one clear bit a declaration record, written as they go back |
+
+The identity accumulator is the third of these: `Obligation.joinStart`'s serialization is written
+by the same pass that hands the declaration records back, so no rule is given its starting point
+from outside. -/
+
+/-- **The driver's entry.** The declaration records and the frozen table are parked, the list's
+own count is taken off the head of the rule store and put back below the driver's mark — where
+every turn reads it — and the rules are moved aside. -/
+theorem driverSetup_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (n : Nat) (rsy tail : List WSym) (w : WSt) (hrsy : ∀ x ∈ rsy, x ≠ WSym.ssep) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ ruleListSetupBound (stateStore states).length (edgeStore A.edges).length
+            rsy.length n ∧
+      RunsTo wProgram j
+        (wcfg .dv0 w (wska [] [] [] []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encNat n).map WSym.tok ++ (rsy ++ WSym.ssep :: tail)))) [] [] [] [] []))
+        (wcfg .dv4 w' (wska [] [] [] (stateStore states).reverse
+          ((encNat n).map WSym.tok ++ (WSym.ssep :: tail)) rsy.reverse []
+          (edgeStore A.edges).reverse [] [])) :=
+  Proofs.Computability.Pds.Store.driverSetup_run states A n rsy tail w hrsy
+
+/-- **The dig**: from the serializer's own exit back to the count, with the rule just run dropped
+from the record store and the rules still to run moved aside. What the rule's loop left of its
+record — the source, the symbol popped and the exhausted count — is what the dig drops. -/
+theorem driverDig_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (source pop : Nat) (st rsy rest : List WSym) (w : WSt)
+    (hrsy : ∀ x ∈ rsy, x ≠ WSym.pmark) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ (stateStore states).length + (edgeStore A.edges).length + rsy.length
+            + ((encNat source ++ encNat pop).map WSym.tok).length + 5 ∧
+      RunsTo wProgram j
+        (wcfg .dr0 w (wska [] [] st []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encNat source ++ encNat pop).map WSym.tok
+              ++ (WSym.tok Tok.s :: (rsy ++ WSym.pmark :: rest))))) [] [] [] [] []))
+        (wcfg .dv4 w' (wska [] [] st (stateStore states).reverse rest rsy.reverse []
+          (edgeStore A.edges).reverse [] [])) :=
+  Proofs.Computability.Pds.Store.driverDig_run states A source pop st rsy rest w hrsy
+
+/-- **One turn.** One unit of the list's count is read, the records the rule just produced are
+prepended to the accumulator, the frame is rebuilt — and the next rule's identity accumulator is
+written on the store stack as the declaration records go back. -/
+theorem driverTurn_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (m : Nat) (st acc rsy tail : List WSym) (w : WSt) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ 2 * m + 2 * st.length + rsy.length + (edgeStore A.edges).length
+            + (stateStore states).length + 12 ∧
+      RunsTo wProgram j
+        (wcfg .dv4 w (wska [] [] st (stateStore states).reverse
+          ((encNat (m + 1)).map WSym.tok ++ (acc ++ WSym.ssep :: tail)) rsy.reverse []
+          (edgeStore A.edges).reverse [] []))
+        (wcfg .lp0 w' (wska [] [] (storeSyms [maskToks (maskFor states [])]) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: (rsy ++ WSym.pmark
+              :: ((encNat m).map WSym.tok ++ (st ++ (acc ++ WSym.ssep :: tail)))))) [] [] [] []
+          [])) :=
+  Proofs.Computability.Pds.Store.driverTurn_run states A m st acc rsy tail w
+
+/-- **The list spent**: the count's terminator read without a rule being touched, the records
+last written prepended, the whole accumulator laid on the store stack, and the frame handed
+back. -/
+theorem driverFinish_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (st acc tail : List WSym) (w : WSt) (hacc : ∀ x ∈ st ++ acc, x ≠ WSym.ssep) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ ruleListFinishBound (stateStore states).length (edgeStore A.edges).length
+            (st ++ acc).length st.length ∧
+      RunsTo wProgram j
+        (wcfg .dv4 w (wska [] [] st (stateStore states).reverse
+          ((encNat 0).map WSym.tok ++ (acc ++ WSym.ssep :: tail)) [] []
+          (edgeStore A.edges).reverse [] []))
+        (whlt w' (wska [] [] (st ++ acc) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: (WSym.tok Tok.s :: tail))) [] [] [] [] [])) :=
+  Proofs.Computability.Pds.Store.driverFinish_run states A st acc tail w hacc
+
+/-- **The driver's hypothesis is the serializer's conclusion.** `ruleRuns` is exactly what
+`ruleCandidates_machine` proves of one rule, charged at `RB` and sized at `SC`: this is how a
+caller discharges it for every rule of a system, from caps it already keeps. -/
+theorem ruleRuns_of_fits (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (NT ST SS KQ WG STL ME SLM SQ K LT SP SW LEN LOC LS RB SC : Nat) (r : Rule Nat Nat)
+    (hW : ∀ rec ∈ A.edges.map encEdge, rec.length ≤ WG)
+    (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
+    (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
+    (hnd : states.Nodup) (hLOCKQ : LOC ≤ KQ)
+    (hfit : ruleFits states A NT ST SS KQ WG STL ME SLM SQ K LT SW LEN LOC LS r)
+    (hSC : ∀ cs : List (Edge (Nat ⊕ Nat) Nat),
+      (∀ e, e ∈ cs ↔ ∃ T ∈ Obligation.ruleSets states A r,
+        e = ⟨Sum.inl r.source, r.pop, T⟩) → (edgeStore cs).length ≤ SC)
+    (hRB : (targetLoopBound states.length NT ST (stateStore states).length SS KQ WG
+              (A.edges.map encEdge).length (edgeStore A.edges).length STL ME LT SLM SQ SP
+              (2 ^ states.length) K SW LEN
+              (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                + (r.targets.length + 1) + LOC)
+              (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                + (r.targets.length + 1))
+              LOC LS (2 ^ states.length * (states.length + 1)) r.targets.length
+            - targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
+                (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                  + (r.targets.length + 1))
+            + targetLoopDigBound (stateStore states).length (edgeStore A.edges).length
+                (((encNat r.source ++ encNat r.pop).map WSym.tok).length
+                  + (r.targets.length + 1)))
+          + (1 + candBound (stateStore states).length (edgeStore A.edges).length states.length
+              (candPrefix r.source r.pop).length SC (2 ^ states.length)) ≤ RB) :
+    ruleRuns states A RB SC r :=
+  Proofs.Computability.Pds.Store.ruleRuns_of_fits states A NT ST SS KQ WG STL ME SLM SQ K LT SP
+    SW LEN LOC LS RB SC r hW hKQ hSPcap hnd hLOCKQ hfit hSC hRB
+
+/-- **The counted rule-list driver.** From the declaration records, one frozen encoded edge
+store and the canonically encoded counted rule list — with a trailer below it — to the round's
+candidate store on the store stack: every edge the round proposes for every rule of the system,
+and nothing else, with the declaration records, the frozen table, the list's exhausted count and
+the trailer handed back.
+
+Nothing separates one rule's bytes from the next: each rule's own target count ends it, and the
+driver's mark is what tells the accumulator from the rules still to run. -/
+theorem ruleList_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (sys : System Nat Nat) (RB SC HD : Nat) (tail : List WSym) (w : WSt)
+    (hrule : ∀ r ∈ sys.rules, ruleRuns states A RB SC r)
+    (hHD : ∀ r ∈ sys.rules, ((encNat r.source ++ encNat r.pop).map WSym.tok).length ≤ HD) :
+    ∃ (j : Nat) (w' : WSt) (cands : List (Edge (Nat ⊕ Nat) Nat)),
+      j ≤ ruleListSetupBound (stateStore states).length (edgeStore A.edges).length
+            ((sys.rules.flatMap encRule).map WSym.tok).length sys.rules.length
+          + ruleListBound (stateStore states).length (edgeStore A.edges).length
+              ((sys.rules.flatMap encRule).map WSym.tok).length sys.rules.length SC HD
+              (sys.rules.length * SC) RB sys.rules.length ∧
+      RunsTo wProgram j
+        (wcfg .dv0 w (wska [] [] [] []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encListWith encRule sys.rules).map WSym.tok ++ (WSym.ssep :: tail))))
+          [] [] [] [] []))
+        (whlt w' (wska [] [] (edgeStore cands) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: (WSym.tok Tok.s :: tail))) [] [] [] [] [])) ∧
+      (∀ e, e ∈ cands ↔ ∃ r ∈ sys.rules, ∃ T ∈ Obligation.ruleSets states A r,
+        e = ⟨Sum.inl r.source, r.pop, T⟩) ∧
+      (∀ e ∈ cands, ∃ T, e.targets = Saturation.canon states T) :=
+  Proofs.Computability.Pds.Store.ruleList_machine states A sys RB SC HD tail w hrule hHD
+
+/-- **And that store is the round's candidate set.** The records the driver leaves are exactly
+`Saturation.satCandidates states sys A`, member for member, with canonical obligation lists.
+
+This is one round's candidates. It is **not** a saturation step, a fixed point, a reachability
+result or a complexity-class claim. -/
+theorem satCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (sys : System Nat Nat) (RB SC HD : Nat) (tail : List WSym) (w : WSt)
+    (hrule : ∀ r ∈ sys.rules, ruleRuns states A RB SC r)
+    (hHD : ∀ r ∈ sys.rules, ((encNat r.source ++ encNat r.pop).map WSym.tok).length ≤ HD)
+    (hstates : ∀ e ∈ A.edges, ∀ q ∈ e.targets, q ∈ states)
+    (hroots : ∀ r ∈ sys.rules, ∀ tg ∈ r.targets,
+      (Sum.inl tg.location : Nat ⊕ Nat) ∈ states) :
+    ∃ (j : Nat) (w' : WSt) (cands : List (Edge (Nat ⊕ Nat) Nat)),
+      j ≤ ruleListSetupBound (stateStore states).length (edgeStore A.edges).length
+            ((sys.rules.flatMap encRule).map WSym.tok).length sys.rules.length
+          + ruleListBound (stateStore states).length (edgeStore A.edges).length
+              ((sys.rules.flatMap encRule).map WSym.tok).length sys.rules.length SC HD
+              (sys.rules.length * SC) RB sys.rules.length ∧
+      RunsTo wProgram j
+        (wcfg .dv0 w (wska [] [] [] []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encListWith encRule sys.rules).map WSym.tok ++ (WSym.ssep :: tail))))
+          [] [] [] [] []))
+        (whlt w' (wska [] [] (edgeStore cands) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: (WSym.tok Tok.s :: tail))) [] [] [] [] [])) ∧
+      (∀ e, e ∈ cands ↔ e ∈ Saturation.satCandidates states sys A) ∧
+      (∀ e ∈ cands, ∃ T, e.targets = Saturation.canon states T) :=
+  Proofs.Computability.Pds.Store.satCandidates_machine states A sys RB SC HD tail w hrule hHD
+    hstates hroots
+
+/-- **What the round does with that store**: inserting the driver's records into the frozen
+table gives `Saturation.satStep`'s edge set, member for member. -/
+theorem driver_insertAll_satStep (states : List (Nat ⊕ Nat)) (sys : System Nat Nat)
+    (A : Automaton (Nat ⊕ Nat) Nat) (cands : List (Edge (Nat ⊕ Nat) Nat))
+    (hc : ∀ e, e ∈ cands ↔ e ∈ Saturation.satCandidates states sys A)
+    (x : Edge (Nat ⊕ Nat) Nat) :
+    x ∈ insertAll cands A.edges ↔ x ∈ (Saturation.satStep states sys A).edges :=
+  Proofs.Computability.Pds.Store.driver_insertAll_satStep states sys A cands hc x
+
+theorem ruleListSetupBound_def (SM SL RS CT : Nat) :
+    ruleListSetupBound SM SL RS CT = SM + SL + RS + 2 * CT + 7 := rfl
+
+theorem ruleListStepBound_def (SM SL RS CT SC HD : Nat) :
+    ruleListStepBound SM SL RS CT SC HD
+      = 2 * SM + 2 * SL + 2 * RS + 2 * CT + 2 * SC + HD + 17 := rfl
+
+theorem ruleListFinishBound_def (SM SL AC SC : Nat) :
+    ruleListFinishBound SM SL AC SC = SM + SL + 2 * AC + 2 * SC + 14 := rfl
+
+theorem ruleListBound_def (SM SL RS CT SC HD AC RB K : Nat) :
+    ruleListBound SM SL RS CT SC HD AC RB K
+      = K * (ruleListStepBound SM SL RS CT SC HD + RB)
+        + ruleListFinishBound SM SL AC SC := rfl
+
+/-! ### What the rule-list driver does not do
+
+`satCandidates_machine` is **one round's candidates**, for a whole system. What is still not
+built, named:
+
+1. **The handoff.** `satStep_run`'s union loop wants those records on the candidate stack with
+   the table on the store stack; the driver leaves them the other way round, with the table still
+   framed. The exchange is two region transfers, and it is not written here. What *is* proved is
+   that inserting the driver's records into the table gives `Saturation.satStep`'s edges
+   (`driver_insertAll_satStep`).
+2. **The round, iterated.** Repeating a round until nothing changes, with a cap on the number of
+   rounds, is not built.
+3. **Acceptance**, as before.
 
 None of 1–3 is built, and nothing claims them. No round, no fixed point, no reachability and no
 complexity-class claim. -/

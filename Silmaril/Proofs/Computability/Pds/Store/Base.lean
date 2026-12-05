@@ -2657,33 +2657,39 @@ theorem step_lhd_nil (w : WSt) (s : WStk → List WSym) (h : s .cand = []) :
       = some (wcfg .lh0 { w with sym := none }
           (Function.update s .cand [WSym.tok Tok.s])) := by
   show some (TM2.stepAux (wProgram .lhd) w s) = _
-  have hb : ((none : Option WSym) == some WSym.cmark) = false := by decide
-  simp only [wProgram, TM2.stepAux, h, List.head?_nil, List.tail_nil, hb, Bool.cond_false,
-    Option.isNone_none, Bool.cond_true]
+  simp only [wProgram, TM2.stepAux, h, List.head?_nil, List.tail_nil, Option.isNone_none,
+    Bool.cond_true]
   rw [upd_self h, h]
   rfl
 
-theorem step_lhd_other (w : WSt) (s : WStk → List WSym) (x : WSym) (xs : List WSym)
-    (h : s .cand = x :: xs) (hx : x ≠ WSym.cmark) :
+/-- **The halt mark**: the loop halts as it did, the mark left where it was. -/
+theorem step_lhd_halt (w : WSt) (s : WStk → List WSym) (xs : List WSym)
+    (h : s .cand = WSym.hmark :: xs) :
     TM2.step wProgram (wcfg .lhd w s)
-      = some (wcfg .lh0 { w with sym := some x }
-          (Function.update s .cand (WSym.tok Tok.s :: x :: xs))) := by
+      = some (wcfg .lh0 { w with sym := some WSym.hmark }
+          (Function.update s .cand (WSym.tok Tok.s :: s .cand))) := by
   show some (TM2.stepAux (wProgram .lhd) w s) = _
-  have hb : ((some x == some WSym.cmark) = false) := by
-    simp only [beq_eq_false_iff_ne, ne_eq, Option.some.injEq]
-    exact hx
-  simp only [wProgram, TM2.stepAux, h, List.head?_cons, List.tail_cons, hb, Bool.cond_false,
-    Option.isNone_some, Option.getD_some, Function.update_idem, Function.update_self]
+  simp only [wProgram, TM2.stepAux, h, List.head?_cons, List.tail_cons, Option.isNone_some,
+    Bool.cond_false, Option.getD_some, beq_self_eq_true, Bool.cond_true, Function.update_idem,
+    Function.update_self]
+  rw [← h]
   rfl
 
-theorem step_lhd_cmark (w : WSt) (s : WStk → List WSym) (xs : List WSym)
-    (h : s .cand = WSym.cmark :: xs) :
+/-- **Anything else** — the next rule's first byte, or a driver's own mark — and the masks the
+fold left on the store stack are written out as candidate edge records instead. What was read
+goes back untouched. -/
+theorem step_lhd_cont (w : WSt) (s : WStk → List WSym) (x : WSym) (xs : List WSym)
+    (h : s .cand = x :: xs) (hx : x ≠ WSym.hmark) :
     TM2.step wProgram (wcfg .lhd w s)
-      = some (wcfg .cq0 { w with sym := some WSym.cmark }
-          (Function.update s .cand (WSym.tok Tok.s :: xs))) := by
+      = some (wcfg .cq0 { w with sym := some x }
+          (Function.update s .cand (WSym.tok Tok.s :: s .cand))) := by
   show some (TM2.stepAux (wProgram .lhd) w s) = _
-  simp only [wProgram, TM2.stepAux, h, List.head?_cons, List.tail_cons, beq_self_eq_true,
-    Bool.cond_true, Function.update_idem, Function.update_self]
+  have hb : ((some x == some WSym.hmark) = false) := by
+    simp only [beq_eq_false_iff_ne, ne_eq, Option.some.injEq]
+    exact hx
+  simp only [wProgram, TM2.stepAux, h, List.head?_cons, List.tail_cons, Option.isNone_some,
+    Bool.cond_false, Option.getD_some, hb, Function.update_idem, Function.update_self]
+  rw [← h]
   rfl
 
 /-- **The count found spent**: the declaration records and the frozen table parked, the rule's
@@ -2763,7 +2769,7 @@ carried still on the store stack and **no target read**. The record comes back e
 in, its count exhausted. -/
 theorem targetHalt_end (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (source pop : Nat) (trailer st : List WSym) (w3 : WSt)
-    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark) :
+    (htr : ∀ x ∈ trailer.head?, x = WSym.hmark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
             ((encNat source ++ encNat pop).map WSym.tok).length
@@ -2795,10 +2801,12 @@ theorem targetHalt_end (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat
       simp only [wska_cand] at h
       exact ⟨_, h⟩
     | cons x xs =>
-      have h := step_lhd_other { w3 with sym := some (WSym.tok Tok.s) }
+      have hx : x = WSym.hmark := htr x (by simp)
+      subst hx
+      have h := step_lhd_halt { w3 with sym := some (WSym.tok Tok.s) }
         (wska [] ((encNat source ++ encNat pop).map WSym.tok).reverse st
-          (stateStore states).reverse (x :: xs) [] []
-          (edgeStore A.edges).reverse [] []) x xs (wska_at_cand ..) (htr x (by simp))
+          (stateStore states).reverse (WSym.hmark :: xs) [] []
+          (edgeStore A.edges).reverse [] []) xs (wska_at_cand ..)
       simp only [wska_cand] at h
       exact ⟨_, h⟩
   -- the head, the table and the records handed back
@@ -2920,7 +2928,7 @@ theorem maskStore_length_le (states : List (Nat ⊕ Nat)) (ms : List (List Bool)
 in, its count exhausted, and the accumulator still on the store stack. -/
 theorem targetHalt_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (source pop : Nat) (trailer st : List WSym) (w : WSt)
-    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark) :
+    (htr : ∀ x ∈ trailer.head?, x = WSym.hmark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ targetLoopHaltBound (stateStore states).length (edgeStore A.edges).length
             ((encNat source ++ encNat pop).map WSym.tok).length ∧
@@ -3176,7 +3184,7 @@ theorem ruleSets_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ N
     (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
     (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
     (hnd : states.Nodup) (hLOCKQ : LOC ≤ KQ)
-    (htr : ∀ x ∈ trailer.head?, x ≠ WSym.cmark)
+    (htr : ∀ x ∈ trailer.head?, x = WSym.hmark)
     (hts : ∀ tg ∈ r.targets, (Sum.inl tg.location : Nat ⊕ Nat) ∈ states
       ∧ (encNat tg.location).length ≤ LOC
       ∧ tg.push.length ≤ LEN

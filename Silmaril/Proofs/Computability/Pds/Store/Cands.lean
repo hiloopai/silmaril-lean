@@ -662,12 +662,18 @@ theorem candSetup_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat)
 
 /-- **The masks are spent**: the kept prefix dropped and the records laid on the store stack, in
 the order they were written. -/
+theorem step_csf3 (w : WSt) (s : WStk → List WSym) :
+    TM2.step wProgram (wcfg .csf3 w s) = some (wcfg .dr0 w s) := by
+  show some (TM2.stepAux (wProgram .csf3) w s) = _
+  simp only [wProgram, TM2.stepAux]
+  rfl
+
 theorem candFinish_run (cands pf frame : List WSym) (w : WSt) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ candFinishBound pf.length cands.length ∧
       RunsTo wProgram j
         (wcfg .cs0 w (wska [] pf [] [] frame [] cands.reverse [] [] []))
-        (whlt w' (wska [] [] cands [] frame [] [] [] [] [])) := by
+        (wcfg .dr0 w' (wska [] [] cands [] frame [] [] [] [] [])) := by
   have h0 := step_scanRec_nil (src := WStk.str) (dst := WStk.sbk) (self := WLbl.cs0)
     (cont := WLbl.cs1) (done := WLbl.csf) (L := WLbl.cs0) rfl w
     (wska [] pf [] [] frame [] cands.reverse [] [] []) (wska_at_str ..)
@@ -680,7 +686,7 @@ theorem candFinish_run (cands pf frame : List WSym) (w : WSt) :
     (wska [] [] [] [] frame [] cands.reverse [] [] []) rfl
   simp only [wska_at_str, wska_out, wska_str, List.append_nil, List.reverse_reverse,
     List.length_reverse] at h2
-  have h3 := step_hlt (L := WLbl.csf3) rfl { sym := none, eq := w.eq, hit := w.hit }
+  have h3 := step_csf3 { sym := none, eq := w.eq, hit := w.hit }
     (wska [] [] cands [] frame [] [] [] [] [])
   have hchain := RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.one h0) h1) h2)
     (RunsTo.one h3)
@@ -709,7 +715,7 @@ theorem candSyms_run (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) 
         (wcfg .cq0 w (wska [] ((encNat source ++ encNat pop).map WSym.tok).reverse
           (storeSyms (ms.map maskToks)) (stateStore states).reverse
           (WSym.tok Tok.s :: trailer) [] [] (edgeStore A.edges).reverse [] []))
-        (whlt w' (wska [] [] (edgeStore (candEdges states source pop ms)) []
+        (wcfg .dr0 w' (wska [] [] (edgeStore (candEdges states source pop ms)) []
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
             :: ((encNat source ++ encNat pop).map WSym.tok
               ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) := by
@@ -754,6 +760,7 @@ obligation lists are `Obligation.ruleSets states A r`, serialized as a candidate
 theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
     (NT ST SS KQ WG STL ME SLM SQ K LT SP SW LEN LOC LS : Nat) (r : Rule Nat Nat)
     (trailer : List WSym) (w : WSt)
+    (hne : trailer ≠ []) (htr : ∀ y ∈ trailer.head?, y ≠ WSym.hmark)
     (hW : ∀ rec ∈ A.edges.map encEdge, rec.length ≤ WG)
     (hKQ : ∀ p ∈ states, (encState p).length ≤ KQ)
     (hSPcap : states.length * (2 ^ states.length * (states.length + 1) + 1) ≤ SP)
@@ -796,8 +803,8 @@ theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat
       RunsTo wProgram j
         (wcfg .lp0 w (wska [] [] (storeSyms [maskToks (maskFor states [])]) []
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
-            :: ((encRule r).map WSym.tok ++ WSym.cmark :: trailer))) [] [] [] [] []))
-        (whlt w' (wska [] [] (edgeStore cands) []
+            :: ((encRule r).map WSym.tok ++ trailer))) [] [] [] [] []))
+        (wcfg .dr0 w' (wska [] [] (edgeStore cands) []
           (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
             :: ((encNat r.source ++ encNat r.pop).map WSym.tok
               ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) ∧
@@ -809,20 +816,25 @@ theorem ruleCandidates_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat
   -- the loop, to the dispatch it halts at
   obtain ⟨j1, w1, res, hj1, h1, hsem, hnd', hmk, hcap⟩ :=
     targets_loop states A NT ST SS KQ WG STL ME SLM SQ K LT SP SW LEN LOC LS
-      r.targets.length r.source r.pop (WSym.cmark :: trailer) hW hKQ hSPcap hnd hLOCKQ
+      r.targets.length r.source r.pop trailer hW hKQ hSPcap hnd hLOCKQ
       r.targets [maskFor states []] (Obligation.joinStart states) w (le_refl _)
       (fun a ha => ⟨[], by rw [List.mem_singleton] at ha; exact ha⟩) (List.nodup_singleton _)
       (joinStart_den states) hts
   simp only [List.map_cons, List.map_nil] at h1
-  -- the serializer's mark: the masks are written out instead of the machine halting
-  have h2 := step_lhd_cmark w1
+  -- the dispatch: what follows the record is not the halt mark, so the masks are written out
+  obtain ⟨y, tr, hy⟩ : ∃ y tr, trailer = y :: tr := by
+    cases trailer with
+    | nil => exact absurd rfl hne
+    | cons y tr => exact ⟨y, tr, rfl⟩
+  have hyh : y ≠ WSym.hmark := htr y (by rw [hy]; simp)
+  have h2 := step_lhd_cont w1
     (wska [] ((encNat r.source ++ encNat r.pop).map WSym.tok).reverse
-      (storeSyms (res.map maskToks)) (stateStore states).reverse (WSym.cmark :: trailer) [] []
-      (edgeStore A.edges).reverse [] []) trailer (wska_at_cand ..)
+      (storeSyms (res.map maskToks)) (stateStore states).reverse trailer [] []
+      (edgeStore A.edges).reverse [] []) y tr (by rw [wska_at_cand]; exact hy) hyh
   simp only [wska_cand] at h2
   -- one record a mask
   obtain ⟨j3, w3, hj3, h3⟩ := candSyms_run states A r.source r.pop res trailer
-    { w1 with sym := some WSym.cmark } (by
+    { w1 with sym := some y } (by
       intro m hm
       obtain ⟨T, hT⟩ := hmk m hm
       rw [hT, maskFor, List.length_map])

@@ -117,16 +117,21 @@ inductive WSym where
   and the loop takes over — the spent suffix table dropped, the count read, the next target run —
   instead of halting. -/
   | omark
-  /-- **The candidate serializer's mark**: the target loop's halt reads it at the head of what
-  follows the rule record and writes the fold's masks out as encoded candidate edges, instead of
-  halting. -/
-  | cmark
+  /-- **The target loop's halt mark**: the loop's dispatch reads it at the head of what follows a
+  rule's record and halts, the mark left in place. Anything else there — the next rule's first
+  byte, or the driver's own mark — means the fold's masks are written out as encoded candidate
+  edges instead. -/
+  | hmark
+  /-- **The rule-list driver's own mark**: it stands between the rules still to run and the
+  candidate records already generated, so the driver finds its accumulator without knowing how
+  long the rules are. -/
+  | pmark
   deriving DecidableEq, Repr
 
 instance : Fintype WSym where
   elems := {.sep, .ssep, .esep, .kmark, .qmark, .dmark, .bmark, .gmark, .tmark, .smark,
-    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .cmark, .tok .u, .tok .s,
-    .tok .l, .tok .r}
+    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .hmark, .pmark, .tok .u,
+    .tok .s, .tok .l, .tok .r}
   complete := by
     intro x
     cases x with
@@ -147,7 +152,8 @@ instance : Fintype WSym where
     | rmark => simp
     | amark => simp
     | omark => simp
-    | cmark => simp
+    | hmark => simp
+    | pmark => simp
     | tok t => cases t <;> simp
 
 instance : Inhabited WSym := ⟨.sep⟩
@@ -833,8 +839,9 @@ inductive WLbl where
   | n11c
   /-- **The route's last push**: the spent table's own end mark, so the loop can drop it. -/
   | rt17
-  /-- **The loop's halt, dispatched**: the head of what follows the record read — absent, the loop
-  halts exactly as before; present, the fold's masks are written out as candidate edges. -/
+  /-- **The loop's halt, dispatched**: the head of what follows the record read, and left in
+  place — the halt mark or the end of the frame halts the loop; anything else, including the next
+  rule's first byte, writes the fold's masks out as candidate edges. -/
   | lhd
   /-- **The serializer's setup**, from the dig the loop's halt left: the rule's head put back on
   the frame **and** kept, -/
@@ -882,8 +889,81 @@ inductive WLbl where
   | csf
   /-- the candidate records laid on the store stack, -/
   | csf2
-  /-- and the machine halts. -/
+  /-- and the driver takes over. -/
   | csf3
+  /-- **The rule-list driver's entry**: the declaration records parked, -/
+  | dv0
+  /-- the frozen table parked, -/
+  | dv1
+  /-- the list's own count taken off the head of the rule store, -/
+  | ds2
+  /-- the rules themselves moved aside, -/
+  | ds3
+  /-- the empty accumulator's own mark written, -/
+  | ds4
+  /-- and the count put back below the driver's mark, where every turn reads it. -/
+  | ds5
+  /-- **A rule is done**: the declaration records parked, -/
+  | dr0
+  /-- the frozen table parked, -/
+  | dr1
+  /-- the spent rule's source dropped, -/
+  | dr2
+  /-- the symbol it popped, -/
+  | dr3
+  /-- and its exhausted target count, -/
+  | dr4
+  /-- then the rules still to run moved aside, down to the driver's own mark, -/
+  | dv2
+  /-- the mark itself taken, -/
+  | dv3
+  /-- and the count read: one rule more, or the list spent, -/
+  | dv4
+  /-- the rest of the count parked, -/
+  | dv5
+  /-- the records just written turned around, -/
+  | dv6
+  /-- and prepended to the accumulator, -/
+  | dv7
+  /-- the count back, -/
+  | dv8
+  /-- the driver's mark, -/
+  | dv9
+  /-- the rules still to run, -/
+  | dv10
+  /-- the table's mark, -/
+  | dv11
+  /-- the frozen table, -/
+  | dv12
+  /-- the records' mark, and the identity accumulator's own record separator, -/
+  | dv13
+  /-- then the declaration records back — one clear bit of the next rule's identity accumulator
+  per record, which is what `Obligation.joinStart` serializes to. -/
+  | dv14
+  /-- **The list is spent**: the count parked, -/
+  | df0
+  /-- the last records turned around, -/
+  | df1
+  /-- and prepended to the accumulator, -/
+  | df2
+  /-- the whole accumulator taken off the frame, -/
+  | df3
+  /-- and laid on the store stack in order, -/
+  | df4
+  /-- then the frame rebuilt: the spent count, -/
+  | df5
+  /-- the rules (none left), -/
+  | df6
+  /-- the table's mark, -/
+  | df7
+  /-- the frozen table, -/
+  | df8
+  /-- the records' mark, -/
+  | df9
+  /-- the declaration records, -/
+  | df10
+  /-- and the machine halts with the system's candidate records on the store stack. -/
+  | df11
   deriving DecidableEq, Repr
 
 set_option maxRecDepth 8000 in
@@ -910,7 +990,9 @@ instance : Fintype WLbl where
     .lp3, .lp4, .lp5, .lp6, .lp7, .lp8, .lp9, .lp10, .lp11, .lp12, .lp13, .lh0, .lh1, .lh2,
     .lh3, .lh4, .lh5, .n11a, .n11b, .n11c, .lhd, .cq0, .cq1, .cq2, .cq3, .cq4, .cq5, .cq6,
     .cq7, .cs0, .cs1, .ce1, .ce2, .ce3, .ce4, .ce5, .ce6, .ce6b, .ce7, .ce8, .ce9, .csf,
-    .csf2, .csf3}
+    .csf2, .csf3, .dv0, .dv1, .ds2, .ds3, .ds4, .ds5, .dr0, .dr1, .dr2, .dr3, .dr4, .dv2, .dv3, .dv4, .dv5, .dv6,
+    .dv7, .dv8, .dv9, .dv10, .dv11, .dv12, .dv13, .dv14, .df0, .df1, .df2, .df3, .df4, .df5,
+    .df6, .df7, .df8, .df9, .df10, .df11}
   complete := by intro x; cases x <;> decide
 
 instance : Inhabited WLbl := ⟨.cmp⟩
@@ -1729,12 +1811,12 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
   -- serializer's mark and the fold's masks are written out as encoded candidate edges, the mark
   -- itself consumed.
   | .lhd => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
-      (TM2.Stmt.branch (fun w => w.sym == some .cmark)
-        (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .cq0))
-        (TM2.Stmt.branch (fun w => w.sym.isNone)
-          (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .lh0))
-          (TM2.Stmt.push .cand (fun w => w.sym.getD .ssep)
-            (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .lh0)))))
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .lh0))
+        (TM2.Stmt.push .cand (fun w => w.sym.getD .ssep)
+          (TM2.Stmt.branch (fun w => w.sym == some .hmark)
+            (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .lh0))
+            (TM2.Stmt.push .cand (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .cq0)))))
   | .lp5 => xfer .kbk .cand .lp5 .lp6 (fun w => { w with sym := none })
   | .lp6 => TM2.Stmt.push .cand (fun _ => .esep) (TM2.Stmt.goto fun _ => .lp7)
   | .lp7 => xfer .obk .cand .lp7 .lp8 (fun w => { w with sym := none })
@@ -1792,7 +1874,62 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
   | .ce9 => xfer .cbk .cand .ce9 .cs0 (fun w => { w with sym := none })
   | .csf => drain .kbk .csf .csf2
   | .csf2 => xfer .out .str .csf2 .csf3 (fun w => { w with sym := none })
-  | .csf3 => TM2.Stmt.halt
+  | .csf3 => TM2.Stmt.goto fun _ => .dr0
+  -- **The rule-list driver.** One rule a turn, against the same frozen table: the declaration
+  -- records and that table parked, the rule just run dropped from the record store, the rules
+  -- still to run moved aside down to the driver's own mark, the count read, the records just
+  -- written prepended to the accumulator, and the frame rebuilt — with the next rule's identity
+  -- accumulator written as the declaration records go back, one clear bit a record.
+  | .dv0 => scanStore .cand .sbk .dv0 .dv1
+  | .dv1 => scanStore .cand .obk .dv1 .ds2
+  | .ds2 => moveNum .cand .kbk .ds2 .ds3
+  | .ds3 => scanStore .cand .cbk .ds3 .ds4
+  | .ds4 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .ds5)
+  | .ds5 => xfer .kbk .cand .ds5 .dv4 (fun w => { w with sym := none })
+  | .dr0 => scanStore .cand .sbk .dr0 .dr1
+  | .dr1 => scanStore .cand .obk .dr1 .dr2
+  | .dr2 => dropNum .cand .dr2 .dr3
+  | .dr3 => dropNum .cand .dr3 .dr4
+  | .dr4 => dropNum .cand .dr4 .dv2
+  | .dv2 => scanUntil .pmark .cand .cbk .dv2 .dv3
+  | .dv3 => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.goto fun _ => .dv4)
+  | .dv4 => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.goto fun _ => .df0)
+        (TM2.Stmt.branch (fun w => w.sym == some (.tok .u))
+          (TM2.Stmt.goto fun _ => .dv5)
+          (TM2.Stmt.push .cand (fun w => w.sym.getD (.tok .s))
+            (TM2.Stmt.goto fun _ => .df0))))
+  | .dv5 => moveNum .cand .kbk .dv5 .dv6
+  | .dv6 => xfer .str .npre .dv6 .dv7 (fun w => { w with sym := none })
+  | .dv7 => xfer .npre .cand .dv7 .dv8 (fun w => { w with sym := none })
+  | .dv8 => xfer .kbk .cand .dv8 .dv9 (fun w => { w with sym := none })
+  | .dv9 => TM2.Stmt.push .cand (fun _ => .pmark) (TM2.Stmt.goto fun _ => .dv10)
+  | .dv10 => xfer .cbk .cand .dv10 .dv11 (fun w => { w with sym := none })
+  | .dv11 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .dv12)
+  | .dv12 => xfer .obk .cand .dv12 .dv13 (fun w => { w with sym := none })
+  | .dv13 => TM2.Stmt.push .cand (fun _ => .ssep)
+      (TM2.Stmt.push .str (fun _ => .sep) (TM2.Stmt.goto fun _ => .dv14))
+  | .dv14 => TM2.Stmt.pop .sbk (fun w v => { w with sym := v })
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.goto fun _ => .lp0)
+        (TM2.Stmt.push .cand (fun w => w.sym.getD .sep)
+          (TM2.Stmt.branch (fun w => w.sym == some .sep)
+            (TM2.Stmt.push .str (fun _ => .tok .u) (TM2.Stmt.goto fun _ => .dv14))
+            (TM2.Stmt.goto fun _ => .dv14))))
+  | .df0 => moveNum .cand .kbk .df0 .df1
+  | .df1 => xfer .str .npre .df1 .df2 (fun w => { w with sym := none })
+  | .df2 => xfer .npre .cand .df2 .df3 (fun w => { w with sym := none })
+  | .df3 => scanStore .cand .npre .df3 .df4
+  | .df4 => xfer .npre .str .df4 .df5 (fun w => { w with sym := none })
+  | .df5 => xfer .kbk .cand .df5 .df6 (fun w => { w with sym := none })
+  | .df6 => xfer .cbk .cand .df6 .df7 (fun w => { w with sym := none })
+  | .df7 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .df8)
+  | .df8 => xfer .obk .cand .df8 .df9 (fun w => { w with sym := none })
+  | .df9 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .df10)
+  | .df10 => xfer .sbk .cand .df10 .df11 (fun w => { w with sym := none })
+  | .df11 => TM2.Stmt.halt
 
 /-- **The store machine, bundled.** The key stack is the input and the store is the output:
 the operations are run from an explicit configuration, and what they leave on `str` is the
@@ -2457,5 +2594,79 @@ selects — in declaration order. -/
 def candEdges (states : List (Nat ⊕ Nat)) (source pop : Nat) (ms : List (List Bool)) :
     List (Edge (Nat ⊕ Nat) Nat) :=
   ms.map fun m => ⟨Sum.inl source, pop, maskOf states m⟩
+
+/-- **One turn of the rule-list driver**: the declaration records and the frozen table parked,
+the rule just run dropped from the record store, the rules still to run moved aside and back, the
+count read and put back, the records just written prepended to the accumulator, and the frame
+rebuilt with the next rule's identity accumulator written as the records go back. `RS` is the
+rules still to run, `CT` the count, `SC` the records just written and `HD` the spent rule's head.
+-/
+def ruleListStepBound (SM SL RS CT SC HD : Nat) : Nat :=
+  2 * SM + 2 * SL + 2 * RS + 2 * CT + 2 * SC + HD + 17
+
+/-- **The driver's entry**: the declaration records and the frozen table parked, the list's count
+taken off the head of the rule store and put back below the driver's own mark, and the rules
+moved aside. `CT` is the count — the number of rules. -/
+def ruleListSetupBound (SM SL RS CT : Nat) : Nat := SM + SL + RS + 2 * CT + 7
+
+/-- **The list spent**: the last records prepended, the whole accumulator laid on the store stack,
+and the frame handed back. `AC` is the accumulator, `SC` the records last written. -/
+def ruleListFinishBound (SM SL AC SC : Nat) : Nat :=
+  SM + SL + 2 * AC + 2 * SC + 14
+
+/-- **The whole rule list**: one turn a rule — the driver's own frame work and that rule's whole
+run, charged at `RB` — then the list found spent. -/
+def ruleListBound (SM SL RS CT SC HD AC RB K : Nat) : Nat :=
+  K * (ruleListStepBound SM SL RS CT SC HD + RB) + ruleListFinishBound SM SL AC SC
+
+/-- **What one rule's run is charged against**, stated once so that a whole list of rules can be
+run under a single hypothesis: every cap the per-rule machinery needs, for every target of the
+rule. This is exactly `ruleCandidates_machine`'s own hypothesis. -/
+def ruleFits (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (NT ST SS KQ WG STL ME SLM SQ K LT SW LEN LOC LS : Nat) (r : Rule Nat Nat) : Prop :=
+  ∀ tg ∈ r.targets, (Sum.inl tg.location : Nat ⊕ Nat) ∈ states
+    ∧ (encNat tg.location).length ≤ LOC
+    ∧ tg.push.length ≤ LEN
+    ∧ ((tg.push.flatMap encNat).map WSym.tok).length ≤ LS
+    ∧ (letterStore tg.push.reverse).length ≤ SW
+    ∧ (∀ γ ∈ tg.push, (encNat γ).length ≤ LT
+      ∧ (∀ q ∈ states, (edgeHead q γ).length ≤ WG ∧ (encState q).length ≤ KQ
+          ∧ (storeSyms (genRecs (edgeHead q γ) [] (A.edges.map encEdge)).reverse).length ≤ STL
+          ∧ (Obligation.edgesFrom A q γ).length ≤ ME
+          ∧ (storeSyms ((edgeMasks states A q γ).map maskToks)).length ≤ SLM
+          ∧ (∀ e ∈ Obligation.edgesFrom A q γ, e.targets.length ≤ NT
+              ∧ (encListWith encState e.targets).length ≤ ST
+              ∧ (stateStore e.targets).length ≤ SS))
+      ∧ (maskSeqSyms (states.map fun q => edgeMasks states A q γ)).length ≤ SQ
+      ∧ (∀ q ∈ states, ∀ e ∈ Obligation.edgesFrom A q γ,
+          e.targets = Saturation.canon states e.targets)
+      ∧ (∀ q ∈ states, (Obligation.edgesFrom A q γ).length ≤ K))
+
+/-- **What the driver asks of one rule**: run from the driver's own frame — the record below the
+declaration records and the frozen table, the identity accumulator on the store stack, and
+anything but the halt mark at the head of what follows the record — to the driver's dispatch,
+leaving a candidate store that is exactly that rule's slice of the round's candidates, inside `SC`
+symbols and `RB` transitions.
+
+This is `ruleCandidates_machine`'s own conclusion, named so that the rule-list driver's induction
+can take it as a hypothesis and the caller can discharge it once, with its own caps. -/
+def ruleRuns (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (RB SC : Nat)
+    (r : Rule Nat Nat) : Prop :=
+  ∀ (trailer : List WSym) (w : WSt), trailer ≠ [] → (∀ y ∈ trailer.head?, y ≠ WSym.hmark) →
+    ∃ (j : Nat) (w' : WSt) (cands : List (Edge (Nat ⊕ Nat) Nat)),
+      j ≤ RB ∧
+      RunsTo wProgram j
+        (wcfg .lp0 w (wska [] [] (storeSyms [maskToks (maskFor states [])]) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encRule r).map WSym.tok ++ trailer))) [] [] [] [] []))
+        (wcfg .dr0 w' (wska [] [] (edgeStore cands) []
+          (stateStore states ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+            :: ((encNat r.source ++ encNat r.pop).map WSym.tok
+              ++ (WSym.tok Tok.s :: trailer)))) [] [] [] [] [])) ∧
+      (∀ e, e ∈ cands ↔ ∃ T ∈ Obligation.ruleSets states A r,
+        e = ⟨Sum.inl r.source, r.pop, T⟩) ∧
+      (edgeStore cands).length ≤ SC ∧
+      (∀ e ∈ cands, e.source = Sum.inl r.source ∧ e.letter = r.pop
+        ∧ ∃ T, e.targets = Saturation.canon states T)
 
 end Silmaril.Computability.Pds.Store

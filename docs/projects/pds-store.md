@@ -1552,13 +1552,122 @@ membership — not list equality — is what the theorem states.
 
 ### What the candidate serializer does not do
 
-1. **The rule list.** A round is this run per rule of the system, with the candidate stores
-   concatenated — the same counted-loop shape as the target loop, one level up, over the encoded
-   rule store.
-2. **The round.** Those candidates are what `satStep_run`'s union loop consumes: it wants them on
-   the candidate stack with the table on the store stack, which is one transfer from where this
+1. **The round.** Those candidates are what `satStep_run`'s union loop consumes: it wants them on
+   the candidate stack with the table on the store stack, which is one exchange from where this
    run leaves them.
-3. **Finite capped iteration and the acceptance check**, as before.
+2. **Finite capped iteration and the acceptance check**, as before.
+
+Neither is built, and nothing claims them. No round, no fixed point, no reachability and no
+complexity-class claim.
+
+## The counted rule-list driver
+
+A system is a counted list of rules, encoded canonically: `Encode.encListWith Encode.encRule` is
+the count, then the rules' own records, **with nothing between them**. A driver over that list
+has to answer three questions without being told the answer, and each one was a real obstacle.
+
+| Question | The answer the machine has |
+| --- | --- |
+| Where does a rule's bytes end? | Its **own** target count — spent by its own loop |
+| Where is the accumulator? | Below the driver's mark, past rules of unknown length |
+| What does a rule's fold start from? | One clear bit a declaration record, written on the way back |
+
+### The dispatch, flipped
+
+The target loop's halt used to read a **serializer mark** at the head of what follows a rule's
+record: present, the fold's masks were written out; absent, the loop halted. A rule-list driver
+cannot write that mark. Nothing but the rule's own count knows where its bytes end, and that is
+known only once the loop has run — by which time the mark would have had to be there already.
+Parking a continuation mark on a scratch stack does not work either: every stack the loop leaves
+alone at its halt is drained by some pass inside it.
+
+So the dispatch is flipped. The **halt mark** (`WSym.hmark`), or the end of the frame, halts the
+loop exactly as before — `targetHalt_run`'s hypothesis became `∀ x ∈ trailer.head?, x = hmark` —
+and **anything else**, including the next rule's first byte, asks for the candidate records. What
+was read is pushed back either way, so the next rule's bytes are untouched. Every frozen kernel
+count of the halting runs is unchanged: the dispatch is still one transition.
+
+### One turn
+
+`.dr0`–`.dv3` **dig**: the declaration records and the frozen table are parked, the rule just run
+is dropped from the record store (three counted drops: its source, the symbol it pops, its
+exhausted count), and the rules still to run are moved aside up to the driver's mark `WSym.pmark`,
+which brings the list's own count to the top of the frame.
+
+`.dv4`–`.dv14` **turn**: one unit of that count is read. The records the rule's serializer just
+wrote are moved off the store stack and prepended to the accumulator; the count, the mark, the
+rules, the table and the declaration records go back. The last of those passes pushes one
+`tok u` onto the store stack per record separator it hands back — which is exactly
+`storeSyms [maskToks (maskFor states [])]`, the identity accumulator, by `zeroStore_syms`. The
+next rule's fold starts from an accumulator the machine wrote.
+
+`.df0`–`.df11` **finish**: the count's terminator is read without a rule being touched, the last
+records are prepended, the whole accumulator is laid on the store stack, and the frame — the
+declarations, the frozen table, the exhausted count and the trailer — is handed back.
+
+`.dv0`–`.ds5` **entry**: the list's count is taken off the head of the rule store and put back
+below the driver's mark, where every turn reads it.
+
+### The exact theorems
+
+```lean
+theorem ruleList_machine (states) (A) (sys : System Nat Nat) (RB SC HD : Nat) (tail) (w)
+    (hrule : ∀ r ∈ sys.rules, ruleRuns states A RB SC r)
+    (hHD : ∀ r ∈ sys.rules, ((encNat r.source ++ encNat r.pop).map WSym.tok).length ≤ HD) :
+    ∃ j w' cands,
+      j ≤ ruleListSetupBound … + ruleListBound … RB sys.rules.length ∧
+      RunsTo wProgram j
+        (wcfg .dv0 w (wska [] [] [] []
+          (stateStore states ++ .ssep :: (edgeStore A.edges ++ .ssep
+            :: ((encListWith encRule sys.rules).map WSym.tok ++ (.ssep :: tail)))) …))
+        (whlt w' (wska [] [] (edgeStore cands) []
+          (stateStore states ++ .ssep :: (edgeStore A.edges ++ .ssep
+            :: (WSym.tok Tok.s :: tail))) …)) ∧
+      (∀ e, e ∈ cands ↔ ∃ r ∈ sys.rules, ∃ T ∈ Obligation.ruleSets states A r,
+        e = ⟨Sum.inl r.source, r.pop, T⟩) ∧
+      (∀ e ∈ cands, ∃ T, e.targets = Saturation.canon states T)
+```
+
+and against the round itself:
+
+```lean
+theorem satCandidates_machine … : … ∧ (∀ e, e ∈ cands ↔ e ∈ Saturation.satCandidates states sys A)
+```
+
+`ruleRuns states A RB SC r` is one rule's run — the hypothesis the induction carries — and it is
+exactly `ruleCandidates_machine`'s conclusion: `ruleRuns_of_fits` discharges it from the caps a
+caller already keeps, so the hypothesis is not an assumption about what the machine can do.
+
+The loop is proved by induction on an **arbitrary** suffix of the rule list, arbitrary records
+already written and an arbitrary accumulator, with the list's count, the rules still to run and
+the accumulator's size each capped (`CT`, `RS`, `SC`), and the per-turn charge
+`ruleListStepBound SM SL RS CT SC HD + RB`.
+
+### Computed — a whole system, from its encoded list
+
+| System | Transitions | What it shows |
+| --- | --- | --- |
+| `⟨[]⟩` | 157 | an empty list proposes **nothing** — not the empty obligation set |
+| `⟨[lr0, lr2]⟩` | 12 774 | three records, both rules' outputs, last rule first |
+| `⟨[lr0, lr0]⟩` | 995 | the **same** edge from two rules: both records kept |
+| `⟨[lr0, lr2]⟩` + trailer | 12 774 | the same count, and the trailer comes back |
+
+The store is the round's candidate set member for member, and *not* the enumeration's list: the
+turns write the last rule first, which is why the theorem is stated by membership. Duplicates are
+kept — suppressing them is the union's business, and `insertAll_dup` already shows the union doing
+it. Charges: `ruleListSetupBound 11 57 20 2 = 99`, `ruleListStepBound 11 57 20 2 9 4 = 219`,
+`ruleListFinishBound 11 57 18 9 = 136`.
+
+### What the rule-list driver does not do
+
+1. **The handoff.** `satStep_run`'s union loop wants the records on the candidate stack with the
+   table on the store stack; the driver leaves them the other way round, with the table still
+   framed. The exchange is two region transfers, and it is not written. What *is* proved is that
+   inserting the driver's records into the table gives `Saturation.satStep`'s edges
+   (`driver_insertAll_satStep`).
+2. **The round, iterated.** Repeating a round until nothing changes, with a cap on the number of
+   rounds, is not built.
+3. **Acceptance**, as before.
 
 None of 1–3 is built, and nothing claims them. No round, no fixed point, no reachability and no
 complexity-class claim.
@@ -1642,7 +1751,13 @@ from — member for member, and a **candidate serializer** that writes those mas
 `encEdge` records, one a mask: the source tagged as a control state, the symbol popped, the target
 list's own count taken by counting the positions the mask selects, and the selected declarations
 in declaration order — so one rule's run ends with the round's own candidate store, proved against
-`Saturation.satCandidates` itself,
+`Saturation.satCandidates` itself, and a **counted rule-list driver** that runs a whole system's
+rules against one frozen edge store in a single run — the canonical counted encoding in, nothing
+between one rule's bytes and the next, each rule's own target count detecting its boundary, each
+rule's identity accumulator written on the machine as the declaration records go back, and the
+records each rule proposes prepended to an accumulator the frame carries and found again through
+the driver's own mark — so **one whole system is one `RunsTo`** to the round's candidate store,
+proved to be exactly `Saturation.satCandidates states sys A` member for member,
 explicit polynomial-in-storage transition bounds, and simulation
 theorems against the saturation set
 model, the obligation DP's own layer entry, and the charged cost model.
@@ -1660,8 +1775,12 @@ model, the obligation DP's own layer entry, and the charged cost model.
    count, and its masks are **serialized as the round's candidate edge records**. The base layer,
    the **canonical word's preparation**, the **rule slice**, one target's gather and join from a
    carried accumulator, the **whole per-rule fold** and the **candidate records** are
-   machine-built; what remains at the boundary is the **rule list**, and then the round, the
-   capped iteration and the acceptance check (the shortest path is spelled out above).
+   machine-built, and so is the **rule list**: a whole system's candidates are one run. What
+   remains at the boundary is the **handoff** — the union loop wants the records on the candidate
+   stack with the table on the store stack, and the driver leaves them the other way round, with
+   the table still framed; the two region transfers are named, not written, though the insertion
+   itself is already proved to give `Saturation.satStep`'s edges — and then the capped iteration
+   and the acceptance check (the shortest path is spelled out above).
 2. **No saturation loop, no fixed point, no reachability checker.** One round, not
    `saturateFix`, and nothing here decides acceptance.
    [`Checker.valid_reach_iff`](pds-encoded-checker.md) is the semantic bridge this is all aimed

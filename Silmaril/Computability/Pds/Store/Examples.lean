@@ -1833,10 +1833,10 @@ example : Obligation.ruleSets jstates lA2 lr2 = [[Sum.inr 0, Sum.inr 1], [Sum.in
 
 /-! ### The next rule's bytes, untouched
 
-The same run with two symbols of the rule store below the record: the **same** count, and the
-trailer comes back. -/
+The same run with the halt mark and two symbols of the rule store below the record: the **same**
+count, and the trailer comes back. -/
 
-example : rlobs jstates lA2 lr2 [WSym.sep, WSym.tok Tok.l] 11725
+example : rlobs jstates lA2 lr2 [WSym.hmark, WSym.sep, WSym.tok Tok.l] 11725
     = some (true, true, true, true) := by decide
 
 /-! ### A declared target with an empty entry annihilates
@@ -1880,19 +1880,21 @@ example : ruleSliceAccBound 11 57 8 2 3 6 = 219 := by decide
 /-! ## The candidate records one rule proposes
 
 The loop leaves a rule's obligation sets as masks; the serializer writes them out as the round's
-own candidate edge records. The mark at the head of what follows the record is what asks for
-them — with no mark the loop halts exactly as it did above. -/
+own candidate edge records. What follows the record is what decides: the halt mark, or the end of
+the frame, halts the loop exactly as above, and anything else — the next rule's first byte, or the
+driver's own mark — asks for the records. -/
 
 /-- Two targets whose fold leaves one set holding **both** tags of index 1. -/
 def lrM : Rule Nat Nat := ⟨1, 0, [⟨1, []⟩, ⟨1, [1]⟩]⟩
 
 /-- The entry: the record, the declaration records, the frozen edge store, the serialized
-identity accumulator — and the serializer's mark at the head of what follows the record. -/
+identity accumulator — and, at the head of what follows the record, the driver's own mark, which
+is simply not the halt mark. -/
 def xcentry (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (r : Rule Nat Nat)
     (trailer : List WSym) : TM2.Cfg wAlph WLbl WSt :=
   wcfg .lp0 wStart (wska [] [] (storeSyms [maskToks (maskFor sts [])]) []
     (stateStore sts ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
-      :: ((encRule r).map WSym.tok ++ WSym.cmark :: trailer))) [] [] [] [] [])
+      :: ((encRule r).map WSym.tok ++ WSym.pmark :: trailer))) [] [] [] [] [])
 
 /-- The edges the machine should have written: one a mask, with the source tagged as a control
 state, the symbol the rule pops, and the declarations the mask selects. -/
@@ -1900,16 +1902,16 @@ def xcexp (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (r : Rule
     List (Edge (Nat ⊕ Nat) Nat) :=
   candEdges sts r.source r.pop (rlexp sts A r)
 
-/-- What we observe at the halt: the candidate store on the store stack, the record back with its
-count exhausted, the declaration records and the frozen edge store in the frame, the trailer
-untouched, and every borrowed stack empty. -/
+/-- What we observe where the serializer hands over to the driver: the candidate store on the
+store stack, the record back with its count exhausted, the declaration records and the frozen
+edge store in the frame, the mark and the trailer untouched, and every borrowed stack empty. -/
 def xcobs (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (r : Rule Nat Nat)
     (trailer : List WSym) (n : Nat) : Option (Bool × Bool × Bool × Bool) :=
   (runSteps wProgram n (xcentry sts A r trailer)).map fun c =>
-    (c.l.isNone, c.stk WStk.str == edgeStore (xcexp sts A r),
+    (c.l == some WLbl.dr0, c.stk WStk.str == edgeStore (xcexp sts A r),
       c.stk WStk.cand == stateStore sts ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
         :: ((encNat r.source ++ encNat r.pop).map WSym.tok
-          ++ (WSym.tok Tok.s :: trailer))),
+          ++ (WSym.tok Tok.s :: WSym.pmark :: trailer))),
       c.stk WStk.key == [] && c.stk WStk.kbk == [] && c.stk WStk.sbk == []
         && c.stk WStk.cbk == [] && c.stk WStk.out == [] && c.stk WStk.obk == []
         && c.stk WStk.npre == [] && c.stk WStk.pbk == [])
@@ -1984,5 +1986,123 @@ example : candSetupBound 11 57 4 = 85 := by decide
 example : candStepBound 11 3 4 = 75 := by decide
 
 example : candFinishBound 4 9 = 17 := by decide
+
+/-! ## The counted rule list, driven
+
+The same machine, one level up: a whole system's rules run in turn against **one** frozen edge
+store, with the records each rule proposes prepended to an accumulator the frame carries. The
+input is the canonical counted encoding — `Encode.encListWith Encode.encRule` — with nothing
+between one rule's bytes and the next: what ends a rule is its own target count.
+
+What the driver halts with is the round's candidate store: every edge
+`Saturation.satCandidates` proposes for the system, in the order the turns wrote them (the last
+rule first), with duplicates kept, since suppressing them is the union's job. -/
+
+/-- A rule with one target, whose single obligation set is also one of `lr2`'s: two different
+rules of the same system proposing the **same** candidate edge. -/
+def lrB : Rule Nat Nat := ⟨1, 0, [⟨1, [1]⟩]⟩
+
+/-- The entry: the declaration records, the frozen edge store, and the canonically encoded
+counted rule list, with a trailer below it. The store stack is empty — the accumulator starts
+empty, and each rule's own identity accumulator is written by the machine. -/
+def rdentry (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (sys : System Nat Nat)
+    (trailer : List WSym) : TM2.Cfg wAlph WLbl WSt :=
+  wcfg .dv0 wStart (wska [] [] [] []
+    (stateStore sts ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+      :: ((encListWith encRule sys.rules).map WSym.tok ++ WSym.ssep :: trailer)))
+    [] [] [] [] [])
+
+/-- The records the driver should leave: each rule's own, in the order the turns write them. -/
+def rdexp (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (sys : System Nat Nat) :
+    List (Edge (Nat ⊕ Nat) Nat) :=
+  sys.rules.reverse.flatMap fun r => xcexp sts A r
+
+/-- What we observe at the halt: the candidate store on the store stack, the declaration records
+and the frozen edge store back in the frame with the list's count exhausted, the trailer
+untouched, and every borrowed stack empty. -/
+def rdobs (sts : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat) (sys : System Nat Nat)
+    (trailer : List WSym) (n : Nat) : Option (Bool × Bool × Bool × Bool) :=
+  (runSteps wProgram n (rdentry sts A sys trailer)).map fun c =>
+    (c.l.isNone, c.stk WStk.str == edgeStore (rdexp sts A sys),
+      c.stk WStk.cand == stateStore sts ++ WSym.ssep :: (edgeStore A.edges ++ WSym.ssep
+        :: (WSym.tok Tok.s :: trailer)),
+      c.stk WStk.key == [] && c.stk WStk.kbk == [] && c.stk WStk.sbk == []
+        && c.stk WStk.cbk == [] && c.stk WStk.out == [] && c.stk WStk.obk == []
+        && c.stk WStk.npre == [] && c.stk WStk.pbk == [])
+
+/-! ### An empty list
+
+The count is spent before any rule is read: a hundred and fifty-seven transitions — the frame
+dug, the count moved and handed back — and an **empty** candidate store. A system with no rules
+proposes nothing, which is not the same as a rule that proposes the empty obligation set. -/
+
+example : rdobs jstates lA2 ⟨[]⟩ [] 157 = some (true, true, true, true) := by decide
+
+example : rdexp jstates lA2 ⟨[]⟩ = [] := by decide
+
+example : Saturation.satCandidates jstates ⟨[]⟩ lA2 = [] := by decide
+
+/-! ### Two rules, each with something to say
+
+`lr0` proposes one edge with an empty obligation list; `lr2` proposes two, whose obligation
+lists are `{inr 0, inr 1}` and `{inr 1}`. Run as one system — one counted list, no separator
+between the records — the driver writes all three, in the order the turns take them: the last
+rule first. Twelve thousand seven hundred and seventy-four transitions.
+
+Both rules matter: dropping either changes the store. -/
+
+example : rdobs jstates lA2 ⟨[lr0, lr2]⟩ [] 12774 = some (true, true, true, true) := by decide
+
+example : rdexp jstates lA2 ⟨[lr0, lr2]⟩
+    = [⟨Sum.inl 1, 0, [Sum.inr 0, Sum.inr 1]⟩, ⟨Sum.inl 1, 0, [Sum.inr 1]⟩,
+       ⟨Sum.inl 1, 0, []⟩] := by decide
+
+/-- **And those are the round's candidates for the system**, member for member. -/
+example : ((rdexp jstates lA2 ⟨[lr0, lr2]⟩).all
+      (fun e => e ∈ Saturation.satCandidates jstates ⟨[lr0, lr2]⟩ lA2))
+    && ((Saturation.satCandidates jstates ⟨[lr0, lr2]⟩ lA2).all
+      (fun e => e ∈ rdexp jstates lA2 ⟨[lr0, lr2]⟩)) := by decide
+
+/-- The machine's store is not the enumeration's **list**: the turns write the last rule first,
+which is why the theorem is stated member for member. -/
+example : rdexp jstates lA2 ⟨[lr0, lr2]⟩ ≠ Saturation.satCandidates jstates ⟨[lr0, lr2]⟩ lA2 := by
+  decide
+
+/-! ### Duplicate candidates across rules
+
+Two rules can propose the **same** edge. The driver keeps both records — suppressing duplicates
+is the union's business, not the driver's — and the store still has exactly the round's members:
+nine hundred and ninety-five transitions. -/
+
+example : rdobs jstates lA2 ⟨[lr0, lr0]⟩ [] 995 = some (true, true, true, true) := by decide
+
+example : rdexp jstates lA2 ⟨[lr0, lr0]⟩
+    = [⟨Sum.inl 1, 0, []⟩, ⟨Sum.inl 1, 0, []⟩] := by decide
+
+example : ((rdexp jstates lA2 ⟨[lr0, lr0]⟩).all
+      (fun e => e ∈ Saturation.satCandidates jstates ⟨[lr0, lr0]⟩ lA2))
+    && ((Saturation.satCandidates jstates ⟨[lr0, lr0]⟩ lA2).all
+      (fun e => e ∈ rdexp jstates lA2 ⟨[lr0, lr0]⟩)) := by decide
+
+/-! ### The trailer, untouched
+
+The same system with two symbols below the rule store: the **same** count, and the trailer comes
+back under the list's exhausted count. -/
+
+example : rdobs jstates lA2 ⟨[lr0, lr2]⟩ [WSym.sep, WSym.ssep] 12774
+    = some (true, true, true, true) := by decide
+
+/-! ### The charges
+
+The entry, then one turn a rule — the driver's own frame work and that rule's whole run — then
+the list found spent. -/
+
+example : ruleListSetupBound 11 57 20 2 = 99 := by decide
+
+example : ruleListStepBound 11 57 20 2 9 4 = 219 := by decide
+
+example : ruleListFinishBound 11 57 18 9 = 136 := by decide
+
+example : ruleListBound 11 57 20 2 9 4 18 1000 2 = 2574 := by decide
 
 end Silmaril.Computability.Pds.Store.Examples
