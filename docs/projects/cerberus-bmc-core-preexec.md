@@ -2,6 +2,8 @@
 
 This milestone composes already-lowered symbolic action leaves for a finite, post-inlining/post-SSA **procedure body**. It is not a Core interpreter, a bounded inliner, or whole-file BMC generation. See [definitions and pointwise specifications](../../Silmaril/Cerberus/Bmc/CorePreexec/Defs.lean), [theorems](../../Silmaril/Cerberus/Bmc/CorePreexec/Thms.lean), and the [Preexec/CAT regression](../../tests/cerberus/BmcCorePreexec.lean).
 
+The [checked Core syntax adapter](cerberus-bmc-core-adapter.md) is a separate entry point for a subset of `Core.Expr`.
+
 ## Pinned phase boundary
 
 The source is [`rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc6c6a`](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a). [`bmc.ml` schedules](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc.ml#L283-L312) inlining, SSA, translation to Z3, drop-continuation analysis, binding/VC/return passes, then selects concurrent or sequential generation. The concurrent phase [takes maps from earlier stages](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc.ml#L235-L259). This Lean slice corresponds to the following part of that phase:
