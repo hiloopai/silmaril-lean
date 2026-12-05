@@ -1,9 +1,9 @@
 module
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Operational.Defs
+import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Defs
 import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Operational.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
 meta import Silmaril.Compiler.Core.Verified.ConvInt.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -39,6 +39,7 @@ private def check (input : String) (runtime : Program) : IO Unit := do
       (Initializer.checkFootprint initRun.finalState.memory id addr v).isSome do
     throw (IO.userError "initializer memory")
   let some body := c.erase | throw (IO.userError "reader erasure")
+  let some guard := TypedBranch.Guard.selectPrefix body | throw (IO.userError "guard prefix rejected")
   let start := body.entry ∅ initRun.finalState.memory id addr
   let out := run runtime ∅ 2048 start
   let events := Initializer.memoryEvents out.actions
@@ -47,7 +48,7 @@ private def check (input : String) (runtime : Program) : IO Unit := do
           | none => "fuel"
           | some (.error msg) | some (.unsupported msg) => msg
           | _ => "other"}; events {events}")
-  let taken := v == c.reader.compare
+  let taken := v == guard.load.literal
   let expected := if taken then c.reader.yes.literal else c.reader.no.literal
   let observed := observations runtime 2048 start
   unless got == expected && events == ["Load", "Store", "Load"] &&
