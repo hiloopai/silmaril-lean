@@ -22,3 +22,7 @@ References
 - [Linux `elf(5)`](https://man7.org/linux/man-pages/man5/elf.5.html)
 - [System V ABI ELF header](https://refspecs.linuxfoundation.org/elf/gabi4+/ch4.eheader.html)
 - [Linux UAPI `elf.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/elf.h)
+
+The strict profile is intentionally narrower than whole-file ELF validity. It checks the identity and machine/profile fields while retaining arbitrary raw table offsets, counts, flags and padding. A representative 64-byte Linux x86-64 header is accepted, while the same bytes with `ELFOSABI_SYSV = 0` remain raw-readable and are rejected by `parseStrict`.
+
+Additional typed constants include `ELFCLASSNONE`, `ELFCLASS32`, `ELFDATANONE`, `ELFDATA2MSB`, `EV_NONE`, common OSABI values, and representative machine values. The header offset and width declarations are exposed as `e_*Offset` and `e_*Size` definitions.
