@@ -3252,9 +3252,39 @@ The continuation cannot jump back to its own label.
 
       The written `loopR` and the unwritten `staleR` are both `RegSource`s
       ([`Source/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Example/Thms.lean)).
+    - **Typing preservation**
+      ([`NamedFlat/Typed/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Typed/Thms.lean),
+      [`Mutable/Typed/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Typed/Thms.lean)).
+      `bodyTyped jump Γ β` types an RTL body under the registers definitely
+      initialized at each point (`Γ : V → Option (Ty α)`).
+      - Values are inferable: variables, `unit` and pairs. An operand is a
+        value or a primitive on one. Injections carry no annotation and are
+        outside the fragment.
+      - Jumps are checked by a label condition (`labelJump`) or by a packet
+        condition (`packJump`).
+      - Elaboration (`body_typed'`): if the name map agrees with the SSA
+        context (`Agree`), a typed body elaborates to a typed `Body`.
+        Binders shadow, the newest at slot `0` (`agree_bind'`).
+      - Versioning (`body_version_typed'`): a source typed with packet
+        jumps versions to a body typed with label jumps, under any context
+        holding each register at its current version (`VAgree`).
+        - Version updates keep this (`vagree_set'`). No freshness is
+          needed.
+        - Packed arguments on backedges have the packet type when the packed
+          registers are initialized (`packTyOf_pack'`).
+      - `regTyped`: every block types under `p : unit, r : T`, with packet
+        jumps to the versioner's destinations.
+        - `compile_block_typed'`: each versioned row of a typed `RegSource`
+          has a typed `Body` at `unit × (T × unit)`.
+        - `RegSource.compiledRegionValidity_iff_choiceObs_typed`: the
+          compiled iff with no checker run.
+      - Tests (`Mutable/Typed/Example/Thms`): `loopR` and `staleR` are
+        typed, and the iff follows from the sources. `injR`, which writes
+        `r := inl ()`, is not typed.
     - Not covered:
-      - Deriving the rows' typing check for every source. This needs typing
-        preservation through `version` and `elaborate`.
+      - Typing for every `RegSource`: only the typed sub-fragment is
+        proved. Injection writes still go through `Body.check?` on the
+        compiled table.
       - Several registers or non-`unit` block arguments.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
