@@ -2728,6 +2728,49 @@ The continuation cannot jump back to its own label.
 
     Captures are read-only SSA values, not writable RTL registers; silent
     blocks and mixed signatures stay excluded.
+
+    *Silent rows, by derivation*
+    ([`Silent/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Silent/Thms.lean)).
+    A row is silent when its block is operation-free.
+    - **Entry inlining** (`inlineEntry_equiv'`): any row `j` can be
+      inlined into the entry, so every `br j a` becomes `let x := a; block j`.
+      The proof is a LetIter `Equiv`: one `fixpoint` unfolding at the known
+      state, `iterBind`, commuting conversions, and row selection from the
+      dispatch tree. Blocks and ordered exits are unchanged.
+    - **Ranking** (`inlineEntries_noSilent'`): under a silent ranking
+      (silent rows jump only to silent rows of strictly smaller rank, so
+      there are no silent cycles), inlining every silent row once in
+      decreasing rank leaves an entry that jumps to no silent row. Its
+      first targets are the next visible requests or exits.
+    - **Dead rows** (`embed_equiv'`): a graph is equivalent to any graph it
+      embeds into along a row map. This uses uniformity along `injTm σ`,
+      and the square holds row by row through `reindex_equiv`.
+      `silentPrefix_equiv` composes this with entry inlining.
+
+    *Regression*
+    ([`silG_chain`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Silent/Example/Thms.lean)):
+    - The entry reaches a silent forwarding row (`br 1 (inl ())`), then a
+      silent pure case, then the visible polling row.
+    - Silence, the ranking and the inlined entry are checked by `decide`
+      and `rfl`.
+    - The graph is equivalent to the one-block polling graph by derivation,
+      hence repaired-valid against it, with equal observations by soundness.
+
+    *Audit of #6422/#6453.*
+    - Those results live in the Paper rewrite closure with the opt-in
+      `WithPhaseUniformity` scheme. They are replays in that theory, not
+      derivations of the current LetIter `Equiv`, which has `fixpoint`,
+      `naturality`, `codiagonal`, `iterBind` and `uniformity`.
+    - #6422 showed that the old prefix observation forgets a request's
+      operand when every reply diverges. Two first requests with different
+      queries then look the same.
+    - #6453 replaced it with operand-sensitive observations.
+    - The current `RawChoice.obs` records a pending request with its typed
+      argument (`TObs.pend`), so it does not have that defect.
+    - The silent-row results here use no observation at all.
+
+    Silent rows reached from visible rows (mid-loop hops), infinite silent
+    cycles, mixed pure/effectful signatures and captures are not covered.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
