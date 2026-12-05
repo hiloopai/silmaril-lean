@@ -2367,6 +2367,15 @@ The continuation cannot jump back to its own label.
     `CObs`, whose Elgot iteration is the least fixed point of finite runs, and
     [`irun_choice_eq_of_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Thms.lean)
     applies repaired validity to the existing Kleisli model of `CObs`.
+    The raw run computes those typed runs, loops included
+    ([`irun_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Run/Thms.lean)):
+    under the primitive of a total choice, at the encoding of a typed
+    environment, the typed finite histories of `runTm` are exactly the outcomes
+    of `irun (choiceModel pe ch)`. There is no certificate or ranking: both
+    iterations are unions of their finite unrollings (finite traces of weak
+    iteration; least-fixed-point iterates of `CObs`), which agree level by
+    level. Regression: the compiled `pollG` and `spinG` loops
+    (`poll_irun_pending`, `poll_irun_done`, `spin_irun`).
     The converse of `denoteRegion_eq_of_valid` also holds on the original regions
     ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
     Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
