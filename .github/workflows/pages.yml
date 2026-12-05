@@ -222,6 +222,23 @@ jobs:
           done
           exit 1
         shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install Chromium for Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm install --no-save --no-audit --no-fund playwright-core@1.64.1
+          npx playwright-core install chromium
+      - name: Smoke-test Explorer data in cold Chromium
+        timeout-minutes: 6
+        env:
+          PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
+          SITE_URL: https://silmaril.staging.hiloop.ai/
+        run: node tools/silmaril-project/tests/explore/live-site.mjs "$SITE_URL"
 
   publish-cas-production:
     needs: [build, browser-tests]
