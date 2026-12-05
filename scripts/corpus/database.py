@@ -143,6 +143,16 @@ CREATE TABLE corpus_timings(run_id TEXT PRIMARY KEY, build_id TEXT, stage TEXT N
             run = json.loads(metadata)
             db.execute('INSERT INTO corpus_timing_summary VALUES(?,?,?,?,?,?)',
                        (run_id, build_id, stage, run.get('wall_seconds'), run.get('peak_rss_kib'), run.get('exit_code')))
+    # Systems and Languages drill-downs join small registries to tens of thousands
+    # of edges and arguments. Collect cardinalities on both sides in the Pages copy.
+    if a.base:
+        registry_tables = ('edges', 'instance_args', 'consequence_systems', 'consequence_shape_roles',
+                           'languages', 'language_shape_roles', 'problems')
+        present = {name for (name,) in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        with db:
+            for table in registry_tables:
+                if table in present:
+                    db.execute(f'ANALYZE {table}')
     assert db.execute('PRAGMA quick_check').fetchall() == [('ok',)]
     print(json.dumps({'artifacts': data['artifact_rows'], 'unique_content_hashes': data['unique_content_hashes'],
                       'function_rows': db.execute('SELECT count(*) FROM corpus_functions').fetchone()[0],

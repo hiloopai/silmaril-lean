@@ -23,6 +23,7 @@ import http.server
 import json
 import os
 import urllib.parse
+import time
 
 
 def main():
@@ -31,6 +32,7 @@ def main():
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument("--log", required=True)
     ap.add_argument("--validators", choices=["strong", "weak", "lastmod", "none"], default="strong")
+    ap.add_argument("--latency-ms", type=float, default=0, help="delay before each HTTP response")
     args = ap.parse_args()
     root = os.path.realpath(args.root)
 
@@ -64,6 +66,8 @@ def main():
                                     "bytes": n}) + "\n")
 
         def serve(self, head):
+            if args.latency_ms:
+                time.sleep(args.latency_ms / 1000)
             u = urllib.parse.urlsplit(self.path)
             key = urllib.parse.unquote(u.path)
             if key.endswith("/"):

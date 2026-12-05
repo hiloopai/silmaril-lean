@@ -873,8 +873,6 @@ pages: project-tool
 	rm -f _site/project.sqlite
 	PYTHONPATH="$(CURDIR)/scripts/corpus" $(PYTHON) scripts/corpus/database.py --base .lake/silmaril/project.sqlite --output _site/project.sqlite \
 	  $(if $(PAGES_SOURCE_REV),--source-rev $(PAGES_SOURCE_REV))
-	build/bin/silmaril-project explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
-	  $(if $(PAGES_SOURCE_REV),--source-url $(PAGES_SOURCE_URL) --source-rev $(PAGES_SOURCE_REV))
 	# The component-test page reads the binaries, their WAT, the report and the oracle's results.
 	mkdir -p _site/component-tests
 	cp examples/component-tests/*.wasm examples/component-tests/*.wat examples/component-tests/*.json _site/component-tests/
@@ -896,6 +894,9 @@ pages: project-tool
 	# The SQLELF elf_sections tables read their checked theorem modules (tools/sqlelf-pages).
 	lake build --wfail sqlelf-pages
 	lake env .lake/build/bin/sqlelf-pages _site
+	# Index the finished SQLite snapshot and all of the published sidecars.
+	build/bin/silmaril-project explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
+	  $(if $(PAGES_SOURCE_REV),--source-url $(PAGES_SOURCE_URL) --source-rev $(PAGES_SOURCE_REV))
 
 # The committed runtime report of the acceptor components (tools/wasm-acceptor-harness/report.json):
 # every suite under Wasmtime, by this fixed command (the report records it and has no timestamps,

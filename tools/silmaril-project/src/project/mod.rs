@@ -16,6 +16,7 @@ mod cas;
 mod check;
 mod edges;
 mod explore;
+mod explore_index;
 mod hash;
 mod query;
 pub mod schema;
@@ -1567,10 +1568,7 @@ pub fn run(command: Command) -> Result<()> {
             }
             // The size and SHA-256 of the default database, when it exists now: the page checks
             // the served file against them.
-            let meta = fs::read(dir.join(&db)).ok().map(|bytes| explore::DbMeta {
-                size: bytes.len() as u64,
-                sha256: hash::Digests::of(&bytes).sha256,
-            });
+            let mut meta = explore::database_meta(&dir.join(&db)).into_diagnostic()?;
             let source = match (source_url, source_rev) {
                 (Some(repo), Some(rev)) => {
                     if !explore::source_repo_ok(&repo) {
@@ -1615,6 +1613,15 @@ pub fn run(command: Command) -> Result<()> {
                 docs_index,
                 docs_dirs,
             };
+            if let Some(meta) = &mut meta {
+                meta.build_id = Some(explore_index::generate(
+                    &dir.join(&db),
+                    out_parent,
+                    meta,
+                    &project_meta,
+                    source.as_ref().map(|s| s.rev.as_str()),
+                )?);
+            }
             let page = explore::page(
                 &format!("{} · silmaril project", p.name),
                 &urls,

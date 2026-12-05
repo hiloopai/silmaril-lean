@@ -5,4 +5,12 @@ wireNavigation();
 if ($("#help-btn") && typeof openHelpDialog === "function") {
   $("#help-btn").addEventListener("click", () => openHelpDialog());
 }
-boot().catch((e) => { $("#main").innerHTML = `<p class="err">${esc(e.stack || e)}</p>`; });
+renderNav();
+const firstViewport = ExplorerShards.paint();
+// Give a local sidecar its rendering opportunity before starting a competing WASM download.
+// A missing or slow sidecar must never hold up opening the reader's database.
+window.addEventListener("DOMContentLoaded", async () => {
+  await Promise.race([firstViewport, sleep(100)]);
+  if (openTok) return;
+  boot().catch(e => { $("#main").innerHTML = `<p class="err">${esc(e.stack || e)}</p>`; });
+}, { once: true });

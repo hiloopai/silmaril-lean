@@ -76,6 +76,7 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     script!("views/named-logic.js"),
     script!("views/sql.js"),
     script!("views/source.js"),
+    script!("shards.js"),
     script!("main.js"),
 ];
 
@@ -132,8 +133,35 @@ fn script_json(v: &serde_json::Value) -> String {
 /// database from different deploys are reported, not mixed) and verifies whole downloads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DbMeta {
+    pub build_id: Option<String>,
     pub size: u64,
     pub sha256: String,
+}
+
+/// Hash only the published file, in bounded memory even for a large corpus.
+pub fn database_meta(path: &Path) -> std::io::Result<Option<DbMeta>> {
+    use sha2::{Digest, Sha256};
+    let mut file = match std::fs::File::open(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
+    };
+    let mut hash = Sha256::new();
+    use std::io::Read;
+    let mut buffer = [0u8; 65536];
+    let mut size = 0;
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+        size += n as u64;
+    }
+    Ok(Some(DbMeta {
+        build_id: None,
+        size,
+        sha256: super::hash::hex(&hash.finalize()),
+    }))
 }
 
 /// Where the project's Lean sources are published, for links from problems and answers to the
@@ -198,7 +226,7 @@ pub fn page(
     );
     let meta = meta.map_or(
         serde_json::Value::Null,
-        |m| serde_json::json!({ "url": db_urls.first(), "size": m.size, "sha256": m.sha256 }),
+        |m| serde_json::json!({ "url": db_urls.first(), "size": m.size, "buildId": m.build_id, "sha256": m.sha256 }),
     );
     let project = project.map_or(serde_json::Value::Null, |p| {
         serde_json::json!({
@@ -243,7 +271,7 @@ pub fn relative_url(from: &Path, target: &Path) -> Option<String> {
     Some(parts.join("/"))
 }
 
-fn ensure_no_symlink_ancestors(dir: &Path) -> std::io::Result<()> {
+pub(super) fn ensure_no_symlink_ancestors(dir: &Path) -> std::io::Result<()> {
     let mut cur = std::path::PathBuf::new();
     for comp in dir.components() {
         match comp {
@@ -1298,6 +1326,7 @@ mod tests {
             &["../x/</script>.sqlite".into(), "project.sqlite".into()],
             Some(65_536),
             Some(&DbMeta {
+                build_id: None,
                 size: 3,
                 sha256: "ab".into(),
             }),

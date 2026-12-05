@@ -198,6 +198,7 @@ async function openWithRetry(label, make, tok) {
 }
 // Open what `make()` returns under `label`; false when a later attempt superseded this one.
 async function openSource(label, make) {
+  ExplorerShards.disable();
   const tok = ++openTok;
   disposeRoute();
   routeTok++;   // the current view stops here: its late queries are superseded
@@ -225,6 +226,7 @@ function noteChanged(e) {
   showSnapshotUpdate();
 }
 function showSnapshotUpdate(duringOpen = false) {
+  ExplorerShards.disable();
   if ($("#snapshot-update")) return;
   const banner = document.createElement("div");
   banner.id = "snapshot-update";
@@ -260,6 +262,7 @@ async function boot() {
     $("#msg") && ($("#msg").textContent = `Opening ${u}…`);
     try { return await openWithRetry(u, () => openUrl(u), tok); }
     catch (e) {
+      ExplorerShards.disable();
       changed ||= e instanceof SourceChanged;
       tried.push(`<li><code>${esc(u)}</code>: ${esc(unreadable(e))}${tooLargeOffer(e)}</li>`);
     }
@@ -288,6 +291,7 @@ function wireTooLarge(root) {
   });
 }
 async function useDb(b, label, tok) {
+  if (label !== DB_META?.url || b.size !== DB_META?.size || b.mode.includes("differs")) ExplorerShards.disable();
   if (be && be.close) try { be.close(); } catch (e) { /* ignore */ }
   be = b;
   if (b.profile) window.explore.vfsProfile = b.profile;
