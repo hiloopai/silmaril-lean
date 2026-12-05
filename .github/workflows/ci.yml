@@ -36,6 +36,7 @@ jobs:
       rust: ${{ steps.paths.outputs.rust }}
       project: ${{ steps.paths.outputs.project }}
       wast-oracle: ${{ steps.paths.outputs.wast-oracle }}
+      hdd-sqlite-fixture: ${{ steps.paths.outputs.hdd-sqlite-fixture }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,9 +89,14 @@ jobs:
     if: needs.changes.outputs.wast-oracle == 'true' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/ci-wast-oracle.yml
 
+  hdd-sqlite-fixture:
+    needs: changes
+    if: needs.changes.outputs.hdd-sqlite-fixture == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/hdd-sqlite-fixture.yml
+
   result:
     name: CI
-    needs: [changes, helpers, lean, probes, environments, rust, project, wast-oracle]
+    needs: [changes, helpers, lean, probes, environments, rust, project, wast-oracle, hdd-sqlite-fixture]
     if: always() && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -103,7 +109,7 @@ jobs:
           jq -e '
             . as $jobs |
             .changes.result == "success" and .helpers.result == "success" and
-            all(["lean", "probes", "environments", "rust", "project", "wast-oracle"][]; . as $name |
+            all(["lean", "probes", "environments", "rust", "project", "wast-oracle", "hdd-sqlite-fixture"][]; . as $name |
               if $jobs.changes.outputs[$name] == "true" or env.FORCE_ALL == "true"
               then $jobs[$name].result == "success"
               else $jobs[$name].result == "skipped" or $jobs[$name].result == "success"

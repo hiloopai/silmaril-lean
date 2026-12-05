@@ -1,0 +1,557 @@
+{
+  "benchmark": {
+    "all_statuses": [
+      "ok"
+    ],
+    "cases": [
+      "aligned-512",
+      "unaligned-512",
+      "elf-magic",
+      "elf-machine",
+      "elf-entry",
+      "elf-program-offset",
+      "elf-section-offset",
+      "cross-all",
+      "no-op",
+      "zero",
+      "padding"
+    ],
+    "phases": {
+      "audit": {
+        "peak_rss_kib_max": 647484,
+        "rows": 72,
+        "wall_seconds_median": 0.15
+      },
+      "first-proof": {
+        "peak_rss_kib_max": 658004,
+        "rows": 72,
+        "wall_seconds_median": 0.17
+      },
+      "import": {
+        "peak_rss_kib_max": 657708,
+        "rows": 72,
+        "wall_seconds_median": 0.16
+      },
+      "proof-import": {
+        "peak_rss_kib_max": 659632,
+        "rows": 72,
+        "wall_seconds_median": 0.16
+      },
+      "reuse": {
+        "peak_rss_kib_max": 659948,
+        "rows": 72,
+        "wall_seconds_median": 0.16
+      }
+    },
+    "profiles": [
+      "full",
+      "leaf"
+    ],
+    "rows": 363,
+    "sectors": [
+      512,
+      1024,
+      4096
+    ],
+    "slices": {
+      "aligned-512": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.19,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      },
+      "cross-all": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            2
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            2
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            2
+          ]
+        }
+      },
+      "elf-entry": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      },
+      "elf-machine": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.16,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.175,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      },
+      "elf-magic": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.16,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      },
+      "elf-program-offset": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      },
+      "elf-section-offset": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.175,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      },
+      "no-op": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            0
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            0
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            0
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            0
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            0
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            0
+          ]
+        }
+      },
+      "padding": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            2
+          ]
+        }
+      },
+      "unaligned-512": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            2
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.16,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.165,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            2
+          ]
+        }
+      },
+      "zero": {
+        "1024": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "4096": {
+          "first_proof_wall_seconds_median": 0.19,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        },
+        "512": {
+          "first_proof_wall_seconds_median": 0.17,
+          "leaf_target_blocks": [
+            1
+          ],
+          "profiles": [
+            "full",
+            "leaf"
+          ],
+          "sector_blocks": [
+            1
+          ]
+        }
+      }
+    },
+    "wide_nat_rows": 3
+  },
+  "git": {
+    "base": "origin/main",
+    "measured_head": "e1f0affc06b3565220b8a41cef86700d65c84e6e",
+    "packed_delta_estimate_bytes": 1391800
+  },
+  "input": {
+    "bytes": 1208128,
+    "path": "/tmp/hdd-integration-build/libsqlite3.so",
+    "sha256": "1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660"
+  },
+  "schema": "silmaril.lean-hdd.sqlite-benchmark-summary.v1",
+  "stores": {
+    "1024": {
+      "fanout": 4,
+      "files": 103,
+      "height": 11,
+      "leaf_bytes": 32768,
+      "lean_source_bytes": 3999227,
+      "manifest_bytes": 638372,
+      "nonzero_byte_count": 968671,
+      "nonzero_page_count": 1177,
+      "total_bytes": 4637599
+    },
+    "4096": {
+      "fanout": 4,
+      "files": 103,
+      "height": 9,
+      "leaf_bytes": 32768,
+      "lean_source_bytes": 2753106,
+      "manifest_bytes": 204816,
+      "nonzero_byte_count": 968671,
+      "nonzero_page_count": 295,
+      "total_bytes": 2957922
+    },
+    "512": {
+      "fanout": 4,
+      "files": 103,
+      "height": 12,
+      "leaf_bytes": 32768,
+      "lean_source_bytes": 5887412,
+      "manifest_bytes": 1209247,
+      "nonzero_byte_count": 968671,
+      "nonzero_page_count": 2351,
+      "total_bytes": 7096659
+    }
+  }
+}

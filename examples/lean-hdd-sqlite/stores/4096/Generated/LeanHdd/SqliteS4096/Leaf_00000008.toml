@@ -1,0 +1,104 @@
+schema = "silmaril.lean-hdd"
+schema_version = 1
+kind = "leaf_blob"
+name = "Leaf_00000008"
+module = "Generated.LeanHdd.SqliteS4096.Leaf_00000008"
+source_path = "Generated/LeanHdd/SqliteS4096/Leaf_00000008.lean"
+level = 0
+height = 3
+start_page = 64
+end_page = 72
+start_byte = 262144
+end_byte = 294912
+exact_byte_size = 32768
+nonzero_page_count = 8
+nonzero_byte_count = 28607
+blake3 = "caf2ec359314b6ab61bbb6f01f88c0f64b62db253f6b8236a46a4cfaa7fea8c2"
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000064"
+exact_byte_size = 4096
+blake3 = "51eba7d1ace61d2501a49b25afaa16f6d3f1130dcf65a7a639866e3b7bc1be4a"
+nonzero_byte_count = 3540
+start_page = 64
+end_page = 65
+start_byte = 262144
+end_byte = 266240
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000065"
+exact_byte_size = 4096
+blake3 = "c5e580c85bd56615cd7822b8300e63cca2520e0afc068ce2b514649962f65b6c"
+nonzero_byte_count = 3680
+start_page = 65
+end_page = 66
+start_byte = 266240
+end_byte = 270336
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000066"
+exact_byte_size = 4096
+blake3 = "160117a4b26b6e26f8b23771d10d3e8fef63949f952361177f6f2ddc5ae08eb4"
+nonzero_byte_count = 3634
+start_page = 66
+end_page = 67
+start_byte = 270336
+end_byte = 274432
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000067"
+exact_byte_size = 4096
+blake3 = "548eb9f04f6d81d4a50fd579b10f02ce239041694af53dfed60205af775d6729"
+nonzero_byte_count = 3557
+start_page = 67
+end_page = 68
+start_byte = 274432
+end_byte = 278528
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000068"
+exact_byte_size = 4096
+blake3 = "dccb066e9bca69490d5867a3e221ef2cb6e0558c5c1b50ab144fc83f629c1220"
+nonzero_byte_count = 3568
+start_page = 68
+end_page = 69
+start_byte = 278528
+end_byte = 282624
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000069"
+exact_byte_size = 4096
+blake3 = "142901b58a5121680ea39d1318f6bacde6208e94ffb007d4d75a391b96712eb5"
+nonzero_byte_count = 3522
+start_page = 69
+end_page = 70
+start_byte = 282624
+end_byte = 286720
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000070"
+exact_byte_size = 4096
+blake3 = "80f80d7c07a33466b1b4c4115b233eefc6ca08145a0f55231c202e22cf896d66"
+nonzero_byte_count = 3535
+start_page = 70
+end_page = 71
+start_byte = 286720
+end_byte = 290816
+
+[[ranges]]
+kind = "page"
+declaration = "Generated.LeanHdd.SqliteS4096.Leaf_00000008.page_00000071"
+exact_byte_size = 4096
+blake3 = "b3f543ce3048a7687025b98040b89b84e1f8328e27206faa97c1b2dd026ec3b4"
+nonzero_byte_count = 3571
+start_page = 71
+end_page = 72
+start_byte = 290816
+end_byte = 294912

@@ -1150,3 +1150,25 @@ path = "tools/parquet-flat-scan/fixtures/flat-plain-v1.parquet"
 [[input_file]]
 name = "parquetFlatScanV2"
 path = "tools/parquet-flat-scan/fixtures/flat-plain-v2.parquet"
+
+[[lean_lib]]
+name = "HddSqliteS512"
+srcDir = "examples/lean-hdd-sqlite/stores/512"
+globs = ["Generated.LeanHdd.SqliteS512", "Generated.LeanHdd.SqliteS512.+"]
+
+[[lean_lib]]
+name = "HddSqliteS1024"
+srcDir = "examples/lean-hdd-sqlite/stores/1024"
+globs = ["Generated.LeanHdd.SqliteS1024", "Generated.LeanHdd.SqliteS1024.+"]
+
+[[lean_lib]]
+name = "HddSqliteS4096"
+srcDir = "examples/lean-hdd-sqlite/stores/4096"
+globs = ["Generated.LeanHdd.SqliteS4096", "Generated.LeanHdd.SqliteS4096.+"]
+
+[[lean_lib]]
+name = "HddSqlite"
+srcDir = "examples/lean-hdd-sqlite"
+roots = ["HddSqlite.Reader", "HddSqlite.Candidate", "HddSqlite.S512", "HddSqlite.S1024", "HddSqlite.S4096"]
+globs = ["HddSqlite.+"]
+needs = ["HddSqliteS512", "HddSqliteS1024", "HddSqliteS4096"]

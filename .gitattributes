@@ -36,3 +36,5 @@ Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Extended.lean linguist-generate
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Default.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Extended.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/*/DiscoveryData.lean linguist-generated
+# Canonical generated stores for the SQLite HDD example.
+examples/lean-hdd-sqlite/stores/** linguist-generated eol=lf
