@@ -2915,6 +2915,50 @@ The continuation cannot jump back to its own label.
     - The certificate is checked on the elaborated SSA. A source-level RTL
       certificate that elaborates to it is not yet proved.
 
+    *Source row certificates*
+    ([`SrcRow/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcRow/Thms.lean),
+    [`SrcCert/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcCert/Thms.lean))
+    remove the hand-written SSA certificate.
+    - **Source row** (`SrcRow`): written RTL syntax for a chain of
+      one-request segments. `last β` is a one-request body.
+      `cons r f a p M v rest` is `r := f(a); p := v; rest`: one request,
+      then a local move that hands the next segment its state `p`, whose
+      type `M` is stated explicitly.
+    - **Source check** (`wf`, a Boolean on source syntax): `r`, `p` and
+      the parameter are not captures, and each continuation reads only its
+      state and the captures.
+    - **Typed elaboration** (`toORow`): elaborates and type-checks each
+      segment (`Body.check?`, which synthesizes exact derivations), giving
+      #8104's `ORowChain`.
+    - **Elaboration theorem** (`toORow_code'`): a checked source row's RTL
+      body elaborates to exactly that certificate's code.
+      - The proof is a renaming lemma for the elaborator (`body_rename'`).
+        The continuation elaborated inline, past `r` and the parameter,
+        is its own elaboration renamed by `inlineρ`: capture `j` moves from
+        slot `j + 1` to slot `j + 3`. That renaming is exactly what
+        `Flat.inlineC` applies.
+      - The pending count is the source depth (`toORow_depth'`).
+      - Segments are one-request, and the stated states are enumerations.
+    - **Tables** (`SrcTable`, `OCertGraph.ofSource`): a table `⟨e, b :: bs⟩`
+      with one checked source row per block is certified on its own
+      elaboration (`cert_g`, by `rfl`), with `pending` the sum of source
+      depths.
+    - `compiledRegionValidity_iff_choiceObs_source` is #8115's actual-run
+      RTL iff, with source certificates.
+
+    Regression
+    ([`twoReq_split_choiceObs_source`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcCert/Example/Thms.lean)):
+    - `twoReqR`'s block `0` is the source row
+      `cons r1 poll () p (unit + unit) r1 (last tail)`; all other blocks of
+      `twoReqR` and `splitR` are `last` rows.
+    - `wf` holds by `decide`, and the typed elaborations succeed by `rfl`.
+    - The pending counts are `1` and `0`.
+    - The inherited iff gives equal observations of the actual mutable RTL
+      runs.
+
+    Requests inside `case` arms, and continuations reading other
+    registers, are outside the source row shape.
+
     Writable captures, non-enumeration captures, and native RTL validity or
     refinement are not claimed.
     Still excluded for named RTL tables: silent blocks, multi-request blocks

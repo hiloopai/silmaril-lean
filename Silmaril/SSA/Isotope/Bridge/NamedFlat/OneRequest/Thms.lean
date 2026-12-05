@@ -37,6 +37,19 @@ universe v w
 
 variable {V K : Type w} {F : Type v} [DecidableEq V] [DecidableEq K]
 
+omit [DecidableEq K] in
+/-- An elaborated one-request block body is a syntactic one-request block. -/
+theorem body_oneRequest' {labels n : Nat} (index : K → Option (Fin labels)) (names : Names V n)
+    (β : CFG.Body V K F) (hb : β.oneRequest = true) {f : LambdaSSA.Flat F labels n}
+    (h : body index names β = some f) : oneRequestBlock f = true :=
+  body_oneRequest index names β hb h
+
+omit [DecidableEq V] [DecidableEq K] in
+/-- An accepted table: every entry of the tabulation is accepted. -/
+theorem tabulate_some' {A : Type v} (count : Nat) (f : Fin count → Option A) {bs : Fin count → A}
+    (h : tabulate count f = some bs) (i : Fin count) : f i = some (bs i) :=
+  tabulate_some count f h i
+
 /-- **Every block of an elaborated one-request RTL table is a syntactic
 one-request block.** -/
 theorem elaborate_oneRequest' {n : Nat} (graph : CFG V K F) (exits : List K) (captures : Fin n → V)
