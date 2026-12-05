@@ -441,7 +441,11 @@ def rejects (body : List (Instr Loc)) (msg : String) : Bool :=
 #guard rejects [call (path "foo" "bar") [int "1"]] "unknown intrinsic `foo::bar`"
 #guard rejects [call (path "i64" "add128") [int "1", int "2"]] "expected 4 arguments, 2 provided"
 
-/-! ## Calls owned by other lanes: method calls, `v128::` and continuation constructors -/
+/-! ## Calls owned by other lanes: `v128::`, `atomic::fence` and continuation constructors
+
+A method call is not declined: the method lanes are tried first, and one that reaches
+the calls lane is a call through a struct field, whose callee goes through the
+dispatcher (here Body, which has no gc lane). -/
 
 -- The calls lane declines them, so the dispatcher can offer the `call` node to the
 -- lane that owns it.
@@ -450,7 +454,8 @@ def declined (callee : Instr Loc) : Bool :=
 #guard declined (path "v128" "bitselect")
 #guard declined (path "k" "new")
 #guard declined (path "atomic" "fence")
-#guard declined (e (.structGet (var "g") (id "rotl")))
+#guard !declined (e (.structGet (var "g") (id "f")))
+#guard rejects [call (e (.structGet (var "g") (id "f"))) [int "1"]] "owned by the gc lane"
 -- An unknown namespace stays this lane's, and is reported as an unknown intrinsic.
 #guard !declined (path "foo" "bar") && !declined (var "g") && !declined (tabGet "t" (int "0"))
 

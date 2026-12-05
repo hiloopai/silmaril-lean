@@ -122,7 +122,7 @@ def inlineUse (remap : String → String) (sign : FuncType) : TTypeUse :=
   (none, some (funcType remap sign))
 
 /-- The call instruction for a callee whose operands are already lowered: `none` for
-the callees that are not a plain call (intrinsics, methods). -/
+the callees that are not a plain call (intrinsics). -/
 def callOp {ι : Type} (remap : String → String) (refType : Option ValType) :
     Callee ι → Except String TInstr
   | .direct f => .ok (.call (index remap f))
@@ -137,14 +137,13 @@ def callOp {ι : Type} (remap : String → String) (refType : Option ValType) :
     | "i64", "mul_wide_s" => .ok (.mulWide .signed)
     | "i64", "mul_wide_u" => .ok (.mulWide .unsigned)
     | a, b => .error s!"not lowered yet: intrinsic `{a}::{b}`"
-  | .method _ _ => .error "not lowered yet: method calls belong to the memory and gc lanes"
 
 /-- The calls the lowering owns: those `Elab.Calls.ownsCallee` accepted. After
 elaboration a `path` callee is one of this lane's `i64::…` intrinsics or an error
-already reported, so only that namespace is kept. -/
+already reported, so only that namespace is kept. A method call is this lane's when no
+earlier lowering hook claimed it: a `call_ref` through a struct field. -/
 def owns {ι : Type} (callee : Instr ι) : Bool :=
   match callee.desc with
-  | .structGet .. => false
   | .path ns _ => ns.desc == "i64"
   | _ => true
 
@@ -159,7 +158,7 @@ def lowerCall (callee : TypedInstr) (args : List TypedInstr) : LowerM (List TIns
   let t ← read
   let shape := classify (scope env (← get).locals) callee
   let calleeCode ← match shape with
-    | .direct _ | .path _ _ | .method _ _ => pure []
+    | .direct _ | .path _ _ => pure []
     | .tableNamed _ idx _ | .tableCast _ idx _ _ | .tableInline _ idx _ _ => recur idx
     | .ref => recur callee
   let argCode := (← args.mapM recur).flatten

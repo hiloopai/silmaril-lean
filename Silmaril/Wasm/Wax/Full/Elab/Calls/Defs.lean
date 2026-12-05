@@ -26,8 +26,7 @@ which instruction a call becomes:
 | `(t[i] as &ft)` | `t` is a table, not shadowed | `call_indirect $t (type $ft)` |
 | `(t[i] as &fn(…) -> …)` | `t` is a table, not shadowed | `call_indirect $t (param …) (result …)` |
 | `ns::name` | — | a wide-arithmetic intrinsic (`i64::add128`, …) |
-| `recv.meth` | — | a method intrinsic or a struct-field call: memory and gc lanes |
-| anything else | its value is `&ft`, `&?ft` or `&!ft` | `call_ref $ft` |
+| anything else, including `s.f` | its value is `&ft`, `&?ft` or `&!ft` | `call_ref $ft` |
 
 The named and the inline type use of `call_indirect` are kept apart: a cast to a named
 type gives `(type $ft)`, a cast to an inline signature gives the inline form.
@@ -43,14 +42,15 @@ local, and the frequencies may add up to at most 100%.
 
 ## What is not handled here
 
-* Method calls (`recv.meth(…)`): memory, table, atomic, SIMD, array and numeric
-  methods belong to the memory and gc lanes, and a call through a struct field needs
-  the gc lane's field access.
-* `v128::…` free intrinsics and `atomic::fence()` (memory lane) and `k::new`/`k::bind`
-  on a continuation type (handlers lane).
-
-  `elab?` and `Lower.Calls.lower?` decline these calls (`ownsCallee`), so the shared
-  dispatcher can offer the same `call` node to the lane that owns it.
+* Method intrinsics `recv.meth(…)`: memory, table, atomic and stack-switching methods,
+  SIMD vector ops (SIMD value lane), scalar numeric methods (numeric lane), array bulk
+  operations (gc). Those lanes claim them first; the calls lane is tried **last**.
+  A method call no lane claims is a call through a struct field, as upstream's
+  `type_indirect_call`: the callee `s.f` is elaborated through the dispatcher (gc
+  lane's `struct.get`) and the call is a `call_ref`.
+* `v128::…` paths (SIMD value lane), `atomic::fence()` (memory lane) and
+  `k::new`/`k::bind` on a continuation type (handlers lane): `elab?` and
+  `Lower.Calls.lower?` decline these (`ownsCallee`).
 * A callee typed by another lane is elaborated through the dispatcher callback; the
   call's argument checks use `Env.check`, so reference subtyping beyond equality is the
   gc lane's.
@@ -95,7 +95,6 @@ inductive Callee (ι : Type) where
   /-- `(t[i] as &fn(…) -> …)`. -/
   | tableInline (tab : Ident) (index : Instr ι) (nullable : Bool) (sign : FuncType)
   | path (ns name : Ident)
-  | method (recv : Instr ι) (meth : Ident)
   /-- Any other callee: a call through its function-reference value. -/
   | ref
 
@@ -120,7 +119,6 @@ def classify {ι : Type} (s : Scope) (callee : Instr ι) : Callee ι :=
   | .cast (.mk (.arrayGet (.mk (.get tab) _ _) idx) _ _) (.functype n sign) =>
     if (tableOf tab).isSome then .tableInline tab idx n sign else .ref
   | .path ns name => .path ns name
-  | .structGet recv meth => .method recv meth
   | _ => .ref
 
 /-- The wide-arithmetic intrinsics `i64::name` and their operand counts. -/
@@ -129,19 +127,13 @@ def wideArity : String → Option Nat
   | "mul_wide_s" | "mul_wide_u" => some 2
   | _ => none
 
-/-- Whether the calls lane owns a call with this callee. It declines:
-* method calls `recv.meth(…)`: memory, table, atomic, SIMD, array and numeric methods,
-  stack-switching methods, and calls through a struct field (gc);
-* `v128::` paths (SIMD value intrinsics) and `atomic::fence` (memory lane, #7748);
-* `k::new`/`k::bind` on a continuation type (handlers lane).
-
-Which lane takes the SIMD value intrinsics and the numeric methods is the wiring's
-decision. Every other
-callee, including an unknown `ns::name`, is this lane's. `atomic::fence()` is the
-memory lane's (#7748). -/
+/-- Whether the calls lane owns a call with this callee. It declines `v128::` paths
+(SIMD value lane), `atomic::fence` (memory lane, #7748) and `k::new`/`k::bind` on a
+continuation type (handlers lane). Every other callee is this lane's, including an
+unknown `ns::name` and a method call `recv.meth(…)`: the method lanes are tried before
+this one, so a method call that reaches it is a call through a struct field. -/
 def ownsCallee {ι : Type} (env : Env) (callee : Instr ι) : Bool :=
   match callee.desc with
-  | .structGet .. => false
   | .path ns n =>
     ns.desc != "v128" && !(ns.desc == "atomic" && n.desc == "fence") &&
       !env.contTypes.contains ns.desc
@@ -321,8 +313,6 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
       if env.contTypes.contains n then
         fail callee.info "a continuation constructor is not the calls lane's (`ownsCallee`)"
       else fail callee.info s!"unknown intrinsic `{ns.desc}::{name.desc}`"
-  | .method _ _ =>
-    fail callee.info "a method call is not the calls lane's (`ownsCallee`)"
   | .ref => do
     -- `t[i]` on a table of abstract `&?func` elements has no function type to call.
     if let .arrayGet (.mk (.get tab) _ _) _ := callee.desc then
@@ -388,8 +378,9 @@ def elabTailCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) 
 
 /-- The calls lane's entry: a `call` whose callee this lane owns (`ownsCallee`), every
 `tailCall`, a bare `path` and a stray `labelled`. Any other instruction, including a
-call whose callee is a method, a `v128::` intrinsic, `atomic::fence` or a continuation
-constructor, is not this lane's (`none`): the dispatcher offers it to another lane. -/
+call whose callee is a `v128::` intrinsic, `atomic::fence` or a continuation
+constructor, is not this lane's (`none`). The dispatcher must try this lane after the
+memory, SIMD, numeric-method, gc and handlers hooks. -/
 def elab? (i : Instr Loc) : Option (ElabM TypedInstr) :=
   match i.desc with
   | .call f args => if ownsCallee env f then some (elabCall env recur i f args) else none

@@ -73,4 +73,8 @@
   (call $apply2 (local.get $g) (i32.const 2))
 )
 (func $tailfence (return (atomic.fence)))
+(type $obj (struct (field $f (ref $ft))))
+(func $field (param $s (ref $obj)) (result i32)
+  (call_ref $ft (i32.const 1) (struct.get $obj $f (local.get $s)))
+)
 (elem declare func $named)
