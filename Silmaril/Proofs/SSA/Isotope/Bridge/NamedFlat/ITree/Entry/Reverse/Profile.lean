@@ -48,7 +48,10 @@ private theorem operand_reads {n : Nat} {names : Names V n} {op : Op V F} {out :
   | app f a =>
     obtain ⟨_, h, _⟩ := Option.map_eq_some_iff.mp read
     exact value_reads h reg member
-  | inl | inr | abort => cases read
+  | inl a | inr a =>
+    obtain ⟨_, h, _⟩ := Option.map_eq_some_iff.mp read
+    exact value_reads h reg member
+  | abort => cases read
 
 private theorem parent_reads {n : Nat} {names : Names V n} {binder reg : V}
     (ne : reg ≠ binder) (read : (bindName names binder reg).isSome = true) :

@@ -58,7 +58,11 @@ theorem operand_rename {n m : Nat} (ρ : Fin n → Fin m) {N₁ : Names V n} {N�
       simp only [operand]
       rw [value_rename ρ a h]
       cases value N₁ a <;> rfl
-  | inl _ | inr _ | abort _ => rfl
+  | inl a | inr a =>
+      simp only [operand]
+      rw [value_rename ρ a h]
+      cases value N₁ a <;> rfl
+  | abort _ => rfl
 
 theorem term_rename (index : K → Option (Fin labels)) :
     ∀ {n m : Nat} (ρ : Fin n → Fin m) {N₁ : Names V n} {N₂ : Names V m} (t : CFG.Term V K F),

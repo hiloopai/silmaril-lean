@@ -36,7 +36,11 @@ theorem operand_opFree {n : Nat} (names : Names V n) (o : Op V F) (hc : o.callFr
   cases o with
   | val v => exact value_opFree names v h
   | app => simp [Op.callFree] at hc
-  | inl | inr | abort => simp [operand] at h
+  | inl v | inr v =>
+    simp only [operand, Option.map_eq_some_iff] at h
+    obtain ⟨a, ha, rfl⟩ := h
+    simpa [opFree] using value_opFree names v ha
+  | abort => simp [operand] at h
 
 variable [DecidableEq V]
 

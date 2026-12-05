@@ -54,7 +54,11 @@ private theorem operand_erased (src : Op V F) {names : Names V n} {target : Tm E
     obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp compiled
     simp only [erase, LambdaSSA.Semantics.Erasure.term, value_erased instr bad arg ha agrees, pure_bind]
     rfl
-  | inl | inr | abort => cases compiled
+  | inl v | inr v =>
+    obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp compiled
+    simp only [erase, LambdaSSA.Semantics.Erasure.term, value_erased instr bad v ha agrees, pure_bind]
+    rfl
+  | abort => cases compiled
 
 variable [DecidableEq V] [Iterate m]
 

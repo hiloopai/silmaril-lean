@@ -3281,10 +3281,39 @@ The continuation cannot jump back to its own label.
       - Tests (`Mutable/Typed/Example/Thms`): `loopR` and `staleR` are
         typed, and the iff follows from the sources. `injR`, which writes
         `r := inl ()`, is not typed.
+    - **Checked injection writes**
+      ([`Mutable/Check/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Check/Thms.lean)).
+      - `NamedFlat.operand` now elaborates `inl v` and `inr v` to
+        unannotated SSA injections; `abort` stays rejected. Every
+        simulation and structural proof over `operand` gained the injection
+        case.
+        - Erasure, the `Part` semantics, instruction maps, renaming and
+          versioned reverse reads cover it directly.
+        - The public structural admission is for program compilers that emit
+          no injections, now stated explicitly (`code_noInj`).
+      - `opCheck Γ expected o`: a raw injection is accepted only against a
+        known expected sum `A + B`, with its payload synthesizing `A` (or
+        `B`). It never synthesizes its own type.
+      - `bodyTypedD decl` checks every `let1 x o` against `decl x`.
+        `regTypedD` declares the register `r : T`, and takes explicit
+        annotations for any other binder initialized by an injection.
+      - Preservation: `opCheck_typed'`, `body_typedD'`, and
+        `body_version_typedD'`, where versioned binders inherit
+        `(x, n) ↦ decl x`.
+      - `RegSource.compiledRegionValidity_iff_choiceObs_checked`: the
+        compiled iff with the direct witness. #8242's `regTyped` theorem is
+        kept.
+      - Tests
+        ([`Mutable/Check/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Check/Example/Thms.lean)):
+        - `injR` (`r := inl ()`) compiles exactly to `injG`, checks from the
+          source, and instantiates the iff against `loopR`;
+        - `r := inl y`, with `y : unit + unit`, is rejected against the left
+          summand `unit`;
+        - a fresh `t := inl ()` needs an annotation;
+        - synthesis alone still rejects `injR`.
     - Not covered:
-      - Typing for every `RegSource`: only the typed sub-fragment is
-        proved. Injection writes still go through `Body.check?` on the
-        compiled table.
+      - Typing for every `RegSource`: `abort`, and injections whose
+        expected type is neither a declared register nor an annotation.
       - Several registers or non-`unit` block arguments.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
@@ -5589,9 +5618,10 @@ The continuation cannot jump back to its own label.
   hypothesis, and a wrong packet type fails it though the scope checks
   hold. The later items give a typing certificate on the φ graph and
   derive the check from it, at packet types computed from the φ rows and
-  the record. The default
-  elaborator is unchanged, and a φ graph with an explicit injection is
-  outside the fragment and does not elaborate.
+  the record. A φ graph with an explicit injection is outside the plain φ
+  fragment. Since the elaborator learned to emit unannotated injections,
+  its lowering elaborates, and only a check against an expected sum type
+  can type it.
   [Source checks](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Elaborates/Defs.lean) ·
   [The elaboration succeeds](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Elaborates/Thms.lean) ·
   [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)

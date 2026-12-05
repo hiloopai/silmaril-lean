@@ -34,7 +34,11 @@ private theorem operand_map {n : Nat} (ns : Names V n) (a : Op V F) :
     simp only [operand, Op.mapOp]
     rw [value_map f ns a]
     simp only [Option.map_map, Function.comp_def, LetCase.LocallyNameless.Tm.mapInstr]
-  | inl | inr | abort => rfl
+  | inl a | inr a =>
+    simp only [operand, Op.mapOp]
+    rw [value_map f ns a]
+    simp only [Option.map_map, Function.comp_def, LetCase.LocallyNameless.Tm.mapInstr]
+  | abort => rfl
 
 variable [DecidableEq V] {labels : Nat} (idx : K → Option (Fin labels))
 

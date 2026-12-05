@@ -58,6 +58,22 @@ def opTy (Γ : TyCtx V α) : Op V Φ → Option (Ty α)
   | .app f a => if valTy Γ a = some (instrSrc (τ := Ty α) f) then some (instrTrg (τ := Ty α) f) else none
   | _ => none
 
+/-- **Checking an operand against an expected type.** Values and primitives
+synthesize their type as in `opTy`. A raw injection `inl v` (or `inr v`) is
+accepted only against a known expected sum type `A + B`, with `v`
+synthesizing `A` (or `B`). Without an expected sum type it is rejected: an
+unannotated injection does not synthesize its own type. -/
+def opCheck (Γ : TyCtx V α) (expected : Option (Ty α)) : Op V Φ → Option (Ty α)
+  | .inl v =>
+      match expected with
+      | some (.coprod A B) => if valTy Γ v = some A then some (.coprod A B) else none
+      | _ => none
+  | .inr v =>
+      match expected with
+      | some (.coprod A B) => if valTy Γ v = some B then some (.coprod A B) else none
+      | _ => none
+  | o => opTy Γ o
+
 /-- **Name resolution agrees with the context**: every typed register
 resolves to a slot of that type. -/
 def Agree {n : Nat} (names : Names V n) (γ : BoundCtx (Ty α) n) (Γ : TyCtx V α) : Prop :=
@@ -90,6 +106,21 @@ def bodyTyped (jump : TyCtx V α → K → Ty α → Bool) : TyCtx V α → CFG.
   | Γ, .let2 x y o β =>
       match opTy Γ o with
       | some (.product A B) => bodyTyped jump ((Γ.set x A).set y B) β
+      | _ => false
+  | Γ, .term τ => termTyped jump Γ τ
+
+/-- **Typing with declared binders.** As `bodyTyped`, but each `let1 x o`
+checks `o` against the declared type `decl x` (`opCheck`). Declarations are
+the explicit typed witnesses for binders whose operand is an injection. -/
+def bodyTypedD (decl : V → Option (Ty α)) (jump : TyCtx V α → K → Ty α → Bool) :
+    TyCtx V α → CFG.Body V K Φ → Bool
+  | Γ, .let1 x o β =>
+      match opCheck Γ (decl x) o with
+      | some A => bodyTypedD decl jump (Γ.set x A) β
+      | none => false
+  | Γ, .let2 x y o β =>
+      match opTy Γ o with
+      | some (.product A B) => bodyTypedD decl jump ((Γ.set x A).set y B) β
       | _ => false
   | Γ, .term τ => termTyped jump Γ τ
 
