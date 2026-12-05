@@ -17,10 +17,11 @@ namespace Silmaril.Proofs.Cerberus.Bmc.InitializedGuardReadout
 open Silmaril.Cerberus Core Core.Dynamics
 open Bmc Bmc.CoreAdapter Bmc.CorePreexec Bmc.CoreVariadic Bmc.Preexec Bmc.PreexecCat Bmc.InitializedGuardReadout
 open Bmc.ConcreteSelection (Evaluates Erases)
+open Bmc.DirectScalarCandidate (sequenceSites armSequenceSites SeqSite)
 
 variable {σ a : Type}
 
-theorem collects_unique {file : Program} {fuel : Nat} {results : ReadResults} {env : Env}
+theorem collects_unique {file : Program} {fuel : Nat} {results : ReadCells} {env : Env}
     {p : Path} {e : E Codec.wireModel a} {xs ys : List ActionId}
     (h : Collects file fuel results env p e xs) (h' : Collects file fuel results env p e ys) : xs = ys := by
   refine Collects.rec
@@ -65,7 +66,7 @@ theorem collects_unique {file : Program} {fuel : Nat} {results : ReadResults} {e
   · intro _ _ _ _ _ _ _ _ _ ihl ihr _ hh
     cases hh with | cons hl hr => rw [ihl _ hl, ihr _ hr]
 
-private theorem collect_seq {file : Program} {fuel : Nat} {results : ReadResults} {env body : Env} {p : Path}
+private theorem collect_seq {file : Program} {fuel : Nat} {results : ReadCells} {env body : Env} {p : Path}
     {ann : List Annot} {pat : Pattern Sym} {x y : E Codec.wireModel a} {xs ys : List ActionId} (mode : SeqMode)
     (hm : sequenceEnv results p env pat = some body) (hl : Collects file fuel results env (child p 0) x xs)
     (hr : Collects file fuel results body (child p 1) y ys) :
@@ -105,13 +106,19 @@ private theorem selected_action {p : Path} {act : PolarizedAction Codec.wireMode
 private def Agrees (ρ : CoreGuard.Bindings Sym σ) (env : Env) (v : σ) : Prop :=
   ∀ s g, ρ s = some g → env.lookup s = some (boolean (g v))
 
+private theorem ready_mono {results : ReadCells} {l r : List (SeqSite Codec.wireModel a)} {xs ys : List ActionId}
+    (h : Ready results r ys) (hs : ∀ s ∈ l, s ∈ r) (hi : ∀ i ∈ xs, i ∈ ys) : Ready results l xs :=
+  fun q pann s x y hm ha => h q pann s x y (hs _ hm) (hi _ ha)
+
 private def Readout (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E Codec.wireModel a) (r : Result σ) : Prop :=
-  ∃ n, ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadResults), n ≤ fuel → Agrees ρ env v →
+  ∃ n, ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadCells), n ≤ fuel → Agrees ρ env v →
+    Ready results (sequenceSites p e) (selected v r.plan.actions) →
     Collects file fuel results env p e (selected v r.plan.actions)
 
 private def ArmsReadout (ρ : CoreGuard.Bindings Sym σ) (p : Path) (i : Nat)
     (xs : List (E Codec.wireModel a)) (rs : List (Result σ)) : Prop :=
-  ∃ n, ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadResults), n ≤ fuel → Agrees ρ env v →
+  ∃ n, ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadCells), n ≤ fuel → Agrees ρ env v →
+    Ready results (armSequenceSites p i xs) (selected v (rs.flatMap (fun r => r.plan.actions))) →
     CollectsArms file fuel results env p i xs (selected v (rs.flatMap (fun r => r.plan.actions)))
 
 private theorem readout_discard {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot} {ty : BaseType}
@@ -120,19 +127,33 @@ private theorem readout_discard {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann
     Readout ρ p (.mk ann (CoreDirectData.seqNode mode (.mk pann (.base (none, ty))) x y)) (l.seq mode r) := by
   obtain ⟨nl, hl⟩ := hl
   obtain ⟨nr, hr⟩ := hr
-  refine ⟨max nl nr, fun file env v fuel results hn he => ?_⟩
+  refine ⟨max nl nr, fun file env v fuel results hn he hs => ?_⟩
+  change Ready _ _ (selected v (l.plan.actions ++ r.plan.actions)) at hs
   change Collects file fuel results env p _ (selected v (l.plan.actions ++ r.plan.actions))
-  rw [selected_append]
-  exact collect_seq mode rfl (hl file env v fuel results (by omega) he) (hr file env v fuel results (by omega) he)
+  rw [selected_append] at hs ⊢
+  cases mode <;> rw [CoreDirectData.seqNode, sequenceSites] at hs <;>
+    exact collect_seq _ rfl
+      (hl file env v fuel results (by omega) he (ready_mono hs
+        (fun _ h => List.mem_cons_of_mem _ (List.mem_append_left _ h)) (fun _ h => List.mem_append_left _ h)))
+      (hr file env v fuel results (by omega) he (ready_mono hs
+        (fun _ h => List.mem_cons_of_mem _ (List.mem_append_right _ h)) (fun _ h => List.mem_append_right _ h)))
 
 private theorem store_readout {ρ : CoreGuard.Bindings Sym σ} {p : Path} {e : E Codec.wireModel a} {r : Result σ}
     {shape : IntegerBaseType × Sym × Sym} (hs : CoreDirectData.storeShape e = some shape)
-    (h : Lowers ρ p e r) (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadResults) :
-    Collects file fuel results env p e (selected v r.plan.actions) := by
+    (h : Lowers ρ p e r) (v : σ) : selected v r.plan.actions = [pathId p] ∧
+    ∀ (file : Program) (env : Env) (fuel : Nat) (results : ReadCells),
+      Collects file fuel results env p e (selected v r.plan.actions) := by
   unfold CoreDirectData.storeShape at hs
   split at hs
   · cases h with
-    | action hc => rw [selected_action hc]; exact .action
+    | action hc => exact ⟨selected_action hc v, by intros; rw [selected_action hc]; exact .action⟩
+  · contradiction
+
+private theorem load_sites {p : Path} {e : E Codec.wireModel a} {shape : IntegerBaseType × Sym}
+    (hs : CoreDirectData.loadShape e = some shape) : sequenceSites p e = [] := by
+  unfold CoreDirectData.loadShape at hs
+  split at hs
+  · simp [sequenceSites]
   · contradiction
 
 private theorem readout_direct {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot} {s : Sym}
@@ -142,13 +163,22 @@ private theorem readout_direct {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann 
       (l.seq mode r) := by
   unfold CoreDirectData.Link at hw
   split at hw
-  next _ hs =>
+  next hx hy =>
     obtain ⟨n, hl⟩ := hl
-    refine ⟨n, fun file env v fuel results hn he => ?_⟩
+    refine ⟨n, fun file env v fuel results hn he hs => ?_⟩
+    obtain ⟨hi, hstore⟩ := store_readout hy hr v
+    change Ready _ _ (selected v (l.plan.actions ++ r.plan.actions)) at hs
     change Collects file fuel results env p _ (selected v (l.plan.actions ++ r.plan.actions))
-    rw [selected_append]
-    exact collect_seq mode rfl (hl file env v fuel results hn he)
-      (store_readout hs hr file (extendEnv [(s, DirectScalarCandidate.specifiedInt (results (child p 0)))] env) v fuel results)
+    rw [selected_append] at hs ⊢
+    have hsite : (p, .mk pann (.base (some s, .loaded .integer)), x, y) ∈
+        sequenceSites p (.mk ann (CoreDirectData.seqNode mode (.mk pann (.base (some s, .loaded .integer))) x y)) := by
+      cases mode <;> rw [CoreDirectData.seqNode, sequenceSites] <;> exact List.mem_cons_self
+    obtain ⟨z, hz⟩ := hs _ _ _ _ _ hsite (List.mem_append_right _ (by simp [hi]))
+    have hm : sequenceEnv results p env (.mk pann (.base (some s, .loaded .integer))) =
+        some (extendEnv [(s, DirectScalarCandidate.specifiedInt z)] env) := by
+      simp only [sequenceEnv, hz]; rfl
+    exact collect_seq mode hm (hl file env v fuel results hn he (by simp [Ready, load_sites hx]))
+      (hstore file _ fuel results)
   next => contradiction
 
 private theorem lowers_readout {ρ : CoreGuard.Bindings Sym σ} {p : Path} {e : E Codec.wireModel a} {r : Result σ}
@@ -156,9 +186,9 @@ private theorem lowers_readout {ρ : CoreGuard.Bindings Sym σ} {p : Path} {e : 
   refine Lowers.rec (motive_1 := fun ρ p e r _ => Readout ρ p e r)
     (motive_2 := fun ρ p i xs rs _ => ArmsReadout ρ p i xs rs)
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
-  · intros; exact ⟨0, fun _ _ _ _ _ _ _ => .pure⟩
+  · intros; exact ⟨0, fun _ _ _ _ _ _ _ _ => .pure⟩
   · intro ρ p ann act entry hc
-    exact ⟨0, fun _ _ v _ _ _ _ => by rw [selected_action hc v]; exact .action⟩
+    exact ⟨0, fun _ _ v _ _ _ _ _ => by rw [selected_action hc v]; exact .action⟩
   · intro ρ p ann pann ty x y l r _ _ hl hr
     exact readout_discard .weak hl hr
   · intro ρ p ann pann ty x y l r _ _ hl hr
@@ -171,50 +201,63 @@ private theorem lowers_readout {ρ : CoreGuard.Bindings Sym σ} {p : Path} {e : 
     obtain ⟨c', nc, hc, heval⟩ := CoreGuard.produce_sound ρ c g hguard
     obtain ⟨nl, hl⟩ := hl
     obtain ⟨nr, hr⟩ := hr
-    refine ⟨max nc (max nl nr), fun file env v fuel results hn he => ?_⟩
+    refine ⟨max nc (max nl nr), fun file env v fuel results hn he hs => ?_⟩
     have hv : Evaluates file fuel env c (g v) := ⟨c', .of_lowers hc, heval file env v fuel (by omega) he⟩
-    rw [selected_branch]
+    rw [selected_branch] at hs ⊢
+    rw [sequenceSites] at hs
     exact .branch hv (by
       cases hb : g v with
-      | false => exact hr file env v fuel results (by omega) he
-      | true => exact hl file env v fuel results (by omega) he)
+      | false =>
+        exact hr file env v fuel results (by omega) he
+          (ready_mono (by simpa [hb] using hs) (fun _ h => List.mem_append_right _ h) (fun _ h => h))
+      | true =>
+        exact hl file env v fuel results (by omega) he
+          (ready_mono (by simpa [hb] using hs) (fun _ h => List.mem_append_left _ h) (fun _ h => h)))
   · intro ρ p ann pann s rhs x r g hguard _ ih
     obtain ⟨rhs', ng, hg, hs⟩ := ScopedBody.let_rhs_sound ρ s pann rhs g hguard
     obtain ⟨nx, ih⟩ := ih
-    refine ⟨max ng nx, fun file env v fuel results hn he => ?_⟩
+    refine ⟨max ng nx, fun file env v fuel results hn he hready => ?_⟩
+    rw [sequenceSites] at hready
     obtain ⟨hv, hp, hchild⟩ := hs file env v fuel (by omega) he
-    exact .let_ ⟨rhs', .of_lowers hg, hv⟩ hp (ih file _ v fuel results (by omega) hchild)
+    exact .let_ ⟨rhs', .of_lowers hg, hv⟩ hp (ih file _ v fuel results (by omega) hchild hready)
   · intro ρ p ann x r _ hx
     obtain ⟨n, hx⟩ := hx
-    exact ⟨n, fun file env v fuel results hn he => .bound (hx file env v fuel results hn he)⟩
+    refine ⟨n, fun file env v fuel results hn he hs => .bound ?_⟩
+    rw [sequenceSites] at hs
+    exact hx file env v fuel results hn he hs
   · intro ρ p ann xs rs _ _ hx
     obtain ⟨n, hx⟩ := hx
-    refine ⟨n, fun file env v fuel results hn he => .par ?_⟩
-    simpa [Result.par, Plan.par, List.flatMap_map, Function.comp_def] using hx file env v fuel results hn he
-  · intros; exact ⟨0, fun _ _ _ _ _ _ _ => .nil⟩
+    refine ⟨n, fun file env v fuel results hn he hs => .par ?_⟩
+    simp only [sequenceSites, Result.par, Plan.par, List.flatMap_map] at hs ⊢
+    exact hx file env v fuel results hn he hs
+  · intros; exact ⟨0, fun _ _ _ _ _ _ _ _ => .nil⟩
   · intro ρ p i x xs r rs _ _ hx hrs
     obtain ⟨nx, hx⟩ := hx
     obtain ⟨nr, hrs⟩ := hrs
-    refine ⟨max nx nr, fun file env v fuel results hn he => ?_⟩
-    rw [List.flatMap_cons, selected_append]
-    exact .cons (hx file env v fuel results (by omega) he) (hrs file env v fuel results (by omega) he)
+    refine ⟨max nx nr, fun file env v fuel results hn he hs => ?_⟩
+    rw [List.flatMap_cons, selected_append] at hs ⊢
+    rw [armSequenceSites] at hs
+    exact .cons (hx file env v fuel results (by omega) he (ready_mono hs
+      (fun _ h => List.mem_append_left _ h) (fun _ h => List.mem_append_left _ h)))
+      (hrs file env v fuel results (by omega) he (ready_mono hs
+        (fun _ h => List.mem_append_right _ h) (fun _ h => List.mem_append_right _ h)))
 
 theorem profile_readout {param : Bmc.ScalarParamInit.Parameter} {input : ScalarParamInit.ScalarInputs param}
     {keys : CoreDirectData.InputKeys} {e : E Codec.wireModel a}
     (p : InitializedCandidate.Profile σ param input keys e) :
-    ∃ n, ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadResults), n ≤ fuel →
-      Collects file fuel results env [] e (ordinaryIds p v) := by
+    ∃ n, ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat) (results : ReadCells), n ≤ fuel →
+      Ready results (sequenceSites [] e) (ordinaryIds p v) → Collects file fuel results env [] e (ordinaryIds p v) := by
   have hd := (generate_direct_closed _ _ _ p.body.checked).1
   obtain ⟨n, hn⟩ := lowers_readout hd
-  refine ⟨n, fun file env v fuel results hf => ?_⟩
+  refine ⟨n, fun file env v fuel results hf hs => ?_⟩
   have hall := source_carrier p.body.generated.val.body.plan (CoreDirectData.candidates p.body.generated.val.data)
   have hactions : p.metadata.preexec.actions = p.body.generated.val.body.plan.actions := by
     rw [p.ordinary_actions]
     change p.body.generated.val.preexec.actions = _
     unfold DirectResult.preexec
     simpa [allActions, hall.1] using hall.2
-  rw [ordinaryIds, hactions]
-  exact hn file env v fuel results hf (by simp [Agrees])
+  rw [ordinaryIds, hactions] at hs ⊢
+  exact hn file env v fuel results hf (by simp [Agrees]) hs
 
 theorem ordinary_active_iff {param : ScalarParamInit.Parameter} {input : ScalarParamInit.ScalarInputs param}
     {keys : CoreDirectData.InputKeys} {e : E Codec.wireModel a}
@@ -234,14 +277,18 @@ theorem ordinary_active_iff {param : ScalarParamInit.Parameter} {input : ScalarP
 
 theorem motif_pointer_frame {keys : CoreDirectData.InputKeys} {s ptr : Sym} {x y : E Codec.wireModel a}
     (h : CoreDirectData.Link keys s x y) (hptr : keys ptr.key = true) (p : Path) (pann : List Annot)
-    (results : ReadResults) (env body : Env)
+    (results : ReadCells) (env body : Env)
     (hb : sequenceEnv results p env (.mk pann (.base (some s, .loaded .integer))) = some body) :
     body.lookup ptr = env.lookup ptr := by
   unfold CoreDirectData.Link at h
   split at h <;> try contradiction
   have hne : ptr.key ≠ s.key := fun he => by rw [he, h.2.2.2.2] at hptr; contradiction
-  change some (extendEnv [(s, DirectScalarCandidate.specifiedInt (results (child p 0)))] env) = some body at hb
-  cases hb
-  exact InitializedPointerEnv.named_scope_frame env ptr s pann (.loaded .integer) _ _ rfl hne
+  cases hz : results p with
+  | none => simp [sequenceEnv, hz] at hb
+  | some z =>
+    simp only [sequenceEnv, hz] at hb
+    change some (extendEnv [(s, DirectScalarCandidate.specifiedInt z)] env) = some body at hb
+    cases hb
+    exact InitializedPointerEnv.named_scope_frame env ptr s pann (.loaded .integer) _ _ rfl hne
 
 end Silmaril.Proofs.Cerberus.Bmc.InitializedGuardReadout

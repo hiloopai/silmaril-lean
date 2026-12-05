@@ -74,6 +74,14 @@ theorem named_lookup (s t : Sym) (z : Int) (env : Env) :
       if t.key = s.key then some (specifiedInt z) else env.lookup t :=
   Proofs.Cerberus.Bmc.DirectScalarCandidate.named_lookup s t z env
 
+/-- A direct link evaluates its immediate store RHS after matching a specified
+integer at the actual result pattern. This does not evaluate the load. -/
+theorem bound_store_rhs {s : Sym} {x y : E Codec.wireModel a} (hl : CoreDirectData.Link keys s x y)
+    {p : CoreAdapter.Path} {act : CoreStoreValue.StoreSyntax a} (hr : (p, act) ∈ occurrences p y)
+    (ann : List Annot) (file : Program) (env : Env) (z : Int) :
+    BoundOperand (.mk ann (.base (some s, .loaded .integer))) file env act z :=
+  Proofs.Cerberus.Bmc.DirectScalarCandidate.store_after_bind hl hr ann file env z
+
 /-- Evaluate the actual covered store operand with a supplied load result.
 The only dynamics translation here is #8085's operand erasure. -/
 theorem NamedStoreMotif.boundOperand {src dst : Occurrence Codec.wireModel a}

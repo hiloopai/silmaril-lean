@@ -16,19 +16,26 @@ variable {a : Type}
 has no RF or memory semantics. -/
 abbrev ReadResults := Path → Int
 
+/-- Optional read observations indexed by the actual sequence site. Only
+selected named motifs consult this map. -/
+abbrev ReadCells := Path → Option Int
+
+def ReadResults.cells (results : ReadResults) : ReadCells := fun q => some (results (child q 0))
+
 /-- Scope for the right child, with no termination premise. A named motif
 matches the supplied result; wildcard sequences keep the parent scope. -/
-def sequenceEnv (results : ReadResults) (p : Path) (env : Env) (pat : Pattern Sym) : Option Env :=
+def sequenceEnv (results : ReadCells) (p : Path) (env : Env) (pat : Pattern Sym) : Option Env :=
   match pat with
   | .mk _ (.base (none, _)) => some env
-  | .mk _ (.base (some _, .loaded .integer)) => DirectScalarCandidate.bindResult pat (results (child p 0)) env
+  | .mk _ (.base (some _, .loaded .integer)) =>
+    (results p).bind (fun z => DirectScalarCandidate.bindResult pat z env)
   | _ => none
 
 mutual
 /-- Selected ordinary IDs in source order. Read only the pure predicates and
 let RHSs reached on the selected paths. This is lexical readout, not Core
 stepping: there is no pure-result evaluation, action execution or joining. -/
-inductive Collects (file : Program) (fuel : Nat) (results : ReadResults) :
+inductive Collects (file : Program) (fuel : Nat) (results : ReadCells) :
     Env → Path → E Codec.wireModel a → List ActionId → Prop where
   | pure {env : Env} {p : Path} {ann : List Annot} {pe : TypedPure} :
       Collects file fuel results env p (.mk ann (.pure pe)) []
@@ -60,7 +67,7 @@ inductive Collects (file : Program) (fuel : Nat) (results : ReadResults) :
       CollectsArms file fuel results env p 0 xs ids → Collects file fuel results env p (.mk ann (.par xs)) ids
 
 /-- Each parallel arm starts in the same lexical parent environment. -/
-inductive CollectsArms (file : Program) (fuel : Nat) (results : ReadResults) :
+inductive CollectsArms (file : Program) (fuel : Nat) (results : ReadCells) :
     Env → Path → Nat → List (E Codec.wireModel a) → List ActionId → Prop where
   | nil {env : Env} {p : Path} {i : Nat} : CollectsArms file fuel results env p i [] []
   | cons {env : Env} {p : Path} {i : Nat} {x : E Codec.wireModel a} {xs : List (E Codec.wireModel a)}
@@ -75,5 +82,12 @@ def ordinaryIds {σ : Type} {param : ScalarParamInit.Parameter} {input : ScalarP
     {keys : CoreDirectData.InputKeys} {e : E Codec.wireModel a}
     (p : InitializedCandidate.Profile σ param input keys e) (v : σ) : List ActionId :=
   (p.metadata.preexec.actions.filter (fun a => a.guard v)).map Preexec.Action.id
+
+/-- The partial observation need only be present at selected named motifs.
+The right-action ID identifies selection, not report visibility. -/
+def Ready (results : ReadCells) (sites : List (DirectScalarCandidate.SeqSite Codec.wireModel a))
+    (ids : List ActionId) : Prop :=
+  ∀ q pann s x y, (q, .mk pann (.base (some s, .loaded .integer)), x, y) ∈ sites →
+    pathId (child q 1) ∈ ids → ∃ z, results q = some z
 
 end Silmaril.Cerberus.Bmc.InitializedGuardReadout

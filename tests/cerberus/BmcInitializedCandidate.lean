@@ -4,6 +4,8 @@ import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
+import Silmaril.Cerberus.Bmc.InitializedModelReadout.Thms
+import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
 import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Thms
@@ -16,6 +18,8 @@ meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedModelReadout.Defs
+meta import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Defs
@@ -340,7 +344,7 @@ example : ∃ rhs', ConcreteSelection.Erases slowRhs rhs' ∧
 -- Construct a concrete witness with only two units of fuel per selected
 -- pure operand. No proof of evaluation is supplied for the inactive RHS.
 open InitializedGuardReadout in
-example : Collects file 2 (fun _ => -7) readoutEnv [] readoutTree readoutIds := by
+example : Collects file 2 (fun _ => some (-7)) readoutEnv [] readoutTree readoutIds := by
   refine .let_ (b := true) (bs := [(boolKey, .true)]) ⟨_, .true_ [], rfl⟩ rfl ?_
   refine .weak (pat := .mk [] (.base (none, .unit))) (xs := readoutIds.take 3) (ys := readoutIds.drop 3) rfl ?_ ?_
   · refine .par (.cons (l := readoutIds.take 2) ?_
@@ -350,6 +354,62 @@ example : Collects file 2 (fun _ => -7) readoutEnv [] readoutTree readoutIds := 
         (.bound (.weak (pat := loadedPattern binder) rfl .action .action))
     · exact .branch (b := true) ⟨_, .sym [] boolRef, rfl⟩ .action
   · exact .branch (b := true) ⟨_, .sym [] boolRef, rfl⟩ .action
+
+-- Only the false arm's motif gets cells. Both motifs remain in the exact
+-- copy table, but the partial readout does not bind the inactive one.
+private def modelTree : EE := boolLet boolKey falseExpr (branch (boolSym boolRef) tree tree)
+private def inactiveMotif : CoreAdapter.Path := [0, 0]
+private def selectedMotif : CoreAdapter.Path := [0, 1]
+
+-- The selected path can be read with just one successful cell lookup.
+-- There is no premise, including a presence premise, at the untaken site.
+open InitializedGuardReadout in
+example (cells : ReadCells) (h : cells selectedMotif = some (-7)) :
+    Collects file 1 cells readoutEnv [] modelTree [pathId [0, 1, 0], pathId [0, 1, 1]] := by
+  refine .let_ (b := false) (bs := [(boolKey, .false)]) ⟨_, .false_ [], rfl⟩ rfl ?_
+  refine .branch (b := false) ⟨_, .sym [] boolRef, rfl⟩ ?_
+  let env := Core.Dynamics.extendEnv [(boolKey, .false)] readoutEnv
+  have hb : sequenceEnv cells selectedMotif env (loadedPattern binder) =
+      DirectScalarCandidate.bindResult (loadedPattern binder) (-7) env := by
+    unfold loadedPattern
+    rw [sequenceEnv, h]
+    rfl
+  exact .weak (pat := loadedPattern binder) hb .action .action
+
+private def modelReadoutRegression : Bool := Id.run do
+  let some p := compile Unit param input keys modelTree | return false
+  let [(l₀, r₀), (l₁, r₁)] := p.table.pairs | return false
+  let some projected := InitializedPointerEnv.project p readoutEnv target | return false
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let obs := InitializedThreads.observations projected flags
+  let some loc := p.location obs | return false
+  let fixed := p.fixed () obs loc
+  let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨fun _ => p.init, fun i => i.val⟩
+  let values : ScalarValues (ids p.metadata.preexec).length :=
+    ⟨fun i => if i == l₁ then some (-7) else none,
+      fun i => if i == p.init || i == r₁ then some (-7) else none⟩
+  let model := ScalarRfScript.encode w values
+  let hr := encodedRange w values
+  let decoded := ScalarRfScript.decodeValues _ model
+  let choices := WitnessSmt.decode model hr
+  let cells := InitializedModelReadout.cells p fixed.active decoded
+  let bodyEnv := Core.Dynamics.extendEnv [(boolKey, .false)] readoutEnv
+  let some storeEnv := InitializedGuardReadout.sequenceEnv cells selectedMotif bodyEnv (loadedPattern binder)
+    | return false
+  let [_, _, _, (_, store)] := occurrences [] modelTree | return false
+  let some rows := InitializedReport.decodeRows projected flags () model hr false | return false
+  let chosen := [pathId [0, 1, 0], pathId [0, 1, 1]]
+  return checkBounded p obs loc choices decoded && choices.rf l₁ == p.init &&
+    InitializedModelReadout.pairAt p inactiveMotif == some (l₀, r₀) &&
+    InitializedModelReadout.pairAt p selectedMotif == some (l₁, r₁) &&
+    (decoded.readResult l₀).isNone && (decoded.storePayload r₀).isNone && (cells inactiveMotif).isNone &&
+    (InitializedGuardReadout.sequenceEnv cells inactiveMotif bodyEnv (loadedPattern binder)).isNone &&
+    cells selectedMotif == some (-7) && CoreStoreValue.evaluate file storeEnv store == some (-7) &&
+    (InitializedModelReadout.cells p fixed.active { decoded with storePayload := fun _ => some 8 }
+      selectedMotif).isNone &&
+    InitializedGuardReadout.ordinaryIds p () == chosen && rows.map (fun row => row.erase.id) == chosen
+
+#guard modelReadoutRegression
 
 private def inactive : EE :=
   .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) tree)
