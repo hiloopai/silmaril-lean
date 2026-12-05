@@ -42,7 +42,9 @@ observation or rank argument and no outer-loop induction.
   `S`. Inner loops may still occur inside a phase.
 - *State*: no finiteness is needed. `S`, the `Mᵢ` and `B` are arbitrary
   types. Finite enumerated states are needed only to compose with the
-  observational quotient (#7831), which this file does not do.
+  observational quotient (#7831). That composition is
+  `PChain.batched_abortEquiv_iff_obsRuns` in
+  `Bridge/Acyclic/FlatLetCase/Iter/Observe/Chain/Thms.lean`.
 -/
 
 public section
@@ -68,6 +70,22 @@ theorem regroup_abortEquiv (hc : WT Γ B S S c) (ha : HasType Φ Γ β a S) :
 theorem entry_hasType (hc : WT Γ B S S c) (ha : HasType Φ Γ β a S) :
     HasType Φ Γ β (c.entry a) (c.splitState S) :=
   entry_hasType_proof hc ha
+
+omit [TypeFormers τ] [DecidableEq ν] [HasTy Φ τ] in
+/-- The batch commutes with renaming of its input. -/
+theorem batch_rename (c : Chain τ ν Φ) {m k : Nat} (ρ : Fin m → Fin k) (v : Tm ν Φ m) :
+    Tm.rename ρ (c.batch v) = c.batch (Tm.rename ρ v) :=
+  Chain.rename_batch c ρ v
+
+omit [TypeFormers τ] [DecidableEq ν] [HasTy Φ τ] in
+theorem splitWith_last' (r q : Tm ν Φ 1) {m : Nat} (v : Tm ν Φ m) :
+    splitWith r (Chain.last (τ := τ) q) v = .case v (pl (.bv 0) r) (pl (.bv 0) q) := by
+  rw [splitWith]
+
+omit [TypeFormers τ] [DecidableEq ν] [HasTy Φ τ] in
+theorem splitWith_cons' (r p : Tm ν Φ 1) (M : τ) (c : Chain τ ν Φ) {m : Nat} (v : Tm ν Φ m) :
+    splitWith r (.cons p M c) v = splitWith (.case (.bv 0) (Rk r (.bv 0)) (Pk p (.bv 0))) c.inlLast v := by
+  rw [splitWith]
 
 section Three
 

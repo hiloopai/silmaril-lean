@@ -2458,10 +2458,31 @@ The continuation cannot jump back to its own label.
     is on the continuation tag a phase chooses, and no pure test is moved
     between phases; the phases form a chain, so silent cycles between
     phases are not represented (loops inside one phase are allowed); no
-    finiteness of state is needed. Composing with the constructed quotient
-    to equate two batched programs from whole-run observations would also
-    need the split bodies in its finite one-request fragment; that is not
-    stated.
+    finiteness of state is needed.
+    Batched one-request phase chains reflect from whole-run observations
+    ([`PChain.batched_abortEquiv_iff_obsRuns`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Chain/Thms.lean)).
+    A `PChain` lists closed, loop-free LetCase phases with their exact
+    derivations and explicit intermediate types; it embeds as a #7888
+    chain. Its hypotheses are:
+    - the phase witness: in every choice model, each phase's run from every
+      input is one visible request followed by a pure exit-or-next result
+      (`PhaseOneStep`);
+    - the loop state and every intermediate type are enumeration types;
+    - the signature is fully visible.
+
+    Under these hypotheses, two batched loops are `AbortEquiv` exactly when
+    their raw observations agree, even with different chain lengths, and no
+    maps are supplied. The split body is explicit LetCase code. Its
+    one-request run is derived from the phase witnesses through the tag
+    re-injections and the pure dispatch on the state tag (`split_oneStep`),
+    not assumed. Observations move across phase splitting by soundness, and
+    #7831's constructed quotient equates the split loops. Excluded:
+    declared-pure primitives, silent (request-free) phases or transitions,
+    captures, non-enumeration states, and bodies that are not a chain of
+    one-request phases. General finite-state cyclic CFGs are not claimed.
+    Regression: polling up to three times per iteration equals polling once
+    (`three_one_poll_abortEquiv`). Its whole-run equality is computed by
+    Elgot uniformity on the split loop.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
