@@ -198,10 +198,10 @@ def decide(pairs, base, head):
             reasons.append(f"{status} {show(path)}: in the replay's import closure")
         elif any(path == f or path.startswith(f.rstrip("/") + "/") for f in read):
             reasons.append(f"{status} {show(path)}: read by a module in the replay's closure")
-        elif any(path == f or path.startswith(f + "/") for f in script):
-            reasons.append(f"{status} {show(path)}: named by a replay driver")
         elif matches(path, DRIVERS):
             reasons.append(f"{status} {show(path)}: replay workflow, driver, recipe, fixture or pin")
+        elif any(path == f or path.startswith(f + "/") for f in script):
+            reasons.append(f"{status} {show(path)}: named by a replay driver")
         elif matches(path, MODULE_DIRS) and not (status == "A" and path.endswith(".lean")):
             reasons.append(f"{status} {show(path)}: in a replay module directory")
     return reasons
