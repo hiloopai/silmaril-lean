@@ -2600,9 +2600,18 @@ The continuation cannot jump back to its own label.
     - an operation-free entry argument;
     - enumeration block parameters.
 
-    RTL tables with captures are not claimed. Matching register stores
-    through `run_tree`'s `inputs` has not yet been shown to give this
-    valuation premise.
+    RTL tables with captures reduce to this through matched initial
+    stores
+    ([`compiledRegionValidity_iff_choiceObs_open`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Thms.lean)).
+    `run_lower_inputs'` extends the lifted RTL run equation to captures:
+    the initial store must hold the lifted environment at every captured
+    register. For packet-closed one-request tables with injective,
+    enumeration-typed capture registers, compiled region validity holds
+    iff, for every valuation, actual RTL runs from stores holding that
+    valuation have equal typed weak observations. Packet closure means only
+    the entry reads captured registers. Not covered: non-enumeration
+    captures, non-injective capture names, and blocks that read captured
+    registers.
  Excluded: captures,
     multi-request or silent blocks, mixed pure signatures, non-enumeration
     parameters, RTL equivalence or refinement, and unrestricted CFGs.

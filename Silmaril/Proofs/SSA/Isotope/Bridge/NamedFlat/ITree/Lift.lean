@@ -56,4 +56,35 @@ theorem run_lower (instr : Primitive E F α) (graph : CFG V K F) (exits : List K
   rw [run_lift instr graph exits accepted closed store env]
   exact LambdaSSA.Semantics.Interaction.mapTree_down_up' _
 
+/-- With captures: the lexical RTL run at the lifted carrier is the lifted
+elaborated run, when the store holds the lifted environment at every
+captured register. -/
+theorem runSSA_lift_inputs {n : Nat} (instr : Primitive E F α) (graph : CFG V K F) (exits : List K)
+    (captures : Fin n → V) {target : LambdaSSA.FiniteCFG F graph.blocks.length exits.length n}
+    (accepted : elaborate graph exits captures = some target)
+    (store : V → Value (ULift.{u + 1} α)) (env : Env α)
+    (inputs : ∀ i : Fin n, (env i.val).map ULift.up = store (captures i)) :
+    (CFG.Cyclic.runSSA (treeModel (liftPrim ULift.up ULift.down instr)) graph store >>=
+        fun p => pure (treeExitNumber exits p)) =
+      mapTree (mapTransfer ULift.up) (region instr env target.erase) :=
+  (run_tree _ graph exits captures accepted store (fun i => (env i).map ULift.up) inputs).trans
+    (LambdaSSA.Semantics.Interaction.region_lift' instr env _)
+
+theorem run_lower_inputs {n : Nat} (instr : Primitive E F α) (graph : CFG V K F) (exits : List K)
+    (captures : Fin n → V) {target : LambdaSSA.FiniteCFG F graph.blocks.length exits.length n}
+    (accepted : elaborate graph exits captures = some target) (closed : CFG.Cyclic.RoundTrip.PacketClosed graph)
+    (store : V → Value (ULift.{u + 1} α)) (env : Env α)
+    (inputs : ∀ i : Fin n, (env i.val).map ULift.up = store (captures i)) :
+    mapTree (mapTransfer ULift.down)
+        (CFG.Cyclic.run (treeModel (liftPrim ULift.up ULift.down instr)) graph store >>=
+          fun t => pure (treeExitNumber exits (obs t))) =
+      region instr env target.erase := by
+  have h : (CFG.Cyclic.run (treeModel (liftPrim ULift.up ULift.down instr)) graph store >>=
+      fun t => pure (treeExitNumber exits (obs t))) = mapTree (mapTransfer ULift.up) (region instr env target.erase) := by
+    rw [← runSSA_lift_inputs instr graph exits captures accepted store env inputs,
+      ← CFG.Cyclic.RoundTrip.run_packetClosed_obs _ graph closed store, map_eq_pure_bind, bind_assoc]
+    simp only [pure_bind]
+  rw [h]
+  exact LambdaSSA.Semantics.Interaction.mapTree_down_up' _
+
 end Silmaril.Isotope.Bridge.NamedFlat

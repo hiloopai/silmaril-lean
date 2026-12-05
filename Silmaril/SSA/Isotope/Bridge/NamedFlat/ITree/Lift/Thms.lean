@@ -19,6 +19,8 @@ For a table accepted by `elaborate` with no captures:
 - `run_lift'`: the same for the actual mutable RTL run (`CFG.Cyclic.run`) of
   a packet-closed table (`RoundTrip.PacketClosed`), by
   `run_packetClosed_obs`.
+- `run_lower_inputs'`: the same with captures, when the initial store
+  holds the lifted environment at every captured register.
 - `run_lower'`: lowering the mutable RTL run gives exactly the elaborated
   region run, so RTL runs can be compared downstairs. By
   `mapTree_up_injective'`, equal lowered runs come from equal lifted runs.
@@ -64,5 +66,19 @@ theorem run_lower' (instr : Primitive E F α) (graph : CFG V K F) (exits : List 
           fun t => pure (treeExitNumber exits (obs t))) =
       region instr env target.erase :=
   run_lower instr graph exits accepted closed store env
+
+/-- **With captures**: lowering the actual mutable RTL run of a packet-closed
+table gives the elaborated run at any environment that the store holds,
+lifted, at every captured register. -/
+theorem run_lower_inputs' {n : Nat} (instr : Primitive E F α) (graph : CFG V K F) (exits : List K)
+    (captures : Fin n → V) {target : LambdaSSA.FiniteCFG F graph.blocks.length exits.length n}
+    (accepted : elaborate graph exits captures = some target) (closed : CFG.Cyclic.RoundTrip.PacketClosed graph)
+    (store : V → Value (ULift.{u + 1} α)) (env : Env α)
+    (inputs : ∀ i : Fin n, (env i.val).map ULift.up = store (captures i)) :
+    mapTree (mapTransfer ULift.down)
+        (CFG.Cyclic.run (treeModel (liftPrim ULift.up ULift.down instr)) graph store >>=
+          fun t => pure (treeExitNumber exits (obs t))) =
+      region instr env target.erase :=
+  run_lower_inputs instr graph exits captures accepted closed store env inputs
 
 end Silmaril.Isotope.Bridge.NamedFlat

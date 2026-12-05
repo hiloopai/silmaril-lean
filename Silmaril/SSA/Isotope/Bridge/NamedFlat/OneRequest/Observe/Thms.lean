@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.OneRequest.Observe.Defs
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.OneRequest.Thms
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Observe.OneRequest.Syntactic.Thms
+public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Specialize.Thms
 import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.OneRequest.Observe
 
 /-! # A scoped observational converse for named RTL tables
@@ -34,8 +35,18 @@ typed weak observations under every total choice, from any initial
 register stores. The proof uses #7939's source block certificate, the
 syntactic per-block witness and #7926's converse.
 
+**With captures** (`compiledRegionValidity_iff_choiceObs_open`). Take
+tables elaborated with injective capture registers whose types are
+enumerations. Compiled region validity holds iff, for every total choice
+and every valuation of the captures, the actual RTL runs from any initial
+stores holding that valuation (encoded and lifted) at the captured
+registers have equal typed weak observations. This composes
+`run_lower_inputs'` with the open SSA converse
+`Witness.regionValidity_iff_obs_open`. Packet closure means only the entry
+reads captured registers; blocks read only their parameter.
+
 **Excluded.**
-- Captures (the entry reads no registers).
+- Non-enumeration captures and non-injective capture names.
 - Tables whose blocks are not one-request.
 - Mixed pure signatures.
 - Non-enumeration block parameters.
@@ -94,5 +105,48 @@ theorem compiledRegionValidity_iff_choiceObs (hvis : ∀ f : Φ, ¬ IsPure pe f)
         choiceObs pe ch graph' exits store' (packedExitType (List.ofFn D)) :=
   compiledRegionValidity_iff_choiceObs_proof hvis graph graph' exits accepted accepted' closed closed' hone hone'
     w w' hg hg' hR hR' hentry hi da ha hentry' hi' da' ha' store store'
+
+omit [DecidableEq α] in
+/-- With captures: the lowered actual RTL run is the elaborated run at any
+environment the store holds at the captured registers. -/
+theorem choiceRun_eq_inputs' {c : Nat} (ch : Choice α Φ) (graph : CFG V K Φ) (exits : List K) (captures : Fin c → V)
+    {g : LambdaSSA.FiniteCFG Φ graph.blocks.length exits.length c}
+    (accepted : elaborate graph exits captures = some g) (closed : CFG.Cyclic.RoundTrip.PacketClosed graph)
+    (store : V → Value (ULift.{1} (RAtom α Φ))) (env : LambdaSSA.Semantics.Env (RAtom α Φ))
+    (inputs : ∀ i : Fin c, (env i.val).map ULift.up = store (captures i)) :
+    choiceRun pe ch graph exits store = region (choicePrimitive pe ch) env g.erase :=
+  choiceRun_eq_inputs ch graph exits captures accepted closed store env inputs
+
+/-- **The scoped RTL converse with finite enumeration captures.** -/
+theorem compiledRegionValidity_iff_choiceObs_open (hvis : ∀ f : Φ, ¬ IsPure pe f)
+    (graph graph' : CFG V K Φ) (exits : List K) {c : Nat} (captures : Fin c → V)
+    (hinj : Function.Injective captures)
+    {g : LambdaSSA.FiniteCFG Φ graph.blocks.length exits.length c}
+    {g' : LambdaSSA.FiniteCFG Φ graph'.blocks.length exits.length c}
+    (accepted : elaborate graph exits captures = some g) (accepted' : elaborate graph' exits captures = some g')
+    (closed : CFG.Cyclic.RoundTrip.PacketClosed graph) (closed' : CFG.Cyclic.RoundTrip.PacketClosed graph')
+    (hone : graph.oneRequestBlocks = true) (hone' : graph'.oneRequestBlocks = true)
+    {β : BoundCtx (Ty α) c}
+    {R : Fin graph.blocks.length → Ty α} {R' : Fin graph'.blocks.length → Ty α} {D : Fin exits.length → Ty α}
+    (w : Witness g β R D) (w' : Witness g' β R' D)
+    (hg : LambdaSSA.Region.HasType β.toList g.erase (List.ofFn D))
+    (hg' : LambdaSSA.Region.HasType β.toList g'.erase (List.ofFn D))
+    (hβ : ∀ i, IsEnum (β.get i)) (hR : ∀ j, IsEnum (R j)) (hR' : ∀ j, IsEnum (R' j))
+    {i : Fin (graph.blocks.length + exits.length)} {a : LetCase.LocallyNameless.Tm Empty Φ c}
+    (hentry : g.entry = .br i a) (hi : i.val < graph.blocks.length) (hfa : opFree a = true)
+    (da : LetCase.LocallyNameless.Derivation Φ (Ctx.nil : Ctx Empty (Ty α)) β a (R ⟨i.val, hi⟩))
+    {i' : Fin (graph'.blocks.length + exits.length)} {a' : LetCase.LocallyNameless.Tm Empty Φ c}
+    (hentry' : g'.entry = .br i' a') (hi' : i'.val < graph'.blocks.length) (hfa' : opFree a' = true)
+    (da' : LetCase.LocallyNameless.Derivation Φ (Ctx.nil : Ctx Empty (Ty α)) β a' (R' ⟨i'.val, hi'⟩)) :
+    RepairedRegionValidity pe hg hg' ↔ ∀ ch, ChoiceTotal pe ch → ∀ ρ : Isotope.Semantics.BoundEnv (CVal α Φ) β,
+      ∀ store store' : V → Value (ULift.{1} (RAtom α Φ)),
+        (∀ i : Fin c, (LetCase.Structural.Finite.Stop.PureAtom.RawChoice.encEnv ρ i.val).map ULift.up =
+          store (captures i)) →
+        (∀ i : Fin c, (LetCase.Structural.Finite.Stop.PureAtom.RawChoice.encEnv ρ i.val).map ULift.up =
+          store' (captures i)) →
+        choiceObs pe ch graph exits store (packedExitType (List.ofFn D)) =
+          choiceObs pe ch graph' exits store' (packedExitType (List.ofFn D)) :=
+  compiledRegionValidity_iff_choiceObs_open_proof hvis graph graph' exits captures hinj accepted accepted' closed
+    closed' hone hone' w w' hg hg' hβ hR hR' hentry hi hfa da hentry' hi' hfa' da'
 
 end Silmaril.Isotope.Bridge.NamedFlat
