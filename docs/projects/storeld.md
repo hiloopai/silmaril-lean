@@ -79,9 +79,50 @@ import, and RELR entries and import targets are already image-relative.
   Open9, returns 7, and leaves the counter at one. Its input registers set RIP
   to the root entry and RSP to the fixture stack.
 
-Phase 3 covers the fail-closed preflight wrapper around the unmodified
-upstream `storeld-run --verify` executable and correspondence with its native
-loader control flow, including path discovery and failure handling.
+## Phase 3a preflight
+
+`Preflight.check` takes the flat filesystem image, the root path, an optional
+pinned root digest, and a digest function. It visits up to 256 distinct paths
+in upstream discovery order. Every incoming reference authenticates the target
+digest, including references to paths already in the image table. The checker
+retains the Phase 1 format validation, verifies the root entry, sorts the
+dependency graph, and checks the slot, path, digest and export bindings. Missing
+files return 127. Other preflight rejections return 126.
+
+The certificate retains the discovered paths and slot indices while assigning
+topological indices to the closure. `Preflight.check_sound` takes page-aligned,
+disjoint, non-wrapping runtime spans. The accompanying theorems establish file
+presence, upstream order, root entry bounds and authentication from the same
+certificate. The checker runs before runtime addresses are assigned.
+
+`Upstream` describes direct CLI mode (`AT_BASE = 0`) at the pinned revision.
+The wrapper supplies `--verify --` before the root path and forwards the
+application arguments. `Upstream.discover_eq_preflight` compares the image-table
+walk on the admitted format profile with the certificate's paths and slots.
+Upstream's root load has no expected hash. The optional root pin is enforced by
+preflight. `Upstream.trace_eq_plan` identifies the projected Phase 2 LPS
+operations in the mapping and relocation passes. `Wrapper.sound` gives the
+entry address, loaded closure, caller frame and unchanged filesystem image for
+a modeled entry. The exit outcome carries only the status code.
+
+The LPS projection uses path-address witnesses and successful cleanup calls.
+It omits diagnostics, timing, raw argv stack construction and failed cleanup
+effects. In the pinned C source, `die` exits with 127 and `close` and `munmap`
+results are ignored. The syscall result branches retain these upstream codes.
+The correspondence uses the admitted STORELD1 profile. Refinement from
+execution of the compiled native loader to this projection remains open.
+[Pinned C loader](https://github.com/fzakaria/storeld/blob/70cd3b59a46bb54981a105546c9d83a86f831e6e/loader/main.c)
+
+The fixture passes with the Phase 2b SHA-256 lemmas and yields BFS indices
+`[2, 1, 0]`. The Open9 example reuses the Phase 2b LPS execution and returns
+7 with the counter at one. The adversarial fixtures reject a missing leaf
+(127), a changed leaf byte (126), a self-reference (126), and a root entry
+outside the RX load (126). The self-reference uses a constant test digest so
+the witness reaches the cycle check without requiring a SHA-256 fixed point.
+
+Phase 3b will supply the CLI executable and connect preflight to the native
+invocation. That connection needs the loader to reopen the same immutable file
+contents the checker read, including the root.
 
 ## Check the Lean development
 
@@ -89,6 +130,7 @@ loader control flow, including path discovery and failure handling.
 lake build --wfail \
   +Silmaril.Elf.Link.Storeld.Thms +Silmaril.Elf.Link.Storeld.Example.Thms \
   +Silmaril.Elf.Link.Storeld.SysLoader.Example +Silmaril.Elf.Link.Storeld.SysLoader.Sha256 \
+  +Silmaril.Elf.Link.Storeld.Preflight.Example +Silmaril.Elf.Link.Storeld.Upstream.Thms \
   +Silmaril.Process.LPS.LoaderMm.Native \
   +Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Lifecycle
 scripts/check-layout.sh
