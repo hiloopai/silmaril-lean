@@ -1012,6 +1012,11 @@ srcDir = "tools/arrow-ipc-zstd"
 root = "ArrowIpcZstdRead"
 
 [[lean_exe]]
+name = "wax-full-lean"
+srcDir = "tools/wax-full"
+root = "WaxFullLean"
+
+[[lean_exe]]
 name = "wax-lean"
 srcDir = "tools/wax"
 root = "WaxLean"

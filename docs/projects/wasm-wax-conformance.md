@@ -156,8 +156,9 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
 - **Recorded reference crashes** are judged by the case's `intended` outcome. For a crash on a valid
   module there is no reference output, so the `core`, `metadata` and `wat` checks are counted as
   `unchecked`, never as passed.
-- **The pending full Lean compiler**, once it has a `wax`-compatible driver: run `candidate
-  --compiler .lake/build/bin/<driver> --wat --xfail <its list>`.
+- **The full Lean compiler** (`wax-full-lean`, `docs/projects/wasm-wax-full-lowering.md`, "The
+  full pipeline"): run `candidate --compiler .lake/build/bin/wax-full-lean --wat --unsupported
+  '^unsupported' --xfail tests/wax-full/xfail/wax-full-lean.txt`.
 - **The fragment compiler of draft PR #7679** (`wax-lean INPUT -o OUT [-f wat]`): it takes the same
   command line. It rejects the families outside its fragment, so its xfail list would name those
   cases. That list belongs with that work, not here.
