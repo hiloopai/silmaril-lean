@@ -130,6 +130,8 @@ def tEnv (locals : List (Option String)) : Env :=
 
 def callee : List TInstr := [lg (n 0)]
 
+#guard render callee == lines ["local.get 0"]
+
 def blocks : List TInstr :=
   [lg (v "a b"), lg (v "q"),
    .block none (some (.typeUse { idx := some (v "bt") })) [.drop, .drop, i64c "5"],
