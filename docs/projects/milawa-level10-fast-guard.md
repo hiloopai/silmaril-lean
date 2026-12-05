@@ -73,6 +73,29 @@ the new residual with the same forced child and checks a Level 1
 witness. It rejects the old residual.
 [Pinned relief][relief] · [Cache write][cache]
 
+## Variable and quoted-constant fast steps
+
+`Level10.Live.Fast.Atomic.lookup_ofSlow` proves the first ordered lookup
+on the image of an EQUAL or IFF assumption table. A fast row contains
+its representative and ordered RHS members. The variable arm checks
+that each slow spoke has its row's representative as LHS, as in the
+source EQSET invariant. The quoted-constant arm uses the depth gate
+and canonical quoted result. Both compute their RHS and empty force
+vector without building a slow rewrite trace.
+[Fast row lookup][fast-lookup] · [Fast assumption trace][fast-assumption]
+· [Term branch definitions][slow-term-branches]
+
+`Atomic.takeStep_image` compares these fast steps with the actual
+live evidence producer. It includes the contradiction shortcut.
+The step starts at the image of the database returned by
+`Assumptions.fromBox`. The independent fast assumption updates,
+including ordered joins and the first-contradiction computation, are
+open. `Atomic.sweep_eq` lifts every completed sweep to the live summary
+with the exact reversed prime and force vector. A reached compound
+term without a contradiction reports the supported-domain boundary.
+The production checker continues to use the live witness and guard.
+[Fast step image][fast-step] · [Fast clause recurrence][fast]
+
 ## Remaining evaluator correspondence
 
 The Lean theorem compares the two recurrences using the same live step
@@ -120,3 +143,8 @@ traces that would have to be transported to the typed per-step checks.
 [cache]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/cachep.lisp#L742-L765
 [ground]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/evaluator.lisp#L64-L153
 [primitive]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/primitives.lisp#L190-L205
+
+[fast-lookup]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/fast.lisp#L280-L363
+[fast-assumption]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/fast-traces.lisp#L706-L767
+[slow-term-branches]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L249-L268
+[fast-step]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/fast-crewrite-clause.lisp#L143-L225
