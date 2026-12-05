@@ -222,4 +222,148 @@ theorem evalChecks {n : Nat} {Γ ρ ι η} (h : @Interprets n Γ ρ ι η) (p : 
     | ok heq => exact congrArg Except.ok heq
   exact go (checks_match h p)
 
+private theorem project_resolved {α : Type} (bs : BindingsOf α) (fallback : α) (e : SimpleExpr Name)
+    {r : SimpleExpr α} (h : e.resolve bs = .ok r) : project (fun k => (bs.lookup k).getD fallback) e = r := by
+  induction e generalizing r with
+  | prim r => cases h; rfl
+  | identity s => cases h; rfl
+  | prod s t => cases h; rfl
+  | ref k =>
+    cases he : bs.lookup k <;> simp [SimpleExpr.resolve, BindingsOf.require, he, Bind.bind, Except.bind,
+      Pure.pure, Except.pure] at h
+    subst r
+    simp [project, he]
+  | inv e ih | optional e ih =>
+    cases he : e.resolve bs <;> simp [SimpleExpr.resolve, he, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+    subst r
+    simp [project, ih he]
+  | union l q il ir | inter l q il ir | seq l q il ir | diff l q il ir =>
+    cases hl : l.resolve bs <;> cases hr : q.resolve bs <;>
+      simp [SimpleExpr.resolve, hl, hr, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+    subst_vars
+    simp [project, il hl, ir hr]
+
+private theorem project_expr_resolved {α : Type} (bs : BindingsOf α) (fallback : α) (e : Expr Name)
+    {r : Expr α} (h : e.resolve bs = .ok r) : projectExpr (fun k => (bs.lookup k).getD fallback) e = r := by
+  cases e <;> rename_i x <;> cases he : x.resolve bs <;>
+    simp [Expr.resolve, he, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+  all_goals subst r; simp [projectExpr, project_resolved bs fallback x he]
+
+private abbrev getRef {n : Nat} (bs : Bindings n) (k : Name) : Matrix n :=
+  (bs.lookup k).getD (fun _ _ => false)
+
+private def directBind {n : Nat} (η : Env n) (bs : Bindings n) (b : Binding) : Bindings n :=
+  (b.name, b.body.evalBinding η (getRef bs)) :: bs
+
+private def directCheck {n : Nat} (η : Env n) (bs : Bindings n) (c : Constraint) : Bool :=
+  c.kind.test ((c.body.eval η (getRef bs)).guard η.active)
+
+private theorem bind_direct {n : Nat} (η : Env n) (bs : Bindings n) (b : Binding) {out : Bindings n}
+    (h : Binding.extend (fun e => e.evalBinding η id) bs b = .ok out) : directBind η bs b = out := by
+  by_cases hr : (b.name == .ordinary "__bmc_hb") = true
+  · simp only [Binding.extend, hr] at h
+    contradiction
+  by_cases hd : (bs.lookup b.name).isSome = true
+  · simp only [Binding.extend, hr, hd] at h
+    contradiction
+  cases he : b.body.resolve bs <;>
+    simp [Binding.extend, hr, hd, he, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+  subst out
+  simp only [directBind, ← project_expr_resolved bs (fun _ _ => false) b.body he, project_evalBinding]
+  rfl
+
+private theorem check_direct {n : Nat} (η : Env n) (bs : Bindings n) (c : Constraint) {out : Bool}
+    (h : c.checkWith bs η.evalCheck = .ok out) : directCheck η bs c = out := by
+  cases he : c.body.resolve bs <;>
+    simp [Constraint.checkWith, he, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+  subst out
+  simp only [directCheck, Env.evalCheck, ← project_resolved bs (fun _ _ => false) c.body he, project_eval]
+  rfl
+
+private theorem binds_direct {n : Nat} (η : Env n) (xs : List Binding) (bs out : Bindings n)
+    (h : xs.foldlM (Binding.extend (fun e => e.evalBinding η id)) bs = .ok out) :
+    xs.foldl (directBind η) bs = out := by
+  induction xs generalizing bs with
+  | nil => cases h; rfl
+  | cons x xs ih =>
+    cases he : Binding.extend (fun e => e.evalBinding η id) bs x <;>
+      simp [List.foldlM_cons, he, Bind.bind, Except.bind] at h
+    rw [List.foldl_cons, bind_direct η bs x he]
+    exact ih _ h
+
+private theorem checks_direct {n : Nat} (η : Env n) (cs : List Constraint) (bs : Bindings n) (out : List Bool)
+    (h : cs.mapM (fun c => c.checkWith bs η.evalCheck) = .ok out) : cs.map (directCheck η bs) = out := by
+  induction cs generalizing out with
+  | nil => cases h; rfl
+  | cons c cs ih =>
+    cases he : c.checkWith bs η.evalCheck <;> cases ht : cs.mapM (fun c => c.checkWith bs η.evalCheck) <;>
+      simp [List.mapM_cons, he, ht, Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+    subst out
+    simp [check_direct η bs c he, ih _ ht]
+
+private theorem preflight_match {n : Nat} (p : Program) (η : Env n) :
+    Matched (fun (_ : List Bool) (_ : List Unit) => True) (p.evalChecks η)
+      (p.checkWith (fun _ => ()) (fun _ _ => ())) := by
+  let R : Matrix n → Unit → Prop := fun _ _ => True
+  have hstep : ∀ (xs : Bindings n) (ys : BindingsOf Unit), Entries R xs ys → ∀ b,
+      Matched (Entries R) (Binding.extend (fun e => e.evalBinding η id) xs b) (Binding.extend (fun _ => ()) ys b) := by
+    intro xs ys hr b
+    simp only [Binding.extend, ← lookup_some hr b.name]
+    split
+    · exact .error _
+    split
+    · exact .error _
+    exact (resolved_expr hr b.body).bind (fun _ _ _ => .ok (.cons trivial hr))
+  have hb : Matched (Entries R) (p.bindWith (fun e => e.evalBinding η id)) (p.bindWith (fun _ => ())) := by
+    unfold Program.bindWith
+    apply (fold_match hstep p.bindings Entries.nil).bind
+    intro xs ys hr
+    have heq : (List.lookup .hb xs).isNone = (List.lookup .hb ys).isNone := by
+      simp only [← Option.not_isSome, lookup_some hr .hb]
+    rw [← heq]
+    split
+    · exact .error _
+    · exact .ok hr
+  unfold Program.evalChecks Program.checkWith
+  apply hb.bind
+  intro xs ys hr
+  have hm := map_match (u := fun _ : Bool => ()) (v := id)
+    (f := fun c : Constraint => c.checkWith xs η.evalCheck) (g := fun c => c.checkWith ys (fun _ _ => ()))
+    (fun c => (resolve_match hr c.body).bind (fun _ _ _ => .ok rfl)) p.constraints
+  have weak {x : Except Error (List Bool)} {y : Except Error (List Unit)}
+      (h : Matched (fun xs ys => xs.map (fun _ => ()) = ys.map id) x y) : Matched (fun _ _ => True) x y := by
+    cases h with
+    | ok _ => exact .ok trivial
+    | error e => exact .error e
+  exact weak hm
+
+theorem evalChecks_preflight {n : Nat} (p : Program) (η : Env n) :
+    p.evalChecks η = ((p.checkWith (fun _ => ()) (fun _ _ => ())).map fun _ =>
+      let bs := p.bindings.foldl (fun bs b =>
+        (b.name, b.body.evalBinding η (fun k => (bs.lookup k).getD (fun _ _ => false))) :: bs) []
+      p.constraints.map (fun c => c.kind.test ((c.body.eval η (fun k =>
+        (bs.lookup k).getD (fun _ _ => false))).guard η.active))) := by
+  change _ = ((p.checkWith (fun _ => ()) (fun _ _ => ())).map fun _ =>
+      p.constraints.map (directCheck η (p.bindings.foldl (directBind η) [])))
+  have aux {x : Except Error (List Bool)} {y : Except Error (List Unit)}
+      (h : Matched (fun _ _ => True) x y) : x.map (fun _ => ()) = y.map (fun _ => ()) := by cases h <;> rfl
+  have hm := aux (preflight_match p η)
+  cases h : p.evalChecks η <;> cases he : p.checkWith (fun _ => ()) (fun _ _ => ()) <;>
+    simp [h, he, Except.map] at hm ⊢ <;> try exact hm
+  unfold Program.evalChecks Program.checkWith at h
+  cases hb : p.bindWith (fun e => e.evalBinding η id) with
+  | error e => simp [hb, Bind.bind, Except.bind] at h
+  | ok bs =>
+    have hc := h
+    simp only [hb, Bind.bind, Except.bind] at hc
+    unfold Program.bindWith at hb
+    cases hd : p.bindings.foldlM (Binding.extend (fun e => e.evalBinding η id)) [] with
+    | error e => simp [hd, Bind.bind, Except.bind] at hb
+    | ok bs' =>
+      cases hh : (bs'.lookup .hb).isNone <;>
+        simp [hd, hh, Bind.bind, Except.bind, Pure.pure, Except.pure] at hb
+      subst bs'
+      rw [binds_direct η _ _ _ hd]
+      exact (checks_direct η _ _ _ hc).symm
+
 end Silmaril.Cerberus.Bmc.CatSmt.Proofs

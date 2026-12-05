@@ -58,4 +58,14 @@ theorem script_sat_iff {n : Nat} {p : Program} {Γ : List (String × Ty)} {ι : 
       (Γ.all fun d => (ρ d.1).hasSort d.2) = true ∧
       ∃ bs, p.evalChecks η = .ok bs ∧ bs.all id = true := Proofs.sat_iff hc total
 
+/-- Unit preflight has exactly the original resolver errors. On success,
+lookups while interpreting the original syntax agree with resolved references. -/
+theorem evalChecks_preflight {n : Nat} (p : Program) (η : Env n) :
+    p.evalChecks η = ((p.checkWith (fun _ => ()) (fun _ _ => ())).map fun _ =>
+      let bs := p.bindings.foldl (fun bs b =>
+        (b.name, b.body.evalBinding η (fun k => (bs.lookup k).getD (fun _ _ => false))) :: bs) []
+      p.constraints.map (fun c => c.kind.test ((c.body.eval η (fun k =>
+        (bs.lookup k).getD (fun _ _ => false))).guard η.active))) :=
+  Proofs.evalChecks_preflight p η
+
 end Silmaril.Cerberus.Bmc.CatSmt

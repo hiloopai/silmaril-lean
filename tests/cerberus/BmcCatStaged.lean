@@ -1,8 +1,10 @@
 module
 
 import Silmaril.Cerberus.Bmc.CatSmt.Staged.Thms
+import Silmaril.Cerberus.Bmc.CatSmt.Staged.Ordinary.Thms
 import tests.cerberus.BmcCachedCatChecks
 meta import Silmaril.Cerberus.Bmc.CatSmt.Staged.Defs
+meta import Silmaril.Cerberus.Bmc.CatSmt.Staged.Ordinary.Defs
 meta import tests.cerberus.BmcCachedCatChecks
 
 namespace Silmaril.Tests.Cerberus.BmcCatStaged
@@ -93,5 +95,49 @@ private def failsWith (bs : Refs) (b : Binding) (expected : Error) : Bool :=
 #guard failsWith [] second (.unknownName .hb) &&
   failsWith [(.hb, fun _ _ => .bool false)] first (.duplicateBinding .hb) &&
   failsWith [(.ordinary "__bmc_hb", fun _ _ => .bool false)] {second with name := .ordinary "__bmc_hb"} .reservedName
+
+-- Use the compiled trace to materialize a model for this concrete fixture.
+-- The inputs to the reference stage valuation are read by `Term.eval`, and
+-- each model extension is frozen before it is queried by subsequent blocks.
+private def populate : {s : Ordinary.State 2} → {is : List Ordinary.Instruction} →
+    Ordinary.Trace inputs s is → Model → Model
+  | _, _, .done _, ρ => ρ
+  | s, _, .step (i := i) b tail, ρ =>
+    populate tail (snapshot b ρ (readMatrix s.context ρ (i.input inputs s))).1
+
+private def passesWithGuardOff : Program :=
+  { source with constraints := [cycle, ⟨.empty, none, .identity (.base .r)⟩] }
+
+private def whole (enabled : Bool) : Bool := Id.run do
+  let allocate : Ordinary.Allocator 2 := Ordinary.numbered "cat"
+  let .ok c := Ordinary.compile passesWithGuardOff c₀.decls inputs allocate | return false
+  let m := populate c.trace (fun _ => .bool enabled)
+  let ctx := c.trace.final
+  let truth := c.trace.checks.map (·.eval ctx.decls m)
+  let .ok expected := CachedCatChecks.evalChecks (env enabled) passesWithGuardOff | return false
+  let damaged : Model := fun x => if x = allocate 0 (0, 0, 0) then .bool true else m x
+  return ctx.definitions.length == 40 && m "enabled" == .bool enabled &&
+    ctx.definitions.all (fun t => t.eval ctx.decls m == some (.bool true)) &&
+    truth == expected.map (some ∘ Val.bool) && truth == [some (.bool !enabled), some (.bool true)] &&
+    decide (c.script.Holds m) == !enabled && !decide (c.script.Holds damaged)
+
+#guard whole false && whole true
+
+-- A name allocator that would collide with the original input. Every
+-- relevant resolver error must win, even if it occurs at a later check.
+private def compileFails (p : Program) (want : Ordinary.Error) : Bool :=
+  match Ordinary.compile p c₀.decls inputs (fun _ _ => "enabled") with
+  | .error err => err == want
+  | .ok _ => false
+
+private def unknownCheck : Constraint := ⟨.empty, none, .ref (.ordinary "unknown in check")⟩
+
+#guard compileFails passesWithGuardOff .freshness &&
+  compileFails {source with bindings := [second, first]} (.cat (.unknownName .hb)) &&
+  compileFails {source with bindings := [first, first]} (.cat (.duplicateBinding .hb)) &&
+  compileFails {source with bindings := [first, {second with name := .ordinary "__bmc_hb"}]} (.cat .reservedName) &&
+  compileFails {source with bindings := [], constraints := [unknownCheck]} (.cat .missingHb) &&
+  compileFails {source with constraints := [cycle, unknownCheck, {unknownCheck with body := .ref (.ordinary "later")}]}
+    (.cat (.unknownName (.ordinary "unknown in check")))
 
 end Silmaril.Tests.Cerberus.BmcCatStaged
