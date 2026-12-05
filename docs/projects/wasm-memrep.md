@@ -19,6 +19,27 @@ instances.
   * The KernelEval benchmarks (#133, `KPath`) measured this representation and its writes in
     the kernel.
 
+## Bulk reads
+
+`KMem.readBytes` checks `offset + count ≤ size` and converts only the
+requested `KBytes.slice` to a `ByteArray`. The existing `KMem.readBytes_eq`
+law proves the same byte order and bounds failures as `Memory.readBytes`,
+including the empty read at the end of memory. The examples cover a read
+across two 4 KiB leaves, zero-length and out-of-bounds reads, and write bounds.
+[Checked examples](../../Silmaril/Wasm/Execution/MemRep/Examples.lean)
+
+On an x86-64 sandbox using Lean's `--run` interpreter, a 64-byte read across
+two leaves in a 1 MiB tree took about 31 µs with slicing and 308 ms with
+whole-tree materialization. These are median per-read times across five
+batches of eight reads, with 64 patterned bytes at each end of every leaf.
+Reading a whole 64 KiB tree took about 18 ms in either version. These
+timings measure isolated reads in the interpreter. Engine-level and native
+performance depend on the workload.
+
+```sh
+lake build --wfail +Silmaril.Wasm.Execution.MemRep.Examples
+```
+
 ## Kernel measurement
 
 The check stores at 64 scattered addresses of a 1 MiB memory, then loads one back. It is

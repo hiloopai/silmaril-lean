@@ -135,7 +135,7 @@ def store (m : KMem) (a : Nat) {count : Nat} (w : BitVec (8 * count)) : Option K
   writeBytes m a (Memory.encodeLE count w.toNat)
 
 def readBytes (m : KMem) (a count : Nat) : Option ByteArray :=
-  if a + count ≤ m.t.len then some ⟨⟨(m.t.toList.drop a).take count⟩⟩ else none
+  if a + count ≤ m.t.len then some (m.t.slice a count).toByteArray else none
 
 /-- `n` zero bytes in `leafBytes` leaves. -/
 def zeros (n : Nat) : KMem := ⟨zerosCanon leafBytes n, Silmaril.KBytes.wf_zerosCanon _ _⟩

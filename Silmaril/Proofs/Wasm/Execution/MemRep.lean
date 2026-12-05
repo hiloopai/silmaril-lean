@@ -38,9 +38,13 @@ theorem readBytes_eq (m : KMem) (a count : Nat) :
   unfold KMem.readBytes Memory.readBytes
   rw [size_toBytes]
   split
-  · congr 1
-    apply ByteArray.ext; apply Array.toList_inj.mp
-    rw [toList_extract, toList_toBytes]; simp
+  next bound =>
+    congr 1
+    apply ByteArray.ext
+    apply Array.toList_inj.mp
+    change (m.t.slice a count).toList = _
+    rw [toList_slice _ _ _ m.wf bound, toList_extract, toList_toBytes]
+    simp
   · rfl
 
 theorem load_eq (m : KMem) (a count : Nat) :
@@ -48,7 +52,10 @@ theorem load_eq (m : KMem) (a count : Nat) :
   unfold KMem.load Memory.load
   rw [← readBytes_eq, readLE_eq _ m.wf, length_toList _ m.wf]
   unfold KMem.readBytes
-  split <;> simp [decodeLE_eq]
+  split
+  next bound =>
+    simp [decodeLE_eq, KBytes.toByteArray, toList_slice _ _ _ m.wf bound]
+  · rfl
 
 theorem writeBytes_eq (m : KMem) (a : Nat) (bs : ByteArray) :
     (KMem.writeBytes m a bs).map KMem.toBytes = Memory.writeBytes (KMem.toBytes m) a bs := by
