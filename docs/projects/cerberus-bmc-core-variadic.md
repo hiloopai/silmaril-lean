@@ -78,6 +78,8 @@ The checked `Profile.script` uses `SameLoc.build` with the projected initializer
 
 The wire representation already stores the metadata, but `Codec.FileBindings.toFile` yields `Core.File M Unit Unit`, not the typed input of this check. This entry point does not perform typechecking, source preprocessing, or annotation recovery. It does not interpret the return type, prototype flag, or attributes, and does not consult `file.main` or build an `argv` startup. Allocation identity, size, alignment, and payload remain observations indexed by the selected parameter, not derived from ABI or PNVI execution.
 
+The standalone [singleton writable global prefix](cerberus-bmc-global-scalar-init.md) checks a different source shape. It is not yet attached to this global-free parameter lane.
+
 #### Binding the selected parameter at body entry
 
 [`InitializedFile.Entry.prepare`](../../Silmaril/Cerberus/Bmc/InitializedFile/Entry/Thms.lean) first selects and compiles the typed procedure. It uses the actual selected formal and the same initializer row's observed allocation identity and base to construct `.object (.pointer (.allocated provenance address))`. It installs the singleton binding with `Dynamics.extendEnv`. `lookup` says that every same-key alias sees that constructor, deliberately shadowing any ambient value, while all other keys keep their incoming lookups. `parameter_snapshot` gives the full initializer-pointer equation. `project_iff` shows what is still checked: target byte-size agreement and a supported lookup at every ordinary vertex, including inactive paths. The wrapper does not provide other pointer bindings.
