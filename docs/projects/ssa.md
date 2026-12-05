@@ -2598,10 +2598,38 @@ The continuation cannot jump back to its own label.
     - Against one poll per iteration, the observations are computed without
       a validity premise, so the regions are valid.
 
-    *Remaining gap*: several inlined rows. After row `0` is split, any other
-    inlined row sits inside the passive summand `C`. Splitting it, and
-    choosing a designated row other than `0`, needs a packed-state
-    permutation beyond the swap, transported by uniformity.
+    The packed-state permutation is now available
+    ([`permute_equiv'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Permute/Thms.lean)).
+    `FiniteCFG.permute π` reindexes rows: row `j` is old row `π j`, and
+    every jump to old row `i`, from the entry or a block, is relabeled to
+    `π⁻¹ i`. Exits are fixed, so ordered exits stay fixed.
+    - The compiled graph is natively (LetIter `Equiv`) the compiled permuted
+      graph. The proof is uniformity along the typed bijection of state
+      injections (`permTm`), which sends injection `i` to injection `π⁻¹ i`.
+    - Post-composing a block with that bijection gives the relabeled block
+      (`relabel_equiv`), by commuting conversions and case-tree selection.
+    - Both compiled bodies become one case tree, so no observation is used.
+      `permute_valid` gives region validity against the permuted graph.
+    - Relabeling keeps one-request blocks one-request and inlined rows
+      inlined (`RowChain.relabel`, `code_relabel'`), with one-request
+      segments and enumeration intermediates.
+
+    An inlined row `j` therefore splits at any position after the
+    transposition `(0 j)` (`rowGraph_equiv_split_at'`), and
+    `rowGraph_regionValidity_iff_obs_at` is its converse.
+
+    *Regression*
+    ([`swapRow_one_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Permute/Example/Thms.lean)):
+    - `swapRow` is `twoRow` with its rows transposed. The inlined row is now
+      row `1`, and both the entry and row `0` jump to it.
+    - The nonzero-row iff is instantiated (`swapRow_one_iff`).
+    - Validity against `twoRow` follows from the permutation alone, and
+      against one poll per iteration by composing with `twoRow_one_valid`.
+
+    *Remaining gap*: several inlined rows in one graph. The split normal
+    form is a LetIter loop, not a flat graph. A second split would need that
+    loop as a graph with fresh phase rows, related to it by a packed-state
+    reassociation.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
