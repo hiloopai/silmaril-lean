@@ -32,11 +32,12 @@ inductive Schema where
   | dwarfDebugLines
   deriving DecidableEq, Repr
 
-/-- Whether a view is available in the default registration path. -/
-inductive Availability where
-  | default
-  | optionalCache
-  | backendDependent
+/- The generators are all registered by `register_virtual_tables`. These tags describe
+the implementation dependency separately from registration and cache materialization. -/
+inductive Backend where
+  | lief
+  | capstone
+  | pyelftools
   deriving DecidableEq, Repr
 
 namespace Schema
@@ -55,14 +56,31 @@ def tableName : Schema → String
   | .dwarfDiesGraph => "dwarf_dies_graph"
   | .dwarfDebugLines => "dwarf_debug_lines"
 
-def availability : Schema → Availability
-  | .dynamicEntries | .headers | .sections | .strings | .symbols | .relocations => .optionalCache
-  | .instructions | .dwarfDies | .dwarfDiesGraph | .dwarfDebugLines => .backendDependent
-  | .versionRequirements | .versionDefinitions => .default
+def backend : Schema → Backend
+  | .instructions => .capstone
+  | .dwarfDies | .dwarfDiesGraph | .dwarfDebugLines => .pyelftools
+  | _ => .lief
+
+/-- The SQLELF `CacheFlag` name controlling materialization of a registered generator.
+When the flag is absent, the same row type is exposed through its virtual `raw_` table. -/
+def cacheFlag : Schema → String
+  | .dynamicEntries => "DYNAMIC_ENTRIES"
+  | .headers => "HEADERS"
+  | .instructions => "INSTRUCTIONS"
+  | .sections => "SECTIONS"
+  | .strings => "STRINGS"
+  | .symbols => "SYMBOLS"
+  | .relocations => "RELOCATIONS"
+  | .versionRequirements => "VERSION_REQUIREMENTS"
+  | .versionDefinitions => "VERSION_DEFINITIONS"
+  | .dwarfDies => "DWARF_DIE"
+  | .dwarfDiesGraph => "DWARF_DIE_CALL_GRAPH"
+  | .dwarfDebugLines => "DWARF_DEBUG_LINES"
 
 end Schema
 
-/-- One SQL column declaration. `nullable` records whether upstream may yield SQL NULL. -/
+/-- One emitted SQL value declaration. `storage` records the generated value class. SQLELF
+uses APSW virtual modules, so these are not SQLite DDL affinities or constraints. -/
 structure SqlColumn where
   name : String
   storage : StorageClass
@@ -74,14 +92,14 @@ structure SqlSchema where
   columns : List SqlColumn
   deriving DecidableEq, Repr
 
-private def text (name : String) : SqlColumn := ⟨name, .text, false⟩
-private def integer (name : String) : SqlColumn := ⟨name, .integer, false⟩
-private def boolean (name : String) : SqlColumn := ⟨name, .integer, false⟩
-private def blob (name : String) : SqlColumn := ⟨name, .blob, false⟩
-private def nullableText (name : String) : SqlColumn := ⟨name, .text, true⟩
-private def nullableInteger (name : String) : SqlColumn := ⟨name, .integer, true⟩
+def text (name : String) : SqlColumn := ⟨name, .text, false⟩
+def integer (name : String) : SqlColumn := ⟨name, .integer, false⟩
+def boolean (name : String) : SqlColumn := ⟨name, .integer, false⟩
+def blob (name : String) : SqlColumn := ⟨name, .blob, false⟩
+def nullableText (name : String) : SqlColumn := ⟨name, .text, true⟩
+def nullableInteger (name : String) : SqlColumn := ⟨name, .integer, true⟩
 
-/-- The declaration order and SQL storage classes of every upstream table. -/
+/-- The declaration order and emitted storage classes of every upstream table. -/
 def sqlSchema : Schema → SqlSchema
   | .dynamicEntries => ⟨.dynamicEntries, [text "path", text "tag", integer "value"]⟩
   | .headers =>
@@ -95,12 +113,12 @@ def sqlSchema : Schema → SqlSchema
         blob "content"]⟩
   | .strings => ⟨.strings, [text "path", text "section", text "value", integer "offset"]⟩
   | .symbols =>
-      ⟨.symbols, [text "path", text "name", nullableText "demangled_name", boolean "imported",
-        boolean "exported", nullableText "section", integer "size", nullableText "version",
+      ⟨.symbols, [text "path", text "name", text "demangled_name", boolean "imported",
+        boolean "exported", text "section", integer "size", nullableText "version",
         text "type", integer "value"]⟩
   | .relocations =>
-      ⟨.relocations, [text "path", nullableInteger "addend", integer "info", boolean "is_rela",
-        nullableText "purpose", nullableText "section", nullableText "symbol",
+      ⟨.relocations, [text "path", integer "addend", integer "info", boolean "is_rela",
+        text "purpose", nullableText "section", nullableText "symbol",
         nullableText "symbol_table", text "type"]⟩
   | .versionRequirements =>
       ⟨.versionRequirements, [text "path", text "file", text "name"]⟩
@@ -145,7 +163,7 @@ structure SectionRow where
   size : Nat
   type : String
   content : ByteArray
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 structure StringRow where
   path : String
@@ -157,10 +175,10 @@ structure StringRow where
 structure SymbolRow where
   path : String
   name : String
-  demangledName : Option String
+  demangledName : String
   imported : Bool
   exported : Bool
-  section : Option String
+  section : String
   size : Nat
   version : Option String
   type : String
@@ -169,10 +187,10 @@ structure SymbolRow where
 
 structure RelocationRow where
   path : String
-  addend : Option Int64
+  addend : Int
   info : Nat
   isRela : Bool
-  purpose : Option String
+  purpose : String
   section : Option String
   symbol : Option String
   symbolTable : Option String
@@ -212,8 +230,8 @@ structure DwarfDebugLineRow where
   path : String
   filename : String
   address : Nat
-  line : Nat
-  column : Nat
+  line : Int
+  column : Int
   cuOffset : Nat
   deriving DecidableEq, Repr
 
@@ -253,27 +271,7 @@ structure Relations (E : Type) where
 structure InstructionRelation (E I : Type) where
   instructions : E → Rows I .instructions
 
-namespace Relations
-
-variable {E : Type} (r : Relations E)
-
-def rows (s : Schema) : E → Rows String s
-  | .dynamicEntries => r.dynamicEntries
-  | .headers => r.headers
-  | .instructions => fun _ => []
-  | .sections => r.sections
-  | .strings => r.strings
-  | .symbols => r.symbols
-  | .relocations => r.relocations
-  | .versionRequirements => r.versionRequirements
-  | .versionDefinitions => r.versionDefinitions
-  | .dwarfDies => r.dwarfDies
-  | .dwarfDiesGraph => r.dwarfDiesGraph
-  | .dwarfDebugLines => r.dwarfDebugLines
-
-end Relations
-
 /-- Membership is the stable row-presence observation for a representation. -/
-def RowPresent {s : Schema} (rows : Rows String s) (row : Row String s) : Prop := row ∈ rows
+def RowPresent {I : Type} {s : Schema} (rows : Rows I s) (row : Row I s) : Prop := row ∈ rows
 
 end Silmaril.Elf.Sqlelf
