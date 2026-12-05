@@ -36,31 +36,133 @@ private theorem mmap_refused {i : SyscallInput} {m next : Model} {e : SyscallEff
   refused (by intro err h; have : err = ENOMEM := by simpa [mmapErrnos] using h
               subst err; decide) ok success
 
-theorem opened_file {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
-    {pathAddr flags : Word} {path : Fs.Path} {bs : List Byte}
-    (recognized : openatStorePath i AT_FDCWD32 pathAddr flags = some path)
-    (file : Fs.lookup m.fsys.image path = some bs)
-    (ok : openatStoreSpec AT_FDCWD32 pathAddr flags i m (.ok e next ev))
-    (success : e.ret.toInt ≥ 0) :
-    e = (mkEffect e.ret [] []).withCopyins [(pathAddr, cstrAccessLenAux i.mem pathAddr pathMax)] ∧
-      next = m.withFds (fdInsert m.fds e.ret (.file path 0)) ∧ e.ret = allocFd m.fds := by
-  simp only [openatStoreSpec, recognized, recordCopyins, openatStoreBody, file] at ok
-  obtain ⟨raw, mid, _, _, opened, result, _⟩ := ok
-  unfold Sys.pure at result
-  cases result
-  change _ ∨ _ at opened
-  rcases opened with failure | grant
+private theorem opened_result {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
+    (entry : FdEntry) (ok : openResultSpec m (fun fd s => s.withFds (fdInsert m.fds fd entry))
+      i m (.ok e next ev)) (success : e.ret.toInt ≥ 0) :
+    e = mkEffect e.ret [] [] ∧ next = m.withFds (fdInsert m.fds e.ret entry) ∧ e.ret = allocFd m.fds := by
+  change _ ∨ _ at ok
+  rcases ok with failure | grant
   · exact (refused (by
       intro err h
       simp [openatErrnos] at h
       rcases h with rfl | rfl | rfl | rfl <;> decide) failure success).elim
-  · obtain ⟨fd, before, _, _, chosen, tail, _⟩ := grant
+  · obtain ⟨fd, _, _, _, chosen, tail, _⟩ := grant
     obtain ⟨_, ⟨_, allocated⟩, eq⟩ := chosen
     cases eq
     obtain ⟨_, _, _, _, modified, returned, _⟩ := tail
     cases modified
     cases returned
     exact ⟨rfl, rfl, allocated⟩
+
+private theorem opened_reference_read {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
+    {path : Fs.Path} {bs : List Byte} (file : Fs.lookup m.fs path = some bs)
+    (ok : openatReadSpec path m i m (.ok e next ev)) (success : e.ret.toInt ≥ 0) :
+    ∃ entry, (entry = .file path 0 ∨ entry = .dir) ∧
+      e = mkEffect e.ret [] [] ∧ next = m.withFds (fdInsert m.fds e.ret entry) ∧ e.ret = allocFd m.fds := by
+  unfold openatReadSpec at ok
+  split at ok
+  · exact ⟨.dir, .inr rfl, opened_result .dir ok success⟩
+  · simp only [file] at ok
+    exact ⟨.file path 0, .inl rfl, opened_result (.file path 0) ok success⟩
+
+private theorem opened_reference_path {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
+    {path : Fs.Path} {bs : List Byte} {flags : Word} (file : Fs.lookup m.fs path = some bs)
+    (residue : openResidue flags = 0) (ok : openatResolvedSpec path flags m i m (.ok e next ev))
+    (success : e.ret.toInt ≥ 0) :
+    ∃ entry, (entry = .file path 0 ∨ entry = .dir) ∧
+      e = mkEffect e.ret [] [] ∧ next = m.withFds (fdInsert m.fds e.ret entry) ∧ e.ret = allocFd m.fds := by
+  unfold openatResolvedSpec at ok
+  split at ok
+  · unfold openatSepSpec at ok
+    split at ok
+    · rename_i eq
+      have h : path = localtimePath := beq_iff_eq.mp eq
+      subst path
+      simp only [openatLocaltimeSpec, file] at ok
+      cases ok
+    split at ok
+    · rename_i eq
+      have h : path = devnullPath := beq_iff_eq.mp eq
+      subst path
+      simp only [openatDevnullSpec, file] at ok
+      cases ok
+    split at ok
+    · rename_i eq
+      have h : path = urandomPath := beq_iff_eq.mp eq
+      subst path
+      simp only [openatUrandomSpec, file] at ok
+      cases ok
+    cases ht : tmpName path with
+    | none => simp only [ht] at ok; cases ok
+    | some n =>
+      simp only [ht, openatTmpSpec, residue, beq_self_eq_true, ite_true] at ok
+      split at ok
+      · cases ok
+      split at ok
+      · cases ok
+      · simp only [file] at ok
+        exact opened_reference_read file ok success
+  · simp only [residue, beq_self_eq_true, ite_true] at ok
+    exact opened_reference_read file ok success
+
+/-- The read-only open on the checked pathname installs a descriptor for that
+file, except that the reference interprets dot and dot-dot as directories. -/
+theorem opened_path {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
+    {pathAddr : Word} {path : Fs.Path} {bs : List Byte} (cloexec : Bool)
+    (read : readCstr i.mem pathAddr = .ok path)
+    (file : Fs.lookup m.fsys.image path = some bs)
+    (ok : openatStoreSpec AT_FDCWD32 pathAddr (if cloexec then zw O_CLOEXEC else 0) i m (.ok e next ev))
+    (success : e.ret.toInt ≥ 0) :
+    ∃ entry, (entry = .file path 0 ∨ entry = .dir) ∧
+      e = (mkEffect e.ret [] []).withCopyins [(pathAddr, cstrAccessLenAux i.mem pathAddr pathMax)] ∧
+      next = m.withFds (fdInsert m.fds e.ret entry) ∧ e.ret = allocFd m.fds := by
+  let flags := if cloexec then zw O_CLOEXEC else 0
+  have residue : openResidue flags = 0 := by cases cloexec <;> decide
+  have mode : modeledOpenFlags flags = true := by
+    unfold modeledOpenFlags
+    rw [residue]
+    rfl
+  change openatStoreSpec AT_FDCWD32 pathAddr flags i m (.ok e next ev) at ok
+  unfold openatStoreSpec at ok
+  cases store : openatStorePath i AT_FDCWD32 pathAddr flags with
+  | some p =>
+    have eq : p = path := by
+      simp only [openatStorePath, read] at store
+      split at store
+      · exact (Option.some.inj store).symm
+      · contradiction
+    subst p
+    simp only [store, recordCopyins, openatStoreBody, file] at ok
+    obtain ⟨raw, mid, _, _, granted, result, _⟩ := ok
+    unfold Sys.pure at result
+    cases result
+    obtain ⟨effect, model, fd⟩ := opened_result (.file path 0) granted success
+    exact ⟨.file path 0, .inl rfl, by rw [effect]; rfl, model, fd⟩
+  | none =>
+    simp only [store, openatSpec, bind_input_iff, recordCopyins] at ok
+    obtain ⟨raw, mid, _, _, granted, result, _⟩ := ok
+    unfold Sys.pure at result
+    cases result
+    have nonneg : raw.ret.toInt ≥ 0 := success
+    simp only [openatCoreSpec, bind_input_iff, bind_getModel_iff, mode, Bool.not_true,
+      Bool.false_eq_true, ite_false, openatBodySpec, read, beq_self_eq_true] at granted
+    split at granted
+    · exact (denied (by decide) granted nonneg).elim
+    · obtain ⟨entry, kind, effect, model, fd⟩ := opened_reference_path file residue granted nonneg
+      exact ⟨entry, kind, by rw [effect]; rfl, model, fd⟩
+
+theorem directory_fstat_unmodeled {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
+    {fd buf : Word} (desc : fdLookup m.fds fd = some .dir)
+    (ok : fstatSpecX86 fd buf i m (.ok e next ev)) : False := by
+  simp only [fstatSpecX86, fstatSpecAt, bind_getModel_iff, desc] at ok
+  cases ok
+
+theorem directory_seek_unmodeled {i : SyscallInput} {m next : Model} {e : SyscallEffect} {ev : List Event}
+    {fd : Word} (desc : fdLookup m.fds fd = some .dir)
+    (ok : lseekSpec fd 0 (zw SEEK_END) i m (.ok e next ev)) : False := by
+  have whence : ¬ SEEK_MAX < uns (zw SEEK_END) := by decide
+  simp only [lseekSpec, bind_getModel_iff, desc, whence, ite_false] at ok
+  cases ok
 
 theorem store_path {i : SyscallInput} {addr : Word} {path : Fs.Path} (cloexec : Bool)
     (read : readCstr i.mem addr = .ok path)

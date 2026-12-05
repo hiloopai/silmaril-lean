@@ -408,10 +408,13 @@ theorem index_cases (i : closure.Index) : i = leafIndex ∨ i = counterIndex ∨
 
 def fixtureFrame (a : Nat) : Prop := returnFrame a ∨ buffers a
 
+private theorem fixture_path (i : closure.Index) :
+    normalizedAbsolutePath (closure.node i).image.name = true ∧
+      referenceAbsolutePath (closure.node i).image.name = false := by
+  rcases index_cases i with rfl | rfl | rfl <;> decide +kernel
+
 theorem fixture_placement : PlanPlacement .upstream closure place fixtureFrame := by
   constructor
-  · intro i
-    rcases index_cases i with rfl | rfl | rfl <;> decide +kernel
   · intro i a ha h
     rcases index_cases i with rfl | rfl | rfl
     all_goals
@@ -546,8 +549,8 @@ private def rootEffects : List SyscallEffect :=
 private theorem root_run : Run sha256 (mapNode .upstream (closure.node closure.root) (place closure.root))
     rootEffects initial rootMapped := by
   have setupRun := prefix_run initial (closure.node closure.root) (place closure.root)
-    (path_read closure.root (fun _ _ => .refl _ _)) (fixture_placement.storePath closure.root).1
-    (fixture_placement.storePath closure.root).2 (files_present closure.root) (by decide)
+    (path_read closure.root (fun _ _ => .refl _ _)) (fixture_path closure.root).1
+    (fixture_path closure.root).2 (files_present closure.root) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide)
     (checked_fixture (closure_valid.parsed closure.root) (closure_valid.checked closure.root))
@@ -588,7 +591,7 @@ private theorem counter_run : Run sha256 (mapNode .upstream (closure.node counte
     counterEffects rootMapped counterMapped := by
   have setupRun := prefix_run rootMapped (closure.node counterIndex) (place counterIndex)
     (path_read counterIndex (fun _ hk => root_observations.1.same root_run (.inl (.inr hk))))
-    (fixture_placement.storePath counterIndex).1 (fixture_placement.storePath counterIndex).2
+    (fixture_path counterIndex).1 (fixture_path counterIndex).2
     (files_present counterIndex) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)
     (checked_fixture (closure_valid.parsed counterIndex) (closure_valid.checked counterIndex))
@@ -649,7 +652,7 @@ private theorem leaf_run : Run sha256 (mapNode .upstream (closure.node leafIndex
   have setupRun := prefix_run counterMapped (closure.node leafIndex) (place leafIndex)
     (path_read leafIndex (fun _ hk => (root_observations.1.same root_run (.inl (.inr hk))).trans
       (counter_observations.1.same counter_run (.inl (.inr hk)))))
-    (fixture_placement.storePath leafIndex).1 (fixture_placement.storePath leafIndex).2 (files_present leafIndex)
+    (fixture_path leafIndex).1 (fixture_path leafIndex).2 (files_present leafIndex)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
     (checked_fixture (closure_valid.parsed leafIndex) (closure_valid.checked leafIndex))
