@@ -1,8 +1,9 @@
 """Reproduce the genuinely reversed physical-schema control.
 
 The file is written with the BYTE_ARRAY leaf first and the INT32 leaf second.
-PyArrow and Thrift are pinned so the checked fixture can be regenerated without
-depending on the order of the selected field arguments in Lean.
+PyArrow 26.0.1 is pinned so the checked fixture can be regenerated without
+depending on the order of the selected field arguments in Lean. Thrift is used
+only by the separate independent checker.
 """
 
 from importlib.metadata import version
