@@ -2513,8 +2513,27 @@ The continuation cannot jump back to its own label.
     every hypothesis discharged on the actual graphs (`poll3_poll1_iff`).
     Excluded: captures, branching or exiting entries, non-enumeration
     parameters, silent or multi-request blocks, declared-pure primitives,
-    and RTL. The per-block witness is semantic; a syntactic sufficient
-    condition is not proved.
+    and RTL.
+    The per-block witness follows from the written syntax
+    ([`Witness.regionValidity_iff_obs_syntactic`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OneRequest/Syntactic/Thms.lean)).
+    An operation-free LetCase term runs purely, to a single value in every
+    model (`mrun_opFree'`). So a block `let₁ (op f x) k` with operation-free
+    `x` and `k` (the boolean `oneRequestBlock`) is a one-request block in a
+    fully visible signature (`Witness.block_phaseOneStep'`). Regression: the
+    three-block polling chain, with every block discharged by `rfl`
+    (`poll3_poll1_iff_syntactic`).
+    On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
+    whose blocks are `x := f(a); β` with call-free `β`
+    (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
+    syntactic one-request blocks
+    ([`elaborate_oneRequest'`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Thms.lean)).
+    A written RTL table elaborates block-for-block to that polling graph
+    (`pollRTL3_elaborate`).
+    An RTL-level converse is not stated. The RTL run equation `run_tree`
+    uses primitives with a `Type (u + 1)` carrier, while the converse
+    observes the `Type 0` choice primitives. A universe-lifting transport of
+    the interaction semantics is the missing step. No RTL validity,
+    equivalence or refinement notion is claimed.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
