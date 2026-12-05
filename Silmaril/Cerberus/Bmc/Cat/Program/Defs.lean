@@ -53,6 +53,10 @@ def Expr.prepare {α : Type} (e : Expr α) : (SetExpr × SetExpr) × Expr α :=
   | .simple s => (s.bounds, .simple s.stripHead.stripTail)
   | .plus _ | .star _ => ((allEvents, allEvents), e)
 
+/-- Interpret the prepared binding on its endpoint filters and set every other
+cell to false. Pinned `GenericModel.mk_assertion` also emits false on the
+complement: `not_related candidates model.prod_actions find_rel` filters its
+*second* list, using pair membership (by action IDs) in the first. -/
 def Expr.evalBinding {n : Nat} {α : Type} (e : Expr α) (η : Env n)
     (ρ : α → Matrix n) : Matrix n :=
   let ((hd, tl), body) := e.prepare
