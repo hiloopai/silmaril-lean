@@ -111,50 +111,34 @@ jobs:
           ' <<< "$RESULTS"
 
   # The Lake pool builds on the same prove worker as the checks, so main's run starts it once its
-  # own jobs are done instead of beside them. The prove service admits workflow_dispatch tokens,
-  # not workflow_run ones. (Pages stays on push: see pages.yml.) A commit that main has moved past
-  # starts none: the newer commit's run starts one for the tree that includes it, as GitHub keeps
-  # only the newest waiting CI run on main. While pushes keep main's CI busy, main's head is still
-  # published once main's last Lake pool run that was not skipped is 30 minutes old, and a commit
-  # that run already covers is not started again. The dispatch names the commit it read, and the
-  # Lake pool skips its job if main moved before GitHub resolved the ref. This guards only against
-  # main having moved at dispatch: a push that lands after it still runs its CI beside the
-  # publication. This runs beside the time budget and adds nothing to the time it counts.
+  # own jobs are done instead of beside them; the prove service admits workflow_dispatch tokens, not
+  # workflow_run ones (Pages stays on push: see pages.yml). It publishes this run's commit, never a
+  # newer head that no CI has checked; scripts/ci-lake-publication.py says when, and how a failed
+  # publication is retried. This runs beside the time budget and adds nothing to the time it counts.
+  # Only for a commit whose correctness passed: `result` (every selected check) and `lean` (main's
+  # full Lake suite) both succeeded. A docs-only push skips `lean` and so publishes nothing.
   publications:
     name: Start main's Lake pool publication
-    needs: result
+    needs: [result, lean]
     if: >-
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      always() && needs.result.result == 'success' && needs.lean.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'hiloopai/silmaril-lean'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
       actions: write
+      contents: read
     steps:
-      - name: Start the Lake pool for main's head
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /scripts/ci-lake-publication.py
+          sparse-checkout-cone-mode: false
+      - name: Start the Lake pool for this run's commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          # Only a run that succeeded or has not finished covers its commit and restarts the
-          # 30 minutes: a failed, cancelled or skipped run covers nothing, so the next CI run, or a
-          # rerun of this job, starts it again.
-          read -r last_sha last_at < <(gh run list --repo "$GITHUB_REPOSITORY" \
-            --workflow lake-publish.yml --branch main --limit 50 \
-            --json headSha,createdAt,updatedAt,status,conclusion \
-            --jq '[.[] | select(.status != "completed" or .conclusion == "success")][0] // {}
-              | "\(.headSha // "-") \(if .status == "completed" then .updatedAt else .createdAt end
-                  // "1970-01-01T00:00:00Z")"')
-          age=$(( $(date +%s) - $(date -d "$last_at" +%s) ))
-          if [ "$last_sha" = "$head" ]; then
-            echo "The Lake pool's newest run already publishes $head."
-            exit 0
-          fi
-          if [ "$head" != "$GITHUB_SHA" ] && [ "$age" -lt 1800 ]; then
-            echo "main is at $head now; its CI run starts the publications."
-            exit 0
-          fi
-          gh workflow run lake-publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f commit="$head"
+        run: python3 scripts/ci-lake-publication.py --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --dispatch
 
   time-budget:
     name: CI time budget
