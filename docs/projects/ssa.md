@@ -2339,6 +2339,16 @@ The continuation cannot jump back to its own label.
     unit and a central transported diagonal of the captured context. The
     proof relates the two loops by the pure state map `snd ≫ packLabel`
     (contextual uniformity) without unfolding either.
+    Validity of compiled flat graphs is LetIter abort equivalence
+    ([`Witness.graph_valid_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/Validity/Thms.lean)),
+    reduces to LetCase `AbortEquiv` under finite certificates
+    (`graph_valid_iff_abortEquiv`), and gives equal `denoteRegion` of the
+    original regions in coherent repaired-class models. Flat code carries
+    constant tags, so a certificate can cross a reachable cycle:
+    [`loopT_cert`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Cyclic/Certified/Thms.lean)
+    unfolds the compiled `loopT` twice to `inl ()`, and `loopT_regionDenotes`
+    recovers, through the general bridge, the residual found directly by
+    `Cyclic.loopT_denotes`. Loops without a finite certificate are not covered.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
