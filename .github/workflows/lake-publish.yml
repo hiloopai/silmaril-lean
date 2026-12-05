@@ -32,30 +32,30 @@ concurrency:
 
 jobs:
   commit:
-    name: Check the commit is on the branch
+    name: Check the commit is on the branch and nothing newer is published
     if: github.repository == 'hiloopai/silmaril-lean'
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 3
     permissions:
+      actions: read
       contents: read
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /scripts/ci-lake-publication.py
+          sparse-checkout-cone-mode: false
+      # The pool keys records by commit, but its host seeds by publish time: an older commit
+      # published after a newer one would replace the newer seed (scripts/ci-lake-publication.py).
       - id: commit
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ inputs.commit || github.sha }}
         run: |
-          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::commit must be 40 lowercase hex digits"
-            exit 1
-          fi
-          # identical or ahead: the branch's head at dispatch descends from the commit.
-          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...$GITHUB_SHA" --jq .status)
-          if [ "$status" != identical ] && [ "$status" != ahead ]; then
-            echo "::error::$COMMIT is not on $GITHUB_REF_NAME at $GITHUB_SHA ($status)"
-            exit 1
-          fi
+          python3 scripts/ci-lake-publication.py --repo "$GITHUB_REPOSITORY" --commit "$COMMIT" \
+            --guard "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           echo "sha=$COMMIT" >> "$GITHUB_OUTPUT"
 
   publish:

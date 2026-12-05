@@ -115,11 +115,14 @@ jobs:
   # workflow_run ones (Pages stays on push: see pages.yml). It publishes this run's commit, never a
   # newer head that no CI has checked; scripts/ci-lake-publication.py says when, and how a failed
   # publication is retried. This runs beside the time budget and adds nothing to the time it counts.
+  # Only for a commit whose correctness passed: `result` (every selected check) and `lean` (main's
+  # full Lake suite) both succeeded. A docs-only push skips `lean` and so publishes nothing.
   publications:
     name: Start main's Lake pool publication
-    needs: result
+    needs: [result, lean]
     if: >-
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      always() && needs.result.result == 'success' && needs.lean.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'hiloopai/silmaril-lean'
     runs-on: ubuntu-24.04
     timeout-minutes: 2

@@ -69,9 +69,11 @@ variance.
    and archive tool, so the build compiles only what changed since that commit.
 2. Lake checks the current input traces. Cache presence never counts as a
    passing test, and all native regression suites still run.
-3. After each main push's CI jobs finish, CI's `publications` job may start the Lake pool
-   workflow (`lake-publish.yml`) by `workflow_dispatch` for that run's commit, never a newer
-   head that no CI has checked (`scripts/ci-lake-publication.py`). The prove worker builds
+3. After a main push's CI passes (its `result` and `lean` jobs succeeded), CI's
+   `publications` job may start the Lake pool workflow (`lake-publish.yml`) by
+   `workflow_dispatch` for that run's commit, never a newer head that no CI has checked
+   (`scripts/ci-lake-publication.py`). Nor is a commit published once a newer one has been,
+   since the pool's host seeds are replaced by publish time, not by commit. The prove worker builds
    and publishes it (`hiloop-prove publish-build`) after CI's checks rather than beside them,
    outside the time budget: a recorded build of every `make check` target, with a seed for
    hosts that never installed silmaril-lean. The prove service refuses `workflow_run`
