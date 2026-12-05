@@ -2404,6 +2404,14 @@ The continuation cannot jump back to its own label.
     derivations, full reflection is expected to fail for signatures with
     product-valued pure primitives and a pure test. That argument is cited,
     not formalized. The case without pure sum-valued tests is open.
+    Equal observations of one-request loops invert to a step relation
+    ([`oneStep_inversion`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Invert/Thms.lean)).
+    For a loop that makes exactly one visible request per step, equal
+    outcomes from two states give the same first request. For every reply
+    they also give the same exit, or continuation states with equal
+    outcomes. The proof cancels the leading event, and the pending first
+    request separates exits from continuations. Regression: the two parity
+    states of a flipping polling loop differ (`flip_states_differ`).
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
