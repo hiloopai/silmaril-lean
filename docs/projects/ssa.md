@@ -2412,6 +2412,23 @@ The continuation cannot jump back to its own label.
     outcomes. The proof cancels the leading event, and the pending first
     request separates exits from continuations. Regression: the two parity
     states of a flipping polling loop differ (`flip_states_differ`).
+    In a sharply scoped fragment the quotient is constructed rather than
+    supplied
+    ([`iter_abortEquiv_of_obsRuns_oneStep`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Quotient/Thms.lean)).
+    The fragment: a fully visible signature, closed programs, enumeration
+    states, and loop-free bodies making exactly one visible request per step.
+    There, equal raw observations of two loops give LetIter `AbortEquiv`
+    (`abortEquiv_iff_obsRuns_oneStep`). The construction:
+    - the loops are combined into one loop on `S + S'`;
+    - `repC` picks a canonical representative of each class of equal
+      outcomes;
+    - the state maps and the dispatcher are pure case trees (`realize`)
+      built from `repC`;
+    - by inversion, the uniformity squares hold observationally.
+    Regression: a polling loop and a parity-tracking one, equated from
+    semantic whole-run equality (`parity_poll_abortEquiv`). Out of scope:
+    regrouped steps, pure tests, captured variables and non-enumeration
+    states.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
