@@ -117,7 +117,7 @@ private theorem gate_of_decoded_read {n : Nat} (sites : Sites n) (x : Fixed n) (
   · change (if (x.kind r).isRead && x.active r then _ else true) = true
     simp [ha]
 
-private theorem passes_split {n : Nat} (sites : Sites n) (x : Fixed n) (w : Choices n)
+theorem passes_split {n : Nat} (sites : Sites n) (x : Fixed n) (w : Choices n)
     (values : ScalarValues n) : Passes (decodedFixed sites x values) w ↔
       Passes (gateFixed sites x) w ∧ ∀ r, ((decodedFixed sites x values).witness w).checkRead x.active r = true := by
   let d := decodedFixed sites x values

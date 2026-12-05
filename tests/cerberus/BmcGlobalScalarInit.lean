@@ -1,12 +1,12 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
-import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Thms
 import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
-meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Defs
 meta import tests.cerberus.BmcCachedCatChecks
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
@@ -14,7 +14,8 @@ meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 namespace Silmaril.Tests.Cerberus.BmcGlobalScalarInit
 
 open Silmaril.Cerberus Core Bmc Bmc.GlobalScalarInit Bmc.Preexec Bmc.PreexecCat
-open Bmc.CoreVariadic (ScalarValues)
+open BodyRead.Smt
+open Silmaril.Logic.Smt
 
 private def sym (n : Nat) (display : String) : Sym := ⟨⟨[]⟩, n, .id display⟩
 private def global : Sym := sym 1 "g"
@@ -163,51 +164,40 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     [(value, .loaded .integer)] (loadBody readGlobal))]} &&
   (BodyRead.prepare f converter readName observed 21 ambient).isNone
 
-private theorem encodedRange {n : Nat} (w : WitnessSmt.Choices n) (vs : ScalarValues n) :
-    @WitnessSmt.InRange n (ScalarRfScript.encode w vs) := by
-  intro i
-  have he := (ScalarRfScript.encode_represents w vs).rf i
-  simp [WitnessSmt.readInt, he, (w.rf i).isLt]
-
--- Bounded RC11 checks and the unchanged generic projection on one decoded
--- model. No expanded-script or external-solver evaluation is used here.
+-- Evaluate the emitted non-CAT terms with the actual SMT interpreter,
+-- and run the bounded CAT checks on the choices decoded from that model.
+-- `holds_encode_iff` covers the full expanded CAT block semantically.
 #guard Id.run do
   let some g := BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient | return false
   let source := g.global.source 5 (g.tail 4)
   let p := g.preexec 4
   let [init, store, read] := Cat.vertices (ids p).length | return false
-  let event := fun i => if i == init then g.global.event 4 .create else
-    if i == store then g.global.event 4 .store else g.load.event 4
-  let span := fun i => if i == read then g.span else g.global.span
-  let some loc := SameLoc.build (fun i => (event i).form.kind) span | return false
-  let metadata : PreexecSmt.Metadata p := ⟨event, loc,
-    ⟨fun i => i == init, fun _ _ => false, fun _ => false, fun _ => none, fun _ _ => false⟩⟩
-  let fixed := metadata.fixed ()
-  let sites : ScalarRfSmt.Sites (ids p).length := fun i =>
-    if i == read then g.site else if i == store then
-      some ⟨.int, g.global.pointer.2.index, g.global.observed.lo, g.global.observed.hi⟩
-    else none
-  let bounded := fun (w : WitnessSmt.Choices (ids p).length) (vs : ScalarValues (ids p).length) =>
-    let x := ScalarRfSmt.decodedFixed sites fixed vs
-    metadata.checkPartition && (vs.storePayload init).isNone && vs.storePayload store == g.global.payload .store &&
-      (x.witness w).check x.active x.initial &&
-      (match CachedCatChecks.evalChecks (x.env w) Cat.RC11.program with
-      | .ok checks => checks.length == 5 && checks.all id
-      | .error _ => false)
+  let some q := profile g 4 | return false
+  let x := q.fixed
+  let ss := sites g 4
+  let Γ := declarations (ids p).length
+  let localTerms := WitnessSmt.ranges (ids p).length ++ WitnessSmt.baseTerms (ScalarRfSmt.gateFixed ss x) ++
+    ScalarRfSmt.rfAssertions ss x (inputs g 4 x.active)
+  let evalTerms := fun (ρ : Model) => localTerms.all fun t => t.eval Γ ρ == some (.bool true)
   let choices : WitnessSmt.Choices (ids p).length := ⟨fun i => if i == read then store else i, fun i => i.val⟩
-  let values : ScalarValues (ids p).length :=
-    ⟨fun i => if i == read then some 17 else none, fun i => if i == store then g.global.payload .store else none⟩
-  let model := ScalarRfScript.encode choices values
-  let w := WitnessSmt.decode model (encodedRange choices values)
-  let decoded := ScalarRfScript.decodeValues _ model
-  let c := metadata.candidate w
+  let model := encode choices 17
+  let w := WitnessSmt.decode model (encode_inRange choices 17)
+  let z := WitnessSmt.readInt model BodyRead.Smt.readName
+  let decoded := values g 4 z
+  let d := ScalarRfSmt.decodedFixed ss x decoded
+  let catOK := match CachedCatChecks.evalChecks (d.env w) Cat.RC11.program with
+    | .ok checks => checks == List.replicate 5 true
+    | .error _ => false
+  let c := q.candidate w z
   let blocked := GenericExtraction.footprint p () c false
   return source.order == [(21, 22), (20, 22), (20, 21)] &&
-    ids p == [20, 21, 22] && p.po == [(21, 22)] && p.asw.isEmpty && p.data.isEmpty && bounded w decoded &&
+    ids p == [20, 21, 22] && p.po == [(21, 22)] && p.asw.isEmpty && p.data.isEmpty &&
+    q.metadata.checkPartition && evalTerms model && (d.witness w).check d.active d.initial && catOK &&
     w.rf read == store && decoded.readResult read == some 17 && decoded.storePayload store == some 17 &&
-    !(bounded { w with rf := fun i => if i == read then init else w.rf i } decoded) &&
-    !(bounded w { decoded with readResult := fun _ => some 18 }) &&
-    !(bounded w { readResult := fun _ => some 18, storePayload := fun i => if i == store then some 18 else none }) &&
+    (decoded.storePayload init).isNone &&
+    !(evalTerms (encode { w with rf := fun i => if i == read then init else w.rf i } z)) &&
+    !(evalTerms (encode { w with clock := fun _ => 0 } z)) && !(evalTerms (encode w 18)) &&
+    !(evalTerms (fun s => if s = WitnessSmt.name read.val then .int 3 else model s)) &&
     (GenericExtraction.projectedActions p () c false).map (·.id) == [21, 22] &&
     GenericExtraction.reportRelation p () c false .rf == [(21, 22)] &&
     GenericExtraction.reportRelation p () c false .co == [] &&

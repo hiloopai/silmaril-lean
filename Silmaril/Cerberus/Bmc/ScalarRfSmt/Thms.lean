@@ -31,6 +31,13 @@ theorem rf_holds_iff {n : Nat} (sites : Sites n) (x : Fixed n) {terms : Inputs n
       ∀ r, ((decodedFixed sites x values).witness w).checkRead x.active r = true :=
   Proofs.Cerberus.Bmc.ScalarRfSmt.rf_holds_iff sites x hd hw h
 
+/-- Separate the fixed witness/CAT block from the decoded selected value
+check, without requiring a body copy table. -/
+theorem passes_iff_gate {n : Nat} (sites : Sites n) (x : Fixed n) (w : Choices n)
+    (values : ScalarValues n) : Passes (decodedFixed sites x values) w ↔
+      Passes (gateFixed sites x) w ∧ ∀ r, ((decodedFixed sites x values).witness w).checkRead x.active r = true :=
+  Proofs.Cerberus.Bmc.ScalarRfSmt.passes_split sites x w values
+
 /-- Joint satisfaction in one model, with the witness and value blocks in
 their respective declaration contexts. All non-value witness and ordinary
 CAT checks are inherited from the existing fixed script. -/
