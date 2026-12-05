@@ -17,10 +17,24 @@ At [Cerberus `b3e11ea3`](https://github.com/rems-project/cerberus/tree/b3e11ea33
 
 For [`Ewseq`/`Esseq`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L2513-L2521), the source equation uses the translated **effectful left expression's result**, not a pure RHS. The wildcard uses no such binding. Supporting any other pattern requires result lowering and a continuation premise; this path deliberately rejects it. Inlining, taint, validation of supplied leaf facts, initializer/prefix actions, SMT and lifetime checks remain outside this pass.
 
-The [regression](../../tests/cerberus/BmcScopedBody.lean) runs a real Core body with nested branches and chained Boolean lets through pre-execution generation under both valuations. It checks raw order and activity, and detects binding leakage and unsupported patterns.
+## Fixed-valuation coverage map
+
+[`ConcreteSelection.Collects`](../../Silmaril/Cerberus/Bmc/ConcreteSelection/Defs.lean) is an independent declarative traversal of actual Core syntax at a fixed concrete environment and evaluation depth. It has no symbolic condition table or `Body` input. [`active_ids`](../../Silmaril/Cerberus/Bmc/ConcreteSelection/Thms.lean) proves that after successful strict generation, its selected IDs are exactly the members of the emitted ID list filtered by `activeB`. It also preserves the generator's unique-ID guarantee, so IDs identify occurrences. The concrete traversal is deterministic, but the correspondence is by membership, not a theorem about list order.
+
+| Pinned Core/generation case | What the correspondence covers |
+| --- | --- |
+| `Elet` with named Boolean base pattern | Evaluate a let-free Boolean RHS via `Dynamics.evalUpdate` on the type-annotation-erased predicate, then use `matchPattern`/`extendEnv` in the child only. Only outer binding agreement is assumed; the depth bound is uniform across valuations. Pinned correspondence still assumes fresh SSA keys. |
+| `Eif` with checked Boolean condition | Evaluate the same concrete predicate fragment in its local environment; visit only the selected arm. The strict producer checks both arms, representing action candidates from both, before filtering. |
+| `Epure`, singleton admitted `Eaction` | Pure results are uninterpreted and produce no selected IDs. A reached action uses the caller-supplied singleton leaf ID. No execution of action payloads or validation of their supplied interpretation. |
+| `Ewseq`/`Esseq`, binary `Epar`, `Ebound` | Visit both sequencing or parallel children, or the one bound child. Only wildcard sequencing is admitted; its left result is not evaluated. No claim about instruction interleavings, termination, or event order of Core execution. |
+| Raw `po`/`asw`, dependency candidates | Existing [`po_build` / `asw_build`](../../Silmaril/Cerberus/Bmc/CorePreexec/Thms.lean) characterize generator order by the `Body` order rules and thread filters. This theorem adds only the activity selection; dependency candidates are supplied, not inferred, and no new order theorem for concrete Core executions is claimed. |
+| Other syntax, source phases and prefix actions | No support for named sequence results, calls/inlining, other branch forms or action expansion here. No SSA validation, initializer/prefix generation, taint, SMT, lifetime checks, or whole-Core execution equivalence. |
+
+The [concrete selection regression](../../tests/cerberus/BmcConcreteSelection.lean) independently derives the selected ID from a concrete let/branch (including lookup through an equal `Sym.key` with a different description) and compares it with the activity filter using the theorem. The [scoped-body regression](../../tests/cerberus/BmcScopedBody.lean) runs a real Core body with nested branches and chained Boolean lets through pre-execution generation under both valuations. It checks raw order and activity, and detects binding leakage and unsupported patterns.
 
 ```sh
-lake build --no-cache --wfail +Silmaril.Cerberus.Bmc.ScopedBody.Thms \
-  +tests.cerberus.BmcScopedBody +tests.cerberus.BmcCoreLet +tests.cerberus.BmcCoreAdapter
+lake build --no-cache --wfail +Silmaril.Cerberus.Bmc.ConcreteSelection.Thms \
+  +tests.cerberus.BmcConcreteSelection +tests.cerberus.BmcScopedBody \
+  +tests.cerberus.BmcCoreLet +tests.cerberus.BmcCoreAdapter
 bash scripts/check-layout.sh
 ```
