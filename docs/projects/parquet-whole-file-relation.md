@@ -9,14 +9,19 @@ PLAIN admission. The relation is separate from unrestricted Parquet validity.
 `Derivation.orderedBindings` retain the order premise in every whole-file
 witness. `Derivation.readAll` records complete ordered group decoding, while
 `Derivation.groupWire` retains page, chunk, and physical slot evidence outside
-the abstract table observation. `derivation_of_complete_read` packages a
-checked ordered open, complete reader result, row-group count, and per-group
-wire witnesses into a `WholeFile.Derivation`.
+the abstract table observation. `derivation_of_complete_read` derives the
+row-group count from `List.Forall₂.length_eq`, derives each group witness from
+`List.Forall₂.get` and `readGroup_wire`, and packages a checked ordered open,
+complete reader result, and per-group wire witnesses into a
+`WholeFile.Derivation`. `valid_of_complete_read` returns the declarative
+`valid` judgment directly from those admissions and the complete reader.
 
 The executable controls are in
 [`WholeFile.Tests`](../../Silmaril/Formats/Parquet/WholeFile/Tests.lean).
-They check a pinned PyArrow-produced positive file, reject swapped physical
-order, and retain a malformed referenced payload chunk as a read failure.
+They check every row in both positive groups, including null and empty-byte
+cells, reject a genuinely reversed physical schema with correctly typed
+selectors, and retain a malformed referenced payload chunk as an exact read
+failure.
 Independent PyArrow 26.0.1 and Thrift 0.25.0 checks are in
 [`scripts/parquet-int32-byte-array-group/Check.py`](../../scripts/parquet-int32-byte-array-group/Check.py).
 They compare exact ordered tables, page counts, and the malformed referenced
