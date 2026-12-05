@@ -90,3 +90,4 @@ theorem module_lowers :
   fun _ => rfl
 
 end Silmaril.Compiler.C.WordDiamond.Example
+-- route probe for #8218 (do not merge)
