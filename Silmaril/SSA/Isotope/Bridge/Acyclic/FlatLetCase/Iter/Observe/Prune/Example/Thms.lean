@@ -92,4 +92,23 @@ theorem esc_x_invalid' :
     ¬ RepairedRegionValidity (false : Bool) (FiniteCFG.HasType.erase escW.typed)
       (FiniteCFG.HasType.erase normXW.typed) := esc_x_invalid
 
+/-- A unit jump to a row runs purely to a next state. -/
+theorem mrun_unitJump_local' {n m : Nat} {γ : BoundCtx (Ty Unit) m} (R : Fin n → Ty Unit) (t : Fin (n + 2))
+    (h : SSA.FiniteSum.append R exitD t = (.unit : Ty Unit)) (ht : t.val < n)
+    (M : Isotope.Semantics.InstructionModel (CVal Unit QOp) QOp (LetCase.Structural.Finite.Stop.PureAtom.CObs Unit QOp))
+    (ρ : Isotope.Semantics.BoundEnv (CVal Unit QOp) γ) :
+    ∃ s, LetCase.Structural.Finite.Stop.PureAtom.mrun M (ClassifyExample.unitJump (γ := γ) R t h).letD ρ =
+      pure (Sum.inr s) :=
+  mrun_unitJump_local R t h ht M ρ
+
+/-- A unit jump to an ordered exit runs purely to an exit value. -/
+theorem mrun_unitJump_exit' {n m : Nat} {γ : BoundCtx (Ty Unit) m} (R : Fin n → Ty Unit) (t : Fin (n + 2))
+    (h : SSA.FiniteSum.append R exitD t = (.unit : Ty Unit)) (ht : ¬ t.val < n)
+    (M : Isotope.Semantics.InstructionModel (CVal Unit QOp) QOp (LetCase.Structural.Finite.Stop.PureAtom.CObs Unit QOp))
+    (ρ : Isotope.Semantics.BoundEnv (CVal Unit QOp) γ) :
+    ∃ b, LetCase.Structural.Finite.Stop.PureAtom.mrun M (ClassifyExample.unitJump (γ := γ) R t h).letD ρ =
+      pure (Sum.inl b) := by
+  obtain ⟨A, hA, v, hv⟩ := mrun_unitJump_exit R t h ht M ρ
+  exact ⟨_, hv⟩
+
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase.PruneExample

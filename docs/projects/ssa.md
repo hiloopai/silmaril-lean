@@ -3036,6 +3036,41 @@ The continuation cannot jump back to its own label.
       - mixed signatures;
       - RTL.
 
+    *The classified converse with read-only enumeration captures*
+    ([`Capture/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Capture/Thms.lean)).
+    - **Route** (#8104). Each capture valuation gives a closed specialized
+      graph. #7975's `obs_specialize'` moves observations there, and
+      #8186's end-to-end converse closes it. Compiler commutation and
+      #7965's `regionValidity_of_valuations` reflect the per-valuation
+      derivations back.
+    - **Audit.**
+      - A silent row that routes on a capture, such as
+        `case κ { br spin () } { exit₁ () }`, is in forwarding form only
+        after specialization and `caseBeta`.
+        `Witness.regionValidity_iff_obs_capture` therefore takes, for every
+        valuation, a closed certificate (`ClassCert`: forwarding form, spin
+        choice, one-request visible rows, enumeration rows and a visible
+        entry) and a LetIter derivation from the specialized graph to it.
+      - When the silent rows do not read captures, specialization keeps
+        every certificate, and each specialized graph certifies itself
+        (`Witness.regionValidity_iff_obs_capture_stable`).
+      - Effects, exact operands and ordered exits are unchanged.
+    - *Regression*
+      ([`Capture/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Capture/Example/Thms.lean)):
+      - In `capG`, after `query(inl ())` a capture `κ` selects the spin
+        (`inl`) or the second ordered exit (`inr`).
+      - `capG'` makes the opposite selection inside its visible row.
+      - Both are certified per valuation (`cap_certified`), and the
+        converse is instantiated (`cap_iff'`).
+      - The pair is rejected at `κ = inl` (`cap_invalid'`).
+    - Not covered:
+      - writable captures;
+      - native RTL refinement.
+
+      Composition with #8115/#8122's RTL source certificates is the next
+      slice: those elaborate to graphs with no silent rows, so a
+      source-side forwarding certificate is needed first.
+
     Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table

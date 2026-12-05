@@ -115,6 +115,19 @@ theorem oneStepS_inversion' (hcl : SilentClosed req stay) {x x' : S}
             (Silmaril.Elgot.iter (oneStepS req K stay) t').outcomes :=
   oneStepS_inversion hcl h
 
+/-- Outcomes of a request bound to a continuation. -/
+theorem mem_pending_bind' {X : Type} (c : CCall α Φ)
+    (k : CVal α Φ (instrTrg (τ := Ty α) c.generator) → CObs α Φ X)
+    (r : Except (CCall α Φ) X) (w : FreeMonoid (CEvent α Φ)) :
+    (r, w) ∈ (LetCase.Structural.Finite.Stop.PureAtom.pending c.generator c.argument >>= k).outcomes ↔
+      (r = .error c ∧ w = 1) ∨
+        ∃ y v, (r, v) ∈ (k y).outcomes ∧ w = FreeMonoid.of ⟨c.generator, c.argument, y⟩ * v :=
+  mem_pending_bind c k r w
+
+theorem of_eq_of_mul_iff' {E : Type} (e e' : E) (v : FreeMonoid E) :
+    FreeMonoid.of e = FreeMonoid.of e' * v ↔ e = e' ∧ v = 1 :=
+  of_eq_of_mul_iff e e' v
+
 /-- **One exchange, then an exit**, observed exactly when one step makes it. -/
 theorem exit_one_iff' (hcl : SilentClosed req stay) (x : S) (b : B) (e : CEvent α Φ) :
     ((Except.ok b, FreeMonoid.of e) : Except (CCall α Φ) B × FreeMonoid (CEvent α Φ)) ∈
@@ -126,6 +139,12 @@ theorem exit_one_iff' (hcl : SilentClosed req stay) (x : S) (b : B) (e : CEvent 
 end Loop
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
+
+/-- In a fully visible signature every primitive is a visible request. -/
+theorem eval_visible' (hvis : ∀ f : Φ, ¬ IsPure pe f) (ch : Choice α Φ) (f : Φ)
+    (x : CVal α Φ (instrSrc (τ := Ty α) f)) :
+    (choiceModel pe ch).eval f x = LetCase.Structural.Finite.Stop.PureAtom.pending f x :=
+  eval_visible hvis ch f x
 
 local notation "RT" => Tree (Event Φ (RAtom α Φ)) (_root_.Silmaril.Isotope.Value (RAtom α Φ))
 local notation "LTm" => LetCase.LocallyNameless.Tm Empty Φ
