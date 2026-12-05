@@ -82,6 +82,12 @@ theorem inlineRowAll_dead' {g : FiniteCFG Φ n exits 0} (j : Fin n) (hj : j ∉ 
   inlineRowAll_dead j hj
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Inlining a row into code that does not jump to it changes nothing. -/
+theorem inlineRow_noTarget' (j : Fin n) (K : Flat Φ (n + exits) 1) {m : Nat} (f : Flat Φ (n + exits) m)
+    (h : j ∉ targets f) : Flat.inlineRow j K f = f :=
+  inlineRow_noTarget j K f h
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 /-- **One-request blocks survive pure forwarding.** -/
 theorem oneRequestBlock_inlineRow' (j : Fin n) (K : Flat Φ (n + exits) 1) (hK : Flat.opFree K = true) {m : Nat}
     (f : Flat Φ (n + exits) m) (h : oneRequestBlock f = true) : oneRequestBlock (Flat.inlineRow j K f) = true :=

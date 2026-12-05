@@ -57,6 +57,17 @@ theorem iterNext_forever' (s : Fin n) (h : (iterNext g silent s n).isSome) (m : 
     (iterNext g silent s m).isSome :=
   iterNext_forever g silent s h m
 
+theorem fwdNext_silent' {s t : Fin n} (h : fwdNext g silent s = some t) :
+    silent s = true ∧ silent t = true :=
+  fwdNext_silent g silent h
+
+theorem iterNext_add' (s : Fin n) (a b : Nat) :
+    iterNext g silent s (a + b) = (iterNext g silent s a).bind fun x => iterNext g silent x b :=
+  iterNext_add g silent s a b
+
+theorem diverges_silent' {s : Fin n} (h : diverges g silent s = true) : silent s = true :=
+  diverges_silent g silent h
+
 theorem diverges_next' {s t : Fin n} (h : diverges g silent s = true) (hst : fwdNext g silent s = some t) :
     diverges g silent t = true :=
   diverges_next g silent h hst

@@ -67,6 +67,12 @@ theorem inlineEntries_equiv' {g : FiniteCFG Φ n exits 0} (w : Witness g BoundCt
   inlineEntries_equiv w js
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Substituting captured variables keeps every jump target. -/
+theorem targets_bsubst' {m k : Nat} (σ : Fin m → LetCase.LocallyNameless.Tm Empty Φ k) (f : Flat Φ (n + exits) m) :
+    targets (f.bsubst σ) = targets f :=
+  targets_bsubst σ f
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 /-- Entry inlining keeps old targets other than `j`, and adds `K`'s. -/
 theorem targets_inlineRow' (j : Fin n) (K : Flat Φ (n + exits) 1) {m : Nat} (f : Flat Φ (n + exits) m)
     (t : Fin n) (h : t ∈ targets (Flat.inlineRow j K f)) : (t ∈ targets f ∧ t ≠ j) ∨ t ∈ targets K :=

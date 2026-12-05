@@ -2882,8 +2882,61 @@ The continuation cannot jump back to its own label.
       on `inl`, or exit `1` on `inr`.
     - Validity and equal observations follow; no observation is assumed.
 
-    Not covered: automatic extraction of the forwarding interface from
-    arbitrary source syntax, pair binders inside silent components, mixed
+    *Generic farthest-first deletion*
+    ([`Delete/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Delete/Thms.lean)).
+    `FiniteCFG.classified g silent spin` is defined for any graph in forwarding
+    form.
+    - It inlines every terminating silent row with #8140, in
+      `deletionOrder`: by non-increasing distance to the terminal
+      (`termRank`). It then collapses the diverging rows to the canonical
+      spin with #8146.
+    - Why each inlining is a #8140 step:
+      - a remaining terminating row that jumps to the row being deleted
+        would have a rank one higher (`termRank_next'`), so it was already
+        deleted;
+      - a diverging row cannot jump to it, because diverging rows are
+        closed under forwarding;
+      - the inlined code jumps only to a lower-rank row, a visible row or an
+        ordered exit.
+    - `deletion_invariant'` collects the result:
+      - the whole order meets `NoSelfAlong`;
+      - remaining silent blocks are unchanged;
+      - every terminating row is dead in the entry and in every block;
+      - one-request blocks stay one-request.
+    - `classified_equiv'` is a LetIter `Equiv` derivation, with no
+      observation premise. `classified_valid` gives repaired region validity
+      against the generic typing witness `Witness.classified`.
+    - Exact final destinations:
+      - `deleted_redirect'`: the deleted graph is the original with each jump
+        `br r a` into a terminating row replaced by `let x := a; c[x]`,
+        where `c` is that row's final code (`deletedCode`). Every other jump
+        is unchanged, including each ordered exit's ordinal and payload.
+      - `deleted_terminating_targets'`: that final code reaches only visible
+        rows or ordered exits.
+      - `classified_targets'`: the entry and visible blocks jump only to
+        visible rows or to `spin`.
+      - `classified_oneRequest'`: originally visible one-request blocks stay
+        one-request.
+
+    *Regressions*
+    ([`Delete/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Delete/Example/Thms.lean)):
+    - **A two-row terminating chain beside a spin** (`chain_block'`).
+      Ranks `2` and `1` order the chain `1 → 2 → exit₁`. Row `2` is also
+      entered directly from a visible row. The classified graph is computed
+      exactly, with the query operands and exit `1` kept and the spin
+      entered through `let _ := (); br 3 ()`. Validity and equal
+      observations follow from the derivation.
+    - **#8156's regression generically** (`cyc_generic'`): the classifier
+      reproduces `cycFinal`.
+    - **Composed with #8152** (`esc_generic'`): state expansion and
+      normalization of `escG`, then the generic classifier.
+
+    Not covered:
+    - an observation iff for programs that can spin;
+    - automatic extraction of the forwarding interface from arbitrary
+      source syntax.
+
+    Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
