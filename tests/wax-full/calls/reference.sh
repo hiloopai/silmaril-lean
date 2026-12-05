@@ -2,7 +2,8 @@
 # Reproduce the reference evidence of the calls lane (Lower.CallsTests).
 # Usage: tests/wax-full/calls/reference.sh path/to/wax-linux-x86_64 [path/to/wasm-tools]
 #   1. checks the release binary (ocsigen/wax v0.3.0) against its SHA-256;
-#   2. compiles calls.wax, hints.wax, indices.wax and decompile.wax to WAT and
+#   2. compiles calls.wax, hints.wax, indices.wax, decompile.wax and compose.wax
+#      (calls nested in operators and lets: the composition check) to WAT and
 #      compares each with its .expected.wat;
 #   3. with wasm-tools (1.264.0), checks the binary type indices of indices.wax
 #      (indices.expected.binary.txt, names stripped);
@@ -15,7 +16,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 echo "b30db250acb3f50f38e46177120fe43de22a296fd263f8cef61681987dd7c9ed  $wax" | sha256sum -c --quiet
 "$wax" -X custom-descriptors "$here/calls.wax" -f wat | diff -u "$here/calls.expected.wat" -
 echo "calls.wax: matches calls.expected.wat"
-for f in hints indices decompile; do
+for f in hints indices decompile compose; do
   "$wax" "$here/$f.wax" -f wat | diff -u "$here/$f.expected.wat" -
   echo "$f.wax: matches $f.expected.wat"
 done
