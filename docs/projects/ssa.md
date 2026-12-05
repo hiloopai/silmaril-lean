@@ -2362,6 +2362,11 @@ The continuation cannot jump back to its own label.
     is silent divergence with no observation (`spin_obs`). This preserves
     behavior between a graph and its compilation; it is not an adequacy
     criterion between different programs.
+    Valid LetIter equations, loops included, hold in every admissible choice
+    model: `irun` runs a LetIter derivation in the finite-history monad
+    `CObs`, whose Elgot iteration is the least fixed point of finite runs, and
+    [`irun_choice_eq_of_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Thms.lean)
+    applies repaired validity to the existing Kleisli model of `CObs`.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
