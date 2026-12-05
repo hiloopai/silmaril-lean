@@ -27,7 +27,7 @@ function loadSqlJs() {
   return sqlJs || (sqlJs = (async () => {
     // A page opened from a file cannot fetch its neighbours: the shell loads the same WASM from a
     // script next to the page (explore-assets/vendor/sql.js/sql-wasm.wasm.js) instead.
-    if (location.protocol === "file:" && window.ExploreApp) return initSqlJs({ wasmBinary: await window.ExploreApp.sqlJsWasm() });
+    if (location.protocol === "file:") return initSqlJs({ wasmBinary: await window.ExploreApp.sqlJsWasm() });
     const r = await sriAsset(SQLJS + "sql-wasm.wasm", SQLJS_WASM_SRI);
     return initSqlJs({ wasmBinary: await r.arrayBuffer() });
   })());
@@ -223,8 +223,7 @@ async function openSource(label, make) {
   disposeRoute();
   routeTok++;   // the current view stops here: its late queries are superseded
   window.explore.ready = false;
-  if (window.ExploreApp) window.ExploreApp.snapshotUpdate(null);
-  else $("#snapshot-update")?.remove();
+  window.ExploreApp.snapshotUpdate(null);
   $("#main").innerHTML = `<div id="msg">Opening ${esc(label)}…</div>`;
   try {
     await loadRuntime();
@@ -250,30 +249,9 @@ function noteChanged(e) {
 }
 function showSnapshotUpdate(duringOpen = false) {
   ExplorerShards.disable();
-  // The shell draws the banner above its layout (explore-app, App.tsx), with the same id and button.
-  if (window.ExploreApp) {
-    window.ExploreApp.snapshotUpdate(duringOpen ? "open" : "read");
-    if (duringOpen) $("#main").replaceChildren();
-    return;
-  }
-  if ($("#snapshot-update")) return;
-  const banner = document.createElement("div");
-  banner.id = "snapshot-update";
-  banner.className = "note";
-  banner.setAttribute("role", "status");
-  const message = duringOpen ? "The database is being updated — Reload to try again."
-    : "A newer snapshot was published — Reload to update.";
-  banner.append(message + " ");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "Reload";
-  button.addEventListener("click", () => location.reload());
-  banner.append(button);
-  const main = $("#main");
-  // A view can still finish asynchronous rendering after a read fails.
-  // Keep the banner above the layout so that rendering cannot remove it.
-  main.parentElement.before(banner);
-  if (duringOpen) main.replaceChildren();
+  // The shell draws the banner above its layout (explore-app App.tsx), with its Reload button.
+  window.ExploreApp.snapshotUpdate(duringOpen ? "open" : "read");
+  if (duringOpen) $("#main").replaceChildren();
 }
 async function boot() {
   renderNav();
@@ -301,13 +279,9 @@ async function boot() {
   $("#main").innerHTML = `<div id="msg">${pickHelp(`<p>No database could be opened from:</p><ul>${tried.join("")}</ul>`)}</div>`;
   wireFilePickers($("#main"));
   wireTooLarge($("#main"));
-  // Keep the source picker available for deep routes. A valid static collection
-  // remains navigable even when the default site's SQLite worker cannot open.
-  if (ExplorerShards.manifest) {
-    source.problem = "Live SQLite unavailable";
-    renderSource();
-    ExplorerShards.paint();
-  }
+  // The shell's views drawn from explore-data/ stay usable; the source button says what failed.
+  source.problem = "Live SQLite unavailable";
+  renderSource();
 }
 // A database too large to read whole by default: the reader may still ask for it.
 // A database that opened but whose first queries fail: SQLite's own words, and what they mean.
@@ -329,7 +303,7 @@ async function useDb(b, label, tok) {
   if (label !== DB_META?.url || b.size !== DB_META?.size || b.mode.includes("differs")) ExplorerShards.disable();
   if (be && be.close) try { be.close(); } catch (e) { /* ignore */ }
   // The shell wraps the backend with its query cache and scheduler (explore-app data/query.ts).
-  const opened = window.ExploreApp ? window.ExploreApp.wrapBackend(b, label) : b;
+  const opened = window.ExploreApp.wrapBackend(b, label);
   be = opened;
   if (b.profile) window.explore.vfsProfile = b.profile;
   else delete window.explore.vfsProfile;
@@ -347,7 +321,7 @@ async function useDb(b, label, tok) {
     tables = new Set(ts.map((r) => r.name));
     // Precomputed name lists and statuses for this exact snapshot (explore-data/), when the shell
     // has them: cross-links and badges then need no lookups.
-    if (window.ExploreApp) window.ExploreApp.dbOpened({ label, tables, prefill });
+    window.ExploreApp.dbOpened({ label, tables, prefill });
     $("#title").textContent = tables.has("corpus_artifacts") && !tables.has("projects") ? "Silmaril corpus explorer" : originalTitle;
     renderNav();
     indexes = new Set(ix.map((r) => r.name));

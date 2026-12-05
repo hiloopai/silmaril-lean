@@ -63,7 +63,6 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     script!("views/ir.js"),
     script!("views/graph.js"),
     script!("views/lists.js"),
-    script!("views/browse.js"),
     script!("views/details.js"),
     script!("views/artifact.js"),
     script!("views/machine.js"),
@@ -1476,7 +1475,12 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), n, "a view id is registered twice");
-        assert!(ids.contains(&"summary"), "the default view");
+        // the shell draws these itself (explore-app views/*.tsx); the runtime registers the rest,
+        // including the problem page for databases without explore-data/
+        for native in ["summary", "statuses", "browse", "problems", "sql"] {
+            assert!(!ids.contains(&native), "{native} is the shell's view");
+        }
+        assert!(ids.contains(&"problem") && ids.contains(&"schema") && ids.contains(&"graph"));
         assert!(all.starts_with("\"use strict\";"));
         assert!(all.contains("// ===== explore/main.js ====="));
         let p = page("t", &["project.sqlite".into()], None, None, None, None);

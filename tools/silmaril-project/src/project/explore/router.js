@@ -46,7 +46,7 @@ function disposeRoute() {
 function beginRoute() { disposeRoute(); return ++routeTok; }
 function route(initial = false) {
   if (!be || (!initial && !window.explore.ready)) return Promise.resolve();
-  return window.ExploreApp ? window.ExploreApp.route(initial) : Promise.resolve();
+  return window.ExploreApp.route(initial);
 }
 // Render `view` for `arg` into #main. `hooks.commit()` runs just before the view's HTML replaces
 // the current page (the shell keeps the previous page until then: no blank page while loading);

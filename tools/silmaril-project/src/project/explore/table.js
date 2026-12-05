@@ -29,7 +29,7 @@ let pindex = { db: null, promise: null };
 function problemIndex() {
   if (pindex.db === be && pindex.promise) return guarded(routeTok, be, pindex.promise);
   const db = be;
-  const shard = window.ExploreApp && window.ExploreApp.problemIndex();
+  const shard = window.ExploreApp.problemIndex();
   if (shard) {
     pindex = { db, promise: Promise.resolve(shard) };
     return guarded(routeTok, be, pindex.promise);
@@ -65,18 +65,10 @@ function problemIndex() {
 }
 // The titles of some problems (primary-key lookups; the index leaves titles out): name -> title.
 async function problemTitles(names) {
-  const shard = window.ExploreApp && window.ExploreApp.problemTitles(names);
+  const shard = window.ExploreApp.problemTitles(names);
   if (shard) return shard;
   const rows = names.length ? await inChunks("SELECT name, title FROM problems WHERE name IN ($)", names) : [];
   return new Map(rows.map((r) => [r.name, r.title]));
-}
-// The names of the problems whose name, title or module contains `text` (case-insensitive): a
-// scan of `problems`, run only for an explicit search.
-async function problemsMatching(text) {
-  const shard = window.ExploreApp && window.ExploreApp.problemsMatching(text);
-  if (shard) return shard;
-  const t = String(text).toLowerCase();
-  return new Set((await q("SELECT name FROM problems WHERE instr(lower(name), ?) > 0 OR instr(lower(coalesce(title, '')), ?) > 0 OR instr(lower(coalesce(module, '')), ?) > 0", [t, t, t])).map((r) => r.name));
 }
 const LOOKUP = {
   problem: ["problems", () => "SELECT p.name AS n" + STATUS_COLS() + " FROM problems p" + STATUS_JOINS() + " WHERE p.name IN ($)"],

@@ -25,18 +25,10 @@ export interface LegacyView {
   render(arg: string, ctx: unknown): unknown;
 }
 
-export interface LegacyNavGroup {
-  title: string;
-  routes: string[];
-  views: LegacyView[];
-}
-
 /** `window.ExploreLegacy`, set by explore/main.js once the view runtime has loaded. */
 export interface Legacy {
   views: Map<string, LegacyView>;
   sections: unknown[];
-  navGroups(): LegacyNavGroup[];
-  corpusOnly(): boolean;
   tables(): Set<string>;
   backend(): Backend | null;
   source(): { label: string | null; mode: string | null; schema: string | null; problem: string | null };

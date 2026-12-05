@@ -127,7 +127,9 @@ async function showLegacy(id: string, r: Route, tok: number, initial: boolean) {
     }
     return;
   }
-  const view = l.views.get(id) || l.views.get("summary")!;
+  // resolveId names a registered view, or a native one (shown by the caller)
+  const view = l.views.get(id);
+  if (!view) return;
   const key = view.id + (r.arg ? "/" + r.arg : "");
   const waits: Promise<unknown>[] = [];
   if (precomputedOpen.value) {

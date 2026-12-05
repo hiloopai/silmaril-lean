@@ -36,8 +36,10 @@ try {
   check(nav[0] === "#/summary" && nav.includes("#/graph") && nav.includes("#/sql"), `navigation from the registry: ${nav.join(" ")}`);
   check(await p.evaluate(() => typeof Explorer.registerView === "function" && typeof Explorer.ui.dialog === "function" && Object.isFrozen(Explorer)),
     "Explorer API is exposed and frozen");
-  check(await p.evaluate(() => { try { Explorer.registerView({ id: "summary", render: () => "" }); return false; } catch (e) { return true; } }),
+  check(await p.evaluate(() => { try { Explorer.registerView({ id: "graph", render: () => "" }); return false; } catch (e) { return /registered twice/.test(e.message); } }),
     "a view id cannot be registered twice");
+  check(await p.evaluate(() => { try { Explorer.registerView({ id: "summary", render: () => "" }); return false; } catch (e) { return /the shell's view/.test(e.message); } }),
+    "a route the shell draws cannot be registered");
 
   // compact source button and its dialog
   const src = await p.evaluate(() => ({ text: $("#source").textContent, h: $("#source").getBoundingClientRect().height }));

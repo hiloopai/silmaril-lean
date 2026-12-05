@@ -18,7 +18,7 @@ const SAFE = new Set([
   "derivation-system", "derivation", "logics", "logic-table", "logic-coverage", "systems", "system", "interpretations",
   "languages", "language", "corpus", "corpus-artifact", "ir", "containers", "container", "component-tests", "compiler",
   "c-artifacts", "c-artifact", "elf", "elf-file", "wasm", "wasm-module", "wasm-component", "wast", "machines", "progress",
-  "statuses", "schema", "about",
+  "schema", "about",
 ]);
 
 const done = new Set<string>();

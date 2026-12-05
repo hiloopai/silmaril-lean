@@ -3,7 +3,7 @@
 // through `window.ExploreApp` (the hooks below), and the shell calls it through
 // `window.ExploreLegacy` (explore/main.js).
 import { signal } from "@preact/signals";
-import { ASSETS, DATA, DB_META, PARAMS } from "../config";
+import { ASSETS, DATA, DB_META } from "../config";
 import type { Backend, Legacy } from "../env";
 import { xs } from "../env";
 import { problemShard, shardDbUrl, shardState, bootstrap, takeProbe } from "./shards";
@@ -130,12 +130,6 @@ export function startRuntime(hooks: AppHooks): void {
       if (!idx) return null;
       return new Map(names.map((n) => [n, idx.byName.get(n)?.title ?? null]));
     },
-    problemsMatching(text: string) {
-      const idx = precomputedOpen.value ? problemShard.value : null;
-      if (!idx) return null;
-      const t = String(text).toLowerCase();
-      return new Set(idx.list.filter((e) => e.lower.includes(t)).map((e) => e.name));
-    },
     sqlJsWasm,
     addPrecomputed,
     takeProbe,
@@ -149,11 +143,7 @@ export function startRuntime(hooks: AppHooks): void {
       await Promise.all([vendor("httpvfs"), vendor("sqljs"), sourceMeta()]);
       await loadScript(ASSETS + "legacy.js");
       if (!legacy.value) throw new Error("the view runtime did not start");
-      // the runtime's own reader of the published manifest (shards.js): its navigation rules and,
-      // when SQLite cannot open, its static first views (db.js boot) use it
-      const shards = (window as unknown as { ExplorerShards?: { bootstrap(): Promise<unknown> } }).ExplorerShards;
-      if (shards) await shards.bootstrap().catch(() => null);
-      if (PARAMS.get("boot") !== "off") await legacy.value.boot();
+      await legacy.value.boot();
     } catch (e) {
       runtimeError.value = String((e as Error)?.message || e);
       xs().failed = runtimeError.value;

@@ -159,46 +159,5 @@ Schema lists every table, its columns, keys and indexes.</li>
 </ul></div>`;
 }
 
-const EXAMPLES = {
-  "tables": "SELECT name, type FROM sqlite_master WHERE type IN ('table','view') ORDER BY name;",
-  "problems with their verdict": "SELECT p.name, p.kind, s.summary, s.verdict FROM problems p LEFT JOIN summary s ON s.problem = p.name ORDER BY s.verdict, p.name LIMIT 200;",
-  "statuses by SZS code": "SELECT st.status, z.verdict AS szs_verdict, count(*) AS n FROM statuses st LEFT JOIN szs z ON z.code = st.status GROUP BY 1, 2;",
-  "proved edges": "SELECT parent, child, kind, via FROM edges WHERE via IS NOT NULL LIMIT 200;",
-  "axioms used by answers": "SELECT axiom, count(*) AS answers FROM answer_axioms GROUP BY axiom ORDER BY 2 DESC;",
-  "values and their files": "SELECT v.name, s.format, s.cid, ap.path FROM value_defs v JOIN value_sources s ON s.value = v.name JOIN artifacts a ON a.cid = s.cid LEFT JOIN artifact_paths ap ON ap.artifact = a.sid LIMIT 200;",
-};
-let lastSql = EXAMPLES["tables"];
-function sqlPage(arg) {
-  if (arg) lastSql = arg;
-  const html = '<h2>SQL</h2>' + sqlTabs("sql") + '<div class="controls"><select id="ex"><option value="">examples…</option>' +
-    Object.keys(EXAMPLES).map((k) => `<option>${esc(k)}</option>`).join("") +
-    '</select><button id="run">Run (Ctrl+Enter)</button><span class="muted">results link known names. ' +
-    "Over HTTP the database is read lazily: a query reads only the pages it touches, so prefer a LIMIT and indexed columns.</span></div>" +
-    '<textarea id="sqltext" spellcheck="false"></textarea><div id="sqlout"></div>';
-  const init = async () => {
-    const ta = $("#sqltext"); ta.value = lastSql;
-    const run = async () => {
-      lastSql = ta.value;
-      $("#sqlout").innerHTML = '<p class="muted">running…</p>';
-      try {
-        const res = await dbExec(ta.value);
-        let h = "";
-        for (const r of res) h += `<p class="muted">${r.values.length} rows</p>` +
-          await table(r.values.map((row) => Object.fromEntries(r.columns.map((c, i) => [c, row[i]]))), r.columns, { all: true });
-        $("#sqlout").innerHTML = h || '<p class="muted">no result set</p>';
-      } catch (e) { $("#sqlout").innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
-      updateStats();
-    };
-    $("#run").addEventListener("click", run);
-    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
-    $("#ex").addEventListener("change", (e) => { if (EXAMPLES[e.target.value]) { ta.value = EXAMPLES[e.target.value]; run(); } });
-    await run();
-  };
-  return { html, init };
-}
-
-// ---------- graph ----------
-
-registerView({ id: "sql", title: "SQL", nav: 90, render: sqlPage });
 registerView({ id: "schema", title: "Schema", tab: "sql", render: schemaPage });
 registerView({ id: "about", title: "About", tab: "sql", render: aboutPage });

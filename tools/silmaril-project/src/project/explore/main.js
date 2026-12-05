@@ -7,8 +7,6 @@ wireAxiomDetails();
 window.ExploreLegacy = Object.freeze({
   views: VIEWS,
   sections: SECTIONS,
-  navGroups: () => navigationGroups(),
-  corpusOnly: () => corpusOnlyNavigation(),
   tables: () => tables,
   backend: () => be,
   source: () => source,
@@ -30,4 +28,4 @@ window.ExploreLegacy = Object.freeze({
   isSuperseded: (e) => e instanceof Superseded,
   isSourceChanged: (e) => e instanceof SourceChanged,
 });
-if (window.ExploreApp) window.ExploreApp.legacyReady(window.ExploreLegacy);
+window.ExploreApp.legacyReady(window.ExploreLegacy);

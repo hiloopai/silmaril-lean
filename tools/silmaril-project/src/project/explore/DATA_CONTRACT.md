@@ -1,6 +1,6 @@
 # Explorer static data, version 1
 
-`sil project explore --db SITE/project.sqlite --out SITE/index.html` reads the SQLite snapshot and any public sidecar inventories already in SITE. The Pages target invokes it after producing those inventories. A page built without a database opens through the usual source picker or HTTP Range backend.
+`sil project explore --db SITE/project.sqlite --out SITE/index.html` (or any other page name, such as `SITE/explore.html`: `data/` is written next to the page) reads the SQLite snapshot and any public sidecar inventories already in SITE. `make pages`, whose site `.github/workflows/pages.yml` publishes to Hosted CAS, invokes it after producing those inventories. A page built without a database opens through the usual source picker or HTTP Range backend.
 
 ## Reading a snapshot
 
@@ -13,12 +13,13 @@ if (initial) renderSystems(initial.rows, initial.facets, initial.series);
 else openSystemsThroughSQLite();
 ```
 
-The loader shares in-flight and successful reads for the lifetime of the default source. It returns `null` on a missing resource, a failed validation or a file/overridden source. Failed fetches can be retried. Source changes invalidate pending reads. Never combine a cached page's counts with rows from a different snapshot. In the existing shell, a bounded, linked first viewport can paint during SQLite initialization. The full renderer takes over sorting, live filters, deep links and pagination when ready.
+The loader shares in-flight and successful reads for the lifetime of the default source. It returns `null` on a missing resource, a failed validation or a file/overridden source. Failed fetches can be retried. Source changes invalidate pending reads. Never combine a cached page's counts with rows from a different snapshot.
 
 The app shell (`tools/silmaril-project/explore-app`) reads the manifest for its navigation (which
 views are listed, and their counts). It draws the views themselves from `explore-data/` (the exact
 results of their first renderings and the full problem index; docs/projects/silmaril-projects-explore.md),
-so it does not paint these first viewports; the runtime still paints them when SQLite cannot open.
+so nothing in the page paints these first viewports: they are for views and tools that want a
+collection's first rows without SQLite.
 
 ## Wire types
 
