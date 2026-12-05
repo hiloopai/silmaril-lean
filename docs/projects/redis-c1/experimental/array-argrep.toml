@@ -1,0 +1,186 @@
+release = "8.12.0"
+commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "semantic-only"
+routed = false
+c_refinement = false
+extends = "Silmaril/Servers/Redis/Data/Arrays/Scan/Defs.lean"
+reuses = ["Data.Arrays.Scan.Error", "Data.Arrays.Scan.checkLimit", "Data.Arrays.Scan.window", "Data.Arrays.Scan.truncate", "Data.Arrays.Scan.pairReply", "Data.Arrays.Scan.step", "Data.Arrays.parseIndex", "Data.Arrays.execute.lookup", "Data.Arrays.Valid", "Data.SparseArray", "Data.Store"]
+state = "Data.Store with the existing Data.SparseArray values. No new array representation, no new traversal, no parallel state."
+observation = ["logical reply or handler error", "key presence and type", "occupied index/byte pairs"]
+outside_observation = ["slice size and encoding (dense or sparse)", "flat directory or superdir", "tagged value encodings (immediate integer, immediate float, small string, heap string)", "insertion cursor", "allocation", "keyspace hit and miss counters", "LRU/LFU access", "client output buffers"]
+bindings_note = "docs/projects/redis-c1/data-bindings-arrays.toml still lists argrep under [[deferred]]: this extension is experimental, not routed, covers one EXACT predicate only and is not part of the Data.Arrays.Command profile that check_arrays.py binds."
+
+[sources."src/t_array.c"]
+sha256 = "48bb76b8d1392d8ac3d305f700390958f4ed06cd09772bf9e7d7ee81a6050a94"
+lines = ["60-74", "81-102", "534-815", "883-946", "985-1015", "1050-1161", "1163-1184", "1186-1252"]
+read = [
+  "1200-1202: start, then end, through arGrepParseBoundOrReply (987-1008): a one-byte '-' or '+' is a special bound, else getArrayIndexFromObject(arg, &index, 0), the conversion ARSCAN uses",
+  "1204-1209: arGrepParsePlanOrReply (1054-1141) before the key: one pass over argv[4..]; a strcasecmp'd EXACT/MATCH/GLOB/RE takes the next argument as its pattern (syntax error if there is none); LIMIT takes getLongLongFromObjectOrReply then 'LIMIT must be positive' for ll <= 0, the last LIMIT wins; WITHVALUES, NOCASE, AND, OR are flags; anything else is a syntax error; no predicate is a syntax error",
+  "1211-1219: lookupKeyRead, WRONGTYPE, then an empty array for a missing key",
+  "1222-1228: an empty array (arLen 0 or arCount 0) replies an empty array",
+  "1239-1248: the ARSCAN iterator over the resolved bounds; a value that does not match is skipped with `continue` before `remaining` is decremented, so LIMIT counts matches",
+  "1242-1245: with WITHVALUES a nested 2-element array [index, value] (addReplyArrayValue, 64-74), else the bare index (addReplyUnsignedLongLong); the comment at 1197-1198 says [idx value ...] but the code nests",
+  "1164-1184, 1144-1150: arDecode, then EXACT is arGrepBytesEqual: equal lengths and memcmp when NOCASE is off (934-946): binary-safe, no case folding, no numeric parsing",
+  "1078, 1146: the pattern is the argv sds and its sdslen, so NUL bytes in the pattern count",
+]
+
+[sources."src/sparsearray.c"]
+sha256 = "071254ac7ae8502768a52ec0fb554ac8734dc30075643cdc058cea0177d65a91"
+read = [
+  "805-812: the immediate integer encoding needs string2ll, which accepts only canonical decimals, and ll2string prints them back unchanged",
+  "829-905: the immediate float encoding is taken only when its printed form equals the input bytes",
+  "927-947: arEncode tries integer, float, small string, then heap string; it never yields NULL",
+  "1016-1048: arDecode returns the integer or float printed back, or the stored string bytes",
+  "Reading: arDecode(arEncode(s)) = s, so EXACT compares the bytes ARSET stored, as ARGET and ARSCAN reply them",
+]
+
+[sources."src/sparsearray.h"]
+sha256 = "fb8778cb91d7b79a591526678efbc25f914c8d5aa2228a1e511875c182e395e7"
+read = ["192: arIsEmpty is v == NULL: a hole is never visited, an empty value is occupied"]
+
+[sources."src/commands/argrep.json"]
+sha256 = "736089783bbf88d8d54066a35c6013626e732449152f3f7d4bb276b15b2f5375"
+read = ["arity -6, READONLY, one RO ACCESS key at position 1, reply: array of integers, or of [integer, string] pairs with WITHVALUES"]
+
+[sources."src/commands.def"]
+sha256 = "c1c525cd81c38b364df9e56db6e99fbed618170c7542398aafe476287bc900fe"
+lines = ["13515"]
+
+[sources."src/object.c"]
+sha256 = "b4e376746ce9ee20ef74022226b3a947117b7a401afa502911f5b25a2be14268"
+lines = ["1230-1277"]
+
+[sources."src/networking.c"]
+sha256 = "e73f1a34accc75529526d7287d2877ed7c2f71d4d14fede6adc0261144201f9c"
+lines = ["1269-1277"]
+
+[semantics]
+forms = ["ARGREP key start end EXACT string", "ARGREP key start end EXACT string WITHVALUES", "ARGREP key start end EXACT string LIMIT count", "ARGREP key start end EXACT string WITHVALUES LIMIT count"]
+typed = "Grep.Command.argrep key start stop pattern withValues limit, with start stop : Int and limit : Option Int standing for canonical decimal arguments and pattern : Bytes the EXACT argument. Every Scan.Command (ARSCAN and the landed array forms) runs as Grep.Command.base through Scan.step (step_base, rfl)."
+handler = "Grep.grep: parseIndex start, then end (Error.base .invalidIndex); checkLimit (invalidInteger outside long long, else limitNotPositive at or below 0); execute.lookup (Error.base .wrongType, or the empty array for a missing key); then truncate limit (selected pattern (window array start stop)), each hit replied by hitReply withValues."
+selection = "selected pattern pairs = the pairs whose bytes equal pattern, in order. A pair is selected iff it is in the list and its bytes are the pattern (mem_selected). Over the traversal: exactly the in-range indices where ARGET's slot read gives the pattern's bytes, never a hole, an occupied empty value for the empty pattern (mem_selected_window_iff_readSlot); the traversal of the matching entries alone (selected_window); a sublist of the traversal (selected_sublist)."
+order = [
+  "start: invalid array index, whatever end, pattern, WITHVALUES, LIMIT and the key (grep_start_error)",
+  "end: invalid array index, whatever LIMIT and the key (grep_stop_error)",
+  "LIMIT outside long long: invalidInteger; then LIMIT <= 0: limitNotPositive; whatever the key (grep_limit_error)",
+  "non-array key: WRONGTYPE (grep_ok_args)",
+  "missing key: empty array (grep_ok_args)",
+  "array key: the hits (grep_ok_args)",
+  "ARGREP fails exactly when ARSCAN on the same key, endpoints and LIMIT fails, with the same error (grep_error_iff_scan)",
+]
+direction = "Strictly ascending indices when start <= stop, strictly descending otherwise (selected_ascending, selected_descending); the only such list of exactly the matching occupied pairs in range (selected_unique_ascending, selected_unique_descending)."
+shape = "Without WITHVALUES each hit is its index (hitReply_false); with it the ARSCAN pair [index, value] (hitReply_true), whose value is the pattern (selected_map_hitReply_true). Without LIMIT the WITHVALUES reply is a sublist of ARSCAN's reply on the same endpoints (grep_withValues_sublist_scan)."
+limit = "The predicate filters before LIMIT cuts. With a valid LIMIT n the reply is the first n hits of the reply without LIMIT, and every error is unchanged (grep_limit)."
+readonly = "The store after ARGREP is the store before it, for every reply and error (step_store, step_other, step_argrep). Every error step of the extended command set leaves the store unchanged (error_preserves_store)."
+legacy = "Grep.step on .base is Scan.step, pointwise and by rfl (step_base); so landed forms keep reply, error and store with errors in Error.base (step_base_base), and ARSCAN is Scan.scan (step_base_arscan)."
+encoding = "The model has no value encoding: values are the bytes ARSET stored. That EXACT sees exactly those bytes is the source reading of arEncode/arDecode above, sampled by the seams group, not a Lean claim."
+
+[lean]
+definitions = "Silmaril/Servers/Redis/Data/Arrays/Grep/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Arrays/Grep/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/Arrays/Grep/Basic.lean"
+checks = "lake build --wfail Silmaril.Servers.Redis.Data.Arrays.Grep.Thms Silmaril.Servers.Redis.Data.Arrays.Grep.Checks"
+kernel_checks = "Silmaril/Servers/Redis/Data/Arrays/Grep/Checks.lean: rfl examples for case, trailing NUL and numeric spellings, the empty pattern against holes and empty bytes, forward, reversed and singleton ranges, indices at and above 2^63, WITHVALUES pairs, LIMIT after the filter (a leading non-match does not use it up), LIMIT bounds, the check order on missing, string and wrong-type keys, the signed index fallback, and unchanged earlier forms; #guard_msgs axiom audits"
+readonly = ["step_store", "step_other", "step_argrep", "error_preserves_store"]
+order = ["grep_start_error", "grep_stop_error", "grep_limit_error", "grep_ok_args", "grep_error_iff_scan"]
+selection = ["mem_selected", "selected_sublist", "selected_window", "mem_selected_window_iff_readSlot"]
+direction = ["selected_ascending", "selected_descending", "selected_unique_ascending", "selected_unique_descending"]
+shape = ["hitReply_false", "hitReply_true", "selected_map_hitReply_true", "grep_withValues_sublist_scan"]
+limit = ["grep_limit"]
+compatibility = ["step_base", "step_base_base", "step_base_arscan"]
+axioms = ["propext", "Classical.choice", "Quot.sound"]
+
+[ordinary_oracle]
+kind = "independent runtime probes"
+compares_lean_output = false
+relationship = "The probe never runs Lean. Its expected replies come from a separate Python reading of this profile, built on the ARSCAN probe's reading, over a shadow of the values it wrote; the seams, holes, direction, limit and sampled groups also compare ARGREP with the server's own ARSCAN (and ARGETRANGE) replies. Agreement samples the server on the listed cases; it is not a proof that src/t_array.c refines the Lean model."
+platform = "linux/amd64"
+image = "docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5"
+checks = "python3 -B tests/servers/redis-data/probe_array_argrep.py"
+groups = ["seams", "holes", "direction", "limit", "shape", "precedence", "bounds", "sampled", "parser"]
+readonly_check = "Each group runs its checked ARGREP requests inside readonly(...) from the ARSCAN probe, which checks that TYPE, ARCOUNT, ARLEN, ARMGET over the written indices, GET, DBSIZE and rdb_changes_since_last_save are unchanged: one check for each of seams, holes, direction, limit, shape, precedence, bounds and parser, and 25 for sampled (one per key), 33 in all. Outside it: the 5 seams spot checks, the 3 raw RESP exchanges of shape, and the parser assertions (they write and delete two setup slots); parser then repeats one ARGREP request 3 times inside readonly(...)."
+seams = "31 stored values at odd indices 1..61: a, A, a NUL, NUL a, a NUL b, 'a ', ' a', empty, 1, 01, +1, 1.0, 1.00, 1.5, -0, 0, -0.0, 0.0, 0.5, 1e0, 2^62-1, 2^62, -2^62-1, 0xff, abcdefg, abcdefgh, ABCDEFGH, 200 x, and a, 1, empty again. Patterns: every distinct value and 12 near misses (b, a NUL NUL, 1.50, 199 x, 201 x, abcdefg NUL, NUL, aa, 0x1, '1 ', -1, NaN). Each in both directions and both shapes, and against ARSCAN. Which tagged encoding each value takes is a source reading, not observed."
+limit = "Non-matching slots lead the matches in both directions; LIMIT 1, 2, n-1, n, n+1, 1000, 2^63-1 with and without WITHVALUES, each equal to the prefix of the reply without LIMIT; and against ARSCAN filtered then cut."
+shape = "Nested [index, value] pairs; RESP2 bulk string and RESP3 big number for indices above 2^63-1; *0 for a missing key; LIMIT and WITHVALUES before or after EXACT."
+sampled = "Seeded (1188) random arrays near 0, slice multiples, 2^40, 2^63 and 2^64-2 with runs of values from {empty, a, A, a NUL, 1, 01, 1.0, 'long value 12'} and deletions; 40 random ranges, patterns (also b), WITHVALUES and LIMIT absent or 1, 2, 5 per key; about a quarter also against ARSCAN."
+mutations = "With ARGREP_PROBE_MUTATION set to nocase, numeric, cstring, prefix, holes-as-empty, limit-before-filter, limit-plus-one, flat-pairs, lookup-first or no-reverse, the Python reading is wrong in that respect and the probe fails (all ten checked: nocase, numeric, cstring, prefix, flat-pairs and no-reverse fail in seams, holes-as-empty in holes, limit-before-filter and limit-plus-one in limit, lookup-first in precedence)."
+
+[ordinary_oracle.counters]
+# Counter buckets of the recorded run (the probe's final "ARGREP probe counters" line). Each plain
+# bucket counts ARGREP requests checked against the Python reading, except: the .arscan buckets
+# count comparisons with the server's ARSCAN (each sends one ARSCAN and two ARGREP requests);
+# holes.argetrange counts comparisons with ARGETRANGE nulls (one ARGETRANGE, one ARGREP each);
+# shape.resp counts raw RESP exchanges; parser = 30 is 26 ARGREP assertions, one COMMAND INFO and
+# the 3 ARGREP requests repeated inside its readonly(...); limit includes its 2 spot checks; seams
+# leaves out its 5 spot checks; the .readonly buckets count readonly(...) checks.
+seams = 160
+"seams.arscan" = 40
+"seams.readonly" = 1
+holes = 28
+"holes.argetrange" = 7
+"holes.readonly" = 1
+direction = 722
+"direction.singleton" = 52
+"direction.arscan" = 20
+"direction.readonly" = 1
+limit = 114
+"limit.arscan" = 21
+"limit.readonly" = 1
+shape = 24
+"shape.resp" = 3
+"shape.readonly" = 1
+precedence = 432
+"precedence.readonly" = 1
+bounds = 144
+"bounds.readonly" = 1
+sampled = 1000
+"sampled.arscan" = 267
+"sampled.readonly" = 25
+parser = 30
+"parser.readonly" = 1
+
+[parser]
+status = "upstream keyword and option handling: probed or read, not modeled and not Lean claims"
+probed = [
+  "keywords are strcasecmp'd: exact, Exact, and EXACT followed by a NUL byte and more bytes are all EXACT; 'limit NUL x' is LIMIT",
+  "LIMIT and WITHVALUES may come before EXACT; WITHVALUES twice is WITHVALUES; LIMIT twice: the last wins, but an invalid earlier one is reported first (LIMIT 0 LIMIT x: 'LIMIT must be positive'; LIMIT x LIMIT 0: not an integer)",
+  "LIMIT +1, 01, ' 1', 1.0, empty, abc: 'ERR value is not an integer or out of range'",
+  "no predicate, a predicate keyword without a pattern, or an unknown token: 'ERR syntax error', after both endpoints and before the key lookup (also on a string key); a bad LIMIT value on a string key: not an integer",
+  "fewer than six arguments: the dispatcher's arity error, before the endpoints",
+  "a pattern spelled like an integer (7, 07) is compared as bytes",
+  "COMMAND INFO argrep: arity -6, flags readonly",
+]
+source_only = [
+  "Not probed: arguments with OBJ_ENCODING_INT take the (long)ptr branch of getArrayIndexFromObject and skip the '-'/'+' check; for canonical decimals the result equals the string path.",
+  "Not probed: the 32-bit build's narrower immediate encodings; this profile is LP64 only.",
+  "Not probed: output-buffer limits and client eviction for very large replies; the model has no resource bounds.",
+]
+
+[forms."ARGREP key start end EXACT string"]
+typed = "argrep key start stop pattern false none"
+coverage = "partial: canonical decimal endpoints"
+proof = ["readonly", "order", "selection", "direction", "shape", "compatibility"]
+probe = ["seams", "holes", "direction", "precedence", "bounds", "sampled"]
+
+[forms."ARGREP key start end EXACT string WITHVALUES"]
+typed = "argrep key start stop pattern true none"
+coverage = "partial: canonical decimal endpoints"
+proof = ["readonly", "order", "selection", "direction", "shape", "compatibility"]
+probe = ["seams", "holes", "direction", "shape", "precedence", "sampled"]
+
+[forms."ARGREP key start end EXACT string LIMIT count"]
+typed = "argrep key start stop pattern false (some count)"
+coverage = "partial: canonical decimal endpoints and count, upper-case LIMIT"
+proof = ["readonly", "order", "selection", "direction", "limit", "compatibility"]
+probe = ["limit", "shape", "precedence", "sampled"]
+
+[forms."ARGREP key start end EXACT string WITHVALUES LIMIT count"]
+typed = "argrep key start stop pattern true (some count)"
+coverage = "partial: canonical decimal endpoints and count, upper-case keywords; the model has no option order, the probe samples EXACT first and options first"
+proof = ["readonly", "order", "selection", "direction", "shape", "limit", "compatibility"]
+probe = ["limit", "shape", "precedence", "sampled"]
+
+[omitted]
+excluded_forms = ["'-' and '+' bounds", "MATCH, GLOB and RE predicates", "more than one predicate, AND and OR", "NOCASE", "repeated LIMIT (probed under parser)", "noncanonical endpoint or LIMIT spellings", "keyword spelling and argv order (probed under parser)", "ARINFO, AROP and the cursor commands"]
+integration = ["ArrayArgv grammar", "shared router, decoder or error table", "WireExec and WireHistory replay", "Data.Sequential routing", "clocked sessions", "MULTI and scripts", "keyspace notifications and stats"]
