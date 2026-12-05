@@ -2799,8 +2799,37 @@ The continuation cannot jump back to its own label.
       blocks, by derivation. The two are repaired-valid, with equal
       operand-recording observations.
 
-    Infinite silent cycles, mixed pure/effectful signatures, captures and
-    the RTL bridge are not covered.
+    *Closed silent components*
+    ([`Collapse/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Collapse/Thms.lean)).
+    `collapse_equiv'` covers a component `C` whose rows are operation-free,
+    jump only inside `C`, and reach no exit.
+    - It collapses `C` to a canonical `unit` self-loop `spin`
+      (`br spin ()`). Rows outside `C` are relabeled.
+    - A jump `br c a` into `C` becomes `let _ := a; br spin ()`, so its
+      operand is still evaluated. Ordered exits are kept.
+    - The equivalence is LetIter `uniformity` along the pure state quotient
+      `qTm`, which sends every state of `C` to `spin`.
+    - The square holds row by row. Outside `C`, the quotient after a block
+      is the collapsed block. Inside `C`, every leaf is
+      `let _ := a; br spin ()` with a pure `a`; pure lets drop by `letBeta`,
+      and a pure case with equal branches is reduced by a derived law from
+      `bindLetCase`, `caseEta` and `letBeta`.
+    - No observation premise and no Paper equation are used. Since `C`
+      reaches no exit, divergence is not identified with return.
+
+    *Regression*
+    ([`twoG_small'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Collapse/Example/Thms.lean)):
+    - a singleton silent row that flips its `unit + unit` state forever, and
+      a two-row silent cycle;
+    - each is reached from a `query` reply whose sibling reply takes exit
+      `1` of two;
+    - each collapses to `spin` by derivation, keeping the request operand
+      and the exit, and is repaired-valid against its collapse.
+
+    Mixed silent rows that reach a request or an exit depending on state
+    need a state-level classification and are not covered. Neither are pair
+    binders inside the component, mixed pure/effectful signatures, captures,
+    or the RTL bridge.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
