@@ -2565,6 +2565,43 @@ The continuation cannot jump back to its own label.
       hand-off of more than one variable, silent or divergent blocks, mixed
       pure signatures, non-enumeration states, captures, and RTL validity or
       refinement.
+    One inlined row may also sit in an otherwise arbitrary graph
+    ([`rowGraph_regionValidity_iff_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/InlineRow/Thms.lean)).
+    A `RowChain` types row `0` as request segments.
+    - Intermediate segments continue or exit, and `Flat.inlineAt` relabels
+      their exits in order into the graph's exits.
+    - The last segment is an ordinary block, which may jump to any row.
+    - The other rows are arbitrary for the equivalence and one-request
+      blocks for the converse.
+
+    *Derivable normalization* (`rowGraph_equiv_split'`): the compiled graph
+    is natively (LetIter `Equiv`) the phase-split loop on
+    `((C + A) + M₁) + … + M_k`. Here `C` packs the other rows, `A` is row
+    `0`'s phase `0`, and `M_j` its later phases. The proof combines:
+    - the body split (`graphBody_split'`);
+    - the row's batched chain (`inlineAt_equiv'`, `row_equiv'`);
+    - uniformity along the swap of the packed state (`iter_swap'`);
+    - post-composing the last phase (`post_batch'`);
+    - #7888's passive-dispatcher chain splitting.
+
+    Typing, ordered exits, the one-request phase witnesses
+    (`RowChain.steps'`) and enumeration survive. The converse moves only
+    along this derivable equivalence, not along a run simulation.
+
+    *Regression*
+    ([`twoRow_one_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/InlineRow/Example/Thms.lean)):
+    - In a two-row graph, row `0` polls twice and then jumps to row `1`;
+      row `1` polls and jumps back.
+    - Row `0` is not a one-request block.
+    - The iff is instantiated against its three-block split normal form
+      (`twoRow_threeSplit_iff`).
+    - Against one poll per iteration, the observations are computed without
+      a validity premise, so the regions are valid.
+
+    *Remaining gap*: several inlined rows. After row `0` is split, any other
+    inlined row sits inside the passive summand `C`. Splitting it, and
+    choosing a designated row other than `0`, needs a packed-state
+    permutation beyond the swap, transported by uniformity.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
