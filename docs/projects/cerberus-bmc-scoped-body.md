@@ -1,6 +1,6 @@
 # Cerberus BMC: scoped Core bodies to pre-execution
 
-[`ScopedBody.lowerPreexec`](../../Silmaril/Cerberus/Bmc/ScopedBody/Defs.lean) is a separate checked entry point from typed `Core.Expr` to the existing Preexec generator. The [ordinary adapter](cerberus-bmc-core-adapter.md) is unchanged. The strict path takes an outer environment of already evaluated Boolean bindings and action leaf facts, but no caller-supplied condition table. It builds that table from the same Core body it then hands to the ordinary adapter.
+[`ScopedBody.lowerPreexec`](../../Silmaril/Cerberus/Bmc/ScopedBody/Defs.lean) is a separate checked entry point from typed `Core.Expr` to the existing Preexec generator. The [ordinary adapter](cerberus-bmc-core-adapter.md) is unchanged. The strict path takes an outer environment of already evaluated Boolean bindings and action leaf facts, but no caller-supplied condition table. It builds that table from the same Core body it then hands to the ordinary adapter. The [static action metadata bridge](cerberus-bmc-core-action-metadata.md) can also derive leaf metadata from normalized load/store/fence occurrences, leaving only their IDs as leaf inputs.
 
 ## Checked fragment and environments
 
