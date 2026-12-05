@@ -10,9 +10,8 @@ sequence under `NBytes.toList`:
   `NBytes.Equiv a b  ↔  a.toList = b.toList`
 
 The induced `Setoid` is exposed as the **named definition** `NBytes.setoid` — not a
-global `Setoid NBytes` instance.  `NBytes = NTree (Nat × Nat)` is an `abbrev`, so a
-global instance would clash with any `Setoid (NTokens (Nat × Nat))` instance
-(since `NTokens (Nat × Nat) = NTree (Nat × Nat)` by the same route).  Bring the
+global `Setoid NBytes` instance.  `NBytes` is an abbreviation over the named `NBytes.Payload`, so its setoid is independent of the token-tree setoid.
+The token relation remains available through `NTokens.Equiv` for `NTokens τ`.  Bring the
 setoid into scope locally with:
 
   `letI : Setoid NBytes := NBytes.setoid`
@@ -24,7 +23,7 @@ same bytes into multi-byte leaves are equivalent, even when structurally differe
 ## Normal form
 
 `NBytes.normalize t` is the **canonical flat representative**: a single-level branch
-where each child is a single-byte leaf `(1, b)` for each byte `b` in `t.toList`.  For
+where each child is a single-byte leaf `rawPayload 1 b` for each byte `b` in `t.toList`.  For
 the empty byte sequence this is the empty branch `NTree.branch [] [] 0`.
 
 Properties proved in `Silmaril.Prelude.NBytes.Equiv.Thms`:
@@ -59,10 +58,8 @@ namespace Silmaril.NBytes
 
 /-- The `Setoid NBytes` induced by denotational equality.
 
-    **Named definition, not a global instance.**  `NBytes` is an abbreviation of
-    `NTree (Nat × Nat)`, so a global `Setoid NBytes` instance would conflict with
-    any `Setoid (NTokens (Nat × Nat))` instance during typeclass search.  Bring it
-    into scope with `letI : Setoid NBytes := NBytes.setoid`. -/
+    **Named definition, not a global instance.**  Bring it into scope with
+    `letI : Setoid NBytes := NBytes.setoid`. -/
 def setoid : Setoid NBytes where
   r     := Equiv
   iseqv := ⟨fun _ => rfl, Eq.symm, Eq.trans⟩
@@ -84,7 +81,7 @@ theorem Q.sound {a b : NBytes} (h : NBytes.Equiv a b) : Q.mk a = Q.mk b :=
 
 /-- The canonical flat representative of a byte tree.
 
-    Every byte in `t.toList` becomes a single-byte leaf `(1, b)` in a flat branch.
+    Every byte in `t.toList` becomes a single-byte leaf `rawPayload 1 b` in a flat branch.
     The shape is always a width-`k` flat branch (`k = t.toList.length`), regardless
     of the input tree's structure.
 
@@ -97,6 +94,6 @@ theorem Q.sound {a b : NBytes} (h : NBytes.Equiv a b) : Q.mk a = Q.mk b :=
 def normalize (t : NBytes) : NBytes :=
   let bs := t.toList
   let n  := bs.length
-  NTree.branch (bs.map (fun b => NTree.leaf (1, b))) (List.replicate n 1) n
+  NTree.branch (bs.map (fun b => NTree.leaf (rawPayload 1 b))) (List.replicate n 1) n
 
 end Silmaril.NBytes
