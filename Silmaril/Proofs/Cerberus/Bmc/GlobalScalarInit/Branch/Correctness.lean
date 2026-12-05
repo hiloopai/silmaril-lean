@@ -125,6 +125,28 @@ theorem read_from (s : Shape) (thread : ThreadId) (v : ReadValues) (w : WitnessS
         simp_all [Shape.scalarValues, Shape.storePayload, Row.ofIndex, Rows]
     · simpa [hz] using hpv
 
+theorem sequentialValues (s : Shape) (t : ThreadId) (v : ReadValues)
+    (w : WitnessSmt.Choices Rows) (ok : s.Bounded t v w)
+    (first : w.rf ReadSite.guard.index = 1)
+    (final : w.rf ReadSite.result.index = if s.body.taken v then 3 else 4) :
+    s.global.payload .store = some v.guard ∧
+      v.result = (if v.guard == s.body.compare then s.body.yesValue else s.body.noValue) := by
+  have g := (read_from s t v w ok .guard).2.2
+  have r := (read_from s t v w ok .result).2.2
+  change s.storePayload (w.rf ReadSite.guard.index) = some v.guard at g
+  change s.storePayload (w.rf ReadSite.result.index) = some v.result at r
+  rw [first] at g
+  rw [final] at r
+  refine ⟨g, ?_⟩
+  change v.result = (if s.body.taken v then s.body.yesValue else s.body.noValue)
+  cases h : s.body.taken v
+  · rw [h] at r
+    change some s.body.noValue = some v.result at r
+    exact (Option.some.inj r).symm
+  · rw [h] at r
+    change some s.body.yesValue = some v.result at r
+    exact (Option.some.inj r).symm
+
 theorem recover_eq (s : Shape) (thread : ThreadId) (v : ReadValues) (w : WitnessSmt.Choices Rows)
     (hw : s.Bounded thread v w) : s.recover w = some v := by
   have hg := (read_from s thread v w hw .guard).2.2

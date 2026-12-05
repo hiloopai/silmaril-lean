@@ -120,7 +120,7 @@ abbrev SourceRow := Path × (Preexec.Polarity × ConcreteRC11.Form)
 
 /-- Effect-child DFS, not wire-tree indices (patterns, annotations and pure
 operands do not contribute effect children). Visit every alternative. -/
-def sites : Nat → Path → Body → Option (List SourceRow)
+def sites {bty : Type} : Nat → Path → Expr Codec.wireModel Unit bty Sym → Option (List SourceRow)
   | 0, _, _ => none
   | fuel+1, p, .mk _ e => do
     match e with

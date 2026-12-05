@@ -56,6 +56,17 @@ theorem Shape.read_from (s : Shape) (thread : ThreadId) (v : ReadValues) (w : Wi
         (s.scalarValues v).storePayload src = some (v.at r) :=
   Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.read_from s thread v w hw r
 
+/-- For a bounded witness whose guard reads the prefix store and whose final
+load reads the taken store, the two read values agree with those sequential
+payloads. The two RF premises are not asserted for every model. -/
+theorem Shape.sequentialValues (s : Shape) (t : ThreadId) (v : ReadValues)
+    (w : WitnessSmt.Choices Rows) (ok : s.Bounded t v w)
+    (first : w.rf ReadSite.guard.index = 1)
+    (final : w.rf ReadSite.result.index = if s.body.taken v then 3 else 4) :
+    s.global.payload .store = some v.guard ∧
+      v.result = (if v.guard == s.body.compare then s.body.yesValue else s.body.noValue) :=
+  Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.sequentialValues s t v w ok first final
+
 /-- The same RF choices determine the signed guard operand and result. -/
 theorem Shape.recover_eq (s : Shape) (thread : ThreadId) (v : ReadValues) (w : WitnessSmt.Choices Rows)
     (hw : s.Bounded thread v w) : s.recover w = some v :=

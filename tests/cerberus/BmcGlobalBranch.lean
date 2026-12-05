@@ -2,11 +2,11 @@ module
 
 public import Silmaril.Logic.Smt.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.Thms
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Operational.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.Defs
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Staged.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Operational.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.ExecutionV1.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Defs
 
@@ -66,6 +66,7 @@ private def checkStaged (s : Shape) (v : ReadValues) : IO Unit := do
 
 private def regression : IO Unit := do
   let some (captured, s) := selected | throw (IO.userError "typed branch selection")
+  unless captured.erase.isSome do throw (IO.userError "selected branch erasure")
   let body := captured.reader.body 22
   let g := s.global
   unless [body.guard.path, body.yes.path, body.no.path, body.result.path] ==
