@@ -17,16 +17,13 @@ code (`FiniteCFG`). This step is about RTL syntax only:
 - `elaborate_entry`: an entry `br k arg` compiles to a jump whose label
   index and argument are the compiled ones.
 
-**What is not composed, and why.** The RTL run equation `run_tree`
-(`CFG.Cyclic.runSSA (treeModel instr) graph … = region instr env
-target.erase`) is stated for a primitive with carrier `α : Type (u + 1)`.
-The one-request converse observes `region (choicePrimitive pe ch) …` over
-the `Type 0` carrier `RAtom α Φ`. Neither `run_tree` nor any other theorem
-in the library relates RTL runs under `choicePrimitive` (or
-`RepairedRegionValidity`) to RTL programs. An RTL observational converse
-therefore still needs a universe-lifting transport of the interaction
-semantics. RTL validity notions, RTL equivalence or refinement, and
-unrestricted CFGs are not claimed here.
+**Composition.** `run_tree` is stated for primitives with a carrier in
+`Type (u + 1)`, while the choice primitives work over `Type 0`. That gap is
+closed by lifting result values
+(`NamedFlat/ITree/Lift/Thms.lean`). The scoped RTL-level converse that uses
+`elaborate_oneRequest'` is `compiledRegionValidity_iff_choiceObs` in
+`NamedFlat/OneRequest/Observe/Thms.lean`. RTL equivalence or refinement and
+unrestricted CFGs are not claimed.
 -/
 
 public section

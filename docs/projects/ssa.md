@@ -2529,11 +2529,37 @@ The continuation cannot jump back to its own label.
     ([`elaborate_oneRequest'`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Thms.lean)).
     A written RTL table elaborates block-for-block to that polling graph
     (`pollRTL3_elaborate`).
-    An RTL-level converse is not stated. The RTL run equation `run_tree`
-    uses primitives with a `Type (u + 1)` carrier, while the converse
-    observes the `Type 0` choice primitives. A universe-lifting transport of
-    the interaction semantics is the missing step. No RTL validity,
-    equivalence or refinement notion is claimed.
+    The universe gap between named RTL runs and the choice primitives is
+    closed by lifting result values only. Weak-tree translation now commutes
+    with sequencing and complete iteration under a result map across
+    universes
+    ([`Hom.tree_bind_map`, `Hom.tree_iter_map`](../../Silmaril/Semantics/ITree/Signature/Map/Thms.lean)).
+    The cross-universe `Part` iteration law follows from finite runs. Hence
+    a region run under `liftPrim ULift.up ULift.down instr` is the lifted
+    run (`region_lift'`). Lowering inverts the lift, so equality can be
+    tested downstairs (`mapTree_down_up'`, `mapTree_up_injective'`). For a
+    packet-closed RTL table accepted by `elaborate` with no captures,
+    lowering the actual mutable RTL run gives exactly the elaborated
+    graph's region run
+    ([`run_lower'`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Lift/Thms.lean)).
+    Together with the block certificate, this gives a scoped RTL-level
+    converse
+    ([`compiledRegionValidity_iff_choiceObs`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Thms.lean)).
+    *Compiled region validity* is repaired validity of the elaborated `.cfg`
+    regions; no independent RTL validity is claimed. It holds exactly when
+    the actual RTL runs have equal typed weak observations under every total
+    choice. The hypotheses are:
+    - packet-closed tables over `Type 1` registers and labels;
+    - one-request blocks;
+    - typed elaborations with enumeration parameters;
+    - entries that jump with fixed values;
+    - a fully visible signature.
+
+    Regression: two written RTL polling tables, three blocks against one,
+    elaborate exactly to the polling graphs and instantiate the converse
+    (`rtl3_rtl1_iff`). The observations are not computed. Excluded: captures,
+    multi-request or silent blocks, mixed pure signatures, non-enumeration
+    parameters, RTL equivalence or refinement, and unrestricted CFGs.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
