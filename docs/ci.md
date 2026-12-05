@@ -69,18 +69,20 @@ variance.
    and archive tool, so the build compiles only what changed since that commit.
 2. Lake checks the current input traces. Cache presence never counts as a
    passing test, and all native regression suites still run.
-3. After each main push's CI jobs finish, CI's `publications` job starts the Lake pool
-   workflow (`lake-publish.yml`) by `workflow_dispatch`, naming the commit it read. The prove
-   worker then builds and publishes that commit (`hiloop-prove publish-build`) after CI's
-   checks rather than beside them on the same worker, and outside the time budget: a recorded
-   build of every `make check` target, with a seed for hosts that never installed
-   silmaril-lean. The prove service refuses `workflow_run` tokens, so CI dispatches the
-   workflow. A commit that main has already moved past starts none, because the newer
-   commit's CI starts one, unless main's last Lake pool run is 30 minutes old, so a long run
-   of pushes still publishes. If main moves between that check and the dispatch, the run
-   skips its job. A push that lands after the dispatch still runs its CI beside the
-   publication. Pages stays on `push`, beside CI, because the Hosted CAS publish admits only
-   `push` tokens. It publishes only a build that passes with `--wfail`. The
+3. After each main push's CI jobs finish, CI's `publications` job may start the Lake pool
+   workflow (`lake-publish.yml`) by `workflow_dispatch` for that run's commit, never a newer
+   head that no CI has checked (`scripts/ci-lake-publication.py`). The prove worker builds
+   and publishes it (`hiloop-prove publish-build`) after CI's checks rather than beside them,
+   outside the time budget: a recorded build of every `make check` target, with a seed for
+   hosts that never installed silmaril-lean. The prove service refuses `workflow_run`
+   tokens, so CI dispatches the workflow. A commit already published or being published is
+   not started again; a failed or cancelled run covers nothing, so rerunning the
+   `publications` job retries it. When main has moved on, the commit is published only if
+   no publication is running and none finished in the last 30 minutes, because the newer
+   commit's CI starts right after. That publication, and any push that lands while a
+   publication runs, shares the worker with CI. Pages stays on `push`, beside CI, because
+   the Hosted CAS publish admits only `push` tokens. Only builds that pass `--wfail` are
+   published. The
    runner assumes the one pool role, `gha-lean-cas`, which reads the client and puts the
    commit's source tree in the pool. Fork pull requests get no OIDC token: they build on
    a free runner without the pool, which does not fit the automatic limit.

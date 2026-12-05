@@ -7,30 +7,61 @@ name: Lake pool
 # build. Main's CI run starts it (ci.yml `publications`) once that run's jobs are done, so it does
 # not share the worker with CI's checks; it also runs by hand on main. CI starts it by
 # workflow_dispatch because the prove api accepts no `workflow_run` token (it runs on input a fork
-# controls). `publish-build` publishes only a build that passes with --wfail.
+# controls). CI names the commit its run checked (scripts/ci-lake-publication.py), which may be
+# older than main's head; it must be on main. By hand, it defaults to main's head. The run's title
+# names the commit it publishes, which is how CI tells what the pool covers. `publish-build`
+# publishes only a build that passes with --wfail.
 on:
   workflow_dispatch:
     inputs:
       commit:
-        description: >-
-          The main commit CI read; the job is skipped if main's head is no longer it. Empty by hand.
+        description: The main commit to publish, as 40 hex digits; empty publishes main's head.
         type: string
         default: ""
+
+run-name: Lake pool ${{ inputs.commit || github.sha }}
 
 permissions:
   contents: read
 
-# One publication at a time; a newer main waits for the running one.
+# One publication at a time per branch; a newer one waits for the running one, and GitHub keeps
+# only the newest waiting run, so a waiting run can be cancelled (CI then starts it again).
 concurrency:
-  group: lake-publish
+  group: lake-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  commit:
+    name: Check the commit is on the branch
+    if: github.repository == 'hiloopai/silmaril-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit || github.sha }}
+        run: |
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit must be 40 lowercase hex digits"
+            exit 1
+          fi
+          # identical or ahead: the branch's head at dispatch descends from the commit.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...$GITHUB_SHA" --jq .status)
+          if [ "$status" != identical ] && [ "$status" != ahead ]; then
+            echo "::error::$COMMIT is not on $GITHUB_REF_NAME at $GITHUB_SHA ($status)"
+            exit 1
+          fi
+          echo "sha=$COMMIT" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish main's Lake build
-    if: >-
-      github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/main' &&
-      (inputs.commit == '' || inputs.commit == github.sha)
+    needs: commit
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # A publication after a toolchain change builds cold on the worker.
     timeout-minutes: 90
@@ -46,6 +77,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.commit.outputs.sha }}
           # The client diffs against the nearest commit main's CI published.
           fetch-depth: 65
       - name: Assume the Lean CAS role
