@@ -2,10 +2,13 @@ module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
 import Silmaril.Cerberus.Core.BoundSequence.Thms
+public import Silmaril.Cerberus.Core.Run.Defs
+import Silmaril.Compiler.Core.Verified.ConvInt.Thms
 
 namespace Tests.Cerberus.GlobalReaderWrapper
 open Silmaril.Cerberus Silmaril.Cerberus.Core Silmaril.Cerberus.Core.Dynamics
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
+open Silmaril.Compile.Core.Verified (ConvInt.specifiedInt_reaches ConvInt.isConvLoadedInt)
 
 private def sym (n : Nat) (display : String) : Sym := ⟨⟨[]⟩, n, .id display⟩
 private def global := sym 483 "g"
@@ -13,8 +16,8 @@ private def returnLabel := sym 487 "ret_487"
 private def pointer := sym 488 "a_488"
 private def result := sym 489 "a_489"
 private def saved := sym 490 "a_490"
--- A symbolic key for the runtime name; the executable printout does not show its unique ID.
-private def convert := sym 1 "conv_loaded_int"
+-- Empty digest, id 6 in the pinned cast-narrow runtime document.
+private def convert := sym 6 "conv_loaded_int"
 private def intTy : Ctype := intType []
 private def loadedInt : BaseType := .loaded .integer
 private def discard : Pattern Sym := .mk [] (.base (none, .unit))
@@ -71,7 +74,7 @@ example : ∃ e, typedReadG = .procedure loc none loadedInt [] e ∧
 example : saves (wrapper () () () ()) = [(returnLabel, [saved], savedBody ())] := rfl
 
 -- The two outer strong sequences remain on the stack up to the label transfer.
-example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :
+private theorem enter (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :
     let first : EE := .mk [] (.bound (inner () ()))
     let tail := transfer () ()
     let bind : EE := .mk [] (.sseq resultPat first tail)
@@ -90,7 +93,7 @@ example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) 
 
 -- The weak load still resolves the global in the original environment and
 -- the private pointer in the child environment under the two new frames.
-example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame)
+private theorem operands (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame)
     (ptr : Mem.Concrete.Pointer) (hGlobal : env.lookup global = some (.object (.pointer ptr))) :
     let outer := BoundSequence.frames resultPat (transfer () ()) env k
     let v : Val := .object (.pointer ptr)
@@ -130,7 +133,7 @@ example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) 
 
 -- Once the positive load's operands have resolved and memory has returned a
 -- signed int, the actual machine emits Load and binds that very value for run.
-example (file : Program) (labels : Labels) (m m' : Mem.Concrete.State) (env : Env) (k : List Frame)
+private theorem loadRequests (file : Program) (labels : Labels) (m m' : Mem.Concrete.State) (env : Env) (k : List Frame)
     (ptr : Mem.Concrete.Pointer) (id addr size z : Int)
     (hLoad : Mem.Concrete.loadTyped ⟨file.tagDefs, m.enumTypes⟩ m intTy ptr =
       .ok (.integer (.signed .int) z, m'))
@@ -149,7 +152,7 @@ example (file : Program) (labels : Labels) (m m' : Mem.Concrete.State) (env : En
 
 -- Erun first evaluates the actual conversion expression; it cannot be
 -- replaced by a transfer of the unconverted load result.
-example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :
+private theorem startTransfer (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :
     request file labels ⟨.effectExpr (transfer () ()) env, k, m⟩ =
       .next (.pureExpr (conversion () ()) env) (.runLabel returnLabel [] [] env :: k) := by
   simp only [transfer, request]
@@ -158,13 +161,13 @@ example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) 
 
 -- This starts *after* evaluation of the conversion argument. The nearest
 -- procedure boundary supplies the label; run does not evaluate the save default.
-example (file : Program) (labels localLabels : Labels) (m : Mem.Concrete.State) (env : Env)
-    (k : List Frame) (converted : Val)
+private theorem finishTransfer (file : Program) (labels localLabels : Labels) (m : Mem.Concrete.State)
+    (outerEnv runEnv : Env) (k : List Frame) (converted : Val)
     (target : localLabels.lookup returnLabel = some ([saved], savedBody ())) :
     let boundary := Frame.procedureReturn localLabels :: k
-    let returned := extendEnv [(saved, converted)] env
+    let returned := extendEnv [(saved, converted)] runEnv
     request file labels ⟨.value converted,
-      .runLabel returnLabel [] [] env :: outerFrames env boundary, m⟩ =
+      .runLabel returnLabel [] [] runEnv :: outerFrames outerEnv boundary, m⟩ =
       .next (.effectExpr (savedBody ()) returned) boundary ∧
     request file labels ⟨.effectExpr (savedBody ()) returned, boundary, m⟩ =
       .next (.pureExpr (.mk [] () (.sym saved)) returned) (.diagnosticLocation m.currentLocation :: boundary) ∧
@@ -183,5 +186,101 @@ example (file : Program) (labels localLabels : Labels) (m : Mem.Concrete.State) 
     simp only [request, savedBody]
     rw [requestAux.eq_def]
     simp [awaitsScheduling, extendEnv, Map.lookup_insert]
+
+private def installed : Labels := Map.ofList (saves (wrapper () () () ())).reverse
+
+private theorem installedTarget : installed.lookup returnLabel = some ([saved], savedBody ()) := rfl
+
+local macro "advance " h:term : tactic =>
+  `(tactic| refine (PureEval.next_reaches (by intro o eq; cases eq) $h).trans ?_)
+
+-- The conversion runs with the extended environment on the runLabel frame;
+-- the original environment is still in the two pending strong frames.
+private theorem returnReach (file : Program) (labels : Labels) (m : Mem.Concrete.State)
+    (env : Env) (k : List Frame) (z lo hi : Int)
+    (checked : ConvInt.isConvLoadedInt file convert = true)
+    (bounds : Mem.Concrete.registeredIntegerBounds (PureEval.tagsOf file m) (.signed .int) = some (lo, hi))
+    (fits : lo ≤ z ∧ z ≤ hi) :
+    let v : Val := .loaded (.specified (.integer z))
+    let runEnv := extendEnv [(result, v)] env
+    PureEval.Reaches file labels
+      ⟨.effectExpr (transfer () ()) runEnv, outerFrames env (.procedureReturn installed :: k), m⟩
+      ⟨.value v, k, m⟩ := by
+  dsimp only
+  advance (startTransfer file labels m _ _)
+  refine (ConvInt.specifiedInt_reaches (tyAnn := []) _ m checked bounds fits ?_).trans ?_
+  · exact .cons .val (.cons (.sym (by simp [extendEnv, Map.lookup_insert])) .nil)
+  obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := finishTransfer file labels installed m env _ k _ installedTarget
+  advance h₁
+  advance h₂
+  advance h₃
+  advance h₄
+  exact PureEval.next_reaches (by intro o eq; cases eq) h₅
+
+-- Compose entry, the labelled load and the return, with no runtime identity
+-- stub. This starts after global initialization and stops at the caller.
+private theorem wrapperReach (file : Program) (labels : Labels) (m m' : Mem.Concrete.State)
+    (env : Env) (k : List Frame) (ptr : Mem.Concrete.Pointer) (id addr size z lo hi : Int)
+    (globalBound : env.lookup global = some (.object (.pointer ptr)))
+    (read : Mem.Concrete.loadTyped ⟨file.tagDefs, m.enumTypes⟩ m intTy ptr = .ok (.integer (.signed .int) z, m'))
+    (access : Mem.Concrete.accessTyped ⟨file.tagDefs, m.enumTypes⟩ m intTy ptr = .ok (id, addr, size))
+    (checked : ConvInt.isConvLoadedInt file convert = true)
+    (bounds : Mem.Concrete.registeredIntegerBounds (PureEval.tagsOf file m') (.signed .int) = some (lo, hi))
+    (fits : lo ≤ z ∧ z ≤ hi) :
+    PureEval.Reaches file labels
+      ⟨.effectExpr (wrapper () () () ()) env, .procedureReturn installed :: k, m⟩
+      ⟨.value (.loaded (.specified (.integer z))), k, m'⟩ := by
+  let outer := outerFrames env (.procedureReturn installed :: k)
+  obtain ⟨a, b, c, d⟩ := enter file labels m env (.procedureReturn installed :: k)
+  advance a
+  advance b
+  advance c
+  advance d
+  obtain ⟨p₁, p₂, p₃, p₄, p₅, p₆, p₇, p₈, p₉, p₁₀⟩ := operands file labels m env outer ptr globalBound
+  advance p₁
+  advance p₂
+  advance p₃
+  advance p₄
+  advance p₅
+  advance p₆
+  advance p₇
+  advance p₈
+  advance p₉
+  advance p₁₀
+  obtain ⟨load, pop, bind⟩ := loadRequests file labels m m' env outer ptr id addr size z read access
+  let stack := BoundSequence.frames resultPat (transfer () ()) env outer
+  let accesses : List Access :=
+    [⟨outer.findSome? (fun | .excluded n => some n | _ => none), [], false, addr, size⟩]
+  have transition : Step file labels
+      ⟨.apply (.memory .load) [.ctype intTy, .object (.pointer ptr)], stack, m⟩ (.memory "Load")
+      ⟨.value (.loaded (.specified (.integer z))), .annotations accesses :: stack, m'⟩ := by
+    apply Step.respond (by intro o eq; cases eq)
+    rw [load]
+    exact .memory
+  refine Relation.ReflTransGen.trans (Relation.ReflTransGen.single ⟨.memory "Load", transition⟩) ?_
+  advance pop
+  advance bind
+  exact returnReach file labels m' env k z lo hi checked bounds fits
+
+/-- Run the composed fixture against the decoded runtime, not the BMC pretty
+print or a surrogate converter. Construct memory independently of the C front end. -/
+public def checkCaptured (file : Program) : IO Unit := do
+  unless (file.stdlib.lookup convert).isSome && ConvInt.isConvLoadedInt file convert do
+    throw <| IO.userError "captured stdlib conv_loaded_int key or checked call chain differs"
+  let tags : Mem.Concrete.Tags := ⟨file.tagDefs, ∅⟩
+  let .ok (ptr, created) := Mem.Concrete.allocateTyped tags {} 4 intTy
+    | throw <| IO.userError "global reader: create signed int"
+  let .ok (_, initialized) := Mem.Concrete.storeTyped tags created intTy ptr (.integer (.signed .int) 17)
+    | throw <| IO.userError "global reader: initialize signed int"
+  let env := extendEnv [(global, .object (.pointer ptr))] ∅
+  let check := run file ∅ 10000
+    ⟨.effectExpr (wrapper () () () ()) env, [.procedureReturn installed], initialized⟩
+  let actions := check.actions.filterMap (fun | .memory name => some name | _ => none)
+  unless actions == ["Load"] do
+    throw <| IO.userError s!"global reader: expected only Load, got {actions}"
+  match check.ending with
+  | some (.defined (.loaded (.specified (.integer 17)))) =>
+    IO.println "captured runtime global reader: Load; returned specified(17)"
+  | _ => throw <| IO.userError "global reader: expected specified signed-int return 17"
 
 end Tests.Cerberus.GlobalReaderWrapper
