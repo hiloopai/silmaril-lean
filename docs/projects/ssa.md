@@ -2404,6 +2404,20 @@ The continuation cannot jump back to its own label.
     derivations, full reflection is expected to fail for signatures with
     product-valued pure primitives and a pure test. That argument is cited,
     not formalized. The case without pure sum-valued tests is open.
+    Loops that do not unfold finitely reflect when an observed one-step
+    simulation exists
+    ([`iter_abortEquiv_of_obsQuotient`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Thms.lean)).
+    Take loop-free bodies and pure state maps into a common loop-free
+    dispatcher. If each uniformity square (one step then the map, against
+    the map then one dispatcher step) and the mapped start states have equal
+    raw observations, the loops are `AbortEquiv`. The squares are loop-free,
+    so they reflect through the certified fragment, and
+    `repaired_uniformity` then derives the loop equation. Regression: a
+    polling loop and a parity-tracking polling loop
+    (`parity_poll_abortEquiv`), both recurring without bound
+    (`pollLoop_pending`, `parityLoop_pending`). The premises are discharged
+    by computing single-step runs. Not covered: loops matched only by
+    regrouping steps, e.g. polling twice per iteration against once.
     The converse of `denoteRegion_eq_of_valid` also holds on the original regions
     ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
     Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
