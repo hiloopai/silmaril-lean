@@ -3331,10 +3331,54 @@ The continuation cannot jump back to its own label.
       - `twoBool_norm`: two Booleans normalize to
         `(unit + unit) + (unit + unit)`.
       - `empty` register types are excluded.
+    - **Several internal registers**
+      ([`Mutable/Regs/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Regs/Thms.lean)).
+      - Fragment (`RegsSource source regs`):
+        - a fixed ordered layout `regs = [(r₁, T₁), …, (rₖ, Tₖ)]` of
+          pairwise distinct registers, equal to the versioner's register
+          support;
+        - no block parameter is a register;
+        - `unit` block arguments and fully visible one-request rows;
+        - the final store is dropped.
+      - Packing and unpacking:
+        - The entry packs every initial value in layout order
+          (`versioned_entry_regs'`). First-match lookup resolves the
+          distinct captures `(rᵢ, 0)` to slots `i`
+          (`compile_entry_regs'`).
+        - A row unpacks the registers one `let₂` at a time, and every use
+          then reads its own register at its current version.
+        - Every jump packs all current values, including registers the
+          block does not write (`packJump`).
+      - Typing: `regsTypedD` checks writes and injections against the
+        declared register types. Every row of a typed source then has a
+        typed `Body` at `unit × (T₁ × (… × (Tₖ × unit)))`
+        (`compile_block_typedRegs'`).
+      - `RegsSource.compiledRegionValidity_iff_choiceObs`: the row type is
+        normalized to a finite enumeration by `rowNorm_nonempty'`, and the
+        open converse is applied with the `k` initial values as captures.
+        Then compiled validity holds iff the actual mutable RTL runs have
+        equal typed weak observations, for every total choice, every
+        initial valuation, and stores holding it at the registers.
+        Register types must be built from `unit` and `+`.
+      - Tests
+        ([`Mutable/Regs/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Regs/Example/Thms.lean)):
+        - The signature has one request
+          `query : (unit + unit) × (unit + unit) → unit + unit`, which
+          reads both registers `a` and `b`.
+        - `twoR` writes the reply to `a` and loops, preserving `b`.
+          `staleTwoR` omits the write.
+        - Both compile exactly to explicit versioned graphs, check from the
+          sources, and instantiate the iff.
+        - From `a = inl ()`, `b = inr ()`, the reply `inr ()` makes `twoR`
+          ask `query((inr (), inr ()))` next, while `staleTwoR` asks
+          `query((inl (), inr ()))` (`choiceObs_two_ne_stale'`).
+        - Through the iff, the pair is not compiled-valid
+          (`two_stale_invalid'`).
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
-      - The several-register transport and compiled iff (next slice).
+      - `empty` register types and register layouts that differ from the
+        versioner's support.
       - Non-`unit` block arguments.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
