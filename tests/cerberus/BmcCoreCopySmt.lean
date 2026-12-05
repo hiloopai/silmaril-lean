@@ -11,6 +11,7 @@ import Silmaril.Cerberus.Bmc.SameLoc.Defs
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.CoreCopySmt.Defs
 meta import Silmaril.Cerberus.Bmc.DirectScalarCandidate.Defs
+meta import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
 meta import Silmaril.Cerberus.Bmc.SameLoc.Defs
@@ -59,11 +60,13 @@ private def key (i : Nat) : Sym := ⟨⟨[]⟩, i, .none⟩
 private def p := key 1
 private def ty : PE := .mk [] .ctype (.val (.ctype (.mk [] (.basic (.integer (.signed .int))))))
 private def ptr (s : Sym) : PE := .mk [] (.object .pointer) (.sym s)
-private def motif (src dst bound : Sym) : EE :=
+private def motifWithRhs (src dst bound rhs : Sym) : EE :=
   let ld : EE := .mk [] (.action (.mk .neg (.mk .unknown () (.load ty (ptr src) .relaxed))))
   let st : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.store false ty (ptr dst)
-    (.mk [] (.loaded .integer) (.sym bound)) .relaxed))))
+    (.mk [] (.loaded .integer) (.sym rhs)) .relaxed))))
   .mk [] (.wseq (.mk [] (.base (some bound, .loaded .integer))) ld st)
+
+private def motif (src dst bound : Sym) : EE := motifWithRhs src dst bound bound
 
 private def toy : EE := motif p p (key 2)
 private def inputs : Bmc.CoreDirectData.InputKeys := fun k => k == p.key
@@ -170,6 +173,25 @@ private def joint : Bool :=
       run (values (-7) (-7)) == (true, true, true, true) && run (values (-7) (-8)) == (false, false, false, false)
 
 #guard joint
+
+open Core.Dynamics Bmc.DirectScalarCandidate in
+private def bindingRegression : Bool := Id.run do
+  let binder : Sym := ⟨⟨[]⟩, 2, .id "binder"⟩
+  let rhsRef : Sym := ⟨⟨[]⟩, 2, .id "rhs"⟩
+  let tree := motifWithRhs p p binder rhsRef
+  let some candidate := Bmc.DirectScalarCandidate.compile Unit inputs tree | return false
+  let [(_, pat, _, .mk _ (.action act))] := sequenceSites [] tree | return false
+  let file : Program := ⟨none, .normal, ∅, ∅, ∅, [], ∅, ∅, ∅, ∅, ∅⟩
+  let env := ((∅ : Env).insert rhsRef (specifiedInt 52)).insert p (specifiedInt 91)
+  let some body := bindResult pat (-7) env | return false
+  let rhs := Bmc.CoreStoreValue.evaluate file body act
+  let [(read, write)] := candidate.table.pairs | return false
+  let some (.loaded (.specified (.integer untouched))) := body.lookup p | return false
+  return Bmc.CoreStoreValue.evaluate file env act == some 52 && rhs == some (-7) && untouched == 91 &&
+    candidate.table.check () ⟨fun i => if i == read then some (-7) else none,
+      fun i => if i == write then rhs else none⟩
+
+#guard bindingRegression
 
 -- The earlier operand evaluator accepts this literal form, but the strict
 -- generator needs a motif binder, not a guessed constant payload.
