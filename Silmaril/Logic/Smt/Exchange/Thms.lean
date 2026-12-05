@@ -17,6 +17,11 @@ theorem request_roundtrip {s : Script} {values : Bool} {bs : List UInt8}
     (h : request s values = some bs) : Script.ofBytes? bs = some (requestScript s values) :=
   Proofs.Logic.Smt.Exchange.request_roundtrip h
 
+/-- Both solver request variants require a declaration prefix. -/
+theorem request_ordered {s : Script} {values : Bool} {bs : List UInt8}
+    (h : request s values = some bs) : ordered s = true :=
+  Proofs.Logic.Smt.Exchange.request_ordered h
+
 /-- Protocol commands do not change the model predicate. -/
 theorem request_holds_iff (s : Script) (values : Bool) (m : Model) : (requestScript s values).Holds m ↔ s.Holds m :=
   Proofs.Logic.Smt.Exchange.request_holds_iff s values m

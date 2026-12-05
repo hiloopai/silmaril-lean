@@ -36,6 +36,12 @@ theorem request_roundtrip {s : Script} {values : Bool} {bs : List UInt8}
       · contradiction
       · exact checked_roundtrip h
 
+theorem request_ordered {s : Script} {values : Bool} {bs : List UInt8}
+    (h : request s values = some bs) : ordered s = true := by
+  by_cases ho : ordered s = true
+  · exact ho
+  · simp [request, forms, ho, Bind.bind, Option.bind] at h
+
 theorem request_holds_iff (s : Script) (values : Bool) (m : Model) : (requestScript s values).Holds m ↔ s.Holds m := by
   cases values <;> simp [requestScript, Script.Holds, Script.decls, Script.asserts, List.filterMap_append]
 

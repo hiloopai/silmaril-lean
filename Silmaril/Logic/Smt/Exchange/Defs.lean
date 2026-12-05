@@ -25,6 +25,9 @@ def operator (op : Op) : Option String :=
   | _ => none
 
 mutual
+/-- `Term.int` contains a `Nat`, so it can only emit an unsigned numeral.
+Use the unary `Op.sub` application to represent a negative integer. A raw
+variable named like `-7` is rejected by `nameSupported`, not printed as an atom. -/
 def term : Term → Option SE
   | .var x => if nameSupported x then some (.atom x) else none
   | .bool b => some (.atom (if b then "true" else "false"))
@@ -50,14 +53,22 @@ def command : Cmd → Option SE
   | .checkSat => some (.list [.atom "check-sat"])
   | _ => none
 
+/-- This transport accepts only a declaration prefix, an assertion block,
+and one final `check-sat`. `Script.wellSorted` alone uses all declarations,
+including those that might not yet be in scope at an earlier assertion. -/
+def ordered (s : Script) : Bool :=
+  let afterDecls := s.cmds.dropWhile fun | .declare .. => true | _ => false
+  let afterAsserts := afterDecls.dropWhile fun | .assert _ => true | _ => false
+  afterAsserts == [.checkSat]
+
 def forms (s : Script) : Option (List SE) :=
-  if s.cmds.getLast? = some .checkSat then s.cmds.mapM command else none
+  if ordered s then s.cmds.mapM command else none
 
 def checkedBytes (s : Script) (fs : List SE) : Option (List UInt8) :=
   let bs := SExpr.Writer.renderForms fs
   if Script.ofBytes? bs = some s then some bs else none
 
-/-- Serialize only Bool/Int declarations, assertions and a final `check-sat`.
+/-- Serialize a Bool/Int declaration prefix, assertions and a final `check-sat`.
 Check exact byte round-trip with the ordinary reader, which also checks
 command well-formedness and sorts. No bit-vectors or division semantics. -/
 def emit (s : Script) : Option (List UInt8) := do
