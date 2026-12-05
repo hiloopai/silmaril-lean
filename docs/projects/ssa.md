@@ -2565,7 +2565,23 @@ The continuation cannot jump back to its own label.
     - the two loops are equated by Elgot uniformity with the phase
       forgotten.
 
-    Hence their compiled regions are valid (`rtl3_rtl1_valid`). Excluded: captures,
+    Hence their compiled regions are valid (`rtl3_rtl1_valid`).
+    Captures of enumeration type reduce exactly to closed instances
+    ([`abortEquiv_of_valuations`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Instances/Thms.lean)).
+    An open `AbortEquiv` over an enumeration context follows from all
+    closed valuations. The proof uses only the LetIter laws:
+    - unit: `unitEta` and `letBeta`;
+    - empty: `emptyInitial`, with the pure `abort x`;
+    - sum: `caseEta` and `bindLetCase`, by induction.
+
+    For flat graphs with enumeration captures,
+    `Witness.regionValidity_of_valuations` derives native region validity
+    from `AbortEquiv` of every closed instance of the compiled programs.
+    Not yet stated: that a closed instance is the compiled program of a
+    closed graph (commuting capture substitution with `graphTm`), which is
+    what would let the closed one-request converse and RTL initial stores
+    discharge each instance. Non-enumeration captures are not covered.
+ Excluded: captures,
     multi-request or silent blocks, mixed pure signatures, non-enumeration
     parameters, RTL equivalence or refinement, and unrestricted CFGs.
     Loop-free runs make boundedly many visible events
