@@ -567,7 +567,7 @@ def classPlan? (parent child : Scope) (allowGlobals : Bool) (name : Name)
   if child.context.kind != .class_ || Class.reserved name then none else
     let base ← classBase? parent allowGlobals bases
     let assignments ← classAssignments? parent child body
-    return ⟨name, base, assignments, none⟩
+    return ⟨name, base.toList, assignments, none⟩
 
 structure ClassMethodSource (source : List Source.Stmt) where
   before : List Source.Stmt

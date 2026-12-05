@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Binary64.DecimalFormat.Operational.Defs
+public import Silmaril.Languages.Starlark.Binary64.ScientificFormat.Operational.Defs
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Defs
 public import Silmaril.Languages.Starlark.Binary64.Truncation.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Operational.Defs
@@ -39,6 +40,14 @@ inductive DecimalPercents (conversion : UInt8) (upper : Bool) (value : Value) :
       DecimalPercents conversion upper value (.ok (.bytes text.toUTF8.data))
   | fault {error : Error} :
       PercentFloatOperands conversion value (.error error) → DecimalPercents conversion upper value (.error error)
+
+inductive ScientificPercents (conversion : UInt8) (upper : Bool) (value : Value) :
+    Except Error FormatPiece → Prop where
+  | rendered {bits : UInt64} {text : String} :
+      PercentFloatOperands conversion value (.ok bits) → ScientificFloatText bits upper text →
+      ScientificPercents conversion upper value (.ok (.bytes text.toUTF8.data))
+  | fault {error : Error} :
+      PercentFloatOperands conversion value (.error error) → ScientificPercents conversion upper value (.error error)
 
 inductive NumericPercents (conversion : UInt8) (value : Value) : Except Error FormatPiece → Prop where
   | converted {base : Nat} {upper : Bool} {out : Except Error Int} :
@@ -91,9 +100,14 @@ inductive PercentConverts (value : Value) : UInt8 → Except Error FormatPiece �
       byte ≠ 115 → byte ≠ 114 → byte ≠ 37 → byte ≠ 99 →
       percentDecimalStyle byte = some upper → DecimalPercents byte upper value out →
       PercentConverts value byte out
+  | scientific {byte : UInt8} {upper : Bool} {out : Except Error FormatPiece} :
+      byte ≠ 115 → byte ≠ 114 → byte ≠ 37 → byte ≠ 99 → percentDecimalStyle byte = none →
+      percentScientificStyle byte = some upper → ScientificPercents byte upper value out →
+      PercentConverts value byte out
   | numeric {byte : UInt8} {out : Except Error FormatPiece} :
       byte ≠ 115 → byte ≠ 114 → byte ≠ 37 → byte ≠ 99 →
-      percentDecimalStyle byte = none → NumericPercents byte value out → PercentConverts value byte out
+      percentDecimalStyle byte = none → percentScientificStyle byte = none →
+      NumericPercents byte value out → PercentConverts value byte out
 
 /-- Use the canonical checked dictionary read, with a separate interpolation
 fault on absence. Host mappings are outside the value language. -/

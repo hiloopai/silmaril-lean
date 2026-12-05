@@ -262,6 +262,21 @@ theorem Automaton.accepts_cons_iff {A : Automaton S Γ} {q : S} {γ : Γ} {w : L
       ∃ e ∈ A.edges, e.source = q ∧ e.letter = γ ∧ ∀ t ∈ e.targets, A.Accepts t w :=
   Proofs.Computability.Pds.Saturation.accepts_cons_iff
 
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **Acceptance is a final obligation set**: reading the word and then accepting nothing is
+exactly some obligation set the word leads to being entirely final. That is what a machine can
+decide from a suffix table — one set at a time, one declaration at a time. -/
+theorem accepts_iff_exists_leads_final {A : Automaton S Γ} (q : S) (w : List Γ) :
+    A.Accepts q w ↔ ∃ T, A.Leads q w T ∧ ∀ p ∈ T, p ∈ A.final :=
+  Proofs.Computability.Pds.Saturation.accepts_iff_exists_leads_final q w
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **The obligation sets stay inside the declarations.** -/
+theorem leads_mem_states {A : Automaton S Γ} {states : List S}
+    (hstates : ∀ e ∈ A.edges, ∀ q ∈ e.targets, q ∈ states) (w : List Γ) (q : S)
+    (hq : q ∈ states) (T : List S) (hL : A.Leads q w T) : ∀ p ∈ T, p ∈ states :=
+  Proofs.Computability.Pds.Saturation.leads_mem_states hstates w q hq T hL
+
 /-- **The Boolean acceptance check decides acceptance.** -/
 theorem acceptsCheck_eq_true_iff {A : Automaton S Γ} {w : List Γ} {q : S} :
     acceptsCheck A q w = true ↔ A.Accepts q w :=

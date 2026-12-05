@@ -32,7 +32,7 @@ abbrev Assignments (layout : Layout) := List (String × Read layout)
 
 structure Plan (layout : Layout) (operand : Type) where
   name : String
-  base : Option operand
+  bases : List operand
   assignments : Assignments layout
   method : Option (Method layout × Assignments layout) := none
 
@@ -93,7 +93,8 @@ three-argument call fails after the body. Other metaclasses are outside it. -/
 def selectBase (heap : Heap) : Option Value → Except Failure Base
   | none | some .stockObjectClass => .ok .object
   | some (.linkedClass definition) =>
-    if Heap.liveClass heap definition then .ok (.linked definition.identity) else .error .unsupportedClass
+    if definition.pair.isNone && Heap.liveClass heap definition then .ok (.linked definition.identity)
+    else .error .unsupportedClass
   | some .none => .ok (.rejects (typeError "NoneType takes no arguments"))
   | some (.int _) => .ok (.rejects (typeError "int expected at most 2 arguments, got 3"))
   | some (.bool _) => .ok (.rejects (typeError "bool expected at most 1 argument, got 3"))
@@ -121,8 +122,8 @@ def build {layout : Layout} (globals : String → Option Value) (heap : Heap) (f
       pure (after, if (after.lookup checked.name).isSome then none else method)
   match selected with
   | .rejects error => throw (.defined error)
-  | .object => return ⟨⟨heap.next⟩, name, moduleName, none, fields, method⟩
-  | .linked identity => return ⟨⟨heap.next⟩, name, moduleName, some identity, fields, method⟩
+  | .object => return ⟨⟨heap.next⟩, name, moduleName, none, fields, method, none⟩
+  | .linked identity => return ⟨⟨heap.next⟩, name, moduleName, some identity, fields, method, none⟩
 
 def instanceParts (heap : Heap) (instanceValue : LinkedInstance) :
     Except Failure (LinkedClass × Option Core.Module.Dictionary.Object × List Core.Module.Dictionary.Entry) := do
@@ -165,11 +166,98 @@ def checkedParent (heap : Heap) (definition : LinkedClass) (base : CellId) : Exc
     throw .unsupportedClass
   return parent
 
-/-- Class namespace lookup follows only live, earlier class definitions. -/
+/-- Check the complete legacy base chain before using it as input to C3.
+Only plain object-shaped heap classes can enter the pair profile. -/
+def plainAncestry (heap : Heap) : Nat → LinkedClass → Except Failure (List ClassIdentity)
+  | 0, _ => .error .unsupportedClass
+  | fuel + 1, definition => do
+    unless definition.pair.isNone && definition.method.isNone &&
+        definition.attributes.all (fun (name, _) => !reserved name) do throw .unsupportedClass
+    let tail ← match definition.base with
+      | none => pure [.object]
+      | some parent => (checkedParent heap definition parent).bind (plainAncestry heap fuel)
+    return .linked definition.identity :: tail
+
+/-- The admitted base identities all have the exact stock `type` metaclass.
+Their solid layouts are the object root, or the two incomparable native
+roots for `int` and `list`. Python-defined object-shaped classes do not
+change that root; class hooks, slots, and other type layouts are excluded. -/
+structure PairBase where
+  identity : ClassIdentity
+  solid : ClassIdentity
+  mro : List ClassIdentity
+
+def pairBase (heap : Heap) : Value → Except Failure PairBase
+  | .stockObjectClass => .ok ⟨.object, .object, [.object]⟩
+  | .stockBuiltin .int => .ok ⟨.int, .int, [.int, .object]⟩
+  | .stockListClass => .ok ⟨.list, .list, [.list, .object]⟩
+  | .linkedClass definition => do
+    unless Heap.liveClass heap definition do throw .unsupportedClass
+    return ⟨.linked definition.identity, .object, ← plainAncestry heap heap.next definition⟩
+  | _ => .error .unsupportedClass
+
+def bestBase (left right : PairBase) : Except Failure ClassIdentity :=
+  if left.solid == right.solid || right.solid == .object then .ok left.identity
+  else if left.solid == .object then .ok right.identity
+  else .error (.defined (typeError "multiple bases have instance lay-out conflict"))
+
+/-- Pick the first remaining head absent from every tail. Fuel can be the
+sum of initial lengths because every emitted identity removes an occurrence. -/
+def mergeMro : Nat → List (List ClassIdentity) → Except (List ClassIdentity) (List ClassIdentity)
+  | 0, inputs => if inputs.all List.isEmpty then .ok [] else .error []
+  | fuel + 1, inputs =>
+    let heads := inputs.filterMap List.head?
+    match heads.find? (fun head => inputs.all fun row => !row.tail.contains head) with
+    | some head => (mergeMro fuel (inputs.map fun row =>
+        if row.head? == some head then row.tail else row)).map (head :: ·)
+    | none => if heads.isEmpty then .ok [] else .error heads.eraseDups
+
+def identityName (heap : Heap) : ClassIdentity → Except Failure String
+  | .object => .ok "object"
+  | .int => .ok "int"
+  | .list => .ok "list"
+  | .linked id => do
+    let some (some (.linkedClass definition)) := heap.lookup id | throw .unsupportedClass
+    return definition.name
+
+def buildPair {layout : Layout} (globals : String → Option Value) (heap : Heap) (frame : Frame layout)
+    (name : String) (first second : Value) (assignments : Assignments layout) : Except Failure LinkedClass := do
+  let left ← pairBase heap first
+  let right ← pairBase heap second
+  let some value := globals "__name__" | throw (.defined (.nameError "__name__"))
+  let .text moduleName := value | throw .unsupportedClass
+  let fields ← runBody globals heap frame assignments
+  let best ← bestBase left right
+  if left.identity == right.identity then
+    let duplicate ← identityName heap left.identity
+    throw (.defined (typeError s!"duplicate base class {duplicate}"))
+  let inputs := [left.mro, right.mro, [left.identity, right.identity]]
+  match mergeMro (left.mro.length + right.mro.length + 2) inputs with
+  | .ok mro => return ⟨⟨heap.next⟩, name, moduleName, none, fields, none,
+      some ⟨left.identity, right.identity, best, mro⟩⟩
+  | .error blocked =>
+    let names ← blocked.mapM (identityName heap)
+    let message := "Cannot create a consistent method resolution order (MRO) for bases " ++ String.intercalate ", " names
+    if names.isEmpty || message.toUTF8.size >= 1000 then throw .unsupportedClass
+    else throw (.defined (typeError message))
+
+def buildFromBases {layout : Layout} {α : Type} (globals : String → Option Value) (heap : Heap)
+    (frame : Frame layout) (plan : Plan layout α) (bases : List Value) : Except Failure LinkedClass :=
+  match bases with
+  | [] => build globals heap frame plan.name none plan.assignments plan.method
+  | [only] => build globals heap frame plan.name (some only) plan.assignments plan.method
+  | [first, second] =>
+    if plan.method.isNone then buildPair globals heap frame plan.name first second plan.assignments
+    else .error .unsupportedClass
+  | _ => .error .unsupportedClass
+
+/-- Legacy instance and method operations cannot treat a pair as a
+single-inheritance record. -/
 def lookupMember {α : Type} (heap : Heap) (select : LinkedClass → Option α) :
     Nat → LinkedClass → Except Failure (Option α)
   | 0, _ => .error .unsupportedClass
   | fuel + 1, definition =>
+    if definition.pair.isSome then .error .unsupportedClass else
     match select definition, definition.base with
     | some value, _ => .ok (some value)
     | none, none => .ok none
@@ -181,6 +269,7 @@ has no linked heap identity. -/
 def lineage (heap : Heap) : Nat → LinkedClass → Except Failure (List CellId)
   | 0, _ => .error .unsupportedClass
   | fuel + 1, definition =>
+    if definition.pair.isSome then .error .unsupportedClass else
     match definition.base with
     | none => .ok [definition.identity]
     | some base => do
@@ -191,6 +280,86 @@ def lineage (heap : Heap) : Nat → LinkedClass → Except Failure (List CellId)
 def checkedLineage (heap : Heap) (definition : LinkedClass) : Except Failure (List CellId) :=
   if Heap.liveClass heap definition then lineage heap heap.next definition
   else .error .unsupportedClass
+
+/-- Module checks project exact linked-class fields; they do not materialize
+identity-bearing tuples or expose a mapping proxy. -/
+inductive Observation where
+  | truth (receiver : String)
+  | same (left right : String)
+  | equalField (receiver field : String) (expected : Core.Module.TupleDispatch.Element)
+  | noneField (receiver field : String)
+  | lineage (receiver : String) (mro : Bool) (expected : List String)
+
+def readObservedClass (globals : String → Option Value) (heap : Heap) (name : String) : Except Failure LinkedClass := do
+  let some value := heap.lookupGlobal globals name | throw (.defined (.nameError name))
+  let .linkedClass definition := value | throw .unsupportedClass
+  if Heap.liveClass heap definition then return definition else throw .unsupportedClass
+
+def observePairField (heap : Heap) (definition : LinkedClass) (field : String) :
+    List ClassIdentity → Except Failure (Option Core.Module.TupleDispatch.Element)
+  | [] => .ok none
+  | .object :: rest => observePairField heap definition field rest
+  | .linked id :: rest => do
+    let cls ← checkedParent heap definition id
+    if let some value := cls.attributes.lookup field then return some value
+    else observePairField heap definition field rest
+  | _ => .error .unsupportedClass -- Stock native descriptor lookup is not modeled.
+
+def observeScalarField (heap : Heap) (definition : LinkedClass) (field : String) :
+    Except Failure Core.Module.TupleDispatch.Element :=
+  match field with
+  | "__name__" => .ok (.text (Core.Text.ofString definition.name))
+  | "__module__" => .ok (.text definition.moduleName)
+  | "__doc__" => .ok (.scalar .none)
+  | _ => do
+    unless !reserved field && field != "mro" do throw .unsupportedClass
+    let select (entry : LinkedClass) : Option (Except Failure Core.Module.TupleDispatch.Element) :=
+      if entry.method.any (·.1 == field) then some (.error .unsupportedClass)
+      else (entry.attributes.lookup field).map Except.ok
+    let value ← match definition.pair with
+      | none => lookupMember heap select heap.next definition
+      | some pair =>
+        if let some own := definition.attributes.lookup field then pure (some (.ok own))
+        else (observePairField heap definition field pair.mro).map (Option.map Except.ok)
+    if let some observed := value then observed
+    else if definition.name.toUTF8.size > 100 then throw .unsupportedClass
+    else throw (.defined (.raisedInstance (.message .attributeError
+      (Core.Text.ofString s!"type object '{definition.name}' has no attribute '{field}'"))))
+
+def resolveObservedIdentity (globals : String → Option Value) (heap : Heap) (name : String) :
+    Except Failure ClassIdentity := do
+  let some value := heap.lookupGlobal globals name | throw (.defined (.nameError name))
+  match value with
+  | .stockObjectClass => return .object
+  | .stockBuiltin .int => return .int
+  | .stockListClass => return .list
+  | .linkedClass definition =>
+    if Heap.liveClass heap definition then return .linked definition.identity else throw .unsupportedClass
+  | _ => throw .unsupportedClass
+
+def Observation.eval (globals : String → Option Value) (heap : Heap) : Observation → Except Failure Value
+  | .truth receiver => (readObservedClass globals heap receiver).map fun _ => .bool true
+  | .same left right => do
+    let first ← readObservedClass globals heap left
+    let second ← readObservedClass globals heap right
+    return .bool (first.identity == second.identity)
+  | .equalField receiver field expected => do
+    let definition ← readObservedClass globals heap receiver
+    return .bool ((← observeScalarField heap definition field).equal expected)
+  | .noneField receiver field => do
+    let definition ← readObservedClass globals heap receiver
+    return .bool (match ← observeScalarField heap definition field with | .scalar .none => true | _ => false)
+  | .lineage receiver mro expected => do
+    let definition ← readObservedClass globals heap receiver
+    let identities ← match definition.pair with
+      | some pair => pure (if mro then .linked definition.identity :: pair.mro else [pair.left, pair.right])
+      | none =>
+        if mro then do
+          let ancestry ← checkedLineage heap definition
+          pure (ancestry.map .linked ++ [.object])
+        else pure [definition.base.elim .object .linked]
+    let actual ← expected.mapM (resolveObservedIdentity globals heap)
+    return .bool (identities == actual)
 
 def linkedInstanceLineage (heap : Heap) (instanceValue : LinkedInstance) : Except Failure (List CellId) := do
   let (definition, _, _) ← instanceParts heap instanceValue

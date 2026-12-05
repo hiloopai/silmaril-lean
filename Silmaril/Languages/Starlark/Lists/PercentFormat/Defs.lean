@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Binary64.Truncation.Defs
-public import Silmaril.Languages.Starlark.Binary64.DecimalFormat.Defs
+public import Silmaril.Languages.Starlark.Binary64.ScientificFormat.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Defs
 
 @[expose] public section
@@ -31,11 +31,16 @@ def percentIntegerText (base : Nat) (upper : Bool) (number : Int) : String :=
     String.ofList (if number < 0 then '-' :: digits else digits)
 
 def percentExcludedConversion (conversion : UInt8) : Bool :=
-  [101, 103, 69, 71].contains conversion
+  [103, 71].contains conversion
 
 def percentDecimalStyle : UInt8 → Option Bool
   | 102 => some false
   | 70 => some true
+  | _ => none
+
+def percentScientificStyle : UInt8 → Option Bool
+  | 101 => some false
+  | 69 => some true
   | _ => none
 
 def percentFloatOverflowBits (number : Int) : UInt64 :=
@@ -51,6 +56,10 @@ def percentFloatOperand (conversion : UInt8) : Value → Except Error UInt64
 def percentFloat (conversion : UInt8) (upper : Bool) (value : Value) : Except Error FormatPiece :=
   (percentFloatOperand conversion value).map fun bits =>
     .bytes (Binary64.decimalFloatText upper bits).toUTF8.data
+
+def percentScientific (conversion : UInt8) (upper : Bool) (value : Value) : Except Error FormatPiece :=
+  (percentFloatOperand conversion value).map fun bits =>
+    .bytes (Binary64.scientificFloatText upper bits).toUTF8.data
 
 def percentTruncationError (conversion : UInt8) : Binary64.TruncationError → Error
   | .infinity => .percentFloatInfinity conversion
@@ -108,7 +117,10 @@ def percentConversion (conversion : UInt8) (value : Value) : Except Error Format
   else
     match percentDecimalStyle conversion with
     | some upper => percentFloat conversion upper value
-    | none => percentNumeric conversion value
+    | none =>
+      match percentScientificStyle conversion with
+      | some upper => percentScientific conversion upper value
+      | none => percentNumeric conversion value
 
 def percentArguments (heap : Heap) : Value → Except Error (List Value)
   | .tuple address => heap.tupleFields address

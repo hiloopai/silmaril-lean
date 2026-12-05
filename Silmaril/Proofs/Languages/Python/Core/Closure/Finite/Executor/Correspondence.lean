@@ -19,7 +19,7 @@ open Silmaril.Languages.Python.Core.Closure.Finite.Executor
 open Silmaril.Languages.Python.Core.Closure.Executor
   (Continuation Event GlobalLookup MetadataFailure MetadataField Stack Operand NameRead PreparedArgument Preparation LocalModuleRead loadedLocalModule? coldLoad
     evalCallIn evalCallWith evalPreparedCall evalPreparedWith prepareArguments prepareCall invokePrepared withHeap readHeap
-    callLinkedClass prepareLinkedClass initializerCaller evalClassBaseWith evalClassWith afterClass
+    callLinkedClass prepareLinkedClass initializerCaller evalClassWith afterClass
     evalMutationWith commitMutationWith afterMutation applyHeapUpdateWith dictionaryWith readDictionaryWith
     linkedHasattrOperands? linkedHasattrWith applyIteratorAction invokeImmediate invokeStockExec invokeStockExecWith stockExecTarget
     prepareExecNamespace executeStockExecText runExecStatements prepareExecStatement checkExecSource ExecNamespace
@@ -648,6 +648,7 @@ private theorem evalWith_project {layout : Layout} (globals : GlobalLookup) (fra
     cases receiver.evalWith preparation globals frame heap with
     | error => rfl
     | ok _ reached => exact withHeap_project reached _
+  | classObservation _ => exact withHeap_project heap _
   | localModuleRead operation =>
     cases operation with
     | resolveChild link bindLeaf =>
@@ -751,36 +752,23 @@ private theorem evalMutationWith_project {layout : Layout} (globals : GlobalLook
     apply commitMutationWith_project
   all_goals apply commitMutationWith_project
 
-private theorem evalClassBaseWith_project {layout : Layout} (globals : GlobalLookup) (frame : Frame layout)
-    (base : Option (Operand layout)) (heap : HeapTable) :
-    Try.mapReached HeapTable.project (evalClassBaseWith preparation globals frame base heap) =
-      evalClassBaseWith Preparation.ordinary globals frame base heap.project := by
-  cases base with
-  | none => rfl
-  | some operand =>
-    simp only [evalClassBaseWith]
-    have projected := evalWith_project globals frame operand heap
-    unfold Operand.prepareIn at projected
-    rw [← projected]
-    cases operand.evalWith preparation globals frame heap <;> rfl
-
 private theorem evalClassWith_project {layout : Layout} (globals : GlobalLookup) (builder : Class.Builder)
     (frame : Frame layout) (plan : Class.Plan layout (Operand layout)) (heap : HeapTable) :
     Try.mapReached HeapTable.project (evalClassWith preparation globals builder frame plan heap) =
       evalClassWith Preparation.ordinary globals builder frame plan heap.project := by
-  simp only [evalClassWith, ← evalClassBaseWith_project]
+  simp only [evalClassWith, ← prepareArguments_project (evalWith_project globals frame)]
   split
   · rfl
-  · cases evalClassBaseWith preparation globals frame plan.base heap with
+  · cases prepareArguments (Operand.evalWith preparation globals frame) plan.bases heap with
     | error => rfl
-    | ok value reached =>
+    | ok bases reached =>
       have projection : preparation.project reached = reached.project := rfl
       have ordinaryProjection : Preparation.ordinary.project reached.project = reached.project := rfl
       simp only [Try.mapReached]
       cases builder with
       | stock =>
         simp only [projection, ordinaryProjection]
-        cases Class.build globals reached.project frame plan.name value plan.assignments plan.method with
+        cases Class.buildFromBases globals reached.project frame plan bases with
         | error => rfl
         | ok definition => simp [allocate_project]
       | _ => rfl

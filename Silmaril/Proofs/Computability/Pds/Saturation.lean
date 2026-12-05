@@ -277,6 +277,7 @@ theorem leads_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x
       rw [leadsEach_iff_forall₂] at hparts ⊢
       exact hparts.imp (fun a b hab => ih a b hab)
 
+
 end Executable
 
 
@@ -709,6 +710,66 @@ theorem acceptsCheck_eq_true_iff {A : Automaton S Γ} :
       exact ⟨e, he, hsource, hletter, fun t ht => (ih t).1 (hall t ht)⟩
     · rintro ⟨e, he, hsource, hletter, hall⟩
       exact ⟨e, ⟨he, hsource, hletter⟩, fun t ht => (ih t).2 (hall t ht)⟩
+
+/-! ## Acceptance, through the obligation sets
+
+Reading a word from a state and then accepting the empty word is exactly: some obligation set the
+word leads to is **entirely final**. That is the shape a machine can decide from a suffix table —
+one set at a time, one declaration at a time — and it is what the acceptance pass computes. -/
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **Acceptance is a final obligation set.** -/
+theorem accepts_iff_exists_leads_final {A : Automaton S Γ} (q : S) (w : List Γ) :
+    A.Accepts q w ↔ ∃ T, A.Leads q w T ∧ ∀ p ∈ T, p ∈ A.final := by
+  constructor
+  · intro h
+    have h' : A.Accepts q (w ++ []) := by rw [List.append_nil]; exact h
+    obtain ⟨T, hT, hall⟩ := exists_leads_of_accepts_append w q h'
+    exact ⟨T, hT, fun p hp => (accepts_nil_iff).1 (hall p hp)⟩
+  · intro ⟨T, hT, hfin⟩
+    have h := accepts_append_of_leads w q T hT (fun p hp => (accepts_nil_iff).2 (hfin p hp))
+    rw [List.append_nil] at h
+    exact h
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- Each part of a `LeadsEach` is some state's. -/
+theorem forall₂_leads_mem {A : Automaton S Γ} {w : List Γ} :
+    ∀ {ts : List S} {parts : List (List S)},
+      List.Forall₂ (fun q T => A.Leads q w T) ts parts →
+      ∀ part ∈ parts, ∃ t ∈ ts, A.Leads t w part := by
+  intro ts parts h
+  induction h with
+  | nil => intro part hp; simp at hp
+  | @cons t pt ts' pts' hlead _ ih =>
+    intro part hp
+    rcases List.mem_cons.1 hp with rfl | hrest
+    · exact ⟨t, List.mem_cons_self .., hlead⟩
+    · obtain ⟨t', ht', hl'⟩ := ih part hrest
+      exact ⟨t', List.mem_cons_of_mem _ ht', hl'⟩
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **The obligation sets stay inside the declarations.** Every state a word leads to is a target
+of some edge, or the state the reading started from. -/
+theorem leads_mem_states {A : Automaton S Γ} {states : List S}
+    (hstates : ∀ e ∈ A.edges, ∀ q ∈ e.targets, q ∈ states) :
+    ∀ (w : List Γ) (q : S), q ∈ states → ∀ (T : List S), A.Leads q w T → ∀ p ∈ T, p ∈ states := by
+  intro w
+  induction w with
+  | nil =>
+    intro q hq T hL p hp
+    rw [leads_nil_iff] at hL
+    subst hL
+    rw [List.mem_singleton] at hp
+    exact hp ▸ hq
+  | cons γ w ih =>
+    intro q _ T hL p hp
+    cases hL with
+    | cons e he _ _ hparts =>
+      rw [leadsEach_iff_forall₂] at hparts
+      rw [List.mem_flatten] at hp
+      obtain ⟨part, hpart, hmem⟩ := hp
+      obtain ⟨t, ht, hlt⟩ := forall₂_leads_mem hparts part hpart
+      exact ih t (hstates e he t ht) part hlt p hmem
 
 end Check
 

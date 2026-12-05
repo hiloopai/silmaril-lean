@@ -21,11 +21,33 @@ attribute [local instance] lexOrd
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain (address writerTag rootTag protector written protectedState protectedTags payload)
-open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame (Let fillPool)
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame (Let fillPool Canonical)
 /-- Source safety quantifies over every schedule of the actual installed pool. -/
 theorem source_safe :
     Concurrent.PoolSafe (Activation.Step (Program.denote table)) start :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example.source_safe
+
+/-- A scheduled step from the caller-framed active slot lowers to the
+underlying Activation step while the selected inner expression is running. -/
+theorem framed_active_step {p q : Example18.Pool} {i : Nat} {inner : Source.Expr}
+    (single : p.threads.length = 1)
+    (found : p.threads[0]? = some (.inl inner))
+    (canonical : Canonical p 0)
+    (safe : Concurrent.PoolSafe (Activation.Step (Program.denote table)) p)
+    (step : Concurrent.PoolStep (Entry.Scheduled.Step (Program.denote table))
+      (fillPool [callerFrame] 0 p) i q) :
+    ∃ r, Concurrent.PoolStep (Activation.Step (Program.denote table)) p 0 r ∧
+      q = fillPool [callerFrame] 0 r :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example.framed_active_step single found canonical safe step
+
+/-- The first actual scheduled step from EmptyMain's ready pool lowers through
+the caller frame at the initialized pointer handoff. -/
+theorem ready_framed_active_step {q : Example18.Pool} {i : Nat}
+    (step : Concurrent.PoolStep (Entry.Scheduled.Step (Program.denote table))
+      Guarded.EmptyMain.ready i q) :
+    ∃ r, Concurrent.PoolStep (Activation.Step (Program.denote table)) pointerStart 0 r ∧
+      q = fillPool [callerFrame] 0 r :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example.ready_framed_active_step step
 
 /-- Dispatch, activate, discard the store's administrative poison, physically
 copy through the writer, bind the observed scalar, and close before returning. -/

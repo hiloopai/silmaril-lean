@@ -16,10 +16,18 @@ the `returned := var returned` frame around `pointerStart`.
 copy, EndCall, and return Activation replay through that frame using the shared
 frame lifting lemma.
 
-The full empty-main theorem remains open. The remaining composition must split
-an arbitrary scheduled target run at the nine-selection prefix, apply the
-framed finite eliminator to the active suffix, lift its actual source Replay,
-prepend the source prefix, and consume the final caller-frame bind. No
+`framed_active_step` now lowers a quantified `Entry.Scheduled.Step` selected
+from the caller-framed active pool to the corresponding slot-zero
+`Activation.Step`, using the actual one-slot shape, canonical running witness,
+and reachable activation safety. `ready_framed_active_step` instantiates this
+adapter at `Guarded.EmptyMain.ready`, so the first actual scheduled step is
+covered.
+
+The final caller-frame return bind is deliberately outside this active-step
+theorem. The full empty-main theorem remains open. The remaining composition
+must iterate the adapter over the active prefix, split the final caller-frame
+bind, apply the framed finite eliminator to that suffix, lift its actual source
+`Replay`, prepend the source prefix, and expose the observed return. No
 canonical source suffix is introduced here.
 
 Frozen artifact SHA-256

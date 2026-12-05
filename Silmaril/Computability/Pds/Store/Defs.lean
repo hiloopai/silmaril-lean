@@ -134,11 +134,14 @@ inductive WSym where
   union loop's exit reads it and the round's table is carried back to the round entry, one unit of
   the carried count spent, instead of the exit halting. -/
   | imark
+  /-- **The acceptance pass's own mark**: the mask writer's return reads it and the obligation
+  entry is decided against the final mask the writer just produced, instead of halting. -/
+  | ymark
   deriving DecidableEq, Repr
 
 instance : Fintype WSym where
   elems := {.sep, .ssep, .esep, .kmark, .qmark, .dmark, .bmark, .gmark, .tmark, .smark,
-    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .hmark, .pmark, .xmark, .imark, .tok .u,
+    .lmark, .wmark, .nmark, .jmark, .rmark, .amark, .omark, .hmark, .pmark, .xmark, .imark, .ymark, .tok .u,
     .tok .s, .tok .l, .tok .r}
   complete := by
     intro x
@@ -164,6 +167,7 @@ instance : Fintype WSym where
     | pmark => simp
     | xmark => simp
     | imark => simp
+    | ymark => simp
     | tok t => cases t <;> simp
 
 instance : Inhabited WSym := ⟨.sep⟩
@@ -1039,6 +1043,26 @@ inductive WLbl where
   | fg25
   /-- and the declaration records back: the iteration's own entry, with the fuel it needs. -/
   | fg26
+  /-- **The acceptance decision**: one obligation mask of the entry walked against the final mask,
+  one declaration at a time — a set bit the final mask does not carry clears the flag; the
+  record's separator decides, and the entry's own end rejects. -/
+  | ay0
+  /-- **This set was not entirely final**: the final mask put back and the next one tried. -/
+  | ay1
+  /-- **Accepted**: some obligation set is entirely final — the answer written, -/
+  | ay2
+  /-- **Rejected**: no set was, or there were none at all — the answer written, -/
+  | ay3
+  /-- the final mask dropped, -/
+  | ay4
+  /-- what was walked of it dropped, -/
+  | ay5
+  /-- the rest of the entry dropped, -/
+  | ay6
+  /-- and with it, -/
+  | ay7
+  /-- the machine halts with the answer on the key stack. -/
+  | ay8
   /-- **A rule is done**: the declaration records parked, -/
   | dr0
   /-- the frozen table parked, -/
@@ -1127,6 +1151,7 @@ instance : Fintype WLbl where
     .lh3, .lh4, .lh5, .n11a, .n11b, .n11c, .lhd, .cq0, .cq1, .cq2, .cq3, .cq4, .cq5, .cq6,
     .cq7, .cs0, .cs1, .ce1, .ce2, .ce3, .ce4, .ce5, .ce6, .ce6b, .ce7, .ce8, .ce9, .csf,
     .csf2, .csf3, .dv0, .dv1, .ds2, .ds3, .ds4, .ds5, .ds6, .ds7, .ds8, .ds9, .ds10, .ds11,
+    .ay0, .ay1, .ay2, .ay3, .ay4, .ay5, .ay6, .ay7, .ay8,
     .fg0, .fg1, .fg2, .fg3, .fg4, .fg5, .fg6, .fg7, .fg8, .fg9, .fg10, .fg11, .fg12, .fg13,
     .fg14, .fg15, .fg16, .fg17, .fg18, .fg19, .fg20, .fg21, .fg22, .fg23, .fg24, .fg25, .fg26,
     .dfm, .rn0, .rn1, .rn2, .rn3, .rn4, .rn5, .rn6, .rn7, .rn8, .rn9, .rn10, .it0, .it1,
@@ -1665,7 +1690,9 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
               (TM2.Stmt.goto fun _ => .j10)
               (TM2.Stmt.branch (fun w => w.sym == some .amark)
                 (TM2.Stmt.goto fun _ => .ja0)
-                (TM2.Stmt.push .cand (fun w => w.sym.getD .ssep) TM2.Stmt.halt))))))
+                (TM2.Stmt.branch (fun w => w.sym == some .ymark)
+                  (TM2.Stmt.load (fun w => { w with eq := true }) (TM2.Stmt.goto fun _ => .ay0))
+                  (TM2.Stmt.push .cand (fun w => w.sym.getD .ssep) TM2.Stmt.halt)))))))
   -- **One declaration's slot, from the frozen store.** The generation scan has already matched
   -- the head and left the matching records' tails on the output stack; `u0`–`u8` lay the table,
   -- those tails and the declaration records down in a protected frame on the candidate stack,
@@ -2137,6 +2164,33 @@ def wProgram : WLbl → TM2.Stmt wAlph WLbl WSt
   | .fg24 => TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .fg25)
   | .fg25 => xfer .obk .str .fg25 .fg26 (fun w => { w with sym := none })
   | .fg26 => xfer .sbk .cand .fg26 .it0 (fun w => { w with sym := none })
+  | .ay0 => TM2.Stmt.pop .cand (fun w v => { w with sym := v })
+      (TM2.Stmt.branch (fun w => w.sym.isNone)
+        (TM2.Stmt.goto fun _ => .ay3)
+        (TM2.Stmt.branch (fun w => w.sym == some .ssep)
+          (TM2.Stmt.push .cand (fun _ => .ssep) (TM2.Stmt.goto fun _ => .ay3))
+          (TM2.Stmt.branch (fun w => w.sym == some .sep)
+            (TM2.Stmt.branch (fun w => w.eq)
+              (TM2.Stmt.goto fun _ => .ay2)
+              (TM2.Stmt.goto fun _ => .ay1))
+            (TM2.Stmt.branch (fun w => w.sym == some (.tok .s))
+              (TM2.Stmt.pop .out (fun w v => { w with sym := v })
+                (TM2.Stmt.push .obk (fun w => w.sym.getD .sep)
+                  (TM2.Stmt.branch (fun w => w.sym == some (.tok .s))
+                    (TM2.Stmt.goto fun _ => .ay0)
+                    (TM2.Stmt.load (fun w => { w with eq := false })
+                      (TM2.Stmt.goto fun _ => .ay0)))))
+              (TM2.Stmt.pop .out (fun w v => { w with sym := v })
+                (TM2.Stmt.push .obk (fun w => w.sym.getD .sep)
+                  (TM2.Stmt.goto fun _ => .ay0)))))))
+  | .ay1 => xfer .obk .out .ay1 .ay0 (fun w => { w with sym := none, eq := true })
+  | .ay2 => TM2.Stmt.push .key (fun _ => .tok .s) (TM2.Stmt.goto fun _ => .ay4)
+  | .ay3 => TM2.Stmt.push .key (fun _ => .tok .u) (TM2.Stmt.goto fun _ => .ay4)
+  | .ay4 => drain .out .ay4 .ay5
+  | .ay5 => drain .obk .ay5 .ay6
+  | .ay6 => scanStore .cand .obk .ay6 .ay7
+  | .ay7 => drain .obk .ay7 .ay8
+  | .ay8 => TM2.Stmt.halt
   | .dr0 => scanStore .cand .sbk .dr0 .dr1
   | .dr1 => scanStore .cand .obk .dr1 .dr2
   | .dr2 => dropNum .cand .dr2 .dr3
@@ -3016,6 +3070,14 @@ def fuelGenBound (SM SL RS LS W L : Nat) : Nat :=
     + (2 * SM + 2)
     + fuelMulBound (L * 2 ^ W) W + (L * 2 ^ W + 1)
     + fuelFrameBound SM SL RS LS (W * (L * 2 ^ W))
+
+/-- **One obligation set decided**: one declaration at a time against the final mask, then the
+record's separator. -/
+def acceptStepBound (W : Nat) : Nat := 2 * W + 2
+
+/-- **The whole decision**: one set at a time, then the answer written and what is left of the
+entry dropped. `NM` bounds the entry's sets and `EN` its symbols. -/
+def acceptBound (W NM EN : Nat) : Nat := NM * acceptStepBound W + 2 * EN + 2 * W + 10
 
 /-- **What the iteration asks of one round**: from the frame a round starts in — the declaration
 records, this table as its snapshot, the system's own counted rule list, the round's mark, the

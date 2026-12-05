@@ -107,9 +107,8 @@ theorem lowerPlan_literalIf {tree : Source.ScopeTree} {index : Nat}
       some (selected.map .scalar ++ tail) := by
   simp [lowerPlan, ClosedGuard.ordinaryIf_omitted_none checked, callSite?, binding?,
     Proofs.Languages.Python.Compile.ModuleEntry.Functions.ordinaryIf_textSliceGuard_none checked,
-    ModuleEntry.statements_complete checked, remaining,
-    Except.mapError, Except.toOption]
-  rfl
+    ModuleClass.use_if, ModuleEntry.statements_complete checked, remaining,
+    Except.mapError, Except.toOption]; rfl
 
 /-- The adjacent keyword proof supplies exactly the one slot of the checked definition. -/
 theorem AdjacentKeywordDiscard.parameterCount {tree : Source.ScopeTree} {index name declaration body child

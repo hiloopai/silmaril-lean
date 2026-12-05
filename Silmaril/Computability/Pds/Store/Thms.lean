@@ -10,6 +10,7 @@ import Silmaril.Proofs.Computability.Pds.Store.Cands
 import Silmaril.Proofs.Computability.Pds.Store.Rules
 import Silmaril.Proofs.Computability.Pds.Store.Iter
 import Silmaril.Proofs.Computability.Pds.Store.Fuel
+import Silmaril.Proofs.Computability.Pds.Store.Accept
 
 public section
 
@@ -1150,7 +1151,7 @@ down — with the target store restored exactly. -/
 theorem mask_run (states targets : List (Nat ⊕ Nat)) (KQ : Nat) (tl : List WSym) (w : WSt)
     (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ)
     (htl : ∀ x ∈ tl.head?, x ≠ WSym.tmark ∧ x ≠ WSym.nmark ∧ x ≠ WSym.jmark
-      ∧ x ≠ WSym.amark) :
+      ∧ x ≠ WSym.amark ∧ x ≠ WSym.ymark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ maskBound states.length (stateStore targets).length KQ targets.length ∧
       RunsTo wProgram j
@@ -1167,7 +1168,7 @@ theorem mask_run (states targets : List (Nat ⊕ Nat)) (KQ : Nat) (tl : List WSy
 theorem tailMask_machine (states targets : List (Nat ⊕ Nat)) (KQ : Nat) (tl : List WSym)
     (w : WSt) (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ)
     (htl : ∀ x ∈ tl.head?, x ≠ WSym.tmark ∧ x ≠ WSym.nmark ∧ x ≠ WSym.jmark
-      ∧ x ≠ WSym.amark) :
+      ∧ x ≠ WSym.amark ∧ x ≠ WSym.ymark) :
     ∃ (j : Nat) (w' : WSt),
       j ≤ tailMaskBound states.length targets.length (stateStore targets).length KQ ∧
       RunsTo wProgram j
@@ -3742,6 +3743,137 @@ theorem fuelGenBound_def (SM SL RS LS W L : Nat) :
         + (2 * SM + 2)
         + fuelMulBound (L * 2 ^ W) W + (L * 2 ^ W + 1)
         + fuelFrameBound SM SL RS LS (W * (L * 2 ^ W)) := rfl
+
+/-! ## The acceptance decision
+
+After saturation, a query is decided by one question: reading the initial stack word from the
+initial control state, is there an obligation set that is **entirely final**? The suffix table the
+word machinery builds holds those sets, one slot per declaration, as masks
+(`word_leadTable`'s `LayerDen`). This section decides that slot.
+
+The final mask is not supplied: the **same writer** the edge machinery uses produces it from the
+final-state declarations, and its return is dispatched on the acceptance mark. Then, one
+declaration at a time and one set at a time: a set bit the final mask does not carry clears the
+flag, a record's separator with the flag still set accepts, and the entry's own end — no sets at
+all — rejects. An empty obligation set has no set bits, so it accepts.
+
+The answer is a token on the key stack: `s` accepted, `u` rejected. -/
+
+/-- **One set, walked against the final mask.** -/
+theorem ayBits_run (finals states : List (Nat ⊕ Nat)) (m : List Bool)
+    (hm : m.length = states.length) (ok : Bool) (rest fb ob st : List WSym) (w : WSt) :
+    ∃ (w' : WSt), w'.eq = (ok && decide (∀ q ∈ maskOf states m, q ∈ finals)) ∧
+      RunsTo wProgram states.length
+        (wcfg .ay0 { sym := w.sym, eq := ok, hit := w.hit }
+          (wska [] [] st [] (maskSyms m ++ WSym.sep :: rest) []
+            (maskSyms (maskFor states finals) ++ fb) ob [] []))
+        (wcfg .ay0 w' (wska [] [] st [] (WSym.sep :: rest) [] fb
+          ((maskSyms (maskFor states finals)).reverse ++ ob) [] [])) :=
+  Proofs.Computability.Pds.Store.ayBits_run finals states m hm ok rest fb ob st w
+
+/-- **The final mask, written from the final-state declarations** — the same writer the edge
+machinery uses, dispatched into the decision. -/
+theorem maskY_run (states finals : List (Nat ⊕ Nat)) (KQ : Nat) (rest : List WSym) (w : WSt)
+    (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ maskBound states.length (stateStore finals).length KQ finals.length ∧
+      RunsTo wProgram j
+        (wcfg .c0 w (wska [] [] (stateStore finals) []
+          (stateStore states ++ WSym.ssep :: WSym.ymark :: rest) [] [] [] [] []))
+        (wcfg .ay0 { sym := some WSym.ymark, eq := true, hit := w'.hit }
+          (wska [] [] (stateStore finals) [] rest []
+            (maskSyms (maskFor states finals) ++ [WSym.sep]) [] [] [])) :=
+  Proofs.Computability.Pds.Store.maskY_run states finals KQ rest w hKQ
+
+/-- **The entry, decided.** One obligation set at a time: the first that is entirely final
+accepts, the entry's own end rejects. -/
+theorem ayLoop_run (states finals : List (Nat ⊕ Nat)) (ms : List (List Bool))
+    (hms : ∀ m ∈ ms, m.length = states.length) (rest st : List WSym) (w : WSt) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ acceptBound states.length ms.length (storeSyms (ms.map maskToks)).length ∧
+      RunsTo wProgram j
+        (wcfg .ay0 { sym := w.sym, eq := true, hit := w.hit }
+          (wska [] [] st [] (storeSyms (ms.map maskToks) ++ WSym.ssep :: rest) []
+            (maskSyms (maskFor states finals) ++ [WSym.sep]) [] [] []))
+        (whlt w' (wska [bitSym (decide (∃ m ∈ ms, ∀ q ∈ maskOf states m, q ∈ finals))] []
+          st [] rest [] [] [] [] [])) :=
+  Proofs.Computability.Pds.Store.ayLoop_run states finals ms hms rest st w
+
+/-- **The acceptance pass**: from canonical regions only — the final-state declarations, the
+declaration records, the acceptance mark and the initial state's obligation entry — to the
+answer, with the final-state declarations and the **trailer** preserved. -/
+theorem accept_run (states finals : List (Nat ⊕ Nat)) (ms : List (List Bool)) (KQ : Nat)
+    (rest : List WSym) (w : WSt)
+    (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ)
+    (hms : ∀ m ∈ ms, m.length = states.length) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ maskBound states.length (stateStore finals).length KQ finals.length
+          + acceptBound states.length ms.length (storeSyms (ms.map maskToks)).length ∧
+      RunsTo wProgram j
+        (wcfg .c0 w (wska [] [] (stateStore finals) []
+          (stateStore states ++ WSym.ssep :: WSym.ymark
+            :: (storeSyms (ms.map maskToks) ++ WSym.ssep :: rest)) [] [] [] [] []))
+        (whlt w' (wska [bitSym (decide (∃ m ∈ ms, ∀ q ∈ maskOf states m, q ∈ finals))] []
+          (stateStore finals) [] rest [] [] [] [] [])) :=
+  Proofs.Computability.Pds.Store.accept_run states finals ms KQ rest w hKQ hms
+
+/-- **A layer's slot, read off its denotation**: what `word_leadTable` proves of the whole layer,
+for the one declaration the query starts from. This is the interface the acceptance pass takes —
+the entry it decides is exactly that slot. -/
+theorem layerDen_mem (states : List (Nat ⊕ Nat))
+    (ent : (Nat ⊕ Nat) → List (List (Nat ⊕ Nat))) (out : List (List (List Bool)))
+    (h : LayerDen states out ent) (q : Nat ⊕ Nat) (ms : List (List Bool))
+    (hq : (q, ms) ∈ states.zip out) :
+    ∀ T, T ∈ ent q ↔ ∃ b ∈ ms, T = maskOf states b :=
+  Proofs.Computability.Pds.Store.layerDen_mem states ent out h q ms hq
+
+/-- **And the answer is the repository's acceptance semantics.** Given that the entry denotes the
+initial state's obligation sets — which is what a layer slot denotes — the machine's Boolean is
+`Saturation.acceptsCheck A q₀ word`, which `Saturation.acceptsCheck_eq_true_iff` makes
+`A.Accepts q₀ word` exactly.
+
+Nothing is computed in Lean: the entry is the suffix table's own slot, the final mask is written
+by the machine from the final-state declarations, and the answer is the token the machine halts
+with. -/
+theorem accepts_machine (states : List (Nat ⊕ Nat)) (A : Automaton (Nat ⊕ Nat) Nat)
+    (q0 : Nat ⊕ Nat) (word : List Nat) (ms : List (List Bool)) (KQ : Nat)
+    (rest : List WSym) (w : WSt)
+    (hKQ : ∀ q ∈ states, (encState q).length ≤ KQ)
+    (hms : ∀ m ∈ ms, m.length = states.length)
+    (hstates : ∀ e ∈ A.edges, ∀ p ∈ e.targets, p ∈ states) (hq0 : q0 ∈ states)
+    (hden : ∀ T, T ∈ Obligation.leadSetsDp states A q0 word ↔ ∃ b ∈ ms, T = maskOf states b) :
+    ∃ (j : Nat) (w' : WSt),
+      j ≤ maskBound states.length (stateStore A.final).length KQ A.final.length
+          + acceptBound states.length ms.length (storeSyms (ms.map maskToks)).length ∧
+      RunsTo wProgram j
+        (wcfg .c0 w (wska [] [] (stateStore A.final) []
+          (stateStore states ++ WSym.ssep :: WSym.ymark
+            :: (storeSyms (ms.map maskToks) ++ WSym.ssep :: rest)) [] [] [] [] []))
+        (whlt w' (wska [bitSym (Saturation.acceptsCheck A q0 word)] [] (stateStore A.final) []
+          rest [] [] [] [] [])) :=
+  Proofs.Computability.Pds.Store.accepts_machine states A q0 word ms KQ rest w hKQ hms hstates
+    hq0 hden
+
+theorem acceptStepBound_def (W : Nat) : acceptStepBound W = 2 * W + 2 := rfl
+
+theorem acceptBound_def (W NM EN : Nat) :
+    acceptBound W NM EN = NM * acceptStepBound W + 2 * EN + 2 * W + 10 := rfl
+
+/-! ### What the acceptance pass does not do
+
+1. **The coupling to the word run.** `word_leadTable` leaves the whole suffix table as a
+   serialized layer on the store stack; the pass above takes **one slot** of it, as a mask store
+   on the frame, with the final-state declarations on the store stack. Selecting that slot and
+   rearranging those regions — a keyed gather and two region transfers, both shapes the machine
+   already has — is not written. `layerDen_mem` is the exact interface in the meantime: it is the
+   hypothesis `accepts_machine` takes, and it is what `word_leadTable`'s `LayerDen` gives.
+2. **The raw-query validator handoff.** The regions are the prepared canonical ones, as
+   everywhere in this topic.
+3. **Any complexity-class statement.** The decision's own charge is linear in the entry and the
+   declarations; the saturation that precedes it is charged separately and is exponential in the
+   declaration count. Nothing here is an end-to-end query bound, and no EXPTIME claim follows.
+
+None of 1–3 is built, and nothing claims them. -/
 
 /-! ### What the fuel generator does not do
 

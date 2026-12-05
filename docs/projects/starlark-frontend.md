@@ -1334,10 +1334,10 @@ reads their reached store, and preserves raw bytes where the conversion
 copies them. The `%c` field supports Go’s integer code-point and
 single-decoding-unit string rules. The integer fields truncate
 finite binary64 operands toward zero. The checked fixed-precision fields
-follow pinned Go, including its finite `%F` spelling. Ordinary numeric
-modulo uses its existing rules. String
-`%=` is outside this slice.
-[Admitted conversions, priority and proof](starlark-builtins.md#string-percent-formatting) · [Same-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFormatChecks.lean)
+follow pinned Go, including its finite `%F` spelling and its normalized
+`%e`/`%E` spellings. Ordinary numeric modulo uses its existing rules.
+String `%=` is outside this slice.
+[Admitted conversions, priority and proof](starlark-builtins.md#string-percent-formatting) · [Same-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFormatChecks.lean) · [Scientific controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatScientificChecks.lean)
 
 ### Sequence concatenation and repetition
 

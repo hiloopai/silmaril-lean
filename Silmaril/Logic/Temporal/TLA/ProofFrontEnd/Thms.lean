@@ -8,7 +8,10 @@ namespace Silmaril.Logic.Temporal.TLA.ProofFrontEnd
 universe u
 
 /-- Exact fact reuse, including assertions certified by subproofs, and rule
-applications establish the denoted judgment in every interpretation. -/
+applications establish the denoted judgment in every interpretation. The
+certificate holds expanded-term equalities only, so a leaf's `DEF` list and
+its folded views restrict which certificates are built but are not premises
+of this theorem. -/
 public theorem ExactCertificate.sound {V : Type u} {obligation : Obligation}
     (certificate : ExactCertificate obligation) (model : Interpretation V) :
     obligation.Valid model :=

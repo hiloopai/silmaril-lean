@@ -166,6 +166,19 @@ def ExceptionInstance.stockStr? : ExceptionInstance → Option Core.Text
   | .assertionBooleanPair .. | .assertionNumericPair .. | .assertionListPair .. | .assertionStockClassPair .. | .assertionSetPair .. | .assertionDictionaryPair .. => none
   | .message _ payload => some payload
 
+/-- Identities of the roots and heap-linked classes in the checked base pair. -/
+inductive ClassIdentity where
+  | object | int | list | linked (identity : CellId)
+  deriving DecidableEq, Repr
+
+/-- Checked direct bases and the C3 tail (not including the new class). -/
+structure ClassPair where
+  left : ClassIdentity
+  right : ClassIdentity
+  bestBase : ClassIdentity
+  mro : List ClassIdentity
+  deriving DecidableEq, Repr
+
 /-- Immutable class data for the ordinary linked class profile. The heap
 contains the same value at its identity while references can be copied. -/
 structure LinkedClass where
@@ -175,6 +188,7 @@ structure LinkedClass where
   base : Option CellId
   attributes : List (String × Core.Module.TupleDispatch.Element)
   method : Option (String × Function) := none
+  pair : Option ClassPair := none
   deriving DecidableEq, Repr
 
 /-- A copied instance reference carries only its stable identity and class. -/

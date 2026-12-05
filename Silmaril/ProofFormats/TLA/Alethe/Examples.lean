@@ -99,7 +99,7 @@ private meta def quoteProposition (p : Proposition) : Elab.Term.TermElabM Lean.E
 
 private meta def quoteObligation (text : String) : Elab.Term.TermElabM Lean.Expr := do
   let input ← ofExcept (parseObligation text)
-  let .leaf .missing := input.proof | throwError "expected a theorem with no source proof"
+  let .leaf .missing _ := input.proof | throwError "expected a theorem with no source proof"
   let locals ← input.hypotheses.mapM fun hyp => do
     return mkApp2 (mkConst ``LocalHypothesis.mk) (toExpr hyp.label) (← quoteProposition hyp.proposition)
   let globals ← input.moduleAssumptions.mapM fun assumption => do
@@ -107,7 +107,7 @@ private meta def quoteObligation (text : String) : Elab.Term.TermElabM Lean.Expr
       (← quoteProposition assumption.proposition)
   let statement := mkAppN (mkConst ``TheoremStatement.mk) #[toExpr input.unit, toExpr input.name,
     ← Meta.mkListLit (mkConst ``LocalHypothesis) locals, ← quoteProposition input.goal,
-    mkApp (mkConst ``FormulaProof.leaf) (mkConst ``Unresolved.missing)]
+    mkApp2 (mkConst ``FormulaProof.leaf) (mkConst ``Unresolved.missing) (mkConst ``LeafViews.empty)]
   return mkApp2 (mkConst ``Obligation.mk) statement (← Meta.mkListLit (mkConst ``Assumption) globals)
 
 private meta def quoteLines (assertions : List SE) (trace : String) : Elab.Term.TermElabM Lean.Expr := do

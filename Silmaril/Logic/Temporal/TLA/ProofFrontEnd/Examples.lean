@@ -16,9 +16,9 @@ private def accepted := source r#"
 CONSTANT C
 Equal(n) == C = n
 ASSUME Zero == Equal(0)
-THEOREM Exact == C = 0 BY ONLY Zero
+THEOREM Exact == C = 0 BY ONLY Zero DEF Equal
 THEOREM Alias == Zero BY Zero
-THEOREM Different == C = 1 BY Zero
+THEOREM Different == C = 1 BY Zero DEF Equal
 THEOREM Skipped == FALSE OMITTED
 THEOREM CitesSkipped == FALSE BY Skipped
 THEOREM LocalRule == ASSUME C = 0, TRUE PROVE C = 0 OBVIOUS
@@ -32,8 +32,8 @@ THEOREM After == FALSE BY Later
   | .ok context =>
     decide (context.assumptions.map (·.unit) = [2, 9]) &&
     decide (context.theorems.map (·.sourceProof) =
-      [.byFacts true [.assumption 2], .byFacts false [.assumption 2],
-       .byFacts false [.assumption 2], .omitted, .byFacts false [.theoremDecl 6],
+      [.byFacts true [.assumption 2] [1], .byFacts false [.assumption 2],
+       .byFacts false [.assumption 2] [1], .omitted, .byFacts false [.theoremDecl 6],
        .obvious, .missing, .byFacts false [.theoremDecl 8], .byFacts false [.assumption 9]]) &&
     decide (context.theorems.map (fun o => o.assumptions.map (·.unit)) =
       [[2], [2], [2], [2], [2], [2], [2, 9], [2, 9], [2, 9]]) &&
@@ -58,9 +58,9 @@ private def namedHypotheses := source r#"
 CONSTANT C
 Equal(n) == C = n
 ASSUME H == FALSE
-THEOREM Local == ASSUME H :: Equal(0), K :: Equal(1) PROVE C = 0 BY ONLY Local!H
-THEOREM Mismatch == ASSUME H :: Equal(0), K :: Equal(1) PROVE C = 0 BY Mismatch!K
-THEOREM Repeated == ASSUME H :: Equal(0) PROVE C = 0 BY Repeated!H, Repeated!H
+THEOREM Local == ASSUME H :: Equal(0), K :: Equal(1) PROVE C = 0 BY ONLY Local!H DEF Equal
+THEOREM Mismatch == ASSUME H :: Equal(0), K :: Equal(1) PROVE C = 0 BY Mismatch!K DEF Equal
+THEOREM Repeated == ASSUME H :: Equal(0) PROVE C = 0 BY Repeated!H, Repeated!H DEF Equal
 THEOREM ModuleFact == ASSUME H :: Equal(0) PROVE FALSE BY H
 THEOREM RuleConclusion == C = 0 BY Local
 "#
@@ -70,8 +70,8 @@ THEOREM RuleConclusion == C = 0 BY Local
     decide (context.theorems.map (fun o => o.hypotheses.map (·.label)) =
       [[some "H", some "K"], [some "H", some "K"], [some "H"], [some "H"], []]) &&
     decide (context.theorems.map (·.sourceProof) =
-      [.byFacts true [.hypothesis "H"], .byFacts false [.hypothesis "K"],
-       .byFacts false [.hypothesis "H", .hypothesis "H"], .byFacts false [.assumption 2],
+      [.byFacts true [.hypothesis "H"] [1], .byFacts false [.hypothesis "K"] [1],
+       .byFacts false [.hypothesis "H", .hypothesis "H"] [1], .byFacts false [.assumption 2],
        .byFacts false [.theoremDecl 3]]) &&
     decide (context.checkExact.map (·.2.isSome) = [true, false, false, true, false])
   | .error _ => false
@@ -286,6 +286,66 @@ THEOREM ReuseFailed == TRUE BY MissingQed
     decide (context.checkExact.map (·.2.isSome) = [true, false, false, false, false, false, false])
   | .error _ => false
 
+-- TLA+2 §§7.2–7.3: a definition is hidden unless a leaf names it in DEF.
+private def definitionUse := source r#"
+CONSTANT C
+Id(p) == p
+THEOREM T == ASSUME H :: TRUE PROVE Id(TRUE) BY T!H DEF Id
+THEOREM Hidden == ASSUME H :: TRUE PROVE Id(TRUE) BY Hidden!H
+Equal(n) == C = n
+THEOREM Unfold == ASSUME H :: C = 0 PROVE Equal(0) BY Unfold!H DEF Equal
+THEOREM Fold == ASSUME H :: Equal(0) PROVE C = 0 BY ONLY Fold!H DEF Equal, Equal
+THEOREM WrongActual == ASSUME H :: C = 1 PROVE Equal(0) BY WrongActual!H DEF Equal
+THEOREM Folded == ASSUME H :: Equal(0) PROVE Equal(0) BY Folded!H
+THEOREM WrongDef == ASSUME H :: C = 0 PROVE Equal(0) BY WrongDef!H DEF Id
+Twice(q) == Id(Id(q))
+THEOREM Outer == ASSUME H :: C = 0 PROVE Twice(C = 0) BY Outer!H DEF Twice
+THEOREM Both == ASSUME H :: C = 0 PROVE Twice(C = 0) BY Both!H DEF Twice, Id
+Has(a) == \E y \in {0, 1} : y = a
+THEOREM Actual == ASSUME H :: \A y \in {0, 1} : \E z \in {0, 1} : z = y
+  PROVE \A y \in {0, 1} : Has(y) BY Actual!H DEF Has
+THEOREM Captured == ASSUME H :: \A y \in {0, 1} : \E z \in {0, 1} : z = z
+  PROVE \A y \in {0, 1} : Has(y) BY Captured!H DEF Has
+THEOREM Rule == ASSUME P :: Equal(0) PROVE Equal(0) BY Rule!P
+THEOREM Apply == ASSUME K :: C = 0 PROVE C = 0 BY Rule, Apply!K DEF Equal
+THEOREM ApplyHidden == ASSUME K :: C = 0 PROVE C = 0 BY Rule, ApplyHidden!K
+Call(F(_), x) == F(x)
+THEOREM Argument == ASSUME H :: TRUE PROVE Call(Id, TRUE) BY Argument!H DEF Call, Id
+THEOREM ArgumentHidden == ASSUME H :: TRUE PROVE Call(Id, TRUE) BY ArgumentHidden!H DEF Call
+THEOREM CallHidden == ASSUME H :: TRUE PROVE Call(Id, TRUE) BY CallHidden!H DEF Id
+THEOREM Steps == ASSUME H :: TRUE PROVE Id(TRUE)
+<1>a. Id(TRUE) BY Steps!H DEF Id
+<1> QED BY <1>a
+THEOREM StepsHidden == ASSUME H :: TRUE PROVE Id(TRUE)
+<1>a. Id(TRUE) BY StepsHidden!H
+<1> QED BY <1>a
+"#
+
+#guard match prepare definitionUse with
+  | .ok context =>
+    decide (context.theorems.map (·.sourceProof) =
+      [.byFacts false [.hypothesis "H"] [1], .byFacts false [.hypothesis "H"],
+       .byFacts false [.hypothesis "H"] [4], .byFacts true [.hypothesis "H"] [4],
+       .byFacts false [.hypothesis "H"] [4], .byFacts false [.hypothesis "H"],
+       .byFacts false [.hypothesis "H"] [1], .byFacts false [.hypothesis "H"] [10],
+       .byFacts false [.hypothesis "H"] [10, 1], .byFacts false [.hypothesis "H"] [13],
+       .byFacts false [.hypothesis "H"] [13], .byFacts false [.hypothesis "P"],
+       .byFacts false [.theoremDecl 16, .hypothesis "K"] [4],
+       .byFacts false [.theoremDecl 16, .hypothesis "K"],
+       .byFacts false [.hypothesis "H"] [19, 1], .byFacts false [.hypothesis "H"] [19],
+       .byFacts false [.hypothesis "H"] [1], .byFacts false [.step ⟨1, "a"⟩],
+       .byFacts false [.step ⟨1, "a"⟩]]) &&
+    decide (context.checkExact.map (fun ⟨o, cert⟩ => (o.unit, cert.isSome)) =
+      [(2, true), (3, false), (5, true), (6, true), (7, false), (8, true), (9, false),
+       (11, false), (12, true), (14, true), (15, false), (16, true), (17, true), (18, false),
+       (20, true), (21, false), (22, false), (23, true), (24, false)]) &&
+    decide (context.theorems.map (·.checkExact.isSome) =
+      [true, false, true, true, false, true, false, false, true, true, false, true, false,
+       false, true, false, false, true, false]) &&
+    decide ((context.theorems.drop 17).map (·.proofSteps.map (·.sourceProof)) =
+      [[.byFacts false [.hypothesis "H"] [1]], [.byFacts false [.hypothesis "H"]]])
+  | .error _ => false
+
 private def rejected (body : String) (test : Diagnostic → Bool) : Bool :=
   match prepare (source body) with
   | .error diagnostic => test diagnostic
@@ -364,6 +424,41 @@ THEOREM T == ASSUME H :: TRUE PROVE TRUE BY ONLY Rule, Rule!H
 
 #guard rejected "P == TRUE\nTHEOREM T == TRUE BY DEF P" fun
   | .unsupportedCitation 1 => true
+  | _ => false
+
+private def definitionOutOfScope (body : String) (unit : Nat) (name : String) : Bool :=
+  rejected body fun
+    | .definitionNotInScope index cited => index == unit && cited == name
+    | _ => false
+
+-- DEF names only source operator definitions declared before the citing theorem.
+#guard definitionOutOfScope "THEOREM T == ASSUME H :: TRUE PROVE TRUE BY T!H DEF Missing" 0 "Missing"
+#guard definitionOutOfScope "THEOREM T == ASSUME H :: TRUE PROVE TRUE BY T!H DEF Later\nLater == TRUE"
+  0 "Later"
+#guard definitionOutOfScope
+  "Outer == LET Inner == TRUE IN Inner\nTHEOREM T == ASSUME H :: TRUE PROVE Outer BY T!H DEF Inner"
+  1 "Inner"
+#guard definitionOutOfScope "Id(p) == p\nTHEOREM T == ASSUME H :: TRUE PROVE Id(TRUE) BY T!H DEF p" 1 "p"
+#guard definitionOutOfScope "CONSTANT C\nTHEOREM T == ASSUME H :: TRUE PROVE TRUE BY T!H DEF C" 1 "C"
+#guard definitionOutOfScope "ASSUME A == TRUE\nTHEOREM T == TRUE BY A DEF A" 1 "A"
+#guard definitionOutOfScope "THEOREM T == ASSUME H :: TRUE PROVE TRUE BY T!H DEF T" 0 "T"
+#guard definitionOutOfScope "THEOREM T == ASSUME H :: TRUE PROVE TRUE BY T!H DEF H" 0 "H"
+#guard definitionOutOfScope r#"
+Id(p) == p
+ASSUME A == TRUE
+THEOREM T == Id(TRUE)
+<1>a. Id(TRUE) BY A DEF Later
+<1> QED BY <1>a
+Later == TRUE
+"# 2 "Later"
+
+#guard rejected "Id(p) == p\nTHEOREM T == ASSUME H :: TRUE PROVE Id(TRUE) BY T!H DEF T!H" fun
+  | .unsupportedCitation 1 => true
+  | _ => false
+
+-- USE and HIDE directives remain outside the profile.
+#guard rejected "Id(p) == p\nUSE DEF Id\nTHEOREM T == ASSUME H :: TRUE PROVE Id(TRUE) BY T!H" fun
+  | .unsupportedUnit 1 => true
   | _ => false
 
 #guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE BY A!:" fun
@@ -535,5 +630,22 @@ example {V : Type u} (obligation : Obligation) (model : Interpretation V)
   unfold Proposition.holds DataElab.CheckedExpr.eval
   rw [goal]
   rfl
+
+-- Certificate soundness, including DEF-checked leaves, uses only the standard axioms.
+/--
+info: 'Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Context.checkExact_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Context.checkExact_sound
+
+/--
+info: 'Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Obligation.checkExact_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Obligation.checkExact_sound
 
 end Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Examples
