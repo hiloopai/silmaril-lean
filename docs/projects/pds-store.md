@@ -2266,8 +2266,11 @@ and no round makes it so. Charges: `queryMoveBound 2 1 6 3 = 31`,
    word, query root, finals and trailer through the same encoders as `queryFrame`. The theorem
    `rawFrame_encQuery` proves exact packing for every valid canonical query, while
    `rawFrame_eq_some_iff` characterizes acceptance and the examples cover malformed and trailing
-   input. The physical `wProgram` continuation that performs these moves on finite stacks is
-   still a separate step. The prepared run continues to assume its packed regions.
+   input. `Raw.Reader` now supplies the first finite-stack tranche. Its Bool-input successor
+   reuses the grammar parser and stops at `done`, while `rawStates_run` exposes the declared-state
+   record handoff with the remaining fields retained as input and an exact bounded `RunsTo`
+   result. The prepared run continues to assume its packed regions until later field handoffs are
+   connected.
 2. **Uniform bounds.** Two charges are **assumed**, as hypotheses: `RD` for one round, over every
    table the rounds reach, and `JW` for the word-and-acceptance run, over every table the rounds
    could leave. `roundRuns_of_satRound` and `wordAccepts_of_caps` discharge each for a *given*
