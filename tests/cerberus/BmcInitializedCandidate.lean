@@ -4,7 +4,7 @@ import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
-import Silmaril.Cerberus.Bmc.InitializedBlocking.Thms
+import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
@@ -14,7 +14,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
-meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 meta import tests.cerberus.BmcCachedCatChecks
@@ -171,6 +171,8 @@ private def blockingRegression : Bool := Id.run do
   return fp.rfTrue == [(0, 2)] && fp.coTrue == [(0, 5)] &&
     checkBounded p obs loc initChoice (values (-7)) && checkBounded p obs loc other (values (-7)) &&
     checkBounded p obs loc shifted (values (-8)) &&
+    InitializedBlocking.blockerSort Γ term == some .bool &&
+    (InitializedBlocking.blockerSort [] term).isNone &&
     term.eval Γ model == some (.bool false) &&
     term.eval Γ (ScalarRfScript.encode other (values (-7))) == some (.bool true) &&
     -- Not a valid witness: tie the clocks to isolate loss of the old co pair.
@@ -188,7 +190,15 @@ private def emptyBlockingRegression : Bool := Id.run do
   let some loc := p.location (InitializedThreads.observations c flag) | return false
   let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨id, fun _ => 0⟩
   let Γ := ScalarRfScript.declarations (ids p.metadata.preexec).length
-  return (InitializedBlocking.clause c flag () loc w false).eval Γ (fun _ => .bool false) == some (.bool false)
+  let empty : ScalarValues (ids p.metadata.preexec).length := ⟨fun _ => none, fun i => if i == p.init then some (-7) else none⟩
+  let ρ := ScalarRfScript.encode w empty
+  let some s := InitializedThreads.script c () flag | return false
+  let some s' := InitializedBlocking.append c flag () ρ (encodedRange w empty) false | return false
+  let term := InitializedBlocking.clause c flag () loc w false
+  return term.eval Γ (fun _ => .bool false) == some (.bool false) &&
+    s'.decls == s.decls && s'.asserts == s.asserts ++ [term] &&
+    s'.cmds == s.cmds.dropLast ++ [.assert term, .checkSat] && s'.wellFormed &&
+    decide (s.Holds ρ) && !decide (s'.Holds ρ)
 
 #guard emptyBlockingRegression
 

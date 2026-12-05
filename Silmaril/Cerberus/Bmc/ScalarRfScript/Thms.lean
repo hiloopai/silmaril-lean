@@ -11,6 +11,11 @@ namespace Silmaril.Cerberus.Bmc.ScalarRfScript
 open CoreVariadic Preexec PreexecCat ScalarRfSmt
 open Silmaril.Logic.Smt
 
+/-- Every canonical declaration resolves to its declared sort. -/
+theorem lookup_decl {n : Nat} {d : String × Ty} (h : d ∈ declarations n) :
+    (declarations n).lookup d.1 = some d.2 :=
+  Proofs.Cerberus.Bmc.ScalarRfScript.lookup_decl h
+
 theorem declarations_nodup (n : Nat) : ((declarations n).map Prod.fst).Nodup :=
   Proofs.Cerberus.Bmc.ScalarRfScript.declarations_nodup n
 

@@ -65,9 +65,13 @@ private theorem lookup_of_mem {Γ : List (String × Ty)} (h : (Γ.map Prod.fst).
       have hb : (d.1 == p.1) = false := by simp [Bool.eq_false_iff, he]
       simp [List.lookup, hb, ih hs hm]
 
+theorem lookup_decl {n : Nat} {d : String × Ty} (h : d ∈ declarations n) :
+    (declarations n).lookup d.1 = some d.2 :=
+  lookup_of_mem (declarations_nodup n) h
+
 private theorem defaults {n : Nat} {d : String × Ty} (hm : d ∈ declarations n) :
     ((CatSmt.script (declarations n) []).defaultModel d.1) = d.2.default := by
-  simp [Script.defaultModel, cat_decls, lookup_of_mem (declarations_nodup n) hm]
+  simp [Script.defaultModel, cat_decls, lookup_decl hm]
 
 theorem context_default_sorted (n : Nat) (ts : List Term) :
     Sorted n (CatSmt.script (declarations n) ts).defaultModel := by
