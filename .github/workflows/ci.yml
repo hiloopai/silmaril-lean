@@ -33,13 +33,14 @@ jobs:
       pull-requests: read
     outputs:
       # A main push with no checked and published commit in view selects Lean regardless.
-      lean: ${{ steps.paths.outputs.lean == 'true' || steps.base.outputs.force == 'true' }}
+      lean: ${{ steps.paths.outputs.lean == 'true' || steps.paths.outputs.wax-full-text == 'true' || steps.base.outputs.force == 'true' }}
       probes: ${{ steps.paths.outputs.probes }}
       environments: ${{ steps.paths.outputs.environments }}
       rust: ${{ steps.paths.outputs.rust }}
       project: ${{ steps.paths.outputs.project }}
       wast-oracle: ${{ steps.paths.outputs.wast-oracle }}
       wax-conformance: ${{ steps.paths.outputs.wax-conformance }}
+      wax-full-text: ${{ steps.paths.outputs.wax-full-text }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,6 +90,7 @@ jobs:
       id-token: write
     with:
       seed: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
+      wax-full-text: ${{ needs.changes.outputs.wax-full-text == 'true' }}
 
   probes:
     needs: changes

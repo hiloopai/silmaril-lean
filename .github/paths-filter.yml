@@ -105,3 +105,10 @@ wax-conformance:
   - 'tools/wasm-tools/tests/pins.sh'
   - 'tools/wasm-tools/tests/fetch-pins.sh'
   - '.github/**'
+
+# The stitched text lane builds wax-full-lean and compares it with the pinned
+# reference for every conditional text fixture. Keep this narrower than the
+# baseline filter so documentation-only changes do not start a Lean build.
+wax-full-text:
+  - 'tests/wax-full/text/**'
+  - 'tests/wax-full/harness.py'

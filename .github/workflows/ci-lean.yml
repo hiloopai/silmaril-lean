@@ -7,6 +7,10 @@ on:
         type: boolean
         default: false
         description: Allow a manual cache seed to finish a cold build
+      wax-full-text:
+        type: boolean
+        default: false
+        description: Build and run the stitched Wax text conformance target
     outputs:
       full-suite:
         description: The prove job selected the full main-push test suite
@@ -31,6 +35,7 @@ env:
     "examples/sqlite-named-bag/**"
     "benchmarks/json-kernel-bench/**"
     "benchmarks/blake3-chunk-perf/**" "benchmarks/blake3-paged-packed/**"
+    "tests/wax-full/text/**" "tests/wax-full/harness.py"
     ".github/workflows/json-partition.yml" "tools/json-partition/**"
     "tests/tools/json-partition/**"
   # These inputs run through the explicit Python integration target selection
@@ -145,6 +150,9 @@ jobs:
               fi
             done
           fi
+          if [[ '${{ inputs.wax-full-text }}' == 'true' && " $targets " != *" wax-full-lean "* ]]; then
+            targets="${targets:+$targets }wax-full-lean"
+          fi
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
           echo "Lake targets: ${targets:-none, so only the source gates run}"
       - name: Install independent Wasm execution oracle
@@ -234,6 +242,9 @@ jobs:
                 targets="${targets:+$targets }$target"
               fi
             done
+          fi
+          if [[ '${{ inputs.wax-full-text }}' == 'true' && " $targets " != *" wax-full-lean "* ]]; then
+            targets="${targets:+$targets }wax-full-lean"
           fi
           full=$(make -s scope)
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
