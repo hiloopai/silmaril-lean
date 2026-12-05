@@ -30,6 +30,14 @@ theorem Projection.source_operand (c : Projection p env t) (i : Vertex p.body.me
       ∃ op, operand o.2 = some op ∧ resolve env op = some (c.cells i) :=
   Proofs.Cerberus.Bmc.InitializedPointers.source_operand c i
 
+/-- The projected memory cell is the object-pointer lookup of the retained
+symbol operand, independent of witness observations. -/
+theorem Projection.memory_cell (c : Projection p env t) (i : Vertex p.body.metadata.preexec)
+    (o : Occurrence M a) (ptr : Sym) (ho : (occurrences [] e)[i.val]? = some o)
+    (hp : operand o.2 = some (.load ptr) ∨ operand o.2 = some (.store ptr)) :
+    ∃ fields, env ptr.key = some (.objectPointer fields) ∧ c.cells i = .memory fields :=
+  Proofs.Cerberus.Bmc.InitializedPointers.memory_cell c i o ptr ho hp
+
 /-- Evaluated `getAddr` and `getAddrMax` for the admitted load/store, and the
 base/range used by the offset-zero scalar site. Provenance is retained in
 `fields` but is not part of numeric SameLoc. -/

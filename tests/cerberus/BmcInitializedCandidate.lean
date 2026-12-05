@@ -2,6 +2,7 @@ module
 
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
+import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
 import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Thms
@@ -12,6 +13,7 @@ import tests.cerberus.BmcCachedCatChecks
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Defs
@@ -36,11 +38,13 @@ private def param : ScalarParamInit.Parameter := ⟨arg, .object .pointer, ty⟩
 private def input : ScalarParamInit.ScalarInputs param := ⟨17, ⟨100⟩, 4, 4, -7, by decide, by decide⟩
 private def tyExpr : PE := .mk [] .ctype (.val (.ctype ty))
 private def ptr (s : Sym) : PE := .mk [] (.object .pointer) (.sym s)
-private def tree : EE :=
+private def loadedPattern (b : Sym) : Core.Pattern Sym := .mk [] (.base (some b, .loaded .integer))
+private def treeFor (b : Sym) : EE :=
   let load : EE := .mk [] (.action (.mk .neg (.mk .unknown () (.load tyExpr (ptr argRef) .relaxed))))
   let store : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.store false tyExpr (ptr dst)
-    (.mk [] (.loaded .integer) (.sym binder)) .relaxed))))
-  .mk [] (.wseq (.mk [] (.base (some binder, .loaded .integer))) load store)
+    (.mk [] (.loaded .integer) (.sym b)) .relaxed))))
+  .mk [] (.wseq (loadedPattern b) load store)
+private def tree : EE := treeFor binder
 
 private def keys : CoreDirectData.InputKeys := fun k => k == arg.key || k == dst.key
 private abbrev P := Profile Unit param input keys tree
@@ -50,6 +54,11 @@ private def destination : InitializedPointers.EvaluatedBinding := .objectPointer
 private def snapshot (provenance : Int) (binding : Option InitializedPointers.EvaluatedBinding) :
     InitializedPointers.Snapshot :=
   fun k => if k == arg.key then some (.objectPointer ⟨provenance, ⟨100⟩⟩) else if k == dst.key then binding else none
+
+private def runtimeEnv (argProvenance : Int) (destination : Core.Dynamics.Val) : Core.Dynamics.Env :=
+  Map.ofList [(arg, .object (.pointer (.allocated argProvenance 100))), (dst, destination), (binder, .false)]
+
+private def file : Core.Dynamics.Program := ⟨none, .normal, ∅, ∅, ∅, [], ∅, ∅, ∅, ∅, ∅⟩
 
 -- Evaluate the small SMT blocks independently, including mismatch cases.
 private def check (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metadata.preexec).length)
@@ -102,7 +111,16 @@ private def regression : Bool := Id.run do
   let [(r, s)] := p.body.table.pairs | return false
   let read := p.lift r
   let store := p.lift s
-  let some projected := InitializedPointers.project p (snapshot 17 (some destination)) target | return false
+  let env := runtimeEnv 17 (.object (.pointer (.allocated 18 108)))
+  let some projected := InitializedPointerEnv.project p env target | return false
+  let some localEnv := DirectScalarCandidate.bindResult (loadedPattern binder) (-7) env | return false
+  let localFrame : Bool :=
+    match Core.Dynamics.evalUpdate ∅ 1 file (InitializedPointerEnv.symbolOperand argRef) env,
+      Core.Dynamics.evalUpdate ∅ 1 file (InitializedPointerEnv.symbolOperand dst) localEnv,
+      localEnv.lookup binder with
+    | .ok (.object (.pointer (.allocated p₀ a₀))), .ok (.object (.pointer (.allocated p₁ a₁))),
+      some (.loaded (.specified (.integer z))) => p₀ == 17 && a₀ == 100 && p₁ == 18 && a₁ == 108 && z == -7
+    | _, _, _ => false
   let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
   let obs := InitializedThreads.observations projected flags
   let some loc := p.location obs | return false
@@ -124,7 +142,7 @@ private def regression : Bool := Id.run do
   let pre := p.metadata.preexec
   let footprint := GenericExtraction.footprint pre () c false
   let reported := GenericExtraction.projectedActions pre () c false
-  return ids p.metadata.preexec == [0, 2, 5] && p.metadata.preexec.data.isEmpty &&
+  return localFrame && ids p.metadata.preexec == [0, 2, 5] && p.metadata.preexec.data.isEmpty &&
     (obs.span r).base.index == 100 && (obs.span r).max.index == 103 &&
     (obs.span s).base.index == 108 && (obs.span s).max.index == 111 &&
     decide (p.sites obs read = p.sites obs p.init) &&
@@ -211,13 +229,33 @@ private def emptyBlockingRegression : Bool := Id.run do
     (InitializedPointers.project p (snapshot 17 (some .other)) target).isNone &&
     (InitializedPointers.project p (snapshot 17 (some destination)) { target with bytes := 8, positive := by decide }).isNone
 
+#guard match compile Unit param input keys tree with
+  | none => false
+  | some p =>
+    (InitializedPointerEnv.project p (runtimeEnv 23 (.object (.pointer (.allocated 18 108)))) target).isNone &&
+    (InitializedPointerEnv.project p (runtimeEnv 17 (.object (.pointer (.unprovenanced 108)))) target).isNone &&
+    (InitializedPointerEnv.project p (runtimeEnv 17 .false) target).isNone &&
+    (InitializedPointerEnv.project p (Core.Dynamics.extendEnv [(argRef, .true)]
+      (runtimeEnv 17 (.object (.pointer (.allocated 18 108))))) target).isNone
+
+-- The motif binder would overwrite the destination pointer's key, despite a different display name.
+#guard (compile Unit param input keys (treeFor ⟨⟨[]⟩, 2, .id "clobber"⟩)).isNone
+
+-- General variadic lowering supports Boolean lets; the strict initialized body does not.
+private def boolLet (b : Sym) : EE :=
+  .mk [] (.let_ (.mk [] (.base (some b, .boolean))) (.mk [] .boolean (.val .true)) tree)
+
+#guard (compile Unit param input keys (boolLet binder)).isNone &&
+  (compile Unit param input keys (boolLet arg)).isNone
+
 private def inactive : EE :=
   .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) tree)
 
 -- No guard-based hiding of missing operand observations during projection.
 #guard match compile Unit param input keys inactive with
   | none => false
-  | some p => (InitializedPointers.project p (snapshot 17 none) target).isNone
+  | some p => (InitializedPointers.project p (snapshot 17 none) target).isNone &&
+    (InitializedPointerEnv.project p (Map.ofList [(arg, .object (.pointer (.allocated 17 100)))]) target).isNone
 
 -- The fence needs no value, and neither the inactive motif nor the hidden
 -- initializer requires a cell for row enrichment (this is not SAT evidence).
