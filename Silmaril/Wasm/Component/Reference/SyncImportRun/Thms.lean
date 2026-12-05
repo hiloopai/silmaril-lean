@@ -58,7 +58,7 @@ theorem reference_return_of_sees {c : SimpleI} (r : Ready c) (wired : c.Inst)
     let h := answerHostS (profile o) g
     ∃ finished, Calls prof h.hr h.dispatch ready ⟨0⟩ f (q.args.val.map toRefVal) finished
         (.resolved (some (a.val.map toRefVal))) ∧
-      finished.host = s' ∧ Store.mapH trampIdx finished.store.core = store :=
+      finished.host = s' ∧ Store.mapH trampIdx finished.core = store :=
   Silmaril.Proofs.Wasm.Component.Reference.SyncImportReplay.reference_return_of_sees
     r wired q typedHost init lookup replies seen
 
@@ -78,7 +78,7 @@ theorem reference_return_iff_sees {c : SimpleI} (r : Ready c) (wired : c.Inst)
     (let h := answerHostS (profile o) g
       ∃ finished, Calls prof h.hr h.dispatch ready ⟨0⟩ f (q.args.val.map toRefVal) finished
           (.resolved (some rs)) ∧
-        finished.host = s' ∧ Store.mapH trampIdx finished.store.core = store) ↔
+        finished.host = s' ∧ Store.mapH trampIdx finished.core = store) ↔
     ∃ (a : Values (exportIface c)[q.index].2.results) (cs : List (Call (signature c.imports))),
       a.val.map toRefVal = rs ∧ HostReplies (c := c) g s₀ cs s' ∧
       Sees ((body o r q).run ⟨r.inst.store⟩).run cs (.reply (some a) store) :=

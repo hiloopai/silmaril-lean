@@ -161,7 +161,7 @@ example {booted : Config (core3P (profile neverFail)) Nat}
     ∃ finished,
       Calls .deterministic h.hr h.dispatch booted ⟨0⟩ f [toRefVal (.u32 3)] finished
         (.resolved (some [toRefVal (.u32 13)])) ∧
-      finished.host = 11 ∧ Store.mapH trampIdx finished.store.core = fwdStore := by
+      finished.host = 11 ∧ Store.mapH trampIdx finished.core = fwdStore := by
   have admitted : HostReplies (c := fwdS) fwdC 10 [⟨request, importReply 13⟩] 11 :=
     .cons rfl (.nil 11)
   exact (reference_return_iff_sees (o := neverFail) ready fwdS_inst question fwdC_ok init lookup).mpr

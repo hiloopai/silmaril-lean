@@ -296,7 +296,7 @@ theorem reference_return_of_sees (r : Ready c) (wired : c.Inst)
     let h := answerHostS P[o] g
     ∃ finished, Calls prof h.hr h.dispatch ready ⟨0⟩ f (q.args.val.map toRefVal) finished
         (.resolved (some (a.val.map toRefVal))) ∧
-      finished.host = s' ∧ Store.mapH trampIdx finished.store.core = store := by
+      finished.host = s' ∧ Store.mapH trampIdx finished.core = store := by
   obtain ⟨I, shared, hI, mapped, tramp, instantiated⟩ :=
     instPhaseIS P[o] prof c r.good wired r.arity
   have same : I = r.inst := ImpModule.IsInst.unique hI r.isInst
@@ -362,7 +362,7 @@ theorem reference_return_of_sees (r : Ready c) (wired : c.Inst)
       · exact (Adequacy.LRun.no_host start ev member).elim
       · exact (noHost ev member).elim
     · exact (Adequacy.LRun.no_host tail ev ((List.mem_cons.mp member).resolve_left (by simp))).elim
-  · change Store.mapH trampIdx finished.store.core = store
+  · change Store.mapH trampIdx finished.core = store
     rw [core]
     exact encode_decode (c := c) (o := o) store
 
@@ -379,7 +379,7 @@ theorem reference_return_iff_sees {c : SimpleI} (r : Ready c) (wired : c.Inst)
     (let h := answerHostS (profile o) g
       ∃ finished, Calls prof h.hr h.dispatch ready ⟨0⟩ f (q.args.val.map toRefVal) finished
           (.resolved (some rs)) ∧
-        finished.host = s' ∧ Store.mapH trampIdx finished.store.core = store) ↔
+        finished.host = s' ∧ Store.mapH trampIdx finished.core = store) ↔
     ∃ (a : Values (exportIface c)[q.index].2.results) (cs : List (Call (signature c.imports))),
       a.val.map toRefVal = rs ∧ HostReplies (c := c) g s₀ cs s' ∧
       Sees ((body o r q).run ⟨r.inst.store⟩).run cs (.reply (some a) store) := by
