@@ -17,12 +17,12 @@ from-reads witnesses.  The checks are named `noThinAir` and `coherent`, with sep
 fault reporting in `Graph.checkFaults`.  The event constructors correspond to the
 scalar load/store primitives emitted by `bmc_conc.ml`.
 
-For the supported no-fence, no-RMW scalar fragment, the implementation is exact for the
-represented `sb`, direct release/acquire `sw`, `rf`, strict per-location `co`, derived
-`fr`, and the named acyclicity checks.  The pinned Cat also has `rs`, `asw`, SC-fence
-relations, `eco`, atomicity, race/undefinedness checks, and the full `psc` condition.
-Those are not silently claimed here. The first case is relaxed store buffering. Both-zero
-is admitted by the scalar RC11 fragment and rejected by the explicit SC order.
+This is a scalar approximation and pedagogical witness layer. Its `hbBase` is `po ∪ sw`,
+while the pinned Cat defines `sb = po | I * (M \ I)`, and the graph remains a separate witness layer from upstream `sb` evaluation. Its coherence check uses acyclicity of `hbLoc | fr | co`, while the pinned Cat
+uses the irreflexive `hb ; eco` condition. The pinned Cat also has `rs`, `asw`, SC-fence
+relations, atomicity, race/undefinedness checks, and full `psc`. The first case is relaxed
+store buffering. Both-zero is admitted by this witness layer and rejected by its explicit
+SC order.
 
 This module does not represent range overlap, unspecified values, guarded symbolic events,
 dependence, mixed-size accesses, fences, or RMW atomicity. Cerberus's full BMC, Cat parsing,

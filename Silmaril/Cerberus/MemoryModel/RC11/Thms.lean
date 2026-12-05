@@ -152,14 +152,15 @@ theorem backwards_rf_not_sc : ¬ backwardsRfGraph.sc backwardsRfWitness := by
 def duplicateRfGraph : Graph 4 where
   event
     | ⟨0, _⟩ => ⟨0, 0, .write, 0, 0, .relaxed, true⟩
-    | ⟨1, _⟩ => ⟨0, 0, .write, 0, 1, .relaxed, false⟩
+    | ⟨1, _⟩ => ⟨0, 0, .write, 0, 0, .relaxed, false⟩
     | ⟨2, _⟩ => ⟨0, 0, .read, 0, 0, .relaxed, false⟩
     | ⟨3, _⟩ => ⟨0, 1, .write, 0, 1, .relaxed, false⟩
   po := fun a b => decide (a.val = 2 ∧ b.val = 3)
   rf := fun a b => decide ((a.val = 0 ∧ b.val = 2) ∨ (a.val = 1 ∧ b.val = 2))
   co := fun a b => decide ((a.val = 0 ∧ b.val = 1) ∨ (a.val = 1 ∧ b.val = 3) ∨ (a.val = 0 ∧ b.val = 3))
 
-def duplicateRfWitness : Graph.Witness duplicateRfGraph := ⟨fun _ _ => false⟩
+def duplicateRfWitness : Graph.Witness duplicateRfGraph :=
+  ⟨fun a b => decide ((a.val = 2 ∧ b.val = 1) ∨ (a.val = 2 ∧ b.val = 3))⟩
 
 theorem duplicate_rf_rejected : duplicateRfGraph.wellFormed duplicateRfWitness = false := by
   decide

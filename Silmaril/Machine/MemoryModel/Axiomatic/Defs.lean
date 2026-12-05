@@ -54,8 +54,7 @@ def seq (r s : BRel n) : BRel n := fun a b =>
   (List.finRange n).any fun c => r a c && s c b
 
 /-- Converse of a finite Boolean relation. -/
-def inv (r : BRel n) : BRel n := fun a b =>
-  (List.finRange n).any fun c => r b c && c == a
+def inv (r : BRel n) : BRel n := fun a b => r b a
 
 theorem union_iff {r s : BRel n} {a b : Fin n} :
     union r s a b = true ↔ r a b = true ∨ s a b = true := by
