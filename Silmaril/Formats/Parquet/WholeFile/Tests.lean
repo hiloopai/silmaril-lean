@@ -49,12 +49,12 @@ private def expectedRows (group : Nat) : List Row :=
     (some (Int32.ofNat (12 * group + row)), value)
 
 #guard match openFileOrdered {} v1 ordinal payload with
-  | .ok checked =>
-      checked.int32Binding.columnOrdinal = 0 && checked.byteArrayBinding.columnOrdinal = 1
+  | .ok checked => checked.int32Binding.columnOrdinal = 0 && checked.byteArrayBinding.columnOrdinal = 1
   | .error _ => False
 
 #guard readFileRowGroup {} v1 ordinal payload 0 = .ok (expectedRows 0)
 #guard readFileRowGroup {} v1 ordinal payload 1 = .ok (expectedRows 1)
+
 
 #guard match openFileOrdered {} v1 payload ordinal with
   | .error (.inl (.bind .int32 (.leafMismatch 1 _))) => True

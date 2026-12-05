@@ -20,6 +20,35 @@ theorem derivation_snapshot {limits : Limits} {derivation : Derivation limits} :
     Snapshot.check (Failure := Unit) limits.snapshot derivation.bytes = .ok derivation.checked.snapshot := by
   exact (openFile_snapshot derivation.opened).1
 
+theorem openFileOrdered_opened {limits : Limits} {source : Silmaril.Formats.Bytes}
+    {int32 byteArray : Field} {checked : Checked int32 byteArray}
+    (ordered : openFileOrdered limits source int32 byteArray = .ok checked) :
+    openFile limits source int32 byteArray = .ok checked := by
+  unfold openFileOrdered at ordered
+  cases opened : openFile limits source int32 byteArray with
+  | error reason => simp [opened] at ordered
+  | ok checked' =>
+    rw [opened] at ordered
+    by_cases hleft : checked'.int32Binding.columnOrdinal = 0
+    · by_cases hright : checked'.byteArrayBinding.columnOrdinal = 1
+      · simp [hleft, hright] at ordered
+        simp [ordered] at opened ⊢
+      · simp [hleft, hright] at ordered
+    · simp [hleft] at ordered
+
+theorem openFileOrdered_bindings {limits : Limits} {source : Silmaril.Formats.Bytes}
+    {int32 byteArray : Field} {checked : Checked int32 byteArray}
+    (ordered : openFileOrdered limits source int32 byteArray = .ok checked) :
+    checked.int32Binding.columnOrdinal = 0 ∧ checked.byteArrayBinding.columnOrdinal = 1 := by
+  have opened := openFileOrdered_opened ordered
+  unfold openFileOrdered at ordered
+  rw [opened] at ordered
+  by_cases hleft : checked.int32Binding.columnOrdinal = 0
+  · by_cases hright : checked.byteArrayBinding.columnOrdinal = 1
+    · exact ⟨hleft, hright⟩
+    · simp [hleft, hright] at ordered
+  · simp [hleft] at ordered
+
 theorem derivation_group_count {limits : Limits} {derivation : Derivation limits} :
     derivation.groups.length = derivation.checked.snapshot.groupCount :=
   derivation.groupCount
@@ -71,6 +100,28 @@ theorem valid_of_complete_read
     valid source (observation int32 byteArray groups) := by
   refine ⟨limits, derivation_of_complete_read openedPlain opened allLeaves orderedBindings read, rfl, ?_⟩
   rfl
+
+theorem valid_of_readFileOrdered_of_schema
+    {limits : Limits} {source : Silmaril.Formats.Bytes} {int32 byteArray : Field}
+    {table : Scan.Observation String Value}
+    (allLeaves : ∀ checked, openFileOrdered limits source int32 byteArray = .ok checked →
+      checked.snapshot.metadata.schema.length = 3)
+    (read : readFileOrdered limits source int32 byteArray = .ok table) :
+    valid source table := by
+  unfold readFileOrdered at read
+  cases opened : openFileOrdered limits source int32 byteArray with
+  | error reason => simp [opened] at read
+  | ok checked =>
+    cases groupsRead : (List.range checked.snapshot.groupCount).mapM
+        (checked.readGroup limits) with
+    | error reason => simp [opened, groupsRead] at read
+    | ok groups =>
+      have tableEq : table = observation int32 byteArray groups := by
+        simp [opened, groupsRead] at read
+        exact read.symm
+      subst table
+      exact valid_of_complete_read (openFileOrdered_opened opened)
+        opened (allLeaves checked opened) (openFileOrdered_bindings opened) groupsRead
 
 theorem derivation_schema_order {limits : Limits} {derivation : Derivation limits} :
     derivation.checked.int32Binding.columnOrdinal = 0 ∧

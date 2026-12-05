@@ -58,6 +58,16 @@ def openFileOrdered (limits : Limits) (source : Silmaril.Formats.Bytes)
       .error (.inr (.byteArrayPosition checked.byteArrayBinding.columnOrdinal))
     else .ok checked
 
+def readFileOrdered (limits : Limits) (source : Silmaril.Formats.Bytes)
+    (int32 byteArray : Field) :
+    Except (Error ⊕ OrderError) (Scan.Observation String Value) :=
+  match openFileOrdered limits source int32 byteArray with
+  | .error reason => .error reason
+  | .ok checked =>
+    match (List.range checked.snapshot.groupCount).mapM (checked.readGroup limits) with
+    | .error reason => .error (.inl reason)
+    | .ok groups => .ok (observation int32 byteArray groups)
+
 structure Derivation (limits : Limits) where
   bytes : Silmaril.Formats.Bytes
   int32 : Field
