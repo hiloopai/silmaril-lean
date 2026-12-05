@@ -79,7 +79,7 @@ private theorem lea_value (arg : Word) (disp : BitVec 32) :
 @[expose] def CmpReady (known : Bool) (s : State) : Prop :=
   known = true → ∀ c : Cond, (c.eval s.flags).isSome = true
 
-private theorem eval_cmpReady (op : RegisterOp) (known : Bool) (s : State)
+theorem eval_cmpReady (op : RegisterOp) (known : Bool) (s : State)
     (ready : CmpReady known s) : CmpReady (op.cmpAfter known) (op.eval s) := by
   cases op with
   | cmpImm8 | cmp64Imm8 | cmpReg64 =>
@@ -88,7 +88,7 @@ private theorem eval_cmpReady (op : RegisterOp) (known : Bool) (s : State)
   | move32 | copy32 | move64 | leaArg | selectGe32 | moveRax64 | setAeAl | zeroExtendAl =>
     exact ready
 
-private theorem read_rsp (op : RegisterOp) (s : State) : (op.eval s).read .rsp = s.read .rsp := by
+theorem read_rsp (op : RegisterOp) (s : State) : (op.eval s).read .rsp = s.read .rsp := by
   cases op with
   | move32 dst | copy32 dst | move64 dst | zero32 dst | selectGe32 dst =>
     cases dst <;> simp [RegisterOp.eval, WriteReg32.reg]
@@ -199,7 +199,7 @@ private theorem mapped_tail {base : Nat} {code tail : List Byte} {memory : Memor
   rw [← List.drop_drop, List.drop_append_length] at span
   simpa [Nat.add_assoc] using span
 
-private theorem eval_with_rip (ops : List RegisterOp) (s : State) (rip : Word) :
+theorem eval_with_rip (ops : List RegisterOp) (s : State) (rip : Word) :
     evalRegisterOps ops { s with rip := rip } =
       { evalRegisterOps ops s with rip := rip } := by
   induction ops generalizing s with

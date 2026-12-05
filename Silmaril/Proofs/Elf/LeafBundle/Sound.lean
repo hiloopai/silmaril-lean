@@ -3,6 +3,8 @@ module
 public import Silmaril.Elf.LeafBundle.Defs
 public import Silmaril.X86.PureLeaf.Thms
 public import Silmaril.X86.PureLeaf.CFG.Thms
+public import Silmaril.X86.FramedLeaf.Thms
+public import Silmaril.X86.FramedLeaf.Spill.Thms
 public import Silmaril.X86.BufferLeaf.Thms
 public import Silmaril.X86.BufferLeaf.IR.Thms
 
@@ -20,11 +22,15 @@ private theorem cfg_syntax {f : PureLeaf.FunctionObject} {p : PureLeaf.CFG.Progr
     List.all_eq_true] at h
   exact ⟨h.1.1.2, h.1.2, fun node mem => and_assoc.mp (h.2 node mem)⟩
 
-private theorem buffer_syntax {slice : Slice} {rule : BufferLeaf.Rule} {body : BufferLeaf.IR.Body}
-    (h : checkBufferBody slice rule body = true) :
-    slice.bytes = rule.bytes ∧ body = BufferLeaf.IR.recipe rule := by
-  simpa [checkBufferBody, BufferLeaf.checkObject, Slice.bufferObject, BufferLeaf.Rule.encoding]
-    using h
+private theorem buffer_syntax {slice : Slice} {rule : BufferLeaf.Rule} {body : BufferBody}
+    (h : checkBufferBody slice rule body = true) : BufferSyntax slice rule body := by
+  cases body with
+  | recipe ir =>
+    simpa [checkBufferBody, BufferSyntax, BufferLeaf.checkObject, Slice.bufferObject,
+      BufferLeaf.Rule.encoding] using h
+  | spilled ir =>
+    obtain ⟨pinned, recipe⟩ := Bool.and_eq_true_iff.mp h
+    exact ⟨FramedLeaf.Spill.check_iff.mp pinned, of_decide_eq_true recipe⟩
 
 theorem checkBody_sound {signature : Signature} {slice : Slice} {body : Body signature}
     (h : checkBody signature slice body = true) : BodySyntax signature slice body := by
@@ -35,15 +41,25 @@ theorem checkBody_sound {signature : Signature} {slice : Slice} {body : Body sig
     cases body with
     | straight ops => exact PureLeaf.check_registers_relates h.2
     | cfg p => exact cfg_syntax h.2
+    | framed ops => exact FramedLeaf.check_relates h.2
+    | spilled rule =>
+      obtain ⟨registers, pinned⟩ := Bool.and_eq_true_iff.mp h.2
+      exact ⟨registers, FramedLeaf.Spill.check_iff.mp pinned⟩
   | readBE32 => exact buffer_syntax h.2
   | writeBE32 => exact buffer_syntax h.2
 
-private theorem buffer_runtime {slice : Slice} {rule : BufferLeaf.Rule} {body : BufferLeaf.IR.Body}
-    (h : checkBufferBody slice rule body = true) :
-    BufferLeaf.ObjectCorrect rule slice.bufferObject ∧ BufferLeaf.IR.Implements body rule := by
-  obtain ⟨object, recipe⟩ := Bool.and_eq_true_iff.mp h
-  rw [of_decide_eq_true recipe]
-  exact ⟨BufferLeaf.checkObject_sound object, BufferLeaf.IR.recipe_sound rule⟩
+private theorem buffer_runtime {slice : Slice} {rule : BufferLeaf.Rule} {body : BufferBody}
+    (h : checkBufferBody slice rule body = true) : BufferRuntime slice rule body := by
+  cases body with
+  | recipe ir =>
+    obtain ⟨object, recipe⟩ := Bool.and_eq_true_iff.mp h
+    rw [BufferRuntime, of_decide_eq_true recipe]
+    exact ⟨BufferLeaf.checkObject_sound object, BufferLeaf.IR.recipe_sound rule⟩
+  | spilled ir =>
+    obtain ⟨pinned, recipe⟩ := Bool.and_eq_true_iff.mp h
+    rw [BufferRuntime, of_decide_eq_true recipe]
+    exact ⟨FramedLeaf.Spill.check_iff.mp pinned, FramedLeaf.Spill.correct _,
+      BufferLeaf.IR.recipe_sound rule⟩
 
 theorem checkBody_runtime {signature : Signature} {slice : Slice} {body : Body signature}
     (h : checkBody signature slice body = true) : BodyRuntime signature slice body := by
@@ -53,6 +69,11 @@ theorem checkBody_runtime {signature : Signature} {slice : Slice} {body : Body s
     cases body with
     | straight ops => exact @PureLeaf.check_registers_sound slice.functionObject ops check
     | cfg p => exact @PureLeaf.CFG.check_sound slice.functionObject p check
+    | framed ops => exact @FramedLeaf.check_sound slice.functionObject ops check
+    | spilled rule =>
+      have pinned := FramedLeaf.Spill.check_iff.mp (Bool.and_eq_true_iff.mp check).2
+      exact ⟨by simpa [Slice.functionObject, PureLeaf.FunctionObject.body] using pinned,
+        FramedLeaf.Spill.correct rule⟩
   | readBE32 => exact buffer_runtime check
   | writeBE32 => exact buffer_runtime check
 

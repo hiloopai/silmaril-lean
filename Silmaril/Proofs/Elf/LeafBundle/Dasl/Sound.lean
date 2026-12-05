@@ -15,8 +15,9 @@ theorem check_runtime (entry : Entry) {kind} {target : Silmaril.Elf.LeafBundle.D
   | pure => exact checkBody_runtime (Bool.and_eq_true_iff.mp checked).2
   | buffer =>
     unfold Entry.runtime
+    replace checked := (Bool.and_eq_true_iff.mp checked).2
     cases h : entry.row.declaration.signature with
-    | registers => simp [Entry.check, h] at checked
+    | registers => simp [h] at checked
     | readBE32 => exact checkBody_runtime (by simpa only [Entry.check, h] using checked)
     | writeBE32 => exact checkBody_runtime (by simpa only [Entry.check, h] using checked)
 

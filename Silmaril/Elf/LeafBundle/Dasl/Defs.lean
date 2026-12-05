@@ -8,7 +8,9 @@ public import Silmaril.Formats.Dasl.TranslationRecord.Codec
 
 The consumer selects exact slices and target layouts independently. The
 producer's catalog supplies typed bodies, which the leaf checker validates.
-V1 carries both register layouts under its existing pure kind.
+V1 carries the register layouts under its existing pure kind and the buffer
+layouts under its buffer kind. The framed and spilled layouts name the frame
+they write in their effect and assumption IDs.
 -/
 
 @[expose] public section
@@ -22,22 +24,50 @@ open Silmaril.Elf.TranslationRecord (bufferProfile modelId)
 abbrev WireDecl := TranslationRecord.Decl
 
 inductive Layout where
-  | straight | acyclic | buffer
+  | straight | acyclic | framed | spilled | buffer | bufferSpilled
   deriving DecidableEq
 
 def Layout.kind : Layout → TranslationRecord.Kind
-  | .straight | .acyclic => .pure
-  | .buffer => .buffer
+  | .straight | .acyclic | .framed | .spilled => .pure
+  | .buffer | .bufferSpilled => .buffer
 
 def Layout.id : Layout → String
   | .straight => "register-straight/v1"
   | .acyclic => "register-acyclic/v1"
+  | .framed => "register-framed/v1"
+  | .spilled => "register-spilled/v1"
   | .buffer => "buffer-recipe/v1"
+  | .bufferSpilled => "buffer-spilled/v1"
+
+/-- The register effect: a framed body also writes the saved RBP below the
+entry stack pointer, and a spilled body its whole frame. -/
+def Layout.registerEffect : Layout → String
+  | .framed => "eax-flags-saved-rbp-ret-slot/v1"
+  | .spilled => "eax-flags-frame-ret-slot/v1"
+  | _ => "eax-flags-ret-slot/v1"
 
 def Signature.assumptionIds : Signature → List String
   | .registers => ["return-slot"]
   | .readBE32 => ["return-slot", "readable-buffer"]
   | .writeBE32 => ["return-slot", "writable-disjoint-buffer"]
+
+/-- A framed body additionally needs the writable frame slot, and a spilled
+body its writable frame. -/
+def Layout.assumptionIds (layout : Layout) (sig : Signature) : List String :=
+  match layout with
+  | .framed => Signature.assumptionIds sig ++ ["writable-frame-slot"]
+  | .spilled | .bufferSpilled => Signature.assumptionIds sig ++ ["writable-frame"]
+  | _ => Signature.assumptionIds sig
+
+/-- The buffer profile: a spilled body also writes its frame below the entry
+stack pointer. -/
+def bufferLayoutProfile (layout : Layout) (rule : BufferLeaf.Rule) : TranslationRecord.Profile :=
+  match layout, rule with
+  | .bufferSpilled, .get4 =>
+    { bufferProfile .get4 with targetRepresentation := layout.id, effect := "read4-frame-ret-slot/v1" }
+  | .bufferSpilled, .put4 =>
+    { bufferProfile .put4 with targetRepresentation := layout.id, effect := "write4-frame-ret-slot/v1" }
+  | _, rule => bufferProfile rule
 
 def targetRef (row : RowDecl) : String := row.declaration.symbol ++ "/body/v1"
 
@@ -52,9 +82,10 @@ def Entry.decl (fileKind : FileKind) (entry : Entry) : WireDecl :=
   let span := entry.slice.extent
   let profile : TranslationRecord.Profile := match entry.row.declaration.signature with
     | .registers =>
-      ⟨"x86-64", entry.layout.id, "registers", "sysv64", "no-imports/v1", "eax-flags-ret-slot/v1"⟩
-    | .readBE32 => bufferProfile .get4
-    | .writeBE32 => bufferProfile .put4
+      ⟨"x86-64", entry.layout.id, "registers", "sysv64", "no-imports/v1",
+        entry.layout.registerEffect⟩
+    | .readBE32 => bufferLayoutProfile entry.layout .get4
+    | .writeBE32 => bufferLayoutProfile entry.layout .put4
   let profile := match fileKind with
     | .relocatable => { profile with sourceRepresentation := "x86-64/elf-section-relative/v1" }
     | _ => profile
@@ -73,10 +104,16 @@ def manifest (name : String) (artifact : Artifact) (entries : List Entry) :
 def RegisterBody.layout : RegisterBody → Layout
   | .straight _ => .straight
   | .cfg _ => .acyclic
+  | .framed _ => .framed
+  | .spilled _ => .spilled
+
+def BufferBody.layout : BufferBody → Layout
+  | .recipe _ => .buffer
+  | .spilled _ => .bufferSpilled
 
 def bodyLayout : (sig : Signature) → Body sig → Layout
   | .registers, body => RegisterBody.layout body
-  | .readBE32, _ | .writeBE32, _ => .buffer
+  | .readBE32, body | .writeBE32, body => BufferBody.layout body
 
 /-- Project a producer offer to the v1 proposal. Residual outcomes retain
 their typed bundle receipts and reasons in the companion inventory report. -/
@@ -86,7 +123,7 @@ def offerRow (fileKind : FileKind) (offer : OfferedRow) : Option TranslationReco
     let sig := offer.row.declaration.signature
     let layout := bodyLayout sig body
     let entry : Entry := ⟨offer.row, { slice with extent := span }, layout⟩
-    some ⟨entry.decl fileKind, [layout.id], Signature.assumptionIds sig, .candidate⟩
+    some ⟨entry.decl fileKind, [layout.id], layout.assumptionIds sig, .candidate⟩
   | _, _ => none
 
 def record (name : String) (build : Build) : TranslationRecord.Record :=
@@ -94,7 +131,7 @@ def record (name : String) (build : Build) : TranslationRecord.Record :=
 
 def Target : TranslationRecord.Kind → Type
   | .pure => RegisterBody
-  | .buffer => BufferLeaf.IR.Body
+  | .buffer => BufferBody
 
 def resolveBody : (kind : TranslationRecord.Kind) → (sig : Signature) →
     Outcome sig → Option (Target kind)
@@ -112,10 +149,11 @@ def Entry.check (entry : Entry) : (kind : TranslationRecord.Kind) → Target kin
     decide (entry.row.declaration.signature = .registers ∧ entry.layout = RegisterBody.layout target) &&
       checkBody .registers entry.slice target
   | .buffer, target =>
-    match entry.row.declaration.signature with
-    | .registers => false
-    | .readBE32 => checkBody .readBE32 entry.slice target
-    | .writeBE32 => checkBody .writeBE32 entry.slice target
+    decide (entry.layout = BufferBody.layout target) &&
+      match entry.row.declaration.signature with
+      | .registers => false
+      | .readBE32 => checkBody .readBE32 entry.slice target
+      | .writeBE32 => checkBody .writeBE32 entry.slice target
 
 def Entry.runtime (entry : Entry) : (kind : TranslationRecord.Kind) → Target kind → Prop
   | .pure, target => BodyRuntime .registers entry.slice target
