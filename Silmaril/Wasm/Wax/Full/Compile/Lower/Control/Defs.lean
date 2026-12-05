@@ -21,7 +21,7 @@ open Target Elab Lower
 
 /-- Whether the control lane owns an instruction. -/
 def owns : InstrDesc Annot → Bool
-  | .unreachable | .return_ _ | .br .. | .brIf .. | .select .. | .block .. | .loop ..
+  | .unreachable | .return_ _ | .br .. | .brIf .. | .brTable .. | .select .. | .block .. | .loop ..
   | .if_ .. | .while_ .. => true
   | _ => false
 
@@ -32,6 +32,10 @@ def lowerOwned (h : LowerHooks) (i : TypedInstr) : LowerM (List TInstr) := do
   | .return_ v => return (← (v.toList.mapM h.lowerInstr)).flatten ++ [.return]
   | .br l v => return (← (v.toList.mapM h.lowerInstr)).flatten ++ [.br (← labelIdx l)]
   | .brIf l c => return (← h.lowerInstr c) ++ [.brIf (← labelIdx l)]
+  | .brTable ls c => do
+    let some d := ls.getLast? | throw "br_table needs a default target"
+    let idx ← (ls.dropLast).mapM labelIdx
+    return (← h.lowerInstr c) ++ [.brTable idx (← labelIdx d)]
   | .select c a b => do
     let code := (← h.lowerInstr a) ++ (← h.lowerInstr b) ++ (← h.lowerInstr c)
     let typ := match t.valType? i with

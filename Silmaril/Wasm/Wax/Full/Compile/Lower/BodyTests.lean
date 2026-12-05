@@ -70,6 +70,7 @@ def showI : TInstr → String
   | .f64PromoteF32 => "f64.promote_f32" | .unOp (.i64 (.extendS .w32)) => "i64.extend32_s"
   | .drop => "drop" | .unreachable => "unreachable" | .return => "return"
   | .br l => "br " ++ showIdx l | .brIf l => "br_if " ++ showIdx l
+  | .brTable ls d => "br_table" ++ String.join (ls.map (" " ++ showIdx ·)) ++ " " ++ showIdx d
   | .select none => "select"
   | .i64ExtendI32 .signed => "i64.extend_i32_s"
   | .binOp (.i32 (.gt .signed)) => "i32.gt_s"
@@ -311,8 +312,39 @@ def hole : Instr Loc := e .hole
      bin .mul hole (int "2")] ==
   "local.get $a local.get $b block (type …) i32.add end i32.const 2 ?"
 
+-- `br_table` (`control/br_table`): the last label is the default; every target takes
+-- the same values, checked against the first declared target's arity.
+def blkL (n : String) (rs : List ValType) (b : List (Instr Loc)) : Instr Loc :=
+  e (.block (some (lab n)) ⟨[], rs⟩ (body b))
+#guard compile "t" [("i", .i32)] []
+    [blkL "c" [] [blkL "b" [] [blkL "a" [] [e (.brTable [lab "a", lab "b", lab "a", lab "c"] (get "i"))]]]] ==
+  "block $c block $b block $a local.get $i br_table $a $b $a $c end end end"
+#guard compile "t" [("i", .i32)] [.i32]
+    [blkL "v" [.i32] [blkL "w" [.f64] [e (.brTable [lab "v", lab "w"] (e (.sequence [int "5", get "i"])))], int "7"]] ==
+  "elab error: type mismatch"
+#guard compile "t" [("i", .i32)] [.i32]
+    [blkL "v" [.i32] [blkL "w" [.i32, .i32] [e (.brTable [lab "v", lab "w"] (e (.sequence [int "5", get "i"])))], int "7"]] ==
+  "elab error: This branch target expects 2 value(s), while branch target 'v' expects 1 value(s)."
+
+-- `dispatch` is the nested blocks of `lower_dispatch`: the first arm innermost, each
+-- block followed by the arm it names (`control/dispatch`).
+#guard compile "d" [("x", .i32)] []
+    [e (.dispatch (get "x") [lab "z", lab "o"] (lab "z") [(id "o", body []), (id "z", body [])])] ==
+  "block $z block $o local.get $x br_table $z $o $z end end"
+#guard (compile "d" [("x", .i32)] []
+    [e (.dispatch (get "x") [] (lab "z") [(id "z", body []), (id "z", body [])])]).startsWith
+  "elab error: The dispatch arm 'z' is defined twice."
+#guard (compile "d" [] [] [int "1", e (.dispatch hole [] (lab "z") [(id "z", body [])])]) ==
+  "elab error: A hole `_` cannot be used as a dispatch index."
+
+-- `match` labels (`fresh_match_labels`): `arm`, `arm_1`, …, `default`, bumped past those
+-- in use.
+#guard Control.freshMatchLabels [] 4 == ["arm", "arm_1", "arm_2", "arm_3", "default"]
+#guard Control.freshMatchLabels ["arm", "default"] 2 == ["arm1", "arm_1", "default1"]
+
 -- An instruction of an unimplemented lane is reported with its lane.
-#guard compile "bad" [] [] [e (.brTable [lab "a"] (int "0"))] == "elab error: not elaborated yet: owned by the control lane"
+#guard compile "bad" [] [] [e (.ifAnnotation (.and []) (body []) none)] ==
+  "elab error: not elaborated yet: owned by the module (conditional compilation) lane"
 
 end
 

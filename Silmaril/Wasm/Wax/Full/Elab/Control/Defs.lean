@@ -17,7 +17,9 @@ public import Silmaril.Wasm.Wax.Full.Elab.Lane.Defs
   end-of-block check is skipped.
 * Block parameters need stack holes, and are reported. `br_if` with values delivers all
   but the last value (its condition) and leaves them on the stack when not taken.
-* `br_table`, `dispatch` and `match` are declined; they are still open.
+* `br_table` is typed as upstream types it; `dispatch` and `match` are typed and lowered
+  as the blocks they stand for (`lower_dispatch`, `lower_match`), with `match`'s labels
+  chosen as `fresh_match_labels` chooses them.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Elab.Control
@@ -84,6 +86,87 @@ def elabBlock (h : Hooks) (l : Option Label) (typ : FuncType) (isLoop : Bool) (b
     return (body', declared.toArray)
 
 
+/-- `Ast_utils.lower_dispatch`: the nested-block switch a `dispatch` stands for. The
+first arm's block is innermost and holds the `br_table`; each block is followed by the
+body of the arm it names, so an arm falls through into the next. -/
+def lowerDispatch (loc : Loc) (index : Instr Loc) (cases : List Label) (default : Label)
+    (arms : List (Ident × Located (List (Instr Loc)))) : List (Instr Loc) :=
+  let mk (d : InstrDesc Loc) : Instr Loc := .mk d loc {}
+  let void : FuncType := ⟨[], []⟩
+  let br := mk (.brTable (cases ++ [default]) index)
+  let rec build : List (Ident × Located (List (Instr Loc))) → Instr Loc
+    | [(c, _)] => mk (.block (some c) void ⟨[br], loc⟩)
+    | (c, _) :: rest@((_, next) :: _) => mk (.block (some c) void ⟨build rest :: next.desc, loc⟩)
+    | [] => br
+  match arms.reverse with
+  | [] => [br]
+  | rev@((_, outer) :: _) => build rev :: outer.desc
+
+/-- `Ast_utils.lower_match`: the type-test ladder a `match` stands for. The scrutinee is
+threaded through a `br_on_cast`/`br_on_null` chain, first test innermost, each branching
+to its arm's block; the last fall-through is dropped and escapes to the default. Each
+arm's block is followed by the arm's body, its value bound (`p: &t =>`) or dropped
+(`&t =>`). `labels` gives one label per arm, then the escape label. -/
+def lowerMatch (loc : Loc) (labels : List Label) (scrutinee : Instr Loc)
+    (arms : List (MatchPattern × Located (List (Instr Loc)))) (default : List (Instr Loc)) :
+    List (Instr Loc) :=
+  let mk (d : InstrDesc Loc) : Instr Loc := .mk d loc {}
+  let void : FuncType := ⟨[], []⟩
+  let res : MatchPattern → FuncType
+    | .matchCast _ rt => ⟨[], [.ref rt]⟩
+    | .matchNull => void
+  let consume (blk : Instr Loc) (pat : MatchPattern) (body : List (Instr Loc)) : List (Instr Loc) :=
+    match pat with
+    | .matchCast (some b) rt => mk (.let_ [(some b, some (.ref rt))] (some blk)) :: body
+    | .matchCast none _ => mk (.let_ [(none, none)] (some blk)) :: body
+    | .matchNull => blk :: body
+  match arms, labels.dropLast, labels.getLast? with
+  | (p0, b0) :: restArms, l0 :: restLabels, some escape =>
+    let chain := (labels.dropLast.zip arms).foldl (fun operand (lbl, pat, _) =>
+      match pat with
+      | .matchCast _ rt => mk (.brOnCast lbl rt operand)
+      | .matchNull => mk (.brOnNull lbl operand)) scrutinee
+    let inner := [mk (.let_ [(none, none)] (some chain)), mk (.br escape none)]
+    let blockL0 := mk (.block (some l0) (res p0) ⟨inner, loc⟩)
+    let rec wrap (prev : Instr Loc) (prevPat : MatchPattern) (prevBody : List (Instr Loc)) :
+        List Label → List (MatchPattern × Located (List (Instr Loc))) → List (Instr Loc)
+      | lbl :: ls, (pat, body) :: as =>
+        wrap (mk (.block (some lbl) (res pat) ⟨consume prev prevPat prevBody, loc⟩)) pat body.desc ls as
+      | _, _ => mk (.block (some escape) void ⟨consume prev prevPat prevBody, loc⟩) :: default
+    wrap blockL0 p0 b0.desc restLabels restArms
+  | _, _, _ => default
+
+/-- The labels a statement list defines (`labels_in_list`). -/
+partial def labelsOf (is : List (Instr Loc)) : List String :=
+  is.flatMap fun i =>
+    let own (l : Option Label) := (l.map (·.desc)).toList
+    match i.desc with
+    | .block l _ b | .loop l _ b => own l ++ labelsOf b.desc
+    | .if_ l _ _ t e => own l ++ labelsOf t.desc ++ ((e.map (labelsOf ·.desc)).getD [])
+    | .while_ l _ _ b => own l ++ labelsOf b.desc
+    | .tryTable l _ _ b | .try_ l _ b _ _ | .tryCatch l _ b _ => own l ++ labelsOf b.desc
+    | .dispatch _ _ _ arms => arms.flatMap fun (a, b) => a.desc :: labelsOf b.desc
+    | .match_ _ arms d => arms.flatMap (labelsOf ·.2.desc) ++ labelsOf d.desc
+    | _ => []
+
+/-- `fresh_match_labels`: `arm`, `arm_1`, … then `default`, each bumped (`arm1`, …)
+past the labels in use. -/
+def freshMatchLabels (used : List String) (n : Nat) : List String := Id.run do
+  let fresh (used : List String) (base : String) : String := Id.run do
+    let mut i := 0
+    let mut name := base
+    while used.contains name do
+      i := i + 1
+      name := base ++ toString i
+    return name
+  let mut used := used
+  let mut out := []
+  for i in [0:n] do
+    let name := fresh used (if i == 0 then "arm" else s!"arm_{i}")
+    used := name :: used
+    out := out ++ [name]
+  return out ++ [fresh used "default"]
+
 /-- The lane; with `expected`, its check mode for blocks with omitted results. -/
 def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     ElabM (Option TypedInstr) := do
@@ -112,6 +195,57 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     let vals := cells.pop
     deliver h loc l vals
     return some <| mk (.brIf l c') vals
+  | .brTable ls c => do
+    -- `br_table [l₁, …, else d] (v₁, …, idx)`: the last value is the index; the others
+    -- go to whichever target is taken. Targets are checked once per distinct label,
+    -- against the first declared target's arity.
+    let c' ← h.elabInstr c
+    let cells := c'.info.cells
+    let some idx := cells.back? | fail c.info "br_table needs an index"
+    checkWith h c.info idx i32
+    let vals := cells.pop
+    let distinct := ls.foldl (fun acc l => if acc.any (·.desc == l.desc) then acc else acc ++ [l]) []
+    let arity (l : Label) : ElabM (Option Nat) := do
+      let k ← findLabel l
+      return ((← get).labels[k]!.targets).map (·.size)
+    let mut first : Option (Label × Nat) := none
+    for l in distinct do
+      if let some n ← arity l then
+        if first.isNone then first := some (l, n)
+    if let some (fl, n) := first then
+      unless vals.size == n do
+        fail loc s!"This instruction provides {vals.size} value(s) but {n} was/were expected."
+      for l in distinct do
+        if let some m ← arity l then
+          unless m == n do
+            fail l.loc s!"This branch target expects {m} value(s), while branch target '{fl.desc}' expects {n} value(s)."
+    for l in distinct do deliver h loc l vals
+    markUnreachable
+    return some <| mk (.brTable ls c') #[]
+  | .dispatch index cases default arms => do
+    -- The arm labels become block labels, so they must be distinct.
+    let mut seen : List String := []
+    for (a, _) in arms do
+      if seen.contains a.desc then fail a.loc s!"The dispatch arm '{a.desc}' is defined twice."
+      seen := a.desc :: seen
+    if countHoles index > 0 then fail index.info "A hole `_` cannot be used as a dispatch index."
+    -- Typed as the equivalent blocks, a void block body, and lowered as them.
+    let (body', stack, reach) ← h.elabSeq (lowerDispatch loc index cases default arms)
+    if reach && !stack.isEmpty then fail loc "This value remains on the stack."
+    modify fun s => { s with reachable := reach }
+    return some <| mk (.sequence body') #[]
+  | .match_ scrutinee arms default => do
+    if countHoles scrutinee > 0 then fail scrutinee.info "A hole `_` cannot be used as a match scrutinee."
+    -- Readable labels, fresh against the enclosing labels and those in the arms.
+    let enclosing := (← get).labels.filterMap (·.name)
+    let avoid := labelsOf default.desc ++ arms.flatMap (labelsOf ·.2.desc)
+    let names := freshMatchLabels (avoid ++ enclosing) arms.length
+    let labels : List Label := names.map (⟨·, loc⟩)
+    -- Typed as the equivalent blocks, a void block body, and lowered as them.
+    let (body', stack, reach) ← h.elabSeq (lowerMatch loc labels scrutinee arms default.desc)
+    if reach && !stack.isEmpty then fail loc "This value remains on the stack."
+    modify fun s => { s with reachable := reach }
+    return some <| mk (.sequence body') #[]
   | .select c a b => do
     let a' ← h.elabInstr a
     let b' ← h.elabInstr b
