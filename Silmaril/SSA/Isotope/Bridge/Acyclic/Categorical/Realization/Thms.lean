@@ -23,6 +23,22 @@ theorem contextMap_isIso {τ : Type u} [TypeFormers τ] {V : Type u₁} [Categor
     {n : Nat} (β : BoundCtx τ n) : IsIso (contextMap M β) :=
   contextMap_isIso_proof M β
 
+/-- An exact LetCase operand denotes, after erasure to λSSA, its LetCase arrow
+after the context comparison. -/
+theorem operandDenotes {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ]
+    {V : Type u₁} {C : Type u₂} [Category.{v₁} V] [Category.{v₂} C]
+    [CartesianMonoidalCategory V] [SymmetricCategory V]
+    [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+    [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+    [DistributiveTensor V] [DistributivePremonoidalCategory C]
+    (J : V ⥤ C) [DistributiveFreydCategory J] (M : TypeModel τ V)
+    [LetIter.Semantics.Categorical.InstructionModel J M Φ]
+    {n : Nat} {β : BoundCtx τ n} {A : τ} {t : LetCase.LocallyNameless.Tm Empty Φ n}
+    (d : LetCase.LocallyNameless.Derivation Φ (Ctx.nil : Ctx Empty τ) β t A) :
+    LambdaSSA.Semantics.Categorical.Denotes J M (Morphism.CaseSSA.erase_hasType d.toHasType)
+      (J.map (contextMap M β) ≫ LetCase.Semantics.Categorical.denote J M d) :=
+  operandDenotes_proof M J d
+
 end Silmaril.Isotope.LambdaSSA.Acyclic
 
 namespace Silmaril.Isotope.LambdaSSA.Acyclic.Code

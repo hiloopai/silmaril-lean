@@ -2322,6 +2322,10 @@ The continuation cannot jump back to its own label.
     unit and a shared tensor comparison at the loop state (both hold in the
     repaired class). The proof conjugates the native step by the packing
     isomorphism (pure uniformity), with no unfolding.
+    For the original λSSA region the same holds at `denoteRegion`
+    ([`Table.toSSA_denote_iter`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Region/Thms.lean)):
+    with a LetCase entry operand, the region arrow is the compiled loop's
+    LetIter arrow after `contextMap`, under `RegionTypingCoherent` in addition.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
