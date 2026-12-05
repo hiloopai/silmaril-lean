@@ -105,7 +105,7 @@ export async function waitForTab(page, href, timeout) {
     const state = window.explore;
     const main = document.querySelector("#main");
     if (!state || !main) return null;
-    const problem = state.failed || (main.querySelector("#reopen") && main.innerText.trim());
+    const problem = state.failed || (state.changed && document.querySelector("#snapshot-update")?.innerText.trim());
     if (problem) return { error: problem };
     if (!state.ready || state.busy || state.view !== id) return null;
     const error = main.querySelector("p.err, #gcount .err");

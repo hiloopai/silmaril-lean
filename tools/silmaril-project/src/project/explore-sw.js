@@ -4,7 +4,9 @@ const CACHE = "silmaril-explore-db-pages-v3";
 const pruned = new Map();
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith("silmaril-explore-db-pages-") && k !== CACHE) await caches.delete(k);
+  try {
+    for (const k of await caches.keys()) if (k.startsWith("silmaril-explore-db-pages-") && k !== CACHE) await caches.delete(k);
+  } catch { /* Cache Storage may be unavailable. Claim clients anyway. */ }
   await self.clients.claim();
 })()));
 
@@ -51,7 +53,10 @@ self.addEventListener("fetch", (e) => {
   key.searchParams.set("__sil_range", range);
 
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE).catch(() => null);
+    // Immutable release URLs already have HTTP caching. Avoid persisting a
+    // separate Cache Storage entry for every range of every published release.
+    const pinned = /^\/_cas\/releases\/[a-z0-9]+\//.test(key.pathname);
+    const cache = pinned ? null : await caches.open(CACHE).catch(() => null);
     const hit = cache && await cache.match(key.href).catch(() => null);
     if (hit) {
       const h = new Headers(hit.headers);

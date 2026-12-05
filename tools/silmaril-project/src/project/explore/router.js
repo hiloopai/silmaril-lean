@@ -37,11 +37,13 @@ function disposeRoute() {
   const ds = disposers; disposers = [];
   for (const d of ds) try { d(); } catch (e) { /* a view's cleanup must not stop the next one */ }
 }
-async function route() {
-  if (!be) return;
+async function route(initial = false) {
+  if (!be || (!initial && !window.explore.ready)) return;
+  const hash = location.hash, db = be, main = $("#main");
+  if (db.changed?.()) { window.explore.hash = hash; return; }
   disposeRoute();
   const tok = ++routeTok;
-  const parts = location.hash.replace(/^#\/?/, "").split("/");
+  const parts = hash.replace(/^#\/?/, "").split("/");
   const corpusOnly = corpusOnlyNavigation();
   const requested = VIEWS.get(parts[0]);
   const view = corpusOnly ? (requested && (requested.id.startsWith("corpus") || requested.id === "sql") ? requested : VIEWS.get("corpus"))
@@ -50,6 +52,7 @@ async function route() {
   window.explore.busy = true;
   window.explore.view = view.id;
   markNavigationLocation(view);
+  let previous;
   try {
     let arg;
     try { arg = decodeURIComponent(parts.slice(1).join("/")); }
@@ -57,19 +60,27 @@ async function route() {
     let r = await view.render(arg, routeCtx(tok, be, arg));
     if (tok !== routeTok) return;
     if (typeof r === "string") r = { html: r };
-    $("#main").innerHTML = r.html;
+    previous = [...main.childNodes];
+    main.innerHTML = r.html;
     if (r.dispose) disposers.push(r.dispose);
     if (view.id !== "graph") window.scrollTo(0, 0);
     if (r.init) await r.init();
+    if (db.changed?.()) throw db.changed();
   } catch (e) {
     if (tok !== routeTok || e instanceof Superseded) return;
-    if (e instanceof SourceChanged) { $("#main").innerHTML = changedNotice(e); wireChangedNotice($("#main")); }
-    else $("#main").innerHTML = `<p class="err">${esc(e.stack || e.message || e)}</p>`;
+    if (e instanceof SourceChanged) {
+      if (initial) throw e;
+      if (previous) main.replaceChildren(...previous);
+      noteChanged(e);
+    } else main.innerHTML = `<p class="err">${esc(e.stack || e.message || e)}</p>`;
   } finally {
-    if (tok === routeTok) { await updateStats(); window.explore.hash = location.hash; window.explore.busy = false; }
+    if (tok === routeTok) {
+      if (!db.changed?.()) await updateStats(db, tok);
+      if (tok === routeTok) { window.explore.hash = hash; window.explore.busy = false; }
+    }
   }
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => route());
 // Event handlers of a superseded route may still be awaiting a query: their rejection is expected.
 window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof Superseded) e.preventDefault(); });
 

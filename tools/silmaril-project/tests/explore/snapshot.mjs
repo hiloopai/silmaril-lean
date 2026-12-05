@@ -20,6 +20,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { checkSnapshotRecovery } from "./snapshot-recovery.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "explore-snapshot-"));
@@ -125,13 +126,13 @@ try {
   replace(v2);
   await walk(names.slice(3, 15));
   let st = await p.evaluate(() => ({ changed: window.explore.changed, warn: !!document.querySelector("#source .src-warn"),
-    notice: !!document.querySelector("#reopen"), text: document.body.innerText }));
+    notice: !!document.querySelector("#snapshot-update button"), text: document.body.innerText }));
   check(!(await sawMalformed()), "1. no malformed error after the file was replaced");
   check(st.changed && st.changed.now && st.changed.now !== st.changed.was, `1. the change is detected: ${JSON.stringify(st.changed)}`);
   check(st.warn && st.notice, "1. the source button is marked and the view offers the new version");
   check(!/aaa\.snapshot/.test(st.text), "1. no row of the new file is shown under the old version");
   await shot("snapshot-changed.png");
-  await p.click("#reopen");
+  await p.click("#snapshot-update button");
   await p.waitForFunction(() => window.explore.changed === null && window.explore.ready && !window.explore.busy, null, { timeout: 60000 });
   await go("#/problems");
   await p.fill("#filter", "aaa.snapshot0001");
@@ -236,6 +237,7 @@ try {
     } finally { s2.kill(); }
   }
   check(errors.length === 0, "no page errors " + errors.join("; "));
+  await checkSnapshotRecovery(b, root);
 } finally {
   await b.close(); srv.kill();
   fs.rmSync(work, { recursive: true, force: true });
