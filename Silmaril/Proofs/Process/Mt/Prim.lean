@@ -73,6 +73,35 @@ theorem exec_sound {s : Std} {t : Nat} {args : List Word} {sh sh2 : Sh γ} {w : 
       simp only [Std.spec, Prim.mutexUnlock, Prim.SetLocks]
       simp [hl]
     · cases h
+  | recLock =>
+    cases held : sh.ps.locks (arg args 0) with
+    | none =>
+      simp only [Std.exec, held, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      simp [Std.spec, Prim.recLock, Prim.SetLocks, held]
+    | some ownerDepth =>
+      obtain ⟨owner, depth⟩ := ownerDepth
+      simp only [Std.exec, held] at h
+      split at h
+      · rename_i same
+        subst owner
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨trivial, rfl, Or.inr ⟨depth, held, rfl, rfl, rfl⟩⟩
+      · cases h
+  | recUnlock =>
+    cases held : sh.ps.locks (arg args 0) with
+    | none => simp [Std.exec, held] at h
+    | some ownerDepth =>
+      obtain ⟨owner, depth⟩ := ownerDepth
+      simp only [Std.exec, held] at h
+      split at h
+      · rename_i enabled
+        obtain ⟨rfl, positive⟩ := enabled
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨⟨depth, positive, held⟩, rfl, depth, held, rfl, rfl, rfl⟩
+      · cases h
   | _ => simp [Std.exec] at h
 
 theorem execTable_sound {p t : Nat} {args : List Word} {sh sh2 : Sh γ} {w : Word}
