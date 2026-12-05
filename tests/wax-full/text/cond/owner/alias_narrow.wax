@@ -1,3 +1,4 @@
+// CI-only routing smoke comment.
 // A type alias defined per branch, used in a struct field; -D portable_int=false makes it i32.
 #[if(portable_int)]
 { type word = i64; }
