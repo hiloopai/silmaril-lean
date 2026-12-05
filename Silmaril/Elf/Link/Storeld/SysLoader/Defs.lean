@@ -191,6 +191,23 @@ def plan (schedule : Schedule) (c : Closure) (order : List c.Index)
   | .upstream => order.flatMap (fun i => mapNode schedule (c.node i) (place i)) ++
       order.flatMap (finishNode c)
 
+/-- The plan's temporary mutation ranges are clear of every image and
+the caller's frame. Path strings are read-only inputs to the trace. -/
+structure PlanPlacement (schedule : Schedule) (c : Closure) (place : c.Index → Placement)
+    (keep : Nat → Prop) : Prop where
+  storePath : ∀ i, normalizedAbsolutePath (c.node i).image.name = true ∧
+    referenceAbsolutePath (c.node i).image.name = false
+  image : ∀ i a, keep a → ¬ c.InSpan i a
+  probe : ∀ i a, (keep a ∨ ∃ j, c.InSpan j a) →
+    apart a 1 (place i).probe.toNat (pageUp (c.node i).file.len)
+  stat : schedule = .topological → ∀ i a, (keep a ∨ ∃ j, c.InSpan j a) →
+    apart a 1 (place i).statbuf.toNat STAT_SIZE_X86.toNat
+
+/-- The upstream two-pass plan visits each node once in each pass. The
+topological plan uses the closure's indices directly. -/
+def PlanOrder (schedule : Schedule) (c : Closure) (order : List c.Index) : Prop :=
+  schedule = .upstream → order.Nodup ∧ ∀ i, i ∈ order
+
 def FilesPresent (c : Closure) (model : Model) : Prop :=
   ∀ i, Fs.lookup model.fsys.image (c.node i).image.name = some (c.node i).file.bytes.toList
 
