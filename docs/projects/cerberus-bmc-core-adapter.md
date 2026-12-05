@@ -2,6 +2,8 @@
 
 [`lower`](../../Silmaril/Cerberus/Bmc/CoreAdapter/Defs.lean) converts a finite, post-inlining/post-SSA `Core.Expr` into a [`CorePreexec.Body`](cerberus-bmc-core-preexec.md). `lowerPreexec` starts at the root and invokes the existing checked generator. The [Lean theorems](../../Silmaril/Cerberus/Bmc/CoreAdapter/Thms.lean) show that a successful conversion satisfies the declarative `Lowers` rules and that a returned pre-execution is the generator's output for such a body. They do not prove equivalence to the OCaml implementation or correctness of caller-supplied lowering facts.
 
+For the Boolean predicate subset, the [checked guard producer](cerberus-bmc-core-guard.md) can supply the condition callback from already evaluated symbol bindings.
+
 ## Input contract
 
 - **Paths:** the root is `[]`. Append `0` or `1` for the ordered children of `if_`, `wseq`, `sseq`, or binary `par`. Append `0` for the expression body of `let_` or `bound`. Pure operands and patterns do not get paths. Supply facts for the *same expanded tree*, by occurrence (including both arms of every `if_`); paths are not variable IDs or source locations.
