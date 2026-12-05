@@ -2,6 +2,7 @@
 """Bind and replay guarded stock SQLite getters at their exact final ELF extents."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import copy
 from hashlib import sha256
 import json
@@ -126,7 +127,10 @@ def collect(build, llvm):
         require(digest((source / name).read_bytes()) == expected, f"{name}: source digest mismatch")
     returns = source_returns(source)
     profiles, rows, layouts = {}, [], {}
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=2) as pool:
+        # Each compiler reads the same pinned sources and writes its own probe.
+        probes = {cc: pool.submit(probe_layout, driver, source, HERE / "layout.c", Path(tmp) / cc)
+                  for cc, (driver, _) in PROFILES.items()}
         for cc, (driver, macro_pin) in PROFILES.items():
             key = f"matrix-3.54.1-{cc}"
             pin = pins[key]
@@ -142,7 +146,7 @@ def collect(build, llvm):
             require(all(name not in definitions for name in absent) and
                     all(definitions.get(name) == value for name, value in defined.items()),
                     f"{key}: incorrect stock macro profile")
-            layout = probe_layout(driver, source, HERE / "layout.c", Path(tmp) / cc)
+            layout = probes[cc].result()
             layouts[cc] = layout
             profiles[key] = {"path": pin["path"], "elfSha256": pin["sha256"], "macrosSha256": macro_pin,
                              "absentMacros": list(absent), "definedMacros": defined, "layout": layout}
@@ -338,14 +342,33 @@ def audit_source(rows):
     return "\n".join(lines), len(names)
 
 
+def replay_modules(lean, out, modules):
+    raw = subprocess.check_output([LAKE, "env", "env", "-0"], cwd=ROOT)
+    env = dict(os.fsdecode(entry).split("=", 1) for entry in raw.split(b"\0") if entry)
+    env["LEAN_PATH"] = os.pathsep.join(filter(None, (str(out), env.get("LEAN_PATH"))))
+    env["LEAN_NUM_THREADS"] = "1"
+
+    def replay_one(module):
+        return subprocess.check_output(
+            [*lean, ROOT / "tools/compiler-explorer/Replay.lean"], cwd=ROOT, text=True,
+            stderr=subprocess.STDOUT, env=dict(env, SILMARIL_REPLAY_MODULE=module),
+        )
+
+    # All inputs are built before this point. Keep a separate kernel process
+    # for each module, and emit reports in the original order.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for report in pool.map(replay_one, modules):
+            print(report, end="", flush=True)
+
+
 def kernel_replay(rows, out):
     source = out / f"{AUDIT}.lean"
     audit, count = audit_source(rows)
     source.write_text(audit)
     subprocess.run([LAKE, "build", "--wfail", f"+{MODULE}"], cwd=ROOT, check=True)
-    lean = [LAKE, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
+    lean = ["lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     axioms = subprocess.check_output(
-        [*lean, "--root", out, "-o", out / f"{AUDIT}.olean", source], cwd=ROOT, text=True,
+        [LAKE, "env", *lean, "--root", out, "-o", out / f"{AUDIT}.olean", source], cwd=ROOT, text=True,
         stderr=subprocess.STDOUT,
     )
     (out / "axioms.txt").write_text(axioms)
@@ -358,15 +381,13 @@ def kernel_replay(rows, out):
         match = re.fullmatch(r"'[^']+' depends on axioms: \[([^\]]*)\]", report)
         require(match and {name.strip() for name in match[1].split(",")} <= allowed,
                 f"unexpected axioms: {report}")
-    lake_path = subprocess.check_output([LAKE, "env", "printenv", "LEAN_PATH"], cwd=ROOT, text=True).strip()
-    env = dict(os.environ, LEAN_PATH=os.pathsep.join([str(out), lake_path]))
     path = "Silmaril.X86.SqliteGetters.Guarded"
     proof = "Silmaril.Proofs.X86.SqliteGetters.Guarded"
-    for module in (f"{path}.Defs", proof, f"{path}.Thms", f"{NAMESPACE}.Layout", f"{NAMESPACE}.Defs",
-                   f"{NAMESPACE}.Field.Defs", f"{proof}.Stock35401.Field", f"{NAMESPACE}.Field.Thms",
-                   f"{NAMESPACE}.Recipes", f"{proof}.Stock35401", MODULE, AUDIT):
-        subprocess.run([*lean, ROOT / "tools/compiler-explorer/Replay.lean"], cwd=ROOT, check=True,
-                       env=dict(env, SILMARIL_REPLAY_MODULE=module))
+    replay_modules(lean, out, (
+        f"{path}.Defs", proof, f"{path}.Thms", f"{NAMESPACE}.Layout", f"{NAMESPACE}.Defs",
+        f"{NAMESPACE}.Field.Defs", f"{proof}.Stock35401.Field", f"{NAMESPACE}.Field.Thms",
+        f"{NAMESPACE}.Recipes", f"{proof}.Stock35401", MODULE, AUDIT,
+    ))
 
 
 def main():
