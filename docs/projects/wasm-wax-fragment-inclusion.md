@@ -277,11 +277,33 @@ They differ in four ways:
   resolved code of full elaboration followed by full lowering. Typing agreement is no longer a
   hypothesis.
 
+### Proved next: later statements keep settled cells (`Fragment.LowerScalar.Sequence`)
+
+- **Sequencing frame lemma** (`seqWith_frame`): the production statement sequencer
+  `Elab.seqWith` frames the store whenever each of its statements does (`Keeps (FrameKeep P)`,
+  and in check position each trailing check).
+  - `P` is any scope invariant that ignores the fields the sequencer saves and restores and
+    survives framing, such as `EnvOk Γ`.
+  - The proof unfolds the real `seqWith`: its loop, its holes and block parameters, the `fresh`
+    cells it makes for them, and the restoration of locals and initialization.
+- `elabAt_scalar_keeps`: a scalar statement (`ScalarStmt`) keeps `FrameKeep (EnvOk Γ)`.
+- `elabSeqWith_scalar_frame`: a sequence of scalar statements, elaborated by
+  `Elab.elabSeqWith`, frames the store.
+- `settled_after_seq`: elaborate `e`, then later scalar statements, with the production
+  elaborator. `e`'s tree is still `Settled`, and so `TypedAs`, at the final store.
+
+**Counterexample: the frame is not universal.** For a reference local `x` of an `eq` subtype,
+`x == null` reaches the GC lane's `Elab.refEq?`. That merges `x`'s settled cell with the `null`
+cell at `.null`, so the cell no longer holds a value type. So the frame is a hypothesis on each
+statement, discharged for scalar statements. It is not a theorem about every statement.
+
 ### Next proof obligations
-1. **Store monotonicity across a function.** `TypedAs` is established at the store after `e`.
-   Later statements must keep `e`'s cells settled, which `Frame` captures for the operations
-   proved here. Extending this to every operation of the rest of the body, including literal
-   settling, `check` and block joins, is needed before the function's final typing can be used.
+1. **Frame for more statements.** Discharge `Keeps (FrameKeep P)` for each further statement
+   form: literal settling, `let`/`set`/`tee`, `check` (the trailing hypothesis of
+   `seqWith_frame`), and block joins. Reference statements need a weaker frame, by the
+   counterexample above.
+   The relation of `seqWith`'s result list to the statements (tree `i` is `Settled` for
+   statement `i`) is not yet stated.
 2. **Locals.** Establish `EnvOk`/`VarsAgree`/`LocalsAgree` at function entry: parameters in
    `elabFuncWith`, the `Namespace` in `lowerFuncWith`, and the resolver's local space. Then
    `let`/`set`/`tee`, with allocation order.
@@ -311,5 +333,6 @@ of these, and can follow.
 
 ```sh
 lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.Thms
+lake build --wfail Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Sequence.Thms
 bash scripts/check-layout.sh
 ```
