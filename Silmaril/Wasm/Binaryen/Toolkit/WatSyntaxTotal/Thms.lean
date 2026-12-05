@@ -3,7 +3,9 @@ module
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Defs
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxSound
 public import Silmaril.Wasm.Binaryen.Toolkit.WatRenderComplete
+public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Module
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 
 /-! # Totality of canonical WAT syntax on `WatProfile`
 
@@ -91,5 +93,11 @@ theorem renderModule_complete {m : Wasm.Module} (h : WatProfile m) :
   obtain ⟨x, hx, hd⟩ := moduleSyntax?_total h
   obtain ⟨text, ht, hlex⟩ := renderWatDocument?_complete hd
   exact ⟨x, text, hx, ht, x, hlex, moduleSyntax?_sound hx⟩
+
+/-- **Executable read-back.** A successful read through the full WAT lexer and source parser
+returns exactly the abstract module whose canonical syntax was built. -/
+theorem canonicalReadback?_eq {m m' : Wasm.Module} (h : WatProfile m)
+    (hr : canonicalReadback? m h = some m') : m' = m :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalReadback?_eq h hr
 
 end Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
