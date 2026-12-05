@@ -431,11 +431,19 @@ def rejects (body : List (Instr Loc)) (msg : String) : Bool :=
 #guard rejects [call (path "i64" "add128") [int "1", int "2"]] "expected 4 arguments, 2 provided"
 #guard rejects [call (path "atomic" "fence") [int "1"], int "0"] "expected 0 arguments"
 
-/-! ## Unimplemented here: reported with the owning lane, never accepted -/
+/-! ## Calls owned by other lanes: method calls, `v128::` and continuation constructors -/
 
-#guard rejects [call (path "v128" "bitselect") []] "owned by the memory lane"
-#guard rejects [call (path "k" "new") [var "g"]] "owned by the handlers lane"
-#guard rejects [call (e (.structGet (var "g") (id "rotl"))) [int "1"]] "owned by the memory or gc lane"
+-- The calls lane declines them, so the dispatcher can offer the `call` node to the
+-- lane that owns it.
+def declined (callee : Instr Loc) : Bool :=
+  (Elab.Calls.elab? callsEnv elabI (call callee [])).isNone &&
+  (Elab.Calls.elab? callsEnv elabI (become callee [])).isNone &&
+  !Lower.Calls.owns callee
+#guard declined (path "v128" "bitselect")
+#guard declined (path "k" "new")
+#guard declined (e (.structGet (var "g") (id "rotl")))
+-- An unknown namespace stays this lane's, and is reported as an unknown intrinsic.
+#guard !declined (path "foo" "bar") && !declined (var "g") && !declined (tabGet "t" (int "0"))
 
 end
 

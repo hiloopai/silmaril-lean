@@ -45,9 +45,12 @@ local, and the frequencies may add up to at most 100%.
 
 * Method calls (`recv.meth(…)`): memory, table, atomic, SIMD, array and numeric
   methods belong to the memory and gc lanes, and a call through a struct field needs
-  the gc lane's field access. They are reported with that lane.
+  the gc lane's field access.
 * `v128::…` free intrinsics (memory lane, SIMD) and `k::new`/`k::bind` on a
   continuation type (handlers lane).
+
+  `elab?` and `Lower.Calls.lower?` decline these calls (`ownsCallee`), so the shared
+  dispatcher can offer the same `call` node to the lane that owns it.
 * A callee typed by another lane is elaborated through the dispatcher callback; the
   call's argument checks use `Env.check`, so reference subtyping beyond equality is the
   gc lane's.
@@ -125,6 +128,16 @@ def wideArity : String → Option Nat
   | "add128" | "sub128" => some 4
   | "mul_wide_s" | "mul_wide_u" => some 2
   | _ => none
+
+/-- Whether the calls lane owns a call with this callee. A method call
+(`recv.meth(…)`) belongs to the memory or gc lane, a `v128::` path to the memory lane
+(SIMD) and `k::new`/`k::bind` on a continuation type to the handlers lane. Every other
+callee, including an unknown `ns::name`, is this lane's. -/
+def ownsCallee {ι : Type} (env : Env) (callee : Instr ι) : Bool :=
+  match callee.desc with
+  | .structGet .. => false
+  | .path ns _ => ns.desc != "v128" && !env.contTypes.contains ns.desc
+  | _ => true
 
 /-- Whether a call's hint list is acceptable (`check_call_targets_hint`), given whether
 the call is direct and how names resolve. `none` means it is. -/
@@ -274,13 +287,13 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
       let some k := wideArity n | fail callee.info s!"unknown intrinsic `i64::{n}`"
       let args' ← elabArgs recur loc (List.replicate k .i64) args
       return pathNode args' #[← fresh (.valtype i64), ← fresh (.valtype i64)]
-    | "v128", _ => fail callee.info "not elaborated yet: owned by the memory lane (SIMD intrinsics)"
+    | "v128", _ => fail callee.info "a `v128::` intrinsic belongs to the memory lane (`ownsCallee`)"
     | n, _ =>
       if env.contTypes.contains n then
-        fail callee.info "not elaborated yet: owned by the handlers lane (continuation constructors)"
+        fail callee.info "a continuation constructor belongs to the handlers lane (`ownsCallee`)"
       else fail callee.info s!"unknown intrinsic `{ns.desc}::{name.desc}`"
   | .method _ _ =>
-    fail callee.info "not elaborated yet: owned by the memory or gc lane (method call)"
+    fail callee.info "a method call belongs to the memory or gc lane (`ownsCallee`)"
   | .ref => do
     -- `t[i]` on a table of abstract `&?func` elements has no function type to call.
     if let .arrayGet (.mk (.get tab) _ _) _ := callee.desc then
@@ -316,12 +329,14 @@ def elabTailCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) 
   modify fun s => { s with reachable := false }
   return .mk (.tailCall callee' args') ⟨#[], i.info⟩ i.hints
 
-/-- The calls lane's entry: `call`, `tailCall`, a bare `path` and a stray `labelled`.
-Any other instruction is not this lane's (`none`). -/
+/-- The calls lane's entry: `call` and `tailCall` whose callee this lane owns
+(`ownsCallee`), a bare `path` and a stray `labelled`. Any other instruction, including a
+call whose callee is a method, a `v128::` intrinsic or a continuation constructor, is
+not this lane's (`none`): the dispatcher offers it to the memory, gc or handlers lane. -/
 def elab? (i : Instr Loc) : Option (ElabM TypedInstr) :=
   match i.desc with
-  | .call f args => some (elabCall env recur i f args)
-  | .tailCall f args => some (elabTailCall env recur i f args)
+  | .call f args => if ownsCallee env f then some (elabCall env recur i f args) else none
+  | .tailCall f args => if ownsCallee env f then some (elabTailCall env recur i f args) else none
   | .path ns name =>
     some (fail i.info s!"The qualified name `{ns.desc}::{name.desc}` can only be used as a \
       function call.")

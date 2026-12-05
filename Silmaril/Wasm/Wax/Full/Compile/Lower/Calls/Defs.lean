@@ -140,6 +140,15 @@ def callOp {ι : Type} (remap : String → String) (refType : Option ValType) :
     | a, b => .error s!"not lowered yet: intrinsic `{a}::{b}`"
   | .method _ _ => .error "not lowered yet: method calls belong to the memory and gc lanes"
 
+/-- The calls the lowering owns: those `Elab.Calls.ownsCallee` accepted. After
+elaboration a `path` callee is one of this lane's intrinsics (`i64::…`,
+`atomic::fence`) or an error already reported, so only those two namespaces are kept. -/
+def owns {ι : Type} (callee : Instr ι) : Bool :=
+  match callee.desc with
+  | .structGet .. => false
+  | .path ns _ => ns.desc == "i64" || ns.desc == "atomic"
+  | _ => true
+
 section Lower
 
 variable (env : Env) (recur : TypedInstr → LowerM (List TInstr))
@@ -166,13 +175,13 @@ def tailOf (code : List TInstr) : List TInstr :=
   | none => code ++ [.return]
 
 /-- The calls lane's lowering entry, with the node's hints applied. Any other
-instruction is not this lane's (`none`). -/
+instruction, and a call this lane does not own (`owns`), is not this lane's (`none`). -/
 def lower? (i : TypedInstr) : Option (LowerM (List TInstr)) :=
   match i.desc with
-  | .call f args => some do
-    hint (← read).info.remap i.hints (← lowerCall env recur f args)
-  | .tailCall f args => some do
-    hint (← read).info.remap i.hints (tailOf (← lowerCall env recur f args))
+  | .call f args => if owns f then some do
+      hint (← read).info.remap i.hints (← lowerCall env recur f args) else none
+  | .tailCall f args => if owns f then some do
+      hint (← read).info.remap i.hints (tailOf (← lowerCall env recur f args)) else none
   | _ => none
 
 /-- A name read as a value that denotes a function, not shadowed by a local: the
