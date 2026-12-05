@@ -144,7 +144,7 @@ theorem run_checks {n : Nat} (p : Program) (η : Env n) (r : Report n)
   cases hb : p.evalBindings η with
   | error e => rw [hb] at h; contradiction
   | ok bindings =>
-    simp only [hb, bind, Except.bind] at h
+    simp only [hb, bind, Except.bind, Program.reportWith] at h
     cases hh : bindings.require .hb <;> simp only [hh] at h
     case error => contradiction
     case ok hbMat =>

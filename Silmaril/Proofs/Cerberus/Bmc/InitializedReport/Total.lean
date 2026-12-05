@@ -162,7 +162,7 @@ private theorem extraction_actions (pre : Preexecution σ) (v : σ)
     (c : ConcreteRC11.Candidate (ids pre).length) (display : Bool) (view : GenericExtraction.ExecutionView)
     (h : GenericExtraction.extract pre v c display = .ok (.execution view)) :
     view.preexec.actions = GenericExtraction.projectedActions pre v c display := by
-  unfold GenericExtraction.extract at h
+  unfold GenericExtraction.extract GenericExtraction.extractWith at h
   cases hr : ConcreteRC11.run pre v c display with
   | error => simp [hr, Bind.bind, Except.bind] at h
   | ok r =>

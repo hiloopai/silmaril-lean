@@ -97,11 +97,10 @@ def projectedActions (p : Preexecution σ) (v : σ) (c : Candidate (ids p).lengt
     (display : Bool) : List ActionView :=
   (projectedIndexedActions p v c display).map Prod.snd
 
-/-- A CAT-inconsistent candidate produces no execution view. A consistent candidate
-with a reported UB pair does produce a view, with `raceFree = false`. -/
-def extract (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
-    (display : Bool) : Except Error Outcome := do
-  match ← ConcreteRC11.run p v c display with
+/-- Assemble the same generic ID-level fields from a concrete result. -/
+def extractWith (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) (result : Except Error (ConcreteRC11.Result (ids p).length)) : Except Error Outcome := do
+  match ← result with
   | .partitionMismatch => return .partitionMismatch
   | .witnessRejected => return .witnessRejected
   | .checked report =>
@@ -115,5 +114,11 @@ def extract (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
         derived := report.outputs.map fun (name, es) => (name, projectEdges p es)
         ub := report.ub.map fun (name, es) => (name, projectEdges p es)
         raceFree := report.raceFree }
+
+/-- A CAT-inconsistent candidate produces no execution view. A consistent candidate
+with a reported UB pair does produce a view, with `raceFree = false`. -/
+def extract (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : Except Error Outcome :=
+  extractWith p v c display (ConcreteRC11.run p v c display)
 
 end Silmaril.Cerberus.Bmc.GenericExtraction

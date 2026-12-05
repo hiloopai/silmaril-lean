@@ -2,10 +2,10 @@ module
 
 import Silmaril.Cerberus.Bmc.CatSmt.Staged.Thms
 import Silmaril.Cerberus.Bmc.CatSmt.Staged.Ordinary.Thms
-import tests.cerberus.BmcCachedCatChecks
+import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Bmc.CatSmt.Staged.Defs
 meta import Silmaril.Cerberus.Bmc.CatSmt.Staged.Ordinary.Defs
-meta import tests.cerberus.BmcCachedCatChecks
+meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcCatStaged
 
@@ -66,7 +66,7 @@ private def regression (enabled : Bool) : Bool := Id.run do
   let c₄ := c₃.push y
   let m₄ := (snapshot y m₃ (readMatrix c₃ m₃ (checkInput inputs id k₂))).1
   let results := [checkOutput x, checkOutput y].map (·.eval c₄.decls m₄)
-  let .ok expected := CachedCatChecks.evalChecks (env enabled) source | return false
+  let .ok expected := Cat.Cached.evalChecks (env enabled) source | return false
   return c₄.definitions.length == 40 &&
     c₄.decls.all (fun d => (m₄ d.1).hasSort d.2) &&
     c₄.definitions.all (fun t => t.eval c₄.decls m₄ == some (.bool true)) &&
@@ -114,7 +114,7 @@ private def whole (enabled : Bool) : Bool := Id.run do
   let m := populate c.trace (fun _ => .bool enabled)
   let ctx := c.trace.final
   let truth := c.trace.checks.map (·.eval ctx.decls m)
-  let .ok expected := CachedCatChecks.evalChecks (env enabled) passesWithGuardOff | return false
+  let .ok expected := Cat.Cached.evalChecks (env enabled) passesWithGuardOff | return false
   let damaged : Model := fun x => if x = allocate 0 (0, 0, 0) then .bool true else m x
   return ctx.definitions.length == 40 && m "enabled" == .bool enabled &&
     ctx.definitions.all (fun t => t.eval ctx.decls m == some (.bool true)) &&
@@ -139,5 +139,25 @@ private def unknownCheck : Constraint := ⟨.empty, none, .ref (.ordinary "unkno
   compileFails {source with bindings := [], constraints := [unknownCheck]} (.cat .missingHb) &&
   compileFails {source with constraints := [cycle, unknownCheck, {unknownCheck with body := .ref (.ordinary "later")}]}
     (.cat (.unknownName (.ordinary "unknown in check")))
+
+-- Unlike ordinary checks, a full CAT report resolves diagnostic names and
+-- observes named relations even when the ordinary check verdict is false.
+private def diagnosticProgram : Program :=
+  { source with
+    constraints := [{cycle with label := some "cycle"}]
+    undefinedUnlessEmpty := ["withId"]
+    outputs := [.ref extra] }
+
+#guard Id.run do
+  let η := { env true with visible := fun i => i == 1 }
+  let .ok report := Cat.Cached.run η diagnosticProgram | return false
+  let namedOK := match report.outputs with
+    | [(.ref k, [pair])] => k == extra && pair == (1, 1)
+    | _ => false
+  let diagnosticError := match Cat.Cached.run η { diagnosticProgram with undefinedUnlessEmpty := ["absent"] } with
+    | .error e => e == .unknownName (.ordinary "absent")
+    | .ok _ => false
+  return report.checks == [(some "cycle", false)] && report.ub == [("withId", [(1, 1)])] &&
+    !report.raceFree && namedOK && diagnosticError
 
 end Silmaril.Tests.Cerberus.BmcCatStaged

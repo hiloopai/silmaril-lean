@@ -76,6 +76,6 @@ theorem extract_inconsistent (p : Preexecution σ) (v : σ) (c : Candidate (ids 
     (display : Bool) (report : Report (ids p).length)
     (hr : ConcreteRC11.run p v c display = .ok (.checked report))
     (hc : report.consistent = false) : extract p v c display = .ok .inconsistent := by
-  simp [extract, hr, hc, Bind.bind, Except.bind] <;> rfl
+  simp [extract, extractWith, hr, hc, Bind.bind, Except.bind] <;> rfl
 
 end Silmaril.Cerberus.Bmc.GenericExtraction

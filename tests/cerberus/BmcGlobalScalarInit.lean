@@ -2,14 +2,15 @@ module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Thms
-import tests.cerberus.BmcCachedCatChecks
+import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
+import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Defs
-meta import tests.cerberus.BmcCachedCatChecks
+meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Defs
 meta import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
-meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
+meta import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcGlobalScalarInit
 
@@ -185,7 +186,7 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
   let z := WitnessSmt.readInt model BodyRead.Smt.readName
   let decoded := values g 4 z
   let d := ScalarRfSmt.decodedFixed ss x decoded
-  let catOK := match CachedCatChecks.evalChecks (d.env w) Cat.RC11.program with
+  let catOK := match Cat.Cached.evalChecks (d.env w) Cat.RC11.program with
     | .ok checks => checks == List.replicate 5 true
     | .error _ => false
   let c := q.candidate w z
@@ -274,7 +275,10 @@ private def stagedRegression : IO Bool := do
       of_decide_eq_true (List.all_eq_true.mp h i (List.mem_finRange i))
     let w := WitnessSmt.decode m hm
     let z := WitnessSmt.readInt m BodyRead.Smt.readName
-    let visibleRf := GenericExtraction.reportRelation p () (q.candidate w z) false .rf
+    let .ok (.execution view) := GenericExtraction.Cached.extract p () (q.candidate w z) false | return false
+    let derivedOK := match view.derived with
+      | [(.prim .addr, []), (.prim .data, [])] => true
+      | _ => false
     let newDecls := script.decls.drop (declarations (ids p).length).length
     return script.wellFormed && cat.trace.checks.length == 5 &&
       !newDecls.isEmpty && newDecls.all (simpleName ∘ Prod.fst) && decide (script.Holds m) &&
@@ -282,7 +286,10 @@ private def stagedRegression : IO Bool := do
       m cell == .bool true && !decide (script.Holds damaged) &&
       cat.trace.final.definitions.any (fun t => t.eval script.decls damaged == some (.bool false)) &&
       (Staged.localAssertions q).all (fun t => t.eval script.decls damaged == some (.bool true)) &&
-      w.rf read == store && z == 17 && visibleRf == [(21, 22)]
+      w.rf read == store && z == 17 &&
+      view.preexec == ⟨[⟨21, 4, .store .na⟩, ⟨22, 4, .load .na⟩], [4], [(21, 22)], []⟩ &&
+      view.witness == ⟨[(21, 22)], [], []⟩ && view.blocking == ⟨[20, 21, 22], [(21, 22)], [(20, 21)]⟩ &&
+      derivedOK && view.ub == [("race", [])] && view.raceFree
   else return false
 
 #eval do

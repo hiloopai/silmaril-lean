@@ -61,7 +61,7 @@ theorem passes_iff (m : Metadata p) (v : σ) (hp : m.checkPartition = true)
   · rintro ⟨r, hr, hc⟩
     have hw : BaseWitness.checkPreexec p v (m.candidate w).witness = true := by
       cases he : BaseWitness.checkPreexec p v (m.candidate w).witness
-      · simp [ConcreteRC11.run, hp', he] at hr
+      · simp [ConcreteRC11.run, ConcreteRC11.runWith, hp', he] at hr
         change Except.ok Result.witnessRejected = .ok (.checked r) at hr
         cases hr
       · rfl
@@ -84,7 +84,7 @@ theorem extract_of_passes (m : Metadata p) (v : σ) (hp : m.checkPartition = tru
     (w : Choices (ids p).length) (h : Passes (m.fixed v) w) :
     ∃ view, GenericExtraction.extract p v (m.candidate w) display = .ok (.execution view) := by
   obtain ⟨r, hrun, hcons⟩ := (passes_iff m v hp w display).mp h
-  simp [GenericExtraction.extract, hrun, hcons, Bind.bind, Except.bind]
+  simp [GenericExtraction.extract, GenericExtraction.extractWith, hrun, hcons, Bind.bind, Except.bind]
   exact ⟨_, rfl⟩
 
 theorem extract_decoded (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool)

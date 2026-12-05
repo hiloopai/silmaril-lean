@@ -16,7 +16,7 @@ import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
-import tests.cerberus.BmcCachedCatChecks
+import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
@@ -32,7 +32,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
-meta import tests.cerberus.BmcCachedCatChecks
+meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Defs
 meta import Silmaril.Cerberus.Codec.Mem.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcInitializedCandidate
@@ -107,7 +107,7 @@ private def semanticCheck {parameter : ScalarParamInit.Parameter} {scalar : Scal
   let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
   (x.witness w).check x.active x.initial && values.checkCopies x.active p.table.pairs &&
     values.storePayload p.init == some scalar.specifiedInteger &&
-    (match CachedCatChecks.evalChecks (x.env w) Cat.RC11.program with
+    (match Cat.Cached.evalChecks (x.env w) Cat.RC11.program with
      | .ok checks => checks.all id
      | .error _ => false)
 
@@ -117,7 +117,7 @@ private theorem semanticCheck_iff {parameter : ScalarParamInit.Parameter} {scala
     semanticCheck p obs loc w values = true ↔ p.Bounded () obs loc w values := by
   let x := ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values
   unfold semanticCheck Profile.Bounded WitnessSmt.Passes
-  simp only [CachedCatChecks.evalChecks_eq, Bool.and_eq_true, ScalarValues.checkCopies_iff, beq_iff_eq]
+  simp only [Cat.Cached.evalChecks_eq, Bool.and_eq_true, ScalarValues.checkCopies_iff, beq_iff_eq]
   have ha : (ScalarRfSmt.decodedFixed (p.sites obs) (p.fixed () obs loc) values).active = (p.fixed () obs loc).active := rfl
   simp only [ha]
   cases Cat.RC11.program.evalChecks (x.env w) <;> simp [and_assoc, and_left_comm, and_comm]

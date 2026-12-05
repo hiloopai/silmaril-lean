@@ -127,13 +127,19 @@ def Result.classification : Result n → Classification
   | .checked r =>
     if !r.consistent then .inconsistent else if !r.raceFree then .undefined else .accepted
 
+/-- Run the same partition and witness checks before invoking a report evaluator. -/
+def runWith (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (displayMemopsAndKills : Bool) (report : Env (ids p).length → Except Error (Report (ids p).length)) :
+    Except Error (Result (ids p).length) := do
+  if !c.checkPartition p then return .partitionMismatch
+  if !BaseWitness.checkPreexec p v c.witness then return .witnessRejected
+  return .checked (← report (c.envForRC11 p v displayMemopsAndKills))
+
 /-- Checks first, then run the actual pinned RC11 program on all vertices. Only
 observations use extraction eligibility; it never restricts the CAT universe. -/
 def run (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
-    (displayMemopsAndKills : Bool) : Except Error (Result (ids p).length) := do
-  if !c.checkPartition p then return .partitionMismatch
-  if !BaseWitness.checkPreexec p v c.witness then return .witnessRejected
-  return .checked (← RC11.program.run (c.envForRC11 p v displayMemopsAndKills))
+    (displayMemopsAndKills : Bool) : Except Error (Result (ids p).length) :=
+  runWith p v c displayMemopsAndKills RC11.program.run
 
 /-- Map finite diagnostic pairs back to the original ID space, without claiming
 upstream action-map ordering or a complete execution report. -/

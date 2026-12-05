@@ -28,6 +28,6 @@ pinned evaluator, regardless of which vertices will be visible in observations. 
 theorem run_of_checks (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length) (display : Bool)
     (hp : c.checkPartition p = true) (hw : BaseWitness.checkPreexec p v c.witness = true) :
     run p v c display = Result.checked <$> RC11.program.run (c.envForRC11 p v display) := by
-  simp [run, hp, hw]
+  simp [run, runWith, hp, hw]
 
 end Silmaril.Cerberus.Bmc.ConcreteRC11

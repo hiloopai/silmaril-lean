@@ -152,14 +152,13 @@ def Env.observe {n : Nat} (η : Env n) (r : Matrix n) : List (Fin n × Fin n) :=
   let events := (vertices n).filter fun a => η.active a && η.visible a
   events.flatMap fun a => (events.filter (r a)).map fun b => (a, b)
 
-/-- Run ordinary checks independently of UB extraction and diagnostic outputs.
-Each acyclicity check is independent: upstream creates a fresh clock even if
-its label is reused. -/
-def Program.run {n : Nat} (p : Program) (η : Env n) : Except Error (Report n) := do
-  let bindings ← p.evalBindings η
+/-- Collect the ordered report from resolved bindings and a check evaluator.
+Diagnostics use the same active-and-visible observation as the reference run. -/
+def Program.reportWith {n : Nat} (p : Program) (η : Env n) (bindings : Bindings n)
+    (check : CheckKind → SimpleExpr (Matrix n) → Bool) : Except Error (Report n) := do
   let hb ← bindings.require .hb
   let checks ← p.constraints.mapM fun c => do
-    return (c.label, ← c.checkWith bindings η.evalCheck)
+    return (c.label, ← c.checkWith bindings check)
   let ub ← p.undefinedUnlessEmpty.mapM fun name => do
     let r ← bindings.require (.ordinary name)
     return (name, η.observe r)
@@ -169,5 +168,12 @@ def Program.run {n : Nat} (p : Program) (η : Env n) : Except Error (Report n) :
       | .ref name => bindings.require name
     return (output, η.observe r)
   return { checks, ub, outputs, hb }
+
+/-- Run ordinary checks independently of UB extraction and diagnostic outputs.
+Each acyclicity check is independent: upstream creates a fresh clock even if
+its label is reused. -/
+def Program.run {n : Nat} (p : Program) (η : Env n) : Except Error (Report n) := do
+  let bindings ← p.evalBindings η
+  p.reportWith η bindings η.evalCheck
 
 end Silmaril.Cerberus.Bmc.Cat
