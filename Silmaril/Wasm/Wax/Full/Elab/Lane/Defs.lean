@@ -246,35 +246,44 @@ values in emission order, and no instruction may be emitted before a hole of the
 statement (`before_hole`), since it would sit above the hole's value. Holes inside a
 nested block, `while`, `dispatch` or `match` belong to that construct's own statements. -/
 
+/-- Operands in emission order: a call's callee and a descriptor are emitted last;
+`select` emits its condition last. -/
+def holeEvents.children : InstrDesc Loc → List (Instr Loc)
+  | .binOp _ a b | .arrayGet a b | .array _ a b | .arraySegment _ _ a b => [a, b]
+  | .arraySet a b c => [a, b, c]
+  | .call f args | .tailCall f args => args ++ [f]
+  | .if_ _ _ c _ _ => [c]
+  | .let_ _ (some v) | .set _ _ v | .tee _ v | .labelled _ v | .unOp _ v | .cast v _
+  | .test v _ | .nonNull v | .br _ (some v) | .brIf _ v | .on v _ | .brTable _ v
+  | .brOnNull _ v | .brOnNonNull _ v | .brOnCast _ _ v | .brOnCastFail _ _ v
+  | .arrayDefault _ v | .throwRef v | .contNew _ v | .return_ (some v)
+  | .structDefaultDesc v | .getDescriptor v | .structGet v _ => [v]
+  | .castDesc a _ b | .brOnCastDescEq _ _ a b | .brOnCastDescEqFail _ _ a b
+  | .structSet a _ b => [a, b]
+  | .struct _ fs => fs.filterMap (·.2)
+  | .structDesc d fs => fs.filterMap (·.2) ++ [d]
+  | .sequence l | .arrayFixed _ l | .contBind _ _ l | .suspend _ l | .resume _ _ l
+  | .resumeThrow _ _ _ l | .resumeThrowRef _ _ l | .switch _ _ l | .throw _ l => l
+  | .select c a b => [a, b, c]
+  | _ => []
+
+/-- `holeEvents` with explicit fuel (the nesting depth it may descend). -/
+def holeEventsAt : Nat → Instr Loc → List (Bool × Loc)
+  | 0, _ => []
+  | n + 1, i =>
+    match i.desc with
+    | .hole => [(true, i.info)]
+    | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
+    | d => (holeEvents.children d).flatMap (holeEventsAt n) ++ [(false, i.info)]
+
+/-- The fuel of `holeEvents`: a bound on operand nesting depth, far beyond any nesting the
+stack allows. With it `holeEvents` is a total function that proofs can unfold. -/
+def holeEventsFuel : Nat := 100000
+
 /-- The emission events of an operand tree, in order: `(true, loc)` for a hole (an
 ascribed hole `_ as t` emits nothing either), `(false, loc)` for an emitted
 instruction. Only the operand positions `count_holes` descends into are walked. -/
-partial def holeEvents (i : Instr Loc) : List (Bool × Loc) :=
-  match i.desc with
-  | .hole => [(true, i.info)]
-  | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
-  | d => (children d).flatMap holeEvents ++ [(false, i.info)]
-where
-  /-- Operands in emission order: a call's callee and a descriptor are emitted last;
-  `select` emits its condition last. -/
-  children : InstrDesc Loc → List (Instr Loc)
-    | .binOp _ a b | .arrayGet a b | .array _ a b | .arraySegment _ _ a b => [a, b]
-    | .arraySet a b c => [a, b, c]
-    | .call f args | .tailCall f args => args ++ [f]
-    | .if_ _ _ c _ _ => [c]
-    | .let_ _ (some v) | .set _ _ v | .tee _ v | .labelled _ v | .unOp _ v | .cast v _
-    | .test v _ | .nonNull v | .br _ (some v) | .brIf _ v | .on v _ | .brTable _ v
-    | .brOnNull _ v | .brOnNonNull _ v | .brOnCast _ _ v | .brOnCastFail _ _ v
-    | .arrayDefault _ v | .throwRef v | .contNew _ v | .return_ (some v)
-    | .structDefaultDesc v | .getDescriptor v | .structGet v _ => [v]
-    | .castDesc a _ b | .brOnCastDescEq _ _ a b | .brOnCastDescEqFail _ _ a b
-    | .structSet a _ b => [a, b]
-    | .struct _ fs => fs.filterMap (·.2)
-    | .structDesc d fs => fs.filterMap (·.2) ++ [d]
-    | .sequence l | .arrayFixed _ l | .contBind _ _ l | .suspend _ l | .resume _ _ l
-    | .resumeThrow _ _ _ l | .resumeThrowRef _ _ l | .switch _ _ l | .throw _ l => l
-    | .select c a b => [a, b, c]
-    | _ => []
+def holeEvents (i : Instr Loc) : List (Bool × Loc) := holeEventsAt holeEventsFuel i
 
 /-- The parameter count of a block-like statement, which takes its arguments off the
 stack. -/
