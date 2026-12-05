@@ -24,10 +24,17 @@ theorem start_transfer (s : Shape) (file : Program) (fallback : Labels) (m : Mem
     request file fallback ⟨.effectExpr (s.control.transfer () ()) current, s.returnFrames original caller, m⟩ =
       .next (.pureExpr (s.control.conversion () ()) current)
         (.runLabel s.control.runLabel [] [] current :: s.returnFrames original caller) := by
-  simp only [request, Control.transfer]
-  rw [requestAux.eq_def]
-  have h := beq_iff_eq.mp stable
-  simp [-focusEffectMemory, h, awaitsScheduling]
+  let c := s.control
+  let next := Core.Dynamics.Control.pureExpr (c.conversion () ()) current
+  let k := Frame.runLabel c.runLabel [] [] current :: s.returnFrames original caller
+  let focus := (Core.SeqReach.focusMemory c.ann.transfer m).currentLocation
+  simp only [request, Control.transfer, requestAux, awaitsScheduling]
+  change (match (if focus == m.currentLocation then Request.next next k
+      else .next (.setLocation focus next) k) with
+    | .next (.jumping sym vs env) tail => jump fallback sym vs env tail
+    | r => r) = _
+  have h : (focus == m.currentLocation) = true := stable
+  simp [h, next, k, c]
 
 theorem jump_saved (s : Shape) (file : Program) (fallback : Labels) (m : Mem.Concrete.State)
     (original current : Env) (caller : List Frame) (v : Val)
@@ -56,10 +63,18 @@ theorem saved_value (s : Shape) (file : Program) (fallback : Labels) (m : Mem.Co
     request file fallback ⟨.value v, boundary, m⟩ = .next (.value v) caller := by
   dsimp only
   refine ⟨?_, ?_, ?_, ?_⟩
-  · simp only [request, Control.savedBody]
-    rw [requestAux.eq_def]
-    have h := beq_iff_eq.mp stable
-    simp [-focusEffectMemory, h, awaitsScheduling]
+  · let c := s.control
+    let env := extendEnv [(c.saved, v)] current
+    let next := Core.Dynamics.Control.pureExpr (.mk c.ann.savedValue () (.sym c.returned)) env
+    let k := Frame.diagnosticLocation m.currentLocation :: .procedureReturn s.labels :: caller
+    let focus := (Core.SeqReach.focusMemory c.ann.savedBody m).currentLocation
+    simp only [request, Control.savedBody, requestAux, awaitsScheduling]
+    change (match (if focus == m.currentLocation then Request.next next k
+        else .next (.setLocation focus next) k) with
+      | .next (.jumping sym vs env) tail => jump fallback sym vs env tail
+      | r => r) = _
+    have h : (focus == m.currentLocation) = true := stable
+    simp [h, next, k, env, c]
   · have h : (extendEnv [(s.control.saved, v)] current).lookup s.control.returned = some v := by
       change Finmap.lookup (MapKey.key s.control.returned) (current.insert s.control.saved v) = _
       rw [show MapKey.key s.control.returned = MapKey.key s.control.saved from key.symm]

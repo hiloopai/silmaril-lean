@@ -880,13 +880,6 @@ def awaitsScheduling (unseqWithCall : Bool) : Control → Bool
       unseqWithCall
   | _ => false
 
-/-- A focused effect expression uses its first source location unless it is a
-library location. Sequences and bounds do not invoke this function. -/
-@[simp] def focusEffectMemory (mem : Mem.Concrete.State) (annots : List Annot) : Mem.Concrete.State :=
-  match annots.findSome? (fun a => match a with | .loc l => some l | _ => none) with
-  | some l => if libraryLocation l then mem else {mem with currentLocation := l}
-  | none => mem
-
 /-- One syntax decomposition, without recursive evaluation. References cover
 all enabled forms; the final catch-all gives every other form an ending. -/
 def requestAux (file : Program) (labels : Labels)
@@ -900,7 +893,10 @@ def requestAux (file : Program) (labels : Labels)
         let focused := match e with
           | .wseq _ _ _ | .sseq _ _ _ | .bound _ | .unseq _ => false
           | _ => true
-        if !focused then mem else focusEffectMemory mem annots
+        if !focused then mem else
+        match annots.findSome? (fun a => match a with | .loc l => some l | _ => none) with
+        | some l => if libraryLocation l then mem else {mem with currentLocation := l}
+        | none => mem
     | _ => mem
   let tags : Mem.Concrete.Tags := ⟨file.tagDefs, mem.enumTypes⟩
   let result := match control with

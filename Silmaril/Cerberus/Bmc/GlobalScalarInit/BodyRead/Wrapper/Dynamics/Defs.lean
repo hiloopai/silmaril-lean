@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
+public import Silmaril.Cerberus.Core.SeqReach.Defs
 
 @[expose] public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper
@@ -40,7 +41,7 @@ def Shape.loadState (s : Shape) (env : Env) (caller : List Frame)
 annotations need not be empty. Non-library locations different from the
 current location are outside the constant-location reachability slice. -/
 def locationStable (ann : List Annot) (m : Mem.Concrete.State) : Bool :=
-  (focusEffectMemory m ann).currentLocation == m.currentLocation
+  (Core.SeqReach.focusMemory ann m).currentLocation == m.currentLocation
 
 def Shape.returnLocations (s : Shape) (m : Mem.Concrete.State) : Bool :=
   locationStable s.control.ann.transfer m && locationStable s.control.ann.savedBody m
