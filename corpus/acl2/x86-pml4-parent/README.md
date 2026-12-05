@@ -28,6 +28,7 @@ Run the warning-strict checks.
 
     lake build --wfail +Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Tests
     python3 -I tools/acl2-x86isa/check_pml4_parent.py
+    python3 -I tools/acl2-x86isa/check_pml4_parent_outer.py
 
 Pdpt.lean continues after the fault binder. It locates that binder's
 scope and IF by descending the lambda bodies of the generated
@@ -62,6 +63,15 @@ of MV around exactly the parent's fault arm, checked by rfl. A frame
 for that binder and a scope-transport equation move the arm between
 the two scopes. When VAL and X86 are MV-NTH 1 and 2 of a result, the
 arm evaluates to the #7398 faultReturn projection of that result.
+check_pml4_parent_outer.py generates OuterSource.lean, which keeps
+the APP-VIEW split that the frame generator skips: its
+(NOT (APP-VIEW X86)) test and its (T 0 X86) return arm. It checks
+that the pinned parent body is the outer frame around that IF, whose
+walking arm is the generated frames around the generated remainder.
+Outer.lean lowers the complete body, proves its raw equality with
+OuterSource.body by rfl, and evaluates the outer frame and IF as the
+#7398 Pml4Walk.prelude given the walking arm's evaluation as a
+hypothesis.
 
 The only axioms in the structural tests are propext, Classical.choice
 and Quot.sound. Six external step bindings remain open.
