@@ -7,7 +7,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Dynamics.Def
 import Silmaril.Cerberus.Core.BoundSequence.Thms
 public import Silmaril.Cerberus.Core.Run.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Thms
-import Silmaril.Compiler.Core.Verified.GlobalReader.Allocate.Thms
+import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Thms
 
 namespace Tests.Cerberus.GlobalReaderWrapper
 open Silmaril.Cerberus Silmaril.Cerberus.Core Silmaril.Cerberus.Core.Dynamics
@@ -320,9 +320,15 @@ private theorem wrapperReach (file : Program) (labels : Labels) (m m' : Mem.Conc
   advance bind
   exact returnReach file labels m' env k z lo hi checked bounds fits
 
+private def initializerTailLocation := Loc.point "global-reader.c" 1 11
+
 private def withInitializer (typed : TypedFile) (z : Int) : TypedFile :=
-  let a : Annotations := ⟨[], [], [], [], [], [], [], [], [], [], [], [], [], [],
+  let empty : Annotations := ⟨[], [], [], [], [], [], [], [], [], [], [], [], [], [],
     [], [], [], [], [], [], [], [], [], [], []⟩
+  let a := {empty with
+    create := [.loc (Loc.point "global-reader.c" 1 1)]
+    store := [.loc (Loc.point "global-reader.c" 1 9)]
+    pureReturn := [.loc initializerTailLocation]}
   let ptrBind := sym 501 "global allocation"
   let valBind := sym 502 "global initializer"
   let s : Selected := ⟨global, [], ⟨a, loc, loc, loc, global, ptrBind, valBind,
@@ -344,7 +350,7 @@ public def checkCaptured (file : Program) : IO Unit := do
     Silmaril.Compiler.Core.Verified.GlobalReader.Allocate.prepare typed convert reader file mem ∅ 20 21 readId
   for z in ([17, -7, -2147483648, 2147483647] : List Int) do
     for (typed, mem, addr, expected) in
-        [(wrappedFile typedReadG, seed, (104 : Int), seed.currentLocation), (located, other, 332, loadLoc)] do
+        [(wrappedFile typedReadG, seed, (104 : Int), initializerTailLocation), (located, other, 332, loadLoc)] do
       let some p := prepare (withInitializer typed z) mem 22
         | throw <| IO.userError s!"global reader: allocation-derived preparation failed for {z}"
       unless p.id == mem.nextId && p.addr == addr &&
@@ -363,8 +369,12 @@ public def checkCaptured (file : Program) : IO Unit := do
       | some (.defined (.loaded (.specified (.integer n)))) =>
         unless n == z do throw <| IO.userError "global reader: initializer conversion disagreed with store"
       | _ => throw <| IO.userError "global reader: initializer conversion failed"
+      let some executed := Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.execute p 10000
+        | throw <| IO.userError "global reader: actual initializer did not produce Create, Store and a valid footprint"
+      unless executed.memory.currentLocation == initializerTailLocation do
+        throw <| IO.userError "global reader: initializer diagnostic focus did not reach the pure tail"
       let selected := p.reader.shape
-      let initialized := p.initialized
+      let initialized := executed.memory
       let env := BodyRead.entryEnv p.reader.inner.global ∅
       let check := run file ∅ 10000 (selected.entryState env [] initialized)
       let actions := check.actions.filterMap (fun | .memory name => some name | _ => none)
@@ -377,11 +387,13 @@ public def checkCaptured (file : Program) : IO Unit := do
       | some (.defined (.loaded (.specified (.integer returned)))) =>
         unless returned == z do
           throw <| IO.userError s!"global reader: returned {returned}, expected {z}"
-        IO.println s!"captured runtime global reader: Load; returned specified({z}) at {locationText expected}"
+        IO.println s!"captured runtime: Create; Store; Load; returned specified({z}) at {locationText expected}"
       | _ => throw <| IO.userError s!"global reader: expected specified signed-int return {z}"
   let good := withInitializer located (-7)
   let some inRange := prepare good seed 22
     | throw <| IO.userError "global reader: could not prepare the signed-int range control"
+  unless (Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.execute inRange 3).isNone do
+    throw <| IO.userError "global reader: accepted a fuel-truncated initializer trace"
   for z in ([-2147483649, 2147483648] : List Int) do
     unless (prepare (withInitializer located z) seed 22).isNone do
       throw <| IO.userError s!"global reader: accepted out-of-range initializer {z}"
