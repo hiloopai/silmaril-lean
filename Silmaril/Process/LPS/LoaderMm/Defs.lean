@@ -31,9 +31,8 @@ def loaderMapBounds (m : Model) (a : Word) (n : Int) : Prop :=
   0 < n ∧ n < twoPow64 ∧ 0 < uns a ∧ uns a % pageSize = 0 ∧
     uns a + n ≤ min (allocTop m.vmmaps) m.addressSpace.taskSize ∧ uns a + n < twoPow64
 
-instance (m : Model) (a : Word) (n : Int) : Decidable (loaderMapBounds m a n) := by
-  unfold loaderMapBounds
-  infer_instance
+instance (m : Model) (a : Word) (n : Int) : Decidable (loaderMapBounds m a n) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
 
 def loaderMapNext (m : Model) (a n prot : Word) (fixed : Bool) : Model :=
   let h := m.vmmaps
