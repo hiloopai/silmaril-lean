@@ -91,7 +91,7 @@ private theorem sc_order_cycle (o : Graph.SCOrder sbGraph) : False := by
     o.co_le _ _ (by decide)
   rcases o.total ⟨2, by decide⟩ ⟨5, by decide⟩ (by decide) with h25 | h52
   · have h20 : o.order ⟨2, by decide⟩ ⟨0, by decide⟩ := by
-      rcases o.latest ⟨0, by decide⟩ ⟨5, by decide⟩ (by decide) ⟨2, by decide⟩ (by decide) (by decide) (Or.inl h25) with h | h
+      rcases o.latest ⟨0, by decide⟩ ⟨5, by decide⟩ (by decide) ⟨2, by decide⟩ (by decide) (by decide) h25 with h | h
       · exact h
       · cases h
     have hc := o.trans _ _ _ h02 h20
@@ -100,7 +100,7 @@ private theorem sc_order_cycle (o : Graph.SCOrder sbGraph) : False := by
     exact Bool.noConfusion hf
   · rcases o.total ⟨4, by decide⟩ ⟨3, by decide⟩ (by decide) with h43 | h34
     · have h41 : o.order ⟨4, by decide⟩ ⟨1, by decide⟩ := by
-        rcases o.latest ⟨1, by decide⟩ ⟨3, by decide⟩ (by decide) ⟨4, by decide⟩ (by decide) (by decide) (Or.inl h43) with h | h
+        rcases o.latest ⟨1, by decide⟩ ⟨3, by decide⟩ (by decide) ⟨4, by decide⟩ (by decide) (by decide) h43 with h | h
         · exact h
         · cases h
       have hc := o.trans _ _ _ h14 h41
@@ -118,10 +118,78 @@ private theorem sc_order_cycle (o : Graph.SCOrder sbGraph) : False := by
 
 /-- The same both-zero witness is impossible under explicit sequential consistency. -/
 theorem sb_not_sc : ¬ sbGraph.sc sbWitness := by
-  rintro ⟨-, o, -, -⟩
+  rintro ⟨-, o, -⟩
   exact sc_order_cycle o
 
 /-- The RC11 and SC verdicts are intentionally different for this witness. -/
 theorem sb_verdict : sbRC11 ∧ ¬ sbGraph.sc sbWitness := ⟨sb_rc11, sb_not_sc⟩
+
+
+private def readThenWriteOrder : BRel 3 := fun a b => decide (a.val < b.val)
+
+private theorem readThenWriteOrder_acyclic :
+    Rel.Acyclic (Rel.Holds readThenWriteOrder) := by
+  apply Rel.acyclic_of_rank (fun i : Fin 3 => i.val)
+  intro a b h
+  simpa [readThenWriteOrder, Rel.Holds] using h
+
+/-- A future same-location write is valid when the read takes the initialization value. -/
+theorem sc_read_then_write : readThenWriteGraph.sc readThenWriteWitness := by
+  refine ⟨by decide, ⟨readThenWriteOrder, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩, readThenWriteOrder_acyclic⟩
+
+/-- An rf source after its read is rejected by the explicit SC order. -/
+theorem backwards_rf_not_sc : ¬ backwardsRfGraph.sc backwardsRfWitness := by
+  intro h
+  rcases h with ⟨-, o, -⟩
+  have hpo : o.order ⟨1, by decide⟩ ⟨2, by decide⟩ = true := o.po_le _ _ (by decide)
+  have hrf : o.order ⟨2, by decide⟩ ⟨1, by decide⟩ = true := o.rf_before _ _ (by decide)
+  have hc := o.trans _ _ _ hpo hrf
+  have hi := o.irrefl (⟨1, by decide⟩ : Fin 3)
+  rw [hc] at hi
+  exact Bool.noConfusion hi
+
+/-- A non-unique rf witness is rejected. -/
+def duplicateRfGraph : Graph 4 where
+  event
+    | ⟨0, _⟩ => ⟨0, 0, .write, 0, 0, .relaxed, true⟩
+    | ⟨1, _⟩ => ⟨0, 0, .write, 0, 1, .relaxed, false⟩
+    | ⟨2, _⟩ => ⟨0, 0, .read, 0, 0, .relaxed, false⟩
+    | ⟨3, _⟩ => ⟨0, 1, .write, 0, 1, .relaxed, false⟩
+  po := fun a b => decide (a.val = 2 ∧ b.val = 3)
+  rf := fun a b => decide ((a.val = 0 ∧ b.val = 2) ∨ (a.val = 1 ∧ b.val = 2))
+  co := fun a b => decide ((a.val = 0 ∧ b.val = 1) ∨ (a.val = 1 ∧ b.val = 3) ∨ (a.val = 0 ∧ b.val = 3))
+
+def duplicateRfWitness : Graph.Witness duplicateRfGraph := ⟨fun _ _ => false⟩
+
+theorem duplicate_rf_rejected : duplicateRfGraph.wellFormed duplicateRfWitness = false := by
+  decide
+
+/-- A wrong rf value is rejected. -/
+def wrongValueGraph : Graph 2 where
+  event
+    | ⟨0, _⟩ => ⟨0, 0, .write, 0, 1, .relaxed, true⟩
+    | ⟨1, _⟩ => ⟨0, 0, .read, 0, 0, .relaxed, false⟩
+  po := fun _ _ => false
+  rf := fun a b => decide (a.val = 0 ∧ b.val = 1)
+  co := fun _ _ => false
+
+def wrongValueWitness : Graph.Witness wrongValueGraph := ⟨fun _ _ => false⟩
+
+theorem wrong_value_rf_rejected : wrongValueGraph.wellFormed wrongValueWitness = false := by
+  decide
+
+/-- A fr edge that is not derived from rf and co is rejected. -/
+def wrongFrGraph : Graph 2 where
+  event
+    | ⟨0, _⟩ => ⟨0, 0, .write, 0, 0, .relaxed, true⟩
+    | ⟨1, _⟩ => ⟨0, 0, .read, 0, 0, .relaxed, false⟩
+  po := fun _ _ => false
+  rf := fun a b => decide (a.val = 0 ∧ b.val = 1)
+  co := fun _ _ => false
+
+def wrongFrWitness : Graph.Witness wrongFrGraph := ⟨fun a b => decide (a.val = 1 ∧ b.val = 0)⟩
+
+theorem wrong_fr_rejected : wrongFrGraph.wellFormed wrongFrWitness = false := by
+  decide
 
 end Silmaril.Cerberus.MemoryModel.RC11

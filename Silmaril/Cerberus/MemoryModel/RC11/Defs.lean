@@ -6,8 +6,8 @@ public import Silmaril.Machine.MemoryModel.Axiomatic.Thms
 /-!
 # Cerberus RC11 scalar test graphs
 
-This module targets Cerberus's `backend/bmc/rc11.cat` at commit
-[`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a).
+This module targets Cerberus's `runtime/bmc/rc11.cat` at commit
+[`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/runtime/bmc/rc11.cat).
 The corresponding event construction is in
 [`backend/bmc/bmc_conc.ml`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml).
 
@@ -17,11 +17,18 @@ from-reads witnesses.  The checks are named `noThinAir` and `coherent`, with sep
 fault reporting in `Graph.checkFaults`.  The event constructors correspond to the
 scalar load/store primitives emitted by `bmc_conc.ml`.
 
-The first cases are relaxed store buffering.  Both-zero is admitted by the RC11
-fragment and rejected by the explicit SC order.  This module does not represent range
-overlap, unspecified values, guarded symbolic events, dependence, mixed-size accesses,
-fences, or RMW atomicity.  Cerberus's full BMC, Cat parsing, institution integration,
-and SMT encoding remain follow-up seams.
+For the supported no-fence, no-RMW scalar fragment, the implementation is exact for the
+represented `sb`, direct release/acquire `sw`, `rf`, strict per-location `co`, derived
+`fr`, and the named acyclicity checks.  The pinned Cat also has `rs`, `asw`, SC-fence
+relations, `eco`, atomicity, race/undefinedness checks, and the full `psc` condition.
+Those are not silently claimed here. The first case is relaxed store buffering. Both-zero
+is admitted by the scalar RC11 fragment and rejected by the explicit SC order.
+
+This module does not represent range overlap, unspecified values, guarded symbolic events,
+dependence, mixed-size accesses, fences, or RMW atomicity. Cerberus's full BMC, Cat parsing,
+institution integration, and SMT encoding remain follow-up seams. Initialization is explicit,
+unique per touched location, and excluded from program order. `MemoryOrder.consume` remains
+the conservative acquire annotation used by this scalar interface.
 -/
 
 @[expose] public section
@@ -72,6 +79,32 @@ def sbFr : BRel 6 := fun a b =>
 
 def sbGraph : Graph 6 := ⟨sbEvent, sbPo, sbRf, sbCo⟩
 def sbWitness : Graph.Witness sbGraph := ⟨sbFr⟩
+
+
+/-- A read followed by a same-location write. This is a valid SC execution. -/
+def readThenWriteGraph : Graph 3 where
+  event
+    | ⟨0, _⟩ => ⟨0, 0, .write, 0, 0, .relaxed, true⟩
+    | ⟨1, _⟩ => ⟨0, 0, .read, 0, 0, .relaxed, false⟩
+    | ⟨2, _⟩ => ⟨0, 1, .write, 0, 1, .relaxed, false⟩
+  po := fun a b => decide (a.val = 1 ∧ b.val = 2)
+  rf := fun a b => decide (a.val = 0 ∧ b.val = 1)
+  co := fun a b => decide (a.val = 0 ∧ b.val = 2)
+
+def readThenWriteWitness : Graph.Witness readThenWriteGraph :=
+  ⟨fun a b => decide (a.val = 1 ∧ b.val = 2)⟩
+
+/-- The read observes a later write. RC11's rf witness is shaped, but no SC order exists. -/
+def backwardsRfGraph : Graph 3 where
+  event
+    | ⟨0, _⟩ => ⟨0, 0, .write, 0, 0, .relaxed, true⟩
+    | ⟨1, _⟩ => ⟨0, 0, .read, 0, 1, .relaxed, false⟩
+    | ⟨2, _⟩ => ⟨0, 1, .write, 0, 1, .relaxed, false⟩
+  po := fun a b => decide (a.val = 1 ∧ b.val = 2)
+  rf := fun a b => decide (a.val = 2 ∧ b.val = 1)
+  co := fun a b => decide (a.val = 0 ∧ b.val = 2)
+
+def backwardsRfWitness : Graph.Witness backwardsRfGraph := ⟨fun _ _ => false⟩
 
 /-- Cerberus's scalar RC11 case represented by this graph. -/
 def sbRC11 : Prop := sbGraph.rc11 sbWitness
