@@ -3215,11 +3215,22 @@ The continuation cannot jump back to its own label.
         of `loopR` asks `query(inr ())` and `staleR` asks `query(inl ())`
         (`loop_ne_stale'`). The versioned regions differ too
         (`loopG_ne_staleG'`).
+      - **Rejection through the iff** (`loop_stale_invalid'`). The bounded
+        witness is one completed event `query(inl ()) ↦ inr ()`, then a
+        pending `query(inr ())`. It is a typed weak observation of `loopR`
+        but not of `staleR`, under any choice from matching Boolean stores
+        (`choiceObs_loop_ne_stale'`). The reusable inversion is in
+        [`RawChoice/Observe/Next/Thms`](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/RawChoice/Observe/Next/Thms.lean):
+        - a tree starting with request `f a` has only the pending call
+          `⟨f, a⟩` with no events (`obs_vis_pending_iff`);
+        - a history whose first event is `⟨f, a, y⟩` is that event before a
+          history of the continuation at `⌜y⌝` (`obs_vis_next_iff`);
+        - so the next pending call after one exchange is determined
+          (`obs_vis_next_pending_iff`), and different next requests give
+          different observations (`obs_ne_of_next_pending`).
     - Not covered:
       - The versioned-source certificate transport: the checks are made on
         the compiled table, not derived for every source in the fragment.
-      - Observation-level rejection of the pair, which needs a two-exchange
-        argument.
       - Several registers or non-`unit` block arguments.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL

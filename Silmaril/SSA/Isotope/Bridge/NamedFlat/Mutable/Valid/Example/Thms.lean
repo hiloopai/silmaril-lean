@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Mutable.Valid.Example.Defs
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Mutable.Valid.Thms
+public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.RawChoice.Observe.Next.Thms
 import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Mutable.Valid.Example
 
 /-! # Regression: a Boolean register written before a backedge
@@ -31,8 +32,15 @@ choice:
 So the actual mutable runs differ, and so do the versioned regions
 (`loopG_ne_staleG'`). The register is not reset between blocks.
 
-Not shown here: that the typed weak observations also differ (rejection).
-That needs a two-exchange observation argument.
+**Rejection, observationally** (`choiceObs_loop_ne_stale'`,
+`loop_stale_invalid'`). The bounded witness is the history "one completed
+event `query(inl ()) ↦ inr ()`, then pending at `query(inr ())`". It is in
+the typed weak observations of `loopR` from `r = inl ()`, under any choice,
+but not in those of `staleR`, whose history after the same event is pending
+at `query(inl ())`. This is the two-exchange separation
+`obs_ne_of_next_pending`. Through the compiled iff, it refutes compiled
+region validity of the two versioned elaborations. The refutation goes
+through observations, not through inequality of trees or syntax.
 -/
 
 public section
@@ -79,5 +87,20 @@ theorem loopG_ne_staleG' (ch : Choice Unit QOp) :
     region (choicePrimitive (false : Bool) ch) (fun _ => .inl .unit) loopG.erase ≠
       region (choicePrimitive (false : Bool) ch) (fun _ => .inl .unit) staleG.erase :=
   loopG_ne_staleG ch
+
+/-- **The typed weak observations differ** from `r = inl ()`. -/
+theorem choiceObs_loop_ne_stale' (ch : Choice Unit QOp) :
+    choiceObs (false : Bool) ch loopR exits (fun _ => .inl .unit) PE ≠
+      choiceObs (false : Bool) ch staleR exits (fun _ => .inl .unit) PE :=
+  choiceObs_loop_ne_stale ch
+
+/-- **The written loop and its stale variant are not compiled-valid.** -/
+theorem loop_stale_invalid'
+    (hg : LambdaSSA.Region.HasType ((BoundCtx.nil : BoundCtx (Ty Unit) 0).snoc UU).toList loopG.erase
+      (List.ofFn exitD))
+    (hg' : LambdaSSA.Region.HasType ((BoundCtx.nil : BoundCtx (Ty Unit) 0).snoc UU).toList staleG.erase
+      (List.ofFn exitD)) :
+    ¬ RepairedRegionValidity (false : Bool) hg hg' :=
+  loop_stale_invalid hg hg'
 
 end Silmaril.Isotope.Bridge.NamedFlat.RegisterExample

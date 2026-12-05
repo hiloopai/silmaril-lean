@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Mutable.Valid.Example.Defs
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Mutable.Valid.Thms
 public import Silmaril.Semantics.ITree.Signature.Thms
+public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.RawChoice.Observe.Next.Thms
 
 /-! # Proofs: the Boolean-register regression -/
 
@@ -206,5 +207,62 @@ theorem loopG_ne_staleG (ch : Choice Unit QOp) :
       (fun _ => .inl .unit : LambdaSSA.Semantics.Env (RAtom Unit QOp)) (fun _ => rfl),
     choiceRun_eq_versioned' ch staleR exits names staleR_accepted (fun _ => .inl .unit)
       (fun _ => .inl .unit : LambdaSSA.Semantics.Env (RAtom Unit QOp)) (fun _ => rfl), h]
+
+open LambdaSSA.Region (packedExitValue)
+open LetCase.Structural.Finite.Stop.PureAtom.RawChoice (obs obs_ne_of_next_pending)
+
+/-- The store holding `r = inl ()`. -/
+abbrev storeL : Reg → V1 := fun _ => .inl .unit
+
+/-- **The typed weak observations differ.** From `r = inl ()`, both runs ask
+`query(inl ())`; after the typed reply `inr ()`, the written loop is pending
+at `query(inr ())` and the stale variant at `query(inl ())`. -/
+theorem choiceObs_loop_ne_stale (ch : Choice Unit QOp) :
+    choiceObs (false : Bool) ch loopR exits storeL PE ≠ choiceObs (false : Bool) ch staleR exits storeL PE := by
+  unfold choiceObs
+  rw [choiceRun_resume ch loopR rfl, choiceRun_resume ch staleR rfl]
+  obtain ⟨k, hk, hk'⟩ := step_loop ch storeL .unit
+  obtain ⟨K, hK, hK'⟩ := resume_step ch loopR _ hk hk'
+  obtain ⟨j, hj, hj'⟩ := step_stale ch storeL .unit
+  obtain ⟨J, hJ, hJ'⟩ := resume_step ch staleR _ hj hj'
+  obtain ⟨k₂, hk₂, hk₂'⟩ := step_loop ch
+    (upd (upd (upd (upd storeL (N 10) .unit) (N 1) (.inr .unit)) (N 7) (.inr .unit)) (N 21) .unit) .unit
+  obtain ⟨K₂, hK₂, -⟩ := resume_step ch loopR _ hk₂ hk₂'
+  obtain ⟨j₂, hj₂, hj₂'⟩ := step_stale ch
+    (upd (upd (upd storeL (N 10) .unit) (N 1) (.inr .unit)) (N 21) .unit) .unit
+  obtain ⟨J₂, hJ₂, -⟩ := resume_step ch staleR _ hj₂ hj₂'
+  rw [hK, hJ, mapTree_vis', mapTree_vis', vis_bind, vis_bind]
+  refine obs_ne_of_next_pending (α := Unit) (Φ := QOp) (A := PE) (f := QOp.query) (g := QOp.query) (g' := QOp.query)
+    (Sum.inl PUnit.unit : CVal Unit QOp UU) _ _ (Sum.inr PUnit.unit : CVal Unit QOp UU)
+    (Sum.inr PUnit.unit : CVal Unit QOp UU) (Sum.inl PUnit.unit : CVal Unit QOp UU)
+    (fun r => (mapTree (mapTransfer ULift.down) (K₂ r) >>=
+      fun (out : LambdaSSA.Semantics.Interaction.Transfer (RAtom Unit QOp)) => pure (packedExitValue out.1 out.2) :
+        Tree (Event QOp (RAtom Unit QOp)) (Value (RAtom Unit QOp))))
+    (fun r => (mapTree (mapTransfer ULift.down) (J₂ r) >>=
+      fun (out : LambdaSSA.Semantics.Interaction.Transfer (RAtom Unit QOp)) => pure (packedExitValue out.1 out.2) :
+        Tree (Event QOp (RAtom Unit QOp)) (Value (RAtom Unit QOp)))) ?_ ?_ ?_
+  · show mapTree (mapTransfer ULift.down) (K (.inr unitV)) >>= _ = _
+    rw [hK', hK₂, mapTree_vis', vis_bind]
+    rfl
+  · show mapTree (mapTransfer ULift.down) (J (.inr unitV)) >>= _ = _
+    rw [hJ', hJ₂, mapTree_vis', vis_bind]
+    rfl
+  · intro h
+    simp at h
+
+/-- **The written loop and its stale variant are not compiled-valid.** The
+observation difference refutes the right side of the compiled iff. -/
+theorem loop_stale_invalid
+    (hg : LambdaSSA.Region.HasType ((BoundCtx.nil : BoundCtx (Ty Unit) 0).snoc UU).toList loopG.erase
+      (List.ofFn exitD))
+    (hg' : LambdaSSA.Region.HasType ((BoundCtx.nil : BoundCtx (Ty Unit) 0).snoc UU).toList staleG.erase
+      (List.ofFn exitD)) :
+    ¬ RepairedRegionValidity (false : Bool) hg hg' := by
+  intro hv
+  let ch₀ : Choice Unit QOp := fun _ _ => none
+  let ρ : BoundEnv (CVal Unit QOp) ((BoundCtx.nil : BoundCtx (Ty Unit) 0).snoc UU) :=
+    BoundEnv.snoc (fun i => i.elim0) (Sum.inl PUnit.unit)
+  exact choiceObs_loop_ne_stale ch₀
+    ((loop_stale_iff hg hg').mp hv ch₀ (fun f hf => (q_visible f hf).elim) ρ storeL storeL rfl rfl)
 
 end Silmaril.Isotope.Bridge.NamedFlat.RegisterExample
