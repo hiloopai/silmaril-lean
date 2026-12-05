@@ -201,7 +201,7 @@ class RouteTest(unittest.TestCase):
         line = reasons[0]
         self.assertTrue(line.startswith('A "tools/sqlite-x/'), line)
         self.assertNotIn("\n", line)
-        for text in ("::", "`", "<", ">", "[", "]", "*", "_", "~", "|", "&"):
+        for text in (":", "`", "<", ">", "~", "&"):
             self.assertNotIn(text, line.split(": ")[0])
         self.assertEqual(route.json.loads(line[2:line.index('": ') + 1]), path)
 

@@ -87,10 +87,10 @@ class Tree:
 
 
 def show(text):
-    """Untrusted text (paths, log names, errors) as one inert JSON string: no line breaks, no
-    leading `::` workflow command, nothing Markdown or HTML acts on."""
+    """Untrusted text (paths, log names, errors) as one inert JSON string: no line break, no
+    `::` workflow command, and nothing that closes the summary's code block or forms HTML."""
     quoted = json.dumps(str(text), ensure_ascii=True)
-    for char in "`~<>&|[]*_:":
+    for char in "`~<>&:":
         quoted = quoted.replace(char, f"\\u{ord(char):04x}")
     return quoted
 
