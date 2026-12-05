@@ -150,7 +150,7 @@ structure HeaderRow where
 /-- `I` is the instruction decoder's mnemonic domain. SQLELF's concrete specialization uses String. -/
 structure InstructionRow (I : Type) where
   path : String
-  section : String
+  sectionName : String
   mnemonic : I
   address : Nat
   operands : String
@@ -167,7 +167,7 @@ structure SectionRow where
 
 structure StringRow where
   path : String
-  section : String
+  sectionName : String
   value : String
   offset : Nat
   deriving DecidableEq, Repr
@@ -178,7 +178,7 @@ structure SymbolRow where
   demangledName : String
   imported : Bool
   exported : Bool
-  section : String
+  sectionName : String
   size : Nat
   version : Option String
   type : String
@@ -191,7 +191,7 @@ structure RelocationRow where
   info : Nat
   isRela : Bool
   purpose : String
-  section : Option String
+  sectionName : Option String
   symbol : Option String
   symbolTable : Option String
   type : String
