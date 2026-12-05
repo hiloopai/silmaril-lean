@@ -3462,6 +3462,56 @@ The continuation cannot jump back to its own label.
           `resetR` asks `qb((inl (), inl ()))` (`choiceObs_entry_ne_reset'`).
         - Through the iff, the reset is not compiled-valid
           (`entry_reset_invalid'`).
+    - **Selected live-outs**
+      ([`Mutable/Args/Live/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Thms.lean)).
+      This composes #8209's live-out payloads with the external-entry iff.
+      - `fields : K → List (V × Ty α)` selects ordered typed registers per
+        exit; a common selection is `fun _ => sel`.
+        - The exposed signature `liveD` keeps every exit index and gives
+          exit `i` the type `D i × (T₁ × (… × (Tₘ × unit)))`.
+        - The original payload and the register tuple are separate
+          components.
+      - The live-out table is `LiveOut.attach`: each exit `br k v` becomes
+        `br k (v, (x₁, …))`.
+      - `LiveSource` states the layout and the entry `br L p` on the source.
+        `LiveSource.toEntry` transports them to the live-out table:
+        - one-request rows (`oneRequestBlocks_attach'`);
+        - the same rows, labels and formals (`mem_attach'`);
+        - the same entry.
+
+        The register support is that of the live-out table: a selected
+        register that the source only writes is still an input.
+      - `choiceObs_attach'`: the live-out table's observations are
+        `choiceObsLive`, the original mutable run with each exit payload
+        projected to the original payload and the selected final values
+        (`LiveOut.run_project`).
+        - The final store is dropped.
+        - `obs_project_congr'`: unselected registers are not observed.
+      - `LiveSource.compiledRegionValidity_iff_choiceObsLive`: compiled
+        validity of the live-out tables iff equal live-out observations, for
+        every entry value, initial register values and matching stores.
+      - The typing certificate is `argsTypedD` on the live-out table at the
+        exposed signature. It is not derived from a typing of the original
+        table, since a register rebound by a `let` can change type.
+      - `obs_ne_of_next_ret` (in `RawChoice/Observe/Next/Thms`): runs with
+        the same first request that return different typed values after the
+        same reply have different observations.
+      - Tests
+        ([`Mutable/Args/Live/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Example/Thms.lean)):
+        - The entry argument is `p : unit + unit`, and the registers are `b`
+          and `a`. The selection is `a`.
+        - All three tables request `q((p, (b, a)))` and exit through `X`
+          with `()`:
+          - `liveR` writes the reply to `a`;
+          - `keepR` does not write;
+          - `bR` writes the reply to both `a` and `b`.
+        - `live_keep_invalid'`: from all inputs `inl ()` and the reply
+          `inr ()`, the final `a` differs, so `liveR` and `keepR` are not
+          compiled-valid with the live-out.
+        - `live_keep_drop_valid'`: with the final store dropped, they are
+          compiled-valid.
+        - `live_b_valid'`: `liveR` and `bR` differ only in the unselected
+          `b` and are compiled-valid with the live-out.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3469,7 +3519,8 @@ The continuation cannot jump back to its own label.
         versioner's support.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
-      - Silent forwarding rows and exposed live-outs.
+      - Silent forwarding rows. A typing of live-out tables derived from
+        the original table's typing.
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
 

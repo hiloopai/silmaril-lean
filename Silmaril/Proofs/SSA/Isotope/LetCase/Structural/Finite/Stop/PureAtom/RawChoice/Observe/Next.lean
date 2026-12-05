@@ -86,4 +86,19 @@ theorem obs_ne_of_next_pending_proof {A : Ty α} {f g g' : Φ} (a : CVal α Φ (
   rw [h, obs_vis_next_pending_iff_proof a k' y b' k₂' hk'] at m
   exact hne m
 
+theorem obs_ne_of_next_ret_proof {A : Ty α} {f : Φ} (a : CVal α Φ (instrSrc (τ := Ty α) f))
+    (k k' : _root_.Silmaril.Isotope.Value (RAtom α Φ) → RTree α Φ) (y : CVal α Φ (instrTrg (τ := Ty α) f))
+    (v v' : CVal α Φ A) (hk : k (encodeValue _ _ y) = pure (encodeValue _ A v))
+    (hk' : k' (encodeValue _ _ y) = pure (encodeValue _ A v')) (hne : v ≠ v') :
+    obs A (vis (Event.call f (encodeValue _ _ a)) k) ≠ obs A (vis (Event.call f (encodeValue _ _ a)) k') := by
+  intro h
+  have hm : ((.ok v, FreeMonoid.of ⟨f, a, y⟩ * 1) : Except (CCall α Φ) (CVal α Φ A) × FreeMonoid (CEvent α Φ)) ∈
+      obs A (vis (Event.call f (encodeValue _ _ a)) k) := by
+    rw [obs_vis_next_iff_proof a k y, hk]
+    exact (obs_pure_iff v _).mpr rfl
+  rw [h, obs_vis_next_iff_proof a k' y, hk'] at hm
+  have e := (obs_pure_iff v' _).mp hm
+  simp only [Prod.mk.injEq, Except.ok.injEq] at e
+  exact hne e.1
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.RawChoice
