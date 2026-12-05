@@ -28,6 +28,11 @@ They compare exact ordered tables, page counts, and the malformed referenced
 chunk. The malformed control is intentionally selected, so the relation does
 not claim to erase a reachable physical error.
 
+The reversed-schema bytes can be regenerated with the pinned PyArrow producer
+using [`GenerateReversed.py`](../../scripts/parquet-int32-byte-array-group/GenerateReversed.py).
+The normative clause inventory for extending this profile is tracked in
+[`parquet-normative-coverage-inventory.md`](parquet-normative-coverage-inventory.md).
+
 Scoped build:
 
 ```sh
