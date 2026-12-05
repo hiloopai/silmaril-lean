@@ -225,4 +225,27 @@ theorem eval_extend (b : Block Γ ks input) (v : BoolMatrix n) {t : Term} {x : V
     t.eval b.decls (b.extend ρ v) = some x :=
   append_term (extend_agrees b ρ v) t h
 
+theorem eval_append (h : Agrees Γ ρ τ) {t : Term} {v : Val} (he : t.eval Γ ρ = some v) :
+    t.eval (Γ ++ Δ) τ = some v := append_term h t he
+
+/-- Sortedness makes variables Boolean, whether or not the equations hold. -/
+theorem assertions_boolean (b : Block Γ ks input) (hs : Sorted b.decls ρ) {v : BoolMatrix n}
+    (hi : Evaluates Γ ρ input v) (t : Term) (ht : t ∈ b.asserts) :
+    ∃ flag : Bool, t.eval b.decls ρ = some (.bool flag) := by
+  let values (j : Nat) (a c : Fin n) : Bool :=
+    match ρ (b.names (j, a, c)) with | .bool x => x | _ => false
+  have hv (j : Nat) (hj : j ≤ ks.length) : Evaluates b.decls ρ (cells b.names j) (values j) := by
+    intro a c
+    have ht := hs (b.names (j,a,c), .bool) (List.mem_append_right _ (decl_mem b.names a c hj))
+    rw [eval_cell b hj]
+    cases hq : ρ (b.names (j,a,c)) <;> simp_all [values, Val.hasSort]
+  rcases List.mem_append.mp ht with h0 | hstep
+  · obtain ⟨⟨a,c⟩, _, rfl⟩ := List.mem_map.mp h0
+    exact ⟨_, eq_eval (hv 0 (Nat.zero_le _) a c) (append_term (fun _ _ => rfl) _ (hi a c))⟩
+  · obtain ⟨⟨k,j⟩, hj, hm⟩ := List.mem_flatMap.mp hstep
+    obtain ⟨⟨a,c⟩, _, rfl⟩ := List.mem_map.mp hm
+    have hb := List.snd_lt_of_mem_zipIdx hj
+    rw [Nat.add_zero] at hb
+    exact ⟨_, eq_eval (hv (j+1) hb a c) (eval_stages [k] _ _ (hv j (Nat.le_of_lt hb)) a c)⟩
+
 end Silmaril.Proofs.Logic.Smt.FiniteGuarded.Staged

@@ -54,4 +54,17 @@ theorem eval_extend (b : Block Γ ks input) (v : BoolMatrix n) {t : Term} {x : V
     t.eval b.decls (b.extend ρ v) = some x :=
   Proofs.Logic.Smt.FiniteGuarded.Staged.eval_extend b v h
 
+/-- A successful original evaluation survives appending declarations under
+any model agreeing on the original declarations. -/
+theorem eval_append {Δ : List (String × Ty)} {τ : Model} (h : Agrees Γ ρ τ) {t : Term} {v : Val}
+    (he : t.eval Γ ρ = some v) : t.eval (Γ ++ Δ) τ = some v :=
+  Proofs.Logic.Smt.FiniteGuarded.Staged.eval_append h he
+
+/-- Stage equations are Boolean in a sorted model with Boolean inputs, even
+when false. Useful for transporting truth back from a larger context. -/
+theorem assertions_boolean (b : Block Γ ks input) (hs : Sorted b.decls ρ) {v : BoolMatrix n}
+    (hi : Evaluates Γ ρ input v) (t : Term) (ht : t ∈ b.asserts) :
+    ∃ flag : Bool, t.eval b.decls ρ = some (.bool flag) :=
+  Proofs.Logic.Smt.FiniteGuarded.Staged.assertions_boolean b hs hi t ht
+
 end Silmaril.Logic.Smt.FiniteGuarded.Staged

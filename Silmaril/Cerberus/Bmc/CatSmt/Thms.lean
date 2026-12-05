@@ -28,6 +28,11 @@ theorem eval_bindingTerms {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {α 
     (bindingTerms ι ts e a b).eval Γ ρ = some (.bool (e.evalBinding η rs a b)) :=
   Proofs.evalBinding h href e a b
 
+/-- Interpret one check on a matrix whose cells already have a Boolean interpretation. -/
+theorem eval_checkTerm {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ts : TermMatrix n} {rs : Matrix n}
+    (hr : ∀ a b, (ts a b).eval Γ ρ = some (.bool (rs a b))) (k : CheckKind) :
+    (checkTerm k ts).eval Γ ρ = some (.bool (k.test rs)) := Proofs.evalCheck hr k
+
 /-- Check results agree in source order. Name and binding errors also agree. -/
 theorem eval_compileChecks {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ι : Inputs n} {η : Env n}
     (h : Interprets Γ ρ ι η) (p : Program) :
