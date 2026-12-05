@@ -2532,6 +2532,16 @@ The continuation cannot jump back to its own label.
     order. Soundness of syntactic LetIter refinement for these orders remains
     open: it needs monotone whiskering, case and `contextualLoop`, which main
     does not provide for strong Elgot Freyd models.
+    Syntactic LetIter refinement is sound in ordered strong Elgot Freyd models
+    ([`Ordered.denote_le_of_refinement`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Thms.lean)).
+    `Ordered.Laws` fixes the four semantic premises: monotone composition,
+    monotone left whiskering, monotone copairing and monotone categorical
+    iteration. Monotonicity of `extend`, `bind`, `pair`, `caseWithContext` and
+    `contextualLoop` is derived from these, not assumed. Equational soundness
+    comes from the existing `denote_equiv_of_coherent_shared_tensor`.
+    Through #7827 this gives `denoteRegion_le_of_refinement`: a refinement
+    between compiled programs orders the original native regions.
+    Completeness is not claimed.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
