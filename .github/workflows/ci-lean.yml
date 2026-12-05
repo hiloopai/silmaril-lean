@@ -181,6 +181,15 @@ jobs:
       !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
     name: check on prove
     runs-on: ubuntu-24.04
+    # On main's push it holds `main-prove-<sha>`, which Pages' build of the same commit joins, so
+    # that build waits, pending and without a runner, until these checks are done (pages.yml).
+    # Elsewhere the group is this run's own.
+    concurrency:
+      group: >-
+        ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        && format('main-prove-{0}', github.sha)
+        || format('ci-prove-{0}-{1}', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
     outputs:
       full-suite: ${{ steps.targets.outputs.full-suite }}
     # Main after a toolchain change, or a seed dispatch, may build cold: 90 minutes.

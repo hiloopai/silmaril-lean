@@ -29,8 +29,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # On push, the build waits for CI's checks of the same commit, so its prove session does not
+  # share the worker with them: this job polls only until CI's `check on prove` job has started
+  # (or CI skipped it, or finished), at most 20 minutes, and the build then joins that job's
+  # concurrency group, where it waits pending, holding no runner. The token stays a `push` token.
+  # It always succeeds, so the jobs after the build never skip on its account (a manual run skips
+  # the wait).
+  ci-checks:
     if: github.repository == 'hiloopai/silmaril-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /scripts/ci-wait-for-job.py
+          sparse-checkout-cone-mode: false
+      - name: Wait until CI's checks of this commit hold their group
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/ci-wait-for-job.py --repo "$GITHUB_REPOSITORY" --workflow ci.yml
+          --event push --sha "$GITHUB_SHA" --job "lean / check on prove"
+
+  build:
+    needs: ci-checks
+    if: github.repository == 'hiloopai/silmaril-lean'
+    concurrency:
+      group: >-
+        ${{ github.event_name == 'push' && format('main-prove-{0}', github.sha)
+        || format('pages-{0}-{1}', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
