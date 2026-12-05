@@ -15,7 +15,7 @@ open Silmaril Silmaril.Wasm Silmaril.Wasm.Binaryen.Toolkit
 open Silmaril.Formats.SExpEncoding Silmaril.Formats.SExpEncoding.Wat
 
 /-- Read a canonical module rendering through the executable WAT lexer and source parser. -/
-def canonicalReadback? (m : Wasm.Module) (_ : WatProfile m) : Option Wasm.Module := do
+def canonicalReadback? (m : Wasm.Module) : Option Wasm.Module := do
   let tree ← moduleSyntax? m
   let text ← renderWatDocument? tree
   let parsed ← sexpWatFullExec? .core3 text

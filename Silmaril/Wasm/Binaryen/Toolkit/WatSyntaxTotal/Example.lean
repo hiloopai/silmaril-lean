@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Thms
+public meta import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 
 /-! # `WatProfile` is not vacuous
 
@@ -47,5 +48,7 @@ theorem incr_profile : WatProfile incr := by
 theorem incr_render : ∃ x text, moduleSyntax? incr = some x ∧
     Binaryen.Toolkit.renderWatDocument? x = some text ∧ Text.Core.Encodes text incr :=
   renderModule_complete incr_profile
+
+#guard (canonicalReadback? incr).isSome
 
 end Silmaril.Wasm.Binaryen.Toolkit.Wat.Total.Example

@@ -25,6 +25,7 @@ printable output. `Out o` and `OutL o` are "`o` is `some` of printable output".
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Text
+open Silmaril.Formats.SExpEncoding.Wat
 
 /-! ## Productions -/
 
@@ -94,10 +95,24 @@ theorem renderModule_complete {m : Wasm.Module} (h : WatProfile m) :
   obtain ⟨text, ht, hlex⟩ := renderWatDocument?_complete hd
   exact ⟨x, text, hx, ht, x, hlex, moduleSyntax?_sound hx⟩
 
+/-- **Renderer totality with executable lexical read-back.** The profile guarantees a canonical
+syntax tree, rendered text, and exact result from the executable WAT lexer. -/
+theorem renderModule_exec_total {m : Wasm.Module} (h : WatProfile m) :
+    ∃ x text, moduleSyntax? m = some x ∧ renderWatDocument? x = some text ∧
+      sexpWatFullExec? .core3 text = some x :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.renderModule_exec_total h
+
 /-- **Executable read-back.** A successful read through the full WAT lexer and source parser
 returns exactly the abstract module whose canonical syntax was built. -/
-theorem canonicalReadback?_eq {m m' : Wasm.Module} (h : WatProfile m)
-    (hr : canonicalReadback? m h = some m') : m' = m :=
-  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalReadback?_eq h hr
+theorem canonicalReadback?_eq {m m' : Wasm.Module}
+    (hr : canonicalReadback? m = some m') : m' = m :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalReadback?_eq hr
+
+/-!
+`renderModule_exec_total` discharges executable lexer completeness for canonical output on
+`WatProfile`. A total `canonicalReadback?` theorem still needs parser completeness for the
+canonical tree. Once `Wat.parseSupported?` is shown to return a module on that tree,
+`parseSupported?_sound` and `Text.Core.encodes_functional` identify it with the source module.
+-/
 
 end Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
