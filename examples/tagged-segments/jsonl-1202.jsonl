@@ -1,0 +1,9 @@
+ {"id":0, "text":"naïve quote\"d zero alpha café \u00e9 café line\nbreak \ud83d\ude00 alpha \u00e9", "n":[-560, 4.11e0], "ok":false}	
+{"id":1, "text":"alpha \ud83d\ude00 café 猫 zero zero \ud83d\ude00 alpha \ud83d\ude00 \ud83d\ude00 quote\"d alpha 猫 alpha", "n":[141, 17.37e0], "ok":true}
+{"id":2, "text":"zero naïve café \ud83d\ude00 \ud83d\ude00 zero 猫 line\nbreak café \u00e9 Ωmega café \ud83d\ude00 alpha \ud83d\ude00 猫 tab\t zero", "n":[89, 54.99e-1], "ok":false}
+{"id":3, "text":"猫 slash\/ naïve Ωmega slash\/ 猫 café \ud83d\ude00 😀 \u00e9", "n":[14, 43.93e0], "ok":false}
+ {"id":4, "text":"quote\"d naïve slash\/ line\nbreak naïve tab\t quote\"d alpha zero café slash\/ \u00e9 \ud83d\ude00 slash\/ line\nbreak line\nbreak Ωmega", "n":[-282, 76.63e1], "ok":false}	
+{"id":5, "text":"tab\t Ωmega zero café alpha Ωmega Ωmega 😀 zero", "n":[184, 87.57e-1], "ok":null}
+ {"id":6, "text":"tab\t", "n":[-272, 21.78e-3], "ok":false}	
+{"id":7, "text":"Ωmega 猫 quote\"d quote\"d tab\t", "n":[-834, 21.57e0], "ok":null}
+ {"id":8, "text":"\u00e9 😀 Ωmega quote\"d line\nbreak zero quote\"d 猫 naïve café naïve naïve 猫 zero", "n":[-522, 1.62e3], "ok":null}	
