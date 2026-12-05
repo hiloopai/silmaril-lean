@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Cerberus.Bmc.CoreVariadic.Defs
 public import Silmaril.Cerberus.Bmc.CoreDirectFork.Defs
+public import Silmaril.Cerberus.Core.Dynamics.Defs
 import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.CoreVariadic.Scope
 
 @[expose] public section
 
@@ -43,6 +45,28 @@ theorem lowers_exact (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) (r 
 theorem generate_exact (ρ : CoreGuard.Bindings Sym σ) (e : E M a) (g : Generated σ)
     (h : generate ρ e = some g) : Lowers ρ [] e g.val ∧ Exact [] e g.val :=
   Proofs.Cerberus.Bmc.CoreVariadic.generate_exact ρ e g h
+
+/-- On binary parallel syntax, a variadic receipt entails the existing scope
+derivation. This is a scope theorem, not equality between Preexec outputs. -/
+theorem Lowers.toScoped {ρ : CoreGuard.Bindings Sym σ} {p : Path} {e : E M a} {r : Result σ}
+    (h : Lowers ρ p e r) (hb : BinaryPar e) : ∃ t, ScopedBody.Scoped ρ e t :=
+  Proofs.Cerberus.Bmc.CoreVariadic.to_scoped ρ p e r h hb
+
+open Core.Dynamics in
+/-- A checked variadic let uses the old RHS evaluation and pattern-match
+agreement. Only the child receipt at slot 0 uses the extended environment. -/
+theorem Lowers.let_rhs_sound {ρ : CoreGuard.Bindings Sym σ} {p : Path} {s : Sym} {ann pann : List Annot}
+    {rhs : Pexpr Codec.wireModel BaseType Sym} {e : E Codec.wireModel a} {r : Result σ}
+    (h : Lowers ρ p (.mk ann (.let_ (.mk pann (.base (some s, .boolean))) rhs e)) r) :
+    ∃ (g : Guard σ) (rhs' : PE) (n : Nat),
+      Lowers (CoreLet.extend ρ s g) (child p 0) e r ∧ CoreGuard.Lowers ρ rhs rhs' g ∧
+      ∀ (file : Program) (env : Env) (v : σ) (fuel : Nat), n ≤ fuel →
+        (∀ t b, ρ t = some b → env.lookup t = some (boolean (b v))) →
+        evalUpdate ∅ fuel file rhs' env = .ok (boolean (g v)) ∧
+        matchPattern (.mk pann (.base (some s, .boolean))) (boolean (g v)) = some [(s, boolean (g v))] ∧
+        (∀ t b, CoreLet.extend ρ s g t = some b →
+          (extendEnv [(s, boolean (g v))] env).lookup t = some (boolean (b v))) :=
+  Proofs.Cerberus.Bmc.CoreVariadic.let_rhs_sound h
 
 /-- Body-only plans have no initial vertices, and partitioning preserves action order. -/
 theorem source_carrier (p : Plan σ) (deps : DependencyCandidates) :

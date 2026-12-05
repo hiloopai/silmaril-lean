@@ -58,4 +58,52 @@ private def inactive : EE := .mk [] (.if_ (cond false) (par [skip, skip, fence .
 #guard (generate ρ (par [skip])).isNone
 #guard (generate ρ (.mk [] (.if_ (cond true) skip (par [skip, skip, .mk [] (.wait 0)])))).isNone
 
+private abbrev PE := Pexpr Codec.wireModel BaseType Sym
+private def input : Sym := ⟨⟨[]⟩, 10, .none⟩
+private def x : Sym := ⟨⟨[]⟩, 11, .id "outer"⟩
+private def shadow : Sym := ⟨⟨[]⟩, 11, .id "shadow"⟩
+private def ref (s : Sym) : PE := .mk [] .boolean (.sym s)
+private def binder (s : Sym) : Pattern Sym := .mk [] (.base (some s, .boolean))
+private def bind (s : Sym) (rhs : PE) (e : EE) : EE := .mk [] (.let_ (binder s) rhs e)
+private def on (s : Sym) : EE := .mk [] (.if_ (ref s) (fence .pos) (fence .pos))
+private def outer : Bmc.CoreGuard.Bindings Sym Bool := fun s =>
+  if s.key = input.key then some id else none
+private def shadowed : EE := bind shadow (.mk [] .boolean (.not (ref shadow))) (on x)
+private def withLet : EE := bind x (ref input) (weak (par [on x, shadowed, on x]) (on x))
+
+-- The inner RHS reads the outer key, despite a different display name. The
+-- inner value reverses the guard only in the middle arm, not in the sibling
+-- arm or the parent's continuation. Binding adds no event or thread slot.
+#guard match generate outer withLet with
+  | none => false
+  | some g =>
+    let r := g.val
+    let s := r.plan.sourceInput ⟨[], [], []⟩
+    let paths := [[0,0,0,0], [0,0,0,1], [0,0,1,0,0], [0,0,1,0,1], [0,0,2,0], [0,0,2,1], [0,1,0], [0,1,1]]
+    let yes := [[0,0,0,0], [0,0,1,0,1], [0,0,2,0], [0,1,0]]
+    let no := [[0,0,0,1], [0,0,1,0,0], [0,0,2,1], [0,1,1]]
+    let left := (paths.take 6).map pathId
+    let right := (paths.drop 6).map pathId
+    r.rows.map Prod.fst == paths && ids r.preexec == paths.map pathId &&
+      (ids r.preexec).map s.threadOf == [2,2,3,3,4,4,1,1] &&
+      (r.plan.layout 0 1).parents == [(1,0),(2,0),(3,0)] &&
+      r.preexec.po.isEmpty && r.preexec.asw == left.flatMap (fun a => right.map (a, ·)) &&
+      (ids r.preexec).filter (activeB r.preexec true) == yes.map pathId &&
+      (ids r.preexec).filter (activeB r.preexec false) == no.map pathId
+
+private def binaryLet : EE := bind x (ref input) (par [shadowed, on x])
+example (g : Generated Bool) (h : generate outer binaryLet = some g) :
+    ∃ t, Bmc.ScopedBody.Scoped outer binaryLet t := by
+  apply (generate_exact outer binaryLet g h).1.toScoped
+  simp [binaryLet, shadowed, bind, par, on, fence, BinaryPar]
+
+private def wrongType : PE := .mk [] (.loaded .integer) (.sym input)
+private def nestedRhs : PE := .mk [] .boolean (.let_ (binder x) (cond true) (ref x))
+#guard (generate outer (bind x wrongType skip)).isNone
+#guard (generate outer (bind x nestedRhs skip)).isNone
+#guard (generate outer (bind x (ref x) skip)).isNone
+#guard (generate outer (par [bind x (cond true) skip, skip, on x])).isNone
+#guard (generate outer (.mk [] (.if_ (cond true) skip (bind x wrongType skip)))).isNone
+#guard (generate outer (.mk [] (.wseq (binder x) (fence .pos) (on x)))).isNone
+
 end Silmaril.Tests.Cerberus.BmcCoreVariadic

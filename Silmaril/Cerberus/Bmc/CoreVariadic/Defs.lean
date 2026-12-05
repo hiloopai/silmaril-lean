@@ -107,6 +107,17 @@ abbrev E (M : MemoryModel) (a : Type) := Expr M a BaseType Sym
 abbrev Row := Path × CoreActionMetadata.Entry
 abbrev Occurrence (M : MemoryModel) (a : Type) := Path × PolarizedAction M a BaseType Sym
 
+/-- On an admitted body, restrict only the arities representable by the
+original `ScopedBody.Scope`. This is not an acceptance check. -/
+def BinaryPar (e : E M a) : Prop :=
+  match e with
+  | .mk _ (.if_ _ x y) | .mk _ (.wseq _ x y) | .mk _ (.sseq _ x y) | .mk _ (.par [x, y]) =>
+    BinaryPar x ∧ BinaryPar y
+  | .mk _ (.let_ _ _ x) | .mk _ (.bound x) => BinaryPar x
+  | .mk _ (.par _) => False
+  | _ => True
+termination_by structural e
+
 mutual
 /-- Static DFS leaves in the admitted syntax, including inactive branches.
 Enumeration alone is not an acceptance check. -/
@@ -115,7 +126,7 @@ def occurrences (p : Path) (e : E M a) : List (Occurrence M a) :=
   | .mk _ (.action act) => [(p, act)]
   | .mk _ (.if_ _ x y) | .mk _ (.wseq _ x y) | .mk _ (.sseq _ x y) =>
       occurrences (child p 0) x ++ occurrences (child p 1) y
-  | .mk _ (.bound x) => occurrences (child p 0) x
+  | .mk _ (.let_ _ _ x) | .mk _ (.bound x) => occurrences (child p 0) x
   | .mk _ (.par xs) => armOccurrences p 0 xs
   | _ => []
 termination_by sizeOf e
@@ -160,30 +171,41 @@ structure Exact (p : Path) (e : E M a) (r : Result σ) : Prop where
 mutual
 /-- A syntax- and path-indexed receipt. No effectful result or continuation
 input is supplied: every admitted expression has false drop-continuation. -/
-inductive Lowers (ρ : CoreGuard.Bindings Sym σ) : Path → E M a → Result σ → Prop where
-  | pure {p : Path} {ann : List Annot} {pe : Pexpr M BaseType Sym} : Lowers ρ p (.mk ann (.pure pe)) .empty
-  | action {p : Path} {ann : List Annot} {act : PolarizedAction M a BaseType Sym} {entry : CoreActionMetadata.Entry} :
+inductive Lowers : CoreGuard.Bindings Sym σ → Path → E M a → Result σ → Prop where
+  | pure {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann : List Annot} {pe : Pexpr M BaseType Sym} :
+      Lowers ρ p (.mk ann (.pure pe)) .empty
+  | action {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann : List Annot}
+      {act : PolarizedAction M a BaseType Sym} {entry : CoreActionMetadata.Entry} :
       CoreActionMetadata.classify (pathId p) act = some entry →
       Lowers ρ p (.mk ann (.action act)) (.action p entry)
-  | weak {p : Path} {ann pann : List Annot} {ty : BaseType} {x y : E M a} {l r : Result σ} :
+  | weak {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot} {ty : BaseType}
+      {x y : E M a} {l r : Result σ} :
       Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
       Lowers ρ p (.mk ann (.wseq (.mk pann (.base (none, ty))) x y)) (l.seq .weak r)
-  | strong {p : Path} {ann pann : List Annot} {ty : BaseType} {x y : E M a} {l r : Result σ} :
+  | strong {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot} {ty : BaseType}
+      {x y : E M a} {l r : Result σ} :
       Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
       Lowers ρ p (.mk ann (.sseq (.mk pann (.base (none, ty))) x y)) (l.seq .strong r)
-  | branch {p : Path} {ann : List Annot} {c : Pexpr M BaseType Sym} {x y : E M a} {l r : Result σ} {g : Guard σ} :
+  | branch {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann : List Annot}
+      {c : Pexpr M BaseType Sym} {x y : E M a} {l r : Result σ} {g : Guard σ} :
       CoreGuard.produce ρ c = some g → Lowers ρ (child p 0) x l → Lowers ρ (child p 1) y r →
       Lowers ρ p (.mk ann (.if_ c x y)) (Result.branch g l r)
-  | bound {p : Path} {ann : List Annot} {x : E M a} {r : Result σ} :
+  | let_ {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann pann : List Annot}
+      {s : Sym} {rhs : Pexpr M BaseType Sym} {x : E M a} {r : Result σ} {g : Guard σ} :
+      CoreGuard.produce ρ rhs = some g → Lowers (CoreLet.extend ρ s g) (child p 0) x r →
+      Lowers ρ p (.mk ann (.let_ (.mk pann (.base (some s, .boolean))) rhs x)) r
+  | bound {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann : List Annot} {x : E M a} {r : Result σ} :
       Lowers ρ (child p 0) x r → Lowers ρ p (.mk ann (.bound x)) r
-  | par {p : Path} {ann : List Annot} {xs : List (E M a)} {rs : List (Result σ)} :
+  | par {ρ : CoreGuard.Bindings Sym σ} {p : Path} {ann : List Annot}
+      {xs : List (E M a)} {rs : List (Result σ)} :
       2 ≤ xs.length → LowersArms ρ p 0 xs rs → Lowers ρ p (.mk ann (.par xs)) (.par rs)
 
 /-- Enumerate the source list with its actual child indices, not a synthetic
 binary bracket or a thread ID. -/
-inductive LowersArms (ρ : CoreGuard.Bindings Sym σ) : Path → Nat → List (E M a) → List (Result σ) → Prop where
-  | nil {p : Path} {i : Nat} : LowersArms ρ p i [] []
-  | cons {p : Path} {i : Nat} {x : E M a} {xs : List (E M a)} {r : Result σ} {rs : List (Result σ)} :
+inductive LowersArms : CoreGuard.Bindings Sym σ → Path → Nat → List (E M a) → List (Result σ) → Prop where
+  | nil {ρ : CoreGuard.Bindings Sym σ} {p : Path} {i : Nat} : LowersArms ρ p i [] []
+  | cons {ρ : CoreGuard.Bindings Sym σ} {p : Path} {i : Nat} {x : E M a}
+      {xs : List (E M a)} {r : Result σ} {rs : List (Result σ)} :
       Lowers ρ (child p i) x r → LowersArms ρ p (i + 1) xs rs → LowersArms ρ p i (x :: xs) (r :: rs)
 end
 
@@ -212,6 +234,12 @@ def certify (ρ : CoreGuard.Bindings Sym σ) (p : Path) (e : E M a) :
       let l ← certify ρ (child p 0) x
       let r ← certify ρ (child p 1) y
       return ⟨.branch g l.val r.val, .branch h l.property r.property⟩
+  | .mk _ (.let_ (.mk _ (.base (some s, .boolean))) rhs x) =>
+    match h : CoreGuard.produce ρ rhs with
+    | none => none
+    | some g => do
+      let r ← certify (CoreLet.extend ρ s g) (child p 0) x
+      return ⟨r.val, .let_ h r.property⟩
   | .mk _ (.bound x) => do
     let r ← certify ρ (child p 0) x
     return ⟨r.val, .bound r.property⟩

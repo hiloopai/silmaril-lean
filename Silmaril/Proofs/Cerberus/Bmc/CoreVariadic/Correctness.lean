@@ -181,6 +181,9 @@ theorem lowers_exact (ρ : Bmc.CoreGuard.Bindings Sym σ) (p : Path) (e : E M a)
         simp only [Result.branch, Plan.branch, signatures, List.map_append, sig_guard]
         exact congrArg₂ List.append l.aligned r.aligned,
       by rw [occurrences]; exact append_matches l.rows r.rows⟩
+  | let_ _ h =>
+    have x := lowers_exact _ _ _ _ h
+    exact ⟨x.lawful, x.aligned, by rw [occurrences]; exact x.rows⟩
   | bound h =>
     have x := lowers_exact ρ _ _ _ h
     exact ⟨x.lawful, x.aligned, by rw [occurrences]; exact x.rows⟩
