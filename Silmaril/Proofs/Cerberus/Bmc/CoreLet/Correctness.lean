@@ -13,7 +13,7 @@ open Core.Dynamics hiding Bindings
 
 variable {σ : Type}
 
-private theorem extend_agrees {ρ : Bmc.CoreGuard.Bindings Sym σ} {env : Env} {v : σ}
+theorem extend_agrees {ρ : Bmc.CoreGuard.Bindings Sym σ} {env : Env} {v : σ}
     (henv : ∀ t b, ρ t = some b → env.lookup t = some (boolean (b v))) (s : Sym) (g : Guard σ) :
     ∀ t b, extend ρ s g t = some b → (env.insert s (boolean (g v))).lookup t = some (boolean (b v)) := by
   intro t b hb

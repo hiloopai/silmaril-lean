@@ -11,6 +11,13 @@ namespace Silmaril.Cerberus.Bmc.CoreLet
 open Core Preexec
 open Core.Dynamics hiding Bindings
 
+/-- Updating one binding preserves agreement in the child scope, including
+references with the same key but a different symbol description. -/
+theorem extend_agrees {σ : Type} {ρ : CoreGuard.Bindings Sym σ} {env : Env} {v : σ}
+    (henv : ∀ t b, ρ t = some b → env.lookup t = some (boolean (b v))) (s : Sym) (g : Guard σ) :
+    ∀ t b, extend ρ s g t = some b → (env.insert s (boolean (g v))).lookup t = some (boolean (b v)) :=
+  Proofs.Cerberus.Bmc.CoreLet.extend_agrees henv s g
+
 /-- A produced guard agrees with the existing concrete pure evaluator on the
 annotation-erased let. The premise concerns only the *outer* bindings; the
 proof derives agreement for the body scope from evaluation of the RHS. -/
