@@ -1,0 +1,72 @@
+release = "8.12.0"
+commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "semantic-only"
+extends = "docs/projects/redis-c1/experimental/stream-generated-ids.toml"
+observation = ["autoID derivation", "clockContributes decidability", "autoStep projection", "time insensitivity behind last.ms", "milliseconds time projection"]
+
+[sources."src/server.c"]
+sha256 = "7f30ba83792e79bbb7d76a493cb33e8b4fcaa60b20add9ae5b23d7cb074fdd9e"
+lines = ["263-277", "1450-1462", "4222-4290"]
+notes = [
+  "commandTimeSnapshot() (line 263): returns server.cmd_time_snapshot, the per-command-execution cached millisecond time",
+  "enterExecutionUnit (line 1450): guards the snapshot with server.execution_nesting; only nesting 0→1 takes a new snapshot",
+  "call() (lines 4222–4290): calls enterExecutionUnit(1, call_timer) at ~line 4288 before executing the handler",
+]
+
+[sources."src/multi.c"]
+sha256 = "a7c912855c0956e7b530862d353d21188b3d889b4d775aea17d050ec4bda7fff"
+lines = ["127-257"]
+notes = [
+  "execCommand (line 127): iterates c->mstate.commands[j] and calls call(c, CMD_CALL_FULL) for each",
+  "Inside EXEC, the outer call() transitions nesting 0→1 (taking a snapshot); inner call()s transition 1→2 (skipping the snapshot)",
+  "All queued commands therefore share the same commandTimeSnapshot()",
+]
+
+[sources."src/t_stream.c"]
+sha256 = "d3d669c39a13a8914ab97ad60e850fb4f279314e4acb09573f13712ce2d3f453"
+lines = ["349-358"]
+notes = [
+  "streamNextID (lines 349–358): implements bare-* ID derivation using commandTimeSnapshot()",
+]
+
+[exec_time_sharing]
+mechanism = "enterExecutionUnit nesting guard"
+effect = "All EXEC slots share one commandTimeSnapshot()"
+standalone = "Each standalone command gets its own snapshot via call() → enterExecutionUnit at nesting 0"
+implemented = false
+reason = "This tranche covers standalone clocked replay only; EXEC batching is a future extension"
+
+[monotonicity]
+input_clock = "unconstrained"
+output_ids = "monotonically increasing (consequence of candidate derivation and compare check)"
+distinction = "The model's existing ClockedSession/ClockedStore uses Lifetime.Millis with a nondecreasing advance model for key expiry. The XADD command-time snapshot is a separate clock with no monotonicity requirement."
+
+[lean]
+definitions = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Basic.lean"
+checks = "lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Checks"
+checked = [
+  "autoID_eq_candidate",
+  "autoID_advance",
+  "autoID_nonzero",
+  "autoID_clock",
+  "autoID_succ",
+  "autoStep_eq",
+  "auto_time_insensitive_behind",
+  "milliseconds_time_projection",
+]
+witnesses = [
+  "clock sensitivity (different now → different autoID)",
+  "compensation (now ≤ last.ms → successor rule)",
+  "carry (maxed sequence increments millisecond)",
+  "clockContributes decidability",
+  "autoStep matches Generated.step at concrete stores",
+  "time insensitivity (two behind-clocks produce same result)",
+  "milliseconds projection (ms-* fully time-independent)",
+]
+
+[excluded]
+forms = ["EXEC batched replay", "command parser/wire admission for bare-*", "WATCH", "expiry integration", "generated trim"]
+integration = ["ClockedSession.Millis unification", "Data.Sequential routing of bare-*"]
