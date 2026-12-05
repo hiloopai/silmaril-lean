@@ -1,0 +1,24 @@
+{
+  "acl2": {
+    "commit": "bc6f4f49e81a0711214a8d91f0d06e0e084d2204",
+    "archive_url": "https://codeload.github.com/acl2/acl2/tar.gz/bc6f4f49e81a0711214a8d91f0d06e0e084d2204",
+    "archive_sha256": "6e969759acc037bdcb07598179760df85a43308f074a45ef98e2dffb95385a77",
+    "standalone_sha256": "7d02cc564b294aa6239567f2f368e52ce54fbbce2e81f4458c56a86da1b7c2ce"
+  },
+  "sbcl": {
+    "package": "sbcl=2:2.5.2-1",
+    "architecture": "amd64",
+    "package_sha256": "c4153abbe1def77e5e2bd62d2f25295d60df80333ea1a13c44b53209d179ef67",
+    "binary": "/usr/bin/sbcl",
+    "binary_sha256": "9dd606aa1760cf6d940b0950982794a08ec085c255a8bfcca286276d39c4687b",
+    "core": "/usr/lib/sbcl/sbcl.core",
+    "core_sha256": "236ed9d0eb97935eabb30ae74633141c0fb160dea94cbc367aa1df85198ccf38"
+  },
+  "reference": {
+    "manifest_sha256": "e319c8c7d3b694265af045a53677f179e843fd412f7c32f5d641d050ae9bc499",
+    "first_switch_sha256": "e9ed27d7e230f2f77ab1df845dccef870ab7441aee53e2658ee1188d41887a47",
+    "missing_fidelity_sha256": "9f028d03faff50122b94c4e1daac3c454e1eb3c45f9dca324a595652b3c7151a",
+    "control_event_sha256": "b3984a2110d40ad1cf89eb7e2d444e2b5c5fff818e556127440b49bba55df49d",
+    "control_proof_sha256": "4cb2ba8ce8d905f4b994a08f0b1708ad15e7d82f1532c7d8e704ce122f1f3154"
+  }
+}
