@@ -34,10 +34,30 @@ tables holds iff, for every total choice, every entry value and initial
 register values, and stores holding them, the live-out observations of the
 actual mutable runs are equal.
 
-**The typing certificate** is the ordinary checker `argsTypedD` run on the
-live-out table at the exposed signature. It is not derived from a typing of
-the original table: a register rebound by a `let` to another type would
-break such a derivation.
+**The typing certificate** (`LiveSource.attach_typed'`). The live-out
+table's typing at the exposed signature is derived, without rechecking the
+transformed table, from:
+- a typed source, `argsTypedD` at the original signature;
+- the exit invariant `liveInvD`: in the path environment threaded through
+  `let`, `let₂` and `case`, every selected register is definitely initialized
+  with its declared exposed type at each external exit;
+- `hsupp`: the source's own register support without `p` is already `regs`,
+  in the same order as the live-out table's (`LiveSource.hregs`). The
+  live-out reads add no register and do not reorder the support. This is the
+  layout the typed source's internal packets already use.
+
+The derivation has three parts:
+- typed packing: `valTy_reads'` says the record `reads xs` has the packet
+  type `packTyOf Γ xs`;
+- `bodyTypedD_attach'`: typing an attached body is exactly typing the source
+  body with the exit check lifted to `A × R`;
+- `argsLabelTy_eq'`: label types depend only on labels, which `attach`
+  keeps.
+
+A register rebound to another type fails the invariant only at exits that
+select it. `LiveSource.compiledRegionValidity_iff_choiceObsLive_src` is the
+iff with these source certificates. The directly checked form
+(`LiveSource.compiledRegionValidity_iff_choiceObsLive`) is kept.
 
 **Not covered.** Silent forwarding, aliases and native RTL refinement.
 -/
@@ -82,6 +102,47 @@ theorem obs_project_congr' {M : Type w → Type w} {α : Type w} (m : Model F M 
   obs_project_congr m names h₁ h₂ h₃
 
 end Transport
+
+section Typing
+
+open CFG.Cyclic.LiveOut (reads attachBody)
+
+universe w
+
+variable {V K : Type w} [DecidableEq V] [DecidableEq K] {α Φ : Type} [HasTy Φ (Ty α)] [DecidableEq α]
+
+omit [DecidableEq V] [DecidableEq K] [DecidableEq α] in
+/-- **Typed packing.** -/
+theorem valTy_reads' (Γ : TyCtx V α) (xs : List V) : valTy Γ (reads xs) = packTyOf Γ xs :=
+  valTy_reads Γ xs
+
+omit [DecidableEq K] in
+/-- **The live-out reads preserve typing exactly.** -/
+theorem bodyTypedD_attach' (isExit : K → Bool) (names : K → List V) (J : TyCtx V α → K → Ty α → Bool)
+    (decl : V → Option (Ty α)) (Γ : TyCtx V α) (b : CFG.Body V K Φ) :
+    bodyTypedD decl J Γ (attachBody isExit names b) = bodyTypedD decl (attachJump isExit names J) Γ b :=
+  bodyTypedD_attach isExit names J decl Γ b
+
+omit [HasTy Φ (Ty α)] [DecidableEq α] in
+/-- **Label types, by labels.** -/
+theorem argsLabelTy_eq' (g : CFG V K Φ) (exits : List K) (regs : List (V × Ty α)) (ptys : K → Ty α)
+    (D : Fin exits.length → Ty α) (ℓ : K) :
+    argsLabelTy g exits regs ptys D ℓ =
+      if (g.blocks.lookup ℓ).isSome then some (argRowTy (ptys ℓ) (regs.map Prod.snd))
+      else (exits.findFinIdx? fun e => ℓ == e).map D :=
+  argsLabelTy_eq g exits regs ptys D ℓ
+
+/-- **The live-out table's typing from a typed source and the exit
+invariant**, without rechecking the transformed table. -/
+theorem LiveSource.attach_typed' {source : CFG V K Φ} {regs : List (V × Ty α)} {p : V} {exits : List K}
+    {D : Fin exits.length → Ty α} {fields : K → List (V × Ty α)} {ptys : K → Ty α} {ann : V → Option (Ty α)}
+    (S : LiveSource V K Φ source regs p (liveNames fields))
+    (hsupp : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
+    (hty : argsTypedD source exits regs ptys D ann = true) (hinv : liveInvD source regs ptys fields ann = true) :
+    argsTypedD (attach (liveNames fields) source) exits regs ptys (liveD exits D fields) ann = true :=
+  S.attach_typed hsupp hty hinv
+
+end Typing
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
   {V K : Type 1} [DecidableEq V] [DecidableEq K]
@@ -129,5 +190,43 @@ theorem LiveSource.compiledRegionValidity_iff_choiceObsLive (hvis : ∀ f : Φ, 
             (packedExitType (List.ofFn (liveD exits D fields))) :=
   LiveSource.compiledRegionValidity_iff_choiceObsLive_proof hvis fields S S' hT hP hP' P he he' ann ann' hty hty'
     accepted accepted' hg hg'
+
+/-- **Compiled validity with selected live-outs, from source certificates**:
+typed sources at the original signature and the exit invariant. -/
+theorem LiveSource.compiledRegionValidity_iff_choiceObsLive_src (hvis : ∀ f : Φ, ¬ IsPure pe f)
+    {source source' : CFG V K Φ} {p : V} {exits : List K} {D : Fin exits.length → Ty α}
+    (fields : K → List (V × Ty α))
+    (S : LiveSource V K Φ source regs p (liveNames fields)) (S' : LiveSource V K Φ source' regs p (liveNames fields))
+    (hT : ∀ T ∈ regs.map Prod.snd, isUC T = true)
+    {ptys : K → Ty α} (hP : ∀ item ∈ source.blocks, isUC (ptys item.1) = true)
+    (hP' : ∀ item ∈ source'.blocks, isUC (ptys item.1) = true)
+    (P : Ty α) (he : ptys S.entryLabel = P) (he' : ptys S'.entryLabel = P)
+    (ann ann' : V → Option (Ty α))
+    (hsupp : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
+    (hsupp' : (CFG.Cyclic.Versioning.registers source').filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
+    (hty : argsTypedD source exits regs ptys D ann = true) (hty' : argsTypedD source' exits regs ptys D ann' = true)
+    (hinv : liveInvD source regs ptys fields ann = true) (hinv' : liveInvD source' regs ptys fields ann' = true)
+    {g : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile (attach (liveNames fields) source)).blocks.length
+      exits.length ((entryIns p P regs).map Prod.fst).length}
+    {g' : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile (attach (liveNames fields) source')).blocks.length
+      exits.length ((entryIns p P regs).map Prod.fst).length}
+    (accepted : compile (attach (liveNames fields) source) exits
+      (fun i => ((entryIns p P regs).map Prod.fst)[i]) = some g)
+    (accepted' : compile (attach (liveNames fields) source') exits
+      (fun i => ((entryIns p P regs).map Prod.fst)[i]) = some g')
+    (hg : LambdaSSA.Region.HasType (regsβ (entryIns p P regs)).toList g.erase (List.ofFn (liveD exits D fields)))
+    (hg' : LambdaSSA.Region.HasType (regsβ (entryIns p P regs)).toList g'.erase (List.ofFn (liveD exits D fields))) :
+    RepairedRegionValidity pe hg hg' ↔ ∀ ch, ChoiceTotal pe ch →
+      ∀ ρ : BoundEnv (CVal α Φ) (regsβ (entryIns p P regs)),
+      ∀ store store' : V → Value (ULift.{1} (RAtom α Φ)),
+        (∀ i : Fin ((entryIns p P regs).map Prod.fst).length,
+          (encEnv ρ i.val).map ULift.up = store ((entryIns p P regs).map Prod.fst)[i]) →
+        (∀ i : Fin ((entryIns p P regs).map Prod.fst).length,
+          (encEnv ρ i.val).map ULift.up = store' ((entryIns p P regs).map Prod.fst)[i]) →
+        choiceObsLive pe ch source exits (liveNames fields) store (packedExitType (List.ofFn (liveD exits D fields))) =
+          choiceObsLive pe ch source' exits (liveNames fields) store'
+            (packedExitType (List.ofFn (liveD exits D fields))) :=
+  LiveSource.compiledRegionValidity_iff_choiceObsLive hvis fields S S' hT hP hP' P he he' ann ann'
+    (S.attach_typed hsupp hty hinv) (S'.attach_typed hsupp' hty' hinv') accepted accepted' hg hg'
 
 end Silmaril.Isotope.Bridge.NamedFlat

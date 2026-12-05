@@ -13,7 +13,9 @@ The selection is `a` at every exit. The exposed exit type is
   - `liveS'`, `keepS'`, `bS'`: the live-out tables have the registers `b`,
     `a` after the external entry argument `p`;
   - `live_typed'`, `keep_typed'`, `b_typed'`: they type at the exposed
-    signature;
+    signature. This is derived from the typed sources (`liveDrop_typed'`,
+    `keepDrop_typed'`, `bDrop_typed'`) and the exit invariant (`live_inv'`,
+    `keep_inv'`, `b_inv'`), without checking the live-out tables;
   - the `*_accepted'` lemmas: every table is accepted.
 - `live_keep_invalid'`: `liveR` writes the reply to `a` and `keepR` does not.
   They make the same request and leave through the same exit with the same
@@ -43,6 +45,13 @@ local notation "PL" => packedExitType (List.ofFn (liveD exits exitD fields))
 def liveS' : LiveSource Reg Reg QL liveR regs (N 10) (liveNames fields) := liveS
 def keepS' : LiveSource Reg Reg QL keepR regs (N 10) (liveNames fields) := keepS
 def bS' : LiveSource Reg Reg QL bR regs (N 10) (liveNames fields) := bS
+
+theorem liveDrop_typed' : argsTypedD liveR exits regs ptys exitD (fun _ => none) = true := liveDrop_typed
+theorem keepDrop_typed' : argsTypedD keepR exits regs ptys exitD (fun _ => none) = true := keepDrop_typed
+theorem bDrop_typed' : argsTypedD bR exits regs ptys exitD (fun _ => none) = true := bDrop_typed
+theorem live_inv' : liveInvD liveR regs ptys fields (fun _ => none) = true := live_inv
+theorem keep_inv' : liveInvD keepR regs ptys fields (fun _ => none) = true := keep_inv
+theorem b_inv' : liveInvD bR regs ptys fields (fun _ => none) = true := b_inv
 
 theorem live_typed' :
     argsTypedD (attach (liveNames fields) liveR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true :=

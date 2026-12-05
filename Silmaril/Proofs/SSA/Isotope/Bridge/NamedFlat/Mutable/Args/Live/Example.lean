@@ -85,20 +85,28 @@ def keepDropS : EntrySource Reg Reg QL keepR regs (N 10) where
   hentry := rfl
   hlookup := rfl
 
-/-- The live-out tables type at the exposed signature
-`unit × ((unit + unit) × unit)`. -/
-theorem live_typed :
-    argsTypedD (attach (liveNames fields) liveR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true := by
-  decide
-theorem keep_typed :
-    argsTypedD (attach (liveNames fields) keepR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true := by
-  decide
-theorem b_typed :
-    argsTypedD (attach (liveNames fields) bR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true := by
-  decide
 /-- With the final store dropped, the tables type at the original signature. -/
 theorem liveDrop_typed : argsTypedD liveR exits regs ptys exitD (fun _ => none) = true := by decide
 theorem keepDrop_typed : argsTypedD keepR exits regs ptys exitD (fun _ => none) = true := by decide
+theorem bDrop_typed : argsTypedD bR exits regs ptys exitD (fun _ => none) = true := by decide
+
+/-- The exit invariant holds: at `X`, the selected `a` is a Boolean. -/
+theorem live_inv : liveInvD liveR regs ptys fields (fun _ => none) = true := by decide
+theorem keep_inv : liveInvD keepR regs ptys fields (fun _ => none) = true := by decide
+theorem b_inv : liveInvD bR regs ptys fields (fun _ => none) = true := by decide
+
+/-- **The live-out tables type at the exposed signature
+`unit × ((unit + unit) × unit)`, derived from the sources**: the typed
+source, the exit invariant and the source's own register support. -/
+theorem live_typed :
+    argsTypedD (attach (liveNames fields) liveR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true :=
+  liveS.attach_typed' (by decide) liveDrop_typed live_inv
+theorem keep_typed :
+    argsTypedD (attach (liveNames fields) keepR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true :=
+  keepS.attach_typed' (by decide) keepDrop_typed keep_inv
+theorem b_typed :
+    argsTypedD (attach (liveNames fields) bR) exits regs ptys (liveD exits exitD fields) (fun _ => none) = true :=
+  bS.attach_typed' (by decide) bDrop_typed b_inv
 
 open LambdaSSA.Region (packedExitType packedExitValue)
 open Silmaril.Isotope.Semantics (BoundEnv)

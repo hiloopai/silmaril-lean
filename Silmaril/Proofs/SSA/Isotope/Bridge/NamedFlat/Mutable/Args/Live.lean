@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Mutable.Args.Live.Defs
 public import Silmaril.SSA.Isotope.Bridge.NamedFlat.Mutable.Args.Thms
 public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.LiveOut.Thms
+public import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Mutable.Args
 import Silmaril.Semantics.ITree.Thms
 
 /-! # Proofs: selected live-outs at the exits -/
@@ -57,6 +58,15 @@ theorem lookup_map_snd {B C : Type w} (f : B → C) :
       simp [List.lookup]
     · have hb : (k == k') = false := beq_false_of_ne h
       simp [List.lookup, hb, lookup_map_snd f l k]
+
+omit [DecidableEq V] in
+/-- Lookup in the live-out table is lookup in the source. -/
+theorem lookup_attach (names : K → List V) (g : CFG V K F) (ℓ : K) :
+    (attach names g).blocks.lookup ℓ = (g.blocks.lookup ℓ).map fun b =>
+      (⟨b.param, attachBody (fun label => (g.blocks.lookup label).isNone) names b.body⟩ : CFG.Block V K F) := by
+  simp only [attach]
+  exact lookup_map_snd (K := K) (fun b : CFG.Block V K F =>
+    (⟨b.param, attachBody (fun label => (g.blocks.lookup label).isNone) names b.body⟩ : CFG.Block V K F)) _ _
 
 omit [DecidableEq V] in
 /-- Every row of the live-out table is a source row with the same label and
@@ -137,6 +147,256 @@ theorem choiceObs_attach (pe : ε) (ch : Choice α Φ) (graph : CFG V K Φ) (exi
   rw [choiceRun_attach]
 
 end Observe
+
+section Typing
+
+open CFG.Cyclic.LiveOut (reads)
+open LambdaSSA.Acyclic.FlatLetCase (argRowTy packL)
+
+variable {V K : Type w} [DecidableEq V] [DecidableEq K] {α Φ : Type} [HasTy Φ (Ty α)] [DecidableEq α]
+
+omit [DecidableEq V] [DecidableEq K] [DecidableEq α] in
+/-- **Typed packing**: the live-out record's type is the packet type of the
+selected registers. -/
+theorem valTy_reads (Γ : TyCtx V α) : ∀ xs : List V, valTy Γ (reads xs) = packTyOf Γ xs
+  | [] => rfl
+  | x :: xs => by simp only [reads, valTy, packTyOf, valTy_reads Γ xs]
+
+variable (isExit : K → Bool) (names : K → List V) (J : TyCtx V α → K → Ty α → Bool)
+
+omit [DecidableEq K] in
+theorem termTyped_attach : ∀ (Γ : TyCtx V α) (t : CFG.Term V K Φ),
+    termTyped J Γ (attachTerm isExit names t) = termTyped (attachJump isExit names J) Γ t
+  | Γ, .br ℓ a => by
+    by_cases h : isExit ℓ = true
+    · simp only [attachTerm, h, ↓reduceIte, termTyped, valTy, valTy_reads, attachJump]
+      cases valTy Γ a <;> cases packTyOf Γ (names ℓ) <;> rfl
+    · simp only [attachTerm, h, Bool.false_eq_true, ↓reduceIte, termTyped, attachJump]
+  | Γ, .case o x l y r => by
+    simp only [attachTerm, termTyped]
+    cases opTy Γ o with
+    | none => rfl
+    | some T => cases T <;> first | rfl | simp only [termTyped_attach]
+
+omit [DecidableEq K] in
+/-- **The live-out reads preserve typing exactly**: typing an attached body is
+typing the source body with the lifted exit check. -/
+theorem bodyTypedD_attach (decl : V → Option (Ty α)) : ∀ (Γ : TyCtx V α) (b : CFG.Body V K Φ),
+    bodyTypedD decl J Γ (attachBody isExit names b) = bodyTypedD decl (attachJump isExit names J) Γ b
+  | Γ, .term t => termTyped_attach isExit names J Γ t
+  | Γ, .let1 x o b => by
+    simp only [attachBody, bodyTypedD]
+    cases opCheck Γ (decl x) o with
+    | none => rfl
+    | some A => exact bodyTypedD_attach decl _ b
+  | Γ, .let2 x y o b => by
+    simp only [attachBody, bodyTypedD]
+    cases opTy Γ o with
+    | none => rfl
+    | some T => cases T <;> first | rfl | exact bodyTypedD_attach decl _ b
+
+variable {J J₁ J₂ J' : TyCtx V α → K → Ty α → Bool}
+
+omit [DecidableEq K] in
+theorem termTyped_mono (h : ∀ Γ ℓ A, J Γ ℓ A = true → J' Γ ℓ A = true) :
+    ∀ (Γ : TyCtx V α) (t : CFG.Term V K Φ), termTyped J Γ t = true → termTyped J' Γ t = true
+  | Γ, .br ℓ a, ht => by
+    simp only [termTyped] at ht ⊢
+    cases hA : valTy Γ a with
+    | none => simp [hA] at ht
+    | some A => simp only [hA] at ht ⊢; exact h _ _ _ ht
+  | Γ, .case o x l y r, ht => by
+    simp only [termTyped] at ht ⊢
+    cases hop : opTy Γ o with
+    | none => simp [hop] at ht
+    | some T =>
+      cases T <;> simp only [hop] at ht ⊢ <;> first
+        | cases ht
+        | (simp only [Bool.and_eq_true] at ht ⊢
+           exact ⟨termTyped_mono h _ _ ht.1, termTyped_mono h _ _ ht.2⟩)
+
+omit [DecidableEq K] in
+/-- A body typed with a jump check is typed with any weaker one. -/
+theorem bodyTypedD_mono (decl : V → Option (Ty α)) (h : ∀ Γ ℓ A, J Γ ℓ A = true → J' Γ ℓ A = true) :
+    ∀ (Γ : TyCtx V α) (b : CFG.Body V K Φ), bodyTypedD decl J Γ b = true → bodyTypedD decl J' Γ b = true
+  | Γ, .term t, hb => termTyped_mono h Γ t hb
+  | Γ, .let1 x o b, hb => by
+    simp only [bodyTypedD] at hb ⊢
+    cases hop : opCheck Γ (decl x) o with
+    | none => simp [hop] at hb
+    | some A => simp only [hop] at hb ⊢; exact bodyTypedD_mono decl h _ b hb
+  | Γ, .let2 x y o b, hb => by
+    simp only [bodyTypedD] at hb ⊢
+    cases hop : opTy Γ o with
+    | none => simp [hop] at hb
+    | some T =>
+      cases T <;> simp only [hop] at hb ⊢ <;> first
+        | cases hb
+        | exact bodyTypedD_mono decl h _ b hb
+
+omit [DecidableEq K] in
+theorem termTyped_and :
+    ∀ (Γ : TyCtx V α) (t : CFG.Term V K Φ), termTyped J₁ Γ t = true → termTyped J₂ Γ t = true →
+      termTyped (fun Γ ℓ A => J₁ Γ ℓ A && J₂ Γ ℓ A) Γ t = true
+  | Γ, .br ℓ a, h₁, h₂ => by
+    simp only [termTyped] at h₁ h₂ ⊢
+    cases hA : valTy Γ a with
+    | none => simp [hA] at h₁
+    | some A => simp only [hA, Bool.and_eq_true] at h₁ h₂ ⊢; exact ⟨h₁, h₂⟩
+  | Γ, .case o x l y r, h₁, h₂ => by
+    simp only [termTyped] at h₁ h₂ ⊢
+    cases hop : opTy Γ o with
+    | none => simp [hop] at h₁
+    | some T =>
+      cases T <;> simp only [hop] at h₁ h₂ ⊢ <;> first
+        | cases h₁
+        | (simp only [Bool.and_eq_true] at h₁ h₂ ⊢
+           exact ⟨termTyped_and _ _ h₁.1 h₂.1, termTyped_and _ _ h₁.2 h₂.2⟩)
+
+omit [DecidableEq K] in
+/-- **Two checks along the same path environments combine.** -/
+theorem bodyTypedD_and (decl : V → Option (Ty α)) :
+    ∀ (Γ : TyCtx V α) (b : CFG.Body V K Φ), bodyTypedD decl J₁ Γ b = true → bodyTypedD decl J₂ Γ b = true →
+      bodyTypedD decl (fun Γ ℓ A => J₁ Γ ℓ A && J₂ Γ ℓ A) Γ b = true
+  | Γ, .term t, h₁, h₂ => termTyped_and Γ t h₁ h₂
+  | Γ, .let1 x o b, h₁, h₂ => by
+    simp only [bodyTypedD] at h₁ h₂ ⊢
+    cases hop : opCheck Γ (decl x) o with
+    | none => simp [hop] at h₁
+    | some A => simp only [hop] at h₁ h₂ ⊢; exact bodyTypedD_and decl _ b h₁ h₂
+  | Γ, .let2 x y o b, h₁, h₂ => by
+    simp only [bodyTypedD] at h₁ h₂ ⊢
+    cases hop : opTy Γ o with
+    | none => simp [hop] at h₁
+    | some T =>
+      cases T <;> simp only [hop] at h₁ h₂ ⊢ <;> first
+        | cases h₁
+        | exact bodyTypedD_and decl _ b h₁ h₂
+
+omit [DecidableEq V] in
+theorem lookup_isSome_of_mem {B : Type w} : ∀ {l : List (K × B)} {k : K} {b : B}, (k, b) ∈ l → (l.lookup k).isSome
+  | (k', b') :: l, k, b, h => by
+    by_cases e : k = k'
+    · subst e
+      simp [List.lookup]
+    · have hb : (k == k') = false := beq_false_of_ne e
+      rcases List.mem_cons.mp h with h | h
+      · cases h
+        exact absurd rfl e
+      · simp [List.lookup, hb, lookup_isSome_of_mem h]
+
+omit [HasTy Φ (Ty α)] [DecidableEq α] in
+/-- **Label types, by labels**: a block label has its row type, and an exit
+its payload type. -/
+theorem argsLabelTy_eq (g : CFG V K Φ) (exits : List K) (regs : List (V × Ty α)) (ptys : K → Ty α)
+    (D : Fin exits.length → Ty α) (ℓ : K) :
+    argsLabelTy g exits regs ptys D ℓ =
+      if (g.blocks.lookup ℓ).isSome then some (argRowTy (ptys ℓ) (regs.map Prod.snd))
+      else (exits.findFinIdx? fun e => ℓ == e).map D := by
+  unfold argsLabelTy labelIndex
+  split
+  · rename_i i hi
+    have hlab : ℓ = ((CFG.Cyclic.Versioning.compile g).blocks[i]).1 :=
+      beq_iff_eq.mp (List.findFinIdx?_eq_some_iff.mp hi).1
+    obtain ⟨item, hm, he⟩ := compile_label_mem (source := g) i
+    have hsome : (g.blocks.lookup ℓ).isSome := by
+      rw [hlab, ← he]
+      exact lookup_isSome_of_mem (b := item.2) hm
+    simp only [hsome, ↓reduceIte, Option.map_some, SSA.FiniteSum.append_left, argsR, ← hlab]
+  · rename_i hnone
+    have hnot : (g.blocks.lookup ℓ).isSome = false := by
+      cases h : g.blocks.lookup ℓ with
+      | none => rfl
+      | some b =>
+        exfalso
+        have hmem : (ℓ, CFG.Cyclic.Versioning.compileBlock g b) ∈ (CFG.Cyclic.Versioning.compile g).blocks := by
+          simp only [CFG.Cyclic.Versioning.compile, List.mem_map]
+          exact ⟨_, lookup_mem'' h, rfl⟩
+        exact List.findFinIdx?_eq_none_iff.mp hnone _ hmem (by simp)
+    simp only [hnot, Bool.false_eq_true, ↓reduceIte, Option.map_map]
+    congr 1
+    funext i
+    simp
+
+omit [DecidableEq K] in
+theorem filter_param_eq {g : CFG V K Φ} {p : V} (hparam : ∀ item ∈ g.blocks, item.2.param = p) {ℓ : K}
+    {b : CFG.Block V K Φ} (h : (ℓ, b) ∈ g.blocks) :
+    CFG.Cyclic.Versioning.slots g b = (CFG.Cyclic.Versioning.registers g).filter (fun reg => decide (reg ≠ p)) := by
+  have hp := hparam _ h
+  simp only at hp
+  simp only [CFG.Cyclic.Versioning.slots, hp]
+
+variable {source : CFG V K Φ} {regs : List (V × Ty α)} {p : V} {exits : List K}
+  {D : Fin exits.length → Ty α} {fields : K → List (V × Ty α)} {ptys : K → Ty α} {ann : V → Option (Ty α)}
+
+/-- **The live-out table's typing from a typed source and the exit
+invariant.** -/
+theorem LiveSource.attach_typed (S : LiveSource V K Φ source regs p (liveNames fields))
+    (hsupp : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
+    (hty : argsTypedD source exits regs ptys D ann = true) (hinv : liveInvD source regs ptys fields ann = true) :
+    argsTypedD (attach (liveNames fields) source) exits regs ptys (liveD exits D fields) ann = true := by
+  have hdest : ∀ ℓ, CFG.Cyclic.Versioning.destinations source ℓ =
+      (source.blocks.lookup ℓ).map fun _ => regs.map Prod.fst := by
+    intro ℓ
+    unfold CFG.Cyclic.Versioning.destinations CFG.Cyclic.Versioning.destinationsWith
+    cases h : source.blocks.lookup ℓ with
+    | none => rfl
+    | some b => simp only [Option.map_some, filter_param_eq S.hparam (lookup_mem'' h), hsupp]
+  have hdest' : ∀ ℓ, CFG.Cyclic.Versioning.destinations (attach (liveNames fields) source) ℓ =
+      (source.blocks.lookup ℓ).map fun _ => regs.map Prod.fst := by
+    intro ℓ
+    unfold CFG.Cyclic.Versioning.destinations CFG.Cyclic.Versioning.destinationsWith
+    cases h : (attach (liveNames fields) source).blocks.lookup ℓ with
+    | none =>
+      rw [lookup_attach] at h
+      simp only [Option.map_eq_none_iff] at h
+      simp [h]
+    | some b =>
+      have hp : b.param = p := S.toEntry.hparam _ (lookup_mem'' h)
+      rw [lookup_attach] at h
+      obtain ⟨b₀, h₀, -⟩ := Option.map_eq_some_iff.mp h
+      simp only [Option.map_some, CFG.Cyclic.Versioning.slots, hp, h₀]
+      exact congrArg some S.hregs
+  have hsome : ∀ ℓ, ((attach (liveNames fields) source).blocks.lookup ℓ).isSome = (source.blocks.lookup ℓ).isSome := by
+    intro ℓ
+    rw [lookup_attach]
+    simp
+  have hjump : ∀ Γ ℓ A,
+      (packJump (CFG.Cyclic.Versioning.destinations source) (argsLabelTy source exits regs ptys D) Γ ℓ A &&
+        liveExitJump source fields Γ ℓ A) = true →
+      attachJump (fun label => (source.blocks.lookup label).isNone) (liveNames fields)
+        (packJump (CFG.Cyclic.Versioning.destinations (attach (liveNames fields) source))
+          (argsLabelTy (attach (liveNames fields) source) exits regs ptys (liveD exits D fields))) Γ ℓ A = true := by
+    intro Γ ℓ A h
+    simp only [Bool.and_eq_true] at h
+    obtain ⟨hs, hi⟩ := h
+    unfold attachJump
+    cases hl : source.blocks.lookup ℓ with
+    | some b =>
+      simp only [packJump, hdest, hdest', hl, Option.map_some] at hs ⊢
+      rw [argsLabelTy_eq] at hs ⊢
+      simp only [hsome, hl] at hs ⊢
+      exact hs
+    | none =>
+      simp only [liveExitJump, hl, Option.isSome_none, Bool.false_or, decide_eq_true_eq] at hi
+      rw [hi]
+      simp only [packJump, hdest, hdest', hl, Option.map_none, decide_eq_true_eq] at hs ⊢
+      rw [argsLabelTy_eq] at hs ⊢
+      simp only [hsome, hl, Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Option.map_eq_some_iff] at hs ⊢
+      simp only [Option.isNone_none, ↓reduceIte, decide_eq_true_eq]
+      obtain ⟨i, hi', rfl⟩ := hs
+      refine ⟨i, hi', ?_⟩
+      have hx : ℓ = exits[i] := beq_iff_eq.mp (List.findFinIdx?_eq_some_iff.mp hi').1
+      simp only [liveD, ← hx]
+  simp only [argsTypedD, liveInvD, List.all_eq_true] at hty hinv ⊢
+  intro item hm
+  simp only [attach, List.mem_map] at hm
+  obtain ⟨item₀, hm₀, rfl⟩ := hm
+  simp only [argsBlockTypedD] at hty ⊢
+  rw [bodyTypedD_attach]
+  exact bodyTypedD_mono _ hjump _ _ (bodyTypedD_and _ _ _ (hty item₀ hm₀) (hinv item₀ hm₀))
+
+end Typing
 
 section Iff
 

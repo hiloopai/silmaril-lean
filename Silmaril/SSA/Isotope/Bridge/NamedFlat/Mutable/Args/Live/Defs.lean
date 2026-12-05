@@ -25,6 +25,13 @@ the original table, with each exit transfer projected by #8209's
 final values. `obs` then drops the final store, so no unselected register is
 observed.
 
+**The exit invariant** (`liveInvD`). The live-out table's typing is derived
+from a typed source (`argsTypedD` at the original signature) and this local
+check: at each external exit, in the path environment threaded through
+`let`, `let₂` and `case`, every selected register is definitely initialized
+with its declared exposed type. A register that is rebound to another type
+fails only at exits that select it.
+
 **The source witness** (`LiveSource source regs p names`). The layout and
 entry assumptions of `EntrySource`, stated on the source:
 - one-request rows, and one shared formal `p`;
@@ -74,6 +81,39 @@ payload, and adds the record of its selected registers. -/
 abbrev liveD {V K : Type w} {α : Type} (exits : List K) (D : Fin exits.length → Ty α)
     (fields : K → List (V × Ty α)) : Fin exits.length → Ty α :=
   fun i => .product (D i) (packL ((fields exits[i]).map Prod.snd))
+
+section Invariant
+
+variable {V K : Type w} [DecidableEq V] [DecidableEq K] {α Φ : Type} [HasTy Φ (Ty α)] [DecidableEq α]
+
+/-- The jump check of the live-out table, read on the source: an exit jump
+`br ℓ a` is checked at `A × R`, with `R` the type of the selected record. -/
+def attachJump (isExit : K → Bool) (names : K → List V) (J : TyCtx V α → K → Ty α → Bool) :
+    TyCtx V α → K → Ty α → Bool :=
+  fun Γ ℓ A => if isExit ℓ then
+    (match packTyOf Γ (names ℓ) with
+      | some R => J Γ ℓ (.product A R)
+      | none => false)
+    else J Γ ℓ A
+
+/-- **The exit invariant at one jump.** At an external exit `ℓ`, every
+selected register is definitely initialized and has its declared exposed
+type: the record of `fields ℓ` has type `T₁ × (… × (Tₘ × unit))` in the
+current path environment. Internal jumps are unconstrained. -/
+def liveExitJump (source : CFG V K Φ) (fields : K → List (V × Ty α)) : TyCtx V α → K → Ty α → Bool :=
+  fun Γ ℓ _ => (source.blocks.lookup ℓ).isSome ||
+    decide (packTyOf Γ (liveNames fields ℓ) = some (packL ((fields ℓ).map Prod.snd)))
+
+/-- **The source exit invariant.** Every block, from its entry environment
+(`argsCtx`), threads the path environment through `let`, `let₂` and `case`
+exactly as the typing checker does, and meets `liveExitJump` at every
+external exit it reaches. -/
+def liveInvD (source : CFG V K Φ) (regs : List (V × Ty α)) (ptys : K → Ty α) (fields : K → List (V × Ty α))
+    (ann : V → Option (Ty α)) : Bool :=
+  source.blocks.all fun item =>
+    bodyTypedD (regsDecl regs ann) (liveExitJump source fields) (argsCtx item.2.param (ptys item.1) regs) item.2.body
+
+end Invariant
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {V K : Type 1} [DecidableEq V] [DecidableEq K]
 

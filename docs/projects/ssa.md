@@ -3491,8 +3491,7 @@ The continuation cannot jump back to its own label.
         validity of the live-out tables iff equal live-out observations, for
         every entry value, initial register values and matching stores.
       - The typing certificate is `argsTypedD` on the live-out table at the
-        exposed signature. It is not derived from a typing of the original
-        table, since a register rebound by a `let` can change type.
+        exposed signature, or it is derived from the source (below).
       - `obs_ne_of_next_ret` (in `RawChoice/Observe/Next/Thms`): runs with
         the same first request that return different typed values after the
         same reply have different observations.
@@ -3512,6 +3511,38 @@ The continuation cannot jump back to its own label.
           compiled-valid.
         - `live_b_valid'`: `liveR` and `bR` differ only in the unselected
           `b` and are compiled-valid with the live-out.
+    - **Live-out typing from the source**
+      ([`Mutable/Args/Live/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Thms.lean)).
+      - The exit invariant `liveInvD` threads the path environment through
+        `let`, `let₂` and `case` as the typing checker does. At each external
+        exit `ℓ` it requires every selected register to be definitely
+        initialized with its declared exposed type:
+        `packTyOf Γ (names ℓ) = some (T₁ × (… × (Tₘ × unit)))`.
+      - `LiveSource.attach_typed'` derives the live-out table's typing at the
+        exposed signature without rechecking the transformed table. It needs:
+        - a typed source (`argsTypedD` at the original signature);
+        - the exit invariant;
+        - `hsupp`: the source's register support is already `regs`, in the
+          live-out table's order.
+      - The derivation:
+        - `valTy_reads'`: the record has the packet type;
+        - `bodyTypedD_attach'`: typing an attached body is exactly typing the
+          source body with the exit check lifted to `A × R`;
+        - `argsLabelTy_eq'`: label types depend only on labels.
+      - `LiveSource.compiledRegionValidity_iff_choiceObsLive_src` is the iff
+        with these source certificates.
+      - Tests:
+        - `live_typed'`, `keep_typed'` and `b_typed'` in `Live/Example` are
+          now derived from the sources.
+        - [`Live/Inv/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Inv/Example/Thms.lean)
+          has two exits, `X` selecting `a` and `Y` selecting `b`.
+          - `multiR` reaches both and types from source; the compiled iff
+            against `okR` follows from the source certificates.
+          - `wrongR` rebinds `a := ()` before `X`, so the invariant rejects
+            it. The source itself is typed, and the live-out table indeed
+            does not type.
+          - `okR` makes the same rebinding before `Y`, which does not observe
+            `a`, and is accepted.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3519,8 +3550,8 @@ The continuation cannot jump back to its own label.
         versioner's support.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
-      - Silent forwarding rows. A typing of live-out tables derived from
-        the original table's typing.
+      - Silent forwarding rows.
+      - Live-out reads that reorder the register support (`hsupp`).
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
 
