@@ -13,6 +13,10 @@ variable {σ : Type} {M : MemoryModel} {a : Type} {param : ScalarParamInit.Param
   {input : ScalarParamInit.ScalarInputs param} {keys : CoreDirectData.InputKeys} {e : E M a}
   {p : InitializedCandidate.Profile σ param input keys e} {env : Snapshot} {t : TargetInt}
 
+theorem specified_iff (t : TargetInt) (cell : Option Int) (n : Int) :
+    specified t cell = some n ↔ cell = some n ∧ t.lo ≤ n ∧ n ≤ t.hi := by
+  cases cell <;> simp [specified, Option.filter_eq_some_iff]
+
 private theorem traverse_iff {α β : Type} (f : α → Option β) (xs : List α) :
     (xs.mapM f).isSome = true ↔ ∀ x ∈ xs, (f x).isSome = true := by
   induction xs with

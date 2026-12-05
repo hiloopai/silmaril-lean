@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 import Silmaril.Proofs.Cerberus.Bmc.InitializedReport.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.InitializedReport.Total
 
 @[expose] public section
 
@@ -15,8 +16,8 @@ variable {σ : Type} {M : MemoryModel} {a : Type} {param : ScalarParamInit.Param
 
 /-- A payload cell contributes exactly its present, in-range integer. -/
 theorem specified_iff (t : TargetInt) (cell : Option Int) (n : Int) :
-    specified t cell = some n ↔ cell = some n ∧ t.lo ≤ n ∧ n ≤ t.hi := by
-  cases cell <;> simp [specified, Option.filter_eq_some_iff]
+    specified t cell = some n ↔ cell = some n ∧ t.lo ≤ n ∧ n ≤ t.hi :=
+  Proofs.Cerberus.Bmc.InitializedReport.specified_iff t cell n
 
 /-- Enrichment is all-or-nothing on the existing visible rows. For each of
 those rows `detailAt` checks the operand class and, for a memory row, the
@@ -67,5 +68,32 @@ theorem erase_decodeRows (c : Projection p env t) (flags : Flags p) (v : σ) (ρ
     enriched.map InitializedReport.Row.erase = GenericExtraction.projectedActions p.metadata.preexec v
       ((p.decodedMetadata v (observations c flags) loc values).candidate w) display :=
   erase_rows c flags v loc _ _ display enriched (by simpa [decodeRows, hl, Bind.bind, Option.bind] using h)
+
+/-- On the checked initialized lane, bounded satisfaction gives every
+visible load an in-range read cell and every visible ordinary store an
+in-range copy cell. Fences need no payload. -/
+theorem rows_total (c : Projection p env t) (flags : Flags p) (v : σ)
+    (loc : Cat.Matrix (ids p.metadata.preexec).length) (w : WitnessSmt.Choices (ids p.metadata.preexec).length)
+    (values : ScalarValues (ids p.metadata.preexec).length) (display : Bool)
+    (h : p.Bounded v (observations c flags) loc w values) :
+    (rows c flags v loc w values display).isSome = true :=
+  Proofs.Cerberus.Bmc.InitializedReport.rows_total c flags v loc w values display h
+
+open Silmaril.Logic.Smt in
+/-- An emitted-script model gives the existing generic execution view and
+matching typed action rows from the same decoded choices and scalar cells.
+No extra model assertion, range premise, or report filter is required. -/
+theorem extract_decoded (c : Projection p env t) (flags : Flags p) (v : σ) (s : Script)
+    (hs : script c v flags = some s) (ρ : Model) (hm : s.Holds ρ) (display : Bool) :
+    ∃ loc, p.location (observations c flags) = some loc ∧
+      ∃ (hr : @WitnessSmt.InRange (ids p.metadata.preexec).length ρ)
+        (view : GenericExtraction.ExecutionView) (enriched : List InitializedReport.Row),
+        let w := WitnessSmt.decode ρ hr
+        let values := ScalarRfScript.decodeValues _ ρ
+        WitnessSmt.Represents ρ w ∧ p.Bounded v (observations c flags) loc w values ∧
+          GenericExtraction.extract p.metadata.preexec v
+            ((p.decodedMetadata v (observations c flags) loc values).candidate w) display = .ok (.execution view) ∧
+          decodeRows c flags v ρ hr display = some enriched ∧ enriched.map InitializedReport.Row.erase = view.preexec.actions :=
+  Proofs.Cerberus.Bmc.InitializedReport.extract_decoded c flags v s hs ρ hm display
 
 end Silmaril.Cerberus.Bmc.InitializedReport
