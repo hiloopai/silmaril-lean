@@ -2440,8 +2440,28 @@ The continuation cannot jump back to its own label.
     per iteration (`twoPoll`, exiting after any terminal reply) equals the
     one-poll loop (`two_one_poll_abortEquiv`). #7831 alone does not apply,
     because one step of `twoPoll` completes two exchanges
-    (`twoBody_not_oneStep`). Scope: two phases that read only their input;
-    longer phase cycles are not stated.
+    (`twoBody_not_oneStep`). Scope: two phases that read only their input.
+    Bounded chains of visible phases split the same way
+    ([`Chain.regroup_equiv`](../../Silmaril/SSA/Isotope/LetIter/Regroup/Chain/Thms.lean)).
+    A `Chain` lists `k` one-variable phases `p₀ : S ⊢ B + M₁`, …,
+    `p_{k-1} : M_{k-1} ⊢ B + S`. Its intermediate types `Mᵢ` are explicit,
+    and every phase may exit to `B`. The batched loop runs all phases per
+    iteration. It is natively equal to the phase-split loop on
+    `((S + M₁) + …) + M_{k-1}`, which runs one phase per iteration
+    (`regroup_three_equiv` spells out `k = 3`). The proof is induction on
+    the chain depth. The first phase is split off by `regroup`. Each later
+    phase is split off by a passive-summand variant, which regroups the
+    active summand of `C + A` behind a dispatcher for `C`; case-of-case
+    moves the remaining batch's injection into its last phase. No
+    observation, rank or outer-loop induction is used. Limits: phases read
+    only their input (captures must be threaded through the `Mᵢ`); dispatch
+    is on the continuation tag a phase chooses, and no pure test is moved
+    between phases; the phases form a chain, so silent cycles between
+    phases are not represented (loops inside one phase are allowed); no
+    finiteness of state is needed. Composing with the constructed quotient
+    to equate two batched programs from whole-run observations would also
+    need the split bodies in its finite one-request fragment; that is not
+    stated.
     Loop-free runs make boundedly many visible events
     ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long

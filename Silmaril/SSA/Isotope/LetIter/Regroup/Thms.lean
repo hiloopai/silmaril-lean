@@ -35,8 +35,8 @@ axioms alone). No observation is involved.
   them.
 - The phase state is the sum `S + M`. Its enumeration component identifies
   the phase.
-- Exactly two phases. Longer cycles of phases would iterate this
-  construction and are not stated here.
+- Exactly two phases. Bounded chains of `k` phases are split by iterating
+  this construction (`Chain.regroup_equiv` in `Regroup/Chain/Thms.lean`).
 -/
 
 public section
