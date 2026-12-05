@@ -2385,7 +2385,25 @@ The continuation cannot jump back to its own label.
     regions are valid (`Witness.region_obs_eq_of_regionValidity`). Regression: programs abort-equivalent
     to the compiled `pollG` loop have its unbounded pending histories.
     Neither `pollG` nor `spinG` is abort-equivalent to an immediate return.
-    Reflection is not claimed.
+    The converse is pinned as `CyclicReflection pe`
+    ([`Observe/Reflect`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reflect/Thms.lean)):
+    for fixed `pe` and signature, equal raw observations (`ObsRuns`, at
+    separated encoded environments) imply LetIter `AbortEquiv`. `ObsRuns` is
+    exactly equality of the typed runs `irun` (`obsRuns_iff_irun`). Without an
+    inhabitation hypothesis the converse is false: with a pure
+    `f : atom → empty`, no choice is total, and a Kleisli model with empty
+    atoms separates `inl ()` from `inr ()` (`not_cyclicReflection`). Under
+    `PureInhabited`, loops with finite-unfolding certificates reflect
+    (`abortEquiv_iff_obsRuns_of_unfold`, through the acyclic separating
+    theorem). Regression: the twice-iterating loop `loop k1 k2` has raw
+    observations different from `k2(k1(x))` (`loop_not_obsRuns_nest21`).
+    General loops are not covered. The choice models are Herbrand
+    interpretations of the pure primitives, so by Luckham–Park–Paterson
+    (divergence of flowchart schemes under all interpretations is not
+    partially decidable) and the recursive enumerability of LetIter
+    derivations, full reflection is expected to fail for signatures with
+    product-valued pure primitives and a pure test. That argument is cited,
+    not formalized. The case without pure sum-valued tests is open.
     The converse of `denoteRegion_eq_of_valid` also holds on the original regions
     ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
     Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
