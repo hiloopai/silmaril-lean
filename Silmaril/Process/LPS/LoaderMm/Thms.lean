@@ -34,7 +34,7 @@ open Silmaril.Process (Memory Region Permissions Access)
 
 @[simp] theorem applyMemoryEffect_reference (mem : Memory) (eff : SyscallEffect)
     (h : eff.protects = []) : applyMemoryEffect mem eff = applyReferenceMemoryEffect mem eff := by
-  simp [applyMemoryEffect, h]
+  simp [applyReferenceMemoryEffect, applyMemoryEffect, h]
 
 @[simp] theorem protectRange_bytes (mem : Memory) (a n : Nat) (p : Permissions) :
     (protectRange mem a n p).bytes = mem.bytes :=
