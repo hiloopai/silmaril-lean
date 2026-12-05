@@ -838,6 +838,32 @@ The full compiler does the same for module-level and statement-level conditional
   prepass to globals alone would put the data and element errors after the function's,
   against upstream, so the prepass keeps every non-function field.
 
+  **Cost without owner scopes.** Benchmarked on generated modules of n annotated globals
+  followed by n functions reading them (`-f wat`, best of three, one machine):
+
+  | n | before the two passes (`c8fc5020`) | `main` (`24555151`) | with the fix below |
+  |---|---|---|---|
+  | 250 | 0.29 s | 0.36 s | 0.33 s |
+  | 500 | 0.77 s | 1.39 s | 1.08 s |
+  | 1000 | 3.37 s | 8.99 s | 5.89 s |
+
+  - Most of the regression came from the non-owner visibility step: every function
+    rebuilt "the running list, then the later ones" by filtering all globals against the
+    running list (O(n²) per function). The second pass adds globals in the first pass's
+    order, and function bodies add none. So the running list is a prefix of the full
+    one, and a function now gets the full list after an O(n) name check. If the check
+    ever fails, it falls back to the old filter.
+  - `lowerModuleProv` also built per-field provenance and ran `reorderGuardedNeeded`
+    without owner scopes, where nothing reads either. Both are now computed only in owner
+    mode, and the provenance is then reported incomplete. Without owner scopes, the
+    pipeline already uses the isolated guard, so the owner parity and the fallback are
+    unchanged. This part was about 1% at n = 1000.
+  - Outputs are byte-identical to both earlier binaries at every n above.
+  - The remaining gap (about 1.75× at n = 1000) is not explained yet. It is not the
+    double lowering: restricting the prepass to globals (an experiment, not kept) gave
+    5.96 s. It appears only when there are many globals and many functions, in either
+    order. Each kind alone costs about 0.7 s on both binaries.
+
   **Function visibility and initializer order are distinct rules.** Only function bodies
   see later globals. Initializers are unchanged and see only the globals before them,
   annotated or inferred: `const a: i32 = b;`, `const a: i32 = b + 1;` and `const a = b;`

@@ -647,9 +647,17 @@ partial def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc)
           -- The scope's imports were collected when it was entered: no module-wide
           -- collection per function.
           | some _ => pure { st.env with globals := rollingGlobals C.scopeImports C.selection C.allDefined }
+          -- Without owner scopes, the second pass adds globals in the first pass's order
+          -- (function bodies add none), so the running list is a prefix of the full one
+          -- and a function sees the full list. Checked by names in O(n) (a global's type
+          -- is its definition's, typed once per pass in the same order); should it fail, the
+          -- later globals are appended as before (O(n²) per function).
           | none =>
-            let later := C.allGlobals.filter fun (g, _, _) => !(st.env.globals.any (·.1 == g))
-            pure { st.env with globals := st.env.globals ++ later }
+            if (C.allGlobals.take st.env.globals.length).map (·.1) == st.env.globals.map (·.1) then
+              pure { st.env with globals := C.allGlobals }
+            else
+              let later := C.allGlobals.filter fun (g, _, _) => !(st.env.globals.any (·.1 == g))
+              pure { st.env with globals := st.env.globals ++ later }
         -- Owner replay: with owner scopes, a body holding statement-level conditionals is
         -- elaborated once per run that owns one of its branches, and last by the run owning
         -- this scope, each in its own environment and along its own path; every branch is
@@ -851,10 +859,10 @@ partial def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc)
         out := st.out ++ [.moduleIf (cond c) stT.out (stE.map (·.out))]
         prov := st.prov ++ [.cond (own true, stT.prov) (stE.map fun s => (own false, s.prov))]
         provComplete := st.provComplete && stT.provComplete && ((stE.map (·.provComplete)).getD true) }
-    -- Provenance: a conditional records its own piece; any other field, one piece per
-    -- field it emitted, owned by this scope's run (a function's own field with its
-    -- statement-level conditionals, from the plan's items).
-    unless f.desc matches .conditional .. do
+    -- Provenance (owner mode only): a conditional records its own piece; any other field,
+    -- one piece per field it emitted, owned by this scope's run (a function's own field
+    -- with its statement-level conditionals, from the plan's items).
+    if C.opts.owners.isSome && !(f.desc matches .conditional ..) then
       let added := st.out.length - n0
       let ownerRun : Loc → Bool → Option Nat := match C.opts.owners with
         | some os => os.ownerRun
@@ -926,7 +934,9 @@ def lowerModuleProv (m : Module Loc) (opts : ModuleOptions := {}) :
   -- Provenance is complete only when `reorderGuarded` leaves the order unchanged (its
   -- own test, exact, no rendering); features and synthesized fields belong to the top
   -- level's run and are compared field by field with that run's reference.
-  let sameOrder := !reorderGuardedNeeded out
+  -- Only owner mode uses the provenance: without owner scopes, neither it nor the reorder
+  -- test is computed.
+  let sameOrder := opts.owners.isSome && !reorderGuardedNeeded out
   let top := C.run
   let prov := feats.map (fun _ => Pipeline.Provenance.Piece.leaf top) ++ st.prov ++
     synth.map (fun _ => Pipeline.Provenance.Piece.leaf top)
