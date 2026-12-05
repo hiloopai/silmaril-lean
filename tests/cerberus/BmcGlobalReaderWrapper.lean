@@ -1,0 +1,187 @@
+module
+
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Defs
+import Silmaril.Cerberus.Core.BoundSequence.Thms
+
+namespace Tests.Cerberus.GlobalReaderWrapper
+open Silmaril.Cerberus Silmaril.Cerberus.Core Silmaril.Cerberus.Core.Dynamics
+open Silmaril.Cerberus.Bmc.GlobalScalarInit
+
+private def sym (n : Nat) (display : String) : Sym := ⟨⟨[]⟩, n, .id display⟩
+private def global := sym 483 "g"
+private def returnLabel := sym 487 "ret_487"
+private def pointer := sym 488 "a_488"
+private def result := sym 489 "a_489"
+private def saved := sym 490 "a_490"
+-- A symbolic key for the runtime name; the executable printout does not show its unique ID.
+private def convert := sym 1 "conv_loaded_int"
+private def intTy : Ctype := intType []
+private def loadedInt : BaseType := .loaded .integer
+private def discard : Pattern Sym := .mk [] (.base (none, .unit))
+private def resultPat : Pattern Sym := .mk [] (.base (some result, loadedInt))
+private def loc : Loc := .unknown
+
+-- The syntax is shared by the typed fixture and the dynamics instance below.
+-- Only pure-expression type payloads vary, not constructors, labels or sequencing.
+private def inner {b : Type} (pointerTy ctypeTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk [] (.wseq (.mk [] (.base (some pointer, .object .pointer)))
+    (.mk [] (.pure (.mk [] pointerTy (.sym global))))
+    (.mk [] (.action (.mk .pos (.mk loc () (.load
+      (.mk [] ctypeTy (.val (.ctype intTy))) (.mk [] pointerTy (.sym pointer)) .na))))))
+
+private def conversion {b : Type} (ctypeTy intValueTy : b) : Pexpr Codec.wireModel b Sym :=
+  .mk [] intValueTy (.call (.sym convert)
+    [.mk [] ctypeTy (.val (.ctype intTy)), .mk [] intValueTy (.sym result)])
+
+private def transfer {b : Type} (ctypeTy intValueTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk [] (.run () returnLabel [conversion ctypeTy intValueTy])
+
+private def savedBody {b : Type} (intValueTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk [] (.pure (.mk [] intValueTy (.sym saved)))
+
+private def pureUnit {b : Type} (unitTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk [] (.pure (.mk [] unitTy (.val .unit)))
+
+private def saveReturn {b : Type} (intValueTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk [.label .return_] (.save (returnLabel, loadedInt)
+    [(saved, ((loadedInt, some (intTy, .value)), .mk [.std "§6.9.1#12"] intValueTy
+      (.undef loc .UB088_reached_end_of_function)))] (savedBody intValueTy))
+
+private def wrapper {b : Type} (pointerTy ctypeTy intValueTy unitTy : b) : Expr Codec.wireModel Unit b Sym :=
+  .mk [] (.sseq discard
+    (.mk [] (.sseq discard
+      (.mk [] (.sseq resultPat (.mk [] (.bound (inner pointerTy ctypeTy))) (transfer ctypeTy intValueTy)))
+      (pureUnit unitTy)))
+    (saveReturn intValueTy))
+
+private def outerFrames (env : Env) (k : List Frame) : List Frame :=
+  .strongBind discard (pureUnit ()) env :: .strongBind discard (saveReturn ()) env :: k
+
+private def typedReadG : FunDecl Codec.wireModel BaseType Unit :=
+  .procedure loc none loadedInt [] (wrapper (.object .pointer) .ctype loadedInt .unit)
+
+-- The existing BMC checker recognizes the inner weak load, not the procedure body.
+example : BodyRead.Load.body
+    ⟨loc, none, [], [], [], [], [], global, pointer, loc, [], [], [], pointer⟩ =
+    inner (.object .pointer) .ctype := rfl
+
+example : ∃ e, typedReadG = .procedure loc none loadedInt [] e ∧
+    e ≠ inner (.object .pointer) .ctype := ⟨_, rfl, by intro h; cases h⟩
+
+example : saves (wrapper () () () ()) = [(returnLabel, [saved], savedBody ())] := rfl
+
+-- The two outer strong sequences remain on the stack up to the label transfer.
+example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :
+    let first : EE := .mk [] (.bound (inner () ()))
+    let tail := transfer () ()
+    let bind : EE := .mk [] (.sseq resultPat first tail)
+    let prelude : EE := .mk [] (.sseq discard bind (pureUnit ()))
+    let withSave := Frame.strongBind discard (saveReturn ()) env :: k
+    let outer := outerFrames env k
+    let frame := Frame.strongBind resultPat tail env
+    request file labels ⟨.effectExpr (wrapper () () () ()) env, k, m⟩ =
+      .next (.effectExpr prelude env) withSave ∧
+    request file labels ⟨.effectExpr prelude env, withSave, m⟩ = .next (.effectExpr bind env) outer ∧
+    request file labels ⟨.effectExpr bind env, outer, m⟩ = .next (.effectExpr first env) (frame :: outer) ∧
+    request file labels ⟨.effectExpr first env, frame :: outer, m⟩ =
+      .next (.effectExpr (inner () ()) env) (BoundSequence.frames resultPat tail env outer) :=
+  ⟨BoundSequence.enterStrong .., BoundSequence.enterStrong ..,
+    BoundSequence.enterStrong .., BoundSequence.enterBound ..⟩
+
+-- The weak load still resolves the global in the original environment and
+-- the private pointer in the child environment under the two new frames.
+example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame)
+    (ptr : Mem.Concrete.Pointer) (hGlobal : env.lookup global = some (.object (.pointer ptr))) :
+    let outer := BoundSequence.frames resultPat (transfer () ()) env k
+    let v : Val := .object (.pointer ptr)
+    let pat : Pattern Sym := .mk [] (.base (some pointer, .object .pointer))
+    let pureGlobal : PE := .mk [] () (.sym global)
+    let ty : PE := .mk [] () (.val (.ctype intTy))
+    let pp : PE := .mk [] () (.sym pointer)
+    let action : EE := .mk [] (.action (.mk .pos (.mk loc () (.load ty pp .na))))
+    let bind := Frame.effectBind pat action env :: outer
+    let child := extendEnv [(pointer, v)] env
+    let op := Prim.memory .load
+    request file labels ⟨.effectExpr (inner () ()) env, outer, m⟩ =
+      .next (.effectExpr (.mk [] (.pure pureGlobal)) env) bind ∧
+    request file labels ⟨.effectExpr (.mk [] (.pure pureGlobal)) env, bind, m⟩ =
+      .next (.pureExpr pureGlobal env) (.diagnosticLocation m.currentLocation :: bind) ∧
+    request file labels ⟨.pureExpr pureGlobal env, .diagnosticLocation m.currentLocation :: bind, m⟩ =
+      .next (.value v) (.diagnosticLocation m.currentLocation :: bind) ∧
+    request file labels ⟨.value v, .diagnosticLocation m.currentLocation :: bind, m⟩ =
+      .next (.value v) bind ∧
+    request file labels ⟨.value v, bind, m⟩ = .next (.effectExpr action child) outer ∧
+    request file labels ⟨.effectExpr action child, outer, m⟩ =
+      .next (.pureExpr ty child) (.arguments op [] [pp] child :: outer) ∧
+    request file labels ⟨.pureExpr ty child, .arguments op [] [pp] child :: outer, m⟩ =
+      .next (.value (.ctype intTy)) (.arguments op [] [pp] child :: outer) ∧
+    request file labels ⟨.value (.ctype intTy), .arguments op [] [pp] child :: outer, m⟩ =
+      .next (.pureExpr pp child) (.arguments op [.ctype intTy] [] child :: outer) ∧
+    request file labels ⟨.pureExpr pp child, .arguments op [.ctype intTy] [] child :: outer, m⟩ =
+      .next (.value v) (.arguments op [.ctype intTy] [] child :: outer) ∧
+    request file labels ⟨.value v, .arguments op [.ctype intTy] [] child :: outer, m⟩ =
+      .next (.apply op [.ctype intTy, v]) outer := by
+  dsimp only
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    simp only [inner, request]
+    rw [requestAux.eq_def]
+    simp [awaitsScheduling, arguments, matchPattern, runtimeValue, hGlobal, extendEnv, Map.lookup_insert]
+
+-- Once the positive load's operands have resolved and memory has returned a
+-- signed int, the actual machine emits Load and binds that very value for run.
+example (file : Program) (labels : Labels) (m m' : Mem.Concrete.State) (env : Env) (k : List Frame)
+    (ptr : Mem.Concrete.Pointer) (id addr size z : Int)
+    (hLoad : Mem.Concrete.loadTyped ⟨file.tagDefs, m.enumTypes⟩ m intTy ptr =
+      .ok (.integer (.signed .int) z, m'))
+    (hAccess : Mem.Concrete.accessTyped ⟨file.tagDefs, m.enumTypes⟩ m intTy ptr = .ok (id, addr, size)) :
+    let v : Val := .loaded (.specified (.integer z))
+    let annotation : Frame := .annotations
+      [⟨k.findSome? (fun | .excluded n => some n | _ => none), [], false, addr, size⟩]
+    let stack := BoundSequence.frames resultPat (transfer () ()) env k
+    request file labels ⟨.apply (.memory .load) [.ctype intTy, .object (.pointer ptr)], stack, m⟩ =
+      .memory "Load" m' (.value v) (annotation :: stack) ∧
+    request file labels ⟨.value v, annotation :: stack, m'⟩ = .next (.value v) stack.tail ∧
+    request file labels ⟨.value v, stack.tail, m'⟩ =
+      .next (.effectExpr (transfer () ()) (extendEnv [(result, v)] env)) k := by
+  exact ⟨BoundSequence.load file labels m m' intTy ptr _ resultPat (transfer () ()) env k id addr size hLoad hAccess,
+    BoundSequence.finishBound .., BoundSequence.finishStrong _ _ _ _ _ _ _ _ _ rfl⟩
+
+-- Erun first evaluates the actual conversion expression; it cannot be
+-- replaced by a transfer of the unconverted load result.
+example (file : Program) (labels : Labels) (m : Mem.Concrete.State) (env : Env) (k : List Frame) :
+    request file labels ⟨.effectExpr (transfer () ()) env, k, m⟩ =
+      .next (.pureExpr (conversion () ()) env) (.runLabel returnLabel [] [] env :: k) := by
+  simp only [transfer, request]
+  rw [requestAux.eq_def]
+  simp [awaitsScheduling]
+
+-- This starts *after* evaluation of the conversion argument. The nearest
+-- procedure boundary supplies the label; run does not evaluate the save default.
+example (file : Program) (labels localLabels : Labels) (m : Mem.Concrete.State) (env : Env)
+    (k : List Frame) (converted : Val)
+    (target : localLabels.lookup returnLabel = some ([saved], savedBody ())) :
+    let boundary := Frame.procedureReturn localLabels :: k
+    let returned := extendEnv [(saved, converted)] env
+    request file labels ⟨.value converted,
+      .runLabel returnLabel [] [] env :: outerFrames env boundary, m⟩ =
+      .next (.effectExpr (savedBody ()) returned) boundary ∧
+    request file labels ⟨.effectExpr (savedBody ()) returned, boundary, m⟩ =
+      .next (.pureExpr (.mk [] () (.sym saved)) returned) (.diagnosticLocation m.currentLocation :: boundary) ∧
+    request file labels ⟨.pureExpr (.mk [] () (.sym saved)) returned,
+      .diagnosticLocation m.currentLocation :: boundary, m⟩ =
+      .next (.value converted) (.diagnosticLocation m.currentLocation :: boundary) ∧
+    request file labels ⟨.value converted, .diagnosticLocation m.currentLocation :: boundary, m⟩ =
+      .next (.value converted) boundary ∧
+    request file labels ⟨.value converted, boundary, m⟩ = .next (.value converted) k := by
+  dsimp only
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · simp only [request, outerFrames]
+    rw [requestAux.eq_def]
+    simp [awaitsScheduling, requestJump, hasBoundary, jump, jumpDestination, procedureContext, target]
+  all_goals
+    simp only [request, savedBody]
+    rw [requestAux.eq_def]
+    simp [awaitsScheduling, extendEnv, Map.lookup_insert]
+
+end Tests.Cerberus.GlobalReaderWrapper
