@@ -2633,10 +2633,49 @@ The continuation cannot jump back to its own label.
     Then the actual mutable run projects to the lexical run. The proof
     tracks an invariant on continuations and uses Elgot uniformity along
     the subtype of transfers that hold the captures. `ReadOnly ∅` is
-    exactly `PacketClosed` (`readOnly_empty_iff`). Compiled validity for
-    block-read captures is not claimed: `elaborate` hides captures from
-    blocks, so a capture-exposing elaborator and its `run_tree` are still
-    needed.
+    exactly `PacketClosed` (`readOnly_empty_iff`).
+
+    Blocks that read captures are elaborated by a capture-exposing mode
+    ([`elaborateCaptures`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Defs.lean)).
+    The elaborator `elaborateWith` takes each block's row names as an
+    explicit parameter.
+    - The default `elaborate` hides captures from blocks; it is
+      `elaborateWith blockNames` by `rfl`.
+    - `elaborateCaptures` binds the block parameter as the newest slot
+      (`0`) and capture `i` at slot `i + 1`, the `FiniteCFG` row layout.
+      A capture named like the parameter is shadowed by it.
+    - With no captures, the two modes agree (`elaborateCaptures_nil'`).
+
+    The results
+    ([`Rows/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Thms.lean))
+    are:
+    - *Lexical simulation* (`runSSA_tree_captures'`): the lexical RTL run
+      is the elaborated weak-tree run whenever the environment holds the
+      store at every capture.
+    - *Actual mutable runs* (`run_lower_captures'`): under
+      `ReadOnly (image captures)`, `run_readOnly_obs` and the universe
+      lift give the same equation for the lowered mutable run.
+    - *Compiled validity iff*
+      (`compiledRegionValidity_iff_choiceObs_blockRead`): this
+      generalizes the packet-closed iff to blocks that read captures. It
+      needs one-request tables with injective, enumeration-typed, read-only
+      captures, enumeration parameters, an operation-free entry argument
+      and a visible signature. Compiled region validity of the
+      capture-exposing elaborations then holds iff actual RTL runs from
+      matched stores have equal typed weak observations.
+
+    Regression
+    ([`readRA_readRB_iff`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Example/Thms.lean)):
+    two tables, with one and two polling blocks, exit with a captured
+    register read inside a block.
+    - The default elaborator rejects them (`readRA_elaborate_none'`).
+    - The capture-exposing mode yields the written flat graphs.
+    - `ReadOnly` holds by evaluation.
+    - The iff is instantiated on them; their observations are not
+      computed.
+
+    Writable captures, non-enumeration captures, and native RTL validity or
+    refinement are not claimed.
     Still excluded for named RTL tables: multi-request or silent blocks,
     mixed pure signatures, non-enumeration parameters, RTL equivalence or
     refinement, and unrestricted CFGs.
