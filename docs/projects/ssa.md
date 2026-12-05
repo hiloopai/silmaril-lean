@@ -2489,6 +2489,21 @@ The continuation cannot jump back to its own label.
     inner block calls a primitive and jumps back to the outer block. Its
     native run equals that of `let y = f () in br 0 y` under every primitive
     (`region_effNested`), so their compiled programs have equal raw trees.
+    Full native regions also have an institution
+    ([`regionInst`, `encodeComorphism`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Thms.lean)).
+    Its sentences are equations between typed native regions (nested CFGs
+    included). Its models are the coherent region models of `ssaInst`, with
+    the same reduct, and the satisfaction condition is the existing
+    `denoteRegion_reduct`. `iterInst` has typed LetIter equations, in coherent
+    models whose LetIter denotation is typing-coherent; its satisfaction
+    condition uses `denote_relabel`. `encodeComorphism` translates sentences by
+    `encodeRegion` and models by forgetting LetIter coherence. Its
+    satisfaction (`encodeSat_iff`) is #7745's transport, model by model, for a
+    fixed `J` with central diagonals. Its naturality is the syntactic
+    commutation of compilation with instruction relabelling
+    (`encodeRegion_mapInstr`). Regression: `Example.nested_sat` derives the
+    nested cross-level equation through the corridor from LetIter soundness
+    and the certificate.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
