@@ -110,6 +110,34 @@ jobs:
               end)
           ' <<< "$RESULTS"
 
+  # Pages and the Lake pool build on the same prove worker as the checks, so main's run starts them
+  # once its own jobs are done instead of beside them. The prove service admits workflow_dispatch
+  # tokens, not workflow_run ones. A commit that main has moved past starts neither: the newer
+  # commit's run starts both for the tree that includes it, as GitHub keeps only the newest waiting
+  # CI run on main. This runs beside the time budget and adds nothing to the time it counts.
+  publications:
+    name: Start main's publications
+    needs: result
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'hiloopai/silmaril-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Start Pages and the Lake pool for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "main is at $head now; its CI run starts the publications."
+            exit 0
+          fi
+          gh workflow run lake-publish.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   time-budget:
     name: CI time budget
     needs: [result, lean]

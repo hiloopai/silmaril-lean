@@ -69,11 +69,14 @@ variance.
    and archive tool, so the build compiles only what changed since that commit.
 2. Lake checks the current input traces. Cache presence never counts as a
    passing test, and all native regression suites still run.
-3. On every main push the Lake pool workflow (`lake-publish.yml`) builds and publishes
-   main's commit on the prove worker (`hiloop-prove publish-build`), beside CI and outside
-   its time budget: a recorded build of every `make check` target, with a seed for hosts
-   that never installed silmaril-lean. The prove service refuses `workflow_run` tokens,
-   so it cannot wait for CI; it publishes only a build that passes with `--wfail`. The
+3. After each main push's CI jobs finish, CI's `publications` job starts the Lake pool
+   workflow (`lake-publish.yml`) and Pages (`pages.yml`) by `workflow_dispatch`. The prove
+   worker then builds and publishes main's commit (`hiloop-prove publish-build`) after CI's
+   checks, not beside them on the same worker, and outside the time budget: a recorded
+   build of every `make check` target, with a seed for hosts that never installed
+   silmaril-lean. The prove service refuses `workflow_run` tokens, so CI dispatches the
+   workflows; a commit that main has already moved past starts neither, because the newer
+   commit's CI starts both. It publishes only a build that passes with `--wfail`. The
    runner assumes the one pool role, `gha-lean-cas`, which reads the client and puts the
    commit's source tree in the pool. Fork pull requests get no OIDC token: they build on
    a free runner without the pool, which does not fit the automatic limit.

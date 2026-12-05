@@ -4,12 +4,11 @@ name: Lake pool
 # with its seed, for pull requests, prove sessions and hosts that never installed silmaril-lean.
 # hiloop's prove worker builds the commit next to the pool and publishes it
 # (`hiloop-prove publish-build`, hiloop devops/deploy/hosted/prove.md), so this runner downloads no
-# build. It runs on every push to main, beside CI and outside its four-minute budget, and by hand on
-# main. The prove api accepts no `workflow_run` token (it runs on input a fork controls), so it
-# cannot wait for CI; `publish-build` publishes only a build that passes with --wfail.
+# build. Main's CI run starts it (ci.yml `publications`) once that run's jobs are done, so it does
+# not share the worker with CI's checks; it also runs by hand on main. CI starts it by
+# workflow_dispatch because the prove api accepts no `workflow_run` token (it runs on input a fork
+# controls). `publish-build` publishes only a build that passes with --wfail.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

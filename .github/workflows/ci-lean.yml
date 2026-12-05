@@ -175,7 +175,7 @@ jobs:
     # from the pool, builds the targets with --wfail and runs the checks in that checkout.
     # This runner downloads no toolchain or build. It keeps the target choice, which reads Git
     # history, and runs the source gates itself when no Lake target is in scope. Main's build is
-    # published by lake-publish.yml on the same push.
+    # published by lake-publish.yml, which ci.yml starts after this run's jobs.
     if: >-
       github.repository == 'hiloopai/silmaril-lean' &&
       !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
