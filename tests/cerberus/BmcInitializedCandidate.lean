@@ -4,6 +4,7 @@ import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
+import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Trace.Thms
 import Silmaril.Cerberus.Bmc.InitializedModelReadout.Thms
 import Silmaril.Cerberus.Bmc.InitializedFile.Thms
 import Silmaril.Cerberus.Bmc.InitializedFile.Entry.Thms
@@ -20,6 +21,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Trace.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedModelReadout.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedFile.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedFile.Entry.Defs
@@ -49,11 +51,12 @@ private def input : ScalarParamInit.ScalarInputs param := ⟨17, ⟨100⟩, 4, 4
 private def tyExpr : PE := .mk [] .ctype (.val (.ctype ty))
 private def ptr (s : Sym) : PE := .mk [] (.object .pointer) (.sym s)
 private def loadedPattern (b : Sym) : Core.Pattern Sym := .mk [] (.base (some b, .loaded .integer))
+private def loadAct : PolarizedAction Codec.wireModel Unit BaseType Sym :=
+  .mk .neg (.mk .unknown () (.load tyExpr (ptr argRef) .relaxed))
+private def storeAct (b : Sym) : PolarizedAction Codec.wireModel Unit BaseType Sym :=
+  .mk .pos (.mk .unknown () (.store false tyExpr (ptr dst) (.mk [] (.loaded .integer) (.sym b)) .relaxed))
 private def treeFor (b : Sym) : EE :=
-  let load : EE := .mk [] (.action (.mk .neg (.mk .unknown () (.load tyExpr (ptr argRef) .relaxed))))
-  let store : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.store false tyExpr (ptr dst)
-    (.mk [] (.loaded .integer) (.sym b)) .relaxed))))
-  .mk [] (.wseq (loadedPattern b) load store)
+  .mk [] (.wseq (loadedPattern b) (.mk [] (.action loadAct)) (.mk [] (.action (storeAct b))))
 private def tree : EE := treeFor binder
 
 private def keys : CoreDirectData.InputKeys := fun k => k == arg.key || k == dst.key
@@ -364,22 +367,38 @@ example : Collects file 2 (fun _ => some (-7)) readoutEnv [] readoutTree readout
 
 -- Only the false arm's motif gets cells. Both motifs remain in the exact
 -- copy table, but the partial readout does not bind the inactive one.
-private def modelTree : EE := boolLet boolKey falseExpr (branch (boolSym boolRef) tree tree)
-private def inactiveMotif : CoreAdapter.Path := [0, 0]
-private def selectedMotif : CoreAdapter.Path := [0, 1]
+private def modelTree : EE := boolLet boolKey trueExpr
+  (boolLet boolRef (.mk [] .boolean (.not (boolSym boolKey))) (branch (boolSym boolKey) tree tree))
+private def inactiveMotif : CoreAdapter.Path := [0, 0, 0]
+private def selectedMotif : CoreAdapter.Path := [0, 0, 1]
 
--- The selected path can be read with just one successful cell lookup.
--- There is no premise, including a presence premise, at the untaken site.
+private def motifEnv (env : Core.Dynamics.Env) : Core.Dynamics.Env :=
+  Core.Dynamics.extendEnv [(boolRef, .false)] (Core.Dynamics.extendEnv [(boolKey, .true)] env)
+
+private def modelVisits (env body : Core.Dynamics.Env) : List (InitializedGuardReadout.Visit Unit) :=
+  [((CoreAdapter.child selectedMotif 0, loadAct), env), ((CoreAdapter.child selectedMotif 1, storeAct binder), body)]
+
+-- This exact trace is forced by the lexical derivation using the supplied
+-- model cells. The inactive motif has no lookup or environment in the trace.
 open InitializedGuardReadout in
-example (cells : ReadCells) (h : cells selectedMotif = some (-7)) :
-    Collects file 1 cells readoutEnv [] modelTree [pathId [0, 1, 0], pathId [0, 1, 1]] := by
-  refine .let_ (b := false) (bs := [(boolKey, .false)]) ⟨_, .false_ [], rfl⟩ rfl ?_
-  refine .branch (b := false) ⟨_, .sym [] boolRef, rfl⟩ ?_
-  let env := Core.Dynamics.extendEnv [(boolKey, .false)] readoutEnv
-  have hb : sequenceEnv cells selectedMotif env (loadedPattern binder) =
-      DirectScalarCandidate.bindResult (loadedPattern binder) (-7) env := by
-    unfold loadedPattern
-    rw [sequenceEnv, h]
+private theorem model_trace (env body : Core.Dynamics.Env) (cells : ReadCells)
+    (hb : sequenceEnv cells selectedMotif (motifEnv env) (loadedPattern binder) = some body) :
+    Trace file 2 cells env [] modelTree (modelVisits (motifEnv env) body) := by
+  refine .let_ (b := true) (bs := [(boolKey, .true)]) ⟨_, .true_ [], rfl⟩ rfl ?_
+  refine .let_ (b := false) (bs := [(boolRef, .false)]) ⟨_, .not (.sym [] boolKey), ?_⟩ rfl ?_
+  · have hs : Core.Dynamics.evalUpdate ∅ 1 file (.mk [] () (.sym boolKey))
+        (Core.Dynamics.extendEnv [(boolKey, .true)] env) = .ok .true := by
+      rw [Core.Dynamics.evalUpdate]
+      rw [show (Core.Dynamics.extendEnv [(boolKey, .true)] env).lookup boolKey = some .true from Map.lookup_insert _ _ _]
+      rfl
+    rw [Core.Dynamics.evalUpdate]
+    dsimp only
+    rw [List.mapM_cons, hs]
+    rfl
+  refine .branch (b := false) ⟨_, .sym [] boolKey, ?_⟩ ?_
+  · rw [Core.Dynamics.evalUpdate,
+      show (Core.Dynamics.extendEnv [(boolRef, .false)] (Core.Dynamics.extendEnv [(boolKey, .true)] env)).lookup boolKey =
+        some .false from Map.lookup_insert _ _ _]
     rfl
   exact .weak (pat := loadedPattern binder) hb .action .action
 
@@ -466,18 +485,28 @@ private def modelReadoutRegression : Bool := Id.run do
   let decoded := ScalarRfScript.decodeValues _ model
   let choices := WitnessSmt.decode model hr
   let cells := InitializedModelReadout.cells p fixed.active decoded
-  let bodyEnv := Core.Dynamics.extendEnv [(boolKey, .false)] env
+  let bodyEnv := motifEnv env
   let some storeEnv := InitializedGuardReadout.sequenceEnv cells selectedMotif bodyEnv (loadedPattern binder)
     | return false
-  let [_, _, _, (_, store)] := occurrences [] selected.source.body | return false
+  let visits := modelVisits bodyEnv storeEnv
+  let [load, store] := visits | return false
+  let evalPtr := fun row : InitializedGuardReadout.Visit Unit => do
+    let .mk ann (.object .pointer) (.sym s) ← InitializedGuardReadout.pointerExpr row.1.2 | none
+    (Core.Dynamics.evalUpdate ∅ 1 file (.mk ann () (.sym s)) row.2).toOption
+  let [_, _, li, si] := Cat.vertices (ids p.body.metadata.preexec).length | return false
+  let pointersOk := match evalPtr load, evalPtr store, projected.cells li, projected.cells si with
+    | some (.object (.pointer (.allocated lp la))), some (.object (.pointer (.allocated sp sa))),
+      .memory lf, .memory sf => ⟨lp, ⟨la⟩⟩ == lf && ⟨sp, ⟨sa⟩⟩ == sf &&
+        lf == ⟨17, ⟨100⟩⟩ && sf == ⟨18, ⟨108⟩⟩
+    | _, _, _, _ => false
   let some rows := InitializedReport.decodeRows projected flags () model hr false | return false
-  let chosen := [pathId [0, 1, 0], pathId [0, 1, 1]]
+  let chosen := visits.map (fun row => pathId row.1.1)
   return bindingsOk && checkBounded p obs loc choices decoded && choices.rf l₁ == p.init &&
     InitializedModelReadout.pairAt p inactiveMotif == some (l₀, r₀) &&
     InitializedModelReadout.pairAt p selectedMotif == some (l₁, r₁) &&
     (decoded.readResult l₀).isNone && (decoded.storePayload r₀).isNone && (cells inactiveMotif).isNone &&
     (InitializedGuardReadout.sequenceEnv cells inactiveMotif bodyEnv (loadedPattern binder)).isNone &&
-    cells selectedMotif == some (-7) && CoreStoreValue.evaluate file storeEnv store == some (-7) &&
+    cells selectedMotif == some (-7) && pointersOk && CoreStoreValue.evaluate file store.2 store.1.2 == some (-7) &&
     (InitializedModelReadout.cells p fixed.active { decoded with storePayload := fun _ => some 8 }
       selectedMotif).isNone &&
     InitializedGuardReadout.ordinaryIds p () == chosen && rows.map (fun row => row.erase.id) == chosen

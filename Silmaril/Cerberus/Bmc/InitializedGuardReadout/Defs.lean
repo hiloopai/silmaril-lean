@@ -32,49 +32,58 @@ def sequenceEnv (results : ReadCells) (p : Path) (env : Env) (pat : Pattern Sym)
   | _ => none
 
 mutual
-/-- Selected ordinary IDs in source order. Read only the pure predicates and
+/-- Emit selected actions in source order with a caller-chosen row representation. Read only the pure predicates and
 let RHSs reached on the selected paths. This is lexical readout, not Core
 stepping: there is no pure-result evaluation, action execution or joining. -/
-inductive Collects (file : Program) (fuel : Nat) (results : ReadCells) :
-    Env → Path → E Codec.wireModel a → List ActionId → Prop where
+inductive CollectsWith (file : Program) (fuel : Nat) (results : ReadCells)
+    {Row : Type} (emit : Env → Occurrence Codec.wireModel a → Row) :
+    Env → Path → E Codec.wireModel a → List Row → Prop where
   | pure {env : Env} {p : Path} {ann : List Annot} {pe : TypedPure} :
-      Collects file fuel results env p (.mk ann (.pure pe)) []
+      CollectsWith file fuel results emit env p (.mk ann (.pure pe)) []
   | action {env : Env} {p : Path} {ann : List Annot} {act : PolarizedAction Codec.wireModel a BaseType Sym} :
-      Collects file fuel results env p (.mk ann (.action act)) [pathId p]
+      CollectsWith file fuel results emit env p (.mk ann (.action act)) [emit env (p, act)]
   | branch {env : Env} {p : Path} {ann : List Annot} {cond : TypedPure} {x y : E Codec.wireModel a}
-      {b : Bool} {ids : List ActionId} :
+      {b : Bool} {ids : List Row} :
       Evaluates file fuel env cond b →
-      Collects file fuel results env (child p (if b then 0 else 1)) (if b then x else y) ids →
-      Collects file fuel results env p (.mk ann (.if_ cond x y)) ids
+      CollectsWith file fuel results emit env (child p (if b then 0 else 1)) (if b then x else y) ids →
+      CollectsWith file fuel results emit env p (.mk ann (.if_ cond x y)) ids
   | let_ {env : Env} {p : Path} {ann pann : List Annot} {s : Sym} {rhs : TypedPure}
-      {x : E Codec.wireModel a} {b : Bool} {bs : Bindings} {ids : List ActionId} :
+      {x : E Codec.wireModel a} {b : Bool} {bs : Bindings} {ids : List Row} :
       Evaluates file fuel env rhs b → matchPattern (.mk pann (.base (some s, .boolean))) (boolean b) = some bs →
-      Collects file fuel results (extendEnv bs env) (child p 0) x ids →
-      Collects file fuel results env p (.mk ann (.let_ (.mk pann (.base (some s, .boolean))) rhs x)) ids
+      CollectsWith file fuel results emit (extendEnv bs env) (child p 0) x ids →
+      CollectsWith file fuel results emit env p (.mk ann (.let_ (.mk pann (.base (some s, .boolean))) rhs x)) ids
   | weak {env body : Env} {p : Path} {ann : List Annot} {pat : Pattern Sym} {x y : E Codec.wireModel a}
-      {xs ys : List ActionId} :
-      sequenceEnv results p env pat = some body → Collects file fuel results env (child p 0) x xs →
-      Collects file fuel results body (child p 1) y ys →
-      Collects file fuel results env p (.mk ann (.wseq pat x y)) (xs ++ ys)
+      {xs ys : List Row} :
+      sequenceEnv results p env pat = some body → CollectsWith file fuel results emit env (child p 0) x xs →
+      CollectsWith file fuel results emit body (child p 1) y ys →
+      CollectsWith file fuel results emit env p (.mk ann (.wseq pat x y)) (xs ++ ys)
   | strong {env body : Env} {p : Path} {ann : List Annot} {pat : Pattern Sym} {x y : E Codec.wireModel a}
-      {xs ys : List ActionId} :
-      sequenceEnv results p env pat = some body → Collects file fuel results env (child p 0) x xs →
-      Collects file fuel results body (child p 1) y ys →
-      Collects file fuel results env p (.mk ann (.sseq pat x y)) (xs ++ ys)
-  | bound {env : Env} {p : Path} {ann : List Annot} {x : E Codec.wireModel a} {ids : List ActionId} :
-      Collects file fuel results env (child p 0) x ids → Collects file fuel results env p (.mk ann (.bound x)) ids
-  | par {env : Env} {p : Path} {ann : List Annot} {xs : List (E Codec.wireModel a)} {ids : List ActionId} :
-      CollectsArms file fuel results env p 0 xs ids → Collects file fuel results env p (.mk ann (.par xs)) ids
+      {xs ys : List Row} :
+      sequenceEnv results p env pat = some body → CollectsWith file fuel results emit env (child p 0) x xs →
+      CollectsWith file fuel results emit body (child p 1) y ys →
+      CollectsWith file fuel results emit env p (.mk ann (.sseq pat x y)) (xs ++ ys)
+  | bound {env : Env} {p : Path} {ann : List Annot} {x : E Codec.wireModel a} {ids : List Row} :
+      CollectsWith file fuel results emit env (child p 0) x ids → CollectsWith file fuel results emit env p (.mk ann (.bound x)) ids
+  | par {env : Env} {p : Path} {ann : List Annot} {xs : List (E Codec.wireModel a)} {ids : List Row} :
+      CollectsWithArms file fuel results emit env p 0 xs ids → CollectsWith file fuel results emit env p (.mk ann (.par xs)) ids
 
 /-- Each parallel arm starts in the same lexical parent environment. -/
-inductive CollectsArms (file : Program) (fuel : Nat) (results : ReadCells) :
-    Env → Path → Nat → List (E Codec.wireModel a) → List ActionId → Prop where
-  | nil {env : Env} {p : Path} {i : Nat} : CollectsArms file fuel results env p i [] []
+inductive CollectsWithArms (file : Program) (fuel : Nat) (results : ReadCells)
+    {Row : Type} (emit : Env → Occurrence Codec.wireModel a → Row) :
+    Env → Path → Nat → List (E Codec.wireModel a) → List Row → Prop where
+  | nil {env : Env} {p : Path} {i : Nat} : CollectsWithArms file fuel results emit env p i [] []
   | cons {env : Env} {p : Path} {i : Nat} {x : E Codec.wireModel a} {xs : List (E Codec.wireModel a)}
-      {l r : List ActionId} :
-      Collects file fuel results env (child p i) x l → CollectsArms file fuel results env p (i + 1) xs r →
-      CollectsArms file fuel results env p i (x :: xs) (l ++ r)
+      {l r : List Row} :
+      CollectsWith file fuel results emit env (child p i) x l → CollectsWithArms file fuel results emit env p (i + 1) xs r →
+      CollectsWithArms file fuel results emit env p i (x :: xs) (l ++ r)
 end
+
+/-- Selected action IDs (the original readout). -/
+abbrev Collects (file : Program) (fuel : Nat) (results : ReadCells) :=
+  CollectsWith (a := a) file fuel results (fun _ o => pathId o.1)
+
+abbrev CollectsArms (file : Program) (fuel : Nat) (results : ReadCells) :=
+  CollectsWithArms (a := a) file fuel results (fun _ o => pathId o.1)
 
 /-- The initialized carrier's ordinary active IDs in source order. The
 parameter initializer is separate from the Core body readout. -/

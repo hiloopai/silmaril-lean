@@ -21,12 +21,12 @@ open Bmc.DirectScalarCandidate (sequenceSites armSequenceSites SeqSite)
 
 variable {σ a : Type}
 
-theorem collects_unique {file : Program} {fuel : Nat} {results : ReadCells} {env : Env}
-    {p : Path} {e : E Codec.wireModel a} {xs ys : List ActionId}
-    (h : Collects file fuel results env p e xs) (h' : Collects file fuel results env p e ys) : xs = ys := by
-  refine Collects.rec
-    (motive_1 := fun env p e xs _ => ∀ ys, Collects file fuel results env p e ys → xs = ys)
-    (motive_2 := fun env p i es xs _ => ∀ ys, CollectsArms file fuel results env p i es ys → xs = ys)
+theorem collects_unique {file : Program} {fuel : Nat} {results : ReadCells} {env : Env} {Row : Type}
+    {emit : Env → Occurrence Codec.wireModel a → Row} {p : Path} {e : E Codec.wireModel a} {xs ys : List Row}
+    (h : CollectsWith file fuel results emit env p e xs) (h' : CollectsWith file fuel results emit env p e ys) : xs = ys := by
+  refine CollectsWith.rec
+    (motive_1 := fun env p e xs _ => ∀ ys, CollectsWith file fuel results emit env p e ys → xs = ys)
+    (motive_2 := fun env p i es xs _ => ∀ ys, CollectsWithArms file fuel results emit env p i es ys → xs = ys)
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h ys h'
   · intro _ _ _ _ _ hh
     cases hh
