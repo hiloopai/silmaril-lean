@@ -15,6 +15,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
+| SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, when routed (below), nightly on main, or by hand | 75 minutes |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS
@@ -33,6 +34,48 @@ changed. These changes check everything:
 - any other file that is not in the Makefile's `SCOPE_EXCLUDE` list (files that
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
+
+## SQLite strict replay
+
+[`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) rebuilds the pinned
+SQLite artifacts in the pinned compiler image and replays the ledger from a cold Lean build:
+about 40–65 minutes. It runs in three ways:
+
+- **Pull requests.** Every ready pull request runs the `route` job, about a minute.
+  [`route.py`](../tools/sqlite-replay-ledger/route.py) diffs the merge commit against its
+  base with Git, so no limit applies to the number of changed files. A rename counts as
+  both of its names. The `strict` job runs when any changed path is one of these:
+  - a replay workflow, driver, recipe, fixture or pin. These are the former `paths` filter
+    (`tools/sqlite-*`, `corpus/**/sqlite`, `examples/sqlite-source-spec`, `Replay.lean`
+    and the workflow), plus `tests/cfront/word-diamond`.
+  - a Lean module in the import closure of
+    [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt), at the base or at the head.
+  - a file that a closure module names, or a `needs` input of its library.
+  - a file, or a directory at least two levels deep, that the code under those driver paths
+    names by path: the scripts the drivers run and the data they read.
+  - `lakefile.*`, `lake-manifest.json` or `lean-toolchain`.
+  - any other path under the former module filters (`*Sqlite*`, `LeafBundle`, `PureLeaf`,
+    `TranslationRecord`), unless it is an added Lean module that the closure does not reach.
+
+  If the router or its tests fail, or it reports nothing, the replay runs. The base's
+  router decides, when the base has one, before any of the pull request's code runs. This
+  is a conservative path and import check, not a model of the build graph; the nightly
+  run is its backstop. After each replay, `route.py --check-built` fails if Lake built a
+  workspace module outside the closure of `roots.txt`. Add the new roots there.
+- **Nightly on main** at 06:43 UTC. This is a backstop, not a substitute for the pull
+  request's own run.
+- **By hand:** run **SQLite strict replay** from the Actions tab, or
+  `gh workflow run sqlite-replay-ledger.yml --ref <branch>`.
+
+Scheduled and manual runs always replay, and never cancel each other or a pull request's
+run. A new push cancels only that pull request's earlier run. Each replay uploads
+`sqlite-strict-replay`: the log, both ledgers with `SHA256SUMS`, and `run.json` (event,
+ref, commit, workflow commit, run and attempt). Pull-request artifacts are kept for 14 days,
+scheduled and manual ones for 30.
+
+A red nightly appears on the workflow's Actions page (filter by event `schedule`) and on
+main's commit status. Handle it like a failing main check: open an issue that links the
+run, for the replay ledger's maintainers. The CI owner below triages workflow faults.
 
 ## CI time budget
 
