@@ -98,11 +98,77 @@ change it. Conversely, traversal can use the lock as the abstract
 `Lock`/`Represents` of `MallocArenaLock.Defs` without depending on any
 instruction proof here.
 
+## Safety over interleavings
+
+[`MallocArenaLock/Protocol/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Protocol/Thms.lean)
+defines the 0/1/2 protocol as an abstract transition system: the word and a
+ghost phase per thread (`out`, `fast`, `slow`, `waiting`, `blocked`, `held`,
+`waking`), with one transition per linearization point of the pinned code
+(fast acquire, failed fast acquire, exchange of 2, `FUTEX_WAIT` blocking or
+returning `-EAGAIN`, spurious resumption, release, `FUTEX_WAKE` of any list of
+at most one blocked thread, possibly empty) and the ghost moves `begin` and
+`peek`. Release is defined only for a `held` thread. The ownership invariant
+`Inv` says the word represents a `Lock` whose owner is exactly the `held`
+thread. Proved: `step_inv`, `init_reach_inv` (every run of a correctly
+initialized lock keeps `Inv`), `mutual_exclusion`, `unlocked_iff` (0 iff no
+holder) and `busy_owner` (1 or 2: exactly one holder). `handoff` runs it with
+thread 2 blocked while thread 1 holds, releases and wakes it, and thread 2
+acquiring on its next exchange; `wake_nobody` reaches a state with the lock
+free, thread 2 blocked and no waker left, so no lost-wake-up freedom follows
+from this model.
+
+[`MallocArenaLock/Safety/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Safety/Thms.lean)
+relates configurations of `MtProc env tso` to protocol states (`Abs`: the
+shared word, no pending buffered store overlapping it, and each thread's
+record agreeing with its phase: a thread at one of the five sites `AtAcquire`,
+`AtExchange`, `AtRelease`, `AtWait`, `AtWake` of the word has that site's
+phase, and the threads blocked on the word are exactly the `blocked` ones).
+
+| Theorem | Premises | Statement |
+| --- | --- | --- |
+| `site_sim` | `SiteEnv`, `Ready`, `Abs` | a step moving a thread at a site is a protocol run |
+| `flush_sim` | `Abs` | every store-buffer flush keeps `Abs` |
+| `spurious_sim` | `Abs` | a spurious wake-up on the word is `resume` |
+| `step_sim` | the above and `Frame` | every process step is a protocol run |
+| `reach_sim`, `reach_safe` | along a run; `Init` | every reachable configuration has `Abs` and `Inv` |
+| `release_exclusive`, `reach_release_exclusive` | `Inv` | two threads at the release of one word are equal |
+| `release_reads_busy` | `Inv` | the release reads 1 or 2 |
+
+`site_sim` inverts the actual step: whichever `MtStep` rule changes the
+record of a running thread at a site is that thread's own step (other
+threads' wakes, exits and clones leave it alone), and at the site the
+pinned bytes fix its next action, so the result is the existing fast
+acquire, failed fast acquire, exchange, release, `futexBlock`/`futexAgain`
+or `futexWake` step. A plain step at the three locked sites must commit to
+the shared memory because `SiteEnv` makes its access list a barrier (the
+decoded lists are: `acquire_barrier`, `release_barrier`, `exchange_barrier`).
+
+Explicit assumptions: `SiteEnv` (no primitive or library contract at the
+sites); `Ready` at every reachable configuration (the pinned code in every
+thread's view, the word writable); `Abs` and `Init` at the start (correct
+arena initialization); and the client/frame premise `Frame` at every
+reachable configuration, for every step that is not a flush, not a spurious
+wake-up on the word and moves no site thread: it leaves the word's bytes
+alone, leaves no pending store to the word in any buffer (including
+unrelated stores that merely overlap it), and admits a ghost update by
+`begin`/`peek`/`resume` after which `Agrees` holds. Through `Agrees`, this
+carries *release only by the current owner* (a thread reaching `AtRelease` is
+`held`) and *no other `FUTEX_WAIT` on the word*. It does not assume mutual
+exclusion, `Inv`, or that a wake hands over the lock.
+
+`Frame` is the remaining bridge: discharging it for the actual program means
+stepping the paths between sites (the `jne`, the `call`s and their buffered
+stack pushes, the helper's entry and retry loop, `_int_malloc` for the
+owner) under interleaving, which these files do not do.
+
 ## Not covered
 
-* Joining the per-thread steps above into one run: the `call`s (their stack
-  pushes are buffered stores under TSO), the flushes in between, and the
-  premises that the shared word and code survive other threads' steps.
+* Discharging `Frame` for the program: joining the per-thread steps above
+  into one run between sites (the `call`s, whose stack pushes are buffered
+  stores under TSO, the helper's entry read and branches, `_int_malloc`), and
+  proving that the shared word and code survive other threads' steps
+  (`Ready` is a per-configuration premise). No concrete multi-thread run of
+  the process is exhibited; the interleaving examples are protocol runs.
 * Trylock (`__libc_lock_trylock`, used by `reused_arena`).
 * The `futex` arms themselves are trusted (written from `futex(2)`), not
   proved of Linux; other threads' buffered stores to the word are visible to
@@ -110,7 +176,9 @@ instruction proof here.
   thread even when one waits (`Wakes` bounds the list by `n` only), so it
   cannot support a no-lost-wake-up proof as it stands. `futex` errors other
   than `-EAGAIN` and `-EINTR` (the `__libc_fatal` path).
-* Mutual exclusion over all interleavings, no lost wake-up, and progress.
+* Mutual exclusion without the `Frame`, `Ready` and initialization premises;
+  no lost wake-up (the model's wake may wake nobody, `wake_nobody`), and
+  progress or fairness.
 * Reachability of either site from a call, and the facts the premises
   assume: R12 holds `thread_arena` from the TLS slot, the arena is mapped and
   initialized, and the thread is in the multithreaded path
@@ -120,9 +188,12 @@ instruction proof here.
 * The other lock sites (`free`, `realloc`, `calloc`, `arena_get2`, the retry
   path at `0xada4e`).
 
-These are single steps and per-thread paths, not a refinement of the whole lock.
+The single steps and per-thread paths are not a refinement of the whole
+lock; the safety result is conditional on `Frame`.
 
 ```sh
 lake build --wfail Silmaril.Elf.Staged.Pinned.GlibcLibc.MallocArenaLock.ProcessStep.Thms \
-  Silmaril.Elf.Staged.Pinned.GlibcLibc.MallocArenaLock.Contended.ProcessStep.Thms
+  Silmaril.Elf.Staged.Pinned.GlibcLibc.MallocArenaLock.Contended.ProcessStep.Thms \
+  Silmaril.Elf.Staged.Pinned.GlibcLibc.MallocArenaLock.Protocol.Thms \
+  Silmaril.Elf.Staged.Pinned.GlibcLibc.MallocArenaLock.Safety.Thms
 ```
