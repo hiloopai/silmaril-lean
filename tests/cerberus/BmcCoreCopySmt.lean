@@ -3,6 +3,7 @@ module
 import Silmaril.Cerberus.Bmc.CoreCopySmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfSmt.Thms
+import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.SameLoc.Defs
@@ -12,6 +13,7 @@ meta import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Defs
 meta import Silmaril.Cerberus.Bmc.SameLoc.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfSmt.Defs
+meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Codec.Mem.Defs
 
 namespace Silmaril.Tests.Cerberus.BmcCoreCopySmt
@@ -100,6 +102,38 @@ open Bmc.WitnessSmt in
 private def checkJoined {n : Nat} (x : Fixed n) (w : Choices n) (copy : List Term) : Bool :=
   @decide ((joined x copy).Holds (encode w)) (decidable_of_iff _ (joined_holds_iff x w copy).symm)
 
+open Bmc.ScalarRfSmt Bmc.ScalarRfScript in
+private def canonicalCheck {m : Bmc.CoreActionMetadata.Generated Unit} {raw : Edges} (table : CopyTable m raw)
+    (sites : Sites (ids m.preexec).length) (x : Bmc.WitnessSmt.Fixed (ids m.preexec).length)
+    (w : Bmc.WitnessSmt.Choices (ids m.preexec).length) (values : ScalarValues (ids m.preexec).length) : Bool :=
+  let gate := gateFixed sites x
+  let terms := Bmc.ScalarRfScript.inputs x.active
+  let ρ := encode w values
+  witnessOK gate w && (rfAssertions sites x terms ++ assertions table terms).all
+    (fun t => t.eval (declarations (ids m.preexec).length) ρ == some (.bool true))
+
+open Bmc.ScalarRfSmt Bmc.ScalarRfScript in
+private theorem canonicalCheck_iff {m : Bmc.CoreActionMetadata.Generated Unit} {raw : Edges} (table : CopyTable m raw)
+    (sites : Sites (ids m.preexec).length) (x : Bmc.WitnessSmt.Fixed (ids m.preexec).length)
+    (w : Bmc.WitnessSmt.Choices (ids m.preexec).length) (values : ScalarValues (ids m.preexec).length) :
+    (script table sites x).Holds (encode w values) ↔ canonicalCheck table sites x w values = true := by
+  have hw := Bmc.WitnessSmt.script_holds_iff (gateFixed sites x)
+    (by
+      apply List.all_eq_true.mpr
+      intro d h
+      exact List.all_eq_true.mp (encode_sorted w values) d (List.mem_append_left _ h))
+    (encode_represents w values)
+  have ht : (declarations (ids m.preexec).length).all
+      (fun d => (encode w values d.1).hasSort d.2) = true := encode_sorted w values
+  rw [holds_iff_joint, JointHolds, hw, ← witnessOK_iff, ht]
+  simp [canonicalCheck, Bmc.CoreCopySmt.Holds, List.all_eq_true, beq_iff_eq, or_imp, forall_and]
+
+open Bmc.ScalarRfSmt Bmc.ScalarRfScript in
+private def checkCanonical {m : Bmc.CoreActionMetadata.Generated Unit} {raw : Edges} (table : CopyTable m raw)
+    (sites : Sites (ids m.preexec).length) (x : Bmc.WitnessSmt.Fixed (ids m.preexec).length)
+    (w : Bmc.WitnessSmt.Choices (ids m.preexec).length) (values : ScalarValues (ids m.preexec).length) : Bool :=
+  @decide ((script table sites x).Holds (encode w values)) (decidable_of_iff _ (canonicalCheck_iff table sites x w values).symm)
+
 /-- A model of the bounded fixed witness assertions, not a C execution.
 The span is supplied, and RF reads the only store at offset zero. -/
 private def joint : Bool :=
@@ -126,12 +160,14 @@ private def joint : Bool :=
                | _, _ => false)⟩
       let md : Bmc.PreexecSmt.Metadata pre := ⟨event, loc, facts⟩
       let copy := Bmc.CoreCopySmt.assertions table (Inputs.literals active values)
-      (md.checkPartition && witnessOK (md.fixed ()) w, table.check () values, checkJoined (md.fixed ()) w copy)
+      let sites : Bmc.ScalarRfSmt.Sites (ids pre).length := fun i => some ⟨.int, (span i).base.index, -128, 127⟩
+      (md.checkPartition && witnessOK (md.fixed ()) w, table.check () values, checkJoined (md.fixed ()) w copy,
+        checkCanonical table sites (md.fixed ()) w values)
     let values := fun (r s : Int) =>
       (⟨fun i => if i == read then some r else none, fun i => if i == write then some s else none⟩ :
         ScalarValues (ids pre).length)
     return pre.data.isEmpty && active read && active write &&
-      run (values (-7) (-7)) == (true, true, true) && run (values (-7) (-8)) == (false, false, false)
+      run (values (-7) (-7)) == (true, true, true, true) && run (values (-7) (-8)) == (false, false, false, false)
 
 #guard joint
 

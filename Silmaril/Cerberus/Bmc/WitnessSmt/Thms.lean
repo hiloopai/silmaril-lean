@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.WitnessSmt.Defs
 import Silmaril.Proofs.Cerberus.Bmc.WitnessSmt.Script
+import Silmaril.Proofs.Cerberus.Bmc.WitnessSmt.DeclarationScope
 
 public section
 namespace Silmaril.Cerberus.Bmc.WitnessSmt
@@ -9,6 +10,20 @@ namespace Silmaril.Cerberus.Bmc.WitnessSmt
 open Silmaril.Logic.Smt
 
 /-- Identifier names are distinct across both fields and all vertices. -/
+theorem nameIndex_name (k : Nat) : nameIndex (name k) = k := Proofs.nameIndex_name k
+
+/-- Witness assertions refer only to their original declaration names.
+Extension preserves lookup behavior, even for models that fail sort checks.
+Sort checks and disjointness of additional declarations are separate. -/
+theorem eval_assertion_append {n : Nat} (x : Fixed n) {t : Term} (h : t ∈ assertions x)
+    (Δ : List (String × Ty)) (ρ : Model) : t.eval (declarations n ++ Δ) ρ = t.eval (declarations n) ρ :=
+  Proofs.eval_assertion_append x h Δ ρ
+
+theorem eval_assertion_bool {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model}
+    (ht : WellTyped n ρ) (hw : Represents ρ w) {t : Term} (h : t ∈ assertions x) :
+    ∃ b, t.eval (declarations n) ρ = some (.bool b) :=
+  Proofs.eval_assertion_bool x ht hw h
+
 theorem declarations_nodup (n : Nat) : ((declarations n).map Prod.fst).Nodup :=
   Proofs.nodup_declarations n
 
