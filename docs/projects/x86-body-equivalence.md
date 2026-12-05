@@ -70,7 +70,8 @@ an upper bound.
 
 1. Use `checkView_iff` to turn kernel reduction of `checkView` into a
    shared-success witness. Two failed decodes or validations produce no
-   witness, even when they fail identically.
+   witness, even when they fail identically.  The `body_eq_check` tactic
+   closes a `SharesView view f g` goal in one step (see below).
 2. For `canonicalView`, use `canonical_sound` to compare the projected
    outcomes. Supply an `Entry` for each body at each admitted scenario.
    Each entry carries its executable mapping, entry RIP and readable SysV
@@ -80,10 +81,14 @@ an upper bound.
    then apply `canonical_contract` with the input interpretation and
    its domain proof.
 3. Use contract inclusion to consume the resulting observations, and
-   compose or reindex with the laws above. A checker tactic can reduce
-   the view comparison with `decide +kernel`, apply `checkView_iff.mp`,
-   then apply `canonical_sound` or `canonical_contract` and leave the
-   mapping, ABI entry and input agreement to the caller.
+   compose or reindex with the laws above.
+4. When the instruction set is not in `Ext.Instr` (e.g. BSR belongs to
+   `Ext9.New`), `Ext.decode` returns `none`, so both `relativeListing` and
+   `canonicalView` fail.  Use a direct byte view
+   (`checkView (fun f => some f.entryRegion.bytes)`) for the strongest
+   available syntactic check; `body_eq_check` closes the `SharesView` goal.
+   `bytes_eq_of_relativeListing` and `canonical_sound` are unavailable;
+   use independent per-body correctness certificates instead.
 
 The semantic profile is the sequential `Ext` machine, with a designated
 return address per entry and UD2 treated as a trap. The observation set
@@ -108,6 +113,32 @@ observations. The ELF inventory replay establishes artifact provenance
 for the checked-in timeout slices.
 [Body checks](../../Silmaril/Elf/Body/Checks.lean) ·
 [Canonical receipt replay](sqlite-canonical-pure.md#pinned-timeout-replay)
+
+A second pinned pair from the diagnostic-predicates corpus (GCC `0x19350`,
+Clang `0x1ee70`) both emit `BSR RAX, RDI; XOR EAX, 0x3f; RET` — 8 identical
+bytes. BSR (`REX.W + 0F BD /r`) belongs to `Ext9.New` and is absent from
+`Ext.Instr`, so `Ext.decode` returns `none` for the CLZ body:
+`relativeListing` returns `none` for both, and `canonicalView` hits
+`.error .decode` before `lowerInstruction` runs. The comparison is kept at
+the byte level: `checkView (fun f => some f.entryRegion.bytes)` succeeds
+(the view always returns `some`) and `body_eq_check` closes the `SharesView`
+goal. `bytes_eq_of_relativeListing` is unavailable. The per-body `ClzCorrect`
+proofs in `SqliteDiagnosticPredicates.Thms` establish independent
+machine-level semantics for each compiler.
+
+## `body_eq_check` tactic
+
+```lean
+macro "body_eq_check" : tactic =>
+  `(tactic| exact checkView_iff.mp (by decide +kernel))
+```
+
+This tactic closes a `SharesView view f g` goal by kernel reduction.
+It is never triggered by two failed projections: `checkView` returns `false`
+when either side is `none`, so the `decide +kernel` step fails and the tactic
+does not apply. Use it in a theorem where the reduction is expected to succeed;
+fall back to `decide +kernel` on a named `checkView ... = true` lemma if the
+kernel reduction is too slow at the call site.
 
 ```sh
 lake build --wfail +Silmaril.Elf.Body.Checks
