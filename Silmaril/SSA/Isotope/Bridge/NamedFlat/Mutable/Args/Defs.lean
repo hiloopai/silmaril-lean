@@ -16,9 +16,15 @@ are explicit:
 - the versioner's register support without `p` is exactly `[r₁, …, rₖ]`, in
   this order. In particular `p` is not a register;
 - the registers are pairwise distinct;
-- the entry is `br L ()` to a block label. The entry argument is this fixed
-  literal. An entry argument read from outside would need an external-context
-  API, which is not part of this fragment.
+- the entry is `br L ()` to a block label (`ArgsSource`), or `br L p`
+  (`EntrySource`).
+
+**The external entry argument** (`EntrySource`). The entry `br L p` reads the
+initial value of the shared formal `p`, an input like the initial register
+values. Because `p` is the formal, the versioner keeps it out of every
+packet: it is a separate input slot, independent of the registers. Any other
+entry name would be a register of every block. The inputs are `p` first,
+then the registers (`entryIns`).
 
 So every packet carries the argument and all `k` registers, in layout order.
 The versioned row of label `ℓ` has parameter type
@@ -48,15 +54,31 @@ section Source
 
 variable (V K : Type w) (F : Type) [DecidableEq V] [DecidableEq K] {α : Type}
 
-/-- **A source with finite block arguments and several internal registers.** -/
-structure ArgsSource (source : CFG V K F) (regs : List (V × Ty α)) (p : V) where
+/-- **The layout of a table with finite block arguments and several internal
+registers**: one-request rows, one shared formal `p`, and the register
+support without `p` equal to the fixed ordered, duplicate-free layout. -/
+structure ArgsLayout (source : CFG V K F) (regs : List (V × Ty α)) (p : V) where
   hone : source.oneRequestBlocks = true
   hparam : ∀ item ∈ source.blocks, item.2.param = p
   hregs : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst
   hnodup : (regs.map Prod.fst).Nodup
+
+/-- **A source with finite block arguments and several internal registers**,
+entered by the fixed literal `br L ()`. -/
+structure ArgsSource (source : CFG V K F) (regs : List (V × Ty α)) (p : V) extends
+    ArgsLayout V K F source regs p where
   entryLabel : K
   entryBlock : CFG.Block V K F
   hentry : source.entry = .term (.br entryLabel .unit)
+  hlookup : source.blocks.lookup entryLabel = some entryBlock
+
+/-- **A source entered with an external argument**: the entry is
+`br L p`, which reads the initial value of the shared formal `p`. -/
+structure EntrySource (source : CFG V K F) (regs : List (V × Ty α)) (p : V) extends
+    ArgsLayout V K F source regs p where
+  entryLabel : K
+  entryBlock : CFG.Block V K F
+  hentry : source.entry = .term (.br entryLabel (.var p))
   hlookup : source.blocks.lookup entryLabel = some entryBlock
 
 end Source
@@ -67,6 +89,10 @@ variable {V K : Type w} [DecidableEq V] [DecidableEq K] {α Φ : Type} [HasTy Φ
 type. -/
 def argsCtx (p : V) (P : Ty α) (regs : List (V × Ty α)) : TyCtx V α :=
   TyCtx.set (fun x => regs.lookup x) p P
+
+/-- The inputs of an externally entered table: the entry argument `p : P`
+first, then the registers in layout order. -/
+abbrev entryIns (p : V) (P : Ty α) (regs : List (V × Ty α)) : List (V × Ty α) := (p, P) :: regs
 
 /-- The versioned row types: row `j`'s label argument type and the packet. -/
 def argsR (source : CFG V K Φ) (regs : List (V × Ty α)) (ptys : K → Ty α)

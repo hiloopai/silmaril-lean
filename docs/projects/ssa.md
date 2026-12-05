@@ -3425,13 +3425,50 @@ The continuation cannot jump back to its own label.
           `qb((inr (), inl ()))` (`choiceObs_arg_ne_stale'`).
         - Through the iff, the pair is not compiled-valid
           (`arg_stale_invalid'`).
+    - **External entry arguments**
+      ([`Mutable/Args/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Thms.lean)).
+      - `EntrySource source regs p`: the entry is `br L p`. It reads the
+        initial value of the shared formal `p`, an external input of type
+        `ptys L`, which may be any finite enumeration.
+        - The inputs are `p` first, then the registers (`entryIns`).
+        - Since `p` is the formal, it is in no packet: one input slot,
+          independent of the registers. Any other entry name would become
+          a register of every block.
+      - `versioned_entry_ext'`, `compile_entry_ext'`: the versioned entry
+        carries `((p, 0), (r₁, …))`, the chosen argument with the initial
+        register tuple. It elaborates to `(bv 0, (bv 1, (…, (bv k, ()))))`.
+      - `EntrySource.compiledRegionValidity_iff_choiceObs`: compiled
+        validity holds iff the actual mutable runs have equal typed weak
+        observations, for every entry value and initial register values,
+        and stores holding them at `p` and the registers.
+      - The layout assumptions are now `ArgsLayout`, shared by `ArgsSource`
+        and `EntrySource`. Both iffs are instances of one core over a list of
+        inputs and a typed operation-free entry jump. So the `br L ()` API is
+        the core at inputs `regs`, with its statement unchanged.
+        - Rows are typed for any inputs (`compile_block_typedArgsN'`), since
+          they read only their own parameter.
+      - Tests
+        ([`Mutable/Args/Entry/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Entry/Example/Thms.lean)):
+        - The entry is `br A p`, with `p : unit + unit`, and the register is
+          `a : unit + unit`.
+        - `A` requests `qa(a)`, reading only the register, and forwards `p`
+          to `B`. `B` requests `qb((p, a))`. `resetR` resets `p := inl ()`
+          in `A` before forwarding; the write is rejected without a declared
+          type.
+        - Both compile exactly to explicit graphs, check from the sources,
+          and instantiate the iff.
+        - From `p = inr ()`, `a = inl ()`, both runs ask `qa(inl ())`. After
+          the reply `inr ()`, `entryR` asks `qb((inr (), inl ()))` and
+          `resetR` asks `qb((inl (), inl ()))` (`choiceObs_entry_ne_reset'`).
+        - Through the iff, the reset is not compiled-valid
+          (`entry_reset_invalid'`).
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
       - `empty` register types and register layouts that differ from the
         versioner's support.
-      - Entry arguments other than the literal `()`, and distinct block
-        formals.
+      - Entry arguments under a name other than the shared formal, entry
+        bodies other than one jump, and distinct block formals.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
