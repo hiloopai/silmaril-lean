@@ -30,6 +30,8 @@ not claim to erase a reachable physical error.
 
 The reversed-schema bytes can be regenerated with the pinned PyArrow producer
 using [`GenerateReversed.py`](../../scripts/parquet-int32-byte-array-group/GenerateReversed.py).
+The checked-in control is independently checked byte-for-byte and by SHA-256
+with [`CheckReversed.py`](../../scripts/parquet-int32-byte-array-group/CheckReversed.py).
 The normative clause inventory for extending this profile is tracked in
 [`parquet-normative-coverage-inventory.md`](parquet-normative-coverage-inventory.md).
 
