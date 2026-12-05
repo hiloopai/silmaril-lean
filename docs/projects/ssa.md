@@ -3228,9 +3228,33 @@ The continuation cannot jump back to its own label.
         - so the next pending call after one exchange is determined
           (`obs_vis_next_pending_iff`), and different next requests give
           different observations (`obs_ne_of_next_pending`).
+    - **Source transport**
+      ([`NamedFlat/Mutable/Source/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Thms.lean)).
+      `RegSource source r` is the checked source-side witness. Its layout
+      assumptions are explicit:
+      - every block is `y := f(a); β` with call-free `β` (one visible
+        request, then pure writes, returns, branches and backedges);
+      - the register support is exactly `[r]`;
+      - `r` is no block parameter;
+      - the entry is `br L ()`.
+
+      Then, for every accepted source:
+      - every versioned row is a prefixed one-request block
+        (`versioned_prefixOneRequestBlocks'`, `compile_prefixOneRequest'`).
+        `version` keeps call-freeness and the `let1`/`let2`/terminator
+        shape, `unpack` adds only `let2` reads, and elaboration maps
+        call-free operands to operation-free terms;
+      - the versioned entry is `br L ((), (r₀, ()))`, and it elaborates to a
+        row jump with argument `((), (bv 0, ()))` (`versioned_entry'`,
+        `compile_entry'`);
+      - `RegSource.compiledRegionValidity_iff_choiceObs` needs only the
+        rows' `Body.check?` typing on the compiled tables.
+
+      The written `loopR` and the unwritten `staleR` are both `RegSource`s
+      ([`Source/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Example/Thms.lean)).
     - Not covered:
-      - The versioned-source certificate transport: the checks are made on
-        the compiled table, not derived for every source in the fragment.
+      - Deriving the rows' typing check for every source. This needs typing
+        preservation through `version` and `elaborate`.
       - Several registers or non-`unit` block arguments.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
