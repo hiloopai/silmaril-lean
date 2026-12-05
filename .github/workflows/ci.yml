@@ -118,7 +118,7 @@ jobs:
 
   # The Lake pool builds on the same prove worker as the checks, so main's run starts it once its
   # own jobs are done instead of beside them. The prove service admits workflow_dispatch tokens,
-  # not workflow_run ones. (Pages stays on push: see pages.yml.) A commit that main has moved past
+  # not workflow_run ones. (The Explorer's Hosted CAS publication stays on push: see pages.yml.) A commit that main has moved past
   # starts none: the newer commit's run starts one for the tree that includes it, as GitHub keeps
   # only the newest waiting CI run on main. While pushes keep main's CI busy, main's head is still
   # published once main's last Lake pool run that was not skipped is 30 minutes old, and a commit

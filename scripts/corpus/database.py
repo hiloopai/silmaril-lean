@@ -43,7 +43,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--base', type=Path, help='optional existing project database; disclosure restrictions carry over')
-    p.add_argument('--source-rev', help='public Git commit for immutable artifact/source links (Pages passes GITHUB_SHA)')
+    p.add_argument('--source-rev', help='public Git commit for immutable artifact/source links (the Explorer workflow passes GITHUB_SHA)')
     a = p.parse_args()
     if a.source_rev and not re.fullmatch(r'[0-9a-f]{40}', a.source_rev):
         p.error('--source-rev must be a full lowercase Git commit SHA')
@@ -144,7 +144,7 @@ CREATE TABLE corpus_timings(run_id TEXT PRIMARY KEY, build_id TEXT, stage TEXT N
             db.execute('INSERT INTO corpus_timing_summary VALUES(?,?,?,?,?,?)',
                        (run_id, build_id, stage, run.get('wall_seconds'), run.get('peak_rss_kib'), run.get('exit_code')))
     # Systems and Languages drill-downs join small registries to tens of thousands
-    # of edges and arguments. Collect cardinalities on both sides in the Pages copy.
+    # of edges and arguments. Collect cardinalities on both sides in the published copy.
     if a.base:
         registry_tables = ('edges', 'instance_args', 'consequence_systems', 'consequence_shape_roles',
                            'languages', 'language_shape_roles', 'problems')

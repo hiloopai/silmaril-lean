@@ -101,7 +101,7 @@ The ELF tab (`tools/silmaril-project/src/project/explore/views/elf.js`) has thes
 
 Checks: `make elf-check`, run by `make check` when `elf-pages` is in scope, checks the pins,
 regeneration and the tamper test. `tools/silmaril-project/tests/explore/elf.mjs` runs in the
-Pages workflow's browser tests.
+Explorer workflow's browser tests (`.github/workflows/pages.yml`).
 
 ## Function tables
 

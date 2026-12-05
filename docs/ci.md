@@ -79,8 +79,8 @@ variance.
    commit's CI starts one, unless main's last Lake pool run is 30 minutes old, so a long run
    of pushes still publishes. If main moves between that check and the dispatch, the run
    skips its job. A push that lands after the dispatch still runs its CI beside the
-   publication. Pages stays on `push`, beside CI, because the Hosted CAS publish admits only
-   `push` tokens. It publishes only a build that passes with `--wfail`. The
+   publication. The Explorer's Hosted CAS publication (`pages.yml`) stays on `push`, beside CI,
+   because the Hosted CAS publish admits only `push` tokens. It publishes only a build that passes with `--wfail`. The
    runner assumes the one pool role, `gha-lean-cas`, which reads the client and puts the
    commit's source tree in the pool. Fork pull requests get no OIDC token: they build on
    a free runner without the pool, which does not fit the automatic limit.

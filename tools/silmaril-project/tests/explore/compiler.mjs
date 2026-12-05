@@ -1,4 +1,4 @@
-// Exercise the same static compiler payloads Pages deploys, through its project navigation.
+// Exercise the same static compiler payloads the published site serves, through its project navigation.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import path from 'node:path';

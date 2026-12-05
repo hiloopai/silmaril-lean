@@ -134,7 +134,8 @@ the system fonts and no font file; the theme menu applies a choice at once, keep
 and returns to the viewer's preference; and every text of every view in the navigation, a problem
 page, the command palette, the SQL console and the narrow-screen drawer meets the WCAG AA contrast
 (4.5:1, 3:1 for large text) against what is behind it, in light and in dark. The three run in the
-Pages workflow on the site it builds (the `experience` browser-test group).
+Explorer workflow (`.github/workflows/pages.yml`) on the site it builds, before it publishes (the
+`experience` browser-test group).
 
 ## Graph, evidence and sources
 
@@ -157,7 +158,7 @@ modules at that commit. **view** fetches the file from `raw.githubusercontent.co
 and shows the lines where a text search finds the declaration, escaped. The dialog says that the
 line was found by a text search. That the declaration was kernel-checked is what the database's
 tier says, not the source view. `make pages PAGES_SOURCE_REV=<commit>` passes the repository and
-that commit (the Pages workflow passes the pushed commit). The commit is never guessed from a
+that commit (the Explorer workflow passes the pushed commit). The commit is never guessed from a
 checkout, whose HEAD may be one GitHub does not have.
 Without these options the page has no source links.
 
@@ -174,19 +175,42 @@ highlighting.
 
 ## The published explorer
 
-`.github/workflows/pages.yml` publishes silmaril's own project at
-<https://hiloopai.github.io/silmaril-lean/>. It runs on every push to `main` (and by hand), and
-builds on hiloop's prove service (`make pages`). It is not a `workflow_run` of CI, because the prove
-service refuses OIDC tokens of `workflow_run` events. The worker restores main's build from the
-shared Lake pool and runs `sil project dump`, `check`,
+`.github/workflows/pages.yml` ("Explorer on Hosted CAS") publishes silmaril's own project to
+Hosted CAS: <https://silmaril.autoresearch.inc/> (production) and
+<https://silmaril.staging.hiloop.ai/> (staging). GitHub Pages no longer serves it. The workflow
+runs on every push to `main` (and by hand: a dispatched run builds and tests its site without
+publishing it), and builds on hiloop's prove service (`make pages`). It is not a `workflow_run`
+of CI, because the prove service refuses OIDC tokens of `workflow_run` events. Its file name and
+path are fixed: hiloop authz (`services/authz/src/github.rs`, `release_publisher`) admits the
+Hosted CAS publish tokens only for a `push` to `main` from
+`hiloopai/silmaril-lean/.github/workflows/pages.yml@refs/heads/main`.
+
+The worker restores main's build from the shared Lake pool and runs `sil project dump`, `check`,
 `sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, then the
 runner's exact-revision checkout runs a final `sil project explore` pass so `_site/_docs/` and
 `_site/index.html` carry the pushed commit's tracked `docs/` tree (which the prove worker's
-Lake-only checkout omits), and deploys `_site` to GitHub Pages (repository setting: Pages
-source "GitHub Actions"). The site holds only what the public repository already contains.
-GitHub Pages answers Range requests with the identity bytes, so the page reads the database
-lazily (see below for why it ignores `HEAD`), and the deploy job checks a Range request on the
-deployed file plus `explore-sw.js`, `explore-mermaid.js` and `_docs/projects/{README,ssa}.md`.
+Lake-only checkout omits). The browser tests (below) run on that `_site`; then, for each
+environment, `silmaril-project cas pack-site` packs it as a `vc.hiloop.site.v1` record and
+`silmaril-project cas publish-site --cas-current` uploads the verified closure, moves the
+namespace's `refs/site` to the record by compare-and-swap, and reads the ref back: it must name the
+record's raw BLAKE3 CID (`silmaril-project cas ref-cid <site CID>` prints it; `--no-verify` skips
+the read-back). The site holds only what the public repository already contains.
+
+The gateway serves the current release at the site's paths and every release, immutably, under
+`/_cas/releases/<release>/`; each response names them in `x-cas-release` and
+`x-cas-release-root`. The page pins its database reads to the release it was loaded from (see
+"Versions and caching" below), and the range cache keeps no copies of immutable release URLs.
+`tests/explore/cas-smoke.sh` checks each publication: the published release is the one served;
+the page, its assets, data, docs and compiler payloads answer; the release root is `immutable`;
+and the database answers a Range request with 206, a `Content-Range` total and the SQLite header,
+both at `/project.sqlite` and under the release root.
+
+The page can be written under any name: `--out SITE/explore.html` (as Erebor's site writes it,
+beside its own `index.html`) puts `explore-assets/`, `explore-data/`, `data/`, `explore-sw.js`,
+`explore-mermaid.js` and `_docs/` next to it, exactly as for `index.html`, and every URL the page
+uses is relative to it, so the same files work from a host's root, a subdirectory or a Hosted CAS
+release. `tests/explore/entry.mjs BINARY` checks both names, at the root and in a subdirectory,
+served as Hosted CAS serves a release (`pages_server.py --release-root`).
 
 When the project directory contains `docs/`, `sil project explore` packages the tracked
 Markdown guides and content-validated local raster image assets (`.png`, `.jpg`/`.jpeg`, `.gif`,
@@ -219,7 +243,7 @@ npx http-server -p 8080 .lake/silmaril   # in the project directory
 
 `http-server` supports Range requests but sends a weak ETag, and `python3 -m http.server` does
 not support Range requests, so with either the page reads the whole database (see below).
-GitHub Pages, and `tests/explore/pages_server.py`, allow lazy reads.
+Hosted CAS, and `tests/explore/pages_server.py`, allow lazy reads.
 
 ### Lazy loading (HTTP Range)
 
@@ -235,11 +259,12 @@ The page first requests the 100-byte SQLite header with `Range: bytes=0-99` (nev
   database, it checks the SHA-256 of the downloaded bytes and reports the result.
 
 **The GET probe supplies length and identity.** The pinned VFS adapter uses the validated
-`Content-Range` length directly and skips the worker's synchronous HEAD. GitHub Pages can
+`Content-Range` length directly and skips the worker's synchronous HEAD. A static host can
 serve compressed representation metadata on HEAD, while the probe describes the raw file.
 An in-database UUID is available only after a read and cannot attest to the remaining ranges.
 A source commit identifies bytes only when all build inputs are pinned and the artifact URL
-serves immutable bytes. On the mutable Pages URL the strong ETag is checked on every read.
+serves immutable bytes, as a Hosted CAS release root does. At a mutable URL the strong ETag is
+checked on every read.
 
 **Versions and caching.** Tagged range requests carry the strong ETag and length.
 `explore-sw.js` caches exact ranges in Cache Storage by source URL, version and range. It

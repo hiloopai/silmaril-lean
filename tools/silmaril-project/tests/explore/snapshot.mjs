@@ -1,5 +1,5 @@
 // The explorer reads one snapshot of a lazily read database, in Chromium, against pages_server.py
-// (GitHub-Pages-like: a strong ETag from mtime and length on range responses). The database file
+// (a static host: a strong ETag from mtime and length on range responses). The database file
 // is replaced on the server while the page has it open, as `sil project sqlite` or a deploy does:
 //   1. by a larger file, during repeated graph navigation: no "malformed" error and no rows of the
 //      new file; the page says the database changed, marks the source button, and opens the new

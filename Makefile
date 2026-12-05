@@ -892,14 +892,15 @@ project-tool:
 	cp scripts/sil build/bin/sil
 	chmod +x build/bin/sil
 
-# The explorer page and its database in _site (.github/workflows/pages.yml), from the built
-# libraries of the project's modules (silmaril.toml). With PAGES_SOURCE_REV, a commit of
-# PAGES_SOURCE_URL that holds these sources (the Pages workflow passes the pushed commit), the page
+# The explorer page and its database in _site, from the built libraries of the project's modules
+# (silmaril.toml); .github/workflows/pages.yml publishes _site to Hosted CAS
+# (https://silmaril.autoresearch.inc/). With PAGES_SOURCE_REV, a commit of PAGES_SOURCE_URL that
+# holds these sources (the Explorer workflow passes the pushed commit), the page
 # links problems and answers to their Lean sources there. It is not guessed from the checkout: a
 # local or build-service HEAD may be a commit GitHub does not have, and its links would be broken.
 PAGES_SOURCE_URL ?= https://github.com/hiloopai/silmaril-lean
 PAGES_SOURCE_REV ?=
-# Compress only the worker-to-runner transport; Pages still serves the original
+# Compress only the worker-to-runner transport; Hosted CAS still serves the original
 # SQLite bytes after extraction. This keeps large public catalogs below the
 # prove service's per-output-file transfer limit without changing that limit.
 .PHONY: pages-archive
@@ -977,7 +978,7 @@ help:
 	@echo 'make compact-c-check  Check the compact C codecs, examples and selected proof modules'
 	@echo 'make project-check  Run the sil project self-test: init, lock, lint, dump, check, explore'
 	@echo 'make acceptor-report  Run the Wasm acceptor suites under Wasmtime and write tools/wasm-acceptor-harness/report.json'
-	@echo 'make pages    Write the explorer page and its database to _site (needs the project libraries built)'
+	@echo 'make pages    Write the explorer site to _site, as published to Hosted CAS (needs the project libraries built)'
 	@echo 'make demo     Build tools; run the assemble/optimize/link/execute example'
 	@echo 'make demo-process  Build the public process headers and theorem slice'
 	@echo 'make demo-sha256   Build the sha256-cli and GNU sha256sum-min end-to-end proofs'

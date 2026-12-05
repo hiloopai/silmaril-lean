@@ -22,7 +22,7 @@ scalar continuation and a seeded results table.
 
 A fresh local database shows the layout projection and elaboration as unchecked.
 A reused database can retain evidence for an exact matching manifest. The
-current Pages export uses public project records and shows layout as unchecked
+current published explorer uses public project records and shows layout as unchecked
 because it has no layout binding record.
 
 ### Check the prototype and load local evidence

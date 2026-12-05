@@ -454,7 +454,7 @@ class Project(Base):
         pages = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pages)
         output = self.tmp / "site"
-        # This isolated fixture adapter DB has no corpus catalog. Production Pages
+        # This isolated fixture adapter DB has no corpus catalog. The published site
         # keeps include_corpus=True; actual corpus coverage has its own tests.
         pages.export(self.project_db(), output, include_corpus=False)
         listing = json.loads((output / "api/problems.json").read_text())
@@ -482,7 +482,7 @@ class Project(Base):
                          {('layout_projection', 'unchecked'), ('core_elaboration', 'unchecked')})
         self.assertTrue(all('evidence' not in o for o in layout['obligations']))
         self.assertIn('not every corpus function', (output / 'index.html').read_text())
-        # A repeated Pages build must refresh evidence rather than keep a prior proof.
+        # A repeated `make pages` build must refresh evidence rather than keep a prior proof.
         project = sqlite3.connect(self.tmp / 'project.sqlite')
         project.execute("DELETE FROM statuses WHERE problem LIKE 'silmaril.compiler_explorer.%'")
         project.commit()

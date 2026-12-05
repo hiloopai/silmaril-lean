@@ -34,7 +34,7 @@ export async function initCorpus() {
   const response = await fetch('api/corpus/index.json');
   if (!response.ok) {
     if (wanted) throw new Error('this viewer has no corpus statement export');
-    return false; // Standalone fixture server predates static Pages corpus exports.
+    return false; // Standalone fixture server predates the static corpus exports of `make pages`.
   }
   listing = await response.json();
   const picker = $('corpus-statement');
