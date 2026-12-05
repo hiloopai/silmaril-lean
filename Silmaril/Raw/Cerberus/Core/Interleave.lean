@@ -584,12 +584,7 @@ theorem requestAux_pure (m : Mem.Concrete.State) (annots : List Annot) (p : PE) 
       then .next (.pureExpr p env) [.diagnosticLocation m.currentLocation]
       else .next (.setLocation l (.pureExpr p env)) [.diagnosticLocation m.currentLocation] := by
   rw [requestAux.eq_def]
-  simp only [awaitsScheduling, Bool.false_eq_true, ite_false, Bool.not_true]
-  split
-  · split
-    · exact ⟨m.currentLocation, by simp⟩
-    · exact ⟨_, rfl⟩
-  · exact ⟨m.currentLocation, by simp⟩
+  exact ⟨(focusEffectMemory m annots).currentLocation, by simp [awaitsScheduling]⟩
 
 theorem requestAux_setLocation (m : Mem.Concrete.State) (l : Loc) (c : Control) (k : List Frame)
     (wc : Bool) : requestAux file labels m (.setLocation l c) k wc =

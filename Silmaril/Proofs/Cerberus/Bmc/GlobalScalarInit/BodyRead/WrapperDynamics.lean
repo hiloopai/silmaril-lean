@@ -27,7 +27,7 @@ theorem start_transfer (s : Shape) (file : Program) (fallback : Labels) (m : Mem
   simp only [request, Control.transfer]
   rw [requestAux.eq_def]
   have h := beq_iff_eq.mp stable
-  simp [-focusMemory, h, awaitsScheduling]
+  simp [-focusEffectMemory, h, awaitsScheduling]
 
 theorem jump_saved (s : Shape) (file : Program) (fallback : Labels) (m : Mem.Concrete.State)
     (original current : Env) (caller : List Frame) (v : Val)
@@ -59,7 +59,7 @@ theorem saved_value (s : Shape) (file : Program) (fallback : Labels) (m : Mem.Co
   · simp only [request, Control.savedBody]
     rw [requestAux.eq_def]
     have h := beq_iff_eq.mp stable
-    simp [-focusMemory, h, awaitsScheduling]
+    simp [-focusEffectMemory, h, awaitsScheduling]
   · have h : (extendEnv [(s.control.saved, v)] current).lookup s.control.returned = some v := by
       change Finmap.lookup (MapKey.key s.control.returned) (current.insert s.control.saved v) = _
       rw [show MapKey.key s.control.returned = MapKey.key s.control.saved from key.symm]
