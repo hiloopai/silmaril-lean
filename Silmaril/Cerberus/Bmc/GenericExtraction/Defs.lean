@@ -1,0 +1,109 @@
+module
+
+public import Silmaril.Cerberus.Bmc.ConcreteRC11.Defs
+
+/-! ID-level projection of the pinned `GenericModel.extract_execution` on a
+checked concrete generic RC11 candidate. No evaluated payloads or solver terms. -/
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.GenericExtraction
+
+open Cat ConcreteRC11 Preexec PreexecCat
+
+structure BlockingFootprint where
+  guardTrue : List ActionId
+  rfTrue : Edges
+  coTrue : Edges
+  deriving DecidableEq, Repr
+
+structure ActionView where
+  id : ActionId
+  thread : Nat
+  form : Form
+  deriving DecidableEq, Repr
+
+structure PreexecView where
+  actions : List ActionView
+  threads : List Nat
+  sb : Edges
+  asw : Edges
+  deriving DecidableEq, Repr
+
+structure WitnessView where
+  rf : Edges
+  mo : Edges
+  sc : Edges
+  deriving DecidableEq, Repr
+
+/-- Lists enumerate finite membership in Lean order, not OCaml action-map order. -/
+structure ExecutionView where
+  blocking : BlockingFootprint
+  preexec : PreexecView
+  witness : WitnessView
+  derived : List (Output × Edges)
+  ub : List (String × Edges)
+  raceFree : Bool
+
+inductive Outcome where
+  | partitionMismatch
+  | witnessRejected
+  | inconsistent
+  | execution (view : ExecutionView)
+
+variable {σ : Type} {n : Nat}
+
+/-- Use the source display filter for blocking, but do not hide the initial thread.
+`observe` on this view still tests activity at both endpoints. -/
+def blockingEnv (c : Candidate n) (display : Bool) (η : Env n) : Env n :=
+  { η with visible := fun a => (c.event a).form.showInReport display }
+
+def blockingRelation (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) (r : BaseRel) : Edges :=
+  let η := blockingEnv c display (c.envForRC11 p v display)
+  projectEdges p (η.observe (η.baseRel r))
+
+def footprint (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : BlockingFootprint :=
+  let η := blockingEnv c display (c.envForRC11 p v display)
+  { guardTrue := ((vertices (ids p).length).filter fun a => η.active a && η.visible a).map (actionId p)
+    rfTrue := blockingRelation p v c display .rf
+    coTrue := blockingRelation p v c display .co }
+
+/-- The normal RC11 observation mask additionally removes initial endpoints. -/
+def reportRelation (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) (r : BaseRel) : Edges :=
+  let η := c.envForRC11 p v display
+  projectEdges p (η.observe (η.baseRel r))
+
+def projectedActions (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : List ActionView :=
+  let η := c.envForRC11 p v display
+  (vertices (ids p).length).filterMap fun a =>
+    if η.active a && η.visible a then
+      let e := c.event a
+      match e.thread with
+      | .initial => none
+      | .ordinary t => some ⟨actionId p a, t, e.form⟩
+    else none
+
+/-- A CAT-inconsistent candidate produces no execution view. A consistent candidate
+with a reported UB pair does produce a view, with `raceFree = false`. -/
+def extract (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : Except Error Outcome := do
+  match ← ConcreteRC11.run p v c display with
+  | .partitionMismatch => return .partitionMismatch
+  | .witnessRejected => return .witnessRejected
+  | .checked report =>
+    if !report.consistent then return .inconsistent
+    let actions := projectedActions p v c display
+    let pairs := reportRelation p v c display
+    return .execution
+      { blocking := footprint p v c display
+        preexec := ⟨actions, (actions.map ActionView.thread).eraseDups, pairs .po, pairs .asw⟩
+        witness := ⟨pairs .rf, pairs .co, []⟩
+        derived := report.outputs.map fun (name, es) => (name, projectEdges p es)
+        ub := report.ub.map fun (name, es) => (name, projectEdges p es)
+        raceFree := report.raceFree }
+
+end Silmaril.Cerberus.Bmc.GenericExtraction

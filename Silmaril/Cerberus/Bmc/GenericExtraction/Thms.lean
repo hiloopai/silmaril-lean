@@ -1,0 +1,66 @@
+module
+
+public import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
+import Silmaril.Cerberus.Bmc.Cat.Thms
+import Silmaril.Cerberus.Bmc.Cat.Closure.Thms
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.GenericExtraction
+
+open Cat ConcreteRC11 Preexec PreexecCat
+
+variable {σ : Type}
+
+private theorem idInjective (p : Preexecution σ) (h : idsUnique p) :
+    Function.Injective (actionId p) :=
+  fun a b hab => Fin.ext (List.Nodup.eq_of_getElem_eq h a.isLt b.isLt hab)
+
+/-- Transporting a pair to original IDs preserves and reflects membership. -/
+theorem mem_projectEdges_iff (p : Preexecution σ) (h : idsUnique p)
+    (es : List (Vertex p × Vertex p)) (a b : Vertex p) :
+    (actionId p a, actionId p b) ∈ projectEdges p es ↔ (a, b) ∈ es := by
+  simp [projectEdges, Prod.ext_iff, (idInjective p h).eq_iff]
+
+theorem mem_guardTrue_iff (p : Preexecution σ) (h : idsUnique p) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (a : Vertex p) :
+    actionId p a ∈ (footprint p v c display).guardTrue ↔
+      (c.envForRC11 p v display).active a = true ∧ (c.event a).form.showInReport display = true := by
+  simp [footprint, blockingEnv, (idInjective p h).eq_iff]
+
+theorem mem_blockingRelation_iff (p : Preexecution σ) (h : idsUnique p) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (r : BaseRel) (a b : Vertex p) :
+    (actionId p a, actionId p b) ∈ blockingRelation p v c display r ↔
+      let η := c.envForRC11 p v display
+      (η.active a = true ∧ (c.event a).form.showInReport display = true) ∧
+      (η.active b = true ∧ (c.event b).form.showInReport display = true) ∧ η.baseRel r a b = true := by
+  rw [blockingRelation, mem_projectEdges_iff p h, Env.observe_iff]
+  rfl
+
+/-- Under the metadata check, the reported mask is precisely the source display
+mask with the initial thread removed. Activity is independent of both. -/
+theorem report_visible_eq (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (hp : c.checkPartition p = true) (display : Bool) (a : Vertex p) :
+    (c.envForRC11 p v display).visible a =
+      ((c.event a).form.showInReport display && ((c.event a).thread != .initial)) := by
+  have flags := (by simpa [Candidate.checkPartition] using hp : ∀ a : Vertex p,
+    ((c.event a).thread == .initial) = p.initialActions.any fun i => i.id == actionId p a) a
+  change ((!(p.initialActions.any fun i => i.id == actionId p a) && true) && _) = _
+  rw [← flags, Bool.and_true]; exact Bool.and_comm _ _
+
+theorem mem_reportRelation_iff (p : Preexecution σ) (h : idsUnique p) (v : σ)
+    (c : Candidate (ids p).length) (hp : c.checkPartition p = true) (display : Bool)
+    (r : BaseRel) (a b : Vertex p) :
+    (actionId p a, actionId p b) ∈ reportRelation p v c display r ↔
+      (actionId p a, actionId p b) ∈ blockingRelation p v c display r ∧
+        (c.event a).thread ≠ .initial ∧ (c.event b).thread ≠ .initial := by
+  rw [reportRelation, mem_projectEdges_iff p h, Env.observe_iff, mem_blockingRelation_iff p h]
+  simp [report_visible_eq p v c hp, and_assoc, and_left_comm, and_comm]
+
+theorem extract_inconsistent (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) (report : Report (ids p).length)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report))
+    (hc : report.consistent = false) : extract p v c display = .ok .inconsistent := by
+  simp [extract, hr, hc, Bind.bind, Except.bind] <;> rfl
+
+end Silmaril.Cerberus.Bmc.GenericExtraction
