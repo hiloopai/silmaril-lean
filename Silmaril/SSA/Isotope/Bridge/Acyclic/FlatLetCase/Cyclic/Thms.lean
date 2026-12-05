@@ -13,10 +13,8 @@ Operational evidence only:
   edge once and exits with `()` at outward position `0`: two unfoldings of
   the actual ITree iterator (`iterate_fixpoint`).
 
-No categorical statement is made. The missing piece is a cyclic native
-denotation lemma relating the categorical (Elgot) region arrow of such a
-table to a finite residual, e.g. a LetIter fixpoint certificate in the
-sense of `ANF.Unfold.unfold_validAt_iff` for a flat-to-LetIter translation.
+The categorical counterpart, by two Elgot unfoldings of the region arrow
+to the finite residual `br 0 ()`, is in `Cyclic.Categorical`.
 -/
 
 public section

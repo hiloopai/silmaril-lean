@@ -2302,6 +2302,16 @@ The continuation cannot jump back to its own label.
     packed raw trees differ under every choice, since the raw continuation
     accepts the malformed reply `inl ()`. Open: unconstrained raw
     interpretations (not models of `ValidAt`) and reachable cycles.
+    One reachable cycle, [`FlatLetCase.Cyclic.loopT`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Cyclic/Categorical/Thms.lean)
+    (rejected by `entryCheck`): its erased run takes the back edge once and
+    exits with `()` (`Cyclic.run`). In every strong Elgot Freyd model, two
+    `contextualLoop_fixpoint` unfoldings take its singleton dispatcher to the
+    arrow of the finite residual `br 0 ()` (`dispatcher_eq`, `loopT_denotes`).
+    The chosen `denoteRegion` agrees when coproduct type formation is
+    injective (`denoteRegion_loopT`; `Ty α` by `coprodInjective_ty`) or the
+    model is `RegionTypingCoherent`. Without either, typing does not fix the
+    row type (`Card` sums sizes), and uniqueness is not claimed. This
+    certifies one bounded run only; it is not a cyclic completeness result.
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the
