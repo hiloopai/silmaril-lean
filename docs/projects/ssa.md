@@ -2626,10 +2626,42 @@ The continuation cannot jump back to its own label.
     - Validity against `twoRow` follows from the permutation alone, and
       against one poll per iteration by composing with `twoRow_one_valid`.
 
-    *Remaining gap*: several inlined rows in one graph. The split normal
-    form is a LetIter loop, not a flat graph. A second split would need that
-    loop as a graph with fresh phase rows, related to it by a packed-state
-    reassociation.
+    The split loop is reified back into a flat graph
+    ([`uninline0_equiv'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Uninline/Thms.lean)).
+    When row `0` inlines a continuation `K` after its first segment `s`,
+    `g.uninline0 s K` is the graph with one fresh row:
+    - row `0` holds `s`, continuing to the fresh last row;
+    - the fresh row holds `K`;
+    - every other row and the entry are reindexed (`Flat.reindex`).
+
+    Old jumps to row `0` reach the first phase, and exit `j` stays exit `j`.
+    The compiled graph is natively (LetIter `Equiv`) the reified graph. The
+    proof goes from #8050's split loop by uniformity along the pure
+    regrouping of the packed state `(C + A) + M` into the new rows. Each
+    leaf of the square is a commuting-conversion lemma:
+    - swap then regroup is the inclusion of old rows;
+    - the inclusion reindexes blocks;
+    - the first phase is placed as a block;
+    - the new case tree selects rows.
+
+    One-request blocks stay one-request (`oneRequestBlock_reindex'`), and
+    untouched inlined rows stay inlined (`RowChain.reindex`,
+    `code_reindex'`). `validity_congr'` and `obs_congr'` move validity and
+    observations along the step.
+
+    *Regression*
+    ([`twoInl_one_iff`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Uninline/Example/Thms.lean)):
+    - `twoInl` has two inlined two-poll rows that jump to each other.
+    - Reifying row `0` leaves row `1` inlined, and `twoInl_reified_valid`
+      holds by the step alone.
+    - #8060's nonzero-row converse on the reified graph, moved back along the
+      step, gives the converse for `twoInl` against one poll per iteration.
+      Its observations are not computed.
+
+    *Remaining gap*: iterating the step through a whole chain of more than two
+    segments, and across a finite set of rows. Each further step needs the
+    fresh row moved to row `0` (#8060) and an induction carrying the row
+    families.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
