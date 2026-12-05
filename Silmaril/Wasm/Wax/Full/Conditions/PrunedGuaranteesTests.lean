@@ -4,31 +4,23 @@ import Silmaril.Wasm.Wax.Full.Conditions.PrunedGuarantees
 
 namespace Silmaril.Wasm.Wax.Full.Conditions.PrunedGuaranteesTests
 
-private def outcome (n : Nat) : Bool := n % 2 == 0
+private def key (n : Nat) : Bool := n % 2 == 0
 
-example : FixedOutcome outcome [0, 2, 4] true := by
-  constructor
-  · decide
-  · intro x hx
-    simp at hx
-    rcases hx with rfl | rfl | rfl <;> decide
-example : outcome (([0, 2, 4] : List Nat).head (by decide)) = true := by
-  apply prune_first outcome (by decide)
-  intro x hx
-  simp at hx
-  rcases hx with rfl | rfl | rfl <;> decide
-example : Work ([[0, 1], [2], [3, 4]] : List (List Nat)) ≤
-    (List.flatten [[0, 1], [2], [3, 4]]).length := by
-  apply work_le_exhaustive
+example : greedyFirst key ([0, 1, 2, 3] : List Nat) = [0, 1] := by decide
+
+example : greedyFirst key ([0, 2, 4] : List Nat) = [0] := by
+  apply greedyFirst_constant_block
+  intro y hy
+  simp at hy
+  rcases hy with rfl | rfl <;> rfl
+
+example : greedyFrom key [true] ([0, 2, 1, 4] : List Nat) = ([false, true], [1]) := by decide
+
+example : blockHeads ([[0, 2], [1, 3], [4]] : List (List Nat)) = [0, 1, 4] := by decide
+
+example : ([[0, 1], [2], [3, 4]] : List (List Nat)).length ≤
+    ([[0, 1], [2], [3, 4]] : List (List Nat)).flatten.length := by
+  apply nonempty_blocks_le_flatten_length
   simp [OrderedBlocks]
-example : (List.map outcome [0, 1] : List Bool) =
-    (List.map outcome [0, 1, 2, 3]).eraseDups := by
-  apply parity_when_both_finish
-  change (List.map outcome [0, 1] : List Bool) =
-    (List.map outcome [0, 1, 2, 3]).eraseDups
-  decide
-example : Work ([[0], [1], [2]] : List (List Nat)) > 2 := by
-  apply budget_exit_is_search_work
-  decide
 
 end Silmaril.Wasm.Wax.Full.Conditions.PrunedGuaranteesTests

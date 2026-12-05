@@ -27,16 +27,15 @@ because satisfiability and outcome-vector deduplication remain exact. The
 representative order is preserved for isolated per-configuration lowering.
 
 `Conditions.PrunedGuarantees` is a separate composition contract. Its
-`FixedSound` assumption says that a suffix whose outcomes are fixed has one
-outcome for every completion. `prune_sound` and `prune_first` justify emitting
-the suffix's first mixed-radix configuration. `work_le_exhaustive` bounds the
-number of searched blocks by the exhaustive leaf count. `FirstUniqueVectors`
-states the parity target explicitly. When both searches finish, their first
-unique outcome vectors must be equal in this order.
+`FixedSound` assumption says that a block whose outcomes are fixed has one
+outcome for every completion. The first substantive increment proves that the
+greedy representative list for a nonempty outcome-constant block is its actual
+first configuration object. This is the first block-level increment toward the
+exact list theorem over flattened contiguous blocks. `nonempty_blocks_le_flatten_length`
+is only a list-length fact. It is not a claim about the visitor's search budget.
 
-The exhaustive path rejects a product above its region-combination budget before
-searching. The pruned path can accept that product when fixed suffixes reduce
-search work, and returns a budget exit when the number of searched blocks exceeds
-its budget. The distinct-outcome cap remains the same. The contract is
-parameterized over fixed-outcome soundness and does not define or totalize
-`evalPartial`.
+The exhaustive product budget, pruned search work, and distinct-outcome cap are
+left unconnected to this model until the visitor is given a structural total
+specification. The future composition will connect ordered mixed-radix blocks,
+`decode`, `fillFirst`, and the evaluator assumptions from #8261. This module does
+not define or totalize `evalPartial`.
