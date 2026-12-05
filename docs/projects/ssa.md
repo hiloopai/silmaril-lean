@@ -2853,8 +2853,38 @@ The continuation cannot jump back to its own label.
     - The spin row is a closed silent component.
     - Validity and equal observations follow; no observation is assumed.
 
-    Pair binders inside silent components, mixed pure/effectful signatures,
-    captures and the RTL bridge are not covered.
+    *The finite silent-orbit classifier*
+    ([`Classify/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Classify/Thms.lean)).
+    The input interface (`SilentFwd`) has silent rows that are `unit` rows
+    whose block is one jump with an operation-free payload. #8152's block
+    normalization produces it.
+    - Forwarding is a finite functional graph (`fwdNext`, `iterNext`).
+      `iterNext_forever'` is the pigeonhole step: `n` forwards that still
+      land on a silent row imply forwarding forever. So each silent row
+      either terminates within `n` forwards or diverges (`diverges`).
+    - The diverging rows are closed under forwarding and form a closed
+      silent component (`diverges_closed'`). `classify_equiv'` collapses
+      them in place to one canonical spin (`FiniteCFG.collapseSelf`, typed
+      by `Witness.collapseSelf`), using #8146.
+    - `collapse_of_noTarget'`: only jumps into the component change, so
+      visible operands, payloads and ordered exits stay exact.
+    - Terminating rows never jump to themselves (`terminating_noSelf'`), so
+      #8140 inlines and deletes them. A whole terminating set's
+      `NoSelfAlong` side condition is checked on examples in this slice.
+
+    *Regression*
+    ([`cyc_classified'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Classify/Example/Thms.lean)):
+    - A `query(inr ())` reply reaches a transient silent row that leads into
+      a two-row silent cycle. The other reply reaches a silent row that
+      exits through exit `1` of two.
+    - The solver computes the classification. Collapse, then #8140
+      inlining, then dropping dead rows give: query, then the canonical spin
+      on `inl`, or exit `1` on `inr`.
+    - Validity and equal observations follow; no observation is assumed.
+
+    Not covered: automatic extraction of the forwarding interface from
+    arbitrary source syntax, pair binders inside silent components, mixed
+    pure/effectful signatures, captures and the RTL bridge.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
