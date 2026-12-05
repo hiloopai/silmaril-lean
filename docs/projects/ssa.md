@@ -3311,10 +3311,31 @@ The continuation cannot jump back to its own label.
           summand `unit`;
         - a fresh `t := inl ()` needs an annotation;
         - synthesis alone still rejects `injR`.
+    - **Finite packet normalization**
+      ([`Reparam/Norm/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Norm/Thms.lean)),
+      the first slice for several registers.
+      - A `Retract pe A B` is the data `reparam_equiv'` needs:
+        operation-free `enc` and `dec`, their typings, and a derivable
+        `dec ∘ enc ≡ id`. Retractions are proved in substitution form, since
+        pure bindings substitute (`letBeta`).
+      - The kit:
+        - `refl` and `trans`;
+        - `unitL : unit × X ⇄ X`;
+        - `prodR`, on the right factor;
+        - `sumC`, on both summands;
+        - `distrib : (A + B) × C ⇄ A × C + B × C`.
+      - `rowNorm_nonempty'`: for register types built from `unit` and `+`,
+        the row type `unit × (T₁ × (… × (Tₖ × unit)))` retracts onto the
+        enumeration `enumL Ts`, with products distributed over sums
+        (`isEnum_enumL'`).
+      - `twoBool_norm`: two Booleans normalize to
+        `(unit + unit) + (unit + unit)`.
+      - `empty` register types are excluded.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
-      - Several registers or non-`unit` block arguments.
+      - The several-register transport and compiled iff (next slice).
+      - Non-`unit` block arguments.
       - Silent forwarding rows and exposed live-outs.
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
