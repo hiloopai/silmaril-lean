@@ -150,6 +150,13 @@ CREATE TABLE corpus_timings(run_id TEXT PRIMARY KEY, build_id TEXT, stage TEXT N
                            'languages', 'language_shape_roles', 'problems')
         present = {name for (name,) in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
         with db:
+            # Artifact details look up non-null CIDs and return problem and position.
+            # Most arguments have no CID, so statistics on the full CID index can
+            # otherwise make SQLite read the entire argument table over HTTP.
+            arg_columns = {row[1] for row in db.execute('PRAGMA table_info(instance_args)')}
+            if {'cid', 'problem', 'pos'} <= arg_columns:
+                db.execute('CREATE INDEX IF NOT EXISTS instance_args_by_artifact '
+                           'ON instance_args(cid, problem, pos) WHERE cid IS NOT NULL')
             for table in registry_tables:
                 if table in present:
                     db.execute(f'ANALYZE {table}')
