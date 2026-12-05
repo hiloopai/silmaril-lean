@@ -20,6 +20,7 @@ shows Lake building a workspace module outside the closure.
 """
 
 import argparse
+import json
 import os
 import posixpath
 import re
@@ -53,7 +54,7 @@ BUILT = re.compile(r"\bBuilt ([\w.'«»]+)")
 def matches(path, globs):
     for pattern in globs:
         regex = re.escape(pattern).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*")
-        if re.fullmatch(regex.replace(r"\*", "[^/]*"), path):
+        if re.fullmatch(regex.replace(r"\*", "[^/]*"), path, re.DOTALL):
             return True
     return False
 
@@ -83,6 +84,15 @@ class Tree:
         self.git.stdin.close()
         self.git.wait()
         self.git.stdout.close()
+
+
+def show(text):
+    """Untrusted text (paths, log names, errors) as one inert JSON string: no line breaks, no
+    leading `::` workflow command, nothing Markdown or HTML acts on."""
+    quoted = json.dumps(str(text), ensure_ascii=True)
+    for char in "`~<>&|[]*_:":
+        quoted = quoted.replace(char, f"\\u{ord(char):04x}")
+    return quoted
 
 
 def roots(tree):
@@ -161,15 +171,15 @@ def decide(pairs, base, head):
     reasons = []
     for status, path in pairs:
         if matches(path, CONFIG):
-            reasons.append(f"{status} {path}: Lake configuration, manifest or toolchain")
+            reasons.append(f"{status} {show(path)}: Lake configuration, manifest or toolchain")
         elif path in lean:
-            reasons.append(f"{status} {path}: in the replay's import closure")
+            reasons.append(f"{status} {show(path)}: in the replay's import closure")
         elif any(path == f or path.startswith(f.rstrip("/") + "/") for f in read):
-            reasons.append(f"{status} {path}: read by a module in the replay's closure")
+            reasons.append(f"{status} {show(path)}: read by a module in the replay's closure")
         elif matches(path, DRIVERS):
-            reasons.append(f"{status} {path}: replay workflow, driver, recipe, fixture or pin")
+            reasons.append(f"{status} {show(path)}: replay workflow, driver, recipe, fixture or pin")
         elif matches(path, MODULE_DIRS) and not (status == "A" and path.endswith(".lean")):
-            reasons.append(f"{status} {path}: in a replay module directory")
+            reasons.append(f"{status} {show(path)}: in a replay module directory")
     return reasons
 
 
@@ -210,7 +220,7 @@ def main():
             built, outside = check_built(log.read(), args.head, args.root)
         if outside:
             print(f"The replay built modules outside the import closure of {ROOTS}; add the modules"
-                  " the drivers build to it:", *outside, sep="\n  ")
+                  " the drivers build to it:", *map(show, outside), sep="\n  ")
             return 1
         print(f"All {len(built)} workspace modules the replay built are in the closure of {ROOTS}.")
         return 0
@@ -218,7 +228,7 @@ def main():
     try:
         reasons = route(args.base, args.head, args.root)
     except Exception as error:  # noqa: BLE001 - any failure selects the replay
-        reasons = [f"Routing failed, so the replay runs: {error!r}"]
+        reasons = [f"Routing failed, so the replay runs: {show(repr(error))}"]
     for reason in reasons[:50]:
         print(reason)
     if len(reasons) > 50:

@@ -34,20 +34,27 @@ jobs:
           persist-credentials: false
           # The merge commit and its base, HEAD^1.
           fetch-depth: 2
-      - name: Test the router
-        run: python3 -B tools/sqlite-replay-ledger/test_route.py
+      # The base's router decides when the base has one, before any of the pull request's code
+      # runs. It reads both trees through Git and prints paths as inert JSON strings; workflow
+      # commands are off while it prints.
       - name: Choose whether the change reaches the replay
         id: route
         shell: bash
-        # The base's router decides when it has one, so a change cannot route itself.
+        working-directory: ${{ runner.temp }}
         run: |
           router=tools/sqlite-replay-ledger/route.py
-          if git cat-file -e "HEAD^1:$router" 2>/dev/null; then
-            git show "HEAD^1:$router" > "$RUNNER_TEMP/route.py"
+          if git -C "$GITHUB_WORKSPACE" cat-file -e "HEAD^1:$router" 2>/dev/null; then
+            git -C "$GITHUB_WORKSPACE" show "HEAD^1:$router" > route.py
           else
-            cp "$router" "$RUNNER_TEMP/route.py"
+            cp "$GITHUB_WORKSPACE/$router" route.py
           fi
-          python3 -I -B "$RUNNER_TEMP/route.py" --base HEAD^1 --head HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          python3 -I -B route.py --root "$GITHUB_WORKSPACE" --base HEAD^1 --head HEAD | tee route.txt
+          echo "::$token::"
+          { echo '```text'; cat route.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Test the router
+        run: python3 -B tools/sqlite-replay-ledger/test_route.py
 
   strict:
     needs: route
@@ -94,7 +101,12 @@ jobs:
             ' 2>&1 | tee "$RUNNER_TEMP/sqlite-ledger/replay.log"
           test -s "$RUNNER_TEMP/sqlite-ledger/replay/ledger.json"
       - name: Check that roots.txt covers every module the replay built
-        run: python3 -I -B tools/sqlite-replay-ledger/route.py --check-built "$RUNNER_TEMP/sqlite-ledger/replay.log"
+        shell: bash
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          python3 -I -B tools/sqlite-replay-ledger/route.py --check-built "$RUNNER_TEMP/sqlite-ledger/replay.log"
+          echo "::$token::"
       - name: Record the run
         if: always()
         env:

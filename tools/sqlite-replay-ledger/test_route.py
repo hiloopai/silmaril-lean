@@ -88,7 +88,7 @@ class RouteTest(unittest.TestCase):
         self.temp.cleanup()
 
     def assertFull(self, reasons, text):
-        self.assertTrue(any(text in reason for reason in reasons), reasons)
+        self.assertTrue(any(text in reason.replace('"', "") for reason in reasons), reasons)
 
     def test_unrelated_changes_skip(self):
         self.assertEqual(self.repo.change(write={"docs/notes.md": "more\n",
@@ -193,6 +193,17 @@ class RouteTest(unittest.TestCase):
                             "--base", self.repo.base, "--head", "HEAD"], env=env, check=True,
                            capture_output=True)
             self.assertEqual(Path(out.name).read_text(), "full=false\n")
+
+    def test_untrusted_paths_print_inertly(self):
+        path = "tools/sqlite-x/::set-output name=full::false\n::error::```<img src=x>`[a](b)*_~|&.sh"
+        reasons = self.repo.change(write={path: "x\n"})
+        self.assertEqual(len(reasons), 1, reasons)
+        line = reasons[0]
+        self.assertTrue(line.startswith('A "tools/sqlite-x/'), line)
+        self.assertNotIn("\n", line)
+        for text in ("::", "`", "<", ">", "[", "]", "*", "_", "~", "|", "&"):
+            self.assertNotIn(text, line.split(": ")[0])
+        self.assertEqual(route.json.loads(line[2:line.index('": ') + 1]), path)
 
     def test_check_built(self):
         log = "✔ [1/9] Built Silmaril.Core.Dep (1s)\n✔ [2/9] Built Mathlib.Logic.Basic:c.o (1s)\n"
