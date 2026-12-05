@@ -14,6 +14,7 @@ export interface ProjectMeta {
   helpDoc?: string | null;
   docsIndex?: string | null;
   docsDirs?: string[];
+  home?: { href: string; label: string };
   /** The GitHub repository and commit the page links sources to (`--source-url`, `--source-rev`). */
   sourceRepo?: string | null;
   sourceRev?: string | null;

@@ -147,16 +147,22 @@ fn namespaces(db: &Db) -> Result<Dataset> {
     })
 }
 
-fn progress(db: &Db) -> Result<Dataset> {
+pub(super) fn progress_sql(db: &Db) -> String {
     // UNION deduplicates a shared descendant within each family and terminates on cycles.
-    let sql=format!("WITH RECURSIVE reach(family,name) AS (
-        SELECT p.name,p.name FROM projects r JOIN edges e ON e.parent=r.root AND e.kind='sub' AND e.record_kind='children'
+    // Use kind and record_kind as filters after the parent lookup. Without edge statistics,
+    // either low-selectivity column can otherwise drive a scan at every recursive step.
+    format!("WITH RECURSIVE reach(family,name) AS (
+        SELECT p.name,p.name FROM projects r JOIN edges e ON e.parent=r.root AND +e.kind='sub' AND +e.record_kind='children'
         JOIN problems p ON p.name=e.child AND p.kind='group' WHERE r.origin='local'
         UNION SELECT reach.family,e.child FROM reach JOIN problems g ON g.name=reach.name AND g.kind='group'
-        JOIN edges e ON e.parent=g.name AND e.kind='sub' AND e.record_kind='children')
+        JOIN edges e ON e.parent=g.name AND +e.kind='sub' AND +e.record_kind='children')
         SELECT family,count(p.name) AS problems,count(*) FILTER (WHERE p.verdict='holds') AS holds,
         count(*) FILTER (WHERE p.verdict='fails') AS fails,count(*) FILTER (WHERE p.name IS NOT NULL AND coalesce(p.verdict,'unknown') NOT IN ('holds','fails')) AS open
-        FROM reach LEFT JOIN ({}) p ON p.name=reach.name AND p.kind!='group' GROUP BY family ORDER BY family",problem_select(db));
+        FROM reach LEFT JOIN ({}) p ON p.name=reach.name AND p.kind!='group' GROUP BY family ORDER BY family",problem_select(db))
+}
+
+fn progress(db: &Db) -> Result<Dataset> {
+    let sql = progress_sql(db);
     let mut rows = db.optional_rows("projects edges problems", &sql)?;
     let total = rows.len() as u64;
     rows.truncate(PAGE);

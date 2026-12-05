@@ -90,15 +90,22 @@
     if (f.op) { where.push("l.op = ?"); params.push(f.op); }
     if (f.dep === "hide") where.push("d.name IS NULL");
     if (f.dep === "only") where.push("d.name IS NOT NULL");
+    // Aggregate each construction once. Repeating correlated scans of language_problems can
+    // walk most instance edges for every language on databases without ANALYZE statistics.
     const rows = await ctx.q(
+      "WITH counts AS (SELECT m.identity_hash, count(*) AS problems, " +
+      "count(*) FILTER (WHERE member AND summary = 'THM') AS accepted, " +
+      "count(*) FILTER (WHERE member AND summary IN ('CSA','UNS')) AS rejected, " +
+      "count(*) FILTER (WHERE member AND coalesce(summary, 'OPN') NOT IN ('THM','CSA','UNS')) AS unknown " +
+      "FROM (SELECT m.identity_hash, lp.summary, (p.arity = 0 AND lp.role = 'L' " +
+      "AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member')) AS member " +
+      "FROM language_problems lp JOIN problems p ON p.name = lp.problem " +
+      "JOIN languages m ON m.name = lp.language) m GROUP BY m.identity_hash) " +
       "SELECT l.name, l.title, l.domain, l.op, l.semantics, l.measure, l.bound, l.carrier, l.identity_hash, l.source, " +
-      "d.name AS deprecated, (SELECT count(*) FROM language_problems lp WHERE lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS problems, " +
-      // closed membership examples of this construction: accepted (THM), rejected (CSA/UNS), unknown (no answer)
-      "(SELECT count(*) FROM language_problems lp JOIN problems pp ON pp.name = lp.problem WHERE pp.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member') AND lp.summary = 'THM' AND lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS accepted, " +
-      "(SELECT count(*) FROM language_problems lp JOIN problems pp ON pp.name = lp.problem WHERE pp.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member') AND lp.summary IN ('CSA','UNS') AND lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS rejected, " +
-      "(SELECT count(*) FROM language_problems lp JOIN problems pp ON pp.name = lp.problem WHERE pp.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member') AND coalesce(lp.summary, 'OPN') NOT IN ('THM','CSA','UNS') AND lp.language IN (SELECT m.name FROM languages m WHERE m.identity_hash = l.identity_hash)) AS unknown, " +
-      "l.decl " +
+      "d.name AS deprecated, coalesce(c.problems, 0) AS problems, coalesce(c.accepted, 0) AS accepted, " +
+      "coalesce(c.rejected, 0) AS rejected, coalesce(c.unknown, 0) AS unknown, l.decl " +
       "FROM languages l LEFT JOIN deprecations d ON d.name = l.name AND d.kind = 'language' " +
+      "LEFT JOIN counts c ON c.identity_hash = l.identity_hash " +
       (where.length ? "WHERE " + where.join(" AND ") + " " : "") + "ORDER BY l.name LIMIT " + (LIMIT + 1), params);
     // the problems of the listed constructions, for the expectations column (bounded)
     const hashes = [...new Set(rows.slice(0, LIMIT).map((r) => r.identity_hash))];

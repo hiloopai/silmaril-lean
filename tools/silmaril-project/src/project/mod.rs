@@ -128,6 +128,12 @@ pub enum Command {
         /// The commit the links are pinned to (7 to 40 hex digits)
         #[arg(long, requires = "source_url")]
         source_rev: Option<String>,
+        /// Header link to the host site's home page (a relative path or an HTTPS URL)
+        #[arg(long, value_parser = explore::home_href)]
+        home_href: Option<String>,
+        /// Label of the header link (defaults to Home)
+        #[arg(long)]
+        home_label: Option<String>,
     },
     /// List the findings (classified refutations) of the database `sqlite` wrote
     Findings {
@@ -1558,6 +1564,8 @@ pub fn run(command: Command) -> Result<()> {
             vfs_chunk,
             source_url,
             source_rev,
+            home_href,
+            home_label,
         } => {
             let p = Project::load(&dir)?;
             let out_dir = out.parent().unwrap_or(Path::new(""));
@@ -1610,6 +1618,10 @@ pub fn run(command: Command) -> Result<()> {
                 help_doc,
                 docs_index,
                 docs_dirs,
+                home: home_href.map(|href| explore::HomeLink {
+                    href,
+                    label: home_label.unwrap_or_else(|| "Home".into()),
+                }),
             };
             let meta = explore_index::for_page(
                 &dir.join(&db),

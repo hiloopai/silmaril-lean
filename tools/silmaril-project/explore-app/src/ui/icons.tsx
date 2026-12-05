@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowRight, BookOpen, Box, Boxes, Braces, Check, ChevronDown, ChevronRight, CircleDot, CircleHelp, Code,
+  Activity, ArrowLeft, ArrowRight, BookOpen, Box, Boxes, Braces, Check, ChevronDown, ChevronRight, CircleDot, CircleHelp, Code,
   Command, Copy, Cpu, Database, Download, ExternalLink, File, FileBox, FileCode, FlaskConical, FolderTree, Gauge,
   History, Info, Languages, ListChecks, LoaderCircle, Menu, Monitor, Moon, Network, Package, Play, RefreshCw, Search, Sigma,
   SquareTerminal, Sun, Table2, TestTube, TrendingUp, AlertTriangle, Variable, Waypoints, Workflow, X, Binary, Hash,
@@ -22,6 +22,6 @@ export function Icon({ name, size = 16, class: cls }: { name: IconName; size?: n
 }
 
 export {
-  ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Command, Copy, Database, Download, ExternalLink,
+  ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Command, Copy, Database, Download, ExternalLink,
   History, LoaderCircle, Menu, Monitor, Moon, Play, RefreshCw, Search, Sun, Table2, X, AlertTriangle, Hash,
 };

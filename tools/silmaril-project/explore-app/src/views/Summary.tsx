@@ -118,7 +118,7 @@ function OpenProblems({ list }: { list: ProblemEntry[] }) {
       <div id="open-results">
         {!page.length ? <div class="empty">No open problem matches “{q}”.</div> : (
           <div class="tablebox">
-            <table>
+            <table class="summary-problems">
               <thead><tr><th class="nw">status</th><th>problem</th><th>title</th></tr></thead>
               <tbody>{page.map((e) => (
                 <tr key={e.name}><td class="nw"><StatusBadge row={e.row} /></td><td><a href={`#/problem/${encodeURIComponent(e.name)}`}>{e.name}</a></td><td class="wrap">{t?.get(e.name) || ""}</td></tr>
@@ -138,7 +138,7 @@ function ProblemTable({ list, limit }: { list: ProblemEntry[]; limit: number }) 
   return (
     <>
       <div class="tablebox">
-        <table>
+        <table class="summary-problems">
           <thead><tr><th class="nw">status</th><th>problem</th><th>title</th></tr></thead>
           <tbody>{shown.map((e) => (
             <tr key={e.name}><td class="nw"><StatusBadge row={e.row} /></td><td><a href={`#/problem/${encodeURIComponent(e.name)}`}>{e.name}</a></td><td class="wrap">{titles.data?.get(e.name) || ""}</td></tr>

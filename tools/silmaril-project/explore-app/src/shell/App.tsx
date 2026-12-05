@@ -11,7 +11,7 @@ import { num } from "../lib/format";
 import { corpusOnly, groupOf, navGroups, pageManifest, tabOf, titleOf } from "../nav";
 import { route } from "../router";
 import { BrandMark } from "../ui/brand";
-import { AlertTriangle, Check, ChevronDown, CircleHelp, Command, Icon, Menu, Monitor, Moon, RefreshCw, Search, Sun, X } from "../ui/icons";
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, CircleHelp, Command, Icon, Menu, Monitor, Moon, RefreshCw, Search, Sun, X } from "../ui/icons";
 import { openPalette } from "./Palette";
 import { pending, startOutlet } from "./outlet";
 import { setThemeMode, theme, themeMode, type ThemeMode } from "./theme";
@@ -206,6 +206,7 @@ function ThemeMenu() {
 
 function TopBar() {
   const busy = pending.value;
+  const home = PROJECT_META?.home;
   return (
     <header class="explore-header topbar">
       <div class={`route-progress${busy ? " on" : ""}`} aria-hidden="true" />
@@ -214,6 +215,7 @@ function TopBar() {
         {drawerOpen.value ? <X size={18} /> : <Menu size={18} />}
       </button>
       <Brand compact />
+      {home && <a class="home-link" href={home.href} title={home.label}><ArrowLeft size={14} aria-hidden="true" /><span>{home.label}</span></a>}
       <Foreign tag="h1" id="title" class="sr-only" text={document.title} />
       <Crumbs />
       <div class="topbar-spacer" />

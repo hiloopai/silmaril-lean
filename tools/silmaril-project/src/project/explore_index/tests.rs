@@ -52,6 +52,52 @@ fn project_snapshot_matches_sql_and_skips_missing_registries() {
 }
 
 #[test]
+fn progress_looks_up_edges_by_parent_without_statistics() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("project.sqlite");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(include_str!("../../../tests/project/ok/project.sql"))
+        .unwrap();
+    let db = Db::open(&path).unwrap();
+    assert!(!db.has("sqlite_stat1"));
+    let plan = db
+        .rows(&format!(
+            "EXPLAIN QUERY PLAN {}",
+            catalog::progress_sql(&db)
+        ))
+        .unwrap();
+    let recursive_step = plan
+        .iter()
+        .find(|r| r["detail"] == "RECURSIVE STEP")
+        .unwrap();
+    assert!(
+        plan.iter().any(|r| {
+            r["parent"] == recursive_step["id"]
+                && r["detail"]
+                    .as_str()
+                    .unwrap()
+                    .contains("edges_parent (parent=?)")
+        }),
+        "{plan:?}"
+    );
+    let progress = catalog::view(
+        &db,
+        "progress",
+        tmp.path(),
+        &ProjectMeta::default(),
+        &Value::Null,
+    )
+    .unwrap();
+    assert!(
+        progress
+            .rows
+            .iter()
+            .any(|r| r["family"] == "ok.preds" && r["problems"] == 6)
+    );
+}
+
+#[test]
 fn corpus_only_and_bounded_facets() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();

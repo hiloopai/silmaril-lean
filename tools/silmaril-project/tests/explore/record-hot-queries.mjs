@@ -45,10 +45,13 @@ try {
   await first.waitForFunction(() => window.explore?.ready && !window.explore.busy, null, { timeout: 120000 });
   const nav = await first.locator('#nav a[href^="#/"]').evaluateAll((ls) => ls.map((l) => l.getAttribute("href")));
   const root = await first.evaluate(() => (window.ExploreLegacy.tables().has("projects")
-    ? window.ExploreLegacy.backend().query("SELECT root FROM projects WHERE origin = 'local' LIMIT 1").then((r) => r[0]?.root) : null));
+    ? window.ExploreLegacy.backend().query("SELECT root FROM projects WHERE origin = 'local' AND root <> '' ORDER BY name LIMIT 1").then((r) => r[0]?.root) : null));
   await first.close();
   const routes = [...new Set([...nav, ...EXTRA, ...(root ? [`#/problem/${encodeURIComponent(root)}`] : [])])];
   for (const href of routes) {
+    const id = href.replace(/^#\//, "").split("/")[0];
+    // The graph's initial SQL is generated from the database by explore_data::graph_queries.
+    if (id === "graph") continue;
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     // open the database on an empty route, then record the route's own rendering
@@ -56,7 +59,6 @@ try {
     await page.waitForFunction(() => window.explore?.ready && !window.explore.busy, null, { timeout: 120000 });
     await page.evaluate(() => window.ExploreApp.record(true));
     await page.evaluate((h) => { location.hash = h; }, href);
-    const id = href.replace(/^#\//, "").split("/")[0];
     await page.waitForFunction((id) => window.explore.view === id && !window.explore.busy, id, { timeout: 120000 })
       .catch(() => console.log(`${href}: did not settle in 120 s`));
     await page.waitForTimeout(300);

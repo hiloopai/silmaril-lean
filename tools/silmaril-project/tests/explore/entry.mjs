@@ -26,28 +26,32 @@ const fails = [];
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails.push(what); };
 
 // a project database next to each page
-function site(dir, page, landing) {
+function site(dir, page, landing, args = []) {
   fs.mkdirSync(dir, { recursive: true });
   const db = path.join(dir, "project.sqlite");
   execFileSync("python3", ["-I", "-c", `
 import pathlib, sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as c:
     c.executescript(pathlib.Path(sys.argv[2]).read_text())
+    c.execute("""INSERT INTO problems(sid, name, kind, arity, module, origin, detached, title)
+                 VALUES (?, ?, 'prop', 0, ?, 'local', 0, ?)""",
+              ("d" * 64, "ok." + "LongNamespace." * 14 + "OpenProblem",
+               "Fixture." + "LongNamespace." * 14 + "Module", "A readable title for the long problem name"))
 `, db, path.join(here, "../project/ok/project.sql")]);
   if (landing) fs.writeFileSync(path.join(dir, "index.html"), landing);
-  execFileSync(binary, ["explore", "--db", db, "--out", path.join(dir, page)], { stdio: ["ignore", "ignore", "inherit"] });
+  execFileSync(binary, ["explore", "--db", db, "--out", path.join(dir, page), ...args], { stdio: ["ignore", "ignore", "inherit"] });
 }
 const LANDING = "<!doctype html><title>landing</title><p>The site's own landing page.</p>\n";
 const rootA = path.join(tmp, "a"), rootB = path.join(tmp, "b");
 site(rootA, "index.html");
-site(rootB, "explore.html", LANDING);
-site(path.join(rootB, "sub"), "explore.html", LANDING);
+site(rootB, "explore.html", LANDING, ["--home-href", "./"]);
+site(path.join(rootB, "sub"), "explore.html", LANDING, ["--home-href", "./", "--home-label", "Project home"]);
 
 const servers = [];
 async function serve(root, port) {
   const log = path.join(tmp, `requests-${port}.jsonl`);
   servers.push(spawn("python3", ["-I", path.join(here, "pages_server.py"), "--root", root, "--port", String(port),
-    "--log", log, "--release-root", RELEASE], { stdio: "ignore" }));
+    "--log", log, "--release-root", RELEASE, "--latency-ms", "30"], { stdio: "ignore" }));
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`, { method: "HEAD" }).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 50));
@@ -64,8 +68,8 @@ try {
     (fs.existsSync("/opt/ms-playwright/chromium-1248/chrome-linux64/chrome") ? "/opt/ms-playwright/chromium-1248/chrome-linux64/chrome" : undefined) });
   const cases = [
     { name: "index.html at the root", origin: `http://127.0.0.1:${portA}`, page: "/", dir: "/" },
-    { name: "explore.html beside a landing page", origin: `http://127.0.0.1:${portB}`, page: "/explore.html", dir: "/" },
-    { name: "explore.html in a subdirectory", origin: `http://127.0.0.1:${portB}`, page: "/sub/explore.html", dir: "/sub/" },
+    { name: "explore.html beside a landing page", origin: `http://127.0.0.1:${portB}`, page: "/explore.html", dir: "/", home: "Home" },
+    { name: "explore.html in a subdirectory", origin: `http://127.0.0.1:${portB}`, page: "/sub/explore.html", dir: "/sub/", home: "Project home" },
   ];
   for (const c of cases) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -94,6 +98,42 @@ try {
       `${c.name}: the shell's Summary drawn from explore-data/ (${state.painted}, “${state.title}”)`);
     // every asset from next to the page; the database read through the release it was published in
     const db = c.dir + "project.sqlite", pinned = `/_cas/releases/${RELEASE}${c.dir}project.sqlite`;
+    const dbReads = () => requests.filter((u) => u.pathname === db || u.pathname === pinned);
+    const home = page.locator("header .home-link");
+    if (c.home) {
+      check(await home.textContent() === c.home && await home.getAttribute("href") === "./",
+        `${c.name}: the header has the configured home link`);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+      check(await home.isVisible(), `${c.name}: the home link is visible in dark mode`);
+    } else {
+      check(await home.count() === 0, `${c.name}: no home link by default`);
+    }
+    const longRow = page.locator("#open-results tr").filter({ hasText: "A readable title for the long problem name" });
+    if (c.home === "Project home") {
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        const layout = await longRow.evaluate((row) => ({
+          titleWidth: row.lastElementChild.getBoundingClientRect().width,
+          tableScrolls: row.closest(".tablebox").scrollWidth > row.closest(".tablebox").clientWidth,
+        }));
+        check(layout.titleWidth >= 128 && !layout.tableScrolls, `${c.name}: the Summary title keeps ${Math.round(layout.titleWidth)} px at ${width} px`);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+    const beforeGraph = dbReads().length;
+    const graphMs = await page.evaluate(async () => {
+      const started = performance.now();
+      location.hash = "#/graph";
+      while (window.explore.busy || window.explore.hash !== "#/graph" || !document.querySelector("#cy canvas")) {
+        await new Promise(requestAnimationFrame);
+        if (performance.now() - started > 5000) throw new Error("Graph did not finish drawing");
+      }
+      return Math.round(performance.now() - started);
+    });
+    const graphReads = dbReads().length - beforeGraph;
+    check(await page.inputValue("#gfocus") === "ok.verify" && graphReads === 0 && graphMs < 300,
+      `${c.name}: fixture Graph settles in ${graphMs} ms, with ${graphReads} additional SQLite requests`);
     const assets = requests.filter((u) => /\/explore-(assets|data)\//.test(u.pathname));
     check(assets.length > 3 && assets.every((u) => u.pathname.startsWith(c.dir + "explore-") ||
       u.pathname.startsWith(`/_cas/releases/${RELEASE}${c.dir}explore-`)),
@@ -101,7 +141,7 @@ try {
     await page.evaluate(() => { location.hash = "#/artifacts"; });
     await settle("#/artifacts");
     const rows = await page.locator("#main table tbody tr").count();
-    const reads = requests.filter((u) => u.pathname === db || u.pathname === pinned);
+    const reads = dbReads();
     check(rows > 0 && reads.some((u) => u.pathname === pinned) && reads.slice(1).every((u) => u.pathname === pinned),
       `${c.name}: the runtime's Artifacts (${rows} rows) over ${reads.length} database reads, all after the probe under /_cas/releases/${RELEASE}${c.dir}`);
     // the range cache serves the page's directory
@@ -127,6 +167,11 @@ try {
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
       await page.screenshot({ path: path.join(shots, `entry-${c.name.replace(/[^a-z0-9]+/gi, "-")}.png`) });
+    }
+    if (c.home) {
+      await home.click();
+      await page.waitForURL(c.origin + c.dir);
+      check(await page.title() === "landing", `${c.name}: the link opens the host's landing page`);
     }
     check(!errors.length, `${c.name}: no errors (${errors.slice(0, 5).join("; ")})`);
     await context.close();

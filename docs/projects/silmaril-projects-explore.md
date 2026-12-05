@@ -211,6 +211,8 @@ beside its own `index.html`) puts `explore-assets/`, `explore-data/`, `data/`, `
 uses is relative to it, so the same files work from a host's root, a subdirectory or a Hosted CAS
 release. `tests/explore/entry.mjs BINARY` checks both names, at the root and in a subdirectory,
 served as Hosted CAS serves a release (`pages_server.py --release-root`).
+For a host landing page, pass `--home-href ./` or another relative path or HTTPS URL to add
+a header link. The link label defaults to `Home` and can be set with `--home-label`.
 
 When the project directory contains `docs/`, `sil project explore` packages the tracked
 Markdown guides and content-validated local raster image assets (`.png`, `.jpg`/`.jpeg`, `.gif`,

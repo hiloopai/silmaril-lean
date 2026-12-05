@@ -10,7 +10,7 @@ function shortName(n) {
   return p.length > 2 ? "…" + sep + p.slice(-2).join(sep) : n;
 }
 async function graph(focus) {
-  const local = (await tq("projects", "SELECT root FROM projects WHERE origin = 'local' LIMIT 1"))[0];
+  const local = (await tq("projects", "SELECT root FROM projects WHERE origin = 'local' AND root <> '' ORDER BY name LIMIT 1"))[0];
   const root = (local && local.root) || "";
   focus = focus || root || ((await q("SELECT name FROM problems ORDER BY name LIMIT 1"))[0] || {}).name || "";
   const html = `<div class="controls">
@@ -104,10 +104,11 @@ async function drawGraph(focus, depth, maxNodes, withDetached, root) {
   }
   // Node data from indexes where possible: group-ness from objects(kind, name), detached-ness,
   // verdicts by problem; titles only for groups.
-  const names = [...keep];
+  // Sort the bind parameters so the build-time traversal can populate the same cache keys.
+  const names = [...keep].sort();
   const groupSet = new Set((await inChunks("SELECT name FROM objects WHERE kind = 'group' AND name IN ($)", names)).map((r) => r.name));
   const detached = new Set((await inChunks("SELECT name FROM problems WHERE detached = 1 AND name IN ($)", names)).map((r) => r.name));
-  const titles = new Map((await inChunks("SELECT name, title FROM problems WHERE name IN ($)", [...groupSet])).map((r) => [r.name, r.title]));
+  const titles = new Map((await inChunks("SELECT name, title FROM problems WHERE name IN ($)", [...groupSet].sort())).map((r) => [r.name, r.title]));
   // Statuses (with expectations and markings) of the drawn problems, and of up to GROUP_LOOKUPS
   // children of groups that are not drawn, for the groups' tallies; the rest are unchecked.
   const checked = new Set();

@@ -242,6 +242,31 @@ pub struct ProjectMeta {
     pub help_doc: Option<String>,
     pub docs_index: Option<String>,
     pub docs_dirs: Vec<String>,
+    pub home: Option<HomeLink>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct HomeLink {
+    pub href: String,
+    pub label: String,
+}
+
+pub fn home_href(href: &str) -> Result<String, String> {
+    let path = href.split(['?', '#']).next().unwrap_or_default();
+    let valid = !href
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        && if let Some(rest) = path.strip_prefix("https://") {
+            let authority = rest.split('/').next().unwrap_or_default();
+            !authority.contains('@') && authority.parse::<ureq::http::uri::Authority>().is_ok()
+        } else {
+            !path.is_empty()
+                && !path.starts_with("//")
+                && !path.split('/').next().unwrap_or_default().contains(':')
+        };
+    valid
+        .then(|| href.to_owned())
+        .ok_or_else(|| "expected a relative path or an HTTPS URL with a host".into())
 }
 
 /// Whether `repo` is a GitHub repository URL the page may link to and read raw files from.
@@ -313,6 +338,9 @@ pub fn page_with_data(
     if let Some(s) = source {
         project_json["sourceRepo"] = serde_json::json!(s.repo);
         project_json["sourceRev"] = serde_json::json!(s.rev);
+    }
+    if let Some(home) = project.and_then(|p| p.home.as_ref()) {
+        project_json["home"] = serde_json::json!(home);
     }
     let project_json = if project.is_none() && source.is_none() {
         serde_json::Value::Null
@@ -1552,6 +1580,32 @@ mod tests {
         let transport = include_str!("explore/vfs-transport.js");
         for name in ["strongETag", "versionOf"] {
             assert_eq!(def(transport, name), def(SERVICE_WORKER, name));
+        }
+    }
+
+    #[test]
+    fn home_link_accepts_paths_and_https() {
+        for good in [
+            "/",
+            "../",
+            "./index.html",
+            "landing.html?a=b#top",
+            "https://example.org:8443/a#b",
+        ] {
+            assert_eq!(home_href(good).unwrap(), good);
+        }
+        for bad in [
+            "",
+            "javascript:alert(1)",
+            "java\tscript:alert(1)",
+            "data:text/html,hello",
+            "http://example.org",
+            "//example.org",
+            "/\\example.org",
+            " https://example.org",
+            "https:///example.org",
+        ] {
+            assert!(home_href(bad).is_err(), "{bad:?}");
         }
     }
 

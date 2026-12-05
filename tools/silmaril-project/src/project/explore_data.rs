@@ -19,7 +19,7 @@
 //! everything from SQLite as before. A result here is what SQLite returns for the same statement
 //! on the same bytes; nothing is derived that the page would not compute itself.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rusqlite::types::ValueRef;
@@ -323,6 +323,203 @@ fn route_file(key: &str) -> String {
     format!("q/{}-{}.json", stem.trim_matches('-'), &digest[..10])
 }
 
+fn query_entry(
+    kind: &str,
+    sql: &str,
+    params: &[Value],
+    columns: &[String],
+    rows: &[Vec<Value>],
+) -> Value {
+    json!({ "kind": kind, "sql": sql, "params": params, "columns": columns, "rows": rows })
+}
+
+/// The queries that depend on the database's initial graph focus and breadth-first traversal.
+/// Keep the bounds and statements in step with the default draw in explore/views/graph.js.
+struct GraphQueries<'a> {
+    conn: &'a Connection,
+    entries: Vec<Value>,
+    fetched: BTreeSet<String>,
+}
+
+impl GraphQueries<'_> {
+    fn query(&mut self, sql: &str, params: &[Value]) -> Vec<Vec<Value>> {
+        let Ok((columns, rows)) = run(self.conn, sql, params) else {
+            return Vec::new();
+        };
+        self.entries
+            .push(query_entry("query", sql, params, &columns, &rows));
+        rows
+    }
+
+    fn names(&mut self, sql: &str, names: impl IntoIterator<Item = String>) -> Vec<Vec<Value>> {
+        let mut names: Vec<_> = names.into_iter().collect();
+        if names.is_empty() {
+            return Vec::new();
+        }
+        names.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+        let sql = sql.replace('$', &vec!["?"; names.len()].join(","));
+        self.query(
+            &sql,
+            &names.into_iter().map(Value::String).collect::<Vec<_>>(),
+        )
+    }
+
+    fn outgoing(&mut self, names: &BTreeSet<String>) -> (bool, Vec<Vec<Value>>) {
+        let todo: Vec<_> = names.difference(&self.fetched).cloned().collect();
+        // A default draw has at most 300 nodes. Each breadth level (and the final fill of
+        // unread nodes) therefore uses one batch, capped at four times the node limit.
+        let rows = self.names(
+            "SELECT parent, child, kind, via FROM edges WHERE parent IN ($) ORDER BY parent LIMIT 1201",
+            todo.iter().cloned(),
+        );
+        let cut = rows.get(1200).and_then(|r| r[0].as_str());
+        self.fetched.extend(
+            todo.into_iter()
+                .filter(|n| cut.is_none_or(|c| n.encode_utf16().cmp(c.encode_utf16()).is_lt())),
+        );
+        (cut.is_none(), rows)
+    }
+}
+
+fn graph_queries(conn: &Connection) -> Vec<Value> {
+    let mut graph = GraphQueries {
+        conn,
+        entries: Vec::new(),
+        fetched: BTreeSet::new(),
+    };
+    let first_col = |rows: Vec<Vec<Value>>| {
+        rows.into_iter()
+            .filter_map(|row| row[0].as_str().map(String::from))
+    };
+    let root = first_col(graph.query(
+        "SELECT root FROM projects WHERE origin = 'local' AND root <> '' ORDER BY name LIMIT 1",
+        &[],
+    ))
+    .next();
+    let focus = root.or_else(|| {
+        first_col(graph.query("SELECT name FROM problems ORDER BY name LIMIT 1", &[])).next()
+    });
+    let Some(focus) = focus else {
+        return graph.entries;
+    };
+    let focus = focus.trim();
+    let bind = [json!(focus)];
+    if graph
+        .query("SELECT 1 AS x FROM problems WHERE name = ?", &bind)
+        .is_empty()
+    {
+        return graph.entries;
+    }
+    let mut keep: BTreeSet<_> = first_col(graph.query(
+        "SELECT DISTINCT parent FROM edges WHERE child = ? LIMIT 50",
+        &bind,
+    ))
+    .collect();
+    keep.insert(focus.into());
+    let mut frontier = BTreeSet::from([focus.into()]);
+    for _ in 0..99 {
+        if frontier.is_empty() {
+            break;
+        }
+        let (complete, edges) = graph.outgoing(&frontier);
+        if !complete {
+            break;
+        }
+        frontier = edges
+            .iter()
+            .filter_map(|row| row[1].as_str())
+            .filter(|child| !keep.contains(*child))
+            .map(String::from)
+            .collect();
+        if keep.len() + frontier.len() > 300 {
+            break;
+        }
+        keep.extend(frontier.iter().cloned());
+    }
+    graph.outgoing(&keep);
+    let groups = graph.names(
+        "SELECT name FROM objects WHERE kind = 'group' AND name IN ($)",
+        keep.iter().cloned(),
+    );
+    graph.names(
+        "SELECT name FROM problems WHERE detached = 1 AND name IN ($)",
+        keep,
+    );
+    graph.names(
+        "SELECT name, title FROM problems WHERE name IN ($)",
+        first_col(groups),
+    );
+    graph_focus_detail(&mut graph, &bind);
+    graph.entries
+}
+
+/// The initial sidebar shows the focused problem's detail, including its evidence and markings.
+fn graph_focus_detail(graph: &mut GraphQueries<'_>, bind: &[Value]) {
+    const DETAIL: &[&str] = &[
+        "SELECT * FROM problems WHERE name = ?",
+        "SELECT name FROM deprecation_replacements WHERE replacement = ? ORDER BY name LIMIT 50",
+        "SELECT classification, note, pointer, fixed_in FROM findings WHERE problem = ?",
+        "SELECT pos, name, type FROM problem_args WHERE problem = ? ORDER BY pos LIMIT 100",
+        "SELECT pos, value, cid FROM problem_inputs WHERE problem = ? ORDER BY pos LIMIT 100",
+        "SELECT pos, term, value, cid FROM instance_args WHERE problem = ? ORDER BY pos LIMIT 100",
+        "SELECT st.status, CASE WHEN st.status = 'UNS' AND p.arity = 0 THEN 'fails' WHEN st.status = 'contingent' THEN 'fails' ELSE coalesce(z.verdict, 'unknown') END AS verdict, st.via_kind, st.via, st.tier FROM statuses st LEFT JOIN szs z ON z.code = st.status LEFT JOIN problems p ON p.name = st.problem WHERE st.problem = ? ORDER BY st.status LIMIT 301",
+        "SELECT e.child, e.kind, e.via, e.record_kind, e.record_name, s.summary, s.verdict FROM edges e LEFT JOIN summary s ON s.problem = e.child WHERE e.parent = ? ORDER BY e.record_kind, e.record_name, e.pos LIMIT 301",
+        "SELECT parent, kind, via, record_kind, record_name FROM edges WHERE child = ? ORDER BY parent LIMIT 301",
+        "SELECT value, pos, cid, format FROM value_sources WHERE obligation = ? LIMIT 100",
+    ];
+    for sql in DETAIL {
+        graph.query(sql, bind);
+    }
+    let deprecated = graph.query(
+        "SELECT via_kind, via FROM deprecated_problems WHERE problem = ?",
+        bind,
+    );
+    if let Some(row) = deprecated.first() {
+        let via = &row[1..2];
+        graph.query(
+            "SELECT name, kind, reason FROM deprecations WHERE name = ?",
+            via,
+        );
+        graph.query(
+            "SELECT replacement, kind FROM deprecation_replacements WHERE name = ? ORDER BY pos",
+            via,
+        );
+    }
+    let answers = graph.query(
+        "SELECT decl, status, source, tier, witness, module FROM answers WHERE problem = ? ORDER BY decl LIMIT 301", bind,
+    );
+    graph.names(
+        "SELECT decl, axiom FROM answer_axioms WHERE decl IN ($) ORDER BY decl, axiom",
+        answers
+            .into_iter()
+            .take(300)
+            .filter_map(|r| r[0].as_str().map(String::from)),
+    );
+    let summary = graph.query("SELECT * FROM summary WHERE problem = ?", bind);
+    if !summary.is_empty() {
+        let summary_code = graph.query("SELECT summary FROM summary WHERE problem = ?", bind);
+        if let Some(code) = summary_code.first() {
+            let params = [bind[0].clone(), code[0].clone()];
+            let statuses = graph.query("SELECT status, via_kind, via, tier FROM statuses WHERE problem = ? AND status = ? ORDER BY via_kind, via LIMIT 20", &params);
+            let decls: BTreeSet<_> = statuses
+                .iter()
+                .filter(|r| matches!(r[1].as_str(), Some("answers" | "solves" | "refutes")))
+                .filter_map(|r| r[2].as_str().map(String::from))
+                .collect();
+            let evidence = graph.names(
+                "SELECT decl, module, tier FROM answers WHERE decl IN ($) ORDER BY decl",
+                decls,
+            );
+            graph.names(
+                "SELECT decl, axiom FROM answer_axioms WHERE decl IN ($) ORDER BY decl, axiom",
+                evidence
+                    .into_iter()
+                    .filter_map(|r| r[0].as_str().map(String::from)),
+            );
+        }
+    }
+}
+
 /// The recorded queries of each view, run on this database (see [`HOT_QUERIES`]).
 fn hot_queries(
     conn: &Connection,
@@ -353,7 +550,7 @@ fn hot_queries(
                 // A statement for tables this database does not have: the page runs it itself.
                 Err(_) => continue,
             };
-            let entry = json!({ "kind": kind, "sql": sql, "params": params, "columns": columns, "rows": rows });
+            let entry = query_entry(kind, sql, &params, &columns, &rows);
             let size = json_bytes(&entry).len();
             if size > MAX_RESULT_BYTES || bytes + size > MAX_VIEW_BYTES {
                 notes.push(format!(
@@ -466,7 +663,15 @@ pub fn precompute(
     let manifest: Value =
         serde_json::from_str(manifest).map_err(|e| format!("hot-queries.json: {e}"))?;
     let mut queries = Map::new();
-    for (key, file, body) in hot_queries(&conn, &manifest, &mut notes) {
+    let mut cached = hot_queries(&conn, &manifest, &mut notes);
+    if has("problems") && has("edges") {
+        let graph =
+            json!({ "format": "silmaril.explore-queries.v1", "entries": graph_queries(&conn) });
+        if json_bytes(&graph).len() <= MAX_VIEW_BYTES {
+            cached.push(("graph".into(), route_file("graph"), graph));
+        }
+    }
+    for (key, file, body) in cached {
         files.push((file.clone(), json_bytes(&body)));
         queries.insert(key, json!(file));
     }
@@ -525,6 +730,106 @@ mod tests {
             assert_eq!(&String::from_utf16(&cur).unwrap(), n);
             prev = cur;
         }
+    }
+
+    #[test]
+    fn graph_shard_uses_the_local_project_root_and_its_frontiers() {
+        let (_dir, path) = db(include_str!("../../tests/project/ok/project.sql"));
+        let out = precompute(&path, &id(b""), HOT_QUERIES).unwrap();
+        let file = |name: &str| -> Value {
+            serde_json::from_slice(&out.files.iter().find(|(f, _)| f == name).unwrap().1).unwrap()
+        };
+        let boot = file("bootstrap.json");
+        let graph = file(boot["shards"]["queries"]["graph"].as_str().unwrap());
+        let entries = graph["entries"].as_array().unwrap();
+        assert_eq!(entries[0]["rows"], json!([["ok.verify"]]));
+        let outgoing = |params: Value| {
+            entries
+                .iter()
+                .find(|q| {
+                    q["sql"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with("SELECT parent, child, kind, via")
+                        && q["params"] == params
+                })
+                .unwrap()
+        };
+        assert_eq!(
+            outgoing(json!(["ok.verify"]))["rows"]
+                .as_array()
+                .unwrap()
+                .len(),
+            5
+        );
+        let second = outgoing(json!([
+            "ok.bad_top",
+            "ok.open_top",
+            "ok.preds",
+            "ok.top",
+            "ok.values"
+        ]));
+        assert!(
+            second["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row[1] == "ok.c")
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|q| q["sql"] == "SELECT * FROM problems WHERE name = ?"
+                    && q["params"] == json!(["ok.verify"])
+                    && q["rows"].as_array().unwrap().len() == 1)
+        );
+    }
+
+    #[test]
+    fn language_shard_aggregates_edges_once_without_statistics() {
+        let (_dir, path) = db(include_str!("../../tests/project/ok/project.sql"));
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM seq WHERE i < 300)
+             INSERT INTO languages(sid, name, domain, op, decl, carrier, term, identity, identity_hash, module, origin)
+             SELECT 'language' || i, 'language' || i, 'test', 'decl', 'test', 'test', 'term' || i,
+                    '', CASE WHEN i <= 2 THEN 'shared' ELSE 'hash' || i END, 'Fixture', 'local' FROM seq;
+             WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM seq WHERE i < 10000)
+             INSERT INTO edges(record_kind, record_name, pos, parent, child, kind)
+             SELECT 'instance', 'fixture' || i, 0, 'fixture.shape', 'fixture' || i, 'instance' FROM seq;
+             INSERT INTO edges(record_kind, record_name, pos, parent, child, kind) VALUES
+                ('instance', 'ok.a', 0, 'silmaril.shapes.language.bytes_member', 'ok.a', 'instance'),
+                ('instance', 'ok.b', 0, 'silmaril.shapes.language.bytes_member', 'ok.b', 'instance'),
+                ('instance', 'ok.c', 0, 'silmaril.shapes.language.bytes_member', 'ok.c', 'instance');
+             INSERT INTO instance_args(problem, pos, term) VALUES
+                ('ok.a', 0, 'term1'), ('ok.b', 0, 'term2'), ('ok.c', 0, 'term2');",
+        ).unwrap();
+        assert_eq!(count(&conn, "sqlite_stat1"), None);
+        let out = precompute(&path, &id(b""), HOT_QUERIES).unwrap();
+        let (_, body) = out
+            .files
+            .iter()
+            .find(|(path, _)| *path == route_file("languages"))
+            .unwrap();
+        let shard: Value = serde_json::from_slice(body).unwrap();
+        let q = &shard["entries"][0];
+        let cols = q["columns"].as_array().unwrap();
+        let get = |row: &Value, col: &str| row[cols.iter().position(|v| v == col).unwrap()].clone();
+        for row in q["rows"].as_array().unwrap() {
+            let counts = ["problems", "accepted", "rejected", "unknown"].map(|col| get(row, col));
+            let expected = if get(row, "identity_hash") == "shared" {
+                [3, 1, 1, 1]
+            } else {
+                [0; 4]
+            };
+            assert_eq!(counts, expected.map(|n| json!(n)));
+        }
+        // A VM step bound detects repeated instance-index scans without a wall-clock assertion.
+        let mut stmt = conn.prepare(q["sql"].as_str().unwrap()).unwrap();
+        let mut rows = stmt.query([]).unwrap();
+        while rows.next().unwrap().is_some() {}
+        drop(rows);
+        assert!(stmt.get_status(rusqlite::StatementStatus::VmStep) < 500_000);
     }
 
     #[test]

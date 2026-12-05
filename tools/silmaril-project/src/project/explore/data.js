@@ -4,7 +4,7 @@ async function attachAnswerAxioms(rows) {
   if (!tables.has("answer_axioms")) return rows;
   const names = new Map(rows.filter((r) => r.tier === "kernel").map((r) => [r.decl, []]));
   const dependencies = await inChunks(
-    "SELECT decl, axiom FROM answer_axioms WHERE decl IN ($) ORDER BY decl, axiom", rows.map((r) => r.decl));
+    "SELECT decl, axiom FROM answer_axioms WHERE decl IN ($) ORDER BY decl, axiom", rows.map((r) => r.decl).sort());
   for (const row of dependencies) {
     if (!names.has(row.decl)) names.set(row.decl, []);
     names.get(row.decl).push(row.axiom);
@@ -22,7 +22,7 @@ async function loadProblemAnswers(name, limit) {
 async function loadEvidenceAnswers(statuses) {
   if (!tables.has("answers")) return new Map();
   const decls = [...new Set(statuses.filter((r) => ["answers", "solves", "refutes"].includes(r.via_kind)).map((r) => r.via))];
-  const rows = await inChunks("SELECT decl, module, tier FROM answers WHERE decl IN ($)", decls);
+  const rows = await inChunks("SELECT decl, module, tier FROM answers WHERE decl IN ($) ORDER BY decl", decls.sort());
   return new Map((await attachAnswerAxioms(rows)).map((row) => [row.decl, row]));
 }
 
