@@ -333,18 +333,18 @@ CHECK_INTEGRATION_GROUPS := check-integrations-ssa check-integrations-operationa
 	check-integrations-python check-integrations-python-functions check-integrations-tools
 # Three slots on prove can overlap the RVSDG tail. Four or more also split the two longest groups,
 # which each held about 337 s of a warm full suite: check-runtime-core's TLA+ source checks and
-# Cerberus runs, and check-integrations-tools' release, ELF and compiler explorer checks, become
-# groups of their own. They are listed longest first as measured (tools ~241 s, core ~161 s,
-# TLA ~105 s, release ~96 s, operational ~86 s, Cerberus ~70 s), so make starts the long ones
-# first. Other runs keep the original group order.
+# Cerberus runs, and check-integrations-tools' Lemon and Wasm machine checks and its release,
+# ELF and compiler explorer checks, become groups of their own. They are listed longest first as
+# measured (PR CI 47531553298), so make starts the long ones first. Other runs keep the original
+# group order.
 ifneq ($(filter-out 0 1 2 3,$(CHECK_JOBS)),)
 CHECK_GROUPS_SPLIT := 1
-CHECK_INTEGRATION_GROUPS += check-integrations-release
+CHECK_INTEGRATION_GROUPS += check-integrations-lemon-wasm check-integrations-release
 CHECK_RUNTIME_GROUPS := check-runtime-core check-runtime-tla check-runtime-cerberus check-runtime-rvsdg
 CHECK_GROUPS := check-integrations-tools check-runtime-core check-runtime-tla \
-	check-integrations-release check-integrations-operational check-runtime-cerberus \
-	check-runtime-rvsdg check-integrations-ssa check-integrations-python-functions \
-	check-integrations-python
+	check-integrations-operational check-runtime-cerberus check-runtime-rvsdg \
+	check-integrations-lemon-wasm check-integrations-ssa check-integrations-python-functions \
+	check-integrations-release check-integrations-python
 export CHECK_GROUPS_SPLIT
 else ifeq ($(CHECK_JOBS),3)
 CHECK_RUNTIME_GROUPS := check-runtime-core check-runtime-rvsdg
@@ -368,7 +368,7 @@ check-prebuild:
 	if [ -n "$$targets" ]; then echo $(LAKE) build --wfail $$targets; $(LAKE) build --wfail $$targets; fi
 
 # Runtime observations read the completed build.
-.PHONY: check-prebuild check-runtime check-runtime-core check-runtime-tla check-runtime-cerberus check-runtime-rvsdg check-integrations-release check-integrations $(CHECK_INTEGRATION_GROUPS) tla-import-check tla-acp-source-check
+.PHONY: check-prebuild check-runtime check-runtime-core check-runtime-tla check-runtime-cerberus check-runtime-rvsdg check-integrations-release check-integrations-lemon-wasm check-integrations $(CHECK_INTEGRATION_GROUPS) tla-import-check tla-acp-source-check
 .PHONY: datetime-interop-check
 datetime-interop-check:
 	$(LAKE) build --wfail +Silmaril.Formats.DatetimeInterop.Thms +Silmaril.Formats.Cbor.Temporal.Thms +Silmaril.Formats.DateInterop.Thms +Silmaril.Formats.ISO8601.Date.Defs
@@ -691,6 +691,15 @@ check-integrations-tools:
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Dasl.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/dasl.py --linked-only --out .lake/sqlite-leaf-bundle/dasl-check)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Canonical.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-canonical-pure/replay.py)
 	$(if $(filter Silmaril +Silmaril.Elf.Corpus.SqliteTranslationRecord.%,$(CHECK_TARGETS)),$(PYTHON) -I scripts/check-sqlite-translation-record.py)
+	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-lemon-wasm)
+	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-release)
+	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Theta.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Theta.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.SSA.RVSDG.LambdaSSA.Theta.Categorical.Thms +Silmaril.Raw.SSA.Isotope.LetIter.Semantics.Categorical.Kleisli && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSATheta.lean)
+	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true benchmarks/json-kernel-bench/JsonFixture.lean)
+	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(PYTHON) -I benchmarks/json-kernel-bench/bench.py 5 10 20)
+
+# The SQLite Lemon and Wasm machine checks of check-integrations-tools, a group of their own with
+# CHECK_JOBS of 4 or more (check-integrations-tools runs them in place otherwise).
+check-integrations-lemon-wasm:
 	$(if $(filter sqlite-lemon-tables $(SQLITE_LEMON_CONTROL),$(CHECK_TARGETS)),\
 	  $(LAKE) build --wfail sqlite-lemon-tables && bash tools/sqlite-lemon/check.sh --push,\
 	  $(if $(filter $(SQLITE_LEMON_SOURCE_TARGET) $(SQLITE_LEMON_AUTOMATON_TARGET) $(SQLITE_LEMON_FIRST_TARGET) $(SQLITE_LEMON_LOOKAHEAD_TARGET) $(SQLITE_LEMON_ACTIONS_TARGET),$(CHECK_TARGETS)),\
@@ -707,10 +716,6 @@ check-integrations-tools:
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/OpSem.lean && $(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/Call.lean)
 	$(if $(filter +Silmaril.Wasm.Execution.Core.MemoryProfile.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/wasm/memory-profile/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Binaryen.Intrinsic.% +Silmaril.Proofs.Wasm.Binaryen.Intrinsic.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" bash tests/wasm/binaryen-intrinsic/check.sh)
-	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-release)
-	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Theta.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Theta.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.SSA.RVSDG.LambdaSSA.Theta.Categorical.Thms +Silmaril.Raw.SSA.Isotope.LetIter.Semantics.Categorical.Kleisli && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSATheta.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true benchmarks/json-kernel-bench/JsonFixture.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(PYTHON) -I benchmarks/json-kernel-bench/bench.py 5 10 20)
 
 # The release suites and the ELF, sqlelf and compiler explorer checks of check-integrations-tools,
 # a group of their own with CHECK_JOBS of 4 or more (check-integrations-tools runs them in place
