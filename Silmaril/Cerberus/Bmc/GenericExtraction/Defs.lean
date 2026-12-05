@@ -76,16 +76,21 @@ def reportRelation (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
   let η := c.envForRC11 p v display
   projectEdges p (η.observe (η.baseRel r))
 
-def projectedActions (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
-    (display : Bool) : List ActionView :=
+/-- The generic report's visible rows with their checked carrier indices. -/
+def projectedIndexedActions (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : List (Vertex p × ActionView) :=
   let η := c.envForRC11 p v display
   (vertices (ids p).length).filterMap fun a =>
     if η.active a && η.visible a then
       let e := c.event a
       match e.thread with
       | .initial => none
-      | .ordinary t => some ⟨actionId p a, t, e.form⟩
+      | .ordinary t => some (a, ⟨actionId p a, t, e.form⟩)
     else none
+
+def projectedActions (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : List ActionView :=
+  (projectedIndexedActions p v c display).map Prod.snd
 
 /-- A CAT-inconsistent candidate produces no execution view. A consistent candidate
 with a reported UB pair does produce a view, with `raceFree = false`. -/

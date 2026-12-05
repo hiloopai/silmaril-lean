@@ -57,6 +57,21 @@ theorem mem_reportRelation_iff (p : Preexecution σ) (h : idsUnique p) (v : σ)
   rw [reportRelation, mem_projectEdges_iff p h, Env.observe_iff, mem_blockingRelation_iff p h]
   simp [report_visible_eq p v c hp, and_assoc, and_left_comm, and_comm]
 
+/-- Keeping carrier indices internally does not change the original visible
+row filter or its traversal order. -/
+theorem projectedActions_filter (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) : projectedActions p v c display =
+      (vertices (ids p).length).filterMap (fun a =>
+        let η := c.envForRC11 p v display
+        if η.active a && η.visible a then
+          match (c.event a).thread with
+          | .initial => none
+          | .ordinary t => some ⟨actionId p a, t, (c.event a).form⟩
+        else none) := by
+  simp only [projectedActions, projectedIndexedActions, List.map_filterMap]
+  congr 1; funext a
+  split <;> cases (c.event a).thread <;> rfl
+
 theorem extract_inconsistent (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
     (display : Bool) (report : Report (ids p).length)
     (hr : ConcreteRC11.run p v c display = .ok (.checked report))

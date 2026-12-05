@@ -3,6 +3,7 @@ module
 import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
+import Silmaril.Cerberus.Bmc.InitializedReport.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
@@ -11,6 +12,7 @@ import Silmaril.Cerberus.Codec.Mem.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 meta import tests.cerberus.BmcCachedCatChecks
@@ -85,6 +87,12 @@ private def checkBounded (p : P) (obs : Inputs p) (loc : Cat.Matrix (ids p.metad
     (w : WitnessSmt.Choices (ids p.metadata.preexec).length) (values : ScalarValues (ids p.metadata.preexec).length) : Bool :=
   @decide (p.Bounded () obs loc w values) (decidable_of_iff _ (semanticCheck_iff p obs loc w values))
 
+private theorem encodedRange {n : Nat} (w : WitnessSmt.Choices n) (values : ScalarValues n) :
+    @WitnessSmt.InRange n (ScalarRfScript.encode w values) := by
+  intro i
+  have he := (ScalarRfScript.encode_represents w values).rf i
+  simp [WitnessSmt.readInt, he, (w.rf i).isLt]
+
 -- The actual Core operands select entries in the supplied snapshot. The
 -- destination's numeric span is disjoint, so it cannot supply the load.
 private def regression : Bool := Id.run do
@@ -104,10 +112,10 @@ private def regression : Bool := Id.run do
   let fixed := p.fixed () obs loc
   let good := values (-7) (-7) (-7)
   let ρ := ScalarRfScript.encode w good
-  have hr : @WitnessSmt.InRange (ids p.metadata.preexec).length ρ := by
-    intro i
-    have he := (ScalarRfScript.encode_represents w good).rf i
-    simp [WitnessSmt.readInt, show ρ (WitnessSmt.name i.val) = _ from he, (w.rf i).isLt]
+  have hr : @WitnessSmt.InRange (ids p.metadata.preexec).length ρ := encodedRange w good
+  let some typed := InitializedReport.decodeRows projected flags () ρ hr false | return false
+  let checkMissing := fun values =>
+    (InitializedReport.decodeRows projected flags () (ScalarRfScript.encode w values) (encodedRange w values) false).isNone
   let decoded := ScalarRfScript.decodeValues _ ρ
   let recovered := WitnessSmt.decode ρ hr
   let c := (p.decodedMetadata () obs loc decoded).candidate recovered
@@ -122,6 +130,12 @@ private def regression : Bool := Id.run do
     recovered.rf read == p.init && checkBounded p obs loc recovered decoded &&
     footprint.guardTrue == [0, 2, 5] && footprint.rfTrue == [(0, 2)] &&
     reported.map GenericExtraction.ActionView.id == [2, 5] &&
+    decide (typed.map InitializedReport.Row.erase = reported) &&
+    decide (typed.map InitializedReport.Row.detail =
+      [.signedIntLoad ⟨17, ⟨100⟩⟩ (-7), .signedIntStore ⟨18, ⟨108⟩⟩ (-7)]) &&
+    checkMissing { good with readResult := fun _ => none } &&
+    checkMissing { good with storePayload := fun i => if i == p.init then some (-7) else none } &&
+    checkMissing (values (-7) (-7) 128) &&
     (GenericExtraction.reportRelation pre () c false .rf).isEmpty &&
     check p obs loc w (values (-7) (-7) (-7)) == (true, true, true, true) &&
     check p obs loc w (values (-8) (-8) (-8)) == (true, true, true, false) && -- initializer mismatch
@@ -146,6 +160,23 @@ private def inactive : EE :=
 #guard match compile Unit param input keys inactive with
   | none => false
   | some p => (InitializedPointers.project p (snapshot 17 none) target).isNone
+
+-- The fence needs no value, and neither the inactive motif nor the hidden
+-- initializer requires a cell for row enrichment (this is not SAT evidence).
+private def fenceReportRegression : Bool := Id.run do
+  let fence : EE := .mk [] (.action (.mk .pos (.mk .unknown () (.fence .seqCst))))
+  let body : EE := .mk [] (.par [inactive, fence])
+  let some p := compile Unit param input keys body | return false
+  let some projection := InitializedPointers.project p (snapshot 17 (some destination)) target | return false
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨fun _ => p.init, fun i => i.val⟩
+  let empty : ScalarValues (ids p.metadata.preexec).length := ⟨fun _ => none, fun _ => none⟩
+  let some rows := InitializedReport.decodeRows projection flags () (ScalarRfScript.encode w empty)
+    (encodedRange w empty) false | return false
+  return decide (rows.map InitializedReport.Row.detail = [.fence]) &&
+    decide (rows.map (fun row => row.erase.form) = [.fence .seqCst])
+
+#guard fenceReportRegression
 
 private def nested : EE :=
   let seq (x y : EE) : EE := .mk [] (.sseq (.mk [] (.base (none, .unit))) x y)
