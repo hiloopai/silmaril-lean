@@ -2367,6 +2367,19 @@ The continuation cannot jump back to its own label.
     `CObs`, whose Elgot iteration is the least fixed point of finite runs, and
     [`irun_choice_eq_of_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Thms.lean)
     applies repaired validity to the existing Kleisli model of `CObs`.
+    The converse of `denoteRegion_eq_of_valid` also holds on the original regions
+    ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
+    Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
+    equal `denoteRegion` in every repaired-class model exactly when the
+    compiled loops are valid, hence LetIter abort-equivalent. The proof
+    cancels the invertible `contextMap` and `unpackLabel`, and gets
+    `RegionTypingCoherent` in every model from `RegionTypingCoherent.freeCodes`.
+    Graphs with zero blocks (`cfgZero`) are included (`Witness.graphD_denotes_zero`),
+    so `loopT_exitT_regionValidity` equates the cyclic `loopT` region with a
+    zero-block region that exits at once. For an arbitrary `TypeFormers τ` the
+    equivalence is proved only within `RegionTypingCoherent` models
+    (`Witness.regionValidity_iff_coherentValidity`). Extending it would need,
+    for example, the repaired syntactic model to be `RegionTypingCoherent`.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
