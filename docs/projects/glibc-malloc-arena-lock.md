@@ -49,8 +49,8 @@ free and 1 or 2 for held (the word names no owner, so the owner is ghost).
   other threads.
 * Mutual exclusion over all interleavings, no lost wake-up, and progress.
 * Reachability of either site from a call, and the facts the premises
-  assume: R12 holds `thread_arena` from the TLS slot, the arena is mapped,
-  initialized and aligned, and the thread is in the multithreaded path
+  assume: R12 holds `thread_arena` from the TLS slot, the arena is mapped and
+  initialized, and the thread is in the multithreaded path
   (`__libc_single_threaded` clear).
 * Signal handlers that re-enter `malloc` while a thread holds the lock,
   `fork` handlers (`__malloc_fork_lock_parent`), and the arena list locks.
