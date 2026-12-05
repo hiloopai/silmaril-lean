@@ -58,10 +58,15 @@ variable {σ : Type} {n : Nat}
 def blockingEnv (c : Candidate n) (display : Bool) (η : Env n) : Env n :=
   { η with visible := fun a => (c.event a).form.showInReport display }
 
+/-- Positive blocking pairs before transporting their indices to action IDs. -/
+def blockingPairs (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) (r : BaseRel) : List (Vertex p × Vertex p) :=
+  let η := blockingEnv c display (c.envForRC11 p v display)
+  η.observe (η.baseRel r)
+
 def blockingRelation (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
     (display : Bool) (r : BaseRel) : Edges :=
-  let η := blockingEnv c display (c.envForRC11 p v display)
-  projectEdges p (η.observe (η.baseRel r))
+  projectEdges p (blockingPairs p v c display r)
 
 def footprint (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
     (display : Bool) : BlockingFootprint :=

@@ -18,6 +18,14 @@ theorem eval_assertion_append {n : Nat} (x : Fixed n) {t : Term} (h : t ∈ asse
     (Δ : List (String × Ty)) (ρ : Model) : t.eval (declarations n ++ Δ) ρ = t.eval (declarations n) ρ :=
   Proofs.eval_assertion_append x h Δ ρ
 
+/-- The raw witness RF/co terms agree with the choices, including in a
+context extended by the scalar-cell declarations. -/
+theorem eval_rawRfCo {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model} (h : Represents ρ w)
+    (Δ : List (String × Ty)) (a b : Fin n) :
+    (rawRf x a b).eval (declarations n ++ Δ) ρ = some (.bool ((x.witness w).rf a b)) ∧
+    (rawCo x a b).eval (declarations n ++ Δ) ρ = some (.bool ((x.witness w).co a b)) :=
+  Proofs.eval_rawRfCo x h Δ a b
+
 theorem eval_assertion_bool {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model}
     (ht : WellTyped n ρ) (hw : Represents ρ w) {t : Term} (h : t ∈ assertions x) :
     ∃ b, t.eval (declarations n) ρ = some (.bool b) :=

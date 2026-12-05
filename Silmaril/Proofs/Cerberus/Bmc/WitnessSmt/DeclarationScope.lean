@@ -76,4 +76,12 @@ theorem eval_assertion_append {n : Nat} (x : Fixed n) {t : Term} (h : t ∈ asse
   obtain ⟨_, he⟩ := eval_assertion_bool x (encode_typed w) (encode_represents w) h
   exact term_append t he ρ
 
+theorem eval_rawRfCo {n : Nat} (x : Fixed n) {w : Choices n} {ρ : Model} (h : Represents ρ w)
+    (Δ : List (String × Ty)) (a b : Fin n) :
+    (rawRf x a b).eval (declarations n ++ Δ) ρ = some (.bool ((x.witness w).rf a b)) ∧
+    (rawCo x a b).eval (declarations n ++ Δ) ρ = some (.bool ((x.witness w).co a b)) := by
+  have hr := (interprets h x).rel .rf a b
+  have hc := (interprets h x).rel .co a b
+  exact ⟨(term_append _ hr ρ).trans hr, (term_append _ hc ρ).trans hc⟩
+
 end Silmaril.Cerberus.Bmc.WitnessSmt.Proofs

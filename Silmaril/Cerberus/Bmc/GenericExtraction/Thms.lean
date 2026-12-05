@@ -34,7 +34,7 @@ theorem mem_blockingRelation_iff (p : Preexecution σ) (h : idsUnique p) (v : σ
       let η := c.envForRC11 p v display
       (η.active a = true ∧ (c.event a).form.showInReport display = true) ∧
       (η.active b = true ∧ (c.event b).form.showInReport display = true) ∧ η.baseRel r a b = true := by
-  rw [blockingRelation, mem_projectEdges_iff p h, Env.observe_iff]
+  rw [blockingRelation, mem_projectEdges_iff p h, blockingPairs, Env.observe_iff]
   rfl
 
 /-- Under the metadata check, the reported mask is precisely the source display

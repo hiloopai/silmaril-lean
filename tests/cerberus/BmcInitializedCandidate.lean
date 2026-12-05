@@ -4,6 +4,7 @@ import Silmaril.Cerberus.Bmc.InitializedCandidate.Thms
 import Silmaril.Cerberus.Bmc.InitializedPointers.Thms
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
+import Silmaril.Cerberus.Bmc.InitializedBlocking.Thms
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
@@ -13,6 +14,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedCandidate.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedPointers.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 meta import tests.cerberus.BmcCachedCatChecks
@@ -143,6 +145,52 @@ private def regression : Bool := Id.run do
     check p obs loc { w with rf := fun _ => store } (values (-7) (-7) (-7)) == (false, false, true, true)
 
 #guard regression
+
+-- Alias the destination numerically to admit a second bounded RF choice.
+-- The weak negative load has no po/data edge to the motif store. The test
+-- checks both bounded choices with pinned CAT, not operational execution.
+private def blockingRegression : Bool := Id.run do
+  let some p := compile Unit param input keys tree | return false
+  let [(r, s)] := p.body.table.pairs | return false
+  let some c := InitializedPointers.project p (snapshot 17 (some (.objectPointer ⟨17, ⟨100⟩⟩))) target | return false
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let obs := InitializedThreads.observations c flags
+  let some loc := p.location obs | return false
+  let initChoice : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨fun _ => p.init, fun i => i.val⟩
+  let other := { initChoice with rf := fun _ => p.lift s }
+  let shifted := { other with clock := fun i => 2 * other.clock i }
+  let values := fun val => (⟨fun i => if i == p.lift r then some val else none,
+    fun i => if i == p.init then some (-7) else if i == p.lift s then some val else none⟩ :
+      ScalarValues (ids p.metadata.preexec).length)
+  let model := ScalarRfScript.encode initChoice (values (-7))
+  let some term := InitializedBlocking.decodeClause c flags () model (encodedRange initChoice (values (-7))) false
+    | return false
+  let x := p.fixed () obs loc
+  let fp := GenericExtraction.footprint p.metadata.preexec () (InitializedBlocking.candidate x initChoice) false
+  let Γ := ScalarRfScript.declarations (ids p.metadata.preexec).length
+  return fp.rfTrue == [(0, 2)] && fp.coTrue == [(0, 5)] &&
+    checkBounded p obs loc initChoice (values (-7)) && checkBounded p obs loc other (values (-7)) &&
+    checkBounded p obs loc shifted (values (-8)) &&
+    term.eval Γ model == some (.bool false) &&
+    term.eval Γ (ScalarRfScript.encode other (values (-7))) == some (.bool true) &&
+    -- Not a valid witness: tie the clocks to isolate loss of the old co pair.
+    term.eval Γ (ScalarRfScript.encode { initChoice with clock := fun _ => 0 } (values (-7))) == some (.bool true) &&
+    (InitializedBlocking.clause c flags () loc other false).eval Γ
+      (ScalarRfScript.encode shifted (values (-8))) == some (.bool false)
+
+#guard blockingRegression
+
+private def emptyBlockingRegression : Bool := Id.run do
+  let body : EE := .mk [] (.pure (.mk [] .unit (.val .unit)))
+  let some p := compile Unit param input keys body | return false
+  let some c := InitializedPointers.project p (snapshot 17 none) target | return false
+  let flag : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let some loc := p.location (InitializedThreads.observations c flag) | return false
+  let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨id, fun _ => 0⟩
+  let Γ := ScalarRfScript.declarations (ids p.metadata.preexec).length
+  return (InitializedBlocking.clause c flag () loc w false).eval Γ (fun _ => .bool false) == some (.bool false)
+
+#guard emptyBlockingRegression
 
 #guard match compile Unit param input keys tree with
   | none => false
