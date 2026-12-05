@@ -1,42 +1,116 @@
-name: SQLite strict replay
+name: SQLite strict replay dependency seed benchmark
 
+# Disposable branch-only benchmark for #7644. Production runs use main's
+# SQLite strict replay workflow.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/sqlite-replay-ledger.yml'
-      - 'tools/sqlite-*/**'
-      - 'tools/compiler-explorer/Replay.lean'
-      - 'scripts/sqlite-pure-batch-a/**'
-      - 'corpus/**/sqlite/**'
-      - 'Silmaril/**/*Sqlite*/**'
-      - 'Silmaril/**/LeafBundle/**'
-      - 'Silmaril/**/PureLeaf/**'
-      - 'Silmaril/**/TranslationRecord/**'
-      - 'examples/sqlite-source-spec/**'
-      - 'lean-toolchain'
-      - 'lake-manifest.json'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: sqlite-replay-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  PUBLISHER_SOURCE: 92d9da86ade3ad2faad0364967fc2f647f4cd9c7
+  REPLAY_SOURCE: de3a1f196d2dafc0131cf88c8a6e29414fd3a0d4
 
 jobs:
-  strict:
-    if: ${{ !github.event.pull_request.draft }}
+  seed:
+    if: github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/benchmark/sqlite-strict-seed-7644'
     runs-on: ubuntu-24.04
-    # A cold runner also builds the Mathlib closure for the source and IR checks.
     timeout-minutes: 75
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      seed-sha256: ${{ steps.pack.outputs.seed-sha256 }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
+          path: harness
+          sparse-checkout: tools/sqlite-seed-benchmark
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PUBLISHER_SOURCE }}
+          persist-credentials: false
+          path: source
+      - name: Verify reviewed source, lockfile and build configuration
+        working-directory: source
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          test "$GITHUB_SHA" = "$WORKFLOW_SHA"
+          test "$(git -C ../harness rev-parse HEAD)" = "$WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$PUBLISHER_SOURCE"
+          test ! -e .lake
+          sha256sum -c ../harness/tools/sqlite-seed-benchmark/pins.sha256
+      - name: Build the pinned compiler environment
+        working-directory: source
+        run: |
+          docker build --network host -f tools/sqlite-replay-ledger/Dockerfile \
+            -t sqlite-replay-ledger tools/sqlite-replay-ledger
+      - name: Build the replay targets from pristine reviewed source
+        working-directory: source
+        shell: bash
+        run: |
+          docker run --network host --rm -v "$PWD:/repo" -w /repo \
+            -v "$GITHUB_WORKSPACE/harness/tools/sqlite-seed-benchmark:/benchmark:ro" \
+            -e LEAN_NUM_THREADS=4 sqlite-replay-ledger bash -euo pipefail -c '
+              git config --global --add safe.directory /repo
+              mapfile -t targets < /benchmark/targets.txt
+              lake build --no-cache --wfail "${targets[@]}"
+            '
+      - name: Pack only locked dependency build outputs
+        id: pack
+        working-directory: source
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/dependencies.tar.zst"
+          /usr/bin/time -f 'Seed packaging took %e seconds' \
+            bash ../harness/tools/sqlite-seed-benchmark/package.sh pack "$archive"
+          sha=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          printf 'seed-sha256=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: upload
+        with:
+          name: sqlite-dependencies-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependencies.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  strict:
+    needs: seed
+    if: github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/benchmark/sqlite-strict-seed-7644'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          path: harness
+          sparse-checkout: tools/sqlite-seed-benchmark
+      - name: Acquire and verify the seed before checking out the replay source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          ARTIFACT_ID: ${{ needs.seed.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ needs.seed.outputs.artifact-digest }}
+          SEED_SHA256: ${{ needs.seed.outputs.seed-sha256 }}
+        run: |
+          test "$(git -C harness rev-parse HEAD)" = "$WORKFLOW_SHA"
+          bash harness/tools/sqlite-seed-benchmark/verify-artifact.sh "$RUNNER_TEMP/sqlite-seed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.REPLAY_SOURCE }}
+          persist-credentials: false
+          path: source
       - name: Fetch pinned fixture revisions
+        working-directory: source
         run: |
           git fetch --no-tags --depth=1 origin \
             44cd86269f54efd2f34fc014b0ca02d03bee5c31 \
@@ -44,17 +118,41 @@ jobs:
             eb2bdd32721c2aa9e96e0245ab3a934c438da2ed \
             3917ee665dbfa70d65cfc199dca9b23354f1b16e
       - name: Check diagnostic receipt compatibility
-        run: python3 -B tools/sqlite-replay-ledger/test_diagnostic_history.py
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = "$REPLAY_SOURCE"
+          sha256sum -c ../harness/tools/sqlite-seed-benchmark/pins.sha256
+          python3 -B tools/sqlite-replay-ledger/test_diagnostic_history.py
       - name: Build the pinned compiler environment
+        working-directory: source
         run: |
           docker build --network host -f tools/sqlite-replay-ledger/Dockerfile \
             -t sqlite-replay-ledger tools/sqlite-replay-ledger
+      - name: Install Lean and materialize the locked dependency sources
+        working-directory: source
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/sqlite-elan"
+          docker run --network host --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
+            -v "$RUNNER_TEMP/sqlite-elan:/elan" -e HOME=/elan -e ELAN_HOME=/elan \
+            -e LEAN_NUM_THREADS=4 sqlite-replay-ledger bash -euo pipefail -c '
+              git config --global --add safe.directory /repo
+              lake env true
+            '
+      - name: Materialize the verified dependency build outputs
+        working-directory: source
+        shell: bash
+        run: |
+          bash ../harness/tools/sqlite-seed-benchmark/package.sh restore \
+            "$RUNNER_TEMP/sqlite-seed/dependencies.tar.zst"
       - name: Rebuild exact artifacts and replay
+        working-directory: source
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/sqlite-ledger"
           docker run --network host --rm \
             -v "$PWD:/repo" -w /repo -v "$RUNNER_TEMP/sqlite-ledger:/evidence" \
+            -v "$RUNNER_TEMP/sqlite-elan:/root/.elan" \
             -e LEAN_NUM_THREADS=4 sqlite-replay-ledger bash -euo pipefail -c '
               git config --global --add safe.directory /repo
               bash tools/sqlite-replay-ledger/legacy-clang.sh /evidence/legacy
@@ -63,6 +161,10 @@ jobs:
                 --out /evidence/replay
               cd /evidence/replay
               sha256sum ledger.json first-milestone.json > SHA256SUMS
+              sha256sum -c - <<SUMS
+          3a65eff141132f438659a3c1f612ffa94d7f78cb1f0fcd89900148a2fc2ed7a9  ledger.json
+          5bdc786c568b61f853c92b21dde3bdf47cd4c770e032d526245f9017acc7d416  first-milestone.json
+          SUMS
             ' 2>&1 | tee "$RUNNER_TEMP/sqlite-ledger/replay.log"
           test -s "$RUNNER_TEMP/sqlite-ledger/replay/ledger.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
