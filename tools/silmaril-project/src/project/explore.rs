@@ -186,6 +186,7 @@ pub fn source_rev_ok(rev: &str) -> bool {
 pub fn page(
     title: &str,
     db_urls: &[String],
+    vfs_chunk: Option<u32>,
     meta: Option<&DbMeta>,
     source: Option<&SourceMeta>,
     project: Option<&ProjectMeta>,
@@ -211,6 +212,10 @@ pub fn page(
     // The script goes in last, so that no placeholder text inside it is replaced.
     TEMPLATE
         .replace("__TITLE__", &html_escape(title))
+        .replace(
+            "__VFS_CHUNK__",
+            &vfs_chunk.map_or_else(String::new, |n| n.to_string()),
+        )
         .replace("__DB_URLS__", &script_json(&serde_json::json!(db_urls)))
         .replace("__DB_META__", &script_json(&meta))
         .replace("__SOURCE_META__", &script_json(&source))
@@ -1217,6 +1222,7 @@ mod tests {
             assert!(!lower.contains("<!--"), "{name} contains <!--");
             for p in [
                 "__TITLE__",
+                "__VFS_CHUNK__",
                 "__DB_URLS__",
                 "__DB_META__",
                 "__SOURCE_META__",
@@ -1241,7 +1247,7 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), n, "a view id is registered twice");
         assert!(ids.contains(&"summary"), "the default view");
-        let p = page("t", &["project.sqlite".into()], None, None, None);
+        let p = page("t", &["project.sqlite".into()], None, None, None, None);
         assert!(p.contains("// ===== explore/main.js ====="));
         assert!(!p.contains("__EXPLORE_SCRIPT__"));
     }
@@ -1279,7 +1285,7 @@ mod tests {
             rev: "0123456789abcdef".into(),
             modules: [("M.N".to_string(), "x/</script>.lean".to_string())].into(),
         };
-        let p = page("t", &[], None, Some(&s), None);
+        let p = page("t", &[], None, None, Some(&s), None);
         assert!(p.contains(r#""rev":"0123456789abcdef""#));
         assert!(!p.contains("x/</script>") && !p.contains("__SOURCE_META__"));
     }
@@ -1289,6 +1295,7 @@ mod tests {
         let p = page(
             "a<b",
             &["../x/</script>.sqlite".into(), "project.sqlite".into()],
+            Some(65_536),
             Some(&DbMeta {
                 size: 3,
                 sha256: "ab".into(),
@@ -1296,6 +1303,7 @@ mod tests {
             None,
             None,
         );
+        assert!(p.contains(r#"data-vfs-chunk="65536""#));
         assert!(p.contains(r#""size":3"#));
         assert!(p.contains("<title>a&lt;b</title>"));
         assert!(!p.contains("x/</script>"));

@@ -866,7 +866,7 @@ pages: project-tool
 	rm -f _site/project.sqlite
 	PYTHONPATH="$(CURDIR)/scripts/corpus" $(PYTHON) scripts/corpus/database.py --base .lake/silmaril/project.sqlite --output _site/project.sqlite \
 	  $(if $(PAGES_SOURCE_REV),--source-rev $(PAGES_SOURCE_REV))
-	build/bin/silmaril-project explore --db _site/project.sqlite --out _site/index.html \
+	build/bin/silmaril-project explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
 	  $(if $(PAGES_SOURCE_REV),--source-url $(PAGES_SOURCE_URL) --source-rev $(PAGES_SOURCE_REV))
 	# The component-test page reads the binaries, their WAT, the report and the oracle's results.
 	mkdir -p _site/component-tests

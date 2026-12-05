@@ -1,5 +1,3 @@
-// Default to one SQLite page per demand read. An explicit larger block is
-// reduced for small databases so opening them need not read the whole file.
 const MAX_VFS_CHUNK = 4 * 1024 * 1024;
 function vfsChunkSize(setting, pageSize, size) {
   const bytes = Number(setting);
@@ -69,7 +67,12 @@ class SourceChanged extends Error {
 async function lazyBackend(url, pageSize, { size, etag }) {
   if (typeof createDbWorker !== "function") throw new Error("sql.js-httpvfs did not load");
   const tag = versionOf(etag, size), prefix = vfsRangePrefix(url, tag);
-  const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk"), pageSize, size);
+  const defaultUrl = DB_URLS[0] && new URL(DB_URLS[0], location.href).href;
+  // Corpus deep links read sparse pages. Keep their transfer small for the
+  // session, while tab switches reuse the worker opened by the landing view.
+  const corpusEntry = /^#\/?corpus(?:[-/]|$)/.test(location.hash);
+  const configured = url === defaultUrl && !corpusEntry ? DB_CONFIG.dataset.vfsChunk : undefined;
+  const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk") ?? configured, pageSize, size);
   const profile = PARAMS.get("vfs-profile") === "1";
   const snapshot = { rangeUrl: prefix + "0", etag, size };
   const [code, wasmBytes] = await Promise.all([

@@ -80,7 +80,7 @@ jobs:
             env -u CARGO_TARGET_DIR make pages-archive PAGES_SOURCE_REV="$GITHUB_SHA"
           tar -xzf pages-site.tar.gz
           chmod +x _site/.silmaril-project-bin
-          _site/.silmaril-project-bin explore --db _site/project.sqlite --out _site/index.html \
+          _site/.silmaril-project-bin explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
             --source-url https://github.com/hiloopai/silmaril-lean --source-rev "$GITHUB_SHA"
           cp _site/.silmaril-project-bin "$RUNNER_TEMP/silmaril-project"
           rm -f _site/.silmaril-project-bin
@@ -107,7 +107,7 @@ jobs:
       matrix:
         include:
           - group: shell
-            tests: wasm_cfg wasm_cfg_variants shell snapshot range_cache provenance
+            tests: wasm_cfg wasm_cfg_variants shell snapshot range_cache provenance interaction-performance
           - group: languages
             tests: wasm_acceptors acceptor_runs wasm_languages languages attention
           - group: corpus-compiler

@@ -86,29 +86,32 @@ const TABLE_DOCS = {
   spec_bugs: "View: the `spec_bug` findings and how their problems are deprecated.",
   unclassified_failures: "View: failing problems that are neither deprecated nor classified.",
 };
-async function schemaPage() {
+async function schemaPage(name) {
+  if (name) return schemaObject(name);
   const objs = await q("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name");
   let h = "<h2>Schema</h2>" + sqlTabs("schema") +
-    '<p class="muted">Read from this database (<code>pragma_table_info</code>, <code>pragma_index_list</code>); the notes are the page\'s.</p>';
-  // No row counts: counting would read whole tables, which a lazily read database avoids.
+    '<p class="muted">Select a table or view to see its columns and indexes.</p>';
   h += '<div class="tablebox"><table><thead><tr><th>table</th><th>kind</th><th>note</th></tr></thead><tbody>';
   for (const o of objs) {
-    h += `<tr><td><a href="#schema-${esc(o.name)}" onclick="document.getElementById('schema-${esc(o.name)}').scrollIntoView();return false">${esc(o.name)}</a></td>` +
+    h += `<tr><td><a href="#/schema/${encodeURIComponent(o.name)}">${esc(o.name)}</a></td>` +
       `<td>${esc(o.type)}</td><td>${esc(TABLE_DOCS[o.name] || "")}</td></tr>`;
   }
-  h += "</tbody></table></div>";
-  for (const o of objs) {
-    const cols = await q(`SELECT name, type, "notnull" AS nn, pk FROM pragma_table_info(?)`, [o.name]);
-    const idx = o.type === "table" ? await q(`SELECT name, "unique" AS uq, origin FROM pragma_index_list(?)`, [o.name]) : [];
-    h += `<h2 id="schema-${esc(o.name)}"><code>${esc(o.name)}</code> <span class="muted">${esc(o.type)}</span></h2>`;
-    if (TABLE_DOCS[o.name]) h += `<p>${esc(TABLE_DOCS[o.name])}</p>`;
-    h += await table(cols.map((c) => ({ column: c.name, type: c.type || "", "not null": c.nn ? "yes" : "", key: c.pk ? "primary " + c.pk : "" })),
-      ["column", "type", "not null", "key"], { hints: { column: "" } });
-    for (const i of idx) {
-      const ic = await q("SELECT name FROM pragma_index_info(?) ORDER BY seqno", [i.name]);
-      h += `<p class="muted">${i.origin === "pk" ? "primary key" : i.uq ? "unique" : "index"} <code>${esc(i.name)}</code>(${ic.map((c) => esc(c.name)).join(", ")})</p>`;
-    }
-    h += `<p><a href="#/sql/${encodeURIComponent(`SELECT * FROM ${o.name} LIMIT 50;`)}">query it</a></p>`;
+  return h + "</tbody></table></div>";
+}
+async function schemaObject(name) {
+  const [object] = await q("SELECT name, type FROM sqlite_master WHERE name = ? AND type IN ('table','view')", [name]);
+  if (!object) return `<p class="err">No table or view named ${esc(name)}.</p>`;
+  const cols = await q(`SELECT name, type, "notnull" AS nn, pk FROM pragma_table_info(?)`, [name]);
+  const indexes = object.type === "table" ? await q(`SELECT name, "unique" AS uq, origin FROM pragma_index_list(?)`, [name]) : [];
+  const quoted = '"' + name.replaceAll('"', '""') + '"';
+  let h = `<p><a href="#/schema">Schema</a></p><h2><code>${esc(name)}</code> <span class="muted">${esc(object.type)}</span></h2>` +
+    `<p><a href="#/sql/${encodeURIComponent(`SELECT * FROM ${quoted} LIMIT 50;`)}">query it</a></p>`;
+  if (Object.hasOwn(TABLE_DOCS, name)) h += `<p>${esc(TABLE_DOCS[name])}</p>`;
+  h += await table(cols.map((c) => ({ column: c.name, type: c.type || "", "not null": c.nn ? "yes" : "", key: c.pk ? "primary " + c.pk : "" })),
+    ["column", "type", "not null", "key"], { hints: { column: "" } });
+  for (const i of indexes) {
+    const columns = await q("SELECT name FROM pragma_index_info(?) ORDER BY seqno", [i.name]);
+    h += `<p class="muted">${i.origin === "pk" ? "primary key" : i.uq ? "unique" : "index"} <code>${esc(i.name)}</code>(${columns.map((c) => esc(c.name)).join(", ")})</p>`;
   }
   return h;
 }
