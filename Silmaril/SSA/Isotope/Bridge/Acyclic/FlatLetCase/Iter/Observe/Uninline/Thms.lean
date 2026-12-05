@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Observe.Uninline.Defs
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Observe.Permute.Thms
 import Silmaril.Proofs.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Observe.Uninline.Transport
+import Silmaril.Proofs.SSA.Isotope.Bridge.Acyclic.FlatLetCase.Iter.Observe.Uninline.Certs
 
 /-! # Reifying a split row as a flat graph
 
@@ -48,11 +49,17 @@ proved for the reified graph, such as #8060's nonzero-row converse for its
 remaining inlined row, hold for the original graph. Semantic simulation is
 not used to obtain the step: the step is a derivation.
 
-**Not covered.** Iterating the step through a whole chain, or across a
-finite set of rows, would need the fresh row moved to row `0` by #8060's
-permutation and an induction carrying the row families. Silence, mixed
-signatures, captures, non-enumeration states, and native RTL validity or
-refinement are also excluded.
+**Row certificate families** (`uninlineChain`). When row `0`'s certificate
+is `cons M ws rest`, the reified graph's rows are certified by
+`uninlineChain`: the first phase alone, the tail on the fresh row, and every
+other certificate reindexed. Code, one-request segments and enumeration
+intermediates carry over (`uninlineChain_code'`, `uninlineChain_oneRequest'`,
+`uninlineChain_enum'`, `uninlineRows_enum'`). The depths are `0`, the tail's
+depth, and unchanged (`uninlineChain_zero'`, `uninlineChain_last'`,
+`uninlineChain_succ'`). The iteration over a whole graph is `CertGraph`.
+
+**Not covered.** Silence, mixed signatures, captures, non-enumeration
+states, and native RTL validity or refinement.
 -/
 
 public section
@@ -86,6 +93,49 @@ theorem RowChain.oneRequest_reindex' (σ : Fin b₁ → Fin b₂) (hσ : ∀ i, 
   ⟨RowChain.oneRequest_reindex σ hσ c h, RowChain.enum_reindex σ hσ c⟩
 
 end Survive
+
+section Certs
+
+variable {α Φ : Type} [HasTy Φ (Ty α)] {n exits : Nat} {D : Fin exits → Ty α} {R : Fin (n + 1) → Ty α}
+  {chain : ∀ j, RowChain Φ R D (R j)} {M : Ty α} {s : Flat Φ (1 + exits) 1}
+
+theorem uninlineChain_code' {g : FiniteCFG Φ (n + 1) exits 0} (hblock : ∀ j, g.block j = (chain j).code)
+    (ws : Body Φ (append ![M] D) ((BoundCtx.nil : BoundCtx (Ty α) 0).snoc (R 0)) s) (rest : RowChain Φ R D M)
+    (j : Fin (n + 1 + 1)) : (g.uninline0 s rest.code).block j = (uninlineChain chain ws rest j).code :=
+  uninlineChain_code hblock ws rest j
+
+theorem uninlineChain_oneRequest' (hone : ∀ j, (chain j).OneRequest)
+    (ws : Body Φ (append ![M] D) ((BoundCtx.nil : BoundCtx (Ty α) 0).snoc (R 0)) s) (rest : RowChain Φ R D M)
+    (hc : chain 0 = .cons M ws rest) (j : Fin (n + 1 + 1)) : (uninlineChain chain ws rest j).OneRequest :=
+  uninlineChain_oneRequest hone ws rest hc j
+
+theorem uninlineChain_enum' (henum : ∀ j, (chain j).Enum)
+    (ws : Body Φ (append ![M] D) ((BoundCtx.nil : BoundCtx (Ty α) 0).snoc (R 0)) s) (rest : RowChain Φ R D M)
+    (hc : chain 0 = .cons M ws rest) (j : Fin (n + 1 + 1)) : (uninlineChain chain ws rest j).Enum :=
+  uninlineChain_enum henum ws rest hc j
+
+theorem uninlineRows_enum' (hrow : ∀ j, IsEnum (R j)) (henum : ∀ j, (chain j).Enum)
+    (ws : Body Φ (append ![M] D) ((BoundCtx.nil : BoundCtx (Ty α) 0).snoc (R 0)) s) (rest : RowChain Φ R D M)
+    (hc : chain 0 = .cons M ws rest) (j : Fin (n + 1 + 1)) : IsEnum (uninlineRows R M j) :=
+  uninlineRows_enum hrow henum ws rest hc j
+
+variable (chain) (ws : Body Φ (append ![M] D) ((BoundCtx.nil : BoundCtx (Ty α) 0).snoc (R 0)) s)
+  (rest : RowChain Φ R D M)
+
+/-- The first phase has depth `0`. -/
+theorem uninlineChain_zero' : (uninlineChain chain ws rest (Fin.castSucc 0)).mids = [] :=
+  uninlineChain_zero chain ws rest
+
+/-- The fresh row carries the tail. -/
+theorem uninlineChain_last' : (uninlineChain chain ws rest (Fin.last (n + 1))).mids = rest.mids :=
+  uninlineChain_last chain ws rest
+
+/-- Every other row keeps its depth. -/
+theorem uninlineChain_succ' (i : Fin n) :
+    (uninlineChain chain ws rest i.succ.castSucc).mids = (chain i.succ).mids :=
+  uninlineChain_succ chain ws rest i
+
+end Certs
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {exits : Nat} {D : Fin exits → Ty α}
 

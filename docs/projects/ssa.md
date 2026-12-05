@@ -2658,10 +2658,41 @@ The continuation cannot jump back to its own label.
       step, gives the converse for `twoInl` against one poll per iteration.
       Its observations are not computed.
 
-    *Remaining gap*: iterating the step through a whole chain of more than two
-    segments, and across a finite set of rows. Each further step needs the
-    fresh row moved to row `0` (#8060) and an induction carrying the row
-    families.
+    Certified graphs iterate the step to a normal form
+    ([`normalize'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Cert/Thms.lean)).
+    A `CertGraph` gives every row a `RowChain` certificate whose inlined code
+    is the row's block. Each certificate's segments are one-request with
+    enumeration intermediates. The row's depth is its number of pending
+    splits (`mids.length`), and `pending` sums the depths.
+    - Permutation relabels every certificate and keeps `pending`
+      (`pending_permute'`).
+    - `step` applies `uninline0` at row `0`. The first phase has depth `0`,
+      the fresh row carries the tail, and every other certificate is
+      reindexed unchanged. So `pending` drops by exactly one
+      (`pending_step'`).
+    - `progress'` first moves any positive-depth row to row `0` by #8060.
+    - Induction on `pending` gives a derivably equivalent certified graph
+      with nothing pending, all of whose blocks are one-request blocks.
+
+    For closed certified graphs with entries jumping to a row with
+    operation-free arguments, and a fully visible signature,
+    `certified_regionValidity_iff_obs` says repaired validity holds iff
+    observations are equal under every total choice. Validity and
+    observations move along the normalizations (LetIter `Equiv`, not a run
+    simulation), and #7939's syntactic converse closes the normal forms.
+
+    *Regression*
+    ([`threeG_one_iff`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Cert/Example/Thms.lean)):
+    - `threeRow` is one row with three polling segments (`pending = 2`).
+    - Its first step leaves row `0` one-request and a fresh row of depth
+      `1`.
+    - The converse is instantiated against one poll per iteration.
+    - It is also instantiated for #8082's `twoInl` (`pending = 2`, now by the
+      certified theorem), and for the three-segment graph against `twoInl`.
+    - No observations are computed.
+
+    Silent or divergent blocks, mixed pure signatures, captures and native RTL
+    validity stay outside these theorems.
     On the RTL side, `NamedFlat.elaborate` maps a named cyclic RTL table
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all

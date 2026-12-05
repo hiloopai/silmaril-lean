@@ -14,7 +14,14 @@ graph with one fresh row:
 Labels are carried by `reindexLabel`. Old block `i` stays block `i`, so
 every old jump to row `0` now reaches the first phase. Exit `j` stays
 exit `j`, so ordered exits are preserved. The rows `R'` are any family
-with `R' i = R i` on old rows and `R' (n + 1) = M`.
+with `R' i = R i` on old rows and `R' (n + 1) = M`; `uninlineRows R M` is
+the canonical one.
+
+**Row certificates** (`uninlineChain`). Given a certificate family for the
+old rows, with row `0` = `cons M ws rest`, the reified graph's rows carry:
+- row `0`: the first segment alone (`last ws`);
+- the fresh row: the tail `rest`;
+- every other row: its old certificate, reindexed.
 -/
 
 @[expose] public section
@@ -110,5 +117,55 @@ def RowChain.reindex (σ : Fin b₁ → Fin b₂) {R₁ : Fin b₁ → Ty α} {R
     (hσ : ∀ i, R₂ (σ i) = R₁ i) : {A : Ty α} → RowChain Φ R₁ D A → RowChain Φ R₂ D A
   | _, .last w => .last (w.reindex σ hσ)
   | _, .cons M w rest => .cons M w (RowChain.reindex σ hσ rest)
+
+namespace RowChain
+
+variable {b : Nat} {R : Fin b → Ty α} {D : Fin exits → Ty α}
+
+theorem cast_code {A : Ty α} : ∀ {A' : Ty α} (h : A = A') (c : RowChain Φ R D A), (c.cast h).code = c.code
+  | _, rfl, _ => rfl
+
+theorem cast_mids {A : Ty α} : ∀ {A' : Ty α} (h : A = A') (c : RowChain Φ R D A), (c.cast h).mids = c.mids
+  | _, rfl, _ => rfl
+
+theorem cast_oneRequest {A : Ty α} : ∀ {A' : Ty α} (h : A = A') (c : RowChain Φ R D A),
+    c.OneRequest → (c.cast h).OneRequest
+  | _, rfl, _, hc => hc
+
+theorem cast_enum {A : Ty α} : ∀ {A' : Ty α} (h : A = A') (c : RowChain Φ R D A), c.Enum → (c.cast h).Enum
+  | _, rfl, _, hc => hc
+
+end RowChain
+
+section Rows
+
+variable {n : Nat} {D : Fin exits → Ty α}
+
+/-- The reified rows: old rows, then the continuation's type. -/
+def uninlineRows (R : Fin (n + 1) → Ty α) (M : Ty α) : Fin (n + 1 + 1) → Ty α :=
+  fun j => if h : j.val < n + 1 then R ⟨j.val, h⟩ else M
+
+theorem uninlineRows_castSucc (R : Fin (n + 1) → Ty α) (M : Ty α) (i : Fin (n + 1)) :
+    uninlineRows R M i.castSucc = R i := by
+  simp [uninlineRows]
+
+theorem uninlineRows_last (R : Fin (n + 1) → Ty α) (M : Ty α) : uninlineRows R M (Fin.last (n + 1)) = M := by
+  simp [uninlineRows]
+
+/-- The reified rows' certificates: the first phase has depth `0`, the fresh
+row carries the tail, and every other certificate is reindexed. -/
+def uninlineChain {R : Fin (n + 1) → Ty α} (chain : ∀ j, RowChain Φ R D (R j)) {M : Ty α}
+    {s : Flat Φ (1 + exits) 1} (ws : Body Φ (append ![M] D) ((BoundCtx.nil : BoundCtx (Ty α) 0).snoc (R 0)) s)
+    (rest : RowChain Φ R D M) (j : Fin (n + 1 + 1)) : RowChain Φ (uninlineRows R M) D (uninlineRows R M j) :=
+  if h₁ : j.val = n + 1 then
+    (rest.reindex Fin.castSucc (uninlineRows_castSucc R M)).cast (by simp [uninlineRows, h₁])
+  else if h₀ : j.val = 0 then
+    (RowChain.last (ws.reindex (fun _ => Fin.last (n + 1))
+      (fun i => by fin_cases i; exact uninlineRows_last R M))).cast (by simp [uninlineRows, h₀])
+  else
+    ((chain ⟨j.val, by omega⟩).reindex Fin.castSucc (uninlineRows_castSucc R M)).cast (by
+      simp [uninlineRows, show j.val < n + 1 by omega])
+
+end Rows
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase
