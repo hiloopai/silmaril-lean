@@ -102,16 +102,18 @@ def copyRange (before mem : Memory) (c : MemCopy) : Memory :=
       | some b => acc.insert dst b
       | none => acc.erase dst) mem.bytes }
 
-/-- LPS `Run.v:175` `apply_effect`, memory part, on a `Process.Memory`. -/
-def applyReferenceMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
+/-- LPS `Run.v:175` `apply_effect` on a `Process.Memory`, followed by the opt-in
+byte-preserving permission changes. -/
+def applyMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
   let unmapped := eff.unmaps.foldl (fun acc u => unmapRange acc u.1.toNat u.2.toNat) mem
   let zeroed := eff.zeros.foldl (fun acc z => zeroRange acc z.1.toNat z.2.toNat) unmapped
   let copied := eff.copies.foldl (copyRange mem) zeroed
-  eff.writes.foldl (fun acc w => { acc with bytes := installWrapping acc.bytes w.1.toNat w.2 })
-    copied
+  let written := eff.writes.foldl
+    (fun acc w => { acc with bytes := installWrapping acc.bytes w.1.toNat w.2 }) copied
+  eff.protects.foldl applyProtection written
 
-/-- Reference effects followed by opt-in byte-preserving permission changes. -/
-def applyMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
-  eff.protects.foldl applyProtection (applyReferenceMemoryEffect mem eff)
+/-- The reference memory action uses the original four byte and mapping effects. -/
+def applyReferenceMemoryEffect (mem : Memory) (eff : SyscallEffect) : Memory :=
+  applyMemoryEffect mem { eff with protects := [] }
 
 end Silmaril.Process.LPS.Machines
