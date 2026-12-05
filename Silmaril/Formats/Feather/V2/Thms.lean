@@ -131,14 +131,14 @@ theorem readRows_sound {limits : ObservationLimits} {input : KBytes}
           have decodedRows := (List.mapM_eq_ok_iff_forall₂).mp rowsRead
           have records := records_of_attached index blocksRead decodedRows
           have indexFacts := readIndex_witness indexRead
-          rcases indexFacts with ⟨spanRead, footerRead, schemaEnvelope, schemaEnd, schema⟩
-          let message := Classical.choose schema
-          have messageFacts := Classical.choose_spec schema
-          have messageRead := messageFacts.1
-          have header := messageFacts.2.1
-          have bodyless := messageFacts.2.2.1
-          have eos := messageFacts.2.2.2
-          have schemaEnd := (readIndex_schema_end indexRead).2
+          rcases indexFacts with
+            ⟨spanRead, footerRead, schemaEnvelope, schemaEnd,
+              ⟨message, messageRead, header, bodyless, eos⟩⟩
+          have blocks : BlocksFit index.span.start (16 + (index.schemaEnd - 16))
+              index.footer.blocks := by
+            have blocks' := index.fits
+            rw [schemaEnd] at blocks'
+            exact blocks'
           refine Rel.intro {
             span := index.span
             footer := index.footer
@@ -150,10 +150,18 @@ theorem readRows_sound {limits : ObservationLimits} {input : KBytes}
             footerRead := footerRead
             footerSpan := spanRead
             schemaMatches := by simp
-            footerBlocks := by simpa [schemaEnd] using index.fits
+            footerBlocks := blocks
             eos := eos
             records := by simpa using records
             fieldsExact := rfl }
+
+theorem readRows_sound_exact {limits : ObservationLimits} {input : KBytes}
+    {observed : ObservedFile} {table : AbstractTable}
+    (read : FileReader.readRows limits input = .ok observed)
+    (exact : table = ⟨observed.fields, observed.batches⟩) :
+    Rel limits input table := by
+  rw [exact]
+  exact readRows_sound read
           
 
 /- A checked `WholeWire` is the public witness producer boundary. -/

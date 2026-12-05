@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Feather.V2.Defs
 public import Silmaril.Semantics.Relational.FormatRelation.Defs
+public import Silmaril.Formats.Feather.V2.Thms
 
 @[expose] public section
 
@@ -25,6 +26,13 @@ theorem sharedRelation_of_wire {limits : ObservationLimits} {input : KBytes}
     sharedRelation limits (kbytesOctets input) table :=
   sharedRelation_of_rel (Rel.intro wire)
 
+theorem sharedRelation_of_readRows {limits : ObservationLimits} {input : KBytes}
+    {observed : Arrow.FileReader.ObservedFile}
+    (read : Arrow.FileReader.readRows limits input = .ok observed) :
+    sharedRelation limits (kbytesOctets input)
+      ⟨observed.fields, observed.batches⟩ :=
+  sharedRelation_of_rel (readRows_sound read)
+
 def defaultRowsRelation (limits : ObservationLimits) : FormatRelation FlatTable :=
   FormatRelation.image AbstractTable.flatten (sharedRelation limits)
 
@@ -32,6 +40,14 @@ def defaultRowsHom (limits : ObservationLimits) :
     FormatObject.Hom ⟨AbstractTable, sharedRelation limits⟩
       ⟨FlatTable, defaultRowsRelation limits⟩ :=
   FormatRelation.imageHom AbstractTable.flatten (sharedRelation limits)
+
+theorem defaultRowsRelation_of_readRows {limits : ObservationLimits} {input : KBytes}
+    {observed : Arrow.FileReader.ObservedFile}
+    (read : Arrow.FileReader.readRows limits input = .ok observed) :
+    defaultRowsRelation limits (kbytesOctets input) {
+      fields := observed.fields
+      rows := observed.batches.flatten } := by
+  exact (defaultRowsHom limits).preserves _ _ (sharedRelation_of_readRows read)
 
 def transportedFlattenRelation (limits : ObservationLimits) : FormatRelation FlatTable :=
   fun bytes table => ∃ input : KBytes, kbytesOctets input = bytes ∧ flattenRel limits input table
