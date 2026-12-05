@@ -6,6 +6,7 @@ import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Thms
 import Silmaril.Cerberus.Bmc.InitializedModelReadout.Thms
 import Silmaril.Cerberus.Bmc.InitializedFile.Thms
+import Silmaril.Cerberus.Bmc.InitializedFile.Entry.Thms
 import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
@@ -21,6 +22,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedPointerEnv.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedModelReadout.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedFile.Defs
+meta import Silmaril.Cerberus.Bmc.InitializedFile.Entry.Defs
 meta import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedThreads.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
@@ -426,11 +428,31 @@ example : InitializedFile.select typedFile queryKey = some ⟨arg, paramAnnots, 
   let bad := coreFile (proc coreParams (boolLet boolKey unsupportedRhs modelTree)) annotations
   (InitializedFile.select bad queryKey).isSome && (InitializedFile.compile Unit bad queryKey keys observe).isNone
 
+-- An incoming alias of the parameter key contains a non-pointer. The
+-- entry operation replaces it; the destination must come from the ambient map.
+private def incoming : Core.Dynamics.Env := Map.ofList [(argRef, .true), (binder, .false), (boolRef, .true)]
+private def entryAmbient : Core.Dynamics.Env :=
+  Core.Dynamics.extendEnv [(dst, .object (.pointer (.allocated 18 108)))] incoming
+
+#guard
+  let prepare := fun env => InitializedFile.Entry.prepare Unit typedFile queryKey keys observe env target
+  (prepare incoming).isNone &&
+    (prepare (Core.Dynamics.extendEnv [(dst, .true)] incoming)).isNone &&
+    (prepare (Core.Dynamics.extendEnv [(dst, .object (.pointer (.unprovenanced 108)))] incoming)).isNone
+
 private def modelReadoutRegression : Bool := Id.run do
-  let some selected := InitializedFile.compile Unit typedFile queryKey keys observe | return false
+  let some entry := InitializedFile.Entry.prepare Unit typedFile queryKey keys observe entryAmbient target | return false
+  let selected := entry.compiled
   let p := selected.profile
+  let env := InitializedFile.Entry.environment selected entryAmbient
+  let bindingsOk : Bool :=
+    match entryAmbient.lookup argRef, env.lookup arg, env.lookup argRef, env.lookup dst, env.lookup boolRef with
+    | some .true, some (.object (.pointer (.allocated p₀ a₀))), some (.object (.pointer (.allocated p₁ a₁))),
+      some (.object (.pointer (.allocated pd ad))), some .true =>
+      p₀ == 17 && a₀ == 100 && p₁ == 17 && a₁ == 100 && pd == 18 && ad == 108
+    | _, _, _, _, _ => false
   let [(l₀, r₀), (l₁, r₁)] := p.table.pairs | return false
-  let some projected := InitializedPointerEnv.project p readoutEnv target | return false
+  let projected := entry.pointers
   let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
   let obs := InitializedThreads.observations projected flags
   let some loc := p.location obs | return false
@@ -444,13 +466,13 @@ private def modelReadoutRegression : Bool := Id.run do
   let decoded := ScalarRfScript.decodeValues _ model
   let choices := WitnessSmt.decode model hr
   let cells := InitializedModelReadout.cells p fixed.active decoded
-  let bodyEnv := Core.Dynamics.extendEnv [(boolKey, .false)] readoutEnv
+  let bodyEnv := Core.Dynamics.extendEnv [(boolKey, .false)] env
   let some storeEnv := InitializedGuardReadout.sequenceEnv cells selectedMotif bodyEnv (loadedPattern binder)
     | return false
   let [_, _, _, (_, store)] := occurrences [] selected.source.body | return false
   let some rows := InitializedReport.decodeRows projected flags () model hr false | return false
   let chosen := [pathId [0, 1, 0], pathId [0, 1, 1]]
-  return checkBounded p obs loc choices decoded && choices.rf l₁ == p.init &&
+  return bindingsOk && checkBounded p obs loc choices decoded && choices.rf l₁ == p.init &&
     InitializedModelReadout.pairAt p inactiveMotif == some (l₀, r₀) &&
     InitializedModelReadout.pairAt p selectedMotif == some (l₁, r₁) &&
     (decoded.readResult l₀).isNone && (decoded.storePayload r₀).isNone && (cells inactiveMotif).isNone &&
@@ -461,6 +483,18 @@ private def modelReadoutRegression : Bool := Id.run do
     InitializedGuardReadout.ordinaryIds p () == chosen && rows.map (fun row => row.erase.id) == chosen
 
 #guard modelReadoutRegression
+
+-- Check script emission and evaluation on the initializer-only typed file.
+-- The multi-vertex regression above uses bounded semantics, not expanded SMT.
+#guard Id.run do
+  let unitFile := coreFile (proc coreParams unitExpr) annotations
+  let some entry := InitializedFile.Entry.prepare Unit unitFile queryKey keys observe incoming target | return false
+  let p := entry.compiled.profile
+  let flags : InitializedThreads.Flags p := ⟨fun _ => false, fun _ _ => false⟩
+  let some script := entry.script () flags | return false
+  let w : WitnessSmt.Choices (ids p.metadata.preexec).length := ⟨id, fun _ => 0⟩
+  let values : ScalarValues (ids p.metadata.preexec).length := ⟨fun _ => none, fun _ => some (-7)⟩
+  return script.wellFormed && decide (script.Holds (ScalarRfScript.encode w values))
 
 private def inactive : EE :=
   .mk [] (.if_ (.mk [] .boolean (.val .true)) (.mk [] (.pure (.mk [] .unit (.val .unit)))) tree)
