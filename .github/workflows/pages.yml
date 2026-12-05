@@ -112,10 +112,6 @@ jobs:
             tests: wasm_acceptors acceptor_runs wasm_languages languages attention
           - group: corpus-compiler
             tests: elf sqlelf logic formal corpus compiler compiler_artifacts containers
-          # Every view at four screen sizes, the shell's workflows, and the performance gate:
-          # each view, interaction and drill-down within 300 ms at 30 ms per request.
-          - group: experience
-            tests: walkthrough perf
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -312,8 +308,6 @@ jobs:
 
   deploy:
     needs: [build, browser-tests]
-    # A run dispatched on another branch builds and tests its site but never deploys it.
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

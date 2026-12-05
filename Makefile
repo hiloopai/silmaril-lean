@@ -897,8 +897,7 @@ pages: project-tool
 	# The SQLELF elf_sections tables read their checked theorem modules (tools/sqlelf-pages).
 	lake build --wfail sqlelf-pages
 	lake env .lake/build/bin/sqlelf-pages _site
-	# The page last: it lists the views whose files are next to it, and indexes the finished SQLite
-	# snapshot and the published sidecars (data/ and explore-data/).
+	# Index the finished SQLite snapshot and all of the published sidecars.
 	build/bin/silmaril-project explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
 	  $(if $(PAGES_SOURCE_REV),--source-url $(PAGES_SOURCE_URL) --source-rev $(PAGES_SOURCE_REV))
 
