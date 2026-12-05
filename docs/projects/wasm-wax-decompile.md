@@ -20,13 +20,67 @@ The full-language modules are split between owners:
 
 | Stage | Module | State |
 | --- | --- | --- |
-| Input: certified decoding and validation | `Silmaril.Wasm.Wax.Full.Decompile.Input` | landed |
-| Stack-to-tree recovery (Wasm side, lossless) | `Silmaril.Wasm.Wax.Full.Decompile.Fold` | next |
-| Feature domain and target normalization | `Silmaril.Wasm.Wax.Full.Decompile.Domain` | planned |
-| Name section reader, name allocation | `Silmaril.Wasm.Wax.Full.Decompile.Names` | planned |
-| Conversion to the full Wax AST | `Silmaril.Wasm.Wax.Full.Decompile` | waits for the full AST |
-| Rendering, parse ∘ render | `Silmaril.Wasm.Wax.Full.Render` | waits for the full AST and parser |
-| Round-trip theorems | `Silmaril.Wasm.Wax.Full.Decompile.RoundTrip` | waits for the full lowerer |
+| Input: certified decoding and validation | `Silmaril.Wasm.Wax.Full.Decompile.Input` | #7689 |
+| Stack-to-tree recovery (Wasm side, lossless) | `Silmaril.Wasm.Wax.Full.Decompile.{Fold,Stack}` | #7694 |
+| Conversion to the full Wax AST, slice 1 | `Silmaril.Wasm.Wax.Full.Decompile.Convert` | this change |
+| Rendering, slice 1 | `Silmaril.Wasm.Wax.Full.Render` | this change |
+| Driver | `tools/wax-decompile` (`wax-decompile`) | this change |
+| Name section reader | `Silmaril.Wasm.Binary.Names` (#7707, split off) | merged |
+| Target normalization `N`, round-trip theorems | `Silmaril.Wasm.Wax.Full.Decompile.RoundTrip` | waits for the full lowerer and parser |
+
+## Slice 1: domain and exactness
+
+`Convert.decompile` and `Convert.decompileBytes` cover the following:
+
+- final function types, one per recursion group;
+- imports and exports of functions and globals;
+- globals, functions and the start function;
+- scalar numeric instructions;
+- locals and globals;
+- `drop`, `nop`, `unreachable` and untyped `select`;
+- `block`, `loop` and `if`, including parameters and several results;
+- branches and `return` with any number of values;
+- `call`.
+
+Anything else is `outOfDomain` with a reason. The conversion aims at
+`lower (decompile m) = m` on its domain, never "an equivalent module":
+
+- **No reliance on fusion.** A literal or conversion never sits directly under `-`, `as` or
+  a method; it becomes its own statement, which the operator reads as `_`. This keeps
+  `f32.const; f32.neg` and `i32.wrap_i64; i64.extend_i32_s` as two instructions, where
+  upstream's own decompiler loses them (`round_trip.md`, divergence 6).
+- **The one fusing spelling.** `i64.extend32_s` has no other spelling, so it is written
+  `x as i32 as i64_s`.
+- **Literals** are ascribed whenever their type is not the default, and floats are written
+  in exact hexadecimal, with `nan:0x…` payloads.
+- **Block type indices** are kept when they are the type a compiler looks up: the first
+  equal final function type, and not writable in a short form. Any other block type index
+  is out of domain.
+- **Locals** are declared up front, in index order.
+- **Field order** is types, imports, globals, functions. Exports must appear in that order,
+  otherwise the module is out of domain.
+- **Out of domain:** typed `select`, which only an alias ascription can reproduce.
+
+### Evidence
+
+- `Decompile.Convert.Tests` holds goldens of the rendered Wax and the out-of-domain and
+  invalid cases.
+- `tests/wax-full/decompile/roundtrip.py` round-trips every `tests/wax-full/decompile/valid/*.wat`:
+  1. it assembles the fixture with the reference compiler (`wax` 0.3.0 release binary);
+  2. it decompiles the binary with `wax-decompile`;
+  3. it compiles the Wax back with the reference compiler;
+  4. it checks that both binaries decode to the same `Wasm.Module` (`wax-decompile --same`).
+
+  The comparison is on decoded modules. The reference compiler's `name` section, LEB128
+  widths and framing are not compared.
+
+```sh
+lake build wax-decompile Silmaril.Wasm.Wax.Full.Decompile.Convert.Tests
+python3 -I tests/wax-full/decompile/roundtrip.py path/to/wax-linux-x86_64 .lake/build/bin/wax-decompile
+```
+
+This is evidence, not a proof. The Lean-checked round trip through the repository's own
+lowerer and parser is the `RoundTrip` stage.
 
 ## Input stage
 
