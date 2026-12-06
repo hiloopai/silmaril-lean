@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Binaryen.Toolkit.WatParse
+public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Defs
 
 @[expose] public section
 
@@ -14,12 +15,7 @@ namespace Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal
 
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Binaryen.Toolkit
 open Silmaril.Wasm.Binaryen.Toolkit.Wat
-
-inductive NumVal : ValType → Prop
-  | i32 : NumVal (.num (.int .i32))
-  | i64 : NumVal (.num (.int .i64))
-  | f32 : NumVal (.num (.float .f32))
-  | f64 : NumVal (.num (.float .f64))
+open Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 theorem value_inverse {t : ValType} (h : NumVal t) :
     ∃ x, valueSyntax? t = some x ∧ parseValue? x = some t := by

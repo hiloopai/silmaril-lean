@@ -38,6 +38,17 @@ namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 open Silmaril Silmaril.Wasm
 
+/-- Numeric Core value types covered by the canonical type parser increment. -/
+inductive NumVal : ValType → Prop
+  | i32 : NumVal (.num (.int .i32))
+  | i64 : NumVal (.num (.int .i64))
+  | f32 : NumVal (.num (.float .f32))
+  | f64 : NumVal (.num (.float .f64))
+
+/-- A singleton final recursive group containing one function type. -/
+def numericType (ps rs : List ValType) : RecType :=
+  ⟨[⟨true, [], .func { params := ps, results := rs }⟩]⟩
+
 /-- Lists whose length the text format writes as a `u32`. -/
 def U32Len {α : Type} (xs : List α) : Prop := xs.length < 2 ^ 32
 

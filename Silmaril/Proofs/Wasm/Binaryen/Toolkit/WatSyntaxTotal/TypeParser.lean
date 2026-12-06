@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ValueParser
+public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Defs
 
 @[expose] public section
 
@@ -10,11 +11,9 @@ namespace Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal
 
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Binaryen.Toolkit
 open Silmaril.Wasm.Binaryen.Toolkit.Wat
+open Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 open Silmaril.Wasm.Text
 open Silmaril.Formats.SExpEncoding
-
-def numericType (ps rs : List ValType) : RecType :=
-  ⟨[⟨true, [], .func { params := ps, results := rs }⟩]⟩
 
 theorem type_inverse {ps rs : List ValType}
     (hp : ∀ t ∈ ps, NumVal t) (hr : ∀ t ∈ rs, NumVal t)

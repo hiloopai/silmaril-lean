@@ -7,7 +7,7 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Module
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ParserDispatcher
-public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
 
 /-! # Totality of canonical WAT syntax on `WatProfile`
 
@@ -150,11 +150,11 @@ theorem parseFields_type_function {x y : Text.SExp} {rt : RecType} {f : Func}
 /-- The canonical type parser reads back any singleton final function type whose numeric
 parameter and result lists are supported by the existing value renderer. -/
 theorem type_parser_inverse {ps rs : List ValType}
-    (hp : ∀ t ∈ ps, Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.NumVal t)
-    (hr : ∀ t ∈ rs, Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.NumVal t)
+    (hp : ∀ t ∈ ps, NumVal t)
+    (hr : ∀ t ∈ rs, NumVal t)
     (hpl : ps.length < 2 ^ 32) (hrl : rs.length < 2 ^ 32) :
-    ∃ x, Wat.typeSyntax? (Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.numericType ps rs) = some x ∧
-      Wat.parseType? x = some (Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.numericType ps rs) :=
+    ∃ x, Wat.typeSyntax? (numericType ps rs) = some x ∧
+      Wat.parseType? x = some (numericType ps rs) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.type_inverse hp hr hpl hrl
 
 /-!
