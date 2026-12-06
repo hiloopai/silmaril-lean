@@ -791,6 +791,29 @@ the operator-tree proof's three inductions. `CTree.Tests` checks the equation, t
 agreement at signed minima and maxima, and two rendered texts, on a finite sample. Not covered:
 rendering or parse-back of constants, resolve and lowering, and bytes.
 
+### Rendering a constant-receiver rotation
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeRender.Thms` states production render equations for
+a constant used as a method receiver, for both widths and every bit pattern. `recvText t b`
+(proof-free) is the receiver text, which is always parenthesized:
+
+* `(ds)` for a non-negative `i32`, using the parentheses `Render.desc` adds to an integer-literal
+  receiver;
+* `(-ds)` for a negative `i32`;
+* `(±ds : i64)` for an `i64`.
+
+The theorems:
+
+* `recvText_eq`: the receiver text is the lexer lane's `LexInt.leafText t 13 b`, plus those
+  parentheses exactly for a non-negative `i32`;
+* `render_structGet_lit`: the reusable receiver equation, `.x` on a constant;
+* `render_rot_lit`: the text of `CTree.bin o (.lit b) c` for a rotation `o`, given any successful
+  rendering `s` of the argument.
+
+The proofs reuse `LexInt.render_litWax`. `CTreeRender.Tests` compares the predicted text with
+production render on a finite sample. These are render equations only: no lexer, parser or
+whole-tree claim.
+
 ### Parsing a rendered operator tree back, token level
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse` proves that production precedence climbing
