@@ -21,6 +21,8 @@ For a raw tree that starts with the request `f a` (`vis (call f ⌜a⌝) k`):
 
 This is the two-exchange separation used to reject a pair of runs that agree
 on their first request and disagree on the second.
+- `obs_ne_of_first`: trees whose first requests differ have different typed
+  weak observations;
 - `obs_ne_of_next_ret`: two such trees that return different typed values
   after the same typed reply have different typed weak observations;
 - `obs_vis_cancel`: equal observations of two trees with the same first
@@ -89,5 +91,13 @@ theorem obs_ne_of_next_ret {A : Ty α} {f : Φ} (a : CVal α Φ (instrSrc (τ :=
     (hk' : k' (encodeValue _ _ y) = pure (encodeValue _ A v')) (hne : v ≠ v') :
     obs A (vis (Event.call f (encodeValue _ _ a)) k) ≠ obs A (vis (Event.call f (encodeValue _ _ a)) k') :=
   obs_ne_of_next_ret_proof a k k' y v v' hk hk' hne
+
+/-- **Separation by the first request.** Two trees whose first requests
+differ have different typed weak observations. -/
+theorem obs_ne_of_first {A : Ty α} {f g : Φ} (a : CVal α Φ (instrSrc (τ := Ty α) f))
+    (b : CVal α Φ (instrSrc (τ := Ty α) g)) (k k' : _root_.Silmaril.Isotope.Value (RAtom α Φ) → RTree α Φ)
+    (hne : (⟨f, a⟩ : CCall α Φ) ≠ ⟨g, b⟩) :
+    obs A (vis (Event.call f (encodeValue _ _ a)) k) ≠ obs A (vis (Event.call g (encodeValue _ _ b)) k') :=
+  fun h => hne (by rw [← obs_vis_pending_iff b k', ← h]; exact (obs_vis_pending_iff a k _).mpr rfl)
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.RawChoice

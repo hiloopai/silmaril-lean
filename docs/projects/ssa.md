@@ -3597,6 +3597,54 @@ The continuation cannot jump back to its own label.
           `q((inl (), inl ()))` with the stale forwarded packet.
         - Through the iff, the pair is not compiled-valid
           (`silent_stale_invalid'`).
+    - **A ranked silent entry row**
+      ([`Mutable/Args/SilentEntry/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentEntry/Thms.lean)).
+      - The SSA converse still needs a direct entry jump to a visible row,
+        so the silent prefix is removed derivably for each valuation (flat
+        layer:
+        [`Reparam/SilentEntry/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/SilentEntry/Thms.lean)).
+        - Entry certificate: the entry is value code (operands built from
+          variables, `unit`, pairs and injections) and jumps only to rows.
+          It reaches silent rows only inside a set `E` of value-code,
+          rows-only silent rows closed under silent targets.
+        - `entry_aux`: through the ranked contraction the entry stays value
+          code and rows-only.
+        - `entry_norm'`: a closed, typed, value-code, rows-only entry is
+          derivably one jump `br i v` to a row, by `letBeta`, `pairBeta`
+          and `caseBetaL`/`caseBetaR` on constructor values.
+        - `entry_equiv'` replaces the entry.
+        - `silent_entry_contract'`: the contraction with the normalized
+          entry.
+        - `Witness.regionValidity_iff_obs_reparam_silentEntry`: the open
+          converse.
+      - RTL layer:
+        - `SilentEntrySource` is `SilentSource` whose entry `br L p` may
+          jump to a silent block.
+        - The entry rows `E` are call-free, jump only to block labels, and
+          reach silent blocks only inside `E`.
+        - Elaborated call-free code is value code (`body_valCode'`).
+          Code that jumps only to block labels jumps only to rows
+          (`body_rowsOnly'`). So the compiled graph meets the certificate
+          (`compile_entryRows'`, `SilentEntrySource.entry_cert'`).
+        - `SilentEntrySource.contract_entry`: per valuation, the compiled
+          graph is derivably entered by one jump to a visible block.
+        - `SilentEntrySource.compiledRegionValidity_iff_choiceObs`: the
+          compiled iff, for every entry value and initial register values.
+      - Restriction: on every path the silent entry prefix must reach a
+        visible block. A pure branch to an ordered exit is excluded.
+      - `obs_ne_of_first` (in `RawChoice/Observe/Next/Thms`): different
+        first requests give different observations.
+      - Tests
+        ([`Mutable/Args/SilentEntry/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentEntry/Example/Thms.lean)):
+        - The entry `br S0 p` jumps to the silent `S0`:
+          `t := (p, p); (u, w) := t; a := u; case w { br A p } { br B p }`.
+        - `A` and `B` request `q((p, a))` and exit through `X` and `Y`.
+        - `entry_contract'`: the silent entry contracts derivably.
+        - From `p = inr ()` and `a = inl ()`, `entryR`'s first request is
+          `q((inr (), inr ()))`. `staleR`, without the write, asks
+          `q((inr (), inl ()))`.
+        - So dropping the silent write is not compiled-valid
+          (`entry_stale_invalid'`).
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3604,8 +3652,8 @@ The continuation cannot jump back to its own label.
         versioner's support.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
-      - Silent cycles (no ranking), a silent entry row, and silent rows
-        combined with live-outs.
+      - Silent cycles (no ranking), silent entry prefixes that branch to
+        an ordered exit, and silent rows combined with live-outs.
       - Live-out reads that reorder the register support (`hsupp`).
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.

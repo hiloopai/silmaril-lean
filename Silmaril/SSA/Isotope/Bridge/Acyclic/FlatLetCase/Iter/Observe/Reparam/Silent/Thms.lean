@@ -88,6 +88,13 @@ theorem silent_contract' (hr : SilentRank G r)
       ∀ k, Flat.opFree (G.block k) = false → prefixOneRequest ((G.inlineRowsAll (silentOrder G r)).block k) = true :=
   silent_contract r hr hrow
 
+/-- **Specialization keeps the row classification.** -/
+theorem opFree_spec' {c : Nat} {g : FiniteCFG Φ n exits c} {σ : Fin c → LetCase.LocallyNameless.Tm Empty Φ 0}
+    (hσ : ∀ j, opFree (σ j) = true)
+    (hrow : ∀ k, Flat.opFree (g.block k) = true ∨ prefixOneRequest (g.block k) = true) (k : Fin n) :
+    Flat.opFree ((g.bsubst σ).block k) = Flat.opFree (g.block k) :=
+  opFree_spec hσ hrow k
+
 /-- **Specialization keeps the rows silent or prefixed one-request, and the
 ranking.** -/
 theorem silent_spec' {c : Nat} {g : FiniteCFG Φ n exits c} {σ : Fin c → LetCase.LocallyNameless.Tm Empty Φ 0}
