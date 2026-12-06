@@ -25,6 +25,9 @@ printer of Wax `v0.3.0` (`src/lib-wax/output.ml`) and the grammar `src/lib-wax/p
   - assignment (right-associative).
 * **Parentheses.** An operand is parenthesized exactly when its own level is looser than its
   position requires. Left-associative operators take their right operand one level tighter.
+  There is one exception: an integer literal used as the receiver of `.field` or `.method(…)` is
+  parenthesized, as in `(5).rotl(x)`. Written bare, `5.rotl` would lex as the float `5.` followed
+  by `rotl` (longest match), and the text would not parse back.
 * **Statements starting with a block.** A statement whose expression begins with a block,
   loop, `if` or labelled construct, without being that construct, is parenthesized. Otherwise
   the block's `}` would end the statement, as upstream's printer also avoids.
@@ -150,6 +153,12 @@ def isBlockLike {ι : Type} : Instr ι → Bool
   | .mk (.block ..) _ _ | .mk (.loop ..) _ _ | .mk (.if_ ..) _ _ | .mk (.while_ ..) _ _ => true
   | _ => false
 
+/-- An integer literal. As a `.field` / `.method` receiver it must be parenthesized, since a bare
+numeral followed by `.` lexes as a float (`5.rotl` reads as `5.` then `rotl`). -/
+def isIntLit {ι : Type} : Instr ι → Bool
+  | .mk (.int _) _ _ => true
+  | _ => false
+
 /-- The leftmost operand position of an expression starts with a block-shaped expression. -/
 def startsWithBlock {ι : Type} : Instr ι → Bool
   | .mk (.binOp _ a _) _ _ | .mk (.cast a _) _ _ | .mk (.structGet a _) _ _
@@ -182,7 +191,9 @@ def desc (n p : Nat) : InstrDesc Loc → R String
     pure (paren (p > q) s!"{l} {sym} {r}")
   | .cast a (.ascribed t) => do pure s!"({← expr n pAssign a} : {← valType t})"
   | .cast a t => do pure (paren (p > pAs) s!"{← expr n pAs a} as {← castType t}")
-  | .structGet a x => do pure (paren (p > pPostfix) s!"{← expr n pPostfix a}.{x.desc}")
+  | .structGet a x => do
+    let r ← expr n pPostfix a
+    pure (paren (p > pPostfix) s!"{paren (isIntLit a) r}.{x.desc}")
   | .call f args => do
     let fs ← expr n pPostfix f
     let as ← exprs n args

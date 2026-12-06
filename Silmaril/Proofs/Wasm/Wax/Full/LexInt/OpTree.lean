@@ -39,6 +39,8 @@ theorem render_opTree (n : Nat) : ∀ (e : OpTree) (p : Nat),
   | .bin o a b, p => by
     have ha := render_opTree n a
     have hb := render_opTree n b
+    have hia : Render.isIntLit a.wax = false := by
+      cases a <;> (try rename_i o' _ _; cases o') <;> rfl
     cases o <;> (try (rename_i s; cases s)) <;>
     simp [OpTree.wax, binBody, Decompile.Convert.intBinOp, Decompile.Convert.mk, Instr.noLoc,
       Instr.ofDesc, Decompile.Convert.ident, Located.noLoc, Decompile.Convert.L,
@@ -46,7 +48,7 @@ theorem render_opTree (n : Nat) : ∀ (e : OpTree) (p : Nat),
       Except.bind, pure, Except.pure, Decompile.Convert.signage, Render.signage, Render.pAdd,
       Render.pMul, Render.pCmp, Render.pShift, Render.pAnd, Render.pOr, Render.pXor,
       Render.pPostfix, Render.pAssign, opText, binLvl, isRot, binSpell, rotName, Render.paren,
-      toString] <;>
+      toString, hia] <;>
     (rw [← String.toList_inj]; split <;> simp)
 
 /-! ## Shape of the text -/
