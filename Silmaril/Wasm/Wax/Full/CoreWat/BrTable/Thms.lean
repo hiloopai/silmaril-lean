@@ -68,6 +68,11 @@ theorem syntax_br : moduleSyntax? brModule = some canonTree :=
 theorem parseCanonical_canon : parseCanonical? canonTree = none :=
   Proofs.Wasm.Wax.Full.CoreWat.BrTable.parseCanonical_canon
 
+/-- The canonical tree is also rejected under the policy `parseSupported?` uses; the legacy
+statement above is unchanged. -/
+theorem parseCanonical_canon_extended : parseCanonical? canonTree .extended = none :=
+  Proofs.Wasm.Wax.Full.CoreWat.BrTable.parseCanonical_canon_extended
+
 /-- The fallback reads the canonical tree back as exactly `brModule`. -/
 theorem parseCanon_br : parseSupported? canonTree = some brModule :=
   Proofs.Wasm.Wax.Full.CoreWat.BrTable.parseCanon_br

@@ -10,8 +10,8 @@ certificate through exact syntax reification. -/
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat
 
-theorem parseCanonical?_sound {x : Text.SExp} {m : Wasm.Module}
-    (h : parseCanonical? x = some m) : Text.Core.ModuleT x m :=
+theorem parseCanonical?_sound {x : Text.SExp} {m : Wasm.Module} {p : CanonicalPolicy}
+    (h : parseCanonical? x p = some m) : Text.Core.ModuleT x m :=
   moduleSyntax?_sound (parseCanonical?_reifies h)
 
 end Silmaril.Wasm.Binaryen.Toolkit.Wat

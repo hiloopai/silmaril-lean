@@ -30,11 +30,13 @@ theorem parseSupported?_canonical_eq {m m' : Wasm.Module} {x : Text.SExp}
     (hx : moduleSyntax? m = some x) (h : parseSupported? x = some m') : m' = m :=
   moduleT_eq (parseSupported?_sound h) (moduleSyntax?_sound hx)
 
-theorem parseSupported?_eq_supportedWith : parseSupported? = supportedWith parseCanonical? := by
+theorem parseSupported?_eq_supportedWith :
+    parseSupported? = supportedWith (fun x => parseCanonical? x .extended) := by
   funext x
   rfl
 
-theorem canonicalSound_parseCanonical : CanonicalSound parseCanonical? :=
+theorem canonicalSound_parseCanonical (p : CanonicalPolicy) :
+    CanonicalSound (fun x => parseCanonical? x p) :=
   fun _ _ h => parseCanonical?_reifies h
 
 theorem supportedWith_sound {P : Text.SExp → Option Wasm.Module} (hP : CanonicalSound P)

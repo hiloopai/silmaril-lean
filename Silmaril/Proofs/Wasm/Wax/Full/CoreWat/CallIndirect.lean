@@ -48,24 +48,27 @@ theorem parse_ci : parseSupported? ciTree = some ciModule := by
 theorem syntax_ci : moduleSyntax? ciModule = some canonTree := by
   decide +kernel
 
-/-- A `table` field makes `parseFields?` fail: it has no `table` case. -/
-theorem parseFields_cons_table_none {y : Text.SExp} {ys : List Text.SExp}
-    (hy : ∃ zs, toList? y = some (.atom (.sym "table") :: zs)) : parseFields? (y :: ys) = none := by
+/-- A `table` field makes `parseFields?` fail under any policy: it has no `table` case. -/
+theorem parseFields_cons_table_none {p : CanonicalPolicy} {y : Text.SExp} {ys : List Text.SExp}
+    (hy : ∃ zs, toList? y = some (.atom (.sym "table") :: zs)) :
+    parseFields? (y :: ys) p = none := by
   obtain ⟨zs, hz⟩ := hy
   simp only [parseFields?, Option.bind_eq_bind]
-  cases parseFields? ys with
+  cases parseFields? ys p with
   | none => rfl
   | some m => simp [hz]
 
 /-- A tail that does not parse makes `parseFields?` fail. -/
-theorem parseFields_cons_none {y : Text.SExp} {ys : List Text.SExp}
-    (h : parseFields? ys = none) : parseFields? (y :: ys) = none := by
+theorem parseFields_cons_none {p : CanonicalPolicy} {y : Text.SExp} {ys : List Text.SExp}
+    (h : parseFields? ys p = none) : parseFields? (y :: ys) p = none := by
   simp [parseFields?, h]
 
-theorem parseCanonical_canon : parseCanonical? canonTree = none := by
-  have ht : parseFields? (canonTable1 :: canonRest) = none :=
+/-- The canonical parser rejects `canonTree` under **every** policy (no `table` field case). -/
+theorem parseCanonical_canon_policy (p : CanonicalPolicy) :
+    parseCanonical? canonTree p = none := by
+  have ht : parseFields? (canonTable1 :: canonRest) p = none :=
     parseFields_cons_table_none ⟨_, by unfold canonTable1; rw [toList?_listOf]⟩
-  have hf : parseFields? (canonType :: canonTable1 :: canonRest) = none :=
+  have hf : parseFields? (canonType :: canonTable1 :: canonRest) p = none :=
     parseFields_cons_none ht
   unfold parseCanonical? parseModule?
   rw [canonTree, toList?_listOf]
@@ -75,9 +78,17 @@ theorem parseCanonical_canon : parseCanonical? canonTree = none := by
   rw [hf]
   rfl
 
+/-- Legacy policy (the default). -/
+theorem parseCanonical_canon : parseCanonical? canonTree = none :=
+  parseCanonical_canon_policy {}
+
+/-- The policy `parseSupported?` uses. -/
+theorem parseCanonical_canon_extended : parseCanonical? canonTree .extended = none :=
+  parseCanonical_canon_policy .extended
+
 theorem parseCanon_ci : parseSupported? canonTree = some ciModule := by
   unfold parseSupported?
-  rw [parseCanonical_canon]
+  rw [parseCanonical_canon_extended]
   rfl
 
 /-! ## The context-dependent type use, the profile and the exact round trip -/

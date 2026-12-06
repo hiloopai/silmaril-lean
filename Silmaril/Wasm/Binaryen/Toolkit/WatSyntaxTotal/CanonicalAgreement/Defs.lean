@@ -8,14 +8,14 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSource
 
 `parseSupported?` tries the canonical parser and otherwise the certified `Source.module?`
 fallback. `supportedWith P` is that same composition for an arbitrary candidate canonical parser
-`P`; `parseSupported? = supportedWith parseCanonical?` holds by definition
+`P`; `parseSupported? = supportedWith (parseCanonical? · .extended)` holds by definition
 (`parseSupported?_eq_supportedWith`).
 
 Two properties of a candidate are what a canonical-parser change must establish:
 
 * `CanonicalSound P`: every result of `P` re-renders to its input
-  (`moduleSyntax? m = some x`). This holds for today's `parseCanonical?` by
-  `parseCanonical?_reifies`, and for any parser that keeps its final re-render check.
+  (`moduleSyntax? m = some x`). This holds for `parseCanonical?` under every
+  `CanonicalPolicy` by `parseCanonical?_reifies`, which only uses the final re-render check.
 * `CanonicalExtends P Q`: `Q` returns every result `P` returns. This is the Lean preservation
   obligation for replacing `P` by `Q`, and must be proved for the two concrete parsers.
 

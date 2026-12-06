@@ -2189,10 +2189,10 @@ end Silmaril.Wasm.Binaryen.Toolkit.Wat.Source
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat
 
-/-- Retain the original canonical fast path, with source-directed certified
-elaboration for ordinary named and abbreviated WAT. -/
+/-- Retain the original canonical fast path (with `CanonicalPolicy.extended`), with
+source-directed certified elaboration for ordinary named and abbreviated WAT. -/
 def parseSupported? (x : Text.SExp) : Option Wasm.Module :=
-  match parseCanonical? x with
+  match parseCanonical? x .extended with
   | some m => some m
   | none => (Source.module? x).map Subtype.val
 

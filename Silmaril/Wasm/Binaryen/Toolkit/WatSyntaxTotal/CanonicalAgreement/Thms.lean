@@ -11,12 +11,12 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.CanonicalAgreement.R
   therefore only needs to prove *success*, by either the canonical parser or the fallback.
 * **Preservation transfer** (`supportedWith_preserves`): a sound candidate canonical parser `Q`
   that returns every result of `P` preserves every successful `supportedWith P` result on **all**
-  inputs, through the unchanged fallback and `ModuleT` determinism. Today's composition is
-  `supportedWith parseCanonical?` (`parseSupported?_eq_supportedWith`), and today's canonical
-  parser is sound (`canonicalSound_parseCanonical`).
+  inputs, through the unchanged fallback and `ModuleT` determinism. The production composition is
+  `supportedWith (parseCanonical? · .extended)` (`parseSupported?_eq_supportedWith`), and the
+  canonical parser is sound under every policy (`canonicalSound_parseCanonical`).
 
-No parser is changed here. A concrete canonical extension still has to prove
-`CanonicalExtends` for the two concrete parsers.
+The concrete extension (legacy policy to `CanonicalPolicy.extended`) is proved in
+`CanonicalExtension`.
 -/
 
 @[expose] public section
@@ -31,11 +31,12 @@ theorem parseSupported?_canonical_eq {m m' : Wasm.Module} {x : Text.SExp}
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_canonical_eq hx h
 
 theorem parseSupported?_eq_supportedWith :
-    Wat.parseSupported? = supportedWith Wat.parseCanonical? :=
+    Wat.parseSupported? = supportedWith (fun x => Wat.parseCanonical? x .extended) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_eq_supportedWith
 
-theorem canonicalSound_parseCanonical : CanonicalSound Wat.parseCanonical? :=
-  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalSound_parseCanonical
+theorem canonicalSound_parseCanonical (p : Wat.CanonicalPolicy) :
+    CanonicalSound (fun x => Wat.parseCanonical? x p) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalSound_parseCanonical p
 
 theorem supportedWith_sound {P : Text.SExp → Option Wasm.Module} (hP : CanonicalSound P)
     {x : Text.SExp} {m : Wasm.Module} (h : supportedWith P x = some m) :

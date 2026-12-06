@@ -101,74 +101,94 @@ def parseMemoryOp? (name : String) (memory offset alignment : SExp) : Option Ins
     | _ => none
   else none
 
+/-- Optional canonical instruction forms beyond the legacy set. The default `{}` is the legacy
+canonical parser: every parsing function below defaults to it, so `parseCanonical? x` keeps its
+legacy meaning. A feature only adds match arms whose heads the legacy parser rejects. -/
+structure CanonicalPolicy where
+  /-- Fixed-arity `call_indirect x (type y)` and `return_call_indirect x (type y)`. -/
+  indirectCalls : Bool := false
+
+/-- The policy `parseSupported?` uses: indirect calls enabled. -/
+def CanonicalPolicy.extended : CanonicalPolicy := { indirectCalls := true }
+
 mutual
 /-- The fuel is derived from the complete finite input tree. It bounds both
 sequence traversal and descent into folded structured instructions. -/
-def parseInstructionsFuel? : Nat → List SExp → Option (List Instr)
-  | 0, _ => none
-  | _ + 1, [] => some []
-  | fuel + 1, .atom (.sym "i32.const") :: arg :: rest => do
+def parseInstructionsFuel? : Nat → List SExp → (p : CanonicalPolicy := {}) → Option (List Instr)
+  | 0, _, _ => none
+  | _ + 1, [], _ => some []
+  | fuel + 1, .atom (.sym "i32.const") :: arg :: rest, p => do
       let n ← parseNat? arg
       if n < 2 ^ 32 then
-        pure (.intConst .i32 (BitVec.ofNat 32 n) :: (← parseInstructionsFuel? fuel rest))
+        pure (.intConst .i32 (BitVec.ofNat 32 n) :: (← parseInstructionsFuel? fuel rest p))
       else none
-  | fuel + 1, .atom (.sym "i64.const") :: arg :: rest => do
+  | fuel + 1, .atom (.sym "i64.const") :: arg :: rest, p => do
       let n ← parseNat? arg
       if n < 2 ^ 64 then
-        pure (.intConst .i64 (BitVec.ofNat 64 n) :: (← parseInstructionsFuel? fuel rest))
+        pure (.intConst .i64 (BitVec.ofNat 64 n) :: (← parseInstructionsFuel? fuel rest p))
       else none
-  | fuel + 1, .atom (.sym "f32.const") :: arg :: rest => do
-      pure (.floatConst .f32 (← parseFloat? .f32 arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "f64.const") :: arg :: rest => do
-      pure (.floatConst .f64 (← parseFloat? .f64 arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "local.get") :: arg :: rest => do
-      pure (.localGet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "local.set") :: arg :: rest => do
-      pure (.localSet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "local.tee") :: arg :: rest => do
-      pure (.localTee (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "global.get") :: arg :: rest => do
-      pure (.globalGet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "global.set") :: arg :: rest => do
-      pure (.globalSet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "call") :: arg :: rest => do
-      pure (.call (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "br") :: arg :: rest => do
-      pure (.br (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "br_if") :: arg :: rest => do
-      pure (.brIf (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "memory.init") :: memory :: data :: rest => do
+  | fuel + 1, .atom (.sym "f32.const") :: arg :: rest, p => do
+      pure (.floatConst .f32 (← parseFloat? .f32 arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "f64.const") :: arg :: rest, p => do
+      pure (.floatConst .f64 (← parseFloat? .f64 arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "local.get") :: arg :: rest, p => do
+      pure (.localGet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "local.set") :: arg :: rest, p => do
+      pure (.localSet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "local.tee") :: arg :: rest, p => do
+      pure (.localTee (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "global.get") :: arg :: rest, p => do
+      pure (.globalGet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "global.set") :: arg :: rest, p => do
+      pure (.globalSet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "call") :: arg :: rest, p => do
+      pure (.call (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "br") :: arg :: rest, p => do
+      pure (.br (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "br_if") :: arg :: rest, p => do
+      pure (.brIf (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "call_indirect") :: table :: tu :: rest, p =>
+      if p.indirectCalls then do
+        pure (.callIndirect (← parseIndex? table) (← parseTypeUse? tu) ::
+          (← parseInstructionsFuel? fuel rest p))
+      else none
+  | fuel + 1, .atom (.sym "return_call_indirect") :: table :: tu :: rest, p =>
+      if p.indirectCalls then do
+        pure (.returnCallIndirect (← parseIndex? table) (← parseTypeUse? tu) ::
+          (← parseInstructionsFuel? fuel rest p))
+      else none
+  | fuel + 1, .atom (.sym "memory.init") :: memory :: data :: rest, p => do
       pure (.memoryInit (← parseIndex? memory) (← parseIndex? data) ::
-        (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "data.drop") :: arg :: rest => do
-      pure (.dataDrop (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "memory.size") :: arg :: rest => do
-      pure (.memorySize (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym "memory.grow") :: arg :: rest => do
-      pure (.memoryGrow (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, .atom (.sym name) :: memory :: offset :: alignment :: rest =>
+        (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "data.drop") :: arg :: rest, p => do
+      pure (.dataDrop (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "memory.size") :: arg :: rest, p => do
+      pure (.memorySize (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "memory.grow") :: arg :: rest, p => do
+      pure (.memoryGrow (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym name) :: memory :: offset :: alignment :: rest, p =>
       match parseMemoryOp? name memory offset alignment with
-      | some i => do pure (i :: (← parseInstructionsFuel? fuel rest))
+      | some i => do pure (i :: (← parseInstructionsFuel? fuel rest p))
       | none => do pure ((← parseNullary? name) ::
-          (← parseInstructionsFuel? fuel (memory :: offset :: alignment :: rest)))
-  | fuel + 1, .atom (.sym name) :: rest => do
-      pure ((← parseNullary? name) :: (← parseInstructionsFuel? fuel rest))
-  | fuel + 1, x :: rest => do
-      pure ((← parseStructuredFuel? fuel x) :: (← parseInstructionsFuel? fuel rest))
+          (← parseInstructionsFuel? fuel (memory :: offset :: alignment :: rest) p))
+  | fuel + 1, .atom (.sym name) :: rest, p => do
+      pure ((← parseNullary? name) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, x :: rest, p => do
+      pure ((← parseStructuredFuel? fuel x p) :: (← parseInstructionsFuel? fuel rest p))
 
-def parseStructuredFuel? : Nat → SExp → Option Instr
-  | 0, _ => none
-  | fuel + 1, x => do
+def parseStructuredFuel? : Nat → SExp → (p : CanonicalPolicy := {}) → Option Instr
+  | 0, _, _ => none
+  | fuel + 1, x, p => do
       match ← toList? x with
       | .atom (.sym "block") :: header :: body =>
-          pure (.block (← parseBlockHeader? header) (← parseInstructionsFuel? fuel body))
+          pure (.block (← parseBlockHeader? header) (← parseInstructionsFuel? fuel body p))
       | .atom (.sym "loop") :: header :: body =>
-          pure (.loop (← parseBlockHeader? header) (← parseInstructionsFuel? fuel body))
+          pure (.loop (← parseBlockHeader? header) (← parseInstructionsFuel? fuel body p))
       | [.atom (.sym "if"), header, yes, no] =>
           let .atom (.sym "then") :: left ← toList? yes | none
           let .atom (.sym "else") :: right ← toList? no | none
           pure (.if_ (← parseBlockHeader? header)
-            (← parseInstructionsFuel? fuel left) (← parseInstructionsFuel? fuel right))
+            (← parseInstructionsFuel? fuel left p) (← parseInstructionsFuel? fuel right p))
       | _ => none
 end
 
@@ -179,12 +199,12 @@ def syntaxNodes : SExp → Nat
 /-- Scalar instructions and folded block/loop/if trees, including numeric
 branches. The entire input determines the traversal bound; there is no
 caller-supplied parsing fuel. Integer bitpatterns and indices stay bounded. -/
-def parseInstructions? (xs : List SExp) : Option (List Instr) :=
-  parseInstructionsFuel? (xs.foldl (fun budget x => budget + syntaxNodes x + 1) 1) xs
+def parseInstructions? (xs : List SExp) (p : CanonicalPolicy := {}) : Option (List Instr) :=
+  parseInstructionsFuel? (xs.foldl (fun budget x => budget + syntaxNodes x + 1) 1) xs p
 
-def parseFunction? (x : SExp) : Option Func := do
+def parseFunction? (x : SExp) (p : CanonicalPolicy := {}) : Option Func := do
   let .atom (.sym "func") :: ty :: ls :: body ← toList? x | none
-  pure ⟨← parseTypeUse? ty, ← parseLocals? ls, ← parseInstructions? body⟩
+  pure ⟨← parseTypeUse? ty, ← parseLocals? ls, ← parseInstructions? body p⟩
 
 def parseExport? (x : SExp) : Option Export := do
   let [.atom (.sym "export"), .atom (.str bytes), index] ← toList? x | none
@@ -238,17 +258,17 @@ def parseImport? (x : SExp) : Option Import := do
 
 /-- Parse fields into their distinct index spaces. The final reification
 check rejects any field order that differs from the canonical builder. -/
-def parseFields? : List SExp → Option Wasm.Module
-  | [] => some {}
-  | x :: xs => do
-      let m ← parseFields? xs
+def parseFields? : List SExp → (p : CanonicalPolicy := {}) → Option Wasm.Module
+  | [], _ => some {}
+  | x :: xs, p => do
+      let m ← parseFields? xs p
       match ← toList? x with
       | .atom (.sym "type") :: _ =>
           pure { m with types := (← parseType? x) :: m.types }
       | .atom (.sym "import") :: _ =>
           pure { m with imports := (← parseImport? x) :: m.imports }
       | .atom (.sym "func") :: _ =>
-          pure { m with funcs := (← parseFunction? x) :: m.funcs }
+          pure { m with funcs := (← parseFunction? x p) :: m.funcs }
       | .atom (.sym "data") :: _ =>
           pure { m with data := (← parseData? x) :: m.data }
       | .atom (.sym "global") :: _ =>
@@ -260,19 +280,19 @@ def parseFields? : List SExp → Option Wasm.Module
       | _ => none
 
 /-- Candidate parser for exactly one anonymous scalar module document. -/
-def parseModule? (x : SExp) : Option Wasm.Module := do
+def parseModule? (x : SExp) (p : CanonicalPolicy := {}) : Option Wasm.Module := do
   let [top] ← toList? x | none
   let .atom (.sym "module") :: fields ← toList? top | none
-  parseFields? fields
+  parseFields? fields p
 
 /-- Accept a candidate only when the canonical builder reproduces the
 complete input tree. No parser-correctness assumption enters the proof. -/
-def parseCanonical? (x : SExp) : Option Wasm.Module := do
-  let m ← parseModule? x
+def parseCanonical? (x : SExp) (p : CanonicalPolicy := {}) : Option Wasm.Module := do
+  let m ← parseModule? x p
   if moduleSyntax? m = some x then some m else none
 
-theorem parseCanonical?_reifies {x : SExp} {m : Wasm.Module}
-    (h : parseCanonical? x = some m) : moduleSyntax? m = some x := by
+theorem parseCanonical?_reifies {x : SExp} {m : Wasm.Module} {p : CanonicalPolicy}
+    (h : parseCanonical? x p = some m) : moduleSyntax? m = some x := by
   unfold parseCanonical? at h
   obtain ⟨candidate, _, h⟩ := Option.bind_eq_some_iff.mp h
   split at h
