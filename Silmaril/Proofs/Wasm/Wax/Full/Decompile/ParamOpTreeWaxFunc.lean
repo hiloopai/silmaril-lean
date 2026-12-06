@@ -315,4 +315,24 @@ theorem field_waxField (I : IdCtx) (ts : List (Option String)) (t : IntType)
   rw [waxBody_eq_srcToks]
   exact field_func I ts t e hT hF hL hOk
 
+/-- The locals `func?` adds to the context: the type use's parameter names followed by the
+declared locals' names, computed by the production `header?`, `typeUse?` and `local?`. -/
+theorem funcLocals_waxField (I : IdCtx) (ts : List (Option String)) (t : IntType)
+    (e : OpTree) (hT : I.types = some "t_0" :: ts)
+    (hF : functionType? I ⟨0⟩ = some ⟨[.num (.int t), .num (.int t)], [.num (.int t)]⟩) :
+    (do
+      let h ← Source.header? "func" (listOf (waxFuncHead t ++ waxBody t e))
+      let tu ← Source.typeUse? I h
+      let ls ← Source.concat? (Source.local? I) h.locals
+      pure (tu.parameters ++ ls.1.map Prod.snd)) = some [some "x_0", some "x_1"] := by
+  obtain ⟨⟨ti, tp, tus, tsd⟩, htu, htuv⟩ :=
+    Option.map_eq_some_iff.mp (typeUse_func I ts t (e.srcToks t) hT hF)
+  simp only [Prod.mk.injEq] at htuv
+  obtain ⟨rfl, rfl, rfl⟩ := htuv
+  have hls : Source.concat? (Source.local? I) (funcHeader t (e.srcToks t)).locals =
+      some ⟨[], ⟨[], .nil, rfl, by decide⟩⟩ := rfl
+  rw [waxBody_eq_srcToks, header_func]
+  simp only [Option.bind_eq_bind, Option.bind_some, htu, hls]
+  rfl
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeWaxFunc

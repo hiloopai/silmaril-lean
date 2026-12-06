@@ -11,6 +11,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeWaxFunc
   reads (`OpTree.srcToks`). For each operator, Wax's printed mnemonic is the canonical keyword.
 * **Header** (`header_func`): `Source.header? "func"` splits the function field into
   `funcHeader t (e.srcToks t)`.
+* **Local context** (`funcLocals_waxField`): the production `header?`, `typeUse?` and `local?`
+  compute the locals that `func?` adds to the context as exactly `[some "x_0", some "x_1"]`. The
+  names come from the parameters `(param $x_0 T) (param $x_1 T)`; there are no declared locals.
 * **Function field** (`func_waxField`): `Source.WithUses.func?` reads the function field of
   `waxTree t e` as the function with type `0`, no locals and body exactly `e.code t`, its export
   `"run"`, the function name `f_0`, and no implicit type uses.
@@ -48,6 +51,18 @@ theorem header_func (t : IntType) (e : OpTree) :
     Source.header? "func" (listOf (waxFuncHead t ++ e.srcToks t)) =
       some (funcHeader t (e.srcToks t)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeWaxFunc.header_func t e
+
+/-- **The local context**: the locals the production `func?` adds, computed from the field's
+type use and declared locals, are exactly `x_0`, `x_1`. -/
+theorem funcLocals_waxField (I : IdCtx) (ts : List (Option String)) (t : IntType) (e : OpTree)
+    (hT : I.types = some "t_0" :: ts)
+    (hF : functionType? I ⟨0⟩ = some ⟨[.num (.int t), .num (.int t)], [.num (.int t)]⟩) :
+    (do
+      let h ← Source.header? "func" (listOf (waxFuncHead t ++ waxBody t e))
+      let tu ← Source.typeUse? I h
+      let ls ← Source.concat? (Source.local? I) h.locals
+      pure (tu.parameters ++ ls.1.map Prod.snd)) = some [some "x_0", some "x_1"] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeWaxFunc.funcLocals_waxField I ts t e hT hF
 
 /-- **The function field**: `func?` reads the function field of `waxTree t e`, in any context
 whose type `$t_0` is `[T T] → [T]`, with no locals, and that stays well formed with `x_0`, `x_1`
