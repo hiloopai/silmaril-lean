@@ -943,6 +943,37 @@ That production lowering of `treeAst t e` yields `treeLowered t e` is checked by
 is not proved here: the path through `Lower.lowerModule` reaches `partial` definitions
 (`flattenGuarded` among them), whose totality belongs to the lowering lane.
 
+### Resolving the lowered constant-tree module
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeResolve` extends the resolver result to trees with
+constant leaves. `ctreeLowered t c` (proof-free) is `treeLowered` with body `CTree.tcode c`, in
+which a constant `lit b` is `T.const "s"` with `s = Literal.intSpelling b`. That records what
+production lowering does to the AST's constant shape:
+
+* the unary minus is folded into the spelling, as in `"-5"` and `"-2147483648"`;
+* the `i64` ascription becomes the width of `i64.const`.
+
+`resolveToCore_ctreeLowered` proves that production `resolveToCore` of `ctreeLowered t c` is
+exactly `treeMod t c.code`, for both widths, every bit pattern and every tree, with no hypotheses.
+The traversal lemmas are those of `OpTreeResolve`, each with one constant case:
+
+* the resolver reads the spelling as `b.toNat` (`intBits_intSpelling`);
+* Bridge maps the unsigned word back to `b` (`toUInt32_toNat_toBitVec`, and the new `UInt64`
+  analogue in the proof module).
+
+Unlike `resolveToCore_constLowered`, there is no hypothesis that the literal reader succeeds.
+`ctreeLowered_toC` and `resolveToCore_ctreeLowered_toC` recover the constant-free case.
+
+The lowering half is a separately tracked obligation, `Task.lowerCTree t c` (`CTreeLower.Defs`):
+every module equal to `ctreeAst t c` up to locations lowers to `ctreeLowered t c`. It is success-only
+and has the shape of `Task.lowerTree`. No theorem assumes it, and it is not proved; it belongs to
+the lowering lane. `CTreeResolve.Tests` checks it on samples only:
+
+* depth at most 1 over all fifteen operators with parameters and six constants per width;
+* depth at most 2 over `-` and `.rotl`;
+* pinned constant spellings;
+* production lower-then-resolve, compared with `treeMod` by certified-encoder bytes.
+
 ### The production pipeline on the operator-tree family, from two explicit premises
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreePipeline` composes the stages.

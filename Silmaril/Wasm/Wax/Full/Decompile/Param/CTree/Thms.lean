@@ -26,7 +26,9 @@ Rendering is proved for every tree:
 * the surrounding module: `render_ctreeAst` and `decompile_render_ctreeMod` (module
   `CTreeModuleRender.Thms`).
 
-Not covered: lexing and parse-back, resolve and lowering, and bytes.
+Resolve and project of the lowered module are proved in `CTreeResolve.Thms`
+(`resolveToCore_ctreeLowered`). Not covered: lexing and parse-back, lowering (the tracked
+obligation `Task.lowerCTree`), and bytes.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
