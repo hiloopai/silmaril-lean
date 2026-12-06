@@ -1629,15 +1629,124 @@ def observeCapturedNativeCall (space : Namespace) (context : CallContext)
     let result := Core.Module.SeededCall.invokeObserved callee values
     (acceptObservation destination name result context.heap, context.heap)
 
-/-- Only the top-level discarded two-actual equality helper can use this
-saved-default argument bridge. Other selected descriptors and call shapes
-stay on the original nested path. Missing outer lookup precedes either path. -/
+/-- Select only a discarded equality with a nullary named actual and an
+integer literal, or a `keys()` actual and a closed, bounded text set. -/
+def capturedNestedEquality? : Core.Module.Functions.Destination → String → List Argument → Bool
+  | .discard, "___assertEqual", [.call _ [], .scalar (.literal (.int _))] => true
+  | .discard, "___assertEqual", [.attributeCall ⟨.global _, "keys"⟩ [], .setDisplay items] =>
+    decide (items.length ≤ 8) && items.all fun
+      | .element (.literal (.text value)) => decide (value.points.length ≤ 128)
+      | _ => false
+  | _, _, _ => false
+
+/-- This callback bridge permits only direct linked calls, simple operand
+reads, closure construction and ordered stores. No admitted step changes
+namespace dictionary contents. The existing executor still owns frames,
+returns, faults and fuel. -/
+def capturedCallbackOperand {layout : Core.Closure.Layout} : Core.Closure.Executor.Operand layout → Bool
+  | .literal _ | .read _ | .readGlobal _ | .closure .. => true
+  | _ => false
+
+def capturedCallbackStep (globals : Core.Closure.Executor.GlobalLookup) : Core.Closure.Executor.State → Bool
+  | .running heap frame body _ =>
+    match body with
+    | .ret operand | .store _ operand _ | .storeGlobal _ operand _ => capturedCallbackOperand operand
+    | .invoke callee arguments continuation =>
+      let linked := match callee with
+        | .literal (.function _) => true
+        | .read slot => match frame.read heap slot with | .ok (.function _) => true | _ => false
+        | .readGlobal name => match heap.lookupGlobal globals name with | some (.function _) => true | _ => false
+        | _ => false
+      linked && arguments.all capturedCallbackOperand && (match continuation with
+        | none | some (.store _, _) | some (.discard, _) => true
+        | _ => false)
+    | _ => false
+  | _ => true
+
+def capturedCallbackError (space : Namespace) (object : Core.Module.Dictionary.Object)
+    (heap : Heap) (error : Core.Closure.RuntimeError) : Failure :=
+  match error with
+  | .nameError name =>
+    match capturedNativeRead (applyGlobalWrites space heap) heap object name with
+    | .error .unsupported => .unsupported
+    | .ok binding => if (ordinaryValue? binding).isNone then .unsupported else .raised (.runtime error)
+    | _ => .raised (.runtime error)
+  | _ => callbackError space error
+
+/-- The live heap at each step supplies the captured reads. An unsupported
+step is stopped before execution, keeping the reached heap and withholding a
+settled receipt. The overlay is applied by the ordinary global reader. -/
+def runCapturedCallback (space : Namespace) (object : Core.Module.Dictionary.Object)
+    (table : Core.Closure.Executor.CodeTable) : Nat → Core.Closure.Executor.State → Except ModuleFailure CallObservation × Heap
+  | 0, state => observeDirectCallWith (capturedCallbackError space object) state
+  | fuel + 1, state =>
+    let heap := match state with
+      | .running heap .. | .delivering heap .. | .receiving heap .. | .finished heap .. | .faulted heap .. => heap
+    let read := capturedNativeRead space heap object
+    let globals name := (read name).toOption.bind ordinaryValue?
+    if !capturedCallbackStep globals state then (.error .unsupported, heap)
+    else match Core.Closure.Executor.advanceIn table globals state with
+      | some (_, next) => runCapturedCallback space object table fuel next
+      | none => observeDirectCallWith (capturedCallbackError space object) state
+
+def observeCapturedNullary (space : Namespace) (context : CallContext)
+    (object : Core.Module.Dictionary.Object) (name : String) (allowEscaped : Bool) :
+    Except ModuleFailure Value × List CallEvent × Heap :=
+  match capturedNativeRead (applyGlobalWrites space context.heap) context.heap object name with
+  | .error error => (.error error, [], context.heap)
+  | .ok callee => argumentObservation name <| match callee with
+    | .function closure =>
+      if context.acceptsPublishedCall closure || (allowEscaped && context.acceptsEscapedArgument closure 0) then
+        let invocation := (callbackSession space context.heap).prepareCall .discard (.literal (.function closure)) []
+        runCapturedCallback space object context.table context.fuel invocation.state
+      else (.error .unsupported, context.heap)
+    | .int _ | .bool _ | .text _ | .none =>
+      (.ok (Core.Module.SeededCall.invokeObserved callee []), context.heap)
+    | _ => (.error .unsupported, context.heap)
+
+/-- Use the value selected before either operand. A first-operand error
+keeps its effects but never prepares the second operand or calls the outer target. -/
+def settleCapturedNested (context : CallContext) (name : String) (callee : Value) (second : Argument)
+    (first : Except ModuleFailure Value × List CallEvent × Heap) : Effect × Heap :=
+  match first with
+  | (.error error, calls, heap) => (⟨.error error, calls, none⟩, heap)
+  | (.ok value, calls, heap) =>
+    let (right, later, reached) := observeArgumentIn .empty { context with heap } second
+    match right with
+    | .error error => (⟨.error error, calls ++ later, none⟩, reached)
+    | .ok other =>
+      let (result, residual) := invokeDescriptor reached callee [value, other] context.frameBuiltins
+      let effect := acceptObservation .discard name result residual
+      ({ effect with calls := calls ++ later ++ effect.calls }, residual)
+
+/-- The outer lookup precedes even preparation of the nested arguments. -/
+def observeCapturedNestedEquality (space : Namespace) (context : CallContext)
+    (object : Core.Module.Dictionary.Object) (name : String) (arguments : List Argument) : Effect × Heap :=
+  let read := capturedNativeRead (applyGlobalWrites space context.heap) context.heap object
+  match read name with
+  | .error error => (⟨.error error, [], none⟩, context.heap)
+  | .ok callee =>
+    match arguments with
+    | [.call inner [], second] =>
+      settleCapturedNested context name callee second
+        (observeCapturedNullary space context object inner (allowsEscapedArgument .discard callee))
+    | [.attributeCall (read := attr@⟨.global receiver, _⟩) [], second] =>
+      match read receiver with
+      | .error error => (⟨.error error, [], none⟩, context.heap)
+      | .ok value => settleCapturedNested context name callee second
+        (observeAttributeArgument ⟨[(receiver, value)], []⟩ context false attr [])
+    | _ => (⟨.error .unsupported, [], none⟩, context.heap)
+
+/-- The captured adapters run only at checked sites. The noncaptured saved
+helper bridge and other nested shapes retain their original routes. -/
 def observeModuleNestedCallIn (space : Namespace) (context : CallContext)
     (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Argument) : Effect × Heap :=
   if let some object := context.frameBuiltins.filter (fun _ => arguments.any Argument.isReciprocal) then
     match arguments.mapM CapturedNativeOperand.fromReciprocalArgument? with
     | some operands => observeCapturedNativeCall space context object destination name operands
     | none => (⟨.error .unsupported, [], none⟩, context.heap)
+  else if let some object := context.frameBuiltins.filter (fun _ => capturedNestedEquality? destination name arguments) then
+    observeCapturedNestedEquality space context object name arguments
   else match space.lookupGlobal name with
   | none => (⟨.error (.raised (.runtime (.nameError name))), [], none⟩, context.heap)
   | some callee =>
