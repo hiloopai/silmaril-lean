@@ -4,6 +4,8 @@ import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Canonical.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
+import Silmaril.Compiler.Core.Verified.StrongSequence.Thms
+import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 
 open Silmaril.Cerberus Core Dynamics MemoryTrace IntSlot
 
@@ -102,6 +104,73 @@ example (file : Program) (labels : Labels) (id addr : Int) (m : Mem.Concrete.Sta
       Run file labels ((entry id addr ops).at m) ["Load","Store","Load","Load","Store","Load"]
         ((entry id addr []).at m') ∧ Holds m' id addr 29 :=
   replay (plan file labels id addr ops) h
+
+section StrongSequenceRegression
+
+open Silmaril.Compile.Core.Verified.StrongSequence
+open Bmc.GlobalScalarInit (Body)
+
+private def testStore : Op := .write 18 (by unfold IntRange; decide)
+
+private def typedOperand (op : Op) : Body :=
+  let t := .mk [] .ctype (.val (.ctype (Mem.Concrete.intType [])))
+  let p := .mk [] (.object .pointer) (.sym slot)
+  .mk [] (.bound (.mk [] (.action (.mk .pos (.mk .unknown () (match op with
+    | .read => .load t p .na
+    | .write z _ => .store false t p (.mk [] (.loaded .integer) (.val (.loaded (.specified (.integer z))))) .na))))))
+
+private def typedSeq : Body := .mk [] (.sseq (discard testStore) (typedOperand testStore) (typedOperand .read))
+
+private def checked : Checked typedSeq := (check typedSeq).get (by decide)
+
+example : (check (.mk [] (.wseq (discard testStore) (typedOperand testStore) (typedOperand .read)))).isNone := by
+  decide
+
+-- The paths come from the typed and erased source traversals, not the operation list.
+example : parentRows checked.leftRows checked.rightRows =
+    [([0,0],.pos,.store .na),([1,0],.pos,.load .na)] := rfl
+
+private theorem leaf (file : Program) (labels : Labels) (id addr old : Int)
+    (op : Op) (k : List Frame) (m : Mem.Concrete.State) (h : Holds m id addr old) :
+    ∃ m', RoutedPlan file labels id addr ⟨.effectExpr (.mk [] (.bound (action op))) (env id addr),k,m⟩
+      old [op] ⟨(op.returned old addr k).control,k,m'⟩ := by
+  obtain ⟨m',step,after⟩ := Op.step (file := file) (labels := labels) op [] (.bound :: k) h
+  let start : Op → Cursor := fun op => ⟨.effectExpr (.mk [] (.bound (action op))) (env id addr),k⟩
+  have front : Local file labels false ((start op).at m) []
+      ((op.ready id addr [] (.bound :: k)).at m) := by
+    cases op
+    · apply nexts_sound (n := 6) (a := start .read) (b := Op.read.ready id addr [] (.bound :: k))
+      simp [start, nexts, action, plain, requestAux.eq_def, awaitsScheduling, arguments, Op.ready,
+        typeArg, ptrArg, env, extendEnv, Map.lookup, Map.insert, runtimeValue]
+    · rename_i z fits
+      apply nexts_sound (n := 8) (a := start (.write z fits)) (b := (Op.write z fits).ready id addr [] (.bound :: k))
+      simp [start, nexts, action, plain, requestAux.eq_def, awaitsScheduling, arguments, Op.ready,
+        typeArg, ptrArg, env, extendEnv, Map.lookup, Map.insert, runtimeValue, runtimeLoaded, runtimeObject]
+  have back : Local file labels false ((op.returned old addr (.bound::k)).at m') []
+      ⟨(op.returned old addr k).control,k,m'⟩ := by
+    apply nexts_sound (n := 1) (a := op.returned old addr (.bound::k))
+      (b := ⟨(op.returned old addr k).control,k⟩)
+    cases op <;> simp [nexts, plain, Op.returned, requestAux.eq_def, awaitsScheduling]
+  exact ⟨m',.cons h ⟨_,_,front,.primitive h step after,back⟩ (.nil after)⟩
+
+/-- The checked leading store changes the read supplying a guard from 17 to 18. -/
+example (file : Program) (labels : Labels) (id addr : Int) (m : Mem.Concrete.State)
+    (held : Holds m id addr 17) :
+    ∃ m', Run file labels ⟨.effectExpr checked.raw (env id addr),[],m⟩ ["Store","Load"]
+      ⟨.value (.loaded (.specified (.integer 18))),[],m'⟩ ∧ Holds m' id addr 18 := by
+  obtain ⟨mid,wr⟩ := leaf file labels id addr 17 testStore
+    [.strongBind checked.pat checked.rawRight (env id addr)] m held
+  obtain ⟨m',rd⟩ := leaf file labels id addr 18 .read [] mid wr.endSlot
+  have l : LocatedPlan file labels id addr checked.leftRows checked.leftRows [testStore]
+      ⟨.effectExpr checked.rawLeft (env id addr),[.strongBind checked.pat checked.rawRight (env id addr)],m⟩ 17
+      ⟨.value .unit,[.strongBind checked.pat checked.rawRight (env id addr)],mid⟩ := ⟨.refl _,rfl,wr⟩
+  have r : LocatedPlan file labels id addr checked.rightRows checked.rightRows [.read]
+      ⟨.effectExpr checked.rawRight (env id addr),[],mid⟩ 18
+      ⟨.value (.loaded (.specified (.integer 18))),[],m'⟩ := ⟨.refl _,rfl,rd⟩
+  have combined := checked.compose (v := .unit) (bs := []) rfl l r
+  exact ⟨m',combined.runs.replay.2⟩
+
+end StrongSequenceRegression
 
 open Bmc Cat WitnessSmt RankedReplay
 

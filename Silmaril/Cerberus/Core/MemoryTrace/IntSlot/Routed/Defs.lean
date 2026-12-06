@@ -42,6 +42,9 @@ structure LinkedStep (op : Op) (old : Int) (s t : State) : Prop where
 and leaf requests, not an assumed Raw run or assumed list of readouts. -/
 inductive RoutedPlan : State → Int → List Op → State → Prop where
   | nil {s : State} {old : Int} : InitializedInt.Holds s.memory id addr old → RoutedPlan s old [] s
+  | silent {s t u : State} {old : Int} {ops : List Op} :
+    InitializedInt.Holds s.memory id addr old → Local file labels false s [] t →
+    RoutedPlan t old ops u → RoutedPlan s old ops u
   | cons {s t u : State} {old : Int} {op : Op} {ops : List Op} :
     InitializedInt.Holds s.memory id addr old → LinkedStep file labels id addr op old s t →
     RoutedPlan t (op.next old) ops u → RoutedPlan s old (op :: ops) u
@@ -50,6 +53,9 @@ inductive RoutedPlan : State → Int → List Op → State → Prop where
 observations, preserving the older direct-primitive `Replay` interface. -/
 inductive RoutedReplay : State → Int → List Op → List Int → State → Int → Prop where
   | nil {s : State} {old : Int} : InitializedInt.Holds s.memory id addr old → RoutedReplay s old [] [] s old
+  | silent {s t u : State} {old final : Int} {ops : List Op} {obs : List Int} :
+    InitializedInt.Holds s.memory id addr old → Local file labels false s [] t →
+    RoutedReplay t old ops obs u final → RoutedReplay s old ops obs u final
   | cons {s t u : State} {old final : Int} {op : Op} {ops : List Op} {obs : List Int} :
     InitializedInt.Holds s.memory id addr old → LinkedStep file labels id addr op old s t →
     RoutedReplay t (op.next old) ops obs u final → RoutedReplay s old (op :: ops) (op.observe old ++ obs) u final

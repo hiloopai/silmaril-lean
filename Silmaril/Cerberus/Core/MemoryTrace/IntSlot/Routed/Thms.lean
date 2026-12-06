@@ -39,6 +39,16 @@ theorem LinkedStep.drive {ts : List (Nat × (Control × List Frame))} {i : Nat} 
       ⟨.interleave done (ts ++ [(i,s.control,s.stack)]),k,s.memory⟩ ⟨.interleave ((i,v,xs) :: done) ts,k,m⟩ :=
   driveLinkedProof hp flag h finished
 
+theorem RoutedPlan.append {left right : List Op} (a : RoutedPlan file labels id addr s old left t)
+    (b : RoutedPlan file labels id addr t (finalValue old left) right u) :
+    RoutedPlan file labels id addr s old (left ++ right) u := appendRoutedProof a b
+
+theorem RoutedPlan.entrySlot {ops : List Op} (h : RoutedPlan file labels id addr s old ops t) :
+    InitializedInt.Holds s.memory id addr old := firstFootprintProof h
+
+theorem RoutedPlan.endSlot {ops : List Op} (h : RoutedPlan file labels id addr s old ops t) :
+    InitializedInt.Holds t.memory id addr (finalValue old ops) := endFootprintProof h
+
 theorem RoutedPlan.replay {ops : List Op} (h : RoutedPlan file labels id addr s old ops t) :
     RoutedReplay file labels id addr s old ops (readValues old ops) t (finalValue old ops) ∧
     Run file labels s (ops.map Op.label) t ∧ InitializedInt.Holds t.memory id addr (finalValue old ops) :=

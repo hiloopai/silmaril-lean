@@ -84,6 +84,25 @@ theorem driveLinkedProof {ts : List (Nat × (Control × List Frame))} {i : Nat} 
   let task : Task file labels (taskFlag false k ts) after [] v xs m := ⟨ks,flag.symm ▸ back,finished⟩
   exact ⟨_,_,(driveSilent hp flag front unfinished).silentTail commit,.commit atom commit, driveLast file labels hp task⟩
 
+theorem appendRoutedProof {left right : List Op} (a : RoutedPlan file labels id addr s old left t)
+    (b : RoutedPlan file labels id addr t (finalValue old left) right u) :
+    RoutedPlan file labels id addr s old (left ++ right) u := by
+  induction a with
+  | nil _ => exact b
+  | silent held step _ ih => exact .silent held step (ih b)
+  | cons held node _ ih => exact .cons held node (ih b)
+
+theorem firstFootprintProof {ops : List Op} (h : RoutedPlan file labels id addr s old ops t) :
+    InitializedInt.Holds s.memory id addr old := by
+  cases h with
+  | nil held | silent held _ _ | cons held _ _ => exact held
+
+theorem endFootprintProof {ops : List Op} (h : RoutedPlan file labels id addr s old ops t) :
+    InitializedInt.Holds t.memory id addr (finalValue old ops) := by
+  induction h with
+  | nil held => exact held
+  | silent _ _ _ ih | cons _ _ _ ih => exact ih
+
 theorem replayRoutedProof {ops : List Op} (h : RoutedPlan file labels id addr s old ops t) :
     RoutedReplay file labels id addr s old ops (readValues old ops) t (finalValue old ops) ∧
     Run file labels s (ops.map Op.label) t ∧ InitializedInt.Holds t.memory id addr (finalValue old ops) := by
@@ -91,6 +110,7 @@ theorem replayRoutedProof {ops : List Op} (h : RoutedPlan file labels id addr s 
       Local file labels false s (ops.map Op.label) t ∧ InitializedInt.Holds t.memory id addr (finalValue old ops) := by
     induction h with
     | nil held => exact ⟨.nil held,.refl,held⟩
+    | silent held step _ ih => exact ⟨.silent held step ih.1,step.trans ih.2.1,ih.2.2⟩
     | cons held node _ ih => exact ⟨.cons held node ih.1, (linkedLocalProof node).trans ih.2.1, ih.2.2⟩
   exact ⟨go.1,go.2.1.sound,go.2.2⟩
 
