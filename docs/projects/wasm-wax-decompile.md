@@ -686,8 +686,15 @@ The proof steps the production parser through each field's token window, using t
 lane's drop-window lemmas (`ParseGrammar` proofs), then inducts over the fields. It needs no
 length bound and no distinct names.
 
-The lexer step, that `lex (manyConstText fs).toUTF8` has kinds `manyKinds fs`, belongs to the
-lexer lane. Composed with it, these theorems give the parse of the rendered list.
+The lexer step remains a separate lexer obligation. `ManyPrefix.Defs` states it exactly as
+`Task.lexManyConstText fs`: `∃ ts, lex (manyConstText fs).toUTF8 = .ok ts ∧ ts.toList.map (·.tok) =
+manyKinds fs`, for every `fs`, with no hypotheses. `ManyPrefix.Thms` composes the proved stages
+with that obligation as a hypothesis:
+
+* `parseString_manyConstText_of` takes only the lexer obligation;
+* `sourcePrefix_manyConstI32_of` gives the production source prefix of `manyConstI32 fs`, up to
+  locations. It adds only the decompiler's own hypotheses: fewer than `2 ^ 32` functions and
+  distinct names.
 `ManyParse.Tests` checks that lexer step for representative names, a quote, a backslash and a
 non-ASCII character among them, as executable regressions.
 

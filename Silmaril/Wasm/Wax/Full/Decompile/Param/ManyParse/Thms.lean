@@ -13,7 +13,7 @@ For every token array `ts` whose kinds are `manyKinds fs`, production `parseToke
 and its result equals `manyConstAst fs` up to locations. This is the module that decompiling
 `manyConstI32 fs` produces (`Many.Thms`). The token locations are arbitrary, so the theorem
 composes with any lexer result that has these kinds. The lexer step,
-`lex (manyConstText fs).toUTF8`, is proved separately (lexer lane).
+`lex (manyConstText fs).toUTF8`, remains a separate lexer obligation (`ManyPrefix.Defs`).
 
 Fuel is explicit. Each constant function field parses at `moduleField` fuel `k + 9` for every
 `k`, with any suffix after it (`moduleField_fieldKinds`). The module theorem runs production
