@@ -48,14 +48,12 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
   have g11 : encSection 11 (constI32 b).data.length [0] = .ok [] := by
     change encSection 11 0 [0] = .ok []
     exact encSection_zero
-  have hc : ((true && !(constI32 b).data.isEmpty) ||
-      (codesDataIdxs ((constI32 b).funcs.map fun f => (f.locals, f.body))).isEmpty) = true := by
-    simp [constI32, codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs]
   refine ⟨body, hbody, ?_⟩
   unfold encodeModule? encodeModuleWith?
-  simp only [constI32, List.length_cons, List.length_nil, Option.isSome_none,
+  simp only [constI32, List.length_cons, List.length_nil, List.isEmpty_nil,
+    Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
     Bool.false_eq_true, ↓reduceIte]
-  rw [hc, hty, him, hfn, hme, htg, hgl,
+  rw [hty, him, hfn, hme, htg, hgl,
     hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
     g8, g9, g12, hsection, g11]
   simp only [bind, Except.bind, pure, Except.pure, List.append_assoc]
