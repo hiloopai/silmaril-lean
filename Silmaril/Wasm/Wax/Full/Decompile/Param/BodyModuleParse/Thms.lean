@@ -11,9 +11,11 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBodyModuleParse
   whole `StmtSeq` and `}`. The body is exactly the run's statements.
 * `parseTokens_stmtBody`: the exported `run` function module (`stmtModKinds T body`) parses back
   to `bodyModuleAst T ws`, up to locations. It needs one assumption, `BodyStmtsFrom`: at every
-  fuel `n ≥ d` (`d ≤ 60`), the body window is a `StmtSeq` whose statements relocate to `ws`. The
-  type line, export attribute, header, braces and end of file are proved, not assumed. This
-  generalizes the constant module (`constModuleAst T lit = bodyModuleAst T [lit]`) from one body
+  fuel `n ≥ d`, the body window is a `StmtSeq` whose statements relocate to `ws`. The
+  minimum `d` may grow with the input, up to `64 * ts.size + 60`: that is the fuel at which the
+  module parse reaches the body, so bodies whose cursors need size-dependent fuel (such as
+  operator trees) fit. The type line, export attribute, header, braces and end of file are
+  proved, not assumed. This generalizes the constant module (`constModuleAst T lit = bodyModuleAst T [lit]`) from one body
   expression to any statement run.
 * `parseTokens_callBody`: the supported flat call family, with no further hypotheses. The body
   is any list of `CallSpec` statements `f(x, …); g(y, …); …` (`callStmtKinds cs`, possibly
@@ -49,10 +51,10 @@ theorem definition_body {ts : Array LToken} {i b j n s ds : Nat}
 
 /-- **The `run` module with a statement body parses back, up to locations.** -/
 theorem parseTokens_stmtBody {ts : Array LToken} {st : SType} {body : List Token}
-    {ws : List (Instr Loc)} {d : Nat} (hs : BodyStmtsFrom ts body ws d) (hd60 : d ≤ 60)
+    {ws : List (Instr Loc)} {d : Nat} (hs : BodyStmtsFrom ts body ws d) (hd : d ≤ 64 * ts.size + 60)
     (h : ts.toList.map (·.tok) = stmtModKinds st.name body) :
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = bodyModuleAst st.full ws :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.BodyModuleParse.parseTokens_stmtBody hs hd60 h
+  Proofs.Wasm.Wax.Full.Decompile.Param.BodyModuleParse.parseTokens_stmtBody hs hd h
 
 /-- **Flat call-statement bodies**: any list of `CallSpec` statements `f(x, …); …` parses back.
 Each statement is a named callee applied to a non-empty list of identifier arguments, without

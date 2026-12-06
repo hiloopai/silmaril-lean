@@ -39,6 +39,28 @@ def parseCheck : Bool :=
 
 #guard parseCheck
 
+/-- `let x_2: i64 = (x_0 + x_1) * x_0; return x_2;` under the bound parameters. -/
+def letRetText : String :=
+  "type t_0 = fn(i64, i64) -> i64;\n#[export = \"run\"]\n" ++
+  "fn f_0: t_0(x_0: i64, x_1: i64) -> i64 {\n    let x_2: i64 = (x_0 + x_1) * x_0;\n" ++
+  "    return x_2;\n}\n"
+
+def letRetTree : OpTree := .bin .mul (.bin .add (.param 0) (.param 1)) (.param 0)
+
+def letRetLex : Bool :=
+  match lex letRetText.toUTF8 with
+  | .ok ts => ts.toList.map (·.tok) == boundModKinds .i64 (letRetKinds .i64 letRetTree)
+  | .error _ => false
+
+#guard letRetLex
+
+def letRetParse : Bool :=
+  match parseString letRetText with
+  | .ok p => relocModule Loc.dummy p == boundModuleAst .i64 (letRetWax .i64 letRetTree)
+  | .error _ => false
+
+#guard letRetParse
+
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.BoundBodyParse.Tests

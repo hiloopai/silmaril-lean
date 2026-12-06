@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundBodyParse.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBodyModuleParse
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeModuleParse
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamArgListParse
 import all Init.Data.Range.Basic
 
 @[expose] public section
@@ -143,7 +144,7 @@ theorem parseTokens_bound {ts : Array LToken} {t : Silmaril.Wasm.IntType} {body 
 
 /-- **The two-parameter module with a statement body parses back, up to locations.** -/
 theorem parseTokens_boundBody {ts : Array LToken} {t : Silmaril.Wasm.IntType} {body : List Token}
-    {ws : List (Instr Loc)} {d : Nat} (hs : BoundStmtsFrom ts body ws d) (hd60 : d ≤ 60)
+    {ws : List (Instr Loc)} {d : Nat} (hs : BoundStmtsFrom ts body ws d) (hd : d ≤ 64 * ts.size + 60)
     (h : ts.toList.map (·.tok) = boundModKinds t body) :
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = boundModuleAst t ws := by
   have hsz : 2 ≤ ts.size := by
@@ -174,5 +175,61 @@ theorem boundStmts_calls {ts : Array LToken} {t : Silmaril.Wasm.IntType} (cs : L
     rw [h']
     simp [boundPrefixKinds]
   exact stmtSeq_calls cs 34 _ h34
+
+/-- `let x_2: T = e; return x_2;` before `}` is a `StmtSeq` at every fuel from
+`16 * e.size + 17`, for any operator tree `e`. -/
+theorem boundStmts_letRet {ts : Array LToken} {t : Silmaril.Wasm.IntType} (e : OpTree)
+    (h : ts.toList.map (·.tok) = boundModKinds t (letRetKinds t e)) :
+    BoundStmtsFrom ts (letRetKinds t e) (letRetWax t e) (16 * e.size + 17) := by
+  intro n hn
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 16 * e.size + 17 := ⟨n - (16 * e.size + 17), by omega⟩
+  have h34 : (KL ts).drop 34 = .let_ :: .ident (Convert.localName 2) :: .colon ::
+      .ident (sty t).name :: .equal :: (e.kinds 0 ++ .semi :: .return_ ::
+        .ident (Convert.localName 2) :: .semi :: .rbrace :: [.eof]) := by
+    have h' : KL ts = boundPrefixKinds t ++ (letRetKinds t e ++ [.rbrace, .eof]) := by
+      simpa [KL, boundModKinds] using h
+    rw [h', sty_name]
+    simp [boundPrefixKinds, letRetKinds]
+  have h39 : (KL ts).drop (34 + 5) = e.kinds 0 ++ .semi :: (.return_ ::
+      .ident (Convert.localName 2) :: .semi :: .rbrace :: [.eof]) := by
+    have := fdrop_add (l := [.let_, .ident (Convert.localName 2), .colon, .ident (sty t).name,
+      .equal]) (r := e.kinds 0 ++ .semi :: .return_ :: .ident (Convert.localName 2) :: .semi ::
+        .rbrace :: [.eof]) (by rw [h34]; rfl)
+    simpa using this
+  obtain ⟨x, k, he, hw, _⟩ := Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeParse.frun_expr_tree e.size e (le_refl _) m 0 .semi _ (34 + 5) h39
+    (Or.inl (by simp))
+  obtain ⟨l₁, l₁', hst1⟩ := StmtListParse.statement_let_typed (n := m + 16 * e.size + 16) h34 he
+  have hq1 : (KL ts).drop (34 + 5 + (e.kinds 0).length) = .semi :: (.return_ ::
+      .ident (Convert.localName 2) :: .semi :: .rbrace :: [.eof]) := fdrop_add h39
+  have hr : (KL ts).drop (34 + 5 + (e.kinds 0).length + 1) = .return_ ::
+      .ident (Convert.localName 2) :: .semi :: .rbrace :: [.eof] := fdrop_succ hq1
+  obtain ⟨lx, hx⟩ := Proofs.Wasm.Wax.Full.Decompile.Param.ArgListParse.frun_expr_ident
+    (m := m + 16 * e.size + 14) (mp := 0) (fdrop_succ hr) ⟨by simp, by simp, by simp⟩
+    (Or.inl (by simp))
+  obtain ⟨l₂, hst2⟩ := StmtListParse.statement_return (n := m + 16 * e.size + 16) hr rfl hx
+  have hq2 : (KL ts).drop (34 + 5 + (e.kinds 0).length + 1 + 1 + 1) = .semi :: .rbrace :: [.eof] :=
+    fdrop_succ (fdrop_succ hr)
+  have hend : 34 + 5 + (e.kinds 0).length + 1 + 1 + 1 + 1 = 34 + (letRetKinds t e).length := by
+    simp [letRetKinds]; omega
+  refine ⟨[mkI (.let_ [(some ⟨Convert.localName 2, l₁⟩, some (sty t).full)] (some x)) l₁',
+    mkI (.return_ (some (mkI (.get ⟨Convert.localName 2, lx⟩) lx))) l₂], ?_, ?_⟩
+  · refine StmtListParse.stmtSeq_cons h34 StmtListParse.stmtHead_let (by omega) hst1 hq1 ?_
+    refine StmtListParse.stmtSeq_cons hr StmtListParse.stmtHead_return (by omega) hst2 hq2 ?_
+    rw [hend]
+    exact StmtListParse.stmtSeq_nil
+  · simp only [List.map_cons, List.map_nil, letRetWax]
+    rw [← hw]
+    cases t <;> rfl
+
+/-- **`let x_2: T = e; return x_2;` under the bound parameters parses back**, for every operator
+tree `e`, with no hypotheses. -/
+theorem parseTokens_letRet {ts : Array LToken} {t : Silmaril.Wasm.IntType} (e : OpTree)
+    (h : ts.toList.map (·.tok) = boundModKinds t (letRetKinds t e)) :
+    ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = boundModuleAst t (letRetWax t e) := by
+  have hks := size_le_kinds 0 e
+  have hlen := congrArg List.length h
+  simp only [List.length_map, Array.length_toList, boundModKinds, boundPrefixKinds, letRetKinds,
+    List.length_append, List.length_cons, List.length_nil] at hlen
+  exact parseTokens_boundBody (boundStmts_letRet e h) (by omega) h
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.BoundBodyParse
