@@ -57,6 +57,19 @@ theorem frun_i32_lit {ts : Array LToken} {i n : Nat} {b : BitVec Silmaril.Wasm.I
     simp [signed, Silmaril.Wasm.Wax.Full.Decompile.Convert.mk, relocInstr, relocDesc, relocHints, mkI, Instr.ofDesc]
     rfl
 
+theorem frun_i32_neg_lit {ts : Array LToken} {i n : Nat} {b : BitVec 32} {u : Token}
+    {r : List Token} (h : (KL ts).drop i = i32NegLitKinds b ++ u :: r)
+    (hu : Stops 0 u) (hn : b.toInt < 0) :
+    ∃ e, frun (expr ts (n + 4) 0 false) i =
+      .ok ((e, .plain), i + 2) ∧
+      relocInstr Loc.dummy e = litWax .i32 b := by
+  have h' : (KL ts).drop i = litKinds true (toString b.toInt.natAbs) ++ u :: r := by
+    simpa [i32NegLitKinds, litKinds]
+  obtain ⟨e, he, hl⟩ := frun_expr_lit (n := n) h' hu
+  refine ⟨e, he, ?_⟩
+  rw [hl]
+  simp [LitAt, litWax, signed, hn]
+
 
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse
