@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.Preexec.ActionMap.Defs
+public import Silmaril.Cerberus.Bmc.Preexec.Source.Defs
 
 public section
 
@@ -78,5 +79,36 @@ theorem posByRoleProof (m : Table) (prod : Edges) (thread : ActionId → Int)
     simp only [resolve, Option.bind_eq_bind, Option.pure_def] at ih
     simp [resolve, ha, hb, List.mapM_cons, Option.bind_eq_bind,
       ih (fun _ _ hm => h _ _ (List.mem_cons_of_mem _ hm))]
+
+theorem sourcePartitionOrderProof {σ : Type} (m : Table) (parents : Parents) (init : Int)
+    (actions : List Row) (prod : Edges) (deps : Deps) (o : Projected) (s : SourceInput σ)
+    (h : project m parents init actions prod deps = some o)
+    (supply : actions.map Row.id = s.actions.map Action.id) (order : prod = s.order)
+    (thread : ActionId → Int)
+    (roles : ∀ a b, (a,b) ∈ prod → m a = some ⟨a,thread a⟩ ∧ m b = some ⟨b,thread b⟩)
+    (initial : ∀ a ∈ actions, (a.tid == init) = (s.threadOf a.id == s.initialThread))
+    (same : ∀ a b, (a,b) ∈ prod → (thread a == thread b) = (s.threadOf a == s.threadOf b)) :
+    o.initial.map Row.id = s.build.initialActions.map Action.id ∧
+      o.ordinary.map Row.id = s.build.actions.map Action.id ∧ o.po = s.build.po := by
+  obtain ⟨rs,_,_,_,resolved,_,_,_,ordinary,ini,po,_,_⟩ := (exactProof m parents init actions prod deps o).mp h
+  have rsEq := Option.some.inj (resolved.symm.trans (posByRoleProof m prod thread roles))
+  subst rs
+  let isInitial := fun id => s.threadOf id == s.initialThread
+  have hi : actions.filter (·.tid == init) = actions.filter (isInitial ∘ Row.id) :=
+    List.filter_congr fun a ha => initial a ha
+  have ho : actions.filter (·.tid != init) = actions.filter ((!isInitial ·) ∘ Row.id) :=
+    List.filter_congr fun a ha => congrArg (! ·) (initial a ha)
+  have ht : prod.filter (fun (a,b) => thread a == thread b) =
+      prod.filter (fun (a,b) => s.threadOf a == s.threadOf b) :=
+    List.filter_congr fun (a,b) he => same a b he
+  refine ⟨?_,?_,?_⟩
+  · rw [ini,hi,← List.filter_map,supply,List.filter_map]
+    rfl
+  · rw [ordinary,ho,← List.filter_map,supply,List.filter_map]
+    rfl
+  · rw [po,List.filter_map,List.map_map]
+    change (prod.filter (fun (a,b) => thread a == thread b)).map (fun (a,b) => (a,b)) = _
+    rw [ht, order]
+    simp [SourceInput.build]
 
 end Silmaril.Cerberus.Bmc.Preexec.ActionMap

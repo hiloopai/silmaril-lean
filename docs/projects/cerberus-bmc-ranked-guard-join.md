@@ -49,8 +49,8 @@ binder supplies on the zero-prefix case and on nonempty prefixes with
 both equal and unequal reads. The two-store 17→18→17 case also runs from a
 decoded satisfying pinned assignment with altered unused selectors and
 clocks. It uses existing typed/runtime inputs, not receipt relations.
-It compares the full ordered static activity list, raw candidate product
-order, post-projection `po`, and projected `ctrl`. The raw comparison is
+It exercises the ordered static activity, raw candidate order, and
+projected `po` proofs, and checks projected `ctrl`. The raw comparison is
 against `Generic.source.order`; the projected one is against
 `Generic.preexec.po`, not the active ranked structural order or CAT's
 `sb`. Unchanged receipt checks remain separate.
@@ -80,9 +80,32 @@ edges. Discharging these local checks solely from `selectSuffix` and
 inline registration, without running the additional subpasses, is not
 proved here.
 
-Partition and projected `po` and `ctrl` comparisons remain regressions.
-In particular, an ordinary-`po` proof must compare endpoint roles in the
-post-promotion map, align scoped thread `0` with the generic ordinary
-thread parameter, and exclude Create from the same-thread filter. Neither
-raw order nor the projected relation is identified with active order or
-CAT `sb`. There is no whole-checker parity or completeness claim.
+## Post-promotion projection
+
+`Scoped.Origin` retains the actual initialized map and reader replay,
+the independent cache derivation, and emission distinctness and
+freshness facts. `Origin.finalRoles` uses those equations and the scoped
+map-write theorem to recover the roles on the actual final map: Create
+has thread `-1`, the explicit initializer Store has thread `0`, and
+*every* reader leaf, including the inactive arm, has thread `0`. The
+reader tree's candidate endpoints belong to its static ID inventory;
+adding the initializer leaves covers the complete raw candidate list.
+
+`ActionMap.project_source_partition_order` compares the ordered initial
+and ordinary ID lists and the ordered `po` list. It uses supplied rows
+for partition and resolved final roles for the same-thread filter. It
+requires agreement of those tests, not numeric equality of the thread
+tags. In `GuardJoin.projected_alignment`, the scoped tags `-1`/`0` thus
+correspond to the generic `tid+1`/`tid` classes for any `tid`. This
+comparison preserves edge direction and duplicates. The result proves
+that Create is alone in the initial partition and has no `po` endpoint;
+the explicit Store is ordinary and can be a `po` source, not a target.
+
+`projectedRun` checks the same conditions as `alignedRun` and returns
+both raw and projected agreements without comparing the outputs. The
+zero-, one-, and two-prefix regressions use generic thread `22` and
+scoped thread `0`, including the noncanonical decoded assignment.
+The projected `ctrl` comparison remains a regression. Neither raw
+order nor projected `po` is identified with active ranked order or CAT
+`sb`. The local reader cuts and the upstream allocator/SSA/inline
+realization remain separate; there is no whole-checker parity claim.

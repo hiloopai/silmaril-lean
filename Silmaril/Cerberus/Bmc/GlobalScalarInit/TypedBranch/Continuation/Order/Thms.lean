@@ -43,4 +43,9 @@ theorem Tree.weak_order (l r : Tree) (lu ru : Nat) (nd : l.plan.ids.Nodup) :
       cartesian (l.plan.ids.filter (fun i => l.positiveWrites.contains i)) r.plan.ids ++ l.plan.po ++ r.plan.po := by
   rw [l.effective nd]; rfl
 
+/-- Every candidate has both endpoints among the tree's static emissions,
+independently of activity and of the final map. -/
+theorem Tree.plan_endpoints (t : Tree) {a b : ActionId} (h : (a,b) ∈ t.plan.po) :
+    a ∈ t.plan.ids ∧ b ∈ t.plan.ids := planEndpointsProof t a b h
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order

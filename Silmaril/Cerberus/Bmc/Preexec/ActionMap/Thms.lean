@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.Preexec.ActionMap.Defs
+public import Silmaril.Cerberus.Bmc.Preexec.Source.Defs
 import Silmaril.Proofs.Cerberus.Bmc.Preexec.ActionMap
 
 public section
@@ -48,5 +49,21 @@ theorem resolve_roles (m : Table) (prod : Edges) (thread : ActionId → Int)
     (h : ∀ a b, (a,b) ∈ prod → m a = some ⟨a,thread a⟩ ∧ m b = some ⟨b,thread b⟩) :
     resolve m prod = some (prod.map fun (a,b) => (⟨a,thread a⟩,⟨b,thread b⟩)) :=
   posByRoleProof m prod thread h
+
+/-- Compare the ordered ID partition and ordinary-`po` of two filtering
+interfaces without equating their numeric thread tags. Initial tests are
+compared on supplied rows; same-thread tests use *resolved* candidate
+endpoints. Direction, order, and multiplicity are unchanged. -/
+theorem project_source_partition_order {σ : Type} (m : Table) (parents : Parents) (init : Int)
+    (actions : List Row) (prod : Edges) (deps : Deps) (o : Projected) (s : SourceInput σ)
+    (h : project m parents init actions prod deps = some o)
+    (supply : actions.map Row.id = s.actions.map Action.id) (order : prod = s.order)
+    (thread : ActionId → Int)
+    (roles : ∀ a b, (a,b) ∈ prod → m a = some ⟨a,thread a⟩ ∧ m b = some ⟨b,thread b⟩)
+    (initial : ∀ a ∈ actions, (a.tid == init) = (s.threadOf a.id == s.initialThread))
+    (same : ∀ a b, (a,b) ∈ prod → (thread a == thread b) = (s.threadOf a == s.threadOf b)) :
+    o.initial.map Row.id = s.build.initialActions.map Action.id ∧
+      o.ordinary.map Row.id = s.build.actions.map Action.id ∧ o.po = s.build.po :=
+  sourcePartitionOrderProof m parents init actions prod deps o s h supply order thread roles initial same
 
 end Silmaril.Cerberus.Bmc.Preexec.ActionMap

@@ -53,4 +53,16 @@ theorem effectiveProof (t : Tree) (nd : t.plan.ids.Nodup) :
     t.plan.ids.filter (fun i => t.positiveWrites.contains i) = t.plan.positive := by
   exact filterProof (sublistProof t) nd _ (fun i _ => (List.contains_iff_mem).trans (writesProof t i).symm)
 
+theorem planEndpointsProof (t : Tree) (a b : ActionId) (h : (a,b) ∈ t.plan.po) :
+    a ∈ t.plan.ids ∧ b ∈ t.plan.ids := by
+  have memCartesian (xs ys : List ActionId) : (a,b) ∈ cartesian xs ys ↔ a ∈ xs ∧ b ∈ ys := by
+    simp [cartesian]
+  induction t with
+  | silent => simp [Tree.plan] at h
+  | leaf => simp [Tree.plan] at h
+  | join l r hl hr => simp only [Tree.plan,List.mem_append] at h ⊢; grind
+  | seq mode _ _ l r hl hr =>
+    have sub := (sublistProof l).subset
+    cases mode <;> simp only [Tree.plan,List.mem_append,memCartesian] at h ⊢ <;> grind
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order

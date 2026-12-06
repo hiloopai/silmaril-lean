@@ -50,9 +50,19 @@ structure Result (p : TypedProfile.FileProjection) (fuel : Nat) (source : Body) 
 comparison to any ranked inventory. -/
 structure Origin {p fuel source} (a : Inputs) (o : Result p fuel source) : Prop where
   registered : ∃ inline, o.scope = a.tables.scope inline a.condition
-  rawOrder : ∃ i j, a.globalEmit (Stage.path .create) = some i ∧
-    a.globalEmit (Stage.path .store) = some j ∧
-    o.raw.prod = (readerInput [⟨i,-1⟩,⟨j,0⟩] [(i,j)] o.reader 0 o.taint.deps).prod
+  rawInput : ∃ i j, a.globalEmit (Stage.path .create) = some i ∧
+    a.globalEmit (Stage.path .store) = some j ∧ i ∉ o.reader.ids ∧ j ∉ o.reader.ids ∧
+    o.raw = readerInput [⟨i,-1⟩,⟨j,0⟩] [(i,j)] o.reader 0 o.taint.deps
+  derivedCache : ActionCache.derive o.scope fuel [] source = some o.cache
+  distinct : o.tree.plan.ids.Nodup
+  mapReplay : ∃ seed, GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) 0 = some seed ∧
+    MapWrites.replay 0 o.cache.cache seed o.tree = some o.finalMap
+
+theorem Origin.rawOrder {p fuel source} {a : Inputs} {o : Result p fuel source} (h : Origin a o) :
+    ∃ i j, a.globalEmit (Stage.path .create) = some i ∧ a.globalEmit (Stage.path .store) = some j ∧
+    o.raw.prod = (readerInput [⟨i,-1⟩,⟨j,0⟩] [(i,j)] o.reader 0 o.taint.deps).prod := by
+  obtain ⟨i,j,hi,hj,_,_,he⟩ := h.rawInput
+  exact ⟨i,j,hi,hj,congrArg Preexec.ActionMap.Input.prod he⟩
 
 /-- The parameter-free, single-global `do_file` slice. Compute source inline
 registration, the full guarded body and cache, and resolved order. The
@@ -72,20 +82,23 @@ def buildChecked {p loc marker ci source raw budget rows}
     let reader : Output := ⟨evaluated.actions,tree.plan.po⟩
     let ⟨aId,ha⟩ ← (a.globalEmit (Stage.path .create)).attach
     let ⟨bId,hb⟩ ← (a.globalEmit (Stage.path .store)).attach
-    if tree.plan.ids.contains aId || tree.plan.ids.contains bId then none else pure ()
+    let ⟨fresh⟩ ← if hf : aId ∉ tree.plan.ids ∧ bId ∉ tree.plan.ids then some (PLift.up hf) else none
     let tid := ParentScope.initial.current
-    let seed ← GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) tid
+    let ⟨seed,hseed⟩ ← (GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) tid).attach
     let preOrder := Preexec.ActionMap.Writes.install seed (MapWrites.first tid tree)
     let taintScope : Taint.Scope := ⟨s,cache.cache,Preexec.ActionMap.Writes.roles preOrder,fun _ => none⟩
     let deps ← Taint.walkWith taintScope a.pureExpand fuel [] (Taint.globals [p.global.name]) source
-    let m ← MapWrites.replay tid cache.cache seed tree
+    let ⟨m,hm⟩ ← (MapWrites.replay tid cache.cache seed tree).attach
     let input := readerInput [⟨aId,-1⟩,⟨bId,tid⟩] [(aId,bId)] reader tid deps.deps
     let ⟨o,hp⟩ ← (Preexec.ActionMap.project (Preexec.ActionMap.Writes.roles m)
       ParentScope.initial.parents (-1) input.actions input.prod input.deps).attach
     return ⟨⟨s,cache,tree,reader,input,preOrder,m,deps,o,
       ParentScope.check_of_resolve p.global.shape s fuel [] source tree ht,
       proof.2,proof.1,rfl,hp,ParentScope.empty_asw _ _ _ _ hp,evaluated,he,ht,rfl⟩,
-      ⟨⟨entries.lookup,rfl⟩,⟨aId,bId,ha,hb,rfl⟩⟩⟩
+      ⟨⟨entries.lookup,rfl⟩,⟨aId,bId,ha,hb,
+        by change aId ∉ evaluated.actions.map Prod.fst; exact proof.1.symm ▸ fresh.1,
+        by change bId ∉ evaluated.actions.map Prod.fst; exact proof.1.symm ▸ fresh.2,
+        rfl⟩,hc,nd,⟨seed,hseed,hm⟩⟩⟩
   else none
 
 @[expose] def build {p loc marker ci source raw budget rows}

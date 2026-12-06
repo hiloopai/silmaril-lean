@@ -40,6 +40,21 @@ private meta def finalMap : Table
       (fun p => p.deps.ctrl == [(1,2)]) do
     throw (IO.userError "dependency membership used unresolved keys")
 
+-- Synthetic renaming of thread classes. Retain directed ordinary edges,
+-- including duplicates, but not Create-to-Store or its reverse.
+#eval show IO Unit from do
+  let rows : List Row := [⟨0,-1⟩,⟨2,0⟩,⟨1,0⟩]
+  let prod := [(2,1),(0,1),(1,2),(1,0),(2,1)]
+  let candidate : Silmaril.Cerberus.Bmc.Preexec.SourceInput Unit :=
+    ⟨rows.map (fun r => ⟨r.id,.pos,fun _ => true,"toy"⟩),23,
+      (fun i => if i == 0 then 23 else 22),fun _ => none,prod,⟨[],[],[]⟩⟩
+  let some actual := project (fun i => rows.find? (·.id == i)) (fun _ => none) (-1) rows prod ⟨[],[],[]⟩ |
+    throw (IO.userError "renamed thread projection")
+  unless actual.initial.map Row.id == candidate.build.initialActions.map (·.id) &&
+      actual.ordinary.map Row.id == [2,1] && actual.ordinary.map Row.id == candidate.build.actions.map (·.id) &&
+      actual.po == candidate.build.po && actual.po == [(2,1),(1,2),(2,1)] do
+    throw (IO.userError "ordered partition or directed candidate filtering changed")
+
 #eval show IO Unit from do
   let seed := Writes.install (fun _ => none) [⟨⟨1,-1⟩,false⟩,⟨⟨2,0⟩,false⟩]
   let some promoted := Writes.stepIds seed true [1] [2] | throw (IO.userError "strong rewrite")

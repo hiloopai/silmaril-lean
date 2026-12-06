@@ -16,6 +16,16 @@ variable {p : TypedProfile.FileProjection} {fuel : Nat} {q : Selected p fuel}
   {a : Ranked.Projection q slot} {l : LocationInput p} {tid : Nat}
   {z : Choices (ids (preexec a l tid)).length}
 
+theorem initializer_lookup (a : Ranked.Projection q slot) :
+    occurrenceId a .initializer (Stage.path .create) = some 0 ∧
+    occurrenceId a .initializer (Stage.path .store) = some 1 := initializerLookupProof a
+
+/-- The normalized source still supplies both initializer rows and all
+reader positions before either initial-thread or activity filtering. -/
+theorem source_supply (a : Ranked.Projection q slot) (l : LocationInput p) (tid : Nat) :
+    (source a l tid).actions.map Action.id = 0 :: 1 :: (inventory a tid).map Prod.fst :=
+  sourceSupplyProof a l tid
+
 /-- At arbitrary admitted prefix length, the successful scoped build and
 ranked source agree on the ordered static guards and the *raw* candidate
 list. The reader cut is local to the terminal frame. No prefix relation,

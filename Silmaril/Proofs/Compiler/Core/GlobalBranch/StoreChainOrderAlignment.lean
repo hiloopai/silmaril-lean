@@ -38,7 +38,7 @@ private theorem storesProof (a : Ranked.Projection q slot) (u : Inputs) (unique 
   have he := emitted_at a u r (a.path r).2 k hh hk hu
   simp [inputs,Tables.leaf,hk,he]
 
-private theorem initializerProof (a : Ranked.Projection q slot) :
+theorem initializerLookupProof (a : Ranked.Projection q slot) :
     occurrenceId a .initializer (Stage.path .create) = some 0 ∧
     occurrenceId a .initializer (Stage.path .store) = some 1 := by
   constructor
@@ -74,6 +74,14 @@ private theorem sourceProof (a : Ranked.Projection q slot) (l : LocationInput p)
   simp only [source,Projected.source,h.1,h.2]
   simp [Projected.walk,Branch.Body.walk,Branch.Body.branch,Fragment.seq,Branch.loadAction,Branch.storeAction,
     body,LocationInput.named,Projected.action,Projected.entry,Projected.aid,cartesian,List.append_assoc]
+
+theorem sourceSupplyProof (a : Ranked.Projection q slot) (l : LocationInput p) (tid : Nat) :
+    (source a l tid).actions.map Action.id = 0 :: 1 :: (inventory a tid).map Prod.fst := by
+  have h := (foldShape (a := a) a.prefixRanks).1
+  change (walk a).actions.map Action.id = _ at h
+  rw [(inventory_ids a tid).1]
+  simp [source,Projected.source,h,Projected.walk,Fragment.seq,Branch.Body.walk,Branch.Body.branch,
+    Branch.loadAction,Branch.storeAction,body,LocationInput.named,Projected.action,Projected.entry,Projected.aid]
 
 private theorem inventoryProof' (a : Ranked.Projection q slot) (tid : Nat) :
     let b := Ranked.taken q.body.spine a.initValue
@@ -124,8 +132,8 @@ theorem buildAlignProof (a : Ranked.Projection q slot) (l : LocationInput p) (ti
   constructor
   · rw [o.readerActions,hr,inventoryProof' a tid]
     simp only [ea]
-  · obtain ⟨i,j,h₁,h₂,rawEq⟩ := origin.rawOrder
-    have iii := initializerProof a
+  · obtain ⟨i,j,h₁,h₂,_,_,rawEq⟩ := origin.rawInput
+    have iii := initializerLookupProof a
     change occurrenceId a .initializer (Stage.path .create) = some i at h₁
     change occurrenceId a .initializer (Stage.path .store) = some j at h₂
     have e₁ := Option.some.inj (h₁.symm.trans iii.1)
