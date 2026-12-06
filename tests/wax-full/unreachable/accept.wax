@@ -33,3 +33,6 @@ fn r_h() -> f32 { unreachable; do { unreachable; }; }
 fn r_i() -> (i32, f32) { unreachable; do { unreachable; }; }
 fn r_j() -> f32 { throw c(); 0; 'l: do { br 'l; }; }
 fn r_n() -> f32 { throw c(); 'l: do { br 'l; }; }
+fn ifeq(k: i32) -> f64 { let a = if k { unreachable; 1.5; } else { 2.5; }; a; }
+fn flex(k: i32, y: f32) -> f32 { let a = if k { unreachable; 1; } else { y; }; a; }
+fn brdead(k: i32) -> f64 { let a = 'l: do { if k { br 'l 2.5; } unreachable; 1; }; a; }
