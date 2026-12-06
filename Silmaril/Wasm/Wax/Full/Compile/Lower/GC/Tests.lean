@@ -1328,9 +1328,9 @@ def moduleOf (recs : List RecType) : ModuleEnv :=
 def holeModule : ModuleEnv := moduleOf holeRecs
 
 /-- Elaborate a function body in module environment `env`; the diagnostic, if any. -/
-def diagIn (env : ModuleEnv) (params : List (String × ValType)) (body : List (Instr Loc)) :
-    Option Diag :=
-  match Elab.run env (elabFuncWith (cfgFor (GCEnv.ofModuleEnv env false))
+def diagIn (env : ModuleEnv) (params : List (String × ValType)) (body : List (Instr Loc))
+    (customDescriptors := false) : Option Diag :=
+  match Elab.run env (elabFuncWith (cfgFor (GCEnv.ofModuleEnv env customDescriptors))
       (params.map fun (n, t) => (some (id n), t)) [.i32] body l) with
   | .error d => some d
   | .ok _ => none
@@ -1435,6 +1435,16 @@ def sfStmt (t : String) (inner : Instr Loc) (k : Nat) : List (Instr Loc) :=
 #guard rejectsAt 3 (diagIn sfModule [] (sfStmt "SFC1" (xyAt 1 2) 94))
 #guard rejectsAt 3 (diagIn sfModule [] (sfStmt "SFNope" (xyAt 1 2) 95))
 #guard rejectsAt 3 (diagIn sfModule [] (sfStmt "SFW" (xyAt 1 2) 96))
+-- An exact reference alias (`RYE = &!Y`), with custom descriptors as the type requires: the
+-- `before_hole` diagnostic, at `y`'s value. Without the alias table, the witness's `k`.
+def sfExactModule : ModuleEnv :=
+  { sfModule with
+    aliases := sfModule.aliases ++ [("RYE", .ref ⟨false, .exact (id "Y")⟩)]
+    types := sfModule.types ++ [("SFRYE", (sfRecs "SFRYE" "RYE").head!.desc.2)]
+    recGroups := sfModule.recGroups ++ [["SFRYE"]] }
+#guard rejectsAt 2 (diagIn sfExactModule [] (sfStmt "SFRYE" (xyAt 1 2) 98) (customDescriptors := true))
+#guard rejectsAt 3 (diagIn { sfExactModule with aliases := [] } [] (sfStmt "SFRYE" (xyAt 1 2) 99)
+  (customDescriptors := true))
 -- A written inner name still wins (`S` declares `x` first).
 #guard rejectsAt 1 (diagIn sfModule [] (sfStmt "SFRY"
     (lit (some "S") [fv "x" (intAt 1 "1"), fv "y" (intAt 2 "2")]) 97))
