@@ -9,6 +9,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Executio
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -351,6 +352,65 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
   unless (TypedBranch.Prefixed.check wrong).isNone do
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
 
+private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
+    {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (prepared : Prepared c file seed base)
+    (u : Upstream) (es : List Emission) (m : Projected.Capture) : IO Unit := do
+  let some ch := TypedBranch.Prefixed.Chain.check c.projection 0 |
+    throw (IO.userError "captured chain: checked typed source")
+  let some e := m.executions.head? | throw (IO.userError "captured chain: first model")
+  let some store := es.find? (fun s => s.identity.root == .initializer && s.identity.origin == .store) |
+    throw (IO.userError "captured chain: initializer emission")
+  let some alloc := es.find? (fun s => s.identity.origin == .create) |
+    throw (IO.userError "captured chain: Create emission")
+  let num (tag : String) := (e.readout store.aid tag).bind (fun x => Projected.addressValue e x.value)
+  let some addr := num "base" | throw (IO.userError "captured chain: observed PNVI base")
+  let some last := num "max" | throw (IO.userError "captured chain: observed PNVI maximum")
+  let some (.write initial) := TypedBranch.Prefixed.Chain.Generic.Receipt.observed e store.aid |
+    throw (IO.userError "captured chain: observed initializer operand")
+  -- Supply the model-side setup for this fixture, independently of the Raw address.
+  let o : Observations := ⟨alloc.aid,store.aid,1,⟨addr⟩,(last-addr+1).toNat,4,TargetBounds.low,TargetBounds.high,some initial⟩
+  let some (PLift.up accepted) := if h : o.Accepted c.projection.global then some (PLift.up h) else none |
+    throw (IO.userError "captured chain: model-side location input")
+  let loc : TypedBranch.Prefixed.Chain.Generic.LocationInput c.projection := ⟨⟨c.projection.global,o,accepted⟩,rfl⟩
+  let a := TypedBranch.Prefixed.Chain.Ranked.project ch prepared.slot
+  let some g := TypedBranch.Prefixed.Chain.Generic.check a loc 22 |
+    throw (IO.userError "captured chain: checked inventory")
+  let some k := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u es |
+    throw (IO.userError "captured chain: static receipt")
+  let some en := Enumerator.decode (← fixture "enumerator") | throw (IO.userError "enumerator")
+  let some cat := CatSource.decode (← fixture "cat-source") | throw (IO.userError "CAT source")
+  let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
+  let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
+  let some checked := sample m | throw (IO.userError "captured chain: sample receipt")
+  let _unique := k.bijective
+  let _agrees := checked.agrees (g.rankVertex a.guardRank)
+  unless idMap k.bindings == [(0,0),(1,1),(2,2),(3,3),(4,4),(5,5)] &&
+      (Cat.vertices (Preexec.ids (TypedBranch.Prefixed.Chain.Generic.preexec a loc 22)).length).map
+       (k.observedAt checked.execution) == [.unspecifiedCreate,.write 17,.read 17,.write 23,.inactive,.read 23].map some do
+    throw (IO.userError "captured chain: observed roles/activity/operands")
+  -- Static renumbering is a synthetic control; the model receipt is unchanged.
+  let f (id : Nat) := 100 + 3 * id
+  let edges := List.map fun (x,y) => (f x,f y)
+  let named := {u with rows := u.rows.map (fun row => {row with id := f row.id}),
+    initial := u.initial.map f, ordinary := u.ordinary.map f,
+    rawPo := edges u.rawPo, rawCtrl := edges u.rawCtrl, po := edges u.po, asw := edges u.asw, ctrl := edges u.ctrl}
+  let some mapped := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g named
+      ((es.map fun site => {site with aid := f site.aid}).reverse) |
+    throw (IO.userError "captured chain: rejected consistent static renumbering")
+  unless idMap mapped.bindings == (idMap k.bindings).map (fun (x,y) => (f x,y)) do
+    throw (IO.userError "captured chain: renumbered ID map")
+  let bad := es.map (fun s => if s.aid == store.aid then {s with aid := 99} else s)
+  unless (TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u bad).isNone do
+    throw (IO.userError "captured chain: accepted bad action ID")
+  let some guardId := k.upstreamId (g.rankVertex a.guardRank) | throw (IO.userError "mapped load")
+  let some readout := e.readout guardId "primitive" | throw (IO.userError "captured primitive")
+  let some (_, [arg]) := e.ast.app readout.value | throw (IO.userError "captured numeral")
+  -- Synthetic negative: keep the typed AST and graph/ordinal links, but stale the numeral.
+  let mutated := {e with ast.terms := e.ast.terms.set! arg (.int 18)}
+  let stale := {m with executions := [mutated]}
+  unless Projected.check stale en cat deps u && (sample stale).isNone do
+    throw (IO.userError "captured chain: stale operand control did not isolate alignment")
+
 #eval show IO Unit from do
   let input ← fixture "typed"
   let some c := TypedBranch.decode input | throw (IO.userError "typed capture")
@@ -366,8 +426,9 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
   checkPrefixed p
   let some k := check c (TypedBranch.Initialized.SlotRun.observations p.slot p.createId p.storeId)
     p.first u sites | throw (IO.userError "source certificate")
-  let some g := Projected.decode (← fixture "projected") >>= (·.executions.head?) |
-    throw (IO.userError "projection")
+  let some m := Projected.decode (← fixture "projected") | throw (IO.userError "projection")
+  let some g := m.executions.head? | throw (IO.userError "projected execution")
+  checkCapturedChain p u sites m
   unless p.pin && p.roles k.bindings && p.edges k.bindings g do throw (IO.userError "selected roles or edges")
   let swapped := k.bindings.map fun (e,t) =>
     ({e with aid := if e.aid == 3 then 4 else if e.aid == 4 then 3 else e.aid},t)
