@@ -1108,6 +1108,29 @@ Not covered:
 * empty-result blocks, and `loop`;
 * module profiles built on this, and render, parse, lowering and bytes.
 
+### Statement prefixes and nested hoisting
+
+`ReifiesP C code nt x pre w` (`Reify.Defs`) extends `Reifies` with the statements `pre` that
+production emits before the expression `w`. `Reifies` is the case `pre = []`
+(`reifiesP_of_reifies`, `reifies_of_reifiesP`).
+
+The composition theorems carry prefixes through operators with production's exact
+`Convert.assemble` cut, stated by the proof-free `binPre`/`binArg` and `unPre`/`unArg`:
+
+* `reifiesP_bin`, `reifiesP_fbin`, `reifiesP_fcmp`, `reifiesP_icmp`: for two operands without a
+  folding hazard, a non-empty second prefix forces the first operand to a statement, read back
+  through a hole;
+* `reifiesP_funop`: under a float unary operator, a foldable operand joins the prefix.
+
+`forest_reifiedP` gives the function body `pre ++ [w]`. They rest on generic lemmas (`check2`,
+`fold2`, `assemble2`, `check1`, `fold1`, `assemble1_hazard`) parametrized by the instruction's
+validator step and node equation.
+
+`exHoistLeft`, `exHoistRight` and `exHoistBoth` are kernel-checked nested instances.
+`Reify.Tests` checks the same three shapes against production's function body. This is a
+conversion-level relation; folding it into the `ETree` module theorem (hoisting anywhere, not
+only at the root) is a separate step.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.

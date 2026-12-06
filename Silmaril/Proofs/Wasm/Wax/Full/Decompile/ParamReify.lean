@@ -32,6 +32,10 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 * `reifies_funop`, `assemble_funop_inline`, `assemble_funop_foldable` and `term_funop_foldable`:
   float unary operators. `needsUnfoldable` is true, so `Convert.assemble` cuts before a
   `foldable` operand. The two `assemble` lemmas compute both outcomes.
+* `ReifiesP` composition: `check2`/`fold2`/`assemble2` (two operands, no hazard) and
+  `check1`/`fold1`/`assemble1_hazard` (one operand, hazard) are generic in the instruction. They
+  take its validator step and node equation, and compute production's cut on prefixed
+  operands. `reifiesP_two` and `reifiesP_hazard` package them, and each operator is an instance.
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -896,5 +900,239 @@ theorem forest_funop_foldable {C : Context} {t : FloatType} (o : FloatUnOp) {ca 
       .ok ([wa, funopWax o Convert.hole], []) := by
   simp only [Convert.forest, Convert.terms, term_funop_foldable o ha hf tys' d]
   rfl
+
+/-! ## Statement prefixes: generic composition -/
+
+/-- The validation equation of a reified code. -/
+def CheckEq (C : Context) (code : List Instr) (t : CValType) : Prop :=
+  ∀ (S : List CValType) (g : Option (List CValType)) (rest : List Instr),
+    checkSeq atomC tyOkC C S false g (code ++ rest) = checkSeq atomC tyOkC C (S ++ [t]) false g rest
+
+/-- The fold equation of a reified code. -/
+def FoldEq (C : Context) (code : List Instr) (t : CValType) (x : Fold.Term) : Prop :=
+  ∀ (S : List CValType) (stk : List Fold.Entry) (rest : List Instr),
+    Fold.foldSeq Stack.oracle ⟨C, S, false⟩ stk (code ++ rest) =
+      Fold.foldSeq Stack.oracle ⟨C, S ++ [t], false⟩ ((x, 1) :: stk) rest
+
+theorem check2 {C : Context} {ca cb : List Instr} {ta tb : CValType} {tr : NumType} {h : Instr}
+    (hca : CheckEq C ca ta) (hcb : CheckEq C cb tb)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [ta, tb]) h = some (.normal 2 [] [Ty.num tr])) :
+    CheckEq C (ca ++ cb ++ [h]) (Ty.num tr) := by
+  intro S g rest
+  simp only [List.append_assoc]
+  rw [hca, hcb]
+  simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+    padStack_zero, List.append_assoc, List.cons_append, List.nil_append]
+  rw [hci S]
+  simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte]
+  have hs : List.take ((S ++ [ta, tb]).length - 2) (S ++ [ta, tb]) = S := by simp
+  rw [show C.initLocals [] = C from rfl, hs]
+  have h2 : 2 - (S ++ [ta, tb]).length = 0 := by simp
+  rw [h2]
+  cases checkSeq atomC tyOkC C (S ++ [Ty.num tr]) false g rest with
+  | none => rfl
+  | some r => obtain ⟨a, b, c⟩ := r; simp
+
+theorem fold2 {C : Context} {ca cb : List Instr} {ta tb : CValType} {tr : NumType} {h : Instr}
+    {xa xb : Fold.Term} (hca : FoldEq C ca ta xa) (hcb : FoldEq C cb tb xb)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [ta, tb]) h = some (.normal 2 [] [Ty.num tr]))
+    (hb : ∀ s, Fold.foldBodies Stack.oracle s h = []) :
+    FoldEq C (ca ++ cb ++ [h]) (Ty.num tr) (.node (Fold.head h) 0 [xa, xb] []) := by
+  intro S stk rest
+  simp only [List.append_assoc]
+  rw [hca, hcb]
+  have hc := hci S
+  simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+    Bool.false_eq_true, ↓reduceIte, padStack_zero, List.append_assoc, List.cons_append,
+    List.nil_append, hc]
+  have hs : List.take ((S ++ [ta, tb]).length - 2) (S ++ [ta, tb]) = S := by simp
+  simp only [List.length_cons, List.length_nil, hs, show C.initLocals [] = C from rfl]
+  simp only [Stack.oracle] at hb
+  simp only [Fold.push, hb]
+  rfl
+
+/-- **Production's cut for two operands without a folding hazard.** -/
+theorem assemble2 (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Instr)
+    (f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc)
+    (hcap : Convert.capacity h 2 = 2) (hhaz : Convert.needsUnfoldable h = false)
+    (hnode : ∀ a b, Convert.node tys' d h [a, b] [] = .ok (f a b, []))
+    (pa pb : List (Wax.Full.Instr Wax.Full.Loc)) (wa wb : Wax.Full.Instr Wax.Full.Loc)
+    (hpa : Convert.hasParams wa = false) (hpb : Convert.hasParams wb = false) :
+    Convert.assemble tys' d h 0 [(pa, wa, []), (pb, wb, [])] [] =
+      .ok (binPre pa wa pb, f (binArg wa pb) wb, []) := by
+  cases pb with
+  | nil =>
+    cases pa with
+    | nil =>
+      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg]
+      simp only [hnode]
+    | cons a pa =>
+      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg, List.zipIdx]
+      simp only [hnode]
+  | cons b pb =>
+    cases pa with
+    | nil =>
+      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg, List.zipIdx]
+      simp only [hnode]
+    | cons a pa =>
+      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg, List.zipIdx]
+      simp only [hnode]
+
+theorem check1 {C : Context} {ca : List Instr} {ta : CValType} {tr : NumType} {h : Instr}
+    (hca : CheckEq C ca ta)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [ta]) h = some (.normal 1 [] [Ty.num tr])) :
+    CheckEq C (ca ++ [h]) (Ty.num tr) := by
+  intro S g rest
+  rw [List.append_assoc, hca]
+  simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+    padStack_zero]
+  rw [hci S]
+  simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, List.length_append,
+    List.length_cons, List.length_nil, Nat.add_sub_cancel, List.take_left']
+  rw [show C.initLocals [] = C from rfl, show 1 - (S.length + (0 + 1)) = 0 by omega]
+  cases checkSeq atomC tyOkC C (S ++ [Ty.num tr]) false g rest with
+  | none => rfl
+  | some r => obtain ⟨a, b, c⟩ := r; simp
+
+theorem fold1 {C : Context} {ca : List Instr} {ta : CValType} {tr : NumType} {h : Instr}
+    {xa : Fold.Term} (hca : FoldEq C ca ta xa)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [ta]) h = some (.normal 1 [] [Ty.num tr]))
+    (hb : ∀ s, Fold.foldBodies Stack.oracle s h = []) :
+    FoldEq C (ca ++ [h]) (Ty.num tr) (.node (Fold.head h) 0 [xa] []) := by
+  intro S stk rest
+  rw [List.append_assoc, hca]
+  have hc := hci S
+  simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+    Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, List.length_append, List.length_cons,
+    List.length_nil, Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl]
+  simp only [Stack.oracle] at hb
+  simp only [Fold.push, hb]
+  rfl
+
+/-- **Production's cut for one operand under a folding hazard.** -/
+theorem assemble1_hazard (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Instr)
+    (f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc)
+    (hcap : Convert.capacity h 1 = 1) (hhaz : Convert.needsUnfoldable h = true)
+    (hnode : ∀ a, Convert.node tys' d h [a] [] = .ok (f a, []))
+    (p : List (Wax.Full.Instr Wax.Full.Loc)) (w : Wax.Full.Instr Wax.Full.Loc)
+    (hp : Convert.hasParams w = false) :
+    Convert.assemble tys' d h 0 [(p, w, [])] [] = .ok (unPre p w, f (unArg w), []) := by
+  cases hf : Convert.foldable w
+  · cases p with
+    | nil => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode]
+    | cons a p => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode, List.zipIdx]
+  · cases p with
+    | nil => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode]
+    | cons a p => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode, List.zipIdx]
+
+theorem reifiesP_of_reifies {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
+    {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w) : ReifiesP C code nt x [] w :=
+  ⟨h.check, h.fold, h.conv, h.noParams⟩
+
+theorem reifies_of_reifiesP {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
+    {w : Wax.Full.Instr Wax.Full.Loc} (h : ReifiesP C code nt x [] w) : Reifies C code nt x w :=
+  ⟨h.check, h.fold, h.conv, h.noParams⟩
+
+/-- **Two operands without a folding hazard, with prefixes.** -/
+theorem reifiesP_two {C : Context} {ca cb : List Instr} {na nb tr : NumType} {h : Instr}
+    {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    {f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca na xa pa wa) (hb : ReifiesP C cb nb xb pb wb)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [Ty.num na, Ty.num nb]) h =
+      some (.normal 2 [] [Ty.num tr]))
+    (hbod : ∀ s, Fold.foldBodies Stack.oracle s h = [])
+    (hcap : Convert.capacity (Fold.head h) 2 = 2)
+    (hhaz : Convert.needsUnfoldable (Fold.head h) = false)
+    (hnode : ∀ tys' d a b, Convert.node tys' d (Fold.head h) [a, b] [] = .ok (f a b, []))
+    (hnp : ∀ a b, Convert.hasParams (f a b) = false) :
+    ReifiesP C (ca ++ cb ++ [h]) tr (.node (Fold.head h) 0 [xa, xb] [])
+      (binPre pa wa pb) (f (binArg wa pb) wb) where
+  check := check2 ha.check hb.check hci
+  fold := fold2 ha.fold hb.fold hci hbod
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv, hb.conv]
+    simp only [bind, Except.bind, pure, Except.pure]
+    exact assemble2 tys' d (Fold.head h) f hcap hhaz (hnode tys' d) pa pb wa wb ha.noParams
+      hb.noParams
+  noParams := hnp _ _
+
+/-- **One operand under a folding hazard, with a prefix.** -/
+theorem reifiesP_hazard {C : Context} {ca : List Instr} {na tr : NumType} {h : Instr}
+    {xa : Fold.Term} {pa : List (Wax.Full.Instr Wax.Full.Loc)} {wa : Wax.Full.Instr Wax.Full.Loc}
+    {f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca na xa pa wa)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [Ty.num na]) h = some (.normal 1 [] [Ty.num tr]))
+    (hbod : ∀ s, Fold.foldBodies Stack.oracle s h = [])
+    (hcap : Convert.capacity (Fold.head h) 1 = 1)
+    (hhaz : Convert.needsUnfoldable (Fold.head h) = true)
+    (hnode : ∀ tys' d a, Convert.node tys' d (Fold.head h) [a] [] = .ok (f a, []))
+    (hnp : ∀ a, Convert.hasParams (f a) = false) :
+    ReifiesP C (ca ++ [h]) tr (.node (Fold.head h) 0 [xa] []) (unPre pa wa) (f (unArg wa)) where
+  check := check1 ha.check hci
+  fold := fold1 ha.fold hci hbod
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv]
+    simp only [bind, Except.bind, pure, Except.pure]
+    exact assemble1_hazard tys' d (Fold.head h) f hcap hhaz (hnode tys' d) pa wa ha.noParams
+  noParams := hnp _
+
+/-! ## Statement prefixes: operator instances -/
+
+theorem reifiesP_bin {C : Context} {t : IntType} (o : IntBinOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca (.int t) xa pa wa) (hb : ReifiesP C cb (.int t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.intBinOp t o]) (.int t)
+      (.node (Fold.head (.intBinOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (binBody o (binArg wa pb) wb) :=
+  reifiesP_two ha hb (checkInstr_binOp C · t o) (fun _ => rfl) rfl rfl
+    (fun _ _ a b => by cases o <;> rfl) (fun _ _ => by cases o <;> rfl)
+
+theorem reifiesP_fbin {C : Context} {t : FloatType} (o : FloatBinOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca (.float t) xa pa wa) (hb : ReifiesP C cb (.float t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.floatBinOp t o]) (.float t)
+      (.node (Fold.head (.floatBinOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (fbinWax o (binArg wa pb) wb) :=
+  reifiesP_two ha hb (checkInstr_fbinOp C · t o) (fun _ => rfl) rfl rfl
+    (fun _ _ a b => by cases o <;> rfl) (fun _ _ => by cases o <;> rfl)
+
+theorem reifiesP_fcmp {C : Context} {t : FloatType} (o : FloatRelOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca (.float t) xa pa wa) (hb : ReifiesP C cb (.float t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.floatRelOp t o]) (.int .i32)
+      (.node (Fold.head (.floatRelOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (fcmpWax o (binArg wa pb) wb) :=
+  reifiesP_two ha hb (checkInstr_frelOp C · t o) (fun _ => rfl) rfl rfl
+    (fun _ _ a b => by simp only [Convert.node, fcmpWax, fcmpOp_eq]; rfl) (fun _ _ => rfl)
+
+theorem reifiesP_icmp {C : Context} {t : IntType} (o : IntRelOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca (.int t) xa pa wa) (hb : ReifiesP C cb (.int t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.intRelOp t o]) (.int .i32)
+      (.node (Fold.head (.intRelOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (icmpWax o (binArg wa pb) wb) :=
+  reifiesP_two ha hb (checkInstr_irelOp C · t o) (fun _ => rfl) rfl rfl
+    (fun _ _ a b => by simp only [Convert.node, icmpWax, icmpOp_eq]; rfl) (fun _ _ => rfl)
+
+theorem reifiesP_funop {C : Context} {t : FloatType} (o : FloatUnOp) {ca : List Instr}
+    {xa : Fold.Term} {pa : List (Wax.Full.Instr Wax.Full.Loc)} {wa : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca (.float t) xa pa wa) :
+    ReifiesP C (ca ++ [.floatUnOp t o]) (.float t) (.node (Fold.head (.floatUnOp t o)) 0 [xa] [])
+      (unPre pa wa) (funopWax o (unArg wa)) :=
+  reifiesP_hazard ha (checkInstr_funOp C · t o) (fun _ => rfl) rfl rfl
+    (fun tys' d a => node_funop tys' d t o a) (fun _ => by cases o <;> rfl)
+
+/-- A prefix-reified body converts, as a function body, to its prefix and then its expression. -/
+theorem forest_reifiedP {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
+    {pre : List (Wax.Full.Instr Wax.Full.Loc)} {w : Wax.Full.Instr Wax.Full.Loc}
+    (h : ReifiesP C code nt x pre w) (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
+    Convert.forest tys' d [x] = .ok (pre ++ [w], []) := by
+  simp only [Convert.forest, Convert.terms, h.conv]
+  simp [bind, Except.bind, pure, Except.pure]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

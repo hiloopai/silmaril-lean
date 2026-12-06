@@ -51,6 +51,9 @@ block parameters.
   with an `i32` condition) is reified when the condition is reified in `C` and the bodies are
   reified in the actual body context `C.withLabel [t]`. `reifies_nested` is a kernel-checked
   instance with an `if` around two nested blocks, under an operator.
+* `ReifiesP` and its composition theorems: statement prefixes through binary operators,
+  comparisons and float unary operators, with production's exact cut. `exHoistLeft`,
+  `exHoistRight` and `exHoistBoth` are kernel-checked nested instances.
 * `fold_reified` and `forest_reified` give the whole-body consequences: a reified body folds to
   the single tree `x` and converts to the single statement `w`.
 
@@ -270,6 +273,126 @@ theorem forest_funop_foldable {C : Context} {t : Silmaril.Wasm.FloatType}
     Convert.forest tys d [.node (Fold.head (.floatUnOp t o)) 0 [xa] []] =
       .ok ([wa, funopWax o Convert.hole], []) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.forest_funop_foldable o ha hf tys d
+
+/-! ## Statement prefixes
+
+`ReifiesP` (`Reify.Defs`) carries the statements that production emits before an expression.
+These theorems compose it through operators with production's exact cut (`binPre`/`binArg`,
+`unPre`/`unArg`). So a nested hoist cascades exactly as production does: hoisting in a second
+operand forces the first operand to a statement, read back through a hole. -/
+
+/-- `Reifies` is `ReifiesP` with no prefix. -/
+theorem reifiesP_of_reifies {C : Context} {code : List Silmaril.Wasm.Instr}
+    {nt : Silmaril.Wasm.NumType} {x : Fold.Term} {w : Wax.Full.Instr Loc}
+    (h : Reifies C code nt x w) : ReifiesP C code nt x [] w :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_of_reifies h
+
+/-- `ReifiesP` with no prefix is `Reifies`. -/
+theorem reifies_of_reifiesP {C : Context} {code : List Silmaril.Wasm.Instr}
+    {nt : Silmaril.Wasm.NumType} {x : Fold.Term} {w : Wax.Full.Instr Loc}
+    (h : ReifiesP C code nt x [] w) : Reifies C code nt x w :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_of_reifiesP h
+
+/-- **Integer binary operators compose prefixes** by production's cut. -/
+theorem reifiesP_bin {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm.IntBinOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Loc)}
+    {wa wb : Wax.Full.Instr Loc}
+    (ha : ReifiesP C ca (.int t) xa pa wa) (hb : ReifiesP C cb (.int t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.intBinOp t o]) (.int t)
+      (.node (Fold.head (.intBinOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (binBody o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_bin o ha hb
+
+/-- **Float binary operators compose prefixes** by production's cut. -/
+theorem reifiesP_fbin {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatBinOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Loc)}
+    {wa wb : Wax.Full.Instr Loc}
+    (ha : ReifiesP C ca (.float t) xa pa wa) (hb : ReifiesP C cb (.float t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.floatBinOp t o]) (.float t)
+      (.node (Fold.head (.floatBinOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (fbinWax o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_fbin o ha hb
+
+/-- **Float comparisons compose prefixes** by production's cut. -/
+theorem reifiesP_fcmp {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatRelOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Loc)}
+    {wa wb : Wax.Full.Instr Loc}
+    (ha : ReifiesP C ca (.float t) xa pa wa) (hb : ReifiesP C cb (.float t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.floatRelOp t o]) (.int .i32)
+      (.node (Fold.head (.floatRelOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (fcmpWax o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_fcmp o ha hb
+
+/-- **Integer comparisons compose prefixes** by production's cut. -/
+theorem reifiesP_icmp {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm.IntRelOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {pa pb : List (Wax.Full.Instr Loc)}
+    {wa wb : Wax.Full.Instr Loc}
+    (ha : ReifiesP C ca (.int t) xa pa wa) (hb : ReifiesP C cb (.int t) xb pb wb) :
+    ReifiesP C (ca ++ cb ++ [.intRelOp t o]) (.int .i32)
+      (.node (Fold.head (.intRelOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (icmpWax o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_icmp o ha hb
+
+/-- **A float unary operator composes a prefix** by production's folding-hazard cut: a foldable
+operand joins the prefix and is read back through a hole. -/
+theorem reifiesP_funop {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatUnOp)
+    {ca : List Silmaril.Wasm.Instr} {xa : Fold.Term} {pa : List (Wax.Full.Instr Loc)}
+    {wa : Wax.Full.Instr Loc} (ha : ReifiesP C ca (.float t) xa pa wa) :
+    ReifiesP C (ca ++ [.floatUnOp t o]) (.float t) (.node (Fold.head (.floatUnOp t o)) 0 [xa] [])
+      (unPre pa wa) (funopWax o (unArg wa)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_funop o ha
+
+/-- A prefix-reified body converts, as a function body, to its prefix and then its expression. -/
+theorem forest_reifiedP {C : Context} {code : List Silmaril.Wasm.Instr}
+    {nt : Silmaril.Wasm.NumType} {x : Fold.Term} {pre : List (Wax.Full.Instr Loc)}
+    {w : Wax.Full.Instr Loc} (h : ReifiesP C code nt x pre w) (tys : List Silmaril.Wasm.SubType)
+    (d : Nat) : Convert.forest tys d [x] = .ok (pre ++ [w], []) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.forest_reifiedP h tys d
+
+/-! ## Kernel-checked nested hoisting -/
+
+/-- A context whose local 0 is an `f32` parameter. -/
+def exCtxF : Context := { locals := [⟨.set, Ty.num (.float .f32)⟩] }
+
+/-- The `f32` literal `4.0` and its decompiled expression. -/
+def exLit : Silmaril.Wasm.Instr := .floatConst .f32 0x40800000#32
+def exLitW : Wax.Full.Instr Loc := floatWax .f32 0x40800000#32
+
+/-- `sqrt(4.0)` reified: the literal is foldable, so it is hoisted. -/
+theorem exSqrt : ∃ x, ReifiesP exCtxF [exLit, .floatUnOp .f32 .sqrt] (.float .f32) x [exLitW]
+    (funopWax .sqrt Convert.hole) :=
+  ⟨_, reifiesP_funop .sqrt (reifiesP_of_reifies (reifies_float exCtxF .f32 _))⟩
+
+/-- **Kernel-checked: hoisting in the first operand.** `sqrt(4.0) + x_0` decompiles to the
+statements `[4.0]` and then `_.sqrt() + x_0`. -/
+theorem exHoistLeft : ∃ x, ReifiesP exCtxF
+    ([exLit, .floatUnOp .f32 .sqrt] ++ [.localGet ⟨⟨0, by decide⟩⟩] ++ [.floatBinOp .f32 .add])
+    (.float .f32) x [exLitW]
+    (fbinWax .add (funopWax .sqrt Convert.hole)
+      (Convert.mk (.get (Convert.ident (Convert.localName 0))))) := by
+  obtain ⟨_, ha⟩ := exSqrt
+  exact ⟨_, reifiesP_fbin .add ha
+    (reifiesP_of_reifies (reifies_local exCtxF 0 (by decide) (.float .f32) rfl))⟩
+
+/-- **Kernel-checked: hoisting in the second operand cascades.** `x_0 + sqrt(4.0)` decompiles to
+the statements `[x_0, 4.0]` and then `_ + _.sqrt()`: the first operand becomes a statement. -/
+theorem exHoistRight : ∃ x, ReifiesP exCtxF
+    ([.localGet ⟨⟨0, by decide⟩⟩] ++ [exLit, .floatUnOp .f32 .sqrt] ++ [.floatBinOp .f32 .add])
+    (.float .f32) x [Convert.mk (.get (Convert.ident (Convert.localName 0))), exLitW]
+    (fbinWax .add Convert.hole (funopWax .sqrt Convert.hole)) := by
+  obtain ⟨_, hb⟩ := exSqrt
+  exact ⟨_, reifiesP_fbin .add
+    (reifiesP_of_reifies (reifies_local exCtxF 0 (by decide) (.float .f32) rfl)) hb⟩
+
+/-- **Kernel-checked: hoisting in both operands.** `sqrt(4.0) * abs(4.0)` decompiles to
+`[4.0, _.sqrt(), 4.0]` and then `_ * _.abs()`. -/
+theorem exHoistBoth : ∃ x, ReifiesP exCtxF
+    ([exLit, .floatUnOp .f32 .sqrt] ++ [exLit, .floatUnOp .f32 .abs] ++ [.floatBinOp .f32 .mul])
+    (.float .f32) x [exLitW, funopWax .sqrt Convert.hole, exLitW]
+    (fbinWax .mul Convert.hole (funopWax .abs Convert.hole)) := by
+  obtain ⟨_, ha⟩ := exSqrt
+  exact ⟨_, reifiesP_fbin .mul ha
+    (reifiesP_funop .abs (reifiesP_of_reifies (reifies_float exCtxF .f32 _)))⟩
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

@@ -81,4 +81,50 @@ def callWax {C : Context} (f : Silmaril.Wasm.FuncIdx) (as : List (Reified C)) :
   Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName f.toNat))))
     (as.map (·.wax)))
 
+/-! ## Statement prefixes
+
+`ReifiesP C code nt x pre w` is `Reifies` with a statement prefix: validation and fold are as
+for `Reifies`, but conversion gives the statements `pre`, to be emitted first, and then the
+expression `w`. `Reifies` is the case `pre = []`.
+
+The prefix functions state production's `Convert.assemble` cut explicitly.
+
+* **Two operands, no folding hazard** (`binPre`, `binArg`): when the second operand has a
+  non-empty prefix, the first operand becomes a statement after its own prefix, followed by the
+  second's prefix, and is read back through a hole. Otherwise only the first operand's prefix is
+  emitted, and both operands stay explicit.
+* **One operand under a folding hazard** (`unPre`, `unArg`): when the operand's expression is
+  `Convert.foldable`, it becomes a statement after its prefix and is read back through a hole.
+  Otherwise it stays explicit. -/
+
+/-- `code` decompiles, in context `C`, as the statements `pre` followed by one operand of numeric
+type `nt` with fold tree `x` and Wax expression `w`. -/
+structure ReifiesP (C : Context) (code : List Silmaril.Wasm.Instr) (nt : Silmaril.Wasm.NumType)
+    (x : Fold.Term) (pre : List (Wax.Full.Instr Loc)) (w : Wax.Full.Instr Loc) : Prop where
+  check : ∀ (S : List CValType) (g : Option (List CValType)) (rest : List Silmaril.Wasm.Instr),
+    checkSeq atomC tyOkC C S false g (code ++ rest) =
+      checkSeq atomC tyOkC C (S ++ [Ty.num nt]) false g rest
+  fold : ∀ (S : List CValType) (stk : List Fold.Entry) (rest : List Silmaril.Wasm.Instr),
+    Fold.foldSeq Stack.oracle ⟨C, S, false⟩ stk (code ++ rest) =
+      Fold.foldSeq Stack.oracle ⟨C, S ++ [Ty.num nt], false⟩ ((x, 1) :: stk) rest
+  conv : ∀ (tys : List Silmaril.Wasm.SubType) (d : Nat), Convert.term tys d x = .ok (pre, w, [])
+  noParams : Convert.hasParams w = false
+
+/-- The prefix of a two-operand node without a folding hazard. -/
+def binPre (pa : List (Wax.Full.Instr Loc)) (wa : Wax.Full.Instr Loc)
+    (pb : List (Wax.Full.Instr Loc)) : List (Wax.Full.Instr Loc) :=
+  if pb = [] then pa else pa ++ [wa] ++ pb
+
+/-- The first explicit operand of such a node: `wa`, or a hole once it has become a statement. -/
+def binArg (wa : Wax.Full.Instr Loc) (pb : List (Wax.Full.Instr Loc)) : Wax.Full.Instr Loc :=
+  if pb = [] then wa else Convert.hole
+
+/-- The prefix of a one-operand node with a folding hazard. -/
+def unPre (p : List (Wax.Full.Instr Loc)) (w : Wax.Full.Instr Loc) : List (Wax.Full.Instr Loc) :=
+  if Convert.foldable w then p ++ [w] else p
+
+/-- The explicit operand of such a node: `w`, or a hole once it has become a statement. -/
+def unArg (w : Wax.Full.Instr Loc) : Wax.Full.Instr Loc :=
+  if Convert.foldable w then Convert.hole else w
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param

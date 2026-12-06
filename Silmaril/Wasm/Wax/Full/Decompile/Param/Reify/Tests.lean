@@ -1,7 +1,9 @@
 module
 
 import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
+import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
+meta import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
 
 /-! # Executable regression tests: decompiling direct calls
 
@@ -33,7 +35,12 @@ is under test. The guards check four things:
   `Reifies` excludes.
 * **The float unary hazard is real.** Over a local, `f32.sqrt` decompiles to the one expression
   `x_0.sqrt()`; over a literal, production hoists the literal and gives two statements. So float
-  unary operators are not unconditionally inline, and `Reifies` does not cover them. -/
+  unary operators are not unconditionally inline, and `Reifies` does not cover them.
+* **Nested hoisting matches the prefix relation.** For `sqrt(4.0) + x_0`, `x_0 + sqrt(4.0)` and
+  `sqrt(4.0) * abs(4.0)`, production's function body is exactly the prefix and then the
+  expression that `reifiesP_fbin`/`reifiesP_funop` compute (`binPre`/`binArg`,
+  `unPre`/`unArg`). These are the kernel-checked `exHoistLeft`, `exHoistRight` and
+  `exHoistBoth` in `Reify.Thms`, run here against production. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ReifyTests
 
@@ -131,6 +138,34 @@ def oneF32Len (body : List WI) : Option Nat :=
 
 #guard oneF32Len [g 0, .floatUnOp .f32 .sqrt] == some 1
 #guard oneF32Len [.floatConst .f32 0x40800000#32, .floatUnOp .f32 .sqrt] == some 2
+
+/-! ## Nested hoisting against the prefix relation -/
+
+def oneF32Body (body : List WI) : Option (List (Instr Loc)) :=
+  match Convert.decompile (oneF32 body) with
+  | .ok m => match m.getLast? with
+    | some ⟨.func _ _ _ (_, b) _, _⟩ => some b
+    | _ => none
+  | .error _ => none
+
+def lit4 : WI := .floatConst .f32 0x40800000#32
+def lit4W : Instr Loc := floatWax .f32 0x40800000#32
+def sqrtW : Instr Loc := funopWax .sqrt (unArg lit4W)
+
+-- `sqrt(4.0) + x_0`: the first operand's prefix only.
+#guard oneF32Body [lit4, .floatUnOp .f32 .sqrt, g 0, .floatBinOp .f32 .add] ==
+  some (binPre (unPre [] lit4W) sqrtW [] ++ [fbinWax .add (binArg sqrtW []) (x 0)])
+-- `x_0 + sqrt(4.0)`: the cascade, `x_0` becomes a statement.
+#guard oneF32Body [g 0, lit4, .floatUnOp .f32 .sqrt, .floatBinOp .f32 .add] ==
+  some (binPre [] (x 0) (unPre [] lit4W) ++ [fbinWax .add (binArg (x 0) (unPre [] lit4W)) sqrtW])
+-- `sqrt(4.0) * abs(4.0)`: both prefixes.
+#guard oneF32Body [lit4, .floatUnOp .f32 .sqrt, lit4, .floatUnOp .f32 .abs,
+    .floatBinOp .f32 .mul] ==
+  some (binPre (unPre [] lit4W) sqrtW (unPre [] lit4W) ++
+    [fbinWax .mul (binArg sqrtW (unPre [] lit4W)) (funopWax .abs (unArg lit4W))])
+-- Non-vacuity: dropping the cascade (keeping `x_0` explicit) is not production's output.
+#guard !(oneF32Body [g 0, lit4, .floatUnOp .f32 .sqrt, .floatBinOp .f32 .add] ==
+  some [lit4W, fbinWax .add (x 0) sqrtW])
 
 end
 
