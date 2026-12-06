@@ -20,9 +20,9 @@ The [same-model admission](cerberus-bmc-admission.md) and `Prepared.compare` in 
 
 The theorem takes a checked `Prepared` value (initializer erasure/execution and footprint, exact reader selectors, runtime converters, and signed range checks), a skeleton certificate over that initializer's observations, and successful graph/admission checks. It assumes no additional Raw store/load step or initial-memory footprint. The CLI discharges these inputs for seed `nextId=6, lastAddress=109`, empty ambient bindings, and initializer fuel 256. In particular, the model's initial row denotes the initializer's allocation role, not an emitted Raw store. Edge correspondence is to the checked typed occurrences and selected schedule order, not a claim that Raw transitions carry RF or co labels.
 
-## Next generalizable theorem
+## Generalizing the operational proof
 
-Factor a sequential replay lemma for a finite list of linked typed memory occurrences: starting from an initialized writable footprint, if the model selects each read's most recent active write in the chosen source order and the typed operands agree, induct over the existing `MemoryTrace.Run` and store/frame lemmas to obtain a Raw run with the same read values and ending footprints. Prove the most-recent-write premise from the applicable RC11 checks on a restricted ordered fragment (start with one slot and specified signed writes), separately from replay. This would generalize beyond the fixed two reads and two arms without adding an upstream capture lane, claiming general scheduling, or tying address indices across memory models.
+[Finite sequential replay](cerberus-bmc-finite-slot-replay.md) handles arbitrary active lists of reads and specified signed writes on one live slot, with explicit segment executability and continuation/frame premises. It proves a Raw run and the read values and ending footprint against the latest active write. The next separate obligation is deriving that source choice from the ordered fragment's actual RC11 checks and linking ranked source occurrences to the replay plan. No new capture lane or numeric address correspondence is needed.
 
 ## Source-based validation method
 
