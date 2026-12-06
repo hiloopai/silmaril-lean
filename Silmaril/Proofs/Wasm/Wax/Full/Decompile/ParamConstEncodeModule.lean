@@ -54,12 +54,13 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
       [Func.mk ⟨⟨0, by decide⟩⟩ []
         [.intConst .i32 (b : BitVec IntType.i32.width)]] := rfl
   rw [hfuncs] at hfn hcodes
+  rw [hdata] at hda hdc g11
   unfold encodeModule? encodeModuleWith?
   rw [hdata, hfuncs]
   simp only [List.length_cons, List.length_nil, List.isEmpty_nil,
     Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
     Bool.false_eq_true, IntType.width, ↓reduceIte]
-  rw [if_pos (by rfl)]
+  rw [if_pos (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
   rw [hty, him, hfn, hme, htg, hgl,
     hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
     g8, g9, g12, hsection, g11]
