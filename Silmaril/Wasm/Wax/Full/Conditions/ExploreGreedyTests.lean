@@ -12,7 +12,7 @@ is supplied by a caller. -/
 private def boolInfo : VarInfo := { kind := .bool }
 private def vars : Vars := [("a", boolInfo), ("b", boolInfo)]
 private def condA : Cond := .var (.noLoc "a")
-private def key : Nat → List Bool := exploreKey vars [condA]
+private def key : Nat → List Bool := fun k => outcomes vars [condA] (decode vars k)
 private def emptySeen : Std.HashSet (List Bool) := ∅
 
 example : SeenExt emptySeen [] := by
@@ -39,6 +39,15 @@ example : explore vars [condA] 0 [0, 1] emptySeen #[] = .error (.cap 1) := by
 
 #guard match explore vars [condA] 0 [0, 1] emptySeen #[] with
   | .error (.cap n) => n == 1
+  | _ => false
+
+#guard match explore vars [condA] 0 [0, 2] (Std.HashSet.insert emptySeen [false])
+    #[decode vars 7] with
+  | .ok [ρ] => ρ == decode vars 7
+  | _ => false
+
+#guard match explore vars [condA] 1 [0, 1] emptySeen #[] with
+  | .error (.cap n) => n == 2
   | _ => false
 
 end Silmaril.Wasm.Wax.Full.Conditions.ExploreGreedyTests
