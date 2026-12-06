@@ -14,6 +14,12 @@ import all Init.Data.Range.Basic
 * the front-end stage of `singletonSrc`, decided by the kernel from a `module` file;
 * `isSingleI32Const m = true ↔ m = singleI32Const`, so a Bridge stage can be decided on `Bool`;
 * `ok_of_toOption`, to turn a decided `toOption` equation into an `Except` equation.
+
+Only the front-end stage is verified here. The later `decide +kernel` calls that would discharge
+the premises (lowering, rendering, resolution, the Bridge projection) are not run yet and may
+meet further visibility frontiers: other core bodies hidden from `module` importers (for
+`parseTokens`'s closure alone there are 13, of which only `Std.Legacy.Range.forIn'` is needed
+by the front end).
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.CoreWat
@@ -56,10 +62,6 @@ theorem eq_of_isSingleI32Const {m : Wasm.Module} (h : isSingleI32Const m = true)
 theorem isSingleI32Const_iff (m : Wasm.Module) :
     isSingleI32Const m = true ↔ m = singleI32Const :=
   ⟨eq_of_isSingleI32Const, fun h => h ▸ rfl⟩
-
-set_option maxHeartbeats 4000000 in
-theorem frontEnd_singleton_isSome : (frontEnd {} singletonSrc.toUTF8).toOption.isSome = true := by
-  decide +kernel
 
 set_option maxHeartbeats 4000000 in
 theorem openConds_singleton :

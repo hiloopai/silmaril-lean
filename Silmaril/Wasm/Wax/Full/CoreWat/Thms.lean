@@ -77,7 +77,9 @@ theorem compileWat_bridge_agree (h₁ : Task.compileWatSingleton) (h₂ : Task.b
 
 The front end is decided by the kernel from a `module` file (its proof imports only
 `Init.Data.Range.Basic` with `import all`, for the body of `Std.Legacy.Range.forIn'`). Each premise
-reduces to a decidable statement, ready for `decide +kernel` once lowering reduces (#8417). -/
+reduces to a decidable statement for `decide +kernel` once lowering reduces (#8417). Those later
+`decide` calls are **not verified**: lowering, rendering, resolution and the Bridge projection may
+meet further visibility frontiers (other core bodies hidden from `module` importers). -/
 
 /-- The decompiler profile's recognizer is exact. -/
 theorem isSingleI32Const_iff (m : Wasm.Module) :
