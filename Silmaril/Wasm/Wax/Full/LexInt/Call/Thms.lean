@@ -22,10 +22,11 @@ For every `GenCall` `g` (locals `x_k` with any index `k`, and calls `f_j(a₁, �
   The step count is existential, as in `RunSeg`.
 * `seg_args`: the argument run `a₁, …, aₙ` followed by `)`.
 
-**Consumer.** `expr_call_vars` connects the flat case `f_j(x_k, x_k', …)` to the parser
-(#8777's `ArgListParse.expr_call_idents`). At any cursor where the token kinds are `g.kinds`
-followed by a level-zero stop, production `Parse.expr` consumes exactly the call and returns
-`g.wax` up to locations.
+**Consumer.** `expr_call_vars` and `expr_call_nil` connect the flat cases `f_j(x_k, x_k', …)` and
+`f_j()` to the production parser cursor, #8777's `ArgListParse.expr_call_idents` and
+`expr_call_nil`. Suppose the token kinds at a cursor are `g.kinds`, followed by a level-zero stop
+(`;`, a closing delimiter or `,`). Then production `Parse.expr` consumes exactly the call and
+returns `g.wax` up to locations.
 
 Scope: render and lex of this call syntax, plus the flat-call parse. Other argument shapes
 (literals, operators) and nested-call parsing are not covered here. There is no module, lowering
@@ -66,5 +67,14 @@ theorem expr_call_vars {ts : Array LToken} {m mp i j k : Nat} {ks : List Nat} {u
         .ok ((e, .call), i + (GenCall.call j ((k :: ks).map GenCall.var)).kinds.length) ∧
       relocInstr Loc.dummy e = (GenCall.call j ((k :: ks).map GenCall.var)).wax :=
   Proofs.Wasm.Wax.Full.LexInt.Call.expr_call_vars h hu
+
+/-- **Parse** a nullary generated call `f_j()` from its kinds, before a level-zero stop. -/
+theorem expr_call_nil {ts : Array LToken} {m mp i j : Nat} {u : Token} {r : List Token}
+    (h : (Fragment.ParseGrammar.Proofs.GL.KL ts).drop i = (GenCall.call j []).kinds ++ u :: r)
+    (hu : Decompile.Param.Stops 0 u) :
+    ∃ e, Fragment.ParseGrammar.Proofs.GL.frun (Parse.expr ts (m + 3) mp false) i =
+        .ok ((e, .call), i + (GenCall.call j []).kinds.length) ∧
+      relocInstr Loc.dummy e = (GenCall.call j []).wax :=
+  Proofs.Wasm.Wax.Full.LexInt.Call.expr_call_nil h hu
 
 end Silmaril.Wasm.Wax.Full.LexInt

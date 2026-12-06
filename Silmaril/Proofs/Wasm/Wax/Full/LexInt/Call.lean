@@ -278,4 +278,17 @@ theorem expr_call_vars {ts : Array LToken} {m mp i j k : Nat} {ks : List Nat} {u
     omega
   · rw [hr, GenCall.wax, ← List.map_cons, argsWax_vars]
 
+theorem expr_call_nil {ts : Array LToken} {m mp i j : Nat} {u : Token} {r : List Token}
+    (h : (Fragment.ParseGrammar.Proofs.GL.KL ts).drop i = (GenCall.call j []).kinds ++ u :: r)
+    (hu : Decompile.Param.Stops 0 u) :
+    ∃ e, Fragment.ParseGrammar.Proofs.GL.frun (Parse.expr ts (m + 3) mp false) i =
+        .ok ((e, .call), i + (GenCall.call j []).kinds.length) ∧
+      relocInstr Loc.dummy e = (GenCall.call j []).wax := by
+  have h' : (Fragment.ParseGrammar.Proofs.GL.KL ts).drop i =
+      .ident (Decompile.Convert.funcName j) :: .lparen :: .rparen :: u :: r := by
+    rw [h]; simp [GenCall.kinds, GenCall.argsKinds]
+  obtain ⟨e, he, hr⟩ := Decompile.Param.ArgListParse.expr_call_nil (m := m) (mp := mp) h' hu
+  exact ⟨e, by simpa [GenCall.kinds, GenCall.argsKinds] using he,
+    by rw [hr]; simp [GenCall.wax, GenCall.argsWax]⟩
+
 end Silmaril.Proofs.Wasm.Wax.Full.LexInt.Call
