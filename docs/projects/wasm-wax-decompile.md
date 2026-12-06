@@ -525,6 +525,17 @@ internally. The expected AST stays the concrete singleton fixture. This remains 
 conversion evidence and does not claim bytes, parser acceptance,
 lowering, or a general round trip.
 
+### Parametric decompile equation
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param` defines `constI32 b`, the exported `() → i32` module whose
+body is `i32.const b`, for every `b : BitVec 32`. `decompile_constI32` proves
+`Convert.decompile (constI32 b) = .ok (constAst b)` for all `b`. The proof is kernel evaluation
+with every definition unfolded. It runs through the production validation, expression recovery,
+export-order check and module assembly, and none of these depends on the value of `b`. The
+literal appears only as `Convert.intLit .i32 b`. The generated names are stated as
+`Convert.typeName 0` and `Convert.funcName 0`; `typeName_zero` and `funcName_zero` give their
+values.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
