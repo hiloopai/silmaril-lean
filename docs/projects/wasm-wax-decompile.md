@@ -525,6 +525,36 @@ internally. The expected AST stays the concrete singleton fixture. This remains 
 conversion evidence and does not claim bytes, parser acceptance,
 lowering, or a general round trip.
 
+### Parametric literal readback (every integer constant)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Literal` proves the literal facts of the compile direction for
+every value, not one fixture. For an `N`-bit constant with bits `b`, the decompiler writes the
+decimal `n`, or `-n` for a negative signed value (`intLit_i32`, definitionally). `intSpelling b`
+is the text the lowering produces from it after folding `-` of a literal.
+
+| Theorem | Production reader | Statement |
+| --- | --- | --- |
+| `negFits_neg` | `Lower.negFits`, through `Elab.Literal.int64?` | the lowering folds `-n` into one constant, for every negative `b`, `0 < N ≤ 64` |
+| `int64_repr` | `Elab.Literal.int64?` | reads `toString n` as `n`, for `n < 2^64` |
+| `in_intSpelling` | `Text.IN` | the text-format relation holds between `intSpelling b` and `b` |
+| `intLit_intSpelling` | `Tools.Wast.intLit?` | reads `intSpelling b` as `b` |
+| `intBits_intSpelling` | `Resolve.intBits` | returns `b.toNat`, the bits the bridge turns back into `i32.const b` |
+
+These lemmas do not prove that the parametric module `i32.const b` round-trips. The remaining gap
+on that path, for an arbitrary `b`:
+
+1. **Decompile.** `Convert.decompile` of the parametric module equals the AST with
+   `Convert.intLit .i32 b`. Validation reduces by kernel `rfl` for a symbolic `b`; the module-name
+   strings (`Nat.repr` in `t_0`, `f_0`) block the whole-term `rfl`. The singleton proofs rewrite
+   those by hand for `b = 7`.
+2. **Parse.** `parseString` reads the rendered text, with an arbitrary digit string, as the same
+   AST. This needs a lexer lemma for decimal `INT` tokens. Parser discharge is coordinated with
+   task 30dccb84.
+3. **Lower.** `Lower.lowerModule` reaches its constant case and emits `const .i32 (intSpelling b)`.
+   `lowerFields` and related traversals are `partial`, so this needs the lowering lane (#8417) to
+   expose a reducible definition or an equation lemma. Given that step, the theorems above
+   discharge the literal itself.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
