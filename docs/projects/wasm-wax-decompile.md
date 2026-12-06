@@ -475,6 +475,15 @@ lemma for the parsed rendering of `singleI32Const`, yielding the original Core m
 version is the decompiler-specific `LoweringSound` fact. The existing fragment-lane `ParserSound`
 and `LoweringSound` statements do not provide it for `Convert.decompile`.
 
+The first proof-only prefix slice records public validation and stack boundaries for this
+singleton. `singleI32Const_valid` proves `Validation.ModuleValid`; `singleI32Const_input_ok`
+packages it through `Input.ofModule`; `singleI32Const_context_isSome` checks the production
+`Stack.moduleContext?`; and `singleI32Const_fold_isSome` obtains production
+`Stack.foldModule?` success from the public stack totality theorem. These statements stop before
+parser-facing recognizers and lowering. Concrete `Stack.step` and `foldFunc?` equations remain the
+next small proof if reduction stays tractable. Parser discharge is coordinated with task 30dccb84,
+and lowering remains with #8417.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
