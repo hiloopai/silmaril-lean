@@ -462,10 +462,10 @@ complete `pipelineExact` guard then checks the resulting Core module's types, se
 body, and export against the singleton profile. These are executable checks, not kernel proofs.
 
 The first kernel-evaluation blocker is `Convert.decompile singleI32Const` itself. Its validation
-and stack-fold production path does not reduce definitionally. In a proof file that imports
-`all Init.Data.Range.Basic`, kernel `decide` can establish `isSome` acceptance of the fixed
-rendered singleton through production `parseString`. That result concerns parser acceptance only,
-not equality with a particular parsed AST. Lowering remains a separate opaque boundary. This is
+and stack-fold production path does not reduce definitionally. A kernel `decide` theorem for
+fixed rendered parser acceptance also fails to reduce at the parser/lexer implementation
+boundary. The draft therefore records executable evidence at the Convert/Render/Parse boundary
+and makes no kernel parser-acceptance claim. Lowering remains a separate opaque boundary. This is
 source-input work and does not state a byte-input theorem.
 
 The concrete round trip is currently blocked by the production lowering phase. `Lower.lowerModule`
@@ -599,19 +599,6 @@ If `ofBytes` succeeds, the module is the one the bytes encode. It is unique, bec
 binary grammar is functional. The result also carries the module type and the typing
 derivation. Validation is required for both input forms. Upstream, by default, trusts
 binary input (`src/bin/main.ml`, near the `validate` policy).
-
-### Singleton byte-entry proof
-
-The first byte-entry slice keeps the production `Convert.decompileBytes` entry unchanged. Its
-primary theorem assumes the exact production result
-`Binary.Core.Decode.decodeModule b = .ok singleI32Const`. It derives
-`Input.ofBytes b = .ok v` with `Input.ofBytes_complete` and `singleI32Const_valid`, then reuses
-`singleI32Const_decompile` to obtain the exact expected Wax AST. A companion theorem lifts an
-`Encodes` witness, and another accepts a successful certified `Binaryen.Exe.encodeModule?` result.
-The decoder's locals bound is proved for this concrete module. This is a singleton byte-entry
-theorem. It does not establish a byte fixture, canonical byte identity, parser acceptance,
-lowering correctness, or a general byte round trip. The generic `Binary.Core.RoundTrip.liftBytes_*`
-laws remain a separate canonical-byte transport layer.
 
 ### What the target decoder and AST do not cover
 
