@@ -95,12 +95,12 @@ theorem render_rot_lit (n p : Nat) (t : Silmaril.Wasm.IntType) (o : Silmaril.Was
 non-negative `i32` literal. Negative `i32` and all `i64` literals are already parenthesized at
 postfix level. -/
 theorem recvText_eq (t : Silmaril.Wasm.IntType) (b : BitVec t.width) :
-    recvText t b = if Render.isIntLit (litWax t b) then '(' :: (leafText t 13 b ++ [')'])
-      else leafText t 13 b := by
+    recvText t b = if Render.isIntLit (litWax t b) then '(' :: (leafText t Render.pPostfix b ++ [')'])
+      else leafText t Render.pPostfix b := by
   cases t with
   | i32 =>
     rw [isIntLit_litWax_i32]
-    by_cases h : litNeg b = true <;> simp [h, recvText, leafText, leafParen]
+    by_cases h : litNeg b = true <;> simp [h, recvText, leafText, leafParen, Render.pPostfix]
   | i64 => rw [isIntLit_litWax_i64]; rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeRender

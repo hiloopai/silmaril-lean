@@ -788,8 +788,11 @@ The constant shape is stated explicitly as `litWax t b`:
 the constant-free trees with the same code and AST (`code_toC`, `ast_toC`), and
 `decompile_ctreeMod_toC` recovers `decompile_treeMod`. The proof adds a constant case to each of
 the operator-tree proof's three inductions. `CTree.Tests` checks the equation, the literal
-agreement at signed minima and maxima, and two rendered texts, on a finite sample. Not covered:
-rendering or parse-back of constants, resolve and lowering, and bytes.
+agreement at signed minima and maxima, and two rendered texts, on a finite sample. Rendering is
+covered only in part, by separate slices for every bit pattern: a single constant leaf
+(`LexInt.render_litWax`, #8673), and a constant receiver and constant-receiver rotation (next
+subsection). Rendering and parse-back of whole `CTree` modules remain open, as do resolve,
+lowering and bytes.
 
 ### Rendering a constant-receiver rotation
 
@@ -804,7 +807,7 @@ a constant used as a method receiver, for both widths and every bit pattern. `re
 
 The theorems:
 
-* `recvText_eq`: the receiver text is the lexer lane's `LexInt.leafText t 13 b`, plus those
+* `recvText_eq`: the receiver text is the lexer lane's `LexInt.leafText t Render.pPostfix b`, plus those
   parentheses exactly for a non-negative `i32`;
 * `render_structGet_lit`: the reusable receiver equation, `.x` on a constant;
 * `render_rot_lit`: the text of `CTree.bin o (.lit b) c` for a rotation `o`, given any successful

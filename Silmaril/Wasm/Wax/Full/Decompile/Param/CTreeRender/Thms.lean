@@ -10,7 +10,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTreeRender
 
 For both integer widths and every bit pattern:
 
-* `recvText_eq`: the receiver text is the leaf text `LexInt.leafText t 13 b`, plus the parentheses
+* `recvText_eq`: the receiver text is the leaf text `LexInt.leafText t Render.pPostfix b`, plus the parentheses
   `Render.desc` adds exactly for a non-negative `i32` literal. Negative `i32` and all `i64` literals
   are already parenthesized;
 * `render_structGet_lit`: `.x` on a constant renders as `recvText t b ++ "." ++ x`, parenthesized
@@ -28,8 +28,8 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.LexInt
 
 /-- The receiver text is the leaf text, plus parentheses exactly for an integer-literal leaf. -/
 theorem recvText_eq (t : Silmaril.Wasm.IntType) (b : BitVec t.width) :
-    recvText t b = if Render.isIntLit (litWax t b) then '(' :: (leafText t 13 b ++ [')'])
-      else leafText t 13 b :=
+    recvText t b = if Render.isIntLit (litWax t b) then '(' :: (leafText t Render.pPostfix b ++ [')'])
+      else leafText t Render.pPostfix b :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeRender.recvText_eq t b
 
 /-- **Receiver text**: `.x` on a constant. -/

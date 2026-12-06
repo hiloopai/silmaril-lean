@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.LexInt.Lit.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse.Defs
+public import Silmaril.Wasm.Wax.Full.Render.Defs
 
 @[expose] public section
 
@@ -24,6 +25,6 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.LexInt
 /-- The text of the constant `b` of type `t` as a `.field` / `.method` receiver. -/
 def recvText : (t : Silmaril.Wasm.IntType) → BitVec t.width → List Char
   | .i32, b => '(' :: (signedChars b ++ [')'])
-  | .i64, b => leafText .i64 13 b
+  | .i64, b => leafText .i64 Render.pPostfix b
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
