@@ -11,6 +11,7 @@ open Silmaril.Wasm
 open Silmaril.Wasm.Binary.Core
 open Silmaril.Wasm.Wax.Full
 open Silmaril.Wasm.Wax.Full.Decompile
+open Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
 
 /- The byte entry proof starts from the production decoder result.  It does not
    redefine the decoder or use the byte-lifting API. -/
@@ -19,7 +20,8 @@ theorem singleI32Const_decompileBytes_of_decode {b : ByteArray}
     Convert.decompileBytes b = .ok singleI32Const_decompiled := by
   obtain ⟨v, hv, hvm⟩ := Input.ofBytes_complete hd singleI32Const_valid
   unfold Convert.decompileBytes
-  rw [hv, hvm, singleI32Const_decompile]
+  simp only [hv]
+  rw [hvm, singleI32Const_decompile]
 
 theorem singleI32Const_withinLocalsLimit :
     Binary.Core.WithinLocalsLimit singleI32Const := by
