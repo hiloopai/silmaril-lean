@@ -81,12 +81,11 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
     simpa using g12'
   unfold encodeModule? encodeModuleWith?
   rw [hdata, hfuncs]
-  simp only [htypes_len, himports_len, hfuncs_len, htables_len, hmemories_len,
+  simp only [htypes_len, himports_len, htables_len, hmemories_len,
     htags_len, hglobals_len, hexports_len, helems_len, hstart_none,
     List.length_cons, List.length_nil, List.isEmpty_nil,
-    Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
-    Bool.false_eq_true, IntType.width, ↓reduceIte]
-  rw [if_pos (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
+    Bool.true_and, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  rw [ite_eq_left (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
   simp only [bind, Except.bind, pure, Except.pure]
   simp only [hty, him, hfn, hme, htg, hgl,
     hex, hcodes, hda, hdc, htb, hel, gty, g2', gfn, g4', g5', g13', g6', gex,
