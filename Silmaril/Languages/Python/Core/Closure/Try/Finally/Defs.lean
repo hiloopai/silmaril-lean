@@ -185,6 +185,11 @@ def writeParallel (ops : Operations layout environment operand read)
     | .ok reached => writeParallel ops writeGlobal rest reached
     | .error fault => .error fault before
 
+def matchBreakFilter (value : Value) (actual : ExceptionClass) : Except Failure Bool :=
+  match value.exceptionTargets? with
+  | some classes => .ok (classes.any fun expected => decide (expected.catches actual))
+  | none => (Try.checkedClass value).map fun expected => decide (expected.catches actual)
+
 /-- Resolve and validate the handler only for a delivered error from the protected
 store. A non-match propagates that same error; a failed filter replaces it. -/
 def breakOnFailure (ops : Operations layout environment operand read) (cursor : Cursor layout operand)
@@ -193,11 +198,10 @@ def breakOnFailure (ops : Operations layout environment operand read) (cursor : 
     match ops.eval reached filter with
     | .error failure after => onFailure cursor after failure
     | .ok value after =>
-      match Try.checkedClass value with
+      match matchBreakFilter value pending.classify with
       | .error failure => onFailure cursor after failure
-      | .ok expected =>
-        if expected.catches pending.classify then routeExit cursor after .break_
-        else onFailure cursor after (.defined pending)
+      | .ok true => routeExit cursor after .break_
+      | .ok false => onFailure cursor after (.defined pending)
   | failure => .error failure reached
 
 def advanceSuite (ops : Operations layout environment operand read)

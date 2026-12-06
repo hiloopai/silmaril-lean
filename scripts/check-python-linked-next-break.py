@@ -17,6 +17,7 @@ LEAN = PEER['LEAN'].replace('  if profile == "stock" then', '''  if profile.star
       ("TypeError", .exceptionClass .typeError)] ++
       (if profile == "next_missing_callee" then [] else [("next", .builtin (.iterator .next))]) ++
       (if profile == "next_missing_filter" || profile == "next_missing_callee" then []
+        else if profile == "next_tuple_filter" then [("StopIteration", .exceptionTypeTuple [.typeError, .stopIteration])]
         else [("StopIteration", .exceptionClass .stopIteration)])⟩
   else if profile == "stock" then''')
 
@@ -45,6 +46,7 @@ LOOP = '''
 
 CONTROLS = {
     'exhaustion_break': (PREFIX + LOOP.replace('marker = tail_local', 'marker = item'), 'next_stock', None, None),
+    'tuple_filter_at_live_name': (PREFIX + LOOP, 'next_tuple_filter', None, None),
     'lazy_filter': (PREFIX + LOOP.replace('while 1:', 'n = 1\n        while n > 0:').replace(
         'global_x.append(item)', 'global_x.append(item)\n            n -= 1'), 'next_missing_filter', None, None),
     'missing_filter_after_detach': (PREFIX + LOOP, 'next_missing_filter', NameError, 'nameError "StopIteration"'),
@@ -90,7 +92,7 @@ def main():
         if profile != 'next_missing_callee':
             builtins['next'] = next
         if profile not in ('next_missing_callee', 'next_missing_filter'):
-            builtins['StopIteration'] = StopIteration
+            builtins['StopIteration'] = (TypeError, StopIteration) if profile == 'next_tuple_filter' else StopIteration
         env = {'__builtins__': builtins}
         try:
             exec(compile(source, name, 'exec', dont_inherit=True), env)
@@ -126,7 +128,7 @@ def main():
             for completion in (ordinary['completion'], row['seeded']):
                 points = re.search(r'points := \[([\d,\s]+)\]', completion)
                 assert points and ''.join(map(chr, map(int, points[1].split(',')))) == errors[name], (name, row)
-        if name in {'exhaustion_break', 'missing_filter_after_detach', 'live_nonmatch', 'invalid_filter',
+        if name in {'exhaustion_break', 'tuple_filter_at_live_name', 'missing_filter_after_detach', 'live_nonmatch', 'invalid_filter',
                     'nearest_loop_and_cleanup'}:
             assert any('ListIteratorCursor.exhausted' in str(cell) for cell in row['heap']['cells']), (name, row)
         for binding in ('marker', 'tail'):

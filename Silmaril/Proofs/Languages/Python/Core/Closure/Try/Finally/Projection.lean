@@ -78,12 +78,12 @@ private theorem breakOnFailure_project
     | error failure after => exact failure_project cursor after failure
     | ok value after =>
       simp only [mapReached]
-      cases checkedClass value with
-      | error failure => exact failure_project cursor after failure
-      | ok expected =>
-        by_cases matched : expected.catches pending.classify
-        · simpa only [matched, ↓reduceIte, mapReached] using exit_project (project := project) cursor after .break_
-        · simpa only [matched, ↓reduceIte, mapReached] using failure_project (project := project) cursor after (.defined pending)
+      cases matchBreakFilter value pending.classify with
+      | error failure => simpa only [mapReached] using failure_project (project := project) cursor after failure
+      | ok matched =>
+        cases matched
+        · simpa only [mapReached] using failure_project (project := project) cursor after (.defined pending)
+        · simpa only [mapReached] using exit_project (project := project) cursor after .break_
 
 private theorem advanceSuite_project
     (eval : ∀ env input, mapReached project (left.eval env input) = right.eval (project env) input)

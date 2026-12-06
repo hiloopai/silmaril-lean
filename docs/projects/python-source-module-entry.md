@@ -1771,7 +1771,8 @@ local/cell assignment `item = next(iterator)` can be
 protected by an unbound named handler whose only statement is `break`. The
 callee and receiver are lexical reads evaluated in that order; the call uses
 existing immediate-dispatch semantics, not general linked calls under a handler.
-Only a delivered exception from that assignment reads the live filter. A match
+Only a delivered exception from that assignment reads the live filter. An exact
+stock exception class or a tuple of stock exception classes can match. A match
 exits the nearest loop after any enclosing cleanup, a mismatch propagates the
 original exception, and filter lookup or validation failure replaces it. Handler
 selection does not cover later statements. `while` runs `else` on a false
