@@ -1765,6 +1765,17 @@ cursor transition, including its reached heap and its fuel cutoff. Generator
 suspension, general iterator dispatch, and `range` iteration are not part of
 this checked profile.
 
+Linked `while` uses a checked scalar guard (including the literal `1`). In a
+linked loop, a single local/cell assignment `item = next(iterator)` can be
+protected by an unbound named handler whose only statement is `break`. The
+callee and receiver are lexical reads evaluated in that order; the call uses
+existing immediate-dispatch semantics, not general linked calls under a handler.
+Only a delivered exception from that assignment reads the live filter. A match
+exits the nearest loop after any enclosing cleanup, a mismatch propagates the
+original exception, and filter lookup or validation failure replaces it. Handler
+selection does not cover later statements. `while` runs `else` on a false
+condition, not on a handler's `break`.
+
 ### Sole positional collector
 
 A module-level function may declare one unannotated `*rest` formal in an

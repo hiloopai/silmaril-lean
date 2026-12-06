@@ -24,7 +24,7 @@ theorem ordinary {tree : Source.ScopeTree} {start : Nat} {source : List Source.S
   | assertCallEqual _ _ _ _ tail | assertConjunction _ _ _ tail | assertIntegerMessage _ _ _ _ _ tail
   | assertBoolean _ tail | assertEqInt _ _ tail | assertEqText _ _ _ tail | assertFreeVars _ _ _ tail
   | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail
-  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail
+  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail | whileLoop _ _ tail
   | tryExcept _ _ _ _ _ tail | tryFinally _ _ _ _ tail | tryBareElse _ _ _ _ _ tail | tryCall _ _ _ _ _ _ tail | mutate _ _ tail => exact tail
   | closure _ _ _ _ _ _ _ _ _ _ tail | defineClass _ _ _ _ _ _ tail
   | tryClass _ _ _ _ _ _ _ _ _ _ tail => exact tail
@@ -43,7 +43,7 @@ theorem ordinaryChild {tree : Source.ScopeTree} {start : Nat} {source : List Sou
   | assertCallEqual _ _ _ _ tail | assertIntegerMessage _ _ _ _ _ tail
   | assertBoolean _ tail | assertEqInt _ _ tail | assertEqText _ _ _ tail | assertFreeVars _ _ _ tail
   | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail
-  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail
+  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail | whileLoop _ _ tail
   | tryExcept _ _ _ _ _ tail | tryFinally _ _ _ _ tail | tryBareElse _ _ _ _ _ tail | tryCall _ _ _ _ _ _ tail | defineClass _ _ _ _ _ _ tail | mutate _ _ tail
   | tryClass _ _ _ _ _ _ _ _ _ _ tail => exact tail member
   | assertConjunction _ _ _ tail => exact tail (emitConjuncts_paths _ _ ▸ member)
@@ -91,7 +91,7 @@ theorem childPaths {tree : Source.ScopeTree} {start : Nat} {source : List Source
   | assertCallEqual _ _ _ _ tail | assertIntegerMessage _ _ _ _ _ tail
   | assertEqText _ _ _ tail | assertFreeVars _ _ _ tail | assertCellVars _ _ _ tail
   | assertCodeNames _ _ _ tail | discardCall _ _ _ tail | tryExcept _ _ _ _ _ tail | tryFinally _ _ _ _ tail | tryBareElse _ _ _ _ _ tail
-  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail
+  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail | whileLoop _ _ tail
   | tryCall _ _ _ _ _ _ tail | mutate _ _ tail => exact tail
   | pass _ tail | nonlocal _ tail | global _ tail => exact tail
   | assertConjunction _ _ _ tail => simpa only [emitConjuncts_paths] using tail

@@ -66,6 +66,25 @@ private theorem writeParallel_project
       | error => rfl
     | global name => simpa only [writeParallel, ← globals] using ih (leftGlobal env name value)
 
+private theorem breakOnFailure_project
+    (eval : ∀ env input, mapReached project (left.eval env input) = right.eval (project env) input)
+    (cursor : Cursor layout operand) (filter : operand) (env : first) (failure : Failure) :
+    mapReached project (breakOnFailure left cursor filter env failure) =
+      breakOnFailure right cursor filter (project env) failure := by
+  cases failure <;> try rfl
+  case defined pending =>
+    simp only [breakOnFailure, ← eval]
+    cases left.eval env filter with
+    | error failure after => exact failure_project cursor after failure
+    | ok value after =>
+      simp only [mapReached]
+      cases checkedClass value with
+      | error failure => exact failure_project cursor after failure
+      | ok expected =>
+        by_cases matched : expected.catches pending.classify
+        · simpa only [matched, ↓reduceIte, mapReached] using exit_project (project := project) cursor after .break_
+        · simpa only [matched, ↓reduceIte, mapReached] using failure_project (project := project) cursor after (.defined pending)
+
 private theorem advanceSuite_project
     (eval : ∀ env input, mapReached project (left.eval env input) = right.eval (project env) input)
     (heaps : ∀ env, left.heap env = right.heap (project env))
@@ -129,6 +148,12 @@ private theorem advanceSuite_project
             | ok => rfl
             | error failure after => exact failure_project cursor after failure
       | error failure reached => exact failure_project cursor reached failure
+    | while_ => simp [advanceSuite, actions, mapReached]
+    | breakOn destination input filter =>
+      simp only [advanceSuite, actions, ← step_project eval heaps write]
+      cases step left cursor.active? env (.store destination input) with
+      | ok value => cases value; rfl
+      | error failure reached => exact breakOnFailure_project eval cursor filter reached failure
     | protect => simp [advanceSuite, actions, mapReached]
     | break_ => simpa only [advanceSuite, actions] using exit_project cursor env .break_
     | continue_ => simpa only [advanceSuite, actions] using exit_project cursor env .continue_
@@ -165,6 +190,13 @@ theorem advance_project
           cases left.write reached destination value with
           | ok => rfl
           | error failure => exact failure_project outer reached failure
+  case whileTest test body otherwise outer =>
+    simp only [advance, ← eval]
+    cases left.eval env test with
+    | error failure reached => exact failure_project outer reached failure
+    | ok value reached =>
+      by_cases taken : value.truth (left.heap reached) = true <;>
+        simp [mapReached, ← heaps, taken]
   case unwind pending outer => exact exit_project outer env pending
 
 end Silmaril.Proofs.Languages.Python.Core.Closure.Try.Finally

@@ -34,6 +34,11 @@ def tupleIndexOperand {layout : Layout} : Core.Closure.TupleItem layout → Oper
   | .read slot => .read slot
   | .global name => .readGlobal name
 
+def tuplePreparedArgument {layout : Layout} : TupleItem layout → PreparedArgument layout
+  | .read slot => .name (.slot slot)
+  | .global name => .name (.global name)
+  | .literal value => .atom value
+
 inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand layout → Prop where
   | none : OperandTranslation .none (.literal .none)
   | integer (value : Int) : OperandTranslation (.integer value) (.literal (.int value))
@@ -49,6 +54,10 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
       (.flatListDisplay (items.map fun item => .literal (.int item)))
   | listDisplay (items : List Core.Module.TupleDispatch.Element) :
       OperandTranslation (.listDisplay items) (.flatListDisplay (items.map .literal))
+  | preparedNextSlot (slot : Core.Closure.Slot layout) (input : TupleItem layout) :
+      OperandTranslation (.preparedNext (.read slot) input) (.preparedCall (.slot slot) [tuplePreparedArgument input])
+  | preparedNextGlobal (name : String) (input : TupleItem layout) :
+      OperandTranslation (.preparedNext (.global name) input) (.preparedCall (.global name) [tuplePreparedArgument input])
   | positiveInt (value : TupleItem layout) :
       OperandTranslation (.positiveInt value) (.positiveInt value)
   | flatAppend (receiver argument : TupleItem layout) :
@@ -116,6 +125,8 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
   | .parallelItem item => some ⟨tupleIndexOperand item, .parallelItem item⟩
   | .loopList items => some ⟨.flatListDisplay (items.map fun item => .literal (.int item)), .loopList items⟩
   | .listDisplay items => some ⟨.flatListDisplay (items.map .literal), .listDisplay items⟩
+  | .preparedNext (.read slot) input => some ⟨.preparedCall (.slot slot) [tuplePreparedArgument input], .preparedNextSlot slot input⟩
+  | .preparedNext (.global name) input => some ⟨.preparedCall (.global name) [tuplePreparedArgument input], .preparedNextGlobal name input⟩
   | .positiveInt value => some ⟨.positiveInt value, .positiveInt value⟩
   | .flatAppend receiver argument =>
     some ⟨.flatListCall .append (tupleIndexOperand receiver) (tupleIndexOperand argument), .flatAppend receiver argument⟩
@@ -319,6 +330,12 @@ inductive FinallyStepTranslation {layout : Layout} :
   | each {slot source target fresh body otherwise first second} (read : OperandTranslation source target)
       (iteration : ListTranslation FinallyStepTranslation body first) (normal : ListTranslation FinallyStepTranslation otherwise second) :
       FinallyStepTranslation (.each slot source fresh body otherwise) (.each slot target fresh first second)
+  | while_ {source target body otherwise first second} (read : OperandTranslation source target)
+      (iteration : ListTranslation FinallyStepTranslation body first) (normal : ListTranslation FinallyStepTranslation otherwise second) :
+      FinallyStepTranslation (.while_ source body otherwise) (.while_ target first second)
+  | breakOn {slot source target filter test} (input : OperandTranslation source target)
+      (read : OperandTranslation filter test) :
+      FinallyStepTranslation (.breakOn slot source filter) (.breakOn slot target test)
   | protect {body cleanup first second} (checked : ListTranslation FinallyStepTranslation body first)
       (always : ListTranslation FinallyStepTranslation cleanup second) :
       FinallyStepTranslation (.protect body cleanup) (.protect first second)
@@ -343,6 +360,15 @@ mutual
       let first ← finallySteps? body
       let second ← finallySteps? otherwise
       return ⟨.each slot input.val fresh first.val second.val, .each input.property first.property second.property⟩
+    | .while_ source body otherwise => do
+      let test ← operand? source
+      let first ← finallySteps? body
+      let second ← finallySteps? otherwise
+      return ⟨.while_ test.val first.val second.val, .while_ test.property first.property second.property⟩
+    | .breakOn slot source filter => do
+      let input ← operand? source
+      let test ← operand? filter
+      return ⟨.breakOn slot input.val test.val, .breakOn input.property test.property⟩
     | .protect body cleanup => do
       let first ← finallySteps? body
       let second ← finallySteps? cleanup

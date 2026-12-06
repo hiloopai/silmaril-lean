@@ -96,8 +96,9 @@ mutual
     | storeGlobal read | ret read => simp [finallyStep?, operand_complete read]
     | parallel inputs =>
       simp [finallyStep?, translate_list_complete (translate := operand?) (fun h => operand_complete h) inputs]
-    | branch read first second | each read first second =>
+    | branch read first second | each read first second | while_ read first second =>
       simp [finallyStep?, operand_complete read, finally_steps_complete first, finally_steps_complete second]
+    | breakOn input filter => simp [finallyStep?, operand_complete input, operand_complete filter]
     | protect first second => simp [finallyStep?, finally_steps_complete first, finally_steps_complete second]
     | break_ | continue_ => simp [finallyStep?]
   termination_by sizeOf source

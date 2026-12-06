@@ -22,6 +22,9 @@ inductive Step (layout : Layout) (operand : Type) where
   | branch (test : operand) (yes no : List (Step layout operand))
   | each (destination : Slot layout) (source : operand) (freshList : Bool)
       (body otherwise : List (Step layout operand))
+  | while_ (test : operand) (body otherwise : List (Step layout operand))
+  /-- A single protected store and an unbound named handler whose only exit is `break`. -/
+  | breakOn (destination : Slot layout) (input filter : operand)
   | protect (body cleanup : List (Step layout operand))
   | break_
   | continue_
@@ -49,6 +52,8 @@ inductive Cursor (layout : Layout) (operand : Type) where
       (outer : Cursor layout operand)
   | forBody (destination : Slot layout) (remaining : Walk) (body otherwise actions : List (Step layout operand))
       (outer : Cursor layout operand)
+  | whileTest (test : operand) (body otherwise : List (Step layout operand)) (outer : Cursor layout operand)
+  | whileBody (test : operand) (body otherwise actions : List (Step layout operand)) (outer : Cursor layout operand)
   | protectedBody (actions cleanup : List (Step layout operand)) (outer : Cursor layout operand)
   | protectedCleanup (pending : Exit) (actions : List (Step layout operand)) (outer : Cursor layout operand)
   | unwind (pending : Exit) (outer : Cursor layout operand)
@@ -59,12 +64,14 @@ abbrev Progress (layout : Layout) (operand : Type) := Sum (Option Value) (Cursor
 
 def Cursor.actions : Cursor layout operand → List (Step layout operand)
   | .inBody body _ | .inCleanup _ body | .inRecover body _ _ | .inHandler _ body | .inElse body => body
-  | .forBody _ _ _ _ actions _ | .protectedBody actions _ _ | .protectedCleanup _ actions _ => actions
-  | .forNext .. | .unwind .. => []
+  | .forBody _ _ _ _ actions _ | .whileBody _ _ _ actions _
+  | .protectedBody actions _ _ | .protectedCleanup _ actions _ => actions
+  | .forNext .. | .whileTest .. | .unwind .. => []
 
 def Cursor.active? : Cursor layout operand → Option RuntimeError
   | .inCleanup (.error error) _ | .inHandler error _ | .protectedCleanup (.complete (.error error)) _ _ => some error
-  | .forNext _ _ _ _ outer | .forBody _ _ _ _ _ outer | .protectedBody _ _ outer
+  | .forNext _ _ _ _ outer | .forBody _ _ _ _ _ outer
+  | .whileTest _ _ _ outer | .whileBody _ _ _ _ outer | .protectedBody _ _ outer
   | .protectedCleanup _ _ outer | .unwind _ outer => outer.active?
   | _ => none
 
@@ -76,9 +83,10 @@ def Cursor.resume (cursor : Cursor layout operand) (rest : List (Step layout ope
   | .inHandler error _ => .inHandler error rest
   | .inElse _ => .inElse rest
   | .forBody destination remaining body otherwise _ outer => .forBody destination remaining body otherwise rest outer
+  | .whileBody test body otherwise _ outer => .whileBody test body otherwise rest outer
   | .protectedBody _ cleanup outer => .protectedBody rest cleanup outer
   | .protectedCleanup pending _ outer => .protectedCleanup pending rest outer
-  | .forNext .. | .unwind .. => cursor
+  | .forNext .. | .whileTest .. | .unwind .. => cursor
 
 /-- Normal cleanup restores the original completion. A return or a Python
 error from cleanup replaces it. No store is rolled back in either case. -/
@@ -94,7 +102,12 @@ def routeExit (cursor : Cursor layout operand) (reached : environment) (exit : E
     | .complete (.ok none) | .continue_ => .ok (.inr (.forNext destination remaining body otherwise outer)) reached
     | .break_ => .ok (.inr outer) reached
     | _ => .ok (.inr (.unwind exit outer)) reached
-  | .forNext _ _ _ _ outer => .ok (.inr (.unwind exit outer)) reached
+  | .whileBody test body otherwise _ outer =>
+    match exit with
+    | .complete (.ok none) | .continue_ => .ok (.inr (.whileTest test body otherwise outer)) reached
+    | .break_ => .ok (.inr outer) reached
+    | _ => .ok (.inr (.unwind exit outer)) reached
+  | .forNext _ _ _ _ outer | .whileTest _ _ _ outer => .ok (.inr (.unwind exit outer)) reached
   | .protectedBody _ cleanup outer => .ok (.inr (.protectedCleanup exit cleanup outer)) reached
   | .protectedCleanup pending _ outer =>
     let selected := match exit with | .complete (.ok none) => pending | abrupt => abrupt
@@ -172,6 +185,21 @@ def writeParallel (ops : Operations layout environment operand read)
     | .ok reached => writeParallel ops writeGlobal rest reached
     | .error fault => .error fault before
 
+/-- Resolve and validate the handler only for a delivered error from the protected
+store. A non-match propagates that same error; a failed filter replaces it. -/
+def breakOnFailure (ops : Operations layout environment operand read) (cursor : Cursor layout operand)
+    (filter : operand) (reached : environment) : Failure → EStateM.Result Failure environment (Progress layout operand)
+  | .defined pending =>
+    match ops.eval reached filter with
+    | .error failure after => onFailure cursor after failure
+    | .ok value after =>
+      match Try.checkedClass value with
+      | .error failure => onFailure cursor after failure
+      | .ok expected =>
+        if expected.catches pending.classify then routeExit cursor after .break_
+        else onFailure cursor after (.defined pending)
+  | failure => .error failure reached
+
 def advanceSuite (ops : Operations layout environment operand read)
     (writeGlobal : environment → String → Value → environment) (before : environment)
     (cursor : Cursor layout operand) : EStateM.Result Failure environment (Progress layout operand) :=
@@ -215,6 +243,12 @@ def advanceSuite (ops : Operations layout environment operand read)
           | .ok iterator after => .ok (.inr (.forNext destination (.live iterator) body otherwise (cursor.resume rest))) after
           | .error failure after => onFailure cursor after failure
     | .error failure reached => onFailure cursor reached failure
+  | .while_ test body otherwise :: rest =>
+    .ok (.inr (.whileTest test body otherwise (cursor.resume rest))) before
+  | .breakOn destination input filter :: rest =>
+    match Try.step ops cursor.active? before (.store destination input) with
+    | .ok () reached => .ok (.inr (cursor.resume rest)) reached
+    | .error failure reached => breakOnFailure ops cursor filter reached failure
   | .protect body cleanup :: rest => .ok (.inr (.protectedBody body cleanup (cursor.resume rest))) before
   | .break_ :: _ => routeExit cursor before .break_
   | .continue_ :: _ => routeExit cursor before .continue_
@@ -238,6 +272,12 @@ def advance (ops : Operations layout environment operand read)
     | .ok none reached => .ok (.inr (outer.resume (otherwise ++ outer.actions))) reached
     | .error failure reached => onFailure outer reached failure
   | .unwind pending outer => routeExit outer before pending
+  | .whileTest test body otherwise outer =>
+    match ops.eval before test with
+    | .ok value reached =>
+      if value.truth (ops.heap reached) then .ok (.inr (.whileBody test body otherwise body outer)) reached
+      else .ok (.inr (outer.resume (otherwise ++ outer.actions))) reached
+    | .error failure reached => onFailure outer reached failure
   | cursor => advanceSuite ops writeGlobal before cursor
 
 end Silmaril.Languages.Python.Core.Closure.Try.Finally
