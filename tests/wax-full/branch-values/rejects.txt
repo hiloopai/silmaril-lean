@@ -11,3 +11,7 @@ fn r10() -> f32 { let y: f32 = 'l: do { br 'l do { 1; }; }; y; }
 fn r11() -> f32 { let y = 'l: do { br 'l do { 1; }; }; y; }
 fn r12() -> f32 { 'l: do f32 { br 'l do { do { 1; } }; } }
 fn r13(k: i32) -> f32 { let y: f32 = k ? do { do { 1; } } : 2.5 as f32; y; }
+fn r14(k: i32) { 'l: do { br_if 'l do { 1.5; }; } }
+fn r15(k: i32) -> f32 { 'l: do f32 { br_if 'l (2.5 as f32, do { 1.5; }); } }
+fn r16(k: i32) -> f32 { 'l: do f32 { br_table ['l, else 'l] (2.5 as f32, do { 1.5; }); } }
+fn r17(k: i32) { 'l: do { br_if 'l do { 5000000000; }; } }

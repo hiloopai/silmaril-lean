@@ -77,16 +77,22 @@ def settleTrailingNested (loc : Loc) (body : List (Instr Loc)) (out : List Typed
 /-- A branch value (`br`, `br_if`, `br_table`) is synthesized: upstream types it on its own
 and checks it against the label's types afterwards, even in a block in check position. A
 nested block there (`nestedBlock`) infers its type at its values' natural types, so its
-result cells, and only those, are settled before the values are delivered. The operand
-`(v₁, …)` of several values is a sequence: each element is considered. -/
-def settleOperand (loc : Loc) (i : Instr Loc) (r : TypedInstr) : ElabM Unit := do
+result cells are settled before the values are delivered. The operand `(v₁, …)` of several
+values is a sequence: each element is considered. With `cond`, the operand's last cell is
+`br_if`'s condition or `br_table`'s index, not a branch value, and is left as it is (it is
+checked against `i32`, where an integer literal's natural type is the same). -/
+def settleOperand (loc : Loc) (i : Instr Loc) (r : TypedInstr) (cond : Bool := false) :
+    ElabM Unit := do
   let pairs : List (Instr Loc × TypedInstr) := match i.desc, r.desc with
     | .sequence is, .sequence rs => is.zip rs
     | _, _ => [(i, r)]
-  for (a, b) in pairs do
-    if nestedBlock a.desc then
-      for c in b.info.cells do
-        let _ ← resolveOmitted loc c
+  -- Each cell of the operand, in order, with whether it comes from a nested block.
+  let cells : List (Cell × Bool) := pairs.flatMap fun (a, b) =>
+    b.info.cells.toList.map fun c => (c, nestedBlock a.desc)
+  let values := if cond then cells.dropLast else cells
+  for (c, nested) in values do
+    if nested then
+      let _ ← resolveOmitted loc c
 
 /-- A `do` block or `loop`: declared results are checked; omitted ones are inferred by
 joining the reachable fall-through and the branches to a block's label. A branch to a
@@ -228,7 +234,7 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     -- `br_if 'l (v₁, …, cond)`: the last value is the condition; the others are
     -- delivered to the label and, when the branch is not taken, stay on the stack.
     let c' ← h.elabInstr c
-    settleOperand loc c c'
+    settleOperand loc c c' (cond := true)
     let cells := c'.info.cells
     let some cond := cells.back? | fail c.info "br_if needs a condition"
     checkWith h c.info cond i32
@@ -240,7 +246,7 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     -- go to whichever target is taken. Targets are checked once per distinct label,
     -- against the first declared target's arity.
     let c' ← h.elabInstr c
-    settleOperand loc c c'
+    settleOperand loc c c' (cond := true)
     let cells := c'.info.cells
     let some idx := cells.back? | fail c.info "br_table needs an index"
     checkWith h c.info idx i32
