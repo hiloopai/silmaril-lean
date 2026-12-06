@@ -50,6 +50,16 @@ of the annotated payloads before and after SSA. No pure inlining, SSA
 renaming, target conversion, SMT evaluation, or installed-script parity
 is proved by this source registration.
 
+The ranked reader's fallback cut now uses the actual registered expansion.
+`Local.checkPureSave` derives an empty action/order cut from an `Esave`
+whose expansion is pure. `checkUndefSave` further recognizes the
+substituted `undef` and derives an unchanged taint environment with no
+atoms or dependency candidates. Neither check uses expected replay
+outputs. The older replay paths remain available for other shapes. The
+synthetic-prefix test exercises the live registration and rejects a
+missing expansion and insufficient fuel in both checks. The return
+`Erun` and other reader cuts still have their own admissions.
+
 The unchanged typed-source regression derives both substituted bodies and
 feeds them to the guarded order pipeline. Only the administrative UID
 assignments and child caches are synthetic, not the source expansions.

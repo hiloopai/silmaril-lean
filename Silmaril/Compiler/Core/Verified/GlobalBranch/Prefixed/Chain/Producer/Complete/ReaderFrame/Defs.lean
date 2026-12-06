@@ -69,6 +69,19 @@ def Local.check (s : Scope) (n : Nat) (p : Path) (b : Body) (ids : List ActionId
     some ⟨⟨h.1,⟨o,ho,h.2.1,h.2.2⟩⟩⟩
   else none
 
+/-- Discharge a save cut from the actual registered expansion's syntax.
+The saved body is not walked here: `Esave` visits its substituted child. -/
+def Local.checkPureSave (s : Scope) (n : Nat) (p : Path) (b : Body) :
+    Option (PLift (Local s n p b [] false)) :=
+  match n, b with
+  | k+2, .mk _ (.save _ _ _) => do
+    let ⟨body,he⟩ ← (s.expansion p).attach
+    match hs : body with
+    | .mk _ (.pure _) =>
+      some ⟨⟨by simp [eval,he,hs],⟨.silent,by simp [Order.resolve,he,hs],rfl,rfl⟩⟩⟩
+    | _ => none
+  | _, _ => none
+
 def Admitted.check (s : Scope) (n : Nat) (p : Path) (f : Frame) (b : Bool) (g l r t : ActionId) :
     Option (PLift (Admitted s n p f b g l r t)) := do
   let ⟨hc⟩ ← Local.check s (n+3) (p ++ [0,0,0]) f.cmp [g] false
@@ -76,7 +89,8 @@ def Admitted.check (s : Scope) (n : Nat) (p : Path) (f : Frame) (b : Bool) (g l 
   let ⟨hl⟩ ← Local.check s (n+1) (p ++ [0,0,1,1,0]) f.yes [l] false
   let ⟨hr⟩ ← Local.check s (n+1) (p ++ [0,0,1,1,1]) f.no [r] false
   let ⟨he⟩ ← Local.check s (n+4) (p ++ [0,1]) f.ret [t] true
-  let ⟨hs⟩ ← Local.check s (n+5) (p ++ [1]) f.save [] false
+  let ⟨hs⟩ ← (Local.checkPureSave s (n+5) (p ++ [1]) f.save).orElse
+    (fun _ => Local.check s (n+5) (p ++ [1]) f.save [] false)
   if h : s.condition (p ++ [0,0,1,1]) f.condition = some b then
     some ⟨⟨hc,ht,hl,hr,he,hs,h⟩⟩
   else none

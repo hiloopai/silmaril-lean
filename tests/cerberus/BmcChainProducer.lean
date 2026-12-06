@@ -4,6 +4,8 @@ import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Defs
+import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Taint.Reader.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Taint.Reader.Defs
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch.Prefixed.Chain.Producer TypedBranch.Skeleton
@@ -65,6 +67,18 @@ private def insertStores (p : TypedProfile.FileProjection) : Option TypedProfile
   let source := q.body.spine.reader.source
   let inline ← TypedBranch.Continuation.Inline.reader uid true 128 root source
   let scope := noCache.scope inline.lookup condition
+  let f ← ReaderFrame.split source
+  let path := root ++ [1]
+  let taint : TypedBranch.Taint.Scope := ⟨scope,fun _ => none,fun _ => none,fun _ => none⟩
+  let empty : TypedBranch.Taint.Env := fun _ => none
+  let expand : ReaderFrame.Expansions := fun _ _ _ => none
+  let missing := noCache.scope (fun _ => none) condition
+  let orderSave := (ReaderFrame.Local.checkPureSave scope 2 path f.save).isSome &&
+    (ReaderFrame.Local.checkPureSave scope 1 path f.save).isNone &&
+    (ReaderFrame.Local.checkPureSave missing 2 path f.save).isNone
+  let taintSave := (ReaderFrame.checkUndefSave taint expand 3 path empty f.save).isSome &&
+    (ReaderFrame.checkUndefSave taint expand 2 path empty f.save).isNone &&
+    (ReaderFrame.checkUndefSave {taint with source := missing} expand 3 path empty f.save).isNone
   -- Measure the boundary on the independent suffix evaluator. With two
   -- stores, its minimum successful fuel must be shifted by exactly two.
   let n ← (List.range 129).find? (fun k => (TypedBranch.Continuation.eval scope k root source).isSome)
@@ -72,7 +86,7 @@ private def insertStores (p : TypedProfile.FileProjection) : Option TypedProfile
   let tree ← TypedBranch.Continuation.Order.resolve scope n root source
   let suffix ← tree.replay cache.cache
   let tight ← walkDerivedCache noCache condition true (n+2) q.body.spine
-  return (walkDerivedCache noCache condition true (n+1) q.body.spine).isNone &&
+  return orderSave && taintSave && (walkDerivedCache noCache condition true (n+1) q.body.spine).isNone &&
     suffix.po == ending.po && tight == out && computed == out && out.actions == [(93,true),(12,true)] ++ ending.actions &&
     out.po == [(93,5),(93,4),(93,3),(93,2),(93,12),(12,5),(12,4),(12,3),(12,2)] ++ ending.po &&
     (walk bad ending q.body.spine []).isNone) == some true
