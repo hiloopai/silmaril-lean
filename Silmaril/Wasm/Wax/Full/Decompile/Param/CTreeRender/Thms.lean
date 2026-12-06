@@ -19,7 +19,8 @@ For both integer widths and every bit pattern:
   `recvText t b ++ "." ++ rotName o ++ "(" ++ s ++ ")"`. Here `s` is a hypothesis: any successful
   rendering of the argument `c` at argument level.
 
-These are render equations only. They make no lexer, parser or whole-tree claim.
+These are render equations only. They make no lexer or parser claim. The total expression render
+theorem built on them is `CTreeText.render_ctree`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param

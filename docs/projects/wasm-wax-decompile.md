@@ -789,9 +789,13 @@ the constant-free trees with the same code and AST (`code_toC`, `ast_toC`), and
 `decompile_ctreeMod_toC` recovers `decompile_treeMod`. The proof adds a constant case to each of
 the operator-tree proof's three inductions. `CTree.Tests` checks the equation, the literal
 agreement at signed minima and maxima, and two rendered texts, on a finite sample. Rendering is
-covered only in part, by separate slices for every bit pattern: a single constant leaf
-(`LexInt.render_litWax`, #8673), and a constant receiver and constant-receiver rotation (next
-subsection). Rendering and parse-back of whole `CTree` modules remain open, as do resolve,
+proved for every tree's expression, for every bit pattern:
+
+* a single constant leaf (`LexInt.render_litWax`, #8673);
+* a constant receiver and constant-receiver rotation (next subsection);
+* the total expression equation `render_ctree` built on them (the subsection after).
+
+Rendering of the surrounding `CTree` module, lexing and parse-back remain open, as do resolve,
 lowering and bytes.
 
 ### Rendering a constant-receiver rotation
@@ -814,8 +818,8 @@ The theorems:
   rendering `s` of the argument.
 
 The proofs reuse `LexInt.render_litWax`. `CTreeRender.Tests` compares the predicted text with
-production render on a finite sample. These are render equations only: no lexer, parser or
-whole-tree claim.
+production render on a finite sample. These are render equations only, with no lexer or parser
+claim. The next subsection combines them into a total expression render theorem.
 
 ### Rendering every operator tree with constant leaves
 
