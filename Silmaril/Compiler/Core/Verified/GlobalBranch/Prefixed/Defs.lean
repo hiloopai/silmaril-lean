@@ -11,12 +11,14 @@ open Silmaril.Compile.Core.Verified.StrongSequence (Checked parentRows)
 
 /-- The only admitted prefix: a bound, non-locking, positive, ordinary
 signed-int store to the selected global of one specified in-range literal. -/
-def storeValue (global : Sym) (body : Body) : Option Int := do
-  let .mk _ (.bound (.mk _ (.action (.mk .pos (.mk _ () (.store false ty
-    (.mk _ (.object .pointer) (.sym g)) v .na)))))) := body | none
-  let z ← specifiedInt (.mk [] (.pure v))
-  letI : Decidable (Mem.Concrete.IntRange z) := by unfold Mem.Concrete.IntRange; infer_instance
-  if g.key == global.key && intTypeExpr ty && decide (Mem.Concrete.IntRange z) then some z else none
+def storeValue (global : Sym) : Body → Option Int
+  | .mk _ (.bound (.mk _ (.action (.mk .pos (.mk _ () (.store false
+      (.mk _ .ctype (.val (.ctype (.mk _ (.basic (.integer (.signed .int)))))))
+      (.mk _ (.object .pointer) (.sym g))
+      (.mk _ (.loaded .integer) (.val (.loaded (.specified (.integer z))))) .na)))))) =>
+    letI : Decidable (Mem.Concrete.IntRange z) := by unfold Mem.Concrete.IntRange; infer_instance
+    if g.key = global.key ∧ Mem.Concrete.IntRange z then some z else none
+  | _ => none
 
 def discardUnit : Pattern Sym → Bool
   | .mk _ (.base (none,.unit)) => true

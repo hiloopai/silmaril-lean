@@ -2,7 +2,8 @@ module
 
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
+meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -34,7 +35,8 @@ private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Progra
     throw (IO.userError "ranked cut CAT checks")
   pure ()
 
-private meta def checkPrefixed (c : TypedBranch.Capture) : IO Unit := do
+private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
+    {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (ready : Prepared c file seed base) : IO Unit := do
   let p := c.projection
   unless (TypedBranch.Prefixed.check p).isNone do
     throw (IO.userError "prefixed test: admitted the original unprefixed reader")
@@ -58,6 +60,22 @@ private meta def checkPrefixed (c : TypedBranch.Capture) : IO Unit := do
   unless decide (q.rows = wanted) && q.value == 18 && q.suffix.compare == 17 &&
       (TypedBranch.select extended).isNone do
     throw (IO.userError "prefixed test: relocation, operands or legacy shape boundary")
+  let id := ready.slot.id
+  let addr := ready.slot.addr
+  let m := ready.slot.memory
+  let ptr : Core.Dynamics.Val := .object (.pointer (.allocated id addr))
+  let env := Core.Dynamics.extendEnv [(extended.global.name,ptr)] base
+  have lookup : env.lookup extended.global.name = some ptr := by simp [env, Core.Dynamics.extendEnv]
+  if hi : ready.old = 17 then
+    if hz : q.value = 18 then
+      have initialized : Mem.Concrete.InitializedInt.Holds m id addr 17 := hi ▸ ready.slot.initialized
+      have _execution : ∃ mid, Core.MemoryTrace.Run file ∅ (q.entry env m) ["Store"] (q.suffixEntry env mid) ∧
+          Mem.Concrete.InitializedInt.Holds mid id addr 18 := by
+        obtain ⟨mid,_,plan,held⟩ := q.execute (file := file) (labels := ∅) lookup initialized
+        exact ⟨mid,plan.replay.2.1,hz ▸ held⟩
+      pure ()
+    else throw (IO.userError "prefixed test: store value")
+  else throw (IO.userError "prefixed test: initializer value")
   let some wrong := project p.converter | throw (IO.userError "prefixed test: negative projection")
   unless (TypedBranch.Prefixed.check wrong).isNone do
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
@@ -65,7 +83,6 @@ private meta def checkPrefixed (c : TypedBranch.Capture) : IO Unit := do
 #eval show IO Unit from do
   let input ← fixture "typed"
   let some c := TypedBranch.decode input | throw (IO.userError "typed capture")
-  checkPrefixed c
   let .ok u := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
   let some sites := decode (← fixture "provenance") | throw (IO.userError "source occurrences")
   let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",
@@ -75,6 +92,7 @@ private meta def checkPrefixed (c : TypedBranch.Capture) : IO Unit := do
   let seed : Mem.Concrete.State := {nextId := 6, lastAddress := 109}
   let some p := TypedBranch.Initialized.prepare c doc.file seed ∅ 256 20 21 22 |
     throw (IO.userError "certified initialization")
+  checkPrefixed p
   let some k := check c (TypedBranch.Initialized.SlotRun.observations p.slot p.createId p.storeId)
     p.first u sites | throw (IO.userError "source certificate")
   let some g := Projected.decode (← fixture "projected") >>= (·.executions.head?) |
