@@ -194,9 +194,9 @@ theorem memoryOnly_syntax_readback {m : MemoryType} (ha : m.address = .i32) :
       Wat.parseSupported? x = some (memoryOnlyModule m) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_syntax_readback ha
 
-theorem memoryOnly_profile {m : MemoryType} (ha : m.address = .i32) :
+theorem memoryOnly_profile {m : MemoryType} :
     WatProfile (memoryOnlyModule m) :=
-  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_profile ha
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_profile
 
 theorem memoryOnly_text_roundtrip {m : MemoryType} (ha : m.address = .i32) :
     ∃ x text, moduleSyntax? (memoryOnlyModule m) = some x ∧

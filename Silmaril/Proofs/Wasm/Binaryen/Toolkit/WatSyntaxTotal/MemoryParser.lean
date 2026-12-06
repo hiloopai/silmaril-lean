@@ -136,7 +136,7 @@ theorem memoryOnly_syntax_readback {m : MemoryType} (ha : m.address = .i32) :
   have hm := memoryOnlyModule_syntax_of (memoryOnlyModule_context_ok m) hs
   exact ⟨_, hm, parseSupported_of_canonical (parseModule_memoryOnly_of hp) hm⟩
 
-theorem memoryOnly_profile {m : MemoryType} (_ha : m.address = .i32) :
+theorem memoryOnly_profile {m : MemoryType} :
     WatProfile (memoryOnlyModule m) := by
   refine ⟨by simp [memoryOnlyModule], by simp [memoryOnlyModule],
     by simp [memoryOnlyModule], by simp [memoryOnlyModule],
@@ -150,7 +150,7 @@ theorem memoryOnly_text_roundtrip {m : MemoryType} (ha : m.address = .i32) :
       sexpWatFullExec? .core3 text = some x ∧
       parseSupported? x = some (memoryOnlyModule m) := by
   obtain ⟨x, text, hx, ht, hlex⟩ :=
-    renderModule_exec_total (memoryOnly_profile ha)
+    renderModule_exec_total memoryOnly_profile
   obtain ⟨y, hy, hpy⟩ := memoryOnly_syntax_readback ha
   rw [hx] at hy
   cases hy
