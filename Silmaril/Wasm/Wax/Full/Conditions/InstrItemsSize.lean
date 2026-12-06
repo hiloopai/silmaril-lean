@@ -31,9 +31,4 @@ theorem option_located_list_mem_sizeOf_lt {α : Type} [SizeOf α]
   | some block =>
     simpa [Nat.add_comm] using Nat.lt_succ_of_lt (located_list_mem_sizeOf_lt block h)
 
-theorem instrChildren_desc_sizeOf_lt (d : InstrDesc Loc) (info : Loc) (hints : Hints)
-    {i : Instr Loc} (h : i ∈ instrChildren d) :
-    sizeOf i < sizeOf (Instr.mk d info hints) := by
-  cases d <;> simp [instrChildren, List.mem_flatMap] at h ⊢ <;> omega
-
 end Silmaril.Wasm.Wax.Full.Conditions
