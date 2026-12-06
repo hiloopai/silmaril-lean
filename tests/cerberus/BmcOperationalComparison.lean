@@ -26,6 +26,7 @@ open TypedBranch.Initialized (Prepared)
 open TypedBranch.Initialized.RankedCut
 open Silmaril.Cerberus.Bmc
 open TypedBranch.GuardBinding.Semantics.Decision (wireName)
+open TypedBranch.Prefixed.Chain.Producer.ReaderFrame (Local checkTruthTaint checkStoreArmTaint)
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
@@ -160,6 +161,44 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
       (e.ctrl.filter fun (x,y) => Preexec.guardedB e e.ctrl values x y) ==
         [(PreexecCat.actionId e guard, PreexecCat.actionId e taken)] do
     throw (IO.userError "static and activity-restricted control stages were conflated")
+  let root := q.body.spine.readerPath
+  let some frame := TypedBranch.Prefixed.Chain.Producer.ReaderFrame.split q.body.spine.reader.source |
+    throw (IO.userError "structural reader frame")
+  let testPath := root ++ [0,0,1,0]
+  let yesPath := root ++ [0,0,1,1,0]
+  let noPath := root ++ [0,0,1,1,1]
+  let returnPath := root ++ [0,1]
+  let gid := PreexecCat.actionId e guard
+  let yid := PreexecCat.actionId e (checked.rankVertex a.yesRank)
+  let nid := PreexecCat.actionId e (checked.rankVertex a.noRank)
+  let ts := joined.taintScope
+  let missingLeaf := {joined.scope with emitted := fun _ => none}
+  let env := TypedBranch.Taint.globals [p.global.name]
+  let some cmp := TypedBranch.Taint.walkWith ts expand (n+3) (root ++ [0,0,0]) env frame.cmp |
+    throw (IO.userError "structural reader comparison environment")
+  let input := TypedBranch.Taint.bind cmp.env cmp.atoms frame.branchPat
+  let some truth := TypedBranch.Prefixed.Chain.Producer.ReaderFrame.checkTruthTaint ts expand (n+2) testPath input frame.test gid |
+    throw (IO.userError "typed truth must pass structural taint proof")
+  let armEnv := TypedBranch.Taint.bind truth.val.env truth.val.atoms frame.testPat
+  let some yes := TypedBranch.Prefixed.Chain.Producer.ReaderFrame.checkStoreArmTaint ts expand (n+1) yesPath armEnv frame.yes |
+    throw (IO.userError "yes store must pass structural taint proof")
+  unless (Local.checkTruth joined.scope 3 testPath frame.test).isSome &&
+      (Local.checkTruth joined.scope 2 testPath frame.test).isNone &&
+      (Local.checkTruth joined.scope 3 testPath frame.yes).isNone &&
+      (Local.checkStoreArm joined.scope 5 yesPath frame.yes yid).isSome &&
+      (Local.checkStoreArm joined.scope 5 noPath frame.no nid).isSome &&
+      (Local.checkStoreArm missingLeaf 5 yesPath frame.yes yid).isNone &&
+      (Local.checkStoreArm joined.scope 4 yesPath frame.yes yid).isNone &&
+      (Local.checkReturn joined.scope 5 returnPath frame.ret (PreexecCat.actionId e result)).isSome &&
+      (Local.checkReturn {joined.scope with inline := fun _ => none} 5 returnPath frame.ret
+        (PreexecCat.actionId e result)).isNone &&
+      (Local.checkReturn joined.scope 5 returnPath frame.save (PreexecCat.actionId e result)).isNone &&
+      (checkTruthTaint {ts with childIds := fun _ => none} expand (n+2) testPath input frame.test gid).isNone &&
+      (checkTruthTaint ts expand 5 testPath input frame.test gid).isNone &&
+      (checkStoreArmTaint ts expand (n+1) noPath yes.val.env frame.no).isSome &&
+      (checkStoreArmTaint ts expand (n+1) yesPath (TypedBranch.Taint.put armEnv p.global.name [gid]) frame.yes).isNone &&
+      (checkStoreArmTaint ts (fun _ _ _ => none) (n+1) yesPath armEnv frame.yes).isNone do
+    throw (IO.userError "structural truth/arm cutoff, scope, or shape")
   let _selected := TypedBranch.Prefixed.Chain.Generic.GuardJoin.selected_local checked (a.canonicalPasses 22)
   let _rf := checked.liftRfEdges (a.canonicalPasses 22)
   let _operands := checked.liftOperands (a.canonicalPasses 22)

@@ -82,13 +82,78 @@ def Local.checkPureSave (s : Scope) (n : Nat) (p : Path) (b : Body) :
     | _ => none
   | _, _ => none
 
+/-- The truth case visits a pure specified alternative and two pure
+fallback alternatives. Neither traversal examines their pure payloads. -/
+def Local.checkTruth (s : Scope) (n : Nat) (p : Path) (b : Body) :
+    Option (PLift (Local s n p b [] false)) :=
+  match n,b with
+  | _+3, .mk _ (.case_ _ [(_,.mk _ (.pure _)),(_,.mk _ (.nd [.mk _ (.pure _),.mk _ (.pure _)]))]) =>
+    let tree := Order.Tree.join .silent (.join (.join .silent (.join .silent .silent)) .silent)
+    some ⟨⟨by simp [eval],⟨tree,by simp [Order.resolve,tree],rfl,rfl⟩⟩⟩
+  | _,_ => none
+
+/-- The scalar assignment frame has one negative store leaf and pure
+operand/administrative children. Resolve the actual sequence child UIDs
+and leaf binding before constructing the local visits and order tree. -/
+def Local.checkStoreArm (s : Scope) (n : Nat) (p : Path) (b : Body) (id : ActionId) :
+    Option (PLift (Local s n p b [id] false)) :=
+  match n,b with
+  | _+5, .mk _ (.sseq _ (.mk _ (.bound (.mk _ (.wseq _
+      (.mk _ (.unseq [.mk _ (.pure _),.mk _ (.pure _)]))
+      (.mk _ (.wseq _ (.mk _ (.action (.mk .neg (.mk _ _ (.store ..))))) (.mk _ (.pure _))))))))
+      (.mk _ (.pure _))) => do
+    let ⟨a,ha⟩ ← (s.uid (p ++ [0])).attach
+    let ⟨b,hb⟩ ← (s.uid (p ++ [1])).attach
+    let ⟨c,hc⟩ ← (s.uid (p ++ [0,0,0])).attach
+    let ⟨d,hd⟩ ← (s.uid (p ++ [0,0,1])).attach
+    let ⟨e,he⟩ ← (s.uid (p ++ [0,0,1,0])).attach
+    let ⟨f,hf⟩ ← (s.uid (p ++ [0,0,1,1])).attach
+    if hi : s.leaf (p ++ [0,0,1,0]) = some id then
+      let tree := Order.Tree.seq .strong a b
+        (.seq .weak c d (.join .silent (.join .silent .silent)) (.seq .weak e f (.leaf id false) .silent)) .silent
+      some ⟨⟨by simp [eval,Eval.seq,Eval.guard,child,List.append_assoc,hi],⟨tree,by
+        simp [Order.resolve,tree,child,List.append_assoc,ha,hb,hc,hd,he,hf,hi],rfl,rfl⟩⟩⟩
+    else none
+  | _,_ => none
+
+/-- The return order cut reads the actual registered `Erun` expansion
+at the run occurrence. Its virtual child is pure; the preceding positive
+load remains in the inventory, and the run drops the continuation. -/
+def Local.checkReturn (s : Scope) (n : Nat) (p : Path) (b : Body) (id : ActionId) :
+    Option (PLift (Local s n p b [id] true)) :=
+  match n,b with
+  | _+5, .mk _ (.sseq _ (.mk _ (.sseq _
+        (.mk _ (.bound (.mk _ (.wseq _ (.mk _ (.pure _))
+          (.mk _ (.action (.mk .pos (.mk _ _ (.load ..)))))))))
+        (.mk _ (.run _ _ _)))) (.mk _ (.pure _))) => do
+    let ⟨body,hex⟩ ← (s.expansion (p ++ [0,1])).attach
+    match hbody : body with
+    | .mk _ (.pure _) => do
+      let ⟨a,ha⟩ ← (s.uid (p ++ [0])).attach
+      let ⟨b,hb⟩ ← (s.uid (p ++ [1])).attach
+      let ⟨c,hc⟩ ← (s.uid (p ++ [0,0])).attach
+      let ⟨d,hd⟩ ← (s.uid (p ++ [0,1])).attach
+      let ⟨e,he⟩ ← (s.uid (p ++ [0,0,0,0])).attach
+      let ⟨f,hf⟩ ← (s.uid (p ++ [0,0,0,1])).attach
+      if hi : s.leaf (p ++ [0,0,0,1]) = some id then
+        let tree := Order.Tree.seq .strong a b (.seq .strong c d (.seq .weak e f .silent (.leaf id true)) .silent) .silent
+        some ⟨⟨by simp [eval,Eval.seq,Eval.guard,child,List.append_assoc,hi,hex,hbody],⟨tree,by
+          simp [Order.resolve,tree,child,List.append_assoc,ha,hb,hc,hd,he,hf,hi,hex,hbody],rfl,rfl⟩⟩⟩
+      else none
+    | _ => none
+  | _,_ => none
+
 def Admitted.check (s : Scope) (n : Nat) (p : Path) (f : Frame) (b : Bool) (g l r t : ActionId) :
     Option (PLift (Admitted s n p f b g l r t)) := do
   let ⟨hc⟩ ← Local.check s (n+3) (p ++ [0,0,0]) f.cmp [g] false
-  let ⟨ht⟩ ← Local.check s (n+2) (p ++ [0,0,1,0]) f.test [] false
-  let ⟨hl⟩ ← Local.check s (n+1) (p ++ [0,0,1,1,0]) f.yes [l] false
-  let ⟨hr⟩ ← Local.check s (n+1) (p ++ [0,0,1,1,1]) f.no [r] false
-  let ⟨he⟩ ← Local.check s (n+4) (p ++ [0,1]) f.ret [t] true
+  let ⟨ht⟩ ← (Local.checkTruth s (n+2) (p ++ [0,0,1,0]) f.test).orElse
+    (fun _ => Local.check s (n+2) (p ++ [0,0,1,0]) f.test [] false)
+  let ⟨hl⟩ ← (Local.checkStoreArm s (n+1) (p ++ [0,0,1,1,0]) f.yes l).orElse
+    (fun _ => Local.check s (n+1) (p ++ [0,0,1,1,0]) f.yes [l] false)
+  let ⟨hr⟩ ← (Local.checkStoreArm s (n+1) (p ++ [0,0,1,1,1]) f.no r).orElse
+    (fun _ => Local.check s (n+1) (p ++ [0,0,1,1,1]) f.no [r] false)
+  let ⟨he⟩ ← (Local.checkReturn s (n+4) (p ++ [0,1]) f.ret t).orElse
+    (fun _ => Local.check s (n+4) (p ++ [0,1]) f.ret [t] true)
   let ⟨hs⟩ ← (Local.checkPureSave s (n+5) (p ++ [1]) f.save).orElse
     (fun _ => Local.check s (n+5) (p ++ [1]) f.save [] false)
   if h : s.condition (p ++ [0,0,1,1]) f.condition = some b then

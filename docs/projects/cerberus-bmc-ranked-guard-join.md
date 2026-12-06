@@ -163,7 +163,34 @@ lists, before activity tests. The existing zero-, one-, and two-prefix
 runs, including equal/unequal reads and noncanonical decoded choices,
 pass the local memory checks with the pin-tagged typed/runtime inliner.
 
-The memory theorem is conditional on the local reader checks. Discharging
-those checks from recognition and inline registration, and realizing
-upstream allocation, SSA and solver inputs, remain separate. There is
-no whole-checker parity claim.
+### Structural reader cuts
+
+The preferred order path now derives the local results from the effect
+scaffold. `Local.checkTruth` recognizes the pure specified alternative
+and the two pure nondeterministic alternatives. `Local.checkStoreArm`
+uses the six actual sequence child UIDs and the emitted store leaf;
+it constructs the order tree rather than comparing a returned order
+list. `Local.checkReturn` recognizes the terminal load/result bind and
+reads the registered pure expansion at the actual `Erun` path. It derives
+one retained load and a dropped continuation. That virtual child is
+separate from the registered `Esave` fallback.
+
+`checkTruthTaint` checks the typed truth syntax, the actual singleton
+input atom, and the two empty cache lookups. The binder update and
+absence of candidates are derived. `checkStoreArmTaint` checks the
+literal/signed-int/global-address shape and binder keys and reads the
+actual untainted global. It derives the clean tuple binding, then runs
+only the two pure conversion payloads with the real occurrence-specific
+callback. It uses the actual post-conversion pointer lookup and RHS
+atoms for the store, and checks that the second conversion leaves the
+global lookup clean. This preserves the full resulting environment for
+the next arm, not just a projected subset of bindings. Both structural
+paths construct empty dependency lists as a consequence, not a check
+on a full reader walk.
+
+The checked comparison and return **taint** paths still replay their
+subexpressions. The narrower structural alternatives retain the older
+replay fallback when their shapes or local lookup assumptions do not
+suffice. The memory theorem remains conditional on the local reader
+checks. Upstream allocation, SSA and solver realization remain separate;
+there is no whole-checker parity claim.
