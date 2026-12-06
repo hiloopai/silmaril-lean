@@ -1935,7 +1935,10 @@ def observeModuleNestedCallIn (space : Namespace) (context : CallContext)
     match capturedNativeRead (applyGlobalWrites space context.heap) context.heap object name with
     | .error failure => (⟨.error failure, [], none⟩, context.heap)
     | .ok callee =>
-      if arguments.all Argument.isNestedStock then
+      if arguments.all (fun
+          | .nestedStock _ => true
+          | .flatListDisplay items => items.all (fun | .literal _ => true | _ => false)
+          | _ => false) then
         observeRemainingCallIn space context destination name callee [] arguments
       else (⟨.error .unsupported, [], none⟩, context.heap)
   else if let some object := context.frameBuiltins.filter (fun _ => arguments.any Argument.isReciprocal) then
