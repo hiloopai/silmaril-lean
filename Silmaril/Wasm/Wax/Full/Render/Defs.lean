@@ -25,9 +25,11 @@ printer of Wax `v0.3.0` (`src/lib-wax/output.ml`) and the grammar `src/lib-wax/p
   - assignment (right-associative).
 * **Parentheses.** An operand is parenthesized exactly when its own level is looser than its
   position requires. Left-associative operators take their right operand one level tighter.
-  There is one exception: an integer literal used as the receiver of `.field` or `.method(…)` is
-  parenthesized, as in `(5).rotl(x)`. Written bare, `5.rotl` would lex as the float `5.` followed
-  by `rotl` (longest match), and the text would not parse back.
+  There is one exception, for both field accesses and method calls: an integer literal used as
+  the receiver of `.field` or `.method(…)` is parenthesized, as in `(5).f` or `(5).rotl(x)`.
+  Written bare, `5.rotl` would lex as the float `5.` followed by `rotl` (longest match), and the
+  text would not parse back. This is a printer choice only. The lexer and parser are unchanged,
+  and the parser reads `(5)` back as the literal itself.
 * **Statements starting with a block.** A statement whose expression begins with a block,
   loop, `if` or labelled construct, without being that construct, is parenthesized. Otherwise
   the block's `}` would end the statement, as upstream's printer also avoids.
