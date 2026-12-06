@@ -564,6 +564,8 @@ def Value.dictionaryRead : Value → Core.Module.Dictionary.ReadValue
 def Value.ofTupleElement : Core.Module.TupleDispatch.Element → Value
   | .scalar value => Value.ofScalar value
   | .text value => .text value
+  | .intTuple Option.none values => .tuple (values.map Core.Module.TupleDispatch.Element.int)
+  | .intTuple (some address) values => .tupleObject ⟨some address, values.map Core.Module.TupleDispatch.Element.int⟩
 
 /-- Only the canonical empty tuple and tuples allocated by the checked
 module path expose an identity. An address refers to the originating run. -/
@@ -572,7 +574,7 @@ def Value.tupleObject? : Value → Option Core.Module.TupleDispatch.Object
   | .tupleObject object => some object
   | _ => Option.none
 
-/-- The checked items of a flat tuple return. -/
+/-- The checked items of a tuple display, evaluated in source order. -/
 inductive TupleItem (layout : Layout) where
   | literal (value : Core.Module.TupleDispatch.Element)
   | read (slot : Slot layout)
@@ -1429,11 +1431,13 @@ def Heap.tupleWitness? (heap : Heap) : Core.Module.TupleDispatch.Object → Opti
 
 /-- Read exact flat tuple contents. Heap-backed descriptors require their
 witness, and the canonical empty tuple needs no allocation. -/
-def Heap.flatTupleContents? (heap : Heap) : Value → Option (List Core.Module.TupleDispatch.Element)
-  | .tuple contents => some contents
-  | .tupleObject ⟨none, []⟩ => some []
-  | .tupleObject object => (heap.tupleWitness? object).map fun _ => object.contents
-  | _ => none
+def Heap.flatTupleContents? (heap : Heap) (value : Value) : Option (List Core.Module.TupleDispatch.Element) := do
+  let contents ← match value with
+    | .tuple contents => some contents
+    | .tupleObject ⟨none, []⟩ => some []
+    | .tupleObject object => (heap.tupleWitness? object).map fun _ => object.contents
+    | _ => none
+  if contents.any (fun | .intTuple .. => true | _ => false) then none else some contents
 
 /-- Save a positive witness for the evaluated constant. Its heap slot
 records the descriptor itself, so it is distinct from a fresh-object slot

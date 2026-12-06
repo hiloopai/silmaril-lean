@@ -9,10 +9,12 @@ public import Silmaril.Languages.Python.Core.Text.Defs
 
 namespace Silmaril.Languages.Python.Core.Module.TupleDispatch
 
-/-- Flat tuple payloads retain scalar tags and exact text contents. -/
+/-- Tuple elements retain scalar tags and exact text contents. The bounded
+integer child descriptor carries its original identity, if allocated. -/
 inductive Element where
   | scalar (value : Core.Module.Value)
   | text (value : Core.Text)
+  | intTuple (address : Option Nat) (values : List Int)
   deriving DecidableEq, Repr
 
 @[match_pattern] def Element.int (value : Int) : Element := .scalar (.int value)
@@ -22,6 +24,7 @@ inductive Element where
 def Element.equal : Element → Element → Bool
   | .scalar left, .scalar right => left.equal right
   | .text left, .text right => decide (left.points = right.points)
+  | .intTuple _ left, .intTuple _ right => left == right
   | _, _ => false
 
 /-- An absent address represents the canonical empty tuple. Other addresses

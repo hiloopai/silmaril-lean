@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Differential replay of the exact saved-default lambda exception callback."""
+"""Differential replay of saved-default lambda callbacks and collector returns."""
 
 import argparse
 import ast
@@ -44,6 +44,7 @@ private def outcome {scope : Source.Scope} (result : List Core.Closure.Executor.
         ("tail", toJson (reached.globals "tail").isSome), ("assertion", toJson assertionText),
         ("marker", toJson ((reached.globals "marker").map viewValue))]
     | .selectedCallback _ _ active _ => Json.mkObj [("callback_live", toJson true), ("heap", viewHeap (heapOf active.project))]
+    | .selectedTupleCall call .. => Json.mkObj [("tuple_live", toJson true), ("heap", viewHeap (heapOf call.active.project))]
     | _ => Json.null
   Json.mkObj [("detail", detail), ("events", toJson (events.map viewEvent))]
 
@@ -84,6 +85,21 @@ private def defaultsAt (table : Core.Closure.Executor.CodeTable) (value : Option
         ("values", toJson (definition.savedPositionals.map fun saved => saved.values.map viewValue))]
     | .error _ => Json.null
   | _ => Json.null
+
+-- Reject a missing, origin-backed, or payload-mismatched child descriptor.
+private def childGuards : Bool := Id.run do
+  let atom := Core.Module.TupleDispatch.Element.int 3
+  let (child, heap) := Heap.empty.materializeFreshTuple [atom]
+  let (_, originHeap) := Heap.empty.saveTupleOrigin atom []
+  let good := Core.Closure.TupleEquality.returnElement? heap child
+  let .tupleObject object := child | return false
+  let forged := Core.Closure.Value.tupleObject { object with contents := [.int 4] }
+  return (good.bind fun item => (Core.Closure.Value.ofTupleElement item).tupleObject?) == some object &&
+    (Core.Closure.TupleEquality.returnElement? Heap.empty child).isNone &&
+    (Core.Closure.TupleEquality.returnElement? originHeap child).isNone &&
+    (Core.Closure.TupleEquality.returnElement? heap forged).isNone
+
+#guard childGuards
 
 private def summarize (tag profile : String) (source : Source.Module) : IO Unit := do
   let data := match compile source with
@@ -131,6 +147,9 @@ private def summarize (tag profile : String) (source : Source.Module) : IO Unit 
         ("prefix_parity", toJson (trace == (List.range 128).map fun fuel => outcome (runPrefixFinite rows fuel initial))),
         ("live_prefixes", toJson ((List.range 128).filterMap fun fuel => match runPrefix compiled.table fuel initial with
           | (events, state@(.selectedCallback ..)) => some (outcome (events, state)) | _ => none)),
+        ("nested_prefixes", toJson (if tag != "nested_cutoff" then [] else
+          (List.range 16).filterMap fun fuel => match runPrefix compiled.table fuel initial with
+          | (events, state@(.selectedTupleCall ..)) => some (outcome (events, state)) | _ => none)),
         ("seeded", toJson (reprStr seeded.completion)), ("seeded_heap", viewHeap seeded.heap),
         ("tail", toJson (seeded.residual.lookupGlobal "tail").isSome),
         ("marker", toJson ((seeded.residual.lookupGlobal "marker").bind Seeded.ordinaryValue? |>.map viewValue)),
@@ -223,7 +242,19 @@ def main():
     all_saved = 'f3=lambda a=1,b=2,c=3:(a,b,c)\n'
     rest = 'f4=lambda a,b=2,*c:c\n'
     fixed = 'f4=lambda a,b=2,*c:(a,b)\n'
+    nested = 'f4=lambda a,b=2,*c:(a,b,c)\n'
+    ncall = '___assertEqual(f4(11,22,33,44),(11,22,(33,44)))\n'
     cases.update({
+        'nested_default_environment': ('empty', raw.decode()),
+        'nested_alias': ('preamble', 'check=___assertEqual\n' + nested + ncall.replace('___assertEqual', 'check')),
+        'nested_unequal': ('builtin', nested + ncall.replace('(33,44)', '(44,33)') + 'tail=1\n'),
+        'nested_child_first': ('builtin', nested.replace('(a,b,c)', '(c,b,a)') + ncall.replace('(11,22,(33,44))', '((33,44),22,11)')),
+        'nested_shortage': ('builtin', nested + '___assertEqual(f4(),(11,2,()))\ntail=1\n'),
+        'nested_missing_helper': ('empty', nested + ncall + 'tail=1\n'),
+        'nested_wrong_helper': ('builtin', '___assertEqual=___assertRaises\n' + nested + ncall + 'tail=1\n'),
+        'nested_cutoff': ('cutoff', nested + ncall + 'tail=1\n'),
+        'nested_fault': ('builtin', nested.replace('(a,b,c)', '(a,c,c)') + 'f4(11,22,33)\ntail=1\n'),
+        'nested_callback_returns': ('builtin', nested + '___assertRaises(TypeError,f4,11,22,33)\ntail=1\n'),
         'collector_default_environment': ('empty', prefixes[27].decode()),
         'collector_fixed': ('builtin', fixed + 'f4(11)\nf4(11,22)\nf4(11,22,33)\nf4(11,22,33,44)\n'),
         'collector_rest': ('builtin', rest + 'f4(11)\nf4(11,22,33,44)\nf4(11,22,33,44)\n'),
@@ -326,13 +357,33 @@ def main():
             tag = f'{p}_{suffix}'
             row = model[tag]
             assert stock[tag]['error'] is None
-            assert row['f4'] == published['f4'] and row['seeded_heap'] == published['seeded_heap']
-            assert row['ordinary']['detail']['heap'] == published['ordinary']['detail']['heap']
-            assert row['ordinary']['events'][-2][1]['descriptor'] == row['f4'][0]['descriptor']
-            assert row['ordinary']['events'][-1][0] == 'fault' and row['ordinary']['detail']['completion'].endswith('.Fault.unsupportedTupleElement)')
-            assert row['seeded'].endswith('.ModuleFailure.unsupported)')
-            assert row['receipts'][:-1] == published['receipts'] and row['receipts'][-1][0] == 'f4'
-            assert row['receipts'][-1][1].endswith('.Failure.unsupported)') and row['receipts'][-1][2] is None
+            assert row['f4'] == published['f4']
+            assert row['seeded'] == 'Except.ok ()' and row['ordinary']['detail']['completion'].endswith('.Completion.normal')
+            assert row['ordinary']['detail']['heap'] == row['seeded_heap']
+            count = 4 if suffix == 'whole' else suffix - 27
+            cells = list(published['seeded_heap']['cells'])
+            addresses = []
+            for second, extra in [(2, []), (22, []), (22, [33]), (22, [33, 44])][:count]:
+                child = len(cells) if extra else None
+                if extra:
+                    cells.append(extra)
+                addresses.append(len(cells))
+                cells.append([11, second, dict(address=child, items=extra)])
+            assert row['seeded_heap']['cells'] == cells
+            assert row['receipts'][:len(published['receipts'])] == published['receipts']
+            receipts = row['receipts'][len(published['receipts']):]
+            assert [r[0] for r in receipts] == ['f4', '___assertEqual'] * count + ['___assertRaises'] * (suffix == 'whole')
+            events = row['ordinary']['events'][len(published['ordinary']['events']):]
+            assert [e[1]['descriptor'] for e in events if e[0] == 'enter'] == [row['f4'][0]['descriptor']] * count
+            for i, address in enumerate(addresses):
+                child = cells[address][2]['address']
+                assert f'address := some {address},' in receipts[2*i][1]
+                assert ('intTuple none []' if child is None else f'intTuple (some {child})') in receipts[2*i][1]
+                assert receipts[2*i+1][1].endswith('.Value.none)') and receipts[2*i+1][2] is None
+            if suffix == 'whole':
+                assert receipts[-1][2].endswith('.RuntimeError.positionalArity 1 0)')
+                assert 'positionalArity 1 0' in events[-1][1] and events[-1][0] == 'complete'
+                assert stock[tag]['raised'][-1] == ['TypeError', "<lambda>() missing 1 required positional argument: 'a'"]
         assert stock[f'{p}_whole']['collector_returns'] == [[(11, 2, ()), True], [(11, 22, ()), True],
                                                           [(11, 22, (33,)), True], [(11, 22, (33, 44)), True]]
     for tag in ('collector_fixed', 'collector_rest', 'collector_alias', 'f3_variadic'):
@@ -362,13 +413,56 @@ def main():
         assert error in row['seeded'] and error in row['ordinary']['detail']['completion']
         assert row['seeded_heap']['cells'] == [37] and not row['tail']
         assert not any(r[2] for r in row['receipts']) and not any(e[0] == 'enter' for e in row['ordinary']['events'])
-    for tag, stop in [('collector_nested_return', 'directCallFault'), ('collector_cutoff', 'directCallFuelExhausted')]:
+    direct = model['collector_nested_return']
+    assert direct['seeded'] == 'Except.ok ()' and direct['tail']
+    assert direct['seeded_heap']['cells'] == [37, [33], [11, 22, dict(address=1, items=[33])]]
+    assert direct['seeded_heap'] == direct['ordinary']['detail']['heap']
+    assert [r[0] for r in direct['receipts']] == ['f4']
+    for tag, stop, cells in [('nested_fault', 'directCallFault', [37, [33]]),
+                             ('collector_cutoff', 'directCallFuelExhausted', [37, [33]]),
+                             ('nested_cutoff', 'directCallFuelExhausted', [37, [33, 44],
+                                [11, 22, dict(address=1, items=[33, 44])]])]:
         row = model[tag]
-        assert stock[tag]['error'] is None and stop in row['seeded']
-        assert row['seeded_heap']['cells'] == [37, [33]] and not row['receipts'] and not row['tail']
-    raw_fault = model['collector_nested_return']['ordinary']['detail']
+        assert stock[tag]['error'] is None and stop in row['seeded'], (tag, row['seeded'])
+        assert row['seeded_heap']['cells'] == cells and not row['receipts'] and not row['tail'], (tag, row)
+    raw_fault = model['nested_fault']['ordinary']['detail']
     assert 'executorFault' in raw_fault['completion'] and 'unsupportedTupleElement' in raw_fault['completion']
     assert raw_fault['heap']['cells'] == [37, [33]] and not raw_fault['tail']
+    paused = model['nested_cutoff']['nested_prefixes']
+    assert any(step['detail']['heap']['cells'] == [37, [33, 44]] for step in paused)
+    assert any(step['detail']['heap'] == model['nested_cutoff']['seeded_heap'] for step in paused)
+    for tag, helper in [('nested_alias', 'check'), ('nested_child_first', '___assertEqual')]:
+        row = model[tag]
+        assert stock[tag]['error'] is None and row['seeded'] == 'Except.ok ()'
+        assert [r[0] for r in row['receipts']] == ['f4', helper]
+        assert row['seeded_heap'] == row['ordinary']['detail']['heap']
+    mismatch = model['nested_unequal']
+    actual, expected = (11, 22, (33, 44)), (11, 22, (44, 33))
+    assert stock['nested_unequal']['error'] == ['AssertionError', (actual, expected)]
+    assert mismatch['seeded_heap'] == mismatch['ordinary']['detail']['heap']
+    assert mismatch['seeded_heap']['cells'] == [37, [33, 44], [11, 22, dict(address=1, items=[33, 44])]]
+    assert [r[0] for r in mismatch['receipts']] == ['f4', '___assertEqual'] and not mismatch['tail']
+    for result in [mismatch['ordinary']['detail']['completion'], mismatch['seeded'], mismatch['receipts'][-1][1]]:
+        assert 'intTuple (some 1) [33, 44]' in result and 'intTuple none [44, 33]' in result, result
+    for tag, error in [('nested_missing_helper', 'nameError "___assertEqual"'),
+                       ('nested_shortage', 'positionalArity 1 0')]:
+        row = model[tag]
+        assert error in row['seeded'] and error in row['ordinary']['detail']['completion']
+        assert all(r[0] != '___assertEqual' for r in row['receipts']) and not row['tail']
+        assert row['seeded_heap']['cells'] == [37] and not any(e[0] == 'enter' for e in row['ordinary']['events'])
+    assert stock['nested_missing_helper']['error'][0] == 'NameError'
+    assert stock['nested_shortage']['error'][0] == 'TypeError'
+    wrong = model['nested_wrong_helper']
+    assert wrong['seeded'].endswith('.unsupported)') and not wrong['tail']
+    assert all(r[0] != '___assertEqual' for r in wrong['receipts'])
+    default = model['nested_default_environment']
+    assert default['seeded'] == model['collector_default_environment']['seeded']
+    assert default['seeded_heap'] == model['collector_default_environment']['seeded_heap'] and not default['receipts']
+    returned = model['nested_callback_returns']
+    assert stock['nested_callback_returns']['error'] == ['AssertionError', 'did not raise exception']
+    assert returned['seeded_heap'] == direct['seeded_heap'] == returned['ordinary']['detail']['heap']
+    assert 'assertionError' in returned['seeded'] and not returned['tail']
+    assert [r[0] for r in returned['receipts']] == ['___assertRaises'] and returned['receipts'][0][2] is None
     assert model['collector_bool_actual']['seeded'].endswith('.ModuleFailure.unsupported)')
     assert stock['collector_bool_actual']['error'] is None
     wide = model['f3_eight']

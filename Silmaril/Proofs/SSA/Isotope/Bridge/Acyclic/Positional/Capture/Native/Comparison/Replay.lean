@@ -12,6 +12,7 @@ import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithCaseBind.
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.UnaryReturn.Thms
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithProjectionReturnsAndUnitEta.WithBranchBinding.Thms
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.BranchNormalization.Thms
+public import Silmaril.SSA.Isotope.Bridge.Acyclic.Syntactic.Thms
 
 public section
 
@@ -626,6 +627,34 @@ theorem returned_to_reified {n : Nat} {β : BoundCtx (Ty α) n}
   obtain ⟨_, _, _, original, reified⟩ := Recursive.normalize (pe := pe) (rfl : At [A] 0 A)
     ⟨a, d⟩ (admitted (erase a))
   exact operand (original.trans reified.symm)
+
+omit pe [HasEff Φ ε] [ContainsReplay RS pe] in
+private theorem singleton_ren {D : Ty α} {L : LCtx (Ty α)} {exit : Nat} (hi : At L exit D) :
+    Ren [D] L (fun _ => exit) := by
+  intro i T h
+  have iz : i = 0 := by simpa using (List.getElem?_eq_some_iff.mp h).1
+  subst i
+  cases Option.some.inj h
+  exact hi
+
+/-- **Every operand round-trips natively** at any exit of any label context:
+the guarded return of the operand is its unary return
+(`bindBranchArguments`), reified by `returned_to_reified`, then widened by a
+label renaming. -/
+theorem operand_roundTrip {n : Nat} {β : BoundCtx (Ty α) n}
+    {t : LetCase.LocallyNameless.Tm Empty Φ n} {D : Ty α} (d : Derivation Φ Γ₀ β t D)
+    {L : LCtx (Ty α)} {exit : Nat} (hi : At L exit D) :
+    Extension.Eqv RS β.toList (Region.br exit (erase t)).bindBranchArguments
+      ((Code.ofLetCase d).guardedSSA exit) L := by
+  have h := (returned_to_reified (RS := RS) (pe := pe) d).renameLabels (singleton_ren hi)
+  rw [Code.guardedSSA_renameLabels] at h
+  exact h
+
+/-- **The written-code round trip**, natively, for all structured code. -/
+theorem code_roundTrip {n : Nat} {β : BoundCtx (Ty α) n} {A : Ty α} (c : Code Φ β A)
+    {L : LCtx (Ty α)} {exit : Nat} (hi : At L exit A) :
+    Extension.Eqv RS β.toList (c.guardedSSA exit) ((Code.ofLetCase c.toLetCase.2).guardedSSA exit) L :=
+  Code.roundTrip_of_operand (S := RS) (fun d => operand_roundTrip (RS := RS) (pe := pe) d) c hi
 
 theorem reify_equiv_proof (beta : PureLetBetaReplayIn pe RS)
     {n : Nat} {β : BoundCtx (Ty α) n} {a b : LetCase.LocallyNameless.Tm Empty Φ n} {A : Ty α}

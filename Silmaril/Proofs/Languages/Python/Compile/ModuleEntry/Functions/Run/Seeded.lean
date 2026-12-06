@@ -934,6 +934,7 @@ theorem evalDictionaryGet_agrees (space : Namespace) (heap : Core.Closure.Heap)
   | ok value =>
     cases value with
     | text _ => rfl
+    | intTuple address values => cases address <;> rfl
     | scalar value => cases value <;> rfl
 
 theorem intDivMod_operand_agrees {layout : Core.Closure.Layout} (space : Namespace)

@@ -11,12 +11,14 @@ namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.SelectedTu
 open Core.Closure (Heap Value Function Frame Layout)
 open Core.Closure.Executor (CodeTable Body Event Fault)
 open Core.Module.Functions (Session)
+open Core.Module.TupleDispatch (Element)
 
 structure Site where
   outer : String
   inner : String
   actuals : List Int
   expected : List Int
+  nestedExpected : Option (List Element) := none
 
 /-- Definition-side projection of the shared integer-suffix profile. -/
 def savedDiscardProfile {layout : Layout} (definition : Core.Closure.Dispatch.Definition Body layout) : Bool :=
@@ -32,6 +34,17 @@ def returnProfile {layout : Layout} (definition : Core.Closure.Dispatch.Definiti
     | .ret (.trackedTuple items false) =>
       !items.isEmpty && decide (items.length ≤ 3) && items.all (fun | .read (.local _) => true | _ => false)
     | _ => false)
+
+/-- The mixed lambda actually returns one read of its collector slot in a
+fresh bounded display. This does not accept arbitrary saved-collector bodies. -/
+def collectorReturnProfile {layout : Layout} (definition : Core.Closure.Dispatch.Definition Body layout) : Bool :=
+  definition.collectPositionals && !definition.exactNullary && layout.owned == 0 && layout.captures == 0 &&
+    (definition.savedPositionals.bind Core.Closure.Call.PositionalDefaults.collectorFixed?).isSome &&
+    (match definition.parameters.slots.getLast?, definition.body with
+    | some (.local collector), .ret (.trackedTuple items false) =>
+      decide (items.length ≤ 3) && items.all (fun | .read (.local _) => true | _ => false) &&
+        items.countP (fun | .read (.local index) => index == collector | _ => false) == 1
+    | _, _ => false)
 
 inductive Stop where
   | raised (error : Core.Closure.RuntimeError)
@@ -58,8 +71,13 @@ def select (lookup : String → Except Stop Value) (table : CodeTable) (publishe
   let .function closure ← lookup site.inner | throw .unsupported
   unless closure ∈ published ∧ closure.closureTuple.isNone do throw .unsupported
   let .ok definition := Core.Closure.Dispatch.resolve table closure.code | throw .unsupported
-  unless returnProfile definition do throw .unsupported
-  unless site.actuals.length ≤ 3 ∧ 0 < site.expected.length ∧ site.expected.length ≤ 3 do throw .unsupported
+  match site.nestedExpected with
+  | none =>
+    unless returnProfile definition do throw .unsupported
+    unless site.actuals.length ≤ 3 ∧ 0 < site.expected.length ∧ site.expected.length ≤ 3 do throw .unsupported
+  | some expected =>
+    unless collectorReturnProfile definition && decide (site.actuals.length ≤ 4) &&
+        Core.Closure.TupleEquality.nestedLiteralProfile expected do throw .unsupported
   return ⟨site, .assertEqual, closure⟩
 
 def ordinaryLookup (session : Session) (name : String) : Except Stop Value :=
@@ -76,7 +94,7 @@ structure HelperObservation where
 def HelperObservation.result (observation : HelperObservation) : Except Stop Unit :=
   match observation.comparison with
   | .equal => .ok ()
-  | .unequal .. =>
+  | .unequal .. | .nestedUnequal .. =>
     match observation.actual, observation.expected with
     | .tupleObject actual, .tuple expected => .error (.raised (.raisedInstance (.assertionTuplePair actual expected)))
     | _, _ => .error (.executorFault .unsupportedEqualityOperands)
@@ -102,14 +120,25 @@ def expectation (globals : Core.Closure.Executor.GlobalLookup) (heap : Heap) (it
   let frame : Frame ⟨0, 0, 0⟩ := ⟨Fin.elim0, Fin.elim0, Fin.elim0⟩
   Core.Closure.Executor.evalArgumentTupleIn globals heap frame (items.map fun n => .literal (.int n))
 
+def Site.readExpected (site : Site) (globals : Core.Closure.Executor.GlobalLookup) (heap : Heap) :
+    Except Core.Closure.Failure Value :=
+  match site.nestedExpected with
+  | none => expectation globals heap site.expected
+  | some contents => .ok (.tuple contents)
+
+def Site.compare (site : Site) (heap : Heap) (actual expected : Value) :
+    Except Core.Closure.Failure Core.Closure.TupleEquality.Comparison :=
+  if site.nestedExpected.isSome then Core.Closure.TupleEquality.compareNested heap actual expected
+  else Core.Closure.TupleEquality.compare heap actual expected
+
 /-- A suspended, faulted or Python-error return never evaluates the
 expectation. An unsupported comparison isn't a helper observation. -/
 def settle (selected : Selected) (globals : Core.Closure.Executor.GlobalLookup) (events : List Event) : Core.Closure.Executor.State → Observation
   | .finished heap (.ok actual) =>
-    match expectation globals heap selected.site.expected with
+    match selected.site.readExpected globals heap with
     | .error _ => ⟨.error (.executorFault .unsupportedEqualityOperands), heap, events, some (.ok actual), none⟩
     | .ok expected =>
-      match Core.Closure.TupleEquality.compare heap actual expected with
+      match selected.site.compare heap actual expected with
       | .error _ => ⟨.error (.executorFault .unsupportedEqualityOperands), heap, events, some (.ok actual), none⟩
       | .ok comparison =>
         let helper : HelperObservation := ⟨selected.helper, actual, expected, comparison⟩

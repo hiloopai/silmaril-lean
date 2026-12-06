@@ -191,7 +191,16 @@ theorem evalTrackedTuple_fresh {layout : Layout} (heap : Heap) (globals : Global
     evalTrackedTupleWith .ordinary heap globals frame items false =
       .ok (heap.materializeFreshTuple contents).1 (heap.materializeFreshTuple contents).2 := by
   have projected : Preparation.ordinary.project heap = heap := rfl
-  rw [evalTrackedTupleWith, projected, evaluated]
+  have tracked : evalTrackedTupleContentsIn globals heap frame items false = .ok contents := by
+    unfold evalTupleContentsIn assembleFlatTuple at evaluated
+    unfold evalTrackedTupleContentsIn
+    cases inputs : items.mapM (TupleItem.evalIn globals heap frame) with
+    | error => simp [inputs, Except.bind] at evaluated
+    | ok values =>
+      cases checked : values.mapM Value.tupleElement? with
+      | none => simp [inputs, checked, Except.bind] at evaluated
+      | some => simpa [inputs, checked, Except.bind] using evaluated
+  rw [evalTrackedTupleWith, projected, tracked]
   exact allocateTrackedTuple_fresh heap contents
 
 end Silmaril.Languages.Python.Core.Closure.Executor

@@ -356,6 +356,45 @@ private theorem setSymmetricDifferenceAction (address : Address) (operand : Valu
     unfold GoSet.symmetricDifferenceAt
     split <;> exact ⟨rfl, rfl⟩
 
+private theorem tupleRowsAction (rows : List (List Value)) : FrameAction (Builtins.allocateTupleRows rows) := by
+  induction rows with
+  | nil => exact actionPure _
+  | cons row rows ih =>
+    rw [Builtins.allocateTupleRows]
+    exact actionBind (actionAllocateTuple row) fun ref => actionBind ih fun refs => actionPure (ref :: refs)
+
+private theorem scopedCursorAction {α : Type} {act : Meaning α} (action : FrameAction act)
+    (guard : Option Address) : FrameAction (fun state =>
+      Iteration.restoreIterators state.iterators (act (Iteration.enterIterator state guard))) := by
+  constructor
+  · intro state bindings
+    have entered : Iteration.enterIterator (rebind state bindings) guard =
+        rebind (Iteration.enterIterator state guard) bindings := by cases guard <;> rfl
+    change Iteration.restoreIterators _ (act (Iteration.enterIterator (rebind state bindings) guard)) =
+      mapFrame (rebind · bindings) (Iteration.restoreIterators state.iterators (act (Iteration.enterIterator state guard)))
+    rw [entered, action.1]
+    cases act (Iteration.enterIterator state guard) <;> rfl
+  · intro state
+    have kept := action.2 (Iteration.enterIterator state guard)
+    change SameScope (finishState (Iteration.restoreIterators state.iterators (act (Iteration.enterIterator state guard)))) state
+    cases h : act (Iteration.enterIterator state guard) <;> rw [h] at kept <;> cases guard <;> exact kept
+
+private theorem enumerateAction (source : Value) (start : Option Value) : FrameAction (Builtins.enumerateAt source start) := by
+  unfold Builtins.enumerateAt
+  split
+  next =>
+    cases Builtins.enumerateStart start with
+    | error => exact actionThrow _
+    | ok index =>
+      apply actionBind (acquireAction source)
+      rintro ⟨guard, cursor⟩
+      apply scopedCursorAction (guard := guard)
+      unfold Builtins.enumerateCursor
+      split
+      · exact actionBind (tupleRowsAction _) actionAllocate
+      · exact actionThrow _
+  next => exact actionThrow _
+
 private theorem builtinAction (id : Builtin) (actual : Actual) :
     FrameAction (Builtins.invoke id actual) := by
   have truthAction (value : Value) : FrameAction (Iteration.truth value) := by
@@ -407,6 +446,10 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
       cases rest with
       | cons second tail =>
         cases id with
+        | enumerate =>
+          cases tail with
+          | nil => exact enumerateAction value (some second)
+          | cons => exact actionThrow _
         | dictGet => cases tail <;> first | exact getAtAction _ _ _ | exact actionThrow _
         | dictPop => cases tail <;> first | exact popAtAction _ _ (some second) | exact actionThrow _
         | dictSetDefault => cases tail <;> first | exact setDefaultAtAction _ _ _ | exact actionThrow _
@@ -452,6 +495,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
           | scalar v => cases v <;> first | exact actionPure _ | exact actionThrow _
           | _ => exact actionThrow _
         | any | all => exact quantifyAction _ _ _
+        | enumerate => exact enumerateAction value none
         | setAdd | setDiscard | setRemove => exact setEditAction _ _
         | setUnion => exact setUnionAction _ (some _)
         | setUpdate => exact setUpdateAction _ (some _)

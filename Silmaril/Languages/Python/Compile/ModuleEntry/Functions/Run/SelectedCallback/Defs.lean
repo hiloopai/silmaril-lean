@@ -43,7 +43,8 @@ def select (lookup : String → Except Stop Value) (table : CodeTable)
   let .function closure := callback | throw .unsupported
   unless closure = published ∧ closure.closureTuple.isNone do throw .unsupported
   let definition ← (Core.Closure.Dispatch.resolve table closure.code).mapError Stop.publicationFault
-  unless returnProfile definition && decide (actuals.length ≤ 4) &&
+  unless (returnProfile definition || SelectedTupleEquality.collectorReturnProfile definition) &&
+      decide (actuals.length ≤ 4) &&
       actuals.all (fun | .int _ => true | _ => false) do throw .unsupported
   return ⟨diagnostic, kind, closure, actuals, site.callback⟩
 

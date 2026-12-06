@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringElems.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.DictionaryUpdate.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.IterableRows.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ListSearch.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringAffix.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringSearch.Operational.Defs
@@ -322,6 +323,10 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | rangeExtra {a b c d : Lists.Value} {rest : List Lists.Value} :
       Invokes state .range ⟨a :: b :: c :: d :: rest, []⟩
         (.error (arityError .range (a :: b :: c :: d :: rest).length) state)
+  | enumerateOne {source : Lists.Value} {out : Outcome Lists.Value} :
+      Enumerates state source none out → Invokes state .enumerate ⟨[source], []⟩ out
+  | enumerateTwo {source start : Lists.Value} {out : Outcome Lists.Value} :
+      Enumerates state source (some start) out → Invokes state .enumerate ⟨[source, start], []⟩ out
   | rangeOne {stop : Lists.Value} :
       Invokes state .range ⟨[stop], []⟩
         (fromExcept (checkedRange (.scalar (.int 0)) stop (.scalar (.int 1))) state)

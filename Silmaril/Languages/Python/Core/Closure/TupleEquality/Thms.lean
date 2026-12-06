@@ -16,6 +16,12 @@ theorem integers_iff (items : List Element) (values : List Int) :
     integers? items = some values ↔ items = values.map Element.int ∧ 0 < values.length ∧ values.length ≤ 3 :=
   Proofs.Languages.Python.Core.Closure.TupleEquality.integers_iff items values
 
+/-- Boxing a child keeps the original contents and the live witness requirement. -/
+theorem returnElement_child (heap : Heap) (object : Core.Module.TupleDispatch.Object)
+    (values : List Int) (child : returnElement? heap (.tupleObject object) = some (.intTuple object.address values)) :
+    object.contents = values.map Element.int ∧ liveChild? heap object.address values = true :=
+  Proofs.Languages.Python.Core.Closure.TupleEquality.returnElement_child heap object values child
+
 /-- Readback requires the actual allocation, not merely a matching payload. -/
 theorem prepare_iff (heap : Heap) (object : Core.Module.TupleDispatch.Object) (literal : List Element)
     (left right : List Int) :

@@ -105,6 +105,26 @@ theorem returned_reified_in {RS : VCtx (Ty α) → Region Φ → Region Φ → L
       ((Code.ofLetCase da).guardedSSA 0) [A] :=
   returned_to_reified (pe := pe) da
 
+/-- **Every operand round-trips natively**, at any exit of any label context. -/
+theorem operand_roundTrip_in {RS : VCtx (Ty α) → Region Φ → Region Φ → LCtx (Ty α) → Prop}
+    [ContainsReplay RS pe] {t : LetCase.LocallyNameless.Tm Empty Φ d} {D : Ty α}
+    (dt : Derivation Φ Γ₀ β t D) {L' : LCtx (Ty α)} {exit : Nat} (hi : At L' exit D) :
+    Region.Paper.Extension.Eqv RS β.toList
+      (Region.br exit (Morphism.CaseSSA.erase t)).bindBranchArguments
+      ((Code.ofLetCase dt).guardedSSA exit) L' :=
+  operand_roundTrip (pe := pe) dt hi
+
+/-- **The written-code round trip, natively**: every structured single-exit
+code's guarded embedding (its written `let`, `let₂`, `case` and `join` layout)
+is related to the guarded reification of its compiled LetCase term, in any
+contextual extension of the replay seed, at every signature. -/
+theorem Code.roundTrip_in {RS : VCtx (Ty α) → Region Φ → Region Φ → LCtx (Ty α) → Prop}
+    [ContainsReplay RS pe] {A : Ty α} (c : Code Φ β A) {L' : LCtx (Ty α)} {exit : Nat}
+    (hi : At L' exit A) :
+    Region.Paper.Extension.Eqv RS β.toList (c.guardedSSA exit)
+      ((Code.ofLetCase c.toLetCase.2).guardedSSA exit) L' :=
+  code_roundTrip (pe := pe) c hi
+
 variable (p : Table Φ β L n) (q : Table Φ β L m) (hp : p.check = true) (hq : q.check = true)
   (i : Fin (n + 1)) (j : Fin (m + 1)) (a : Operand Φ β (p.types i)) (b : Operand Φ β (q.types j))
 

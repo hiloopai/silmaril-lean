@@ -5,6 +5,7 @@ public import Silmaril.Languages.Python.Core.Closure.ColdPackage.Defs
 public import Silmaril.Languages.Python.Core.Closure.Dispatch.Defs
 public import Silmaril.Languages.Python.Core.Closure.Iterator.Defs
 public import Silmaril.Languages.Python.Core.Closure.Try.Defs
+public import Silmaril.Languages.Python.Core.Closure.TupleEquality.Defs
 public import Silmaril.Languages.Python.Core.ExecText.Defs
 public import Silmaril.Languages.Python.Core.Text.Partition.Defs
 public import Silmaril.Languages.Python.Core.Text.Slice.Defs
@@ -777,9 +778,20 @@ def evalAugmentWith {H : Type} (ops : Preparation H) (heap : H) (frame : Frame l
   | .ok (.inr contents) => allocateTrackedTuple ops heap false contents
   | .error failure => .error failure heap
 
+/-- Read the items once in source order. Only a fresh display can retain
+one checked live tuple child; all pre-existing flat paths are unchanged. -/
+def evalTrackedTupleContentsIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layout)
+    (items : List (TupleItem layout)) (origin : Bool) : Except Failure (List Core.Module.TupleDispatch.Element) :=
+  (items.mapM (TupleItem.evalIn globals heap frame)).bind fun values =>
+    match values.mapM Value.tupleElement? with
+    | some flat => .ok flat
+    | none =>
+      if origin then .error .unsupportedTupleElement
+      else (TupleEquality.returnContents? heap values).elim (.error .unsupportedTupleElement) .ok
+
 def evalTrackedTupleWith {H : Type} (ops : Preparation H) (heap : H) (globals : GlobalLookup)
     (frame : Frame layout) (items : List (TupleItem layout)) (origin : Bool) : EStateM.Result Failure H Value :=
-  match evalTupleContentsIn globals (ops.project heap) frame items with
+  match evalTrackedTupleContentsIn globals (ops.project heap) frame items origin with
   | .ok contents => allocateTrackedTuple ops heap origin contents
   | .error failure => .error failure heap
 
@@ -1008,6 +1020,7 @@ def prepareDictionaryPair (heap : Heap) (object : Core.Module.Dictionary.Object)
   let fields ← match item with
     | .sequence _ items => pure items
     | .element (.text textValue) => pure (textValue.singletons.map .text)
+    | .element (.intTuple ..) => throw .unsupportedDictionaryOperand
     | .element (.scalar _) =>
       throw (.defined (Class.typeError s!"cannot convert dictionary update sequence element #{index} to a sequence"))
   let [key, value] := fields |

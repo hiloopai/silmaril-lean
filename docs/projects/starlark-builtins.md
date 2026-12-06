@@ -2185,7 +2185,7 @@ Both evaluators run all reached operand expressions, validate the mapping
 spread first, and bind arity after successful expansion.
 [Pinned Go unpack](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L508-L532) · [Pinned Go spreads](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L325-L375)
 
-The same cursor serves `list`, `tuple`, `any`, `all`, `join`, `list.extend`,
+The same cursor serves `list`, `tuple`, `enumerate`, `any`, `all`, `join`, `list.extend`,
 in-place list `+=` and dictionary update. Update accepts a view of length
 two as a pair. Used as the outer iterator, a nonempty view yields a
 plain string first, which fails the pair iterator check. Plain strings
@@ -2195,9 +2195,49 @@ in either storage representation remain noniterable.
 Further byte-aware string operations remain open, including ordinary
 concatenation, slicing, membership, text methods and raw
 keyword names. The standalone Go dictionary bridge retains its UTF-8 key
-family. Other iterable consumers such as `enumerate`, `zip`, `sorted`
-and `reversed` still need their checked builtin implementations.
-Starlark `bytes` and Go's other string views remain separate families.
+family. Other iterable consumers such as `zip`, `sorted` and `reversed`
+still need their checked builtin implementations. Starlark `bytes` and Go's
+other string views remain separate families.
+
+## Enumerate
+
+Default source resolves `enumerate` through the ordinary universal-name
+fallback, after lexical and predeclared bindings. Standard call preparation
+runs operands before dispatch, with its existing spread and call-error rules.
+`enumerate(iterable[, start])` rejects keywords before arity, a noniterable
+carrier before `start`, and an invalid `start` before cursor acquisition. The
+start must be an integer in the signed 64-bit range (not `bool`); the default
+is zero and successive indices wrap as in the pinned Go build on 64-bit hosts.
+
+The existing list, tuple, dictionary-key, range, and string-element-view
+cursors determine row order. An available set value uses the existing set
+cursor; this adds no source provisioning for sets or host values. A snapshot
+of at most 1,024 items supplies an ordered, fresh two-field tuple per item,
+followed by a fresh outer list, even for empty input. The fields retain the
+original item references. The checked cutoff rejects a longer cursor before
+collection or result allocation but after argument effects. Go has no
+corresponding 1,024-item cutoff. Acquired exits restore the exact incoming
+iterator stack, including already-active guards on the same input.
+
+`enumerates_iff` relates the independent cursor/row rules to
+exact operational outcomes, including allocation and failure priority.
+`enumeratesCursor_layout` gives consecutive row addresses, their fields, the
+fresh list address, and preservation of the old heap prefix. The common builtin
+and call correspondence lemmas compose this boundary without changes to source
+grammar or argument normalization. This is not an assertion about Go heap layout.
+[Proof contract](../../Silmaril/Languages/Starlark/Functions/Builtins/IterableRows/Thms.lean) ·
+[Source and state checks](../../Silmaril/Languages/Starlark/Frontend/Module/EnumerateChecks.lean) ·
+[Pinned Go][go-library]
+
+To replay the source controls, build `+Silmaril.Languages.Starlark.Frontend.Module.EnumerateChecks`
+with `lake build --wfail`, then run
+`lake env lean --run scripts/starlark/frontend/EnumerateFixtures.lean <output-dir>`.
+In the pinned starlark-go checkout, run `go run` on this repository's
+[`inline-def-oracle.go`](../../scripts/starlark/frontend/inline-def-oracle.go)
+with that output directory. The first two fixtures preserve the exact corpus
+call expressions but replace the test-host assertions with `out` assignments.
+The oracle reports the 1,025-item case and unprovisioned `zip`/`sorted` as wider
+Go controls, not shared successes.
 
 ## Bound dictionary get and clear
 
@@ -2400,7 +2440,7 @@ Loops can [unpack items into nested name patterns](starlark-functions.md#loop-ta
 Additional value types include bytes, sets, other iterable views and host values.
 The other pinned universal
 functions are `bytes`, `dict`, `dir`,
-`enumerate`, `fail`, `float`, `getattr`, `hasattr`, `hash`, `int`,
+`fail`, `float`, `getattr`, `hasattr`, `hash`, `int`,
 `max`, `min`, `print`, `reversed`, `set`,
 `sorted` and `zip`. The coverage guide lists the remaining methods.
 [Lazy range subscript reads](starlark-functions.md#lazy-range-subscript-reads) · [Coverage obligations](starlark.md#coverage-obligations)

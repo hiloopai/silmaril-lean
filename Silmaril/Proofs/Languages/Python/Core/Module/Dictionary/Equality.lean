@@ -19,6 +19,7 @@ theorem equalContents_self (entries : List Entry) : equalContents entries entrie
       | int n => simp [Element.equal, Value.equal, Value.asInt?]
       | bool b => cases b <;> rfl
     | text a => simp [Element.equal]
+    | intTuple _ values => simp [Element.equal]
   have matching : entries.all (fun entry => entries.any (entry.equal ·)) = true :=
     List.all_eq_true.mpr fun entry member =>
       List.any_eq_true.mpr ⟨entry, member, by simp [Entry.equal, exactAtom]⟩

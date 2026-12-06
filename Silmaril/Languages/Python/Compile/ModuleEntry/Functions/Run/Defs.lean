@@ -74,7 +74,17 @@ inductive Argument where
   | attributeCall (read : Attribute) (arguments : List Core.Module.Functions.Operand)
   | callAttribute (name : String) (read : Attribute) (arguments : List Core.Module.Functions.Operand)
 
-/-- Only the discarded named call with a closed exact-integer expectation. -/
+def nestedExpectedItem? : Core.Module.Dictionary.UpdateItem Core.Closure.GlobalTupleItem →
+    Option Core.Module.TupleDispatch.Element
+  | .element (.literal (.int n)) => some (.int n)
+  | .sequence .tuple items =>
+    (items.mapM fun (item : Core.Closure.GlobalTupleItem) => match item with
+      | .literal (.int n) => some n
+      | _ => none).map (.intTuple none)
+  | _ => none
+
+/-- Only the discarded named call with a closed exact-integer expectation.
+The nested form uses the existing source-order sequence-display plan. -/
 def SelectedTupleEquality.Site.check? (destination : Core.Module.Functions.Destination)
     (outer : String) : List Argument → Option SelectedTupleEquality.Site
   | [.call inner operands, .argumentTuple items] => do
@@ -82,7 +92,14 @@ def SelectedTupleEquality.Site.check? (destination : Core.Module.Functions.Desti
     let actuals ← operands.mapM fun | .literal (.int n) => some n | _ => none
     let expected ← items.mapM fun | .literal (.int n) => some n | _ => none
     if actuals.length ≤ 3 ∧ 0 < expected.length ∧ expected.length ≤ 3 then
-      some ⟨outer, inner, actuals, expected⟩
+      some ⟨outer, inner, actuals, expected, none⟩
+    else none
+  | [.call inner operands, .updateSequence ⟨.tuple, items⟩] => do
+    let .discard := destination | none
+    let actuals ← operands.mapM fun | .literal (.int n) => some n | _ => none
+    let expected ← items.mapM nestedExpectedItem?
+    if decide (actuals.length ≤ 4) && Core.Closure.TupleEquality.nestedLiteralProfile expected then
+      some ⟨outer, inner, actuals, [], some expected⟩
     else none
   | _ => none
 

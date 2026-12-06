@@ -63,7 +63,8 @@ theorem walk_store (s : Scope) (n : Nat) (p : Path) (e : Env) (a ty ptrAnn : Lis
     walk s (n+1) p e (.mk a (.action (.mk pol (.mk loc () (.store lock
       (.mk ty .ctype (.val (.ctype ctype))) (.mk ptrAnn (.object .pointer) (.sym ptr)) rhs mo))))) =
         some ⟨v.env,[],⟨cartesian addr [dst],cartesian v.atoms [dst],[]⟩⟩ := by
-  simp [walk,emits,hv,pointer]
+  simp only [pureAt] at hv
+  simp [walk,walkWith,emits,hv,pointer]
 
 /-- The checked truth scaffold's negated singleton comparison retains the
 atom from the compared binder, not from the integer literal. -/
@@ -72,7 +73,7 @@ theorem truth_atom (s : Scope) (n : Nat) (e : Env) (x : Sym) (k : Int) (i : Nat)
     pureAt s (n+3) e (.mk a .boolean (.not (.mk b .boolean (.op .eq
       (.mk c (.object .integer) (.sym x)) (.mk d (.object .integer) (.val (.object (.integer k)))))))) =
         some ⟨e,[i]⟩ := by
-  simp [pureAt,values,List.foldlM_cons,hx,union,List.eraseDups,List.eraseDupsBy,List.eraseDupsBy.loop]
+  simp [pureAt,pureWith,values,List.zipIdx_cons,List.foldlM_cons,hx,union,List.eraseDups,List.eraseDupsBy,List.eraseDupsBy.loop]
 
 /-- Raw control candidates precede nested candidates. Both arms contribute
 in static left-then-right list order to the pinned fold/cons product.
@@ -85,6 +86,8 @@ theorem walk_if (s : Scope) (n : Nat) (p : Path) (e : Env) (a : List Annot)
     let ds := append x.deps y.deps
     walk s (n+1) p e (.mk a (.if_ q l r)) =
       some ⟨y.env,union x.atoms y.atoms,{ds with ctrl := cartesian v.atoms (ls ++ rs) ++ ds.ctrl}⟩ := by
-  simp [walk,hc,hl,hr,il,ir]
+  simp only [pureAt] at hc
+  simp only [walk] at hl hr
+  simp [walk,walkWith,hc,hl,hr,il,ir]
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint

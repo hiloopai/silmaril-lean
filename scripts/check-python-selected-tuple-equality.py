@@ -132,7 +132,7 @@ private def summarize (tag profile : String) (fuel : Nat) (source : Source.Modul
 
 private def rawGuards : IO Unit := do
   let fn : Core.Module.Functions.TopFunction := ⟨⟨0, ⟨0,0,0⟩⟩, rfl⟩
-  let site : Site := ⟨"outer", "inner", [], [11]⟩
+  let site : Site := ⟨"outer", "inner", [], [11], none⟩
   let selected : SelectedTupleEquality.Selected := ⟨site, .assertEqual, fn.closure⟩
   let (_, heap) := Heap.empty.allocate (.int 37)
   let bad : Value := .tupleObject ⟨some 1, [.int 11]⟩

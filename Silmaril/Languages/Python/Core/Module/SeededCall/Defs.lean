@@ -162,6 +162,8 @@ def Value.dictionaryRead : Value → Core.Module.Dictionary.ReadValue
 def Value.ofTupleElement : Core.Module.TupleDispatch.Element → Value
   | .scalar value => Value.ofScalar value
   | .text value => .text value
+  | .intTuple Option.none values => .returnedTuple (values.map Core.Module.TupleDispatch.Element.int)
+  | .intTuple (some address) values => .tupleObject ⟨some address, values.map Core.Module.TupleDispatch.Element.int⟩
 
 def Value.stockStr? : Value → Option Core.Text
   | .text value => some value

@@ -525,6 +525,39 @@ internally. The expected AST stays the concrete singleton fixture. This remains 
 conversion evidence and does not claim bytes, parser acceptance,
 lowering, or a general round trip.
 
+### Parametric literal readback (every integer constant)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Literal` proves the literal facts of the compile direction for
+every value, not one fixture. At `i32`, the decompiler writes the decimal `n`, or `-n` for a
+negative signed value (`intLit_i32`, the defining equation of `Convert.intLit`; stated for `i32`
+only). The remaining lemmas are generic in the width `N`. `intSpelling b` is the decimal signed
+value of `b : BitVec N`, which is the constant text the lowering's `-literal` fold produces when
+its guard succeeds.
+
+| Theorem | Production reader | Statement |
+| --- | --- | --- |
+| `negFits_neg` | `Lower.negFits`, through `Elab.Literal.int64?` | the folding guard succeeds on the magnitude of every negative `b`, `0 < N ≤ 64` (the fold branch itself is not stated) |
+| `int64_repr` | `Elab.Literal.int64?` | reads `toString n` as `n`, for `n < 2^64` |
+| `in_intSpelling` | `Text.IN` | the text-format relation holds between `intSpelling b` and `b` |
+| `intLit_intSpelling` | `Tools.Wast.intLit?` | reads `intSpelling b` as `b` |
+| `intBits_intSpelling` | `Resolve.intBits` | returns `b.toNat`, the bits the bridge turns back into `i32.const b` |
+
+These lemmas do not prove that the parametric module `i32.const b` round-trips. The remaining gap
+on that path, for an arbitrary `b`:
+
+1. **Decompile.** `Convert.decompile` of the parametric module equals the AST with
+   `Convert.intLit .i32 b`. Validation reduces by kernel `rfl` for a symbolic `b`; the module-name
+   strings (`Nat.repr` in `t_0`, `f_0`) block the whole-term `rfl`. The singleton proofs rewrite
+   those by hand for `b = 7`.
+2. **Parse.** `parseString` reads the rendered text, with an arbitrary digit string, as the same
+   AST. This needs a lexer lemma for decimal `INT` tokens. Parser discharge is coordinated with
+   task 30dccb84.
+3. **Lower.** This is a future composition. The guard proved by `negFits_neg` is consumed in the
+   `.unOp` case of `Lower.lowerDescWith` (`if fits then return [const ty ("-" ++ n)]`). Two things
+   are missing. The first is an equation lemma for that case, with the operand typed `i32`. The
+   second is a path through `Lower.lowerModule`, whose `lowerFields` and related traversals are
+   `partial`, so this needs the lowering lane (#8417). Given both, the resolver lemmas above
+   discharge the literal's bits.
 ### Parametric decompile equation
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param` defines `constI32 b`, the exported `() → i32` module whose

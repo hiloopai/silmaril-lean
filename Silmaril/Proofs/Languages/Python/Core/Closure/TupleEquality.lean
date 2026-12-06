@@ -22,6 +22,7 @@ private theorem mapM_readback (items : List Element) (values : List Int) :
   | cons item rest ih =>
     cases item with
     | text text => cases values <;> simp [List.mapM_cons, Element.exactInt?, Element.int]
+    | intTuple address child => cases values <;> simp [List.mapM_cons, Element.exactInt?, Element.int]
     | scalar value =>
       cases value <;> cases values <;>
         simp [List.mapM_cons, Element.exactInt?, Element.int, Option.bind]
@@ -39,6 +40,22 @@ theorem integers_iff (items : List Element) (values : List Int) :
   · simp only [ite_eq_right bound, reduceCtorEq, false_iff]
     rintro ⟨rfl, witness⟩
     exact bound (by simpa using witness)
+
+theorem returnElement_child (heap : Heap) (object : Core.Module.TupleDispatch.Object)
+    (values : List Int) (child : returnElement? heap (.tupleObject object) = some (.intTuple object.address values)) :
+    object.contents = values.map Element.int ∧ liveChild? heap object.address values = true := by
+  cases read : childIntegers? object.contents with
+  | none => simp [returnElement?, read, Option.bind] at child
+  | some ints =>
+    by_cases live : liveChild? heap object.address ints = true
+    · have same : ints = values := by simpa [returnElement?, read, Option.bind, live] using child
+      subst values
+      refine ⟨?_, live⟩
+      unfold childIntegers? at read
+      split at read
+      · exact (mapM_readback _ _).mp read
+      · contradiction
+    · simp [returnElement?, read, Option.bind, live] at child
 
 theorem prepare_iff (heap : Heap) (object : Core.Module.TupleDispatch.Object) (literal : List Element)
     (left right : List Int) :

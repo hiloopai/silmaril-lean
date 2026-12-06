@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.DictionaryUpdate.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.IterableRows.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ListSearch.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringAffix.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringElems.Defs
@@ -54,7 +55,7 @@ def typeName : Lists.Value → String
 
 def minArity : Builtin → Nat
   | .setAdd _ | .setDiscard _ | .setRemove _ | .setIntersection _ | .setDifference _ | .setSymmetricDifference _ | .setSuperset _ | .setSubset _
-  | .len | .type | .range | .abs | .any | .all | .listAppend _ | .listExtend _
+  | .len | .type | .range | .abs | .any | .all | .enumerate | .listAppend _ | .listExtend _
   | .dictGet _ | .dictPop _ | .dictSetDefault _ | .listRemove _ | .listIndex _ | .stringAffix _ _ | .stringSearch _ _ | .stringPartition _ _
   | .stringRemoveAffix _ _ | .stringJoin _ | .stringRender _ => 1
   | .bool | .list | .tuple | .set | .setUnion _ | .setUpdate _ | .setClear _ | .setPop _ | .listClear _ | .dictClear _ | .dictPopItem _ | .dictSnapshot _ _
@@ -66,7 +67,7 @@ def maxArity : Builtin → Nat
   | .range | .listIndex _ | .stringAffix _ _ | .stringSearch _ _ | .stringReplace _ => 3
   | .setClear _ | .setPop _ | .listClear _ | .dictClear _ | .dictPopItem _ | .dictSnapshot _ _
   | .stringIsSpace _ | .stringCharacter _ _ | .stringCase _ _ | .stringCaseConversion _ _ | .stringElems _ => 0
-  | .dictGet _ | .dictPop _ | .dictSetDefault _ | .listInsert _ | .stringSplit _ _ => 2
+  | .enumerate | .dictGet _ | .dictPop _ | .dictSetDefault _ | .listInsert _ | .stringSplit _ _ => 2
   | _ => 1
 
 def arityError (id : Builtin) (supplied : Nat) : Error :=
@@ -235,6 +236,7 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | .abs, value => absValue value
   | .any, value => quantify .any true value
   | .all, value => quantify .all false value
+  | .enumerate, value => enumerateAt value none
   | .stringRender kind, value => stringRenderInAt kind value
   | .setAdd address, key => GoSet.addAt address key
   | .setDiscard address, key => GoSet.discardAt address key
@@ -305,7 +307,7 @@ def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
     | .stringCase kind receiver => pure (boolValue (stringCasePredicate kind receiver))
     | .stringCaseConversion kind receiver => stringCaseConversionAt kind receiver
     | .setAdd _ | .setDiscard _ | .setRemove _ | .setIntersection _ | .setDifference _ | .setSymmetricDifference _ | .setSuperset _ | .setSubset _
-    | .len | .type | .range | .abs | .any | .all | .listAppend _ | .listExtend _
+    | .len | .type | .range | .abs | .any | .all | .enumerate | .listAppend _ | .listExtend _
     | .dictGet _ | .dictPop _ | .dictSetDefault _ | .listInsert _ | .listRemove _ | .listIndex _
     | .stringAffix _ _ | .stringSearch _ _ | .stringPartition _ _ | .stringRemoveAffix _ _ | .stringReplace _
     | .stringJoin _ | .stringRender _ =>
@@ -313,6 +315,10 @@ def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
   | _, [], first :: second :: rest =>
     match id with
     | .range => fromExcept (rangeArgs (first :: second :: rest))
+    | .enumerate =>
+      match rest with
+      | [] => enumerateAt first (some second)
+      | _ => throw (arityError id actual.positional.length)
     | .stringAffix kind receiver =>
       match rest with
       | [] => stringAffixAt kind receiver first (some second) none

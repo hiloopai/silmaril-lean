@@ -33,7 +33,7 @@ theorem guarded_typed {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code Φ β A)
     {L : LCtx τ} {exit : Nat} (h : At L exit A) : ValueBranches β.toList (c.guardedSSA exit) L :=
   (c.toSSA_hasType h).bindBranchArguments
 
-private theorem guarded_rename {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code Φ β A)
+theorem guarded_rename {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code Φ β A)
     (exit : Nat) (ρ : Nat → Nat) : (c.guardedSSA exit).renameLabels ρ = c.guardedSSA (ρ exit) := by
   induction c generalizing exit ρ with
   | br => rfl
@@ -50,25 +50,25 @@ private theorem guarded_rename {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code
     simp only [Code.guardedSSA, Code.toSSA, bindBranchArguments, renameLabels] at ihe ihb ⊢
     simp only [ihe, ihb, liftN, lift]
 
-include pe in
-private theorem joinCongr {Γ : VCtx τ} {L : LCtx τ} {A : τ} {e e' b b' : Region Φ}
-    (he : Eqv Γ e e' (A :: L)) (hb : Eqv (A :: Γ) b b' (A :: L)) :
-    Eqv Γ (singleCfg e b) (singleCfg e' b') L := by
+theorem joinCongrIn {S : VCtx τ → Region Φ → Region Φ → LCtx τ → Prop}
+    {Γ : VCtx τ} {L : LCtx τ} {A : τ} {e e' b b' : Region Φ}
+    (he : Paper.Extension.Eqv S Γ e e' (A :: L)) (hb : Paper.Extension.Eqv S (A :: Γ) b b' (A :: L)) :
+    Paper.Extension.Eqv S Γ (singleCfg e b) (singleCfg e' b') L := by
   let R : Fin 1 → τ := fun _ => A
   have hR : List.ofFn R ++ L = A :: L := by simp [R, List.ofFn_succ]
   exact .cfg R (hR.symm ▸ he) (fun _ => hR.symm ▸ hb)
 
-include pe in
-private theorem letToJoin {Γ : VCtx τ} {L : LCtx τ} {A : τ} {a : Tm Φ} {b p : Region Φ}
+theorem letToJoinIn {S : VCtx τ → Region Φ → Region Φ → LCtx τ → Prop}
+    {Γ : VCtx τ} {L : LCtx τ} {A : τ} {a : Tm Φ} {b p : Region Φ}
     (ha : Tm.HasType Γ a A) (hb : ValueBranches (A :: Γ) b L)
-    (entry : Eqv Γ (Region.br 0 a).bindBranchArguments p (A :: L)) :
-    Eqv Γ (.let₁ a b) (singleCfg p (b.renameLabels Nat.succ)) L := by
+    (entry : Paper.Extension.Eqv S Γ (Region.br 0 a).bindBranchArguments p (A :: L)) :
+    Paper.Extension.Eqv S Γ (.let₁ a b) (singleCfg p (b.renameLabels Nat.succ)) L := by
   have h0 : ValueBranches Γ (Region.br 0 a).bindBranchArguments [A] :=
     (HasType.br (ℓ := 0) (rfl : At [A] 0 A) ha).bindBranchArguments
   have linked := Paper.linkedJoin h0 hb
   rw [lsubst_bindBranchArguments_br] at linked
   have shifted := hb.hasType.renameLabels (Ren.wk L A)
-  exact (Paper.Extension.Eqv.paper linked.symm).trans (joinCongr pe entry (.refl shifted))
+  exact (Paper.Extension.Eqv.paper linked.symm).trans (joinCongrIn entry (.refl shifted))
 
 private theorem constructor_reifies_as_branch {n : Nat} {β : BoundCtx τ n} {D A : τ}
     {t : LetCase.LocallyNameless.Tm Empty Φ n} {Γ : VCtx τ}
@@ -163,7 +163,7 @@ theorem operand {n : Nat} {β : BoundCtx τ n} {t : LetCase.LocallyNameless.Tm E
     have forward := fused.symm.renameLabels (singletonRen hi)
     have body := ihb okb hi
     have entry := iha oka (rfl : At (A :: L) 0 A)
-    have toJoin := letToJoin pe ha (guarded_typed (Code.ofLetCase db) hi) entry
+    have toJoin := letToJoinIn ha (guarded_typed (Code.ofLetCase db) hi) entry
     rw [guarded_rename] at toJoin
     exact forward.trans ((Paper.Extension.Eqv.let₁ ha body).trans toJoin)
   | @case _ β discrTerm leftTerm rightTerm A B D de dl dr ihe ihl ihr =>
@@ -191,7 +191,7 @@ theorem code {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code Φ β A)
   | let₁ a body ih =>
     obtain ⟨oka, okb⟩ := admitted
     have ha := erase_hasType a.2.toHasType
-    have combined := letToJoin pe ha (guarded_typed (Code.ofLetCase body.toLetCase.2) hi)
+    have combined := letToJoinIn ha (guarded_typed (Code.ofLetCase body.toLetCase.2) hi)
       (operand pe a.2 oka rfl)
     rw [guarded_rename] at combined
     exact (Paper.Extension.Eqv.let₁ ha (ih okb hi)).trans combined
@@ -199,7 +199,31 @@ theorem code {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code Φ β A)
   | case a left right ihl ihr =>
     exact .case (erase_hasType a.2.toHasType) (ihl admitted.1 hi) (ihr admitted.2 hi)
   | @join _ _ B _ entry body ihe ihb =>
-    exact joinCongr pe (ihe admitted.1 (rfl : At (B :: L) 0 B))
+    exact joinCongrIn (ihe admitted.1 (rfl : At (B :: L) 0 B))
       (ihb admitted.2 (exit := exit + 1) (show At (B :: L) (exit + 1) _ from hi))
+
+omit [HasEff Φ ε] in
+/-- **The structural round trip from any operand round trip**, in any
+contextual extension: written `let` becomes a native join through the linked
+join law, and `let₂`, `case` and `join` are native congruences. -/
+theorem code_of_operand {S : VCtx τ → Region Φ → Region Φ → LCtx τ → Prop}
+    (op : ∀ {n : Nat} {β : BoundCtx τ n} {t : LetCase.LocallyNameless.Tm Empty Φ n} {D : τ}
+      (d : Derivation Φ Γ₀ β t D) {L : LCtx τ} {exit : Nat}, At L exit D →
+      Paper.Extension.Eqv S β.toList (Region.br exit (erase t)).bindBranchArguments
+        ((Code.ofLetCase d).guardedSSA exit) L)
+    {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code Φ β A) {L : LCtx τ} {exit : Nat} (hi : At L exit A) :
+    Paper.Extension.Eqv S β.toList (c.guardedSSA exit) ((Code.ofLetCase c.toLetCase.2).guardedSSA exit) L := by
+  induction c generalizing L exit with
+  | br a => exact op a.2 hi
+  | let₁ a body ih =>
+    have ha := erase_hasType a.2.toHasType
+    have combined := letToJoinIn ha (guarded_typed (Code.ofLetCase body.toLetCase.2) hi) (op a.2 rfl)
+    rw [guarded_rename] at combined
+    exact (Paper.Extension.Eqv.let₁ ha (ih hi)).trans combined
+  | let₂ a body ih => exact .let₂ (erase_hasType a.2.toHasType) (ih hi)
+  | case a left right ihl ihr => exact .case (erase_hasType a.2.toHasType) (ihl hi) (ihr hi)
+  | @join _ _ B _ entry body ihe ihb =>
+    exact joinCongrIn (ihe (rfl : At (B :: L) 0 B))
+      (ihb (exit := exit + 1) (show At (B :: L) (exit + 1) _ from hi))
 
 end Silmaril.Proofs.SSA.Isotope.Bridge.Acyclic.SyntacticRoundTrip

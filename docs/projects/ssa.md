@@ -5077,10 +5077,23 @@ The continuation cannot jump back to its own label.
        [`Ordered.AbortExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/AbortExample/Thms.lean)
        (a request with an empty reply followed by unreachable code, natively
        equal to a direct `abort`; moving an observable request before the
-       `abort` is not derivable). Still open for completeness on arbitrary
-       written code: the native round trip of written code to its compiled
-       rendering. Also open: multi-exit endpoints; other signatures and
-       purity tests.
+       `abort` is not derivable). The written-code round trip is native
+       ([`Code.roundTrip_in`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Native/Comparison/Thms.lean),
+       in every contextual extension of the replay seed, at every signature).
+       It is a structural induction on the written guarded embedding
+       ([`Code.roundTrip_of_operand`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Syntactic/Thms.lean)):
+       written `let` becomes a join by the linked join law, `let₂`, `case`
+       and `join` are congruences, and each branch operand uses the replay
+       seed's operand reifier. So at the outward single-exit `TSig` endpoints
+       at `TEff.pure`, `CodeLe` on **written** code is exactly compiled
+       refinement and exactly native ordered validity (`CodeLe.iff_refine`,
+       `CodeLe.iff_valid`). Regression
+       ([`Ordered.WrittenExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/WrittenExample/Thms.lean)):
+       a CFG written with region lets and a compound returned operand,
+       whose guarded embedding differs from its rendering, is compared
+       natively with itself and with the join-written `codeT` exactly for
+       ordered labels; testing `g(a)` instead of `g(y)` is rejected. Not
+       claimed: multi-exit endpoints, other signatures and purity tests.
        Operational reflection of flat RTL tables is separate work.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly

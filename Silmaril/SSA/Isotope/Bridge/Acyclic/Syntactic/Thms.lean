@@ -23,6 +23,28 @@ theorem guardedSSA_valueBranches (c : Code Φ β A)
     {L : LCtx τ} {exit : Nat} (hi : At L exit A) : ValueBranches β.toList (c.guardedSSA exit) L :=
   Proofs.SSA.Isotope.Bridge.Acyclic.SyntacticRoundTrip.guarded_typed c hi
 
+/-- Guarded embeddings at another exit are label renamings. -/
+theorem guardedSSA_renameLabels (c : Code Φ β A) (exit : Nat) (ρ : Nat → Nat) :
+    (c.guardedSSA exit).renameLabels ρ = c.guardedSSA (ρ exit) :=
+  Proofs.SSA.Isotope.Bridge.Acyclic.SyntacticRoundTrip.guarded_rename c exit ρ
+
+/-- **The written-code round trip from an operand round trip**, in any
+contextual extension `S` of the Paper equations. The written guarded
+embedding (native `let`, `let₂`, `case` and `join` as written) is compared
+structurally with the guarded reification of its compiled term: written `let`
+becomes a native join through the linked join law; `let₂`, `case` and `join`
+are native congruences; each branch operand uses `op`, at any exit of any
+label context. -/
+theorem roundTrip_of_operand {S : VCtx τ → Region Φ → Region Φ → LCtx τ → Prop}
+    (op : ∀ {n : Nat} {β : BoundCtx τ n} {t : LetCase.LocallyNameless.Tm Empty Φ n} {D : τ}
+      (d : LetCase.LocallyNameless.Derivation Φ (.nil : Ctx Empty τ) β t D) {L : LCtx τ} {exit : Nat},
+      At L exit D →
+      Paper.Extension.Eqv S β.toList (Region.br exit (Morphism.CaseSSA.erase t)).bindBranchArguments
+        ((ofLetCase d).guardedSSA exit) L)
+    (c : Code Φ β A) {L : LCtx τ} {exit : Nat} (hi : At L exit A) :
+    Paper.Extension.Eqv S β.toList (c.guardedSSA exit) ((ofLetCase c.toLetCase.2).guardedSSA exit) L :=
+  Proofs.SSA.Isotope.Bridge.Acyclic.SyntacticRoundTrip.code_of_operand op c hi
+
 variable {ε : Type w} [HasEff Φ ε] (pe : ε)
 
 local notation "Seed" => RoundTripSeed (τ := τ) (Φ := Φ) pe

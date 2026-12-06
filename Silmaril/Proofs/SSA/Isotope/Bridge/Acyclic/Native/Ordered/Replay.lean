@@ -459,4 +459,27 @@ theorem codeLe_ofLetCase_iff {a b : LTm Σ' n} {A : Ty α}
   have := codeLe_refine h
   rwa [Code.toLetCase_ofLetCase, Code.toLetCase_ofLetCase] at this
 
+/-! ## Written code: the round trip and completeness -/
+
+/-- **Written code and the reification of its compiled term replay into each
+other** (the native round trip, `Code.roundTrip_in`, in the sound seed). -/
+theorem codeLe_roundTrip {A : Ty α} (c : Code Σ' β A) :
+    CodeLe c (Code.ofLetCase c.toLetCase.2) ∧ CodeLe (Code.ofLetCase c.toLetCase.2) c := by
+  have h := Positional.Capture.Code.roundTrip_in (RS := PureReplaySeed (α := α) (Φ := Σ') TEff.pure)
+    (pe := TEff.pure) c (rfl : At [A] 0 A)
+  exact ⟨.replay h, .replay h.symm⟩
+
+/-- **Native ordered replay on written code is exactly compiled refinement.** -/
+theorem codeLe_iff_refine {A : Ty α} (c d : Code Σ' β A) :
+    CodeLe c d ↔ Refinement TEff.pure Γ₀ Q β c.toLetCase.1 d.toLetCase.1 A :=
+  ⟨codeLe_refine, fun h => (codeLe_roundTrip c).1.trans
+    ((codeLe_of_refinement h _ _).trans (codeLe_roundTrip d).2)⟩
+
+/-- **Native ordered replay on written code is exactly native ordered
+validity** of the outward single-exit endpoints. -/
+theorem codeLe_iff_valid {A : Ty α} (c d : Code Σ' β A) :
+    CodeLe c d ↔ Morphism.SSAIter.OrderedRegionValidity TEff.pure R (L := fun _ : Fin 1 => A)
+      c.endpoint.typed d.endpoint.typed :=
+  (codeLe_iff_refine c d).trans (Code.endpoint_orderedRegionValidity_iff_refine c d).symm
+
 end Silmaril.Isotope.LambdaSSA.Acyclic.Native

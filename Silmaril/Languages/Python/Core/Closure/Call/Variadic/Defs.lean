@@ -26,13 +26,13 @@ inductive PositionalInputFailure where
 /-- A checked operand can update the caller state, including on failure. -/
 abbrev ReadOperand (Operand State : Type) := Operand → State → Except Failure Value × State
 
-/-- Expand scalar tuples. Text, dictionaries and tuple elements carrying
-text are outside this positional operand profile. -/
+/-- Expand scalar tuples. Text, dictionaries, and tuples containing text
+or nested tuples are outside this positional operand profile. -/
 def expandPositional : Value → Except PositionalInputFailure (List Value)
   | .tuple items | .tupleObject ⟨_, items⟩ =>
     items.mapM fun
       | .scalar value => .ok (Value.ofScalar value)
-      | .text _ => .error .unsupportedIterable
+      | .text _ | .intTuple .. => .error .unsupportedIterable
   | .localModule _ | .none | .int _ | .bool _ | .float64 _ | .exceptionClass _ | .exceptionInstance _ | .function _ => .error .notIterable
   | .linkedClass _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error .notIterable
   | .closureTuple _ | .closureCell _ | .closureTupleData _

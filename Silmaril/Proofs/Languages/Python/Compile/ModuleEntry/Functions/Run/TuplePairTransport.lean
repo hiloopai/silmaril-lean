@@ -20,12 +20,14 @@ open Silmaril.Languages.Python.Core.Module.TupleDispatch (Element)
 
 theorem project_compared_unequal (session : Session) (selected : Selected) (events : List Event) (heap : Heap)
     (actual : Core.Module.TupleDispatch.Object) (expected : List Element) (left right : List Int)
+    (flat : selected.site.nestedExpected = none)
     (readExpected : expectation session.globals heap selected.site.expected = .ok (.tuple expected))
     (compared : TupleEquality.compare heap (.tupleObject actual) (.tuple expected) = .ok (.unequal left right)) :
     project session (settle selected session.globals events (.finished heap (.ok (.tupleObject actual)))) =
       (reachedSession session.globals heap session.lists session.classBuilder,
         some (.raised (.raisedInstance (.assertionTuplePair actual expected)))) := by
-  rw [settle_compared _ _ _ _ _ _ _ readExpected compared]
+  rw [settle_compared _ _ _ _ _ _ _ (by simpa [Site.readExpected, flat] using readExpected)
+    (by simpa [Site.compare, flat] using compared)]
   rfl
 
 theorem project_tracked_unequal (session : Session) (table : CodeTable) (selected : Selected)
@@ -40,6 +42,7 @@ theorem project_tracked_unequal (session : Session) (table : CodeTable) (selecte
       .ok ((first :: tail).map Element.int))
     (actualBound : (first :: tail).length ≤ 3) (expectedNonempty : 0 < selected.site.expected.length)
     (expectedBound : selected.site.expected.length ≤ 3) (unequal : first :: tail ≠ selected.site.expected)
+    (flat : selected.site.nestedExpected = none)
     (readExpected : expectation session.globals (environment.1.allocate (.tuple ((first :: tail).map Element.int))).2
       selected.site.expected = .ok (.tuple (selected.site.expected.map Element.int))) :
     let actual : Core.Module.TupleDispatch.Object := ⟨some environment.1.next, (first :: tail).map Element.int⟩
@@ -55,7 +58,7 @@ theorem project_tracked_unequal (session : Session) (table : CodeTable) (selecte
     actualBound expectedNonempty expectedBound
   dsimp only at compared
   simp only [ite_eq_right unequal] at compared
-  exact project_compared_unequal session selected _ _ _ _ _ _ readExpected compared
+  exact project_compared_unequal session selected _ _ _ _ _ _ flat readExpected compared
 
 theorem finish_matched {scope : Source.Scope} (session reached : Session) (observed : Observation)
     (actual : Core.Module.TupleDispatch.Object) (expected : List Element)

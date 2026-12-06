@@ -529,6 +529,7 @@ def HelperObservation.seededResult (observed : HelperObservation) : Core.Module.
   match observed.comparison with
   | .equal => .ok .none
   | .unequal left right => .error (.raised (.assertionError (.tuplePair (left.map Element.int) (right.map Element.int))))
+  | .nestedUnequal left right => .error (.raised (.assertionError (.tuplePair left right)))
 
 def Stop.seededFailure (space : Namespace) (heap : Heap) : Stop → Seeded.ModuleFailure
   | .raised error => .ofCall (Seeded.callbackError (Seeded.applyGlobalWrites space heap) error)

@@ -18,13 +18,14 @@ open Core.Module.SeededCall (Namespace)
 literal expectation in the single tuple-pair argument. -/
 theorem project_compared_unequal (session : Session) (selected : Selected) (events : List Event) (heap : Heap)
     (actual : Core.Module.TupleDispatch.Object) (expected : List Element) (left right : List Int)
+    (flat : selected.site.nestedExpected = none)
     (readExpected : expectation session.globals heap selected.site.expected = .ok (.tuple expected))
     (compared : Core.Closure.TupleEquality.compare heap (.tupleObject actual) (.tuple expected) = .ok (.unequal left right)) :
     project session (settle selected session.globals events (.finished heap (.ok (.tupleObject actual)))) =
       (reachedSession session.globals heap session.lists session.classBuilder,
         some (.raised (.raisedInstance (.assertionTuplePair actual expected)))) :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.TuplePairTransport.project_compared_unequal
-    session selected events heap actual expected left right readExpected compared
+    session selected events heap actual expected left right flat readExpected compared
 
 /-- Reach the actual exception from the checked binder and executor path,
 not from an assumed initial exception or a fabricated return descriptor. -/
@@ -40,6 +41,7 @@ theorem project_tracked_unequal (session : Session) (table : CodeTable) (selecte
       .ok ((first :: tail).map Element.int))
     (actualBound : (first :: tail).length ≤ 3) (expectedNonempty : 0 < selected.site.expected.length)
     (expectedBound : selected.site.expected.length ≤ 3) (unequal : first :: tail ≠ selected.site.expected)
+    (flat : selected.site.nestedExpected = none)
     (readExpected : expectation session.globals (environment.1.allocate (.tuple ((first :: tail).map Element.int))).2
       selected.site.expected = .ok (.tuple (selected.site.expected.map Element.int))) :
     let actual : Core.Module.TupleDispatch.Object := ⟨some environment.1.next, (first :: tail).map Element.int⟩
@@ -49,7 +51,7 @@ theorem project_tracked_unequal (session : Session) (table : CodeTable) (selecte
         some (.raised (.raisedInstance (.assertionTuplePair actual (selected.site.expected.map Element.int))))) :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.TuplePairTransport.project_tracked_unequal
     session table selected definition environment items first tail extraFuel resolved bound body returned
-    actualBound expectedNonempty expectedBound unequal readExpected
+    actualBound expectedNonempty expectedBound unequal flat readExpected
 
 /-- Finite delivery is exactly the Ordinary delivery after projection. -/
 theorem finishTry_finite_project {scope : Source.Scope} (session published : Session)

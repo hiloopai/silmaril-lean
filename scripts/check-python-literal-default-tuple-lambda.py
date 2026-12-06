@@ -23,6 +23,7 @@ private def viewElement : Core.Module.TupleDispatch.Element → Json
   | .int value => toJson value
   | .bool value => toJson value
   | .none => Json.null
+  | .intTuple address values => Json.mkObj [("address", toJson address), ("items", toJson values)]
   | value => toJson (reprStr value)
 
 private def viewValue : Core.Closure.Value → Json

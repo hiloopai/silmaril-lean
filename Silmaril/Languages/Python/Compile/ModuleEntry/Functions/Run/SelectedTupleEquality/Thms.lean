@@ -33,9 +33,11 @@ theorem select_checked (lookup : String → Except Stop Value) (table : CodeTabl
     (helper : lookup site.outer = .ok .assertEqualHelper) (inner : lookup site.inner = .ok (.function closure))
     (recorded : closure ∈ published ∧ closure.closureTuple.isNone = true)
     (resolved : Core.Closure.Dispatch.resolve table closure.code = .ok definition) (checked : returnProfile definition = true)
+    (flat : site.nestedExpected = none)
     (bounded : site.actuals.length ≤ 3 ∧ 0 < site.expected.length ∧ site.expected.length ≤ 3) :
     select lookup table published site = .ok ⟨site, .assertEqual, closure⟩ := by
-  simp [select, helper, inner, recorded.1, recorded.2, resolved, checked, bounded, bind, Except.bind, pure, Except.pure]
+  simp [select, helper, inner, recorded.1, recorded.2, resolved, flat, checked, bounded, bind, Except.bind, pure,
+    Except.pure]
 
 theorem select_unrecorded (lookup : String → Except Stop Value) (table : CodeTable) (published : List Function)
     (site : Site) (closure : Function) (helper : lookup site.outer = .ok .assertEqualHelper)
@@ -92,8 +94,8 @@ theorem trackedFresh (session : Session) (table : CodeTable) (selected : Selecte
 its actual identity, the reached heap, and the nonallocating literal. -/
 theorem settle_compared (selected : Selected) (globals : GlobalLookup) (events : List Event) (heap : Heap)
     (actual expected : Value) (comparison : Core.Closure.TupleEquality.Comparison)
-    (evaluated : expectation globals heap selected.site.expected = .ok expected)
-    (compared : Core.Closure.TupleEquality.compare heap actual expected = .ok comparison) :
+    (evaluated : selected.site.readExpected globals heap = .ok expected)
+    (compared : selected.site.compare heap actual expected = .ok comparison) :
     let helper : HelperObservation := ⟨selected.helper, actual, expected, comparison⟩
     settle selected globals events (.finished heap (.ok actual)) =
       ⟨helper.result, heap, events, some (.ok actual), some helper⟩ := by
@@ -141,6 +143,15 @@ theorem seededResult_of_compare (heap : Heap) (descriptor : Helper) (object : Co
     (⟨descriptor, .tupleObject object, .tuple expected, comparison⟩ : HelperObservation).seededResult =
       Core.Module.SeededCall.invoke (.helper .assertEqual) [.tupleObject object, .returnedTuple expected] :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.SelectedTupleEquality.seededResult_of_compare
+    heap descriptor object expected comparison compared
+
+theorem seededResult_of_compareNested (heap : Heap) (descriptor : Helper)
+    (object : Core.Module.TupleDispatch.Object) (expected : List Element)
+    (comparison : Core.Closure.TupleEquality.Comparison)
+    (compared : Core.Closure.TupleEquality.compareNested heap (.tupleObject object) (.tuple expected) = .ok comparison) :
+    (⟨descriptor, .tupleObject object, .tuple expected, comparison⟩ : HelperObservation).seededResult =
+      Core.Module.SeededCall.invoke (.helper .assertEqual) [.tupleObject object, .returnedTuple expected] :=
+  Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.SelectedTupleEquality.seededResult_of_compareNested
     heap descriptor object expected comparison compared
 
 theorem settleSeeded_two (space : Namespace) (site : Site) (heap : Heap) (events : List Event)

@@ -839,7 +839,7 @@ private theorem evalWith_project {layout : Layout} (globals : GlobalLookup) (fra
     have finiteHeap : preparation.project heap = heap.project := rfl
     have ordinaryHeap : Preparation.ordinary.project heap.project = heap.project := rfl
     simp only [Operand.prepareIn, Operand.evalWith, evalTrackedTupleWith, finiteHeap, ordinaryHeap]
-    cases Silmaril.Languages.Python.Core.Closure.Executor.evalTupleContentsIn globals heap.project frame items with
+    cases Silmaril.Languages.Python.Core.Closure.Executor.evalTrackedTupleContentsIn globals heap.project frame items origin with
     | error => rfl
     | ok contents => exact allocateTrackedTuple_project heap contents origin
   | dictionaryDisplay entries =>

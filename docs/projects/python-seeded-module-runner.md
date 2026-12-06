@@ -366,16 +366,27 @@ the collector. The shared Ordinary/Finite binder completes `take fixedCount`
 with saved values and packs only `drop fixedCount` using the existing
 collector allocator; an empty overflow uses the empty tuple without a new
 heap cell. Seeded admits the exact successful publication and passes bounded
-integer actuals through the flat discard route. It does not authorize
-mixed lambdas in nested helper arguments or change the separate sole-collector
-and saved-only profiles.
+integer actuals through the discard route. The separate sole-collector and
+saved-only profiles are unchanged.
 
-The whole fixture now compiles, but explicit execution first stops at
-line 28. Ordinary/Finite enter `f4`; the fresh return tuple refuses the
-nested collector tuple as an element. Seeded refuses the nested helper
-argument before entering `f4`. Neither runner completes the whole fixture;
-`lambda_stararg.py` still fails compilation. A nested tuple return and its
-helper comparison require their own checked profile.
+Lines 28–31 use the adjacent published-closure comparison route with a
+fresh return display of up to three items. The display may contain one
+shallow exact-integer tuple child (up to 16 items); its other items must be
+exact integers. The child is either the canonical empty tuple or the
+original allocated collector, whose address and contents are checked in
+the reached heap. The parent gets its own allocation after the child.
+Comparison checks both shapes and compares in tuple order, ignoring child
+addresses only for equality; a mismatch carries both original ordered
+operands in the assertion tuple pair. The closed literal expectation
+reserves no heap slot. General nested displays, other helpers and
+nonadjacent publications are not enabled by this route.
+
+All three runners complete the unchanged `lambda_defaults.py` with the
+original explicitly provided helpers and stock `TypeError`. Line 32 uses
+the existing callback transport: the real binder raises
+`positionalArity 1 0` without entering `f4` or allocating a tuple, and the
+helper catches it. The default environment still fails at the first
+missing `___assertEqual`; `lambda_stararg.py` still fails compilation.
 
 The rank-5 body conjunction checks two or three single numeric comparisons
 in a message-free `assert`, in source order. Each element uses either the

@@ -9,6 +9,7 @@ public section
 
 namespace Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.SelectedTupleEquality
 
+open Silmaril.Languages.Python
 open Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.SelectedTupleEquality
 open Silmaril.Languages.Python.Core.Closure
 open Silmaril.Languages.Python.Core.Closure.Executor
@@ -64,14 +65,27 @@ theorem trackedReturn (session : Session) (table : CodeTable) (selected : Select
     resumeStore, Frame.write, Frame.read, readHeap, withHeap]
   cases extraFuel <;> simp [runPrefixWith, advanceWith]
 
+theorem seededResult_of_compareNested (heap : Heap) (descriptor : Helper)
+    (object : Core.Module.TupleDispatch.Object) (expected : List Element)
+    (comparison : TupleEquality.Comparison)
+    (compared : TupleEquality.compareNested heap (.tupleObject object) (.tuple expected) = .ok comparison) :
+    (⟨descriptor, .tupleObject object, .tuple expected, comparison⟩ : HelperObservation).seededResult =
+      Core.Module.SeededCall.invoke (.helper .assertEqual) [.tupleObject object, .returnedTuple expected] := by
+  by_cases checked : TupleEquality.nestedReturnProfile heap object && TupleEquality.nestedLiteralProfile expected
+  · by_cases equal : Core.Module.TupleDispatch.equalContents object.contents expected
+    <;> simp [TupleEquality.compareNested, checked, equal, pure, Except.pure] at compared
+    <;> simp [← compared, HelperObservation.seededResult, Core.Module.SeededCall.invoke,
+      Core.Module.SeededCall.Request.decode, equal]
+  · simp [TupleEquality.compareNested, checked, bind, Except.bind, throw] at compared
+
 theorem settle_returnValue (selected : Selected) (globals : GlobalLookup) (events : List Event) (heap : Heap)
     (actual : Value) :
     let observed := settle selected globals events (.finished heap (.ok actual))
     observed.heap = heap ∧ observed.inner = some (.ok actual) := by
   dsimp only
-  cases prepared : expectation globals heap selected.site.expected with
+  cases prepared : selected.site.readExpected globals heap with
   | error error => simp [settle, prepared]
-  | ok expected => cases compared : TupleEquality.compare heap actual expected <;> simp [settle, prepared, compared]
+  | ok expected => cases compared : selected.site.compare heap actual expected <;> simp [settle, prepared, compared]
 
 theorem trackedFresh (session : Session) (table : CodeTable) (selected : Selected)
     (definition : Dispatch.Definition Body selected.closure.code.layout)

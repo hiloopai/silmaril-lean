@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Languages.Starlark.Functions.Builtins.IterableRows.Thms
+
 import Silmaril.Languages.Starlark.Lists.GoSet.Runtime.Thms
 import Silmaril.Languages.Starlark.Lists.GoSet.Add.Thms
 import Silmaril.Languages.Starlark.Lists.GoSet.Discard.Thms
@@ -234,6 +236,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
     | listIndex | stringAffix | stringSearch | stringReplace =>
       rcases rest with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> simp_all [invoke, maxArity]
       rfl
+    | enumerate => cases rest <;> simp_all [invoke, maxArity] <;> rfl
     | dictGet address | dictPop address | dictSetDefault address | listInsert address | stringSplit _ address =>
       cases rest <;> simp_all [invoke, maxArity]
       rfl
@@ -258,6 +261,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
     | scalar value => cases value <;> simp_all <;> rfl
     | _ => rfl
   | any ran | all ran => exact quantify_eq_of_quantifies ran
+  | enumerateOne ran | enumerateTwo ran => exact (enumerates_iff ..).mp ran
   | setAdd ran => exact (GoSet.adds_iff ..).mp ran
   | setDiscard ran => exact (GoSet.discards_iff ..).mp ran
   | setRemove ran => exact (GoSet.removes_iff ..).mp ran
@@ -363,6 +367,10 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
           · exact .rangeTwo
           · exact .rangeThree
           · exact .rangeExtra
+        | enumerate =>
+          cases rest with
+          | nil => exact .enumerateTwo ((enumerates_iff ..).mpr rfl)
+          | cons => exact .extra (by simp) (by simp [maxArity]) noFormat
         | listIndex =>
           rcases rest with _ | ⟨_, _ | ⟨_, _⟩⟩
           · exact .listIndexFrom ((listIndexes_iff_indexListAt ..).mpr rfl)
@@ -455,6 +463,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
         | setSubset => exact .setSubset ((GoSet.subsetRuns_iff ..).mpr rfl)
         | setUpdate => exact .setUpdateOne ((GoSet.updates_iff ..).mpr rfl)
         | range => exact .rangeOne
+        | enumerate => exact .enumerateOne ((enumerates_iff ..).mpr rfl)
         | any => exact .any (quantifies_quantify .any true state value)
         | all => exact .all (quantifies_quantify .all false state value)
         | setAdd => exact .setAdd ((GoSet.adds_iff ..).mpr rfl)
