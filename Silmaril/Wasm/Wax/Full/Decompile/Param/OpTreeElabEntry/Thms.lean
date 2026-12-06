@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabInt.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Defs
+public import Silmaril.Wasm.Wax.Full.Relocate.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry
 
 @[expose] public section
@@ -22,9 +24,19 @@ This closes the function entry over the dispatcher results of `OpTreeElab` and
   block arguments, not trailing-classified (so the check modes are never consulted), not
   stack-polymorphic and not inline. `holeEvents_wax_noHole`: `e.wax` has no hole.
 
-**Not covered:** `rotl`/`rotr`, which are method calls through the call lanes; locations other
-than `Loc.dummy` inside `e.wax`; agreement with the driver's `funcStep` arguments (those come
-from `funcSigOf`); lowering of the typed tree; and `Task.lowerTree`. -/
+**Arbitrary source locations.** For an `i` that is `e.wax` up to locations (`OpTree.Shaped`;
+`OpTree.shaped_of_reloc` gives this from `relocInstr l i = relocInstr l e.wax`):
+* `elabAt_shaped`: the dispatcher returns `e.typedAt i c`, which keeps `i`'s locations and
+  hints. The store facts are those of `elabAt_noRot`.
+* `elabFuncWith_shaped`: `elabFuncWith` with parameter identifiers `x0` and `x1` at any
+  locations, as long as they are named `x_0` and `x_1`, returns `[e.typedAt i 3]`.
+* `elabFuncWith_of_reloc`: the same, starting from equality up to locations.
+* `OpTree.typedAt_wax`: at `e.wax` the location-preserving tree is `e.typed`. So erasing
+  locations recovers the canonical typed tree.
+
+**Not covered:** `rotl`/`rotr`, which are method calls through the call lanes; agreement with
+the driver's `funcStep` arguments (those come from `funcSigOf`); lowering of the typed tree;
+and `Task.lowerTree`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -83,5 +95,48 @@ theorem elabFuncWith_noRot (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.
         [Convert.numType (.int t)] [e.wax] loc none) = .ok ([e.typed 3], st) :=
   Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_noRot
     cfg fenv t e he hd loc
+
+theorem OpTree.shaped_wax (e : OpTree) (he : OpTree.NoRot e) : e.Shaped e.wax :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.OpTree.shaped_wax
+    e he
+
+theorem OpTree.typedAt_wax (e : OpTree) (he : OpTree.NoRot e) (c : Nat) :
+    e.typedAt e.wax c = e.typed c :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.OpTree.typedAt_wax
+    e he c
+
+theorem OpTree.shaped_of_reloc (l : Loc) (e : OpTree) (he : OpTree.NoRot e) (i : Instr Loc)
+    (h : relocInstr l i = relocInstr l e.wax) : e.Shaped i :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.OpTree.shaped_of_reloc
+    l e he i h
+
+theorem elabAt_shaped (cfg : Config) (env : ModuleEnv) (t : IValType)
+    (ht : t.typ = .i32 ∨ t.typ = .i64) {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) :
+    ∀ n, e.depth ≤ n → ∀ s, LocalsTyped s t → StoreDesc s.store →
+      ∃ st', ((elabAt cfg (n + 1) i).run env).run s =
+          .ok (e.typedAt i s.store.nodes.size, { s with store := st' }) ∧
+        st'.nodes.size = s.store.nodes.size + e.leaves ∧ StoreInv st' s.store.nodes.size t ∧
+        ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabAt_shaped
+    cfg env t ht e i hsh
+
+theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
+    {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) (hd : e.depth ≤ 99999) (loc : Loc)
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith cfg
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped
+    cfg fenv t e i hsh hd loc x0 x1 hx0 hx1
+
+/-- **End to end from a parse up to locations**: any body equal to `e.wax` up to locations. -/
+theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
+    (e : OpTree) (he : OpTree.NoRot e) (hd : e.depth ≤ 99999) (loc l : Loc) (i : Instr Loc)
+    (hi : relocInstr l i = relocInstr l e.wax)
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith cfg
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) :=
+  elabFuncWith_shaped cfg fenv t (OpTree.shaped_of_reloc l e he i hi) hd loc x0 x1 hx0 hx1
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
