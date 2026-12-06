@@ -11,6 +11,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Memory.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
@@ -147,6 +148,8 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
   -- Generic ordinary thread 22 is intentionally not the scoped thread 0.
   let some ⟨joined, _alignment⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.controlRun checked w inputs n |
     throw (IO.userError "ranked-to-source guard, order and control alignment")
+  let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.memoryRun checked w inputs n |
+    throw (IO.userError "ranked-to-source local address/data checks")
   let aliased := {inputs with uid := fun _ => some 1}
   unless (TypedBranch.Prefixed.Chain.Generic.GuardJoin.checkUIDs a aliased).isNone &&
       joined.raw.actions.map Preexec.ActionMap.Row.id == Preexec.ids e do
@@ -223,6 +226,8 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
         let decoded := WitnessSmt.decode assignment (WitnessSmt.encode_inRange z)
         let some ⟨replay,_⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.controlRun checked decoded inputs n |
           throw (IO.userError "decoded guard and control join")
+        let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.memoryRun checked decoded inputs n |
+          throw (IO.userError "decoded local address/data checks")
         unless replay.reader == joined.reader && replay.raw.prod == joined.raw.prod do
           throw (IO.userError "decoded guard join changed the source computation")
         unless decoded.rf init != w.rf init && decoded.clock init != w.clock init do

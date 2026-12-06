@@ -24,6 +24,10 @@ abbrev Env := (Digest × Nat) → Option Atoms
 collect the initializer's dependency lists. Missing names still fail. -/
 def globals (xs : List Sym) : Env := xs.foldl (fun e s => put e s []) (fun _ => none)
 
+/-- The initial taint lookup for the single global is present and clean. -/
+theorem globals_singleton (s : Sym) : globals [s] s.key = some [] := by
+  simp [globals,put]
+
 @[expose] def bind (env : Env) (xs : Atoms) : Pattern Sym → Env
   | .mk _ (.base (some s, _)) => put env s xs
   | .mk _ (.base (none, _)) => env

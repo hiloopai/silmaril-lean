@@ -25,4 +25,11 @@ theorem taint_frame (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
     (out : Taint.Output) (h : Taint.walkWith s expand (n+6) p e f.body = some out) :
     out.deps.ctrl = [(g,r),(g,l)] := taintFrameProof s expand n p e f g l r c lid rid out h
 
+/-- The branch adds only control edges; address/data lists are built by
+concatenating the actual local contributions, in traversal order. -/
+theorem memory_frame (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path) (e : Taint.Env)
+    (f : Frame) (g : Nat) (c : TaintCuts s expand n p e f g) (clean : c.MemoryClean)
+    (out : Taint.Output) (h : Taint.walkWith s expand (n+6) p e f.body = some out) :
+    out.deps.addr = [] ∧ out.deps.data = [] := memoryFrameProof s expand n p e f g c clean out h
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.ReaderFrame

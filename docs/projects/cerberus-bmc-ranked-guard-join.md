@@ -141,7 +141,29 @@ pinned SMT lane encodes guarded checks rather than the raw ordered taint
 walk. Neither phase is identified with this list theorem. The
 noncanonical decoded choices use the same `controlRun` proof path.
 
-The theorem does not assert raw or projected `addr` or `data` emptiness.
-Discharging all local reader cuts and realizing upstream allocation,
-SSA, inline and solver inputs remain separate; there is no whole-checker
-parity claim.
+## Address and data dependencies
+
+`taint_fold_deps` also inverts the prefix stores' memory contributions.
+The literal RHS preserves the environment and contributes no atoms, so
+there is no data edge. The checked store pointer names the selected
+global by binder key. Address candidates vanish when that key is bound
+to `[]`; this is a real lookup premise and the scoped singleton-global
+initialization discharges it. The discarded unit cannot change it.
+
+`checkMemoryCut` uses the six actual reader transitions above. It checks
+empty address/data contributions at those cuts, not on the whole walk.
+This includes both arm environments and the return's expanded child.
+`memory_frame` reassembles the traversal; the branch adds only control
+candidates, and the ordered address/data lists are concatenations of
+local contributions. `memory_alignment` thus proves ordered equality
+with the empty lists in `Generic.source`, then inverts final projection:
+resolving and filtering those empty lists gives the same ordered lists
+as `Generic.preexec`. These facts are about raw and static projected
+lists, before activity tests. The existing zero-, one-, and two-prefix
+runs, including equal/unequal reads and noncanonical decoded choices,
+pass the local memory checks with the pin-tagged typed/runtime inliner.
+
+The memory theorem is conditional on the local reader checks. Discharging
+those checks from recognition and inline registration, and realizing
+upstream allocation, SSA and solver inputs, remain separate. There is
+no whole-checker parity claim.

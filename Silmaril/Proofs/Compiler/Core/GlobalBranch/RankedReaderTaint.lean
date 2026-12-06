@@ -48,4 +48,23 @@ theorem taintFrameProof (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : P
   simp [Taint.append,c.quiet.1,c.quiet.2.1,c.quiet.2.2.1,c.quiet.2.2.2.1,c.quiet.2.2.2.2.1,
     c.quiet.2.2.2.2.2,cartesian]
 
+theorem memoryFrameProof (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path) (e : Taint.Env)
+    (f : Frame) (g : Nat) (c : TaintCuts s expand n p e f g) (clean : c.MemoryClean)
+    (out : Taint.Output) (h : Taint.walkWith s expand (n+6) p e f.body = some out) :
+    out.deps.addr = [] ∧ out.deps.data = [] := by
+  have cond := c.cond
+  dsimp only at cond
+  cases hl : s.ids (p ++ [0,0,1,1,0]) <;> cases hr : s.ids (p ++ [0,0,1,1,1]) <;>
+    simp only [Frame.body,Taint.walkWith,child,List.append_assoc,List.cons_append,List.nil_append,
+      c.cmpEq,c.testEq,cond,c.yesEq,c.noEq,hl,hr,c.retEq,c.saveEq,Option.bind_eq_bind,Option.pure_def,
+      Option.bind_some,Option.bind_none,reduceCtorEq] at h
+  cases Option.some.inj h
+  have cmp := clean c.cmp (by simp)
+  have test := clean c.test (by simp)
+  have yes := clean c.yes (by simp)
+  have no := clean c.no (by simp)
+  have ret := clean c.ret (by simp)
+  have save := clean c.save (by simp)
+  simp [Taint.append,cmp,test,yes,no,ret,save]
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.ReaderFrame

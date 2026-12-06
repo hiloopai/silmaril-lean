@@ -68,4 +68,14 @@ where
       if h : y.key = x.key then some ⟨by simp [Taint.pureWith,Taint.bind,Taint.put,h,b]⟩ else none
     | _, _ => none
 
+/-- Local memory-candidate checks on each cut. In particular the two arm
+checks use different environments, and the return check includes the
+virtual child reached through the registered save/run expansion. -/
+def TaintCuts.MemoryClean {s expand n p env f g} (c : TaintCuts s expand n p env f g) : Prop :=
+  ∀ o ∈ [c.cmp,c.test,c.yes,c.no,c.ret,c.save], o.deps.addr = [] ∧ o.deps.data = []
+
+instance {s expand n p env f g} (c : TaintCuts s expand n p env f g) : Decidable c.MemoryClean := by
+  unfold TaintCuts.MemoryClean
+  infer_instance
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.ReaderFrame

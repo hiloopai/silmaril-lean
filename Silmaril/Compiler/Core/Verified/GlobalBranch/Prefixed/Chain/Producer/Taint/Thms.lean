@@ -21,6 +21,20 @@ theorem taint_fold {p loc marker ci source raw budget rows}
     (h : Taint.walkWith s expand (n+c.stores.length) p₀ e source = some o) :
     ∃ tail, Taint.walkWith s expand n (p₀ ++ c.readerPath) e c.reader.source = some tail ∧
       o.env = tail.env ∧ o.atoms = tail.atoms ∧ o.deps.ctrl = tail.deps.ctrl :=
+  let ⟨tail,walk,env,atoms,ctrl,_,_⟩ := taintFoldProof c s expand n p₀ e o h
+  ⟨tail,walk,env,atoms,ctrl⟩
+
+/-- Literal stores add no data/control candidates. Their address candidates
+are empty when the actual lookup of the selected global is clean. The unit
+binders cannot change that lookup or any other taint binding. -/
+theorem taint_fold_deps {p loc marker ci source raw budget rows}
+    (c : Spine p loc marker ci source raw budget rows) (s : Taint.Scope)
+    (expand : Path → Path → TypedProfile.Pure → Option TypedProfile.Pure)
+    (n : Nat) (p₀ : Path) (e : Taint.Env) (o : Taint.Output)
+    (h : Taint.walkWith s expand (n+c.stores.length) p₀ e source = some o) :
+    ∃ tail, Taint.walkWith s expand n (p₀ ++ c.readerPath) e c.reader.source = some tail ∧
+      o.env = tail.env ∧ o.atoms = tail.atoms ∧ o.deps.ctrl = tail.deps.ctrl ∧
+      o.deps.data = tail.deps.data ∧ (e p.global.name.key = some [] → o.deps.addr = tail.deps.addr) :=
   taintFoldProof c s expand n p₀ e o h
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
