@@ -10,6 +10,19 @@ private def vars : Vars := [("a", boolInfo)]
 private def fixedCond : Cond := .and []
 private def openCond : Cond := .var (.noLoc "a")
 private def initial : SearchState := { seen := {}, out := #[], leaves := 0 }
+private def seenFalse : SearchState :=
+  { seen := Std.HashSet.insert {} [false], out := #[], leaves := 0 }
+private def falseConfig : Config := [("a", .bool false)]
+
+-- `remember` checks seen before output size and leaves the state unchanged.
+example : remember vars [openCond] 0 falseConfig seenFalse = .ok seenFalse := by
+  simp [remember, vars, openCond, falseConfig, seenFalse, eval, boolInfo,
+    Located.noLoc]
+
+-- An unseen representative is pushed before the cap check reports its size.
+example : remember vars [openCond] 0 falseConfig initial = .error (.cap 1) := by
+  simp [remember, vars, openCond, falseConfig, initial, eval, boolInfo,
+    Located.noLoc]
 
 -- A known root outcome takes the fill/leaf-budget/remember branch before regions.
 example : fixedOutcomes [fixedCond] [] = some [true] := by decide
