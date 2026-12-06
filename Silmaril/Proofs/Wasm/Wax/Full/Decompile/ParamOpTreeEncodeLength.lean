@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTree.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeEncodeLengthDefs
 public import Silmaril.Wasm.Binaryen.Exe.EncodeInstrsAppendThms
 
 @[expose] public section
@@ -10,10 +11,6 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeEncode
 open Silmaril.Wasm
 open Silmaril.Wasm.Binaryen.Exe
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-
-def instrBound : OpTree → Nat
-  | .param _ => 2
-  | .bin _ a b => instrBound a + instrBound b + 1
 
 theorem encU_fin2 (k : Fin 2) : encU k.val = [UInt8.ofNat k.val] := by
   rw [encU.eq_1]
@@ -52,5 +49,10 @@ theorem encExpr_tree_bound (t : IntType) (e : OpTree) :
   · simp [encExpr, hbody]
   · simp only [List.length_append, List.length_cons, List.length_nil]
     omega
+
+theorem encInstrs_tree (t : IntType) (e : OpTree) :
+    ∃ bs, encInstrs (e.code t) = .ok bs := by
+  obtain ⟨bs, hbs, _⟩ := encInstrs_tree_bound t e
+  exact ⟨bs, hbs⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeEncode
