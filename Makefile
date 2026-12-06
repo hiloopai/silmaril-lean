@@ -188,6 +188,7 @@ CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.VisitEquationsTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.VisitFirstChildTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.FixedOutcomeAccountingTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.SiblingAccountingTests
+CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.ReachableSiblingAccountingTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.PrunedGuaranteesTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.Eval.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.Bridge.Tests
