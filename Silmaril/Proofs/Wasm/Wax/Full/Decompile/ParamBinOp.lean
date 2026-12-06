@@ -7,8 +7,9 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.BinOp.Defs
 /-! # Proofs: production decompile of the binary operator profile
 
 The integer type and the operator range over finite inductive types. After case analysis, which
-includes the signedness of `div`, `rem` and `shr`, each of the 26 instances is closed by kernel
-evaluation of the production decompiler. -/
+includes the signedness of `div`, `rem` and `shr`, each of the 30 instances is closed by kernel
+evaluation of the production decompiler: 2 integer types times 15 operators, which are the 12
+`IntBinOp` constructors with the three signed ones split two ways. -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
 

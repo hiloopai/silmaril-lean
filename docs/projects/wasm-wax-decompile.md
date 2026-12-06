@@ -707,7 +707,9 @@ every `t` and `o`:
 * the body is the infix operator, or the method call `x_0.rotl(x_1)` / `x_0.rotr(x_1)` for the
   rotations.
 
-The proof is a case split over the two finite types followed by kernel evaluation (26 instances).
+The proof is an exhaustive finite case analysis followed by kernel evaluation. There are 30
+instances: 2 integer types times 15 operators, which are 12 `IntBinOp` constructors with signed
+and unsigned `div`, `rem` and `shr` counted separately.
 `BinOp.Tests` pins the rendered text of representative operators as executable regressions.
 Arbitrary operator trees, rendering and parse-back, lowering and bytes are not covered.
 
