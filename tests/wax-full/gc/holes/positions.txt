@@ -20,9 +20,12 @@
 # not the field value's type (`ctl_type_mismatch`, `ctl_array_wrong_value` report the
 # declared-order position). An array name that is not a declared array type gives its
 # elements no expected type, as before (`ctl_array_not_array`, `ctl_array_unbound`), as do a
-# packed element type (`ctl_array_packed_element`) and an element type written through a
-# value-type alias (`ctl_array_alias_element`: aliases are not resolved, so it keeps the
-# witness's position, pinned as `position`).
+# packed element type (`ctl_array_packed_element`) and an element type whose aliases expand to
+# a scalar (`ctl_array_alias_scalar`). An array element type written through value-type aliases
+# is expanded by production's `resolveValType` (`array_alias_*`); an unbound or cyclic alias
+# gives none (`Lower.GC.Tests`: the reference rejects those at the declaration, so they are
+# not differential cases here). A struct field's alias type is not expanded
+# (`struct_field_alias`, `position`).
 #!decl type P = {a: i32, b: i32};
 #!decl type Q = {p: &P, k: i32};
 #!decl type U = {u: i32, v: i32};
@@ -38,6 +41,14 @@
 #!decl type AB = [i8];
 #!decl type RU2 = &U2;
 #!decl type AR = [RU2];
+#!decl type RUN = &?U2;
+#!decl type ARN = [RUN];
+#!decl type RC1 = RC2;
+#!decl type RC2 = &U2;
+#!decl type ARC = [RC1];
+#!decl type RW = i32;
+#!decl type ARW = [RW];
+#!decl type SR = {s: RU2, k: i32};
 #!decl rec { type D = descriptor DD {a: i32, b: i32}; type DD = describes D {}; }
 #!decl fn g(x: &U2, y: i32) -> i32 { y; }
 #!flags custom-descriptors
@@ -67,7 +78,11 @@ ctl_array_unbound|reject|reject|-|fn f() -> &A { 1; [Z| {u: 2, v: 1}, _]; }
 ctl_array_missing_field|reject|reject|-|fn f() -> &A { 1; [A| {u: 2}, _]; }
 ctl_array_extra_field|reject|reject|-|fn f() -> &A { 1; [A| {u: 2, v: 1, w: 3}, _]; }
 ctl_array_packed_element|reject|reject|-|fn f() -> &AB { 1; [AB| {u: 2, v: 1}, _]; }
-ctl_array_alias_element|reject|position|before_hole|fn f() -> &AR { 1; [AR| {u: 2, v: 1}, _]; }
+array_alias_element|reject|reject|before_hole|fn f() -> &AR { 1; [AR| {u: 2, v: 1}, _]; }
+array_alias_nullable|reject|reject|before_hole|fn f() -> &ARN { 1; [ARN| {u: 2, v: 1}, _]; }
+array_alias_chain|reject|reject|before_hole|fn f() -> &ARC { 1; [ARC| {u: 2, v: 1}, _]; }
+ctl_array_alias_scalar|reject|reject|-|fn f() -> &ARW { 1; [ARW| {u: 2, v: 1}, _]; }
+struct_field_alias|reject|position|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {u: 2, v: 1}}.k + _; }
 ctl_array_wrong_value|reject|reject|-|fn f() -> &A { 1; [A| {u: 2.0, v: 1}, _]; }
 ctl_missing_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2}.b + _; }
 ctl_extra_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2, a: 1, z: 3}.a + _; }

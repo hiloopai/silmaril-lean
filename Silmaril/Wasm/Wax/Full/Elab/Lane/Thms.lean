@@ -67,7 +67,8 @@ theorem beforeHole_failure {α : Type} (i : Instr Loc) (l : Loc) (m : String) (e
 
 /-- Where a literal of the statement does not resolve by syntax, the position is the witness's. -/
 theorem beforeHolePos_fallback (env : ModuleEnv) (i : Instr Loc) (l : Loc)
-    (h : declaredOrderEvents env.typeTable none i = none) : beforeHolePos env i l = l := by
+    (h : declaredOrderEvents env.typeTable (resolvedValType? env) none i = none) :
+    beforeHolePos env i l = l := by
   simp [beforeHolePos, h]
 
 end Silmaril.Wasm.Wax.Full.Elab

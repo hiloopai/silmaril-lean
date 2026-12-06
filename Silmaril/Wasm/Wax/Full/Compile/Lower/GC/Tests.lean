@@ -1379,8 +1379,18 @@ def rejectsAt (n : Nat) (d : Option Diag) (msg := beforeHoleMsg) : Bool :=
 def arrRecs : List RecType := holeRecs ++ [
   def1 "AY" (.array ⟨false, .value (tref "Y")⟩), def1 "AYN" (.array ⟨false, .value (tref "Y" true)⟩),
   def1 "AI" (.array ⟨false, .value .i32⟩), def1 "AB" (.array ⟨false, .packed .i8⟩),
-  def1 "AR" (.array ⟨false, .value (.alias (id "RY"))⟩)]
-def arrModule : ModuleEnv := { moduleOf arrRecs with aliases := [("RY", tref "Y")] }
+  def1 "AR" (.array ⟨false, .value (.alias (id "RY"))⟩),
+  def1 "ARN" (.array ⟨false, .value (.alias (id "RYN"))⟩),
+  def1 "ARC" (.array ⟨false, .value (.alias (id "R1"))⟩),
+  def1 "ARX" (.array ⟨false, .value (.alias (id "C1"))⟩),
+  def1 "ARU" (.array ⟨false, .value (.alias (id "Nope"))⟩),
+  def1 "ARS" (.array ⟨false, .value (.alias (id "W"))⟩)]
+/-- Aliases: `RY = &Y`, `RYN = &?Y`, a chain `R1 = R2 = &Y`, a cycle `C1 = C2 = C1`, a scalar
+`W = i32`. -/
+def arrModule : ModuleEnv :=
+  { moduleOf arrRecs with
+    aliases := [("RY", tref "Y"), ("RYN", tref "Y" true), ("R1", .alias (id "R2")),
+      ("R2", tref "Y"), ("C1", .alias (id "C2")), ("C2", .alias (id "C1")), ("W", .i32)] }
 def xyAt (n m : Nat) : Instr Loc := lit none [fv "x" (intAt n "1"), fv "y" (intAt m "2")]
 def arrFixed (t : Option String) (es : List (Instr Loc)) : Instr Loc := e (.arrayFixed (t.map id) es)
 #guard rejectsAt 2 (diagIn arrModule [] [int "1", arrFixed (some "AY") [xyAt 1 2, hh 73]])
@@ -1395,10 +1405,22 @@ def arrFixed (t : Option String) (es : List (Instr Loc)) : Instr Loc := e (.arra
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "S") [xyAt 1 2, hh 79]])
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "Z") [xyAt 1 2, hh 80]])
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "AI") [xyAt 1 2, hh 81]])
--- A packed element type, and one written through a value-type alias (`RY = &Y`): no expected
--- type, as aliases are not resolved here (upstream resolves it; `ctl_array_alias_element`).
+-- A packed element type: no expected type.
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "AB") [xyAt 1 2, hh 84]])
-#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "AR") [xyAt 1 2, hh 85]])
+-- An element type written through aliases is expanded as `resolveValType` expands it: direct,
+-- nullable, a chain.
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", arrFixed (some "AR") [xyAt 1 2, hh 85]])
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", arrFixed (some "ARN") [xyAt 1 2, hh 86]])
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", arrFixed (some "ARC") [xyAt 1 2, hh 87]])
+-- Where it fails (a cycle, an unbound alias) or reaches a scalar: no expected type.
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "ARX") [xyAt 1 2, hh 88]])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "ARU") [xyAt 1 2, hh 89]])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "ARS") [xyAt 1 2, hh 90]])
+-- `resolvedValType?` is `resolveValType`'s result, or `none` where it fails.
+#guard resolvedValType? arrModule (.alias (id "R1")) == some (tref "Y")
+#guard resolvedValType? arrModule (.alias (id "C1")) == none
+#guard resolvedValType? arrModule (.alias (id "Nope")) == none
+#guard resolvedValType? arrModule .i32 == some .i32
 -- The length operand takes no element type (`[AY| _; {x: 1, y: 2}.x + _]`).
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", e (.array (some (id "AY")) (hh 83) (e (.binOp ⟨.add, l⟩ (e (.structGet (xyAt 1 2) (id "x"))) (hh 82))))])
 

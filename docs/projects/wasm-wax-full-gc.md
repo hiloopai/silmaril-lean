@@ -205,7 +205,10 @@ elaborating, with the same message; only the location comes from `beforeHolePos`
   a name that is not a declared struct, a type with a descriptor clause. It does not detect
   every literal elaboration rejects: with a field value of the wrong type, `before_hole` is
   still reported first, at the declared-order position. An array name that is not a declared
-  array type, or a packed, scalar or alias element type, gives no expected type, as before.
+  array type, or a packed or scalar element type, gives no expected type. An element type
+  written through value-type aliases is expanded by production's `resolveValType`, run purely
+  (`resolvedValType?`), with its bound on chains (a cycle) and its unbound-alias failure, both
+  giving no expected type. A struct field's alias type is not expanded (`struct_field_alias`).
 - `beforeHole` and `beforeHolePos` share one rule, `firstBeforeHole`, on the witness and on
   the model respectively.
 - `Elab.Lane.Thms`: `beforeHole_failure` (the failing action raises the same message at

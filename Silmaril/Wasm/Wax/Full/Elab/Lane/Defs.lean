@@ -440,19 +440,41 @@ def fieldRefName? (ft : FieldType) : Option Ident :=
   | .value (.ref ⟨_, .type_ x⟩) | .value (.ref ⟨_, .exact x⟩) => some x
   | _ => none
 
+/-- A value type with its aliases expanded by production's `resolveValType`, the same function
+`fieldValType` uses, run on its own: it only reads the module environment (`Fragment`'s
+`resolveValType_state`), so any state gives the same result. `none` where it fails: an
+unbound alias, or a chain longer than the alias count (a cycle). -/
+def resolvedValType? (env : ModuleEnv) (t : ValType) : Option ValType :=
+  match resolveValType ⟨0, 0⟩ t env {} with
+  | .ok (r, _) => some r.typ
+  | .error _ => none
+
+/-- The type name a value type `v` gives a literal checked against it, its aliases expanded by
+`resolve` (`resolvedValType?`): a reference to a declared type. -/
+def valRefName? (resolve : ValType → Option ValType) (v : ValType) : Option Ident :=
+  match resolve v with
+  | some (.ref ⟨_, .type_ x⟩) | some (.ref ⟨_, .exact x⟩) => some x
+  | _ => none
+
 /-- The expected type a **written** array allocation gives its operands, computed once per
 node: the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
 or only the first (`[A| e; n]`'s initial value; `holeEvents.children` lists it before the
 length). `construct?` checks those operands against `A`'s element type (`fieldValType`,
 then `expectedName` in `checked`), and the length against `i32`. The element type is read with the same lookup as
 `lookupArray` (`GC.TypeTable.arrayField?`). A missing entry (an unwritten array, a name that
-is not an array type, a packed, scalar or alias element type) is no expected type, as before
-this rule. Only a literal that neither its written name nor its field set resolves can
+is not an array type, a packed or scalar element type, or an alias that `resolve` cannot
+expand) is no expected type. An element type written through value-type aliases is expanded
+as `fieldValType` expands it (`valRefName?`). Only a literal that neither its written name nor its field set resolves can
 change: it now takes the element type, as `construct?` does. -/
-def arrayOperandExpected (T : GC.TypeTable) : InstrDesc Loc → Option Ident × Bool
-  | .arrayFixed (some ty) _ => ((T.arrayField? ty.desc).bind fieldRefName?, true)
-  | .array (some ty) _ _ => ((T.arrayField? ty.desc).bind fieldRefName?, false)
+def arrayOperandExpected (T : GC.TypeTable) (resolve : ValType → Option ValType) :
+    InstrDesc Loc → Option Ident × Bool
+  | .arrayFixed (some ty) _ => (elem ty, true)
+  | .array (some ty) _ _ => (elem ty, false)
   | _ => (none, false)
+where
+  elem (ty : Ident) : Option Ident := match (T.arrayField? ty.desc).map (·.typ : FieldType → StorageType) with
+    | some (.value v) => valRefName? resolve v
+    | _ => none
 
 /-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
 with each struct literal's fields in its type's order, a punned field counting as an emitted
@@ -474,7 +496,8 @@ and is not proved to match elaboration:
   descriptor.
 
 Total (well-founded on `sizeOf`) and pure. -/
-def declaredOrderEvents (T : GC.TypeTable) (expected : Option Ident) (i : Instr Loc) :
+def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType)
+    (expected : Option Ident) (i : Instr Loc) :
     Option (List (Bool × Loc)) :=
   match _h : i.desc with
   | .hole => some [(true, i.info)]
@@ -493,15 +516,15 @@ def declaredOrderEvents (T : GC.TypeTable) (expected : Option Ident) (i : Instr 
       match _hv : p.1.2 with
       | some v =>
         let fexp := (decl.find? (·.1.desc == p.1.1.desc)).bind (fieldRefName? ·.2)
-        (declaredOrderEvents T fexp v).map (p.1.1.desc, ·)
+        (declaredOrderEvents T resolve fexp v).map (p.1.1.desc, ·)
       | none => some (p.1.1.desc, [(false, p.1.1.loc)])
     let evs ← fs.attach.mapM field
     return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
       [(false, i.info)]
   | d => do
-    let ae := arrayOperandExpected T d
+    let ae := arrayOperandExpected T resolve d
     let evs ← (holeEvents.children d).attach.mapIdxM
-      (fun k c => declaredOrderEvents T (if ae.2 || k == 0 then ae.1 else none) c.1)
+      (fun k c => declaredOrderEvents T resolve (if ae.2 || k == 0 then ae.1 else none) c.1)
     return holeEvents.prefix d ++ evs.flatten ++ [(false, i.info)]
 termination_by sizeOf i
 decreasing_by
@@ -525,7 +548,7 @@ decreasing_by
 statement: the first value emitted before a hole in declared order, when that order is known
 (`declaredOrderEvents`) and shows one; otherwise `l`. Pure: it reads only the module's types. -/
 def beforeHolePos (env : ModuleEnv) (i : Instr Loc) (l : Loc) : Loc :=
-  ((declaredOrderEvents env.typeTable none i).bind firstBeforeHole).getD l
+  ((declaredOrderEvents env.typeTable (resolvedValType? env) none i).bind firstBeforeHole).getD l
 
 /-- The stack value a hole at `loc` stands for (`pop_parameter`): the one assigned to
 its location, else the next one (holes written without distinct locations). -/
