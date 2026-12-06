@@ -181,12 +181,33 @@ descriptor variants) are accepted with byte-identical output. `Lower.GC.Tests` c
 an emission before or a hole after the literal) and 11,400 descriptor allocations, that the
 witness plus the per-level checks decide exactly the declared rule, and that `beforeHole` is
 the witness check; the former source-order check rejected 546 and 157 valid ones. That is
-bounded evidence about verdicts, not a general proof. **One diagnostic position stays open:**
-when the hole is outside the literal and the first value emitted before it lies inside the
-literal, written out of declared order (`1; {P| b: 2, a: 1}.a + _`), the statement-wide
-check reports the first such value in source order (8:27) where upstream reports the first in
-declared order (8:33): `crossboundary.txt`, `position`. Matching it needs the check at
-elaboration time, in emission order (#8400).
+bounded evidence about verdicts, not a general proof.
+
+**The `before_hole` position.** When the hole is outside the literal and the first value
+emitted before it lies inside the literal, written out of declared order
+(`1; {P| b: 2, a: 1}.a + _`), upstream reports the first value in declared order (8:33), the
+witness the first in source order (8:27). `seqWith` still decides with `beforeHole`, before
+elaborating, with the same message; only the location comes from `beforeHolePos`:
+- `declaredOrderEvents` lists the statement's events with each literal's fields in declared
+  order. It resolves a literal as `construct?` does, through the shared
+  `TypeTable.structName?` (written name, then unique field set, then expected type), where
+  the expected type is the enclosing literal's field type. It is total and pure, reading only
+  `ModuleEnv.typeTable`, the table `GCEnv.ofModuleEnv` builds.
+- **Fallback.** It returns `none`, and the witness's location is kept, when a literal is
+  resolved only by another expected type (a call parameter, an array element, an annotation),
+  for a descriptor allocation (typed by its descriptor), and for a literal that elaboration
+  rejects (fields not exactly its type's, unbound name, a type with a descriptor clause).
+  The resolver is not generalized to these.
+- `Elab.Lane.Thms`: `beforeHole_failure` (the failing action raises the same message at
+  `beforeHolePos` whatever the state) and `beforeHolePos_fallback`. `GC.Types.Thms`: the
+  resolution order of `structName?`.
+- Evidence: `positions.txt` (`crossboundary.sh WAX WAX_FULL_LEAN positions.txt`) — the six
+  resolvable cases, two outside-first controls and `crossboundary.txt`'s
+  `out_hole_after_reversed` report upstream's position; `call_expected_type`,
+  `array_element_type` and `descriptor.txt`'s `descriptor_typed_by_operand` are pinned as
+  `position`; six rejected-literal controls keep their verdict. `Lower.GC.Tests` pins the
+  reported locations (resolved, fallback, rejected literals) with the types in the module
+  environment, and `construct?`'s resolution order.
 
 Evidence (`tests/wax-full/gc/holes/holes.sh WAX WAX_FULL_LEAN`):
 - `holes.wax` and `holes_desc.wax` (11 and 2 functions) compile to binaries byte-identical

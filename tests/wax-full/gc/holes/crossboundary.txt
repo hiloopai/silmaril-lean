@@ -1,12 +1,12 @@
 # Struct literals with holes across the struct's boundary, against wax v0.3.0. One case per line:
 # NAME|REFERENCE|LEAN|CATEGORY|SOURCE (\n for a newline). REFERENCE is wax v0.3.0's verdict,
 # LEAN wax-full-lean's on this tree (`gap` = still rejected though the reference accepts;
-# `position` = both reject with the category, but wax-full-lean reports the first emission in
-# source order, not in declared order: the hole is outside the literal, so the statement-wide
-# check reports it, in source order; open in #8400). CATEGORY is the rejection's diagnostic: `before_hole`,
+# `position` = both reject with the category, but wax-full-lean reports the order witness's
+# position, not upstream's: a literal whose type is not known by syntax alone, so its declared
+# order is not read (`positions.txt`, #8400)). CATEGORY is the rejection's diagnostic: `before_hole`,
 # `missing_field` or `field_count`, or `-`. `crossboundary.sh` checks every verdict and
 # category and, for `before_hole`, that both report the same source position.
-# The same format serves `descriptor.txt`.
+# The same format serves `descriptor.txt` and `positions.txt`.
 # `#!decl` lines are prepended to every case; `#!flags` are passed to both compilers.
 #!decl type P = {a: i32, b: i32};
 #!decl type Y = {y: i32, x: i32};
@@ -20,7 +20,7 @@
 out_prod_before|reject|reject|before_hole|fn f() -> i32 { 1; 1 + {P| a: _, b: 2}.a; }
 out_prod_before_declared|reject|reject|before_hole|fn f() -> i32 { 1; 1 + {Y| x: 2, y: _}.x; }
 out_hole_after|reject|reject|before_hole|fn f() -> i32 { 1; {P| a: 1, b: 2}.a + _; }
-out_hole_after_reversed|reject|position|before_hole|fn f() -> i32 { 1; {P| b: 2, a: 1}.a + _; }
+out_hole_after_reversed|reject|reject|before_hole|fn f() -> i32 { 1; {P| b: 2, a: 1}.a + _; }
 out_hole_before_ok|accept|accept|-|fn f() -> i32 { 1; 2; 3; _ + {P| b: _, a: _}.a; }
 mixed_out_and_in|reject|reject|before_hole|fn f() -> i32 { 1; 1 + {P| b: _, a: 3}.a; }
 # Sibling fields.

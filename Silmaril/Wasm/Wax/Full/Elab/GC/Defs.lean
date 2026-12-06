@@ -358,8 +358,7 @@ partial def construct? (G : GCEnv) (recur : Recur) (expected : Option IValType) 
   let loc := i.info
   match i.desc with
   | .struct ty fields => some do
-    let byFields := (G.types.structByFields (fields.map (·.1.desc))).map (⟨·, loc⟩ : String → Ident)
-    let name ← match ty <|> byFields <|> expectedName expected with
+    let name ← match G.types.structName? ty (fields.map (·.1.desc)) loc (expectedName expected) with
       | some n => pure n
       | none => fail loc "cannot infer the struct type; write it"
     let decl ← lookupStruct G name
@@ -893,13 +892,10 @@ def elabBranch? (G : GCEnv) (h : Hooks) (i : Instr Loc) : ElabM (Option TypedIns
 /-- The gc lane's view of the module tables. The type table is built from the recorded
 recursion groups (`ModuleEnv.recGroups`, `TypeTable.ofRecTypes`); an environment that
 does not record them falls back to reconstructing groups from the flat list
-(`TypeTable.ofFlat`). -/
+(`TypeTable.ofFlat`). The same table (`ModuleEnv.typeTable`) gives the `before_hole`
+position. -/
 def GCEnv.ofModuleEnv (env : ModuleEnv) (customDescriptors : Bool) : GCEnv :=
-  let types :=
-    if env.recGroups.isEmpty then TypeTable.ofFlat env.types
-    else TypeTable.ofRecTypes (env.recGroups.map fun g => g.filterMap fun n =>
-      (env.types.lookup n).map fun st => ⟨(⟨n, ⟨0, 0⟩⟩, st), ⟨0, 0⟩⟩)
-  { types, customDescriptors, elems := env.elems, datas := env.datas }
+  { types := env.typeTable, customDescriptors, elems := env.elems, datas := env.datas }
 
 /-- Whether `i` is an access or method call on a memory, table or segment name not
 shadowed by a local (`table_receiver`, `memory_receiver`, `segment_receiver`): the

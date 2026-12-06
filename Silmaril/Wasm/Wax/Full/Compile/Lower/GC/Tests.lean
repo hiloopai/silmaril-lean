@@ -1303,6 +1303,96 @@ def witnessDescLast (i : Instr Loc) : List (Bool × Loc) :=
 #guard ["T12", "T21"].all fun dd => descFamily.all fun i =>
   !(i.desc matches .structDesc ..) || (violates (witnessDescLast i) || levelChecks i dd) == truth i dd
 
+
+/-! ## The `before_hole` position (#8400)
+
+`seqWith` still rejects exactly when `beforeHole` does, with the same message, before the
+literal is elaborated. It reports the first value emitted before a hole in declared order
+when every literal of the statement resolves by syntax (`declaredOrderEvents`), reading the
+types from the module environment, as production does (`GCEnv.ofModuleEnv`). Values sit at
+distinct locations (`at n`). `P` declares `a` then `b`. -/
+section Positions
+
+def locAt (n : Nat) : Loc := ⟨3000 + n, 3001 + n⟩
+def intAt (n : Nat) (s : String) : Instr Loc := .mk (.int s) (locAt n) {}
+def fltAt (n : Nat) (s : String) : Instr Loc := .mk (.float s) (locAt n) {}
+def pnAt (n : Nat) (x : String) : Ident × Option (Instr Loc) := (⟨x, locAt n⟩, none)
+/-- `1; s.f + _`. -/
+def readThenHole (s : Instr Loc) (f : String) (k : Nat) : List (Instr Loc) :=
+  [int "1", e (.binOp ⟨.add, l⟩ (e (.structGet s (id f))) (hh k))]
+
+/-- Recursion groups as a module environment. -/
+def moduleOf (recs : List RecType) : ModuleEnv :=
+  { types := recs.flatten.map fun m => (m.desc.1.desc, m.desc.2)
+    recGroups := recs.map (·.map (·.desc.1.desc)) }
+def holeModule : ModuleEnv := moduleOf holeRecs
+
+/-- Elaborate a function body in module environment `env`; the diagnostic, if any. -/
+def diagIn (env : ModuleEnv) (params : List (String × ValType)) (body : List (Instr Loc)) :
+    Option Diag :=
+  match Elab.run env (elabFuncWith (cfgFor (GCEnv.ofModuleEnv env false))
+      (params.map fun (n, t) => (some (id n), t)) [.i32] body l) with
+  | .error d => some d
+  | .ok _ => none
+
+/-- Rejected with `msg` at value `n`. -/
+def rejectsAt (n : Nat) (d : Option Diag) (msg := beforeHoleMsg) : Bool :=
+  d.any fun d => d.loc == locAt n && d.message == msg
+
+-- `written_name`: `{P| b: 2, a: 1}`: `a`'s value is emitted first.
+#guard rejectsAt 2 (diagIn holeModule [] (readThenHole (lit (some "P") [fv "b" (intAt 1 "2"), fv "a" (intAt 2 "1")]) "a" 60))
+-- The hole inside the literal instead (`{P| b: _, a: 1}`): `structHoles` reports `a`'s value
+-- (declared first, emitted before `b`'s hole) during elaboration, at the same value the
+-- outside hole now reports.
+#guard rejectsAt 2 (diagIn holeModule [] [int "1", lit (some "P") [fv "b" (hh 59), fv "a" (intAt 2 "1")]])
+-- The same statement without the types in the environment: the witness's (source-first) value.
+#guard rejectsAt 1 (diagIn {} [] (readThenHole (lit (some "P") [fv "b" (intAt 1 "2"), fv "a" (intAt 2 "1")]) "a" 61))
+-- `inferred_from_fields`: `{b, a}` is only `P`.
+#guard rejectsAt 2 (diagIn holeModule [] (readThenHole (lit none [fv "b" (intAt 1 "2"), fv "a" (intAt 2 "1")]) "a" 62))
+-- `puns`: a pun is an emitted value.
+#guard rejectsAt 2 (diagIn holeModule [("a", .i32), ("b", .i32)] (readThenHole (lit (some "P") [pnAt 1 "b", pnAt 2 "a"]) "a" 63))
+-- `nested_inner_reversed`: `Out2` declares `i: &In` first, `In` declares `p` first.
+#guard rejectsAt 2 (diagIn holeModule [] (readThenHole (lit (some "Out2")
+    [fv "i" (lit (some "In") [fv "q" (fltAt 1 "1.0"), fv "p" (intAt 2 "1")]), fv "j" (intAt 3 "3")]) "j" 64))
+
+-- Fallback: an ambiguous field set (`{y, x}` is `S` or `Y`) keeps the witness's position.
+#guard rejectsAt 1 (diagIn holeModule [] (readThenHole (lit none [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" 65))
+-- Unchanged precedence and position where elaboration would reject the literal: `before_hole`
+-- is still reported first, at the witness's value (missing, extra, duplicate field; unbound).
+#guard rejectsAt 1 (diagIn holeModule [] (readThenHole (lit (some "P") [fv "b" (intAt 1 "2")]) "b" 66))
+#guard rejectsAt 1 (diagIn holeModule [] (readThenHole (lit (some "P")
+    [fv "b" (intAt 1 "2"), fv "a" (intAt 2 "1"), fv "z" (intAt 3 "3")]) "a" 67))
+#guard rejectsAt 1 (diagIn holeModule [] (readThenHole (lit (some "P") [fv "b" (intAt 1 "2"), fv "b" (intAt 2 "1")]) "b" 68))
+#guard rejectsAt 1 (diagIn holeModule [] (readThenHole (lit (some "Z") [fv "b" (intAt 1 "2"), fv "a" (intAt 2 "1")]) "a" 69))
+-- A type with a descriptor clause, allocated without one (`o2` declares `x` first).
+#guard rejectsAt 1 (diagIn (moduleOf holeDescRecs) [] (readThenHole (lit (some "o2") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" 71))
+-- Fallback: a descriptor allocation, typed by its descriptor.
+#guard rejectsAt 1 (diagIn (moduleOf holeDescRecs) [("d", xref "od2")]
+    (readThenHole (sd (get "d") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" 72))
+-- A field value of the wrong type: `before_hole` is still reported first, now at the value
+-- declared first.
+#guard rejectsAt 2 (diagIn holeModule [] (readThenHole (lit (some "P") [fv "b" (fltAt 1 "2.0"), fv "a" (intAt 2 "1")]) "a" 70))
+
+-- `construct?`'s resolution order, now through the shared `TypeTable.structName?`
+-- (`A` and `B` have the same field set; `P` is the only `{a, b}`): written name, then unique
+-- field set, then expected type; ambiguous and unexpected is an error.
+#guard compileSeq [] [tref "A"] [lit (some "A") [fv "n" (as64 (int "2")), fv "m" (int "1")]] ==
+  "i32.const 1; i64.const 2; struct.new $A"
+#guard compileSeq [] [tref "B"] [lit (some "B") [fv "m" (int "1"), fv "n" (as64 (int "2"))]] ==
+  "i64.const 2; i32.const 1; struct.new $B"
+-- The written name wins over the expected type (`B` is not an `A`).
+#guard rejectsSeq [] [tref "A"] [lit (some "B") [fv "m" (int "1"), fv "n" (as64 (int "2"))]] "type mismatch"
+-- Ambiguous fields: the expected type decides; without one, the type must be written.
+#guard compileSeq [] [tref "B"] [lit none [fv "m" (int "1"), fv "n" (as64 (int "2"))]] ==
+  "i64.const 2; i32.const 1; struct.new $B"
+#guard rejectsSeq [] [.i32] [let1 "s" none (lit none [fv "m" (int "1"), fv "n" (as64 (int "2"))]), int "0"]
+  "cannot infer the struct type; write it"
+-- A unique field set wins over the expected type: `{a, b}` is a `P`, not the expected `Q`
+-- (which would report `missing field`).
+#guard rejectsSeq [] [tref "Q"] [lit none [fv "a" (int "1"), fv "b" (int "2")]] "type mismatch"
+
+end Positions
+
 end
 
 end Silmaril.Wasm.Wax.Full.Lower.GC.Tests

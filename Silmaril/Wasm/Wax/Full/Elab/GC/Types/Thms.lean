@@ -48,6 +48,31 @@ def abstractHeap : HeapType → Bool
   | .type_ _ | .exact _ => false
   | _ => true
 
+/-! ### Struct literal type resolution (`structName?`)
+
+The order `construct?` resolves a literal's type in, shared with the `before_hole` position:
+the written name, then the unique field set, then the expected type. -/
+
+/-- `structName?` is the expression `construct?` used before it was factored out. -/
+theorem structName?_eq (T : TypeTable) (w : Option Ident) (fs : List String) (loc : Loc)
+    (e : Option Ident) :
+    T.structName? w fs loc e =
+      (w <|> (T.structByFields fs).map (⟨·, loc⟩ : String → Ident) <|> e) := rfl
+
+/-- A written name wins over the field set and the expected type. -/
+theorem structName?_written (T : TypeTable) (w : Ident) (fs : List String) (loc : Loc)
+    (e : Option Ident) : T.structName? (some w) fs loc e = some w := rfl
+
+/-- Unwritten, a unique field set wins over the expected type, at the literal's location. -/
+theorem structName?_fields (T : TypeTable) (fs : List String) (loc : Loc) (e : Option Ident)
+    (n : String) (h : T.structByFields fs = some n) : T.structName? none fs loc e = some ⟨n, loc⟩ := by
+  simp [structName?, h]
+
+/-- Unwritten, with an ambiguous or unknown field set, the expected type decides. -/
+theorem structName?_expected (T : TypeTable) (fs : List String) (loc : Loc) (e : Option Ident)
+    (h : T.structByFields fs = none) : T.structName? none fs loc e = e := by
+  simp [structName?, h]
+
 /-- On abstract heap types the relation is transitive, for every table. -/
 theorem heapSub_trans_abstract (T : TypeTable) (a b c : HeapType)
     (ha : abstractHeap a) (hb : abstractHeap b) (hc : abstractHeap c)

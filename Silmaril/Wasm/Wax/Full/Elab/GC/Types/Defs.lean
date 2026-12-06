@@ -293,6 +293,15 @@ def structByFields (T : TypeTable) (names : List String) : Option String :=
   | [d] => some d.name
   | _ => none
 
+/-- The type of a `struct` literal, decided without typing anything: the written name, else
+the declared type with exactly the literal's field names (`structByFields`, at the literal's
+location `loc`), else the name the expected type gives. `none` when none applies: the
+literal is then rejected (`construct?`). Shared by `construct?` and the `before_hole`
+position (`Elab.declaredOrderEvents`), so that the two resolve alike. -/
+def structName? (T : TypeTable) (written : Option Ident) (fields : List String) (loc : Loc)
+    (expected : Option Ident) : Option Ident :=
+  written <|> (T.structByFields fields).map (⟨·, loc⟩ : String → Ident) <|> expected
+
 end TypeTable
 
 /-- `field_has_default`: a packed, numeric or nullable reference field. -/

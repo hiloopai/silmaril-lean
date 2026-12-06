@@ -24,3 +24,4 @@ nested_desc_sibling_hole_first|reject|reject|before_hole|fn f(d: &!od) -> &WR { 
 nested_desc_sibling_hole_declared_first|accept|accept|-|fn f(d: &!od) -> &W { 5; 1; 2.0; {W| b: {descriptor(d)| y: _, x: _}, a: _}; }
 nested_desc_hole_descriptor|accept|accept|-|fn f(d: &!od) -> &W { 5; 1; 2.0; d; {W| a: _, b: {descriptor(_)| y: _, x: _}}; }
 nested_desc_hole_descriptor_pun|reject|reject|before_hole|fn f(d: &!od, x: i32) -> &W { 5; 2.0; d; {W| a: _, b: {descriptor(_)| y: _, x}}; }
+descriptor_typed_by_operand|reject|position|before_hole|fn f(d: &!od) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }

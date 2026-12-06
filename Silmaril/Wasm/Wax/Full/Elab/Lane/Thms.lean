@@ -15,6 +15,12 @@ say that it only reorders emissions:
 Hole binding (`seqWith` zips `holeEvents`' hole locations with the stack values) and
 `countHoles` stay on `holeEvents`; by `witnessEvents_holes` the witness would give the same
 binding. Proofs in `Silmaril.Proofs.Wasm.Wax.Full.Elab.Lane.Witness`.
+
+The position `before_hole` reports (`beforeHolePos`) only moves the diagnostic:
+* `beforeHole_eq_first`: the verdict is the witness's first emission before a hole;
+* `beforeHole_failure`: once `beforeHole` has rejected a statement, `seqWith`'s failing action
+  fails, with the same message, at `beforeHolePos`, reading the environment and nothing else;
+* `beforeHolePos_fallback`: when the declared order is unknown, the location is the witness's.
 -/
 
 public section
@@ -46,5 +52,22 @@ theorem witnessEvents_holes (i : Instr Loc) :
 theorem countHoles_witness (i : Instr Loc) :
     ((witnessEvents i).filter (·.1)).length = countHoles i :=
   Proofs.Witness.countHoles_witness i
+
+/-- `beforeHole` is the first emission before a hole in the witness. -/
+theorem beforeHole_eq_first (i : Instr Loc) : beforeHole i = firstBeforeHole (witnessEvents i) :=
+  rfl
+
+/-- The failure `seqWith` raises for `beforeHole i = some l`: the `before_hole` message at
+`beforeHolePos`, whatever the state. `beforeHolePos` is a total, pure function of the module
+environment, so the action can neither succeed, nor fail otherwise, nor change the state. -/
+theorem beforeHole_failure {α : Type} (i : Instr Loc) (l : Loc) (m : String) (env : ModuleEnv)
+    (σ : State) :
+    (do fail (beforeHolePos (← read) i l) m : ElabM α) env σ =
+      .error ⟨beforeHolePos env i l, m⟩ := rfl
+
+/-- Where a literal of the statement does not resolve by syntax, the position is the witness's. -/
+theorem beforeHolePos_fallback (env : ModuleEnv) (i : Instr Loc) (l : Loc)
+    (h : declaredOrderEvents env.typeTable none i = none) : beforeHolePos env i l = l := by
+  simp [beforeHolePos, h]
 
 end Silmaril.Wasm.Wax.Full.Elab

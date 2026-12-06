@@ -93,6 +93,10 @@ theorem keeps_smodifyGet {α : Type} (f : State → α × State) (hf : ∀ σ, Q
   have := hf σ
   rwa [h'] at this
 
+/-- Reading the module environment keeps the state. -/
+private theorem keeps_read : Keeps Q (read : ElabM ModuleEnv) := by
+  intro env σ b σ' h; cases h; exact hrefl σ
+
 omit hrefl in
 theorem keeps_ite {α : Type} (c : Prop) [Decidable c] {x y : ElabM α} (hx : Keeps Q x)
     (hy : Keeps Q y) : Keeps Q (if c then x else y) := by
@@ -118,6 +122,7 @@ macro "keeps_step" : tactic => `(tactic| first
   | (refine keeps_rbind _ (frameKeep_trans _) ?_ (fun _ => ?_))
   | apply keeps_sget _ (frameKeep_refl _)
   | apply keeps_rpure _ (frameKeep_refl _)
+  | apply keeps_read _ (frameKeep_refl _)
   | (apply keeps_smodifyGet; exact fun σ hP => ⟨hPmod σ _ rfl rfl rfl hP, Proofs.UF.frame_refl _⟩)
   | (apply keeps_ite)
   | (split)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cross-boundary struct-hole cases against wax v0.3.0: crossboundary.txt, or another file in
-# its format (descriptor.txt).
+# its format (descriptor.txt, positions.txt).
 # Usage: tests/wax-full/gc/holes/crossboundary.sh path/to/wax-linux-x86_64 path/to/wax-full-lean [FILE]
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; W="$1"; L="$2"; list="${3:-$here/crossboundary.txt}"
@@ -32,8 +32,8 @@ while IFS='|' read -r name ref lean cat src; do
     off="$(sed -n 's/^error: \([0-9]*\)-.*/\1/p' "$tmp/c.err" | head -1)"
     cp="$(python3 -I -c 'import sys; s=open(sys.argv[1],"rb").read()[:int(sys.argv[2])]; print(f"{s.count(10)+1}:{len(s)-(s.rfind(10)+1)+1}")' "$f" "$off")"
     note="at $rp / $cp"
-    # `position`: both reject, but wax-full-lean reports the first emission in source order
-    # (the shared check), not in declared order: pinned until #8400.
+    # `position`: both reject, but wax-full-lean keeps the order witness's position, since a
+    # literal's type is not known by syntax alone (`Elab.beforeHolePos` falls back).
     if [ "$lean" = position ]; then [ "$rp" != "$cp" ] || ok=0; else [ "$rp" = "$cp" ] || ok=0; fi
   fi
   echo "$name: reference $r, lean $c${note:+ ($note)}"
