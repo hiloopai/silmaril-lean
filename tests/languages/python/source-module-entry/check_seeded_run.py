@@ -97,6 +97,19 @@ private def inspect (source : Source.Module) (profile : String) : Option (List S
   let catches := outcome.calls.filterMap (fun call => call.observation.caught.map raised)
   return completion :: (["result", "after"].map (resultBinding ∘ lookupBinding outcome.residual.moduleGlobals)) ++ catches
 
+private def callbackTruthFailure (source : Source.Module) (profile helper : String) : Bool := Id.run do
+  let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
+  let input := initial profile
+  let (_, heap) := Core.Closure.Heap.empty.allocate (.int 37)
+  let run := Compile.ModuleEntry.Functions.Run.Seeded.run input compiled heap
+  let .error (.raised (.assertionError .empty)) := run.completion | return false
+  let [receipt] := run.calls | return false
+  let some (.function callback) := lookupBinding run.residual.moduleGlobals "callback" | return false
+  return receipt.callee == helper && receipt.observation.result == .error (.raised (.assertionError .empty)) &&
+    receipt.observation.caught.isNone && run.residual.moduleGlobals == (input.bindGlobal "callback" (.function callback)).moduleGlobals &&
+    run.residual.builtins == input.builtins && run.heap.next == 1 && run.heap.contents 0 == some (.int 37) &&
+    run.heap.globalWrites.isEmpty
+
 private def callNames (source : Source.Module) (profile : String) : Option (List String) := do
   let compiled ← (Compile.ModuleEntry.Functions.Run.compile source).toOption
   return (Compile.ModuleEntry.Functions.Run.Seeded.run (initial profile) compiled).calls.map (·.callee)
@@ -483,7 +496,7 @@ result = require_error(AssertionError, callback)
     assert require_error
 require_error(NameError, callback)
 after = 9
-""", ["unsupported", "absent", "absent"]),
+""", ["AssertionError:empty", "absent", "absent"]),
     ("callback_positional_unsupported", "builtin", """def callback(parameter):
     assert parameter
 require_error(AssertionError, callback, 0)
@@ -710,7 +723,7 @@ after = 9
     ("bool_int_ordinary_read", "legacy_bool_int_builtin", """def callback():
     assert int
 ___assertRaises(AssertionError, callback)
-""", ["unsupported", "absent", "absent"]),
+""", ["AssertionError:empty", "absent", "absent"]),
     ("callable_len_alias", "legacy_bool_callable_builtin", """saved_len = len
 len = 7
 result = callable(saved_len)
@@ -1288,6 +1301,9 @@ if __name__ == "__main__":
         for name, profile, source, expected in FIXTURES:
             shared["emit"](source_path, lean_path, source)
             check = guard_observation(profile, expected)
+            if name in ("callback_seed_only_read", "bool_int_ordinary_read"):
+                helper = "require_error" if name == "callback_seed_only_read" else "___assertRaises"
+                check += f"\n#guard callbackTruthFailure pythonSource {json.dumps(profile)} {json.dumps(helper)}"
             if name in NESTED_CALL_NAMES:
                 check += f"\n#guard callNames pythonSource {json.dumps(profile)} == some {json.dumps(NESTED_CALL_NAMES[name])}"
             if name in EXACT_FIXTURE_BINDINGS:
