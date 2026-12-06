@@ -1,0 +1,42 @@
+module
+
+import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstFixedSectionsThms
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ConstFixedSectionsTests
+
+open Silmaril.Wasm
+open Silmaril.Wasm.Binaryen.Exe
+open Silmaril.Wasm.Wax.Full.Decompile.Param
+
+example (b : BitVec 32) :
+    encVec encRecType (constI32 b).types =
+        .ok [1, 0x60, 0, 1, 0x7F] ∧
+      encSection 1 1 [1, 0x60, 0, 1, 0x7F] =
+        .ok [1, 5, 1, 0x60, 0, 1, 0x7F] ∧
+      encVec (fun f : Func => pure (encIdx f.type)) (constI32 b).funcs =
+        .ok (encU 1 ++ encU 0) ∧
+      encSection 3 1 (encU 1 ++ encU 0) =
+        .ok ([3] ++ encU (encU 1 ++ encU 0).length ++ (encU 1 ++ encU 0)) ∧
+      encVec encExport (constI32 b).exports =
+        .ok (encU 1 ++ [3, 114, 117, 110, 0, 0]) ∧
+      encSection 7 1 (encU 1 ++ [3, 114, 117, 110, 0, 0]) =
+        .ok ([7] ++ encU (encU 1 ++ [3, 114, 117, 110, 0, 0]).length ++
+          (encU 1 ++ [3, 114, 117, 110, 0, 0])) :=
+  constI32_fixed_sections b
+
+example {n : UInt8} {body : List UInt8} :
+    encSection n 0 body = .ok [] :=
+  encSection_zero
+
+example (b : BitVec 32) :
+    encVec encImport (constI32 b).imports = .ok [0] ∧
+      encVec encMemory (constI32 b).memories = .ok [0] ∧
+      encVec (fun t : TagType => pure (encTagType t)) (constI32 b).tags = .ok [0] ∧
+      encVec encGlobal (constI32 b).globals = .ok [0] ∧
+      encVec (encTableWith encExpr) (constI32 b).tables = .ok [0] ∧
+      encVec encElem (constI32 b).elems = .ok [0] ∧
+      encVec encData (constI32 b).data = .ok [0] ∧
+      encU32 (constI32 b).data.length = .ok [0] :=
+  constI32_empty_encoder_inputs b
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param.ConstFixedSectionsTests
