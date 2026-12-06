@@ -18,7 +18,7 @@ theorem singleI32Const_convert_forest :
     match Stack.foldModule? RoundTrip.singleI32Const with
     | some [body] =>
         Convert.forest RoundTrip.singleI32Const.typeDefinitions 1 body =
-          .ok ([Convert.mk (.int "7")], [])
+          .ok ([Convert.intLit .i32 (BitVec.ofNat 32 7)], [])
     | _ => False := by
   rw [Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldModule_tree] <;> rfl
 

@@ -10,7 +10,7 @@ example :
     match Stack.foldModule? singleI32Const with
     | some [body] =>
         Convert.forest singleI32Const.typeDefinitions 1 body =
-          .ok ([Convert.mk (.int "7")], [])
+          .ok ([Convert.intLit .i32 (BitVec.ofNat 32 7)], [])
     | _ => False :=
   singleI32Const_convert_forest
 

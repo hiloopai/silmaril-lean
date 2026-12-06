@@ -499,9 +499,9 @@ with zero holes, no arguments, and no structured bodies. The equation uses the p
 
 The following conversion-prefix slice reuses that exact folded forest and evaluates the production
 `Convert.forest` entry point with `singleI32Const.typeDefinitions` and depth `1`. Its kernel theorem
-states that the actual singleton forest converts to one generated WAX integer literal instruction
-whose text is `7`, corresponding to the source `i32.const 7`, with no preceding statements or
-label uses. These are exactly the typeDefinitions and depth passed by production `Convert.funcField`.
+states that the actual singleton forest converts to the exact instruction produced by the production
+`Convert.intLit .i32 (BitVec.ofNat 32 7)` helper, with no preceding statements or label uses.
+These are exactly the typeDefinitions and depth passed by production `Convert.funcField`.
 This is a conversion-prefix equation only. It does not evaluate the full `Convert.decompile`
 validation and module assembly path, and it makes no parser, byte, lowering or general round-trip
 claim. The regression target is
