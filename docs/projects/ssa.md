@@ -3753,6 +3753,62 @@ The continuation cannot jump back to its own label.
           for every compiled graph and typing (`write_stale_valid'`).
         - Both typings exist (`write_stale_typed'`,
           `write_stale_live_typed'`), so neither claim is vacuous.
+    - **Live-outs when attachment permutes the register layout**
+      ([`Mutable/Args/LivePerm/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LivePerm/Thms.lean)).
+      - This lifts the order part of the same-layout premise `hsupp`. The
+        source is typed in its own layout `regsS`, which is a permutation of
+        the live-out table's layout `regs` (`regsS.Perm regs`): the same
+        names and declared types. That happens when an exit's live-out read
+        moves a register's last free read.
+      - Explicit packet permutations:
+        - `permIdx L L'` maps positions, keeping name and type
+          (`getElem_permIdx'`). `permIdx L L'` and `permIdx L' L` are
+          inverse (`permIdx_permIdx'`).
+        - `permEnv` reads an entry packet in the other layout. The two
+          directions are inverse (`permEnv_permEnv'`).
+      - Entry packets line up:
+        - a store matches a packet iff it matches the permuted packet
+          (`storeMatches_permEnv'`);
+        - so quantifying over entry packets and matching stores is
+          layout-independent (`forall_storeMatches_perm'`).
+      - Typed transport by name:
+        - a packet is typed at a layout iff each register has its declared
+          type, so packet typing is permutation-invariant
+          (`packTyOf_perm'`);
+        - lookups, declarations, contexts and the exit invariant ignore the
+          order (`lookup_perm'`, `liveInvD_perm'`);
+        - `attach_typed_perm'` types the live-out table in layout `regs`
+          from the source typed in `regsS`. The transformed table is not
+          rechecked.
+      - Per-label typed rows line up: row `j` of the live-out table has the
+        source's label (`compile_attach_labels'`), and its packet component
+        `i` is source component `permIdx regs regsS i`
+        (`argsR_attach_perm'`).
+      - `LiveSilentSource.compiledRegionValidity_iff_choiceObsLive_perm` is
+        #8365's iff with ranked silent rows and per-exit live-outs. It
+        needs only:
+        - `hsuppS`: the source's support is `regsS`;
+        - each source layout is a permutation of `regs`.
+
+        `…_permS` states the iff with entry packets in the source's own
+        layout. Observations are read by name, each selected tuple keeps
+        its declared order, and the exit signature `liveD` is unchanged.
+      - Tests
+        ([`Mutable/Args/LivePerm/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LivePerm/Example/Thms.lean)):
+        - The tables:
+          - `S0(p): case p { br A p } { br X p }`
+          - `A(p): z := q((a, b)); br Y z`
+
+          `X` selects `b` and `Y` selects `a`.
+        - The support lists registers by their last free read. So the source
+          support is `a, b`, while the live-out table's is `b, a` because
+          `Y`'s read of `a` comes last. The positions are genuinely reversed
+          (`perm_suppA'`, `perm_positions'`), and #8365's premise fails
+          (`perm_not_same_layout'`).
+        - `wrongR` swaps `a` and `b` in the silent entry. From `p = inr ()`,
+          `a = inl ()`, `b = inr ()`, both runs exit through `X` at once.
+          They expose `b = inr ()` and `b = inl ()`, so the pair is not
+          compiled-valid (`perm_wrong_invalid'`). The typings exist.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3761,8 +3817,8 @@ The continuation cannot jump back to its own label.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
       - Silent cycles (no ranking).
-      - Live-out reads that reorder or extend the register support
-        (`hsupp`, the same-layout premise, also with silent rows).
+      - Live-out reads that extend the register support with a new name (a
+        new initial input). Pure reorderings are handled by `LivePerm`.
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
 
