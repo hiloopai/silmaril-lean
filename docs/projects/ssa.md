@@ -3701,6 +3701,58 @@ The continuation cannot jump back to its own label.
           `exit_payload_invalid'`).
         - The earlier visible-entry examples (`Args`, `Entry`, `Live`,
           `Live/Inv`, `Silent`, `SilentEntry`) still build unchanged.
+    - **Selected live-outs with ranked silent rows**
+      ([`Mutable/Args/LiveSilent/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveSilent/Thms.lean)).
+      - Composes #8322's source-typed selected live-outs with #8357's ranked
+        silent rows, including a silent entry that exits immediately.
+      - `LiveSilentSource` is `SilentExitSource` stated on the source, with
+        the register support read off the live-out table
+        `attach names source`.
+      - The attachment preserves the silent fragment
+        (`LiveSilentSource.toAttach'`):
+        - the live-out reads are values, so they add no request and keep
+          every jump target (`targets_attachBody'`), label and formal;
+        - so the ranking (`attach_rank'`), pure-entry admissibility and the
+          entry (`attach_entryRows'`) hold on the live-out table;
+        - so does #8357's value-code prefix certificate on the compiled
+          table (`attach_entry_cert'`). An exit of a silent row carries a
+          record of variables.
+      - Typing: `attach_typed_of'` generalizes #8322's derivation to any
+        shared-formal source whose supports equal `regs`.
+        `LiveSilentSource.attach_typed'` and `compiled_hasType'` derive the
+        live-out table's typing and the compiled region typing from:
+        - `argsTypedD` at the original signature;
+        - `liveInvD`;
+        - the **same-layout premise** `hsupp`: the source's own support is
+          already `regs`, in the live-out table's order.
+
+        The transformed table is never rechecked.
+        `SilentExitSource.compiled_hasType'` is the same fact without
+        live-outs.
+      - `LiveSilentSource.compiledRegionValidity_iff_choiceObsLive`:
+        - compiled validity of the live-out tables iff the original mutable
+          runs have equal `choiceObsLive`;
+        - this holds for every total choice, entry value of the finite
+          type, initial register packet and matching stores;
+        - each exit observes its original payload and exactly the final
+          values it selects.
+      - Tests
+        ([`Mutable/Args/LiveSilent/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveSilent/Example/Thms.lean)):
+        - The tables:
+          - `S0(p): case p { br A p } { br S1 p }`
+          - `S1(p): a := p; br X p`
+          - `A(p): z := q((p, a)); br Y z`
+
+          `staleR` drops the silent write in `S1`. `X` selects `a`.
+        - With live-outs: from `p = inr ()` and `a = inl ()`, both runs exit
+          through `X` with no request. They expose `a = inr ()` and
+          `a = inl ()`, so the pair is not compiled-valid
+          (`write_stale_live_invalid'`).
+        - With the store dropped: the observations are equal on every input
+          (`choiceObs_write_stale'`). The same programs are compiled-valid
+          for every compiled graph and typing (`write_stale_valid'`).
+        - Both typings exist (`write_stale_typed'`,
+          `write_stale_live_typed'`), so neither claim is vacuous.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3708,9 +3760,9 @@ The continuation cannot jump back to its own label.
         versioner's support.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
-      - Silent cycles (no ranking), and silent rows combined with
-        live-outs.
-      - Live-out reads that reorder the register support (`hsupp`).
+      - Silent cycles (no ranking).
+      - Live-out reads that reorder or extend the register support
+        (`hsupp`, the same-layout premise, also with silent rows).
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
 

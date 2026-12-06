@@ -31,6 +31,9 @@ Compiled validity holds iff the actual mutable RTL runs have equal typed weak
 observations, for every entry value, initial register values and matching
 stores. The final store is dropped.
 
+`SilentExitSource.compiled_hasType'`: the compiled graph's region typing,
+which the iff takes as a premise, is derived from the typed source.
+
 **Not covered.** Unranked silent cycles, combination with live-outs, and
 native RTL refinement.
 -/
@@ -83,6 +86,19 @@ theorem SilentExitSource.entry_cert' {source : CFG V K Φ} {p : V} {rank : K →
       ∀ t ∈ targets g.entry, Flat.opFree (g.block t) = true →
         E ((CFG.Cyclic.Versioning.compile source).blocks[t]).1 = true :=
   S.entry_cert accepted
+
+omit [HasEff Φ ε] in
+/-- **The compiled graph is typed**, from the typed source: the region typing
+the iff needs always exists. -/
+theorem SilentExitSource.compiled_hasType' {source : CFG V K Φ} {p : V} {rank : K → Nat} {E : K → Bool}
+    {exits : List K} {ptys : K → Ty α} {D : Fin exits.length → Ty α} {ann : V → Option (Ty α)} {P : Ty α}
+    (S : SilentExitSource V K Φ source regs p rank E) (he : ptys S.entryLabel = P)
+    (hty : argsTypedD source exits regs ptys D ann = true)
+    {g : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile source).blocks.length exits.length
+      ((entryIns p P regs).map Prod.fst).length}
+    (accepted : compile source exits (fun i => ((entryIns p P regs).map Prod.fst)[i]) = some g) :
+    LambdaSSA.Region.HasType (regsβ (entryIns p P regs)).toList g.erase (List.ofFn D) :=
+  LambdaSSA.FiniteCFG.HasType.erase (S.witness he hty accepted).typed
 
 /-- **Compiled validity with a silent entry that may exit immediately.** -/
 theorem SilentExitSource.compiledRegionValidity_iff_choiceObs (hvis : ∀ f : Φ, ¬ IsPure pe f)

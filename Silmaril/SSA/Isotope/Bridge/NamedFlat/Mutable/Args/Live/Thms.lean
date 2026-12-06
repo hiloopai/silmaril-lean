@@ -59,7 +59,12 @@ select it. `LiveSource.compiledRegionValidity_iff_choiceObsLive_src` is the
 iff with these source certificates. The directly checked form
 (`LiveSource.compiledRegionValidity_iff_choiceObsLive`) is kept.
 
-**Not covered.** Silent forwarding, aliases and native RTL refinement.
+`attach_typed_of` (in the proof module, restated as `attach_typed_of'` in
+`LiveSilent/Thms`) is the same derivation from just the shared formal and the
+two support equations. `LiveSilent/Thms` uses it with ranked silent rows.
+
+**Not covered here.** Silent forwarding (see `LiveSilent/Thms`), aliases and
+native RTL refinement.
 -/
 
 public section

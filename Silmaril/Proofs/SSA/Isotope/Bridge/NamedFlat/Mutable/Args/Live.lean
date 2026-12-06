@@ -330,8 +330,11 @@ variable {source : CFG V K Φ} {regs : List (V × Ty α)} {p : V} {exits : List 
   {D : Fin exits.length → Ty α} {fields : K → List (V × Ty α)} {ptys : K → Ty α} {ann : V → Option (Ty α)}
 
 /-- **The live-out table's typing from a typed source and the exit
-invariant.** -/
-theorem LiveSource.attach_typed (S : LiveSource V K Φ source regs p (liveNames fields))
+invariant**, from the layout facts it uses: one shared formal, and the
+register support (with and without the live-out reads) equal to `regs`. -/
+theorem attach_typed_of (hparam : ∀ item ∈ source.blocks, item.2.param = p)
+    (hregsA : (CFG.Cyclic.Versioning.registers (attach (liveNames fields) source)).filter
+      (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
     (hsupp : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
     (hty : argsTypedD source exits regs ptys D ann = true) (hinv : liveInvD source regs ptys fields ann = true) :
     argsTypedD (attach (liveNames fields) source) exits regs ptys (liveD exits D fields) ann = true := by
@@ -341,7 +344,7 @@ theorem LiveSource.attach_typed (S : LiveSource V K Φ source regs p (liveNames 
     unfold CFG.Cyclic.Versioning.destinations CFG.Cyclic.Versioning.destinationsWith
     cases h : source.blocks.lookup ℓ with
     | none => rfl
-    | some b => simp only [Option.map_some, filter_param_eq S.hparam (lookup_mem'' h), hsupp]
+    | some b => simp only [Option.map_some, filter_param_eq hparam (lookup_mem'' h), hsupp]
   have hdest' : ∀ ℓ, CFG.Cyclic.Versioning.destinations (attach (liveNames fields) source) ℓ =
       (source.blocks.lookup ℓ).map fun _ => regs.map Prod.fst := by
     intro ℓ
@@ -352,11 +355,13 @@ theorem LiveSource.attach_typed (S : LiveSource V K Φ source regs p (liveNames 
       simp only [Option.map_eq_none_iff] at h
       simp [h]
     | some b =>
-      have hp : b.param = p := S.toEntry.hparam _ (lookup_mem'' h)
+      have hp : b.param = p := by
+        obtain ⟨item', hm, -, hp⟩ := mem_attach _ source (lookup_mem'' h)
+        exact hp ▸ hparam item' hm
       rw [lookup_attach] at h
       obtain ⟨b₀, h₀, -⟩ := Option.map_eq_some_iff.mp h
       simp only [Option.map_some, CFG.Cyclic.Versioning.slots, hp, h₀]
-      exact congrArg some S.hregs
+      exact congrArg some hregsA
   have hsome : ∀ ℓ, ((attach (liveNames fields) source).blocks.lookup ℓ).isSome = (source.blocks.lookup ℓ).isSome := by
     intro ℓ
     rw [lookup_attach]
@@ -395,6 +400,14 @@ theorem LiveSource.attach_typed (S : LiveSource V K Φ source regs p (liveNames 
   simp only [argsBlockTypedD] at hty ⊢
   rw [bodyTypedD_attach]
   exact bodyTypedD_mono _ hjump _ _ (bodyTypedD_and _ _ _ (hty item₀ hm₀) (hinv item₀ hm₀))
+
+/-- **The live-out table's typing from a typed source and the exit
+invariant.** -/
+theorem LiveSource.attach_typed (S : LiveSource V K Φ source regs p (liveNames fields))
+    (hsupp : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst)
+    (hty : argsTypedD source exits regs ptys D ann = true) (hinv : liveInvD source regs ptys fields ann = true) :
+    argsTypedD (attach (liveNames fields) source) exits regs ptys (liveD exits D fields) ann = true :=
+  attach_typed_of S.hparam S.hregs hsupp hty hinv
 
 end Typing
 
