@@ -32,8 +32,18 @@ claim about semantic equivalence, Wax text or bytes.
   entries stay separate forest elements in source order. A write's operand prefix is emitted
   before the statement expression and kept in full (`reifiesS_set`, `reifiesW_tee`). This is
   fold and conversion structure only, not a claim that reads and writes keep their meaning.
-  Writes are covered only for locals that are already `⟨.set, num t⟩`. `local.tee` is not
-  composed as an operand of other nodes.
+  Writes are covered only for locals that are already `⟨.set, num t⟩`.
+* **Writes inside expressions.** Every operand combinator of `Reify` has a write-tracking form:
+  `reifiesW_two`, `reifiesW_hazard`, `reifiesW_one` and their instances (`bin`, `fbin`, `fcmp`,
+  `icmp`, `funop`, `eqz`), and `reifiesW_select`, `reifiesW_call`, `reifiesW_block` and
+  `reifiesW_if`. Validation appends the operands' writes in operand order. The fold and the
+  conversion are the same production computations as for `ReifiesP`, with the same cut.
+  - A block or `if` body's writes `ws` need `localsOk C ws` (production's check). They are not
+    recorded for the structured instruction, whose own writes are `[]` (an `if` passes up only
+    its condition's writes).
+  - `exTeeAdd`, `exTeeSqrt` and `exTeeBlock` are kernel-checked instances. Under `sqrt`, a
+    `tee` is not `Convert.foldable`, so production keeps a literal under it inline, where a bare
+    literal is hoisted (`exSqrt`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -115,6 +125,184 @@ theorem fold_bin_after_stmt (C : Context) (S : List CValType) (t : Silmaril.Wasm
       Fold.foldSeq Stack.oracle ⟨C, S ++ [Ty.num (.int t)], false⟩
         ((.node (Fold.head (.intBinOp t o)) 1 [xb] [], 1) :: (xs, 0) :: stk) rest :=
   Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.fold_bin_after_stmt C S t o xs xb stk rest
+
+/-! ## Operand combinators with recorded writes -/
+
+/-- **Two operands without a folding hazard, with writes**: the writes are `wsa ++ wsb`. -/
+theorem reifiesW_two {C : Context} {ca cb : List Silmaril.Wasm.Instr}
+    {na nb tr : Silmaril.Wasm.NumType} {h : Silmaril.Wasm.Instr}
+    {wsa wsb : List Nat} {xa xb : Fold.Term} {pa pb : List (Instr Loc)}
+    {wa wb : Instr Loc}
+    {f : Instr Loc → Instr Loc → Instr Loc}
+    (ha : ReifiesW C ca na wsa xa pa wa) (hb : ReifiesW C cb nb wsb xb pb wb)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [Ty.num na, Ty.num nb]) h =
+      some (.normal 2 [] [Ty.num tr]))
+    (hbod : ∀ s, Fold.foldBodies Stack.oracle s h = [])
+    (hcap : Convert.capacity (Fold.head h) 2 = 2)
+    (hhaz : Convert.needsUnfoldable (Fold.head h) = false)
+    (hnode : ∀ tys' d a b, Convert.node tys' d (Fold.head h) [a, b] [] = .ok (f a b, []))
+    (hnp : ∀ a b, Convert.hasParams (f a b) = false) :
+    ReifiesW C (ca ++ cb ++ [h]) tr (wsa ++ wsb) (.node (Fold.head h) 0 [xa, xb] [])
+      (binPre pa wa pb) (f (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_two ha hb hci hbod hcap hhaz hnode hnp
+
+/-- **One operand under a folding hazard, with writes.** -/
+theorem reifiesW_hazard {C : Context} {ca : List Silmaril.Wasm.Instr}
+    {na tr : Silmaril.Wasm.NumType} {h : Silmaril.Wasm.Instr}
+    {ws : List Nat} {xa : Fold.Term} {pa : List (Instr Loc)}
+    {wa : Instr Loc}
+    {f : Instr Loc → Instr Loc}
+    (ha : ReifiesW C ca na ws xa pa wa)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [Ty.num na]) h = some (.normal 1 [] [Ty.num tr]))
+    (hbod : ∀ s, Fold.foldBodies Stack.oracle s h = [])
+    (hcap : Convert.capacity (Fold.head h) 1 = 1)
+    (hhaz : Convert.needsUnfoldable (Fold.head h) = true)
+    (hnode : ∀ tys' d a, Convert.node tys' d (Fold.head h) [a] [] = .ok (f a, []))
+    (hnp : ∀ a, Convert.hasParams (f a) = false) :
+    ReifiesW C (ca ++ [h]) tr ws (.node (Fold.head h) 0 [xa] []) (unPre pa wa) (f (unArg wa)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_hazard ha hci hbod hcap hhaz hnode hnp
+
+/-- **One operand without a folding hazard, with writes.** -/
+theorem reifiesW_one {C : Context} {ca : List Silmaril.Wasm.Instr} {na tr : Silmaril.Wasm.NumType}
+    {h : Silmaril.Wasm.Instr}
+    {ws : List Nat} {xa : Fold.Term} {pa : List (Instr Loc)}
+    {wa : Instr Loc}
+    {f : Instr Loc → Instr Loc}
+    (ha : ReifiesW C ca na ws xa pa wa)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [Ty.num na]) h = some (.normal 1 [] [Ty.num tr]))
+    (hbod : ∀ s, Fold.foldBodies Stack.oracle s h = [])
+    (hcap : Convert.capacity (Fold.head h) 1 = 1)
+    (hhaz : Convert.needsUnfoldable (Fold.head h) = false)
+    (hnode : ∀ tys' d a, Convert.node tys' d (Fold.head h) [a] [] = .ok (f a, []))
+    (hnp : ∀ a, Convert.hasParams (f a) = false) :
+    ReifiesW C (ca ++ [h]) tr ws (.node (Fold.head h) 0 [xa] []) pa (f wa) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_one ha hci hbod hcap hhaz hnode hnp
+
+/-- Integer binary operators on operands with writes. -/
+theorem reifiesW_bin {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm.IntBinOp)
+    {ca cb : List Silmaril.Wasm.Instr}
+    {wsa wsb : List Nat} {xa xb : Fold.Term} {pa pb : List (Instr Loc)}
+    {wa wb : Instr Loc}
+    (ha : ReifiesW C ca (.int t) wsa xa pa wa) (hb : ReifiesW C cb (.int t) wsb xb pb wb) :
+    ReifiesW C (ca ++ cb ++ [.intBinOp t o]) (.int t) (wsa ++ wsb)
+      (.node (Fold.head (.intBinOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (binBody o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_bin o ha hb
+
+/-- Float binary operators on operands with writes. -/
+theorem reifiesW_fbin {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatBinOp)
+    {ca cb : List Silmaril.Wasm.Instr}
+    {wsa wsb : List Nat} {xa xb : Fold.Term} {pa pb : List (Instr Loc)}
+    {wa wb : Instr Loc}
+    (ha : ReifiesW C ca (.float t) wsa xa pa wa) (hb : ReifiesW C cb (.float t) wsb xb pb wb) :
+    ReifiesW C (ca ++ cb ++ [.floatBinOp t o]) (.float t) (wsa ++ wsb)
+      (.node (Fold.head (.floatBinOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (fbinWax o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_fbin o ha hb
+
+/-- Float comparisons on operands with writes. -/
+theorem reifiesW_fcmp {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatRelOp)
+    {ca cb : List Silmaril.Wasm.Instr}
+    {wsa wsb : List Nat} {xa xb : Fold.Term} {pa pb : List (Instr Loc)}
+    {wa wb : Instr Loc}
+    (ha : ReifiesW C ca (.float t) wsa xa pa wa) (hb : ReifiesW C cb (.float t) wsb xb pb wb) :
+    ReifiesW C (ca ++ cb ++ [.floatRelOp t o]) (.int .i32) (wsa ++ wsb)
+      (.node (Fold.head (.floatRelOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (fcmpWax o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_fcmp o ha hb
+
+/-- Integer comparisons on operands with writes. -/
+theorem reifiesW_icmp {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm.IntRelOp)
+    {ca cb : List Silmaril.Wasm.Instr}
+    {wsa wsb : List Nat} {xa xb : Fold.Term} {pa pb : List (Instr Loc)}
+    {wa wb : Instr Loc}
+    (ha : ReifiesW C ca (.int t) wsa xa pa wa) (hb : ReifiesW C cb (.int t) wsb xb pb wb) :
+    ReifiesW C (ca ++ cb ++ [.intRelOp t o]) (.int .i32) (wsa ++ wsb)
+      (.node (Fold.head (.intRelOp t o)) 0 [xa, xb] []) (binPre pa wa pb)
+      (icmpWax o (binArg wa pb) wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_icmp o ha hb
+
+/-- Float unary operators (a folding hazard) on an operand with writes. -/
+theorem reifiesW_funop {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatUnOp)
+    {ca : List Silmaril.Wasm.Instr}
+    {ws : List Nat} {xa : Fold.Term} {pa : List (Instr Loc)}
+    {wa : Instr Loc} (ha : ReifiesW C ca (.float t) ws xa pa wa) :
+    ReifiesW C (ca ++ [.floatUnOp t o]) (.float t) ws
+      (.node (Fold.head (.floatUnOp t o)) 0 [xa] []) (unPre pa wa) (funopWax o (unArg wa)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_funop o ha
+
+/-- `eqz` on an operand with writes. -/
+theorem reifiesW_eqz {C : Context} {t : Silmaril.Wasm.IntType} {ca : List Silmaril.Wasm.Instr}
+    {ws : List Nat}
+    {xa : Fold.Term} {pa : List (Instr Loc)} {wa : Instr Loc}
+    (ha : ReifiesW C ca (.int t) ws xa pa wa) :
+    ReifiesW C (ca ++ [.intTestOp t .eqz]) (.int .i32) ws
+      (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) pa (eqzWax wa) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_eqz ha
+
+/-- `select` on operands with writes, in operand order. -/
+theorem reifiesW_select {C : Context} {nt : Silmaril.Wasm.NumType}
+    {ca cb cc : List Silmaril.Wasm.Instr}
+    {wsa wsb wsc : List Nat} {xa xb xc : Fold.Term} {pa pb pc : List (Instr Loc)}
+    {wa wb wc : Instr Loc}
+    (ha : ReifiesW C ca nt wsa xa pa wa) (hb : ReifiesW C cb nt wsb xb pb wb)
+    (hc : ReifiesW C cc (.int .i32) wsc xc pc wc) :
+    ReifiesW C (ca ++ cb ++ cc ++ [.select none]) nt (wsa ++ wsb ++ wsc)
+      (.node (Fold.head (.select none)) 0 [xa, xb, xc] [])
+      (cutPre false [(pa, wa, []), (pb, wb, []), (pc, wc, [])])
+      (selectWax ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 2 Convert.hole)
+        ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 0 Convert.hole)
+        ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 1 Convert.hole)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_select ha hb hc
+
+/-- **A direct call on operands with writes**, in operand order. -/
+theorem reifiesW_call (C : Context) (f : Silmaril.Wasm.FuncIdx) (d : DefType)
+    (ps rs : Ty (.list .val))
+    (rt : Silmaril.Wasm.NumType) (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some
+    (ps, rs))
+    (as : List (ReifiedW C)) (hps : ps.toList = as.map fun a => Ty.num a.nt)
+    (hrs : rs.toList = [Ty.num rt]) :
+    ReifiesW C (as.flatMap (·.code) ++ [.call f]) rt (as.flatMap (·.ws))
+      (.node (Fold.head (.call f)) 0 (as.map (·.term)) [])
+      (cutPre false (ReifiedW.convs as))
+      (Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName f.toNat))))
+        (cutOps false (ReifiedW.convs as)))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_call C f d ps rs rt hf hd as hps hrs
+
+/-- A body with writes `ws` checks against its result type, recording `ws`. -/
+theorem body_checkW {C : Context} {code : List Silmaril.Wasm.Instr} {t : Silmaril.Wasm.NumType}
+    {ws : List Nat}
+    {x : Fold.Term} {pre : List (Instr Loc)} {w : Instr Loc}
+    (h : ReifiesW C code t ws x pre w) :
+    checkSeq atomC tyOkC C [] false (some [Ty.num t]) code = some ([Ty.num t], ws, 0) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.body_checkW h
+
+/-- **A value-typed block whose body writes `ws`.** Production checks `localsOk` on the body's
+writes and records none for the block itself, so the block's writes are `[]`. -/
+theorem reifiesW_block {C : Context} {code : List Silmaril.Wasm.Instr} {t : Silmaril.Wasm.NumType}
+    {ws : List Nat}
+    {x : Fold.Term} {pre : List (Instr Loc)} {w : Instr Loc}
+    (h : ReifiesW (C.withLabel [Ty.num t]) code t ws x pre w) (hws : localsOk C ws = true) :
+    ReifiesW C [.block (.value (.num t)) code] t []
+      (.node (Fold.head (.block (.value (.num t)) code)) 0 [] [[x]]) []
+      (Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L (pre ++ [w])))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_block h hws
+
+/-- **A value-typed `if` with writes.** The condition's writes pass up. The branches' writes are
+checked by `localsOk` and, as for a block, not recorded outward. -/
+theorem reifiesW_if {C : Context} {cc ct ce : List Silmaril.Wasm.Instr} {t : Silmaril.Wasm.NumType}
+    {wsc wst wse : List Nat}
+    {xc xt xe : Fold.Term}
+    {pc pt pe : List (Instr Loc)} {wc wt we : Instr Loc}
+    (hc : ReifiesW C cc (.int .i32) wsc xc pc wc)
+    (ht : ReifiesW (C.withLabel [Ty.num t]) ct t wst xt pt wt)
+    (he : ReifiesW (C.withLabel [Ty.num t]) ce t wse xe pe we)
+    (hwt : localsOk C wst = true) (hwe : localsOk C wse = true) :
+    ReifiesW C (cc ++ [.if_ (.value (.num t)) ct ce]) t wsc
+      (.node (Fold.head (.if_ (.value (.num t)) ct ce)) 0 [xc] [[xt], [xe]]) pc
+      (Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ wc (Convert.L (pt ++ [wt]))
+        (some (Convert.L (pe ++ [we]))))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.WritesP.reifiesW_if hc ht he hwt hwe
 
 /-! ## Kernel-checked mixed write/read example -/
 
@@ -215,5 +403,47 @@ theorem exOrderConv (tys : List Silmaril.Wasm.SubType) (d : Nat) :
         .node (Fold.head (.intBinOp .i32 .add)) 1 [exGetT 0] []] =
       .ok ([exXk 0, setWax 0 (litWax .i32 5), binBody .add Convert.hole (exXk 0)], []) := by
   with_unfolding_all rfl
+
+/-! ## Kernel-checked `tee` inside expressions -/
+
+/-- **Kernel-checked: `tee` as an operator operand.** `local.get 0; local.tee 1; local.get 1;
+i32.add` decompiles as `(tee x_1 = x_0) + x_1`, writing `[1]`. The `tee` stays inline, and the
+function-body check against `i32` records the write. -/
+theorem exTeeAdd :
+    ∃ x, ReifiesW exCtxW ([.localGet (exL 0)] ++ [.localTee (exL 1)] ++ [.localGet (exL 1)] ++
+        [.intBinOp .i32 .add]) (.int .i32) [1] x [] (binBody .add (teeWax 1 (exXk 0)) (exXk 1)) ∧
+      checkSeq atomC tyOkC exCtxW [] false (some [Ty.num (.int .i32)])
+        [.localGet (exL 0), .localTee (exL 1), .localGet (exL 1), .intBinOp .i32 .add] =
+        some ([Ty.num (.int .i32)], [1], 0) := by
+  have h := reifiesW_bin .add
+    (reifiesW_tee (exL 1) rfl (reifiesW_of_reifiesP (reifiesP_of_reifies
+      (reifies_local exCtxW 0 (by decide) (.int .i32) rfl))))
+    (reifiesW_of_reifiesP (reifiesP_of_reifies
+      (reifies_local exCtxW 1 (by decide) (.int .i32) rfl)))
+  exact ⟨_, h, body_checkW h⟩
+
+/-- A context with two `f32` locals, both initialized. -/
+def exCtxWF : Context :=
+  { locals := [⟨.set, Ty.num (.float .f32)⟩, ⟨.set, Ty.num (.float .f32)⟩] }
+
+/-- **Kernel-checked: a `tee` blocks the float unary hoist.** In `f32.const 4.0; local.tee 1;
+f32.sqrt`, the operand of `sqrt` is the `tee`, which is not `Convert.foldable`. So production's
+cut hoists nothing, and the result is the single expression `(tee x_1 = 4.0).sqrt()`. Without
+the `tee`, `sqrt(4.0)` hoists the literal (`exSqrt`). -/
+theorem exTeeSqrt : ∃ x, ReifiesW exCtxWF
+    ([.floatConst .f32 0x40800000#32] ++ [.localTee (exL 1)] ++ [.floatUnOp .f32 .sqrt])
+    (.float .f32) [1] x [] (funopWax .sqrt (teeWax 1 (floatWax .f32 0x40800000#32))) :=
+  ⟨_, reifiesW_funop .sqrt (reifiesW_tee (exL 1) rfl
+    (reifiesW_of_reifiesP (reifiesP_of_reifies (reifies_float exCtxWF .f32 _))))⟩
+
+/-- **Kernel-checked: a block whose body writes.** `block (result i32) (local.get 0;
+local.tee 1)` decompiles as `do i32 { tee x_1 = x_0 }`. The body records `[1]`, and production
+records no writes for the block itself, so the block's writes are `[]`. -/
+theorem exTeeBlock : ∃ x, ReifiesW exCtxW
+    [.block (.value (.num (.int .i32))) ([.localGet (exL 0)] ++ [.localTee (exL 1)])] (.int .i32)
+    [] x [] (Convert.mk (.block none ⟨[], [Convert.numType (.int .i32)]⟩
+      (Convert.L ([] ++ [teeWax 1 (exXk 0)])))) :=
+  ⟨_, reifiesW_block (reifiesW_tee (exL 1) rfl (reifiesW_of_reifiesP (reifiesP_of_reifies
+    (reifies_local _ 0 (by decide) (.int .i32) rfl)))) rfl⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

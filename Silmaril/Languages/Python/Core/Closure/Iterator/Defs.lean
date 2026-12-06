@@ -22,6 +22,9 @@ inductive Action where
   | allocateList (receiver : FlatList)
   | reuseList (identity : CellId)
   | advanceList (identity : CellId) (cursor : ListIteratorCursor) (item : Option ListMember)
+  | allocateRange (cursor : RangeCursor)
+  | reuseRange (identity : CellId)
+  | advanceRange (identity : CellId) (item : Int) (cursor : RangeCursor)
   deriving DecidableEq, Repr
 
 def remaining? (heap : Heap) (identity : CellId) : Option Elements :=
@@ -33,6 +36,11 @@ def listCursor? (heap : Heap) (identity : CellId) : Option ListIteratorCursor :=
   match heap.lookup identity with
   | some (some (.listIteratorData cursor)) => some cursor
   | _ => none
+
+/-- Use the reached cell and check its kind; a range is not its iterator. -/
+def rangeCursor? (heap : Heap) (kind : RangeKind) (identity : CellId) : Option RangeCursor := do
+  let some (.rangeState stored cursor) ← heap.lookup identity | none
+  if stored == kind then some cursor else none
 
 def operationName : IteratorOperation → String
   | .iter => "iter"
@@ -56,6 +64,12 @@ def bindNext (heap : Heap) (receiver : Value) : Except Failure Value :=
     else .error .unsupportedPreparedCall
   | .listIterator identity =>
     if (listCursor? heap identity).isSome then .ok (.boundIteratorNext identity)
+    else .error .unsupportedPreparedCall
+  | .rangeRef .iterator identity =>
+    if (rangeCursor? heap .iterator identity).isSome then .ok (.boundIteratorNext identity)
+    else .error .unsupportedPreparedCall
+  | .rangeRef .value identity =>
+    if (rangeCursor? heap .value identity).isSome then .error (Class.missingAttribute "range" nextAttribute)
     else .error .unsupportedPreparedCall
   | value =>
     let exactType := match value with
@@ -82,6 +96,11 @@ def acquire (heap : Heap) (value : Value) : Except Failure Action :=
   | .listIterator identity =>
     if (listCursor? heap identity).isSome then .ok (.reuseList identity)
     else .error .unsupportedPreparedCall
+  | .rangeRef .value identity =>
+    (rangeCursor? heap .value identity).elim (.error .unsupportedPreparedCall) (fun cursor => .ok (.allocateRange cursor))
+  | .rangeRef .iterator identity =>
+    if (rangeCursor? heap .iterator identity).isSome then .ok (.reuseRange identity)
+    else .error .unsupportedPreparedCall
   | value =>
     match nonIterableType? heap value with
     | some name => .error (.defined (Class.typeError s!"'{name}' object is not iterable"))
@@ -99,6 +118,12 @@ def advanceList (heap : Heap) (identity : CellId) : Except Failure Action := do
     | some item => return .advanceList identity (.active receiver (index + 1)) (some item)
     | none => return .advanceList identity .exhausted none
 
+/-- Read one reached position. Exhaustion does not write or reinitialize it. -/
+def advanceRange (heap : Heap) (identity : CellId) : Except Failure Action := do
+  let some cursor := rangeCursor? heap .iterator identity | throw .unsupportedPreparedCall
+  let some (item, next) := cursor.advance | throw (.defined (.raisedInstance (.empty .stopIteration)))
+  return .advanceRange identity item next
+
 def advance (heap : Heap) (value : Value) : Except Failure Action :=
   match value with
   | .tupleIterator identity =>
@@ -107,6 +132,10 @@ def advance (heap : Heap) (value : Value) : Except Failure Action :=
     | some [] => .error (.defined (.raisedInstance (.empty .stopIteration)))
     | none => .error .unsupportedPreparedCall
   | .listIterator identity => advanceList heap identity
+  | .rangeRef .iterator identity => advanceRange heap identity
+  | .rangeRef .value identity =>
+    if (rangeCursor? heap .value identity).isSome then .error (.defined (Class.typeError "'range' object is not an iterator"))
+    else .error .unsupportedPreparedCall
   | value =>
     let typeName? := match value with
       | .tuple _ | .tupleObject ⟨none, []⟩ => some "tuple"
@@ -120,6 +149,7 @@ def advance (heap : Heap) (value : Value) : Except Failure Action :=
 def prepareBoundNext (heap : Heap) (receiver : CellId) (arguments : List Value) : Except Failure Action :=
   if arguments.isEmpty then
     if (listCursor? heap receiver).isSome then advanceList heap receiver
+    else if (rangeCursor? heap .iterator receiver).isSome then advanceRange heap receiver
     else advance heap (.tupleIterator receiver)
   else .error (.defined (Class.typeError s!"expected 0 arguments, got {arguments.length}"))
 

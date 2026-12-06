@@ -46,7 +46,8 @@ theorem dispatch_sound (launched : dispatch table callee arguments heap caller s
   | text value | bytes value | localModule value => simp [dispatch] at launched
   | flatList items | dictionaryView items | dictionaryViewData _ _ | stockSet items | stockSetData items | updateSequence items | exceptionTypeTuple items | tuple items | functionTuple _ _ | tupleObject items | collectedTuple items | dictionary items | dictionaryData items | namespaceDictionaryData items => simp [dispatch] at launched
   | closureTuple _ | closureCell _ | closureTupleData _ | listPairTuple _ => simp [dispatch] at launched
-  | linkedInstanceData _ _ | tupleIterator _ | listIterator _ | tupleIteratorData _ | listIteratorData _ => simp [dispatch] at launched
+  | linkedInstanceData _ _ | tupleIterator _ | listIterator _ | tupleIteratorData _ | listIteratorData _
+  | rangeRef _ _ | rangeState _ _ => simp [dispatch] at launched
   | flatListData _ _ | nestedListData _ _ => simp [dispatch] at launched
   | exceptionClass kind => simp [dispatch] at launched
   | exceptionInstance value | stockObject value | linkedInstance value | linkedClass value | boundMethod value => simp [dispatch] at launched

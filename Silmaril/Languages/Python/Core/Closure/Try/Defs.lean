@@ -34,6 +34,10 @@ structure Operations (layout : Layout) (environment operand read : Type) where
   readName : environment → read → Except Failure Value
   heap : environment → Heap
   write : environment → Slot layout → Value → Except Failure environment
+  acquireIteration : environment → Value → EStateM.Result Failure environment Value :=
+    fun env _ => .error .unsupportedPreparedCall env
+  nextIteration : environment → Value → EStateM.Result Failure environment (Option Value) :=
+    fun env _ => .error .unsupportedPreparedCall env
 
 structure Outcome (environment : Type) where
   reached : environment

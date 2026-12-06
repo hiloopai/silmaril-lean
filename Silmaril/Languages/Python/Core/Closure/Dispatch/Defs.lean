@@ -218,7 +218,7 @@ def dispatch (table : CodeTable Body) (callee : Value) (arguments : List Value)
   match callee with
   | .closureTuple _ | .closureCell _ | .closureTupleData _ | .listPairTuple _
   | .localModule _ | .none | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .exceptionInstance _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _
-  | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObject _ | .linkedInstance _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => .error (.call (.defined .notCallable))
+  | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObject _ | .linkedInstance _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ | .rangeRef .. | .rangeState .. => .error (.call (.defined .notCallable))
   | .exceptionClass _ | .linkedClass _ | .boundMethod _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error (.call .unsupportedCallable)
   | .function fn =>
     match resolve table fn.code with

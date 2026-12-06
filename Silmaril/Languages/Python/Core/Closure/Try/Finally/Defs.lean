@@ -33,15 +33,21 @@ inductive Exit where
   | break_
   | continue_
 
+/-- Preserve the existing closed snapshot profile and a separate live stock
+iterator. The live case owns a reference, not a copy of its remaining items. -/
+inductive Walk where
+  | snapshot (remaining : List Value)
+  | live (iterator : Value)
+
 inductive Cursor (layout : Layout) (operand : Type) where
   | inBody (actions cleanup : List (Step layout operand))
   | inCleanup (pending : Completion) (actions : List (Step layout operand))
   | inRecover (actions handler otherwise : List (Step layout operand))
   | inHandler (active : RuntimeError) (actions : List (Step layout operand))
   | inElse (actions : List (Step layout operand))
-  | forNext (destination : Slot layout) (remaining : List Value) (body otherwise : List (Step layout operand))
+  | forNext (destination : Slot layout) (remaining : Walk) (body otherwise : List (Step layout operand))
       (outer : Cursor layout operand)
-  | forBody (destination : Slot layout) (remaining : List Value) (body otherwise actions : List (Step layout operand))
+  | forBody (destination : Slot layout) (remaining : Walk) (body otherwise actions : List (Step layout operand))
       (outer : Cursor layout operand)
   | protectedBody (actions cleanup : List (Step layout operand)) (outer : Cursor layout operand)
   | protectedCleanup (pending : Exit) (actions : List (Step layout operand)) (outer : Cursor layout operand)
@@ -202,8 +208,12 @@ def advanceSuite (ops : Operations layout environment operand read)
     match ops.eval before source with
     | .ok value reached =>
       match iterationItems? (ops.heap reached) freshList value with
-      | none => .error .unsupportedPreparedCall reached
-      | some items => .ok (.inr (.forNext destination items body otherwise (cursor.resume rest))) reached
+      | some items => .ok (.inr (.forNext destination (.snapshot items) body otherwise (cursor.resume rest))) reached
+      | none =>
+        if freshList then .error .unsupportedPreparedCall reached else
+          match ops.acquireIteration reached value with
+          | .ok iterator after => .ok (.inr (.forNext destination (.live iterator) body otherwise (cursor.resume rest))) after
+          | .error failure after => onFailure cursor after failure
     | .error failure reached => onFailure cursor reached failure
   | .protect body cleanup :: rest => .ok (.inr (.protectedBody body cleanup (cursor.resume rest))) before
   | .break_ :: _ => routeExit cursor before .break_
@@ -214,11 +224,19 @@ its pending state; it has not delivered a return or exception. -/
 def advance (ops : Operations layout environment operand read)
     (writeGlobal : environment → String → Value → environment) (before : environment) :
     Cursor layout operand → EStateM.Result Failure environment (Progress layout operand)
-  | .forNext _ [] _ otherwise outer => .ok (.inr (outer.resume (otherwise ++ outer.actions))) before
-  | .forNext destination (item :: remaining) body otherwise outer =>
+  | .forNext _ (.snapshot []) _ otherwise outer => .ok (.inr (outer.resume (otherwise ++ outer.actions))) before
+  | .forNext destination (.snapshot (item :: remaining)) body otherwise outer =>
     match ops.write before destination item with
-    | .ok reached => .ok (.inr (.forBody destination remaining body otherwise body outer)) reached
+    | .ok reached => .ok (.inr (.forBody destination (.snapshot remaining) body otherwise body outer)) reached
     | .error failure => onFailure outer before failure
+  | .forNext destination (.live iterator) body otherwise outer =>
+    match ops.nextIteration before iterator with
+    | .ok (some item) reached =>
+      match ops.write reached destination item with
+      | .ok after => .ok (.inr (.forBody destination (.live iterator) body otherwise body outer)) after
+      | .error failure => onFailure outer reached failure
+    | .ok none reached => .ok (.inr (outer.resume (otherwise ++ outer.actions))) reached
+    | .error failure reached => onFailure outer reached failure
   | .unwind pending outer => routeExit outer before pending
   | cursor => advanceSuite ops writeGlobal before cursor
 

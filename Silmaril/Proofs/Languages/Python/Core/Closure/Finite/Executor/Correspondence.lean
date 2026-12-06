@@ -24,11 +24,12 @@ open Silmaril.Languages.Python.Core.Closure.Executor
     evalClassPartWith expandClassStar evalClassWith afterClass evalFixedClassWith afterFixedClass
     evalMutationWith commitMutationWith afterMutation applyHeapUpdateWith dictionaryWith readDictionaryWith
     preparedClassBodyInputs finishPreparedClassBody evalPreparedClassBody
-    linkedHasattrOperands? linkedHasattrWith applyIteratorAction invokeImmediate invokeStockExec invokeStockExecWith stockExecTarget
+    linkedHasattrOperands? linkedHasattrWith applyIteratorAction prepareLinkedIteration finishIterationStep
+    invokeImmediate invokeStockExec invokeStockExecWith stockExecTarget
     prepareExecNamespace executeStockExecText runExecStatements prepareExecStatement checkExecSource ExecNamespace
     allocateReference createClosureWith applyDictionaryDisplay prepareDictionaryView invokeDictionaryView applyStockSet prepareStockSet invokeStockSet
     allocateFlatList applyFlatList invokeStockList invokeStockDict clearBoundDictionary prepareBoundDictionaryClear updateBoundDictionary prepareBoundDictionaryUpdate updateDictionaryPairs prepareDictionaryPair invokeBoundDictionary settleNativeExpectation
-    expectNativeException StockTypeCall ExplicitTypeNew checkFlatListReceiver prepareFlatListCall commitFlatListCall
+    expectNativeException invokeStockRangeWith allocatePreparedRange prepareStockRange prepareRangeStop NameRead StockTypeCall ExplicitTypeNew checkFlatListReceiver prepareFlatListCall commitFlatListCall
     readListSliceOperand evalListSliceChain
     allocateTrackedTuple evalAugmentWith evalTrackedTupleWith prepareAugment AugmentResult
     allocateListMembers applyListDisplay evalNestedListDisplayWith evalListDisplayItemWith prepareListMember)
@@ -229,6 +230,14 @@ private theorem applyIteratorAction_project (heap : HeapTable) (action : Except 
       simp only [applyIteratorAction, preparation, Preparation.ordinary]
       rw [← HeapTable.write_project]
       cases heap.write identity (.listIteratorData cursor) <;> cases item <;> rfl
+    | reuseRange => rfl
+    | allocateRange cursor =>
+      exact congrArg (EStateM.Result.ok (ε := Failure) (Value.rangeRef .iterator ⟨heap.next⟩))
+        (allocate_project heap (.rangeState .iterator cursor))
+    | advanceRange identity item cursor =>
+      simp only [applyIteratorAction, preparation, Preparation.ordinary]
+      rw [← HeapTable.write_project]
+      cases heap.write identity (.rangeState .iterator cursor) <;> rfl
 
 private theorem clearBoundDictionary_project (heap : HeapTable) (object : Core.Module.Dictionary.Object) (arity : Nat) :
     Try.mapReached HeapTable.project (clearBoundDictionary preparation heap object arity) =
@@ -546,6 +555,13 @@ private theorem invokeImmediate_project (heap : HeapTable) (arguments : List Val
           (HeapTable.reserve_project heap 1)
       | cons => rfl
     | exec => exact invokeStockExecWith_project heap none arguments
+    | range =>
+      have finiteHeap : preparation.project heap = heap.project := rfl
+      have ordinaryHeap : Preparation.ordinary.project heap.project = heap.project := rfl
+      simp only [invokeImmediate, invokeStockRangeWith, finiteHeap, ordinaryHeap]
+      cases prepareStockRange heap.project some arguments with
+      | error => rfl
+      | ok _ => exact allocateReference_project heap _ _
     | _ => exact withHeap_project heap _
   | stockIterator | boundIteratorNext => exact applyIteratorAction_project heap _
   | stockList => exact applyFlatList_project heap _
@@ -879,7 +895,14 @@ private theorem evalWith_project {layout : Layout} (globals : GlobalLookup) (fra
     | error => rfl
     | ok values reached => exact applyListDisplay_project reached values
   | flatListDisplay items => exact applyFlatList_project heap _
-  | explicitRangeList _ => exact applyFlatList_project heap _
+  | explicitRangeList _ | explicitRangeListStop _ => exact applyFlatList_project heap _
+  | rangeStop stop =>
+    have finiteHeap : preparation.project heap = heap.project := rfl
+    have ordinaryHeap : Preparation.ordinary.project heap.project = heap.project := rfl
+    simp only [Operand.prepareIn, Operand.evalWith, finiteHeap, ordinaryHeap]
+    cases prepareRangeStop heap.project (fun name => (NameRead.global name).evalIn globals heap.project frame) stop with
+    | error => rfl
+    | ok _ => exact allocateReference_project heap _ _
   | textRsplit _ => exact applyFlatList_project heap _
   | flatListSliceChain plan => exact listSliceChain_project globals frame plan heap
   | augment op left right =>
@@ -1055,6 +1078,40 @@ private theorem try_eval_project {layout : Layout} (globals : GlobalLookup)
   rw [← evalWith_project]
   cases operand.evalWith preparation globals environment.frame environment.heap <;> rfl
 
+private theorem acquireIteration_project {layout : Layout} (globals : GlobalLookup)
+    (env : Snapshot layout) (input : Value) :
+    Try.mapReached Snapshot.project ((tryOperations globals).acquireIteration env input) =
+      (coreTryOperations globals).acquireIteration env.project input := by
+  let prepared := prepareLinkedIteration env.heap.project input
+  have aligned := applyIteratorAction_project env.heap prepared
+  change Try.mapReached Snapshot.project (Try.mapReached (fun heap => { env with heap })
+      (applyIteratorAction preparation env.heap prepared)) =
+    Try.mapReached (·, env.frame) (applyIteratorAction .ordinary env.heap.project prepared)
+  rw [← aligned]
+  cases applyIteratorAction preparation env.heap prepared <;> rfl
+
+private theorem nextIteration_project {layout : Layout} (globals : GlobalLookup)
+    (env : Snapshot layout) (input : Value) :
+    Try.mapReached Snapshot.project ((tryOperations globals).nextIteration env input) =
+      (coreTryOperations globals).nextIteration env.project input := by
+  let prepared := Iterator.advance env.heap.project input
+  have aligned := applyIteratorAction_project env.heap prepared
+  change Try.mapReached Snapshot.project (Try.mapReached (fun heap => { env with heap })
+      (finishIterationStep (applyIteratorAction preparation env.heap prepared))) =
+    Try.mapReached (·, env.frame) (finishIterationStep (applyIteratorAction .ordinary env.heap.project prepared))
+  rw [← aligned]
+  cases applyIteratorAction preparation env.heap prepared with
+  | ok => rfl
+  | error error heap =>
+    simp only [Try.mapReached]
+    cases error <;> try rfl
+    case defined error =>
+      cases error <;> try rfl
+      rename_i instanceValue
+      cases instanceValue <;> try rfl
+      rename_i tag
+      cases tag <;> rfl
+
 private theorem finallyStep_project {layout : Layout} (globals : GlobalLookup) (environment : Snapshot layout)
     (cursor : Try.Finally.Cursor layout (Operand layout)) (next : CoreBody layout) (stack : Stack) :
     (finallyStep globals environment cursor next stack).project =
@@ -1062,7 +1119,8 @@ private theorem finallyStep_project {layout : Layout} (globals : GlobalLookup) (
   let put := fun (env : Snapshot layout) name value => { env with heap := env.heap.writeGlobal name value }
   let putCore := fun (env : Call.Environment layout) name value => (env.1.writeGlobal name value, env.2)
   have aligned := Try.Finally.advance_project (leftGlobal := put) (rightGlobal := putCore)
-    (try_eval_project globals) (fun _ => rfl) Snapshot.write_project (fun _ _ _ => rfl) environment cursor
+    (try_eval_project globals) (fun _ => rfl) Snapshot.write_project (fun _ _ _ => rfl)
+    (acquireIteration_project globals) (nextIteration_project globals) environment cursor
   change Transition.project (match Try.Finally.advance (tryOperations globals) put environment cursor with
     | .ok (.inr progress) reached => (none, State.running reached (.tryFinally progress next) stack)
     | .ok (.inl none) reached => (none, State.running reached next stack)

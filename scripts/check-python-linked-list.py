@@ -118,6 +118,53 @@ CONTROLS = {
             marker = item
         f()
     '''),
+    'for_break_preserves_iterator_position': (None, 2, 1, '''
+        def f():
+            global x, global_x, marker
+            x = [1, 2, 3, 4]
+            global_x = []
+            it = iter(x)
+            n = 1
+            for item in it:
+                if n > 0:
+                    global_x.append(item)
+                else:
+                    break
+                n -= 1
+            after = next(it)
+            marker = after
+        f()
+    '''),
+    'for_reaches_append_after_acquisition': (None, 2, 1, '''
+        def f():
+            global x, global_x, marker
+            x = [1]
+            global_x = []
+            n = 1
+            for item in x:
+                global_x.append(item)
+                if n > 0:
+                    x.append(2)
+                n -= 1
+            else:
+                marker = 7
+        f()
+    '''),
+    'for_exhaustion_stays_terminal': (None, 2, 1, '''
+        def f():
+            global x, global_x, marker
+            x = [1]
+            global_x = []
+            it = iter(x)
+            for item in it:
+                global_x.append(item)
+            x.append(2)
+            for item in it:
+                global_x.append(item)
+            else:
+                marker = 7
+        f()
+    '''),
     'class_rebind': (None, 1, 1, '''
         class O(object):
             def __init__(self):
@@ -147,7 +194,9 @@ def main():
     snippets, stock = [], {}
     for i, (name, (failure, _, _, raw)) in enumerate(CONTROLS.items()):
         source = textwrap.dedent(raw).strip() + '\n'
-        profile = {'class_rebind': 'stock', 'iterator_sees_append': 'iterator'}.get(name, 'empty')
+        profile = ('stock' if name == 'class_rebind' else 'iterator' if name in
+                   {'iterator_sees_append', 'for_break_preserves_iterator_position',
+                    'for_exhaustion_stays_terminal'} else 'empty')
         env = {'__builtins__': {}}
         if profile == 'stock':
             env['__builtins__'].update(object=object, type=type, list=list, __build_class__=__build_class__)
@@ -195,6 +244,7 @@ def main():
         if failure == 'compiler':
             assert 'compiler' in row, (name, row)
             continue
+        assert 'ordinary' in row, (name, row)
         ordinary = row['ordinary']
         assert ordinary == row['finite'] and row['prefix_parity'], (name, row)
         assert ordinary['heap'] == row['heap'] and ordinary['lists'] == row['lists'], (name, row)

@@ -1046,6 +1046,7 @@ def valueTypeName (heap : Heap) : Value → Option String
     some "builtin_function_or_method"
   | .tupleIterator _ => some "tuple_iterator"
   | .listIterator _ => some "list_iterator"
+  | .rangeRef .value _ => some "range"
   | .stockObject _ => some "object"
   | .linkedClass cls =>
     if Heap.liveClass heap cls then
@@ -1063,7 +1064,7 @@ def valueTypeName (heap : Heap) : Value → Option String
   | .linkedInstance instanceValue => (instanceParts heap instanceValue).toOption.map
       fun (definition, _, _) => definition.name
   | .exceptionInstance exception => some (exceptionTypeName exception.classify)
-  | .flatListData .. | .nestedListData .. | .dictionaryData _ | .namespaceDictionaryData _ | .dictionaryViewData .. | .stockSetData _ | .linkedInstanceData .. | .tupleIteratorData _ | .listIteratorData _ => none
+  | .flatListData .. | .nestedListData .. | .dictionaryData _ | .namespaceDictionaryData _ | .dictionaryViewData .. | .stockSetData _ | .linkedInstanceData .. | .tupleIteratorData _ | .listIteratorData _ | .rangeRef .iterator _ | .rangeState .. => none
 
 def finishInitializer (heap : Heap) (instanceValue : LinkedInstance) :
     Value → Except Failure Value

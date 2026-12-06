@@ -57,6 +57,8 @@ inductive SetSide where
 
 inductive Argument where
   | explicitRangeList (inputs : List Int)
+  | explicitRangeListStop (stop : String)
+  | callRangeStop (callee stop following : String)
   | scalar (operand : Core.Module.Functions.Operand)
   | reciprocalDyadic (value : Silmaril.Numeric.Ieee754.F64.Finite)
   | dictionaryGet (test : Core.Module.Dictionary.Get)
@@ -270,6 +272,8 @@ def callArgument? {scope : Scope} : CallArgument scope → Option Argument
   | .dictionaryDisplay entries => some (.dictionaryDisplay entries)
   | .flatListDisplay items => some (.flatListDisplay items)
   | .explicitRangeList inputs => some (.explicitRangeList inputs)
+  | .explicitRangeListStop stop => some (.explicitRangeListStop stop)
+  | .callRangeStop callee stop following => some (.callRangeStop callee stop following)
   | .listIntIndex name _ index => some (.listIntIndex name index)
   | .setAlgebra op left right => return .setAlgebra op (← lowerSetSide left) (← lowerSetSide right)
   | .setDisplay items => some (.setDisplay items)
@@ -293,8 +297,8 @@ def callArgument? {scope : Scope} : CallArgument scope → Option Argument
   | .callAttribute name _ read operands =>
     (operands.mapM callValue?).map (.callAttribute name (lowerAttribute read))
 
-def Argument.isExplicitRangeList : Argument → Bool
-  | .explicitRangeList _ => true
+def Argument.isRangeArgument : Argument → Bool
+  | .explicitRangeList _ | .explicitRangeListStop _ | .callRangeStop .. => true
   | _ => false
 
 def Argument.isReciprocal : Argument → Bool
@@ -715,7 +719,8 @@ def tupleBinding (session : Session) : Option Core.Module.TupleDispatch.TypeBind
     | .closureTuple _ | .closureCell _ | .closureTupleData _ => .nonCallable
     | .localModule _ | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _ | .listPairTuple _
     | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObject _ => .nonCallable
-    | .linkedInstance _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ => .nonCallable
+    | .linkedInstance _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _
+    | .rangeRef .. | .rangeState .. => .nonCallable
     | .exceptionClass _ | .function _ | .linkedClass _ | .boundMethod _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .outsideProfile
 
 def tupleLookup (session : Session) : TupleChain.Lookup :=
@@ -796,6 +801,12 @@ def emitSetAlgebra {layout : Layout} (left right : Slot layout) (op : SetOperato
 def Argument.emit {layout : Layout} (destination scratch : Fin layout.locals) (next : Body layout) :
     Argument → Body layout
   | .explicitRangeList inputs => .store (.local destination) (.explicitRangeList inputs) next
+  | .explicitRangeListStop stop => .store (.local destination) (.explicitRangeListStop stop) next
+  | .callRangeStop callee stop following =>
+    let saved := Slot.local destination
+    .store saved (.readGlobal callee) <|
+      .store (.local scratch) (.rangeStop stop) <|
+        .call saved (.read saved) [.read (.local scratch), .readGlobal following] next
   | .scalar operand => .store (.local destination) operand.lower next
   | .reciprocalDyadic value => .store (.local destination) (.literal (.float64 value)) next
   | .dictionaryGet test => .store (.local destination) (.dictionaryGet test) next

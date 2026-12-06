@@ -90,6 +90,8 @@ structure ExplicitTypeNew (layout : Layout) where
 
 inductive Operand (layout : Layout) where
   | explicitRangeList (inputs : List Int)
+  | explicitRangeListStop (stop : String)
+  | rangeStop (stop : String)
   | preparedClassBody (receiver : NameRead layout) (plan : Class.Prepared.Plan)
   | explicitTypeNew (call : ExplicitTypeNew layout)
   | stockTypeCall (call : StockTypeCall layout)
@@ -136,6 +138,7 @@ inductive Operand (layout : Layout) where
   | floatSub (operands : Core.Binary64.FloatOperands)
   | floatMul (operands : Core.Binary64.FloatOperands)
   | eqInt (left : NameRead layout) (right : Int)
+  | positiveInt (value : TupleItem layout)
   | eqText (left : NameRead layout) (right : Core.Text)
   | scalarEquality (left right : NameRead layout)
   | dictionaryEquality (left right : NameRead layout)
@@ -352,7 +355,8 @@ def readMetadata (field : MetadataField) (table : CodeTable) : Value → Except 
       | none => .error (field.unavailable fn.code definition)
   | .closureTuple _ | .closureCell _ | .closureTupleData _
   | .localModule _ | .int _ | .bool _ | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _ | .listPairTuple _
-  | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => .error .nonFunction
+  | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _
+  | .rangeRef .. | .rangeState .. => .error .nonFunction
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _
   | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error .nonFunction
 
@@ -389,6 +393,12 @@ def TupleItem.evalIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layou
   | .literal value => .ok (Value.ofTupleElement value)
   | .read slot => frame.read heap slot
   | .global name => (NameRead.global name).evalIn globals heap frame
+
+/-- A checked positive-integer guard, evaluated once in the reached frame. -/
+def evalPositiveInt (globals : GlobalLookup) (heap : Heap) (frame : Frame layout)
+    (item : TupleItem layout) : Except Failure Value := do
+  let .int value ← TupleItem.evalIn globals heap frame item | throw .unsupportedPreparedCall
+  return .bool (decide (0 < value))
 
 /-- Read the old binding first and read the right operand once. The exact
 integer check follows both reads; the enclosing store commits on success. -/
@@ -716,6 +726,14 @@ def applyIteratorAction {H : Type} (ops : Preparation H) (heap : H) :
       match item with
       | some value => .ok value.value reached
       | none => .error (.defined (.raisedInstance (.empty .stopIteration))) reached
+  | .ok (.allocateRange cursor) =>
+    let identity : CellId := ⟨(ops.project heap).next⟩
+    .ok (.rangeRef .iterator identity) (ops.allocate heap (.rangeState .iterator cursor))
+  | .ok (.reuseRange identity) => .ok (.rangeRef .iterator identity) heap
+  | .ok (.advanceRange identity item cursor) =>
+    match ops.write heap identity (.rangeState .iterator cursor) with
+    | some reached => .ok (.int item) reached
+    | none => .error .unsupportedPreparedCall heap
 
 /-- The saved receiver is checked against the reached heap. Arity is decided
 after argument evaluation and before any dictionary write. -/
@@ -1174,20 +1192,29 @@ def prepareStockRange {Input : Type} (heap : Heap) (project : Input → Option V
   | arguments =>
     .error (.defined (Class.typeError s!"range expected at most 3 arguments, got {arguments.length}"))
 
-/-- Direct calls expose checked constructor errors. A successful call
-would need a represented range object, so it stays outside this profile. -/
-def invokeStockRange {Input : Type} (heap : Heap) (project : Input → Option Value)
-    (arguments : List Input) : Except Failure Value :=
-  (prepareStockRange heap project arguments).bind fun _ => .error .unsupportedPreparedCall
+def allocatePreparedRange {H : Type} (ops : Preparation H) (heap : H) :
+    Except Failure RangeArguments → EStateM.Result Failure H Value
+  | .error failure => .error failure heap
+  | .ok input => allocateReference ops heap (.rangeRef .value)
+      (.rangeState .value ⟨input.start, input.stop, input.step⟩)
 
-/-- Save the live list callee first. Validate the inner stock constructor
-before attempting list invocation. Only the checked stock list consumer
-may collect elements; this operation never returns a range value. -/
-def prepareExplicitRangeList (heap : Heap) (read : String → Except Failure Value)
-    (inputs : List Int) : Except Failure (List Core.Module.TupleDispatch.Element) := do
-  let outer ← read "list"
-  let .stockBuiltin .range ← read "range" | throw .unsupportedPreparedCall
-  let input ← prepareStockRange heap some (inputs.map Value.int)
+/-- Validate the prepared inputs before allocating one immutable range witness. -/
+def invokeStockRangeWith {H Input : Type} (ops : Preparation H) (heap : H) (project : Input → Option Value)
+    (arguments : List Input) : EStateM.Result Failure H Value :=
+  allocatePreparedRange ops heap (prepareStockRange (ops.project heap) project arguments)
+
+/-- Save the live constructor before reading its one argument. Validate its
+identity and the prepared argument before constructing any range result. -/
+def prepareRangeStop (heap : Heap) (read : String → Except Failure Value) (stop : String) :
+    Except Failure RangeArguments := do
+  let saved ← read "range"
+  let value ← read stop
+  let .stockBuiltin .range := saved | throw .unsupportedPreparedCall
+  prepareStockRange heap some [value]
+
+/-- Only a saved stock list callee may collect the transient explicit result. -/
+def consumeExplicitRangeList (outer : Value) (input : RangeArguments) :
+    Except Failure (List Core.Module.TupleDispatch.Element) := do
   let .stockListClass := outer | throw .unsupportedPreparedCall
   -- Refuse an oversized result rather than returning a truncated prefix.
   let rec collect (cursor : Iterator.RangeCursor) : Nat → Option (List Int)
@@ -1197,6 +1224,21 @@ def prepareExplicitRangeList (heap : Heap) (read : String → Except Failure Val
       | some (item, rest) => (collect rest fuel).map (item :: ·)
   let some items := collect ⟨input.start, input.stop, input.step⟩ 64 | throw .unsupportedPreparedCall
   return items.map Core.Module.TupleDispatch.Element.int
+
+/-- A closed explicit range constructor followed by its saved list invocation. -/
+def prepareExplicitRangeList (heap : Heap) (read : String → Except Failure Value)
+    (inputs : List Int) : Except Failure (List Core.Module.TupleDispatch.Element) := do
+  let outer ← read "list"
+  let .stockBuiltin .range ← read "range" | throw .unsupportedPreparedCall
+  let input ← prepareStockRange heap some (inputs.map Value.int)
+  consumeExplicitRangeList outer input
+
+/-- The named stop is read once, after both callees are saved. -/
+def prepareExplicitRangeListStop (heap : Heap) (read : String → Except Failure Value)
+    (stop : String) : Except Failure (List Core.Module.TupleDispatch.Element) := do
+  let outer ← read "list"
+  let input ← prepareRangeStop heap read stop
+  consumeExplicitRangeList outer input
 
 /-- A normal callback result raises the configured assertion. A matching
 exception returns None. Other failures leave with their reached heap. -/
@@ -1457,7 +1499,7 @@ def invokeImmediate {H : Type} (ops : Preparation H) (heap : H) (arguments : Lis
   | .stockBuiltin .issubclass =>
     withHeap heap (Class.ClassTest.invoke (ops.project heap) .subclassOf arguments)
   | .stockBuiltin .len => withHeap heap (invokeStockLen (ops.project heap) some arguments)
-  | .stockBuiltin .range => withHeap heap (invokeStockRange (ops.project heap) some arguments)
+  | .stockBuiltin .range => invokeStockRangeWith ops heap some arguments
   | .stockBuiltin .super => withHeap heap (Class.invokeStockSuper (ops.project heap) some arguments)
   | .stockBuiltin .exec => invokeStockExec ops heap some arguments
   | .stockBuiltin .cellType => invokeStockEmptyCell ops heap arguments
@@ -2010,6 +2052,12 @@ def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (
   | .explicitRangeList inputs => fun heap => applyFlatList ops heap
       (prepareExplicitRangeList (ops.project heap)
         (fun name => (NameRead.global name).evalIn globals (ops.project heap) frame) inputs)
+  | .explicitRangeListStop stop => fun heap => applyFlatList ops heap
+      (prepareExplicitRangeListStop (ops.project heap)
+        (fun name => (NameRead.global name).evalIn globals (ops.project heap) frame) stop)
+  | .rangeStop stop => fun heap => allocatePreparedRange ops heap
+      (prepareRangeStop (ops.project heap)
+        (fun name => (NameRead.global name).evalIn globals (ops.project heap) frame) stop)
   | .tupleLen callee actual => evalTupleLen ops globals frame callee actual
   | .classTest callee subject expected => evalClassTest ops globals frame callee subject expected
   | .binaryInt op left right => do
@@ -2099,6 +2147,7 @@ def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (
   | .floatSub operands => fun heap => withHeap heap (Closure.floatSub operands)
   | .floatMul operands => fun heap => withHeap heap (Closure.floatMul operands)
   | .eqInt left right => readHeap ops fun heap => (left.evalIn globals heap frame).bind (·.equalInt right)
+  | .positiveInt value => readHeap ops (fun heap => evalPositiveInt globals heap frame value)
   | .eqText left right => readHeap ops fun heap => (left.evalIn globals heap frame).bind (·.compareScalar (.text right))
   | .scalarEquality left right => readHeap ops fun heap => do
     let first ← left.evalIn globals heap frame
@@ -2379,6 +2428,18 @@ def receiveInitializer (heap : Heap) (caller : Call.Saved Continuation) (stack :
   | .ok result => (none, .receiving heap (afterInitializerCaller caller destination body) stack (.ok result))
   | .error failure => fail heap stack failure
 
+/-- Use the stock iterator protocol for range and shared list sources and
+already-live handles. In particular, never snapshot a shared list or range. -/
+def prepareLinkedIteration (heap : Heap) (value : Value) : Except Failure Iterator.Action :=
+  match value with
+  | .flatList _ | .listIterator _ | .tupleIterator _ | .rangeRef .. => Iterator.acquire heap value
+  | _ => .error .unsupportedPreparedCall
+
+def finishIterationStep {H : Type} : EStateM.Result Failure H Value → EStateM.Result Failure H (Option Value)
+  | .ok value heap => .ok (some value) heap
+  | .error (.defined (.raisedInstance (.empty .stopIteration))) heap => .ok none heap
+  | .error failure heap => .error failure heap
+
 def tryOperations (globals : GlobalLookup) :
     Try.Operations layout (Call.Environment layout) (Operand layout) (NameRead layout) where
   eval environment operand :=
@@ -2388,6 +2449,12 @@ def tryOperations (globals : GlobalLookup) :
   readName environment name := name.evalIn globals environment.1 environment.2
   heap environment := environment.1
   write environment slot value := environment.2.write environment.1 slot value
+  acquireIteration environment input :=
+    Try.mapReached (·, environment.2)
+      (applyIteratorAction .ordinary environment.1 (prepareLinkedIteration environment.1 input))
+  nextIteration environment iterator :=
+    Try.mapReached (·, environment.2) (finishIterationStep
+      (applyIteratorAction .ordinary environment.1 (Iterator.advance environment.1 iterator)))
 
 def afterTry (outcome : Try.Outcome (Call.Environment layout)) (next : Body layout) (stack : Stack) :
     Transition :=
@@ -2673,6 +2740,12 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
   | explicitRangeList (heap : Heap) (inputs : List Int) :
       EvaluatesIn globals frame heap (.explicitRangeList inputs) (applyFlatList .ordinary heap
         (prepareExplicitRangeList heap (fun name => (NameRead.global name).evalIn globals heap frame) inputs))
+  | explicitRangeListStop (heap : Heap) (stop : String) :
+      EvaluatesIn globals frame heap (.explicitRangeListStop stop) (applyFlatList .ordinary heap
+        (prepareExplicitRangeListStop heap (fun name => (NameRead.global name).evalIn globals heap frame) stop))
+  | rangeStop (heap : Heap) (stop : String) :
+      EvaluatesIn globals frame heap (.rangeStop stop) (allocatePreparedRange .ordinary heap
+        (prepareRangeStop heap (fun name => (NameRead.global name).evalIn globals heap frame) stop))
   | preparedCall (heap : Heap) (callee : NameRead layout) (arguments : List (PreparedArgument layout)) :
       EvaluatesIn globals frame heap (.preparedCall callee arguments)
         (evalPreparedCall Preparation.ordinary globals frame callee arguments heap)
@@ -2693,6 +2766,8 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
       EvaluatesIn globals frame heap (.floatSub operands) (withHeap heap (Closure.floatSub operands))
   | floatMul (heap : Heap) (operands : Core.Binary64.FloatOperands) :
       EvaluatesIn globals frame heap (.floatMul operands) (withHeap heap (Closure.floatMul operands))
+  | positiveInt (heap : Heap) (value : TupleItem layout) :
+      EvaluatesIn globals frame heap (.positiveInt value) (withHeap heap (evalPositiveInt globals heap frame value))
   | eqInt (heap : Heap) (left : NameRead layout) (right : Int) :
       EvaluatesIn globals frame heap (.eqInt left right)
         (withHeap heap ((left.evalIn globals heap frame).bind (·.equalInt right)))
@@ -2877,6 +2952,10 @@ inductive Rejects (table : CodeTable) (arguments : List Value) (heap : Heap) :
       Rejects table arguments heap (.listIterator identity) (.call (.defined .notCallable))
   | listIteratorData (cursor : ListIteratorCursor) :
       Rejects table arguments heap (.listIteratorData cursor) (.call (.defined .notCallable))
+  | rangeRef (kind : Iterator.RangeKind) (identity : CellId) :
+      Rejects table arguments heap (.rangeRef kind identity) (.call (.defined .notCallable))
+  | rangeState (kind : Iterator.RangeKind) (cursor : Iterator.RangeCursor) :
+      Rejects table arguments heap (.rangeState kind cursor) (.call (.defined .notCallable))
   | dictionaryData (entries : List Core.Module.Dictionary.Entry) :
       Rejects table arguments heap (.dictionaryData entries) (.call (.defined .notCallable))
   | namespaceDictionaryData (entries : List Core.Module.Dictionary.NamespaceEntry) :
