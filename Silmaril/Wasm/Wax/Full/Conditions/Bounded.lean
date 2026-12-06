@@ -157,7 +157,7 @@ def remember (vs : Vars) (conds : List Cond) (cap : Nat) (ρ : Config) (st : Sea
     let out := st.out.push ρ
     if out.size > cap then .error (.cap out.size) else .ok { st with seen, out }
 
-partial def visit (vs : Vars) (conds : List Cond) (cap budget : Nat)
+def visit (vs : Vars) (conds : List Cond) (cap budget : Nat)
     (vars : List (String × VarInfo)) (ρ : Config) (st : SearchState) : Except Exit SearchState :=
   match fixedOutcomes conds ρ with
   | some _ =>
@@ -172,6 +172,7 @@ partial def visit (vs : Vars) (conds : List Cond) (cap budget : Nat)
       if leaves > budget then .error (.budget leaves)
       else remember vs conds cap ρ { st with leaves }
     | (x, i) :: rest => visitRegions vs conds cap budget x rest (regions i) ρ st
+termination_by (vars.length, 0, 0)
 where
   visitRegions (vs : Vars) (conds : List Cond) (cap budget : Nat)
       (x : String) (rest : List (String × VarInfo)) (rs : List Region)
@@ -182,6 +183,13 @@ where
       match visit vs conds cap budget rest ((x, r) :: ρ) st with
       | .error e => .error e
       | .ok st => visitRegions vs conds cap budget x rest rs ρ st
+  termination_by (rest.length, 1, rs.length)
+  decreasing_by
+    · exact Prod.Lex.right rest.length
+        (Prod.Lex.left 0 (rs.length + 1) (Nat.zero_lt_succ 0))
+    · exact Prod.Lex.right rest.length
+        (Prod.Lex.right 1 (Nat.lt_succ_self _))
+
 
 /-- Exact configuration representatives with short-circuit pruning.
 
