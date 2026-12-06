@@ -1,0 +1,54 @@
+module
+
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
+
+open Silmaril.Cerberus Bmc.GlobalScalarInit
+open TypedBranch.Continuation TypedBranch.Skeleton
+open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix)
+
+private meta def fixture (kind : String) :=
+  IO.FS.readFile s!"tests/cerberus/fixtures/global-reader-branch-{kind}-v1.sexp"
+
+#eval show IO Unit from do
+  let some c := TypedBranch.decode (← fixture "typed") | throw (IO.userError "typed source")
+  let some es := decode (← fixture "provenance") | throw (IO.userError "leaf provenance")
+  let some projected := Projected.decode (← fixture "projected") | throw (IO.userError "model receipt")
+  let some it := projected.executions.head? | throw (IO.userError "model sample")
+  let reader := es.filter (fun e => e.identity.root == .reader && e.identity.key == c.projection.reader.key)
+  let emitted := fun i => (reader.find? fun e => e.uid == i).map Emission.aid
+  let control := c.reader.result.control
+  unless control.runLabel.key == control.saveLabel.key do throw (IO.userError "saved label")
+  -- Synthetic UID/inline entries: the capture supplies leaf emissions, not
+  -- the prepass maps. Pure operands are irrelevant to these two passes.
+  let uid := fun p => ([([0,1,0,1],19),([1],73)] ++ reader.map (fun (e : Emission) => (e.identity.path,e.uid))).lookup p
+  let inline := fun i => [(19,control.savedBody (.loaded .integer)),(73,control.savedBody (.loaded .integer))].lookup i
+  let condition (b : Bool) : Bmc.CoreAdapter.Path → TypedProfile.Pure → Option Bool :=
+    fun p _ => if p == [0,0,1,1] then some b else none
+  let tables : Tables := ⟨uid,emitted,fun _ => none⟩
+  let scope (b : Bool) := tables.scope inline (condition b)
+  let some guardId := (scope true).leaf c.reader.guardPath | throw (IO.userError "guard leaf")
+  let some field := it.readout guardId "primitive" | throw (IO.userError "guard readout")
+  let some (_, [arg]) := it.ast.app field.value | throw (IO.userError "guard constructor")
+  unless Projected.matchesAst it field.value (ExactRf.ctor ExactRf.vint "specified_Int" [.ref .int arg]) do
+    throw (IO.userError "guard constructor type")
+  let some z := Projected.integerValue it arg | throw (IO.userError "guard numeral")
+  let b := z == c.reader.compare
+  let some out := eval (scope b) 128 [] c.reader.source | throw (IO.userError "source traversal")
+  let readerIds := reader.map Emission.aid
+  let observed := (Projected.activeIds it).filter readerIds.contains
+  unless out.drop && out.actions.map Prod.fst == readerIds &&
+      (out.actions.filterMap fun (i,b) => if b then some i else none) == observed do
+    throw (IO.userError "candidate reader activity disagrees with capture")
+  let some chain := TypedBranch.Prefixed.Chain.check c.projection 0 | throw (IO.userError "empty chain")
+  let .ok skeleton := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
+  let po := Projected.restrict readerIds skeleton.rawPo
+  let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
+    throw (IO.userError "prefix-suffix producer composition")
+  unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")
+  -- Synthetic opposite arm and missing run expansion. The drop bit is the
+  -- same on both arms, and the inactive event still occurs in the action list.
+  unless eval (scope false) 128 [] c.reader.source == some ⟨[(2,true),(3,false),(4,true),(5,true)],true⟩ &&
+      (eval {scope true with inline := fun i => if i == 19 then none else inline i} 128 [] c.reader.source).isNone do
+    throw (IO.userError "opposite condition or missing run UID")

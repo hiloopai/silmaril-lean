@@ -48,4 +48,18 @@ theorem prefix_filter (ids suffix : List ActionId) (threadOf : ActionId → Thre
     (prefixPo ids suffix).filter (fun (i,j) => threadOf i == threadOf j) = prefixPo ids suffix :=
   prefixFilterProof ids suffix threadOf tid h
 
+/-- Once the source suffix traversal succeeds, the composed producer keeps
+its guards and adds the mapped, always-active prefix and exact prefix order. -/
+theorem walkWithSuffix_exact {p loc marker ci source raw budget rows} (t : Tables)
+    (inline : Nat → Option Body) (condition : Path → TypedProfile.Pure → Option Bool)
+    (fuel : Nat) (po : Edges) (spine : Spine p loc marker ci source raw budget rows)
+    (ending : Continuation.Eval) (out : Output)
+    (he : Continuation.eval (t.scope inline condition) fuel spine.readerPath spine.reader.source = some ending)
+    (h : walkWithSuffix t inline condition fuel po spine = some out) :
+    ∃ ids, storeIds t spine [] = some ids ∧
+      out.actions = ids.map (·, true) ++ ending.actions ∧
+      out.po = prefixPo ids (ending.actions.map Prod.fst) ++ po := by
+  simp only [walkWithSuffix, he] at h
+  exact walk_exact t ⟨ending.actions,po⟩ out spine [] h
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

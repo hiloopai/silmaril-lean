@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Defs
 
 @[expose] public section
 
@@ -62,5 +63,18 @@ def storeIds {p loc marker ci source raw budget rows}
     (t : Tables) (spine : Spine p loc marker ci source raw budget rows) (path : Path) :
     Option (List ActionId) :=
   spine.stores.mapM fun s => t.leaf (path ++ s.1)
+
+def Tables.scope (t : Tables) (inline : Nat → Option Body)
+    (condition : Path → TypedProfile.Pure → Option Bool) : Continuation.Scope :=
+  ⟨t.uid, inline, t.emitted, condition⟩
+
+/-- Derive the suffix action list (including guards) by evaluating its
+actual source, with the same scoped leaf lookup as the prefix. The suffix
+raw order is still supplied; it is not computed from the active list. -/
+def walkWithSuffix {p loc marker ci source raw budget rows}
+    (t : Tables) (inline : Nat → Option Body) (condition : Path → TypedProfile.Pure → Option Bool)
+    (suffixFuel : Nat) (suffixPo : Edges) (spine : Spine p loc marker ci source raw budget rows) : Option Output := do
+  let ending ← Continuation.eval (t.scope inline condition) suffixFuel spine.readerPath spine.reader.source
+  walk t ⟨ending.actions, suffixPo⟩ spine []
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
