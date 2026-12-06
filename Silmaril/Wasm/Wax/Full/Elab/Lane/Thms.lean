@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Elab.Lane.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Elab.Lane.Witness
+import Silmaril.Proofs.Wasm.Wax.Full.ElabSeqWithStep
 
 /-! # Laws of the order witness of `before_hole`
 
@@ -27,6 +28,24 @@ The position `before_hole` reports (`beforeHolePos`) only moves the diagnostic:
 public section
 
 namespace Silmaril.Wasm.Wax.Full.Elab
+
+/-- One `seqWith` iteration after a prepared plain frame and successful recursion. -/
+theorem seqWithStep_plain
+    (recur : Instr Loc → ElabM TypedInstr)
+    (trailing : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr)))
+    (n k : Nat) (j : Instr Loc) (out : Array TypedInstr) (stack : Array Cell) (poly : Bool)
+    (env : ModuleEnv) (σ σ' : State) (j' : TypedInstr)
+    (hcount : countHoles j = 0)
+    (hargs : statementArgs stack.size j.desc = 0)
+    (hprepared : σ.holes = [] ∧ σ.blockArgs = #[])
+    (htrail : trailing = none)
+    (hrec : recur j env {σ with reachable := !poly} = .ok (j', σ'))
+    (hclear : σ'.holes = [] ∧ σ'.blockArgs = #[]) :
+    seqWithStep recur trailing n k j out stack poly env σ =
+      .ok ((out.push j', (stackAfter j.desc j'.info.cells σ'.reachable stack poly).1,
+        (stackAfter j.desc j'.info.cells σ'.reachable stack poly).2), σ') :=
+  Proofs.seqWithStep_plain recur trailing n k j out stack poly env σ σ' j' hcount hargs
+    hprepared htrail hrec hclear
 
 /-- The unfolding of `witnessEvents`, as `holeEvents_eq` for `holeEvents`. -/
 theorem witnessEvents_eq (i : Instr Loc) :
