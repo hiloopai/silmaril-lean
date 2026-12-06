@@ -35,4 +35,10 @@ theorem Executed.stagedReturn (e : Executed p) {thread : Nat}
     e.memory p.id p.addr p.pointer e.initialized locations p.checkedReader
   exact ⟨literal.trans p.literal, reached⟩
 
+/-- The reader-independent slot certificate carries the actual Raw initializer trace. -/
+theorem SlotRun.trace {source : Selected} (e : SlotRun source runtime seed env) :
+    let r := run runtime ∅ e.fuel (start e.body env seed)
+    (lts runtime ∅).MTr (start e.body env seed) r.actions r.finalState :=
+  run_sound ..
+
 end Silmaril.Compiler.Core.Verified.GlobalReader.Initializer

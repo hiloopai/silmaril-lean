@@ -99,4 +99,41 @@ def execute (p : Allocate.Prepared typed converter fn runtime seed env) (fuel : 
       else none
     | _ => none
 
+/-- The checked initializer phase without a dependency on any reader shape.
+The pointer and footprint are taken from the actual initializer result. -/
+structure SlotRun (source : Selected) (runtime : Program) (seed : Mem.Concrete.State) (ambient : Env) where
+  body : EE
+  erased : erase source.shape.body = some body
+  fuel : Nat
+  id : Int
+  addr : Int
+  nonnegative : 0 ≤ id
+  returned : (run runtime ∅ fuel (start body ambient seed)).finalState.control =
+    .halt (.defined (.object (.pointer (.allocated id addr))))
+  events : memoryEvents (run runtime ∅ fuel (start body ambient seed)).actions = ["Create", "Store"]
+  initialized : Mem.Concrete.InitializedInt.Holds (run runtime ∅ fuel (start body ambient seed)).finalState.memory
+    id addr source.shape.literal
+
+def SlotRun.memory {source : Selected} {runtime : Program} {seed : Mem.Concrete.State} {ambient : Env}
+    (r : SlotRun source runtime seed ambient) : Mem.Concrete.State :=
+  (run runtime ∅ r.fuel (start r.body ambient seed)).finalState.memory
+
+/-- Use the existing initializer erasure, Raw executor and footprint checker,
+without requiring the singleton-load reader or an expected allocated pointer. -/
+def executeSlot (source : Selected) (runtime : Program) (seed : Mem.Concrete.State) (ambient : Env)
+    (fuel : Nat) : Option (SlotRun source runtime seed ambient) :=
+  match erased : erase source.shape.body with
+  | none => none
+  | some body => do
+    let trace := run runtime ∅ fuel (start body ambient seed)
+    match returned : trace.finalState.control with
+    | .halt (.defined (.object (.pointer (.allocated id addr)))) =>
+      if nonnegative : 0 ≤ id then
+        if events : memoryEvents trace.actions = ["Create", "Store"] then
+          let ready ← checkFootprint trace.finalState.memory id addr source.shape.literal
+          some ⟨body, erased, fuel, id, addr, nonnegative, returned, events, ready.down⟩
+        else none
+      else none
+    | _ => none
+
 end Silmaril.Compiler.Core.Verified.GlobalReader.Initializer
