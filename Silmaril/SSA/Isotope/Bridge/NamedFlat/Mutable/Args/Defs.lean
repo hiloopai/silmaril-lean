@@ -54,14 +54,18 @@ section Source
 
 variable (V K : Type w) (F : Type) [DecidableEq V] [DecidableEq K] {α : Type}
 
-/-- **The layout of a table with finite block arguments and several internal
-registers**: one-request rows, one shared formal `p`, and the register
-support without `p` equal to the fixed ordered, duplicate-free layout. -/
-structure ArgsLayout (source : CFG V K F) (regs : List (V × Ty α)) (p : V) where
-  hone : source.oneRequestBlocks = true
+/-- **The shape of a table with finite block arguments and several internal
+registers**: one shared formal `p`, and the register support without `p`
+equal to the fixed ordered, duplicate-free layout. `ArgsLayout` adds
+one-request rows. -/
+structure ArgsShape (source : CFG V K F) (regs : List (V × Ty α)) (p : V) where
   hparam : ∀ item ∈ source.blocks, item.2.param = p
   hregs : (CFG.Cyclic.Versioning.registers source).filter (fun reg => decide (reg ≠ p)) = regs.map Prod.fst
   hnodup : (regs.map Prod.fst).Nodup
+
+/-- The shape, with one-request rows. -/
+structure ArgsLayout (source : CFG V K F) (regs : List (V × Ty α)) (p : V) extends ArgsShape V K F source regs p where
+  hone : source.oneRequestBlocks = true
 
 /-- **A source with finite block arguments and several internal registers**,
 entered by the fixed literal `br L ()`. -/

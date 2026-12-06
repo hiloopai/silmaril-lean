@@ -3543,6 +3543,60 @@ The continuation cannot jump back to its own label.
             does not type.
           - `okR` makes the same rebinding before `Y`, which does not observe
             `a`, and is accepted.
+    - **Ranked silent forwarding rows**
+      ([`Mutable/Args/Silent/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Silent/Thms.lean)).
+      - Flat layer
+        ([`Reparam/Silent/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Silent/Thms.lean)):
+        - Every row is silent (operation-free) or prefixed one-request.
+          Silent rows may carry any parameter type and unpack it.
+        - The termination certificate is #8131's `SilentRank`: silent rows
+          jump only to visible rows, exits, or silent rows of strictly
+          smaller rank. A silent cycle has no ranking.
+        - `silent_contract_equiv'`: inlining the silent rows everywhere,
+          highest rank first (`silentOrder`), is a LetIter derivation
+          (#8167's `inlineRowsAll_equiv'`).
+        - `silent_contract'`: afterwards no visible row and not the entry
+          jumps to a silent row, and visible rows stay prefixed one-request.
+          The proof (`contract_aux`) is an invariant over the inlining list:
+          a row still to inline is unchanged, and every inlined row is dead.
+        - `Witness.regionValidity_iff_obs_reparam_silent`: the
+          reparameterized open converse with ranked silent rows. Per
+          valuation the specialized graph is contracted, pruned (#8186's
+          `prune_equiv'`) and reparameterized into a closed one-request
+          certificate.
+      - RTL layer:
+        - `SilentSource source regs p rank` is #8306's shape (`ArgsShape`,
+          now split from `ArgsLayout`), with blocks that are visible
+          one-request or call-free, a source ranking, and a visible entry
+          `br L p`.
+        - The transport:
+          - `compileBlock_targets'`: versioned rows keep their jump labels;
+          - `body_targets'`: elaborated targets come from source labels;
+          - `compileBlock_callFree'`: silent rows stay call-free;
+          - `compile_rows'`, `compile_rank'`: the row classification and the
+            ranking hold on the compiled graph.
+        - `SilentSource.contract_equiv`: the derivable contraction of the
+          compiled graph, per valuation.
+        - `SilentSource.choiceObs_contract`: the actual mutable
+          observations are those of the contracted graph.
+        - `SilentSource.compiledRegionValidity_iff_choiceObs`: the compiled
+          iff with silent rows, for every entry value and initial register
+          values. The final store is dropped.
+      - Tests
+        ([`Mutable/Args/Silent/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Silent/Example/Thms.lean)):
+        - `A` requests `q((p, a))` and writes `a := y`, then branches to the
+          exit `X` or to `S1`.
+        - `S1` (`t := (p, p); (u, v) := t; br S2 u`) and `S2` (`br B p`)
+          are silent, with ranks 2 and 1.
+        - `B` requests `q((p, a))` and leaves through `Y`.
+        - The compiled iff covers both ordered exits.
+        - `silent_contract'`: the two silent hops contract derivably.
+        - From `p = a = inl ()` and the reply `inr ()`, both runs pass `S1`
+          and `S2` with no event. `silentR` then asks
+          `q((inl (), inr ()))`, and `staleR` (no write) asks
+          `q((inl (), inl ()))` with the stale forwarded packet.
+        - Through the iff, the pair is not compiled-valid
+          (`silent_stale_invalid'`).
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3550,7 +3604,8 @@ The continuation cannot jump back to its own label.
         versioner's support.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
-      - Silent forwarding rows.
+      - Silent cycles (no ranking), a silent entry row, and silent rows
+        combined with live-outs.
       - Live-out reads that reorder the register support (`hsupp`).
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.

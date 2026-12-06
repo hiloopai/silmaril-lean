@@ -22,13 +22,13 @@ variable {V K : Type w} [DecidableEq V] [DecidableEq K] {F : Type} {α : Type} {
 
 omit [DecidableEq K] in
 /-- The shared formal is not a register. -/
-theorem ArgsLayout.p_not_reg (S : ArgsLayout V K F source regs p) : p ∉ regs.map Prod.fst := by
+theorem ArgsShape.p_not_reg (S : ArgsShape V K F source regs p) : p ∉ regs.map Prod.fst := by
   rw [← S.hregs]
   simp
 
 omit [DecidableEq K] in
 /-- Every block's packet layout is the register layout. -/
-theorem ArgsLayout.slots_eq (S : ArgsLayout V K F source regs p) {item : K × CFG.Block V K F}
+theorem ArgsShape.slots_eq (S : ArgsShape V K F source regs p) {item : K × CFG.Block V K F}
     (h : item ∈ source.blocks) : CFG.Cyclic.Versioning.slots source item.2 = regs.map Prod.fst := by
   simp only [CFG.Cyclic.Versioning.slots, S.hparam item h, S.hregs]
 
@@ -80,31 +80,33 @@ theorem compile_entry_args (S : ArgsSource V K F source regs p) (exits : List K)
 
 /-- **The versioned external entry packs the argument `(p, 0)` and every
 initial register value.** -/
-theorem versioned_entry_ext (S : EntrySource V K F source regs p) :
+theorem versioned_entry_extG (S : ArgsShape V K F source regs p) {L : K} {b : CFG.Block V K F}
+    (hentry : source.entry = .term (.br L (.var p))) (hlookup : source.blocks.lookup L = some b) :
     (CFG.Cyclic.Versioning.compile source).entry =
-      .term (.br S.entryLabel (.pair (.var (p, 0)) (Version.pack (fun _ => 0) (regs.map Prod.fst)))) := by
-  have hdest : CFG.Cyclic.Versioning.destinations source S.entryLabel = some (regs.map Prod.fst) := by
-    simp only [CFG.Cyclic.Versioning.destinations, CFG.Cyclic.Versioning.destinationsWith, S.hlookup,
+      .term (.br L (.pair (.var (p, 0)) (Version.pack (fun _ => 0) (regs.map Prod.fst)))) := by
+  have hdest : CFG.Cyclic.Versioning.destinations source L = some (regs.map Prod.fst) := by
+    simp only [CFG.Cyclic.Versioning.destinations, CFG.Cyclic.Versioning.destinationsWith, hlookup,
       Option.map_some]
-    exact congrArg some (S.slots_eq (item := (S.entryLabel, S.entryBlock)) (lookup_mem'' S.hlookup))
+    exact congrArg some (S.slots_eq (item := (L, b)) (lookup_mem'' hlookup))
   show CFG.Cyclic.Versioning.versionBody source.entry _ _ _ _ = _
-  simp only [CFG.Cyclic.Versioning.versionBody, S.hentry, CFG.Body.toRegion, CFG.Term.toRegion, Version.version,
+  simp only [CFG.Cyclic.Versioning.versionBody, hentry, CFG.Body.toRegion, CFG.Term.toRegion, Version.version,
     hdest, Version.rn, CFG.Body.ofRegion?, CFG.Term.ofRegion?, Option.map_some, Option.get_some]
 
 /-- **External entry transport**: with inputs `p` first, then the registers,
 the elaborated entry jumps to the entry label's row with `(bv 0, (bv 1, …))`:
 the entry argument and the packet of the initial register values. -/
-theorem compile_entry_ext (S : EntrySource V K F source regs p) (P : Ty α) (exits : List K)
+theorem compile_entry_extG (S : ArgsShape V K F source regs p) {L : K} {b : CFG.Block V K F}
+    (hentry : source.entry = .term (.br L (.var p))) (hlookup : source.blocks.lookup L = some b) (P : Ty α) (exits : List K)
     {g : LambdaSSA.FiniteCFG F (CFG.Cyclic.Versioning.compile source).blocks.length exits.length
       ((entryIns p P regs).map Prod.fst).length}
     (accepted : compile source exits (fun i => ((entryIns p P regs).map Prod.fst)[i]) = some g) :
     ∃ i : Fin (CFG.Cyclic.Versioning.compile source).blocks.length,
-      ((CFG.Cyclic.Versioning.compile source).blocks[i]).1 = S.entryLabel ∧
+      ((CFG.Cyclic.Versioning.compile source).blocks[i]).1 = L ∧
       g.entry = .br (Fin.castAdd exits.length i)
         (.pair (.bv ⟨0, by simp⟩) (capPack 1 (regs.map Prod.fst).length (by simp; omega))) := by
   have hnd : ((entryIns p P regs).map Prod.fst).Nodup := List.nodup_cons.mpr ⟨S.p_not_reg, S.hnodup⟩
   obtain ⟨i, a, he, hi, ha⟩ := elaborate_entry (CFG.Cyclic.Versioning.compile source) exits _ accepted
-    (versioned_entry_ext S)
+    (versioned_entry_extG S hentry hlookup)
   have hav : a = .pair (.bv ⟨0, by simp⟩) (capPack 1 (regs.map Prod.fst).length (by simp; omega)) := by
     have hv := value_pack (F := F) ((entryIns p P regs).map Prod.fst) hnd (regs.map Prod.fst).length 1
       (by simp; omega)
@@ -129,11 +131,29 @@ theorem compile_entry_ext (S : EntrySource V K F source regs p) (P : Ty α) (exi
     exact (beq_iff_eq.mp (List.findFinIdx?_eq_some_iff.mp hj).1).symm
   · rename_i hnone
     exfalso
-    have hmem : (S.entryLabel, CFG.Cyclic.Versioning.compileBlock source S.entryBlock) ∈
+    have hmem : (L, CFG.Cyclic.Versioning.compileBlock source b) ∈
         (CFG.Cyclic.Versioning.compile source).blocks := by
       simp only [CFG.Cyclic.Versioning.compile, List.mem_map]
-      exact ⟨_, lookup_mem'' S.hlookup, rfl⟩
+      exact ⟨_, lookup_mem'' hlookup, rfl⟩
     exact List.findFinIdx?_eq_none_iff.mp hnone _ hmem (by simp)
+
+/-- **The versioned external entry packs the argument `(p, 0)` and every
+initial register value.** -/
+theorem versioned_entry_ext (S : EntrySource V K F source regs p) :
+    (CFG.Cyclic.Versioning.compile source).entry =
+      .term (.br S.entryLabel (.pair (.var (p, 0)) (Version.pack (fun _ => 0) (regs.map Prod.fst)))) :=
+  versioned_entry_extG S.toArgsShape S.hentry S.hlookup
+
+/-- **External entry transport.** -/
+theorem compile_entry_ext (S : EntrySource V K F source regs p) (P : Ty α) (exits : List K)
+    {g : LambdaSSA.FiniteCFG F (CFG.Cyclic.Versioning.compile source).blocks.length exits.length
+      ((entryIns p P regs).map Prod.fst).length}
+    (accepted : compile source exits (fun i => ((entryIns p P regs).map Prod.fst)[i]) = some g) :
+    ∃ i : Fin (CFG.Cyclic.Versioning.compile source).blocks.length,
+      ((CFG.Cyclic.Versioning.compile source).blocks[i]).1 = S.entryLabel ∧
+      g.entry = .br (Fin.castAdd exits.length i)
+        (.pair (.bv ⟨0, by simp⟩) (capPack 1 (regs.map Prod.fst).length (by simp; omega))) :=
+  compile_entry_extG S.toArgsShape S.hentry S.hlookup P exits accepted
 
 end Entry
 
@@ -145,7 +165,7 @@ variable {V K : Type w} [DecidableEq V] [DecidableEq K] {α Φ : Type} [HasTy Φ
   {source : CFG V K Φ} {regs : List (V × Ty α)} {p : V}
 
 /-- **The compiled block at label `ℓ` is typed** at `ptys ℓ × packet`. -/
-theorem compileBlock_typedArgs (S : ArgsLayout V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
+theorem compileBlock_typedArgs (S : ArgsShape V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
     (D : Fin exits.length → Ty α) (ann : V → Option (Ty α)) (ℓ : K) (b : CFG.Block V K Φ)
     (hmem : (ℓ, b) ∈ source.blocks) (hb : argsBlockTypedD source exits regs ptys D ann ℓ b = true) :
     bodyTypedD (fun q => regsDecl regs ann q.1) (labelJump (argsLabelTy source exits regs ptys D))
@@ -187,7 +207,7 @@ theorem compileBlock_typedArgs (S : ArgsLayout V K Φ source regs p) (exits : Li
 
 /-- **Every row of a typed source is typed** at its label's row type, for
 any inputs: rows read only their own parameter. -/
-theorem compile_block_typedArgsN (S : ArgsLayout V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
+theorem compile_block_typedArgsN (S : ArgsShape V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
     (D : Fin exits.length → Ty α) (ann : V → Option (Ty α)) (hty : argsTypedD source exits regs ptys D ann = true)
     {n : Nat} (names : Fin n → V) (γ : BoundCtx (Ty α) n)
     {g : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile source).blocks.length exits.length n}
@@ -237,7 +257,7 @@ theorem compile_block_typedArgs (S : ArgsSource V K Φ source regs p) (exits : L
     (j : Fin (CFG.Cyclic.Versioning.compile source).blocks.length) :
     Nonempty (Body Φ (append (argsR source regs ptys) D) ((regsβ regs).snoc (argsR source regs ptys j))
       (g.block j)) :=
-  compile_block_typedArgsN S.toArgsLayout exits ptys D ann hty _ _ accepted j
+  compile_block_typedArgsN S.toArgsShape exits ptys D ann hty _ _ accepted j
 
 end Rows
 
@@ -273,7 +293,7 @@ theorem argsR_label {ptys : K → Ty α} {ℓ : K} {i : Fin (CFG.Cyclic.Versioni
 
 /-- **The direct typing witness** of a typed table, for any inputs and any
 typed entry jump. -/
-noncomputable def argsWitness (S : ArgsLayout V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
+noncomputable def argsWitness (S : ArgsShape V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
     (D : Fin exits.length → Ty α) (ann : V → Option (Ty α)) (hty : argsTypedD source exits regs ptys D ann = true)
     {n : Nat} (names : Fin n → V) (γ : BoundCtx (Ty α) n)
     {g : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile source).blocks.length exits.length n}
@@ -358,8 +378,8 @@ theorem argsIff_core (hvis : ∀ f : Φ, ¬ IsPure pe f)
   let r := argsRet (pe := pe) (regs := regs) source ptys hP hT
   let r' := argsRet (pe := pe) (regs := regs) source' ptys hP' hT
   have key := Witness.regionValidity_iff_obs_reparam hvis
-    (argsWitness S exits ptys D ann hty _ (regsβ ins) accepted hE da)
-    (argsWitness S' exits ptys D ann' hty' _ (regsβ ins) accepted' hE' da') hg hg' hβ
+    (argsWitness S.toArgsShape exits ptys D ann hty _ (regsβ ins) accepted hE da)
+    (argsWitness S'.toArgsShape exits ptys D ann' hty' _ (regsβ ins) accepted' hE' da') hg hg' hβ
     (isEnum_argsR₂ source ptys hP hT) (isEnum_argsR₂ source' ptys hP' hT)
     (fun j => (r j).enc) (fun j => (r j).dec) (fun j => (r j).encD) (fun j => (r j).decD) (fun j => (r j).ret)
     (fun j => (r j).encF) (fun j => (r j).decF)

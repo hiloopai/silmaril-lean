@@ -137,7 +137,7 @@ theorem compile_block_typedArgs' (S : ArgsSource V K Φ source regs p) (exits : 
   compile_block_typedArgs S exits ptys D ann hty accepted j
 
 /-- **Typed rows for any inputs**: rows read only their own parameter. -/
-theorem compile_block_typedArgsN' (S : ArgsLayout V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
+theorem compile_block_typedArgsN' (S : ArgsShape V K Φ source regs p) (exits : List K) (ptys : K → Ty α)
     (D : Fin exits.length → Ty α) (ann : V → Option (Ty α)) (hty : argsTypedD source exits regs ptys D ann = true)
     {n : Nat} (names : Fin n → V) (γ : BoundCtx (Ty α) n)
     {g : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile source).blocks.length exits.length n}
