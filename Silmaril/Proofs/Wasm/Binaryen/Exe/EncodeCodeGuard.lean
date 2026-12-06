@@ -9,19 +9,14 @@ namespace Silmaril.Proofs.Wasm.Binaryen.Exe
 open Silmaril.Wasm
 open Silmaril.Wasm.Binaryen.Exe
 
-theorem except_ok_bind {ε α β : Type} (x : α) (f : α → Except ε β) :
-    (Except.ok x >>= f) = f x := by
-  rfl
-
-/-- Production `encCode` succeeds when its component encodings and both strict u32 guards
-are supplied explicitly. -/
-theorem encCode_ok_of_parts {f : Func} {l e : List UInt8}
+/- Production `encCode` returns the explicit code-entry bytes under its component and guard
+premises. -/
+theorem encCode_eq_of_parts {f : Func} {l e : List UInt8}
     (hlocals : encLocals f.locals = .ok l)
     (hbody : encExpr f.body = .ok e)
     (hlocalsBound : f.locals.length < 2 ^ 32)
     (hcodeBound : (l ++ e).length < 2 ^ 32) :
-    ∃ out, encCode f = .ok out := by
-  refine ⟨encU (l ++ e).length ++ (l ++ e), ?_⟩
+    encCode f = .ok (encU (l ++ e).length ++ (l ++ e)) := by
   unfold encCode
   split
   · rw [hlocals, hbody]
@@ -34,5 +29,13 @@ theorem encCode_ok_of_parts {f : Func} {l e : List UInt8}
     · rfl
     · contradiction
   · contradiction
+
+theorem encCode_ok_of_parts {f : Func} {l e : List UInt8}
+    (hlocals : encLocals f.locals = .ok l)
+    (hbody : encExpr f.body = .ok e)
+    (hlocalsBound : f.locals.length < 2 ^ 32)
+    (hcodeBound : (l ++ e).length < 2 ^ 32) :
+    ∃ out, encCode f = .ok out :=
+  ⟨_, encCode_eq_of_parts hlocals hbody hlocalsBound hcodeBound⟩
 
 end Silmaril.Proofs.Wasm.Binaryen.Exe
