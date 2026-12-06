@@ -61,4 +61,24 @@ theorem SelectedPrefix.reachesArm {c : Capture} {e : Erased c} (s : SelectedPref
   obtain ⟨m', trace, footprint⟩ := s.tracesArm file labels base initialized literalFits runtime
   exact ⟨m', trace.reaches, footprint⟩
 
+theorem parseLoad_eq {e : EE} {s : BodyRead.Load} (checked : parseLoad e = some s) : loadTaskExpr s = e :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.parseLoad_eq checked
+
+theorem localFocus (file : Program) (labels : Labels) (ann : List Annot)
+    {m : Mem.Concrete.State} {c c' : Control} {k k' : List Frame} (plain : Interleave.Plain c')
+    (req : requestAux file labels m c k false =
+      if (SeqReach.focusMemory ann m).currentLocation == m.currentLocation then .next c' k'
+      else .next (.setLocation (SeqReach.focusMemory ann m).currentLocation c') k') :
+    MemoryTrace.Local file labels false ⟨c,k,m⟩ [] ⟨c',k',SeqReach.focusMemory ann m⟩ :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.localFocus file labels ann plain req
+
+theorem loadLocal (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
+    {m : Mem.Concrete.State} {id addr value : Int}
+    (global : env.lookup s.globalRef = some (.object (.pointer (.allocated id addr))))
+    (key : s.pointer.key = s.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
+    MemoryTrace.Local file labels false ⟨.effectExpr (loadTaskExpr s) env, k, m⟩ ["Load"]
+      ⟨.value (specified value), .annotations [⟨k.findSome? (fun | .excluded n => some n | _ => none),
+        [], false, addr, 4⟩] :: k, {loadFocused s m with lastUsed := some id}⟩ :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.loadLocal s file labels env k global key initialized
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard

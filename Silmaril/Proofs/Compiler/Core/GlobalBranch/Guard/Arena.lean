@@ -81,12 +81,13 @@ theorem parseLoad_eq {e : EE} {s : BodyRead.Load} (checked : parseLoad e = some 
   · cases checked; rfl
   · cases checked
 
-theorem loadTask (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env)
+theorem loadLocal (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
     {m : Mem.Concrete.State} {id addr value : Int}
     (global : env.lookup s.globalRef = some (.object (.pointer (.allocated id addr))))
     (key : s.pointer.key = s.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
-    Task file labels false ⟨.effectExpr (loadTaskExpr s) env, [], m⟩ ["Load"] (specified value)
-      [⟨none, [], false, addr, 4⟩] {loadFocused s m with lastUsed := some id} := by
+    Local file labels false ⟨.effectExpr (loadTaskExpr s) env, k, m⟩ ["Load"]
+      ⟨.value (specified value), .annotations [⟨k.findSome? (fun | .excluded n => some n | _ => none),
+        [], false, addr, 4⟩] :: k, {loadFocused s m with lastUsed := some id}⟩ := by
   let lit : PE := .mk s.ctypeAnn () (.val (.ctype (Mem.Concrete.intType s.objectAnn)))
   let arg : PE := .mk s.pointerAnn () (.sym s.pointer)
   let action : EE := .mk s.loadAnn (.action (.mk .pos (.mk s.actionLoc () (.load lit arg .na))))
@@ -103,38 +104,46 @@ theorem loadTask (s : BodyRead.Load) (file : Program) (labels : Labels) (env : E
     exact (initialized.location _).location _
   have hp : env'.lookup s.pointer = some v := Silmaril.Compile.Core.Verified.ConvInt.lookup_one key
   have first : Local file labels false
-      ⟨.effectExpr (.mk s.pureAnn (.pure left)) env, [.effectBind s.pattern action env], m⟩ []
-      ⟨.pureExpr left env, [.diagnosticLocation m.currentLocation, .effectBind s.pattern action env], middle⟩ := by
+      ⟨.effectExpr (.mk s.pureAnn (.pure left)) env, .effectBind s.pattern action env :: k, m⟩ []
+      ⟨.pureExpr left env, .diagnosticLocation m.currentLocation :: .effectBind s.pattern action env :: k, middle⟩ := by
     apply localFocus file labels s.pureAnn (plainPure _ _)
     simp [requestAux, awaitsScheduling, SeqReach.focusMemory]
     rfl
-  have second : Local file labels false ⟨.effectExpr action env', [], middle⟩ []
-      ⟨.pureExpr lit env', [.arguments (.memory .load) [] [arg] env'], ending⟩ := by
+  have second : Local file labels false ⟨.effectExpr action env', k, middle⟩ []
+      ⟨.pureExpr lit env', .arguments (.memory .load) [] [arg] env' :: k, ending⟩ := by
     apply localFocus file labels s.loadAnn (plainPure _ _)
     simp [action, requestAux, awaitsScheduling, arguments, SeqReach.focusMemory]
     rfl
   let tags : Mem.Concrete.Tags := ⟨file.tagDefs, ending.enumTypes⟩
   have rd := footprint.load tags s.objectAnn
   have ac := footprint.access tags s.objectAnn
-  refine ⟨[.annotations [⟨none, [], false, addr, 4⟩]], ?_, rfl⟩
   refine .head (.next (by simp [loadTaskExpr, left, action, lit, arg, requestAux, awaitsScheduling])
     (plainEffect _ _)) (first.trans ?_)
-  refine .head (.next (k' := [.diagnosticLocation m.currentLocation, .effectBind s.pattern action env])
+  refine .head (.next (k' := .diagnosticLocation m.currentLocation :: .effectBind s.pattern action env :: k)
     (by simp [left, requestAux, awaitsScheduling, global, v]) (plainValue v)) ?_
   refine .head (.next (Interleave.requestAux_value_diagnostic file labels middle v m.currentLocation _ false)
     (plainValue v)) ?_
   refine .head (.next (by simp [requestAux, awaitsScheduling, BodyRead.Load.pattern, matchPattern, env', v])
     (plainEffect action env')) (second.trans ?_)
-  refine .head (.next (k' := [.arguments (.memory .load) [] [arg] env'])
+  refine .head (.next (k' := .arguments (.memory .load) [] [arg] env' :: k)
     (by simp [lit, requestAux, awaitsScheduling, runtimeValue, ty]) (plainValue ty)) ?_
-  refine .head (.next (k' := [.arguments (.memory .load) [ty] [] env'])
+  refine .head (.next (k' := .arguments (.memory .load) [ty] [] env' :: k)
     (by simp [requestAux, awaitsScheduling]) (plainPure arg env')) ?_
-  refine .head (.next (k' := [.arguments (.memory .load) [ty] [] env'])
+  refine .head (.next (k' := .arguments (.memory .load) [ty] [] env' :: k)
     (by simp [arg, requestAux, awaitsScheduling, hp]) (plainValue v)) ?_
-  refine .head (.next (k' := []) (by simp [requestAux, awaitsScheduling])
+  refine .head (.next (k' := k) (by simp [requestAux, awaitsScheduling])
     (plainApply (.memory .load) [ty,v])) ?_
   refine .single (.memory (name := "Load") ?_)
   simp [requestAux, awaitsScheduling, memoryRequest, ty, v, tags, rd, ac, fromMemory, specified, ending]
+  rfl
+
+theorem loadTask (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env)
+    {m : Mem.Concrete.State} {id addr value : Int}
+    (global : env.lookup s.globalRef = some (.object (.pointer (.allocated id addr))))
+    (key : s.pointer.key = s.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
+    Task file labels false ⟨.effectExpr (loadTaskExpr s) env, [], m⟩ ["Load"] (specified value)
+      [⟨none, [], false, addr, 4⟩] {loadFocused s m with lastUsed := some id} :=
+  ⟨_, loadLocal s file labels env [] global key initialized, rfl⟩
 
 theorem effectPureLocal (file : Program) (labels : Labels) (ann : List Annot)
     {p : PE} {env : Env} {m : Mem.Concrete.State} {k : List Frame} {v : Val}
