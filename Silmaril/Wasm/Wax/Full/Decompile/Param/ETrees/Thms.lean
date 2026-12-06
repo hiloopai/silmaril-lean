@@ -26,10 +26,7 @@ labels). The production `Convert.decompile` of `etreesMod fs` returns
   exact;
 * `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. A call
   needs an existing callee whose parameters are exactly its operands' types; validation needs
-  that. `ty?` also encodes an **admissibility** restriction of this profile, which is not a Wasm
-  typing rule: operands of `select`, calls, blocks and `if` must have empty statement
-  prefixes, because those nodes have no prefix composition theorem yet. Production accepts such
-  modules; they are simply outside this profile.
+  that. There is no restriction on statement prefixes: every node of the profile composes them.
 
 There is no acyclicity condition. Nothing about the decompiler's output or success is assumed.
 
@@ -47,21 +44,19 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
   actual inner context `C.withLabel [t]`;
 * every well-typed body reifies with its statement prefix (`ReifiesP`, `reifies_etreeIn`). Prefixes
   compose by production's cut (`reifiesP_bin`, `reifiesP_fbin`, `reifiesP_fcmp`, `reifiesP_icmp`,
-  `reifiesP_funop`, `reifiesP_eqz`), and the function body converts to `ETree.stmts = pw.1 ++ [pw.2]`
-  (`forest_reifiedP`). So the module theorem covers production's hoisted output on the supported
-  paths: through integer and float binary operators, comparisons, float unary operators and `eqz`,
-  at any depth. Statement order and holes are exactly as production emits them;
+  `reifiesP_funop`, `reifiesP_eqz`, `reifiesP_select`, `reifiesP_call`, `reifiesP_block`,
+  `reifiesP_if`). The function body converts to `ETree.stmts = pw.1 ++ [pw.2]`
+  (`forest_reifiedP`). So the module theorem covers production's hoisted output through every node
+  of the profile, at any depth. Statement order and holes are exactly as production emits them;
 * validation, fold, the type fields and the function fields follow.
 
 `decompile_hetero`, `decompile_recursive`, `decompile_control`, `decompile_floats`, `decompile_fops`,
-`decompile_fcmp`, `decompile_select`, `decompile_funop`, `decompile_hoist`, `decompile_nested` and
-`decompile_eqzPrefix` are concrete instances checked by the kernel.
+`decompile_fcmp`, `decompile_select`, `decompile_funop`, `decompile_hoist`, `decompile_nested`,
+`decompile_eqzPrefix` and `decompile_nodePrefixes` are concrete instances checked by the kernel.
 
 **Scope:** floats appear as constants, parameters, results, call operands and block results.
 Not covered:
 
-* operands with statement prefixes under `select`, calls, blocks and `if` (excluded by
-  typing; production accepts them);
 * function-local declarations: every function declares no locals;
 * multi-value results and conversions;
 * float text readback;
@@ -271,5 +266,27 @@ theorem eqzPrefixFns_stmts :
       [Convert.mk (.get (Convert.ident (Convert.localName 0))), floatWax .f32 0x40800000#32,
        eqzWax (fcmpWax .lt Convert.hole (funopWax .sqrt Convert.hole))] := by
   rfl
+
+/-- Prefixes through calls, `select`, blocks and `if`, the shapes probed against production:
+* a call with a hoist in each argument position: `f_0(sqrt(4.0), x_1)`, and the cascade
+  `f_1(x_0, sqrt(4.0))`;
+* a `select` with a hoisting first operand;
+* a block with a prefixed body, under `+`;
+* an `if` with a prefixed condition and a prefixed branch;
+* a `select` whose condition hoists, so both arms become statements. -/
+def nodePrefixFns : List (String × EFn) :=
+  let sq : ETree := .funop .f32 .sqrt (.flt .f32 0x40800000#32)
+  let s2 : NumSig := ([.float .f32, .float .f32], .float .f32)
+  [("c1", (s2, .call 0 [sq, .local 1])),
+   ("c2", (s2, .call 1 [.local 0, sq])),
+   ("s", (s2, .sel sq (.local 1) (.int .i32 1))),
+   ("b", (s2, .fbin .f32 .add (.block (.float .f32) sq) (.local 0))),
+   ("i", (s2, .ite (.float .f32) (.fcmp .f32 .lt (.local 0) sq) sq (.local 1))),
+   ("sc", (s2, .sel (.local 0) (.local 1) (.fcmp .f32 .lt (.local 0) sq)))]
+
+/-- **Kernel-checked witness: statement prefixes through calls, `select`, blocks and `if`.** -/
+theorem decompile_nodePrefixes :
+    Convert.decompile (etreesMod nodePrefixFns) = .ok (etreesAst nodePrefixFns) :=
+  decompile_etreesMod nodePrefixFns (by decide) (by decide) (by decide) (by decide)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

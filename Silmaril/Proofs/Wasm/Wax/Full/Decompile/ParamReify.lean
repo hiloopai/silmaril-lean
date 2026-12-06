@@ -1245,4 +1245,228 @@ theorem reifiesP_eqz {C : Context} {t : IntType} {ca : List Instr} {xa : Fold.Te
       (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) pa (eqzWax wa) :=
   reifiesP_one ha (checkInstr_eqz C · t) (fun _ => rfl) rfl rfl (fun _ _ _ => rfl) (fun _ => rfl)
 
+/-! ## Statement prefixes through calls, `select`, blocks and `if` -/
+
+/-- The validation equation of a body checked against its own result type, for a prefixed body. -/
+theorem body_checkP {C : Context} {code : List Instr} {t : NumType} {x : Fold.Term}
+    {pre : List (Wax.Full.Instr Wax.Full.Loc)} {w : Wax.Full.Instr Wax.Full.Loc}
+    (h : ReifiesP C code t x pre w) :
+    checkSeq atomC tyOkC C [] false (some [Ty.num t]) code = some ([Ty.num t], [], 0) := by
+  have hc := h.check [] (some [Ty.num t]) []
+  rw [List.append_nil] at hc
+  rw [hc]
+  simp only [List.nil_append, checkSeq, endPad, Bool.false_eq_true, ↓reduceIte,
+    List.replicate_zero, resOk_num, Bool.and_true]
+  have hs : resSub C.toTypeCtx [Ty.num t] [Ty.num t] = true := resSub_num _ [t]
+  simp [hs]
+
+theorem check_argsP (C : Context) : ∀ (as : List (ReifiedP C)) (S : List CValType)
+    (g : Option (List CValType)) (rest : List Instr),
+    checkSeq atomC tyOkC C S false g (as.flatMap (·.code) ++ rest) =
+      checkSeq atomC tyOkC C (S ++ as.map (fun a => Ty.num a.nt)) false g rest
+  | [], S, g, rest => by simp
+  | a :: as, S, g, rest => by
+    rw [List.flatMap_cons, List.append_assoc, a.ok.check, check_argsP C as]
+    simp
+
+theorem fold_argsP (C : Context) : ∀ (as : List (ReifiedP C)) (S : List CValType)
+    (stk : List Fold.Entry) (rest : List Instr),
+    Fold.foldSeq Stack.oracle ⟨C, S, false⟩ stk (as.flatMap (·.code) ++ rest) =
+      Fold.foldSeq Stack.oracle ⟨C, S ++ as.map (fun a => Ty.num a.nt), false⟩
+        ((as.map (·.term)).reverse.map (·, 1) ++ stk) rest
+  | [], S, stk, rest => by simp
+  | a :: as, S, stk, rest => by
+    rw [List.flatMap_cons, List.append_assoc, a.ok.fold, fold_argsP C as]
+    simp
+
+theorem terms_argsP {C : Context} (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
+    ∀ as : List (ReifiedP C),
+      Convert.terms tys' d (as.map (·.term)) = .ok (ReifiedP.convs as)
+  | [] => rfl
+  | a :: as => by
+    simp only [List.map_cons, Convert.terms, a.ok.conv, terms_argsP tys' d as]
+    rfl
+
+/-- **A direct call on prefixed operands**: production's general cut over the operands. -/
+theorem reifiesP_call (C : Context) (f : FuncIdx) (d : DefType) (ps rs : Ty (.list .val))
+    (rt : NumType) (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some (ps, rs))
+    (as : List (ReifiedP C)) (hps : ps.toList = as.map fun a => Ty.num a.nt)
+    (hrs : rs.toList = [Ty.num rt]) :
+    ReifiesP C (as.flatMap (·.code) ++ [.call f]) rt
+      (.node (Fold.head (.call f)) 0 (as.map (·.term)) [])
+      (cutPre false (ReifiedP.convs as))
+      (Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName f.toNat))))
+        (cutOps false (ReifiedP.convs as)))) where
+  check S g rest := by
+    have hps' : ps.toList = (as.map (·.nt)).map (Ty.num ·) := by rw [hps, List.map_map]; rfl
+    have htys : as.map (fun a => Ty.num a.nt) = (as.map (·.nt)).map (Ty.num ·) := by
+      simp [List.map_map]
+    rw [List.append_assoc, check_argsP, htys, List.singleton_append,
+      check_call C S f d ps rs _ rt hf hd hps' hrs]
+  fold S stk rest := by
+    have hps' : ps.toList = (as.map (·.nt)).map (Ty.num ·) := by rw [hps, List.map_map]; rfl
+    have htys : as.map (fun a => Ty.num a.nt) = (as.map (·.nt)).map (Ty.num ·) := by
+      simp [List.map_map]
+    rw [List.append_assoc, fold_argsP, htys, List.singleton_append,
+      fold_call C S f d ps rs _ rt hf hd hps' hrs (as.map (·.term)) (by simp) stk rest]
+  conv tys' d' := by
+    simp only [Convert.term, terms_argsP, Convert.forests, bind, Except.bind, pure, Except.pure]
+    exact assemble_cut tys' d' (Fold.head (.call f)) (ReifiedP.convs as)
+      (by simp [ReifiedP.convs]; rfl) (by simp [ReifiedP.convs]; exact fun a _ => a.ok.noParams)
+      (by simp [ReifiedP.convs]) rfl
+  noParams := rfl
+
+/-- **`select` on prefixed operands**: the general cut over its three operands, with the condition
+tag first as production writes it. -/
+theorem reifiesP_select {C : Context} {nt : NumType} {ca cb cc : List Instr}
+    {xa xb xc : Fold.Term} {pa pb pc : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wa wb wc : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca nt xa pa wa) (hb : ReifiesP C cb nt xb pb wb)
+    (hc : ReifiesP C cc (.int .i32) xc pc wc) :
+    ReifiesP C (ca ++ cb ++ cc ++ [.select none]) nt
+      (.node (Fold.head (.select none)) 0 [xa, xb, xc] [])
+      (cutPre false [(pa, wa, []), (pb, wb, []), (pc, wc, [])])
+      (selectWax ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 2 Convert.hole)
+        ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 0 Convert.hole)
+        ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 1 Convert.hole)) where
+  check S g rest := by
+    simp only [List.append_assoc]
+    rw [ha.check, hb.check, hc.check]
+    simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero, List.append_assoc, List.cons_append, List.nil_append]
+    rw [checkInstr_select C S nt]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte]
+    have hs : List.take ((S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]).length - 3)
+        (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) = S := by simp
+    rw [show C.initLocals [] = C from rfl, hs]
+    have h3 : 3 - (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]).length = 0 := by simp
+    rw [h3]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num nt]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    simp only [List.append_assoc]
+    rw [ha.fold, hb.fold, hc.fold]
+    have hi := checkInstr_select C S nt
+    simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, List.append_assoc, List.cons_append,
+      List.nil_append, hi]
+    have hs : List.take ((S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]).length - 3)
+        (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) = S := by simp
+    simp only [List.length_cons, List.length_nil, hs, show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv, hb.conv, hc.conv]
+    simp only [bind, Except.bind, pure, Except.pure]
+    exact assemble_cut tys' d (Fold.head (.select none)) [(pa, wa, []), (pb, wb, []), (pc, wc, [])]
+      rfl (by simp [ha.noParams, hb.noParams, hc.noParams]) (by simp) rfl
+  noParams := rfl
+
+theorem checkInstr_blockP (C : Context) (S : List CValType) {code : List Instr} {t : NumType}
+    {x : Fold.Term} {pre : List (Wax.Full.Instr Wax.Full.Loc)} {w : Wax.Full.Instr Wax.Full.Loc}
+    (h : ReifiesP (C.withLabel [Ty.num t]) code t x pre w) :
+    checkInstr atomC tyOkC C S (.block (.value (.num t)) code) = some (.normal 0 [] [Ty.num t]) := by
+  have hr : resOk tyOkC C.toTypeCtx [] = true := rfl
+  simp only [checkInstr, blockType_num, hr, resOk_num, Bool.and_self, ↓reduceIte, body_checkP h,
+    localsOk_nil, stepA]
+  have : topSub C.toTypeCtx S [] = true := by
+    simp [topSub, resSub]; with_unfolding_all rfl
+  simp [this]
+
+/-- **A value-typed block with a prefixed body**: the body's prefix stays inside the block, whose
+own prefix is empty. -/
+theorem reifiesP_block {C : Context} {code : List Instr} {t : NumType} {x : Fold.Term}
+    {pre : List (Wax.Full.Instr Wax.Full.Loc)} {w : Wax.Full.Instr Wax.Full.Loc}
+    (h : ReifiesP (C.withLabel [Ty.num t]) code t x pre w) :
+    ReifiesP C [.block (.value (.num t)) code] t
+      (.node (Fold.head (.block (.value (.num t)) code)) 0 [] [[x]]) []
+      (Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L (pre ++ [w])))) where
+  check S g rest := by
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero]
+    rw [checkInstr_blockP C S h]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, Nat.sub_zero, List.take_length]
+    rw [show C.initLocals [] = C from rfl]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num t]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    have hc := checkInstr_blockP C S h
+    have hb : Fold.foldSeq Stack.oracle ⟨C.withLabel [Ty.num t], [], false⟩ [] code = [(x, 1)] := by
+      have := h.fold [] [] []
+      rw [List.append_nil] at this
+      rw [this]; rfl
+    simp only [Stack.oracle] at hb
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, Nat.sub_zero, List.take_length,
+      show C.initLocals [] = C from rfl, Fold.foldBodies, Stack.body, blockType_num, hb]
+    rfl
+  conv tys' d := by
+    have hh : Fold.head (.block (.value (.num t)) code) = .block (.value (.num t)) [] := rfl
+    simp only [Convert.term, Convert.terms, Convert.forests, h.conv, hh]
+    simp [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity,
+      Convert.needsUnfoldable, Convert.node, Convert.blockType, Convert.valType, Convert.labelIf]
+  noParams := rfl
+
+theorem checkInstr_ifP (C : Context) (S : List CValType) {ct ce : List Instr} {t : NumType}
+    {xt xe : Fold.Term} {pt pe : List (Wax.Full.Instr Wax.Full.Loc)}
+    {wt we : Wax.Full.Instr Wax.Full.Loc}
+    (ht : ReifiesP (C.withLabel [Ty.num t]) ct t xt pt wt)
+    (he : ReifiesP (C.withLabel [Ty.num t]) ce t xe pe we) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num (.int .i32)]) (.if_ (.value (.num t)) ct ce) =
+      some (.normal 1 [] [Ty.num t]) := by
+  have hr : resOk tyOkC C.toTypeCtx [] = true := rfl
+  simp only [checkInstr, blockType_num, hr, resOk_num, Bool.and_self, ↓reduceIte, body_checkP ht,
+    body_checkP he, localsOk_nil, stepA, List.nil_append]
+  have h' : topSub C.toTypeCtx (S ++ [Ty.num (.int .i32)]) [Ty.i32] = true :=
+    topSub_num C.toTypeCtx S [.int .i32]
+  simp [h']
+
+/-- **A value-typed `if` with prefixes**: the condition's prefix becomes the `if`'s prefix
+(production's capacity-1 cut), and each branch's prefix stays inside its branch. -/
+theorem reifiesP_if {C : Context} {cc ct ce : List Instr} {t : NumType} {xc xt xe : Fold.Term}
+    {pc pt pe : List (Wax.Full.Instr Wax.Full.Loc)} {wc wt we : Wax.Full.Instr Wax.Full.Loc}
+    (hc : ReifiesP C cc (.int .i32) xc pc wc)
+    (ht : ReifiesP (C.withLabel [Ty.num t]) ct t xt pt wt)
+    (he : ReifiesP (C.withLabel [Ty.num t]) ce t xe pe we) :
+    ReifiesP C (cc ++ [.if_ (.value (.num t)) ct ce]) t
+      (.node (Fold.head (.if_ (.value (.num t)) ct ce)) 0 [xc] [[xt], [xe]]) pc
+      (Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ wc (Convert.L (pt ++ [wt]))
+        (some (Convert.L (pe ++ [we]))))) where
+  check S g rest := by
+    rw [List.append_assoc, hc.check]
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero]
+    rw [checkInstr_ifP C S ht he]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, List.length_append,
+      List.length_cons, List.length_nil, Nat.add_sub_cancel, List.take_left']
+    rw [show C.initLocals [] = C from rfl, show 1 - (S.length + (0 + 1)) = 0 by omega]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num t]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    rw [List.append_assoc, hc.fold]
+    have hi := checkInstr_ifP C S ht he
+    have hbt : Fold.foldSeq Stack.oracle ⟨C.withLabel [Ty.num t], [], false⟩ [] ct = [(xt, 1)] := by
+      have := ht.fold [] [] []
+      rw [List.append_nil] at this
+      rw [this]; rfl
+    have hbe : Fold.foldSeq Stack.oracle ⟨C.withLabel [Ty.num t], [], false⟩ [] ce = [(xe, 1)] := by
+      have := he.fold [] [] []
+      rw [List.append_nil] at this
+      rw [this]; rfl
+    simp only [Stack.oracle] at hbt hbe
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hi, List.length_append, List.length_cons,
+      List.length_nil, Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl,
+      Fold.foldBodies, Stack.body, blockType_num, hbt, hbe]
+    rfl
+  conv tys' d := by
+    have hh : Fold.head (.if_ (.value (.num t)) ct ce) = .if_ (.value (.num t)) [] [] := rfl
+    simp only [Convert.term, Convert.terms, Convert.forests, hc.conv, ht.conv, he.conv, hh]
+    cases pc <;> simp [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity,
+      Convert.needsUnfoldable, hc.noParams, List.zipIdx, Convert.node, Convert.blockType,
+      Convert.valType, Convert.labelIf]
+  noParams := rfl
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

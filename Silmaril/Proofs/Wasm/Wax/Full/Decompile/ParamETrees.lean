@@ -62,14 +62,6 @@ theorem sigs_length (fs : List (String × EFn)) : (efnSigs fs).length = fs.lengt
 
 /-! ## Reification of bodies -/
 
-/-- An empty-prefix `ReifiesP` is a `Reifies`. -/
-theorem toR {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
-    {pre : List (Wax.Full.Instr Wax.Full.Loc)} {w : Wax.Full.Instr Wax.Full.Loc}
-    (h : ReifiesP C code nt x pre w) (hp : pre.isEmpty = true) : Reifies C code nt x w := by
-  rw [List.isEmpty_iff] at hp
-  subst hp
-  exact reifies_of_reifiesP h
-
 mutual
 /-- Reification with statement prefixes in any context with the body's locals and the module's
 function table: every well-typed tree reifies to its `pw`. Block and `if` bodies are reified in
@@ -150,10 +142,9 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
       · rename_i hbc
         simp only [Option.some.injEq] at h
         subst h
-        exact reifiesP_of_reifies (reifies_select
-          (toR (reifies_etreeIn fs hlen s hps C hloc hfun a _ ha) hbc.2.2.1)
-          (toR (reifies_etreeIn fs hlen s hps C hloc hfun b _ hbc.1) hbc.2.2.2.1)
-          (toR (reifies_etreeIn fs hlen s hps C hloc hfun c _ hbc.2.1) hbc.2.2.2.2))
+        exact reifiesP_select (reifies_etreeIn fs hlen s hps C hloc hfun a _ ha)
+          (reifies_etreeIn fs hlen s hps C hloc hfun b _ hbc.1)
+          (reifies_etreeIn fs hlen s hps C hloc hfun c _ hbc.2)
       · cases h
     · cases h
   | .funop t o a, r, h => by
@@ -184,7 +175,7 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
           have := (List.getElem?_eq_some_iff.mp hj).1
           rw [sigs_length] at this
           omega
-        obtain ⟨as, hcode, hterm, hwax, hnt⟩ :=
+        obtain ⟨as, hcode, hterm, hcs, hnt⟩ :=
           reifies_etreesIn fs hlen s hps C hloc hfun args s'.1 hargs
         have hf : C.funcs[(⟨Convert.idx j⟩ : Idx .func).toNat]? = some (sigDef s') := by
           rw [show (⟨Convert.idx j⟩ : Idx .func).toNat = j from Nat.mod_eq_of_lt hjl, hfun, hj]
@@ -192,17 +183,11 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
         have hpl : (nums s'.1).toList = as.map fun a => Ty.num a.nt := by
           rw [toList_nums, ← hnt, List.map_map]; rfl
         have hrl : (nums [s'.2]).toList = [Ty.num s'.2] := by rw [toList_nums]; rfl
-        have hc := reifies_call C ⟨Convert.idx j⟩ (sigDef s') _ _ s'.2 hf
+        have hc := reifiesP_call C ⟨Convert.idx j⟩ (sigDef s') _ _ s'.2 hf
           (funcOfDef_sig s') as hpl hrl
-        have e1 : callCode ⟨Convert.idx j⟩ as = (ETree.call j args).code := by
-          simp only [callCode, ETree.code, hcode]
-        have e2 : callTerm ⟨Convert.idx j⟩ as = (ETree.call j args).term := by
-          simp only [callTerm, ETree.term, hterm]
-        have e3 : callWax ⟨Convert.idx j⟩ as = (ETree.call j args).pw.2 := by
-          simp only [callWax, ETree.pw, hwax]
-          rw [show (⟨Convert.idx j⟩ : Idx .func).toNat = j from Nat.mod_eq_of_lt hjl]
-        rw [e1, e2, e3] at hc
-        exact reifiesP_of_reifies hc
+        rw [hcode, hterm, hcs,
+          show (⟨Convert.idx j⟩ : Idx .func).toNat = j from Nat.mod_eq_of_lt hjl] at hc
+        exact hc
       · cases h
     · cases h
   | .block t e, r, h => by
@@ -211,8 +196,7 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
     · rename_i he
       simp only [Option.some.injEq] at h
       subst h
-      exact reifiesP_of_reifies (reifies_block
-        (toR (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun e _ he.1) he.2))
+      exact reifiesP_block (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun e _ he)
     · cases h
   | .ite t c a b, r, h => by
     simp only [ETree.ty?] at h
@@ -220,12 +204,9 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
     · rename_i hcab
       simp only [Option.some.injEq] at h
       subst h
-      exact reifiesP_of_reifies (reifies_if
-        (toR (reifies_etreeIn fs hlen s hps C hloc hfun c _ hcab.1) hcab.2.2.2.1)
-        (toR (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun a _ hcab.2.1)
-          hcab.2.2.2.2.1)
-        (toR (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun b _ hcab.2.2.1)
-          hcab.2.2.2.2.2))
+      exact reifiesP_if (reifies_etreeIn fs hlen s hps C hloc hfun c _ hcab.1)
+        (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun a _ hcab.2.1)
+        (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun b _ hcab.2.2)
     · cases h
 
 theorem reifies_etreesIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
@@ -233,8 +214,8 @@ theorem reifies_etreesIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
     (hloc : ∀ k : Nat, C.locals[k]? = (s.1[k]?).map fun nt => (⟨.set, Ty.num nt⟩ : LocalType))
     (hfun : ∀ j : Nat, C.funcs[j]? = ((efnSigs fs)[j]?).map sigDef) :
     ∀ (args : List ETree) (ts : List NumType), ETree.tys? s.1 (efnSigs fs) args = some ts →
-      ∃ as : List (Reified C), as.flatMap (·.code) = ETree.codes args ∧
-        as.map (·.term) = ETree.terms args ∧ as.map (·.wax) = ETree.ws args ∧
+      ∃ as : List (ReifiedP C), as.flatMap (·.code) = ETree.codes args ∧
+        as.map (·.term) = ETree.terms args ∧ ReifiedP.convs as = ETree.cs args ∧
         as.map (·.nt) = ts
   | [], ts, h => by
     simp only [ETree.tys?, Option.some.injEq] at h
@@ -244,18 +225,16 @@ theorem reifies_etreesIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
     simp only [ETree.tys?] at h
     split at h
     · rename_i t ts' ha hr
-      split at h
-      · rename_i hemp
-        simp only [Option.some.injEq] at h
-        subst h
-        obtain ⟨as, h1, h2, h3, h4⟩ := reifies_etreesIn fs hlen s hps C hloc hfun rest ts' hr
-        refine ⟨⟨a.code, t, a.term, a.pw.2,
-          toR (reifies_etreeIn fs hlen s hps C hloc hfun a t ha) hemp⟩ :: as, ?_, ?_, ?_, ?_⟩
-        · simp [ETree.codes, h1]
-        · simp [ETree.terms, h2]
-        · simp [ETree.ws, h3]
-        · simp [h4]
-      · cases h
+      simp only [Option.some.injEq] at h
+      subst h
+      obtain ⟨as, h1, h2, h3, h4⟩ := reifies_etreesIn fs hlen s hps C hloc hfun rest ts' hr
+      refine ⟨⟨a.code, t, a.term, a.pw.1, a.pw.2,
+        reifies_etreeIn fs hlen s hps C hloc hfun a t ha⟩ :: as, ?_, ?_, ?_, ?_⟩
+      · simp [ETree.codes, h1]
+      · simp [ETree.terms, h2]
+      · simp only [ReifiedP.convs, List.map_cons, ETree.cs] at h3 ⊢
+        rw [h3]
+      · simp [h4]
     · cases h
 end
 

@@ -1141,9 +1141,8 @@ validator step and node equation.
 
 `exHoistLeft`, `exHoistRight` and `exHoistBoth` are kernel-checked nested instances.
 `Reify.Tests` checks the same three shapes against production's function body. The `ETree`
-module theorem uses it to cover hoisting on the supported paths (binary operators, comparisons
-and float unary operators, at any depth), in the next section under the numeric-signature
-profile.
+module theorem uses it to cover hoisting through every node of its profile, in the next section
+under the numeric-signature profile.
 
 ### Constant-tree modules with direct calls
 
@@ -1210,15 +1209,17 @@ made of these kinds of node:
 * float unary operators on non-foldable operands, as `funopWax` (`reifies_funop`). On a foldable
   operand production hoists it. `term_funop_foldable` and `forest_funop_foldable` state that
   output exactly at the conversion level;
-* statement prefixes on the supported paths (binary operators, comparisons and float unary
-  operators, at any depth): `ETree.pw` computes each tree's prefix and expression by
-  production's cut (`binPre`/`binArg`, `unPre`/`unArg`). A body's field statements are
-  `ETree.stmts = pw.1 ++ [pw.2]`. The proof reifies every well-typed body with `ReifiesP`. Operands
-  of `select`, calls, blocks and `if` must have empty prefixes (`eqz` passes a prefix through,
-  `reifiesP_eqz`). This is an admissibility
-  restriction of the profile, not a Wasm typing rule; production accepts such modules. Functions
-  declare no
-  locals;
+* statement prefixes through every node of the profile: `ETree.pw` computes each tree's prefix
+  and expression by production's cut:
+  * `binPre`/`binArg` at binary operators and comparisons;
+  * `unPre`/`unArg` at float unary operators;
+  * unchanged through `eqz` (`reifiesP_eqz`);
+  * the general cut over `select` and call operands (`reifiesP_select`, `reifiesP_call`);
+  * inside block and `if` bodies, with the `if` condition's prefix passed up (`reifiesP_block`,
+    `reifiesP_if`).
+
+  A body's field statements are `ETree.stmts = pw.1 ++ [pw.2]`. The proof reifies every
+  well-typed body with `ReifiesP`. Functions declare no locals;
 * integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
   `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,
   `reifies_select`);
@@ -1260,11 +1261,11 @@ kernel-checked instances:
 * hoisted and inline bodies in one module (`decompile_hoist`);
 * nested hoisting with production's cascade, through binary operators, comparisons, `i32`
   arithmetic and unary chains (`decompile_nested`, with `nestedFns_right_stmts`);
-* a prefix through `eqz` (`decompile_eqzPrefix`, with `eqzPrefixFns_stmts`). `ETrees.Tests` adds
+* a prefix through `eqz` (`decompile_eqzPrefix`, with `eqzPrefixFns_stmts`);
+* prefixes through calls, `select`, blocks and `if` (`decompile_nodePrefixes`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: operands with statement prefixes under `select`, calls, blocks and `if`;
-function-local declarations; integer unary operators,
+Not covered: function-local declarations; integer unary operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 

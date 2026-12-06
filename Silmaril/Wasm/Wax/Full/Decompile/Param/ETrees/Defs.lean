@@ -42,11 +42,12 @@ are no conversions.
 
 `ETree.pw e` is the statement prefix and expression that production conversion gives `e`.
 Operand prefixes are combined by production's cut: `binPre`/`binArg` at binary operators and
-comparisons, `unPre`/`unArg` at float unary operators, and unchanged through `eqz`. On those
-supported paths, hoisting cascades at any depth exactly as production does. As an admissibility
-restriction of the profile (not a Wasm typing rule), operands of `select`, calls, blocks and `if`
-must have empty prefixes; `ty?` checks this. `ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's
-statement list. Functions declare no locals.
+comparisons, `unPre`/`unArg` at float unary operators, unchanged through `eqz`, and by the
+general cut (`cutPre`/`cutOps`) over the operands of `select` and calls. A block or `if` branch
+keeps its body's prefix inside the body, and an `if`'s condition passes its prefix up. So
+hoisting cascades through every node of the profile exactly as production does.
+`ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's statement list. Functions declare no
+locals.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
 the functions have signatures `sigs`. A call needs function `j` to exist, with parameters exactly
@@ -109,9 +110,9 @@ end
 mutual
 /-- The statement prefix and expression of a tree, as production conversion computes them:
 the operands' prefixes are combined by production's cut (`binPre`/`binArg` for two operands,
-`unPre`/`unArg` under the float unary folding hazard); `eqz` passes its operand's prefix through.
-Nodes whose operands are admissible only with empty prefixes (`select`, calls, blocks, `if`) have
-an empty prefix. -/
+`unPre`/`unArg` under the float unary folding hazard, the general cut over `select` and call
+operands); `eqz` passes its operand's prefix through, a block keeps its body's prefix inside, and
+an `if` passes its condition's prefix up and keeps its branches' inside. -/
 def ETree.pw : ETree → List (Instr Loc) × Instr Loc
   | .local k => ([], Convert.mk (.get (Convert.ident (Convert.localName k))))
   | .int t b => ([], litWax t b)
@@ -120,22 +121,32 @@ def ETree.pw : ETree → List (Instr Loc) × Instr Loc
   | .fcmp _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, fcmpWax o (binArg a.pw.2 b.pw.1) b.pw.2)
   | .icmp _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, icmpWax o (binArg a.pw.2 b.pw.1) b.pw.2)
   | .eqz _ a => (a.pw.1, eqzWax a.pw.2)
-  | .sel a b c => ([], selectWax c.pw.2 a.pw.2 b.pw.2)
+  | .sel a b c =>
+    (cutPre false [(a.pw.1, a.pw.2, []), (b.pw.1, b.pw.2, []), (c.pw.1, c.pw.2, [])],
+      selectWax
+        ((cutOps false [(a.pw.1, a.pw.2, []), (b.pw.1, b.pw.2, []), (c.pw.1, c.pw.2, [])]).getD 2
+          Convert.hole)
+        ((cutOps false [(a.pw.1, a.pw.2, []), (b.pw.1, b.pw.2, []), (c.pw.1, c.pw.2, [])]).getD 0
+          Convert.hole)
+        ((cutOps false [(a.pw.1, a.pw.2, []), (b.pw.1, b.pw.2, []), (c.pw.1, c.pw.2, [])]).getD 1
+          Convert.hole))
   | .funop _ o a => (unPre a.pw.1 a.pw.2, funopWax o (unArg a.pw.2))
   | .hoist _ o a => (unPre a.pw.1 a.pw.2, funopWax o (unArg a.pw.2))
   | .bin _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, binBody o (binArg a.pw.2 b.pw.1) b.pw.2)
   | .call j args =>
-    ([], Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j))))
-      (ETree.ws args)))
-  | .block t e => ([], Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.pw.2])))
+    (cutPre false (ETree.cs args),
+      Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j))))
+        (cutOps false (ETree.cs args))))
+  | .block t e =>
+    ([], Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L (e.pw.1 ++ [e.pw.2]))))
   | .ite t c a b =>
-    ([], Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.pw.2 (Convert.L [a.pw.2])
-      (some (Convert.L [b.pw.2]))))
+    (c.pw.1, Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.pw.2
+      (Convert.L (a.pw.1 ++ [a.pw.2])) (some (Convert.L (b.pw.1 ++ [b.pw.2])))))
 
-/-- The expressions of a list of trees. -/
-def ETree.ws : List ETree → List (Instr Loc)
+/-- The converted operands of a list of trees: each prefix and expression, with no label uses. -/
+def ETree.cs : List ETree → List Convert.Conv
   | [] => []
-  | a :: as => a.pw.2 :: ETree.ws as
+  | a :: as => (a.pw.1, a.pw.2, []) :: ETree.cs as
 end
 
 /-- The expression projection of a tree: `e.pw.2`, the expression that follows the statement
@@ -147,9 +158,7 @@ trees.) -/
 abbrev ETree.wax (e : ETree) : Instr Loc := e.pw.2
 
 mutual
-/-- The type of a tree, if it is well typed and admissible. Admissibility, a restriction of this
-profile rather than of Wasm typing: operands of `select`, calls, blocks and `if` have empty
-prefixes (`pw.1`). -/
+/-- The type of a tree, if it is well typed. -/
 def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     ETree → Option Silmaril.Wasm.NumType
   | .local k => ps[k]?
@@ -168,8 +177,7 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
   | .sel a b c =>
     match a.ty? ps sigs with
     | some nt =>
-      if b.ty? ps sigs = some nt ∧ c.ty? ps sigs = some (.int .i32) ∧ a.pw.1.isEmpty = true ∧
-          b.pw.1.isEmpty = true ∧ c.pw.1.isEmpty = true then some nt else none
+      if b.ty? ps sigs = some nt ∧ c.ty? ps sigs = some (.int .i32) then some nt else none
     | none => none
   | .funop t _ a => if a.ty? ps sigs = some (.float t) then some (.float t) else none
   | .hoist t _ a => if a.ty? ps sigs = some (.float t) then some (.float t) else none
@@ -179,10 +187,9 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     match sigs[j]? with
     | some s => if ETree.tys? ps sigs args = some s.1 then some s.2 else none
     | none => none
-  | .block t e => if e.ty? ps sigs = some t ∧ e.pw.1.isEmpty = true then some t else none
+  | .block t e => if e.ty? ps sigs = some t then some t else none
   | .ite t c a b =>
-    if c.ty? ps sigs = some (.int .i32) ∧ a.ty? ps sigs = some t ∧ b.ty? ps sigs = some t ∧
-        c.pw.1.isEmpty = true ∧ a.pw.1.isEmpty = true ∧ b.pw.1.isEmpty = true then
+    if c.ty? ps sigs = some (.int .i32) ∧ a.ty? ps sigs = some t ∧ b.ty? ps sigs = some t then
       some t
     else none
 
@@ -192,7 +199,7 @@ def ETree.tys? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
   | [] => some []
   | a :: as =>
     match a.ty? ps sigs, ETree.tys? ps sigs as with
-    | some t, some ts => if a.pw.1.isEmpty then some (t :: ts) else none
+    | some t, some ts => some (t :: ts)
     | _, _ => none
 end
 

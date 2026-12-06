@@ -387,6 +387,55 @@ theorem reifiesP_eqz {C : Context} {t : Silmaril.Wasm.IntType} {ca : List Silmar
       (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) pa (eqzWax wa) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_eqz ha
 
+/-- **A direct call on prefixed operands**: production's general cut over the operands. -/
+theorem reifiesP_call (C : Context) (f : Silmaril.Wasm.FuncIdx) (d : DefType)
+    (ps rs : Ty (.list .val)) (rt : Silmaril.Wasm.NumType) (hf : C.funcs[f.toNat]? = some d)
+    (hd : funcOfDef? d = some (ps, rs)) (as : List (ReifiedP C))
+    (hps : ps.toList = as.map fun a => Ty.num a.nt) (hrs : rs.toList = [Ty.num rt]) :
+    ReifiesP C (as.flatMap (·.code) ++ [.call f]) rt
+      (.node (Fold.head (.call f)) 0 (as.map (·.term)) [])
+      (cutPre false (ReifiedP.convs as))
+      (Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName f.toNat))))
+        (cutOps false (ReifiedP.convs as)))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_call C f d ps rs rt hf hd as hps hrs
+
+/-- **`select` on prefixed operands**: the general cut over its three operands, with the condition
+tag first as production writes it. -/
+theorem reifiesP_select {C : Context} {nt : Silmaril.Wasm.NumType}
+    {ca cb cc : List Silmaril.Wasm.Instr} {xa xb xc : Fold.Term}
+    {pa pb pc : List (Wax.Full.Instr Loc)} {wa wb wc : Wax.Full.Instr Loc}
+    (ha : ReifiesP C ca nt xa pa wa) (hb : ReifiesP C cb nt xb pb wb)
+    (hc : ReifiesP C cc (.int .i32) xc pc wc) :
+    ReifiesP C (ca ++ cb ++ cc ++ [.select none]) nt
+      (.node (Fold.head (.select none)) 0 [xa, xb, xc] [])
+      (cutPre false [(pa, wa, []), (pb, wb, []), (pc, wc, [])])
+      (selectWax ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 2 Convert.hole)
+        ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 0 Convert.hole)
+        ((cutOps false [(pa, wa, []), (pb, wb, []), (pc, wc, [])]).getD 1 Convert.hole)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_select ha hb hc
+
+/-- **A value-typed block with a prefixed body**: the body's prefix stays inside the block. -/
+theorem reifiesP_block {C : Context} {code : List Silmaril.Wasm.Instr} {t : Silmaril.Wasm.NumType}
+    {x : Fold.Term} {pre : List (Wax.Full.Instr Loc)} {w : Wax.Full.Instr Loc}
+    (h : ReifiesP (C.withLabel [Ty.num t]) code t x pre w) :
+    ReifiesP C [.block (.value (.num t)) code] t
+      (.node (Fold.head (.block (.value (.num t)) code)) 0 [] [[x]]) []
+      (Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L (pre ++ [w])))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_block h
+
+/-- **A value-typed `if` with prefixes**: the condition's prefix becomes the `if`'s prefix, and
+each branch's prefix stays inside its branch. -/
+theorem reifiesP_if {C : Context} {cc ct ce : List Silmaril.Wasm.Instr}
+    {t : Silmaril.Wasm.NumType} {xc xt xe : Fold.Term} {pc pt pe : List (Wax.Full.Instr Loc)}
+    {wc wt we : Wax.Full.Instr Loc} (hc : ReifiesP C cc (.int .i32) xc pc wc)
+    (ht : ReifiesP (C.withLabel [Ty.num t]) ct t xt pt wt)
+    (he : ReifiesP (C.withLabel [Ty.num t]) ce t xe pe we) :
+    ReifiesP C (cc ++ [.if_ (.value (.num t)) ct ce]) t
+      (.node (Fold.head (.if_ (.value (.num t)) ct ce)) 0 [xc] [[xt], [xe]]) pc
+      (Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ wc (Convert.L (pt ++ [wt]))
+        (some (Convert.L (pe ++ [we]))))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_if hc ht he
+
 /-- A prefix-reified body converts, as a function body, to its prefix and then its expression. -/
 theorem forest_reifiedP {C : Context} {code : List Silmaril.Wasm.Instr}
     {nt : Silmaril.Wasm.NumType} {x : Fold.Term} {pre : List (Wax.Full.Instr Loc)}

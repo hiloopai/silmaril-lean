@@ -141,6 +141,20 @@ def cutOps (haz : Bool) (cs : List Convert.Conv) : List (Wax.Full.Instr Loc) :=
   List.replicate (cs.take (cutAt haz cs)).length Convert.hole ++
     (cs.drop (cutAt haz cs)).map (·.2.1)
 
+/-- One operand with a statement prefix: its code, numeric type, fold tree, prefix and Wax
+expression. -/
+structure ReifiedP (C : Context) where
+  code : List Silmaril.Wasm.Instr
+  nt : Silmaril.Wasm.NumType
+  term : Fold.Term
+  pre : List (Wax.Full.Instr Loc)
+  wax : Wax.Full.Instr Loc
+  ok : ReifiesP C code nt term pre wax
+
+/-- The converted operands of a list of prefixed operands. -/
+def ReifiedP.convs {C : Context} (as : List (ReifiedP C)) : List Convert.Conv :=
+  as.map fun a => (a.pre, a.wax, [])
+
 /-- The prefix of a two-operand node without a folding hazard. -/
 def binPre (pa : List (Wax.Full.Instr Loc)) (wa : Wax.Full.Instr Loc)
     (pb : List (Wax.Full.Instr Loc)) : List (Wax.Full.Instr Loc) :=

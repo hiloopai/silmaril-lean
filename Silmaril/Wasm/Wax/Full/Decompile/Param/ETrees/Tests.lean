@@ -177,7 +177,7 @@ def sqrtNeg : List (String × EFn) :=
 #guard onlyBody sqrtNeg ==
   some [funopWax .neg (ETree.local 0).wax, funopWax .sqrt Convert.hole]
 
--- Nested hoisting on the supported paths (binary operators, comparisons, float unary operators):
+-- Nested hoisting through binary operators, comparisons and float unary operators:
 -- production's cascade, as `ETree.pw` computes it.
 def l4 : ETree := .flt .f32 0x40800000#32
 def nested : List (String × EFn) :=
@@ -200,16 +200,32 @@ def hoistNested : List (String × EFn) :=
   [("a", (([.float .f64], .float .f64),
      .fbin .f64 .add (.hoist .f64 .sqrt (.funop .f64 .neg (.local 0))) (.local 0)))]
 #guard typesOk hoistNested && decompilesOk hoistNested && validates hoistNested
--- Outside the admissible profile (a profile restriction, not Wasm typing): an operand with a
--- prefix under a call, `select`, block or `if` is not typed, although production accepts the
--- module.
-def callPre : List (String × EFn) :=
-  [("a", (([.float .f32], .float .f32), .call 0 [.funop .f32 .sqrt l4]))]
+-- Prefixes through calls, `select`, blocks and `if`, as production emits them.
+def sqT : ETree := .funop .f32 .sqrt l4
+def s2 : NumSig := ([.float .f32, .float .f32], .float .f32)
+def nodes : List (String × EFn) :=
+  [("c1", (s2, .call 0 [sqT, .local 1])),
+   ("c2", (s2, .call 1 [.local 0, sqT])),
+   ("s", (s2, .sel sqT (.local 1) (.int .i32 1))),
+   ("b", (s2, .fbin .f32 .add (.block (.float .f32) sqT) (.local 0))),
+   ("i", (s2, .ite (.float .f32) (.fcmp .f32 .lt (.local 0) sqT) sqT (.local 1))),
+   ("sc", (s2, .sel (.local 0) (.local 1) (.fcmp .f32 .lt (.local 0) sqT)))]
+#guard nodes.length == 6
+#guard typesOk nodes && decompilesOk nodes && validates nodes
+-- The call cascade, spelled out: `x_0` becomes a statement and a hole.
+#guard (ETree.call 1 [.local 0, sqT]).stmts ==
+  [(ETree.local 0).wax, floatWax .f32 0x40800000#32,
+   Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName 1))))
+     [Convert.hole, funopWax .sqrt Convert.hole])]
+-- A block keeps its body's prefix inside, so the block itself has no prefix.
+#guard (ETree.block (.float .f32) sqT).pw.1 == []
+-- An `if`'s condition passes its prefix up; its branches keep theirs inside.
+#guard (ETree.ite (.float .f32) (.fcmp .f32 .lt (.local 0) sqT) sqT (.local 1)).pw.1 ==
+  [(ETree.local 0).wax, floatWax .f32 0x40800000#32]
 def eqzPre : List (String × EFn) :=
   [("a", (([], .int .i32), .eqz .i32 (.bin .i32 .add (.int .i32 1) (.int .i32 2))))]
-#guard !typesOk callPre && validates callPre
 #guard typesOk eqzPre
--- A prefix through `eqz` is admissible and matches production.
+-- A prefix through `eqz` matches production.
 def eqzHoist : List (String × EFn) :=
   [("a", (([.float .f32], .int .i32), .eqz .i32 (.fcmp .f32 .lt (.local 0) (.funop .f32 .sqrt l4))))]
 #guard typesOk eqzHoist && decompilesOk eqzHoist && validates eqzHoist
