@@ -143,18 +143,47 @@ def Local.checkReturn (s : Scope) (n : Nat) (p : Path) (b : Body) (id : ActionId
     | _ => none
   | _,_ => none
 
-def Admitted.check (s : Scope) (n : Nat) (p : Path) (f : Frame) (b : Bool) (g l r t : ActionId) :
-    Option (PLift (Admitted s n p f b g l r t)) := do
-  let ⟨hc⟩ ← Local.check s (n+3) (p ++ [0,0,0]) f.cmp [g] false
-  let ⟨ht⟩ ← (Local.checkTruth s (n+2) (p ++ [0,0,1,0]) f.test).orElse
+/-- The bound guard comparison has two literal-pair handoffs enclosing
+one positive load. Name its actual leaf and all sequence children at the
+expanded paths. The pure continuations introduce no order or activity. -/
+def Local.checkComparison (s : Scope) (n : Nat) (p : Path) (body : Body) (id : ActionId) :
+    Option (PLift (Local s n p body [id] false)) :=
+  match n,body with
+  | _+7, .mk _ (.bound (.mk _ (.wseq _ (.mk _ (.unseq
+      [.mk _ (.wseq _ (.mk _ (.unseq
+        [.mk _ (.wseq _ (.mk _ (.pure _)) (.mk _ (.action (.mk .pos (.mk _ _ (.load ..)))))),
+         .mk _ (.pure _)])) (.mk _ (.pure _))),
+       .mk _ (.pure _)])) (.mk _ (.pure _))))) => do
+    let ⟨a,ha⟩ ← (s.uid (p ++ [0,0])).attach
+    let ⟨b,hb⟩ ← (s.uid (p ++ [0,1])).attach
+    let ⟨c,hc⟩ ← (s.uid (p ++ [0,0,0,0])).attach
+    let ⟨d,hd⟩ ← (s.uid (p ++ [0,0,0,1])).attach
+    let ⟨e,he⟩ ← (s.uid (p ++ [0,0,0,0,0,0])).attach
+    let ⟨f,hf⟩ ← (s.uid (p ++ [0,0,0,0,0,1])).attach
+    if hi : s.leaf (p ++ [0,0,0,0,0,1]) = some id then
+      let load := Order.Tree.seq .weak e f .silent (.leaf id true)
+      let inner := Order.Tree.seq .weak c d (.join load (.join .silent .silent)) .silent
+      let tree := Order.Tree.seq .weak a b (.join inner (.join .silent .silent)) .silent
+      some ⟨⟨by simp [eval,Eval.seq,Eval.guard,child,List.append_assoc,hi],⟨tree,by
+        simp [Order.resolve,tree,inner,load,child,List.append_assoc,ha,hb,hc,hd,he,hf,hi],rfl,rfl⟩⟩⟩
+    else none
+  | _,_ => none
+
+def Admitted.check (s : Scope) (n : Nat) (p : Path) (f : Frame) (b : Bool) (g l r t : ActionId)
+    (structuralOnly : Bool := false) : Option (PLift (Admitted s n p f b g l r t)) := do
+  let choose {α : Type} (shape : Option α) (replay : Unit → Option α) :=
+    if structuralOnly then shape else shape.orElse replay
+  let ⟨hc⟩ ← choose (Local.checkComparison s (n+3) (p ++ [0,0,0]) f.cmp g)
+    (fun _ => Local.check s (n+3) (p ++ [0,0,0]) f.cmp [g] false)
+  let ⟨ht⟩ ← choose (Local.checkTruth s (n+2) (p ++ [0,0,1,0]) f.test)
     (fun _ => Local.check s (n+2) (p ++ [0,0,1,0]) f.test [] false)
-  let ⟨hl⟩ ← (Local.checkStoreArm s (n+1) (p ++ [0,0,1,1,0]) f.yes l).orElse
+  let ⟨hl⟩ ← choose (Local.checkStoreArm s (n+1) (p ++ [0,0,1,1,0]) f.yes l)
     (fun _ => Local.check s (n+1) (p ++ [0,0,1,1,0]) f.yes [l] false)
-  let ⟨hr⟩ ← (Local.checkStoreArm s (n+1) (p ++ [0,0,1,1,1]) f.no r).orElse
+  let ⟨hr⟩ ← choose (Local.checkStoreArm s (n+1) (p ++ [0,0,1,1,1]) f.no r)
     (fun _ => Local.check s (n+1) (p ++ [0,0,1,1,1]) f.no [r] false)
-  let ⟨he⟩ ← (Local.checkReturn s (n+4) (p ++ [0,1]) f.ret t).orElse
+  let ⟨he⟩ ← choose (Local.checkReturn s (n+4) (p ++ [0,1]) f.ret t)
     (fun _ => Local.check s (n+4) (p ++ [0,1]) f.ret [t] true)
-  let ⟨hs⟩ ← (Local.checkPureSave s (n+5) (p ++ [1]) f.save).orElse
+  let ⟨hs⟩ ← choose (Local.checkPureSave s (n+5) (p ++ [1]) f.save)
     (fun _ => Local.check s (n+5) (p ++ [1]) f.save [] false)
   if h : s.condition (p ++ [0,0,1,1]) f.condition = some b then
     some ⟨⟨hc,ht,hl,hr,he,hs,h⟩⟩

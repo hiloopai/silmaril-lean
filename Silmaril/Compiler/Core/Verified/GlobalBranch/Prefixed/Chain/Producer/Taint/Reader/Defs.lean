@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Complete.ReaderFrame.Defs
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Taint.Return.Defs
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Taint.Comparison.Defs
 
 @[expose] public section
 
@@ -146,12 +147,32 @@ def checkArm (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
     let ⟨o,h⟩ ← (Taint.walkWith s expand n p env body).attach
     if q : o.deps.ctrl = [] then return ⟨o,h,q⟩ else none
 
+/-- Prefer the structural comparison proof; keep replay for other
+supported shapes or pure tables. -/
+def checkCmp (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
+    (env : Taint.Env) (body : Body) (g : Nat) : Option {o : Taint.Output //
+      Taint.walkWith s expand n p env body = some o ∧ o.atoms = [g] ∧ o.deps.ctrl = []} :=
+  match checkComparisonTaint s expand n p env body g with
+  | some ⟨o,h,a,d⟩ => some ⟨o,h,a,by simp [d,Taint.noDeps]⟩
+  | none => do
+    let ⟨o,h⟩ ← (Taint.walkWith s expand n p env body).attach
+    if q : o.atoms = [g] ∧ o.deps.ctrl = [] then return ⟨o,h,q⟩ else none
+
+/-- The branch condition must read the actual Boolean test binder. -/
+def checkConditionRead (expand : Expansions) (n : Nat) (p : Path) (f : Frame) (t : Taint.Output)
+    (g : Nat) (b : t.atoms = [g]) : Option (PLift (let e := Taint.bind t.env t.atoms f.testPat
+        Taint.pureWith (expand (p ++ [0,0,1,1])) (n+1) [] e f.condition = some ⟨e,[g]⟩)) :=
+    match f.testPat, f.condition with
+    | .mk _ (.base (some x,.boolean)), .mk _ .boolean (.sym y) =>
+      if h : y.key = x.key then some ⟨by simp [Taint.pureWith,Taint.bind,Taint.put,h,b]⟩ else none
+    | _, _ => none
+
 /-- Check the designated local subexpressions using the supplied
 occurrence-specific expansions. `condition` must read the `test` binder,
 not a supplied taint-atom expression. -/
 def TaintCuts.check (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
     (env : Taint.Env) (f : Frame) (g : Nat) (resultId : Option Nat := none) : Option (TaintCuts s expand n p env f g) := do
-  let ⟨c,hc⟩ ← (Taint.walkWith s expand (n+3) (p ++ [0,0,0]) env f.cmp).attach
+  let ⟨c,hc,a,qc⟩ ← checkCmp s expand (n+3) (p ++ [0,0,0]) env f.cmp g
   let ⟨t,ht,b,qt⟩ ← checkTest s expand (n+2) (p ++ [0,0,1,0]) (Taint.bind c.env c.atoms f.branchPat) f.test g
   let e := Taint.bind t.env t.atoms f.testPat
   let ⟨l,hl,ql⟩ ← checkArm s expand (n+1) (p ++ [0,0,1,1,0]) e f.yes
@@ -162,18 +183,10 @@ def TaintCuts.check (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
       (fun h => ⟨⟨h.value.env,[],Taint.noDeps⟩,h.walkEq⟩)).orElse
         (fun _ => (Taint.walkWith s expand (n+4) (p ++ [0,1]) eRet f.ret).attach)
   let ⟨u,hu,qu⟩ ← checkSave s expand (n+5) (p ++ [1]) (Taint.bind k.env k.atoms f.wrapPat) f.save
-  if h : c.atoms = [g] ∧ c.deps.ctrl = [] ∧ k.deps.ctrl = [] then
-    let ⟨cv⟩ ← conditionRead expand n p f t g b
-    some ⟨c,t,l,r,k,u,hc,ht,hl,hr,hk,hu,h.1,b,cv,h.2.1,qt,ql,qr,h.2.2,qu⟩
+  if h : k.deps.ctrl = [] then
+    let ⟨cv⟩ ← checkConditionRead expand n p f t g b
+    some ⟨c,t,l,r,k,u,hc,ht,hl,hr,hk,hu,a,b,cv,qc,qt,ql,qr,h,qu⟩
   else none
-where
-  conditionRead expand n p f (t : Taint.Output) g (b : t.atoms = [g]) :
-      Option (PLift (let e := Taint.bind t.env t.atoms f.testPat
-        Taint.pureWith (expand (p ++ [0,0,1,1])) (n+1) [] e f.condition = some ⟨e,[g]⟩)) :=
-    match f.testPat, f.condition with
-    | .mk _ (.base (some x,.boolean)), .mk _ .boolean (.sym y) =>
-      if h : y.key = x.key then some ⟨by simp [Taint.pureWith,Taint.bind,Taint.put,h,b]⟩ else none
-    | _, _ => none
 
 /-- Local memory-candidate checks on each cut. In particular the two arm
 checks use different environments, and the return check includes the
@@ -184,5 +197,24 @@ def TaintCuts.MemoryClean {s expand n p env f g} (c : TaintCuts s expand n p env
 instance {s expand n p env f g} (c : TaintCuts s expand n p env f g) : Decidable c.MemoryClean := by
   unfold TaintCuts.MemoryClean
   infer_instance
+
+/-- All six local taint proofs, without replay fallback or tests of their
+returned dependency lists. Pure converter lookups/computations remain
+explicit, as do UID, leaf, and child-cache bindings. -/
+def TaintCuts.checkStructural (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
+    (env : Taint.Env) (f : Frame) (g result : Nat) : Option {c : TaintCuts s expand n p env f g // c.MemoryClean} := do
+  let ⟨c,hc,a,dc⟩ ← checkComparisonTaint s expand (n+3) (p ++ [0,0,0]) env f.cmp g
+  let ⟨t,ht,b,dt⟩ ← checkTruthTaint s expand (n+2) (p ++ [0,0,1,0]) (Taint.bind c.env c.atoms f.branchPat) f.test g
+  let ⟨cv⟩ ← checkConditionRead expand n p f t g b
+  let ⟨l,hl,dl⟩ ← checkStoreArmTaint s expand (n+1) (p ++ [0,0,1,1,0]) (Taint.bind t.env t.atoms f.testPat) f.yes
+  let ⟨r,hr,dr⟩ ← checkStoreArmTaint s expand (n+1) (p ++ [0,0,1,1,1]) l.env f.no
+  let k ← checkReturnTaint s expand (n+4) (p ++ [0,1])
+    (Taint.bind r.env (Taint.union l.atoms r.atoms) f.startPat) f.ret result
+  let e := Taint.bind k.value.env [] f.wrapPat
+  let ⟨hs⟩ ← checkUndefSave s expand (n+5) (p ++ [1]) e f.save
+  let cuts : TaintCuts s expand n p env f g :=
+    ⟨c,t,l,r,⟨k.value.env,[],Taint.noDeps⟩,⟨e,[],Taint.noDeps⟩,
+      hc,ht,hl,hr,k.walkEq,hs,a,b,cv,by simp [dc,dt,dl,dr,Taint.noDeps]⟩
+  return ⟨cuts,by simp [MemoryClean,cuts,dc,dt,dl,dr,Taint.noDeps]⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.ReaderFrame

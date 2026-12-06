@@ -198,10 +198,26 @@ load atom. The pure result and its full environment are retained. The
 syntactic unit epilogue, not the invocation, accounts for the empty
 atoms at the outer return cut. This is independent of `Esave`.
 
-The checked comparison still replays its subexpression. The structural
-alternatives retain the older replay fallback when their shapes or local
-lookup assumptions do not suffice. The virtual pure rename/inline
-supplies remain external and are used by the local pure computation.
-The memory theorem remains conditional on the local reader checks.
-Upstream allocation, SSA and solver realization remain separate; there
-is no whole-checker parity claim.
+`Local.checkComparison` derives the single guard-load order tree from
+its two literal-pair handoffs and the actual child UIDs and leaf. The
+taint recognizer reads the clean global through the typed pointer
+binder and checks the ranked guard-load occurrence. For each comparison,
+it copies the union of that atom and the clean literal to both tuple
+binders, checks the specified-case binder keys, and evaluates only the
+two typed converter payloads at their actual pure paths. Their local
+singleton results propagate through the equality and literal
+alternatives by construction. No whole comparison subwalk is compared.
+
+`structuralRun` uses all six local structural admissions with no replay
+fallback in the cut checks. It runs the actual scoped producer as the
+reference, then derives ordered raw and static projected addr, data and
+ctrl agreement without comparing any final dependency lists. The pure
+converter atom/lookup checks, UID and run-depth supplies, child-cache
+reads and model choices remain explicit. The narrower structural
+recognizers do not claim completeness: the older entry points retain
+replay fallback when a shape or lookup does not suffice. The typed
+zero-, one-, and two-prefix cases and noncanonical decoded choices
+exercise the no-fallback path. Negative tests include low fuel, missing
+leaf/global/inline lookup, erased guard atoms and a substituted return
+argument naming the wrong binder. Upstream allocation, SSA and solver
+realization remain separate; there is no whole-checker parity claim.

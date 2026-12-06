@@ -44,7 +44,8 @@ def Cut (a : Ranked.Projection q slot) (s : Continuation.Scope) (n : Nat) : Prop
     s.leaf (root ++ r.noPath) = some z ∧ s.leaf (root ++ r.resultPath) = some t ∧
     ReaderFrame.Admitted s n root f (Ranked.taken q.body.spine a.initValue) g y z t
 
-def checkCut (a : Ranked.Projection q slot) (s : Continuation.Scope) (n : Nat) : Option (PLift (Cut a s n)) := do
+def checkCut (a : Ranked.Projection q slot) (s : Continuation.Scope) (n : Nat)
+    (structuralOnly : Bool := false) : Option (PLift (Cut a s n)) := do
   let r := q.body.spine.reader
   let root := q.body.spine.readerPath
   let ⟨f,hf⟩ ← (ReaderFrame.split r.source).attach
@@ -52,7 +53,7 @@ def checkCut (a : Ranked.Projection q slot) (s : Continuation.Scope) (n : Nat) :
   let ⟨y,hy⟩ ← (s.leaf (root ++ r.yesPath)).attach
   let ⟨z,hz⟩ ← (s.leaf (root ++ r.noPath)).attach
   let ⟨t,ht⟩ ← (s.leaf (root ++ r.resultPath)).attach
-  let ⟨h⟩ ← ReaderFrame.Admitted.check s n root f (Ranked.taken q.body.spine a.initValue) g y z t
+  let ⟨h⟩ ← ReaderFrame.Admitted.check s n root f (Ranked.taken q.body.spine a.initValue) g y z t structuralOnly
   return ⟨⟨f,g,y,z,t,hf,hg,hy,hz,ht,h⟩⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Generic.GuardJoin
