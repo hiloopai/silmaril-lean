@@ -29,7 +29,10 @@ This closes the function entry over the dispatcher results of `OpTreeElab` and
 * `elabAt_shaped`: the dispatcher returns `e.typedAt i c`, which keeps `i`'s locations and
   hints. The store facts are those of `elabAt_noRot`.
 * `elabFuncWith_shaped`: `elabFuncWith` with parameter identifiers `x0` and `x1` at any
-  locations, as long as they are named `x_0` and `x_1`, returns `[e.typedAt i 3]`.
+  locations, as long as they are named `x_0` and `x_1`, returns `[e.typedAt i 3]` together
+  with a concrete store `st`. It has `3 + e.leaves` nodes; the setup's parameter and result
+  cells 0–2 are roots holding `valtype ⟨vt, none⟩`; and `StoreInv st 3` holds. So every
+  tree cell holds that type (`find_bounds`), which is the store interface for typed lowering.
 * `elabFuncWith_of_reloc`: the same, starting from a **body** `i` with
   `relocInstr l i = relocInstr l e.wax`. This is not an end-to-end parse statement: relating a
   parse of the rendered source to such a body is a separate obligation.
@@ -128,7 +131,9 @@ theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ st, Elab.run fenv (elabFuncWith cfg
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
-        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) :=
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped
     cfg fenv t e i hsh hd loc x0 x1 hx0 hx1
 
@@ -139,7 +144,9 @@ theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wa
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ st, Elab.run fenv (elabFuncWith cfg
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
-        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) :=
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   elabFuncWith_shaped cfg fenv t (OpTree.shaped_of_reloc l e he i hi) hd loc x0 x1 hx0 hx1
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

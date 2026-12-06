@@ -398,7 +398,10 @@ theorem elabFuncWithBody_shaped (cfg : Config) (env : ModuleEnv) (t : Silmaril.W
     (hr : s.store.get r = .valtype ⟨Convert.numType (.int t), none⟩) :
     ∃ s', ((elabFuncWithBody cfg [Convert.numType (.int t)] [i] loc none #[r]).run env).run
         s =
-      .ok ([e.typedAt i s.store.nodes.size], s') := by
+      .ok ([e.typedAt i s.store.nodes.size], s') ∧
+      s'.store.nodes.size = s.store.nodes.size + e.leaves ∧
+      StoreInv s'.store s.store.nodes.size ⟨Convert.numType (.int t), none⟩ ∧
+      ∀ j, j < s.store.nodes.size → s'.store.nodes[j]? = s.store.nodes[j]? := by
   have hT : (⟨Convert.numType (.int t), none⟩ : IValType).typ = .i32 ∨
       (⟨Convert.numType (.int t), none⟩ : IValType).typ = .i64 := numType_int t
   let L : LabelInfo := ⟨none, some #[r], [], false⟩
@@ -440,14 +443,16 @@ theorem elabFuncWithBody_shaped (cfg : Config) (env : ModuleEnv) (t : Silmaril.W
     _ none none (numType_int t) hr' hv
   simp only [ReaderT.run, StateT.run, hooksOf, Option.map] at hcv
   rw [hcv]
-  exact ⟨_, rfl⟩
+  exact ⟨_, rfl, hsz, hinv, hag⟩
 
 theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
     {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) (hd : e.depth ≤ 99999) (loc : Loc)
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ st, Elab.run fenv (elabFuncWith cfg
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
-        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) := by
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) := by
   have hres := fun l s => resolveValType_int l t fenv s
   simp only [ReaderT.run, StateT.run] at hres
   simp only [Elab.run, elabFuncWith, withScope, List.forIn_cons, List.forIn_nil, List.mapM_cons,
@@ -487,10 +492,17 @@ theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm
     · simp [S0] at h
     · simp [S0] at h
     · exact absurd hc (Nat.not_lt.mpr (Nat.le_add_left 3 c))
-  obtain ⟨s', hbody⟩ :=
+  obtain ⟨s', hbody, hsz, hinv, hag⟩ :=
     elabFuncWithBody_shaped cfg fenv t hsh hd loc 2 S0 hS hD (hget 2 (by decide))
   simp only [ReaderT.run, StateT.run] at hbody
+  have h3 : S0.store.nodes.size = 3 := rfl
   rw [hbody]
-  exact ⟨_, rfl⟩
+  refine ⟨_, rfl, by rw [hsz, h3], h3 ▸ hinv, fun j hj => ?_⟩
+  rw [hag j (by rw [h3]; exact hj)]
+  rcases j with _ | _ | _ | j
+  · rfl
+  · rfl
+  · rfl
+  · exact absurd hj (Nat.not_lt.mpr (Nat.le_add_left 3 j))
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry
