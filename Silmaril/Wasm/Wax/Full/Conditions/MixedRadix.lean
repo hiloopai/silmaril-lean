@@ -9,7 +9,8 @@ namespace Silmaril.Wasm.Wax.Full.Conditions
 
 /-- Appending one variable groups the mixed-radix enumeration into contiguous blocks.
 Within block `d`, index `k` decodes to the configuration for `k` in the prefix followed
-by the appended variable's region `d`. -/
+by the appended variable's region `d`. The appended region is fixed while the prefix
+configuration varies through the block. -/
 theorem decode_append_digit (vs : Vars) (xi : String × VarInfo) (k d : Nat)
     (hk : k < combinations vs) (hd : d < (regions xi.2).length) :
     decode (vs ++ [xi]) (k + combinations vs * d) =
@@ -33,5 +34,20 @@ theorem append_block_index_interval (vs : Vars) (d k : Nat)
       k + combinations vs * d < combinations vs * (d + 1) := by
   rw [Nat.mul_succ]
   omega
+
+/-- Every valid combined index has a prefix index and appended-variable block
+index in range. -/
+theorem append_index_decompose (vs : Vars) (xi : String × VarInfo) (n : Nat)
+    (hn : n < combinations (vs ++ [xi])) :
+    ∃ k d, k < combinations vs ∧ d < (regions xi.2).length ∧
+      n = k + combinations vs * d :=
+  Proofs.Wasm.Wax.Full.Conditions.MixedRadix.append_index_decompose vs xi n hn
+
+/-- An index belongs to an appended-variable block exactly when it lies in that
+block's contiguous interval. -/
+theorem append_block_index_interval_iff (vs : Vars) (d n : Nat) :
+    (∃ k, k < combinations vs ∧ n = k + combinations vs * d) ↔
+      combinations vs * d ≤ n ∧ n < combinations vs * (d + 1) :=
+  Proofs.Wasm.Wax.Full.Conditions.MixedRadix.append_block_index_interval_iff vs d n
 
 end Silmaril.Wasm.Wax.Full.Conditions

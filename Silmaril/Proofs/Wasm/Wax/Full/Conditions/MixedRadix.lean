@@ -17,6 +17,12 @@ theorem combinations_pos (vs : Vars) : 0 < combinations vs := by
       cases kind <;> simp [regions, stringRegions, versionRegions] <;> omega
     exact Nat.mul_pos hr ih
 
+theorem combinations_append_digit (vs : Vars) (xi : String × VarInfo) :
+    combinations (vs ++ [xi]) = (regions xi.2).length * combinations vs := by
+  simp only [combinations, List.foldl_append, List.foldl_cons, List.foldl_nil]
+  rw [prod_eq]
+  simp [Nat.mul_comm]
+
 theorem fold_acc (vs : Vars) (acc : Config) (k : Nat) :
     (vs.foldl step (acc, k)).1 = acc ++ (vs.foldl step ([], k)).1 := by
   induction vs generalizing acc k with
@@ -82,5 +88,31 @@ theorem decode_append_digit (vs : Vars) (xi : String × VarInfo) (k d : Nat)
   simp only [List.foldl_cons, step]
   rw [Nat.mod_eq_of_lt hd]
   simp [getElem!_pos (regions xi.2) d hd]
+
+theorem append_index_decompose (vs : Vars) (xi : String × VarInfo) (n : Nat)
+    (hn : n < combinations (vs ++ [xi])) :
+    ∃ k d, k < combinations vs ∧ d < (regions xi.2).length ∧
+      n = k + combinations vs * d := by
+  rw [combinations_append_digit] at hn
+  have hpos : 0 < combinations vs := combinations_pos vs
+  refine ⟨n % combinations vs, n / combinations vs, Nat.mod_lt n hpos, ?_, ?_⟩
+  · apply Nat.div_lt_of_lt_mul
+    simpa [Nat.mul_comm] using hn
+  · exact (Nat.mod_add_div n (combinations vs)).symm
+
+theorem append_block_index_interval_iff (vs : Vars) (d n : Nat) :
+    (∃ k, k < combinations vs ∧ n = k + combinations vs * d) ↔
+      combinations vs * d ≤ n ∧ n < combinations vs * (d + 1) := by
+  constructor
+  · rintro ⟨k, hk, rfl⟩
+    rw [Nat.mul_succ]
+    omega
+  · intro hn
+    have hle : combinations vs * d ≤ n := hn.1
+    refine ⟨n - combinations vs * d, ?_, ?_⟩
+    · apply (Nat.sub_lt_iff_lt_add hle).2
+      rw [Nat.mul_succ] at hn
+      omega
+    · rw [Nat.sub_add_cancel hle]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Conditions.MixedRadix
