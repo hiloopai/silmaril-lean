@@ -10,8 +10,8 @@ public import Silmaril.Wasm.Wax.Full.LexInt.OpTreeModule.Defs
 /-! # Generated supported statements, and their rendered text
 
 `BStmt` (`BStmtParse`) allows any `String` name, and the renderer prints names verbatim, so not
-every `BStmt` survives lexing (`return let;`, `return a b;`). `GStmt` is the generated
-sub-family the decompiler prints:
+every `BStmt` survives lexing (`return let;`, `return a b;`). `GStmt` is a generated supported
+subfamily. It is not a claim about everything the decompiler produces:
 * locals are `x_k` (`Convert.localName k`);
 * calls are flat generated calls (`FlatCall`, `f_j(x_k, …)`).
 

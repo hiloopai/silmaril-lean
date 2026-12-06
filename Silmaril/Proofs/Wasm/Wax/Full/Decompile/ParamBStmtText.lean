@@ -6,6 +6,7 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCallModuleParse
 public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.BoundCallModule
 public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTree
 public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.Call
+public import Silmaril.Wasm.Wax.Full.LexInt.StmtRun.Thms
 
 @[expose] public section
 
@@ -13,8 +14,10 @@ public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.Call
 
 * Render: `render_gstmt`, `stmts_gstmts` and `render_gModule`. Production `Render.render`
   prints `boundModuleAst t ((s :: ss).map (BStmt.wax t ∘ GStmt.toB))` as `gModText t s ss`.
-* Lex: `seg_gstmt`, `seg_grest`, `seg_gbody` and `lex_gModule`. Production `lex` reads
-  `gModText t s ss` as exactly `boundModKinds t (bodyKinds t ((s :: ss).map GStmt.toB))`.
+* Lex: `seg_gstmt` (one statement) and `stmtLex_g` provide the shared `StmtRun` lexer facts
+  for every generated statement. `lex_gModule` then follows from `StmtRun.lex_boundStmtModule`:
+  production `lex` reads `gModText t s ss` as exactly
+  `boundModKinds t (bodyKinds t ((s :: ss).map GStmt.toB))`.
 * Parse: `parseString_render_gstmts` composes these with `BStmtParse.parseTokens_bstmts`.
 -/
 
@@ -335,60 +338,6 @@ theorem gtext_ascii (t : Silmaril.Wasm.IntType) : ∀ s : GStmt, ∀ x ∈ s.tex
     · exact hk k x hx
   | tree e => exact he 1 e x hx
 
-open Silmaril.Proofs.Wasm.Wax.Full.LexInt.Steps in
-open Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTree (seg_fixed) in
-/-- **Further statements**, each `;\n    s`, before a `;`. -/
-theorem seg_grest (t : Silmaril.Wasm.IntType) {src : LexSource} : ∀ (ss : List GStmt)
-    {pre post : List Char},
-    src.chars.toList = pre ++ ss.flatMap (fun s => ";\n    ".toList ++ s.text t) ++ ';' :: post →
-    ∃ n, RunSeg src pre.length
-      (pre.length + (ss.flatMap fun s => ";\n    ".toList ++ s.text t).length) n
-      (ss.flatMap fun s => .semi :: lexK t s)
-  | [], pre, post, h => ⟨0, by simpa using RunSeg.refl (src := src) pre.length⟩
-  | s :: ss, pre, post, h => by
-    obtain ⟨d, r, hr, hd1, hd2⟩ := gtext_head t s
-    generalize hX : ss.flatMap (fun s => ";\n    ".toList ++ s.text t) ++ ';' :: post = X
-    obtain ⟨X', hX'⟩ : ∃ X', X = ';' :: X' := by
-      cases ss with
-      | nil => exact ⟨post, by rw [← hX]; simp⟩
-      | cons e' es' => exact ⟨_, by rw [← hX]; simp; rfl⟩
-    have hT : src.chars.toList = pre ++ [';', '\n', ' ', ' ', ' ', ' '] ++ s.text t ++ X := by
-      rw [h, ← hX]; simp
-    have s1 := seg_fixed (src := src) (pre := pre) (s := ";") (t := .semi) (c0 := ';')
-      (rest := []) (c := '\n') (post := ' ' :: ' ' :: ' ' :: ' ' :: (s.text t ++ X))
-      (by decide) (by decide) (by rw [hT]; simp) (by decide) (by decide)
-      (by decide) (by decide) (by decide)
-    have s2 : RunSeg src (pre ++ [';']).length ((pre ++ [';']).length + 1) 1 [] :=
-      RunSeg.skip (step_newline (post := ' ' :: ' ' :: ' ' :: ' ' :: (s.text t ++ X))
-        (by rw [hT]; simp)) (by omega)
-    have s3 : RunSeg src (pre ++ [';', '\n']).length ((pre ++ [';', '\n']).length + 4) 1 [] :=
-      RunSeg.skip (step_spaces (n := 4) (c := d) (post := r ++ X)
-        (by decide) (by rw [hT, hr]; simp [List.replicate]) hd1 hd2) (by omega)
-    obtain ⟨n4, s4⟩ := seg_gstmt t s (src := src) (pre := pre ++ [';', '\n', ' ', ' ', ' ', ' '])
-      (post := X') (by rw [hT, hX'])
-    obtain ⟨n5, s5⟩ := seg_grest t ss (src := src)
-      (pre := pre ++ [';', '\n', ' ', ' ', ' ', ' '] ++ s.text t) (post := post)
-      (by rw [h]; simp)
-    refine ⟨_, (RunSeg.seq (RunSeg.seq (RunSeg.seq (RunSeg.seq s1 s2 (by simp)) s3 (by simp))
-      s4 (by simp)) s5 (by simp; omega)).congr rfl ?_ rfl (by simp)⟩
-    simp; omega
-
-/-- **The body** `s :: ss`, before a `;`. -/
-theorem seg_gbody (t : Silmaril.Wasm.IntType) {src : LexSource} (s : GStmt) (ss : List GStmt)
-    {pre post : List Char} (h : src.chars.toList = pre ++ gBody t s ss ++ ';' :: post) :
-    ∃ n, RunSeg src pre.length (pre.length + (gBody t s ss).length) n
-      (lexK t s ++ ss.flatMap fun s => .semi :: lexK t s) := by
-  generalize hX : ss.flatMap (fun s => ";\n    ".toList ++ s.text t) ++ ';' :: post = X
-  obtain ⟨X', hX'⟩ : ∃ X', X = ';' :: X' := by
-    cases ss with
-    | nil => exact ⟨post, by rw [← hX]; simp⟩
-    | cons e' es' => exact ⟨_, by rw [← hX]; simp; rfl⟩
-  obtain ⟨n1, s1⟩ := seg_gstmt t s (src := src) (pre := pre) (post := X')
-    (by rw [h, ← hX', ← hX]; simp [gBody])
-  obtain ⟨n2, s2⟩ := seg_grest t ss (src := src) (pre := pre ++ s.text t) (post := post)
-    (by rw [h]; simp [gBody])
-  exact ⟨_, (RunSeg.seq s1 s2 (by simp)).congr rfl (by simp [gBody]; omega) rfl rfl⟩
-
 theorem bodyKinds_g (t : Silmaril.Wasm.IntType) (s : GStmt) (ss : List GStmt) :
     bodyKinds t ((s :: ss).map GStmt.toB) =
       lexK t s ++ (ss.flatMap fun s => .semi :: lexK t s) ++ [.semi] := by
@@ -400,57 +349,24 @@ theorem bodyKinds_g (t : Silmaril.Wasm.IntType) (s : GStmt) (ss : List GStmt) :
     rw [this, toB_kinds]
     simp
 
-open Silmaril.Wasm.Wax.Full.Fragment.ParseProfile.Proofs.DU (ascii) in
-/-- **Lex** the two-parameter module with a non-empty generated body. -/
+/-- A generated statement as a `StmtRun` statement: its text and token kinds, without `;`. -/
+def lexStmt (t : Silmaril.Wasm.IntType) (s : GStmt) : LexStmt := ⟨s.text t, lexK t s⟩
+
+/-- Every generated statement provides the `StmtRun` lexer facts. -/
+theorem stmtLex_g (t : Silmaril.Wasm.IntType) (s : GStmt) : StmtLex (lexStmt t s) :=
+  ⟨gtext_head t s, gtext_ascii t s, fun _ _ _ h => seg_gstmt t s h⟩
+
+/-- **Lex** the two-parameter module with a non-empty generated body, through the shared
+`StmtRun.lex_boundStmtModule`. -/
 theorem lex_gModule (t : Silmaril.Wasm.IntType) (s : GStmt) (ss : List GStmt) :
     ∃ ts, lex (gModText t s ss).toUTF8 = .ok ts ∧
       ts.toList.map (·.tok) = boundModKinds t (bodyKinds t ((s :: ss).map GStmt.toB)) := by
-  unfold gModText
-  generalize hT : (modPrefix t).toList ++ gBody t s ss ++ ";\n}\n".toList = T
-  have ha : ascii (String.ofList T).toList = true := by
-    rw [String.toList_ofList, ← hT]
-    have hp : (modPrefix t).toList.all (fun c => decide (c.toNat < 128)) = true := by
-      cases t <;> decide
-    refine List.all_eq_true.mpr fun x hx => ?_
-    simp only [List.mem_append] at hx
-    rcases hx with (hx | hx) | hx
-    · simpa using List.all_eq_true.mp hp x hx
-    · simp only [gBody, List.mem_append, List.mem_flatMap] at hx
-      rcases hx with hx | ⟨e, -, hx⟩
-      · simpa using gtext_ascii t s x hx
-      · rcases hx with hx | hx
-        · have : ";\n    ".toList.all (·.toNat < 128) = true := by decide
-          simpa using List.all_eq_true.mp this x hx
-        · simpa using gtext_ascii t e x hx
-    · simpa using List.all_eq_true.mp (show ";\n}\n".toList.all (·.toNat < 128) = true by decide)
-        x hx
-  obtain ⟨d, hdec, hX, -⟩ := Proofs.Wasm.Wax.Full.LexInt.StringLit.decode_ascii ha
-  rw [String.toList_ofList] at hX
-  have hdsize : d.size = T.length := by rw [← hX]; simp
-  simp only [lex, hdec, bind, Except.bind]
-  generalize (⟨d.map (·.1), d.map (·.2), (String.ofList T).toUTF8.size⟩ : LexSource) = src at hX ⊢
-  subst hT
-  obtain ⟨c0, r, hr, hc1, hc2⟩ := gtext_head t s
-  have s1 := Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTreeModule.seg_prefix (src := src) t (x0 := c0)
-    (X := r ++ ss.flatMap (fun e => ";\n    ".toList ++ e.text t) ++ ";\n}\n".toList)
-    (by rw [hX]; simp [gBody, hr]) hc1 hc2
-  obtain ⟨n2, s2⟩ := seg_gbody t (src := src) s ss (pre := (modPrefix t).toList)
-    (post := "\n}\n".toList) (by rw [hX]; simp)
-  have s3 := Silmaril.Proofs.Wasm.Wax.Full.LexInt.ManyConst.seg_D (src := src)
-    (pre := (modPrefix t).toList ++ gBody t s ss) (X := [])
-    (by rw [hX]; simp [Silmaril.Proofs.Wasm.Wax.Full.LexInt.ManyConst.FD])
-  have hml := Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTreeModule.modPrefix_length t
-  have sg := RunSeg.seq (RunSeg.seq s1 s2 hml.symm) s3 (by simp)
-  have hsize : ((modPrefix t).toList ++ gBody t s ss).length + 4 = src.chars.size := by
-    rw [← Array.length_toList, hX]; simp; omega
-  have hlen : ((modPrefix t).toList ++ gBody t s ss ++ ";\n}\n".toList).length =
-      (modPrefix t).toList.length + (gBody t s ss).length + 4 := by simp; omega
-  obtain ⟨ts, hrun, hts⟩ := RunSeg.finish sg hsize (d.size + 1 - (54 + n2 + 4))
-  rw [show d.size + 2 = (d.size + 1 - (54 + n2 + 4)) + 1 + (54 + n2 + 4) by
-    rw [hdsize, hlen, hml]; have := sg.1; simp [hml] at this; omega]
-  refine ⟨ts, hrun, ?_⟩
-  rw [hts, Silmaril.Proofs.Wasm.Wax.Full.LexInt.BoundCallModule.prefixKinds_eq, bodyKinds_g]
-  simp [boundModKinds]
+  obtain ⟨ts, hl, hk⟩ := lex_boundStmtModule t (lexStmt t s) (ss.map (lexStmt t))
+    (stmtLex_g t s) (by simpa using fun e _ => stmtLex_g t e)
+  refine ⟨ts, ?_, ?_⟩
+  · simpa [gModText, gBody, stmtsLit, lexStmt, List.flatMap_map] using hl
+  · rw [hk, bodyKinds_g]
+    simp [stmtsKinds, lexStmt, List.flatMap_map]
 
 /-! ## Render, lex and parse -/
 
