@@ -28,6 +28,10 @@ block parameters.
 * `reifies_int`: an integer constant of any type is reified in any context, as `litWax t b`.
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
+* `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
+  with an `i32` condition) is reified when the condition is reified in `C` and the bodies are
+  reified in the actual body context `C.withLabel [t]`. `reifies_nested` is a kernel-checked
+  instance with an `if` around two nested blocks, under an operator.
 * `fold_reified` and `forest_reified` give the whole-body consequences: a reified body folds to
   the single tree `x` and converts to the single statement `w`.
 
@@ -40,6 +44,9 @@ self-call is valid Wasm and decompiles the same way.
 
 **Not covered:**
 * calls whose callee has zero or several results (`reifies_call` requires exactly one);
+* branches to labels (`br`, `br_if`, `br_table`), blocks with parameters, empty-result blocks,
+  and `loop`. A branch makes the label-use list non-empty and the stack polymorphic, which
+  `Reifies` cannot express; parameter blocks are forced to statements;
 * operands that need hoisted statements;
 * reference-typed parameters;
 * `call_indirect`, `call_ref`, `return_call` and `return_call_ref`, which production decompile
@@ -89,6 +96,66 @@ theorem reifies_local (C : Context) (k : Nat) (hk : k < 2 ^ 32) (nt : Silmaril.W
 theorem reifies_int (C : Context) (t : Silmaril.Wasm.IntType) (b : BitVec t.width) :
     Reifies C [.intConst t b] (.int t) (.node (Fold.head (.intConst t b)) 0 [] []) (litWax t b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_int C t b
+
+/-- **A value-typed block is reified** when its body is reified at the block's type in the
+actual body context `C.withLabel [t]`, the context in which production validation checks the
+body and production `Stack.body` folds it. -/
+theorem reifies_block {C : Context} {code : List Silmaril.Wasm.Instr} {t : Silmaril.Wasm.NumType}
+    {x : Fold.Term} {w : Wax.Full.Instr Loc} (h : Reifies (C.withLabel [Ty.num t]) code t x w) :
+    Reifies C [.block (.value (.num t)) code] t
+      (.node (Fold.head (.block (.value (.num t)) code)) 0 [] [[x]])
+      (Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [w]))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_block h
+
+/-- **A value-typed `if` is reified** when its `i32` condition is reified in `C` and both
+branches are reified at its type in the actual branch context `C.withLabel [t]`. -/
+theorem reifies_if {C : Context} {cc ct ce : List Silmaril.Wasm.Instr} {t : Silmaril.Wasm.NumType}
+    {xc xt xe : Fold.Term} {wc wt we : Wax.Full.Instr Loc}
+    (hc : Reifies C cc (.int .i32) xc wc) (ht : Reifies (C.withLabel [Ty.num t]) ct t xt wt)
+    (he : Reifies (C.withLabel [Ty.num t]) ce t xe we) :
+    Reifies C (cc ++ [.if_ (.value (.num t)) ct ce]) t
+      (.node (Fold.head (.if_ (.value (.num t)) ct ce)) 0 [xc] [[xt], [xe]])
+      (Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ wc (Convert.L [wt])
+        (some (Convert.L [we])))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_if hc ht he
+
+/-! ## Kernel-checked nested instance -/
+
+/-- A context whose local 0 is an `i32` parameter. -/
+def exCtx : Context := { locals := [⟨.set, Ty.num (.int .i32)⟩] }
+
+/-- `local.get 0` as an instruction. -/
+def exGet : Silmaril.Wasm.Instr := .localGet ⟨⟨0, by decide⟩⟩
+
+/-- The block type `(result i32)`. -/
+def exBt : Silmaril.Wasm.BlockType := .value (.num (.int .i32))
+
+/-- `x_0` as a Wax expression. -/
+def exX0 : Wax.Full.Instr Loc := Convert.mk (.get (Convert.ident (Convert.localName 0)))
+
+/-- `do i32 { e }` as a Wax expression. -/
+def exDo (e : Wax.Full.Instr Loc) : Wax.Full.Instr Loc :=
+  Convert.mk (.block none ⟨[], [Convert.numType (.int .i32)]⟩ (Convert.L [e]))
+
+/-- **Kernel-checked: nested control.** In `exCtx`, the code
+`if (result i32) [x_0] then (block (result i32) (block (result i32) x_0)) else 7, then * 2`
+decompiles as `(if x_0 => i32 { do i32 { do i32 { x_0 } } } else { 7 }) * 2`. The inner blocks
+are checked in the branch context under two extra labels. The Wax expression is stated
+explicitly; the fold tree is left existential. -/
+theorem reifies_nested : ∃ x : Fold.Term,
+    Reifies exCtx
+      ([exGet] ++ [.if_ exBt [.block exBt [.block exBt [exGet]]] [.intConst .i32 7]] ++
+        [.intConst .i32 2] ++ [.intBinOp .i32 .mul])
+      (.int .i32) x
+      (binBody .mul
+        (Convert.mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩ exX0
+          (Convert.L [exDo (exDo exX0)]) (some (Convert.L [litWax .i32 7]))))
+        (litWax .i32 2)) :=
+  ⟨_, reifies_bin .mul
+    (reifies_if (reifies_local exCtx 0 (by decide) (.int .i32) rfl)
+      (reifies_block (reifies_block (reifies_local _ 0 (by decide) (.int .i32) rfl)))
+      (reifies_int _ .i32 7))
+    (reifies_int exCtx .i32 2)⟩
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

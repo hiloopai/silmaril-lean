@@ -12,6 +12,11 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
   `term_cwax`, `hasParams_cwax`) are exactly the four fields of `Reifies`.
 * `reifies_bin`: an integer binary operator on two reified operands, from the operator case of
   `ParamCTree` (`checkInstr_binOp`, `assemble_bin`).
+* `reifies_block` and `reifies_if`: value-typed control. Production `blockType?` gives `([], [t])`
+  (`blockType_num`), and the bodies check from the empty stack in `C.withLabel [t]`
+  (`body_check`). The `checkInstr` step is `checkInstr_block` / `checkInstr_if`. `Stack.body`
+  folds the bodies in the same context, and conversion keeps the block or `if` inline:
+  capacity 0 (block) or 1 (`if`, its condition), with no block parameters.
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -310,5 +315,124 @@ theorem forest_body {C : Context} {code : List Instr} {nt : NumType} {x : Fold.T
     Convert.forest tys' d [x] = .ok ([w], []) := by
   simp only [Convert.forest, Convert.terms, h.conv]
   rfl
+
+/-! ## Value-typed blocks -/
+
+theorem closeVal_num (C : Context) (t : NumType) : C.closeVal (.num t) = Ty.num t := by
+  cases t with
+  | int t => cases t <;> rfl
+  | float t => cases t <;> rfl
+
+theorem blockType_num (C : Context) (t : NumType) :
+    CheckInstrs.blockType? tyOkC C (.value (.num t)) = some ([], [Ty.num t]) := by
+  simp only [CheckInstrs.blockType?, closeVal_num]
+  have : tyOkC C.toTypeCtx (Ty.num t) = true := by
+    cases t with
+    | int t => cases t <;> rfl
+    | float t => cases t <;> rfl
+  simp [this]
+
+/-- A reified body checks against its own result type from the empty stack. -/
+theorem body_check {C : Context} {code : List Instr} {t : NumType} {x : Fold.Term}
+    {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code t x w) :
+    checkSeq atomC tyOkC C [] false (some [Ty.num t]) code = some ([Ty.num t], [], 0) := by
+  have hc := h.check [] (some [Ty.num t]) []
+  rw [List.append_nil] at hc
+  rw [hc]
+  simp only [List.nil_append, checkSeq, endPad, Bool.false_eq_true, ↓reduceIte,
+    List.replicate_zero, resOk_num, Bool.and_true]
+  have hs : resSub C.toTypeCtx [Ty.num t] [Ty.num t] = true := resSub_num _ [t]
+  simp [hs]
+
+theorem checkInstr_block (C : Context) (S : List CValType) {code : List Instr} {t : NumType}
+    {x : Fold.Term} {w : Wax.Full.Instr Wax.Full.Loc}
+    (h : Reifies (C.withLabel [Ty.num t]) code t x w) :
+    checkInstr atomC tyOkC C S (.block (.value (.num t)) code) = some (.normal 0 [] [Ty.num t]) := by
+  have hr : resOk tyOkC C.toTypeCtx [] = true := rfl
+  simp only [checkInstr, blockType_num, hr, resOk_num, Bool.and_self, ↓reduceIte, body_check h,
+    localsOk_nil, stepA]
+  have : topSub C.toTypeCtx S [] = true := by
+    simp [topSub, resSub]; with_unfolding_all rfl
+  simp [this]
+
+theorem reifies_block {C : Context} {code : List Instr} {t : NumType} {x : Fold.Term}
+    {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies (C.withLabel [Ty.num t]) code t x w) :
+    Reifies C [.block (.value (.num t)) code] t
+      (.node (Fold.head (.block (.value (.num t)) code)) 0 [] [[x]])
+      (Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [w]))) where
+  check S g rest := by
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero]
+    rw [checkInstr_block C S h]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, Nat.sub_zero, List.take_length]
+    rw [show C.initLocals [] = C from rfl]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num t]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    have hc := checkInstr_block C S h
+    have hb := fold_body h
+    simp only [Stack.oracle] at hb
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, Nat.sub_zero, List.take_length,
+      show C.initLocals [] = C from rfl, Fold.foldBodies, Stack.body, blockType_num, hb]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, h.conv]
+    rfl
+  noParams := rfl
+
+/-! ## Value-typed `if` -/
+
+theorem checkInstr_if (C : Context) (S : List CValType) {ct ce : List Instr} {t : NumType}
+    {xt xe : Fold.Term} {wt we : Wax.Full.Instr Wax.Full.Loc}
+    (ht : Reifies (C.withLabel [Ty.num t]) ct t xt wt)
+    (he : Reifies (C.withLabel [Ty.num t]) ce t xe we) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num (.int .i32)]) (.if_ (.value (.num t)) ct ce) =
+      some (.normal 1 [] [Ty.num t]) := by
+  have hr : resOk tyOkC C.toTypeCtx [] = true := rfl
+  simp only [checkInstr, blockType_num, hr, resOk_num, Bool.and_self, ↓reduceIte, body_check ht,
+    body_check he, localsOk_nil, stepA, List.nil_append]
+  have h' : topSub C.toTypeCtx (S ++ [Ty.num (.int .i32)]) [Ty.i32] = true :=
+    topSub_num C.toTypeCtx S [.int .i32]
+  simp [h']
+
+theorem reifies_if {C : Context} {cc ct ce : List Instr} {t : NumType} {xc xt xe : Fold.Term}
+    {wc wt we : Wax.Full.Instr Wax.Full.Loc} (hc : Reifies C cc (.int .i32) xc wc)
+    (ht : Reifies (C.withLabel [Ty.num t]) ct t xt wt)
+    (he : Reifies (C.withLabel [Ty.num t]) ce t xe we) :
+    Reifies C (cc ++ [.if_ (.value (.num t)) ct ce]) t
+      (.node (Fold.head (.if_ (.value (.num t)) ct ce)) 0 [xc] [[xt], [xe]])
+      (Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ wc (Convert.L [wt])
+        (some (Convert.L [we])))) where
+  check S g rest := by
+    rw [List.append_assoc, hc.check]
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero]
+    rw [checkInstr_if C S ht he]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, List.length_append,
+      List.length_cons, List.length_nil, Nat.add_sub_cancel, List.take_left']
+    rw [show C.initLocals [] = C from rfl, show 1 - (S.length + (0 + 1)) = 0 by omega]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num t]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    rw [List.append_assoc, hc.fold]
+    have hi := checkInstr_if C S ht he
+    have hbt := fold_body ht
+    have hbe := fold_body he
+    simp only [Stack.oracle] at hbt hbe
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hi, List.length_append, List.length_cons,
+      List.length_nil, Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl,
+      Fold.foldBodies, Stack.body, blockType_num, hbt, hbe]
+    rfl
+  conv tys' d := by
+    have hh : Fold.head (.if_ (.value (.num t)) ct ce) = .if_ (.value (.num t)) [] [] := rfl
+    simp only [Convert.term, Convert.terms, Convert.forests, hc.conv, ht.conv, he.conv, hh]
+    simp [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity,
+      Convert.needsUnfoldable, hc.noParams]
+    rfl
+  noParams := rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

@@ -1086,6 +1086,28 @@ Not covered:
 * one two-result and one zero-result call, each giving a two-statement body rather than one
   inline call. This shows the single-result premise is not vacuous on those samples only.
 
+### Value-typed blocks and `if`
+
+`reifies_block` and `reifies_if` (`Reify.Thms`) extend the reified operands to value-typed
+control:
+
+* `block (result t)` is reified as `do T { w }`;
+* `cond; if (result t) then … else …` is reified as `if wc => T { wt } else { we }`, with the
+  condition at `i32`.
+
+The bodies must be reified at `t` in `C.withLabel [t]`. That is the actual context in which
+production validation checks a block body and production `Stack.body` folds it, so nothing about
+validation, fold or conversion success is assumed. `reifies_nested` is a kernel-checked instance
+in a concrete context: `(if x_0 => i32 { do i32 { do i32 { x_0 } } } else { 7 }) * 2`.
+
+Not covered:
+
+* branches to labels, which give a non-empty label-use list and a polymorphic stack that `Reifies`
+  cannot express;
+* blocks with parameters, which are forced to statements;
+* empty-result blocks, and `loop`;
+* module profiles built on this, and render, parse, lowering and bytes.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
