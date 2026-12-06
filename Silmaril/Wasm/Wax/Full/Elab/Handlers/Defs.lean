@@ -290,7 +290,13 @@ def nestedTrailingBlock : InstrDesc Loc → Bool
 /-- In check position (`settle`), a body's trailing nested block synthesizes
 (`block_keep_bool`): its result cells, and only those, take their natural types
 (`resolveOmitted`, as a binding settles them) before the end check. `out` is the body's
-typed statements, one per statement of `body`. -/
+typed statements, one per statement of `body` (`Elab.seqWith` pushes one typed instruction
+per statement, in order), so its last is the trailing block and its cells are that block's
+results. They are its own: a block without parameters takes nothing off the frame
+(`blockParams`), and a hole inside it binds in its own sequence (`holeEvents.children` gives
+a block body no children). A result cell it shares with a value delivered to an enclosing
+label (`br_if 'l (1, k)` left on the stack) was checked there when delivered, so settling
+it then changes nothing. A settled value type is unchanged (`resolveOmitted`). -/
 def settleTrailing (settle : Bool) (loc : Loc) (body : List (Instr Loc))
     (out : List TypedInstr) : ElabM Unit := do
   if settle && (body.getLast?.map (nestedTrailingBlock ·.desc)).getD false then

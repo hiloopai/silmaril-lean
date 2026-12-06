@@ -20,3 +20,10 @@ fn r19() -> (i32, i32) { do { unreachable; } }
 fn r20() -> i32 { try () -> (i32, i32) { 1; 2; } catch [] }
 fn r21() -> i32 { let x: i32 = try_legacy () -> () { } catch { _ => { } }; x; }
 fn r22(k: i32) -> f32 { try { do { unreachable; } } catch [] }
+fn r23() -> f32 { try { throw p(1.5 as f32); } catch { p => { let y = _; do { 1; } } } }
+fn r24() -> f32 { try_legacy { throw p(1.5 as f32); } catch { p => { let y = _; do { 1; } } } }
+fn r25() -> f32 { try { unreachable; do { 1; } } catch [] }
+fn r26() -> f32 { try { throw c(); } catch { _ => { unreachable; do { 1; } } } }
+fn r27() -> f32 { try_legacy { unreachable; do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r28() -> f32 { try { throw p(1.5 as f32); } catch { p => { do { 1; } } } }
+fn r29() -> f32 { try { 1; do { 2.5 as f32; } } catch [] }

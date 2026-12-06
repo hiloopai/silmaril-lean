@@ -8,3 +8,5 @@ fn tl5() -> f32 { let y = try_legacy f32 { do { 1; } } catch { _ => { 2.5 as f32
 fn tl6() -> f32 { 'l: try_legacy { throw c(); } catch { _ => { br 'l 1; } } }
 fn tl7() -> f32 { try_legacy { throw p(1.5 as f32); } catch { p => { _; } _ => { 2.5 as f32; } } }
 fn tl8() -> i32 { try_legacy { throw c(); } catch { _ => { return 2; } } }
+fn al3(k: i32) -> f32 { 'l: try_legacy { do { br_if 'l (1, k); } } catch { _ => { 2.5 as f32; } } }
+fn ph5() -> f32 { try_legacy { throw p(1.5 as f32); } catch { p => { let y = _; do { 2.5 as f32; } } } }
