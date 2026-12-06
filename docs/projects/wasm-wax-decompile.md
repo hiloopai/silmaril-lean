@@ -1400,6 +1400,40 @@ hoists it.
 **Scope.** Structural claims only: no semantic preservation and no text or byte round trip. In a
 module, integer unary operators are covered through `XTrees` (`iun`).
 
+### Numeric conversions
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Cvt` reifies every numeric conversion `.convert c` against
+production at the instruction level. No module profile includes conversions yet.
+
+**Validation.** Production types `.convert c` as `[c.source] → [c.target]`, with no other guard
+(`checkInstr_convert`). On an operand of any other numeric type, validation fails
+(`checkInstr_convert_mismatch`, `checkSeq_cvt_mismatch`).
+
+**Conversion.** Production's node is `cvtWax c` (`node_cvt`): a cast `a as T` or a method
+`a.m()`, through production's table `Convert.convert`.
+
+**Reification.** `reifiesW_cvt` and `reifiesP_cvt` are the generic hazard lemmas.
+* A cast result is `Convert.foldable`, so an enclosing hazard hoists it.
+* A method result (`to_bits`, `from_bits`) is not foldable and stays inline.
+
+**What is and isn't checked.** `cvtWax` reuses production's `Convert.convert` table, so the theorems
+show that production's node, fold, validation and cut agree with that table. They do not
+independently check its contents. `cvtWax_wrap` and `cvtWax_extend` pin the wrap/extend entries to
+the concrete casts `as i32`, `as i64_s` and `as i64_u`.
+
+**Instances.** Kernel-checked, all wrap/extend:
+* `exWrap` and `exExtend`: inline;
+* `exExtendLit`: a hoisted literal;
+* `exWrapExtend`: a cast hoisted by an enclosing conversion;
+* `exWrapClz`: a cast hoisted by an enclosing integer unary operator;
+* `exToBitsWrap`: a method result kept inline;
+* `exWrapMismatch`: an `i32` operand of `i32.wrap_i64`, rejected.
+
+`Cvt.Tests` checks the same shapes against production `Convert.decompile` and `validate?`, with
+concrete expected casts.
+
+**Scope.** Structural claims only: no semantic preservation and no text or byte round trip.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
