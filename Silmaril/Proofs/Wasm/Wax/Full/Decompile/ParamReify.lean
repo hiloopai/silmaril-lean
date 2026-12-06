@@ -26,7 +26,8 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP
 
 open Silmaril.Wasm Silmaril.Wasm.Validation Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero checkInstr_binOp assemble_bin)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero checkInstr_binOp assemble_bin
+  checkInstr_localGet)
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeP
 
 theorem term_eq {t : IntType} : ∀ c : CTree t, c.term = ctermOf c
@@ -249,6 +250,30 @@ theorem reifies_bin {C : Context} {t : IntType} (o : IntBinOp) {ca cb : List Ins
     simp only [bind, Except.bind, pure, Except.pure]
     exact assemble_bin tys' d t o _ _ ha.noParams hb.noParams
   noParams := by cases o <;> rfl
+
+/-! ## Locals of any numeric type -/
+
+theorem reifies_local (C : Context) (k : Nat) (hk : k < 2 ^ 32) (nt : NumType)
+    (h : C.locals[k]? = some ⟨.set, Ty.num nt⟩) :
+    Reifies C [.localGet ⟨⟨k, hk⟩⟩] nt (.node (Fold.head (.localGet ⟨⟨k, hk⟩⟩)) 0 [] [])
+      (Convert.mk (.get (Convert.ident (Convert.localName k)))) where
+  check S g rest := by
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true,
+      ↓reduceIte, padStack_zero]
+    rw [checkInstr_localGet C S ⟨⟨k, hk⟩⟩ _ h]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, Nat.sub_zero, List.take_length]
+    rw [show C.initLocals [] = C from rfl]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num nt]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    have hc := checkInstr_localGet C S ⟨⟨k, hk⟩⟩ _ h
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, Nat.sub_zero, List.take_length,
+      show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := rfl
+  noParams := rfl
 
 theorem fold_body {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
     {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w) :

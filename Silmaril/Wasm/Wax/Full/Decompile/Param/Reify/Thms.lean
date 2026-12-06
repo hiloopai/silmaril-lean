@@ -23,6 +23,8 @@ block parameters.
   The code is the operands' code in order, then `call f`, and the Wax expression is
   `f_f(w₁, …, wₙ)` with the operands in the same order. Zero operands are included. The result
   type comes from the callee's type, not from a premise about the call.
+* `reifies_local`: local `k` of any numeric type (floats included) is reified, given only its
+  entry `⟨.set, nt⟩` in the context.
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `fold_reified` and `forest_reified` give the whole-body consequences: a reified body folds to
@@ -74,6 +76,13 @@ theorem reifies_bin {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm
     Reifies C (ca ++ cb ++ [.intBinOp t o]) (.int t)
       (.node (Fold.head (.intBinOp t o)) 0 [xa, xb] []) (binBody o wa wb) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_bin o ha hb
+
+/-- **A local of any numeric type is reified**, given only its entry in the context. -/
+theorem reifies_local (C : Context) (k : Nat) (hk : k < 2 ^ 32) (nt : Silmaril.Wasm.NumType)
+    (h : C.locals[k]? = some ⟨.set, Ty.num nt⟩) :
+    Reifies C [.localGet ⟨⟨k, hk⟩⟩] nt (.node (Fold.head (.localGet ⟨⟨k, hk⟩⟩)) 0 [] [])
+      (Convert.mk (.get (Convert.ident (Convert.localName k)))) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_local C k hk nt h
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

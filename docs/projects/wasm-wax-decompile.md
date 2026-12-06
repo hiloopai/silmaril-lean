@@ -1113,6 +1113,28 @@ The module-level steps follow `decompile_ctreesMod`, whose proof is unchanged.
 
 Not covered: calls across widths, other callee shapes, render, parse, lowering, and bytes.
 
+### The type section on numeric signatures
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.NumSig` is shared infrastructure for profiles whose
+functions have their own signatures. A `NumSig` is a single-result numeric signature
+`(params, result)` over `i32`, `i64`, `f32` and `f64`. `sigRec s` is its final, supertype-free
+rec group, and `sigDef s` is the rolled definition.
+
+For every list, duplicates included, and in any context:
+
+* `typesCheck_sigs` and `types_sigs`: production `typesCheck?` and `defaultCheckers.types?`
+  return exactly `sigs.map sigDef`;
+* `type_sigs`: index `i < 2 ^ 32` looks up `sigs[i]?.map sigDef`;
+* `funcOfDef_sig`: production `funcOfDef?` returns `(nums params, nums [result])`;
+* `funcBody_local`: in a body context, local `k` is parameter `k`.
+
+`types_exSigs`, `type_exSigs_dup` and `funcOfDef_exSigs_2` are kernel-checked instances on
+`(i32, i64, f64) → i64`, `(f32) → f32`, `(i32, i64, f64) → i64`. `reifies_local` (`Reify.Thms`)
+reifies a local of any numeric type from its context entry.
+
+Not covered: reference types, multi-value results, type references, and a decompile profile
+built on this, which is a separate change.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
