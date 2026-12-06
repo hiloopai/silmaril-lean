@@ -62,7 +62,15 @@ def erase : Nat → Body → Option EE
       | _ => none
     return .mk a erased
 
-structure Erased (selected : Capture) where
+/-- Inputs for checking the erased reader body. This deliberately carries
+no claim that the reader is installed as a standalone procedure. -/
+structure ReaderContext where
+  projection : TypedProfile.FileProjection
+  reader : Reader
+
+instance : Coe Capture ReaderContext := ⟨fun c => ⟨c.projection,c.reader⟩⟩
+
+structure Erased (selected : ReaderContext) where
   body : EE
   erased : erase 128 selected.reader.source = some body
   sites_eq : sites 128 [] body = sites 128 [] selected.reader.source
@@ -76,7 +84,7 @@ def Capture.erase (selected : Capture) : Option (Erased selected) :=
 /-- Procedure entry with an existing allocation: use the lexical saved-label
 map of the actual erased body, as Core procedure entry does. The caller must
 supply and justify the initialized footprint; this does not run startup. -/
-def Erased.entry {selected : Capture} (source : Erased selected) (env : Env)
+def Erased.entry {selected : ReaderContext} (source : Erased selected) (env : Env)
     (m : Mem.Concrete.State) (id addr : Int) : State :=
   ⟨.effectExpr source.body (extendEnv [(selected.projection.global.name,
     .object (.pointer (.allocated id addr)))] env),

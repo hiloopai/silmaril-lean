@@ -221,7 +221,7 @@ def Prefix.armSites {ci global : Sym} {inner : PairStage ci} {load : SelectedLoa
 
 /-- Parse the actual erased entry, retaining the equation to the body rather
 than merely checking that some reconstructed prefix would have these effects. -/
-structure SelectedPrefix {c : Capture} (e : Erased c) where
+structure SelectedPrefix {c : ReaderContext} (e : Erased c) where
   inner : PairStage c.reader.integerConverter
   load : SelectedLoad inner c.projection.global.name
   spine : Prefix load
@@ -233,7 +233,7 @@ structure SelectedPrefix {c : Capture} (e : Erased c) where
 
 /-- The exact arm-entry state, retaining the original post-branch and saved
 return continuations. The selected arm has not yet performed an action. -/
-def SelectedPrefix.armEntry {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+def SelectedPrefix.armEntry {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (base : Env) (m : Mem.Concrete.State) (id addr value : Int) : State :=
   let p := s.spine
   let env := extendEnv [(c.projection.global.name, .object (.pointer (.allocated id addr)))] base
@@ -244,7 +244,7 @@ def SelectedPrefix.armEntry {c : Capture} {e : Erased c} (s : SelectedPrefix e)
     .procedureReturn (Map.ofList (saves e.body).reverse)]
   ⟨.effectExpr (if taken then p.yes else p.no) env₂, k, m⟩
 
-def selectPrefix {c : Capture} (e : Erased c) : Option (SelectedPrefix e) := do
+def selectPrefix {c : ReaderContext} (e : Erased c) : Option (SelectedPrefix e) := do
   match hb : e.body with
   | .mk a (.sseq ap (.mk b (.sseq bp (.mk ca (.sseq (.mk cpa (.base (some condition, .loaded .integer)))
       (.mk ba (.bound o)) (.mk ta (.sseq (.mk tpa (.base (some guardSym, .boolean))) truth

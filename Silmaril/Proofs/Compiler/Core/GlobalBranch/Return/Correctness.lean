@@ -13,7 +13,7 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
 open Core Core.Dynamics Core.PureEval MemoryTrace IntSlot
 open Silmaril.Compile.Core.Verified.ConvInt
 
-theorem SelectedReturn.occurrenceProof {c : Capture} {e : Erased c} {s : SelectedPrefix e} (r : SelectedReturn s) :
+theorem SelectedReturn.occurrenceProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} (r : SelectedReturn s) :
     CoreActionMetadata.occurrences [0,1] s.spine.ret = [(c.reader.resultPath, finalAction r.load)] := by
   have inner := parseLoad_eq r.parses
   have site := r.site
@@ -25,7 +25,7 @@ theorem SelectedReturn.occurrenceProof {c : Capture} {e : Erased c} {s : Selecte
   simp [CoreActionMetadata.occurrences, CoreAdapter.child, returnBody, BodyRead.Wrapper.Control.epilogue,
     BodyRead.Wrapper.Control.transfer, loadTaskExpr, finalAction]
 
-private theorem savedLabels {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+private theorem savedLabels {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b) :
     (Map.ofList (saves e.body).reverse : Labels).lookup r.ctl.runLabel =
       some ([r.ctl.saved],r.ctl.savedBody ()) := by
@@ -52,7 +52,7 @@ private theorem pValue (v : Val) : Interleave.Plain (.value v) :=
 
 /-- From the real post-arm continuation, read the written slot and transfer to
 its lexical saved return. No other memory operation occurs in this segment. -/
-theorem SelectedReturn.linkReturnProof {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.linkReturnProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
@@ -147,7 +147,7 @@ theorem returnTerminalProof (file : Program) (labels : Labels) (value : Int) (m 
       (Respond.end_ (mem := m) (o := .defined (specified value)))
   exact ⟨_,.stepL endTr .refl,rfl⟩
 
-theorem SelectedReturn.tracesReturnProof {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.tracesReturnProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
@@ -159,7 +159,7 @@ theorem SelectedReturn.tracesReturnProof {c : Capture} {e : Erased c} {s : Selec
 
 /-- Chosen-schedule adequacy from actual erased entry to the defined Raw
 ending. The single store transition is exposed inside the same trace split. -/
-theorem SelectedReturn.entryToReturnProof {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.entryToReturnProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr old)

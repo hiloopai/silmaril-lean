@@ -62,7 +62,7 @@ def checkedLoaded (callee binder : Sym) : PE → Bool
       .mk _ () (.sym z)]) => f.key == callee.key && z.key == binder.key
   | _ => false
 
-structure CheckedArm {c : Capture} {e : Erased c} (s : SelectedPrefix e) (taken : Bool) where
+structure CheckedArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e) (taken : Bool) where
   arm : ArmSpine
   discardAnn : List Annot
   actual : arm.body discardAnn = (if taken then s.spine.yes else s.spine.no)
@@ -75,7 +75,7 @@ structure CheckedArm {c : Capture} {e : Erased c} (s : SelectedPrefix e) (taken 
   storeOK : checkedLoaded c.projection.converter arm.valueBinder arm.storeValue = true
   resultOK : checkedLoaded c.projection.converter arm.valueBinder arm.resultValue = true
 
-def selectArm {c : Capture} {e : Erased c} (s : SelectedPrefix e) (taken : Bool) : Option (CheckedArm s taken) :=
+def selectArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e) (taken : Bool) : Option (CheckedArm s taken) :=
   match h : (if taken then s.spine.yes else s.spine.no) with
   | .mk sa (.sseq (.mk da (.base (none,.loaded .integer))) (.mk ba (.bound
       (.mk wa (.wseq (.mk pa (.ctor .tuple [.mk ppa (.base (some pb,.object .pointer)),
@@ -98,7 +98,7 @@ def selectArm {c : Capture} {e : Erased c} (s : SelectedPrefix e) (taken : Bool)
 
 def armRoot (taken : Bool) : List Nat := [0,0,1,1,if taken then 0 else 1]
 
-def storePath {c : Capture} (taken : Bool) : List Nat :=
+def storePath {c : ReaderContext} (taken : Bool) : List Nat :=
   if taken then c.reader.yesPath else c.reader.noPath
 
 /-- The selected lift commits its signed slot with the real exclusion-tagged
@@ -111,7 +111,7 @@ def ArmCommit (addr value : Int) (before after : State) : Prop :=
     after.stack = before.stack
 
 /-- End just after the chosen arm completes, before consuming the post-branch frame. -/
-def SelectedPrefix.afterArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+def SelectedPrefix.afterArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (base : Env) (m : Mem.Concrete.State) (id addr old : Int) : Dynamics.State :=
   {s.armEntry base m id addr old with control := .value .unit}
 

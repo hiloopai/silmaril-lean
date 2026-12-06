@@ -36,7 +36,7 @@ private theorem checkedLoadedEval (file : Program) (tags : Tags) (env : Env) {f 
   · contradiction
 
 /-- A check on the exact expression executed, not merely on the Raw label. -/
-theorem CheckedArm.occurrenceProof {c : Capture} {e : Erased c} {s : SelectedPrefix e} {taken : Bool}
+theorem CheckedArm.occurrenceProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {taken : Bool}
     (a : CheckedArm s taken) :
     CoreActionMetadata.occurrences (armRoot taken) (if taken then s.spine.yes else s.spine.no) =
       [(storePath (c := c) taken, a.arm.action)] := by
@@ -63,7 +63,7 @@ private theorem pValue (v : Val) : Interleave.Plain (.value v) :=
 
 /-- A split at the unique committed Store, including the discarded converted
 assignment result. The endpoint is immediately before the post-branch frame. -/
-theorem CheckedArm.run {c : Capture} {e : Erased c} {s : SelectedPrefix e} {taken : Bool}
+theorem CheckedArm.run {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {taken : Bool}
     (a : CheckedArm s taken) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
     {m : Mem.Concrete.State} {id addr old : Int}
     (global : env.lookup a.arm.globalRef = some (.object (.pointer (.allocated id addr))))
@@ -138,7 +138,7 @@ theorem CheckedArm.run {c : Capture} {e : Erased c} {s : SelectedPrefix e} {take
   exact ⟨finish,_,_,focusHolds _ hw,pre.sound.trans front,store,commit,back.trans leave.sound,
     (link.pre pre).post leave⟩
 
-theorem CheckedArm.linkStoreProof {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}
+theorem CheckedArm.linkStoreProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {old : Int}
     (a : CheckedArm s (old == c.reader.compare)) (file : Program) (labels : Labels) (base : Env)
     {m : Mem.Concrete.State} {id addr : Int} (held : InitializedInt.Holds m id addr old)
     (fits : IsInt a.arm.literal)
@@ -159,7 +159,7 @@ theorem CheckedArm.linkStoreProof {c : Capture} {e : Erased c} {s : SelectedPref
 
 /-- From entry to completion of the selected arm, the guard load precedes the
 single actual Store and there are no memory operations after it in the arm. -/
-theorem CheckedArm.tracesStoreProof {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}
+theorem CheckedArm.tracesStoreProof {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {old : Int}
     (a : CheckedArm s (old == c.reader.compare)) (file : Program) (labels : Labels) (base : Env)
     {m : Mem.Concrete.State} {id addr : Int} (held : InitializedInt.Holds m id addr old)
     (comparisonFits : IsInt c.reader.compare) (storeFits : IsInt a.arm.literal)

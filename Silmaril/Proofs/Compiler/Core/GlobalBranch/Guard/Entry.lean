@@ -72,7 +72,7 @@ theorem branchTrace (file : Program) (labels : Labels) (env : Env) (m : Mem.Conc
 /-- From the actual erased procedure entry to the entry of the selected arm,
 using the real arenas, weak binders, bound frame, and truth-case continuation.
 The arm itself has not run at this endpoint. -/
-theorem linkArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+theorem linkArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
     (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
     (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
@@ -156,7 +156,7 @@ theorem linkArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
     (pop.trans (bindCond.trans (enterTruth.trans (truthRun.trans (bindTest.trans branch)))))
   exact ⟨_, path, preserve (preserve (preserve footprint _) _) _⟩
 
-theorem tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+theorem tracesArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
     (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
     (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :

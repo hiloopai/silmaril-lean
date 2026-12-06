@@ -3,6 +3,7 @@ module
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -73,6 +74,26 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
           Mem.Concrete.InitializedInt.Holds mid id addr 18 := by
         obtain ⟨mid,_,plan,held⟩ := q.execute (file := file) (labels := ∅) lookup initialized
         exact ⟨mid,plan.replay.2.1,hz ▸ held⟩
+      let some checked := TypedBranch.Prefixed.checkSuffix q |
+        throw (IO.userError "prefixed test: erased suffix checker")
+      unless !q.taken && ready.old == c.reader.compare && ready.value == 23 do
+        throw (IO.userError "prefixed test: opposite arm")
+      let some (PLift.up hv) := if h : q.resultValue = 31 then some (PLift.up h) else none |
+        throw (IO.userError "prefixed test: false arm payload")
+      let some (PLift.up integer) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvInt file q.suffix.integerConverter = true
+        then some (PLift.up h) else none | throw (IO.userError "prefixed test: integer converter")
+      let some (PLift.up loaded) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvLoadedIntUsing file extended.converter
+        q.suffix.integerConverter = true then some (PLift.up h) else none | throw (IO.userError "prefixed test: loaded converter")
+      have _completed : ∃ final, ∃ pf : Mem.Concrete.IntRange q.value, ∃ af : Mem.Concrete.IntRange q.resultValue,
+          Core.MemoryTrace.IntSlot.RoutedReplay file ∅ id addr (q.entry env m) 17
+            [.write q.value pf,.read,.write q.resultValue af,.read] [18,31]
+            ⟨.value (.loaded (.specified (.integer q.resultValue))),[],final⟩ q.resultValue ∧
+          Core.MemoryTrace.Run file ∅ (q.entry env m) ["Store","Load","Store","Load"]
+            (TypedBranch.Guard.definedReturn 31 final) ∧ Mem.Concrete.InitializedInt.Holds final id addr 31 := by
+        obtain ⟨final,done⟩ := checked.complete (file := file) (labels := ∅) (base := base) initialized integer loaded
+        obtain ⟨pf,af,replayed⟩ := done.replay
+        have reads : [q.value,q.resultValue] = [18,31] := by rw [hz,hv]
+        exact ⟨final,pf,af,reads ▸ replayed,hv ▸ done.run,hv ▸ done.slot⟩
       pure ()
     else throw (IO.userError "prefixed test: store value")
   else throw (IO.userError "prefixed test: initializer value")

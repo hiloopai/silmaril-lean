@@ -11,13 +11,13 @@ open Core Core.Dynamics Core.PureEval Mem.Concrete MemoryTrace
 open Silmaril.Compile.Core.Verified.ConvInt
 
 /-- A check on the exact expression executed, not merely on the Raw label. -/
-theorem CheckedArm.occurrence {c : Capture} {e : Erased c} {s : SelectedPrefix e} {taken : Bool}
+theorem CheckedArm.occurrence {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {taken : Bool}
     (a : CheckedArm s taken) :
     CoreActionMetadata.occurrences (armRoot taken) (if taken then s.spine.yes else s.spine.no) =
       [(storePath (c := c) taken, a.arm.action)] :=
   a.occurrenceProof
 
-theorem CheckedArm.linkStore {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}
+theorem CheckedArm.linkStore {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {old : Int}
     (a : CheckedArm s (old == c.reader.compare)) (file : Program) (labels : Labels) (base : Env)
     {m : Mem.Concrete.State} {id addr : Int} (held : InitializedInt.Holds m id addr old)
     (fits : IsInt a.arm.literal)
@@ -29,7 +29,7 @@ theorem CheckedArm.linkStore {c : Capture} {e : Erased c} {s : SelectedPrefix e}
 
 /-- From entry to completion of the selected arm, the guard load precedes the
 single actual Store and there are no memory operations after it in the arm. -/
-theorem CheckedArm.tracesStore {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}
+theorem CheckedArm.tracesStore {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} {old : Int}
     (a : CheckedArm s (old == c.reader.compare)) (file : Program) (labels : Labels) (base : Env)
     {m : Mem.Concrete.State} {id addr : Int} (held : InitializedInt.Holds m id addr old)
     (comparisonFits : IsInt c.reader.compare) (storeFits : IsInt a.arm.literal)

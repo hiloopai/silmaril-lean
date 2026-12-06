@@ -11,11 +11,11 @@ open Core Core.Dynamics Core.PureEval MemoryTrace
 open Silmaril.Compile.Core.Verified.ConvInt
 
 /-- The exact load action from the actual return subtree at the typed reader path. -/
-theorem SelectedReturn.occurrence {c : Capture} {e : Erased c} {s : SelectedPrefix e} (r : SelectedReturn s) :
+theorem SelectedReturn.occurrence {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e} (r : SelectedReturn s) :
     CoreActionMetadata.occurrences [0,1] s.spine.ret = [(c.reader.resultPath, finalAction r.load)] :=
   r.occurrenceProof
 
-theorem SelectedReturn.linkReturn {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.linkReturn {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
@@ -30,7 +30,7 @@ theorem returnTerminal (file : Program) (labels : Labels) (value : Int) (m : Mem
 
 /-- From the real post-arm continuation, read the written slot and transfer to
 its lexical saved return. No other memory operation occurs in this segment. -/
-theorem SelectedReturn.tracesReturn {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.tracesReturn {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
@@ -41,7 +41,7 @@ theorem SelectedReturn.tracesReturn {c : Capture} {e : Erased c} {s : SelectedPr
 
 /-- Chosen-schedule adequacy from actual erased entry to the defined Raw
 ending. The single store transition is exposed inside the same trace split. -/
-theorem SelectedReturn.entryToReturn {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.entryToReturn {c : ReaderContext} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr old)

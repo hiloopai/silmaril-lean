@@ -1,0 +1,69 @@
+module
+
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Defs
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Return.Defs
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed
+
+open Core Core.Dynamics Core.MemoryTrace.IntSlot Guard
+open Silmaril.Compile.Core.Verified.ConvInt
+
+variable {p : TypedProfile.FileProjection}
+
+def Selected.context (q : Selected p) : ReaderContext := ⟨p,q.suffix⟩
+
+/-- Use the very right child checked by the parent scan, not a new erasure
+or an alleged standalone procedure declaration. -/
+def Selected.erasedSuffix (q : Selected p) : Erased q.context :=
+  ⟨q.node.rawRight,(congrArg (erase 128) q.suffixSource).trans q.node.rightErased,
+    q.node.rightRawSites.trans ((congrArg (sites 128 []) q.suffixSource).trans q.node.rightSites).symm⟩
+
+structure CheckedSuffix (q : Selected p) where
+  guard : SelectedPrefix q.erasedSuffix
+  yes : CheckedArm guard true
+  no : CheckedArm guard false
+  ret : SelectedReturn guard
+  comparisonFits : IsInt q.suffix.compare
+  yesFits : IsInt yes.arm.literal
+  noFits : IsInt no.arm.literal
+
+def fitsInt (n : Int) : Decidable (IsInt n) := by unfold IsInt; infer_instance
+
+def checkSuffix (q : Selected p) : Option (CheckedSuffix q) := do
+  let guard ← selectPrefix q.erasedSuffix
+  let yes ← selectArm guard true
+  let no ← selectArm guard false
+  let ret ← selectReturn guard
+  letI := fitsInt q.suffix.compare
+  letI := fitsInt yes.arm.literal
+  letI := fitsInt no.arm.literal
+  if h : IsInt q.suffix.compare ∧ IsInt yes.arm.literal ∧ IsInt no.arm.literal then
+    some ⟨guard,yes,no,ret,h.1,h.2.1,h.2.2⟩
+  else none
+
+def CheckedSuffix.arms {q : Selected p} (s : CheckedSuffix q) : (b : Bool) → CheckedArm s.guard b
+  | true => s.yes
+  | false => s.no
+
+def Selected.taken (q : Selected p) : Bool := q.value == q.suffix.compare
+
+def Selected.resultValue (q : Selected p) : Int := (if q.taken then q.suffix.yes else q.suffix.no).literal
+
+def slotEnv (p : TypedProfile.FileProjection) (base : Env) (id addr : Int) : Env :=
+  extendEnv [(p.global.name,.object (.pointer (.allocated id addr)))] base
+
+/-- A single Raw execution, with the actual replay observations and final
+converted response. This is independent of ranked CAT/SMT for the new cut. -/
+structure Completed (q : Selected p) (file : Program) (labels : Labels) (base : Env)
+    (id addr old : Int) (m final : Mem.Concrete.State) : Prop where
+  replay : ∃ prefixFits : IsInt q.value, ∃ armFits : IsInt q.resultValue,
+    RoutedReplay file labels id addr (q.entry (slotEnv p base id addr) m) old
+      [.write q.value prefixFits,.read,.write q.resultValue armFits,.read] [q.value,q.resultValue]
+      ⟨.value (specified q.resultValue),[],final⟩ q.resultValue
+  run : MemoryTrace.Run file labels (q.entry (slotEnv p base id addr) m)
+    ["Store","Load","Store","Load"] (definedReturn q.resultValue final)
+  slot : Mem.Concrete.InitializedInt.Holds final id addr q.resultValue
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed

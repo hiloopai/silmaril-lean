@@ -17,7 +17,7 @@ open Silmaril.Compile.Core.Verified.ConvInt (IsInt isConvInt)
 
 /-- Each arm entry contains its corresponding checked store occurrence. This locates
 syntax, not a store transition (neither arm has run at the entry endpoint). -/
-theorem SelectedPrefix.armSite {c : Capture} {e : Erased c} (s : SelectedPrefix e) (taken : Bool) :
+theorem SelectedPrefix.armSite {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e) (taken : Bool) :
     s.spine.armSites taken = some [(if taken then c.reader.yesPath else c.reader.noPath, .neg, .store .na)] := by
   cases taken
   · exact s.noSite
@@ -31,7 +31,7 @@ theorem effectPureLocal (file : Program) (labels : Labels) (ann : List Annot)
       ⟨.value v,k,SeqReach.focusMemory ann m⟩ :=
   Proofs.Compiler.Core.GlobalBranch.Guard.effectPureLocal file labels ann eval
 
-theorem SelectedPrefix.linkArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+theorem SelectedPrefix.linkArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
     (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
     (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
@@ -42,7 +42,7 @@ theorem SelectedPrefix.linkArm {c : Capture} {e : Erased c} (s : SelectedPrefix 
 
 /-- From the actual erased entry, there is a Raw derivation to the selected
 arm whose entire memory-label subsequence is the single guard load. -/
-theorem SelectedPrefix.tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+theorem SelectedPrefix.tracesArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
     (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
     (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
@@ -53,7 +53,7 @@ theorem SelectedPrefix.tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefi
 /-- From the actual erased procedure entry to the entry of the selected arm,
 using the real arenas, weak binders, bound frame, and truth-case continuation.
 The arm itself has not run at this endpoint. -/
-theorem SelectedPrefix.reachesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+theorem SelectedPrefix.reachesArm {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
     (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
     (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :

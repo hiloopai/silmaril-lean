@@ -14,7 +14,7 @@ def returnBody (ctl : BodyRead.Wrapper.Control) (l : EE) : EE :=
     (.mk a.resultSeq (.sseq ctl.resultPattern (.mk a.bound (.bound l)) (ctl.transfer () ())))
     (ctl.epilogue ()))
 
-structure SelectedReturn {c : Capture} {e : Erased c} (s : SelectedPrefix e) where
+structure SelectedReturn {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e) where
   ctl : BodyRead.Wrapper.Control
   inner : EE
   load : BodyRead.Load
@@ -31,7 +31,7 @@ structure SelectedReturn {c : Capture} {e : Erased c} (s : SelectedPrefix e) whe
   globalKey : load.globalRef.key = c.projection.global.name.key
   site : sites 128 [0,1,0,0,0] inner = some [(c.reader.resultPath,.pos,.load .na)]
 
-def selectReturn {c : Capture} {e : Erased c} (s : SelectedPrefix e) : Option (SelectedReturn s) :=
+def selectReturn {c : ReaderContext} {e : Erased c} (s : SelectedPrefix e) : Option (SelectedReturn s) :=
   match hpat : s.spine.afterBranchPat, hret : s.spine.ret, hsave : s.spine.save with
   | .mk _ (.base (none,.unit)),
     .mk epiSeq (.sseq (.mk epiDiscard (.base (none,.unit)))
