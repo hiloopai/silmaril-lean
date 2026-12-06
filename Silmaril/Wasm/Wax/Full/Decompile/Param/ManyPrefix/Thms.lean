@@ -16,9 +16,10 @@ These theorems compose the proved stages:
 * `render_manyConstI32`, which assumes nothing;
 * `parseTokens_manyKinds`, which assumes nothing beyond the token kinds;
 
-with the one stage that is still open, `Task.lexManyConstText fs`. Each assumption is attached
+with the lexer stage `Task.lexManyConstText fs`, taken as a hypothesis. Each assumption is attached
 only to the stage that needs it: the `parseString` theorem takes the lexer obligation alone, and
-the source-prefix theorem adds the decompiler's two hypotheses.
+the source-prefix theorem adds the decompiler's two hypotheses. The lexer lane proves the
+obligation (`LexInt.lexManyConstText`); `ManySource.Thms` gives the unconditional versions.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param

@@ -686,7 +686,7 @@ The proof steps the production parser through each field's token window, using t
 lane's drop-window lemmas (`ParseGrammar` proofs), then inducts over the fields. It needs no
 length bound and no distinct names.
 
-The lexer step remains a separate lexer obligation. `ManyPrefix.Defs` states it exactly as
+The lexer step is stated separately, and is proved below. `ManyPrefix.Defs` states it exactly as
 `Task.lexManyConstText fs`: `∃ ts, lex (manyConstText fs).toUTF8 = .ok ts ∧ ts.toList.map (·.tok) =
 manyKinds fs`, for every `fs`, with no hypotheses. `ManyPrefix.Thms` composes the proved stages
 with that obligation as a hypothesis:
@@ -695,8 +695,9 @@ with that obligation as a hypothesis:
 * `sourcePrefix_manyConstI32_of` gives the production source prefix of `manyConstI32 fs`, up to
   locations. It adds only the decompiler's own hypotheses: fewer than `2 ^ 32` functions and
   distinct names.
-`ManyParse.Tests` checks that lexer step for representative names, a quote, a backslash and a
-non-ASCII character among them, as executable regressions.
+
+`ManyParse.Tests` also checks that lexer step for representative names, a quote, a backslash and
+a non-ASCII character among them, as executable regressions.
 
 The export names' string literals are proved in the lexer lane (`LexInt.StringLit.Thms`), for
 every byte list and at any position:
@@ -713,8 +714,15 @@ every byte list and at any position:
 * `lex_stringLit`: `lex` of the literal on its own.
 
 The literal is ASCII (`stringLit_ascii`), so it adds exactly its length to the byte offsets.
-Proving `Task.lexManyConstText fs` still needs the steps for the other template tokens, chained
-over the functions.
+
+`LexInt.lexManyConstText` proves `Task.lexManyConstText fs` for every `fs`. The proof chains
+production steps through the type line and then each field, and tracks token kinds but not
+locations. Each step consumes at least one scalar, so the fuel `lex` supplies is enough.
+`Decompile.Param.ManySource.Thms` restates the composed theorems without the lexer hypothesis:
+
+* `parseString_manyConstText` and `parseString_manyConstText_sameUpToLoc` hold for every `fs`;
+* `sourcePrefix_manyConstI32` keeps only the decompiler's hypotheses: fewer than `2 ^ 32`
+  functions and distinct names.
 
 ### An exported binary integer operator
 

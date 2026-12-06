@@ -41,6 +41,7 @@ theorem stringLit_toList (bytes : List UInt8) :
     (Render.stringLit bytes).toList = '"' :: body bytes ++ ['"'] :=
   Proofs.Wasm.Wax.Full.LexInt.StringLit.stringLit_toList bytes
 
+/-- The printed literal is two quotes longer than its body. -/
 theorem stringLit_length (bytes : List UInt8) :
     (Render.stringLit bytes).length = (body bytes).length + 2 :=
   Proofs.Wasm.Wax.Full.LexInt.StringLit.stringLit_length bytes
