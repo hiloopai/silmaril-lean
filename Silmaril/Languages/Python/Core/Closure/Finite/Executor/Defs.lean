@@ -9,7 +9,8 @@ public import Silmaril.Languages.Python.Core.Closure.Finite.Dispatch.Defs
 
 namespace Silmaril.Languages.Python.Core.Closure.Finite.Executor
 
-open Closure.Executor (Continuation Event Fault GlobalLookup MetadataFailure MetadataField Operand Stack)
+open Closure.Executor (Continuation Event Fault GlobalLookup MetadataFailure MetadataField Operand Stack
+  applyIteratorAction finishIterationStep prepareLinkedIteration)
 
 abbrev CodeRows := Dispatch.CodeRows Closure.Executor.Body
 
@@ -162,6 +163,12 @@ def tryOperations {layout : Layout} (globals : GlobalLookup) :
   readName environment name := name.evalIn globals environment.heap.project environment.frame
   heap environment := environment.heap.project
   write environment slot value := environment.write slot value
+  acquireIteration environment input :=
+    Try.mapReached (fun heap => { environment with heap })
+      (applyIteratorAction preparation environment.heap (prepareLinkedIteration environment.heap.project input))
+  nextIteration environment iterator :=
+    Try.mapReached (fun heap => { environment with heap }) (finishIterationStep
+      (applyIteratorAction preparation environment.heap (Iterator.advance environment.heap.project iterator)))
 
 def afterTry {layout : Layout} (outcome : Try.Outcome (Snapshot layout))
     (next : Closure.Executor.Body layout) (stack : Stack) : Transition :=

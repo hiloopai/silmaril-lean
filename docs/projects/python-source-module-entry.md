@@ -1484,9 +1484,32 @@ The `list` binding is read before `range`, but constructor errors are
 reported before invoking the saved `list` target. Captured reads use the
 actual frame dictionary without an ambient fallback.
 
-Returning a range object to Python code, using it as an iterable outside
-that explicit `list` consumer, keyword calls and custom `__index__` remain
-outside the checked profile.
+The direct stock constructor returns an immutable heap-backed range value
+only after validation succeeds. Stock `iter` on the range creates a new
+iterator cell with its own arithmetic position; `iter` on the reached
+iterator returns the same handle. Stock `next` and a saved stock `__next__`
+wrapper read and update that one cell. A successful read advances it once;
+exhaustion leaves the reached position unchanged. A bare range value is
+not an iterator. The direct constructor and iterator do not allocate an
+element collection, even for bounds wider than machine integers.
+
+A checked linked `for` over a named range value acquires one stock iterator;
+over an existing stock iterator it keeps that same handle. The step updates
+its reached cell before writing the loop target. Only stock `StopIteration`
+selects `else`; `break` or `return` leaves the next position intact. Existing
+closed list/text/tuple loop cases and shared list iteration retain their
+respective profiles.
+
+For module argument transport, the checked two-positional shape
+`callee(range(stop), following)` saves `callee` and `range` before their
+operands. The range constructor settles before the read of `following`;
+Seeded enters a published two-parameter function through the ordinary binder
+when the supplied frame reads and reached operands support that path. An
+explicit `list(range(stop))` can also read the stop from a live name using
+the existing bounded stock consumer. Captured lookups do not fall back to
+ambient stock bindings. Running an arbitrary captured linked callback with
+range arguments, list construction from a stored range, iterator class
+observations, keyword calls and custom `__index__` remain outside this profile.
 
 ## Explicit stock super argument errors
 

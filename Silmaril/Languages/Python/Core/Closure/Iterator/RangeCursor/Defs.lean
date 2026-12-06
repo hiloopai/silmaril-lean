@@ -6,11 +6,17 @@ collection and takes one step independently of the remaining cardinality. -/
 @[expose] public section
 namespace Silmaril.Languages.Python.Core.Closure.Iterator
 
+/-- Immutable range values and mutable iterators have disjoint heap witnesses. -/
+inductive RangeKind where
+  | value
+  | iterator
+  deriving BEq, DecidableEq, Repr
+
 structure RangeCursor where
   current : Int
   stop : Int
   step : Int
-  deriving DecidableEq, Repr
+  deriving BEq, DecidableEq, Repr
 
 /-- A zero stride is not a constructor result. An exhausted cursor has no
 successor, including on repeated advances. -/

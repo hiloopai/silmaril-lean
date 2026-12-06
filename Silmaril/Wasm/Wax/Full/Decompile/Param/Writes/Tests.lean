@@ -20,7 +20,11 @@ about semantics, text or bytes.
   single expression `x_0 + x_0` is a different result.
 * **A write keeps its operand's prefix.** In `f32.sqrt(4.0)` stored by `local.set 0`,
   production hoists the literal ahead of the write: the body is `4.0` and then
-  `x_0 = _.sqrt()`. -/
+  `x_0 = _.sqrt()`.
+* **`tee` inside expressions.** `(tee x_1 = x_0) + x_1`, `(tee x_1 = 4.0).sqrt()` and
+  `do i32 { tee x_1 = x_0 }` are production's exact bodies for the code of `exTeeAdd`,
+  `exTeeSqrt` and `exTeeBlock` (`Writes.Thms`). Under `sqrt`, the `tee` keeps the literal inline,
+  where the bare `sqrt(4.0)` hoists it (two statements). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.WritesTests
 
@@ -62,6 +66,18 @@ def i32s : List Silmaril.Wasm.NumType := [.int .i32, .int .i32]
 -- A write keeps its operand's prefix: `4.0; x_0 = _.sqrt()`.
 #guard oneBody [.float .f32] [] [.floatConst .f32 0x40800000#32, .floatUnOp .f32 .sqrt, set 0] ==
   some [floatWax .f32 0x40800000#32, setWax 0 (funopWax .sqrt Convert.hole)]
+
+-- `tee` inside expressions.
+def lit4 : Instr Loc := floatWax .f32 0x40800000#32
+#guard oneBody i32s [.int .i32] [g 0, tee 1, g 1, .intBinOp .i32 .add] ==
+  some [binBody .add (teeWax 1 (x 0)) (x 1)]
+#guard oneBody [.float .f32, .float .f32] [.float .f32]
+    [.floatConst .f32 0x40800000#32, tee 1, .floatUnOp .f32 .sqrt] ==
+  some [funopWax .sqrt (teeWax 1 lit4)]
+#guard (oneBody [.float .f32, .float .f32] [.float .f32]
+    [.floatConst .f32 0x40800000#32, .floatUnOp .f32 .sqrt]).map List.length == some 2
+#guard oneBody i32s [.int .i32] [.block (.value (.num (.int .i32))) [g 0, tee 1]] ==
+  some [Convert.mk (.block none ⟨[], [Convert.numType (.int .i32)]⟩ (Convert.L [teeWax 1 (x 0)]))]
 
 end
 

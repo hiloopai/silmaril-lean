@@ -1082,7 +1082,7 @@ theorem observeCapturedNestedEquality_lookupError {space : Namespace} {context :
 theorem observeModuleNestedCallIn_capturedLookupError {space : Namespace} {context : CallContext}
     {object : Core.Module.Dictionary.Object} {name : String} {arguments : List Argument} {error : ModuleFailure}
     (captured : context.frameBuiltins = some object) (numeric : arguments.any Argument.isReciprocal = false)
-    (stock : arguments.any Argument.isExplicitRangeList = false)
+    (stock : arguments.any Argument.isRangeArgument = false)
     (checked : capturedNestedEquality? .discard name arguments = true)
     (lookup : capturedNativeRead (applyGlobalWrites space context.heap) context.heap object name = .error error) :
     observeModuleNestedCallIn space context .discard name arguments =
@@ -1092,7 +1092,7 @@ theorem observeModuleNestedCallIn_capturedLookupError {space : Namespace} {conte
 
 theorem observeModuleNestedCallIn_missing {space : Namespace} {context : CallContext}
     {destination : Core.Module.Functions.Destination} {name : String} {arguments : List Argument}
-    (stock : context.frameBuiltins.filter (fun _ => arguments.any Argument.isExplicitRangeList) = none)
+    (stock : context.frameBuiltins.filter (fun _ => arguments.any Argument.isRangeArgument) = none)
     (ambient : context.frameBuiltins.filter (fun _ => arguments.any Argument.isReciprocal) = none)
     (outside : context.frameBuiltins.filter (fun _ => capturedNestedRoute? space context destination name arguments) = none)
     (missing : space.lookupGlobal name = none) : observeModuleNestedCallIn space context destination name arguments =
@@ -1113,7 +1113,7 @@ theorem observeModuleNestedCallIn_other {space : Namespace} {context : CallConte
     cases context.frameBuiltins <;> rfl
   unfold observeModuleNestedCallIn
   have noStock : context.frameBuiltins.filter (fun _ =>
-      ([.call inner arguments, .scalar (.literal (.int expected))] : List Argument).any Argument.isExplicitRangeList) = none := by
+      ([.call inner arguments, .scalar (.literal (.int expected))] : List Argument).any Argument.isRangeArgument) = none := by
     cases context.frameBuiltins <;> rfl
   rw [noStock, noReciprocal, notCaptured]
   have notLinkedSite : linkedTextEquality? outer [.call inner arguments, .scalar (.literal (.int expected))] = false := by

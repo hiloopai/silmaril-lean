@@ -45,6 +45,7 @@ inductive Expr (layout : Core.Closure.Layout) where
   | stockObjectNe (left right : Expr layout)
   /-- Equality against an integer literal in a message-free assertion. -/
   | eqInt (left : Expr layout) (right : Int)
+  | positiveInt (value : TupleItem layout)
   | eqText (left : Expr layout) (right : Core.Text)
   | eqTuple (left : Expr layout) (right : List (TupleItem layout))
   | eqNames (left right : Expr layout)
@@ -1062,6 +1063,8 @@ inductive BranchTest (scope : Scope) : Source.Expr → Expr (frameLayout scope) 
   | boolean (value : Bool) : BranchTest scope (.boolean value) (.boolean value)
   | equal {left right value} (read : ExprTranslation scope (.comparison (.name left) [(.eq, .name right)]) value) :
       BranchTest scope (.comparison (.name left) [(.eq, .name right)]) value
+  | positive {name value} (read : TupleItemTranslation scope (.name name) value) :
+      BranchTest scope (.comparison (.name name) [(.gt, .integer 0)]) (.positiveInt value)
 
 def branchTest (scope : Scope) (allowGlobals : Bool) :
     (source : Source.Expr) → Except Error {input // BranchTest scope source input}
@@ -1069,6 +1072,8 @@ def branchTest (scope : Scope) (allowGlobals : Bool) :
   | .comparison (.name left) [(.eq, .name right)] =>
     (lowerExprWith scope allowGlobals (.comparison (.name left) [(.eq, .name right)])).map fun item =>
       ⟨item.val, .equal item.property⟩
+  | .comparison (.name name) [(.gt, .integer 0)] =>
+    (lowerNameRead scope allowGlobals name).map fun item => ⟨.positiveInt item.val, .positive item.property⟩
   | _ => .error .bodyShape
 
 inductive ParallelTargets (scope : Scope) :

@@ -32,9 +32,11 @@ the semantics of the input.
 
 **Scope.** Writes are covered for locals that are already initialized (`⟨.set, num t⟩`), which
 includes every parameter and declared numeric local. A `local.tee` is covered at the top of a
-value (`reifiesW_tee`), as the operand of a `local.set`, and as the final value of a body
-(`forest_seq`). It is not yet composed as an operand of another node: the existing node lemmas
-are stated for `ReifiesP`, whose `check` equation records no writes. These are decompiler
+value (`reifiesW_tee`), as the operand of a `local.set`, as the final value of a body
+(`forest_seq`), and inside expressions through the `reifiesW_*` operand combinators
+(`Writes.Thms`), which append the operands' writes in operand order. A block or `if` body's
+writes are checked by production's `localsOk` and are not recorded for the structured
+instruction itself. `ReifiesP` and its lemmas are unchanged. These are decompiler
 claims about production validation, the fold and conversion only. They make no claim about
 semantic equivalence, text or bytes. -/
 
@@ -81,6 +83,21 @@ structure ReifiedS (C : Context) where
   pre : List (Wax.Full.Instr Loc)
   wax : Wax.Full.Instr Loc
   ok : ReifiesS C code ws term pre wax
+
+/-- One operand with recorded writes: its code, type, written locals, fold tree, prefix and
+expression. -/
+structure ReifiedW (C : Context) where
+  code : List Silmaril.Wasm.Instr
+  nt : Silmaril.Wasm.NumType
+  ws : List Nat
+  term : Fold.Term
+  pre : List (Wax.Full.Instr Loc)
+  wax : Wax.Full.Instr Loc
+  ok : ReifiesW C code nt ws term pre wax
+
+/-- The converted operands of a list of operands with writes. -/
+def ReifiedW.convs {C : Context} (as : List (ReifiedW C)) : List Convert.Conv :=
+  as.map fun a => (a.pre, a.wax, [])
 
 /-- Production's Wax statement for `local.set k`: `x_k = w`. -/
 def setWax (k : Nat) (w : Wax.Full.Instr Loc) : Wax.Full.Instr Loc :=

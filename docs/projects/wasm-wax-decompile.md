@@ -1191,10 +1191,130 @@ Within a write, the operand's prefix is emitted before the statement expression 
 float-literal prefix ahead of a write. These are executable samples, not theorems, and they
 check one direction only: they make no round-trip claim.
 
+**Writes inside expressions.** Each operand combinator has a write-tracking form, so `local.tee`
+composes inside expressions. `ReifiesP` and its lemmas are unchanged.
+* `reifiesW_two`, `reifiesW_hazard`, `reifiesW_one` and their operator instances, plus
+  `reifiesW_select` and `reifiesW_call`: validation appends the operands' writes in operand
+  order. The fold and conversion are production's, with the same cut as for `ReifiesP`.
+* `reifiesW_block` and `reifiesW_if`: production checks a body's writes with `localsOk` and
+  records none for the structured instruction. A block's writes are `[]`, and an `if` passes up
+  only its condition's writes.
+* `exTeeAdd`, `exTeeSqrt` and `exTeeBlock` are kernel-checked:
+  * `(tee x_1 = x_0) + x_1`, whose function-body check records `[1]`;
+  * `(tee x_1 = 4.0).sqrt()`. A `tee` is not `Convert.foldable`, so the literal under it stays
+    inline, where a bare `sqrt(4.0)` hoists it;
+  * `do i32 { tee x_1 = x_0 }`.
+
+  `Writes.Tests` checks the same three production bodies.
+
 Not covered:
 * writes to uninitialized (non-defaultable) locals, where the context does change;
-* `local.tee` as an operand of other nodes;
-* writes inside the `ETree` module theorem.
+* calls inside trees that write. Write statements are in the `WTrees` module theorem, and
+  nested `local.tee` is in the `TTrees` module theorem, both below.
+
+### Modules whose bodies write locals before their value
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.WTrees` builds on `ETrees` and `Writes`. A function
+(`WFnL`) is a declared-locals `ETree` function with write statements `(k, e)` before its value.
+Each statement is `local.set k` of a tree `e`.
+
+`decompile_wtreesModL` proves that production `Convert.decompile` returns `wtreesAstL fs`. Each
+function field is:
+* the declarations;
+* each write's prefix statements and `x_k = w`, in order;
+* the value's statements.
+
+`wtreesModL_valid` gives `ModuleValid`. The hypotheses are decidable data conditions: function
+count, distinct names, `wlocalsBoundedL`, and `wtypesOkL`. `wtypesOkL` requires each write's local
+to exist by the partition `localTy?` with its tree's type, and each value to have the result type.
+
+The module is the shared `bfnMod` of the functions as `BFn`s (`wtreesModL_eq`), so the module
+plumbing is the generic `Bodies` layer, described below. Each body:
+* reifies every write with `reifiesS_set` on the tree's `ReifiesP` (`reifies_set`);
+* composes the writes with the value by `forest_seq` (`wbody_facts`).
+
+Production validation therefore succeeds and records the writes in order. The fold gives one
+arity-0 entry per write, then the value. The forest converts to `WFnL.stmts`.
+
+The claim is structural (validation, fold and conversion). There is no semantic preservation and
+no text or byte round trip, and writes go only to locals that are already initialized.
+
+`decompile_writes` is a kernel-checked two-function instance:
+* a write that reads a local written earlier;
+* a write to a parameter;
+* a write whose `sqrt(4.0)` operand has its literal hoisted ahead of the write
+  (`writesFns_a_body`, `writesFns_b_body`).
+
+`WTrees.Tests` checks the same production output on samples, plus:
+* that swapping two writes changes the output;
+* that ill-typed or out-of-range writes fail `wtypesOkL` and production validation.
+
+### The shared module layer (`Bodies`)
+
+`Param.Bodies` is the module shape of the `ETree`-based profiles:
+* one type per function;
+* function `i` of type `i`, with declared numeric locals;
+* every function exported in order.
+
+A function (`BFn`) carries its body as data: code, expected fold forest, expected statements.
+The generic theorems `decompile_bfns` and `validate_bfns` (in `Proofs/.../ParamBodies.lean`)
+prove production `Convert.decompile` and validation from `BodyOk` for each body alone. `BodyOk`
+asks three things in production's body context:
+* validation succeeds against the result type;
+* the fold gives the forest;
+* the forest converts to the statements.
+
+The type section, function table, exports, module context and fields are proved once there.
+`WTrees` and `TTrees` are instances. `ETrees` keeps its own proof.
+
+### Modules whose trees use `local.tee`
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.TTrees` gives nested `local.tee` a module theorem.
+
+**Trees.** A `TTree` has these nodes:
+* locals and constants;
+* integer and float binary operators and comparisons, and `eqz`;
+* float unary operators;
+* `select`;
+* value-typed `block` and `if`;
+* `tee k a`.
+
+**Functions.** A function (`TFnL`) has write statements and a value, as in `WTrees`, but over
+`TTree`s.
+
+**Conversion and writes.**
+* `TTree.pw` is production's cut. `tee k a` keeps `a`'s prefix and gives `teeWax k w`. A `tee`
+  is not `Convert.foldable`, so it is never hoisted.
+* `TTree.ws` lists the written locals in operand order. A block contributes `[]`, and an `if`
+  contributes only its condition's writes, because production records body writes only after
+  checking them with `localsOk`.
+
+**Theorems.** `decompile_ttreesModL` proves `Convert.decompile (ttreesModL fs) = .ok (ttreesAstL
+fs)`, and `ttreesModL_valid` gives `ModuleValid`. The hypotheses are decidable data conditions:
+* `tlocalsBoundedL`;
+* `ttypesOkL`: every written local exists with the tree's type, and every value has the result
+  type.
+
+**Proof.**
+* `reifies_ttree` reifies every well-typed tree as `ReifiesW` through the `reifiesW_*`
+  combinators.
+* `ws_lt` and `localsOk_ws` discharge production's `localsOk` on nested bodies.
+* `tbody_ok` composes the write statements and the value by `forest_seq`.
+* The module follows from the generic `decompile_bfns`.
+
+**Instances.** `decompile_tees` is a kernel-checked instance, and `teeFns_stmts` spells out its
+statements:
+* a `tee` inside a write statement's operand;
+* a `tee` of a parameter;
+* `(tee x_1 = 4.0).sqrt()`, which is not hoisted;
+* a `tee` inside a block.
+
+`TTrees.Tests` checks production output on samples. It covers the hoisting contrast with a bare
+literal, and `tee`s of missing locals or with the wrong type, which fail `ttypesOkL` and
+production validation.
+
+**Scope.** Structural claims only: no semantic preservation, no text or byte round trip, and
+writes only to locals that are already initialized. `TTree` has no calls.
 
 ### Constant-tree modules with direct calls
 
@@ -1327,7 +1447,7 @@ kernel-checked instances:
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
 Not covered: reference-typed or non-defaultable locals and writing locals (`local.set`,
-`local.tee`; reified separately in `Writes`, above, but not part of this profile); integer unary
+`local.tee`; covered by the `WTrees` and `TTrees` profiles, above, but not this one); integer unary
 operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.

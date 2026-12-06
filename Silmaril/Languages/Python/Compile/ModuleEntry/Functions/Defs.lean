@@ -793,6 +793,8 @@ def lowerSetOperand (scope : Scope) (receivers : List Name) : (source : Source.E
 
 inductive CallArgument (scope : Scope) where
   | explicitRangeList (inputs : List Int)
+  | explicitRangeListStop (stop : Name)
+  | callRangeStop (callee stop following : Name)
   | value (operand : CallValue scope)
   | dictionaryGet (test : Core.Module.Dictionary.Get)
   | dictionaryDisplay (entries : List Core.Module.Dictionary.Entry)
@@ -820,6 +822,18 @@ inductive ArgumentTranslation (scope : Scope) : Source.Expr → CallArgument sco
       (listRead : GlobalReference scope "list") (rangeRead : GlobalReference scope "range")
       (checked : arguments.mapM exactIntActual? = some inputs) (bounded : inputs.length ≤ 3) :
       ArgumentTranslation scope source (.explicitRangeList inputs)
+  | listRangeStop {source inner stop}
+      (outer : CallExpression source "list" [(.positional, inner)])
+      (range : CallExpression inner "range" [(.positional, .name stop)])
+      (listRead : GlobalReference scope "list") (rangeRead : GlobalReference scope "range")
+      (stopRead : GlobalReference scope stop) :
+      ArgumentTranslation scope source (.explicitRangeListStop stop)
+  | callRangeStop {source inner callee stop following}
+      (outer : CallExpression source callee [(.positional, inner), (.positional, .name following)])
+      (range : CallExpression inner "range" [(.positional, .name stop)])
+      (calleeRead : GlobalReference scope callee) (rangeRead : GlobalReference scope "range")
+      (stopRead : GlobalReference scope stop) (followingRead : GlobalReference scope following) :
+      ArgumentTranslation scope source (.callRangeStop callee stop following)
   | dictionaryGet {source test} (checked : Dictionary.checkedGet? scope source = some test) :
       ArgumentTranslation scope source (.dictionaryGet test)
   | dictionaryDisplay {source entries} (checked : source.mapM Dictionary.entry? = some entries) :
@@ -1007,6 +1021,10 @@ def lowerCallArgument (scope : Scope) (receivers : ModuleReceivers) : (source : 
       | [(.positional, inner)] =>
         have unary : CallExpression source name [(.positional, inner)] := shapeArguments ▸ shape
         if isList : name = "list" then
+          if let some ⟨("range", [(.positional, .name stop)]), range⟩ := callExpression? inner then
+            if let (some rangeRead, some stopRead) := (globalReference? scope "range", globalReference? scope stop) then
+              return ⟨.explicitRangeListStop stop,
+                .listRangeStop (isList ▸ unary) range (isList ▸ reference) rangeRead stopRead⟩
           if let some ⟨("range", inputs), range⟩ := callExpression? inner then
             if let some rangeRead := globalReference? scope "range" then
               match checked : inputs.mapM exactIntActual? with
@@ -1023,6 +1041,14 @@ def lowerCallArgument (scope : Scope) (receivers : ModuleReceivers) : (source : 
             return ⟨.callAttribute name reference read operands.val,
               .callAttribute (shapeArguments ▸ shape) (same.symm ▸ innerShape) method operands.property⟩
           else throw (.scalar .expressionProfile)
+        let operands ← lowerCallValues scope arguments
+        return ⟨.call name reference operands.val, .call shape operands.property⟩
+      | [(.positional, inner), (.positional, .name following)] =>
+        if let some ⟨("range", [(.positional, .name stop)]), range⟩ := callExpression? inner then
+          if let (some rangeRead, some stopRead, some followingRead) :=
+              (globalReference? scope "range", globalReference? scope stop, globalReference? scope following) then
+            return ⟨.callRangeStop name stop following,
+              .callRangeStop (shapeArguments ▸ shape) range reference rangeRead stopRead followingRead⟩
         let operands ← lowerCallValues scope arguments
         return ⟨.call name reference operands.val, .call shape operands.property⟩
       | _ =>

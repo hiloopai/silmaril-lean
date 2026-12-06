@@ -16,9 +16,11 @@ theorem advance_project
     (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (globals : ∀ env name value, project (leftGlobal env name value) = rightGlobal (project env) name value)
+    (acquire : ∀ env value, mapReached project (left.acquireIteration env value) = right.acquireIteration (project env) value)
+    (next : ∀ env value, mapReached project (left.nextIteration env value) = right.nextIteration (project env) value)
     (env : first) (cursor : Cursor layout operand) :
     mapReached project (advance left leftGlobal env cursor) = advance right rightGlobal (project env) cursor :=
-  Proofs.Languages.Python.Core.Closure.Try.Finally.advance_project eval heaps write globals env cursor
+  Proofs.Languages.Python.Core.Closure.Try.Finally.advance_project eval heaps write globals acquire next env cursor
 
 theorem save_return (ops : Operations layout first operand read)
     (put : first → String → Value → first) (before reached : first) (source : operand) (value : Value)

@@ -69,4 +69,58 @@ theorem elabAt_noRot (cfg : Config) (env : ModuleEnv) (t : IValType)
   Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.elabAt_noRot
     cfg env t ht e he
 
+/-! ## Shared store facts
+
+The helper facts behind `elabAt_noRot`, exported so that other operator-tree elaboration
+topics can reuse them through this header instead of copying them:
+* `get_prefix`: under `StoreDesc`, `get` depends only on the nodes at or below the cell;
+* `lt_size_of_get` and `lt_of_getElem?_some`: typed cells and present indices are in range;
+* `inv_make`: a fresh root starts a `StoreInv` region;
+* `LocalsTyped.transfer`: parameter typing survives when the lower nodes are kept;
+* `inv_widen`: invariants on adjacent regions combine;
+* `OpTree.cell_range` and `OpTree.typed_cells_noRot`: the cell numbering of `OpTree.typed`. -/
+
+theorem lt_of_getElem?_some {α} {a : Array α} {i : Nat} {x : α} (h : a[i]? = some x) :
+    i < a.size :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.lt_of_getElem?_some h
+
+theorem get_prefix (st st' : Store) (hd : StoreDesc st) (c : Nat) (hc : c < st.nodes.size)
+    (hc' : c < st'.nodes.size) (hagree : ∀ i, i ≤ c → st.nodes[i]? = st'.nodes[i]?) :
+    st.get c = st'.get c :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.get_prefix
+    st st' hd c hc hc' hagree
+
+theorem lt_size_of_get (st : Store) (c : Cell) (t : IValType) (h : st.get c = .valtype t) :
+    c < st.nodes.size :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.lt_size_of_get
+    st c t h
+
+theorem inv_make (st : Store) (t : IValType) (hd : StoreDesc st) :
+    StoreInv (st.make (.valtype t)).2 st.nodes.size t :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.inv_make
+    st t hd
+
+theorem LocalsTyped.transfer {s : State} {t : IValType} (h : LocalsTyped s t)
+    (hd : StoreDesc s.store)
+    (st' : Store) (hsize : s.store.nodes.size ≤ st'.nodes.size)
+    (hagree : ∀ i, i < s.store.nodes.size → st'.nodes[i]? = s.store.nodes[i]?) :
+    LocalsTyped { s with store := st' } t :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.LocalsTyped.transfer
+    s t h hd st' hsize hagree
+
+theorem inv_widen (st1 st2 : Store) (base base' : Nat) (t : IValType) (hbb : base ≤ base')
+    (h1 : StoreInv st1 base t) (h2 : StoreInv st2 base' t)
+    (hagree : ∀ i, i < base' → st2.nodes[i]? = st1.nodes[i]?) : StoreInv st2 base t :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.inv_widen
+    st1 st2 base base' t hbb h1 h2 hagree
+
+theorem OpTree.cell_range (e : OpTree) (c : Nat) : c ≤ e.cell c ∧ e.cell c < c + e.leaves :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.cell_range
+    e c
+
+theorem OpTree.typed_cells_noRot (e : OpTree) (he : OpTree.NoRot e) (c : Nat) :
+    (e.typed c).info.cells = #[e.cell c] :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabInt.typed_cells_noRot
+    e he c
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param

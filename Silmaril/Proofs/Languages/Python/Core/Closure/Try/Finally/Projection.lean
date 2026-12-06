@@ -71,6 +71,7 @@ private theorem advanceSuite_project
     (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (globals : ∀ env name value, project (leftGlobal env name value) = rightGlobal (project env) name value)
+    (acquire : ∀ env value, mapReached project (left.acquireIteration env value) = right.acquireIteration (project env) value)
     (env : first) (cursor : Cursor layout operand) :
     mapReached project (advanceSuite left leftGlobal env cursor) =
       advanceSuite right rightGlobal (project env) cursor := by
@@ -117,7 +118,16 @@ private theorem advanceSuite_project
       cases left.eval env source with
       | ok value reached =>
         simp only [mapReached, ← heaps]
-        cases iterationItems? (left.heap reached) freshList value <;> rfl
+        cases iterationItems? (left.heap reached) freshList value with
+        | some items => rfl
+        | none =>
+          cases freshList with
+          | true => rfl
+          | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, ← acquire]
+            cases left.acquireIteration reached value with
+            | ok => rfl
+            | error failure after => exact failure_project cursor after failure
       | error failure reached => exact failure_project cursor reached failure
     | protect => simp [advanceSuite, actions, mapReached]
     | break_ => simpa only [advanceSuite, actions] using exit_project cursor env .break_
@@ -128,17 +138,33 @@ theorem advance_project
     (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (globals : ∀ env name value, project (leftGlobal env name value) = rightGlobal (project env) name value)
+    (acquire : ∀ env value, mapReached project (left.acquireIteration env value) = right.acquireIteration (project env) value)
+    (next : ∀ env value, mapReached project (left.nextIteration env value) = right.nextIteration (project env) value)
     (env : first) (cursor : Cursor layout operand) :
     mapReached project (advance left leftGlobal env cursor) = advance right rightGlobal (project env) cursor := by
-  cases cursor <;> try exact advanceSuite_project eval heaps write globals _ _
+  cases cursor <;> try exact advanceSuite_project eval heaps write globals acquire _ _
   case forNext destination remaining body otherwise outer =>
     cases remaining with
-    | nil => rfl
-    | cons item remaining =>
-      simp only [advance, ← write]
-      cases left.write env destination item with
-      | ok => rfl
-      | error failure => exact failure_project outer env failure
+    | snapshot remaining =>
+      cases remaining with
+      | nil => rfl
+      | cons item remaining =>
+        simp only [advance, ← write]
+        cases left.write env destination item with
+        | ok => rfl
+        | error failure => exact failure_project outer env failure
+    | live iterator =>
+      simp only [advance, ← next]
+      cases left.nextIteration env iterator with
+      | error failure reached => exact failure_project outer reached failure
+      | ok item reached =>
+        cases item with
+        | none => rfl
+        | some value =>
+          simp only [mapReached, ← write]
+          cases left.write reached destination value with
+          | ok => rfl
+          | error failure => exact failure_project outer reached failure
   case unwind pending outer => exact exit_project outer env pending
 
 end Silmaril.Proofs.Languages.Python.Core.Closure.Try.Finally

@@ -755,9 +755,29 @@ open Core.Closure in
   .ok ⟨1, -5, -2⟩
 
 open Core.Closure in
-#guard match Executor.invokeStockRange .empty some [.int (2 ^ 120)] with
-  | .error .unsupportedPreparedCall => true
+#guard match Executor.invokeStockRangeWith .ordinary Heap.empty some [.int (2 ^ 120)] with
+  | .ok (.rangeRef .value identity) heap =>
+    heap.next == 1 && Iterator.rangeCursor? heap .value identity == some ⟨0, 2 ^ 120, 1⟩
   | _ => false
+
+open Core.Closure in
+private def rangeBoundNextEvidence : Bool := Id.run do
+  let .ok value constructed := Executor.invokeStockRangeWith .ordinary Heap.empty some
+      [.int 5, .int (-1), .int (-2)] | return false
+  let step := Executor.applyIteratorAction Executor.Preparation.ordinary
+  let .ok iter acquired := step constructed (Iterator.acquire constructed value) | return false
+  let .ok (.boundIteratorNext handle) := Iterator.bindNext acquired iter | return false
+  let .ok (.int 5) first := step acquired (Iterator.advance acquired iter) | return false
+  let .ok (.int 3) second := step first (Iterator.prepareBoundNext first handle []) | return false
+  let .ok (.int 1) last := step second (Iterator.advance second iter) | return false
+  let .error (.defined (.raisedInstance (.empty .stopIteration))) exhausted :=
+    step last (Iterator.prepareBoundNext last handle []) | return false
+  let .error (.defined (.raisedInstance (.empty .stopIteration))) repeated :=
+    step exhausted (Iterator.advance exhausted iter) | return false
+  repeated.next == 2 && Iterator.rangeCursor? repeated .iterator handle ==
+    Iterator.rangeCursor? last .iterator handle
+
+#guard rangeBoundNextEvidence
 
 private def unboundPrintEvidence (placement : SeedPlacement) : Bool := Id.run do
   let source : Source.Module := ⟨[
