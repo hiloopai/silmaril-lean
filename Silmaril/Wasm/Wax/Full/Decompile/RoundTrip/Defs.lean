@@ -31,6 +31,20 @@ def singleI32Const : Wasm.Module :=
 
 def SingleI32Const (m : Wasm.Module) : Prop := m = singleI32Const
 
+def isSingleI32Const (m : Wasm.Module) : Bool :=
+  m.types == [⟨[⟨true, [], .func ⟨[], [i32]⟩⟩]⟩] &&
+    m.imports.isEmpty && m.tags.isEmpty && m.globals.isEmpty && m.memories.isEmpty &&
+    m.tables.isEmpty && m.data.isEmpty && m.elems.isEmpty && m.start.isNone &&
+    (match m.funcs with
+    | [f] => f.type.toNat == 0 && f.locals.isEmpty &&
+        (match f.body with
+        | [.intConst .i32 b] => b == BitVec.ofNat 32 7
+        | _ => false)
+    | _ => false) &&
+    (match m.exports with
+    | [⟨"run", .func f⟩] => f.toNat == 0
+    | _ => false)
+
 def compileCore (m : Module Loc) : Except String Wasm.Module := do
   let t ← Lower.lowerModule m
   let o ← Resolve.module_ {} t
@@ -38,10 +52,18 @@ def compileCore (m : Module Loc) : Except String Wasm.Module := do
   | .ok (w, _) => pure w
   | .error _ => throw "resolved module is outside the Core projection"
 
-def pipeline (m : Wasm.Module) : Except String Wasm.Module := do
+def sourcePrefix (m : Wasm.Module) : Except String (Module Loc) := do
   let d ← Convert.decompile m |>.mapError (fun _ => "decompile rejected the module")
   let s ← Render.render d |>.mapError (fun _ => "render rejected the AST")
-  let p ← Full.parseString s |>.mapError (fun _ => "the full parser rejected rendered Wax")
+  Full.parseString s |>.mapError (fun _ => "the full parser rejected rendered Wax")
+
+def pipeline (m : Wasm.Module) : Except String Wasm.Module := do
+  let p ← sourcePrefix m
   compileCore p
+
+def pipelineExact : Bool :=
+  match pipeline singleI32Const with
+  | .ok m => isSingleI32Const m
+  | .error _ => false
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
