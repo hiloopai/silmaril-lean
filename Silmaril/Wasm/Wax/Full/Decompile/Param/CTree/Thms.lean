@@ -32,7 +32,8 @@ Production render followed by production `lex` is proved by the lexer lane (#869
 `CTreeResolve.Thms` (`resolveToCore_ctreeLowered`).
 
 Not covered: parse-back of those tokens, lowering (the tracked obligation `Task.lowerCTree`), and
-bytes.
+bytes. `CTreePipeline.Thms` composes the stages into the production pipeline with parse-back and
+lowering as two explicit open premises.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param

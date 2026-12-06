@@ -1001,6 +1001,28 @@ trip:
 * it covers only the operator-tree family, as abstract Wasm modules;
 * it makes no claim about bytes or other module families.
 
+### The production pipeline on the constant-tree family, from two explicit premises
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreePipeline` composes the stages for constant trees.
+`pipeline_ctreeMod_of` proves that production `RoundTrip.pipeline` returns `treeMod t c.code`
+itself, for both widths and every constant tree, assuming exactly two open premises:
+
+* `Task.parseCTree t c` (parser lane, `CTreePipeline.Defs`): every token array whose kinds are
+  the lexer lane's `LexInt.ctreeModKinds t c` parses, by production `parseTokens`, to `ctreeAst t c`
+  up to locations. It is the constant-tree analogue of `parseTokens_treeKinds_sameUpToLoc`, and
+  `parseCTree_toC` proves it on the constant-free trees.
+* `Task.lowerCTree t c` (lowering lane, `CTreeLower.Defs`).
+
+Decompile (`decompile_ctreeMod`), render followed by lex (`LexInt.renderLex_ctree`, #8693) and
+resolve/project (`resolveToCore_ctreeLowered`) are proved unconditionally. `sourcePrefix_ctreeMod_of`
+states the source prefix from the parse premise alone.
+
+This is not a verified round trip until both premises are discharged. It covers only this module
+family, as abstract Wasm modules, and makes no claim about bytes. `CTreePipeline.Tests` runs the
+production source prefix and pipeline on a small representative suite (both widths, mixed leaves,
+signed extrema, constant rotation receivers, depth-3 compositions). That is executable evidence
+only.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
