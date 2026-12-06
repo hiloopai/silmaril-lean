@@ -594,6 +594,24 @@ stream:
 
 Lowering of the parsed AST back to the Core module is the remaining stage (#8417).
 
+### Conditional compile equation
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Compile` proves `pipeline_constI32_of`. For every
+`b : BitVec 32`, the production `RoundTrip.pipeline (constI32 b)` returns `constI32 b`, given three
+**explicit hypotheses** that belong to the lowering lane (#8417):
+
+- `hlow`: lowering `constAst b` gives a template `L` applied to `Literal.intSpelling b`;
+- `hres`: on success of the literal reader, `resolveToCore (L s)` is the Core module with those
+  bits;
+- `htrans`: successful lowering transports to the reparsed module. Failures are not compared.
+
+`exists_lowered_resolveToCore` shows that `hres` is satisfiable, using a provisional candidate
+template that is private to the proof module. Its proof rewrites the template's single `instrs`
+call with the literal reader's success equation, and evaluates the rest of `Resolve.module_` and
+`Bridge` by kernel evaluation. `Param.Compile.Tests` checks the full production pipeline on
+representative literals executably. No public lowered template is defined until the lowering
+lane publishes one.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
