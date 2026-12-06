@@ -302,17 +302,32 @@ identity (the reference compiler compares node locations), its condition and whe
 is the then-branch. -/
 abbrev Guard := List (Nat × Text.Cond × Bool)
 
+mutual
+
 /-- Flatten `(@if …)` fields into guarded leaves, numbering the nodes from `next`. -/
-partial def flattenGuarded (fs : List Text.ModuleField) (guard : Guard) (next : Nat) :
-    List (Guard × Text.ModuleField) × Nat :=
-  fs.foldl (fun (acc, n) f => match f with
-    | .moduleIf c th el =>
-      let (t, n') := flattenGuarded th (guard ++ [(n, c, true)]) (n + 1)
-      let (e, n'') := match el with
-        | some e => flattenGuarded e (guard ++ [(n, c, false)]) n'
-        | none => ([], n')
-      (acc ++ t ++ e, n'')
-    | f => (acc ++ [(guard, f)], n)) ([], next)
+
+def flattenGuarded : List Text.ModuleField → Guard → Nat →
+    List (Guard × Text.ModuleField) × Nat
+  | [], _, next => ([], next)
+  | f :: fs, guard, next =>
+    let (head, next) := flattenGuardedField f guard next
+    let (tail, next) := flattenGuarded fs guard next
+    (head ++ tail, next)
+termination_by structural fs => fs
+
+def flattenGuardedField : Text.ModuleField → Guard → Nat →
+    List (Guard × Text.ModuleField) × Nat
+  | .moduleIf c th el, guard, next =>
+    let node := next
+    let (thenFields, next) := flattenGuarded th (guard ++ [(node, c, true)]) (next + 1)
+    let (elseFields, next) := match el with
+      | some fields => flattenGuarded fields (guard ++ [(node, c, false)]) next
+      | none => ([], next)
+    (thenFields ++ elseFields, next)
+  | f, guard, next => ([ (guard, f) ], next)
+termination_by structural f => f
+
+end
 
 /-- `mutually_exclusive`: two guards enter a shared node on opposite branches. -/
 def mutuallyExclusive : Guard → Guard → Bool

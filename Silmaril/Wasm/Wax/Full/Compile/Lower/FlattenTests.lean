@@ -15,6 +15,8 @@ namespace Silmaril.Wasm.Wax.Full.Lower.FlattenTests
 
 open Silmaril.Wasm.Wax.Full
 
+open Target
+
 /-- Kernel smoke test: one function field, whatever its contents, flattens to itself. -/
 example (n : Ident) (typ : Option Ident) (sign : Option FuncType)
     (body : Option Label × List (Instr Loc)) (attrs : List Attribute) (l : Loc) :
@@ -26,6 +28,26 @@ example (sel : Selection) (n : Ident) (typ : Option Ident) (sign : Option FuncTy
     flattenSelected sel [⟨.func n typ sign body attrs, l⟩] =
       [⟨.func n typ sign body attrs, l⟩] :=
   rfl
+
+def tleaf (n : String) : Target.Text.ModuleField := .featureAnnotation n
+def tif (c : String) (th : List Target.Text.ModuleField)
+    (el : Option (List Target.Text.ModuleField)) : Target.Text.ModuleField :=
+  .moduleIf (.var c) th el
+
+/-- A flat guarded field list keeps order and advances no node counter. -/
+example : flattenGuarded [tleaf "a", tleaf "b"] [] 0 =
+    ([([], tleaf "a"), ([], tleaf "b")], 0) := rfl
+
+/-- Nested fields keep then-before-else order and number conditionals in traversal order. -/
+example : flattenGuarded
+    [tleaf "a", tif "x" [tleaf "b", tif "y" [tleaf "c"] (some [tleaf "d"])]
+      (some [tleaf "e"]), tleaf "f"] [] 0 =
+    ([([], tleaf "a"),
+     ([(0, .var "x", true)], tleaf "b"),
+     ([(0, .var "x", true), (1, .var "y", true)], tleaf "c"),
+     ([(0, .var "x", true), (1, .var "y", false)], tleaf "d"),
+     ([(0, .var "x", false)], tleaf "e"),
+     ([], tleaf "f")], 2) := by with_unfolding_all rfl
 
 def at_ (i : Nat) : Loc := ⟨i, i + 1⟩
 def leaf (i : Nat) : Located (ModuleField Loc) := ⟨.moduleAnnotation [], at_ i⟩

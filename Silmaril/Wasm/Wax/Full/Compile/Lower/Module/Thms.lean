@@ -28,6 +28,18 @@ Proofs are in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Flatten` and `…Fiel
 
 namespace Silmaril.Wasm.Wax.Full.Lower
 
+/-- The guarded-field walker reduces on an empty list in the kernel. -/
+theorem flattenGuarded_nil (guard : Guard) (next : Nat) :
+    flattenGuarded [] guard next = ([], next) := rfl
+
+/-- The guarded-field walker processes the head field before the tail and threads its counter. -/
+theorem flattenGuarded_cons (f : Target.Text.ModuleField) (fs : List Target.Text.ModuleField)
+    (guard : Guard) (next : Nat) :
+    flattenGuarded (f :: fs) guard next =
+      let (head, next) := flattenGuardedField f guard next
+      let (tail, next) := flattenGuarded fs guard next
+      (head ++ tail, next) := rfl
+
 /-- The production field walker reduces on an empty field list in the kernel. -/
 theorem lowerFields_nil (C : FieldCtx) (st : FieldState) :
     lowerFields C [] st = .ok st := rfl
