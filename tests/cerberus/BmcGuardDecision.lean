@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Decision.Thms
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Decision.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Defs
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit Silmaril.Logic.Smt
 open TypedBranch.GuardBinding
@@ -53,3 +53,36 @@ private def checked (z : Int) (taken : Bool) (spoof := false) : Option Bool := d
 #guard checked hi false == some true
 #guard checked 17 false true == some false
 #guard checked 18 true true == some false
+
+private def activity (z : Int) (mask : List Bool) (changed : Option Nat := none)
+    (reverseRows := false) : Option Bool := do
+  let c ← TypedBranch.decode (include_str "fixtures/global-reader-branch-typed-v1.sexp")
+  let original ← (Branch.SkeletonV1.decode (include_str "fixtures/global-reader-branch-skeleton-v1.sexp")).toOption
+  let p ← TypedBranch.Skeleton.decode (include_str "fixtures/global-reader-branch-provenance-v1.sexp")
+  -- Even an equivalent `true ∧ old` is not the exact captured guard.
+  let rows := original.rows.map fun r =>
+    if some r.id == changed then {r with guard := conj Activity.tt r.guard} else r
+  let u := if reverseRows then {original with rows := rows.reverse, ordinary := original.ordinary.reverse}
+    else {original with rows}
+  let k ← TypedBranch.Skeleton.check c ⟨20,21,6,⟨104⟩,4,4,lo,hi,some 17⟩ 22 u p
+  let g ← decode (include_str "fixtures/global-reader-branch-guard-v1.sexp")
+  let v := sample z
+  if changed.isSome then
+    -- The skeleton/provenance alone does not check the guards.
+    return !decide (Activity.Matches k g)
+  let l ← link k g
+  let leanMask := List.ofFn (k.shape.fixed 4 ⟨z,0⟩).active
+  let upstreamMask := List.ofFn (Activity.observed k v)
+  return decide (Activity.Matches k g) && decide (Matches g k.shape.body.compare l.guardLoad) &&
+    checkHolds v g && decide (Bounds v lo hi) && decide (InRange lo hi z) &&
+    decide (observe v l.guardLoad = some (.loaded (.specified z))) &&
+    leanMask == mask && upstreamMask == mask.map (fun b => some (.bool b))
+
+private def yesMask := [true,true,true,true,false,true]
+private def noMask := [true,true,true,false,true,true]
+
+#guard activity 17 yesMask == some true
+#guard activity 18 noMask == some true
+#guard activity 18 noMask none true == some true
+#guard activity 17 noMask == some false
+#guard (List.range 6).all (fun id => activity 17 yesMask (some id) == some true)

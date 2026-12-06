@@ -1,9 +1,9 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -35,4 +35,8 @@ public def main (args : List String) : IO Unit := do
       throw (IO.userError "guard binding capture syntax")
     let some q := TypedBranch.GuardBinding.link k g |
       throw (IO.userError "guard capture does not link to typed branch and read")
-    IO.println s!"checked guard at {g.branchPath}: BindLet slot {g.decision.slot}, guard load {q.guardLoadId}, {g.support.length} support clauses"
+    unless decide (TypedBranch.GuardBinding.Semantics.Decision.Matches g k.shape.body.compare q.guardLoad) do
+      throw (IO.userError "queued decision does not match the signed guard profile")
+    unless decide (TypedBranch.GuardBinding.Semantics.Activity.Matches k g) do
+      throw (IO.userError "row guard trees do not match the six-row activity profile")
+    IO.println s!"checked guard at {g.branchPath}: BindLet slot {g.decision.slot}, guard load {q.guardLoadId}, {g.support.length} support clauses; all six raw guard trees matched"

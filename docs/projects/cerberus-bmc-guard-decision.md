@@ -1,6 +1,6 @@
 # Decision value of the captured upstream branch
 
-This increment interprets the [actual queued guard slice](cerberus-bmc-guard-binding.md). It proves a value theorem over **all** valuations of the admitted transcript fragment, not a readout from a chosen SMT model. It does not yet prove all-six-row activity equality or upstream VC parity.
+This increment interprets the [actual queued guard slice](cerberus-bmc-guard-binding.md). It proves a value theorem over **all** valuations of the admitted transcript fragment, not a readout from a chosen SMT model. The [separate activity theorem](cerberus-bmc-guard-activity.md) uses it to prove all-six-row guard agreement; neither proves upstream VC parity.
 
 ## Validated input and semantics
 
@@ -30,7 +30,7 @@ The other clauses are retained and required by `Holds` but are not needed to der
 
 `tests/cerberus/BmcGuardDecision.lean` checks the full queued slice against independently constructed valuations with primitive read `17` (true) and `18` (false), plus the signed-32 endpoints. Flipping only the decision in either valuation is rejected. These are satisfiability checks of the *captured slice*, not claims that both reads are possible in the full memory model for the same initializer.
 
-Next, use this decision result to discharge the captured scope/continuation guards, including the final load and the initial/prefix rows, and prove conditional equality of the entire activity mask. That proof should keep its own initial/memory and continuation premises explicit. No unconstrained load-to-initializer equality, full assertion parity, or result-extraction equivalence follows from the present theorem.
+The [activity proof](cerberus-bmc-guard-activity.md) discharges the captured scope/continuation guards directly. No unconstrained load-to-initializer equality, full assertion parity, or result-extraction equivalence follows from the decision or activity theorem.
 
 ```sh
 lake build --no-cache --wfail +tests.cerberus.BmcGuardDecision
