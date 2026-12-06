@@ -32,6 +32,12 @@ namespace Silmaril.Wasm.Wax.Full.Lower
 theorem lowerFields_nil (C : FieldCtx) (st : FieldState) :
     lowerFields C [] st = .ok st := rfl
 
+/-- The production field walker lowers the head field, then threads its state into the tail. -/
+theorem lowerFields_cons (C : FieldCtx) (f : Located (ModuleField Loc))
+    (fs : List (Located (ModuleField Loc))) (st : FieldState) :
+    lowerFields C (f :: fs) st = (lowerLocatedRec f st C).bind (lowerFields C fs) := by
+  rfl
+
 theorem flattenConditionals_eq (fs : List (Located (ModuleField Loc))) :
     flattenConditionals fs = fs.flatMap fun f => match f.desc with
       | .conditional _ th el =>
