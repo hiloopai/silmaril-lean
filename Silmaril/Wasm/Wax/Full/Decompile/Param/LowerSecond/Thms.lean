@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerSecond.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerFieldCtx.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLowerSecond
 
 /-! # The second field pass on the constant template, with function elaboration isolated
@@ -52,5 +53,17 @@ theorem lowerFields_second_constAst (b : BitVec 32) :
                List.replicate (added.length - 1) (.leaf 0),
              provComplete := !added.any isModuleIf }) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.lowerFields_second_constAst b
+
+/-- **The driver up to function elaboration.** With the globals pass discharged
+(`lowerFields_globals_constAst`), `lowerModuleAll (constAst b) {}` is the second pass, whose
+form is `lowerFields_second_constAst`, followed by some continuation `K` (the post-pass stages,
+not stated). -/
+theorem lowerModuleAll_constAst_second (b : BitVec 32) :
+    ∃ K : Lower.FieldState → Except String (Target.Text.Module × List Pipeline.Provenance.Piece ×
+        Bool × List Lower.FieldForm × List Lower.AliasForm),
+      Lower.lowerModuleAll (constAst b) {} =
+        Lower.lowerFields { constFieldCtx b with allDefined := [], allGlobals := [] } (constAst b)
+          { env := constEnv } >>= K :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.lowerModuleAll_constAst_second b
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

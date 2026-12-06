@@ -3,6 +3,8 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerSecond.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerItems.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerGlobals.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerFieldCtx.Thms
 
 @[expose] public section
 
@@ -50,5 +52,16 @@ theorem lowerFields_second_constAst (b : BitVec 32) :
     constAst_body_instrItems, h1, h2, h3, h4, h5, hb, Bool.false_eq_true, ↓reduceIte, pure_bind,
     bind_assoc]
   with_unfolding_all rfl
+
+theorem lowerModuleAll_constAst_second (b : BitVec 32) :
+    ∃ K : Lower.FieldState → Except String (Target.Text.Module × List Pipeline.Provenance.Piece ×
+        Bool × List Lower.FieldForm × List Lower.AliasForm),
+      Lower.lowerModuleAll (constAst b) {} =
+        Lower.lowerFields { constFieldCtx b with allDefined := [], allGlobals := [] } (constAst b)
+          { env := constEnv } >>= K := by
+  obtain ⟨K, hK⟩ := lowerModuleAll_constAst_fields b
+  refine ⟨K, ?_⟩
+  rw [hK, lowerFields_globals_constAst]
+  rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
