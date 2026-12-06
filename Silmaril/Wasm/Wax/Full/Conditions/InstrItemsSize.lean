@@ -1,12 +1,20 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Syntax.Defs
+public import Silmaril.Wasm.Wax.Full.Conditions.Defs
 
 @[expose] public section
 
 namespace Silmaril.Wasm.Wax.Full.Conditions
 
 open Silmaril.Wasm.Wax.Full
+
+theorem pair_snd_sizeOf_lt {α β : Type} [SizeOf α] [SizeOf β]
+    (a : α) (b : β) : sizeOf b < sizeOf (a, b) := by
+  change sizeOf b < (a, b)._sizeOf_1
+  rw [Prod._sizeOf_1.eq_1]
+  simp
+  omega
 
 /-! Reusable wrapper and membership descent facts for a future total `instrItems` proof. -/
 
@@ -55,6 +63,25 @@ theorem instr_try_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
     sizeOf block < sizeOf (Instr.mk (.try_ label typ block catches catchAll) info hints) := by
   rw [Instr.mk.sizeOf_spec, InstrDesc.try_.sizeOf_spec]
   omega
+
+theorem instr_try_catch_flatMap_child_sizeOf_lt
+    (label : Option Label) (typ : FuncType)
+    (block : Located (List (Instr Loc)))
+    (catches : List (Ident × Located (List (Instr Loc))))
+    (catchAll : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints)
+    {i : Instr Loc}
+    (h : i ∈ catches.flatMap (·.2.desc)) :
+    sizeOf i < sizeOf (Instr.mk (.try_ label typ block catches catchAll) info hints) := by
+  rw [List.mem_flatMap] at h
+  rcases h with ⟨⟨name, body⟩, hcatch, hi⟩
+  have hi_body := located_list_mem_sizeOf_lt body hi
+  have hi_pair := pair_snd_sizeOf_lt name body
+  have hi_catches := List.sizeOf_lt_of_mem hcatch
+  have hparent : sizeOf catches <
+      sizeOf (Instr.mk (.try_ label typ block catches catchAll) info hints) := by
+    rw [Instr.mk.sizeOf_spec, InstrDesc.try_.sizeOf_spec]
+    omega
+  exact Nat.lt_trans hi_body (Nat.lt_trans hi_pair (Nat.lt_trans hi_catches hparent))
 
 theorem instr_try_catchAll_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
     (block : Located (List (Instr Loc)))
