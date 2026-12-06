@@ -4,13 +4,15 @@ set -euo pipefail
 branch=false
 skeleton=false
 provenance=false
+guard=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
   --provenance) branch=true; skeleton=true; provenance=true; shift ;;
+  --guard) branch=true; skeleton=true; provenance=true; guard=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -32,6 +34,11 @@ if $branch; then
   scratch=$(mktemp -d)
   trap 'rm -rf -- "$scratch"' EXIT
   (cd "$checkout"; cp --parents -- backend/bmc/{bmc.ml,typed_profile_export.ml} "$scratch")
+  if $guard; then
+    guard_patch="$root/tools/cerberus-bmc/preexec-guard-v1.patch"
+    (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    (cd "$scratch"; git apply --no-index --reverse "$guard_patch")
+  fi
   (cd "$scratch"; git apply --no-index --reverse "$extra"; git apply --no-index --reverse --check "$patch")
   if $skeleton; then
     (cd "$scratch"; git apply --no-index --reverse "$patch")
@@ -49,7 +56,9 @@ if $skeleton; then
   if $provenance; then
     provenance_patch="$root/tools/cerberus-bmc/preexec-provenance-v1.patch"
     patches+=("$provenance_patch")
-    (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    if ! $guard; then
+      (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    fi
     (cd "$scratch"; git apply --no-index --reverse "$provenance_patch"; git apply --no-index --reverse "$skeleton_patch")
     git -C "$checkout" show HEAD:backend/bmc/bmc_incremental.ml | cmp -- "$scratch/backend/bmc/bmc_incremental.ml" -
   else
@@ -58,6 +67,7 @@ if $skeleton; then
   fi
   excluded+=(':(exclude)backend/bmc/bmc_incremental.ml')
 fi
+if $guard; then patches+=("$guard_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -65,7 +75,10 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1
+if $guard; then
+  export SILMARIL_BMC_GUARD_V1=guard.sexp
+fi
 if $provenance; then
   export SILMARIL_BMC_PROVENANCE_V1=provenance.sexp
 fi
@@ -96,5 +109,10 @@ if $provenance; then
   sha256sum provenance.sexp >> outputs.sha256
   cmp -- provenance.sexp "$root/tests/cerberus/fixtures/global-reader-branch-provenance-v1.sexp"
   printf 'Pre-SMT provenance matches the checked fixture: %s\n' "$out/provenance.sexp"
+fi
+if $guard; then
+  sha256sum guard.sexp >> outputs.sha256
+  cmp -- guard.sexp "$root/tests/cerberus/fixtures/global-reader-branch-guard-v1.sexp"
+  printf 'Pre-SMT guard capture matches the checked fixture: %s\n' "$out/guard.sexp"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"

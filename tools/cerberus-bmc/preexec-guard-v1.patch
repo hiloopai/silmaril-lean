@@ -1,0 +1,264 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 06e6c06..3c632cf 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -35,6 +35,7 @@ module BmcM = struct
+     drop_cont_map    : (int, Expr.expr) Pmap.map option;
+
+     bindings         : (Expr.expr list) option;
++    guard_bindings   : (Expr.expr list * Expr.expr list) option;
+     assumes          : ((Cerb_location.t option * Expr.expr) list) option;
+     vcs              : (bmc_vc list) option;
+
+@@ -70,6 +71,7 @@ module BmcM = struct
+     ; prov_syms        = None
+     ; drop_cont_map    = None
+     ; bindings         = None
++    ; guard_bindings   = None
+     ; assumes          = None
+     ; vcs              = None
+     ; ret_expr         = None
+@@ -166,7 +168,10 @@ module BmcM = struct
+       List.map (fun (loc,e) -> (loc, Expr.simplify e None)) assumes in
+
+     bmc_debug_print 7 "Done BmcBind phase";
++    let guard_bindings = match Sys.getenv_opt "SILMARIL_BMC_GUARD_V1" with
++      | None -> None | Some _ -> Some (bindings, simplified_bindings) in
+     put { st with bindings = Some simplified_bindings;
++                  guard_bindings;
+                   assumes  = Some simplified_assumes;
+         }
+
+@@ -249,7 +254,7 @@ module BmcM = struct
+                                 (*memory_module*) in
+     let ((preexec, assertions, vcs, extract_executions), _) =
+       BmcConcActions.run initial_state
+-                         (BmcConcActions.do_file st.file st.fn_to_check) in
++                         (BmcConcActions.do_file ?guard_bindings:st.guard_bindings st.file st.fn_to_check) in
+
+     bmc_debug_print 7 "Done BmcConcActions phase";
+     put { st with mem_bindings  = Some assertions;
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+index d608516..7ef9377 100644
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -4855,10 +4855,10 @@ module BmcConcActions = struct
+                             (aid_of_bmcaction action) action) actions >>
+     return actions
+
+-  let rec do_actions_e observe path (Expr(annots, expr_) as expr)
++  let rec do_actions_e (observe, observe_if as observers) path (Expr(annots, expr_) as expr)
+                        : (bmc_action list) eff =
+     let uid = get_id_expr expr in
+-    let descend i = do_actions_e observe (Option.map (fun p -> i :: p) path) in
++    let descend i = do_actions_e observers (Option.map (fun p -> i :: p) path) in
+     let descend_list es = mapM (fun (i,e) -> descend i e) (List.mapi (fun i e -> (i,e)) es) in
+     (match expr_ with
+     | Epure pe ->
+@@ -4893,7 +4893,7 @@ module BmcConcActions = struct
+           List.map2 (fun guard actions -> List.map (guard_action guard) actions)
+                     case_guards case_actions))
+     | Elet (pat, pe, e) ->
+-        do_actions_e observe None e
++        do_actions_e observers None e
+     | Eif (cond, e1, e2) ->
+         descend 0 e1 >>= fun e1_actions ->
+         descend 1 e2 >>= fun e2_actions ->
+@@ -4903,11 +4903,12 @@ module BmcConcActions = struct
+           match guards with
+           | [g1;g2] -> (g1,g2)
+           | _ -> assert false) in
++        observe_if path uid cond guard1 guard2;
+         return ((List.map (guard_action guard1) e1_actions) @
+                 (List.map (guard_action guard2) e2_actions))
+     | Eccall _ ->
+         get_inline_expr uid >>= fun inline_expr ->
+-        do_actions_e observe None inline_expr
++        do_actions_e observers None inline_expr
+     | Eproc _       -> assert false
+     | Eunseq es ->
+         descend_list es >>= fun es_actions ->
+@@ -4932,14 +4933,14 @@ module BmcConcActions = struct
+         descend 0 inline_expr
+     | Erun _ ->
+         get_inline_expr uid >>= fun inline_expr ->
+-        do_actions_e observe None inline_expr
++        do_actions_e observers None inline_expr
+     | Epar elist ->
+         get_tid >>= fun old_tid ->
+         mapM (fun e ->
+           get_fresh_tid >>= fun tid ->
+           put_tid tid   >>
+           add_parent_tid tid old_tid >>
+-          do_actions_e observe None e) elist >>= fun elist_actions ->
++          do_actions_e observers None e) elist >>= fun elist_actions ->
+         put_tid old_tid >>
+         return (List.concat elist_actions)
+     | Eannot _ | Eexcluded _ | Ewait _ ->
+@@ -4951,7 +4952,7 @@ module BmcConcActions = struct
+
+   let do_actions_globs observe (gname, glb) =
+     match glb with
+-    | GlobalDef(_, e) -> do_actions_e (observe "global" gname) (Some []) e
++    | GlobalDef(_, e) -> do_actions_e (observe "global" gname, (fun _ _ _ _ _ -> ())) (Some []) e
+     | GlobalDecl _ -> return []
+
+   let do_actions_param ((sym,cbt): (sym_ty * core_base_type))
+@@ -5611,9 +5612,139 @@ module BmcConcActions = struct
+         Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text) in
+     (observe, capture)
+
+-  let do_file (file: unit typed_file) (fn_to_check: sym_ty)
++  let capture_guard fn bindings =
++    let reject what = failwith ("guard v1: " ^ what) in
++    let seen = ref [] in
++    let observe path uid cond yes no = match bindings with
++      | None -> ()
++      | Some _ ->
++        let path = match path with Some p -> List.rev p | None -> reject "unrooted decision" in
++        seen := (path,uid,get_id_pexpr cond,yes,no) :: !seen in
++    let capture actions = match bindings, Sys.getenv_opt "SILMARIL_BMC_GUARD_V1" with
++      | None, None -> ()
++      | Some (raw, queued), Some out_path ->
++        let path,uid,cuid,yes,no = match !seen with
++          | [x] -> x | _ -> reject "expected one procedure Eif" in
++        let list f xs = "(" ^ String.concat " " (List.map f xs) ^ ")" in
++        let node k xs = list (fun x -> x) (k :: xs) in
++        let hex s =
++          "h" ^ String.concat "" (List.init (String.length s)
++            (fun i -> sprintf "%02x" (Char.code s.[i]))) in
++        let symbol n =
++          if not (Symbol.is_string_symbol n) then reject "symbol kind";
++          Symbol.get_string n in
++        let name n = hex (symbol n) in
++        let sort s = match Sort.get_sort_kind s with
++          | Z3enums.BOOL_SORT -> "bool"
++          | Z3enums.INT_SORT -> "int"
++          | Z3enums.DATATYPE_SORT ->
++            let n = symbol (Sort.get_name s) in
++            if not (List.mem n ["Loaded_Int"; "Ctype"; "BasicType"; "IntegerType"; "IntegerBaseType"])
++            then reject "datatype sort";
++            node "datatype" [hex n]
++          | _ -> reject "term sort" in
++        let is_app e = AST.get_ast_kind (Expr.ast_of_expr e) = Z3enums.APP_AST in
++        let decl e = FuncDecl.get_decl_kind (Expr.get_func_decl e) in
++        let rec term fuel e =
++          if fuel = 0 then reject "term depth";
++          match AST.get_ast_kind (Expr.ast_of_expr e) with
++          | Z3enums.NUMERAL_AST when Arithmetic.is_int e ->
++            node "numeral" [Arithmetic.Integer.numeral_to_string e]
++          | Z3enums.APP_AST ->
++            let d = Expr.get_func_decl e in
++            let args = Expr.get_args e in
++            let args_wire = List.map (term (fuel - 1)) args in
++            let app op = node op args_wire in
++            let named op = node op (name (FuncDecl.get_name d) :: sort (Expr.get_sort e) :: args_wire) in
++            begin match decl e, args with
++            | Z3enums.OP_TRUE, [] -> "true"
++            | Z3enums.OP_FALSE, [] -> "false"
++            | Z3enums.OP_NOT, [_] -> app "not"
++            | Z3enums.OP_AND, _ -> app "and"
++            | Z3enums.OP_OR, _ -> app "or"
++            | Z3enums.OP_EQ, [_;_] -> app "eq"
++            | Z3enums.OP_ITE, [_;_;_] -> app "ite"
++            | Z3enums.OP_IMPLIES, [_;_] -> app "implies"
++            | Z3enums.OP_XOR, [_;_] -> app "xor"
++            | Z3enums.OP_LE, [_;_] -> app "le"
++            | Z3enums.OP_ADD, _::_::_ -> app "add"
++            | Z3enums.OP_SUB, [_;_] -> app "sub"
++            | Z3enums.OP_MUL, _::_::_ -> app "mul"
++            | Z3enums.OP_MOD, [_;_] -> app "mod"
++            | Z3enums.OP_UNINTERPRETED, [] -> named "const"
++            | Z3enums.OP_DT_CONSTRUCTOR, _ ->
++              if not (List.mem (symbol (FuncDecl.get_name d)) ["basic_ty"; "bool_ity"; "int_ibty";
++                "integer_bty"; "signed_ity"; "specified_Int"; "unspecified_Int"]) then reject "constructor";
++              named "ctor"
++            | Z3enums.OP_DT_ACCESSOR, [_] when symbol (FuncDecl.get_name d) = "get_Int" -> named "field"
++            | Z3enums.OP_DT_IS, [_] ->
++              let ctor = match FuncDecl.get_parameters d with
++                | [FuncDecl.Parameter.P_Fdl c] -> c | _ -> reject "datatype test parameter" in
++              let n = symbol (FuncDecl.get_name ctor) in
++              if n <> "specified_Int" && n <> "unspecified_Int" then reject "tester";
++              node "is" (hex n :: args_wire)
++            | _ -> reject "term application"
++            end
++          | _ -> reject "AST kind" in
++        let term = term 64 in
++        let def_slots = List.filter_map (fun (i,e) ->
++          if is_app e && decl e = Z3enums.OP_EQ then match Expr.get_args e with
++            | [lhs;_] when Expr.equal lhs yes -> Some (i,e) | _ -> None else None)
++          (List.mapi (fun i e -> (i,e)) raw) in
++        let i, defining = match def_slots with [x] -> x | _ -> reject "decision definition not unique" in
++        let is_named e = is_app e && decl e = Z3enums.OP_UNINTERPRETED && Expr.get_args e = [] in
++        let add e xs = if List.exists (Expr.equal e) xs then xs else e :: xs in
++        let rec symbols xs e =
++          if is_named e then add e xs
++          else if is_app e then List.fold_left symbols xs (Expr.get_args e) else xs in
++        let rec writes e =
++          if is_app e then match decl e, Expr.get_args e with
++            | Z3enums.OP_EQ, [lhs;_] when is_named lhs -> [lhs]
++            | Z3enums.OP_IMPLIES, [_;rhs] -> writes rhs
++            | Z3enums.OP_AND, xs -> List.concat_map writes xs
++            | Z3enums.OP_XOR, _ -> symbols [] e
++            | _, _ -> []
++          else [] in
++        (* Positive slice of the real BindLet list, not a completeness claim.
++           Follow named LHS definitions through their actual implication scopes. *)
++        let candidates = List.mapi (fun j e -> (j,e,writes e)) raw in
++        let roots = List.fold_left (fun acc (BmcAction(_,g,_)) -> symbols acc g)
++          (symbols [] defining) actions in
++        let rec slice names selected =
++          let next = List.filter (fun (j,_,lhs) -> not (List.mem j selected) &&
++            List.exists (fun l -> List.exists (Expr.equal l) names) lhs) candidates in
++          match next with
++          | [] -> List.filter (fun (j,_,_) -> j <> i && List.mem j selected) candidates
++          | _ ->
++            let names = List.fold_left (fun acc (_,e,_) -> symbols acc e) names next in
++            let selected = List.rev_append (List.map (fun (j,_,_) -> j) next) selected in
++            if List.length selected > 48 then reject "binding slice size";
++            slice names selected in
++        let support = slice roots [i] in
++        let clause j e = [string_of_int j; term e; term (List.nth queued j)] in
++        let loads = List.filter_map (fun (BmcAction(_,_,a)) -> match a with
++          | Load(aid,_,_,_,v,_) -> Some (node "load" [string_of_int aid; term v]) | _ -> None) actions in
++        let (Cerb_frontend.Symbol.Symbol (dg, key, _)) = fn in
++        if String.length dg <> 16 then reject "procedure symbol digest";
++        let text = String.concat "\n" ["(guard-v1";
++          "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
++          node "function-key" [string_of_int key; hex dg];
++          node "branch" [list string_of_int path; string_of_int uid; string_of_int cuid];
++          node "constructed" [term yes; term no];
++          node "forwarded-bind-let" (clause i defining);
++          "(scoped-support (\n" ^ String.concat "\n"
++            (List.map (fun (j,e,_) -> node "bind-let" (clause j e)) support) ^ "\n))";
++          node "loads" [list (fun x -> x) loads]; ")\n"] in
++        if String.length text > 128 * 1024 then reject "size";
++        let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 out_path in
++        Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text)
++      | _ -> reject "binding handoff" in
++    (observe, capture)
++
++  let do_file ?guard_bindings (file: unit typed_file) (fn_to_check: sym_ty)
+               : (preexec * Expr.expr list * bmc_vc list * 't option) eff =
+     let observe, capture = provenance (Sys.getenv_opt "SILMARIL_BMC_PROVENANCE_V1") in
++    let observe_if, capture_guard = capture_guard fn_to_check guard_bindings in
+     mapM (do_actions_globs observe) file.globs >>= fun globs_actions ->
+     mapM do_po_globs file.globs      >>= fun globs_po ->
+     mapM do_taint_globs file.globs   >>
+@@ -5621,7 +5752,7 @@ module BmcConcActions = struct
+     (match Pmap.lookup fn_to_check file.funs with
+      | Some (Proc(annot, _, bTy, params, e)) ->
+          do_actions_params params fn_to_check >>= fun actions_params ->
+-         do_actions_e (observe "reader" fn_to_check) (Some []) e >>= fun actions ->
++         do_actions_e (observe "reader" fn_to_check, observe_if) (Some []) e >>= fun actions ->
+          do_taint_e e   >>= fun (_, deps) ->
+          do_po_e e      >>= fun po ->
+          return (actions @ actions_params,
+@@ -5638,6 +5769,7 @@ module BmcConcActions = struct
+     mk_preexec actions po fn_deps >>= fun preexec ->
+     capture_skeleton fn_to_check actions po fn_deps preexec;
+     capture actions;
++    capture_guard actions;
+     bmc_debug_print 6 (pp_preexec preexec);
+
+     (* TODO *)

@@ -1,17 +1,18 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
-  let [typed, skeleton, provenance, gz] := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ")
+  let typed :: skeleton :: provenance :: gz :: extras := args |
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD]")
+  unless extras.length ≤ 1 do throw (IO.userError "expected at most one guard capture")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -29,3 +30,9 @@ public def main (args : List String) : IO Unit := do
   let some k := TypedBranch.Skeleton.check c p.shape.global.observed 22 u sites |
     throw (IO.userError "skeleton does not correspond to selected typed source")
   IO.println s!"checked source ID bijection {TypedBranch.Skeleton.idMap k.bindings}; raw po/ctrl and projected po/asw/ctrl agree"
+  if let [path] := extras then
+    let some g := TypedBranch.GuardBinding.decode (← IO.FS.readFile path) |
+      throw (IO.userError "guard binding capture syntax")
+    let some q := TypedBranch.GuardBinding.link k g |
+      throw (IO.userError "guard capture does not link to typed branch and read")
+    IO.println s!"checked guard at {g.branchPath}: BindLet slot {g.decision.slot}, guard load {q.guardLoadId}, {g.support.length} support clauses"
