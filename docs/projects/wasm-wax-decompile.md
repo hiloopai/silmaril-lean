@@ -455,9 +455,10 @@ function, no imports or other sections, and a body consisting of one `i32.const`
 structural, so membership does not depend on pipeline success. This draft does not claim that the
 production pipeline evaluates to the singleton.
 
-`compileCore_of_stages` is a checked monadic composition bridge. It reduces the lowerer, resolver
-and Core projection to `compileCore` under explicit stage-success hypotheses. This is source-input
-plumbing, not a round-trip theorem, and it does not state a byte-input theorem.
+The draft does not add a theorem over the production compiler composition. Its first missing
+theorem is a lowering readback lemma for the parsed rendering of `singleI32Const`, followed by a
+composition lemma through the resolver and Core projection. This is source-input work and does not
+state a byte-input theorem.
 
 The concrete round trip is currently blocked by the production lowering phase. `Lower.lowerModule`
 depends on `partial def lowerFields` and related partial traversals, so kernel evaluation cannot
