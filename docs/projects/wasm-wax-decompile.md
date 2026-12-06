@@ -447,6 +447,22 @@ python3 -I tests/wax-full/decompile/roundtrip.py path/to/wax-linux-x86_64 .lake/
 This is evidence, not a proof. The Lean-checked round trip through the repository's own
 lowerer and parser is the `RoundTrip` stage.
 
+## First checked parser/lowerer profile
+
+`Silmaril.Wasm.Wax.Full.Decompile.RoundTrip` names the smallest inhabited profile for the next
+proof. `SingleI32Const` contains one module with one final function type, one exported function,
+no imports or other sections, and a body consisting of one `i32.const`. `pipelineStages` executes
+the production `Convert.decompile`, `Render.render`, `Full.parseString`, `Lower.lowerModule` and
+`Resolve.module_` functions on that module. The profile is structural, so membership does not
+depend on pipeline success.
+
+`pipeline_eq_compileCore` is the first compositional bridge. It reduces the complete source path
+through the full parser to `compileCore`, which resolves and projects the target output to a Core
+`Wasm.Module`. The next production lemma is a lowering readback theorem for the named profile. A
+general theorem needs the corresponding `LoweringSound` fact for decompiler-produced ASTs. The
+existing `ParserSound` and `LoweringSound` statements in the fragment lane do not provide that
+fact for `Convert.decompile`.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
