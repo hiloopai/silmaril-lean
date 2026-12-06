@@ -433,13 +433,6 @@ def ModuleEnv.typeTable (env : ModuleEnv) : GC.TypeTable :=
   else GC.TypeTable.ofRecTypes (env.recGroups.map fun g => g.filterMap fun n =>
     (env.types.lookup n).map fun st => ⟨(⟨n, ⟨0, 0⟩⟩, st), ⟨0, 0⟩⟩)
 
-/-- The type name a field of declared type `ft` gives a literal that fills it
-(`expectedName` of the field's type, as `GC.structFields` checks the field). -/
-def fieldRefName? (ft : FieldType) : Option Ident :=
-  match ft.typ with
-  | .value (.ref ⟨_, .type_ x⟩) | .value (.ref ⟨_, .exact x⟩) => some x
-  | _ => none
-
 /-- A value type with its aliases expanded by production's `resolveValType`, the same function
 `fieldValType` uses, run on its own: it only reads the module environment (`Fragment`'s
 `resolveValType_state`), so any state gives the same result. `none` where it fails: an
@@ -455,6 +448,15 @@ def valRefName? (resolve : ValType → Option ValType) (v : ValType) : Option Id
   match resolve v with
   | some (.ref ⟨_, .type_ x⟩) | some (.ref ⟨_, .exact x⟩) => some x
   | _ => none
+
+/-- The type name a struct field or array element of declared type `ft` gives a literal checked
+against it: `expectedName (fieldValType ft)`, as `GC.structFields` and `construct?` check it.
+A value type has its aliases expanded by `resolve` (`valRefName?`); a packed type reads as
+`i32`, so it gives none. -/
+def fieldRefName? (resolve : ValType → Option ValType) (ft : FieldType) : Option Ident :=
+  match ft.typ with
+  | .value v => valRefName? resolve v
+  | .packed _ => none
 
 /-- The expected type a **written** array allocation gives its operands, computed once per
 node: the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
@@ -472,9 +474,7 @@ def arrayOperandExpected (T : GC.TypeTable) (resolve : ValType → Option ValTyp
   | .array (some ty) _ _ => (elem ty, false)
   | _ => (none, false)
 where
-  elem (ty : Ident) : Option Ident := match (T.arrayField? ty.desc).map (·.typ : FieldType → StorageType) with
-    | some (.value v) => valRefName? resolve v
-    | _ => none
+  elem (ty : Ident) : Option Ident := (T.arrayField? ty.desc).bind (fieldRefName? resolve)
 
 /-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
 with each struct literal's fields in its type's order, a punned field counting as an emitted
@@ -483,7 +483,8 @@ and is not proved to match elaboration:
 * a `.struct` literal is resolved as `construct?` resolves it (`GC.TypeTable.structName?`):
   its written name, else its unique field set, else the type of the enclosing literal's field
   it fills, or the element type of the written array it is an element (or initial value) of
-  (`arrayOperandExpected`). Other expected types (an annotation, a call parameter, an
+  (`arrayOperandExpected`), each read with its aliases expanded (`fieldRefName? resolve`).
+  Other expected types (an annotation, a call parameter, an
   unwritten array's element) are not followed, so a literal they alone resolve gives `none`;
 * it gives `none` for the failures it can see by syntax and type lookup: a malformed field
   *shape* (fields not exactly the type's, each once), a name that is not a declared struct,
@@ -515,7 +516,7 @@ def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType
     let field (p : {f // f ∈ fs}) : Option (String × List (Bool × Loc)) :=
       match _hv : p.1.2 with
       | some v =>
-        let fexp := (decl.find? (·.1.desc == p.1.1.desc)).bind (fieldRefName? ·.2)
+        let fexp := (decl.find? (·.1.desc == p.1.1.desc)).bind (fieldRefName? resolve ·.2)
         (declaredOrderEvents T resolve fexp v).map (p.1.1.desc, ·)
       | none => some (p.1.1.desc, [(false, p.1.1.loc)])
     let evs ← fs.attach.mapM field

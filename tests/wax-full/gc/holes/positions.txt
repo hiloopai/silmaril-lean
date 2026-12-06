@@ -24,8 +24,11 @@
 # a scalar (`ctl_array_alias_scalar`). An array element type written through value-type aliases
 # is expanded by production's `resolveValType` (`array_alias_*`); an unbound or cyclic alias
 # gives none (`Lower.GC.Tests`: the reference rejects those at the declaration, so they are
-# not differential cases here). A struct field's alias type is not expanded
-# (`struct_field_alias`, `position`).
+# not differential cases here). A struct field's type is expanded the same way
+# (`struct_field_alias*`: direct, nullable, exact, chained); a field whose type expands to a
+# scalar or is packed gives none (`ctl_struct_field_*`, where the reference cannot infer the
+# inner literal), and so does an enclosing literal that is itself unresolved
+# (`ctl_struct_field_outer_ambiguous`: `{k, s}` names several types here).
 #!decl type P = {a: i32, b: i32};
 #!decl type Q = {p: &P, k: i32};
 #!decl type U = {u: i32, v: i32};
@@ -49,6 +52,14 @@
 #!decl type RW = i32;
 #!decl type ARW = [RW];
 #!decl type SR = {s: RU2, k: i32};
+#!decl type RE = &!U2;
+#!decl type RU = &U;
+#!decl type SN = {s: RUN, k: i32};
+#!decl type SE = {s: RE, k: i32};
+#!decl type SC = {s: RC1, k: i32};
+#!decl type SU = {s: RU, k: i32};
+#!decl type SW = {s: RW, k: i32};
+#!decl type SB = {s: i8, k: i32};
 #!decl rec { type D = descriptor DD {a: i32, b: i32}; type DD = describes D {}; }
 #!decl fn g(x: &U2, y: i32) -> i32 { y; }
 #!flags custom-descriptors
@@ -82,7 +93,18 @@ array_alias_element|reject|reject|before_hole|fn f() -> &AR { 1; [AR| {u: 2, v: 
 array_alias_nullable|reject|reject|before_hole|fn f() -> &ARN { 1; [ARN| {u: 2, v: 1}, _]; }
 array_alias_chain|reject|reject|before_hole|fn f() -> &ARC { 1; [ARC| {u: 2, v: 1}, _]; }
 ctl_array_alias_scalar|reject|reject|-|fn f() -> &ARW { 1; [ARW| {u: 2, v: 1}, _]; }
-struct_field_alias|reject|position|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias|reject|reject|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_nullable|reject|reject|before_hole|fn f() -> i32 { 1; {SN| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_exact|reject|reject|before_hole|fn f() -> i32 { 1; {SE| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_chain|reject|reject|before_hole|fn f() -> i32 { 1; {SC| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_other|reject|reject|before_hole|fn f() -> i32 { 1; {SU| k: 3, s: {v: 2, u: 1}}.k + _; }
+struct_field_alias_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {U| v: 2, u: 1}}.k + _; }
+struct_field_alias_fields_win|reject|reject|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {t: 2, s: 1}}.k + _; }
+ctl_struct_field_alias_wrong_fields|reject|reject|-|fn f() -> i32 { 1; {SU| k: 3, s: {b: 2, a: 1}}.k + _; }
+struct_field_alias_pun|reject|reject|before_hole|fn f(s: &U2) -> i32 { 1; {SR| k: 3, s}.k + _; }
+ctl_struct_field_alias_scalar|reject|reject|-|fn f() -> i32 { 1; {SW| k: 3, s: {u: 2, v: 1}}.k + _; }
+ctl_struct_field_packed|reject|reject|-|fn f() -> i32 { 1; {SB| k: 3, s: {u: 2, v: 1}}.k + _; }
+ctl_struct_field_outer_ambiguous|reject|reject|-|fn f() -> i32 { 1; {k: 3, s: {u: 2, v: 1}}.k + _; }
 ctl_array_wrong_value|reject|reject|-|fn f() -> &A { 1; [A| {u: 2.0, v: 1}, _]; }
 ctl_missing_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2}.b + _; }
 ctl_extra_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2, a: 1, z: 3}.a + _; }

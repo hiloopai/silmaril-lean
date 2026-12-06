@@ -1416,6 +1416,28 @@ def arrFixed (t : Option String) (es : List (Instr Loc)) : Instr Loc := e (.arra
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "ARX") [xyAt 1 2, hh 88]])
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "ARU") [xyAt 1 2, hh 89]])
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "ARS") [xyAt 1 2, hh 90]])
+-- A struct field's type is expanded the same way: `{SF_| k: 3, f: {x: 1, y: 2}}.k + _`, each
+-- `SF_` declaring `f` (of an alias type) before `k`, so the first value emitted is `f`'s
+-- declared-first field, `y` (at 2) when `f`'s type resolves to `&Y`; else the witness's `k`
+-- (at 3).
+def sfRecs (n a : String) : RecType :=
+  def1 n (.struct [fld "f" false (.value (.alias (id a))), fld "k" false (.value .i32)])
+def sfModule : ModuleEnv :=
+  { arrModule with
+    types := arrModule.types ++ (["RY", "RYN", "R1", "C1", "Nope", "W"].map fun a =>
+      ("SF" ++ a, ((sfRecs ("SF" ++ a) a).head!.desc.2)))
+    recGroups := arrModule.recGroups ++ ["RY", "RYN", "R1", "C1", "Nope", "W"].map fun a => ["SF" ++ a] }
+def sfStmt (t : String) (inner : Instr Loc) (k : Nat) : List (Instr Loc) :=
+  readThenHole (lit (some t) [fv "k" (intAt 3 "3"), fv "f" inner]) "k" k
+#guard rejectsAt 2 (diagIn sfModule [] (sfStmt "SFRY" (xyAt 1 2) 91))
+#guard rejectsAt 2 (diagIn sfModule [] (sfStmt "SFRYN" (xyAt 1 2) 92))
+#guard rejectsAt 2 (diagIn sfModule [] (sfStmt "SFR1" (xyAt 1 2) 93))
+#guard rejectsAt 3 (diagIn sfModule [] (sfStmt "SFC1" (xyAt 1 2) 94))
+#guard rejectsAt 3 (diagIn sfModule [] (sfStmt "SFNope" (xyAt 1 2) 95))
+#guard rejectsAt 3 (diagIn sfModule [] (sfStmt "SFW" (xyAt 1 2) 96))
+-- A written inner name still wins (`S` declares `x` first).
+#guard rejectsAt 1 (diagIn sfModule [] (sfStmt "SFRY"
+    (lit (some "S") [fv "x" (intAt 1 "1"), fv "y" (intAt 2 "2")]) 97))
 -- `resolvedValType?` is `resolveValType`'s result, or `none` where it fails.
 #guard resolvedValType? arrModule (.alias (id "R1")) == some (tref "Y")
 #guard resolvedValType? arrModule (.alias (id "C1")) == none
