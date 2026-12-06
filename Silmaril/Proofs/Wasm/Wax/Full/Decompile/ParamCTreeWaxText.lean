@@ -16,8 +16,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Literal
   closed by `rfl`. The append lemmas are `OpTreeWaxWat`'s.
 * `const_line`: a constant is the single line of its `plain` text. `Wat.items` splits
   `t.const s` into `t.const` and `s`, since the signed spelling has no space, quote or
-  parenthesis (`spelling_shape`: digits after an optional `-`). `Wat.fill` puts both back on one
-  line, since the spelling has at most 21 characters: the magnitude is below `2^64 < 10^20`.
+  parenthesis (`spelling_shape`, from `spelling_chars`: digits after an optional `-`).
+  `Wat.fill` puts both back on one line, since the spelling has at most 21 characters: the
+  magnitude is below `2^64 < 10^20`.
 * `body_lines`, `renderModule_ctree_eq`: one line per body instruction, and the whole text.
 -/
 
@@ -144,10 +145,28 @@ theorem toDigits10_length : ∀ {n D : Nat}, 1 ≤ D → n < 10 ^ D → (Nat.toD
       simp; omega
   decreasing_by omega
 
-theorem repr_plain (m : Nat) : ∀ c ∈ (toString m).toList, PlainChar c := by
-  intro c hc
-  simp only [toString, Nat.toList_repr] at hc
-  exact digit_plain (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc)
+/-- The signed decimal spelling is digits after an optional `-`. -/
+theorem spelling_chars {N : Nat} (b : BitVec N) :
+    ∀ c ∈ (Decompile.Literal.intSpelling b).toList, c.isDigit = true ∨ c = '-' := by
+  have hd : ∀ m : Nat, ∀ c ∈ (toString m).toList, c.isDigit = true := by
+    intro m c hc
+    simp only [toString, Nat.toList_repr] at hc
+    exact Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc
+  unfold Decompile.Literal.intSpelling
+  split
+  · intro c hc
+    simp only [String.toList_append, List.mem_append] at hc
+    rcases hc with hc | hc
+    · simp at hc; exact Or.inr hc
+    · exact Or.inl (hd _ c hc)
+  · intro c hc; exact Or.inl (hd _ c hc)
+
+/-- The signed decimal spelling is not empty. -/
+theorem spelling_ne {N : Nat} (b : BitVec N) : (Decompile.Literal.intSpelling b).toList ≠ [] := by
+  unfold Decompile.Literal.intSpelling
+  split
+  · simp
+  · simp [toString, Nat.toList_repr, Nat.toDigits_ne_nil]
 
 theorem repr_length {m : Nat} (h : m < 10 ^ 20) : (toString m).toList.length ≤ 20 := by
   simp only [toString, Nat.toList_repr]
@@ -156,29 +175,23 @@ theorem repr_length {m : Nat} (h : m < 10 ^ 20) : (toString m).toList.length ≤
 theorem spelling_shape {N : Nat} (hN : 0 < N) (hN64 : N ≤ 64) (b : BitVec N) :
     ∃ cs, (Decompile.Literal.intSpelling b).toList = cs ∧ cs ≠ [] ∧ (∀ c ∈ cs, PlainChar c) ∧
       cs.length ≤ 21 := by
+  refine ⟨_, rfl, spelling_ne b, fun c hc => ?_, ?_⟩
+  · rcases spelling_chars b c hc with h | rfl
+    · exact digit_plain h
+    · exact ⟨by decide, by decide, by decide, by decide⟩
   have hlt := Proofs.Wasm.Wax.Full.Decompile.Literal.natAbs_toInt_lt hN b
   have h64 : 2 ^ N ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) hN64
   have h20 : (2 : Nat) ^ 64 < 10 ^ 20 := by decide
   unfold Decompile.Literal.intSpelling
   split
-  · rename_i hneg
-    have hm : (-b.toInt).toNat < 10 ^ 20 := by omega
-    refine ⟨_, rfl, by simp, ?_, ?_⟩
-    · intro c hc
-      simp only [String.toList_append, List.mem_append] at hc
-      rcases hc with hc | hc
-      · simp at hc; subst hc; exact ⟨by decide, by decide, by decide, by decide⟩
-      · exact repr_plain _ c hc
-    · have := repr_length hm
-      rw [String.toList_append, List.length_append]
-      have h1 : "-".toList.length = 1 := rfl
-      omega
-  · rename_i hneg
-    have hm : b.toInt.toNat < 10 ^ 20 := by omega
-    refine ⟨_, rfl, ?_, repr_plain _, ?_⟩
-    · simp only [toString, Nat.toList_repr, ne_eq, Nat.toDigits_ne_nil, not_false_eq_true]
-    · have := repr_length hm
-      omega
+  · have hm : (-b.toInt).toNat < 10 ^ 20 := by omega
+    have := repr_length hm
+    rw [String.toList_append, List.length_append]
+    have h1 : "-".toList.length = 1 := rfl
+    omega
+  · have hm : b.toInt.toNat < 10 ^ 20 := by omega
+    have := repr_length hm
+    omega
 
 theorem go_nil (d : Nat) (cur : List Char) (h : cur ≠ []) :
     Wat.items.go [] d false false cur = [String.ofList cur.reverse] := by

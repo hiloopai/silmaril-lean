@@ -11,6 +11,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTreeWaxText
   holds for every `b`. The production layout splits the text at spaces outside groups and refills
   it within the margin. The spelling is digits after an optional `-`, at most 21 characters, so
   both items stay on one line.
+* **The signed spelling** (`intSpelling_chars`): nonempty, digits after an optional `-`.
 * **The body layout** (`instrsLines_cbody`): one `bodyLine` per body instruction.
 * **The exact rendering** (`renderModule_ctreeLowered_eq`):
   `Wat.renderModule .plain (ctreeLowered t c) = .ok (ctreeWaxText t c)`, for every integer type
@@ -31,6 +32,14 @@ open Silmaril.Wasm.Wax.Full
 theorem constLine (t : Silmaril.Wasm.IntType) (b : BitVec t.width) :
     Wat.instrLines 1 (.const (tconst t b)) = .ok [bodyLine (.const (tconst t b))] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxText.const_line t b
+
+/-- The signed decimal spelling of every bit pattern is a nonempty run of digits after an
+optional `-`. The constant line and the lexer both use this fact. -/
+theorem intSpelling_chars {N : Nat} (b : BitVec N) :
+    (Literal.intSpelling b).toList ≠ [] ∧
+      ∀ c ∈ (Literal.intSpelling b).toList, c.isDigit = true ∨ c = '-' :=
+  ⟨Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxText.spelling_ne b,
+    Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxText.spelling_chars b⟩
 
 /-- **The body layout**: one `bodyLine` per instruction. -/
 theorem instrsLines_cbody {t : Silmaril.Wasm.IntType} (c : CTree t) :
