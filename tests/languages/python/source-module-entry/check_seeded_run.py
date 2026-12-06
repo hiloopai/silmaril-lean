@@ -87,10 +87,13 @@ private def inspect (source : Source.Module) (profile : String) : Option (List S
     | .error .unsupported => "unsupported"
     | .error (.publicationFault _) => "publication fault"
     | .error (.varNamesFault _) => "varnames code fault"
+    | .error (.codeMetadataFault .nonFunction) => "code metadata fault:nonFunction"
+    | .error (.codeMetadataFault error) => "code metadata fault:" ++ reprStr error
     | .error (.callbackFault _) => "callback fault"
     | .error .callbackFuelExhausted => "callback fuel exhausted"
     | .error (.directCallFault _) => "direct call fault"
     | .error .directCallFuelExhausted => "direct call fuel exhausted"
+    | .error .tupleForFuelExhausted => "tuple for fuel exhausted"
   let catches := outcome.calls.filterMap (fun call => call.observation.caught.map raised)
   return completion :: (["result", "after"].map (resultBinding ∘ lookupBinding outcome.residual.moduleGlobals)) ++ catches
 
@@ -1275,6 +1278,13 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         source_path = Path(tmp) / "Example.py"
         lean_path = Path(tmp) / "Example.lean"
+        metadata = 'result = 4\nf = 1\nassert "x" in f.__code__.co_names\nafter = 9\n'
+        shared["emit"](source_path, lean_path, metadata)
+        expected = ["code metadata fault:nonFunction", "int:4", "absent"]
+        shared["check_lean"](lean_path, LEAN + guard_observation("empty", expected) +
+                             '\n#guard callNames pythonSource "empty" == some []', extra_imports=IMPORTS)
+        observations["code_metadata_non_function"] = expected
+        lean_only.append("code_metadata_non_function")
         for name, profile, source, expected in FIXTURES:
             shared["emit"](source_path, lean_path, source)
             check = guard_observation(profile, expected)
