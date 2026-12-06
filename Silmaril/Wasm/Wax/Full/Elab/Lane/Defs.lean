@@ -510,9 +510,12 @@ and is not proved to match elaboration:
   every literal elaboration rejects: a field value of the wrong type, for one, is not seen,
   so such a statement (still rejected with `before_hole` first, as on main) reports the
   declared-order position;
-* a descriptor allocation `{descriptor(d)| …}` is resolved by `desc d`, the struct type the
-  descriptor operand describes, when the caller knows it (`localDescTarget?`); otherwise it
-  gives `none`, since its type comes from typing the descriptor. Resolved, its fields are read
+* a descriptor allocation `{descriptor(d)| …}` whose descriptor is a bare read `.get x` is
+  resolved by `desc d`, the struct type the descriptor operand describes, when the caller
+  knows it (`localDescTarget?`). The arm itself admits only `.get`: it lists the descriptor as
+  one emitted value with no hole, which is exactly a bare read's events. `desc` is not
+  consulted for any other operand, which gives `none`, as does `desc d = none`: the type then
+  comes from typing the descriptor. Resolved, its fields are read
   in that type's declared order, then the descriptor (emitted last, as `struct.new_desc` takes
   it), under the same shape checks as a `.struct` literal.
 
@@ -525,7 +528,8 @@ def declaredOrderEventsWith (desc : Instr Loc → Option Ident) (T : GC.TypeTabl
   | .hole => some [(true, i.info)]
   | .cast ⟨.hole, l, _⟩ (.ascribed _) => some [(true, l)]
   | .structDesc d fs => do
-    let name ← desc d
+    -- Only a bare read is resolved: its events are one emitted value, no hole (see below).
+    let name ← if d.desc matches .get _ then desc d else none
     let decl ← T.structFields? name.desc
     -- Where `construct?` rejects the allocation (`lookupStruct`, `structFields`), the
     -- position stays the witness's.

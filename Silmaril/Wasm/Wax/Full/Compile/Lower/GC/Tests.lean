@@ -1399,6 +1399,15 @@ def descDiag (ps : List (String × ValType)) (stmts : List (Instr Loc)) (dn : In
 #guard rejectsAt 1 (descDiag [] [e (.let_ [(some (id "u"), some (xref "od2"))] none)] (get "u") 119)
 #guard rejectsAt 1 (descDiag [] [] (get "gd") 120)
 #guard rejectsAt 1 (descDiag [("d", xref "od2")] [] (e (.sequence [get "d"])) 121)
+-- The model consults the resolver only for a bare read: even a resolver answering for every
+-- operand leaves a compound descriptor operand unresolved.
+#guard (declaredOrderEventsWith (fun _ => some (id "o2")) (moduleOf holeDescRecs).typeTable
+  (resolvedValType? (moduleOf holeDescRecs)) none
+  (sd (e (.sequence [get "d"])) [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")])) == none
+#guard ((declaredOrderEventsWith (fun _ => some (id "o2")) (moduleOf holeDescRecs).typeTable
+  (resolvedValType? (moduleOf holeDescRecs)) none
+  (sd (get "d") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")])).map (·.map (·.2))) ==
+  some [locAt 2, locAt 1, l, l]
 -- The stateless model still resolves no descriptor allocation.
 #guard declaredOrderEvents (moduleOf holeDescRecs).typeTable (resolvedValType? (moduleOf holeDescRecs)) none
   (sd (get "d") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) == none

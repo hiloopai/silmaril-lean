@@ -1,0 +1,10 @@
+# Descriptor allocations with the custom-descriptors feature disabled (no `#!flags`), against
+# wax v0.3.0, in crossboundary.txt's format. A descriptor clause or an exact reference makes
+# the module use the feature, so both compilers reject the module before any function body is
+# typed (`Lower.Check.checkFeatures`): the `before_hole` position of a descriptor allocation
+# (`Elab.localDescTarget?`, which needs an exact local whose type `describes`) is never
+# reached in this mode. Category `-`: both report the feature error.
+#!decl rec { type o = descriptor od {x: i32, y: f64}; type od = describes o {k: i32}; }
+disabled_exact_local|reject|reject|-|fn f(d: &!od) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+disabled_nonexact_local|reject|reject|-|fn f(d: &od) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+disabled_no_allocation|reject|reject|-|fn f(d: &od) -> i32 { 1; 0; }
