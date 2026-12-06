@@ -3965,6 +3965,50 @@ The continuation cannot jump back to its own label.
         - `ObsLe` implies ordered validity is not proved;
         - source equational saturation, silent cycles and live-out
           combinations are not treated.
+    - **Ordered validity from paired-state simulations**
+      ([`Mutable/Refine/Paired/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Paired/Thms.lean)).
+      - Inspected first:
+        - the finite-state equality converse (`Observe/Quotient`), which
+          combines the two loops and quotients equally observed states;
+        - #8415's compilation of related-label-pair tables.
+      - `orderedRegionValidity_lo_hi'`: any region over related label pairs
+        is ordered from its lower reading to its upper reading.
+      - `orderedRegionValidity_trans'` and
+        `orderedRegionValidity_of_repaired'` compose ordered validity with
+        itself and with repaired validity on either side. Over free codes
+        every ordered model is region-coherent.
+      - `orderedRegionValidity_of_paired'` and
+        `orderedRegionValidity_of_pairedTable'`: if `P` is repaired-valid
+        against the lower reading of a paired witness, and the upper
+        reading against `Q`, then `P ⊑ Q`. The repaired-validity premises
+        can come from the existing equality converse, i.e. from equal actual
+        observations.
+      - `choiceObs_irrelevant'`: over a fully visible signature the choice
+        function is never consulted. Weak observations range over every
+        reply at every request, so repeated identical requests are answered
+        independently, and no assumption on history-dependent choices is
+        made.
+      - Tests
+        ([`Mutable/Refine/Paired/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Paired/Example/Thms.lean)):
+        - `fwdR` differs from `loR` by block labels, block order, and pure
+          forwarding inside row `A`. Lockstep rejects `fwdR ⊑ hiR`.
+        - `fwdR` and `loR` give the same two-request tree, so the equality
+          converse makes them compiled-valid.
+        - With the paired table `pairR` (lower reading `loR`, upper reading
+          `hiR`), `fwdR ⊑ hiR` holds in ordered compiled validity
+          (`fwd_hi_ordered'`). The reverse is refuted categorically
+          (`hi_fwd_not_ordered'`).
+      - Remaining for observation-order completeness: constructing the
+        paired witness from `ObsLe` alone. On the typed one-visible-request
+        fragment that is a finite reachable paired-state graph, with states
+        pairs of block states related by observation inclusion. For each
+        pair, inclusion would have to force:
+        - the same operand and exit payload;
+        - related labels;
+        - related successors for every reply.
+
+        Each reading would then have to be shown equal to its side. This is
+        not done.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
