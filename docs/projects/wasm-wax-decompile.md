@@ -834,8 +834,8 @@ proof of the render/lex obligation, are not covered.
 ### Resolving the lowered operator-tree module
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeResolve` proves the compile side after lowering.
-`treeLowered t e` (proof-free) is the text-level module that production lowering produces for
-`treeAst t e`:
+`treeLowered t e` (proof-free) models the text-level module that production lowering is expected
+to produce for `treeAst t e`:
 
 * the type `t_0 = [T, T] → [T]`;
 * `f_0` with parameters `x_0` and `x_1`, no locals, export `run`;

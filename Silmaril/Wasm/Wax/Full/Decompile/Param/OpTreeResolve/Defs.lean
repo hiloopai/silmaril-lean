@@ -7,9 +7,9 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
 
 /-! # The lowered operator-tree module
 
-`treeLowered t e` is the text-level target module that production lowering produces for
-`treeAst t e`. On samples this is checked as an executable regression; no lowering theorem is
-claimed here. Its fields are:
+`treeLowered t e` models the text-level target module that production lowering is expected to
+produce for `treeAst t e`. It is a model only. No lowering theorem is claimed;
+`OpTreeResolve.Tests` checks agreement with production lowering on samples. Its fields are:
 
 * `(type $t_0 (func (param T) (param T) (result T)))`;
 * `(func $f_0 (type $t_0) (param $x_0 T) (param $x_1 T) (result T) <body> (export "run"))`,

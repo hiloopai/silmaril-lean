@@ -204,10 +204,11 @@ theorem stateT_bind_pure {σ α β : Type} {m : Type → Type} [Monad m] [Lawful
     (f : α → StateT σ m β) : StateT.bind (pure x) f = f x := by
   funext s; simp [StateT.bind, pure, StateT.pure]
 
-/-- The resolver payload of the one-leaf module, whose body is replaced below. -/
+/-- The function's signature, with named parameters `x_0` and `x_1`. -/
 def namedSig (t : Silmaril.Wasm.IntType) : Target.TFuncType :=
   { params := #[(some "x_0", tval t), (some "x_1", tval t)], results := #[tval t] }
 
+/-- `treeLowered t e` with an empty body and literal names: everything the body does not affect. -/
 def baseLowered (t : Silmaril.Wasm.IntType) : Target.Text.Module :=
   { name := none
     fields :=
@@ -218,6 +219,7 @@ def baseLowered (t : Silmaril.Wasm.IntType) : Target.Text.Module :=
           (some (.id "t_0"), some (namedSig t))
           [] [] ["run"] none ] }
 
+/-- The resolver payload of the empty-body module `baseLowered t`, whose code is replaced below. -/
 def basePayload (t : Silmaril.Wasm.IntType) : Target.Module :=
   match Resolve.module_ {} (baseLowered t) with
   | .ok o => o.payload

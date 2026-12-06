@@ -8,7 +8,7 @@ meta import Silmaril.Wasm.Wax.Full.Compile.Lower.Module.Defs
 /-! # Executable regression tests: production lowering of the decompiled tree module
 
 These `#guard`s run in the interpreter. They are not proofs. On complete enumerations they check
-that production `Lower.lowerModule (treeAst t e)` produces exactly the fields of `treeLowered t e`:
+that production `Lower.lowerModule (treeAst t e)` agrees with the model `treeLowered t e`:
 
 * the type group, compared field by field;
 * the function's name, type use, locals, exports and priority;
@@ -66,6 +66,8 @@ def lowersOk (t : Silmaril.Wasm.IntType) (e : OpTree) : Bool :=
 def depth1 : List OpTree := allTrees ops 1
 def depth2 : List OpTree := allTrees [.sub, .mul, .rotl] 2
 
+#guard depth1.length == 62
+#guard depth2.length == 590
 #guard depth1.all (lowersOk .i32)
 #guard depth1.all (lowersOk .i64)
 #guard depth2.all (lowersOk .i32)
