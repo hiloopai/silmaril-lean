@@ -22,7 +22,9 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
 * Float constants: a module with negative, infinite, NaN and subnormal constants decompiles and
   validates. A float constant under an integer operator fails `typesOk` and validation.
 * Float binary operators: all seven at both widths decompile and validate. An `f32` operand of
-  an `f64` operator fails `typesOk` and validation. -/
+  an `f64` operator fails `typesOk` and validation.
+* Float comparisons: all six at both widths decompile and validate with an `i32` result. A
+  comparison used as a float result, and mixed-width operands, fail `typesOk` and validation. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
 
@@ -98,6 +100,20 @@ def fopsAll : List (String × EFn) :=
 def fopsMixed : List (String × EFn) :=
   [("a", (([.float .f32, .float .f64], .float .f64), .fbin .f64 .add (.local 0) (.local 1)))]
 #guard !typesOk fopsMixed && !validates fopsMixed
+
+-- Float comparisons: all six at both widths, each giving an `i32` result.
+def fcmpAll : List (String × EFn) :=
+  [Silmaril.Wasm.FloatRelOp.eq, .ne, .lt, .gt, .le, .ge].zipIdx.flatMap fun (o, i) =>
+    [(s!"d{i}", (([.float .f64, .float .f64], .int .i32), .fcmp .f64 o (.local 0) (.local 1))),
+     (s!"s{i}", (([.float .f32, .float .f32], .int .i32), .fcmp .f32 o (.local 1) (.local 0)))]
+#guard fcmpAll.length == 12
+#guard typesOk fcmpAll && decompilesOk fcmpAll && validates fcmpAll
+-- A comparison result used as a float, and mixed-width operands, are ill-typed and rejected.
+def fcmpAsFloat : List (String × EFn) :=
+  [("a", (([.float .f32], .float .f32), .fcmp .f32 .lt (.local 0) (.local 0)))]
+def fcmpMixed : List (String × EFn) :=
+  [("a", (([.float .f32, .float .f64], .int .i32), .fcmp .f64 .eq (.local 0) (.local 1)))]
+#guard [fcmpAsFloat, fcmpMixed].all fun fs => !typesOk fs && !validates fs
 
 end
 

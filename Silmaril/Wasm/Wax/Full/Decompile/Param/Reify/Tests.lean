@@ -30,7 +30,10 @@ is under test. The guards check four things:
 * **Value-typed control.** A `block (result i32)` under `+`, a block as a call operand, an
   `if (result i32)` and nested blocks each decompile to the inline expressions `reifies_block`
   and `reifies_if` predict. A block that branches to its own label gets a label, which
-  `Reifies` excludes. -/
+  `Reifies` excludes.
+* **The float unary hazard is real.** Over a local, `f32.sqrt` decompiles to the one expression
+  `x_0.sqrt()`; over a literal, production hoists the literal and gives two statements. So float
+  unary operators are not unconditionally inline, and `Reifies` does not cover them. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ReifyTests
 
@@ -112,6 +115,22 @@ def do32 (e : Instr Loc) : Instr Loc :=
   some [binBody .mul (do32 (do32 (x 0))) (litWax .i32 2)]
 -- A branch to the block's own label: the block gets a label, so it is not the `reifies_block` shape.
 #guard !(oneBody [.block bt32 [g 0, .br ⟨0, by decide⟩]] == some [do32 (x 0)])
+
+/-! ## The float unary folding hazard -/
+
+/-- A one-function module `f_0 : (f32) → f32` with the given body. -/
+def oneF32 (body : List WI) : Silmaril.Wasm.Module :=
+  { types := [⟨[st [.float .f32] [.float .f32]]⟩], funcs := [.mk (ti 0) [] body] }
+
+def oneF32Len (body : List WI) : Option Nat :=
+  match Convert.decompile (oneF32 body) with
+  | .ok m => match m.getLast? with
+    | some ⟨.func _ _ _ (_, b) _, _⟩ => some b.length
+    | _ => none
+  | .error _ => none
+
+#guard oneF32Len [g 0, .floatUnOp .f32 .sqrt] == some 1
+#guard oneF32Len [.floatConst .f32 0x40800000#32, .floatUnOp .f32 .sqrt] == some 2
 
 end
 

@@ -21,7 +21,8 @@ is a reified operand in any context. This covers only the decompiler's reconstru
 constant; reading the spelling back (float text readback) is not covered.
 
 `fbinWax o a b` is the expected expression of a float binary operator: infix `+ - * /`, or the
-methods `min`, `max` and `copysign`. `Reify.Thms` proves it reified (`reifies_fbin`). -/
+methods `min`, `max` and `copysign`. `fcmpWax o a b` is a float comparison, an infix operator
+with an `i32` result. `Reify.Thms` proves both reified (`reifies_fbin`, `reifies_fcmp`). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -43,5 +44,20 @@ def fbinWax (o : Silmaril.Wasm.FloatBinOp) (a b : Instr Loc) : Instr Loc :=
   | .min => Convert.method "min" a [b]
   | .max => Convert.method "max" a [b]
   | .copysign => Convert.method "copysign" a [b]
+
+/-- The Wax operator of a float comparison: `==`, `!=`, and the unsigned-free `<`, `>`, `<=`,
+`>=`. -/
+def fcmpOp : Silmaril.Wasm.FloatRelOp → BinOp
+  | .eq => .eq
+  | .ne => .ne
+  | .lt => .lt none
+  | .gt => .gt none
+  | .le => .le none
+  | .ge => .ge none
+
+/-- The expected Wax expression of the float comparison `o` on `a` and `b`, an infix operator
+with an `i32` result. -/
+def fcmpWax (o : Silmaril.Wasm.FloatRelOp) (a b : Instr Loc) : Instr Loc :=
+  Convert.mk (.binOp (Convert.L (fcmpOp o)) a b)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

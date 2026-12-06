@@ -22,6 +22,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
   is the explicit `floatWax` (`floatLit_eq_floatWax`).
 * `reifies_fbin`: float binary operators, as `reifies_bin` (`checkInstr_fbinOp`). Conversion keeps
   both operands inline, because float binary operators have no folding hazard.
+* `reifies_fcmp`: float comparisons `[t, t] → [i32]` (`checkInstr_frelOp`), inline for the same
+  reason as `reifies_fbin`.
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -540,5 +542,57 @@ theorem reifies_fbin {C : Context} {t : FloatType} (o : FloatBinOp) {ca cb : Lis
     simp [Convert.needsUnfoldable, ha.noParams, hb.noParams]
     cases o <;> rfl
   noParams := by cases o <;> rfl
+
+/-! ## Float comparisons -/
+
+theorem fcmpOp_eq (o : FloatRelOp) : Convert.floatRelOp o = fcmpOp o := by cases o <;> rfl
+
+theorem checkInstr_frelOp (C : Context) (S : List CValType) (t : FloatType) (o : FloatRelOp) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num (.float t), Ty.num (.float t)]) (.floatRelOp t o) =
+      some (.normal 2 [] [Ty.num (.int .i32)]) := by
+  have hp : parametricCheck? (@tyOkC C.toTypeCtx) C
+      (S ++ [Ty.num (.float t), Ty.num (.float t)]) (.floatRelOp t o) = none := rfl
+  simp only [checkInstr, directStep, atomC, atomicA?, hp, numericCheck?, numericType?,
+    Option.bind_some, finishCheck, popOk_ftwo]
+  rfl
+
+theorem reifies_fcmp {C : Context} {t : FloatType} (o : FloatRelOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : Reifies C ca (.float t) xa wa) (hb : Reifies C cb (.float t) xb wb) :
+    Reifies C (ca ++ cb ++ [.floatRelOp t o]) (.int .i32)
+      (.node (Fold.head (.floatRelOp t o)) 0 [xa, xb] []) (fcmpWax o wa wb) where
+  check S g rest := by
+    simp only [List.append_assoc]
+    rw [ha.check, hb.check]
+    simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero, List.append_assoc, List.cons_append, List.nil_append]
+    rw [checkInstr_frelOp C S t o]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte]
+    have hs : List.take ((S ++ [Ty.num (.float t), Ty.num (.float t)]).length - 2)
+        (S ++ [Ty.num (.float t), Ty.num (.float t)]) = S := by simp
+    rw [show C.initLocals [] = C from rfl, hs]
+    have h2 : 2 - (S ++ [Ty.num (.float t), Ty.num (.float t)]).length = 0 := by simp
+    rw [h2]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.int .i32)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    simp only [List.append_assoc]
+    rw [ha.fold, hb.fold]
+    have hc := checkInstr_frelOp C S t o
+    simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, List.append_assoc, List.cons_append,
+      List.nil_append, hc]
+    have hs : List.take ((S ++ [Ty.num (.float t), Ty.num (.float t)]).length - 2)
+        (S ++ [Ty.num (.float t), Ty.num (.float t)]) = S := by simp
+    simp only [List.length_cons, List.length_nil, hs, show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv, hb.conv]
+    simp only [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity]
+    simp [Convert.needsUnfoldable, ha.noParams, hb.noParams]
+    simp only [Convert.node, fcmpWax, fcmpOp_eq]
+    rfl
+  noParams := rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

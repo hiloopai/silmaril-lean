@@ -32,6 +32,11 @@ block parameters.
   decompiler's reconstruction only, not float text readback.
 * `reifies_fbin`: a float binary operator on two reified operands of its type is reified, as the
   explicit `fbinWax o w₁ w₂` (`FloatLit.Defs`).
+* `reifies_fcmp`: a float comparison on two reified operands of its type is reified, with an
+  `i32` result, as the explicit `fcmpWax o w₁ w₂` (`fcmpOp_eq` matches production's operator).
+  Float unary operators are not covered: production treats them as a folding hazard
+  (`needsUnfoldable`) and hoists a literal, unary or cast operand, so they are not unconditionally
+  inline.
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
@@ -183,6 +188,19 @@ theorem reifies_fbin {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.W
     Reifies C (ca ++ cb ++ [.floatBinOp t o]) (.float t)
       (.node (Fold.head (.floatBinOp t o)) 0 [xa, xb] []) (fbinWax o wa wb) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_fbin o ha hb
+
+/-- **A float comparison on two reified operands of its type is reified**, with an `i32` result
+and expression `fcmpWax o w₁ w₂`. -/
+theorem reifies_fcmp {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatRelOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Loc}
+    (ha : Reifies C ca (.float t) xa wa) (hb : Reifies C cb (.float t) xb wb) :
+    Reifies C (ca ++ cb ++ [.floatRelOp t o]) (.int .i32)
+      (.node (Fold.head (.floatRelOp t o)) 0 [xa, xb] []) (fcmpWax o wa wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_fcmp o ha hb
+
+/-- The explicit comparison operator is production's `Convert.floatRelOp`. -/
+theorem fcmpOp_eq (o : Silmaril.Wasm.FloatRelOp) : Convert.floatRelOp o = fcmpOp o :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.fcmpOp_eq o
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}
