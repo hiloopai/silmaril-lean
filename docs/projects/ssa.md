@@ -4050,14 +4050,88 @@ The continuation cannot jump back to its own label.
           (`first_last_not_ordered'`, `last_first_not_ordered'`).
         - A model that answers a request as a function of the request alone
           would identify the two tables.
+      - The reification is below.
+    - **Reifying the paired machine as a table**
+      ([`Mutable/Refine/Reify/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Reify/Thms.lean)).
+      - Fragment:
+        - a fully visible signature;
+        - no registers: the only input is the shared formal `p`, the entry
+          argument;
+        - entry argument, operands, replies and exit payloads are finite sums
+          of units (`IsSum`);
+        - the final store is dropped;
+        - both tables are in the register-free fragment of the equality
+          converse.
+      - A finite paired machine (`PMachine`) has nodes that are exits
+        (index and typed payload) or requests (related pair `φ`, typed
+        operand, successor per typed reply). Its initial state depends on
+        the entry argument. `Realizes M rd τ` says the trees `τ` realize it
+        at the reading `rd`.
+      - `reify` builds a table over `LePair le` with labels `lab : Slot m → K`
+        and the shared formal `p`:
+        - `dispatch(p)`: a pure exhaustive case tree on the entry argument,
+          jumping to `prep (init p)`;
+        - `prep i(p)`: call-free code binding the typed constant's injections
+          to per-type names `tname T`. It jumps to `req i` with the operand,
+          or to the exit label with the payload;
+        - `req i(p)`: `p := φ(p)`, the one request, then a pure exhaustive case
+          tree on the reply jumping to `prep (s y)`.
+      - `choiceObs_reify'`: **the projection theorem**. If `τ` realizes `M`
+        at `rd`, the actual observations of the reading `rd` of `reify M`
+        are those of `τ (init v)`, at every choice and every store with entry
+        argument `v`. The proof runs the table:
+        - constants evaluate to their encodings;
+        - the case trees select the encoded value's leaf;
+        - exits are numbered and packed;
+        - the run is a typed-observation simulation in both directions. The
+          reply casts along `rd φ`'s type equations are carried by `hrd`.
+      - `exists_machine'`: **extraction**. Take an observation-ordered family
+        of trees indexed by the entry argument, with finite reachable states
+        on both sides and typed-exit-or-request states on the left.
+        - It is realized exactly, at `lo` on the left and `hi` on the
+          right, by a finite machine.
+        - The machine's states are the reachable observation-ordered pairs.
+        - Each node comes from #8445's local extraction: the related request
+          id and typed operand, or the exit index and payload, plus the
+          successor pair per typed reply.
+      - Composition:
+        - `orderedRegionValidity_of_machine'`: a machine realizing `P`'s
+          actual observations at `lo` and `Q`'s at `hi`, whose reified
+          readings pass the table checks, gives `P ⊑ Q`. The proof uses the
+          equality converse twice, then #8435's paired-table theorem.
+        - `realized_of_obsLe'` builds the canonical machine of two tables
+          from the observation order at each entry argument, with finite
+          and total trees. Observations depend only on the entry argument
+          (`choiceObs_entry'`), by the equality converse at reflexivity.
+        - `obsLe_of_ordered'` is the converse, from #8429.
+        - `ordered_iff_obsLe'`: ordered compiled validity iff the observation
+          order at every entry argument. It assumes `ReifyChecked` for every
+          machine: some labels and binder names for which both reified
+          readings pass `TableChecked` (source shape, sum argument types,
+          entry type, typing, compiler acceptance).
+      - Quantification: ordered compiled validity is one statement over all
+        valuations. The reified table branches on the entry argument, so one
+        table serves all of them. The observation order is valuation-wise.
+      - Test
+        ([`Mutable/Refine/Reify/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Reify/Example/Thms.lean)).
+        - `twoR` asks `lo(())` in two blocks. `loopR` asks `hi(())` from one
+          block entered twice, counted by its argument through a silent
+          entry and a silent row.
+        - The lockstep check rejects `twoR ⊑ loopR`.
+        - The four-state machine `twoM` branches on the second reply. Its
+          reified readings pass every check by `decide`.
+        - `twoR ⊑ loopR` holds in ordered compiled validity
+          (`two_loop_ordered'`). The reverse is refuted
+          (`loop_two_not_ordered'`).
       - Not done:
-        - reifying the finite paired machine as a compiled table over
-          related label pairs, with each reading's observations equal to
-          its side;
-        - therefore, the complete iff between `ObsLe` and ordered compiled
-          validity on the scoped fragment. That iff would follow from this
-          reification, the equality converse and
-          `orderedRegionValidity_of_pairedTable'`.
+        - `ReifyChecked` is not proved for every machine. It is a syntactic
+          hypothesis about the reifier (shape, typing, compiler acceptance),
+          and concrete machines discharge it by `decide`. So the iff is
+          conditional on it.
+        - Finiteness and totality of the tables' reachable tree states are
+          semantic premises, not derived from the table syntax.
+        - Registers, non-sum types and unranked silent cycles are outside
+          the fragment.
 
         The literal `RTLRefines` stays separate and incomplete.
     - Not covered:
