@@ -20,7 +20,9 @@ def singleI32Const_step_arity_check : Bool :=
   | _, _ => false
 
 theorem singleI32Const_step_arity : singleI32Const_step_arity_check = true :=
-  Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_step_arity
+  by
+    simpa [singleI32Const_step_arity_check] using
+      (Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_step_arity)
 
 theorem singleI32Const_fold_shape :
     ∃ tss, Stack.foldModule? singleI32Const = some tss ∧
