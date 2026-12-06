@@ -63,32 +63,35 @@ theorem sigs_length (fs : List (String × EFn)) : (efnSigs fs).length = fs.lengt
 /-! ## Reification of bodies -/
 
 mutual
-theorem reifies_etree (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
-    (hps : s.1.length < 2 ^ 32) :
+/-- Reification in any context with the body's locals and the module's function table. Block
+and `if` bodies are reified in `C.withLabel [t]`, which has the same tables. -/
+theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
+    (hps : s.1.length < 2 ^ 32) (C : Context) (hloc : ∀ k : Nat, C.locals[k]? = (s.1[k]?).map fun nt => (⟨.set, Ty.num nt⟩ : LocalType))
+    (hfun : ∀ j : Nat, C.funcs[j]? = ((efnSigs fs)[j]?).map sigDef) :
     ∀ (e : ETree) (r : NumType), e.ty? s.1 (efnSigs fs) = some r →
-      Reifies (bodyOf fs s) e.code r e.term e.wax
+      Reifies C e.code r e.term e.wax
   | .local k, r, h => by
     simp only [ETree.ty?] at h
     have hk : k < 2 ^ 32 := by
       have := (List.getElem?_eq_some_iff.mp h).1
       omega
-    have hl : (bodyOf fs s).locals[k]? = some ⟨.set, Ty.num r⟩ := by
-      rw [bodyOf_local, h]; rfl
-    have := reifies_local (bodyOf fs s) k hk r hl
+    have hl : C.locals[k]? = some ⟨.set, Ty.num r⟩ := by
+      rw [hloc, h]; rfl
+    have := reifies_local C k hk r hl
     simp only [ETree.code, ETree.term, ETree.wax, idx_eq k hk]
     exact this
   | .int t b, r, h => by
     simp only [ETree.ty?, Option.some.injEq] at h
     subst h
-    exact reifies_int (bodyOf fs s) t b
+    exact reifies_int C t b
   | .bin t o a b, r, h => by
     simp only [ETree.ty?] at h
     split at h
     · rename_i hab
       simp only [Option.some.injEq] at h
       subst h
-      exact reifies_bin o (reifies_etree fs hlen s hps a _ hab.1)
-        (reifies_etree fs hlen s hps b _ hab.2)
+      exact reifies_bin o (reifies_etreeIn fs hlen s hps C hloc hfun a _ hab.1)
+        (reifies_etreeIn fs hlen s hps C hloc hfun b _ hab.2)
     · cases h
   | .call j args, r, h => by
     simp only [ETree.ty?] at h
@@ -102,15 +105,14 @@ theorem reifies_etree (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s
           have := (List.getElem?_eq_some_iff.mp hj).1
           rw [sigs_length] at this
           omega
-        obtain ⟨as, hcode, hterm, hwax, hnt⟩ := reifies_etrees fs hlen s hps args s'.1 hargs
-        have hf : (bodyOf fs s).funcs[(⟨Convert.idx j⟩ : Idx .func).toNat]? = some (sigDef s') := by
-          rw [show (⟨Convert.idx j⟩ : Idx .func).toNat = j from Nat.mod_eq_of_lt hjl, bodyOf_func,
-            hj]
+        obtain ⟨as, hcode, hterm, hwax, hnt⟩ := reifies_etreesIn fs hlen s hps C hloc hfun args s'.1 hargs
+        have hf : C.funcs[(⟨Convert.idx j⟩ : Idx .func).toNat]? = some (sigDef s') := by
+          rw [show (⟨Convert.idx j⟩ : Idx .func).toNat = j from Nat.mod_eq_of_lt hjl, hfun, hj]
           rfl
         have hpl : (nums s'.1).toList = as.map fun a => Ty.num a.nt := by
           rw [toList_nums, ← hnt, List.map_map]; rfl
         have hrl : (nums [s'.2]).toList = [Ty.num s'.2] := by rw [toList_nums]; rfl
-        have hc := reifies_call (bodyOf fs s) ⟨Convert.idx j⟩ (sigDef s') _ _ s'.2 hf
+        have hc := reifies_call C ⟨Convert.idx j⟩ (sigDef s') _ _ s'.2 hf
           (funcOfDef_sig s') as hpl hrl
         have e1 : callCode ⟨Convert.idx j⟩ as = (ETree.call j args).code := by
           simp only [callCode, ETree.code, hcode]
@@ -123,11 +125,30 @@ theorem reifies_etree (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s
         exact hc
       · cases h
     · cases h
+  | .block t e, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i he
+      simp only [Option.some.injEq] at h
+      subst h
+      exact reifies_block (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun e _ he)
+    · cases h
+  | .ite t c a b, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i hcab
+      simp only [Option.some.injEq] at h
+      subst h
+      exact reifies_if (reifies_etreeIn fs hlen s hps C hloc hfun c _ hcab.1)
+        (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun a _ hcab.2.1)
+        (reifies_etreeIn fs hlen s hps (C.withLabel [Ty.num t]) hloc hfun b _ hcab.2.2)
+    · cases h
 
-theorem reifies_etrees (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
-    (hps : s.1.length < 2 ^ 32) :
+theorem reifies_etreesIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
+    (hps : s.1.length < 2 ^ 32) (C : Context) (hloc : ∀ k : Nat, C.locals[k]? = (s.1[k]?).map fun nt => (⟨.set, Ty.num nt⟩ : LocalType))
+    (hfun : ∀ j : Nat, C.funcs[j]? = ((efnSigs fs)[j]?).map sigDef) :
     ∀ (args : List ETree) (ts : List NumType), ETree.tys? s.1 (efnSigs fs) args = some ts →
-      ∃ as : List (Reified (bodyOf fs s)), as.flatMap (·.code) = ETree.codes args ∧
+      ∃ as : List (Reified C), as.flatMap (·.code) = ETree.codes args ∧
         as.map (·.term) = ETree.terms args ∧ as.map (·.wax) = ETree.waxes args ∧
         as.map (·.nt) = ts
   | [], ts, h => by
@@ -140,14 +161,20 @@ theorem reifies_etrees (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (
     · rename_i t ts' ha hr
       simp only [Option.some.injEq] at h
       subst h
-      obtain ⟨as, h1, h2, h3, h4⟩ := reifies_etrees fs hlen s hps rest ts' hr
-      refine ⟨⟨a.code, t, a.term, a.wax, reifies_etree fs hlen s hps a t ha⟩ :: as, ?_, ?_, ?_, ?_⟩
+      obtain ⟨as, h1, h2, h3, h4⟩ := reifies_etreesIn fs hlen s hps C hloc hfun rest ts' hr
+      refine ⟨⟨a.code, t, a.term, a.wax, reifies_etreeIn fs hlen s hps C hloc hfun a t ha⟩ :: as,
+        ?_, ?_, ?_, ?_⟩
       · simp [ETree.codes, h1]
       · simp [ETree.terms, h2]
       · simp [ETree.waxes, h3]
       · simp [h4]
     · cases h
 end
+
+theorem reifies_etree (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
+    (hps : s.1.length < 2 ^ 32) (e : ETree) (r : NumType) (h : e.ty? s.1 (efnSigs fs) = some r) :
+    Reifies (bodyOf fs s) e.code r e.term e.wax :=
+  reifies_etreeIn fs hlen s hps (bodyOf fs s) (bodyOf_local fs s) (bodyOf_func fs s) e r h
 
 /-! ## The type section and function table -/
 

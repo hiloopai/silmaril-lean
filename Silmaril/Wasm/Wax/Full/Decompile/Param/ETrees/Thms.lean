@@ -10,8 +10,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamETrees
 
 `decompile_etreesMod` covers **every** list `fs` of (export name, (signature, body)) entries. Each
 function has its own single-result numeric signature over `i32`, `i64`, `f32` and `f64`, and an
-`ETree` body made of locals, integer constants and operators, and direct calls with
-heterogeneously typed operands. The production `Convert.decompile` of `etreesMod fs` returns
+`ETree` body made of locals, integer constants and operators, direct calls with heterogeneously
+typed operands, and value-typed `block` and `if` (which never branch to their labels). The production `Convert.decompile` of `etreesMod fs` returns
 `etreesAst fs`. `etreesMod_valid` proves `ModuleValid`.
 
 **The hypotheses** are all explicit conditions on the input data:
@@ -32,15 +32,21 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
   (`NumSig.Thms`), and function `i` has type `i`;
 * production `funcCheck` and `Stack.funcState?` build each body context from that definition;
 * in the body context, local `k` is parameter `k` and function `j` has its signature;
-* every well-typed body is reified (`Reify.Thms`: `reifies_local`, `reifies_bin`, `reifies_call`,
-  and the integer-constant case);
+* every well-typed body is reified (`Reify.Thms`: `reifies_local`, `reifies_int`, `reifies_bin`,
+  `reifies_call`, `reifies_block`, `reifies_if`). The reification holds in any context with the
+  body's locals and the module's function table, so block and `if` bodies are reified in the
+  actual inner context `C.withLabel [t]`;
 * validation, fold, the type fields and the function fields follow.
 
-`decompile_hetero` and `decompile_recursive` are concrete instances checked by the kernel.
+`decompile_hetero`, `decompile_recursive` and `decompile_control` are concrete instances checked
+by the kernel.
 
-**Scope:** floats are passed through as parameters, results and call operands only. There are no
-float constants or operators, multi-value results, conversions, render, parse, lowering or
-bytes.
+**Scope:** floats are passed through as parameters, results, call operands and block results
+only. Not covered:
+
+* float constants or operators, multi-value results and conversions;
+* branches to labels, parameter blocks and loops;
+* render, parse, lowering and bytes.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -82,5 +88,23 @@ def recursiveFns : List (String × EFn) :=
 theorem decompile_recursive :
     Convert.decompile (etreesMod recursiveFns) = .ok (etreesAst recursiveFns) :=
   decompile_etreesMod recursiveFns (by decide) (by decide) (by decide) (by decide)
+
+/-- `f_0 : (i32, f64) → f64` is `if x_0 => f64 { do f64 { x_1 } } else { f_0(x_0, x_1) }`.
+`f_1 : (i32) → i32` is `do i32 { f_1(x_0) } + 1`. `f_2 : (i64) → i64` calls itself on two nested
+blocks around an `if` with a constant condition. -/
+def controlFns : List (String × EFn) :=
+  [("a", (([.int .i32, .float .f64], .float .f64),
+     .ite (.float .f64) (.local 0) (.block (.float .f64) (.local 1)) (.call 0 [.local 0, .local 1]))),
+   ("b", (([.int .i32], .int .i32),
+     .bin .i32 .add (.block (.int .i32) (.call 1 [.local 0])) (.int .i32 1))),
+   ("c", (([.int .i64], .int .i64),
+     .call 2 [.block (.int .i64)
+       (.block (.int .i64) (.ite (.int .i64) (.int .i32 0) (.local 0) (.int .i64 3)))]))]
+
+/-- **Kernel-checked witness: value-typed blocks and `if`**, nested, as operands, and around
+recursive calls. -/
+theorem decompile_control :
+    Convert.decompile (etreesMod controlFns) = .ok (etreesAst controlFns) :=
+  decompile_etreesMod controlFns (by decide) (by decide) (by decide) (by decide)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

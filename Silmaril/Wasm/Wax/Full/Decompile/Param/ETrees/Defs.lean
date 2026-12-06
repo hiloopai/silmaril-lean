@@ -14,9 +14,15 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
 * `local k`: local `k`, which must be a parameter;
 * `int t b`: the integer constant `b` of type `t`;
 * `bin t o a b`: an integer binary operator at type `t`;
-* `call j args`: a direct call of function `j` on the operands `args`, of any numeric types.
+* `call j args`: a direct call of function `j` on the operands `args`, of any numeric types;
+* `block t e`: a value-typed block `block (result t) e end`, decompiled `do T { e }`;
+* `ite t c a b`: a value-typed `if`, `c; if (result t) a else b end`, decompiled
+  `if c => T { a } else { b }`, with an `i32` condition.
 
-Floats appear only as parameters, results and call operands passed through locals and calls.
+Blocks and `if`s never branch to their labels, so every tree is an inline operand.
+
+Floats appear only as parameters, results, call operands and block results, passed through
+locals, calls and blocks.
 There are no float constants or float operators.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
@@ -42,6 +48,8 @@ inductive ETree where
   | int (t : Silmaril.Wasm.IntType) (b : BitVec t.width)
   | bin (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntBinOp) (a b : ETree)
   | call (j : Nat) (args : List ETree)
+  | block (t : Silmaril.Wasm.NumType) (body : ETree)
+  | ite (t : Silmaril.Wasm.NumType) (c a b : ETree)
 
 mutual
 /-- The type of a tree, if it is well typed. -/
@@ -55,6 +63,11 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     match sigs[j]? with
     | some s => if ETree.tys? ps sigs args = some s.1 then some s.2 else none
     | none => none
+  | .block t e => if e.ty? ps sigs = some t then some t else none
+  | .ite t c a b =>
+    if c.ty? ps sigs = some (.int .i32) ∧ a.ty? ps sigs = some t ∧ b.ty? ps sigs = some t then
+      some t
+    else none
 
 /-- The types of a list of trees, if all are well typed. -/
 def ETree.tys? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
@@ -73,6 +86,8 @@ def ETree.code : ETree → List Silmaril.Wasm.Instr
   | .int t b => [.intConst t b]
   | .bin t o a b => a.code ++ b.code ++ [.intBinOp t o]
   | .call j args => ETree.codes args ++ [.call ⟨Convert.idx j⟩]
+  | .block t e => [.block (.value (.num t)) e.code]
+  | .ite t c a b => c.code ++ [.if_ (.value (.num t)) a.code b.code]
 
 /-- The code of a list of trees, in order. -/
 def ETree.codes : List ETree → List Silmaril.Wasm.Instr
@@ -88,6 +103,10 @@ def ETree.wax : ETree → Instr Loc
   | .bin _ o a b => binBody o a.wax b.wax
   | .call j args =>
     Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
+  | .block t e => Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.wax]))
+  | .ite t c a b =>
+    Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.wax (Convert.L [a.wax])
+      (some (Convert.L [b.wax])))
 
 /-- The Wax expressions of a list of trees. -/
 def ETree.waxes : List ETree → List (Instr Loc)
@@ -102,6 +121,9 @@ def ETree.term : ETree → Fold.Term
   | .int t b => .node (Fold.head (.intConst t b)) 0 [] []
   | .bin t o a b => .node (Fold.head (.intBinOp t o)) 0 [a.term, b.term] []
   | .call j args => .node (Fold.head (.call ⟨Convert.idx j⟩)) 0 (ETree.terms args) []
+  | .block t e => .node (Fold.head (.block (.value (.num t)) e.code)) 0 [] [[e.term]]
+  | .ite t c a b =>
+    .node (Fold.head (.if_ (.value (.num t)) a.code b.code)) 0 [c.term] [[a.term], [b.term]]
 
 /-- The fold trees of a list of trees. -/
 def ETree.terms : List ETree → List Fold.Term
