@@ -26,9 +26,13 @@ Rendering is proved for every tree:
 * the surrounding module: `render_ctreeAst` and `decompile_render_ctreeMod` (module
   `CTreeModuleRender.Thms`).
 
-Resolve and project of the lowered module are proved in `CTreeResolve.Thms`
-(`resolveToCore_ctreeLowered`). Not covered: lexing and parse-back, lowering (the tracked
-obligation `Task.lowerCTree`), and bytes.
+Production render followed by production `lex` is proved by the lexer lane (#8693):
+`LexInt.renderLex_ctree` (module `LexInt.CTreeModule.Thms`) gives the token kinds
+`LexInt.ctreeModKinds t c` for every tree. Resolve and project of the lowered module are proved in
+`CTreeResolve.Thms` (`resolveToCore_ctreeLowered`).
+
+Not covered: parse-back of those tokens, lowering (the tracked obligation `Task.lowerCTree`), and
+bytes.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param

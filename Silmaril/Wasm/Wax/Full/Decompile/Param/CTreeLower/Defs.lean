@@ -15,8 +15,9 @@ to `ctreeAst t c` up to locations lowers, by production `Lower.lowerModule`, to
 It is a tracked obligation, not a theorem. No result in this library assumes it or claims it.
 `resolveToCore_ctreeLowered` (`CTreeResolve.Thms`) does not depend on it.
 
-* Through `ctreeLowered`, it states that lowering folds a constant's unary minus into the literal
-  spelling `Literal.intSpelling b`, and that the `i64` ascription becomes the width of `i64.const`.
+* Through `ctreeLowered`, it would state that lowering folds a constant's unary minus into the
+  literal spelling `Literal.intSpelling b`, and that the `i64` ascription becomes the width of
+  `i64.const`. Today that is modeled behavior confirmed only by the sample tests.
 * It is success-only: it says nothing about failures or their messages, and nothing about source
   locations beyond `SameUpToLoc`.
 * `CTreeResolve.Tests` checks it on samples for `ctreeAst` itself. A proof needs production `Lower`

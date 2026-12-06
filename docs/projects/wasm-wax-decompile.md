@@ -947,11 +947,14 @@ is not proved here: the path through `Lower.lowerModule` reaches `partial` defin
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeResolve` extends the resolver result to trees with
 constant leaves. `ctreeLowered t c` (proof-free) is `treeLowered` with body `CTree.tcode c`, in
-which a constant `lit b` is `T.const "s"` with `s = Literal.intSpelling b`. That records what
-production lowering does to the AST's constant shape:
+which a constant `lit b` is `T.const "s"` with `s = Literal.intSpelling b`. The model's treatment
+of the AST's constant shape is as follows:
 
 * the unary minus is folded into the spelling, as in `"-5"` and `"-2147483648"`;
 * the `i64` ascription becomes the width of `i64.const`.
+
+That production lowering behaves this way is modeled behavior, confirmed by the sample tests
+below, not a lowering theorem.
 
 `resolveToCore_ctreeLowered` proves that production `resolveToCore` of `ctreeLowered t c` is
 exactly `treeMod t c.code`, for both widths, every bit pattern and every tree, with no hypotheses.

@@ -117,7 +117,8 @@ def body {t : Silmaril.Wasm.IntType} (c : CTree t) : List Target.TInstr :=
     | _ => []
   | .error _ => []
 
--- Pinned constant spellings (negation folded, ascription dropped).
+-- Pinned constant spellings: on these samples, production folds the negation and drops the
+-- ascription.
 #guard sameBody (body (.bin .add (.param 0) (lit .i32 (-5))))
   [.localGet (.id "x_0"), .const (.i32 "-5"), .binOp (.i32 .add)]
 #guard sameBody (body (lit .i32 (-2147483648))) [.const (.i32 "-2147483648")]

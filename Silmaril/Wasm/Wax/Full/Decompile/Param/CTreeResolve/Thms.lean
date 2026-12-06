@@ -20,7 +20,8 @@ The resolver reads `s` as `b.toNat` (`intBits_intSpelling`, at width 32 or 64), 
 resulting unsigned word back to `b`. So, unlike `resolveToCore_constLowered`, there is no
 hypothesis that the literal reader succeeds.
 
-`OpTree.toC` recovers the constant-free case: `ctreeLowered_toC` and `resolveToCore_ctreeLowered_toC`,
+`OpTree.toC` recovers the constant-free case: `ctreeLowered_toC` and
+`resolveToCore_ctreeLowered_toC`,
 which is `resolveToCore_treeLowered`.
 
 Not covered: that production lowering of `ctreeAst t c` produces `ctreeLowered t c`. That is the

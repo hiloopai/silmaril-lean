@@ -9,15 +9,17 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Defs
 /-! # The lowered constant-tree module
 
 `ctreeLowered t c` models the text-level target module that production lowering is expected to
-produce for `ctreeAst t c`. It is a model only: no lowering theorem is claimed here, and
+produce for `ctreeAst t c`. It is a model only. No lowering theorem is claimed;
 `CTreeResolve.Tests` checks agreement with production lowering on samples.
 
 It is `treeLowered` with body `CTree.tcode c`, the post-order text code of the tree:
 
 * a parameter `param k` is `local.get $x_k`;
 * a constant `lit b` is `t.const "s"`, where `s = Literal.intSpelling b` is the signed decimal
-  spelling of `b` (for example `"-5"` or `"-2147483648"`). Lowering folds the AST's unary minus
-  into this spelling, and the `i64` ascription becomes the width of the `i64.const` instruction;
+  spelling of `b` (for example `"-5"` or `"-2147483648"`). The model folds the AST's unary minus
+  into this spelling and carries the `i64` ascription as the width of the `i64.const` instruction.
+  That this is what production lowering does is modeled behavior, confirmed only by the sample
+  tests, not by a lowering theorem;
 * a node `bin o a b` is the code of `a`, then the code of `b`, then `t.o`.
 
 The type `t_0`, the parameters `x_0` and `x_1`, the export `run`, the empty locals and the
