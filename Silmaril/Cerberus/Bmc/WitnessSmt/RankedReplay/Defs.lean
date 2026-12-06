@@ -36,6 +36,9 @@ def Carrier.payload (c : Carrier n) (i : Rank n) : Int := (c.op i).next c.initia
 def Carrier.rows (x : Fixed (n+1)) : List (Rank n) :=
   (List.finRange (n+1)).filter (fun i => i != 0 && x.active i)
 
+def Carrier.prefix (x : Fixed (n+1)) (r : Rank n) : List (Rank n) :=
+  (Carrier.rows x).filter (fun i => decide (i < r))
+
 def Carrier.ops (c : Carrier n) (x : Fixed (n+1)) := (Carrier.rows x).map c.op
 
 def Carrier.source (c : Carrier n) (rows : List (Rank n)) : Rank n :=

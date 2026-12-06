@@ -2,6 +2,7 @@ module
 
 import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Thms
+import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Canonical.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 
 open Silmaril.Cerberus Core Dynamics MemoryTrace IntSlot
@@ -143,6 +144,29 @@ private def link (values : Rank 7 → Int) : Linked carrier (fixed values) where
   scalarIndex _ _ _ _ := rfl
   valueOperand _ _ _ _ := rfl
 
+private def serial : Serial carrier (fixed datum) where
+  toLinked := link datum
+  oneThread := ⟨0, by intro i nonzero _; simp [fixed, nonzero]⟩
+  exactPo {a b} _ _ := by
+    by_cases z : b = 0
+    · subst b; simp [fixed]
+    · by_cases za : a = 0 <;> simp [fixed, z, za]
+  sameSlot _ _ := rfl
+  noAsw _ _ := by simp [fixed]
+  computedReads := by
+    have allRanks : ∀ r : Rank 7, (fixed datum).active r = true → carrier.op r = .read →
+        (link datum).readValue r = finalValue carrier.initial ((Carrier.prefix (fixed datum) r).map carrier.op) := by
+      simp only [Fin.forall_fin_succ, Fin.forall_fin_zero, and_true]
+      repeat' apply And.intro
+      all_goals first | (intros; rfl) | (intro _ bad; cases bad)
+    exact fun {r} => allRanks r
+
+example : (script (fixed datum)).Sat := serial.canonicalSat
+
+-- Canonical RF skips the inactive competing store, and initialization does not use po.
+example : (canonical carrier (fixed datum)).rf 5 = 2 ∧
+    (canonical carrier (fixed datum)).rf 1 = 0 := ⟨rfl,rfl⟩
+
 private def choices : Choices 8 :=
   ⟨fun i => match i.val with | 3 | 5 => 2 | 7 => 6 | _ => 0, fun i => i.val⟩
 
@@ -182,6 +206,6 @@ example (file : Dynamics.Program) (labels : Labels) (id addr : Int) (m : Mem.Con
         ((entry id addr []).at m') 29 ∧
       Run file labels ((entry id addr ops).at m) ["Load","Store","Load","Load","Store","Load"]
         ((entry id addr []).at m') ∧ Holds m' id addr 29 :=
-  (link datum).agreement accepted (linkedPlan file labels id addr (Carrier.rows (fixed datum))) h
+  (link datum).agreement serial.canonicalPasses (linkedPlan file labels id addr (Carrier.rows (fixed datum))) h
 
 end IntSlotExample

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Defs
+public import Silmaril.Cerberus.Bmc.Cat.RC11.OrderedSlot.Defs
 import Silmaril.Cerberus.Bmc.WitnessSmt.OrderedSlot.Thms
 import Silmaril.Cerberus.Bmc.Cat.RC11.OrderedSlot.Thms
 import Silmaril.Cerberus.Bmc.Cat.RC11.Thms
@@ -70,7 +71,7 @@ private theorem payloadFold (s : Rank n) (xs : List (Rank n)) :
     congr 1
     cases h : c.op i <;> simp [advance, isWrite, h, Carrier.payload, kindOf, BaseWitness.Kind.isWrite, Op.next]
 
-private theorem final_payload (xs : List (Rank n)) :
+theorem final_payload (xs : List (Rank n)) :
     finalValue c.initial (xs.map c.op) = c.payload (c.source xs) := (payloadFold 0 xs).symm
 
 private theorem order (l : Linked c x) {i j : Rank n} (ai : x.active i = true) (aj : x.active j = true)
@@ -120,6 +121,27 @@ private theorem prefixLatest (l : Linked c x) (pre post : List (Rank n)) (r : Ra
     · rw [eq] at earlier
       exact Fin.lt_irrefl r earlier
     · exact (Fin.lt_asymm earlier) (pw.2.1.1 _ hp)
+
+theorem filteredLatestProof (l : Linked c x) (r : Rank n) (nonzero : r ≠ 0) :
+    RC11.LatestWrite (x.env w) r (c.source (Carrier.prefix x r)) := by
+  have memIff (i : Rank n) : i ∈ Carrier.prefix x r ↔ (i ≠ 0 ∧ x.active i = true) ∧ i < r := by
+    simp only [Carrier.prefix, List.mem_filter, mem_rows, decide_eq_true_eq]
+  obtain ⟨mem,wr,upper⟩ := sourceSpec (c := c) (Carrier.prefix x r) ((activeProjectionProof (x := x)).1.filter _)
+    (fun i h => ((memIff i).mp h).1.1)
+  have write : (x.kind (c.source (Carrier.prefix x r))).isWrite = true := by rw [l.role]; exact wr
+  refine ⟨?_, write, ?_, ?_⟩
+  · rcases mem with eq | h
+    · exact eq.symm ▸ l.initialActive
+    · exact ((memIff _).mp h).1.2
+  · rcases mem with eq | h
+    · rw [eq]
+      exact Fin.pos_iff_ne_zero.mpr nonzero
+    · exact ((memIff _).mp h).2
+  · intro i ai wi later earlier
+    have inz := Fin.pos_iff_ne_zero.mp (Fin.lt_of_le_of_lt (Fin.zero_le _) later)
+    change (x.kind i).isWrite = true at wi
+    rw [l.role] at wi
+    exact (Fin.not_le.mpr later) (upper i ((memIff i).mpr ⟨⟨inz,ai⟩,earlier⟩) wi)
 
 theorem readAtProof (l : Linked c x) (pass : Passes x w) (pre post : List (Rank n)) (r : Rank n)
     (split : Carrier.rows x = pre ++ r :: post) (read : c.op r = .read) :

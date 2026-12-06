@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Defs
+public import Silmaril.Cerberus.Bmc.Cat.RC11.OrderedSlot.Defs
 import Silmaril.Proofs.Cerberus.Bmc.WitnessSmt.RankedReplay
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 
@@ -19,6 +20,14 @@ theorem Carrier.activeProjection : (Carrier.rows x).Pairwise (· < ·) ∧
 theorem Linked.initialValue (l : Linked c x) : l.writeValue 0 = c.initial := by
   have store : (x.kind 0).isWrite = true := by rw [l.role]; rfl
   exact (l.writeOperand l.initialActive store).2
+
+theorem Carrier.finalValue_eq_payload (xs : List (Rank n)) :
+    finalValue c.initial (xs.map c.op) = c.payload (c.source xs) := final_payload xs
+
+/-- The ranked prefix has a latest writer independently of model acceptance. -/
+theorem Linked.prefixSource (l : Linked c x) (r : Rank n) (nonzero : r ≠ 0) :
+    Cat.RC11.LatestWrite (x.env w) r (c.source (Carrier.prefix x r)) :=
+  filteredLatestProof l r nonzero
 
 /-- At any linked read, the accepted selector identifies the last active
 write of the prefix and the specified model value is the Raw prefix value. -/
