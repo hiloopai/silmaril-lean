@@ -44,15 +44,4 @@ def pipeline (m : Wasm.Module) : Except String Wasm.Module := do
   let p ← Full.parseString s |>.mapError (fun _ => "the full parser rejected rendered Wax")
   compileCore p
 
-def pipelineStages (m : Wasm.Module) : Bool :=
-  match Convert.decompile m with
-  | .error _ => false
-  | .ok d => match Render.render d with
-    | .error _ => false
-    | .ok s => match Full.parseString s with
-      | .error _ => false
-      | .ok p => match Lower.lowerModule p with
-        | .error _ => false
-        | .ok t => (Resolve.module_ {} t).isOk
-
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
