@@ -4,6 +4,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -48,12 +49,13 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
       (.mk [] (.object .pointer) (.sym g))
       (.mk [] (.loaded .integer) (.val (.loaded (.specified (.integer 18))))) .na))))))
   let body (g : Sym) : Body := .mk [] (.sseq (.mk [] (.base (none,.unit))) (store g) suffix)
-  let project (g : Sym) : Option TypedProfile.FileProjection := do
+  let project (g : Sym) : {p' : TypedProfile.FileProjection // p'.global = p.global} :=
     let file := {p.file with funs := p.file.funs.insert p.reader (.procedure loc marker rt args (body g))}
-    match h : Bmc.GlobalScalarInit.select file p.converter with
-    | some glob => some ⟨p.wire,file,p.converter,p.reader,glob,h⟩
-    | none => none
-  let some extended := project p.global.name | throw (IO.userError "prefixed test: extended projection")
+    have same : Bmc.GlobalScalarInit.select file p.converter = Bmc.GlobalScalarInit.select p.file p.converter := by
+      unfold Bmc.GlobalScalarInit.select
+      rfl
+    ⟨⟨p.wire,file,p.converter,p.reader,p.global,same.trans p.selectedGlobal⟩,rfl⟩
+  let extended := (project p.global.name).val
   let some q := TypedBranch.Prefixed.check extended | throw (IO.userError "prefixed test: typed selector")
   let suffixRows := (TypedBranch.Prefixed.ReaderRows c.reader).map
     (Silmaril.Compile.Core.Verified.StrongSequence.embed 1)
@@ -76,6 +78,24 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
         exact ⟨mid,plan.replay.2.1,hz ▸ held⟩
       let some checked := TypedBranch.Prefixed.checkSuffix q |
         throw (IO.userError "prefixed test: erased suffix checker")
+      let sameGlobal : extended.global = p.global := (project p.global.name).property
+      let slot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun extended.global file seed base :=
+        sameGlobal.symm ▸ ready.slot
+      let projected := TypedBranch.Prefixed.Ranked.project checked slot
+      let fixed := projected.fixed 0
+      let w := WitnessSmt.RankedReplay.canonical projected.carrier fixed
+      unless projected.rows.length == 5 && projected.carrier.initial == 17 &&
+          (WitnessSmt.RankedReplay.Carrier.rows fixed).map Fin.val == [1,2,4,5] &&
+          (w.rf 2).val == 1 && (w.rf 5).val == 4 &&
+          decide (projected.path 0 = (.initializer,Stage.store.path)) &&
+          (projected.path 3).2 == 1 :: c.reader.yesPath && (projected.path 4).2 == 1 :: c.reader.noPath &&
+          (projected.path 5).2 == 1 :: c.reader.resultPath &&
+          WitnessSmt.RankedReplay.prefixValue projected.carrier fixed 2 == 18 &&
+          WitnessSmt.RankedReplay.prefixValue projected.carrier fixed 5 == 31 &&
+          !fixed.structural .po 0 1 && fixed.structural .po 1 2 && fixed.structural .po 2 4 do
+        throw (IO.userError "prefixed test: local projection or canonical rf")
+      have _pass := projected.canonicalPasses 0
+      have _sat := projected.localSat 0
       unless !q.taken && ready.old == c.reader.compare && ready.value == 23 do
         throw (IO.userError "prefixed test: opposite arm")
       let some (PLift.up hv) := if h : q.resultValue = 31 then some (PLift.up h) else none |
@@ -97,7 +117,7 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
       pure ()
     else throw (IO.userError "prefixed test: store value")
   else throw (IO.userError "prefixed test: initializer value")
-  let some wrong := project p.converter | throw (IO.userError "prefixed test: negative projection")
+  let wrong := (project p.converter).val
   unless (TypedBranch.Prefixed.check wrong).isNone do
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
 
