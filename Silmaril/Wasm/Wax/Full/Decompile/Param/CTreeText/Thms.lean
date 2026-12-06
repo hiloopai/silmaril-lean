@@ -19,7 +19,8 @@ render theorem for the constant-tree family's expressions. It covers:
 `text_toC` shows the model agrees with the lexer lane's `LexInt.opText` on the constant-free
 trees.
 
-Not claimed: render of the surrounding module, lexing, parse-back, resolve, lowering, or bytes.
+The surrounding module's render is `render_ctreeAst` (`CTreeModuleRender`). Not claimed: lexing,
+parse-back, resolve, lowering, or bytes.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param

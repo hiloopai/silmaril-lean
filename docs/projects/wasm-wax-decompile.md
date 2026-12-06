@@ -793,10 +793,11 @@ proved for every tree's expression, for every bit pattern:
 
 * a single constant leaf (`LexInt.render_litWax`, #8673);
 * a constant receiver and constant-receiver rotation (next subsection);
-* the total expression equation `render_ctree` built on them (the subsection after).
+* the total expression equation `render_ctree` built on them (the subsection after);
+* the module wrapper `render_ctreeAst`, and decompile followed by render, `decompile_render_ctreeMod`
+  (two subsections after).
 
-Rendering of the surrounding `CTree` module, lexing and parse-back remain open, as do resolve,
-lowering and bytes.
+Lexing and parse-back remain open, as do resolve, lowering and bytes.
 
 ### Rendering a constant-receiver rotation
 
@@ -835,7 +836,8 @@ constant-tree family's expressions. `CTree.text p c` (proof-free) extends the le
 tree and every precedence. `text_toC` proves that the model is `opText` on the constant-free
 trees. The proof reuses `LexInt.render_litWax`, `render_rot_lit` and the shape of the lexer lane's
 `render_opTree`. `CTreeText.Tests` compares the model with production render on a finite sample.
-Not claimed: render of the surrounding module, lexing, parse-back, resolve, lowering, or bytes.
+The surrounding module's render is in the next subsection. Not claimed: lexing, parse-back,
+resolve, lowering, or bytes.
 
 ### Rendering every constant-tree module
 
@@ -843,8 +845,9 @@ Not claimed: render of the surrounding module, lexing, parse-back, resolve, lowe
 the module. `ctreeText t c` (proof-free) is the lexer lane's fixed module prefix
 `LexInt.modPrefix t`, then `CTree.text Render.pStmt c`, then `;` and the closing brace.
 `render_ctreeAst` proves that production `Render.render (ctreeAst t c)` prints exactly that, for
-every type and tree. `ctreeText_toC` proves that it is the lexer lane's `treeText` on
-constant-free trees. The proof uses `render_ctree` (module `CTreeText.Thms`, Lean name
+every type and tree. Composed with `decompile_ctreeMod`, `decompile_render_ctreeMod` gives the
+production decompile-then-render text of `treeMod t c.code`. `ctreeText_toC` proves that the text
+is the lexer lane's `treeText` on constant-free trees. The proof uses `render_ctree` (module `CTreeText.Thms`, Lean name
 `Decompile.Param.render_ctree`) at statement level, plus the fact that a constant-tree
 expression never starts with a block. `CTreeModuleRender.Tests` checks decompile followed by
 render on a finite sample. Not claimed: lexing, parse-back, resolve, lowering, or bytes.

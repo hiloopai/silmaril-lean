@@ -19,10 +19,14 @@ returns `ctreeAst t c`. There are no hypotheses.
 * `OpTree.toC` embeds the constant-free trees with the same code (`code_toC`) and the same AST
   (`ast_toC`). `decompile_treeMod` is the special case `decompile_ctreeMod_toC`.
 
-Expression rendering is proved for every tree: `CTreeText.render_ctree` builds on the constant-leaf
-equation (`LexInt.render_litWax`, #8673) and the constant-receiver equations (`CTreeRender`). Not
-covered: rendering of the surrounding `CTree` module, lexing and parse-back, resolve and lowering,
-and bytes.
+Rendering is proved for every tree:
+
+* the expression: `render_ctree` (module `CTreeText.Thms`), which builds on the constant-leaf
+  equation (`LexInt.render_litWax`, #8673) and the constant-receiver equations (`CTreeRender`);
+* the surrounding module: `render_ctreeAst` and `decompile_render_ctreeMod` (module
+  `CTreeModuleRender.Thms`).
+
+Not covered: lexing and parse-back, resolve and lowering, and bytes.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
