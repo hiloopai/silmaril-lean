@@ -48,7 +48,12 @@ theorem renderWatDocument?_complete (h : WatDocument tree) :
 
 - byte escapes: completeness of the byte-lexer fallback `renderWatByteDocumentWith?` for strings
   with other bytes (printed as `\hh`);
-- quoted identifiers `$"…"` for names outside `IsIdChar`.
+- quoted identifiers `$"…"` for names outside `IsIdChar`;
+- annotated documents: a separate `Printable`-style predicate admitting `@`-led lists in the
+  accepted forms pinned in `Formats/SExp/WatAnnotation/Tests`, composed with the annotation
+  readings of the full checked lexer (`sexpWatFullExec?`, #7772). `WatDocument` stays
+  annotation-free, so existing statements do not change. The annotation lexer
+  (`EncodingWatAnnotationExec`) stays with its owner in the Formats region.
 
 Any other S-expression WAT printer (for example the full Wax WAT renderer) can reuse
 `sexpWatExec?_printDoc` by proving `AtomOK` for its atom printer with the token lemmas.
