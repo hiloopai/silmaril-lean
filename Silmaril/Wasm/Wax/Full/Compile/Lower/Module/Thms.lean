@@ -2,10 +2,11 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Module.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Flatten
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk
 
 @[expose] public section
 
-/-! # Module lowering: equations of the conditional flattenings
+/-! # Module lowering: equations of the conditional flattenings and field walkers
 
 `flattenConditionals` and `flattenSelected` are total, by mutual structural recursion
 over the nested field lists. These are their checked equations:
@@ -17,7 +18,12 @@ over the nested field lists. These are their checked equations:
 * the identity on a module without conditional fields, the case of the lowering's
   condition-free inputs.
 
-Proofs are in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Flatten`.
+The field walkers `fieldInstrs` and `fieldTypeRefs` are total in the same way; their
+one-pass equations (`fieldInstrs_eq`, `fieldTypeRefs_eq`) say a `moduleIf` walks its
+then-fields and then its else-fields, in syntax order, and any other field contributes
+its own instructions (`fieldInstrsLeaf`) or type references (`fieldTypeRefsLeaf`).
+
+Proofs are in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Flatten` and `…FieldWalk`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Lower
@@ -55,5 +61,41 @@ theorem flattenConditionals_of_hasConditionalField {m : Module Loc}
 theorem flattenSelected_of_hasConditionalField (sel : Selection) {m : Module Loc}
     (h : hasConditionalField m = false) : flattenSelected sel m = m :=
   Proofs.Wasm.Wax.Full.Compile.Lower.Flatten.flattenSelected_of_hasConditionalField sel h
+
+/-! ## Field walkers -/
+
+theorem fieldInstrs_eq (f : Target.Text.ModuleField) :
+    fieldInstrs f = match f with
+      | .moduleIf _ th el => th.flatMap fieldInstrs ++ ((el.map (·.flatMap fieldInstrs)).getD [])
+      | f => fieldInstrsLeaf f :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk.fieldInstrs_eq f
+
+theorem fieldTypeRefs_eq (f : Target.Text.ModuleField) :
+    fieldTypeRefs f = match f with
+      | .moduleIf _ th el =>
+        th.flatMap fieldTypeRefs ++ ((el.map (·.flatMap fieldTypeRefs)).getD [])
+      | f => fieldTypeRefsLeaf f :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk.fieldTypeRefs_eq f
+
+theorem fieldInstrs_moduleIf (c : Target.Text.Cond) (th : List Target.Text.ModuleField)
+    (el : Option (List Target.Text.ModuleField)) :
+    fieldInstrs (.moduleIf c th el) =
+      th.flatMap fieldInstrs ++ ((el.map (·.flatMap fieldInstrs)).getD []) :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk.fieldInstrs_moduleIf c th el
+
+theorem fieldTypeRefs_moduleIf (c : Target.Text.Cond) (th : List Target.Text.ModuleField)
+    (el : Option (List Target.Text.ModuleField)) :
+    fieldTypeRefs (.moduleIf c th el) =
+      th.flatMap fieldTypeRefs ++ ((el.map (·.flatMap fieldTypeRefs)).getD []) :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk.fieldTypeRefs_moduleIf c th el
+
+/-- Any field other than a `moduleIf` contributes exactly its own instructions. -/
+theorem fieldInstrs_of_leaf {f : Target.Text.ModuleField} (h : ∀ c th el, f ≠ .moduleIf c th el) :
+    fieldInstrs f = fieldInstrsLeaf f :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk.fieldInstrs_of_leaf h
+
+theorem fieldTypeRefs_of_leaf {f : Target.Text.ModuleField} (h : ∀ c th el, f ≠ .moduleIf c th el) :
+    fieldTypeRefs f = fieldTypeRefsLeaf f :=
+  Proofs.Wasm.Wax.Full.Compile.Lower.FieldWalk.fieldTypeRefs_of_leaf h
 
 end Silmaril.Wasm.Wax.Full.Lower

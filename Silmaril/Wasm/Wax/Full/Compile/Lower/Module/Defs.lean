@@ -421,16 +421,44 @@ def typeRefs : TInstr → List String
   | .if _ (some (.typeUse (some (.id t), _))) _ _ => [t]
   | _ => []
 
-/-- The instructions of a text field's bodies and initializers. -/
-partial def fieldInstrs : Text.ModuleField → List TInstr
+/-- The instructions of one text field that is not a `moduleIf`. -/
+def fieldInstrsLeaf : Text.ModuleField → List TInstr
   | .func _ _ _ body _ _ => preorderList body
-  | .moduleIf _ th el => th.flatMap fieldInstrs ++ ((el.map (·.flatMap fieldInstrs)).getD [])
   | .global _ _ init _ => preorderList init
   | .table _ _ (.expr e) _ => preorderList e
   | .elem _ _ init mode =>
     init.flatMap preorderList ++ match mode with | .active _ off => preorderList off | _ => []
   | .data _ _ (.active _ off) => preorderList off
   | _ => []
+
+/-! `fieldInstrs` and `fieldTypeRefs` walk nested `moduleIf` fields by mutual structural
+recursion, prepending to an accumulator and reversing once, as `flattenConditionals`
+does: they are total and reduce in the kernel, and every step along a field list is a
+tail call. Their former one-pass equations are `fieldInstrs_eq` and `fieldTypeRefs_eq`
+(`Module.Thms`). -/
+
+mutual
+
+/-- `fieldInstrs`, reversed, onto `acc`. -/
+def fieldInstrsRev : Text.ModuleField → List TInstr → List TInstr
+  | .moduleIf _ th el, acc => fieldInstrsOptListRev el (fieldInstrsListRev th acc)
+  | f, acc => (fieldInstrsLeaf f).reverseAux acc
+termination_by structural f => f
+
+def fieldInstrsListRev : List Text.ModuleField → List TInstr → List TInstr
+  | [], acc => acc
+  | f :: fs, acc => fieldInstrsListRev fs (fieldInstrsRev f acc)
+termination_by structural fs => fs
+
+def fieldInstrsOptListRev : Option (List Text.ModuleField) → List TInstr → List TInstr
+  | none, acc => acc
+  | some fs, acc => fieldInstrsListRev fs acc
+termination_by structural o => o
+
+end
+
+/-- The instructions of a text field's bodies and initializers. -/
+def fieldInstrs (f : Text.ModuleField) : List TInstr := (fieldInstrsRev f []).reverse
 
 /-- `ref.func` targets in a list of instructions. -/
 def refFuncs (is : List TInstr) : List String :=
@@ -541,9 +569,8 @@ def remap (R : Reuse) (nm : String) : String :=
 
 end Reuse
 
-/-- The type names a field's value types refer to (not its instructions'): a function's
-type use, parameters, results and locals, a global's, table's or element segment's type. -/
-partial def fieldTypeRefs : Text.ModuleField → List String
+/-- The type names the value types of one text field that is not a `moduleIf` refer to. -/
+def fieldTypeRefsLeaf : Text.ModuleField → List String
   | .func _ (t, sig) locals _ _ _ =>
     (match t with | some (.id n) => [n] | _ => []) ++
       ((sig.map fun f => f.params.toList.flatMap (valRef ·.2) ++ f.results.toList.flatMap valRef).getD []) ++
@@ -551,8 +578,31 @@ partial def fieldTypeRefs : Text.ModuleField → List String
   | .global _ g _ _ => valRef g.typ
   | .table _ tt _ _ => heapRef tt.reftype.typ
   | .elem _ rt _ _ => heapRef rt.typ
-  | .moduleIf _ th el => th.flatMap fieldTypeRefs ++ ((el.map (·.flatMap fieldTypeRefs)).getD [])
   | _ => []
+
+mutual
+
+/-- `fieldTypeRefs`, reversed, onto `acc`. -/
+def fieldTypeRefsRev : Text.ModuleField → List String → List String
+  | .moduleIf _ th el, acc => fieldTypeRefsOptListRev el (fieldTypeRefsListRev th acc)
+  | f, acc => (fieldTypeRefsLeaf f).reverseAux acc
+termination_by structural f => f
+
+def fieldTypeRefsListRev : List Text.ModuleField → List String → List String
+  | [], acc => acc
+  | f :: fs, acc => fieldTypeRefsListRev fs (fieldTypeRefsRev f acc)
+termination_by structural fs => fs
+
+def fieldTypeRefsOptListRev : Option (List Text.ModuleField) → List String → List String
+  | none, acc => acc
+  | some fs, acc => fieldTypeRefsListRev fs acc
+termination_by structural o => o
+
+end
+
+/-- The type names a field's value types refer to (not its instructions'): a function's
+type use, parameters, results and locals, a global's, table's or element segment's type. -/
+def fieldTypeRefs (f : Text.ModuleField) : List String := (fieldTypeRefsRev f []).reverse
 
 /-- `extra_types` and `elem_declare` for the lowered fields. `sigs` gives each function
 declared with an inline signature. -/
