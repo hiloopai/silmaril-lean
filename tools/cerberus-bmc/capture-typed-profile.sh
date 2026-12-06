@@ -14,6 +14,8 @@ write_payload=false
 exact_rf=false
 cat_source=false
 cat_probes=false
+enumerator=false
+enum_probes=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
@@ -24,14 +26,16 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--cat-source-probes)
+  --write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes)
     [[ $1 == --write-payload ]] || exact_rf=true
-    [[ $1 != --cat-source && $1 != --cat-source-probes ]] || cat_source=true
+    [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
+    [[ $1 != --enumerator && $1 != --enumerator-probes ]] || enumerator=true
+    [[ $1 != --enumerator-probes ]] || enum_probes=true
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--cat-source-probes] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -56,6 +60,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $enumerator; then
+      enum_patch="$root/tools/cerberus-bmc/enumerator-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$enum_patch")
+    fi
     if $cat_source; then
       cat_patch="$root/tools/cerberus-bmc/cat-source-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$cat_patch")
@@ -137,6 +145,7 @@ if $pointer_support; then patches+=("$pointer_patch"); fi
 if $write_payload; then patches+=("$payload_patch"); fi
 if $exact_rf; then patches+=("$rf_patch"); fi
 if $cat_source; then patches+=("$cat_patch"); fi
+if $enumerator; then patches+=("$enum_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -144,7 +153,13 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1 SILMARIL_BMC_CAT_SOURCE_V1 SILMARIL_BMC_CAT_SOURCE_PROBE
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1 SILMARIL_BMC_CAT_SOURCE_V1 SILMARIL_BMC_CAT_SOURCE_PROBE SILMARIL_BMC_ENUMERATOR_V1 SILMARIL_BMC_ENUMERATOR_PROBE
+if $enum_probes; then
+  export SILMARIL_BMC_ENUMERATOR_PROBE=enumerator-probes.txt
+fi
+if $enumerator; then
+  export SILMARIL_BMC_ENUMERATOR_V1=enumerator.sexp
+fi
 if $cat_probes; then
   export SILMARIL_BMC_CAT_SOURCE_PROBE=cat-probes.txt
 fi
@@ -261,5 +276,20 @@ stale-result-no-apart unsat-status sat-revalidated
 initial-result unsat-status sat-revalidated
 EXPECTED
   printf 'CAT source mutation controls passed: %s\n' "$out/cat-probes.txt"
+fi
+if $enumerator; then
+  sha256sum enumerator.sexp >> outputs.sha256
+  cmp -- enumerator.sexp "$root/tests/cerberus/fixtures/global-reader-branch-enumerator-v1.sexp"
+  printf 'Same-model enumerator receipt matches the checked fixture: %s\n' "$out/enumerator.sexp"
+fi
+if $enum_probes; then
+  diff -u - enumerator-probes.txt <<'EXPECTED'
+wrong-slot rejected
+checkpoint-model rejected
+substituted-return rejected
+false-tracked-payload rejected
+stale-blocker rejected
+EXPECTED
+  printf 'Enumerator provenance and validation probes passed: %s\n' "$out/enumerator-probes.txt"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"

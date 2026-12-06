@@ -1,6 +1,6 @@
 # Same-model enumerator receipt design
 
-This is the contract for the next readout increment on the pinned six-event writable-global branch. It does not change the parameter lane, the solver requests, or the existing receipt wires.
+This is the full readout contract for the pinned six-event writable-global branch. The [first increment](cerberus-bmc-enumerator.md) implements original queue identity, per-model revalidation, and return identity/readout; the projected graph and local adequacy joins remain separate. It does not change the parameter lane, the solver requests, or the existing receipt wires.
 
 ## Where to observe
 
@@ -18,4 +18,4 @@ Where the local adequacy proof uses consequent facts, join the receipt to the ad
 
 ## Claims and failure modes
 
-A fully checked receipt would establish existence of an observation in the exact enumerator run and that this model satisfies the retained original assertions and preceding blocks. A per-model source-elimination theorem is independent of existence and of how enumeration stops. Terminal solver `UNSAT` would be recorded as status for the residual query, not accepted as a proof; distinguish it from `UNKNOWN` (the existing loop collapses those cases). The actual blocker identifies a projection of active guards and true RF/co entries; do not claim a bijection with all satisfying models, all typed/Raw schedules, all possible returns, or exhaustive extraction without a separate blocker-coverage theorem. VCs checked later are a different query; enumeration receipts do not by themselves prove VC validity. None of the receipt checks described here has been implemented in this increment.
+A fully checked receipt would establish existence of an observation in the exact enumerator run and that this model satisfies the retained original assertions and preceding blocks. A per-model source-elimination theorem is independent of existence and of how enumeration stops. Terminal solver `UNSAT` would be recorded as status for the residual query, not accepted as a proof; distinguish it from `UNKNOWN` (the existing loop collapses those cases). The actual blocker identifies a projection of active guards and true RF/co entries; do not claim a bijection with all satisfying models, all typed/Raw schedules, all possible returns, or exhaustive extraction without a separate blocker-coverage theorem. VCs checked later are a different query; enumeration receipts do not by themselves prove VC validity.

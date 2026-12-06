@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Enumerator.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
@@ -8,6 +9,7 @@ import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Enumerator.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -15,8 +17,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD [EXACT_RF [CAT_SOURCE]]]]]]]]]")
-  unless extras.length ≤ 9 do throw (IO.userError "too many capture files")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD [EXACT_RF [CAT_SOURCE [ENUMERATOR]]]]]]]]]]")
+  unless extras.length ≤ 10 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -89,9 +91,15 @@ public def main (args : List String) : IO Unit := do
                   let some lr := TypedBranch.Skeleton.ExactRf.link joint m r |
                     throw (IO.userError "Event inventory or exact Common RF trees")
                   IO.println s!"checked {r.constructors.length} actual Event constructors and both full RF clauses (not evaluated)"
-                  if let [path] := cat then
+                  if let path :: receipt := cat then
                     let some co := TypedBranch.Skeleton.CatSource.decode (← IO.FS.readFile path) |
                       throw (IO.userError "CAT source capture syntax")
                     unless TypedBranch.Skeleton.CatSource.check lr co do
                       throw (IO.userError "CAT sources, installed queue attachment, or RF prefix identity")
                     IO.println s!"checked {co.entries.length} CAT source roots and mapping references (not evaluated)"
+                    if let [path] := receipt then
+                      let some e := TypedBranch.Skeleton.Enumerator.decode (← IO.FS.readFile path) |
+                        throw (IO.userError "enumerator capture syntax")
+                      unless TypedBranch.Skeleton.Enumerator.check e && TypedBranch.Skeleton.Enumerator.agreesCat e co do
+                        throw (IO.userError "enumerator queue, return, or block-history receipt")
+                      IO.println s!"checked {e.iterations.length} enumerator receipt(s), {e.slots.length} original slots, {e.tracked.length} tracked payloads (observer revalidation; no model replay in Lean)"
