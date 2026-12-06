@@ -20,28 +20,18 @@ theorem constI32_codeSection_eq (b : BitVec 32) :
         .ok ([10] ++ encU (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length ++
           (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body))) := by
   obtain ⟨body, hbody, hlen⟩ := constI32_body_bytes_bound b
+  have hsmall (n : Nat) (hn : n < 128) : encU n = [UInt8.ofNat n] := by
+    rw [encU]
+    split
+    · rfl
+    · omega
   have hentry : ([0] ++ body).length < 128 := by
     change body.length + 1 < 128
     omega
   have hpayload :
       (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length < 128 := by
-    have h1 : encU 1 = [1] := by
-      rw [encU]
-      split
-      · rfl
-      · omega
-    have hn : encU ([0] ++ body).length =
-        [UInt8.ofNat ([0] ++ body).length] := by
-      rw [encU]
-      split
-      · rfl
-      · rename_i h
-        omega
-    rw [h1, hn]
+    rw [hsmall 1 (by decide), hsmall _ hentry]
     simp only [List.length_append, List.length_cons, List.length_nil]
-    omega
-  have hlen32 :
-      (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length < 2 ^ 32 := by
     omega
   refine ⟨body, hbody, ?_⟩
   unfold encSection
@@ -49,12 +39,7 @@ theorem constI32_codeSection_eq (b : BitVec 32) :
   have hs := encU32_one_byte hpayload
   rw [hs]
   simp only [Except.bind, Except.pure, bind, pure]
-  have hu : encU (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length =
-      [UInt8.ofNat (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length] := by
-    rw [encU]
-    split
-    · rfl
-    · omega
+  have hu := hsmall _ hpayload
   rw [hu]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstCodeSection
