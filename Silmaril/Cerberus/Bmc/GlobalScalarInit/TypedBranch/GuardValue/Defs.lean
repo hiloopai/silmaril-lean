@@ -18,7 +18,7 @@ structure Site where
 rows. Recheck both typed equality nodes and the specified truth case.
 Use only on a reader admitted by `selectSuffix`: load identity, converter
 selection and freshness across the entire reader are checked there. -/
-def site (root : Path) (r : Reader) : Option Site := do
+def checkedSite (root : Path) (r : Reader) : Option {s : Site // s.literal = r.compare} := do
   let .mk _ (.sseq _ (.mk _ (.sseq _ branch _)) _) := r.source | none
   let .mk _ (.sseq (.mk _ (.base (some cond,.loaded .integer))) (.mk _ (.bound cmp)) tail) := branch | none
   let .mk _ (.sseq (.mk _ (.base (some test,.boolean))) testBody
@@ -28,7 +28,12 @@ def site (root : Path) (r : Reader) : Option Site := do
   let some 0 := specifiedInt zero | none
   let k ← specifiedInt rhs
   let _ ← truth cond testBody
-  if test.key == ref.key && k == r.compare then some ⟨root ++ [0,0,1,1],ref,k⟩ else none
+  if test.key == ref.key && k == r.compare then
+    some ⟨⟨root ++ [0,0,1,1],ref,r.compare⟩,rfl⟩
+  else none
+
+@[expose] def site (root : Path) (r : Reader) : Option Site :=
+  (checkedSite root r).map Subtype.val
 
 /-- Specified in-range signed operands are fixed by the converter. The
 exact equality arms produce 1 or 0; the outer truth case negates the

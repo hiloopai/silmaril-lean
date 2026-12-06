@@ -10,6 +10,8 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.R
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -129,6 +131,24 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
   unless model guardSelector == .int (a.guardSource.val + 1 : Nat) &&
       model resultSelector == .int (a.armRank.val + 1 : Nat) do
     throw (IO.userError "generic chain: pinned SMT selector valuation")
+  -- Independent occurrence supplies; both the leaf action numbering and
+  -- the condition value are obtained from the joined lanes, not the fixture.
+  let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",
+    "benchmarks/cerberus-elaboration/oracle/cast-narrow/core.sexp.gz"]}
+  let .ok doc := Codec.WellFormed.parseDocument runtime.stdout | throw (IO.userError "join runtime")
+  unless runtime.exitCode == 0 && doc.commit == TypedProfile.commit do throw (IO.userError "join runtime pin")
+  let encode := fun (path : List Nat) => path.foldr (fun x k => Nat.pair x k + 1) 0
+  let rename : TypedBranch.Taint.Inline.OccurrenceRename := fun e p binder x =>
+    some ⟨⟨[99]⟩,Nat.pair (encode e) (Nat.pair (encode p) (encode binder)),x.description⟩
+  let expand := TypedBranch.Taint.Inline.expand p.file doc.file rename (fun _ _ => true) 64
+  let inputs : TypedBranch.Prefixed.Chain.Generic.GuardJoin.Inputs := ⟨some ∘ encode,true,expand⟩
+  let run := fun choices => TypedBranch.Prefixed.Chain.Generic.GuardJoin.run checked choices inputs 128
+  let some joined := run w | throw (IO.userError "ranked-to-source guard join")
+  unless joined.reader.actions == TypedBranch.Prefixed.Chain.Generic.GuardJoin.inventory a 22 &&
+      joined.raw.actions.map Preexec.ActionMap.Row.id == Preexec.ids e &&
+      joined.raw.prod == s.order && joined.projected.po == e.po && joined.projected.deps.ctrl == e.ctrl do
+    throw (IO.userError s!"ranked-to-source static inventory or relations: {repr (joined.raw.prod,s.order)}")
+  let _selected := TypedBranch.Prefixed.Chain.Generic.GuardJoin.selected_local checked (a.canonicalPasses 22)
   let _rf := checked.liftRfEdges (a.canonicalPasses 22)
   let _operands := checked.liftOperands (a.canonicalPasses 22)
   let _sources := checked.liftReadSources (a.canonicalPasses 22)
@@ -189,8 +209,13 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
         let assignment := WitnessSmt.encode z
         have sat : checked.script.Holds assignment :=
           (WitnessSmt.script_holds_iff _ (WitnessSmt.encode_wellTyped z) (WitnessSmt.encode_represents z)).mpr pass
-        let _reflected := checked.reflectScript sat (a.canonicalPasses 22) false
+        let _reflected := TypedBranch.Prefixed.Chain.Generic.GuardJoin.reflected_run checked sat
+          (a.canonicalPasses 22) inputs 128
         let decoded := WitnessSmt.decode assignment (WitnessSmt.encode_inRange z)
+        let some replay := run decoded | throw (IO.userError "decoded guard join")
+        unless replay.reader == joined.reader && replay.raw.prod == joined.raw.prod &&
+            replay.projected.deps.ctrl == joined.projected.deps.ctrl do
+          throw (IO.userError "decoded guard join changed the source computation")
         unless decoded.rf init != w.rf init && decoded.clock init != w.clock init do
           throw (IO.userError "generic chain: noncanonical choices lost when decoding")
         let .ok (.execution actual) := checked.extractCached decoded false |

@@ -52,6 +52,10 @@ theorem Checked.liftValues (g : Checked a l tid) (pass : Passes (a.fixed tid) w)
     g.values.readResult (g.rankVertex r) = some z ∧
       g.values.storePayload ((g.lift w).rf (g.rankVertex r)) = some z := liftValuesProof g pass r act rd
 
+theorem guardRankRole (a : Ranked.Projection q slot) (tid : Nat) :
+    (a.fixed tid).active a.guardRank = true ∧ ((a.fixed tid).kind a.guardRank).isRead = true :=
+  guardRoleProof a tid
+
 theorem Checked.liftReadSources (g : Checked a l tid) (pass : Passes (a.fixed tid) w) :
     (g.lift w).rf (g.rankVertex a.guardRank) = g.rankVertex a.guardSource ∧
       (g.lift w).rf (g.rankVertex a.resultRank) = g.rankVertex a.armRank := by

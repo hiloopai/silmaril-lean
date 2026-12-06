@@ -17,7 +17,7 @@ structure GuardInputs where
 
 /-- Compose the guarded preexec producer with the recognized reader's
 single condition. Other effect paths/condition keys are not admitted. -/
-def buildFromRead {p loc marker ci source raw budget rows}
+@[expose] def buildFromRead {p loc marker ci source raw budget rows}
     (c : Spine p loc marker ci source raw budget rows) (a : GuardInputs) (fuel : Nat)
     (lo hi : Int) (load : GuardBinding.Semantics.Loaded) : Option (Result p fuel source) := do
   let s ← GuardValue.site c.readerPath c.reader
