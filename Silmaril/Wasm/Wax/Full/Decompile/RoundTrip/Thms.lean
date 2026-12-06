@@ -24,6 +24,9 @@ theorem sourcePrefix_of_stages (m : Wasm.Module) (d : Module Loc) (s : String) (
   have hp' : (Full.parseString s).mapError (fun _ => "the full parser rejected rendered Wax") = .ok p := by
     rw [hp]
     rfl
-  simp [sourcePrefix, hd', hr', hp']
+  unfold sourcePrefix
+  simp only [hd', Except.bind]
+  rw [hr']
+  rw [hp']
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
