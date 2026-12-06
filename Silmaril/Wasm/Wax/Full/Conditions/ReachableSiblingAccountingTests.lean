@@ -12,13 +12,17 @@ private def vars : Vars := [("a", boolInfo), ("b", boolInfo)]
 private def condA : Cond := .var (.noLoc "a")
 private def seenBoth : Std.HashSet (List Bool) :=
   Std.HashSet.insert (Std.HashSet.insert {} [true]) [false]
+private def configFalse : Config := [("a", .bool false), ("b", .bool false)]
+private def configTrue : Config := [("a", .bool true), ("b", .bool false)]
+private def outFirstB : Array Config := #[configFalse, configTrue]
 private def afterFirstB : SearchState :=
-  { seen := seenBoth, out := #[], leaves := 2 }
+  { seen := seenBoth, out := outFirstB, leaves := 2 }
 
 -- The actual production traversal reaches this state after the b=false child.
 #guard match visit vars [condA] 10 10 [("a", boolInfo)]
     [("b", .bool false)] { seen := {}, out := #[], leaves := 0 } with
-  | .ok st => st.leaves == 2 && st.out.size == 2
+  | .ok st => st.leaves == 2 && st.out.toList == [configFalse, configTrue] &&
+      st.seen.contains [false] && st.seen.contains [true]
   | _ => false
 
 private theorem child_fixed_seen :
