@@ -15,7 +15,6 @@ theorem sourcePrefix_of_stages (m : Wasm.Module) (d : Module Loc) (s : String) (
     (hd : Convert.decompile m = .ok d) (hr : Render.render d = .ok s)
     (hp : Full.parseString s = .ok p) :
     sourcePrefix m = .ok p := by
-  unfold sourcePrefix
-  rw [hd, hr, hp]
+  simp [sourcePrefix, hd, hr, hp]
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
