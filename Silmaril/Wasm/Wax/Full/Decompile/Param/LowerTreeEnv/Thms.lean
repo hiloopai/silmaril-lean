@@ -17,14 +17,21 @@ The driver sets `C.scopeImports := envOut.globals`. For `m = treeAst t e`, every
 tree:
 * `hasConditionalField_treeAst`: the module has no conditional field, so both flattenings
   are the identity (`flattenConditionals_treeAst`, `flattenSelected_treeAst`);
-* `collectEnv_treeAst_globals`: a successful `collectEnv` gives no globals. The function body
-  `e` is never inspected;
-* `envOut_globals_treeAst_noOwner` and `envOut_globals_treeAst_owner`: so the driver's imported
-  globals, and with them `C.scopeImports`, are `[]` in both modes.
+* `collectEnv_treeAst_globals`: **unconditionally**, `collectEnv` succeeds on the template
+  and its environment has no globals. The function body `e` is never inspected;
+* `collectEnv_treeAst_noOwner` and `collectEnv_treeAst_owner`: so each separately collected
+  driver environment exists, for every selection, and has no imported globals;
+* `envOut_globals_treeAst_noOwner` and `envOut_globals_treeAst_owner`: the same fact, read
+  off any given successful collection.
 
-Together with `defined = []` from a successful globals pass on this template, this makes
-both the owner-mode `rollingGlobals` and the non-owner globals `[]`. Only globals are claimed;
-the other fields of `envOut` and of `C` (`cfg`, `selection`, `run`) are not described. -/
+**Unconditional collection against a conditional globals pass.** Everything above concerns
+environment collection, which holds with no hypothesis. The globals pass that follows is
+different: the facts that it leaves `defined = []` and the environment unchanged
+(`Lower.DriverGlobals.lowerFieldsRec_inert`) hold only *given* that it succeeds, and success is
+not shown here. Composing the two gives empty owner-mode and non-owner elaboration globals on
+the driver path, conditional on that pass. Only globals are claimed: the other fields of
+`envOut` and of `C` (`cfg`, `selection`, `run`) are not described, and nothing says the two
+`Elab.run` calls agree. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -44,6 +51,16 @@ theorem flattenSelected_treeAst (sel : Selection) (t : Silmaril.Wasm.IntType) (e
 theorem collectEnv_treeAst_globals (t : Silmaril.Wasm.IntType) (e : OpTree) :
     (collectEnv (treeAst t e)).map (·.2.globals) = .ok [] :=
   Proofs.Wasm.Wax.Full.Decompile.ParamLowerTreeEnv.collectEnv_treeAst_globals t e
+
+theorem collectEnv_treeAst_noOwner (t : Silmaril.Wasm.IntType) (e : OpTree) :
+    ∃ types env0, collectEnv (flattenConditionals (treeAst t e)) = .ok (types, env0) ∧
+      env0.globals = [] :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamLowerTreeEnv.collectEnv_treeAst_noOwner t e
+
+theorem collectEnv_treeAst_owner (sel : Selection) (t : Silmaril.Wasm.IntType) (e : OpTree) :
+    ∃ types env, collectEnv (flattenSelected sel (treeAst t e)) = .ok (types, env) ∧
+      { env with selection := sel }.globals = [] :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamLowerTreeEnv.collectEnv_treeAst_owner sel t e
 
 theorem envOut_globals_treeAst_noOwner (t : Silmaril.Wasm.IntType) (e : OpTree)
     {types : List (String × SubType)} {env0 : Elab.ModuleEnv}
