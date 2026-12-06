@@ -238,6 +238,59 @@ def paramRejects : List (String × Option String) := [
     | none => true
   | .ok _ => false
 
+/-! ## A dead literal in a legacy `try` (`try-table-option.t/legacy.wax`)
+
+Upstream's `test/cram-tests/try-table-option.t/legacy.wax`, verbatim (`legacy-dead.wax`).
+In `inferred`, the legacy `try` gets the function's `f32` result in check position, and the
+dead literal after `throw c()` takes that type (`f32.const 0`), as the file's comment says.
+The values after a stack-polymorphic instruction are checked against the suffix of the
+block's results (`Elab.seqWith`, `Elab.checkEnd`; see `Lower.UnreachableTests`). Before
+that, the literal lowered at the default `i32`, and the pipeline rejected its own output
+as invalid. The bytes are upstream's (`wax legacy.wax -o …`, no `-X`). Legacy exceptions
+are outside the Core validator's profile. -/
+
+#guard (compile "tag a(i32);
+tag b(i32, i64);
+tag c();
+
+// An unannotated try whose result type comes from its context; the dead
+// literal after the throw takes that type too.
+fn inferred(x: f32) -> f32 {
+    try_legacy {
+        throw c();
+        0;
+    } catch {
+        c => { x; }
+        _ => { 1; }
+    }
+}
+
+// The fresh label avoids the function's own labels; a diverging arm needs no
+// exit; several values leave through one branch.
+fn labels(k: i32) -> (i32, i64) {
+    'join: loop {
+        try_legacy {
+            if k { br 'join; }
+        } catch {
+            a => { _ = _; return (1, 2 as i64); }
+            c => { }
+            _ => { }
+        }
+    }
+    try_legacy () -> (i32, i64) {
+        (k, 3 as i64);
+    } catch {
+        b => { _; }
+        _ => { (0, 4 as i64); }
+    }
+}
+
+// In expression position, with a pass-through arm.
+fn expr(k: i32) -> i32 {
+    k + try_legacy i32 { k; } catch { a => { _; } _ => { 0; } }
+}
+").map (·.1) == .ok "0061736d0100000001220760017d017d60017f027f7e60017f017f6000027f7e60017f0060027f7e006000000304030001020d07030004000500060a51031600067d080243000000000702200019430000803f0b0b280003400640200004400c020b07001a410142020f0702190b0b060320004203070119410042040b0b0f002000067f200007001941000b6a0b0049046e616d650119030008696e66657272656401066c6162656c730204657870720210030001000178010100016b020100016b030901010100046a6f696e0b0a03000161010162020163"
+
 -- The production registry has the handlers check mode.
 #guard Elab.config.checked.length == 3
 

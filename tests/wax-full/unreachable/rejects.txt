@@ -1,0 +1,7 @@
+fn p2(x: i64) -> f32 { do f32 { unreachable; x; } }
+fn p4() -> f32 { do f32 { unreachable; 0; 1; } }
+fn p16() -> i32 { do i32 { unreachable; 1.5; } }
+fn p17(x: i32) -> f32 { do f32 { unreachable; x; } }
+fn p20(x: i32) -> (i32, f32) { do () -> (i32, f32) { unreachable; x; } }
+fn p22() -> f32 { do f32 { unreachable; let y = 0; y; } }
+fn p23() -> i32 { do i32 { unreachable; return 0; 1.5; } }

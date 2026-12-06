@@ -370,9 +370,47 @@ def takeHole (loc : Loc) : ElabM (Option Cell) := do
     return some hs[k]!.2
   | none => return none
 
+/-- A statement that is itself a stack-polymorphic instruction (`unreachable`, `br`,
+`br_table`, `return`, `throw`, `throw_ref`, `become`). After one, the operand stack of the
+enclosing frame is polymorphic: the values below are dropped, and what follows is stacked
+on a polymorphic base. A block, `if` or `loop` whose own body diverges is not one: as in
+WebAssembly, the frame's stack continues after it. -/
+def stackPolymorphic {ι : Type} : InstrDesc ι → Bool
+  | .unreachable | .br .. | .brTable .. | .return_ .. | .throw .. | .throwRef .. | .tailCall .. => true
+  | _ => false
+
+/-- One statement's effect on its frame's stack (`seqWith`): after a stack-polymorphic
+instruction the values below are dropped and the base becomes polymorphic; otherwise the
+statement's values are pushed, while the code is reachable or once the base is
+polymorphic (the values after a divergence through a nested construct are not stacked). -/
+def stackAfter {ι : Type} (d : InstrDesc ι) (cells : Array Cell) (reachable : Bool)
+    (stack : Array Cell) (poly : Bool) : Array Cell × Bool :=
+  if stackPolymorphic d then (#[], true)
+  else if reachable || poly then (stack ++ cells, poly)
+  else (stack, poly)
+
+/-- The values at a block's end against its result targets (`pop_vals` at `end`). At a
+reachable end they are exactly the results. After a stack-polymorphic instruction the
+stack below them is polymorphic: they need only match the results' suffix, and may not
+outnumber them. -/
+def checkEnd (h : Hooks) (loc : Loc) (reach : Bool) (stack targets : Array Cell) : ElabM Unit := do
+  if reach then checkValues h loc stack targets
+  else
+    if stack.size > targets.size then fail loc "This value remains on the stack."
+    checkValues h loc stack (targets.extract (targets.size - stack.size) targets.size)
+
+/-- A block's fall-through as an exit for result inference: the values at a reachable end,
+or those pushed after the last stack-polymorphic instruction (upstream infers
+`do { unreachable; 0.5; }` as `f64`). -/
+def endExits (reach : Bool) (stack : Array Cell) : List (Array Cell) :=
+  if reach || !stack.isEmpty then [stack] else []
+
 /-- A statement sequence in a fresh scope, parameterized by the instruction elaborator:
 the typed statements, the values left at the end, and whether the end is reachable.
-Values of statements after the code became unreachable are not part of the stack.
+After a stack-polymorphic instruction (`stackPolymorphic`) the stack restarts on a
+polymorphic base, and the values pushed after it, dead or not, are what an unreachable
+end returns (checked with `checkEnd`). After a divergence through a nested construct the
+values that follow are not stacked.
 
 With `trailing := some (t, checked)`, the last statement is elaborated with `checked`
 (check position against `t`) when the stack is empty and reachable before it and it
@@ -387,6 +425,8 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
   modify fun s => { s with reachable := true }
   let mut out := #[]
   let mut stack := initial
+  -- Whether a stack-polymorphic instruction has run in this frame (`stackPolymorphic`).
+  let mut poly := false
   let n := body.length
   for (j, k) in body.zipIdx do
     -- Whether this is the trailing value-producer, decided on the stack before it.
@@ -432,8 +472,11 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
       fail j.info "the arguments this block took off the stack were not used"
 
     out := out.push j'
-    if (← get).reachable then stack := stack ++ j'.info.cells
-  let reach := (← get).reachable
+    let st ← get
+    (stack, poly) := stackAfter j.desc j'.info.cells st.reachable stack poly
+  -- After a stack-polymorphic instruction the frame's end is unreachable, even if a nested
+  -- block's label was taken since; the stack holds the values pushed after it.
+  let reach := (← get).reachable && !poly
   modify fun s => { s with holes := savedHoles, blockArgs := #[] }
   -- Locals initialized inside the sequence count as uninitialized again after it.
   modify fun s => { s with locals := saved, seqUninit := s.uninit

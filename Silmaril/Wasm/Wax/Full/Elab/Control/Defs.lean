@@ -63,10 +63,10 @@ def elabBlock (h : Hooks) (l : Option Label) (typ : FuncType) (isLoop : Bool) (b
   let reachOut := reach || (!isLoop && info.taken)
   modify fun s => { s with labels := s.labels.tail, reachable := reachOut }
   if declared.isEmpty then
-    let exits := (if reach then [stack] else []) ++ (if isLoop then [] else info.collected)
+    let exits := endExits reach stack ++ (if isLoop then [] else info.collected)
     return (body', ← joinExits h loc exits)
   else
-    if reach then checkValues h loc stack declared.toArray
+    checkEnd h loc reach stack declared.toArray
     return (body', declared.toArray)
 
 
@@ -264,11 +264,11 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
       | [] => fail loc "label stack underflow"
     modify fun s => { s with labels := s.labels.tail, locals := saved.locals, reachable := rt || re || info.taken }
     let res ← if declared.isEmpty then do
-        let exits := (if rt then [st] else []) ++ (if re then [se] else []) ++ info.collected
+        let exits := endExits rt st ++ endExits re se ++ info.collected
         joinExits h loc exits
       else do
-        if rt then checkValues h loc st declared.toArray
-        if re then checkValues h loc se declared.toArray
+        checkEnd h loc rt st declared.toArray
+        checkEnd h loc re se declared.toArray
         pure declared.toArray
     return some <| mk (.if_ l typ c' ⟨t', t.loc⟩ e') res
   | .while_ l c step body => do

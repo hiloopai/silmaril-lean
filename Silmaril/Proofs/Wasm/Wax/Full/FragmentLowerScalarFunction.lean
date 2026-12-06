@@ -175,12 +175,13 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
     · obtain ⟨a, ha, hr'⟩ := forall₂_mem_right hr h
       exact ⟨a, List.mem_cons_of_mem _ ha, hr'⟩
 
-/-- The loop invariant: trees `Settled` position by position, the stack their cells. -/
+/-- The loop invariant: trees `Settled` position by position, the stack their cells, and no
+stack-polymorphic statement so far (`seqWith`'s `poly` flag). -/
 def SeqInv (Γ : ScalarLocals) (S0 : Store) (esDone : List Wax.Instr)
-    (acc : Array TypedInstr × Array Cell) (σ : State) : Prop :=
+    (acc : Array TypedInstr × Array Cell × Bool) (σ : State) : Prop :=
   EnvOk Γ σ ∧ Frame S0 σ.store ∧ σ.reachable = true ∧
     List.Forall₂ (fun e τ => Settled σ.store Γ e τ) esDone acc.1.toList ∧
-    acc.2.toList = acc.1.toList.flatMap (·.info.cells.toList)
+    acc.2.1.toList = acc.1.toList.flatMap (·.info.cells.toList) ∧ acc.2.2 = false
 
 theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) (Γ : ScalarLocals)
     {body : List (Instr Loc)} {es : List Wax.Instr} (hR : List.Forall₂ (StmtOf Γ) body es)
@@ -199,19 +200,22 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
   split at h
   · cases h
   next v hv =>
-  have key := forIn_zipIdx_inv (SeqInv Γ σ.store) (StmtOf Γ) _ env ?hstep hR 0 [] (#[], #[]) _ _ _
+  have key := forIn_zipIdx_inv (SeqInv Γ σ.store) (StmtOf Γ) _ env ?hstep hR 0 [] (#[], #[], false) _ _ _
     ?hI0 hv
   case hI0 =>
-    exact ⟨hP, Proofs.UF.frame_refl _, rfl, List.Forall₂.nil, rfl⟩
+    exact ⟨hP, Proofs.UF.frame_refl _, rfl, List.Forall₂.nil, rfl, rfl⟩
   case hstep =>
     intro j e k esDone acc σ0 r σ1 hR hI hf
     obtain ⟨l, c, k', rfl, he, hn⟩ := hR
     have hc : countHoles (embedInstr l e) = 0 := countHoles_scalar l he
-    have hb : statementArgs acc.2.size (embedInstr l e).desc = 0 := by
+    have hb : statementArgs acc.2.1.size (embedInstr l e).desc = 0 := by
+      rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
+    -- A scalar statement is not stack-polymorphic, so it pushes its values.
+    have hpoly : stackPolymorphic (embedInstr l e).desc = false := by
       rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
     simp only [hc, hb, gt_iff_lt, Nat.lt_irrefl, ite_false, Nat.sub_zero, Array.extract_size,
       Array.extract_size_left, Array.toList_empty, List.zip_nil_right] at hf
-    obtain ⟨hEnv, hF0, hreach, hfa, hstk⟩ := hI
+    obtain ⟨hEnv, hF0, hreach, hfa, hstk, hp0⟩ := hI
     obtain ⟨g, σa, ha, hf⟩ := bind_ok (x := fun _ => StateT.get) hf
     cases ha
     obtain ⟨u, σb, hb', hf⟩ := bind_ok hf
@@ -239,10 +243,10 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
       rw [hd] at hc'
       exact elabChecked_scalar_settled fr cd Γ l he (by rw [hd] at hn; omega) t env hEnvb hc'
     have hdone : ∀ j' S', Settled S' Γ e j' → Frame σ0.store S' →
-        SeqInv Γ σ.store (esDone ++ [e]) (acc.1.push j', acc.2 ++ j'.info.cells)
+        SeqInv Γ σ.store (esDone ++ [e]) (acc.1.push j', acc.2.1 ++ j'.info.cells, acc.2.2)
           { σ0 with holes := [], blockArgs := #[], store := S' } := by
       intro j' S' hset hF
-      refine ⟨Proofs.envOk_frame hEnvb hF, Proofs.UF.frame_trans hF0 hF, hreach, ?_, ?_⟩
+      refine ⟨Proofs.envOk_frame hEnvb hF, Proofs.UF.frame_trans hF0 hF, hreach, ?_, ?_, hp0⟩
       · simp only [Array.toList_push]
         exact forall₂_append (hfa.imp fun e τ h => Proofs.settled_frame hF e τ h)
           (List.Forall₂.cons hset List.Forall₂.nil)
@@ -252,7 +256,8 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
       obtain ⟨j', σc, hc', hf⟩ := bind_ok (x := elabWith (configWith fr cd) (embedInstr l e)) hf
       obtain ⟨S', rfl, hset, hF⟩ := hsyn j' σc hc'
       simp only [ReaderT.bind, StateT.bind, bind, Except.bind, StateT.get, pure, Except.pure,
-        List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure] at hf
+        List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure,
+        stackAfter, hpoly, Bool.true_or, Bool.false_eq_true, ite_false] at hf
       cases hf
       have hd := hdone j' S' hset hF; rw [hreach] at hd; exact ⟨_, rfl, hd⟩
     · simp only [Option.map] at hf
@@ -261,19 +266,21 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
           bind_ok (x := elabCheckedWith (configWith fr cd) t (embedInstr l e)) hf
         obtain ⟨S', rfl, hset, hF⟩ := hchk t j' σc hc'
         simp only [ReaderT.bind, StateT.bind, bind, Except.bind, StateT.get, pure, Except.pure,
-          List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure] at hf
+          List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure,
+          stackAfter, hpoly, Bool.true_or, Bool.false_eq_true, ite_false] at hf
         cases hf
         have hd := hdone j' S' hset hF; rw [hreach] at hd; exact ⟨_, rfl, hd⟩
       · obtain ⟨j', σc, hc', hf⟩ := bind_ok (x := elabWith (configWith fr cd) (embedInstr l e)) hf
         obtain ⟨S', rfl, hset, hF⟩ := hsyn j' σc hc'
         simp only [ReaderT.bind, StateT.bind, bind, Except.bind, StateT.get, pure, Except.pure,
-          List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure] at hf
+          List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure,
+          stackAfter, hpoly, Bool.true_or, Bool.false_eq_true, ite_false] at hf
         cases hf
         have hd := hdone j' S' hset hF; rw [hreach] at hd; exact ⟨_, rfl, hd⟩
   simp only [Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  obtain ⟨-, hF, hreach, hfa, hstk⟩ := key
-  exact ⟨by simpa using hfa, hstk, hreach, hF⟩
+  obtain ⟨-, hF, hreach, hfa, hstk, hp⟩ := key
+  exact ⟨by simpa using hfa, hstk, by simp [hreach, hp], hF⟩
 
 theorem forIn_fixed {γ β : Type} (L : List γ) (f : γ → β → ElabM (ForInStep β)) (env : ModuleEnv)
     (σ : State) (hf : ∀ x ∈ L, ∀ b r σ'', f x b env σ = .ok (r, σ'') → σ'' = σ) :
