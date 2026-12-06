@@ -29,6 +29,8 @@ theorem sourcePrefix_of_stages (m : Wasm.Module) (d : Module Loc) (s : String) (
   change (do
     let s ← (Render.render d).mapError (fun _ => "render rejected the AST")
     (Full.parseString s).mapError (fun _ => "the full parser rejected rendered Wax")) = .ok p
-  rw [hr', hp']
+  rw [hr']
+  simp only [Except.bind]
+  rw [hp']
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
