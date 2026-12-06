@@ -120,6 +120,20 @@ theorem sspaces_end (k n : Nat) {c : Char} {X' : List Char} (hXc : X = c :: X')
   rw [len_at hk] at this
   exact RunSeg.skip this (by omega)
 
+theorem sstring (k len : Nat) {d : Char} {ds : List Char} {bytes : List UInt8}
+    (hW : W.drop k = ['"'] ++ (d :: ds) ++ '"' :: W.drop (k + (d :: ds).length + 2))
+    (hk : k ≤ W.length) (hlen : (d :: ds).length + 2 = len)
+    (hall : (d :: ds).all isStringChar = true) (hbytes : (d :: ds).flatMap utf8Bytes = bytes) :
+    RunSeg src (pre.length + k) (pre.length + k + len) 1 [.string bytes] := by
+  have hsplit : src.chars.toList = (pre ++ W.take k) ++ ['"'] ++ (d :: ds) ++ '"' ::
+      (W.drop (k + (d :: ds).length + 2) ++ X) := by
+    rw [hX]
+    conv_lhs => rw [← List.take_append_drop k W, hW]
+    simp
+  have := step_string (src := src) hsplit hall
+  rw [len_at hk, hbytes, Nat.add_assoc (pre.length + k), hlen] at this
+  exact tok this (by omega) (by simp)
+
 end InSeg
 
 end Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg
