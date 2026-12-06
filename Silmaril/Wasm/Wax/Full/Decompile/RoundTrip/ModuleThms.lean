@@ -20,6 +20,11 @@ abbrev singleI32Const_funcField : Located (ModuleField Loc) :=
 abbrev singleI32Const_decompiled : Module Loc :=
   Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_decompiled
 
+theorem singleI32Const_funcTypeOf :
+    Convert.funcTypeOf singleI32Const ⟨⟨0, by decide⟩⟩ =
+      .ok ⟨[], [Wasm.ValType.num (.int .i32)]⟩ :=
+  Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_funcTypeOf
+
 theorem singleI32Const_funcField_eq :
     match singleI32Const.funcs with
     | [f] =>

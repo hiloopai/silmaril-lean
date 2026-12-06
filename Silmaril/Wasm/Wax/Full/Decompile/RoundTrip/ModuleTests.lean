@@ -8,6 +8,11 @@ open Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
 open Silmaril.Wasm.Wax.Full.Decompile
 
 example :
+    Convert.funcTypeOf singleI32Const ⟨⟨0, by decide⟩⟩ =
+      .ok ⟨[], [Wasm.ValType.num (.int .i32)]⟩ :=
+  singleI32Const_funcTypeOf
+
+example :
     match singleI32Const.funcs with
     | [f] =>
         Convert.funcField singleI32Const 0 f
