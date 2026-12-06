@@ -29,11 +29,11 @@ private theorem armFits {q : Selected p} (s : CheckedSuffix q) (b : Bool) : IsIn
   · exact s.noFits
   · exact s.yesFits
 
-theorem completeProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels} {base : Env}
+theorem linksProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels} {base : Env}
     {id addr old : Int} {m : Mem.Concrete.State} (init : Mem.Concrete.InitializedInt.Holds m id addr old)
     (integerRuntime : isConvInt file q.suffix.integerConverter = true)
     (loadedRuntime : isConvLoadedIntUsing file p.converter q.suffix.integerConverter = true) :
-    ∃ final, Completed q file labels base id addr old m final := by
+    ∃ final, ReaderLinks s file labels base id addr old m final := by
   have lookup : (slotEnv p base id addr).lookup p.global.name = some (.object (.pointer (.allocated id addr))) := by
     simp [slotEnv,extendEnv]
   obtain ⟨mid,prefixFits,leading,heldMid⟩ := q.execute (file := file) (labels := labels) lookup init
@@ -49,11 +49,21 @@ theorem completeProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {l
   have store' : LinkedStep file labels id addr (.write q.resultValue armRange) q.value
       (s.guard.armEntry base atArm id addr q.value) (s.guard.afterArm base atReturn id addr q.value) := by
     simpa only [← same] using store
+  exact ⟨final,⟨mid,atArm,atReturn,prefixFits,armRange,leading.singletonLink,heldMid,load,heldArm,
+    store',heldResult',readBack,heldFinal⟩⟩
+
+theorem completeProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels} {base : Env}
+    {id addr old : Int} {m : Mem.Concrete.State} (init : Mem.Concrete.InitializedInt.Holds m id addr old)
+    (integerRuntime : isConvInt file q.suffix.integerConverter = true)
+    (loadedRuntime : isConvLoadedIntUsing file p.converter q.suffix.integerConverter = true) :
+    ∃ final, Completed q file labels base id addr old m final := by
+  obtain ⟨final,links⟩ := linksProof (labels := labels) (base := base) s init integerRuntime loadedRuntime
+  obtain ⟨mid,_,_,prefixFits,armRange,leading,heldMid,load,heldArm,store,heldResult,readBack,heldFinal⟩ := links.links
   have tail : RoutedPlan file labels id addr (q.suffixEntry (slotEnv p base id addr) mid) q.value
       [.read,.write q.resultValue armRange,.read] ⟨.value (specified q.resultValue),[],final⟩ := by
     rw [suffixEntryProof]
-    exact .cons heldMid load (.cons heldArm store' (.cons heldResult' readBack (.nil heldFinal)))
-  have replay := (leading.append tail).replay
+    exact .cons heldMid load (.cons heldArm store (.cons heldResult readBack (.nil heldFinal)))
+  have replay := (RoutedPlan.cons init leading tail).replay
   exact ⟨final,⟨prefixFits,armRange,replay.1⟩,replay.2.1.trans (returnTerminal file labels q.resultValue final),heldFinal⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed

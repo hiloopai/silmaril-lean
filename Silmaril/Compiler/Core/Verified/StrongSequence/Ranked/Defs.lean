@@ -22,6 +22,12 @@ def Row.under (edge : Nat) (r : Row) : Row := ⟨embed edge r.site,r.op,r.active
 
 def join (left right : List Row) : List Row := left.map (Row.under 0) ++ right.map (Row.under 1)
 
+def leftIndex (left right : List Row) (i : Fin left.length) : Fin (join left right).length :=
+  ⟨i.val, by simp [join]; omega⟩
+
+def rightIndex (left right : List Row) (i : Fin right.length) : Fin (join left right).length :=
+  ⟨left.length + i.val, by simp [join]⟩
+
 def carrier (rows : List Row) (initial : Int) (fits : Mem.Concrete.IntRange initial) : Carrier rows.length :=
   ⟨initial,fits,fun i => (rows.get i).op⟩
 

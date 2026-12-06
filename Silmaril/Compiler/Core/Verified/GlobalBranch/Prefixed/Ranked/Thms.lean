@@ -13,7 +13,7 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Ranked
 
 open Core Core.Dynamics Bmc.WitnessSmt Bmc.WitnessSmt.RankedReplay
 open Silmaril.Compile.Core.Verified.StrongSequence (parentRows embed)
-open Silmaril.Compile.Core.Verified.StrongSequence.Ranked (Row)
+open Silmaril.Compile.Core.Verified.StrongSequence.Ranked (Row activity)
 open Silmaril.Compiler.Core.Verified.GlobalReader
 
 variable {p : TypedProfile.FileProjection} {q : Selected p} {s : CheckedSuffix q}
@@ -63,14 +63,25 @@ theorem Projection.activeProjection (a : Projection s slot) (tid : Nat) :
     ∀ i, i ∈ Carrier.rows (a.fixed tid) ↔ i ≠ 0 ∧ (a.fixed tid).active i = true :=
   Carrier.activeProjection
 
+noncomputable def Projection.serial (a : Projection s slot) (tid : Nat) : Serial a.carrier (a.fixed tid) :=
+  synthesized a.carrier (activity a.rows) tid rfl
+
+theorem Projection.readValue (a : Projection s slot) (tid : Nat) (r : Rank a.rows.length) :
+    (a.serial tid).readValue r = prefixValue a.carrier (a.fixed tid) r :=
+  synthesized_readValue a.carrier (activity a.rows) tid rfl r
+
+theorem Projection.writeValue (a : Projection s slot) (tid : Nat) (r : Rank a.rows.length) :
+    (a.serial tid).writeValue r = a.carrier.payload r :=
+  synthesized_writeValue a.carrier (activity a.rows) tid rfl r
+
 theorem Projection.canonicalPasses (a : Projection s slot) (tid : Nat) :
-    Passes (a.fixed tid) (canonical a.carrier (a.fixed tid)) := (serialProof a tid).canonicalPasses
+    Passes (a.fixed tid) (canonical a.carrier (a.fixed tid)) := (a.serial tid).canonicalPasses
 
 theorem Projection.localHolds (a : Projection s slot) (tid : Nat) :
     (script (a.fixed tid)).Holds (encode (canonical a.carrier (a.fixed tid))) :=
-  (serialProof a tid).canonicalHolds
+  (a.serial tid).canonicalHolds
 
 theorem Projection.localSat (a : Projection s slot) (tid : Nat) : (script (a.fixed tid)).Sat :=
-  (serialProof a tid).canonicalSat
+  (a.serial tid).canonicalSat
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Ranked

@@ -159,4 +159,14 @@ def synthesizedProof (c : Carrier n) (active : Rank n → Bool) (tid : Nat) (ini
   noAsw _ _ := rfl
   computedReads _ _ := rfl
 
+theorem synthesisReadProof (c : Carrier n) (active : Rank n → Bool) (tid : Nat) (init : active 0 = true)
+    (r : Rank n) : (synthesizedProof c active tid init).readValue r = prefixValue c (synthesize c active tid) r := by
+  unfold synthesizedProof
+  exact Eq.symm (Eq.refl _)
+
+theorem synthesisWriteProof (c : Carrier n) (active : Rank n → Bool) (tid : Nat) (init : active 0 = true)
+    (r : Rank n) : (synthesizedProof c active tid init).writeValue r = c.payload r := by
+  unfold synthesizedProof
+  exact Eq.symm (Eq.refl _)
+
 end Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay

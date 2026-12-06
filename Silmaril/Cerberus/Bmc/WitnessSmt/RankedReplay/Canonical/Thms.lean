@@ -34,4 +34,12 @@ theorem SerialStructure.scriptSat_iff (h : SerialStructure c x) : (script x).Sat
 def synthesized (c : Carrier n) (active : Rank n → Bool) (tid : Nat) (init : active 0 = true) :
     Serial c (synthesize c active tid) := synthesizedProof c active tid init
 
+theorem synthesized_readValue (c : Carrier n) (active : Rank n → Bool) (tid : Nat) (init : active 0 = true)
+    (r : Rank n) : (synthesized c active tid init).readValue r = prefixValue c (synthesize c active tid) r :=
+  synthesisReadProof c active tid init r
+
+theorem synthesized_writeValue (c : Carrier n) (active : Rank n → Bool) (tid : Nat) (init : active 0 = true)
+    (r : Rank n) : (synthesized c active tid init).writeValue r = c.payload r :=
+  synthesisWriteProof c active tid init r
+
 end Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay

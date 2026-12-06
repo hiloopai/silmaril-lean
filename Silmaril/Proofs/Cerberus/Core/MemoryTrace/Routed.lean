@@ -84,6 +84,25 @@ theorem driveLinkedProof {ts : List (Nat × (Control × List Frame))} {i : Nat} 
   let task : Task file labels (taskFlag false k ts) after [] v xs m := ⟨ks,flag.symm ▸ back,finished⟩
   exact ⟨_,_,(driveSilent hp flag front unfinished).silentTail commit,.commit atom commit, driveLast file labels hp task⟩
 
+private theorem silentOnly {ops : List Op} (h : RoutedPlan file labels id addr s old ops t)
+    (eq : ops = []) : Local file labels false s [] t := by
+  induction h with
+  | nil _ => exact .refl
+  | silent _ front _ ih => exact front.trans (ih eq)
+  | cons _ _ _ _ => cases eq
+
+theorem singletonLinkProof {ops : List Op} (h : RoutedPlan file labels id addr s old ops t)
+    (eq : ops = [op]) : LinkedStep file labels id addr op old s t := by
+  induction h with
+  | nil _ => cases eq
+  | silent _ front _ ih =>
+    obtain ⟨_,_,pre,mem,post⟩ := (ih eq).split
+    exact ⟨_,_,front.trans pre,mem,post⟩
+  | cons _ link rest _ =>
+    obtain ⟨rfl,empty⟩ := List.cons.inj eq
+    obtain ⟨_,_,pre,mem,post⟩ := link.split
+    exact ⟨_,_,pre,mem,post.trans (silentOnly rest empty)⟩
+
 theorem appendRoutedProof {left right : List Op} (a : RoutedPlan file labels id addr s old left t)
     (b : RoutedPlan file labels id addr t (finalValue old left) right u) :
     RoutedPlan file labels id addr s old (left ++ right) u := by

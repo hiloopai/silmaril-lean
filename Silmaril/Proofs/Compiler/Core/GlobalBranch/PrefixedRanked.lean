@@ -3,7 +3,6 @@ module
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.Thms
-import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Canonical.Thms
 
 public section
 
@@ -46,8 +45,5 @@ theorem activeSitesProof (a : Projection s slot) : (a.rows.filter Row.active).ma
       embed 1 ((if q.taken then q.suffix.yesPath else q.suffix.noPath),.neg,.store .na),
       embed 1 (q.suffix.resultPath,.pos,.load .na)] := by
   cases h : q.taken <;> simp [Projection.rows,join,left,right,Row.under,h]
-
-noncomputable def serialProof (a : Projection s slot) (tid : Nat) : Serial a.carrier (a.fixed tid) :=
-  synthesized a.carrier (activity a.rows) tid rfl
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Ranked

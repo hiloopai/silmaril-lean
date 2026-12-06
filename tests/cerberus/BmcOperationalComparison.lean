@@ -4,7 +4,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -96,7 +96,9 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
         throw (IO.userError "prefixed test: local projection or canonical rf")
       have _pass := projected.canonicalPasses 0
       have _sat := projected.localSat 0
-      unless !q.taken && ready.old == c.reader.compare && ready.value == 23 do
+      let some (PLift.up falseArm) := if h : q.taken = false then some (PLift.up h) else none |
+        throw (IO.userError "prefixed test: false arm decision")
+      unless ready.old == c.reader.compare && ready.value == 23 do
         throw (IO.userError "prefixed test: opposite arm")
       let some (PLift.up hv) := if h : q.resultValue = 31 then some (PLift.up h) else none |
         throw (IO.userError "prefixed test: false arm payload")
@@ -104,6 +106,28 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
         then some (PLift.up h) else none | throw (IO.userError "prefixed test: integer converter")
       let some (PLift.up loaded) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvLoadedIntUsing file extended.converter
         q.suffix.integerConverter = true then some (PLift.up h) else none | throw (IO.userError "prefixed test: loaded converter")
+      let witness := WitnessSmt.RankedReplay.canonical projected.carrier fixed
+      let assignment := WitnessSmt.encode witness
+      let reports := fun final => (projected.serial 0).reads = [(2,18),(5,31)] ∧
+        Core.MemoryTrace.Run file ∅ projected.entry ["Store","Load","Store","Load"]
+          (TypedBranch.Guard.definedReturn 31 final) ∧ Mem.Concrete.InitializedInt.Holds final slot.id slot.addr 31
+      have report (final : Mem.Concrete.State)
+          (agree : TypedBranch.Prefixed.Ranked.Agreement projected 0 ∅ (projected.serial 0).toLinked final) :
+          reports final := by
+        refine ⟨?_,hv ▸ agree.run,hv ▸ agree.footprint⟩
+        rw [agree.reads,hz,hv]
+        rfl
+      have _canonical : ∃ final, reports final := by
+        obtain ⟨final,agrees⟩ := projected.replays 0 ∅ integer loaded
+        exact ⟨final,report final agrees⟩
+      have _reflected : ∃ w, WitnessSmt.Represents assignment w ∧ w.rf 2 = 1 ∧ w.rf 5 = 4 ∧
+          ∃ final, reports final := by
+        obtain ⟨w,rep,_,guardRf,resultRf,final,agrees⟩ :=
+          projected.replays_of_script 0 ∅ (projected.localHolds 0) integer loaded
+        have arm_eq : projected.armRank = 4 := by
+          simp [TypedBranch.Prefixed.Ranked.Projection.armRank,falseArm]
+          rfl
+        exact ⟨w,rep,guardRf,resultRf.trans arm_eq,final,report final agrees⟩
       have _completed : ∃ final, ∃ pf : Mem.Concrete.IntRange q.value, ∃ af : Mem.Concrete.IntRange q.resultValue,
           Core.MemoryTrace.IntSlot.RoutedReplay file ∅ id addr (q.entry env m) 17
             [.write q.value pf,.read,.write q.resultValue af,.read] [18,31]

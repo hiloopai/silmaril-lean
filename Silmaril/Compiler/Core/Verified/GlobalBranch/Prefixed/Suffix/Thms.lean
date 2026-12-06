@@ -16,6 +16,13 @@ theorem Selected.suffixEntry_eq (q : Selected p) (base : Env) (id addr : Int) (m
     q.suffixEntry (slotEnv p base id addr) m = q.erasedSuffix.entry base m id addr :=
   suffixEntryProof q base id addr m
 
+theorem CheckedSuffix.readerLinks {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels}
+    {base : Env} {id addr old : Int} {m : Mem.Concrete.State}
+    (init : Mem.Concrete.InitializedInt.Holds m id addr old)
+    (integerRuntime : isConvInt file q.suffix.integerConverter = true)
+    (loadedRuntime : isConvLoadedIntUsing file p.converter q.suffix.integerConverter = true) :
+    ∃ final, ReaderLinks s file labels base id addr old m final := linksProof s init integerRuntime loadedRuntime
+
 /-- The suffix consumes the value stored by the checked prefix, not the
 initializer. The hypotheses check the two linked runtime converters only. -/
 theorem CheckedSuffix.complete {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels} {base : Env}

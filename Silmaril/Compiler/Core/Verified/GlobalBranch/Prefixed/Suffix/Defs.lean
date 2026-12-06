@@ -54,6 +54,24 @@ def Selected.resultValue (q : Selected p) : Int := (if q.taken then q.suffix.yes
 def slotEnv (p : TypedProfile.FileProjection) (base : Env) (id addr : Int) : Env :=
   extendEnv [(p.global.name,.object (.pointer (.allocated id addr)))] base
 
+def returnReady (value : Int) (m : Mem.Concrete.State) : State := ⟨.value (specified value),[],m⟩
+
+/-- The actual links before erasure or attribution to ranked sites. -/
+structure ReaderLinks {q : Selected p} (s : CheckedSuffix q) (file : Program) (labels : Labels) (base : Env)
+    (id addr old : Int) (m final : Mem.Concrete.State) : Prop where
+  links : ∃ mid atArm atReturn, ∃ prefixFits : IsInt q.value, ∃ armFits : IsInt q.resultValue,
+    let env := slotEnv p base id addr
+    LinkedStep file labels id addr (.write q.value prefixFits) old (q.entry env m) (q.suffixEntry env mid) ∧
+    Mem.Concrete.InitializedInt.Holds mid id addr q.value ∧
+    LinkedStep file labels id addr .read q.value (q.erasedSuffix.entry base mid id addr)
+      (s.guard.armEntry base atArm id addr q.value) ∧
+    Mem.Concrete.InitializedInt.Holds atArm id addr q.value ∧
+    LinkedStep file labels id addr (.write q.resultValue armFits) q.value
+      (s.guard.armEntry base atArm id addr q.value) (s.guard.afterArm base atReturn id addr q.value) ∧
+    Mem.Concrete.InitializedInt.Holds atReturn id addr q.resultValue ∧
+    LinkedStep file labels id addr .read q.resultValue (s.guard.afterArm base atReturn id addr q.value)
+      (returnReady q.resultValue final) ∧ Mem.Concrete.InitializedInt.Holds final id addr q.resultValue
+
 /-- A single Raw execution, with the actual replay observations and final
 converted response. This is independent of ranked CAT/SMT for the new cut. -/
 structure Completed (q : Selected p) (file : Program) (labels : Labels) (base : Env)
