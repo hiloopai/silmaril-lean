@@ -49,7 +49,4 @@ def parseFixedSingle : Bool :=
   | .ok m => parsedSingleShape m
   | .error _ => false
 
-theorem parseFixedSingle_ok : parseFixedSingle = true := by
-  decide
-
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip

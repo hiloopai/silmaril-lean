@@ -462,10 +462,11 @@ complete `pipelineExact` guard then checks the resulting Core module's types, se
 body, and export against the singleton profile. These are executable checks, not kernel proofs.
 
 The first kernel-evaluation blocker is `Convert.decompile singleI32Const` itself. Its validation
-and stack-fold production path does not reduce definitionally, so this draft records executable
-evidence at the Convert/Render/Parse boundary and leaves the first proof theorem as a concrete
-Convert result equation. Lowering remains a separate opaque boundary. This is source-input work
-and does not state a byte-input theorem.
+and stack-fold production path does not reduce definitionally. A kernel `decide` theorem for
+fixed rendered parser acceptance also fails to reduce at the parser/lexer implementation
+boundary. The draft therefore records executable evidence at the Convert/Render/Parse boundary
+and makes no kernel parser-acceptance claim. Lowering remains a separate opaque boundary. This is
+source-input work and does not state a byte-input theorem.
 
 The concrete round trip is currently blocked by the production lowering phase. `Lower.lowerModule`
 depends on `partial def lowerFields` and related partial traversals, so kernel evaluation cannot
