@@ -9,14 +9,14 @@
 # `before_hole`, or `-`. After F1 every line should be `ok`, with the category at elaboration.
 # Shared declarations: type S = {x: i32, y: f64}; type P = {a: i32, b: i32};
 div_then_values|accept|ok|-|fn f() -> &S { do { unreachable; } 1; 2.0; {S| y: _, x: _}; }
-value_div_value|accept|gap|-|fn f() -> &S { 1; do { unreachable; } 2.0; {S| y: _, x: _}; }
-value_div_value_swapped|reject|late|type_mismatch|fn f() -> &S { 2.0; do { unreachable; } 1; {S| y: _, x: _}; }
-div_short|reject|late|underflow|fn f() -> &S { do { unreachable; } 2.0; {S| y: _, x: _}; }
+value_div_value|accept|ok|-|fn f() -> &S { 1; do { unreachable; } 2.0; {S| y: _, x: _}; }
+value_div_value_swapped|reject|ok|type_mismatch|fn f() -> &S { 2.0; do { unreachable; } 1; {S| y: _, x: _}; }
+div_short|reject|ok|underflow|fn f() -> &S { do { unreachable; } 2.0; {S| y: _, x: _}; }
 div_before_hole|reject|ok|before_hole|fn f() -> &P { do { unreachable; } 1; {P| b: _, a: 3}; }
 block_div_values|accept|ok|-|fn f() -> &S { let s = do &S { do { unreachable; } 1; 2.0; {S| y: _, x: _}; }; s; }
-block_div_swapped|reject|late|type_mismatch|fn f() -> &S { let s = do &S { do { unreachable; } 2.0; 1; {S| y: _, x: _}; }; s; }
+block_div_swapped|reject|ok|type_mismatch|fn f() -> &S { let s = do &S { do { unreachable; } 2.0; 1; {S| y: _, x: _}; }; s; }
 if_both_diverge|accept|ok|-|fn f(c: i32) -> &S { if c { unreachable; } else { return {S| x: 0, y: 0.0}; } 1; 2.0; {S| y: _, x: _}; }
 return_in_block|accept|ok|-|fn f() -> &S { do { return {S| x: 0, y: 0.0}; } 1; 2.0; {S| y: _, x: _}; }
-div_extra_value|reject|late|remains|fn f() -> &S { do { unreachable; } 7; 1; 2.0; {S| y: _, x: _}; }
+div_extra_value|reject|ok|remains|fn f() -> &S { do { unreachable; } 7; 1; 2.0; {S| y: _, x: _}; }
 div_two_results|accept|ok|-|fn f() -> (i32, &S) { do { unreachable; } 7; 1; 2.0; {S| y: _, x: _}; }
 div_sibling_hole|accept|ok|-|fn f() -> i32 { do { unreachable; } 5; 1; 2; _ + {P| b: _, a: _}.a; }
