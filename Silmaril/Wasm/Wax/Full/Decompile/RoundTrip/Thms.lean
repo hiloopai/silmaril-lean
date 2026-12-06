@@ -15,6 +15,12 @@ theorem sourcePrefix_of_stages (m : Wasm.Module) (d : Module Loc) (s : String) (
     (hd : Convert.decompile m = .ok d) (hr : Render.render d = .ok s)
     (hp : Full.parseString s = .ok p) :
     sourcePrefix m = .ok p := by
-  simp [sourcePrefix, hd, hr, hp]
+  have hd' : (Convert.decompile m).mapError (fun _ => "decompile rejected the module") = .ok d := by
+    rw [hd]
+  have hr' : (Render.render d).mapError (fun _ => "render rejected the AST") = .ok s := by
+    rw [hr]
+  have hp' : (Full.parseString s).mapError (fun _ => "the full parser rejected rendered Wax") = .ok p := by
+    rw [hp]
+  simp [sourcePrefix, hd', hr', hp']
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
