@@ -1,0 +1,4 @@
+// A type redefined inside a conditional branch clashes in the configurations that select the branch.
+type shape = { x: i32 };
+#[if(wide)] { type shape = { x: i64 }; }
+#[export = "f"] fn f() {}

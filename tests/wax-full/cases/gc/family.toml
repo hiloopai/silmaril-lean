@@ -148,3 +148,31 @@ expect = "reject"
 covers = ["packed", "struct-get"]
 error = "This expression has type 'i8' but is expected to have type 'i32'"
 note = "A packed field read needs an explicit extension cast."
+
+[[case]]
+file = "reject_dup_type.wax"
+expect = "reject"
+error = "A type named 'point' is already bound"
+covers = ["type-names", "struct"]
+note = "Two type definitions named point."
+
+[[case]]
+file = "reject_dup_alias.wax"
+expect = "reject"
+error = "A type alias named 'word' is already bound"
+covers = ["type-names", "type-alias"]
+note = "Two value-type aliases named word."
+
+[[case]]
+file = "reject_dup_alias_type.wax"
+expect = "reject"
+error = "A type named 'word' is already bound"
+covers = ["type-names", "type-alias"]
+note = "An alias and a type named word: one namespace, reported at the alias."
+
+[[case]]
+file = "reject_dup_rec_member.wax"
+expect = "reject"
+error = "A type named 'node' is already bound"
+covers = ["type-names", "rec-group"]
+note = "A rec group member named like an earlier type."

@@ -286,12 +286,12 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 
 | family | title | accept | reject | crash | covers tags |
 |---|---|---|---|---|---|
-| conditional | Conditional compilation | 15 | 12 | 0 | 26 |
+| conditional | Conditional compilation | 17 | 14 | 0 | 27 |
 | control | Control flow | 12 | 14 | 0 | 35 |
 | custom-descriptors | Custom descriptors | 7 | 15 | 0 | 26 |
 | exceptions | Exception handling | 11 | 11 | 0 | 20 |
 | functions | Functions, calls, imports and exports | 19 | 14 | 0 | 30 |
-| gc | GC references, structs, arrays and subtyping | 13 | 10 | 0 | 50 |
+| gc | GC references, structs, arrays and subtyping | 13 | 14 | 0 | 52 |
 | hints-metadata | Hints and metadata | 10 | 10 | 0 | 23 |
 | lexical | Lexical structure | 10 | 11 | 0 | 21 |
 | literals | Literals | 15 | 16 | 0 | 22 |
@@ -304,7 +304,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | tables-elem | Tables and element segments | 14 | 12 | 0 | 32 |
 | threads-wide | Threads, atomics and wide arithmetic | 7 | 12 | 0 | 18 |
 | utf8 | UTF-8 source text | 6 | 19 | 0 | 18 |
-| **total** | | **213** | **233** | **3** | |
+| **total** | | **215** | **239** | **3** | |
 
 Declared limits and recorded reference crashes:
 

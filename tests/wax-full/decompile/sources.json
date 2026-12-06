@@ -27,6 +27,20 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "conditional/dup_type_branch_off.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/dup_type_disjoint.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "conditional/export-guard.wax": {
   "custom": "ok",
   "faithful": "bytes",

@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Lower.SegmentAttrs.Defs
 public import Silmaril.Wasm.Wax.Full.Elab.Typed.Defs
 public import Silmaril.Wasm.Wax.Full.Elab.GC.Types.Defs
 public import Silmaril.Wasm.Wax.Full.Options.Defs
+public import Std.Data.HashSet
 
 @[expose] public section
 
@@ -26,6 +27,8 @@ quotes the reference compiler's message.
   referenced function type: `startArity`).
 * **Module annotations:** at most one `#![module]`, which must be a string; every
   `#![feature]` a known feature.
+* **Type and alias names:** one namespace, each name bound once, checked in upstream's
+  order (`checkTypeNames`).
 * **Types:** no type named after a built-in (`reserved_type_names`); `cont` over a
   function type only. A declaration with a supertype or a descriptor clause is reported
   as not implemented until the gc lane, which validates subtyping and descriptors, is
@@ -154,13 +157,12 @@ def checkUniqueParams (sign : FuncType) : Except String Unit := do
         throw s!"{n.loc.start}-{n.loc.stop}: Several parameters have the same name '{n.desc}'."
       seen := n.desc :: seen
 
-/-- The signatures a module declares: function types, functions, imported functions
-and tags (where upstream's `n_functype` and function typing check them). -/
+/-- The signatures a module declares outside its type definitions: functions, imported
+functions and tags (where upstream's function typing checks them). The function types of
+type definitions are checked with their names, a `rec` group at a time
+(`checkTypeNames`), so they are not repeated here. -/
 def declaredSigs (m : Module Loc) : List FuncType :=
   m.flatMap fun f => match f.desc with
-    | .type_ r => r.filterMap fun x => match x.desc.2.typ with
-      | .func s => some s
-      | _ => none
     | .func _ _ (some s) _ _ | .tag _ _ (some s) _ => [s]
     | .import_ _ d => imp d.desc
     | .importGroup _ ds => ds.flatMap (imp ·.desc)
@@ -203,8 +205,55 @@ def checkStart (types : List (String × SubType)) (typ : Option Ident) (sign : O
     unless ps == 0 && rs == 0 do
       throw "The start function must have no parameters and no results"
 
+/-- **Type and alias names** (`add_alias`, `add_type`): types and value-type aliases share
+one namespace, and a name is bound at most once in it. Upstream registers them in two
+phases, and this follows its order for the checks made here (names, and type definitions'
+parameter names), so among these the first error is the one it reports:
+1. **Aliases**, in source order: a reserved name, then a name some type of the module
+   bears ("A type named 'w' is already bound.", at the alias), then an earlier alias
+   ("A type alias named 'w' is already bound.", at the later one).
+2. **Types**, one `rec` group at a time: each member's name (reserved, then an earlier
+   type: "A type named 't' is already bound.", at the later one), then the members'
+   function signatures (`check_unique_param_names`).
+
+**Not modelled: errors inside an earlier type's definition.** Upstream resolves each group's
+definitions before registering the next group, so an invalid definition (an unbound type
+reference, say) in an earlier group is reported before a later group's repeated name.
+Type references are resolved later in this pipeline, so here the repeated name is reported
+first: the verdict is the same, the first message is not (`type t = fn(&nope); type t =
+fn();`).
+
+Only top-level fields are read: under conditionals this runs on each specialization
+(`Pipeline.checkConfigurations`, and `-D`), so names in disjoint branches never meet.
+Membership uses hash sets built in one pass, so the check is linear in the module. -/
+def checkTypeNames (m : Module Loc) : Except String Unit := do
+  let at_ (x : Ident) (msg : String) : String := s!"{x.loc.start}-{x.loc.stop}: {msg}"
+  let groups : List (List (Located (Ident × SubType))) :=
+    m.filterMap fun f => match f.desc with
+      | .type_ r => some r
+      | _ => none
+  let typeNames : Std.HashSet String :=
+    groups.foldl (fun acc r => r.foldl (fun acc x => acc.insert x.desc.1.desc) acc) {}
+  let mut aliases : Std.HashSet String := {}
+  for f in m do
+    if let .typeAlias n _ := f.desc then
+      if reservedTypeNames.contains n.desc then throw s!"'{n.desc}' is a reserved built-in type name."
+      if typeNames.contains n.desc then throw (at_ n s!"A type named '{n.desc}' is already bound.")
+      if aliases.contains n.desc then throw (at_ n s!"A type alias named '{n.desc}' is already bound.")
+      aliases := aliases.insert n.desc
+  let mut seen : Std.HashSet String := {}
+  for r in groups do
+    for x in r do
+      let n := x.desc.1
+      if reservedTypeNames.contains n.desc then throw s!"'{n.desc}' is a reserved built-in type name."
+      if seen.contains n.desc then throw (at_ n s!"A type named '{n.desc}' is already bound.")
+      seen := seen.insert n.desc
+    for x in r do
+      if let .func s := x.desc.2.typ then checkUniqueParams s
+
 /-- The syntactic module checks (everything but constant expressions). -/
 def checkModule (m : Module Loc) : Except String Unit := do
+  checkTypeNames m
   for s in declaredSigs m do checkUniqueParams s
   let mut exportsSeen : List String := []
   let mut starts : List String := []

@@ -75,6 +75,40 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "dup_type_branch_off.wax": {
+  "core_bytes": 35,
+  "core_sha256": "a68e24dcddf7449f176cc1153d43bb5a0967ddaa23fa8dcad5246a5e6df5873e",
+  "custom": [
+   [
+    "name",
+    "293d66c440745c6c8328b503e50d1ff463e3d11347150532a97adef2c060a287"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dup_type_disjoint.wax": {
+  "core_bytes": 31,
+  "core_sha256": "f0991b6b86adb36c7f21232e081d05fe25542f548af1222dcbaa9ec837df1601",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "export-guard.wax": {
   "core_bytes": 53,
   "core_sha256": "f9ef9bf087f036dd47b552930fa9c7d21e7a229e2563a91e7cfa882bb116c0ac",
@@ -209,6 +243,14 @@
   "wat_self": "ok",
   "wat_sugar": "ok",
   "wax_fmt": "ok"
+ },
+ "reject_dup_type_branch.wax": {
+  "diagnostic": "A type named 'shape' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_type_overlap.wax": {
+  "diagnostic": "A type named 't' is already bound.",
+  "exit": 128
  },
  "start-guard.wax": {
   "core_bytes": 62,

@@ -193,3 +193,32 @@ expect = "reject"
 covers = ["cond-guard-resolved", "compilation-priority"]
 error = "A conditional guard is only allowed on an export or start annotation, not on priority."
 note = "An unresolved `if` guard on #[priority] is rejected."
+
+[[case]]
+file = "reject_dup_type_branch.wax"
+expect = "reject"
+error = "A type named 'shape' is already bound"
+covers = ["type-names", "cond-item", "cond-validation"]
+note = "Unresolved, every configuration is checked: the one selecting the branch defines shape twice."
+
+[[case]]
+file = "dup_type_branch_off.wax"
+expect = "accept"
+args = ["-D", "wide=false"]
+covers = ["type-names", "cond-item", "define-bool"]
+note = "With the branch deselected, the name is defined once."
+
+[[case]]
+file = "reject_dup_type_overlap.wax"
+expect = "reject"
+args = ["-D", "p", "-D", "q"]
+error = "A type named 't' is already bound"
+covers = ["type-names", "cond-item", "define-bool"]
+note = "Both independent branches selected: t is defined twice."
+
+[[case]]
+file = "dup_type_disjoint.wax"
+expect = "accept"
+args = ["-D", "p=false", "-D", "q"]
+covers = ["type-names", "cond-else", "cond-not", "type-alias"]
+note = "Disjoint arms and complementary guards reuse a type and an alias name."

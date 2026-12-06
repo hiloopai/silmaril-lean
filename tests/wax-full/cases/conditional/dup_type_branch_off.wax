@@ -1,0 +1,4 @@
+// The same module with the branch deselected (-D wide=false) has one definition of the name.
+type shape = { x: i32 };
+#[if(wide)] { type shape = { x: i64 }; }
+#[export = "f"] fn f() {}

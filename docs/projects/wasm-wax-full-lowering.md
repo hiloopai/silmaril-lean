@@ -573,6 +573,11 @@ These are the known real gaps, not expected failures counted as passes:
    there as unsupported remain open.
 2. **Error messages are compared as verdicts only.** Matching messages and locations are
    tested for a few rules, such as repeated parameter names, but not in general.
+   Repeated type and alias names (`Lower.Check.checkTypeNames`) follow upstream's
+   registration order among name and signature checks. One known precedence limit
+   remains: an invalid definition in an earlier type (an unbound type reference, say),
+   which upstream reports first, is reported after a later repeated name here, because type
+   references are resolved later in this pipeline. The verdict is the same.
 3. **Corpus scope.** Agreement is on these cases and these checks. Constructs no case
    exercises are untested, and a family that agrees does not mean every module of that
    family agrees. #7999 adds 6 cases, all of which agree.

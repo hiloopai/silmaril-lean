@@ -1,0 +1,4 @@
+// Types and aliases share one namespace: the reference reports the clash at the alias, even when it comes first.
+type word = i32;
+type word = fn() -> i32;
+#[export = "f"] fn f() {}

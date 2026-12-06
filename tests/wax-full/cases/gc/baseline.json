@@ -164,6 +164,22 @@
   "diagnostic": "This type is not a valid subtype of 'base'.",
   "exit": 128
  },
+ "reject_dup_alias.wax": {
+  "diagnostic": "A type alias named 'word' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_alias_type.wax": {
+  "diagnostic": "A type named 'word' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_rec_member.wax": {
+  "diagnostic": "A type named 'node' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_type.wax": {
+  "diagnostic": "A type named 'point' is already bound.",
+  "exit": 128
+ },
  "reject_extend_final.wax": {
   "diagnostic": "The type 'base' is final and cannot be extended; declare it 'open'.",
   "exit": 128

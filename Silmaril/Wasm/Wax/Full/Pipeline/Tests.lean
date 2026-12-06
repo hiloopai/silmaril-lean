@@ -1388,4 +1388,69 @@ def genCollide : String := "#[if(p)] { fn f0(x: i32) -> i32 { x; } const g0 = f0
   | .error (.unsupported "module" m) => m == "the combined output, built with upstream's owner plan, could not be checked against its owner runs (two generated types share a hash bucket, so their order depends on reference order), and differs in a configuration from that configuration's own lowering, so it is not accepted (module lane)"
   | _ => false
 
+/-! ### Type and alias names (`add_alias`, `add_type`)
+
+Types and value-type aliases share one namespace (`Lower.Check.checkTypeNames`). Each case
+was compared with `wax` v0.3.0 in all three modes (`-f wat --unfold`, `--desugar`,
+`-f wasm`), with and without `-D`: the verdict and the first message agree, at the
+reference's position (as byte offsets here, line:column there). -/
+
+/-- The error of every mode: binary, Wax WAT and plain WAT. -/
+def typingIn (o : Options) (src : String) : List (Option String) :=
+  [compile o src.toUTF8 |>.map (fun _ => ()), compileWat o .wax src.toUTF8 |>.map (fun _ => ()),
+   compileWat o .plain src.toUTF8 |>.map (fun _ => ())].map fun
+    | .error (.typing m) => some m
+    | _ => none
+
+/-- Rejected by the reference with this message, at this position, in every mode. -/
+def dupRejected : List (String × String) := [
+  -- two types; two aliases; an alias and a type, either order (reported at the alias)
+  ("type t = fn() -> i32;\ntype t = fn() -> i64;\nfn f() {}\n", "27-28: A type named 't' is already bound."),
+  ("type w = i32;\ntype w = i64;\nfn f() {}\n", "19-20: A type alias named 'w' is already bound."),
+  ("type w = i32;\ntype w = fn() -> i32;\nfn f() {}\n", "5-6: A type named 'w' is already bound."),
+  ("type w = fn() -> i32;\ntype w = i32;\nfn f() {}\n", "27-28: A type named 'w' is already bound."),
+  -- `rec` members: inside one group, against an earlier type, against a later alias
+  ("rec { type a = fn(); type a = fn() -> i32; }\nfn f() {}\n", "26-27: A type named 'a' is already bound."),
+  ("type a = fn();\nrec { type b = fn(); type a = fn() -> i32; }\nfn f() {}\n", "41-42: A type named 'a' is already bound."),
+  ("type w = i32;\nrec { type w = fn(); }\nfn f() {}\n", "5-6: A type named 'w' is already bound."),
+  -- order: aliases before types; a group's names before its signatures; reserved first
+  ("type t = fn();\ntype t = fn() -> i32;\ntype w = i32;\ntype w = i64;\nfn f() {}\n",
+   "56-57: A type alias named 'w' is already bound."),
+  ("type t = fn();\ntype t = fn(x: i32, x: i32);\nfn f() {}\n", "20-21: A type named 't' is already bound."),
+  ("rec { type a = fn(x: i32, x: i32); type a = fn(); }\nfn f() {}\n", "40-41: A type named 'a' is already bound."),
+  ("type i32 = fn();\ntype i32 = fn();\nfn f() {}\n", "'i32' is a reserved built-in type name."),
+  ("fn g(x: i32, x: i32) {}\ntype w = i32;\ntype w = i64;\n", "43-44: A type alias named 'w' is already bound."),
+  ("fn f() { x }\ntype t = fn();\ntype t = fn() -> i32;\n", "33-34: A type named 't' is already bound.")]
+#guard dupRejected.all fun (src, msg) => (typingIn {} src).all (· == some msg)
+
+-- Under conditionals, names meet only in a configuration that selects both: rejected
+-- without `-D` (every configuration is checked) and in the configurations that select both.
+def shadowSrc : String := "type s = { x: i32 };\n#[if(p)] { type s = { x: i64 }; }\nfn f() {}\n"
+def overlapSrc : String := "#[if(p)] { type t = fn() -> i32; }\n#[if(q)] { type t = fn() -> i64; }\nfn f() {}\n"
+def dpq (p q : Bool) : Options := { defines := [("p", .bool p), ("q", .bool q)] }
+#guard (typingIn {} shadowSrc).all (· == some "37-38: A type named 's' is already bound.")
+#guard (typingIn { defines := [("p", .bool true)] } shadowSrc).all (· == some "37-38: A type named 's' is already bound.")
+#guard (typingIn {} overlapSrc).all (· == some "51-52: A type named 't' is already bound.")
+#guard (typingIn (dpq true true) overlapSrc).all (· == some "51-52: A type named 't' is already bound.")
+#guard [(dpq true false), (dpq false true), (dpq false false)].all fun o =>
+  (compile o overlapSrc.toUTF8).toOption.isSome && (compileWat o .plain overlapSrc.toUTF8).toOption.isSome
+#guard (compile { defines := [("p", .bool false)] } shadowSrc.toUTF8).toOption.isSome
+
+-- Disjoint arms and complementary guards may reuse a name (types, aliases, mixed):
+-- accepted in Wax WAT without `-D`, and in every mode under each value of `p`.
+def disjointSrcs : List String := [
+  "#[if(p)] { type t = fn() -> i32; }\n#[else] { type t = fn() -> i64; }\nfn f() {}\n",
+  "#[if(p)] { type w = i32; }\n#[else] { type w = i64; }\nfn f() {}\n",
+  "#[if(p)] { type t = fn() -> i32; }\n#[else] { type t = i64; }\nfn f() {}\n",
+  "#[if(p)] { type t = fn() -> i32; }\n#[if(not(p))] { type t = fn() -> i64; }\nfn f() {}\n"]
+#guard disjointSrcs.all fun src =>
+  (compileWat {} .wax src.toUTF8).toOption.isSome &&
+  [true, false].all fun b =>
+    let o : Options := { defines := [("p", .bool b)] }
+    (compile o src.toUTF8).toOption.isSome && (compileWat o .wax src.toUTF8).toOption.isSome &&
+      (compileWat o .plain src.toUTF8).toOption.isSome
+-- Functions and globals are another namespace.
+#guard ["type t = fn();\nfn t() {}\n", "type w = i32;\nconst w: i32 = 1;\n"].all fun src =>
+  (compile {} src.toUTF8).toOption.isSome
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

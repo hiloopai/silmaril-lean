@@ -10,3 +10,9 @@ literals/int-huge-to-f64-overflow.wax accept the reference encodes an out-of-ran
 literals/nan-payload-overflow.wax accept the reference accepts a NaN payload wider than the f64 significand; wax-lean rejects it (as WAT does)
 literals/nan-zero-payload.wax accept the reference accepts nan:0x0, which is not a NaN; wax-lean rejects it (as WAT does)
 utf8/identifiers-unicode.wax accept non-ASCII identifiers are rejected (documented divergence: no XID tables)
+# Temporary, until the fragment checks type and alias name uniqueness (upstream add_alias/add_type);
+# repair tracked on the type-name uniqueness PR. Remove each entry when it starts passing (XPASS).
+gc/reject_dup_type.wax accept the fragment accepts a repeated type name; upstream rejects it (A type named 'point' is already bound)
+gc/reject_dup_alias.wax accept the fragment accepts a repeated alias name; upstream rejects it (A type alias named 'word' is already bound)
+gc/reject_dup_alias_type.wax accept the fragment accepts an alias and a type with one name; upstream rejects it (one namespace)
+gc/reject_dup_rec_member.wax accept the fragment accepts a rec group member named like an earlier type; upstream rejects it
