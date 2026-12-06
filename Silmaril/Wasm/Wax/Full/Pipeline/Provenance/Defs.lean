@@ -435,8 +435,7 @@ generated, declared once, not also declared inside a conditional) whose meaning 
 same in every configuration: their definitions refer only to such names, by name.
 * A name declared twice at the top level is excluded: the front end does not reject a
   repeated type or alias name (upstream reports "A type named 't' is already bound"),
-  and with one name for two definitions a reference is ambiguous. Excluding them also
-  keeps the declarations unique, so the fixpoint's size test is sound.
+  and with one name for two definitions a reference is ambiguous.
 * Instability is propagated with a worklist over reverse references, each name and
   reference handled once. -/
 def stableNames (fs : List Text.ModuleField) : Std.HashSet String := Id.run do
@@ -483,8 +482,12 @@ def stableAcrossRuns (stable : Std.HashSet String) (fs : List Text.ModuleField)
     (rfs : List (List Text.ModuleField)) : Bool :=
   let comb := (topDecls fs).filter (stable.contains ·.1)
   rfs.all fun rf =>
-    let decls := topDecls rf
-    comb.all fun (n, d) => decls.lookup n == some d && (decls.filter (·.1 == n)).length == 1
+    -- One index per run: each name's first declaration and how many there are.
+    let index := (topDecls rf).foldl (init := (∅ : Std.HashMap String (TopDef × Nat)))
+      fun m (n, d) => match m.get? n with
+        | some (d0, k) => m.insert n (d0, k + 1)
+        | none => m.insert n (d, 1)
+    comb.all fun (n, d) => index.get? n == some (d, 1)
 
 /-- Whether a type definition or field value type of `fs` (at any depth) uses a numeric
 type index. -/

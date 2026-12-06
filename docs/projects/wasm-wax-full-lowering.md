@@ -680,7 +680,9 @@ Earlier runs exposed disagreements that are now fixed:
 
     The other fields keep the piece-by-piece parity, and per-run validation, ownerless
     lowering and every other gate are unchanged. Without generated declarations,
-    `ownerParity` returns the piece-by-piece result before computing any of this (a
+    `ownerParity` returns the piece-by-piece result before computing any of this, after
+    only the split (a linear scan of the combined output and each reference for trailing
+    generated fields) (a
     replay-heavy module: 7.39 s on main, 7.34 s here). The check fails closed (not checked,
     so the isolated guard decides, as before) where equal definitions might not mean the
     same type in every configuration, or where the set does not fix the order:

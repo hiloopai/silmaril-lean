@@ -585,7 +585,8 @@ def ownerParity (o : Options) (m : Module Loc) (os : Lower.OwnerScopes) (t : Tex
     refs' := refs' ++ [(r, (rf', rp'))]
     gs := gs ++ [(r, rg)]
   let pieces := Provenance.checkOwnerParity (fun r => List.lookup r refs') fs ps
-  -- Without generated declarations, nothing more is computed.
+  -- Without generated declarations, nothing more is computed beyond the split above (a
+  -- linear scan of the combined output and each reference for trailing generated fields).
   if g.isEmpty && gs.all (·.2.isEmpty) then return pieces
   -- With them, a numeric type index anywhere in a type definition or field value type
   -- fails closed: it could denote a generated slot, whose index differs between a

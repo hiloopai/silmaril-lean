@@ -294,6 +294,12 @@ def refU : Target.ValType TIdx String := .ref ⟨false, .type (.id "u")⟩
 #guard stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[genF "t" (fnT .i32)]]
 #guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[genF "t" (fnT .i64)]]
 #guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[]]
+-- A reference declaring the stable name twice, the first identical: not stable across runs.
+#guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[genF "t" (fnT .i32), genF "t" (fnT .i32)]]
+#guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[genF "t" (fnT .i32)], [genF "t" (fnT .i32), .typeAlias "t" .i32]]
+-- The whole recursion group is compared: the same member in a different group differs.
+#guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)]
+  [[.types #[(some "t", fnT .i32), (some "t2", fnT .i64)]]]
 -- The two layers: a conflict refuses (inner `.error`); an unstable reference, a numeric
 -- index or a shared bucket is not checked (outer `.error`).
 #guard (checkGenerated {} [("<func:get>", fnT .i32)] [(0, [("<func:get>", fnT .i32)]), (1, [("<func:get>", fnT .i64)])])
