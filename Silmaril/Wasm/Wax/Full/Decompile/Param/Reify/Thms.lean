@@ -98,7 +98,7 @@ theorem reifies_call (C : Context) (f : Silmaril.Wasm.FuncIdx) (d : DefType)
     (hd : funcOfDef? d = some (ps, rs))
     (as : List (Reified C)) (hps : ps.toList = as.map fun a => Ty.num a.nt)
     (hrs : rs.toList = [Ty.num rt]) :
-    Reifies C (callCode f as) rt (callTerm f as) (callWax f as) :=
+    Reifies C (callCode f as) rt (callTerm f as) (reifiedCallWax f as) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_call C f d ps rs rt hf hd as hps hrs
 
 /-- **A binary operator on two reified operands of width `t` is reified**, with expression

@@ -183,7 +183,7 @@ theorem terms_args {C : Context} (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
 theorem assemble_call {C : Context} (tys' : List Silmaril.Wasm.SubType) (d : Nat)
     (f : FuncIdx) (as : List (Reified C)) :
     Convert.assemble tys' d (.call f) 0 (as.map fun a => ([], a.wax, [])) [] =
-      .ok ([], callWax f as, []) := by
+      .ok ([], reifiedCallWax f as, []) := by
   have hpre : ((as.map fun a => (([] : List (Wax.Full.Instr Wax.Full.Loc)), a.wax, ([] : List Nat))).zipIdx.filter
       fun ((p, _, _), _) => !p.isEmpty) = [] := by
     rw [List.filter_eq_nil_iff]
@@ -222,7 +222,7 @@ theorem reifies_call (C : Context) (f : FuncIdx) (d : DefType) (ps rs : Ty (.lis
     (rt : NumType) (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some (ps, rs))
     (as : List (Reified C)) (hps : ps.toList = as.map fun a => Ty.num a.nt)
     (hrs : rs.toList = [Ty.num rt]) :
-    Reifies C (callCode f as) rt (callTerm f as) (callWax f as) where
+    Reifies C (callCode f as) rt (callTerm f as) (reifiedCallWax f as) where
   check S g rest := by
     have hps' : ps.toList = (as.map (·.nt)).map (Ty.num ·) := by rw [hps, List.map_map]; rfl
     have htys : tys as = (as.map (·.nt)).map (Ty.num ·) := by simp [tys, List.map_map]

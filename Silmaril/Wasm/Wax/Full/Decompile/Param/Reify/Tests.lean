@@ -21,7 +21,7 @@ The functions are `f_0 : t_0`, `f_1 : t_1`, `f_2 : t_2`, `f_3 : t_3`, then one c
 is under test. The guards check four things:
 
 * **Argument order and zero arguments.** The body `call f_1; <(-3 : i64).rotl(x_1)>; call f_0`
-  decompiles to exactly `f_0(f_1(), (-3 : i64).rotl(x_1))`, as `callWax` predicts. That is a
+  decompiles to exactly `f_0(f_1(), (-3 : i64).rotl(x_1))`, as `reifiedCallWax` predicts. That is a
   zero-argument call as the first operand, and a constant-tree operand of the other type
   second. The swapped operand order is a different expression.
 * **Self-call.** A direct call to the caller itself decompiles as a call; there is no acyclicity

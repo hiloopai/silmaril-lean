@@ -105,8 +105,8 @@ theorem reifies_ktree (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32) (t
     have hcode : callCode ⟨Convert.idx j⟩ [ra, rb] = (KTree.call j a b).code := by
       simp [callCode, KTree.code, ra, rb]
     have hterm : callTerm ⟨Convert.idx j⟩ [ra, rb] = (KTree.call j a b).term := rfl
-    have hwax : callWax ⟨Convert.idx j⟩ [ra, rb] = (KTree.call j a b).wax := by
-      simp only [callWax, KTree.wax, List.map_cons, List.map_nil, ra, rb]
+    have hwax : reifiedCallWax ⟨Convert.idx j⟩ [ra, rb] = (KTree.call j a b).wax := by
+      simp only [reifiedCallWax, KTree.wax, List.map_cons, List.map_nil, ra, rb]
       show Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName
         (⟨Convert.idx j⟩ : Idx .func).toNat)))) _) = _
       rw [idx_toNat j hjl]

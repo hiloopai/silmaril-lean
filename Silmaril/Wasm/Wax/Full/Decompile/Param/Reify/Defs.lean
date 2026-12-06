@@ -76,7 +76,7 @@ def callTerm {C : Context} (f : Silmaril.Wasm.FuncIdx) (as : List (Reified C)) :
   .node (Fold.head (.call f)) 0 (as.map (·.term)) []
 
 /-- Its Wax expression: `f_f(w₁, …, wₙ)`. -/
-def callWax {C : Context} (f : Silmaril.Wasm.FuncIdx) (as : List (Reified C)) :
+def reifiedCallWax {C : Context} (f : Silmaril.Wasm.FuncIdx) (as : List (Reified C)) :
     Wax.Full.Instr Loc :=
   Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName f.toNat))))
     (as.map (·.wax)))
