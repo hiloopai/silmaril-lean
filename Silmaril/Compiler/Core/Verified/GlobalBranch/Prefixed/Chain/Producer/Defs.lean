@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Inline.Defs
 
@@ -101,5 +102,15 @@ def walkSourceInline {p loc marker ci source raw budget rows} (t : Tables)
     (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows) : Option Output := do
   let entries ← Continuation.Inline.reader t.uid underLimit fuel spine.readerPath spine.reader.source
   walkComputedSuffix t entries.lookup condition fuel spine
+
+/-- Derive the UID cache from the full source action traversal, including
+all checked prefix nodes, before the order pass. `t.children` is not used.
+UID assignments and the branch condition remain incoming scope facts. -/
+def walkDerivedCache {p loc marker ci source raw budget rows} (t : Tables)
+    (condition : Path → TypedProfile.Pure → Option Bool) (underLimit : Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows) : Option Output := do
+  let entries ← Continuation.Inline.reader t.uid underLimit fuel spine.readerPath spine.reader.source
+  let cache ← Continuation.ActionCache.derive (t.scope entries.lookup condition) fuel [] source
+  walkComputedSuffix {t with children := cache.cache} entries.lookup condition fuel spine
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

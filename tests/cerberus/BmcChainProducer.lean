@@ -54,6 +54,13 @@ private def insertStores (p : TypedProfile.FileProjection) : Option TypedProfile
     fun k => [(6,[93]),(9,12 :: ending.ids),(7,[12]),(8,ending.ids)].lookup k⟩
   let out ← walk t ending q.body.spine []
   let bad := {t with children := fun k => if k == 9 then some (ending.ids ++ [12]) else t.children k}
-  return out.actions == [(93,true),(12,true)] ++ ending.actions &&
+  -- Synthetic full scope for the same two-store body, with no supplied cache.
+  let relocated := (c.reader.body 2).sites.map (fun s => ([1,1] ++ s.path, s.id))
+  let uid := fun path => some ((uids.lookup path).getD (10000 + path.foldl (fun n i => n * 16 + i) 1))
+  let emits := [(41,93),(19,12)] ++ relocated.filterMap (fun (path,i) => (uid path).map (·,i))
+  let noCache : Tables := ⟨uid, fun i => emits.lookup i, fun _ => none⟩
+  let condition := fun path _ => if path == [1,1,0,0,1,1] then some true else none
+  let computed ← walkDerivedCache noCache condition true 128 q.body.spine
+  return computed == out && out.actions == [(93,true),(12,true)] ++ ending.actions &&
     out.po == [(93,5),(93,4),(93,3),(93,2),(93,12),(12,5),(12,4),(12,3),(12,2)] ++ ending.po &&
     (walk bad ending q.body.spine []).isNone) == some true

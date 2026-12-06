@@ -2,13 +2,14 @@ module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Inline.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
-open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline)
+open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline walkDerivedCache)
 
 private meta def fixture (kind : String) :=
   IO.FS.readFile s!"tests/cerberus/fixtures/global-reader-branch-{kind}-v1.sexp"
@@ -66,18 +67,21 @@ private meta def fixture (kind : String) :=
   let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
     throw (IO.userError "prefix-suffix producer composition")
   unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")
-  -- The unchanged raw-order receipt supplies no child UID cache. Build a
-  -- synthetic matching one from the resolved child lists, not the edges.
-  let some tree := Order.resolve (scope b) 128 [] c.reader.source | throw (IO.userError "resolve raw order")
-  let cache := fun i => tree.plan.reads.lookup i
+  -- No order-tree read requirements are used to construct the cache.
+  let some log := ActionCache.derive (scope b) 128 [] c.reader.source | throw (IO.userError "cache derivation")
+  let cache := ActionCache.Table.cache log
   let t := { tables with children := cache }
   let some computed := walkComputedSuffix t inline (condition b) 128 chain.body.spine |
     throw (IO.userError "computed reader order")
   unless computed.po == po && computed.actions == out.actions &&
-      walkSourceInline t (condition b) true 128 chain.body.spine == some computed do
+      walkSourceInline t (condition b) true 128 chain.body.spine == some computed &&
+      walkDerivedCache tables (condition b) true 128 chain.body.spine == some computed do
     throw (IO.userError "computed exact reader slice")
-  let some (corruptUid, ids) := tree.plan.reads.find? (fun x => x.2.length > 1) |
-    throw (IO.userError "expected a multi-action child cache")
+  let collided := { tables with uid := fun p => if p.isEmpty then uid [0] else uid p }
+  unless (walkDerivedCache collided (condition b) true 128 chain.body.spine).isNone do
+    throw (IO.userError "duplicate expanded UID accepted")
+  let some corruptUid := uid [0] | throw (IO.userError "missing left child UID")
+  let some ids := cache corruptUid | throw (IO.userError "missing left child cache")
   let broken := { t with children := fun i => if i == corruptUid then some ids.reverse else cache i }
   unless (walkComputedSuffix broken inline (condition b) 128 chain.body.spine).isNone &&
       (walkComputedSuffix t inline (condition (!b)) 128 chain.body.spine).any (fun o => o.po == po) do

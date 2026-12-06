@@ -100,4 +100,14 @@ theorem walkSourceInline_eq {p loc marker ci source raw budget rows} (t : Tables
     walkSourceInline t condition underLimit fuel spine = walkComputedSuffix t entries.lookup condition fuel spine := by
   simp [walkSourceInline, h]
 
+theorem walkDerivedCache_eq {p loc marker ci source raw budget rows} (t : Tables)
+    (condition : Path → TypedProfile.Pure → Option Bool) (underLimit : Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows)
+    (entries : Continuation.Inline.Entries) (log : Continuation.ActionCache.Table)
+    (hi : Continuation.Inline.reader t.uid underLimit fuel spine.readerPath spine.reader.source = some entries)
+    (hd : Continuation.ActionCache.derive (t.scope entries.lookup condition) fuel [] source = some log) :
+    walkDerivedCache t condition underLimit fuel spine =
+      walkComputedSuffix {t with children := log.cache} entries.lookup condition fuel spine := by
+  simp [walkDerivedCache, hi, hd]
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
