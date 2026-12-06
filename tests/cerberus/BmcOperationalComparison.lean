@@ -2,6 +2,7 @@ module
 
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -33,9 +34,38 @@ private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Progra
     throw (IO.userError "ranked cut CAT checks")
   pure ()
 
+private meta def checkPrefixed (c : TypedBranch.Capture) : IO Unit := do
+  let p := c.projection
+  unless (TypedBranch.Prefixed.check p).isNone do
+    throw (IO.userError "prefixed test: admitted the original unprefixed reader")
+  let some (.procedure loc marker rt args suffix) := p.file.funs.lookup p.reader |
+    throw (IO.userError "prefixed test: original typed procedure")
+  let store (g : Sym) : Body := .mk [] (.bound (.mk [] (.action (.mk .pos (.mk .unknown ()
+    (.store false (.mk [] .ctype (.val (.ctype (Mem.Concrete.intType []))))
+      (.mk [] (.object .pointer) (.sym g))
+      (.mk [] (.loaded .integer) (.val (.loaded (.specified (.integer 18))))) .na))))))
+  let body (g : Sym) : Body := .mk [] (.sseq (.mk [] (.base (none,.unit))) (store g) suffix)
+  let project (g : Sym) : Option TypedProfile.FileProjection := do
+    let file := {p.file with funs := p.file.funs.insert p.reader (.procedure loc marker rt args (body g))}
+    match h : Bmc.GlobalScalarInit.select file p.converter with
+    | some glob => some ⟨p.wire,file,p.converter,p.reader,glob,h⟩
+    | none => none
+  let some extended := project p.global.name | throw (IO.userError "prefixed test: extended projection")
+  let some q := TypedBranch.Prefixed.check extended | throw (IO.userError "prefixed test: typed selector")
+  let suffixRows := (TypedBranch.Prefixed.ReaderRows c.reader).map
+    (Silmaril.Compile.Core.Verified.StrongSequence.embed 1)
+  let wanted : List TypedBranch.SourceRow := ([0,0],.pos,.store .na) :: suffixRows
+  unless decide (q.rows = wanted) && q.value == 18 && q.suffix.compare == 17 &&
+      (TypedBranch.select extended).isNone do
+    throw (IO.userError "prefixed test: relocation, operands or legacy shape boundary")
+  let some wrong := project p.converter | throw (IO.userError "prefixed test: negative projection")
+  unless (TypedBranch.Prefixed.check wrong).isNone do
+    throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
+
 #eval show IO Unit from do
   let input ← fixture "typed"
   let some c := TypedBranch.decode input | throw (IO.userError "typed capture")
+  checkPrefixed c
   let .ok u := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
   let some sites := decode (← fixture "provenance") | throw (IO.userError "source occurrences")
   let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",

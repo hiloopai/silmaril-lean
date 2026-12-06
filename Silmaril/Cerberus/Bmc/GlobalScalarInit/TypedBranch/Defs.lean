@@ -158,10 +158,8 @@ def linkedLoad (global : Sym) (l : BodyRead.Load) : Bool :=
 /-- The only data projection drops the checked pure/administrative spine.
 The return wrapper is checked by reusing its reader parser on the existing
 final sequence and saved continuation, not by executing the reconstructed body. -/
-def select (p : FileProjection) : Option Reader := do
-  if !BodyRead.signature p.file p.reader then none else
-    let ci ← integerConverter p.file p.converter
-    let some (.procedure loc marker (.loaded .integer) [] full) := p.file.funs.lookup p.reader | none
+def selectSuffix (p : FileProjection) (loc : Loc) (marker : Option Nat) (ci : Sym) (full : Body) :
+    Option {r : Reader // r.source = full} := do
     let .mk ann (.sseq pattern start save) := full | none
     let .mk _ (.sseq (.mk _ (.base (none, .unit))) branch ret) := start | none
     let .mk _ (.sseq (.mk _ (.base (some cond, .loaded .integer))) (.mk _ (.bound cmp)) thenTest) := branch
@@ -186,9 +184,15 @@ def select (p : FileProjection) : Option Reader := do
         (([p.global.name, p.reader, p.converter, ci] ++ boundKeys).map Sym.key).Nodup then
       match hs : sites 128 [] full with
       | some [(gp, .pos, .load .na), (lp, .neg, .store .na), (rp, .neg, .store .na), (fp, .pos, .load .na)] =>
-        some ⟨guard, gp, k, left, lp, right, rp, result, fp, ci, full, hs⟩
+        some ⟨⟨guard, gp, k, left, lp, right, rp, result, fp, ci, full, hs⟩, rfl⟩
       | _ => none
     else none
+
+def select (p : FileProjection) : Option Reader := do
+  if !BodyRead.signature p.file p.reader then none else
+    let ci ← integerConverter p.file p.converter
+    let some (.procedure loc marker (.loaded .integer) [] full) := p.file.funs.lookup p.reader | none
+    return (← selectSuffix p loc marker ci full).val
 
 structure Capture where
   projection : FileProjection
