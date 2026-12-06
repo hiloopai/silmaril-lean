@@ -237,7 +237,6 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
       rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
     have hinl : inlineStatement (embedInstr l e).desc = false := by
       rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
-    unfold seqWithStep at hf
     simp only [hc, hb, gt_iff_lt, Nat.lt_irrefl, ite_false, Nat.sub_zero, Array.extract_size,
       Array.extract_size_left, Array.toList_empty, List.zip_nil_right] at hf
     obtain ⟨hEnv, hF0, hreach, hfa, hstk, hp0⟩ := hI
