@@ -1030,26 +1030,6 @@ def reservedTypeNames : List String :=
    "f64_u", "any", "array", "eq", "exn", "extern", "func", "i31", "nocont", "noexn", "noextern",
    "nofunc", "none", "struct", "atomic"]
 
-/-- Types and value-type aliases share one namespace, and each name is bound once
-(`add_alias`/`add_type` of Wax `v0.3.0`). Upstream registers the aliases first, in source order,
-then the types:
-* an alias whose name any type of the module bears is reported as a type, even when the alias
-  comes first; a repeated alias as an alias;
-* a type (in any `rec` group, or earlier in the same one) named like an earlier type.
-
-Reserved names are rejected before this (`collectTypes`). Functions and globals are another
-namespace. -/
-def checkTypeNames (typeNames aliasNames : List String) : Except String Unit := do
-  let mut seenAliases : List String := []
-  for n in aliasNames do
-    if typeNames.contains n then throw s!"A type named '{n}' is already bound."
-    if seenAliases.contains n then throw s!"A type alias named '{n}' is already bound."
-    seenAliases := n :: seenAliases
-  let mut seenTypes : List String := []
-  for n in typeNames do
-    if seenTypes.contains n then throw s!"A type named '{n}' is already bound."
-    seenTypes := n :: seenTypes
-
 /-- Explicit type definitions of a module, in order. -/
 def collectTypes (m : Module) : Except String (Array TypeEntry × List (String × ValType)) := do
   let aliases := m.filterMap fun
@@ -1058,11 +1038,13 @@ def collectTypes (m : Module) : Except String (Array TypeEntry × List (String �
   let groups := m.filterMap fun
     | .types g => some g
     | _ => none
-  for n in groups.flatten.map (·.name) ++ aliases.map (·.1) do
+  let typeNames := groups.flatten.map (·.name)
+  let aliasNames := aliases.map (·.1)
+  for n in typeNames ++ aliasNames do
     if reservedTypeNames.contains n then
       throw s!"'{n}' is a reserved built-in type name."
-  checkTypeNames (groups.flatten.map (·.name)) (aliases.map (·.1))
-  let names : Array (String × Unit) := (groups.flatten.map fun d => (d.name, ())).toArray
+  checkTypeNames typeNames aliasNames
+  let names : Array (String × Unit) := (typeNames.map fun n => (n, ())).toArray
   let env0 : Env := { aliases := aliases, types := names.map fun (n, _) =>
     { name := n, sub := ⟨true, [], .struct []⟩, groupSize := 0, fieldNames := [] } }
   let mut out : Array TypeEntry := #[]
@@ -1088,6 +1070,31 @@ def collectTypes (m : Module) : Except String (Array TypeEntry × List (String �
           throw s!"The type '{sup.name}' is final and cannot be extended; declare it 'open'."
       | none => pure ()
   return (out, aliases)
+where
+  /-- Types and value-type aliases share one namespace, and each name is bound once
+  (`add_alias`/`add_type` of Wax `v0.3.0`). Upstream registers the aliases first, in source order,
+  then the types; the loops below keep that order:
+  * an alias whose name any type of the module bears is reported as a type, even when the alias
+    comes first; a repeated alias as an alias;
+  * a type (in any `rec` group, or earlier in the same one) named like an earlier type.
+
+  `collectTypes` runs this after its reserved-name sweep, which checks every type name and then
+  every alias name before any duplicate. So for a module with both a reserved name and a repeated
+  name, which diagnostic comes first is not guaranteed to match upstream's alias-first phases
+  (upstream checks each name for both, alias by alias, then type by type). Only the verdict is the
+  same. Functions and globals are another namespace. It is a `where` helper of `collectTypes`
+  rather than a `private` definition because `collectTypes` is exposed. -/
+  checkTypeNames (typeNames aliasNames : List String) : Except String Unit := do
+    let types : Std.HashSet String := Std.HashSet.ofList typeNames
+    let mut seenAliases : Std.HashSet String := {}
+    for n in aliasNames do
+      if types.contains n then throw s!"A type named '{n}' is already bound."
+      if seenAliases.contains n then throw s!"A type alias named '{n}' is already bound."
+      seenAliases := seenAliases.insert n
+    let mut seenTypes : Std.HashSet String := {}
+    for n in typeNames do
+      if seenTypes.contains n then throw s!"A type named '{n}' is already bound."
+      seenTypes := seenTypes.insert n
 
 /-- The recursion groups of the explicit types. -/
 def explicitRecTypes (m : Module) (types : Array TypeEntry) : List Wasm.RecType := Id.run do
