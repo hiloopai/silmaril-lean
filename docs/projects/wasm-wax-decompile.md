@@ -582,6 +582,22 @@ and normalizes through character lists. Its one digit lemma is that `toString n`
 with `-`, `+` or `!`. Parsing the text back (task 30dccb84) and lowering (#8417) are the remaining
 stages.
 
+### Parametric parse equation
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Parse` proves `parseTokens_constToks`. For every
+`b : BitVec 32`, the production `parseTokens` reads the shared token stream
+`LexInt.constToks (decide (b.toInt < 0)) (toString b.toInt.natAbs)` back as `constAst b`, up to
+locations. `Decompile.Param.ParseString` composes it with the lexer lane's
+`LexInt.lex_constText`, which shows that the production `lex` of `constText b` is exactly that
+stream:
+
+- `parseString_constText`: `parseString (constText b)` equals `constAst b` up to locations;
+- `parseString_constText_sameUpToLoc`: the same, stated with `SameUpToLoc`;
+- `sourcePrefix_constI32`: the production prefix `RoundTrip.sourcePrefix` (`Convert.decompile`,
+  `Render.render`, `parseString`) of `constI32 b` returns `constAst b` up to locations.
+
+Lowering of the parsed AST back to the Core module is the remaining stage (#8417).
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
