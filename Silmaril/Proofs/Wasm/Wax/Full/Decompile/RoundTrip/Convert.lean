@@ -20,6 +20,6 @@ theorem singleI32Const_convert_forest :
         Convert.forest RoundTrip.singleI32Const.typeDefinitions 1 body =
           .ok ([Convert.intLit .i32 (BitVec.ofNat 32 7)], [])
     | _ => False := by
-  rw [Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldModule_tree] <;> rfl
+  rw [Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldModule_tree]; rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip
