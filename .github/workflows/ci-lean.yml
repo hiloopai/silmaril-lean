@@ -49,6 +49,7 @@ env:
     scripts/check-python-linked-for.py
     scripts/check-python-linked-list.py
     scripts/check-python-linked-next-break.py
+    scripts/check-python-nested-stock-arguments.py
     scripts/check-python-linked-parallel-assignment.py
     scripts/check-python-class-literal-unpack.py
     scripts/check-python-protected-name-augment.py

@@ -792,6 +792,7 @@ def lowerSetOperand (scope : Scope) (receivers : List Name) : (source : Source.E
       return ⟨.value operand.val, .value operand.property⟩
 
 inductive CallArgument (scope : Scope) where
+  | nestedStock (input : Core.Closure.Executor.NestedStockArgument)
   | value (operand : CallValue scope)
   | dictionaryGet (test : Core.Module.Dictionary.Get)
   | dictionaryDisplay (entries : List Core.Module.Dictionary.Entry)
@@ -813,6 +814,17 @@ inductive CallArgument (scope : Scope) where
       (read : AttributeRead scope) (arguments : List (CallValue scope))
 
 inductive ArgumentTranslation (scope : Scope) : Source.Expr → CallArgument scope → Prop where
+  | iterTuple {source elements items}
+      (site : CallExpression source "iter" [(.positional, .tuple elements)])
+      (read : GlobalReference scope "iter")
+      (checked : elements.mapM Dictionary.atom? = some items) (bounded : items.length ≤ 16) :
+      ArgumentTranslation scope source (.nestedStock (.iterTuple items))
+  | listRange {source inner arguments inputs}
+      (outer : CallExpression source "list" [(.positional, inner)])
+      (range : CallExpression inner "range" arguments)
+      (listRead : GlobalReference scope "list") (rangeRead : GlobalReference scope "range")
+      (checked : arguments.mapM exactIntActual? = some inputs) (bounded : inputs.length ≤ 3) :
+      ArgumentTranslation scope source (.nestedStock (.listRange inputs))
   | dictionaryGet {source test} (checked : Dictionary.checkedGet? scope source = some test) :
       ArgumentTranslation scope source (.dictionaryGet test)
   | dictionaryDisplay {source entries} (checked : source.mapM Dictionary.entry? = some entries) :
@@ -998,6 +1010,27 @@ def lowerCallArgument (scope : Scope) (receivers : ModuleReceivers) : (source : 
         | some display => return ⟨.callDictionary name reference display, .callDictionary (shapeArguments ▸ shape) checked⟩
         | none => throw (.scalar .expressionProfile)
       | [(.positional, inner)] =>
+        have unary : CallExpression source name [(.positional, inner)] := shapeArguments ▸ shape
+        if isIter : name = "iter" then
+          match tuple : inner with
+          | .tuple elements =>
+            match checked : elements.mapM Dictionary.atom? with
+            | some items =>
+              if bounded : items.length ≤ 16 then
+                have tupleCall : CallExpression source name [(.positional, .tuple elements)] := tuple ▸ unary
+                return ⟨.nestedStock (.iterTuple items),
+                  .iterTuple (isIter ▸ tupleCall) (isIter ▸ reference) checked bounded⟩
+            | none => pure ()
+          | _ => pure ()
+        if isList : name = "list" then
+          if let some ⟨("range", inputs), range⟩ := callExpression? inner then
+            if let some rangeRead := globalReference? scope "range" then
+              match checked : inputs.mapM exactIntActual? with
+              | some values =>
+                if bounded : values.length ≤ 3 then
+                  return ⟨.nestedStock (.listRange values),
+                    .listRange (isList ▸ unary) range (isList ▸ reference) rangeRead checked bounded⟩
+              | none => pure ()
         if let some ⟨(callee, fields), innerShape⟩ := callTargetExpression? inner then
           let some ⟨read, same⟩ := attributeRead? scope receivers.instances callee |
             throw (.scalar .expressionProfile)

@@ -24,7 +24,8 @@ open Silmaril.Languages.Python.Core.Closure.Executor
     evalClassPartWith expandClassStar evalClassWith afterClass evalFixedClassWith afterFixedClass
     evalMutationWith commitMutationWith afterMutation applyHeapUpdateWith dictionaryWith readDictionaryWith
     preparedClassBodyInputs finishPreparedClassBody evalPreparedClassBody
-    linkedHasattrOperands? linkedHasattrWith applyIteratorAction prepareLinkedIteration finishIterationStep
+    linkedHasattrOperands? linkedHasattrWith applyIteratorAction prepareLinkedIteration finishIterationStep applyNestedStock
+    prepareNestedStock NameRead
     invokeImmediate invokeStockExec invokeStockExecWith stockExecTarget
     prepareExecNamespace executeStockExecText runExecStatements prepareExecStatement checkExecSource ExecNamespace
     allocateReference createClosureWith applyDictionaryDisplay prepareDictionaryView invokeDictionaryView applyStockSet prepareStockSet invokeStockSet
@@ -880,6 +881,17 @@ private theorem evalWith_project {layout : Layout} (globals : GlobalLookup) (fra
     | error => rfl
     | ok values reached => exact applyListDisplay_project reached values
   | flatListDisplay items => exact applyFlatList_project heap _
+  | nestedStock input =>
+    have finiteHeap : preparation.project heap = heap.project := rfl
+    have ordinaryHeap : Preparation.ordinary.project heap.project = heap.project := rfl
+    simp only [Operand.prepareIn, Operand.evalWith, finiteHeap, ordinaryHeap]
+    cases prepareNestedStock heap.project
+        (fun name => (NameRead.global name).evalIn globals heap.project frame) input with
+    | error => rfl
+    | ok action =>
+      cases action with
+      | inl action => exact applyIteratorAction_project heap (.ok action)
+      | inr items => exact applyFlatList_project heap (.ok items)
   | textRsplit _ => exact applyFlatList_project heap _
   | flatListSliceChain plan => exact listSliceChain_project globals frame plan heap
   | augment op left right =>

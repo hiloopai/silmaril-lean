@@ -56,6 +56,7 @@ inductive SetSide where
   | attributeCall (read : Attribute) (arguments : List Core.Module.Functions.Operand)
 
 inductive Argument where
+  | nestedStock (input : Core.Closure.Executor.NestedStockArgument)
   | scalar (operand : Core.Module.Functions.Operand)
   | reciprocalDyadic (value : Silmaril.Numeric.Ieee754.F64.Finite)
   | dictionaryGet (test : Core.Module.Dictionary.Get)
@@ -268,6 +269,7 @@ def callArgument? {scope : Scope} : CallArgument scope → Option Argument
   | .dictionaryGet test => some (.dictionaryGet test)
   | .dictionaryDisplay entries => some (.dictionaryDisplay entries)
   | .flatListDisplay items => some (.flatListDisplay items)
+  | .nestedStock input => some (.nestedStock input)
   | .listIntIndex name _ index => some (.listIntIndex name index)
   | .setAlgebra op left right => return .setAlgebra op (← lowerSetSide left) (← lowerSetSide right)
   | .setDisplay items => some (.setDisplay items)
@@ -290,6 +292,10 @@ def callArgument? {scope : Scope} : CallArgument scope → Option Argument
   | .attributeCall read operands => (operands.mapM callValue?).map (.attributeCall (lowerAttribute read))
   | .callAttribute name _ read operands =>
     (operands.mapM callValue?).map (.callAttribute name (lowerAttribute read))
+
+def Argument.isNestedStock : Argument → Bool
+  | .nestedStock _ => true
+  | _ => false
 
 def Argument.isReciprocal : Argument → Bool
   | .reciprocalDyadic _ => true
@@ -789,6 +795,7 @@ def emitSetAlgebra {layout : Layout} (left right : Slot layout) (op : SetOperato
 
 def Argument.emit {layout : Layout} (destination scratch : Fin layout.locals) (next : Body layout) :
     Argument → Body layout
+  | .nestedStock input => .store (.local destination) (.nestedStock input) next
   | .scalar operand => .store (.local destination) operand.lower next
   | .reciprocalDyadic value => .store (.local destination) (.literal (.float64 value)) next
   | .dictionaryGet test => .store (.local destination) (.dictionaryGet test) next

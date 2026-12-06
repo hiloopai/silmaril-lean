@@ -20,4 +20,12 @@ def RangeCursor.advance (cursor : RangeCursor) : Option (Int × RangeCursor) :=
     some (cursor.current, { cursor with current := cursor.current + cursor.step })
   else none
 
+/-- Only an explicit materializing consumer may request this bounded result.
+Exceeding the bound refuses rather than returning a truncated list. -/
+def RangeCursor.collect (cursor : RangeCursor) : Nat → Option (List Int)
+  | 0 => if cursor.advance.isNone then some [] else none
+  | fuel + 1 => match cursor.advance with
+    | none => some []
+    | some (item, rest) => (rest.collect fuel).map (item :: ·)
+
 end Silmaril.Languages.Python.Core.Closure.Iterator

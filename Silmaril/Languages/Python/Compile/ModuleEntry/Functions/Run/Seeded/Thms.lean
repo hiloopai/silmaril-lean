@@ -1082,20 +1082,22 @@ theorem observeCapturedNestedEquality_lookupError {space : Namespace} {context :
 theorem observeModuleNestedCallIn_capturedLookupError {space : Namespace} {context : CallContext}
     {object : Core.Module.Dictionary.Object} {name : String} {arguments : List Argument} {error : ModuleFailure}
     (captured : context.frameBuiltins = some object) (numeric : arguments.any Argument.isReciprocal = false)
+    (stock : arguments.any Argument.isNestedStock = false)
     (checked : capturedNestedEquality? .discard name arguments = true)
     (lookup : capturedNativeRead (applyGlobalWrites space context.heap) context.heap object name = .error error) :
     observeModuleNestedCallIn space context .discard name arguments =
       (⟨.error error, [], none⟩, context.heap) := by
-  simp [observeModuleNestedCallIn, captured, Option.filter, numeric, capturedNestedRoute?, checked,
+  simp [observeModuleNestedCallIn, captured, Option.filter, stock, numeric, capturedNestedRoute?, checked,
     observeCapturedNestedEquality, lookup]
 
 theorem observeModuleNestedCallIn_missing {space : Namespace} {context : CallContext}
     {destination : Core.Module.Functions.Destination} {name : String} {arguments : List Argument}
+    (stock : context.frameBuiltins.filter (fun _ => arguments.any Argument.isNestedStock) = none)
     (ambient : context.frameBuiltins.filter (fun _ => arguments.any Argument.isReciprocal) = none)
     (outside : context.frameBuiltins.filter (fun _ => capturedNestedRoute? space context destination name arguments) = none)
     (missing : space.lookupGlobal name = none) : observeModuleNestedCallIn space context destination name arguments =
       (⟨.error (.raised (.runtime (.nameError name))), [], none⟩, context.heap) := by
-  simp [observeModuleNestedCallIn, ambient, outside, missing]
+  simp [observeModuleNestedCallIn, stock, ambient, outside, missing]
 
 theorem observeModuleNestedCallIn_other {space : Namespace} {context : CallContext}
     {outer inner : String} {callee : Value} {arguments : List Core.Module.Functions.Operand} {expected : Int}
@@ -1110,7 +1112,10 @@ theorem observeModuleNestedCallIn_other {space : Namespace} {context : CallConte
       ([.call inner arguments, .scalar (.literal (.int expected))] : List Argument).any Argument.isReciprocal) = none := by
     cases context.frameBuiltins <;> rfl
   unfold observeModuleNestedCallIn
-  rw [noReciprocal, notCaptured]
+  have noStock : context.frameBuiltins.filter (fun _ =>
+      ([.call inner arguments, .scalar (.literal (.int expected))] : List Argument).any Argument.isNestedStock) = none := by
+    cases context.frameBuiltins <;> rfl
+  rw [noStock, noReciprocal, notCaptured]
   have notLinkedSite : linkedTextEquality? outer [.call inner arguments, .scalar (.literal (.int expected))] = false := by
     by_cases name : outer = "___assertEqual" <;> simp [name, linkedTextEquality?, notLinked]
   simp [observeNestedCallIn, found, outside, notLinkedSite]

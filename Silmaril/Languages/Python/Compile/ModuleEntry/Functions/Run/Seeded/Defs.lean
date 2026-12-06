@@ -1116,6 +1116,7 @@ def observeUpdateSequence (space : Namespace)
   (value.prepare (Core.Module.SeededCall.readTupleItem space) Value.tupleElement? .unsupported).map .updateSequence
 
 def observeArgument (space : Namespace) : Argument → Result × List CallEvent
+  | .nestedStock _ => (.error .unsupported, [])
   | .setAlgebra .. | .setDisplay _ | .flatListDisplay _ | .dictionaryDisplay _ | .dictionaryNot _ | .callDictionary .. | .callIndex .. =>
     (.error .unsupported, [])
   | .argumentTuple items => (observeArgumentTuple space items, [])
@@ -1327,6 +1328,16 @@ def observeArgumentIn (space : Namespace) (context : CallContext) (argument : Ar
   | .scalar operand =>
     (((lowerCallOperand operand).eval space #v[]).mapError .ofCall, [], context.heap)
   | .reciprocalDyadic value => (.ok (.float64 value), [], context.heap)
+  | .nestedStock input =>
+    let read name := match readIndexedReceiver (applyGlobalWrites space context.heap) context name with
+      | .ok value => (ordinaryValue? value).elim (.error .unsupportedPreparedCall) .ok
+      | .error (.raised (.runtime error)) => .error (.defined error)
+      | .error _ => .error .unsupportedPreparedCall
+    let checked := Core.Closure.Executor.prepareNestedStock context.heap read input
+    match Core.Closure.Executor.applyNestedStock .ordinary context.heap checked with
+    | .ok value heap => (.ok (seededValue value), [], heap)
+    | .error (.defined error) heap => (.error (.ofCall (callbackError space error)), [], heap)
+    | .error _ heap => (.error .unsupported, [], heap)
   | .dictionaryDisplay entries =>
     let (object, heap) := context.heap.materializeDictionary entries
     (.ok (.dictionary object), [], heap)
@@ -1553,11 +1564,24 @@ def allowsEscapedArgument : Core.Module.Functions.Destination → Value → Bool
   | .discard, .helper .assertEqual => true
   | _, _ => false
 
+/-- Transport already-reached stock objects without copying or reacquiring them. -/
+def stockObjectArgument? : Value → Option Core.Module.Functions.Operand
+  | .tupleIterator iterator => some (.literal (.tupleIterator iterator))
+  | .flatList object => some (.literal (.flatList object))
+  | _ => none
+
 /-- Dispatch a saved outer target after preparing its nested arguments. -/
 def invokeNestedTarget (space : Namespace) (context : CallContext)
     (callee : Value) (values : List Value) : Except ModuleFailure CallObservation × Heap :=
   match callee, values with
   | .function closure, [.float64 value] => invokePublishedFloat space context closure [.float64 value]
+  | .function closure, _ :: _ =>
+    match values.mapM stockObjectArgument? with
+    | some arguments =>
+      if context.frameBuiltins.isNone && context.acceptsPublishedCall closure arguments.length then
+        observeDirectCall space (ordinaryCall space context closure arguments)
+      else (.error .unsupported, context.heap)
+    | none => let (result, heap) := invokeDescriptor context.heap callee values context.frameBuiltins; (.ok result, heap)
   | .linkedClass definition, _ => invokeOrdinaryValue space context (.linkedClass definition) values
   | .linkedInstance instanceValue, _ => invokeLinkedInstance space context instanceValue values
   | .boundMethod method, _ => invokeOrdinaryValue space context (.boundMethod method) values
@@ -1907,7 +1931,14 @@ def observeLinkedTextActual (space : Namespace) (context : CallContext) (name : 
 helper bridge and other nested shapes retain their original routes. -/
 def observeModuleNestedCallIn (space : Namespace) (context : CallContext)
     (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Argument) : Effect × Heap :=
-  if let some object := context.frameBuiltins.filter (fun _ => arguments.any Argument.isReciprocal) then
+  if let some object := context.frameBuiltins.filter (fun _ => arguments.any Argument.isNestedStock) then
+    match capturedNativeRead (applyGlobalWrites space context.heap) context.heap object name with
+    | .error failure => (⟨.error failure, [], none⟩, context.heap)
+    | .ok callee =>
+      if arguments.all Argument.isNestedStock then
+        observeRemainingCallIn space context destination name callee [] arguments
+      else (⟨.error .unsupported, [], none⟩, context.heap)
+  else if let some object := context.frameBuiltins.filter (fun _ => arguments.any Argument.isReciprocal) then
     match arguments.mapM CapturedNativeOperand.fromReciprocalArgument? with
     | some operands => observeCapturedNativeCall space context object destination name operands
     | none => (⟨.error .unsupported, [], none⟩, context.heap)

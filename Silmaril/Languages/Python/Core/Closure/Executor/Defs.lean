@@ -4,6 +4,7 @@ public import Silmaril.Languages.Python.Core.Closure.Class.Prepared.Defs
 public import Silmaril.Languages.Python.Core.Closure.ColdPackage.Defs
 public import Silmaril.Languages.Python.Core.Closure.Dispatch.Defs
 public import Silmaril.Languages.Python.Core.Closure.Iterator.Defs
+public import Silmaril.Languages.Python.Core.Closure.Iterator.RangeCursor.Defs
 public import Silmaril.Languages.Python.Core.Closure.Try.Finally.Defs
 public import Silmaril.Languages.Python.Core.Closure.TupleEquality.Defs
 public import Silmaril.Languages.Python.Core.ExecText.Defs
@@ -87,7 +88,14 @@ structure ExplicitTypeNew (layout : Layout) where
   bases : NameRead layout
   namespaceArg : NameRead layout
 
+/-- Exact stock operands for the bounded nested-call path. The range case
+only denotes the explicit consumer, never a `range` argument on its own. -/
+inductive NestedStockArgument where
+  | iterTuple (items : List Core.Module.TupleDispatch.Element)
+  | listRange (inputs : List Int)
+
 inductive Operand (layout : Layout) where
+  | nestedStock (input : NestedStockArgument)
   | preparedClassBody (receiver : NameRead layout) (plan : Class.Prepared.Plan)
   | explicitTypeNew (call : ExplicitTypeNew layout)
   | stockTypeCall (call : StockTypeCall layout)
@@ -1184,6 +1192,28 @@ def invokeStockRange {Input : Type} (heap : Heap) (project : Input → Option Va
     (arguments : List Input) : Except Failure Value :=
   (prepareStockRange heap project arguments).bind fun _ => .error .unsupportedPreparedCall
 
+/-- Resolve each saved callee before its operands. The explicit list consumer
+checks the inner constructor before applying its bounded materialization. -/
+def prepareNestedStock (heap : Heap) (read : String → Except Failure Value) :
+    NestedStockArgument → Except Failure (Iterator.Action ⊕ List Core.Module.TupleDispatch.Element)
+  | .iterTuple items => do
+    let .stockIterator .iter ← read "iter" | throw .unsupportedPreparedCall
+    return .inl (← Iterator.acquire heap (.tuple items))
+  | .listRange inputs => do
+    let outer ← read "list"
+    let .stockBuiltin .range ← read "range" | throw .unsupportedPreparedCall
+    let input ← prepareStockRange heap some (inputs.map Value.int)
+    let .stockListClass := outer | throw .unsupportedPreparedCall
+    let cursor : Iterator.RangeCursor := ⟨input.start, input.stop, input.step⟩
+    let some items := cursor.collect 64 | throw .unsupportedPreparedCall
+    return .inr (items.map Core.Module.TupleDispatch.Element.int)
+
+def applyNestedStock {H : Type} (ops : Preparation H) (heap : H) :
+    Except Failure (Iterator.Action ⊕ List Core.Module.TupleDispatch.Element) → EStateM.Result Failure H Value
+  | .error failure => .error failure heap
+  | .ok (.inl action) => applyIteratorAction ops heap (.ok action)
+  | .ok (.inr items) => applyFlatList ops heap (.ok items)
+
 /-- A normal callback result raises the configured assertion. A matching
 exception returns None. Other failures leave with their reached heap. -/
 def settleNativeExpectation {H Result : Type} (expected : List ExceptionClass) (onReturn : Option String) :
@@ -1993,6 +2023,8 @@ def evalListSliceChain {H : Type} (ops : Preparation H) (globals : GlobalLookup)
 def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (frame : Frame layout) :
     Operand layout → EStateM Failure H Value
   | .preparedCall callee arguments => evalPreparedCall ops globals frame callee arguments
+  | .nestedStock input => fun heap => applyNestedStock ops heap
+      (prepareNestedStock (ops.project heap) (fun name => (NameRead.global name).evalIn globals (ops.project heap) frame) input)
   | .tupleLen callee actual => evalTupleLen ops globals frame callee actual
   | .classTest callee subject expected => evalClassTest ops globals frame callee subject expected
   | .binaryInt op left right => do
@@ -2672,6 +2704,9 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
       (expected : List (PreparedArgument layout)) :
       EvaluatesIn globals frame heap (.classTest callee subject expected)
         (evalClassTest Preparation.ordinary globals frame callee subject expected heap)
+  | nestedStock (heap : Heap) (input : NestedStockArgument) :
+      EvaluatesIn globals frame heap (.nestedStock input) (applyNestedStock .ordinary heap
+        (prepareNestedStock heap (fun name => (NameRead.global name).evalIn globals heap frame) input))
   | preparedCall (heap : Heap) (callee : NameRead layout) (arguments : List (PreparedArgument layout)) :
       EvaluatesIn globals frame heap (.preparedCall callee arguments)
         (evalPreparedCall Preparation.ordinary globals frame callee arguments heap)
