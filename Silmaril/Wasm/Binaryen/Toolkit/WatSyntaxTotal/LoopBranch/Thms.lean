@@ -15,8 +15,9 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.LoopBranch.Readback
   theorem. It counts the function's implicit label, so a body starts at depth 1, and it fails
   outside the profile's forms (`not_inScope_brTable`, `not_inScope_return`).
 
-`br_table` has no production parser case: no canonical read-back of it is claimed. Operand stacks
-and branch result types are not checked: text read-back, not validation.
+`br_table` has no case in the canonical parser (`parseCanonical?` rejects it, and
+`parseSupported?` falls back to `Source.module?`): no read-back theorem here covers it. Operand
+stacks and branch result types are not checked: text read-back, not validation.
 -/
 
 @[expose] public section

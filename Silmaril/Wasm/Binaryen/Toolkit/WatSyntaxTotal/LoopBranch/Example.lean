@@ -18,9 +18,9 @@ public meta import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.LoopBranch.Defs
 A kernel theorem gives the round trip through canonical Core WAT with exact `Core` equality, with
 no branch-scope premise. Separately, both bodies are `BranchesInScope`, counting the function's
 implicit label (`count_inScope`, `brk_inScope`). `br 0` at the top of a body is in scope (the
-function label) and `br 1` is not (`top_br0_inScope`, `top_br1_not_inScope`). The production
-parser boundary is pinned: `br_table 0 0` is built (`#guard`) but not parsed
-(`brTable_not_parsed`). -/
+function label) and `br 1` is not (`top_br0_inScope`, `top_br1_not_inScope`). The
+canonical-parser boundary is pinned: `br_table 0 0` is built (`#guard`) but rejected by the
+canonical sequence parser (`brTable_not_parsed`). -/
 
 @[expose] public section
 
@@ -171,10 +171,11 @@ theorem top_br1_not_inScope : ¬ InScope 1 (.br (lbl 1)) := by
   | leaf h => cases h with
     | num h => cases h
 
-/-! ## Production parser boundary: `br_table`
+/-! ## Canonical-parser boundary: `br_table`
 
-The builder emits `br_table` (executable pin below); the production parser has no case for it
-(kernel theorem). -/
+The builder emits `br_table` (executable pin below); the canonical sequence parser has no case
+for it (kernel theorem). `parseSupported?` would fall back to `Source.module?`, which these proofs
+do not use. -/
 
 theorem brTable_not_parsed :
     (parseInstructions? [Text.K "br_table", Text.K "0", Text.K "0"]).isNone = true := by

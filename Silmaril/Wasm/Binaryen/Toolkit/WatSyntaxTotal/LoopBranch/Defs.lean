@@ -21,10 +21,13 @@ function body at depth **1**, for the implicit function label of the specificati
 (`Validation/Modules.lean`: function bodies are typed under `labels := [results]`). This is label
 scope only, not validation: operand stacks and branch result types are not checked.
 
-**Production parser boundary.** `br_table` is excluded: `instructionSyntax?` emits
-`br_table l* l`, but `parseInstructionsFuel?` has no `br_table` case, so the token falls to
-`parseNullary? "br_table"`, which is `none`. No canonical read-back of `br_table` exists without a
-parser change.
+**Canonical-parser boundary.** `br_table` is excluded from this profile: `instructionSyntax?`
+emits `br_table l* l`, but the canonical sequence parser `parseInstructionsFuel?` has no
+`br_table` case, so the token falls to `parseNullary? "br_table"`, which is `none`, and
+`parseCanonical?` rejects any tree containing it. `parseSupported?` then falls back to
+`Source.module?`, which does have a `br_table` case. The read-back theorems here go through the
+canonical parser only, so they cannot cover `br_table`; read-back through the fallback is outside
+this file.
 -/
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
