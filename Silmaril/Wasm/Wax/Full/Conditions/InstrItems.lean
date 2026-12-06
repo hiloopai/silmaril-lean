@@ -26,4 +26,13 @@ theorem instrItems_mk (d : InstrDesc Loc) (info : Loc) (hints : Hints)
   rw [instrItems.eq_2 d info hints hd,
     List.flatMap_subtype (g := instrItems) (fun _ _ => rfl), List.unattach_attach]
 
+/-- A compositional sufficient condition for an empty result: an ordinary node (not
+`ifAnnotation`) whose children all have no items has none. -/
+theorem instrItems_mk_eq_nil (d : InstrDesc Loc) (info : Loc) (hints : Hints)
+    (hd : ∀ c th el, d ≠ .ifAnnotation c th el)
+    (h : ∀ c ∈ instrChildren d, instrItems c = []) :
+    instrItems (.mk d info hints) = [] := by
+  rw [instrItems_mk d info hints hd, List.flatMap_eq_nil_iff]
+  exact h
+
 end Silmaril.Wasm.Wax.Full.Conditions
