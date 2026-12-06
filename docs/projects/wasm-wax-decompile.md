@@ -720,6 +720,31 @@ and unsigned `div`, `rem` and `shr` counted separately.
 `BinOp.Tests` pins the rendered text of representative operators as executable regressions.
 Arbitrary operator trees, rendering and parse-back, lowering and bytes are not covered.
 
+### Any integer operator tree over two parameters
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTree` generalizes the binary operator profile to nested
+expressions. An `OpTree` is a leaf `param k` (`k : Fin 2`) or a node `bin o a b` for any integer
+binary operator. `treeMod t (e.code t)` is the exported `[t, t] → [t]` function whose body is the
+tree's post-order stack code. `decompile_treeMod` proves that the production `Convert.decompile`
+returns `treeAst t e` for every `t` and every tree, with no hypotheses: the body is one nested
+Wax expression, `OpTree.wax e`.
+
+The proof runs each production stage that reads the body by induction over the tree:
+
+* the validator's sequence checker (`checkSeq`);
+* the typed fold oracle (`foldSeq`), which recovers one term per tree;
+* the conversion of terms (`Convert.term` and `assemble`), which keeps every operand explicit
+  and emits no statements.
+
+Module-level steps do not depend on the body and are closed by kernel evaluation. The binary
+operator profile is the instance `bin o (param 0) (param 1)` (`binOpMod_eq_treeMod`,
+`binOpAst_eq_treeAst`). `OpTree.Tests` pins the rendered text of nested trees, parentheses
+included, as executable regressions. The following are not covered:
+
+* rendering and parse-back;
+* more parameters, other value types, and unary, comparison and conversion operators;
+* lowering and bytes.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
