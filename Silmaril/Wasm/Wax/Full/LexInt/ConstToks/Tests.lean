@@ -10,8 +10,8 @@ meta import Silmaril.Wasm.Wax.Full.Lex.Defs
 
 `#guard` runs in the interpreter, not the kernel: these check that `constToks` is the production
 `lex` of `Decompile.Param.constText b` for representative literals (zero, small, large, both
-extremes, negative, every digit count from 1 to 10 in both signs), and that the prefix text is exactly the template's. The kernel equation is
-a separate theorem. -/
+extremes, negative, and every digit count from 1 to 10 in both signs), and that the prefix text
+is exactly the template's. The kernel equation is a separate theorem. -/
 
 namespace Silmaril.Wasm.Wax.Full.LexInt.ConstToks.Tests
 
