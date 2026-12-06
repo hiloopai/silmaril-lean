@@ -1748,8 +1748,14 @@ Linked functions can iterate exact text (up to 128 code points), flat tuples
 (up to eight elements), or a fresh display of up to eight integer literals.
 The source is evaluated once, before the first assignment to the loop target.
 The target is a resolved closure slot; iteration does not publish it as a
-module binding. A live list loaded by name does not qualify for the fresh-list
-path: snapshotting that list could miss mutations through aliases.
+module binding. A reached stock list loaded by name takes the live iterator
+path instead. It allocates a stock list iterator once; an already reached
+stock list or tuple iterator is reused at its current position. Each advance
+reads the reached heap and commits the cursor update before binding the loop
+target. In particular, an append through an alias can be seen by later advances,
+but an exhausted list iterator stays exhausted. A loop can guard its body with
+`name > 0` on a resolved exact integer and update that slot with checked integer
+augmentation.
 
 The same-frame cursor runs `else` only on exhaustion. `continue` advances the
 current loop; `break` bypasses its `else`. A return or delivered exception
