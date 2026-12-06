@@ -497,6 +497,14 @@ with zero holes, no arguments, and no structured bodies. The equation uses the p
 `foldModule?` definition and the actual fixture function. It leaves parser recognizers with task
 30dccb84 and lowering with #8417.
 
+The following conversion-prefix slice reuses that exact folded forest and evaluates the production
+`Convert.forest` entry point with `singleI32Const.typeDefinitions` and depth `1`. Its kernel theorem
+states that the actual singleton forest converts to one generated `i32` literal instruction with
+no preceding statements or label uses. This is a conversion-prefix equation only. It does not
+evaluate the full `Convert.decompile` validation and module assembly path, and it makes no parser,
+byte, lowering or general round-trip claim. The regression target is
+`+Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.ConvertTests`.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
