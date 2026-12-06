@@ -2,7 +2,7 @@ module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Inline.Thms
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache.Alignment.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
@@ -13,6 +13,16 @@ open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuff
 
 private meta def fixture (kind : String) :=
   IO.FS.readFile s!"tests/cerberus/fixtures/global-reader-branch-{kind}-v1.sexp"
+
+private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges) : IO Unit := do
+  match he : eval s 128 [] body, ht : Order.resolve s 128 [] body, hc : ActionCache.derive s 128 [] body with
+  | some e, some tree, some cache =>
+    if nd : tree.plan.ids.Nodup then
+      have _proved := ActionCache.replay_derived s 128 [] body e tree cache he ht hc nd
+      unless (tree.replay cache.cache).any (fun p => p.po == po && p.ids == e.actions.map Prod.fst) do
+        throw (IO.userError "same-fuel replay")
+    else throw (IO.userError "reader emission collision")
+  | _, _, _ => throw (IO.userError "independent source traversals")
 
 #eval show IO Unit from do
   let some c := TypedBranch.decode (← fixture "typed") | throw (IO.userError "typed source")
@@ -64,6 +74,8 @@ private meta def fixture (kind : String) :=
   let some chain := TypedBranch.Prefixed.Chain.check c.projection 0 | throw (IO.userError "empty chain")
   let .ok skeleton := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
   let po := Projected.restrict readerIds skeleton.rawPo
+  checkAligned (scope b) c.reader.source po
+  checkAligned (scope (!b)) c.reader.source po
   let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
     throw (IO.userError "prefix-suffix producer composition")
   unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")

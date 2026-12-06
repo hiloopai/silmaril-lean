@@ -61,6 +61,13 @@ private def insertStores (p : TypedProfile.FileProjection) : Option TypedProfile
   let noCache : Tables := ⟨uid, fun i => emits.lookup i, fun _ => none⟩
   let condition := fun path _ => if path == [1,1,0,0,1,1] then some true else none
   let computed ← walkDerivedCache noCache condition true 128 q.body.spine
-  return computed == out && out.actions == [(93,true),(12,true)] ++ ending.actions &&
+  let root := q.body.spine.readerPath
+  let source := q.body.spine.reader.source
+  let inline ← TypedBranch.Continuation.Inline.reader uid true 128 root source
+  let scope := noCache.scope inline.lookup condition
+  let cache ← TypedBranch.Continuation.ActionCache.derive scope 128 [] q.source
+  let tree ← TypedBranch.Continuation.Order.resolve scope 126 root source
+  let suffix ← tree.replay cache.cache
+  return suffix.po == ending.po && computed == out && out.actions == [(93,true),(12,true)] ++ ending.actions &&
     out.po == [(93,5),(93,4),(93,3),(93,2),(93,12),(12,5),(12,4),(12,3),(12,2)] ++ ending.po &&
     (walk bad ending q.body.spine []).isNone) == some true

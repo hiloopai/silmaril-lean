@@ -37,14 +37,33 @@ actual evaluated visit, not to a final order or activity equivalence.
 The executable composition independently compares the read lists and checks
 UID and emitted-ID uniqueness; it does not assume that these checks pass.
 
-The remaining structural obligation is to derive every `ReadOrigin` from
-successful source/order traversals (including the fuel shift through the
-prefix), rather than to require the executable local list checks. For the
-prefix, the named reconciliation is that each bound-store child yields the
-singleton emitted leaf and the right child yields the recursive suffix of
-the full static inventory, in order. Actual UID allocation, SSA/condition
-provenance, the final action-map join, dependency projection, and full
-upstream/installed SMT parity remain separate.
+## Structural read origins
+
+`ActionCache.align` (in `ActionCache/Alignment/Thms.lean`) proves by induction on remaining fuel that
+successful `Continuation.eval` and `Order.resolve` on the same scoped body
+produce equal full ordered ID lists. It constructs the source visit log and
+proves every order read's `ReadOrigin`. For a sequence, the two new reads
+use the roots of the actual child visits and the inductive ID equalities.
+It concatenates both conditional arms without filtering inactive actions;
+unary wrappers and virtual `save`/`run` children keep their own paths. A
+second list induction handles `unseq`, and the admitted silent `case` and
+`nd` forms. Neither traversal calls the other.
+
+`replay_derived` therefore needs only successful common-fuel traversals,
+a successful source-derived cache (which has checked occurrence UID
+freshness), and distinct emitted IDs. It does not take a read-origin or
+list-matching premise. `Spine.readerVisits` embeds the reader visit log
+in any checked prefix traversal: starting with fuel `n + stores.length`
+leaves exactly `n` at the relocated reader. `Spine.replay_reader` uses this
+subvisit result to prove reader replay from the full body cache at the
+remaining fuel. The executable still checks the lists and has not been
+changed to use the reduced suffix fuel; relating its separate full-fuel
+suffix call to the reduced-fuel one would need a fuel-stability theorem.
+The existing prefix checks are also retained.
+
+Actual upstream UID allocation, SSA and condition provenance, final action
+map and dependency projection, coverage beyond the common accepted
+fragment, and full upstream/installed SMT parity remain separate.
 
 The unchanged empty-prefix activity and raw-order receipts are checked with
 derived tables. A synthetic duplicate UID is rejected, and a permuted cache
