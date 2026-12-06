@@ -38,7 +38,7 @@ theorem singleI32Const_funcField_eq :
     | _ => False := by
   rfl
 
-theorem singleI32Const_decompile_of_input {v} 
+theorem singleI32Const_decompile_of_input {v}
     (h : Input.ofModule RoundTrip.singleI32Const = .ok v) :
     Convert.decompile RoundTrip.singleI32Const = .ok singleI32Const_decompiled := by
   unfold Convert.decompile

@@ -5,6 +5,7 @@ import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.ModuleThms
 namespace Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Tests
 
 open Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
+open Silmaril.Wasm.Wax.Full.Decompile
 
 example :
     match singleI32Const.funcs with
