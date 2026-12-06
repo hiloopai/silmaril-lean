@@ -1,0 +1,124 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -392,7 +392,19 @@
+
+   bmc_debug_print 3 "ADDING BINDINGS";
+   (* Add bindings *)
+-  Solver.add g_solver (Option.get final_state.bindings);
++  let queued = Option.get final_state.bindings in
++  (match Sys.getenv_opt "SILMARIL_BMC_POINTER_SUPPORT_V1" with
++   | None -> Solver.add g_solver queued
++   | Some _ ->
++     let open MemoryAssertionCapture in
++     let _, same_queue = match final_state.guard_bindings with
++       | Some q -> q | None -> reject "missing BindLet queue" in
++     let ids = List.map ast_id in
++     if ids same_queue <> ids queued then reject "BindLet snapshot identity";
++     let before = Solver.get_assertions g_solver in
++     Solver.add g_solver queued;
++     if ids (Solver.get_assertions g_solver) <> ids (before @ queued)
++     then reject "installed BindLet order/identity");
+   Solver.add g_solver (Option.get final_state.ret_bindings);
+
+   Solver.push g_solver;
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -444,7 +444,8 @@
+   type location = int * int * Expr.expr
+   let report : (row list * group list * location list * Expr.expr list * int) option ref = ref None
+   let enabled () = Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" <> None ||
+-    Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" <> None
++    Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" <> None ||
++    Sys.getenv_opt "SILMARIL_BMC_POINTER_SUPPORT_V1" <> None
+   let reset () = report := None
+   let reject what = failwith ("memory assertions v1: unsupported " ^ what)
+   let packed f xs = "(" ^ String.concat " " (List.map f xs) ^ ")"
+@@ -456,7 +457,29 @@
+     else reject "symbol kind"
+   let ast_id e = AST.get_id (Expr.ast_of_expr e)
+
+-  let emit_one path fn prefix queue rows groups locations generic common_count =
++  let pointer_bindings rows raw queued =
++    if List.length raw <> List.length queued then reject "BindLet count";
++    let pointer i = match List.filter (fun (aid,_,_,_,_,_,_) -> aid = i) rows with
++      | [(_,_,_,_,_,ptr,_)] -> ptr | _ -> reject "pointer row" in
++    let rec matches lhs e =
++      match FuncDecl.get_decl_kind (Expr.get_func_decl e), Expr.get_args e with
++      | Z3enums.OP_EQ, [a;b] when Expr.equal a lhs -> [b]
++      | Z3enums.OP_AND, args -> List.concat_map (matches lhs) args
++      | Z3enums.OP_IMPLIES, [_;body] -> matches lhs body
++      | _ -> [] in
++    let find lhs =
++      let found = List.concat (List.mapi (fun slot e ->
++        List.map (fun rhs -> (slot,e,List.nth queued slot,rhs)) (matches lhs e)) raw) in
++      match found with [entry] -> entry | _ -> reject "unique pointer BindLet producer" in
++    let (_,_,_,alias) = find (pointer 2) in
++    let entry role lhs rhs =
++      let slot, raw, queued, actual_rhs = find lhs in
++      if not (Expr.equal actual_rhs rhs) then reject "pointer producer RHS identity";
++      (role,slot,raw,queued) in
++    entry "global" alias (pointer 1) :: entry "1" (pointer 1) (pointer 0) ::
++      List.map (fun i -> entry (string_of_int i) (pointer i) alias) [2;3;4;5]
++
++  let emit_one ?pointer path fn prefix queue rows groups locations generic common_count =
+       let local table key add = match Hashtbl.find_opt table key with
+         | Some id -> id
+         | None ->
+@@ -523,11 +546,19 @@
+         then reject "mem_bindings queue identity";
+         [string_of_int slot; string_of_int index; ref_term e] in
+       let rows_wire = tack "rows" [packed row rows] in
+-      let header, payload = match locations with
+-        | None -> "(memory-assertions-v1",
+-          tack "groups" [packed (fun (name, xs) -> tack name [packed (fun (aid,e) ->
+-            packed Fun.id (string_of_int aid :: assertion e)) xs]) groups]
+-        | Some ps -> "(same-loc-v1", tack "pairs" [packed (fun (a,b,e) ->
++      let groups_wire groups = packed (fun (name, xs) -> tack name [packed (fun (aid,e) ->
++        packed Fun.id (string_of_int aid :: assertion e)) xs]) groups in
++      let header, payload = match pointer, locations with
++        | Some (raw,queued), None ->
++          let producers = pointer_bindings rows raw queued in
++          let producers_wire = packed (fun (role,slot,r,q) -> tack role
++            [string_of_int slot; ref_term r; ref_term q]) producers in
++          "(pointer-support-v1", tack "support"
++            [string_of_int (List.length raw); producers_wire;
++             groups_wire (List.filter (fun (k,_) -> k = "base" || k = "max") groups)]
++        | Some _, Some _ -> reject "mixed capture"
++        | None, None -> "(memory-assertions-v1", tack "groups" [groups_wire groups]
++        | None, Some ps -> "(same-loc-v1", tack "pairs" [packed (fun (a,b,e) ->
+           packed Fun.id (string_of_int a :: string_of_int b :: assertion e)) ps] in
+       let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+       let number name x = tack name [string_of_int x] in
+@@ -541,7 +572,7 @@
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)
+
+-  let emit fn prefix generated queue =
++  let emit ?guard_bindings fn prefix generated queue =
+     if enabled () then begin
+       let rows, groups, locations, generic, common_count = match !report with
+         | Some r -> r | None -> reject "non-GenericModel path" in
+@@ -550,7 +581,11 @@
+       (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
+        | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
+       (match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
+-       | None -> () | Some path -> emit_one path fn prefix queue rows [] (Some locations) generic common_count)
++       | None -> () | Some path -> emit_one path fn prefix queue rows [] (Some locations) generic common_count);
++      (match Sys.getenv_opt "SILMARIL_BMC_POINTER_SUPPORT_V1", guard_bindings with
++       | None, _ -> ()
++       | Some path, Some pointer -> emit_one ~pointer path fn prefix queue rows groups None generic common_count
++       | Some _, None -> reject "missing actual BmcBind lists")
+     end
+ end
+
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -5830,7 +5830,7 @@
+     do_read_only_vcs () >>= fun read_only_vcs ->
+
+     let queue = assertions @ mem_assertions @ pnvi_asserts in
+-    MemoryAssertionCapture.emit fn_to_check (List.length assertions) mem_assertions queue;
++    MemoryAssertionCapture.emit ?guard_bindings fn_to_check (List.length assertions) mem_assertions queue;
+     return (preexec,
+             queue,
+             (* TODO: should races be here instead? *)

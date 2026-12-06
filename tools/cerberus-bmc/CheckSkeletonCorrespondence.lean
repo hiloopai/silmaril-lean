@@ -1,9 +1,9 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.SameLocation.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.SameLocation.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -11,8 +11,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC]]]]]")
-  unless extras.length ≤ 5 do throw (IO.userError "too many capture files")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT]]]]]]")
+  unless extras.length ≤ 6 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -59,9 +59,15 @@ public def main (args : List String) : IO Unit := do
           let some target := TypedBranch.Skeleton.TargetBounds.link joint m b |
             throw (IO.userError "signed-int setup does not match the RF / decision declarations or checked shape")
           IO.println s!"checked signed-int setup at installed slots {b.min.installedSlot}, {b.max.installedSlot} (not evaluated)"
-          if let [path] := loc then
+          if let path :: pointer := loc then
             let some c := TypedBranch.Skeleton.SameLocation.decode (← IO.FS.readFile path) |
               throw (IO.userError "same_loc capture syntax")
-            let some _ := TypedBranch.Skeleton.SameLocation.link target c |
+            let some loc := TypedBranch.Skeleton.SameLocation.link target c |
               throw (IO.userError "ordered same_loc equations or queue attachment")
             IO.println s!"checked {c.entries.length} ordered same_loc equations (not evaluated)"
+            if let [path] := pointer then
+              let some p := TypedBranch.Skeleton.PointerSupport.decode (← IO.FS.readFile path) |
+                throw (IO.userError "pointer support capture syntax")
+              let some _ := TypedBranch.Skeleton.PointerSupport.link joint.link loc p |
+                throw (IO.userError "pointer producer, scope, or span attachment")
+              IO.println s!"checked {p.producers.length} pointer BindLet producers and event spans (not evaluated)"

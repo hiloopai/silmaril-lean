@@ -9,6 +9,7 @@ dependencies=false
 memory=false
 bounds=false
 same_loc=false
+pointer_support=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
@@ -18,9 +19,10 @@ case ${1:-} in
   --memory) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; shift ;;
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
+  --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -42,16 +44,25 @@ if $branch; then
   scratch=$(mktemp -d)
   trap 'rm -rf -- "$scratch"' EXIT
   (cd "$checkout"; cp --parents -- backend/bmc/{bmc.ml,typed_profile_export.ml} "$scratch")
+  if $pointer_support; then
+    pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
+    (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    (cd "$scratch"; git apply --no-index --reverse "$pointer_patch")
+  fi
   if $bounds; then
     bounds_patch="$root/tools/cerberus-bmc/target-bounds-v1.patch"
     (cd "$scratch"; git apply --no-index --reverse "$bounds_patch")
   fi
   if $guard; then
     guard_patch="$root/tools/cerberus-bmc/preexec-guard-v1.patch"
-    (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    if ! $pointer_support; then
+      (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    fi
     if $memory; then
       memory_patch="$root/tools/cerberus-bmc/memory-assertions-v1.patch"
-      (cd "$checkout"; cp --parents -- backend/bmc/bmc_conc.ml "$scratch")
+      if ! $pointer_support; then
+        (cd "$checkout"; cp --parents -- backend/bmc/bmc_conc.ml "$scratch")
+      fi
       if $same_loc; then
         same_loc_patch="$root/tools/cerberus-bmc/same-loc-v1.patch"
         (cd "$scratch"; git apply --no-index --reverse "$same_loc_patch")
@@ -101,6 +112,7 @@ if $memory; then
 fi
 if $bounds; then patches+=("$bounds_patch"); fi
 if $same_loc; then patches+=("$same_loc_patch"); fi
+if $pointer_support; then patches+=("$pointer_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -108,7 +120,10 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1
+if $pointer_support; then
+  export SILMARIL_BMC_POINTER_SUPPORT_V1=pointer.sexp
+fi
 if $same_loc; then
   export SILMARIL_BMC_SAME_LOC_V1=same-loc.sexp
 fi
@@ -179,5 +194,10 @@ if $same_loc; then
   sha256sum same-loc.sexp >> outputs.sha256
   cmp -- same-loc.sexp "$root/tests/cerberus/fixtures/global-reader-branch-same-loc-v1.sexp"
   printf 'Pre-SMT same_loc capture matches the checked fixture: %s\n' "$out/same-loc.sexp"
+fi
+if $pointer_support; then
+  sha256sum pointer.sexp >> outputs.sha256
+  cmp -- pointer.sexp "$root/tests/cerberus/fixtures/global-reader-branch-pointer-v1.sexp"
+  printf 'Pointer support capture matches the checked fixture: %s\n' "$out/pointer.sexp"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"
