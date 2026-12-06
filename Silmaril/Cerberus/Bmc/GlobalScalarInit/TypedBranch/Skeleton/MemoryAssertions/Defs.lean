@@ -172,6 +172,12 @@ private def namedArgs (c : Capture) (op nm : String) (i : Nat) : Option (List Na
   let (d,args) ← c.app i
   if d.op == op && d.name == wireName nm then some args else none
 
+private def intConstant (c : Capture) (nm : String) (i : Nat) : Bool :=
+  ((do
+    let (d,[]) ← c.app i | none
+    return d.op == "uninterpreted" && d.name == wireName nm && d.domain.isEmpty &&
+      d.parameters.isEmpty && c.sorts[d.range]? == some .int) : Option Bool) == some true
+
 private def payload (c : Capture) (i : Nat) : Option Nat := do
   let [base] ← namedArgs c "constructor" "loaded_ty_base" i | none
   let [value] ← namedArgs c "constructor" "base_loaded_int" base | none
@@ -194,8 +200,7 @@ private def rfCases (c : Capture) (r : Row) (src : Nat) (i : Nat) : Option Bool 
   let [_,_] ← argsFor c "select" selected | none
   return namedArgs c "uninterpreted" "rval!157" rval == some [r.event] &&
     namedArgs c "uninterpreted" "wval!156" base == some [src] &&
-    namedArgs c "uninterpreted" Semantics.Decision.minName lo == some [] &&
-    namedArgs c "uninterpreted" Semantics.Decision.maxName hi == some []
+    intConstant c Semantics.Decision.minName lo && intConstant c Semantics.Decision.maxName hi
 
 private def attaches (c : Capture) (expectedGuard : Nat → SE) (label : String) (r : Row)
     (t : Nat) : Option Bool := do

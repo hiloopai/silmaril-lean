@@ -1,0 +1,66 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 3c632cf..0b1b88d 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -279,9 +279,60 @@ module BmcM = struct
+     ) vcs
+ end
+
++(* Inspect installed assertions without checking satisfiability or reading a model. *)
++let capture_signed_int_bounds path before installed =
++  let open MemoryAssertionCapture in
++  let fail msg = failwith ("target bounds v1: " ^ msg) in
++  let written = ImplFunctions.all_asserts in
++  if List.map ast_id installed <> List.map ast_id (before @ written)
++  then fail "installed setup assertions differ from Solver.add input";
++  (* These are type-map lookups, not matches on a name or bound value. *)
++  let ity = Ctype.Signed Ctype.Int_ in
++  let implementation = ImplFunctions.impl in
++  let bytes = match ImplFunctions.sizeof_ity ity with
++    | Some n -> n | None -> fail "signed int size" in
++  let bits = implementation.impl_precision ity in
++  (match implementation.impl_binary_mode with
++   | Two'sComplement when implementation.impl_signed ity -> ()
++   | _ -> fail "signed representation");
++  let int_const e =
++    let d = Expr.get_func_decl e in
++    if FuncDecl.get_decl_kind d <> Z3enums.OP_UNINTERPRETED || FuncDecl.get_domain_size d <> 0 ||
++       not (Arithmetic.is_int e) then fail "bound declaration signature";
++    tack "const" [symbol (FuncDecl.get_name d); "int"] in
++  let numeral e =
++    if AST.get_ast_kind (Expr.ast_of_expr e) <> Z3enums.NUMERAL_AST || not (Arithmetic.is_int e)
++    then fail "non-numeral bound";
++    tack "numeral" [Z.to_string (Arithmetic.Integer.get_big_int e)] in
++  let selected label const =
++    let selected = List.filter_map (fun (slot,e) ->
++      match Expr.get_args e with
++      | [lhs;rhs] when FuncDecl.get_decl_kind (Expr.get_func_decl e) = Z3enums.OP_EQ &&
++                      ast_id lhs = ast_id const -> Some (slot,lhs,rhs)
++      | _ -> None) (List.mapi (fun i e -> i,e) written) in
++    match selected with
++    | [slot,lhs,rhs] -> tack label [string_of_int slot; string_of_int (List.length before + slot);
++        tack "eq" [int_const lhs; numeral rhs]]
++    | _ -> fail "expected a unique direct assertion for map entry" in
++  let lo = selected "min" (Pmap.find ity ImplFunctions.ivmin_map) in
++  let hi = selected "max" (Pmap.find ity ImplFunctions.ivmax_map) in
++  let text = String.concat "\n" ["(target-bounds-v1";
++    "(stage impl-functions-after-solver-add-before-binary-expon)";
++    "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
++    sprintf "(target signed-int %d %d twos-complement)" bytes bits;
++    sprintf "(queue %d %d %d)" (List.length before) (List.length written) (List.length installed);
++    lo; hi; ")\n"] in
++  let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++  Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text)
++
+ let initialise_solver (solver: Solver.solver) =
+   bmc_debug_print 1 "Initialising solver.";
+-  Solver.add solver ImplFunctions.all_asserts;
++  (match Sys.getenv_opt "SILMARIL_BMC_TARGET_BOUNDS_V1" with
++   | None -> Solver.add solver ImplFunctions.all_asserts
++   | Some path ->
++     let before = Solver.get_assertions solver in
++     Solver.add solver ImplFunctions.all_asserts;
++     capture_signed_int_bounds path before (Solver.get_assertions solver));
+   Solver.add solver BinaryExponFunctions.all_asserts;
+   let params = Params.mk_params g_ctx in
+   Params.add_bool params (mk_sym "macro_finder") g_macro_finder;

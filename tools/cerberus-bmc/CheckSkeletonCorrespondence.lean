@@ -1,9 +1,9 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.MemoryAssertions.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.TargetBounds.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.MemoryAssertions.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.TargetBounds.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -11,8 +11,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY]]]")
-  unless extras.length ≤ 3 do throw (IO.userError "too many capture files")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS]]]]")
+  unless extras.length ≤ 4 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -46,10 +46,16 @@ public def main (args : List String) : IO Unit := do
       let some joint := TypedBranch.Skeleton.Dependencies.checkStaticActivity k d g |
         throw (IO.userError "raw/projected dependencies do not match the static/activity profile")
       IO.println s!"checked dependency projection and typed renaming: raw addr={d.raw.addr}, data={d.raw.data}, ctrl={d.raw.ctrl}; projected addr={d.projected.addr}, data={d.projected.data}, ctrl={d.projected.ctrl}"
-      if let [path] := rest then
+      if let path :: setup := rest then
         let some m := TypedBranch.Skeleton.MemoryAssertions.decode (← IO.FS.readFile path) |
           throw (IO.userError "memory assertion capture syntax")
         unless TypedBranch.Skeleton.MemoryAssertions.check joint m do
           throw (IO.userError "memory assertion attachment to the static carrier or queue")
         let selected := (m.groups.map (fun (_, terms) => terms.length)).sum
         IO.println s!"checked structural memory attachment: {m.rows.length} events, {selected} selected terms of {m.queueCount} queued (not evaluated)"
+        if let [path] := setup then
+          let some b := TypedBranch.Skeleton.TargetBounds.decode (← IO.FS.readFile path) |
+            throw (IO.userError "target setup capture syntax")
+          let some _ := TypedBranch.Skeleton.TargetBounds.link joint m b |
+            throw (IO.userError "signed-int setup does not match the RF / decision declarations or checked shape")
+          IO.println s!"checked signed-int setup at installed slots {b.min.installedSlot}, {b.max.installedSlot} (not evaluated)"
