@@ -3631,7 +3631,8 @@ The continuation cannot jump back to its own label.
         - `SilentEntrySource.compiledRegionValidity_iff_choiceObs`: the
           compiled iff, for every entry value and initial register values.
       - Restriction: on every path the silent entry prefix must reach a
-        visible block. A pure branch to an ordered exit is excluded.
+        visible block. A pure branch to an ordered exit is excluded here.
+        The next item lifts this restriction.
       - `obs_ne_of_first` (in `RawChoice/Observe/Next/Thms`): different
         first requests give different observations.
       - Tests
@@ -3645,6 +3646,61 @@ The continuation cannot jump back to its own label.
           `q((inr (), inl ()))`.
         - So dropping the silent write is not compiled-valid
           (`entry_stale_invalid'`).
+    - **A silent entry that may exit immediately**
+      ([`Mutable/Args/SilentExit/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentExit/Thms.lean)).
+      - Flat layer
+        ([`Reparam/SilentExit/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/SilentExit/Thms.lean)):
+        - `entry_normX'`: a closed, typed, value-code entry is derivably
+          one jump `br i v`. The target `i` is either a row the entry
+          already reached or an ordered exit. The payload `v` is a value
+          typed at `i`.
+        - The zero-request root is landed first:
+          - `exit_graph_equiv'`: a graph entered by `br e v` with `e` an
+            ordered exit is derivably `injL e v`. Its rows are unused.
+          - `exit_graph_no_pending'`: its observations contain no pending
+            request.
+          - `exit_graph_complete'`: two such graphs with equal observations
+            under every total choice are `AbortEquiv`. Over a fully visible
+            signature, equal observations force equal labels and payloads.
+          - `visible_pending'`: a graph entered by a jump to a visible
+            one-request row has a pending observation under every total
+            choice.
+        - `Witness.regionValidity_iff_obs_reparam_silentExit`: the open
+          converse. Per valuation, after substitution and contraction, each
+          side normalizes to a typed jump to a visible row or to an
+          external exit with its original payload.
+          - visible / visible: #8344's converse.
+          - exit / exit: completeness by the zero-request root.
+          - exit / visible: under the trivially total choice the
+            observations differ (no pending request on one side, a pending
+            request on the other). The validity direction is impossible by
+            soundness.
+          - No synthetic requests are added, and divergence is never
+            identified with an exit.
+      - RTL layer:
+        - `SilentExitSource` is `SilentEntrySource` without the condition
+          that entry rows jump only to block labels.
+        - `compile_entryRowsX'`, `SilentExitSource.entry_cert'`: the
+          compiled entry and entry rows are value code.
+        - `SilentExitSource.compiledRegionValidity_iff_choiceObs`: the
+          compiled iff with immediate exits. It holds for every entry
+          value of the finite argument type and every initial register
+          packet.
+      - Tests
+        ([`Mutable/Args/SilentExit/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentExit/Example/Thms.lean)):
+        - `S0(p): t := (p, p); (u, w) := t; a := u; case w { br A p } { br X w }`,
+          and `A(p): z := q((p, a)); br Y z`. Both exits carry a Boolean.
+        - `choiceObs_visible'`: on `p = inl ()` the run reaches `A` and can
+          stop pending on `q((inl (), inl ()))`.
+        - `choiceObs_immediate'`: on `p = inr ()` the run's only
+          observation is exit `X` with `inr ()`, with no request.
+        - `labelR` exits through `Y`. `payloadR` exits through `X` with
+          the annotated constant `c := inl ()`. Both meet the fragment and
+          instantiate the iff (`exit_label_iff'`, `exit_payload_iff'`).
+        - Neither change is compiled-valid (`exit_label_invalid'`,
+          `exit_payload_invalid'`).
+        - The earlier visible-entry examples (`Args`, `Entry`, `Live`,
+          `Live/Inv`, `Silent`, `SilentEntry`) still build unchanged.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3652,8 +3708,8 @@ The continuation cannot jump back to its own label.
         versioner's support.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
-      - Silent cycles (no ranking), silent entry prefixes that branch to
-        an ordered exit, and silent rows combined with live-outs.
+      - Silent cycles (no ranking), and silent rows combined with
+        live-outs.
       - Live-out reads that reorder the register support (`hsupp`).
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
