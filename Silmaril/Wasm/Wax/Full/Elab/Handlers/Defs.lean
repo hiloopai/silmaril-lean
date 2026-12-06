@@ -681,7 +681,11 @@ def tryCatchDeclared (env : Env) (h : Elab.Hooks) (i : Instr Loc) (label : Optio
     let exits ← match entries[k + 1]? with
       | some e => resolveAll b.loc e
       | none => pure rs
-    let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc params exits b.desc (settle := settle))
+    -- Only the last arm delivers the try's value; a non-final arm completes into the next
+    -- arm's entry, whose known types upstream checks its trailing statement against
+    -- (`type_trycatch_arms`), so it is not settled.
+    let last := entries[k + 1]?.isNone
+    let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc params exits b.desc (settle := settle && last))
     out := out || t || (r && k + 1 == arms.length)
     arms' := arms'.push (TryCatchArm.mk tag ref entry ⟨b', b.loc⟩)
   setReachable out
@@ -772,8 +776,11 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
           let entry := entries[k]!
           let params ← resolveAll b.loc entry
           let b' ← match entries[k + 1]? with
+            -- A non-final arm completes into the next arm's entry, whose types are known:
+            -- upstream checks its trailing statement against them (`type_trycatch_arms`), so
+            -- it does not synthesize and is not settled.
             | some e => do
-              let (b', _) ← elabSeq env h b.loc params (← resolveAll b.loc e) b.desc (settle := true)
+              let (b', _) ← elabSeq env h b.loc params (← resolveAll b.loc e) b.desc
               pure b'
             | none => do
               let (b', st', r) ← elabSeqOpen h params b.desc
