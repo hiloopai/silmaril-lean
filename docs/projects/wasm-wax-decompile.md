@@ -859,6 +859,21 @@ That production lowering of `treeAst t e` yields `treeLowered t e` is checked by
 is not proved here: the path through `Lower.lowerModule` reaches `partial` definitions
 (`flattenGuarded` among them), whose totality belongs to the lowering lane.
 
+### The production pipeline on the operator-tree family, from two explicit premises
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreePipeline` composes the stages.
+`pipeline_treeMod_of` proves that production `RoundTrip.pipeline` (decompile, render, parse,
+lower, resolve, project) returns `treeMod t (e.code t)` itself, for every `t` and every tree,
+assuming exactly two open premises:
+
+* `Task.renderLexTree t e` (lexer lane): the rendered text lexes as the modeled tokens;
+* `Task.lowerTree t e` (lowering lane, `OpTreePipeline.Defs`): every module equal to `treeAst t e`
+  up to locations lowers to `treeLowered t e`. This is success-only.
+
+Decompile, token-level parse-back and resolve/project are proved unconditionally.
+`OpTreePipeline.Tests` runs the whole production pipeline on complete enumerations and checks that
+it returns the input module.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
