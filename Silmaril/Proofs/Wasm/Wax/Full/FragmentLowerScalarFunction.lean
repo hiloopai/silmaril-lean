@@ -175,6 +175,28 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
     · obtain ⟨a, ha, hr'⟩ := forall₂_mem_right hr h
       exact ⟨a, List.mem_cons_of_mem _ ha, hr'⟩
 
+/-- A settled scalar tree is not a block, `loop` or `if`, so the function end never retags
+it (`divergentInferredBlock`). -/
+theorem settled_not_divergent {S : Store} {Γ : ScalarLocals} {e : Wax.Instr} {τ : TypedInstr}
+    (h : Settled S Γ e τ) : divergentInferredBlock τ = false := by
+  unfold divergentInferredBlock
+  cases e with
+  | get x => obtain ⟨-, ⟨l, hd⟩, -⟩ := h; rw [hd]; simp
+  | binop o a b => obtain ⟨-, ⟨l, τa, τb, hd, -⟩, -⟩ := h; rw [hd]; simp
+  | unop op a => obtain ⟨-, ⟨l, τa, hd, -⟩, -⟩ := h; rw [hd]; simp
+  | _ => simp [Settled] at h
+
+/-- With no divergent inferred block in the body, the function end keeps the body. -/
+theorem retagLastBlock_false {body : List TypedInstr} {stack : Array Cell} {lc : Bool}
+    {rets : Array Cell} (h : ∀ τ ∈ body, divergentInferredBlock τ = false) :
+    retagLastBlock body stack lc rets = false := by
+  unfold retagLastBlock
+  cases hrev : body.reverse with
+  | nil => rfl
+  | cons last rest =>
+    have hl : last ∈ body := List.mem_reverse.1 (hrev ▸ List.mem_cons_self)
+    simp [h last hl]
+
 /-- The loop invariant: trees `Settled` position by position, the stack their cells, and no
 stack-polymorphic statement so far (`seqWith`'s `poly` flag). -/
 def SeqInv (Γ : ScalarLocals) (S0 : Store) (esDone : List Wax.Instr)
@@ -210,12 +232,27 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
     have hc : countHoles (embedInstr l e) = 0 := countHoles_scalar l he
     have hb : statementArgs acc.2.1.size (embedInstr l e).desc = 0 := by
       rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
-    -- A scalar statement is not stack-polymorphic, so it pushes its values.
+    -- A scalar statement is neither stack-polymorphic nor inline, so it pushes its values.
     have hpoly : stackPolymorphic (embedInstr l e).desc = false := by
+      rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
+    have hinl : inlineStatement (embedInstr l e).desc = false := by
       rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
     simp only [hc, hb, gt_iff_lt, Nat.lt_irrefl, ite_false, Nat.sub_zero, Array.extract_size,
       Array.extract_size_left, Array.toList_empty, List.zip_nil_right] at hf
     obtain ⟨hEnv, hF0, hreach, hfa, hstk, hp0⟩ := hI
+    -- The frame-reachability reset keeps a reachable state as it is.
+    replace hf := bind_ok (x := fun _ => StateT.modifyGet fun s =>
+      (PUnit.unit, { s with reachable := s.reachable || !acc.2.2 })) hf
+    obtain ⟨u0, σm, hm, hf⟩ := hf
+    have hσm : σm = σ0 := by
+      have hm' : σm = { σ0 with reachable := σ0.reachable || !acc.2.2 } := by
+        cases hm; rfl
+      rw [hm']
+      cases σ0
+      simp only at hreach
+      subst hreach
+      rfl
+    subst σm
     obtain ⟨g, σa, ha, hf⟩ := bind_ok (x := fun _ => StateT.get) hf
     cases ha
     obtain ⟨u, σb, hb', hf⟩ := bind_ok hf
@@ -257,7 +294,7 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
       obtain ⟨S', rfl, hset, hF⟩ := hsyn j' σc hc'
       simp only [ReaderT.bind, StateT.bind, bind, Except.bind, StateT.get, pure, Except.pure,
         List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure,
-        stackAfter, hpoly, Bool.true_or, Bool.false_eq_true, ite_false] at hf
+        stackAfter, hpoly, hinl, Bool.and_false, Bool.false_and, Bool.or_false, Bool.true_or, Bool.false_eq_true, ite_false] at hf
       cases hf
       have hd := hdone j' S' hset hF; rw [hreach] at hd; exact ⟨_, rfl, hd⟩
     · simp only [Option.map] at hf
@@ -267,14 +304,14 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
         obtain ⟨S', rfl, hset, hF⟩ := hchk t j' σc hc'
         simp only [ReaderT.bind, StateT.bind, bind, Except.bind, StateT.get, pure, Except.pure,
           List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure,
-          stackAfter, hpoly, Bool.true_or, Bool.false_eq_true, ite_false] at hf
+          stackAfter, hpoly, hinl, Bool.and_false, Bool.false_and, Bool.or_false, Bool.true_or, Bool.false_eq_true, ite_false] at hf
         cases hf
         have hd := hdone j' S' hset hF; rw [hreach] at hd; exact ⟨_, rfl, hd⟩
       · obtain ⟨j', σc, hc', hf⟩ := bind_ok (x := elabWith (configWith fr cd) (embedInstr l e)) hf
         obtain ⟨S', rfl, hset, hF⟩ := hsyn j' σc hc'
         simp only [ReaderT.bind, StateT.bind, bind, Except.bind, StateT.get, pure, Except.pure,
           List.isEmpty_nil, Array.isEmpty_empty, hreach, ite_true, ReaderT.pure, StateT.pure,
-          stackAfter, hpoly, Bool.true_or, Bool.false_eq_true, ite_false] at hf
+          stackAfter, hpoly, hinl, Bool.and_false, Bool.false_and, Bool.or_false, Bool.true_or, Bool.false_eq_true, ite_false] at hf
         cases hf
         have hd := hdone j' S' hset hF; rw [hreach] at hd; exact ⟨_, rfl, hd⟩
   simp only [Except.ok.injEq, Prod.mk.injEq] at h
@@ -408,7 +445,14 @@ theorem funcBody_scalar (fr : List (String × String × Bool)) (cd : Bool) (Γ :
     obtain ⟨⟨body', stack, reach⟩, info⟩ := x
     simp only at hfa hstk hreach hseq
     subst hreach
-    simp only [ite_true] at h
+    -- The last statement's completion is read from the state; no scalar tree is retagged.
+    obtain ⟨g, σg, hg, h⟩ := bind_ok (x := fun _ => StateT.get) h
+    cases hg
+    have hrb : retagLastBlock body' stack σ4.reachable rets.toArray = false :=
+      retagLastBlock_false fun τ hτ => by
+        obtain ⟨e, -, hset⟩ := forall₂_mem_right hfa hτ
+        exact settled_not_divergent hset
+    simp only [ite_true, hrb, Bool.false_eq_true, ite_false] at h
     -- The values left on the stack are settled scalar cells; the targets are value types.
     have hv : ∀ v ∈ stack.toList, ∃ k, CellTy σ4.store v k := by
       intro v hvm

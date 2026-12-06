@@ -298,6 +298,30 @@ def elabSeqWith (cfg : Config) (body : List (Instr Loc)) :
     ElabM (List TypedInstr × Array Cell × Bool) :=
   seqWith (elabWith cfg) body
 
+/-- A block, loop or `if` with omitted results that delivered none (the function end's
+retag, `retagLastBlock`). -/
+def divergentInferredBlock (i : TypedInstr) : Bool :=
+  i.info.cells.isEmpty && match i.desc with
+    | .block _ t _ | .loop _ t _ | .if_ _ t _ _ _ => t.params.isEmpty && t.results.isEmpty
+    | _ => false
+
+/-- Whether the function end gives its last statement the function's results
+(`elabFuncWith`): the last statement is a block, `loop` or `if` with inferred results that
+delivered none (`divergentInferredBlock`) and that does not complete (`lastCompletes` is
+false), the function has results, and nothing else is on the stack (`retagEnd`). -/
+def retagLastBlock (body : List TypedInstr) (stack : Array Cell) (lastCompletes : Bool)
+    (rets : Array Cell) : Bool :=
+  match body.reverse with
+  | last :: _ => !lastCompletes && divergentInferredBlock last && !rets.isEmpty &&
+      retagEnd stack body
+  | [] => false
+
+/-- The body with its last statement typed with the function's results. -/
+def retagLast (body : List TypedInstr) (rets : Array Cell) : List TypedInstr :=
+  match body.reverse with
+  | last :: rest => ((.mk last.desc ⟨rets, last.info.loc⟩ last.hints : TypedInstr) :: rest).reverse
+  | [] => body
+
 /-- A function: bind the named parameters, elaborate the statements in a fresh scope,
 and check the values they leave against the results. -/
 def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (results : List ValType)
@@ -314,30 +338,30 @@ def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (resul
     | _ => pure none
   let ((body', stack, reach), _) ← withLabel (label.map (·.desc)) (some rets.toArray) do
     (mkHooks cfg).elabSeqAt single body
+  -- Whether the last statement completes, as it left `State.reachable` (`seqWith`).
+  let lastCompletes := (← get).reachable
   if reach then
-    unless stack.size == results.length do
-      fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
-    checkValues (mkHooks cfg) loc stack rets.toArray
-    return body'
-  -- The end is unreachable: the values pushed after the last stack-polymorphic
-  -- instruction match the results' suffix (`checkEnd`).
-  checkEnd (mkHooks cfg) loc false stack rets.toArray
-  -- If the last statement is a block whose results were inferred and that no branch
-  -- leaves (it ends in `return`, `unreachable`, …), WebAssembly still types its end: it takes the function's results, as upstream infers them from the
-  -- context (`loop { return e; }` as the body's value is `loop (result i32)`).
-  match body'.reverse with
-  | last :: rest =>
-    if divergentInferred last && !rets.isEmpty && retagEnd stack body' then
-      let typed : TypedInstr := .mk last.desc ⟨rets.toArray, last.info.loc⟩ last.hints
-      return (typed :: rest).reverse
-    else return body'
-  | [] => return body'
+    -- A block whose results were inferred, that is the last statement, and that does not
+    -- complete (it ends in `return`, `unreachable`, …) takes the function's results when
+    -- nothing else is on the stack: WebAssembly still types its end, and upstream infers
+    -- them from the context (`loop { return e; }` as the body's value is
+    -- `loop (result i32)`).
+    if retagLastBlock body' stack lastCompletes rets.toArray then
+      pure (retagLast body' rets.toArray)
+    else do
+      unless stack.size == results.length do
+        fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
+      checkValues (mkHooks cfg) loc stack rets.toArray
+      pure body'
+  else do
+    -- After a stack-polymorphic instruction: the values pushed after it match the results'
+    -- suffix (`checkEnd`).
+    checkEnd (mkHooks cfg) loc false stack rets.toArray
+    pure body'
 where
-  /-- A block, loop or `if` with omitted results that delivered none. -/
-  divergentInferred (i : TypedInstr) : Bool :=
-    i.info.cells.isEmpty && match i.desc with
-      | .block _ t _ | .loop _ t _ | .if_ _ t _ _ _ => t.params.isEmpty && t.results.isEmpty
-      | _ => false
+  /-- A block, loop or `if` with omitted results that delivered none
+  (`divergentInferredBlock`). -/
+  divergentInferred (i : TypedInstr) : Bool := divergentInferredBlock i
 
 /-- The end of `elabFuncWith`, after its body: the end-of-body check (stack height and
 value types against the results) and the typing of a divergent inferred last block.
@@ -345,19 +369,19 @@ It is the same code as `elabFuncWith`'s tail, which is left as written (a Fragme
 proof, `FragmentLowerScalarEntry`, unfolds `elabFuncWith`). -/
 def finishFunc (cfg : Config) (loc : Loc) (results : List ValType) (rets : Array Cell)
     (body' : List TypedInstr) (stack : Array Cell) (reach : Bool) : ElabM (List TypedInstr) := do
+  -- `elabFuncWith`'s end, with the last statement's completion read from the state.
+  let lastCompletes := (← get).reachable
   if reach then
-    unless stack.size == results.length do
-      fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
-    checkValues (mkHooks cfg) loc stack rets
-    return body'
-  checkEnd (mkHooks cfg) loc false stack rets
-  match body'.reverse with
-  | last :: rest =>
-    if elabFuncWith.divergentInferred last && !rets.isEmpty && retagEnd stack body' then
-      let typed : TypedInstr := .mk last.desc ⟨rets, last.info.loc⟩ last.hints
-      return (typed :: rest).reverse
-    else return body'
-  | [] => return body'
+    if retagLastBlock body' stack lastCompletes rets then
+      pure (retagLast body' rets)
+    else do
+      unless stack.size == results.length do
+        fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
+      checkValues (mkHooks cfg) loc stack rets
+      pure body'
+  else do
+    checkEnd (mkHooks cfg) loc false stack rets
+    pure body'
 
 /-- Owner replay's elaboration of a body by one of Phase B's **forced** runs, which is
 not lowered (`Config.replay`, `Lower.OwnerScopes.forced`). It elaborates the body as

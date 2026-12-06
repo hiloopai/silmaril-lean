@@ -379,15 +379,26 @@ def stackPolymorphic {ι : Type} : InstrDesc ι → Bool
   | .unreachable | .br .. | .brTable .. | .return_ .. | .throw .. | .throwRef .. | .tailCall .. => true
   | _ => false
 
+/-- A statement typed inline in its frame rather than as a block of its own: `dispatch` and
+`match` (the block sequence they stand for, `lowerDispatch`, `lowerMatch`, whose last arm
+or default is in the frame) and a statement-level `#[if]` (upstream inlines the chosen
+branch). When such a statement leaves its frame unreachable, a stack-polymorphic
+instruction ran in the frame itself. -/
+def inlineStatement {ι : Type} : InstrDesc ι → Bool
+  | .dispatch .. | .match_ .. | .ifAnnotation .. => true
+  | _ => false
+
 /-- One statement's effect on its frame's stack (`seqWith`): after a stack-polymorphic
-instruction the values below are dropped and the base becomes polymorphic; otherwise the
-statement's values are pushed, while the code is reachable or once the base is
-polymorphic (the values after a divergence through a nested construct are not stacked). -/
-def stackAfter {ι : Type} (d : InstrDesc ι) (cells : Array Cell) (reachable : Bool)
+instruction the values below are dropped and the base becomes polymorphic; any other
+statement pushes its values. A statement that diverges inside a nested construct (a block,
+`if` or `loop` whose body does not complete) is not stack-polymorphic: as in WebAssembly,
+the frame's stack continues after it with the construct's results. An inline statement
+(`inlineStatement`) entered on a reachable frame and left unreachable (`reachableAfter`)
+counts as stack-polymorphic. -/
+def stackAfter {ι : Type} (d : InstrDesc ι) (cells : Array Cell) (reachableAfter : Bool)
     (stack : Array Cell) (poly : Bool) : Array Cell × Bool :=
-  if stackPolymorphic d then (#[], true)
-  else if reachable || poly then (stack ++ cells, poly)
-  else (stack, poly)
+  if stackPolymorphic d || (!poly && inlineStatement d && !reachableAfter) then (#[], true)
+  else (stack ++ cells, poly)
 
 /-- The values at a block's end against its result targets (`pop_vals` at `end`). At a
 reachable end they are exactly the results. After a stack-polymorphic instruction the
@@ -400,8 +411,8 @@ def checkEnd (h : Hooks) (loc : Loc) (reach : Bool) (stack targets : Array Cell)
     checkValues h loc stack (targets.extract (targets.size - stack.size) targets.size)
 
 /-- Whether a function's unreachable end may take its results from its last statement
-(`elabFuncWith.divergentInferred`): only when the end became unreachable through that
-nested construct. Not after a top-level stack-polymorphic instruction, where the stack is
+(`elabFuncWith.divergentInferred`): only when that statement, a nested construct, did not
+complete (`retagLastBlock`). Not after a top-level stack-polymorphic instruction, where the stack is
 already polymorphic and upstream keeps the block resultless (`unreachable; do {
 unreachable; }`), and not when values are already on the stack, where the retagged block
 would push extra values (`unreachable; 0; do { unreachable; }`, `1.5; do { return …; }`). -/
@@ -418,8 +429,11 @@ def endExits (reach : Bool) (stack : Array Cell) : List (Array Cell) :=
 the typed statements, the values left at the end, and whether the end is reachable.
 After a stack-polymorphic instruction (`stackPolymorphic`) the stack restarts on a
 polymorphic base, and the values pushed after it, dead or not, are what an unreachable
-end returns (checked with `checkEnd`). After a divergence through a nested construct the
-values that follow are not stacked.
+end returns (checked with `checkEnd`). A divergence through a nested construct (a block,
+`if` or `loop` whose body does not complete) leaves the frame reachable for typing: the
+values that follow are stacked and the end is checked exactly, as in WebAssembly. An
+inline statement (`dispatch`, `match`, a statement-level `#[if]`) that leaves the frame
+unreachable counts as stack-polymorphic (`stackAfter`).
 
 With `trailing := some (t, checked)`, the last statement is elaborated with `checked`
 (check position against `t`) when the stack is empty and reachable before it and it
@@ -438,6 +452,11 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
   let mut poly := false
   let n := body.length
   for (j, k) in body.zipIdx do
+    -- Frame reachability: a statement after a nested divergence (a block or `if` whose body
+    -- did not complete) is still reachable for typing; only a stack-polymorphic instruction
+    -- in the frame (`stackAfter`) makes the rest of the frame unreachable. So the trailing check position and the hole
+    -- and argument fallbacks below see the frame's state.
+    modify fun s => { s with reachable := s.reachable || !poly }
     -- Whether this is the trailing value-producer, decided on the stack before it.
     let checkedHere := k + 1 == n && stack.isEmpty && (← get).reachable && classifyTrailing j.desc
     -- `with_holes`: the statement's holes take the top of the stack.
@@ -481,11 +500,11 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
       fail j.info "the arguments this block took off the stack were not used"
 
     out := out.push j'
-    let st ← get
-    (stack, poly) := stackAfter j.desc j'.info.cells st.reachable stack poly
-  -- After a stack-polymorphic instruction the frame's end is unreachable, even if a nested
-  -- block's label was taken since; the stack holds the values pushed after it.
-  let reach := (← get).reachable && !poly
+    (stack, poly) := stackAfter j.desc j'.info.cells (← get).reachable stack poly
+  -- The frame's end is reachable for typing unless a stack-polymorphic instruction ran: then
+  -- the stack holds the values pushed after it. `State.reachable` is left as the last
+  -- statement set it (whether that statement completes), which the function end reads.
+  let reach := !poly
   modify fun s => { s with holes := savedHoles, blockArgs := #[] }
   -- Locals initialized inside the sequence count as uninitialized again after it.
   modify fun s => { s with locals := saved, seqUninit := s.uninit

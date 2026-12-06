@@ -79,19 +79,26 @@ def funcBody (cfg : Config) (results : List Wax.Full.ValType) (body : List (Inst
     | _ => pure none
   let ((body', stack, reach), _) ← withLabel (label.map (·.desc)) (some rets.toArray) do
     (mkHooks cfg).elabSeqAt single body
+  -- Whether the last statement completes, as it left `State.reachable` (`seqWith`).
+  let lastCompletes := (← get).reachable
   if reach then
-    unless stack.size == results.length do
-      fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
-    checkValues (mkHooks cfg) loc stack rets.toArray
-    return body'
-  checkEnd (mkHooks cfg) loc false stack rets.toArray
-  match body'.reverse with
-  | last :: rest =>
-    if elabFuncWith.divergentInferred last && !rets.isEmpty && retagEnd stack body' then
-      let typed : TypedInstr := .mk last.desc ⟨rets.toArray, last.info.loc⟩ last.hints
-      return (typed :: rest).reverse
-    else return body'
-  | [] => return body'
+    -- A block whose results were inferred, that is the last statement, and that does not
+    -- complete (it ends in `return`, `unreachable`, …) takes the function's results when
+    -- nothing else is on the stack: WebAssembly still types its end, and upstream infers
+    -- them from the context (`loop { return e; }` as the body's value is
+    -- `loop (result i32)`).
+    if retagLastBlock body' stack lastCompletes rets.toArray then
+      pure (retagLast body' rets.toArray)
+    else do
+      unless stack.size == results.length do
+        fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
+      checkValues (mkHooks cfg) loc stack rets.toArray
+      pure body'
+  else do
+    -- After a stack-polymorphic instruction: the values pushed after it match the results'
+    -- suffix (`checkEnd`).
+    checkEnd (mkHooks cfg) loc false stack rets.toArray
+    pure body'
 
 /-- The lowering of one parameter at function entry: a named one gets a fresh Wasm name. -/
 def lowerParam (s : Lower.LState) (p : Located (Option Ident × Wax.Full.ValType)) : Lower.LState :=
