@@ -189,7 +189,7 @@ theorem parseTokens_stmtBody {ts : Array LToken} {st : SType} {body : List Token
   obtain ⟨tf, lf, hp, ht, hf⟩ := parseTokens_body hes h
   exact ⟨_, hp, by rw [reloc_body ht hf, hw]⟩
 
-/-- Call statements before `}` form a `StmtSeq` at every fuel `m + 7`. -/
+/-- Call statements before `}` form a `StmtSeq` at every statement fuel `m + 7`. -/
 theorem stmtSeq_calls {ts : Array LToken} {m : Nat} :
     ∀ (cs : List CallSpec) (i : Nat) (r : List Token),
       (KL ts).drop i = callStmtKinds cs ++ .rbrace :: r →

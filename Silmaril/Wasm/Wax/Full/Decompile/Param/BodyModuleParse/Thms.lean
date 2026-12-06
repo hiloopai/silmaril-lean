@@ -11,9 +11,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBodyModuleParse
   whole `StmtSeq` and `}`. The body is exactly the run's statements.
 * `parseTokens_stmtBody`: the exported `run` function module (`stmtModKinds T body`) parses back
   to `bodyModuleAst T ws`, up to locations. It needs one assumption, `BodyStmtsFrom`: at every
-  fuel `n ≥ d`, the body window is a `StmtSeq` whose statements relocate to `ws`. The
-  minimum `d` may grow with the input, up to `64 * ts.size + 60`: that is the fuel at which the
-  module parse reaches the body, so bodies whose cursors need size-dependent fuel (such as
+  statement fuel `n ≥ d`, the body window is a `StmtSeq` whose statements relocate to `ws`. The
+  minimum `d` may grow with the input, up to `64 * ts.size + 60`: that is the statement fuel at which
+  the module parse reaches the body, so bodies whose cursors need size-dependent fuel (such as
   operator trees) fit. The type line, export attribute, header, braces and end of file are
   proved, not assumed. This generalizes the constant module (`constModuleAst T lit = bodyModuleAst T [lit]`) from one body
   expression to any statement run.

@@ -55,7 +55,8 @@ def callWax : CallSpec → Instr Loc
   | (f, x, xs) => Convert.mk (.call (Convert.mk (.get (Convert.ident f)))
       ((x :: xs).map fun y => Convert.mk (.get (Convert.ident y))))
 
-/-- A body parser hypothesis from a minimum fuel: at every fuel `n ≥ d`, the body window from
+/-- A body parser hypothesis from a minimum statement fuel: at every statement fuel `n ≥ d` (the
+fuel `StmtSeq` passes to `statement`), the body window from
 cursor `24` is a `StmtSeq` whose statements relocate to `ws`. -/
 def BodyStmtsFrom (ts : Array LToken) (body : List Token) (ws : List (Instr Loc)) (d : Nat) :
     Prop :=

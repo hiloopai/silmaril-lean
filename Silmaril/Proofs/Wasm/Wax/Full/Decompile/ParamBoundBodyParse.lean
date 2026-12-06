@@ -163,7 +163,7 @@ theorem parseTokens_boundBody {ts : Array LToken} {t : Silmaril.Wasm.IntType} {b
   rw [typeName_zero]
   cases t <;> rfl
 
-/-- Call statements before `}` at the body cursor, at every fuel from `7`. -/
+/-- Call statements before `}` at the body cursor, at every statement fuel from `7`. -/
 theorem boundStmts_calls {ts : Array LToken} {t : Silmaril.Wasm.IntType} (cs : List CallSpec)
     (h : ts.toList.map (·.tok) = boundModKinds t (callStmtKinds cs)) :
     BoundStmtsFrom ts (callStmtKinds cs) (cs.map callWax) 7 := by
@@ -176,7 +176,7 @@ theorem boundStmts_calls {ts : Array LToken} {t : Silmaril.Wasm.IntType} (cs : L
     simp [boundPrefixKinds]
   exact stmtSeq_calls cs 34 _ h34
 
-/-- `let x_2: T = e; return x_2;` before `}` is a `StmtSeq` at every fuel from
+/-- `let x_2: T = e; return x_2;` before `}` is a `StmtSeq` at every statement fuel from
 `16 * e.size + 17`, for any operator tree `e`. -/
 theorem boundStmts_letRet {ts : Array LToken} {t : Silmaril.Wasm.IntType} (e : OpTree)
     (h : ts.toList.map (·.tok) = boundModKinds t (letRetKinds t e)) :
@@ -222,7 +222,7 @@ theorem boundStmts_letRet {ts : Array LToken} {t : Silmaril.Wasm.IntType} (e : O
     cases t <;> rfl
 
 /-- **`let x_2: T = e; return x_2;` under the bound parameters parses back**, for every operator
-tree `e`, with no hypotheses. -/
+tree `e`, with no hypotheses beyond the token-shape equality. -/
 theorem parseTokens_letRet {ts : Array LToken} {t : Silmaril.Wasm.IntType} (e : OpTree)
     (h : ts.toList.map (·.tok) = boundModKinds t (letRetKinds t e)) :
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = boundModuleAst t (letRetWax t e) := by

@@ -55,7 +55,8 @@ def boundModuleAst (t : Silmaril.Wasm.IntType) (ws : List (Instr Loc)) : Module 
       Convert.L (some (Convert.ident (Convert.localName 1)), vt)], [vt]⟩)
     (none, ws) [Convert.stringAttr "export" "run"])]
 
-/-- A body parser hypothesis from a minimum fuel: at every fuel `n ≥ d`, the body window from
+/-- A body parser hypothesis from a minimum statement fuel: at every statement fuel `n ≥ d` (the
+fuel `StmtSeq` passes to `statement`), the body window from
 cursor `34` is a `StmtSeq` whose statements relocate to `ws`. -/
 def BoundStmtsFrom (ts : Array LToken) (body : List Token) (ws : List (Instr Loc)) (d : Nat) :
     Prop :=
