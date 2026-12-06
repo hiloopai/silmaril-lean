@@ -2,12 +2,13 @@
 # Opt-in: build the exact pinned checkout with the documented patch(es) first.
 set -euo pipefail
 branch=false
-if [[ ${1:-} == --branch ]]; then
-  branch=true
-  shift
-fi
+skeleton=false
+case ${1:-} in
+  --branch) branch=true; shift ;;
+  --skeleton) branch=true; skeleton=true; shift ;;
+esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -30,18 +31,34 @@ if $branch; then
   trap 'rm -rf -- "$scratch"' EXIT
   (cd "$checkout"; cp --parents -- backend/bmc/{bmc.ml,typed_profile_export.ml} "$scratch")
   (cd "$scratch"; git apply --no-index --reverse "$extra"; git apply --no-index --reverse --check "$patch")
+  if $skeleton; then
+    (cd "$scratch"; git apply --no-index --reverse "$patch")
+    git -C "$checkout" show HEAD:backend/bmc/bmc.ml | cmp -- "$scratch/backend/bmc/bmc.ml" -
+    test ! -e "$scratch/backend/bmc/typed_profile_export.ml"
+  fi
 else
   git -C "$checkout" apply --reverse --check "$patch"
 fi
 git -C "$checkout" diff --cached --quiet
-git -C "$checkout" diff --quiet -- . ':(exclude)backend/bmc/bmc.ml' ':(exclude)backend/bmc/typed_profile_export.ml'
+excluded=(':(exclude)backend/bmc/bmc.ml' ':(exclude)backend/bmc/typed_profile_export.ml')
+if $skeleton; then
+  skeleton_patch="$root/tools/cerberus-bmc/preexec-skeleton-v1.patch"
+  git -C "$checkout" diff -- backend/bmc/bmc_incremental.ml |
+    awk '{print ($0 == " " ? "" : $0)}' | cmp -- "$skeleton_patch" -
+  patches+=("$skeleton_patch")
+  excluded+=(':(exclude)backend/bmc/bmc_incremental.ml')
+fi
+git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
 cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1
+if $skeleton; then
+  export SILMARIL_BMC_SKELETON_V1=skeleton.sexp
+fi
 if $branch; then
   export SILMARIL_BMC_TYPED_BRANCH=typed.sexp
 else
@@ -57,4 +74,9 @@ sha256sum "${patches[@]}" global-reader.c "$checkout/runtime/bmc/rc11.cat" "${cm
 timeout 45s "${cmd[@]}" > stdout 2> stderr
 sha256sum typed.sexp graph_0.dot > outputs.sha256
 cmp -- typed.sexp "$expected"
+if $skeleton; then
+  sha256sum skeleton.sexp >> outputs.sha256
+  cmp -- skeleton.sexp "$root/tests/cerberus/fixtures/global-reader-branch-skeleton-v1.sexp"
+  printf 'Pre-SMT skeleton capture matches the checked fixture: %s\n' "$out/skeleton.sexp"
+fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"
