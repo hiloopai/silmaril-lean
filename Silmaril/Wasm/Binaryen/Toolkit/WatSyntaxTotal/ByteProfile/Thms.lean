@@ -22,12 +22,16 @@ The two string sources stay distinct:
 
 * **Raw data bytes.** `numericTypeImportsMemoriesGlobalsData_canonicalReadback_bytes` is
   `DataField`'s read-back with only `U32Len` on each payload. Any bytes are allowed, including
-  non-printable bytes and payloads that are not valid UTF-8. Its import names still satisfy the
-  subprofile's own `NumericImportOK`, which is unchanged.
-* **UTF-8 names.** `nameSyntax?_outBytes`: any `String` name of length below the `u32` bound is
-  the string atom of its UTF-8 encoding and is byte-printable, and `Unicode.utf8?` decodes that
-  encoding back to the name. Names are valid UTF-8 by type. The existing subprofiles keep
-  `NameOK` in their own predicates; relaxing them is not part of this change.
+  non-printable bytes and payloads that are not valid UTF-8. Its import names are **still**
+  restricted by the subprofile's own `NumericImportOK` (printable `NameOK`), which is unchanged.
+* **UTF-8 names.** `nameSyntax?_outBytes`: any `String` name whose UTF-8 byte length is below the
+  `u32` bound is the string atom of its UTF-8 encoding and is byte-printable, and `Unicode.utf8?`
+  decodes that encoding back to the name. Names are valid UTF-8 by type. This is an atom-level
+  statement.
+* **Existing subprofiles are unchanged.** Every existing parser-completeness subprofile keeps its
+  import and export name restriction (`NameOK`, printable) inside its own predicate, so no full
+  module `canonicalReadback?` theorem for a non-ASCII name follows from this file. The
+  non-ASCII module check in `ByteProfile/Example` is executable evidence only.
 -/
 
 @[expose] public section

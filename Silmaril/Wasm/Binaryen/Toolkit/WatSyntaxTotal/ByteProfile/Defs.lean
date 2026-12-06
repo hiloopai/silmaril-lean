@@ -29,7 +29,7 @@ namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 open Silmaril Silmaril.Wasm
 
-/-- A Wasm name: its UTF-8 encoding fits the `u32` length bound. Names are `String`s, so the
+/-- A Wasm name whose UTF-8 byte length is below the `u32` bound. Names are `String`s, so the
 encoding is valid UTF-8 by construction. -/
 def NameBytesOK (s : String) : Prop := U32Len s.toUTF8.data.toList
 
