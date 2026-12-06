@@ -1445,6 +1445,35 @@ concrete expected casts.
 
 **Scope.** Structural claims only: no semantic preservation and no text or byte round trip.
 
+### Source prefix on the parameter-write subprofile of `XTrees`
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.XTreeSource` connects the `XTrees` decompiler theorem to
+the parse lane's render/lex/parse theorems.
+
+**The import clash.** The two lanes could not previously be imported together. Both defined
+`Param.callWax`, so the decompile lane's was renamed `reifiedCallWax`. The parse lane's name is
+unchanged and there is no alias.
+
+**The subprofile.** `pwMod t ws e` is fixed by definition:
+* one function, exported as `"run"`, of type `(t, t) → t` at an integer type `t`;
+* no declared locals;
+* writes `(k, a)` with `k : Fin 2`, so to a parameter, where `a` is an `OpTree`;
+* an `OpTree` value.
+
+**Theorems.**
+* `sourcePrefix_pw` and `roundTrip_sourcePrefix_pw`: production `Convert.decompile` returns
+  `xtreesAstL`, `Render.render` prints it, and `parseString` reads it back `SameUpToLoc` that
+  AST. There are no further hypotheses.
+* `ast_pw` is the bridge: the decompiler's expected AST is the parse lane's
+  `boundModuleAst t ((pwStmts ws e).map …)`, by definitional unfolding.
+* `pwRep_sourcePrefix` is a kernel-checked representative: `x_0 = x_0 + x_1; x_0;`.
+
+`XTreeSource.Tests` checks the exact rendered text by evaluation.
+
+**Not claimed.** Arbitrary `XTrees` (declared locals, literals, `tee`, calls, conversions), Wasm
+reconstruction (lowering, resolution, the Core projection) and semantic equivalence are all
+outside this theorem.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
