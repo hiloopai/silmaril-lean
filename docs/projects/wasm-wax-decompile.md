@@ -691,6 +691,26 @@ lexer lane. Composed with it, these theorems give the parse of the rendered list
 `ManyParse.Tests` checks that lexer step for representative names, a quote, a backslash and a
 non-ASCII character among them, as executable regressions.
 
+
+### An exported binary integer operator
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BinOp` is the first profile whose body reads parameters.
+`binOpMod t o` has one type `t_0 = [t, t] → [t]`, one function exported as `run`, and the body
+`local.get 0; local.get 1; t.o`. `t` is `i32` or `i64`, and `o` is any integer binary operator:
+signed and unsigned `div`, `rem` and `shr`, and the rotations, included.
+
+`decompile_binOpMod` proves that the production `Convert.decompile` returns `binOpAst t o`, for
+every `t` and `o`:
+
+* the two stack operands are folded into one expression;
+* parameters are named `x_0` and `x_1`;
+* the body is the infix operator, or the method call `x_0.rotl(x_1)` / `x_0.rotr(x_1)` for the
+  rotations.
+
+The proof is a case split over the two finite types followed by kernel evaluation (26 instances).
+`BinOp.Tests` pins the rendered text of representative operators as executable regressions.
+Arbitrary operator trees, rendering and parse-back, lowering and bytes are not covered.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
