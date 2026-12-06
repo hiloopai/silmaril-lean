@@ -1474,6 +1474,34 @@ unchanged and there is no alias.
 reconstruction (lowering, resolution, the Core projection) and semantic equivalence are all
 outside this theorem.
 
+### Resolve and Core projection on the parameter-write subprofile
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.PwResolve` continues the source prefix of `XTreeSource`.
+
+**The lowered target.** `pwLowered t ws e` is an explicit lowered text module: the operator-tree
+lane's `treeLowered t e` with body `pwTcode t ws e`. That body is each write's tree code and
+`local.set $x_k`, then the value's code.
+
+**Resolve and Core projection.** `resolveToCore_pwLowered` proves that production `resolveToCore`
+returns exactly `pwMod t ws e`. There is no lowering premise, and no elaboration or typed
+lowering is involved.
+
+**With no writes.** `pwLowered t [] e = treeLowered t e`, and the premise `Task.lowerPw t [] e`
+is equivalent to the operator-tree lane's `Task.lowerTree t e` (`lowerPw_nil_iff`).
+
+**The conditional pipeline.** `pipeline_pw_of` proves that production `RoundTrip.pipeline` returns
+`pwMod t ws e`. It is strictly conditional on `Task.lowerPw t ws e`, which is not proved:
+production `Lower.lowerModule` must give `pwLowered t ws e` on every module equal to the
+decompiled AST up to locations. `pipeline_pw_nil_of` states the write-free case from
+`Task.lowerTree`.
+
+**Implementation.** The proof reuses the operator-tree lane's resolve lemmas read-only (proof
+module `ParamOpTreeResolve`), adding the `local.set` steps. The public theorems mention only
+definitions from `Defs` files.
+
+`PwResolve.Tests` checks resolution and the whole pipeline on samples. The lowered module is not
+compared exactly, because `Target.Text.Module` has no equality instance.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
