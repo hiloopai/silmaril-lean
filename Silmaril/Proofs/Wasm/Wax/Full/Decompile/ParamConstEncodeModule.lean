@@ -58,7 +58,7 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
   simp only [List.length_nil] at hdc g11
   unfold encodeModule? encodeModuleWith?
   rw [hdata, hfuncs]
-  simp only [List.length_cons, List.length_nil, List.isEmpty_nil,
+  simp only [constI32, List.length_cons, List.length_nil, List.isEmpty_nil,
     Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
     Bool.false_eq_true, IntType.width, ↓reduceIte]
   rw [if_pos (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
@@ -66,5 +66,6 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
     hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
     g8, g9, g12, hsection, g11]
   simp only [bind, Except.bind, pure, Except.pure, List.append_assoc]
+  rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstEncodeModule
