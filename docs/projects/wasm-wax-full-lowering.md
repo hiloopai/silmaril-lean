@@ -704,7 +704,10 @@ Earlier runs exposed disagreements that are now fixed:
     - a stable name declared differently, or not exactly once, at the top level of some
       run's reference (`stableAcrossRuns`, comparing the whole recursion group or alias
       type): the lowering invariant behind using the combined output's names for every
-      run;
+      run. `Pipeline.Provenance.Thms` proves the indexed check equal to this list
+      specification (`stableAcrossRuns_iff`, `stableAcrossRuns_decl`). That statement is
+      about lists of top-level declarations only, not environments, order or compiled
+      modules;
     - two union names in one final hash bucket. Their order would need upstream's
       reference event order, which the set does not carry, so modules with many
       generated types (such that two collide) fail closed. With 2n = 100 to 400 of them,
