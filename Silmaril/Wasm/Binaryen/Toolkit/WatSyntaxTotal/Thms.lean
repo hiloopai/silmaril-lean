@@ -4,7 +4,9 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Defs
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxSound
 public import Silmaril.Wasm.Binaryen.Toolkit.WatRenderComplete
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
+public import Silmaril.Wasm.Text.Core.FunctionalTypes
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Module
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Float
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ParserDispatcher
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
@@ -32,6 +34,35 @@ namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Text
 open Silmaril.Formats.SExpEncoding.Wat
+
+/-! ## Float constants -/
+
+/-- **Exact float spelling.** For every bit pattern, the canonical text of `Wat.Print.f32Bits`
+satisfies the float literal grammar with exactly that bit pattern (signed zeros, infinities,
+NaN sign and payload, subnormals and normals). -/
+theorem f32Bits_FN (bits : BitVec 32) :
+    FN .f32 (Silmaril.Wasm.Wat.Print.f32Bits bits).toList bits :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.floatText_FN .f32 bits
+
+/-- **Exact float spelling** for `f64`. -/
+theorem f64Bits_FN (bits : BitVec 64) :
+    FN .f64 (Silmaril.Wasm.Wat.Print.f64Bits bits).toList bits :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.floatText_FN .f64 bits
+
+/-- The canonical `f32` spelling denotes no other bit pattern (`FN` is functional). -/
+theorem f32Bits_FN_iff (bits b : BitVec 32) :
+    FN .f32 (Silmaril.Wasm.Wat.Print.f32Bits bits).toList b ↔ b = bits :=
+  ⟨fun h => Text.Core.fn_functional h (f32Bits_FN bits), fun h => h ▸ f32Bits_FN bits⟩
+
+/-- The canonical `f64` spelling denotes no other bit pattern. -/
+theorem f64Bits_FN_iff (bits b : BitVec 64) :
+    FN .f64 (Silmaril.Wasm.Wat.Print.f64Bits bits).toList b ↔ b = bits :=
+  ⟨fun h => Text.Core.fn_functional h (f64Bits_FN bits), fun h => h ▸ f64Bits_FN bits⟩
+
+/-- The float spelling builder succeeds for every bit pattern, with printable output. -/
+theorem floatBitsSyntax?_total (t : FloatType) (bits : BitVec t.width) :
+    Out (floatBitsSyntax? t bits) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.floatBitsSyntax?_out t bits
 
 /-! ## Productions -/
 

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Types
+public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Float
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxSound
 
 @[expose] public section
@@ -156,6 +157,10 @@ theorem leafK_out {i : Instr} (h : Leaf i) : OutK (instructionSyntax? i) := by
     cases t
     · exact oneOut (s := "i32.const") (by decide) (bitsSyntax?_out b) rfl
     · exact oneOut (s := "i64.const") (by decide) (bitsSyntax?_out b) rfl
+  | floatConst t b =>
+    cases t
+    · exact oneOut (s := "f32.const") (by decide) (floatBitsSyntax?_out .f32 b) rfl
+    · exact oneOut (s := "f64.const") (by decide) (floatBitsSyntax?_out .f64 b) rfl
   | localGet x => exact idx1 x (s := "local.get") (by decide) rfl
   | localSet x => exact idx1 x (s := "local.set") (by decide) rfl
   | localTee x => exact idx1 x (s := "local.tee") (by decide) rfl

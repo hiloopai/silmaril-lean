@@ -50,11 +50,8 @@ theorem encodes_of {m : Wax.Module} {b : ByteArray} {w : Wasm.Module} (h : toWas
 
 theorem toWasm_decode? {m : Wax.Module} {b : ByteArray} {w : Wasm.Module} (h : toWasm m = .ok b)
     (hw : lowerValid m = .ok w) : (decode? b = some w ↔ WithinLocalsLimit w) ∧
-      (decode? b = none ↔ ¬ WithinLocalsLimit w) := by
-  have he := encodes_of h hw
-  refine ⟨by rw [decode?_eq_some_iff']; exact ⟨fun h => h.2, fun hl => ⟨he, hl⟩⟩, ?_⟩
-  rw [decode?_eq_none_iff]
-  exact ⟨fun h hl => h w he hl, fun h w'' he'' hl => h (Binary.Core.functional he'' he ▸ hl)⟩
+      (decode? b = none ↔ ¬ WithinLocalsLimit w) :=
+  decode?_of_encodes (encodes_of h hw)
 
 theorem toWasm_canonical? {m : Wax.Module} {b : ByteArray} {w : Wasm.Module}
     (h : toWasm m = .ok b) (hw : lowerValid m = .ok w) (hmax : WithinLocalsLimit w) :

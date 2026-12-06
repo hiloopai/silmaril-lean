@@ -52,6 +52,39 @@ theorem incr_render : ∃ x text, moduleSyntax? incr = some x ∧
     Binaryen.Toolkit.renderWatDocument? x = some text ∧ Text.Core.Encodes text incr :=
   renderModule_complete incr_profile
 
+/-- A function returning float constants: `f32` negative zero, an `f32` NaN with the sign bit
+and payload `1`, and an `f64` NaN with payload `1`. -/
+def floats : Wasm.Module where
+  types := [⟨[⟨true, [], .func ⟨[], [.num (.float .f32), .num (.float .f32), .num (.float .f64)]⟩⟩]⟩]
+  funcs := [⟨⟨⟨0, by decide⟩⟩, [], [.floatConst .f32 0x80000000#32, .floatConst .f32 0xFF800001#32,
+    .floatConst .f64 0x7FF0000000000001#64]⟩]
+
+theorem floats_profile : WatProfile floats := by
+  refine ⟨?_, by simp [floats], by simp [floats], by simp [floats], by simp [floats], ?_,
+    by simp [floats], by simp [floats], by simp [floats]⟩
+  · intro rt hrt
+    simp only [floats, List.mem_singleton] at hrt
+    subst hrt
+    refine ⟨by decide, fun st hst => ?_⟩
+    simp only [List.mem_singleton] at hst
+    subst hst
+    exact ⟨by decide, by decide, by decide⟩
+  · intro f hf
+    simp only [floats, List.mem_singleton] at hf
+    subst hf
+    refine ⟨⟨true, [], _, rfl⟩, by decide, fun i hi => ?_⟩
+    rcases List.mem_cons.mp hi with rfl | hi
+    · exact .leaf (.floatConst .f32 _)
+    rcases List.mem_cons.mp hi with rfl | hi
+    · exact .leaf (.floatConst .f32 _)
+    rcases List.mem_cons.mp hi with rfl | hi
+    · exact .leaf (.floatConst .f64 _)
+    simp at hi
+
+theorem floats_render : ∃ x text, moduleSyntax? floats = some x ∧
+    Binaryen.Toolkit.renderWatDocument? x = some text ∧ Text.Core.Encodes text floats :=
+  renderModule_complete floats_profile
+
 /- The executable `#guard` checks the existing nonempty `incr` module. -/
 #guard (canonicalReadback? incr).isSome
 

@@ -101,9 +101,11 @@ otherwise), `toWasm_canonical?` and `toWasm_conforms_iff`.
 
 [`RoundTrip/Thms`](../../Silmaril/Wasm/Binary/Core/RoundTrip/Thms.lean) lifts any module-level
 round trip `P : Wasm.Module → Except ε Wasm.Module` (for example
-`Wax.Full.Decompile.RoundTrip.pipeline`) to binaries:
-`liftBytes P b = decode? b >>= P >>= encodeModule?`. The module-level facts are the pipeline's
-obligations; the byte-level consequences are proved once here.
+`Wax.Full.Decompile.RoundTrip.pipeline`) to binaries. Schematically,
+`liftBytes P b = decode? b >>= P >>= encodeModule?`; this mixes `Option` (`decode?`) and
+`Except` (`P`, `encodeModule?`), and the definition converts the `Except` steps with `toOption`.
+The module-level facts are the pipeline's obligations; the byte-level consequences are proved
+once here.
 
 | Module-level fact (owned by the pipeline) | Byte-level law |
 | --- | --- |
@@ -114,8 +116,16 @@ obligations; the byte-level consequences are proved once here.
 **Byte variants.** Inputs need not be canonical. Every binary that encodes `w` (custom sections
 anywhere, non-minimal LEB128, explicit sub types or recursion groups, explicit default table
 initializers, any element or data kind, data count present or absent) decodes to `w`
-(`decode?_eq_some_iff'`), so the byte round trip of all of them is the same canonical binary.
-Compare round-trip outputs with inputs through `decode?` or `canonical?`, never byte for byte.
+(`decode?_eq_some_iff'`). So when input and output bytes differ, the difference can come from
+erased encoding choices (LEB128 widths, section omission, the optional encoding forms) or from
+custom-section choices (which custom sections appear, their contents and positions), without any
+difference in the module.
+
+All binaries of `w` have one common canonical output only under two conditions: `P` is exact on
+the decoded module (`P w = .ok w`), or its normalized result `w'` is named and that common output
+is the encoding of `w'`; and the encoding succeeds (`encodeModule? w = .ok bs`, respectively for
+`w'`). `liftBytes` returns `none` when `decode?`, `P` or the encoder fails. Compare round-trip
+outputs with inputs through `decode?` or `canonical?`, never byte for byte.
 
 **Names and custom sections.** `Wasm.Module` has no custom sections; the `name` section is a
 custom section, so the decoder erases it and these laws neither need nor give anything about

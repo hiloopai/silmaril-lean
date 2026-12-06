@@ -15,7 +15,8 @@ S-expression is a `WatDocument`, so the canonical renderer prints it without a f
 What the profile admits:
 * every value, reference and heap type; recursion groups, sub types and composite types whose
   lists fit in `u32`;
-* instructions: integer constants, variable and call instructions, branches (including
+* instructions: integer constants, float constants (every `f32`/`f64` bit pattern, including
+  signed zeros, infinities and NaN sign and payload), variable and call instructions, branches (including
   `br_table`, `br_on_null`, `br_on_cast`), typed and untyped `select`, references, `throw`,
   the GC struct, array and `i31` instructions, the scalar instructions without immediates
   (integer and float arithmetic, comparisons, conversions), `call_indirect` and
@@ -26,8 +27,6 @@ What the profile admits:
   above.
 
 What it excludes, and why:
-* float constants: the canonical spelling is checked against the float literal relation, and
-  completeness of that check for all bit patterns is not proved here;
 * memory, table, vector, lane, data and element instructions: not needed for the Wax Core
   fragment; each needs its own spelling lemmas;
 * names and data strings with bytes that are not printable ASCII (or `"`, `\`): the lexical
@@ -132,6 +131,7 @@ inductive Nullary : Instr → Prop where
 inductive Leaf : Instr → Prop where
   | nullary {i : Instr} (h : Nullary i) : Leaf i
   | intConst (t : IntType) (b : BitVec t.width) : Leaf (.intConst t b)
+  | floatConst (t : FloatType) (b : BitVec t.width) : Leaf (.floatConst t b)
   | localGet (x : LocalIdx) : Leaf (.localGet x)
   | localSet (x : LocalIdx) : Leaf (.localSet x)
   | localTee (x : LocalIdx) : Leaf (.localTee x)
