@@ -39,12 +39,21 @@ local notation "S" => SetExpr.base
 local infixr:55 " |ᵣ " => SimpleExpr.union
 local infixr:60 " ;ᵣ " => SimpleExpr.seq
 
-private theorem sb_from_po (η : Env n) {a b : Fin n}
+theorem sb_from_po (η : Env n) {a b : Fin n}
     (aa : η.active a = true) (ab : η.active b = true) (po : η.rel .po a b = true) :
     (matrix η "sb").Holds a b := by
   change (Expr.simple (P .po |ᵣ SimpleExpr.prod (S .i) (.diff (S .m) (S .i)))).evalBinding η id a b = true
   simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
     BaseRel.bounds, allEvents, Expr.eval, Matrix.guard, SimpleExpr.eval, SetExpr.eval, Env.baseRel, Env.baseSet, aa, ab, po]
+
+theorem sb_from_initial (η : Env n) {a b : Fin n}
+    (aa : η.active a = true) (ab : η.active b = true) (initial : η.set .i a = true)
+    (ordinary : η.set .i b = false) (mem : η.set .r b = true ∨ η.set .w b = true) :
+    (matrix η "sb").Holds a b := by
+  change (Expr.simple (P .po |ᵣ SimpleExpr.prod (S .i) (.diff (S .m) (S .i)))).evalBinding η id a b = true
+  rcases mem with read | write <;>
+    simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+      BaseRel.bounds, allEvents, Expr.eval, Matrix.guard, SimpleExpr.eval, SetExpr.eval, Env.baseRel, Env.baseSet, *]
 
 private theorem hb_from_sb (η : Env n) {a b : Fin n} (aa : η.active a = true) (ab : η.active b = true)
     (sb : (matrix η "sb").Holds a b) : (matrix η "hb").Holds a b := by
@@ -87,31 +96,26 @@ private theorem no_hb_eco {η : Env n} (checks : ReadChecks η) {a b : Fin n}
   exact List.any_eq_true.mpr ⟨b, mem_vertices _, by
     simp [ab, show matrix η "hb" a b = true from hb, show matrix η "eco" b a = true from eco]⟩
 
-/-- A read cannot take RF from a write after it in active `po`. -/
-theorem ReadChecks.noFutureRfProof {η : Env n} (checks : ReadChecks η) {r w : Fin n}
+theorem ReadChecks.noFutureRfSbProof {η : Env n} (checks : ReadChecks η) {r w : Fin n}
     (ar : η.active r = true) (aw : η.active w = true)
-    (po : η.rel .po r w = true) (rf : η.rel .rf w r = true) : False := by
-  have sr := sb_from_po η ar aw po
+    (sr : (matrix η "sb").Holds r w) (rf : η.rel .rf w r = true) : False := by
   have go : (sbRf η).Holds r w := by simp [sbRf, Matrix.Holds, Matrix.guard, SimpleExpr.eval, ar, aw, show matrix η "sb" r w = true from sr]
   have back : (sbRf η).Holds w r := by simp [sbRf, Matrix.Holds, Matrix.guard, SimpleExpr.eval, Env.baseRel, ar, aw, rf]
   exact checks.noThinAir r (.tail (.single go) back)
 
-/-- Coherence cannot reverse active program order between two writes. -/
-theorem ReadChecks.noBackwardCoProof {η : Env n} (checks : ReadChecks η) {a b : Fin n}
+theorem ReadChecks.noBackwardCoSbProof {η : Env n} (checks : ReadChecks η) {a b : Fin n}
     (aa : η.active a = true) (ab : η.active b = true)
     (wa : η.set .w a = true) (wb : η.set .w b = true)
-    (po : η.rel .po a b = true) (co : η.rel .co b a = true) : False :=
-  no_hb_eco checks aa ab (hb_from_sb η aa ab (sb_from_po η aa ab po))
+    (sb : (matrix η "sb").Holds a b) (co : η.rel .co b a = true) : False :=
+  no_hb_eco checks aa ab (hb_from_sb η aa ab sb)
     (eco_cell η ab aa (.inl (mo_of_co η ab aa wb wa co)))
 
-/-- If a later write precedes the read, an RF source earlier in coherence
-would give the forbidden `hb;fr` cycle (the read and write are distinct). -/
-theorem ReadChecks.noStaleRfProof {η : Env n} (checks : ReadChecks η) {s w r : Fin n}
+theorem ReadChecks.noStaleRfSbProof {η : Env n} (checks : ReadChecks η) {s w r : Fin n}
     (as : η.active s = true) (aw : η.active w = true) (ar : η.active r = true)
     (ws : η.set .w s = true) (ww : η.set .w w = true) (rr : η.set .r r = true)
-    (po : η.rel .po w r = true) (rf : η.rel .rf s r = true)
+    (sb : (matrix η "sb").Holds w r) (rf : η.rel .rf s r = true)
     (co : η.rel .co s w = true) (different : r ≠ w) : False :=
-  no_hb_eco checks aw ar (hb_from_sb η aw ar (sb_from_po η aw ar po))
+  no_hb_eco checks aw ar (hb_from_sb η aw ar sb)
     (eco_cell η ar aw (.inr (fr_of_rf_co η ar aw as rr ws ww rf co different)))
 
 end Silmaril.Cerberus.Bmc.Cat.RC11
