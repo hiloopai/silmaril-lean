@@ -646,11 +646,21 @@ variable number of functions, parsing the text back, lowering and bytes are not 
 `manyConstI32 fs` has one type `t_0 = [] → [i32]` and, for each entry `(name, b)` of `fs` in order,
 a function returning `i32.const b` that is exported as `name`. `decompile_manyConstI32` proves that
 the production `Convert.decompile` returns `manyConstAst fs` for every such list. The hypotheses
-are the module's own constraints: fewer than `2 ^ 32` functions, and distinct export names. The
+are a sufficient profile bound, fewer than `2 ^ 32` functions, so that each export index is exact,
+and distinct export names, which validation requires. The
 proof is by induction over each production list traversal: validation, expression recovery, the
 export-order check and field assembly. It does not enumerate fixed counts. The two-function
 profile is its two-element instance (`twoConstI32_eq`). Rendering and parsing for a variable
 list, lowering and bytes are not covered.
+
+### Rendering any number of exported constant functions
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.ManyRender` proves `render_manyConstI32`. For every list,
+the production `Render.render` of `manyConstAst fs` is `manyConstText fs`: the type line, then each
+function's `fnFieldText`. In that text the export name appears exactly as `Render.stringLit`
+prints its UTF-8 bytes, escapes included. The proof is one per-field equation (`field_constFn`)
+and list induction over the renderer's `mapM`. Whether the parser reads such text back is a
+separate question that depends on the names, and is not stated here.
 
 ## Input stage
 

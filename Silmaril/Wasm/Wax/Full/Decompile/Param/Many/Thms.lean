@@ -15,8 +15,10 @@ fewer than `2 ^ 32` entries and pairwise distinct names. The production `Convert
 - then, for each `i` in order, the field of function `i`, named `f_i`, typed `t_0`, with body
   `Convert.intLit .i32 (fs[i]).2` and exported as `(fs[i]).1`.
 
-**The two hypotheses are exactly the module's own constraints:**
-- `fs.length < 2 ^ 32`: function indices are 32-bit;
+**The two hypotheses are sufficient conditions on the profile:**
+- `fs.length < 2 ^ 32` is a sufficient bound. It makes each `fidx i` the exact index `i`, so that
+  the exports name distinct functions. It is not claimed to be necessary for abstract module
+  validity;
 - distinct names: export names must be unique for the module to validate.
 
 **The proof** is an induction over each list traversal of the production code, not an
