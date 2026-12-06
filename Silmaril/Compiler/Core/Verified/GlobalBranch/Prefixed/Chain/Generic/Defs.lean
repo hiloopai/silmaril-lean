@@ -142,11 +142,13 @@ def values (g : Checked a l tid) : CoreVariadic.ScalarValues (ids (preexec a l t
    fun i => Fin.cases none (fun r => match a.carrier.op r with | .read => none | .write z _ => some z)
     (i.cast g.inventory.width)⟩
 
+def baseMetadata (g : Checked a l tid) : PreexecSmt.Metadata (preexec a l tid) :=
+  ⟨g.inventory.event,g.loc,⟨fun i => i.val == 0,fun _ _ => false,fun _ => false,fun _ => none,fun _ _ => false⟩⟩
+
 def metadata (g : Checked a l tid) : PreexecSmt.Metadata (preexec a l tid) :=
-  let m : PreexecSmt.Metadata (preexec a l tid) :=
-    ⟨g.inventory.event,g.loc,⟨fun i => i.val == 0,fun _ _ => false,fun _ => false,fun _ => none,fun _ _ => false⟩⟩
+  let m := g.baseMetadata
   let v := (ScalarRfSmt.decodedFixed g.sites (m.fixed (valuation a)) g.values).value
-  {m with value := {v with wholeWriteUnspecified := fun i => i.val == 0}}
+  {m with value := {v with wholeWriteUnspecified := m.value.wholeWriteUnspecified}}
 
 def candidate (g : Checked a l tid) (w : Choices (ids (preexec a l tid)).length) : ConcreteRC11.Candidate (ids (preexec a l tid)).length :=
   g.metadata.candidate w
