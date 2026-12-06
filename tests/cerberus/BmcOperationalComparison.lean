@@ -7,6 +7,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Replay.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -92,6 +93,48 @@ private meta def checkChainRanks {p : TypedProfile.FileProjection} {file : Core.
       Core.MemoryTrace.IntSlot.finalValue a.carrier.initial (a.carrier.ops x) == resultValue do
     throw (IO.userError "chain ranked test: paths, activity, RF or payload")
 
+private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Core.Dynamics.Program}
+    {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {fuel : Nat}
+    (q : TypedBranch.Prefixed.Chain.Selected p fuel)
+    (slot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun p.global file seed base)
+    (o : Observations) : IO Unit := do
+  let some (PLift.up accepted) := if h : o.Accepted p.global then some (PLift.up h) else none |
+    throw (IO.userError "generic chain: initializer observation")
+  let a := TypedBranch.Prefixed.Chain.Ranked.project q slot
+  let l : TypedBranch.Prefixed.Chain.Generic.LocationInput p := ⟨⟨p.global,o,accepted⟩,rfl⟩
+  let some checked := TypedBranch.Prefixed.Chain.Generic.check a l 22 |
+    throw (IO.userError "generic chain: inventory or span")
+  let i := checked.inventory
+  let e := TypedBranch.Prefixed.Chain.Generic.preexec a l 22
+  let s := TypedBranch.Prefixed.Chain.Generic.source a l 22
+  let values := TypedBranch.Prefixed.Chain.Generic.valuation a
+  let guard := i.vertex a.guardRank.succ
+  let result := i.vertex a.resultRank.succ
+  let w : WitnessSmt.Choices (Preexec.ids e).length :=
+    ⟨fun v => if v = guard then i.vertex a.guardSource.succ else if v = result then i.vertex a.armRank.succ else v,
+      fun v => v.val⟩
+  let some first := a.prefixRanks.head? | throw (IO.userError "generic chain: expected a prefix store")
+  let stale := {w with rf := fun v => if v = guard then i.vertex first.succ else w.rf v}
+  let _partition := checked.partition
+  let _rankMap := i.rankId a.guardRank
+  let _initializerPath := i.rankPath 0
+  let _takenPath := i.rankPath a.yesRank
+  let _untakenPath := i.rankPath a.noRank
+  let _location := checked.sameLocation guard result
+  unless Preexec.ids e == List.range 8 && e.initialActions.map Preexec.Action.id == [0] &&
+      (Preexec.ids e).filter (Preexec.activeB e values) == [0,1,2,3,4,5,7] &&
+      s.order.contains (0,1) && e.po.contains (1,2) && !(e.po.any (fun (x,y) => x == 0 || y == 0)) &&
+      e.ctrl == [(4,6),(4,5)] && e.asw.isEmpty && checked.loc guard result &&
+      (i.path (i.vertex a.yesRank.succ)).2 == q.body.spine.readerPath ++ q.body.spine.reader.yesPath &&
+      (i.path (i.vertex a.noRank.succ)).2 == q.body.spine.readerPath ++ q.body.spine.reader.noPath &&
+      BaseWitness.checkPreexec e values (checked.candidate w).witness &&
+      !BaseWitness.checkPreexec e values (checked.candidate stale).witness do
+    throw (IO.userError "generic chain: partition, activity, order, location or base witness")
+  let .ok (.execution view) := checked.extractCached w false |
+    throw (IO.userError "generic chain: cached pinned RC11 candidate")
+  unless view.raceFree && view.witness.rf == [(3,4),(5,7)] do
+    throw (IO.userError "generic chain: extracted RF or race status")
+
 private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (ready : Prepared c file seed base) : IO Unit := do
   let p := c.projection
@@ -121,6 +164,7 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
   let doubleSlot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun doubles.global file seed base :=
     d.property.symm ▸ ready.slot
   checkChainRanks chain doubleSlot [[0,0],[1,0,0]] [1,2,3,4,6] 2 4 true 17 23
+  checkGenericChain chain doubleSlot (TypedBranch.Initialized.SlotRun.observations ready.slot ready.createId ready.storeId)
   let spine := chain.body.spine
   let wantRows : List TypedBranch.SourceRow := [([0,0],.pos,.store .na),([1,0,0],.pos,.store .na)] ++
     (TypedBranch.Prefixed.ReaderRows c.reader).map (fun r => ([1,1] ++ r.1,r.2))
