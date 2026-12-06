@@ -9,7 +9,9 @@
 #
 # Fallback, `position` (both reject; wax-full-lean keeps the order witness's position, the
 # first emission in source order): a literal resolved only by an expected type the hook does
-# not follow (a call parameter, a `let` annotation on an unwritten array), and a descriptor allocation
+# not follow (a call parameter, including inside an annotated `let`), a hole inside a literal
+# whose nested unwritten array `structHoles` cannot type (`let_struct_inner_hole`: that check
+# is elaboration's, not this model's), and a descriptor allocation
 # (`descriptor.txt`), whose type comes from typing the descriptor.
 #
 # Controls with category `-`: a literal that elaboration rejects (missing, extra or duplicate
@@ -96,7 +98,17 @@ array_unwritten_init_value|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3
 array_unwritten_in_written_array|reject|reject|before_hole|fn f() -> &AA { 1; [AA| [{u: 2, v: 1}], _]; }
 array_unwritten_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{U| v: 2, u: 1}]}.k + _; }
 array_unwritten_scalar_elements|reject|reject|before_hole|fn f() -> i32 { 1; {RI| k: 3, r: [2, 1]}.k + _; }
-array_unwritten_let_annotation|reject|position|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_annotation|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_nullable|reject|reject|before_hole|fn f() -> i32 { 1; let x: &?A = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_alias|reject|reject|before_hole|fn f() -> i32 { 1; let x: RAL = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_init_value|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}; _]; 0; }
+array_let_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{U| v: 2, u: 1}, _]; 0; }
+let_call_argument|reject|position|before_hole|fn f() -> i32 { 1; let x: i32 = g({u: 2, v: 1}, _); 0; }
+let_struct_inner_hole|reject|position|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{u: 2, v: 1}]}; 0; }
+ctl_let_no_annotation|reject|reject|-|fn f() -> i32 { 1; let x = [{u: 2, v: 1}, _]; 0; }
+ctl_let_multi_binding|reject|reject|-|fn f() -> i32 { 1; let (x: &A, y: i32) = ([{u: 2, v: 1}, _], 3); 0; }
+ctl_let_scalar_annotation|reject|reject|-|fn f() -> i32 { 1; let x: i32 = [{u: 2, v: 1}, _]; 0; }
+ctl_let_not_array_annotation|reject|reject|-|fn f() -> i32 { 1; let x: &U = [{u: 2, v: 1}, _]; 0; }
 ctl_array_unwritten_not_array_field|reject|reject|-|fn f() -> i32 { 1; {RP| k: 3, r: [{u: 2, v: 1}]}.k + _; }
 ctl_array_unwritten_outer_unresolved|reject|reject|-|fn f() -> i32 { 1; {k: 3, r: [{u: 2, v: 1}]}.k + _; }
 ctl_array_unwritten_return|reject|reject|-|fn f() -> &A { 1; [{u: 2, v: 1}, _]; }

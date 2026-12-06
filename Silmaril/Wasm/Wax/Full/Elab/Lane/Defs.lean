@@ -480,6 +480,14 @@ where
   elem (ty : Option Ident) : Option Ident :=
     ty.bind fun ty => (T.arrayField? ty.desc).bind (fieldRefName? resolve)
 
+/-- The annotation a `let` checks its initializer against: a single annotated binding with an
+initializer elaborates it in check position (`Elab.Body`'s `let_` arm, `hooks.elabChecked`
+on `resolveValType t`); any other `let` (several bindings, none annotated, no initializer)
+does not. The initializer is the `let`'s only operand (`holeEvents.children`). -/
+def letAnnotation? : InstrDesc Loc → Option ValType
+  | .let_ [(_, some t)] (some _) => some t
+  | _ => none
+
 /-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
 with each struct literal's fields in its type's order, a punned field counting as an emitted
 value), or `none` when that order is not known by syntax alone. It does not type anything,
@@ -487,8 +495,9 @@ and is not proved to match elaboration:
 * a `.struct` literal is resolved as `construct?` resolves it (`GC.TypeTable.structName?`):
   its written name, else its unique field set, else the type of the enclosing literal's field
   it fills, or the element type of the written array it is an element (or initial value) of
-  (`arrayOperandExpected`), each read with its aliases expanded (`fieldRefName? resolve`).
-  Other expected types (an annotation, a call parameter, an
+  (`arrayOperandExpected`), or the annotation of a `let` with a single annotated binding that
+  it initializes, each read with its aliases expanded (`fieldRefName? resolve`,
+  `valRefName? resolve`). Other expected types (an annotation, a call parameter, an
   element of an unwritten array that no enclosing field or element types) are not followed, so a literal they alone resolve gives `none`;
 * it gives `none` for the failures it can see by syntax and type lookup: a malformed field
   *shape* (fields not exactly the type's, each once), a name that is not a declared struct,
@@ -527,7 +536,9 @@ def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType
     return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
       [(false, i.info)]
   | d => do
-    let ae := arrayOperandExpected T resolve expected d
+    let ae := match letAnnotation? d with
+      | some t => (valRefName? resolve t, false)
+      | none => arrayOperandExpected T resolve expected d
     let evs ← (holeEvents.children d).attach.mapIdxM
       (fun k c => declaredOrderEvents T resolve (if ae.2 || k == 0 then ae.1 else none) c.1)
     return holeEvents.prefix d ++ evs.flatten ++ [(false, i.info)]

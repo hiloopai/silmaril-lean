@@ -1467,6 +1467,16 @@ def saModule : ModuleEnv :=
 -- Without the field's type, the witness's `k`.
 #guard rejectsAt 3 (diagIn { saModule with types := [], recGroups := [] } [] (readThenHole
   (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (arrFixed none [xyAt 1 2])]) "k" 102))
+-- A single annotated `let` checks its initializer against the annotation (`letAnnotation?`):
+-- `let a: &AY = [{x: 1, y: 2}, _]`. Unannotated, or with several bindings: no expected type.
+def letAt (pats : List (Option Ident × Option ValType)) (v : Instr Loc) : Instr Loc :=
+  e (.let_ pats (some v))
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", letAt [(some (id "a"), some (tref "AY"))] (arrFixed none [xyAt 1 2, hh 103])])
+#guard rejectsAt 2 (diagIn { arrModule with aliases := arrModule.aliases ++ [("RYA", tref "AY")] } []
+  [int "1", letAt [(some (id "a"), some (.alias (id "RYA")))] (arrFixed none [xyAt 1 2, hh 104])])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", letAt [(some (id "a"), none)] (arrFixed none [xyAt 1 2, hh 105])])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", letAt [(some (id "a"), some (tref "AY")), (some (id "b"), some .i32)]
+  (e (.sequence [arrFixed none [xyAt 1 2, hh 106], int "3"]))])
 -- The length operand takes no element type (`[AY| _; {x: 1, y: 2}.x + _]`).
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", e (.array (some (id "AY")) (hh 83) (e (.binOp ⟨.add, l⟩ (e (.structGet (xyAt 1 2) (id "x"))) (hh 82))))])
 
