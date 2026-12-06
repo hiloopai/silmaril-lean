@@ -828,8 +828,10 @@ hypothesis:
 
 No other hypothesis is needed. Fuel is discharged inside the proof: the field lemmas give the
 expression its local fuel from production `parseTokens`. `OpTreeModuleParse.Tests` checks the
-obligation on complete enumerations of small trees, as executable regressions. Lowering, and a
-proof of the render/lex obligation, are not covered.
+obligation on complete enumerations of small trees, as executable regressions. The render/lex
+obligation is now proved for every `t` and `e` by the lexer lane's `LexInt.renderLexTree` (#8658).
+`OpTreeSource.Thms` restates both theorems without it, as `parseString_render_treeAst` and
+`sourcePrefix_treeMod`. Lowering is not covered.
 
 ### Resolving the lowered operator-tree module
 
@@ -873,6 +875,15 @@ assuming exactly two open premises:
 Decompile, token-level parse-back and resolve/project are proved unconditionally.
 `OpTreePipeline.Tests` runs the whole production pipeline on complete enumerations and checks that
 it returns the input module.
+
+`Task.renderLexTree` is now discharged by `LexInt.renderLexTree` (#8658).
+`OpTreePipelineOfLower.Thms` states the corollary `pipeline_treeMod_of_lowerTree`: the production
+pipeline returns `treeMod t (e.code t)` assuming only `Task.lowerTree t e`. That lowering premise
+is still required and unproved; it belongs to the lowering lane. This is not a general round
+trip:
+
+* it covers only the operator-tree family, as abstract Wasm modules;
+* it makes no claim about bytes or other module families.
 
 ## Input stage
 
