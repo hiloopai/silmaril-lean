@@ -1,15 +1,17 @@
 module
 
 public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.StringLit
+public import Silmaril.Wasm.Wax.Full.LexInt.RunSeg.Thms
+public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ManyPrefix.Defs
 
 @[expose] public section
 
 /-! # Proofs: production `lex` of the list template `manyConstText fs`
 
-`Seg src i j n ks` says that `n` production `Lex.run` steps from scalar `i` reach `j`, pushing
+`RunSeg src i j n ks` says that `n` production `Lex.run` steps from scalar `i` reach `j`, pushing
 tokens of kinds `ks`, whatever the remaining fuel and accumulator. Segments compose
-(`Seg.trans`), and every step consumes at least one scalar (`i + n ≤ j`), which bounds the fuel
+(`RunSeg.trans`), and every step consumes at least one scalar (`i + n ≤ j`), which bounds the fuel
 that `lex` supplies.
 
 The text is a type line and one field per function. Each fixed piece is stepped through with the
@@ -25,120 +27,9 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Lex Silmaril.Wasm.Wax.Full.Le
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Proofs.Wasm.Wax.Full.LexInt.Steps Silmaril.Proofs.Wasm.Wax.Full.LexInt.ConstLex
 open Silmaril.Wasm.Wax.Full.Fragment.ParseProfile.Proofs.DU
+open Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg (sfixed sident sspaces snewline sspaces_end)
 
-/-! ## Segments of a run -/
 
-/-- `n` run steps from `i` reach `j` and push tokens of kinds `ks`. -/
-def Seg (src : LexSource) (i j n : Nat) (ks : List Token) : Prop :=
-  i + n ≤ j ∧ ∃ ts : List LToken, ts.map (·.tok) = ks ∧
-    ∀ f acc, Lex.run src (f + n) i acc = Lex.run src f j (acc ++ ts.toArray)
-
-namespace Seg
-
-variable {src : LexSource}
-
-theorem refl (i : Nat) : Seg src i i 0 [] :=
-  ⟨by omega, [], rfl, fun f acc => by simp⟩
-
-theorem trans {i j k n m : Nat} {ks ks' : List Token} (h1 : Seg src i j n ks)
-    (h2 : Seg src j k m ks') : Seg src i k (n + m) (ks ++ ks') := by
-  obtain ⟨hl1, ts, hts, hr1⟩ := h1
-  obtain ⟨hl2, ts', hts', hr2⟩ := h2
-  refine ⟨by omega, ts ++ ts', by simp [hts, hts'], fun f acc => ?_⟩
-  rw [show f + (n + m) = (f + m) + n by omega, hr1, hr2]
-  simp [Array.append_assoc]
-
-theorem tok {i j : Nat} {lt : LToken} (hs : Lex.step src i = .ok (some lt, j)) (hij : i < j)
-    (hne : lt.tok ≠ .eof) : Seg src i j 1 [lt.tok] :=
-  ⟨by omega, [lt], rfl, fun f acc => by rw [run_tok hs hne]; rfl⟩
-
-theorem skip {i j : Nat} (hs : Lex.step src i = .ok (none, j)) (hij : i < j) :
-    Seg src i j 1 [] :=
-  ⟨by omega, [], rfl, fun f acc => by rw [run_skip hs]; simp⟩
-
-theorem congr {i j n i' j' n' : Nat} {ks ks' : List Token} (h : Seg src i j n ks)
-    (hi : i = i') (hj : j = j') (hn : n = n') (hk : ks = ks') : Seg src i' j' n' ks' := by
-  subst hi hj hn hk; exact h
-
-/-- `trans` with the meeting point's two spellings equated. -/
-theorem seq {i j j' k n m : Nat} {ks ks' : List Token} (h1 : Seg src i j n ks)
-    (h2 : Seg src j' k m ks') (e : j = j') : Seg src i k (n + m) (ks ++ ks') :=
-  trans h1 (e ▸ h2)
-
-end Seg
-
-/-! ## Steps inside a concrete segment `W` at `pre.length + k` -/
-
-theorem len_at {pre W : List Char} {k : Nat} (hk : k ≤ W.length) :
-    (pre ++ W.take k).length = pre.length + k := by
-  simp [List.length_take_of_le hk]
-
-section InSeg
-
-variable {src : LexSource} {pre W X : List Char} (hX : src.chars.toList = pre ++ W ++ X)
-include hX
-
-theorem split_at (k : Nat) (w : List Char) (c : Char)
-    (hW : W.drop k = w ++ c :: W.drop (k + w.length + 1)) :
-    src.chars.toList = (pre ++ W.take k) ++ w ++ c :: (W.drop (k + w.length + 1) ++ X) := by
-  rw [hX]
-  conv_lhs => rw [← List.take_append_drop k W, hW]
-  simp
-
-theorem sfixed (k len : Nat) {s : String} {t : Token} {c0 c : Char} {rest : List Char}
-    (hs : s.toList = c0 :: rest) (hmem : (s, t) ∈ fixedTokens)
-    (hW : W.drop k = (c0 :: rest) ++ c :: W.drop (k + (c0 :: rest).length + 1))
-    (hk : k ≤ W.length) (hlen : (c0 :: rest).length = len) (hp : PlainStart c0 = true)
-    (hbs : (rest ++ [c]).head?.getD c ≠ '\\') (hl : NoLonger (c0 :: rest) c = true)
-    (hid : IdentShort (c0 :: rest) c = true) (hne : t ≠ .eof) :
-    Seg src (pre.length + k) (pre.length + k + len) 1 [t] := by
-  have := step_fixed (src := src) hs hmem (split_at hX k _ c hW) hp hbs hl hid
-  rw [len_at hk, hlen] at this
-  exact Seg.tok this (by subst hlen; simp) hne
-
-theorem sident (k len : Nat) (x : String) {c0 c : Char} {rest : List Char}
-    (hx : x.toList = c0 :: rest)
-    (hW : W.drop k = (c0 :: rest) ++ c :: W.drop (k + (c0 :: rest).length + 1))
-    (hk : k ≤ W.length) (hlen : (c0 :: rest).length = len) (hp : PlainStart c0 = true)
-    (hbs : (rest ++ [c]).head?.getD c ≠ '\\') (hs : idStart c0 = true)
-    (hr : rest.all idCont = true) (hc : idCont c = false)
-    (hascii : (c0 :: rest).all (·.toNat < 128) = true)
-    (hns : x ∉ fixedTokens.map (·.1)) (hl : NoLonger (c0 :: rest) c = true) :
-    Seg src (pre.length + k) (pre.length + k + len) 1 [.ident x] := by
-  have hxs : String.ofList (c0 :: rest) = x := by rw [← hx, String.ofList_toList]
-  have := step_ident' (src := src) (split_at hX k _ c hW) hp hbs hs hr hc hascii
-    (by rw [hxs]; exact hns) hl
-  rw [len_at hk, hlen, hxs] at this
-  exact Seg.tok this (by subst hlen; simp) (by simp)
-
-theorem sspaces (k n : Nat) {c : Char}
-    (hW : W.drop k = List.replicate n ' ' ++ c :: W.drop (k + n + 1))
-    (hk : k ≤ W.length) (hn : 0 < n) (hc1 : c ≠ ' ') (hc2 : c ≠ '\t') :
-    Seg src (pre.length + k) (pre.length + k + n) 1 [] := by
-  have := step_spaces (src := src) hn
-    (split_at hX k _ c (by simpa using hW)) hc1 hc2
-  rw [len_at hk] at this
-  exact Seg.skip this (by omega)
-
-theorem snewline (k : Nat) (hW : W.drop k = '\n' :: W.drop (k + 1)) (hk : k ≤ W.length) :
-    Seg src (pre.length + k) (pre.length + k + 1) 1 [] := by
-  have := step_newline (src := src) (pre := pre ++ W.take k) (post := W.drop (k + 1) ++ X)
-    (by rw [hX]; conv_lhs => rw [← List.take_append_drop k W, hW]
-        simp)
-  rw [len_at hk] at this
-  exact Seg.skip this (by omega)
-
-/-- Trailing spaces of `W`, followed by the first scalar `c` of `X`. -/
-theorem sspaces_end (k n : Nat) {c : Char} {X' : List Char} (hXc : X = c :: X')
-    (hW : W.drop k = List.replicate n ' ') (hk : k ≤ W.length) (hn : 0 < n) (hc1 : c ≠ ' ')
-    (hc2 : c ≠ '\t') : Seg src (pre.length + k) (pre.length + k + n) 1 [] := by
-  have := step_spaces (src := src) (pre := pre ++ W.take k) (post := X') hn
-    (by rw [hX, hXc]; conv_lhs => rw [← List.take_append_drop k W, hW]
-        simp) hc1 hc2
-  rw [len_at hk] at this
-  exact Seg.skip this (by omega)
-
-end InSeg
 
 /-! ## The type line -/
 
@@ -146,47 +37,51 @@ end InSeg
 abbrev TL : List Char := "type t_0 = fn() -> i32;\n".toList
 
 theorem seg_type {src : LexSource} {X : List Char} (hX : src.chars.toList = TL ++ X) :
-    Seg src 0 24 15 typeKinds := by
+    RunSeg src 0 24 15 typeKinds := by
   have hX : src.chars.toList = [] ++ TL ++ X := hX
-  have s := Seg.refl (src := src) ([] : List Char).length
-  have s := Seg.seq s (sfixed hX 0 4 (s := "type") (t := .type_) (c0 := 't')
+  have s := RunSeg.refl (src := src) ([] : List Char).length
+  have s := RunSeg.seq s (sfixed hX 0 4 (s := "type") (t := .type_) (c0 := 't')
     (rest := ['y', 'p', 'e']) (c := ' ') (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 4 1 (c := 't') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 4 1 (c := 't') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sident hX 5 3 "t_0" (c0 := 't') (rest := ['_', '0']) (c := ' ')
+  have s := RunSeg.seq s (sident hX 5 3 "t_0" (c0 := 't') (rest := ['_', '0']) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 8 1 (c := '=') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 8 1 (c := '=') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 9 1 (s := "=") (t := .equal) (c0 := '=') (rest := []) (c := ' ')
+  have s := RunSeg.seq s (sfixed hX 9 1 (s := "=") (t := .equal) (c0 := '=') (rest := []) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 10 1 (c := 'f') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 10 1 (c := 'f') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 11 2 (s := "fn") (t := .fn) (c0 := 'f') (rest := ['n']) (c := '(')
+  have s := RunSeg.seq s (sfixed hX 11 2 (s := "fn") (t := .fn) (c0 := 'f') (rest := ['n'])
+      (c := '(')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 13 1 (s := "(") (t := .lparen) (c0 := '(') (rest := []) (c := ')')
+  have s := RunSeg.seq s (sfixed hX 13 1 (s := "(") (t := .lparen) (c0 := '(') (rest := [])
+      (c := ')')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 14 1 (s := ")") (t := .rparen) (c0 := ')') (rest := []) (c := ' ')
+  have s := RunSeg.seq s (sfixed hX 14 1
+      (s := ")") (t := .rparen) (c0 := ')') (rest := []) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 15 1 (c := '-') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 15 1 (c := '-') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 16 2 (s := "->") (t := .arrow) (c0 := '-') (rest := ['>'])
+  have s := RunSeg.seq s (sfixed hX 16 2 (s := "->") (t := .arrow) (c0 := '-') (rest := ['>'])
     (c := ' ') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 18 1 (c := 'i') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 18 1 (c := 'i') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sident hX 19 3 "i32" (c0 := 'i') (rest := ['3', '2']) (c := ';')
+  have s := RunSeg.seq s (sident hX 19 3 "i32" (c0 := 'i') (rest := ['3', '2']) (c := ';')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 22 1 (s := ";") (t := .semi) (c0 := ';') (rest := []) (c := '\n')
+  have s := RunSeg.seq s (sfixed hX 22 1 (s := ";") (t := .semi) (c0 := ';') (rest := [])
+      (c := '\n')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (snewline hX 23 (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (snewline hX 23 (by decide) (by decide)) (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp [typeKinds])
 
 /-! ## Pieces of a field -/
@@ -242,96 +137,98 @@ theorem idCont_digit {d : Char} (hd : isDigit d = true) : idCont d = true := by
 
 theorem seg_A {src : LexSource} {pre X : List Char}
     (hX : src.chars.toList = pre ++ (FA ++ ['"']) ++ X) :
-    Seg src pre.length (pre.length + 11) 6 [.sharp, .lbracket, .ident "export", .equal] := by
-  have s := Seg.refl (src := src) (pre.length + 0)
-  have s := Seg.seq s (sfixed hX 0 1 (s := "#") (t := .sharp) (c0 := '#') (rest := []) (c := '[')
+    RunSeg src pre.length (pre.length + 11) 6 [.sharp, .lbracket, .ident "export", .equal] := by
+  have s := RunSeg.refl (src := src) (pre.length + 0)
+  have s := RunSeg.seq s (sfixed hX 0 1 (s := "#") (t := .sharp) (c0 := '#') (rest := []) (c := '[')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) rfl
-  have s := Seg.seq s (sfixed hX 1 1 (s := "[") (t := .lbracket) (c0 := '[') (rest := [])
+  have s := RunSeg.seq s (sfixed hX 1 1 (s := "[") (t := .lbracket) (c0 := '[') (rest := [])
     (c := 'e') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sident hX 2 6 "export" (c0 := 'e') (rest := ['x', 'p', 'o', 'r', 't'])
+  have s := RunSeg.seq s (sident hX 2 6 "export" (c0 := 'e') (rest := ['x', 'p', 'o', 'r', 't'])
     (c := ' ') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 8 1 (c := '=') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 8 1 (c := '=') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 9 1 (s := "=") (t := .equal) (c0 := '=') (rest := []) (c := ' ')
+  have s := RunSeg.seq s (sfixed hX 9 1 (s := "=") (t := .equal) (c0 := '=') (rest := []) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 10 1 (c := '"') (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 10 1 (c := '"') (by decide) (by decide) (by decide)
     (by decide) (by decide)) (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp)
 
 theorem seg_B {src : LexSource} {pre X : List Char}
     (hX : src.chars.toList = pre ++ (FB ++ ['f']) ++ X) :
-    Seg src pre.length (pre.length + 5) 4 [.rbracket, .fn] := by
-  have s := Seg.refl (src := src) (pre.length + 0)
-  have s := Seg.seq s (sfixed hX 0 1 (s := "]") (t := .rbracket) (c0 := ']') (rest := [])
+    RunSeg src pre.length (pre.length + 5) 4 [.rbracket, .fn] := by
+  have s := RunSeg.refl (src := src) (pre.length + 0)
+  have s := RunSeg.seq s (sfixed hX 0 1 (s := "]") (t := .rbracket) (c0 := ']') (rest := [])
     (c := '\n') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) rfl
-  have s := Seg.seq s (snewline hX 1 (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 2 2 (s := "fn") (t := .fn) (c0 := 'f') (rest := ['n'])
+  have s := RunSeg.seq s (snewline hX 1 (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (sfixed hX 2 2 (s := "fn") (t := .fn) (c0 := 'f') (rest := ['n'])
     (c := ' ') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 4 1 (c := 'f') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 4 1 (c := 'f') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp)
 
 theorem seg_C {src : LexSource} {pre X : List Char} {x0 : Char}
     (hX : src.chars.toList = pre ++ FC ++ x0 :: X) (h1 : x0 ≠ ' ') (h2 : x0 ≠ '\t') :
-    Seg src pre.length (pre.length + 21) 13
+    RunSeg src pre.length (pre.length + 21) 13
       [.colon, .ident "t_0", .lparen, .rparen, .arrow, .ident "i32", .lbrace] := by
-  have s := Seg.refl (src := src) (pre.length + 0)
-  have s := Seg.seq s (sfixed hX 0 1 (s := ":") (t := .colon) (c0 := ':') (rest := []) (c := ' ')
+  have s := RunSeg.refl (src := src) (pre.length + 0)
+  have s := RunSeg.seq s (sfixed hX 0 1 (s := ":") (t := .colon) (c0 := ':') (rest := []) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) rfl
-  have s := Seg.seq s (sspaces hX 1 1 (c := 't') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 1 1 (c := 't') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sident hX 2 3 "t_0" (c0 := 't') (rest := ['_', '0']) (c := '(')
+  have s := RunSeg.seq s (sident hX 2 3 "t_0" (c0 := 't') (rest := ['_', '0']) (c := '(')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 5 1 (s := "(") (t := .lparen) (c0 := '(') (rest := []) (c := ')')
+  have s := RunSeg.seq s (sfixed hX 5 1 (s := "(") (t := .lparen) (c0 := '(') (rest := [])
+      (c := ')')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 6 1 (s := ")") (t := .rparen) (c0 := ')') (rest := []) (c := ' ')
+  have s := RunSeg.seq s (sfixed hX 6 1
+      (s := ")") (t := .rparen) (c0 := ')') (rest := []) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 7 1 (c := '-') (by decide) (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 7 1 (c := '-') (by decide) (by decide) (by decide) (by decide)
     (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 8 2 (s := "->") (t := .arrow) (c0 := '-') (rest := ['>'])
+  have s := RunSeg.seq s (sfixed hX 8 2 (s := "->") (t := .arrow) (c0 := '-') (rest := ['>'])
     (c := ' ') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 10 1 (c := 'i') (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 10 1 (c := 'i') (by decide) (by decide) (by decide)
     (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sident hX 11 3 "i32" (c0 := 'i') (rest := ['3', '2']) (c := ' ')
+  have s := RunSeg.seq s (sident hX 11 3 "i32" (c0 := 'i') (rest := ['3', '2']) (c := ' ')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces hX 14 1 (c := '{') (by decide) (by decide) (by decide)
+  have s := RunSeg.seq s (sspaces hX 14 1 (c := '{') (by decide) (by decide) (by decide)
     (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 15 1 (s := "{") (t := .lbrace) (c0 := '{') (rest := [])
+  have s := RunSeg.seq s (sfixed hX 15 1 (s := "{") (t := .lbrace) (c0 := '{') (rest := [])
     (c := '\n') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (snewline hX 16 (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sspaces_end hX 17 4 rfl (by decide) (by decide) (by decide) h1 h2)
+  have s := RunSeg.seq s (snewline hX 16 (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (sspaces_end hX 17 4 rfl (by decide) (by decide) (by decide) h1 h2)
     (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp)
 
 theorem seg_D {src : LexSource} {pre X : List Char} (hX : src.chars.toList = pre ++ FD ++ X) :
-    Seg src pre.length (pre.length + 4) 4 [.semi, .rbrace] := by
-  have s := Seg.refl (src := src) (pre.length + 0)
-  have s := Seg.seq s (sfixed hX 0 1 (s := ";") (t := .semi) (c0 := ';') (rest := []) (c := '\n')
+    RunSeg src pre.length (pre.length + 4) 4 [.semi, .rbrace] := by
+  have s := RunSeg.refl (src := src) (pre.length + 0)
+  have s := RunSeg.seq s (sfixed hX 0 1 (s := ";") (t := .semi) (c0 := ';') (rest := []) (c := '\n')
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)) rfl
-  have s := Seg.seq s (snewline hX 1 (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (sfixed hX 2 1 (s := "}") (t := .rbrace) (c0 := '}') (rest := [])
+  have s := RunSeg.seq s (snewline hX 1 (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (sfixed hX 2 1 (s := "}") (t := .rbrace) (c0 := '}') (rest := [])
     (c := '\n') (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := Seg.seq s (snewline hX 3 (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (snewline hX 3 (by decide) (by decide)) (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp)
 
 theorem seg_name {src : LexSource} {pre X : List Char} (i : Nat)
     (hX : src.chars.toList = pre ++ (Decompile.Convert.funcName i).toList ++ ':' :: X) :
-    Seg src pre.length (pre.length + (Decompile.Convert.funcName i).length) 1
+    RunSeg src pre.length (pre.length + (Decompile.Convert.funcName i).length) 1
       [.ident (Decompile.Convert.funcName i)] := by
   have hds := decRun_toString i
   have hx := funcName_toList i
@@ -353,7 +250,7 @@ theorem seg_name {src : LexSource} {pre X : List Char} (i : Nat)
   have hl : ('f' :: '_' :: (toString i).toList).length = (Decompile.Convert.funcName i).length := by
     rw [← hx, String.length_toList]
   rw [hxs, hl] at this
-  exact Seg.tok this (by rw [← hl]; simp) (by simp)
+  exact RunSeg.tok this (by rw [← hl]; simp) (by simp)
 
 theorem intSpelling_toList (b : BitVec 32) :
     (Decompile.Literal.intSpelling b).toList =
@@ -367,7 +264,7 @@ theorem intSpelling_toList (b : BitVec 32) :
 
 theorem seg_lit {src : LexSource} {pre X : List Char} (b : BitVec 32)
     (hX : src.chars.toList = pre ++ (Decompile.Literal.intSpelling b).toList ++ ';' :: X) :
-    Seg src pre.length (pre.length + (Decompile.Literal.intSpelling b).length)
+    RunSeg src pre.length (pre.length + (Decompile.Literal.intSpelling b).length)
       (if b.toInt < 0 then 2 else 1)
       ((if b.toInt < 0 then [.minus] else []) ++ [.int (toString b.toInt.natAbs)]) := by
   have hsp := intSpelling_toList b
@@ -398,11 +295,12 @@ theorem seg_lit {src : LexSource} {pre X : List Char} (b : BitVec 32)
       (by rw [hX, hdd]; simp) (by decide) (by simpa using hbs) (noLonger_digit hd0)
       (identShort_minus d0)
     have s2 := s2 (pre ++ ['-']) (by rw [hX]; simp)
-    have t := Seg.seq (Seg.tok s1 (by simp) (by simp)) (Seg.tok s2 (by simp; omega) (by simp))
+    have t := RunSeg.seq (RunSeg.tok s1 (by simp) (by simp)) (RunSeg.tok s2 (by simp; omega)
+        (by simp))
       (by simp)
     exact t.congr rfl (by simp; omega) rfl rfl
   · simp only [hneg, ↓reduceIte, List.nil_append] at hX ⊢
-    have t := Seg.tok (s2 pre hX) (by omega) (by simp)
+    have t := RunSeg.tok (s2 pre hX) (by omega) (by simp)
     exact t.congr rfl (by omega) rfl rfl
 
 /-! ## One field -/
@@ -412,7 +310,7 @@ theorem seg_field {src : LexSource} {pre rest : List Char} (i : Nat) (name : Str
     (b : BitVec 32)
     (hX : src.chars.toList =
       pre ++ (fnFieldText i (Decompile.Literal.intSpelling b) name).toList ++ rest) :
-    Seg src pre.length
+    RunSeg src pre.length
       (pre.length + (fnFieldText i (Decompile.Literal.intSpelling b) name).length)
       (30 + if b.toInt < 0 then 1 else 0) (fieldKinds i name b) := by
   rw [field_toList] at hX
@@ -436,7 +334,7 @@ theorem seg_field {src : LexSource} {pre rest : List Char} (i : Nat) (name : Str
   have sA := seg_A (src := src) (pre := pre)
     (X := StringLit.body name.toUTF8.toList ++ '"' :: (FB ++ N.toList ++ FC ++ L.toList ++ FD ++
       rest)) (by rw [hX, hSl]; simp)
-  have sS := Seg.tok (Proofs.Wasm.Wax.Full.LexInt.StringLit.step_stringLit (src := src)
+  have sS := RunSeg.tok (Proofs.Wasm.Wax.Full.LexInt.StringLit.step_stringLit (src := src)
     (pre := pre ++ FA) (post := FB ++ N.toList ++ FC ++ L.toList ++ FD ++ rest)
     name.toUTF8.toList (by rw [hX, hS]; simp))
     (by rw [Proofs.Wasm.Wax.Full.LexInt.StringLit.stringLit_length]; omega)
@@ -453,7 +351,8 @@ theorem seg_field {src : LexSource} {pre rest : List Char} (i : Nat) (name : Str
   have sD := seg_D (src := src) (pre := pre ++ FA ++ S.toList ++ FB ++ N.toList ++ FC ++ L.toList)
     (X := rest) (by rw [hX]; simp)
   subst hS hN hL
-  have t := Seg.seq (Seg.seq (Seg.seq (Seg.seq (Seg.seq (Seg.seq sA sS (by simp [FA])) sB
+  have t := RunSeg.seq (RunSeg.seq (RunSeg.seq (RunSeg.seq (RunSeg.seq (RunSeg.seq sA sS
+      (by simp [FA])) sB
     (by simp [FA, String.length_toList]; omega)) sN (by simp [FA, FB, String.length_toList]; omega))
     sC (by simp [FA, FB, String.length_toList]; omega))
     sL (by simp [FA, FB, FC, String.length_toList]; omega))
@@ -471,9 +370,9 @@ abbrev fieldsText (L : List ((String × BitVec 32) × Nat)) : String :=
 
 theorem seg_fields {src : LexSource} : ∀ (L : List ((String × BitVec 32) × Nat))
     (pre : List Char), src.chars.toList = pre ++ (fieldsText L).toList →
-    ∃ n, Seg src pre.length (pre.length + (fieldsText L).length) n
+    ∃ n, RunSeg src pre.length (pre.length + (fieldsText L).length) n
       (L.flatMap fun (p, i) => fieldKinds i p.1 p.2)
-  | [], pre, _ => ⟨0, (Seg.refl _).congr rfl (by simp) rfl (by simp)⟩
+  | [], pre, _ => ⟨0, (RunSeg.refl _).congr rfl (by simp) rfl (by simp)⟩
   | (p, i) :: L, pre, hX => by
     have hj : fieldsText ((p, i) :: L) =
         fnFieldText i (Decompile.Literal.intSpelling p.2) p.1 ++ fieldsText L := by
@@ -483,7 +382,7 @@ theorem seg_fields {src : LexSource} : ∀ (L : List ((String × BitVec 32) × N
       (by rw [hX]; simp)
     obtain ⟨n, s2⟩ := seg_fields L (pre ++ (fnFieldText i (Decompile.Literal.intSpelling p.2)
       p.1).toList) (by rw [hX]; simp)
-    refine ⟨_, (Seg.seq s1 s2 (by simp [String.length_toList])).congr rfl ?_ rfl (by simp)⟩
+    refine ⟨_, (RunSeg.seq s1 s2 (by simp [String.length_toList])).congr rfl ?_ rfl (by simp)⟩
     simp [String.length_toList]; omega
 
 theorem manyConstText_toList (fs : List (String × BitVec 32)) :
@@ -536,7 +435,7 @@ theorem lexManyConstText (fs : List (String × BitVec 32)) : Task.lexManyConstTe
   have sT := seg_type (src := src) (X := (fieldsText fs.zipIdx).toList) hX
   obtain ⟨n, sF⟩ := seg_fields (src := src) fs.zipIdx TL hX
   have hTL : TL.length = 24 := by decide
-  obtain ⟨hle, ts, hts, hrun⟩ := Seg.seq sT sF hTL.symm
+  obtain ⟨hle, ts, hts, hrun⟩ := RunSeg.seq sT sF hTL.symm
   have hsize : TL.length + (fieldsText fs.zipIdx).length = src.chars.size := by
     rw [← Array.length_toList, hX]; simp [String.length_toList]
   rw [List.length_append] at hdsize
