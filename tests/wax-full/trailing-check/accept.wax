@@ -1,0 +1,21 @@
+tag c();
+fn fb1() -> i32 { do { unreachable; } }
+fn fb2() -> f32 { do { 1; } }
+fn fb3() -> i32 { loop { unreachable; } }
+fn fb4() -> f32 { try { 1; } catch [] }
+fn sp1() -> i32 { let y = do i32 { do { unreachable; } }; y; }
+fn sp2() -> f32 { let y = do f32 { do { 1; } }; y; }
+fn sp3() -> i32 { let y = 'l: do i32 { do { br 'l 1; } }; y; }
+fn sp4(k: i32) -> f32 { let y = do f32 { if k { 1; } else { 2; } }; y; }
+fn sp5() -> f32 { let y = do f32 { try { 1; } catch [] }; y; }
+fn an1() -> i32 { do i32 { do { 1; } } }
+fn an2() -> i32 { do i32 { do i32 { unreachable; } } }
+fn an3() -> f32 { do f32 { do f32 { 1; } } }
+fn an4() -> f32 { loop { do f32 { 1; } } }
+fn an5(k: i32) -> f32 { do f32 { if k => f32 { 1; } else { 2; } } }
+fn an6() -> i32 { do i32 { do { unreachable; 1; } } }
+fn ib1(k: i32) -> i32 { if k { do { unreachable; } } else { 1; } }
+fn ib2(k: i32) -> i32 { if k => i32 { do { unreachable; } } else { 1; } }
+fn ib3(k: i32) -> f32 { if k { do { 1; } } else { 2.5; } }
+fn pb1() -> f32 { do f32 { 1.5; do (f32) -> f32 { _; } } }
+fn pb2() -> f32 { do { 1.5; do (f32) -> f32 { _; } } }

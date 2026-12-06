@@ -41,9 +41,34 @@ def singleResult (declared : List Cell) : ElabM (Option IValType) := do
     | _ => return none
   | _ => return none
 
+/-- A nested block construct without parameters (`do`, `loop`, `if`, `try_table`, legacy
+`try`, structured `try`): what `classify_trailing` calls self-resolving among blocks. A
+parameterized one is a statement, never checked against a result. -/
+def nestedBlock : InstrDesc Loc → Bool
+  | .block _ typ _ | .loop _ typ _ | .if_ _ typ .. | .tryTable _ typ .. | .try_ _ typ ..
+  | .tryCatch _ typ .. => typ.params.isEmpty
+  | _ => false
+
+/-- The type a block body's trailing statement is checked against. A block in check
+position (`expected`, `block_keep_bool`) checks a trailing construction or leaf against its
+result, but lets a trailing nested block (`nestedBlock`) synthesize its own type, which
+the block's end then checks. A synthesized block's values have their natural types
+(`resolveOmitted`, as a binding settles them), so `do f32 { do { 1; } }` in check position
+is rejected, as upstream rejects it. Elsewhere (a function body, a block in synthesis position) the
+trailing statement is checked against the single result. -/
+def trailingResult (declared : List Cell) (expected : Option IValType)
+    (body : List (Instr Loc)) : ElabM (Option IValType) :=
+  if synthTrailing expected body then pure none else singleResult declared
+where
+  /-- Whether the trailing statement is a nested block left to synthesize. -/
+  synthTrailing (expected : Option IValType) (body : List (Instr Loc)) : Bool :=
+    expected.isSome && (body.getLast?.map (nestedBlock ·.desc)).getD false
+
 /-- A `do` block or `loop`: declared results are checked; omitted ones are inferred by
 joining the reachable fall-through and the branches to a block's label. A branch to a
-loop's label continues the loop and carries no values. -/
+loop's label continues the loop and carries no values. In check position (`expected`),
+omitted results are `expected`, and a trailing nested block synthesizes
+(`trailingResult`). -/
 def elabBlock (h : Hooks) (l : Option Label) (typ : FuncType) (isLoop : Bool) (body : List (Instr Loc))
     (expected : Option IValType := none) :
     ElabM (List TypedInstr × Array Cell) := do
@@ -54,7 +79,11 @@ def elabBlock (h : Hooks) (l : Option Label) (typ : FuncType) (isLoop : Bool) (b
   let targets : Option (Array Cell) :=
     if isLoop then some entry else if declared.isEmpty then none else some declared.toArray
   modify fun s => { s with labels := ⟨l.map (·.desc), targets, [], false⟩ :: s.labels }
-  let (body', stack, reach) ← h.elabSeqFrom entry (← singleResult declared) body
+  let (body', stack, reach) ← h.elabSeqFrom entry (← trailingResult declared expected body) body
+  -- A trailing nested block that synthesized has its values at their natural types.
+  if trailingResult.synthTrailing expected body then
+    for c in (body'.getLast?.map (·.info.cells)).getD #[] do
+      let _ ← resolveOmitted loc c
   let info ← match (← get).labels with
     | i :: _ => pure i
     | [] => fail loc "label stack underflow"
@@ -287,10 +316,21 @@ def lane : ElabLane := ⟨"control", fun h i => elabLane h i⟩
 
 /-- Check mode (`check_instruction`): a `do` block, `loop` or `if` with omitted results
 and no parameters takes the expected type as its result, so its trailing value is
-checked against it. -/
+checked against it. A `do` block or `loop` with declared results and no parameters is
+also in check position (upstream's `Block`/`Loop` arms do not depend on the annotation):
+its declared results stand, a trailing nested block synthesizes (`trailingResult`), and
+its value is then checked against `e`, as when no check mode applies
+(`elabCheckedDescWith`). -/
 def checked (h : Hooks) (e : IValType) (i : Instr Loc) : ElabM (Option TypedInstr) :=
   match i.desc with
-  | .block _ typ _ | .loop _ typ _ | .if_ _ typ .. =>
+  | .block _ typ _ | .loop _ typ _ =>
+    if !typ.params.isEmpty then pure none
+    else if typ.results.isEmpty then elabLane h i (some e)
+    else do
+      let some r ← elabLane h i (some e) | pure none
+      checkWith h i.info (← one r) e
+      pure (some r)
+  | .if_ _ typ .. =>
     if typ.params.isEmpty && typ.results.isEmpty then elabLane h i (some e) else pure none
   | _ => pure none
 
