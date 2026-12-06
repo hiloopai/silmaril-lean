@@ -3909,14 +3909,62 @@ The continuation cannot jump back to its own label.
           validity.
         - The reverse is rejected natively. It also fails on actual
           observations: `hiR`'s pending `hi((inl (), inl ()))` has no match.
+          The next item refutes it categorically.
         - A changed operand `lo((a, p))` is rejected.
       - Not covered (completeness):
         - the converses (`ObsLe` or ordered validity implies `RTLRefines`,
           and `ObsLe` implies ordered validity);
         - equational steps inside the native rules;
-        - a categorical refutation of the reverse inequality, which would
-          need an ordered model;
         - silent rows, silent cycles and live-out combinations.
+
+        The categorical refutation of the reverse inequality is in the
+        next item.
+    - **From ordered compiled validity to the observation order**
+      ([`Mutable/Refine/Extract/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Extract/Thms.lean)).
+      - Inspected first:
+        - the ordered trace model `TraceModel` (Kleisli `Tagged`, ordered
+          by inclusion);
+        - LetCase's directed `lo ⊑ hi` trace model;
+        - the powerset `SetModel`;
+        - the equational extraction `irun_eq_of_valid`, which instantiates
+          validity at Kleisli `CObs`.
+      - The separating ordered model reuses the existing class members:
+        - Kleisli `CObs`, with `ofTypeModel (CVal α F)` and the choice
+          model;
+        - `typingCoherent_ofType`, shared tensors and free-code region
+          coherence.
+
+        Its order is the lower lifting of an outcome order
+        (`LetIter/Categorical/Ordered/Lifted`): same returned value or
+        related pending request, and exchanges related one by one.
+        `liftedLaws` proves the ordered laws for any `TraceOrder`, as
+        `traceLaws` does for inclusion; no axioms are added. The primitive
+        steps `labelRel le` hold at every derivation, by typing coherence
+        and explicit type casts.
+      - Extraction:
+        - `Witness.obsLe_of_orderedRegionValidity'` (flat graphs): the
+          region inequality moves to the compiled loops through the
+          invertible context comparison and exit decoder, then to the
+          monadic runs and the region observations.
+        - `SilentExitSource.obsLe_of_orderedRegionValidity'` (mutable
+          sources, with ranked silent rows): `ObsLe le` holds on the actual
+          mutable observations, for every choice, entry packet and matching
+          stores. This covers pending stops and exits.
+        - `SilentExitSource.not_orderedRegionValidity_of_not_obsLe` is the
+          refutation form.
+      - Tests
+        ([`Mutable/Refine/Extract/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Extract/Example/Thms.lean)):
+        - The compiled `hiR` is not below the compiled `loR`, a strict
+          categorical refutation (`hi_lo_not_ordered'`).
+        - The wrong-operand `opR`, with operand `lo((a, p))`, is not below
+          `hiR` (`op_hi_not_ordered'`). At `p = inl ()`, `a = inr ()` its
+          pending request has a different operand.
+      - Not claimed:
+        - `ObsLe` does not imply the literal lockstep `RTLRefines`, which
+          rejects harmless syntactic changes;
+        - `ObsLe` implies ordered validity is not proved;
+        - source equational saturation, silent cycles and live-out
+          combinations are not treated.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.

@@ -49,9 +49,11 @@ LetIter soundness:
   primitive steps);
 - `denoteRegion_le_of_refinement` (existing) then orders the native regions.
 
-**Not covered (completeness).** The converse directions:
+**Not covered here (completeness).** The converse directions:
 - `ObsLe` or ordered validity implies `RTLRefines`;
 - `ObsLe` implies ordered validity.
+
+Ordered validity implies `ObsLe` is proved in `Refine/Extract/Thms`.
 
 The native rules have no equational steps, so programs equal only up to
 abort equivalence are not related. Silent rows, silent cycles and live-out

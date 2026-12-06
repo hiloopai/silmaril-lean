@@ -24,8 +24,8 @@ import Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.Mutable.Refine.Example
 **Ordered compiled categorical validity.** `lo_hi_ordered'` gives
 `OrderedRegionValidity false (labelRel le)` at the derived region typings of
 the accepted compilations (`loS'`, `hiS'`, `lo_typed'`, `hi_typed'`). The
-reverse categorical inequality is not refuted here; that would need an
-ordered model.
+reverse categorical inequality is refuted in `Refine/Extract/Example`, by
+extraction through an ordered separating model.
 -/
 
 public section

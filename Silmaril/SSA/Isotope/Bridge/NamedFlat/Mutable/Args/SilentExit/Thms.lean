@@ -31,7 +31,8 @@ Compiled validity holds iff the actual mutable RTL runs have equal typed weak
 observations, for every entry value, initial register values and matching
 stores. The final store is dropped.
 
-`SilentExitSource.compiled_hasType'`: the compiled graph's region typing,
+`SilentExitSource.witness'` is the compiled graph's typing witness, and
+`SilentExitSource.compiled_hasType'` the compiled graph's region typing,
 which the iff takes as a premise, is derived from the typed source.
 
 **Not covered.** Unranked silent cycles, combination with live-outs, and
@@ -86,6 +87,17 @@ theorem SilentExitSource.entry_cert' {source : CFG V K Φ} {p : V} {rank : K →
       ∀ t ∈ targets g.entry, Flat.opFree (g.block t) = true →
         E ((CFG.Cyclic.Versioning.compile source).blocks[t]).1 = true :=
   S.entry_cert accepted
+
+/-- **The typing witness of the compiled graph**, from the typed source. -/
+noncomputable def SilentExitSource.witness' {source : CFG V K Φ} {p : V} {rank : K → Nat} {E : K → Bool}
+    {exits : List K} {ptys : K → Ty α} {D : Fin exits.length → Ty α} {ann : V → Option (Ty α)} {P : Ty α}
+    (S : SilentExitSource V K Φ source regs p rank E) (he : ptys S.entryLabel = P)
+    (hty : argsTypedD source exits regs ptys D ann = true)
+    {g : LambdaSSA.FiniteCFG Φ (CFG.Cyclic.Versioning.compile source).blocks.length exits.length
+      ((entryIns p P regs).map Prod.fst).length}
+    (accepted : compile source exits (fun i => ((entryIns p P regs).map Prod.fst)[i]) = some g) :
+    Witness g (regsβ (entryIns p P regs)) (argsR source regs ptys) D :=
+  S.witness he hty accepted
 
 omit [HasEff Φ ε] in
 /-- **The compiled graph is typed**, from the typed source: the region typing
