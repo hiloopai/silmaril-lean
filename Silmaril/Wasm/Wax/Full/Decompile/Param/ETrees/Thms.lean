@@ -12,7 +12,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamETrees
 function has its own single-result numeric signature over `i32`, `i64`, `f32` and `f64`, and an
 `ETree` body made of locals, integer and float constants, integer and float binary operators,
 float and integer comparisons, `eqz`, the untyped `select`, float unary operators on non-foldable
-operands, direct calls with
+operands (and, as a whole body, on foldable ones, which production hoists), direct calls with
 heterogeneously typed operands, and value-typed `block` and `if` (which never branch to their
 labels). The production `Convert.decompile` of `etreesMod fs` returns
 `etreesAst fs`. `etreesMod_valid` proves `ModuleValid`.
@@ -23,7 +23,8 @@ labels). The production `Convert.decompile` of `etreesMod fs` returns
 * distinct export names, which validation requires;
 * `paramsBounded fs`: every signature has fewer than `2 ^ 32` parameters, so local indices are
   exact;
-* `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. A call
+* `typesOk fs`, decidable: every body has its function's result type under `ETree.bodyTy?`
+  (`ty?`, or a root `hoist`). A call
   needs an existing callee whose parameters are exactly its operands' types. Validation needs
   this.
 
@@ -41,17 +42,22 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
   `reifies_call`, `reifies_block`, `reifies_if`). The reification holds in any context with the
   body's locals and the module's function table, so block and `if` bodies are reified in the
   actual inner context `C.withLabel [t]`;
+* a root `hoist` body (a float unary operator on a foldable operand) is validated and folded as
+  the operator, and converts to the two hoisted statements (`forest_funop_foldable`). So the
+  module theorem covers production's hoisted output, with the function field's body
+  `ETree.stmts`;
 * validation, fold, the type fields and the function fields follow.
 
 `decompile_hetero`, `decompile_recursive`, `decompile_control`, `decompile_floats`, `decompile_fops`,
-`decompile_fcmp`, `decompile_select` and `decompile_funop` are concrete instances checked by the
-kernel.
+`decompile_fcmp`, `decompile_select`, `decompile_funop` and `decompile_hoist` are concrete
+instances checked by the kernel.
 
 **Scope:** floats appear as constants, parameters, results, call operands and block results.
 Not covered:
 
-* float unary operators on foldable operands, which production hoists (`term_funop_foldable`
-  describes that output); multi-value results and conversions;
+* float unary operators on foldable operands below the root of a body: hoisting there cascades
+  through the enclosing operator's operands, which `ETree` does not model;
+* multi-value results and conversions;
 * float text readback;
 * branches to labels, parameter blocks and loops;
 * render, parse, lowering and bytes.
@@ -193,5 +199,23 @@ def funopFns : List (String × EFn) :=
 /-- **Kernel-checked witness: float unary operators**, nested, on locals, operators and calls. -/
 theorem decompile_funop : Convert.decompile (etreesMod funopFns) = .ok (etreesAst funopFns) :=
   decompile_etreesMod funopFns (by decide) (by decide) (by decide) (by decide)
+
+/-- Hoisted bodies. `f_0 : () → f32` is `sqrt` of the literal `4.0 : f32`, which decompiles to
+the statements `(4.0 : f32); _.sqrt();`. `f_1 : (f64) → f64` is `sqrt` of `-x_0`, which decompiles
+to `-x_0; _.sqrt();`. `f_2 : (f64) → f64` calls `f_1` inline, so hoisted and inline bodies mix
+in one module. -/
+def hoistFns : List (String × EFn) :=
+  [("a", (([], .float .f32), .hoist .f32 .sqrt (.flt .f32 0x40800000#32))),
+   ("b", (([.float .f64], .float .f64), .hoist .f64 .sqrt (.funop .f64 .neg (.local 0)))),
+   ("c", (([.float .f64], .float .f64), .call 1 [.fbin .f64 .add (.local 0) (.local 0)]))]
+
+/-- **Kernel-checked witness: production's hoisted output, at module level.** -/
+theorem decompile_hoist : Convert.decompile (etreesMod hoistFns) = .ok (etreesAst hoistFns) :=
+  decompile_etreesMod hoistFns (by decide) (by decide) (by decide) (by decide)
+
+/-- The witness's first body is exactly the two hoisted statements. -/
+theorem hoistFns_stmts :
+    ETree.stmts (.hoist .f32 .sqrt (.flt .f32 0x40800000#32)) =
+      [floatWax .f32 0x40800000#32, funopWax .sqrt Convert.hole] := rfl
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

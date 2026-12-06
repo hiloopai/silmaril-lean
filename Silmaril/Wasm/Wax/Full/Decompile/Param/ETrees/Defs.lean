@@ -25,6 +25,9 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
   treats float unary operators as a folding hazard: an operand that is `Convert.foldable` (a
   literal, unary operator or cast) would be hoisted to a statement. So the typing requires the
   operand's Wax expression not to be foldable, the case in which it stays inline;
+* `hoist t o a`: a float unary operator on an operand whose Wax expression **is** foldable. It is
+  allowed only as a whole function body (its `ty?` is `none`, so it never appears nested). There
+  production hoists the operand: the body is the two statements `a` and `o _` (`stmts`);
 * `sel a b c`: the untyped `select` of `a` and `b` of the same numeric type on the `i32`
   condition `c`, decompiled `c ? a : b` (`selectWax`);
 * `bin t o a b`: an integer binary operator at type `t`;
@@ -38,6 +41,10 @@ Blocks and `if`s never branch to their labels, so every tree is an inline operan
 Floats appear as constants, binary-operator results, comparison operands, parameters, results,
 call operands and block results, and under unary operators with non-foldable operands. There
 are no conversions.
+
+`ETree.bodyTy? ps sigs e` is the type of `e` as a whole function body: `ty?`, or, for a root
+`hoist`, the operator's type when the operand has it and is foldable. `ETree.stmts e` is the
+body's statement list: `[e.wax]`, or for a root `hoist` the two hoisted statements.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
 the functions have signatures `sigs`. A call needs function `j` to exist, with parameters exactly
@@ -67,6 +74,7 @@ inductive ETree where
   | eqz (t : Silmaril.Wasm.IntType) (a : ETree)
   | sel (a b c : ETree)
   | funop (t : Silmaril.Wasm.FloatType) (o : Silmaril.Wasm.FloatUnOp) (a : ETree)
+  | hoist (t : Silmaril.Wasm.FloatType) (o : Silmaril.Wasm.FloatUnOp) (a : ETree)
   | bin (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntBinOp) (a b : ETree)
   | call (j : Nat) (args : List ETree)
   | block (t : Silmaril.Wasm.NumType) (body : ETree)
@@ -84,6 +92,7 @@ def ETree.code : ETree → List Silmaril.Wasm.Instr
   | .eqz t a => a.code ++ [.intTestOp t .eqz]
   | .sel a b c => a.code ++ b.code ++ c.code ++ [.select none]
   | .funop t o a => a.code ++ [.floatUnOp t o]
+  | .hoist t o a => a.code ++ [.floatUnOp t o]
   | .bin t o a b => a.code ++ b.code ++ [.intBinOp t o]
   | .call j args => ETree.codes args ++ [.call ⟨Convert.idx j⟩]
   | .block t e => [.block (.value (.num t)) e.code]
@@ -107,6 +116,7 @@ def ETree.wax : ETree → Instr Loc
   | .eqz _ a => eqzWax a.wax
   | .sel a b c => selectWax c.wax a.wax b.wax
   | .funop _ o a => funopWax o a.wax
+  | .hoist _ o a => funopWax o a.wax
   | .bin _ o a b => binBody o a.wax b.wax
   | .call j args =>
     Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
@@ -146,6 +156,7 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
   | .funop t _ a =>
     if a.ty? ps sigs = some (.float t) ∧ Convert.foldable a.wax = false then some (.float t)
     else none
+  | .hoist _ _ _ => none
   | .bin t _ a b =>
     if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int t) else none
   | .call j args =>
@@ -180,6 +191,7 @@ def ETree.term : ETree → Fold.Term
   | .eqz t a => .node (Fold.head (.intTestOp t .eqz)) 0 [a.term] []
   | .sel a b c => .node (Fold.head (.select none)) 0 [a.term, b.term, c.term] []
   | .funop t o a => .node (Fold.head (.floatUnOp t o)) 0 [a.term] []
+  | .hoist t o a => .node (Fold.head (.floatUnOp t o)) 0 [a.term] []
   | .bin t o a b => .node (Fold.head (.intBinOp t o)) 0 [a.term, b.term] []
   | .call j args => .node (Fold.head (.call ⟨Convert.idx j⟩)) 0 (ETree.terms args) []
   | .block t e => .node (Fold.head (.block (.value (.num t)) e.code)) 0 [] [[e.term]]
@@ -191,6 +203,21 @@ def ETree.terms : List ETree → List Fold.Term
   | [] => []
   | a :: as => a.term :: ETree.terms as
 end
+
+/-- The type of a tree as a whole function body: a root `hoist` is typed when its operand has the
+operator's type and its Wax expression is foldable; any other tree has its `ty?`. -/
+def ETree.bodyTy? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
+    ETree → Option Silmaril.Wasm.NumType
+  | .hoist t _ a =>
+    if a.ty? ps sigs = some (.float t) ∧ Convert.foldable a.wax = true then some (.float t)
+    else none
+  | e => e.ty? ps sigs
+
+/-- The statements of a tree as a whole function body: the hoisted operand then the operator on
+a hole for a root `hoist`, and the single expression otherwise. -/
+def ETree.stmts : ETree → List (Instr Loc)
+  | .hoist _ o a => [a.wax, funopWax o Convert.hole]
+  | e => [e.wax]
 
 /-- A function of the profile: its signature and its body. -/
 abbrev EFn := NumSig × ETree
@@ -204,9 +231,9 @@ def paramsBounded (fs : List (String × EFn)) : Prop := ∀ p ∈ fs, p.2.1.1.le
 instance (fs : List (String × EFn)) : Decidable (paramsBounded fs) :=
   inferInstanceAs (Decidable (∀ p ∈ fs, p.2.1.1.length < 2 ^ 32))
 
-/-- Every body has its function's result type. -/
+/-- Every body has its function's result type as a whole body (`bodyTy?`). -/
 def typesOk (fs : List (String × EFn)) : Bool :=
-  fs.all fun p => p.2.2.ty? p.2.1.1 (efnSigs fs) == some p.2.1.2
+  fs.all fun p => p.2.2.bodyTy? p.2.1.1 (efnSigs fs) == some p.2.1.2
 
 /-- The module: one type per function, then the functions (function `i` of type `i`), exported
 in order. -/
@@ -229,7 +256,7 @@ def sigFuncType (s : NumSig) : FuncType :=
 /-- The expected field of function `i` with signature `s` and body `e`, exported as `name`. -/
 def etreeFnField (i : Nat) (f : EFn) (name : String) : Located (ModuleField Loc) :=
   Convert.L (.func (Convert.ident (Convert.funcName i)) (some (Convert.ident (Convert.typeName i)))
-    (some (sigFuncType f.1)) (none, [f.2.wax]) [Convert.stringAttr "export" name])
+    (some (sigFuncType f.1)) (none, f.2.stmts) [Convert.stringAttr "export" name])
 
 /-- The expected AST of `etreesMod fs`. -/
 def etreesAst (fs : List (String × EFn)) : Module Loc :=

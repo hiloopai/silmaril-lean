@@ -1171,7 +1171,11 @@ made of these kinds of node:
 * float binary operators, as the explicit `fbinWax` (`reifies_fbin`);
 * float comparisons with an `i32` result, as the explicit `fcmpWax` (`reifies_fcmp`);
 * float unary operators on non-foldable operands, as `funopWax` (`reifies_funop`). On a foldable
-  operand production hoists it, and `term_funop_foldable` states that output exactly;
+  operand production hoists it. `term_funop_foldable` and `forest_funop_foldable` state that
+  output exactly at the conversion level;
+* a root `hoist` body: a float unary operator on a foldable operand as a whole function body.
+  Its field body is `ETree.stmts`, the two hoisted statements. This is the module-level
+  composition of production's hoisted output;
 * integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
   `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,
   `reifies_select`);
@@ -1209,11 +1213,12 @@ kernel-checked instances:
 * all seven float binary operators, nested, at both widths (`decompile_fops`);
 * float comparisons as an `if` condition and as `i32` operands (`decompile_fcmp`);
 * integer comparisons, `eqz` and `select` at `i32`, `i64` and `f64` (`decompile_select`);
-* nested float unary operators on operators, locals and calls (`decompile_funop`). `ETrees.Tests` adds
+* nested float unary operators on operators, locals and calls (`decompile_funop`);
+* hoisted and inline bodies in one module (`decompile_hoist`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: float unary operators on foldable operands inside a module profile (the hoisted
-form is stated by `term_funop_foldable`, but `ETree` excludes it), integer unary operators,
+Not covered: hoisting below the root of a body (it cascades through the enclosing operator),
+integer unary operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 

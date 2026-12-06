@@ -153,6 +153,9 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
       subst h
       exact reifies_funop o (reifies_etreeIn fs hlen s hps C hloc hfun a _ haf.1) haf.2
     · cases h
+  | .hoist _ _ _, r, h => by
+    simp only [ETree.ty?] at h
+    cases h
   | .call j args, r, h => by
     simp only [ETree.ty?] at h
     split at h
@@ -289,12 +292,45 @@ theorem fdts_eq (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) :
   obtain ⟨p, i⟩ := x
   exact type_at fs hlen hx
 
+
+/-! ## What the module proof needs of a body -/
+
+/-- **Each body, inline or hoisted at the root**: its validation and fold equations in the actual
+body context, and its conversion as a function body to exactly `e.stmts`. -/
+theorem body_facts (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) (s : NumSig)
+    (hps : s.1.length < 2 ^ 32) (e : ETree) (r : NumType)
+    (h : e.bodyTy? s.1 (efnSigs fs) = some r) :
+    (∀ (S : List CValType) (g : Option (List CValType)) (rest : List Instr),
+      checkSeq atomC tyOkC (bodyOf fs s) S false g (e.code ++ rest) =
+        checkSeq atomC tyOkC (bodyOf fs s) (S ++ [Ty.num r]) false g rest) ∧
+    (∀ (S : List CValType) (stk : List Fold.Entry) (rest : List Instr),
+      Fold.foldSeq Stack.oracle ⟨bodyOf fs s, S, false⟩ stk (e.code ++ rest) =
+        Fold.foldSeq Stack.oracle ⟨bodyOf fs s, S ++ [Ty.num r], false⟩ ((e.term, 1) :: stk) rest) ∧
+    (∀ (tys : List Silmaril.Wasm.SubType) (d : Nat),
+      Convert.forest tys d [e.term] = .ok (e.stmts, [])) := by
+  cases e
+  case hoist t o a =>
+    simp only [ETree.bodyTy?] at h
+    split at h
+    · rename_i haf
+      simp only [Option.some.injEq] at h
+      subst h
+      have ha := reifies_etree fs hlen s hps a _ haf.1
+      exact ⟨funop_check o ha, funop_fold o ha,
+        fun tys d => forest_funop_foldable o ha haf.2 tys d⟩
+    · cases h
+  all_goals
+    have hr := reifies_etree fs hlen s hps _ r h
+    exact ⟨hr.check, hr.fold, fun tys d => forest_body hr tys d⟩
+
 /-! ## Validation -/
 
-theorem exprC_body {C : Context} {code : List Instr} {r : NumType} {x : Fold.Term}
-    {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code r x w) :
+theorem exprC_body {C : Context} {code : List Instr} {r : NumType}
+    (hck : ∀ (S : List CValType) (g : Option (List CValType)) (rest : List Instr),
+      checkSeq atomC tyOkC C S false g (code ++ rest) =
+        checkSeq atomC tyOkC C (S ++ [Ty.num r]) false g rest) :
     exprC C code (nums [r]).toList = true := by
-  have hc := h.check [] (some (nums [r]).toList) []
+  have hc := hck [] (some (nums [r]).toList) []
   rw [List.append_nil] at hc
   unfold exprC checkExpr?
   rw [hc, toList_nums]
@@ -310,14 +346,14 @@ theorem funcCheck_efn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
     (h : (p, i) ∈ fs.zipIdx) :
     funcCheck tyOkC exprC (ctxOf fs) (efnFunc (p, i)) (sigDef p.2.1) = true := by
   have hm := List.fst_mem_of_mem_zipIdx h
-  have hty : p.2.2.ty? p.2.1.1 (efnSigs fs) = some p.2.1.2 := by
+  have hty : p.2.2.bodyTy? p.2.1.1 (efnSigs fs) = some p.2.1.2 := by
     have := List.all_eq_true.mp htys p hm
     simpa using this
-  have hr := reifies_etree fs hlen p.2.1 (hb p hm) p.2.2 p.2.1.2 hty
+  have hr := body_facts fs hlen p.2.1 (hb p hm) p.2.2 p.2.1.2 hty
   have ht : (ctxOf fs).type? (efnFunc (p, i)).type = some (sigDef p.2.1) := type_at fs hlen h
   unfold funcCheck
   simp only [ht, ↓reduceIte, expand_sig]
-  exact exprC_body hr
+  exact exprC_body hr.1
 
 theorem allPairs_efn (C : Context) : ∀ (l : List ((String × EFn) × Nat)),
     (∀ x ∈ l, funcCheck tyOkC exprC C (efnFunc x) (sigDef x.1.2.1) = true) →
@@ -376,10 +412,14 @@ theorem foldFunc_efn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
     (h : (p, i) ∈ fs.zipIdx) :
     Stack.foldFunc? (ctxOf fs) (efnFunc (p, i)) = some [p.2.2.term] := by
   have hm := List.fst_mem_of_mem_zipIdx h
-  have hty : p.2.2.ty? p.2.1.1 (efnSigs fs) = some p.2.1.2 := by
+  have hty : p.2.2.bodyTy? p.2.1.1 (efnSigs fs) = some p.2.1.2 := by
     have := List.all_eq_true.mp htys p hm
     simpa using this
-  have hf := fold_body (reifies_etree fs hlen p.2.1 (hb p hm) p.2.2 p.2.1.2 hty)
+  have hf : Fold.foldSeq Stack.oracle ⟨bodyOf fs p.2.1, [], false⟩ [] p.2.2.code =
+      [(p.2.2.term, 1)] := by
+    have := (body_facts fs hlen p.2.1 (hb p hm) p.2.2 p.2.1.2 hty).2.1 [] [] []
+    rw [List.append_nil] at this
+    rw [this]; rfl
   simp only [Stack.foldFunc?, funcState_efn fs hlen h, Option.map_some, Fold.fold]
   show (match Fold.foldSeq Stack.oracle ⟨bodyOf fs p.2.1, [], false⟩ [] (efnFunc (p, i)).body with
     | _ => _) = _
@@ -470,11 +510,11 @@ theorem funcField_etrees (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
       .ok (etreeFnField i p.2 p.1) := by
   have hm := List.fst_mem_of_mem_zipIdx h
   have hi : i < 2 ^ 32 := by have := (mem_zipIdx h).1; omega
-  have hty : p.2.2.ty? p.2.1.1 (efnSigs fs) = some p.2.1.2 := by
+  have hty : p.2.2.bodyTy? p.2.1.1 (efnSigs fs) = some p.2.1.2 := by
     have := List.all_eq_true.mp htys p hm
     simpa using this
-  have hr := reifies_etree fs hlen p.2.1 (hb p hm) p.2.2 p.2.1.2 hty
-  have hfor := forest_body hr (etreesMod fs).typeDefinitions 1
+  have hfor := (body_facts fs hlen p.2.1 (hb p hm) p.2.2 p.2.1.2 hty).2.2
+    (etreesMod fs).typeDefinitions 1
   have hexp := exportAttrs_of fs (etreesMod fs) rfl hlen p i h
   have hstart : Convert.startAttrs (etreesMod fs) i = [] := rfl
   have hft := funcTypeOf_at fs hlen h

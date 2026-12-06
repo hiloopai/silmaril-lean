@@ -42,7 +42,9 @@ block parameters.
 * `reifies_funop` and `term_funop_foldable`: the folding hazard of float unary operators, both
   ways. If the operand's expression is not `Convert.foldable`, the operator is reified inline as
   `funopWax o w`. If it is foldable (a literal, unary operator or cast), production hoists it:
-  conversion gives the statement `w` and then `funopWax o _`.
+  conversion gives the statement `w` and then `funopWax o _`. `forest_funop_foldable` is the same
+  as a function body. These are conversion-level statements; the module-level composition is
+  `decompile_etreesMod` with a root `hoist` body (`ETrees.Thms`).
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
@@ -257,6 +259,17 @@ theorem term_funop_foldable {C : Context} {t : Silmaril.Wasm.FloatType}
     Convert.term tys d (.node (Fold.head (.floatUnOp t o)) 0 [xa] []) =
       .ok ([wa], funopWax o Convert.hole, []) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.term_funop_foldable o ha hf tys d
+
+/-- **The hoisted output as a function body** (conversion level): a float unary operator on a
+reified foldable operand converts, as a forest of one tree, to the two statements `wa` and
+`funopWax o _`. -/
+theorem forest_funop_foldable {C : Context} {t : Silmaril.Wasm.FloatType}
+    (o : Silmaril.Wasm.FloatUnOp) {ca : List Silmaril.Wasm.Instr} {xa : Fold.Term}
+    {wa : Wax.Full.Instr Loc} (ha : Reifies C ca (.float t) xa wa)
+    (hf : Convert.foldable wa = true) (tys : List Silmaril.Wasm.SubType) (d : Nat) :
+    Convert.forest tys d [.node (Fold.head (.floatUnOp t o)) 0 [xa] []] =
+      .ok ([wa, funopWax o Convert.hole], []) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.forest_funop_foldable o ha hf tys d
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

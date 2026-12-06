@@ -30,7 +30,9 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
   fail `typesOk` and validation.
 * Float unary operators: all seven at both widths decompile inline on a local. On a literal or
   a negation, production gives exactly the hoisted form of `term_funop_foldable`: the operand as
-  a statement, then the operator on a hole. -/
+  a statement, then the operator on a hole. As root `hoist` bodies, the same trees are in the
+  profile and decompile to `etreesAst`. A `hoist` of a non-foldable operand, or below the root,
+  is not typed. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
 
@@ -175,6 +177,21 @@ def sqrtNeg : List (String × EFn) :=
 #guard !typesOk sqrtNeg && validates sqrtNeg
 #guard onlyBody sqrtNeg ==
   some [funopWax .neg (ETree.local 0).wax, funopWax .sqrt Convert.hole]
+
+-- The same bodies as root `hoist`s are in the profile: typed, decompiled to `etreesAst`, valid.
+def hoistLit : List (String × EFn) :=
+  [("a", (([], .float .f32), .hoist .f32 .sqrt (.flt .f32 0x40800000#32)))]
+def hoistNeg : List (String × EFn) :=
+  [("a", (([.float .f64], .float .f64), .hoist .f64 .sqrt (.funop .f64 .neg (.local 0))))]
+#guard [hoistLit, hoistNeg].all fun fs => typesOk fs && decompilesOk fs && validates fs
+-- A root `hoist` needs a foldable operand (otherwise it is the inline `funop`), and is never typed
+-- below the root.
+def hoistInline : List (String × EFn) :=
+  [("a", (([.float .f64], .float .f64), .hoist .f64 .sqrt (.local 0)))]
+def hoistNested : List (String × EFn) :=
+  [("a", (([.float .f64], .float .f64),
+     .fbin .f64 .add (.hoist .f64 .sqrt (.funop .f64 .neg (.local 0))) (.local 0)))]
+#guard !typesOk hoistInline && !typesOk hoistNested
 
 end
 

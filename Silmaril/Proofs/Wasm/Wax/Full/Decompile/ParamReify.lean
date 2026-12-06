@@ -853,4 +853,48 @@ theorem term_funop_foldable {C : Context} {t : FloatType} (o : FloatUnOp) {ca : 
   simp only [bind, Except.bind, pure, Except.pure]
   exact assemble_funop_foldable tys' d t o wa ha.noParams hf
 
+/-- Validation of a float unary operator on a reified operand, whether or not the operand is
+foldable. -/
+theorem funop_check {C : Context} {t : FloatType} (o : FloatUnOp) {ca : List Instr}
+    {xa : Fold.Term} {wa : Wax.Full.Instr Wax.Full.Loc} (ha : Reifies C ca (.float t) xa wa)
+    (S : List CValType) (g : Option (List CValType)) (rest : List Instr) :
+    checkSeq atomC tyOkC C S false g ((ca ++ [.floatUnOp t o]) ++ rest) =
+      checkSeq atomC tyOkC C (S ++ [Ty.num (.float t)]) false g rest := by
+  rw [List.append_assoc, ha.check]
+  simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+    padStack_zero]
+  rw [checkInstr_funOp C S t o]
+  simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, List.length_append,
+    List.length_cons, List.length_nil, Nat.add_sub_cancel, List.take_left']
+  rw [show C.initLocals [] = C from rfl, show 1 - (S.length + (0 + 1)) = 0 by omega]
+  cases checkSeq atomC tyOkC C (S ++ [Ty.num (.float t)]) false g rest with
+  | none => rfl
+  | some r => obtain ⟨a, b, c⟩ := r; simp
+
+/-- The fold of a float unary operator on a reified operand, whether or not the operand is
+foldable. -/
+theorem funop_fold {C : Context} {t : FloatType} (o : FloatUnOp) {ca : List Instr}
+    {xa : Fold.Term} {wa : Wax.Full.Instr Wax.Full.Loc} (ha : Reifies C ca (.float t) xa wa)
+    (S : List CValType) (stk : List Fold.Entry) (rest : List Instr) :
+    Fold.foldSeq Stack.oracle ⟨C, S, false⟩ stk ((ca ++ [.floatUnOp t o]) ++ rest) =
+      Fold.foldSeq Stack.oracle ⟨C, S ++ [Ty.num (.float t)], false⟩
+        ((.node (Fold.head (.floatUnOp t o)) 0 [xa] [], 1) :: stk) rest := by
+  rw [List.append_assoc, ha.fold]
+  have hc := checkInstr_funOp C S t o
+  simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+    Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, List.length_append, List.length_cons,
+    List.length_nil, Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl]
+  rfl
+
+/-- **The hoisted output as a body**: a float unary operator on a reified foldable operand
+converts, as a function body (a forest of one tree), to the two statements `wa` and
+`funopWax o _`, with no label uses. -/
+theorem forest_funop_foldable {C : Context} {t : FloatType} (o : FloatUnOp) {ca : List Instr}
+    {xa : Fold.Term} {wa : Wax.Full.Instr Wax.Full.Loc} (ha : Reifies C ca (.float t) xa wa)
+    (hf : Convert.foldable wa = true) (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
+    Convert.forest tys' d [.node (Fold.head (.floatUnOp t o)) 0 [xa] []] =
+      .ok ([wa, funopWax o Convert.hole], []) := by
+  simp only [Convert.forest, Convert.terms, term_funop_foldable o ha hf tys' d]
+  rfl
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP
