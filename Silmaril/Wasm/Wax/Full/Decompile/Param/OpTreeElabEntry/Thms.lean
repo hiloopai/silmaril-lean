@@ -40,6 +40,16 @@ This closes the function entry over the dispatcher results of `OpTreeElab` and
   equality at that one input only. It is **not** a general location-erasure theorem: no lemma
   here says that relocating `e.typedAt i c` gives `e.typed c` for other shaped `i`.
 
+**The fuel domain is exact.** `elabWith` uses the fixed fuel `dispatchFuel = 100000`, and
+each `binOp` level costs one unit. Fuel `n ≤ e.depth` fails (`elabAt_shaped_fails`), so
+production elaboration succeeds **exactly** when `e.depth ≤ 99999`:
+* `elabWith_shaped_iff`: for the dispatcher;
+* `elabFuncWith_shaped_iff`: for `Elab.run` of `elabFuncWith`.
+
+So any discharge of `Task.lowerTree t e` through production elaboration needs the premise
+`e.depth ≤ 99999`. Deeper trees are rejected by the elaborator, and the premise cannot be
+dropped.
+
 **Not covered:** `rotl`/`rotr`, which are method calls through the call lanes; agreement with
 the driver's `funcStep` arguments (those come from `funcSigOf`); lowering of the typed tree;
 and `Task.lowerTree`. -/
@@ -150,5 +160,28 @@ theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wa
       ∀ j, j < 3 →
         st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   elabFuncWith_shaped cfg fenv t (OpTree.shaped_of_reloc l e he i hi) hd loc x0 x1 hx0 hx1
+
+theorem elabAt_shaped_fails (cfg : Config) (env : ModuleEnv) (t : IValType)
+    (ht : t.typ = .i32 ∨ t.typ = .i64) {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) :
+    ∀ n, n ≤ e.depth → ∀ s, LocalsTyped s t → StoreDesc s.store →
+      ∃ err, ((elabAt cfg n i).run env).run s = .error err :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabAt_shaped_fails
+    cfg env t ht e i hsh
+
+theorem elabWith_shaped_iff (cfg : Config) (env : ModuleEnv) (t : IValType)
+    (ht : t.typ = .i32 ∨ t.typ = .i64) {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i)
+    (s : State) (hs : LocalsTyped s t) (hd : StoreDesc s.store) :
+    (∃ r, ((elabWith cfg i).run env).run s = .ok r) ↔ e.depth ≤ 99999 :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabWith_shaped_iff
+    cfg env t ht e i hsh s hs hd
+
+theorem elabFuncWith_shaped_iff (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
+    {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) (loc : Loc)
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    (∃ r, Elab.run fenv (elabFuncWith cfg
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok r) ↔ e.depth ≤ 99999 :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped_iff
+    cfg fenv t e i hsh loc x0 x1 hx0 hx1
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
