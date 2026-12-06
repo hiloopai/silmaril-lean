@@ -41,4 +41,10 @@ theorem Selected.stack_eq {fuel : Nat} (q : Selected p fuel) :
   rw [q.body.spine.readerRaw_eq]
   exact congrArg (fun xs => [Frame.procedureReturn (Map.ofList xs.reverse)]) (savesProof q.body.spine)
 
+theorem Selected.readerEntry_eq {fuel : Nat} (q : Selected p fuel) (base : Env) (id addr : Int) (m : Mem.Concrete.State) :
+    (⟨.effectExpr q.body.spine.readerRaw (slotEnv p base id addr),q.stack,m⟩ : State) =
+      q.body.spine.readerErased.entry base m id addr := by
+  rw [q.stack_eq, ← q.body.spine.readerRaw_eq]
+  rfl
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain

@@ -80,7 +80,7 @@ def Spine.last : {source : Body} → {raw : EE} → {budget : Nat} → {rows : L
   | _, _, _, _, .store _ _ value _ _ _ _ _ _ _ _ tail, _ => tail.last value
 
 def Spine.result (c : Spine p loc marker ci source raw budget rows) (old : Int) : Int :=
-  (if c.last old == c.reader.compare then c.reader.yes else c.reader.no).literal
+  readerResult c.reader (c.last old)
 
 structure Candidate (p : TypedProfile.FileProjection) (loc : Loc) (marker : Option Nat) (ci : Sym) (source : Body) where
   raw : EE

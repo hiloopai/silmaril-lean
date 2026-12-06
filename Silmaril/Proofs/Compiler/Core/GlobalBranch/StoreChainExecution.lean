@@ -4,6 +4,7 @@ public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Thms
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
 import Silmaril.Compiler.Core.Verified.StrongSequence.Thms
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Return.Thms
+import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
 import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
 
@@ -56,12 +57,6 @@ theorem executeStoresProof (c : Spine p loc marker ci source raw budget rows) (e
     refine ⟨mid,?_,endSlot⟩
     simpa [Spine.stores,Spine.readerRaw,List.replicate_succ,Op.label] using step.local.trans rest
 
-private theorem fitsArm {ctx : ReaderContext} {e : Erased ctx} (checked : CheckedReader e) (b : Bool) :
-    IsInt (checked.armsFor b).arm.literal := by
-  cases b
-  · exact checked.noFits
-  · exact checked.yesFits
-
 theorem completeProof {fuel : Nat} (q : Selected p fuel) (base : Env) {m : Mem.Concrete.State} {old : Int}
     (init : Mem.Concrete.InitializedInt.Holds m id addr old)
     (integerRuntime : isConvInt file q.body.spine.reader.integerConverter = true)
@@ -75,15 +70,12 @@ theorem completeProof {fuel : Nat} (q : Selected p fuel) (base : Env) {m : Mem.C
     simp [env,slotEnv,extendEnv]
   obtain ⟨mid,front,held⟩ := executeStoresProof (file := file) (labels := labels) q.body.spine env q.stack lookup init
   have front' : Run file labels (q.entry base id addr m) (List.replicate q.body.spine.stores.length "Store")
-      (q.body.spine.readerErased.entry base mid id addr) := by
-    change Run file labels (q.entry base id addr m) _
-      ⟨.effectExpr q.body.spine.readerErased.body env,
-        [.procedureReturn (Map.ofList (saves q.body.spine.readerErased.body).reverse)],mid⟩
-    rw [← q.stack_eq, q.body.spine.readerRaw_eq]
-    exact front.sound
-  let checked := q.body.spine.readerChecked
-  obtain ⟨final,_,_,endSlot,_,_,_,_,back⟩ := checked.ret.entryToReturn checked.armsFor file labels base held
-    checked.comparisonFits (fitsArm checked _) integerRuntime loadedRuntime
-  exact ⟨final,front'.trans back,endSlot⟩
+      (q.body.spine.readerErased.entry base mid id addr) := q.readerEntry_eq base id addr mid ▸ front.sound
+  obtain ⟨final,links⟩ := q.body.spine.readerChecked.terminalLinks (file := file) (labels := labels) (base := base)
+    held integerRuntime loadedRuntime
+  obtain ⟨_,_,_,load,_,store,_,readBack,endSlot⟩ := links.links
+  refine ⟨final,?_,endSlot⟩
+  simpa [Op.label] using (front'.trans ((load.local.trans (store.local.trans readBack.local)).sound)).trans
+    (returnTerminal file labels (q.body.spine.result old) final)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain

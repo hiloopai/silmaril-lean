@@ -24,10 +24,31 @@ theorem suffixEntryProof (q : Selected p) (base : Env) (id addr : Int) (m : Mem.
   rw [q.stack_eq]
   rfl
 
-private theorem armFits {q : Selected p} (s : CheckedSuffix q) (b : Bool) : IsInt (s.arms b).arm.literal := by
-  cases b
-  · exact s.noFits
-  · exact s.yesFits
+theorem terminalLinksProof {c : ReaderContext} {e : Erased c} (s : CheckedReader e)
+    {file : Program} {labels : Labels} {base : Env} {id addr old : Int} {m : Mem.Concrete.State}
+    (init : Mem.Concrete.InitializedInt.Holds m id addr old)
+    (integerRuntime : isConvInt file c.reader.integerConverter = true)
+    (loadedRuntime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
+    ∃ final, TerminalLinks s file labels base id addr old m final := by
+  obtain ⟨atArm,load,heldArm⟩ := s.guard.linkArm file labels base init s.comparisonFits integerRuntime
+  let b := old == c.reader.compare
+  let arm := s.armsFor b
+  have range : IsInt arm.arm.literal := by
+    change IsInt (s.armsFor b).arm.literal
+    generalize b = branch
+    cases branch
+    · exact s.noFits
+    · exact s.yesFits
+  obtain ⟨atReturn,heldResult,store⟩ := arm.linkStore file labels base heldArm range loadedRuntime
+  have same : arm.arm.literal = readerResult c.reader old := arm.literal
+  have fits : IsInt (readerResult c.reader old) := same ▸ range
+  have heldResult' : Mem.Concrete.InitializedInt.Holds atReturn id addr (readerResult c.reader old) := same ▸ heldResult
+  obtain ⟨final,readBack,heldFinal⟩ := s.ret.linkReturn s.armsFor file labels base (old := old)
+    heldResult' fits loadedRuntime
+  have store' : LinkedStep file labels id addr (.write (readerResult c.reader old) fits) old
+      (s.guard.armEntry base atArm id addr old) (s.guard.afterArm base atReturn id addr old) := by
+    simpa only [← same] using store
+  exact ⟨final,⟨atArm,atReturn,fits,load,heldArm,store',heldResult',readBack,heldFinal⟩⟩
 
 theorem linksProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels} {base : Env}
     {id addr old : Int} {m : Mem.Concrete.State} (init : Mem.Concrete.InitializedInt.Holds m id addr old)
@@ -37,20 +58,12 @@ theorem linksProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {labe
   have lookup : (slotEnv p base id addr).lookup p.global.name = some (.object (.pointer (.allocated id addr))) := by
     simp [slotEnv,extendEnv]
   obtain ⟨mid,prefixFits,leading,heldMid⟩ := q.execute (file := file) (labels := labels) lookup init
-  obtain ⟨atArm,load,heldArm⟩ := s.guard.linkArm file labels base heldMid s.comparisonFits integerRuntime
-  let arm := s.arms q.taken
-  have range : IsInt arm.arm.literal := armFits s q.taken
-  obtain ⟨atReturn,heldResult,store⟩ := arm.linkStore file labels base heldArm range loadedRuntime
-  have same : arm.arm.literal = q.resultValue := arm.literal
-  have armRange : IsInt q.resultValue := same ▸ range
-  have heldResult' : Mem.Concrete.InitializedInt.Holds atReturn id addr q.resultValue := same ▸ heldResult
-  obtain ⟨final,readBack,heldFinal⟩ := s.ret.linkReturn s.arms file labels base (old := q.value)
-    heldResult' armRange loadedRuntime
-  have store' : LinkedStep file labels id addr (.write q.resultValue armRange) q.value
-      (s.guard.armEntry base atArm id addr q.value) (s.guard.afterArm base atReturn id addr q.value) := by
-    simpa only [← same] using store
+  let checked : CheckedReader q.erasedSuffix := ⟨s.guard,s.yes,s.no,s.ret,s.comparisonFits,s.yesFits,s.noFits⟩
+  obtain ⟨final,ls⟩ := terminalLinksProof (file := file) (labels := labels) (base := base) checked
+    heldMid integerRuntime loadedRuntime
+  obtain ⟨atArm,atReturn,armRange,load,heldArm,store,heldResult,readBack,heldFinal⟩ := ls.links
   exact ⟨final,⟨mid,atArm,atReturn,prefixFits,armRange,leading.singletonLink,heldMid,load,heldArm,
-    store',heldResult',readBack,heldFinal⟩⟩
+    store,heldResult,readBack,heldFinal⟩⟩
 
 theorem completeProof {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels} {base : Env}
     {id addr old : Int} {m : Mem.Concrete.State} (init : Mem.Concrete.InitializedInt.Holds m id addr old)

@@ -172,7 +172,22 @@ theorem armOpProof (a : Projection q slot) : a.carrier.op a.armRank = .write (q.
     change s.yes.arm.literal = (if taken q.body.spine a.initValue then q.body.spine.reader.yes else q.body.spine.reader.no).literal
     simpa only [h,ite_true] using s.yes.literal
 
-private theorem prefixOps (a : Projection q slot) :
+theorem prefixPathsProof (a : Projection q slot) :
+    a.prefixRanks.map (fun r => (a.path r).2) = (prefixRows q.body.spine).map (fun r => r.site.1) := by
+  have atPath (i : Fin (prefixRows q.body.spine).length) : (a.path (a.preRank i)).2 =
+      ((prefixRows q.body.spine).get i).site.1 := by
+    change ((prefixRows q.body.spine ++ suffixRows q.body.spine a.initValue)[i.val]).site.1 = _
+    rw [List.getElem_append_left i.isLt]
+    rfl
+  let getPath := fun (r : Row) => r.site.1
+  have h : List.ofFn (fun i : Fin (prefixRows q.body.spine).length => (prefixRows q.body.spine)[i.val]) =
+      prefixRows q.body.spine := List.ofFn_getElem
+  calc
+    _ = List.ofFn (getPath ∘ fun i : Fin (prefixRows q.body.spine).length => (prefixRows q.body.spine)[i.val]) := by
+      simp [Projection.prefixRanks,List.finRange,List.map_ofFn,Function.comp_def,atPath,getPath]
+    _ = _ := by rw [← List.map_ofFn,h]
+
+theorem prefixOpsProof (a : Projection q slot) :
     a.prefixRanks.map a.carrier.op = (prefixRows q.body.spine).map Row.op := by
   have h : List.ofFn (fun i : Fin (prefixRows q.body.spine).length => (prefixRows q.body.spine)[i.val]) =
       prefixRows q.body.spine := List.ofFn_getElem
@@ -195,7 +210,7 @@ theorem valuesProof (a : Projection q slot) (tid : Nat) :
     prefixValue a.carrier (a.fixed tid) a.guardRank = q.body.spine.last a.initValue ∧
       prefixValue a.carrier (a.fixed tid) a.resultRank = q.body.spine.result a.initValue := by
   constructor
-  · rw [prefixValue,guardPrefix,prefixOps]
+  · rw [prefixValue,guardPrefix,prefixOpsProof]
     exact prefixFinal _ _
   · simp [prefixValue,resultPrefix,List.map_append,armOpProof,finalValue,Op.next]
 
@@ -223,12 +238,13 @@ theorem guardLastProof (a : Projection q slot) : a.prefixRanks.getLast?.getD 0 =
       simp [List.getLast?_append,hf]
   exact hlast _ a.preRank (fun _ => rfl)
 
+theorem prefixWritesProof (a : Projection q slot) (r : Rank a.rows.length) (h : r ∈ a.prefixRanks) :
+    (kindOf (a.carrier.op r)).isWrite = true := by
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp h
+  exact (prefixOpProof a i).symm ▸ prefixWrite _ _ (List.get_mem _ _)
+
 private theorem guardLatest (a : Projection q slot) : a.carrier.source a.prefixRanks = a.guardSource := by
-  have h : ∀ r ∈ a.prefixRanks, (kindOf (a.carrier.op r)).isWrite = true := by
-    simp only [Projection.prefixRanks,List.mem_map]
-    rintro _ ⟨i,_,rfl⟩
-    exact (prefixOpProof a i).symm ▸ prefixWrite _ _ (List.get_mem _ _)
-  rw [Carrier.source,allWriteSource _ _ h,guardLastProof]
+  rw [Carrier.source,allWriteSource _ _ (prefixWritesProof a),guardLastProof]
 
 theorem rfProof (a : Projection q slot) {tid : Nat} {w : Choices (a.rows.length+1)} (pass : Passes (a.fixed tid) w) :
     w.rf a.guardRank = a.guardSource ∧ w.rf a.resultRank = a.armRank := by
@@ -248,7 +264,7 @@ private theorem prefixLabels (c : Spine p loc marker ci src raw budget inventory
 
 theorem labelsProof (a : Projection q slot) (tid : Nat) : (a.carrier.ops (a.fixed tid)).map Op.label =
     List.replicate q.body.spine.stores.length "Store" ++ ["Load","Store","Load"] := by
-  rw [Carrier.ops,activeProof,List.map_append,prefixOps,List.map_append,prefixLabels]
+  rw [Carrier.ops,activeProof,List.map_append,prefixOpsProof,List.map_append,prefixLabels]
   simp [armOpProof,Op.label]
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Ranked

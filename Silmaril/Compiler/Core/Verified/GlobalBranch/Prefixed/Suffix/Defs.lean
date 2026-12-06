@@ -73,6 +73,23 @@ def slotEnv (p : TypedProfile.FileProjection) (base : Env) (id addr : Int) : Env
 
 def returnReady (value : Int) (m : Mem.Concrete.State) : State := ⟨.value (specified value),[],m⟩
 
+/-- The selected literal at the value actually reaching the reader. -/
+def readerResult (r : Reader) (old : Int) : Int := (if old == r.compare then r.yes else r.no).literal
+
+/-- The reader's three actual links, before any attribution to ranked sites.
+The stores' range and both post-store footprints use the selected literal. -/
+structure TerminalLinks {c : ReaderContext} {e : Erased c} (s : CheckedReader e)
+    (file : Program) (labels : Labels) (base : Env) (id addr old : Int) (m final : Mem.Concrete.State) : Prop where
+  links : ∃ atArm atReturn, ∃ fits : IsInt (readerResult c.reader old),
+    let result := readerResult c.reader old
+    LinkedStep file labels id addr .read old (e.entry base m id addr) (s.guard.armEntry base atArm id addr old) ∧
+    Mem.Concrete.InitializedInt.Holds atArm id addr old ∧
+    LinkedStep file labels id addr (.write result fits) old (s.guard.armEntry base atArm id addr old)
+      (s.guard.afterArm base atReturn id addr old) ∧
+    Mem.Concrete.InitializedInt.Holds atReturn id addr result ∧
+    LinkedStep file labels id addr .read result (s.guard.afterArm base atReturn id addr old) (returnReady result final) ∧
+    Mem.Concrete.InitializedInt.Holds final id addr result
+
 /-- The actual links before erasure or attribution to ranked sites. -/
 structure ReaderLinks {q : Selected p} (s : CheckedSuffix q) (file : Program) (labels : Labels) (base : Env)
     (id addr old : Int) (m final : Mem.Concrete.State) : Prop where

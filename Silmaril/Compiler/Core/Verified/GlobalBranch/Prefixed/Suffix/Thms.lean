@@ -16,6 +16,13 @@ theorem Selected.suffixEntry_eq (q : Selected p) (base : Env) (id addr : Int) (m
     q.suffixEntry (slotEnv p base id addr) m = q.erasedSuffix.entry base m id addr :=
   suffixEntryProof q base id addr m
 
+theorem CheckedReader.terminalLinks {c : ReaderContext} {e : Erased c} (s : CheckedReader e)
+    {file : Program} {labels : Labels} {base : Env} {id addr old : Int} {m : Mem.Concrete.State}
+    (init : Mem.Concrete.InitializedInt.Holds m id addr old)
+    (integerRuntime : isConvInt file c.reader.integerConverter = true)
+    (loadedRuntime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
+    ∃ final, TerminalLinks s file labels base id addr old m final := terminalLinksProof s init integerRuntime loadedRuntime
+
 theorem CheckedSuffix.readerLinks {q : Selected p} (s : CheckedSuffix q) {file : Program} {labels : Labels}
     {base : Env} {id addr old : Int} {m : Mem.Concrete.State}
     (init : Mem.Concrete.InitializedInt.Holds m id addr old)

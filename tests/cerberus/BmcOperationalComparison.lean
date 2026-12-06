@@ -6,7 +6,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Execution.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Replay.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -43,7 +43,8 @@ private meta def checkChainRanks {p : TypedProfile.FileProjection} {file : Core.
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {fuel : Nat}
     (chain : TypedBranch.Prefixed.Chain.Selected p fuel)
     (slot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun p.global file seed base)
-    (prefixPaths : List (List Nat)) (active : List Nat) (guardFrom resultFrom : Nat) : IO Unit := do
+    (prefixPaths : List (List Nat)) (active : List Nat) (guardFrom resultFrom : Nat)
+    (takesYes : Bool) (guardValue resultValue : Int) : IO Unit := do
   let a := TypedBranch.Prefixed.Chain.Ranked.project chain slot
   let x := a.fixed 0
   let w := WitnessSmt.RankedReplay.canonical a.carrier x
@@ -53,15 +54,42 @@ private meta def checkChainRanks {p : TypedProfile.FileProjection} {file : Core.
   let _labels := a.labels 0
   let _values := a.readValues 0
   let _finalValue := a.finalSlotValue 0
+  let some (PLift.up integer) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvInt file
+      chain.body.spine.reader.integerConverter = true then some (PLift.up h) else none |
+    throw (IO.userError "chain ranked test: integer converter")
+  let some (PLift.up loaded) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvLoadedIntUsing file
+      p.converter chain.body.spine.reader.integerConverter = true then some (PLift.up h) else none |
+    throw (IO.userError "chain ranked test: loaded converter")
+  let canonicalRun := a.replays 0 ∅ integer loaded
+  let reflectedRun := a.replays_of_script 0 ∅ (a.localHolds 0) integer loaded
+  if hg : chain.body.spine.last a.initValue = guardValue then
+    if hr : chain.body.spine.result a.initValue = resultValue then
+      have _canonicalReadout : ∃ final, (a.serial 0).reads = [(a.guardRank,guardValue),(a.resultRank,resultValue)] ∧
+          Core.MemoryTrace.Run file ∅ a.entry (List.replicate chain.body.spine.stores.length "Store" ++ ["Load","Store","Load"])
+            (TypedBranch.Guard.definedReturn resultValue final) ∧
+          Mem.Concrete.InitializedInt.Holds final slot.id slot.addr resultValue := by
+        obtain ⟨final,h⟩ := canonicalRun
+        exact ⟨final,by simpa only [hg,hr] using h.reads,hr ▸ h.run,hr ▸ h.footprint⟩
+      have _reflectedReadout : ∃ choices, WitnessSmt.Represents (WitnessSmt.encode w) choices ∧
+          choices.rf a.guardRank = a.guardSource ∧ choices.rf a.resultRank = a.armRank ∧
+          ∃ final, Core.MemoryTrace.Run file ∅ a.entry
+            (List.replicate chain.body.spine.stores.length "Store" ++ ["Load","Store","Load"])
+            (TypedBranch.Guard.definedReturn resultValue final) ∧
+            Mem.Concrete.InitializedInt.Holds final slot.id slot.addr resultValue := by
+        obtain ⟨choices,repr,_,final,h⟩ := reflectedRun
+        exact ⟨choices,repr,h.guardRf,h.resultRf,final,hr ▸ h.run,hr ▸ h.footprint⟩
+      pure ()
+    else throw (IO.userError "chain ranked test: wrong selected result")
+  else throw (IO.userError "chain ranked test: wrong input to the guard")
   unless (a.prefixRanks.map (fun r => (a.path r).2)) == prefixPaths &&
       (WitnessSmt.RankedReplay.Carrier.rows x).map Fin.val == active &&
       (w.rf a.guardRank).val == guardFrom && (w.rf a.resultRank).val == resultFrom &&
       (a.path a.yesRank).2 == chain.body.spine.readerPath ++ chain.body.spine.reader.yesPath &&
       (a.path a.noRank).2 == chain.body.spine.readerPath ++ chain.body.spine.reader.noPath &&
-      !x.active a.noRank && !x.structural .po 0 a.guardRank &&
-      WitnessSmt.RankedReplay.prefixValue a.carrier x a.guardRank == 17 &&
-      WitnessSmt.RankedReplay.prefixValue a.carrier x a.resultRank == 23 &&
-      Core.MemoryTrace.IntSlot.finalValue a.carrier.initial (a.carrier.ops x) == 23 do
+      x.active a.yesRank == takesYes && x.active a.noRank == !takesYes && !x.structural .po 0 a.guardRank &&
+      WitnessSmt.RankedReplay.prefixValue a.carrier x a.guardRank == guardValue &&
+      WitnessSmt.RankedReplay.prefixValue a.carrier x a.resultRank == resultValue &&
+      Core.MemoryTrace.IntSlot.finalValue a.carrier.initial (a.carrier.ops x) == resultValue do
     throw (IO.userError "chain ranked test: paths, activity, RF or payload")
 
 private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
@@ -85,14 +113,14 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
     ⟨⟨p.wire,file,p.converter,p.reader,p.global,same.trans p.selectedGlobal⟩,rfl⟩
   let some empty := TypedBranch.Prefixed.Chain.check p 0 |
     throw (IO.userError "chain test: rejected the empty spine")
-  checkChainRanks empty ready.slot [] [1,2,4] 0 2
+  checkChainRanks empty ready.slot [] [1,2,4] 0 2 true 17 23
   let d := project p.global.name [18,17]
   let doubles := d.val
   let some chain := TypedBranch.Prefixed.Chain.check doubles 2 |
     throw (IO.userError "chain test: rejected the two-store spine")
   let doubleSlot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun doubles.global file seed base :=
     d.property.symm ▸ ready.slot
-  checkChainRanks chain doubleSlot [[0,0],[1,0,0]] [1,2,3,4,6] 2 4
+  checkChainRanks chain doubleSlot [[0,0],[1,0,0]] [1,2,3,4,6] 2 4 true 17 23
   let spine := chain.body.spine
   let wantRows : List TypedBranch.SourceRow := [([0,0],.pos,.store .na),([1,0,0],.pos,.store .na)] ++
     (TypedBranch.Prefixed.ReaderRows c.reader).map (fun r => ([1,1] ++ r.1,r.2))
@@ -143,6 +171,9 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
       let sameGlobal : extended.global = p.global := (project p.global.name [18]).property
       let slot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun extended.global file seed base :=
         sameGlobal.symm ▸ ready.slot
+      let some single := TypedBranch.Prefixed.Chain.check extended 1 |
+        throw (IO.userError "chain ranked test: rejected the false-arm spine")
+      checkChainRanks single slot [[0,0]] [1,2,4,5] 1 4 false 18 31
       let projected := TypedBranch.Prefixed.Ranked.project checked slot
       let fixed := projected.fixed 0
       let w := WitnessSmt.RankedReplay.canonical projected.carrier fixed

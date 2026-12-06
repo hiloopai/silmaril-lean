@@ -47,6 +47,15 @@ theorem prefixOperands (_ : Projection q slot) (old : Int) :
 theorem prefixOp (a : Projection q slot) (i : Fin (prefixRows q.body.spine).length) :
     a.carrier.op (a.preRank i) = ((prefixRows q.body.spine).get i).op := prefixOpProof a i
 
+theorem prefixPaths (a : Projection q slot) :
+    a.prefixRanks.map (fun r => (a.path r).2) = (prefixRows q.body.spine).map (fun r => r.site.1) := prefixPathsProof a
+
+theorem prefixOps (a : Projection q slot) :
+    a.prefixRanks.map a.carrier.op = (prefixRows q.body.spine).map Row.op := prefixOpsProof a
+
+theorem prefixWrite (a : Projection q slot) (r : Rank a.rows.length) (h : r ∈ a.prefixRanks) :
+    (kindOf (a.carrier.op r)).isWrite = true := prefixWritesProof a r h
+
 theorem guardOp (a : Projection q slot) : a.carrier.op a.guardRank = .read := guardOpProof a
 
 theorem resultOp (a : Projection q slot) : a.carrier.op a.resultRank = .read := resultOpProof a
@@ -74,6 +83,14 @@ theorem labels (a : Projection q slot) (tid : Nat) : (a.carrier.ops (a.fixed tid
 
 noncomputable def serial (a : Projection q slot) (tid : Nat) : Serial a.carrier (a.fixed tid) :=
   synthesized a.carrier (activity a.rows) tid rfl
+
+theorem readValue (a : Projection q slot) (tid : Nat) (r : Rank a.rows.length) :
+    (a.serial tid).readValue r = prefixValue a.carrier (a.fixed tid) r :=
+  synthesized_readValue a.carrier (activity a.rows) tid rfl r
+
+theorem writeValue (a : Projection q slot) (tid : Nat) (r : Rank a.rows.length) :
+    (a.serial tid).writeValue r = a.carrier.payload r :=
+  synthesized_writeValue a.carrier (activity a.rows) tid rfl r
 
 theorem canonicalPasses (a : Projection q slot) (tid : Nat) :
     Passes (a.fixed tid) (canonical a.carrier (a.fixed tid)) := (a.serial tid).canonicalPasses
