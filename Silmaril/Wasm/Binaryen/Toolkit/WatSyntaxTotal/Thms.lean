@@ -135,6 +135,17 @@ theorem parseFields_single_function {x : Text.SExp} {f : Func}
     Wat.parseFields? [x] = some { funcs := [f] } :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseFields?_single_function hx hf
 
+/-- The dispatcher accumulates a canonical type field followed by a function field. -/
+theorem parseFields_type_function {x y : Text.SExp} {rt : RecType} {f : Func}
+    (hx : ∃ xs, Formats.SExpEncoding.toList? x =
+      some (.atom (.sym "type") :: xs))
+    (ht : Wat.parseType? x = some rt)
+    (hy : ∃ ys, Formats.SExpEncoding.toList? y =
+      some (.atom (.sym "func") :: ys))
+    (hf : Wat.parseFunction? y = some f) :
+    Wat.parseFields? [x, y] = some { types := [rt], funcs := [f] } :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseFields?_type_function hx ht hy hf
+
 /-!
 `renderModule_exec_total` discharges executable lexer completeness for canonical output on
 `WatProfile`. A total `canonicalReadback?` theorem still needs parser completeness for the

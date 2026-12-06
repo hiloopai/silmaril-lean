@@ -36,4 +36,17 @@ theorem parseFields?_single_function {x : SExp} {f : Func}
   rw [hx, hf]
   rfl
 
+theorem parseFields?_type_function {x y : SExp} {rt : RecType} {f : Func}
+    (hx : ∃ xs, toList? x = some (.atom (.sym "type") :: xs))
+    (ht : parseType? x = some rt)
+    (hy : ∃ ys, toList? y = some (.atom (.sym "func") :: ys))
+    (hf : parseFunction? y = some f) :
+    parseFields? [x, y] = some { types := [rt], funcs := [f] } := by
+  obtain ⟨xs, hx⟩ := hx
+  obtain ⟨ys, hy⟩ := hy
+  simp only [parseFields?, Option.bind_eq_bind, Option.bind_some]
+  rw [hy, hf]
+  rw [hx, ht]
+  rfl
+
 end Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal
