@@ -770,6 +770,27 @@ included, as executable regressions. The following are not covered:
 * more parameters, other value types, and unary, comparison and conversion operators;
 * lowering and bytes.
 
+### Operator trees with constant leaves
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTree.Thms` broadens the operator-tree family. A
+`CTree t` leaf is a parameter or a constant `lit b` for any `b : BitVec t.width`. The module is the
+same `treeMod t c.code`, whose body is the post-order code with `t.const b` leaves.
+`decompile_ctreeMod` proves that the production `Convert.decompile` returns `ctreeAst t c`, with no
+hypotheses.
+
+The constant shape is stated explicitly as `litWax t b`:
+
+* the decimal digits of `|b.toInt|`;
+* under a unary minus exactly when `b.toInt < 0`;
+* with the ascription `(… : i64)` at `i64`.
+
+`intLit_eq_litWax` proves that the production literal printer agrees with it. `OpTree.toC` embeds
+the constant-free trees with the same code and AST (`code_toC`, `ast_toC`), and
+`decompile_ctreeMod_toC` recovers `decompile_treeMod`. The proof adds a constant case to each of
+the operator-tree proof's three inductions. `CTree.Tests` checks the equation, the literal
+agreement at signed minima and maxima, and two rendered texts, on a finite sample. Not covered:
+rendering or parse-back of constants, resolve and lowering, and bytes.
+
 ### Parsing a rendered operator tree back, token level
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse` proves that production precedence climbing
