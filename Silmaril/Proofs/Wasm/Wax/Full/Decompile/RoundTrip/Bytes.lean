@@ -44,7 +44,7 @@ theorem singleI32Const_decompileBytes_of_encodes {b : ByteArray}
   | ok m =>
       simp [Binary.Core.decode?, hdec] at hd
       subst m
-      exact hdec
+      rfl
 
 theorem singleI32Const_decompileBytes_of_encoded {bs : List UInt8}
     (henc : Binaryen.Exe.encodeModule? singleI32Const = .ok bs) :
