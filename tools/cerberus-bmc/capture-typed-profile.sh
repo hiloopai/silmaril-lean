@@ -3,12 +3,14 @@
 set -euo pipefail
 branch=false
 skeleton=false
+provenance=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
+  --provenance) branch=true; skeleton=true; provenance=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -43,9 +45,17 @@ git -C "$checkout" diff --cached --quiet
 excluded=(':(exclude)backend/bmc/bmc.ml' ':(exclude)backend/bmc/typed_profile_export.ml')
 if $skeleton; then
   skeleton_patch="$root/tools/cerberus-bmc/preexec-skeleton-v1.patch"
-  git -C "$checkout" diff -- backend/bmc/bmc_incremental.ml |
-    awk '{print ($0 == " " ? "" : $0)}' | cmp -- "$skeleton_patch" -
   patches+=("$skeleton_patch")
+  if $provenance; then
+    provenance_patch="$root/tools/cerberus-bmc/preexec-provenance-v1.patch"
+    patches+=("$provenance_patch")
+    (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    (cd "$scratch"; git apply --no-index --reverse "$provenance_patch"; git apply --no-index --reverse "$skeleton_patch")
+    git -C "$checkout" show HEAD:backend/bmc/bmc_incremental.ml | cmp -- "$scratch/backend/bmc/bmc_incremental.ml" -
+  else
+    git -C "$checkout" diff -- backend/bmc/bmc_incremental.ml |
+      awk '{print ($0 == " " ? "" : $0)}' | cmp -- "$skeleton_patch" -
+  fi
   excluded+=(':(exclude)backend/bmc/bmc_incremental.ml')
 fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
@@ -55,7 +65,10 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1
+if $provenance; then
+  export SILMARIL_BMC_PROVENANCE_V1=provenance.sexp
+fi
 if $skeleton; then
   export SILMARIL_BMC_SKELETON_V1=skeleton.sexp
 fi
@@ -78,5 +91,10 @@ if $skeleton; then
   sha256sum skeleton.sexp >> outputs.sha256
   cmp -- skeleton.sexp "$root/tests/cerberus/fixtures/global-reader-branch-skeleton-v1.sexp"
   printf 'Pre-SMT skeleton capture matches the checked fixture: %s\n' "$out/skeleton.sexp"
+fi
+if $provenance; then
+  sha256sum provenance.sexp >> outputs.sha256
+  cmp -- provenance.sexp "$root/tests/cerberus/fixtures/global-reader-branch-provenance-v1.sexp"
+  printf 'Pre-SMT provenance matches the checked fixture: %s\n' "$out/provenance.sexp"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"
