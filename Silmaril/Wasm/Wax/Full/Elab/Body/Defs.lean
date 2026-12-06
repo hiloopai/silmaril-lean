@@ -327,7 +327,8 @@ def retagLast (body : List TypedInstr) (rets : Array Cell) : List TypedInstr :=
   | last :: rest => ((.mk last.desc ⟨rets, last.info.loc⟩ last.hints : TypedInstr) :: rest).reverse
   | [] => body
 
-/-! The body continuation after `elabFuncWith` has bound parameters and allocated result cells. -/
+/-- The body continuation after `elabFuncWith` has bound parameters and allocated result cells.
+It is public because lowering-lane proofs name this exact production continuation. -/
 def elabFuncWithBody (cfg : Config) (results : List ValType) (body : List (Instr Loc))
     (loc : Loc) (label : Option Label) (rets : Array Cell) : ElabM (List TypedInstr) := do
   -- The body's label (`fn f() -> t 'f: { … }`) is a branch target delivering the results.
@@ -390,10 +391,8 @@ theorem elabFuncWith_eq_factored (cfg : Config) (params : List (Option Ident × 
       := by
   rfl
 
-/-- The end of `elabFuncWith`, after its body: the end-of-body check (stack height and
-value types against the results) and the typing of a divergent inferred last block.
-It is the same code as `elabFuncWith`'s tail, which is left as written (a Fragment-lane
-proof, `FragmentLowerScalarEntry`, unfolds `elabFuncWith`). -/
+/-- The end-of-body checks shared by the ordinary and forced function elaborators.
+The ordinary path is factored through `elabFuncWithBody` above. -/
 def finishFunc (cfg : Config) (loc : Loc) (results : List ValType) (rets : Array Cell)
     (body' : List TypedInstr) (stack : Array Cell) (reach : Bool) : ElabM (List TypedInstr) := do
   -- `elabFuncWith`'s end, with whether the last statement falls through read from the state.
