@@ -16,6 +16,8 @@ cat_source=false
 cat_probes=false
 enumerator=false
 enum_probes=false
+projected=false
+projection_probes=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
@@ -26,16 +28,18 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes)
+  --write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
-    [[ $1 != --enumerator && $1 != --enumerator-probes ]] || enumerator=true
+    case $1 in --enumerator*|--projected*) enumerator=true ;; esac
     [[ $1 != --enumerator-probes ]] || enum_probes=true
+    case $1 in --projected*) projected=true ;; esac
+    [[ $1 != --projected-probes ]] || projection_probes=true
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -60,6 +64,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $projected; then
+      projected_patch="$root/tools/cerberus-bmc/projected-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$projected_patch")
+    fi
     if $enumerator; then
       enum_patch="$root/tools/cerberus-bmc/enumerator-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$enum_patch")
@@ -146,6 +154,7 @@ if $write_payload; then patches+=("$payload_patch"); fi
 if $exact_rf; then patches+=("$rf_patch"); fi
 if $cat_source; then patches+=("$cat_patch"); fi
 if $enumerator; then patches+=("$enum_patch"); fi
+if $projected; then patches+=("$projected_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -153,7 +162,13 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1 SILMARIL_BMC_CAT_SOURCE_V1 SILMARIL_BMC_CAT_SOURCE_PROBE SILMARIL_BMC_ENUMERATOR_V1 SILMARIL_BMC_ENUMERATOR_PROBE
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1 SILMARIL_BMC_CAT_SOURCE_V1 SILMARIL_BMC_CAT_SOURCE_PROBE SILMARIL_BMC_ENUMERATOR_V1 SILMARIL_BMC_ENUMERATOR_PROBE SILMARIL_BMC_PROJECTED_V1 SILMARIL_BMC_PROJECTED_PROBE
+if $projection_probes; then
+  export SILMARIL_BMC_PROJECTED_PROBE=1
+fi
+if $projected; then
+  export SILMARIL_BMC_PROJECTED_V1=projected.sexp
+fi
 if $enum_probes; then
   export SILMARIL_BMC_ENUMERATOR_PROBE=enumerator-probes.txt
 fi
@@ -291,5 +306,13 @@ false-tracked-payload rejected
 stale-blocker rejected
 EXPECTED
   printf 'Enumerator provenance and validation probes passed: %s\n' "$out/enumerator-probes.txt"
+fi
+if $projected; then
+  sha256sum projected.sexp >> outputs.sha256
+  cmp -- projected.sexp "$root/tests/cerberus/fixtures/global-reader-branch-projected-v1.sexp"
+  printf 'Same-model projected execution matches the checked fixture: %s\n' "$out/projected.sexp"
+fi
+if $projection_probes; then
+  printf 'Projected relation and block literal mutation probes passed.\n'
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"

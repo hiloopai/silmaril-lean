@@ -1,0 +1,304 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -452,6 +452,7 @@
+   let cat_enabled () = Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_V1" <> None
+   let cat_entries : (string * int * int * Expr.expr * bool) list ref = ref []
+   type installed_slice = { queue : Expr.expr list; prefix : int; common : int; generic : int;
++                           rows : row list;
+                            cat : (string * int * int * int * Expr.expr) list }
+   let installed_slice : installed_slice option ref = ref None
+   let reset () = report := None; cat_entries := []; installed_slice := None
+@@ -740,7 +741,7 @@
+            | [i,_] when prefix + i < Array.length q && Expr.equal e q.(prefix + i) -> Some (key,a,b,i,e)
+            | _ -> reject "CAT/installed memory slice identity") cat in
+          if List.length attached = 0 then reject "missing installed CAT slice";
+-         installed_slice := Some {queue;prefix;common=common_count;generic=List.length generic;
++         installed_slice := Some {queue;prefix;common=common_count;generic=List.length generic;rows;
+            cat=List.sort (fun (k,a,b,_,_) (l,c,d,_,_) -> compare (k,a,b) (l,c,d)) attached}
+        end);
+       (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
+@@ -774,6 +775,8 @@
+ module EnumeratorCapture = struct
+   let enabled () = Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_V1" <> None
+   let probing () = Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_PROBE" <> None
++  let projecting () = Sys.getenv_opt "SILMARIL_BMC_PROJECTED_V1" <> None
++  let projection_probing () = Sys.getenv_opt "SILMARIL_BMC_PROJECTED_PROBE" <> None
+   let fail what = failwith ("enumerator receipt v1: " ^ what)
+   let require b what = if not b then fail what
+   let same xs ys = List.length xs = List.length ys && List.for_all2 Expr.equal xs ys
+@@ -782,14 +785,16 @@
+   type roots = { role : string; input : Expr.expr list; observed : Expr.expr list }
+   type return_source = { expr : Expr.expr; constructed : Expr.expr list; simplified : Expr.expr list }
+   type sample = { owner : Model.model; queue : Expr.expr list; mutable reads : (Expr.expr * Expr.expr) list;
+-                  mutable extractor_return : (Expr.expr * Expr.expr) option }
++                  mutable extractor_return : (Expr.expr * Expr.expr) option;
++                  mutable projection_reads : (Expr.expr * Expr.expr) list;
++                  mutable projection : (Expr.expr * string) option }
+   type observation = { queue : Expr.expr list; evaluated : Expr.expr; returned : Expr.expr;
+                        number : string; checked : int; payloads : int; read_count : int;
+                        completed : int; block_input : Expr.expr; block : Expr.expr }
+   type state = { solver : Solver.solver; function_key : int; mutable batches : roots list;
+                  mutable source : return_source option; mutable track : (Expr.expr * Expr.expr * Expr.expr) list;
+                  mutable sample : sample option; mutable models : observation list;
+-                 mutable checkpoint : Model.model option }
++                 mutable checkpoint : Model.model option; mutable projected : string list }
+   let state : state option ref = ref None
+   let original s = List.concat_map (fun r -> r.observed) s.batches
+   let blocks s = List.rev_map (fun r -> r.block) s.models
+@@ -807,7 +812,7 @@
+       let initial = Solver.get_assertions solver in
+       state := Some {solver; function_key = symbol_to_int fn;
+         batches = [{role="initial";input=initial;observed=initial}];
+-        source=None; track=[]; sample=None; models=[]; checkpoint=None}
++        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]}
+     end
+   let added solver role input =
+     if enabled () then begin
+@@ -859,7 +864,7 @@
+       require (s.sample = None && List.length s.models < 32) "model count or overlapping extraction";
+       let queue = check_snapshot solver (original s @ blocks s) in
+       require (List.length queue < 4096) "assertion count";
+-      s.sample <- Some {owner=model;queue;reads=[];extractor_return=None}
++      s.sample <- Some {owner=model;queue;reads=[];extractor_return=None;projection_reads=[];projection=None}
+     end
+   let active model = match !state with
+     | Some {sample=Some m;_} when m.owner == model -> m
+@@ -872,6 +877,18 @@
+       | None -> fail "extractor expression has no value without completion"
+     end;
+     value
++  let projection_eval model e =
++    let m = active model in
++    match Model.eval model e false with
++    | Some v -> m.projection_reads <- (e,v) :: m.projection_reads; v
++    | None -> fail "projected readout has no value without completion"
++  let note_projection model e form =
++    let m = active model in
++    require (m.projection = None) "duplicate projected execution";
++    m.projection <- Some (e,form)
++  let number_projection model =
++    ignore (active model);
++    match !state with Some s -> s.function_key,List.length s.models | None -> fail "projection iteration"
+   let note_ret model expr value =
+     if enabled () then begin
+       let m = active model in
+@@ -929,6 +946,14 @@
+       List.iter (fun (e,v) -> match Model.eval model e true with
+         | Some completed -> require (Expr.equal v completed) "extractor readout differs with completion"
+         | None -> fail "extractor readout missing with completion") m.reads;
++      (if projecting () then match m.projection with
++       | Some (same_block,wire) ->
++         require (Expr.equal same_block block_input) "projection/execution blocker input provenance";
++         List.iter (fun (e,v) -> match Model.eval model e true with
++           | Some completed -> require (Expr.equal v completed) "projected readout differs with completion"
++           | None -> fail "projected readout missing with completion") m.projection_reads;
++         s.projected <- wire :: s.projected
++       | None -> fail "missing projected execution");
+       require (true_value model block_input false) "execution blocker input is not true in its model";
+       (match FuncDecl.get_decl_kind (Expr.get_func_decl block), Expr.get_args block with
+        | Z3enums.OP_NOT,[e] -> require (Expr.equal e block_input) "blocking complement provenance"
+@@ -1001,6 +1026,16 @@
+          let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+          Fun.protect ~finally:(fun () -> close_out f) (fun () ->
+            output_string f "wrong-slot rejected\ncheckpoint-model rejected\nsubstituted-return rejected\nfalse-tracked-payload rejected\nstale-blocker rejected\n"));
++      (match Sys.getenv_opt "SILMARIL_BMC_PROJECTED_V1" with
++       | None -> ()
++       | Some path ->
++         require (List.length s.projected = List.length s.models) "projected receipt count";
++         let wire = String.concat "\n" ("(projected-v1" :: "(stage generic-model-before-block)" ::
++           "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)" ::
++           tack "function-key" [num s.function_key] :: List.rev s.projected @ [")\n"]) in
++         require (String.length wire <= 256 * 1024) "projected receipt size";
++         let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++         Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
+       state := None
+     end
+ end
+@@ -3119,6 +3154,162 @@
+     {model with assertions = Some assertions;
+                 (*undefs     = M.undefs*)}
+
++  (* Independent readout of the same call, before the enumerator can block it.
++     Do not recover candidates, endpoints, or relations from displayed output. *)
++  let capture_projection mem model ret_value action_events reported guard_asserts rf_asserts co_asserts execution =
++    let open EnumeratorCapture in
++    let open MemoryAssertionCapture in
++    let eval = projection_eval model in
++    let f = mem.builtin_fns in
++    let bool e = match Boolean.get_bool_value e with
++      | L_TRUE -> true | L_FALSE -> false | _ -> fail "non-Boolean projected relation/guard" in
++    let integer e =
++      require (Arithmetic.is_int e && AST.get_ast_kind (Expr.ast_of_expr e) = Z3enums.NUMERAL_AST)
++        "projected integer readout";
++      Z.to_string (Integer.get_big_int e) in
++    let fields = function
++      | Load (a,t,C_mem_order NA,p,v,(Ctype.Ctype (_, Ctype.Basic (Integer (Signed Int_))) as ty)) ->
++        a,t,"read",p,v,ty
++      | Store (a,t,C_mem_order NA,p,v,(Ctype.Ctype (_, Ctype.Basic (Integer (Signed Int_))) as ty)) ->
++        a,t,"write",p,v,ty
++      | _ -> fail "expected non-atomic signed-int load/store in projection" in
++    let source_rows = match !installed_slice with Some s -> s.rows | None -> fail "projection source rows" in
++    let action_map = Pmap.bindings_list mem.action_map in
++    let event_map = Pmap.bindings_list mem.event_map in
++    require (List.length action_map = 6 && List.length source_rows = 6 &&
++      List.map fst action_map = List.map fst event_map) "action/Event inventory";
++    let sources = List.map (fun (aid,a) ->
++      let i,t,k,p,v,_ = fields a in
++      let e = Pmap.find aid mem.event_map in
++      match List.filter (fun (j,_,_,_,_,_,_) -> j = aid) source_rows with
++      | [(_,t',k',e',g,p',v')] ->
++        require (aid = i && t = t' && k = k' && Expr.equal e e' && Expr.equal p p' && Expr.equal v v')
++          "source action/Event/operand provenance";
++        let guard = f.getGuard e in
++        let gv = eval guard in
++        require (bool (eval g) = bool gv) "raw versus Common guard readout";
++        i,t,k,e,g,p,v,guard,gv
++      | _ -> fail "source row lookup") action_map in
++    let active = List.filter (fun (_,_,_,_,_,_,_,_,b) -> bool b) sources in
++    let ids xs = List.map (fun (i,_,_,_,_,_,_,_,_) -> i) xs in
++    let sorted xs = List.sort compare xs in
++    let same_set xs ys = sorted xs = sorted ys in
++    let eq_pairs a b = same_set a b in
++    let ordinary = List.filter (fun (_,t,_,_,_,_,_,_,_) -> t <> initial_tid) active in
++    require (same_set (ids active) (List.map (fun (a,_) -> aid_of_action a) action_events))
++      "pre-projection active inventory";
++    List.iter (fun (a,e) ->
++      require (Expr.equal e (Pmap.find (aid_of_action a) mem.event_map)) "active action/Event association") action_events;
++    let read_fields = List.map (fun (i,t,k,e,_,_,v,_,_) ->
++      let terms = ["aid",f.getAid e;"tid",f.getTid e;"type",f.getEtype e;"order",f.getMemord e;
++        "base",f.getAddr e;"max",f.getAddrMax e;
++        "payload",(if k = "read" then f.getRval e else f.getWval e);
++        "primitive",v;"co-clock",f.co_clk e] @ (if k = "read" then ["rf-inv",f.rf_inv e] else []) in
++      let rs = List.map (fun (name,term) -> name,(term,eval term)) terms in
++      let get key = snd (List.assoc key rs) in
++      require (integer (get "aid") = string_of_int i && integer (get "tid") = string_of_int t &&
++        Expr.equal (get "type") (if k = "read" then load_etype else store_etype) &&
++        Expr.equal (get "order") na_memord) "readout action id/thread/type/order";
++      i,rs) active in
++    let compare_actions reason wanted actual =
++      require (same_set (ids wanted) (List.map aid_of_action actual)) reason;
++      List.iter (fun action ->
++        let i,t,k,base,value,_ = fields action in
++        let (_,t',k',_,_,_,_,_,_) = List.find (fun (j,_,_,_,_,_,_,_,_) -> i=j) wanted in
++        let get key = snd (List.assoc key (List.assoc i read_fields)) in
++        require (t = t' && k = k' && Expr.equal base (get "base") && Expr.equal value (get "payload")) reason) actual in
++    require (Expr.equal (snd (List.assoc "primitive" (List.assoc 5 read_fields))) execution.ret)
++      "same-model primitive row 5 and execution return value";
++    compare_actions "pre-projection actions" active (List.map fst action_events);
++    compare_actions "projected actions" ordinary execution.preexec.actions;
++    let threads = List.sort_uniq compare (List.map (fun (_,t,_,_,_,_,_,_,_) -> t) ordinary) in
++    require (same_set threads execution.preexec.threads && execution.witness.sc = []) "projected threads/SC";
++    let pairs actions = List.map (fun (a,b) -> aid_of_action a,aid_of_action b) actions in
++    let projection xs = List.filter (fun (a,b) -> List.mem a (ids ordinary) && List.mem b (ids ordinary)) xs in
++    let edge_sort xs = List.sort compare xs in
++    let matrix fn = List.concat_map (fun (a,_,_,ea,_,_,_,_,_) ->
++      List.map (fun (b,_,_,eb,_,_,_,_,_) ->
++        let operand = fn (ea,eb) in a,b,operand,bool (eval operand)) active) active in
++    let edges rs = List.filter_map (fun (a,b,_,v) -> if v then Some (a,b) else None) rs in
++    let compare_edges reason want got = require (eq_pairs want got) reason in
++    let table role name fn actual_pre actual_projected =
++      let rs = matrix fn in
++      let all = edges rs in
++      (match actual_pre with Some xs -> compare_edges "pre-projection relation equality" all xs | None -> ());
++      (match actual_projected with Some xs -> compare_edges "projected relation equality" (projection all) xs | None -> ());
++      role,name,rs,actual_pre,actual_projected in
++    let basics = ["po", f.po,execution.preexec.sb;"asw",f.asw,execution.preexec.asw;
++      "rf",f.rf,execution.witness.rf;"co",f.co,execution.witness.mo] in
++    let core = List.map (fun (n,fn,projected) ->
++      table "core" n fn (Some (List.assoc n reported)) (Some (pairs projected))) basics in
++    let other = List.map (fun (n,fn) -> table "extra" n fn None None)
++      ["same_loc",f.same_loc;"addr",f.addr_dep;"data",f.data_dep;"ctrl",f.ctrl_dep] in
++    let derived = execution.exdd.derived_relations in
++    let ub = List.map (function (n,Two rs) -> n,rs | _ -> fail "nonbinary exdd fault") execution.exdd.undefined_behaviour in
++    require (same_set (List.map CatFile.pprint_id M.to_output) (List.map fst derived) &&
++      same_set M.undefs_unless_empty (List.map fst ub)) "exdd name inventory";
++    let exdd = List.map (fun id ->
++      let n = CatFile.pprint_id id in
++      table "derived" n (id_to_z3_raw mem id) None (Some (pairs (List.assoc n derived)))) M.to_output @
++      List.map (fun n -> table "ub" n (lookup_id (CatFile.Id n) mem.fns) None (Some (pairs (List.assoc n ub))))
++        M.undefs_unless_empty in
++    require (execution.race_free = List.for_all (fun (_,rs) -> rs = []) ub) "race-free flag";
++    let guard_specs = List.map (fun (a,_,_,_,_,_,_,guard,gv) -> a,a,guard,gv) active in
++    let edge_specs name = match List.filter (fun (_,n,_,_,_) -> n = name) core with
++      | [(_,_,matrix,_,_)] -> List.filter_map (fun (a,b,e,bit) -> if bit then Some (a,b,e,mk_true) else None) matrix
++      | _ -> fail "missing core block relation" in
++    let matching_literal (operand,value) lit =
++      match FuncDecl.get_decl_kind (Expr.get_func_decl lit), Expr.get_args lit with
++      | Z3enums.OP_EQ,[lhs;rhs] -> Expr.equal lhs operand && Expr.equal rhs value
++      | _ -> false in
++    let complete_literals label specs actual =
++      require (List.length specs = List.length actual) (label ^ " block literal count");
++      List.map (fun (a,b,e,v) -> match List.filter (matching_literal (e,v)) actual with
++        | [lit] -> label,a,b,lit
++        | _ -> fail (label ^ " block literal identity/orientation")) specs in
++    let check_block_lits guards rfs cos =
++      let selected = complete_literals "guard" guard_specs guards @ complete_literals "rf" (edge_specs "rf") rfs @
++        complete_literals "co" (edge_specs "co") cos in
++      match FuncDecl.get_decl_kind (Expr.get_func_decl execution.z3_asserts) with
++      | Z3enums.OP_AND ->
++        require (same (Expr.get_args execution.z3_asserts) (guards @ rfs @ cos)) "actual blocker conjuncts";
++        selected
++      | _ -> fail "actual blocker is not a conjunction" in
++    let literals = check_block_lits guard_asserts rf_asserts co_asserts in
++    if projection_probing () then begin
++      let actual_rf = List.assoc "rf" reported in
++      let flipped = List.map (fun (a,b) -> b,a) actual_rf in
++      reject_mutation "rf endpoint/edge mutation" (fun () -> compare_edges "rf endpoint/edge mutation" actual_rf flipped);
++      let a,_ = List.hd actual_rf in
++      reject_mutation "false pair added" (fun () -> compare_edges "false pair added" actual_rf ((a,a)::actual_rf));
++      reject_mutation "true pair omitted" (fun () -> compare_edges "true pair omitted" actual_rf (List.tl actual_rf));
++      reject_mutation "projected initial action" (fun () -> compare_actions "projected initial action" ordinary (List.map fst action_events));
++      reject_mutation "co block literal count" (fun () -> ignore (check_block_lits guard_asserts rf_asserts (List.tl co_asserts)));
++      reject_mutation "guard block literal count" (fun () -> ignore (check_block_lits (List.hd guard_asserts::guard_asserts) rf_asserts co_asserts));
++    end;
++    let fn,iteration = number_projection model in
++    let _,_,term,tables = ast_table () in
++    let num = string_of_int in
++    let edges_wire xs = packed (fun (a,b) -> packed num [a;b]) (edge_sort xs) in
++    let view tag actions = tack tag [packed (fun a ->
++      let i,t,k,p,v,_ = fields a in tack (num i) [num t;k;"na";"signed-int";term p;term v])
++      (List.sort (fun a b -> compare (aid_of_action a) (aid_of_action b)) actions)] in
++    let source = tack "source" [packed (fun (i,t,k,e,g,p,v,guard,gv) ->
++      tack (num i) ([num t;k;"na";"signed-int"] @ List.map term [e;g;p;v;guard;gv])) sources] in
++    let reads = tack "reads" [packed (fun (aid,xs) -> tack (num aid)
++      [packed (fun (n,(e,v)) -> tack n [term e;term v]) xs]) read_fields] in
++    let relation_wire = tack "relations" [packed (fun (role,name,m,pre,post) -> tack role [hex name;
++      packed (fun (a,b,e,v) -> packed Fun.id [num a;num b;term e;(if v then "true" else "false")]) m;
++      (match pre with None -> "none" | Some es -> edges_wire es);
++      (match post with None -> "none" | Some es -> edges_wire es)]) (core @ other @ exdd)] in
++    let block = tack "block" [term execution.z3_asserts;
++      packed (fun (role,a,b,lit) -> tack role [num a;num b;term lit]) literals] in
++    let outputs = [source;reads;view "active" (List.map fst action_events);view "projected" execution.preexec.actions;
++      tack "threads" [packed num execution.preexec.threads];tack "sc" ["()"];relation_wire;block;
++      tack "return" [term ret_value;term execution.ret];tack "race-free" [if execution.race_free then "true" else "false"]] in
++    let form = tack "execution" ([num iteration;num fn;num initial_tid] @ outputs @ tables ()) in
++    note_projection model execution.z3_asserts form
++
+   (* TODO: code duplication here with C11MemoryModel
+    * !!!! deduplicate!!!! *)
+   let extract_execution (model: Model.model)
+@@ -3293,7 +3484,7 @@
+     let race_free = List.fold_left (fun acc (_, rel) ->
+         acc && (List.length rel = 0)) true ubs_unless_empty in
+
+-    { z3_asserts = mk_and (List.concat [guard_asserts; rf_asserts; co_asserts])
++    let execution = { z3_asserts = mk_and (List.concat [guard_asserts; rf_asserts; co_asserts])
+     ; ret = ret
+
+     ; preexec = preexec
+@@ -3305,7 +3496,14 @@
+     (*race_free = (List.length data_race = 0) && (List.length unseq_race =
+       0)*)
+     ; loc_pprinting = loc_pprinting
+-    }
++    } in
++    if EnumeratorCapture.projecting () then begin
++      let reported xs = List.map (fun (a,b) -> aid_of_action (fst a),aid_of_action (fst b)) xs in
++      capture_projection mem model ret_value action_events
++        ["po",reported po;"asw",reported asw;"rf",reported rf;"co",reported co]
++        guard_asserts rf_asserts co_asserts execution
++    end;
++    execution
+
+   (* TODO: fix api *)
+   let extract_executions (solver   : Solver.solver)
