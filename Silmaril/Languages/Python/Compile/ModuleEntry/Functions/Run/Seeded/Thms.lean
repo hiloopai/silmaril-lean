@@ -32,6 +32,14 @@ theorem seededTupleForOps_assignText {scope : Source.Scope} (context : CallConte
     (seededTupleForOps scope context).perform space (.assignText binding value) =
       .ok (space.bindGlobal binding.val (.text value)) := rfl
 
+/-- The Seeded cursor uses the very same checked append on the live heap
+and leaves the namespace bindings (including all aliases) unchanged. -/
+theorem seededTupleForOps_appendInt {scope : Source.Scope} (context : CallContext)
+    (space : Namespace) (heap : Heap) (receiver : TupleFor.Target scope) (value : Operand scope) :
+    (seededTupleForLiveOps scope context).perform (space, heap) (.appendInt receiver value) =
+      (tupleForScalar space { context with heap } (fun session => tupleForAppend session receiver value)).map
+        (space, ·) := rfl
+
 /-- The Seeded instruction observes the guard at the live frame and
 preserves the heap reached while preparing the two operands. -/
 theorem effect_listIdentityGuard {scope : Source.Scope} (space : Namespace) (context : CallContext)
@@ -1032,6 +1040,37 @@ theorem settleSavedHelperArgument_int (space : Namespace) (context : CallContext
     ({ effect with calls := calls ++ effect.calls }, reached) := by
   simp [settleSavedHelperArgument, observeRemainingCallIn, observeArgumentsIn, observeArgumentIn,
     lowerCallOperand, Core.Module.SeededCall.Operand.eval, invokeNestedTarget, Except.mapError, Except.map]
+
+/-- A failed captured filter lookup retains the state reached by the protected
+operation; neither the arm nor a later filter runs. The separate cleanup
+rule still applies if cleanup was present. -/
+theorem finishTryPlan_capturedFilter_lookupError {scope : Source.Scope} (space : Namespace)
+    (step : Bool → Option ModuleFailure → TryReached → TryStep scope → ExceptionalTry.Outcome TryReached ModuleFailure)
+    (before : TryReached) (object : Core.Module.Dictionary.Object) (pending : Raised)
+    (name : String) (error : ModuleFailure) (plan : ExceptionalTry.Plan (TryStep scope))
+    (first : ∃ arm rest target, plan.handlers = .named name arm target :: rest)
+    (noCleanup : plan.cleanup = [])
+    (lookup : capturedNativeRead (applyGlobalWrites (before.namespaceIn space) before.heap)
+      before.heap object name = .error error) :
+    finishTryPlan space step none ⟨before, .error (.raised pending)⟩ plan (some object) =
+      ⟨before, .error error⟩ := by
+  obtain ⟨arm, rest, target, first⟩ := first
+  simp [finishTryPlan, ExceptionalTry.afterBodyWith, ExceptionalTry.selectHandler, first, matchCapturedHandler, lookup,
+    ModuleFailure.isPythonError, ExceptionalTry.runCleanup, ExceptionalTry.Outcome.canEnterCleanup,
+    ExceptionalTry.runReachedSuite, noCleanup, ExceptionalTry.Outcome.afterCleanup, bind, Except.bind]
+
+/-- A successful first operation does not authorize captured matching for a
+later fault, even if the first operation admits this filter profile. -/
+theorem runTryPlan_checkedFirst_success {scope : Source.Scope} (space : Namespace)
+    (step : Bool → Option ModuleFailure → TryReached → TryStep scope → ExceptionalTry.Outcome TryReached ModuleFailure)
+    (inherited : Option ModuleFailure) (before ready : TryReached) (object : Core.Module.Dictionary.Object)
+    (plan : ExceptionalTry.Plan (TryStep scope)) (head : TryStep scope) (tail : List (TryStep scope))
+    (body : plan.body = head :: tail) (cls : Core.Closure.ExceptionClass)
+    (origin : firstHandlerOrigin? (before.namespaceIn space) before.heap head = some cls)
+    (success : step true inherited before head = ⟨ready, .ok ()⟩) :
+    runTryPlan space step inherited before plan (some object) =
+      finishTryPlan space step inherited (ExceptionalTry.runReachedSuite (step true inherited) ready tail) plan := by
+  simp [runTryPlan, body, origin, success]
 
 theorem observeCapturedNestedEquality_lookupError {space : Namespace} {context : CallContext}
     {object : Core.Module.Dictionary.Object} {name : String} {arguments : List Argument} {error : ModuleFailure}

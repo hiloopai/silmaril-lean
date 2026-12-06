@@ -10,6 +10,7 @@ public import Silmaril.Languages.Starlark.Functions.Builtins.Extremum.Operationa
 public import Silmaril.Languages.Starlark.Functions.Builtins.IntConversion.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.BytesConstruction.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringHash.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Ordinal.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Fail.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.FloatConversion.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Reversed.Operational.Defs
@@ -382,6 +383,8 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | type {value : Lists.Value} : Invokes state .type ⟨[value], []⟩ (.ok (.string (typeName value)) state)
   | hash {value : Lists.Value} {out : Outcome Lists.Value} :
       Hashes state value out → Invokes state .hash ⟨[value], []⟩ out
+  | ord {value : Lists.Value} {out : Outcome Lists.Value} :
+      Ordinals state value out → Invokes state .ord ⟨[value], []⟩ out
   | lenString {text : String} :
       Invokes state .len ⟨[.string text], []⟩ (.ok (countValue text.utf8ByteSize) state)
   | lenRawString {text : RawString} :

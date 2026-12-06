@@ -21,6 +21,8 @@ structure Target (scope : Scope) where
 inductive Test (scope : Scope) where
   | operand (value : Operand scope)
   | intLE (left right : Operand scope)
+  | intLT (left right : Operand scope)
+  | residueEqual (value : Operand scope) (divisor expected : Int)
   | intGreater (orEqual : Bool) (left right : Operand scope)
   | both (left right : Test scope)
   | textEqual (name : Name) (reference : GlobalReference scope name) (literal : Core.Text)
@@ -28,12 +30,29 @@ inductive Test (scope : Scope) where
 def literalText? (points : List UInt32) : Option Core.Text :=
   if points.length ≤ 128 then Core.Text.ofPoints? points else none
 
+def signedInt? : Expr → Option Int
+  | .integer n => some n
+  | .unary .negative (.integer n) => some (-n)
+  | _ => none
+
+def counterOperator? : Source.BinaryOperator → Option Core.Closure.IntegerAugment
+  | .add => some .add
+  | .sub => some .sub
+  | _ => none
+
 inductive TestOf (scope : Scope) : Expr → Test scope → Prop where
   | operand {source value} (checked : OperandTranslation scope source value) :
       TestOf scope source (.operand value)
   | intLE {left right lhs rhs} (first : OperandTranslation scope left lhs)
       (second : OperandTranslation scope right rhs) :
       TestOf scope (.comparison left [(.le, right)]) (.intLE lhs rhs)
+  | intLT {left right lhs rhs} (first : OperandTranslation scope left lhs)
+      (second : OperandTranslation scope right rhs) :
+      TestOf scope (.comparison left [(.lt, right)]) (.intLT lhs rhs)
+  | residueEqual {left right value divisor expected} (read : OperandTranslation scope left value)
+      (literal : signedInt? right = some expected) (bounded : 0 < divisor ∧ divisor ≤ 64) :
+      TestOf scope (.comparison (.binary .modulo left (.integer divisor)) [(.eq, right)])
+        (.residueEqual value divisor expected)
   | intGT {left right lhs rhs} (first : OperandTranslation scope left lhs)
       (second : OperandTranslation scope right rhs) :
       TestOf scope (.comparison left [(.gt, right)]) (.intGreater false lhs rhs)
@@ -51,6 +70,17 @@ def checkTest (scope : Scope) : (source : Expr) → Option {test // TestOf scope
     let lhs ← (lowerOperand scope left).toOption
     let rhs ← (lowerOperand scope right).toOption
     return ⟨.intLE lhs.val rhs.val, .intLE lhs.property rhs.property⟩
+  | .comparison left [(.lt, right)] => do
+    let lhs ← (lowerOperand scope left).toOption
+    let rhs ← (lowerOperand scope right).toOption
+    return ⟨.intLT lhs.val rhs.val, .intLT lhs.property rhs.property⟩
+  | .comparison (.binary .modulo left (.integer divisor)) [(.eq, right)] => do
+    let value ← (lowerOperand scope left).toOption
+    if bounded : 0 < divisor ∧ divisor ≤ 64 then
+      match literal : signedInt? right with
+      | some expected => return ⟨.residueEqual value divisor expected, .residueEqual value.property literal bounded⟩
+      | none => none
+    else none
   | .comparison left [(.gt, right)] => do
     let lhs ← (lowerOperand scope left).toOption
     let rhs ← (lowerOperand scope right).toOption
@@ -73,15 +103,12 @@ def checkTest (scope : Scope) : (source : Expr) → Option {test // TestOf scope
     return ⟨.operand checked.val, .operand checked.property⟩
 termination_by source => sizeOf source
 
-def signedInt? : Expr → Option Int
-  | .integer n => some n
-  | .unary .negative (.integer n) => some (-n)
-  | _ => none
-
 inductive Atom (scope : Scope) where
   | assign (binding : Target scope) (value : Operand scope)
   | assignText (binding : Target scope) (value : Core.Text)
   | subtract (binding : Target scope) (left right : Operand scope)
+  | augment (binding : Target scope) (operator : Core.Closure.IntegerAugment) (delta : Int)
+  | appendInt (receiver : Target scope) (value : Operand scope)
   | assertion (condition : Test scope)
   | raiseName (operand : ExceptionalTry.RaiseName scope)
 
@@ -104,6 +131,17 @@ inductive Checked (scope : Scope) : Nat → List Stmt → Code scope → Prop wh
       (next : Checked scope depth rest tail) :
       Checked scope depth (.assignTargets [.name name] (.binary .sub left right) :: rest)
         (.step (.subtract ⟨name, reference⟩ lhs rhs) tail)
+  | augment {depth name operator source rest op delta tail} (live : 0 < depth)
+      (reference : GlobalReference scope name) (operation : counterOperator? operator = some op)
+      (amount : signedInt? source = some delta) (bounded : delta.natAbs ≤ 64)
+      (next : Checked scope depth rest tail) :
+      Checked scope depth (.augAssign name operator source :: rest)
+        (.step (.augment ⟨name, reference⟩ op delta) tail)
+  | appendInt {depth name source value rest tail} (live : 0 < depth)
+      (reference : GlobalReference scope name) (argument : OperandTranslation scope source value)
+      (next : Checked scope depth rest tail) :
+      Checked scope depth (.expression (.callWith (.attribute (.name name) "append") [(.positional, source)]) :: rest)
+        (.step (.appendInt ⟨name, reference⟩ value) tail)
   | assertion {depth condition rest test tail} (checked : TestOf scope condition test)
       (next : Checked scope depth rest tail) :
       Checked scope depth (.assert_ condition none :: rest) (.step (.assertion test) tail)
@@ -124,6 +162,12 @@ inductive Checked (scope : Scope) : Nat → List Stmt → Code scope → Prop wh
       (normal : Checked scope depth otherwise exhausted) (next : Checked scope depth rest tail) :
       Checked scope depth (.while_ (.comparison left [(.gt, right)]) body otherwise :: rest)
         (.while_ (.intGreater false lhs rhs) code exhausted tail)
+  | whileLess {depth left right lhs rhs body otherwise rest code exhausted tail}
+      (first : OperandTranslation scope left lhs) (second : OperandTranslation scope right rhs)
+      (bounded : depth < 2) (iteration : Checked scope (depth + 1) body code)
+      (normal : Checked scope depth otherwise exhausted) (next : Checked scope depth rest tail) :
+      Checked scope depth (.while_ (.comparison left [(.lt, right)]) body otherwise :: rest)
+        (.while_ (.intLT lhs rhs) code exhausted tail)
   | whileTrue {depth body otherwise rest code exhausted tail}
       (bounded : depth < 2) (iteration : Checked scope (depth + 1) body code)
       (normal : Checked scope depth otherwise exhausted) (next : Checked scope depth rest tail) :
@@ -209,6 +253,24 @@ def check (scope : Scope) (depth : Nat) : (source : List Stmt) → Option {code 
     let checked ← (lowerOperand scope value).toOption
     let next ← check scope depth rest
     return ⟨.step (.assign ⟨name, binding⟩ checked.val) next.val, .assign binding checked.property next.property⟩
+  | .augAssign name operator source :: rest => do
+    let reference ← globalReference? scope name
+    match operation : counterOperator? operator, amount : signedInt? source with
+    | some op, some delta =>
+      if bounded : 0 < depth ∧ delta.natAbs ≤ 64 then
+        let next ← check scope depth rest
+        return ⟨.step (.augment ⟨name, reference⟩ op delta) next.val,
+          .augment bounded.1 reference operation amount bounded.2 next.property⟩
+      else none
+    | _, _ => none
+  | .expression (.callWith (.attribute (.name name) "append") [(.positional, source)]) :: rest => do
+    if live : 0 < depth then
+      let reference ← globalReference? scope name
+      let argument ← (lowerOperand scope source).toOption
+      let next ← check scope depth rest
+      return ⟨.step (.appendInt ⟨name, reference⟩ argument.val) next.val,
+        .appendInt live reference argument.property next.property⟩
+    else none
   | .assert_ condition none :: rest => do
     let test ← checkTest scope condition
     let next ← check scope depth rest
@@ -241,6 +303,16 @@ def check (scope : Scope) (depth : Nat) : (source : List Stmt) → Option {code 
       return ⟨.while_ (.intGreater false lhs.val rhs.val) code.val exhausted.val next.val,
         .while_ lhs.property rhs.property bounded code.property exhausted.property next.property⟩
     else none
+  | .while_ (.comparison left [(.lt, right)]) body otherwise :: rest => do
+    let lhs ← (lowerOperand scope left).toOption
+    let rhs ← (lowerOperand scope right).toOption
+    if bounded : depth < 2 then
+      let code ← check scope (depth + 1) body
+      let exhausted ← check scope depth otherwise
+      let next ← check scope depth rest
+      return ⟨.while_ (.intLT lhs.val rhs.val) code.val exhausted.val next.val,
+        .whileLess lhs.property rhs.property bounded code.property exhausted.property next.property⟩
+    else none
   | .while_ (.boolean true) body otherwise :: rest => do
     if bounded : depth < 2 then
       let code ← check scope (depth + 1) body
@@ -261,8 +333,9 @@ possible writes, including those in branches or exhaustion suites. -/
 def mayWrite {scope : Scope} (name : Name) : Code scope → Bool
   | .step (.assign binding _) next | .step (.assignText binding _) next =>
     binding.val == name || mayWrite name next
-  | .step (.subtract binding ..) next => binding.val == name || mayWrite name next
-  | .step (.assertion _) next | .step (.raiseName _) next => mayWrite name next
+  | .step (.subtract binding ..) next | .step (.augment binding ..) next =>
+    binding.val == name || mayWrite name next
+  | .step (.assertion _) next | .step (.raiseName _) next | .step (.appendInt ..) next => mayWrite name next
   | .choose _ yes no next => mayWrite name yes || mayWrite name no || mayWrite name next
   | .each binding _ body otherwise next =>
     binding.val == name || mayWrite name body || mayWrite name otherwise || mayWrite name next
@@ -284,6 +357,16 @@ def Test.eval {scope : Scope} {value error : Type} (read : Operand scope → Exc
     match integer lhs, integer rhs with
     | some l, some r => return decide (l ≤ r)
     | _, _ => throw unsupported
+  | .intLT left right => do
+    let lhs ← read left
+    let rhs ← read right
+    match integer lhs, integer rhs with
+    | some l, some r => return decide (l < r)
+    | _, _ => throw unsupported
+  | .residueEqual value divisor expected => do
+    let actual ← read value
+    let some number := integer actual | throw unsupported
+    return decide (number % divisor = expected)
   | .intGreater orEqual left right => do
     let lhs ← read left
     let rhs ← read right

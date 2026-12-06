@@ -180,9 +180,10 @@ String membership recognizes contiguous substrings, including the empty
 substring, and rejects a nonstring needle. `stringContains_true_iff` states
 the result in terms of the exact character sequence. Lean strings are valid
 UTF-8 and the search applies no Unicode normalization. Pinned Go uses byte
-substring search. Valid UTF-8 inputs yield the same matches. Go can also
-match an isolated byte fragment obtained by slicing through a code point.
-The Lean slice reports an error before that membership test.
+substring search. Valid UTF-8 inputs yield the same matches. If either
+ordinary operand is a raw fragment (for example, sliced through a code
+point), the checked search matches the original bytes. A distinct `bytes`
+needle is not an ordinary string, even if its payload is valid UTF-8.
 [Spec membership][membership] · [String theorem](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Pinned Go string membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L606-L612)
 
 Range membership checks that the needle's distance from `start` is divisible
@@ -198,6 +199,30 @@ outside signed 32-bit bounds as a miss. Its range descriptor also uses host
 `int` arithmetic. The UTF-8 module grammar supplies integer literals. The
 binary64 oracle exercises float needles directly.
 [Spec range](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#range) · [Range theorem](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Pinned Go range membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L919-L949) · [Paired binary64 controls](../../scripts/starlark/binary64/check.go)
+
+## Binary bytes membership
+
+For a `bytes` target, the [pinned Go rule](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1794-L1809)
+accepts either a binary needle or an actual integer in `0..255`. An empty
+binary needle matches every binary target, including an empty one; a
+nonempty needle must be contiguous. An integer matches its one unsigned
+byte, with no wrapping or coercion from bool or float. Invalid carrier or
+integer width fails even for an empty target. Matching uses the exact bytes:
+NUL and malformed UTF-8 are data, with no decoding or replacement.
+
+Both operators evaluate the needle and target once, left to right, before
+checking membership. An operand fault stops the operation; `not in` negates
+only a successful Boolean. [`BinaryMembership.Contains`](../../Silmaril/Languages/Starlark/Lists/BinaryMembership/Thms.lean)
+relates the result to a contiguous factor or mathematical byte ordinal.
+`Comparison.apply_bytesMembership` keeps the entire reached state, with
+no checked heap allocation or iterator. Nonempty binary matching uses the
+stock contiguous list search, with an early miss for an oversized needle;
+this is not a claim about Go's search strategy or complexity.
+
+`BinaryMembershipFixtures.lean` uses unchanged operands at
+`bytes.star:99–101,104–107` in assignment wrappers without the `assert`/`load`
+harness. No list or tuple element equality, dictionary keys, binary
+iteration, ordering, rendering, or hashing follows from this rule.
 
 ## Dictionary equality
 

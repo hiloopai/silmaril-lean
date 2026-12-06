@@ -7,6 +7,7 @@ import Silmaril.Languages.Starlark.Functions.Builtins.Extremum.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.IntConversion.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.BytesConstruction.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.StringHash.Thms
+import Silmaril.Languages.Starlark.Functions.Builtins.Ordinal.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Fail.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.FloatConversion.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Reversed.Thms
@@ -320,6 +321,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
   | sorted ran => exact (sorts_iff ..).mp ran
   | extremum ran => exact (extremumCalls_iff ..).mp ran
   | hash ran => exact (hashes_iff ..).mp ran
+  | ord ran => exact (ordinals_iff ..).mp ran
   | intConvert ran => exact (intCalls_iff ..).mp ran
   | floatConvert ran => exact (floatCalls_iff ..).mp ran
   | bytesConvert ran => exact (bytesCalls_iff ..).mp ran
@@ -563,6 +565,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
           exact .bool
         | type => exact .type
         | hash => exact .hash ((hashes_iff ..).mpr rfl)
+        | ord => exact .ord ((ordinals_iff ..).mpr rfl)
         | list =>
           change Invokes state .list ⟨[value], []⟩ ((items .list value >>= allocate) state)
           rw [runBind]

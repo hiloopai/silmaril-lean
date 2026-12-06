@@ -114,6 +114,16 @@ theorem apply_setMembership (state : State) (key : Value) (address : Address) (o
   have contains := (containsAt_iff state.heap defaultDepth key (.set address) out).mp (.set rfl ran)
   constructor <;> rw [apply, evaluate, contains] <;> rfl
 
+/-- Both bytes operators use the same independent needle judgment at the
+reached state. Only a Boolean result is negated; the error and the entire
+state are identical, including the frame and all enclosing iterator guards. -/
+theorem apply_bytesMembership (state : State) (needle : Value) (target : Array UInt8)
+    (out : Except Error Bool) (ran : BinaryMembership.Contains target needle out) :
+    apply .mem needle (.bytes target) state = finish out state ∧
+    apply .notMem needle (.bytes target) state = finish (out.map (! ·)) state := by
+  have contains := (containsAt_iff state.heap defaultDepth needle (.bytes target) out).mp (.bytes rfl ran)
+  constructor <;> rw [apply, evaluate, contains] <;> rfl
+
 /-- Bounded heap ordering agrees with the independent prefix traversal rules. -/
 theorem orderedAt_iff (heap : Heap) (op : OrderOp) (depth : Nat) (left right : Value)
     (out : Except Error Bool) :

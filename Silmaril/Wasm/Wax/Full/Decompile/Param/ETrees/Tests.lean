@@ -1,0 +1,90 @@
+module
+
+import Silmaril.Wasm.Wax.Full.Decompile.Param.ETrees.Defs
+import Silmaril.Wasm.Validation.Check.ValidateFinal
+meta import Silmaril.Wasm.Wax.Full.Decompile.Param.ETrees.Defs
+meta import Silmaril.Wasm.Validation.Check.ValidateFinal
+
+/-! # Executable regression tests: numeric-signature modules with direct calls
+
+These `#guard`s run in the interpreter. They are executable evidence only, not proofs. (The
+kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ETrees.Thms`.)
+
+* A four-function module: a duplicate signature, a heterogeneous call `f_0(5, x_0 + (1 : i64),
+  x_1)`, a three-operand self-call, and a zero-argument self-call under `-`. Production
+  `Convert.decompile` gives `etreesAst`, and production validation accepts it.
+* The typing condition is not vacuous. Swapped operand types, a missing callee and an
+  out-of-range local each fail `typesOk`, and production validation rejects each module.
+* Argument order: swapping two operands changes the expected AST.
+* Value-typed control: a module with an `if` around a block and a call, a block under `+`, and
+  nested blocks around an `if` decompiles to `etreesAst` and validates. An `if` with an `i64`
+  condition fails `typesOk` and production validation.
+* Float constants: a module with negative, infinite, NaN and subnormal constants decompiles and
+  validates. A float constant under an integer operator fails `typesOk` and validation. -/
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
+
+meta section
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
+
+def sA : NumSig := ([.int .i32, .int .i64, .float .f64], .int .i64)
+def sB : NumSig := ([.int .i64, .float .f64], .int .i64)
+def sC : NumSig := ([], .int .i32)
+
+def mixed : List (String × EFn) :=
+  [("a", (sA, .local 1)),
+   ("b", (sB, .call 0 [.int .i32 5, .bin .i64 .add (.local 0) (.int .i64 1), .local 1])),
+   ("c", (sA, .call 2 [.local 0, .local 1, .local 2])),
+   ("d", (sC, .bin .i32 .sub (.call 3 []) (.int .i32 (BitVec.ofInt 32 (-1)))))]
+
+def swapped : List (String × EFn) := [("a", (sB, .call 0 [.local 1, .local 0]))]
+def missing : List (String × EFn) := [("a", (sC, .call 5 []))]
+def outOfRange : List (String × EFn) := [("a", (([.int .i32], .int .i32), .local 1))]
+
+def decompilesOk (fs : List (String × EFn)) : Bool :=
+  match Convert.decompile (etreesMod fs) with
+  | .ok a => a == etreesAst fs
+  | .error _ => false
+
+def validates (fs : List (String × EFn)) : Bool :=
+  (Silmaril.Wasm.Validation.validate? (etreesMod fs)).isSome
+
+#guard typesOk mixed
+#guard decompilesOk mixed
+#guard validates mixed
+#guard [swapped, missing, outOfRange].all fun fs => !typesOk fs && !validates fs
+#guard !((ETree.call 0 [.local 0, .local 1]).wax == (ETree.call 0 [.local 1, .local 0]).wax)
+
+def control : List (String × EFn) :=
+  [("a", (([.int .i32, .float .f64], .float .f64),
+     .ite (.float .f64) (.local 0) (.block (.float .f64) (.local 1)) (.call 0 [.local 0, .local 1]))),
+   ("b", (([.int .i32], .int .i32),
+     .bin .i32 .add (.block (.int .i32) (.call 1 [.local 0])) (.int .i32 1))),
+   ("c", (([.int .i64], .int .i64),
+     .call 2 [.block (.int .i64)
+       (.block (.int .i64) (.ite (.int .i64) (.int .i32 0) (.local 0) (.int .i64 3)))]))]
+
+def badCond : List (String × EFn) :=
+  [("a", (([.int .i64], .int .i64), .ite (.int .i64) (.local 0) (.local 0) (.local 0)))]
+
+#guard typesOk control && decompilesOk control && validates control
+#guard !typesOk badCond && !validates badCond
+
+-- Float constants: negative, infinite, NaN and subnormal, as operands, branches and block results.
+def floats : List (String × EFn) :=
+  [("a", (([.float .f32], .float .f32), .call 0 [.flt .f32 0xBFC00000#32])),
+   ("b", (([.float .f64, .int .i32], .float .f64),
+     .ite (.float .f64) (.local 1) (.flt .f64 0x7FF0000000000000#64)
+       (.call 1 [.flt .f64 0xFFF8000000000001#64, .local 1]))),
+   ("c", (([], .float .f32), .block (.float .f32) (.flt .f32 0x00000001#32)))]
+
+#guard typesOk floats && decompilesOk floats && validates floats
+-- A float constant where an integer is expected is ill-typed and rejected by validation.
+def floatInInt : List (String × EFn) :=
+  [("a", (([], .int .i32), .bin .i32 .add (.flt .f32 0#32) (.int .i32 1)))]
+#guard !typesOk floatInInt && !validates floatInInt
+
+end
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests

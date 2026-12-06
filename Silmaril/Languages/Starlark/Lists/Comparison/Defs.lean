@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Languages.Starlark.Lists.Core.Defs
+public import Silmaril.Languages.Starlark.Lists.BinaryMembership.Defs
 public import Silmaril.Languages.Starlark.Lists.Comparison.Range.Defs
 public import Silmaril.Languages.Starlark.Lists.GoSet.Snapshot.Defs
 public import Init.Data.String.Search
@@ -37,6 +37,7 @@ inductive MembershipTarget where
   | set (address : Address)
   | string (text : String)
   | rawString (bytes : Array UInt8)
+  | bytes (payload : Array UInt8)
   | range (span : RangeValue)
   | unsupported
 
@@ -45,6 +46,7 @@ def MembershipTarget.ofValue : Value → MembershipTarget
   | .set address => .set address
   | .string text => .string text
   | .rawString raw => .rawString raw.bytes
+  | .bytes payload => .bytes payload
   | .range span => .range span
   | value =>
     match SequenceKind.locate value with
@@ -203,8 +205,8 @@ def rangeContains (span : RangeValue) : Value → Except Error Bool
   | needle => .error (.rangeMembershipNeedle needle)
 
 /-- Lists and tuples scan their elements. Dictionaries retain checked key
-errors. Sets query the bounded scalar snapshot. Strings and ranges use their
-value-level membership operations. -/
+errors. Sets query the bounded scalar snapshot. Text, bytes and ranges use
+their separate value-level membership operations. -/
 def containsAt (heap : Heap) (depth : Nat) (needle target : Value) : Except Error Bool :=
   match MembershipTarget.ofValue target with
   | .sequence kind address => do
@@ -214,6 +216,7 @@ def containsAt (heap : Heap) (depth : Nat) (needle target : Value) : Except Erro
   | .set address => GoSet.Snapshot.contains heap address needle
   | .string text => stringContains text needle
   | .rawString bytes => byteStringContains bytes needle
+  | .bytes payload => BinaryMembership.contains payload needle
   | .range span => rangeContains span needle
   | .unsupported => .error (.membershipTarget target)
 
@@ -262,8 +265,8 @@ def rangeOperands : Value → Value → Option (RangeValue × RangeValue)
   | .range a, .range b => some (a, b)
   | _, _ => none
 
-/-- Direct equality only: recursive comparison, membership, key comparison,
-and ordering do not inherit the binary-value profile. -/
+/-- Direct equality only: recursive comparison, collection element tests, key
+comparison and ordering do not inherit this binary equality rule. -/
 def binaryEquality? (left right : Value) : Option Bool :=
   match left.bytes?, right.bytes? with
   | some a, some b => some (decide (a = b))

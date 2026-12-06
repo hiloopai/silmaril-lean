@@ -134,7 +134,7 @@ inductive Builtin where
   | extremum (kind : ExtremumKind)
   | intConvert
   | floatConvert
-  | hash | fail | bytesConvert
+  | hash | ord | fail | bytesConvert
   | reversed
   | stringRender (kind : StringRender)
   | setAdd (receiver : Address)
@@ -201,6 +201,7 @@ def Builtin.name : Builtin → String
   | .intConvert => "int"
   | .floatConvert => "float"
   | .hash => "hash"
+  | .ord => "ord"
   | .bytesConvert => "bytes"
   | .fail => "fail"
   | .reversed => "reversed"
@@ -249,7 +250,7 @@ def Builtin.name : Builtin → String
 /-- Resolve a name after lexical lookup has ruled out a shadowing binding. -/
 def Builtin.resolve (name : String) : Option Builtin :=
   ([.bool, .len, .type, .list, .tuple, .dict, .range, .abs, .any, .all, .enumerate, .zip, .sorted,
-    .extremum .minimum, .extremum .maximum, .intConvert, .floatConvert, .hash, .fail, .bytesConvert, .reversed,
+    .extremum .minimum, .extremum .maximum, .intConvert, .floatConvert, .hash, .ord, .fail, .bytesConvert, .reversed,
     .stringRender .repr, .stringRender .str] : List Builtin).find?
     (fun id => id.name == name)
 
@@ -543,8 +544,12 @@ inductive Error where
   | wrongCellKind (address : Address)
   | unhashableKey (value : Value)
   | comparisonType (left right : Value)
+  | ordTextLength (runes : Nat)
+  | ordBytesLength (bytes : Nat)
   | membershipTarget (value : Value)
   | stringMembershipNeedle (value : Value)
+  | bytesMembershipNeedle (value : Value)
+  | bytesMembershipRange (ordinal : Int)
   | rangeMembershipNeedle (value : Value)
   | comparisonDepth
   | missingKey (key : Value)

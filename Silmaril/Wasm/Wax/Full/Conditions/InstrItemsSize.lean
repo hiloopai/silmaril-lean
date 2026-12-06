@@ -103,12 +103,78 @@ theorem instr_tryCatch_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
   rw [Instr.mk.sizeOf_spec, InstrDesc.tryCatch.sizeOf_spec]
   omega
 
+theorem tryCatchArm_body_sizeOf_lt (tag : Option Ident) (ref : Bool) (types : List ValType)
+    (body : Located (List (Instr Loc))) :
+    sizeOf body < sizeOf (TryCatchArm.mk tag ref types body) := by
+  rw [TryCatchArm.mk.sizeOf_spec]
+  omega
+
+/-- Descent into a `tryCatch` arm body. The arm is taken destructured rather than through a
+`flatMap (fun | .mk _ _ _ b => b.desc)` hypothesis: each such lambda elaborates to its own
+matcher, so a lemma stated with one does not apply to `instrChildren`'s. After
+`List.mem_flatMap` and `rcases` on the arm, `instrChildren`'s matcher reduces by iota. -/
+theorem instr_tryCatch_arm_child_sizeOf_lt (label : Option Label) (typ : FuncType)
+    (block : Located (List (Instr Loc))) (arms : List (TryCatchArm Loc))
+    (info : Loc) (hints : Hints) (tag : Option Ident) (ref : Bool) (types : List ValType)
+    (body : Located (List (Instr Loc))) (harm : TryCatchArm.mk tag ref types body ∈ arms)
+    {i : Instr Loc} (hi : i ∈ body.desc) :
+    sizeOf i < sizeOf (Instr.mk (.tryCatch label typ block arms) info hints) := by
+  have hi_body := located_list_mem_sizeOf_lt body hi
+  have hi_arm := tryCatchArm_body_sizeOf_lt tag ref types body
+  have hi_arms := List.sizeOf_lt_of_mem harm
+  have hparent : sizeOf arms <
+      sizeOf (Instr.mk (.tryCatch label typ block arms) info hints) := by
+    rw [Instr.mk.sizeOf_spec, InstrDesc.tryCatch.sizeOf_spec]
+    omega
+  exact Nat.lt_trans hi_body (Nat.lt_trans hi_arm (Nat.lt_trans hi_arms hparent))
+
+theorem instr_tryCatch_child_sizeOf_lt (label : Option Label) (typ : FuncType)
+    (block : Located (List (Instr Loc))) (arms : List (TryCatchArm Loc))
+    (info : Loc) (hints : Hints) {i : Instr Loc}
+    (h : i ∈ instrChildren (InstrDesc.tryCatch label typ block arms)) :
+    sizeOf i < sizeOf (Instr.mk (.tryCatch label typ block arms) info hints) := by
+  simp only [instrChildren, List.mem_append, List.mem_flatMap] at h
+  rcases h with h | ⟨⟨tag, ref, types, body⟩, harm, hi⟩
+  · exact Nat.lt_trans (located_list_mem_sizeOf_lt block h)
+      (instr_tryCatch_payload_sizeOf_lt label typ block arms info hints)
+  · exact instr_tryCatch_arm_child_sizeOf_lt label typ block arms info hints
+      tag ref types body harm hi
+
+theorem instr_match_arm_flatMap_child_sizeOf_lt
+    (scrutinee : Instr Loc) (arms : List (MatchPattern × Located (List (Instr Loc))))
+    (default : Located (List (Instr Loc))) (info : Loc) (hints : Hints)
+    {i : Instr Loc} (h : i ∈ arms.flatMap (·.2.desc)) :
+    sizeOf i < sizeOf (Instr.mk (.match_ scrutinee arms default) info hints) := by
+  rw [List.mem_flatMap] at h
+  rcases h with ⟨⟨pat, body⟩, harm, hi⟩
+  have hi_body := located_list_mem_sizeOf_lt body hi
+  have hi_pair := pair_snd_sizeOf_lt pat body
+  have hi_arms := List.sizeOf_lt_of_mem harm
+  have hparent : sizeOf arms <
+      sizeOf (Instr.mk (.match_ scrutinee arms default) info hints) := by
+    rw [Instr.mk.sizeOf_spec, InstrDesc.match_.sizeOf_spec]
+    omega
+  exact Nat.lt_trans hi_body (Nat.lt_trans hi_pair (Nat.lt_trans hi_arms hparent))
+
 theorem instr_match_default_payload_sizeOf_lt
     (scrutinee : Instr Loc) (arms : List (MatchPattern × Located (List (Instr Loc))))
     (default : Located (List (Instr Loc))) (info : Loc) (hints : Hints) :
     sizeOf default < sizeOf (Instr.mk (.match_ scrutinee arms default) info hints) := by
   rw [Instr.mk.sizeOf_spec, InstrDesc.match_.sizeOf_spec]
   omega
+
+theorem instr_match_child_sizeOf_lt
+    (scrutinee : Instr Loc) (arms : List (MatchPattern × Located (List (Instr Loc))))
+    (default : Located (List (Instr Loc))) (info : Loc) (hints : Hints) {i : Instr Loc}
+    (h : i ∈ instrChildren (InstrDesc.match_ scrutinee arms default)) :
+    sizeOf i < sizeOf (Instr.mk (.match_ scrutinee arms default) info hints) := by
+  simp only [instrChildren, List.mem_append, List.mem_singleton] at h
+  rcases h with (rfl | h) | h
+  · rw [Instr.mk.sizeOf_spec, InstrDesc.match_.sizeOf_spec]
+    omega
+  · exact instr_match_arm_flatMap_child_sizeOf_lt scrutinee arms default info hints h
+  · exact Nat.lt_trans (located_list_mem_sizeOf_lt default h)
+      (instr_match_default_payload_sizeOf_lt scrutinee arms default info hints)
 
 theorem instr_ifAnnotation_then_payload_sizeOf_lt (cond : Cond)
     (thenBody : Located (List (Instr Loc)))

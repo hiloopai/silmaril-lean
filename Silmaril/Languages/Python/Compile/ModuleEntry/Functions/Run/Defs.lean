@@ -1142,6 +1142,24 @@ def tupleForDifference {scope : Scope} (session : Session) (left right : Operand
   | .ok (.int result) => return result
   | _ => throw .scalarProfile
 
+def tupleForAugment {scope : Scope} (session : Session) (binding : TupleFor.Target scope)
+    (op : Core.Closure.IntegerAugment) (delta : Int) : Except Completion Int := do
+  let left ← evaluate session (.read binding.val binding.reference)
+  match Core.Closure.IntegerAugment.eval op left (.int delta) with
+  | .ok (.int result) => return result
+  | _ => throw .scalarProfile
+
+/-- Check the live stock receiver before evaluating the argument. The existing
+list preparation commits at the same address, with no fresh allocation. -/
+def tupleForAppend {scope : Scope} (session : Session) (receiver : TupleFor.Target scope)
+    (source : Operand scope) : Except Completion Heap := do
+  let .flatList object ← evaluate session (.read receiver.val receiver.reference) | throw .scalarProfile
+  let some _ := session.heap.flatListContents? object | throw .scalarProfile
+  let value ← tupleForAssignment session source
+  match Core.Closure.Executor.commitFlatListCall .ordinary session.heap .append object (.int value) with
+  | .ok _ reached => return reached
+  | .error _ _ => throw .scalarProfile
+
 def TryPhase.active? {scope : Scope} : TryPhase scope → Option Completion
   | .arm _ _ active => active
   | .cleanup pending => if pending.isPythonError then some pending else none
@@ -1187,6 +1205,10 @@ def tupleForOps (scope : Scope) :
     | .assignText binding value => .ok (session.bindGlobal binding.val (.text value))
     | .subtract binding left right =>
       (tupleForDifference session left right).map fun value => session.bindGlobal binding.val (.int value)
+    | .augment binding op delta =>
+      (tupleForAugment session binding op delta).map fun value => session.bindGlobal binding.val (.int value)
+    | .appendInt receiver operand =>
+      (tupleForAppend session receiver operand).map fun heap => { session with heap }
     | .assertion test => do
       if ← tupleForTest session test then return session else throw .assertionError
     | .raiseName operand => tupleForRaiseName session operand

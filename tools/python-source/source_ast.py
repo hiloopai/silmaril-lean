@@ -193,8 +193,8 @@ def module_assignment_target(target):
     return binding_target(target)
 
 
-def suite(nodes, *, function_body=False):
-    return lean_list(statement(node, function_body=function_body) for node in nodes)
+def suite(nodes, *, function_body=False, loop_body=False):
+    return lean_list(statement(node, function_body=function_body, loop_body=loop_body) for node in nodes)
 
 
 def handler(node):
@@ -206,13 +206,16 @@ def import_name(alias):
     return f"{{ member := {quote(alias.name)}, «alias» := {option(alias.asname, quote)} }}"
 
 
-def statement(node, *, module_body=False, function_body=False):
+def statement(node, *, module_body=False, function_body=False, loop_body=False):
     match node:
         case ast.Assign(targets=targets, value=value):
             lower_target = module_assignment_target if module_body and len(targets) == 1 else binding_target
             return constructor("assignTargets", lean_list(map(lower_target, targets)), expression(value))
         case ast.AugAssign(target=ast.Name(id=name), op=op, value=value) if (
-            (module_body and type(op) is not ast.MatMult) or (function_body and type(op) in (ast.Add, ast.Sub))
+            (module_body and type(op) is not ast.MatMult)
+            or (function_body and type(op) in (ast.Add, ast.Sub))
+            or (loop_body and type(op) in (ast.Add, ast.Sub)
+                and (delta := signed_integer_literal(value)) is not None and abs(delta) <= 64)
         ):
             return constructor("augAssign", quote(name), BINARY[type(op)], expression(value))
         case ast.AugAssign(target=ast.Subscript(value=ast.Name(id=name), slice=key), op=op, value=value) if (
@@ -242,9 +245,11 @@ def statement(node, *, module_body=False, function_body=False):
             return constructor(kind, lean_list(map(quote, names)))
         case ast.If(test=test, body=body, orelse=otherwise) | ast.While(test=test, body=body, orelse=otherwise):
             kind = "if_" if isinstance(node, ast.If) else "while_"
-            return constructor(kind, expression(test), suite(body), suite(otherwise))
+            return constructor(kind, expression(test), suite(body, loop_body=loop_body or kind == "while_"),
+                               suite(otherwise, loop_body=loop_body))
         case ast.For(target=target, iter=iterator, body=body, orelse=otherwise):
-            return constructor("for_", binding_target(target), expression(iterator), suite(body), suite(otherwise))
+            return constructor("for_", binding_target(target), expression(iterator), suite(body, loop_body=True),
+                               suite(otherwise, loop_body=loop_body))
         case ast.Try(body=body, handlers=handlers, orelse=otherwise, finalbody=cleanup):
             return constructor("try_", suite(body), lean_list(map(handler, handlers)), suite(otherwise), suite(cleanup))
         case ast.Import(names=[name]):

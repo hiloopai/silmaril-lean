@@ -779,7 +779,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
         | len =>
           cases value <;> first | exact actionPure _ | exact actionMap _ (itemsAction _ _)
         | type => exact actionPure _
-        | hash => exact actionExcept _
+        | hash | ord => exact actionExcept _
         | list => exact actionBind (itemsAction _ _) actionAllocate
         | tuple => exact actionBind (itemsAction _ _) actionAllocateTuple
         | set => exact setAllocateAction (some value)

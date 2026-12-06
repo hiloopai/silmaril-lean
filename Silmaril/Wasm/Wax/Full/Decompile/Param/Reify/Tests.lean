@@ -26,7 +26,11 @@ is under test. The guards check four things:
   two-result `f_2` and a call to the zero-result `f_3` each give a caller body of two statements
   rather than one inline call expression. Only these samples are checked; no general claim is
   made about how production decompiles zero-result or multi-result calls. `reifies_call` does
-  not cover them. -/
+  not cover them.
+* **Value-typed control.** A `block (result i32)` under `+`, a block as a call operand, an
+  `if (result i32)` and nested blocks each decompile to the inline expressions `reifies_block`
+  and `reifies_if` predict. A block that branches to its own label gets a label, which
+  `Reifies` excludes. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ReifyTests
 
@@ -78,6 +82,36 @@ def swapped : Instr Loc := Convert.mk (.call (fname 0) [rot.wax, Convert.mk (.ca
 -- Outside the restriction, on these samples: the caller body is two statements, not one call.
 #guard (callerBody 1 [call 2, .intBinOp .i32 .sub]).map List.length == some 2
 #guard (callerBody 1 [call 3, call 1]).map List.length == some 2
+
+/-! ## Value-typed control -/
+
+/-- A one-function module `f_0 : (i32, i32) → i32` with the given body. -/
+def oneFn (body : List WI) : Silmaril.Wasm.Module :=
+  { types := [⟨[st [.int .i32, .int .i32] [.int .i32]]⟩], funcs := [.mk (ti 0) [] body] }
+
+def oneBody (body : List WI) : Option (List (Instr Loc)) :=
+  match Convert.decompile (oneFn body) with
+  | .ok m => match m.getLast? with
+    | some ⟨.func _ _ _ (_, b) _, _⟩ => some b
+    | _ => none
+  | .error _ => none
+
+def bt32 : Silmaril.Wasm.BlockType := .value (.num (.int .i32))
+def g (k : Nat) : WI := .localGet ⟨Convert.idx k⟩
+def x (k : Nat) : Instr Loc := Convert.mk (.get (Convert.ident (Convert.localName k)))
+def do32 (e : Instr Loc) : Instr Loc :=
+  Convert.mk (.block none ⟨[], [Convert.numType (.int .i32)]⟩ (Convert.L [e]))
+
+#guard oneBody [.block bt32 [g 0], g 1, .intBinOp .i32 .add] == some [binBody .add (do32 (x 0)) (x 1)]
+#guard oneBody [.block bt32 [g 1], g 0, call 0] ==
+  some [Convert.mk (.call (fname 0) [do32 (x 1), x 0])]
+#guard oneBody [g 0, .if_ bt32 [.intConst .i32 1] [g 1]] ==
+  some [Convert.mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩ (x 0)
+    (Convert.L [litWax .i32 1]) (some (Convert.L [x 1])))]
+#guard oneBody [.block bt32 [.block bt32 [g 0]], .intConst .i32 2, .intBinOp .i32 .mul] ==
+  some [binBody .mul (do32 (do32 (x 0))) (litWax .i32 2)]
+-- A branch to the block's own label: the block gets a label, so it is not the `reifies_block` shape.
+#guard !(oneBody [.block bt32 [g 0, .br ⟨0, by decide⟩]] == some [do32 (x 0)])
 
 end
 

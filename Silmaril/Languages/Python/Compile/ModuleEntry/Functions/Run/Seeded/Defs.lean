@@ -1676,9 +1676,24 @@ def capturedSavedOverride? (space : Namespace) (context : CallContext) :
     | _ => false
   | _, _, _ => false
 
+/-- A comparison after a checked write can observe a stock module list at
+its original address. A saved constructor result or an ambient binding
+is not evidence for this path; this check evaluates neither operand. -/
+def capturedMutatedListEquality? (space : Namespace) (context : CallContext) :
+    Core.Module.Functions.Destination → String → List Argument → Bool
+  | .discard, "___assertEqual", [.scalar (.readGlobal receiver), .flatListDisplay items] => Id.run do
+    let some (.flatList object) := Core.Module.SeededCall.lookupBinding
+      (applyGlobalWrites space context.heap).moduleGlobals receiver | return false
+    let some (.flatListData _ _) := context.heap.contents object.address | return false
+    return decide (items.length ≤ 8) && items.all fun
+      | .literal (.scalar (.int _)) => true
+      | _ => false
+  | _, _, _ => false
+
 def capturedNestedRoute? (space : Namespace) (context : CallContext)
     (destination : Core.Module.Functions.Destination) (name : String) (arguments : List Argument) : Bool :=
-  capturedNestedEquality? destination name arguments || capturedSavedOverride? space context destination name arguments
+  capturedNestedEquality? destination name arguments || capturedSavedOverride? space context destination name arguments ||
+    capturedMutatedListEquality? space context destination name arguments
 
 /-- This callback bridge permits only direct linked calls, simple operand
 reads, closure construction and ordered stores. No admitted step changes
@@ -1788,6 +1803,12 @@ def observeCapturedNestedEquality (space : Namespace) (context : CallContext)
     | [.listIntIndex receiver index, second] =>
       let checked := observeListIntIndex (applyGlobalWrites space context.heap) context receiver index
       settleCapturedNested context name callee second (checked, [], context.heap)
+    | [.scalar (.readGlobal receiver), second@(.flatListDisplay _)] =>
+      let first : Except ModuleFailure Value := do
+        let .flatList list ← read receiver | throw .unsupported
+        let some _ := context.heap.flatListContents? list | throw .unsupported
+        return .flatList list
+      settleCapturedNested context name callee second (first, [], context.heap)
     | [.attributeCall (read := attr@⟨.global receiver, _⟩) [], second] =>
       match read receiver with
       | .error error => (⟨.error error, [], none⟩, context.heap)
@@ -2269,6 +2290,15 @@ def matchHandler (space : Namespace) (error : ModuleFailure) (name : String) : E
     (ExceptionalTry.matchClass space.lookupGlobal handlerClass raised.classify name).mapError
       (fun failure => failure.elim .unsupported (.raised ∘ .runtime))
   | _ => .error .unsupported
+
+/-- Test a named filter in the reached frame. A module binding, even an
+invalid filter, shadows the captured dictionary; the ambient seeds do not. -/
+def matchCapturedHandler (space : Namespace) (heap : Heap) (object : Core.Module.Dictionary.Object)
+    (error : ModuleFailure) (name : String) : Except ModuleFailure Bool := do
+  let .raised raised := error | throw .unsupported
+  let value ← capturedNativeRead (applyGlobalWrites space heap) heap object name
+  (ExceptionalTry.matchClass (fun _ => some value) handlerClass raised.classify name).mapError
+    (fun failure => failure.elim .unsupported (.raised ∘ .runtime))
 
 def ModuleFailure.handlerInstance? : ModuleFailure → Option Core.Closure.ExceptionInstance
   | .raised error => error.handlerInstance?
@@ -2842,9 +2872,13 @@ def tryCallStep {scope : Scope} (space : Namespace) (context : CallContext)
 def finishTryPlan {scope : Scope} (space : Namespace)
     (step : Bool → Option ModuleFailure → TryReached → TryStep scope → ExceptionalTry.Outcome TryReached ModuleFailure)
     (inherited : Option ModuleFailure) (body : ExceptionalTry.Outcome TryReached ModuleFailure)
-    (plan : ExceptionalTry.Plan (TryStep scope)) : ExceptionalTry.Outcome TryReached ModuleFailure :=
+    (plan : ExceptionalTry.Plan (TryStep scope)) (faultBuiltins : Option Core.Module.Dictionary.Object := none) :
+    ExceptionalTry.Outcome TryReached ModuleFailure :=
   let operations : ExceptionalTry.HandlerOperations TryReached ModuleFailure :=
-    { testClass := fun before => matchHandler (before.namespaceIn space)
+    { testClass := fun before =>
+        match faultBuiltins with
+        | none => matchHandler (before.namespaceIn space)
+        | some object => matchCapturedHandler (before.namespaceIn space) before.heap object
       bindCaught := fun before name pending =>
         (bindCaught (before.namespaceIn space) name pending).map
           (fun reached => { before with globals := reached.moduleGlobals })
@@ -2857,20 +2891,78 @@ def finishTryPlan {scope : Scope} (space : Namespace)
     | .error failure => some failure
   ExceptionalTry.runCleanup (suite active) ModuleFailure.isPythonError pending plan.cleanup
 
+def closedHandlerItems (items : List Core.Closure.GlobalTupleItem) : Bool :=
+  items.all fun
+    | .literal _ => true
+    | _ => false
+
+/-- Classify a checked first indexed operation without evaluating it. In
+particular, the named receiver must already be a live module binding, not a
+value supplied by the ambient builtin table. No overload is selected here. -/
+def indexedHandlerOrigin? {scope : Scope} (space : Namespace) (heap : Heap) :
+    TryStep scope → Option Core.Closure.ExceptionClass :=
+  let lookup name := Core.Module.SeededCall.lookupBinding (applyGlobalWrites space heap).moduleGlobals name
+  let bounded (index : Int) : Bool := decide (index.natAbs ≤ 64)
+  fun
+  | .sequenceRead _ ⟨.list items, .literal (.int index)⟩
+  | .sequenceRead _ ⟨.tuple items, .literal (.int index)⟩ =>
+    if bounded index && closedHandlerItems items then some .indexError else none
+  | .sequenceRead _ ⟨.global name, .literal (.text _)⟩ =>
+    match lookup name with
+    | some (.dictionary object) => (heap.dictionaryEntries? object).map (fun _ => .keyError)
+    | _ => none
+  | .itemMutation (.store (.scalar (.literal _)) (.scalar (.readGlobal name)) (.scalar (.literal (.int index)))) =>
+    match lookup name with
+    | some (.flatList object) => if bounded index then (heap.flatListContents? object).map (fun _ => .indexError) else none
+    | _ => none
+  | _ => none
+
+/-- Only a closed, bounded RHS selects the stock unpack filter path. A
+literal non-iterable can deliver `TypeError`; a closed sequence can deliver
+`ValueError` from arity checking. This does not evaluate or unpack the RHS. -/
+def unpackHandlerOrigin? (plan : SequenceUnpack Argument) : Option Core.Closure.ExceptionClass := do
+  guard (plan.names.length ≤ 8)
+  match plan.source with
+  | .scalar (.literal value) =>
+    (Core.Closure.Executor.nonIterableSetOperandName? value).map (fun _ => .typeError)
+  | .argumentTuple items | .flatListDisplay items =>
+    if items.length ≤ 8 && closedHandlerItems items then some .valueError else none
+  | _ => none
+
+def firstHandlerOrigin? {scope : Scope} (space : Namespace) (heap : Heap) :
+    TryStep scope → Option Core.Closure.ExceptionClass
+  | .sequenceUnpack plan => unpackHandlerOrigin? plan
+  | step => indexedHandlerOrigin? space heap step
+
 def runTryPlan {scope : Scope} (space : Namespace)
     (step : Bool → Option ModuleFailure → TryReached → TryStep scope → ExceptionalTry.Outcome TryReached ModuleFailure)
     (inherited : Option ModuleFailure) (initial : TryReached)
-    (plan : ExceptionalTry.Plan (TryStep scope)) : ExceptionalTry.Outcome TryReached ModuleFailure :=
-  finishTryPlan space step inherited (ExceptionalTry.runReachedSuite (step true inherited) initial plan.body) plan
+    (plan : ExceptionalTry.Plan (TryStep scope)) (frameBuiltins : Option Core.Module.Dictionary.Object := none) :
+    ExceptionalTry.Outcome TryReached ModuleFailure :=
+  let execute := step true inherited
+  let finish body capture := finishTryPlan space step inherited body plan capture
+  match frameBuiltins, plan.body with
+  | some object, first :: rest =>
+    match firstHandlerOrigin? (initial.namespaceIn space) initial.heap first with
+    | none => finish (ExceptionalTry.runReachedSuite execute initial plan.body) none
+    | some expected =>
+      let reached := execute initial first
+      match reached.completion with
+      | .ok () => finish (ExceptionalTry.runReachedSuite execute reached.reached rest) none
+      | .error (.raised raised) =>
+        finish reached (if raised.classify = expected then some object else none)
+      | .error _ => finish reached none
+  | _, _ => finish (ExceptionalTry.runReachedSuite execute initial plan.body) none
 
 def tryPlanStep {scope : Scope} (space : Namespace) (context : CallContext) :=
   let step := tryCallStep (scope := scope) space context
-  let leaf := runTryPlan space (step (fun before _ _ => ⟨before, .error .unsupported⟩))
-  step (fun before active nested => leaf active before nested)
+  step (fun before active nested =>
+    runTryPlan space (step (fun state _ _ => ⟨state, .error .unsupported⟩)) active before nested context.frameBuiltins)
 
 def runTryCalls {scope : Scope} (space : Namespace) (context : CallContext)
     (plan : ExceptionalTry.Plan (TryStep scope)) : ExceptionalTry.Outcome TryReached ModuleFailure :=
   runTryPlan space (tryPlanStep space context) none ⟨space.moduleGlobals, context.heap, context.escaped, []⟩ plan
+    context.frameBuiltins
 
 /-- Entering the adjacent protected body changes no live binding. Only the
 first body statement can spend the witness; residual body, arms and cleanup
@@ -2906,28 +2998,52 @@ def tupleForScalar {value : Type} (space : Namespace) (context : CallContext)
       | .unsupported => .scalarProfile
     | completion => completion
 
-def seededTupleForOps (scope : Scope) (context : CallContext) :
+def seededTupleForLiveOps (scope : Scope) (context : CallContext) :
     Core.Control.BoundedFor.Operations (TupleFor.Target scope) (TupleFor.Atom scope) (TupleFor.Test scope)
-      Namespace Completion where
-  bind := fun space binding value => space.bindGlobal binding.val (.int value)
-  perform := fun space action => match action with
+      (Namespace × Heap) Completion where
+  bind := fun (space, heap) binding value => (space.bindGlobal binding.val (.int value), heap)
+  perform := fun (space, heap) action =>
+    let context := { context with heap }
+    match action with
     | .assign binding operand =>
       (tupleForScalar space context (fun session => tupleForAssignment session operand)).map fun value =>
-        space.bindGlobal binding.val (.int value)
-    | .assignText binding value => .ok (space.bindGlobal binding.val (.text value))
+        (space.bindGlobal binding.val (.int value), heap)
+    | .assignText binding value => .ok (space.bindGlobal binding.val (.text value), heap)
     | .subtract binding left right =>
       (tupleForScalar space context (fun session => tupleForDifference session left right)).map fun value =>
-        space.bindGlobal binding.val (.int value)
+        (space.bindGlobal binding.val (.int value), heap)
+    | .augment binding op delta =>
+      (tupleForScalar space context (fun session => tupleForAugment session binding op delta)).map fun value =>
+        (space.bindGlobal binding.val (.int value), heap)
+    | .appendInt receiver operand =>
+      (tupleForScalar space context (fun session => tupleForAppend session receiver operand)).map (space, ·)
     | .assertion test => do
-      if ← tupleForScalar space context (fun session => tupleForTest session test) then return space
+      if ← tupleForScalar space context (fun session => tupleForTest session test) then return (space, heap)
       else throw .assertionError
     | .raiseName operand =>
-      (tupleForScalar space context (fun session => tupleForRaiseName session operand)).map fun _ => space
-  decide := fun space test => tupleForScalar space context (fun session => tupleForTest session test)
-  matchError := fun space error filter => tupleForScalar space context (fun session => Run.matchHandler session error filter.val)
+      (tupleForScalar space context (fun session => tupleForRaiseName session operand)).map fun _ => (space, heap)
+  decide := fun (space, heap) test => tupleForScalar space { context with heap } (fun session => tupleForTest session test)
+  matchError := fun (space, heap) error filter =>
+    tupleForScalar space { context with heap } (fun session => Run.matchHandler session error filter.val)
   deliverable := Completion.isPythonError
   inactiveRaise := .raised .noActiveException
   invalidExit := .scalarProfile
+
+/-- Scalar-only client retained for callers that carry only the module names.
+A heap-writing atom needs the live client and is never projected away here. -/
+def seededTupleForOps (scope : Scope) (context : CallContext) :
+    Core.Control.BoundedFor.Operations (TupleFor.Target scope) (TupleFor.Atom scope) (TupleFor.Test scope)
+      Namespace Completion :=
+  let live := seededTupleForLiveOps scope context
+  { bind := fun space binding value => (live.bind (space, context.heap) binding value).1
+    perform := fun space action => match action with
+      | .appendInt .. => .error .scalarProfile
+      | _ => (live.perform (space, context.heap) action).map Prod.fst
+    decide := fun space test => live.decide (space, context.heap) test
+    matchError := fun space error filter => live.matchError (space, context.heap) error filter
+    deliverable := live.deliverable
+    inactiveRaise := live.inactiveRaise
+    invalidExit := live.invalidExit }
 
 def tupleForFailure : Completion → ModuleFailure
   | .raised error => .raised (.runtime error)
@@ -2936,12 +3052,12 @@ def tupleForFailure : Completion → ModuleFailure
 
 def observeTupleFor {scope : Scope} (space : Namespace) (context : CallContext)
     (progress : TupleFor.Progress scope Completion) : Effect × Heap :=
-  let (reached, outcome) := Core.Control.BoundedFor.runPrefix (seededTupleForOps scope context)
-    context.fuel (applyGlobalWrites space context.heap) progress
+  let (reached, outcome) := Core.Control.BoundedFor.runPrefix (seededTupleForLiveOps scope context)
+    context.fuel (applyGlobalWrites space context.heap, context.heap.clearGlobalWrites) progress
   let completion := (outcome.mapError tupleForFailure).bind fun
     | none => .ok none
     | some _ => .error .tupleForFuelExhausted
-  (⟨completion, [], some reached.moduleGlobals⟩, context.heap.clearGlobalWrites)
+  (⟨completion, [], some reached.1.moduleGlobals⟩, reached.2)
 
 def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruction : Instruction scope)
     (lists : ListHeap := .empty) : Effect × Heap :=

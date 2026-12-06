@@ -2477,15 +2477,18 @@ immutable immediate byte array with no heap edge. It is never an ordinary
 string, even if the payload is valid UTF-8 or happens to match an ordinary
 raw string byte-for-byte. Direct `==`/`!=` compare the entire byte sequences
 of two binary operands; exactly one binary operand compares unequal.
-Composite equality, membership, and ordering do not use this direct rule.
+Composite equality, collection element comparison, and ordering do not use
+this direct rule. [Binary membership](starlark-lists.md#binary-bytes-membership)
+and [subscript reads](starlark-functions.md#binary-subscript-reads) have their
+own byte-level rules.
 `type` returns `"bytes"` and `len` counts bytes, including NUL and invalid
 UTF-8. The reached observations use ordinary operand evaluation and call
 delivery, then leave the reached state unchanged.
 
 [`BinaryEquals`](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean)
 and [`bytesObservations_exact`, `bytesComparison_exact`](../../Silmaril/Languages/Starlark/Frontend/Module/Bytes/Thms.lean)
-state those results. Truth, rendering, hashing (including dictionary keys),
-indexing, slicing, arithmetic, ordering, and iteration over binary carriers
+state the direct observations. Truth, rendering, hashing (including dictionary
+keys), arithmetic, ordering, and iteration over binary carriers
 remain outside this profile.
 
 ## Bytes construction
@@ -2515,6 +2518,32 @@ the complete reached state unchanged, preserving earlier operand effects and
 all enclosing guards, including duplicate addresses. `bytes.star:6–9` are
 checked as unchanged statements; the rest of the constructor/control evidence
 uses original operands in wrappers rather than the upstream `assert` harness.
+
+## Ordinal conversion
+
+[`ord(x)` in the pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L768-L795)
+rejects keywords before requiring exactly one positional argument. These checks
+run after ordinary operand evaluation and expansion. Other argument types
+fail before any length check.
+
+- A distinct `bytes` argument must have exactly one byte. Its value is the
+  unsigned integer in `0..255`, even when the byte is not valid UTF-8.
+  The wrong-length error records the exact byte count.
+- An ordinary string must decode to exactly one rune. Valid UTF-8 consumes
+  the scalar's full encoding; each malformed byte consumes one byte and
+  supplies U+FFFD. Thus one malformed byte and the literal replacement rune
+  both yield `65533`, but the latter consumes three bytes. An incomplete
+  fragment containing multiple invalid bytes reports its full decoded count,
+  counting each invalid byte separately. The decoder reads the entire joined
+  ordinary payload; fragments that join into valid UTF-8 decode as one rune.
+
+The length-fault scan runs without materializing a sequence, acquiring an
+iterator or imposing a new count cap. [`Ordinal.ReadsBinary`, `Ordinal.ReadsText`
+and `OrdCalls`](../../Silmaril/Languages/Starlark/Functions/Builtins/Ordinal/Thms.lean)
+characterize the exact result or first reached error and preserve all reached
+state. The source differential wraps the unchanged operands in
+`bytes.star:110–112` and `string.star:40–47,53`; it does not enable the upstream
+assert/loader or unrelated binary operations.
 
 ## Deterministic string hash
 

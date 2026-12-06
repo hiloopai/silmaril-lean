@@ -1086,6 +1086,28 @@ Not covered:
 * one two-result and one zero-result call, each giving a two-statement body rather than one
   inline call. This shows the single-result premise is not vacuous on those samples only.
 
+### Value-typed blocks and `if`
+
+`reifies_block` and `reifies_if` (`Reify.Thms`) extend the reified operands to value-typed
+control:
+
+* `block (result t)` is reified as `do T { w }`;
+* `cond; if (result t) then … else …` is reified as `if wc => T { wt } else { we }`, with the
+  condition at `i32`.
+
+The bodies must be reified at `t` in `C.withLabel [t]`. That is the actual context in which
+production validation checks a block body and production `Stack.body` folds it, so nothing about
+validation, fold or conversion success is assumed. `reifies_nested` is a kernel-checked instance
+in a concrete context: `(if x_0 => i32 { do i32 { do i32 { x_0 } } } else { 7 }) * 2`.
+
+Not covered:
+
+* branches to labels, which give a non-empty label-use list and a polymorphic stack that `Reifies`
+  cannot express;
+* blocks with parameters, which are forced to statements;
+* empty-result blocks, and `loop`;
+* module profiles built on this, and render, parse, lowering and bytes.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
@@ -1112,6 +1134,75 @@ The module-level steps follow `decompile_ctreesMod`, whose proof is unchanged.
 `callsOk` and production validation.
 
 Not covered: calls across widths, other callee shapes, render, parse, lowering, and bytes.
+
+### The type section on numeric signatures
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.NumSig` is shared infrastructure for profiles whose
+functions have their own signatures. A `NumSig` is a single-result numeric signature
+`(params, result)` over `i32`, `i64`, `f32` and `f64`. `sigRec s` is its final, supertype-free
+rec group, and `sigDef s` is the rolled definition.
+
+For every list, duplicates included, and in any context:
+
+* `typesCheck_sigs` and `types_sigs`: production `typesCheck?` and `defaultCheckers.types?`
+  return exactly `sigs.map sigDef`;
+* `type_sigs`: index `i < 2 ^ 32` looks up `sigs[i]?.map sigDef`;
+* `funcOfDef_sig`: production `funcOfDef?` returns `(nums params, nums [result])`;
+* `funcBody_local`: in a body context, local `k` is parameter `k`.
+
+`types_exSigs`, `type_exSigs_dup` and `funcOfDef_exSigs_2` are kernel-checked instances on
+`(i32, i64, f64) → i64`, `(f32) → f32`, `(i32, i64, f64) → i64`. `reifies_local` (`Reify.Thms`)
+reifies a local of any numeric type from its context entry.
+
+Not covered: reference types, multi-value results, type references, and a decompile profile
+built on this, which is a separate change.
+
+### Numeric-signature modules with direct calls
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.ETrees` builds on `NumSig` and `Reify`.
+
+**The profile.** Each function has its own single-result numeric signature, and a body `ETree`
+made of these kinds of node:
+
+* locals;
+* integer constants and operators;
+* direct calls whose operands may have different types;
+* value-typed `block` and `if`, which never branch to their labels;
+* float constants, as the explicit `floatWax t b` (`FloatLit.Defs`). `floatLit_eq_floatWax`
+  proves that this is production `Convert.floatLit`: the magnitude literal, under `-` exactly
+  when the sign bit is set, ascribed at `f32`. `reifies_float` reifies it in any context.
+
+`etreesMod fs` has one type per function, with function `i` at type `i`; duplicates are allowed.
+`etreesAst fs` is the explicit expected AST.
+
+**The theorems.** `decompile_etreesMod` proves that production `Convert.decompile` returns
+`etreesAst fs`, and `etreesMod_valid` gives `ModuleValid`. The hypotheses are explicit data
+conditions:
+
+* fewer than `2 ^ 32` functions;
+* distinct export names;
+* `paramsBounded`: fewer than `2 ^ 32` parameters per signature;
+* the decidable typing check `typesOk`, under `ETree.ty?`.
+
+There is no acyclicity condition, and nothing about the output or success is assumed.
+
+**The proof.** Each body's context is the one production `funcCheck` and `Stack.funcState?` build
+from the type section's own definitions. In it, local `k` is parameter `k` and function `j` has
+its signature. Every well-typed body is reified by `reifies_local`, `reifies_int`, `reifies_bin`,
+`reifies_call`, `reifies_block` and `reifies_if`. The reification holds in any context with
+those locals and that function table, which covers block and `if` bodies in `C.withLabel [t]`.
+
+`decompile_hetero`, `decompile_recursive`, `decompile_control` and `decompile_floats` are
+kernel-checked instances:
+
+* a call with `i32`, `i64` and `f64` operands;
+* recursive calls, including a zero-argument self-call;
+* nested blocks and `if`s around recursive calls;
+* negative, infinite, NaN and subnormal float constants. `ETrees.Tests` adds
+executable samples, including ill-typed modules that fail `typesOk` and production validation.
+
+Not covered: float operators, float text readback, multi-value results, conversions, branches to
+labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
 ### Byte entry for the operator-tree family
 

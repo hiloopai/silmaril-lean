@@ -146,7 +146,7 @@ out = goodbye[4:4] == b""
     "shared", some "True", none, "", none⟩, none, none⟩,
   ⟨⟨"pin_99", r#"out = b"bc" in b"abcd"
 "#,
-    "wider", some "True", none, "", none⟩, some (.membershipTarget (.bytes #[97,98,99,100])), none⟩,
+    "shared", some "True", none, "", none⟩, none, none⟩,
   ⟨⟨"reached_empty", r#"s = b""
 out = (type(s[::-1]), len(s[::-1]), s[::-1] == b"")
 "#,

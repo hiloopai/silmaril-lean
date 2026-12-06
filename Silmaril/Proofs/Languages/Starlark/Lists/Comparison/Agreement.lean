@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Lists.Comparison.Operational.Defs
 import Silmaril.Languages.Starlark.Lists.GoSet.Snapshot.Thms
+import Silmaril.Languages.Starlark.Lists.BinaryMembership.Thms
 import Silmaril.Languages.Starlark.Thms
 
 public section
@@ -271,6 +272,7 @@ theorem containsAt_iff (heap : Heap) (depth : Nat) (needle target : Value)
     | dictionary route ran => simp only [containsAt, route, (dictionaryLookup_iff ..).mp ran]
     | set route ran => simp only [containsAt, route, (GoSet.Snapshot.contains_iff ..).mp ran]
     | string route | rawString route => simp only [containsAt, route]
+    | bytes route ran => simp only [containsAt, route, (BinaryMembership.contains_iff ..).mp ran]
     | range route => simp only [containsAt, route]
   · intro runs
     subst out
@@ -289,6 +291,9 @@ theorem containsAt_iff (heap : Heap) (depth : Nat) (needle target : Value)
     | rawString _ =>
       simpa only [containsAt, route] using
         ContainsAt.rawString (heap := heap) (depth := depth) (needle := needle) route
+    | bytes payload =>
+      simpa only [containsAt, route] using
+        ContainsAt.bytes (depth := depth) route ((BinaryMembership.contains_iff payload needle _).mpr rfl)
     | range _ =>
       simpa only [containsAt, route] using ContainsAt.range (heap := heap) (depth := depth) (needle := needle) route
     | sequence kind address =>

@@ -1,0 +1,128 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.ETrees.Defs
+public import Silmaril.Wasm.Validation.Check.ValidateFinal
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamETrees
+
+@[expose] public section
+
+/-! # The production decompiler on modules of numeric-signature functions with direct calls
+
+`decompile_etreesMod` covers **every** list `fs` of (export name, (signature, body)) entries. Each
+function has its own single-result numeric signature over `i32`, `i64`, `f32` and `f64`, and an
+`ETree` body made of locals, integer and float constants, integer operators, direct calls with
+heterogeneously typed operands, and value-typed `block` and `if` (which never branch to their
+labels). The production `Convert.decompile` of `etreesMod fs` returns
+`etreesAst fs`. `etreesMod_valid` proves `ModuleValid`.
+
+**The hypotheses** are all explicit conditions on the input data:
+
+* `fs.length < 2 ^ 32`: exact function and type indices;
+* distinct export names, which validation requires;
+* `paramsBounded fs`: every signature has fewer than `2 ^ 32` parameters, so local indices are
+  exact;
+* `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. A call
+  needs an existing callee whose parameters are exactly its operands' types. Validation needs
+  this.
+
+There is no acyclicity condition. Nothing about the decompiler's output or success is assumed.
+
+**The proof** uses the production function and local tables:
+
+* production `types?` on one rec group per function returns the signatures' definitions
+  (`NumSig.Thms`), and function `i` has type `i`;
+* production `funcCheck` and `Stack.funcState?` build each body context from that definition;
+* in the body context, local `k` is parameter `k` and function `j` has its signature;
+* every well-typed body is reified (`Reify.Thms`: `reifies_local`, `reifies_int`, `reifies_float`,
+  `reifies_bin`,
+  `reifies_call`, `reifies_block`, `reifies_if`). The reification holds in any context with the
+  body's locals and the module's function table, so block and `if` bodies are reified in the
+  actual inner context `C.withLabel [t]`;
+* validation, fold, the type fields and the function fields follow.
+
+`decompile_hetero`, `decompile_recursive`, `decompile_control` and `decompile_floats` are concrete
+instances checked by the kernel.
+
+**Scope:** floats appear as constants, parameters, results, call operands and block results.
+Not covered:
+
+* float operators, multi-value results and conversions;
+* float text readback;
+* branches to labels, parameter blocks and loops;
+* render, parse, lowering and bytes.
+-/
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param
+
+open Silmaril.Wasm.Wax.Full
+
+/-- **Decompile, any number of numeric-signature functions with direct calls.** -/
+theorem decompile_etreesMod (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
+    (hnd : (fs.map Prod.fst).Nodup) (hb : paramsBounded fs) (htys : typesOk fs = true) :
+    Convert.decompile (etreesMod fs) = .ok (etreesAst fs) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.decompile_etrees fs hlen hnd hb htys
+
+/-- The module is valid under the same hypotheses. -/
+theorem etreesMod_valid (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
+    (hnd : (fs.map Prod.fst).Nodup) (hb : paramsBounded fs) (htys : typesOk fs = true) :
+    Silmaril.Wasm.Validation.ModuleValid (etreesMod fs) :=
+  Silmaril.Wasm.Validation.validate?_isSome_iff.mp
+    (Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.validate_etrees fs hlen hnd hb htys)
+
+/-- `f_0 : (i32, i64, f64) → i64` returns `x_1`. `f_1 : (i64, f64) → i64` calls
+`f_0(5, x_0 + (1 : i64), x_1)`, with operands of three different types. -/
+def heteroFns : List (String × EFn) :=
+  [("a", (([.int .i32, .int .i64, .float .f64], .int .i64), .local 1)),
+   ("b", (([.int .i64, .float .f64], .int .i64),
+     .call 0 [.int .i32 5, .bin .i64 .add (.local 0) (.int .i64 1), .local 1]))]
+
+/-- **Kernel-checked witness: a heterogeneous call.** -/
+theorem decompile_hetero : Convert.decompile (etreesMod heteroFns) = .ok (etreesAst heteroFns) :=
+  decompile_etreesMod heteroFns (by decide) (by decide) (by decide) (by decide)
+
+/-- `f_0 : (f64, i32) → f64` calls itself as `f_0(x_0, x_1 - 1)`. `f_1 : () → i32` calls itself
+with no operands, as `f_1() + 7`. -/
+def recursiveFns : List (String × EFn) :=
+  [("loop", (([.float .f64, .int .i32], .float .f64),
+     .call 0 [.local 0, .bin .i32 .sub (.local 1) (.int .i32 1)])),
+   ("spin", (([], .int .i32), .bin .i32 .add (.call 1 []) (.int .i32 7)))]
+
+/-- **Kernel-checked witness: recursive calls**, including a zero-argument self-call. -/
+theorem decompile_recursive :
+    Convert.decompile (etreesMod recursiveFns) = .ok (etreesAst recursiveFns) :=
+  decompile_etreesMod recursiveFns (by decide) (by decide) (by decide) (by decide)
+
+/-- `f_0 : (i32, f64) → f64` is `if x_0 => f64 { do f64 { x_1 } } else { f_0(x_0, x_1) }`.
+`f_1 : (i32) → i32` is `do i32 { f_1(x_0) } + 1`. `f_2 : (i64) → i64` calls itself on two nested
+blocks around an `if` with a constant condition. -/
+def controlFns : List (String × EFn) :=
+  [("a", (([.int .i32, .float .f64], .float .f64),
+     .ite (.float .f64) (.local 0) (.block (.float .f64) (.local 1)) (.call 0 [.local 0, .local 1]))),
+   ("b", (([.int .i32], .int .i32),
+     .bin .i32 .add (.block (.int .i32) (.call 1 [.local 0])) (.int .i32 1))),
+   ("c", (([.int .i64], .int .i64),
+     .call 2 [.block (.int .i64)
+       (.block (.int .i64) (.ite (.int .i64) (.int .i32 0) (.local 0) (.int .i64 3)))]))]
+
+/-- **Kernel-checked witness: value-typed blocks and `if`**, nested, as operands, and around
+recursive calls. -/
+theorem decompile_control :
+    Convert.decompile (etreesMod controlFns) = .ok (etreesAst controlFns) :=
+  decompile_etreesMod controlFns (by decide) (by decide) (by decide) (by decide)
+
+/-- Float constants as operands. `f_0 : (f32) → f32` calls itself on `-1.5 : f32`.
+`f_1 : (f64, i32) → f64` chooses between `inf` and a self-call on a negative NaN with payload 1.
+`f_2 : () → f32` is a block around the smallest positive subnormal `f32`. -/
+def floatFns : List (String × EFn) :=
+  [("a", (([.float .f32], .float .f32), .call 0 [.flt .f32 0xBFC00000#32])),
+   ("b", (([.float .f64, .int .i32], .float .f64),
+     .ite (.float .f64) (.local 1) (.flt .f64 0x7FF0000000000000#64)
+       (.call 1 [.flt .f64 0xFFF8000000000001#64, .local 1]))),
+   ("c", (([], .float .f32), .block (.float .f32) (.flt .f32 0x00000001#32)))]
+
+/-- **Kernel-checked witness: float constants**, negative, infinite, NaN and subnormal, as call
+operands, branches and block results. -/
+theorem decompile_floats : Convert.decompile (etreesMod floatFns) = .ok (etreesAst floatFns) :=
+  decompile_etreesMod floatFns (by decide) (by decide) (by decide) (by decide)
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param
