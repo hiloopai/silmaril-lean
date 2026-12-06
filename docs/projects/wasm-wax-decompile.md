@@ -1502,6 +1502,31 @@ definitions from `Defs` files.
 `PwResolve.Tests` checks resolution and the whole pipeline on samples. The lowered module is not
 compared exactly, because `Target.Text.Module` has no equality instance.
 
+### Source prefix on the declared-local subprofile
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.DFn` extends the source-prefix bridge to declared locals.
+
+**The profile.** A `DFn` is one exported `run : (t, t) → t` with:
+* `nl` declared locals, all of type `t`, printed as `let x_k: T;`;
+* writes `x_k = a` of `OpTree`s to any local;
+* a result read `x_r`.
+
+`readAfterWrite` excludes a result read of a declared local that no write targets, so the
+profile never relies on Wasm's zero default.
+
+**Theorems.**
+* `sourcePrefix_d` and `roundTrip_sourcePrefix_d`: production decompile, `Render.render` and
+  `parseString` end `SameUpToLoc` the decompiled AST, with no hypotheses beyond the profile.
+* `ast_d`: the AST is the two-parameter `run` module over `dStmts f`.
+* `dRep_sourcePrefix` is a kernel-checked representative: `let x_2: i32; x_2 = x_0 + x_1; x_2;`.
+
+**Proof.** Writes reuse the parse lane's `frun_bstmt`, `render_gstmt` and `seg_gstmt`. The
+declaration and the read add their own render, lex and cursor steps. The cursors come from the
+public `StmtListParse` lemmas (`statement_let_decl`, `statement_ident`) and `frun_expr_ident`.
+
+**Not claimed.** A successful parse-back is not elaboration, lowering, compilation or a semantic
+claim. `OpTree` leaves are still parameters, so a declared local is not read inside a tree.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
