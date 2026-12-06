@@ -584,19 +584,6 @@ stages.
 
 ## Input stage
 
-### Singleton byte-entry proof
-
-The first byte-entry slice keeps the production `Convert.decompileBytes` entry unchanged. Its
-primary theorem assumes the exact production result
-`Binary.Core.Decode.decodeModule b = .ok singleI32Const`. It derives
-`Input.ofBytes b = .ok v` with `Input.ofBytes_complete` and `singleI32Const_valid`, then reuses
-`singleI32Const_decompile` to obtain the exact expected Wax AST. A companion theorem lifts an
-`Encodes` witness, and another accepts a successful certified `Binaryen.Exe.encodeModule?` result.
-The decoder's locals bound is proved for this concrete module. This is a singleton byte-entry
-theorem. It does not establish a byte fixture, canonical byte identity, parser acceptance,
-lowering correctness, or a general byte round trip. The generic `Binary.Core.RoundTrip.liftBytes_*`
-laws remain a separate canonical-byte transport layer.
-
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
 
 - **`undecodable d`.** The repository's Core 3.0 decoder (`Binary.Core.Decode.decodeModule`) rejected
@@ -612,6 +599,19 @@ If `ofBytes` succeeds, the module is the one the bytes encode. It is unique, bec
 binary grammar is functional. The result also carries the module type and the typing
 derivation. Validation is required for both input forms. Upstream, by default, trusts
 binary input (`src/bin/main.ml`, near the `validate` policy).
+
+### Singleton byte-entry proof
+
+The first byte-entry slice keeps the production `Convert.decompileBytes` entry unchanged. Its
+primary theorem assumes the exact production result
+`Binary.Core.Decode.decodeModule b = .ok singleI32Const`. It derives
+`Input.ofBytes b = .ok v` with `Input.ofBytes_complete` and `singleI32Const_valid`, then reuses
+`singleI32Const_decompile` to obtain the exact expected Wax AST. A companion theorem lifts an
+`Encodes` witness, and another accepts a successful certified `Binaryen.Exe.encodeModule?` result.
+The decoder's locals bound is proved for this concrete module. This is a singleton byte-entry
+theorem. It does not establish a byte fixture, canonical byte identity, parser acceptance,
+lowering correctness, or a general byte round trip. The generic `Binary.Core.RoundTrip.liftBytes_*`
+laws remain a separate canonical-byte transport layer.
 
 ### What the target decoder and AST do not cover
 
