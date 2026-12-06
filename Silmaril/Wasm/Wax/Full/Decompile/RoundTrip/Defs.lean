@@ -32,7 +32,7 @@ def singleI32Const : Wasm.Module :=
 def SingleI32Const (m : Wasm.Module) : Prop := m = singleI32Const
 
 def isSingleI32Const (m : Wasm.Module) : Bool :=
-  m.types == [⟨[⟨true, [], .func ⟨[], [i32]⟩⟩]⟩]⟩] &&
+  m.types == [⟨[⟨true, [], .func ⟨[], [i32]⟩⟩]⟩] &&
     m.imports.isEmpty && m.tags.isEmpty && m.globals.isEmpty && m.memories.isEmpty &&
     m.tables.isEmpty && m.data.isEmpty && m.elems.isEmpty && m.start.isNone &&
     (match m.funcs with
