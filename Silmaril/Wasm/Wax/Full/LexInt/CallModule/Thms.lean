@@ -27,7 +27,11 @@ The proof composes three pieces: the module prefix (`NumModule.seg_numPrefix`), 
 (`Call.seg_gen`, before `;`), and the trivia between statements (`;`, newline, four spaces).
 The whole run goes through `NumModule.lex_numModule`.
 
-Scope: lexing only. The empty body renders as `{}` and is not covered here. The `x_k` are
+`lex_emptyModule`: with no statements the renderer prints the braces as `{}`
+(`emptyModuleText T`). Production `lex` reads that text as the module prefix, `}` and the end of
+file. The prefix kinds already end with `{`.
+
+Scope: lexing only. The `x_k` are
 unbound in the parameterless `run` function, so this is about the token family, not a decompiler
 round trip. The render and parse composition with the statement-body module parser is separate.
 -/
@@ -46,5 +50,13 @@ theorem lex_callModule (st : Fragment.ParseGrammar.Proofs.GL.SType) (c : FlatCal
       ts.toList.map (·.tok) = constModKinds st.name (callLitKinds c cs) :=
   Proofs.Wasm.Wax.Full.LexInt.CallModule.lex_callModule st.name
     (Proofs.Wasm.Wax.Full.LexInt.CallModule.tyNameOk_st st) c cs
+
+/-- **Lex** the `run` module with an empty body, `fn f_0: t_0() -> T {}`. -/
+theorem lex_emptyModule (st : Fragment.ParseGrammar.Proofs.GL.SType) :
+    ∃ ts, lex (emptyModuleText st.name).toUTF8 = .ok ts ∧
+      ts.toList.map (·.tok) = numPrefixKinds st.name ++ [.rbrace, .eof] := by
+  rw [Proofs.Wasm.Wax.Full.LexInt.CallModule.emptyModuleText_eq]
+  exact Proofs.Wasm.Wax.Full.LexInt.CallModule.lex_emptyModule st.name
+    (Proofs.Wasm.Wax.Full.LexInt.CallModule.tyNameOk_st st)
 
 end Silmaril.Wasm.Wax.Full.LexInt

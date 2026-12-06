@@ -14,7 +14,8 @@ function's braces, as
     f_j'(x_k', …);
 ```
 `callLit c cs` is the text between the module prefix `numPrefix w` (which ends with the first
-statement's indentation) and the final `;\n}\n`. `callLitKinds c cs` is its token kinds.
+statement's indentation) and the final `;\n}\n`. `callLitKinds c cs` is its token kinds. With no
+statements the renderer prints the braces as `{}`: `emptyModuleText w`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.LexInt
@@ -34,5 +35,9 @@ def callLit (c : FlatCall) (cs : List FlatCall) : List Char :=
 /-- Its token kinds. -/
 def callLitKinds (c : FlatCall) (cs : List FlatCall) : List Token :=
   (flatCall c).kinds ++ cs.flatMap fun e => .semi :: (flatCall e).kinds
+
+/-- The `run` module with result type named `w` and an empty body, as the renderer prints it. -/
+def emptyModuleText (w : String) : String :=
+  "type t_0 = fn() -> " ++ w ++ ";\n#[export = \"run\"]\nfn f_0: t_0() -> " ++ w ++ " {}\n"
 
 end Silmaril.Wasm.Wax.Full.LexInt

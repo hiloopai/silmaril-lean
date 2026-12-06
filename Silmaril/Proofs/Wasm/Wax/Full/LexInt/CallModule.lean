@@ -20,6 +20,9 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Lex Silmaril.Wasm.Wax.Full.Le
 open Silmaril.Proofs.Wasm.Wax.Full.LexInt.Steps
 open Silmaril.Proofs.Wasm.Wax.Full.LexInt.Call
 open Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTree (seg_fixed)
+open Silmaril.Proofs.Wasm.Wax.Full.LexInt.NumModule (NP1 NP2 tyNameOk tyName_head seg_NP1 seg_NP2
+  seg_tyName)
+open Silmaril.Wasm.Wax.Full.Fragment.ParseProfile.Proofs.DU (ascii)
 
 theorem toString_ascii (j : Nat) : ∀ c ∈ (toString j).toList, c.toNat < 128 :=
   fun c hc => (digit_facts ((decRun_toString j).2 c hc)).2.1
@@ -144,5 +147,91 @@ theorem tyNameOk_st : ∀ st : Fragment.ParseGrammar.Proofs.GL.SType,
   | .i64 => by decide
   | .f32 => by decide
   | .f64 => by decide
+
+/-! ## The empty body -/
+
+/-- The tail ` {}`, newline: the function's empty braces. -/
+theorem seg_emptyTail {src : LexSource} {pre : List Char}
+    (hX : src.chars.toList = pre ++ " {}\n".toList ++ []) :
+    RunSeg src pre.length (pre.length + 4) 4 [.lbrace, .rbrace] := by
+  have s := RunSeg.refl (src := src) (pre.length + 0)
+  have s := RunSeg.seq s (Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg.sspaces hX 0 1 (c := '{')
+    (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg.sfixed hX 1 1 (s := "{")
+    (t := .lbrace) (c0 := '{') (rest := []) (c := '}') (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg.sfixed hX 2 1 (s := "}")
+    (t := .rbrace) (c0 := '}') (rest := []) (c := '\n') (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
+  have s := RunSeg.seq s (Silmaril.Proofs.Wasm.Wax.Full.LexInt.RunSeg.snewline hX 3 (by decide)
+    (by decide)) (by simp)
+  exact s.congr (by simp) (by simp) (by simp) (by simp)
+
+/-- **The `run` module with an empty body**, `… -> w {}`. -/
+theorem lex_emptyModule (w : String) (hw : NumModule.tyNameOk w = true) :
+    ∃ ts, lex (String.ofList (NumModule.NP1 ++ w.toList ++ NumModule.NP2 ++ w.toList ++
+        " {}\n".toList)).toUTF8 = .ok ts ∧
+      ts.toList.map (·.tok) = numPrefixKinds w ++ [.rbrace, .eof] := by
+  have hwa : ∀ c ∈ w.toList, c.toNat < 128 := by
+    unfold tyNameOk at hw
+    cases hwl : w.toList with
+    | nil => simp
+    | cons c0 rest =>
+      rw [hwl] at hw
+      simp only [Bool.and_eq_true] at hw
+      intro c hc
+      simpa using List.all_eq_true.mp hw.1.1.1.1.1.2 c hc
+  generalize htl : " {}\n".toList = tl
+  have htla : tl.all (·.toNat < 128) = true := by rw [← htl]; decide
+  have htl4 : tl.length = 4 := by rw [← htl]; decide
+  have ha : ascii (String.ofList (NP1 ++ w.toList ++ NP2 ++ w.toList ++ tl)).toList = true := by
+    rw [String.toList_ofList]
+    refine List.all_eq_true.mpr fun c hc => ?_
+    simp only [List.mem_append] at hc
+    rcases hc with (((hc | hc) | hc) | hc) | hc
+    · simpa using List.all_eq_true.mp (show NP1.all (·.toNat < 128) = true by decide) c hc
+    · simpa using hwa c hc
+    · simpa using List.all_eq_true.mp (show NP2.all (·.toNat < 128) = true by decide) c hc
+    · simpa using hwa c hc
+    · simpa using List.all_eq_true.mp htla c hc
+  obtain ⟨d, hdec, hX, -⟩ := Proofs.Wasm.Wax.Full.LexInt.StringLit.decode_ascii ha
+  rw [String.toList_ofList] at hX
+  have hdsize : d.size = (NP1 ++ w.toList ++ NP2 ++ w.toList ++ tl).length := by
+    rw [← hX]; simp
+  simp only [lex, hdec, bind, Except.bind]
+  generalize (⟨d.map (·.1), d.map (·.2),
+    (String.ofList (NP1 ++ w.toList ++ NP2 ++ w.toList ++ tl)).toUTF8.size⟩ :
+    LexSource) = src at hX ⊢
+  obtain ⟨c0, rest, hwl, hc1, hc2⟩ := tyName_head w hw
+  have hwlen : w.toList.length = w.length := String.length_toList
+  have s1 := seg_NP1 (src := src) (pre := []) (X := w.toList ++ NP2 ++ w.toList ++ tl)
+    (x0 := c0) (X' := rest ++ NP2 ++ w.toList ++ tl) (by rw [hX]; simp)
+    (by rw [hwl]; simp) hc1 hc2
+  have s2 := seg_tyName (src := src) (pre := NP1) w hw (post := NP2.tail ++ w.toList ++ tl)
+    (c := ';') (.inl rfl) (by rw [hX]; simp [NP2])
+  have s3 := seg_NP2 (src := src) (pre := NP1 ++ w.toList) (X := w.toList ++ tl)
+    (x0 := c0) (X' := rest ++ tl) (by rw [hX]; simp) (by rw [hwl]; simp) hc1 hc2
+  have s4 := seg_tyName (src := src) (pre := NP1 ++ w.toList ++ NP2) w hw
+    (post := tl.tail) (c := ' ') (.inr rfl) (by rw [hX, ← htl]; simp)
+  have s5 := seg_emptyTail (src := src) (pre := NP1 ++ w.toList ++ NP2 ++ w.toList)
+    (by rw [hX, ← htl]; simp)
+  have s := RunSeg.seq (RunSeg.seq (RunSeg.seq (RunSeg.seq s1 s2 (by simp [NP1]))
+    s3 (by simp [NP1, hwlen]; omega)) s4 (by simp [NP1, NP2, hwlen])) s5
+    (by simp [NP1, NP2, hwlen]; omega)
+  have hsize : 0 + 19 + 4 + 37 + w.length * 2 = src.chars.size := by
+    rw [← Array.length_toList, hX]; simp [NP1, NP2, htl4, hwlen]; omega
+  obtain ⟨ts, hrun, hts⟩ := RunSeg.finish s (by simp [NP1, NP2, hwlen] at hsize ⊢; omega)
+    (d.size + 1 - (12 + 1 + 22 + 1 + 4))
+  rw [show d.size + 2 = (d.size + 1 - (12 + 1 + 22 + 1 + 4)) + 1 + (12 + 1 + 22 + 1 + 4) by
+    simp [NP1, NP2, htl4] at hdsize; omega]
+  refine ⟨ts, hrun, ?_⟩
+  rw [hts]
+  simp [numPrefixKinds]
+  with_unfolding_all decide
+
+theorem emptyModuleText_eq (w : String) :
+    emptyModuleText w = String.ofList (NP1 ++ w.toList ++ NP2 ++ w.toList ++ " {}\n".toList) := by
+  rw [← String.toList_inj]
+  simp [emptyModuleText, String.toList_append, NP1, NP2]
 
 end Silmaril.Proofs.Wasm.Wax.Full.LexInt.CallModule
