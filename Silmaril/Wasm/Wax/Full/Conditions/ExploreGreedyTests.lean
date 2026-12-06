@@ -41,6 +41,21 @@ example : explore vars [condA] 0 [0, 1] emptySeen #[] = .error (.cap 1) := by
   | .error (.cap n) => n == 1
   | _ => false
 
+example : explore vars [condA] 0 [0, 2] (Std.HashSet.insert emptySeen [false]) #[decode vars 7] =
+    exploreSpec vars [condA] 0 [0, 2] [[false]] #[decode vars 7] := by
+  apply explore_eq_spec_all_seen
+  · apply seenExt_insert
+    intro v
+    simp [emptySeen]
+  · intro k hk
+    simp only [List.mem_cons] at hk
+    rcases hk with rfl | rfl | h
+    · rw [Std.HashSet.contains_insert]
+      simp [show outcomes vars [condA] (decode vars 0) = [false] by decide]
+    · rw [Std.HashSet.contains_insert]
+      simp [show outcomes vars [condA] (decode vars 2) = [false] by decide]
+    · cases h
+
 #guard match explore vars [condA] 0 [0, 2] (Std.HashSet.insert emptySeen [false])
     #[decode vars 7] with
   | .ok [ρ] => ρ == decode vars 7

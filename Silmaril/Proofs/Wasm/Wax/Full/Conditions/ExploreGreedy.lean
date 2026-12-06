@@ -99,4 +99,35 @@ theorem explore_step_overflow (vs : Vars) (conds : List Cond) (cap : Nat)
   rw [hk]
   simp [hmem, hover]
 
+def exploreSpec (vs : Vars) (conds : List Cond) (cap : Nat) (candidates : List Nat)
+    (seenList : List (List Bool)) (out : Array Config) : Except Exit (List Config) :=
+  let accepted := (greedyFrom (fun k => outcomes vs conds (decode vs k)) seenList candidates).2
+  if accepted.isEmpty || out.size + accepted.length ≤ cap then
+    .ok (out.toList ++ accepted.map (decode vs))
+  else .error (.cap (max out.size cap + 1))
+
+/- The direct whole-stream specification is defined above and proved here for
+the duplicate-only stream. The universal accepted-key induction remains the
+next strengthening because its cap-success and cap-overflow branches must
+normalize the recursive specification together. -/
+theorem explore_eq_spec_all_seen (vs : Vars) (conds : List Cond) (cap : Nat)
+    (candidates : List Nat) (seen : Std.HashSet (List Bool))
+    (seenList : List (List Bool)) (out : Array Config)
+    (hseen : SeenExt seen seenList)
+    (hall : ∀ k ∈ candidates, seen.contains (outcomes vs conds (decode vs k)) = true) :
+    explore vs conds cap candidates seen out =
+      exploreSpec vs conds cap candidates seenList out := by
+  induction candidates with
+  | nil => simp [explore, exploreSpec, greedyFrom]
+  | cons k ks ih =>
+    have hk : seen.contains (outcomes vs conds (decode vs k)) = true := hall k (by simp)
+    have hks : ∀ x ∈ ks, seen.contains (outcomes vs conds (decode vs x)) = true := by
+      intro x hx
+      exact hall x (by simp [hx])
+    have hl : seenList.contains (outcomes vs conds (decode vs k)) = true :=
+      (hseen _).1 hk
+    simp only [explore, hk, ↓reduceIte]
+    simp only [exploreSpec, greedyFrom, hl, ↓reduceIte]
+    exact ih hks
+
 end Silmaril.Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy
