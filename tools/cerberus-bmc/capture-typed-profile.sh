@@ -8,6 +8,7 @@ guard=false
 dependencies=false
 memory=false
 bounds=false
+same_loc=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
@@ -16,9 +17,10 @@ case ${1:-} in
   --dependencies) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; shift ;;
   --memory) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; shift ;;
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
+  --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -50,6 +52,10 @@ if $branch; then
     if $memory; then
       memory_patch="$root/tools/cerberus-bmc/memory-assertions-v1.patch"
       (cd "$checkout"; cp --parents -- backend/bmc/bmc_conc.ml "$scratch")
+      if $same_loc; then
+        same_loc_patch="$root/tools/cerberus-bmc/same-loc-v1.patch"
+        (cd "$scratch"; git apply --no-index --reverse "$same_loc_patch")
+      fi
       (cd "$scratch"; git apply --no-index --reverse "$memory_patch")
       git -C "$checkout" show HEAD:backend/bmc/bmc_conc.ml | cmp -- "$scratch/backend/bmc/bmc_conc.ml" -
     fi
@@ -94,6 +100,7 @@ if $memory; then
   excluded+=(':(exclude)backend/bmc/bmc_conc.ml')
 fi
 if $bounds; then patches+=("$bounds_patch"); fi
+if $same_loc; then patches+=("$same_loc_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -101,7 +108,10 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1
+if $same_loc; then
+  export SILMARIL_BMC_SAME_LOC_V1=same-loc.sexp
+fi
 if $bounds; then
   export SILMARIL_BMC_TARGET_BOUNDS_V1=bounds.sexp
 fi
@@ -164,5 +174,10 @@ if $bounds; then
   sha256sum bounds.sexp >> outputs.sha256
   cmp -- bounds.sexp "$root/tests/cerberus/fixtures/global-reader-branch-bounds-v1.sexp"
   printf 'Installed target bound capture matches the checked fixture: %s\n' "$out/bounds.sexp"
+fi
+if $same_loc; then
+  sha256sum same-loc.sexp >> outputs.sha256
+  cmp -- same-loc.sexp "$root/tests/cerberus/fixtures/global-reader-branch-same-loc-v1.sexp"
+  printf 'Pre-SMT same_loc capture matches the checked fixture: %s\n' "$out/same-loc.sexp"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"

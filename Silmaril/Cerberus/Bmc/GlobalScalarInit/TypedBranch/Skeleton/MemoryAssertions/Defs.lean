@@ -99,6 +99,12 @@ private def table {α : Type} (decodeEntry : SE → Option α) (xs : List SE) : 
     let .list [i,v] := x | none
     if (← natural i) == acc.size && acc.size < 4096 then return acc.push (← decodeEntry v) else none) #[]
 
+/-- Shared contents decoder for independently tagged memory sidecars. -/
+def decodePayload (fn : SE) (queue rs gs ss ds ts : List SE) : Option Capture := do
+  let [p,c,g,q] := queue | none
+  return ⟨← natural fn, ← natural p, ← natural c, ← natural g, ← natural q,
+    ← rs.mapM row, ← gs.mapM group, ← table sort ss, ← table decl ds, ← table node ts⟩
+
 /-- Decode the bounded local-identity tables. A separate check validates their
 references, assertion slots and correspondence to the typed carrier. -/
 def decode (input : String) : Option Capture := do
@@ -106,12 +112,11 @@ def decode (input : String) : Option Capture := do
     let some [.list [.atom "memory-assertions-v1",
       .list [.atom "stage", .atom "generic-cat-after-construction-before-solver-add"],
       .list [.atom "pin", .atom "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"],
-      .list [.atom "function-key", fn], .list [.atom "queue", p,c,g,q],
+      .list [.atom "function-key", fn], .list (.atom "queue" :: queue),
       .list [.atom "rows", .list rs], .list [.atom "groups", .list gs],
       .list [.atom "sorts", .list ss], .list [.atom "decls", .list ds], .list [.atom "terms", .list ts]]] :=
       readForms input.toUTF8.data.toList | none
-    return ⟨← natural fn, ← natural p, ← natural c, ← natural g, ← natural q,
-      ← rs.mapM row, ← gs.mapM group, ← table sort ss, ← table decl ds, ← table node ts⟩
+    decodePayload fn queue rs gs ss ds ts
 
 /-- Resolve only the captured application and its declaration identity. -/
 def Capture.app (c : Capture) (i : Nat) : Option (Declaration × List Nat) := do
@@ -125,7 +130,7 @@ private def termRefsOk (c : Capture) : Bool :=
     | .app d args => d < c.decls.size && args.all (fun i => seen[i]?.getD false)) #[]
   allowed.all id
 
-private def tablesOk (c : Capture) : Bool :=
+def tablesOk (c : Capture) : Bool :=
   let s i := i < c.sorts.size
   c.sorts.all (fun x => match x with
     | .array a b => c.sorts[a]? == some .int && (match c.sorts[b]? with | some (.datatype _) => true | _ => false)
