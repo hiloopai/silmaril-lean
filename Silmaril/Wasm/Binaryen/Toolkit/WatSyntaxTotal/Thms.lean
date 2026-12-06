@@ -8,7 +8,6 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Module
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ParserDispatcher
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
-import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeOnlyBridge
 
 /-! # Totality of canonical WAT syntax on `WatProfile`
 
@@ -158,41 +157,15 @@ theorem type_parser_inverse {ps rs : List ValType}
       Wat.parseType? x = some (numericType ps rs) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.type_inverse hp hr hpl hrl
 
-/-! ## Syntax-tree read-back of type-only modules
-
-These theorems are about the canonical S-expression tree only: `moduleSyntax?` builds it and
-the production parser `Wat.parseSupported?` reads it. Rendering the tree to text
-(`renderWatDocument?`) and lexing that text (`sexpWatFullExec?`) are separate layers and are not
-composed here. -/
-
-/-- A successful canonical type parse starts with the `type` head that `parseFields?` dispatches
-on. -/
-theorem parseType_head {x : Text.SExp} {rt : RecType} (h : Wat.parseType? x = some rt) :
+theorem parseType_head {x : Text.SExp} {rt : RecType}
+    (h : Wat.parseType? x = some rt) :
     ∃ xs, Formats.SExpEncoding.toList? x = some (.atom (.sym "type") :: xs) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseType_head h
-
-/-- **Syntax-tree read-back.** For numeric parameter and result lists, the canonical tree of the
-singleton function type module exists and `Wat.parseSupported?` returns exactly that module
-from it. -/
-theorem typeOnly_syntax_readback {ps rs : List ValType}
-    (hp : ∀ t ∈ ps, NumVal t)
-    (hr : ∀ t ∈ rs, NumVal t)
-    (hpl : ps.length < 2 ^ 32) (hrl : rs.length < 2 ^ 32) :
-    ∃ x, moduleSyntax? (typeOnlyModule ps rs) = some x ∧
-      Wat.parseSupported? x = some (typeOnlyModule ps rs) :=
-  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.typeOnly_syntax_readback hp hr hpl hrl
-
-/-- The named parser-completeness obligation holds on the numeric type-only subprofile. -/
-theorem numericTypeOnly_parserComplete : CanonicalTreeParserComplete NumericTypeOnly :=
-  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.numericTypeOnly_parserComplete
 
 /-!
 `renderModule_exec_total` discharges executable lexer completeness for canonical output on
 `WatProfile`. A total `canonicalReadback?` theorem still needs parser completeness for the
-canonical tree. `CanonicalTreeParserComplete` names that exact obligation for a subprofile;
-`numericTypeOnly_parserComplete` discharges it for `NumericTypeOnly`. Composing it with the
-text layer through `canonicalReadback?_exists_of` also needs `WatProfile` for those modules,
-which is outside this increment.
+canonical tree. `CanonicalTreeParserComplete` names that exact obligation for a subprofile.
 Once `Wat.parseSupported?` is shown to return a module on that tree,
 `parseSupported?_sound` and `Text.Core.encodes_functional` identify it with the source module.
 -/
