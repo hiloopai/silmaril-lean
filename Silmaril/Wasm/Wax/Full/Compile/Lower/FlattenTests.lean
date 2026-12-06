@@ -49,6 +49,27 @@ example : flattenGuarded
      ([(0, .var "x", false)], tleaf "e"),
      ([], tleaf "f")], 2) := by with_unfolding_all rfl
 
+/-- An incoming guard and counter are preserved across an omitted else and the following node. -/
+example : flattenGuarded
+    [tif "x" [tleaf "b"] none, tif "y" [tleaf "c"] (some [tleaf "d"])]
+    ([(7, .var "outer", false)] : Guard) 5 =
+    ([( [(7, .var "outer", false), (5, .var "x", true)], tleaf "b"),
+       ([(7, .var "outer", false), (6, .var "y", true)], tleaf "c"),
+       ([(7, .var "outer", false), (6, .var "y", false)], tleaf "d")], 7) := by
+  with_unfolding_all rfl
+
+/-- A flat and a nested quick smoke keep the structural walker within ordinary stack depth. -/
+def flatSmoke : List Target.Text.ModuleField := List.replicate 128 (tleaf "flat")
+def nestedSmoke : Nat → List Target.Text.ModuleField
+  | 0 => [tleaf "nested"]
+  | n + 1 => [tif "deep" (nestedSmoke n) none]
+
+set_option maxRecDepth 10000 in
+example : (flattenGuarded flatSmoke [] 0).1.length = 128 := by with_unfolding_all rfl
+
+set_option maxRecDepth 10000 in
+example : (flattenGuarded (nestedSmoke 128) [] 0).2 = 128 := by with_unfolding_all rfl
+
 def at_ (i : Nat) : Loc := ⟨i, i + 1⟩
 def leaf (i : Nat) : Located (ModuleField Loc) := ⟨.moduleAnnotation [], at_ i⟩
 def cond (i : Nat) (th : List (Located (ModuleField Loc)))
