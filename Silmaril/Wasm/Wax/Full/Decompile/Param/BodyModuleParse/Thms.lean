@@ -15,9 +15,10 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBodyModuleParse
   type line, export attribute, header, braces and end of file are proved, not assumed. This
   generalizes the constant module (`constModuleAst T lit = bodyModuleAst T [lit]`) from one body
   expression to any statement run.
-* `parseTokens_callBody`: a family with no hypotheses on its length. The body is any list of
-  named call statements `f(x, …); g(y, …); …` (`callStmtKinds cs`, possibly empty), composed
-  from `ArgListParse.expr_call_idents` through `StmtListParse`.
+* `parseTokens_callBody`: the supported flat call family, with no further hypotheses. The body
+  is any list of `CallSpec` statements `f(x, …); g(y, …); …` (`callStmtKinds cs`, possibly
+  empty): a named callee applied to identifier arguments, without nesting. It is composed from
+  `ArgListParse.expr_call_idents` through `StmtListParse`.
 
 This is parsing only, at the token level. It makes no claim about lexing, lowering, elaboration
 or a Wasm round trip.
@@ -53,7 +54,9 @@ theorem parseTokens_stmtBody {ts : Array LToken} {st : SType} {body : List Token
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = bodyModuleAst st.full ws :=
   Proofs.Wasm.Wax.Full.Decompile.Param.BodyModuleParse.parseTokens_stmtBody hs hd60 h
 
-/-- **Call-statement bodies**: any list of call statements `f(x, …); …` parses back. -/
+/-- **Flat call-statement bodies**: any list of `CallSpec` statements `f(x, …); …` parses back.
+Each statement is a named callee applied to a non-empty list of identifier arguments, without
+nesting. This is the supported flat call family, not all calls. -/
 theorem parseTokens_callBody {ts : Array LToken} {st : SType} (cs : List CallSpec)
     (h : ts.toList.map (·.tok) = stmtModKinds st.name (callStmtKinds cs)) :
     ∃ p, parseTokens ts = .ok p ∧

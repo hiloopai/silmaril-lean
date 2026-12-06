@@ -38,6 +38,28 @@ def emptyCheck : Bool :=
 
 #guard emptyCheck
 
+/-- Keyword statements: `let x: i32 = y; x += 1; nop; return x; let z: i64; unreachable; return; }`. -/
+def keywordCheck : Bool :=
+  let toks : List Token := [.let_, .ident "x", .colon, .ident "i32", .equal, .ident "y", .semi,
+    .ident "x", .plusequal, .int "1", .semi, .nop, .semi, .return_, .ident "x", .semi,
+    .let_, .ident "z", .colon, .ident "i64", .semi, .unreachable, .semi, .return_, .semi, .rbrace]
+  let ts : Array LToken := (toks.zipIdx.map fun (t, k) => (⟨t, ⟨2 * k, 2 * k + 1⟩⟩ : LToken)).toArray
+  let g (x : String) : Instr Loc := Convert.mk (.get (Convert.ident x))
+  match (Parse.stmtList ts 8).run 0 with
+  | .ok ([a, b, c, d, e, f, h], 25) =>
+    relocInstr Loc.dummy a ==
+      Convert.mk (.let_ [(some (Convert.ident "x"), some .i32)] (some (g "y"))) &&
+    relocInstr Loc.dummy b ==
+      Convert.mk (.set (Convert.ident "x") (some (Convert.L .add)) (Convert.mk (.int "1"))) &&
+    relocInstr Loc.dummy c == Convert.mk .nop &&
+    relocInstr Loc.dummy d == Convert.mk (.return_ (some (g "x"))) &&
+    relocInstr Loc.dummy e == Convert.mk (.let_ [(some (Convert.ident "z"), some .i64)] none) &&
+    relocInstr Loc.dummy f == Convert.mk .unreachable &&
+    relocInstr Loc.dummy h == Convert.mk (.return_ none)
+  | _ => false
+
+#guard keywordCheck
+
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.StmtListParse.Tests

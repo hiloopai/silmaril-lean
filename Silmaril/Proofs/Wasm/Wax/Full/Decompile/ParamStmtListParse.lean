@@ -152,4 +152,142 @@ theorem stmtHead_lit {t : Token} (ht : LitHead t) : StmtHead t := by
   rcases ht with rfl | rfl | rfl | rfl | ⟨x, rfl⟩ | ⟨x, rfl⟩ <;>
     exact ⟨by simp, by simp, rfl, rfl⟩
 
+/-! ## Keyword statements
+
+Fuel: `statement ts (n + 1)` reads any nested expression with `expr ts n`.
+-/
+
+theorem frun_statement_nop {ts : Array LToken} {n i : Nat} {u : Token} {r : List Token}
+    (h : (KL ts).drop i = .nop :: u :: r) :
+    ∃ l, frun (statement ts (n + 1)) i = .ok (mkI .nop l, i + 1) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  obtain ⟨l, hsp⟩ := frun_spanFrom ts s (i + 1)
+  exact ⟨l, by simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha, hsp, frun_pure]⟩
+
+theorem frun_statement_unreachable {ts : Array LToken} {n i : Nat} {u : Token} {r : List Token}
+    (h : (KL ts).drop i = .unreachable :: u :: r) :
+    ∃ l, frun (statement ts (n + 1)) i = .ok (mkI .unreachable l, i + 1) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  obtain ⟨l, hsp⟩ := frun_spanFrom ts s (i + 1)
+  exact ⟨l, by simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha, hsp, frun_pure]⟩
+
+/-- `return e`, from any `expr` result for `e`. -/
+theorem frun_statement_return {ts : Array LToken} {n i q : Nat} {u : Token} {r : List Token}
+    {e : Instr Loc} {k : Kind} (h : (KL ts).drop i = .return_ :: u :: r) (hu : startsExpr u = true)
+    (he : frun (expr ts n 0 false) (i + 1) = .ok ((e, k), q)) :
+    ∃ l, frun (statement ts (n + 1)) i = .ok (mkI (.return_ (some e)) l, q) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  obtain ⟨l, hsp⟩ := frun_spanFrom ts s q
+  exact ⟨l, by simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha,
+    frun_peek (fdrop_succ h), hu, ↓reduceIte, he, frun_pure, hsp]⟩
+
+/-- A bare `return`, before a token that cannot start an expression (such as `;`). -/
+theorem frun_statement_return_none {ts : Array LToken} {n i : Nat} {u : Token} {r : List Token}
+    (h : (KL ts).drop i = .return_ :: u :: r) (hu : startsExpr u = false) :
+    ∃ l, frun (statement ts (n + 1)) i = .ok (mkI (.return_ none) l, i + 1) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  obtain ⟨l, hsp⟩ := frun_spanFrom ts s (i + 1)
+  exact ⟨l, by simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha,
+    frun_peek (fdrop_succ h), hu, Bool.false_eq_true, ↓reduceIte, frun_pure, hsp]⟩
+
+/-- `let x = e`, from any `expr` result for `e`. -/
+theorem frun_statement_let {ts : Array LToken} {n i q : Nat} {x : String} {r : List Token}
+    {e : Instr Loc} {k : Kind} (h : (KL ts).drop i = .let_ :: .ident x :: .equal :: r)
+    (he : frun (expr ts n 0 false) (i + 3) = .ok ((e, k), q)) :
+    ∃ l l', frun (statement ts (n + 1)) i =
+      .ok (mkI (.let_ [(some ⟨x, l⟩, none)] (some e)) l', q) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  have h1 := fdrop_succ h
+  have h2 := fdrop_succ h1
+  obtain ⟨l, hi⟩ := frun_ident h1
+  obtain ⟨l', hsp⟩ := frun_spanFrom ts s q
+  refine ⟨l, l', ?_⟩
+  simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha, frun_peek h1,
+    show (Token.ident x == Token.lparen) = false by simp, Bool.false_eq_true, ↓reduceIte,
+    dataName, frun_accept_no (u := .underscore) h1 (by simp), hi, frun_pure,
+    frun_accept_yes h2, he, hsp]
+
+/-- `let x: T = e`, from any `expr` result for `e`. -/
+theorem frun_statement_let_typed {ts : Array LToken} {n i q : Nat} {x : String} {T : SType}
+    {r : List Token} {e : Instr Loc} {k : Kind}
+    (h : (KL ts).drop i = .let_ :: .ident x :: .colon :: .ident T.name :: .equal :: r)
+    (he : frun (expr ts n 0 false) (i + 5) = .ok ((e, k), q)) :
+    ∃ l l', frun (statement ts (n + 1)) i =
+      .ok (mkI (.let_ [(some ⟨x, l⟩, some T.full)] (some e)) l', q) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  have h1 := fdrop_succ h
+  have h2 := fdrop_succ h1
+  have h3 := fdrop_succ h2
+  have h4 := fdrop_succ h3
+  obtain ⟨l, hi⟩ := frun_ident h1
+  obtain ⟨l', hsp⟩ := frun_spanFrom ts s q
+  refine ⟨l, l', ?_⟩
+  simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha, frun_peek h1,
+    show (Token.ident x == Token.lparen) = false by simp, Bool.false_eq_true, ↓reduceIte,
+    dataName, frun_accept_no (u := .underscore) h1 (by simp), hi, frun_pure,
+    frun_accept_no (u := .equal) h2 (by simp), frun_accept_yes h2, frun_valType h3,
+    frun_accept_yes h4, frun_map, he, hsp]
+
+/-- `let x: T` without an initializer, before any token other than `=` (such as `;`). -/
+theorem frun_statement_let_decl {ts : Array LToken} {n i : Nat} {x : String} {T : SType}
+    {u : Token} {r : List Token}
+    (h : (KL ts).drop i = .let_ :: .ident x :: .colon :: .ident T.name :: u :: r)
+    (hu : u ≠ .equal) :
+    ∃ l l', frun (statement ts (n + 1)) i =
+      .ok (mkI (.let_ [(some ⟨x, l⟩, some T.full)] none) l', i + 4) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨_, ha, _⟩ := frun_advance h
+  have h1 := fdrop_succ h
+  have h2 := fdrop_succ h1
+  have h3 := fdrop_succ h2
+  have h4 := fdrop_succ h3
+  obtain ⟨l, hi⟩ := frun_ident h1
+  obtain ⟨l', hsp⟩ := frun_spanFrom ts s (i + 1 + 1 + 1 + 1)
+  refine ⟨l, l', ?_⟩
+  simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h, ha, frun_peek h1,
+    show (Token.ident x == Token.lparen) = false by simp, Bool.false_eq_true, ↓reduceIte,
+    dataName, frun_accept_no (u := .underscore) h1 (by simp), hi, frun_pure,
+    frun_accept_no (u := .equal) h2 (by simp), frun_accept_yes h2, frun_valType h3,
+    frun_accept_no h4 hu, hsp]
+
+/-- A compound assignment `x op= e`, from any `expr` result for `e`. -/
+theorem frun_statement_compound {ts : Array LToken} {n i q : Nat} {x : String} {t2 : Token}
+    {op : BinOp} {r : List Token} {e : Instr Loc} {k : Kind}
+    (h : (KL ts).drop i = .ident x :: t2 :: r) (hc : compoundOp? t2 = some op)
+    (he : frun (expr ts n 0 false) (i + 2) = .ok ((e, k), q)) :
+    ∃ l lo l', frun (statement ts (n + 1)) i =
+      .ok (mkI (.set ⟨x, l⟩ (some ⟨op, lo⟩) e) l', q) := by
+  obtain ⟨s, hs⟩ := frun_startPos ts i
+  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
+  obtain ⟨l, hi⟩ := frun_ident h
+  obtain ⟨ot, ha, _⟩ := frun_advance (fdrop_succ h)
+  obtain ⟨l', hsp⟩ := frun_spanFrom ts s q
+  have hne : t2 ≠ .equal := by intro h'; subst h'; simp [compoundOp?] at hc
+  refine ⟨l, ot.loc, l', ?_⟩
+  simp only [statement, frun_bind, hs, hpk, htok, frun_peek2 h]
+  split
+  · rename_i op' heq
+    rw [hc] at heq
+    cases heq
+    simp only [frun_bind, hi, ha, he, hsp, frun_pure]
+  · rename_i heq; rw [hc] at heq; cases heq
+
+theorem stmtHead_nop : StmtHead .nop := ⟨by simp, by simp, rfl, rfl⟩
+theorem stmtHead_unreachable : StmtHead .unreachable := ⟨by simp, by simp, rfl, rfl⟩
+theorem stmtHead_return : StmtHead .return_ := ⟨by simp, by simp, rfl, rfl⟩
+theorem stmtHead_let : StmtHead .let_ := ⟨by simp, by simp, rfl, rfl⟩
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.StmtListParse

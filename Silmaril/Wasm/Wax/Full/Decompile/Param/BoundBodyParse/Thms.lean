@@ -13,11 +13,12 @@ The header `fn f_0: t_0(x_0: T, x_1: T) -> T` binds the parameters `x_0` and `x_
   `boundModuleAst T ws`, up to locations. It needs one assumption, `BoundStmtsFrom`: at every
   fuel `n ≥ d` (`d ≤ 60`), the body window is a `StmtSeq` whose statements relocate to `ws`. The
   type line `type t_0 = fn(T, T) -> T;`, export attribute, parameter header, braces and end of
-  file are proved. This generalizes the operator-tree module
-  (`treeAst T e = boundModuleAst T [e.wax]`) from one body expression to a statement run.
-* `parseTokens_boundCalls`: a family with no further hypotheses. The body is any list of call
-  statements, for example recursive calls `f_0(x_0, x_1);` over the bound parameters
-  (`recCall`).
+  file are proved. The target AST generalizes the operator-tree module's
+  (`treeAst T e = boundModuleAst T [e.wax]`). That equation alone does not show the parser covers
+  tree bodies of any depth: a tree body still discharges `BoundStmtsFrom` through its own cursor.
+* `parseTokens_boundCalls`: the supported flat call family, with no further hypotheses. The body
+  is any list of `CallSpec` statements (no nesting), for example recursive calls
+  `f_0(x_0, x_1);` over the bound parameters (`recCall`).
 
 This is parsing only, at the token level. It makes no claim about name resolution, lowering or a
 Wasm round trip.
@@ -39,7 +40,8 @@ theorem parseTokens_boundBody {ts : Array LToken} {t : Silmaril.Wasm.IntType} {b
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = boundModuleAst t ws :=
   Proofs.Wasm.Wax.Full.Decompile.Param.BoundBodyParse.parseTokens_boundBody hs hd60 h
 
-/-- **Call-statement bodies under bound parameters**, for example `f_0(x_0, x_1); …`. -/
+/-- **Flat call-statement bodies under bound parameters**: any list of `CallSpec` statements, for
+example `f_0(x_0, x_1); …`. This is the supported flat call family, not all calls. -/
 theorem parseTokens_boundCalls {ts : Array LToken} {t : Silmaril.Wasm.IntType}
     (cs : List CallSpec) (h : ts.toList.map (·.tok) = boundModKinds t (callStmtKinds cs)) :
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = boundModuleAst t (cs.map callWax) :=
