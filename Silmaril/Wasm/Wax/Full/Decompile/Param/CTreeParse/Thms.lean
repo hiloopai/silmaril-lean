@@ -36,4 +36,31 @@ theorem expr_i32_neg_lit {ts : Array LToken} {i n : Nat} {b : BitVec 32} {u : To
       relocInstr Loc.dummy e = litWax .i32 b :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i32_neg_lit h hu hn
 
+/-- Production `Parse.expr` consumes a literal immediately before the parenthesized ascription
+colon, leaving the colon and arbitrary suffix for the enclosing operand branch. -/
+theorem expr_leaf_colon {ts : Array LToken} {i n mp : Nat} {t : Token} {r : List Token}
+    {d : InstrDesc Loc} (h : (KL ts).drop i = t :: .colon :: r)
+    (ht : (∃ x, t = .int x ∧ d = .int x) ∨
+      (∃ bs, t = .string bs ∧ d = .string none bs)) :
+    ∃ l, frun (expr ts (n + 2) mp false) i =
+      .ok ((mkI d l, .plain), i + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_expr_leaf_colon h ht
+
+/-- A nonnegative i64 literal prefix before the enclosing ascription colon. -/
+theorem expr_i64_unsigned_colon {ts : Array LToken} {i n : Nat} {b : BitVec 64}
+    {r : List Token} (h : (KL ts).drop i = .int (toString b.toInt.natAbs) :: .colon :: r) :
+    ∃ e, frun (expr ts (n + 2) 0 false) i =
+      .ok ((e, .plain), i + 1) ∧
+      relocInstr Loc.dummy e = Convert.mk (.int (toString b.toInt.natAbs)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i64_unsigned_colon h
+
+/-- A signed i64 literal prefix before the enclosing ascription colon. -/
+theorem expr_i64_signed_colon {ts : Array LToken} {i n : Nat} {b : BitVec 64}
+    {r : List Token}
+    (h : (KL ts).drop i = .minus :: .int (toString b.toInt.natAbs) :: .colon :: r) :
+    ∃ e, frun (expr ts (n + 4) 0 false) i =
+      .ok ((e, .plain), i + 2) ∧
+      relocInstr Loc.dummy e = signed true (.int (toString b.toInt.natAbs)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i64_signed_colon h
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeParse
