@@ -3999,16 +3999,67 @@ The continuation cannot jump back to its own label.
           (`fwd_hi_ordered'`). The reverse is refuted categorically
           (`hi_fwd_not_ordered'`).
       - Remaining for observation-order completeness: constructing the
-        paired witness from `ObsLe` alone. On the typed one-visible-request
-        fragment that is a finite reachable paired-state graph, with states
-        pairs of block states related by observation inclusion. For each
-        pair, inclusion would have to force:
-        - the same operand and exit payload;
-        - related labels;
-        - related successors for every reply.
+        paired witness from `ObsLe` alone. The local extraction and the
+        semantic paired machine are below. Reifying that machine as a
+        compiled table is not done.
+    - **Local extraction and the canonical paired machine**
+      ([`Mutable/Refine/Local/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Local/Thms.lean)).
+      States are the lowered trees of fully visible deterministic request
+      machines, at arbitrary states. The observations are finitary: every
+      finite history, under every reply. By `choiceObs_irrelevant'` no
+      choice is involved.
+      - Local extraction from `ObsLe le (obs A t) (obs A t')`:
+        - `obsLe_request'`: if `t` requests `f` at a typed operand, then
+          `t'` requests some `g` with `le f g` at the same operand. The
+          pending observation at the empty history forces this. An exit
+          is impossible (`not_obsLe_request_exit'`).
+        - `obsLe_exit'`: if `t` exits with `v`, then `t'` exits with `v`.
+        - `obsLe_succ'`: the successors at every typed reply are again
+          ordered. The proof prefixes the reply and cancels the matched
+          exchange. The reply casts along the label's type equations are
+          carried by `LabelSig`.
+        - `obsLe_vis'`: the converse step.
+      - The canonical paired machine:
+        - `TypedLowerSim`: typed label-lowering simulations. They have
+          equal exits, related requests at the same operand, and related
+          successors for every typed reply.
+        - `obsLe_iff_typedSim'`: `ObsLe` is the largest such simulation.
+          `typedSim_obsLe'` makes `ObsLe ∘ obs` itself the canonical
+          instance. `choiceObs_obsLe_iff_typedSim` states the same for actual
+          mutable observations.
+        - `PReach` is paired reachability. From an ordered pair, take
+          related requests at the same operand and the same reply.
+          - `preach_obsLe'`: successor closure, i.e. every reachable pair is
+            ordered.
+          - `preach_left'`, `preach_right'`: the projections are reachable
+            on each side.
+          - `reach_lift'`: the left projection is onto.
+          - `preach_finite'`: finite when both sides are finite.
+          - `preach_exit'`, `preach_request'`: paired exits share their
+            payload, and paired requests pair related labels at one
+            operand.
+      - Test: a repeated identical request
+        ([`Mutable/Refine/Local/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Local/Example/Thms.lean)).
+        - `firstR` and `lastR` both request `q((p, p))` twice. They exit
+          with the first and the second reply, respectively.
+        - `choiceObs_rep'` computes both lowered trees.
+        - `not_obsLe_rep'`: neither table is below the other. It applies
+          `obsLe_succ'` at reply `inl ()` and then `inr ()`, and `obsLe_exit'`
+          then forces equal exits.
+        - Both directions are refuted in ordered compiled validity
+          (`first_last_not_ordered'`, `last_first_not_ordered'`).
+        - A model that answers a request as a function of the request alone
+          would identify the two tables.
+      - Not done:
+        - reifying the finite paired machine as a compiled table over
+          related label pairs, with each reading's observations equal to
+          its side;
+        - therefore, the complete iff between `ObsLe` and ordered compiled
+          validity on the scoped fragment. That iff would follow from this
+          reification, the equality converse and
+          `orderedRegionValidity_of_pairedTable'`.
 
-        Each reading would then have to be shown equal to its side. This is
-        not done.
+        The literal `RTLRefines` stays separate and incomplete.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
