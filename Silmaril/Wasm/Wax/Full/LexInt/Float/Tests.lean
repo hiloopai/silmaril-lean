@@ -9,8 +9,9 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
 
 `#guard` runs in the interpreter, not the kernel. For sample `f32` and `f64` bit patterns,
 `lex` of the emitted magnitude followed by `;` yields `floatMagTok mag` then `.semi`. The samples
-are zeros, one, subnormals, extremes, both infinities, and quiet, signalling and maximal NaN
-payloads. The theorems for every bit pattern are in `LexInt.Float.Thms`. -/
+are unsigned magnitudes only: zero, one, subnormals, extremes, the infinity magnitude, and quiet,
+signalling and maximal NaN payloads. Signed literals are checked in `LexInt.NumModule.Tests`. The
+theorems for every bit pattern are in `LexInt.Float.Thms`. -/
 
 namespace Silmaril.Wasm.Wax.Full.LexInt.Float.Tests
 

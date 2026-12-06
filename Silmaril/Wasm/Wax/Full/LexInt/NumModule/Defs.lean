@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.LexInt.Lit.Defs
+public import Silmaril.Wasm.Wax.Full.LexInt.Float.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Num.Defs
 
 @[expose] public section
@@ -21,10 +22,15 @@ fn f_0: t_0() -> w {
 token model of the whole module: `numPrefixKinds w`, then the literal's kinds `lit`, then `;`,
 `}` and the end of file.
 
-The literal kinds this slice proves are those of the `i64` constant:
-`LexInt.leafKinds .i64 0 b`, which is `(`, an optional `-`, `INT` of the magnitude's digits, `:`,
-`i64` and `)`. The `f32` and `f64` literal spellings (hex floats, `inf`, `nan:0x…`) are not
-covered here.
+The literal kinds are:
+
+* `i64`: `LexInt.leafKinds .i64 0 b`, which is `(`, an optional `-`, `INT` of the magnitude's
+  digits, `:`, `i64` and `)`;
+* `f32`: `f32LitKinds neg mag`, which is `(`, an optional `-`, `floatMagTok mag`, `:`, `f32` and
+  `)`;
+* `f64`: `floatSignedKinds neg mag`, which is an optional `-` then `floatMagTok mag`.
+
+The sign `neg` and the magnitude `mag` are the production `floatNeg` and `floatMag` of the bits.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.LexInt
@@ -45,5 +51,13 @@ def numPrefixKinds (w : String) : List Token :=
 then the end of file. -/
 def constModKinds (w : String) (lit : List Token) : List Token :=
   numPrefixKinds w ++ lit ++ [.semi, .rbrace, .eof]
+
+/-- The token kinds of a signed float magnitude: `.minus` when `neg`, then `floatMagTok mag`. -/
+def floatSignedKinds (neg : Bool) (mag : String) : List Token :=
+  (if neg then [.minus] else []) ++ [floatMagTok mag]
+
+/-- The token kinds of the `f32` literal `(±mag : f32)`. -/
+def f32LitKinds (neg : Bool) (mag : String) : List Token :=
+  .lparen :: (floatSignedKinds neg mag ++ [.colon, .ident "f32", .rparen])
 
 end Silmaril.Wasm.Wax.Full.LexInt
