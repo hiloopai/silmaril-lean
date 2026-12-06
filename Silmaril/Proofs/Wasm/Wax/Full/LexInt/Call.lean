@@ -46,16 +46,14 @@ theorem digit_facts {d : Char} (hd : Lex.isDigit d = true) :
   · simp [idCont, Identifier.asciiCont, h0, h9]
   · rintro rfl; simp at h9'
 
-/-- A generated name `pc_j`, as one identifier token. -/
-theorem seg_name {src : LexSource} {pre post : List Char} {pc c : Char} (j : Nat)
-    (hpc : pc = 'f' ∨ pc = 'x') (hc : c = '(' ∨ CallFollow c)
+/-- A generated name `pc_j`, as one identifier token, followed by any scalar that cannot continue
+an identifier and is not `\\`. -/
+theorem seg_name_of {src : LexSource} {pre post : List Char} {pc c : Char} (j : Nat)
+    (hpc : pc = 'f' ∨ pc = 'x') (hcf : idCont c = false ∧ c ≠ '\\')
     (h : src.chars.toList = pre ++ (pc :: '_' :: (toString j).toList) ++ c :: post) :
     RunSeg src pre.length (pre.length + (pc :: '_' :: (toString j).toList).length) 1
       [.ident (String.ofList (pc :: '_' :: (toString j).toList))] := by
   have hds := decRun_toString j
-  have hcf : idCont c = false ∧ c ≠ '\\' := by
-    unfold CallFollow at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl <;> decide
   have hpre : ∀ p ∈ fixedTokens, ¬ [pc, '_'] <+: p.1.toList := by
     intro p hp hpf
     have := List.all_eq_true.mp no_fixed_prefix p hp
@@ -90,6 +88,16 @@ theorem seg_name {src : LexSource} {pre post : List Char} {pc c : Char} (j : Nat
         apply hpre p hp
         have := (List.isPrefixOf_iff_prefix.mp hb)
         exact List.IsPrefix.trans ⟨(toString j).toList ++ [c], by simp⟩ this
+
+/-- A generated name `pc_j`, as one identifier token, before `(` or a `CallFollow` scalar. -/
+theorem seg_name {src : LexSource} {pre post : List Char} {pc c : Char} (j : Nat)
+    (hpc : pc = 'f' ∨ pc = 'x') (hc : c = '(' ∨ CallFollow c)
+    (h : src.chars.toList = pre ++ (pc :: '_' :: (toString j).toList) ++ c :: post) :
+    RunSeg src pre.length (pre.length + (pc :: '_' :: (toString j).toList).length) 1
+      [.ident (String.ofList (pc :: '_' :: (toString j).toList))] := by
+  refine seg_name_of j hpc ?_ h
+  unfold CallFollow at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem name_seg {src : LexSource} {pre post : List Char} {c : Char} {x : String} {pc : Char}
     {j : Nat} (hx : x.toList = pc :: '_' :: (toString j).toList) (hpc : pc = 'f' ∨ pc = 'x')
