@@ -124,20 +124,4 @@ theorem evalTail {ci : Sym} (s : PairStage ci) {file : Program} {tags : Mem.Conc
       s.tail (specified (if x == y then 1 else 0)) :=
   eqCase_eval checked hx hy s.tailOK lookupFirst (lookupSecond s.distinct)
 
-/-- A specified equality-to-zero result reaches the checked specified arm of
-`Ecase`, not the retained nondeterministic fallback. -/
-theorem truthReaches (s : TruthStage) (file : Program) (labels : Labels) (env : Env)
-    (m : Mem.Concrete.State) (k : List Frame) (n : Int) (found : env.lookup s.ref = some (specified n)) :
-    SeqReach.Reaches file labels ⟨.effectExpr s.body env, k, m⟩
-      ⟨.value (Dynamics.boolean (!(n == 1))), k, SeqReach.focusMemory s.pureAnn (SeqReach.focusMemory s.ann m)⟩ := by
-  let localEnv := extendEnv [(s.binder, .object (.integer n))] env
-  refine (SeqReach.effect_case_reaches s.ann (SeqReach.pure_symbol s.refAnn s.ref env _ found)
-    (s.selects n) k m).trans ?_
-  apply SeqReach.effect_pure_reaches s.pureAnn _ k _
-  intro frames mem
-  have eval := truthValue_eval (file := file) (tags := Core.PureEval.tagsOf file mem) s.tailOK
-    (show localEnv.lookup s.binder = some (.object (.integer n)) from
-      Silmaril.Compile.Core.Verified.ConvInt.lookup_one rfl)
-  exact Core.PureEval.Eval.sound file _ eval labels frames mem rfl
-
 end Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard

@@ -2,8 +2,10 @@ module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
 public import Silmaril.Cerberus.Core.SeqReach.Defs
+public import Silmaril.Cerberus.Core.MemoryTrace.Defs
 public import Silmaril.Cerberus.Mem.InitializedInt.Defs
 import Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard.Entry
+import Silmaril.Cerberus.Core.MemoryTrace.Thms
 
 @[expose] public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
@@ -18,6 +20,16 @@ theorem SelectedPrefix.armSite {c : Capture} {e : Erased c} (s : SelectedPrefix 
   cases taken
   · exact s.noSite
   · exact s.yesSite
+
+/-- From the actual erased entry, there is a Raw derivation to the selected
+arm whose entire memory-label subsequence is the single guard load. -/
+theorem SelectedPrefix.tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+    (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
+    (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
+    (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
+    ∃ m', MemoryTrace.Run file labels (e.entry base m id addr) ["Load"] (s.armEntry base m' id addr value) ∧
+      Mem.Concrete.InitializedInt.Holds m' id addr value :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.tracesArm s file labels base initialized literalFits runtime
 
 /-- From the actual erased procedure entry to the entry of the selected arm,
 using the real arenas, weak binders, bound frame, and truth-case continuation.
@@ -36,7 +48,8 @@ theorem SelectedPrefix.reachesArm {c : Capture} {e : Erased c} (s : SelectedPref
       .procedureReturn (Map.ofList (saves e.body).reverse)]
     ∃ m', SeqReach.Reaches file labels (e.entry base m id addr)
         ⟨.effectExpr (if taken then p.yes else p.no) env₂,k,m'⟩ ∧
-      Mem.Concrete.InitializedInt.Holds m' id addr value :=
-  Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard.reachesArm s file labels base initialized literalFits runtime
+      Mem.Concrete.InitializedInt.Holds m' id addr value := by
+  obtain ⟨m', trace, footprint⟩ := s.tracesArm file labels base initialized literalFits runtime
+  exact ⟨m', trace.reaches, footprint⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard

@@ -3,10 +3,12 @@ import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Defs
 import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
+import Silmaril.Cerberus.Core.MemoryTrace.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
 meta import Silmaril.Compiler.Core.Verified.ConvInt.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
+meta import Silmaril.Cerberus.Core.MemoryTrace.Defs
 
 open Silmaril.Cerberus Core Core.Dynamics Bmc.GlobalScalarInit
 open Silmaril.Compiler.Core.Verified.GlobalReader
@@ -42,7 +44,7 @@ private def check (input : String) (runtime : Program) : IO Unit := do
   let some guard := TypedBranch.Guard.selectPrefix body | throw (IO.userError "guard prefix rejected")
   let start := body.entry ∅ initRun.finalState.memory id addr
   let out := run runtime ∅ 2048 start
-  let events := Initializer.memoryEvents out.actions
+  let events := Core.MemoryTrace.events out.actions
   let some (.defined (.loaded (.specified (.integer got)))) := out.ending
     | throw (IO.userError s!"operational outcome: {show String from match out.ending with
           | none => "fuel"

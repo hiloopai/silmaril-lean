@@ -227,8 +227,22 @@ structure SelectedPrefix {c : Capture} (e : Erased c) where
   spine : Prefix load
   actual : spine.body = e.body
   comparison : load.literal = c.reader.compare
+  guardSite : sites 128 [0,0,0,0,0,0,0,0] inner.left = some [(c.reader.guardPath, .pos, .load .na)]
   yesSite : spine.armSites true = some [(c.reader.yesPath, .neg, .store .na)]
   noSite : spine.armSites false = some [(c.reader.noPath, .neg, .store .na)]
+
+/-- The exact arm-entry state, retaining the original post-branch and saved
+return continuations. The selected arm has not yet performed an action. -/
+def SelectedPrefix.armEntry {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+    (base : Env) (m : Mem.Concrete.State) (id addr value : Int) : State :=
+  let p := s.spine
+  let env := extendEnv [(c.projection.global.name, .object (.pointer (.allocated id addr)))] base
+  let taken := value == c.reader.compare
+  let env₁ := extendEnv [(p.condition, specified (if taken then 0 else 1))] env
+  let env₂ := extendEnv [(p.guardSym, Dynamics.boolean taken)] env₁
+  let k := [.strongBind p.afterBranchPat p.ret env, .strongBind p.procedurePat p.save env,
+    .procedureReturn (Map.ofList (saves e.body).reverse)]
+  ⟨.effectExpr (if taken then p.yes else p.no) env₂, k, m⟩
 
 def selectPrefix {c : Capture} (e : Erased c) : Option (SelectedPrefix e) := do
   match hb : e.body with
@@ -250,12 +264,14 @@ def selectPrefix {c : Capture} (e : Erased c) : Option (SelectedPrefix e) := do
             if hk : t.ref.key = condition.key ∧ guardRef.key = guardSym.key ∧ ready.literal = c.reader.compare then
               let p : Prefix ready := ⟨outer, (pair_body hi).symm, za, zpa, hz, t, condition, hk.1,
                 guardSym, guardRef, hk.2.1, yes, no, ret, save, a, ap, b, bp, ca, cpa, ba, ta, tpa, br, ga⟩
-              if hs : p.armSites true = some [(c.reader.yesPath, .neg, .store .na)] ∧
+              if hs : sites 128 [0,0,0,0,0,0,0,0] inner.left = some [(c.reader.guardPath, .pos, .load .na)] ∧
+                  p.armSites true = some [(c.reader.yesPath, .neg, .store .na)] ∧
                   p.armSites false = some [(c.reader.noPath, .neg, .store .na)] then
                 some ⟨inner, ready, p, by
                   rw [hb]
                   simp only [p, Prefix.body, Prefix.conditionSeq, Prefix.conditionPat,
-                    Prefix.testSeq, Prefix.testPat, Prefix.testBody, pair_body ho, truth_body ht], hk.2.2, hs.1, hs.2⟩
+                    Prefix.testSeq, Prefix.testPat, Prefix.testBody, pair_body ho, truth_body ht],
+                  hk.2.2, hs.1, hs.2.1, hs.2.2⟩
               else none
             else none
         | _ => none

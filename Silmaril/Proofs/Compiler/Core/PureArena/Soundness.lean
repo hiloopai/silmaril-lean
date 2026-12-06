@@ -7,7 +7,7 @@ namespace Silmaril.Proofs.Compiler.Core.PureArena.Soundness
 
 open Silmaril.Cerberus Core Dynamics
 open Core.PureEval (Eval tagsOf argState)
-open Interleave
+open Interleave MemoryTrace
 open Silmaril.Compile.Core.PureArena
 
 private theorem plainPure (p : PE) (env : Env) : Interleave.Plain (.pureExpr p env) :=
@@ -22,7 +22,7 @@ variable (file : Program) (tags : Mem.Concrete.Tags)
 private theorem args {labels : Labels} {env : Env} {op : Prim} {ps : List PE}
     {p : PE} {k : List Frame} {m : Mem.Concrete.State}
     (start : requestAux file labels m (.pureExpr p env) k false = arguments op ps env k) :
-    LocalReaches file labels false ⟨.pureExpr p env,k,m⟩ (argState op [] ps env k m) := by
+    Local file labels false ⟨.pureExpr p env,k,m⟩ [] (argState op [] ps env k m) := by
   cases ps with
   | nil => exact .single (.next start (plainApply _ _))
   | cons e rest => exact .single (.next start (plainPure e env))
@@ -30,10 +30,10 @@ private theorem args {labels : Labels} {env : Env} {op : Prim} {ps : List PE}
 private theorem primitiveSound {op : Prim} (plain : Core.PureEval.Plain op) {p : PE}
     {ps : List PE} {vs : List Val} {v : Val} {env : Env}
     (start : ∀ labels k m, requestAux file labels m (.pureExpr p env) k false = arguments op ps env k)
-    (operands : Sound file tags env (.inr ps) (.inr vs)) (eval : primitive op vs tags = .ok v) :
-    Sound file tags env (.inl p) (.inl v) := by
+    (operands : TraceSound file tags env (.inr ps) (.inr vs)) (eval : primitive op vs tags = .ok v) :
+    TraceSound file tags env (.inl p) (.inl v) := by
   intro labels k m he
-  refine (args file (start labels k m)).trans ((operands labels op [] k m he).tail ?_)
+  refine (args file (start labels k m)).trans ((operands labels op [] k m he).silentTail ?_)
   refine .next ?_ (plainValue v)
   rw [← he] at eval
   unfold tagsOf at eval
@@ -42,10 +42,11 @@ private theorem primitiveSound {op : Prim} (plain : Core.PureEval.Plain op) {p :
 
 /-- The pure Core derivation runs above arbitrary raw arena frames without
 performing a memory step. The local call flag here is explicitly `false`. -/
-theorem localSound {env : Env} {x : PE ⊕ List PE} {y : Val ⊕ List Val}
-    (h : Eval file tags env x y) : Sound file tags env x y := by
+theorem localTraceSound {env : Env} {x : PE ⊕ List PE} {y : Val ⊕ List Val}
+    (h : Eval file tags env x y) : TraceSound file tags env x y := by
   induction h with
-  | nil => intro labels op acc k m _; simpa [argState] using Relation.ReflTransGen.refl
+  | nil => intro labels op acc k m _; simpa [argState] using
+      (Local.refl (file := file) (labels := labels) (wc := false) (s := ⟨.apply op acc,k,m⟩))
   | @cons env p ps v vs _ _ ihp ihps =>
     intro labels op acc k m htags
     refine (ihp labels _ m htags).trans ?_
