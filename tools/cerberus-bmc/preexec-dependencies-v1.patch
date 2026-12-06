@@ -1,0 +1,39 @@
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+index 7ef9377..d42e619 100644
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -5576,6 +5576,26 @@ module BmcConcActions = struct
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text)
+
++  (* Observe both dependency lists at the mk_preexec boundary. Do not
++     recompute either side from the other. *)
++  let capture_dependencies fn deps (p : preexec) =
++    match Sys.getenv_opt "SILMARIL_BMC_DEPENDENCIES_V1" with
++    | None -> ()
++    | Some path ->
++      let edges label es =
++        let edge (a,b) = sprintf "(%d %d)" a b in
++        sprintf "(%s (%s))" label (String.concat " " (List.map edge es)) in
++      let projected label es = edges label (List.map aid_of_bmcaction_rel es) in
++      let text = String.concat "\n" ["(dependencies-v1";
++        "(stage conc-actions-after-mk-preexec-before-memory)";
++        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
++        sprintf "(function-key %d)" (symbol_to_int fn);
++        edges "raw-addr" deps.addr; edges "raw-data" deps.data; edges "raw-ctrl" deps.ctrl;
++        projected "addr" p.addr; projected "data" p.data; projected "ctrl" p.ctrl; ")\n"] in
++      if String.length text > 128 * 1024 then failwith "dependencies v1: unsupported size";
++      let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text)
++
+   (* The callback is attached to the leaf call that emits rows, not to the
+      transitive uid-to-aids table (which also contains all enclosing scopes). *)
+   let provenance path =
+@@ -5768,6 +5788,7 @@ module BmcConcActions = struct
+     get_assertions >>= fun assertions ->
+     mk_preexec actions po fn_deps >>= fun preexec ->
+     capture_skeleton fn_to_check actions po fn_deps preexec;
++    capture_dependencies fn_to_check fn_deps preexec;
+     capture actions;
+     capture_guard actions;
+     bmc_debug_print 6 (pp_preexec preexec);

@@ -1,9 +1,9 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Dependencies.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Dependencies.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -11,8 +11,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD]")
-  unless extras.length ≤ 1 do throw (IO.userError "expected at most one guard capture")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES]]")
+  unless extras.length ≤ 2 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -30,7 +30,7 @@ public def main (args : List String) : IO Unit := do
   let some k := TypedBranch.Skeleton.check c p.shape.global.observed 22 u sites |
     throw (IO.userError "skeleton does not correspond to selected typed source")
   IO.println s!"checked source ID bijection {TypedBranch.Skeleton.idMap k.bindings}; raw po/ctrl and projected po/asw/ctrl agree"
-  if let [path] := extras then
+  if let path :: remaining := extras then
     let some g := TypedBranch.GuardBinding.decode (← IO.FS.readFile path) |
       throw (IO.userError "guard binding capture syntax")
     let some q := TypedBranch.GuardBinding.link k g |
@@ -40,3 +40,9 @@ public def main (args : List String) : IO Unit := do
     unless decide (TypedBranch.GuardBinding.Semantics.Activity.Matches k g) do
       throw (IO.userError "row guard trees do not match the six-row activity profile")
     IO.println s!"checked guard at {g.branchPath}: BindLet slot {g.decision.slot}, guard load {q.guardLoadId}, {g.support.length} support clauses; all six raw guard trees matched"
+    if let [dependencies] := remaining then
+      let some d := TypedBranch.Skeleton.Dependencies.decode (← IO.FS.readFile dependencies) |
+        throw (IO.userError "dependency capture syntax")
+      let some _ := TypedBranch.Skeleton.Dependencies.checkStaticActivity k d g |
+        throw (IO.userError "raw/projected dependencies do not match the static/activity profile")
+      IO.println s!"checked dependency projection and typed renaming: raw addr={d.raw.addr}, data={d.raw.data}, ctrl={d.raw.ctrl}; projected addr={d.projected.addr}, data={d.projected.data}, ctrl={d.projected.ctrl}"
