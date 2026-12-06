@@ -17,8 +17,10 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ExportName.Readback
   `ExportModule`'s dispatch with that export step, under the same premises with no name
   condition.
 * **Text read-back** (`typeImportsMemoriesGlobalsFuncsUtf8Exports_canonicalReadback`): exact
-  `canonicalReadback?` on `TypeImportsMemoriesGlobalsFuncsUtf8Exports`, which only adds
-  `NameBytesOK` (UTF-8 byte length below the `u32` bound) for each export name. It goes through
+  `canonicalReadback?` on `TypeImportsMemoriesGlobalsFuncsUtf8Exports`, which **replaces**
+  `ExportModule`'s `NameOK` on export names with `NameBytesOK` (UTF-8 byte length below the `u32`
+  bound); there is no printable condition on export names. Relative to the name-unrestricted
+  S-expression statement above, the text theorem adds only that byte bound. It goes through
   `WatProfileBytes` and `canonicalReadback_of_parserComplete_bytes`.
 
 Import names keep `NumericImportOK` (printable `NameOK`), and data segments are not part of this
