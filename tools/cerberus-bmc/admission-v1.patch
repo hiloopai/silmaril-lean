@@ -1,0 +1,134 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -453,6 +453,8 @@
+   let cat_entries : (string * int * int * Expr.expr * bool) list ref = ref []
+   type installed_slice = { queue : Expr.expr list; prefix : int; common : int; generic : int;
+                            rows : row list;
++                           admission_roots : Expr.expr list;
++                           admission_maps : Expr.expr list;
+                            cat : (string * int * int * int * Expr.expr) list }
+   let installed_slice : installed_slice option ref = ref None
+   let reset () = report := None; cat_entries := []; installed_slice := None
+@@ -741,8 +743,14 @@
+            | [i,_] when prefix + i < Array.length q && Expr.equal e q.(prefix + i) -> Some (key,a,b,i,e)
+            | _ -> reject "CAT/installed memory slice identity") cat in
+          if List.length attached = 0 then reject "missing installed CAT slice";
++                  let admission = Sys.getenv_opt "SILMARIL_BMC_ADMISSION_V1" <> None in
++         let admission_roots = if not admission then [] else
++           List.concat_map (fun (_,xs) -> List.map snd xs) groups @ List.map (fun (_,_,e) -> e) locations @
++           List.map (fun (_,_,_,_,e) -> e) attached in
++         let admission_maps = if not admission then [] else
++           List.filter_map (fun (_,_,_,e,installed) -> if installed then None else Some e) cat in
+          installed_slice := Some {queue;prefix;common=common_count;generic=List.length generic;rows;
+-           cat=List.sort (fun (k,a,b,_,_) (l,c,d,_,_) -> compare (k,a,b) (l,c,d)) attached}
++           admission_roots;admission_maps;cat=List.sort (fun (k,a,b,_,_) (l,c,d,_,_) -> compare (k,a,b) (l,c,d)) attached}
+        end);
+       (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
+        | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
+@@ -795,7 +803,8 @@
+                  mutable source : return_source option; mutable track : (Expr.expr * Expr.expr * Expr.expr) list;
+                  mutable sample : sample option; mutable models : observation list;
+                  mutable checkpoint : Model.model option; mutable projected : string list;
+-                 mutable raw_bindings : Expr.expr list option; mutable returns : string list }
++                 mutable raw_bindings : Expr.expr list option; mutable returns : string list;
++                 mutable admissions : string list }
+   let state : state option ref = ref None
+   let original s = List.concat_map (fun r -> r.observed) s.batches
+   let blocks s = List.rev_map (fun r -> r.block) s.models
+@@ -813,7 +822,7 @@
+       let initial = Solver.get_assertions solver in
+       state := Some {solver; function_key = symbol_to_int fn;
+         batches = [{role="initial";input=initial;observed=initial}];
+-        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]; raw_bindings=None; returns=[]}
++        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]; raw_bindings=None; returns=[]; admissions=[]}
+     end
+   let added solver role input =
+     if enabled () then begin
+@@ -1003,6 +1012,63 @@
+       tack "constants" [packed Fun.id values]] in
+     let form = tack "execution" (fields @ tables ()) in
+     s.returns <- form :: s.returns
++  let admitting () = Sys.getenv_opt "SILMARIL_BMC_ADMISSION_V1" <> None
++  let capture_admission s (m : sample) model ret =
++    let open MemoryAssertionCapture in
++    let slice = match !installed_slice with Some x -> x | None -> fail "admission memory queue" in
++    let picked role local = role = "bind-let" || role = "return" || role = "impl" && List.mem local [2;18] in
++    let memory = slice.admission_roots in
++    require (memory <> []) "admission memory roots";
++    let rec batch start = function
++      | [] -> []
++      | b::bs -> List.filter_map Fun.id (List.mapi (fun i e ->
++          if picked b.role i || b.role = "memory" && List.exists (Expr.equal e) memory then begin
++            require (Expr.equal e (List.nth m.queue (start+i))) "admission installed root slot identity";
++            Some (start+i,b.role,i,e)
++          end else None) b.observed) @ batch (start+List.length b.observed) bs in
++    let slots = batch 0 s.batches in
++    let source = ret :: List.concat_map (fun (_,_,_,e,g,p,v) -> [e;g;p;v]) slice.rows @
++      List.rev_map fst m.projection_reads @ slice.admission_maps in
++    let _,_,term,tables = ast_table () in
++    let rec ground e = match AST.get_ast_kind (Expr.ast_of_expr e) with
++      | Z3enums.NUMERAL_AST -> Arithmetic.is_int e
++      | Z3enums.APP_AST -> (match FuncDecl.get_decl_kind (Expr.get_func_decl e) with
++        | Z3enums.OP_TRUE | Z3enums.OP_FALSE -> true
++        | Z3enums.OP_DT_CONSTRUCTOR -> List.for_all ground (Expr.get_args e)
++        | _ -> false)
++      | _ -> false in
++    let value e = match Model.eval model e false with Some v when ground v ->
++      ignore (projection_eval model e); Some v | _ -> None in
++    let undecided e = match Model.eval model e false with Some v -> not (ground v) | None -> true in
++    let seen = Hashtbl.create 512 in
++    let rec cells e =
++      let id = ast_id e in
++      if Hashtbl.mem seen id then [] else begin
++        Hashtbl.add seen id ();
++        match AST.get_ast_kind (Expr.ast_of_expr e) with
++        | Z3enums.APP_AST ->
++          let args = Expr.get_args e in
++          let deeper = List.concat_map cells args in
++          let decl = Expr.get_func_decl e in
++          let k = FuncDecl.get_decl_kind decl in
++          let null_addr = k = Z3enums.OP_DT_ACCESSOR &&
++            Symbol.to_string (FuncDecl.get_name decl) = "get_addr" &&
++            (match args with [p] -> (match Model.eval model p false with Some v when ground v ->
++              Symbol.to_string (FuncDecl.get_name (Expr.get_func_decl v)) = "null_pnvi" | _ -> false) | _ -> false) in
++          if k <> Z3enums.OP_UNINTERPRETED && not null_addr then deeper else
++            let args_values = List.map value args in
++            let missing = List.exists (function None -> true | _ -> false) args_values in
++            let entry = if missing || undecided e then tack "unobserved" [term e]
++              else tack "observed" [term e;packed term (List.map Option.get args_values);term (Option.get (value e))] in
++            entry :: deeper
++        | Z3enums.NUMERAL_AST -> []
++        | _ -> fail "admission expects selected ground terms"
++      end in
++    let items = List.concat_map cells (List.map (fun (_,_,_,e) -> e) slots @ source) in
++    let num = string_of_int in
++    let roots = packed (fun (i,k,j,e) -> packed Fun.id [num i;k;num j;term e]) slots in
++    let form = [num (List.length s.models);tack "slots" [roots];tack "cells" [packed Fun.id items]] in
++    s.admissions <- tack "execution" (form @ tables ()) :: s.admissions
+   let finish_model solver model ret returned block_input block =
+     if enabled () then begin
+       let s = get solver in
+@@ -1013,6 +1079,7 @@
+         "return source/evaluation/execution identity";
+       let number = signed_result evaluated in
+       if returning () then capture_return s m model ret returned;
++      if admitting () then capture_admission s m model ret;
+       let checks = m.queue @ List.map (fun (p,_,_) -> p) s.track in
+       (* Take all no-completion checks before the first completing evaluation. *)
+       let plain = List.map (true_value model) checks in
+@@ -1120,6 +1187,15 @@
+         require (String.length wire <= 128 * 1024) "return receipt size";
+         let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+         Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
++      (match Sys.getenv_opt "SILMARIL_BMC_ADMISSION_V1" with None -> () | Some path ->
++        require (projecting () && returning () && List.length s.admissions = List.length s.models)
++          "admission receipt iteration inventory";
++        let wire = String.concat "\n" ("(admission-v1" :: "(stage generic-model-before-block)" ::
++          "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)" :: tack "function-key" [num s.function_key] ::
++          List.rev s.admissions @ [")\n"]) in
++        require (String.length wire <= 256 * 1024) "admission receipt size";
++        let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++        Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
+       state := None
+     end
+ end

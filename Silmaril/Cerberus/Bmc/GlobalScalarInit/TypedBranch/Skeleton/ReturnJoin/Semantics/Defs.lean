@@ -24,7 +24,9 @@ def apply (v : Valuation) : PointerSupport.Semantics.Algebra Value := fun op nam
     if s = ExactRf.vint ∧ name = wireName "unspecified_Int" then some (.loadedInt (.unspecified ty)) else base
   | "constructor", [] =>
     if name = wireName "int_ibty" ∧ s = PointerSupport.datatype "IntegerBaseType" then
-      some (.typeValue (.integerBase .int)) else base
+      some (.typeValue (.integerBase .int))
+    else if name = wireName "bool_ity" ∧ s = PointerSupport.datatype "IntegerType" then
+      some (.typeValue (.integerType .bool)) else base
   | "constructor", [.typeValue a] => do
     let k ← if s = ExactRf.ctype then some TermSort.ctype
       else if s = PointerSupport.datatype "BasicType" then some TermSort.basicType

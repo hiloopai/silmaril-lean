@@ -137,12 +137,18 @@ structure Core (s : Slice) where
   ret : s.tree binding.installed (eq retTerm (rhsTree minusOne)) = true
   unpack : s.tree destruct.installed destructTree = true
   loadEq : s.tree load.installed (eq inputTerm primitiveTerm) = true
+  slotsMem : binding ∈ s.slots ∧ destruct ∈ s.slots ∧ load ∈ s.slots
+
+def Slice.slotWithMem (s : Slice) (r : String) (i : Nat) : Option {q // q ∈ s.slots} :=
+  match h : s.slot r i with
+  | none => none
+  | some q => some ⟨q,List.mem_of_find?_eq_some h⟩
 
 def core (s : Slice) : Option (Core s) := do
   let m ← s.intRef (-1)
-  let binding ← s.slot "return" 1
-  let destruct ← s.slot "bind-let" 5
-  let load ← s.slot "bind-let" 7
+  let ⟨binding,hb⟩ ← s.slotWithMem "return" 1
+  let ⟨destruct,hdm⟩ ← s.slotWithMem "bind-let" 5
+  let ⟨load,hlm⟩ ← s.slotWithMem "bind-let" 7
   match hn : s.ast.terms[m]? with
   | some (.int n) =>
     if hz : n = -1 then
@@ -151,7 +157,8 @@ def core (s : Slice) : Option (Core s) := do
           if hr : s.tree binding.installed (eq retTerm (rhsTree m)) = true then
             if hd : s.tree destruct.installed destructTree = true then
               if hl : s.tree load.installed (eq inputTerm primitiveTerm) = true then
-                some ⟨m,binding,destruct,load,hz ▸ hn,h0,h1,hr,hd,hl⟩ else none
+                some ⟨m,binding,destruct,load,hz ▸ hn,h0,h1,hr,hd,hl,hb,hdm,hlm⟩
+              else none
             else none
           else none
         else none

@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Check.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
@@ -9,7 +9,7 @@ import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Check.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -17,8 +17,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD [EXACT_RF [CAT_SOURCE [ENUMERATOR [PROJECTED [RETURN]]]]]]]]]]]]")
-  unless extras.length ≤ 12 do throw (IO.userError "too many capture files")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD [EXACT_RF [CAT_SOURCE [ENUMERATOR [PROJECTED [RETURN [ADMISSION]]]]]]]]]]]]]")
+  unless extras.length ≤ 13 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -82,19 +82,19 @@ public def main (args : List String) : IO Unit := do
                   throw (IO.userError "pointer slot attribution")
                 let some w := TypedBranch.Skeleton.WritePayload.decode (← IO.FS.readFile path) |
                   throw (IO.userError "write payload capture syntax")
-                let some _ := TypedBranch.Skeleton.WritePayload.link attributed w |
+                let some writeLink := TypedBranch.Skeleton.WritePayload.link attributed w |
                   throw (IO.userError "write operand, BindLet scope, or wval attachment")
                 IO.println s!"checked {w.producers.length} payload BindLets and four Common wval equations (not evaluated)"
                 if let path :: cat := rf then
-                  let some r := TypedBranch.Skeleton.ExactRf.decode (← IO.FS.readFile path) |
+                  let some exactRf := TypedBranch.Skeleton.ExactRf.decode (← IO.FS.readFile path) |
                     throw (IO.userError "exact RF capture syntax")
-                  let some lr := TypedBranch.Skeleton.ExactRf.link joint m r |
+                  let some lr := TypedBranch.Skeleton.ExactRf.link joint m exactRf |
                     throw (IO.userError "Event inventory or exact Common RF trees")
-                  IO.println s!"checked {r.constructors.length} actual Event constructors and both full RF clauses (not evaluated)"
+                  IO.println s!"checked {exactRf.constructors.length} actual Event constructors and both full RF clauses (not evaluated)"
                   if let path :: receipt := cat then
                     let some co := TypedBranch.Skeleton.CatSource.decode (← IO.FS.readFile path) |
                       throw (IO.userError "CAT source capture syntax")
-                    unless TypedBranch.Skeleton.CatSource.check lr co do
+                    let some catLink := TypedBranch.Skeleton.CatSource.link lr co |
                       throw (IO.userError "CAT sources, installed queue attachment, or RF prefix identity")
                     IO.println s!"checked {co.entries.length} CAT source roots and mapping references (not evaluated)"
                     if let path :: projected := receipt then
@@ -104,18 +104,39 @@ public def main (args : List String) : IO Unit := do
                         throw (IO.userError "enumerator queue, return, or block-history receipt")
                       IO.println s!"checked {e.iterations.length} enumerator receipt(s), {e.slots.length} original slots, {e.tracked.length} tracked payloads (observer revalidation; no model replay in Lean)"
                       if let path :: returnFiles := projected then
-                        let some p := TypedBranch.Skeleton.Projected.decode (← IO.FS.readFile path) |
+                        let some projection := TypedBranch.Skeleton.Projected.decode (← IO.FS.readFile path) |
                           throw (IO.userError "projected execution capture syntax")
-                        unless TypedBranch.Skeleton.Projected.check p e co d u do
+                        unless TypedBranch.Skeleton.Projected.check projection e co d u do
                           throw (IO.userError "projected actions, relations, blocker, or receipt attachment")
                         IO.println "checked active/projected execution and positive-edge blocker readouts; observed primitive and return values agree"
-                        if let [path] := returnFiles then
+                        if let path :: admissionFiles := returnFiles then
                           let some r := TypedBranch.Skeleton.ReturnJoin.decode (← IO.FS.readFile path) |
                             throw (IO.userError "return slice syntax")
-                          unless r.functionKey == p.functionKey && r.slices.length == p.executions.length &&
-                              (r.slices.zip (e.iterations.zip p.executions)).all (fun (s,it,g) =>
+                          unless r.functionKey == projection.functionKey && r.slices.length == projection.executions.length &&
+                              (r.slices.zip (e.iterations.zip projection.executions)).all (fun (s,it,g) =>
                                 TypedBranch.Skeleton.ReturnJoin.exact s &&
                                 (TypedBranch.Skeleton.ReturnJoin.core s).isSome &&
                                 TypedBranch.Skeleton.ReturnJoin.agrees s e it g) do
                             throw (IO.userError "return expression, installed converter or receipt attachment")
                           IO.println "checked original return expression and installed converter/row-5 slice (structural join)"
+                          if let [path] := admissionFiles then
+                            let some a := TypedBranch.Skeleton.Admission.decode (← IO.FS.readFile path) |
+                              throw (IO.userError "admission syntax")
+                            unless a.functionKey == projection.functionKey && a.slices.length == e.iterations.length do
+                              throw (IO.userError "admission function/iteration inventory")
+                            let some rf' := TypedBranch.Skeleton.ExactRf.Semantics.attach lr |
+                              throw (IO.userError "admission RF attribution")
+                            let some wr := TypedBranch.Skeleton.WritePayload.Semantics.attach writeLink |
+                              throw (IO.userError "admission write attribution")
+                            if hc : k.shape.body.compare = 17 then
+                              for (s,it,ret,graph) in a.slices.zip (e.iterations.zip (r.slices.zip projection.executions)) do
+                                let inputs : TypedBranch.Skeleton.Admission.Inputs := ⟨g,b,p,c,w,exactRf,co,ret,graph⟩
+                                let some core := TypedBranch.Skeleton.ReturnJoin.core ret | throw (IO.userError "return core")
+                                let some table := TypedBranch.Skeleton.Admission.check s e it inputs |
+                                  throw (IO.userError "shared valuation did not satisfy the attached slices or readouts")
+                                if ok : TypedBranch.Skeleton.Admission.check s e it inputs = some table then
+                                  have _closed := TypedBranch.Skeleton.Admission.sourceAndReturn s e it inputs table ok
+                                    catLink rf' attributed wr target hc core
+                                  IO.println s!"one admitted valuation ({table.length} keys including declared unobserved keys): selected slices and full projected readouts agree; original return follows from the installed binding"
+                                else throw (IO.userError "admission result changed")
+                            else throw (IO.userError "expected the pinned comparison 17")
