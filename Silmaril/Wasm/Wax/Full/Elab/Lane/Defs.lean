@@ -400,14 +400,19 @@ decreasing_by
   have := holeEvents.children_sizeOf_lt c.2
   simp only [Instr.mk.sizeOf_spec]; omega
 
+/-- The first emitted value followed by a hole, in an event list: the rule of `before_hole`,
+shared by the verdict (`beforeHole`, on the witness) and the reported location
+(`beforeHolePos`, on the declared-order event model). -/
+def firstBeforeHole (ev : List (Bool × Loc)) : Option Loc :=
+  match ev.findIdx? (!·.1) with
+  | some k => if (ev.drop k).any (·.1) then some ev[k]!.2 else none
+  | none => none
+
 /-- The emitted instruction that precedes a hole of the statement (`before_hole`), in the order
 witness (`witnessEvents`): inside a struct literal, the declared order is checked when the
 literal is elaborated (`Elab.GC.structHoles`). -/
 def beforeHole (i : Instr Loc) : Option Loc :=
-  let ev := witnessEvents i
-  match ev.findIdx? (!·.1) with
-  | some k => if (ev.drop k).any (·.1) then some ev[k]!.2 else none
-  | none => none
+  firstBeforeHole (witnessEvents i)
 
 /-! ### The position `before_hole` reports
 
@@ -415,9 +420,11 @@ def beforeHole (i : Instr Loc) : Option Loc :=
 upstream reports. Upstream reports the first value **emitted** before a hole, and a struct
 literal emits its fields in declared order, which the witness does not know. When every
 struct literal of the statement resolves to a type by syntax alone, `declaredOrderEvents`
-is the statement's events in emission order, and the position is read from it
-(`beforeHolePos`). Otherwise it keeps the witness's position. This changes only the
-location of the `before_hole` diagnostic, never whether it is reported, nor its message. -/
+gives a **syntax-derived model** of the statement's emission order, and the position is read
+from it (`beforeHolePos`); otherwise the witness's position is kept. The model is not proved
+to match elaboration's emission order: that agreement is checked on fixtures
+(`tests/wax-full/gc/holes/positions.txt`, `Lower.GC.Tests`). Either way only the location of
+the `before_hole` diagnostic depends on it, never whether it is reported, nor its message. -/
 
 /-- The declared type tables, as the gc lane reads them (`GC.GCEnv.ofModuleEnv`): from the
 recorded recursion groups, else reconstructed from the flat list. -/
@@ -433,17 +440,21 @@ def fieldRefName? (ft : FieldType) : Option Ident :=
   | .value (.ref ⟨_, .type_ x⟩) | .value (.ref ⟨_, .exact x⟩) => some x
   | _ => none
 
-/-- The emission events of a statement **in declared order** (`holeEvents` with each struct
-literal's fields in its type's order, a punned field counting as an emitted value), or `none`
-when that order is not known by syntax alone:
+/-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
+with each struct literal's fields in its type's order, a punned field counting as an emitted
+value), or `none` when that order is not known by syntax alone. It does not type anything,
+and is not proved to match elaboration:
 * a `.struct` literal is resolved as `construct?` resolves it (`GC.TypeTable.structName?`):
   its written name, else its unique field set, else the type of the enclosing literal's field
   it fills. Other expected types (an annotation, a call parameter, an array element) are not
   followed, so a literal they alone resolve gives `none`;
-* the literal's fields must be exactly its type's, each once, and its type must have no
-  descriptor clause; otherwise elaboration rejects it, and the position stays the
-  witness's. A field value of the wrong type is not seen here: elaboration would reject it,
-  but `before_hole` is reported first, as on main, now at the declared-order position;
+* it gives `none` for the failures it can see by syntax and type lookup: a malformed field
+  *shape* (fields not exactly the type's, each once), a name that is not a declared struct,
+  and a type with a descriptor clause (allocated without one). These are failures
+  `construct?` would report, and the position stays the witness's. It does **not** detect
+  every literal elaboration rejects: a field value of the wrong type, for one, is not seen,
+  so such a statement (still rejected with `before_hole` first, as on main) reports the
+  declared-order position;
 * a descriptor allocation (`.structDesc`) gives `none`: its type comes from typing the
   descriptor.
 
@@ -492,12 +503,6 @@ decreasing_by
        subst hd
        have := holeEvents.children_sizeOf_lt c.2
        simp only [Instr.mk.sizeOf_spec]; omega)
-
-/-- The first emitted value followed by a hole, in an event list (the rule of `beforeHole`). -/
-def firstBeforeHole (ev : List (Bool × Loc)) : Option Loc :=
-  match ev.findIdx? (!·.1) with
-  | some k => if (ev.drop k).any (·.1) then some ev[k]!.2 else none
-  | none => none
 
 /-- The location `before_hole` reports, once `beforeHole i = some l` has rejected the
 statement: the first value emitted before a hole in declared order, when that order is known

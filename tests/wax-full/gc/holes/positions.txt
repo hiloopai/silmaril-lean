@@ -14,6 +14,8 @@
 # field, unbound name, a type with a descriptor clause, a field value of the wrong type). Both
 # reject, and wax-full-lean still reports `before_hole` first, as on main, while upstream
 # reports the literal's own error; `Lower.GC.Tests` pins wax-full-lean's position for these.
+# The model sees the field shape, the type lookup and the descriptor clause (position kept),
+# not the field value's type (`ctl_type_mismatch` reports the declared-order position).
 #!decl type P = {a: i32, b: i32};
 #!decl type Q = {p: &P, k: i32};
 #!decl type U = {u: i32, v: i32};

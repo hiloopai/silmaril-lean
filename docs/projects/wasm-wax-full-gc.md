@@ -188,16 +188,21 @@ emitted before it lies inside the literal, written out of declared order
 (`1; {P| b: 2, a: 1}.a + _`), upstream reports the first value in declared order (8:33), the
 witness the first in source order (8:27). `seqWith` still decides with `beforeHole`, before
 elaborating, with the same message; only the location comes from `beforeHolePos`:
-- `declaredOrderEvents` lists the statement's events with each literal's fields in declared
-  order. It resolves a literal as `construct?` does, through the shared
+- `declaredOrderEvents` is a syntax-derived event model: the statement's events with each
+  literal's fields in declared order. It is not proved to match elaboration's emission order;
+  fixtures check it. It resolves a literal as `construct?` does, through the shared
   `TypeTable.structName?` (written name, then unique field set, then expected type), where
   the expected type is the enclosing literal's field type. It is total and pure, reading only
   `ModuleEnv.typeTable`, the table `GCEnv.ofModuleEnv` builds.
 - **Fallback.** It returns `none`, and the witness's location is kept, when a literal is
   resolved only by another expected type (a call parameter, an array element, an annotation),
-  for a descriptor allocation (typed by its descriptor), and for a literal that elaboration
-  rejects (fields not exactly its type's, unbound name, a type with a descriptor clause).
-  The resolver is not generalized to these.
+  for a descriptor allocation (typed by its descriptor), and for the failures it sees by
+  syntax and type lookup: a malformed field shape (fields not exactly the type's, each once),
+  a name that is not a declared struct, a type with a descriptor clause. It does not detect
+  every literal elaboration rejects: with a field value of the wrong type, `before_hole` is
+  still reported first, at the declared-order position. The resolver is not generalized.
+- `beforeHole` and `beforeHolePos` share one rule, `firstBeforeHole`, on the witness and on
+  the model respectively.
 - `Elab.Lane.Thms`: `beforeHole_failure` (the failing action raises the same message at
   `beforeHolePos` whatever the state) and `beforeHolePos_fallback`. `GC.Types.Thms`: the
   resolution order of `structName?`.
