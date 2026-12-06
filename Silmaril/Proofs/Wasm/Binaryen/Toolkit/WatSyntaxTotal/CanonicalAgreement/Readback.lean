@@ -30,7 +30,8 @@ theorem parseSupported?_canonical_eq {m m' : Wasm.Module} {x : Text.SExp}
     (hx : moduleSyntax? m = some x) (h : parseSupported? x = some m') : m' = m :=
   moduleT_eq (parseSupported?_sound h) (moduleSyntax?_sound hx)
 
-theorem parseSupported?_eq_supportedWith : parseSupported? = supportedWith parseCanonical? := by
+theorem parseSupported?_eq_supportedWith :
+    parseSupported? = supportedWith (parseCanonicalWith? .extended) := by
   funext x
   rfl
 

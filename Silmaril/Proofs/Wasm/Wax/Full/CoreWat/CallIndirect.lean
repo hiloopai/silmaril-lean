@@ -88,7 +88,7 @@ theorem parseCanonical_canon_extended : parseCanonicalWith? .extended canonTree 
 
 theorem parseCanon_ci : parseSupported? canonTree = some ciModule := by
   unfold parseSupported?
-  rw [parseCanonical_canon]
+  rw [parseCanonical_canon_extended]
   rfl
 
 /-! ## The context-dependent type use, the profile and the exact round trip -/

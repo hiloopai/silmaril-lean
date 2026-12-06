@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Context
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ParserDispatcher
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.CanonicalPolicy
 
 @[expose] public section
 
@@ -69,7 +70,7 @@ theorem parseSupported_typeOnly_of {ps rs : List ValType} {x : Text.SExp}
     rw [parseModule_typeOnly_of hp]
     simp [hs]
   unfold parseSupported?
-  rw [hc]
+  rw [parseCanonicalWith?_mono _ hc]
 
 /-- **Syntax-tree read-back.** The canonical tree of a singleton numeric function type module
 exists and the production parser returns exactly that module from it. -/

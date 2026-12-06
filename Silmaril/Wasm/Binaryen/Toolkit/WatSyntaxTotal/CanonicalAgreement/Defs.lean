@@ -8,7 +8,7 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSource
 
 `parseSupported?` tries the canonical parser and otherwise the certified `Source.module?`
 fallback. `supportedWith P` is that same composition for an arbitrary candidate canonical parser
-`P`; `parseSupported? = supportedWith parseCanonical?` holds by definition
+`P`; `parseSupported? = supportedWith (parseCanonicalWith? .extended)` holds by definition
 (`parseSupported?_eq_supportedWith`).
 
 Two properties of a candidate are what a canonical-parser change must establish:

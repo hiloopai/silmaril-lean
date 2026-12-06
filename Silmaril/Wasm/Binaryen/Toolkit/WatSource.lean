@@ -2189,10 +2189,10 @@ end Silmaril.Wasm.Binaryen.Toolkit.Wat.Source
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat
 
-/-- Retain the original canonical fast path, with source-directed certified
-elaboration for ordinary named and abbreviated WAT. -/
+/-- Retain the original canonical fast path (with `CanonicalPolicy.extended`), with
+source-directed certified elaboration for ordinary named and abbreviated WAT. -/
 def parseSupported? (x : Text.SExp) : Option Wasm.Module :=
-  match parseCanonical? x with
+  match parseCanonicalWith? .extended x with
   | some m => some m
   | none => (Source.module? x).map Subtype.val
 
@@ -2200,7 +2200,7 @@ theorem parseSupported?_sound {x : Text.SExp} {m : Wasm.Module}
     (h : parseSupported? x = some m) : Text.Core.ModuleT x m := by
   unfold parseSupported? at h
   split at h
-  · cases h; exact parseCanonical?_sound (by assumption)
+  · cases h; exact parseCanonicalWith?_sound (by assumption)
   · obtain ⟨source, _, h⟩ := Option.map_eq_some_iff.mp h
     subst m
     exact source.2

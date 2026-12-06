@@ -12,8 +12,9 @@ take a trailing optional `(p : CanonicalPolicy := {})`, and `parseCanonicalWith?
 policy-explicit top. The public `parseCanonical? x := parseCanonicalWith? {} x` keeps its
 original signature. The default `{}` disables every feature; `CanonicalPolicy.extended` enables
 the fixed-arity `call_indirect x (type y)` and `return_call_indirect x (type y)` arms.
-Production (`parseSupported?`) still uses `parseCanonical?`, the disabled policy
-(`parseSupported?_eq_legacySupported`).
+Production (`parseSupported?`) uses `parseCanonicalWith? .extended`
+(`parseSupported?_eq_extendedSupported`); every former (disabled-policy) production success is
+preserved (`parseSupported?_preserves_legacy`).
 
 * **Monotonicity** (`parseCanonicalWith?_mono` and its components): every disabled-policy success
   is a success, with the same result, under any policy. It is proved by induction on fuel over the
@@ -81,9 +82,15 @@ theorem extendedSupported?_preserves {x : Text.SExp} {m : Wasm.Module}
     (h : legacySupported? x = some m) : extendedSupported? x = some m :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.extendedSupported?_preserves h
 
-/-- Production currently uses the disabled policy. -/
-theorem parseSupported?_eq_legacySupported : parseSupported? = legacySupported? :=
-  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_eq_legacySupported
+/-- Production uses the extended policy. -/
+theorem parseSupported?_eq_extendedSupported : parseSupported? = extendedSupported? :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_eq_extendedSupported
+
+/-- **Every former (disabled-policy) production success is a `parseSupported?` success, on all
+inputs.** -/
+theorem parseSupported?_preserves_legacy {x : Text.SExp} {m : Wasm.Module}
+    (h : legacySupported? x = some m) : parseSupported? x = some m :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_preserves_legacy h
 
 theorem extendedSupported?_sound {x : Text.SExp} {m : Wasm.Module}
     (h : extendedSupported? x = some m) : Text.Core.ModuleT x m :=

@@ -9,8 +9,8 @@ public meta import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.CanonicalExtens
 A table-free module whose functions use `call_indirect 0 (type 0)` and
 `return_call_indirect 0 (type 0)`. Its canonical tree is rejected by the legacy policy and
 accepted by `CanonicalPolicy.extended`, which returns exactly the module. `parseSupported?`
-(unchanged, disabled policy) reads it through the fallback; `extendedSupported?` through the
-canonical path; both give the module. These are
+(extended policy) reads it through the canonical path; `legacySupported?` (the former production
+composition) needs the fallback; both give the module. These are
 executable `#guard`s, not kernel proofs: the canonical parser reads numerals with core
 `String.toNat?`, which the kernel does not reduce. The read-back theorem for this fragment is a
 separate step. -/
@@ -43,9 +43,9 @@ def module : Wasm.Module :=
 #guard ((moduleSyntax? module).bind (fun x => parseCanonical? x)).isNone
 #guard ((moduleSyntax? module).bind (parseCanonicalWith? .extended)).bind moduleSyntax? ==
   moduleSyntax? module
--- `parseSupported?` (fallback) and `extendedSupported?` (canonical) agree on the result.
+-- `parseSupported?` (canonical) and `legacySupported?` (fallback) agree on the result.
 #guard ((moduleSyntax? module).bind parseSupported?).bind moduleSyntax? == moduleSyntax? module
-#guard ((moduleSyntax? module).bind extendedSupported?).bind moduleSyntax? ==
+#guard ((moduleSyntax? module).bind legacySupported?).bind moduleSyntax? ==
   moduleSyntax? module
 
 end Silmaril.Wasm.Binaryen.Toolkit.Wat.Total.CanonicalExtensionExample

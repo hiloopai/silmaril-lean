@@ -165,7 +165,7 @@ theorem parseCanonical_canon_extended : parseCanonicalWith? .extended canonTree 
 
 theorem parseCanon_br : parseSupported? canonTree = some brModule := by
   unfold parseSupported?
-  rw [parseCanonical_canon]
+  rw [parseCanonical_canon_extended]
   rfl
 
 /-! ## Canonical text and the exact round trip -/

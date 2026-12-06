@@ -11,12 +11,11 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.CanonicalAgreement.R
   therefore only needs to prove *success*, by either the canonical parser or the fallback.
 * **Preservation transfer** (`supportedWith_preserves`): a sound candidate canonical parser `Q`
   that returns every result of `P` preserves every successful `supportedWith P` result on **all**
-  inputs, through the unchanged fallback and `ModuleT` determinism. Today's composition is
-  `supportedWith parseCanonical?` (`parseSupported?_eq_supportedWith`), and today's canonical
-  parser is sound (`canonicalSound_parseCanonical`).
+  inputs, through the unchanged fallback and `ModuleT` determinism. The production composition is
+  `supportedWith (parseCanonicalWith? .extended)` (`parseSupported?_eq_supportedWith`); the
+  canonical parser is sound under every policy (`CanonicalExtension.canonicalSound_policy`).
 
-No parser is changed here. A concrete canonical extension still has to prove
-`CanonicalExtends` for the two concrete parsers.
+The extension from the disabled to the extended policy is proved in `CanonicalExtension`.
 -/
 
 @[expose] public section
@@ -31,7 +30,7 @@ theorem parseSupported?_canonical_eq {m m' : Wasm.Module} {x : Text.SExp}
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_canonical_eq hx h
 
 theorem parseSupported?_eq_supportedWith :
-    Wat.parseSupported? = supportedWith Wat.parseCanonical? :=
+    Wat.parseSupported? = supportedWith (Wat.parseCanonicalWith? .extended) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseSupported?_eq_supportedWith
 
 theorem canonicalSound_parseCanonical : CanonicalSound Wat.parseCanonical? :=

@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeList.Defs
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Context
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
+public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.CanonicalPolicy
 
 @[expose] public section
 
@@ -90,7 +91,7 @@ theorem parseSupported_of_canonical {x : Text.SExp} {m : Wasm.Module}
     rw [hm]
     simp [hs]
   unfold parseSupported?
-  rw [hc]
+  rw [parseCanonicalWith?_mono _ hc]
 
 /-- **Syntax-tree read-back.** The canonical module tree wraps the field trees produced by the
 type production, and `Wat.parseSupported?` returns exactly the module from it. -/

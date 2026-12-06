@@ -66,7 +66,7 @@ theorem parseF?_eq : parseF? = parseSupported? := by
   funext x
   unfold parseF? parseSupported?
   rw [moduleF?_eq]
-  cases parseCanonical? x <;> rfl
+  cases parseCanonicalWith? .extended x <;> rfl
 
 /-- **The faster elaborator is sound for the Core text grammar.** -/
 theorem parseF?_sound {x : SExp} {m : Wasm.Module} (h : parseF? x = some m) :
