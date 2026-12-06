@@ -24,6 +24,15 @@ structure Valuation where
 def Valuation.base (v : Valuation) : Int := v.address (wireName baseName)
 def Valuation.decision (v : Valuation) : Bool := v.guard.bool (wireName decisionName)
 
+def rowPtr (v : Valuation) (i : Fin Branch.Rows) : Pointer :=
+  match i.val with
+  | 0 => ⟨1,v.base⟩
+  | 1 => v.pointer (wireName "_509_511!72")
+  | 2 => v.pointer (wireName "_501_518!79")
+  | 3 => v.pointer (wireName "_502_546!107")
+  | 4 => v.pointer (wireName "_504_558!119")
+  | _ => v.pointer (wireName "_506_570!131")
+
 def active (v : Valuation) (i : Fin Branch.Rows) : Bool :=
   match Branch.Row.ofIndex i with
   | .yes => v.decision

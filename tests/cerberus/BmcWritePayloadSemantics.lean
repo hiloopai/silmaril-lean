@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Defs
 
@@ -8,10 +9,13 @@ open TypedBranch TypedBranch.Skeleton
 open GuardBinding.Semantics.Decision
 open WritePayload.Semantics (Valuation LoadedTy signedInt)
 
+namespace CerberusBmcTest
+
 private def select {α : Type} (xs : List (String × α)) (fallback : α) (n : String) : α :=
   ((xs.map fun (key,v) => (wireName key,v)).lookup n).getD fallback
 
-private def sample (z : Int) (inactiveUnspecified wrongResult wrongField : Bool) : Valuation :=
+public def sampleWrites (z : Int) (inactiveUnspecified wrongResult wrongField : Bool) :
+    WritePayload.Semantics.Valuation :=
   let chosen := z == 17
   let x : Int := if chosen then 1 else 0
   let y : Int := if chosen then 0 else 1
@@ -46,6 +50,8 @@ private def sample (z : Int) (inactiveUnspecified wrongResult wrongField : Bool)
       | 4 => .int (if chosen then inactiveValue else selectedValue)
       | _ => .other 0⟩
 
+end CerberusBmcTest
+
 private def checked (z : Int) (inactiveUnspecified wrongResult wrongField wrongInactive : Bool := false) :
     Option (Bool × Bool × Bool × LoadedTy) := do
   let c ← TypedBranch.decode (include_str "fixtures/global-reader-branch-typed-v1.sexp")
@@ -67,7 +73,7 @@ private def checked (z : Int) (inactiveUnspecified wrongResult wrongField wrongI
   let _ ← WritePayload.Semantics.attach w
   let selected := if z == 17 then 3 else 4
   let inactive := if z == 17 then 4 else 3
-  let good := sample z inactiveUnspecified wrongResult wrongField
+  let good := CerberusBmcTest.sampleWrites z inactiveUnspecified wrongResult wrongField
   let v := if wrongInactive then {good with wval := fun i => if i == inactive then .other 40 else good.wval i}
     else good
   let setup := decide (GuardBinding.Semantics.observe v.guard b.min.term = some (.bool true)) &&

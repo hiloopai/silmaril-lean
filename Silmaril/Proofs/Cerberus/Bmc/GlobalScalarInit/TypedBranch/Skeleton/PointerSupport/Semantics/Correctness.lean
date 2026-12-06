@@ -62,15 +62,6 @@ private theorem exact_eval (v : Valuation) (c : PointerSupport.Capture)
   cases tm <;> cases p <;> simp_all [exact,evalTerm,Option.any]
   exact foldMatchedProof Value.int (applyDecl v) c.ast _ _ _ h
 
-private def rowPtr (v : Valuation) (i : Fin Branch.Rows) : Pointer :=
-  match i.val with
-  | 0 => ⟨1,v.base⟩
-  | 1 => v.pointer (wireName "_509_511!72")
-  | 2 => v.pointer (wireName "_501_518!79")
-  | 3 => v.pointer (wireName "_502_546!107")
-  | 4 => v.pointer (wireName "_504_558!119")
-  | _ => v.pointer (wireName "_506_570!131")
-
 private def aliasPtr (v : Valuation) : Pointer := v.pointer (wireName "?_483!71")
 
 @[simp] private theorem ptr_not_bool : ptr ≠ .bool := by simp [ptr,datatype]
@@ -149,6 +140,11 @@ variable {t : TypedBranch.Capture} {o : Observations} {n : Nat} {u : Upstream} {
 theorem activityProof (s : Dependencies.StaticActivity k d g) (v : Valuation) (i : Fin Branch.Rows) :
     Activity.observed k v.guard i = some (.bool (active v i)) :=
   Activity.observedDecision s.activity s.decision.2.1 v.guard i
+
+theorem baseOperandProof (l : Attributed s m loc c) (v : Valuation) (sat : Holds v c)
+    (i : Fin Branch.Rows) : v.location.baseIndex i.val = (rowPtr v i).index := by
+  have hb := (exact_eval v c _ _ (l.terms i).2.1).symm.trans (sat i).2.1
+  simpa [span_eval] using hb
 
 theorem footprintProof (l : Attributed s m loc c) (v : Valuation) (sat : Holds v c)
     (i : Fin Branch.Rows) (h : Activity.observed k v.guard i = some (.bool true)) :

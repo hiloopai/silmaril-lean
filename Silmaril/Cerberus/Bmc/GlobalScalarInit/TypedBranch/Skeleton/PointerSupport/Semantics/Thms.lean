@@ -33,6 +33,11 @@ theorem observedActive (s : Dependencies.StaticActivity k d g) (v : Valuation) (
     Activity.observed k v.guard i = some (.bool (active v i)) :=
   activityProof s v i
 
+/-- The asserted base for each event is the index of its actual PNVI pointer. -/
+theorem Attributed.baseOperand (l : Attributed s m loc c) (v : Valuation) (sat : Holds v c)
+    (i : Fin Branch.Rows) : v.location.baseIndex i.val = (rowPtr v i).index :=
+  baseOperandProof l v sat i
+
 /-- An active upstream row shares the selected symbolic PNVI index and the
 four-byte inclusive span. This does not constrain the inactive arm. -/
 theorem Attributed.footprint (l : Attributed s m loc c) (v : Valuation) (sat : Holds v c)

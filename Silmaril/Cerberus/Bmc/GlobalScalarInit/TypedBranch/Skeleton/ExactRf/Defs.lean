@@ -52,10 +52,12 @@ def inventory (c : Capture) : Bool :=
 /-- An exact ordered AST tree with identity-bearing leaves. -/
 inductive Tree where
   | ref (sort : AstSort) (id : Nat)
+  | test (ctorSort : AstSort) (ctorName : String) (ctorDomain : List AstSort) (arg : Tree)
   | app (sort : AstSort) (op name : String) (parameters : List SE) (children : List Tree)
 
 def Tree.sort : Tree → AstSort
   | .ref s _ | .app s .. => s
+  | .test .. => .bool
 
 def app (s : AstSort) (op name : String) (xs : List Tree) : Tree := .app s op name [] xs
 def ua (s : AstSort) (name : String) (xs : List Tree := []) := app s "uninterpreted" name xs
@@ -67,11 +69,22 @@ def orT := b "or" "or"
 def eq (x y : Tree) := b "eq" "=" [x,y]
 def ite (s : AstSort) (x y z : Tree) := app s "ite" "if" [x,y,z]
 
+def testerCtor (a : MemoryAssertions.Capture) (ps : List SE) : Option MemoryAssertions.Declaration := do
+  let [.list [.atom "decl", id]] := ps | none
+  let d ← a.decls[← natural id]?
+  if d.op == "constructor" then some d else none
+
 def matchesTree (a : MemoryAssertions.Capture) : Nat → Nat → Tree → Bool
   | 0, _, _ => false
   | _+1, i, .ref s j => i == j && ((a.app i).any fun (d,_) => a.sorts[d.range]? == some s)
+  | n+1, i, .test s name dom x => (a.app i).any fun (d,ys) =>
+    d.op == "is" && d.name == wireName "is" && decide (a.sorts[d.range]? = some .bool) &&
+    d.domain.map (fun j => a.sorts[j]?) == [some s] &&
+    ((testerCtor a d.parameters).any fun tag => tag.name == wireName name && tag.parameters == [sym name] &&
+      a.sorts[tag.range]? == some s && tag.domain.map (fun j => a.sorts[j]?) == dom.map some) &&
+    (match ys with | [j] => matchesTree a n j x | _ => false)
   | n+1, i, .app s op name ps xs => (a.app i).any fun (d,ys) =>
-    d.op == op && d.name == wireName name && d.parameters == ps && a.sorts[d.range]? == some s &&
+    op != "is" && d.op == op && d.name == wireName name && d.parameters == ps && decide (a.sorts[d.range]? = some s) &&
     d.domain.map (fun id => a.sorts[id]?) ==
       (if op == "and" || op == "or" then [some .bool, some .bool] else xs.map (some ∘ Tree.sort)) &&
     ys.length == xs.length && (ys.zip xs).all fun (j,x) => matchesTree a n j x
@@ -79,13 +92,9 @@ def matchesTree (a : MemoryAssertions.Capture) : Nat → Nat → Tree → Bool
 def sortId (a : MemoryAssertions.Capture) (s : AstSort) : Option Nat :=
   (List.range a.sorts.size).find? fun i => a.sorts[i]? == some s
 
-def tag (a : MemoryAssertions.Capture) (s : AstSort) (name : String)
-    (domain : List AstSort) (x : Tree) : Option Tree := do
-  let ids := (List.range a.decls.size).filter fun i => (a.decls[i]?).any fun d =>
-    d.op == "constructor" && d.name == wireName name && d.parameters == [sym name] &&
-    a.sorts[d.range]? == some s && d.domain.map (fun j => a.sorts[j]?) == domain.map some
-  let [id] := ids | none
-  return .app .bool "is" "is" [.list [.atom "decl", .atom (toString id)]] [x]
+def uniqueConstructors (a : MemoryAssertions.Capture) : Bool :=
+  let keys := (a.decls.filter (·.op == "constructor")).toList.map (fun d => (d.name,d.range,d.domain))
+  keys == keys.eraseDups
 
 def eventType := datatype "EventType"
 def event := PointerSupport.event
@@ -105,45 +114,55 @@ def asBase (x : Tree) := acc base "_loaded_ty_base" "loaded_ty_base" x
 def asInt (x : Tree) := acc vint "_base_loaded_int" "base_loaded_int" (asBase x)
 def asArray := acc varray "_loaded_ty_array" "loaded_ty_array"
 
-def isBase (a : MemoryAssertions.Capture) := tag a loaded "loaded_ty_base" [base]
+def isBase := Tree.test loaded "loaded_ty_base" [base]
 
 /-- The full datatype case split. In particular a pointer and an array are
 checked even though the admitted active values eventually use only integers. -/
-def loadedTest (a : MemoryAssertions.Capture) (arr : AstSort) (unspec : Bool)
-    (x : Tree) : Option Tree := do
-  let bx ← isBase a x
-  let ix ← tag a base "base_loaded_int" [vint] (asBase x)
-  let px ← tag a base "base_loaded_ptr" [vptr] (asBase x)
-  let hasInt ← tag a vint (if unspec then "unspecified_Int" else "specified_Int")
+def loadedTest (arr : AstSort) (unspec : Bool) (x : Tree) : Tree :=
+  let bx := isBase x
+  let ix := Tree.test base "base_loaded_int" [vint] (asBase x)
+  let px := Tree.test base "base_loaded_ptr" [vptr] (asBase x)
+  let hasInt := Tree.test vint (if unspec then "unspecified_Int" else "specified_Int")
     [if unspec then ctype else .int] (asInt x)
-  let hasPtr ← tag a vptr ((if unspec then "unspecified_" else "specified_") ++ "Ptr_PNVI")
+  let hasPtr := Tree.test vptr ((if unspec then "unspecified_" else "specified_") ++ "Ptr_PNVI")
     [if unspec then ctype else ptr] (acc vptr "_base_loaded_ptr" "base_loaded_ptr" (asBase x))
-  let hasArray ← tag a varray ((if unspec then "unspecified_" else "specified_") ++ arrayName)
+  let hasArray := Tree.test varray ((if unspec then "unspecified_" else "specified_") ++ arrayName)
     [if unspec then ctype else arr] (asArray x)
-  return ite .bool (andT [bx,ix]) hasInt (ite .bool (andT [bx,px]) hasPtr hasArray)
+  ite .bool (andT [bx,ix]) hasInt (ite .bool (andT [bx,px]) hasPtr hasArray)
 
 /-- Shape of the actual Common implication, keeping both unspecified tests and
 all arms of the indexed selection and range/equality case split. -/
-def template (a : MemoryAssertions.Capture) (r : Row) : Option Tree := do
-  let arr := AstSort.array (← sortId a .int) (← sortId a base)
-  let rd := Tree.ref event r.event
-  let src := ua event "rf_inv!155" [rd]
+def source (rd : Tree) := ua event "rf_inv!155" [rd]
+
+def valueCondition (arr : AstSort) (rd readPtr : Tree) : Tree :=
+  let src := source rd
   let w := ua loaded "wval!156" [src]
   let off := app .int "sub" "-" [acc .int "get_index_pnvi" "addr_pnvi"
-    (acc addr "get_addr" "ptr_pnvi" (.ref ptr r.pointer)),
+    (acc addr "get_addr" "ptr_pnvi" readPtr),
     acc .int "get_index_pnvi" "addr_pnvi" (ua addr "addr!159" [src])]
   let arrVal := acc arr ("get_" ++ arrayName) ("specified_" ++ arrayName) (asArray w)
   let sel := app base "select" "select" [arrVal,off]
-  let indexed := ite loaded (← isBase a w) w (ctor loaded "loaded_ty_base" [sel])
+  let indexed := ite loaded (isBase w) w (ctor loaded "loaded_ty_base" [sel])
   let rv := rval rd
   let x := acc .int "get_Int" "specified_Int" (asInt rv)
-  let bounds := andT [← loadedTest a arr false rv, b "ge" ">=" [x,ua .int minName],
+  let bounds := andT [loadedTest arr false rv, b "ge" ">=" [x,ua .int minName],
     b "le" "<=" [x,ua .int maxName]]
-  return b "implies" "=>" [guard rd, andT [
+  ite .bool (orT [loadedTest arr true indexed, loadedTest arr true w]) bounds (eq rv indexed)
+
+def formulaWith (rd value : Tree) : Tree :=
+  let src := source rd
+  b "implies" "=>" [guard rd, andT [
     orT [eq (etype src) (ctor eventType "Store"), eq (etype src) (ctor eventType "RMW")],
-    ua .bool "same_loc!154" [rd,src],
-    ite .bool (orT [← loadedTest a arr true indexed, ← loadedTest a arr true w]) bounds (eq rv indexed),
-    guard src]]
+    ua .bool "same_loc!154" [rd,src], value, guard src]]
+
+def formula (arr : AstSort) (rd readPtr : Tree) : Tree :=
+  formulaWith rd (valueCondition arr rd readPtr)
+
+def arraySort (a : MemoryAssertions.Capture) : Option AstSort := do
+  return .array (← sortId a .int) (← sortId a base)
+
+def template (a : MemoryAssertions.Capture) (r : Row) : Option Tree := do
+  return formula (← arraySort a) (.ref event r.event) (.ref ptr r.pointer)
 
 def guardTerm : Nat → Tree
   | 3 => ua .bool PointerSupport.decisionName
@@ -163,7 +182,7 @@ def checkTrees (c : Capture) : Bool :=
   let names := (a.decls.filter (·.op == "uninterpreted")).toList.map (·.name)
   let sorts := a.sorts.toList
   let slots start := (List.range 6).map fun i => (i,start+i)
-  inventory c && names == names.eraseDups && sorts == sorts.eraseDups &&
+  inventory c && names == names.eraseDups && sorts == sorts.eraseDups && uniqueConstructors a &&
   testGroup a "rf" [(2,180),(5,181)] (template a) &&
   testGroup a "type" (slots 222) (fun r => some <| eq (etype (.ref event r.event))
     (ctor eventType (if r.read then "Load" else "Store"))) &&

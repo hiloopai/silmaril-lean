@@ -19,4 +19,4 @@ Use the pinned disposable overlay from [write-payload capture](cerberus-bmc-writ
 - `global-reader-branch-exact-rf-v1.sexp` SHA-256: `31abccc958b2c422d63d41733e05445001c09fb05d7b2b380646b1c2ef849d12`
 - `exact-rf-v1.patch` SHA-256: `eb5490f33025bf556189b13bec443c4be1858559319064862dd13c04aa5060cd`
 
-This is a structural result only. It does not evaluate the RF clauses, require a particular source, or eliminate the unspecified initial store. The next step is evaluation under the shared guard/PNVI/write valuation and derivation of the active-source, offset-zero and specified-equality/unspecified-range alternatives. CAT source elimination and extraction from the same revalidated enumeration model are separate steps.
+This is a structural result only. It does not evaluate the RF clauses, require a particular source, or eliminate the unspecified initial store. The [shared-valuation theorem](cerberus-bmc-exact-rf-semantics.md) interprets these trees separately. CAT source elimination and extraction from the same revalidated enumeration model remain separate steps.
