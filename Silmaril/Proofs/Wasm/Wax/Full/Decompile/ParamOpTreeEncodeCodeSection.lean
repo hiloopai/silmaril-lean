@@ -38,6 +38,8 @@ theorem encU_length_le_five {n : Nat} (h : n < 2 ^ 32) : (encU n).length ≤ 5 :
 theorem encCodeSection_tree_eq (t : IntType) (e : OpTree)
     (hsize : instrBound e + 8 < 2 ^ 32) :
     ∃ body, encExpr (e.code t) = .ok body ∧
+      encVec encCode (treeMod t (e.code t)).funcs =
+        .ok (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)) ∧
       (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length < 2 ^ 32 ∧
       encSection 10 1 (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)) =
         .ok ([10] ++ encU (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length ++
@@ -60,7 +62,7 @@ theorem encCodeSection_tree_eq (t : IntType) (e : OpTree)
       (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length < 2 ^ 32 := by
     simp only [List.length_append, List.length_cons, List.length_nil] at *
     omega
-  refine ⟨body, hbody, hbound, ?_⟩
+  refine ⟨body, hbody, hcode, hbound, ?_⟩
   · unfold encSection
     simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte, encU32]
     split

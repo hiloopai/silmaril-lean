@@ -16,6 +16,8 @@ the entry-size ULEB prefix, the empty-local byte, and the expression bytes. -/
 theorem encCodeSection_tree_eq (t : Silmaril.Wasm.IntType) (e : OpTree)
     (hsize : instrBound e + 8 < 2 ^ 32) :
     ∃ body, encExpr (e.code t) = .ok body ∧
+      encVec encCode (treeMod t (e.code t)).funcs =
+        .ok (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)) ∧
       (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length < 2 ^ 32 ∧
       encSection 10 1 (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)) =
         .ok ([10] ++ encU (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)).length ++
