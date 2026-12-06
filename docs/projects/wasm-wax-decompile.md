@@ -613,6 +613,23 @@ competing definition (#8417). The module then proves:
 `Param.Compile.Tests` holds executable regression tests. They run the production pipeline on
 representative literals and compare encoded bytes. They are not a formal check of the premises.
 
+### Exported numeric constants of every scalar type
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Num` extends the profile from `i32` to every scalar
+type. `constI64 b`, `constF32 b` and `constF64 b` are the exported `() → t` modules whose body is
+the constant with bits `b`. For floats this includes every NaN payload, infinities and signed
+zeros. `constI32` is the `i32` member (`constI32_eq`). For every bit pattern, the production
+`Convert.decompile` returns `constModuleAst` over the production literal helper, and the
+production `Render.render` returns `constModuleText`:
+
+- `(n : i64)` or `(-n : i64)`;
+- `(<signed magnitude> : f32)`;
+- `<signed magnitude>` for `f64`.
+
+Parsing these texts back needs lexer lemmas for their templates, in the lexer lane. Lowering and
+the byte entry are not covered here. `Param.Num.Tests` pins the rendered text at representative
+bit patterns (executable only).
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
