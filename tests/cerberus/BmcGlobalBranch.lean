@@ -64,6 +64,12 @@ private def checkStaged (s : Shape) (v : ReadValues) : IO Unit := do
       throw (IO.userError "staged script or witness declaration prefix")
   else throw (IO.userError "accepted read values not enumerated")
 
+private def rejectsInCat (why : String) (s : Shape) (w : WitnessSmt.Choices Rows) : IO Unit := do
+  let some v := s.recover w | throw (IO.userError s!"{why}: source payloads")
+  unless checked s v w do throw (IO.userError s!"{why}: should pass base checks")
+  let .ok .inconsistent := GenericExtraction.Cached.extract s.preexec v (s.candidate 4 v w) false
+    | throw (IO.userError s!"{why}: should fail pinned CAT")
+
 private def regression : IO Unit := do
   let some (captured, s) := selected | throw (IO.userError "typed branch selection")
   let some erased := captured.erase | throw (IO.userError "selected branch erasure")
@@ -111,11 +117,16 @@ private def regression : IO Unit := do
   -- A matching value and an active source are not sufficient: a future-arm
   -- source for the guard creates a cycle that must be rejected by pinned CAT.
   let some future := prepare g {body with yesValue := body.compare} | throw (IO.userError "future read fixture")
-  let fw := witness 3 3
-  let some fv := future.recover fw | throw (IO.userError "future read payload")
-  unless checked future fv fw do throw (IO.userError "future read should reach CAT")
-  let .ok .inconsistent := GenericExtraction.Cached.extract future.preexec fv
-      (future.candidate 4 fv fw) false | throw (IO.userError "future read should fail CAT")
+  rejectsInCat "future true-arm source" future (witness 3 3)
+  let some futureOther := prepare other.global {other.body with noValue := v'.guard}
+    | throw (IO.userError "false-arm future read fixture")
+  rejectsInCat "future false-arm source" futureOther (witness 4 4)
+  rejectsInCat "true-arm stale result" s (witness 1 1)
+  rejectsInCat "false-arm stale result" other (witness 1 1)
+  let backward (w : WitnessSmt.Choices Rows) : WitnessSmt.Choices Rows :=
+    {w with clock := fun i => if i == 1 then 5 else w.clock i}
+  rejectsInCat "true-arm backward coherence" s (backward w)
+  rejectsInCat "false-arm backward coherence" other (backward w')
   checkStaged s v
   -- Read the expected graph only after constructing the candidate and values.
   if let .error e := compareUpstream s v w then throw (IO.userError s!"pre-render branch graph: {e}")

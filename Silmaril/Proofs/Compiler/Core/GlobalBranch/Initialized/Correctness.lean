@@ -28,28 +28,26 @@ theorem Prepared.operatesProof (p : Prepared c file seed base) (labels : Labels)
   exact p.result.entryToReturn p.arms file labels base p.slot.initialized p.admitted.2.2.2.1 fit
     p.integerRuntime p.loadedRuntime
 
-/-- Use a staged model's own selectors and clocks. This direction needs RF
-source premises explicitly; satisfaction alone is not used to guess them. -/
+/-- Use a staged model's own selectors and clocks. The pinned CAT checks
+prove both RF sources on the accepted six-row shape. -/
 theorem Prepared.agreesProof (p : Prepared c file seed base) {thread : Preexec.ThreadId} {v : Branch.ReadValues}
     (k : Branch.Staged.Case p.shape thread v) {ρ : Model} (ok : (Branch.Staged.script k).Holds ρ)
-    (first : ∀ hr : WitnessSmt.InRange (n := Branch.Rows) ρ,
-      (WitnessSmt.decode ρ hr).rf Branch.ReadSite.guard.index = 1)
-    (last : ∀ hr : WitnessSmt.InRange (n := Branch.Rows) ρ,
-      (WitnessSmt.decode ρ hr).rf Branch.ReadSite.result.index = if p.shape.body.taken v then 3 else 4)
     (labels : Labels) :
     ∃ hr : WitnessSmt.InRange (n := Branch.Rows) ρ,
       let w := WitnessSmt.decode ρ hr
       WitnessSmt.Represents ρ w ∧ p.shape.Bounded thread v w ∧ p.shape.recover w = some v ∧
+      w.rf Branch.ReadSite.guard.index = 1 ∧
+      w.rf Branch.ReadSite.result.index = (if p.shape.body.taken v then 3 else 4) ∧
       v.guard = p.old ∧ v.result = p.value ∧
       p.Initializes ∧ p.ReaderReturns labels v.result := by
-  obtain ⟨hr,rep,hw,recover⟩ := Branch.Staged.decode k ok
-  obtain ⟨payload,output⟩ := p.shape.sequentialValues thread v _ hw (first hr) (last hr)
+  obtain ⟨hr,rep,hw,recover,first,last⟩ := Branch.Staged.decodeSources k ok
+  obtain ⟨payload,output⟩ := p.shape.sequentialValues thread v _ hw first last
   have guard : v.guard = p.old := Option.some.inj payload |>.symm
   rw [guard] at output
   have value : v.result = p.value := by
     change v.result = (if p.old == c.reader.compare then c.reader.yes else c.reader.no).literal
     change v.result = (if p.old == c.reader.compare then c.reader.yes.literal else c.reader.no.literal) at output
     split <;> split at output <;> simp_all
-  exact ⟨hr,rep,hw,recover,guard,value,value ▸ p.operatesProof labels⟩
+  exact ⟨hr,rep,hw,recover,first,last,guard,value,value ▸ p.operatesProof labels⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Initialized

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Defs
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.Correctness
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.Accepted
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch
@@ -56,9 +57,17 @@ theorem Shape.read_from (s : Shape) (thread : ThreadId) (v : ReadValues) (w : Wi
         (s.scalarValues v).storePayload src = some (v.at r) :=
   Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.read_from s thread v w hw r
 
+/-- Every accepted bounded witness has the sequential RF sources. The statement
+constrains the given witness, not an independently reconstructed one. -/
+theorem Shape.acceptedReads (s : Shape) (thread : ThreadId) (v : ReadValues) (w : WitnessSmt.Choices Rows)
+    (ok : s.Bounded thread v w) : w.rf ReadSite.guard.index = 1 ∧
+      w.rf ReadSite.result.index = if s.body.taken v then 3 else 4 :=
+  Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.acceptedReads s thread v w ok
+
 /-- For a bounded witness whose guard reads the prefix store and whose final
 load reads the taken store, the two read values agree with those sequential
-payloads. The two RF premises are not asserted for every model. -/
+payloads. Use `acceptedReads` to discharge the two RF premises for an
+accepted bounded witness. -/
 theorem Shape.sequentialValues (s : Shape) (t : ThreadId) (v : ReadValues)
     (w : WitnessSmt.Choices Rows) (ok : s.Bounded t v w)
     (first : w.rf ReadSite.guard.index = 1)

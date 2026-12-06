@@ -22,21 +22,19 @@ theorem Prepared.operates (p : Prepared c file seed base) (labels : Labels) :
     p.Initializes ∧ p.ReaderReturns labels p.value :=
   p.operatesProof labels
 
-/-- Use a staged model's own selectors and clocks. This direction needs RF
-source premises explicitly; satisfaction alone is not used to guess them. -/
+/-- Use a staged model's own selectors and clocks. Both RF sources follow
+from the pinned CAT checks, without a separate RF premise. -/
 theorem Prepared.agrees (p : Prepared c file seed base) {thread : Preexec.ThreadId} {v : Branch.ReadValues}
     (k : Branch.Staged.Case p.shape thread v) {ρ : Model} (ok : (Branch.Staged.script k).Holds ρ)
-    (first : ∀ hr : WitnessSmt.InRange (n := Branch.Rows) ρ,
-      (WitnessSmt.decode ρ hr).rf Branch.ReadSite.guard.index = 1)
-    (last : ∀ hr : WitnessSmt.InRange (n := Branch.Rows) ρ,
-      (WitnessSmt.decode ρ hr).rf Branch.ReadSite.result.index = if p.shape.body.taken v then 3 else 4)
     (labels : Labels) :
     ∃ hr : WitnessSmt.InRange (n := Branch.Rows) ρ,
       let w := WitnessSmt.decode ρ hr
       WitnessSmt.Represents ρ w ∧ p.shape.Bounded thread v w ∧ p.shape.recover w = some v ∧
+      w.rf Branch.ReadSite.guard.index = 1 ∧
+      w.rf Branch.ReadSite.result.index = (if p.shape.body.taken v then 3 else 4) ∧
       v.guard = p.old ∧ v.result = p.value ∧
       p.Initializes ∧ p.ReaderReturns labels v.result :=
-  p.agreesProof k ok first last labels
+  p.agreesProof k ok labels
 
 /-- A successful canonical check is evidence of ordinary pinned RC11
 acceptance for these exact selectors and clocks. -/

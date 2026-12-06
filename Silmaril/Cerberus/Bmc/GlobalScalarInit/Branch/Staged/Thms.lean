@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.Defs
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.Correctness
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Thms
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.Branch.Staged
@@ -23,6 +24,17 @@ theorem decode {s : Shape} {t : ThreadId} {v : ReadValues} (c : Case s t v) {ρ 
       let w := WitnessSmt.decode ρ hr
       WitnessSmt.Represents ρ w ∧ s.Bounded t v w ∧ s.recover w = some v :=
   Proofs.Cerberus.Bmc.GlobalScalarInit.Branch.Staged.decode c h
+
+/-- The passing model's own selectors read from the prefix and selected arm.
+The decoded witness is unchanged, including its clocks. -/
+theorem decodeSources {s : Shape} {t : ThreadId} {v : ReadValues} (c : Case s t v) {ρ : Model}
+    (h : (script c).Holds ρ) :
+    ∃ hr : @WitnessSmt.InRange Rows ρ,
+      let w := WitnessSmt.decode ρ hr
+      WitnessSmt.Represents ρ w ∧ s.Bounded t v w ∧ s.recover w = some v ∧
+      w.rf ReadSite.guard.index = 1 ∧ w.rf ReadSite.result.index = (if s.body.taken v then 3 else 4) := by
+  obtain ⟨hr, represents, bounded, recovered⟩ := decode c h
+  exact ⟨hr, represents, bounded, recovered, s.acceptedReads t v _ bounded⟩
 
 /-- Once the whole family compiles, any passing witness extends in its case
 without changing its RF selectors or clocks. -/
