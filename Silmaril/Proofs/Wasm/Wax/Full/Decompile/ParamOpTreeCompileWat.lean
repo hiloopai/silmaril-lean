@@ -8,6 +8,7 @@ public import Silmaril.Wasm.Wax.Full.Conditions.Reloc.Thms
 public import Silmaril.Wasm.Wax.Full.Conditions.Thms
 public import Silmaril.Wasm.Wax.Full.Pipeline.Defs
 public import Silmaril.Wasm.Wax.Full.Relocate.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.CompileWatSeam.Thms
 
 @[expose] public section
 
@@ -20,6 +21,7 @@ public import Silmaril.Wasm.Wax.Full.Relocate.Thms
   open conditions, by `occModule_reloc_eq_nil`.
 * `compileWat_render_treeAst_of`: production `compileWat {} .plain` on the decompiler's rendered
   source is Wax's own `Wat.renderModule .plain` of `treeLowered t e`, under `Task.lowerTree t e`.
+  The pipeline is unfolded once, in the shared seam `compileWat_of_parse_lower`.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeCompileWat
@@ -52,20 +54,9 @@ theorem compileWat_render_treeAst_of (t : Silmaril.Wasm.IntType) (e : OpTree)
       Pipeline.compileWat {} .plain s.toUTF8 =
         (Wat.renderModule .plain (treeLowered t e)).mapError .encode := by
   obtain ⟨s, p, hr, hp, hrel⟩ := parseString_render_treeAst t e
-  refine ⟨s, hr, ?_⟩
   have hsame : SameUpToLoc p (treeAst t e) :=
     (sameUpToLoc_iff Loc.dummy).mpr (by rw [hrel, ← hrel, relocModule_relocModule])
-  have hlow : Lower.lowerModule p = .ok (treeLowered t e) := hL p hsame
-  have hconds := openConds_of_reloc hrel
-  have hbytes : parseBytes s.toUTF8 = .ok p := hp
-  unfold Pipeline.compileWat
-  simp only [frontEnd, hbytes, specialize, Except.mapError, bind, Except.bind, hconds,
-    List.isEmpty_nil, ↓reduceIte]
-  show Pipeline.toWat {} .plain p = _
-  unfold Pipeline.toWat
-  have hopts : Pipeline.moduleOptions {} = ({} : Lower.ModuleOptions) := rfl
-  rw [hopts, hlow]
-  rfl
+  exact ⟨s, hr, compileWat_of_parse_lower hp (openConds_of_reloc hrel) (hL p hsame)⟩
 
 theorem sharedPoint_of (t : Silmaril.Wasm.IntType) (e : OpTree) (hL : Task.lowerTree t e) :
     ∃ s p, Render.render (treeAst t e) = .ok s ∧ parseString s = .ok p ∧
