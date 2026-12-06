@@ -75,9 +75,12 @@ instead (`checked`). The upstream decompiler relies on inference: it writes
 `'h: do { try { … } catch [t -> 'h] … }` and `try_legacy { … } catch { … }` without result
 types.
 
-Reachability is the control lane's `State.reachable`. `throw` and `throw_ref` clear it. A
-`try`'s end is reachable when its body or one of its handlers completes, or when a branch
-takes its label. A catch that targets a block whose result is still being inferred
+Reachability is the control lane's `State.reachable`. `throw` and `throw_ref` clear it,
+and as stack-polymorphic instructions (`Elab.stackPolymorphic`) they restart the frame's
+stack on a polymorphic base: the values pushed after them are still stacked, and at the
+block's end they are checked against the suffix of its results (`checkStackEnd`, after
+`Elab.checkEnd`). A `try`'s end is reachable when its body or one of its handlers
+completes, or when a branch takes its label. A catch that targets a block whose result is still being inferred
 contributes its values to that block's `collected` exits, as a `br` does.
 -/
 
@@ -277,8 +280,9 @@ def checkStackEnd (env : Env) (loc : Loc) (reach : Bool) (stack : Array Cell)
       checkSub env loc c r
 
 /-- The body of a block that completes with `results` (upstream `block`), with the label
-pushed by the caller. As in the control lane, values are stacked only while the code is
-reachable, and an unreachable end is not checked. Returns whether the end is reachable. -/
+pushed by the caller. As in the control lane (`Elab.seqWith`), the values at a reachable
+end are exactly the results, and those pushed after a stack-polymorphic instruction match
+their suffix (`checkStackEnd`). Returns whether the end is reachable. -/
 def elabSeq (env : Env) (h : Elab.Hooks) (loc : Loc) (params results : Array IValType)
     (body : List (Instr Loc)) (overflow : String := "This value remains on the stack.") :
     ElabM (List TypedInstr × Bool) := do
@@ -338,8 +342,9 @@ def structuredNoParams (loc : Loc) (typ : FuncType) : ElabM Unit :=
 
 /-- The body of a `try_table` or legacy `try` entered with its block parameters
 (`entry`, from `takeArgs`) on the stack, which its holes can take: the typed statements,
-and whether the end is reachable. The values left at a reachable end are checked against
-`results`. -/
+and whether the end is reachable. The values at the end are checked against `results`
+(`checkStackEnd`: exactly at a reachable end, their suffix after a stack-polymorphic
+instruction). -/
 def elabSeqEntry (env : Env) (h : Elab.Hooks) (loc : Loc) (entry : Array Cell)
     (results : Array IValType) (body : List (Instr Loc)) : ElabM (List TypedInstr × Bool) := do
   let (out, stack, reach) ← h.elabSeqFrom entry none body

@@ -24,3 +24,12 @@ fn s7(c: i32) -> f32 { do f32 { unreachable; 0; if c { unreachable; } } }
 fn s8() -> f32 { do f32 { unreachable; 0; nop; } }
 fn s9() -> (f32, f32) { do () -> (f32, f32) { unreachable; 0; unreachable; 1; 2; } }
 fn s10() -> f32 { do f32 { unreachable; 0; let z: i32 = _; } }
+fn r_a() -> f32 { unreachable; 0; do { unreachable; }; }
+fn r_b() -> f32 { unreachable; 0; loop { unreachable; }; }
+fn r_c(k: i32) -> f32 { unreachable; 0; if k { unreachable; } else { unreachable; }; }
+fn r_d() -> (i32, f32) { unreachable; 0; do { unreachable; }; }
+fn r_f() -> f32 { 1.5; do { return 2.5 as f32; }; }
+fn r_h() -> f32 { unreachable; do { unreachable; }; }
+fn r_i() -> (i32, f32) { unreachable; do { unreachable; }; }
+fn r_j() -> f32 { throw c(); 0; 'l: do { br 'l; }; }
+fn r_n() -> f32 { throw c(); 'l: do { br 'l; }; }

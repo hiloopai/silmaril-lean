@@ -399,6 +399,15 @@ def checkEnd (h : Hooks) (loc : Loc) (reach : Bool) (stack targets : Array Cell)
     if stack.size > targets.size then fail loc "This value remains on the stack."
     checkValues h loc stack (targets.extract (targets.size - stack.size) targets.size)
 
+/-- Whether a function's unreachable end may take its results from its last statement
+(`elabFuncWith.divergentInferred`): only when the end became unreachable through that
+nested construct. Not after a top-level stack-polymorphic instruction, where the stack is
+already polymorphic and upstream keeps the block resultless (`unreachable; do {
+unreachable; }`), and not when values are already on the stack, where the retagged block
+would push extra values (`unreachable; 0; do { unreachable; }`, `1.5; do { return …; }`). -/
+def retagEnd (stack : Array Cell) (body : List TypedInstr) : Bool :=
+  stack.isEmpty && !body.any (fun j => stackPolymorphic j.desc)
+
 /-- A block's fall-through as an exit for result inference: the values at a reachable end,
 or those pushed after the last stack-polymorphic instruction (upstream infers
 `do { unreachable; 0.5; }` as `f64`). -/

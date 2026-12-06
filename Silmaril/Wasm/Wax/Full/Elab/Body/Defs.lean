@@ -327,7 +327,7 @@ def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (resul
   -- context (`loop { return e; }` as the body's value is `loop (result i32)`).
   match body'.reverse with
   | last :: rest =>
-    if divergentInferred last && !rets.isEmpty then
+    if divergentInferred last && !rets.isEmpty && retagEnd stack body' then
       let typed : TypedInstr := .mk last.desc ⟨rets.toArray, last.info.loc⟩ last.hints
       return (typed :: rest).reverse
     else return body'
@@ -353,7 +353,7 @@ def finishFunc (cfg : Config) (loc : Loc) (results : List ValType) (rets : Array
   checkEnd (mkHooks cfg) loc false stack rets
   match body'.reverse with
   | last :: rest =>
-    if elabFuncWith.divergentInferred last && !rets.isEmpty then
+    if elabFuncWith.divergentInferred last && !rets.isEmpty && retagEnd stack body' then
       let typed : TypedInstr := .mk last.desc ⟨rets, last.info.loc⟩ last.hints
       return (typed :: rest).reverse
     else return body'
