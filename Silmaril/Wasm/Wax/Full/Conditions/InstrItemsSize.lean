@@ -48,6 +48,62 @@ theorem instr_tryTable_child_sizeOf_lt (label : Option Label) (typ : FuncType)
   Nat.lt_trans (located_list_mem_sizeOf_lt block h)
     (instr_tryTable_payload_sizeOf_lt label typ catches block info hints)
 
+theorem instr_try_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
+    (block : Located (List (Instr Loc)))
+    (catches : List (Ident × Located (List (Instr Loc))))
+    (catchAll : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints) :
+    sizeOf block < sizeOf (Instr.mk (.try_ label typ block catches catchAll) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.try_.sizeOf_spec]
+  omega
+
+theorem instr_try_catchAll_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
+    (block : Located (List (Instr Loc)))
+    (catches : List (Ident × Located (List (Instr Loc))))
+    (catchAll : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints)
+    (caught : Located (List (Instr Loc))) (h : catchAll = some caught) :
+    sizeOf caught < sizeOf (Instr.mk (.try_ label typ block catches catchAll) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.try_.sizeOf_spec, h]
+  have hs : sizeOf caught < sizeOf (some caught) := by
+    change sizeOf caught < (some caught)._sizeOf_1
+    rw [Option._sizeOf_1.eq_1]
+    simp
+  omega
+
+theorem instr_tryCatch_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
+    (block : Located (List (Instr Loc))) (arms : List (TryCatchArm Loc))
+    (info : Loc) (hints : Hints) :
+    sizeOf block < sizeOf (Instr.mk (.tryCatch label typ block arms) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.tryCatch.sizeOf_spec]
+  omega
+
+theorem instr_match_default_payload_sizeOf_lt
+    (scrutinee : Instr Loc) (arms : List (MatchPattern × Located (List (Instr Loc))))
+    (default : Located (List (Instr Loc))) (info : Loc) (hints : Hints) :
+    sizeOf default < sizeOf (Instr.mk (.match_ scrutinee arms default) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.match_.sizeOf_spec]
+  omega
+
+theorem instr_ifAnnotation_then_payload_sizeOf_lt (cond : Cond)
+    (thenBody : Located (List (Instr Loc)))
+    (elseBody : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints) :
+    sizeOf thenBody <
+      sizeOf (Instr.mk (.ifAnnotation cond thenBody elseBody) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.ifAnnotation.sizeOf_spec]
+  omega
+
+theorem instr_ifAnnotation_else_payload_sizeOf_lt (cond : Cond)
+    (thenBody : Located (List (Instr Loc)))
+    (elseBody : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints)
+    (elseBody' : Located (List (Instr Loc))) (h : elseBody = some elseBody') :
+    sizeOf elseBody' <
+      sizeOf (Instr.mk (.ifAnnotation cond thenBody elseBody) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.ifAnnotation.sizeOf_spec, h]
+  have hs : sizeOf elseBody' < sizeOf (some elseBody') := by
+    change sizeOf elseBody' < (some elseBody')._sizeOf_1
+    rw [Option._sizeOf_1.eq_1]
+    simp
+  omega
+
 theorem option_located_list_mem_sizeOf_lt {α : Type} [SizeOf α]
     (block : Option (Located (List α))) {a : α}
     (h : a ∈ (block.map (·.desc)).getD []) :
@@ -81,6 +137,13 @@ theorem instr_if_then_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
     (elseBlock : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints) :
     sizeOf thenBlock <
       sizeOf (Instr.mk (.if_ label typ cond thenBlock elseBlock) info hints) := by
+  rw [Instr.mk.sizeOf_spec, InstrDesc.if_.sizeOf_spec]
+  omega
+
+theorem instr_if_condition_sizeOf_lt (label : Option Label) (typ : FuncType)
+    (cond : Instr Loc) (thenBlock : Located (List (Instr Loc)))
+    (elseBlock : Option (Located (List (Instr Loc)))) (info : Loc) (hints : Hints) :
+    sizeOf cond < sizeOf (Instr.mk (.if_ label typ cond thenBlock elseBlock) info hints) := by
   rw [Instr.mk.sizeOf_spec, InstrDesc.if_.sizeOf_spec]
   omega
 
