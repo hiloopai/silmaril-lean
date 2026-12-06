@@ -6,10 +6,8 @@ public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ImportName.Re
 
 /-! # Composing the name capabilities: one shared dispatch and a byte-profile corollary
 
-* `exportsModule_syntax_readback_of_inverses`: the dispatch of
-  `typeImportsMemoriesGlobalsFuncsExportsModule`, parameterized by the per-item inverse
-  capabilities. Each import satisfies `ImportInverse` in the module's context, and each export
-  satisfies `ExportInverse`. Corollaries supply these instead of re-proving the dispatch.
+* The dispatch is `ExportModule`'s shared `exportsModule_syntax_readback_of_inverses`,
+  parameterized by `ImportInverse` and `ExportInverse`; the corollary below supplies them.
 * `canonicalReadback_of_syntax_bytes`: a module whose canonical tree is read back by
   `parseSupported?`, and which is in `WatProfileBytes`, has an exact `canonicalReadback?`.
 * `exportsModule_canonicalReadback_bytes`: the named corollary, with imports satisfying
@@ -24,37 +22,6 @@ open Silmaril.Wasm.Binaryen.Toolkit.Wat
 open Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 open Silmaril.Wasm.Text
 open Silmaril.Formats.SExpEncoding
-
-/-- **The shared dispatch**, parameterized by import and export inverse capabilities. -/
-theorem exportsModule_syntax_readback_of_inverses {ds : List NumericDecl}
-    {ims : List Import} {ms : List MemoryType} {gs : List Global} {fs : List Func}
-    {es : List Export} (hd : ∀ d ∈ ds, NumericDeclOK d)
-    (hi : ∀ im ∈ ims, ImportInverse
-      (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es)) im)
-    (hm : ∀ mt ∈ ms, mt.address = .i32) (hg : ∀ g ∈ gs, I32ConstGlobal g)
-    (hf : ∀ f ∈ fs, FuncInverse
-      (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es)) f)
-    (he : ∀ e ∈ es, ExportInverse e) :
-    ∃ x, moduleSyntax? (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) =
-        some x ∧
-      parseSupported? x =
-        some (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) := by
-  obtain ⟨vs, hvs, hpvs⟩ := exports_inverse_append he
-    (rfl : parseFields? [] = some ({} : Wasm.Module))
-  obtain ⟨us, hus, hpus⟩ := funcs_inverse_append hf hpvs
-  obtain ⟨zs, hzs, hpzs⟩ := globals_inverse_append
-    (fun g hmem => i32ConstGlobal_inverse (hg g hmem)) hpus
-  obtain ⟨ws, hws, hpws⟩ := memories_inverse_append
-    (fun mt hmem => i32Memory_inverse (hm mt hmem)) hpzs
-  obtain ⟨ys, hys, hpys⟩ := imports_inverse_append hi hpws
-  obtain ⟨xs, hxs, hpxs⟩ := types_inverse_append hd hpys
-  have hsyn := typeImportsMemoriesGlobalsFuncsExportsModule_syntax_of hxs hys hws hzs hus hvs
-  refine ⟨_, hsyn, parseSupported_of_canonical (parseModule_fields ?_) hsyn⟩
-  rw [List.append_assoc, List.append_assoc, List.append_assoc, List.append_assoc,
-    ← List.append_nil vs, hpxs]
-  simp [typeImportsMemoriesGlobalsFuncsExportsModule, typeImportsMemoriesGlobalsFuncsModule,
-    typeImportsMemoriesGlobalsModule, typeImportsGlobalsModule, typeImportsModule,
-    numericTypesModule]
 
 /-- Syntax read-back and the byte profile give an exact `canonicalReadback?`. -/
 theorem canonicalReadback_of_syntax_bytes {m : Wasm.Module}

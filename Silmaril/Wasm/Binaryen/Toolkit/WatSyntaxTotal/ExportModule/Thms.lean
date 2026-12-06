@@ -7,9 +7,13 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ExportModule.Readbac
 
 /-! # Read-back of modules ending in exports
 
-* **dispatch** (`typeImportsMemoriesGlobalsFuncsExportsModule_syntax_readback`): from the export
-  suffix (#8413's `exports_inverse_append`) back through functions (#8409, under explicit
-  `FuncInverse` premises), globals, memories, imports and types;
+* **shared dispatch** (`exportsModule_syntax_readback_of_inverses`): from the export suffix
+  (#8413's `exports_inverse_append`) back through functions (#8409, under explicit `FuncInverse`
+  premises), globals, memories, imports and types. It is parameterized by the import and export
+  inverse capabilities (`ImportInverse`, `ExportInverse`), so name conditions enter only through
+  them;
+* **dispatch** (`typeImportsMemoriesGlobalsFuncsExportsModule_syntax_readback`): its instance with
+  `NumericImportOK` imports and `NameOK` exports;
 * **text** (`typeImportsMemoriesGlobalsFuncsExports_text_roundtrip`,
   `typeImportsMemoriesGlobalsFuncsExports_canonicalReadback`): through the production document
   text bridge (`renderModule_exec_total`, `canonicalReadback?_eq`) on
@@ -28,6 +32,23 @@ namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Text
 open Silmaril.Formats.SExpEncoding.Wat
+
+/-- **The shared dispatch**, parameterized by import and export inverse capabilities. -/
+theorem exportsModule_syntax_readback_of_inverses {ds : List NumericDecl}
+    {ims : List Import} {ms : List MemoryType} {gs : List Global} {fs : List Func}
+    {es : List Export} (hd : ∀ d ∈ ds, NumericDeclOK d)
+    (hi : ∀ im ∈ ims, ImportInverse
+      (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es)) im)
+    (hm : ∀ mt ∈ ms, mt.address = .i32) (hg : ∀ g ∈ gs, I32ConstGlobal g)
+    (hf : ∀ f ∈ fs, FuncInverse
+      (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es)) f)
+    (he : ∀ e ∈ es, ExportInverse e) :
+    ∃ x, moduleSyntax? (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) =
+        some x ∧
+      Wat.parseSupported? x =
+        some (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.exportsModule_syntax_readback_of_inverses
+    hd hi hm hg hf he
 
 open Proofs.Wasm.Binaryen.Toolkit in
 /-- **Production dispatch and syntax-tree read-back.** -/

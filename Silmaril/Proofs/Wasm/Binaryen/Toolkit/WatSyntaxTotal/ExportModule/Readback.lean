@@ -10,7 +10,9 @@ public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ExportField.R
 
 The dispatch runs from the export suffix back through the earlier field groups:
 `exports_inverse_append` (#8413) over the empty tail, then `funcs_inverse_append` (#8409), the
-globals, memories and imports steps, and the type step. The text round trip goes through the
+globals, memories and imports steps, and the type step. It is stated once, parameterized by the
+import and export inverse capabilities (`exportsModule_syntax_readback_of_inverses`); this file's
+dispatch and `ExportName`'s are instances of it. The text round trip goes through the
 production document text bridge, `renderModule_exec_total` and `canonicalReadback?_eq`.
 -/
 
@@ -79,6 +81,37 @@ theorem typeImportsMemoriesGlobalsFuncsExportsModule_syntax_of {ds : List Numeri
     typeImportsMemoriesGlobalsModule, typeImportsGlobalsModule, typeImportsModule,
     numericTypesModule]
 
+/-- **The shared dispatch**, parameterized by import and export inverse capabilities. -/
+theorem exportsModule_syntax_readback_of_inverses {ds : List NumericDecl}
+    {ims : List Import} {ms : List MemoryType} {gs : List Global} {fs : List Func}
+    {es : List Export} (hd : ∀ d ∈ ds, NumericDeclOK d)
+    (hi : ∀ im ∈ ims, ImportInverse
+      (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es)) im)
+    (hm : ∀ mt ∈ ms, mt.address = .i32) (hg : ∀ g ∈ gs, I32ConstGlobal g)
+    (hf : ∀ f ∈ fs, FuncInverse
+      (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es)) f)
+    (he : ∀ e ∈ es, ExportInverse e) :
+    ∃ x, moduleSyntax? (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) =
+        some x ∧
+      parseSupported? x =
+        some (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) := by
+  obtain ⟨vs, hvs, hpvs⟩ := exports_inverse_append he
+    (rfl : parseFields? [] = some ({} : Wasm.Module))
+  obtain ⟨us, hus, hpus⟩ := funcs_inverse_append hf hpvs
+  obtain ⟨zs, hzs, hpzs⟩ := globals_inverse_append
+    (fun g hmem => i32ConstGlobal_inverse (hg g hmem)) hpus
+  obtain ⟨ws, hws, hpws⟩ := memories_inverse_append
+    (fun mt hmem => i32Memory_inverse (hm mt hmem)) hpzs
+  obtain ⟨ys, hys, hpys⟩ := imports_inverse_append hi hpws
+  obtain ⟨xs, hxs, hpxs⟩ := types_inverse_append hd hpys
+  have hsyn := typeImportsMemoriesGlobalsFuncsExportsModule_syntax_of hxs hys hws hzs hus hvs
+  refine ⟨_, hsyn, parseSupported_of_canonical (parseModule_fields ?_) hsyn⟩
+  rw [List.append_assoc, List.append_assoc, List.append_assoc, List.append_assoc,
+    ← List.append_nil vs, hpxs]
+  simp [typeImportsMemoriesGlobalsFuncsExportsModule, typeImportsMemoriesGlobalsFuncsModule,
+    typeImportsMemoriesGlobalsModule, typeImportsGlobalsModule, typeImportsModule,
+    numericTypesModule]
+
 /-- **Production dispatch and syntax-tree read-back**, from the export suffix back through the
 earlier field groups, under `FuncInverse` for each function in the module's own context. -/
 theorem typeImportsMemoriesGlobalsFuncsExportsModule_syntax_readback {ds : List NumericDecl}
@@ -92,26 +125,11 @@ theorem typeImportsMemoriesGlobalsFuncsExportsModule_syntax_readback {ds : List 
     ∃ x, moduleSyntax? (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) =
         some x ∧
       parseSupported? x =
-        some (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) := by
-  obtain ⟨vs, hvs, hpvs⟩ := exports_inverse_append
-    (fun e hmem => export_inverse (he e hmem).1 (he e hmem).2)
-    (rfl : parseFields? [] = some ({} : Wasm.Module))
-  obtain ⟨us, hus, hpus⟩ := funcs_inverse_append hf hpvs
-  obtain ⟨zs, hzs, hpzs⟩ := globals_inverse_append
-    (fun g hmem => i32ConstGlobal_inverse (hg g hmem)) hpus
-  obtain ⟨ws, hws, hpws⟩ := memories_inverse_append
-    (fun mt hmem => i32Memory_inverse (hm mt hmem)) hpzs
-  obtain ⟨ys, hys, hpys⟩ := imports_inverse_append
+        some (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) :=
+  exportsModule_syntax_readback_of_inverses hd
     (fun im hmem => numericImport_inverse_exports (ims := ims) (ms := ms) (gs := gs) (fs := fs)
-      (es := es) (hi im hmem)) hpws
-  obtain ⟨xs, hxs, hpxs⟩ := types_inverse_append hd hpys
-  have hsyn := typeImportsMemoriesGlobalsFuncsExportsModule_syntax_of hxs hys hws hzs hus hvs
-  refine ⟨_, hsyn, parseSupported_of_canonical (parseModule_fields ?_) hsyn⟩
-  rw [List.append_assoc, List.append_assoc, List.append_assoc, List.append_assoc,
-    ← List.append_nil vs, hpxs]
-  simp [typeImportsMemoriesGlobalsFuncsExportsModule, typeImportsMemoriesGlobalsFuncsModule,
-    typeImportsMemoriesGlobalsModule, typeImportsGlobalsModule, typeImportsModule,
-    numericTypesModule]
+      (es := es) (hi im hmem))
+    hm hg hf (fun e hmem => export_inverse (he e hmem).1 (he e hmem).2)
 
 theorem typeImportsMemoriesGlobalsFuncsExports_parserComplete :
     CanonicalTreeParserComplete TypeImportsMemoriesGlobalsFuncsExports := by
