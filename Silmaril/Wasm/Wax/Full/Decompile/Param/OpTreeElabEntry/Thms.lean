@@ -133,7 +133,8 @@ theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
         [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
       st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
-      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
+      ∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped
     cfg fenv t e i hsh hd loc x0 x1 hx0 hx1
 
@@ -146,7 +147,8 @@ theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wa
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
         [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
       st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
-      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
+      ∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   elabFuncWith_shaped cfg fenv t (OpTree.shaped_of_reloc l e he i hi) hd loc x0 x1 hx0 hx1
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

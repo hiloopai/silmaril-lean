@@ -452,7 +452,8 @@ theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
         [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
       st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
-      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) := by
+      ∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) := by
   have hres := fun l s => resolveValType_int l t fenv s
   simp only [ReaderT.run, StateT.run] at hres
   simp only [Elab.run, elabFuncWith, withScope, List.forIn_cons, List.forIn_nil, List.mapM_cons,
