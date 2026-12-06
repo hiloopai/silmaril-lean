@@ -33,7 +33,7 @@ theorem pinned_run_total {n : Nat} (η : Env n) : ∃ r, RC11.program.run η = .
   | error e => simp [hh, Except.toOption] at h
   | ok r => exact ⟨r, rfl⟩
 
-private theorem base_eq (m : Metadata p) (v : σ) (hp : m.checkPartition = true)
+theorem base_eq (m : Metadata p) (v : σ) (hp : m.checkPartition = true)
     (w : Choices (ids p).length) :
     ((m.fixed v).witness w).check (m.fixed v).active (m.fixed v).initial =
       BaseWitness.checkPreexec p v (m.candidate w).witness := by

@@ -21,6 +21,14 @@ theorem evalChecks_eq (m : Metadata p) (v : σ) (w : Choices (ids p).length) (di
       RC11.program.evalChecks ((m.candidate w).envForRC11 p v display) :=
   Proofs.evalChecks_eq m v w display
 
+/-- The partition check identifies the fixed initial tags with the Preexec
+initial inventory used by the base checker. -/
+theorem baseCheck_eq (m : Metadata p) (v : σ) (hp : m.checkPartition = true)
+    (w : Choices (ids p).length) :
+    ((m.fixed v).witness w).check (m.fixed v).active (m.fixed v).initial =
+      BaseWitness.checkPreexec p v (m.candidate w).witness :=
+  Proofs.base_eq m v hp w
+
 /-- The pinned AST resolves all bindings, checks, and diagnostic names on every
 finite environment. A report may still contain failed checks or UB. -/
 theorem pinned_run_total {n : Nat} (η : Env n) : ∃ r, RC11.program.run η = .ok r :=

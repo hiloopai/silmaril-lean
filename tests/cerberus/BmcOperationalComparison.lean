@@ -8,7 +8,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.RC11.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -118,7 +118,13 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
   let _base := checked.liftBase bounds (a.canonicalPasses 22)
   let _checks := checked.liftChecks (a.canonicalPasses 22) false
   let _report := checked.liftReport (a.canonicalPasses 22) false
-  let _extraction := checked.liftExtraction bounds (a.canonicalPasses 22) false
+  let _extraction := checked.liftSmtExtraction bounds (a.canonicalPasses 22) false
+  let model := checked.liftModel localW
+  let guardSelector := WitnessSmt.name guard.val
+  let resultSelector := WitnessSmt.name result.val
+  unless model guardSelector == .int (a.guardSource.val + 1 : Nat) &&
+      model resultSelector == .int (a.armRank.val + 1 : Nat) do
+    throw (IO.userError "generic chain: pinned SMT selector valuation")
   let _rf := checked.liftRfEdges (a.canonicalPasses 22)
   let _operands := checked.liftOperands (a.canonicalPasses 22)
   let _sources := checked.liftReadSources (a.canonicalPasses 22)
@@ -148,9 +154,14 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
     let some narrowChecked := TypedBranch.Prefixed.Chain.Generic.check a narrow 22 |
       throw (IO.userError "generic chain: narrow bound should not change inventory or location")
     let n := TypedBranch.Prefixed.Chain.Generic.preexec a narrow 22
-    if decide (TypedBranch.Prefixed.Chain.Generic.ReadBounds a narrow) ||
-        BaseWitness.checkPreexec n values (narrowChecked.candidate (narrowChecked.lift localW)).witness then
+    if decide (TypedBranch.Prefixed.Chain.Generic.ReadBounds a narrow) then
+      throw (IO.userError "generic chain: narrow bounds admitted the result")
+    if h : BaseWitness.checkPreexec n values (narrowChecked.candidate (narrowChecked.lift localW)).witness = true then
       throw (IO.userError "generic chain: base witness accepted an out-of-bound result")
+    else
+      let _rejected : ¬ narrowChecked.script.Holds (narrowChecked.liftModel localW) :=
+        fun sat => h ((narrowChecked.liftModel_holds_iff (a.canonicalPasses 22)).mp sat)
+      pure ()
   let .ok (.execution view) := checked.extractCached w false |
     throw (IO.userError "generic chain: cached pinned RC11 candidate")
   unless view.raceFree && view.witness.rf == rf do
