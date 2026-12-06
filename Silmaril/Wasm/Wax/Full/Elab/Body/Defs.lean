@@ -309,11 +309,15 @@ def divergentInferredBlock (i : TypedInstr) : Bool :=
 (`elabFuncWith`): the last statement is a block, `loop` or `if` with inferred results that
 delivered none (`divergentInferredBlock`) and that does not fall through
 (`lastFallsThrough` is false: its end is unreachable from its entry), the function has
-results, and nothing else is on the stack (`retagEnd`). -/
+exactly one result, and nothing else is on the stack (`retagEnd`). Upstream gives a
+function body's trailing block the expected type only for a single result
+(`block_contents`); with several results the block keeps the results it delivered, and
+`fn () -> (i32, i32) { do { unreachable; } }` is rejected at the end. A block annotated
+with several results delivers them and is not concerned. -/
 def retagLastBlock (body : List TypedInstr) (stack : Array Cell) (lastFallsThrough : Bool)
     (rets : Array Cell) : Bool :=
   match body.reverse with
-  | last :: _ => !lastFallsThrough && divergentInferredBlock last && !rets.isEmpty &&
+  | last :: _ => !lastFallsThrough && divergentInferredBlock last && rets.size == 1 &&
       retagEnd stack body
   | [] => false
 

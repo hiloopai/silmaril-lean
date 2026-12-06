@@ -1,0 +1,2 @@
+tag c();
+fn l1() -> i32 { try_legacy { throw c(); } catch { _ => { return 2; } } }
