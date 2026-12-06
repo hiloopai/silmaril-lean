@@ -49,10 +49,16 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
     change encSection 11 0 [0] = .ok []
     exact encSection_zero
   refine ⟨body, hbody, ?_⟩
+  have hdata : (constI32 b).data = [] := rfl
+  have hfuncs : (constI32 b).funcs =
+      [Func.mk ⟨⟨0, by decide⟩⟩ [] [.intConst .i32 b]] := rfl
   unfold encodeModule? encodeModuleWith?
-  simp only [constI32, List.length_cons, List.length_nil, List.isEmpty_nil,
+  rw [hdata, hfuncs]
+  simp only [List.length_cons, List.length_nil, List.isEmpty_nil,
     Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
     Bool.false_eq_true, ↓reduceIte]
+  simp only [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs, List.flatMap,
+    List.append_nil, List.isEmpty_nil, Bool.true_eq_true, ↓reduceIte]
   rw [hty, him, hfn, hme, htg, hgl,
     hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
     g8, g9, g12, hsection, g11]
