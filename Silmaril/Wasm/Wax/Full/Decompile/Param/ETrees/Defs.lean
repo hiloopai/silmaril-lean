@@ -341,6 +341,11 @@ def typesOk (fs : List (String × EFn)) : Bool := typesOkL (embedL fs)
 in order. -/
 def etreesMod (fs : List (String × EFn)) : Silmaril.Wasm.Module := etreesModL (embedL fs)
 
+/-- The expected field of function `i` with signature `s` and body `e`, exported as `name`: the
+case of `etreeFnFieldL` with no declared locals. -/
+def etreeFnField (i : Nat) (f : EFn) (name : String) : Located (ModuleField Loc) :=
+  etreeFnFieldL i f.toL name
+
 /-- The expected AST of `etreesMod fs`. -/
 def etreesAst (fs : List (String × EFn)) : Module Loc := etreesAstL (embedL fs)
 
