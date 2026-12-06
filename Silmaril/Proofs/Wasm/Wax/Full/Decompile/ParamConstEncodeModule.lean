@@ -54,6 +54,8 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
       [Func.mk ⟨⟨0, by decide⟩⟩ []
         [.intConst .i32 (b : BitVec IntType.i32.width)]] := rfl
   rw [hfuncs] at hfn hcodes
+  change encVec (fun f : Func => Except.ok (encIdx f.type)) _ = _ at hfn
+  change encVec (fun t : TagType => Except.ok (encTagType t)) _ = _ at htg
   rw [hdata] at hda hdc g11
   simp only [List.length_nil] at hdc g11
   have htypes_len : (constI32 b).types.length = 1 := by rfl
@@ -66,6 +68,17 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
   have hexports_len : (constI32 b).exports.length = 1 := by rfl
   have helems_len : (constI32 b).elems.length = 0 := by rfl
   have hstart_none : (constI32 b).start = none := by rfl
+  have g2' : encSection 2 0 [0] = .ok [] := by simpa [constI32] using g2
+  have g4' : encSection 4 0 [0] = .ok [] := by simpa [constI32] using g4
+  have g5' : encSection 5 0 [0] = .ok [] := by simpa [constI32] using g5
+  have g13' : encSection 13 0 [0] = .ok [] := by simpa [constI32] using g13
+  have g6' : encSection 6 0 [0] = .ok [] := by simpa [constI32] using g6
+  have g8' : encSection 8 0 [] = .ok [] := g8
+  have g9' : encSection 9 0 [0] = .ok [] := by simpa [constI32] using g9
+  have g12' : encSection 12 0 [0] = .ok [] := g12
+  have g8'' : encSection 8 0 (encStart none) = .ok [] := by simpa [encStart] using g8'
+  have g12'' : encSection 12 (if (!true) = true then 1 else 0) [0] = .ok [] := by
+    simpa using g12'
   unfold encodeModule? encodeModuleWith?
   rw [hdata, hfuncs]
   simp only [htypes_len, himports_len, hfuncs_len, htables_len, hmemories_len,
@@ -76,8 +89,17 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
   rw [if_pos (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
   simp only [bind, Except.bind, pure, Except.pure]
   simp only [hty, him, hfn, hme, htg, hgl,
-    hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
-    g8, g9, g12, hsection, g11]
+    hex, hcodes, hda, hdc, htb, hel, gty, g2', gfn, g4', g5', g13', g6', gex,
+    g8'', g9', g12'', hsection, g11]
   simp only [List.append_assoc]
+  simp only [List.append_nil, List.nil_append]
+  have hu0 : encU 0 = [0] := by decide +kernel
+  have hu1 : encU 1 = [1] := by decide +kernel
+  have hu2 : encU 2 = [2] := by decide +kernel
+  have hu7 : encU 7 = [7] := by decide +kernel
+  have hlen2 : ([1] ++ [0] : List UInt8).length = 2 := by decide
+  have hlen7 : ([1] ++ [3, 114, 117, 110, 0, 0] : List UInt8).length = 7 := by decide
+  simp only [hu0, hu1, hu2, hu7, hlen2, hlen7]
+  simp only [List.cons_append, List.nil_append]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstEncodeModule
