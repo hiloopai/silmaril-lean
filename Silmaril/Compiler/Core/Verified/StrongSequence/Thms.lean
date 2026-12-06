@@ -24,6 +24,16 @@ theorem leftBeforeRight (left right : List SourceRow) (i : Fin left.length) (j :
 
 theorem Checked.erased (q : Checked source) : erase 129 source = some q.raw := erasedProof q
 
+theorem enter {env : Env} {k : List Frame} {m : Mem.Concrete.State}
+    (ann : List Annot) (pat : Pattern Sym) (l r : EE) :
+    Core.MemoryTrace.Local file labels false ⟨.effectExpr (.mk ann (.sseq pat l r)) env,k,m⟩ []
+      ⟨.effectExpr l env,.strongBind pat r env :: k,m⟩ := enterProof ann pat l r
+
+theorem resume {env : Env} {k : List Frame} {m : Mem.Concrete.State} {v : Val}
+    {pat : Pattern Sym} {r : EE} {bs : Bindings} (matched : matchPattern pat v = some bs) :
+    Core.MemoryTrace.Local file labels false ⟨.value v,.strongBind pat r env :: k,m⟩ []
+      ⟨.effectExpr r (extendEnv bs env),k,m⟩ := resumeProof matched
+
 /-- Execute the checked strong binder between the actual child plans. The
 right input is the left plan's ending memory and latest slot value. -/
 theorem Checked.compose (q : Checked source) {env : Env} {k : List Frame} {m mid : Mem.Concrete.State}

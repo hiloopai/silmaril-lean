@@ -18,8 +18,8 @@ private def storeExpr (a b c d e ann : List Annot) (loc : Loc) (g : Sym) (z : In
     (.mk c () (.val (.ctype (Mem.Concrete.intType ann)))) (.mk d () (.sym g))
     (.mk e () (.val (.loaded (.specified (.integer z))))) .na))))))
 
-private theorem storeErased {body : Body} {raw : EE} {global : Sym} {z : Int}
-    (checked : storeValue global body = some z) (erased : erase 128 body = some raw) :
+private theorem storeErased {body : Body} {raw : EE} {global : Sym} {z : Int} {budget : Nat}
+    (checked : storeValue global body = some z) (erased : erase budget body = some raw) :
     ∃ a b c d e ann loc g, g.key = global.key ∧ IntRange z ∧ raw = storeExpr a b c d e ann loc g z := by
   unfold storeValue at checked
   split at checked
@@ -28,7 +28,11 @@ private theorem storeErased {body : Body} {raw : EE} {global : Sym} {z : Int}
     · rename_i h
       obtain rfl := Option.some.inj checked
       refine ⟨a,b,c,d,e,ann,loc,g,h.1,h.2,?_⟩
-      exact (Option.some.inj erased).symm
+      rcases budget with _ | _ | _ | budget
+      · contradiction
+      · contradiction
+      · contradiction
+      · exact (Option.some.inj erased).symm
     · contradiction
   · contradiction
 
@@ -90,6 +94,22 @@ private theorem storeLink {file : Program} {labels : Labels} {m : Mem.Concrete.S
     · simp [Op.returned,requestAux.eq_def,awaitsScheduling]
     · exact ⟨(fun _ h => nomatch h),(fun _ _ _ h => nomatch h)⟩
 
+theorem typedStoreProof {file : Program} {labels : Labels} {m : Mem.Concrete.State} {old id addr value : Int}
+    {global : Sym} {body : Body} {raw : EE} {budget : Nat} {env : Env} {k : List Frame}
+    (checked : storeValue global body = some value) (erased : erase budget body = some raw)
+    (lookup : env.lookup global = some (.object (.pointer (.allocated id addr))))
+    (init : InitializedInt.Holds m id addr old) :
+    ∃ mid, ∃ fits : IntRange value,
+      LinkedStep file labels id addr (.write value fits) old
+        ⟨.effectExpr raw env,k,m⟩ ⟨.value .unit,k,mid⟩ ∧ InitializedInt.Holds mid id addr value := by
+  obtain ⟨a,b,c,d,e,ann,loc,g,key,fits,rawEq⟩ := storeErased checked erased
+  have found : env.lookup g = some (.object (.pointer (.allocated id addr))) := by
+    change Finmap.lookup g.key env = _
+    rw [key]
+    exact lookup
+  obtain ⟨mid,link,held⟩ := storeLink (file := file) (labels := labels) a b c d e ann loc g env k found fits init
+  exact ⟨mid,fits,by rwa [rawEq],held⟩
+
 variable {p : TypedProfile.FileProjection}
 
 theorem linkPrefixProof (q : Selected p) {file : Program} {labels : Labels} {env : Env}
@@ -101,14 +121,7 @@ theorem linkPrefixProof (q : Selected p) {file : Program} {labels : Labels} {env
         ⟨.effectExpr q.node.rawLeft env,.strongBind q.node.pat q.node.rawRight env :: q.stack,m⟩
         ⟨.value .unit,.strongBind q.node.pat q.node.rawRight env :: q.stack,mid⟩ ∧
       InitializedInt.Holds mid id addr q.value := by
-  obtain ⟨a,b,c,d,e,ann,loc,g,key,fits,raw⟩ := storeErased q.store q.node.leftErased
-  have found : env.lookup g = some (.object (.pointer (.allocated id addr))) := by
-    change Finmap.lookup g.key env = _
-    rw [key]
-    exact lookup
-  obtain ⟨mid,link,held⟩ := storeLink (file := file) (labels := labels) a b c d e ann loc g env
-    (.strongBind q.node.pat q.node.rawRight env :: q.stack) found fits init
-  exact ⟨mid,fits,by rwa [raw],held⟩
+  exact typedStoreProof q.store q.node.leftErased lookup init
 
 theorem executeProof (q : Selected p) {file : Program} {labels : Labels} {env : Env}
     {m : Mem.Concrete.State} {id addr old : Int}

@@ -30,6 +30,21 @@ theorem erasedProof (q : Checked source) : erase 129 source = some q.raw := by
   refine (congrArg (erase 129) q.actual).trans ?_
   simp [erase,q.leftErased,q.rightErased,Checked.raw]
 
+private theorem effectPlain (e : EE) (env : Env) : Interleave.Plain (.effectExpr e env) :=
+  ⟨(fun _ h => nomatch h), (fun _ _ _ h => nomatch h)⟩
+
+theorem enterProof {env : Env} {k : List Frame} {m : Mem.Concrete.State}
+    (ann : List Annot) (pat : Pattern Sym) (l r : EE) :
+    Local file labels false ⟨.effectExpr (.mk ann (.sseq pat l r)) env,k,m⟩ []
+      ⟨.effectExpr l env,.strongBind pat r env :: k,m⟩ :=
+  .single (.next (by simp [requestAux,awaitsScheduling]) (effectPlain _ _))
+
+theorem resumeProof {env : Env} {k : List Frame} {m : Mem.Concrete.State} {v : Val}
+    {pat : Pattern Sym} {r : EE} {bs : Bindings} (matched : matchPattern pat v = some bs) :
+    Local file labels false ⟨.value v,.strongBind pat r env :: k,m⟩ []
+      ⟨.effectExpr r (extendEnv bs env),k,m⟩ :=
+  .single (.next (by simp [requestAux,awaitsScheduling,matched]) (effectPlain _ _))
+
 theorem composeProof (q : Checked source) {env : Env} {k : List Frame} {m mid : Mem.Concrete.State}
     {v : Val} {bs : Bindings} {last : State} {la ra : List SourceRow} {lo ro : List Op}
     (matched : matchPattern q.pat v = some bs)
@@ -40,18 +55,10 @@ theorem composeProof (q : Checked source) {env : Env} {k : List Frame} {m mid : 
       ⟨.effectExpr q.rawRight (extendEnv bs env),k,mid⟩ (finalValue old lo) last) :
     LocatedPlan file labels id addr (parentRows q.leftRows q.rightRows) (parentRows la ra) (lo ++ ro)
       ⟨.effectExpr q.raw env,k,m⟩ old last := by
-  have plain (e : EE) (scope : Env) : Interleave.Plain (.effectExpr e scope) :=
-    ⟨(fun _ h => nomatch h), (fun _ _ _ h => nomatch h)⟩
-  have enter : Local file labels false ⟨.effectExpr q.raw env,k,m⟩ []
-      ⟨.effectExpr q.rawLeft env,.strongBind q.pat q.rawRight env :: k,m⟩ :=
-    .single (.next (by simp [Checked.raw, requestAux, awaitsScheduling]) (plain _ _))
-  have resume : Local file labels false ⟨.value v,.strongBind q.pat q.rawRight env :: k,mid⟩ []
-      ⟨.effectExpr q.rawRight (extendEnv bs env),k,mid⟩ :=
-    .single (.next (by simp [requestAux, awaitsScheduling, matched]) (plain _ _))
   refine ⟨(lhs.ordered.map (embed 0)).append (rhs.ordered.map (embed 1)),?_,?_⟩
   · simpa only [parentRows,List.map_append,List.map_map,embed,Function.comp_def] using
       congrArg₂ (fun a b => a ++ b) lhs.forms rhs.forms
-  · exact .silent lhs.runs.entrySlot enter
-      (lhs.runs.append (.silent lhs.runs.endSlot resume rhs.runs))
+  · exact .silent lhs.runs.entrySlot (enterProof q.ann q.pat q.rawLeft q.rawRight)
+      (lhs.runs.append (.silent lhs.runs.endSlot (resumeProof matched) rhs.runs))
 
 end Silmaril.Compile.Core.Verified.StrongSequence

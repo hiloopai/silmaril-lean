@@ -5,6 +5,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Suffix.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Execution.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -44,18 +45,31 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
     throw (IO.userError "prefixed test: admitted the original unprefixed reader")
   let some (.procedure loc marker rt args suffix) := p.file.funs.lookup p.reader |
     throw (IO.userError "prefixed test: original typed procedure")
-  let store (g : Sym) : Body := .mk [] (.bound (.mk [] (.action (.mk .pos (.mk .unknown ()
+  let store (g : Sym) (value : Int) : Body := .mk [] (.bound (.mk [] (.action (.mk .pos (.mk .unknown ()
     (.store false (.mk [] .ctype (.val (.ctype (Mem.Concrete.intType []))))
       (.mk [] (.object .pointer) (.sym g))
-      (.mk [] (.loaded .integer) (.val (.loaded (.specified (.integer 18))))) .na))))))
-  let body (g : Sym) : Body := .mk [] (.sseq (.mk [] (.base (none,.unit))) (store g) suffix)
-  let project (g : Sym) : {p' : TypedProfile.FileProjection // p'.global = p.global} :=
-    let file := {p.file with funs := p.file.funs.insert p.reader (.procedure loc marker rt args (body g))}
+      (.mk [] (.loaded .integer) (.val (.loaded (.specified (.integer value))))) .na))))))
+  let body (g : Sym) (values : List Int) : Body := values.foldr
+    (fun value tail => .mk [] (.sseq (.mk [] (.base (none,.unit))) (store g value) tail)) suffix
+  let project (g : Sym) (values : List Int) : {p' : TypedProfile.FileProjection // p'.global = p.global} :=
+    let file := {p.file with funs := p.file.funs.insert p.reader (.procedure loc marker rt args (body g values))}
     have same : Bmc.GlobalScalarInit.select file p.converter = Bmc.GlobalScalarInit.select p.file p.converter := by
       unfold Bmc.GlobalScalarInit.select
       rfl
     ⟨⟨p.wire,file,p.converter,p.reader,p.global,same.trans p.selectedGlobal⟩,rfl⟩
-  let extended := (project p.global.name).val
+  let doubles := (project p.global.name [18,17]).val
+  let some chain := TypedBranch.Prefixed.Chain.check doubles 2 |
+    throw (IO.userError "chain test: rejected the two-store spine")
+  let spine := chain.body.spine
+  let wantRows : List TypedBranch.SourceRow := [([0,0],.pos,.store .na),([1,0,0],.pos,.store .na)] ++
+    (TypedBranch.Prefixed.ReaderRows c.reader).map (fun r => ([1,1] ++ r.1,r.2))
+  unless spine.stores == [([0,0],18),([1,0,0],17)] && spine.readerPath == [1,1] &&
+      chain.body.budget == 130 && decide (chain.body.rows = wantRows) &&
+      spine.last 17 == spine.reader.compare && spine.reader.yes.literal == 23 &&
+      (TypedBranch.Prefixed.Chain.check doubles 1).isNone &&
+      (TypedBranch.Prefixed.Chain.check (project p.converter [18,17]).val 2).isNone do
+    throw (IO.userError "chain test: rooted paths, terminal inputs, or rejection")
+  let extended := (project p.global.name [18]).val
   let some q := TypedBranch.Prefixed.check extended | throw (IO.userError "prefixed test: typed selector")
   let suffixRows := (TypedBranch.Prefixed.ReaderRows c.reader).map
     (Silmaril.Compile.Core.Verified.StrongSequence.embed 1)
@@ -72,13 +86,28 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
   if hi : ready.old = 17 then
     if hz : q.value = 18 then
       have initialized : Mem.Concrete.InitializedInt.Holds m id addr 17 := hi ▸ ready.slot.initialized
+      let some (PLift.up chainInteger) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvInt file
+          spine.reader.integerConverter = true then some (PLift.up h) else none |
+        throw (IO.userError "chain test: integer converter")
+      let some (PLift.up chainLoaded) := if h : Silmaril.Compile.Core.Verified.ConvInt.isConvLoadedIntUsing file
+          doubles.converter spine.reader.integerConverter = true then some (PLift.up h) else none |
+        throw (IO.userError "chain test: loaded converter")
+      if hcount : spine.stores.length = 2 then
+        if hresult : spine.result 17 = 23 then
+          have _chainRun : ∃ final, Core.MemoryTrace.Run file ∅ (chain.entry base id addr m)
+              ["Store","Store","Load","Store","Load"] (TypedBranch.Guard.definedReturn 23 final) ∧
+              Mem.Concrete.InitializedInt.Holds final id addr 23 := by
+            simpa [spine,hcount,hresult] using chain.complete (file := file) (labels := ∅) base initialized chainInteger chainLoaded
+          pure ()
+        else throw (IO.userError "chain test: expected true-arm result 23")
+      else throw (IO.userError "chain test: expected two stores")
       have _execution : ∃ mid, Core.MemoryTrace.Run file ∅ (q.entry env m) ["Store"] (q.suffixEntry env mid) ∧
           Mem.Concrete.InitializedInt.Holds mid id addr 18 := by
         obtain ⟨mid,_,plan,held⟩ := q.execute (file := file) (labels := ∅) lookup initialized
         exact ⟨mid,plan.replay.2.1,hz ▸ held⟩
       let some checked := TypedBranch.Prefixed.checkSuffix q |
         throw (IO.userError "prefixed test: erased suffix checker")
-      let sameGlobal : extended.global = p.global := (project p.global.name).property
+      let sameGlobal : extended.global = p.global := (project p.global.name [18]).property
       let slot : Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.SlotRun extended.global file seed base :=
         sameGlobal.symm ▸ ready.slot
       let projected := TypedBranch.Prefixed.Ranked.project checked slot
@@ -141,7 +170,7 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
       pure ()
     else throw (IO.userError "prefixed test: store value")
   else throw (IO.userError "prefixed test: initializer value")
-  let wrong := (project p.converter).val
+  let wrong := (project p.converter [18]).val
   unless (TypedBranch.Prefixed.check wrong).isNone do
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
 

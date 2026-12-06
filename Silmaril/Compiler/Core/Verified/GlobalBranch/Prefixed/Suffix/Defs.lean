@@ -20,6 +20,17 @@ def Selected.erasedSuffix (q : Selected p) : Erased q.context :=
   ⟨q.node.rawRight,(congrArg (erase 128) q.suffixSource).trans q.node.rightErased,
     q.node.rightRawSites.trans ((congrArg (sites 128 []) q.suffixSource).trans q.node.rightSites).symm⟩
 
+structure CheckedReader {c : ReaderContext} (e : Erased c) where
+  guard : SelectedPrefix e
+  yes : CheckedArm guard true
+  no : CheckedArm guard false
+  ret : SelectedReturn guard
+  comparisonFits : IsInt c.reader.compare
+  yesFits : IsInt yes.arm.literal
+  noFits : IsInt no.arm.literal
+
+def fitsInt (n : Int) : Decidable (IsInt n) := by unfold IsInt; infer_instance
+
 structure CheckedSuffix (q : Selected p) where
   guard : SelectedPrefix q.erasedSuffix
   yes : CheckedArm guard true
@@ -29,19 +40,25 @@ structure CheckedSuffix (q : Selected p) where
   yesFits : IsInt yes.arm.literal
   noFits : IsInt no.arm.literal
 
-def fitsInt (n : Int) : Decidable (IsInt n) := by unfold IsInt; infer_instance
-
-def checkSuffix (q : Selected p) : Option (CheckedSuffix q) := do
-  let guard ← selectPrefix q.erasedSuffix
+def checkReader {c : ReaderContext} (e : Erased c) : Option (CheckedReader e) := do
+  let guard ← selectPrefix e
   let yes ← selectArm guard true
   let no ← selectArm guard false
   let ret ← selectReturn guard
-  letI := fitsInt q.suffix.compare
+  letI := fitsInt c.reader.compare
   letI := fitsInt yes.arm.literal
   letI := fitsInt no.arm.literal
-  if h : IsInt q.suffix.compare ∧ IsInt yes.arm.literal ∧ IsInt no.arm.literal then
+  if h : IsInt c.reader.compare ∧ IsInt yes.arm.literal ∧ IsInt no.arm.literal then
     some ⟨guard,yes,no,ret,h.1,h.2.1,h.2.2⟩
   else none
+
+def checkSuffix (q : Selected p) : Option (CheckedSuffix q) := do
+  let s ← checkReader q.erasedSuffix
+  pure ⟨s.guard,s.yes,s.no,s.ret,s.comparisonFits,s.yesFits,s.noFits⟩
+
+def CheckedReader.armsFor {c : ReaderContext} {e : Erased c} (s : CheckedReader e) : (b : Bool) → CheckedArm s.guard b
+  | true => s.yes
+  | false => s.no
 
 def CheckedSuffix.arms {q : Selected p} (s : CheckedSuffix q) : (b : Bool) → CheckedArm s.guard b
   | true => s.yes
