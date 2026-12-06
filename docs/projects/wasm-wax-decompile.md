@@ -1043,6 +1043,39 @@ they are not instances of this profile. Only decompile is covered: render, lex, 
 resolve and bytes are not claimed for this profile. `CTrees.Tests` checks decompile and
 validation on a small sample.
 
+### Direct calls through reified operands
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Reify` gives a reusable per-expression interface for
+decompile. `Reifies C code nt x w` (proof-free) says that, in validation context `C`, `code`
+behaves at every production stage as one pure inline operand of numeric type `nt`:
+
+* production `checkSeq` on `code ++ rest` equals `checkSeq` on `rest` with `nt` pushed, for every
+  stack, goal and continuation;
+* production `Fold.foldSeq Stack.oracle` pushes the single-value tree `(x, 1)`, for every stack,
+  work stack and continuation;
+* production `Convert.term` turns `x` into `w` with no hoisted statements or label uses;
+* `w` has no block parameters.
+
+`reifies_ctree` proves it for every constant tree in any context whose locals 0 and 1 have the
+tree's type, from the existing single-tree facts. `reifies_call` proves it for a direct `call f`
+on reified operands when the context gives `f` a function type whose parameters are the
+operands' numeric types in order and whose result is exactly one numeric type. The expression is
+`f_f(w₁, …, wₙ)` in operand order, and zero operands are included. `fold_reified` and
+`forest_reified` give the whole-body consequences.
+
+There is no acyclicity premise: decompile does not depend on whether calls recurse.
+
+Not covered:
+
+* calls with zero or several results: production emits statements, which `Reify.Tests` checks;
+* operands that need hoisting;
+* reference-typed parameters;
+* the indirect and tail-call forms, which production rejects;
+* module assembly from reified bodies, and render, parse, lowering and readback.
+
+`Reify.Tests` checks an asymmetric `(i32, i64)` call with a zero-argument operand, a self-call,
+and the multi-result and zero-result cases.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte

@@ -1,0 +1,226 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTree
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
+
+@[expose] public section
+
+/-! # Proofs: reified operands, constant trees, and direct calls
+
+* `reifies_ctree`: the single-tree facts of `ParamCTree` (`checkSeq_ccode`, `foldSeq_ccode`,
+  `term_cwax`, `hasParams_cwax`) are exactly the four fields of `Reifies`.
+* `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
+  operands in order (`check_args`, `fold_args`), and then the `call` step:
+  - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
+    (`resSub_num` is reflexivity of the stack check on numeric lists), and pushes the one result;
+  - fold: `Stack.step` gives arity `⟨n, 1⟩`, and `takeArgs n` takes back the `n` operand trees in
+    source order (`takeArgs_map`);
+  - conversion: a call has full capacity and no folding hazard, and every operand is a pure
+    expression with no block parameters, so `Convert.assemble` keeps all operands inline.
+-/
+
+namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP
+
+open Silmaril.Wasm Silmaril.Wasm.Validation Silmaril.Wasm.Wax.Full.Decompile
+open Silmaril.Wasm.Wax.Full.Decompile.Param
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeP
+
+theorem term_eq {t : IntType} : ∀ c : CTree t, c.term = ctermOf c
+  | .param _ => rfl
+  | .lit _ => rfl
+  | .bin o a b => by simp only [CTree.term, ctermOf, term_eq a, term_eq b]
+
+theorem resOk_num (Δ : TypeCtx) (nt : NumType) : resOk tyOkC Δ [Ty.num nt] = true := by
+  cases nt <;> with_unfolding_all rfl
+
+theorem localsOk_nil (C : Context) : localsOk C [] = true := rfl
+
+theorem reifies_ctree (C : Context) (t : IntType)
+    (hloc : ∀ k : Fin 2, C.locals[k.val]? = some ⟨.set, Ty.num (.int t)⟩) (c : CTree t) :
+    Reifies C c.code (.int t) c.term c.wax where
+  check S g rest := checkSeq_ccode C t hloc (resOk_num _ _) (localsOk_nil C) c S g rest
+  fold S stk rest := by rw [term_eq]; exact foldSeq_ccode C t hloc c S stk rest
+  conv tys d := by rw [term_eq]; exact term_cwax tys d t c
+  noParams := hasParams_cwax c
+
+/-! ## Operands in sequence -/
+
+/-- The value types of the operands. -/
+def tys {C : Context} (as : List (Reified C)) : List CValType := as.map fun a => Ty.num a.nt
+
+theorem check_args (C : Context) : ∀ (as : List (Reified C)) (S : List CValType)
+    (g : Option (List CValType)) (rest : List Instr),
+    checkSeq atomC tyOkC C S false g (as.flatMap (·.code) ++ rest) =
+      checkSeq atomC tyOkC C (S ++ tys as) false g rest
+  | [], S, g, rest => by simp [tys]
+  | a :: as, S, g, rest => by
+    rw [List.flatMap_cons, List.append_assoc, a.ok.check, check_args C as]
+    simp [tys]
+
+theorem fold_args (C : Context) : ∀ (as : List (Reified C)) (S : List CValType)
+    (stk : List Fold.Entry) (rest : List Instr),
+    Fold.foldSeq Stack.oracle ⟨C, S, false⟩ stk (as.flatMap (·.code) ++ rest) =
+      Fold.foldSeq Stack.oracle ⟨C, S ++ tys as, false⟩
+        ((as.map (·.term)).reverse.map (·, 1) ++ stk) rest
+  | [], S, stk, rest => by simp [tys]
+  | a :: as, S, stk, rest => by
+    rw [List.flatMap_cons, List.append_assoc, a.ok.fold, fold_args C as]
+    simp [tys]
+
+theorem takeArgs_map : ∀ (ys : List Fold.Term) (stk : List Fold.Entry),
+    Fold.takeArgs ys.length (ys.map (·, 1) ++ stk) = (ys.reverse, stk)
+  | [], stk => rfl
+  | y :: ys, stk => by
+    simp only [List.length_cons, List.map_cons, List.cons_append, Fold.takeArgs, ↓reduceIte,
+      takeArgs_map ys stk, List.reverse_cons]
+
+/-! ## The call step -/
+
+theorem resSub_num (Δ : TypeCtx) : ∀ ts : List NumType,
+    resSub Δ (ts.map (Ty.num ·)) (ts.map (Ty.num ·)) = true
+  | [] => by with_unfolding_all rfl
+  | nt :: ts => by
+    have ih := resSub_num Δ ts
+    simp only [resSub, Sub.check, Sub.checkK, Ty.toList_ofList] at ih ⊢
+    simp only [List.map_cons, forall2B, ih, Bool.and_true]
+    cases nt with
+    | int t => cases t <;> with_unfolding_all rfl
+    | float t => cases t <;> with_unfolding_all rfl
+
+theorem topSub_num (Δ : TypeCtx) (S : List CValType) (ts : List NumType) :
+    topSub Δ (S ++ ts.map (Ty.num ·)) (ts.map (Ty.num ·)) = true := by
+  simp only [topSub, List.length_append, List.length_map]
+  rw [show S.length + ts.length - ts.length = S.length by omega, List.drop_left' rfl]
+  simp [resSub_num]
+
+theorem checkInstr_call (C : Context) (S : List CValType) (f : FuncIdx) (d : DefType)
+    (ps rs : Ty (.list .val)) (pts : List NumType)
+    (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some (ps, rs))
+    (hps : ps.toList = pts.map (Ty.num ·)) :
+    checkInstr atomC tyOkC C (S ++ pts.map (Ty.num ·)) (.call f) =
+      some (.normal pts.length [] rs.toList) := by
+  simp only [checkInstr, directStep, hf, hd, stepA, hps, topSub_num, ite_true, List.length_map]
+
+theorem check_call (C : Context) (S : List CValType) (f : FuncIdx) (d : DefType)
+    (ps rs : Ty (.list .val)) (pts : List NumType) (rt : NumType)
+    (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some (ps, rs))
+    (hps : ps.toList = pts.map (Ty.num ·)) (hrs : rs.toList = [Ty.num rt])
+    (g : Option (List CValType)) (rest : List Instr) :
+    checkSeq atomC tyOkC C (S ++ pts.map (Ty.num ·)) false g (.call f :: rest) =
+      checkSeq atomC tyOkC C (S ++ [Ty.num rt]) false g rest := by
+  have hc := checkInstr_call C S f d ps rs pts hf hd hps
+  simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, hrs,
+    localsOk_nil, resOk_num, Bool.and_self, List.length_append, List.length_map,
+    Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl, List.nil_append]
+  rw [show pts.length - (S.length + pts.length) = 0 by omega]
+  cases checkSeq atomC tyOkC C (S ++ [Ty.num rt]) false g rest <;> rfl
+
+theorem fold_call (C : Context) (S : List CValType) (f : FuncIdx) (d : DefType)
+    (ps rs : Ty (.list .val)) (pts : List NumType) (rt : NumType)
+    (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some (ps, rs))
+    (hps : ps.toList = pts.map (Ty.num ·)) (hrs : rs.toList = [Ty.num rt])
+    (ys : List Fold.Term) (hlen : ys.length = pts.length) (stk : List Fold.Entry)
+    (rest : List Instr) :
+    Fold.foldSeq Stack.oracle ⟨C, S ++ pts.map (Ty.num ·), false⟩ (ys.reverse.map (·, 1) ++ stk)
+        (.call f :: rest) =
+      Fold.foldSeq Stack.oracle ⟨C, S ++ [Ty.num rt], false⟩
+        ((.node (Fold.head (.call f)) 0 ys [], 1) :: stk) rest := by
+  have hc := checkInstr_call C S f d ps rs pts hf hd hps
+  have ht := takeArgs_map ys.reverse stk
+  rw [List.length_reverse, List.reverse_reverse, hlen] at ht
+  -- `ht : takeArgs pts.length (ys.reverse.map (·, 1) ++ stk) = (ys, stk)`
+  simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor, Bool.false_eq_true, ↓reduceIte,
+    padStack_zero]
+  rw [hc]
+  simp only [hrs, List.length_append, List.length_map, Nat.add_sub_cancel, List.take_left',
+    show C.initLocals [] = C from rfl, Fold.push, List.length_cons, List.length_nil]
+  rw [ht, hlen, Nat.sub_self]
+  rfl
+
+/-! ## Conversion -/
+
+theorem terms_args {C : Context} (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
+    ∀ as : List (Reified C),
+      Convert.terms tys' d (as.map (·.term)) = .ok (as.map fun a => ([], a.wax, []))
+  | [] => rfl
+  | a :: as => by
+    simp only [List.map_cons, Convert.terms, a.ok.conv, terms_args tys' d as]
+    rfl
+
+theorem assemble_call {C : Context} (tys' : List Silmaril.Wasm.SubType) (d : Nat)
+    (f : FuncIdx) (as : List (Reified C)) :
+    Convert.assemble tys' d (.call f) 0 (as.map fun a => ([], a.wax, [])) [] =
+      .ok ([], callWax f as, []) := by
+  have hpre : ((as.map fun a => (([] : List (Wax.Full.Instr Wax.Full.Loc)), a.wax, ([] : List Nat))).zipIdx.filter
+      fun ((p, _, _), _) => !p.isEmpty) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro x hx
+    obtain ⟨⟨p, e, u⟩, i⟩ := x
+    have := List.fst_mem_of_mem_zipIdx hx
+    simp only [List.mem_map] at this
+    obtain ⟨a, _, ha⟩ := this
+    cases ha
+    simp
+  have hblk : ((as.map fun a => (([] : List (Wax.Full.Instr Wax.Full.Loc)), a.wax, ([] : List Nat))).zipIdx.filter
+      fun ((_, e, _), _) => Convert.hasParams e) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro x hx
+    obtain ⟨⟨p, e, u⟩, i⟩ := x
+    have := List.fst_mem_of_mem_zipIdx hx
+    simp only [List.mem_map] at this
+    obtain ⟨a, _, ha⟩ := this
+    cases ha
+    simp [a.ok.noParams]
+  have hlab : (as.map fun a => (([] : List (Wax.Full.Instr Wax.Full.Loc)), a.wax, ([] : List Nat))).flatMap
+      (·.2.2) = [] := by
+    simp
+  have hhead : ((as.map fun a => (([] : List (Wax.Full.Instr Wax.Full.Loc)), a.wax, ([] : List Nat))).head?.map
+      (·.1)).getD [] = [] := by
+    cases as <;> rfl
+  simp only [Convert.assemble, Convert.capacity, Convert.needsUnfoldable, Bool.false_and,
+    Bool.false_eq_true, ↓reduceIte, hpre, hblk, List.getLast?_nil, Option.map_none,
+    Option.getD_none, Nat.zero_add, Nat.sub_self, Nat.min_self, Nat.max_self, List.take_zero,
+    List.drop_zero, List.flatMap_nil, List.nil_append, hhead, List.length_nil,
+    List.replicate_zero, List.map_map]
+  simp only [Convert.node, bind, Except.bind, pure, Except.pure, hlab, List.append_nil]
+  rfl
+
+theorem reifies_call (C : Context) (f : FuncIdx) (d : DefType) (ps rs : Ty (.list .val))
+    (rt : NumType) (hf : C.funcs[f.toNat]? = some d) (hd : funcOfDef? d = some (ps, rs))
+    (as : List (Reified C)) (hps : ps.toList = as.map fun a => Ty.num a.nt)
+    (hrs : rs.toList = [Ty.num rt]) :
+    Reifies C (callCode f as) rt (callTerm f as) (callWax f as) where
+  check S g rest := by
+    have hps' : ps.toList = (as.map (·.nt)).map (Ty.num ·) := by rw [hps, List.map_map]; rfl
+    have htys : tys as = (as.map (·.nt)).map (Ty.num ·) := by simp [tys, List.map_map]
+    rw [callCode, List.append_assoc, check_args, htys, List.singleton_append,
+      check_call C S f d ps rs _ rt hf hd hps' hrs]
+  fold S stk rest := by
+    have hps' : ps.toList = (as.map (·.nt)).map (Ty.num ·) := by rw [hps, List.map_map]; rfl
+    have htys : tys as = (as.map (·.nt)).map (Ty.num ·) := by simp [tys, List.map_map]
+    rw [callCode, List.append_assoc, fold_args, htys, List.singleton_append,
+      fold_call C S f d ps rs _ rt hf hd hps' hrs (as.map (·.term)) (by simp) stk rest]
+    rfl
+  conv tys' d' := by
+    simp only [callTerm, Convert.term, terms_args, Convert.forests, bind, Except.bind, pure,
+      Except.pure]
+    exact assemble_call tys' d' f as
+  noParams := rfl
+
+theorem fold_body {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
+    {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w) :
+    Fold.foldSeq Stack.oracle ⟨C, [], false⟩ [] code = [(x, 1)] := by
+  have := h.fold [] [] []
+  rw [List.append_nil] at this
+  rw [this]; rfl
+
+theorem forest_body {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
+    {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w)
+    (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
+    Convert.forest tys' d [x] = .ok ([w], []) := by
+  simp only [Convert.forest, Convert.terms, h.conv]
+  rfl
+
+end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP
