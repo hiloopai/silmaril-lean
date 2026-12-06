@@ -66,6 +66,13 @@ theorem intBits_intSpelling {N : Nat} (hN : 0 < N) (b : BitVec N) :
 theorem int64_repr {n : Nat} (h : n < 2 ^ 64) : Elab.Literal.int64? (toString n) = some n :=
   Proofs.Wasm.Wax.Full.Decompile.Literal.int64_repr h
 
+/-- A decimal magnitude within i32's unsigned range remains a flexible number literal. -/
+theorem intType_toString_of_le_i32 {n : Nat} (h : n ≤ 0xFFFFFFFF) :
+    Elab.Literal.intType (toString n) = .number := by
+  unfold Elab.Literal.intType
+  rw [int64_repr (by omega)]
+  simp [h]
+
 /-- **The folding guard succeeds.** `Lower.negFits N` holds on the magnitude of every negative
 `N`-bit value, `0 < N ≤ 64`. This is the guard of the `-literal` fold in `Lower.lowerDescWith`;
 that the fold branch then emits `const ty ("-" ++ n)` is not stated here. -/

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLower.ElabIntStage.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTreeLowerElabIntStage
 
 @[expose] public section
