@@ -28,8 +28,8 @@ private theorem map_eval {α β γ : Type} (f : α → Option γ) (g : β → Op
       intro x y p
       exact agree x y (by simp [p])
 
-theorem foldProof (v : Valuation) (a : MemoryAssertions.Capture) :
-    ∀ fuel i t, matchesTree a fuel i t = true → eval v a fuel i = evalTree v a fuel t := by
+theorem foldProof (algebra : PointerSupport.Semantics.Algebra Value) (a : MemoryAssertions.Capture) :
+    ∀ fuel i t, matchesTree a fuel i t = true → evalWith algebra a fuel i = evalTreeWith algebra a fuel t := by
   intro fuel
   induction fuel with
   | zero => simp [matchesTree]
@@ -40,7 +40,7 @@ theorem foldProof (v : Valuation) (a : MemoryAssertions.Capture) :
       have e : i = ref := by
         simp only [matchesTree, Bool.and_eq_true, beq_iff_eq] at h
         exact h.1
-      simp [e,evalTree]
+      simp [e,evalTreeWith]
     | test s name dom x =>
       cases e : a.terms[i]? with
       | none => simp [matchesTree,MemoryAssertions.Capture.app,e] at h
@@ -65,8 +65,8 @@ theorem foldProof (v : Valuation) (a : MemoryAssertions.Capture) :
                 | some ctor =>
                   simp only [ht,Bool.and_eq_true,beq_iff_eq] at tag
                   have hn := tag.1.1.1
-                  simp [eval,evalTree,e,ds,range,op,ht,hn,List.mapM_cons,ih _ _ args]
-                  cases evalTree v a n x <;> rfl
+                  simp [evalWith,evalTreeWith,e,ds,range,op,ht,hn,List.mapM_cons,ih _ _ args]
+                  cases evalTreeWith algebra a n x <;> rfl
     | app s op name params xs =>
       cases e : a.terms[i]? with
       | none => simp [matchesTree,MemoryAssertions.Capture.app,e] at h
@@ -80,14 +80,14 @@ theorem foldProof (v : Valuation) (a : MemoryAssertions.Capture) :
             have happ : a.app i = some (d,ys) := by simp [MemoryAssertions.Capture.app,e,ds]
             simp only [matchesTree,happ,Option.any,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,decide_eq_true_eq] at h
             rcases h with ⟨⟨⟨⟨⟨⟨⟨nonTest,hop⟩,hname⟩,_⟩,hs⟩,_⟩,hl⟩,args⟩
-            have ea := map_eval (eval v a n) (evalTree v a n) ys xs hl
+            have ea := map_eval (evalWith algebra a n) (evalTreeWith algebra a n) ys xs hl
               (fun j x mem => ih j x ((List.all_eq_true.mp args) _ mem))
-            simp [eval,evalTree,e,ds,hop,hname,hs,nonTest,ea]
+            simp [evalWith,evalTreeWith,e,ds,hop,hname,hs,nonTest,ea]
 
 private theorem term_eval (v : Valuation) (c : Capture) (group : String) (i : Event) (p : Tree)
     (h : checkTerm c group i p = true) : evalTerm v c group i = evalTree v c.ast 40 p := by
   cases tm : term c group i <;> simp [checkTerm,evalTerm,tm] at h ⊢
-  exact foldProof v c.ast 40 _ p h
+  exact foldProof (apply v) c.ast 40 _ p h
 
 @[simp] private theorem op_literalTrue (v : Valuation)  :
     apply v "true" (wireName "true") .bool [] = some (.bool true) := rfl
@@ -229,18 +229,18 @@ private theorem guard_eval (v : Valuation) (a : MemoryAssertions.Capture) (i : E
     evalTree v a 40 (guardClause i) =
       some (.bool (decide (v.act i.val = PointerSupport.Semantics.active v.pnvi i))) := by
   fin_cases i <;>
-    simp (disch := decide) [evalTree,guardClause,ev,guard,guardTerm,eq,b,app,ua,ctor,PointerSupport.Semantics.active,
+    simp (disch := decide) [evalTreeWith,guardClause,ev,guard,guardTerm,eq,b,app,ua,ctor,PointerSupport.Semantics.active,
       PointerSupport.Semantics.Valuation.decision,Branch.Row.ofIndex,List.mapM_cons]
 
 private theorem type_eval (v : Valuation) (a : MemoryAssertions.Capture) (i : Event) :
     evalTree v a 40 (typeClause i) = some (.bool (decide (v.ty i.val = typeAt i))) := by
   fin_cases i <;>
-    simp (config := { decide := true }) (disch := decide) [evalTree,typeClause,typeAt,ev,etype,eq,b,app,ua,ctor,List.mapM_cons]
+    simp (config := { decide := true }) (disch := decide) [evalTreeWith,typeClause,typeAt,ev,etype,eq,b,app,ua,ctor,List.mapM_cons]
 
 private theorem rval_eval (v : Valuation) (a : MemoryAssertions.Capture) (r : Read) :
     evalTree v a 40 (valueClause r) =
       some (.bool (decide (v.rval (readEvent r).val = LoadedTy.int (primitive v r)))) := by
-  simp [evalTree,valueClause,ev,rval,eq,b,app,ua,ctor,List.mapM_cons,primitive,LoadedTy.int]
+  simp [evalTreeWith,valueClause,ev,rval,eq,b,app,ua,ctor,List.mapM_cons,primitive,LoadedTy.int]
   exact decide_eq_decide.mpr Iff.rfl
 
 private def valueTree (arr : AstSort) (r : Read) :=
@@ -254,14 +254,14 @@ private theorem op_andSlot (v : Valuation) (w x z : Bool) (q : Value) :
 set_option maxHeartbeats 600000 in
 private theorem context_eval (v : Valuation) (a : MemoryAssertions.Capture) (r : Read) (x : Tree) :
     evalTree v a 40 (formulaWith (ev (readEvent r)) x) = (do
-      let q ← evalTree v a 38 x
+      let q ← evalTreeWith (apply v) a 38 x
       let bit ← q.asBool
       let i := (readEvent r).val
       let j := (v.inverse i).val
       return .bool (!v.act i || ((decide (v.ty j = .store) || decide (v.ty j = .rmw)) &&
         v.pnvi.location.sameLoc i j && bit && v.act j))) := by
-  simp [formulaWith,source,guard,etype,ev,eq,andT,orT,b,ua,ctor,app,evalTree,List.mapM_cons]
-  generalize evalTree v a 38 x = q
+  simp [formulaWith,source,guard,etype,ev,eq,andT,orT,b,ua,ctor,app,evalTreeWith,List.mapM_cons]
+  generalize evalTreeWith (apply v) a 38 x = q
   cases q with
   | none => rfl
   | some q =>
@@ -278,7 +278,7 @@ private theorem value_eval (v : Valuation) (a : MemoryAssertions.Capture) (arr :
           decide (v.guard.field x ≤ v.guard.int (wireName maxName)))) := by
   have hw' : v.write.wval (v.inverse (readEvent r).val).val = LoadedTy.int w := hw
   cases w <;> simp [valueTree,valueCondition,source,ev,rval,asArray,asInt,asBase,isBase,loadedTest,acc,
-    ctor,ua,ite,eq,andT,orT,b,app,evalTree,List.mapM_cons,hw',hx,LoadedTy.int,
+    ctor,ua,ite,eq,andT,orT,b,app,evalTreeWith,List.mapM_cons,hw',hx,LoadedTy.int,
     Selectors.getBase,Selectors.getIntPayload,Selectors.getArray,Selectors.getPtrPayload,Loaded.isSpecified]
 
 variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
@@ -287,12 +287,12 @@ variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstrea
   {l : Linked s m c} {loc : SameLocation.Capture} {p : PointerSupport.Capture}
   {w : WritePayload.Capture} {bnd : TargetBounds.Capture}
 
-private theorem checked_guards (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
+theorem checked_guards (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
     v.act i.val = PointerSupport.Semantics.active v.pnvi i := by
   have h := (term_eval v c "guard" i _ (rf.exactTerms.2.1 i).1).symm.trans (sat.1 i).1
   simpa [guard_eval] using h
 
-private theorem checked_types (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
+theorem checked_types (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
     v.ty i.val = typeAt i := by
   have h := (term_eval v c "type" i _ (rf.exactTerms.2.1 i).2).symm.trans (sat.1 i).2
   simpa [type_eval] using h
@@ -319,11 +319,11 @@ private theorem store_cases (i : Event) (ty : typeAt i = .store) :
 private theorem checked_rf (rf : Attributed l) (v : Valuation) (sat : Holds v c) (r : Read) :
     v.ty (src v r).val = .store ∧ PointerSupport.Semantics.active v.pnvi (src v r) = true ∧
     v.pnvi.location.sameLoc (readEvent r).val (src v r).val = true ∧
-    evalTree v c.ast 38 (valueTree rf.array r) = some (.bool true) := by
+    evalTreeWith (apply v) c.ast 38 (valueTree rf.array r) = some (.bool true) := by
   have h := (term_eval v c "rf" (readEvent r) _ (rf.exactTerms.2.2 r).2).symm.trans (sat.2 r).2
   change evalTree v c.ast 40 (formulaWith (ev (readEvent r)) (valueTree rf.array r)) = _ at h
   rw [context_eval] at h
-  generalize e : evalTree v c.ast 38 (valueTree rf.array r) = q at h ⊢
+  generalize e : evalTreeWith (apply v) c.ast 38 (valueTree rf.array r) = q at h ⊢
   cases q with
   | none => simp at h
   | some q =>

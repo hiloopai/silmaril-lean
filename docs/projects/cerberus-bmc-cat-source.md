@@ -1,6 +1,6 @@
 # Queued RC11 clauses for scalar source elimination
 
-This is a selected structural trace for the pinned writable-global branch. It extends the [exact RF capture](cerberus-bmc-exact-rf.md) after the [local RF consequence theorem](cerberus-bmc-exact-rf-semantics.md); it does not yet interpret the CAT roots in Lean. It does not derive graph edges from source order, solver truth, or DOT.
+This is a selected structural trace for the pinned writable-global branch. It extends the [exact RF capture](cerberus-bmc-exact-rf.md) after the [local RF consequence theorem](cerberus-bmc-exact-rf-semantics.md). The [CAT consequence theorem](cerberus-bmc-cat-source-semantics.md) interprets this slice in Lean. It does not derive graph edges from source order, solver truth, or DOT.
 
 ## Capture authority
 
@@ -10,7 +10,7 @@ There are 54 selected queued roots and 15 mapping refs. `CatSource` checks their
 
 ## How the selected clauses exclude sources
 
-The following traces describe implication paths in the checked formulas. The proof composing these paths with satisfaction in the shared Lean valuation is a separate increment. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.
+The following traces describe implication paths in the checked formulas. The Lean consequence theorem composes them with satisfaction in the shared valuation, using the guard decision to specialize result-read elimination to the yes arm for this fixture. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.
 
 | Candidate | Exact clause path |
 | --- | --- |

@@ -1,6 +1,7 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Defs
 import tests.cerberus.BmcWritePayloadSemantics
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Defs
 meta import tests.cerberus.BmcWritePayloadSemantics
@@ -93,3 +94,57 @@ private def shiftedBase (v : Valuation) : Valuation :=
     location := { v.pnvi.location with baseIndex := fun i => if i == 3 then 92 else 91 } } } }
 
 #guard checkSample 17 (.specified 23) 1 3 false shiftedBase == some (false,true)
+
+/-- A valuation for regression only. It is not asserted to be an upstream
+enumerator model or to satisfy anything beyond the checked formulas. -/
+private def catSample (v : Valuation) (coClk : Nat → Int) : CatSource.Semantics.Valuation :=
+  let active a b := v.act a && v.act b
+  let sb a b := active a b && CatSource.seqPairs.contains (a,b)
+  let rf a b := v.ty b == .load && (v.inverse b).val == a
+  let co a b := decide (coClk a < coClk b) && v.ty a == .store && v.ty b == .store && v.pnvi.location.sameLoc a b
+  let mo a b := active a b && co a b
+  let fr a b := active a b && a != b && (List.range 6).any (fun i => v.act i && rf i a && mo i b)
+  let eco a b := active a b && (rf a b || mo a b || fr a b ||
+    (List.range 6).any (fun i => v.act i && (mo a i || fr a i) && rf i b))
+  let hb a b := active a b && (a != 0) && decide (a < b)
+  { rf := v
+    clock := fun name i => if name == "co_clk!153" then coClk i else i
+    relation := fun name a b =>
+      if name == "po!152" then CatSource.seqPairs.contains (a,b)
+      else if name == "sb!183" then sb a b
+      else if name == "hb!177" || name == "hb!145" then hb a b
+      else if name == "fr!175" then fr a b
+      else if name == "mo!176" then mo a b
+      else if name == "eco!174" then eco a b
+      else false }
+
+private def catSampleCheck (v : Valuation) (clocks : Nat → Int := Int.ofNat)
+    (remove : Option (String × Nat × Nat) := none) : Option Bool := do
+  let c ← CatSource.decode (include_str "fixtures/global-reader-branch-cat-source-v1.sexp")
+  let es := c.entries.filter (fun e => some e.ends != remove)
+  return CatSource.Semantics.checkHolds (catSample v clocks) {c with entries := es}
+
+#guard catSampleCheck (sample 17 (.specified 23) 1 3 false) == some true
+#guard catSampleCheck (sample 17 (.specified 23) 1 3 true) (fun i => 37 * i) == some true
+#guard catSampleCheck (sample 18 (.specified 31) 0 4 false) == some false
+#guard catSampleCheck (sample 18 (.specified 31) 0 4 false) Int.ofNat (some ("coh",1,1)) == some true
+
+-- Forging the *ordered* write/write location can suppress the co edge
+-- needed to exclude an initial guard source. The actual location clauses
+-- reject it even though the read/write RF location bit remains true.
+private def forgedWW (v : Valuation) : Valuation :=
+  {v with write := {v.write with pnvi := {v.pnvi with location := {v.pnvi.location with
+    sameLoc := fun i j => if i == 0 && j == 1 then false else v.pnvi.location.sameLoc i j}}}}
+
+private def locationSampleCheck (v : Valuation) : Option Bool := do
+  let c ← SameLocation.decode (include_str "fixtures/global-reader-branch-same-loc-v1.sexp")
+  return c.entries.all fun p =>
+    ((SameLocation.formula c.ast 8 p.term).map (SameLocation.Formula.eval v.pnvi.location)) == some true
+
+#guard locationSampleCheck (sample 17 (.specified 23) 1 3 false) == some true
+#guard catSampleCheck (forgedWW (sample 18 (.specified 31) 0 4 false)) == some true
+#guard locationSampleCheck (forgedWW (sample 18 (.specified 31) 0 4 false)) == some false
+#guard catSampleCheck (sample 17 (.specified 17) 1 1 false) == some false
+#guard catSampleCheck (sample 17 (.specified 17) 1 1 false) Int.ofNat (some ("coh",3,3)) == some true
+#guard catSampleCheck (sample 17 (.specified 23) 1 3 false) (fun i => if i == 3 then 1 else i) == some false
+#guard catSampleCheck (sample 17 (.specified 23) 1 3 false) (fun i => if i == 1 then 4 else i) == some false

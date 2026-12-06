@@ -149,7 +149,7 @@ def apply (v : Valuation) : PointerSupport.Semantics.Algebra Value := fun op nam
 /-- Evaluate actual DAG references and recover tester operands from actual
 declaration parameters. All well-sorted branch operands have values. A wrong
 selector has a fixed interpretation; an unselected `ite` arm contributes no constraint. -/
-def eval (v : Valuation) (a : MemoryAssertions.Capture) : Nat → Nat → Option Value
+def evalWith (algebra : PointerSupport.Semantics.Algebra Value) (a : MemoryAssertions.Capture) : Nat → Nat → Option Value
   | 0, _ => none
   | n+1, i => do
     match ← a.terms[i]? with
@@ -158,15 +158,18 @@ def eval (v : Valuation) (a : MemoryAssertions.Capture) : Nat → Nat → Option
       let decl ← a.decls[d]?
       let s ← a.sorts[decl.range]?
       let nm ← if decl.op == "is" then (testerCtor a decl.parameters).map (·.name) else some decl.name
-      apply v decl.op nm s (← args.mapM (eval v a n))
+      algebra decl.op nm s (← args.mapM (evalWith algebra a n))
 
-def evalTree (v : Valuation) (a : MemoryAssertions.Capture) : Nat → Tree → Option Value
+def evalTreeWith (algebra : PointerSupport.Semantics.Algebra Value) (a : MemoryAssertions.Capture) : Nat → Tree → Option Value
   | 0, _ => none
-  | n+1, .ref _ i => eval v a (n+1) i
+  | n+1, .ref _ i => evalWith algebra a (n+1) i
   | n+1, .test _ name _ x => do
-    apply v "is" (wireName name) .bool [← evalTree v a n x]
+    algebra "is" (wireName name) .bool [← evalTreeWith algebra a n x]
   | n+1, .app s op nm _ xs => do
-    apply v op (wireName nm) s (← xs.mapM (evalTree v a n))
+    algebra op (wireName nm) s (← xs.mapM (evalTreeWith algebra a n))
+
+abbrev eval (v : Valuation) := evalWith (apply v)
+abbrev evalTree (v : Valuation) := evalTreeWith (apply v)
 
 abbrev Read := Fin 2
 

@@ -76,7 +76,9 @@ def ev (i : Nat) := ctor event (PointerSupport.eventName i)
 def rel (name : String) (a b : Nat) := ua .bool name [ev a,ev b]
 def clock (name : String) (i : Nat) := ua .int name [ev i]
 def act (i : Nat) := guard (ev i)
-def bool (b : Bool) := app .bool (if b then "true" else "false") (if b then "true" else "false") []
+def bool : Bool → Tree
+  | true => app .bool "true" "true" []
+  | false => app .bool "false" "false" []
 def notT (p : Tree) := app .bool "not" "not" [p]
 def implies (x y : Tree) := app .bool "implies" "=>" [x,y]
 def lt (x y : Tree) := app .bool "lt" "<" [x,y]
@@ -106,8 +108,13 @@ summand, including those that cannot contribute to a particular proof. -/
 def compose (f g : Nat → Nat → Tree) (a b : Nat) :=
   orT ((List.range 6).map fun j => andT [act j, f a j, g j b])
 
+def isZero (a : MemoryAssertions.Capture) (j : Nat) : Bool :=
+  match a.terms[j]? with
+  | some (.int z) => z == 0
+  | _ => false
+
 def zeroRef (a : MemoryAssertions.Capture) : Option Tree := do
-  let j ← (List.range a.terms.size).find? fun j => a.terms[j]? == some (.int 0)
+  let j ← (List.range a.terms.size).find? (isZero a)
   return .ref .int j
 
 /-- Mirror the full typed subtrees of the selected, installed assertions.

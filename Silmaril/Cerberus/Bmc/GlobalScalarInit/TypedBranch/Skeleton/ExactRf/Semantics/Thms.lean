@@ -6,17 +6,28 @@ import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactR
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics
 
+/-- Evaluate the same attached syntax under an extended algebra. -/
+theorem evalMatchedWith (algebra : PointerSupport.Semantics.Algebra Value) (a : MemoryAssertions.Capture)
+    (fuel i : Nat) (t : Tree) (h : matchesTree a fuel i t = true) :
+    evalWith algebra a fuel i = evalTreeWith algebra a fuel t := foldProof algebra a fuel i t h
+
 /-- Evaluation of a matched actual reference agrees with the exact typed tree,
 including the constructor referenced by a tester's declaration parameter. -/
 theorem evalMatched (v : Valuation) (a : MemoryAssertions.Capture) (fuel i : Nat) (t : Tree)
     (h : matchesTree a fuel i t = true) : eval v a fuel i = evalTree v a fuel t :=
-  foldProof v a fuel i t h
+  evalMatchedWith (apply v) a fuel i t h
 
 variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
   {k : Certificate t o first u es} {d : Dependencies.Capture} {g : GuardBinding.Capture}
   {s : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture} {c : Capture}
   {l : Linked s m c} {loc : SameLocation.Capture} {p : PointerSupport.Capture}
   {w : WritePayload.Capture} {bnd : TargetBounds.Capture}
+
+theorem Attributed.guards (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
+    v.act i.val = PointerSupport.Semantics.active v.pnvi i := checked_guards rf v sat i
+
+theorem Attributed.types (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
+    v.ty i.val = typeAt i := checked_types rf v sat i
 
 /-- From the actual RF, guard/type/rval, pointer, write, and signed setup
 assertions in one valuation, every admitted read chooses an active Store at
