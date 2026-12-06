@@ -776,7 +776,7 @@ token-kind sequence the renderer prints for `OpTree.wax e` at precedence `p`:
 `expr_opTree_kinds` concerns any token array whose kinds, from position `i`, are `e.kinds p`,
 then a token `u` with `Stops p u`, then anything. `Stops p u` means `u` is a closing token or an
 operator below level `p`. On such an array, production `Parse.expr` at level `p` consumes exactly
-`e.kinds p` and returns `OpTree.wax e` up to locations:
+`e.kinds p` and returns `OpTree.wax e` up to locations, with kind `.plain` or `.call`:
 
 * at any locations and with any suffix;
 * at explicit fuel `n + 16 · e.size + 16`.
