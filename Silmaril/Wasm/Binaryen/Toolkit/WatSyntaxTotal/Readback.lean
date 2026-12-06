@@ -21,4 +21,9 @@ def canonicalReadback? (m : Wasm.Module) : Option Wasm.Module := do
   let parsed ← sexpWatFullExec? .core3 text
   Wat.parseSupported? parsed
 
+/-- Exact parser-completeness obligation for a named module subprofile. -/
+def CanonicalTreeParserComplete (P : Wasm.Module → Prop) : Prop :=
+  ∀ ⦃m x⦄, P m → moduleSyntax? m = some x →
+    ∃ m', Wat.parseSupported? x = some m'
+
 end Silmaril.Wasm.Binaryen.Toolkit.Wat.Total

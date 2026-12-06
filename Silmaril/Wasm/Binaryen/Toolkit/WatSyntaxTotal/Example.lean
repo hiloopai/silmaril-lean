@@ -49,6 +49,7 @@ theorem incr_render : ∃ x text, moduleSyntax? incr = some x ∧
     Binaryen.Toolkit.renderWatDocument? x = some text ∧ Text.Core.Encodes text incr :=
   renderModule_complete incr_profile
 
+/- The executable `#guard` checks the existing nonempty `incr` module. -/
 #guard (canonicalReadback? incr).isSome
 
 end Silmaril.Wasm.Binaryen.Toolkit.Wat.Total.Example

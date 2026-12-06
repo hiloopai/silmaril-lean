@@ -108,10 +108,21 @@ theorem canonicalReadback?_eq {m m' : Wasm.Module}
     (hr : canonicalReadback? m = some m') : m' = m :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalReadback?_eq hr
 
+/-- A named subprofile's parser-completeness witness gives existence of executable read-back.
+The parser witness is intentionally separate from `WatProfile` renderer totality. -/
+theorem canonicalReadback?_exists_of {P : Wasm.Module → Prop}
+    (hparser : CanonicalTreeParserComplete P) {m : Wasm.Module}
+    (hm : WatProfile m) (hP : P m) : ∃ m', canonicalReadback? m = some m' := by
+  obtain ⟨x, text, hx, ht, hlex⟩ := renderModule_exec_total hm
+  obtain ⟨m', hp⟩ := hparser hP hx
+  refine ⟨m', ?_⟩
+  simp [canonicalReadback?, hx, ht, hlex, hp]
+
 /-!
 `renderModule_exec_total` discharges executable lexer completeness for canonical output on
 `WatProfile`. A total `canonicalReadback?` theorem still needs parser completeness for the
-canonical tree. Once `Wat.parseSupported?` is shown to return a module on that tree,
+canonical tree. `CanonicalTreeParserComplete` names that exact obligation for a subprofile.
+Once `Wat.parseSupported?` is shown to return a module on that tree,
 `parseSupported?_sound` and `Text.Core.encodes_functional` identify it with the source module.
 -/
 
