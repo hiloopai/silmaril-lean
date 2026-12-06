@@ -15,9 +15,11 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ExportModule.Readbac
   text bridge (`renderModule_exec_total`, `canonicalReadback?_eq`) on
   `TypeImportsMemoriesGlobalsFuncsExports`, whose function conditions are explicit.
 
-No single-field function inverse is proved or assumed; an exported-function instance waits for
-it. Export indices are not checked against the module, and tag and table exports are excluded:
-these are read-back statements, not Wasm validation.
+Function inverses enter only as explicit `FuncInverse` premises (membership conditions of the
+subprofile); none is discharged for a defined function here. An instance with an exported
+*defined* function awaits that single-field inverse. Export indices are not checked against the
+module, and tag and table exports are excluded: these are text read-back statements, not Wasm
+validation.
 -/
 
 @[expose] public section
