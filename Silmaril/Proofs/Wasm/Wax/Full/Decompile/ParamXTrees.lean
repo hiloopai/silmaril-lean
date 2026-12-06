@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.XTrees.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBodies
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamWrites
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamIntUn
 
 @[expose] public section
 
@@ -16,6 +17,8 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamWrites
   `ReifiesW` gives its own conversion.
 * **Writes are to existing locals** (`ws_lt`, `wss_lt`); this discharges `localsOk` on block
   and `if` bodies (`localsOk_ws`).
+* **Integer unary operators** (`.iun`): `reifiesW_iunop` (`ParamIntUn`) under the Wasm guard
+  `o.valid t`, with production's hazard cut.
 * **Reification** (`reifies_xtree`, mutual with `reifies_xtrees` for call operands): every
   well-typed tree is `ReifiesW` with writes `XTree.ws` and conversion `XTree.pw`. This holds in
   any context whose locals are `ps` (all `set`) and whose function table is `sigs.map sigDef`.
@@ -97,6 +100,12 @@ theorem ws_lt (ps : List NumType) (sigs : List NumSig) : ∀ (e : XTree) (r : Nu
       · rename_i hargs
         exact wss_lt ps sigs args s'.1 hargs k hk
       · cases h
+    · cases h
+  | .iun _ _ a, r, h, k, hk => by
+    simp only [XTree.ty?] at h
+    split at h
+    · rename_i ha
+      exact ws_lt ps sigs a _ ha.2 k hk
     · cases h
 
 theorem wss_lt (ps : List NumType) (sigs : List NumSig) : ∀ (args : List XTree)
@@ -283,6 +292,15 @@ theorem reifies_xtree (ps : List NumType) (hps : ps.length < 2 ^ 32) (sigs : Lis
           show (⟨Convert.idx j⟩ : Idx .func).toNat = j from Nat.mod_eq_of_lt hjl] at hc
         exact hc
       · cases h
+    · cases h
+  | C, hloc, hfun, .iun t o a, r, h => by
+    simp only [XTree.ty?] at h
+    split at h
+    · rename_i ha
+      simp only [Option.some.injEq] at h
+      subst h
+      exact Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.IntUnP.reifiesW_iunop o ha.1
+        (reifies_xtree ps hps sigs hsigs C hloc hfun a _ ha.2)
     · cases h
 
 theorem reifies_xtrees (ps : List NumType) (hps : ps.length < 2 ^ 32) (sigs : List NumSig)

@@ -21,8 +21,8 @@ The double cast is itself `Convert.foldable`, so an enclosing unary operator hoi
 (`checkInstr_intUnOp_invalid`, `checkSeq_iunop_invalid`, `exInvalidWidth`).
 
 These are structural claims about production validation, the typed fold and conversion only.
-There is no semantic preservation and no text or byte round trip. No module-level profile
-includes integer unary operators yet. -/
+There is no semantic preservation and no text or byte round trip. The module-level profile
+that includes integer unary operators is `XTrees` (`XTree.iun`). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 

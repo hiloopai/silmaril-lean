@@ -16,7 +16,8 @@ has:
 * a value tree.
 
 Its trees may nest `local.tee`, direct calls to any function of the module (including itself),
-operators, comparisons, `select`, `block` and `if`, in any combination. Production
+operators, comparisons, integer unary operators (`.iun`, under the Wasm guard `o.valid t`),
+`select`, `block` and `if`, in any combination. Production
 `Convert.decompile` of `xtreesModL fs` returns `xtreesAstL fs`, and `xtreesModL_valid` gives
 `ModuleValid`.
 
@@ -39,7 +40,9 @@ and conversion:
 * production validation records writes in operand order, through calls too. A block or `if`
   body's writes are checked with `localsOk` and not recorded outward;
 * a call converts by production's general cut over its operands;
-* a `tee` is never hoisted.
+* a `tee` is never hoisted;
+* an integer unary operator takes production's hazard cut (`reifiesW_iunop`). A foldable operand,
+  including the `i64.extend32_s` double cast, is hoisted ahead of the enclosing statement.
 
 There is no semantic preservation and no text or byte round trip. Writes go only to locals that
 are already initialized. -/
@@ -115,6 +118,45 @@ theorem callTeeFns_stmts :
         xcall 0 [teeWax 0 (xx 1), xx 2]],
        [binBody .add (Convert.mk (.block none ⟨[], [Convert.numType (.int .i32)]⟩
           (Convert.L [xcall 2 [teeWax 1 (xx 0)]]))) (xx 1)]] := by
+  rfl
+
+/-! ## Kernel-checked instances: integer unary operators in writing operands -/
+
+/-- Three functions with integer unary operators inside writes:
+* `g : (i32, i32) → i32` is `x_0 + x_1`;
+* `a : (i64) → i64`, with local `x_1 : i64`, writes `x_1 = clz(extend32_s(x_0))`. The double cast
+  is hoisted ahead of the write. It returns `(tee x_1 = x_0).popcnt()`, whose `tee` operand stays
+  inline;
+* `c : (i32) → i32`, with local `x_1 : i32`, writes `x_1 = ctz(f_0(tee x_1 = x_0, 3))` and
+  returns `x_1`. The call operand is not foldable, so it stays inline. -/
+def unaryFns : List (String × XFnL) :=
+  [("g", ⟨([.int .i32, .int .i32], .int .i32), [], [], .bin .i32 .add (.local 0) (.local 1)⟩),
+   ("a", ⟨([.int .i64], .int .i64), [.int .i64],
+     [(1, .iun .i64 .clz (.iun .i64 (.extend .i32) (.local 0)))],
+     .iun .i64 .popcnt (.tee 1 (.local 0))⟩),
+   ("c", ⟨([.int .i32], .int .i32), [.int .i32],
+     [(1, .iun .i32 .ctz (.call 0 [.tee 1 (.local 0), .int .i32 3]))],
+     .local 1⟩)]
+
+/-- **Kernel-checked witness: integer unary operators in writing operands**, through production
+`Convert.decompile` and `ModuleValid`, together with the earlier `callTeeFns` witness. -/
+theorem decompile_unary :
+    (Convert.decompile (xtreesModL unaryFns) = .ok (xtreesAstL unaryFns) ∧
+      ModuleValid (xtreesModL unaryFns)) ∧
+    (Convert.decompile (xtreesModL callTeeFns) = .ok (xtreesAstL callTeeFns) ∧
+      ModuleValid (xtreesModL callTeeFns)) :=
+  ⟨⟨decompile_xtreesModL unaryFns (by decide) (by decide) (by decide) (by decide),
+    xtreesModL_valid unaryFns (by decide) (by decide) (by decide) (by decide)⟩,
+   decompile_callTees⟩
+
+/-- The statements of the three functions, spelled out. The hoisted double cast
+`(x_0 as i32) as i64_s` comes before the write `x_1 = _.clz()`. -/
+theorem unaryFns_stmts :
+    (unaryFns.map fun p => p.2.toB.stmts) =
+      [[binBody .add (xx 0) (xx 1)],
+       [iunopWax (.extend .i32) (xx 0), setWax 1 (iunopWax .clz Convert.hole),
+        iunopWax .popcnt (teeWax 1 (xx 0))],
+       [setWax 1 (iunopWax .ctz (xcall 0 [teeWax 1 (xx 0), litWax .i32 3])), xx 1]] := by
   rfl
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

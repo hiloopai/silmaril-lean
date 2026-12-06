@@ -18,7 +18,10 @@ semantic claim. The kernel-checked witness is `decompile_callTees` in `XTrees.Th
   validation:
   - a call with the wrong number of operands;
   - a call to a function that does not exist;
-  - a `tee` of a missing local inside a call operand. -/
+  - a `tee` of a missing local inside a call operand;
+  - an invalid-width integer unary operator (`i32.extend32_s`) in a writing operand.
+* **Integer unary operators in writing operands.** Production output matches `xtreesAstL` when a
+  write's operand hoists the `i64.extend32_s` double cast. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.XTreesTests
 
@@ -55,6 +58,17 @@ def missingLocal : List (String × XFnL) := withA (.call 0 [.tee 9 (.local 0), .
 #guard decompilesTo fwd (xtreesAstL fwd) && decompilesTo rev (xtreesAstL rev) &&
   !decompilesTo rev (xtreesAstL fwd)
 #guard [arity, missingFn, missingLocal].all fun fs => !xtypesOkL fs && !validates fs
+
+def unary : List (String × XFnL) :=
+  [("a", ⟨([.int .i64], .int .i64), [.int .i64],
+     [(1, .iun .i64 .clz (.iun .i64 (.extend .i32) (.local 0)))],
+     .iun .i64 .popcnt (.tee 1 (.local 0))⟩)]
+
+def badWidth : List (String × XFnL) := withA (.local 0) [(1, .iun .i32 (.extend .i32) (.local 0))]
+
+#guard xtypesOkL unary && validates unary && decompilesTo unary (xtreesAstL unary) &&
+  (unary.map fun p => p.2.toB.stmts.length) == [3]
+#guard !xtypesOkL badWidth && !validates badWidth
 
 end
 

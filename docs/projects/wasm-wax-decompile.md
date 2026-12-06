@@ -1320,8 +1320,10 @@ writes only to locals that are already initialized. `TTree` has no calls.
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.XTrees` combines direct calls with writes. It is a new,
 separate profile; `TTrees`, `WTrees` and `ETrees` are unchanged.
-* **Trees.** An `XTree` has the `TTree` nodes plus `call j args`. Its operands are `XTree`s that
-  may write locals.
+* **Trees.** An `XTree` has the `TTree` nodes plus `call j args`, whose operands are `XTree`s
+  that may write locals. It also has `iun t o a`, an integer unary operator under the Wasm guard
+  `o.valid t`. `iun` was added in place: `XTree` is used only inside its own topic, and no
+  existing constructor or example changed.
 * **Functions.** A function (`XFnL`) has write statements and a value.
 * **Module.** The module is the shared `bfnMod`.
 
@@ -1353,14 +1355,23 @@ out its statements:
 the wrong arity, to a missing function, or with a `tee` of a missing local, all of which fail
 `xtypesOkL` and production validation.
 
+**Integer unary operators in writes.** `decompile_unary` is kernel-checked together with the
+earlier `decompile_callTees`. `unaryFns_stmts` spells out its statements:
+* `x_1 = clz(extend32_s(x_0))`. The double cast is hoisted ahead of the write;
+* `(tee x_1 = x_0).popcnt()`;
+* `x_1 = ctz(f_0(tee x_1 = x_0, 3))`.
+
+`XTrees.Tests` adds the hoisting sample and an invalid-width `i32.extend32_s` write, which fails
+`xtypesOkL` and production validation.
+
 **Scope.** Structural claims only: no semantic preservation, no text or byte round trip, and
-writes only to locals that are already initialized.
+writes only to locals that are already initialized. Numeric conversions are not covered.
 
 ### Integer unary operators
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.IntUn` reifies the integer unary operators `clz`, `ctz`,
-`popcnt`, `extend8_s`, `extend16_s` and `extend32_s` against production. No module profile
-includes them yet.
+`popcnt`, `extend8_s`, `extend16_s` and `extend32_s` against production. The `XTrees`
+module profile includes them (`XTree.iun`).
 
 **The Wasm guard.** `IntUnOp.valid t` holds when a sign extension's source width is below `t`'s,
 and always for the other operators. Under it, production validation types the operator
@@ -1386,7 +1397,8 @@ hoists it.
 
 `IntUn.Tests` checks the same shapes against production `Convert.decompile` and `validate?`.
 
-**Scope.** Structural claims only: no semantic preservation and no text or byte round trip.
+**Scope.** Structural claims only: no semantic preservation and no text or byte round trip. In a
+module, integer unary operators are covered through `XTrees` (`iun`).
 
 ### Constant-tree modules with direct calls
 
