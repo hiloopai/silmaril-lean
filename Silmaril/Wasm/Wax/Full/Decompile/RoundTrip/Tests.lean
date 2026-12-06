@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Thms
+meta import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Tests
 
