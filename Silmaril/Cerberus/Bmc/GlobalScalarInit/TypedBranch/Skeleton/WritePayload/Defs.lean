@@ -52,7 +52,7 @@ structure Store where
   signedRem : String
   slots : List Nat
 
-def stores : List Store := [
+@[expose] def stores : List Store := [
   ⟨1,17,"_510_512!73","n_457_513!74","dlt_395_514!75","r_396_515!76","dlt_395_516!77","r_396_517!78",
     [69,70,71,72,74,76]⟩,
   ⟨3,23,"_503_547!108","n_457_548!109","dlt_395_549!110","r_396_550!111","dlt_395_551!112","r_396_552!113",
@@ -60,55 +60,55 @@ def stores : List Store := [
   ⟨4,31,"_505_559!120","n_457_560!121","dlt_395_561!122","r_396_562!123","dlt_395_563!124","r_396_564!125",
     [15,16,17,18,20,22]⟩]
 
-private def intTy := datatype "IntegerType"
-private def ty := datatype "Ctype"
-private def ctype (i : Pattern) : Pattern :=
+@[expose] def intTy := datatype "IntegerType"
+@[expose] def ty := datatype "Ctype"
+@[expose] def ctype (i : Pattern) : Pattern :=
   ctor "basic_ty" ty [ctor "integer_bty" (datatype "BasicType") [i]]
-private def signedTy := ctype (ctor "signed_ity" intTy [ctor "int_ibty" (datatype "IntegerBaseType")])
-private def boolTy := ctype (ctor "bool_ity" intTy)
-private def unspec := ctor "unspecified_Int" vint [signedTy]
-private def spec (v : Pattern) := ctor "specified_Int" vint [v]
-private def it (name : String) : Pattern := ua name .int
-private def lo := it minName
-private def hi := it maxName
-private def unsigned := ua unsignedName .bool
-private def andP (a b : Pattern) : Pattern := .app "and" "and" .bool [] [a,b]
-private def orP (args : List Pattern) : Pattern := .app "or" "or" .bool [] args
-private def imp (a b : Pattern) : Pattern := .app "implies" "=>" .bool [] [a,b]
-private def le (a b : Pattern) : Pattern := .app "le" "<=" .bool [] [a,b]
-private def sum (args : List Pattern) : Pattern := .app "add" "+" .int [] args
-private def sub (a b : Pattern) : Pattern := .app "sub" "-" .int [] [a,b]
-private def negInt (a : Pattern) : Pattern := .app "mul" "*" .int [] [.numeral (-1),a]
-private def diff (queued : Bool) (a b : Pattern) := if queued then sum [a,negInt b] else sub a b
-private def ite (s : AstSort) (c t e : Pattern) : Pattern := .app "ite" "if" s [] [c,t,e]
-private def inRange (s : Store) := andP (le lo (it s.integer)) (le (it s.integer) hi)
-private def specified (s : Store) : Pattern := .app "is" "is" .bool ["specified_Int"] [ua s.loaded vint]
-private def whenSpecified (s : Store) := andP (notP (orP [])) (specified s)
-private def field (s : Store) : Pattern :=
+@[expose] def signedTy := ctype (ctor "signed_ity" intTy [ctor "int_ibty" (datatype "IntegerBaseType")])
+@[expose] def boolTy := ctype (ctor "bool_ity" intTy)
+@[expose] def unspec := ctor "unspecified_Int" vint [signedTy]
+@[expose] def spec (v : Pattern) := ctor "specified_Int" vint [v]
+@[expose] def it (name : String) : Pattern := ua name .int
+@[expose] def lo := it minName
+@[expose] def hi := it maxName
+@[expose] def unsigned := ua unsignedName .bool
+@[expose] def andP (a b : Pattern) : Pattern := .app "and" "and" .bool [] [a,b]
+@[expose] def orP (args : List Pattern) : Pattern := .app "or" "or" .bool [] args
+@[expose] def imp (a b : Pattern) : Pattern := .app "implies" "=>" .bool [] [a,b]
+@[expose] def le (a b : Pattern) : Pattern := .app "le" "<=" .bool [] [a,b]
+@[expose] def sum (args : List Pattern) : Pattern := .app "add" "+" .int [] args
+@[expose] def sub (a b : Pattern) : Pattern := .app "sub" "-" .int [] [a,b]
+@[expose] def negInt (a : Pattern) : Pattern := .app "mul" "*" .int [] [.numeral (-1),a]
+@[expose] def diff (queued : Bool) (a b : Pattern) := if queued then sum [a,negInt b] else sub a b
+@[expose] def ite (s : AstSort) (c t e : Pattern) : Pattern := .app "ite" "if" s [] [c,t,e]
+@[expose] def inRange (s : Store) := andP (le lo (it s.integer)) (le (it s.integer) hi)
+@[expose] def specified (s : Store) : Pattern := .app "is" "is" .bool ["specified_Int"] [ua s.loaded vint]
+@[expose] def whenSpecified (s : Store) := andP (notP (orP [])) (specified s)
+@[expose] def field (s : Store) : Pattern :=
   .app "accessor" "get_Int" .int ["get_Int","specified_Int"] [ua s.loaded vint]
 
-private def wrap (queued : Bool) (r width : String) : Pattern :=
+@[expose] def wrap (queued : Bool) (r width : String) : Pattern :=
   ite .int (le (it r) hi) (it r) (diff queued (it r) (it width))
 
 /-- The raw operand and its simplified counterpart are distinct exact trees;
 all fallback arms remain in the check even when this execution cannot use them. -/
-private def operand (queued : Bool) (s : Store) : Pattern :=
+@[expose] def operand (queued : Bool) (s : Store) : Pattern :=
   let input := it s.integer
   let narrow := ite .int (inRange s) input
     (ite .int unsigned (wrap queued s.unsignedRem s.unsignedWidth) (wrap queued s.signedRem s.signedWidth))
   let raw := ite .int (eq signedTy boolTy) (ite .int (eq input (.numeral 0)) (.numeral 0) (.numeral 1)) narrow
   ite vint (if queued then specified s else whenSpecified s) (spec (if queued then narrow else raw)) unspec
 
-private def wrapLoaded (x : Pattern) : Pattern :=
+@[expose] def wrapLoaded (x : Pattern) : Pattern :=
   ctor "loaded_ty_base" (datatype "Loaded_ty") [ctor "base_loaded_int" (datatype "_base_Loaded_ty") [x]]
 
-private def wvalEquation (aid : Nat) (x : Pattern) : Pattern :=
+@[expose] def wvalEquation (aid : Nat) (x : Pattern) : Pattern :=
   eq (ua "wval!156" (datatype "Loaded_ty") [eventTerm aid]) (wrapLoaded x)
 
-private def inArm (s : Store) (x : Pattern) : Pattern :=
+@[expose] def inArm (s : Store) (x : Pattern) : Pattern :=
   if s.aid == 3 then imp decision x else if s.aid == 4 then imp (notP decision) x else x
 
-private def wrapBind (s : Store) (isUnsigned width queued : Bool) : Pattern × Pattern :=
+@[expose] def wrapBind (s : Store) (isUnsigned width queued : Bool) : Pattern × Pattern :=
   let d := it (if isUnsigned then s.unsignedWidth else s.signedWidth)
   let r := it (if isUnsigned then s.unsignedRem else s.signedRem)
   let lhs := if width then d else r
@@ -128,7 +128,7 @@ private def wrapBind (s : Store) (isUnsigned width queued : Bool) : Pattern × P
     else orP [disj,inRange s,body,skip]
   (lhs,formula)
 
-private def fieldBind (s : Store) (queued : Bool) : Pattern × Pattern :=
+@[expose] def fieldBind (s : Store) (queued : Bool) : Pattern × Pattern :=
   let lhs := it s.integer
   let body := andP (specified s) (eq lhs (field s))
   let skip := notP (specified s)
@@ -136,7 +136,7 @@ private def fieldBind (s : Store) (queued : Bool) : Pattern × Pattern :=
     else if s.aid == 3 then orP [notP decision,body,skip]
     else if s.aid == 4 then orP [decision,body,skip] else orP [skip,body])
 
-private def templates (s : Store) (queued : Bool) : List (Pattern × Pattern) :=
+@[expose] def templates (s : Store) (queued : Bool) : List (Pattern × Pattern) :=
   let lhs := ua s.loaded vint
   [wrapBind s false false queued, wrapBind s false true queued, wrapBind s true false queued,
    wrapBind s true true queued, fieldBind s queued] ++

@@ -1,6 +1,6 @@
 # Ordinary write-payload support capture
 
-The separate write-payload sidecar retains the actual operands and support for the four Common `wval` equations in the pinned branch. It is a structural certificate, not yet a theorem about values in a satisfying valuation. It builds on the [active PNVI slot](cerberus-bmc-active-slot.md), the [signed-int setup capture](cerberus-bmc-target-bounds.md), and the [original memory capture](cerberus-bmc-memory-assertions.md).
+The separate write-payload sidecar retains the actual operands and support for the four Common `wval` equations in the pinned branch. It is a structural certificate; the [semantic theorem](cerberus-bmc-write-payload-semantics.md) interprets those equations separately. It builds on the [active PNVI slot](cerberus-bmc-active-slot.md), the [signed-int setup capture](cerberus-bmc-target-bounds.md), and the [original memory capture](cerberus-bmc-memory-assertions.md).
 
 ## Producers in the actual BindLet list
 
@@ -20,9 +20,9 @@ The observer checks that each actual Common `wval` equality has the correct even
 
 Both original and simplified conversion trees are retained. The raw ordinary operand contains the drop-continuation and signed-vs-Bool conditional, a specified test, the inclusive signed range test, and both signed and unsigned wraps (including remainder and width arithmetic). The Common RHS wraps the **simplified** operand in `loaded_ty_base(base_loaded_int(...))`: the signed-vs-Bool branch and false drop-continuation terms have disappeared, and subtraction in the wrap arm becomes addition of `-1` times width. Signatures, datatype tester constructor parameter, `get_Int` accessor, original/simplified wrap-body operand order, and both fallback arms are checked. The initial operand remains `unspecified_Int(signed int)` under the same wrappers, not a numeric payload.
 
-## Remaining semantic proof
+## Semantic link
 
-A follow-up must evaluate these exact installed and Common trees in the *same* valuation as the guard, setup and PNVI footprints, adding an interpretation of `wval` and the loaded-value wrappers. From queued satisfaction the prefix producer and the active full arm producer give their specified operands. Their field clauses then give `n = get_Int(operand)`. Under the actual signed-int setup bounds all three literals are in range, so the selected Common operand follows the in-range branch; neither wrap result nor an unspecified accessor value is needed for that consequence. Satisfaction of the unconditional Common equalities must then force `wval` for the prefix and the selected arm, and the unspecified initial `wval`. The inactive arm's producer and field/width clauses do not force its value; its Common equality still has to hold relative to its own operand. None of these value facts is yet assumed or derived by the capture/check. Full RF interpretation, source elimination and same-model extraction remain separate.
+The separate interpretation uses the *same* valuation as the guard, setup and PNVI footprints, adding `wval` and the loaded wrappers. The structural check itself assumes no `wval` fact. The value theorem uses queued satisfaction and actual setup bounds to select the in-range conversion; it leaves the inactive arm tied only to its own conversion and Common equation, not to its disabled literal. Full RF interpretation, source elimination and same-model extraction remain separate.
 
 ## Replay
 

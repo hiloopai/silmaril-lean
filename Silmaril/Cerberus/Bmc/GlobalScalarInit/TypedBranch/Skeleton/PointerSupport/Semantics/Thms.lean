@@ -15,6 +15,18 @@ variable {t : TypedBranch.Capture} {o : Observations} {n : Nat} {u : Upstream} {
   {s : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture}
   {loc : SameLocation.Capture} {c : PointerSupport.Capture}
 
+/-- The same algebra, folded over actual checked AST references and the exact
+pattern, has the same result. This transports no solver valuation. -/
+theorem foldMatched {α : Type} (num : Int → α) (app : Algebra α) (ast : MemoryAssertions.Capture)
+    (fuel i : Nat) (p : Pattern) (h : matchTree ast fuel i p = true) :
+    evalWith num app ast fuel i = evalPatternWith num app fuel p :=
+  foldMatchedProof num app ast fuel i p h
+
+/-- Interpret a constructor from the admitted six-event inventory. -/
+theorem eventIdExact (i : Nat) (h : i < Branch.Rows) :
+    eventId (GuardBinding.Semantics.Decision.wireName (eventName i)) = some i :=
+  eventIdExactProof i h
+
 /-- The slot evaluator reads the exact named Boolean used by the observed
 unsimplified activity tree, from the very same guard valuation. -/
 theorem observedActive (s : Dependencies.StaticActivity k d g) (v : Valuation) (i : Fin Branch.Rows) :

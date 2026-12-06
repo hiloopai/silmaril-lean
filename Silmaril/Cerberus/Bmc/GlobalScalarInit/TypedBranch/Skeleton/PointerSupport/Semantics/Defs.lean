@@ -74,23 +74,30 @@ def applyDecl (v : Valuation) (op name : String) (s : AstSort) (args : List Valu
   | "add", [.int a,.int b] => some (.int (a + b))
   | _, _ => none
 
+abbrev Algebra (α : Type) := String → String → AstSort → List α → Option α
+
 /-- Interpret actual AST references, never the expected pattern or the
 constructed BindLet solution. Unsupported application returns `none`. -/
-def eval (v : Valuation) (c : MemoryAssertions.Capture) : Nat → Nat → Option Value
+def evalWith {α : Type} (integer : Int → α) (app : Algebra α) (c : MemoryAssertions.Capture) :
+    Nat → Nat → Option α
   | 0, _ => none
   | n+1, i => do
     match ← c.terms[i]? with
-    | .int z => return .int z
+    | .int z => return integer z
     | .app d args =>
       let decl ← c.decls[d]?
       let s ← c.sorts[decl.range]?
-      applyDecl v decl.op decl.name s (← args.mapM (eval v c n))
+      app decl.op decl.name s (← args.mapM (evalWith integer app c n))
 
-def evalPattern (v : Valuation) : Nat → Pattern → Option Value
+def evalPatternWith {α : Type} (integer : Int → α) (app : Algebra α) : Nat → Pattern → Option α
   | 0, _ => none
-  | _+1, .numeral z => some (.int z)
+  | _+1, .numeral z => some (integer z)
   | n+1, .app op name s _ args => do
-    applyDecl v op (wireName name) s (← args.mapM (evalPattern v n))
+    app op (wireName name) s (← args.mapM (evalPatternWith integer app n))
+
+def eval (v : Valuation) := evalWith Value.int (applyDecl v)
+
+def evalPattern (v : Valuation) := evalPatternWith Value.int (applyDecl v)
 
 def queuedTerm (c : PointerSupport.Capture) (i : Fin Branch.Rows) : Option Nat := do
   let (r,slot) ← manifest[i.val]?

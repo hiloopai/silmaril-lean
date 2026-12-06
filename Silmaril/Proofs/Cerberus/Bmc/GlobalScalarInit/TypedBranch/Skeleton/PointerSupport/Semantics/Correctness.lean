@@ -26,8 +26,9 @@ private theorem map_eval {α β γ : Type} (f : α → Option γ) (g : β → Op
       intro x y p
       exact agree x y (by simp [p])
 
-private theorem eval_matched (v : Valuation) (c : MemoryAssertions.Capture) :
-    ∀ fuel i p, matchTree c fuel i p = true → eval v c fuel i = evalPattern v fuel p := by
+theorem foldMatchedProof {α : Type} (num : Int → α) (app : Algebra α) (c : MemoryAssertions.Capture) :
+    ∀ fuel i p, matchTree c fuel i p = true →
+      evalWith num app c fuel i = evalPatternWith num app fuel p := by
   intro fuel
   induction fuel with
   | zero => simp [matchTree]
@@ -37,7 +38,7 @@ private theorem eval_matched (v : Valuation) (c : MemoryAssertions.Capture) :
     | numeral z =>
       cases e : c.terms[i]? with
       | none => simp [matchTree,e] at h
-      | some n => cases n <;> simp_all [matchTree,eval,evalPattern]
+      | some n => cases n <;> simp_all [matchTree,evalWith,evalPatternWith]
     | app op name s params ps =>
       cases e : c.terms[i]? with
       | none => simp [matchTree,MemoryAssertions.Capture.app,e] at h
@@ -51,15 +52,15 @@ private theorem eval_matched (v : Valuation) (c : MemoryAssertions.Capture) :
             have happ : c.app i = some (decl,args) := by simp [MemoryAssertions.Capture.app,e,hd]
             simp only [matchTree, happ, Option.any, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
             rcases h with ⟨⟨⟨⟨⟨⟨hop,hname⟩,hs⟩,_⟩,_⟩,hl⟩,hargs⟩
-            have ea := map_eval (eval v c fuel) (evalPattern v fuel) args ps hl (fun a b hab =>
-              ih a b ((List.all_eq_true.mp hargs) _ hab))
-            simp [eval,e,hd,hs,evalPattern,hop,hname,ea]
+            have ea := map_eval (evalWith num app c fuel) (evalPatternWith num app fuel) args ps hl
+              (fun a b hab => ih a b ((List.all_eq_true.mp hargs) _ hab))
+            simp [evalWith,e,hd,hs,evalPatternWith,hop,hname,ea]
 
 private theorem exact_eval (v : Valuation) (c : PointerSupport.Capture)
     (tm : Option Nat) (p : Option Pattern) (h : exact c tm p = true) :
     evalTerm v c tm = p.bind (evalPattern v 10) := by
   cases tm <;> cases p <;> simp_all [exact,evalTerm,Option.any]
-  exact eval_matched v c.ast _ _ _ h
+  exact foldMatchedProof Value.int (applyDecl v) c.ast _ _ _ h
 
 private def rowPtr (v : Valuation) (i : Fin Branch.Rows) : Pointer :=
   match i.val with
@@ -86,7 +87,7 @@ private theorem eventId_on (i : Fin Branch.Rows) :
     eventId (wireName (eventName i.val)) = some i.val := by
   fin_cases i <;> simp [eventId,List.find?,eventName] <;> decide
 
-@[simp] private theorem eventId_exact (i : Nat) (h : i < 6) :
+@[simp] theorem eventIdExactProof (i : Nat) (h : i < 6) :
     eventId (wireName (eventName i)) = some i :=
   eventId_on ⟨i,h⟩
 
@@ -102,7 +103,7 @@ private theorem queued_eval (v : Valuation) (i : Fin Branch.Rows) :
       | _ => decide (rowPtr v i = aliasPtr v))) := by
   fin_cases i <;>
     simp (config := { decide := true }) [producer,pointer,arm,eq,notP,decision,globalAlias,origin,
-      symbolicBase,ua,ctor,evalPattern,List.mapM_cons,applyDecl,rowPtr,aliasPtr,Valuation.base,
+      symbolicBase,ua,ctor,evalPattern,evalPatternWith,List.mapM_cons,applyDecl,rowPtr,aliasPtr,Valuation.base,
       Valuation.decision] <;> rfl
 
 set_option maxHeartbeats 1000000 in
@@ -112,7 +113,7 @@ private theorem span_eval (v : Valuation) (i : Fin Branch.Rows) (maximal : Bool)
       decide (v.location.baseIndex i.val = (rowPtr v i).index))) := by
   cases maximal <;> fin_cases i <;>
     simp (config := { decide := true }) [spanEquation,pointer,addrOf,PointerSupport.index,eventTerm,
-      eq,ua,ctor,origin,symbolicBase,evalPattern,List.mapM_cons,applyDecl,rowPtr,
+      eq,ua,ctor,origin,symbolicBase,evalPattern,evalPatternWith,List.mapM_cons,applyDecl,rowPtr,
       Valuation.base]
 
 private theorem active_ptr (v : Valuation) (c : PointerSupport.Capture) (terms : ExactTerms c)
