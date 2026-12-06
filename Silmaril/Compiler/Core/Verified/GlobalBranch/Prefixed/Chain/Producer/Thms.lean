@@ -93,4 +93,11 @@ theorem walkComputedSuffix_exact {p loc marker ci source raw budget rows} (t : T
   obtain ⟨ids, hm, ha, hp⟩ := walk_exact t ⟨ending.actions,tree.plan.po⟩ out spine [] hwalk
   exact ⟨ids, hm, ha, (congrArg (fun ys => prefixPo ids ys ++ tree.plan.po) same) ▸ hp⟩
 
+theorem walkSourceInline_eq {p loc marker ci source raw budget rows} (t : Tables)
+    (condition : Path → TypedProfile.Pure → Option Bool) (underLimit : Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows) (entries : Continuation.Inline.Entries)
+    (h : Continuation.Inline.reader t.uid underLimit fuel spine.readerPath spine.reader.source = some entries) :
+    walkSourceInline t condition underLimit fuel spine = walkComputedSuffix t entries.lookup condition fuel spine := by
+  simp [walkSourceInline, h]
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

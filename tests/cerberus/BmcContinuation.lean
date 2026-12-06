@@ -1,13 +1,14 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Inline.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
-open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix)
+open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline)
 
 private meta def fixture (kind : String) :=
   IO.FS.readFile s!"tests/cerberus/fixtures/global-reader-branch-{kind}-v1.sexp"
@@ -21,12 +22,27 @@ private meta def fixture (kind : String) :=
   let emitted := fun i => (reader.find? fun e => e.uid == i).map Emission.aid
   let control := c.reader.result.control
   unless control.runLabel.key == control.saveLabel.key do throw (IO.userError "saved label")
-  -- Synthetic UID/inline entries: the capture supplies leaf emissions, not
-  -- the prepass maps. Pure operands are irrelevant to these two passes.
+  -- Administrative UID keys are synthetic; their stored bodies are produced
+  -- by the scoped source registration, not supplied from the test.
   let uid := fun p =>
     let known := ([([0,1,0,1],19),([1],73)] ++ reader.map (fun (e : Emission) => (e.identity.path,e.uid))).lookup p
     some (known.getD (10000 + p.foldl (fun n i => n * 16 + i) 1))
-  let inline := fun i => [(19,control.savedBody (.loaded .integer)),(73,control.savedBody (.loaded .integer))].lookup i
+  let some entries := Inline.reader uid true 128 [] c.reader.source | throw (IO.userError "source registration")
+  let inline := entries.lookup
+  let .mk _ (.pure (.mk _ (.loaded .integer) (.call (.sym conv) [_, .mk _ _ (.sym arg)]))) := entries.run |
+    throw (IO.userError "run substitution should retain the source conversion")
+  let .mk _ (.pure (.mk _ (.loaded .integer) (.undef _ .UB088_reached_end_of_function))) := entries.save |
+    throw (IO.userError "save substitution should retain the fallback")
+  unless conv.key == control.converter.key && arg.key == control.argument.key do
+    throw (IO.userError "wrong source substitution")
+  -- Synthetic isolated frame: both bad inputs have the same saved source.
+  let pair (label : Sym) (args : List TypedProfile.Pure) : Body :=
+    .mk [] (.sseq (BodyRead.Wrapper.discard []) (.mk [] (.run () label args)) (control.save (.loaded .integer)))
+  let register (body : Body) := Inline.build (fun p => if p == [0] then some 19 else some 73) true 8 [] body [0] [1]
+  let args := [control.conversion .ctype (.loaded .integer)]
+  unless (register (pair control.runLabel args)).isSome && (register (pair control.runLabel [])).isNone &&
+      (register (pair c.projection.global.name args)).isNone do
+    throw (IO.userError "label/arity controls")
   let condition (b : Bool) : Bmc.CoreAdapter.Path → TypedProfile.Pure → Option Bool :=
     fun p _ => if p == [0,0,1,1] then some b else none
   let tables : Tables := ⟨uid,emitted,fun _ => none⟩
@@ -57,7 +73,8 @@ private meta def fixture (kind : String) :=
   let t := { tables with children := cache }
   let some computed := walkComputedSuffix t inline (condition b) 128 chain.body.spine |
     throw (IO.userError "computed reader order")
-  unless computed.po == po && computed.actions == out.actions do
+  unless computed.po == po && computed.actions == out.actions &&
+      walkSourceInline t (condition b) true 128 chain.body.spine == some computed do
     throw (IO.userError "computed exact reader slice")
   let some (corruptUid, ids) := tree.plan.reads.find? (fun x => x.2.length > 1) |
     throw (IO.userError "expected a multi-action child cache")

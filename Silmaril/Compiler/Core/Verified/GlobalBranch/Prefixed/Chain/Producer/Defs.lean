@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Inline.Defs
 
 @[expose] public section
 
@@ -91,5 +92,14 @@ def walkComputedSuffix {p loc marker ci source raw budget rows}
     let out ← walk t ⟨ending.actions,order.po⟩ spine []
     if out.ids.Nodup then some out else none
   else none
+
+/-- Source-register the terminal reader continuations before running the
+same guard/order pipeline. The owner UID allocation and condition valuation
+are still supplied, but no pair of inline bodies is provided by the caller. -/
+def walkSourceInline {p loc marker ci source raw budget rows} (t : Tables)
+    (condition : Path → TypedProfile.Pure → Option Bool) (underLimit : Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows) : Option Output := do
+  let entries ← Continuation.Inline.reader t.uid underLimit fuel spine.readerPath spine.reader.source
+  walkComputedSuffix t entries.lookup condition fuel spine
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
