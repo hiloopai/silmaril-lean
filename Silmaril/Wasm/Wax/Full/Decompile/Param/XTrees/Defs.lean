@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Bodies.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Writes.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntUn.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.Cvt.Defs
 
 @[expose] public section
 
@@ -12,7 +13,10 @@ An `XTree` has the nodes of `TTree` (`TTrees.Defs`, which is unchanged) plus:
 * a **direct call** `call j args` to function `j` of the module, whose operands are `XTree`s
   and may themselves write locals;
 * an **integer unary operator** `iun t o a` (`IntUn.Defs`). Its type needs the Wasm guard
-  `o.valid t`, and it converts by production's hazard cut to `iunopWax`.
+  `o.valid t`, and it converts by production's hazard cut to `iunopWax`;
+* a **numeric conversion** `cvt c a` (`Cvt.Defs`). It needs `a` to have type `c.source`, and
+  then has type `c.target`, so it changes the type. It converts by production's hazard cut to
+  `cvtWax`, which reuses production's `Convert.convert` table.
 
 A function (`XFnL`) has a signature, declared numeric locals, write statements `(k, e)` before its
 value (`local.set k` of a tree), and a value tree.
@@ -54,6 +58,7 @@ inductive XTree where
   | ite (t : Silmaril.Wasm.NumType) (c a b : XTree)
   | call (j : Nat) (args : List XTree)
   | iun (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntUnOp) (a : XTree)
+  | cvt (c : Silmaril.Wasm.ConvertOp) (a : XTree)
 
 mutual
 /-- The instruction code of a tree. -/
@@ -73,6 +78,7 @@ def XTree.code : XTree → List Silmaril.Wasm.Instr
   | .ite t c a b => c.code ++ [.if_ (.value (.num t)) a.code b.code]
   | .call j args => XTree.codes args ++ [.call ⟨Convert.idx j⟩]
   | .iun t o a => a.code ++ [.intUnOp t o]
+  | .cvt c a => a.code ++ [.convert c]
 
 /-- The code of a list of trees, in order. -/
 def XTree.codes : List XTree → List Silmaril.Wasm.Instr
@@ -99,6 +105,7 @@ def XTree.term : XTree → Fold.Term
     .node (Fold.head (.if_ (.value (.num t)) a.code b.code)) 0 [c.term] [[a.term], [b.term]]
   | .call j args => .node (Fold.head (.call ⟨Convert.idx j⟩)) 0 (XTree.terms args) []
   | .iun t o a => .node (Fold.head (.intUnOp t o)) 0 [a.term] []
+  | .cvt c a => .node (Fold.head (.convert c)) 0 [a.term] []
 
 /-- The fold trees of a list of trees. -/
 def XTree.terms : List XTree → List Fold.Term
@@ -138,6 +145,7 @@ def XTree.pw : XTree → List (Instr Loc) × Instr Loc
       Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j))))
         (cutOps false (XTree.cs args))))
   | .iun _ o a => (unPre a.pw.1 a.pw.2, iunopWax o (unArg a.pw.2))
+  | .cvt c a => (unPre a.pw.1 a.pw.2, cvtWax c (unArg a.pw.2))
 
 /-- The converted operands of a list of trees: each prefix and expression, with no label uses. -/
 def XTree.cs : List XTree → List Convert.Conv
@@ -158,6 +166,7 @@ def XTree.ws : XTree → List Nat
   | .ite _ c _ _ => c.ws
   | .call _ args => XTree.wss args
   | .iun _ _ a => a.ws
+  | .cvt _ a => a.ws
 
 /-- The locals a list of trees writes, in order. -/
 def XTree.wss : List XTree → List Nat
@@ -199,6 +208,7 @@ def XTree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     | some s => if XTree.tys? ps sigs args = some s.1 then some s.2 else none
     | none => none
   | .iun t o a => if o.valid t = true ∧ a.ty? ps sigs = some (.int t) then some (.int t) else none
+  | .cvt c a => if a.ty? ps sigs = some c.source then some c.target else none
 
 /-- The types of a list of trees, if all are well typed. -/
 def XTree.tys? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :

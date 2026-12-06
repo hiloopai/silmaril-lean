@@ -32,8 +32,8 @@ by evaluation.
 * A literal operand is hoisted (`exExtendLit`).
 
 These are structural claims about production validation, the typed fold and conversion only.
-There is no semantic preservation and no text or byte round trip. No module profile includes
-conversions yet. -/
+There is no semantic preservation and no text or byte round trip. The module-level profile that
+includes conversions is `XTrees` (`XTree.cvt`). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 

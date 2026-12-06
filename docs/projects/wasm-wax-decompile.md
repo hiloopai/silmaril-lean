@@ -1322,8 +1322,9 @@ writes only to locals that are already initialized. `TTree` has no calls.
 separate profile; `TTrees`, `WTrees` and `ETrees` are unchanged.
 * **Trees.** An `XTree` has the `TTree` nodes plus `call j args`, whose operands are `XTree`s
   that may write locals. It also has `iun t o a`, an integer unary operator under the Wasm guard
-  `o.valid t`. `iun` was added in place: `XTree` is used only inside its own topic, and no
-  existing constructor or example changed.
+  `o.valid t`, and `cvt c a`, a numeric conversion from `c.source` to `c.target`. Both were added
+  in place: `XTree` is used only inside its own topic, and no existing constructor or example
+  changed.
 * **Functions.** A function (`XFnL`) has write statements and a value.
 * **Module.** The module is the shared `bfnMod`.
 
@@ -1364,8 +1365,18 @@ earlier `decompile_callTees`. `unaryFns_stmts` spells out its statements:
 `XTrees.Tests` adds the hoisting sample and an invalid-width `i32.extend32_s` write, which fails
 `xtypesOkL` and production validation.
 
+**Type-changing conversions in writes.** `decompile_conv` is kernel-checked together with the
+earlier witnesses. `convFns_stmts` spells out its statements with concrete casts:
+* `x_2 = (tee x_1 = x_0 as i32) as i64_s`;
+* the cascade `5; _ as i64_s; x_1 = _ as i32`;
+* `x_2.clz() as i32`.
+
+`convBad_rejected` covers mismatch rejection. `i32.wrap_i64` on an `i32` local fails
+`xtypesOkL`, and production `checkSeq` fails in every context with that local. `cvtWax` reuses
+production's `Convert.convert` table, which is not checked independently.
+
 **Scope.** Structural claims only: no semantic preservation, no text or byte round trip, and
-writes only to locals that are already initialized. Numeric conversions are not covered.
+writes only to locals that are already initialized.
 
 ### Integer unary operators
 
@@ -1403,7 +1414,7 @@ module, integer unary operators are covered through `XTrees` (`iun`).
 ### Numeric conversions
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.Cvt` reifies every numeric conversion `.convert c` against
-production at the instruction level. No module profile includes conversions yet.
+production at the instruction level. The `XTrees` module profile includes them (`XTree.cvt`).
 
 **Validation.** Production types `.convert c` as `[c.source] → [c.target]`, with no other guard
 (`checkInstr_convert`). On an operand of any other numeric type, validation fails

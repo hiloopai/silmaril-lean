@@ -21,7 +21,10 @@ semantic claim. The kernel-checked witness is `decompile_callTees` in `XTrees.Th
   - a `tee` of a missing local inside a call operand;
   - an invalid-width integer unary operator (`i32.extend32_s`) in a writing operand.
 * **Integer unary operators in writing operands.** Production output matches `xtreesAstL` when a
-  write's operand hoists the `i64.extend32_s` double cast. -/
+  write's operand hoists the `i64.extend32_s` double cast.
+* **Type-changing conversions in writes.** Production output matches `xtreesAstL` for writes that
+  convert `i64 → i32 → i64` around a `tee` and that cascade hoisted casts. `i32.wrap_i64` on an
+  `i32` operand fails `xtypesOkL` and production validation. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.XTreesTests
 
@@ -69,6 +72,19 @@ def badWidth : List (String × XFnL) := withA (.local 0) [(1, .iun .i32 (.extend
 #guard xtypesOkL unary && validates unary && decompilesTo unary (xtreesAstL unary) &&
   (unary.map fun p => p.2.toB.stmts.length) == [3]
 #guard !xtypesOkL badWidth && !validates badWidth
+
+def conv : List (String × XFnL) :=
+  [("a", ⟨([.int .i64], .int .i32), [.int .i32, .int .i64],
+     [(2, .cvt (.extend .signed) (.tee 1 (.cvt .wrap (.local 0)))),
+      (1, .cvt .wrap (.cvt (.extend .signed) (.int .i32 5)))],
+     .cvt .wrap (.iun .i64 .clz (.local 2))⟩)]
+
+def convBad : List (String × XFnL) :=
+  [("a", ⟨([.int .i32], .int .i32), [.int .i32], [(1, .cvt .wrap (.local 0))], .local 0⟩)]
+
+#guard xtypesOkL conv && validates conv && decompilesTo conv (xtreesAstL conv) &&
+  (conv.map fun p => p.2.toB.stmts.length) == [5]
+#guard !xtypesOkL convBad && !validates convBad
 
 end
 

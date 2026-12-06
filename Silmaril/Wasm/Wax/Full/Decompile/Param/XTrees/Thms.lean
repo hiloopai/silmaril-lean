@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.XTrees.Defs
 public import Silmaril.Wasm.Validation.Check.ValidateFinal
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.Cvt.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamXTrees
 
 @[expose] public section
@@ -17,7 +18,8 @@ has:
 
 Its trees may nest `local.tee`, direct calls to any function of the module (including itself),
 operators, comparisons, integer unary operators (`.iun`, under the Wasm guard `o.valid t`),
-`select`, `block` and `if`, in any combination. Production
+type-changing numeric conversions (`.cvt c`, from `c.source` to `c.target`), `select`, `block`
+and `if`, in any combination. Production
 `Convert.decompile` of `xtreesModL fs` returns `xtreesAstL fs`, and `xtreesModL_valid` gives
 `ModuleValid`.
 
@@ -42,7 +44,9 @@ and conversion:
 * a call converts by production's general cut over its operands;
 * a `tee` is never hoisted;
 * an integer unary operator takes production's hazard cut (`reifiesW_iunop`). A foldable operand,
-  including the `i64.extend32_s` double cast, is hoisted ahead of the enclosing statement.
+  including the `i64.extend32_s` double cast, is hoisted ahead of the enclosing statement;
+* a conversion takes the same cut (`reifiesW_cvt`). Its expression `cvtWax` reuses production's
+  `Convert.convert` table, which is not checked independently here.
 
 There is no semantic preservation and no text or byte round trip. Writes go only to locals that
 are already initialized. -/
@@ -158,5 +162,62 @@ theorem unaryFns_stmts :
         iunopWax .popcnt (teeWax 1 (xx 0))],
        [setWax 1 (iunopWax .ctz (xcall 0 [teeWax 1 (xx 0), litWax .i32 3])), xx 1]] := by
   rfl
+
+/-! ## Kernel-checked instances: type-changing conversions with local writes -/
+
+/-- One function `a : (i64) → i32`, with locals `x_1 : i32` and `x_2 : i64`:
+* the write `x_2 = (tee x_1 = x_0 as i32) as i64_s` changes type twice (`i64 → i32 → i64`) and
+  writes `x_1` inside the operand. The `tee` is not foldable, so nothing is hoisted;
+* the write `x_1 = (5 as i64_s) as i32` cascades. The literal is hoisted, then the foldable cast
+  `_ as i64_s`, and the write is `x_1 = _ as i32`;
+* the value is `x_2.clz() as i32`. The method result is not foldable, so it stays inline. -/
+def convFns : List (String × XFnL) :=
+  [("a", ⟨([.int .i64], .int .i32), [.int .i32, .int .i64],
+     [(2, .cvt (.extend .signed) (.tee 1 (.cvt .wrap (.local 0)))),
+      (1, .cvt .wrap (.cvt (.extend .signed) (.int .i32 5)))],
+     .cvt .wrap (.iun .i64 .clz (.local 2))⟩)]
+
+/-- **Kernel-checked witness: type-changing conversions with local writes**, through production
+`Convert.decompile` and `ModuleValid`, together with the earlier `unaryFns` and `callTeeFns`
+witnesses. -/
+theorem decompile_conv :
+    (Convert.decompile (xtreesModL convFns) = .ok (xtreesAstL convFns) ∧
+      ModuleValid (xtreesModL convFns)) ∧
+    ((Convert.decompile (xtreesModL unaryFns) = .ok (xtreesAstL unaryFns) ∧
+      ModuleValid (xtreesModL unaryFns)) ∧
+    (Convert.decompile (xtreesModL callTeeFns) = .ok (xtreesAstL callTeeFns) ∧
+      ModuleValid (xtreesModL callTeeFns))) :=
+  ⟨⟨decompile_xtreesModL convFns (by decide) (by decide) (by decide) (by decide),
+    xtreesModL_valid convFns (by decide) (by decide) (by decide) (by decide)⟩,
+   decompile_unary⟩
+
+/-- The statements of `convFns`, spelled out with concrete casts. -/
+theorem convFns_stmts :
+    (convFns.map fun p => p.2.toB.stmts) =
+      [[setWax 2 (Convert.mk (.cast (teeWax 1 (Convert.mk (.cast (xx 0) (.valtype .i32))))
+          (.signedtype .i64 .signed false))),
+        litWax .i32 5, Convert.mk (.cast Convert.hole (.signedtype .i64 .signed false)),
+        setWax 1 (Convert.mk (.cast Convert.hole (.valtype .i32))),
+        Convert.mk (.cast (Convert.method "clz" (xx 2) []) (.valtype .i32))]] := by
+  rfl
+
+/-- A write whose conversion gets an operand of the wrong type: `x_1 = i32.wrap_i64 x_0`, with
+`x_0 : i32`. -/
+def convBadFns : List (String × XFnL) :=
+  [("a", ⟨([.int .i32], .int .i32), [.int .i32], [(1, .cvt .wrap (.local 0))], .local 0⟩)]
+
+/-- **Mismatch rejection.** `convBadFns` fails the typing condition `xtypesOkL`. In any context
+whose local 0 is an initialized `i32`, which includes production's body context for it,
+production validation of that write's tree fails whatever follows it. -/
+theorem convBad_rejected :
+    xtypesOkL convBadFns = false ∧
+      ∀ (C : Context), C.locals[0]? = some ⟨.set, Ty.num (.int .i32)⟩ →
+        ∀ (S : List CValType) (g : Option (List CValType)) (rest : List Silmaril.Wasm.Instr),
+          checkSeq atomC tyOkC C S false g ((XTree.cvt .wrap (.local 0)).code ++ rest) = none := by
+  refine ⟨by decide, fun C h S g rest => ?_⟩
+  have := checkSeq_cvt_mismatch .wrap (nt := .int .i32) (by decide)
+    (reifiesW_of_reifiesP (reifiesP_of_reifies (reifies_local C 0 (by decide) (.int .i32) h)))
+    S g rest
+  exact this
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
