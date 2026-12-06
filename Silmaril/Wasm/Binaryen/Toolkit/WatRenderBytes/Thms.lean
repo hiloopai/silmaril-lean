@@ -10,8 +10,9 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatRenderBytes
 * **Exact decoding** (`byteChars_decode`): the string-body decoder reads `watAtomText`'s body
   of any byte list back as exactly that list. This holds for every byte, including bytes that
   are not printable and byte lists that are not valid UTF-8.
-* **Fallback order** (`renderWatDocument?_byteRoute`): `renderWatDocument?` answers with its
-  byte route exactly when both original routes fail, as in its production definition.
+* **Fallback order** (`renderWatDocument?_byteRoute`): when both original routes fail,
+  `renderWatDocument?` is its byte route, as in its production definition. This is one
+  direction only: it does not say which route produced a given result.
 * **Completeness** (`renderWatDocument?_complete_bytes`): on every `WatByteDocument`, the
   production `renderWatDocument?` succeeds, and the read-back lexer `sexpWatFullExec? .core3`
   returns exactly the tree. The proof splits on the routes in production order and does not
@@ -49,7 +50,8 @@ theorem renderWatByteDocumentWith?_watAtomText_eq {trees : List SExp}
       some (String.intercalate "\n" (trees.map (printSExp2With watAtomText))) :=
   Proofs.Wasm.Binaryen.Toolkit.WatRenderBytes.renderByte_complete h
 
-/-- **Fallback order**: the byte route answers exactly when both original routes fail. -/
+/-- **Fallback order**: when both original routes fail, `renderWatDocument?` is the byte route.
+One direction only; it does not identify the route from a result. -/
 theorem renderWatDocument?_byteRoute {tree : SExp}
     (h₁ : renderWatDocumentWith? watAtomText tree = none)
     (h₂ : renderWatDocumentWith? watPlainUtf8AtomText tree = none) :
