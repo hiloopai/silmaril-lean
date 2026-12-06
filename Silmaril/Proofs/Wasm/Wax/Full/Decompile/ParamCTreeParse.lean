@@ -105,6 +105,4 @@ theorem frun_i32_neg_lit {ts : Array LToken} {i n : Nat}
       relocInstr, relocDesc, relocLocated, relocHints, mkI]
     split <;> simp_all <;> rfl
 
-
-
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse

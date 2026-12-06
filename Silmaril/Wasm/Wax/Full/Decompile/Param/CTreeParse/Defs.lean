@@ -17,8 +17,4 @@ def i32LitKinds (b : BitVec 32) : List Token :=
 def i32NegLitKinds (b : BitVec 32) : List Token :=
   [.minus, .int (toString b.toInt.natAbs)]
 
-/-- The parenthesized i64 literal token window, including its required ascription. -/
-def i64LitKinds (b : BitVec 64) : List Token :=
-  [.lparen, .int (toString b.toInt.natAbs), .colon, .ident "i64", .rparen]
-
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeParse
