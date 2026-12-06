@@ -3,7 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTree.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeEncodeLengthDefs
 public import Silmaril.Wasm.Binaryen.Exe.Encode
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeEncodeLength
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeEncodeLength
 
 @[expose] public section
 
