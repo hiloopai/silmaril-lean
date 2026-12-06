@@ -14,9 +14,9 @@ abbrev singleI32Const_foldTree : Term :=
   Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldTree
 
 theorem singleI32Const_foldFunc_tree :
-    ∃ C f, Stack.moduleContext? singleI32Const = some C ∧
-      singleI32Const.funcs = [f] ∧
-      Stack.foldFunc? C f = some [singleI32Const_foldTree] :=
+    (match Stack.moduleContext? singleI32Const, singleI32Const.funcs with
+    | some C, [f] => Stack.foldFunc? C f = some [singleI32Const_foldTree]
+    | _, _ => False) :=
   Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldFunc_tree
 
 theorem singleI32Const_foldModule_tree :

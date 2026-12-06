@@ -14,9 +14,9 @@ def singleI32Const_foldTree : Fold.Term :=
   .node (.intConst .i32 (BitVec.ofNat 32 7)) 0 [] []
 
 theorem singleI32Const_foldFunc_tree :
-    ∃ C f, Stack.moduleContext? RoundTrip.singleI32Const = some C ∧
-      RoundTrip.singleI32Const.funcs = [f] ∧
-      Stack.foldFunc? C f = some [singleI32Const_foldTree] := by
+    (match Stack.moduleContext? RoundTrip.singleI32Const, RoundTrip.singleI32Const.funcs with
+    | some C, [f] => Stack.foldFunc? C f = some [singleI32Const_foldTree]
+    | _, _ => False) := by
   decide
 
 theorem singleI32Const_foldModule_tree :
