@@ -15,18 +15,21 @@ consumes exactly `e.kinds p` and returns `OpTree.wax e` up to locations. The ret
 
 * **Locations are arbitrary**: only the token kinds are fixed.
 * **The suffix is arbitrary**: only its first token `u` is constrained (`Stops p u`).
-* **Fuel is explicit**: `n + 16 · e.size + 16`, for every `n`. Production `parseTokens` gives
-  `expr` fuel proportional to the token count, which is at least the tree size.
+* **Fuel is explicit**: `n + 16 · e.size + 16`, for every `n`. This is the fuel `expr` must
+  receive at the point where it is called. This theorem does not show that any enclosing grammar
+  passes that much fuel down. Each caller must establish its own local fuel, as the field and
+  module lemmas built on it do.
 
-This covers the expression grammar the renderer uses for operator trees: all fifteen integer
+The token kinds are `OpTree.kinds`, a model of the renderer's output (see `OpTreeParse.Defs`).
+This covers the expression grammar of that model: all fifteen integer
 operators with their precedence levels and left associativity, parentheses exactly where the
 renderer writes them, and rotations as the method calls `.rotl(…)` / `.rotr(…)`. A parenthesized
 subexpression parses back to itself, with no wrapper node.
 
 Not covered here:
 
-* that production `lex` of the rendered text yields `e.kinds p`. That is a separate lexer
-  obligation; `OpTreeParse.Tests` checks it on samples;
+* that production render followed by `lex` yields `e.kinds p`. That is a separate obligation;
+  `OpTreeParse.Tests` checks it on samples;
 * the statement, function field and module around the expression;
 * lowering.
 -/

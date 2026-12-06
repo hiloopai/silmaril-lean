@@ -5,10 +5,12 @@ public import Silmaril.Wasm.Wax.Full.Parse.Defs
 
 @[expose] public section
 
-/-! # Token kinds of a rendered operator tree
+/-! # A renderer model: token kinds of an operator tree
 
-`OpTree.kinds p e` is the token-kind sequence of `OpTree.wax e` as the production renderer
-prints it at precedence `p` (`Render.desc`). It follows the renderer's rules:
+`OpTree.kinds p e` is a model of the token-kind sequence that the production renderer
+(`Render.desc`) prints for `OpTree.wax e` at precedence `p`. It is a model only. No theorem here
+links it to production `render` or `lex`; `OpTreeParse.Tests` checks the link on samples. The
+model follows the renderer's rules:
 
 * an infix operator `o` has level `binLvl o`: `|` 5, `^` 6, `&` 7, shifts 8, `+ -` 9, and
   `* /s /u %s %u` 10;
@@ -20,8 +22,8 @@ prints it at precedence `p` (`Render.desc`). It follows the renderer's rules:
 `Stops p u` describes the tokens that may follow an expression parsed at minimum level `p`: a
 closing token (`;`, `)`, `]`, `}`, `,`) or a binary operator of level below `p`.
 
-These definitions are proof-free. The parser theorem is in `OpTreeParse.Thms`. A lexer theorem
-only has to produce these kinds. -/
+These definitions are proof-free. The parser theorem is in `OpTreeParse.Thms`. Linking the model
+to production code is a separate obligation: render followed by `lex` must yield these kinds. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
