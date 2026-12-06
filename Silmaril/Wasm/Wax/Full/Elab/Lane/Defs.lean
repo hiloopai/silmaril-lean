@@ -440,14 +440,28 @@ def fieldRefName? (ft : FieldType) : Option Ident :=
   | .value (.ref ⟨_, .type_ x⟩) | .value (.ref ⟨_, .exact x⟩) => some x
   | _ => none
 
+/-- The expected types a **written** array allocation gives its operands, in
+`holeEvents.children` order: `construct?` checks `[A| e, …]`'s elements and `[A| e; n]`'s
+initial value against `A`'s element type (`fieldValType`, then `expectedName` in `checked`),
+and the length against `i32`. The element type is read with the same lookup as
+`lookupArray` (`GC.TypeTable.arrayField?`). A missing entry (an unwritten array, a name that
+is not an array type, a packed, scalar or alias element type) is no expected type, as before
+this rule. Only a literal that neither its written name nor its field set resolves can
+change: it now takes the element type, as `construct?` does. -/
+def arrayOperandExpected (T : GC.TypeTable) : InstrDesc Loc → List (Option Ident)
+  | .arrayFixed (some ty) l => l.map fun _ => (T.arrayField? ty.desc).bind fieldRefName?
+  | .array (some ty) _ _ => [(T.arrayField? ty.desc).bind fieldRefName?]
+  | _ => []
+
 /-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
 with each struct literal's fields in its type's order, a punned field counting as an emitted
 value), or `none` when that order is not known by syntax alone. It does not type anything,
 and is not proved to match elaboration:
 * a `.struct` literal is resolved as `construct?` resolves it (`GC.TypeTable.structName?`):
   its written name, else its unique field set, else the type of the enclosing literal's field
-  it fills. Other expected types (an annotation, a call parameter, an array element) are not
-  followed, so a literal they alone resolve gives `none`;
+  it fills, or the element type of the written array it is an element (or initial value) of
+  (`arrayOperandExpected`). Other expected types (an annotation, a call parameter, an
+  unwritten array's element) are not followed, so a literal they alone resolve gives `none`;
 * it gives `none` for the failures it can see by syntax and type lookup: a malformed field
   *shape* (fields not exactly the type's, each once), a name that is not a declared struct,
   and a type with a descriptor clause (allocated without one). These are failures
@@ -484,7 +498,9 @@ def declaredOrderEvents (T : GC.TypeTable) (expected : Option Ident) (i : Instr 
     return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
       [(false, i.info)]
   | d => do
-    let evs ← (holeEvents.children d).attach.mapM (fun c => declaredOrderEvents T none c.1)
+    let exps := arrayOperandExpected T d
+    let evs ← (holeEvents.children d).attach.mapIdxM
+      (fun k c => declaredOrderEvents T (exps.getD k none) c.1)
     return holeEvents.prefix d ++ evs.flatten ++ [(false, i.info)]
 termination_by sizeOf i
 decreasing_by

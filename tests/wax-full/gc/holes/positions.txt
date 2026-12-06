@@ -2,12 +2,14 @@
 # v0.3.0, in crossboundary.txt's format (run with `crossboundary.sh WAX LEAN positions.txt`).
 # Upstream reports the first value emitted before the hole, a literal's fields in declared
 # order. wax-full-lean reads that order where every literal of the statement resolves by
-# syntax (`Elab.declaredOrderEvents`): a written name, a unique field set, or the type of the
-# enclosing literal's field. Those cases are `reject` (same position).
+# syntax (`Elab.declaredOrderEvents`): a written name, a unique field set, the type of the
+# enclosing literal's field, or the element type of a written array (`[A| …]`, `[A| v; n]`).
+# Those cases are `reject` (same position). `{a, b}` is ambiguous here (`P`, `D`), as `{u, v}`
+# is (`U`, `U2`); `{s, t}` is only `V`.
 #
 # Fallback, `position` (both reject; wax-full-lean keeps the order witness's position, the
 # first emission in source order): a literal resolved only by an expected type the hook does
-# not follow (a call parameter, an array element), and a descriptor allocation
+# not follow (a call parameter, an unwritten array's element), and a descriptor allocation
 # (`descriptor.txt`), whose type comes from typing the descriptor.
 #
 # Controls with category `-`: a literal that elaboration rejects (missing, extra or duplicate
@@ -15,12 +17,21 @@
 # reject, and wax-full-lean still reports `before_hole` first, as on main, while upstream
 # reports the literal's own error; `Lower.GC.Tests` pins wax-full-lean's position for these.
 # The model sees the field shape, the type lookup and the descriptor clause (position kept),
-# not the field value's type (`ctl_type_mismatch` reports the declared-order position).
+# not the field value's type (`ctl_type_mismatch`, `ctl_array_wrong_value` report the
+# declared-order position). An array name that is not a declared array type gives its
+# elements no expected type, as before (`ctl_array_not_array`, `ctl_array_unbound`).
 #!decl type P = {a: i32, b: i32};
 #!decl type Q = {p: &P, k: i32};
 #!decl type U = {u: i32, v: i32};
 #!decl type U2 = {v: i32, u: i32};
 #!decl type A = [&U2];
+#!decl type AN = [&?U2];
+#!decl type AP = [&P];
+#!decl type AI = [i32];
+#!decl type AA = [&A];
+#!decl type R = {r: &A, k: i32};
+#!decl type V = {s: i32, t: i32};
+#!decl type AV = [&V];
 #!decl rec { type D = descriptor DD {a: i32, b: i32}; type DD = describes D {}; }
 #!decl fn g(x: &U2, y: i32) -> i32 { y; }
 #!flags custom-descriptors
@@ -33,7 +44,23 @@ puns|reject|reject|before_hole|fn f(a: i32, b: i32) -> i32 { 1; {P| b, a}.a + _;
 outside_first|reject|reject|before_hole|fn f() -> i32 { 1; 5 + {P| b: 2, a: 1}.a + _; }
 hole_inside_and_after|reject|reject|before_hole|fn f() -> i32 { 1; 2; {P| b: 2, a: _}.a + _; }
 call_expected_type|reject|position|before_hole|fn f() -> i32 { 1; g({u: 2, v: 1}, _); }
-array_element_type|reject|position|before_hole|fn f() -> &A { 1; [A| {u: 2, v: 1}, _]; }
+array_element_type|reject|reject|before_hole|fn f() -> &A { 1; [A| {u: 2, v: 1}, _]; }
+array_element_nullable|reject|reject|before_hole|fn f() -> &AN { 1; [AN| {u: 2, v: 1}, _]; }
+array_init_value|reject|reject|before_hole|fn f() -> &A { 1; [A| {u: 2, v: 1}; _]; }
+array_nested_written|reject|reject|before_hole|fn f() -> &AA { 1; [AA| [A| {u: 2, v: 1}], _]; }
+array_two_elements|reject|reject|before_hole|fn f() -> &A { 1; [A| {v: 3, u: 4}, {u: 2, v: 1}, _]; }
+array_ambiguous_fields|reject|reject|before_hole|fn f() -> &AP { 1; [AP| {b: 2, a: 1}, _]; }
+array_unique_fields|reject|reject|before_hole|fn f() -> &AV { 1; [AV| {t: 2, s: 1}, _]; }
+array_written_element|reject|reject|before_hole|fn f() -> &A { 1; [A| {U2| u: 2, v: 1}, _]; }
+array_written_element_wins|reject|reject|before_hole|fn f() -> &A { 1; [A| {U| v: 2, u: 1}, _]; }
+array_scalar_elements|reject|reject|before_hole|fn f() -> &AI { 1; [AI| 2, _]; }
+array_unwritten_in_field|reject|position|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+ctl_array_unwritten_return|reject|reject|-|fn f() -> &A { 1; [{u: 2, v: 1}, _]; }
+ctl_array_not_array|reject|reject|-|fn f() -> &A { 1; [U| {u: 2, v: 1}, _]; }
+ctl_array_unbound|reject|reject|-|fn f() -> &A { 1; [Z| {u: 2, v: 1}, _]; }
+ctl_array_missing_field|reject|reject|-|fn f() -> &A { 1; [A| {u: 2}, _]; }
+ctl_array_extra_field|reject|reject|-|fn f() -> &A { 1; [A| {u: 2, v: 1, w: 3}, _]; }
+ctl_array_wrong_value|reject|reject|-|fn f() -> &A { 1; [A| {u: 2.0, v: 1}, _]; }
 ctl_missing_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2}.b + _; }
 ctl_extra_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2, a: 1, z: 3}.a + _; }
 ctl_duplicate_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2, b: 1}.b + _; }

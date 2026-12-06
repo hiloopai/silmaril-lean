@@ -1373,6 +1373,30 @@ def rejectsAt (n : Nat) (d : Option Diag) (msg := beforeHoleMsg) : Bool :=
 -- declared first.
 #guard rejectsAt 2 (diagIn holeModule [] (readThenHole (lit (some "P") [fv "b" (fltAt 1 "2.0"), fv "a" (intAt 2 "1")]) "a" 70))
 
+-- A written array gives its elements (and `[A| v; n]` its initial value) its element type as
+-- the expected type (`arrayOperandExpected`). `{x, y}` is `S` or `Y` (`Y` declares `y` first),
+-- so only the element type resolves it.
+def arrRecs : List RecType := holeRecs ++ [
+  def1 "AY" (.array ⟨false, .value (tref "Y")⟩), def1 "AYN" (.array ⟨false, .value (tref "Y" true)⟩),
+  def1 "AI" (.array ⟨false, .value .i32⟩)]
+def arrModule : ModuleEnv := moduleOf arrRecs
+def xyAt (n m : Nat) : Instr Loc := lit none [fv "x" (intAt n "1"), fv "y" (intAt m "2")]
+def arrFixed (t : Option String) (es : List (Instr Loc)) : Instr Loc := e (.arrayFixed (t.map id) es)
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", arrFixed (some "AY") [xyAt 1 2, hh 73]])
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", arrFixed (some "AYN") [xyAt 1 2, hh 74]])
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", e (.array (some (id "AY")) (xyAt 1 2) (hh 75))])
+-- Before this rule, and without the types: the witness's (source-first) value.
+#guard rejectsAt 1 (diagIn {} [] [int "1", arrFixed (some "AY") [xyAt 1 2, hh 76]])
+-- The written element name still wins (`S` declares `x` first).
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "AY") [lit (some "S") [fv "x" (intAt 1 "1"), fv "y" (intAt 2 "2")], hh 77]])
+-- No element type: an unwritten array, a struct name, an unbound name, scalar elements.
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed none [xyAt 1 2, hh 78]])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "S") [xyAt 1 2, hh 79]])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "Z") [xyAt 1 2, hh 80]])
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", arrFixed (some "AI") [xyAt 1 2, hh 81]])
+-- The length operand takes no element type (`[AY| _; {x: 1, y: 2}.x + _]`).
+#guard rejectsAt 1 (diagIn arrModule [] [int "1", e (.array (some (id "AY")) (hh 83) (e (.binOp ⟨.add, l⟩ (e (.structGet (xyAt 1 2) (id "x"))) (hh 82))))])
+
 -- `construct?`'s resolution order, now through the shared `TypeTable.structName?`
 -- (`A` and `B` have the same field set; `P` is the only `{a, b}`): written name, then unique
 -- field set, then expected type; ambiguous and unexpected is an error.

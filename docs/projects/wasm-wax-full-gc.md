@@ -192,25 +192,34 @@ elaborating, with the same message; only the location comes from `beforeHolePos`
   literal's fields in declared order. It is not proved to match elaboration's emission order;
   fixtures check it. It resolves a literal as `construct?` does, through the shared
   `TypeTable.structName?` (written name, then unique field set, then expected type), where
-  the expected type is the enclosing literal's field type. It is total and pure, reading only
+  the expected type is the enclosing literal's field type, or the element type of a written
+  array the literal is an element or initial value of (`arrayOperandExpected`: `[A| e, …]`,
+  `[A| e; n]`, read with `lookupArray`'s `arrayField?`; the length takes none). The resolver's
+  priority is unchanged: this only adds an expected type, the last resort. It is total and pure, reading only
   `ModuleEnv.typeTable`, the table `GCEnv.ofModuleEnv` builds.
 - **Fallback.** It returns `none`, and the witness's location is kept, when a literal is
-  resolved only by another expected type (a call parameter, an array element, an annotation),
+  resolved only by another expected type (a call parameter, an unwritten array's element, an
+  annotation),
   for a descriptor allocation (typed by its descriptor), and for the failures it sees by
   syntax and type lookup: a malformed field shape (fields not exactly the type's, each once),
   a name that is not a declared struct, a type with a descriptor clause. It does not detect
   every literal elaboration rejects: with a field value of the wrong type, `before_hole` is
-  still reported first, at the declared-order position. The resolver is not generalized.
+  still reported first, at the declared-order position. An array name that is not a declared
+  array type, or a packed, scalar or alias element type, gives no expected type, as before.
 - `beforeHole` and `beforeHolePos` share one rule, `firstBeforeHole`, on the witness and on
   the model respectively.
 - `Elab.Lane.Thms`: `beforeHole_failure` (the failing action raises the same message at
   `beforeHolePos` whatever the state) and `beforeHolePos_fallback`. `GC.Types.Thms`: the
   resolution order of `structName?`.
 - Evidence: `positions.txt` (`crossboundary.sh WAX WAX_FULL_LEAN positions.txt`) — the six
-  resolvable cases, two outside-first controls and `crossboundary.txt`'s
-  `out_hole_after_reversed` report upstream's position; `call_expected_type`,
-  `array_element_type` and `descriptor.txt`'s `descriptor_typed_by_operand` are pinned as
-  `position`; six rejected-literal controls keep their verdict. `Lower.GC.Tests` pins the
+  resolvable cases, the written-array cases (`array_element_type`, nullable element, initial
+  value, nested written arrays, an ambiguous field set) with array-shape controls (two
+  elements, unique field set, written element name, scalar elements), two outside-first
+  controls and
+  `crossboundary.txt`'s `out_hole_after_reversed` report upstream's position;
+  `call_expected_type`, `array_unwritten_in_field` and `descriptor.txt`'s
+  `descriptor_typed_by_operand` are pinned as `position`; twelve rejected-literal and
+  invalid-array controls keep their verdict. `Lower.GC.Tests` pins the
   reported locations (resolved, fallback, rejected literals) with the types in the module
   environment, and `construct?`'s resolution order.
 
