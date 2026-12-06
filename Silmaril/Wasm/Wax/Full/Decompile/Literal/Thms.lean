@@ -3,32 +3,44 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Text.Resolve.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Lane.Defs
+public import Silmaril.Wasm.Wax.Full.Elab.Literal.Defs
+public import Silmaril.Wasm.Tools.Wast.Json.Defs
+public import Silmaril.Wasm.Text.Values
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Literal
 
 @[expose] public section
 
-/-! # Integer literals survive decompile → compile, for every value
+/-! # Integer literal readback in the compile direction, for every value
 
-The decompiler writes an `N`-bit integer constant with bits `b` (`Convert.intLit`) as the
-decimal literal `n`, or as `-n` for a negative signed value. Two production readers meet it
-on the way back:
+Two kinds of statement, kept apart:
 
-* the lowering's literal reader `Elab.Literal.int64?`, through `Lower.negFits`, decides that
-  `-n` folds into one constant. `negFits_neg` shows that it always does, for `N ≤ 64`;
-* the resolver reads the constant's text with `Tools.Wast.intLit?`, which is sound for the
-  text format's `iN` relation. `intLit_intSpelling` and `intBits_intSpelling` show that it reads
-  exactly `b` back.
+* **The decompiler's 32-bit output.** `intLit_i32` is the defining equation of `Convert.intLit`
+  at `i32`: the decimal `n` for a non-negative signed value, `-n` (a `-` node over the literal)
+  for a negative one. It is stated for `i32` only.
+* **Generic width `N`.** `intSpelling b` is the constant text for `b : BitVec N`: the decimal
+  signed value. For `i32`, it is the text the lowering's literal fold produces from what
+  `intLit_i32` writes. The following hold for every `N > 0`:
+  - `in_intSpelling`: the text format's `iN` relation holds between `intSpelling b` and `b`;
+  - `intLit_intSpelling`: the resolver's reader `Tools.Wast.intLit?` returns `b`;
+  - `intBits_intSpelling`: `Resolve.intBits` returns `b.toNat`;
+  - `int64_repr` (any `n < 2^64`): the lowering's reader `Elab.Literal.int64?` reads
+    `toString n` as `n`;
+  - `negFits_neg` (`0 < N ≤ 64`): the folding guard `Lower.negFits N` succeeds on the magnitude of
+    every negative `b`.
 
-These are the literal facts of the compile direction. They hold for all `b`, with no fixture
-or decision procedure. Whether the full parser reads the rendered digits as that `int`
-literal, and whether the lowering reaches its constant case, are separate stages; see
-`docs/projects/wasm-wax-decompile.md`.
+**What `negFits_neg` does not prove.** It proves only that the production guard succeeds. The
+guard is consumed in the `.unOp` case of `Lower.lowerDescWith` (`Compile/Lower/Body/Defs.lean`,
+upstream's `neg_int_const_fits`): `if fits then return [const ty ("-" ++ n)]`. No equation lemma for
+that case exists yet. So the statement that `lowerModule` reaches it and emits that constant is a
+future composition. It needs that equation lemma, with the operand typed `i32`, and a reducible
+path through the `partial` traversals of `Lower.lowerModule`. The same holds for the parser
+reading the rendered digits. See `docs/projects/wasm-wax-decompile.md`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Literal
 
-/-- What `Convert.intLit` writes for a 32-bit constant: `intSpelling`'s digits, under `-` when
-negative. -/
+/-- The defining equation of `Convert.intLit` at `i32` (this width only): the decimal signed
+value, as a `-` node over the magnitude when negative. -/
 theorem intLit_i32 (b : BitVec 32) :
     Convert.intLit .i32 b =
       if b.toInt < 0 then Convert.mk (.unOp (Convert.L .neg)
@@ -54,8 +66,9 @@ theorem intBits_intSpelling {N : Nat} (hN : 0 < N) (b : BitVec N) :
 theorem int64_repr {n : Nat} (h : n < 2 ^ 64) : Elab.Literal.int64? (toString n) = some n :=
   Proofs.Wasm.Wax.Full.Decompile.Literal.int64_repr h
 
-/-- **Negative literals fold.** The lowering folds `-n` into one constant for every negative
-`N`-bit value, `N ≤ 64`. -/
+/-- **The folding guard succeeds.** `Lower.negFits N` holds on the magnitude of every negative
+`N`-bit value, `0 < N ≤ 64`. This is the guard of the `-literal` fold in `Lower.lowerDescWith`;
+that the fold branch then emits `const ty ("-" ++ n)` is not stated here. -/
 theorem negFits_neg {N : Nat} (hN : 0 < N) (hN64 : N ≤ 64) (b : BitVec N) (hneg : b.toInt < 0) :
     Lower.negFits N (toString (-b.toInt).toNat) = true :=
   Proofs.Wasm.Wax.Full.Decompile.Literal.negFits_neg hN hN64 b hneg

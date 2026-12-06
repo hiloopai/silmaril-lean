@@ -528,13 +528,15 @@ lowering, or a general round trip.
 ### Parametric literal readback (every integer constant)
 
 `Silmaril.Wasm.Wax.Full.Decompile.Literal` proves the literal facts of the compile direction for
-every value, not one fixture. For an `N`-bit constant with bits `b`, the decompiler writes the
-decimal `n`, or `-n` for a negative signed value (`intLit_i32`, definitionally). `intSpelling b`
-is the text the lowering produces from it after folding `-` of a literal.
+every value, not one fixture. At `i32`, the decompiler writes the decimal `n`, or `-n` for a
+negative signed value (`intLit_i32`, the defining equation of `Convert.intLit`; stated for `i32`
+only). The remaining lemmas are generic in the width `N`. `intSpelling b` is the decimal signed
+value of `b : BitVec N`, which is the constant text the lowering's `-literal` fold produces when
+its guard succeeds.
 
 | Theorem | Production reader | Statement |
 | --- | --- | --- |
-| `negFits_neg` | `Lower.negFits`, through `Elab.Literal.int64?` | the lowering folds `-n` into one constant, for every negative `b`, `0 < N ≤ 64` |
+| `negFits_neg` | `Lower.negFits`, through `Elab.Literal.int64?` | the folding guard succeeds on the magnitude of every negative `b`, `0 < N ≤ 64` (the fold branch itself is not stated) |
 | `int64_repr` | `Elab.Literal.int64?` | reads `toString n` as `n`, for `n < 2^64` |
 | `in_intSpelling` | `Text.IN` | the text-format relation holds between `intSpelling b` and `b` |
 | `intLit_intSpelling` | `Tools.Wast.intLit?` | reads `intSpelling b` as `b` |
@@ -550,10 +552,12 @@ on that path, for an arbitrary `b`:
 2. **Parse.** `parseString` reads the rendered text, with an arbitrary digit string, as the same
    AST. This needs a lexer lemma for decimal `INT` tokens. Parser discharge is coordinated with
    task 30dccb84.
-3. **Lower.** `Lower.lowerModule` reaches its constant case and emits `const .i32 (intSpelling b)`.
-   `lowerFields` and related traversals are `partial`, so this needs the lowering lane (#8417) to
-   expose a reducible definition or an equation lemma. Given that step, the theorems above
-   discharge the literal itself.
+3. **Lower.** This is a future composition. The guard proved by `negFits_neg` is consumed in the
+   `.unOp` case of `Lower.lowerDescWith` (`if fits then return [const ty ("-" ++ n)]`). Two things
+   are missing. The first is an equation lemma for that case, with the operand typed `i32`. The
+   second is a path through `Lower.lowerModule`, whose `lowerFields` and related traversals are
+   `partial`, so this needs the lowering lane (#8417). Given both, the resolver lemmas above
+   discharge the literal's bits.
 
 ## Input stage
 
