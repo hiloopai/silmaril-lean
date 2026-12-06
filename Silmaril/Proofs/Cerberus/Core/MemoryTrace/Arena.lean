@@ -67,7 +67,7 @@ private theorem driveStep {ts : List (Nat × (Control × List Frame))} {i : Nat}
     exact .head (.choose (requestAux_drive_update file labels hp _ _ done _ _ _ _ k wc unfinished hr)
       (plain_commitUpdate _ _)) (.single (.update (requestAux_commitUpdate file labels _ _ _ k wc)))
 
-private theorem driveTask {ts : List (Nat × (Control × List Frame))} {i : Nat} (hp : Pending ts i)
+theorem driveTaskProof {ts : List (Nat × (Control × List Frame))} {i : Nat} (hp : Pending ts i)
     {done : List (Nat × (Val × List Access))} {k : List Frame} {wc : Bool} {c : Control}
     {fr : List Frame} {m m' : Mem.Concrete.State} {v : Val} {xs : List Access} {es : List String}
     (h : Task file labels (taskFlag wc k ts) ⟨c,fr,m⟩ es v xs m') :
@@ -118,7 +118,7 @@ theorem arena {wc : Bool} {k : List Frame} {ts : List (Nat × (Control × List F
     simp only [List.map_append, List.map_cons, List.map_nil, List.nodup_append, List.nodup_cons,
       List.not_mem_nil, not_false_eq_true, List.nodup_nil, and_self, List.mem_singleton, true_and] at fresh
     have hp : Pending ts i := ⟨fun hi => fresh.2 i hi i rfl rfl, fun t ht => idle t (List.mem_append_left _ ht)⟩
-    refine (driveTask file labels hp run).trans ?_
+    refine (driveTaskProof file labels hp run).trans ?_
     simpa using ih fresh.1 (fun t ht => idle t (List.mem_append_left _ ht)) ((i,v,xs) :: done)
 
 theorem unseqProof {wc : Bool} {k : List Frame} {ann : List Annot} {es : List EE} {env : Env}

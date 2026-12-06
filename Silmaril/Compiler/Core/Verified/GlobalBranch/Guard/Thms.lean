@@ -5,6 +5,7 @@ public import Silmaril.Cerberus.Core.SeqReach.Defs
 public import Silmaril.Cerberus.Core.MemoryTrace.Defs
 public import Silmaril.Cerberus.Mem.InitializedInt.Defs
 import Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard.Entry
+import Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard.Arena
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
 
 @[expose] public section
@@ -20,6 +21,14 @@ theorem SelectedPrefix.armSite {c : Capture} {e : Erased c} (s : SelectedPrefix 
   cases taken
   · exact s.noSite
   · exact s.yesSite
+
+/-- Run an effect-pure operand without memory labels, retaining its diagnostic focus. -/
+theorem effectPureLocal (file : Program) (labels : Labels) (ann : List Annot)
+    {p : PE} {env : Env} {m : Mem.Concrete.State} {k : List Frame} {v : Val}
+    (eval : ∀ mem, Evals file (Core.PureEval.tagsOf file mem) env p v) :
+    MemoryTrace.Local file labels false ⟨.effectExpr (.mk ann (.pure p)) env,k,m⟩ []
+      ⟨.value v,k,SeqReach.focusMemory ann m⟩ :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.effectPureLocal file labels ann eval
 
 /-- From the actual erased entry, there is a Raw derivation to the selected
 arm whose entire memory-label subsequence is the single guard load. -/

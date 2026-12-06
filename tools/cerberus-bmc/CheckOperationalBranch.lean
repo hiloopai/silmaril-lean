@@ -1,10 +1,10 @@
 module
-import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
+import Silmaril.Compiler.Core.Verified.GlobalBranch.Store.Defs
 import Silmaril.Compiler.Core.Verified.ConvInt.Defs
 import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
 import Silmaril.Cerberus.Core.MemoryTrace.Defs
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Store.Defs
 meta import Silmaril.Compiler.Core.Verified.ConvInt.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -42,6 +42,8 @@ private def check (input : String) (runtime : Program) : IO Unit := do
     throw (IO.userError "initializer memory")
   let some body := c.erase | throw (IO.userError "reader erasure")
   let some guard := TypedBranch.Guard.selectPrefix body | throw (IO.userError "guard prefix rejected")
+  unless (TypedBranch.Guard.selectArm guard true).isSome && (TypedBranch.Guard.selectArm guard false).isSome do
+    throw (IO.userError "selected store spines rejected")
   let start := body.entry ∅ initRun.finalState.memory id addr
   let out := run runtime ∅ 2048 start
   let events := Core.MemoryTrace.events out.actions

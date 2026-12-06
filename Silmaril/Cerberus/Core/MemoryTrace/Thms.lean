@@ -38,6 +38,14 @@ theorem Run.isolate {s t : State} {name : String} (h : Run file labels s [name] 
 
 variable (file : Program) (labels : Labels)
 
+theorem driveLast {ts : List (Nat × (Control × List Frame))} {i : Nat} (hp : Pending ts i)
+    {done : List (Nat × (Val × List Access))} {k : List Frame} {wc : Bool} {c : Control}
+    {fr : List Frame} {m m' : Mem.Concrete.State} {v : Val} {xs : List Access} {es : List String}
+    (h : Task file labels (taskFlag wc k ts) ⟨c,fr,m⟩ es v xs m') :
+    Local file labels wc ⟨.interleave done (ts ++ [(i,c,fr)]),k,m⟩ es
+      ⟨.interleave ((i,v,xs) :: done) ts,k,m'⟩ :=
+  driveTaskProof file labels hp h
+
 theorem unseq {wc : Bool} {k : List Frame} {ann : List Annot} {es : List EE} {env : Env}
     {m m' : Mem.Concrete.State} {result : List (Nat × (Val × List Access))} {evs : List String}
     (h : Tasks file labels wc k (unseqTasks es env) m evs result m')
