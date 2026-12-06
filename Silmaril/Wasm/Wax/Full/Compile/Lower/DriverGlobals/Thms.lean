@@ -5,7 +5,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.DriverGlobals
 
 @[expose] public section
 
-/-! # Owner and non-owner elaboration globals agree on modules of inert fields
+/-! # Owner and non-owner globals formulas agree for the same input, on modules of inert fields
 
 `Lower.lowerModuleAll m opts` builds one `FieldCtx` `C` with `scopeImports := envOut.globals`,
 runs the globals pass `pre ← lowerFields { C with globalsOnly := true } m { env := envOut }`,
@@ -14,17 +14,25 @@ from `{ env := envOut }`. A field is `Inert` when it is a type or function field
 
 * `lowerField_inert` and `lowerFieldsRec_inert`: for every `C` with `globalsOnly = true`, a
   successful globals pass over inert fields leaves `env` and `defined` unchanged;
-* `rollingGlobals_driver_of_inert`: so, in the driver context, the owner-mode elaboration
-  globals `rollingGlobals C.scopeImports C.selection pre.defined`
-  (`FuncOwner.lowerField_func_owner`) equal the non-owner ones, `envOut.globals ++ later
-  pre.env.globals` (`FuncOwner.lowerField_func_noOwner`). This discharges the `hglob` premise
-  of `FuncOwner.lowerField_func_owner_dropProv` on the driver path.
+* `rollingGlobals_driver_of_inert`: so, in the driver context, fed the **same** `envOut`
+  and the same successful pass `pre`, the owner-mode elaboration globals formula
+  `rollingGlobals C.scopeImports C.selection pre.defined` (`FuncOwner.lowerField_func_owner`)
+  equals the non-owner formula `envOut.globals ++ later pre.env.globals`
+  (`FuncOwner.lowerField_func_noOwner`), computed from those same inputs. This discharges the
+  `hglob` premise of `FuncOwner.lowerField_func_owner_dropProv` on the driver path.
 
-**Claimed: the globals equality only.** `C` and `envOut` are parameters; the only assumption
-is `C.scopeImports = envOut.globals`, which holds by construction. The driver still builds a
-different `C` with owner scopes: `cfg := cfgOf (flattenSelected os.primary m)` against
-`cfgOf flat`, `selection := os.primary` against `fun _ => none`, `run := os.topRun` against `0`,
-and `envOut` from the primary run with `selection := os.primary` against `env0`. Those inputs
+**Assumptions.** `C`, `envOut` and `pre` are parameters. The equality needs all of:
+* every field of `m` is inert;
+* the globals pass `lowerFields { C with globalsOnly := true } m { env := envOut }` succeeds
+  with `pre`;
+* `C.scopeImports = envOut.globals`, which holds by construction in `lowerModuleAll`.
+
+**Claimed: equality of the two field formulas on the same inputs.** This does not compare
+the two `envOut` values the driver collects separately in each owner mode, and it does not
+show that the globals pass succeeds. The driver also builds a different `C` with owner
+scopes: `cfg := cfgOf (flattenSelected os.primary m)` against `cfgOf flat`,
+`selection := os.primary` against `fun _ => none`, `run := os.topRun` against `0`, and
+`envOut` from the primary run with `selection := os.primary` against `env0`. Those inputs
 reach `Elab.run`, so nothing here says the elaborations agree. -/
 
 namespace Silmaril.Wasm.Wax.Full.Lower.DriverGlobals
