@@ -24,6 +24,22 @@ namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Text
 open Silmaril.Formats.SExpEncoding.Wat
 
+/-- **Per-function discharge**: `FuncInverse` for a float-constant function in the composed
+module's context. -/
+theorem floatConstFunction_funcInverse {ds : List NumericDecl} {ims : List Import}
+    {ms : List MemoryType} {gs : List Global} {fs : List Func} {es : List Export} {f : Func}
+    (h : FloatConstFunctionIn ds f) :
+    FuncInverse (moduleContextAll (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es))
+      f :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FloatFunction.floatConstFunction_funcInverse h
+
+/-- **Per-function discharge**: `FuncOK` for a float-constant function. -/
+theorem floatConstFunction_funcOK {ds : List NumericDecl} {ims : List Import}
+    {ms : List MemoryType} {gs : List Global} {fs : List Func} {es : List Export} {f : Func}
+    (h : FloatConstFunctionIn ds f) :
+    FuncOK (typeImportsMemoriesGlobalsFuncsExportsModule ds ims ms gs fs es) f :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FloatFunction.floatConstFunction_funcOK h
+
 /-- Every float-constant function condition is discharged. -/
 theorem floatConstFunctionsExports_member {m : Wasm.Module} (h : FloatConstFunctionsExports m) :
     TypeImportsMemoriesGlobalsFuncsExports m :=
