@@ -1,26 +1,41 @@
 module
 
 import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
+import Silmaril.Wasm.Binary.Core.Canonical.Thms
 meta import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
+meta import Silmaril.Wasm.Binary.Core.Canonical.Thms
 
-/-! # End-to-end recompilation of the decompiler fixtures (executable regression)
+/-! # Recompilation of the decompiler fixtures (executable regression)
 
-Each fixture is the binary of `tests/wax-full/decompile/valid/<name>.wat`, as assembled by the
-reference compiler `wax` 0.3.0 (release asset `wax-linux-x86_64`, commit `a7cd5b17`; the bytes
-include its `name` section). Each check runs the repository's own pipeline,
-`RoundTrip.pipeline`: certified decoding and validation, decompilation, rendering, the full
-parser, lowering, resolution and the Core projection. It then requires the result to be the
-same `Wasm.Module` as the decoded input. No external tool runs during the check.
+Two groups of checks, both through production code only (no external tool runs).
 
-Modules are compared by their `Repr` (`Wasm.Module` has no decidable equality). These are
-executable regression checks on five representative fixtures, not a theorem for all modules
-in the decompiler's domain. The comparison is on decoded modules: custom sections, LEB128
-widths and section framing are not compared.
+**From bytes.** Each fixture is the binary of a `.wat` file under
+`tests/wax-full/decompile/valid/`. The bytes enter through the public certified byte stage
+`Input.ofBytes` (decoding and validation, with its validity witness). The accepted module
+`v.module` is then given to `RoundTrip.pipeline`, which starts from a `Wasm.Module` (it does not
+decode bytes): decompile, render, full parser, lowering, resolution and Core projection.
 
-The second group starts from Wax source instead: the in-repo front end and compiler
-(`parseString`, then `RoundTrip.compileCore`: lowering, resolution, Core projection) produce a
-module `m`, and `RoundTrip.pipeline m` must give back `m`. This is compile → decompile →
-recompile, through production code only, on five small sources. -/
+**From Wax source.** The in-repo front end and compiler (`parseString`, then
+`RoundTrip.compileCore`) produce a module `m`, and `RoundTrip.pipeline m` must give it back.
+
+**The comparison.** `sameModule m w` holds when the certified encoder
+`Binaryen.Exe.encodeModule?` accepts both modules and returns the same bytes. By
+`Binary.Core.encodeModule?_injective` (encoder soundness plus functionality of the binary
+grammar), equal successful encodings imply `m = w`; `sameModule_sound` restates this. An
+encoder rejection, a pipeline error or a rejected input makes a check `false`; no error value
+can pass.
+
+**Provenance of the embedded bytes.** Each blob is the output of the reference compiler `wax`
+0.3.0 (release asset `wax-linux-x86_64`, SHA-256
+`b30db250acb3f50f38e46177120fe43de22a296fd263f8cef61681987dd7c9ed`, as listed in the release's
+`SHA256SUMS`; commit `a7cd5b17`) run as
+`wax-linux-x86_64 tests/wax-full/decompile/valid/<name>.wat -o <name>.wasm`. The reference
+compiler writes a `name` custom section when the source names something; the blobs from
+`control`, `branches`, `module` and `multivalue` contain one, `numeric` contains no custom
+section. The certified decoder skips custom sections, so they are not compared.
+
+These are executable regression checks on representative inputs, not a theorem for all modules
+in the decompiler's domain. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Recompile.Tests
 
@@ -28,15 +43,30 @@ meta section
 
 open Silmaril.Wasm
 
-/-- `ok` when the decoded fixture recompiles to the same module. -/
-def recompiles (bytes : List UInt8) : String :=
-  match Binary.Core.Decode.decodeModule ⟨bytes.toArray⟩ with
-  | .error _ => "undecodable"
-  | .ok m => match RoundTrip.pipeline m with
-    | .error e => e
-    | .ok w => if toString (repr w) == toString (repr m) then "ok" else "differs"
+/-- Both modules have a successful certified encoding, and the encodings are equal. -/
+def sameModule (m w : Wasm.Module) : Bool :=
+  match Binaryen.Exe.encodeModule? m, Binaryen.Exe.encodeModule? w with
+  | .ok a, .ok b => a == b
+  | _, _ => false
 
-/-- `numeric.wat`, assembled by `wax` 0.3.0 (371 bytes). -/
+theorem sameModule_sound {m w : Wasm.Module} (h : sameModule m w = true) : m = w := by
+  unfold sameModule at h
+  split at h
+  · rename_i a b ha hb
+    rw [beq_iff_eq] at h
+    subst h
+    exact Binary.Core.encodeModule?_injective ha hb
+  · cases h
+
+/-- Accepted by `Input.ofBytes`, and the accepted module recompiles to itself. -/
+def recompiles (bytes : List UInt8) : Bool :=
+  match Input.ofBytes ⟨bytes.toArray⟩ with
+  | .ok v => match RoundTrip.pipeline v.module with
+    | .ok w => sameModule v.module w
+    | .error _ => false
+  | .error _ => false
+
+/-- `tests/wax-full/decompile/valid/numeric.wat` compiled by `wax` 0.3.0 (371 bytes; no custom section). -/
 def numeric : List UInt8 := [
     0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x01, 0x1B, 0x04, 0x60, 0x02, 0x7F, 0x7F, 0x01,
     0x7F, 0x60, 0x02, 0x7E, 0x7E, 0x01, 0x7E, 0x60, 0x02, 0x7D, 0x7C, 0x01, 0x7C, 0x60, 0x04, 0x7F,
@@ -63,7 +93,7 @@ def numeric : List UInt8 := [
     0xA7, 0xAC, 0xA7, 0x6A, 0x41, 0x80, 0x80, 0x80, 0x80, 0x78, 0x6A, 0x41, 0xFF, 0xFF, 0xFF, 0xFF,
     0x07, 0x6A, 0x0B]
 
-/-- `control.wat`, assembled by `wax` 0.3.0 (158 bytes). -/
+/-- `tests/wax-full/decompile/valid/control.wat` compiled by `wax` 0.3.0 (158 bytes; includes a `name` section). -/
 def control : List UInt8 := [
     0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0A, 0x02, 0x60, 0x01, 0x7F, 0x01, 0x7F,
     0x60, 0x00, 0x01, 0x7F, 0x03, 0x03, 0x02, 0x00, 0x01, 0x07, 0x0C, 0x02, 0x01, 0x66, 0x00, 0x00,
@@ -76,7 +106,7 @@ def control : List UInt8 := [
     0x6A, 0x0B, 0x00, 0x1A, 0x04, 0x6E, 0x61, 0x6D, 0x65, 0x01, 0x04, 0x01, 0x00, 0x01, 0x66, 0x03,
     0x0D, 0x01, 0x00, 0x02, 0x00, 0x03, 0x6F, 0x75, 0x74, 0x01, 0x03, 0x74, 0x6F, 0x70]
 
-/-- `branches.wat`, assembled by `wax` 0.3.0 (180 bytes). -/
+/-- `tests/wax-full/decompile/valid/branches.wat` compiled by `wax` 0.3.0 (180 bytes; includes a `name` section). -/
 def branches : List UInt8 := [
     0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x01, 0x16, 0x04, 0x60, 0x01, 0x7F, 0x01, 0x7E,
     0x60, 0x01, 0x7F, 0x01, 0x7F, 0x60, 0x00, 0x02, 0x7F, 0x7E, 0x60, 0x01, 0x7F, 0x02, 0x7F, 0x7E,
@@ -91,7 +121,7 @@ def branches : List UInt8 := [
     0x6D, 0x65, 0x03, 0x10, 0x03, 0x00, 0x01, 0x00, 0x01, 0x62, 0x01, 0x01, 0x00, 0x01, 0x62, 0x03,
     0x01, 0x00, 0x01, 0x62]
 
-/-- `module.wat`, assembled by `wax` 0.3.0 (236 bytes). -/
+/-- `tests/wax-full/decompile/valid/module.wat` compiled by `wax` 0.3.0 (236 bytes; includes a `name` section). -/
 def module : List UInt8 := [
     0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0E, 0x03, 0x60, 0x00, 0x00, 0x60, 0x01,
     0x7F, 0x01, 0x7F, 0x60, 0x01, 0x7F, 0x01, 0x7F, 0x02, 0x26, 0x03, 0x03, 0x65, 0x6E, 0x76, 0x03,
@@ -109,7 +139,7 @@ def module : List UInt8 := [
     0x02, 0x69, 0x69, 0x02, 0x03, 0x64, 0x75, 0x70, 0x07, 0x12, 0x04, 0x00, 0x04, 0x62, 0x61, 0x73,
     0x65, 0x01, 0x03, 0x63, 0x6E, 0x74, 0x02, 0x01, 0x61, 0x03, 0x01, 0x62]
 
-/-- `multivalue.wat`, assembled by `wax` 0.3.0 (92 bytes). -/
+/-- `tests/wax-full/decompile/valid/multivalue.wat` compiled by `wax` 0.3.0 (92 bytes; includes a `name` section). -/
 def multivalue : List UInt8 := [
     0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0D, 0x03, 0x60, 0x00, 0x02, 0x7F, 0x7E,
     0x60, 0x00, 0x00, 0x60, 0x00, 0x01, 0x7E, 0x03, 0x04, 0x03, 0x00, 0x01, 0x02, 0x07, 0x07, 0x01,
@@ -118,30 +148,31 @@ def multivalue : List UInt8 := [
     0x10, 0x01, 0x41, 0x14, 0x6A, 0xAC, 0x7C, 0x0B, 0x00, 0x12, 0x04, 0x6E, 0x61, 0x6D, 0x65, 0x01,
     0x0B, 0x02, 0x00, 0x03, 0x74, 0x77, 0x6F, 0x01, 0x03, 0x65, 0x66, 0x66]
 
-#guard recompiles numeric == "ok"
-#guard recompiles control == "ok"
-#guard recompiles branches == "ok"
-#guard recompiles module == "ok"
-#guard recompiles multivalue == "ok"
+#guard recompiles numeric
+#guard recompiles control
+#guard recompiles branches
+#guard recompiles module
+#guard recompiles multivalue
 
 /-! ## Compile → decompile → recompile from Wax source -/
 
-/-- `ok` when the compiled module of `src` decompiles and recompiles to itself. -/
-def compileRoundTrips (src : String) : String :=
+/-- The source compiles to a module `m` with the in-repo compiler, and `m` recompiles to
+itself. -/
+def compileRoundTrips (src : String) : Bool :=
   match parseString src with
-  | .error e => s!"parse: {e.message}"
+  | .error _ => false
   | .ok a => match RoundTrip.compileCore a with
-    | .error e => s!"compile: {e}"
+    | .error _ => false
     | .ok m => match RoundTrip.pipeline m with
-      | .error e => e
-      | .ok w => if toString (repr w) == toString (repr m) then "ok" else "differs"
+      | .ok w => sameModule m w
+      | .error _ => false
 
-#guard compileRoundTrips "#[export = \"run\"]\nfn run() -> i32 {\n    7;\n}\n" == "ok"
-#guard compileRoundTrips "fn add(x: i32, y: i32) -> i32 {\n    x + y;\n}\n" == "ok"
+#guard compileRoundTrips "#[export = \"run\"]\nfn run() -> i32 {\n    7;\n}\n"
+#guard compileRoundTrips "fn add(x: i32, y: i32) -> i32 {\n    x + y;\n}\n"
 #guard compileRoundTrips
-  "#[export = \"f\"]\nfn f(x: i64) -> i64 {\n    let y: i64;\n    y = x * 3;\n    y + 1;\n}\n" == "ok"
-#guard compileRoundTrips "fn g(x: i32) -> i32 {\n    if x => i32 { 1; } else { 2; };\n}\n" == "ok"
-#guard compileRoundTrips "fn h(x: f64) -> f64 {\n    -x;\n}\n" == "ok"
+  "#[export = \"f\"]\nfn f(x: i64) -> i64 {\n    let y: i64;\n    y = x * 3;\n    y + 1;\n}\n"
+#guard compileRoundTrips "fn g(x: i32) -> i32 {\n    if x => i32 { 1; } else { 2; };\n}\n"
+#guard compileRoundTrips "fn h(x: f64) -> f64 {\n    -x;\n}\n"
 
 end
 
