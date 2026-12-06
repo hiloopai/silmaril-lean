@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTree.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse.Defs
-public import Silmaril.Wasm.Wax.Full.LexInt.Lit.Thms
 
 @[expose] public section
 

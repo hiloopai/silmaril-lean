@@ -47,8 +47,6 @@ theorem frun_i32_lit {ts : Array LToken} {i n : Nat} {b : BitVec Silmaril.Wasm.I
       .ok ((e, .plain), i + 1) ∧
       relocInstr Loc.dummy e = litWax .i32 b := by
   obtain ⟨s, hs⟩ := frun_startPos ts i
-  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
-  obtain ⟨_, ha, _⟩ := frun_advance h
   obtain ⟨l, hop⟩ := frun_operand_leaf (n := n) h
     (Or.inl ⟨toString b.toInt.natAbs, rfl, rfl⟩)
   have htail : (KL ts).drop (i + 1) = u :: r := fdrop_succ h

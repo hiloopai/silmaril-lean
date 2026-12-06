@@ -16,8 +16,6 @@ open Silmaril.Wasm.Wax.Full
 open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 open Silmaril.Wasm.Wax.Full.Parse
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
-open Silmaril.Wasm.Wax.Full.Parse
 
 /-- Production `Parse.expr` consumes a non-negative i32 literal leaf exactly, with arbitrary token
 locations and suffix, under an explicit fuel bound. -/
