@@ -86,6 +86,10 @@ private theorem readerGet (a : Projection q slot) (i : Fin (suffixRows q.body.sp
   rw [List.getElem_append_right (by omega)]
   simp
 
+theorem readerPathProof (a : Projection q slot) (i : Fin (suffixRows q.body.spine a.initValue).length) :
+    a.path (a.readerRank i) = (.reader,((suffixRows q.body.spine a.initValue).get i).site.1) :=
+  congrArg (fun r : Row => (Branch.PathRoot.reader,r.site.1)) (readerGet a i)
+
 @[simp] theorem readerOpProof (a : Projection q slot) (i : Fin (suffixRows q.body.spine a.initValue).length) :
     a.carrier.op (a.readerRank i) = ((suffixRows q.body.spine a.initValue).get i).op :=
   congrArg Row.op (readerGet a i)
@@ -99,6 +103,20 @@ private theorem preActive (a : Projection q slot) (i : Fin (prefixRows q.body.sp
 private theorem readerActive (a : Projection q slot) (i : Fin (suffixRows q.body.spine a.initValue).length) :
     activity a.rows (a.readerRank i) = ((suffixRows q.body.spine a.initValue).get i).active :=
   congrArg Row.active (readerGet a i)
+
+theorem activitySplitProof (a : Projection q slot) (tid : Nat) :
+    (∀ r ∈ a.prefixRanks, (a.fixed tid).active r = true) ∧
+    (a.fixed tid).active a.guardRank = true ∧ (a.fixed tid).active a.yesRank = taken q.body.spine a.initValue ∧
+    (a.fixed tid).active a.noRank = !taken q.body.spine a.initValue ∧ (a.fixed tid).active a.resultRank = true := by
+  refine ⟨?_,readerActive a _,readerActive a _,readerActive a _,readerActive a _⟩
+  simp only [Projection.prefixRanks,List.mem_map]
+  rintro r ⟨i,_,rfl⟩
+  exact preActive a i
+
+theorem prefixReaderProof (a : Projection q slot) (r : Rank a.rows.length) (hr : r ∈ a.prefixRanks) :
+    (a.path r).1 = .reader := by
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp hr
+  rfl
 
 theorem staticRanksProof (a : Projection q slot) :
     (List.finRange a.rows.length).map Fin.succ = a.prefixRanks ++

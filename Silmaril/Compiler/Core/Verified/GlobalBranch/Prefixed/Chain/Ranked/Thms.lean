@@ -50,6 +50,22 @@ theorem prefixOp (a : Projection q slot) (i : Fin (prefixRows q.body.spine).leng
 theorem prefixPaths (a : Projection q slot) :
     a.prefixRanks.map (fun r => (a.path r).2) = (prefixRows q.body.spine).map (fun r => r.site.1) := prefixPathsProof a
 
+theorem activitySplit (a : Projection q slot) (tid : Nat) :
+    (∀ r ∈ a.prefixRanks, (a.fixed tid).active r = true) ∧
+    (a.fixed tid).active a.guardRank = true ∧ (a.fixed tid).active a.yesRank = taken q.body.spine a.initValue ∧
+    (a.fixed tid).active a.noRank = !taken q.body.spine a.initValue ∧ (a.fixed tid).active a.resultRank = true :=
+  activitySplitProof a tid
+
+theorem readerPaths (a : Projection q slot) :
+    a.path a.guardRank = (.reader,q.body.spine.readerPath ++ q.body.spine.reader.guardPath) ∧
+    a.path a.yesRank = (.reader,q.body.spine.readerPath ++ q.body.spine.reader.yesPath) ∧
+    a.path a.noRank = (.reader,q.body.spine.readerPath ++ q.body.spine.reader.noPath) ∧
+    a.path a.resultRank = (.reader,q.body.spine.readerPath ++ q.body.spine.reader.resultPath) :=
+  ⟨readerPathProof a _,readerPathProof a _,readerPathProof a _,readerPathProof a _⟩
+
+theorem prefixReader (a : Projection q slot) (r : Rank a.rows.length) (hr : r ∈ a.prefixRanks) :
+    (a.path r).1 = .reader := prefixReaderProof a r hr
+
 theorem prefixOps (a : Projection q slot) :
     a.prefixRanks.map a.carrier.op = (prefixRows q.body.spine).map Row.op := prefixOpsProof a
 

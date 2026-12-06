@@ -111,4 +111,56 @@ theorem completeProof (c : Spine p loc marker ci source raw budget rows) (t : Ta
       tree tree.plan ending out tFull rep eFull).mpr ⟨a.ids,hw,nd⟩
   · simpa only [Output.ids, a.ids] using hp
 
+private theorem leftOrder (s : Scope) (n : Nat) (path : Path) (body : Body) (global : Sym) (z : Int)
+    (t : Order.Tree) (check : storeValue global body = some z)
+    (h : Order.resolve s n (child path 0) body = some t) :
+    ∃ id, s.leaf (path ++ [0,0]) = some id ∧ t = .leaf id true := by
+  unfold storeValue at check
+  split at check
+  · rcases n with _ | _ | n
+    · simp [Order.resolve] at h
+    · simp [Order.resolve] at h
+    · simp only [Order.resolve,child,List.append_assoc,List.cons_append,List.nil_append,
+        Option.bind_eq_bind,Option.bind_eq_some_iff] at h
+      obtain ⟨id,hi,eq⟩ := h
+      exact ⟨id,hi,(Option.some.inj eq).symm⟩
+  · contradiction
+
+theorem traversalFoldProof (c : Spine p loc marker ci source raw budget rows) (t : Tables)
+    (inl : Nat → Option Body) (cond : Path → TypedProfile.Pure → Option Bool)
+    (n : Nat) (p₀ : Path) (e : Eval) (ord : Order.Tree)
+    (he : eval (t.scope inl cond) (n+c.stores.length) p₀ source = some e)
+    (ht : Order.resolve (t.scope inl cond) (n+c.stores.length) p₀ source = some ord) :
+    ∃ (suffix : Eval) (tree : Order.Tree) (ids : List ActionId),
+      eval (t.scope inl cond) n (p₀ ++ c.readerPath) c.reader.source = some suffix ∧
+      Order.resolve (t.scope inl cond) n (p₀ ++ c.readerPath) c.reader.source = some tree ∧
+      storeIds t c p₀ = some ids ∧ e = ⟨ids.map (·,true) ++ suffix.actions,suffix.drop⟩ ∧
+      ord.plan.ids = ids ++ tree.plan.ids ∧ ord.plan.po = prefixPo ids tree.plan.ids ++ tree.plan.po := by
+  induction c generalizing p₀ e ord with
+  | ending r =>
+    refine ⟨e,ord,[],?_,?_,rfl,rfl,rfl,rfl⟩
+    · simpa [Spine.stores,Spine.reader,Spine.readerPath,r.source_eq] using he
+    · simpa [Spine.stores,Spine.reader,Spine.readerPath,r.source_eq] using ht
+  | @store lhs rhs _ _ _ _ ann pat val _ checked _ _ _ _ _ _ tail ih =>
+    simp only [Spine.stores,List.length_cons,List.length_map,Nat.add_succ,eval,Order.resolve,
+      Option.bind_eq_bind,Option.bind_eq_some_iff] at he ht
+    obtain ⟨l,hl,r,hr,eq⟩ := he
+    obtain ⟨tl,htl,tr,htr,k,_,j,_,oeq⟩ := ht
+    obtain ⟨id,leaf,rfl⟩ := leftEval t inl cond _ p₀ lhs p.global.name val l checked hl
+    obtain ⟨id',leaf',rfl⟩ := leftOrder _ _ _ _ _ _ tl checked htl
+    have idEq : id = id' := Option.some.inj (leaf.symm.trans leaf')
+    subst id'
+    obtain ⟨e',o',ids,es,os,ss,rs,ri,rp⟩ := ih _ _ _ hr htr
+    cases Option.some.inj eq
+    cases Option.some.inj oeq
+    refine ⟨e',o',id::ids,?_,?_,?_,?_,?_,?_⟩
+    · simpa [Spine.readerPath,Spine.reader,child,List.append_assoc] using es
+    · simpa [Spine.readerPath,Spine.reader,child,List.append_assoc] using os
+    · have htail : tail.stores.mapM (fun x => t.leaf (p₀ ++ 1 :: x.1)) = some ids := by
+        simpa [storeIds,child,List.append_assoc] using ss
+      simp [storeIds,Spine.stores,List.mapM_cons,leaf,List.mapM_map,Function.comp_def,htail]
+    · simp [rs,Eval.seq,Eval.guard]
+    · simp [Order.Tree.plan,ri]
+    · simp [Order.Tree.plan,ri,rp,prefixPo,fan,List.append_assoc]
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

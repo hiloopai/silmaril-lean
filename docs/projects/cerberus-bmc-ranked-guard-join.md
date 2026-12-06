@@ -55,9 +55,34 @@ against `Generic.source.order`; the projected one is against
 `Generic.preexec.po`, not the active ranked structural order or CAT's
 `sb`. Unchanged receipt checks remain separate.
 
-These relational comparisons are executable regressions, not universal
-alignment theorems on `Scoped.build` outputs. The remaining proof is to
-relate the full expanded action/taint walk to the normalized ranked
-inventory and relations under the occurrence map, including the raw
-candidate order, thread filtering, promoted map roles and dependency
-restriction. There is no whole-checker parity or completeness claim.
+`GuardJoin.run_alignment` now proves the full ordered action/guard list
+and raw candidate list equalities for arbitrary admitted prefix length,
+given a successful run, an injective leaf UID supply, and the local
+expanded-reader cut below. `alignedRun` checks those obligations without
+comparing the returned whole inventory or whole raw relation. Both
+inactive positions and ordered edge-list multiplicity are retained.
+
+The prefix proof inverts successful evaluation and order resolution at
+remaining reader fuel and uses the checked left store at each strong
+binder. `emitted_at`, the ranked prefix/reader path lemmas, and UID
+injectivity establish the per-occurrence leaf lookups. The independent
+normalized branch walk has the same prefix fold; the initializer product
+and its internal Create-to-Store candidate are prepended on both sides.
+
+The local cut checks six proper subexpressions of the terminal frame:
+the bound comparison, pure truth case, two unmasked arms, return left
+child, and fallback save. Each check evaluates or resolves its own
+actual syntax (including registered virtual children) and verifies a
+singleton or empty local inventory, a local drop bit, and no internal
+candidate edges. The final Boolean is read at the extracted condition
+occurrence. Lean reassembles the frame's branch masks and ordered cross
+edges. Discharging these local checks solely from `selectSuffix` and
+inline registration, without running the additional subpasses, is not
+proved here.
+
+Partition and projected `po` and `ctrl` comparisons remain regressions.
+In particular, an ordinary-`po` proof must compare endpoint roles in the
+post-promotion map, align scoped thread `0` with the generic ordinary
+thread parameter, and exclude Create from the same-thread filter. Neither
+raw order nor the projected relation is identified with active order or
+CAT `sb`. There is no whole-checker parity or completeness claim.

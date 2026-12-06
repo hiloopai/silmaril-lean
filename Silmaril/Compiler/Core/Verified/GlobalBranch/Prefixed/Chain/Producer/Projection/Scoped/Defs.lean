@@ -41,15 +41,27 @@ structure Result (p : TypedProfile.FileProjection) (fuel : Nat) (source : Body) 
   projectedBy : Preexec.ActionMap.project (Preexec.ActionMap.Writes.roles finalMap)
     ParentScope.initial.parents (-1) raw.actions raw.prod raw.deps = some projected
   noAsw : projected.asw = []
+  evaluated : Eval
+  eval_eq : eval scope fuel [] source = some evaluated
+  resolve_eq : Order.resolve scope fuel [] source = some tree
+  readerActions : reader.actions = evaluated.actions
+
+/-- Operational data retained at the boundary of the producer, without a
+comparison to any ranked inventory. -/
+structure Origin {p fuel source} (a : Inputs) (o : Result p fuel source) : Prop where
+  registered : ∃ inline, o.scope = a.tables.scope inline a.condition
+  rawOrder : ∃ i j, a.globalEmit (Stage.path .create) = some i ∧
+    a.globalEmit (Stage.path .store) = some j ∧
+    o.raw.prod = (readerInput [⟨i,-1⟩,⟨j,0⟩] [(i,j)] o.reader 0 o.taint.deps).prod
 
 /-- The parameter-free, single-global `do_file` slice. Compute source inline
 registration, the full guarded body and cache, and resolved order. The
 initializer's only internal edge is allocation-to-explicit-store. Read raw
 function taint from the pre-reader-order map, then project through the
 post-order map. No receipt relation or parent table is an input. -/
-def build {p loc marker ci source raw budget rows}
+def buildChecked {p loc marker ci source raw budget rows}
     (c : Spine p loc marker ci source raw budget rows) (a : Inputs) (fuel : Nat) :
-    Option (Result p fuel source) := do
+    Option {o : Result p fuel source // Origin a o} := do
   let entries ← Inline.reader a.tables.uid a.underLimit fuel c.readerPath c.reader.source
   let s := a.tables.scope entries.lookup a.condition
   let ⟨tree,ht⟩ ← (Order.resolve s fuel [] source).attach
@@ -58,8 +70,8 @@ def build {p loc marker ci source raw budget rows}
   if nd : tree.plan.ids.Nodup then
     let proof := ActionCache.replay_derived s fuel [] source evaluated tree cache he ht hc nd
     let reader : Output := ⟨evaluated.actions,tree.plan.po⟩
-    let aId ← a.globalEmit (Stage.path .create)
-    let bId ← a.globalEmit (Stage.path .store)
+    let ⟨aId,ha⟩ ← (a.globalEmit (Stage.path .create)).attach
+    let ⟨bId,hb⟩ ← (a.globalEmit (Stage.path .store)).attach
     if tree.plan.ids.contains aId || tree.plan.ids.contains bId then none else pure ()
     let tid := ParentScope.initial.current
     let seed ← GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) tid
@@ -70,8 +82,14 @@ def build {p loc marker ci source raw budget rows}
     let input := readerInput [⟨aId,-1⟩,⟨bId,tid⟩] [(aId,bId)] reader tid deps.deps
     let ⟨o,hp⟩ ← (Preexec.ActionMap.project (Preexec.ActionMap.Writes.roles m)
       ParentScope.initial.parents (-1) input.actions input.prod input.deps).attach
-    return ⟨s,cache,tree,reader,input,preOrder,m,deps,o,ParentScope.check_of_resolve p.global.shape s fuel [] source tree ht,
-      proof.2,proof.1,rfl,hp,ParentScope.empty_asw _ _ _ _ hp⟩
+    return ⟨⟨s,cache,tree,reader,input,preOrder,m,deps,o,
+      ParentScope.check_of_resolve p.global.shape s fuel [] source tree ht,
+      proof.2,proof.1,rfl,hp,ParentScope.empty_asw _ _ _ _ hp,evaluated,he,ht,rfl⟩,
+      ⟨⟨entries.lookup,rfl⟩,⟨aId,bId,ha,hb,rfl⟩⟩⟩
   else none
+
+@[expose] def build {p loc marker ci source raw budget rows}
+    (c : Spine p loc marker ci source raw budget rows) (a : Inputs) (fuel : Nat) :
+    Option (Result p fuel source) := (buildChecked c a fuel).map Subtype.val
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.Scoped
