@@ -46,11 +46,22 @@ def prefixKinds (t : Silmaril.Wasm.IntType) : List Token :=
 
 /-! ## The prefix -/
 
-theorem seg_prefix_i32 {src : LexSource} {x0 : Char} {X : List Char}
-    (hX : src.chars.toList = [] ++ (modPrefix .i32).toList ++ x0 :: X) (h1 : x0 ≠ ' ')
-    (h2 : x0 ≠ '\t') :
-    RunSeg src 0 95 54 (prefixKinds .i32) := by
-  have s := RunSeg.refl (src := src) (([] : List Char).length + 0)
+/-- The two-parameter header through its opening `{`. -/
+def headBrace : Silmaril.Wasm.IntType → List Char
+  | .i32 => ("type t_0 = fn(i32, i32) -> i32;\n#[export = \"run\"]\n" ++
+      "fn f_0: t_0(x_0: i32, x_1: i32) -> i32 {").toList
+  | .i64 => ("type t_0 = fn(i64, i64) -> i64;\n#[export = \"run\"]\n" ++
+      "fn f_0: t_0(x_0: i64, x_1: i64) -> i64 {").toList
+
+
+/-- **The two-parameter header through `{`**, before `c`, which is the newline of a body
+or the `}` of an empty one. Shared by `seg_prefix_i32` and the empty-body lexer. -/
+theorem seg_headBrace_i32 {src : LexSource} {pre X : List Char} {c : Char}
+    (hX : src.chars.toList = pre ++ headBrace .i32 ++ c :: X) (hc : c = '\n' ∨ c = '}') :
+    RunSeg src pre.length (pre.length + 90) 52 (prefixKinds .i32) := by
+  have hX' : src.chars.toList = pre ++ headBrace .i32 ++ (c :: X) := hX
+  replace hX := hX'
+  have s := RunSeg.refl (src := src) (pre.length + 0)
   have s := RunSeg.seq s (sfixed hX 0 4 (s := "type") (t := .type_) (c0 := 't')
     (rest := ['y', 'p', 'e']) (c := ' ') (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
@@ -183,19 +194,39 @@ theorem seg_prefix_i32 {src : LexSource} {x0 : Char} {X : List Char}
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
   have s := RunSeg.seq s (sspaces hX 88 1 (c := '{') (by decide) (by decide) (by decide)
     (by decide) (by decide)) (by simp)
-  have s := RunSeg.seq s (sfixed hX 89 1 (s := "{") (t := .lbrace) (c0 := '{')
-    (rest := []) (c := '\n') (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := RunSeg.seq s (snewline hX 90 (by decide) (by decide)) (by simp)
-  have s := RunSeg.seq s (sspaces_end hX 91 4 rfl (by decide) (by decide) (by decide) h1 h2)
-    (by simp)
+  have hl : src.chars.toList = (pre ++ (headBrace .i32).take 89) ++ ['{'] ++ c :: X := by
+    rw [hX]; simp [headBrace]
+  have hlen : ((headBrace .i32).take 89).length = 89 := by decide
+  have sb : RunSeg src (pre.length + 89) (pre.length + 89 + 1) 1 [.lbrace] := by
+    rcases hc with rfl | rfl <;>
+    exact (Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTree.seg_fixed (s := "{") (t := .lbrace)
+      (c0 := '{') (rest := []) (by decide) (by decide) hl (by decide) (by decide) (by decide)
+      (by decide) (by decide)).congr (by simp [hlen]) (by simp [hlen]) rfl rfl
+  have s := RunSeg.seq s sb (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp [prefixKinds])
 
-theorem seg_prefix_i64 {src : LexSource} {x0 : Char} {X : List Char}
-    (hX : src.chars.toList = [] ++ (modPrefix .i64).toList ++ x0 :: X) (h1 : x0 ≠ ' ')
+theorem seg_prefix_i32 {src : LexSource} {x0 : Char} {X : List Char}
+    (hX : src.chars.toList = [] ++ (modPrefix .i32).toList ++ x0 :: X) (h1 : x0 ≠ ' ')
     (h2 : x0 ≠ '\t') :
-    RunSeg src 0 95 54 (prefixKinds .i64) := by
-  have s := RunSeg.refl (src := src) (([] : List Char).length + 0)
+    RunSeg src 0 95 54 (prefixKinds .i32) := by
+  have hm : (modPrefix .i32).toList = headBrace .i32 ++ ['\n', ' ', ' ', ' ', ' '] := by decide
+  have s1 := seg_headBrace_i32 (src := src) (pre := []) (c := '\n')
+    (X := ' ' :: ' ' :: ' ' :: ' ' :: x0 :: X) (by rw [hX, hm]; simp) (.inl rfl)
+  have s2 : RunSeg src 90 91 1 [] := RunSeg.skip (step_newline (pre := headBrace .i32)
+    (post := ' ' :: ' ' :: ' ' :: ' ' :: x0 :: X) (by rw [hX, hm]; simp)) (by omega)
+  have s3 : RunSeg src 91 95 1 [] := RunSeg.skip (step_spaces (pre := headBrace .i32 ++ ['\n'])
+    (n := 4) (c := x0) (post := X) (by decide) (by rw [hX, hm]; simp [List.replicate]) h1 h2)
+    (by omega)
+  exact (RunSeg.seq (RunSeg.seq s1 s2 rfl) s3 rfl).congr rfl rfl rfl (by simp)
+
+/-- **The two-parameter header through `{`**, before `c`, which is the newline of a body
+or the `}` of an empty one. Shared by `seg_prefix_i64` and the empty-body lexer. -/
+theorem seg_headBrace_i64 {src : LexSource} {pre X : List Char} {c : Char}
+    (hX : src.chars.toList = pre ++ headBrace .i64 ++ c :: X) (hc : c = '\n' ∨ c = '}') :
+    RunSeg src pre.length (pre.length + 90) 52 (prefixKinds .i64) := by
+  have hX' : src.chars.toList = pre ++ headBrace .i64 ++ (c :: X) := hX
+  replace hX := hX'
+  have s := RunSeg.refl (src := src) (pre.length + 0)
   have s := RunSeg.seq s (sfixed hX 0 4 (s := "type") (t := .type_) (c0 := 't')
     (rest := ['y', 'p', 'e']) (c := ' ') (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
@@ -328,13 +359,30 @@ theorem seg_prefix_i64 {src : LexSource} {x0 : Char} {X : List Char}
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
   have s := RunSeg.seq s (sspaces hX 88 1 (c := '{') (by decide) (by decide) (by decide)
     (by decide) (by decide)) (by simp)
-  have s := RunSeg.seq s (sfixed hX 89 1 (s := "{") (t := .lbrace) (c0 := '{')
-    (rest := []) (c := '\n') (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) (by simp)
-  have s := RunSeg.seq s (snewline hX 90 (by decide) (by decide)) (by simp)
-  have s := RunSeg.seq s (sspaces_end hX 91 4 rfl (by decide) (by decide) (by decide) h1 h2)
-    (by simp)
+  have hl : src.chars.toList = (pre ++ (headBrace .i64).take 89) ++ ['{'] ++ c :: X := by
+    rw [hX]; simp [headBrace]
+  have hlen : ((headBrace .i64).take 89).length = 89 := by decide
+  have sb : RunSeg src (pre.length + 89) (pre.length + 89 + 1) 1 [.lbrace] := by
+    rcases hc with rfl | rfl <;>
+    exact (Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTree.seg_fixed (s := "{") (t := .lbrace)
+      (c0 := '{') (rest := []) (by decide) (by decide) hl (by decide) (by decide) (by decide)
+      (by decide) (by decide)).congr (by simp [hlen]) (by simp [hlen]) rfl rfl
+  have s := RunSeg.seq s sb (by simp)
   exact s.congr (by simp) (by simp) (by simp) (by simp [prefixKinds])
+
+theorem seg_prefix_i64 {src : LexSource} {x0 : Char} {X : List Char}
+    (hX : src.chars.toList = [] ++ (modPrefix .i64).toList ++ x0 :: X) (h1 : x0 ≠ ' ')
+    (h2 : x0 ≠ '\t') :
+    RunSeg src 0 95 54 (prefixKinds .i64) := by
+  have hm : (modPrefix .i64).toList = headBrace .i64 ++ ['\n', ' ', ' ', ' ', ' '] := by decide
+  have s1 := seg_headBrace_i64 (src := src) (pre := []) (c := '\n')
+    (X := ' ' :: ' ' :: ' ' :: ' ' :: x0 :: X) (by rw [hX, hm]; simp) (.inl rfl)
+  have s2 : RunSeg src 90 91 1 [] := RunSeg.skip (step_newline (pre := headBrace .i64)
+    (post := ' ' :: ' ' :: ' ' :: ' ' :: x0 :: X) (by rw [hX, hm]; simp)) (by omega)
+  have s3 : RunSeg src 91 95 1 [] := RunSeg.skip (step_spaces (pre := headBrace .i64 ++ ['\n'])
+    (n := 4) (c := x0) (post := X) (by decide) (by rw [hX, hm]; simp [List.replicate]) h1 h2)
+    (by omega)
+  exact (RunSeg.seq (RunSeg.seq s1 s2 rfl) s3 rfl).congr rfl rfl rfl (by simp)
 
 
 /-! ## Rendering -/
