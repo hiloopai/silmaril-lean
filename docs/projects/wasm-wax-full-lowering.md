@@ -682,12 +682,25 @@ Earlier runs exposed disagreements that are now fixed:
     lowering and every other gate are unchanged. The check fails closed (not checked,
     so the isolated guard decides, as before) where equal definitions might not mean the
     same type in every configuration, or where the set does not fix the order:
-    - a generated declaration that is not trailing;
-    - a numeric index in a definition;
+    - a generated declaration that is not trailing, or fields and provenance of
+      different lengths;
+    - a numeric type index in any type definition or field value type, in the combined
+      output or a reference. Production lowering writes every type index by name
+      (`Lower.Types.index`, `Memory.index`); it numbers only branch labels (`labelOf`,
+      `labelIdx`). A numeric index could denote a generated slot, whose index differs
+      between a reference and the union. `Pipeline.Tests` retypes a real input's global
+      `(ref 1)` and checks this exact refusal.
     - a definition referring to a name that is not declared at the top level outside
-      every conditional, or to such a declaration that itself refers to one
-      (`stableNames`, a fixpoint);
-    - two union names in one final hash bucket.
+      every conditional, or to such a declaration that itself refers to one, or to a name
+      also declared inside a conditional (`stableNames`, a fixpoint). The front end
+      accepts a top-level type or alias redeclared in a branch, where upstream reports
+      "A type named 's' is already bound": a pre-existing wrong accept, separate from
+      this check, which excludes such names;
+    - two union names in one final hash bucket. Their order would need upstream's
+      reference event order, which the set does not carry, so modules with many
+      generated types (such that two collide) fail closed. With 2n = 100 to 400 of them,
+      the guard decides, as on main, with no measurable cost (0.67 s against 0.68 s at
+      n = 200).
 
     Evidence:
     - the no-reuse replay, nested branches with five generated types (`ord2`,

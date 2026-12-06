@@ -584,6 +584,12 @@ def ownerParity (o : Options) (m : Module Loc) (os : Lower.OwnerScopes) (t : Tex
     let (rf', rp', rg) ← Provenance.splitGenerated rf rp
     refs' := refs' ++ [(r, (rf', rp'))]
     gs := gs ++ [(r, rg)]
+  -- With generated declarations, a numeric type index anywhere in a type definition or
+  -- field value type fails closed: it could denote a generated slot, whose index differs
+  -- between a reference and the union (production lowering names every type index).
+  if !(g.isEmpty && gs.all (·.2.isEmpty)) &&
+      (Provenance.numericTypeUse t.fields || refs.any (Provenance.numericTypeUse ·.2.1)) then
+    throw "a numeric type index appears where generated type declarations are present"
   match ← Provenance.checkGenerated (Provenance.stableNames t.fields) g gs with
   | .error msg => return .error msg
   | .ok () => return Provenance.checkOwnerParity (fun r => List.lookup r refs') fs ps

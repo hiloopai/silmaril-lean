@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Compile.Wat.Module.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.HashOrder.Defs
+public import Std.Data.HashMap
+public import Std.Data.HashSet
 
 /-! # Owner-run provenance and parity
 
@@ -342,11 +344,17 @@ Equal definitions are only meaningful where their names resolve alike in every
 configuration, and the order is only fixed by the set where no two names share a hash
 bucket. Otherwise the check fails closed (`.error`: the parity is not checked, and the
 isolated guard decides, as before):
-* a generated declaration that is not trailing (it would shift numeric indices);
-* a numeric index in a definition, or in a top-level type it refers to;
+* a generated declaration that is not trailing (it would shift numeric indices), or
+  fields and pieces of different lengths;
+* a numeric type index in any type definition or field value type of the combined output
+  or a reference (production lowering writes every type index by name, `Lower.Types.index`,
+  and numbers only branch labels; a numeric index could denote a generated slot, whose
+  index differs between a run's reference and the union);
 * a definition referring to a name not declared at the top level outside every
-  conditional, or to a top-level type that itself refers to such a name (a conditional
-  type or alias stands for different types per run);
+  conditional, or to a top-level type that itself refers to such a name, or to a name also
+  declared inside a conditional (a conditional type or alias stands for different types
+  per run; the front end does not reject a top-level name redeclared in a branch, so that
+  is excluded here too);
 * two union names in one final hash bucket (their order depends on reference order). -/
 
 /-- A generated declaration's name and definition, if `f` is one. -/
@@ -361,6 +369,8 @@ leaf pieces), and those declarations; `.error` when a generated declaration is n
 trailing. -/
 def splitGenerated (fs : List Text.ModuleField) (ps : List Piece) :
     Except String (List Text.ModuleField × List Piece × List (String × SubType TIdx String)) := do
+  unless fs.length == ps.length do
+    throw "the fields and their provenance have different lengths"
   let n := ((fs.zip ps).reverse.takeWhile fun (f, p) => (generated? f).isSome && p matches .leaf _).length
   let k := fs.length - n
   if (fs.take k).any (generated? · |>.isSome) then
@@ -395,42 +405,84 @@ def subRefs (st : SubType TIdx String) : List (Option String) :=
   (st.supertype.map idxRefs).getD [] ++ (st.descriptor.map idxRefs).getD [] ++
   (st.describes.map idxRefs).getD []
 
+/-- The type and alias names declared in `fs` at any depth of `(@if …)`, top level
+included when `top`. -/
+partial def declaredNames (top : Bool) (fs : List Text.ModuleField) : List String :=
+  fs.flatMap fun
+    | .types r => if top then r.toList.filterMap (·.1) else []
+    | .typeAlias a _ => if top then [a] else []
+    | .moduleIf _ th el => declaredNames true th ++ ((el.map (declaredNames true)).getD [])
+    | _ => []
+
 /-- The top-level names (types and aliases declared outside every conditional, not
-generated) whose meaning is the same in every configuration: their definitions refer only
-to such names, by name (a fixpoint from all top-level names). -/
-def stableNames (fs : List Text.ModuleField) : List String := Id.run do
+generated, not also declared inside a conditional) whose meaning is the same in every
+configuration: their definitions refer only to such names, by name. A fixpoint, at most
+one pass per name, each linear in the references. -/
+def stableNames (fs : List Text.ModuleField) : Std.HashSet String := Id.run do
+  let inBranch : Std.HashSet String := Std.HashSet.ofList (declaredNames false fs)
   let defs : List (String × List (Option String)) := fs.flatMap fun
     | .types r => r.toList.filterMap fun (n, st) => n.bind fun n =>
-        if n.startsWith "<" then none else some (n, subRefs st)
-    | .typeAlias a t => [(a, valRefs t)]
+        if n.startsWith "<" || inBranch.contains n then none else some (n, subRefs st)
+    | .typeAlias a t => if inBranch.contains a then [] else [(a, valRefs t)]
     | _ => []
-  let mut stable := defs.map (·.1)
+  let mut stable : Std.HashSet String := Std.HashSet.ofList (defs.map (·.1))
   for _ in [0:defs.length + 1] do
-    stable := stable.filter fun n =>
-      ((defs.lookup n).getD []).all fun | some m => stable.contains m | none => false
+    let next := defs.filter fun (n, rs) =>
+      stable.contains n && rs.all fun | some m => stable.contains m | none => false
+    if next.length == stable.size then break
+    stable := Std.HashSet.ofList (next.map (·.1))
   return stable
 
+/-- Whether a type definition or field value type of `fs` (at any depth) uses a numeric
+type index. -/
+partial def numericTypeUse (fs : List Text.ModuleField) : Bool :=
+  fs.any fun
+    | .types r => r.toList.any fun (_, st) => (subRefs st).contains none
+    | .typeAlias _ t => (valRefs t).contains none
+    | .global _ g _ _ => (valRefs g.typ).contains none
+    | .func _ (t, sig) locals _ _ _ =>
+      (t matches some (.num _)) ||
+      ((sig.map fun f => (f.params.toList.flatMap (valRefs ·.2) ++ f.results.toList.flatMap valRefs).contains none).getD false) ||
+      (locals.flatMap (valRefs ·.2)).contains none
+    | .table _ tt _ _ => (heapRefs tt.reftype.typ).contains none
+    | .elem _ rt _ _ => (heapRefs rt.typ).contains none
+    | .moduleIf _ th el => numericTypeUse th || ((el.map numericTypeUse).getD false)
+    | _ => false
+
 /-- The set check of the generated declarations (see above): `.error` where it fails
-closed, else whether the combined declarations `g` match the references' `gs`. -/
-def checkGenerated (stable : List String) (g : List (String × SubType TIdx String))
+closed, else whether the combined declarations `g` match the references' `gs`. `stable`
+is the stable names (`stableNames`). Linear in the declarations, through name-indexed
+maps; nothing to check without generated declarations. -/
+def checkGenerated (stable : Std.HashSet String) (g : List (String × SubType TIdx String))
     (gs : List (Nat × List (String × SubType TIdx String))) : Except String (Except String Unit) := do
-  let names := g.map (·.1)
-  unless names.eraseDups.length == names.length do
-    return .error "a generated type is declared twice in the combined output"
-  let all := g ++ gs.flatMap (·.2)
-  for (n, d) in all do
-    unless all.all fun (n', d') => n' != n || d' == d do
-      return .error s!"the generated type {n} has different definitions in different runs"
-  for (n, d) in all do
+  if g.isEmpty && gs.all (·.2.isEmpty) then return .ok ()
+  -- One declaration per name in the combined output.
+  let mut comb : Std.HashMap String (SubType TIdx String) := {}
+  for (n, d) in g do
+    if comb.contains n then return .error "a generated type is declared twice in the combined output"
+    comb := comb.insert n d
+  -- One definition per name across the combined output and every reference.
+  let mut defs := comb
+  let mut union : Std.HashSet String := {}
+  for (_, rg) in gs do
+    for (n, d) in rg do
+      union := union.insert n
+      match defs.get? n with
+      | some d' => if d' != d then
+          return .error s!"the generated type {n} has different definitions in different runs"
+      | none => defs := defs.insert n d
+  for (n, d) in defs.toList do
     unless (subRefs d).all fun | some m => stable.contains m | none => false do
       throw s!"the generated type {n} refers to a type whose meaning may differ between runs"
-  let union := (gs.flatMap (·.2)).eraseDups
-  unless g.all union.contains && union.all g.contains do
+  -- Exact bidirectional union (names suffice: one definition per name).
+  unless union.size == comb.size && g.all (union.contains ·.1) do
     return .error "the generated types differ from the union of the runs' references"
-  let unames := union.map (·.1)
+  -- The reference's order, derived from the union's names (with no two in one bucket,
+  -- the fold order of a set does not depend on insertion order).
+  let unames := union.toList
   if (Lower.HashOrder.buckets unames).any (·.length > 1) then
     throw "two generated types share a hash bucket, so their order depends on reference order"
-  unless names == Lower.HashOrder.foldOrder unames do
+  unless g.map (·.1) == Lower.HashOrder.foldOrder unames do
     return .error "the generated types are not in the reference's hash table order"
   return .ok ()
 

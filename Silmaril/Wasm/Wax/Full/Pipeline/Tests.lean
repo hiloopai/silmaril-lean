@@ -1353,4 +1353,30 @@ def genOrd2 : String := "fn a(x: i32) -> i32 { x; }\nfn b(x: i64) -> i64 { x; }\
   | some (.error m) => m == "the generated type <func:mk> refers to a type whose meaning may differ between runs"
   | _ => false
 
+-- The numeric-index guard, discriminating: the no-reuse replay's real parity input with
+-- one global retyped `(ref 1)` (a numeric index, which production lowering never writes)
+-- fails closed with the guard's reason, not another.
+def numericRetype : Target.Text.ModuleField → Target.Text.ModuleField
+  | .moduleIf c th el => .moduleIf c th (el.map (·.map fun
+      | .global id g init ex => .global id { g with typ := .ref ⟨false, .type (.num 1)⟩ } init ex
+      | f => f))
+  | f => f
+#guard (do
+    let m ← (frontEndString {} genNoReuse).toOption
+    let conds := openConds m
+    let vars ← (conds.foldlM Conditions.scan []).toOption
+    let configs ← (Conditions.configurations vars conds).toOption
+    let os ← (ownerScopes? m vars configs).toOption.join
+    let (t, prov, complete) ← (Lower.lowerModuleProv m { owners := some os }).toOption
+    pure (ownerParity {} m os { t with fields := t.fields.map numericRetype } prov complete)) ==
+  some (.error "a numeric type index appears where generated type declarations are present")
+-- A generated definition referring to a top-level type redeclared in a branch (upstream:
+-- "A type named 's' is already bound"; the front end accepts the redeclaration): the
+-- name is not stable, so the parity fails closed (per-run validation also refuses the
+-- combined output).
+def genShadow : String := "type s = { x: i32 };\n#[if(p)] { type s = { x: i64 }; fn mk(a: i32) -> &s { return {s| x: 1}; } const g = mk; }\n#[else] { fn mk(a: i32) -> &s { return {s| x: a}; } const g = mk; }\n"
+#guard match parityOf genShadow with
+  | some (.error m) => m == "the generated type <func:mk> refers to a type whose meaning may differ between runs"
+  | _ => false
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests
