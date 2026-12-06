@@ -1765,8 +1765,9 @@ cursor transition, including its reached heap and its fuel cutoff. Generator
 suspension, general iterator dispatch, and `range` iteration are not part of
 this checked profile.
 
-Linked `while` uses a checked scalar guard (including the literal `1`). In a
-linked loop, a single local/cell assignment `item = next(iterator)` can be
+Linked `while` requires a checked scalar guard (including the literal `1`) and
+at least one typed break handler owned by that loop. In a linked loop, a single
+local/cell assignment `item = next(iterator)` can be
 protected by an unbound named handler whose only statement is `break`. The
 callee and receiver are lexical reads evaluated in that order; the call uses
 existing immediate-dispatch semantics, not general linked calls under a handler.

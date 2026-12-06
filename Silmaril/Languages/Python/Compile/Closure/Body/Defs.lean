@@ -1139,6 +1139,16 @@ def protectedNext (scope : Scope) (allowGlobals : Bool) : (source : Source.Expr)
     return ⟨.preparedNext function.val argument.val, .tagged function.property argument.property⟩
   | _ => .error .bodyShape
 
+/-- Require a checked handler owned by this `while`. Look through branches
+and cleanup regions, but do not use a nested loop as evidence. -/
+def ownsBreakHandler {layout : Core.Closure.Layout} : List (FinallyStep layout) → Bool
+  | [] => false
+  | .breakOn .. :: _ => true
+  | .branch _ yes no :: tail | .protect yes no :: tail =>
+    ownsBreakHandler yes || ownsBreakHandler no || ownsBreakHandler tail
+  | _ :: tail => ownsBreakHandler tail
+termination_by steps => sizeOf steps
+
 inductive FinallySuiteAt (scope : Scope) : Nat → List Source.Stmt → List (FinallyStep (frameLayout scope)) → Prop where
   | done {depth} : FinallySuiteAt scope depth [] []
   | step {depth statement rest actions next} (checked : TrySuite scope [statement] actions)
@@ -1174,6 +1184,7 @@ inductive FinallySuiteAt (scope : Scope) : Nat → List Source.Stmt → List (Fi
         (.each slot value fresh items exhausted :: next)
   | while_ {depth source body otherwise rest test first last next} (bounded : depth < 2)
       (condition : BranchTest scope source test) (yes : FinallySuiteAt scope (depth+1) body first)
+      (owned : ownsBreakHandler first = true)
       (no : FinallySuiteAt scope depth otherwise last) (tail : FinallySuiteAt scope depth rest next) :
       FinallySuiteAt scope depth (.while_ source body otherwise :: rest) (.while_ test first last :: next)
   | breakOn {depth name source filter rest destination value test next} (live : 0 < depth)
@@ -1234,10 +1245,12 @@ def finallySuiteAt (scope : Scope) (allowGlobals : Bool) (depth : Nat) :
     if bounded : depth < 2 then
       let test ← branchTest scope allowGlobals source
       let code ← finallySuiteAt scope allowGlobals (depth+1) body
-      let exhausted ← finallySuiteAt scope allowGlobals depth otherwise
-      let tail ← finallySuiteAt scope allowGlobals depth rest
-      return ⟨.while_ test.val code.val exhausted.val :: tail.val,
-        .while_ bounded test.property code.property exhausted.property tail.property⟩
+      if owned : ownsBreakHandler code.val = true then
+        let exhausted ← finallySuiteAt scope allowGlobals depth otherwise
+        let tail ← finallySuiteAt scope allowGlobals depth rest
+        return ⟨.while_ test.val code.val exhausted.val :: tail.val,
+          .while_ bounded test.property code.property owned exhausted.property tail.property⟩
+      else throw .bodyShape
     else throw .bodyShape
   | .try_ [.assignTargets [.name name] source] [⟨some (.name filter), none, [.break_]⟩] [] [] :: rest => do
     if live : 0 < depth then
