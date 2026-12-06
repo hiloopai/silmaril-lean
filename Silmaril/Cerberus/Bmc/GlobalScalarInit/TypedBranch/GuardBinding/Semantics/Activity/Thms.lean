@@ -18,6 +18,17 @@ theorem typedCarrier (s : Branch.Shape) :
 variable {c : TypedBranch.Capture} {o : Observations} {first : Nat}
   {u : Skeleton.Upstream} {es : List Skeleton.Emission}
 
+/-- On the matched raw trees, arm activity reads exactly the named Boolean
+in the guard valuation; all other rows are active. -/
+theorem observedDecision {k : Skeleton.Certificate c o first u es} {g : Capture}
+    (rows : Matches k g) (named : g.positive = Decision.bv Decision.condition)
+    (v : Valuation) (i : Fin Branch.Rows) :
+    observed k v i = some (.bool (match Branch.Row.ofIndex i with
+      | .yes => v.bool (Decision.wireName Decision.condition)
+      | .no => !(v.bool (Decision.wireName Decision.condition))
+      | _ => true)) :=
+  observedDecisionProof rows named v i
+
 /-- Under the specified admitted read and the queued decision/support and
 target bounds, all six actual guard trees evaluate to the Lean activity mask
 under the certified ID map. Neither the result read nor memory consistency is

@@ -36,44 +36,45 @@ def decode (input : String) : Option Capture := do
       | _ => none
     return ⟨ast, ← natural bn, entries⟩
 
-private inductive Pattern where
+inductive Pattern where
   | numeral (value : Int)
   | app (op name : String) (sort : AstSort) (symbols : List String) (args : List Pattern)
 
-private def Pattern.sort : Pattern → AstSort
+@[expose] def Pattern.sort : Pattern → AstSort
   | .numeral _ => .int
   | .app _ _ s _ _ => s
 
-private def datatype (name : String) : AstSort := .datatype (wireName name)
-private def ptr := datatype "Ptr_PNVI"
-private def addr := datatype "Addr_PNVI"
-private def event := datatype "Event"
-private def vint := datatype "Loaded_Int"
+@[expose] def datatype (name : String) : AstSort := .datatype (wireName name)
+@[expose] def ptr := datatype "Ptr_PNVI"
+@[expose] def addr := datatype "Addr_PNVI"
+@[expose] def event := datatype "Event"
+@[expose] def vint := datatype "Loaded_Int"
 
-private def ua (name : String) (s : AstSort) (args : List Pattern := []) : Pattern :=
+@[expose] def ua (name : String) (s : AstSort) (args : List Pattern := []) : Pattern :=
   .app "uninterpreted" name s [] args
-private def ctor (name : String) (s : AstSort) (args : List Pattern := []) : Pattern :=
+@[expose] def ctor (name : String) (s : AstSort) (args : List Pattern := []) : Pattern :=
   .app "constructor" name s [name] args
-private def eq (a b : Pattern) : Pattern := .app "eq" "=" .bool [] [a,b]
-private def notP (a : Pattern) : Pattern := .app "not" "not" .bool [] [a]
-private def addrOf (p : Pattern) : Pattern :=
+@[expose] def eq (a b : Pattern) : Pattern := .app "eq" "=" .bool [] [a,b]
+@[expose] def notP (a : Pattern) : Pattern := .app "not" "not" .bool [] [a]
+@[expose] def addrOf (p : Pattern) : Pattern :=
   .app "accessor" "get_addr" addr ["get_addr", "ptr_pnvi"] [p]
-private def index (a : Pattern) : Pattern :=
+@[expose] def index (a : Pattern) : Pattern :=
   .app "accessor" "get_index_pnvi" .int ["get_index_pnvi", "addr_pnvi"] [a]
 
-private def symbolicBase := ua "base_addr_1!138" addr
-private def origin := ctor "ptr_pnvi" ptr [.numeral 1, symbolicBase]
-private def globalAlias := ua "?_483!71" ptr
-private def decisionName := "_488_545!106"
-private def decision := ua decisionName .bool
-private def pointer (i : Nat) : Option Pattern :=
+@[expose] def baseName := "base_addr_1!138"
+@[expose] def symbolicBase := ua baseName addr
+@[expose] def origin := ctor "ptr_pnvi" ptr [.numeral 1, symbolicBase]
+@[expose] def globalAlias := ua "?_483!71" ptr
+@[expose] def decisionName := "_488_545!106"
+@[expose] def decision := ua decisionName .bool
+@[expose] def pointer (i : Nat) : Option Pattern :=
   if i == 0 then some origin else
     (["_509_511!72", "_501_518!79", "_502_546!107", "_504_558!119", "_506_570!131"][i-1]?).map
       (ua · ptr)
 
 /-- Full original and simplified arm scopes, including the sibling conjunct.
 The latter is checked structurally here, not interpreted as the stored value. -/
-private def arm (yes queued : Bool) (p : Pattern) : Pattern :=
+@[expose] def arm (yes queued : Bool) (p : Pattern) : Pattern :=
   let a := if yes then decision else notP decision
   let neg := if yes then notP decision else decision
   let body := Pattern.app "and" "and" .bool [] [eq p globalAlias,
@@ -81,7 +82,7 @@ private def arm (yes queued : Bool) (p : Pattern) : Pattern :=
       (ctor "specified_Int" vint [.numeral (if yes then 23 else 31)])]
   if queued then .app "or" "or" .bool [] [neg,body] else .app "implies" "=>" .bool [] [a,body]
 
-private def producer (i : Nat) (queued : Bool) : Option Pattern := do
+@[expose] def producer (i : Nat) (queued : Bool) : Option Pattern := do
   let p ← pointer (if i == 0 then 1 else i)
   return match i with
   | 0 => eq globalAlias p
@@ -90,15 +91,15 @@ private def producer (i : Nat) (queued : Bool) : Option Pattern := do
   | 4 => arm false queued p
   | _ => eq p globalAlias
 
-private def manifest := [("global",80),("1",79),("2",63),("3",37),("4",22),("5",6)]
+@[expose] def manifest := [("global",80),("1",79),("2",63),("3",37),("4",22),("5",6)]
 
-private def matchTree (c : MemoryAssertions.Capture) : Nat → Nat → Pattern → Bool
+@[expose] def matchTree (c : MemoryAssertions.Capture) : Nat → Nat → Pattern → Bool
   | 0, _, _ => false
   | _+1, i, .numeral v => match c.terms[i]? with
     | some (.int w) => v == w
     | _ => false
   | n+1, i, .app op name r ss ps => ((c.app i).any fun (d,args) =>
-      d.op == op && d.name == wireName name && c.sorts[d.range]? == some r &&
+      d.op == op && d.name == wireName name && decide (c.sorts[d.range]? = some r) &&
       d.domain.map (fun a => c.sorts[a]?) == ps.map (some ∘ Pattern.sort) &&
       d.parameters == ss.map (fun s => .list [.atom "symbol", .atom (wireName s)]) &&
       args.length == ps.length && (args.zip ps).all (fun (arg,p) => matchTree c n arg p))
@@ -108,7 +109,11 @@ private def uniqueNames (c : MemoryAssertions.Capture) : Bool :=
   let names := (c.decls.filter fun d => d.op == "uninterpreted").toList.map (·.name)
   names.length == names.eraseDups.length
 
-private def eventTerm (aid : Nat) : Pattern := ctor ("#E_" ++ toString aid) event
+@[expose] def eventName : Nat → String
+  | 0 => "#E_0" | 1 => "#E_1" | 2 => "#E_2" | 3 => "#E_3" | 4 => "#E_4" | 5 => "#E_5"
+  | _ => ""
+
+@[expose] def eventTerm (aid : Nat) : Pattern := ctor (eventName aid) event
 
 private def pointers (a : MemoryAssertions.Capture) : Bool :=
   [ptr,addr,event,vint].all (fun s => (a.sorts.filter (· == s)).size == 1) &&
@@ -121,13 +126,15 @@ private def attachment (a m : MemoryAssertions.Capture) : Bool :=
     a.genericCount == m.genericCount && a.queueCount == m.queueCount && rows a == rows m &&
     pointers a && pointers m && uniqueNames a && uniqueNames m
 
+@[expose] def spanEquation (maximal : Bool) (aid : Nat) : Option Pattern := do
+  let p ← pointer aid
+  let base := addrOf p
+  let lhs := ua (if maximal then "addr_max!158" else "addr!159") addr [eventTerm aid]
+  let max := ctor "addr_pnvi" addr [.app "add" "+" .int [] [index base, .numeral 3]]
+  return eq lhs (if maximal then max else base)
+
 private def equation (label : String) (c : MemoryAssertions.Capture) (a : Assertion) : Bool :=
-  (pointer a.aid).any fun p =>
-    let base := addrOf p
-    let e := eventTerm a.aid
-    let lhs := ua (if label == "base" then "addr!159" else "addr_max!158") addr [e]
-    let max := ctor "addr_pnvi" addr [.app "add" "+" .int [] [index base, .numeral 3]]
-    matchTree c 10 a.term (eq lhs (if label == "base" then base else max))
+  (spanEquation (label == "max") a.aid).any (matchTree c 10 a.term)
 
 private def groups (a m : MemoryAssertions.Capture) : Bool :=
   a.groups.map Prod.fst == ["base","max"] && a.groups.all fun (label,xs) =>

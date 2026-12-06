@@ -47,6 +47,15 @@ private theorem expected_eval (v : Valuation) (r : Branch.Row) :
 variable {c : TypedBranch.Capture} {o : Observations} {first : Nat}
   {u : Skeleton.Upstream} {es : List Skeleton.Emission}
 
+theorem observedDecisionProof {k : Skeleton.Certificate c o first u es} {g : Capture}
+    (rows : Matches k g) (named : g.positive = bv condition) (v : Valuation) (i : Fin Branch.Rows) :
+    observed k v i = some (.bool (match Branch.Row.ofIndex i with
+      | .yes => v.bool (wireName condition)
+      | .no => !(v.bool (wireName condition))
+      | _ => true)) := by
+  rw [observed, rows i, Option.bind_some, named, expected_eval]
+  cases Branch.Row.ofIndex i <;> rfl
+
 /-- The captured drop-continuation factors have false leaves even under the
 specified/unspecified case tests. No choices or memory facts are needed to
 simplify these factors. -/
@@ -62,7 +71,7 @@ theorem agreesProof {k : Skeleton.Certificate c o first u es} {g : Capture} (l :
   have named : g.positive = bv condition := m.2.1
   have flag : v.bool (wireName condition) = k.shape.body.taken reads := by
     simpa [named, observe, Branch.Body.taken, Bool.beq_eq_decide_eq] using d
-  rw [observed, rows i, Option.bind_some, named, expected_eval, k.shape.alternate_activity, flag]
+  rw [observedDecisionProof rows named, k.shape.alternate_activity, flag]
   cases Branch.Row.ofIndex i <;> rfl
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity

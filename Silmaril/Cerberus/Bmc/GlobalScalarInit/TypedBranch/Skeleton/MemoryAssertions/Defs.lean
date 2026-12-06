@@ -10,7 +10,7 @@ open GuardBinding.Semantics.Decision (wireName)
 
 inductive AstSort where
   | bool | int | datatype (name : String) | array (domain range : Nat)
-  deriving BEq
+  deriving BEq, DecidableEq
 
 structure Declaration where
   op : String
@@ -119,7 +119,7 @@ def decode (input : String) : Option Capture := do
     decodePayload fn queue rs gs ss ds ts
 
 /-- Resolve only the captured application and its declaration identity. -/
-def Capture.app (c : Capture) (i : Nat) : Option (Declaration × List Nat) := do
+@[expose] def Capture.app (c : Capture) (i : Nat) : Option (Declaration × List Nat) := do
   let .app d args ← c.terms[i]? | none
   return (← c.decls[d]?, args)
 
