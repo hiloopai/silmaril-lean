@@ -67,4 +67,32 @@ theorem seqProof (s : Scope) (n : Nat) (p : Path) (l r : Body) (vs : List Visit)
   cases mode <;> rw [visits] at h <;> simp [children, List.mapM_cons, hl, hr] at h <;>
     (subst vs; simp [heq, req])
 
+private theorem mapM_at {α β : Type} (f : α → Option β) {xs : List α} {ys : List β}
+    (h : xs.mapM f = some ys) {x : α} (hx : x ∈ xs) : ∃ y, f x = some y := by
+  induction xs generalizing ys with
+  | nil => simp at hx
+  | cons a xs ih =>
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨b, hb, bs, hbs, _⟩ := h
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨b,hb⟩
+    · exact ih hbs hx
+
+theorem derivedVisitProof (s : Scope) (n : Nat) (p : Path) (body : Body) (t : Table)
+    (hd : derive s n p body = some t) :
+    ∃ vs, visits s n p body = some vs ∧ ∀ v ∈ vs, ∃ i out,
+      s.uid v.path = some i ∧ eval s v.fuel v.path v.body = some out ∧ t.cache i = some (out.actions.map Prod.fst) := by
+  rw [derive] at hd
+  obtain ⟨vs,hv,hs⟩ := Option.bind_eq_some_iff.mp hd
+  change ((vs.mapM (write s)).bind fun log => if (log.map Prod.fst).Nodup then some log else none) = some t at hs
+  obtain ⟨bytes,hm,_⟩ := Option.bind_eq_some_iff.mp hs
+  refine ⟨vs,hv,fun v vm => ?_⟩
+  obtain ⟨w, hw⟩ := mapM_at (write s) hm vm
+  rw [write] at hw
+  obtain ⟨i,hu,hw⟩ := Option.bind_eq_some_iff.mp hw
+  change ((eval s v.fuel v.path v.body).bind fun e => some (i,e.actions.map Prod.fst)) = some w at hw
+  obtain ⟨out,he,_⟩ := Option.bind_eq_some_iff.mp hw
+  exact ⟨i,out,hu,he,atProof s n p body vs t hv
+    (by simp only [derive,hv]; exact hs) v vm i out hu he⟩
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache

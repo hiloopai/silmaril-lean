@@ -54,4 +54,12 @@ theorem replay_of_origins (s : Scope) (fuel : Nat) (p : Path) (body : Body) (vs 
   intro x hx; obtain ⟨v,vm,e,hu,he,eq⟩ := origins x hx
   exact (lookup_visit s fuel p body vs t hv hd v vm x.1 e hu he).trans (congrArg some eq)
 
+/-- A derived table supplies successful evaluations and exact lookups at
+all visits, including silent nodes and the unmasked sequence children. -/
+theorem derived_visits (s : Scope) (n : Nat) (p : Path) (body : Body) (t : Table)
+    (hd : derive s n p body = some t) :
+    ∃ vs, visits s n p body = some vs ∧ ∀ v ∈ vs, ∃ i out,
+      s.uid v.path = some i ∧ eval s v.fuel v.path v.body = some out ∧ t.cache i = some (out.actions.map Prod.fst) :=
+  derivedVisitProof s n p body t hd
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache

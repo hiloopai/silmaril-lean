@@ -56,14 +56,36 @@ list-matching premise. `Spine.readerVisits` embeds the reader visit log
 in any checked prefix traversal: starting with fuel `n + stores.length`
 leaves exactly `n` at the relocated reader. `Spine.replay_reader` uses this
 subvisit result to prove reader replay from the full body cache at the
-remaining fuel. The executable still checks the lists and has not been
-changed to use the reduced suffix fuel; relating its separate full-fuel
-suffix call to the reduced-fuel one would need a fuel-stability theorem.
-The existing prefix checks are also retained.
+remaining fuel.
 
-Actual upstream UID allocation, SSA and condition provenance, final action
-map and dependency projection, coverage beyond the common accepted
-fragment, and full upstream/installed SMT parity remain separate.
+## Executable success for a checked spine
+
+`Continuation.eval_of_le` and `Order.resolve_of_le` preserve the exact
+result of a successful call when fuel increases. They do **not** preserve
+failure. This lets the remaining-fuel reader theorem justify the existing
+executable's separate full-fuel suffix call. At each prefix node, successful
+cache construction gives the two child evaluations and lookups from their
+actual postorder visits. The checked bound-store syntax forces a singleton
+true-guarded action and a false drop bit. The right child's list is the
+recursive result, including inactive arms. No lookup or list agreement is
+an input to the induction.
+
+`walkDerivedCache_complete` proves executable success and the exact ordered
+guarded action list and raw edge list, assuming successful source inline
+registration and full cache derivation, successful reader evaluation and
+order resolution at remaining fuel, and distinct emitted IDs for the full
+body. It also identifies the guarded list with full-source evaluation.
+The executable checks and all earlier APIs are unchanged. The synthetic
+two-store control finds the independently evaluated reader's least fuel:
+the whole producer succeeds with two more units and fails with just one more.
+
+The next bridge is the actual action map at `mk_preexec`: resolve raw
+candidate and dependency endpoints through that map, but partition the
+supplied action list (not the map's values). Same-thread `po`, related-thread
+`asw`, and dependency membership in `po` are separate from raw production.
+Actual upstream UID allocation, SSA and condition provenance, the map join,
+coverage beyond the common accepted fragment, and full upstream/installed
+SMT parity remain open.
 
 The unchanged empty-prefix activity and raw-order receipts are checked with
 derived tables. A synthetic duplicate UID is rejected, and a permuted cache

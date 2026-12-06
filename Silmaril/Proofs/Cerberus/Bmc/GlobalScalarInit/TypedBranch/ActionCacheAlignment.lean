@@ -23,7 +23,7 @@ private theorem joinOrigins {s : Scope} {vs ls rs : List Visit} {x y : Eval} {l 
   change w ∈ l.plan.reads ++ r.plan.reads at hw
   exact (List.mem_append.mp hw).elim (fun h => liftOrigin (a.origins w h) sl) (fun h => liftOrigin (b.origins w h) sr)
 
-private theorem rootVisit {s : Scope} {n : Nat} {p : Path} {body : Body} {vs : List Visit}
+theorem rootVisit {s : Scope} {n : Nat} {p : Path} {body : Body} {vs : List Visit}
     (h : visits s n p body = some vs) : (⟨n,p,body⟩ : Visit) ∈ vs := by
   cases n with
   | zero => simp [visits] at h
@@ -184,13 +184,19 @@ theorem alignProof (s : Scope) (n : Nat) (p : Path) (b : Body) (e : Eval) (t : O
     ∃ vs, visits s n p b = some vs ∧ Aligned s vs e t :=
   alignAux s n p b e t he ht
 
+theorem strongVisitsProof (s : Scope) (n : Nat) (p : Path) (ann : List Annot) (pat : Pattern Sym)
+    (l r : Body) (vs : List Visit) (h : visits s (n+1) p (.mk ann (.sseq pat l r)) = some vs) :
+    ∃ ls rs, visits s n (child p 0) l = some ls ∧ visits s n (child p 1) r = some rs ∧
+      vs = ls ++ rs ++ [⟨n+1,p,.mk ann (.sseq pat l r)⟩] := by
+  rw [visits] at h
+  simp [children, List.mapM_cons, Option.bind_eq_some_iff] at h
+  obtain ⟨ls, hl, rs, hr, eq⟩ := h
+  exact ⟨ls,rs,hl,hr,by simpa only [List.append_assoc] using eq.symm⟩
+
 theorem rightProof (s : Scope) (n : Nat) (p : Path) (ann : List Annot) (pat : Pattern Sym)
     (l r : Body) (vs : List Visit) (h : visits s (n+1) p (.mk ann (.sseq pat l r)) = some vs) :
     ∃ rs, visits s n (child p 1) r = some rs ∧ rs ⊆ vs := by
-  rw [visits] at h
-  simp [children, List.mapM_cons, Option.bind_eq_some_iff] at h
-  obtain ⟨ls, _, rs, hr, eq⟩ := h
-  subst vs
-  exact ⟨rs, hr, fun _ hm => by simp [hm]⟩
+  obtain ⟨ls,rs,_,hr,rfl⟩ := strongVisitsProof s n p ann pat l r vs h
+  exact ⟨rs,hr,fun _ hm => by simp [hm]⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ActionCache

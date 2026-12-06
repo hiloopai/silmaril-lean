@@ -36,6 +36,17 @@ theorem Aligned.lift {s : Scope} {xs ys : List Visit} {e : Eval} {t : Order.Tree
   obtain ⟨v,hv,out,hu,he,ids⟩ := a.origins r hr
   exact ⟨v,sub hv,out,hu,he,ids⟩
 
+theorem visits_root {s : Scope} {n : Nat} {p : Path} {body : Body} {vs : List Visit}
+    (h : visits s n p body = some vs) : (⟨n,p,body⟩ : Visit) ∈ vs :=
+  rootVisit h
+
+/-- The sequence's log records both child logs before the enclosing visit. -/
+theorem visits_strong (s : Scope) (n : Nat) (p : Path) (ann : List Annot) (pat : Pattern Sym)
+    (l r : Body) (vs : List Visit) (h : visits s (n+1) p (.mk ann (.sseq pat l r)) = some vs) :
+    ∃ ls rs, visits s n (child p 0) l = some ls ∧ visits s n (child p 1) r = some rs ∧
+      vs = ls ++ rs ++ [⟨n+1,p,.mk ann (.sseq pat l r)⟩] :=
+  strongVisitsProof s n p ann pat l r vs h
+
 /-- A successful strong sequence contains its right child's whole visit
 log at the actual remaining fuel. -/
 theorem visits_strong_right (s : Scope) (n : Nat) (p : Path) (ann : List Annot) (pat : Pattern Sym)
