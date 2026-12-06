@@ -1214,7 +1214,8 @@ made of these kinds of node:
   operators, at any depth): `ETree.pw` computes each tree's prefix and expression by
   production's cut (`binPre`/`binArg`, `unPre`/`unArg`). A body's field statements are
   `ETree.stmts = pw.1 ++ [pw.2]`. The proof reifies every well-typed body with `ReifiesP`. Operands
-  of `eqz`, `select`, calls, blocks and `if` must have empty prefixes. This is an admissibility
+  of `select`, calls, blocks and `if` must have empty prefixes (`eqz` passes a prefix through,
+  `reifiesP_eqz`). This is an admissibility
   restriction of the profile, not a Wasm typing rule; production accepts such modules. Functions
   declare no
   locals;
@@ -1258,10 +1259,11 @@ kernel-checked instances:
 * nested float unary operators on operators, locals and calls (`decompile_funop`);
 * hoisted and inline bodies in one module (`decompile_hoist`);
 * nested hoisting with production's cascade, through binary operators, comparisons, `i32`
-  arithmetic and unary chains (`decompile_nested`, with `nestedFns_right_stmts`). `ETrees.Tests` adds
+  arithmetic and unary chains (`decompile_nested`, with `nestedFns_right_stmts`);
+* a prefix through `eqz` (`decompile_eqzPrefix`, with `eqzPrefixFns_stmts`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: operands with statement prefixes under `eqz`, `select`, calls, blocks and `if`;
+Not covered: operands with statement prefixes under `select`, calls, blocks and `if`;
 function-local declarations; integer unary operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.

@@ -140,8 +140,7 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
     · rename_i ha
       simp only [Option.some.injEq] at h
       subst h
-      exact reifiesP_of_reifies
-        (reifies_eqz (toR (reifies_etreeIn fs hlen s hps C hloc hfun a _ ha.1) ha.2))
+      exact reifiesP_eqz (reifies_etreeIn fs hlen s hps C hloc hfun a _ ha)
     · cases h
   | .sel a b c, r, h => by
     simp only [ETree.ty?] at h

@@ -1197,4 +1197,52 @@ theorem forest_reifiedP {C : Context} {code : List Instr} {nt : NumType} {x : Fo
   simp [bind, Except.bind, pure, Except.pure]
 
 
+/-! ## One operand without a folding hazard -/
+
+/-- The one-operand shape without a hazard: the operand's prefix passes through unchanged. -/
+theorem cut_one (p : List (Wax.Full.Instr Wax.Full.Loc)) (w : Wax.Full.Instr Wax.Full.Loc) :
+    cutPre false [(p, w, [])] = p ∧ cutOps false [(p, w, [])] = [w] := by
+  cases p <;> simp [cutPre, cutOps, cutAt, lastPre, List.zipIdx]
+
+/-- **Production's cut for one operand without a folding hazard**, from the general cut. -/
+theorem assemble1 (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Instr)
+    (f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc)
+    (hcap : Convert.capacity h 1 = 1) (hhaz : Convert.needsUnfoldable h = false)
+    (hnode : ∀ a, Convert.node tys' d h [a] [] = .ok (f a, []))
+    (p : List (Wax.Full.Instr Wax.Full.Loc)) (w : Wax.Full.Instr Wax.Full.Loc)
+    (hp : Convert.hasParams w = false) :
+    Convert.assemble tys' d h 0 [(p, w, [])] [] = .ok (p, f w, []) := by
+  obtain ⟨hpre, ho⟩ := cut_one p w
+  have := assemble_cut tys' d h [(p, w, [])] hcap (by simp [hp]) (by simp)
+    (e := f w) (u := []) (by rw [hhaz, ho]; exact hnode _)
+  rw [hhaz, hpre] at this
+  exact this
+
+/-- **One operand without a folding hazard, with a prefix**: the prefix passes through. -/
+theorem reifiesP_one {C : Context} {ca : List Instr} {na tr : NumType} {h : Instr}
+    {xa : Fold.Term} {pa : List (Wax.Full.Instr Wax.Full.Loc)} {wa : Wax.Full.Instr Wax.Full.Loc}
+    {f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca na xa pa wa)
+    (hci : ∀ S, checkInstr atomC tyOkC C (S ++ [Ty.num na]) h = some (.normal 1 [] [Ty.num tr]))
+    (hbod : ∀ s, Fold.foldBodies Stack.oracle s h = [])
+    (hcap : Convert.capacity (Fold.head h) 1 = 1)
+    (hhaz : Convert.needsUnfoldable (Fold.head h) = false)
+    (hnode : ∀ tys' d a, Convert.node tys' d (Fold.head h) [a] [] = .ok (f a, []))
+    (hnp : ∀ a, Convert.hasParams (f a) = false) :
+    ReifiesP C (ca ++ [h]) tr (.node (Fold.head h) 0 [xa] []) pa (f wa) where
+  check := check1 ha.check hci
+  fold := fold1 ha.fold hci hbod
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv]
+    simp only [bind, Except.bind, pure, Except.pure]
+    exact assemble1 tys' d (Fold.head h) f hcap hhaz (hnode tys' d) pa wa ha.noParams
+  noParams := hnp _
+
+theorem reifiesP_eqz {C : Context} {t : IntType} {ca : List Instr} {xa : Fold.Term}
+    {pa : List (Wax.Full.Instr Wax.Full.Loc)} {wa : Wax.Full.Instr Wax.Full.Loc}
+    (ha : ReifiesP C ca (.int t) xa pa wa) :
+    ReifiesP C (ca ++ [.intTestOp t .eqz]) (.int .i32)
+      (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) pa (eqzWax wa) :=
+  reifiesP_one ha (checkInstr_eqz C · t) (fun _ => rfl) rfl rfl (fun _ _ _ => rfl) (fun _ => rfl)
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

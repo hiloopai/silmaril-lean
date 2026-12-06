@@ -374,6 +374,19 @@ theorem reifiesP_funop {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril
       (unPre pa wa) (funopWax o (unArg wa)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_funop o ha
 
+/-- The one-operand shape without a hazard: the prefix passes through. -/
+theorem cut_one (p : List (Wax.Full.Instr Loc)) (w : Wax.Full.Instr Loc) :
+    cutPre false [(p, w, [])] = p ∧ cutOps false [(p, w, [])] = [w] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.cut_one p w
+
+/-- **`eqz` passes a prefix through**: `(pa, !wa)`. -/
+theorem reifiesP_eqz {C : Context} {t : Silmaril.Wasm.IntType} {ca : List Silmaril.Wasm.Instr}
+    {xa : Fold.Term} {pa : List (Wax.Full.Instr Loc)} {wa : Wax.Full.Instr Loc}
+    (ha : ReifiesP C ca (.int t) xa pa wa) :
+    ReifiesP C (ca ++ [.intTestOp t .eqz]) (.int .i32)
+      (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) pa (eqzWax wa) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifiesP_eqz ha
+
 /-- A prefix-reified body converts, as a function body, to its prefix and then its expression. -/
 theorem forest_reifiedP {C : Context} {code : List Silmaril.Wasm.Instr}
     {nt : Silmaril.Wasm.NumType} {x : Fold.Term} {pre : List (Wax.Full.Instr Loc)}

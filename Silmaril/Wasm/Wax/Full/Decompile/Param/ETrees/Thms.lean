@@ -27,7 +27,7 @@ labels). The production `Convert.decompile` of `etreesMod fs` returns
 * `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. A call
   needs an existing callee whose parameters are exactly its operands' types; validation needs
   that. `ty?` also encodes an **admissibility** restriction of this profile, which is not a Wasm
-  typing rule: operands of `eqz`, `select`, calls, blocks and `if` must have empty statement
+  typing rule: operands of `select`, calls, blocks and `if` must have empty statement
   prefixes, because those nodes have no prefix composition theorem yet. Production accepts such
   modules; they are simply outside this profile.
 
@@ -47,20 +47,20 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
   actual inner context `C.withLabel [t]`;
 * every well-typed body reifies with its statement prefix (`ReifiesP`, `reifies_etreeIn`). Prefixes
   compose by production's cut (`reifiesP_bin`, `reifiesP_fbin`, `reifiesP_fcmp`, `reifiesP_icmp`,
-  `reifiesP_funop`), and the function body converts to `ETree.stmts = pw.1 ++ [pw.2]`
+  `reifiesP_funop`, `reifiesP_eqz`), and the function body converts to `ETree.stmts = pw.1 ++ [pw.2]`
   (`forest_reifiedP`). So the module theorem covers production's hoisted output on the supported
-  paths: through integer and float binary operators, comparisons and float unary operators, at
-  any depth. Statement order and holes are exactly as production emits them;
+  paths: through integer and float binary operators, comparisons, float unary operators and `eqz`,
+  at any depth. Statement order and holes are exactly as production emits them;
 * validation, fold, the type fields and the function fields follow.
 
 `decompile_hetero`, `decompile_recursive`, `decompile_control`, `decompile_floats`, `decompile_fops`,
-`decompile_fcmp`, `decompile_select`, `decompile_funop`, `decompile_hoist` and `decompile_nested` are
-concrete instances checked by the kernel.
+`decompile_fcmp`, `decompile_select`, `decompile_funop`, `decompile_hoist`, `decompile_nested` and
+`decompile_eqzPrefix` are concrete instances checked by the kernel.
 
 **Scope:** floats appear as constants, parameters, results, call operands and block results.
 Not covered:
 
-* operands with statement prefixes under `eqz`, `select`, calls, blocks and `if` (excluded by
+* operands with statement prefixes under `select`, calls, blocks and `if` (excluded by
   typing; production accepts them);
 * function-local declarations: every function declares no locals;
 * multi-value results and conversions;
@@ -251,6 +251,25 @@ theorem nestedFns_right_stmts :
     (ETree.fbin .f32 .add (.local 0) (.funop .f32 .sqrt (.flt .f32 0x40800000#32))).stmts =
       [Convert.mk (.get (Convert.ident (Convert.localName 0))), floatWax .f32 0x40800000#32,
        fbinWax .add Convert.hole (funopWax .sqrt Convert.hole)] := by
+  rfl
+
+/-- A prefix through `eqz`: `f_0 : (f32) → i32` is `eqz (x_0 < sqrt(4.0))`. Its body is
+`[x_0, 4.0, !(_ < _.sqrt())]`: the comparison's cascade, then `eqz` on the remaining expression. -/
+def eqzPrefixFns : List (String × EFn) :=
+  [("a", (([.float .f32], .int .i32),
+     .eqz .i32 (.fcmp .f32 .lt (.local 0) (.funop .f32 .sqrt (.flt .f32 0x40800000#32)))))]
+
+/-- **Kernel-checked witness: a statement prefix through `eqz`.** -/
+theorem decompile_eqzPrefix :
+    Convert.decompile (etreesMod eqzPrefixFns) = .ok (etreesAst eqzPrefixFns) :=
+  decompile_etreesMod eqzPrefixFns (by decide) (by decide) (by decide) (by decide)
+
+/-- Its body, spelled out. -/
+theorem eqzPrefixFns_stmts :
+    (ETree.eqz .i32 (.fcmp .f32 .lt (.local 0)
+      (.funop .f32 .sqrt (.flt .f32 0x40800000#32)))).stmts =
+      [Convert.mk (.get (Convert.ident (Convert.localName 0))), floatWax .f32 0x40800000#32,
+       eqzWax (fcmpWax .lt Convert.hole (funopWax .sqrt Convert.hole))] := by
   rfl
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

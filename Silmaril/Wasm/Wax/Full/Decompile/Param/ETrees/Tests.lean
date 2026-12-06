@@ -201,14 +201,21 @@ def hoistNested : List (String × EFn) :=
      .fbin .f64 .add (.hoist .f64 .sqrt (.funop .f64 .neg (.local 0))) (.local 0)))]
 #guard typesOk hoistNested && decompilesOk hoistNested && validates hoistNested
 -- Outside the admissible profile (a profile restriction, not Wasm typing): an operand with a
--- prefix under a call, `eqz`, `select`, block or `if` is not typed, although production accepts
--- the module.
+-- prefix under a call, `select`, block or `if` is not typed, although production accepts the
+-- module.
 def callPre : List (String × EFn) :=
   [("a", (([.float .f32], .float .f32), .call 0 [.funop .f32 .sqrt l4]))]
 def eqzPre : List (String × EFn) :=
   [("a", (([], .int .i32), .eqz .i32 (.bin .i32 .add (.int .i32 1) (.int .i32 2))))]
 #guard !typesOk callPre && validates callPre
 #guard typesOk eqzPre
+-- A prefix through `eqz` is admissible and matches production.
+def eqzHoist : List (String × EFn) :=
+  [("a", (([.float .f32], .int .i32), .eqz .i32 (.fcmp .f32 .lt (.local 0) (.funop .f32 .sqrt l4))))]
+#guard typesOk eqzHoist && decompilesOk eqzHoist && validates eqzHoist
+#guard onlyBody eqzHoist ==
+  some [(ETree.local 0).wax, floatWax .f32 0x40800000#32,
+    eqzWax (fcmpWax .lt Convert.hole (funopWax .sqrt Convert.hole))]
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
