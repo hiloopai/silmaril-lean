@@ -11,12 +11,14 @@ open Silmaril.Wasm.Wax.Full
 open Silmaril.Wasm.Wax.Full.Elab
 
 /-- Production final checking settles the freshly allocated numeric result cell `1` to i32
-against the concrete return cell `0`, preserving the two-cell store shape. -/
-theorem checkValues_number_to_i32 :
-    ((checkValues (mkHooks {}) Loc.dummy #[1] #[0]).run {}).run
-      { store := { nodes := #[.root (.valtype ⟨.i32, none⟩), .root .number] } } =
-      .ok ((), { store := { nodes := #[.root (.valtype ⟨.i32, none⟩), .root (.valtype ⟨.i32, none⟩)] } }) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerElabFinalI32Cell.checkValues_number_to_i32
+against the concrete return cell `0`, preserving all state fields and replacing only the two-cell
+store's numeric root. -/
+theorem checkValues_number_to_i32 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s : State)
+    (hs : s.store = { nodes := #[.root (.valtype ⟨.i32, none⟩), .root .number] }) :
+    ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
+      .ok ((), { s with store :=
+        { nodes := #[.root (.valtype ⟨.i32, none⟩), .root (.valtype ⟨.i32, none⟩)] } }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerElabFinalI32Cell.checkValues_number_to_i32 cfg env loc s hs
 
 theorem production_number_cell_get :
     ({ nodes := #[.root (.valtype ⟨.i32, none⟩), .root .number] } : Store).get 1 = .number :=
