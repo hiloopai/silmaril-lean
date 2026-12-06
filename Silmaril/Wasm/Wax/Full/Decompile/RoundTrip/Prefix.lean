@@ -13,7 +13,7 @@ def renderedSingle : String :=
 
 theorem decompileRender_single :
     (do
-      let d ← Convert.decompile singleI32Const
+      let d ← Convert.decompile singleI32Const |>.mapError (fun _ => "decompile rejected")
       Render.render d) = .ok renderedSingle := by
   rfl
 
