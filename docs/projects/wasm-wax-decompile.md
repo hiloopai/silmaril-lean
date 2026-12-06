@@ -640,6 +640,18 @@ then `f_0` exported `"a"`, then `f_1` exported `"b"`. `render_twoConstI32` gives
 render, `twoConstText`. Names are the generated ones, and the name section is not read. A
 variable number of functions, parsing the text back, lowering and bytes are not covered.
 
+### Any number of exported constant functions
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Many` generalizes the two-function profile.
+`manyConstI32 fs` has one type `t_0 = [] → [i32]` and, for each entry `(name, b)` of `fs` in order,
+a function returning `i32.const b` that is exported as `name`. `decompile_manyConstI32` proves that
+the production `Convert.decompile` returns `manyConstAst fs` for every such list. The hypotheses
+are the module's own constraints: fewer than `2 ^ 32` functions, and distinct export names. The
+proof is by induction over each production list traversal: validation, expression recovery, the
+export-order check and field assembly. It does not enumerate fixed counts. The two-function
+profile is its two-element instance (`twoConstI32_eq`). Rendering and parsing for a variable
+list, lowering and bytes are not covered.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
