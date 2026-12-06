@@ -7,6 +7,7 @@ type B = {n: i64, m: i32};
 type In = {p: i32, q: f32};
 type Out = {j: i64, i: &In};
 type Out3 = {j: i64, k: i32, i: &In};
+type Y = {y: i32, x: i32};
 
 // Two holes of distinct types, written in reverse of the declared order.
 fn reorder() -> &S { 1; 2.0; let s = {S| y: _, x: _}; s; }
@@ -29,3 +30,6 @@ fn pun_after(b: i32) -> &P { 1; let p = {P| b, a: _}; p; }
 // Both the enclosing and the nested fields reversed, with a statement hole before the
 // struct: `_` takes 5, `j` 3, `k` 4, `p` 1 and `q` 2.5, so the result is 9.
 fn both_reversed() -> i32 { 5; 3 as i64; 4; 1; 2.5 as f32; _ + {Out3| k: _, j: _, i: {In| q: _, p: _}}.k; }
+// An emitted field written before a hole that is declared first: `y` takes 1. (It was
+// rejected until the statement-wide check used the order witness, #8400.)
+fn emitted_first() -> &Y { 1; let v = {Y| x: 2, y: _}; v; }

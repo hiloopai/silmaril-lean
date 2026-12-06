@@ -12,15 +12,15 @@
 #
 # The descriptor is a hole and no field hole is left bound when the fields are checked.
 desc_hole_no_fields|accept|accept|-|fn f(d: &!ed) -> &e { d; {descriptor(_)| }; }
-desc_hole_values_before|reject|position|before_hole|fn f(d: &!od) -> &o { d; {descriptor(_)| y: 2.0, x: 1}; }
+desc_hole_values_before|reject|reject|before_hole|fn f(d: &!od) -> &o { d; {descriptor(_)| y: 2.0, x: 1}; }
 desc_hole_puns_before|reject|reject|before_hole|fn f(d: &!od, x: i32, y: f64) -> &o { d; {descriptor(_)| y, x}; }
 desc_hole_and_field_holes|accept|accept|-|fn f(d: &!od) -> &o { 1; 2.0; d; {descriptor(_)| y: _, x: _}; }
 # A nested literal as the descriptor: its holes come after the fields'.
 desc_literal_hole_field_holes|accept|accept|-|fn f() -> &o { 1; 2.0; 7; {descriptor({od| k: _})| y: _, x: _}; }
-desc_literal_hole_field_values|reject|position|before_hole|fn f() -> &o { 7; {descriptor({od| k: _})| y: 2.0, x: 1}; }
+desc_literal_hole_field_values|reject|reject|before_hole|fn f() -> &o { 7; {descriptor({od| k: _})| y: 2.0, x: 1}; }
 desc_literal_value_field_holes|accept|accept|-|fn f() -> &o { 1; 2.0; {descriptor({od| k: 7})| y: _, x: _}; }
 # A descriptor allocation as a field of an enclosing literal, next to a sibling hole.
 nested_desc_sibling_hole_first|reject|reject|before_hole|fn f(d: &!od) -> &WR { 5; 1; 2.0; {WR| a: _, b: {descriptor(d)| y: _, x: _}}; }
-nested_desc_sibling_hole_declared_first|accept|gap|before_hole|fn f(d: &!od) -> &W { 5; 1; 2.0; {W| b: {descriptor(d)| y: _, x: _}, a: _}; }
+nested_desc_sibling_hole_declared_first|accept|accept|-|fn f(d: &!od) -> &W { 5; 1; 2.0; {W| b: {descriptor(d)| y: _, x: _}, a: _}; }
 nested_desc_hole_descriptor|accept|accept|-|fn f(d: &!od) -> &W { 5; 1; 2.0; d; {W| a: _, b: {descriptor(_)| y: _, x: _}}; }
 nested_desc_hole_descriptor_pun|reject|reject|before_hole|fn f(d: &!od, x: i32) -> &W { 5; 2.0; d; {W| a: _, b: {descriptor(_)| y: _, x}}; }

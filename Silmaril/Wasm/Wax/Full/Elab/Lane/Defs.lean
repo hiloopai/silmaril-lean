@@ -352,9 +352,58 @@ def statementArgs (height : Nat) (d : InstrDesc Loc) : Nat :=
 /-- `count_holes`. -/
 def countHoles (i : Instr Loc) : Nat := ((holeEvents i).filter (·.1)).length
 
-/-- The emitted instruction that precedes a hole of the statement (`before_hole`). -/
+/-- The struct literals, whose field order is the declared one. -/
+def isStructLit : InstrDesc Loc → Bool
+  | .struct .. | .structDesc .. => true
+  | _ => false
+
+/-- **The order witness** for `before_hole` (#8400): `holeEvents`, except that at a struct
+literal (`.struct`, `.structDesc`) the hole events of **all** its operands come first, then
+their emission events, then the literal itself. For `.structDesc` the operands are the fields
+and the descriptor (`holeEvents.children` lists the descriptor last), so the descriptor's
+events are grouped with the fields', not kept after them. That is sound because the level
+check (`declaredEvents … (some d)`) places the descriptor last, as it is emitted; the
+exhaustive model in `Lower.GC.Tests` checks both this choice and the alternative (descriptor
+events kept after the grouped fields), and both decide exactly the declared rule.
+
+Only the struct literals' own field order is type directed; every other operand order is
+syntactic, so the witness keeps it. Grouping a literal's holes first can only drop "emission
+before hole" pairs that lie wholly inside that literal's operands, which `structHoles` checks
+in declared order when the literal is elaborated; every pair with an event outside the
+literal keeps its order, since the literal's events stay contiguous. `beforeHole` (the
+statement-wide check of `seqWith`) runs on it; `structHoles` uses it for its fields' subtrees,
+so each literal checks only its own level.
+
+Counting and binding do not use it: `countHoles` and `seqWith`'s hole locations stay on
+`holeEvents`, whose hole events are the same multiset in a different order.
+
+It fixes verdicts, not every diagnostic position: when the hole is outside a literal and the
+first value emitted before it lies inside the literal, written out of declared order, this
+check reports the first such value in source order, where upstream reports the first in
+declared order (`tests/wax-full/gc/holes/crossboundary.txt`, `position`). Matching that needs
+the check at elaboration time, in emission order, as upstream's `hole_child` does (#8400). -/
+def witnessEvents (i : Instr Loc) : List (Bool × Loc) :=
+  match _h : i.desc with
+  | .hole => [(true, i.info)]
+  | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
+  | d =>
+    let inner := (holeEvents.children d).attach.flatMap (fun c => witnessEvents c.1)
+    let inner := if isStructLit d then inner.filter (·.1) ++ inner.filter (!·.1) else inner
+    holeEvents.prefix d ++ inner ++ [(false, i.info)]
+termination_by sizeOf i
+decreasing_by
+  cases i
+  have hd : (Instr.mk _ _ _ : Instr Loc).desc = _ := _h
+  dsimp only [Instr.desc] at hd
+  subst hd
+  have := holeEvents.children_sizeOf_lt c.2
+  simp only [Instr.mk.sizeOf_spec]; omega
+
+/-- The emitted instruction that precedes a hole of the statement (`before_hole`), in the order
+witness (`witnessEvents`): inside a struct literal, the declared order is checked when the
+literal is elaborated (`Elab.GC.structHoles`). -/
 def beforeHole (i : Instr Loc) : Option Loc :=
-  let ev := holeEvents i
+  let ev := witnessEvents i
   match ev.findIdx? (!·.1) with
   | some k => if (ev.drop k).any (·.1) then some ev[k]!.2 else none
   | none => none

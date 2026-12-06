@@ -1,5 +1,5 @@
-# Accepted by wax v0.3.0 but still rejected by wax-full-lean: `seqWith`'s shared
-# `before_hole` check runs in source order before the struct type is resolved
-# (see `Elab.GC.structHoles`). NAME|CATEGORY|FLAGS|SOURCE; CATEGORY is wax-full-lean's
-# diagnostic (the reference accepts).
-emitted_first_in_source|before_hole|-|type t = {y: i32, x: i32};\nfn i() -> &t { 1; {t| x: 2, y: _}; }
+# Struct literals with holes that wax v0.3.0 accepts but wax-full-lean still rejects, in the
+# format NAME|CATEGORY|FLAGS|SOURCE (CATEGORY is wax-full-lean's diagnostic). None remain:
+# since the statement-wide `before_hole` check runs on the order witness (`Elab.witnessEvents`,
+# #8400), the former entry `emitted_first_in_source` is accepted with identical bytes
+# (`holes.wax`, `emitted_first`). `holes.sh` checks every entry still listed here.

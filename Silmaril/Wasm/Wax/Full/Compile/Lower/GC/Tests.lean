@@ -918,8 +918,8 @@ rejected. These bodies run through the shared `elabFuncWith` (its `seqWith` bind
 statement's holes) and the lowering. `holes.sh` checks each case against wax v0.3.0: the
 accepted ones give byte-identical binaries, the rejected ones are rejected by both.
 
-The remaining false rejection is pinned last: `seqWith`'s shared `before_hole` check runs in
-source order before the type is known. -/
+`emitted_first` (an emitted field written before a hole declared first) is pinned last: it was
+rejected while `seqWith`'s statement-wide `before_hole` check ran in source order. -/
 
 def holeT (s : String) : Ident := id s
 /-- A hole at its own source location (`seqWith` binds holes by location). -/
@@ -1093,10 +1093,11 @@ def bothCells : Option (List Bool) :=
 #guard rejectsSeq [] [tref "P"] [int "1", int "2", int "3", lit (some "P") [fv "b" (hh 47), fv "a" (hh 48), fv "z" (hh 49)]]
   "the struct provides 3 fields, its type has 2"
 
--- The remaining false rejection (`known.txt`): the reference accepts this, since `y` (the hole)
--- is declared first, but the shared source-order check in `seqWith` rejects it before the
--- struct type is resolved. Pinned so that a fix of the shared check shows up here.
-#guard rejectsSeq [] [tref "Y"] [int "1", lit (some "Y") [fv "x" (int "2"), fv "y" (hh 51)]] beforeHoleMsg
+-- `emitted_first`: the reference accepts this, since `y` (the hole) is declared first. It was
+-- rejected while `seqWith`'s statement-wide check ran on source order; it runs on the order
+-- witness now (#8400), which leaves the order inside a literal to the literal.
+#guard compileSeq [] [tref "Y"] [int "1", lit (some "Y") [fv "x" (int "2"), fv "y" (hh 51)]] ==
+  "i32.const 1; i32.const 2; struct.new $Y"
 
 /-! ### Descriptor allocations (`holes_desc.wax`)
 
@@ -1163,12 +1164,14 @@ def GHD3 : GCEnv := { types := TypeTable.ofRecTypes holeDesc3Recs, customDescrip
 
 /-! ## The order witness for the shared `before_hole` (#8400), exhaustively
 
-The design of #8400: the shared `seqWith` check runs on `witnessEvents` (a struct literal's
-holes grouped before its emissions) instead of `holeEvents`, and each literal checks its own
-level in declared order (`structHoles`, `declaredEvents`). Below, over every statement of a
-bounded family, that combination is compared with the true rule, emission before a hole in
-the **declared** emission order of every literal (upstream's): they agree on all of them.
-Today's combination (`holeEvents` globally) rejects a superset, the known false rejections.
+The shared `seqWith` check (`beforeHole`) runs on `witnessEvents` (a struct literal's holes
+grouped before its emissions), and each literal checks its own level in declared order
+(`structHoles`, `declaredEvents`). Below, over every statement of a bounded family, that
+combination is compared with the true rule, emission before a hole in the **declared**
+emission order of every literal (upstream's): they agree on all of them. This is bounded
+evidence about verdicts, not a general proof, and not about diagnostic positions.
+The former combination (`holeEvents` globally, `sourceOrder`) rejected a superset: the false
+rejections #8400 removed. `beforeHole` is checked to be the witness check on every statement.
 
 The family: an outer literal `{T| …}` of two fields, declared in either order and written in
 either order; each field a hole, a value, a pun, or a nested literal `{U| …}` (declared in
@@ -1215,7 +1218,7 @@ def levelChecks (i : Instr Loc) (dd : String := "T12") : Bool :=
     | _ => false
 
 def proposed (i : Instr Loc) (dd : String := "T12") : Bool := violates (witnessEvents i) || levelChecks i dd
-def today (i : Instr Loc) (dd : String := "T12") : Bool := violates (holeEvents i) || levelChecks i dd
+def sourceOrder (i : Instr Loc) (dd : String := "T12") : Bool := violates (holeEvents i) || levelChecks i dd
 def truth (i : Instr Loc) (dd : String := "T12") : Bool := violates (trueEvents dd i)
 
 def mLit (t : String) (fs : List (Ident × Option (Instr Loc))) : Instr Loc := e (.struct (some (id t)) fs)
@@ -1233,10 +1236,12 @@ def family : List (Instr Loc) :=
 #guard family.length == 2 * 39 * 39 * 2 * 3
 -- The proposal decides exactly the true rule on every statement of the family.
 #guard family.all fun i => proposed i == truth i
--- Today's rule never accepts a violation, and rejects some valid statements: the gap.
-#guard family.all fun i => !truth i || today i
-#guard (family.filter fun i => today i && !truth i).length > 0
-#guard (family.filter truth).length == 14672 && (family.filter fun i => today i && !truth i).length == 546
+-- The former source-order rule never accepts a violation, and rejects some valid statements.
+#guard family.all fun i => !truth i || sourceOrder i
+#guard (family.filter fun i => sourceOrder i && !truth i).length > 0
+#guard (family.filter truth).length == 14672 && (family.filter fun i => sourceOrder i && !truth i).length == 546
+-- The production check (`beforeHole`, run by `seqWith`) is the witness check.
+#guard family.all fun i => (beforeHole i).isSome == violates (witnessEvents i)
 
 /-- A level check whose nested literals use their source order (`holeEvents`), as `structHoles`
 did before: it reintroduces false rejections inside nested literals, so the per-level check
@@ -1280,11 +1285,12 @@ def descFamily : List (Instr Loc) :=
 
 #guard descFamily.length == 38 * 5 * 5 * 2 * 3
 #guard ["T12", "T21"].all fun dd => descFamily.all fun i => proposed i dd == truth i dd
-#guard ["T12", "T21"].all fun dd => descFamily.all fun i => !truth i dd || today i dd
--- 5,700 statements per declared order: 5,096 truly rejected; today's check also rejects 157
+#guard ["T12", "T21"].all fun dd => descFamily.all fun i => !truth i dd || sourceOrder i dd
+#guard descFamily.all fun i => (beforeHole i).isSome == violates (witnessEvents i)
+-- 5,700 statements per declared order: 5,096 truly rejected; the source-order check also rejected 157
 -- valid ones.
 #guard (["T12", "T21"].map fun dd => ((descFamily.filter (truth · dd)).length,
-    (descFamily.filter fun i => today i dd && !truth i dd).length)) == [(5096, 157), (5096, 157)]
+    (descFamily.filter fun i => sourceOrder i dd && !truth i dd).length)) == [(5096, 157), (5096, 157)]
 -- A witness that left the descriptor out of the grouping (fields' holes, fields' emissions,
 -- then the descriptor's events in place) would still be exact here: the descriptor is
 -- emitted last, and the level check covers it either way. Grouping it is the simpler rule.

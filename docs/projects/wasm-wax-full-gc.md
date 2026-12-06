@@ -147,9 +147,11 @@ The 22 type sections of `typedefs.txt` give the reference compiler's verdicts
 ### Stack holes in struct literals
 
 Upstream types, slices and emits a struct literal's fields in **declared** order. The shared
-`seqWith` binds a statement's holes `_` to stack values, and checks "occurs before a hole",
-in **source** order: it runs before the struct type is known. Once the type is resolved,
-`Elab.GC.structHoles` makes the two agree for the struct's own fields:
+`seqWith` binds a statement's holes `_` to stack values in **source** order, before the struct
+type is known, and checks "occurs before a hole" on the **order witness**
+(`Elab.witnessEvents`): source order, except that a struct literal's holes come before its
+emissions, so the order inside a literal is left to the literal. Once the type is resolved,
+`Elab.GC.structHoles` handles the struct's own fields:
 - it checks "occurs before a hole" across the fields in declared order, counting a pun
   `{x}` as an emitted value and, for `{descriptor(d) | …}`, the descriptor last;
 - it rebinds the fields' holes so the `k`-th hole in declared order takes the `k`-th of
@@ -172,28 +174,27 @@ nested literal's holes (for `{descriptor(d) | …}`, the fields' and the descrip
 its emissions. Each literal then checks only its own level, and a nested level is checked
 once, by the nested literal.
 
-**Remaining false rejection.** `seqWith`'s shared check still runs in source order first.
-A literal whose source order puts an emitted field before a hole that the declared order
-puts first, such as `{t| x: 2, y: _}` with `y` declared first, is rejected while upstream
-accepts it. Fixing it needs the shared `Elab.Lane.beforeHole`; it is pinned in
-`Lower.GC.Tests` and in `tests/wax-full/gc/holes/known.txt`. #8400 proposes running that
-check on `witnessEvents`: `Lower.GC.Tests` checks, over 18,252 statements (literals nested
-two deep, every field order, holes, values and puns, with an emission before or a hole
-after the literal), that the witness plus the per-level checks decide exactly the declared
-rule, and that today's check rejects 546 of the valid ones; likewise over 11,400 descriptor
-allocations (157 false rejections per declared order). `crossboundary.txt` and
-`descriptor.txt` pin reference verdicts and positions across the literal's boundary. The
-witness fixes verdicts, not every position: when the first value emitted before a hole lies
-inside a literal written out of declared order, the check reports it in source order
-(`position` in the fixtures); upstream checks in emission order as it types.
+**Verdicts and positions.** With the statement-wide check on the witness (#8400), the five
+former false rejections (`{t| x: 2, y: _}` with `y` declared first, and its nested and
+descriptor variants) are accepted with byte-identical output. `Lower.GC.Tests` checks, over
+18,252 statements (literals nested two deep, every field order, holes, values and puns, with
+an emission before or a hole after the literal) and 11,400 descriptor allocations, that the
+witness plus the per-level checks decide exactly the declared rule, and that `beforeHole` is
+the witness check; the former source-order check rejected 546 and 157 valid ones. That is
+bounded evidence about verdicts, not a general proof. **One diagnostic position stays open:**
+when the hole is outside the literal and the first value emitted before it lies inside the
+literal, written out of declared order (`1; {P| b: 2, a: 1}.a + _`), the statement-wide
+check reports the first such value in source order (8:27) where upstream reports the first in
+declared order (8:33): `crossboundary.txt`, `position`. Matching it needs the check at
+elaboration time, in emission order (#8400).
 
 Evidence (`tests/wax-full/gc/holes/holes.sh WAX WAX_FULL_LEAN`):
-- `holes.wax` and `holes_desc.wax` (10 and 2 functions) compile to binaries byte-identical
+- `holes.wax` and `holes_desc.wax` (11 and 2 functions) compile to binaries byte-identical
   to wax v0.3.0's. They include `both_reversed`, where the enclosing and the nested fields
   are both reversed after a statement hole;
 - the 12 cases of `rejects.txt` are rejected by both, each with a diagnostic of its listed
   category ("occurs before a hole", or a type mismatch);
-- `known.txt` holds the false rejection above.
+- `known.txt` is empty: no false rejection remains.
 `Lower.GC.Tests` runs the same cases through `elabFuncWith` and the lowering, and checks
 which stack value each hole is bound to, for a same-typed literal and for `both_reversed`.
 

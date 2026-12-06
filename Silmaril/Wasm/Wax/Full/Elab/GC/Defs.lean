@@ -257,59 +257,16 @@ elaborated. It does nothing unless the written fields are exactly the declared o
 each once, and each of their holes is bound exactly once, so the missing, extra and
 duplicate field errors below are reported as before.
 
-Not covered: `seqWith`'s own `before_hole` check runs on source order before the struct
-is elaborated, so a literal whose source order puts an emitted field before a hole that
-the declared order puts first (`{t| x: 2, y: _}` with `y` declared first) is still
-rejected; upstream accepts it. Fixing it needs the shared check (`Elab.Lane.beforeHole`).
+`seqWith`'s own `before_hole` check runs before the struct is elaborated, on the order
+witness (`Elab.witnessEvents`): it groups a literal's holes before its emissions, so it
+leaves the checks inside a literal to this one, in declared order. A literal whose source
+order puts an emitted field before a hole that the declared order puts first
+(`{t| x: 2, y: _}` with `y` declared first) is accepted, as upstream accepts it.
 -/
 
 /-- The source locations of an operand tree's holes, in emission order. -/
 def holeLocs (v : Instr Loc) : List Loc :=
   (holeEvents v).filterMap fun (b, l) => if b then some l else none
-
-/-- The struct literals, whose field order is the declared one. -/
-def isStructLit : InstrDesc Loc → Bool
-  | .struct .. | .structDesc .. => true
-  | _ => false
-
-/-- **The order witness** for `before_hole` (#8400): `holeEvents`, except that at a struct
-literal (`.struct`, `.structDesc`) the hole events of **all** its operands come first, then
-their emission events, then the literal itself. For `.structDesc` the operands are the fields
-and the descriptor (`holeEvents.children` lists the descriptor last), so the descriptor's
-events are grouped with the fields', not kept after them. That is sound because the level
-check (`declaredEvents … (some d)`) places the descriptor last, as it is emitted; the
-exhaustive model in `Lower.GC.Tests` checks both this choice and the alternative (descriptor
-events kept after the grouped fields), and both decide exactly the declared rule.
-
-Only the struct literals' own field order is type directed; every other operand order is
-syntactic, so the witness keeps it. Grouping a literal's holes first can only drop "emission
-before hole" pairs that lie wholly inside that literal's operands, which `structHoles` checks
-in declared order when the literal is elaborated; every pair with an event outside the
-literal keeps its order, since the literal's events stay contiguous. The shared `seqWith`
-check does not use it yet (#8400); `structHoles` uses it for its fields' subtrees, so each
-literal checks only its own level.
-
-It fixes verdicts, not every diagnostic position: when the first value emitted before a hole
-lies inside a literal whose source order differs from its declared order, the global check
-reports the first such value in source order, where upstream reports the first in declared
-order (`crossboundary.txt`, `descriptor.txt`: `position`). Matching those positions needs the
-check at elaboration time, in emission order, as upstream's `hole_child` does. -/
-def witnessEvents (i : Instr Loc) : List (Bool × Loc) :=
-  match _h : i.desc with
-  | .hole => [(true, i.info)]
-  | .cast ⟨.hole, l, _⟩ (.ascribed _) => [(true, l)]
-  | d =>
-    let inner := (holeEvents.children d).attach.flatMap (fun c => witnessEvents c.1)
-    let inner := if isStructLit d then inner.filter (·.1) ++ inner.filter (!·.1) else inner
-    holeEvents.prefix d ++ inner ++ [(false, i.info)]
-termination_by sizeOf i
-decreasing_by
-  cases i
-  have hd : (Instr.mk _ _ _ : Instr Loc).desc = _ := _h
-  dsimp only [Instr.desc] at hd
-  subst hd
-  have := holeEvents.children_sizeOf_lt c.2
-  simp only [Instr.mk.sizeOf_spec]; omega
 
 /-- Whether an operand tree has a hole of its statement (`holeEvents`). -/
 def hasHole (v : Instr Loc) : Bool := (holeEvents v).any (·.1)
