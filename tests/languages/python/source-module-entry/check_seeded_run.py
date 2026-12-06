@@ -104,10 +104,11 @@ private def callbackTruthFailure (source : Source.Module) (profile helper : Stri
   let run := Compile.ModuleEntry.Functions.Run.Seeded.run input compiled heap
   let .error (.raised (.assertionError .empty)) := run.completion | return false
   let [receipt] := run.calls | return false
+  let some (.int sentinel) := run.heap.contents 0 | return false
   let some (.function callback) := lookupBinding run.residual.moduleGlobals "callback" | return false
   return receipt.callee == helper && receipt.observation.result == .error (.raised (.assertionError .empty)) &&
     receipt.observation.caught.isNone && run.residual.moduleGlobals == (input.bindGlobal "callback" (.function callback)).moduleGlobals &&
-    run.residual.builtins == input.builtins && run.heap.next == 1 && run.heap.contents 0 == some (.int 37) &&
+    run.residual.builtins == input.builtins && run.heap.next == 1 && sentinel == 37 &&
     run.heap.globalWrites.isEmpty
 
 private def callNames (source : Source.Module) (profile : String) : Option (List String) := do
