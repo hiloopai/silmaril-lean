@@ -1,17 +1,40 @@
 module
 
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Thms
+meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
+open TypedBranch.Initialized (Prepared)
+open TypedBranch.Initialized.RankedCut
+open Silmaril.Cerberus.Bmc
 open TypedBranch.GuardBinding.Semantics.Decision (wireName)
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
 
+private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
+    {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {u : Upstream} {es : List Emission}
+    (p : Prepared c file seed base) (k : p.Skeleton u es) (rows : List (Fin 5))
+    (arm : Fin 5) (returnValue : Int) : IO Unit := do
+  let some q := TypedBranch.Initialized.RankedCut.check p k 0 | throw (IO.userError "ranked cut")
+  let x := fixed p q.operations 0
+  let w := WitnessSmt.RankedReplay.canonical q.operations x
+  unless WitnessSmt.RankedReplay.Carrier.rows x == rows && w.rf 1 == 0 && w.rf 4 == arm &&
+      readValue p 4 == returnValue && !x.structural .po 0 1 &&
+      (sourceFixed p 0).structural .po 1 2 && x.structural .po 1 arm && x.structural .po arm 4 do
+    throw (IO.userError "ranked cut activity, initial po or operands")
+  unless (x.witness w).check x.active x.initial do
+    throw (IO.userError "ranked cut base check")
+  let .ok [true,true,true,true,true] := Cat.Cached.evalChecks (x.env w) Cat.RC11.program |
+    throw (IO.userError "ranked cut CAT checks")
+  pure ()
+
 #eval show IO Unit from do
-  let some c := TypedBranch.decode (← fixture "typed") | throw (IO.userError "typed capture")
+  let input ← fixture "typed"
+  let some c := TypedBranch.decode input | throw (IO.userError "typed capture")
   let .ok u := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
   let some sites := decode (← fixture "provenance") | throw (IO.userError "source occurrences")
   let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",
@@ -33,3 +56,14 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let noInitial := {g with active := g.projected}
   unless !p.roles swapped && !p.edges k.bindings stale && !p.edges k.bindings noInitial do
     throw (IO.userError "selected comparison accepted changed roles or graph")
+  checkCut p k [1,2,4] 2 23
+  -- Change only the test literal, re-run typed selection and Raw initialization,
+  -- and recheck static source identity. No false-arm model receipt is inferred.
+  let [a,b,c] := input.splitOn "($iv 17)" | throw (IO.userError "alternate comparison splice")
+  let some other := TypedBranch.decode (a ++ "($iv 17)" ++ b ++ "($iv 18)" ++ c) |
+    throw (IO.userError "alternate typed capture")
+  let some p' := TypedBranch.Initialized.prepare other doc.file seed ∅ 256 20 21 22 |
+    throw (IO.userError "alternate initialization")
+  let some k' := check other (TypedBranch.Initialized.SlotRun.observations p'.slot p'.createId p'.storeId)
+    p'.first u sites | throw (IO.userError "alternate source certificate")
+  checkCut p' k' [1,3,4] 3 31
