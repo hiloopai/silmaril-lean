@@ -8,7 +8,10 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
+meta import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
+meta import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
+meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -166,6 +169,37 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
     throw (IO.userError "generic chain: cached pinned RC11 candidate")
   unless view.raceFree && view.witness.rf == rf do
     throw (IO.userError "generic chain: extracted RF or race status")
+  if testStale then
+    let z : WitnessSmt.Choices (Preexec.ids e).length :=
+      ⟨fun v => if v == guard || v == result then w.rf v else i.vertex 0, fun v => 2 * w.clock v⟩
+    let init := checked.rankVertex 0
+    unless z.rf init != w.rf init && z.clock init != w.clock init do
+      throw (IO.userError "generic chain: expected noncanonical unused selector and clock")
+    if hbase : BaseWitness.checkPreexec e values (checked.candidate z).witness = true then
+      let bits := [true,true,true,true,true]
+      if hcat : (Cat.Cached.evalChecks (checked.candidateEnv z false) Cat.RC11.program).toOption = some bits then
+        have ok : Cat.Cached.evalChecks (checked.candidateEnv z false) Cat.RC11.program = .ok bits := by
+          cases h : Cat.Cached.evalChecks (checked.candidateEnv z false) Cat.RC11.program <;>
+            simp_all [Except.toOption]
+        have pass : WitnessSmt.Passes (checked.metadata.fixed values) z := by
+          refine ⟨(PreexecSmt.baseCheck_eq _ _ checked.partition _).trans hbase,bits,?_,rfl⟩
+          rw [PreexecSmt.evalChecks_eq checked.metadata values z false]
+          exact (Cat.Cached.evalChecks_eq _ _).symm.trans ok
+        let assignment := WitnessSmt.encode z
+        have sat : checked.script.Holds assignment :=
+          (WitnessSmt.script_holds_iff _ (WitnessSmt.encode_wellTyped z) (WitnessSmt.encode_represents z)).mpr pass
+        let _reflected := checked.reflectScript sat (a.canonicalPasses 22) false
+        let decoded := WitnessSmt.decode assignment (WitnessSmt.encode_inRange z)
+        unless decoded.rf init != w.rf init && decoded.clock init != w.clock init do
+          throw (IO.userError "generic chain: noncanonical choices lost when decoding")
+        let .ok (.execution actual) := checked.extractCached decoded false |
+          throw (IO.userError "generic chain: noncanonical extraction rejected")
+        unless actual.raceFree && actual.witness.rf == rf do
+          throw (IO.userError "generic chain: noncanonical RF or race status")
+      else
+        throw (IO.userError "generic chain: noncanonical pinned CAT rejected")
+    else
+      throw (IO.userError "generic chain: noncanonical base check rejected")
 
 private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (ready : Prepared c file seed base) : IO Unit := do

@@ -15,6 +15,13 @@ theorem acceptsForward {n : Nat} {η : Env n} (h : ForwardInputs η) :
 theorem hbOfSb {n : Nat} {η : Env n} {a b : Fin n} (aa : η.active a = true) (ab : η.active b = true)
     (sb : (matrix η "sb").Holds a b) : (matrix η "hb").Holds a b := hbOfSbProof aa ab sb
 
+/-- Ordering active external pairs suffices for the race observation,
+independently of whether the ordinary checks pass. -/
+theorem raceEmpty {n : Nat} {η : Env n}
+    (ordered : ∀ {a b}, η.active a = true → η.active b = true → η.rel .ext a b = true →
+      (matrix η "hb").Holds a b ∨ (matrix η "hb").Holds b a) :
+    matrix η "race" = fun _ _ => false := raceEmptyProof ordered
+
 /-- The pinned report separates ordinary consistency and the `race` UB
 observation. HB ordering of active external pairs suffices even before the
 report's visibility mask. -/
