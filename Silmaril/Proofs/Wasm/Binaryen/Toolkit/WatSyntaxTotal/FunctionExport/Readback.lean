@@ -2,15 +2,16 @@ module
 
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FunctionExport.Defs
 public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ExportModule.Readback
-public import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FunctionParser
+public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Thms
 
 @[expose] public section
 
 /-! # Discharging `FuncInverse` for defined `i32.const` functions
 
 `functionType?_exact` resolves a function type index to the exact function type of the module.
-With it, #8418's `function_inverse` gives `FuncInverse (moduleContextAll M) (i32ConstFunction x b)`
-in #8416's composed module `M`, and `FuncOK` holds; so `I32ConstFunctionsExports` is included in
+With it, #8418's public `function_parser_inverse` gives
+`FuncInverse (moduleContextAll M) (i32ConstFunction x b)` in #8416's composed module `M`, and
+`FuncOK` holds independently; so `I32ConstFunctionsExports` is included in
 `TypeImportsMemoriesGlobalsFuncsExports` and inherits its read-back theorems unconditionally.
 -/
 
@@ -53,7 +54,7 @@ theorem i32ConstFunction_funcInverse {ds : List NumericDecl} {ims : List Import}
   obtain ⟨x, b, rs, rfl, hx⟩ := h
   have hft := functionType?_exact (moduleContextAll_typedefs _) (exportsModule_typeDefinition
     (ims := ims) (ms := ms) (gs := gs) (fs := fs) (es := es) hx)
-  exact function_inverse ⟨_, hft, rfl,
+  exact function_parser_inverse ⟨_, hft, rfl,
     ((anon_moduleContextAll _).append anon_noLocals).ok⟩
 
 theorem i32ConstFunction_funcOK {ds : List NumericDecl} {ims : List Import}

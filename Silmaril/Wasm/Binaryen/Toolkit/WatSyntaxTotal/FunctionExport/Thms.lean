@@ -6,7 +6,7 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FunctionExport.Readb
 
 /-! # Exported defined `i32.const` functions: discharged read-back
 
-#8418's single-field `function_inverse` discharges #8409/#8416's explicit `FuncInverse`
+#8418's public `function_parser_inverse` discharges #8409/#8416's explicit `FuncInverse`
 condition for `i32ConstFunction x b` in the composed module's own context, when `x` names a
 parameterless declared numeric type (`i32ConstFunction_funcInverse`); `FuncOK` also holds
 (`i32ConstFunction_funcOK`). Hence `I32ConstFunctionsExports` modules, with defined functions and
@@ -25,7 +25,7 @@ open Silmaril Silmaril.Wasm Silmaril.Wasm.Text
 open Silmaril.Formats.SExpEncoding.Wat
 
 /-- `FuncInverse` for a defined `i32.const` function in #8416's composed module, from #8418's
-`function_inverse`. -/
+public `function_parser_inverse`. -/
 theorem i32ConstFunction_funcInverse {ds : List NumericDecl} {ims : List Import}
     {ms : List MemoryType} {gs : List Global} {fs : List Func} {es : List Export} {f : Func}
     (h : I32ConstFunctionIn ds f) :

@@ -9,8 +9,8 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ExportModule.Defs
 `I32ConstFunctionsExports` is #8416's module shape where every defined function is #8418's
 `i32ConstFunction x b` and its type index `x` names a declared numeric type with no parameters.
 Unlike `TypeImportsMemoriesGlobalsFuncsExports`, no function inverse appears as a condition: it is
-discharged by #8418's `function_inverse`. This is a condition for the canonical text read-back,
-not Wasm validation (export indices, result types and bodies are not type-checked).
+discharged by #8418's public `function_parser_inverse`. This is a condition for the canonical text
+read-back, not Wasm validation (export indices, result types and bodies are not type-checked).
 -/
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total

@@ -8,10 +8,12 @@ public meta import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FunctionExport.
 
 Two types (`(param i32) (result i64)` and `(result i32)`); a `(mut i64)` global import and a
 function import; a memory; a defined global; two defined functions of `type 1` returning
-`i32.const 7` and `i32.const 4294967295`; and exports of both defined functions (`func 1`, `func 2`,
-after the imported `func 0`) and the memory. A kernel-checked theorem gives the round trip through
-the production document text bridge, with `FuncInverse` discharged by #8418's inverse; `#guard`
-pins the exact text, the lexer's reproduction of the canonical tree, and field order. -/
+`i32.const 7` and `i32.const 4294967295`; and exports of both defined functions (`func 1` and
+`func 2`, nonzero because the imported function is `func 0`) and the memory. The imported-function
+export is the separate case of #8416's `ExportModule` witness. A kernel-checked theorem gives the
+round trip through the production document text bridge, with `FuncInverse` discharged by #8418's
+`function_parser_inverse` and `FuncOK` derived independently; `#guard` pins the exact text, the
+lexer's reproduction of the canonical tree, and field order. -/
 
 @[expose] public section
 
