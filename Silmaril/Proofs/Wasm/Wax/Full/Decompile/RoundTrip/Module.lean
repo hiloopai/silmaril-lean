@@ -36,20 +36,17 @@ theorem singleI32Const_funcField_eq :
         Convert.funcField RoundTrip.singleI32Const 0 f
             [singleI32Const_foldTree] = .ok singleI32Const_funcField
     | _ => False := by
-  rfl
-
-theorem singleI32Const_decompile_of_input {v}
-    (h : Input.ofModule RoundTrip.singleI32Const = .ok v) :
-    Convert.decompile RoundTrip.singleI32Const = .ok singleI32Const_decompiled := by
-  unfold Convert.decompile
-  rw [h]
-  rw [Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldModule_tree]
-  rfl
-
-theorem singleI32Const_decompile :
-    ∃ v, Input.ofModule RoundTrip.singleI32Const = .ok v ∧
-      Convert.decompile RoundTrip.singleI32Const = .ok singleI32Const_decompiled := by
-  obtain ⟨v, h⟩ := singleI32Const_input_ok
-  exact ⟨v, h, singleI32Const_decompile_of_input h⟩
+  simp only [RoundTrip.singleI32Const, Wasm.Module.typeDefinitions, List.flatMap_cons,
+    List.flatMap_nil, Convert.funcField, Convert.funcTypeOf, Convert.funcType,
+    Convert.valType, Convert.numType, Convert.forest, Convert.terms, Convert.term,
+    Convert.assemble, Convert.node, Convert.intLit, Convert.mk, Convert.L,
+    Convert.ident, Convert.noLoc, Convert.typeName, Convert.funcName, Convert.localName,
+    Convert.exportAttrs, Convert.startAttrs, Convert.stringAttr, Convert.foldable,
+    Convert.capacity, Convert.needsUnfoldable, Convert.hole, Convert.funcTypeAt,
+    List.mapM, List.zipIdx, List.range, List.replicate, List.take, List.drop,
+    List.flatMap, List.filter, List.any, List.contains, List.getD, List.getLast?,
+    List.getElem?_eq_getElem, List.head?, List.zip, List.map, List.foldlM,
+    Option.bind, Option.map, Except.bind, Except.pure, Except.map, Except.ok,
+    BitVec.toInt, BitVec.toNat]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip

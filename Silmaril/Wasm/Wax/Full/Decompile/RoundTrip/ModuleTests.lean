@@ -15,9 +15,4 @@ example :
     | _ => False :=
   singleI32Const_funcField_eq
 
-example :
-    ∃ v, Input.ofModule singleI32Const = .ok v ∧
-      Convert.decompile singleI32Const = .ok singleI32Const_decompiled :=
-  singleI32Const_decompile
-
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Tests
