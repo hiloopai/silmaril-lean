@@ -6,6 +6,8 @@ import Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard.Pure
 import Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard.Arena
 public import Silmaril.Cerberus.Core.MemoryTrace.Defs
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
+public import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Defs
+import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 import Silmaril.Cerberus.Mem.InitializedInt.Thms
 
 public section
@@ -15,7 +17,7 @@ open Silmaril.Cerberus Core Core.Dynamics
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
 open Silmaril.Compile.Core.Verified.ConvInt
-open MemoryTrace
+open MemoryTrace IntSlot
 
 private theorem ePlain (e : EE) (env : Env) : Interleave.Plain (.effectExpr e env) :=
   ⟨(fun _ h => nomatch h), (fun _ _ _ h => nomatch h)⟩
@@ -70,7 +72,7 @@ theorem branchTrace (file : Program) (labels : Labels) (env : Env) (m : Mem.Conc
 /-- From the actual erased procedure entry to the entry of the selected arm,
 using the real arenas, weak binders, bound frame, and truth-case continuation.
 The arm itself has not run at this endpoint. -/
-theorem tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+theorem linkArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
     (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
     (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
@@ -82,7 +84,7 @@ theorem tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
     let env₂ := extendEnv [(p.guardSym,Dynamics.boolean taken)] env₁
     let k := [.strongBind p.afterBranchPat p.ret env, .strongBind p.procedurePat p.save env,
       .procedureReturn (Map.ofList (saves e.body).reverse)]
-    ∃ m', MemoryTrace.Run file labels (e.entry base m id addr) ["Load"]
+    ∃ m', LinkedStep file labels id addr .read value (e.entry base m id addr)
         ⟨.effectExpr (if taken then p.yes else p.no) env₂,k,m'⟩ ∧
       Mem.Concrete.InitializedInt.Holds m' id addr value := by
   dsimp only
@@ -150,8 +152,17 @@ theorem tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
       (ann : List Annot) : Mem.Concrete.InitializedInt.Holds (SeqReach.focusMemory ann mem) id addr value := by
     rw [SeqReach.focusMemory_shape ann mem]
     exact h.location _
-  have path := first.trans (second.trans (cond.trans (bound.trans
-    (hresult.thenSilent (pop.trans (bindCond.trans (enterTruth.trans (truthRun.trans (bindTest.trans branch)))))))))
-  exact ⟨_, path.sound, preserve (preserve (preserve footprint _) _) _⟩
+  have path := (hresult.pre (first.trans (second.trans (cond.trans bound)))).post
+    (pop.trans (bindCond.trans (enterTruth.trans (truthRun.trans (bindTest.trans branch)))))
+  exact ⟨_, path, preserve (preserve (preserve footprint _) _) _⟩
+
+theorem tracesArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+    (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
+    (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
+    (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
+    ∃ m', MemoryTrace.Run file labels (e.entry base m id addr) ["Load"] (s.armEntry base m' id addr value) ∧
+      Mem.Concrete.InitializedInt.Holds m' id addr value := by
+  obtain ⟨m',link,held⟩ := linkArm s file labels base initialized literalFits runtime
+  exact ⟨m', link.local.sound, held⟩
 
 end Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard

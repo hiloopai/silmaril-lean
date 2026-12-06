@@ -1,7 +1,7 @@
 module
 
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -20,6 +20,7 @@ private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Progra
     (p : Prepared c file seed base) (k : p.Skeleton u es) (rows : List (Fin 5))
     (arm : Fin 5) (returnValue : Int) : IO Unit := do
   let some q := TypedBranch.Initialized.RankedCut.check p k 0 | throw (IO.userError "ranked cut")
+  have _raw : ∃ m, Completed q ∅ m := q.replays ∅
   let x := fixed p q.operations 0
   let w := WitnessSmt.RankedReplay.canonical q.operations x
   unless WitnessSmt.RankedReplay.Carrier.rows x == rows && w.rf 1 == 0 && w.rf 4 == arm &&

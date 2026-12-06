@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Store.Defs
+public import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Defs
+import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Thms
 import Silmaril.Proofs.Compiler.Core.GlobalBranch.Store.Lift
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
@@ -9,7 +11,7 @@ import Silmaril.Cerberus.Mem.InitializedInt.Thms
 @[expose] public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
 
-open Core Core.Dynamics Core.PureEval Mem.Concrete MemoryTrace
+open Core Core.Dynamics Core.PureEval Mem.Concrete MemoryTrace IntSlot
 open Silmaril.Compile.Core.Verified.ConvInt
 
 private theorem callKey (file : Program) (f g : Sym) (key : f.key = g.key)
@@ -70,7 +72,9 @@ theorem CheckedArm.run {c : Capture} {e : Erased c} {s : SelectedPrefix e} {take
     ∃ written before after, InitializedInt.Holds written id addr a.arm.literal ∧
       Run file labels ⟨.effectExpr (if taken then s.spine.yes else s.spine.no) env,k,m⟩ [] before ∧
       (lts file labels).Tr before (.memory "Store") after ∧ ArmCommit addr a.arm.literal before after ∧
-      Run file labels after [] ⟨.value .unit,k,written⟩ := by
+      Run file labels after [] ⟨.value .unit,k,written⟩ ∧
+      LinkedStep file labels id addr (.write a.arm.literal fits) old
+        ⟨.effectExpr (if taken then s.spine.yes else s.spine.no) env,k,m⟩ ⟨.value .unit,k,written⟩ := by
   let b := a.arm
   let disc : Pattern Sym := .mk a.discardAnn (.base (none,.loaded .integer))
   let outer := Frame.strongBind disc b.tail env :: k
@@ -117,7 +121,7 @@ theorem CheckedArm.run {c : Capture} {e : Erased c} {s : SelectedPrefix e} {take
     change (extendEnv [(b.pointerBinder,ptr)] (extendEnv [(b.valueBinder,val)] env)).lookup z = some val
     rw [lookup_one_other (fun bad => a.distinct (bad.symm.trans key))]
     exact lookup_one key
-  obtain ⟨written,hw,front,store,commit,back⟩ := liftedStoreSplit file labels env' ready b.storeAnn b.objectAnn b.joinPatAnn
+  obtain ⟨written,hw,front,store,commit,back,link⟩ := liftedStoreSplit file labels env' ready b.storeAnn b.objectAnn b.joinPatAnn
     b.loc b.ty b.ptrExpr b.storeValue b.result env' outer (focusHolds _ (focusHolds _ held)) fits
     (fun _ => .val) (fun _ => .sym ptrFound) (fun mem => checkedLoadedEval file (tagsOf file mem) env' loaded fits valFound a.storeOK)
     (SeqReach.focusMemory b.resultAnn) (fun h => focusHolds _ h) (fun mem frames =>
@@ -130,7 +134,28 @@ theorem CheckedArm.run {c : Capture} {e : Erased c} {s : SelectedPrefix e} {take
   have tail : Local file labels false ⟨.effectExpr b.tail env,k,written⟩ [] ⟨.value .unit,k,finish⟩ :=
     effectPureLocal file labels b.unitAnn (fun _ => .val)
   rw [← a.actual]
-  exact ⟨finish,_,_,focusHolds _ hw,pre.sound.trans front,store,commit,back.trans ((Local.single discard).trans tail).sound⟩
+  have leave := (Local.single discard).trans tail
+  exact ⟨finish,_,_,focusHolds _ hw,pre.sound.trans front,store,commit,back.trans leave.sound,
+    (link.pre pre).post leave⟩
+
+theorem CheckedArm.linkStoreProof {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}
+    (a : CheckedArm s (old == c.reader.compare)) (file : Program) (labels : Labels) (base : Env)
+    {m : Mem.Concrete.State} {id addr : Int} (held : InitializedInt.Holds m id addr old)
+    (fits : IsInt a.arm.literal)
+    (runtime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
+    ∃ written, InitializedInt.Holds written id addr a.arm.literal ∧
+      LinkedStep file labels id addr (.write a.arm.literal fits) old
+        (s.armEntry base m id addr old) (s.afterArm base written id addr old) := by
+  let env := extendEnv [(c.projection.global.name, .object (.pointer (.allocated id addr)))] base
+  let env₂ := extendEnv [(s.spine.guardSym, Dynamics.boolean (old == c.reader.compare))]
+    (extendEnv [(s.spine.condition, specified (if old == c.reader.compare then 0 else 1))] env)
+  have global : env₂.lookup a.arm.globalRef = some (.object (.pointer (.allocated id addr))) := by
+    dsimp only [env₂]
+    rw [lookup_one_other a.notTest, lookup_one_other a.notCondition]
+    exact lookup_one a.globalKey
+  obtain ⟨written,_,_,hnew,_,_,_,_,link⟩ :=
+    a.run file labels env₂ (s.armEntry base m id addr old).stack global held fits runtime
+  exact ⟨written,hnew,link⟩
 
 /-- From entry to completion of the selected arm, the guard load precedes the
 single actual Store and there are no memory operations after it in the arm. -/
@@ -157,7 +182,7 @@ theorem CheckedArm.tracesStoreProof {c : Capture} {e : Erased c} {s : SelectedPr
     (extendEnv [(s.spine.condition, specified (if old == c.reader.compare then 0 else 1))] env)
   have global : env₂.lookup a.arm.globalRef = some (.object (.pointer (.allocated id addr))) :=
     found (lookup_one a.globalKey)
-  obtain ⟨written,before,after,hnew,front,store,commit,back⟩ :=
+  obtain ⟨written,before,after,hnew,front,store,commit,back,_⟩ :=
     a.run file labels env₂ entered.stack global slot storeFits loadedRuntime
   exact ⟨written,before,after,hnew,guard.trans front,store,commit,back⟩
 

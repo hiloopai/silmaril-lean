@@ -15,6 +15,19 @@ theorem SelectedReturn.occurrence {c : Capture} {e : Erased c} {s : SelectedPref
     CoreActionMetadata.occurrences [0,1] s.spine.ret = [(c.reader.resultPath, finalAction r.load)] :=
   r.occurrenceProof
 
+theorem SelectedReturn.linkReturn {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+    (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
+    (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
+    (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
+    (runtime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
+    ∃ final, MemoryTrace.IntSlot.LinkedStep file labels id addr .read value (s.afterArm base m id addr old)
+      ⟨.value (specified value),[],final⟩ ∧ Mem.Concrete.InitializedInt.Holds final id addr value :=
+  r.linkReturnProof arms file labels base held fits runtime
+
+theorem returnTerminal (file : Program) (labels : Labels) (value : Int) (m : Mem.Concrete.State) :
+    Run file labels ⟨.value (specified value),[],m⟩ [] (definedReturn value m) :=
+  returnTerminalProof file labels value m
+
 /-- From the real post-arm continuation, read the written slot and transfer to
 its lexical saved return. No other memory operation occurs in this segment. -/
 theorem SelectedReturn.tracesReturn {c : Capture} {e : Erased c} {s : SelectedPrefix e}

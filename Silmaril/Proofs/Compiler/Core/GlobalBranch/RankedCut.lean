@@ -93,7 +93,15 @@ def serialProof (q : Checked p k t) : SerialStructure q.operations (fixed p q.op
     sameSlot := s.sameSlot
     noAsw := s.noAsw }
 
-private theorem cutRows (q : Checked p k t) :
+theorem serialReadsProof (q : Checked p k t) (i : Rank 4) : (serialProof q).readValue i = readValue p i := by
+  unfold serialProof
+  exact Eq.symm (Eq.refl _)
+
+theorem serialWritesProof (q : Checked p k t) (i : Rank 4) : (serialProof q).writeValue i = q.operations.payload i := by
+  unfold serialProof
+  exact Eq.symm (Eq.refl _)
+
+theorem cutRows (q : Checked p k t) :
     Carrier.rows (fixed p q.operations t) =
       if p.shape.body.taken p.readValues then [1,2,4] else [1,3,4] := by
   have a0 : (fixed p q.operations t).active 0 = true := cutActive q 0

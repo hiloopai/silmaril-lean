@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Guard.Defs
+public import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Defs
 public import Silmaril.Cerberus.Core.SeqReach.Defs
 public import Silmaril.Cerberus.Core.MemoryTrace.Defs
 public import Silmaril.Cerberus.Mem.InitializedInt.Defs
@@ -29,6 +30,15 @@ theorem effectPureLocal (file : Program) (labels : Labels) (ann : List Annot)
     MemoryTrace.Local file labels false ⟨.effectExpr (.mk ann (.pure p)) env,k,m⟩ []
       ⟨.value v,k,SeqReach.focusMemory ann m⟩ :=
   Proofs.Compiler.Core.GlobalBranch.Guard.effectPureLocal file labels ann eval
+
+theorem SelectedPrefix.linkArm {c : Capture} {e : Erased c} (s : SelectedPrefix e)
+    (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr value : Int}
+    (initialized : Mem.Concrete.InitializedInt.Holds m id addr value)
+    (literalFits : IsInt c.reader.compare) (runtime : isConvInt file c.reader.integerConverter = true) :
+    ∃ m', MemoryTrace.IntSlot.LinkedStep file labels id addr .read value
+      (e.entry base m id addr) (s.armEntry base m' id addr value) ∧
+      Mem.Concrete.InitializedInt.Holds m' id addr value :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.linkArm s file labels base initialized literalFits runtime
 
 /-- From the actual erased entry, there is a Raw derivation to the selected
 arm whose entire memory-label subsequence is the single guard load. -/
@@ -71,6 +81,15 @@ theorem localFocus (file : Program) (labels : Labels) (ann : List Annot)
       else .next (.setLocation (SeqReach.focusMemory ann m).currentLocation c') k') :
     MemoryTrace.Local file labels false ⟨c,k,m⟩ [] ⟨c',k',SeqReach.focusMemory ann m⟩ :=
   Proofs.Compiler.Core.GlobalBranch.Guard.localFocus file labels ann plain req
+
+theorem loadLink (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
+    {m : Mem.Concrete.State} {id addr value : Int}
+    (global : env.lookup s.globalRef = some (.object (.pointer (.allocated id addr))))
+    (key : s.pointer.key = s.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
+    MemoryTrace.IntSlot.LinkedStep file labels id addr .read value ⟨.effectExpr (loadTaskExpr s) env, k, m⟩
+      ⟨.value (specified value), .annotations [⟨k.findSome? (fun | .excluded n => some n | _ => none),
+        [], false, addr, 4⟩] :: k, {loadFocused s m with lastUsed := some id}⟩ :=
+  Proofs.Compiler.Core.GlobalBranch.Guard.loadLinked s file labels env k global key initialized
 
 theorem loadLocal (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
     {m : Mem.Concrete.State} {id addr value : Int}

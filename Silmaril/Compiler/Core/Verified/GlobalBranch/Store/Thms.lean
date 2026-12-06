@@ -17,6 +17,16 @@ theorem CheckedArm.occurrence {c : Capture} {e : Erased c} {s : SelectedPrefix e
       [(storePath (c := c) taken, a.arm.action)] :=
   a.occurrenceProof
 
+theorem CheckedArm.linkStore {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}
+    (a : CheckedArm s (old == c.reader.compare)) (file : Program) (labels : Labels) (base : Env)
+    {m : Mem.Concrete.State} {id addr : Int} (held : InitializedInt.Holds m id addr old)
+    (fits : IsInt a.arm.literal)
+    (runtime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
+    ∃ written, InitializedInt.Holds written id addr a.arm.literal ∧
+      IntSlot.LinkedStep file labels id addr (.write a.arm.literal fits) old
+        (s.armEntry base m id addr old) (s.afterArm base written id addr old) :=
+  a.linkStoreProof file labels base held fits runtime
+
 /-- From entry to completion of the selected arm, the guard load precedes the
 single actual Store and there are no memory operations after it in the arm. -/
 theorem CheckedArm.tracesStore {c : Capture} {e : Erased c} {s : SelectedPrefix e} {old : Int}

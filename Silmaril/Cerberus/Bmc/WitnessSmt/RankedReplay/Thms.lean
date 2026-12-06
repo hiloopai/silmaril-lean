@@ -48,6 +48,9 @@ theorem Linked.terminalSource (l : Linked c x) :
     x.active j = true ∧ (x.kind j).isWrite = true ∧
       ∀ i, x.active i = true → (x.kind i).isWrite = true → i ≤ j := terminalSourceProof l
 
+theorem Linked.observations (l : Linked c x) (pass : Passes x w) :
+    readValues c.initial (c.ops x) = l.reads.map Prod.snd := observationsProof l pass
+
 /-- The accepted model's reads, in active rank order, are realized by one Raw
 trace. The concrete ending slot holds the latest active write's linked value. -/
 theorem Linked.agreement (l : Linked c x) (pass : Passes x w)

@@ -3,13 +3,14 @@ module
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Return.Defs
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Store.Thms
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
+import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 import Silmaril.Cerberus.Mem.InitializedInt.Thms
 import Silmaril.Compiler.Core.Source.PureArena.Thms
 
 @[expose] public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
 
-open Core Core.Dynamics Core.PureEval MemoryTrace
+open Core Core.Dynamics Core.PureEval MemoryTrace IntSlot
 open Silmaril.Compile.Core.Verified.ConvInt
 
 theorem SelectedReturn.occurrenceProof {c : Capture} {e : Erased c} {s : SelectedPrefix e} (r : SelectedReturn s) :
@@ -51,12 +52,13 @@ private theorem pValue (v : Val) : Interleave.Plain (.value v) :=
 
 /-- From the real post-arm continuation, read the written slot and transfer to
 its lexical saved return. No other memory operation occurs in this segment. -/
-theorem SelectedReturn.tracesReturnProof {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+theorem SelectedReturn.linkReturnProof {c : Capture} {e : Erased c} {s : SelectedPrefix e}
     (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
     (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
     (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
     (runtime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
-    ∃ final, Run file labels (s.afterArm base m id addr old) ["Load"] (definedReturn value final) ∧
+    ∃ final, LinkedStep file labels id addr .read value (s.afterArm base m id addr old)
+      ⟨.value (specified value),[],final⟩ ∧
       Mem.Concrete.InitializedInt.Holds final id addr value := by
   let ctl := r.ctl
   let p := s.spine
@@ -84,7 +86,7 @@ theorem SelectedReturn.tracesReturnProof {c : Capture} {e : Erased c} {s : Selec
     .next (by simp [bind, kr, requestAux, awaitsScheduling]) (pEffect _ _)
   have bound : MemoryTrace.Step file labels false ⟨.effectExpr box env,kr,m⟩ none
       ⟨.effectExpr inner env,k,m⟩ := .next (by simp [box, k, requestAux, awaitsScheduling]) (pEffect _ _)
-  have go := loadLocal r.load file labels env k (lookup_one r.globalKey) r.pointerKey held
+  have go := loadLink r.load file labels env k (lookup_one r.globalKey) r.pointerKey held
   let read := {loadFocused r.load m with lastUsed := some id}
   let v := specified value
   let a : Access := ⟨k.findSome? (fun | .excluded n => some n | _ => none),[],false,addr,4⟩
@@ -126,21 +128,34 @@ theorem SelectedReturn.tracesReturnProof {c : Capture} {e : Erased c} {s : Selec
       ⟨.value v,[boundary],last⟩ := effectPureLocal file labels ctl.ann.savedBody (fun _ => .sym (lookup_one r.savedKey))
   have ret : MemoryTrace.Step file labels false ⟨.value v,[boundary],last⟩ none ⟨.value v,[],last⟩ :=
     .next (by simp [boundary, requestAux, awaitsScheduling]) (pValue _)
-  have endTr : (lts file labels).Tr ⟨.value v,[],last⟩ (.terminal (.defined v)) (definedReturn value last) := by
-    apply Dynamics.Step.respond (by intro o h; cases h)
-    simpa [request, requestAux, awaitsScheduling, definedReturn, v] using
-      (Respond.end_ (mem := last) (o := .defined v))
-  have path := ((Local.single start).silentTail epilogue |>.silentTail result |>.silentTail bound).trans
-    ((go.silentTail pop |>.silentTail toRun).thenSilent (transfer.trans ((convert.silentTail jump).trans
-      (saved.silentTail ret))))
-  have ending : Run file labels ⟨.value v,[],last⟩ [] (definedReturn value last) :=
-    ⟨_, .stepL endTr .refl, rfl⟩
+  have front := (Local.single start).silentTail epilogue |>.silentTail result |>.silentTail bound
+  have back := ((Local.single pop).silentTail toRun).trans
+    (transfer.trans ((convert.silentTail jump).trans (saved.silentTail ret)))
   have hLast : Mem.Concrete.InitializedInt.Holds last id addr value := by
     dsimp only [last, focused, read, loadFocused]
     rw [SeqReach.focusMemory_shape ctl.ann.savedBody, SeqReach.focusMemory_shape ctl.ann.transfer,
       SeqReach.focusMemory_shape r.load.loadAnn, SeqReach.focusMemory_shape r.load.pureAnn]
     exact ⟨held.aligned, ⟨held.live.alive,held.live.found⟩,held.bounded,held.bytes,held.plain⟩
-  exact ⟨last,path.sound.trans ending,hLast⟩
+  exact ⟨last,(go.pre front).post back,hLast⟩
+
+theorem returnTerminalProof (file : Program) (labels : Labels) (value : Int) (m : Mem.Concrete.State) :
+    Run file labels ⟨.value (specified value),[],m⟩ [] (definedReturn value m) := by
+  have endTr : (lts file labels).Tr ⟨.value (specified value),[],m⟩ (.terminal (.defined (specified value)))
+      (definedReturn value m) := by
+    apply Dynamics.Step.respond (by intro o h; cases h)
+    simpa [request, requestAux, awaitsScheduling, definedReturn] using
+      (Respond.end_ (mem := m) (o := .defined (specified value)))
+  exact ⟨_,.stepL endTr .refl,rfl⟩
+
+theorem SelectedReturn.tracesReturnProof {c : Capture} {e : Erased c} {s : SelectedPrefix e}
+    (r : SelectedReturn s) (arms : ∀ b, CheckedArm s b)
+    (file : Program) (labels : Labels) (base : Env) {m : Mem.Concrete.State} {id addr old value : Int}
+    (held : Mem.Concrete.InitializedInt.Holds m id addr value) (fits : IsInt value)
+    (runtime : isConvLoadedIntUsing file c.projection.converter c.reader.integerConverter = true) :
+    ∃ final, Run file labels (s.afterArm base m id addr old) ["Load"] (definedReturn value final) ∧
+      Mem.Concrete.InitializedInt.Holds final id addr value := by
+  obtain ⟨last,link,h⟩ := r.linkReturnProof arms file labels base held fits runtime
+  exact ⟨last,link.local.sound.trans (returnTerminalProof file labels value last),h⟩
 
 /-- Chosen-schedule adequacy from actual erased entry to the defined Raw
 ending. The single store transition is exposed inside the same trace split. -/

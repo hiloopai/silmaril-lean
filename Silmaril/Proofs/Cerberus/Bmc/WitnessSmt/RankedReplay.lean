@@ -214,6 +214,12 @@ private theorem erasePlan {file : Dynamics.Program} {labels : Labels} {id addr :
   | nil => exact .nil _
   | cons segment _ ih => exact .cons segment ih
 
+theorem observationsProof (l : Linked c x) (pass : Passes x w) :
+    readValues c.initial (c.ops x) = l.reads.map Prod.snd := by
+  have values := traceValues (c := c) c.initial (Carrier.rows x) l.readValue
+    (fun pre r post sp rd => (readAtProof l pass pre post r sp rd).2.2)
+  simpa [Carrier.ops, Linked.reads, List.map_map, Function.comp_def] using values
+
 theorem agreementProof (l : Linked c x) (pass : Passes x w) {file : Dynamics.Program} {labels : Labels}
     {id addr : Int} {a b : Cursor} (p : SegmentPlan c file labels id addr a (Carrier.rows x) b)
     {m : Mem.Concrete.State} (h : InitializedInt.Holds m id addr c.initial) :
@@ -221,10 +227,8 @@ theorem agreementProof (l : Linked c x) (pass : Passes x w) {file : Dynamics.Pro
         (b.at m') (l.writeValue (c.source (Carrier.rows x))) ∧
       Core.MemoryTrace.Run file labels (a.at m) ((c.ops x).map Op.label) (b.at m') ∧
       InitializedInt.Holds m' id addr (l.writeValue (c.source (Carrier.rows x))) := by
-  have values := traceValues (c := c) c.initial (Carrier.rows x) l.readValue
-    (fun pre r post sp rd => (readAtProof l pass pre post r sp rd).2.2)
-  have observations : readValues c.initial ((Carrier.rows x).map c.op) = l.reads.map Prod.snd := by
-    simpa [Linked.reads, List.map_map, Function.comp_def] using values
+  have observations : readValues c.initial ((Carrier.rows x).map c.op) = l.reads.map Prod.snd :=
+    observationsProof l pass
   obtain ⟨m', rr, trace, hf⟩ := replay (erasePlan p) h
   have last := terminalSourceProof l
   have value := (l.writeOperand last.1 last.2.1).2

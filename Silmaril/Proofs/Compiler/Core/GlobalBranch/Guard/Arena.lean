@@ -8,6 +8,8 @@ import Silmaril.Cerberus.Mem.InitializedInt.Thms
 import Silmaril.Cerberus.Core.SeqReach.Defs
 public import Silmaril.Cerberus.Core.MemoryTrace.Defs
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
+public import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Defs
+import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 
 public section
 namespace Silmaril.Proofs.Compiler.Core.GlobalBranch.Guard
@@ -17,38 +19,60 @@ open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
 open Silmaril.Compile.Core.Verified.ConvInt
-open Interleave MemoryTrace
+open Interleave MemoryTrace IntSlot
 
 /-- After the supplied operand tasks actually run in the arena, use the real
 weak frame, retaining their access annotations and resulting memory. -/
-theorem bindTracedArena {ci : Sym} (s : PairStage ci) (file : Program) (labels : Labels)
-    {env : Env} {m m' : Mem.Concrete.State} {k : List Frame} {x y : Int} {xs ys : List Access} {names : List String}
-    (runs : MemoryTrace.Tasks file labels false (.effectBind s.binding (.mk s.pureAnn (.pure s.tail)) env :: k)
-      (Interleave.unseqTasks [s.left,s.right] env) m names [(0, specified x, xs),(1,specified y,ys)] m')
-    (reads : ∀ a ∈ xs ++ ys, a.write = false) :
-    MemoryTrace.Local file labels false ⟨.effectExpr s.body env, k, m⟩ names
+theorem bindRoutedArena {ci : Sym} (s : PairStage ci) (file : Program) (labels : Labels)
+    {env : Env} {m mid m' : Mem.Concrete.State} {k ks : List Frame} {x y old id addr : Int} {xs : List Access}
+    (right : Task file labels false ⟨.effectExpr s.right env, [], m⟩ [] (specified y) [] mid)
+    (left : LinkedStep file labels id addr .read old ⟨.effectExpr s.left env,[],mid⟩ ⟨.value (specified x),ks,m'⟩)
+    (idle : controlHasCCall (.effectExpr s.left env) [] = false)
+    (access : annotationsOnly ks = some xs) (reads : ∀ a ∈ xs, a.write = false) :
+    LinkedStep file labels id addr .read old ⟨.effectExpr s.body env, k, m⟩
       ⟨.effectExpr (.mk s.pureAnn (.pure s.tail)) (extendEnv [(s.lhs,specified x),(s.rhs,specified y)] env),
-        .annotations (xs ++ ys) :: k, m'⟩ := by
+        .annotations xs :: k, m'⟩ := by
   let finish : EE := .mk s.pureAnn (.pure s.tail)
   let stack := .effectBind s.binding finish env :: k
   have enter : requestAux file labels m (.effectExpr s.body env) k false =
       .next (.effectExpr (.mk s.arenaAnn (.unseq [s.left,s.right])) env) stack := by
     simp [PairStage.body, requestAux, awaitsScheduling, stack, finish]
-  have hr := MemoryTrace.unseq file labels (ann := s.arenaAnn) runs (by
-    simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro a (rfl | rfl) b hb
-    · exact reads b (List.mem_append_left _ hb)
-    · exact reads b (List.mem_append_right _ hb))
+  let pending : List (Nat × (Control × List Frame)) := [(0,.effectExpr s.left env,[])]
+  have hp : Pending pending 1 := ⟨by simp [pending], by
+    intro t ht
+    simp [pending] at ht
+    subst t
+    exact activeCall_effectExpr _ _⟩
+  have flag : taskFlag false stack pending = false := by simp [taskFlag, pending, idle]
+  have rhs : Local file labels false
+      ⟨.interleave [] (unseqTasks [s.left,s.right] env),stack,m⟩ []
+      ⟨.interleave [(1,specified y,[])] pending,stack,mid⟩ :=
+    driveLast file labels hp (flag.symm ▸ right)
+  have hp₀ : Pending [] 0 := by constructor <;> simp
+  have lhs := left.drive (k := stack) (done := [(1,specified y,[])]) hp₀
+    (show taskFlag false stack [] = false by simp [taskFlag]) access
+  let out : List (Nat × (Val × List Access)) := [(0,specified x,xs),(1,specified y,[])]
+  have safe : NoRace out := noRace_of_reads (by
+    intro t ht a ha
+    simp only [out, List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl
+    · exact reads a ha
+    · simp at ha)
+  have finishArena : MemoryTrace.Step file labels false ⟨.interleave out [],stack,m'⟩ none
+      ⟨.value (.tuple [specified x,specified y]),.annotations xs :: stack,m'⟩ := by
+    refine MemoryTrace.Step.next ?_ ⟨(fun _ h => nomatch h),(fun _ _ _ h => nomatch h)⟩
+    simpa [out] using requestAux_end file labels m' out stack false safe (by simp [out])
   have resume : requestAux file labels m' (.value (.tuple [specified x,specified y]))
-      (.annotations (xs ++ ys) :: stack) false =
+      (.annotations xs :: stack) false =
       .next (.effectExpr finish (extendEnv [(s.lhs,specified x),(s.rhs,specified y)] env))
-        (.annotations (xs ++ ys) :: k) := by
+        (.annotations xs :: k) := by
     simp [requestAux, awaitsScheduling, stack, finish, s.matchPair]
   have plain (e : EE) (en : Env) : Interleave.Plain (.effectExpr e en) :=
     ⟨(fun _ h => nomatch h), (fun _ _ _ h => nomatch h)⟩
-  refine .head (.next enter (plain _ _)) ?_
-  simp only [List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hr
-  exact hr.silentTail (.next resume (plain _ _))
+  have setup := (Local.single (.next enter (plain _ _))).silentTail
+    (.next (requestAux_unseq file labels m s.arenaAnn [s.left,s.right] env stack false) (plain_interleave _ _))
+  exact (LinkedStep.pre (setup.trans rhs) lhs).post
+    ((Local.single finishArena).silentTail (.next resume (plain _ _)))
 
 private theorem plainEffect (b : EE) (env : Env) : Plain (.effectExpr b env) :=
   ⟨(fun _ h => nomatch h), (fun _ _ _ h => nomatch h)⟩
@@ -81,11 +105,11 @@ theorem parseLoad_eq {e : EE} {s : BodyRead.Load} (checked : parseLoad e = some 
   · cases checked; rfl
   · cases checked
 
-theorem loadLocal (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
+theorem loadLinked (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
     {m : Mem.Concrete.State} {id addr value : Int}
     (global : env.lookup s.globalRef = some (.object (.pointer (.allocated id addr))))
     (key : s.pointer.key = s.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
-    Local file labels false ⟨.effectExpr (loadTaskExpr s) env, k, m⟩ ["Load"]
+    LinkedStep file labels id addr .read value ⟨.effectExpr (loadTaskExpr s) env, k, m⟩
       ⟨.value (specified value), .annotations [⟨k.findSome? (fun | .excluded n => some n | _ => none),
         [], false, addr, 4⟩] :: k, {loadFocused s m with lastUsed := some id}⟩ := by
   let lit : PE := .mk s.ctypeAnn () (.val (.ctype (Mem.Concrete.intType s.objectAnn)))
@@ -117,25 +141,39 @@ theorem loadLocal (s : BodyRead.Load) (file : Program) (labels : Labels) (env : 
   let tags : Mem.Concrete.Tags := ⟨file.tagDefs, ending.enumTypes⟩
   have rd := footprint.load tags s.objectAnn
   have ac := footprint.access tags s.objectAnn
-  refine .head (.next (by simp [loadTaskExpr, left, action, lit, arg, requestAux, awaitsScheduling])
-    (plainEffect _ _)) (first.trans ?_)
-  refine .head (.next (k' := .diagnosticLocation m.currentLocation :: .effectBind s.pattern action env :: k)
-    (by simp [left, requestAux, awaitsScheduling, global, v]) (plainValue v)) ?_
-  refine .head (.next (Interleave.requestAux_value_diagnostic file labels middle v m.currentLocation _ false)
-    (plainValue v)) ?_
-  refine .head (.next (by simp [requestAux, awaitsScheduling, BodyRead.Load.pattern, matchPattern, env', v])
-    (plainEffect action env')) (second.trans ?_)
-  refine .head (.next (k' := .arguments (.memory .load) [] [arg] env' :: k)
-    (by simp [lit, requestAux, awaitsScheduling, runtimeValue, ty]) (plainValue ty)) ?_
-  refine .head (.next (k' := .arguments (.memory .load) [ty] [] env' :: k)
-    (by simp [requestAux, awaitsScheduling]) (plainPure arg env')) ?_
-  refine .head (.next (k' := .arguments (.memory .load) [ty] [] env' :: k)
-    (by simp [arg, requestAux, awaitsScheduling, hp]) (plainValue v)) ?_
-  refine .head (.next (k' := k) (by simp [requestAux, awaitsScheduling])
-    (plainApply (.memory .load) [ty,v])) ?_
-  refine .single (.memory (name := "Load") ?_)
-  simp [requestAux, awaitsScheduling, memoryRequest, ty, v, tags, rd, ac, fromMemory, specified, ending]
-  rfl
+  have front : Local file labels false ⟨.effectExpr (loadTaskExpr s) env,k,m⟩ []
+      ((Op.read.ready id addr s.objectAnn k).at ending) := by
+    refine .head (.next (by simp [loadTaskExpr, left, action, lit, arg, requestAux, awaitsScheduling])
+      (plainEffect _ _)) (first.trans ?_)
+    refine .head (.next (k' := .diagnosticLocation m.currentLocation :: .effectBind s.pattern action env :: k)
+      (by simp [left, requestAux, awaitsScheduling, global, v]) (plainValue v)) ?_
+    refine .head (.next (Interleave.requestAux_value_diagnostic file labels middle v m.currentLocation _ false)
+      (plainValue v)) ?_
+    refine .head (.next (by simp [requestAux, awaitsScheduling, BodyRead.Load.pattern, matchPattern, env', v])
+      (plainEffect action env')) (second.trans ?_)
+    refine .head (.next (k' := .arguments (.memory .load) [] [arg] env' :: k)
+      (by simp [lit, requestAux, awaitsScheduling, runtimeValue, ty]) (plainValue ty)) ?_
+    refine .head (.next (k' := .arguments (.memory .load) [ty] [] env' :: k)
+      (by simp [requestAux, awaitsScheduling]) (plainPure arg env')) ?_
+    refine .head (.next (k' := .arguments (.memory .load) [ty] [] env' :: k)
+      (by simp [arg, requestAux, awaitsScheduling, hp]) (plainValue v)) ?_
+    exact .single (.next (k' := k) (by simp [requestAux, awaitsScheduling])
+      (plainApply (.memory .load) [ty,v]))
+  refine ⟨_,_,front,.primitive footprint (.memory ?_) ?_, .refl⟩
+  · simp [Op.ready, Op.returned, Op.label, requestAux, awaitsScheduling, memoryRequest,
+      tags, rd, ac, fromMemory, ending]
+    rfl
+  · exact ⟨footprint.aligned, ⟨footprint.live.alive,footprint.live.found⟩,
+      footprint.bounded,footprint.bytes,footprint.plain⟩
+
+theorem loadLocal (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env) (k : List Frame)
+    {m : Mem.Concrete.State} {id addr value : Int}
+    (global : env.lookup s.globalRef = some (.object (.pointer (.allocated id addr))))
+    (key : s.pointer.key = s.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
+    Local file labels false ⟨.effectExpr (loadTaskExpr s) env, k, m⟩ ["Load"]
+      ⟨.value (specified value), .annotations [⟨k.findSome? (fun | .excluded n => some n | _ => none),
+        [], false, addr, 4⟩] :: k, {loadFocused s m with lastUsed := some id}⟩ :=
+  (loadLinked s file labels env k global key initialized).local
 
 theorem loadTask (s : BodyRead.Load) (file : Program) (labels : Labels) (env : Env)
     {m : Mem.Concrete.State} {id addr value : Int}
@@ -179,33 +217,21 @@ theorem tracedInnerArena {ci : Sym} (s : PairStage ci) (load : BodyRead.Load)
     (rhs : s.right = Interleave.literal ea pa (.loaded (.specified (.integer cmp))))
     (global : env.lookup load.globalRef = some (.object (.pointer (.allocated id addr))))
     (key : load.pointer.key = load.binder.key) (initialized : Mem.Concrete.InitializedInt.Holds m id addr value) :
-    ∃ l, Local file labels false ⟨.effectExpr s.body env, k, m⟩ ["Load"]
+    ∃ l, LinkedStep file labels id addr .read value ⟨.effectExpr s.body env, k, m⟩
       ⟨.effectExpr (.mk s.pureAnn (.pure s.tail))
         (extendEnv [(s.lhs,specified value),(s.rhs,specified cmp)] env),
         .annotations [⟨none, [], false, addr, 4⟩] :: k,
         {loadFocused load {m with currentLocation := l} with lastUsed := some id}⟩ := by
   have source := parseLoad_eq operand
-  have idle : controlHasCCall (.effectExpr (loadTaskExpr load) env) [] = false := by
-    simp [controlHasCCall, loadTaskExpr, hasCCall]
   obtain ⟨l, literalRuns⟩ := literalTask file labels ea pa
     (.loaded (.specified (.integer cmp))) env m
-  let finish : EE := .mk s.pureAnn (.pure s.tail)
-  let stack := Frame.effectBind s.binding finish env :: k
-  let focus := {m with currentLocation := l}
-  have loadRuns := loadTask load file labels env global key (initialized.location l)
-  have runs : Tasks file labels false stack
-      (unseqTasks [loadTaskExpr load, Interleave.literal ea pa (.loaded (.specified (.integer cmp)))] env)
-      m ["Load"] [(0, specified value, [⟨none, [], false, addr, 4⟩]), (1, specified cmp, [])]
-      {loadFocused load focus with lastUsed := some id} := by
-    change Tasks file labels false stack
-      ([(0, .effectExpr (loadTaskExpr load) env, [])] ++ [(1, _, []) ]) m ([] ++ ["Load"])
-      ([(0, specified value, [⟨none, [], false, addr, 4⟩])] ++ [(1, specified cmp, [])]) _
-    refine .snoc (first := focus) (a := []) ?_ (.snoc (ts := []) (a := ["Load"]) (b := [])
-      (first := {loadFocused load focus with lastUsed := some id}) ?_ .nil)
-    · simpa [taskFlag, idle, literal, runtimeValue, runtimeLoaded, runtimeObject, specified, focus] using literalRuns
-    · simpa [taskFlag] using loadRuns
-  rw [source, ← rhs] at runs
-  exact ⟨l, bindTracedArena s file labels runs (by simp)⟩
+  have lhs := loadLinked load file labels env [] global key (initialized.location l)
+  rw [source] at lhs
+  rw [← rhs] at literalRuns
+  have idle : controlHasCCall (.effectExpr s.left env) [] = false := by
+    rw [← source]
+    simp [controlHasCCall, loadTaskExpr, hasCCall]
+  exact ⟨l, bindRoutedArena s file labels (y := cmp) literalRuns lhs idle rfl (by simp)⟩
 
 /-- Inner arena plus the real pure continuation: a complete task for the
 outer comparison. Diagnostic and read-access data are carried through. -/
@@ -216,16 +242,16 @@ theorem innerTask {ci global : Sym} {s : PairStage ci} (ready : SelectedLoad s g
     (literalFits : Silmaril.Compile.Core.Verified.ConvInt.IsInt ready.literal)
     (runtime : Silmaril.Compile.Core.Verified.ConvInt.isConvInt file ci = true) :
     let env := extendEnv [(global, .object (.pointer (.allocated id addr)))] base
-    ∃ l, Task file labels false ⟨.effectExpr s.body env, [], m⟩ ["Load"]
-      (specified (if value == ready.literal then 1 else 0)) [⟨none, [], false, addr, 4⟩]
-      (SeqReach.focusMemory s.pureAnn {loadFocused ready.load {m with currentLocation := l} with lastUsed := some id}) := by
+    ∃ l, LinkedStep file labels id addr .read value ⟨.effectExpr s.body env, [], m⟩
+      ⟨.value (specified (if value == ready.literal then 1 else 0)), .annotations [⟨none, [], false, addr, 4⟩] :: [],
+      SeqReach.focusMemory s.pureAnn {loadFocused ready.load {m with currentLocation := l} with lastUsed := some id}⟩ := by
   let env := extendEnv [(global, .object (.pointer (.allocated id addr)))] base
   have found : env.lookup ready.load.globalRef = some (.object (.pointer (.allocated id addr))) :=
     Silmaril.Compile.Core.Verified.ConvInt.lookup_one ready.globalKey
   obtain ⟨l, arena⟩ := tracedInnerArena s ready.load file labels env (k := []) ready.operand ready.effectAnn ready.pureAnn
     ready.right_eq found ready.pointerKey initialized
-  exact ⟨l, [.annotations [⟨none, [], false, addr, 4⟩]], arena.thenSilent
-    (effectPureLocal file labels s.pureAnn (fun _ => evalTail s env runtime initialized.bounded literalFits)), rfl⟩
+  exact ⟨l, arena.post (effectPureLocal file labels s.pureAnn
+    (fun _ => evalTail s env runtime initialized.bounded literalFits))⟩
 
 theorem outerToBit {ci global : Sym} {inner : PairStage ci} (ready : SelectedLoad inner global)
     (outer : PairStage ci) (file : Program) (labels : Labels) (base : Env)
@@ -236,34 +262,27 @@ theorem outerToBit {ci global : Sym} {inner : PairStage ci} (ready : SelectedLoa
     (literalFits : Silmaril.Compile.Core.Verified.ConvInt.IsInt ready.literal)
     (runtime : Silmaril.Compile.Core.Verified.ConvInt.isConvInt file ci = true) :
     let env := extendEnv [(global, .object (.pointer (.allocated id addr)))] base
-    ∃ m', Local file labels false ⟨.effectExpr outer.body env,k,m⟩ ["Load"]
+    ∃ m', LinkedStep file labels id addr .read value ⟨.effectExpr outer.body env,k,m⟩
       ⟨.value (specified (if value == ready.literal then 0 else 1)),
         .annotations [⟨none, [], false, addr, 4⟩] :: k,m'⟩ ∧
       Mem.Concrete.InitializedInt.Holds m' id addr value := by
   let env := extendEnv [(global, .object (.pointer (.allocated id addr)))] base
-  have loadEq := parseLoad_eq ready.operand
-  have idle : controlHasCCall (.effectExpr inner.body env) [] = false := by
-    simp [PairStage.body, ← loadEq, ready.right_eq, Interleave.literal, controlHasCCall, hasCCall, loadTaskExpr]
   obtain ⟨l, zeroRuns⟩ := literalTask file labels ea pa
     (.loaded (.specified (.integer 0))) env m
   let mid := {m with currentLocation := l}
   obtain ⟨l', hinner⟩ := innerTask ready file labels base (initialized.location l) literalFits runtime
-  let finish : EE := .mk outer.pureAnn (.pure outer.tail)
-  let stack := Frame.effectBind outer.binding finish env :: k
   let last := SeqReach.focusMemory inner.pureAnn
     {loadFocused ready.load {mid with currentLocation := l'} with lastUsed := some id}
   let n : Int := if value == ready.literal then 1 else 0
   let a : Access := ⟨none, [], false, addr, 4⟩
-  have runs : Tasks file labels false stack (unseqTasks [outer.left,outer.right] env)
-      m ["Load"] [(0,specified n,[a]),(1,specified 0,[])] last := by
-    rw [left, right]
-    change Tasks file labels false stack
-      ([(0, .effectExpr inner.body env, [])] ++ [(1, _, []) ]) m ([] ++ ["Load"])
-      ([(0, specified n, [a])] ++ [(1, specified 0, [])]) last
-    refine .snoc (first := mid) (a := []) ?_ (.snoc (ts := []) (first := last) (a := ["Load"]) (b := []) ?_ .nil)
-    · simpa [taskFlag, idle, Interleave.literal, runtimeValue, runtimeLoaded, runtimeObject, specified, mid] using zeroRuns
-    · simpa [taskFlag, env, n, a, last, mid] using hinner
-  have arena := bindTracedArena outer file labels runs (by simp [a])
+  rw [← left] at hinner
+  rw [← right] at zeroRuns
+  have idle : controlHasCCall (.effectExpr outer.left env) [] = false := by
+    rw [left]
+    have loadEq := parseLoad_eq ready.operand
+    simp [PairStage.body, ← loadEq, ready.right_eq, Interleave.literal, controlHasCCall, hasCCall, loadTaskExpr]
+  have arena := bindRoutedArena outer file labels (x := n) (y := 0) (xs := [a]) (k := k)
+    zeroRuns hinner idle rfl (by simp [a])
   have hn : Silmaril.Compile.Core.Verified.ConvInt.IsInt n := by
     simp only [n]; split <;> (unfold Silmaril.Compile.Core.Verified.ConvInt.IsInt; decide)
   have hz : Silmaril.Compile.Core.Verified.ConvInt.IsInt 0 := by
@@ -273,7 +292,7 @@ theorem outerToBit {ci global : Sym} {inner : PairStage ci} (ready : SelectedLoa
     (fun _ => evalTail outer env runtime hn hz)
   have equal : (if n == 0 then (1 : Int) else 0) = (if value == ready.literal then 0 else 1) := by
     simp only [n]; split <;> decide
-  refine ⟨SeqReach.focusMemory outer.pureAnn last, arena.thenSilent (equal ▸ computed), ?_⟩
+  refine ⟨SeqReach.focusMemory outer.pureAnn last, arena.post (equal ▸ computed), ?_⟩
   have preserve {mem : Mem.Concrete.State} (h : Mem.Concrete.InitializedInt.Holds mem id addr value)
       (ann : List Annot) : Mem.Concrete.InitializedInt.Holds (SeqReach.focusMemory ann mem) id addr value := by
     rw [SeqReach.focusMemory_shape ann mem]

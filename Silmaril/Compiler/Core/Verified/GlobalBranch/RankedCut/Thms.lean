@@ -68,6 +68,16 @@ theorem Checked.noInitialPo (q : Checked p k t) (i : Rank 4) :
 
 def Checked.serial (q : Checked p k t) : SerialStructure q.operations (fixed p q.operations t) := serialProof q
 
+theorem Checked.serialReadValue (q : Checked p k t) (i : Rank 4) : q.serial.readValue i = readValue p i :=
+  serialReadsProof q i
+
+theorem Checked.serialWriteValue (q : Checked p k t) (i : Rank 4) : q.serial.writeValue i = q.operations.payload i :=
+  serialWritesProof q i
+
+theorem Checked.activeRows (q : Checked p k t) :
+    Carrier.rows (fixed p q.operations t) = if p.shape.body.taken p.readValues then [1,2,4] else [1,3,4] :=
+  cutRows q
+
 theorem Checked.readsAgree (q : Checked p k t) : q.serial.ReadsAgree := readsProof q
 
 theorem Checked.satisfiable (q : Checked p k t) : (script (fixed p q.operations t)).Sat :=

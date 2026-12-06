@@ -4,13 +4,14 @@ public import Silmaril.Compiler.Core.Verified.GlobalBranch.Store.Defs
 public import Silmaril.Cerberus.Core.MemoryTrace.Defs
 public import Silmaril.Cerberus.Mem.InitializedInt.Defs
 import Silmaril.Cerberus.Core.MemoryTrace.Thms
+public import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Defs
 import Silmaril.Cerberus.Mem.InitializedInt.Thms
 import Silmaril.Compiler.Core.Source.PureArena.Thms
 
 @[expose] public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
 
-open Core Core.Dynamics Core.PureEval Mem.Concrete MemoryTrace
+open Core Core.Dynamics Core.PureEval Mem.Concrete MemoryTrace IntSlot
 
 private theorem plainValue (v : Val) : Interleave.Plain (.value v) :=
   ⟨(fun _ h => nomatch h), (fun _ _ _ h => nomatch h)⟩
@@ -117,7 +118,10 @@ theorem liftedStoreSplit (file : Program) (labels : Labels) (env : Env) (m : Mem
         (storeCommit k (resumeMemory fresh) written addr value token) ∧
       (lts file labels).Tr (storeCommit k (resumeMemory fresh) written addr value token) (.memory "Store") after ∧
       ArmCommit addr value (storeCommit k (resumeMemory fresh) written addr value token) after ∧
-      Run file labels after [] ⟨.value (specified value), outer, written⟩ := by
+      Run file labels after [] ⟨.value (specified value), outer, written⟩ ∧
+      LinkedStep file labels id addr (.write value fits) old
+        ⟨.effectExpr start env,.effectBind (.mk patAnn (.base (none,.unit))) rhs saved :: .annotations [] :: .bound :: outer,m⟩
+        ⟨.value (specified value), outer, written⟩ := by
   dsimp only
   let start : EE := .mk effectAnn (.action (.mk .neg (.mk loc () (.store false t p v .na))))
   let positive : EE := .mk [] (.action (.mk .pos (.mk loc () (.store false t p v .na))))
@@ -151,7 +155,7 @@ theorem liftedStoreSplit (file : Program) (labels : Labels) (env : Env) (m : Mem
   obtain ⟨written, result, hnew⟩ := InitializedInt.store tags typeAnn ready id addr value (preserved hfresh).aligned (preserved hfresh).live fits
   have access : accessTyped tags ready (Mem.Concrete.intType typeAnn) (.allocated id addr) = .ok (id,addr,4) :=
     (preserved hfresh).access tags typeAnn
-  refine ⟨written, hnew, ?_, ?_, ⟨token, rfl, rfl, rfl⟩, ?_⟩
+  refine ⟨written, hnew, ?_⟩
   have args := driveSilent file labels done k (storeArgs file labels env ready exc loc t p v (ht ready) (hp ready) (hv ready))
       (by intro v hv; cases hv)
   have pend : Pending [] 0 := by constructor <;> simp
@@ -162,7 +166,10 @@ theorem liftedStoreSplit (file : Program) (labels : Labels) (env : Env) (m : Mem
       awaitsScheduling, memoryRequest, toMemory, objectMemory, Mem.Concrete.unatomic, result, access]
   have unfoldCommit := requestAux_drive_memory file labels pend ready written done "Store" prim (.value .unit)
     exc _ k false (by intro v hv; cases hv) req
-  · let ts : List (Nat × (Control × List Frame)) := [(0,.effectExpr positive env,exc)]
+  have front : Local file labels false
+      ⟨.effectExpr start env,inner :: .annotations [] :: .bound :: outer,m⟩ []
+      (storeCommit k ready written addr value token) := by
+    let ts : List (Nat × (Control × List Frame)) := [(0,.effectExpr positive env,exc)]
     have pending : Pending ts 1 := by constructor <;> simp [ts, exc, activeCall]
     have resume : Task file labels (taskFlag false k ts) ⟨.value .unit,[inner,.annotations []],fresh⟩ []
         (specified value) [] ready := by
@@ -172,11 +179,14 @@ theorem liftedStoreSplit (file : Program) (labels : Labels) (env : Env) (m : Mem
       simp [requestAux, awaitsScheduling, inner, matchPattern, extendEnv]
     have resumed := driveLast file labels pending (done := []) resume
     exact ((startStep.trans resumed).trans args |>.silentTail
-      (.choose unfoldCommit (plain_commitMemory _ _ _))).sound
-  · apply Dynamics.Step.respond (by intro o ho; cases ho)
-    simp [storeCommit, request, requestAux, awaitsScheduling]
+      (.choose unfoldCommit (plain_commitMemory _ _ _)))
+  let a : Access := ⟨some token,[],true,addr,4⟩
+  let after : Dynamics.State := ⟨.interleave done [(0,.value .unit,[.annotations [a],.excluded token])],k,written⟩
+  have step : (lts file labels).Tr (storeCommit k ready written addr value token) (.memory "Store") after := by
+    apply Dynamics.Step.respond (by intro o ho; cases ho)
+    simp [storeCommit, request, requestAux, awaitsScheduling, after, done, a]
     exact Respond.memory
-  · let a : Access := ⟨some token,[],true,addr,4⟩
+  have back : Local file labels false after [] ⟨.value (specified value),outer,written⟩ := by
     let result : List (Nat × (Val × List Access)) := [(0,.unit,[a]),(1,specified value,[])]
     have finish : Task file labels (taskFlag false k []) ⟨.value .unit,[.annotations [a],.excluded token],written⟩
         [] .unit [a] written := by
@@ -199,6 +209,13 @@ theorem liftedStoreSplit (file : Program) (labels : Labels) (env : Env) (m : Mem
         ⟨.value (specified value),.annotations [a] :: .bound :: outer,written⟩ none
         ⟨.value (specified value),outer,written⟩ :=
       .next (by simp [requestAux, awaitsScheduling]) (plainValue _)
-    exact (drive.silentTail endArena |>.silentTail strip |>.silentTail exit).sound
+    exact drive.silentTail endArena |>.silentTail strip |>.silentTail exit
+  have leaf : Routed file labels id addr (.write value fits) old
+      ⟨prim,exc,ready⟩ ⟨.value .unit,.annotations [a] :: exc,written⟩ :=
+    .primitive (ann := typeAnn) (preserved hfresh) (.memory req) hnew
+  have selected : MemoryTrace.Step file labels false ⟨.interleave done [(0,prim,exc)],k,ready⟩ none
+      (storeCommit k ready written addr value token) := .choose unfoldCommit (plain_commitMemory _ _ _)
+  exact ⟨front.sound,step,⟨token,rfl,rfl,rfl⟩,back.sound,_,_,front,
+    .commit (i := 0) (pending := []) leaf selected,back⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Guard
