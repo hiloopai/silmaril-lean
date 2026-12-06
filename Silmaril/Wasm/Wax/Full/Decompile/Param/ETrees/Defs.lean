@@ -42,9 +42,10 @@ are no conversions.
 
 `ETree.pw e` is the statement prefix and expression that production conversion gives `e`.
 Operand prefixes are combined by production's cut: `binPre`/`binArg` at binary operators and
-comparisons, and `unPre`/`unArg` at float unary operators. Hoisting therefore cascades anywhere
-in a body exactly as production does. Operands of `eqz`, `select`, calls, blocks and `if` must
-have empty prefixes (checked by `ty?`). `ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's
+comparisons, and `unPre`/`unArg` at float unary operators. On those supported paths, hoisting
+cascades at any depth exactly as production does. As an admissibility restriction of the profile
+(not a Wasm typing rule), operands of `eqz`, `select`, calls, blocks and `if` must have empty
+prefixes; `ty?` checks this. `ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's
 statement list. Functions declare no locals.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
@@ -135,8 +136,8 @@ end
 mutual
 /-- The statement prefix and expression of a tree, as production conversion computes them:
 the operands' prefixes are combined by production's cut (`binPre`/`binArg` for two operands,
-`unPre`/`unArg` under the float unary folding hazard). Nodes whose operands must have empty
-prefixes (`eqz`, `select`, calls, blocks, `if`) have an empty prefix. -/
+`unPre`/`unArg` under the float unary folding hazard). Nodes whose operands are admissible only
+with empty prefixes (`eqz`, `select`, calls, blocks, `if`) have an empty prefix. -/
 def ETree.pw : ETree → List (Instr Loc) × Instr Loc
   | .local k => ([], Convert.mk (.get (Convert.ident (Convert.localName k))))
   | .int t b => ([], litWax t b)
@@ -163,8 +164,9 @@ def ETree.ws : List ETree → List (Instr Loc)
 end
 
 mutual
-/-- The type of a tree, if it is well typed. Operands of `eqz`, `select`, calls, blocks and `if`
-must have empty prefixes (`pw.1`). -/
+/-- The type of a tree, if it is well typed and admissible. Admissibility, a restriction of this
+profile rather than of Wasm typing: operands of `eqz`, `select`, calls, blocks and `if` have
+empty prefixes (`pw.1`). -/
 def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     ETree → Option Silmaril.Wasm.NumType
   | .local k => ps[k]?

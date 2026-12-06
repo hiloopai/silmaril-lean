@@ -24,11 +24,12 @@ labels). The production `Convert.decompile` of `etreesMod fs` returns
 * distinct export names, which validation requires;
 * `paramsBounded fs`: every signature has fewer than `2 ^ 32` parameters, so local indices are
   exact;
-* `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. This
-  includes that operands of `eqz`, `select`, calls, blocks and `if` have empty statement
-  prefixes. A call
-  needs an existing callee whose parameters are exactly its operands' types. Validation needs
-  this.
+* `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. A call
+  needs an existing callee whose parameters are exactly its operands' types; validation needs
+  that. `ty?` also encodes an **admissibility** restriction of this profile, which is not a Wasm
+  typing rule: operands of `eqz`, `select`, calls, blocks and `if` must have empty statement
+  prefixes, because those nodes have no prefix composition theorem yet. Production accepts such
+  modules; they are simply outside this profile.
 
 There is no acyclicity condition. Nothing about the decompiler's output or success is assumed.
 
@@ -47,8 +48,9 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
 * every well-typed body reifies with its statement prefix (`ReifiesP`, `reifies_etreeIn`). Prefixes
   compose by production's cut (`reifiesP_bin`, `reifiesP_fbin`, `reifiesP_fcmp`, `reifiesP_icmp`,
   `reifiesP_funop`), and the function body converts to `ETree.stmts = pw.1 ++ [pw.2]`
-  (`forest_reifiedP`). So the module theorem covers production's hoisted output anywhere in a
-  body, with statement order and holes exactly as production emits them;
+  (`forest_reifiedP`). So the module theorem covers production's hoisted output on the supported
+  paths: through integer and float binary operators, comparisons and float unary operators, at
+  any depth. Statement order and holes are exactly as production emits them;
 * validation, fold, the type fields and the function fields follow.
 
 `decompile_hetero`, `decompile_recursive`, `decompile_control`, `decompile_floats`, `decompile_fops`,

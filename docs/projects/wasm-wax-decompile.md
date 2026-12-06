@@ -1141,8 +1141,9 @@ validator step and node equation.
 
 `exHoistLeft`, `exHoistRight` and `exHoistBoth` are kernel-checked nested instances.
 `Reify.Tests` checks the same three shapes against production's function body. The `ETree`
-module theorem uses it to cover hoisting anywhere in a body (next section, under the
-numeric-signature profile).
+module theorem uses it to cover hoisting on the supported paths (binary operators, comparisons
+and float unary operators, at any depth), in the next section under the numeric-signature
+profile.
 
 ### Constant-tree modules with direct calls
 
@@ -1209,10 +1210,13 @@ made of these kinds of node:
 * float unary operators on non-foldable operands, as `funopWax` (`reifies_funop`). On a foldable
   operand production hoists it. `term_funop_foldable` and `forest_funop_foldable` state that
   output exactly at the conversion level;
-* statement prefixes, anywhere in a body: `ETree.pw` computes each tree's prefix and expression by
+* statement prefixes on the supported paths (binary operators, comparisons and float unary
+  operators, at any depth): `ETree.pw` computes each tree's prefix and expression by
   production's cut (`binPre`/`binArg`, `unPre`/`unArg`). A body's field statements are
   `ETree.stmts = pw.1 ++ [pw.2]`. The proof reifies every well-typed body with `ReifiesP`. Operands
-  of `eqz`, `select`, calls, blocks and `if` must have empty prefixes. Functions declare no
+  of `eqz`, `select`, calls, blocks and `if` must have empty prefixes. This is an admissibility
+  restriction of the profile, not a Wasm typing rule; production accepts such modules. Functions
+  declare no
   locals;
 * integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
   `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,

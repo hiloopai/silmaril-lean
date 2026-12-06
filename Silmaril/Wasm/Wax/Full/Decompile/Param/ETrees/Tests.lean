@@ -177,7 +177,8 @@ def sqrtNeg : List (String × EFn) :=
 #guard onlyBody sqrtNeg ==
   some [funopWax .neg (ETree.local 0).wax, funopWax .sqrt Convert.hole]
 
--- Nested hoisting, anywhere in a body: production's cascade, as `ETree.pw` computes it.
+-- Nested hoisting on the supported paths (binary operators, comparisons, float unary operators):
+-- production's cascade, as `ETree.pw` computes it.
 def l4 : ETree := .flt .f32 0x40800000#32
 def nested : List (String × EFn) :=
   [("right", (([.float .f32], .float .f32), .fbin .f32 .add (.local 0) (.funop .f32 .sqrt l4))),
@@ -199,8 +200,9 @@ def hoistNested : List (String × EFn) :=
   [("a", (([.float .f64], .float .f64),
      .fbin .f64 .add (.hoist .f64 .sqrt (.funop .f64 .neg (.local 0))) (.local 0)))]
 #guard typesOk hoistNested && decompilesOk hoistNested && validates hoistNested
--- Out of scope: an operand with a prefix under a call, `eqz`, `select`, block or `if` is not
--- typed, although production accepts the module.
+-- Outside the admissible profile (a profile restriction, not Wasm typing): an operand with a
+-- prefix under a call, `eqz`, `select`, block or `if` is not typed, although production accepts
+-- the module.
 def callPre : List (String × EFn) :=
   [("a", (([.float .f32], .float .f32), .call 0 [.funop .f32 .sqrt l4]))]
 def eqzPre : List (String × EFn) :=
