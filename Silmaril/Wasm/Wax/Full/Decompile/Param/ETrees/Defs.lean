@@ -15,6 +15,7 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
 * `local k`: local `k`, which must be a parameter;
 * `int t b`: the integer constant `b` of type `t`;
 * `flt t b`: the float constant `b` of type `t`, decompiled as `floatWax t b`;
+* `fbin t o a b`: a float binary operator at type `t`, decompiled as `fbinWax o a b`;
 * `bin t o a b`: an integer binary operator at type `t`;
 * `call j args`: a direct call of function `j` on the operands `args`, of any numeric types;
 * `block t e`: a value-typed block `block (result t) e end`, decompiled `do T { e }`;
@@ -23,8 +24,8 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
 
 Blocks and `if`s never branch to their labels, so every tree is an inline operand.
 
-Floats appear as constants, parameters, results, call operands and block results. There are no
-float operators.
+Floats appear as constants, binary-operator results, parameters, results, call operands and
+block results. There are no float unary operators, comparisons or conversions.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
 the functions have signatures `sigs`. A call needs function `j` to exist, with parameters exactly
@@ -48,6 +49,7 @@ inductive ETree where
   | local (k : Nat)
   | int (t : Silmaril.Wasm.IntType) (b : BitVec t.width)
   | flt (t : Silmaril.Wasm.FloatType) (b : BitVec t.width)
+  | fbin (t : Silmaril.Wasm.FloatType) (o : Silmaril.Wasm.FloatBinOp) (a b : ETree)
   | bin (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntBinOp) (a b : ETree)
   | call (j : Nat) (args : List ETree)
   | block (t : Silmaril.Wasm.NumType) (body : ETree)
@@ -60,6 +62,9 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
   | .local k => ps[k]?
   | .int t _ => some (.int t)
   | .flt t _ => some (.float t)
+  | .fbin t _ a b =>
+    if a.ty? ps sigs = some (.float t) ∧ b.ty? ps sigs = some (.float t) then some (.float t)
+    else none
   | .bin t _ a b =>
     if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int t) else none
   | .call j args =>
@@ -88,6 +93,7 @@ def ETree.code : ETree → List Silmaril.Wasm.Instr
   | .local k => [.localGet ⟨Convert.idx k⟩]
   | .int t b => [.intConst t b]
   | .flt t b => [.floatConst t b]
+  | .fbin t o a b => a.code ++ b.code ++ [.floatBinOp t o]
   | .bin t o a b => a.code ++ b.code ++ [.intBinOp t o]
   | .call j args => ETree.codes args ++ [.call ⟨Convert.idx j⟩]
   | .block t e => [.block (.value (.num t)) e.code]
@@ -105,6 +111,7 @@ def ETree.wax : ETree → Instr Loc
   | .local k => Convert.mk (.get (Convert.ident (Convert.localName k)))
   | .int t b => litWax t b
   | .flt t b => floatWax t b
+  | .fbin _ o a b => fbinWax o a.wax b.wax
   | .bin _ o a b => binBody o a.wax b.wax
   | .call j args =>
     Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
@@ -125,6 +132,7 @@ def ETree.term : ETree → Fold.Term
   | .local k => .node (Fold.head (.localGet ⟨Convert.idx k⟩)) 0 [] []
   | .int t b => .node (Fold.head (.intConst t b)) 0 [] []
   | .flt t b => .node (Fold.head (.floatConst t b)) 0 [] []
+  | .fbin t o a b => .node (Fold.head (.floatBinOp t o)) 0 [a.term, b.term] []
   | .bin t o a b => .node (Fold.head (.intBinOp t o)) 0 [a.term, b.term] []
   | .call j args => .node (Fold.head (.call ⟨Convert.idx j⟩)) 0 (ETree.terms args) []
   | .block t e => .node (Fold.head (.block (.value (.num t)) e.code)) 0 [] [[e.term]]

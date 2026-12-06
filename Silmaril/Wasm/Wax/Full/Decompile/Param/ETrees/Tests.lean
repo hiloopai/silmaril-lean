@@ -20,7 +20,9 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
   nested blocks around an `if` decompiles to `etreesAst` and validates. An `if` with an `i64`
   condition fails `typesOk` and production validation.
 * Float constants: a module with negative, infinite, NaN and subnormal constants decompiles and
-  validates. A float constant under an integer operator fails `typesOk` and validation. -/
+  validates. A float constant under an integer operator fails `typesOk` and validation.
+* Float binary operators: all seven at both widths decompile and validate. An `f32` operand of
+  an `f64` operator fails `typesOk` and validation. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
 
@@ -84,6 +86,18 @@ def floats : List (String × EFn) :=
 def floatInInt : List (String × EFn) :=
   [("a", (([], .int .i32), .bin .i32 .add (.flt .f32 0#32) (.int .i32 1)))]
 #guard !typesOk floatInInt && !validates floatInInt
+
+-- Float binary operators: all seven at both widths.
+def fopsAll : List (String × EFn) :=
+  [Silmaril.Wasm.FloatBinOp.add, .sub, .mul, .div, .min, .max, .copysign].zipIdx.flatMap fun (o, i) =>
+    [(s!"d{i}", (([.float .f64, .float .f64], .float .f64), .fbin .f64 o (.local 0) (.local 1))),
+     (s!"s{i}", (([.float .f32, .float .f32], .float .f32), .fbin .f32 o (.local 1) (.local 0)))]
+#guard fopsAll.length == 14
+#guard typesOk fopsAll && decompilesOk fopsAll && validates fopsAll
+-- Mixed widths under a float operator are ill-typed and rejected by validation.
+def fopsMixed : List (String × EFn) :=
+  [("a", (([.float .f32, .float .f64], .float .f64), .fbin .f64 .add (.local 0) (.local 1)))]
+#guard !typesOk fopsMixed && !validates fopsMixed
 
 end
 

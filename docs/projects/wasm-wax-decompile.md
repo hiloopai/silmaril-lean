@@ -1168,6 +1168,7 @@ made of these kinds of node:
 * integer constants and operators;
 * direct calls whose operands may have different types;
 * value-typed `block` and `if`, which never branch to their labels;
+* float binary operators, as the explicit `fbinWax` (`reifies_fbin`);
 * float constants, as the explicit `floatWax t b` (`FloatLit.Defs`). `floatLit_eq_floatWax`
   proves that this is production `Convert.floatLit`: the magnitude literal, under `-` exactly
   when the sign bit is set, ascribed at `f32`. `reifies_float` reifies it in any context.
@@ -1198,11 +1199,12 @@ kernel-checked instances:
 * a call with `i32`, `i64` and `f64` operands;
 * recursive calls, including a zero-argument self-call;
 * nested blocks and `if`s around recursive calls;
-* negative, infinite, NaN and subnormal float constants. `ETrees.Tests` adds
+* negative, infinite, NaN and subnormal float constants;
+* all seven float binary operators, nested, at both widths (`decompile_fops`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: float operators, float text readback, multi-value results, conversions, branches to
-labels, parameter blocks, loops, render, parse, lowering, and bytes.
+Not covered: float unary operators and comparisons, float text readback, multi-value results,
+conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
 ### Byte entry for the operator-tree family
 

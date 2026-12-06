@@ -30,6 +30,8 @@ block parameters.
 * `floatLit_eq_floatWax` and `reifies_float`: a float constant of any type and bit pattern is
   reified in any context, as the explicit `floatWax t b` (`FloatLit.Defs`). This is the
   decompiler's reconstruction only, not float text readback.
+* `reifies_fbin`: a float binary operator on two reified operands of its type is reified, as the
+  explicit `fbinWax o w₁ w₂` (`FloatLit.Defs`).
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
@@ -172,6 +174,15 @@ theorem reifies_float (C : Context) (t : Silmaril.Wasm.FloatType) (b : BitVec t.
     Reifies C [.floatConst t b] (.float t) (.node (Fold.head (.floatConst t b)) 0 [] [])
       (floatWax t b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_float C t b
+
+/-- **A float binary operator on two reified operands of its type is reified**, with expression
+`fbinWax o w₁ w₂`: infix `+ - * /`, or the methods `min`, `max`, `copysign`. -/
+theorem reifies_fbin {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatBinOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Loc}
+    (ha : Reifies C ca (.float t) xa wa) (hb : Reifies C cb (.float t) xb wb) :
+    Reifies C (ca ++ cb ++ [.floatBinOp t o]) (.float t)
+      (.node (Fold.head (.floatBinOp t o)) 0 [xa, xb] []) (fbinWax o wa wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_fbin o ha hb
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

@@ -10,7 +10,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamETrees
 
 `decompile_etreesMod` covers **every** list `fs` of (export name, (signature, body)) entries. Each
 function has its own single-result numeric signature over `i32`, `i64`, `f32` and `f64`, and an
-`ETree` body made of locals, integer and float constants, integer operators, direct calls with
+`ETree` body made of locals, integer and float constants, integer and float binary operators,
+direct calls with
 heterogeneously typed operands, and value-typed `block` and `if` (which never branch to their
 labels). The production `Convert.decompile` of `etreesMod fs` returns
 `etreesAst fs`. `etreesMod_valid` proves `ModuleValid`.
@@ -34,19 +35,19 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
 * production `funcCheck` and `Stack.funcState?` build each body context from that definition;
 * in the body context, local `k` is parameter `k` and function `j` has its signature;
 * every well-typed body is reified (`Reify.Thms`: `reifies_local`, `reifies_int`, `reifies_float`,
-  `reifies_bin`,
+  `reifies_bin`, `reifies_fbin`,
   `reifies_call`, `reifies_block`, `reifies_if`). The reification holds in any context with the
   body's locals and the module's function table, so block and `if` bodies are reified in the
   actual inner context `C.withLabel [t]`;
 * validation, fold, the type fields and the function fields follow.
 
-`decompile_hetero`, `decompile_recursive`, `decompile_control` and `decompile_floats` are concrete
-instances checked by the kernel.
+`decompile_hetero`, `decompile_recursive`, `decompile_control`, `decompile_floats` and
+`decompile_fops` are concrete instances checked by the kernel.
 
 **Scope:** floats appear as constants, parameters, results, call operands and block results.
 Not covered:
 
-* float operators, multi-value results and conversions;
+* float unary operators and comparisons, multi-value results and conversions;
 * float text readback;
 * branches to labels, parameter blocks and loops;
 * render, parse, lowering and bytes.
@@ -124,5 +125,20 @@ def floatFns : List (String × EFn) :=
 operands, branches and block results. -/
 theorem decompile_floats : Convert.decompile (etreesMod floatFns) = .ok (etreesAst floatFns) :=
   decompile_etreesMod floatFns (by decide) (by decide) (by decide) (by decide)
+
+/-- Float binary operators. `f_0 : (f64, f64) → f64` is `(x_0 + x_1).copysign(x_0 / -2.0)`.
+`f_1 : (f32) → f32` is `f_1(x_0.min(1.0 : f32)) * x_0.max(x_0 - x_0)`, with a self-call. -/
+def fopsFns : List (String × EFn) :=
+  [("a", (([.float .f64, .float .f64], .float .f64),
+     .fbin .f64 .copysign (.fbin .f64 .add (.local 0) (.local 1))
+       (.fbin .f64 .div (.local 0) (.flt .f64 0xC000000000000000#64)))),
+   ("b", (([.float .f32], .float .f32),
+     .fbin .f32 .mul (.call 1 [.fbin .f32 .min (.local 0) (.flt .f32 0x3F800000#32)])
+       (.fbin .f32 .max (.local 0) (.fbin .f32 .sub (.local 0) (.local 0)))))]
+
+/-- **Kernel-checked witness: float binary operators**, all seven, at both widths, nested, with
+constants and a self-call. -/
+theorem decompile_fops : Convert.decompile (etreesMod fopsFns) = .ok (etreesAst fopsFns) :=
+  decompile_etreesMod fopsFns (by decide) (by decide) (by decide) (by decide)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

@@ -97,6 +97,15 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
       exact reifies_bin o (reifies_etreeIn fs hlen s hps C hloc hfun a _ hab.1)
         (reifies_etreeIn fs hlen s hps C hloc hfun b _ hab.2)
     · cases h
+  | .fbin t o a b, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i hab
+      simp only [Option.some.injEq] at h
+      subst h
+      exact reifies_fbin o (reifies_etreeIn fs hlen s hps C hloc hfun a _ hab.1)
+        (reifies_etreeIn fs hlen s hps C hloc hfun b _ hab.2)
+    · cases h
   | .call j args, r, h => by
     simp only [ETree.ty?] at h
     split at h
