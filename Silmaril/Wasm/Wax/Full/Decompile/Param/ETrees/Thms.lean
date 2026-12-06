@@ -10,8 +10,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamETrees
 
 `decompile_etreesMod` covers **every** list `fs` of (export name, (signature, body)) entries. Each
 function has its own single-result numeric signature over `i32`, `i64`, `f32` and `f64`, and an
-`ETree` body made of locals, integer constants and operators, direct calls with heterogeneously
-typed operands, and value-typed `block` and `if` (which never branch to their labels). The production `Convert.decompile` of `etreesMod fs` returns
+`ETree` body made of locals, integer and float constants, integer operators, direct calls with
+heterogeneously typed operands, and value-typed `block` and `if` (which never branch to their
+labels). The production `Convert.decompile` of `etreesMod fs` returns
 `etreesAst fs`. `etreesMod_valid` proves `ModuleValid`.
 
 **The hypotheses** are all explicit conditions on the input data:
@@ -32,19 +33,21 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
   (`NumSig.Thms`), and function `i` has type `i`;
 * production `funcCheck` and `Stack.funcState?` build each body context from that definition;
 * in the body context, local `k` is parameter `k` and function `j` has its signature;
-* every well-typed body is reified (`Reify.Thms`: `reifies_local`, `reifies_int`, `reifies_bin`,
+* every well-typed body is reified (`Reify.Thms`: `reifies_local`, `reifies_int`, `reifies_float`,
+  `reifies_bin`,
   `reifies_call`, `reifies_block`, `reifies_if`). The reification holds in any context with the
   body's locals and the module's function table, so block and `if` bodies are reified in the
   actual inner context `C.withLabel [t]`;
 * validation, fold, the type fields and the function fields follow.
 
-`decompile_hetero`, `decompile_recursive` and `decompile_control` are concrete instances checked
-by the kernel.
+`decompile_hetero`, `decompile_recursive`, `decompile_control` and `decompile_floats` are concrete
+instances checked by the kernel.
 
-**Scope:** floats are passed through as parameters, results, call operands and block results
-only. Not covered:
+**Scope:** floats appear as constants, parameters, results, call operands and block results.
+Not covered:
 
-* float constants or operators, multi-value results and conversions;
+* float operators, multi-value results and conversions;
+* float text readback;
 * branches to labels, parameter blocks and loops;
 * render, parse, lowering and bytes.
 -/
@@ -106,5 +109,20 @@ recursive calls. -/
 theorem decompile_control :
     Convert.decompile (etreesMod controlFns) = .ok (etreesAst controlFns) :=
   decompile_etreesMod controlFns (by decide) (by decide) (by decide) (by decide)
+
+/-- Float constants as operands. `f_0 : (f32) → f32` calls itself on `-1.5 : f32`.
+`f_1 : (f64, i32) → f64` chooses between `inf` and a self-call on a negative NaN with payload 1.
+`f_2 : () → f32` is a block around the smallest positive subnormal `f32`. -/
+def floatFns : List (String × EFn) :=
+  [("a", (([.float .f32], .float .f32), .call 0 [.flt .f32 0xBFC00000#32])),
+   ("b", (([.float .f64, .int .i32], .float .f64),
+     .ite (.float .f64) (.local 1) (.flt .f64 0x7FF0000000000000#64)
+       (.call 1 [.flt .f64 0xFFF8000000000001#64, .local 1]))),
+   ("c", (([], .float .f32), .block (.float .f32) (.flt .f32 0x00000001#32)))]
+
+/-- **Kernel-checked witness: float constants**, negative, infinite, NaN and subnormal, as call
+operands, branches and block results. -/
+theorem decompile_floats : Convert.decompile (etreesMod floatFns) = .ok (etreesAst floatFns) :=
+  decompile_etreesMod floatFns (by decide) (by decide) (by decide) (by decide)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

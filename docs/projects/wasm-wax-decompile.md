@@ -1167,7 +1167,10 @@ made of these kinds of node:
 * locals;
 * integer constants and operators;
 * direct calls whose operands may have different types;
-* value-typed `block` and `if`, which never branch to their labels.
+* value-typed `block` and `if`, which never branch to their labels;
+* float constants, as the explicit `floatWax t b` (`FloatLit.Defs`). `floatLit_eq_floatWax`
+  proves that this is production `Convert.floatLit`: the magnitude literal, under `-` exactly
+  when the sign bit is set, ascribed at `f32`. `reifies_float` reifies it in any context.
 
 `etreesMod fs` has one type per function, with function `i` at type `i`; duplicates are allowed.
 `etreesAst fs` is the explicit expected AST.
@@ -1189,13 +1192,17 @@ its signature. Every well-typed body is reified by `reifies_local`, `reifies_int
 `reifies_call`, `reifies_block` and `reifies_if`. The reification holds in any context with
 those locals and that function table, which covers block and `if` bodies in `C.withLabel [t]`.
 
-`decompile_hetero`, `decompile_recursive` and `decompile_control` are kernel-checked instances: a
-call with `i32`, `i64` and `f64` operands; recursive calls including a zero-argument self-call; and
-nested blocks and `if`s around recursive calls. `ETrees.Tests` adds
+`decompile_hetero`, `decompile_recursive`, `decompile_control` and `decompile_floats` are
+kernel-checked instances:
+
+* a call with `i32`, `i64` and `f64` operands;
+* recursive calls, including a zero-argument self-call;
+* nested blocks and `if`s around recursive calls;
+* negative, infinite, NaN and subnormal float constants. `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: float constants or operators (floats pass through only), multi-value results,
-conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
+Not covered: float operators, float text readback, multi-value results, conversions, branches to
+labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
 ### Byte entry for the operator-tree family
 

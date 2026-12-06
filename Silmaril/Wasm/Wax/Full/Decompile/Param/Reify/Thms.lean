@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamReify
 
 @[expose] public section
@@ -26,6 +27,9 @@ block parameters.
 * `reifies_local`: local `k` of any numeric type (floats included) is reified, given only its
   entry `⟨.set, nt⟩` in the context.
 * `reifies_int`: an integer constant of any type is reified in any context, as `litWax t b`.
+* `floatLit_eq_floatWax` and `reifies_float`: a float constant of any type and bit pattern is
+  reified in any context, as the explicit `floatWax t b` (`FloatLit.Defs`). This is the
+  decompiler's reconstruction only, not float text readback.
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
@@ -156,6 +160,18 @@ theorem reifies_nested : ∃ x : Fold.Term,
       (reifies_block (reifies_block (reifies_local _ 0 (by decide) (.int .i32) rfl)))
       (reifies_int _ .i32 7))
     (reifies_int exCtx .i32 2)⟩
+
+/-- **The production float printer agrees with the explicit shape** `floatWax`: the magnitude
+literal, under `-` exactly when the sign bit is set, ascribed at `f32`. -/
+theorem floatLit_eq_floatWax (t : Silmaril.Wasm.FloatType) (b : BitVec t.width) :
+    Convert.floatLit t b = floatWax t b :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.floatLit_eq_floatWax t b
+
+/-- **A float constant of any type and bit pattern is reified**, in any context. -/
+theorem reifies_float (C : Context) (t : Silmaril.Wasm.FloatType) (b : BitVec t.width) :
+    Reifies C [.floatConst t b] (.float t) (.node (Fold.head (.floatConst t b)) 0 [] [])
+      (floatWax t b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_float C t b
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

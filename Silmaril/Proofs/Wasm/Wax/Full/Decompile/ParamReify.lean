@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTree
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
 
 @[expose] public section
 
@@ -17,6 +18,8 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
   (`body_check`). The `checkInstr` step is `checkInstr_block` / `checkInstr_if`. `Stack.body`
   folds the bodies in the same context, and conversion keeps the block or `if` inline:
   capacity 0 (block) or 1 (`if`, its condition), with no block parameters.
+* `reifies_float`: a float constant is a numeric atom (`checkInstr_float`), and `Convert.floatLit`
+  is the explicit `floatWax` (`floatLit_eq_floatWax`).
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -31,7 +34,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP
 
 open Silmaril.Wasm Silmaril.Wasm.Validation Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero checkInstr_binOp assemble_bin
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero checkInstr_binOp assemble_bin popOk_nil
   checkInstr_localGet)
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeP
 
@@ -434,5 +437,50 @@ theorem reifies_if {C : Context} {cc ct ce : List Instr} {t : NumType} {xc xt xe
       Convert.needsUnfoldable, hc.noParams]
     rfl
   noParams := rfl
+
+/-! ## Float constants -/
+
+theorem floatLit_eq_floatWax : ∀ (t : FloatType) (b : BitVec t.width),
+    Convert.floatLit t b = floatWax t b
+  | .f32, b => by
+    simp only [Convert.floatLit, floatWax, ascribed, signed, floatNeg, floatMag]
+    by_cases h : (b.toNat / 2 ^ (8 + 23) % 2 == 1) = true <;> simp
+  | .f64, b => by
+    simp only [Convert.floatLit, floatWax, signed, floatNeg, floatMag]
+    by_cases h : (b.toNat / 2 ^ (11 + 52) % 2 == 1) = true <;> simp
+
+theorem checkInstr_float (C : Context) (S : List CValType) (t : FloatType) (b : BitVec t.width) :
+    checkInstr atomC tyOkC C S (.floatConst t b) = some (.normal 0 [] [Ty.num (.float t)]) := by
+  have hp : parametricCheck? (@tyOkC C.toTypeCtx) C S (.floatConst t b) = none := rfl
+  simp only [checkInstr, directStep, atomC, atomicA?, hp, numericCheck?, numericType?,
+    Option.bind_some, finishCheck, popOk_nil]
+  rfl
+
+theorem hasParams_floatWax (t : FloatType) (b : BitVec t.width) :
+    Convert.hasParams (floatWax t b) = false := by
+  cases t <;> simp only [floatWax, ascribed, signed] <;> split <;> rfl
+
+theorem reifies_float (C : Context) (t : FloatType) (b : BitVec t.width) :
+    Reifies C [.floatConst t b] (.float t) (.node (Fold.head (.floatConst t b)) 0 [] [])
+      (floatWax t b) where
+  check S g rest := by
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true,
+      ↓reduceIte, padStack_zero]
+    rw [checkInstr_float C S t b]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, Nat.sub_zero, List.take_length]
+    rw [show C.initLocals [] = C from rfl]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.float t)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    have hc := checkInstr_float C S t b
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, Nat.sub_zero, List.take_length,
+      show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    rw [← floatLit_eq_floatWax]
+    rfl
+  noParams := hasParams_floatWax t b
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

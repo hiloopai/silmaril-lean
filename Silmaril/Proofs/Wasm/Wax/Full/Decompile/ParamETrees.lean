@@ -84,6 +84,10 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
     simp only [ETree.ty?, Option.some.injEq] at h
     subst h
     exact reifies_int C t b
+  | .flt t b, r, h => by
+    simp only [ETree.ty?, Option.some.injEq] at h
+    subst h
+    exact reifies_float C t b
   | .bin t o a b, r, h => by
     simp only [ETree.ty?] at h
     split at h

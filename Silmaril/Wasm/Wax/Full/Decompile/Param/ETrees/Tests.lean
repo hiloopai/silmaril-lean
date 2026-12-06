@@ -18,7 +18,9 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
 * Argument order: swapping two operands changes the expected AST.
 * Value-typed control: a module with an `if` around a block and a call, a block under `+`, and
   nested blocks around an `if` decompiles to `etreesAst` and validates. An `if` with an `i64`
-  condition fails `typesOk` and production validation. -/
+  condition fails `typesOk` and production validation.
+* Float constants: a module with negative, infinite, NaN and subnormal constants decompiles and
+  validates. A float constant under an integer operator fails `typesOk` and validation. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
 
@@ -68,6 +70,20 @@ def badCond : List (String × EFn) :=
 
 #guard typesOk control && decompilesOk control && validates control
 #guard !typesOk badCond && !validates badCond
+
+-- Float constants: negative, infinite, NaN and subnormal, as operands, branches and block results.
+def floats : List (String × EFn) :=
+  [("a", (([.float .f32], .float .f32), .call 0 [.flt .f32 0xBFC00000#32])),
+   ("b", (([.float .f64, .int .i32], .float .f64),
+     .ite (.float .f64) (.local 1) (.flt .f64 0x7FF0000000000000#64)
+       (.call 1 [.flt .f64 0xFFF8000000000001#64, .local 1]))),
+   ("c", (([], .float .f32), .block (.float .f32) (.flt .f32 0x00000001#32)))]
+
+#guard typesOk floats && decompilesOk floats && validates floats
+-- A float constant where an integer is expected is ill-typed and rejected by validation.
+def floatInInt : List (String × EFn) :=
+  [("a", (([], .int .i32), .bin .i32 .add (.flt .f32 0#32) (.int .i32 1)))]
+#guard !typesOk floatInInt && !validates floatInInt
 
 end
 
