@@ -11,18 +11,14 @@ open Silmaril.Wasm
 open Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Fold
 
-def singleI32Const_step_arity_check : Bool :=
-  match Stack.moduleContext? singleI32Const, singleI32Const.funcs with
-  | some C, [f] =>
-      match f.body, Stack.funcState? C f with
-      | [i], some s => (Stack.step s i).1 == ⟨0, 1⟩
-      | _, _ => false
-  | _, _ => false
-
-theorem singleI32Const_step_arity : singleI32Const_step_arity_check = true :=
-  by
-    simpa [singleI32Const_step_arity_check] using
-      (Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_step_arity)
+theorem singleI32Const_step_arity :
+    (match Stack.moduleContext? singleI32Const, singleI32Const.funcs with
+    | some C, [f] =>
+        match f.body, Stack.funcState? C f with
+        | [i], some s => (Stack.step s i).1 == ⟨0, 1⟩
+        | _, _ => false
+    | _, _ => false) = true :=
+  Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_step_arity
 
 theorem singleI32Const_fold_shape :
     ∃ tss, Stack.foldModule? singleI32Const = some tss ∧
