@@ -487,7 +487,9 @@ and lowering remains with #8417.
 The next proof-only probe checks the actual singleton `Stack.step` arity after obtaining the
 production `moduleContext?` and `funcState?`. It records the computed `i32.const 7` arity as an
 executable kernel-checked Bool equation and reuses `foldModule_of_valid` for the exactness
-boundary. It does not assert a guessed context payload or expose module-file definitions.
+boundary. The probe extracts the instruction from the production function body. Its arity and
+flatten proposition do not pin the concrete fold tree or the post-step state. It does not assert a
+guessed context payload or expose module-file definitions.
 
 ## Input stage
 

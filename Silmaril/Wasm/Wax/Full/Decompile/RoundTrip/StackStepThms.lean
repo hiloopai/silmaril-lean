@@ -14,9 +14,9 @@ open Silmaril.Wasm.Wax.Full.Decompile.Fold
 def singleI32Const_step_arity_check : Bool :=
   match Stack.moduleContext? singleI32Const, singleI32Const.funcs with
   | some C, [f] =>
-      match Stack.funcState? C f with
-      | some s => (Stack.step s (.intConst .i32 (BitVec.ofNat 32 7))).1 == ⟨0, 1⟩
-      | none => false
+      match f.body, Stack.funcState? C f with
+      | [i], some s => (Stack.step s i).1 == ⟨0, 1⟩
+      | _, _ => false
   | _, _ => false
 
 theorem singleI32Const_step_arity : singleI32Const_step_arity_check = true :=
