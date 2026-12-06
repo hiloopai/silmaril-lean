@@ -26,12 +26,14 @@ claim about semantic equivalence, Wax text or bytes.
 * **Sequencing.** `forest_seq`: statements in sequence, then a final value. The writes are
   recorded in source order, the fold leaves one arity-0 entry per statement then the value, and
   the forest converts to each statement's prefix and statement, in order.
-* **Ordering conditions.** A statement's entry has arity 0 and stops production's `takeArgs`
-  (`takeArgs_stmt`). A later instruction therefore never takes, as an operand, a statement or
-  anything before it (`fold_bin_after_stmt`, `exOrder`). A write is not moved past a later read,
-  and an earlier read is not moved past a write. A write's operand prefix is emitted before the
-  write and kept in full (`reifiesS_set`, `reifiesW_tee`). Writes are covered only for locals
-  that are already `⟨.set, num t⟩`. `local.tee` is not composed as an operand of other nodes.
+* **Ordering: a structural fold barrier.** A statement's entry has arity 0 and stops
+  production's `takeArgs` (`takeArgs_stmt`). A later instruction therefore never takes, as an
+  operand, a statement or any entry before it (`fold_bin_after_stmt`, `exOrder`), and those
+  entries stay separate forest elements in source order. A write's operand prefix is emitted
+  before the statement expression and kept in full (`reifiesS_set`, `reifiesW_tee`). This is
+  fold and conversion structure only, not a claim that reads and writes keep their meaning.
+  Writes are covered only for locals that are already `⟨.set, num t⟩`. `local.tee` is not
+  composed as an operand of other nodes.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -118,7 +120,8 @@ theorem fold_bin_after_stmt (C : Context) (S : List CValType) (t : Silmaril.Wasm
 
 /-- A context with three `i32` locals, all initialized. -/
 def exCtxW : Context :=
-  { locals := [⟨.set, Ty.num (.int .i32)⟩, ⟨.set, Ty.num (.int .i32)⟩, ⟨.set, Ty.num (.int .i32)⟩] }
+  { locals := [⟨.set, Ty.num (.int .i32)⟩, ⟨.set, Ty.num (.int .i32)⟩,
+      ⟨.set, Ty.num (.int .i32)⟩] }
 
 /-- Local index `k`. -/
 def exL (k : Nat) (h : k < 2 ^ 32 := by decide) : Silmaril.Wasm.LocalIdx := ⟨⟨k, h⟩⟩
@@ -138,7 +141,7 @@ theorem exSet : ∃ x, ReifiesS exCtxW
     (reifies_bin .add (reifies_local exCtxW 0 (by decide) (.int .i32) rfl)
       (reifies_int exCtxW .i32 1))))⟩
 
-/-- The value `tee x_2 = x_1 + x_0`, which reads local 1 after the statement writes it. -/
+/-- The value `tee x_2 = x_1 + x_0`, whose code has `local.get 1` after `exSet`'s `local.set 1`. -/
 theorem exTee : ∃ x, ReifiesW exCtxW
     ([.localGet (exL 1)] ++ [.localGet (exL 0)] ++ [.intBinOp .i32 .add] ++ [.localTee (exL 2)])
     (.int .i32) [2] x [] (teeWax 2 (binBody .add (exXk 1) (exXk 0))) :=
@@ -146,7 +149,8 @@ theorem exTee : ∃ x, ReifiesW exCtxW
     (reifies_bin .add (reifies_local exCtxW 1 (by decide) (.int .i32) rfl)
       (reifies_local exCtxW 0 (by decide) (.int .i32) rfl))))⟩
 
-/-- The mixed body: the write to local 1, then the value that reads it and writes local 2. -/
+/-- The mixed body: `local.set 1`, then a value containing `local.get 1` that ends in
+`local.tee 2`. -/
 def exBody : List Silmaril.Wasm.Instr :=
   [.localGet (exL 0), .intConst .i32 1, .intBinOp .i32 .add, .localSet (exL 1),
     .localGet (exL 1), .localGet (exL 0), .intBinOp .i32 .add, .localTee (exL 2)]
@@ -175,9 +179,9 @@ theorem exMixed :
     rfl
 
 /-- **Kernel-checked: a write stops operand folding.** In
-`local.get 0; i32.const 5; local.set 0; local.get 0; i32.add`, the `add` takes only the read
-after the write. The read before the write stays first in the forest, the write stays
-second, and the `add` keeps one hole. -/
+`local.get 0; i32.const 5; local.set 0; local.get 0; i32.add`, the `add` takes only the
+`local.get` after the `local.set`. The `local.get` before it stays first in the forest, the
+`local.set` stays second, and the `add` keeps one hole. -/
 theorem exOrder :
     Fold.forest (Fold.foldSeq Stack.oracle ⟨exCtxW, [], false⟩ []
       [.localGet (exL 0), .intConst .i32 5, .localSet (exL 0), .localGet (exL 0),
@@ -202,8 +206,8 @@ theorem exOrder :
   rfl
 
 /-- **Kernel-checked: the ordered forest converts in order.** The forest of `exOrder` converts to
-`x_0`, then `x_0 = 5`, then `_ + x_0`. The read before the write stays a separate statement
-ahead of the write, and the `add` keeps a hole for it. -/
+`x_0`, then `x_0 = 5`, then `_ + x_0`. The earlier `x_0` stays a separate statement ahead of
+the `x_0 = 5` statement, and the `add` keeps a hole for it. -/
 theorem exOrderConv (tys : List Silmaril.Wasm.SubType) (d : Nat) :
     Convert.forest tys d
       [exGetT 0,

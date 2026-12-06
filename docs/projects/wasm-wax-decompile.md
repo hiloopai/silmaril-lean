@@ -1172,22 +1172,24 @@ pushes one arity-0 entry.
 **Sequencing.** `forest_seq` covers statements followed by a final value. The writes are recorded
 in source order, and the forest converts to each statement's prefix and statement, in order.
 
-**Ordering conditions.** A statement's work-stack entry has arity 0. Production `takeArgs` stops
-at it (`takeArgs_stmt`), so a later instruction never takes, as an operand, the statement or
-anything pushed before it:
+**Ordering: a structural fold barrier.** A statement's work-stack entry has arity 0. Production
+`takeArgs` stops at it (`takeArgs_stmt`), so a later instruction never takes, as an operand, the
+statement or any entry pushed before it. These facts are about the fold and conversion structure
+only. They do not state that reads and writes keep their meaning:
 * `fold_bin_after_stmt`: an `add` after `operand; statement; operand` takes only the last operand
   and gets one hole;
-* `exOrder` and `exOrderConv`: the read before a write stays a separate statement ahead of the
-  write, and the `add` reads it back through its hole.
+* `exOrder` and `exOrderConv`: the `local.get` before a `local.set` stays a separate statement
+  ahead of it, and the `add` has a hole in that position.
 
-Within a write, the operand's prefix is emitted before the write and kept in full.
+Within a write, the operand's prefix is emitted before the statement expression and kept in full.
 
 `exMixed` is a kernel-checked mixed body, `x_1 = x_0 + 1` followed by `tee x_2 = x_1 + x_0`:
 * production validation records the writes `[1, 2]`;
 * the forest converts to those two statements, in order.
 
-`Writes.Tests` runs the same shapes, and a hoisted float-literal prefix ahead of a write,
-against production `Convert.decompile`.
+`Writes.Tests` checks production `Convert.decompile` output on the same samples, plus a hoisted
+float-literal prefix ahead of a write. These are executable samples, not theorems, and they
+check one direction only: they make no round-trip claim.
 
 Not covered:
 * writes to uninitialized (non-defaultable) locals, where the context does change;

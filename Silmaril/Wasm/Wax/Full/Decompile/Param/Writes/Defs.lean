@@ -21,12 +21,14 @@ theorem about production, not an assumption.
 the context unchanged and folds to one work-stack entry `(x, 0)` that produces no value. It
 converts to the statements `pre` followed by the statement expression `w`.
 
-**Ordering.** A statement's work-stack entry has arity 0. Production's `takeArgs` stops at the
-first entry whose arity is not 1, so a later instruction never takes a statement, or anything
-pushed before it, as an operand (`takeArgs_stmt`). A write is therefore never moved past a
-later read, and earlier operands are never moved past the write: they stay in the forest in
-source order. Within a statement, the operand's prefix `pre` is emitted before the write and is
-kept in full.
+**Ordering: a structural fold barrier.** A statement's work-stack entry has arity 0.
+Production's `takeArgs` stops at the first entry whose arity is not 1, so a later instruction
+never takes a statement, or any entry pushed before it, as an operand (`takeArgs_stmt`). The
+fold therefore keeps the statement and everything before it as separate forest elements, in
+source order. Within a statement, the operand's prefix `pre` is emitted before the statement
+expression and is kept in full. These are facts about the fold and conversion structure only.
+Nothing here states that reads and writes keep their meaning, or that the output preserves
+the semantics of the input.
 
 **Scope.** Writes are covered for locals that are already initialized (`⟨.set, num t⟩`), which
 includes every parameter and declared numeric local. A `local.tee` is covered at the top of a
@@ -80,11 +82,11 @@ structure ReifiedS (C : Context) where
   wax : Wax.Full.Instr Loc
   ok : ReifiesS C code ws term pre wax
 
-/-- The Wax statement `local.set` of production: `set $l<k> = w`. -/
+/-- Production's Wax statement for `local.set k`: `x_k = w`. -/
 def setWax (k : Nat) (w : Wax.Full.Instr Loc) : Wax.Full.Instr Loc :=
   Convert.mk (.set (Convert.ident (Convert.localName k)) none w)
 
-/-- The Wax expression `local.tee` of production. -/
+/-- Production's Wax expression for `local.tee k`: a `tee` of `x_k` with operand `w`. -/
 def teeWax (k : Nat) (w : Wax.Full.Instr Loc) : Wax.Full.Instr Loc :=
   Convert.mk (.tee (Convert.ident (Convert.localName k)) w)
 

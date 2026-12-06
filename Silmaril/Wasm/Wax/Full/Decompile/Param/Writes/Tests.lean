@@ -8,15 +8,16 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
 /-! # Executable regression tests: local writes
 
 These `#guard`s run production `Convert.decompile` in the interpreter. They are executable
-evidence on samples, not proofs. They make no claim about semantics, text or bytes.
+evidence on samples, not proofs. They check decompiler output only: no round trip, and no claim
+about semantics, text or bytes.
 
-* **Mixed write/read body.** The body of `exMixed` (`Writes.Thms`), as the body of
-  `f_0 : (i32, i32) → i32`, decompiles to exactly `x_1 = x_0 + 1` followed by
-  `tee x_1 = x_1 + x_0`, in that order.
+* **Mixed write/read body.** A body shaped like `exMixed` (`Writes.Thms`), with the `tee`
+  writing local 1 because `f_0 : (i32, i32) → i32` has only two locals, decompiles to exactly
+  `x_1 = x_0 + 1` followed by `tee x_1 = x_1 + x_0`, in that order.
 * **A write stops operand folding.** The body of `exOrder` decompiles to three statements:
-  `x_0`, then `x_0 = 5`, then `_ + x_0`. The read before the write is not folded into the `add`
-  past the write. A guard checks that the folded single expression `x_0 + x_0` is a different
-  result.
+  `x_0`, then `x_0 = 5`, then `_ + x_0`. The earlier `local.get` is not folded into the `add`
+  across the `local.set`, which is the structural fold barrier. A guard checks that the folded
+  single expression `x_0 + x_0` is a different result.
 * **A write keeps its operand's prefix.** In `f32.sqrt(4.0)` stored by `local.set 0`,
   production hoists the literal ahead of the write: the body is `4.0` and then
   `x_0 = _.sqrt()`. -/
