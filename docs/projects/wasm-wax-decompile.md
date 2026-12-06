@@ -1527,6 +1527,25 @@ public `StmtListParse` lemmas (`statement_let_decl`, `statement_ident`) and `fru
 **Not claimed.** A successful parse-back is not elaboration, lowering, compilation or a semantic
 claim. `OpTree` leaves are still parameters, so a declared local is not read inside a tree.
 
+### Body-independent lowering-driver stages (`BoundLowerDriver`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerDriver` proves, for every integer type and
+every body `ws`, the stages of production `Lower.lowerModuleAll` on the two-parameter `run`
+module `boundModuleAst t ws` that do not depend on the body:
+* `expandSplices`, `checkModule`;
+* conditional flattening and `collectEnv`, which gives the empty-body result;
+* the feature and compact-import checks;
+* signature reuse and `funcRefsOf`;
+* `featureAnnotations`;
+* the globals-only `lowerFields` pass.
+
+The parameter-write and declared-local subprofiles, and the operator-tree template, all have
+this module shape. The proofs reduce production with the body abstract, so none of these stages
+inspects the body.
+
+Not covered: the second field pass (elaboration and body lowering), the post-pass scans of the
+lowered code, relocation, and any `lowerModule` result.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
