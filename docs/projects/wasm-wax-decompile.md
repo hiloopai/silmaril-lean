@@ -1209,7 +1209,44 @@ composes inside expressions. `ReifiesP` and its lemmas are unchanged.
 
 Not covered:
 * writes to uninitialized (non-defaultable) locals, where the context does change;
-* writes inside the `ETree` module theorem.
+* `local.tee` inside a module theorem's trees. Write statements are in the `WTrees` module
+  theorem, below.
+
+### Modules whose bodies write locals before their value
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.WTrees` builds on `ETrees` and `Writes`. A function
+(`WFnL`) is a declared-locals `ETree` function with write statements `(k, e)` before its value.
+Each statement is `local.set k` of a tree `e`.
+
+`decompile_wtreesModL` proves that production `Convert.decompile` returns `wtreesAstL fs`. Each
+function field is:
+* the declarations;
+* each write's prefix statements and `x_k = w`, in order;
+* the value's statements.
+
+`wtreesModL_valid` gives `ModuleValid`. The hypotheses are decidable data conditions: function
+count, distinct names, `wlocalsBoundedL`, and `wtypesOkL`. `wtypesOkL` requires each write's local
+to exist by the partition `localTy?` with its tree's type, and each value to have the result type.
+
+The proof restates the `ETrees` module plumbing for `WFnL`. Each body:
+* reifies every write with `reifiesS_set` on the tree's `ReifiesP` (`reifies_set`);
+* composes the writes with the value by `forest_seq` (`wbody_facts`).
+
+Production validation therefore succeeds and records the writes in order. The fold gives one
+arity-0 entry per write, then the value. The forest converts to `WFnL.stmts`.
+
+The claim is structural (validation, fold and conversion). There is no semantic preservation and
+no text or byte round trip, and writes go only to locals that are already initialized.
+
+`decompile_writes` is a kernel-checked two-function instance:
+* a write that reads a local written earlier;
+* a write to a parameter;
+* a write whose `sqrt(4.0)` operand has its literal hoisted ahead of the write
+  (`writesFns_a_body`, `writesFns_b_body`).
+
+`WTrees.Tests` checks the same production output on samples, plus:
+* that swapping two writes changes the output;
+* that ill-typed or out-of-range writes fail `wtypesOkL` and production validation.
 
 ### Constant-tree modules with direct calls
 
