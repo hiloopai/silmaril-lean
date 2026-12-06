@@ -51,6 +51,9 @@ block parameters.
   with an `i32` condition) is reified when the condition is reified in `C` and the bodies are
   reified in the actual body context `C.withLabel [t]`. `reifies_nested` is a kernel-checked
   instance with an `if` around two nested blocks, under an operator.
+* `assemble_cut`: production's general last-prefix cut (`cutPre`/`cutOps`), under explicit
+  side conditions. `cut_noPre` is zero-prefix compatibility. `cut_two` and `cut_one_hazard`
+  derive the two-operand and one-operand hazard shapes from it.
 * `ReifiesP` and its composition theorems: statement prefixes through binary operators,
   comparisons and float unary operators, with production's exact cut. `exHoistLeft`,
   `exHoistRight` and `exHoistBoth` are kernel-checked nested instances.
@@ -280,6 +283,35 @@ theorem forest_funop_foldable {C : Context} {t : Silmaril.Wasm.FloatType}
 These theorems compose it through operators with production's exact cut (`binPre`/`binArg`,
 `unPre`/`unArg`). So a nested hoist cascades exactly as production does: hoisting in a second
 operand forces the first operand to a statement, read back through a hole. -/
+
+/-- **The general last-prefix cut** (conversion level): production's `Convert.assemble` emits
+`cutPre` and applies the node to `cutOps`, under explicit side conditions. There must be no hole
+operands and no bodies, full capacity, and operands with no block parameters and no label
+uses. -/
+theorem assemble_cut (tys : List Silmaril.Wasm.SubType) (d : Nat) (h : Silmaril.Wasm.Instr)
+    (cs : List Convert.Conv) (hcap : Convert.capacity h cs.length = cs.length)
+    (hnp : ∀ c ∈ cs, Convert.hasParams c.2.1 = false) (hlab : ∀ c ∈ cs, c.2.2 = [])
+    {e : Wax.Full.Instr Loc} {u : List Nat}
+    (hnode : Convert.node tys d h (cutOps (Convert.needsUnfoldable h) cs) [] = .ok (e, u)) :
+    Convert.assemble tys d h 0 cs [] = .ok (cutPre (Convert.needsUnfoldable h) cs, e, u) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.assemble_cut tys d h cs hcap hnp hlab hnode
+
+/-- **Zero-prefix compatibility**: with no prefixes and no hazard, the cut emits nothing and keeps
+every expression explicit. -/
+theorem cut_noPre (cs : List Convert.Conv) (h0 : ∀ c ∈ cs, c.1 = []) :
+    cutPre false cs = [] ∧ cutOps false cs = cs.map (·.2.1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.cut_noPre cs h0
+
+/-- The two-operand shape is the general cut at two operands without a hazard. -/
+theorem cut_two (pa pb : List (Wax.Full.Instr Loc)) (wa wb : Wax.Full.Instr Loc) :
+    cutPre false [(pa, wa, []), (pb, wb, [])] = binPre pa wa pb ∧
+      cutOps false [(pa, wa, []), (pb, wb, [])] = [binArg wa pb, wb] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.cut_two pa pb wa wb
+
+/-- The one-operand hazard shape is the general cut at one operand under a hazard. -/
+theorem cut_one_hazard (p : List (Wax.Full.Instr Loc)) (w : Wax.Full.Instr Loc) :
+    cutPre true [(p, w, [])] = unPre p w ∧ cutOps true [(p, w, [])] = [unArg w] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.cut_one_hazard p w
 
 /-- `Reifies` is `ReifiesP` with no prefix. -/
 theorem reifiesP_of_reifies {C : Context} {code : List Silmaril.Wasm.Instr}

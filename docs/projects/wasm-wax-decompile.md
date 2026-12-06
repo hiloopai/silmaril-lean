@@ -1110,6 +1110,19 @@ Not covered:
 
 ### Statement prefixes and nested hoisting
 
+`assemble_cut` (`Reify.Thms`) states production's `Convert.assemble` in general, as the proof-free
+`cutPre`/`cutOps` (`Reify.Defs`):
+
+* the cut is at the last operand with a non-empty prefix, or past every operand under a folding
+  hazard with a foldable kept operand;
+* the operands before the cut become statements;
+* the node gets one hole per hoisted operand, then the kept expressions.
+
+Its side conditions are explicit: no hole operands and no bodies, full capacity, no block
+parameters and no label uses. `cut_noPre` is zero-prefix compatibility. `cut_two` and
+`cut_one_hazard` derive the two shapes below. `Reify.Tests` checks hole positions, order and
+`select`'s tags against production with a three-operand `select` and a two-argument `call`.
+
 `ReifiesP C code nt x pre w` (`Reify.Defs`) extends `Reifies` with the statements `pre` that
 production emits before the expression `w`. `Reifies` is the case `pre = []`
 (`reifiesP_of_reifies`, `reifies_of_reifiesP`).

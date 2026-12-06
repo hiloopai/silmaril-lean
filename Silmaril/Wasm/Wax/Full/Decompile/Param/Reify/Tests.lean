@@ -2,8 +2,10 @@ module
 
 import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
 import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
+import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
+meta import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 
 /-! # Executable regression tests: decompiling direct calls
 
@@ -40,7 +42,12 @@ is under test. The guards check four things:
   `sqrt(4.0) * abs(4.0)`, production's function body is exactly the prefix and then the
   expression that `reifiesP_fbin`/`reifiesP_funop` compute (`binPre`/`binArg`,
   `unPre`/`unArg`). These are the kernel-checked `exHoistLeft`, `exHoistRight` and
-  `exHoistBoth` in `Reify.Thms`, run here against production. -/
+  `exHoistBoth` in `Reify.Thms`, run here against production.
+* **The general cut, with three operands.** For a `select` and a two-argument `call` whose
+  middle operand hoists, production's body is exactly `cutPre` and then the node on `cutOps`.
+  There is one hole for the first operand and the middle operand's hole inside its own
+  expression, in operand order. For `select`, the tags are as production writes them: condition
+  first (`c ? a : b`). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ReifyTests
 
@@ -166,6 +173,43 @@ def sqrtW : Instr Loc := funopWax .sqrt (unArg lit4W)
 -- Non-vacuity: dropping the cascade (keeping `x_0` explicit) is not production's output.
 #guard !(oneF32Body [g 0, lit4, .floatUnOp .f32 .sqrt, .floatBinOp .f32 .add] ==
   some [lit4W, fbinWax .add (x 0) sqrtW])
+
+/-! ## The general cut against production, three operands -/
+
+/-- A one-function module `f_0 : (f32, f32) → f32` with the given body. -/
+def twoF32 (body : List WI) : Silmaril.Wasm.Module :=
+  { types := [⟨[st [.float .f32, .float .f32] [.float .f32]]⟩], funcs := [.mk (ti 0) [] body] }
+
+def twoF32Body (body : List WI) : Option (List (Instr Loc)) :=
+  match Convert.decompile (twoF32 body) with
+  | .ok m => match m.getLast? with
+    | some ⟨.func _ _ _ (_, b) _, _⟩ => some b
+    | _ => none
+  | .error _ => none
+
+/-- The converted operands `x_0`, `sqrt(4.0)` (hoisting its literal) and `x_1`. -/
+def mid : List Convert.Conv :=
+  [([], x 0, []), (unPre [] lit4W, sqrtW, []), ([], x 1, [])]
+
+def c1 : Instr Loc := litWax .i32 1
+def midSel : List Convert.Conv :=
+  [([], x 0, []), (unPre [] lit4W, sqrtW, []), ([], c1, [])]
+
+-- `select(x_0, sqrt(4.0), 1)`: `x_0` becomes a statement and the condition is written first.
+#guard twoF32Body [g 0, lit4, .floatUnOp .f32 .sqrt, .intConst .i32 1, .select none] ==
+  some (cutPre false midSel ++
+    [selectWax ((cutOps false midSel).getD 2 Convert.hole) ((cutOps false midSel).getD 0 Convert.hole)
+      ((cutOps false midSel).getD 1 Convert.hole)])
+-- `f_0(x_0, sqrt(4.0))` inside `f_0`: `x_0` becomes a statement, read back through a hole.
+def midCall : List Convert.Conv := [([], x 0, []), (unPre [] lit4W, sqrtW, [])]
+#guard twoF32Body [g 0, lit4, .floatUnOp .f32 .sqrt, call 0] ==
+  some (cutPre false midCall ++ [Convert.mk (.call (fname 0) (cutOps false midCall))])
+-- The predicted pieces, spelled out: two statements, then a hole and the hoisted operand's hole.
+#guard cutPre false midCall == [x 0, lit4W]
+#guard cutOps false midCall == [Convert.hole, funopWax .sqrt Convert.hole]
+-- Zero prefixes: nothing is emitted.
+#guard cutPre false [([], x 0, []), ([], x 1, [])] == [] &&
+  cutOps false [([], x 0, []), ([], x 1, [])] == [x 0, x 1]
 
 end
 

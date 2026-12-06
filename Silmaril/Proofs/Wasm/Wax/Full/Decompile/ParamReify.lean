@@ -32,6 +32,10 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 * `reifies_funop`, `assemble_funop_inline`, `assemble_funop_foldable` and `term_funop_foldable`:
   float unary operators. `needsUnfoldable` is true, so `Convert.assemble` cuts before a
   `foldable` operand. The two `assemble` lemmas compute both outcomes.
+* `assemble_cut`: production's `Convert.assemble` as the general cut `cutPre`/`cutOps`. Its
+  matcher lambdas differ from the model's, so the node application is matched up to
+  definitional equality. `assemble2` and `assemble1_hazard` are corollaries via `cut_two` and
+  `cut_one_hazard`.
 * `ReifiesP` composition: `check2`/`fold2`/`assemble2` (two operands, no hazard) and
   `check1`/`fold1`/`assemble1_hazard` (one operand, hazard) are generic in the instruction. They
   take its validator step and node equation, and compute production's cut on prefixed
@@ -951,6 +955,76 @@ theorem fold2 {C : Context} {ca cb : List Instr} {ta tb : CValType} {tr : NumTyp
   simp only [Fold.push, hb]
   rfl
 
+/-! ## The general last-prefix cut -/
+
+/-- **Production's `Convert.assemble`, in general**: with no hole operands and no bodies, full
+capacity, and operands with no block parameters and no label uses, it emits `cutPre` and applies
+the node to `cutOps`. -/
+theorem assemble_cut (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Instr)
+    (cs : List Convert.Conv) (hcap : Convert.capacity h cs.length = cs.length)
+    (hnp : ∀ c ∈ cs, Convert.hasParams c.2.1 = false) (hlab : ∀ c ∈ cs, c.2.2 = [])
+    {e : Wax.Full.Instr Wax.Full.Loc} {u : List Nat}
+    (hnode : Convert.node tys' d h (cutOps (Convert.needsUnfoldable h) cs) [] = .ok (e, u)) :
+    Convert.assemble tys' d h 0 cs [] = .ok (cutPre (Convert.needsUnfoldable h) cs, e, u) := by
+  have hblk : (cs.zipIdx.filter fun ((_, e, _), _) => Convert.hasParams e) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro x hx
+    obtain ⟨c, i⟩ := x
+    have := hnp c (List.fst_mem_of_mem_zipIdx hx)
+    obtain ⟨p, w, l⟩ := c
+    simpa using this
+  have hl : cs.flatMap (·.2.2) = [] := by
+    rw [List.flatMap_eq_nil_iff]; exact hlab
+  simp only [Convert.assemble, Nat.zero_add, hcap, Nat.min_self, Nat.sub_self, hblk,
+    List.getLast?_nil, Option.map_none, Option.getD_none, Nat.zero_max, Nat.max_zero,
+    List.flatMap_nil, List.append_nil]
+  simp only [cutPre, cutOps, cutAt, lastPre] at hnode ⊢
+  simp only [bind, Except.bind]
+  split
+  · rename_i err heq
+    have := heq.symm.trans hnode
+    cases this
+  · rename_i v heq
+    have := heq.symm.trans hnode
+    cases this
+    simp only [hl, List.nil_append]
+    rfl
+
+/-- **Zero-prefix compatibility**: when no operand has a prefix and there is no hazard, nothing is
+emitted and every expression stays explicit. -/
+theorem cut_noPre (cs : List Convert.Conv) (h0 : ∀ c ∈ cs, c.1 = []) :
+    cutPre false cs = [] ∧ cutOps false cs = cs.map (·.2.1) := by
+  have hz : lastPre cs = 0 := by
+    have : (cs.zipIdx.filter fun ((p, _, _), _) => !p.isEmpty) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro x hx
+      obtain ⟨c, i⟩ := x
+      have := h0 c (List.fst_mem_of_mem_zipIdx hx)
+      obtain ⟨p, w, l⟩ := c
+      simp_all
+    simp [lastPre, this]
+  have hc : cutAt false cs = 0 := by simp [cutAt, hz]
+  refine ⟨?_, ?_⟩
+  · simp only [cutPre, hc, List.take_zero, List.flatMap_nil, List.drop_zero, List.nil_append]
+    cases cs with
+    | nil => rfl
+    | cons c cs => simp [h0 c List.mem_cons_self]
+  · simp [cutOps, hc]
+
+/-- The two-operand shape is the general cut at two operands without a hazard. -/
+theorem cut_two (pa pb : List (Wax.Full.Instr Wax.Full.Loc)) (wa wb : Wax.Full.Instr Wax.Full.Loc) :
+    cutPre false [(pa, wa, []), (pb, wb, [])] = binPre pa wa pb ∧
+      cutOps false [(pa, wa, []), (pb, wb, [])] = [binArg wa pb, wb] := by
+  cases pb with
+  | nil => cases pa <;> simp [cutPre, cutOps, cutAt, lastPre, binPre, binArg, List.zipIdx]
+  | cons b pb => cases pa <;> simp [cutPre, cutOps, cutAt, lastPre, binPre, binArg, List.zipIdx]
+
+/-- The one-operand hazard shape is the general cut at one operand under a hazard. -/
+theorem cut_one_hazard (p : List (Wax.Full.Instr Wax.Full.Loc)) (w : Wax.Full.Instr Wax.Full.Loc) :
+    cutPre true [(p, w, [])] = unPre p w ∧ cutOps true [(p, w, [])] = [unArg w] := by
+  cases hf : Convert.foldable w <;> cases p <;>
+    simp [cutPre, cutOps, cutAt, lastPre, unPre, unArg, hf, List.zipIdx]
+
 /-- **Production's cut for two operands without a folding hazard.** -/
 theorem assemble2 (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Instr)
     (f : Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc → Wax.Full.Instr Wax.Full.Loc)
@@ -960,23 +1034,12 @@ theorem assemble2 (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Instr)
     (hpa : Convert.hasParams wa = false) (hpb : Convert.hasParams wb = false) :
     Convert.assemble tys' d h 0 [(pa, wa, []), (pb, wb, [])] [] =
       .ok (binPre pa wa pb, f (binArg wa pb) wb, []) := by
-  cases pb with
-  | nil =>
-    cases pa with
-    | nil =>
-      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg]
-      simp only [hnode]
-    | cons a pa =>
-      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg, List.zipIdx]
-      simp only [hnode]
-  | cons b pb =>
-    cases pa with
-    | nil =>
-      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg, List.zipIdx]
-      simp only [hnode]
-    | cons a pa =>
-      simp [Convert.assemble, hcap, hhaz, hpa, hpb, binPre, binArg, List.zipIdx]
-      simp only [hnode]
+  obtain ⟨hp, ho⟩ := cut_two pa pb wa wb
+  have := assemble_cut tys' d h [(pa, wa, []), (pb, wb, [])] hcap
+    (by simp [hpa, hpb]) (by simp) (e := f (binArg wa pb) wb) (u := [])
+    (by rw [hhaz, ho]; exact hnode _ _)
+  rw [hhaz, hp] at this
+  exact this
 
 theorem check1 {C : Context} {ca : List Instr} {ta : CValType} {tr : NumType} {h : Instr}
     (hca : CheckEq C ca ta)
@@ -1017,13 +1080,11 @@ theorem assemble1_hazard (tys' : List Silmaril.Wasm.SubType) (d : Nat) (h : Inst
     (p : List (Wax.Full.Instr Wax.Full.Loc)) (w : Wax.Full.Instr Wax.Full.Loc)
     (hp : Convert.hasParams w = false) :
     Convert.assemble tys' d h 0 [(p, w, [])] [] = .ok (unPre p w, f (unArg w), []) := by
-  cases hf : Convert.foldable w
-  · cases p with
-    | nil => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode]
-    | cons a p => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode, List.zipIdx]
-  · cases p with
-    | nil => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode]
-    | cons a p => simp [Convert.assemble, hcap, hhaz, hp, hf, unPre, unArg, hnode, List.zipIdx]
+  obtain ⟨hpre, ho⟩ := cut_one_hazard p w
+  have := assemble_cut tys' d h [(p, w, [])] hcap (by simp [hp]) (by simp)
+    (e := f (unArg w)) (u := []) (by rw [hhaz, ho]; exact hnode _)
+  rw [hhaz, hpre] at this
+  exact this
 
 theorem reifiesP_of_reifies {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
     {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w) : ReifiesP C code nt x [] w :=
@@ -1134,5 +1195,6 @@ theorem forest_reifiedP {C : Context} {code : List Instr} {nt : NumType} {x : Fo
     Convert.forest tys' d [x] = .ok (pre ++ [w], []) := by
   simp only [Convert.forest, Convert.terms, h.conv]
   simp [bind, Except.bind, pure, Except.pure]
+
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

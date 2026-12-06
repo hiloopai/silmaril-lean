@@ -110,6 +110,37 @@ structure ReifiesP (C : Context) (code : List Silmaril.Wasm.Instr) (nt : Silmari
   conv : ∀ (tys : List Silmaril.Wasm.SubType) (d : Nat), Convert.term tys d x = .ok (pre, w, [])
   noParams : Convert.hasParams w = false
 
+/-! ### The general cut
+
+For converted operands `cs` (each a prefix, an expression and label uses), `lastPre cs` is the
+index of the last operand with a non-empty prefix, or 0. Under a folding hazard (`haz`), the
+cut moves past every operand when an operand from `lastPre` on is `Convert.foldable`. The
+operands before the cut become statements, each after its own prefix, followed by the prefix of
+the first kept operand. The node's operands are one hole per hoisted operand, then the kept
+expressions. This is what production's `Convert.assemble` computes when there are no hole
+operands, no bodies, full capacity, no block parameters and no label uses (`assemble_cut`). -/
+
+/-- The index of the last operand with a non-empty prefix, or 0. -/
+def lastPre (cs : List Convert.Conv) : Nat :=
+  ((cs.zipIdx.filter fun ((p, _, _), _) => !p.isEmpty).getLast?.map (·.2)).getD 0
+
+/-- Where production cuts the operands: at `lastPre`, or past all of them under a folding hazard
+with a foldable kept operand. -/
+def cutAt (haz : Bool) (cs : List Convert.Conv) : Nat :=
+  if haz && (cs.drop (lastPre cs)).any (fun (_, e, _) => Convert.foldable e) then cs.length
+  else lastPre cs
+
+/-- The statements emitted before the node: each hoisted operand after its prefix, then the
+first kept operand's prefix. -/
+def cutPre (haz : Bool) (cs : List Convert.Conv) : List (Wax.Full.Instr Loc) :=
+  (cs.take (cutAt haz cs)).flatMap (fun (p, e, _) => p ++ [e]) ++
+    (((cs.drop (cutAt haz cs)).head?.map (·.1)).getD [])
+
+/-- The node's operands: a hole for each hoisted operand, then the kept expressions. -/
+def cutOps (haz : Bool) (cs : List Convert.Conv) : List (Wax.Full.Instr Loc) :=
+  List.replicate (cs.take (cutAt haz cs)).length Convert.hole ++
+    (cs.drop (cutAt haz cs)).map (·.2.1)
+
 /-- The prefix of a two-operand node without a folding hazard. -/
 def binPre (pa : List (Wax.Full.Instr Loc)) (wa : Wax.Full.Instr Loc)
     (pb : List (Wax.Full.Instr Loc)) : List (Wax.Full.Instr Loc) :=
