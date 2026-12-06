@@ -1144,6 +1144,56 @@ validator step and node equation.
 module theorem uses it to cover hoisting through every node of its profile, in the next section
 under the numeric-signature profile.
 
+### Local writes
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Writes` covers `local.set` and `local.tee` on locals
+that are already initialized (`⟨.set, num t⟩`), at the level of production validation, the
+typed fold and conversion. It makes no claim about semantic equivalence, text or bytes.
+
+**Mismatch with `ReifiesP`.** Production `checkSeq` returns the locals each instruction
+initializes (`xs ++ xs'`), and a write contributes `[k]` even when the local is already
+initialized. A `local.tee` therefore does not satisfy `ReifiesP.check`. `ReifiesW` records the
+written locals `ws` explicitly (`withWrites`), and `reifiesW_of_reifiesP` embeds `ReifiesP` with
+`ws = []`. `ReifiesS` is the statement form: the stack and context are unchanged, and the fold
+pushes one arity-0 entry.
+
+**Effects.**
+* `initLocals_self`: production's context update `C.initLocals [k]` is the identity on an
+  initialized local. This is a theorem, not an assumption.
+* `checkInstr_localSet` / `checkInstr_localTee`: the exact typed effects. `local.set` is
+  `[t] → []`, `local.tee` is `[t] → [t]`, and both record `[k]`.
+
+**Reification.**
+* `reifiesS_set`: `code ++ [local.set k]` is the statement `setWax k w`, after the operand's
+  prefix.
+* `reifiesW_tee`: `code ++ [local.tee k]` is a value of the same type, `teeWax k w`, after the
+  operand's prefix.
+
+**Sequencing.** `forest_seq` covers statements followed by a final value. The writes are recorded
+in source order, and the forest converts to each statement's prefix and statement, in order.
+
+**Ordering conditions.** A statement's work-stack entry has arity 0. Production `takeArgs` stops
+at it (`takeArgs_stmt`), so a later instruction never takes, as an operand, the statement or
+anything pushed before it:
+* `fold_bin_after_stmt`: an `add` after `operand; statement; operand` takes only the last operand
+  and gets one hole;
+* `exOrder` and `exOrderConv`: the read before a write stays a separate statement ahead of the
+  write, and the `add` reads it back through its hole.
+
+Within a write, the operand's prefix is emitted before the write and kept in full.
+
+`exMixed` is a kernel-checked mixed body, `x_1 = x_0 + 1` followed by `tee x_2 = x_1 + x_0`:
+* production validation records the writes `[1, 2]`;
+* the forest converts to those two statements, in order.
+
+`Writes.Tests` runs the same shapes, and a hoisted float-literal prefix ahead of a write,
+against production `Convert.decompile`.
+
+Not covered:
+* writes to uninitialized (non-defaultable) locals, where the context does change;
+* `local.tee` as an operand of other nodes;
+* writes inside the `ETree` module theorem.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
@@ -1275,7 +1325,8 @@ kernel-checked instances:
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
 Not covered: reference-typed or non-defaultable locals and writing locals (`local.set`,
-`local.tee`); integer unary operators,
+`local.tee`; reified separately in `Writes`, above, but not part of this profile); integer unary
+operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
