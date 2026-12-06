@@ -120,9 +120,103 @@ The fixture passes with the Phase 2b SHA-256 lemmas and yields BFS indices
 outside the RX load (126). The self-reference uses a constant test digest so
 the witness reaches the cycle check without requiring a SHA-256 fixed point.
 
-Phase 3b will supply the CLI executable and connect preflight to the native
-invocation. That connection needs the loader to reopen the same immutable file
-contents the checker read, including the root.
+## Phase 3b wrapper executable
+
+`storeld-preflight` (`tools/storeld-preflight`) runs the checker on the files
+on disk and then starts an unmodified upstream `storeld-run`.
+
+```text
+storeld-preflight [--check-only] [--stats] [--root-sha256 HEX] [--loader PATH]
+                  [--fs-root DIR [--unsafe-fs-root-dispatch]] [--] ROOT [ARGS...]
+storeld-preflight --dump-fixtures DIR
+```
+
+The tool reads ROOT and every transitively referenced path once, in upstream
+discovery order and up to 256 files, into an `Fs.FileSystem` snapshot. It then
+evaluates `Cli.dispatch SysLoader.sha256` on that snapshot.
+`Cli.dispatch` returns the `Preflight.check` error or the certificate's
+discovery table with `Upstream.wrapperArgs`. `Cli.dispatch_error` shows a
+rejection is the `Wrapper.Run.rejected` outcome. `Cli.dispatch_ok` shows an
+accepted run has a certificate and an argv that upstream parses as a verified
+run of exactly ROOT and ARGS.
+
+- A rejection prints a diagnostic and exits with the error code, 127 for a
+  missing file and 126 otherwise. The loader is not started.
+- `--check-only` prints the closure size and root SHA-256 and exits 0. With
+  `--stats` it also lists each path and digest.
+- Otherwise the tool spawns `--loader`, else `$STORELD_RUN`, else
+  `storeld-run` on `PATH`, with the argv `--verify -- ROOT ARGS...`. It
+  inherits stdio and exits with the loader's status (128 + signal for a
+  signal). `--stats` sets `STORELD_STATS=1` for the loader, which
+  `Upstream.parseCli` reads. A loader that cannot be found exits with 127.
+- `--root-sha256` takes the conventional hex digest. Invalid hex, unknown
+  flags and a missing ROOT exit with 2.
+- The snapshot reader refuses symlinks, directories, other non-regular files,
+  paths that are not UTF-8 and files over 1 MiB (126). Unreadable files exit
+  with 127. A missing file is left out, so the checker reports 127. The bound
+  reflects the reference list-based SHA-256: a 64 KiB image checks in about
+  0.4 s and a 1 MiB image in about 30 s.
+- `--fs-root DIR` reads each path P from `DIR/P`. Because the loader would open
+  P itself, dispatch with `--fs-root` also requires
+  `--unsafe-fs-root-dispatch`, which only the tests use with fake loaders.
+- `--dump-fixtures DIR` writes the Phase 3a filesystems `ok`, `missing-dep`,
+  `tampered-byte`, `cycle` and `malformed-entry`, with a manifest naming the
+  root, its pin, the expected code and the theorem.
+
+**Trust boundary.** The loader reopens every path after the check. With
+`--verify` it hashes each dependency again and refuses a digest mismatch, so
+a substituted dependency is rejected by upstream itself. Upstream has no digest
+for the root, so the root bytes it maps are the checked bytes only while the
+path is immutable between the check and the loader's `open`, as in a read-only
+`/nix/store`. The checked-to-loaded connection also relies on the Phase 3a
+correspondence between the LPS projection and the compiled loader, which is
+unproved.
+
+The cycle theorem uses the constant test digest `cycleDigest`. Under SHA-256 the
+dumped cycle fixture is refused earlier, when the root's reference to the
+patched counter fails authentication (126). A cycle whose digests all match
+would need a SHA-256 fixed point.
+
+### Differential run against the pinned upstream
+
+`tools/storeld-preflight/tests/offline.sh` needs no network or loader and runs in
+`make check`. `tools/storeld-preflight/tests/upstream.py` needs a Linux x86-64
+host with the pinned upstream built by `nix build` from
+`github:fzakaria/storeld/70cd3b59a46bb54981a105546c9d83a86f831e6e` (outputs
+`storeld-run`, `farm-x86_64`, `sshd-x86_64` and `farm-stdenv`). These are the results from one run
+(`storeld-run` SHA-256 `d9448406…2c8d`).
+
+The upstream images pass `parse`, `checkStoreldWf` and `Preflight.check`
+unchanged, so the format profile needed no change. The unmodified upstream
+`farm-1.0` (3 store paths), `openssh-9.7p1` (5) and `farm-stdenv` (3) run
+identically through the wrapper and directly with `storeld-run --verify --stats`.
+Stdout, status 0 and upstream's closure size and root digest all match.
+Their program headers add `PT_PHDR`, `PT_GNU_STACK` and, for executables,
+`PT_INTERP`. The profile ignores those. Libraries without RELRO have a single RX
+load. None uses RELR. The Phase 3a fixture covers RELR. Installed at its
+`/nix/store` paths, the fixture makes the real loader report two slot writes
+and two RELR relocations, and exits with 7 both directly and through the
+wrapper.
+
+The script rewrites a copy of `farm` and its first dependency into a scratch
+closure. That closure also runs both ways. Each mutation of it then gives:
+
+| Case | raw `storeld-run --verify` | `storeld-preflight` |
+| --- | --- | --- |
+| last byte of the dependency flipped | 126 REFUSED | 126, loader not started |
+| dependency removed | 127 cannot open | 127, loader not started |
+| root ↔ dependency cycle | 126 hash mismatch | 126, loader not started |
+| `entry = 0x7fff0000` | 139 SIGSEGV | 126, loader not started |
+| `relr_off = 0x7fff0000`, `relr_size = 8` | 139 SIGSEGV | 126, loader not started |
+| one RELR word targeting offset 0 (R-X page) | 139 SIGSEGV | 126, loader not started |
+| import slot 0xffff with one reference | 0 (imports unused at load) | 126, loader not started |
+| wrong `--root-sha256` | 0 (no root digest upstream) | 126, loader not started |
+| relative root named `--stats`, after `--` | 0 | 0, same run |
+
+Upstream `validate_header` does not bound `entry`, `relr_off` or RELR targets.
+In those three cases the raw loader dies with a signal. Without `--verify` the
+raw loader accepts the cycle and crashes (139). `storeld-run --verify --stats`
+with no `--` takes `--stats` as a flag and exits with 2.
 
 ## Check the Lean development
 
@@ -132,8 +226,14 @@ lake build --wfail \
   +Silmaril.Elf.Link.Storeld.SysLoader.Example +Silmaril.Elf.Link.Storeld.SysLoader.Sha256 \
   +Silmaril.Elf.Link.Storeld.Preflight.Example +Silmaril.Elf.Link.Storeld.Upstream.Thms \
   +Silmaril.Process.LPS.LoaderMm.Native \
-  +Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Lifecycle
+  +Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Lifecycle \
+  +Silmaril.Elf.Link.Storeld.Cli.Thms storeld-preflight
 scripts/check-layout.sh
+tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight
+python3 -I tools/storeld-preflight/tests/upstream.py --preflight .lake/build/bin/storeld-preflight \
+  --loader "$(nix build --no-link --print-out-paths \
+    github:fzakaria/storeld/70cd3b59a46bb54981a105546c9d83a86f831e6e#storeld-run)/bin/storeld-run" \
+  --root /nix/store/...-farm-1.0-x86_64/bin/farm-1.0 --install-fixture
 ```
 
 The fixture definitions provide the full bytes through `leafFile.bytes`,
