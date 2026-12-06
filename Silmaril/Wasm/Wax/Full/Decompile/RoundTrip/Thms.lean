@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 
 @[expose] public section
 
