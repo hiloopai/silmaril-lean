@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Defs
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Defs
 
 @[expose] public section
 
@@ -76,5 +76,20 @@ def walkWithSuffix {p loc marker ci source raw budget rows}
     (suffixFuel : Nat) (suffixPo : Edges) (spine : Spine p loc marker ci source raw budget rows) : Option Output := do
   let ending ← Continuation.eval (t.scope inline condition) suffixFuel spine.readerPath spine.reader.source
   walk t ⟨ending.actions, suffixPo⟩ spine []
+
+/-- Compute suffix guards and raw order independently, check their full ID
+lists (including inactive rows), then attach the certified store prefix.
+The earlier cut-based entry points remain available. -/
+def walkComputedSuffix {p loc marker ci source raw budget rows}
+    (t : Tables) (inline : Nat → Option Body) (condition : Path → TypedProfile.Pure → Option Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows) : Option Output := do
+  let scope := t.scope inline condition
+  let tree ← Continuation.Order.resolve scope fuel spine.readerPath spine.reader.source
+  let order ← tree.replay t.children
+  let ending ← Continuation.eval scope fuel spine.readerPath spine.reader.source
+  if ending.actions.map Prod.fst = order.ids then
+    let out ← walk t ⟨ending.actions,order.po⟩ spine []
+    if out.ids.Nodup then some out else none
+  else none
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

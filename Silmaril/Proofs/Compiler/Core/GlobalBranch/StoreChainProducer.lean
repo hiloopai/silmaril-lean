@@ -90,4 +90,25 @@ theorem prefixFilterProof (ids suffix : List ActionId) (threadOf : ActionId → 
     exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
   simp [h _ hl, h _ hr]
 
+theorem computedSuffixProof (t : Tables)
+    (inline : Nat → Option Body) (condition : Path → TypedProfile.Pure → Option Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows)
+    (tree : Continuation.Order.Tree) (order : Continuation.Order.Plan) (ending : Continuation.Eval) (out : Output)
+    (ht : Continuation.Order.resolve (t.scope inline condition) fuel spine.readerPath spine.reader.source = some tree)
+    (hr : tree.replay t.children = some order)
+    (he : Continuation.eval (t.scope inline condition) fuel spine.readerPath spine.reader.source = some ending) :
+    walkComputedSuffix t inline condition fuel spine = some out ↔
+      ending.actions.map Prod.fst = order.ids ∧
+        walk t ⟨ending.actions,order.po⟩ spine [] = some out ∧ out.ids.Nodup := by
+  by_cases h : ending.actions.map Prod.fst = order.ids
+  · cases hw : walk t ⟨ending.actions,order.po⟩ spine [] with
+    | none => simp [walkComputedSuffix, ht, hr, he, h, hw]
+    | some a =>
+      by_cases nd : a.ids.Nodup
+      · simp [walkComputedSuffix, ht, hr, he, h, hw, nd]
+        exact fun eq => eq ▸ nd
+      · simp [walkComputedSuffix, ht, hr, he, h, hw, nd]
+        exact fun eq hn => nd (eq.symm ▸ hn)
+  · simp [walkComputedSuffix, ht, hr, he, h]
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Thms
 import Silmaril.Proofs.Compiler.Core.GlobalBranch.StoreChainProducer
 
 public section
@@ -61,5 +62,35 @@ theorem walkWithSuffix_exact {p loc marker ci source raw budget rows} (t : Table
       out.po = prefixPo ids (ending.actions.map Prod.fst) ++ po := by
   simp only [walkWithSuffix, he] at h
   exact walk_exact t ⟨ending.actions,po⟩ out spine [] h
+
+/-- The composition uses exactly the computed suffix's raw edges, and
+rejects an ID-list mismatch or a collision across the two slices. -/
+theorem walkComputedSuffix_iff {p loc marker ci source raw budget rows} (t : Tables)
+    (inline : Nat → Option Body) (condition : Path → TypedProfile.Pure → Option Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows)
+    (tree : Continuation.Order.Tree) (order : Continuation.Order.Plan) (ending : Continuation.Eval) (out : Output)
+    (ht : Continuation.Order.resolve (t.scope inline condition) fuel spine.readerPath spine.reader.source = some tree)
+    (hr : tree.replay t.children = some order)
+    (he : Continuation.eval (t.scope inline condition) fuel spine.readerPath spine.reader.source = some ending) :
+    walkComputedSuffix t inline condition fuel spine = some out ↔
+      ending.actions.map Prod.fst = order.ids ∧
+        walk t ⟨ending.actions,order.po⟩ spine [] = some out ∧ out.ids.Nodup :=
+  computedSuffixProof t inline condition fuel spine tree order ending out ht hr he
+
+/-- The composed raw edge list is the pinned ordered prefix contribution
+followed by the structural suffix plan, not a caller-supplied relation. -/
+theorem walkComputedSuffix_exact {p loc marker ci source raw budget rows} (t : Tables)
+    (inline : Nat → Option Body) (condition : Path → TypedProfile.Pure → Option Bool)
+    (fuel : Nat) (spine : Spine p loc marker ci source raw budget rows)
+    (tree : Continuation.Order.Tree) (ending : Continuation.Eval) (out : Output)
+    (ht : Continuation.Order.resolve (t.scope inline condition) fuel spine.readerPath spine.reader.source = some tree)
+    (hr : tree.replay t.children = some tree.plan)
+    (he : Continuation.eval (t.scope inline condition) fuel spine.readerPath spine.reader.source = some ending)
+    (h : walkComputedSuffix t inline condition fuel spine = some out) :
+    ∃ ids, storeIds t spine [] = some ids ∧ out.actions = ids.map (·, true) ++ ending.actions ∧
+      out.po = prefixPo ids tree.plan.ids ++ tree.plan.po := by
+  obtain ⟨same, hwalk, _⟩ := (walkComputedSuffix_iff t inline condition fuel spine tree _ ending out ht hr he).mp h
+  obtain ⟨ids, hm, ha, hp⟩ := walk_exact t ⟨ending.actions,tree.plan.po⟩ out spine [] hwalk
+  exact ⟨ids, hm, ha, (congrArg (fun ys => prefixPo ids ys ++ tree.plan.po) same) ▸ hp⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

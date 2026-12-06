@@ -1,12 +1,13 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
-open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix)
+open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix)
 
 private meta def fixture (kind : String) :=
   IO.FS.readFile s!"tests/cerberus/fixtures/global-reader-branch-{kind}-v1.sexp"
@@ -22,7 +23,9 @@ private meta def fixture (kind : String) :=
   unless control.runLabel.key == control.saveLabel.key do throw (IO.userError "saved label")
   -- Synthetic UID/inline entries: the capture supplies leaf emissions, not
   -- the prepass maps. Pure operands are irrelevant to these two passes.
-  let uid := fun p => ([([0,1,0,1],19),([1],73)] ++ reader.map (fun (e : Emission) => (e.identity.path,e.uid))).lookup p
+  let uid := fun p =>
+    let known := ([([0,1,0,1],19),([1],73)] ++ reader.map (fun (e : Emission) => (e.identity.path,e.uid))).lookup p
+    some (known.getD (10000 + p.foldl (fun n i => n * 16 + i) 1))
   let inline := fun i => [(19,control.savedBody (.loaded .integer)),(73,control.savedBody (.loaded .integer))].lookup i
   let condition (b : Bool) : Bmc.CoreAdapter.Path → TypedProfile.Pure → Option Bool :=
     fun p _ => if p == [0,0,1,1] then some b else none
@@ -47,8 +50,31 @@ private meta def fixture (kind : String) :=
   let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
     throw (IO.userError "prefix-suffix producer composition")
   unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")
+  -- The unchanged raw-order receipt supplies no child UID cache. Build a
+  -- synthetic matching one from the resolved child lists, not the edges.
+  let some tree := Order.resolve (scope b) 128 [] c.reader.source | throw (IO.userError "resolve raw order")
+  let cache := fun i => tree.plan.reads.lookup i
+  let t := { tables with children := cache }
+  let some computed := walkComputedSuffix t inline (condition b) 128 chain.body.spine |
+    throw (IO.userError "computed reader order")
+  unless computed.po == po && computed.actions == out.actions do
+    throw (IO.userError "computed exact reader slice")
+  let some (corruptUid, ids) := tree.plan.reads.find? (fun x => x.2.length > 1) |
+    throw (IO.userError "expected a multi-action child cache")
+  let broken := { t with children := fun i => if i == corruptUid then some ids.reverse else cache i }
+  unless (walkComputedSuffix broken inline (condition b) 128 chain.body.spine).isNone &&
+      (walkComputedSuffix t inline (condition (!b)) 128 chain.body.spine).any (fun o => o.po == po) do
+    throw (IO.userError "stale cache or guard-dependent raw order")
   -- Synthetic opposite arm and missing run expansion. The drop bit is the
   -- same on both arms, and the inactive event still occurs in the action list.
   unless eval (scope false) 128 [] c.reader.source == some ⟨[(2,true),(3,false),(4,true),(5,true)],true⟩ &&
       (eval {scope true with inline := fun i => if i == 19 then none else inline i} 128 [] c.reader.source).isNone do
     throw (IO.userError "opposite condition or missing run UID")
+
+-- Synthetic phase-order control: 91 is initially negative, is promoted by
+-- the inner strong sequence, then appears in the outer weak cross-product.
+#guard
+  let l := Order.Tree.seq .strong 3 4 (.leaf 91 false) (.leaf 8 false)
+  let t := Order.Tree.seq .weak 1 2 l (.join (.leaf 40 true) (.leaf 13 false))
+  let cache := fun i => [(1,[91,8]),(2,[40,13]),(3,[91]),(4,[8])].lookup i
+  (t.replay cache).any (fun out => out.po == [(91,13),(91,40),(91,8)] && out.positive == [91,40])
