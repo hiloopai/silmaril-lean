@@ -56,9 +56,21 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
   rw [hfuncs] at hfn hcodes
   rw [hdata] at hda hdc g11
   simp only [List.length_nil] at hdc g11
+  have htypes_len : (constI32 b).types.length = 1 := by rfl
+  have himports_len : (constI32 b).imports.length = 0 := by rfl
+  have hfuncs_len : (constI32 b).funcs.length = 1 := by rfl
+  have htables_len : (constI32 b).tables.length = 0 := by rfl
+  have hmemories_len : (constI32 b).memories.length = 0 := by rfl
+  have htags_len : (constI32 b).tags.length = 0 := by rfl
+  have hglobals_len : (constI32 b).globals.length = 0 := by rfl
+  have hexports_len : (constI32 b).exports.length = 1 := by rfl
+  have helems_len : (constI32 b).elems.length = 0 := by rfl
+  have hstart_none : (constI32 b).start = none := by rfl
   unfold encodeModule? encodeModuleWith?
   rw [hdata, hfuncs]
-  simp only [constI32, List.length_cons, List.length_nil, List.isEmpty_nil,
+  simp only [htypes_len, himports_len, hfuncs_len, htables_len, hmemories_len,
+    htags_len, hglobals_len, hexports_len, helems_len, hstart_none,
+    List.length_cons, List.length_nil, List.isEmpty_nil,
     Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
     Bool.false_eq_true, IntType.width, ↓reduceIte]
   rw [if_pos (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
