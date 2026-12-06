@@ -16,6 +16,7 @@ theorem compileCore_of_stages (p : Module Loc) (t : Target.Text.Module) (o : Tar
     (hl : Lower.lowerModule p = .ok t) (hr : Resolve.module_ {} t = .ok o)
     (hb : Bridge.toCoreModule o.payload = .ok (m, l)) :
     compileCore p = .ok m := by
-  simp [compileCore, hl, hr, hb]
+  unfold compileCore
+  rw [hl, hr, hb]
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
