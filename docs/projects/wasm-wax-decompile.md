@@ -1316,6 +1316,46 @@ production validation.
 **Scope.** Structural claims only: no semantic preservation, no text or byte round trip, and
 writes only to locals that are already initialized. `TTree` has no calls.
 
+### Modules combining direct calls with `local.tee` and `local.set`
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.XTrees` combines direct calls with writes. It is a new,
+separate profile; `TTrees`, `WTrees` and `ETrees` are unchanged.
+* **Trees.** An `XTree` has the `TTree` nodes plus `call j args`. Its operands are `XTree`s that
+  may write locals.
+* **Functions.** A function (`XFnL`) has write statements and a value.
+* **Module.** The module is the shared `bfnMod`.
+
+**The call step.** `reifiesW_callSig` takes a function-table entry `sigDef s` and write-tracking
+operands of types exactly `s.1`. It gives `ReifiesW` with result `s.2`, the operands' writes in
+order, and production's general cut. It is `reifiesW_call` with `funcOfDef_sig`. Each operand's
+`ReifiesW` gives its conversion, so conversion success is not assumed.
+
+**Theorems.** `decompile_xtreesModL` proves that production `Convert.decompile` returns
+`xtreesAstL fs`, and `xtreesModL_valid` gives `ModuleValid`. The hypotheses are decidable data
+conditions:
+* `xlocalsBoundedL`;
+* `xtypesOkL`: every written local exists with the tree's type, every call's operands have
+  exactly the callee's parameter types, and every value has the result type.
+
+**Proof.**
+* `reifies_xtree` reifies every well-typed tree, mutually with `reifies_xtrees` for call
+  operands. It works in any context with the function's locals and the module's function table.
+* `ws_lt` and `wss_lt` discharge production's `localsOk` on nested bodies.
+* The module follows from `decompile_bfns`.
+
+**Instances.** `decompile_callTees` is a kernel-checked instance, and `callTeeFns_stmts` spells
+out its statements:
+* `tee` inside call operands;
+* a write statement whose tree is a call;
+* a recursive call inside a block.
+
+`XTrees.Tests` checks production output on samples. It covers call operand order, and calls with
+the wrong arity, to a missing function, or with a `tee` of a missing local, all of which fail
+`xtypesOkL` and production validation.
+
+**Scope.** Structural claims only: no semantic preservation, no text or byte round trip, and
+writes only to locals that are already initialized.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
