@@ -10,7 +10,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.R
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Projection.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
@@ -145,12 +145,18 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
   let n := 116
   let fullFuel := n+6+q.body.spine.stores.length
   -- Generic ordinary thread 22 is intentionally not the scoped thread 0.
-  let some ⟨joined, _alignment⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.projectedRun checked w inputs n |
-    throw (IO.userError "ranked-to-source guard join and projected alignment")
+  let some ⟨joined, _alignment⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.controlRun checked w inputs n |
+    throw (IO.userError "ranked-to-source guard, order and control alignment")
   let aliased := {inputs with uid := fun _ => some 1}
   unless (TypedBranch.Prefixed.Chain.Generic.GuardJoin.checkUIDs a aliased).isNone &&
-      joined.raw.actions.map Preexec.ActionMap.Row.id == Preexec.ids e && joined.projected.deps.ctrl == e.ctrl do
-    throw (IO.userError s!"ranked-to-source static supply or ctrl: {repr (joined.raw.prod,s.order)}")
+      joined.raw.actions.map Preexec.ActionMap.Row.id == Preexec.ids e do
+    throw (IO.userError s!"ranked-to-source static supply: {repr (joined.raw.prod,s.order)}")
+  -- The static control list includes both arms; guarded consumption sees one.
+  let taken := checked.rankVertex a.armRank
+  unless e.ctrl.length == 2 &&
+      (e.ctrl.filter fun (x,y) => Preexec.guardedB e e.ctrl values x y) ==
+        [(PreexecCat.actionId e guard, PreexecCat.actionId e taken)] do
+    throw (IO.userError "static and activity-restricted control stages were conflated")
   let _selected := TypedBranch.Prefixed.Chain.Generic.GuardJoin.selected_local checked (a.canonicalPasses 22)
   let _rf := checked.liftRfEdges (a.canonicalPasses 22)
   let _operands := checked.liftOperands (a.canonicalPasses 22)
@@ -215,10 +221,9 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
         let _reflected := TypedBranch.Prefixed.Chain.Generic.GuardJoin.reflected_run checked sat
           (a.canonicalPasses 22) inputs fullFuel
         let decoded := WitnessSmt.decode assignment (WitnessSmt.encode_inRange z)
-        let some ⟨replay,_⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.projectedRun checked decoded inputs n |
-          throw (IO.userError "decoded guard join")
-        unless replay.reader == joined.reader && replay.raw.prod == joined.raw.prod &&
-            replay.projected.deps.ctrl == joined.projected.deps.ctrl do
+        let some ⟨replay,_⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.controlRun checked decoded inputs n |
+          throw (IO.userError "decoded guard and control join")
+        unless replay.reader == joined.reader && replay.raw.prod == joined.raw.prod do
           throw (IO.userError "decoded guard join changed the source computation")
         unless decoded.rf init != w.rf init && decoded.clock init != w.clock init do
           throw (IO.userError "generic chain: noncanonical choices lost when decoding")

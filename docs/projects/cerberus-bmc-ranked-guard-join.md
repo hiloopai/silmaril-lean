@@ -50,7 +50,7 @@ both equal and unequal reads. The two-store 17→18→17 case also runs from a
 decoded satisfying pinned assignment with altered unused selectors and
 clocks. It uses existing typed/runtime inputs, not receipt relations.
 It exercises the ordered static activity, raw candidate order, and
-projected `po` proofs, and checks projected `ctrl`. The raw comparison is
+projected `po` and `ctrl` proofs. The raw order comparison is
 against `Generic.source.order`; the projected one is against
 `Generic.preexec.po`, not the active ranked structural order or CAT's
 `sb`. Unchanged receipt checks remain separate.
@@ -105,7 +105,43 @@ the explicit Store is ordinary and can be a `po` source, not a target.
 both raw and projected agreements without comparing the outputs. The
 zero-, one-, and two-prefix regressions use generic thread `22` and
 scoped thread `0`, including the noncanonical decoded assignment.
-The projected `ctrl` comparison remains a regression. Neither raw
-order nor projected `po` is identified with active ranked order or CAT
-`sb`. The local reader cuts and the upstream allocator/SSA/inline
-realization remain separate; there is no whole-checker parity claim.
+Neither raw order nor projected `po` is identified with active ranked
+order or CAT `sb`.
+
+## Control dependencies
+
+`Origin.taintReplay` records the actual source taint walk with the
+pre-order map and the occurrence-specific pure expansion callback.
+`taint_fold` inverts each admitted bound literal store and its discarded
+unit binder: the left side leaves the environment unchanged and adds
+no `ctrl`, so the suffix starts in the original global environment.
+The proof does not need to compare address or data candidates.
+
+`checkCtrlCut` checks the local comparison, test, arm, return (including
+the expanded run), and fallback save at their actual paths. It uses the
+same pure expansions and environment updates as the replay. It checks
+that comparison and test carry the ranked guard atom, that the
+condition reads the test binder, and that the six local subwalks add no
+nested control. These are additional local admissions, not a proof that
+all expansion or rename supplies pass. The tests use the existing
+pin-tagged typed/runtime inliner and occurrence-local renaming from the
+pure taint work. The two arm cache reads are proved from actual visits
+and pre-order role bindings; no arm ID list comes from a receipt or
+from a final dependency comparison.
+
+`ctrl_alignment` derives the raw ordered product `[(guard,no),(guard,yes)]`
+and joins it to `Generic.source.deps.ctrl`. Projection resolves those
+endpoints through the *final* map and filters against the agreed ordered
+ordinary `po`, exactly as `Generic.preexec` does. The static projected
+list retains both arms, independent of activity. The guarded relation
+(`Preexec.guardedB`) tests both endpoint activities; the regressions check
+that only the selected arm survives, for equal and unequal reads. The
+CAT bridge imports static memberships and activity separately, and the
+pinned SMT lane encodes guarded checks rather than the raw ordered taint
+walk. Neither phase is identified with this list theorem. The
+noncanonical decoded choices use the same `controlRun` proof path.
+
+The theorem does not assert raw or projected `addr` or `data` emptiness.
+Discharging all local reader cuts and realizing upstream allocation,
+SSA, inline and solver inputs remain separate; there is no whole-checker
+parity claim.

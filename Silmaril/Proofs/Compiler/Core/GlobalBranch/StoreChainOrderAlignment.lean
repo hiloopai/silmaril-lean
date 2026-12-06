@@ -96,6 +96,15 @@ private theorem inventoryProof' (a : Ranked.Projection q slot) (tid : Nat) :
     simp [hp r hr]
   rw [e]
 
+theorem leafLookupProof (a : Ranked.Projection q slot) (u : Inputs) (unique : UniqueUIDs a u)
+    (inl : Nat → Option Body) (cond : Path → TypedProfile.Pure → Option Bool)
+    (r : Rank a.rows.length) (path : Path) (eq : a.path r = (.reader,path)) :
+    ((inputs a u).tables.scope inl cond).leaf path = some (rankId r) := by
+  obtain ⟨k,hk,hu⟩ := unique r (congrArg Prod.fst eq)
+  have hu' : u.uid path = some k := by simpa [eq] using hk
+  have em := emitted_at a u r path k eq hu' hu
+  simp [Scope.leaf,Tables.scope,inputs,em,hu']
+
 theorem buildAlignProof (a : Ranked.Projection q slot) (l : LocationInput p) (tid : Nat) (u : Inputs)
     (unique : UniqueUIDs a u) (n : Nat) (condition : Path → TypedProfile.Pure → Option Bool)
     (o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source)
@@ -117,9 +126,8 @@ theorem buildAlignProof (a : Ranked.Projection q slot) (l : LocationInput p) (ti
   subst ids
   have leaf (r : Rank a.rows.length) (path : Path) (eq : a.path r = (.reader,path)) :
       o.scope.leaf path = some (rankId r) := by
-    obtain ⟨k,hk,hu⟩ := unique r (congrArg Prod.fst eq)
-    have em := emitted_at a u r path k eq (by simpa [eq] using hk) hu
-    simp [sco,Scope.leaf,Tables.scope,inputs,em,show u.uid path = some k by simpa [eq] using hk]
+    rw [sco]
+    exact leafLookupProof a u unique inl condition r path eq
   obtain ⟨f,g,y,z,t,hf,hg,hy,hz,ht',hcut⟩ := cut
   obtain ⟨gp,yp,np,tp'⟩ := a.readerPaths
   have eg := Option.some.inj (hg.symm.trans (leaf _ _ gp))
@@ -141,5 +149,17 @@ theorem buildAlignProof (a : Ranked.Projection q slot) (l : LocationInput p) (ti
     subst i; subst j
     rw [rawEq,sourceProof a l tid]
     simp only [readerInput,List.map_cons,List.map_nil,o.readerIds,hi,ti,o.readerPo,hp,tp]
+
+theorem runOriginProof {l : LocationInput p} {tid : Nat} {a : Ranked.Projection q slot}
+    {z : Choices (ids (preexec a l tid)).length} (g : Checked a l tid) (u : Inputs) (n : Nat)
+    (o : Scoped.Result p n q.source) (h : run g z u n = some o) :
+    ∃ condition, Scoped.Origin ⟨(inputs a u).tables,(inputs a u).globalEmit,condition,u.underLimit,u.pureExpand⟩ o := by
+  simp only [run, Scoped.buildFromRead,Option.bind_eq_bind,Option.bind_eq_some_iff] at h
+  obtain ⟨_,_,_,_,_,_,build⟩ := h
+  rw [Scoped.build,Option.map_eq_some_iff] at build
+  obtain ⟨⟨res,origin⟩,_,eq⟩ := build
+  change res = o at eq
+  subst o
+  exact ⟨_,origin⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Generic.GuardJoin

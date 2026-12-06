@@ -46,6 +46,9 @@ structure Result (p : TypedProfile.FileProjection) (fuel : Nat) (source : Body) 
   resolve_eq : Order.resolve scope fuel [] source = some tree
   readerActions : reader.actions = evaluated.actions
 
+@[expose] def Result.taintScope {p fuel source} (o : Result p fuel source) : Taint.Scope :=
+  ⟨o.scope,o.cache.cache,Preexec.ActionMap.Writes.roles o.preOrderMap,fun _ => none⟩
+
 /-- Operational data retained at the boundary of the producer, without a
 comparison to any ranked inventory. -/
 structure Origin {p fuel source} (a : Inputs) (o : Result p fuel source) : Prop where
@@ -57,6 +60,9 @@ structure Origin {p fuel source} (a : Inputs) (o : Result p fuel source) : Prop 
   distinct : o.tree.plan.ids.Nodup
   mapReplay : ∃ seed, GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) 0 = some seed ∧
     MapWrites.replay 0 o.cache.cache seed o.tree = some o.finalMap
+  preOrder : ∃ seed, GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) 0 = some seed ∧
+    o.preOrderMap = Preexec.ActionMap.Writes.install seed (MapWrites.first 0 o.tree)
+  taintReplay : Taint.walkWith o.taintScope a.pureExpand fuel [] (Taint.globals [p.global.name]) source = some o.taint
 
 theorem Origin.rawOrder {p fuel source} {a : Inputs} {o : Result p fuel source} (h : Origin a o) :
     ∃ i j, a.globalEmit (Stage.path .create) = some i ∧ a.globalEmit (Stage.path .store) = some j ∧
@@ -87,7 +93,7 @@ def buildChecked {p loc marker ci source raw budget rows}
     let ⟨seed,hseed⟩ ← (GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) tid).attach
     let preOrder := Preexec.ActionMap.Writes.install seed (MapWrites.first tid tree)
     let taintScope : Taint.Scope := ⟨s,cache.cache,Preexec.ActionMap.Writes.roles preOrder,fun _ => none⟩
-    let deps ← Taint.walkWith taintScope a.pureExpand fuel [] (Taint.globals [p.global.name]) source
+    let ⟨deps,hdeps⟩ ← (Taint.walkWith taintScope a.pureExpand fuel [] (Taint.globals [p.global.name]) source).attach
     let ⟨m,hm⟩ ← (MapWrites.replay tid cache.cache seed tree).attach
     let input := readerInput [⟨aId,-1⟩,⟨bId,tid⟩] [(aId,bId)] reader tid deps.deps
     let ⟨o,hp⟩ ← (Preexec.ActionMap.project (Preexec.ActionMap.Writes.roles m)
@@ -98,7 +104,7 @@ def buildChecked {p loc marker ci source raw budget rows}
       ⟨⟨entries.lookup,rfl⟩,⟨aId,bId,ha,hb,
         by change aId ∉ evaluated.actions.map Prod.fst; exact proof.1.symm ▸ fresh.1,
         by change bId ∉ evaluated.actions.map Prod.fst; exact proof.1.symm ▸ fresh.2,
-        rfl⟩,hc,nd,⟨seed,hseed,hm⟩⟩⟩
+        rfl⟩,hc,nd,⟨seed,hseed,hm⟩,⟨seed,hseed,rfl⟩,hdeps⟩⟩
   else none
 
 @[expose] def build {p loc marker ci source raw budget rows}

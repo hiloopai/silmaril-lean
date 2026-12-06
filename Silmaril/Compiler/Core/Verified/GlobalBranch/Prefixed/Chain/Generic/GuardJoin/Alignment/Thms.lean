@@ -16,6 +16,12 @@ variable {p : TypedProfile.FileProjection} {fuel : Nat} {q : Selected p fuel}
   {a : Ranked.Projection q slot} {l : LocationInput p} {tid : Nat}
   {z : Choices (ids (preexec a l tid)).length}
 
+theorem leaf_lookup (a : Ranked.Projection q slot) (u : Inputs) (unique : UniqueUIDs a u)
+    (inl : Nat → Option Body) (cond : Path → TypedProfile.Pure → Option Bool)
+    (r : Rank a.rows.length) (path : Path) (eq : a.path r = (.reader,path)) :
+    ((inputs a u).tables.scope inl cond).leaf path = some (rankId r) :=
+  leafLookupProof a u unique inl cond r path eq
+
 theorem initializer_lookup (a : Ranked.Projection q slot) :
     occurrenceId a .initializer (Stage.path .create) = some 0 ∧
     occurrenceId a .initializer (Stage.path .store) = some 1 := initializerLookupProof a
@@ -37,6 +43,13 @@ theorem build_alignment (a : Ranked.Projection q slot) (l : LocationInput p) (ti
       u.underLimit,u.pureExpand⟩ _ = some o) (cut : Cut a o.scope n) :
     o.reader.actions = inventory a tid ∧ o.raw.prod = (source a l tid).order :=
   buildAlignProof a l tid u unique n condition o h cut
+
+/-- Recover the operational provenance of a successful read-fed run; in
+particular the callback is the one used by the successful scoped build. -/
+theorem run_origin (g : Checked a l tid) (u : Inputs) (n : Nat) (o : Scoped.Result p n q.source)
+    (h : run g z u n = some o) :
+    ∃ condition, Scoped.Origin ⟨(inputs a u).tables,(inputs a u).globalEmit,condition,u.underLimit,u.pureExpand⟩ o :=
+  runOriginProof g u n o h
 
 /-- The same relation alignment holds for a run fed by accepted local
 choices, or by choices with reflected pinned read agreement. Here the
