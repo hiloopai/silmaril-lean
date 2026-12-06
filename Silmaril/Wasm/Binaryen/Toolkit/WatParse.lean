@@ -109,7 +109,8 @@ structure CanonicalPolicy where
   /-- Fixed-arity `call_indirect x (type y)` and `return_call_indirect x (type y)`. -/
   indirectCalls : Bool := false
 
-/-- Indirect calls enabled. -/
+/-- The candidate extended policy: indirect calls enabled. Production `parseSupported?` does not
+use it here; it keeps the default `{}`. -/
 def CanonicalPolicy.extended : CanonicalPolicy := { indirectCalls := true }
 
 mutual

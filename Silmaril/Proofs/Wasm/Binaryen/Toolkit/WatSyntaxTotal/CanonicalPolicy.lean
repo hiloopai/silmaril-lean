@@ -9,9 +9,9 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatParse
 **Disabled-policy rejection (in-kernel theorems).** `callIndirect_head_none` and
 `returnCallIndirect_head_none`: with the disabled policy `{}` (the default), a token list headed by
 `call_indirect` or `return_call_indirect` is rejected for every fuel and **every** tail, including
-no operands. With at least two operands the head meets its new arm, which returns `none` when
-disabled. Otherwise, and in the disabled arm's fall-through cases, it reaches `parseMemoryOp?` and
-`parseNullary?`, both `none`.
+no operands and one operand: the statements quantify over an arbitrary tail `xs`, and the proof
+covers every tail shape. With at least two operands the head meets its new arm, which returns
+`none` when disabled; with fewer it reaches `parseNullary?`, which is `none`.
 
 **Pre-change evidence (not a theorem of this tree).** The same two statements, with the same
 names, were checked in this file against the unmodified canonical parser in the commit before the
