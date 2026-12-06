@@ -182,6 +182,7 @@ CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.PrunedGuaranteesTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.Eval.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.Bridge.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.ExploreGreedyTests
+CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.BlockCertificateTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.DashD.Thms +Silmaril.Wasm.Wax.Full.DashD.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.Defines.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Fragment.Literal.Thms +Silmaril.Wasm.Wax.Full.Fragment.Literal.Tests
