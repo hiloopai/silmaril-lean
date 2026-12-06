@@ -79,7 +79,7 @@ theorem parseString_render_callBody (st : SType) (cs : List FlatCall) :
       relocModule Loc.dummy p = bodyModuleAst st.full (cs.map fun c => callWax (genSpec c)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CallModuleParse.parseString_render_callBody st cs
 
-/-- **Render, lex and parse** the two-parameter `run` module (`x_0`, `x_1` bound) with a
+/-- **Render, lex and parse** the two-parameter `run` module (which declares `x_0`, `x_1`) with a
 non-empty run of generated flat call statements. -/
 theorem parseString_render_boundCalls (t : Silmaril.Wasm.IntType) (c : FlatCall)
     (cs : List FlatCall) :
