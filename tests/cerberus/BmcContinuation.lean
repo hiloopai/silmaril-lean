@@ -6,10 +6,12 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Acti
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Order.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
-open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline walkDerivedCache)
+open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline walkDerivedCache readerInput)
+open Bmc.Preexec.ActionMap (Row)
 
 private meta def fixture (kind : String) :=
   IO.FS.readFile s!"tests/cerberus/fixtures/global-reader-branch-{kind}-v1.sexp"
@@ -76,6 +78,24 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let po := Projected.restrict readerIds skeleton.rawPo
   checkAligned (scope b) c.reader.source po
   checkAligned (scope (!b)) c.reader.source po
+  let some derived := walkDerivedCache tables (condition b) true 128 chain.body.spine |
+    throw (IO.userError "derived reader output")
+  -- Receipt-derived lookup surrogate for comparison, not a capture of the
+  -- final map. V1 has no parent entries or raw addr/data observations.
+  let m : Bmc.Preexec.ActionMap.Table := fun i =>
+    (skeleton.rows.find? (·.id == i)).map (fun a => ⟨a.id,a.thread⟩)
+  let some anyReader := skeleton.rows.find? (fun a => readerIds.contains a.id) |
+    throw (IO.userError "ordinary reader thread")
+  let globals : List Row := (skeleton.rows.filter fun a => !readerIds.contains a.id).map (fun a => ⟨a.id,a.thread⟩)
+  let globalProd := Projected.restrict (globals.map Row.id) skeleton.rawPo
+  let input := readerInput globals globalProd derived anyReader.thread
+    ⟨[],[],skeleton.rawCtrl⟩
+  let some proj := Bmc.Preexec.ActionMap.project m (fun _ => none) skeleton.initialThread
+      input.actions input.prod input.deps | throw (IO.userError "receipt projection")
+  unless input.prod == skeleton.rawPo && proj.initial.map Row.id == skeleton.initial &&
+      proj.ordinary.map Row.id == skeleton.ordinary && proj.po == skeleton.po &&
+      proj.asw == skeleton.asw && proj.deps.ctrl == skeleton.ctrl do
+    throw (IO.userError "mk_preexec receipt comparison")
   let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
     throw (IO.userError "prefix-suffix producer composition")
   unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")
@@ -87,7 +107,7 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
     throw (IO.userError "computed reader order")
   unless computed.po == po && computed.actions == out.actions &&
       walkSourceInline t (condition b) true 128 chain.body.spine == some computed &&
-      walkDerivedCache tables (condition b) true 128 chain.body.spine == some computed do
+      derived == computed do
     throw (IO.userError "computed exact reader slice")
   let collided := { tables with uid := fun p => if p.isEmpty then uid [0] else uid p }
   unless (walkDerivedCache collided (condition b) true 128 chain.body.spine).isNone do
