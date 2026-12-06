@@ -79,15 +79,17 @@ def funcBody (cfg : Config) (results : List Wax.Full.ValType) (body : List (Inst
     | _ => pure none
   let ((body', stack, reach), _) ← withLabel (label.map (·.desc)) (some rets.toArray) do
     (mkHooks cfg).elabSeqAt single body
-  -- Whether the last statement completes, as it left `State.reachable` (`seqWith`).
-  let lastCompletes := (← get).reachable
+  -- Whether the last statement falls through (its end reachable from its entry, a nested
+  -- divergence inside it aside), as it left `State.reachable` (`seqWith`); read only when
+  -- the frame is reachable, i.e. no stack-polymorphic instruction ran in it.
+  let lastFallsThrough := (← get).reachable
   if reach then
     -- A block whose results were inferred, that is the last statement, and that does not
-    -- complete (it ends in `return`, `unreachable`, …) takes the function's results when
+    -- fall through (it ends in `return`, `unreachable`, …) takes the function's results when
     -- nothing else is on the stack: WebAssembly still types its end, and upstream infers
     -- them from the context (`loop { return e; }` as the body's value is
     -- `loop (result i32)`).
-    if retagLastBlock body' stack lastCompletes rets.toArray then
+    if retagLastBlock body' stack lastFallsThrough rets.toArray then
       pure (retagLast body' rets.toArray)
     else do
       unless stack.size == results.length do

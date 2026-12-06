@@ -240,18 +240,18 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
     simp only [hc, hb, gt_iff_lt, Nat.lt_irrefl, ite_false, Nat.sub_zero, Array.extract_size,
       Array.extract_size_left, Array.toList_empty, List.zip_nil_right] at hf
     obtain ⟨hEnv, hF0, hreach, hfa, hstk, hp0⟩ := hI
-    -- The frame-reachability reset keeps a reachable state as it is.
+    -- The frame-reachability reset (no stack-polymorphic statement so far) keeps the state.
     replace hf := bind_ok (x := fun _ => StateT.modifyGet fun s =>
-      (PUnit.unit, { s with reachable := s.reachable || !acc.2.2 })) hf
+      (PUnit.unit, { s with reachable := !acc.2.2 })) hf
     obtain ⟨u0, σm, hm, hf⟩ := hf
     have hσm : σm = σ0 := by
-      have hm' : σm = { σ0 with reachable := σ0.reachable || !acc.2.2 } := by
+      have hm' : σm = { σ0 with reachable := !acc.2.2 } := by
         cases hm; rfl
       rw [hm']
       cases σ0
       simp only at hreach
       subst hreach
-      rfl
+      simp only [hp0, Bool.not_false]
     subst σm
     obtain ⟨g, σa, ha, hf⟩ := bind_ok (x := fun _ => StateT.get) hf
     cases ha
@@ -445,7 +445,8 @@ theorem funcBody_scalar (fr : List (String × String × Bool)) (cd : Bool) (Γ :
     obtain ⟨⟨body', stack, reach⟩, info⟩ := x
     simp only at hfa hstk hreach hseq
     subst hreach
-    -- The last statement's completion is read from the state; no scalar tree is retagged.
+    -- Whether the last statement falls through is read from the state; no scalar tree is
+    -- retagged.
     obtain ⟨g, σg, hg, h⟩ := bind_ok (x := fun _ => StateT.get) h
     cases hg
     have hrb : retagLastBlock body' stack σ4.reachable rets.toArray = false :=

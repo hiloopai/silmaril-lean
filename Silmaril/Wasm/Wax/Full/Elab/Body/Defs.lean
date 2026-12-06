@@ -307,12 +307,13 @@ def divergentInferredBlock (i : TypedInstr) : Bool :=
 
 /-- Whether the function end gives its last statement the function's results
 (`elabFuncWith`): the last statement is a block, `loop` or `if` with inferred results that
-delivered none (`divergentInferredBlock`) and that does not complete (`lastCompletes` is
-false), the function has results, and nothing else is on the stack (`retagEnd`). -/
-def retagLastBlock (body : List TypedInstr) (stack : Array Cell) (lastCompletes : Bool)
+delivered none (`divergentInferredBlock`) and that does not fall through
+(`lastFallsThrough` is false: its end is unreachable from its entry), the function has
+results, and nothing else is on the stack (`retagEnd`). -/
+def retagLastBlock (body : List TypedInstr) (stack : Array Cell) (lastFallsThrough : Bool)
     (rets : Array Cell) : Bool :=
   match body.reverse with
-  | last :: _ => !lastCompletes && divergentInferredBlock last && !rets.isEmpty &&
+  | last :: _ => !lastFallsThrough && divergentInferredBlock last && !rets.isEmpty &&
       retagEnd stack body
   | [] => false
 
@@ -338,15 +339,17 @@ def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (resul
     | _ => pure none
   let ((body', stack, reach), _) ← withLabel (label.map (·.desc)) (some rets.toArray) do
     (mkHooks cfg).elabSeqAt single body
-  -- Whether the last statement completes, as it left `State.reachable` (`seqWith`).
-  let lastCompletes := (← get).reachable
+  -- Whether the last statement falls through (its end reachable from its entry, a nested
+  -- divergence inside it aside), as it left `State.reachable` (`seqWith`); read only when
+  -- the frame is reachable, i.e. no stack-polymorphic instruction ran in it.
+  let lastFallsThrough := (← get).reachable
   if reach then
     -- A block whose results were inferred, that is the last statement, and that does not
-    -- complete (it ends in `return`, `unreachable`, …) takes the function's results when
+    -- fall through (it ends in `return`, `unreachable`, …) takes the function's results when
     -- nothing else is on the stack: WebAssembly still types its end, and upstream infers
     -- them from the context (`loop { return e; }` as the body's value is
     -- `loop (result i32)`).
-    if retagLastBlock body' stack lastCompletes rets.toArray then
+    if retagLastBlock body' stack lastFallsThrough rets.toArray then
       pure (retagLast body' rets.toArray)
     else do
       unless stack.size == results.length do
@@ -369,10 +372,10 @@ It is the same code as `elabFuncWith`'s tail, which is left as written (a Fragme
 proof, `FragmentLowerScalarEntry`, unfolds `elabFuncWith`). -/
 def finishFunc (cfg : Config) (loc : Loc) (results : List ValType) (rets : Array Cell)
     (body' : List TypedInstr) (stack : Array Cell) (reach : Bool) : ElabM (List TypedInstr) := do
-  -- `elabFuncWith`'s end, with the last statement's completion read from the state.
-  let lastCompletes := (← get).reachable
+  -- `elabFuncWith`'s end, with whether the last statement falls through read from the state.
+  let lastFallsThrough := (← get).reachable
   if reach then
-    if retagLastBlock body' stack lastCompletes rets then
+    if retagLastBlock body' stack lastFallsThrough rets then
       pure (retagLast body' rets)
     else do
       unless stack.size == results.length do

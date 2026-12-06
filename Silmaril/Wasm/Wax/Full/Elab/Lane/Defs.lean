@@ -452,11 +452,13 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
   let mut poly := false
   let n := body.length
   for (j, k) in body.zipIdx do
-    -- Frame reachability: a statement after a nested divergence (a block or `if` whose body
-    -- did not complete) is still reachable for typing; only a stack-polymorphic instruction
-    -- in the frame (`stackAfter`) makes the rest of the frame unreachable. So the trailing check position and the hole
-    -- and argument fallbacks below see the frame's state.
-    modify fun s => { s with reachable := s.reachable || !poly }
+    -- At each statement's entry, `State.reachable` is the frame's reachability for typing:
+    -- false exactly after a stack-polymorphic instruction in the frame (`stackAfter`). It is
+    -- not runtime reachability: a statement after a nested divergence (a block or `if` whose
+    -- body did not complete) is reachable for typing, and a block after a stack-polymorphic
+    -- instruction (whose end the block reset to reachable) is not. The trailing check
+    -- position and the hole and argument fallbacks below read it.
+    modify fun s => { s with reachable := !poly }
     -- Whether this is the trailing value-producer, decided on the stack before it.
     let checkedHere := k + 1 == n && stack.isEmpty && (← get).reachable && classifyTrailing j.desc
     -- `with_holes`: the statement's holes take the top of the stack.
@@ -503,7 +505,9 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
     (stack, poly) := stackAfter j.desc j'.info.cells (← get).reachable stack poly
   -- The frame's end is reachable for typing unless a stack-polymorphic instruction ran: then
   -- the stack holds the values pushed after it. `State.reachable` is left as the last
-  -- statement set it (whether that statement completes), which the function end reads.
+  -- statement set it: when the frame was reachable at its entry, whether its end is
+  -- reachable from there (it falls through, in WebAssembly's structural sense; a nested
+  -- divergence inside it does not count). The function end reads it (`retagLastBlock`).
   let reach := !poly
   modify fun s => { s with holes := savedHoles, blockArgs := #[] }
   -- Locals initialized inside the sequence count as uninitialized again after it.
