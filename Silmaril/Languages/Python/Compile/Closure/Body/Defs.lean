@@ -1511,7 +1511,7 @@ private def lowerOrdinaryBody (tree : ScopeTree) (allowGlobals : Bool)
     let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
     return ⟨.tryFinally first.val [] tail.val, .forLoop first.property tail.property⟩
   | .while_ source body otherwise :: rest => do
-    let first ← finallySuite tree.scope allowGlobals [.while_ source body otherwise]
+    let .ok first := finallySuite tree.scope allowGlobals [.while_ source body otherwise] | throw .bodyShape
     let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
     return ⟨.tryFinally first.val [] tail.val, .whileLoop first.property tail.property⟩
   | [.return_ (some value)] => do
