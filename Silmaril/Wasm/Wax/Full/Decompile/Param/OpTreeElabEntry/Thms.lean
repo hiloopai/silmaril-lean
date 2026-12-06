@@ -46,9 +46,10 @@ production elaboration succeeds **exactly** when `e.depth ≤ 99999`:
 * `elabWith_shaped_iff`: for the dispatcher;
 * `elabFuncWith_shaped_iff`: for `Elab.run` of `elabFuncWith`.
 
-So any discharge of `Task.lowerTree t e` through production elaboration needs the premise
-`e.depth ≤ 99999`. Deeper trees are rejected by the elaborator, and the premise cannot be
-dropped.
+This fuel domain is a proven restriction of **this entry only**: production `elabWith` and
+`elabFuncWith` on such a body succeed exactly when `e.depth ≤ 99999`. Nothing here is a
+driver-level statement. It does not say what `lowerModule` does on deeper trees, nor anything
+about `Task.lowerTree` for them.
 
 **Not covered:** `rotl`/`rotr`, which are method calls through the call lanes; agreement with
 the driver's `funcStep` arguments (those come from `funcSigOf`); lowering of the typed tree;
