@@ -146,7 +146,7 @@ theorem seqWith_frame (P : State → Prop)
     (res : List TypedInstr × Array Cell × Bool)
     (hP : P σ) (h : seqWith recur body trailing initial env σ = .ok (res, σ')) :
     Frame σ.store σ'.store := by
-  unfold seqWith at h
+  unfold seqWith seqWithStep at h
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe, MonadStateOf.get,
     liftM, monadLift, MonadLift.monadLift, StateT.get, modify,
     modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure, ReaderT.pure, StateT.pure,
