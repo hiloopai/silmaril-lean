@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.FoldTreeThms
 public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip.Convert
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip.Convert
 
 @[expose] public section
 
