@@ -885,6 +885,28 @@ trip:
 * it covers only the operator-tree family, as abstract Wasm modules;
 * it makes no claim about bytes or other module families.
 
+### Byte entry for the operator-tree family
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes` lifts `decompile_treeMod` to the byte front
+end, the same way the constant template's byte entry does:
+
+* `treeMod_valid` and `treeMod_withinLocalsLimit` are the side conditions, with no hypotheses;
+* `decompileBytes_treeMod_of_encodes`: production `Convert.decompileBytes` reads any bytes that
+  encode `treeMod t (e.code t)` in the Core binary grammar (`Binary.Core.Encodes`) as
+  `treeAst t e`;
+* `decompileBytes_treeMod_of_encoded` does the same for the output of the production encoder
+  `encodeModule?`, assuming it succeeds.
+
+The proofs reuse the reader's completeness (`decode?_eq_some_iff'`, `Input.ofBytes_complete`) and
+the encoder's soundness (`encodeModule?_sound`). Not claimed:
+
+* encoder success on every tree (encoder definedness, the bytes lane);
+* byte canonicalization;
+* lowering.
+
+`OpTreeBytes.Tests` runs the encoder and the byte front end on complete enumerations, as
+executable regressions.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
