@@ -7,13 +7,13 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.Defs
 meta import Silmaril.Wasm.Binaryen.Exe.Encode
 
-/-! # Executable evidence for the conditional pipeline theorem
+/-! # Executable regression tests for the constant template's pipeline
 
 These `#guard`s run in the interpreter, not the kernel. For representative literals (zero, small,
-negative, and both `i32` extremes), the production `RoundTrip.pipeline` returns the original
-`constI32 b`, compared through the certified encoder. This is evidence that the lowering
-hypotheses of `pipeline_constI32_of` are consistent with production behaviour, not a proof of
-them. -/
+negative, and both `i32` extremes), they run the production `RoundTrip.pipeline` on `constI32 b`
+and compare the result with `constI32 b` by their certified-encoder bytes
+(`Binaryen.Exe.encodeModule?`). They are regression tests on these inputs only. They neither prove
+nor formally check the lowering premises of `pipeline_constI32`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.CompileTests
 

@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ParseString.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Thms
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCompile
 
 @[expose] public section
 
@@ -31,5 +32,24 @@ theorem pipeline_constI32_of (b : BitVec 32) (L : String → Target.Text.Module)
   rw [toUInt32_toNat_toBitVec] at hr
   have hc : RoundTrip.compileCore p = Lower.lowerModule p >>= resolveToCore := rfl
   simp only [RoundTrip.pipeline, hsrc, hc, hlowp, bind, Except.bind, hr]
+
+theorem pipeline_constI32 (b : BitVec 32)
+    (hlow : Lower.lowerModule (constAst b) = .ok (constLowered (Literal.intSpelling b)))
+    (htrans : ∀ p w, parseString (constText b) = .ok p →
+      Lower.lowerModule (constAst b) = .ok w → Lower.lowerModule p = .ok w) :
+    RoundTrip.pipeline (constI32 b) = .ok (constI32 b) :=
+  pipeline_constI32_of b constLowered hlow resolveToCore_constLowered htrans
+
+theorem pipeline_constI32_of_sameUpToLoc (b : BitVec 32)
+    (h : ∀ p, SameUpToLoc p (constAst b) →
+      Lower.lowerModule p = .ok (constLowered (Literal.intSpelling b))) :
+    RoundTrip.pipeline (constI32 b) = .ok (constI32 b) := by
+  refine pipeline_constI32 b (h _ (SameUpToLoc.equivalence.refl _)) ?_
+  intro p w hp hw
+  obtain ⟨p', hp', hsame⟩ := parseString_constText_sameUpToLoc b
+  rw [hp] at hp'
+  cases hp'
+  rw [h (constAst b) (SameUpToLoc.equivalence.refl _)] at hw
+  rw [h p hsame, hw]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
