@@ -7,7 +7,8 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Orde
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Scoped.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Scoped.GuardValue.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.TargetBounds.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
@@ -164,8 +165,24 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let some noId := (scope b).leaf c.reader.noPath | throw (IO.userError "no emission")
   unless extra.deps.addr == readerIds.map (alloc, ·) && extra.deps.data == [(alloc,yesId),(alloc,noId)] do
     throw (IO.userError "seeded address/data candidates")
-  let some joined := TypedBranch.Prefixed.Chain.Producer.Scoped.build chain.body.spine
-      ⟨tables,globalEmit,condition b,true,expand⟩ 128 | throw (IO.userError "scoped projection")
+  let some bounds := TargetBounds.decode (← fixture "bounds") | throw (IO.userError "target bounds")
+  unless TargetBounds.queueMatches bounds && bounds.min.term == TargetBounds.lower && bounds.max.term == TargetBounds.upper do
+    throw (IO.userError "signed target bound terms")
+  let lo := TargetBounds.low
+  let hi := TargetBounds.high
+  let buildFromRead := TypedBranch.Prefixed.Chain.Producer.Scoped.buildFromRead chain.body.spine
+      ⟨tables,globalEmit,true,expand⟩ 128 lo hi
+  let some joined := buildFromRead (.specified z) | throw (IO.userError "read-derived scoped projection")
+  let k := c.reader.compare
+  let other := if k = hi then k-1 else k+1
+  let some equal := buildFromRead (.specified k) | throw (IO.userError "equal guard control")
+  let some unequal := buildFromRead (.specified other) | throw (IO.userError "unequal guard control")
+  let some l := (scope true).leaf c.reader.yesPath | throw (IO.userError "left leaf")
+  let some r := (scope true).leaf c.reader.noPath | throw (IO.userError "right leaf")
+  unless equal.reader.actions.contains (l,true) && equal.reader.actions.contains (r,false) &&
+      unequal.reader.actions.contains (l,false) && unequal.reader.actions.contains (r,true) &&
+      (buildFromRead (.specified (hi+1))).isNone do
+    throw (IO.userError "specified/range guard controls")
   let input := joined.raw
   let proj := joined.projected
   unless joined.reader == derived && input.deps == raw.deps && input.prod == skeleton.rawPo &&

@@ -2,6 +2,8 @@ module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Activity.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardValue.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardValue.Defs
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit Silmaril.Logic.Smt
 open TypedBranch.GuardBinding
@@ -39,13 +41,15 @@ private def checked (z : Int) (taken : Bool) (spoof := false) : Option Bool := d
   let k ← TypedBranch.Skeleton.check c ⟨20,21,6,⟨104⟩,4,4,lo,hi,some 17⟩ 22 u p
   let g ← decode (include_str "fixtures/global-reader-branch-guard-v1.sexp")
   let l ← link k g
+  let s ← TypedBranch.GuardValue.site [] c.reader
+  let source ← s.value lo hi (.specified z)
   let good := sample z
   let v := if spoof then {good with bool := lookupValue [(condition, !(z == 17))] false} else good
   return decide (Matches g k.shape.body.compare l.guardLoad) &&
     !decide (Matches g (k.shape.body.compare + 1) l.guardLoad) && decide (Bounds v lo hi) &&
     decide (InRange lo hi z) && checkHolds v g &&
     decide (observe v l.guardLoad = some (.loaded (.specified z))) &&
-    decide (observe v g.positive = some (.bool taken))
+    source == taken && decide (observe v g.positive = some (.bool source))
 
 #guard checked 17 true == some true
 #guard checked 18 false == some true
