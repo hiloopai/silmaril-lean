@@ -220,7 +220,7 @@ theorem shape_sound (scope : Scope) (source : SourceOperand)
           (fun child member output h =>
             ih child (by simp_wf; have := List.sizeOf_lt_of_mem member; omega) output h) shapes evaluated
         first | exact .list related | exact .tuple related
-      | string _ | dict _ | slice _ _ _ _ | call _ _ _ _ _ | conditional _ _ _
+      | string _ | bytes _ | dict _ | slice _ _ _ _ | call _ _ _ _ _ | conditional _ _ _
       | logical _ _ _ | compare _ _ _ | negate _ | scalarOp _ _ =>
         rw [parseAssignmentPattern.eq_def] at ran
         cases ran

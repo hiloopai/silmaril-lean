@@ -128,6 +128,7 @@ inductive Eval : {α : Type} → State → Code α → Outcome α → Prop where
       Eval s (.scalar value) (.ok (.scalar value) s)
   | builtin {s : State} {id : Builtin} : Eval s (.builtin id) (.ok (.builtin id) s)
   | string {s : State} {text : String} : Eval s (.string text) (.ok (.string text) s)
+  | bytes {s : State} {payload : Array UInt8} : Eval s (.bytes payload) (.ok (.bytes payload) s)
   | read {s : State} {ref : Ref} : Eval s (.read ref) (s.read ref)
   | list {s : State} {elements : Code (List Value)} {out : Outcome (List Value)} :
       Eval s elements out → Eval s (.list elements) (Outcome.resume out allocate)

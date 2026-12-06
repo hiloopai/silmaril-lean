@@ -99,7 +99,7 @@ private theorem readSequenceAction (values : List Value) (index : Value) :
 
 theorem indexAction (receiver index : Value) : FrameAction (readIndex receiver index) := by
   cases receiver with
-  | scalar | builtin | function | set | stringCodepoints => exact actionThrow _
+  | scalar | builtin | function | set | bytes | stringCodepoints => exact actionThrow _
   | string | rawString | stringElems | stringElemOrds | range => exact actionExcept _
   | list => exact actionBind (actionList _) (readSequenceAction · index)
   | tuple => exact actionBind (actionTuple _) (readSequenceAction · index)
@@ -350,7 +350,7 @@ theorem atomScope {α : Type} {code : Code α} (safe : AtomSafe code) :
     intro s
     simp only [denote, State.read]
     split <;> exact ⟨rfl, rfl⟩
-  | scalar | builtin | string | noEntries | empty | predeclared => exact scopePure _
+  | scalar | builtin | string | bytes | noEntries | empty | predeclared => exact scopePure _
   | list h ih => exact scopeBind ih fun _ => (actionAllocate _).2
   | tuple h ih => exact scopeBind ih fun _ => (actionAllocateTuple _).2
   | dict h ih => exact scopeBind ih fun _ => (actionAllocateDict _).2
@@ -379,7 +379,7 @@ theorem atomTransport {α : Type} {code : Code α} (safe : AtomSafe code)
   | bound safe =>
     simp only [denote, State.read, read_match same safe]
     split <;> simp [mapFrame, same_rebound same]
-  | scalar | builtin | string | noEntries | empty | predeclared =>
+  | scalar | builtin | string | bytes | noEntries | empty | predeclared =>
     exact frameRun (framePure _) same
   | list h ih =>
     apply transportBind (ih same)

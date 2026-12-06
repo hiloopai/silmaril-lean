@@ -173,7 +173,7 @@ theorem frameTruth (value : Value) : FrameIndependent (truth value) := by
   | list => exact frameMap _ (frameList _)
   | tuple => exact frameMap _ (frameTuple _)
   | dict => exact frameMap _ (frameDict _)
-  | set => exact frameThrow _
+  | set | bytes => exact frameThrow _
   | _ => exact framePure _
 
 theorem scopeProject {α : Type} (address : Address) (project : Contents → Option α) :

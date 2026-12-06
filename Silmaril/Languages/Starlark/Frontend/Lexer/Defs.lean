@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Defs
+public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
+public import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
 import Silmaril.Languages.Starlark.Binary64.Arithmetic.Defs
 import Silmaril.Languages.Starlark.IntegerText.Defs
 import Silmaril.Numeric.DecimalText
@@ -72,6 +73,7 @@ inductive TokenKind where
   | plainString (value : String)
   /-- An ordinary string expression from the checked quoted decoder. -/
   | decodedString (value : String)
+  | decodedBytes (payload : Array UInt8)
   | keyword (text : String)
   | symbol (text : String)
   | newline | indent | outdent | eof
@@ -200,23 +202,10 @@ private def quotePrefix (s : Cursor) : Nat :=
   let isQuote (c : Char) := c == '\'' || c == '"'
   match s.rest with
   | a :: b :: c :: _ =>
-    if ((a == 'r' && b == 'b') || (a == 'b' && b == 'r')) && isQuote c then 2
+    if (a == 'r' && b == 'b') && isQuote c then 2
     else if (a == 'r' || a == 'b') && isQuote b then 1 else 0
   | a :: b :: _ => if (a == 'r' || a == 'b') && isQuote b then 1 else 0
   | _ => 0
-
-/-- Find the closing delimiter without interpreting contents or escape values. -/
-private def closeQuote (start : Position) (delimiter : String) (triple : Bool) :
-    Nat → Cursor → Except Diagnostic Cursor
-  | 0, s => failAt .exhausted s.pos s.pos
-  | fuel + 1, s =>
-    if containsPrefix s delimiter then return s.popN delimiter.length
-    else match s.rest with
-    | [] => failAt .unterminatedQuote start s.pos
-    | '\\' :: _ => closeQuote start delimiter triple fuel (s.popN 2)
-    | c :: _ =>
-      if !triple && isNewline c then failAt .unterminatedQuote start s.pos
-      else closeQuote start delimiter triple fuel s.pop
 
 /-- Delimit first. Even a bad escape cannot mask the absence of a closing
 quote. Normalize physical newlines only where they may occur: after a slash. -/
@@ -282,26 +271,32 @@ remaining source, not a literal size limit. -/
   let token ← decodedToken raw text ⟨start, next.pos⟩
   return (token, next)
 
+/-- Preserve the token span including the prefix. For a reached decoding
+fault the pin reports the opening quote after the prefix. -/
+@[expose] def decodedBytesToken (raw : Bool) (body : List Char) (span : Span) (opening : Position) :
+    Except Diagnostic Token :=
+  match Quoted.decodeBytes raw body with
+  | .ok payload => .ok ⟨.decodedBytes payload, span⟩
+  | .error error => .error ⟨.invalidQuotedEscape error, ⟨opening, span.stop⟩⟩
+
 private def quoted (fuel : Nat) (start : Cursor) (prefixLength : Nat) (c : Char) :
     Except Diagnostic (TokenKind × Cursor) := do
   let opener := start.popN prefixLength
-  let long := String.ofList [c, c, c]
   let triple := opener.startsTriple c
-  let delimiter := if triple then long else String.singleton c
   if prefixLength == 0 && !triple then
     let (text, close) := opener.pop.take (fun ch =>
       ch != c && ch != '\\' && ch != '\x00' && !isNewline ch)
     if close.rest.head? == some c then return (.plainString text, close.pop)
-  let raw := prefixLength == 1 && start.rest.head? == some 'r'
-  if prefixLength == 0 || raw then
-    if triple then
-      let (token, next) ← tripleQuotedToken raw start.pos c fuel (opener.popN 3)
-      return (token.kind, next)
-    let (body, next) ← singleQuoteBody start.pos c fuel opener.pop []
-    let token ← decodedToken raw body ⟨start.pos, next.pos⟩
+  let raw := start.rest.head? == some 'r'
+  let binary := prefixLength == 2 || start.rest.head? == some 'b'
+  if !binary && triple then
+    let (token, next) ← tripleQuotedToken raw start.pos c fuel (opener.popN 3)
     return (token.kind, next)
-  let next ← closeQuote start.pos delimiter triple fuel (opener.popN delimiter.length)
-  return (.outside .quotedLiteral, next)
+  let (body, next) ← if triple then tripleQuoteBody start.pos c fuel (opener.popN 3) []
+    else singleQuoteBody start.pos c fuel opener.pop []
+  let span := ⟨start.pos, next.pos⟩
+  let token ← if binary then decodedBytesToken raw body span opener.pos else decodedToken raw body span
+  return (token.kind, next)
 
 -- Longest punctuation first. A standalone '!' or '\' is not punctuation.
 private def punctuation : List String :=

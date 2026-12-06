@@ -12,6 +12,7 @@ constructor accepts existing scalar trees, subject to the checks below. -/
 inductive SourceExpr where
   | scalar (expression : Starlark.SourceExpr)
   | string (text : String)
+  | bytes (payload : Array UInt8)
   | list (elements : List SourceExpr)
   | tuple (elements : List SourceExpr)
   | dict (entries : List (SourceExpr × SourceExpr))
@@ -77,6 +78,7 @@ abbrev Tracked := StateT (List Binding) (Except Error)
 @[expose] def resolveExpr (context : Context) : SourceExpr → Tracked Expr
   | .scalar expression => resolveScalar context expression
   | .string text => pure (.atom (.string text))
+  | .bytes payload => pure (.atom (.bytes payload))
   | .list elements => do
     let resolved ← elements.attach.mapM fun element => do
       have := List.sizeOf_lt_of_mem element.property

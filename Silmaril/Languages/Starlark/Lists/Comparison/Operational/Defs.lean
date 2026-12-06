@@ -164,14 +164,21 @@ def OrderedAt (heap : Heap) (op : OrderOp) : Nat → Value → Value → Except 
         | .ok ys => Lexicographic op (EqualAt heap depth) (OrderedAt heap op depth) xs ys out
     | _ => ordered op left right = out
 
-/-- Direct range equality observes the yielded sequence, independently of
-the denotation's finite descriptor test. All other pairs keep the old path. -/
+/-- Binary equality observes exact byte sequences and the distinct carrier. -/
+inductive BinaryEquals : Value → Value → Bool → Prop where
+  | same {a b : Array UInt8} : a.toList = b.toList → BinaryEquals (.bytes a) (.bytes b) true
+  | different {a b : Array UInt8} : a.toList ≠ b.toList → BinaryEquals (.bytes a) (.bytes b) false
+  | left {a : Array UInt8} {b : Value} : b.bytes? = none → BinaryEquals (.bytes a) b false
+  | right {a : Value} {b : Array UInt8} : a.bytes? = none → BinaryEquals a (.bytes b) false
+
+/-- Direct bytes and range equality do not alter recursive comparison. -/
 inductive EqualOperands (heap : Heap) (left right : Value) : Except Error Bool → Prop where
-  | rangeSame {a b : RangeValue} : rangeOperands left right = some (a, b) → a.SameSequence b →
-      EqualOperands heap left right (.ok true)
-  | rangeDifferent {a b : RangeValue} : rangeOperands left right = some (a, b) → ¬ a.SameSequence b →
-      EqualOperands heap left right (.ok false)
-  | other {out : Except Error Bool} : rangeOperands left right = none →
+  | binary {flag : Bool} : BinaryEquals left right flag → EqualOperands heap left right (.ok flag)
+  | rangeSame {a b : RangeValue} : binaryEquality? left right = none →
+      rangeOperands left right = some (a, b) → a.SameSequence b → EqualOperands heap left right (.ok true)
+  | rangeDifferent {a b : RangeValue} : binaryEquality? left right = none →
+      rangeOperands left right = some (a, b) → ¬ a.SameSequence b → EqualOperands heap left right (.ok false)
+  | other {out : Except Error Bool} : binaryEquality? left right = none → rangeOperands left right = none →
       EqualAt heap defaultDepth left right out → EqualOperands heap left right out
 
 /-- Operator rules yield either a Boolean or the error from the reached test. -/

@@ -383,6 +383,8 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
       Invokes state .len ⟨[.string text], []⟩ (.ok (countValue text.utf8ByteSize) state)
   | lenRawString {text : RawString} :
       Invokes state .len ⟨[.rawString text], []⟩ (.ok (countValue text.bytes.size) state)
+  | lenBytes {payload : Array UInt8} :
+      Invokes state .len ⟨[.bytes payload], []⟩ (.ok (countValue payload.size) state)
   | lenStringElems {bytes : Array UInt8} :
       Invokes state .len ⟨[.stringElems bytes], []⟩ (.ok (countValue bytes.size) state)
   | lenStringElemOrds {bytes : Array UInt8} :
@@ -392,7 +394,7 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | lenCollection {value : Lists.Value} {out : Outcome (List Lists.Value)} :
       (∀ text, value ≠ .string text) → (∀ text, value ≠ .rawString text) →
       (∀ bytes, value ≠ .stringElems bytes) → (∀ bytes, value ≠ .stringElemOrds bytes) →
-      (∀ span, value ≠ .range span) → Items .len state value out →
+      (∀ span, value ≠ .range span) → (∀ payload, value ≠ .bytes payload) → Items .len state value out →
       Invokes state .len ⟨[value], []⟩ (Outcome.resume out fun elements =>
         pure (countValue elements.length))
   | list {value : Lists.Value} {out : Outcome (List Lists.Value)} :

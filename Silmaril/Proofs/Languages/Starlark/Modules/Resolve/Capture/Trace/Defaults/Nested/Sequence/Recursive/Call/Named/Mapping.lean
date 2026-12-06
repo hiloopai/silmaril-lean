@@ -200,7 +200,7 @@ theorem expand_mapping_total (state : State) (carrier : Option Value) :
           exact congrArg (fun values : Except Error Keywords => fromExcept values state) (keyword_entries_exact ran)
         · cases result <;> rfl
     | scalar _ | list _ | tuple _ | function _ | builtin _ | string _ | range _
-    | rawString _ | stringElems _ | stringElemOrds _ | stringCodepoints _ _ | set _ =>
+    | rawString _ | bytes _ | stringElems _ | stringElemOrds _ | stringCodepoints _ _ | set _ =>
       exact ⟨_, .invalid (by intro _ impossible; cases impossible), rfl, rfl⟩
 
 

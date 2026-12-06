@@ -21,7 +21,7 @@ def fixtures : List InlineDefinitionChecks.Fixture := [
   ⟨"bytes_triple", r#"out = b"""\x80
 """
 "#,
-    "wider", some "b\"\\x80\\n\"", none, "", some (.unsupported .quotedLiteral)⟩,
+    "wider", some "b\"\\x80\\n\"", none, "", none⟩,
   ⟨"close_leaves_extra_quote", r#"out = """first""""
 "#,
     "invalid", none, none, "unexpected newline in string", some (.unterminatedQuote)⟩,
@@ -165,7 +165,7 @@ with backslash separators or drive letters.
   ⟨"raw_bytes_triple", r#"out = rb'''\z
 '''
 "#,
-    "wider", some "b\"\\\\z\\n\"", none, "", some (.unsupported .quotedLiteral)⟩,
+    "wider", some "b\"\\\\z\\n\"", none, "", none⟩,
   ⟨"raw_lines", "out = (r\"\"\"é\r\n# a\r]\\\r\nZ\\q\\0\x00\"\"\", 7)\n",
     "shared", some "(\"é\\n# a\\n]\\\\\\nZ\\\\q\\\\0\\x00\", 7)", none, "", none⟩,
   ⟨"short_closed_hex", r#"out = '''a
@@ -195,6 +195,11 @@ private def render (state : State) (name : String) : Option String := do
   String.fromUTF8? ⟨← rendered.stringBytes?⟩
 
 private def check (fixture : InlineDefinitionChecks.Fixture) : Bool := Id.run do
+  -- The old wider controls now have literal values, not a repr profile.
+  let binary : Option (Array UInt8) := match fixture.name with
+    | "bytes_triple" => some #[128, 10]
+    | "raw_bytes_triple" => some #[92, 122, 10]
+    | _ => none
   if let some kind := fixture.rejected then
     let .error (.frontend diagnostic) := runUtf8 fixture.source.toUTF8 | return false
     return diagnostic.kind == kind && (faultSpans.lookup fixture.name).all (· == diagnostic.span)
@@ -203,7 +208,12 @@ private def check (fixture : InlineDefinitionChecks.Fixture) : Bool := Id.run do
   let caller : State := { iterators := [91, 91] }
   let .ok _ state := initializeModule resolved.program (fun _ => none) resolved.source caller | return false
   let reached := { state with slots := (enter resolved.source caller).slots }
-  return render reached "out" == fixture.result && render reached "events" == fixture.events &&
+  let outOK := match binary with
+    | none => render reached "out" == fixture.result
+    | some payload =>
+      (reached.bindingValue (globalSlot "out")).toOption == some (.bytes payload) &&
+        (render reached "out").isNone
+  return outOK && render reached "events" == fixture.events &&
     state.iterators == caller.iterators
 
 #guard fixtures.all check

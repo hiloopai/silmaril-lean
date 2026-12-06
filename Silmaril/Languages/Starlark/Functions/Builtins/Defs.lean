@@ -53,6 +53,7 @@ def typeName : Lists.Value → String
   | .scalar (.int _) => "int"
   | .scalar (.float _) => "float"
   | .string _ | .rawString _ => "string"
+  | .bytes _ => "bytes"
   | .stringElems _ | .stringElemOrds _ => "string.elems"
   | .stringCodepoints _ _ => "string.codepoints"
   | .range _ => "range"
@@ -248,6 +249,7 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | .bool, value => boolValue <$> truth value
   | .len, .string text => pure (countValue text.utf8ByteSize)
   | .len, .rawString text => pure (countValue text.bytes.size)
+  | .len, .bytes payload => pure (countValue payload.size)
   | .len, .stringElems bytes | .len, .stringElemOrds bytes => pure (countValue bytes.size)
   | .len, .range span => pure (countValue span.length)
   | .len, value => (countValue ∘ List.length) <$> items .len value

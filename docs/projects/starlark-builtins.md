@@ -2470,6 +2470,24 @@ loop header. For mixed controls, build `CodepointZipChecks` and replay
 malformed data, both placements of an empty column, late errors and guard
 retirement, exact-cap EOF at different positions, and wider Go at 1,025 rows.
 
+## Distinct bytes observations
+
+[Binary literals](starlark-frontend.md#distinct-bytes-literals) produce an
+immutable immediate byte array with no heap edge. It is never an ordinary
+string, even if the payload is valid UTF-8 or happens to match an ordinary
+raw string byte-for-byte. Direct `==`/`!=` compare the entire byte sequences
+of two binary operands; exactly one binary operand compares unequal.
+Composite equality, membership, and ordering do not use this direct rule.
+`type` returns `"bytes"` and `len` counts bytes, including NUL and invalid
+UTF-8. The reached observations use ordinary operand evaluation and call
+delivery, then leave the reached state unchanged.
+
+[`BinaryEquals`](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean)
+and [`bytesObservations_exact`, `bytesComparison_exact`](../../Silmaril/Languages/Starlark/Frontend/Module/Bytes/Thms.lean)
+state those results. The `bytes(...)` constructor, truth, rendering,
+hashing (including dictionary keys), indexing, slicing, arithmetic,
+ordering, and iterable admission remain outside this profile.
+
 ## Deterministic string hash
 
 `hash(x)` accepts one positional string, including raw byte fragments.
@@ -2477,7 +2495,8 @@ Ordinary call delivery evaluates operands first, rejects keywords before
 arity, then checks the carrier. It returns a signed 32-bit integer and
 changes none of the state reached by the call. It does not expose the
 heap key hash: for example, `hash("Aa") == hash("BB")` while a dictionary
-retains both distinct keys. The separate Go `bytes` carrier remains out.
+retains both distinct keys. Binary `bytes` hashing (Go uses 32-bit FNV-1a)
+is not admitted by string `hash`.
 
 The [pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L507-L545)
 starts from zero and folds `31*h + rune` with signed 32-bit wrapping. Its

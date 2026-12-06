@@ -108,6 +108,7 @@ inductive CallOperand where
   | list (span : Span) (elements : List CallOperand)
   | tuple (span : Span) (elements : List CallOperand)
   | string (span : Span) (value : String)
+  | bytes (span : Span) (payload : Array UInt8)
   | index (span : Span) (receiver subscript : CallOperand)
   | slice (span : Span) (receiver : CallOperand) (start stop stride : Option CallOperand)
   | compare (span : Span) (op : Lists.ComparisonOp) (left right : CallOperand)
@@ -126,12 +127,17 @@ inductive CallOperand where
   | .plainString value | .decodedString value => some (.string token.span value)
   | _ => none
 
+@[expose] def Token.bytesOperand? (token : Token) : Option CallOperand :=
+  match token.kind with
+  | .decodedBytes payload => some (.bytes token.span payload)
+  | _ => none
+
 abbrev LocatedCallArguments := CallArguments CallOperand
 
 def CallOperand.span : CallOperand → Span
   | .scalar value => value.span
   | .display span _ | .call span .. | .logical span .. | .group span _ | .conditional span ..
-  | .list span _ | .tuple span _ | .string span _ | .index span .. | .slice span .. => span
+  | .list span _ | .tuple span _ | .string span _ | .bytes span _ | .index span .. | .slice span .. => span
   | .compare span .. | .negate span _ | .scalarOp span .. | .dict span _ => span
   | .comprehension span .. | .lambda span .. => span
 
@@ -373,7 +379,7 @@ private def parseExprWith {Expr : Type} (grammar : ExprGrammar Expr) :
         | .keyword "lambda" =>
           if minimum == 0 then failAt (.unsupported .lambda) s else expect "an expression" s
         | .symbol "[" | .symbol "{" => failAt (.unsupported .collection) s
-        | .plainString _ | .decodedString _ => failAt (.unsupported .quotedLiteral) s
+        | .plainString _ | .decodedString _ | .decodedBytes _ => failAt (.unsupported .quotedLiteral) s
         | .outside feature => failAt (.unsupported feature) s
         | _ => expect "an expression" s
     let (left, rest) ← grammar.suffix s left rest
@@ -912,7 +918,8 @@ private def parseModuleOperand (exprFuel : Nat) :
     parseExprWith
       { moduleExpressionGrammar with
         atom := fun minimum head => do
-          if let some literal := head.peek.stringOperand? then return some (literal, head.pop)
+          if let some literal := head.peek.stringOperand? <|> head.peek.bytesOperand? then
+            return some (literal, head.pop)
           match head.peek.kind with
           | .keyword "lambda" =>
             if minimum != 0 then return none
@@ -1036,7 +1043,7 @@ private def parseModuleDefault : DefaultParser := fun fuel s => do
   ordinary
 
 private def startsModuleExpr : TokenKind → Bool
-  | .name _ | .integer _ | .float _ | .plainString _ | .decodedString _ => true
+  | .name _ | .integer _ | .float _ | .plainString _ | .decodedString _ | .decodedBytes _ => true
   | .symbol token => ["(", "[", "{", "+", "-", "~"].contains token
   | .keyword token => token == "not" || token == "lambda"
   | _ => false
@@ -1163,7 +1170,7 @@ private def parseLoadString (description : String) (s : Stream) :
     Except Diagnostic (LocatedString × Stream) :=
   match s.peek.kind with
   | .plainString value => .ok (⟨s.peek.span, value⟩, s.pop)
-  | .decodedString _ | .outside .quotedLiteral => failAt (.unsupported .quotedLiteral) s
+  | .decodedString _ | .decodedBytes _ | .outside .quotedLiteral => failAt (.unsupported .quotedLiteral) s
   | _ => expect description s
 
 private def parseLoadExport (s : Stream) : Except Diagnostic (LocatedString × Stream) := do

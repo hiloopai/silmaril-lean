@@ -297,6 +297,8 @@ inductive Value where
   | builtin (id : Builtin)
   | string (text : String)
   | rawString (text : RawString)
+  /-- Distinct immutable binary value, even when its payload is valid UTF-8. -/
+  | bytes (payload : Array UInt8)
   | stringElems (bytes : Array UInt8)
   | stringElemOrds (bytes : Array UInt8)
   | stringCodepoints (ordinal : Bool) (bytes : Array UInt8)
@@ -316,6 +318,11 @@ def Value.stringBytes? : Value → Option (Array UInt8)
   | .rawString text => some text.bytes
   | _ => none
 
+/-- Observe only distinct bytes, never an ordinary string. -/
+def Value.bytes? : Value → Option (Array UInt8)
+  | .bytes payload => some payload
+  | _ => none
+
 /-- The heap edge followed when a value is published or frozen. -/
 def Value.address? : Value → Option Address
   | .list address | .tuple address | .dict address | .set address | .function address => some address
@@ -331,7 +338,7 @@ def Value.address? : Value → Option Address
   | .builtin (.dictClear receiver) | .builtin (.dictSnapshot _ receiver)
   | .builtin (.dictPop receiver) | .builtin (.dictPopItem receiver)
   | .builtin (.dictSetDefault receiver) | .builtin (.dictUpdate receiver) => some receiver
-  | .scalar _ | .builtin _ | .string _ | .rawString _ | .stringElems _ | .stringElemOrds _
+  | .scalar _ | .builtin _ | .string _ | .rawString _ | .bytes _ | .stringElems _ | .stringElemOrds _
   | .stringCodepoints _ _ | .range _ => none
 
 /-- Canonical scalar dictionary codes. Integers and floats share the numeric tag. -/
@@ -695,7 +702,7 @@ def State.keyOf (state : State) (value : Value) : Except Error Key :=
     | some ⟨.tuple _ (some key), _⟩ => .ok key
     | some ⟨.tuple _ none, _⟩ => .error (.unhashableKey value)
     | some _ => .error (.wrongCellKind address)
-  | .list _ | .dict _ | .set _ | .range _ | .stringElems _ | .stringElemOrds _
+  | .list _ | .dict _ | .set _ | .range _ | .bytes _ | .stringElems _ | .stringElemOrds _
   | .stringCodepoints _ _ => .error (.unhashableKey value)
   | .function address => .ok [.function address]
   | .builtin (.setAdd _) | .builtin (.setDiscard _) | .builtin (.setRemove _) | .builtin (.setClear _) | .builtin (.setPop _)
@@ -1016,7 +1023,7 @@ def readStringIndex (bytes : Array UInt8) (index : Value) : Except Error Value :
 
 def readIndex (receiver index : Value) : Meaning Value :=
   match receiver with
-  | .scalar _ | .function _ | .builtin _ | .set _ | .stringCodepoints _ _ => throw .indexTarget
+  | .scalar _ | .function _ | .builtin _ | .set _ | .bytes _ | .stringCodepoints _ _ => throw .indexTarget
   | .string text => fromExcept (readStringIndex text.toUTF8.data index)
   | .rawString text => fromExcept (readStringIndex text.bytes index)
   | .stringElems bytes => fromExcept do
@@ -1188,7 +1195,7 @@ def insertDisplayEntry (receiver key value : Value) : Meaning Unit :=
 
 def writeIndex (receiver index value : Value) : Meaning Unit :=
   match receiver with
-  | .scalar _ | .tuple _ | .function _ | .builtin _ | .string _ | .rawString _
+  | .scalar _ | .tuple _ | .function _ | .builtin _ | .string _ | .rawString _ | .bytes _
   | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .range _ | .set _ => throw .assignmentTarget
   | .list address =>
     updateCell address fun elements => do
@@ -1211,6 +1218,7 @@ inductive Code : Type → Type where
   | scalar (value : Starlark.Value) : Code Value
   | builtin (id : Builtin) : Code Value
   | string (text : String) : Code Value
+  | bytes (payload : Array UInt8) : Code Value
   | read (ref : Ref) : Code Value
   | list (elements : Code (List Value)) : Code Value
   | tuple (elements : Code (List Value)) : Code Value

@@ -50,7 +50,7 @@ private theorem lenMark_fails {s t : State} {n : Int}
   · exact .expanded (.success rfl .empty)
       (.builtin rfl (.primitive rfl rfl (.lenCollection (by intro _ equal; cases equal) (by intro _ equal; cases equal)
         (by intro _ equal; cases equal) (by intro _ equal; cases equal) (by intro _ equal; cases equal)
-        (.invalid (by intro h; cases h) rfl))))
+        (by intro _ equal; cases equal) (.invalid (by intro h; cases h) rfl))))
 
 private theorem nested_fails :
     Evaluates #[] [] input nestedFailure (.error (.builtinType .len (.scalar .none)) afterAppend) :=

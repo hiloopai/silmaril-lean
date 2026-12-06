@@ -19,6 +19,11 @@ theorem escape_iff (input : List Char) (out : Except EscapeError (Option Char ×
     Escapes input out ↔ escape input = out :=
   Proofs.Languages.Starlark.Frontend.Quoted.escape_iff input out
 
+/-- A reached escape leaves a suffix no longer than its input. -/
+theorem escape_rest_le {input rest : List Char} {emitted : Option Char}
+    (read : Escapes input (.ok (emitted, rest))) : rest.length ≤ input.length :=
+  Proofs.Languages.Starlark.Frontend.Quoted.rest_le read
+
 theorem decode_iff (raw : Bool) (body : List Char) (out : Except EscapeError String) :
     Decodes raw body out ↔ decode raw body = out :=
   Proofs.Languages.Starlark.Frontend.Quoted.decode_iff raw body out

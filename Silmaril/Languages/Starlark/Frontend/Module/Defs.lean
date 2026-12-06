@@ -193,11 +193,16 @@ def lowerOperand : CallOperand → Except Diagnostic LoweredOperand
       lowered.flatMap fun (key, value) => key.applications ++ value.applications⟩
   | .comprehension span .. => throw ⟨.unsupported .comprehensionPosition, span⟩
   | .lambda span .. => throw ⟨.unsupported .lambda, span⟩
+  | .bytes _ payload => return { expression := .bytes payload }
 termination_by operand => sizeOf operand
 decreasing_by all_goals (simp_all <;> omega)
 
 theorem lowerOperand_string (span : Span) (text : String) :
     lowerOperand (.string span text) = .ok { expression := .string text } := by
+  simp only [lowerOperand]; rfl
+
+theorem lowerOperand_bytes (span : Span) (payload : Array UInt8) :
+    lowerOperand (.bytes span payload) = .ok { expression := .bytes payload } := by
   simp only [lowerOperand]; rfl
 
 structure LoweredCall where

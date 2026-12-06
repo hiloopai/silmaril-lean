@@ -120,7 +120,7 @@ theorem write_with_frame (receiver index value : Value) (state : State) (binding
     cases receiver with
     | list address => exact insensitive_list_write address _ _
     | dict address => exact insensitive_dict_write address _ _
-    | scalar | tuple | function | builtin | string | rawString | stringElems | stringElemOrds | stringCodepoints | range | set =>
+    | scalar | tuple | function | builtin | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | range | set =>
       exact insensitive_throw _) state bindings
 
 theorem write_frame {receiver index value : Value} {state : State} {successValue : Unit}

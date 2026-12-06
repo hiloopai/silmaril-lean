@@ -73,6 +73,7 @@ inductive Pair where
   | unsupported
 
 def Pair.ofValues : Value → Value → Pair
+  | .bytes _, _ | _, .bytes _ => .unsupported
   | .scalar a, .scalar b => .scalars a b
   | .string a, .string b => .strings a b
   | .rawString a, .rawString b => .byteStrings a.bytes b.bytes
@@ -261,10 +262,20 @@ def rangeOperands : Value → Value → Option (RangeValue × RangeValue)
   | .range a, .range b => some (a, b)
   | _, _ => none
 
+/-- Direct equality only: recursive comparison, membership, key comparison,
+and ordering do not inherit the binary-value profile. -/
+def binaryEquality? (left right : Value) : Option Bool :=
+  match left.bytes?, right.bytes? with
+  | some a, some b => some (decide (a = b))
+  | some _, none | none, some _ => some false
+  | none, none => none
+
 def equalOperands (heap : Heap) (left right : Value) : Except Error Bool :=
-  match rangeOperands left right with
-  | some (a, b) => .ok (a.sequenceEquals b)
-  | none => equalAt heap defaultDepth left right
+  match binaryEquality? left right with
+  | some flag => .ok flag
+  | none => match rangeOperands left right with
+    | some (a, b) => .ok (a.sequenceEquals b)
+    | none => equalAt heap defaultDepth left right
 
 def evaluate (heap : Heap) (op : ComparisonOp) (left right : Value) : Except Error Bool :=
   match op with

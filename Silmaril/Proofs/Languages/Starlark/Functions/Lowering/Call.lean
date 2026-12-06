@@ -663,7 +663,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
     | list => exact actionMap _ (actionList _)
     | tuple => exact actionMap _ (actionTuple _)
     | dict => exact actionMap _ (actionDict _)
-    | set => exact actionThrow _
+    | set | bytes => exact actionThrow _
     | _ => exact actionPure _
   have itemsAction (id : Builtin) (value : Value) : FrameAction (Builtins.items id value) := by
     cases value with

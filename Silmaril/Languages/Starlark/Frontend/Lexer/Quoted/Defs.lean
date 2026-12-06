@@ -22,6 +22,7 @@ inductive EscapeError where
   | invalidDigits (form : RadixEscape)
   | nonAsciiOctal (value : Nat)
   | nonAsciiHex (value : Nat)
+  | octalByteRange (value : Nat)
   | unicodeRange (value : Nat)
   | surrogate (value : Nat)
   | exhausted

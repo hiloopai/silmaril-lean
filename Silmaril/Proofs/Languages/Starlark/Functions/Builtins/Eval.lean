@@ -115,7 +115,7 @@ private theorem reads_items (id : Builtin) (state : State) (value : Value) :
     · have ran : Items id state (.stringCodepoints ordinal bytes) _ :=
         .codepoints isLen ((runeCollects_iff ..).mpr rfl)
       exact items_eq_of_reads ran ▸ ran
-  | scalar | string | rawString | builtin | function | set => exact .invalid (by simp [IsCollection]) rfl
+  | scalar | string | rawString | bytes | builtin | function | set => exact .invalid (by simp [IsCollection]) rfl
 
 theorem truthCursor_eq_of_scans {stop : Bool} {cursor : Cursor} {state : State} {out : Outcome Value}
     (scan : TruthScans stop cursor state out) : truthCursor stop cursor state = out := by
@@ -294,7 +294,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
     | _ => simp_all [invoke] <;> rfl
   | unaryExtra arity => cases id <;> simp_all [maxArity] <;> rfl
   | bool => exact runMap _ _ _
-  | @lenCollection value out noString noRawString noStringElems noStringElemOrds noRange reads =>
+  | @lenCollection value out noString noRawString noStringElems noStringElemOrds noRange noBytes reads =>
     have read := items_eq_of_reads reads
     cases value with
     | string => exact (noString _ rfl).elim
@@ -302,6 +302,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
     | stringElems => exact (noStringElems _ rfl).elim
     | stringElemOrds => exact (noStringElemOrds _ rfl).elim
     | range => exact (noRange _ rfl).elim
+    | bytes => exact (noBytes _ rfl).elim
     | _ => exact (runMap (countValue ∘ List.length) _ state).trans (by rw [read]; rfl)
   | list reads => exact (runBind _ allocate state).trans (by rw [items_eq_of_reads reads])
   | tuple reads => exact (runBind _ allocateTuple state).trans (by rw [items_eq_of_reads reads])
@@ -623,6 +624,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
           | string => exact .lenString
           | range => exact .lenRange
           | rawString => exact .lenRawString
+          | bytes => exact .lenBytes
           | stringElems => exact .lenStringElems
           | stringElemOrds => exact .lenStringElemOrds
           | scalar | list | tuple | dict | function | builtin | set | stringCodepoints =>
@@ -631,6 +633,6 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
             exact .lenCollection (by intro _ equality; cases equality)
               (by intro _ equality; cases equality) (by intro _ equality; cases equality)
               (by intro _ equality; cases equality) (by intro _ equality; cases equality)
-              (reads_items .len state _)
+              (by intro _ equality; cases equality) (reads_items .len state _)
 
 end Silmaril.Proofs.Languages.Starlark.Functions.Builtins

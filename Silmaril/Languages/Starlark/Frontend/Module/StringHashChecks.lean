@@ -118,9 +118,6 @@ private def check (entry : InlineDefinitionChecks.Fixture × Option Lists.Error)
   if let some kind := fixture.rejected then
     let .error (.frontend diagnostic) := runUtf8 fixture.source.toUTF8 | return false
     return diagnostic.kind == kind
-  if fixture.name == "byte_type" then
-    let .error (.frontend _) := runUtf8 fixture.source.toUTF8 | return false
-    return true
   let .ok parsed := parseUtf8 fixture.source.toUTF8 | return false
   let .ok resolved := Resolve.resolve parsed.toCommands | return false
   let scratch := Comprehensions.expressionSlot
@@ -131,13 +128,15 @@ private def check (entry : InlineDefinitionChecks.Fixture × Option Lists.Error)
     | .error error state => (state, some error)
   let reached := { state with slots := (enter resolved.source caller).slots }
   let matched := match fixture.name, error with
+    | "byte_type", some (.runtime (.builtinType .hash (.bytes payload))) => payload == #[97, 98, 99]
     | "outer", some (.runtime (.activeIteration address)) =>
       (reached.bindingValue (globalSlot "src")).toOption == some (.list address) &&
         render reached "src" == some "[\"é\"]"
     | _, _ => decide (error = expected.map Modules.Error.runtime)
   return matched && state.iterators == caller.iterators &&
     (state.bindingValue scratch).toOption == some sentinel &&
-    render reached "events" == fixture.events && render reached "out" == fixture.result
+    render reached "events" == fixture.events &&
+    render reached "out" == (if fixture.name == "byte_type" then none else fixture.result)
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8192 in

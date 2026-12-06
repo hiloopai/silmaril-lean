@@ -35,6 +35,7 @@ inductive AtomSafe : {α : Type} → Lists.Code α → Prop where
   | scalar (value : Starlark.Value) : AtomSafe (.scalar value)
   | builtin (id : Lists.Builtin) : AtomSafe (.builtin id)
   | string (text : String) : AtomSafe (.string text)
+  | bytes (payload : Array UInt8) : AtomSafe (.bytes payload)
   | predeclared (value : Starlark.Value) : AtomSafe (.read (.predeclared value))
   | bound {name : Binding} : ¬ Scratch 0 name → AtomSafe (.read (.bound name))
   | list {values : Lists.Code (List Lists.Value)} : AtomSafe values → AtomSafe (.list values)

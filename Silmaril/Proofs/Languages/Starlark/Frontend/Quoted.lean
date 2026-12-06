@@ -84,7 +84,7 @@ theorem escape_iff (input : List Char) (out : Except EscapeError (Option Char ×
           | some n =>
             simpa only [escape, h, small, Bool.false_eq_true, ite_false, value, mapped_cons] using Escapes.fixed h small value
 
-private theorem rest_le {input rest : List Char} {emitted : Option Char} (ran : Escapes input (.ok (emitted, rest))) :
+theorem rest_le {input rest : List Char} {emitted : Option Char} (ran : Escapes input (.ok (emitted, rest))) :
     rest.length ≤ input.length := by
   have shape : ∀ out, Escapes input out →
       match out with | .ok (_, tail) => tail.length ≤ input.length | .error _ => True := by

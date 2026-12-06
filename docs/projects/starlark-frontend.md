@@ -1882,9 +1882,9 @@ checks remaining **bytes** for truncation before digit validity. The first
 bad escape reports the half-open original token span (Go reports its start).
 A decoded or literal NUL is data, not EOF. Successful output is ordinary
 text: indexed or sliced split bytes still use the existing raw-string
-carrier. Go's distinct `b`/`rb` forms and non-plain load operands remain
-outside this profile. The triple scanner uses the existing source-derived
-lexer budget, not a fixed limit on lines or decoded bytes.
+carrier. Non-plain load operands remain outside this profile. The triple
+scanner uses the existing source-derived lexer budget, not a fixed limit on
+lines or decoded bytes.
 
 [`OctalRuns`, `Escapes`, and `Decodes`](../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Thms.lean)
 characterize maximal consumption, exact decoded text, or the first reached
@@ -1901,6 +1901,34 @@ three unchanged `paths.star` functions with docstrings, the multiline
 `.splitlines()` operand of `set` in `float.star:476–501`, and two expected
 text operands in `json.star:176–192`. These fragments do not enable `print`
 for the whole paths module, optional sets, or the host JSON/assert harness.
+
+## Distinct bytes literals
+
+The module expression frontend admits lowercase `b` and `rb` before single
+or triple delimiters. `br` and uppercase prefixes are not recognized as
+literal prefixes. It shares ordinary text's delimiter search and physical
+newline normalization. Raw bodies keep backslashes and encode the normalized
+body as UTF-8 bytes. Cooked numeric octal escapes write one byte through `377`
+and reject `400` or above; fixed-width `\xHH` writes one byte through `ff`.
+Unicode escapes write the scalar's UTF-8 encoding and still reject surrogates
+and out-of-range values. Escape truncation is measured in input bytes, not
+Unicode scalars. Neither cooked nor raw binary payloads are converted into
+ordinary strings or checked for UTF-8 after decoding.
+
+Success spans include the prefix and both delimiters. Missing closes are
+reported from the prefix and win over malformed escapes; errors in a closed
+body start at the opening quote (after the prefix) and end at the original
+closing delimiter's end. `load` still requires plain string tokens.
+
+[`DecodesBytes`](../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Bytes/Thms.lean)
+relates a normalized body to the exact payload or first reached fault.
+[`lowersDecodedBytes`, `rejectsDecodedBytes`, and `resolvedBytes_exact`](../../Silmaril/Languages/Starlark/Frontend/Module/Bytes/Thms.lean)
+connect those results to the token span, module operand, and state-preserving
+binary atom. Only [direct equality, `type`, and byte-count `len`](starlark-builtins.md#distinct-bytes-observations)
+are admitted for the new carrier. The differential at the pinned Go revision
+uses unchanged binary operands from `bytes.star:27–29` in equality wrappers
+and unchanged `len` expressions at `bytes.star:38–41`. The full corpus file
+still needs the `assert` loader/provisioning and `bytes(...)` constructor.
 
 ## Indented nested function definitions
 
@@ -2279,7 +2307,7 @@ reports those errors at its source boundary.
 - Extend attribute selection beyond the admitted list and dictionary methods, including discovery.
   String formatting, bytes and set carriers, and lambdas have separate
   evaluation and validation prerequisites.
-- Extend literal validation for byte literals and
+- Extend literal validation for
   decimal literal spellings beyond the checked exponent budget. Add Unicode
   letter and decimal-digit classification for identifiers and carry nested
   source locations through the eventual module adapter.

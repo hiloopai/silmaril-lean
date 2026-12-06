@@ -13,6 +13,7 @@ def denote {α : Type} : Code α → Meaning α
   | .scalar value => pure (.scalar value)
   | .builtin id => pure (.builtin id)
   | .string text => pure (.string text)
+  | .bytes payload => pure (.bytes payload)
   | .read ref => fun state => state.read ref
   | .list elements => do
     allocate (← denote elements)

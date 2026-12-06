@@ -120,6 +120,10 @@ theorem orderedAt_iff (heap : Heap) (op : OrderOp) (depth : Nat) (left right : V
     OrderedAt heap op depth left right out ↔ orderedAt heap op depth left right = out :=
   Proofs.Languages.Starlark.Lists.Comparison.orderedAt_iff heap op depth left right out
 
+theorem binaryEquals_iff (left right : Value) (flag : Bool) :
+    BinaryEquals left right flag ↔ binaryEquality? left right = some flag :=
+  Proofs.Languages.Starlark.Lists.Comparison.binaryEquals_iff left right flag
+
 theorem equalOperands_iff (heap : Heap) (left right : Value) (out : Except Error Bool) :
     EqualOperands heap left right out ↔ equalOperands heap left right = out :=
   Proofs.Languages.Starlark.Lists.Comparison.equalOperands_iff heap left right out

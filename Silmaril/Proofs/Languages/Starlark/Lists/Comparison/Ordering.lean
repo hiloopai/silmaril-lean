@@ -86,29 +86,73 @@ theorem orderedAt_iff (heap : Heap) (op : OrderOp) (depth : Nat) (left right : V
             lexicographic_iff op (equalAt_iff heap depth) ih xs ys out
     | _ => rfl
 
+private theorem bytesCarrier {value : Value} {payload : Array UInt8} (read : value.bytes? = some payload) :
+    value = .bytes payload := by
+  cases value <;> simp_all [Value.bytes?]
+
+theorem binaryEquals_iff (left right : Value) (flag : Bool) :
+    BinaryEquals left right flag ↔ binaryEquality? left right = some flag := by
+  constructor
+  · intro ran
+    cases ran with
+    | same h => simp [binaryEquality?, Value.bytes?, Array.toList_inj.mp h]
+    | different h => simp [binaryEquality?, Value.bytes?, show _ ≠ _ from fun eq => h (Array.toList_inj.mpr eq)]
+    | left h => unfold binaryEquality?; rw [h]; rfl
+    | right h => unfold binaryEquality?; rw [h]; rfl
+  · intro eq
+    cases a : left.bytes? with
+    | none =>
+      cases b : right.bytes? with
+      | none => simp [binaryEquality?, a, b] at eq
+      | some payload =>
+        simp [binaryEquality?, a, b] at eq
+        subst flag
+        rw [bytesCarrier b]
+        exact .right a
+    | some payload =>
+      cases b : right.bytes? with
+      | none =>
+        simp [binaryEquality?, a, b] at eq
+        subst flag
+        rw [bytesCarrier a]
+        exact .left b
+      | some other =>
+        rw [bytesCarrier a, bytesCarrier b]
+        by_cases same : payload = other
+        · simp [binaryEquality?, a, b, same] at eq
+          subst flag; exact .same (Array.toList_inj.mpr same)
+        · simp [binaryEquality?, a, b, same] at eq
+          subst flag; exact .different (fun h => same (Array.toList_inj.mp h))
+
 theorem equalOperands_iff (heap : Heap) (left right : Value) (out : Except Error Bool) :
     EqualOperands heap left right out ↔ equalOperands heap left right = out := by
   constructor
   · intro ran
     cases ran with
-    | rangeSame operands same => simp [equalOperands, operands, (RangeValue.sequenceEquals_iff ..).mpr same]
-    | @rangeDifferent a b operands different =>
+    | binary ran => simp [equalOperands, (binaryEquals_iff ..).mp ran]
+    | rangeSame noBytes operands same => simp [equalOperands, noBytes, operands, (RangeValue.sequenceEquals_iff ..).mpr same]
+    | @rangeDifferent a b noBytes operands different =>
       have no : a.sequenceEquals b = false := by
         simpa only [Bool.not_eq_true] using mt (RangeValue.sequenceEquals_iff a b).mp different
-      simp [equalOperands, operands, no]
-    | other operands ran => simpa [equalOperands, operands] using (equalAt_iff ..).mp ran
+      simp [equalOperands, noBytes, operands, no]
+    | other noBytes operands ran => simpa [equalOperands, noBytes, operands] using (equalAt_iff ..).mp ran
   · intro result
-    cases operands : rangeOperands left right with
-    | none => exact .other operands ((equalAt_iff ..).mpr (by simpa [equalOperands, operands] using result))
-    | some pair =>
-      obtain ⟨a, b⟩ := pair
-      cases same : a.sequenceEquals b with
-      | false =>
-        simp [equalOperands, operands, same] at result
-        exact result ▸ .rangeDifferent operands (by simp [← RangeValue.sequenceEquals_iff, same])
-      | true =>
-        simp [equalOperands, operands, same] at result
-        exact result ▸ .rangeSame operands ((RangeValue.sequenceEquals_iff ..).mp same)
+    cases bytes : binaryEquality? left right with
+    | some flag =>
+      simp [equalOperands, bytes] at result
+      exact result ▸ .binary ((binaryEquals_iff ..).mpr bytes)
+    | none =>
+      cases operands : rangeOperands left right with
+      | none => exact .other bytes operands ((equalAt_iff ..).mpr (by simpa [equalOperands, bytes, operands] using result))
+      | some pair =>
+        obtain ⟨a, b⟩ := pair
+        cases same : a.sequenceEquals b with
+        | false =>
+          simp [equalOperands, bytes, operands, same] at result
+          exact result ▸ .rangeDifferent bytes operands (by simp [← RangeValue.sequenceEquals_iff, same])
+        | true =>
+          simp [equalOperands, bytes, operands, same] at result
+          exact result ▸ .rangeSame bytes operands ((RangeValue.sequenceEquals_iff ..).mp same)
 
 theorem tests_iff_evaluate (heap : Heap) (left right : Value) (op : ComparisonOp)
     (out : Except Error Bool) :

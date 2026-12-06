@@ -53,6 +53,7 @@ def truth : Value → Meaning Bool
   | .scalar value => pure value.truth
   | .function _ | .builtin _ => pure true
   | .string text => pure (!text.isEmpty)
+  | .bytes payload => throw (.builtinType .bool (.bytes payload))
   | .rawString text => pure (!text.bytes.isEmpty)
   | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ => pure true
   | .range span => pure (span.length != 0)
@@ -62,7 +63,7 @@ def truth : Value → Meaning Bool
   | .set _ => throw .setTruthUnsupported
 
 def iterationSource : Value → Meaning (Address × List Value)
-  | .scalar _ | .function _ | .builtin _ | .string _ | .rawString _ | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .range _ | .set _ => throw .notIterable
+  | .scalar _ | .function _ | .builtin _ | .string _ | .rawString _ | .bytes _ | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .range _ | .set _ => throw .notIterable
   | .list address => (fun elements => (address, elements)) <$> listElements address
   | .tuple address => (fun elements => (address, elements)) <$> tupleElements address
   | .dict address => (fun entries => (address, entries.map Entry.key)) <$> dictEntries address
