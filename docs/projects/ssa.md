@@ -3809,6 +3809,58 @@ The continuation cannot jump back to its own label.
           `a = inl ()`, `b = inr ()`, both runs exit through `X` at once.
           They expose `b = inr ()` and `b = inl ()`, so the pair is not
           compiled-valid (`perm_wrong_invalid'`). The typings exist.
+    - **Live-out selections that add new registers**
+      ([`Mutable/Args/LiveExt/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveExt/Thms.lean)).
+      - The live-out layout `regs` may now be a permutation of
+        `regsS ++ extra`. The new registers `extra` are:
+        - selected at some exit;
+        - untouched by the source (`Untouched`): no read, write or binder,
+          and not a formal;
+        - declared with a finite type;
+        - each given its own universally quantified initial input slot. No
+          default value is invented.
+      - Typing by weakening:
+        - `bodyTypedD_ext'`: extending the path environment with names a
+          body never mentions (`extCtx`) preserves its typing.
+        - `attach_typed_ext'` derives the live-out table's typing from the
+          source typed in `regsS` and #8322's invariant for the residual
+          selection (`oldFields`, the selection without the new
+          registers). The transformed table is not rechecked.
+        - The side conditions for the new registers at selected exits
+          follow, since the source never changes their types.
+      - Values by framing:
+        - `run_frame'`: for an untouched `x`, a run from a store with
+          `x := c` is the run with `x := c` in its result. This uses
+          `bodyExec_frame'`, `step_frame'` and `iter_frame'` (ITree
+          naturality and uniformity).
+        - `choiceRunLive_keeps'`: each exit reads the new registers from a
+          final store that still holds their supplied values.
+        - `storeMatches_sub'`: projecting the expanded entry packet back to
+          the source layout recovers the old initial state.
+      - The iff is `LiveSilentSource.compiledRegionValidity_iff_choiceObsLive_ext`,
+        with:
+        - ranked silent entry rows and immediate exits;
+        - per-exit live-outs;
+        - layout permutation.
+
+        `…_extS` states it with entry packets in the expanded source layout.
+      - Tests
+        ([`Mutable/Args/LiveExt/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveExt/Example/Thms.lean)):
+        - The tables:
+          - `S0(p): case p { br A p } { br X p }`
+          - `A(p): z := q((p, a)); br Y z`
+
+          `X` selects the new `c`; `Y` selects `a` and `c`.
+        - The source support is `a`, and the live-out table's is `a, c`.
+          The live-out table is typed by weakening.
+        - For every initial `c` the first request is `q((inl (), inl ()))`
+          (`request_indep'`). Varying `c` changes the observation
+          (`choiceObsLive_c_ne'`).
+        - `writeR` writes the reply into `a` and leaves `c` alone. The pair
+          is detected through `Y`'s `a` (`choiceObsLive_ext_ne_write'`), so
+          `c` is not conflated with `a`.
+        - Through the iff, the pair is not compiled-valid
+          (`ext_write_invalid'`). The typings exist.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3817,8 +3869,9 @@ The continuation cannot jump back to its own label.
       - Entry arguments under a name other than the shared formal, entry
         bodies other than one jump, and distinct block formals.
       - Silent cycles (no ranking).
-      - Live-out reads that extend the register support with a new name (a
-        new initial input). Pure reorderings are handled by `LivePerm`.
+      - New live-out registers that the source reads or writes (their
+        initial values flow into the source). Untouched new registers are
+        handled by `LiveExt`, and reorderings by `LivePerm`.
       - General aliasing, arbitrary graph extraction, and native RTL
         refinement.
 
