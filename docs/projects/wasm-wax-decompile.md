@@ -762,6 +762,35 @@ included, as executable regressions. The following are not covered:
 * more parameters, other value types, and unary, comparison and conversion operators;
 * lowering and bytes.
 
+### Parsing a rendered operator tree back, token level
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse` proves that production precedence climbing
+reads every rendered tree back. `OpTree.kinds p e` (in `OpTreeParse.Defs`, proof-free) is the
+token-kind sequence the renderer prints for `OpTree.wax e` at precedence `p`:
+
+* the infix levels `|` 5, `^` 6, `&` 7, shifts 8, `+ -` 9 and `* /s /u %s %u` 10;
+* the left operand at the operator's level and the right one a level higher;
+* parentheses exactly when the context level is higher than the operator's;
+* rotations as `a.rotl(b)` / `a.rotr(b)`.
+
+`expr_opTree_kinds` concerns any token array whose kinds, from position `i`, are `e.kinds p`,
+then a token `u` with `Stops p u`, then anything. `Stops p u` means `u` is a closing token or an
+operator below level `p`. On such an array, production `Parse.expr` at level `p` consumes exactly
+`e.kinds p` and returns `OpTree.wax e` up to locations:
+
+* at any locations and with any suffix;
+* at explicit fuel `n + 16 · e.size + 16`.
+
+The proof splits a printed tree into a primary and tail items. It steps the production
+`exprTail` loop body, which is restated as `etBody` and proved equal by `rfl`, through the items,
+and inducts on tree size.
+
+That production `lex` of the rendered text yields `e.kinds p` remains a separate lexer
+obligation. `OpTreeParse.Tests` checks it on samples: lexing gives exactly the expected kinds
+around the expression, and `parseString` gives `treeAst t e` up to locations. The statement,
+function field and module around the expression are not lifted yet, and no full round trip is
+claimed.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
