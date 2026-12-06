@@ -517,7 +517,7 @@ structure Reuse where
 namespace Reuse
 
 /-- The key of a parameterless function type: its results, plain aliases expanded. -/
-partial def key (plain : List (String × ValType)) (f : FuncType) : Option (List ValType) :=
+def key (plain : List (String × ValType)) (f : FuncType) : Option (List ValType) :=
   let rec expand (fuel : Nat) (t : ValType) : ValType := match fuel, t with
     | fuel + 1, .alias a => match plain.lookup a.desc with
       | some d => expand fuel d
