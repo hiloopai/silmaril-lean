@@ -25,6 +25,7 @@ block parameters.
   type comes from the callee's type, not from a premise about the call.
 * `reifies_local`: local `k` of any numeric type (floats included) is reified, given only its
   entry `⟨.set, nt⟩` in the context.
+* `reifies_int`: an integer constant of any type is reified in any context, as `litWax t b`.
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `fold_reified` and `forest_reified` give the whole-body consequences: a reified body folds to
@@ -83,6 +84,11 @@ theorem reifies_local (C : Context) (k : Nat) (hk : k < 2 ^ 32) (nt : Silmaril.W
     Reifies C [.localGet ⟨⟨k, hk⟩⟩] nt (.node (Fold.head (.localGet ⟨⟨k, hk⟩⟩)) 0 [] [])
       (Convert.mk (.get (Convert.ident (Convert.localName k)))) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_local C k hk nt h
+
+/-- **An integer constant of any type is reified**, in any context. -/
+theorem reifies_int (C : Context) (t : Silmaril.Wasm.IntType) (b : BitVec t.width) :
+    Reifies C [.intConst t b] (.int t) (.node (Fold.head (.intConst t b)) 0 [] []) (litWax t b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_int C t b
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

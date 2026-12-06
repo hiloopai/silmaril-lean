@@ -1135,6 +1135,43 @@ reifies a local of any numeric type from its context entry.
 Not covered: reference types, multi-value results, type references, and a decompile profile
 built on this, which is a separate change.
 
+### Numeric-signature modules with direct calls
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.ETrees` builds on `NumSig` and `Reify`.
+
+**The profile.** Each function has its own single-result numeric signature, and a body `ETree`
+made of four kinds of node:
+
+* locals;
+* integer constants and operators;
+* direct calls whose operands may have different types.
+
+`etreesMod fs` has one type per function, with function `i` at type `i`; duplicates are allowed.
+`etreesAst fs` is the explicit expected AST.
+
+**The theorems.** `decompile_etreesMod` proves that production `Convert.decompile` returns
+`etreesAst fs`, and `etreesMod_valid` gives `ModuleValid`. The hypotheses are explicit data
+conditions:
+
+* fewer than `2 ^ 32` functions;
+* distinct export names;
+* `paramsBounded`: fewer than `2 ^ 32` parameters per signature;
+* the decidable typing check `typesOk`, under `ETree.ty?`.
+
+There is no acyclicity condition, and nothing about the output or success is assumed.
+
+**The proof.** Each body's context is the one production `funcCheck` and `Stack.funcState?` build
+from the type section's own definitions. In it, local `k` is parameter `k` and function `j` has
+its signature. Every well-typed body is reified by `reifies_local`, `reifies_int`, `reifies_bin`
+and `reifies_call`.
+
+`decompile_hetero` and `decompile_recursive` are kernel-checked instances: a call with `i32`, `i64`
+and `f64` operands, and recursive calls including a zero-argument self-call. `ETrees.Tests` adds
+executable samples, including ill-typed modules that fail `typesOk` and production validation.
+
+Not covered: float constants or operators (floats pass through only), multi-value results,
+conversions, render, parse, lowering, and bytes.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte

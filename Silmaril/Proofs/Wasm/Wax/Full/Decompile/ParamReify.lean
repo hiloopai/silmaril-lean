@@ -275,6 +275,28 @@ theorem reifies_local (C : Context) (k : Nat) (hk : k < 2 ^ 32) (nt : NumType)
   conv tys' d := rfl
   noParams := rfl
 
+/-! ## Integer constants -/
+
+theorem reifies_int (C : Context) (t : IntType) (b : BitVec t.width) :
+    Reifies C [.intConst t b] (.int t) (.node (Fold.head (.intConst t b)) 0 [] []) (litWax t b) where
+  check S g rest := by
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true,
+      ↓reduceIte, padStack_zero]
+    rw [checkInstr_const C S t b]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, Nat.sub_zero, List.take_length]
+    rw [show C.initLocals [] = C from rfl]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.int t)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    have hc := checkInstr_const C S t b
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, Nat.sub_zero, List.take_length,
+      show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := term_cwax tys' d t (.lit b)
+  noParams := hasParams_litWax t b
+
 theorem fold_body {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
     {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w) :
     Fold.foldSeq Stack.oracle ⟨C, [], false⟩ [] code = [(x, 1)] := by

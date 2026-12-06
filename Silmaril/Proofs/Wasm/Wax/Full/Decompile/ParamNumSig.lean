@@ -78,6 +78,10 @@ theorem typesCheck_sigs : ∀ (sigs : List NumSig) (C : Context),
     rw [typesCheck_sigs ss]
     rfl
 
+theorem expand_sig (s : NumSig) : (sigDef s).expand? = some (.func (nums s.1) (nums [s.2])) := by
+  simp only [sigDef, DefType.expand?, unrolldt, unrollrt, Ty.subst, subst_sigCSub]
+  rfl
+
 theorem funcOfDef_sig (s : NumSig) : funcOfDef? (sigDef s) = some (nums s.1, nums [s.2]) := by
   simp only [funcOfDef?, sigDef, DefType.expand?, unrolldt, unrollrt, Ty.subst, subst_sigCSub]
   rfl
