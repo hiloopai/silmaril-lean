@@ -452,8 +452,9 @@ lowerer and parser is the `RoundTrip` stage.
 `Silmaril.Wasm.Wax.Full.Decompile.RoundTrip` names the smallest inhabited singleton profile for
 the next proof. `SingleI32Const` contains one module with one final function type, one exported
 function, no imports or other sections, and a body consisting of one `i32.const`. The theorem
-`singleI32Const_pipeline` evaluates the production `pipeline` itself and checks that its projected
-Core result is exactly the original module. The profile is structural, so membership does not
+`singleI32Const_pipeline_isExact` evaluates the production `pipeline` itself and checks every
+projected module field, including the one function body and export, against that singleton shape.
+This is exact for the named singleton profile. The profile is structural, so membership does not
 depend on pipeline success.
 
 `pipeline_eq_compileCore` is the first compositional bridge. It reduces the complete source path

@@ -17,7 +17,7 @@ theorem pipeline_eq_compileCore (m : Wasm.Module) (d : Module Loc) (s : String) 
     pipeline m = compileCore p := by
   simp [pipeline, Except.bind, Except.mapError, hd, hr, hp]
 
-theorem singleI32Const_pipeline : pipeline singleI32Const = .ok singleI32Const := by
-  simp [pipeline, compileCore, Except.bind, Except.mapError]
+theorem singleI32Const_pipeline_isExact : pipelineIsSingleI32Const = true := by
+  decide
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
