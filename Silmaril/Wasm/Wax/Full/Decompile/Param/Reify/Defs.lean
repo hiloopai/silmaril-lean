@@ -9,7 +9,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Stack.Defs
 /-! # Reification: code that decompiles to one inline expression
 
 `Reifies C code nt x w` says that, in the validation context `C`, the instruction sequence `code`
-behaves as one pure operand of numeric type `nt` for every production stage of the decompiler:
+behaves as one inline operand of numeric type `nt`, one that needs no hoisting, for every production
+stage of the decompiler:
 
 * **validation** (`check`): for every stack `S`, goal `g` and continuation `rest`, production
   `checkSeq` on `code ++ rest` from `S` equals `checkSeq` on `rest` from `S ++ [nt]`, with the
@@ -28,14 +29,18 @@ the tree's type (`reifies_ctree`, in `Reify.Thms`), so the predicate is inhabite
 
 A `Reified C` bundles one such operand. `Reify.Thms` proves that a direct `call` to a function
 with one numeric result, applied to reified operands of its parameter types, is itself
-reified. -/
+reified.
+
+This is a guarantee about the decompiler's reconstruction: which stack values, fold tree and Wax
+expression it produces. It says nothing about effects or run-time behaviour. A direct call can
+have observable effects, and no semantic equivalence is claimed. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm Silmaril.Wasm.Validation Silmaril.Wasm.Wax.Full.Decompile
 
-/-- `code` decompiles, in context `C`, as one pure operand of numeric type `nt` with fold tree `x`
-and Wax expression `w`. -/
+/-- `code` decompiles, in context `C`, as one inline operand of numeric type `nt` that needs no
+hoisting, with fold tree `x` and Wax expression `w`. -/
 structure Reifies (C : Context) (code : List Silmaril.Wasm.Instr) (nt : Silmaril.Wasm.NumType)
     (x : Fold.Term) (w : Wax.Full.Instr Loc) : Prop where
   check : ∀ (S : List CValType) (g : Option (List CValType)) (rest : List Silmaril.Wasm.Instr),

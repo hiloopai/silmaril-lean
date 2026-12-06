@@ -16,8 +16,8 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
     (`resSub_num` is reflexivity of the stack check on numeric lists), and pushes the one result;
   - fold: `Stack.step` gives arity `⟨n, 1⟩`, and `takeArgs n` takes back the `n` operand trees in
     source order (`takeArgs_map`);
-  - conversion: a call has full capacity and no folding hazard, and every operand is a pure
-    expression with no block parameters, so `Convert.assemble` keeps all operands inline.
+  - conversion: a call has full capacity and no folding hazard, and every operand converts with
+    nothing to hoist and no block parameters, so `Convert.assemble` keeps all operands inline.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

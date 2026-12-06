@@ -8,7 +8,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamReify
 /-! # Reified operands: constant trees and direct calls
 
 `Reifies C code nt x w` (`Reify.Defs`) says that `code` decompiles, at every production stage, as
-one pure inline operand of numeric type `nt`. The stages are validation (`checkSeq`), the typed
+one inline operand of numeric type `nt` that needs no hoisting. The stages are validation (`checkSeq`), the typed
 fold (`Fold.foldSeq Stack.oracle`) and conversion (`Convert.term`), and the expression has no
 block parameters.
 
@@ -26,11 +26,15 @@ block parameters.
 * `fold_reified` and `forest_reified` give the whole-body consequences: a reified body folds to
   the single tree `x` and converts to the single statement `w`.
 
+**Reconstruction only:** these theorems state the shape the decompiler reconstructs (stack
+values, fold tree, Wax expression). They make no claim about effects or semantics, and a direct
+call may have observable effects.
+
 **No acyclicity premise:** decompile does not depend on whether calls are recursive. A direct
 self-call is valid Wasm and decompiles the same way.
 
 **Not covered:**
-* calls with zero or several results;
+* calls whose callee has zero or several results (`reifies_call` requires exactly one);
 * operands that need hoisted statements;
 * reference-typed parameters;
 * `call_indirect`, `call_ref`, `return_call` and `return_call_ref`, which production decompile

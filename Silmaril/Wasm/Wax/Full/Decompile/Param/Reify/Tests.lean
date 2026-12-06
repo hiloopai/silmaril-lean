@@ -22,10 +22,11 @@ is under test. The guards check four things:
   second. The swapped operand order is a different expression.
 * **Self-call.** A direct call to the caller itself decompiles as a call; there is no acyclicity
   requirement.
-* **The single-result restriction is real.** A call to the two-result `f_2` and a call to the
-  zero-result `f_3` do not decompile to a single inline call expression. Production emits a
-  statement and reads back through holes, or emits separate statements. `reifies_call` does not
-  cover them. -/
+* **The single-result restriction is not vacuous.** In these two samples, a call to the
+  two-result `f_2` and a call to the zero-result `f_3` each give a caller body of two statements
+  rather than one inline call expression. Only these samples are checked; no general claim is
+  made about how production decompiles zero-result or multi-result calls. `reifies_call` does
+  not cover them. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ReifyTests
 
@@ -74,7 +75,7 @@ def swapped : Instr Loc := Convert.mk (.call (fname 0) [rot.wax, Convert.mk (.ca
 #guard callerBody 0 [call 1, .localGet ⟨⟨1, by decide⟩⟩, call 4] ==
   some [Convert.mk (.call (fname 4) [Convert.mk (.call (fname 1) []),
     Convert.mk (.get (Convert.ident (Convert.localName 1)))])]
--- Outside the restriction: a two-result call and a zero-result call are not one inline call.
+-- Outside the restriction, on these samples: the caller body is two statements, not one call.
 #guard (callerBody 1 [call 2, .intBinOp .i32 .sub]).map List.length == some 2
 #guard (callerBody 1 [call 3, call 1]).map List.length == some 2
 

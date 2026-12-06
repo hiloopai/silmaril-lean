@@ -1047,7 +1047,8 @@ validation on a small sample.
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.Reify` gives a reusable per-expression interface for
 decompile. `Reifies C code nt x w` (proof-free) says that, in validation context `C`, `code`
-behaves at every production stage as one pure inline operand of numeric type `nt`:
+behaves at every production stage as one inline operand of numeric type `nt` that needs no
+hoisting:
 
 * production `checkSeq` on `code ++ rest` equals `checkSeq` on `rest` with `nt` pushed, for every
   stack, goal and continuation;
@@ -1063,18 +1064,25 @@ operands' numeric types in order and whose result is exactly one numeric type. T
 `f_f(w₁, …, wₙ)` in operand order, and zero operands are included. `fold_reified` and
 `forest_reified` give the whole-body consequences.
 
-There is no acyclicity premise: decompile does not depend on whether calls recurse.
+These are reconstruction guarantees: they fix the stack values, fold tree and Wax expression the
+decompiler produces. They are not effect or semantic-equivalence results, and a direct call may
+have observable effects. There is no acyclicity premise: decompile does not depend on whether
+calls recurse.
 
 Not covered:
 
-* calls with zero or several results: production emits statements, which `Reify.Tests` checks;
+* calls whose callee has zero or several results (`reifies_call` requires exactly one);
 * operands that need hoisting;
 * reference-typed parameters;
 * the indirect and tail-call forms, which production rejects;
 * module assembly from reified bodies, and render, parse, lowering and readback.
 
-`Reify.Tests` checks an asymmetric `(i32, i64)` call with a zero-argument operand, a self-call,
-and the multi-result and zero-result cases.
+`Reify.Tests` checks three things on samples:
+
+* an asymmetric `(i32, i64)` call with a zero-argument operand;
+* a self-call;
+* one two-result and one zero-result call, each giving a two-statement body rather than one
+  inline call. This shows the single-result premise is not vacuous on those samples only.
 
 ### Byte entry for the operator-tree family
 
