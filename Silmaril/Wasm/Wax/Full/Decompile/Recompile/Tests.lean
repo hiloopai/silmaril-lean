@@ -15,7 +15,12 @@ same `Wasm.Module` as the decoded input. No external tool runs during the check.
 Modules are compared by their `Repr` (`Wasm.Module` has no decidable equality). These are
 executable regression checks on five representative fixtures, not a theorem for all modules
 in the decompiler's domain. The comparison is on decoded modules: custom sections, LEB128
-widths and section framing are not compared. -/
+widths and section framing are not compared.
+
+The second group starts from Wax source instead: the in-repo front end and compiler
+(`parseString`, then `RoundTrip.compileCore`: lowering, resolution, Core projection) produce a
+module `m`, and `RoundTrip.pipeline m` must give back `m`. This is compile → decompile →
+recompile, through production code only, on five small sources. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Recompile.Tests
 
@@ -118,6 +123,25 @@ def multivalue : List UInt8 := [
 #guard recompiles branches == "ok"
 #guard recompiles module == "ok"
 #guard recompiles multivalue == "ok"
+
+/-! ## Compile → decompile → recompile from Wax source -/
+
+/-- `ok` when the compiled module of `src` decompiles and recompiles to itself. -/
+def compileRoundTrips (src : String) : String :=
+  match parseString src with
+  | .error e => s!"parse: {e.message}"
+  | .ok a => match RoundTrip.compileCore a with
+    | .error e => s!"compile: {e}"
+    | .ok m => match RoundTrip.pipeline m with
+      | .error e => e
+      | .ok w => if toString (repr w) == toString (repr m) then "ok" else "differs"
+
+#guard compileRoundTrips "#[export = \"run\"]\nfn run() -> i32 {\n    7;\n}\n" == "ok"
+#guard compileRoundTrips "fn add(x: i32, y: i32) -> i32 {\n    x + y;\n}\n" == "ok"
+#guard compileRoundTrips
+  "#[export = \"f\"]\nfn f(x: i64) -> i64 {\n    let y: i64;\n    y = x * 3;\n    y + 1;\n}\n" == "ok"
+#guard compileRoundTrips "fn g(x: i32) -> i32 {\n    if x => i32 { 1; } else { 2; };\n}\n" == "ok"
+#guard compileRoundTrips "fn h(x: f64) -> f64 {\n    -x;\n}\n" == "ok"
 
 end
 
