@@ -26,6 +26,32 @@ At Cerberus `b3e11ea334e95359907d4abf9194f0e7fedc6c6a`:
 
 The unchanged checked captures represent the **empty extra-store chain**: Create, explicit initializer store, guard read, both arm stores, and result read. The observed sequence by mapped vertex is `unspecified Create; write 17; read 17; write 23; inactive; read 23`. The renumbering, bad ID, and stale `specified_Int` numeral used by `BmcOperationalComparison` are synthetic controls, not extra receipts. The stale operand still passes the structural projection join but fails agreement with the chain. The nonempty store-chain and false-arm runs elsewhere in that test remain synthetic and do not discharge C1 upstream premises.
 
+## Pointwise registration before the graph join
+
+[`Registration.check`](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/Receipt/Registration/Defs.lean)
+resolves an individual ranked vertex in the actual typed initializer or
+reader. It joins the complete rooted leaf identity (owner key, path,
+origin and location) to pinned leaf provenance, then checks the addressed
+action row's kind, polarity and initial partition. It rejects conflicting
+emissions sharing a rooted path, emission UID or action ID, and requires
+exactly one row with the selected action ID. Raw/projected edge lists and
+model readouts are not read by this check.
+
+For any two successful leaf registrations in the same observation,
+`Leaf.uid_eq_iff` and `Leaf.aid_eq_iff` prove that equality of the respective
+pinned keys is equivalent to equality of the normalized `(root, pathCode)`
+keys. This relates keys without equating their numeric values and without
+assuming that the whole static receipt checker has succeeded. The unchanged
+capture exercises all six leaves (including the inactive arm and the two
+initializer leaves) with the edge lists removed and the provenance order
+reversed. A separate readout at the derived pin action ID sees the captured
+guard value; the registration theorem does not claim operand evaluation.
+
+This relation is partial: it needs the actual per-leaf observations and
+does not establish that the pin reaches/emits every typed leaf, that the
+capture covers other invocations, or that a registered action evaluates to
+the local operand or valuation in every model.
+
 ## Generation soundness and completeness boundary
 
 The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. This bridge does not interpret every guard term from emission to extraction, compare RF/co tables or stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.
