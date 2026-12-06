@@ -30,6 +30,17 @@ def singleI32Const_funcField : Located (ModuleField Loc) :=
 def singleI32Const_decompiled : Module Loc :=
   [singleI32Const_typeField, singleI32Const_funcField]
 
+theorem singleI32Const_typeField_eq :
+    match RoundTrip.singleI32Const.types with
+    | [r] => Convert.typeField 0 r = .ok singleI32Const_typeField
+    | _ => False := by
+  rfl
+
+theorem singleI32Const_export_order :
+    Convert.loweredExports RoundTrip.singleI32Const 0 0 =
+      RoundTrip.singleI32Const.exports := by
+  rfl
+
 theorem singleI32Const_funcTypeOf :
     Convert.funcTypeOf RoundTrip.singleI32Const ⟨⟨0, by decide⟩⟩ =
       .ok ⟨[], [Wasm.ValType.num (.int .i32)]⟩ := by
@@ -63,5 +74,20 @@ theorem singleI32Const_funcField_eq :
   have hf : toString "f_" ++ Nat.repr 0 = "f_0" := by rw [h0]; rfl
   have ht : toString "t_" ++ Nat.repr 0 = "t_0" := by rw [h0]; rfl
   rw [hf, ht]
+
+theorem singleI32Const_decompile_of_input {v}
+    (h : Input.ofModule RoundTrip.singleI32Const = .ok v) :
+    Convert.decompile RoundTrip.singleI32Const = .ok singleI32Const_decompiled := by
+  unfold Convert.decompile
+  rw [h]
+  rw [Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_foldModule_tree]
+  simp only [RoundTrip.singleI32Const, singleI32Const_typeField_eq,
+    singleI32Const_funcField_eq, singleI32Const_export_order]
+
+theorem singleI32Const_decompile :
+    ∃ v, Input.ofModule RoundTrip.singleI32Const = .ok v ∧
+      Convert.decompile RoundTrip.singleI32Const = .ok singleI32Const_decompiled := by
+  obtain ⟨v, h⟩ := singleI32Const_input_ok
+  exact ⟨v, h, singleI32Const_decompile_of_input h⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip

@@ -13,6 +13,20 @@ example :
   singleI32Const_funcTypeOf
 
 example :
+    match singleI32Const.types with
+    | [r] => Convert.typeField 0 r = .ok singleI32Const_typeField
+    | _ => False :=
+  singleI32Const_typeField_eq
+
+example : Convert.loweredExports singleI32Const 0 0 = singleI32Const.exports :=
+  singleI32Const_export_order
+
+example :
+    ∃ v, Input.ofModule singleI32Const = .ok v ∧
+      Convert.decompile singleI32Const = .ok singleI32Const_decompiled :=
+  singleI32Const_decompile
+
+example :
     match singleI32Const.funcs with
     | [f] =>
         Convert.funcField singleI32Const 0 f
