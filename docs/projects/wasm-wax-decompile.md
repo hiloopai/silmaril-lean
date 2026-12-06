@@ -455,10 +455,9 @@ function, no imports or other sections, and a body consisting of one `i32.const`
 structural, so membership does not depend on pipeline success. This draft does not claim that the
 production pipeline evaluates to the singleton.
 
-`pipeline_eq_compileCore` is a checked monadic composition bridge. It reduces the complete source
-path through the full parser to `compileCore`, which resolves and projects the target output to a
-Core `Wasm.Module`, under explicit stage-success hypotheses. This is source-input plumbing, not a
-round-trip theorem, and it does not state a byte-input theorem.
+`compileCore_of_stages` is a checked monadic composition bridge. It reduces the lowerer, resolver
+and Core projection to `compileCore` under explicit stage-success hypotheses. This is source-input
+plumbing, not a round-trip theorem, and it does not state a byte-input theorem.
 
 The concrete round trip is currently blocked by the production lowering phase. `Lower.lowerModule`
 depends on `partial def lowerFields` and related partial traversals, so kernel evaluation cannot
