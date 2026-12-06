@@ -24,3 +24,15 @@ fn r23() -> f32 { loop f32 { do { 1; } } }
 fn r24() -> f32 { do f32 { 'l: do { br 'l 1.5; } } }
 fn r25() -> f32 { do f32 { 1; do (i32) -> i32 { _; } } }
 fn r26() -> f32 { 1; do (i32) -> i32 { _; } }
+fn r27(k: i32) -> f32 { 'o: do f32 { 'i: do { if k { br 'i 1; } 2; } } }
+fn r28(k: i32) -> f32 { 'o: do f32 { do { if k { br 'o 1; } 2; } } }
+fn r29() -> f32 { do f32 { loop { 1; } } }
+fn r30(k: i32) -> i64 { do i64 { 'l: loop { if k { br 'l; } 7; } } }
+fn r31() -> i64 { do i64 { do { 1; } } }
+fn r32() -> i32 { do () -> (i32, i32) { 1; 2; } }
+fn r33() -> i32 { let x: i32 = do () -> (i32, i32) { 1; 2; }; x; }
+fn r34() -> i32 { loop () -> (i32, i32) { 1; 2; } }
+fn r35() -> i32 { do () -> () { } }
+fn r36() -> i32 { let x: i32 = do () -> () { }; x; }
+fn r37() -> i32 { do () -> (i32, i32) { unreachable; } }
+fn r38() -> i32 { 1 + do () -> (i32, i32) { 1; 2; }; }
