@@ -21,6 +21,9 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
   condition fails `typesOk` and production validation.
 * Float constants: a module with negative, infinite, NaN and subnormal constants decompiles and
   validates. A float constant under an integer operator fails `typesOk` and validation.
+* Declared locals: a module with declared locals decompiles to `etreesAstL` and validates. The
+  index partition `localTy?` reads parameters then declared locals. An out-of-range local and a
+  wrongly typed local each fail `typesOkL` and production validation.
 * Float binary operators: all seven at both widths decompile and validate. An `f32` operand of
   an `f64` operator fails `typesOk` and validation.
 * Float comparisons: all six at both widths decompile and validate with an `i32` result. A
@@ -232,6 +235,31 @@ def eqzHoist : List (String × EFn) :=
 #guard onlyBody eqzHoist ==
   some [(ETree.local 0).wax, floatWax .f32 0x40800000#32,
     eqzWax (fcmpWax .lt Convert.hole (funopWax .sqrt Convert.hole))]
+-- Declared locals: the declarations come first, the partition reads parameters then locals.
+def localsAll : List (String × EFnL) :=
+  [("a", ⟨([.int .i32, .float .f64], .float .f64), [.int .i64, .float .f64],
+     .fbin .f64 .add (.local 3) (.local 1)⟩),
+   ("b", ⟨([], .int .i32), [.int .i32], .bin .i32 .add (.local 0) (.int .i32 1)⟩),
+   ("c", ⟨([.float .f32], .float .f32), [.float .f32, .float .f32],
+     .fbin .f32 .mul (.local 2) (.funop .f32 .sqrt l4)⟩)]
+def decompilesOkL (fs : List (String × EFnL)) : Bool :=
+  match Convert.decompile (etreesModL fs) with
+  | .ok a => a == etreesAstL fs
+  | .error _ => false
+def validatesL (fs : List (String × EFnL)) : Bool :=
+  (Silmaril.Wasm.Validation.validate? (etreesModL fs)).isSome
+#guard typesOkL localsAll && decompilesOkL localsAll && validatesL localsAll
+-- The partition, on the first function: index 1 is a parameter, 3 the second declared local.
+#guard localTy? [.int .i32, .float .f64] [.int .i64, .float .f64] 1 == some (.float .f64)
+#guard localTy? [.int .i32, .float .f64] [.int .i64, .float .f64] 3 == some (.float .f64)
+#guard localTy? [.int .i32, .float .f64] [.int .i64, .float .f64] 2 == some (.int .i64)
+#guard localTy? [.int .i32, .float .f64] [.int .i64, .float .f64] 4 == none
+-- Out of range (index `np + nl`) and wrong-typed locals are ill-typed and rejected.
+def localsOut : List (String × EFnL) := [("a", ⟨([.int .i32], .int .i32), [.int .i32], .local 2⟩)]
+def localsWrong : List (String × EFnL) :=
+  [("a", ⟨([.int .i32], .int .i32), [.int .i64], .bin .i32 .add (.local 0) (.local 1)⟩)]
+#guard [localsOut, localsWrong].all fun fs => !typesOkL fs && !validatesL fs
+
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests

@@ -57,7 +57,8 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
 **Scope:** floats appear as constants, parameters, results, call operands and block results.
 Not covered:
 
-* function-local declarations: every function declares no locals;
+* reference-typed or non-defaultable declared locals, and writing locals (`local.set`,
+  `local.tee`);
 * multi-value results and conversions;
 * float text readback;
 * branches to labels, parameter blocks and loops;
@@ -68,18 +69,55 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full
 
-/-- **Decompile, any number of numeric-signature functions with direct calls.** -/
+/-- **Decompile, any number of numeric-signature functions with declared locals and direct
+calls.** Each function field is its declared locals' declarations (`declsOf`) followed by its
+body's statements. -/
+theorem decompile_etreesModL (fs : List (String × EFnL)) (hlen : fs.length < 2 ^ 32)
+    (hnd : (fs.map Prod.fst).Nodup) (hb : localsBoundedL fs) (htys : typesOkL fs = true) :
+    Convert.decompile (etreesModL fs) = .ok (etreesAstL fs) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.decompile_etrees fs hlen hnd hb htys
+
+/-- The module with declared locals is valid under the same hypotheses. -/
+theorem etreesModL_valid (fs : List (String × EFnL)) (hlen : fs.length < 2 ^ 32)
+    (hnd : (fs.map Prod.fst).Nodup) (hb : localsBoundedL fs) (htys : typesOkL fs = true) :
+    Silmaril.Wasm.Validation.ModuleValid (etreesModL fs) :=
+  Silmaril.Wasm.Validation.validate?_isSome_iff.mp
+    (Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.validate_etrees fs hlen hnd hb htys)
+
+/-- **The local index partition**: `localTy? ps ls k`, parameter `k` for `k < ps.length` and
+declared local `k - ps.length` otherwise, is local `k` of `ps ++ ls`. That is how the typing
+(`typesOkL`) and the body context read locals. -/
+theorem localTy_eq (ps ls : List Silmaril.Wasm.NumType) (k : Nat) :
+    localTy? ps ls k = (ps ++ ls)[k]? :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.localTy_eq ps ls k
+
+theorem embedL_length (fs : List (String × EFn)) : (embedL fs).length = fs.length := by
+  simp [embedL]
+
+theorem embedL_names (fs : List (String × EFn)) : (embedL fs).map Prod.fst = fs.map Prod.fst := by
+  simp [embedL, Function.comp_def]
+
+theorem localsBounded_embedL (fs : List (String × EFn)) (hb : paramsBounded fs) :
+    localsBoundedL (embedL fs) := by
+  intro p hp
+  simp only [embedL, List.mem_map] at hp
+  obtain ⟨q, hq, rfl⟩ := hp
+  simpa [EFn.toL] using hb q hq
+
+/-- **Decompile, any number of numeric-signature functions with direct calls** (no declared
+locals): the special case of `decompile_etreesModL`. -/
 theorem decompile_etreesMod (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
     (hnd : (fs.map Prod.fst).Nodup) (hb : paramsBounded fs) (htys : typesOk fs = true) :
     Convert.decompile (etreesMod fs) = .ok (etreesAst fs) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.decompile_etrees fs hlen hnd hb htys
+  decompile_etreesModL (embedL fs) (by rw [embedL_length]; exact hlen)
+    (by rw [embedL_names]; exact hnd) (localsBounded_embedL fs hb) htys
 
 /-- The module is valid under the same hypotheses. -/
 theorem etreesMod_valid (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32)
     (hnd : (fs.map Prod.fst).Nodup) (hb : paramsBounded fs) (htys : typesOk fs = true) :
     Silmaril.Wasm.Validation.ModuleValid (etreesMod fs) :=
-  Silmaril.Wasm.Validation.validate?_isSome_iff.mp
-    (Proofs.Wasm.Wax.Full.Decompile.Param.ETreesP.validate_etrees fs hlen hnd hb htys)
+  etreesModL_valid (embedL fs) (by rw [embedL_length]; exact hlen)
+    (by rw [embedL_names]; exact hnd) (localsBounded_embedL fs hb) htys
 
 /-- `f_0 : (i32, i64, f64) → i64` returns `x_1`. `f_1 : (i64, f64) → i64` calls
 `f_0(5, x_0 + (1 : i64), x_1)`, with operands of three different types. -/
@@ -288,5 +326,30 @@ def nodePrefixFns : List (String × EFn) :=
 theorem decompile_nodePrefixes :
     Convert.decompile (etreesMod nodePrefixFns) = .ok (etreesAst nodePrefixFns) :=
   decompile_etreesMod nodePrefixFns (by decide) (by decide) (by decide) (by decide)
+
+/-- Declared locals. `f_0 : (i32, f64) → f64` declares `[i64, f64]` and returns `x_3 + x_1`, reading
+the second declared local (index `2 + 1`) and a parameter. `f_1 : () → i32` declares `[i32]` and
+returns `x_0 + 1`. `f_2 : (f32) → f32` declares `[f32, f32]` and returns `x_2 * sqrt(4.0)`, so a
+hoisted literal follows the declarations. -/
+def localsFns : List (String × EFnL) :=
+  [("a", ⟨([.int .i32, .float .f64], .float .f64), [.int .i64, .float .f64],
+     .fbin .f64 .add (.local 3) (.local 1)⟩),
+   ("b", ⟨([], .int .i32), [.int .i32], .bin .i32 .add (.local 0) (.int .i32 1)⟩),
+   ("c", ⟨([.float .f32], .float .f32), [.float .f32, .float .f32],
+     .fbin .f32 .mul (.local 2) (.funop .f32 .sqrt (.flt .f32 0x40800000#32))⟩)]
+
+/-- **Kernel-checked witness: declared locals**, with the index partition and the declarations
+before the body. -/
+theorem decompile_locals : Convert.decompile (etreesModL localsFns) = .ok (etreesAstL localsFns) :=
+  decompile_etreesModL localsFns (by decide) (by decide) (by decide) (by decide)
+
+/-- The first function's field body, spelled out: `let x_2: i64; let x_3: f64; x_3 + x_1;`. -/
+theorem localsFns_a_body :
+    declsOf 2 [.int .i64, .float .f64] ++ (ETree.fbin .f64 .add (.local 3) (.local 1)).stmts =
+      [Convert.mk (.let_ [(some (Convert.ident (Convert.localName 2)), some .i64)] none),
+       Convert.mk (.let_ [(some (Convert.ident (Convert.localName 3)), some .f64)] none),
+       fbinWax .add (Convert.mk (.get (Convert.ident (Convert.localName 3))))
+         (Convert.mk (.get (Convert.ident (Convert.localName 1))))] := by
+  rfl
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

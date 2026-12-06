@@ -46,8 +46,9 @@ comparisons, `unPre`/`unArg` at float unary operators, unchanged through `eqz`, 
 general cut (`cutPre`/`cutOps`) over the operands of `select` and calls. A block or `if` branch
 keeps its body's prefix inside the body, and an `if`'s condition passes its prefix up. So
 hoisting cascades through every node of the profile exactly as production does.
-`ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's statement list. Functions declare no
-locals.
+`ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's statement list. Functions may declare
+numeric locals (`EFnL`); a function field is their declarations (`declsOf`) followed by
+`ETree.stmts`.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
 the functions have signatures `sigs`. A call needs function `j` to exist, with parameters exactly
@@ -55,7 +56,8 @@ the operands' types; its type is `j`'s result. `typesOk fs` says every body has 
 result type. There is no acyclicity condition.
 
 `etreesMod fs` has one type per function, in function order (`sigRec`, duplicates allowed).
-Function `i` has type index `i`, no locals, and its body's code, and is exported as `fs[i].1`.
+Function `i` has type index `i`, its declared locals, and its body's code, and is exported as
+`fs[i].1`. (`etreesMod`, without declared locals, is `etreesModL` on `embedL`.)
 `etreesAst fs` is the expected Wax AST:
 
 * the type fields `t_i`, with unnamed parameters;
@@ -237,27 +239,54 @@ def ETree.bodyTy? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) (e : ET
 /-- The statements of a tree as a whole function body: its prefix, then its expression. -/
 def ETree.stmts (e : ETree) : List (Instr Loc) := e.pw.1 ++ [e.pw.2]
 
-/-- A function of the profile: its signature and its body. -/
-abbrev EFn := NumSig × ETree
+/-! ## Functions with declared locals
+
+A function of the profile has a signature, a list of declared numeric locals, and a body. Its
+locals are indexed by production's **partition**: index `k < np` (with `np` the number of
+parameters) is parameter `k`, and index `np + j` is declared local `j` (`localTy?`). Production
+`funcField` writes the declarations first, one `let x_{np+j}: T;` per declared local in order
+(`declsOf`), then the body's statements. -/
+
+/-- A function: its signature, its declared numeric locals, and its body. -/
+structure EFnL where
+  sig : NumSig
+  locals : List Silmaril.Wasm.NumType
+  body : ETree
+
+/-- The type of local `k` of a function with parameters `ps` and declared locals `ls`: parameter
+`k` when `k < ps.length`, otherwise declared local `k - ps.length`. -/
+def localTy? (ps ls : List Silmaril.Wasm.NumType) (k : Nat) : Option Silmaril.Wasm.NumType :=
+  if k < ps.length then ps[k]? else ls[k - ps.length]?
+
+/-- The declarations of the declared locals `ls` after `np` parameters, as production writes
+them: `let x_{np+j}: T;` for the `j`-th declared local, in order. -/
+def declsOf (np : Nat) (ls : List Silmaril.Wasm.NumType) : List (Instr Loc) :=
+  ls.zipIdx.map fun (t, j) =>
+    Convert.mk (.let_ [(some (Convert.ident (Convert.localName (np + j))),
+      some (Convert.numType t))] none)
 
 /-- The signatures of the functions, in order. -/
-def efnSigs (fs : List (String × EFn)) : List NumSig := fs.map fun p => p.2.1
+def efnSigsL (fs : List (String × EFnL)) : List NumSig := fs.map fun p => p.2.sig
 
-/-- Every signature has fewer than `2 ^ 32` parameters, so every local index is exact. -/
-def paramsBounded (fs : List (String × EFn)) : Prop := ∀ p ∈ fs, p.2.1.1.length < 2 ^ 32
+/-- Every function has fewer than `2 ^ 32` parameters and declared locals together, so every
+local index is exact. -/
+def localsBoundedL (fs : List (String × EFnL)) : Prop :=
+  ∀ p ∈ fs, p.2.sig.1.length + p.2.locals.length < 2 ^ 32
 
-instance (fs : List (String × EFn)) : Decidable (paramsBounded fs) :=
-  inferInstanceAs (Decidable (∀ p ∈ fs, p.2.1.1.length < 2 ^ 32))
+instance (fs : List (String × EFnL)) : Decidable (localsBoundedL fs) :=
+  inferInstanceAs (Decidable (∀ p ∈ fs, p.2.sig.1.length + p.2.locals.length < 2 ^ 32))
 
-/-- Every body has its function's result type as a whole body (`bodyTy?`). -/
-def typesOk (fs : List (String × EFn)) : Bool :=
-  fs.all fun p => p.2.2.bodyTy? p.2.1.1 (efnSigs fs) == some p.2.1.2
+/-- Every body has its function's result type, with its locals typed by the partition
+(parameters, then declared locals). -/
+def typesOkL (fs : List (String × EFnL)) : Bool :=
+  fs.all fun p => p.2.body.bodyTy? (p.2.sig.1 ++ p.2.locals) (efnSigsL fs) == some p.2.sig.2
 
-/-- The module: one type per function, then the functions (function `i` of type `i`), exported
-in order. -/
-def etreesMod (fs : List (String × EFn)) : Silmaril.Wasm.Module :=
-  { types := fs.map fun p => sigRec p.2.1
-    funcs := fs.zipIdx.map fun (p, i) => Silmaril.Wasm.Func.mk ⟨Convert.idx i⟩ [] p.2.2.code
+/-- The module: one type per function, then the functions (function `i` of type `i`, with its
+declared locals), exported in order. -/
+def etreesModL (fs : List (String × EFnL)) : Silmaril.Wasm.Module :=
+  { types := fs.map fun p => sigRec p.2.sig
+    funcs := fs.zipIdx.map fun (p, i) =>
+      Silmaril.Wasm.Func.mk ⟨Convert.idx i⟩ (p.2.locals.map Silmaril.Wasm.ValType.num) p.2.body.code
     exports := fs.zipIdx.map fun (p, i) => ⟨p.1, .func (fidx i)⟩ }
 
 /-- The expected type field `t_i` of signature `s`. -/
@@ -271,14 +300,48 @@ def sigFuncType (s : NumSig) : FuncType :=
   ⟨(s.1.map Convert.numType).zipIdx.map fun (t, k) =>
     Convert.L (some (Convert.ident (Convert.localName k)), t), [Convert.numType s.2]⟩
 
-/-- The expected field of function `i` with signature `s` and body `e`, exported as `name`. -/
-def etreeFnField (i : Nat) (f : EFn) (name : String) : Located (ModuleField Loc) :=
+/-- The expected field of function `i`, exported as `name`: the declarations of its declared
+locals, then its body's statements. -/
+def etreeFnFieldL (i : Nat) (f : EFnL) (name : String) : Located (ModuleField Loc) :=
   Convert.L (.func (Convert.ident (Convert.funcName i)) (some (Convert.ident (Convert.typeName i)))
-    (some (sigFuncType f.1)) (none, f.2.stmts) [Convert.stringAttr "export" name])
+    (some (sigFuncType f.sig)) (none, declsOf f.sig.1.length f.locals ++ f.body.stmts)
+    [Convert.stringAttr "export" name])
+
+/-- The expected AST of `etreesModL fs`. -/
+def etreesAstL (fs : List (String × EFnL)) : Module Loc :=
+  fs.zipIdx.map (fun (p, i) => sigTypeField i p.2.sig) ++
+    fs.zipIdx.map fun (p, i) => etreeFnFieldL i p.2 p.1
+
+/-! ## Functions without declared locals
+
+The original profile, as the special case with no declared locals. -/
+
+/-- A function of the profile without declared locals: its signature and its body. -/
+abbrev EFn := NumSig × ETree
+
+/-- A function without declared locals, as an `EFnL`. -/
+def EFn.toL (f : EFn) : EFnL := ⟨f.1, [], f.2⟩
+
+/-- The functions as `EFnL`s with no declared locals. -/
+def embedL (fs : List (String × EFn)) : List (String × EFnL) := fs.map fun p => (p.1, p.2.toL)
+
+/-- The signatures of the functions, in order. -/
+def efnSigs (fs : List (String × EFn)) : List NumSig := fs.map fun p => p.2.1
+
+/-- Every signature has fewer than `2 ^ 32` parameters, so every local index is exact. -/
+def paramsBounded (fs : List (String × EFn)) : Prop := ∀ p ∈ fs, p.2.1.1.length < 2 ^ 32
+
+instance (fs : List (String × EFn)) : Decidable (paramsBounded fs) :=
+  inferInstanceAs (Decidable (∀ p ∈ fs, p.2.1.1.length < 2 ^ 32))
+
+/-- Every body has its function's result type as a whole body (`bodyTy?`). -/
+def typesOk (fs : List (String × EFn)) : Bool := typesOkL (embedL fs)
+
+/-- The module: one type per function, then the functions (function `i` of type `i`), exported
+in order. -/
+def etreesMod (fs : List (String × EFn)) : Silmaril.Wasm.Module := etreesModL (embedL fs)
 
 /-- The expected AST of `etreesMod fs`. -/
-def etreesAst (fs : List (String × EFn)) : Module Loc :=
-  fs.zipIdx.map (fun (p, i) => sigTypeField i p.2.1) ++
-    fs.zipIdx.map fun (p, i) => etreeFnField i p.2 p.1
+def etreesAst (fs : List (String × EFn)) : Module Loc := etreesAstL (embedL fs)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

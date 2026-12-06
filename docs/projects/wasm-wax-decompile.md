@@ -1219,7 +1219,14 @@ made of these kinds of node:
     `reifiesP_if`).
 
   A body's field statements are `ETree.stmts = pw.1 ++ [pw.2]`. The proof reifies every
-  well-typed body with `ReifiesP`. Functions declare no locals;
+  well-typed body with `ReifiesP`;
+* declared numeric locals (`EFnL`, `etreesModL`, `decompile_etreesModL`, `etreesModL_valid`):
+  * the local index partition `localTy?` (`localTy_eq`) reads index `k < np` as parameter `k` and
+    `np + j` as declared local `j`;
+  * production `localsCheck?` sets every numeric local (`localsCheck_nums`);
+  * a function field is `declsOf np ls` (one `let x_{np+j}: T;` per declared local, in order)
+    followed by the body's statements;
+  * the original theorems are the case with no declared locals (`embedL`);
 * integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
   `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,
   `reifies_select`);
@@ -1262,10 +1269,13 @@ kernel-checked instances:
 * nested hoisting with production's cascade, through binary operators, comparisons, `i32`
   arithmetic and unary chains (`decompile_nested`, with `nestedFns_right_stmts`);
 * a prefix through `eqz` (`decompile_eqzPrefix`, with `eqzPrefixFns_stmts`);
-* prefixes through calls, `select`, blocks and `if` (`decompile_nodePrefixes`). `ETrees.Tests` adds
+* prefixes through calls, `select`, blocks and `if` (`decompile_nodePrefixes`);
+* declared locals with the index partition, declarations before the body (`decompile_locals`,
+  `localsFns_a_body`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: function-local declarations; integer unary operators,
+Not covered: reference-typed or non-defaultable locals and writing locals (`local.set`,
+`local.tee`); integer unary operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
