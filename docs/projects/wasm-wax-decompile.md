@@ -837,6 +837,18 @@ trees. The proof reuses `LexInt.render_litWax`, `render_rot_lit` and the shape o
 `render_opTree`. `CTreeText.Tests` compares the model with production render on a finite sample.
 Not claimed: render of the surrounding module, lexing, parse-back, resolve, lowering, or bytes.
 
+### Rendering every constant-tree module
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeModuleRender.Thms` lifts the expression theorem to
+the module. `ctreeText t c` (proof-free) is the lexer lane's fixed module prefix
+`LexInt.modPrefix t`, then `CTree.text Render.pStmt c`, then `;` and the closing brace.
+`render_ctreeAst` proves that production `Render.render (ctreeAst t c)` prints exactly that, for
+every type and tree. `ctreeText_toC` proves that it is the lexer lane's `treeText` on
+constant-free trees. The proof uses `render_ctree` (module `CTreeText.Thms`, Lean name
+`Decompile.Param.render_ctree`) at statement level, plus the fact that a constant-tree
+expression never starts with a block. `CTreeModuleRender.Tests` checks decompile followed by
+render on a finite sample. Not claimed: lexing, parse-back, resolve, lowering, or bytes.
+
 ### Parsing a rendered operator tree back, token level
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse` proves that production precedence climbing
