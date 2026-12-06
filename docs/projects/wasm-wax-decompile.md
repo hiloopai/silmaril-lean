@@ -1191,9 +1191,24 @@ Within a write, the operand's prefix is emitted before the statement expression 
 float-literal prefix ahead of a write. These are executable samples, not theorems, and they
 check one direction only: they make no round-trip claim.
 
+**Writes inside expressions.** Each operand combinator has a write-tracking form, so `local.tee`
+composes inside expressions. `ReifiesP` and its lemmas are unchanged.
+* `reifiesW_two`, `reifiesW_hazard`, `reifiesW_one` and their operator instances, plus
+  `reifiesW_select` and `reifiesW_call`: validation appends the operands' writes in operand
+  order. The fold and conversion are production's, with the same cut as for `ReifiesP`.
+* `reifiesW_block` and `reifiesW_if`: production checks a body's writes with `localsOk` and
+  records none for the structured instruction. A block's writes are `[]`, and an `if` passes up
+  only its condition's writes.
+* `exTeeAdd`, `exTeeSqrt` and `exTeeBlock` are kernel-checked:
+  * `(tee x_1 = x_0) + x_1`, whose function-body check records `[1]`;
+  * `(tee x_1 = 4.0).sqrt()`. A `tee` is not `Convert.foldable`, so the literal under it stays
+    inline, where a bare `sqrt(4.0)` hoists it;
+  * `do i32 { tee x_1 = x_0 }`.
+
+  `Writes.Tests` checks the same three production bodies.
+
 Not covered:
 * writes to uninitialized (non-defaultable) locals, where the context does change;
-* `local.tee` as an operand of other nodes;
 * writes inside the `ETree` module theorem.
 
 ### Constant-tree modules with direct calls
