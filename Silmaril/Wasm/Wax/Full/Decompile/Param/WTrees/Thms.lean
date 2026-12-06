@@ -36,8 +36,9 @@ and conversion:
 
 There is no claim of semantic preservation and no text or byte round trip. Writes go only to
 locals that are already initialized (every parameter and declared numeric local), for which
-production's context update is the identity. Writes inside expressions (`local.tee`) are covered
-by the `reifiesW_*` relations (`Writes.Thms`) but are not part of this profile's trees. -/
+production's context update is the identity. Writes inside expressions (`local.tee`) are not
+part of this profile's trees. They have their own module theorem in `TTrees`, over the same
+shared `Bodies` layer. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
