@@ -27,4 +27,13 @@ theorem expr_i32_lit {ts : Array LToken} {i n : Nat} {b : BitVec 32} {u : Token}
       relocInstr Loc.dummy e = litWax .i32 b :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i32_lit h hu hn
 
+/-! The signed leaf uses the same arbitrary cursor and suffix contract. -/
+theorem expr_i32_neg_lit {ts : Array LToken} {i n : Nat} {b : BitVec 32} {u : Token}
+    {r : List Token} (h : (KL ts).drop i = i32NegLitKinds b ++ u :: r)
+    (hu : Stops 0 u) (hn : b.toInt < 0) :
+    ∃ e, frun (expr ts (n + 4) 0 false) i =
+      .ok ((e, .plain), i + 2) ∧
+      relocInstr Loc.dummy e = litWax .i32 b :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i32_neg_lit h hu hn
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeParse
