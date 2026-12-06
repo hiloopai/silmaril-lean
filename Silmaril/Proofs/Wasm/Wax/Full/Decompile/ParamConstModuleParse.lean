@@ -18,9 +18,11 @@ the end of file, for any result type `T` and any body window `body`. The attribu
 `ManyParse`'s; the type, header and field steps are stated for any `T` (`ManyParse` fixes `i32`).
 
 The body is an explicit hook. `BodyHead body` fixes the first token, so production `statement`
-reads a plain expression statement, and `BodyExpr ts body lit` is the parser hypothesis: at every
-cursor where `body` is followed by `;`, production `expr` with fuel `n + 4` (any `n`) consumes
-exactly `body` and returns `lit` up to locations. Both stay local to these lemmas.
+reads a plain expression statement, and `BodyExprFrom ts body lit d` is the parser hypothesis: at
+every cursor where `body` is followed by `;`, production `expr` with fuel `n + 4`, for every
+`n ≥ d`, consumes exactly `body` and returns `lit` up to locations. Both stay local to these
+lemmas. The module theorem reaches the body with `n = 64 × tokens + 54`, so any `d ≤ 54` is
+enough (`parseTokens_constBody_from`); `BodyExpr` is the case `d = 0`.
 
 * `frun_statement_body`, `frun_stmtList_body`: the body `{ body; }` statement list;
 * `frun_moduleField_type`, `frun_moduleField_fn`: the two fields, at any cursor and suffix, with
@@ -45,14 +47,25 @@ def BodyExpr (ts : Array LToken) (body : List Token) (lit : Instr Loc) : Prop :=
     ∃ e, frun (expr ts (n + 4) 0 false) i = .ok ((e, .plain), i + body.length) ∧
       relocInstr Loc.dummy e = lit
 
+/-- The parser hypothesis from a minimum fuel: for every `n ≥ d`. -/
+def BodyExprFrom (ts : Array LToken) (body : List Token) (lit : Instr Loc) (d : Nat) : Prop :=
+  ∀ n i r, d ≤ n → (KL ts).drop i = body ++ .semi :: r →
+    ∃ e, frun (expr ts (n + 4) 0 false) i = .ok ((e, .plain), i + body.length) ∧
+      relocInstr Loc.dummy e = lit
+
+theorem BodyExpr.from {ts : Array LToken} {body : List Token} {lit : Instr Loc}
+    (h : BodyExpr ts body lit) : BodyExprFrom ts body lit 0 :=
+  fun n i r _ hd => h n i r hd
+
 /-! ## The body -/
 
 theorem frun_statement_body {ts : Array LToken} {i n : Nat} {body : List Token}
-    {lit : Instr Loc} {r : List Token} (hhd : BodyHead body) (hbe : BodyExpr ts body lit)
+    {lit : Instr Loc} {r : List Token} (hhd : BodyHead body) {d : Nat}
+    (hbe : BodyExprFrom ts body lit d) (hdn : d ≤ n)
     (h : (KL ts).drop i = body ++ .semi :: r) :
     ∃ e, frun (statement ts (n + 6)) i = .ok (e, i + body.length) ∧
       relocInstr Loc.dummy e = lit := by
-  obtain ⟨e, he, hl⟩ := hbe n i r h
+  obtain ⟨e, he, hl⟩ := hbe n i r hdn h
   refine ⟨e, ?_, hl⟩
   obtain ⟨s, hs⟩ := frun_startPos ts i
   obtain ⟨t0, rest, rfl, ht0⟩ := hhd
@@ -74,11 +87,12 @@ theorem bodyHead_facts {body : List Token} (hhd : BodyHead body) :
     simp [startsBlockInstr, startsExpr]
 
 theorem frun_stmtList_body {ts : Array LToken} {i n : Nat} {body : List Token}
-    {lit : Instr Loc} {r : List Token} (hhd : BodyHead body) (hbe : BodyExpr ts body lit)
+    {lit : Instr Loc} {r : List Token} (hhd : BodyHead body) {d : Nat}
+    (hbe : BodyExprFrom ts body lit d) (hdn : d ≤ n)
     (h : (KL ts).drop i = body ++ .semi :: .rbrace :: r) :
     ∃ e, frun (stmtList ts (n + 7)) i = .ok ([e], i + body.length + 1) ∧
       relocInstr Loc.dummy e = lit := by
-  obtain ⟨e, he, hl⟩ := frun_statement_body (n := n) hhd hbe h
+  obtain ⟨e, he, hl⟩ := frun_statement_body (n := n) hhd hbe hdn h
   refine ⟨e, ?_, hl⟩
   have hs1 : (KL ts).drop (i + body.length) = .semi :: .rbrace :: r := fdrop_add h
   have hs2 := fdrop_succ hs1
@@ -200,7 +214,7 @@ def FnAt (bs : List UInt8) (f : String) (st : SType) (lit : Instr Loc)
 
 theorem frun_definition_fn {ts : Array LToken} {i n s : Nat} {f : String} {st : SType}
     {body : List Token} {lit : Instr Loc} {attrs : List Attribute} {r : List Token}
-    (hhd : BodyHead body) (hbe : BodyExpr ts body lit)
+    (hhd : BodyHead body) {d : Nat} (hbe : BodyExprFrom ts body lit d) (hdn : d ≤ n)
     (h : (KL ts).drop i = headKinds f st ++ body ++ .semi :: .rbrace :: r)
     (ha : attrs ≠ []) :
     ∃ l₁ l₂ ft e sp, frun (definition ts (n + 8) s attrs) i =
@@ -221,7 +235,7 @@ theorem frun_definition_fn {ts : Array LToken} {i n s : Nat} {f : String} {st : 
       (fdrop_succ h0)
   obtain ⟨_, he1⟩ := frun_expect (w := "'{'") hb
   have hb1 := fdrop_succ hb
-  obtain ⟨e, hsl, hl⟩ := frun_stmtList_body (n := n) hhd hbe hb1
+  obtain ⟨e, hsl, hl⟩ := frun_stmtList_body (n := n) hhd hbe hdn hb1
   have hc : (KL ts).drop (i + 1 + 7 + 1 + body.length + 1) =
       .rbrace :: r := by
     have := fdrop_add (l := body ++ [.semi]) (r := .rbrace :: r)
@@ -246,7 +260,7 @@ theorem fnKinds_length (bs : List UInt8) (f : String) (st : SType) (body : List 
 
 theorem frun_moduleField_fn {ts : Array LToken} {i k : Nat} {bs : List UInt8} {f : String}
     {st : SType} {body : List Token} {lit : Instr Loc} {r : List Token}
-    (hhd : BodyHead body) (hbe : BodyExpr ts body lit)
+    (hhd : BodyHead body) {d : Nat} (hbe : BodyExprFrom ts body lit d) (hdk : d ≤ k)
     (h : (KL ts).drop i = fnKinds bs f st body ++ r) :
     ∃ lf, frun (moduleField ts (k + 9)) i =
       .ok (.plain lf, i + (fnKinds bs f st body).length) ∧ FnAt bs f st lit lf := by
@@ -266,7 +280,7 @@ theorem frun_moduleField_fn {ts : Array LToken} {i k : Nat} {bs : List UInt8} {f
     simp only [attrKinds, List.length_cons, List.length_nil] at this
     rw [this]; simp [headKinds]
   obtain ⟨l₁, l₂, ft, e, sp, hdef, hp, hr, hl⟩ :=
-    frun_definition_fn (n := k) (s := s) (attrs := [exportAttr bs l₃ l₄]) hhd hbe hd (by simp)
+    frun_definition_fn (n := k) (s := s) (attrs := [exportAttr bs l₃ l₄]) hhd hbe hdk hd (by simp)
   refine ⟨⟨.func ⟨f, l₁⟩ (some ⟨"t_0", l₂⟩) (some ft) (none, [e]) [exportAttr bs l₃ l₄], sp⟩, ?_,
     ⟨l₁, l₂, l₃, l₄, ft, e, rfl, hp, hr, hl⟩⟩
   have hlen : i + 6 + 9 + body.length + 2 =
@@ -286,7 +300,7 @@ theorem constModKinds_eq (st : SType) (body : List Token) :
 
 /-- **Token-level parse of the constant module**, at any locations. -/
 theorem parseTokens_const {ts : Array LToken} {st : SType} {body : List Token} {lit : Instr Loc}
-    (hhd : BodyHead body) (hbe : BodyExpr ts body lit)
+    (hhd : BodyHead body) {d : Nat} (hbe : BodyExprFrom ts body lit d) (hd54 : d ≤ 54)
     (h : KL ts = constModKinds st.name body) :
     ∃ tf lf, parseTokens ts = .ok [tf, lf] ∧ TypeAt st tf ∧
       FnAt "run".toUTF8.toList "f_0" st lit lf := by
@@ -308,7 +322,7 @@ theorem parseTokens_const {ts : Array LToken} {st : SType} {body : List Token} {
     fdrop_add (l := typeKinds st) h0
   have h9' : (KL ts).drop (0 + 9) = .sharp ::
       ((fnKinds "run".toUTF8.toList "f_0" st body).tail ++ [.eof]) := by rw [h9]; rfl
-  obtain ⟨lf, hlf, hlv⟩ := frun_moduleField_fn (k := 64 * ts.size + 54) hhd hbe h9
+  obtain ⟨lf, hlf, hlv⟩ := frun_moduleField_fn (k := 64 * ts.size + 54) hhd hbe (by omega) h9
   have he : (KL ts).drop (0 + 9 + (fnKinds "run".toUTF8.toList "f_0" st body).length) =
       [.eof] := fdrop_add h9
   obtain ⟨lt, hex⟩ := frun_expect (w := "a module field or the end of the file") he
@@ -355,11 +369,18 @@ theorem reloc_const {st : SType} {lit : Instr Loc} {tf lf : Located (ModuleField
 /-- **The generic composition**: a constant module with any result type and any body window
 satisfying the head shape and the parser hypothesis parses to `constModuleAst T lit`, up to
 locations. -/
+theorem parseTokens_constBody_from {ts : Array LToken} {st : SType} {body : List Token}
+    {lit : Instr Loc} {d : Nat} (hhd : BodyHead body) (hbe : BodyExprFrom ts body lit d)
+    (hd54 : d ≤ 54) (h : ts.toList.map (·.tok) = constModKinds st.name body) :
+    ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = constModuleAst st.full lit := by
+  obtain ⟨tf, lf, hp, ht, hf⟩ := parseTokens_const hhd hbe hd54 h
+  exact ⟨_, hp, reloc_const ht hf⟩
+
+/-- The same, with the parser hypothesis at every fuel. -/
 theorem parseTokens_constBody {ts : Array LToken} {st : SType} {body : List Token}
     {lit : Instr Loc} (hhd : BodyHead body) (hbe : BodyExpr ts body lit)
     (h : ts.toList.map (·.tok) = constModKinds st.name body) :
-    ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = constModuleAst st.full lit := by
-  obtain ⟨tf, lf, hp, ht, hf⟩ := parseTokens_const hhd hbe h
-  exact ⟨_, hp, reloc_const ht hf⟩
+    ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = constModuleAst st.full lit :=
+  parseTokens_constBody_from hhd hbe.from (Nat.zero_le _) h
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstModuleParse
