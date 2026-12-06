@@ -456,13 +456,16 @@ structural, so membership does not depend on pipeline success. This draft does n
 production pipeline evaluates to the singleton.
 
 `sourcePrefix_of_stages` proves the lawful Convert → Render → Parse composition under explicit
-success hypotheses. The executable `pipelineExact` guard then runs the complete production
-`pipeline singleI32Const` and checks the resulting Core module's types, sections, function body,
-and export against the singleton profile. This is an executable check, not a kernel proof.
+success hypotheses. The executable prefix guards run the actual production Convert and Render
+results, compare the rendered text, parse that actual text, and inspect the parsed structure. The
+complete `pipelineExact` guard then checks the resulting Core module's types, sections, function
+body, and export against the singleton profile. These are executable checks, not kernel proofs.
 
-The first missing proof theorem is a lowering readback lemma for the parsed rendering of
-`singleI32Const`, followed by a composition lemma through the resolver and Core projection. This
-is source-input work and does not state a byte-input theorem.
+The first kernel-evaluation blocker is `Convert.decompile singleI32Const` itself. Its validation
+and stack-fold production path does not reduce definitionally, so this draft records executable
+evidence at the Convert/Render/Parse boundary and leaves the first proof theorem as a concrete
+Convert result equation. Lowering remains a separate opaque boundary. This is source-input work
+and does not state a byte-input theorem.
 
 The concrete round trip is currently blocked by the production lowering phase. `Lower.lowerModule`
 depends on `partial def lowerFields` and related partial traversals, so kernel evaluation cannot

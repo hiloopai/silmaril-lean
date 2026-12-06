@@ -8,5 +8,6 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Tests
 open Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
 
 #guard parseRenderedSingle
+#guard decompileRenderSingle
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Tests

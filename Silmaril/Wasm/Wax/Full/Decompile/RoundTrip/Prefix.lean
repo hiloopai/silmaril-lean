@@ -11,11 +11,12 @@ open Silmaril.Wasm.Wax.Full
 def renderedSingle : String :=
   "type t_0 = fn() -> i32;\n#[export = \"run\"]\nfn f_0: t_0() -> i32 {\n    7;\n}\n"
 
-theorem decompileRender_single :
-    (do
-      let d ← Convert.decompile singleI32Const |>.mapError (fun _ => "decompile rejected")
-      Render.render d) = .ok renderedSingle := by
-  rfl
+def decompileRenderSingle : Bool :=
+  match Convert.decompile singleI32Const with
+  | .error _ => false
+  | .ok d => match Render.render d with
+    | .error _ => false
+    | .ok s => s == renderedSingle
 
 def parsedSingleShape : Module Loc → Bool
   | [⟨.type_ _, _⟩, ⟨.func f (some t) _ (_, [i]) attrs, _⟩] =>
@@ -25,8 +26,12 @@ def parsedSingleShape : Module Loc → Bool
   | _ => false
 
 def parseRenderedSingle : Bool :=
-  match Full.parseString renderedSingle with
-  | .ok m => parsedSingleShape m
+  match Convert.decompile singleI32Const with
   | .error _ => false
+  | .ok d => match Render.render d with
+    | .error _ => false
+    | .ok s => match Full.parseString s with
+      | .ok m => parsedSingleShape m
+      | .error _ => false
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
