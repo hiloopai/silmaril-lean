@@ -49,6 +49,8 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
       (.flatListDisplay (items.map fun item => .literal (.int item)))
   | listDisplay (items : List Core.Module.TupleDispatch.Element) :
       OperandTranslation (.listDisplay items) (.flatListDisplay (items.map .literal))
+  | positiveInt (value : TupleItem layout) :
+      OperandTranslation (.positiveInt value) (.positiveInt value)
   | flatAppend (receiver argument : TupleItem layout) :
       OperandTranslation (.flatAppend receiver argument)
         (.flatListCall .append (tupleIndexOperand receiver) (tupleIndexOperand argument))
@@ -114,6 +116,7 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
   | .parallelItem item => some ⟨tupleIndexOperand item, .parallelItem item⟩
   | .loopList items => some ⟨.flatListDisplay (items.map fun item => .literal (.int item)), .loopList items⟩
   | .listDisplay items => some ⟨.flatListDisplay (items.map .literal), .listDisplay items⟩
+  | .positiveInt value => some ⟨.positiveInt value, .positiveInt value⟩
   | .flatAppend receiver argument =>
     some ⟨.flatListCall .append (tupleIndexOperand receiver) (tupleIndexOperand argument), .flatAppend receiver argument⟩
   | .none => some ⟨.literal .none, .none⟩
