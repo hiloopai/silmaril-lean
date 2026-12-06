@@ -13,11 +13,10 @@ Fix `b : BitVec 32` with production sign `neg = floatNeg 8 23 b` and magnitude
 
 **AST.**
 
-* `floatLit_f32`: the decompiled literal `Convert.floatLit .f32 b` is the ascription
-  `.cast (signedFloat neg mag) (.ascribed .f32)`, with no locations.
 * `reloc_f32`: suppose an expression `e` relocates to `signedFloat neg mag`. Then the parser's
   ascription node `mkI (.cast e (.ascribed f32)) l`, at any location `l`, relocates to
-  `Convert.floatLit .f32 b`.
+  `Convert.floatLit .f32 b`. The shape of the decompiled literal is `floatLit_eq_floatWax`
+  (`Reify.Thms`).
 
 **Tokens.**
 
@@ -45,12 +44,6 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.LexInt Silmaril.Wasm.Wax.Full.Parse
 open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
-
-/-- The decompiled `f32` literal is the `f32` ascription of the signed literal. -/
-theorem floatLit_f32 (b : BitVec 32) :
-    Convert.floatLit .f32 b = Convert.mk (.cast
-      (signedFloat (floatNeg 8 23 b.toNat) (floatMag 8 23 b.toNat)) (.ascribed .f32)) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.F32Parse.floatLit_f32 b
 
 /-- A parsed `f32` ascription of the signed literal relocates to the decompiled `f32` literal. -/
 theorem reloc_f32 (b : BitVec 32) {e : Instr Loc} (l : Loc)

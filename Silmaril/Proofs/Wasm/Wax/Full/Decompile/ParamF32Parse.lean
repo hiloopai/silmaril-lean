@@ -5,13 +5,14 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstModuleParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Thms
 public import Silmaril.Wasm.Wax.Full.LexInt.NumModule.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Thms
 
 @[expose] public section
 
 /-! # Proofs: the `f32` literal's AST and tokens, and the reduction of its module parse
 
-* `floatLit_f32`, `reloc_ascribed`, `reloc_f32`: the literal's AST, and the relocation of a parsed
-  ascription node;
+* `reloc_ascribed`, `reloc_f32`: the relocation of a parsed ascription node, to the decompiled
+  literal through #8748's `floatLit_eq_floatWax`;
 * `f32LitKinds_eq`, `bodyHead_f32`, `drop_inner`: its token window;
 * `parseTokens_constF32_of`, `parseString_render_constF32_of`, `sourcePrefix_constF32_of`: the
   module read-back, from `ConstModuleParse` with the body hypothesis `Task.exprF32Lit b`.
@@ -23,10 +24,6 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Parse
 open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 open Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.LexInt
-
-theorem floatLit_f32 (b : BitVec 32) :
-    Convert.floatLit .f32 b = Convert.mk (.cast
-      (signedFloat (floatNeg 8 23 b.toNat) (floatMag 8 23 b.toNat)) (.ascribed .f32)) := rfl
 
 theorem reloc_ascribed {e lit : Instr Loc} (st : SType) (l : Loc)
     (h : relocInstr Loc.dummy e = lit) :
@@ -61,7 +58,8 @@ theorem reloc_f32 (b : BitVec 32) {e : Instr Loc} (l : Loc)
     (h : relocInstr Loc.dummy e = signedFloat (floatNeg 8 23 b.toNat) (floatMag 8 23 b.toNat)) :
     relocInstr Loc.dummy (mkI (.cast e (.ascribed SType.f32.full)) l) =
       Convert.floatLit .f32 b := by
-  rw [reloc_ascribed .f32 l h, floatLit_f32]; rfl
+  rw [reloc_ascribed .f32 l h]
+  exact Eq.trans rfl (floatLit_eq_floatWax .f32 b).symm
 
 theorem parseTokens_constF32_of {ts : Array LToken} (b : BitVec 32) (hT : Task.exprF32Lit b)
     (h : ts.toList.map (·.tok) = constModKinds "f32"
