@@ -1464,6 +1464,15 @@ def saModule : ModuleEnv :=
   (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (arrFixed none [xyAt 1 2])]) "k" 100))
 #guard rejectsAt 2 (diagIn saModule [] (readThenHole
   (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (e (.array none (xyAt 1 2) (int "2")))]) "k" 101))
+-- A hole inside the literal: `structHoles` rejects (on `declaredEvents`, unchanged) and
+-- reports the first value emitted in declared order (`structHolesPos`): `{SA| k: _, f: [{x: 1,
+-- y: 2}]}` at `y`'s value, as `Y` declares `y` first; a written inner `{Y| …}` likewise.
+#guard rejectsAt 2 (diagIn saModule [] [int "1", lit (some "SA") [fv "k" (hh 108), fv "f" (arrFixed none [xyAt 1 2])]])
+#guard rejectsAt 2 (diagIn saModule [] [int "1", lit (some "SA") [fv "k" (hh 109),
+  fv "f" (arrFixed none [lit (some "Y") [fv "x" (intAt 1 "1"), fv "y" (intAt 2 "2")]])]])
+-- A written inner `{S| …}` (`x` first) keeps the first value.
+#guard rejectsAt 1 (diagIn saModule [] [int "1", lit (some "SA") [fv "k" (hh 110),
+  fv "f" (arrFixed none [lit (some "S") [fv "x" (intAt 1 "1"), fv "y" (intAt 2 "2")]])]])
 -- Without the field's type, the witness's `k`.
 #guard rejectsAt 3 (diagIn { saModule with types := [], recGroups := [] } [] (readThenHole
   (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (arrFixed none [xyAt 1 2])]) "k" 102))

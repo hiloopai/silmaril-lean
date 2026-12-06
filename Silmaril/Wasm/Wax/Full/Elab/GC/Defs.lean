@@ -283,7 +283,8 @@ def fieldFor (fields : List (Ident × Option (Instr Loc))) (n : Ident) : Option 
 /-- The emission events of a struct literal's operands in declared order: each field's
 operand tree (a pun is one emitted value), then the trailing descriptor, if any. A nested
 literal inside a field contributes its witness order (`witnessEvents`): its own fields are
-checked when it is elaborated, so each level is checked exactly once, by its own literal. -/
+checked when it is elaborated, so each level is checked exactly once, by its own literal.
+This list decides the rejection; `structHolesPos` only refines the reported location. -/
 def declaredEvents (decl : List (Ident × FieldType)) (fields : List (Ident × Option (Instr Loc)))
     (trailing : Option (Instr Loc)) : List (Bool × Loc) :=
   decl.flatMap (fun (n, _) => match fieldFor fields n with
@@ -291,9 +292,28 @@ def declaredEvents (decl : List (Ident × FieldType)) (fields : List (Ident × O
     | some (p, none) => [(false, p.loc)]
     | none => []) ++ (trailing.map witnessEvents).getD []
 
+/-- The location `structHoles` reports once `declaredEvents` has rejected the literal at `l`:
+the first value emitted before a hole when each field's subtree is read in declared order
+(`Elab.declaredOrderEvents`, the field's declared type as the expected type, aliases expanded
+by `Elab.resolvedValType?`), so that a nested literal no syntax names, such as an element of
+an unwritten array filling the field, is read in its type's order, as upstream emits it.
+Location only: the rejection is decided by `declaredEvents`. It is `l` when a field's subtree
+has no such order (`declaredOrderEvents` gives `none`), for a descriptor allocation
+(`trailing`), or when the declared order shows no value before a hole. -/
+def structHolesPos (T : TypeTable) (env : ModuleEnv) (decl : List (Ident × FieldType))
+    (fields : List (Ident × Option (Instr Loc))) (trailing : Option (Instr Loc)) (l : Loc) : Loc :=
+  if trailing.isSome then l else
+  let resolve := resolvedValType? env
+  let evs := decl.mapM fun (n, ft) => match fieldFor fields n with
+    | some (_, some v) => declaredOrderEvents T resolve (fieldRefName? resolve ft) v
+    | some (p, none) => some [(false, p.loc)]
+    | none => some []
+  ((evs.map List.flatten).bind firstBeforeHole).getD l
+
 /-- `with_holes` for a struct literal, in declared field order (see above). -/
-def structHoles (decl : List (Ident × FieldType)) (fields : List (Ident × Option (Instr Loc)))
-    (trailing : Option (Instr Loc)) : ElabM Unit := do
+def structHoles (T : TypeTable) (decl : List (Ident × FieldType))
+    (fields : List (Ident × Option (Instr Loc))) (trailing : Option (Instr Loc)) :
+    ElabM Unit := do
   -- Fast path: only a literal whose operands (fields or trailing descriptor) contain a hole
   -- needs the field scans below; deciding it is one walk of the operands. (A test of the
   -- statement's bound holes, `holes.isEmpty`, would be O(1) but is not sound here: a literal
@@ -304,7 +324,9 @@ def structHoles (decl : List (Ident × FieldType)) (fields : List (Ident × Opti
   -- `before_hole`, across the fields in declared order.
   let ev := declaredEvents decl fields trailing
   if let some k := ev.findIdx? (!·.1) then
-    if (ev.drop k).any (·.1) then fail ev[k]!.2 "This expression occurs before a hole `_`."
+    if (ev.drop k).any (·.1) then
+      fail (structHolesPos T (← read) decl fields trailing ev[k]!.2)
+        "This expression occurs before a hole `_`."
   -- Rebind the fields' holes in declared order.
   let src := fields.flatMap fun (_, w) => (w.map holeLocs).getD []
   if src.isEmpty then return
@@ -365,7 +387,7 @@ partial def construct? (G : GCEnv) (recur : Recur) (expected : Option IValType) 
     requireNoDescriptor G name loc
     if fields.length > decl.length then
       fail loc s!"the struct provides {fields.length} fields, its type has {decl.length}"
-    structHoles decl fields none
+    structHoles G.types decl fields none
     let out ← structFields G recur loc decl fields
     return node i (.struct ty out) #[← constructionResult G loc name expected]
   | .structDefault ty => some do
@@ -381,7 +403,7 @@ partial def construct? (G : GCEnv) (recur : Recur) (expected : Option IValType) 
     let decl ← lookupStruct G x
     if fields.length != decl.length then
       fail loc s!"the struct provides {fields.length} fields, its type has {decl.length}"
-    structHoles decl fields (some d)
+    structHoles G.types decl fields (some d)
     let out ← structFields G recur loc decl fields
     return node i (.structDesc d' out) #[← constructionResult G loc x expected]
   | .structDefaultDesc d => some do

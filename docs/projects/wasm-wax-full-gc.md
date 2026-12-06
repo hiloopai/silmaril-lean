@@ -172,7 +172,13 @@ initializer has no bound hole, yet a value emitted before its hole must be repor
 `structHoles` checks its fields' subtrees in the **witness** order (`witnessEvents`): a
 nested literal's holes (for `{descriptor(d) | …}`, the fields' and the descriptor's) before
 its emissions. Each literal then checks only its own level, and a nested level is checked
-once, by the nested literal.
+once, by the nested literal. That list decides whether the literal is rejected. The location it
+reports is refined by `structHolesPos`: the first value emitted before a hole with each
+field's subtree in declared order (`Elab.declaredOrderEvents`, the field's declared type as
+the expected type), so a nested literal no syntax names (an element of an unwritten array in
+the field) or a written one reports the value upstream emits first. It keeps the old
+location for a descriptor allocation and wherever the declared order is unknown
+(`positions.txt`, `let_struct_inner_hole`, `inner_hole_*`).
 
 **Verdicts and positions.** With the statement-wide check on the witness (#8400), the five
 former false rejections (`{t| x: 2, y: _}` with `y` declared first, and its nested and

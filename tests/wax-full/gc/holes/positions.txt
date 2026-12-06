@@ -9,10 +9,15 @@
 #
 # Fallback, `position` (both reject; wax-full-lean keeps the order witness's position, the
 # first emission in source order): a literal resolved only by an expected type the hook does
-# not follow (a call parameter, including inside an annotated `let`), a hole inside a literal
-# whose nested unwritten array `structHoles` cannot type (`let_struct_inner_hole`: that check
-# is elaboration's, not this model's), and a descriptor allocation
+# not follow (a call parameter, including inside an annotated `let`), and a descriptor allocation
 # (`descriptor.txt`), whose type comes from typing the descriptor.
+#
+# A hole inside a literal (`let_struct_inner_hole`, `inner_hole_*`) is rejected by
+# `structHoles` during elaboration, on its witness-order event list (`declaredEvents`), which
+# decides; the reported value is then read from the fields in declared order
+# (`structHolesPos`). `inner_hole_discriminator*`: the declared order would show a value
+# before a hole at the outer level, the witness does not, so the outer level does not reject
+# and the nested literal's own check decides, as upstream.
 #
 # Controls with category `-`: a literal that elaboration rejects (missing, extra or duplicate
 # field, unbound name, a type with a descriptor clause, a field value of the wrong type). Both
@@ -68,6 +73,7 @@
 #!decl type RR = {r: &AR, k: i32};
 #!decl type RI = {r: &AI, k: i32};
 #!decl type RP = {r: &P, k: i32};
+#!decl type R3 = {k: i32, r: &A};
 #!decl rec { type D = descriptor DD {a: i32, b: i32}; type DD = describes D {}; }
 #!decl fn g(x: &U2, y: i32) -> i32 { y; }
 #!flags custom-descriptors
@@ -104,7 +110,14 @@ array_unwritten_let_alias|reject|reject|before_hole|fn f() -> i32 { 1; let x: RA
 array_unwritten_let_init_value|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}; _]; 0; }
 array_let_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{U| v: 2, u: 1}, _]; 0; }
 let_call_argument|reject|position|before_hole|fn f() -> i32 { 1; let x: i32 = g({u: 2, v: 1}, _); 0; }
-let_struct_inner_hole|reject|position|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{u: 2, v: 1}]}; 0; }
+let_struct_inner_hole|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{u: 2, v: 1}]}; 0; }
+inner_hole_written_inner|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{U| v: 2, u: 1}]}; 0; }
+inner_hole_written_array|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [A| {u: 2, v: 1}]}; 0; }
+inner_hole_in_inner_literal|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: 3, r: [{u: _, v: 1}]}; 0; }
+inner_hole_outer_accept|accept|accept|-|fn f() -> i32 { 1; let x: &R3 = {r: [{u: 2, v: 1}], k: _}; 0; }
+inner_hole_discriminator|reject|reject|before_hole|fn f() -> i32 { 1; 2; let x: &R3 = {k: _, r: [{u: _, v: 1}]}; 0; }
+inner_hole_discriminator_accept|accept|accept|-|fn f() -> i32 { 1; 2; let x: &R3 = {k: _, r: [{v: _, u: 1}]}; 0; }
+inner_hole_pun|reject|reject|before_hole|fn f(r: &A) -> i32 { 1; let x: &R = {k: _, r}; 0; }
 let_struct_initializer_reject|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {v: 1, u: _}; 0; }
 let_struct_initializer_reject_source|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {u: _, v: 1}; 0; }
 let_struct_initializer_field_expr|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {u: 2, v: 1 + _}; 0; }
