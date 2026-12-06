@@ -188,9 +188,20 @@ the next arm, not just a projected subset of bindings. Both structural
 paths construct empty dependency lists as a consequence, not a check
 on a full reader walk.
 
-The checked comparison and return **taint** paths still replay their
-subexpressions. The narrower structural alternatives retain the older
-replay fallback when their shapes or local lookup assumptions do not
-suffice. The memory theorem remains conditional on the local reader
-checks. Upstream allocation, SSA and solver realization remain separate;
-there is no whole-checker parity claim.
+`checkReturnTaint` derives the result-load taint from its typed pointer
+binder, the clean global lookup and the actual ranked leaf. It binds
+that atom to the result symbol and checks the actual substituted pure
+call at the virtual `Erun` child against the source converter, argument
+binder and signed-int type. It runs the pure callback at the virtual
+child’s occurrence path and checks that this invocation carries the
+load atom. The pure result and its full environment are retained. The
+syntactic unit epilogue, not the invocation, accounts for the empty
+atoms at the outer return cut. This is independent of `Esave`.
+
+The checked comparison still replays its subexpression. The structural
+alternatives retain the older replay fallback when their shapes or local
+lookup assumptions do not suffice. The virtual pure rename/inline
+supplies remain external and are used by the local pure computation.
+The memory theorem remains conditional on the local reader checks.
+Upstream allocation, SSA and solver realization remain separate; there
+is no whole-checker parity claim.

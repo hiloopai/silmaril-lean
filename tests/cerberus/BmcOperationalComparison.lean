@@ -26,7 +26,7 @@ open TypedBranch.Initialized (Prepared)
 open TypedBranch.Initialized.RankedCut
 open Silmaril.Cerberus.Bmc
 open TypedBranch.GuardBinding.Semantics.Decision (wireName)
-open TypedBranch.Prefixed.Chain.Producer.ReaderFrame (Local checkTruthTaint checkStoreArmTaint)
+open TypedBranch.Prefixed.Chain.Producer.ReaderFrame (Local checkTruthTaint checkStoreArmTaint checkReturnTaint)
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
@@ -182,6 +182,26 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
   let armEnv := TypedBranch.Taint.bind truth.val.env truth.val.atoms frame.testPat
   let some yes := TypedBranch.Prefixed.Chain.Producer.ReaderFrame.checkStoreArmTaint ts expand (n+1) yesPath armEnv frame.yes |
     throw (IO.userError "yes store must pass structural taint proof")
+  let some no := checkStoreArmTaint ts expand (n+1) noPath yes.val.env frame.no |
+    throw (IO.userError "no store must pass structural taint proof")
+  let retEnv := TypedBranch.Taint.bind no.val.env (TypedBranch.Taint.union yes.val.atoms no.val.atoms) frame.startPat
+  let rid := PreexecCat.actionId e result
+  let runPath := returnPath ++ [0,1]
+  let some runUid := ts.source.uid runPath | throw (IO.userError "return run UID")
+  let some (.mk ann (.pure (.mk pa ty (.call fn [dest,.mk aa aty (.sym _)])))) := ts.source.expansion runPath |
+    throw (IO.userError "registered return payload")
+  let spoofed : Silmaril.Cerberus.Bmc.GlobalScalarInit.Body := .mk ann (.pure (.mk pa ty (.call fn [dest,.mk aa aty (.sym p.global.name)])))
+  let spoof := {ts with source := {ts.source with inline := fun i => if i == runUid then some spoofed else ts.source.inline i}}
+  let some returned := checkReturnTaint ts expand (n+4) returnPath retEnv frame.ret rid |
+    throw (IO.userError "typed return must pass structural taint proof")
+  unless returned.value.atoms == [rid] &&
+      (checkReturnTaint spoof expand (n+4) returnPath retEnv frame.ret rid).isNone &&
+      (checkReturnTaint {ts with source := missingLeaf} expand (n+4) returnPath retEnv frame.ret rid).isNone &&
+      (checkReturnTaint ts (fun e p b => if e == runPath ++ [0] then none else expand e p b)
+        (n+4) returnPath retEnv frame.ret rid).isNone &&
+      (checkReturnTaint ts expand 5 returnPath retEnv frame.ret rid).isNone &&
+      (checkReturnTaint ts expand (n+4) returnPath (fun _ => none) frame.ret rid).isNone do
+    throw (IO.userError "structural return atom, binder, fuel, or registration")
   unless (Local.checkTruth joined.scope 3 testPath frame.test).isSome &&
       (Local.checkTruth joined.scope 2 testPath frame.test).isNone &&
       (Local.checkTruth joined.scope 3 testPath frame.yes).isNone &&

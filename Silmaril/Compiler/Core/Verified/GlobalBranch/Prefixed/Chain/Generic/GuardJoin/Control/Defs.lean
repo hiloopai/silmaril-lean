@@ -25,7 +25,8 @@ def checkCtrlCut (a : Ranked.Projection q slot) (u : Inputs) (n : Nat)
     (o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source) : Option (PLift (CtrlCut a u n o)) := do
   let c := q.body.spine
   let ⟨f,hf⟩ ← (ReaderFrame.split c.reader.source).attach
-  let h ← ReaderFrame.TaintCuts.check o.taintScope u.pureExpand n c.readerPath (Taint.globals [p.global.name]) f (guardId a)
+  let h ← ReaderFrame.TaintCuts.check o.taintScope u.pureExpand n c.readerPath
+    (Taint.globals [p.global.name]) f (guardId a) (some (resultId a))
   return ⟨⟨f,hf,⟨h⟩⟩⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Generic.GuardJoin

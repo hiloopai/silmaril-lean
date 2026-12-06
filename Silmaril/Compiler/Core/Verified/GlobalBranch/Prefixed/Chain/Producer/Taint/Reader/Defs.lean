@@ -1,15 +1,13 @@
 module
 
 public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Complete.ReaderFrame.Defs
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Defs
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Taint.Return.Defs
 
 @[expose] public section
 
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.ReaderFrame
 
 open Core CoreAdapter
-
-abbrev Expansions := Path → Path → TypedProfile.Pure → Option TypedProfile.Pure
 
 /-- Unmasked local transitions, in the actual taint environment order.
 Only comparison and truth outputs must carry the guard atom; address and
@@ -152,14 +150,17 @@ def checkArm (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
 occurrence-specific expansions. `condition` must read the `test` binder,
 not a supplied taint-atom expression. -/
 def TaintCuts.check (s : Taint.Scope) (expand : Expansions) (n : Nat) (p : Path)
-    (env : Taint.Env) (f : Frame) (g : Nat) : Option (TaintCuts s expand n p env f g) := do
+    (env : Taint.Env) (f : Frame) (g : Nat) (resultId : Option Nat := none) : Option (TaintCuts s expand n p env f g) := do
   let ⟨c,hc⟩ ← (Taint.walkWith s expand (n+3) (p ++ [0,0,0]) env f.cmp).attach
   let ⟨t,ht,b,qt⟩ ← checkTest s expand (n+2) (p ++ [0,0,1,0]) (Taint.bind c.env c.atoms f.branchPat) f.test g
   let e := Taint.bind t.env t.atoms f.testPat
   let ⟨l,hl,ql⟩ ← checkArm s expand (n+1) (p ++ [0,0,1,1,0]) e f.yes
   let ⟨r,hr,qr⟩ ← checkArm s expand (n+1) (p ++ [0,0,1,1,1]) l.env f.no
-  let ⟨k,hk⟩ ← (Taint.walkWith s expand (n+4) (p ++ [0,1])
-    (Taint.bind r.env (Taint.union l.atoms r.atoms) f.startPat) f.ret).attach
+  let eRet := Taint.bind r.env (Taint.union l.atoms r.atoms) f.startPat
+  let ⟨k,hk⟩ ← (resultId.bind fun id =>
+    (checkReturnTaint s expand (n+4) (p ++ [0,1]) eRet f.ret id).map
+      (fun h => ⟨⟨h.value.env,[],Taint.noDeps⟩,h.walkEq⟩)).orElse
+        (fun _ => (Taint.walkWith s expand (n+4) (p ++ [0,1]) eRet f.ret).attach)
   let ⟨u,hu,qu⟩ ← checkSave s expand (n+5) (p ++ [1]) (Taint.bind k.env k.atoms f.wrapPat) f.save
   if h : c.atoms = [g] ∧ c.deps.ctrl = [] ∧ k.deps.ctrl = [] then
     let ⟨cv⟩ ← conditionRead expand n p f t g b
