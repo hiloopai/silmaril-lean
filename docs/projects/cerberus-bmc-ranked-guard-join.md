@@ -221,3 +221,31 @@ exercise the no-fallback path. Negative tests include low fuel, missing
 leaf/global/inline lookup, erased guard atoms and a substituted return
 argument naming the wrong binder. Upstream allocation, SSA and solver
 realization remain separate; there is no whole-checker parity claim.
+
+### Derived local occurrence registration
+
+[`Occurrence.run`](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/GuardJoin/Occurrence/Defs.lean)
+feeds `structuralRun` from the accepted typed file and a runtime Core
+document with the matching pin field. It computes the effect UIDs and
+pure alpha-names from occurrence paths. It looks up the actual callee body
+in the typed/runtime declarations and performs substitution on demand; no
+UID, rename, or expansion table is supplied. The scoped producer still
+finds and registers the `Erun` and `Esave` children from the reader syntax.
+`Occurrence.reader_registered` specializes that registration proof to
+these UIDs: at any root, successful frame parsing, the source label-search
+miss on the branch, and the label/formal key equalities imply registration
+of the two substituted bodies, without a UID lookup or aliasing premise.
+`Occurrence.binder_key_eq` says two generated binder keys in the same
+namespace coincide exactly when the effect, pure and binder paths coincide.
+
+The existing typed zero-, one- and two-prefix tests and a noncanonical
+decoded choice use this entry point. They reject a mismatched pin, denied
+run or pure depth, and exhausted pure substitution fuel. The depth
+admissions, substitution/walk fuel, model choices, and reserved alpha-name
+digest remain explicit. Name freshness relative to original symbols requires
+reserving that digest (not inferred from the pin field). The runtime pin
+field is not an authenticity proof. Normalized UIDs and binder names are
+not the installed checker's numeric names. No proof yet identifies these
+registrations with all actual pinned registrations or derives the pinned
+action/operand/model correspondence from them. The existing receipt bridge
+remains a separate checked observation for its captured invocation.

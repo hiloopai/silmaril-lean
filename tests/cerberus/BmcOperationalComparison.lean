@@ -12,7 +12,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Memory.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Structural.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
 meta import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
 meta import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
@@ -141,11 +141,11 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
     "benchmarks/cerberus-elaboration/oracle/cast-narrow/core.sexp.gz"]}
   let .ok doc := Codec.WellFormed.parseDocument runtime.stdout | throw (IO.userError "join runtime")
   unless runtime.exitCode == 0 && doc.commit == TypedProfile.commit do throw (IO.userError "join runtime pin")
-  let encode := fun (path : List Nat) => path.foldr (fun x k => Nat.pair x k + 1) 0
-  let rename : TypedBranch.Taint.Inline.OccurrenceRename := fun e p binder x =>
-    some ⟨⟨[99]⟩,Nat.pair (encode e) (Nat.pair (encode p) (encode binder)),x.description⟩
-  let expand := TypedBranch.Taint.Inline.expand p.file doc.file rename (fun _ _ => true) 64
-  let inputs : TypedBranch.Prefixed.Chain.Generic.GuardJoin.Inputs := ⟨some ∘ encode,true,expand⟩
+  let digest : Digest := ⟨[99]⟩
+  let some inputs := TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.supplies
+      p doc digest true (fun _ _ => true) 64 |
+    throw (IO.userError "normal occurrence supplies")
+  let expand := inputs.pureExpand
   let n := 116
   let fullFuel := n+6+q.body.spine.stores.length
   -- Generic ordinary thread 22 is intentionally not the scoped thread 0.
@@ -153,8 +153,14 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
     throw (IO.userError "ranked-to-source guard, order and control alignment")
   let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.memoryRun checked w inputs n |
     throw (IO.userError "ranked-to-source local address/data checks")
-  let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.structuralRun checked w inputs n |
-    throw (IO.userError "ranked-to-source combined structural cuts must not need replay fallback")
+  let derive := TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.run checked w
+  let some _ := derive doc digest true (fun _ _ => true) 64 n |
+    throw (IO.userError "ranked-to-source structural cuts with derived occurrence registration")
+  unless (derive {doc with commit := "not-the-pin"} digest true (fun _ _ => true) 64 n).isNone &&
+      (derive doc digest false (fun _ _ => true) 64 n).isNone &&
+      (derive doc digest true (fun _ _ => false) 64 n).isNone &&
+      (derive doc digest true (fun _ _ => true) 0 n).isNone do
+    throw (IO.userError "derived occurrence supplies admitted a wrong pin or missing depth/fuel")
   let aliased := {inputs with uid := fun _ => some 1}
   unless (TypedBranch.Prefixed.Chain.Generic.GuardJoin.checkUIDs a aliased).isNone &&
       joined.raw.actions.map Preexec.ActionMap.Row.id == Preexec.ids e do
@@ -302,8 +308,9 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
           throw (IO.userError "decoded guard and control join")
         let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.memoryRun checked decoded inputs n |
           throw (IO.userError "decoded local address/data checks")
-        let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.structuralRun checked decoded inputs n |
-          throw (IO.userError "decoded combined structural cuts")
+        let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.run
+            checked decoded doc digest true (fun _ _ => true) 64 n |
+          throw (IO.userError "decoded structural cuts with derived occurrence registration")
         unless replay.reader == joined.reader && replay.raw.prod == joined.raw.prod do
           throw (IO.userError "decoded guard join changed the source computation")
         unless decoded.rf init != w.rf init && decoded.clock init != w.clock init do
