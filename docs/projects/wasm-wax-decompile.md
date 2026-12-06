@@ -570,6 +570,18 @@ literal appears only as `Convert.intLit .i32 b`. The generated names are stated 
 `Convert.typeName 0` and `Convert.funcName 0`; `typeName_zero` and `funcName_zero` give their
 values.
 
+### Parametric render equation
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Render` proves `render_constAst`: for every
+`b : BitVec 32`, the production `Render.render` returns `constText b` on `constAst b`. That text is
+`type t_0 = fn() -> i32;`, then `#[export = "run"]`, then `fn f_0: t_0() -> i32 {` with the body
+`<litText b>;` and a closing `}`. `litText` is an alias of `Literal.intSpelling`, whose readback
+`Decompile.Literal` proves. `decompile_render_constI32` composes the render equation with the
+decompile equation. The proof unfolds the renderer by kernel evaluation, splits on the sign of `b`,
+and normalizes through character lists. Its one digit lemma is that `toString n` never starts
+with `-`, `+` or `!`. Parsing the text back (task 30dccb84) and lowering (#8417) are the remaining
+stages.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
