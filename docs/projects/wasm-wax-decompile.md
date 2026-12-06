@@ -630,6 +630,16 @@ Parsing these texts back needs lexer lemmas for their templates, in the lexer la
 the byte entry are not covered here. `Param.Num.Tests` pins the rendered text at representative
 bit patterns (executable only).
 
+### Two exported constant functions
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.Two` is the first multi-function profile. `twoConstI32 b₁ b₂`
+has one type `t_0 = [] → [i32]`, two functions of that type with bodies `i32.const b₁` and
+`i32.const b₂`, and the exports `"a"` and `"b"` in function order. For every `b₁ b₂`,
+`decompile_twoConstI32` gives the production `Convert.decompile` result. It lists the type field,
+then `f_0` exported `"a"`, then `f_1` exported `"b"`. `render_twoConstI32` gives the production
+render, `twoConstText`. Names are the generated ones, and the name section is not read. A
+variable number of functions, parsing the text back, lowering and bytes are not covered.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
