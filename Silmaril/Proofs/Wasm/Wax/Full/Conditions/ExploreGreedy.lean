@@ -4,13 +4,10 @@ public import Silmaril.Wasm.Wax.Full.Conditions.PrunedGuarantees
 
 @[expose] public section
 
-/-! This bridge relates one production `explore` transition to the matching
-`greedyFrom` transition. `SeenExt` records extensional agreement between the
-HashSet and list representations, and `seenExt_insert` proves that agreement
-after both insert and cons updates. The success theorem takes the recursive
-suffix results and a real one-entry cap bound. The overflow theorem follows the
-production cap check exactly. This draft stops before a certified whole-stream
-algorithm or a proof that mixed-radix blocks have constant guard outcomes. -/
+/-! This bridge relates production `explore` to `greedyFrom` through an
+extensional HashSet/list state relation. The universal whole-stream theorem
+preserves arbitrary initial seen and output state, and `finish_spec` exposes the
+exact cap behavior. Mixed-radix block certificates remain a separate proof. -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy
 
@@ -223,28 +220,14 @@ theorem explore_eq_spec (vs : Vars) (conds : List Cond) (cap : Nat)
   rw [finish_spec]
   simp [List.length_map]
 
-/- The direct whole-stream specification is defined above and proved here for
-the duplicate-only stream. The universal accepted-key induction remains the
-next strengthening because its cap-success and cap-overflow branches must
-normalize the recursive specification together. -/
+/- Duplicate-only streams retain this named corollary for API stability. -/
 theorem explore_eq_spec_all_seen (vs : Vars) (conds : List Cond) (cap : Nat)
     (candidates : List Nat) (seen : Std.HashSet (List Bool))
     (seenList : List (List Bool)) (out : Array Config)
     (hseen : SeenExt seen seenList)
-    (hall : ∀ k ∈ candidates, seen.contains (outcomes vs conds (decode vs k)) = true) :
+    (_hall : ∀ k ∈ candidates, seen.contains (outcomes vs conds (decode vs k)) = true) :
     explore vs conds cap candidates seen out =
-      exploreSpec vs conds cap candidates seenList out := by
-  induction candidates with
-  | nil => simp [explore, exploreSpec, greedyFrom]
-  | cons k ks ih =>
-    have hk : seen.contains (outcomes vs conds (decode vs k)) = true := hall k (by simp)
-    have hks : ∀ x ∈ ks, seen.contains (outcomes vs conds (decode vs x)) = true := by
-      intro x hx
-      exact hall x (by simp [hx])
-    have hl : seenList.contains (outcomes vs conds (decode vs k)) = true :=
-      (hseen _).1 hk
-    simp only [explore, hk, ↓reduceIte]
-    simp only [exploreSpec, greedyFrom, hl, ↓reduceIte]
-    exact ih hks
+      exploreSpec vs conds cap candidates seenList out :=
+  explore_eq_spec vs conds cap candidates seen seenList out hseen
 
 end Silmaril.Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy
