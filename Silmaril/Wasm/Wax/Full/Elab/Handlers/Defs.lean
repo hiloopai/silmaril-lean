@@ -279,14 +279,34 @@ def checkStackEnd (env : Env) (loc : Loc) (reach : Bool) (stack : Array Cell)
     for (c, r) in stack.toList.zip (results.toList.drop (results.size - stack.size)) do
       checkSub env loc c r
 
+/-- A nested block construct without parameters (`do`, `loop`, `if`, `try_table`, legacy
+`try`, structured `try`). The same constructors as `Control.nestedBlock` (the control lane's
+trailing rule), duplicated here because this lane does not import the control lane. -/
+def nestedTrailingBlock : InstrDesc Loc → Bool
+  | .block _ typ _ | .loop _ typ _ | .if_ _ typ .. | .tryTable _ typ .. | .try_ _ typ ..
+  | .tryCatch _ typ .. => typ.params.isEmpty
+  | _ => false
+
+/-- In check position (`settle`), a body's trailing nested block synthesizes
+(`block_keep_bool`): its result cells, and only those, take their natural types
+(`resolveOmitted`, as a binding settles them) before the end check. `out` is the body's
+typed statements, one per statement of `body`. -/
+def settleTrailing (settle : Bool) (loc : Loc) (body : List (Instr Loc))
+    (out : List TypedInstr) : ElabM Unit := do
+  if settle && (body.getLast?.map (nestedTrailingBlock ·.desc)).getD false then
+    for c in (out.getLast?.map (·.info.cells)).getD #[] do
+      let _ ← resolveOmitted loc c
+
 /-- The body of a block that completes with `results` (upstream `block`), with the label
 pushed by the caller. As in the control lane (`Elab.seqWith`), the values at a reachable
 end are exactly the results, and those pushed after a stack-polymorphic instruction match
-their suffix (`checkStackEnd`). Returns whether the end is reachable. -/
+their suffix (`checkStackEnd`). Returns whether the end is reachable. With `settle`, a trailing nested block's values
+take their natural types first (`settleTrailing`). -/
 def elabSeq (env : Env) (h : Elab.Hooks) (loc : Loc) (params results : Array IValType)
-    (body : List (Instr Loc)) (overflow : String := "This value remains on the stack.") :
-    ElabM (List TypedInstr × Bool) := do
+    (body : List (Instr Loc)) (overflow : String := "This value remains on the stack.")
+    (settle : Bool := false) : ElabM (List TypedInstr × Bool) := do
   let (out, stack, reach) ← elabSeqOpen h params body
+  settleTrailing settle loc body out
   checkStackEnd env loc reach stack results overflow
   return (out, reach)
 
@@ -346,8 +366,10 @@ and whether the end is reachable. The values at the end are checked against `res
 (`checkStackEnd`: exactly at a reachable end, their suffix after a stack-polymorphic
 instruction). -/
 def elabSeqEntry (env : Env) (h : Elab.Hooks) (loc : Loc) (entry : Array Cell)
-    (results : Array IValType) (body : List (Instr Loc)) : ElabM (List TypedInstr × Bool) := do
+    (results : Array IValType) (body : List (Instr Loc)) (settle : Bool := false) :
+    ElabM (List TypedInstr × Bool) := do
   let (out, stack, reach) ← h.elabSeqFrom entry none body
+  settleTrailing settle loc body out
   checkStackEnd env loc reach stack results
   return (out, reach)
 
@@ -490,23 +512,35 @@ def finishSwitch (ct tag : Ident) (ops : List TypedInstr) : ElabM TypedInstr := 
 
 end Finish
 
-/-- Whether an operand is a block construct, the shapes `annotate_omitted_block` fills. -/
-def blockConstruct {ι : Type} : InstrDesc ι → Bool
-  | .block .. | .loop .. | .tryTable .. | .try_ .. | .tryCatch .. | .if_ .. => true
-  | _ => false
+/-- `annotate_omitted_block`: a block-construct operand with omitted results takes `t` as
+its declared result; anything else is unchanged. -/
+def annotateOmitted (t : IValType) (a : Instr Loc) : Instr Loc :=
+  let fill (typ : FuncType) : FuncType :=
+    if typ.results.isEmpty then { typ with results := [t.toValType] } else typ
+  let desc : InstrDesc Loc := match a.desc with
+    | .block l typ b => .block l (fill typ) b
+    | .loop l typ b => .loop l (fill typ) b
+    | .tryTable l typ cs b => .tryTable l (fill typ) cs b
+    | .try_ l typ b cs ca => .try_ l (fill typ) b cs ca
+    | .tryCatch l typ b arms => .tryCatch l (fill typ) b arms
+    | .if_ l typ c th el => .if_ l (fill typ) c th el
+    | d => d
+  .mk desc a.info a.hints
 
-/-- `annotate_omitted_blocks`: elaborate the operands, sending a block-construct operand
-through check position at the type its consumer expects (so an omitted result is filled
-from it), when the expected types are known and their count matches. Other operands are
-elaborated as written. Upstream does this for `suspend`, the resume family, `switch` and
-`k::bind`, and not for `throw`. -/
+/-- `annotate_omitted_blocks`: elaborate the operands, a block-construct operand with
+omitted results first taking the type its consumer expects as its declared result
+(`annotateOmitted`), when the expected types are known and their count matches. The
+operand is then elaborated as written, not in check position: upstream fills the result
+and synthesizes the annotated block, so its trailing statement, a nested block included,
+is checked against that result. The consumer checks the operands' values (`finishResume`,
+`finishContBind`, `checkOperands`). Upstream does this for `suspend`, the resume family,
+`switch` and `k::bind`, and not for `throw`. -/
 def elabOperands (h : Elab.Hooks) (args : List (Instr Loc)) (srcs : Option (Array IValType)) :
     ElabM (List TypedInstr) :=
   match srcs with
   | some ts =>
     if ts.size == args.length then
-      (args.zip ts.toList).mapM fun (a, t) =>
-        if blockConstruct a.desc then h.elabChecked t a else h.elabInstr a
+      (args.zip ts.toList).mapM fun (a, t) => h.elabInstr (annotateOmitted t a)
     else args.mapM h.elabInstr
   | none => args.mapM h.elabInstr
 
@@ -580,6 +614,73 @@ def elabContConstruct (env : Env) (h : Elab.Hooks) (i : Instr Loc) (callee : Loc
 /-- The resume-family method names that accept an `on` clause. -/
 def resumeMethods : List String := ["resume", "resume_throw", "resume_throw_ref"]
 
+/-! ## `try` with declared results
+
+The three `try` encodings with declared results, shared by the lane (`settle := false`)
+and its check mode (`checked`, `settle := true`). With `settle`, a trailing nested block of
+the body or of a handler or arm synthesizes (`settleTrailing`), as upstream's
+`check_instruction` types them (`block_keep_bool`, handlers against the inferring cell). -/
+
+/-- `try_table` with declared results `typ.results`; `entry` are its block parameters. -/
+def tryTableDeclared (env : Env) (h : Elab.Hooks) (i : Instr Loc) (label : Option Label)
+    (typ : FuncType) (catches : List Catch) (blk : Located (List (Instr Loc)))
+    (entry : Array Cell) (settle : Bool) : ElabM TypedInstr := do
+  let loc := i.info
+  let rs ← resolveAll loc typ.results
+  let ((body, reach), taken) ← withDeclaredLabel label rs (elabSeqEntry env h blk.loc entry rs blk.desc settle)
+  checkCatches env catches
+  setReachable (reach || taken)
+  return .mk (.tryTable label typ catches ⟨body, blk.loc⟩) ⟨← freshAll rs, loc⟩ i.hints
+
+/-- Legacy `try` with declared results `typ.results`; `entry` are its block parameters. -/
+def tryLegacyDeclared (env : Env) (h : Elab.Hooks) (i : Instr Loc) (label : Option Label)
+    (typ : FuncType) (blk : Located (List (Instr Loc)))
+    (catches : List (Ident × Located (List (Instr Loc))))
+    (catchAll : Option (Located (List (Instr Loc)))) (entry : Array Cell) (settle : Bool) :
+    ElabM TypedInstr := do
+  let loc := i.info
+  let rs ← resolveAll loc typ.results
+  let ((body, reach), taken) ← withDeclaredLabel label rs (elabSeqEntry env h blk.loc entry rs blk.desc settle)
+  let mut out := reach || taken
+  let mut catches' := #[]
+  for (tag, b) in catches do
+    let ps ← resolveAll tag.loc (← exnPayload env tag)
+    let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc ps rs b.desc (settle := settle))
+    out := out || r || t
+    catches' := catches'.push (tag, (⟨b', b.loc⟩ : Located (List TypedInstr)))
+  let mut catchAll' := none
+  if let some b := catchAll then
+    let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc #[] rs b.desc (settle := settle))
+    out := out || r || t
+    catchAll' := some (⟨b', b.loc⟩ : Located (List TypedInstr))
+  setReachable out
+  return .mk (.try_ label typ ⟨body, blk.loc⟩ catches'.toList catchAll') ⟨← freshAll rs, loc⟩ i.hints
+
+/-- Structured `try` with declared results `typ.results`; `entries` are its arms' entries
+(`armEntry`). -/
+def tryCatchDeclared (env : Env) (h : Elab.Hooks) (i : Instr Loc) (label : Option Label)
+    (typ : FuncType) (blk : Located (List (Instr Loc))) (arms : List (TryCatchArm Loc))
+    (entries : List (List ValType)) (settle : Bool) : ElabM TypedInstr := do
+  let loc := i.info
+  let rs ← resolveAll loc typ.results
+  let ((body, reach), taken) ← withDeclaredLabel label rs (elabSeq env h blk.loc #[] rs blk.desc (settle := settle))
+  -- The try's end is reached by the body's completion, a branch to its label, or the
+  -- last arm's completion (each other arm completes into the next one's entry).
+  let mut out := reach || taken
+  let mut arms' := #[]
+  for (arm, k) in arms.zipIdx do
+    let .mk tag ref _ b := arm
+    let entry := entries[k]!
+    let params ← resolveAll b.loc entry
+    let exits ← match entries[k + 1]? with
+      | some e => resolveAll b.loc e
+      | none => pure rs
+    let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc params exits b.desc (settle := settle))
+    out := out || t || (r && k + 1 == arms.length)
+    arms' := arms'.push (TryCatchArm.mk tag ref entry ⟨b', b.loc⟩)
+  setReachable out
+  return .mk (.tryCatch label typ ⟨body, blk.loc⟩ arms'.toList) ⟨← freshAll rs, loc⟩ i.hints
+
 /-- The handlers lane of the dispatcher: `some` for the instructions it owns, `none`
 otherwise. -/
 def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInstr) :=
@@ -609,11 +710,7 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
       let res ← joinExits h loc (endExits reach stack ++ info.collected)
       setReachable (reach || info.taken)
       return mk (.tryTable label typ catches ⟨body, blk.loc⟩) res
-    let rs ← resolveAll loc typ.results
-    let ((body, reach), taken) ← withDeclaredLabel label rs (elabSeqEntry env h blk.loc entry rs blk.desc)
-    checkCatches env catches
-    setReachable (reach || taken)
-    return mk (.tryTable label typ catches ⟨body, blk.loc⟩) (← freshAll rs)
+    tryTableDeclared env h i label typ catches blk entry false
   | .try_ label typ blk catches catchAll => some do
     -- Block parameters enter the body only; each handler starts with its tag's payload.
     let entry ← takeArgs h loc typ
@@ -640,22 +737,7 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
       let res ← joinExits h loc (exits ++ info.collected)
       setReachable (out || info.taken)
       return mk (.try_ label typ ⟨body, blk.loc⟩ catches' catchAll') res
-    let rs ← resolveAll loc typ.results
-    let ((body, reach), taken) ← withDeclaredLabel label rs (elabSeqEntry env h blk.loc entry rs blk.desc)
-    let mut out := reach || taken
-    let mut catches' := #[]
-    for (tag, b) in catches do
-      let ps ← resolveAll tag.loc (← exnPayload env tag)
-      let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc ps rs b.desc)
-      out := out || r || t
-      catches' := catches'.push (tag, (⟨b', b.loc⟩ : Located (List TypedInstr)))
-    let mut catchAll' := none
-    if let some b := catchAll then
-      let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc #[] rs b.desc)
-      out := out || r || t
-      catchAll' := some (⟨b', b.loc⟩ : Located (List TypedInstr))
-    setReachable out
-    return mk (.try_ label typ ⟨body, blk.loc⟩ catches'.toList catchAll') (← freshAll rs)
+    tryLegacyDeclared env h i label typ blk catches catchAll entry false
   | .tryCatch label typ blk arms => some do
     structuredNoParams loc typ
     let entries ← arms.mapM (armEntry env)
@@ -687,24 +769,7 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
       let res ← joinExits h loc (exits ++ info.collected)
       setReachable (out || info.taken)
       return mk (.tryCatch label typ ⟨body, blk.loc⟩ arms') res
-    let rs ← resolveAll loc typ.results
-    let ((body, reach), taken) ← withDeclaredLabel label rs (elabSeq env h blk.loc #[] rs blk.desc)
-    -- The try's end is reached by the body's completion, a branch to its label, or the
-    -- last arm's completion (each other arm completes into the next one's entry).
-    let mut out := reach || taken
-    let mut arms' := #[]
-    for (arm, k) in arms.zipIdx do
-      let .mk tag ref _ b := arm
-      let entry := entries[k]!
-      let params ← resolveAll b.loc entry
-      let exits ← match entries[k + 1]? with
-        | some e => resolveAll b.loc e
-        | none => pure rs
-      let ((b', r), t) ← withDeclaredLabel label rs (elabSeq env h b.loc params exits b.desc)
-      out := out || t || (r && k + 1 == arms.length)
-      arms' := arms'.push (TryCatchArm.mk tag ref entry ⟨b', b.loc⟩)
-    setReachable out
-    return mk (.tryCatch label typ ⟨body, blk.loc⟩ arms'.toList) (← freshAll rs)
+    tryCatchDeclared env h i label typ blk arms entries false
   | .suspend tag args => some do
     let srcs ← match env.tags.lookup tag.desc with
       | some s => pure (some (← resolveAll tag.loc s.params))
@@ -771,6 +836,13 @@ def contAscription? (env : Env) (h : Hooks) (i : Instr Loc) : ElabM (Option Type
     fail i.info "A cast to a continuation type is a compile-time ascription: the operand's type must already be a subtype of the target, as there is no runtime continuation cast."
   return some (.mk (.sequence [v']) ⟨#[← fresh (.valtype it)], i.info⟩ i.hints)
 
+/-- The lane's environment for one dispatch: the module's tags and continuation types,
+with reference subtyping from the hooks. -/
+def laneEnv (h : Hooks) (sharedRefSub : Option (RefType → RefType → Bool) := none)
+    (customDescriptors : Bool := false) : ElabM Env := do
+  return { Env.ofModule (← read) customDescriptors sharedRefSub with
+    refsSub := some fun loc a b => do h.refs.sub loc (← fresh (.valtype a)) b }
+
 /-- The handlers lane, reading tags and continuation types from `ModuleEnv`. The wiring
 passes the gc lane's `TypeTable.refSub` as `sharedRefSub`, and the `custom-descriptors`
 flag. -/
@@ -778,8 +850,7 @@ def laneWith (sharedRefSub : Option (RefType → RefType → Bool) := none)
     (customDescriptors : Bool := false) : ElabLane where
   name := "handlers"
   run h i := do
-    let env := { Env.ofModule (← read) customDescriptors sharedRefSub with
-      refsSub := some fun loc a b => do h.refs.sub loc (← fresh (.valtype a)) b }
+    let env ← laneEnv h sharedRefSub customDescriptors
     if let some r ← contAscription? env h i then return some r
     match elab? env h i with
     | some k => some <$> k
@@ -787,22 +858,48 @@ def laneWith (sharedRefSub : Option (RefType → RefType → Bool) := none)
 
 def lane : ElabLane := laneWith
 
-/-- The lane's check mode (`check_instruction` with `annotate_omitted_block`): an
-unannotated `try_table`, legacy `try` or structured `try` in a position that expects a
-value of type `e` takes `e` as its declared result. Upstream does the same, which is how a
-`try` whose every branch diverges still gets its result type (`try_table (result i32)`
-around `return`). Other instructions are declined. -/
+/-- The lane's check mode (`check_instruction` with `annotate_omitted_block`): a
+`try_table`, legacy `try` or structured `try` without parameters, in a position that
+expects a value of type `e`. With omitted results it takes `e` as its declared result
+(upstream does the same, which is how a `try` whose every branch diverges still gets its
+result type, `try_table (result i32)` around `return`); with declared results they stand,
+and its value is then checked against `e`, as when no check mode applies
+(`elabCheckedDescWith`). A trailing nested block of its body or of a handler or arm
+synthesizes (`settleTrailing`). Other instructions are declined.
+
+It elaborates the `try` as the lane does (`tryTableDeclared`, `tryLegacyDeclared`,
+`tryCatchDeclared`, which the lane calls with `settle := false`). No earlier lane and no
+cast ascription (`contAscription?`) claims a `try`, so dispatching it would reach the same
+code. Its environment is the lane's (`laneEnv`); the flag it leaves at its default,
+`customDescriptors`, is read only by `contResult` (`cont.new`, `cont.bind`), which the
+`try` code does not reach: its statements go through `h.elabInstr`, to the lane itself. -/
 def checked (h : Hooks) (e : IValType) (i : Instr Loc) : ElabM (Option TypedInstr) := do
-  let omitted (typ : FuncType) := typ.params.isEmpty && typ.results.isEmpty
-  let rs : FuncType := ⟨[], [e.toValType]⟩
-  let j? : Option (InstrDesc Loc) := match i.desc with
-    | .tryTable l typ cs b => if omitted typ then some (.tryTable l rs cs b) else none
-    | .try_ l typ b cs ca => if omitted typ then some (.try_ l rs b cs ca) else none
-    | .tryCatch l typ b arms => if omitted typ then some (.tryCatch l rs b arms) else none
-    | _ => none
-  let some j := j? | return none
-  let r ← h.elabInstr (.mk j i.info i.hints)
-  checkWith h i.info (← one r) e
-  return some r
+  let declared (typ : FuncType) : FuncType :=
+    if typ.results.isEmpty then ⟨[], [e.toValType]⟩ else typ
+  match i.desc with
+  | .tryTable l typ cs b =>
+    if !typ.params.isEmpty then return none
+    let typ' := declared typ
+    let r ← tryTableDeclared (← laneEnv h) h (.mk (.tryTable l typ' cs b) i.info i.hints) l typ'
+      cs b #[] true
+    checkWith h i.info (← one r) e
+    return some r
+  | .try_ l typ b cs ca =>
+    if !typ.params.isEmpty then return none
+    let typ' := declared typ
+    let r ← tryLegacyDeclared (← laneEnv h) h (.mk (.try_ l typ' b cs ca) i.info i.hints) l
+      typ' b cs ca #[] true
+    checkWith h i.info (← one r) e
+    return some r
+  | .tryCatch l typ b arms =>
+    if !typ.params.isEmpty then return none
+    let typ' := declared typ
+    let env ← laneEnv h
+    let entries ← arms.mapM (armEntry env)
+    let r ← tryCatchDeclared env h (.mk (.tryCatch l typ' b arms) i.info i.hints) l typ' b arms
+      entries true
+    checkWith h i.info (← one r) e
+    return some r
+  | _ => return none
 
 end Silmaril.Wasm.Wax.Full.Elab.Handlers

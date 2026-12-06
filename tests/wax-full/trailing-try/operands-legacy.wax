@@ -1,0 +1,3 @@
+type ff = fn(f32) -> f32;
+type kf = cont ff;
+fn ol1(k: &kf) -> f32 { k.resume(try_legacy { do { 1; } } catch { _ => { 2.5 as f32; } }); }

@@ -1,0 +1,12 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ff = fn(f32) -> f32;
+type kf = cont ff;
+tag yf(f32) -> f32;
+tag c();
+fn op1() -> f32 { suspend yf(try { 1; } catch []); }
+fn op2() -> f32 { suspend yf(try { do { 1; } } catch []); }
+fn op3() -> f32 { suspend yf(do { do { 1; } }); }
+fn op4(k: &kf) -> f32 { k.resume(try { throw c(); } catch { _ => { do { 1; } } }); }
+fn op5(k: &kf) -> f32 { k.resume(loop { do { 1; } }); }
+fn op6(k: &kf) -> f32 { k.resume(if 1 { do { 1; } } else { 2; }); }
