@@ -17,10 +17,9 @@ not canonical Core WAT, so the two are never equated by name. Instead its text i
 production lexer (`sexpWatFullExec? .core3`) and `Wat.parseSupported?`, whose `Source.module?`
 fallback accepts Wax's identifiers, inline exports and type uses (`textCore`).
 
-Two stages are not kernel-reducible on `main`: both reach `Lower.lowerModule`, which blocks at the
-`partial def Lower.lowerFields` (the C2 lowering lane is making the lowering walkers total, #8417).
-They are named staged hypotheses (`Task.compileWatSingleton`, `Task.bridgeSingleton`), checked only
-as executable evidence in `CoreWat/Tests.lean`; no theorem assumes their conclusions otherwise.
+The production field walk now reduces through `Lower.lowerFields` in the kernel. The remaining
+staged hypotheses below pass through executable text and binary-side drivers, so their `#guard`
+evidence in `CoreWat/Tests.lean` remains separate from the lowering equations.
 This is text read-back, not Wasm validation.
 -/
 
@@ -55,13 +54,12 @@ def bridgeProjection (src : String) : Except String Wasm.Module := do
   let m ← (frontEnd {} src.toUTF8).mapError fun _ => "the front end rejected the source"
   Decompile.RoundTrip.compileCore m
 
-/-- **Staged hypothesis (source → text).** Production `compileWat` prints `singletonWat`. Not
-kernel-reducible on `main` (`Lower.lowerFields` is `partial`); executable evidence only. -/
+/-- **Staged hypothesis (source → text).** Production `compileWat` prints `singletonWat`. -/
 def Task.compileWatSingleton : Prop :=
   Pipeline.compileWat {} .plain singletonSrc.toUTF8 = .ok singletonWat
 
 /-- **Staged hypothesis (Bridge projection).** The binary-side Core projection of `singletonSrc`
-is the singleton. Not kernel-reducible on `main` (same blocker); executable evidence only. -/
+is the singleton. -/
 def Task.bridgeSingleton : Prop :=
   bridgeProjection singletonSrc = .ok Decompile.RoundTrip.singleI32Const
 

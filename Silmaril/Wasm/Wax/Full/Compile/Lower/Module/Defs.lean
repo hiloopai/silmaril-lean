@@ -994,15 +994,32 @@ structure FieldState where
   function bodies and global initializers (second pass only). -/
   aliasBatches : List (List AliasForm) := []
 
-/-- The fields of `module_`, in order; a conditional lowers each branch in turn. -/
-partial def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc))) (st0 : FieldState) :
-    Except String FieldState := do
-  -- Synthesized type names reuse a declared type where upstream does (`synthesizedReuse`).
-  let remap : String → String := C.info.remap
-  let mut st := st0
-  for f in fields do
+mutual
+
+/-- Lower a list of located fields in source order. -/
+def lowerFieldsRec : List (Located (ModuleField Loc)) → FieldState → FieldCtx →
+    Except String FieldState
+  | [], st, _C => pure st
+  | f :: fs, st, C => do
+    let st ← lowerLocatedRec f st C
+    lowerFieldsRec fs st C
+termination_by structural fs => fs
+
+/-- Expose a located field before lowering its syntax constructor. -/
+def lowerLocatedRec : Located (ModuleField Loc) → FieldState → FieldCtx →
+    Except String FieldState
+  | ⟨d, l⟩, st, C => lowerField ⟨d, l⟩ l d st C
+termination_by structural f => f
+
+/-- Lower one located field. -/
+def lowerField (f : Located (ModuleField Loc)) (_l : Loc) :
+    ModuleField Loc → FieldState → FieldCtx → Except String FieldState
+  | d, st0, C => do
+    -- Synthesized type names reuse a declared type where upstream does (`synthesizedReuse`).
+    let remap : String → String := C.info.remap
+    let mut st := st0
     let n0 := st.out.length
-    match f.desc with
+    match d with
     | .type_ r =>
       let rt ← recType remap r
       st := { st with out := st.out ++ [.types rt] }
@@ -1237,11 +1254,15 @@ partial def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc)
         | none => false
       let stT ← if isHole true then pure { st with out := [], prov := [] } else do
         let (envT, selT, impT, visT) ← scope true th.desc
-        lowerFields (inBranch envT selT true impT th.desc visT) th.desc { st with out := [], prov := [], env := envT }
-      let stE ← el.mapM fun e => do
-        if isHole false then pure { st with out := [], prov := [] } else do
-        let (envE, selE, impE, visE) ← scope false e.desc
-        lowerFields (inBranch envE selE false impE e.desc visE) e.desc { st with out := [], prov := [], env := envE }
+        lowerBlockRec th { st with out := [], prov := [], env := envT }
+          (inBranch envT selT true impT th.desc visT)
+      let stE ← match el with
+        | none => pure none
+        | some e => do
+          if isHole false then pure (some { st with out := [], prov := [] }) else do
+            let (envE, selE, impE, visE) ← scope false e.desc
+            pure (some (← lowerBlockRec e { st with out := [], prov := [], env := envE }
+              (inBranch envE selE false impE e.desc visE)))
       let own (side : Bool) : Option Nat := C.opts.owners.bind (·.ownerRun f.loc side)
       let newGlobals (s : FieldState) := s.env.globals.drop st.env.globals.length
       let newDefined (s : FieldState) := s.defined.drop st.defined.length
@@ -1260,12 +1281,12 @@ partial def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc)
     -- Provenance: a conditional records its own piece; any other field, one piece per
     -- field it emitted, owned by this scope's run (a function's own field with its
     -- statement-level conditionals, from the plan's items).
-    unless f.desc matches .conditional .. do
+    unless d matches .conditional .. do
       let added := st.out.length - n0
       let ownerRun : Loc → Bool → Option Nat := match C.opts.owners with
         | some os => os.ownerRun
         | none => fun _ _ => none
-      let pieces : List Pipeline.Provenance.Piece := match f.desc with
+      let pieces : List Pipeline.Provenance.Piece := match d with
         | .func _ _ _ (_, body) _ =>
           if added == 0 then [] else
           .func C.run (stmtNodes ownerRun (body.flatMap Conditions.instrItems)) ::
@@ -1274,7 +1295,23 @@ partial def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc)
       let emitted := st.out.drop n0
       st := { st with prov := st.prov ++ pieces
                       provComplete := st.provComplete && !(emitted.any (· matches .moduleIf ..)) }
-  return st
+    return st
+
+
+termination_by structural f => f
+
+/-- Lower a located conditional branch through the same structural list walker. -/
+def lowerBlockRec : Located (List (Located (ModuleField Loc))) → FieldState → FieldCtx →
+    Except String FieldState
+  | ⟨fs, _⟩, st, C => lowerFieldsRec fs st C
+termination_by structural b => b
+
+end
+
+/-- The production field lowerer, preserving the historical argument order. -/
+def lowerFields (C : FieldCtx) (fields : List (Located (ModuleField Loc))) (st : FieldState) :
+    Except String FieldState :=
+  lowerFieldsRec fields st C
 
 /-- `lowerModule` with its provenance (`Pipeline.Provenance`, one piece per field),
 whether that provenance is complete (false when `reorderGuarded` changed the field order:

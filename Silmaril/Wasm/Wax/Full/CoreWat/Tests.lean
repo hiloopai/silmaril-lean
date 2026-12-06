@@ -7,11 +7,9 @@ meta import Silmaril.Wasm.Wax.Full.CoreWat.Defs
 
 The `#guard`s run in Lean's interpreter at elaboration time: they are **executable evidence** for
 the staged hypotheses `Task.compileWatSingleton` and `Task.bridgeSingleton`, not kernel proofs.
-Kernel frontier: the front end (`parseBytes`, `specialize`, `openConds`) reduces in the kernel
-from a `module` file (`frontEnd_singleton`, whose proof needs `import all Init.Data.Range.Basic`
-for `Std.Legacy.Range.forIn'`); the first opaque function on both the `compileWat` and the Bridge
-path is `Lower.lowerFields` (`partial def`, reached through `Lower.lowerModule` →
-`lowerModuleAll`); see #8417 for the lowering lane's work. -/
+Kernel frontier: the front end (`parseBytes`, `specialize`, `openConds`) and production lowering
+walker reduce from a `module` file. The remaining text and binary-side stages are exercised by
+the executable guards below. -/
 
 namespace Silmaril.Wasm.Wax.Full.CoreWat.Tests
 

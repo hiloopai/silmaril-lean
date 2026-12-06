@@ -28,6 +28,10 @@ Proofs are in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Flatten` and `…Fiel
 
 namespace Silmaril.Wasm.Wax.Full.Lower
 
+/-- The production field walker reduces on an empty field list in the kernel. -/
+theorem lowerFields_nil (C : FieldCtx) (st : FieldState) :
+    lowerFields C [] st = .ok st := rfl
+
 theorem flattenConditionals_eq (fs : List (Located (ModuleField Loc))) :
     flattenConditionals fs = fs.flatMap fun f => match f.desc with
       | .conditional _ th el =>
