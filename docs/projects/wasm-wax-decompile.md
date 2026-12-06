@@ -1356,6 +1356,38 @@ the wrong arity, to a missing function, or with a `tee` of a missing local, all 
 **Scope.** Structural claims only: no semantic preservation, no text or byte round trip, and
 writes only to locals that are already initialized.
 
+### Integer unary operators
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.IntUn` reifies the integer unary operators `clz`, `ctz`,
+`popcnt`, `extend8_s`, `extend16_s` and `extend32_s` against production. No module profile
+includes them yet.
+
+**The Wasm guard.** `IntUnOp.valid t` holds when a sign extension's source width is below `t`'s,
+and always for the other operators. Under it, production validation types the operator
+`[int t] → [int t]` (`checkInstr_intUnOp`). Without it, production `checkInstr` fails
+(`checkInstr_intUnOp_invalid`), and so does validation after any operand
+(`checkSeq_iunop_invalid`).
+
+**Conversion.** Production's node is `iunopWax` (`node_iunop`), in two forms:
+* the double cast `(a as i32) as i64_s` for `i64.extend32_s`;
+* the method call `a.name()` otherwise.
+
+**Reification.** `reifiesW_iunop` and `reifiesP_iunop` are the generic hazard lemmas, because
+integer unary operators have production's folding hazard. A foldable operand is hoisted
+(`unPre`/`unArg`). The double cast is itself `Convert.foldable`, so an enclosing unary operator
+hoists it.
+
+**Instances.** Kernel-checked:
+* `exClz`: the method form, inline;
+* `exPopcntLit`: a hoisted literal;
+* `exExtend32`: the double cast;
+* `exNestedHoist`: `clz` hoisting the double cast;
+* `exInvalidWidth`: `i32.extend32_s` rejected.
+
+`IntUn.Tests` checks the same shapes against production `Convert.decompile` and `validate?`.
+
+**Scope.** Structural claims only: no semantic preservation and no text or byte round trip.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
