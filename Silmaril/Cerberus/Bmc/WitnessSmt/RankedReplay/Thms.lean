@@ -17,6 +17,10 @@ variable {n : Nat} {c : Carrier n} {x : Fixed (n+1)} {w : Choices (n+1)}
 theorem Carrier.activeProjection : (Carrier.rows x).Pairwise (· < ·) ∧
     ∀ i, i ∈ Carrier.rows x ↔ i ≠ 0 ∧ x.active i = true := activeProjectionProof
 
+theorem Carrier.prefix_eq_of_split {r : Rank n} {pre post : List (Rank n)}
+    (split : Carrier.rows x = pre ++ r :: post) : Carrier.prefix x r = pre :=
+  prefixIdentityProof split
+
 theorem Linked.initialValue (l : Linked c x) : l.writeValue 0 = c.initial := by
   have store : (x.kind 0).isWrite = true := by rw [l.role]; rfl
   exact (l.writeOperand l.initialActive store).2

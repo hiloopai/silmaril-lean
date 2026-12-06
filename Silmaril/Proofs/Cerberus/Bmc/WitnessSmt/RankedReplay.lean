@@ -23,6 +23,18 @@ theorem activeProjectionProof : (Carrier.rows x).Pairwise (· < ·) ∧
     ∀ i, i ∈ Carrier.rows x ↔ i ≠ 0 ∧ x.active i = true :=
   ⟨(List.pairwise_lt_finRange _).filter _, fun _ => mem_rows⟩
 
+theorem prefixIdentityProof {r : Rank n} {pre post : List (Rank n)}
+    (split : Carrier.rows x = pre ++ r :: post) : Carrier.prefix x r = pre := by
+  have pw := (activeProjectionProof (x := x)).1
+  rw [split, List.pairwise_append, List.pairwise_cons] at pw
+  have left : pre.filter (fun i => decide (i < r)) = pre :=
+    List.filter_eq_self.mpr fun i hi => decide_eq_true (pw.2.2 i hi r (List.mem_cons_self ..))
+  have right : post.filter (fun i => decide (i < r)) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro i hi lt
+    exact Fin.lt_asymm (pw.2.1.1 i hi) (of_decide_eq_true lt)
+  simp [Carrier.prefix, split, left, right]
+
 private def isWrite (c : Carrier n) (i : Rank n) := (kindOf (c.op i)).isWrite
 private def advance (c : Carrier n) (s i : Rank n) := if isWrite c i then i else s
 

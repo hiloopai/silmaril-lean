@@ -144,8 +144,8 @@ private def link (values : Rank 7 → Int) : Linked carrier (fixed values) where
   scalarIndex _ _ _ _ := rfl
   valueOperand _ _ _ _ := rfl
 
-private def serial : Serial carrier (fixed datum) where
-  toLinked := link datum
+private def serialStructure (values : Rank 7 → Int) : SerialStructure carrier (fixed values) where
+  toLinked := link values
   oneThread := ⟨0, by intro i nonzero _; simp [fixed, nonzero]⟩
   exactPo {a b} _ _ := by
     by_cases z : b = 0
@@ -153,6 +153,9 @@ private def serial : Serial carrier (fixed datum) where
     · by_cases za : a = 0 <;> simp [fixed, z, za]
   sameSlot _ _ := rfl
   noAsw _ _ := by simp [fixed]
+
+private def serial : Serial carrier (fixed datum) where
+  toSerialStructure := serialStructure datum
   computedReads := by
     have allRanks : ∀ r : Rank 7, (fixed datum).active r = true → carrier.op r = .read →
         (link datum).readValue r = finalValue carrier.initial ((Carrier.prefix (fixed datum) r).map carrier.op) := by
@@ -162,6 +165,19 @@ private def serial : Serial carrier (fixed datum) where
     exact fun {r} => allRanks r
 
 example : (script (fixed datum)).Sat := serial.canonicalSat
+
+-- This rules out every assignment of RF and clocks for a wrong active read.
+example : ¬ (script (fixed (fun i => if i = 5 then 8 else datum i))).Sat := by
+  intro sat
+  have agrees : (serialStructure (fun i => if i = 5 then 8 else datum i)).ReadsAgree :=
+    (serialStructure _).scriptSat_iff.mp sat
+  have read := @agrees 5 rfl rfl
+  change (8 : Int) = -4 at read
+  contradiction
+
+-- No hand-authored read/write table is required for the synthetic carrier.
+example : (script (synthesize carrier (fun i => i != 4) 0)).Sat :=
+  (synthesized carrier (fun i => i != 4) 0 rfl).canonicalSat
 
 -- Canonical RF skips the inactive competing store, and initialization does not use po.
 example : (canonical carrier (fixed datum)).rf 5 = 2 ∧
