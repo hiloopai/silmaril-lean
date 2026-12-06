@@ -558,6 +558,7 @@ on that path, for an arbitrary `b`:
    second is a path through `Lower.lowerModule`, whose `lowerFields` and related traversals are
    `partial`, so this needs the lowering lane (#8417). Given both, the resolver lemmas above
    discharge the literal's bits.
+
 ### Parametric decompile equation
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param` defines `constI32 b`, the exported `() → i32` module whose
