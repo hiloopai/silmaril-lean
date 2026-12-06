@@ -887,8 +887,8 @@ trip:
 
 ### Byte entry for the operator-tree family
 
-`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes` lifts `decompile_treeMod` to the byte front
-end, the same way the constant template's byte entry does:
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
+front end, the same way the constant template's byte entry does:
 
 * `treeMod_valid` and `treeMod_withinLocalsLimit` are the side conditions, with no hypotheses;
 * `decompileBytes_treeMod_of_encodes`: production `Convert.decompileBytes` reads any bytes that

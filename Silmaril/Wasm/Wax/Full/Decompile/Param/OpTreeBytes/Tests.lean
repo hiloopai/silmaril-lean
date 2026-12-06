@@ -9,8 +9,8 @@ meta import Silmaril.Wasm.Binaryen.Exe.Encode
 
 These `#guard`s run in the interpreter. They are not proofs. For each sample they run the
 production encoder `encodeModule?` on `treeMod t (e.code t)`, require it to succeed, then run
-production `Convert.decompileBytes` on the bytes and require exactly `treeAst t e`. That bounds,
-on samples, the encoder-success premise of `decompileBytes_treeMod_of_encoded`. The samples are
+production `Convert.decompileBytes` on the bytes and require exactly `treeAst t e`. They check
+encoder success and byte decompilation on these finite samples only. The samples are
 all 62 trees of depth at most 1 over all fifteen operators, at `i32` and `i64`, and all 590 trees
 of depth at most 2 over `-`, `*` and `.rotl`, at `i32`. -/
 
