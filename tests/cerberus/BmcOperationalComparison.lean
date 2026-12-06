@@ -8,6 +8,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Ranked.Replay.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Execution.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.RC11.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
@@ -115,6 +116,9 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
   let localW := WitnessSmt.RankedReplay.canonical a.carrier (a.fixed 22)
   let w := checked.lift localW
   let _base := checked.liftBase bounds (a.canonicalPasses 22)
+  let _checks := checked.liftChecks (a.canonicalPasses 22) false
+  let _report := checked.liftReport (a.canonicalPasses 22) false
+  let _extraction := checked.liftExtraction bounds (a.canonicalPasses 22) false
   let _rf := checked.liftRfEdges (a.canonicalPasses 22)
   let _operands := checked.liftOperands (a.canonicalPasses 22)
   let _sources := checked.liftReadSources (a.canonicalPasses 22)

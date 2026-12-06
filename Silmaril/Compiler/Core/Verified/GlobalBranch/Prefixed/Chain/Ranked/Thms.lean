@@ -65,6 +65,10 @@ theorem armFits (a : Projection q slot) : Mem.Concrete.IntRange (q.body.spine.re
 theorem armOp (a : Projection q slot) :
     a.carrier.op a.armRank = .write (q.body.spine.result a.initValue) a.armFits := armOpProof a
 
+theorem staticRanks (a : Projection q slot) :
+    (List.finRange a.rows.length).map Fin.succ = a.prefixRanks ++ [a.guardRank,a.yesRank,a.noRank,a.resultRank] :=
+  staticRanksProof a
+
 theorem activeRows (a : Projection q slot) (tid : Nat) :
     Carrier.rows (a.fixed tid) = a.prefixRanks ++ [a.guardRank,a.armRank,a.resultRank] := activeProof a tid
 

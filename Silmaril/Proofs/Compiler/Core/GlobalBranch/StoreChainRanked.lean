@@ -100,7 +100,7 @@ private theorem readerActive (a : Projection q slot) (i : Fin (suffixRows q.body
     activity a.rows (a.readerRank i) = ((suffixRows q.body.spine a.initValue).get i).active :=
   congrArg Row.active (readerGet a i)
 
-private theorem allOrdinary (a : Projection q slot) :
+theorem staticRanksProof (a : Projection q slot) :
     (List.finRange a.rows.length).map Fin.succ = a.prefixRanks ++
       [a.guardRank,a.yesRank,a.noRank,a.resultRank] := by
   unfold List.finRange
@@ -120,7 +120,7 @@ private theorem allOrdinary (a : Projection q slot) :
 theorem activeProof (a : Projection q slot) (tid : Nat) :
     Carrier.rows (a.fixed tid) = a.prefixRanks ++ [a.guardRank,a.armRank,a.resultRank] := by
   have same : (List.finRange (a.rows.length+1)) = 0 :: (a.prefixRanks ++
-      [a.guardRank,a.yesRank,a.noRank,a.resultRank]) := List.finRange_succ.trans (congrArg (0 :: ·) (allOrdinary a))
+      [a.guardRank,a.yesRank,a.noRank,a.resultRank]) := List.finRange_succ.trans (congrArg (0 :: ·) (staticRanksProof a))
   unfold Carrier.rows
   rw [same]
   change (0 :: (a.prefixRanks ++ [a.guardRank,a.yesRank,a.noRank,a.resultRank])).filter

@@ -11,6 +11,7 @@ local notation "P" => SimpleExpr.prim
 local notation "S" => SetExpr.base
 local notation "[s|" s "|]" => SimpleExpr.identity s
 local notation "M(" η "," name ")" => SimpleExpr.ref (matrix η name)
+local infixr:70 " &ᵣ " => SimpleExpr.inter
 local infixr:70 " &ₛ " => SetExpr.inter
 local infixr:55 " |ₛ " => SetExpr.union
 local infixr:65 " ∖ᵣ " => SimpleExpr.diff
@@ -158,5 +159,38 @@ theorem acceptsForwardProof (h : ForwardInputs η) : program.evalChecks η = .ok
     · exact sbForward h sb
     · exact h.rf aa ab rf
   rw [irreflexive coh, irreflexive eco, irreflexive frMo, acyclic psc, acyclic thin]
+
+theorem hbOfSbProof {a b : Fin n} (aa : η.active a = true) (ab : η.active b = true)
+    (sb : (matrix η "sb").Holds a b) : (matrix η "hb").Holds a b := by
+  change ((Expr.plus (M(η,"sb") |ᵣ M(η,"sw"))).evalBinding η id).Holds a b
+  exact (Expr.evalBinding_iff ..).mpr ⟨rfl,rfl,.single ⟨aa,ab,Or.inl sb⟩⟩
+
+theorem raceEmptyProof (ordered : ∀ {a b}, η.active a = true → η.active b = true → η.rel .ext a b = true →
+    (matrix η "hb").Holds a b ∨ (matrix η "hb").Holds b a) : matrix η "race" = fun _ _ => false := by
+  funext a b
+  apply Bool.eq_false_iff.mpr
+  intro edge
+  let e : Expr (Matrix n) := .simple (P .ext &ᵣ (((M(η,"conflict") ∖ᵣ M(η,"hb")) ∖ᵣ .inv (M(η,"hb"))) ∖ᵣ (S .a ×ᵣ S .a)))
+  change (e.evalBinding η id).Holds a b at edge
+  obtain ⟨aa,ab,ext,⟨⟨_,noHb⟩,noInv⟩,_⟩ := ((Expr.evalBinding_iff ..).mp edge).2.2
+  exact (ordered aa ab ext).elim noHb noInv
+
+theorem acceptsRaceFreeProof (h : ForwardInputs η)
+    (ordered : ∀ {a b}, η.active a = true → η.active b = true → η.rel .ext a b = true →
+      (matrix η "hb").Holds a b ∨ (matrix η "hb").Holds b a) :
+    ∃ r, program.run η = .ok r ∧ r.consistent = true ∧ r.ub = [("race",[])] := by
+  have runs : ∃ r, program.run η = .ok r := ⟨_,rfl⟩
+  obtain ⟨r,run⟩ := runs
+  have checks := congrArg (Except.map (fun v : Report n => v.checks.map Prod.snd)) run
+  change program.evalChecks η = .ok (r.checks.map Prod.snd) at checks
+  have ub := congrArg (Except.map (fun v : Report n => v.ub)) run
+  change Except.ok [("race",η.observe (matrix η "race"))] = .ok r.ub at ub
+  refine ⟨r,run,?_,?_⟩
+  · have eq := Except.ok.inj (checks.symm.trans (acceptsForwardProof h))
+    change r.checks.all (id ∘ Prod.snd) = true
+    rw [← List.all_map,eq]
+    rfl
+  · rw [← Except.ok.inj ub,raceEmptyProof ordered]
+    simp [Env.observe]
 
 end Silmaril.Cerberus.Bmc.Cat.RC11
