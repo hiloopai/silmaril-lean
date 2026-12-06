@@ -10,6 +10,7 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ParserDispatcher
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeOnlyBridge
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeOnlyText
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.MemoryParser
 
 /-! # Totality of canonical WAT syntax on `WatProfile`
 
@@ -171,6 +172,50 @@ on. -/
 theorem parseType_head {x : Text.SExp} {rt : RecType} (h : Wat.parseType? x = some rt) :
     ∃ xs, Formats.SExpEncoding.toList? x = some (.atom (.sym "type") :: xs) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseType_head h
+
+theorem memory_parser_inverse {m : MemoryType} (ha : m.address = .i32) :
+    ∃ x, Wat.memorySyntax? m = some x ∧ Wat.parseMemory? x = some m :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memory_inverse ha
+
+theorem parseFields_single_memory {x : Text.SExp} {m : MemoryType}
+    (hx : ∃ xs, Formats.SExpEncoding.toList? x =
+      some (.atom (.sym "memory") :: xs))
+    (hm : Wat.parseMemory? x = some m) :
+    Wat.parseFields? [x] = some (memoryOnlyModule m) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseFields?_single_memory hx hm
+
+/-! **Syntax-tree read-back for one i32 memory field.**
+
+The optional maximum is handled by the production renderer and parser. This theorem uses only the
+`Fin (2^64)` bounds carried by `MemoryType`, and makes no external memory-validation claim.
+-/
+theorem memoryOnly_syntax_readback {m : MemoryType} (ha : m.address = .i32) :
+    ∃ x, moduleSyntax? (memoryOnlyModule m) = some x ∧
+      Wat.parseSupported? x = some (memoryOnlyModule m) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_syntax_readback ha
+
+theorem memoryOnly_profile {m : MemoryType} (ha : m.address = .i32) :
+    WatProfile (memoryOnlyModule m) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_profile ha
+
+theorem memoryOnly_text_roundtrip {m : MemoryType} (ha : m.address = .i32) :
+    ∃ x text, moduleSyntax? (memoryOnlyModule m) = some x ∧
+      renderWatDocument? x = some text ∧
+      Formats.SExpEncoding.Wat.sexpWatFullExec? .core3 text = some x ∧
+      Wat.parseSupported? x = some (memoryOnlyModule m) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_text_roundtrip ha
+
+theorem memoryOnly_canonicalReadback {m : MemoryType} (ha : m.address = .i32) :
+    canonicalReadback? (memoryOnlyModule m) = some (memoryOnlyModule m) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.memoryOnly_canonicalReadback ha
+
+def realisticMemory : MemoryType :=
+  ⟨.i32, ⟨⟨2 ^ 8, by decide⟩, some ⟨2 ^ 16, by decide⟩⟩⟩
+
+theorem realisticMemory_canonicalReadback :
+    canonicalReadback? (memoryOnlyModule realisticMemory) =
+      some (memoryOnlyModule realisticMemory) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.realisticMemory_canonicalReadback
 
 /-- **Syntax-tree read-back.** For numeric parameter and result lists, the canonical tree of the
 singleton function type module exists and `Wat.parseSupported?` returns exactly that module

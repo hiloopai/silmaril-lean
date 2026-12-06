@@ -53,6 +53,10 @@ def numericType (ps rs : List ValType) : RecType :=
 def typeOnlyModule (ps rs : List ValType) : Wasm.Module where
   types := [numericType ps rs]
 
+/-- A module containing exactly one memory field. -/
+def memoryOnlyModule (m : MemoryType) : Wasm.Module where
+  memories := [m]
+
 /-- Type-only modules covered by the canonical syntax-tree read-back increment: numeric
 parameter and result lists (`NumVal`, per value type) whose lengths the text format writes as a
 `u32`. -/
