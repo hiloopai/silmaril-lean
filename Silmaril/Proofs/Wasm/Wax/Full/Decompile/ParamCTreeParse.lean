@@ -103,6 +103,8 @@ theorem frun_i32_neg_lit {ts : Array LToken} {i n : Nat}
   · simp [litWax, signed, Silmaril.Wasm.Wax.Full.Decompile.Convert.mk,
       Silmaril.Wasm.Wax.Full.Decompile.Convert.L, Instr.noLoc, Instr.ofDesc,
       relocInstr, relocDesc, relocLocated, relocHints, mkI]
-    split <;> simp_all <;> rfl
+    split
+    · simp_all [Located.noLoc]
+    · simp_all
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse
