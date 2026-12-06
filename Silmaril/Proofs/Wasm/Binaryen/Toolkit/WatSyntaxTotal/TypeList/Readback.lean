@@ -86,7 +86,7 @@ theorem parseSupported_of_canonical {x : Text.SExp} {m : Wasm.Module}
     (hm : parseModule? x = some m) (hs : moduleSyntax? m = some x) :
     parseSupported? x = some m := by
   have hc : parseCanonical? x = some m := by
-    unfold parseCanonical?
+    unfold parseCanonical? parseCanonicalWith?
     rw [hm]
     simp [hs]
   unfold parseSupported?

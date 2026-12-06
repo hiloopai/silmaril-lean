@@ -51,17 +51,19 @@ theorem syntax_br : moduleSyntax? brModule = some canonTree := by
 /-! ## The canonical parser rejects `canonTree` -/
 
 /-- A folded token costs one unit of `parseInstructionsFuel?` and goes to `parseStructuredFuel?`
-(production step; the same statement is proved for #8613's block inverse). -/
-theorem parseFuel_folded (fuel : Nat) (a b : Text.SExp) (rest : List Text.SExp) :
-    parseInstructionsFuel? (fuel + 1) (.cons a b :: rest) =
-      (parseStructuredFuel? fuel (.cons a b)).bind fun s =>
-        (parseInstructionsFuel? fuel rest).map (s :: ·) := by
+(production step, under any `CanonicalPolicy`). -/
+theorem parseFuel_folded {p : CanonicalPolicy} (fuel : Nat) (a b : Text.SExp)
+    (rest : List Text.SExp) :
+    parseInstructionsFuel? (fuel + 1) (.cons a b :: rest) p =
+      (parseStructuredFuel? fuel (.cons a b) p).bind fun s =>
+        (parseInstructionsFuel? fuel rest p).map (s :: ·) := by
   simp [parseInstructionsFuel?, Option.map_eq_bind]
 
-theorem parseStructured_block (g : Nat) (hdr : Text.SExp) (toks : List Text.SExp) :
-    parseStructuredFuel? (g + 1) (L (K "block" :: hdr :: toks)) =
+theorem parseStructured_block {p : CanonicalPolicy} (g : Nat) (hdr : Text.SExp)
+    (toks : List Text.SExp) :
+    parseStructuredFuel? (g + 1) (L (K "block" :: hdr :: toks)) p =
       (parseBlockHeader? hdr).bind fun bt =>
-        (parseInstructionsFuel? g toks).map (.block bt ·) := by
+        (parseInstructionsFuel? g toks p).map (.block bt ·) := by
   unfold parseStructuredFuel?
   rw [toList?_listOf]
   simp [Option.map_eq_bind]
@@ -70,81 +72,96 @@ theorem parseNullary_brTable : parseNullary? "br_table" = none := by
   have h : (parseNullary? "br_table").isNone = true := by decide +kernel
   simpa using h
 
-theorem brTable_none (f : Nat) :
-    parseInstructionsFuel? f [K "br_table", K "0", K "1", K "2"] = none := by
+/-- `br_table` has no canonical case under any policy. -/
+theorem brTable_none {p : CanonicalPolicy} (f : Nat) :
+    parseInstructionsFuel? f [K "br_table", K "0", K "1", K "2"] p = none := by
   cases f with
   | zero => rfl
   | succ f =>
     simp [parseInstructionsFuel?, parseMemoryOp?, Text.Core.memOps, parseNullary_brTable]
 
-theorem localGet_brTable_none (f : Nat) :
+theorem localGet_brTable_none {p : CanonicalPolicy} (f : Nat) :
     parseInstructionsFuel? f
-      [K "local.get", K "0", K "br_table", K "0", K "1", K "2"] = none := by
+      [K "local.get", K "0", K "br_table", K "0", K "1", K "2"] p = none := by
   cases f with
   | zero => rfl
   | succ f => simp [parseInstructionsFuel?, brTable_none]
 
 /-- A folded block whose body never parses never parses. -/
-theorem block_none {hdr : Text.SExp} {toks : List Text.SExp}
-    (h : ∀ g, parseInstructionsFuel? g toks = none) (g : Nat) :
-    parseStructuredFuel? g (L (K "block" :: hdr :: toks)) = none := by
+theorem block_none {p : CanonicalPolicy} {hdr : Text.SExp} {toks : List Text.SExp}
+    (h : ∀ g, parseInstructionsFuel? g toks p = none) (g : Nat) :
+    parseStructuredFuel? g (L (K "block" :: hdr :: toks)) p = none := by
   cases g with
   | zero => rfl
   | succ g => rw [parseStructured_block, h g]; simp
 
 /-- A sequence headed by a folded token that never parses never parses. -/
-theorem folded_none {a b : Text.SExp} (h : ∀ g, parseStructuredFuel? g (.cons a b) = none)
-    (rest : List Text.SExp) (f : Nat) :
-    parseInstructionsFuel? f (.cons a b :: rest) = none := by
+theorem folded_none {p : CanonicalPolicy} {a b : Text.SExp}
+    (h : ∀ g, parseStructuredFuel? g (.cons a b) p = none) (rest : List Text.SExp) (f : Nat) :
+    parseInstructionsFuel? f (.cons a b :: rest) p = none := by
   cases f with
   | zero => rfl
   | succ f => rw [parseFuel_folded, h f]; rfl
 
-theorem block1_none (g : Nat) : parseStructuredFuel? g canonBlock1 = none :=
-  block_none localGet_brTable_none g
+theorem block1_none {p : CanonicalPolicy} (g : Nat) :
+    parseStructuredFuel? g canonBlock1 p = none :=
+  block_none (fun f => localGet_brTable_none f) g
 
-theorem block2_none (g : Nat) : parseStructuredFuel? g canonBlock2 = none :=
-  block_none (folded_none block1_none _) g
+theorem block2_none {p : CanonicalPolicy} (g : Nat) :
+    parseStructuredFuel? g canonBlock2 p = none :=
+  block_none (folded_none (fun f => block1_none f) _) g
 
-theorem block3_none (g : Nat) : parseStructuredFuel? g canonBlock3 = none :=
-  block_none (folded_none block2_none _) g
+theorem block3_none {p : CanonicalPolicy} (g : Nat) :
+    parseStructuredFuel? g canonBlock3 p = none :=
+  block_none (folded_none (fun f => block2_none f) _) g
 
-theorem body_none : parseInstructions? [canonBlock3, K "i32.const", K "30"] = none :=
-  folded_none block3_none _ _
+theorem body_none {p : CanonicalPolicy} :
+    parseInstructions? [canonBlock3, K "i32.const", K "30"] p = none :=
+  folded_none (fun f => block3_none f) _ _
 
-theorem func_none : parseFunction? canonFunc = none := by
+theorem func_none {p : CanonicalPolicy} : parseFunction? canonFunc p = none := by
   unfold parseFunction?
   rw [canonFunc, toList?_listOf]
   simp [body_none]
 
 /-- A `func` field that does not parse makes `parseFields?` fail, whatever the tail gives. -/
-theorem parseFields_cons_func_none {y : Text.SExp} {ys : List Text.SExp}
-    (hy : ∃ zs, toList? y = some (.atom (.sym "func") :: zs)) (hf : parseFunction? y = none) :
-    parseFields? (y :: ys) = none := by
+theorem parseFields_cons_func_none {p : CanonicalPolicy} {y : Text.SExp} {ys : List Text.SExp}
+    (hy : ∃ zs, toList? y = some (.atom (.sym "func") :: zs)) (hf : parseFunction? y p = none) :
+    parseFields? (y :: ys) p = none := by
   obtain ⟨zs, hz⟩ := hy
   simp only [parseFields?, Option.bind_eq_bind]
-  cases parseFields? ys with
+  cases parseFields? ys p with
   | none => rfl
   | some m => simp [hz, hf]
 
 /-- A tail that does not parse makes `parseFields?` fail. -/
-theorem parseFields_cons_none {y : Text.SExp} {ys : List Text.SExp}
-    (h : parseFields? ys = none) : parseFields? (y :: ys) = none := by
+theorem parseFields_cons_none {p : CanonicalPolicy} {y : Text.SExp} {ys : List Text.SExp}
+    (h : parseFields? ys p = none) : parseFields? (y :: ys) p = none := by
   simp [parseFields?, h]
 
-theorem parseCanonical_canon : parseCanonical? canonTree = none := by
+/-- The canonical parser rejects `canonTree` under **every** policy (no `br_table` case). -/
+theorem parseCanonical_canon_policy (p : CanonicalPolicy) :
+    parseCanonicalWith? p canonTree = none := by
   have hy : ∃ zs, toList? canonFunc = some (.atom (.sym "func") :: zs) :=
     ⟨_, by unfold canonFunc; rw [toList?_listOf]⟩
   have hf := parseFields_cons_none (y := L [K "type", L [K "func", L [K "param", K "i32"],
     L [K "result", K "i32"]]]) (parseFields_cons_func_none (ys := [L [K "export",
-      .atom (.str [115, 119]), L [K "func", K "0"]]]) hy func_none)
-  unfold parseCanonical? parseModule?
+      .atom (.str [115, 119]), L [K "func", K "0"]]]) hy (func_none (p := p)))
+  unfold parseCanonicalWith? parseModule?
   rw [canonTree, toList?_listOf]
   simp only [Option.bind_eq_bind, Option.bind_some]
   rw [toList?_listOf]
   simp only [K, kw, Option.bind_some]
   rw [hf]
   rfl
+
+/-- Legacy policy (the default). -/
+theorem parseCanonical_canon : parseCanonical? canonTree = none :=
+  parseCanonical_canon_policy {}
+
+/-- The policy `parseSupported?` uses. -/
+theorem parseCanonical_canon_extended : parseCanonicalWith? .extended canonTree = none :=
+  parseCanonical_canon_policy .extended
 
 theorem parseCanon_br : parseSupported? canonTree = some brModule := by
   unfold parseSupported?

@@ -65,7 +65,7 @@ theorem parseSupported_typeOnly_of {ps rs : List ValType} {x : Text.SExp}
       some (typeOnlyModule ps rs) := by
   have hc : parseCanonical? (doc [L (K "module" :: [x])]) =
       some (typeOnlyModule ps rs) := by
-    unfold parseCanonical?
+    unfold parseCanonical? parseCanonicalWith?
     rw [parseModule_typeOnly_of hp]
     simp [hs]
   unfold parseSupported?

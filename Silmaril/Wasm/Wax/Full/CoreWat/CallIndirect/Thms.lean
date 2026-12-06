@@ -59,6 +59,10 @@ theorem syntax_ci : moduleSyntax? ciModule = some canonTree :=
 theorem parseCanonical_canon : parseCanonical? canonTree = none :=
   Proofs.Wasm.Wax.Full.CoreWat.CallIndirect.parseCanonical_canon
 
+/-- The canonical tree is also rejected under `CanonicalPolicy.extended`. -/
+theorem parseCanonical_canon_extended : parseCanonicalWith? .extended canonTree = none :=
+  Proofs.Wasm.Wax.Full.CoreWat.CallIndirect.parseCanonical_canon_extended
+
 /-- The fallback reads the canonical tree back as exactly `ciModule`. -/
 theorem parseCanon_ci : parseSupported? canonTree = some ciModule :=
   Proofs.Wasm.Wax.Full.CoreWat.CallIndirect.parseCanon_ci
