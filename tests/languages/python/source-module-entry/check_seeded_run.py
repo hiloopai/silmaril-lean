@@ -67,7 +67,8 @@ private def detail : AssertionArgument → String
 private def raised : Raised → String
   | .assertionError argument => "AssertionError:" ++ detail argument
   | .runtime (.nameError name) => "NameError:" ++ name
-  | .runtime .notCallable | .runtime .additionTypeError => "TypeError"
+  | .runtime .notCallable | .runtime .additionTypeError
+  | .runtime (.raisedInstance (.message .typeError _)) => "TypeError"
   | .runtime _ => "unexpected runtime error"
 
 private def resultBinding : Option Value → String
@@ -110,6 +111,20 @@ private def callbackTruthFailure (source : Source.Module) (profile helper : Stri
     receipt.observation.caught.isNone && run.residual.moduleGlobals == (input.bindGlobal "callback" (.function callback)).moduleGlobals &&
     run.residual.builtins == input.builtins && run.heap.next == 1 && sentinel == 37 &&
     run.heap.globalWrites.isEmpty
+
+private def lenTypeFailure (source : Source.Module) (profile : String) : Bool := Id.run do
+  let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
+  let input := initial profile
+  let (_, heap) := Core.Closure.Heap.empty.allocate (.int 37)
+  let run := Compile.ModuleEntry.Functions.Run.Seeded.run input compiled heap
+  let error : Raised := .runtime (.raisedInstance (.message .typeError
+    (Core.Text.ofString "object of type 'int' has no len()")))
+  let .error (.raised actual) := run.completion | return false
+  let [receipt] := run.calls | return false
+  let some (.int sentinel) := run.heap.contents 0 | return false
+  return actual == error && receipt.callee == "len" && receipt.observation.result == .error (.raised error) &&
+    receipt.observation.caught.isNone && run.residual.moduleGlobals == (input.bindGlobal "result" (.int 5)).moduleGlobals &&
+    run.residual.builtins == input.builtins && run.heap.next == 1 && sentinel == 37 && run.heap.globalWrites.isEmpty
 
 private def callNames (source : Source.Module) (profile : String) : Option (List String) := do
   let compiled ← (Compile.ModuleEntry.Functions.Run.compile source).toOption
@@ -755,7 +770,7 @@ after = 9
     ("callable_bool", "legacy_bool_callable_builtin", "result = 5\nresult = callable(True)\nafter = 9\n",
      ["unsupported", "int:5", "absent"]),
     ("len_direct", "legacy_bool_callable_preamble", "result = 5\nresult = len(1)\nafter = 9\n",
-     ["unsupported", "int:5", "absent"]),
+     ["TypeError", "int:5", "absent"]),
     ("isinstance_type_aliases", "legacy_bool_isinstance_builtin", """saved_bool = bool
 saved_int = int
 int = saved_bool
@@ -1283,7 +1298,9 @@ def replay_upstream(checkout, shared, source_path, lean_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--upstream", type=Path, help="also replay cases from the pinned public checkout")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--upstream", type=Path, help="also replay cases from the pinned public checkout")
+    scope.add_argument("--focused", action="store_true", help="run only the exact metadata, callback and len fault checks")
     args = parser.parse_args()
     shared = runpy.run_path(str(Path(__file__).resolve().parent.parent / "source-scope/check_intake.py"))
     observations = {}
@@ -1300,8 +1317,12 @@ if __name__ == "__main__":
         observations["code_metadata_non_function"] = expected
         lean_only.append("code_metadata_non_function")
         for name, profile, source, expected in FIXTURES:
+            if args.focused and name not in ("callback_seed_only_read", "bool_int_ordinary_read", "len_direct"):
+                continue
             shared["emit"](source_path, lean_path, source)
             check = guard_observation(profile, expected)
+            if name == "len_direct":
+                check += f"\n#guard lenTypeFailure pythonSource {json.dumps(profile)}"
             if name in ("callback_seed_only_read", "bool_int_ordinary_read"):
                 helper = "require_error" if name == "callback_seed_only_read" else "___assertRaises"
                 check += f"\n#guard callbackTruthFailure pythonSource {json.dumps(profile)} {json.dumps(helper)}"
@@ -1325,6 +1346,10 @@ if __name__ == "__main__":
             else:
                 assert cpython(source, profile, expected_globals=CPYTHON_FIXTURE_BINDINGS.get(name)) == expected, name
             observations[name] = expected
+        if args.focused:
+            print(json.dumps({"scope": "focused", "cpython": sys.version.split()[0],
+                              "observations": observations, "lean_only": lean_only}))
+            raise SystemExit(0)
         for profile in ("empty", "legacy_builtin", "legacy_preamble"):
             for value, completion, after in ((4, "normal", 9), (3, "AssertionError:empty", None)):
                 source = ADJACENT_KEYWORD % value
