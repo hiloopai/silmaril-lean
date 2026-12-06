@@ -12,6 +12,8 @@ same_loc=false
 pointer_support=false
 write_payload=false
 exact_rf=false
+cat_source=false
+cat_probes=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
@@ -22,11 +24,14 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf) [[ $1 != --exact-rf ]] || exact_rf=true
+  --write-payload|--exact-rf|--cat-source|--cat-source-probes)
+    [[ $1 == --write-payload ]] || exact_rf=true
+    [[ $1 != --cat-source && $1 != --cat-source-probes ]] || cat_source=true
+    [[ $1 != --cat-source-probes ]] || cat_probes=true
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--cat-source-probes] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -51,6 +56,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $cat_source; then
+      cat_patch="$root/tools/cerberus-bmc/cat-source-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$cat_patch")
+    fi
     if $exact_rf; then
       rf_patch="$root/tools/cerberus-bmc/exact-rf-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$rf_patch")
@@ -127,6 +136,7 @@ if $same_loc; then patches+=("$same_loc_patch"); fi
 if $pointer_support; then patches+=("$pointer_patch"); fi
 if $write_payload; then patches+=("$payload_patch"); fi
 if $exact_rf; then patches+=("$rf_patch"); fi
+if $cat_source; then patches+=("$cat_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -134,7 +144,13 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1 SILMARIL_BMC_CAT_SOURCE_V1 SILMARIL_BMC_CAT_SOURCE_PROBE
+if $cat_probes; then
+  export SILMARIL_BMC_CAT_SOURCE_PROBE=cat-probes.txt
+fi
+if $cat_source; then
+  export SILMARIL_BMC_CAT_SOURCE_V1=cat-source.sexp
+fi
 if $exact_rf; then
   export SILMARIL_BMC_EXACT_RF_V1=rf.sexp
 fi
@@ -229,5 +245,21 @@ if $exact_rf; then
   sha256sum rf.sexp >> outputs.sha256
   cmp -- rf.sexp "$root/tests/cerberus/fixtures/global-reader-branch-exact-rf-v1.sexp"
   printf 'Exact RF capture matches the checked fixture: %s\n' "$out/rf.sexp"
+fi
+if $cat_source; then
+  sha256sum cat-source.sexp >> outputs.sha256
+  cmp -- cat-source.sexp "$root/tests/cerberus/fixtures/global-reader-branch-cat-source-v1.sexp"
+  printf 'CAT source capture matches the checked fixture: %s\n' "$out/cat-source.sexp"
+fi
+if $cat_probes; then
+  diff -u - cat-probes.txt <<'EXPECTED'
+initial-guard unsat-status sat-revalidated
+initial-guard-no-po unsat-status sat-revalidated
+future-guard unsat-status sat-revalidated
+stale-result unsat-status sat-revalidated
+stale-result-no-apart unsat-status sat-revalidated
+initial-result unsat-status sat-revalidated
+EXPECTED
+  printf 'CAT source mutation controls passed: %s\n' "$out/cat-probes.txt"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"

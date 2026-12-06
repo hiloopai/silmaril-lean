@@ -76,7 +76,9 @@ def testerCtor (a : MemoryAssertions.Capture) (ps : List SE) : Option MemoryAsse
 
 def matchesTree (a : MemoryAssertions.Capture) : Nat → Nat → Tree → Bool
   | 0, _, _ => false
-  | _+1, i, .ref s j => i == j && ((a.app i).any fun (d,_) => a.sorts[d.range]? == some s)
+  | _+1, i, .ref s j => i == j && (match a.terms[i]? with
+    | some (.int _) => s == .int
+    | _ => (a.app i).any fun (d,_) => a.sorts[d.range]? == some s)
   | n+1, i, .test s name dom x => (a.app i).any fun (d,ys) =>
     d.op == "is" && d.name == wireName "is" && decide (a.sorts[d.range]? = some .bool) &&
     d.domain.map (fun j => a.sorts[j]?) == [some s] &&

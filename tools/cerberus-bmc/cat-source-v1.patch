@@ -1,0 +1,295 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -447,8 +447,33 @@
+     Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" <> None ||
+     Sys.getenv_opt "SILMARIL_BMC_POINTER_SUPPORT_V1" <> None ||
+     Sys.getenv_opt "SILMARIL_BMC_WRITE_PAYLOAD_V1" <> None ||
+-    Sys.getenv_opt "SILMARIL_BMC_EXACT_RF_V1" <> None
+-  let reset () = report := None
++    Sys.getenv_opt "SILMARIL_BMC_EXACT_RF_V1" <> None ||
++    Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_V1" <> None
++  let cat_enabled () = Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_V1" <> None
++  let cat_entries : (string * int * int * Expr.expr * bool) list ref = ref []
++  let reset () = report := None; cat_entries := []
++  let po_pairs = [1,2;2,3;2,4;1,3;1,4;3,5;4,5]
++  let hb_pairs = [1,2;1,3;1,4;3,5;4,5]
++  let stale_pairs = [2,1;5,3;5,4]
++  let eco_pairs = stale_pairs @ [3,1;4,1]
++  let mo_pairs = [0,1;0,3;0,4;1,3;1,4;3,1;4,1]
++  let rf_pairs = [0,2;0,5;1,5;3,2;4,2;1,2;3,5;4,5]
++  let keep_cat kind a b = match kind with
++    | "po" | "sb" -> List.mem (a,b) po_pairs
++    | "hb" | "hb-export" -> List.mem (a,b) hb_pairs
++    | "mo" | "co-map" -> List.mem (a,b) mo_pairs
++    | "rf-map" -> List.mem (a,b) rf_pairs
++    | "fr" -> List.mem (a,b) stale_pairs
++    | "eco" -> List.mem (a,b) eco_pairs
++    | "coh" -> a = b && List.mem a [1;3;4]
++    | "sb_rf" -> List.mem (a,b) [2,3;3,2;2,4;4,2]
++    | "apart" -> List.mem (a,b) [1,3;1,4]
++    | "clock" -> a = b && List.mem a [0;1;2;3;4;5]
++    | _ -> false
++  let note_cat ?(installed=true) kind a b e =
++    if cat_enabled () && keep_cat kind a b then
++      cat_entries := (kind,a,b,e,installed) :: !cat_entries;
++    e
+   let reject what = failwith ("memory assertions v1: unsupported " ^ what)
+   let packed f xs = "(" ^ String.concat " " (List.map f xs) ^ ")"
+   let tack op xs = packed Fun.id (op :: xs)
+@@ -523,7 +548,7 @@
+       if (aid = 0 && cs <> []) || (aid <> 0 && List.length cs <> 6) then reject "payload constant inventory";
+       List.sort (fun (_,a,_,_,_) (_,b,_,_,_) -> Int.compare a b) (List.map (find aid) cs)) rows
+
+-  let emit_one ?pointer ?payload ?rf path fn prefix queue rows groups locations generic common_count =
++  let emit_one ?pointer ?payload ?rf ?cat path fn prefix queue rows groups locations generic common_count =
+       let local table key add = match Hashtbl.find_opt table key with
+         | Some id -> id
+         | None ->
+@@ -582,11 +607,11 @@
+         tack (string_of_int aid) (string_of_int tid :: kind :: refs) in
+       let generic_slots = List.mapi (fun i e -> i, ast_id e) generic in
+       let queue = Array.of_list queue in
+-      let assertion e =
++      let assertion ?(common=true) e =
+         let indexed = List.filter (fun (_, key) -> key = ast_id e) generic_slots in
+         let slot = match indexed with [slot,_] -> slot | _ -> reject "ambiguous or absent assertion" in
+         let index = prefix + slot in
+-        if slot >= common_count || index >= Array.length queue || ast_id queue.(index) <> ast_id e
++        if (common && slot >= common_count) || index >= Array.length queue || ast_id queue.(index) <> ast_id e
+         then reject "mem_bindings queue identity";
+         [string_of_int slot; string_of_int index; ref_term e] in
+       let rows_wire = tack "rows" [packed row rows] in
+@@ -625,11 +650,19 @@
+             [string_of_int (List.length raw); producers_wire;
+              groups_wire (List.filter (fun (k,_) -> k = "base" || k = "max") groups)]
+         | None, Some _, Some _ -> reject "mixed capture"
+-        | None, None, None -> (match rf with Some _ -> "(exact-rf-v1" | None -> "(memory-assertions-v1"),
++        | None, None, None -> (match cat, rf with Some _, _ -> "(cat-source-v1"
++          | None, Some _ -> "(exact-rf-v1" | None, None -> "(memory-assertions-v1"),
+           tack "groups" [groups_wire groups]
+         | None, None, Some ps -> "(same-loc-v1", tack "pairs" [packed (fun (a,b,e) ->
+           packed Fun.id (string_of_int a :: string_of_int b :: assertion e)) ps] in
+       let inventory = event_inventory () in
++      let cat = match cat with None -> [] | Some xs ->
++        let xs = List.sort (fun (k,a,b,_,_) (l,c,d,_,_) -> compare (k,a,b) (l,c,d)) xs in
++        let keys = List.map (fun (k,a,b,_,_) -> k,a,b) xs in
++        if List.length keys <> List.length (List.sort_uniq compare keys) then reject "duplicate CAT key";
++        [tack "cat" [packed (fun (key,a,b,e,installed) -> tack key
++          (string_of_int a :: string_of_int b ::
++            (if installed then assertion ~common:false e else [ref_term e]))) xs]] in
+       let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+       let number name x = tack name [string_of_int x] in
+       let wire = String.concat "\n" ([header;
+@@ -637,15 +670,58 @@
+         "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
+         number "function-key" (symbol_to_int fn);
+         tack "queue" (List.map string_of_int [prefix; common_count; List.length generic; Array.length queue]);
+-        rows_wire; payload] @ inventory @ [table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"]) in
++        rows_wire; payload] @ inventory @ cat @ [table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"]) in
+       if String.length wire > 128 * 1024 then reject "size";
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)
+
++  (* Negative controls in fresh solvers: do not modify the enumeration solver,
++     and do not treat solver UNSAT status as a proof. *)
++  let probe path rows groups locations cat inv queued =
++    let row i = match List.filter (fun (a,_,_,_,_,_,_) -> a = i) rows with
++      | [r] -> r | _ -> reject "probe row" in
++    let ev i = let (_,_,_,e,_,_,_) = row i in e in
++    let loaded i = let (_,_,_,_,_,_,e) = row i in e in
++    let select r w = mk_eq (Expr.mk_app g_ctx inv [ev r]) (ev w) in
++    let guard_value z = mk_eq (loaded 2) (LoadedInteger.mk_specified (Integer.mk_numeral_i g_ctx z)) in
++    let common = List.concat_map (fun (_,xs) -> List.map snd xs) groups @
++      List.map (fun (_,_,e) -> e) locations in
++    let key k a b = k,a,b in
++    let family remove = List.filter_map (fun (k,a,b,e,installed) ->
++      if installed && Some (key k a b) <> remove then Some e else None) cat in
++    let run assumptions remove =
++      let assertions = ImplFunctions.all_asserts @ queued @ common @ family remove @ assumptions in
++      let solver = Solver.mk_solver g_ctx None in
++      Solver.add solver assertions;
++      match Solver.check solver [] with
++      | Solver.UNSATISFIABLE -> "unsat-status"
++      | Solver.UNKNOWN -> reject "unknown CAT probe"
++      | Solver.SATISFIABLE ->
++        let model = match Solver.get_model solver with Some m -> m | None -> reject "missing CAT probe model" in
++        if not (List.for_all (fun assertion -> match Model.eval model assertion true with
++          | Some value -> Boolean.is_true value | None -> false) assertions)
++        then reject "CAT probe SAT revalidation";
++        "sat-revalidated" in
++    let check (name, asms, drop) =
++      let intact = run asms None in
++      let changed = run asms (Some drop) in
++      sprintf "%s %s %s" name intact changed in
++    let controls = [
++      "initial-guard", [select 2 0; guard_value 18; select 5 4], key "coh" 1 1;
++      "initial-guard-no-po", [select 2 0; guard_value 18; select 5 4], key "po" 1 2;
++      "future-guard", [select 2 4; guard_value 31; select 5 4], key "sb_rf" 2 4;
++      "stale-result", [select 2 1; guard_value 17; select 5 1], key "coh" 3 3;
++      "stale-result-no-apart", [select 2 1; guard_value 17; select 5 1], key "apart" 1 3;
++      "initial-result", [select 2 1; guard_value 17; select 5 0], key "coh" 3 3] in
++    let output = String.concat "\n" (List.map check controls) ^ "\n" in
++    let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++    Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out output)
++
+   let emit ?guard_bindings fn prefix generated queue =
+     if enabled () then begin
+       let rows, groups, locations, generic, common_count, event_sort, rf_inv = match !report with
+         | Some r -> r | None -> reject "non-GenericModel path" in
++      let cat = !cat_entries in
+       reset ();
+       if List.map ast_id generic <> List.map ast_id generated then reject "GenericModel queue identity";
+       (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
+@@ -662,7 +738,14 @@
+        | Some _, None -> reject "missing actual payload BmcBind lists");
+       (match Sys.getenv_opt "SILMARIL_BMC_EXACT_RF_V1" with
+        | None -> () | Some path -> emit_one ~rf:(event_sort,rf_inv) path fn prefix queue rows groups
+-           None generic common_count)
++           None generic common_count);
++      (match Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_V1" with
++       | None -> () | Some path -> emit_one ~cat ~rf:(event_sort,rf_inv) path fn prefix queue rows groups
++           None generic common_count);
++      (match Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_PROBE", guard_bindings with
++       | None, _ -> ()
++       | Some path, Some (_,queued) when List.length cat > 0 -> probe path rows groups locations cat rf_inv queued
++       | Some _, _ -> reject "missing CAT probe inputs")
+     end
+ end
+
+@@ -1178,23 +1261,24 @@
+                          ])
+       ) reads in
+
++    let note kind a b e = MemoryAssertionCapture.note_cat kind (aid_of_bmcaction a) (aid_of_bmcaction b) e in
+     let well_formed_co =
+       List.map (fun (w1,w2) ->
+         let (e1,e2) = (z3action w1, z3action w2) in
+-        mk_implies (mk_and [fns.getGuard e1
++        note "apart" w1 w2 (mk_implies (mk_and [fns.getGuard e1
+                            ;fns.getGuard e2
+                            ;mk_not (mk_eq e1 e2)
+                            ;fns.same_loc(e1,e2)
+                            ])
+-                  (mk_not (mk_eq (fns.co_clk e1) (fns.co_clk e2)))
++                  (mk_not (mk_eq (fns.co_clk e1) (fns.co_clk e2))))
+       ) (cartesian_product writes writes) in
+
+     let co_init =
+       List.map (fun e ->
+-        mk_eq (fns.co_clk (z3action e)) (mk_z3_numeral 0))
++        note "clock" e e (mk_eq (fns.co_clk (z3action e)) (mk_z3_numeral 0)))
+       exec.initial_actions
+       @ List.map (fun e ->
+-          mk_gt g_ctx (fns.co_clk (z3action e)) (mk_z3_numeral 0))
++          note "clock" e e (mk_gt g_ctx (fns.co_clk (z3action e)) (mk_z3_numeral 0)))
+         exec.actions
+     in
+
+@@ -1210,11 +1294,11 @@
+                    (mk_not (mk_eq (fns.sc_clk e1) (fns.sc_clk e2)))
+       ) (cartesian_product sc_actions sc_actions) in
+
+-    let asserts_from_relation rel fn =
++    let asserts_from_relation ?(key="") rel fn =
+       let mk_rel = (fun (a,b) -> fn (z3action a, z3action b)) in
+       let not_rel = not_related rel prod_actions find_rel in
+-        (List.map (fun (a,b) -> mk_eq (mk_rel (a,b)) mk_true) rel)
+-      @ (List.map (fun (a,b) -> mk_eq (mk_rel (a,b)) mk_false) not_rel) in
++        (List.map (fun (a,b) -> note key a b (mk_eq (mk_rel (a,b)) mk_true)) rel)
++      @ (List.map (fun (a,b) -> note key a b (mk_eq (mk_rel (a,b)) mk_false)) not_rel) in
+
+
+     (* ==== po assert ==== *)
+@@ -1223,7 +1307,7 @@
+       let not_po = not_related exec.po prod_actions find_rel in
+         (List.map (fun (a,b) -> mk_eq (mk_po (a,b)) mk_true) exec.po)
+       @ (List.map (fun (a,b) -> mk_eq (mk_po (a,b)) mk_false) not_po) in*)
+-    let po_asserts = asserts_from_relation exec.po fns.po in
++    let po_asserts = asserts_from_relation ~key:"po" exec.po fns.po in
+     let asw_asserts = asserts_from_relation exec.asw fns.asw in
+     let addr_dep_asserts = asserts_from_relation exec.addr fns.addr_dep in
+     let data_dep_asserts = asserts_from_relation exec.data fns.data_dep in
+@@ -2638,23 +2722,25 @@
+            ;getGuard eb]
+
+   (* TODO: clarify type of binding *)
+-  let mk_assertion (id,fn) (hd,tl) expr (model: z3_memory_model) =
++  let note kind a b e = MemoryAssertionCapture.note_cat kind (aid_of_bmcaction a) (aid_of_bmcaction b) e
++
++  let mk_assertion key (id,fn) (hd,tl) expr (model: z3_memory_model) =
+     let candidates =
+       let candidate_heads = List.filter (set_to_filter hd) model.actions in
+       let candidate_tails = List.filter (set_to_filter tl) model.actions in
+       cartesian_product candidate_heads candidate_tails in
+     let z3action = model.z3action in
+     let not_rel = not_related candidates model.prod_actions find_rel in
+-      List.map (fun (a,b) -> mk_eq (fn (z3action a,z3action b))
+-                             (expr_to_z3 model id expr (a,b)))
++      List.map (fun (a,b) -> note key a b (mk_eq (fn (z3action a,z3action b))
++                             (expr_to_z3 model id expr (a,b))))
+                candidates
+-    @ List.map (fun (a,b) -> mk_eq (fn (z3action a,z3action b)) mk_false)
++    @ List.map (fun (a,b) -> note key a b (mk_eq (fn (z3action a,z3action b)) mk_false))
+                not_rel
+
+   let mk_assertion_for_binding (s, (hd,tl), expr) (model: z3_memory_model) =
+     let id = CatFile.Id s in
+     let fn = lookup_id id model.fns in
+-    mk_assertion (id,fn) (hd,tl) expr model
++    mk_assertion s (id,fn) (hd,tl) expr model
+
+
+
+@@ -2665,12 +2751,13 @@
+     let getGuard = model.builtin_fns.getGuard in
+     let z3action = model.z3action in
+     let event_sort = model.event_sort in
++    let key = match s_opt with Some s -> s | None -> "" in
+     match constr with
+     | Irreflexive expr ->
+         List.map (fun a ->
+-          mk_not (mk_and [getGuard (z3action a)
++          note key a a (mk_not (mk_and [getGuard (z3action a)
+                          ;simple_expr_to_z3 model expr (a,a)
+-                         ])
++                         ]))
+         ) model.actions
+     | Acyclic expr ->
+         let clk_name =
+@@ -2679,11 +2766,11 @@
+         let clk_fn event = Expr.mk_app g_ctx clk_decl [event] in
+         List.map (fun (a,b) ->
+           let (ea,eb) = (z3action a, z3action b) in
+-          mk_implies (mk_and [getGuard ea
++          note key a b (mk_implies (mk_and [getGuard ea
+                              ;getGuard eb
+                              ;simple_expr_to_z3 model expr (a,b)
+                              ])
+-                     (mk_lt g_ctx (clk_fn ea) (clk_fn eb))
++                     (mk_lt g_ctx (clk_fn ea) (clk_fn eb)))
+         ) model.prod_actions
+     | Empty expr ->
+         List.map (fun (a,b) ->
+@@ -2742,7 +2829,7 @@
+       (*; undefs        = []*)
+       } in
+     let hb_assertion =
+-      mk_assertion (CatFile.(BaseId BaseId_hb), model.builtin_fns.hb)
++      mk_assertion "hb-export" (CatFile.(BaseId BaseId_hb), model.builtin_fns.hb)
+                    (fst M.hb_binding) (snd M.hb_binding)
+                    model in
+     let assertions =
+@@ -2756,6 +2843,13 @@
+     (*let undefs =
+       (List.map (fun constr -> mk_undef_unless constr model) M.undefs) in*)
+     (*List.iter (fun e -> print_endline (Expr.to_string e)) assertions;*)
++    if MemoryAssertionCapture.cat_enabled () then begin
++      let capture kind pairs f = List.iter (fun (a,b) ->
++        let ea,eb = Pmap.find a event_map, Pmap.find b event_map in
++        ignore (MemoryAssertionCapture.note_cat ~installed:false kind a b (f (ea,eb)))) pairs in
++      capture "rf-map" MemoryAssertionCapture.rf_pairs model.builtin_fns.rf;
++      capture "co-map" MemoryAssertionCapture.mo_pairs model.builtin_fns.co
++    end;
+     (match common.memory_observation with
+      | Some (rows, groups, locations) ->
+        MemoryAssertionCapture.report := Some (rows, groups, locations, assertions,
