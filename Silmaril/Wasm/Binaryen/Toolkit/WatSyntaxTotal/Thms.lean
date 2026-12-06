@@ -6,6 +6,7 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatRenderComplete
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Module
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.Readback
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.ParserDispatcher
 
 /-! # Totality of canonical WAT syntax on `WatProfile`
 
@@ -117,6 +118,22 @@ theorem canonicalReadback?_exists_of {P : Wasm.Module → Prop}
   obtain ⟨m', hp⟩ := hparser hP hx
   refine ⟨m', ?_⟩
   simp [canonicalReadback?, hx, ht, hlex, hp]
+
+/-- The dispatcher preserves a single type production when its production parser succeeds. -/
+theorem parseFields_single_type {x : Text.SExp} {rt : RecType}
+    (hx : ∃ xs, Formats.SExpEncoding.toList? x =
+      some (.atom (.sym "type") :: xs))
+    (ht : Wat.parseType? x = some rt) :
+    Wat.parseFields? [x] = some { types := [rt] } :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseFields?_single_type hx ht
+
+/-- The dispatcher preserves a single function production when its production parser succeeds. -/
+theorem parseFields_single_function {x : Text.SExp} {f : Func}
+    (hx : ∃ xs, Formats.SExpEncoding.toList? x =
+      some (.atom (.sym "func") :: xs))
+    (hf : Wat.parseFunction? x = some f) :
+    Wat.parseFields? [x] = some { funcs := [f] } :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseFields?_single_function hx hf
 
 /-!
 `renderModule_exec_total` discharges executable lexer completeness for canonical output on
