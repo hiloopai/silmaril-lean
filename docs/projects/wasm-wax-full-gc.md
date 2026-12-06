@@ -194,12 +194,14 @@ elaborating, with the same message; only the location comes from `beforeHolePos`
   `TypeTable.structName?` (written name, then unique field set, then expected type), where
   the expected type is the enclosing literal's field type, or the element type of a written
   array the literal is an element or initial value of (`arrayOperandExpected`: `[A| e, …]`,
-  `[A| e; n]`, read with `lookupArray`'s `arrayField?`; the length takes none). The resolver's
+  `[A| e; n]`, read with `lookupArray`'s `arrayField?`; the length takes none). An unwritten
+  array takes its type as `resolveName` does, from the expected type it gets: here only an
+  enclosing struct field or array element gives one. The resolver's
   priority is unchanged: this only adds an expected type, the last resort. It is total and pure, reading only
   `ModuleEnv.typeTable`, the table `GCEnv.ofModuleEnv` builds.
 - **Fallback.** It returns `none`, and the witness's location is kept, when a literal is
-  resolved only by another expected type (a call parameter, an unwritten array's element, an
-  annotation),
+  resolved only by another expected type (a call parameter, a `let` annotation or return
+  type, including on an unwritten array),
   for a descriptor allocation (typed by its descriptor), and for the failures it sees by
   syntax and type lookup: a malformed field shape (fields not exactly the type's, each once),
   a name that is not a declared struct, a type with a descriptor clause. It does not detect

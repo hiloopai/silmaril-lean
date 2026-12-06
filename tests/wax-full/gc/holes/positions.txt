@@ -9,7 +9,7 @@
 #
 # Fallback, `position` (both reject; wax-full-lean keeps the order witness's position, the
 # first emission in source order): a literal resolved only by an expected type the hook does
-# not follow (a call parameter, an unwritten array's element), and a descriptor allocation
+# not follow (a call parameter, a `let` annotation on an unwritten array), and a descriptor allocation
 # (`descriptor.txt`), whose type comes from typing the descriptor.
 #
 # Controls with category `-`: a literal that elaboration rejects (missing, extra or duplicate
@@ -60,6 +60,12 @@
 #!decl type SU = {s: RU, k: i32};
 #!decl type SW = {s: RW, k: i32};
 #!decl type SB = {s: i8, k: i32};
+#!decl type RAL = &A;
+#!decl type RN = {r: &?A, k: i32};
+#!decl type RL = {r: RAL, k: i32};
+#!decl type RR = {r: &AR, k: i32};
+#!decl type RI = {r: &AI, k: i32};
+#!decl type RP = {r: &P, k: i32};
 #!decl rec { type D = descriptor DD {a: i32, b: i32}; type DD = describes D {}; }
 #!decl fn g(x: &U2, y: i32) -> i32 { y; }
 #!flags custom-descriptors
@@ -82,7 +88,17 @@ array_unique_fields|reject|reject|before_hole|fn f() -> &AV { 1; [AV| {t: 2, s: 
 array_written_element|reject|reject|before_hole|fn f() -> &A { 1; [A| {U2| u: 2, v: 1}, _]; }
 array_written_element_wins|reject|reject|before_hole|fn f() -> &A { 1; [A| {U| v: 2, u: 1}, _]; }
 array_scalar_elements|reject|reject|before_hole|fn f() -> &AI { 1; [AI| 2, _]; }
-array_unwritten_in_field|reject|position|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_in_field|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_nullable_field|reject|reject|before_hole|fn f() -> i32 { 1; {RN| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_alias_field|reject|reject|before_hole|fn f() -> i32 { 1; {RL| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_alias_element|reject|reject|before_hole|fn f() -> i32 { 1; {RR| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_init_value|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{u: 2, v: 1}; 2]}.k + _; }
+array_unwritten_in_written_array|reject|reject|before_hole|fn f() -> &AA { 1; [AA| [{u: 2, v: 1}], _]; }
+array_unwritten_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{U| v: 2, u: 1}]}.k + _; }
+array_unwritten_scalar_elements|reject|reject|before_hole|fn f() -> i32 { 1; {RI| k: 3, r: [2, 1]}.k + _; }
+array_unwritten_let_annotation|reject|position|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}, _]; 0; }
+ctl_array_unwritten_not_array_field|reject|reject|-|fn f() -> i32 { 1; {RP| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+ctl_array_unwritten_outer_unresolved|reject|reject|-|fn f() -> i32 { 1; {k: 3, r: [{u: 2, v: 1}]}.k + _; }
 ctl_array_unwritten_return|reject|reject|-|fn f() -> &A { 1; [{u: 2, v: 1}, _]; }
 ctl_array_not_array|reject|reject|-|fn f() -> &A { 1; [U| {u: 2, v: 1}, _]; }
 ctl_array_unbound|reject|reject|-|fn f() -> &A { 1; [Z| {u: 2, v: 1}, _]; }

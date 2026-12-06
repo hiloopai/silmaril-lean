@@ -1453,6 +1453,20 @@ def sfExactModule : ModuleEnv :=
 #guard resolvedValType? arrModule (.alias (id "C1")) == none
 #guard resolvedValType? arrModule (.alias (id "Nope")) == none
 #guard resolvedValType? arrModule .i32 == some .i32
+-- An unwritten array takes its type from the struct field it fills, as `resolveName` does:
+-- `{SA| k: 3, f: [{x: 1, y: 2}]}.k + _` with `SA = {f: &AY, k: i32}` (`f` declared first).
+def saModule : ModuleEnv :=
+  { arrModule with
+    types := arrModule.types ++ [("SA", (def1 "SA" (.struct [fld "f" false (.value (tref "AY")),
+      fld "k" false (.value .i32)])).head!.desc.2)]
+    recGroups := arrModule.recGroups ++ [["SA"]] }
+#guard rejectsAt 2 (diagIn saModule [] (readThenHole
+  (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (arrFixed none [xyAt 1 2])]) "k" 100))
+#guard rejectsAt 2 (diagIn saModule [] (readThenHole
+  (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (e (.array none (xyAt 1 2) (int "2")))]) "k" 101))
+-- Without the field's type, the witness's `k`.
+#guard rejectsAt 3 (diagIn { saModule with types := [], recGroups := [] } [] (readThenHole
+  (lit (some "SA") [fv "k" (intAt 3 "3"), fv "f" (arrFixed none [xyAt 1 2])]) "k" 102))
 -- The length operand takes no element type (`[AY| _; {x: 1, y: 2}.x + _]`).
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", e (.array (some (id "AY")) (hh 83) (e (.binOp ⟨.add, l⟩ (e (.structGet (xyAt 1 2) (id "x"))) (hh 82))))])
 

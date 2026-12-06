@@ -458,23 +458,27 @@ def fieldRefName? (resolve : ValType → Option ValType) (ft : FieldType) : Opti
   | .value v => valRefName? resolve v
   | .packed _ => none
 
-/-- The expected type a **written** array allocation gives its operands, computed once per
-node: the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
+/-- The expected type an array allocation gives its operands, computed once per node. The
+array's type is resolved as `construct?` resolves it (`resolveName`): the written name, else
+the expected type the allocation itself gets (`expected`; only an enclosing struct field or
+array element gives one here, so an unwritten array typed by a return, annotation or call
+stays unresolved). It gives the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
 or only the first (`[A| e; n]`'s initial value; `holeEvents.children` lists it before the
 length). `construct?` checks those operands against `A`'s element type (`fieldValType`,
 then `expectedName` in `checked`), and the length against `i32`. The element type is read with the same lookup as
-`lookupArray` (`GC.TypeTable.arrayField?`). A missing entry (an unwritten array, a name that
+`lookupArray` (`GC.TypeTable.arrayField?`). A missing entry (an unwritten array with no expected type, a name that
 is not an array type, a packed or scalar element type, or an alias that `resolve` cannot
 expand) is no expected type. An element type written through value-type aliases is expanded
 as `fieldValType` expands it (`valRefName?`). Only a literal that neither its written name nor its field set resolves can
 change: it now takes the element type, as `construct?` does. -/
-def arrayOperandExpected (T : GC.TypeTable) (resolve : ValType → Option ValType) :
-    InstrDesc Loc → Option Ident × Bool
-  | .arrayFixed (some ty) _ => (elem ty, true)
-  | .array (some ty) _ _ => (elem ty, false)
+def arrayOperandExpected (T : GC.TypeTable) (resolve : ValType → Option ValType)
+    (expected : Option Ident) : InstrDesc Loc → Option Ident × Bool
+  | .arrayFixed ty _ => (elem (ty <|> expected), true)
+  | .array ty _ _ => (elem (ty <|> expected), false)
   | _ => (none, false)
 where
-  elem (ty : Ident) : Option Ident := (T.arrayField? ty.desc).bind (fieldRefName? resolve)
+  elem (ty : Option Ident) : Option Ident :=
+    ty.bind fun ty => (T.arrayField? ty.desc).bind (fieldRefName? resolve)
 
 /-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
 with each struct literal's fields in its type's order, a punned field counting as an emitted
@@ -485,7 +489,7 @@ and is not proved to match elaboration:
   it fills, or the element type of the written array it is an element (or initial value) of
   (`arrayOperandExpected`), each read with its aliases expanded (`fieldRefName? resolve`).
   Other expected types (an annotation, a call parameter, an
-  unwritten array's element) are not followed, so a literal they alone resolve gives `none`;
+  element of an unwritten array that no enclosing field or element types) are not followed, so a literal they alone resolve gives `none`;
 * it gives `none` for the failures it can see by syntax and type lookup: a malformed field
   *shape* (fields not exactly the type's, each once), a name that is not a declared struct,
   and a type with a descriptor clause (allocated without one). These are failures
@@ -523,7 +527,7 @@ def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType
     return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
       [(false, i.info)]
   | d => do
-    let ae := arrayOperandExpected T resolve d
+    let ae := arrayOperandExpected T resolve expected d
     let evs ← (holeEvents.children d).attach.mapIdxM
       (fun k c => declaredOrderEvents T resolve (if ae.2 || k == 0 then ae.1 else none) c.1)
     return holeEvents.prefix d ++ evs.flatten ++ [(false, i.info)]
