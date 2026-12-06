@@ -55,6 +55,7 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
         [.intConst .i32 (b : BitVec IntType.i32.width)]] := rfl
   rw [hfuncs] at hfn hcodes
   rw [hdata] at hda hdc g11
+  simp only [List.length_nil] at hdc g11
   unfold encodeModule? encodeModuleWith?
   rw [hdata, hfuncs]
   simp only [List.length_cons, List.length_nil, List.isEmpty_nil,
