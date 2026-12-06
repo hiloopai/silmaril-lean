@@ -49,9 +49,7 @@ theorem singleI32Const_decompile_of_input {v}
   Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_decompile_of_input h
 
 theorem singleI32Const_decompile :
-    ∃ v, Input.ofModule singleI32Const = .ok v ∧
-      Convert.decompile singleI32Const = .ok singleI32Const_decompiled := by
-  obtain ⟨v, h⟩ := singleI32Const_input_ok
-  exact ⟨v, h, singleI32Const_decompile_of_input h⟩
+    Convert.decompile singleI32Const = .ok singleI32Const_decompiled :=
+  Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_decompile
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip

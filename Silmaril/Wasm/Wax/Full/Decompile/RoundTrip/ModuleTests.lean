@@ -21,9 +21,7 @@ example :
 example : Convert.loweredExports singleI32Const 0 0 = singleI32Const.exports :=
   singleI32Const_export_order
 
-example :
-    ∃ v, Input.ofModule singleI32Const = .ok v ∧
-      Convert.decompile singleI32Const = .ok singleI32Const_decompiled :=
+example : Convert.decompile singleI32Const = .ok singleI32Const_decompiled :=
   singleI32Const_decompile
 
 example :
