@@ -900,7 +900,8 @@ end, the same way the constant template's byte entry does:
 The proofs reuse the reader's completeness (`decode?_eq_some_iff'`, `Input.ofBytes_complete`) and
 the encoder's soundness (`encodeModule?_sound`). Not claimed:
 
-* encoder success on every tree (encoder definedness, the bytes lane);
+* encoder success. That fails for large enough trees, because `encU32` rejects sizes of `2^32` or
+  more. A bounded definedness result belongs to the bytes lane;
 * byte canonicalization;
 * lowering.
 

@@ -21,7 +21,9 @@ every tree.
 
 Not claimed here:
 
-* that the encoder succeeds on every tree (encoder definedness, the bytes lane);
+* that the encoder succeeds. It cannot succeed on every tree: `encU32` rejects section and code
+  sizes of `2^32` or more. Any definedness result needs a size bound, such as on the encoded
+  body, and belongs to the bytes lane;
 * any canonical-form statement about the bytes;
 * lowering, or a byte-to-byte round trip.
 -/
