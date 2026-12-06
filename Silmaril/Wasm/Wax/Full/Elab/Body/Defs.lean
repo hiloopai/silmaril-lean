@@ -327,8 +327,7 @@ def retagLast (body : List TypedInstr) (rets : Array Cell) : List TypedInstr :=
   | last :: rest => ((.mk last.desc ⟨rets, last.info.loc⟩ last.hints : TypedInstr) :: rest).reverse
   | [] => body
 
-/-- The body continuation after `elabFuncWith` has bound parameters and allocated result cells.
-It is public because lowering-lane proofs name this exact production continuation. -/
+/-- Proof-facing production continuation after setup supplies scope and return cells. -/
 def elabFuncWithBody (cfg : Config) (results : List ValType) (body : List (Instr Loc))
     (loc : Loc) (label : Option Label) (rets : Array Cell) : ElabM (List TypedInstr) := do
   -- The body's label (`fn f() -> t 'f: { … }`) is a branch target delivering the results.
@@ -366,8 +365,7 @@ where
   divergentInferred (i : TypedInstr) : Bool := divergentInferredBlock i
 
 
-/-- A function: bind the named parameters, elaborate the statements in a fresh scope,
-and check the values they leave against the results. -/
+/-- Bind parameters, elaborate a function body in a fresh scope, and check its results. -/
 def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (results : List ValType)
     (body : List (Instr Loc)) (loc : Loc) (label : Option Label := none) :
     ElabM (List TypedInstr) := withScope do
