@@ -817,6 +817,22 @@ The proofs reuse `LexInt.render_litWax`. `CTreeRender.Tests` compares the predic
 production render on a finite sample. These are render equations only: no lexer, parser or
 whole-tree claim.
 
+### Rendering every operator tree with constant leaves
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeText.Thms` states a total render theorem for the
+constant-tree family's expressions. `CTree.text p c` (proof-free) extends the lexer lane's
+`LexInt.opText`:
+
+* a constant leaf is `LexInt.leafText t p b`;
+* a constant rotation receiver is `recvText t b`;
+* infix levels, spellings and parentheses are as in `opText`.
+
+`render_ctree` proves that production `Render.expr n p c.wax` prints `CTree.text p c` for every
+tree and every precedence. `text_toC` proves that the model is `opText` on the constant-free
+trees. The proof reuses `LexInt.render_litWax`, `render_rot_lit` and the shape of the lexer lane's
+`render_opTree`. `CTreeText.Tests` compares the model with production render on a finite sample.
+Not claimed: render of the surrounding module, lexing, parse-back, resolve, lowering, or bytes.
+
 ### Parsing a rendered operator tree back, token level
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse` proves that production precedence climbing
