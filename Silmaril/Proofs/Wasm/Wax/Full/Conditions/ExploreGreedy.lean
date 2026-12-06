@@ -118,6 +118,42 @@ theorem finish_cons (cap : Nat) (out : Array Config) (ρ : Config) (rest : List 
       else finish cap (out.push ρ) rest := by
   rfl
 
+set_option linter.unusedSimpArgs false in
+theorem finish_spec : ∀ (cap : Nat) (out : Array Config) (xs : List Config),
+    finish cap out xs = if xs = [] ∨ out.size + xs.length ≤ cap then
+      .ok (out.toList ++ xs) else .error (.cap (max out.size cap + 1))
+  | cap, out, [] => by simp [finish]
+  | cap, out, ρ :: rest => by
+    by_cases hfirst : cap < out.size + 1
+    · simp only [finish, hfirst, ↓reduceIte]
+      have hmax : max out.size cap = out.size := by omega
+      simp [hmax]
+      omega
+    · have hfirst' : out.size + 1 ≤ cap := by omega
+      simp only [finish, hfirst', ↓reduceIte]
+      rw [finish_spec]
+      by_cases htail : rest = []
+      · have hmax : max out.size cap = cap := by omega
+        simp [htail, hfirst, hfirst', Array.size_push, hmax]
+      · simp only [htail, Bool.false_eq_true, ↓reduceIte]
+        by_cases hcap : (out.push ρ).size + rest.length ≤ cap
+        · have hcap' : out.size + (rest.length + 1) ≤ cap := by
+            simpa [Array.size_push, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hcap
+          have hcap'' : out.size + 1 + rest.length ≤ cap := by omega
+          simp [hcap, hcap', hcap'', hfirst, hfirst', Array.toList_push, List.append_assoc]
+        · have hover : cap < (out.push ρ).size + rest.length := by omega
+          have hover' : cap < out.size + (rest.length + 1) := by
+            simpa [Array.size_push, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hover
+          have hmax : max (out.push ρ).size cap = max out.size cap := by
+            have hout : out.size < cap := by omega
+            have hout' : out.size + 1 ≤ cap := by omega
+            simp only [Array.size_push]
+            simp [Nat.max_eq_right (Nat.le_of_lt hout), Nat.max_eq_right hout']
+          have hmax' : max out.size cap = cap := by omega
+          simp [hcap, hover', hmax, hmax', hfirst, hfirst', htail,
+            Array.size_push, Array.toList_push, List.length_cons, List.append_assoc]
+          rw [show out.size + 1 + rest.length = out.size + (rest.length + 1) by omega]
+
 /- The direct whole-stream specification is defined above and proved here for
 the duplicate-only stream. The universal accepted-key induction remains the
 next strengthening because its cap-success and cap-overflow branches must

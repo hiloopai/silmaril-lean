@@ -16,6 +16,11 @@ theorem finish_cons (cap : Nat) (out : Array Config) (ρ : Config) (rest : List 
       else finish cap (out.push ρ) rest :=
   Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.finish_cons cap out ρ rest
 
+theorem finish_spec (cap : Nat) (out : Array Config) (xs : List Config) :
+    finish cap out xs = if xs = [] ∨ out.size + xs.length ≤ cap then
+      .ok (out.toList ++ xs) else .error (.cap (max out.size cap + 1)) :=
+  Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.finish_spec cap out xs
+
 abbrev SeenExt := Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.SeenExt
 
 theorem seenExt_insert (seen : Std.HashSet (List Bool)) (seenList : List (List Bool))
