@@ -20,10 +20,11 @@ shadow an earlier binding, which is outside the unique-name assumption needed by
 the pruning traversal.
 
 `Conditions.PrunedGuarantees` proves the exact sequence theorem for this model.
-`greedyFrom_flatten_blocks` shows that, for outcome-constant blocks, greedy
+`greedyFrom_flatten_blocks` shows that, for `BlocksConstant` blocks, greedy
 search over the flattened list returns the same full `(seen, accepted)` pair as
-search over the block heads. Its `FixedSound` assumption says that a block whose
-outcomes are fixed has one outcome for every completion.
+search over the block heads. `FixedSound` remains the outcome contract for a
+later evaluator instantiation, where a block whose outcomes are fixed has one
+outcome for every completion.
 
 The exhaustive product budget, pruned search work, and distinct-outcome cap are
 separate from this theorem. The module makes no claim about the production
