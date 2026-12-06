@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Thms
+import Silmaril.Cerberus.Bmc.WitnessSmt.RankedReplay.Thms
+import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 
 open Silmaril.Cerberus Core Dynamics MemoryTrace IntSlot
 
@@ -99,5 +101,87 @@ example (file : Program) (labels : Labels) (id addr : Int) (m : Mem.Concrete.Sta
       Run file labels ((entry id addr ops).at m) ["Load","Store","Load","Load","Store","Load"]
         ((entry id addr []).at m') ∧ Holds m' id addr 29 :=
   replay (plan file labels id addr ops) h
+
+open Bmc Cat WitnessSmt RankedReplay
+
+private def carrier : Carrier 7 where
+  initial := 8
+  fits := by unfold IntRange; decide
+  ordinary i := match i.val with
+    | 1 => .write (-4) (by unfold IntRange; decide)
+    | 3 => .write 99 (by unfold IntRange; decide)
+    | 5 => .write 29 (by unfold IntRange; decide)
+    | _ => .read
+
+private def datum (i : Rank 7) : Int :=
+  match i.val with | 1 => 8 | 3 | 5 => -4 | 7 => 29 | _ => 0
+
+private def stored (i : Rank 7) : Int := if i = 4 then 0 else carrier.payload i
+
+private def fixed (values : Rank 7 → Int) : Fixed 8 where
+  event i := ⟨if i = 0 then .initial else .ordinary 0, formOf (carrier.op i)⟩
+  active i := i != 4
+  sameLoc _ _ := true
+  value := ⟨fun _ => false, fun _ _ => false, fun _ => true, fun _ => some true,
+    fun r s => decide (values r = stored s)⟩
+  structural rel i j := (rel == .po) && i != 0 && decide (i < j)
+
+private def link (values : Rank 7 → Int) : Linked carrier (fixed values) where
+  readValue := values
+  writeValue := stored
+  initialActive := rfl
+  initialRank i := by
+    change ((if i = 0 then ConcreteRC11.Thread.initial else .ordinary 0) == .initial) = (i == 0)
+    by_cases z : i = 0 <;> simp [z]
+  form _ := rfl
+  ordinaryOrder nonzero _ _ before := by simp [fixed, nonzero, before]
+  oneSlot _ _ _ _ _ _ := rfl
+  specifiedRead _ _ := rfl
+  writeOperand {s} active _ := by
+    have noninactive : s ≠ 4 := by simpa [fixed] using active
+    exact ⟨rfl, by simp [stored, noninactive]⟩
+  scalarIndex _ _ _ _ := rfl
+  valueOperand _ _ _ _ := rfl
+
+private def choices : Choices 8 :=
+  ⟨fun i => match i.val with | 3 | 5 => 2 | 7 => 6 | _ => 0, fun i => i.val⟩
+
+private theorem accepted : Passes (fixed datum) choices := by
+  refine ⟨rfl, [true,true,true,true,true], ?_, rfl⟩
+  rw [← Cached.evalChecks_eq]
+  rfl
+
+private theorem linkedPlan (file : Dynamics.Program) (labels : Labels) (id addr : Int) (rs : List (Rank 7)) :
+    SegmentPlan carrier file labels id addr (entry id addr (rs.map carrier.op)) rs (entry id addr []) := by
+  induction rs with
+  | nil => exact .nil _
+  | cons i rest ih => exact .cons (segment file labels id addr (carrier.op i) (rest.map carrier.op)) ih
+
+-- The model must really pass the value check; keeping its selectors and
+-- clocks while changing a primitive read value does not preserve acceptance.
+example : ((fixed (fun i => if i = 5 then 8 else datum i)).witness choices).check
+    (fixed datum).active (fixed datum).initial = false := rfl
+
+-- The first read is linked to the initial value without an initial po edge.
+example : (fixed datum).structural .po 0 1 = false ∧ choices.rf 1 = 0 ∧
+    (link datum).readValue 1 = (link datum).writeValue 0 :=
+  let h := (link datum).readAt accepted [] [2,3,5,6,7] 1 rfl rfl
+  ⟨rfl,h.1,h.2.2.trans (link datum).initialValue.symm⟩
+
+-- Row 4 exists but is inactive, so row 5 reads row 2, not row 4.
+example : choices.rf (5 : Rank 7) = 2 ∧ (link datum).readValue 5 =
+    finalValue carrier.initial ([1,2,3].map carrier.op) :=
+  let h := (link datum).readAt accepted [1,2,3] [6,7] 5 rfl rfl
+  ⟨h.1,h.2.2⟩
+
+/-- One accepted model, one ranked carrier, and the actual Raw strong sequence.
+Omit both the initial event and the inactive competing write from the reader. -/
+example (file : Dynamics.Program) (labels : Labels) (id addr : Int) (m : Mem.Concrete.State)
+    (h : Holds m id addr 8) :
+    ∃ m', Replay file labels id addr ((entry id addr ops).at m) 8 ops [8,-4,-4,29]
+        ((entry id addr []).at m') 29 ∧
+      Run file labels ((entry id addr ops).at m) ["Load","Store","Load","Load","Store","Load"]
+        ((entry id addr []).at m') ∧ Holds m' id addr 29 :=
+  (link datum).agreement accepted (linkedPlan file labels id addr (Carrier.rows (fixed datum))) h
 
 end IntSlotExample

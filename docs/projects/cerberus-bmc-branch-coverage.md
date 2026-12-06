@@ -22,7 +22,7 @@ The theorem takes a checked `Prepared` value (initializer erasure/execution and 
 
 ## Generalizing the operational proof
 
-[Finite sequential replay](cerberus-bmc-finite-slot-replay.md) handles arbitrary active lists of reads and specified signed writes on one live slot, with explicit segment executability and continuation/frame premises. It proves a Raw run and the read values and ending footprint against the latest active write. The next separate obligation is deriving that source choice from the ordered fragment's actual RC11 checks and linking ranked source occurrences to the replay plan. No new capture lane or numeric address correspondence is needed.
+[Finite sequential replay](cerberus-bmc-finite-slot-replay.md) handles arbitrary active lists of reads and specified signed writes on one live slot, with explicit segment executability and continuation/frame premises. It proves a Raw run and the read values and ending footprint against the latest active write. The [ranked replay bridge](cerberus-bmc-ranked-replay.md) derives the source choices and value agreement from accepted local base/RC11 checks on the same carrier, with explicit initial/ordinary occurrence links. This is the accepted-model direction only; the linked note lists the remaining premises and proof obligations for constructing a canonical accepted witness. No new capture lane or numeric address correspondence is needed.
 
 ## Source-based validation method
 

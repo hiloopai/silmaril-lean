@@ -10,6 +10,9 @@ namespace Silmaril.Cerberus.Bmc.Cat.RC11
 
 variable {n : Nat} {η : Env n} {r w : Fin n}
 
+theorem LatestWrite.unique {j : Fin n} (a : LatestWrite η r w) (b : LatestWrite η r j) : w = j :=
+  latestUniqueProof a b
+
 /-- The existing `sb;rf` and coherence checks exclude future and stale RF.
 The latest source is not assumed by the base typing/order obligations. -/
 theorem ReadChecks.rf_iff_latest (h : ReadChecks η) (slot : OrderedSlot η) (read : ReadSources η r) :
