@@ -2,8 +2,12 @@ module
 
 import Silmaril.Wasm.Wax.Full.Pipeline.Defs
 import Silmaril.Wasm.Wax.Full.Compile.Bridge.Validate.Thms
+import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
+import Silmaril.Wasm.Wax.Full.Render.Defs
 meta import Silmaril.Wasm.Wax.Full.Pipeline.Defs
 meta import Silmaril.Wasm.Wax.Full.Compile.Bridge.Validate.Thms
+meta import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
+meta import Silmaril.Wasm.Wax.Full.Render.Defs
 
 /-! # The function end's retag of a last block, single results only (`Elab.retagLastBlock`)
 
@@ -22,10 +26,12 @@ regenerates them:
   after a stack-polymorphic instruction (`m5`), and single-result functions whose last
   block, `loop`, `if` or structured `try` never completes (`s1`–`s5`); a legacy `try`
   (`accept-legacy.wax`, `l1`, outside the Core validator's profile).
-* **Decompiler round trip** (`roundtrip.wax`): `wax-decompile`'s output for
-  `roundtrip.wat`, multi-result `block`, `loop` and `if` (which it annotates) and a
-  single-result block, compiles to upstream's bytes for it, which are `roundtrip.wat`'s
-  module.
+* **Decompiler round trip**: `roundtrip.wat` (multi-result `block`, `loop` and `if`, and a
+  single-result block), assembled by wasm-tools (`roundtrip.input.wasm.hex`), is
+  decompiled here by the decompiler `wax-decompile` runs (`Decompile.Convert.decompileBytes`,
+  `Render.render`); the text is `roundtrip.wax` (the multi-result constructs annotated);
+  it compiles through the production pipeline to upstream's bytes for it, which decode
+  (`Binary.Core.Decode.decodeModule`, as `wax-decompile --same`) to the input's module.
 * **Rejected** (`rejects.txt`), in both binary and WAT output, at elaboration: an
   unannotated last `do`, `loop` or `if` that never completes in a function with several
   results (`r1`–`r5`), and controls rejected before this change (`r6`–`r9`). -/
@@ -100,6 +106,68 @@ fn f_4: t_0() -> (i32, i32) {
     };
 }
 " == .ok ("0061736d010000000110036000027f7f60017f027f7f6000017f03060500000102000a2f0506000200000b0b06000300000b0b0d00200004000005410141020b0b0600027f000b0b0a000200410141020f0b0b003d046e616d65011a050003665f300103665f310203665f320303665f330403665f3402080102010003785f300410030003745f300103745f310203745f32", true)
+
+/-- Bytes from their hex spelling. -/
+def unhex (s : String) : ByteArray :=
+  let d (c : Char) : Nat := if c.isDigit then c.toNat - '0'.toNat else c.toNat - 'a'.toNat + 10
+  let rec go : List Char → List UInt8
+    | a :: b :: r => (d a * 16 + d b).toUInt8 :: go r
+    | _ => []
+  ⟨(go s.toList).toArray⟩
+
+/-- `roundtrip.wat`, assembled by wasm-tools. -/
+def roundtripInput : ByteArray := unhex "0061736d010000000110036000027f7f60017f027f7f6000017f03060500000102000a2f0506000200000b0b06000300000b0b0d00200004000005410141020b0b0600027f000b0b0a000200410141020f0b0b0017046e616d65011005000161010162020163030164040165"
+
+/-- The decompiler's text for `roundtripInput`, as `wax-decompile` renders it. -/
+def decompiled : Option String :=
+  match Decompile.Convert.decompileBytes roundtripInput with
+  | .ok m => (Render.render m).toOption
+  | .error _ => none
+
+-- The decompiler writes `roundtrip.wax`.
+#guard decompiled == some "type t_0 = fn() -> (i32, i32);
+type t_1 = fn(i32) -> (i32, i32);
+type t_2 = fn() -> i32;
+fn f_0: t_0() -> (i32, i32) {
+    do () -> (i32, i32) {
+        unreachable;
+    };
+}
+fn f_1: t_0() -> (i32, i32) {
+    loop () -> (i32, i32) {
+        unreachable;
+    };
+}
+fn f_2: t_1(x_0: i32) -> (i32, i32) {
+    if x_0 => () -> (i32, i32) {
+        unreachable;
+    } else {
+        1;
+        2;
+    };
+}
+fn f_3: t_2() -> i32 {
+    do i32 {
+        unreachable;
+    };
+}
+fn f_4: t_0() -> (i32, i32) {
+    do () -> (i32, i32) {
+        return (1, 2);
+    };
+}
+"
+
+/-- The decompiled text recompiled through the production pipeline. -/
+def recompiled : Option ByteArray :=
+  decompiled.bind fun t => (compile {} t.toUTF8).toOption
+
+-- It decodes to the input's module (`wax-decompile --same`).
+#guard match recompiled with
+  | some b => match Binary.Core.Decode.decodeModule b, Binary.Core.Decode.decodeModule roundtripInput with
+    | .ok x, .ok y => toString (repr x) == toString (repr y)
+    | _, _ => false
+  | none => false
 
 /-- The rejected bodies. -/
 def rejects : List String := [

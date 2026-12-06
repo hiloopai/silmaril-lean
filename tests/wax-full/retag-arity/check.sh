@@ -9,8 +9,9 @@
 #    exactly the bytes in the matching .wasm.hex files, which wasm-tools validates.
 #    Silmaril.Wasm.Wax.Full.Compile.Lower.RetagArityTests compares the production pipeline
 #    with these bytes.
-# 2. roundtrip.wax is the output of `wax-decompile` on roundtrip.wat's binary; its bytes,
-#    custom sections stripped, print as roundtrip.wat's do.
+# 2. roundtrip.input.wasm.hex is roundtrip.wat assembled by wasm-tools. roundtrip.wax is the
+#    output of `wax-decompile` on it (RetagArityTests runs the decompiler on these bytes and
+#    checks this text); its bytes, custom sections stripped, print as roundtrip.wat's do.
 # 3. Each line of rejects.txt, after `tag c();`, is rejected.
 set -eu
 wax=$1
@@ -28,6 +29,10 @@ for f in accept accept-legacy roundtrip; do
   echo >> "$tmp/$f.hex"
   diff -u "$dir/$f.wasm.hex" "$tmp/$f.hex"
 done
+"$wt" parse "$dir/roundtrip.wat" -o "$tmp/in.wasm"
+od -An -tx1 -v "$tmp/in.wasm" | tr -d ' \n' > "$tmp/in.hex"
+echo >> "$tmp/in.hex"
+diff -u "$dir/roundtrip.input.wasm.hex" "$tmp/in.hex"
 "$wt" strip --all "$tmp/roundtrip.wasm" | "$wt" print > "$tmp/a.wat"
 "$wt" parse "$dir/roundtrip.wat" | "$wt" strip --all | "$wt" print > "$tmp/b.wat"
 diff -u "$tmp/b.wat" "$tmp/a.wat"
