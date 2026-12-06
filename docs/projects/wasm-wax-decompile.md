@@ -831,6 +831,34 @@ expression its local fuel from production `parseTokens`. `OpTreeModuleParse.Test
 obligation on complete enumerations of small trees, as executable regressions. Lowering, and a
 proof of the render/lex obligation, are not covered.
 
+### Resolving the lowered operator-tree module
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeResolve` proves the compile side after lowering.
+`treeLowered t e` (proof-free) is the text-level module that production lowering produces for
+`treeAst t e`:
+
+* the type `t_0 = [T, T] → [T]`;
+* `f_0` with parameters `x_0` and `x_1`, no locals, export `run`;
+* the post-order body `OpTree.tcode t e`: `local.get $x_k` for a leaf, `T.o` for a node.
+
+`resolveToCore_treeLowered` proves that production `resolveToCore` (`Resolve.module_`, then
+`Bridge.toCoreModule`) of `treeLowered t e` is exactly `treeMod t (e.code t)`, for every `t` and
+every tree, with no hypotheses. Each production traversal of the body is handled by an append
+lemma and tree induction:
+
+* sugar expansion and its check;
+* `declareRefs` and `labelNames`;
+* `Resolve.instrs` under the function's locals;
+* `detachHints`;
+* `Bridge.toCoreInstrs`.
+
+The module-level steps close by kernel evaluation.
+
+That production lowering of `treeAst t e` yields `treeLowered t e` is checked by
+`OpTreeResolve.Tests` on complete enumerations, field by field and instruction by instruction. It
+is not proved here: the path through `Lower.lowerModule` reaches `partial` definitions
+(`flattenGuarded` among them), whose totality belongs to the lowering lane.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
