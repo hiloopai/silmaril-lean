@@ -414,24 +414,77 @@ partial def declaredNames (top : Bool) (fs : List Text.ModuleField) : List Strin
     | .moduleIf _ th el => declaredNames true th ++ ((el.map (declaredNames true)).getD [])
     | _ => []
 
+/-- A top-level declaration's definition, to compare it across runs: a type's whole
+recursion group, or an alias's type. -/
+inductive TopDef where
+  | group (r : RecType TIdx String)
+  | alias (t : ValType TIdx String)
+  deriving DecidableEq, Inhabited
+
+/-- The top-level (outside every conditional) type and alias declarations of `fs`, by
+name, in order, generated ones excluded. Types and aliases share one namespace. -/
+def topDecls (fs : List Text.ModuleField) : List (String × TopDef) :=
+  fs.flatMap fun
+    | .types r => r.toList.filterMap fun (n, _) => n.bind fun n =>
+        if n.startsWith "<" then none else some (n, .group r)
+    | .typeAlias a t => [(a, .alias t)]
+    | _ => []
+
 /-- The top-level names (types and aliases declared outside every conditional, not
-generated, not also declared inside a conditional) whose meaning is the same in every
-configuration: their definitions refer only to such names, by name. A fixpoint, at most
-one pass per name, each linear in the references. -/
+generated, declared once, not also declared inside a conditional) whose meaning is the
+same in every configuration: their definitions refer only to such names, by name.
+* A name declared twice at the top level is excluded: the front end does not reject a
+  repeated type or alias name (upstream reports "A type named 't' is already bound"),
+  and with one name for two definitions a reference is ambiguous. Excluding them also
+  keeps the declarations unique, so the fixpoint's size test is sound.
+* Instability is propagated with a worklist over reverse references, each name and
+  reference handled once. -/
 def stableNames (fs : List Text.ModuleField) : Std.HashSet String := Id.run do
   let inBranch : Std.HashSet String := Std.HashSet.ofList (declaredNames false fs)
+  let decls := topDecls fs
+  let mut seen : Std.HashSet String := {}
+  let mut repeated : Std.HashSet String := {}
+  for (n, _) in decls do
+    if seen.contains n then repeated := repeated.insert n
+    seen := seen.insert n
   let defs : List (String × List (Option String)) := fs.flatMap fun
     | .types r => r.toList.filterMap fun (n, st) => n.bind fun n =>
-        if n.startsWith "<" || inBranch.contains n then none else some (n, subRefs st)
-    | .typeAlias a t => if inBranch.contains a then [] else [(a, valRefs t)]
+        if n.startsWith "<" || inBranch.contains n || repeated.contains n then none else some (n, subRefs st)
+    | .typeAlias a t => if inBranch.contains a || repeated.contains a then [] else [(a, valRefs t)]
     | _ => []
-  let mut stable : Std.HashSet String := Std.HashSet.ofList (defs.map (·.1))
+  -- Instability propagates from the names referring to a non-candidate or by number to
+  -- the names referring to them (a worklist over reverse references: linear).
+  let cands : Std.HashSet String := Std.HashSet.ofList (defs.map (·.1))
+  let mut users : Std.HashMap String (List String) := {}
+  let mut work : List String := []
+  for (n, rs) in defs do
+    for r in rs do
+      match r with
+      | some m => if cands.contains m then users := users.insert m (n :: (users.getD m []))
+                  else work := n :: work
+      | none => work := n :: work
+  let mut unstable : Std.HashSet String := {}
   for _ in [0:defs.length + 1] do
-    let next := defs.filter fun (n, rs) =>
-      stable.contains n && rs.all fun | some m => stable.contains m | none => false
-    if next.length == stable.size then break
-    stable := Std.HashSet.ofList (next.map (·.1))
-  return stable
+    match work with
+    | [] => break
+    | _ =>
+      let mut next := []
+      for n in work do
+        unless unstable.contains n do
+          unstable := unstable.insert n
+          next := users.getD n [] ++ next
+      work := next
+  return Std.HashSet.ofList ((defs.map (·.1)).filter (!unstable.contains ·))
+
+/-- Whether every stable name has the same top-level declaration (its recursion group or
+alias type) in the combined output `fs` and in each reference `rfs`: the lowering
+invariant behind using the combined output's names for every run. -/
+def stableAcrossRuns (stable : Std.HashSet String) (fs : List Text.ModuleField)
+    (rfs : List (List Text.ModuleField)) : Bool :=
+  let comb := (topDecls fs).filter (stable.contains ·.1)
+  rfs.all fun rf =>
+    let decls := topDecls rf
+    comb.all fun (n, d) => decls.lookup n == some d && (decls.filter (·.1 == n)).length == 1
 
 /-- Whether a type definition or field value type of `fs` (at any depth) uses a numeric
 type index. -/

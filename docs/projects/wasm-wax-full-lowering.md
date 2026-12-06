@@ -679,7 +679,9 @@ Earlier runs exposed disagreements that are now fixed:
       derived from the union, not from the output.
 
     The other fields keep the piece-by-piece parity, and per-run validation, ownerless
-    lowering and every other gate are unchanged. The check fails closed (not checked,
+    lowering and every other gate are unchanged. Without generated declarations,
+    `ownerParity` returns the piece-by-piece result before computing any of this (a
+    replay-heavy module: 7.39 s on main, 7.34 s here). The check fails closed (not checked,
     so the isolated guard decides, as before) where equal definitions might not mean the
     same type in every configuration, or where the set does not fix the order:
     - a generated declaration that is not trailing, or fields and provenance of
@@ -690,12 +692,17 @@ Earlier runs exposed disagreements that are now fixed:
       `labelIdx`). A numeric index could denote a generated slot, whose index differs
       between a reference and the union. `Pipeline.Tests` retypes a real input's global
       `(ref 1)` and checks this exact refusal.
-    - a definition referring to a name that is not declared at the top level outside
-      every conditional, or to such a declaration that itself refers to one, or to a name
-      also declared inside a conditional (`stableNames`, a fixpoint). The front end
-      accepts a top-level type or alias redeclared in a branch, where upstream reports
-      "A type named 's' is already bound": a pre-existing wrong accept, separate from
-      this check, which excludes such names;
+    - a definition referring to a name that is not stable. A stable name is declared
+      at the top level outside every conditional, exactly once (types and aliases share
+      one namespace), never also inside a conditional, and refers only to stable names,
+      by name (`stableNames`, a linear worklist over reverse references). The front end
+      accepts a top-level type or alias repeated at the top level or redeclared in a
+      branch, where upstream reports "A type named 't' is already bound": a pre-existing
+      wrong accept, separate from this check, which excludes such names;
+    - a stable name declared differently, or not exactly once, at the top level of some
+      run's reference (`stableAcrossRuns`, comparing the whole recursion group or alias
+      type): the lowering invariant behind using the combined output's names for every
+      run;
     - two union names in one final hash bucket. Their order would need upstream's
       reference event order, which the set does not carry, so modules with many
       generated types (such that two collide) fail closed. With 2n = 100 to 400 of them,

@@ -282,4 +282,24 @@ def refS : Target.ValType TIdx String := .ref ⟨false, .type (.id "s")⟩
 #guard numericTypeUse [.moduleIf (.var "p") [.global none ⟨false, .ref ⟨false, .type (.num 0)⟩⟩ [] []] none]
 #guard !numericTypeUse [genF "t" (fnT refS), .global none ⟨false, refS⟩ [] []]
 
+-- A name declared twice at the top level (which the front end accepts, unlike upstream)
+-- is not stable, even when one of its definitions would be: discriminating for the
+-- fixpoint's size test, which a retained duplicate could otherwise mask.
+def refU : Target.ValType TIdx String := .ref ⟨false, .type (.id "u")⟩
+#guard (stableNames [genF "t" (fnT refU), genF "t" (fnT .i32)]).isEmpty
+#guard (stableNames [genF "w" (fnT .i32), .typeAlias "w" .i64]).isEmpty
+#guard (stableNames [genF "t" (fnT .i32), genF "v" (fnT (.ref ⟨false, .type (.id "t")⟩))]).toList.mergeSort (· ≤ ·) ==
+  ["t", "v"]
+-- `stableAcrossRuns`: a stable name declared differently (or not at all) in a reference.
+#guard stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[genF "t" (fnT .i32)]]
+#guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[genF "t" (fnT .i64)]]
+#guard !stableAcrossRuns (Std.HashSet.ofList ["t"]) [genF "t" (fnT .i32)] [[]]
+-- The two layers: a conflict refuses (inner `.error`); an unstable reference, a numeric
+-- index or a shared bucket is not checked (outer `.error`).
+#guard (checkGenerated {} [("<func:get>", fnT .i32)] [(0, [("<func:get>", fnT .i32)]), (1, [("<func:get>", fnT .i64)])])
+  matches .ok (.error _)
+#guard (checkGenerated {} [("<func:f0>", fnT .i32), ("<func:f3>", fnT .i64)]
+    [(0, [("<func:f0>", fnT .i32)]), (1, [("<func:f3>", fnT .i64)])]) ==
+  .error "two generated types share a hash bucket, so their order depends on reference order"
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Provenance.Tests

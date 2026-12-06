@@ -1379,4 +1379,13 @@ def genShadow : String := "type s = { x: i32 };\n#[if(p)] { type s = { x: i64 };
   | some (.error m) => m == "the generated type <func:mk> refers to a type whose meaning may differ between runs"
   | _ => false
 
+-- The collision fallback, deterministic, with actual generated names: `<func:f0>` and
+-- `<func:f3>` share a hash bucket, so the set check is not performed (outer `.error`), and
+-- the isolated guard refuses the module (upstream's stitched output does not commute).
+def genCollide : String := "#[if(p)] { fn f0(x: i32) -> i32 { x; } const g0 = f0; }\n#[else] { fn f3(x: i64) -> i64 { x; } const g3 = f3; }\n"
+#guard parityOf genCollide == some (.error "two generated types share a hash bucket, so their order depends on reference order")
+#guard match compileWat {} .wax genCollide.toUTF8 with
+  | .error (.unsupported "module" m) => m == "the combined output, built with upstream's owner plan, could not be checked against its owner runs (two generated types share a hash bucket, so their order depends on reference order), and differs in a configuration from that configuration's own lowering, so it is not accepted (module lane)"
+  | _ => false
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

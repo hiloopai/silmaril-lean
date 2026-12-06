@@ -584,15 +584,22 @@ def ownerParity (o : Options) (m : Module Loc) (os : Lower.OwnerScopes) (t : Tex
     let (rf', rp', rg) ← Provenance.splitGenerated rf rp
     refs' := refs' ++ [(r, (rf', rp'))]
     gs := gs ++ [(r, rg)]
-  -- With generated declarations, a numeric type index anywhere in a type definition or
-  -- field value type fails closed: it could denote a generated slot, whose index differs
-  -- between a reference and the union (production lowering names every type index).
-  if !(g.isEmpty && gs.all (·.2.isEmpty)) &&
-      (Provenance.numericTypeUse t.fields || refs.any (Provenance.numericTypeUse ·.2.1)) then
+  let pieces := Provenance.checkOwnerParity (fun r => List.lookup r refs') fs ps
+  -- Without generated declarations, nothing more is computed.
+  if g.isEmpty && gs.all (·.2.isEmpty) then return pieces
+  -- With them, a numeric type index anywhere in a type definition or field value type
+  -- fails closed: it could denote a generated slot, whose index differs between a
+  -- reference and the union (production lowering names every type index).
+  if Provenance.numericTypeUse t.fields || refs.any (Provenance.numericTypeUse ·.2.1) then
     throw "a numeric type index appears where generated type declarations are present"
-  match ← Provenance.checkGenerated (Provenance.stableNames t.fields) g gs with
+  -- The names a definition may refer to: stable in the combined output, and declared
+  -- identically at the top level of every run's reference.
+  let stable := Provenance.stableNames t.fields
+  unless Provenance.stableAcrossRuns stable t.fields (refs.map (·.2.1)) do
+    throw "a top-level type is declared differently in a run's reference"
+  match ← Provenance.checkGenerated stable g gs with
   | .error msg => return .error msg
-  | .ok () => return Provenance.checkOwnerParity (fun r => List.lookup r refs') fs ps
+  | .ok () => return pieces
 
 /-- How an undecided invalid combined output is reported. Upstream may reject such a
 module with a type error (its own stitched output invalid) before any refusal to emit
