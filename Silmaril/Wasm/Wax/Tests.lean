@@ -172,6 +172,46 @@ def sameBinary (a b : String) : Bool :=
 #guard !compiles "type t = { b: i8 };\nfn f(p: &t) -> i32 { p.b; }"
 #guard compiles "type t = { b: i8 };\nfn f(p: &t) -> i32 { p.b as i32_s; }"
 
+/-! ### Types and aliases share one namespace, each name bound once
+
+The four sources are the `gc` corpus cases `reject_dup_type`, `reject_dup_alias`,
+`reject_dup_alias_type` and `reject_dup_rec_member` (#8456), each with the reference's
+diagnostic. -/
+
+#guard errorOf (compileString
+    "type point = { x: i32 };\ntype point = { x: i64 };\n#[export = \"f\"] fn f() {}") ==
+  "A type named 'point' is already bound."
+#guard errorOf (compileString "type word = i32;\ntype word = i64;\n#[export = \"f\"] fn f() {}") ==
+  "A type alias named 'word' is already bound."
+#guard errorOf (compileString
+    "type word = i32;\ntype word = fn() -> i32;\n#[export = \"f\"] fn f() {}") ==
+  "A type named 'word' is already bound."
+#guard errorOf (compileString
+    ("type node = fn();\nrec { type leaf = fn(); type node = fn() -> i32; }\n" ++
+      "#[export = \"f\"] fn f() {}")) ==
+  "A type named 'node' is already bound."
+-- The type comes first, and the clash is still reported as a type, at the alias.
+#guard errorOf (compileString "type word = fn() -> i32;\ntype word = i32;\nfn f() {}") ==
+  "A type named 'word' is already bound."
+-- Within one `rec` group.
+#guard errorOf (compileString "rec { type a = fn(); type a = fn() -> i32; }\nfn f() {}") ==
+  "A type named 'a' is already bound."
+-- Aliases are registered before types, so a repeated alias is reported first.
+#guard errorOf (compileString
+    "type t = fn();\ntype t = fn() -> i32;\ntype w = i32;\ntype w = i64;\nfn f() {}") ==
+  "A type alias named 'w' is already bound."
+-- Reserved names are still rejected first.
+#guard errorOf (compileString "type i32 = fn();\ntype i32 = fn();\nfn f() {}") ==
+  "'i32' is a reserved built-in type name."
+-- Controls: distinct names, in and across `rec` groups and aliases, are accepted.
+#guard compiles
+  "type point = { x: i32 };\ntype point2 = { x: i64 };\n#[export = \"f\"] fn f() {}"
+#guard compiles "type word = i32;\ntype dword = i64;\nfn f(a: word, b: dword) -> word { a; }"
+#guard compiles "type word = i32;\ntype wordfn = fn() -> i32;\nfn f() {}"
+#guard compiles "type node = fn();\nrec { type leaf = fn(); type tree = fn() -> i32; }\nfn f() {}"
+-- Functions and globals are another namespace.
+#guard compiles "type t = fn();\nfn t() {}"
+
 end
 
 end Silmaril.Wasm.Wax.Tests

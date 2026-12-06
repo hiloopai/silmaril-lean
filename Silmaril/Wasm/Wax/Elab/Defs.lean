@@ -1030,6 +1030,26 @@ def reservedTypeNames : List String :=
    "f64_u", "any", "array", "eq", "exn", "extern", "func", "i31", "nocont", "noexn", "noextern",
    "nofunc", "none", "struct", "atomic"]
 
+/-- Types and value-type aliases share one namespace, and each name is bound once
+(`add_alias`/`add_type` of Wax `v0.3.0`). Upstream registers the aliases first, in source order,
+then the types:
+* an alias whose name any type of the module bears is reported as a type, even when the alias
+  comes first; a repeated alias as an alias;
+* a type (in any `rec` group, or earlier in the same one) named like an earlier type.
+
+Reserved names are rejected before this (`collectTypes`). Functions and globals are another
+namespace. -/
+def checkTypeNames (typeNames aliasNames : List String) : Except String Unit := do
+  let mut seenAliases : List String := []
+  for n in aliasNames do
+    if typeNames.contains n then throw s!"A type named '{n}' is already bound."
+    if seenAliases.contains n then throw s!"A type alias named '{n}' is already bound."
+    seenAliases := n :: seenAliases
+  let mut seenTypes : List String := []
+  for n in typeNames do
+    if seenTypes.contains n then throw s!"A type named '{n}' is already bound."
+    seenTypes := n :: seenTypes
+
 /-- Explicit type definitions of a module, in order. -/
 def collectTypes (m : Module) : Except String (Array TypeEntry × List (String × ValType)) := do
   let aliases := m.filterMap fun
@@ -1041,6 +1061,7 @@ def collectTypes (m : Module) : Except String (Array TypeEntry × List (String �
   for n in groups.flatten.map (·.name) ++ aliases.map (·.1) do
     if reservedTypeNames.contains n then
       throw s!"'{n}' is a reserved built-in type name."
+  checkTypeNames (groups.flatten.map (·.name)) (aliases.map (·.1))
   let names : Array (String × Unit) := (groups.flatten.map fun d => (d.name, ())).toArray
   let env0 : Env := { aliases := aliases, types := names.map fun (n, _) =>
     { name := n, sub := ⟨true, [], .struct []⟩, groupSize := 0, fieldNames := [] } }
