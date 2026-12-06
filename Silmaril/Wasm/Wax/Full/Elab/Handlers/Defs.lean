@@ -711,7 +711,11 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
     if typ.results.isEmpty && typ.params.isEmpty then
       -- `trytable_inference`: the result joins the reachable fall-through and every
       -- branch to the label, as an unannotated `do` does (control lane).
-      let ((body, stack, reach), info) ← Elab.withLabel (label.map (·.desc)) none (elabSeqOpen h #[] blk.desc)
+      let ((body, stack, reach), info) ← Elab.withLabel (label.map (·.desc)) none do
+        let r ← elabSeqOpen h #[] blk.desc
+        -- The body's trailing nested block synthesizes at natural types (`settleTrailing`).
+        settleTrailing true blk.loc blk.desc r.1
+        pure r
       checkCatches env catches
       let res ← joinExits h loc (endExits reach stack ++ info.collected)
       setReachable (reach || info.taken)
@@ -724,18 +728,22 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
       -- `try_inference`: the body and every handler are exits of the try.
       let (((body, catches', catchAll'), exits, out), info) ← Elab.withLabel (label.map (·.desc)) none do
         let (body, stack, reach) ← elabSeqOpen h #[] blk.desc
+        -- The body's and each handler's trailing nested block synthesizes at natural types.
+        settleTrailing true blk.loc blk.desc body
         let mut exits : List (Array Cell) := endExits reach stack
         let mut out := reach
         let mut catches' := #[]
         for (tag, b) in catches do
           let ps ← resolveAll tag.loc (← exnPayload env tag)
           let (b', st, r) ← elabSeqOpen h ps b.desc
+          settleTrailing true b.loc b.desc b'
           exits := exits ++ endExits r st
           out := out || r
           catches' := catches'.push (tag, (⟨b', b.loc⟩ : Located (List TypedInstr)))
         let mut catchAll' := none
         if let some b := catchAll then
           let (b', st, r) ← elabSeqOpen h #[] b.desc
+          settleTrailing true b.loc b.desc b'
           exits := exits ++ endExits r st
           out := out || r
           catchAll' := some (⟨b', b.loc⟩ : Located (List TypedInstr))
@@ -754,6 +762,8 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
       -- the next arm's entry, which is known.
       let ((body, arms', exits, out), info) ← Elab.withLabel (label.map (·.desc)) none do
         let (body, st, reach) ← elabSeqOpen h #[] blk.desc
+        -- The body's and each arm's trailing nested block synthesizes at natural types.
+        settleTrailing true blk.loc blk.desc body
         let mut exits : List (Array Cell) := endExits reach st
         let mut out := reach
         let mut arms' := #[]
@@ -763,10 +773,11 @@ def elab? (env : Env) (h : Elab.Hooks) (i : Instr Loc) : Option (ElabM TypedInst
           let params ← resolveAll b.loc entry
           let b' ← match entries[k + 1]? with
             | some e => do
-              let (b', _) ← elabSeq env h b.loc params (← resolveAll b.loc e) b.desc
+              let (b', _) ← elabSeq env h b.loc params (← resolveAll b.loc e) b.desc (settle := true)
               pure b'
             | none => do
               let (b', st', r) ← elabSeqOpen h params b.desc
+              settleTrailing true b.loc b.desc b'
               exits := exits ++ endExits r st'
               out := out || r
               pure b'

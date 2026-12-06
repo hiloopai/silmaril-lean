@@ -64,11 +64,21 @@ where
   synthTrailing (expected : Option IValType) (body : List (Instr Loc)) : Bool :=
     expected.isSome && (body.getLast?.map (nestedBlock ·.desc)).getD false
 
+/-- A trailing nested block (`nestedBlock`) that synthesized has its values at their natural
+types (`resolveOmitted`, as a binding settles them): the result cells of the last typed
+statement, and only those (`seqWith` types one statement per entry, and a block without
+parameters takes nothing off the frame). -/
+def settleTrailingNested (loc : Loc) (body : List (Instr Loc)) (out : List TypedInstr) :
+    ElabM Unit := do
+  if (body.getLast?.map (nestedBlock ·.desc)).getD false then
+    for c in (out.getLast?.map (·.info.cells)).getD #[] do
+      let _ ← resolveOmitted loc c
+
 /-- A `do` block or `loop`: declared results are checked; omitted ones are inferred by
 joining the reachable fall-through and the branches to a block's label. A branch to a
 loop's label continues the loop and carries no values. In check position (`expected`),
 omitted results are `expected`, and a trailing nested block synthesizes
-(`trailingResult`). -/
+(`trailingResult`); with inferred results it synthesizes too (`settleTrailingNested`). -/
 def elabBlock (h : Hooks) (l : Option Label) (typ : FuncType) (isLoop : Bool) (body : List (Instr Loc))
     (expected : Option IValType := none) :
     ElabM (List TypedInstr × Array Cell) := do
@@ -80,10 +90,11 @@ def elabBlock (h : Hooks) (l : Option Label) (typ : FuncType) (isLoop : Bool) (b
     if isLoop then some entry else if declared.isEmpty then none else some declared.toArray
   modify fun s => { s with labels := ⟨l.map (·.desc), targets, [], false⟩ :: s.labels }
   let (body', stack, reach) ← h.elabSeqFrom entry (← trailingResult declared expected body) body
-  -- A trailing nested block that synthesized has its values at their natural types.
-  if trailingResult.synthTrailing expected body then
-    for c in (body'.getLast?.map (·.info.cells)).getD #[] do
-      let _ ← resolveOmitted loc c
+  -- A trailing nested block that synthesized has its values at their natural types: in
+  -- check position (`trailingResult`), and when the results are inferred, as upstream
+  -- synthesizes a trailing statement against an inferring result (`block_contents`).
+  if expected.isSome || (typ.params.isEmpty && declared.isEmpty) then
+    settleTrailingNested loc body body'
   let info ← match (← get).labels with
     | i :: _ => pure i
     | [] => fail loc "label stack underflow"
@@ -293,6 +304,12 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
       | [] => fail loc "label stack underflow"
     modify fun s => { s with labels := s.labels.tail, locals := saved.locals, reachable := rt || re || info.taken }
     let res ← if declared.isEmpty then do
+        -- Inferred results: a branch's trailing nested block synthesizes, at its values'
+        -- natural types, before the branches are joined (as in `elabBlock`).
+        if typ.params.isEmpty then
+          settleTrailingNested loc t.desc t'
+          if let some eb := e then
+            settleTrailingNested loc eb.desc ((e'.map (·.desc)).getD [])
         let exits := endExits rt st ++ endExits re se ++ info.collected
         joinExits h loc exits
       else do
