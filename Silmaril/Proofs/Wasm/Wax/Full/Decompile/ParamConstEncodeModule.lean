@@ -62,10 +62,10 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
     Bool.not_false, Bool.true_and, Bool.or_true, Option.isSome_none,
     Bool.false_eq_true, IntType.width, ↓reduceIte]
   rw [if_pos (by simp [codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs])]
+  simp only [bind, Except.bind, pure, Except.pure]
   simp only [hty, him, hfn, hme, htg, hgl,
     hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
     g8, g9, g12, hsection, g11]
-  simp only [bind, Except.bind, pure, Except.pure, List.append_assoc]
-  rfl
+  simp only [List.append_assoc]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstEncodeModule
