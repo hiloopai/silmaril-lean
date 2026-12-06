@@ -15,9 +15,11 @@ typed body and store (they come from elaboration, which is not evaluated here):
 * `lowerFuncWith_constFuncField`: so when the body lowers to the single `i32.const s` with no
   allocated local, the field is exactly `constFuncField s`.
 
-This is the elaboration-lane premise `hL` reduced to one premise about body lowering. The
-`exports`, `compilationPriority`, type-use and signature parts are evaluated on the production
-definitions; the body's lowering is a premise.
+This reduces the elaboration-lane premise `hL` to premises about body lowering only: the body
+run must return some `(code, st)` (`hB`), and that result must satisfy two postconditions,
+`code.flatten = [.const (.i32 s)]` (`hcode`) and `st.allocated = []` (`hst`). The `exports`,
+`compilationPriority`, type-use and signature parts are evaluated on the production
+definitions; the body run and its postconditions are premises.
 -/
 
 @[expose] public section
