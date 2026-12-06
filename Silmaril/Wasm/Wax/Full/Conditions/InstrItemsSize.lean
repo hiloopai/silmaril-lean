@@ -43,6 +43,12 @@ theorem option_located_list_mem_sizeOf_lt {α : Type} [SizeOf α]
   | some block =>
     simpa [Nat.add_comm] using Nat.lt_succ_of_lt (located_list_mem_sizeOf_lt block h)
 
+theorem option_some_sizeOf_lt {α : Type} [SizeOf α] (x : α) :
+    sizeOf x < sizeOf (some x) := by
+  change sizeOf x < (some x)._sizeOf_1
+  rw [Option._sizeOf_1.eq_1]
+  simp
+
 theorem instr_loop_payload_sizeOf_lt (label : Option Label) (typ : FuncType)
     (block : Located (List (Instr Loc))) (info : Loc) (hints : Hints) :
     sizeOf block < sizeOf (Instr.mk (.loop label typ block) info hints) := by
@@ -84,6 +90,7 @@ theorem instr_if_else_child_sizeOf_lt (label : Option Label) (typ : FuncType)
     have hp : sizeOf elseBlock <
         sizeOf (Instr.mk (.if_ label typ cond thenBlock (some elseBlock)) info hints) := by
       rw [Instr.mk.sizeOf_spec, InstrDesc.if_.sizeOf_spec]
+      have hs := option_some_sizeOf_lt elseBlock
       omega
     exact Nat.lt_trans hi hp
 
