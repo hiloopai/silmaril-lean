@@ -8,6 +8,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projecte
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
@@ -95,7 +96,37 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let m := Bmc.Preexec.ActionMap.Writes.roles finalMap
   unless skeleton.rows.all (fun a => m a.id == some ⟨a.id,a.thread⟩) do
     throw (IO.userError "map roles disagree with receipt")
-  let input := readerInput [⟨alloc,-1⟩,⟨store,0⟩] [(alloc,store)] derived 0 ⟨[],[],skeleton.rawCtrl⟩
+  -- Only the pure converter expansions here are a synthetic taint view;
+  -- the condition syntax, effect expansions and leaf emissions are checked.
+  let pureInline : TypedProfile.Pure → Option TypedProfile.Pure
+    | .mk _ _ (.call (.sym fn) [ty,v]) =>
+      if (fn.key == c.projection.converter.key || fn.key == c.reader.integerConverter.key) &&
+          TypedBranch.intTypeExpr ty then some v else none
+    | _ => none
+  let preOrderMap := Bmc.Preexec.ActionMap.Writes.install seed (MapWrites.first 0 tree)
+  let taintScope : TypedBranch.Taint.Scope :=
+    ⟨scope b,table.cache,Bmc.Preexec.ActionMap.Writes.roles preOrderMap,pureInline⟩
+  let taintEnv := TypedBranch.Taint.globals [c.projection.global.name]
+  let taint (s : TypedBranch.Taint.Scope) := TypedBranch.Taint.walk s 128 [] taintEnv c.reader.source
+  let some raw := taint taintScope | throw (IO.userError "source taint walk")
+  let cleanInt : TypedProfile.Pure := .mk [] (.object .integer) (.val (.object (.integer 0)))
+  let changed := { taintScope with pureInline := fun x => match x with
+    | .mk _ _ (.call (.sym f) _) => if f.key == c.reader.integerConverter.key then some cleanInt else pureInline x
+    | _ => pureInline x }
+  unless raw.deps.ctrl == skeleton.rawCtrl && raw.deps.addr.isEmpty && raw.deps.data.isEmpty &&
+      (taint {taintScope with source := scope (!b)}).any (fun a => a.deps == raw.deps) &&
+      (taint changed).any (fun a => a.deps.ctrl.isEmpty) do
+    throw (IO.userError "raw taint candidates or synthetic taint control")
+  -- Synthetic nonempty global taint: the pin's coarse tuple pattern
+  -- distributes the whole set to both the pointer and value binders.
+  let seeded := TypedBranch.Taint.put taintEnv c.projection.global.name [alloc]
+  let some extra := TypedBranch.Taint.walk taintScope 128 [] seeded c.reader.source |
+    throw (IO.userError "seeded address/data taint")
+  let some yesId := (scope b).leaf c.reader.yesPath | throw (IO.userError "yes emission")
+  let some noId := (scope b).leaf c.reader.noPath | throw (IO.userError "no emission")
+  unless extra.deps.addr == readerIds.map (alloc, ·) && extra.deps.data == [(alloc,yesId),(alloc,noId)] do
+    throw (IO.userError "seeded address/data candidates")
+  let input := readerInput [⟨alloc,-1⟩,⟨store,0⟩] [(alloc,store)] derived 0 raw.deps
   let some proj := Bmc.Preexec.ActionMap.project m (fun _ => none) (-1)
       input.actions input.prod input.deps | throw (IO.userError "receipt projection")
   unless input.prod == skeleton.rawPo && proj.initial.map Row.id == skeleton.initial &&
@@ -128,6 +159,15 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   unless eval (scope false) 128 [] c.reader.source == some ⟨[(2,true),(3,false),(4,true),(5,true)],true⟩ &&
       (eval {scope true with inline := fun i => if i == 19 then none else inline i} 128 [] c.reader.source).isNone do
     throw (IO.userError "opposite condition or missing run UID")
+
+-- Taint atoms are sorted/deduplicated, but products and dependency unions
+-- retain order and repetitions from their input arm/candidate lists.
+#guard
+  let atoms := TypedBranch.Taint.union [9,2] [2,3]
+  let edges := cartesian atoms [12,14,12]
+  atoms == [2,3,9] && edges ==
+    [(9,12),(9,14),(9,12),(3,12),(3,14),(3,12),(2,12),(2,14),(2,12)] &&
+    (TypedBranch.Taint.append ⟨[],[],[(2,14)]⟩ ⟨[],[],[(2,14)]⟩).ctrl == [(2,14),(2,14)]
 
 -- Synthetic phase-order control: 91 is initially negative, is promoted by
 -- the inner strong sequence, then appears in the outer weak cross-product.

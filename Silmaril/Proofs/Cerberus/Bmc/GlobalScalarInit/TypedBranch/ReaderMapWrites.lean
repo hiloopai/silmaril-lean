@@ -40,6 +40,15 @@ private theorem childLists (t : Tree) (r : Read) (h : r ∈ reads t) :
       exact ⟨a,b,by simp [Tree.plan,ha],by simp [Tree.plan,hb],fun _ hm => List.mem_append_right _ (sub hm)⟩
     · exact ⟨l.plan.ids,rr.plan.ids,by simp [Tree.plan],by simp [Tree.plan],fun _ hm => hm⟩
 
+theorem firstBindingProof (tid : Int) (base : Preexec.ActionMap.Writes.Map) (t : Tree)
+    (nd : t.plan.ids.Nodup) (i : Nat) (hi : i ∈ t.plan.ids) :
+    roles (install base (first tid t)) i = some ⟨i,tid⟩ := by
+  have tagMem : (⟨i,tid⟩ : Preexec.ActionMap.Row) ∈ (first tid t).map Entry.role := by
+    rw [taggedFirst]; exact List.mem_map_of_mem hi
+  obtain ⟨a,ha,he⟩ := List.mem_map.mp tagMem
+  have h := install_mem base (first tid t) a ha (by rwa [firstIds])
+  simpa only [he] using h
+
 private theorem treeReplay (tid : Int) (cache : Order.Cache) (base : Preexec.ActionMap.Writes.Map) (t : Tree)
     (ht : t.replay cache = some t.plan) :
     ∃ m, replay tid cache base t = some m ∧
@@ -47,13 +56,7 @@ private theorem treeReplay (tid : Int) (cache : Order.Cache) (base : Preexec.Act
       ∀ id ∉ t.plan.ids, roles m id = roles base id := by
   obtain ⟨_,nd,look⟩ := (t.replay_iff cache t.plan).mp ht
   let installed := install base (first tid t)
-  have entry : ∀ i ∈ t.plan.ids, roles installed i = some ⟨i,tid⟩ := by
-    intro i hi
-    have tagMem : (⟨i,tid⟩ : Preexec.ActionMap.Row) ∈ (first tid t).map Entry.role := by
-      rw [taggedFirst]; exact List.mem_map_of_mem hi
-    obtain ⟨a,ha,he⟩ := List.mem_map.mp tagMem
-    have h := install_mem base (first tid t) a ha (by rwa [firstIds])
-    simpa only [he] using h
+  have entry : ∀ i ∈ t.plan.ids, roles installed i = some ⟨i,tid⟩ := firstBindingProof tid base t nd
   obtain ⟨m,hm,same⟩ := run_roles cache installed (reads t) (by
     intro r h
     obtain ⟨ls,rs,hl,hr,sub⟩ := childLists t r h

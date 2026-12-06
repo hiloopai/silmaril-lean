@@ -12,6 +12,13 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWri
 open CoreAdapter
 open Preexec.ActionMap.Writes (roles)
 
+/-- The taint pass runs after reader leaf writes but before order
+promotion, and can resolve all reader IDs in that snapshot. -/
+theorem first_binding (tid : Int) (base : Preexec.ActionMap.Writes.Map) (t : Order.Tree)
+    (nd : t.plan.ids.Nodup) (i : Nat) (hi : i ∈ t.plan.ids) :
+    roles (Preexec.ActionMap.Writes.install base (first tid t)) i = some ⟨i,tid⟩ :=
+  firstBindingProof tid base t nd i hi
+
 /-- Resolve the reader's leaf writes and postorder map updates from the same
 accepted expanded source. The cache is independently derived. The reader
 bindings cover all emitted IDs, including inactive occurrences, and roles
