@@ -698,6 +698,23 @@ with that obligation as a hypothesis:
 `ManyParse.Tests` checks that lexer step for representative names, a quote, a backslash and a
 non-ASCII character among them, as executable regressions.
 
+The export names' string literals are proved in the lexer lane (`LexInt.StringLit.Thms`), for
+every byte list and at any position:
+
+* `stringLit_toList`: `Render.stringLit bytes` is `"`, one `chunk` per byte, `"`. A chunk is the
+  byte itself when it is printable ASCII other than `"` and `\`, and `\xHL` otherwise. Every
+  byte of a non-ASCII UTF-8 sequence therefore takes the escape branch.
+* `string_chunk`: one chunk, verbatim or escaped, with any scalars before and after it. The
+  string sub-lexer pushes that byte and moves past the chunk.
+* `step_stringLit` and `step_stringLit_utf8`: at any scalar index `pre.length` where the literal
+  starts, followed by any scalars, production `Lex.step` emits one `STRING bytes` token spanning
+  the literal. For an export name, `bytes` is `name.toUTF8.toList`.
+* `run_stringLit`: the same step inside `Lex.run`. It uses one unit of fuel.
+* `lex_stringLit`: `lex` of the literal on its own.
+
+The literal is ASCII (`stringLit_ascii`), so it adds exactly its length to the byte offsets.
+Proving `Task.lexManyConstText fs` still needs the steps for the other template tokens, chained
+over the functions.
 
 ### An exported binary integer operator
 
