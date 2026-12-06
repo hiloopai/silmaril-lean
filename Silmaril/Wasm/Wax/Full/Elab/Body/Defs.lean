@@ -327,21 +327,15 @@ def retagLast (body : List TypedInstr) (rets : Array Cell) : List TypedInstr :=
   | last :: rest => ((.mk last.desc ⟨rets, last.info.loc⟩ last.hints : TypedInstr) :: rest).reverse
   | [] => body
 
-/-- A function: bind the named parameters, elaborate the statements in a fresh scope,
-and check the values they leave against the results. -/
-def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (results : List ValType)
-    (body : List (Instr Loc)) (loc : Loc) (label : Option Label := none) :
-    ElabM (List TypedInstr) := withScope do
-  for (n, t) in params do
-    if let some n := n then bindLocal n.desc (← fresh (.valtype (← resolveValType n.loc t))) n.loc
-  let rets ← results.mapM fun r => do fresh (.valtype (← resolveValType loc r))
-  modify fun s => { s with returns := rets.toArray }
+/-! The body continuation after `elabFuncWith` has bound parameters and allocated result cells. -/
+def elabFuncWithBody (cfg : Config) (results : List ValType) (body : List (Instr Loc))
+    (loc : Loc) (label : Option Label) (rets : Array Cell) : ElabM (List TypedInstr) := do
   -- The body's label (`fn f() -> t 'f: { … }`) is a branch target delivering the results.
   -- A single result is the expected type of a trailing construction or block.
   let single ← match results with
     | [r] => some <$> resolveValType loc r
     | _ => pure none
-  let ((body', stack, reach), _) ← withLabel (label.map (·.desc)) (some rets.toArray) do
+  let ((body', stack, reach), _) ← withLabel (label.map (·.desc)) (some rets) do
     (mkHooks cfg).elabSeqAt single body
   -- Whether the last statement falls through (its end reachable from its entry, a nested
   -- divergence inside it aside), as it left `State.reachable` (`seqWith`); read only when
@@ -353,22 +347,48 @@ def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (resul
     -- nothing else is on the stack: WebAssembly still types its end, and upstream infers
     -- them from the context (`loop { return e; }` as the body's value is
     -- `loop (result i32)`).
-    if retagLastBlock body' stack lastFallsThrough rets.toArray then
-      pure (retagLast body' rets.toArray)
+    if retagLastBlock body' stack lastFallsThrough rets then
+      pure (retagLast body' rets)
     else do
       unless stack.size == results.length do
         fail loc s!"the body leaves {stack.size} values, the function returns {results.length}"
-      checkValues (mkHooks cfg) loc stack rets.toArray
+      checkValues (mkHooks cfg) loc stack rets
       pure body'
   else do
     -- After a stack-polymorphic instruction: the values pushed after it match the results'
     -- suffix (`checkEnd`).
-    checkEnd (mkHooks cfg) loc false stack rets.toArray
+    checkEnd (mkHooks cfg) loc false stack rets
     pure body'
 where
   /-- A block, loop or `if` with omitted results that delivered none
   (`divergentInferredBlock`). -/
   divergentInferred (i : TypedInstr) : Bool := divergentInferredBlock i
+
+
+/-- A function: bind the named parameters, elaborate the statements in a fresh scope,
+and check the values they leave against the results. -/
+def elabFuncWith (cfg : Config) (params : List (Option Ident × ValType)) (results : List ValType)
+    (body : List (Instr Loc)) (loc : Loc) (label : Option Label := none) :
+    ElabM (List TypedInstr) := withScope do
+  for (n, t) in params do
+    if let some n := n then bindLocal n.desc (← fresh (.valtype (← resolveValType n.loc t))) n.loc
+  let rets ← results.mapM fun r => do fresh (.valtype (← resolveValType loc r))
+  modify fun s => { s with returns := rets.toArray }
+  elabFuncWithBody cfg results body loc label rets.toArray
+
+/-- The public function is definitionally the factored setup plus body continuation. -/
+theorem elabFuncWith_eq_factored (cfg : Config) (params : List (Option Ident × ValType))
+    (results : List ValType) (body : List (Instr Loc)) (loc : Loc) (label : Option Label) :
+    elabFuncWith cfg params results body loc label =
+      (withScope do
+        for (n, t) in params do
+          if let some n := n then
+            bindLocal n.desc (← fresh (.valtype (← resolveValType n.loc t))) n.loc
+        let rets ← results.mapM fun r => do fresh (.valtype (← resolveValType loc r))
+        modify fun s => { s with returns := rets.toArray }
+        elabFuncWithBody cfg results body loc label rets.toArray)
+      := by
+  rfl
 
 /-- The end of `elabFuncWith`, after its body: the end-of-body check (stack height and
 value types against the results) and the typing of a divergent inferred last block.
