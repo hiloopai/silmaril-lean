@@ -30,9 +30,12 @@ This closes the function entry over the dispatcher results of `OpTreeElab` and
   hints. The store facts are those of `elabAt_noRot`.
 * `elabFuncWith_shaped`: `elabFuncWith` with parameter identifiers `x0` and `x1` at any
   locations, as long as they are named `x_0` and `x_1`, returns `[e.typedAt i 3]`.
-* `elabFuncWith_of_reloc`: the same, starting from equality up to locations.
-* `OpTree.typedAt_wax`: at `e.wax` the location-preserving tree is `e.typed`. So erasing
-  locations recovers the canonical typed tree.
+* `elabFuncWith_of_reloc`: the same, starting from a **body** `i` with
+  `relocInstr l i = relocInstr l e.wax`. This is not an end-to-end parse statement: relating a
+  parse of the rendered source to such a body is a separate obligation.
+* `OpTree.typedAt_wax`: at the canonical input `e.wax`, `e.typedAt e.wax c = e.typed c`. This is an
+  equality at that one input only. It is **not** a general location-erasure theorem: no lemma
+  here says that relocating `e.typedAt i c` gives `e.typed c` for other shaped `i`.
 
 **Not covered:** `rotl`/`rotr`, which are method calls through the call lanes; agreement with
 the driver's `funcStep` arguments (those come from `funcSigOf`); lowering of the typed tree;
@@ -129,7 +132,7 @@ theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm
   @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped
     cfg fenv t e i hsh hd loc x0 x1 hx0 hx1
 
-/-- **End to end from a parse up to locations**: any body equal to `e.wax` up to locations. -/
+/-- From **body** equality up to locations (`relocInstr`); not a parse-level statement. -/
 theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
     (e : OpTree) (he : OpTree.NoRot e) (hd : e.depth ≤ 99999) (loc l : Loc) (i : Instr Loc)
     (hi : relocInstr l i = relocInstr l e.wax)

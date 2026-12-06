@@ -20,72 +20,13 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 * `elabFuncWith_noRot`: `Elab.run` of `elabFuncWith` with parameters `x_0, x_1 : vt` and
   result `vt`. The setup gives cells 0, 1 and 2, all roots typed `⟨vt, none⟩`, with no links.
 
-The union-find helpers below copy the ones in `ParamOpTreeElabInt`, which are internal to that
-topic's proof module. -/
+The shared store facts (`get_prefix`, `lt_size_of_get`, `OpTree.cell_range`, …) come from the
+`OpTreeElabInt` header. -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-
-theorem lt_of_getElem?_some {α} {a : Array α} {i : Nat} {x : α} (h : a[i]? = some x) :
-    i < a.size := by
-  rcases Nat.lt_or_ge i a.size with hl | hl
-  · exact hl
-  · simp [Array.getElem?_eq_none hl] at h
-
-theorem go_desc (st : Store) (hd : StoreDesc st) :
-    ∀ c, c < st.nodes.size → ∀ n, c < n →
-      (∃ w, st.nodes[Store.find.go st n c]? = some (.root w)) ∧ Store.find.go st n c ≤ c := by
-  intro c
-  induction c using Nat.strongRecOn with
-  | ind c ih =>
-    intro hc n hn
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-    simp only [Store.find.go]
-    cases h : st.nodes[c]? with
-    | none => exact absurd h (by rw [Array.getElem?_eq_getElem hc]; simp)
-    | some nd =>
-      cases nd with
-      | root w => exact ⟨⟨w, h⟩, Nat.le_refl c⟩
-      | link d =>
-        have hdc : d < c := hd c d h
-        obtain ⟨h1, h2⟩ := ih d hdc (Nat.lt_trans hdc hc) m
-          (Nat.lt_of_lt_of_le hdc (Nat.le_of_lt_succ hn))
-        exact ⟨h1, Nat.le_trans h2 (Nat.le_of_lt hdc)⟩
-
-
-theorem go_prefix (st st' : Store) (hd : StoreDesc st) :
-    ∀ c, c < st.nodes.size → (∀ i, i ≤ c → st.nodes[i]? = st'.nodes[i]?) →
-      ∀ n n', c < n → c < n' → Store.find.go st n c = Store.find.go st' n' c := by
-  intro c
-  induction c using Nat.strongRecOn with
-  | ind c ih =>
-    intro hc hagree n n' hn hn'
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-    obtain ⟨m', rfl⟩ : ∃ m', n' = m' + 1 := ⟨n' - 1, by omega⟩
-    simp only [Store.find.go]
-    rw [← hagree c (Nat.le_refl c)]
-    cases h : st.nodes[c]? with
-    | none => rfl
-    | some nd =>
-      cases nd with
-      | root w => rfl
-      | link d =>
-        have hdc : d < c := hd c d h
-        exact ih d hdc (Nat.lt_trans hdc hc) (fun i hi => hagree i (Nat.le_trans hi
-          (Nat.le_of_lt hdc))) m m' (Nat.lt_of_lt_of_le hdc (Nat.le_of_lt_succ hn))
-          (Nat.lt_of_lt_of_le hdc (Nat.le_of_lt_succ hn'))
-
-theorem get_prefix (st st' : Store) (hd : StoreDesc st) (c : Nat) (hc : c < st.nodes.size)
-    (hc' : c < st'.nodes.size) (hagree : ∀ i, i ≤ c → st.nodes[i]? = st'.nodes[i]?) :
-    st.get c = st'.get c := by
-  have hf : st.find c = st'.find c := go_prefix st st' hd c hc hagree _ _ hc hc'
-  have ⟨_, hle⟩ := go_desc st hd c hc st.nodes.size hc
-  have hle' : st.find c ≤ c := hle
-  unfold Store.get
-  rw [← hf, hagree _ hle']
-
 
 theorem holeEvents_wax_noHole (e : OpTree) (he : OpTree.NoRot e) :
     (holeEvents e.wax).filter (·.1) = [] := by
@@ -160,35 +101,6 @@ theorem checkValues_num (h : Hooks) (loc : Loc) (v r : Cell) (env : ModuleEnv) (
     MonadLiftT.monadLift, ReaderT.run, StateT.run, ValType.same]
 
 
-theorem typed_cells (e : OpTree) (he : OpTree.NoRot e) (c : Nat) :
-    (e.typed c).info.cells = #[e.cell c] := by
-  cases e with
-  | param k => rfl
-  | bin o a b =>
-    obtain ⟨h1, h2, _, _⟩ := he
-    cases o <;> first | rfl | exact absurd rfl h1 | exact absurd rfl h2
-
-theorem lt_size_of_get' (st : Store) (c : Cell) (t : IValType) (h : st.get c = .valtype t) :
-    c < st.nodes.size := by
-  rcases Nat.lt_or_ge c st.nodes.size with hc | hc
-  · exact hc
-  · exfalso
-    have hf : st.find c = c := by
-      unfold Store.find
-      cases hn : st.nodes.size with
-      | zero => rfl
-      | succ m => simp only [Store.find.go]; rw [Array.getElem?_eq_none (by omega)]
-    unfold Store.get at h
-    rw [hf, Array.getElem?_eq_none hc] at h
-    cases h
-
-theorem cell_range' (e : OpTree) (c : Nat) : c ≤ e.cell c ∧ e.cell c < c + e.leaves := by
-  induction e generalizing c with
-  | param k => simp [OpTree.cell, OpTree.leaves]
-  | bin o a b iha ihb =>
-    have := iha c
-    simp only [OpTree.cell, OpTree.leaves]; omega
-
 theorem seqWith_tree (cfg : Config) (env : ModuleEnv) (T : IValType)
     (hT : T.typ = .i32 ∨ T.typ = .i64) (e : OpTree) (he : OpTree.NoRot e) (hd : e.depth ≤ 99999)
     (tr : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr))) (s : State)
@@ -204,7 +116,7 @@ theorem seqWith_tree (cfg : Config) (env : ModuleEnv) (T : IValType)
     { s with reachable := true, holes := [], blockArgs := #[] } hs hds
   refine ⟨st', ?_, hsz, hinv, hag⟩
   rw [seqWith_single (elabWith cfg) e.wax tr env s _ _ (e.cell s.store.nodes.size)
-    (holeEvents_wax_noHole e he) ?_ ?_ ?_ ?_ hrun (typed_cells e he _) rfl rfl]
+    (holeEvents_wax_noHole e he) ?_ ?_ ?_ ?_ hrun (OpTree.typed_cells_noRot e he _) rfl rfl]
   all_goals cases e with
     | param k => rfl
     | bin o a b => cases o <;> rfl
@@ -250,16 +162,16 @@ theorem elabFuncWithBody_tree (cfg : Config) (env : ModuleEnv) (t : Silmaril.Was
   rw [hseq]
   have hret : ∀ b, retagLastBlock [e.typed s.store.nodes.size] #[e.cell s.store.nodes.size] b #[r]
       = false := by
-    intro b; simp [retagLastBlock, divergentInferredBlock, typed_cells e he]
-  have hc := typed_cells e he s.store.nodes.size
+    intro b; simp [retagLastBlock, divergentInferredBlock, OpTree.typed_cells_noRot e he]
+  have hc := OpTree.typed_cells_noRot e he s.store.nodes.size
   -- the two cells the end checks
-  have hrlt := lt_size_of_get' s.store r _ hr
+  have hrlt := lt_size_of_get s.store r _ hr
   have hr' : st'.get r = .valtype ⟨Convert.numType (.int t), none⟩ := by
     rw [← get_prefix s.store st' hds r hrlt
       (Nat.lt_of_lt_of_le hrlt (by omega)) (fun i hi => (hag i (Nat.lt_of_le_of_lt hi hrlt)).symm)]
     exact hr
   have hv := (find_bounds st' s.store.nodes.size _ hinv (e.cell s.store.nodes.size)
-    (cell_range' e _).1 (by have := (cell_range' e s.store.nodes.size).2; omega)).2.2
+    (OpTree.cell_range e _).1 (by have := (OpTree.cell_range e s.store.nodes.size).2; omega)).2.2
   simp only [bind, StateT.bind, pure, StateT.pure, Except.pure, Except.bind, StateT.modifyGet,
     List.tail_cons, ReaderT.pure, ReaderT.bind, hret, Bool.false_eq_true, ↓reduceIte,
     Array.size_singleton, List.length_singleton, beq_self_eq_true]
@@ -342,85 +254,7 @@ theorem elabFuncWith_noRot (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.
 The same chain for any `i` shaped like `e.wax` (`OpTree.Shaped`): `elabAt_shaped`,
 `seqWith_shaped`, `elabFuncWithBody_shaped` and `elabFuncWith_shaped`. The step lemmas are
 location-generic, so only the induction is redone. `OpTree.shaped_of_reloc` inverts
-equality up to locations (`relocInstr`). The helpers below copy `ParamOpTreeElabInt`'s
-internal ones. -/
-
-theorem lt_size_of_get (st : Store) (c : Cell) (t : IValType) (h : st.get c = .valtype t) :
-    c < st.nodes.size := by
-  rcases Nat.lt_or_ge c st.nodes.size with hc | hc
-  · exact hc
-  · exfalso
-    have hf : st.find c = c := by
-      unfold Store.find
-      cases hn : st.nodes.size with
-      | zero => rfl
-      | succ m => simp only [Store.find.go]; rw [Array.getElem?_eq_none (by omega)]
-    unfold Store.get at h
-    rw [hf, Array.getElem?_eq_none hc] at h
-    cases h
-
-theorem inv_make (st : Store) (t : IValType) (hd : StoreDesc st) :
-    StoreInv (st.make (.valtype t)).2 st.nodes.size t := by
-  have hget : ∀ i, (st.make (.valtype t)).2.nodes[i]? =
-      if i = st.nodes.size then some (.root (.valtype t)) else st.nodes[i]? := by
-    intro i
-    simp only [Store.make, Array.getElem?_push]
-  refine ⟨?_, ?_, ?_⟩
-  · intro c d h
-    rw [hget] at h
-    by_cases h1 : c = st.nodes.size
-    · simp [h1] at h
-    · simp [h1] at h; exact hd c d h
-  · intro c d hc h
-    rw [hget] at h
-    by_cases h1 : c = st.nodes.size
-    · simp [h1] at h
-    · simp [h1] at h
-      have := lt_of_getElem?_some h
-      omega
-  · intro c w hc h
-    rw [hget] at h
-    by_cases h1 : c = st.nodes.size
-    · simp [h1] at h; exact h.symm
-    · simp [h1] at h
-      have := lt_of_getElem?_some h
-      omega
-
-
-theorem LocalsTyped.transfer {s : State} {t : IValType} (h : LocalsTyped s t)
-    (hd : StoreDesc s.store)
-    (st' : Store) (hsize : s.store.nodes.size ≤ st'.nodes.size)
-    (hagree : ∀ i, i < s.store.nodes.size → st'.nodes[i]? = s.store.nodes[i]?) :
-    LocalsTyped { s with store := st' } t := by
-  intro k
-  obtain ⟨l, hl, hlt, hu⟩ := h k
-  have hc := lt_size_of_get _ _ _ hlt
-  refine ⟨l, hl, ?_, hu⟩
-  show st'.get l.cell = _
-  rw [← get_prefix s.store st' hd l.cell hc (Nat.lt_of_lt_of_le hc hsize)
-    (fun i hi => (hagree i (Nat.lt_of_le_of_lt hi hc)).symm)]
-  exact hlt
-
-theorem inv_widen (st1 st2 : Store) (base base' : Nat) (t : IValType) (hbb : base ≤ base')
-    (h1 : StoreInv st1 base t) (h2 : StoreInv st2 base' t)
-    (hagree : ∀ i, i < base' → st2.nodes[i]? = st1.nodes[i]?) : StoreInv st2 base t := by
-  refine ⟨h2.1, ?_, ?_⟩
-  · intro c d hc h
-    rcases Nat.lt_or_ge c base' with hl | hl
-    · rw [hagree c hl] at h; exact h1.2.1 c d hc h
-    · exact Nat.le_trans hbb (h2.2.1 c d hl h)
-  · intro c w hc h
-    rcases Nat.lt_or_ge c base' with hl | hl
-    · rw [hagree c hl] at h; exact h1.2.2 c w hc h
-    · exact h2.2.2 c w hl h
-
-theorem cell_range (e : OpTree) (c : Nat) : c ≤ e.cell c ∧ e.cell c < c + e.leaves := by
-  induction e generalizing c with
-  | param k => simp [OpTree.cell, OpTree.leaves]
-  | bin o a b iha ihb =>
-    have := iha c
-    simp only [OpTree.cell, OpTree.leaves]; omega
-
+equality up to locations (`relocInstr`). The store facts are `OpTreeElabInt`'s exported ones. -/
 
 theorem OpTree.shaped_wax (e : OpTree) (he : OpTree.NoRot e) : e.Shaped e.wax := by
   induction e with
@@ -496,8 +330,8 @@ theorem elabAt_shaped (cfg : Config) (env : ModuleEnv) (t : IValType)
     simp only at hB hs2z hi2 hag2
     rw [hs1z] at hB hs2z hi2 hag2
     have hi12 := inv_widen st1 st2 _ _ t (by omega) hi1 hi2 hag2
-    have hra := cell_range a s.store.nodes.size
-    have hrb := cell_range b (s.store.nodes.size + a.leaves)
+    have hra := OpTree.cell_range a s.store.nodes.size
+    have hrb := OpTree.cell_range b (s.store.nodes.size + a.leaves)
     have ⟨_, hfa, hta⟩ := find_bounds st2 _ t hi12 (a.cell s.store.nodes.size) hra.1 (by omega)
     have ⟨hfb, _, htb⟩ := find_bounds st2 _ t hi2 (b.cell (s.store.nodes.size + a.leaves))
       hrb.1 (by omega)
@@ -588,13 +422,13 @@ theorem elabFuncWithBody_shaped (cfg : Config) (env : ModuleEnv) (t : Silmaril.W
     intro b; simp [retagLastBlock, divergentInferredBlock, OpTree.typedAt_cells hsh]
   have hc := OpTree.typedAt_cells hsh s.store.nodes.size
   -- the two cells the end checks
-  have hrlt := lt_size_of_get' s.store r _ hr
+  have hrlt := lt_size_of_get s.store r _ hr
   have hr' : st'.get r = .valtype ⟨Convert.numType (.int t), none⟩ := by
     rw [← get_prefix s.store st' hds r hrlt
       (Nat.lt_of_lt_of_le hrlt (by omega)) (fun i hi => (hag i (Nat.lt_of_le_of_lt hi hrlt)).symm)]
     exact hr
   have hv := (find_bounds st' s.store.nodes.size _ hinv (e.cell s.store.nodes.size)
-    (cell_range' e _).1 (by have := (cell_range' e s.store.nodes.size).2; omega)).2.2
+    (OpTree.cell_range e _).1 (by have := (OpTree.cell_range e s.store.nodes.size).2; omega)).2.2
   simp only [bind, StateT.bind, pure, StateT.pure, Except.pure, Except.bind, StateT.modifyGet,
     List.tail_cons, ReaderT.pure, ReaderT.bind, hret, Bool.false_eq_true, ↓reduceIte,
     Array.size_singleton, List.length_singleton, beq_self_eq_true]
