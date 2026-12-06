@@ -7,6 +7,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Orde
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
@@ -80,17 +81,22 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   checkAligned (scope (!b)) c.reader.source po
   let some derived := walkDerivedCache tables (condition b) true 128 chain.body.spine |
     throw (IO.userError "derived reader output")
-  -- Receipt-derived lookup surrogate for comparison, not a capture of the
-  -- final map. V1 has no parent entries or raw addr/data observations.
-  let m : Bmc.Preexec.ActionMap.Table := fun i =>
-    (skeleton.rows.find? (·.id == i)).map (fun a => ⟨a.id,a.thread⟩)
-  let some anyReader := skeleton.rows.find? (fun a => readerIds.contains a.id) |
-    throw (IO.userError "ordinary reader thread")
-  let globals : List Row := (skeleton.rows.filter fun a => !readerIds.contains a.id).map (fun a => ⟨a.id,a.thread⟩)
-  let globalProd := Projected.restrict (globals.map Row.id) skeleton.rawPo
-  let input := readerInput globals globalProd derived anyReader.thread
-    ⟨[],[],skeleton.rawCtrl⟩
-  let some proj := Bmc.Preexec.ActionMap.project m (fun _ => none) skeleton.initialThread
+  -- Build the map from independently observed leaf emissions and the
+  -- pinned initial/current TIDs, not the skeleton projection's rows.
+  let globalEmit p := ((es.find? fun e => e.identity.root == .initializer &&
+    e.identity.key == c.projection.global.name.key && e.identity.path == p)).map Emission.aid
+  let some alloc := globalEmit (Stage.path .create) | throw (IO.userError "allocation emission")
+  let some store := globalEmit (Stage.path .store) | throw (IO.userError "initializer store emission")
+  let some seed := Bmc.GlobalScalarInit.MapWrites.initializer globalEmit (-1) 0 |
+    throw (IO.userError "initializer map writes")
+  let some tree := Order.resolve (scope b) 128 [] c.reader.source | throw (IO.userError "map-write reader tree")
+  let some table := ActionCache.derive (scope b) 128 [] c.reader.source | throw (IO.userError "map-write cache")
+  let some finalMap := MapWrites.replay 0 table.cache seed tree | throw (IO.userError "reader map writes")
+  let m := Bmc.Preexec.ActionMap.Writes.roles finalMap
+  unless skeleton.rows.all (fun a => m a.id == some ⟨a.id,a.thread⟩) do
+    throw (IO.userError "map roles disagree with receipt")
+  let input := readerInput [⟨alloc,-1⟩,⟨store,0⟩] [(alloc,store)] derived 0 ⟨[],[],skeleton.rawCtrl⟩
+  let some proj := Bmc.Preexec.ActionMap.project m (fun _ => none) (-1)
       input.actions input.prod input.deps | throw (IO.userError "receipt projection")
   unless input.prod == skeleton.rawPo && proj.initial.map Row.id == skeleton.initial &&
       proj.ordinary.map Row.id == skeleton.ordinary && proj.po == skeleton.po &&
@@ -99,9 +105,8 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
     throw (IO.userError "prefix-suffix producer composition")
   unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")
-  -- No order-tree read requirements are used to construct the cache.
-  let some log := ActionCache.derive (scope b) 128 [] c.reader.source | throw (IO.userError "cache derivation")
-  let cache := ActionCache.Table.cache log
+  -- No order-tree read requirements were used to construct the cache.
+  let cache := table.cache
   let t := { tables with children := cache }
   let some computed := walkComputedSuffix t inline (condition b) 128 chain.body.spine |
     throw (IO.userError "computed reader order")

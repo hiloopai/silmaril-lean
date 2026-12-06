@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.Preexec.ActionMap.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
 
 open Silmaril.Cerberus.Bmc.Preexec.ActionMap
 
@@ -38,3 +39,19 @@ private meta def finalMap : Table
   unless (project aliasMap parents (-1) actions po ⟨[],[],[(8,2)]⟩).any
       (fun p => p.deps.ctrl == [(1,2)]) do
     throw (IO.userError "dependency membership used unresolved keys")
+
+#eval show IO Unit from do
+  let seed := Writes.install (fun _ => none) [⟨⟨1,-1⟩,false⟩,⟨⟨2,0⟩,false⟩]
+  let some promoted := Writes.stepIds seed true [1] [2] | throw (IO.userError "strong rewrite")
+  unless promoted 1 == some ⟨⟨1,-1⟩,true⟩ && promoted 2 == seed 2 do
+    throw (IO.userError "promotion changed the primitive role or right entry")
+  unless (Writes.stepIds seed false [1] [99]).isNone do
+    throw (IO.userError "weak sequence skipped the right lookup")
+  let noCache := fun _ => none
+  let readReplay := Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.replay
+  -- Malformed cross-scope reuse really replaces the old role. The scoped
+  -- theorem excludes it; the lower-level map step does not hide it.
+  unless (readReplay 0 noCache seed (.leaf 1 true)).any (fun m => Writes.roles m 1 == some ⟨1,0⟩) do
+    throw (IO.userError "reader install did not overwrite its key")
+  unless (readReplay 0 noCache seed (.join (.leaf 1 true) (.leaf 1 false))).isNone do
+    throw (IO.userError "reader emission collision accepted")
