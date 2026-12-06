@@ -4,7 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Num.Defs
 
 @[expose] public section
 
-/-! # One exported numeric constant, at every scalar type
+/-! # The canonical `run()` constant module, at every numeric type
 
 For a Wasm numeric type `t` (`i32`, `i64`, `f32` or `f64`) and a bit pattern `b` of its width:
 

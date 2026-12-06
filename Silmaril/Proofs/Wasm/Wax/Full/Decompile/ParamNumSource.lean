@@ -9,7 +9,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Num.Thms
 
 @[expose] public section
 
-/-! # Proofs: the source prefix of every exported numeric constant
+/-! # Proofs: the source prefix of the canonical `run()` constant module, at every numeric type
 
 By cases on the type, from the four per-type theorems: `sourcePrefix_constI32`,
 `sourcePrefix_constI64`, `sourcePrefix_constF32` and `sourcePrefix_constF64`. At `i32` the module
