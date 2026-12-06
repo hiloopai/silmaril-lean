@@ -9,8 +9,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Num.Defs
 
 `CTree t` extends `OpTree`. A leaf is either a parameter `param k` (`k : Fin 2`) or a constant
 `lit b` for any bit pattern `b : BitVec t.width`, and a node is `bin o a b` for any integer binary
-operator. `CTree.code t c` is the post-order stack code: `local.get k`, `t.const b`, and the code
-of `a`, then the code of `b`, then `t.o`. The module is the existing `treeMod t (c.code t)`.
+operator. `c.code` is the post-order stack code: `local.get k`, `t.const b`, and the code
+of `a`, then the code of `b`, then `t.o`. The module is the existing `treeMod t c.code`.
 
 The expected Wax AST is stated explicitly, without referring to the production literal printer.
 A constant leaf is `litWax t b`:

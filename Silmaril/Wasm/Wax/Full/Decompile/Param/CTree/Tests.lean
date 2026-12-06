@@ -50,7 +50,8 @@ def text (t : Silmaril.Wasm.IntType) (c : CTree t) : String :=
   | .ok a => (Render.render a).toOption.getD "render error"
   | .error _ => "decompile error"
 
-#guard (text .i32 (.bin .add (.param 0) (.lit (BitVec.intMin 32)))).contains '-'
+#guard text .i32 (.bin .add (.param 0) (.lit (BitVec.intMin 32))) ==
+  "type t_0 = fn(i32, i32) -> i32;\n#[export = \"run\"]\nfn f_0: t_0(x_0: i32, x_1: i32) -> i32 {\n    x_0 + -2147483648;\n}\n"
 #guard text .i64 (.bin .shl (.lit 3) (.param 1)) ==
   "type t_0 = fn(i64, i64) -> i64;\n#[export = \"run\"]\nfn f_0: t_0(x_0: i64, x_1: i64) -> i64 {\n    (3 : i64) << x_1;\n}\n"
 
