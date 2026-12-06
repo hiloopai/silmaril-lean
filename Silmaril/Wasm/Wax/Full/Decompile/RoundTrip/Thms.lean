@@ -16,6 +16,8 @@ theorem pipeline_eq_compileCore (m : Wasm.Module) (d : Module Loc) (s : String) 
     (hp : Full.parseString s = .ok p) :
     pipeline m = compileCore p := by
   unfold pipeline
-  rw [hd, hr, hp]
+  simp only [hd, Except.mapError, Except.bind]
+  rw [hr]
+  simp only [hp, Except.mapError, Except.bind]
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
