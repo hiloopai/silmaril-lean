@@ -18,10 +18,12 @@ structure Declaration where
   domain : List Nat
   range : Nat
   parameters : List SE
+  deriving BEq
 
 inductive Node where
   | int (value : Int)
   | app (declaration : Nat) (args : List Nat)
+  deriving BEq
 
 structure Row where
   aid : Nat
@@ -31,12 +33,14 @@ structure Row where
   guard : Nat
   pointer : Nat
   value : Nat
+  deriving BEq
 
 structure Assertion where
   aid : Nat
   genericSlot : Nat
   queueSlot : Nat
   term : Nat
+  deriving BEq
 
 structure Capture where
   functionKey : Nat
@@ -49,6 +53,7 @@ structure Capture where
   sorts : Array AstSort
   decls : Array Declaration
   terms : Array Node
+  deriving BEq
 
 private def integer : SE → Option Int
   | .atom s => s.toInt?

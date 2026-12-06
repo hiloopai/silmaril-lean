@@ -11,6 +11,7 @@ bounds=false
 same_loc=false
 pointer_support=false
 write_payload=false
+exact_rf=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
@@ -21,10 +22,11 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
+  --write-payload|--exact-rf) [[ $1 != --exact-rf ]] || exact_rf=true
+    branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -49,6 +51,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $exact_rf; then
+      rf_patch="$root/tools/cerberus-bmc/exact-rf-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$rf_patch")
+    fi
     if $write_payload; then
       payload_patch="$root/tools/cerberus-bmc/write-payload-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$payload_patch")
@@ -120,6 +126,7 @@ if $bounds; then patches+=("$bounds_patch"); fi
 if $same_loc; then patches+=("$same_loc_patch"); fi
 if $pointer_support; then patches+=("$pointer_patch"); fi
 if $write_payload; then patches+=("$payload_patch"); fi
+if $exact_rf; then patches+=("$rf_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -127,7 +134,10 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1 SILMARIL_BMC_TARGET_BOUNDS_V1 SILMARIL_BMC_SAME_LOC_V1 SILMARIL_BMC_POINTER_SUPPORT_V1 SILMARIL_BMC_WRITE_PAYLOAD_V1 SILMARIL_BMC_EXACT_RF_V1
+if $exact_rf; then
+  export SILMARIL_BMC_EXACT_RF_V1=rf.sexp
+fi
 if $write_payload; then
   export SILMARIL_BMC_WRITE_PAYLOAD_V1=payload.sexp
 fi
@@ -214,5 +224,10 @@ if $write_payload; then
   sha256sum payload.sexp >> outputs.sha256
   cmp -- payload.sexp "$root/tests/cerberus/fixtures/global-reader-branch-write-payload-v1.sexp"
   printf 'Write-payload capture matches the checked fixture: %s\n' "$out/payload.sexp"
+fi
+if $exact_rf; then
+  sha256sum rf.sexp >> outputs.sha256
+  cmp -- rf.sexp "$root/tests/cerberus/fixtures/global-reader-branch-exact-rf-v1.sexp"
+  printf 'Exact RF capture matches the checked fixture: %s\n' "$out/rf.sexp"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"

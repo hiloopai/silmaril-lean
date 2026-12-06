@@ -1,0 +1,101 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -442,11 +442,12 @@
+   type row = int * int * string * Expr.expr * Expr.expr * Expr.expr * Expr.expr
+   type group = string * (int * Expr.expr) list
+   type location = int * int * Expr.expr
+-  let report : (row list * group list * location list * Expr.expr list * int) option ref = ref None
++  let report : (row list * group list * location list * Expr.expr list * int * Sort.sort * FuncDecl.func_decl) option ref = ref None
+   let enabled () = Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" <> None ||
+     Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" <> None ||
+     Sys.getenv_opt "SILMARIL_BMC_POINTER_SUPPORT_V1" <> None ||
+-    Sys.getenv_opt "SILMARIL_BMC_WRITE_PAYLOAD_V1" <> None
++    Sys.getenv_opt "SILMARIL_BMC_WRITE_PAYLOAD_V1" <> None ||
++    Sys.getenv_opt "SILMARIL_BMC_EXACT_RF_V1" <> None
+   let reset () = report := None
+   let reject what = failwith ("memory assertions v1: unsupported " ^ what)
+   let packed f xs = "(" ^ String.concat " " (List.map f xs) ^ ")"
+@@ -522,7 +523,7 @@
+       if (aid = 0 && cs <> []) || (aid <> 0 && List.length cs <> 6) then reject "payload constant inventory";
+       List.sort (fun (_,a,_,_,_) (_,b,_,_,_) -> Int.compare a b) (List.map (find aid) cs)) rows
+
+-  let emit_one ?pointer ?payload path fn prefix queue rows groups locations generic common_count =
++  let emit_one ?pointer ?payload ?rf path fn prefix queue rows groups locations generic common_count =
+       let local table key add = match Hashtbl.find_opt table key with
+         | Some id -> id
+         | None ->
+@@ -591,6 +592,22 @@
+       let rows_wire = tack "rows" [packed row rows] in
+       let groups_wire groups = packed (fun (name, xs) -> tack name [packed (fun (aid,e) ->
+         packed Fun.id (string_of_int aid :: assertion e)) xs]) groups in
++      let event_inventory () = match rf with
++        | None -> []
++        | Some (s, inv) ->
++          if List.length (FuncDecl.get_domain inv) <> 1 ||
++             not (Sort.equal (List.hd (FuncDecl.get_domain inv)) s) ||
++             not (Sort.equal (FuncDecl.get_range inv) s) then reject "rf_inv Event signature";
++          let constructors = Datatype.get_constructors s in
++          if List.length constructors <> Datatype.get_num_constructors s ||
++             List.exists (fun d -> FuncDecl.get_arity d <> 0) constructors then reject "Event inventory";
++          let row_decls = List.map (fun (_,_,_,e,_,_,_) -> Expr.get_func_decl e) rows in
++          if List.length row_decls <> List.length constructors ||
++             not (List.for_all (fun d -> List.length (List.filter (FuncDecl.equal d) row_decls) = 1)
++               constructors) then reject "Event constructor identity";
++          let sort_id = sort s and inv_id = decl inv in
++          let ctor_ids = List.map (fun d -> string_of_int (decl d)) constructors in
++          [tack "inventory" [string_of_int sort_id; string_of_int inv_id; packed Fun.id ctor_ids]] in
+       let header, payload = match payload, pointer, locations with
+         | Some (raw,queued), None, None ->
+           let ps = write_payload_bindings rows groups raw queued in
+@@ -608,24 +625,26 @@
+             [string_of_int (List.length raw); producers_wire;
+              groups_wire (List.filter (fun (k,_) -> k = "base" || k = "max") groups)]
+         | None, Some _, Some _ -> reject "mixed capture"
+-        | None, None, None -> "(memory-assertions-v1", tack "groups" [groups_wire groups]
++        | None, None, None -> (match rf with Some _ -> "(exact-rf-v1" | None -> "(memory-assertions-v1"),
++          tack "groups" [groups_wire groups]
+         | None, None, Some ps -> "(same-loc-v1", tack "pairs" [packed (fun (a,b,e) ->
+           packed Fun.id (string_of_int a :: string_of_int b :: assertion e)) ps] in
++      let inventory = event_inventory () in
+       let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+       let number name x = tack name [string_of_int x] in
+-      let wire = String.concat "\n" [header;
++      let wire = String.concat "\n" ([header;
+         "(stage generic-cat-after-construction-before-solver-add)";
+         "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
+         number "function-key" (symbol_to_int fn);
+         tack "queue" (List.map string_of_int [prefix; common_count; List.length generic; Array.length queue]);
+-        rows_wire; payload; table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
++        rows_wire; payload] @ inventory @ [table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"]) in
+       if String.length wire > 128 * 1024 then reject "size";
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)
+
+   let emit ?guard_bindings fn prefix generated queue =
+     if enabled () then begin
+-      let rows, groups, locations, generic, common_count = match !report with
++      let rows, groups, locations, generic, common_count, event_sort, rf_inv = match !report with
+         | Some r -> r | None -> reject "non-GenericModel path" in
+       reset ();
+       if List.map ast_id generic <> List.map ast_id generated then reject "GenericModel queue identity";
+@@ -640,7 +659,10 @@
+       (match Sys.getenv_opt "SILMARIL_BMC_WRITE_PAYLOAD_V1", guard_bindings with
+        | None, _ -> ()
+        | Some path, Some payload -> emit_one ~payload path fn prefix queue rows groups None generic common_count
+-       | Some _, None -> reject "missing actual payload BmcBind lists")
++       | Some _, None -> reject "missing actual payload BmcBind lists");
++      (match Sys.getenv_opt "SILMARIL_BMC_EXACT_RF_V1" with
++       | None -> () | Some path -> emit_one ~rf:(event_sort,rf_inv) path fn prefix queue rows groups
++           None generic common_count)
+     end
+ end
+
+@@ -2737,7 +2759,7 @@
+     (match common.memory_observation with
+      | Some (rows, groups, locations) ->
+        MemoryAssertionCapture.report := Some (rows, groups, locations, assertions,
+-         List.length (gen_all_assertions common))
++         List.length (gen_all_assertions common), common.event_sort, common.decls.rf_inv)
+      | None -> ());
+     {model with assertions = Some assertions;
+                 (*undefs     = M.undefs*)}
