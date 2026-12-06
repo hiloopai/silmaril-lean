@@ -23,6 +23,15 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.IndirectCall.Readbac
 
 `IndirectIndicesInScope` is index scope only (tables and declared function types), not
 validation, and no read-back theorem assumes it.
+
+**What is read back.**
+* The step, tree, `parseCanonical_*` and `parseSupported_*` theorems are **S-expression**
+  read-back: from a `Text.SExp` tree to a module. They say nothing about strings.
+* `canonicalReadback_ind` and `canonicalReadback_table` go module, tree, text, tree, module. The
+  text step is the general `renderModule_exec_total`: *some* rendered text lexes back to the same
+  tree. No theorem names that text.
+* The concrete strings in `IndirectCall/Example` are executable `#guard`s on the renderer's output
+  only: they are not kernel-checked, and they do not parse or lex the string.
 -/
 
 @[expose] public section
@@ -83,7 +92,8 @@ theorem type0_funcTypeAt : FuncTypeAt indirectModule ty0 :=
 theorem profile_ind : WatProfile indirectModule :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.profile_ind
 
-/-- **Exact round trip** through canonical Core WAT. -/
+/-- **Exact round trip** through canonical Core WAT: module, tree, text, tree, module.
+The text is the existential one from `renderModule_exec_total`; no theorem fixes the string. -/
 theorem canonicalReadback_ind : canonicalReadback? indirectModule = some indirectModule :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalReadback_ind
 
@@ -110,7 +120,8 @@ theorem parseSupported_table : parseSupported? tableTree = some tableModule :=
 theorem profile_table : WatProfile tableModule :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.profile_table
 
-/-- **Exact read-back of the in-scope case** through canonical Core WAT. -/
+/-- **Exact read-back of the in-scope case** through canonical Core WAT (fallback path).
+The text is the existential one from `renderModule_exec_total`; no theorem fixes the string. -/
 theorem canonicalReadback_table : canonicalReadback? tableModule = some tableModule :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.canonicalReadback_table
 

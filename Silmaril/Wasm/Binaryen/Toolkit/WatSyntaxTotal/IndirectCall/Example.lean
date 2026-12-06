@@ -7,7 +7,9 @@ public meta import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.IndirectCall.De
 /-! # Explicit-index indirect and tail calls: executable text pin
 
 The renderer is not evaluated in the kernel, so the canonical texts of the syntax-only and the
-in-scope witness are pinned executably. -/
+in-scope witness are pinned executably. These `#guard`s pin **rendering only**: they do not lex or
+parse the string, and they are not theorems. The read-back theorems in `IndirectCall/Thms` are
+S-expression read-back, plus the general existential text step `renderModule_exec_total`. -/
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total.IndirectCall.Example
 

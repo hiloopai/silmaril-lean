@@ -18,12 +18,12 @@ namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
 open Silmaril Silmaril.Wasm Silmaril.Wasm.Binaryen.Toolkit
 
-/-- `parseSupported?`'s composition with the disabled policy `{}`; production equals it here. -/
+/-- `parseSupported?`'s composition with the disabled policy `{}`: the former production. -/
 def legacySupported? (x : Text.SExp) : Option Wasm.Module :=
   supportedWith (fun x => Wat.parseCanonical? x) x
 
-/-- The candidate composition: `parseSupported?`'s shape with `CanonicalPolicy.extended`.
-Production does not use it here (`parseSupported?_eq_legacySupported`). -/
+/-- `parseSupported?`'s composition with `CanonicalPolicy.extended`; production equals it
+(`parseSupported?_eq_extendedSupported`). -/
 def extendedSupported? (x : Text.SExp) : Option Wasm.Module :=
   supportedWith (fun x => Wat.parseCanonicalWith? .extended x) x
 

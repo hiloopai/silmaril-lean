@@ -156,7 +156,8 @@ theorem profile_ind : WatProfile indirectModule := by
     · exact .leaf (.localGet _)
     · exact .returnCallIndirect _ type0_funcTypeAt
 
-/-- **Exact round trip** through canonical Core WAT, read back on the extended canonical path. -/
+/-- **Exact round trip** through canonical Core WAT, on the extended canonical path.
+The text is the existential one from `renderModule_exec_total`; no theorem fixes the string. -/
 theorem canonicalReadback_ind : canonicalReadback? indirectModule = some indirectModule := by
   obtain ⟨x, text, hx, ht, hlex⟩ := Wat.Total.renderModule_exec_total profile_ind
   rw [syntax_ind] at hx
@@ -256,7 +257,8 @@ theorem profile_table : WatProfile tableModule := by
     · exact .leaf (.localGet _)
     · exact .returnCallIndirect _ type0_funcTypeAt_table
 
-/-- **Exact read-back of the in-scope case** through canonical Core WAT (fallback path). -/
+/-- **Exact read-back of the in-scope case** through canonical Core WAT (fallback path).
+The text is the existential one from `renderModule_exec_total`; no theorem fixes the string. -/
 theorem canonicalReadback_table : canonicalReadback? tableModule = some tableModule := by
   obtain ⟨x, text, hx, ht, hlex⟩ := Wat.Total.renderModule_exec_total profile_table
   rw [syntax_table] at hx
