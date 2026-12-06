@@ -799,8 +799,37 @@ That production render followed by `lex` yields `e.kinds p` remains a separate o
 `OpTreeParse.Tests` checks it on complete enumerations: all trees of depth at most 1 over every
 operator, and all trees of depth at most 2 over `-`, `*` and `.rotl`. On each, lexing gives
 exactly the modeled kinds around the expression, and `parseString` gives `treeAst t e` up to
-locations. The statement, function field and module around the expression are not lifted
-here, and no full round trip is claimed.
+locations. The lift to the statement, function field and module, including the fuel those
+callers pass down, is the next subsection. No full round trip is claimed.
+
+### Parsing the operator-tree module back, and the conditional source prefix
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeModuleParse` lifts the expression theorem to the
+whole module. `treeKinds t e` (proof-free) models the token-kind sequence of the rendered
+`treeAst t e`. `Task.renderLexTree` is what links it to production code:
+
+* `type t_0 = fn(T, T) -> T;`;
+* `#[export = "run"] fn f_0: t_0(x_0: T, x_1: T) -> T { <OpTree.kinds 0 e>; }`;
+* the end of file.
+
+`parseTokens_treeKinds` proves that production `parseTokens` of any token array with these
+kinds, at any locations, returns `treeAst t e` up to locations. The proof adds field-level
+parser lemmas for the type line's unnamed parameters, the header's named parameters and the
+expression statement, then runs the module loop.
+
+The open step is stated exactly, as `Task.renderLexTree t e`: production `render` prints
+`treeAst t e`, and production `lex` reads the text as `treeKinds t e`. With it as an explicit
+hypothesis:
+
+* `parseString_render_treeAst_of`: parsing the rendered text gives `treeAst t e` up to
+  locations;
+* `sourcePrefix_treeMod_of`: the production source prefix (decompile, render, parse) of
+  `treeMod t (e.code t)` is `treeAst t e` up to locations.
+
+No other hypothesis is needed. Fuel is discharged inside the proof: the field lemmas give the
+expression its local fuel from production `parseTokens`. `OpTreeModuleParse.Tests` checks the
+obligation on complete enumerations of small trees, as executable regressions. Lowering, and a
+proof of the render/lex obligation, are not covered.
 
 ## Input stage
 
