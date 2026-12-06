@@ -112,11 +112,69 @@ def finish (cap : Nat) (out : Array Config) : List Config → Except Exit (List 
     if cap < out.size + 1 then .error (.cap (out.size + 1))
     else finish cap (out.push ρ) rest
 
+theorem greedyAcceptSnd {α β : Type} [BEq β] (key : α → β)
+    (seenList : List β) (k : α) (ks : List α)
+    (hmem : seenList.contains (key k) = false) :
+    (greedyFrom key seenList (k :: ks)).2 =
+      k :: (greedyFrom key (key k :: seenList) ks).2 := by
+  simp only [greedyFrom, hmem]
+  cases hg : greedyFrom key (key k :: seenList) ks <;> rfl
+
 theorem finish_cons (cap : Nat) (out : Array Config) (ρ : Config) (rest : List Config) :
     finish cap out (ρ :: rest) =
       if cap < out.size + 1 then .error (.cap (out.size + 1))
       else finish cap (out.push ρ) rest := by
   rfl
+
+theorem explore_eq_finish_greedy (vs : Vars) (conds : List Cond) (cap : Nat)
+    (candidates : List Nat) (seen : Std.HashSet (List Bool))
+    (seenList : List (List Bool)) (out : Array Config)
+    (hseen : SeenExt seen seenList) :
+    explore vs conds cap candidates seen out =
+      finish cap out ((greedyFrom (fun k => outcomes vs conds (decode vs k)) seenList candidates).2.map
+        (decode vs)) := by
+  induction candidates generalizing seen seenList out with
+  | nil => simp [explore, finish, greedyFrom]
+  | cons k ks ih =>
+    let v := outcomes vs conds (decode vs k)
+    by_cases hm : seen.contains v = true
+    · have hl : seenList.contains v = true := (hseen v).1 hm
+      have hskip : greedyFrom (fun k => outcomes vs conds (decode vs k)) seenList (k :: ks) =
+          greedyFrom (fun k => outcomes vs conds (decode vs k)) seenList ks := by
+        simp only [greedyFrom]
+        rw [show seenList.contains (outcomes vs conds (decode vs k)) = true by simpa [v] using hl]
+        simp
+      rw [hskip]
+      simp only [explore]
+      rw [show outcomes vs conds (decode vs k) = v by rfl]
+      simp [hm]
+      exact ih seen seenList out hseen
+    · have hm0 : seen.contains v = false := by
+        cases h : seen.contains v with
+        | false => simp_all
+        | true => exact False.elim (hm h)
+      have hl0 : seenList.contains v = false := by
+        cases h : seenList.contains v with
+        | false => simp_all
+        | true =>
+          have bad := (hseen v).2 h
+          rw [hm0] at bad
+          cases bad
+      have hseen' := seenExt_insert seen seenList v hseen
+      have hacc : (greedyFrom (fun k => outcomes vs conds (decode vs k)) seenList
+          (k :: ks)).2 =
+          k :: (greedyFrom (fun k => outcomes vs conds (decode vs k)) (v :: seenList) ks).2 := by
+        simpa [v] using greedyAcceptSnd
+          (fun k => outcomes vs conds (decode vs k)) seenList k ks hl0
+      rw [hacc, List.map_cons, finish_cons]
+      by_cases hcap : cap < out.size + 1
+      · simp only [explore]
+        rw [show outcomes vs conds (decode vs k) = v by rfl]
+        simp [hm0, hcap]
+      · simp only [explore]
+        rw [show outcomes vs conds (decode vs k) = v by rfl]
+        simp [hm0, hcap]
+        rw [ih (seen.insert v) (v :: seenList) (out.push (decode vs k)) hseen']
 
 set_option linter.unusedSimpArgs false in
 theorem finish_spec : ∀ (cap : Nat) (out : Array Config) (xs : List Config),
@@ -153,6 +211,17 @@ theorem finish_spec : ∀ (cap : Nat) (out : Array Config) (xs : List Config),
           simp [hcap, hover', hmax, hmax', hfirst, hfirst', htail,
             Array.size_push, Array.toList_push, List.length_cons, List.append_assoc]
           rw [show out.size + 1 + rest.length = out.size + (rest.length + 1) by omega]
+
+theorem explore_eq_spec (vs : Vars) (conds : List Cond) (cap : Nat)
+    (candidates : List Nat) (seen : Std.HashSet (List Bool))
+    (seenList : List (List Bool)) (out : Array Config)
+    (hseen : SeenExt seen seenList) :
+    explore vs conds cap candidates seen out =
+      exploreSpec vs conds cap candidates seenList out := by
+  rw [explore_eq_finish_greedy vs conds cap candidates seen seenList out hseen]
+  simp only [exploreSpec]
+  rw [finish_spec]
+  simp [List.length_map]
 
 /- The direct whole-stream specification is defined above and proved here for
 the duplicate-only stream. The universal accepted-key induction remains the

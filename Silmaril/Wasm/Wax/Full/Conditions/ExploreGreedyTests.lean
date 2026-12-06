@@ -68,6 +68,12 @@ example : explore vars [condA] 0 [0, 2] (Std.HashSet.insert emptySeen [false]) #
       simp [show outcomes vars [condA] (decode vars 2) = [false] by decide]
     · cases h
 
+example : explore vars [condA] 2 [0, 1] emptySeen #[] =
+    exploreSpec vars [condA] 2 [0, 1] [] #[] := by
+  apply explore_eq_spec
+  intro v
+  simp [emptySeen]
+
 #guard match explore vars [condA] 0 [0, 2] (Std.HashSet.insert emptySeen [false])
     #[decode vars 7] with
   | .ok [ρ] => ρ == decode vars 7
