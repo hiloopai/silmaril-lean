@@ -1,0 +1,77 @@
+module
+
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.ParentScope.Thms
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Inline.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Defs
+
+public section
+
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.Scoped
+
+open CoreAdapter Continuation
+
+/-- Supplies outside the scoped producer. The caller provides occurrence
+UIDs and singleton action emissions, evaluated conditions, and the pure
+occurrence expansions. The incoming `tables.children` is not used. -/
+structure Inputs where
+  tables : Tables
+  globalEmit : Path → Option Nat
+  condition : Path → TypedProfile.Pure → Option Bool
+  underLimit : Bool
+  pureExpand : Path → Path → TypedProfile.Pure → Option TypedProfile.Pure
+
+/-- Expose the stages separately: guarded reader inventory and order, pre-projection
+dependencies, and the final `mk_preexec` result with the established scope. -/
+structure Result (p : TypedProfile.FileProjection) (fuel : Nat) (source : Body) where
+  scope : Scope
+  cache : ActionCache.Table
+  tree : Order.Tree
+  reader : Output
+  raw : Preexec.ActionMap.Input
+  preOrderMap : Preexec.ActionMap.Writes.Map
+  finalMap : Preexec.ActionMap.Writes.Map
+  taint : Taint.Output
+  projected : Preexec.ActionMap.Projected
+  closed : ParentScope.check p.global.shape scope fuel [] source = some ParentScope.initial
+  replayed : tree.replay cache.cache = some tree.plan
+  readerIds : reader.ids = tree.plan.ids
+  readerPo : reader.po = tree.plan.po
+  projectedBy : Preexec.ActionMap.project (Preexec.ActionMap.Writes.roles finalMap)
+    ParentScope.initial.parents (-1) raw.actions raw.prod raw.deps = some projected
+  noAsw : projected.asw = []
+
+/-- The parameter-free, single-global `do_file` slice. Compute source inline
+registration, the full guarded body and cache, and resolved order. The
+initializer's only internal edge is allocation-to-explicit-store. Read raw
+function taint from the pre-reader-order map, then project through the
+post-order map. No receipt relation or parent table is an input. -/
+def build {p loc marker ci source raw budget rows}
+    (c : Spine p loc marker ci source raw budget rows) (a : Inputs) (fuel : Nat) :
+    Option (Result p fuel source) := do
+  let entries ← Inline.reader a.tables.uid a.underLimit fuel c.readerPath c.reader.source
+  let s := a.tables.scope entries.lookup a.condition
+  let ⟨tree,ht⟩ ← (Order.resolve s fuel [] source).attach
+  let ⟨evaluated,he⟩ ← (eval s fuel [] source).attach
+  let ⟨cache,hc⟩ ← (ActionCache.derive s fuel [] source).attach
+  if nd : tree.plan.ids.Nodup then
+    let proof := ActionCache.replay_derived s fuel [] source evaluated tree cache he ht hc nd
+    let reader : Output := ⟨evaluated.actions,tree.plan.po⟩
+    let aId ← a.globalEmit (Stage.path .create)
+    let bId ← a.globalEmit (Stage.path .store)
+    if tree.plan.ids.contains aId || tree.plan.ids.contains bId then none else pure ()
+    let tid := ParentScope.initial.current
+    let seed ← GlobalScalarInit.MapWrites.initializer a.globalEmit (-1) tid
+    let preOrder := Preexec.ActionMap.Writes.install seed (MapWrites.first tid tree)
+    let taintScope : Taint.Scope := ⟨s,cache.cache,Preexec.ActionMap.Writes.roles preOrder,fun _ => none⟩
+    let deps ← Taint.walkWith taintScope a.pureExpand fuel [] (Taint.globals [p.global.name]) source
+    let m ← MapWrites.replay tid cache.cache seed tree
+    let input := readerInput [⟨aId,-1⟩,⟨bId,tid⟩] [(aId,bId)] reader tid deps.deps
+    let ⟨o,hp⟩ ← (Preexec.ActionMap.project (Preexec.ActionMap.Writes.roles m)
+      ParentScope.initial.parents (-1) input.actions input.prod input.deps).attach
+    return ⟨s,cache,tree,reader,input,preOrder,m,deps,o,ParentScope.check_of_resolve p.global.shape s fuel [] source tree ht,
+      proof.2,proof.1,rfl,hp,ParentScope.empty_asw _ _ _ _ hp⟩
+  else none
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer.Scoped

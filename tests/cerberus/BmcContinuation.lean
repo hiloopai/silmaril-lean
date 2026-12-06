@@ -7,6 +7,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.Orde
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Scoped.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
@@ -14,7 +15,7 @@ meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
-open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline walkDerivedCache readerInput)
+open TypedBranch.Prefixed.Chain.Producer (Tables walkWithSuffix walkComputedSuffix walkSourceInline walkDerivedCache)
 open Bmc.Preexec.ActionMap (Row)
 
 private meta def fixture (kind : String) :=
@@ -96,7 +97,8 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let some table := ActionCache.derive (scope b) 128 [] c.reader.source | throw (IO.userError "map-write cache")
   let some finalMap := MapWrites.replay 0 table.cache seed tree | throw (IO.userError "reader map writes")
   let m := Bmc.Preexec.ActionMap.Writes.roles finalMap
-  unless skeleton.rows.all (fun a => m a.id == some ⟨a.id,a.thread⟩) do
+  unless m alloc == some ⟨alloc,-1⟩ && m store == some ⟨store,0⟩ &&
+      skeleton.rows.all (fun a => m a.id == some ⟨a.id,a.thread⟩) do
     throw (IO.userError "map roles disagree with receipt")
   let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",
     "benchmarks/cerberus-elaboration/oracle/cast-narrow/core.sexp.gz"]}
@@ -162,13 +164,22 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let some noId := (scope b).leaf c.reader.noPath | throw (IO.userError "no emission")
   unless extra.deps.addr == readerIds.map (alloc, ·) && extra.deps.data == [(alloc,yesId),(alloc,noId)] do
     throw (IO.userError "seeded address/data candidates")
-  let input := readerInput [⟨alloc,-1⟩,⟨store,0⟩] [(alloc,store)] derived 0 raw.deps
-  let some proj := Bmc.Preexec.ActionMap.project m (fun _ => none) (-1)
-      input.actions input.prod input.deps | throw (IO.userError "receipt projection")
-  unless input.prod == skeleton.rawPo && proj.initial.map Row.id == skeleton.initial &&
-      proj.ordinary.map Row.id == skeleton.ordinary && proj.po == skeleton.po &&
-      proj.asw == skeleton.asw && proj.deps.ctrl == skeleton.ctrl do
-    throw (IO.userError "mk_preexec receipt comparison")
+  let some joined := TypedBranch.Prefixed.Chain.Producer.Scoped.build chain.body.spine
+      ⟨tables,globalEmit,condition b,true,expand⟩ 128 | throw (IO.userError "scoped projection")
+  let input := joined.raw
+  let proj := joined.projected
+  unless joined.reader == derived && input.deps == raw.deps && input.prod == skeleton.rawPo &&
+      proj.initial.map Row.id == skeleton.initial && proj.ordinary.map Row.id == skeleton.ordinary &&
+      proj.po == skeleton.po && proj.asw == skeleton.asw && proj.deps.ctrl == skeleton.ctrl do
+    throw (IO.userError "scoped mk_preexec receipt comparison")
+  -- Synthetic parallelism hidden in a virtual run child. A source-only
+  -- scan of the unexpanded procedure would miss this occurrence.
+  let forked := { scope b with inline := fun i =>
+    if i == entries.runUid then some (.mk [] (.par [entries.run])) else inline i }
+  unless ParentScope.spawns forked 128 [] c.reader.source == some [[0,1,0,1,0]] &&
+      (ParentScope.check c.projection.global.shape forked 128 [] c.reader.source).isNone &&
+      (Order.resolve forked 128 [] c.reader.source).isNone do
+    throw (IO.userError "virtual parallel scope accepted")
   let some composed := walkWithSuffix tables inline (condition b) 128 po chain.body.spine |
     throw (IO.userError "prefix-suffix producer composition")
   unless composed.actions == out.actions && composed.po == po do throw (IO.userError "composed output")
