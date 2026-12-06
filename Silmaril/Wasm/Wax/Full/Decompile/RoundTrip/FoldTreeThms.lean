@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.PrefixThms
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip.FoldTree
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip.FoldTree
 
 @[expose] public section
 
