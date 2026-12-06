@@ -574,7 +574,19 @@ def ownerParity (o : Options) (m : Module Loc) (os : Lower.OwnerScopes) (t : Tex
     if r == 0 then name0 := tr.name
     refs := refs ++ [(r, (tr.fields, pr))]
   unless t.name == name0 do return .error "the module name differs from run 0's reference"
-  return Provenance.checkOwnerParity (fun r => List.lookup r refs) t.fields prov
+  -- Generated type declarations (`<func:f>`, `<string>`) belong to the module, not to a
+  -- run: checked as a set against the union of the references'
+  -- (`Provenance.checkGenerated`), the other fields piece by piece, as before.
+  let (fs, ps, g) ← Provenance.splitGenerated t.fields prov
+  let mut refs' : List (Nat × Provenance.Reference) := []
+  let mut gs := []
+  for (r, (rf, rp)) in refs do
+    let (rf', rp', rg) ← Provenance.splitGenerated rf rp
+    refs' := refs' ++ [(r, (rf', rp'))]
+    gs := gs ++ [(r, rg)]
+  match ← Provenance.checkGenerated (Provenance.stableNames t.fields) g gs with
+  | .error msg => return .error msg
+  | .ok () => return Provenance.checkOwnerParity (fun r => List.lookup r refs') fs ps
 
 /-- How an undecided invalid combined output is reported. Upstream may reject such a
 module with a type error (its own stitched output invalid) before any refusal to emit

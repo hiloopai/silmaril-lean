@@ -156,6 +156,15 @@ FIXTURES = {
     # signature (on main the else arm took `ti`, valid but not upstream's).
     "reuse_named_nominal.wax": ["p"],
     "reuse_named_nominal_swapped.wax": ["p"],
+    # Generated type declarations in the owner-run parity (`Provenance.checkGenerated`):
+    # checked as the union of the runs' references, in hash order: nested branches with
+    # five generated types (`order_nested`), and a definition referring to a top-level
+    # alias (`alias`). A definition referring to a type declared per arm is not checked
+    # (fails closed); the isolated guard accepts it, as before (`conditional_ref`).
+    "gen_order_nested.wax": ["p", "q"],
+    "gen_alias.wax": ["p"],
+    "gen_conditional_ref.wax": ["p"],
+    "gen_conflict.wax": ["p"],
     "reuse_same_name_outside.wax": ["p"],
     "reuse_same_name_extra.wax": ["p"],
 }
@@ -168,15 +177,6 @@ UNRESOLVED_TOKEN_EXCEPTIONS = {
 
 # fixture -> the candidate's exact diagnostic line without `-D` (the reference accepts).
 EXPECT_UNSUPPORTED = {
-    # A statement-level side whose synthesized type has no declared type to reuse (no
-    # `tl`): the combined output has upstream's tokens, `(type $<func:get> …)` included
-    # (emitted from the else arm's global type), but the owner-run parity refuses it:
-    # that top-level synthesized field belongs to run 0, whose reference has none (the
-    # synthesized-types parity gap of `ord2`).
-    "reuse_replay_global_noreuse.wax": (
-        "unsupported (module): the combined output, built with upstream's owner plan, does "
-        "not match its owner runs: top level field 0: run 0's reference has another shape "
-        "(3 fields) (module lane)"),
 }
 
 # fixture -> the candidate's exact diagnostic line without `-D`, where the reference
@@ -184,6 +184,15 @@ EXPECT_UNSUPPORTED = {
 # rejection comes from its stitched output, and the candidate's combined output is not
 # known to be the same stitching, so it does not reject.
 EXPECT_GAP = {
+    # One generated name, two definitions: `mk(a: i32)` and `mk(a: i64)` in disjoint arms,
+    # each used as a value, so `<func:mk>` would be declared once for two signatures.
+    # Upstream rejects its own stitched output; here the per-run validation refuses it
+    # (unsupported) before the generated-declaration check would refuse the conflict.
+    "gen_conflict.wax": (
+        "unsupported (module): the combined output is invalid in a configuration (in a "
+        "configuration of the conditionals: type mismatch) after each configuration "
+        "type-checked on its own, with upstream's owner plan; only configurations typed "
+        "on their own reject, so this is not decided (module lane)"),
     # Same-name inline functions in disjoint branches (`i32` and `i64` results), used
     # outside both (`const f = get`, typed in the primary run), and used inside each with
     # no declared type to reuse (one extra `<func:get>` type for two signatures): upstream
@@ -387,6 +396,42 @@ REFERENCE_NONCOMMUTING = {
         "emitted at the top level of the stitched output; the `-D p` compile has no such "
         "reference",
         "(type $<func:get> (;1;) (func (result i64)))", "(type (;1;) (func))"),
+    ("gen_order_nested.wax", "p=0,q=0"): (
+        "upstream emits every generated type once, unguarded, at the end of the stitched "
+        "output, so it carries types this configuration does not refer to; its `-D` "
+        "compile does not",
+        "(type $<func:c> (;1;) (func (param $x f32) (result f32)))",
+        "(type $<func:d> (;0;) (func (param $x f64) (result f64)))"),
+    ("gen_order_nested.wax", "p=0,q=1"): (
+        "upstream emits every generated type once, unguarded, at the end of the stitched "
+        "output, so it carries types this configuration does not refer to; its `-D` "
+        "compile does not",
+        "(type $<func:c> (;1;) (func (param $x f32) (result f32)))",
+        "(type $<func:d> (;0;) (func (param $x f64) (result f64)))"),
+    ("gen_order_nested.wax", "p=1,q=0"): (
+        "upstream emits every generated type once, unguarded, at the end of the stitched "
+        "output, so it carries types this configuration does not refer to; its `-D` "
+        "compile does not",
+        "(type $<func:c> (;1;) (func (param $x f32) (result f32)))",
+        "(type $<func:d> (;0;) (func (param $x f64) (result f64)))"),
+    ("gen_order_nested.wax", "p=1,q=1"): (
+        "upstream emits every generated type once, unguarded, at the end of the stitched "
+        "output, so it carries types this configuration does not refer to; its `-D` "
+        "compile does not",
+        "(type $<func:e> (;3;) (func (param $x i32) (param $y i32) (result i32)))",
+        "(type $<func:d> (;0;) (func (param $x f64) (result f64)))"),
+    ("gen_alias.wax", "p=0"): (
+        "upstream emits every generated type once, unguarded, at the end of the stitched "
+        "output, so it carries types this configuration does not refer to; its `-D` "
+        "compile does not",
+        "(type $<func:mk> (;0;) (func (param $a i32) (result i32)))",
+        "(type $<func:nk> (;0;) (func (param $a i64) (result i64)))"),
+    ("gen_alias.wax", "p=1"): (
+        "upstream emits every generated type once, unguarded, at the end of the stitched "
+        "output, so it carries types this configuration does not refer to; its `-D` "
+        "compile does not",
+        "(type $<func:nk> (;1;) (func (param $a i64) (result i64)))",
+        "(type $<func:mk> (;0;) (func (param $a i32) (result i32)))"),
 }
 
 

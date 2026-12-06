@@ -222,4 +222,52 @@ def refsN (r0 r1 : List Text.ModuleField) : Nat → Option Reference :=
 
 end
 
+-- Generated type declarations (`checkGenerated`, `splitGenerated`, `stableNames`).
+def fnT (res : Target.ValType TIdx String) : Target.SubType TIdx String :=
+  { typ := .func ⟨#[], #[res]⟩, supertype := none, final := true }
+def genF (n : String) (st : Target.SubType TIdx String) : Text.ModuleField := .types #[(some n, st)]
+def refS : Target.ValType TIdx String := .ref ⟨false, .type (.id "s")⟩
+-- The union of the runs' declarations, in hash order: checked.
+#guard checkGenerated [] [("<func:a>", fnT .i32), ("<func:b>", fnT .i64)].reverse
+    [(0, [("<func:a>", fnT .i32)]), (1, [("<func:b>", fnT .i64)])] |>.toOption.isSome
+#guard (Lower.HashOrder.foldOrder ["<func:a>", "<func:b>"]).length == 2
+#guard checkGenerated [] ((Lower.HashOrder.foldOrder ["<func:a>", "<func:b>"]).map fun n =>
+    (n, if n == "<func:a>" then fnT .i32 else fnT .i64))
+    [(0, [("<func:a>", fnT .i32)]), (1, [("<func:b>", fnT .i64)])] == .ok (.ok ())
+-- The same name with different definitions in two runs: refused.
+#guard checkGenerated [] [("<func:get>", fnT .i32)]
+    [(0, [("<func:get>", fnT .i32)]), (1, [("<func:get>", fnT .i64)])] ==
+  .ok (.error "the generated type <func:get> has different definitions in different runs")
+-- One declaration per name; nothing from no run; every run's included.
+#guard checkGenerated [] [("<func:a>", fnT .i32), ("<func:a>", fnT .i32)] [(0, [("<func:a>", fnT .i32)])] ==
+  .ok (.error "a generated type is declared twice in the combined output")
+#guard checkGenerated [] [("<func:a>", fnT .i32)] [(0, [])] ==
+  .ok (.error "the generated types differ from the union of the runs' references")
+#guard checkGenerated [] [] [(0, [("<func:a>", fnT .i32)])] ==
+  .ok (.error "the generated types differ from the union of the runs' references")
+-- An order other than the hash table's over the union: refused.
+#guard checkGenerated [] ((Lower.HashOrder.foldOrder ["<func:a>", "<func:b>"]).reverse.map fun n =>
+    (n, if n == "<func:a>" then fnT .i32 else fnT .i64))
+    [(0, [("<func:a>", fnT .i32), ("<func:b>", fnT .i64)])] ==
+  .ok (.error "the generated types are not in the reference's hash table order")
+-- Fails closed (not checked): a definition referring to a name that is not stable, a
+-- numeric index, two union names in one hash bucket (`<func:f0>`, `<func:f3>`).
+#guard (checkGenerated [] [("<func:mk>", fnT refS)] [(0, [("<func:mk>", fnT refS)])]) matches .error _
+#guard checkGenerated ["s"] [("<func:mk>", fnT refS)] [(0, [("<func:mk>", fnT refS)])] == .ok (.ok ())
+#guard (checkGenerated ["s"] [("<func:mk>", fnT (.ref ⟨false, .type (.num 0)⟩))]
+    [(0, [("<func:mk>", fnT (.ref ⟨false, .type (.num 0)⟩))])]) matches .error _
+#guard (Lower.HashOrder.buckets ["<func:f0>", "<func:f3>"]).any (·.length > 1)
+#guard (checkGenerated [] [("<func:f0>", fnT .i32), ("<func:f3>", fnT .i32)]
+    [(0, [("<func:f0>", fnT .i32), ("<func:f3>", fnT .i32)])]) matches .error _
+-- `splitGenerated`: trailing generated declarations with leaf pieces are split off; a
+-- generated declaration before another field fails closed.
+#guard (splitGenerated [.typeAlias "w" .i32, genF "<func:a>" (fnT .i32)] [.leaf 0, .leaf 0]).toOption.map
+    (fun (fs, ps, g) => (fs.length, ps.length, g.map (·.1))) == some (1, 1, ["<func:a>"])
+#guard (splitGenerated [genF "<func:a>" (fnT .i32), .typeAlias "w" .i32] [.leaf 0, .leaf 0]) matches .error _
+-- `stableNames`: a top-level type referring to a name not declared at the top level is
+-- not stable, nor is one referring to it.
+#guard stableNames [genF "s" { typ := .struct #[(some "x", ⟨false, .value .i32⟩)], supertype := none, final := true },
+    .typeAlias "w" .i32] == ["s", "w"]
+#guard stableNames [genF "t" (fnT (.ref ⟨false, .type (.id "u")⟩)), genF "v" (fnT (.ref ⟨false, .type (.id "t")⟩))] == []
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Provenance.Tests

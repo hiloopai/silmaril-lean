@@ -657,15 +657,51 @@ Earlier runs exposed disagreements that are now fixed:
       owner scopes only). Upstream's tokens hold in either arm order, with inline
       signatures in both arms, and with nested statement conditionals
       (`reuse_replay_global_*`).
-    - Still unsupported where upstream accepts: such a side whose synthesized type has no
-      declared type to reuse (`reuse_replay_global_noreuse`). The combined output has
-      upstream's tokens, including `(type $<func:get> (func (result i64)))`, which is
-      emitted through `fieldTypeRefs` from the else arm's field-level global. The
-      refusal is owner-run parity: that top-level synthesized field belongs to run 0,
-      whose reference lowering has no `<func:get>` (3 top-level fields against 4). This
-      is the synthesized-types parity gap of `ord2`. `Instr.preorder` does not descend
-      into statement-level `(@if …)` sides, but that is not the cause here: no reachable
-      source is known that refers to a synthesized type only from such a side.
+    - Such a side whose synthesized type has no declared type to reuse
+      (`reuse_replay_global_noreuse`): accepted with upstream's tokens since generated
+      declarations are checked as a set (below). It was unsupported, because owner-run
+      parity compared the top-level `(type $<func:get> …)` with run 0's reference by
+      position.
+  - **Generated type declarations in the owner-run parity**
+    (`Provenance.checkGenerated`, called by `ownerParity`; no lowering change). A
+    generated declaration is a single-member top-level type field whose name starts with
+    `<` (`<func:f>`, `<string>`), which Wax source cannot spell, emitted after every other
+    field. Upstream records one per reference anywhere in the stitched module and emits
+    them once, unguarded, in its hash table's order, so they belong to the module, not to
+    a run. They are split off the combined output and off each run's reference
+    (`splitGenerated`), and checked as a set:
+    - one declaration per name;
+    - no conflict: a name has one definition across the combined output and every
+      reference (otherwise the module is refused);
+    - exact bidirectional union: the combined declarations are the union of the
+      references' (each included; none from no run);
+    - order: the hash table's traversal order over the union (`HashOrder.foldOrder`),
+      derived from the union, not from the output.
+
+    The other fields keep the piece-by-piece parity, and per-run validation, ownerless
+    lowering and every other gate are unchanged. The check fails closed (not checked,
+    so the isolated guard decides, as before) where equal definitions might not mean the
+    same type in every configuration, or where the set does not fix the order:
+    - a generated declaration that is not trailing;
+    - a numeric index in a definition;
+    - a definition referring to a name that is not declared at the top level outside
+      every conditional, or to such a declaration that itself refers to one
+      (`stableNames`, a fixpoint);
+    - two union names in one final hash bucket.
+
+    Evidence:
+    - the no-reuse replay, nested branches with five generated types (`ord2`,
+      `gen_order_nested`) and a definition referring to a top-level alias (`gen_alias`)
+      pass with upstream's tokens;
+    - a definition referring to a type declared per arm (`gen_conditional_ref`) fails
+      closed, and the isolated guard accepts it, as on main;
+    - one name with two definitions (`gen_conflict`) is refused by per-run validation
+      first (`EXPECT_GAP`, upstream rejects it).
+
+    Upstream's own non-commutation (its stitched output carries every generated type in
+    every configuration) is pinned separately in `REFERENCE_NONCOMMUTING`, not counted as
+    parity success. The conflict, union, order and fail-closed rules are pinned on
+    constructed declarations in `Pipeline.Provenance.Tests`.
   - **Emission:** when an instruction refers to it, or a value type of a function,
     global, table or element segment does, at any depth of `(@if …)`. Imports, tags and
     type definitions are not visited, since a synthesized name cannot be written there.

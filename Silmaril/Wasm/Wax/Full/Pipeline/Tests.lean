@@ -1336,5 +1336,21 @@ def inlineMismatchNullary : List String := [
       compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
       compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun r =>
     !isStartError r && r.toOption.isNone
+-- Generated type declarations in the owner-run parity (`Provenance.checkGenerated`), by
+-- path: the union of the runs' references, in hash order, is checked (no-reuse replay,
+-- nested order, a top-level alias); a definition referring to a type declared per arm
+-- is not checked (`.error`: the isolated guard decides, as before).
+def genNoReuse : String := "type ti = fn() -> i32;\n#[if(p)] { fn get: ti { 1; } const g = get; }\n#[else] { fn get() -> i64 { 2; } const g = get; }\nfn h() { #[if(p)] { _ = g() + 1; } #[else] { _ = g() + 2; } }\n"
+def genOrder : String := "fn a(x: i32) -> i32 { x; }\nfn b(x: i64) -> i64 { x; }\nfn c(x: f32) -> f32 { x; }\nfn d(x: f64) -> f64 { x; }\nfn e(x: i32, y: i32) -> i32 { x; }\nconst gb = b;\nconst gd = d;\n#[if(p)] {\n  const ga = a;\n  #[if(q)] { fn u1() -> i64 { return gb(1); } const gc = c; }\n  #[else] { fn u2() -> f64 { return gd(1.0); } }\n}\n#[else] { const ge = e; }\n"
+def genAlias : String := "type w = i32;\n#[if(p)] { fn mk(a: w) -> w { return a; } const g = mk; }\n#[else] { fn nk(a: i64) -> i64 { return a; } const g = nk; }\n"
+def genCondRef : String := "#[if(p)] { type s = { x: i32 }; fn mk(a: i32) -> &s { return {s| x: a}; } const g = mk; }\n#[else] { type s = { x: i64 }; fn mk(a: i32) -> &s { return {s| x: 1}; } const g = mk; }\n"
+-- `ord2`: functions used as values inside bodies (upstream's own resolved output lacks
+-- the declarative segment, so `stitch.py` cannot normalize it; its Wax WAT tokens equal
+-- upstream's).
+def genOrd2 : String := "fn a(x: i32) -> i32 { x; }\nfn b(x: i64) -> i64 { x; }\nfn c(x: f32) -> f32 { x; }\nfn d(x: f64) -> f64 { x; }\nfn e(x: i32, y: i32) -> i32 { x; }\n#[if(p)] {\n  const ga = a;\n  #[if(q)] { fn u1() -> i64 { let k = b; return k(1); } const gc = c; }\n  #[else] { fn u2() -> f64 { let k = d; return k(1.0); } }\n}\n#[else] { const ge = e; fn u3() -> i32 { let k = a; return k(2); } }\n"
+#guard [genNoReuse, genOrder, genAlias, genOrd2].all fun src => parityOf src == some (.ok (.ok ()))
+#guard match parityOf genCondRef with
+  | some (.error m) => m == "the generated type <func:mk> refers to a type whose meaning may differ between runs"
+  | _ => false
 
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests
