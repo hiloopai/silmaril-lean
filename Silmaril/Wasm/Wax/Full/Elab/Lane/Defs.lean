@@ -695,7 +695,7 @@ def endExits (reach : Bool) (stack : Array Cell) : List (Array Cell) :=
   if reach || !stack.isEmpty then [stack] else []
 
 /-- One production iteration of `seqWith`, factored only to expose its run equation to proofs. -/
-abbrev seqWithStep (recur : Instr Loc → ElabM TypedInstr)
+def seqWithStep (recur : Instr Loc → ElabM TypedInstr)
     (trailing : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr)))
     (n k : Nat) (j : Instr Loc) (out : Array TypedInstr) (stack0 : Array Cell) (poly : Bool) :
     ElabM (Array TypedInstr × Array Cell × Bool) := do
