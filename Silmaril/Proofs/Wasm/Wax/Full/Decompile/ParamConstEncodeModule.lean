@@ -1,0 +1,63 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstFixedSectionsThms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstCodeComposeThms
+public import Silmaril.Wasm.Binaryen.Exe.Encode
+
+@[expose] public section
+
+namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstEncodeModule
+
+open Silmaril.Wasm
+open Silmaril.Wasm.Binary.Core
+open Silmaril.Wasm.Binaryen.Exe
+open Silmaril.Wasm.Wax.Full.Decompile.Param
+
+theorem constI32_encodeModule_eq (b : BitVec 32) :
+    ∃ body, encExpr [.intConst .i32 b] = .ok body ∧
+      encodeModule? (constI32 b) =
+        .ok (header ++ [1, 5, 1, 0x60, 0, 1, 0x7F] ++
+          [3, 2, 1, 0] ++ [7, 7, 1, 3, 114, 117, 110, 0, 0] ++
+          ([10] ++ encU (encU 1 ++ encU ([0] ++ body).length ++
+            ([0] ++ body)).length ++
+            (encU 1 ++ encU ([0] ++ body).length ++ ([0] ++ body)))) := by
+  obtain ⟨body, hbody, hcodes, hsection⟩ := constI32_codes_section_eq b
+  obtain ⟨hty, gty, hfn, gfn, hex, gex⟩ := constI32_fixed_sections b
+  obtain ⟨him, hme, htg, hgl, htb, hel, hda, hdc⟩ :=
+    constI32_empty_encoder_inputs b
+  have g2 : encSection 2 (constI32 b).imports.length [0] = .ok [] := by
+    change encSection 2 0 [0] = .ok []
+    exact encSection_zero
+  have g4 : encSection 4 (constI32 b).tables.length [0] = .ok [] := by
+    change encSection 4 0 [0] = .ok []
+    exact encSection_zero
+  have g5 : encSection 5 (constI32 b).memories.length [0] = .ok [] := by
+    change encSection 5 0 [0] = .ok []
+    exact encSection_zero
+  have g13 : encSection 13 (constI32 b).tags.length [0] = .ok [] := by
+    change encSection 13 0 [0] = .ok []
+    exact encSection_zero
+  have g6 : encSection 6 (constI32 b).globals.length [0] = .ok [] := by
+    change encSection 6 0 [0] = .ok []
+    exact encSection_zero
+  have g8 : encSection 8 0 [] = .ok [] := encSection_zero
+  have g9 : encSection 9 (constI32 b).elems.length [0] = .ok [] := by
+    change encSection 9 0 [0] = .ok []
+    exact encSection_zero
+  have g12 : encSection 12 0 [0] = .ok [] := encSection_zero
+  have g11 : encSection 11 (constI32 b).data.length [0] = .ok [] := by
+    change encSection 11 0 [0] = .ok []
+    exact encSection_zero
+  have hc : ((true && !(constI32 b).data.isEmpty) ||
+      (codesDataIdxs ((constI32 b).funcs.map fun f => (f.locals, f.body))).isEmpty) = true := by
+    simp [constI32, codesDataIdxs, Expr.dataIdxs, Instr.dataIdxs]
+  refine ⟨body, hbody, ?_⟩
+  unfold encodeModule? encodeModuleWith?
+  simp only [constI32, List.length_cons, List.length_nil, Option.isSome_none,
+    Bool.false_eq_true, ↓reduceIte]
+  rw [ite_eq_left_of_eq_true _ _ (eq_true hc), hty, him, hfn, hme, htg, hgl,
+    hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
+    g8, g9, g12, hsection, g11]
+  simp only [bind, Except.bind, pure, Except.pure, List.append_assoc]
+
+end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstEncodeModule
