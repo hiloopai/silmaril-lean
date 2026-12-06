@@ -1,0 +1,51 @@
+module
+
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Defs
+import Silmaril.Proofs.Compiler.Core.GlobalBranch.StoreChainProducer
+
+public section
+
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
+
+open CoreAdapter Preexec
+
+/-- Every accepted prefix UID replay emits exactly the mapped prefix leaves
+with true guards. Its raw order adds the pinned sequence cross-products,
+in order, without changing any suffix guards or internal edges. -/
+theorem walk_exact {p loc marker ci source raw budget rows} (t : Tables) (ending out : Output)
+    (spine : Spine p loc marker ci source raw budget rows) (path : Path)
+    (h : walk t ending spine path = some out) :
+    ∃ ids, storeIds t spine path = some ids ∧
+      out.actions = ids.map (·, true) ++ ending.actions ∧
+      out.po = prefixPo ids ending.ids ++ ending.po :=
+  exactProof t ending out spine path h
+
+/-- A suffix leaf-emission join suffices to identify the producer IDs with
+all checked body paths, in order. The premise does not constrain prefix IDs
+or identify source UIDs with action IDs. -/
+theorem walk_inventory {p loc marker ci source raw budget rows} (t : Tables) (ending out : Output)
+    (spine : Spine p loc marker ci source raw budget rows)
+    (h : walk t ending spine [] = some out)
+    (hs : (ReaderRows spine.reader).mapM (fun r => t.leaf (spine.readerPath ++ r.1)) = some ending.ids) :
+    rows.mapM (fun r => t.leaf r.1) = some out.ids :=
+  inventoryProof t ending out spine h hs
+
+theorem fan_eq (i : ActionId) (xs : List ActionId) : fan i xs = (xs.map (i, ·)).reverse :=
+  fanProof i xs
+
+/-- The prefix contributes exactly the edges from a prefix occurrence to a
+later prefix occurrence or any suffix occurrence, even if the suffix guard
+is false. The theorem does not require numeric ordering of action IDs. -/
+theorem mem_prefixPo (i j : ActionId) (ids suffix : List ActionId) :
+    (i,j) ∈ prefixPo ids suffix ↔
+      ∃ before after, ids = before ++ i :: after ∧ j ∈ after ++ suffix :=
+  prefixPoProof i j ids suffix
+
+/-- If the resolved reader action-map entries all name the same thread, the
+`mk_preexec` same-thread filter preserves the entire prefix contribution. -/
+theorem prefix_filter (ids suffix : List ActionId) (threadOf : ActionId → ThreadId) (tid : ThreadId)
+    (h : ∀ i ∈ ids ++ suffix, threadOf i = tid) :
+    (prefixPo ids suffix).filter (fun (i,j) => threadOf i == threadOf j) = prefixPo ids suffix :=
+  prefixFilterProof ids suffix threadOf tid h
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer

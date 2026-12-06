@@ -1,0 +1,66 @@
+module
+
+public import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Defs
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
+
+open Core CoreAdapter Preexec
+
+/-- Tables for one owner/invocation. `emitted` is the singleton leaf emission,
+not the enclosing UID's transitive list. `children` is the list cached by
+`do_actions_e` and read by `do_po_e`. -/
+structure Tables where
+  uid : Path → Option Nat
+  emitted : Nat → Option ActionId
+  children : Nat → Option (List ActionId)
+
+def Tables.leaf (t : Tables) (path : Path) : Option ActionId :=
+  (t.uid path).bind t.emitted
+
+def Tables.ids (t : Tables) (path : Path) : Option (List ActionId) :=
+  (t.uid path).bind t.children
+
+/-- One already-evaluated guard per supplied action. The suffix is an explicit
+cut: its action guards and internal order are not produced by this walk. -/
+structure Output where
+  actions : List (ActionId × Bool)
+  po : Edges
+  deriving DecidableEq
+
+def Output.ids (a : Output) : List ActionId := a.actions.map Prod.fst
+
+/-- Pinned Cartesian order for the singleton left child of `Esseq`. -/
+def fan (id : ActionId) (right : List ActionId) : Edges := cartesian [id] right
+
+def prefixPo : List ActionId → List ActionId → Edges
+  | [], _ => []
+  | i :: is, suffix => fan i (is ++ suffix) ++ prefixPo is suffix
+
+/-- Replay the scalar prefix part of `do_actions_e` and `do_po_e`. A checked
+left expression is a bound store, so its drop-continuation is false and the
+right actions keep their evaluated guards. The left child is already positive.
+Only the child action-list caches are read here; the final `mk_preexec`
+action-map translation is a separate step. -/
+def walk {p loc marker ci} (t : Tables) (ending : Output) :
+    {source : Body} → {raw : Core.Dynamics.EE} → {budget : Nat} → {rows : List SourceRow} →
+      Spine p loc marker ci source raw budget rows → Path → Option Output
+  | _, _, _, _, .ending _, _ => some ending
+  | _, _, _, _, .store _ _ _ _ _ _ _ _ _ _ _ tail, path => do
+    let i ← t.leaf (path ++ [0,0])
+    let rest ← walk t ending tail (path ++ [1])
+    let l ← t.ids (path ++ [0])
+    let r ← t.ids (path ++ [1])
+    if l = [i] ∧ r = rest.ids then
+      some ⟨(i,true) :: rest.actions, cartesian l r ++ rest.po⟩
+    else none
+
+/-- Reindex prefix store paths, independently of the reducer's child UID
+caches or any Preexec IDs/ranks. -/
+def storeIds {p loc marker ci source raw budget rows}
+    (t : Tables) (spine : Spine p loc marker ci source raw budget rows) (path : Path) :
+    Option (List ActionId) :=
+  spine.stores.mapM fun s => t.leaf (path ++ s.1)
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Producer
