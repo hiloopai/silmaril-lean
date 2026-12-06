@@ -460,9 +460,10 @@ def fieldRefName? (resolve : ValType → Option ValType) (ft : FieldType) : Opti
 
 /-- The expected type an array allocation gives its operands, computed once per node. The
 array's type is resolved as `construct?` resolves it (`resolveName`): the written name, else
-the expected type the allocation itself gets (`expected`; only an enclosing struct field or
-array element gives one here, so an unwritten array typed by a return, annotation or call
-stays unresolved). It gives the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
+the expected type the allocation itself gets (`expected`). Here that comes from an enclosing
+struct field, an enclosing array's element type, or the annotation of a `let` with a single
+annotated binding (`letAnnotation?`); an unwritten array typed by a return type, a call
+parameter or a `let` with several bindings stays unresolved. It gives the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
 or only the first (`[A| e; n]`'s initial value; `holeEvents.children` lists it before the
 length). `construct?` checks those operands against `A`'s element type (`fieldValType`,
 then `expectedName` in `checked`), and the length against `i32`. The element type is read with the same lookup as
@@ -494,11 +495,14 @@ value), or `none` when that order is not known by syntax alone. It does not type
 and is not proved to match elaboration:
 * a `.struct` literal is resolved as `construct?` resolves it (`GC.TypeTable.structName?`):
   its written name, else its unique field set, else the type of the enclosing literal's field
-  it fills, or the element type of the written array it is an element (or initial value) of
+  it fills, or the element type of the array it is an element (or initial value) of
   (`arrayOperandExpected`), or the annotation of a `let` with a single annotated binding that
-  it initializes, each read with its aliases expanded (`fieldRefName? resolve`,
-  `valRefName? resolve`). Other expected types (an annotation, a call parameter, an
-  element of an unwritten array that no enclosing field or element types) are not followed, so a literal they alone resolve gives `none`;
+  it initializes (`letAnnotation?`), each read with its aliases expanded (`fieldRefName?
+  resolve`, `valRefName? resolve`). A struct literal that is itself such a `let`'s
+  initializer is modelled too, but its holes are all inside the literal, so `beforeHole`
+  never rejects that statement and `structHoles` reports it during elaboration. Other
+  expected types (a return type, a call parameter, a `let` with several bindings) are not
+  followed, so a literal they alone resolve gives `none`;
 * it gives `none` for the failures it can see by syntax and type lookup: a malformed field
   *shape* (fields not exactly the type's, each once), a name that is not a declared struct,
   and a type with a descriptor clause (allocated without one). These are failures

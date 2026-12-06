@@ -105,6 +105,10 @@ array_unwritten_let_init_value|reject|reject|before_hole|fn f() -> i32 { 1; let 
 array_let_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{U| v: 2, u: 1}, _]; 0; }
 let_call_argument|reject|position|before_hole|fn f() -> i32 { 1; let x: i32 = g({u: 2, v: 1}, _); 0; }
 let_struct_inner_hole|reject|position|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{u: 2, v: 1}]}; 0; }
+let_struct_initializer_reject|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {v: 1, u: _}; 0; }
+let_struct_initializer_reject_source|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {u: _, v: 1}; 0; }
+let_struct_initializer_field_expr|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {u: 2, v: 1 + _}; 0; }
+let_struct_initializer_accept|accept|accept|-|fn f() -> i32 { 1; let x: &U2 = {u: 2, v: _}; 0; }
 ctl_let_no_annotation|reject|reject|-|fn f() -> i32 { 1; let x = [{u: 2, v: 1}, _]; 0; }
 ctl_let_multi_binding|reject|reject|-|fn f() -> i32 { 1; let (x: &A, y: i32) = ([{u: 2, v: 1}, _], 3); 0; }
 ctl_let_scalar_annotation|reject|reject|-|fn f() -> i32 { 1; let x: i32 = [{u: 2, v: 1}, _]; 0; }

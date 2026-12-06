@@ -1475,6 +1475,15 @@ def letAt (pats : List (Option Ident × Option ValType)) (v : Instr Loc) : Instr
 #guard rejectsAt 2 (diagIn { arrModule with aliases := arrModule.aliases ++ [("RYA", tref "AY")] } []
   [int "1", letAt [(some (id "a"), some (.alias (id "RYA")))] (arrFixed none [xyAt 1 2, hh 104])])
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", letAt [(some (id "a"), none)] (arrFixed none [xyAt 1 2, hh 105])])
+-- A struct literal as the initializer: the model reads it in the annotation's order (`Y`
+-- declares `y` first) ...
+#guard (declaredOrderEvents arrModule.typeTable (resolvedValType? arrModule) none
+    (letAt [(some (id "a"), some (tref "Y"))] (xyAt 1 2))).map (·.map (·.2)) ==
+  some [locAt 2, locAt 1, l, l]
+-- ... but every hole of such a statement is inside the literal, so `structHoles` reports it
+-- during elaboration, in the same declared order: `let a: &Y = {x: _, y: 2}` at `y`'s value.
+#guard rejectsAt 2 (diagIn arrModule [] [int "1", letAt [(some (id "a"), some (tref "Y"))]
+  (lit none [fv "x" (hh 107), fv "y" (intAt 2 "2")])])
 #guard rejectsAt 1 (diagIn arrModule [] [int "1", letAt [(some (id "a"), some (tref "AY")), (some (id "b"), some .i32)]
   (e (.sequence [arrFixed none [xyAt 1 2, hh 106], int "3"]))])
 -- The length operand takes no element type (`[AY| _; {x: 1, y: 2}.x + _]`).
