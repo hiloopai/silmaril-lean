@@ -44,4 +44,16 @@ example :
     exact ⟨v, hv, by simpa [heval, st] using hs⟩
   · decide
 
+-- If the incoming state is already over budget, the first child reports leaves + 1.
+example :
+    visit.visitRegions [(x, boolInfo)] [cond] 0 0 x rest rs [] st =
+      .error (.budget 2) := by
+  apply visitRegions_fixed_seen_nonempty
+  · intro r hr
+    obtain ⟨v, hv, hs⟩ := child_fixed_seen r hr
+    have heval : eval [(x, boolInfo)] (fillFirst rest [(x, r)]) cond = true := by
+      simp [x, rest, cond, boolInfo, eval, evalAll, fillFirst]
+    exact ⟨v, hv, by simpa [heval, st] using hs⟩
+  · decide
+
 end Silmaril.Wasm.Wax.Full.Conditions.SiblingAccountingTests

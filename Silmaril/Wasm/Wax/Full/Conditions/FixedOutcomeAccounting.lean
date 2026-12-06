@@ -31,6 +31,10 @@ theorem visit_fixed_budget_error_cons
   Proofs.Wasm.Wax.Full.Conditions.FixedOutcomeAccounting.visit_fixed_budget_error_cons
     vs conds cap budget x i rest ρ st v hfixed hbudget
 
+/-- For a hypothetical nonempty sibling list whose actual children are fixed and
+already seen, production preserves `seen` and `out`, increments `leaves` per
+child, and reports the first budget error. This does not establish reachability
+or permit eliminating a production subtree. -/
 theorem visitRegions_fixed_seen_nonempty
     (vs : Vars) (conds : List Cond) (cap budget : Nat)
     (x : String) (rest : List (String × VarInfo)) (rs : List Region)
