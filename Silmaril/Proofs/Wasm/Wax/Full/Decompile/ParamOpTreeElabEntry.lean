@@ -4,6 +4,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Defs
 public import Silmaril.Wasm.Wax.Full.Relocate.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 
+set_option linter.unusedSimpArgs false
+
 @[expose] public section
 
 /-! # Proofs: production `elabFuncWith` on rotation-free operator-tree bodies
