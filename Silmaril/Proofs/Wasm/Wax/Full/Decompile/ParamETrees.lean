@@ -145,6 +145,14 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
           (reifies_etreeIn fs hlen s hps C hloc hfun c _ hbc.2)
       · cases h
     · cases h
+  | .funop t o a, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i haf
+      simp only [Option.some.injEq] at h
+      subst h
+      exact reifies_funop o (reifies_etreeIn fs hlen s hps C hloc hfun a _ haf.1) haf.2
+    · cases h
   | .call j args, r, h => by
     simp only [ETree.ty?] at h
     split at h

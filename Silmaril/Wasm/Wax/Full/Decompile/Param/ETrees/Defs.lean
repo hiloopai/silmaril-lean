@@ -21,6 +21,10 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
   `fcmpWax o a b`;
 * `icmp t o a b`: an integer comparison at type `t`, with an `i32` result (`icmpWax`);
 * `eqz t a`: `eqz` at type `t`, with an `i32` result (`eqzWax`);
+* `funop t o a`: a float unary operator at type `t`, decompiled as `funopWax o a`. Production
+  treats float unary operators as a folding hazard: an operand that is `Convert.foldable` (a
+  literal, unary operator or cast) would be hoisted to a statement. So the typing requires the
+  operand's Wax expression not to be foldable, the case in which it stays inline;
 * `sel a b c`: the untyped `select` of `a` and `b` of the same numeric type on the `i32`
   condition `c`, decompiled `c ? a : b` (`selectWax`);
 * `bin t o a b`: an integer binary operator at type `t`;
@@ -32,7 +36,8 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
 Blocks and `if`s never branch to their labels, so every tree is an inline operand.
 
 Floats appear as constants, binary-operator results, comparison operands, parameters, results,
-call operands and block results. There are no float unary operators or conversions.
+call operands and block results, and under unary operators with non-foldable operands. There
+are no conversions.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
 the functions have signatures `sigs`. A call needs function `j` to exist, with parameters exactly
@@ -61,10 +66,60 @@ inductive ETree where
   | icmp (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntRelOp) (a b : ETree)
   | eqz (t : Silmaril.Wasm.IntType) (a : ETree)
   | sel (a b c : ETree)
+  | funop (t : Silmaril.Wasm.FloatType) (o : Silmaril.Wasm.FloatUnOp) (a : ETree)
   | bin (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntBinOp) (a b : ETree)
   | call (j : Nat) (args : List ETree)
   | block (t : Silmaril.Wasm.NumType) (body : ETree)
   | ite (t : Silmaril.Wasm.NumType) (c a b : ETree)
+
+mutual
+/-- The post-order stack code of a tree. -/
+def ETree.code : ETree → List Silmaril.Wasm.Instr
+  | .local k => [.localGet ⟨Convert.idx k⟩]
+  | .int t b => [.intConst t b]
+  | .flt t b => [.floatConst t b]
+  | .fbin t o a b => a.code ++ b.code ++ [.floatBinOp t o]
+  | .fcmp t o a b => a.code ++ b.code ++ [.floatRelOp t o]
+  | .icmp t o a b => a.code ++ b.code ++ [.intRelOp t o]
+  | .eqz t a => a.code ++ [.intTestOp t .eqz]
+  | .sel a b c => a.code ++ b.code ++ c.code ++ [.select none]
+  | .funop t o a => a.code ++ [.floatUnOp t o]
+  | .bin t o a b => a.code ++ b.code ++ [.intBinOp t o]
+  | .call j args => ETree.codes args ++ [.call ⟨Convert.idx j⟩]
+  | .block t e => [.block (.value (.num t)) e.code]
+  | .ite t c a b => c.code ++ [.if_ (.value (.num t)) a.code b.code]
+
+/-- The code of a list of trees, in order. -/
+def ETree.codes : List ETree → List Silmaril.Wasm.Instr
+  | [] => []
+  | a :: as => a.code ++ ETree.codes as
+end
+
+mutual
+/-- The Wax expression of a tree, as the decompiler writes it. -/
+def ETree.wax : ETree → Instr Loc
+  | .local k => Convert.mk (.get (Convert.ident (Convert.localName k)))
+  | .int t b => litWax t b
+  | .flt t b => floatWax t b
+  | .fbin _ o a b => fbinWax o a.wax b.wax
+  | .fcmp _ o a b => fcmpWax o a.wax b.wax
+  | .icmp _ o a b => icmpWax o a.wax b.wax
+  | .eqz _ a => eqzWax a.wax
+  | .sel a b c => selectWax c.wax a.wax b.wax
+  | .funop _ o a => funopWax o a.wax
+  | .bin _ o a b => binBody o a.wax b.wax
+  | .call j args =>
+    Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
+  | .block t e => Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.wax]))
+  | .ite t c a b =>
+    Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.wax (Convert.L [a.wax])
+      (some (Convert.L [b.wax])))
+
+/-- The Wax expressions of a list of trees. -/
+def ETree.waxes : List ETree → List (Instr Loc)
+  | [] => []
+  | a :: as => a.wax :: ETree.waxes as
+end
 
 mutual
 /-- The type of a tree, if it is well typed. -/
@@ -88,6 +143,9 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     | some nt =>
       if b.ty? ps sigs = some nt ∧ c.ty? ps sigs = some (.int .i32) then some nt else none
     | none => none
+  | .funop t _ a =>
+    if a.ty? ps sigs = some (.float t) ∧ Convert.foldable a.wax = false then some (.float t)
+    else none
   | .bin t _ a b =>
     if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int t) else none
   | .call j args =>
@@ -111,53 +169,6 @@ def ETree.tys? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
 end
 
 mutual
-/-- The post-order stack code of a tree. -/
-def ETree.code : ETree → List Silmaril.Wasm.Instr
-  | .local k => [.localGet ⟨Convert.idx k⟩]
-  | .int t b => [.intConst t b]
-  | .flt t b => [.floatConst t b]
-  | .fbin t o a b => a.code ++ b.code ++ [.floatBinOp t o]
-  | .fcmp t o a b => a.code ++ b.code ++ [.floatRelOp t o]
-  | .icmp t o a b => a.code ++ b.code ++ [.intRelOp t o]
-  | .eqz t a => a.code ++ [.intTestOp t .eqz]
-  | .sel a b c => a.code ++ b.code ++ c.code ++ [.select none]
-  | .bin t o a b => a.code ++ b.code ++ [.intBinOp t o]
-  | .call j args => ETree.codes args ++ [.call ⟨Convert.idx j⟩]
-  | .block t e => [.block (.value (.num t)) e.code]
-  | .ite t c a b => c.code ++ [.if_ (.value (.num t)) a.code b.code]
-
-/-- The code of a list of trees, in order. -/
-def ETree.codes : List ETree → List Silmaril.Wasm.Instr
-  | [] => []
-  | a :: as => a.code ++ ETree.codes as
-end
-
-mutual
-/-- The Wax expression of a tree, as the decompiler writes it. -/
-def ETree.wax : ETree → Instr Loc
-  | .local k => Convert.mk (.get (Convert.ident (Convert.localName k)))
-  | .int t b => litWax t b
-  | .flt t b => floatWax t b
-  | .fbin _ o a b => fbinWax o a.wax b.wax
-  | .fcmp _ o a b => fcmpWax o a.wax b.wax
-  | .icmp _ o a b => icmpWax o a.wax b.wax
-  | .eqz _ a => eqzWax a.wax
-  | .sel a b c => selectWax c.wax a.wax b.wax
-  | .bin _ o a b => binBody o a.wax b.wax
-  | .call j args =>
-    Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
-  | .block t e => Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.wax]))
-  | .ite t c a b =>
-    Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.wax (Convert.L [a.wax])
-      (some (Convert.L [b.wax])))
-
-/-- The Wax expressions of a list of trees. -/
-def ETree.waxes : List ETree → List (Instr Loc)
-  | [] => []
-  | a :: as => a.wax :: ETree.waxes as
-end
-
-mutual
 /-- The fold tree of a tree. -/
 def ETree.term : ETree → Fold.Term
   | .local k => .node (Fold.head (.localGet ⟨Convert.idx k⟩)) 0 [] []
@@ -168,6 +179,7 @@ def ETree.term : ETree → Fold.Term
   | .icmp t o a b => .node (Fold.head (.intRelOp t o)) 0 [a.term, b.term] []
   | .eqz t a => .node (Fold.head (.intTestOp t .eqz)) 0 [a.term] []
   | .sel a b c => .node (Fold.head (.select none)) 0 [a.term, b.term, c.term] []
+  | .funop t o a => .node (Fold.head (.floatUnOp t o)) 0 [a.term] []
   | .bin t o a b => .node (Fold.head (.intBinOp t o)) 0 [a.term, b.term] []
   | .call j args => .node (Fold.head (.call ⟨Convert.idx j⟩)) 0 (ETree.terms args) []
   | .block t e => .node (Fold.head (.block (.value (.num t)) e.code)) 0 [] [[e.term]]

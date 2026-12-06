@@ -1170,6 +1170,8 @@ made of these kinds of node:
 * value-typed `block` and `if`, which never branch to their labels;
 * float binary operators, as the explicit `fbinWax` (`reifies_fbin`);
 * float comparisons with an `i32` result, as the explicit `fcmpWax` (`reifies_fcmp`);
+* float unary operators on non-foldable operands, as `funopWax` (`reifies_funop`). On a foldable
+  operand production hoists it, and `term_funop_foldable` states that output exactly;
 * integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
   `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,
   `reifies_select`);
@@ -1206,11 +1208,13 @@ kernel-checked instances:
 * negative, infinite, NaN and subnormal float constants;
 * all seven float binary operators, nested, at both widths (`decompile_fops`);
 * float comparisons as an `if` condition and as `i32` operands (`decompile_fcmp`);
-* integer comparisons, `eqz` and `select` at `i32`, `i64` and `f64` (`decompile_select`). `ETrees.Tests` adds
+* integer comparisons, `eqz` and `select` at `i32`, `i64` and `f64` (`decompile_select`);
+* nested float unary operators on operators, locals and calls (`decompile_funop`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: float unary operators (production hoists a literal, unary or cast operand under
-them, the `needsUnfoldable` hazard), float text readback, multi-value results,
+Not covered: float unary operators on foldable operands inside a module profile (the hoisted
+form is stated by `term_funop_foldable`, but `ETree` excludes it), integer unary operators,
+float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
 ### Byte entry for the operator-tree family

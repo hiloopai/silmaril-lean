@@ -22,7 +22,10 @@ constant; reading the spelling back (float text readback) is not covered.
 
 `fbinWax o a b` is the expected expression of a float binary operator: infix `+ - * /`, or the
 methods `min`, `max` and `copysign`. `fcmpWax o a b` is a float comparison, an infix operator
-with an `i32` result. `Reify.Thms` proves both reified (`reifies_fbin`, `reifies_fcmp`). -/
+with an `i32` result. `Reify.Thms` proves both reified (`reifies_fbin`, `reifies_fcmp`).
+
+`funopWax o a` is a float unary operator: `-a` for `neg`, and the method call `a.name()` for
+`abs`, `sqrt`, `ceil`, `floor`, `trunc` and `nearest` (`funopName`). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -59,5 +62,17 @@ def fcmpOp : Silmaril.Wasm.FloatRelOp → BinOp
 with an `i32` result. -/
 def fcmpWax (o : Silmaril.Wasm.FloatRelOp) (a b : Instr Loc) : Instr Loc :=
   Convert.mk (.binOp (Convert.L (fcmpOp o)) a b)
+
+/-- The method name of a float unary operator other than `neg`. -/
+def funopName : Silmaril.Wasm.FloatUnOp → String
+  | .abs => "abs" | .sqrt => "sqrt" | .ceil => "ceil" | .floor => "floor"
+  | .trunc => "trunc" | .nearest => "nearest" | .neg => "neg"
+
+/-- The expected Wax expression of the float unary operator `o` on `a`: `-a` for `neg`, and the
+method call `a.name()` otherwise. -/
+def funopWax (o : Silmaril.Wasm.FloatUnOp) (a : Instr Loc) : Instr Loc :=
+  match o with
+  | .neg => Convert.mk (.unOp (Convert.L .neg) a)
+  | o => Convert.method (funopName o) a []
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

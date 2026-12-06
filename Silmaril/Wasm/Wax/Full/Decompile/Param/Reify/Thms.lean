@@ -35,12 +35,14 @@ block parameters.
   explicit `fbinWax o w₁ w₂` (`FloatLit.Defs`).
 * `reifies_fcmp`: a float comparison on two reified operands of its type is reified, with an
   `i32` result, as the explicit `fcmpWax o w₁ w₂` (`fcmpOp_eq` matches production's operator).
-  Float unary operators are not covered: production treats them as a folding hazard
-  (`needsUnfoldable`) and hoists a literal, unary or cast operand, so they are not unconditionally
-  inline.
+  Float unary operators are a folding hazard; see `reifies_funop` and `term_funop_foldable`.
 * `reifies_icmp`, `reifies_eqz` and `reifies_select`: integer comparisons and `eqz` (with an
   `i32` result) and the untyped numeric `select`, as the explicit `icmpWax`, `eqzWax` and
   `selectWax` (`IntOps.Defs`).
+* `reifies_funop` and `term_funop_foldable`: the folding hazard of float unary operators, both
+  ways. If the operand's expression is not `Convert.foldable`, the operator is reified inline as
+  `funopWax o w`. If it is foldable (a literal, unary operator or cast), production hoists it:
+  conversion gives the statement `w` and then `funopWax o _`.
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
@@ -235,6 +237,26 @@ theorem reifies_select {C : Context} {nt : Silmaril.Wasm.NumType}
     Reifies C (ca ++ cb ++ cc ++ [.select none]) nt
       (.node (Fold.head (.select none)) 0 [xa, xb, xc] []) (selectWax wc wa wb) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_select ha hb hc
+
+/-- **A float unary operator on a reified, non-foldable operand is reified**, with expression
+`funopWax o w` (`-w`, or `w.name()`). The premise `Convert.foldable w = false` is production's
+own guard: float unary operators are a folding hazard (`needsUnfoldable`). -/
+theorem reifies_funop {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.Wasm.FloatUnOp)
+    {ca : List Silmaril.Wasm.Instr} {xa : Fold.Term} {wa : Wax.Full.Instr Loc}
+    (ha : Reifies C ca (.float t) xa wa) (hf : Convert.foldable wa = false) :
+    Reifies C (ca ++ [.floatUnOp t o]) (.float t)
+      (.node (Fold.head (.floatUnOp t o)) 0 [xa] []) (funopWax o wa) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_funop o ha hf
+
+/-- **The folding hazard, exactly**: on a reified operand whose expression is foldable, production
+conversion hoists the operand as a statement and applies the operator to a hole. -/
+theorem term_funop_foldable {C : Context} {t : Silmaril.Wasm.FloatType}
+    (o : Silmaril.Wasm.FloatUnOp) {ca : List Silmaril.Wasm.Instr} {xa : Fold.Term}
+    {wa : Wax.Full.Instr Loc} (ha : Reifies C ca (.float t) xa wa)
+    (hf : Convert.foldable wa = true) (tys : List Silmaril.Wasm.SubType) (d : Nat) :
+    Convert.term tys d (.node (Fold.head (.floatUnOp t o)) 0 [xa] []) =
+      .ok ([wa], funopWax o Convert.hole, []) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.term_funop_foldable o ha hf tys d
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

@@ -29,6 +29,9 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
   atoms with an `i32` result. The untyped `select` fails production's bottom-typed rule
   (`topSub_bot`) and then takes its operand type from the stack (`selImpl_num`). None has a
   folding hazard, so all operands stay inline.
+* `reifies_funop`, `assemble_funop_inline`, `assemble_funop_foldable` and `term_funop_foldable`:
+  float unary operators. `needsUnfoldable` is true, so `Convert.assemble` cuts before a
+  `foldable` operand. The two `assemble` lemmas compute both outcomes.
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -767,5 +770,87 @@ theorem reifies_select {C : Context} {nt : NumType} {ca cb cc : List Instr}
     simp [Convert.needsUnfoldable, ha.noParams, hb.noParams, hc.noParams]
     rfl
   noParams := rfl
+
+/-! ## Float unary operators and the folding hazard -/
+
+theorem popOk_fone (Δ : TypeCtx) (S : List CValType) (t : FloatType) :
+    popOk Δ (S ++ [Ty.num (.float t)]) [Ty.num (.float t)] = true := by
+  unfold popOk
+  simp only [List.length_cons, List.length_nil, List.length_append]
+  cases t <;> simp <;> with_unfolding_all rfl
+
+theorem checkInstr_funOp (C : Context) (S : List CValType) (t : FloatType) (o : FloatUnOp) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num (.float t)]) (.floatUnOp t o) =
+      some (.normal 1 [] [Ty.num (.float t)]) := by
+  have hp : parametricCheck? (@tyOkC C.toTypeCtx) C (S ++ [Ty.num (.float t)])
+      (.floatUnOp t o) = none := rfl
+  simp only [checkInstr, directStep, atomC, atomicA?, hp, numericCheck?, numericType?,
+    Option.bind_some, finishCheck, popOk_fone]
+  rfl
+
+theorem node_funop (tys' : List Silmaril.Wasm.SubType) (d : Nat) (t : FloatType) (o : FloatUnOp)
+    (a : Wax.Full.Instr Wax.Full.Loc) :
+    Convert.node tys' d (.floatUnOp t o) [a] [] = .ok (funopWax o a, []) := by
+  cases o <;> rfl
+
+/-- **The hazard, when the operand is foldable**: production hoists the operand as a statement
+and applies the operator to a hole. -/
+theorem assemble_funop_foldable (tys' : List Silmaril.Wasm.SubType) (d : Nat) (t : FloatType)
+    (o : FloatUnOp) (a : Wax.Full.Instr Wax.Full.Loc) (hp : Convert.hasParams a = false)
+    (hf : Convert.foldable a = true) :
+    Convert.assemble tys' d (.floatUnOp t o) 0 [([], a, [])] [] =
+      .ok ([a], funopWax o Convert.hole, []) := by
+  simp only [Convert.assemble, Convert.capacity, Convert.needsUnfoldable]
+  simp [hp, hf]
+  exact node_funop tys' d t o _
+
+/-- **The hazard, when the operand is not foldable**: the operand stays inline. -/
+theorem assemble_funop_inline (tys' : List Silmaril.Wasm.SubType) (d : Nat) (t : FloatType)
+    (o : FloatUnOp) (a : Wax.Full.Instr Wax.Full.Loc) (hp : Convert.hasParams a = false)
+    (hf : Convert.foldable a = false) :
+    Convert.assemble tys' d (.floatUnOp t o) 0 [([], a, [])] [] = .ok ([], funopWax o a, []) := by
+  simp only [Convert.assemble, Convert.capacity, Convert.needsUnfoldable]
+  simp [hp, hf]
+  exact node_funop tys' d t o _
+
+theorem reifies_funop {C : Context} {t : FloatType} (o : FloatUnOp) {ca : List Instr}
+    {xa : Fold.Term} {wa : Wax.Full.Instr Wax.Full.Loc} (ha : Reifies C ca (.float t) xa wa)
+    (hf : Convert.foldable wa = false) :
+    Reifies C (ca ++ [.floatUnOp t o]) (.float t)
+      (.node (Fold.head (.floatUnOp t o)) 0 [xa] []) (funopWax o wa) where
+  check S g rest := by
+    rw [List.append_assoc, ha.check]
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero]
+    rw [checkInstr_funOp C S t o]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, List.length_append,
+      List.length_cons, List.length_nil, Nat.add_sub_cancel, List.take_left']
+    rw [show C.initLocals [] = C from rfl, show 1 - (S.length + (0 + 1)) = 0 by omega]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.float t)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    rw [List.append_assoc, ha.fold]
+    have hc := checkInstr_funOp C S t o
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, List.length_append, List.length_cons,
+      List.length_nil, Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv]
+    simp only [bind, Except.bind, pure, Except.pure]
+    exact assemble_funop_inline tys' d t o wa ha.noParams hf
+  noParams := by cases o <;> rfl
+
+/-- **The full conversion on a foldable operand**: a reified foldable operand under a float
+unary operator converts to the statement `wa` followed by the operator on a hole. -/
+theorem term_funop_foldable {C : Context} {t : FloatType} (o : FloatUnOp) {ca : List Instr}
+    {xa : Fold.Term} {wa : Wax.Full.Instr Wax.Full.Loc} (ha : Reifies C ca (.float t) xa wa)
+    (hf : Convert.foldable wa = true) (tys' : List Silmaril.Wasm.SubType) (d : Nat) :
+    Convert.term tys' d (.node (Fold.head (.floatUnOp t o)) 0 [xa] []) =
+      .ok ([wa], funopWax o Convert.hole, []) := by
+  simp only [Convert.term, Convert.terms, Convert.forests, ha.conv]
+  simp only [bind, Except.bind, pure, Except.pure]
+  exact assemble_funop_foldable tys' d t o wa ha.noParams hf
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP

@@ -27,7 +27,10 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
   comparison used as a float result, and mixed-width operands, fail `typesOk` and validation.
 * Integer comparisons (all ten at both widths), and `eqz` with `select` at all four numeric types,
   decompile and validate. Mixed `select` operands, an `i64` condition and `eqz` on a float each
-  fail `typesOk` and validation. -/
+  fail `typesOk` and validation.
+* Float unary operators: all seven at both widths decompile inline on a local. On a literal or
+  a negation, production gives exactly the hoisted form of `term_funop_foldable`: the operand as
+  a statement, then the operator on a hole. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
 
@@ -141,6 +144,37 @@ def selCond64 : List (String × EFn) :=
 def eqzFloat : List (String × EFn) :=
   [("a", (([.float .f32], .int .i32), .eqz .i32 (.local 0)))]
 #guard [selMixed, selCond64, eqzFloat].all fun fs => !typesOk fs && !validates fs
+
+-- Float unary operators on a local: all seven at both widths decompile inline and validate.
+def funopAll : List (String × EFn) :=
+  [Silmaril.Wasm.FloatUnOp.abs, .neg, .sqrt, .ceil, .floor, .trunc, .nearest].zipIdx.flatMap
+    fun (o, i) =>
+      [(s!"d{i}", (([.float .f64], .float .f64), .funop .f64 o (.local 0))),
+       (s!"s{i}", (([.float .f32], .float .f32), .funop .f32 o (.local 0)))]
+#guard funopAll.length == 14
+#guard typesOk funopAll && decompilesOk funopAll && validates funopAll
+
+/-- The decompiled body of the only function of a one-function profile module. -/
+def onlyBody (fs : List (String × EFn)) : Option (List (Instr Loc)) :=
+  match Convert.decompile (etreesMod fs) with
+  | .ok m => match m.getLast? with
+    | some ⟨.func _ _ _ (_, b) _, _⟩ => some b
+    | _ => none
+  | .error _ => none
+
+-- The hazard, exactly as `term_funop_foldable` states: a foldable operand (a literal, or a
+-- negation) is hoisted, and the operator applies to a hole. Such trees fail `typesOk`, though
+-- production validation accepts the module.
+def sqrtLit : List (String × EFn) :=
+  [("a", (([], .float .f32), .funop .f32 .sqrt (.flt .f32 0x40800000#32)))]
+def sqrtNeg : List (String × EFn) :=
+  [("a", (([.float .f64], .float .f64), .funop .f64 .sqrt (.funop .f64 .neg (.local 0))))]
+#guard !typesOk sqrtLit && validates sqrtLit
+#guard onlyBody sqrtLit ==
+  some [floatWax .f32 0x40800000#32, funopWax .sqrt Convert.hole]
+#guard !typesOk sqrtNeg && validates sqrtNeg
+#guard onlyBody sqrtNeg ==
+  some [funopWax .neg (ETree.local 0).wax, funopWax .sqrt Convert.hole]
 
 end
 
