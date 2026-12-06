@@ -491,6 +491,12 @@ boundary. The probe extracts the instruction from the production function body. 
 flatten proposition do not pin the concrete fold tree or the post-step state. It does not assert a
 guessed context payload or expose module-file definitions.
 
+The next fold-only slice gives the smallest concrete tree equation. For the actual singleton
+function body, `foldFunc?` reduces to one `Fold.Term.node` for `i32.const 7` with zero holes, no
+arguments, and no structured bodies. `foldModule?` reduces to the corresponding singleton forest.
+This proposition uses the production `foldFunc?` and `foldModule?` definitions and the actual
+fixture function. It leaves parser recognizers with task 30dccb84 and lowering with #8417.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:

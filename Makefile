@@ -173,6 +173,7 @@ CHECK_TARGETS += wax-full-lean
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.PrefixTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.PrefixThmsTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.StackStepTests
+CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.FoldTreeTests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Fragment.Thms +Silmaril.Wasm.Wax.Full.Fragment.Parse.Tests +Silmaril.Wasm.Wax.Full.Fragment.Lower.Thms +Silmaril.Wasm.Wax.Full.Fragment.LowerCheck.Tests +Silmaril.Wasm.Wax.Full.Fragment.LowerScalar.Thms
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Footer.Thms parquet-footer-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Page.Thms parquet-page-regression
