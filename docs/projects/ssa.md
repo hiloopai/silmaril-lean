@@ -3861,6 +3861,62 @@ The continuation cannot jump back to its own label.
           `c` is not conflated with `a`.
         - Through the iff, the pair is not compiled-valid
           (`ext_write_invalid'`). The typings exist.
+    - **Native ordered refinement: soundness**
+      ([`Mutable/Refine/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Thms.lean)).
+      - Existing pieces inspected:
+        - LambdaRTL's `Institution.Refinement` is terminating-result
+          inclusion in `Part`, with no requests.
+        - `OrderedRegionValidity` (#7827 line) is ordered categorical
+          validity of native λSSA regions. `denoteRegion_le_of_refinement`
+          derives it from a LetIter `Refinement` of the compiled programs.
+        - The ordered laws have no bottom, so strict order comes only from
+          primitive refinements.
+        - There was no native source judgment for mutable RTL.
+      - The native judgment `RTLRefines le P Q` is a decidable lockstep
+        check:
+        - a request `x := f(a)` may refine `x := g(a)` when `le f g`, with
+          the same operand and destination register;
+        - everything else must be equal: values, injections, aborts,
+          binders, branches, jumps, block labels, formals and entry.
+
+        A changed register operand is rejected. The judgment is not defined
+        as any validity.
+      - `RTLRefines.choiceObs_le` (actual observations): for visible
+        one-request rows with a jump entry, `ObsLe le` holds between the
+        weak observations of the actual mutable runs, for every choice and
+        initial store.
+        - This is a one-way order: same values, same arguments and replies,
+          related labels.
+        - The final store is dropped.
+        - The proof is a lockstep `LowerSim` simulation and
+          `obsLe_of_sim'`, by induction on finite histories.
+      - `RTLRefines.orderedRegionValidity` (ordered compiled validity): the
+        accepted, typed compilations satisfy
+        `OrderedRegionValidity pe (labelRel le)`. The bridge:
+        - `RTLRefines.zip'`: one table over related label pairs;
+        - `compile_mapOp_erase'`: compilation commutes with relabelling;
+        - `refine_lo_hi'`: a LetIter `Refinement` by congruence plus
+          primitive steps;
+        - then the existing `denoteRegion_le_of_refinement`.
+      - Tests
+        ([`Mutable/Refine/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Example/Thms.lean)):
+        - The tables:
+          - `A(p): z := lo((p, a)); a := z; br B p`
+          - `B(p): w := q((p, a)); br X w`
+
+          The order is `lo ≤ hi`, and `hiR` uses `hi`.
+        - `loR ⊑ hiR` natively, in observations and in ordered compiled
+          validity.
+        - The reverse is rejected natively. It also fails on actual
+          observations: `hiR`'s pending `hi((inl (), inl ()))` has no match.
+        - A changed operand `lo((a, p))` is rejected.
+      - Not covered (completeness):
+        - the converses (`ObsLe` or ordered validity implies `RTLRefines`,
+          and `ObsLe` implies ordered validity);
+        - equational steps inside the native rules;
+        - a categorical refutation of the reverse inequality, which would
+          need an ordered model;
+        - silent rows, silent cycles and live-out combinations.
     - Not covered:
       - Typing for every `RegSource`: `abort`, and injections whose
         expected type is neither a declared register nor an annotation.
@@ -3872,8 +3928,9 @@ The continuation cannot jump back to its own label.
       - New live-out registers that the source reads or writes (their
         initial values flow into the source). Untouched new registers are
         handled by `LiveExt`, and reorderings by `LivePerm`.
-      - General aliasing, arbitrary graph extraction, and native RTL
-        refinement.
+      - General aliasing and arbitrary graph extraction. Native RTL
+        refinement has a soundness layer (`Mutable/Refine`), but no
+        completeness.
 
     Also not covered: pair binders inside silent components, mixed
     pure/effectful signatures, captures and the RTL bridge.
