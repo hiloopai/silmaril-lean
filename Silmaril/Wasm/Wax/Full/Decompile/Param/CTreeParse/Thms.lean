@@ -63,4 +63,41 @@ theorem expr_i64_signed_colon {ts : Array LToken} {i n : Nat} {b : BitVec 64}
       relocInstr Loc.dummy e = signed true (.int (toString b.toInt.natAbs)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i64_signed_colon h
 
+/-- The production parenthesized-ascription operand, from any inner body that production `expr`
+parses at fuel `n` up to the ascription colon. Locations and suffix are arbitrary. -/
+theorem operand_ascribed {ts : Array LToken} {i j n : Nat} {t : SType}
+    {r₀ r : List Token} {e : Instr Loc} {k : Kind}
+    (h₀ : (KL ts).drop i = .lparen :: r₀)
+    (he : frun (expr ts n 0 false) (i + 1) = .ok ((e, k), j))
+    (hj : (KL ts).drop j = .colon :: .ident t.name :: .rparen :: r) :
+    ∃ l, frun (operand ts (n + 1)) i =
+      .ok ((mkI (.cast e (.ascribed t.full)) l, .plain), j + 3) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_operand_ascribed h₀ he hj
+
+/-- The same ascription as a whole expression, stopped by any level-zero terminator. -/
+theorem expr_ascribed {ts : Array LToken} {i j n mp : Nat} {t : SType}
+    {r₀ r : List Token} {u : Token} {e : Instr Loc} {k : Kind}
+    (h₀ : (KL ts).drop i = .lparen :: r₀)
+    (he : frun (expr ts n 0 false) (i + 1) = .ok ((e, k), j))
+    (hj : (KL ts).drop j = .colon :: .ident t.name :: .rparen :: u :: r) (hu : Stops 0 u) :
+    ∃ l, frun (expr ts (n + 2) mp false) i =
+      .ok ((mkI (.cast e (.ascribed t.full)) l, .plain), j + 3) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_expr_ascribed h₀ he hj hu
+
+/-- Relocating a parsed ascription ascribes the relocated body. -/
+theorem reloc_ascribed_mkI (t : SType) (e : Instr Loc) (l : Loc) :
+    relocInstr Loc.dummy (mkI (.cast e (.ascribed t.full)) l) =
+      ascribed t.full (relocInstr Loc.dummy e) := by
+  cases t <;> rfl
+
+/-- Production `Parse.expr` consumes a parenthesized, ascribed i64 literal (signed or not)
+exactly, with arbitrary token locations and suffix, under an explicit fuel bound. -/
+theorem expr_i64_lit {ts : Array LToken} {i n : Nat} {b : BitVec 64} {u : Token}
+    {r : List Token} (h : (KL ts).drop i = i64LitKinds (decide (b.toInt < 0)) b ++ u :: r)
+    (hu : Stops 0 u) :
+    ∃ e, frun (expr ts (n + 6) 0 false) i =
+      .ok ((e, .plain), i + (i64LitKinds (decide (b.toInt < 0)) b).length) ∧
+      relocInstr Loc.dummy e = litWax .i64 b :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeParse.frun_i64_lit h hu
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeParse
