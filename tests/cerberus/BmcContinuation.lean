@@ -9,6 +9,8 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Producer.Projection.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Continuation.MapWrites.Scoped.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline.Defs
+meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Continuation TypedBranch.Skeleton
@@ -96,31 +98,65 @@ private meta def checkAligned (s : Scope) (body : Body) (po : Bmc.Preexec.Edges)
   let m := Bmc.Preexec.ActionMap.Writes.roles finalMap
   unless skeleton.rows.all (fun a => m a.id == some ⟨a.id,a.thread⟩) do
     throw (IO.userError "map roles disagree with receipt")
-  -- Only the pure converter expansions here are a synthetic taint view;
-  -- the condition syntax, effect expansions and leaf emissions are checked.
-  let pureInline : TypedProfile.Pure → Option TypedProfile.Pure
-    | .mk _ _ (.call (.sym fn) [ty,v]) =>
-      if (fn.key == c.projection.converter.key || fn.key == c.reader.integerConverter.key) &&
-          TypedBranch.intTypeExpr ty then some v else none
-    | _ => none
+  let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",
+    "benchmarks/cerberus-elaboration/oracle/cast-narrow/core.sexp.gz"]}
+  let .ok doc := Codec.WellFormed.parseDocument runtime.stdout | throw (IO.userError "runtime")
+  unless runtime.exitCode == 0 && doc.commit == TypedProfile.commit do throw (IO.userError "runtime pin")
+  -- Synthetic fresh keys, not observed SSA IDs. Runtime function bodies
+  -- come from the existing pinned Core document, not taint summaries.
+  let encode := fun (p : List Nat) => p.foldr (fun x k => Nat.pair x k + 1) 0
+  let rename : TypedBranch.Taint.Inline.OccurrenceRename := fun e p binder x =>
+    some ⟨⟨[99]⟩,Nat.pair (encode e) (Nat.pair (encode p) (encode binder)),x.description⟩
+  let expand := TypedBranch.Taint.Inline.expand c.projection.file doc.file rename (fun _ _ => true) 64
   let preOrderMap := Bmc.Preexec.ActionMap.Writes.install seed (MapWrites.first 0 tree)
   let taintScope : TypedBranch.Taint.Scope :=
-    ⟨scope b,table.cache,Bmc.Preexec.ActionMap.Writes.roles preOrderMap,pureInline⟩
+    ⟨scope b,table.cache,Bmc.Preexec.ActionMap.Writes.roles preOrderMap,fun _ => none⟩
   let taintEnv := TypedBranch.Taint.globals [c.projection.global.name]
-  let taint (s : TypedBranch.Taint.Scope) := TypedBranch.Taint.walk s 128 [] taintEnv c.reader.source
-  let some raw := taint taintScope | throw (IO.userError "source taint walk")
+  let taint (s : TypedBranch.Taint.Scope) := TypedBranch.Taint.walkWith s expand 128 [] taintEnv c.reader.source
+  let some raw := taint taintScope | throw (IO.userError "source taint walk with reconstructed calls")
+  let some cmp@(.mk _ (.bound cmpBody)) := Inline.seqAt [0,0,0] c.reader.source |
+    throw (IO.userError "comparison source")
+  let some (inner,zero,[lhs₂,rhs₂,left₂,right₂]) := TypedBranch.equality c.reader.integerConverter cmpBody |
+    throw (IO.userError "comparison to zero")
+  let some (_,literal,[lhs₁,rhs₁,left₁,right₁]) := TypedBranch.equality c.reader.integerConverter inner |
+    throw (IO.userError "comparison to literal")
+  let some compared := TypedBranch.Taint.walkWith taintScope expand 128 [0,0,0] taintEnv cmp |
+    throw (IO.userError "comparison inline taint")
+  let some innerEval := TypedBranch.Taint.walkWith taintScope expand 128 [0,0,0,0,0,0] taintEnv inner |
+    throw (IO.userError "inner comparison inline taint")
+  let literalsClean := [zero,literal].all fun x =>
+    (TypedBranch.Taint.walkWith taintScope expand 128 [] taintEnv x).any (·.atoms.isEmpty)
+  -- `Eunseq` unions before the tuple patterns run; the operand is clean
+  -- in isolation, but both bound slots inherit the union.
+  unless literalsClean && innerEval.atoms == [guardId] && compared.atoms == [guardId] &&
+      [lhs₁,rhs₁,left₁,right₁,lhs₂,rhs₂,left₂,right₂].all (fun x => compared.env x.key == some [guardId]) do
+    throw (IO.userError "literal/load comparison binder taints")
+  let runOccurrence := [0,1,0,1,0]
+  let .mk _ (.pure returnCall) := entries.run | throw (IO.userError "expanded return source")
+  let some (.mk _ _ (.case_ _ ((.mk _ (.ctor .specified [.mk _ (.base (some fresh,_))]),_) :: _))) :=
+      expand runOccurrence [] returnCall | throw (IO.userError "expanded return converter")
+  let some resultId := (scope b).leaf c.reader.resultPath | throw (IO.userError "final read emission")
+  unless raw.env fresh.key == some [resultId] do
+    throw (IO.userError "return converter alpha-bound taint missing")
+  let missingRename := fun e p k x => if e == runOccurrence then none else rename e p k x
+  let missing := TypedBranch.Taint.Inline.expand c.projection.file doc.file missingRename (fun _ _ => true) 64
+  unless (TypedBranch.Taint.walkWith taintScope missing 128 [] taintEnv c.reader.source).isNone do
+    throw (IO.userError "missing occurrence binder accepted")
   let cleanInt : TypedProfile.Pure := .mk [] (.object .integer) (.val (.object (.integer 0)))
-  let changed := { taintScope with pureInline := fun x => match x with
-    | .mk _ _ (.call (.sym f) _) => if f.key == c.reader.integerConverter.key then some cleanInt else pureInline x
-    | _ => pureInline x }
+  let changed := fun e p x => match x with
+    | .mk ann ty (.call (.sym f) [t,_]) =>
+      if f.key == c.reader.integerConverter.key then expand e p (.mk ann ty (.call (.sym f) [t,cleanInt]))
+      else expand e p x
+    | _ => expand e p x
   unless raw.deps.ctrl == skeleton.rawCtrl && raw.deps.addr.isEmpty && raw.deps.data.isEmpty &&
       (taint {taintScope with source := scope (!b)}).any (fun a => a.deps == raw.deps) &&
-      (taint changed).any (fun a => a.deps.ctrl.isEmpty) do
+      (TypedBranch.Taint.walkWith taintScope changed 128 [] taintEnv c.reader.source).any
+        (fun a => a.deps.ctrl.isEmpty) do
     throw (IO.userError "raw taint candidates or synthetic taint control")
   -- Synthetic nonempty global taint: the pin's coarse tuple pattern
   -- distributes the whole set to both the pointer and value binders.
   let seeded := TypedBranch.Taint.put taintEnv c.projection.global.name [alloc]
-  let some extra := TypedBranch.Taint.walk taintScope 128 [] seeded c.reader.source |
+  let some extra := TypedBranch.Taint.walkWith taintScope expand 128 [] seeded c.reader.source |
     throw (IO.userError "seeded address/data taint")
   let some yesId := (scope b).leaf c.reader.yesPath | throw (IO.userError "yes emission")
   let some noId := (scope b).leaf c.reader.noPath | throw (IO.userError "no emission")

@@ -42,14 +42,11 @@ projected `ctrl`. Its address and data candidates evaluate to empty;
 synthetic nonempty global taint produces both kinds, including the coarse
 tuple binder's effect on the RHS. Other synthetic controls change
 converter taint, vary guard activity, and check set versus list ordering.
-The regression supplies a taint-only expansion representative for the
-checked integer converters, not a capture of their translated pure map.
+The regression now reconstructs the reachable converter expansions from
+Core bodies rather than using an operand-only taint representative. See
+[the pure inline boundary](cerberus-bmc-pure-taint-inline.md).
 
-The exact combinator theorems do not yet prove the complete reader
-comparison scaffold for every admitted input against the actual upstream
-pure-inline map. That needs a scoped post-translation correspondence for
-both converter calls (including the return wrapper), and their taint-map
-updates, not simply the sampled expansion representative. The receipt
-contains no raw `addr`/`data` observations. Actual upstream UID/SSA and
-translated-condition provenance and `parent_tids`/no-parallel realization
-remain separate. This is not a general taint or installed parity result.
+The receipt contains no raw `addr`/`data` observations. Matching actual
+upstream UID/SSA allocations, translated conditions, and the scoped
+`parent_tids`/no-parallel case remains separate. This is not a general
+taint or installed parity result.

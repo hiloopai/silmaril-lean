@@ -54,26 +54,31 @@ structure Value where
 
 /-- The relevant pure clauses of `do_taint_pe`. Constructor patterns
 receive the entire scrutinee set, not componentwise taints. -/
-@[expose] def pureAt (s : Scope) : Nat → Env → TypedProfile.Pure → Option Value
-  | 0, _, _ => none
-  | n+1, e, pe@(.mk _ _ node) => do
-    let go := pureAt s n
+@[expose] def pureWith (expand : Path → TypedProfile.Pure → Option TypedProfile.Pure) :
+    Nat → Path → Env → TypedProfile.Pure → Option Value
+  | 0, _, _, _ => none
+  | n+1, p, e, pe@(.mk _ _ node) => do
+    let go := fun i => pureWith expand n (child p i)
     match node with
     | .sym x => return ⟨e,← e x.key⟩
     | .val _ | .undef .. | .error .. => return ⟨e,[]⟩
-    | .call .. | .impl _ => go e (← s.pureInline pe)
-    | .ctor _ ps | .memop _ ps => values go e ps
-    | .not p | .convInt _ p => go e p
-    | .op _ l r => values go e [l,r]
-    | .if_ c l r => values go e [c,l,r]
+    | .call .. | .impl _ => go 0 e (← expand p pe)
+    | .ctor _ ps | .memop _ ps => values (fun st (v,i) => go i st v) e ps.zipIdx
+    | .not x | .convInt _ x | .isScalar x | .isInteger x | .isSigned x | .isUnsigned x | .bmcAssume x => go 0 e x
+    | .op _ l r | .areCompatible l r | .wrapI _ _ l r | .catchExceptionalCondition _ _ l r =>
+      values (fun st (v,i) => go i st v) e [l,r].zipIdx
+    | .if_ c l r => values (fun st (v,i) => go i st v) e [c,l,r].zipIdx
     | .let_ pat rhs body =>
-      let a ← go e rhs
-      go (bind a.env a.atoms pat) body
-    | .case_ p cs =>
-      let a ← go e p
+      let a ← go 0 e rhs
+      go 1 (bind a.env a.atoms pat) body
+    | .case_ x cs =>
+      let a ← go 0 e x
       let bound := cs.foldl (fun b c => bind b a.atoms c.1) a.env
-      values go bound (cs.map Prod.snd)
+      values (fun st (v,i) => go (i+1) st v) bound (cs.map Prod.snd).zipIdx
     | _ => none
+
+@[expose] def pureAt (s : Scope) (n : Nat) (e : Env) (pe : TypedProfile.Pure) : Option Value :=
+  pureWith (fun _ => s.pureInline) n [] e pe
 
 @[expose] def append (a b : Deps) : Deps := ⟨a.addr ++ b.addr,a.data ++ b.data,a.ctrl ++ b.ctrl⟩
 
@@ -92,11 +97,12 @@ structure Output where
 /-- Source-driven scalar slice of `do_taint_e`. It does not evaluate guard
 activity. The singleton emission lookup names the intermediate load/store;
 arm IDs are separately looked up through the scoped cache and map. -/
-@[expose] def walk (s : Scope) : Nat → Path → Env → Body → Option Output
+@[expose] def walkWith (s : Scope) (expand : Path → Path → TypedProfile.Pure → Option TypedProfile.Pure) :
+    Nat → Path → Env → Body → Option Output
   | 0, _, _, _ => none
   | n+1, p, e, .mk _ node => do
-    let go := walk s n
-    let pe := pureAt s n
+    let go := walkWith s expand n
+    let pe := pureWith (expand p) n []
     match node with
     | .pure rhs =>
       let a ← pe e rhs
@@ -136,5 +142,8 @@ arm IDs are separately looked up through the scoped cache and map. -/
     | .save .. | .run .. => go (child p 0) e (← s.source.expansion p)
     | .unseq bs | .nd bs => gather (fun st (b,i) => go (child p i) st b) e bs.zipIdx
     | _ => none
+
+@[expose] def walk (s : Scope) (n : Nat) (p : Path) (e : Env) (body : Body) : Option Output :=
+  walkWith s (fun _ _ => s.pureInline) n p e body
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint

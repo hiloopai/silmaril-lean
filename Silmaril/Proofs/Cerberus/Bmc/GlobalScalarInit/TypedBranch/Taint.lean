@@ -70,6 +70,7 @@ theorem loadBindProof (s : Scope) (n : Nat) (p : Path) (e : Env) (a b d ty ptrAn
       (.mk ty .ctype (.val (.ctype ctype))) (.mk ptrAnn (.object .pointer) (.sym ptr)) mo))))
     walk s (n+2) p e (.mk a (.sseq (.mk d (.base (some x,.loaded .integer))) load body)) =
       some ⟨out.env,out.atoms,⟨cartesian addr [src] ++ out.deps.addr, out.deps.data,out.deps.ctrl⟩⟩ := by
-  simp [walk, emits, pointer, bind, h, append]
+  simp only [walk] at h
+  simp [walk,walkWith,emits,pointer,bind,h,append]
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint
