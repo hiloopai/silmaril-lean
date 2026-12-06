@@ -451,19 +451,21 @@ lowerer and parser is the `RoundTrip` stage.
 
 `Silmaril.Wasm.Wax.Full.Decompile.RoundTrip` names the smallest inhabited singleton profile for
 the next proof. `SingleI32Const` contains one module with one final function type, one exported
-function, no imports or other sections, and a body consisting of one `i32.const`. The theorem
-`singleI32Const_pipeline_isExact` evaluates the production `pipeline` itself and checks every
-projected module field, including the one function body and export, against that singleton shape.
-This is exact for the named singleton profile. The profile is structural, so membership does not
-depend on pipeline success.
+function, no imports or other sections, and a body consisting of one `i32.const`. The profile is
+structural, so membership does not depend on pipeline success. This draft does not claim that the
+production pipeline evaluates to the singleton.
 
-`pipeline_eq_compileCore` is the first compositional bridge. It reduces the complete source path
-through the full parser to `compileCore`, which resolves and projects the target output to a Core
-`Wasm.Module`. This is a source-input singleton result. It does not state a byte-input theorem.
-The next production lemma is a lowering readback theorem for the named profile. A general theorem
-needs the corresponding `LoweringSound` fact for decompiler-produced ASTs. The existing
-`ParserSound` and `LoweringSound` statements in the fragment lane do not provide that fact for
-`Convert.decompile`.
+`pipeline_eq_compileCore` is a checked monadic composition bridge. It reduces the complete source
+path through the full parser to `compileCore`, which resolves and projects the target output to a
+Core `Wasm.Module`, under explicit stage-success hypotheses. This is source-input plumbing, not a
+round-trip theorem, and it does not state a byte-input theorem.
+
+The concrete round trip is currently blocked by the production lowering phase. `Lower.lowerModule`
+depends on `partial def lowerFields` and related partial traversals, so kernel evaluation cannot
+reduce `pipeline singleI32Const`. The smallest missing production theorem is a lowering readback
+lemma for the parsed rendering of `singleI32Const`, yielding the original Core module. A general
+version is the decompiler-specific `LoweringSound` fact. The existing fragment-lane `ParserSound`
+and `LoweringSound` statements do not provide it for `Convert.decompile`.
 
 ## Input stage
 
