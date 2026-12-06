@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.NumSig.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTree.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Many.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Fold.Defs
 
@@ -21,13 +22,10 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
   `fcmpWax o a b`;
 * `icmp t o a b`: an integer comparison at type `t`, with an `i32` result (`icmpWax`);
 * `eqz t a`: `eqz` at type `t`, with an `i32` result (`eqzWax`);
-* `funop t o a`: a float unary operator at type `t`, decompiled as `funopWax o a`. Production
-  treats float unary operators as a folding hazard: an operand that is `Convert.foldable` (a
-  literal, unary operator or cast) would be hoisted to a statement. So the typing requires the
-  operand's Wax expression not to be foldable, the case in which it stays inline;
-* `hoist t o a`: a float unary operator on an operand whose Wax expression **is** foldable. It is
-  allowed only as a whole function body (its `ty?` is `none`, so it never appears nested). There
-  production hoists the operand: the body is the two statements `a` and `o _` (`stmts`);
+* `funop t o a`: a float unary operator at type `t`, on any operand. Production treats it as a
+  folding hazard: an operand that is `Convert.foldable` (a literal, unary operator or cast) is
+  hoisted to a statement. `pw` computes this with `unPre`/`unArg`;
+* `hoist t o a`: the same as `funop`. It is kept from the earlier root-only form;
 * `sel a b c`: the untyped `select` of `a` and `b` of the same numeric type on the `i32`
   condition `c`, decompiled `c ? a : b` (`selectWax`);
 * `bin t o a b`: an integer binary operator at type `t`;
@@ -42,9 +40,12 @@ Floats appear as constants, binary-operator results, comparison operands, parame
 call operands and block results, and under unary operators with non-foldable operands. There
 are no conversions.
 
-`ETree.bodyTy? ps sigs e` is the type of `e` as a whole function body: `ty?`, or, for a root
-`hoist`, the operator's type when the operand has it and is foldable. `ETree.stmts e` is the
-body's statement list: `[e.wax]`, or for a root `hoist` the two hoisted statements.
+`ETree.pw e` is the statement prefix and expression that production conversion gives `e`.
+Operand prefixes are combined by production's cut: `binPre`/`binArg` at binary operators and
+comparisons, and `unPre`/`unArg` at float unary operators. Hoisting therefore cascades anywhere
+in a body exactly as production does. Operands of `eqz`, `select`, calls, blocks and `if` must
+have empty prefixes (checked by `ty?`). `ETree.stmts e = e.pw.1 ++ [e.pw.2]` is the body's
+statement list. Functions declare no locals.
 
 `ETree.ty? ps sigs e` is the decidable type of `e` in a function with parameter types `ps`, when
 the functions have signatures `sigs`. A call needs function `j` to exist, with parameters exactly
@@ -132,7 +133,38 @@ def ETree.waxes : List ETree → List (Instr Loc)
 end
 
 mutual
-/-- The type of a tree, if it is well typed. -/
+/-- The statement prefix and expression of a tree, as production conversion computes them:
+the operands' prefixes are combined by production's cut (`binPre`/`binArg` for two operands,
+`unPre`/`unArg` under the float unary folding hazard). Nodes whose operands must have empty
+prefixes (`eqz`, `select`, calls, blocks, `if`) have an empty prefix. -/
+def ETree.pw : ETree → List (Instr Loc) × Instr Loc
+  | .local k => ([], Convert.mk (.get (Convert.ident (Convert.localName k))))
+  | .int t b => ([], litWax t b)
+  | .flt t b => ([], floatWax t b)
+  | .fbin _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, fbinWax o (binArg a.pw.2 b.pw.1) b.pw.2)
+  | .fcmp _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, fcmpWax o (binArg a.pw.2 b.pw.1) b.pw.2)
+  | .icmp _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, icmpWax o (binArg a.pw.2 b.pw.1) b.pw.2)
+  | .eqz _ a => ([], eqzWax a.pw.2)
+  | .sel a b c => ([], selectWax c.pw.2 a.pw.2 b.pw.2)
+  | .funop _ o a => (unPre a.pw.1 a.pw.2, funopWax o (unArg a.pw.2))
+  | .hoist _ o a => (unPre a.pw.1 a.pw.2, funopWax o (unArg a.pw.2))
+  | .bin _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, binBody o (binArg a.pw.2 b.pw.1) b.pw.2)
+  | .call j args =>
+    ([], Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.ws args)))
+  | .block t e => ([], Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.pw.2])))
+  | .ite t c a b =>
+    ([], Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.pw.2 (Convert.L [a.pw.2])
+      (some (Convert.L [b.pw.2]))))
+
+/-- The expressions of a list of trees. -/
+def ETree.ws : List ETree → List (Instr Loc)
+  | [] => []
+  | a :: as => a.pw.2 :: ETree.ws as
+end
+
+mutual
+/-- The type of a tree, if it is well typed. Operands of `eqz`, `select`, calls, blocks and `if`
+must have empty prefixes (`pw.1`). -/
 def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     ETree → Option Silmaril.Wasm.NumType
   | .local k => ps[k]?
@@ -147,35 +179,36 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
   | .icmp t _ a b =>
     if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int .i32)
     else none
-  | .eqz t a => if a.ty? ps sigs = some (.int t) then some (.int .i32) else none
+  | .eqz t a =>
+    if a.ty? ps sigs = some (.int t) ∧ a.pw.1.isEmpty = true then some (.int .i32) else none
   | .sel a b c =>
     match a.ty? ps sigs with
     | some nt =>
-      if b.ty? ps sigs = some nt ∧ c.ty? ps sigs = some (.int .i32) then some nt else none
+      if b.ty? ps sigs = some nt ∧ c.ty? ps sigs = some (.int .i32) ∧ a.pw.1.isEmpty = true ∧
+          b.pw.1.isEmpty = true ∧ c.pw.1.isEmpty = true then some nt else none
     | none => none
-  | .funop t _ a =>
-    if a.ty? ps sigs = some (.float t) ∧ Convert.foldable a.wax = false then some (.float t)
-    else none
-  | .hoist _ _ _ => none
+  | .funop t _ a => if a.ty? ps sigs = some (.float t) then some (.float t) else none
+  | .hoist t _ a => if a.ty? ps sigs = some (.float t) then some (.float t) else none
   | .bin t _ a b =>
     if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int t) else none
   | .call j args =>
     match sigs[j]? with
     | some s => if ETree.tys? ps sigs args = some s.1 then some s.2 else none
     | none => none
-  | .block t e => if e.ty? ps sigs = some t then some t else none
+  | .block t e => if e.ty? ps sigs = some t ∧ e.pw.1.isEmpty = true then some t else none
   | .ite t c a b =>
-    if c.ty? ps sigs = some (.int .i32) ∧ a.ty? ps sigs = some t ∧ b.ty? ps sigs = some t then
+    if c.ty? ps sigs = some (.int .i32) ∧ a.ty? ps sigs = some t ∧ b.ty? ps sigs = some t ∧
+        c.pw.1.isEmpty = true ∧ a.pw.1.isEmpty = true ∧ b.pw.1.isEmpty = true then
       some t
     else none
 
-/-- The types of a list of trees, if all are well typed. -/
+/-- The types of a list of trees, if all are well typed with empty prefixes. -/
 def ETree.tys? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
     List ETree → Option (List Silmaril.Wasm.NumType)
   | [] => some []
   | a :: as =>
     match a.ty? ps sigs, ETree.tys? ps sigs as with
-    | some t, some ts => some (t :: ts)
+    | some t, some ts => if a.pw.1.isEmpty then some (t :: ts) else none
     | _, _ => none
 end
 
@@ -204,20 +237,14 @@ def ETree.terms : List ETree → List Fold.Term
   | a :: as => a.term :: ETree.terms as
 end
 
-/-- The type of a tree as a whole function body: a root `hoist` is typed when its operand has the
-operator's type and its Wax expression is foldable; any other tree has its `ty?`. -/
-def ETree.bodyTy? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
-    ETree → Option Silmaril.Wasm.NumType
-  | .hoist t _ a =>
-    if a.ty? ps sigs = some (.float t) ∧ Convert.foldable a.wax = true then some (.float t)
-    else none
-  | e => e.ty? ps sigs
+/-- The type of a tree as a whole function body. This is `ty?`; it is kept as a name for the
+module condition `typesOk`. -/
+def ETree.bodyTy? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) (e : ETree) :
+    Option Silmaril.Wasm.NumType :=
+  e.ty? ps sigs
 
-/-- The statements of a tree as a whole function body: the hoisted operand then the operator on
-a hole for a root `hoist`, and the single expression otherwise. -/
-def ETree.stmts : ETree → List (Instr Loc)
-  | .hoist _ o a => [a.wax, funopWax o Convert.hole]
-  | e => [e.wax]
+/-- The statements of a tree as a whole function body: its prefix, then its expression. -/
+def ETree.stmts (e : ETree) : List (Instr Loc) := e.pw.1 ++ [e.pw.2]
 
 /-- A function of the profile: its signature and its body. -/
 abbrev EFn := NumSig × ETree

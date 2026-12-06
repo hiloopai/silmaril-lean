@@ -11,8 +11,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamETrees
 `decompile_etreesMod` covers **every** list `fs` of (export name, (signature, body)) entries. Each
 function has its own single-result numeric signature over `i32`, `i64`, `f32` and `f64`, and an
 `ETree` body made of locals, integer and float constants, integer and float binary operators,
-float and integer comparisons, `eqz`, the untyped `select`, float unary operators on non-foldable
-operands (and, as a whole body, on foldable ones, which production hoists), direct calls with
+float and integer comparisons, `eqz`, the untyped `select`, float unary operators on any operand
+(production hoists a foldable one, and the hoist cascades through enclosing operators), direct
+calls with
 heterogeneously typed operands, and value-typed `block` and `if` (which never branch to their
 labels). The production `Convert.decompile` of `etreesMod fs` returns
 `etreesAst fs`. `etreesMod_valid` proves `ModuleValid`.
@@ -23,8 +24,9 @@ labels). The production `Convert.decompile` of `etreesMod fs` returns
 * distinct export names, which validation requires;
 * `paramsBounded fs`: every signature has fewer than `2 ^ 32` parameters, so local indices are
   exact;
-* `typesOk fs`, decidable: every body has its function's result type under `ETree.bodyTy?`
-  (`ty?`, or a root `hoist`). A call
+* `typesOk fs`, decidable: every body has its function's result type under `ETree.ty?`. This
+  includes that operands of `eqz`, `select`, calls, blocks and `if` have empty statement
+  prefixes. A call
   needs an existing callee whose parameters are exactly its operands' types. Validation needs
   this.
 
@@ -42,21 +44,23 @@ There is no acyclicity condition. Nothing about the decompiler's output or succe
   `reifies_call`, `reifies_block`, `reifies_if`). The reification holds in any context with the
   body's locals and the module's function table, so block and `if` bodies are reified in the
   actual inner context `C.withLabel [t]`;
-* a root `hoist` body (a float unary operator on a foldable operand) is validated and folded as
-  the operator, and converts to the two hoisted statements (`forest_funop_foldable`). So the
-  module theorem covers production's hoisted output, with the function field's body
-  `ETree.stmts`;
+* every well-typed body reifies with its statement prefix (`ReifiesP`, `reifies_etreeIn`). Prefixes
+  compose by production's cut (`reifiesP_bin`, `reifiesP_fbin`, `reifiesP_fcmp`, `reifiesP_icmp`,
+  `reifiesP_funop`), and the function body converts to `ETree.stmts = pw.1 ++ [pw.2]`
+  (`forest_reifiedP`). So the module theorem covers production's hoisted output anywhere in a
+  body, with statement order and holes exactly as production emits them;
 * validation, fold, the type fields and the function fields follow.
 
 `decompile_hetero`, `decompile_recursive`, `decompile_control`, `decompile_floats`, `decompile_fops`,
-`decompile_fcmp`, `decompile_select`, `decompile_funop` and `decompile_hoist` are concrete
-instances checked by the kernel.
+`decompile_fcmp`, `decompile_select`, `decompile_funop`, `decompile_hoist` and `decompile_nested` are
+concrete instances checked by the kernel.
 
 **Scope:** floats appear as constants, parameters, results, call operands and block results.
 Not covered:
 
-* float unary operators on foldable operands below the root of a body: hoisting there cascades
-  through the enclosing operator's operands, which `ETree` does not model;
+* operands with statement prefixes under `eqz`, `select`, calls, blocks and `if` (excluded by
+  typing; production accepts them);
+* function-local declarations: every function declares no locals;
 * multi-value results and conversions;
 * float text readback;
 * branches to labels, parameter blocks and loops;
@@ -217,5 +221,34 @@ theorem decompile_hoist : Convert.decompile (etreesMod hoistFns) = .ok (etreesAs
 theorem hoistFns_stmts :
     ETree.stmts (.hoist .f32 .sqrt (.flt .f32 0x40800000#32)) =
       [floatWax .f32 0x40800000#32, funopWax .sqrt Convert.hole] := rfl
+
+/-- Nested hoisting. `f_0` is `x_0 + sqrt(4.0)`, whose body is `[x_0, 4.0, _ + _.sqrt()]`.
+`f_1` is `sqrt(4.0) * abs(4.0)`, whose body is `[4.0, _.sqrt(), 4.0, _ * _.abs()]`. `f_2` hoists
+inside a comparison inside `i32` arithmetic. `f_3` is a chain of unary operators. -/
+def nestedFns : List (String × EFn) :=
+  [("right", (([.float .f32], .float .f32),
+     .fbin .f32 .add (.local 0) (.funop .f32 .sqrt (.flt .f32 0x40800000#32)))),
+   ("both", (([.float .f32], .float .f32),
+     .fbin .f32 .mul (.funop .f32 .sqrt (.flt .f32 0x40800000#32))
+       (.funop .f32 .abs (.flt .f32 0x40800000#32)))),
+   ("deep", (([.float .f32, .float .f32], .int .i32),
+     .bin .i32 .add
+       (.fcmp .f32 .lt (.local 0) (.funop .f32 .neg (.funop .f32 .sqrt (.flt .f32 0x40800000#32))))
+       (.icmp .i32 .eq (.int .i32 1) (.int .i32 2)))),
+   ("chain", (([.float .f32], .float .f32),
+     .funop .f32 .sqrt (.funop .f32 .neg (.funop .f32 .floor (.local 0)))))]
+
+/-- **Kernel-checked witness: nested hoisting at module level**, with production's cascade. -/
+theorem decompile_nested :
+    Convert.decompile (etreesMod nestedFns) = .ok (etreesAst nestedFns) :=
+  decompile_etreesMod nestedFns (by decide) (by decide) (by decide) (by decide)
+
+/-- The first body's statements, spelled out: `x_0` becomes a statement, then the hoisted
+literal, then `_ + _.sqrt()`. -/
+theorem nestedFns_right_stmts :
+    (ETree.fbin .f32 .add (.local 0) (.funop .f32 .sqrt (.flt .f32 0x40800000#32))).stmts =
+      [Convert.mk (.get (Convert.ident (Convert.localName 0))), floatWax .f32 0x40800000#32,
+       fbinWax .add Convert.hole (funopWax .sqrt Convert.hole)] := by
+  rfl
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

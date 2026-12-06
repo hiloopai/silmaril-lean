@@ -164,35 +164,49 @@ def onlyBody (fs : List (String × EFn)) : Option (List (Instr Loc)) :=
     | _ => none
   | .error _ => none
 
--- The hazard, exactly as `term_funop_foldable` states: a foldable operand (a literal, or a
--- negation) is hoisted, and the operator applies to a hole. Such trees fail `typesOk`, though
--- production validation accepts the module.
+-- The hazard, exactly as production emits it: a foldable operand (a literal, or a negation) is
+-- hoisted, and the operator applies to a hole. With statement prefixes these trees are in the
+-- profile, and their body statements are exactly production's.
 def sqrtLit : List (String × EFn) :=
   [("a", (([], .float .f32), .funop .f32 .sqrt (.flt .f32 0x40800000#32)))]
 def sqrtNeg : List (String × EFn) :=
   [("a", (([.float .f64], .float .f64), .funop .f64 .sqrt (.funop .f64 .neg (.local 0))))]
-#guard !typesOk sqrtLit && validates sqrtLit
+#guard [sqrtLit, sqrtNeg].all fun fs => typesOk fs && decompilesOk fs && validates fs
 #guard onlyBody sqrtLit ==
   some [floatWax .f32 0x40800000#32, funopWax .sqrt Convert.hole]
-#guard !typesOk sqrtNeg && validates sqrtNeg
 #guard onlyBody sqrtNeg ==
   some [funopWax .neg (ETree.local 0).wax, funopWax .sqrt Convert.hole]
 
--- The same bodies as root `hoist`s are in the profile: typed, decompiled to `etreesAst`, valid.
-def hoistLit : List (String × EFn) :=
-  [("a", (([], .float .f32), .hoist .f32 .sqrt (.flt .f32 0x40800000#32)))]
-def hoistNeg : List (String × EFn) :=
-  [("a", (([.float .f64], .float .f64), .hoist .f64 .sqrt (.funop .f64 .neg (.local 0))))]
-#guard [hoistLit, hoistNeg].all fun fs => typesOk fs && decompilesOk fs && validates fs
--- A root `hoist` needs a foldable operand (otherwise it is the inline `funop`), and is never typed
--- below the root.
-def hoistInline : List (String × EFn) :=
-  [("a", (([.float .f64], .float .f64), .hoist .f64 .sqrt (.local 0)))]
+-- Nested hoisting, anywhere in a body: production's cascade, as `ETree.pw` computes it.
+def l4 : ETree := .flt .f32 0x40800000#32
+def nested : List (String × EFn) :=
+  [("right", (([.float .f32], .float .f32), .fbin .f32 .add (.local 0) (.funop .f32 .sqrt l4))),
+   ("both", (([.float .f32], .float .f32),
+     .fbin .f32 .mul (.funop .f32 .sqrt l4) (.funop .f32 .abs l4))),
+   ("deep", (([.float .f32, .float .f32], .int .i32),
+     .bin .i32 .add (.fcmp .f32 .lt (.local 0) (.funop .f32 .neg (.funop .f32 .sqrt l4)))
+       (.icmp .i32 .eq (.int .i32 1) (.int .i32 2)))),
+   ("chain", (([.float .f32], .float .f32),
+     .funop .f32 .sqrt (.funop .f32 .neg (.funop .f32 .floor (.local 0)))))]
+#guard nested.length == 4
+#guard typesOk nested && decompilesOk nested && validates nested
+-- The cascade, spelled out for `x_0 + sqrt(4.0)`: `x_0` becomes a statement.
+#guard (ETree.fbin .f32 .add (.local 0) (.funop .f32 .sqrt l4)).stmts ==
+  [(ETree.local 0).wax, floatWax .f32 0x40800000#32,
+   fbinWax .add Convert.hole (funopWax .sqrt Convert.hole)]
+-- The old root-only `hoist` is now the same as `funop`, and may be nested.
 def hoistNested : List (String × EFn) :=
   [("a", (([.float .f64], .float .f64),
      .fbin .f64 .add (.hoist .f64 .sqrt (.funop .f64 .neg (.local 0))) (.local 0)))]
-#guard !typesOk hoistInline && !typesOk hoistNested
-
+#guard typesOk hoistNested && decompilesOk hoistNested && validates hoistNested
+-- Out of scope: an operand with a prefix under a call, `eqz`, `select`, block or `if` is not
+-- typed, although production accepts the module.
+def callPre : List (String × EFn) :=
+  [("a", (([.float .f32], .float .f32), .call 0 [.funop .f32 .sqrt l4]))]
+def eqzPre : List (String × EFn) :=
+  [("a", (([], .int .i32), .eqz .i32 (.bin .i32 .add (.int .i32 1) (.int .i32 2))))]
+#guard !typesOk callPre && validates callPre
+#guard typesOk eqzPre
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests

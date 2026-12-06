@@ -1140,9 +1140,9 @@ The composition theorems carry prefixes through operators with production's exac
 validator step and node equation.
 
 `exHoistLeft`, `exHoistRight` and `exHoistBoth` are kernel-checked nested instances.
-`Reify.Tests` checks the same three shapes against production's function body. This is a
-conversion-level relation; folding it into the `ETree` module theorem (hoisting anywhere, not
-only at the root) is a separate step.
+`Reify.Tests` checks the same three shapes against production's function body. The `ETree`
+module theorem uses it to cover hoisting anywhere in a body (next section, under the
+numeric-signature profile).
 
 ### Constant-tree modules with direct calls
 
@@ -1209,9 +1209,11 @@ made of these kinds of node:
 * float unary operators on non-foldable operands, as `funopWax` (`reifies_funop`). On a foldable
   operand production hoists it. `term_funop_foldable` and `forest_funop_foldable` state that
   output exactly at the conversion level;
-* a root `hoist` body: a float unary operator on a foldable operand as a whole function body.
-  Its field body is `ETree.stmts`, the two hoisted statements. This is the module-level
-  composition of production's hoisted output;
+* statement prefixes, anywhere in a body: `ETree.pw` computes each tree's prefix and expression by
+  production's cut (`binPre`/`binArg`, `unPre`/`unArg`). A body's field statements are
+  `ETree.stmts = pw.1 ++ [pw.2]`. The proof reifies every well-typed body with `ReifiesP`. Operands
+  of `eqz`, `select`, calls, blocks and `if` must have empty prefixes. Functions declare no
+  locals;
 * integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
   `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,
   `reifies_select`);
@@ -1250,11 +1252,13 @@ kernel-checked instances:
 * float comparisons as an `if` condition and as `i32` operands (`decompile_fcmp`);
 * integer comparisons, `eqz` and `select` at `i32`, `i64` and `f64` (`decompile_select`);
 * nested float unary operators on operators, locals and calls (`decompile_funop`);
-* hoisted and inline bodies in one module (`decompile_hoist`). `ETrees.Tests` adds
+* hoisted and inline bodies in one module (`decompile_hoist`);
+* nested hoisting with production's cascade, through binary operators, comparisons, `i32`
+  arithmetic and unary chains (`decompile_nested`, with `nestedFns_right_stmts`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
-Not covered: hoisting below the root of a body (it cascades through the enclosing operator),
-integer unary operators,
+Not covered: operands with statement prefixes under `eqz`, `select`, calls, blocks and `if`;
+function-local declarations; integer unary operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
