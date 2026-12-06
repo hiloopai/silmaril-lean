@@ -1170,6 +1170,9 @@ made of these kinds of node:
 * value-typed `block` and `if`, which never branch to their labels;
 * float binary operators, as the explicit `fbinWax` (`reifies_fbin`);
 * float comparisons with an `i32` result, as the explicit `fcmpWax` (`reifies_fcmp`);
+* integer comparisons and `eqz` with an `i32` result, and the untyped numeric `select`
+  `c ? a : b`, as `icmpWax`, `eqzWax` and `selectWax` (`reifies_icmp`, `reifies_eqz`,
+  `reifies_select`);
 * float constants, as the explicit `floatWax t b` (`FloatLit.Defs`). `floatLit_eq_floatWax`
   proves that this is production `Convert.floatLit`: the magnitude literal, under `-` exactly
   when the sign bit is set, ascribed at `f32`. `reifies_float` reifies it in any context.
@@ -1202,7 +1205,8 @@ kernel-checked instances:
 * nested blocks and `if`s around recursive calls;
 * negative, infinite, NaN and subnormal float constants;
 * all seven float binary operators, nested, at both widths (`decompile_fops`);
-* float comparisons as an `if` condition and as `i32` operands (`decompile_fcmp`). `ETrees.Tests` adds
+* float comparisons as an `if` condition and as `i32` operands (`decompile_fcmp`);
+* integer comparisons, `eqz` and `select` at `i32`, `i64` and `f64` (`decompile_select`). `ETrees.Tests` adds
 executable samples, including ill-typed modules that fail `typesOk` and production validation.
 
 Not covered: float unary operators (production hoists a literal, unary or cast operand under

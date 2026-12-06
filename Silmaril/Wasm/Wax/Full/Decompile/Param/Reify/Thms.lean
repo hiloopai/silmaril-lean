@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamReify
 
 @[expose] public section
@@ -37,6 +38,9 @@ block parameters.
   Float unary operators are not covered: production treats them as a folding hazard
   (`needsUnfoldable`) and hoists a literal, unary or cast operand, so they are not unconditionally
   inline.
+* `reifies_icmp`, `reifies_eqz` and `reifies_select`: integer comparisons and `eqz` (with an
+  `i32` result) and the untyped numeric `select`, as the explicit `icmpWax`, `eqzWax` and
+  `selectWax` (`IntOps.Defs`).
 * `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
   with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `reifies_block` and `reifies_if`: value-typed control (`block (result t)`, and `if (result t)`
@@ -201,6 +205,36 @@ theorem reifies_fcmp {C : Context} {t : Silmaril.Wasm.FloatType} (o : Silmaril.W
 /-- The explicit comparison operator is production's `Convert.floatRelOp`. -/
 theorem fcmpOp_eq (o : Silmaril.Wasm.FloatRelOp) : Convert.floatRelOp o = fcmpOp o :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.fcmpOp_eq o
+
+/-- **An integer comparison on two reified operands of its type is reified**, with an `i32`
+result and expression `icmpWax o w₁ w₂`. -/
+theorem reifies_icmp {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm.IntRelOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Loc}
+    (ha : Reifies C ca (.int t) xa wa) (hb : Reifies C cb (.int t) xb wb) :
+    Reifies C (ca ++ cb ++ [.intRelOp t o]) (.int .i32)
+      (.node (Fold.head (.intRelOp t o)) 0 [xa, xb] []) (icmpWax o wa wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_icmp o ha hb
+
+/-- The explicit comparison operator is production's `Convert.intRelOp`. -/
+theorem icmpOp_eq (o : Silmaril.Wasm.IntRelOp) : Convert.intRelOp o = icmpOp o :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.icmpOp_eq o
+
+/-- **`eqz` on a reified integer operand is reified**, with an `i32` result and expression `!w`. -/
+theorem reifies_eqz {C : Context} {t : Silmaril.Wasm.IntType} {ca : List Silmaril.Wasm.Instr}
+    {xa : Fold.Term} {wa : Wax.Full.Instr Loc} (ha : Reifies C ca (.int t) xa wa) :
+    Reifies C (ca ++ [.intTestOp t .eqz]) (.int .i32)
+      (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) (eqzWax wa) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_eqz ha
+
+/-- **The untyped `select` on reified operands is reified**: two operands of the same numeric type
+and an `i32` condition, with expression `c ? a : b`. -/
+theorem reifies_select {C : Context} {nt : Silmaril.Wasm.NumType}
+    {ca cb cc : List Silmaril.Wasm.Instr} {xa xb xc : Fold.Term} {wa wb wc : Wax.Full.Instr Loc}
+    (ha : Reifies C ca nt xa wa) (hb : Reifies C cb nt xb wb)
+    (hc : Reifies C cc (.int .i32) xc wc) :
+    Reifies C (ca ++ cb ++ cc ++ [.select none]) nt
+      (.node (Fold.head (.select none)) 0 [xa, xb, xc] []) (selectWax wc wa wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_select ha hb hc
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}

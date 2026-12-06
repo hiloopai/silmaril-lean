@@ -115,6 +115,36 @@ theorem reifies_etreeIn (fs : List (String × EFn)) (hlen : fs.length < 2 ^ 32) 
       exact reifies_fcmp o (reifies_etreeIn fs hlen s hps C hloc hfun a _ hab.1)
         (reifies_etreeIn fs hlen s hps C hloc hfun b _ hab.2)
     · cases h
+  | .icmp t o a b, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i hab
+      simp only [Option.some.injEq] at h
+      subst h
+      exact reifies_icmp o (reifies_etreeIn fs hlen s hps C hloc hfun a _ hab.1)
+        (reifies_etreeIn fs hlen s hps C hloc hfun b _ hab.2)
+    · cases h
+  | .eqz t a, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i ha
+      simp only [Option.some.injEq] at h
+      subst h
+      exact reifies_eqz (reifies_etreeIn fs hlen s hps C hloc hfun a _ ha)
+    · cases h
+  | .sel a b c, r, h => by
+    simp only [ETree.ty?] at h
+    split at h
+    · rename_i nt ha
+      split at h
+      · rename_i hbc
+        simp only [Option.some.injEq] at h
+        subst h
+        exact reifies_select (reifies_etreeIn fs hlen s hps C hloc hfun a _ ha)
+          (reifies_etreeIn fs hlen s hps C hloc hfun b _ hbc.1)
+          (reifies_etreeIn fs hlen s hps C hloc hfun c _ hbc.2)
+      · cases h
+    · cases h
   | .call j args, r, h => by
     simp only [ETree.ty?] at h
     split at h

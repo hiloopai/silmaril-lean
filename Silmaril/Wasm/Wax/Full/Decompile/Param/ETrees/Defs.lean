@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.NumSig.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTree.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Many.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Fold.Defs
 
@@ -18,6 +19,10 @@ Each function has its own single-result numeric signature (`NumSig`) and a body 
 * `fbin t o a b`: a float binary operator at type `t`, decompiled as `fbinWax o a b`;
 * `fcmp t o a b`: a float comparison at type `t`, with an `i32` result, decompiled as
   `fcmpWax o a b`;
+* `icmp t o a b`: an integer comparison at type `t`, with an `i32` result (`icmpWax`);
+* `eqz t a`: `eqz` at type `t`, with an `i32` result (`eqzWax`);
+* `sel a b c`: the untyped `select` of `a` and `b` of the same numeric type on the `i32`
+  condition `c`, decompiled `c ? a : b` (`selectWax`);
 * `bin t o a b`: an integer binary operator at type `t`;
 * `call j args`: a direct call of function `j` on the operands `args`, of any numeric types;
 * `block t e`: a value-typed block `block (result t) e end`, decompiled `do T { e }`;
@@ -53,6 +58,9 @@ inductive ETree where
   | flt (t : Silmaril.Wasm.FloatType) (b : BitVec t.width)
   | fbin (t : Silmaril.Wasm.FloatType) (o : Silmaril.Wasm.FloatBinOp) (a b : ETree)
   | fcmp (t : Silmaril.Wasm.FloatType) (o : Silmaril.Wasm.FloatRelOp) (a b : ETree)
+  | icmp (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntRelOp) (a b : ETree)
+  | eqz (t : Silmaril.Wasm.IntType) (a : ETree)
+  | sel (a b c : ETree)
   | bin (t : Silmaril.Wasm.IntType) (o : Silmaril.Wasm.IntBinOp) (a b : ETree)
   | call (j : Nat) (args : List ETree)
   | block (t : Silmaril.Wasm.NumType) (body : ETree)
@@ -71,6 +79,15 @@ def ETree.ty? (ps : List Silmaril.Wasm.NumType) (sigs : List NumSig) :
   | .fcmp t _ a b =>
     if a.ty? ps sigs = some (.float t) ∧ b.ty? ps sigs = some (.float t) then some (.int .i32)
     else none
+  | .icmp t _ a b =>
+    if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int .i32)
+    else none
+  | .eqz t a => if a.ty? ps sigs = some (.int t) then some (.int .i32) else none
+  | .sel a b c =>
+    match a.ty? ps sigs with
+    | some nt =>
+      if b.ty? ps sigs = some nt ∧ c.ty? ps sigs = some (.int .i32) then some nt else none
+    | none => none
   | .bin t _ a b =>
     if a.ty? ps sigs = some (.int t) ∧ b.ty? ps sigs = some (.int t) then some (.int t) else none
   | .call j args =>
@@ -101,6 +118,9 @@ def ETree.code : ETree → List Silmaril.Wasm.Instr
   | .flt t b => [.floatConst t b]
   | .fbin t o a b => a.code ++ b.code ++ [.floatBinOp t o]
   | .fcmp t o a b => a.code ++ b.code ++ [.floatRelOp t o]
+  | .icmp t o a b => a.code ++ b.code ++ [.intRelOp t o]
+  | .eqz t a => a.code ++ [.intTestOp t .eqz]
+  | .sel a b c => a.code ++ b.code ++ c.code ++ [.select none]
   | .bin t o a b => a.code ++ b.code ++ [.intBinOp t o]
   | .call j args => ETree.codes args ++ [.call ⟨Convert.idx j⟩]
   | .block t e => [.block (.value (.num t)) e.code]
@@ -120,6 +140,9 @@ def ETree.wax : ETree → Instr Loc
   | .flt t b => floatWax t b
   | .fbin _ o a b => fbinWax o a.wax b.wax
   | .fcmp _ o a b => fcmpWax o a.wax b.wax
+  | .icmp _ o a b => icmpWax o a.wax b.wax
+  | .eqz _ a => eqzWax a.wax
+  | .sel a b c => selectWax c.wax a.wax b.wax
   | .bin _ o a b => binBody o a.wax b.wax
   | .call j args =>
     Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
@@ -142,6 +165,9 @@ def ETree.term : ETree → Fold.Term
   | .flt t b => .node (Fold.head (.floatConst t b)) 0 [] []
   | .fbin t o a b => .node (Fold.head (.floatBinOp t o)) 0 [a.term, b.term] []
   | .fcmp t o a b => .node (Fold.head (.floatRelOp t o)) 0 [a.term, b.term] []
+  | .icmp t o a b => .node (Fold.head (.intRelOp t o)) 0 [a.term, b.term] []
+  | .eqz t a => .node (Fold.head (.intTestOp t .eqz)) 0 [a.term] []
+  | .sel a b c => .node (Fold.head (.select none)) 0 [a.term, b.term, c.term] []
   | .bin t o a b => .node (Fold.head (.intBinOp t o)) 0 [a.term, b.term] []
   | .call j args => .node (Fold.head (.call ⟨Convert.idx j⟩)) 0 (ETree.terms args) []
   | .block t e => .node (Fold.head (.block (.value (.num t)) e.code)) 0 [] [[e.term]]

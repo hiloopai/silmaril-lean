@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Reify.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTree
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IntOps.Defs
 
 @[expose] public section
 
@@ -24,6 +25,10 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLit.Defs
   both operands inline, because float binary operators have no folding hazard.
 * `reifies_fcmp`: float comparisons `[t, t] → [i32]` (`checkInstr_frelOp`), inline for the same
   reason as `reifies_fbin`.
+* `reifies_icmp`, `reifies_eqz` and `reifies_select`: integer comparisons and `eqz` are numeric
+  atoms with an `i32` result. The untyped `select` fails production's bottom-typed rule
+  (`topSub_bot`) and then takes its operand type from the stack (`selImpl_num`). None has a
+  folding hazard, so all operands stay inline.
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -592,6 +597,174 @@ theorem reifies_fcmp {C : Context} {t : FloatType} (o : FloatRelOp) {ca cb : Lis
     simp only [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity]
     simp [Convert.needsUnfoldable, ha.noParams, hb.noParams]
     simp only [Convert.node, fcmpWax, fcmpOp_eq]
+    rfl
+  noParams := rfl
+
+/-! ## Integer comparisons, `eqz` and `select` -/
+
+theorem icmpOp_eq (o : IntRelOp) : Convert.intRelOp o = icmpOp o := by
+  cases o <;> (try rename_i s; cases s) <;> rfl
+
+theorem checkInstr_irelOp (C : Context) (S : List CValType) (t : IntType) (o : IntRelOp) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num (.int t), Ty.num (.int t)]) (.intRelOp t o) =
+      some (.normal 2 [] [Ty.num (.int .i32)]) := by
+  have hp : parametricCheck? (@tyOkC C.toTypeCtx) C
+      (S ++ [Ty.num (.int t), Ty.num (.int t)]) (.intRelOp t o) = none := rfl
+  simp only [checkInstr, directStep, atomC, atomicA?, hp, numericCheck?, numericType?,
+    Option.bind_some, finishCheck, Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP.popOk_two]
+  rfl
+
+theorem reifies_icmp {C : Context} {t : IntType} (o : IntRelOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : Reifies C ca (.int t) xa wa) (hb : Reifies C cb (.int t) xb wb) :
+    Reifies C (ca ++ cb ++ [.intRelOp t o]) (.int .i32)
+      (.node (Fold.head (.intRelOp t o)) 0 [xa, xb] []) (icmpWax o wa wb) where
+  check S g rest := by
+    simp only [List.append_assoc]
+    rw [ha.check, hb.check]
+    simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero, List.append_assoc, List.cons_append, List.nil_append]
+    rw [checkInstr_irelOp C S t o]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte]
+    have hs : List.take ((S ++ [Ty.num (.int t), Ty.num (.int t)]).length - 2)
+        (S ++ [Ty.num (.int t), Ty.num (.int t)]) = S := by simp
+    rw [show C.initLocals [] = C from rfl, hs]
+    have h2 : 2 - (S ++ [Ty.num (.int t), Ty.num (.int t)]).length = 0 := by simp
+    rw [h2]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.int .i32)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    simp only [List.append_assoc]
+    rw [ha.fold, hb.fold]
+    have hc := checkInstr_irelOp C S t o
+    simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, List.append_assoc, List.cons_append,
+      List.nil_append, hc]
+    have hs : List.take ((S ++ [Ty.num (.int t), Ty.num (.int t)]).length - 2)
+        (S ++ [Ty.num (.int t), Ty.num (.int t)]) = S := by simp
+    simp only [List.length_cons, List.length_nil, hs, show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv, hb.conv]
+    simp only [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity]
+    simp [Convert.needsUnfoldable, ha.noParams, hb.noParams]
+    simp only [Convert.node, icmpWax, icmpOp_eq]
+    rfl
+  noParams := rfl
+
+theorem checkInstr_eqz (C : Context) (S : List CValType) (t : IntType) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num (.int t)]) (.intTestOp t .eqz) =
+      some (.normal 1 [] [Ty.num (.int .i32)]) := by
+  have hp : parametricCheck? (@tyOkC C.toTypeCtx) C (S ++ [Ty.num (.int t)])
+      (.intTestOp t .eqz) = none := rfl
+  have hpop : popOk C.toTypeCtx (S ++ [Ty.num (.int t)]) [Ty.num (.int t)] = true := by
+    unfold popOk
+    simp only [List.length_cons, List.length_nil, List.length_append]
+    cases t <;> simp <;> with_unfolding_all rfl
+  simp only [checkInstr, directStep, atomC, atomicA?, hp, numericCheck?, numericType?,
+    Option.bind_some, finishCheck, hpop]
+  rfl
+
+theorem reifies_eqz {C : Context} {t : IntType} {ca : List Instr} {xa : Fold.Term}
+    {wa : Wax.Full.Instr Wax.Full.Loc} (ha : Reifies C ca (.int t) xa wa) :
+    Reifies C (ca ++ [.intTestOp t .eqz]) (.int .i32)
+      (.node (Fold.head (.intTestOp t .eqz)) 0 [xa] []) (eqzWax wa) where
+  check S g rest := by
+    rw [List.append_assoc, ha.check]
+    simp only [List.singleton_append, checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero]
+    rw [checkInstr_eqz C S t]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte, List.length_append,
+      List.length_cons, List.length_nil, Nat.add_sub_cancel, List.take_left']
+    rw [show C.initLocals [] = C from rfl, show 1 - (S.length + (0 + 1)) = 0 by omega]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.int .i32)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    rw [List.append_assoc, ha.fold]
+    have hc := checkInstr_eqz C S t
+    simp only [List.singleton_append, Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, hc, List.length_append, List.length_cons,
+      List.length_nil, Nat.add_sub_cancel, List.take_left', show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv]
+    simp only [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity]
+    simp [Convert.needsUnfoldable, ha.noParams]
+    rfl
+  noParams := rfl
+
+theorem selImpl_num (S : List CValType) (nt : NumType) :
+    selectImplType? (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) = some (Ty.num nt) := by
+  simp only [selectImplType?, List.reverse_append, List.reverse_cons, List.reverse_nil,
+    List.nil_append, List.cons_append]
+  cases nt with
+  | int t => cases t <;> rfl
+  | float t => cases t <;> rfl
+
+theorem popOk_sel (Δ : TypeCtx) (S : List CValType) (nt : NumType) :
+    popOk Δ (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)])
+      [Ty.num nt, Ty.num nt, Ty.num (.int .i32)] = true := by
+  unfold popOk
+  simp only [List.length_cons, List.length_nil, List.length_append]
+  cases nt with
+  | int t => cases t <;> simp <;> with_unfolding_all rfl
+  | float t => cases t <;> simp <;> with_unfolding_all rfl
+
+theorem topSub_bot (Δ : TypeCtx) (S : List CValType) (nt : NumType) :
+    topSub Δ (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) [.botv, .botv, .i32] = false := by
+  simp only [topSub, List.length_cons, List.length_nil, List.length_append]
+  rw [show S.length + 3 - 3 = S.length by omega, List.drop_left' rfl]
+  cases nt with
+  | int t => cases t <;> simp <;> with_unfolding_all rfl
+  | float t => cases t <;> simp <;> with_unfolding_all rfl
+
+theorem checkInstr_select (C : Context) (S : List CValType) (nt : NumType) :
+    checkInstr atomC tyOkC C (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) (.select none) =
+      some (.normal 3 [] [Ty.num nt]) := by
+  have hp : popOk C.toTypeCtx (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)])
+      [Ty.num nt, Ty.num nt, Ty.i32] = true := popOk_sel C.toTypeCtx S nt
+  simp only [checkInstr, stepA, topSub_bot, Bool.false_eq_true, ↓reduceIte, directStep, atomC,
+    atomicA?, parametricCheck?, parametricType?, selImpl_num, Option.bind_some, finishCheck, hp]
+  rfl
+
+theorem reifies_select {C : Context} {nt : NumType} {ca cb cc : List Instr}
+    {xa xb xc : Fold.Term} {wa wb wc : Wax.Full.Instr Wax.Full.Loc}
+    (ha : Reifies C ca nt xa wa) (hb : Reifies C cb nt xb wb)
+    (hc : Reifies C cc (.int .i32) xc wc) :
+    Reifies C (ca ++ cb ++ cc ++ [.select none]) nt
+      (.node (Fold.head (.select none)) 0 [xa, xb, xc] []) (selectWax wc wa wb) where
+  check S g rest := by
+    simp only [List.append_assoc]
+    rw [ha.check, hb.check, hc.check]
+    simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero, List.append_assoc, List.cons_append, List.nil_append]
+    rw [checkInstr_select C S nt]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte]
+    have hs : List.take ((S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]).length - 3)
+        (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) = S := by simp
+    rw [show C.initLocals [] = C from rfl, hs]
+    have h3 : 3 - (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]).length = 0 := by simp
+    rw [h3]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num nt]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    simp only [List.append_assoc]
+    rw [ha.fold, hb.fold, hc.fold]
+    have hi := checkInstr_select C S nt
+    simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, List.append_assoc, List.cons_append,
+      List.nil_append, hi]
+    have hs : List.take ((S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]).length - 3)
+        (S ++ [Ty.num nt, Ty.num nt, Ty.num (.int .i32)]) = S := by simp
+    simp only [List.length_cons, List.length_nil, hs, show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv, hb.conv, hc.conv]
+    simp only [bind, Except.bind, pure, Except.pure, Convert.assemble, Convert.capacity]
+    simp [Convert.needsUnfoldable, ha.noParams, hb.noParams, hc.noParams]
     rfl
   noParams := rfl
 

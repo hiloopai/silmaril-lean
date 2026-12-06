@@ -24,7 +24,10 @@ kernel-checked witnesses are `decompile_hetero` and `decompile_recursive` in `ET
 * Float binary operators: all seven at both widths decompile and validate. An `f32` operand of
   an `f64` operator fails `typesOk` and validation.
 * Float comparisons: all six at both widths decompile and validate with an `i32` result. A
-  comparison used as a float result, and mixed-width operands, fail `typesOk` and validation. -/
+  comparison used as a float result, and mixed-width operands, fail `typesOk` and validation.
+* Integer comparisons (all ten at both widths), and `eqz` with `select` at all four numeric types,
+  decompile and validate. Mixed `select` operands, an `i64` condition and `eqz` on a float each
+  fail `typesOk` and validation. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.ETreesTests
 
@@ -114,6 +117,30 @@ def fcmpAsFloat : List (String × EFn) :=
 def fcmpMixed : List (String × EFn) :=
   [("a", (([.float .f32, .float .f64], .int .i32), .fcmp .f64 .eq (.local 0) (.local 1)))]
 #guard [fcmpAsFloat, fcmpMixed].all fun fs => !typesOk fs && !validates fs
+
+-- Integer comparisons: all ten at both widths, each giving an `i32` result.
+def icmpOps : List Silmaril.Wasm.IntRelOp :=
+  [.eq, .ne, .lt .signed, .lt .unsigned, .gt .signed, .gt .unsigned, .le .signed, .le .unsigned,
+   .ge .signed, .ge .unsigned]
+def icmpAll : List (String × EFn) :=
+  icmpOps.zipIdx.flatMap fun (o, i) =>
+    [(s!"w{i}", (([.int .i64, .int .i64], .int .i32), .icmp .i64 o (.local 0) (.local 1))),
+     (s!"n{i}", (([.int .i32, .int .i32], .int .i32), .icmp .i32 o (.local 1) (.local 0)))]
+#guard icmpAll.length == 20
+#guard typesOk icmpAll && decompilesOk icmpAll && validates icmpAll
+-- `eqz` and `select` at every numeric type, including floats as `select` operands.
+def selAll : List (String × EFn) :=
+  [Silmaril.Wasm.NumType.int .i32, .int .i64, .float .f32, .float .f64].zipIdx.map fun (nt, i) =>
+    (s!"s{i}", (([nt, nt, .int .i64], nt), .sel (.local 0) (.local 1) (.eqz .i64 (.local 2))))
+#guard typesOk selAll && decompilesOk selAll && validates selAll
+-- Ill-typed: mixed `select` operands, an `i64` condition, and `eqz` on a float.
+def selMixed : List (String × EFn) :=
+  [("a", (([.int .i32, .int .i64, .int .i32], .int .i32), .sel (.local 0) (.local 1) (.local 2)))]
+def selCond64 : List (String × EFn) :=
+  [("a", (([.int .i32, .int .i32, .int .i64], .int .i32), .sel (.local 0) (.local 1) (.local 2)))]
+def eqzFloat : List (String × EFn) :=
+  [("a", (([.float .f32], .int .i32), .eqz .i32 (.local 0)))]
+#guard [selMixed, selCond64, eqzFloat].all fun fs => !typesOk fs && !validates fs
 
 end
 
