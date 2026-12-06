@@ -24,6 +24,24 @@ private theorem matched {pat : Pattern Sym} (discard : discardUnit pat = true) :
   · simp_all [matchPattern]
   · contradiction
 
+theorem storeBinderProof {lhs : Body} {rawL rawR : EE} {budget : Nat} (ann : List Annot) {pat : Pattern Sym}
+    {value old : Int} {env : Env} {k : List Frame} {m : Mem.Concrete.State}
+    (discard : discardUnit pat = true) (operand : storeValue p.global.name lhs = some value)
+    (erased : erase budget lhs = some rawL)
+    (lookup : env.lookup p.global.name = some (.object (.pointer (.allocated id addr))))
+    (init : Mem.Concrete.InitializedInt.Holds m id addr old) :
+    ∃ mid, ∃ fits : Mem.Concrete.IntRange value,
+      LinkedStep file labels id addr (.write value fits) old
+        ⟨.effectExpr (.mk ann (.sseq pat rawL rawR)) env,k,m⟩ ⟨.effectExpr rawR env,k,mid⟩ ∧
+      Mem.Concrete.InitializedInt.Holds mid id addr value := by
+  obtain ⟨mid,fits,step,held⟩ := typedStoreLink (file := file) (labels := labels)
+    (k := .strongBind pat rawR env :: k) operand erased lookup init
+  have enter := Silmaril.Compile.Core.Verified.StrongSequence.enter (file := file) (labels := labels)
+    (env := env) (k := k) (m := m) ann pat rawL rawR
+  have resume := Silmaril.Compile.Core.Verified.StrongSequence.resume (file := file) (labels := labels)
+    (env := env) (k := k) (r := rawR) (m := mid) (matched discard)
+  exact ⟨mid,fits,(step.pre enter).post resume,held⟩
+
 theorem executeStoresProof (c : Spine p loc marker ci source raw budget rows) (env : Env) (k : List Frame)
     (lookup : env.lookup p.global.name = some (.object (.pointer (.allocated id addr))))
     {m : Mem.Concrete.State} {old : Int} (init : Mem.Concrete.InitializedInt.Holds m id addr old) :
@@ -32,15 +50,11 @@ theorem executeStoresProof (c : Spine p loc marker ci source raw budget rows) (e
   induction c generalizing m old with
   | ending _ => exact ⟨m,.refl,init⟩
   | @store lhs rhs rawL rawR budget rows ann pat value discard operand left _ _ _ _ _ tail ih =>
-    obtain ⟨wrote,_,step,held⟩ := typedStoreLink (file := file) (labels := labels)
-      (k := .strongBind pat rawR env :: k) operand left lookup init
+    obtain ⟨wrote,_,step,held⟩ := storeBinderProof (p := p) (file := file) (labels := labels)
+      (rawR := rawR) (k := k) ann discard operand left lookup init
     obtain ⟨mid,rest,endSlot⟩ := ih held
-    have enter := Silmaril.Compile.Core.Verified.StrongSequence.enter (file := file) (labels := labels)
-      (env := env) (k := k) (m := m) ann pat rawL rawR
-    have resume := Silmaril.Compile.Core.Verified.StrongSequence.resume (file := file) (labels := labels)
-      (env := env) (k := k) (r := rawR) (m := wrote) (matched discard)
     refine ⟨mid,?_,endSlot⟩
-    simpa [Spine.stores,Spine.readerRaw,List.replicate_succ,Op.label] using enter.trans (step.local.trans (resume.trans rest))
+    simpa [Spine.stores,Spine.readerRaw,List.replicate_succ,Op.label] using step.local.trans rest
 
 private theorem fitsArm {ctx : ReaderContext} {e : Erased ctx} (checked : CheckedReader e) (b : Bool) :
     IsInt (checked.armsFor b).arm.literal := by

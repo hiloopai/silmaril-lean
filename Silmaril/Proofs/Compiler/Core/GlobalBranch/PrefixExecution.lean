@@ -94,6 +94,11 @@ private theorem storeLink {file : Program} {labels : Labels} {m : Mem.Concrete.S
     · simp [Op.returned,requestAux.eq_def,awaitsScheduling]
     · exact ⟨(fun _ h => nomatch h),(fun _ _ _ h => nomatch h)⟩
 
+theorem storeFitsProof {body : Body} {raw : EE} {global : Sym} {value : Int} {budget : Nat}
+    (checked : storeValue global body = some value) (erased : erase budget body = some raw) : IntRange value := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,fits,_⟩ := storeErased checked erased
+  exact fits
+
 theorem typedStoreProof {file : Program} {labels : Labels} {m : Mem.Concrete.State} {old id addr value : Int}
     {global : Sym} {body : Body} {raw : EE} {budget : Nat} {env : Env} {k : List Frame}
     (checked : storeValue global body = some value) (erased : erase budget body = some raw)

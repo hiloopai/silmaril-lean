@@ -9,6 +9,10 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed
 
 open Core Core.Dynamics Core.MemoryTrace.IntSlot
 
+theorem storeFits {body : Body} {raw : EE} {global : Sym} {value : Int} {budget : Nat}
+    (checked : storeValue global body = some value) (erased : erase budget body = some raw) :
+    Mem.Concrete.IntRange value := storeFitsProof checked erased
+
 /-- Execute the exact erased child of a checked literal store at any admitted
 scan budget. The supplied continuation is preserved by the bound return. -/
 theorem typedStoreLink {file : Program} {labels : Labels} {m : Mem.Concrete.State} {old id addr value : Int}
