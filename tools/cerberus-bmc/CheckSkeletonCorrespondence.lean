@@ -1,9 +1,9 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -11,8 +11,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT]]]]]]")
-  unless extras.length ≤ 6 do throw (IO.userError "too many capture files")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD]]]]]]]")
+  unless extras.length ≤ 7 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -65,9 +65,17 @@ public def main (args : List String) : IO Unit := do
             let some loc := TypedBranch.Skeleton.SameLocation.link target c |
               throw (IO.userError "ordered same_loc equations or queue attachment")
             IO.println s!"checked {c.entries.length} ordered same_loc equations (not evaluated)"
-            if let [path] := pointer then
+            if let path :: payload := pointer then
               let some p := TypedBranch.Skeleton.PointerSupport.decode (← IO.FS.readFile path) |
                 throw (IO.userError "pointer support capture syntax")
               let some _ := TypedBranch.Skeleton.PointerSupport.link joint.link loc p |
                 throw (IO.userError "pointer producer, scope, or span attachment")
               IO.println s!"checked {p.producers.length} pointer BindLet producers and event spans (not evaluated)"
+              if let [path] := payload then
+                let some attributed := TypedBranch.Skeleton.PointerSupport.Semantics.attach joint loc p |
+                  throw (IO.userError "pointer slot attribution")
+                let some w := TypedBranch.Skeleton.WritePayload.decode (← IO.FS.readFile path) |
+                  throw (IO.userError "write payload capture syntax")
+                let some _ := TypedBranch.Skeleton.WritePayload.link attributed w |
+                  throw (IO.userError "write operand, BindLet scope, or wval attachment")
+                IO.println s!"checked {w.producers.length} payload BindLets and four Common wval equations (not evaluated)"

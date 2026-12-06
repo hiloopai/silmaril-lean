@@ -93,6 +93,18 @@ The latter is checked structurally here, not interpreted as the stored value. -/
 
 @[expose] def manifest := [("global",80),("1",79),("2",63),("3",37),("4",22),("5",6)]
 
+@[expose] def matchParameters (c : MemoryAssertions.Capture) (d : MemoryAssertions.Declaration)
+    (symbols : List String) : Bool :=
+  let symbol := fun s => SE.list [.atom "symbol", .atom (wireName s)]
+  if d.op == "is" then
+    match d.parameters, symbols with
+    | [.list [.atom "decl", i]], [s] =>
+      (natural i).any fun n => (c.decls[n]?).any fun ctor =>
+        ctor.op == "constructor" && ctor.name == wireName s && ctor.parameters == [symbol s] &&
+        ctor.domain.map (fun a => c.sorts[a]?) == [some .int] && c.sorts[ctor.range]? == some vint
+    | _, _ => false
+  else d.parameters == symbols.map symbol
+
 @[expose] def matchTree (c : MemoryAssertions.Capture) : Nat → Nat → Pattern → Bool
   | 0, _, _ => false
   | _+1, i, .numeral v => match c.terms[i]? with
@@ -100,8 +112,10 @@ The latter is checked structurally here, not interpreted as the stored value. -/
     | _ => false
   | n+1, i, .app op name r ss ps => ((c.app i).any fun (d,args) =>
       d.op == op && d.name == wireName name && decide (c.sorts[d.range]? = some r) &&
-      d.domain.map (fun a => c.sorts[a]?) == ps.map (some ∘ Pattern.sort) &&
-      d.parameters == ss.map (fun s => .list [.atom "symbol", .atom (wireName s)]) &&
+      d.domain.map (fun a => c.sorts[a]?) ==
+        (if op == "or" || op == "and" then [some .bool,some .bool]
+         else if op == "add" then [some .int,some .int] else ps.map (some ∘ Pattern.sort)) &&
+      matchParameters c d ss &&
       args.length == ps.length && (args.zip ps).all (fun (arg,p) => matchTree c n arg p))
 
 private def slots (xs : List Assertion) := xs.map fun a => (a.aid,a.genericSlot,a.queueSlot)
