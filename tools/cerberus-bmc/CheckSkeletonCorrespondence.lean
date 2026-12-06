@@ -4,13 +4,13 @@ import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Def
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Check.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
-import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
+import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Check.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
@@ -31,9 +31,11 @@ public def main (args : List String) : IO Unit := do
   -- As in the operational replay, use checked local initialization to supply
   -- slot observations. This is not an identification with upstream addresses.
   let seed : Mem.Concrete.State := {nextId := 6, lastAddress := 109}
-  let some p := TypedBranch.Initialized.prepare c doc.file seed ∅ 256 20 21 22 |
+  let some prepared := TypedBranch.Initialized.prepare c doc.file seed ∅ 256 20 21 22 |
     throw (IO.userError "initialized branch preparation")
-  let some k := TypedBranch.Skeleton.check c p.shape.global.observed 22 u sites |
+  let some k := TypedBranch.Skeleton.check c
+      (TypedBranch.Initialized.SlotRun.observations prepared.slot prepared.createId prepared.storeId)
+      prepared.first u sites |
     throw (IO.userError "skeleton does not correspond to selected typed source")
   IO.println s!"checked source ID bijection {TypedBranch.Skeleton.idMap k.bindings}; raw po/ctrl and projected po/asw/ctrl agree"
   if let path :: remaining := extras then
@@ -128,15 +130,18 @@ public def main (args : List String) : IO Unit := do
                               throw (IO.userError "admission RF attribution")
                             let some wr := TypedBranch.Skeleton.WritePayload.Semantics.attach writeLink |
                               throw (IO.userError "admission write attribution")
-                            if hc : k.shape.body.compare = 17 then
-                              for (s,it,ret,graph) in a.slices.zip (e.iterations.zip (r.slices.zip projection.executions)) do
-                                let inputs : TypedBranch.Skeleton.Admission.Inputs := ⟨g,b,p,c,w,exactRf,co,ret,graph⟩
-                                let some core := TypedBranch.Skeleton.ReturnJoin.core ret | throw (IO.userError "return core")
-                                let some table := TypedBranch.Skeleton.Admission.check s e it inputs |
-                                  throw (IO.userError "shared valuation did not satisfy the attached slices or readouts")
-                                if ok : TypedBranch.Skeleton.Admission.check s e it inputs = some table then
-                                  have _closed := TypedBranch.Skeleton.Admission.sourceAndReturn s e it inputs table ok
-                                    catLink rf' attributed wr target hc core
-                                  IO.println s!"one admitted valuation ({table.length} keys including declared unobserved keys): selected slices and full projected readouts agree; original return follows from the installed binding"
-                                else throw (IO.userError "admission result changed")
-                            else throw (IO.userError "expected the pinned comparison 17")
+                            if hp : prepared.pin then
+                              if hr : prepared.roles k.bindings then
+                                for (s,it,ret,graph) in a.slices.zip (e.iterations.zip (r.slices.zip projection.executions)) do
+                                  let inputs : TypedBranch.Skeleton.Admission.Inputs := ⟨g,b,p,c,w,exactRf,co,ret,graph⟩
+                                  let some core := TypedBranch.Skeleton.ReturnJoin.core ret | throw (IO.userError "return core")
+                                  match ok : TypedBranch.Skeleton.Admission.check s e it inputs with
+                                  | none => throw (IO.userError "shared valuation did not satisfy the attached slices or readouts")
+                                  | some table =>
+                                    if he : prepared.graphCheck k co d graph then
+                                      have _compared := prepared.compare ∅ k hp hr s e it inputs table ok he
+                                        catLink rf' attributed wr target core
+                                      IO.println s!"one admitted valuation ({table.length} keys): checked typed roles and projected edges; initialized Raw Load; Store; Load and original return agree at 23"
+                                    else throw (IO.userError "selected graph does not match the linked typed roles")
+                              else throw (IO.userError "source row does not match its initializer/reader role")
+                            else throw (IO.userError "unexpected pinned source literals")
