@@ -704,6 +704,6 @@ theorem elabFuncWith_shaped_iff (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.
   · intro h
     obtain ⟨st, hst⟩ :=
       elabFuncWith_shaped cfg fenv t hsh h loc x0 x1 hx0 hx1
-    exact ⟨_, hst⟩
+    exact ⟨_, hst.1⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry
