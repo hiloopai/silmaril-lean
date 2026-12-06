@@ -204,12 +204,17 @@ elaborating, with the same message; only the location comes from `beforeHolePos`
   array takes its type as `resolveName` does, from the expected type it gets: here an
   enclosing struct field or array element, or the annotation of a `let` with one annotated
   binding (`letAnnotation?`, as `Elab.Body`'s `let_` arm checks its initializer). The resolver's
-  priority is unchanged: this only adds an expected type, the last resort. It is total and pure, reading only
-  `ModuleEnv.typeTable`, the table `GCEnv.ofModuleEnv` builds.
+  priority is unchanged: this only adds an expected type, the last resort. It is total and
+  pure, reading `ModuleEnv.typeTable` (the table `GCEnv.ofModuleEnv` builds) and, for a
+  descriptor allocation only, the state at the rejection (`declaredOrderEventsWith` with
+  `localDescTarget?`; `declaredOrderEvents` is the stateless model, which resolves none).
 - **Fallback.** It returns `none`, and the witness's location is kept, when a literal is
   resolved only by another expected type (a call parameter, a return type, a `let` with
   several bindings),
-  for a descriptor allocation (typed by its descriptor), and for the failures it sees by
+  for a descriptor allocation whose descriptor is not a bare local settled at an exact
+  reference (`localDescTarget?`, which reads the state at the rejection: the innermost
+  binding's cell in the store, nothing settled; a non-exact reference, a local not yet
+  initialized, a global or a computed operand keep the old position), and for the failures it sees by
   syntax and type lookup: a malformed field shape (fields not exactly the type's, each once),
   a name that is not a declared struct, a type with a descriptor clause. It does not detect
   every literal elaboration rejects: with a field value of the wrong type, `before_hole` is
@@ -221,7 +226,8 @@ elaborating, with the same message; only the location comes from `beforeHolePos`
 - `beforeHole` and `beforeHolePos` share one rule, `firstBeforeHole`, on the witness and on
   the model respectively.
 - `Elab.Lane.Thms`: `beforeHole_failure` (the failing action raises the same message at
-  `beforeHolePos` whatever the state) and `beforeHolePos_fallback`. `GC.Types.Thms`: the
+  `beforeHolePos` in the state at the rejection, which it does not change),
+  `beforeHolePos_fallback` and `declaredOrderEvents_eq`. `GC.Types.Thms`: the
   resolution order of `structName?`.
 - Evidence: `positions.txt` (`crossboundary.sh WAX WAX_FULL_LEAN positions.txt`) — the six
   resolvable cases, the written-array cases (`array_element_type`, nullable element, initial

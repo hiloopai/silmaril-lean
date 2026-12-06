@@ -1366,9 +1366,42 @@ def rejectsAt (n : Nat) (d : Option Diag) (msg := beforeHoleMsg) : Bool :=
 #guard rejectsAt 1 (diagIn holeModule [] (readThenHole (lit (some "Z") [fv "b" (intAt 1 "2"), fv "a" (intAt 2 "1")]) "a" 69))
 -- A type with a descriptor clause, allocated without one (`o2` declares `x` first).
 #guard rejectsAt 1 (diagIn (moduleOf holeDescRecs) [] (readThenHole (lit (some "o2") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" 71))
--- Fallback: a descriptor allocation, typed by its descriptor.
-#guard rejectsAt 1 (diagIn (moduleOf holeDescRecs) [("d", xref "od2")]
-    (readThenHole (sd (get "d") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" 72))
+-- A descriptor allocation whose descriptor is a local settled at an exact reference
+-- (`localDescTarget?`): its fields in the described type's order (`o2` declares `x` first).
+#guard rejectsAt 2 (diagIn (moduleOf holeDescRecs) [("d", xref "od2")]
+    (readThenHole (sd (get "d") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" 72)
+    (customDescriptors := true))
+/-- `stmts; {descriptor(dn)| y: 2, x: 1}.x + _` with parameters `ps`, with the descriptor
+aliases `ODE = &!od2`, `ODC = ODE`, `ODN = &od2` and a global `gd : &!od2`. -/
+def letIn (pats : List (Option Ident × Option ValType)) (v : Instr Loc) : Instr Loc :=
+  e (.let_ pats (some v))
+def descModule : ModuleEnv :=
+  { moduleOf holeDescRecs with
+    aliases := [("ODE", xref "od2"), ("ODC", .alias (id "ODE")), ("ODN", .ref ⟨false, .type_ (id "od2")⟩)]
+    globals := [("gd", false, xref "od2")] }
+def descDiag (ps : List (String × ValType)) (stmts : List (Instr Loc)) (dn : Instr Loc) (k : Nat) :
+    Option Diag :=
+  diagIn descModule ps (stmts ++ readThenHole (sd dn [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) "x" k)
+    (customDescriptors := true)
+-- Resolved: an exact alias and an alias chain, a copy `let e = d`, an annotated `let e: ODE`,
+-- and `let e: &!od2 = d` shadowing a parameter `e: i32`.
+#guard rejectsAt 2 (descDiag [("d", .alias (id "ODE"))] [] (get "d") 111)
+#guard rejectsAt 2 (descDiag [("d", .alias (id "ODC"))] [] (get "d") 112)
+#guard rejectsAt 2 (descDiag [("d", xref "od2")] [letIn [(some (id "e"), none)] (get "d")] (get "e") 113)
+#guard rejectsAt 2 (descDiag [("d", xref "od2")] [letIn [(some (id "e"), some (.alias (id "ODE")))] (get "d")] (get "e") 114)
+#guard rejectsAt 2 (descDiag [("d", xref "od2"), ("e", .i32)] [letIn [(some (id "e"), some (xref "od2"))] (get "d")] (get "e") 115)
+-- Fallback, the witness's value: a non-exact parameter, a non-exact alias, an inner non-exact
+-- `let d: &od2 = d` shadowing an exact parameter, a local not yet initialized, a global, and
+-- an operand that is not a bare local read.
+#guard rejectsAt 1 (descDiag [("d", .ref ⟨false, .type_ (id "od2")⟩)] [] (get "d") 116)
+#guard rejectsAt 1 (descDiag [("d", .alias (id "ODN"))] [] (get "d") 117)
+#guard rejectsAt 1 (descDiag [("d", xref "od2")] [letIn [(some (id "d"), some (.ref ⟨false, .type_ (id "od2")⟩))] (get "d")] (get "d") 118)
+#guard rejectsAt 1 (descDiag [] [e (.let_ [(some (id "u"), some (xref "od2"))] none)] (get "u") 119)
+#guard rejectsAt 1 (descDiag [] [] (get "gd") 120)
+#guard rejectsAt 1 (descDiag [("d", xref "od2")] [] (e (.sequence [get "d"])) 121)
+-- The stateless model still resolves no descriptor allocation.
+#guard declaredOrderEvents (moduleOf holeDescRecs).typeTable (resolvedValType? (moduleOf holeDescRecs)) none
+  (sd (get "d") [fv "y" (intAt 1 "2"), fv "x" (intAt 2 "1")]) == none
 -- A field value of the wrong type: `before_hole` is still reported first, now at the value
 -- declared first.
 #guard rejectsAt 2 (diagIn holeModule [] (readThenHole (lit (some "P") [fv "b" (fltAt 1 "2.0"), fv "a" (intAt 2 "1")]) "a" 70))

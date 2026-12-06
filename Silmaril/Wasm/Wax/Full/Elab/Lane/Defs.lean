@@ -510,17 +510,38 @@ and is not proved to match elaboration:
   every literal elaboration rejects: a field value of the wrong type, for one, is not seen,
   so such a statement (still rejected with `before_hole` first, as on main) reports the
   declared-order position;
-* a descriptor allocation (`.structDesc`) gives `none`: its type comes from typing the
-  descriptor.
+* a descriptor allocation `{descriptor(d)| …}` is resolved by `desc d`, the struct type the
+  descriptor operand describes, when the caller knows it (`localDescTarget?`); otherwise it
+  gives `none`, since its type comes from typing the descriptor. Resolved, its fields are read
+  in that type's declared order, then the descriptor (emitted last, as `struct.new_desc` takes
+  it), under the same shape checks as a `.struct` literal.
 
-Total (well-founded on `sizeOf`) and pure. -/
-def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType)
-    (expected : Option Ident) (i : Instr Loc) :
+Total (well-founded on `sizeOf`) and pure. `declaredOrderEvents` is this model with no
+descriptor resolution. -/
+def declaredOrderEventsWith (desc : Instr Loc → Option Ident) (T : GC.TypeTable)
+    (resolve : ValType → Option ValType) (expected : Option Ident) (i : Instr Loc) :
     Option (List (Bool × Loc)) :=
   match _h : i.desc with
   | .hole => some [(true, i.info)]
   | .cast ⟨.hole, l, _⟩ (.ascribed _) => some [(true, l)]
-  | .structDesc .. => none
+  | .structDesc d fs => do
+    let name ← desc d
+    let decl ← T.structFields? name.desc
+    -- Where `construct?` rejects the allocation (`lookupStruct`, `structFields`), the
+    -- position stays the witness's.
+    if decl.any (·.1.desc == spliceFieldName) then none
+    if !(decl.length == fs.length &&
+        decl.all fun (n, _) => (fs.filter (·.1.desc == n.desc)).length == 1) then none
+    let field (p : {f // f ∈ fs}) : Option (String × List (Bool × Loc)) :=
+      match _hv : p.1.2 with
+      | some v =>
+        let fexp := (decl.find? (·.1.desc == p.1.1.desc)).bind (fieldRefName? resolve ·.2)
+        (declaredOrderEventsWith desc T resolve fexp v).map (p.1.1.desc, ·)
+      | none => some (p.1.1.desc, [(false, p.1.1.loc)])
+    let evs ← fs.attach.mapM field
+    -- `desc` resolves only a bare local read, which emits one value and holds no hole.
+    return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
+      [(false, d.info), (false, i.info)]
   | .struct ty fs => do
     let name ← T.structName? ty (fs.map (·.1.desc)) i.info expected
     let decl ← T.structFields? name.desc
@@ -534,7 +555,7 @@ def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType
       match _hv : p.1.2 with
       | some v =>
         let fexp := (decl.find? (·.1.desc == p.1.1.desc)).bind (fieldRefName? resolve ·.2)
-        (declaredOrderEvents T resolve fexp v).map (p.1.1.desc, ·)
+        (declaredOrderEventsWith desc T resolve fexp v).map (p.1.1.desc, ·)
       | none => some (p.1.1.desc, [(false, p.1.1.loc)])
     let evs ← fs.attach.mapM field
     return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
@@ -544,7 +565,7 @@ def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType
       | some t => (valRefName? resolve t, false)
       | none => arrayOperandExpected T resolve expected d
     let evs ← (holeEvents.children d).attach.mapIdxM
-      (fun k c => declaredOrderEvents T resolve (if ae.2 || k == 0 then ae.1 else none) c.1)
+      (fun k c => declaredOrderEventsWith desc T resolve (if ae.2 || k == 0 then ae.1 else none) c.1)
     return holeEvents.prefix d ++ evs.flatten ++ [(false, i.info)]
 termination_by sizeOf i
 decreasing_by
@@ -561,14 +582,47 @@ decreasing_by
     | (have hd : (Instr.mk _ _ _ : Instr Loc).desc = _ := _h
        dsimp only [Instr.desc] at hd
        subst hd
+       have hc : v ∈ holeEvents.children (.structDesc d fs) :=
+         List.mem_append_left _ (List.mem_filterMap.2 ⟨p.1, p.2, _hv⟩)
+       have := holeEvents.children_sizeOf_lt hc
+       simp only [Instr.mk.sizeOf_spec]; omega)
+    | (have hd : (Instr.mk _ _ _ : Instr Loc).desc = _ := _h
+       dsimp only [Instr.desc] at hd
+       subst hd
        have := holeEvents.children_sizeOf_lt c.2
        simp only [Instr.mk.sizeOf_spec]; omega)
 
+/-- The stateless model (`declaredOrderEventsWith` resolving no descriptor allocation). -/
+def declaredOrderEvents (T : GC.TypeTable) (resolve : ValType → Option ValType)
+    (expected : Option Ident) (i : Instr Loc) : Option (List (Bool × Loc)) :=
+  declaredOrderEventsWith (fun _ => none) T resolve expected i
+
+/-- The struct type a descriptor operand describes, when it is a bare read of a local whose
+cell is settled at an **exact** reference to a type with a `describes` clause, the type
+`construct?`'s `descOperand` would take (`descriptorTarget`, then its exactness check). Read
+from the state as it is: the innermost binding (`State.locals`, as `resolveVariable`), its cell
+in the store, nothing settled or elaborated. `none` for anything else: an operand that is not a
+bare local read (a global, a function, a call, a field access, a cast, a block), a local not
+yet initialized (`State.uninit`), an unsettled or non-reference cell, a non-exact reference, a
+type with no `describes`. -/
+def localDescTarget? (T : GC.TypeTable) (σ : State) (d : Instr Loc) : Option Ident :=
+  match d.desc with
+  | .get x => do
+    let li ← σ.locals.lookup x.desc
+    if σ.uninit.contains li.cell then none
+    match σ.store.get li.cell with
+    | .valtype ⟨.ref ⟨_, .exact y⟩, _⟩ => (T.lookup y.desc).bind (·.sub.describes)
+    | _ => none
+  | _ => none
+
 /-- The location `before_hole` reports, once `beforeHole i = some l` has rejected the
 statement: the first value emitted before a hole in declared order, when that order is known
-(`declaredOrderEvents`) and shows one; otherwise `l`. Pure: it reads only the module's types. -/
-def beforeHolePos (env : ModuleEnv) (i : Instr Loc) (l : Loc) : Loc :=
-  ((declaredOrderEvents env.typeTable (resolvedValType? env) none i).bind firstBeforeHole).getD l
+(`declaredOrderEventsWith`, descriptor allocations resolved by `localDescTarget?` in the state
+`σ` at the rejection) and shows one; otherwise `l`. Pure: it reads the module's types and the
+state, and changes neither. -/
+def beforeHolePos (env : ModuleEnv) (σ : State) (i : Instr Loc) (l : Loc) : Loc :=
+  ((declaredOrderEventsWith (localDescTarget? env.typeTable σ) env.typeTable
+    (resolvedValType? env) none i).bind firstBeforeHole).getD l
 
 /-- The stack value a hole at `loc` stands for (`pop_parameter`): the one assigned to
 its location, else the next one (holes written without distinct locations). -/
@@ -677,7 +731,7 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
     let mut taken : Array Cell := #[]
     if h > 0 then
       if let some l := beforeHole j then
-        fail (beforeHolePos (← read) j l) "This expression occurs before a hole `_`."
+        fail (beforeHolePos (← read) (← get) j l) "This expression occurs before a hole `_`."
       if stack.size ≥ h then
         taken := stack.extract (stack.size - h) stack.size
         stack := stack.extract 0 (stack.size - h)
