@@ -507,6 +507,14 @@ validation and module assembly path, and it makes no parser, byte, lowering or g
 claim. The regression target is
 `+Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.ConvertTests`.
 
+The next module-conversion milestone keeps the validation boundary explicit. It proves the
+production `funcField` result for the actual singleton function and then states a conditional
+`Convert.decompile` assembly theorem under the shipped `Input.ofModule` success hypothesis. A
+separate existential theorem combines that public input witness with the assembly result. The
+proof uses production `typeField`, `funcField`, `foldModule?`, and `Convert.decompile` calls. It
+does not copy conversion definitions or change parser, byte, or lowering code. Its regression target
+is `+Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.ModuleTests`.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
