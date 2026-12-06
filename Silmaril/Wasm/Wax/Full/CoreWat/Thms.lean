@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.CoreWat.Defs
 public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FunctionExport.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.CoreWat
+import Silmaril.Proofs.Wasm.Wax.Full.CoreWat.Stages
 
 /-! # Wax `compileWat` output read as canonical Core: the existing singleton
 
@@ -71,5 +72,40 @@ theorem compileWat_bridge_agree (h₁ : Task.compileWatSingleton) (h₂ : Task.b
   refine ⟨_, h₁, ?_⟩
   rw [h₂, textCore_singleton]
   rfl
+
+/-! ## Reusable stage lemmas for discharging the premises
+
+The front end is decided by the kernel from a `module` file (its proof imports only
+`Init.Data.Range.Basic` with `import all`, for the body of `Std.Legacy.Range.forIn'`). Each premise
+reduces to a decidable statement, ready for `decide +kernel` once lowering reduces (#8417). -/
+
+/-- The decompiler profile's recognizer is exact. -/
+theorem isSingleI32Const_iff (m : Wasm.Module) :
+    isSingleI32Const m = true ↔ m = singleI32Const :=
+  Proofs.Wasm.Wax.Full.CoreWat.isSingleI32Const_iff m
+
+/-- **Front-end stage (kernel).** The singleton source parses and specializes to a module with no
+open conditionals, so `compileWat` takes its `toWat` branch. -/
+theorem frontEnd_singleton :
+    ∃ m, frontEnd {} singletonSrc.toUTF8 = .ok m ∧ Pipeline.openConds m = [] :=
+  Proofs.Wasm.Wax.Full.CoreWat.frontEnd_singleton
+
+/-- `Task.compileWatSingleton` from its decidable form. -/
+theorem compileWatSingleton_of_toOption
+    (h : (Pipeline.compileWat {} .plain singletonSrc.toUTF8).toOption = some singletonWat) :
+    Task.compileWatSingleton :=
+  Proofs.Wasm.Wax.Full.CoreWat.ok_of_toOption h
+
+/-- `Task.bridgeSingleton` from its decidable form (on `Bool`, through the exact recognizer). -/
+theorem bridgeSingleton_of_toOption
+    (h : (bridgeProjection singletonSrc).toOption.map isSingleI32Const = some true) :
+    Task.bridgeSingleton := by
+  cases hb : bridgeProjection singletonSrc with
+  | error e => rw [hb] at h; cases h
+  | ok m =>
+    rw [hb] at h
+    have hm : isSingleI32Const m = true := Option.some.inj h
+    show bridgeProjection singletonSrc = .ok singleI32Const
+    rw [hb, (isSingleI32Const_iff m).mp hm]
 
 end Silmaril.Wasm.Wax.Full.CoreWat
