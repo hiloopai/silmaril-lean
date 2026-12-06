@@ -286,6 +286,21 @@ RELEASE_BINARIES := wasm-opt wasm-as wasm-dis wasm-merge wasm-shell wasm-ctor-ev
 # The prove handoff supplies a second makefile after a strict build of CHECK_TARGETS.
 check: private override CHECK_BUILD_TARGETS = $(CHECK_TARGETS)
 check:
+	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-source)
+	@if [ -n "$(LAKE_CACHE_RECORD)" ]; then \
+		cov-lake-cache build --repository hiloopai/silmaril-lean --record "$(LAKE_CACHE_RECORD)" -- $(CHECK_TARGETS); \
+	elif [ -n "$(strip $(CHECK_BUILD_TARGETS))" ]; then \
+		$(LAKE) build --wfail $(CHECK_BUILD_TARGETS); \
+	fi
+	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) build --wfail ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine)
+	$(MAKE) check-prebuild
+	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
+	$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
+	$(if $(filter SilmarilLogicGraphData,$(CHECK_TARGETS)),$(MAKE) logic-graph-check)
+	$(if $(CHECK_GROUPS_SPLIT),,$(if $(MULTIPART_JSONL_CHECK),$(MAKE) multipart-jsonl-check))
+
+.PHONY: check-source
+check-source:
 	scripts/check-layout.sh
 	$(PYTHON) -B tests/acl2/check_dependencies.py
 	$(PYTHON) -B tools/acl2-x86isa/check_frontier_dependencies.py
@@ -342,17 +357,6 @@ check:
 	$(PYTHON) -I tests/logic/acl2/check_toy_defstobj.py
 	$(PYTHON) -I tests/logic/acl2/test_toy_defstobj.py
 	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),,$(MAKE) compiler-explorer-unit-check)
-	@if [ -n "$(LAKE_CACHE_RECORD)" ]; then \
-		cov-lake-cache build --repository hiloopai/silmaril-lean --record "$(LAKE_CACHE_RECORD)" -- $(CHECK_TARGETS); \
-	elif [ -n "$(strip $(CHECK_BUILD_TARGETS))" ]; then \
-		$(LAKE) build --wfail $(CHECK_BUILD_TARGETS); \
-	fi
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) build --wfail ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine)
-	$(MAKE) check-prebuild
-	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
-	$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS) $(CHECK_PARALLEL_EXTRAS))
-	$(if $(filter SilmarilLogicGraphData,$(CHECK_TARGETS)),$(MAKE) logic-graph-check)
-	$(if $(CHECK_GROUPS_SPLIT),,$(if $(MULTIPART_JSONL_CHECK),$(MAKE) multipart-jsonl-check))
 
 # The checks that read the completed build run as groups, CHECK_JOBS at a time. Each group keeps
 # its lines in order and owns its outputs. logic-graph-check edits a records file and rebuilds
@@ -362,23 +366,22 @@ CHECK_GROUP_BUILD = $(LAKE) build --wfail
 MULTIPART_JSONL_CHECK := $(filter MultipartJsonlPages MultipartJsonlConcordance +MultipartJsonlExample.% +Silmaril.Formats.Multipart.%,$(CHECK_TARGETS))
 CHECK_INTEGRATION_GROUPS := check-integrations-ssa check-integrations-operational \
 	check-integrations-python check-integrations-python-functions check-integrations-tools
-# Three slots on prove can overlap the RVSDG tail. Four or more also split the two longest groups,
-# which each held about 337 s of a warm full suite: check-runtime-core's TLA+ source checks and
-# Cerberus runs, and check-integrations-tools' Lemon and Wasm machine checks and its release,
-# ELF and compiler explorer checks, become groups of their own. They are listed longest first as
-# measured (PR CI 47531553298), so make starts the long ones first. Other runs keep the original
-# group order.
+# Four slots start the long integration, runtime and TLA groups first. The
+# ordering also gives the JSONL scratch replays time to finish while other
+# groups are active (PR CI 47648657836). The source checks read the checkout
+# and use their own temporary files. They can use a slot in the full suite.
 ifneq ($(filter-out 0 1 2 3,$(CHECK_JOBS)),)
 CHECK_GROUPS_SPLIT := 1
 CHECK_INTEGRATION_GROUPS += check-integrations-lemon-wasm check-integrations-release-core check-integrations-explorer
 CHECK_RUNTIME_GROUPS := check-runtime-core check-runtime-tla check-runtime-cerberus check-runtime-rvsdg
-CHECK_GROUPS := check-integrations-tools check-runtime-core check-runtime-tla \
-	check-integrations-operational check-integrations-explorer check-runtime-cerberus check-runtime-rvsdg \
-	check-integrations-lemon-wasm check-integrations-ssa check-integrations-python-functions \
-	check-integrations-release-core check-integrations-python
 # The JSONL regressions build in scratch workspaces after the local no-cache
 # build. Run them alongside the other groups, keeping the logic graph edit last.
-CHECK_PARALLEL_EXTRAS := $(if $(MULTIPART_JSONL_CHECK),multipart-jsonl-replay)
+CHECK_EXTRA_GROUPS := check-source $(if $(MULTIPART_JSONL_CHECK),multipart-jsonl-replay)
+CHECK_GROUPS := check-integrations-tools check-runtime-core check-runtime-tla \
+	check-integrations-operational check-integrations-explorer $(filter multipart-jsonl-replay,$(CHECK_EXTRA_GROUPS)) \
+	check-integrations-ssa check-integrations-lemon-wasm check-runtime-rvsdg \
+	check-integrations-python-functions check-runtime-cerberus check-integrations-release-core \
+	check-source check-integrations-python
 export CHECK_GROUPS_SPLIT
 else ifeq ($(CHECK_JOBS),3)
 CHECK_RUNTIME_GROUPS := check-runtime-core check-runtime-rvsdg
@@ -389,8 +392,8 @@ CHECK_RUNTIME_GROUPS := check-runtime
 CHECK_GROUPS := check-runtime check-integrations-tools check-integrations-operational \
 	check-integrations-ssa check-integrations-python check-integrations-python-functions
 endif
-ifneq ($(sort $(CHECK_GROUPS)),$(sort $(CHECK_RUNTIME_GROUPS) $(CHECK_INTEGRATION_GROUPS)))
-$(error CHECK_GROUPS must list the runtime and integration groups)
+ifneq ($(sort $(CHECK_GROUPS)),$(sort $(CHECK_RUNTIME_GROUPS) $(CHECK_INTEGRATION_GROUPS) $(CHECK_EXTRA_GROUPS)))
+$(error CHECK_GROUPS must list all check groups)
 endif
 
 # Build the groups' explicit prerequisites in one strict Lake invocation. After
@@ -398,7 +401,7 @@ endif
 # and checks that own a build or mutate inputs still run their builds.
 check-prebuild:
 	@case '$(CHECK_JOBS)' in ''|*[!0-9]*|0*) echo 'CHECK_JOBS must be a positive integer' >&2; exit 1;; esac
-	@targets=$$(scripts/check-build-targets.sh $(CHECK_GROUPS)) || exit; \
+	@targets=$$(scripts/check-build-targets.sh $(filter-out $(CHECK_EXTRA_GROUPS),$(CHECK_GROUPS))) || exit; \
 	if [ -n "$$targets" ]; then echo $(LAKE) build --wfail $$targets; $(LAKE) build --wfail $$targets; fi
 
 # Runtime observations read the completed build.

@@ -1,5 +1,4 @@
 import importlib.util
-import os
 import re
 from pathlib import Path
 import subprocess
@@ -89,14 +88,14 @@ class MakeScopeTests(unittest.TestCase):
         plan = self.check_plan(scope)
         self.assertIn(f": {scope} {additional_root} && : env lean ", plan)
         self.assertIn("tests/ssa/RVSDGTheta.lean", plan)
-        targets = subprocess.check_output(
-            [str(HERE / "check-build-targets.sh"), group],
-            cwd=HERE.parent, env={**os.environ, "CHECK_TARGETS": scope}, text=True,
-        ).splitlines()
+        prebuild = subprocess.check_output(
+            ["make", "--no-print-directory", "check-prebuild", "LAKE=echo", f"CHECK_TARGETS={scope}"],
+            cwd=HERE.parent, text=True,
+        )
         standalone = subprocess.check_output(
             ["make", "-n", group, f"CHECK_TARGETS={scope}"], cwd=HERE.parent, text=True,
         )
-        self.assertIn(additional_root, targets)
+        self.assertIn(f"build --wfail {additional_root}", prebuild)
         self.assertIn(f"build --wfail {scope} {additional_root} &&", standalone)
 
     def test_prebuilt_is_not_a_make_goal(self):
