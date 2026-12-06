@@ -1235,4 +1235,106 @@ def recMsg (b : String) : String :=
   | .error (.unsupported "module" m) => m == "the combined output is invalid in a configuration (in a configuration of the conditionals: type mismatch) after each configuration type-checked on its own, owner-run selection is not implemented, so this is not decided (module lane)"
   | _ => false
 
+/-! ### Start functions (`start_function_signature`)
+
+A `#[start]` function, defined or imported (single or in a group), must have no parameters
+and no results, its signature being the inline one or the referenced function type
+(`Lower.Check.startArity`). Each case was compared with `wax` v0.3.0 in all three modes:
+`-f wasm` (full binary, `name` section included), `-f wat --unfold` (`Wat.Mode.wax`) and
+`-f wat --desugar` (`Wat.Mode.plain`). Before this rule covered imports and type references,
+`-f wasm` refused these modules only at the target validator, and both WAT modes printed
+them. -/
+
+def startMsg : String := "The start function must have no parameters and no results"
+
+/-- Accepted: the reference's binary, and its WAT text (identical in both modes here). -/
+def startAccepted : List (String × String × String) := [
+  ("import \"m\" #[start] fn f();\n",
+   "0061736d01000000010401600000020701016d01660000080100000b046e616d65010401000166",
+   "(import \"m\" \"f\" (func $f))\n(start $f)\n"),
+  ("type t = fn();\nimport \"m\" #[start] fn f: t;\n",
+   "0061736d01000000010401600000020701016d016600000801000011046e616d65010401000166040401000174",
+   "(type $t (func))\n(import \"m\" \"f\" (func $f (type $t)))\n(start $f)\n"),
+  ("type t = fn();\n#[start] fn f: t {}\n",
+   "0061736d01000000010401600000030201000801000a040102000b0011046e616d65010401000166040401000174",
+   "(type $t (func))\n(func $f (type $t))\n(start $f)\n"),
+  ("import \"m\" { #[start] fn f(); fn g(i32); }\n",
+   "0061736d0100000001080260000060017f00020d02016d01660000016d01670001080100000e046e616d65010702000166010167",
+   "(import \"m\" \"f\" (func $f))\n(import \"m\" \"g\" (func $g (param i32)))\n(start $f)\n"),
+  ("rec { type t = fn(i32); type u = fn(); }\nimport \"m\" #[start] fn f: u;\n",
+   "0061736d01000000010a014e0260017f00600000020701016d016600010801000014046e616d65010401000166040702000174010175",
+   "(rec (type $t (func (param i32))) (type $u (func)))\n(import \"m\" \"f\" (func $f (type $u)))\n(start $f)\n")]
+#guard startAccepted.all fun (src, bin, wat) =>
+  (compile {} src.toUTF8).toOption.map hex == some bin &&
+  (compileWat {} .wax src.toUTF8).toOption == some wat &&
+  (compileWat {} .plain src.toUTF8).toOption == some wat
+
+/-- Rejected by the reference with "The start function must have no parameters and no
+results.": imported with a parameter or a result, through a value-type alias, in an import
+group, through a type reference (also inside a `rec` group, and with a matching inline
+signature), and a defined function through a type reference. -/
+def startRejected : List String := [
+  "import \"m\" #[start] fn f(i32);\n",
+  "import \"m\" #[start] fn f() -> i32;\n",
+  "type w = i32;\nimport \"m\" #[start] fn f(w);\n",
+  "import \"m\" { fn g(); #[start] fn f(i64); }\n",
+  "type t = fn(i32);\nimport \"m\" #[start] fn f: t;\n",
+  "rec { type t = fn(i32); type u = fn(); }\nimport \"m\" #[start] fn f: t;\n",
+  "type t = fn(i32);\nimport \"m\" #[start] fn f: t (i32);\n",
+  "type t = fn(i32);\n#[start] fn f: t {}\n",
+  "type t = fn() -> i32;\n#[start] fn f: t { 1 }\n",
+  "#[start] fn f(x: i32) {}\n",
+  -- An inline signature that agrees with its type reference only once the alias is expanded
+  -- (defined and imported), and a named reference type spelled at another location.
+  "type w = i32;\ntype t = fn(i32);\n#[start] fn f: t (x: w) {}\n",
+  "type w = i32;\ntype t = fn(i32);\nimport \"m\" #[start] fn f: t (w);\n",
+  "type u = {x: i32};\ntype t = fn(&u);\n#[start] fn f: t (p: &u) {}\n"]
+def isStartError {α : Type} : Except Error α → Bool
+  | .error (.typing m) => m == startMsg
+  | _ => false
+#guard startRejected.all fun src =>
+  isStartError (compile {} src.toUTF8) && isStartError (compileWat {} .wax src.toUTF8) &&
+  isStartError (compileWat {} .plain src.toUTF8)
+
+/-- Rejected by the reference with another diagnostic first, and here with the start one: a
+non-nullary inline signature beside a mismatched, unbound or non-function type reference
+(defined and imported). The reference reports "The inline function type does not match the
+type definition.", "The type 'nope' is not bound." or "Expected function type.". The
+lowering takes the inline signature without looking the reference up, so the start rule is
+what rejects these in WAT; the verdict is the reference's in every mode (it was before this
+rule covered type references, for the defined ones). -/
+def startRejectedFirstByOther : List String := [
+  "type t = fn(i32);\n#[start] fn f: t (x: f64) {}\n",
+  "type t = fn();\n#[start] fn f: t (x: i32) {}\n",
+  "#[start] fn f: nope (x: i32) {}\n",
+  "type s = { x: i32 };\n#[start] fn f: s (x: i32) {}\n",
+  "type t = fn(i32);\nimport \"m\" #[start] fn f: t (f64);\n",
+  "import \"m\" #[start] fn f: nope (i32);\n"]
+#guard startRejectedFirstByOther.all fun src =>
+  isStartError (compile {} src.toUTF8) && isStartError (compileWat {} .wax src.toUTF8) &&
+  isStartError (compileWat {} .plain src.toUTF8)
+
+/-- **Known gap, not a start-rule case:** a nullary inline signature beside a non-nullary
+type reference. The reference rejects it ("The inline function type does not match the type
+definition."); here only the resolver compares the two, so binary refuses it and both WAT
+modes print it, as for any inline signature mismatch (`wax-fn-type-ref.t/inline-bad`).
+Pinned so that a fix shows up here. -/
+def inlineMismatchNullary : List String := [
+  "type t = fn(i32);\n#[start] fn f: t () {}\n",
+  "type t = fn(i32);\nimport \"m\" #[start] fn f: t ();\n"]
+#guard inlineMismatchNullary.all fun src =>
+  (match compile {} src.toUTF8 with
+    | .error (.resolve m) => m == "inline signature does not match type 0"
+    | _ => false) &&
+  (compileWat {} .wax src.toUTF8).toOption.isSome && (compileWat {} .plain src.toUTF8).toOption.isSome
+
+-- Without an inline signature, a missing or non-function type reference keeps its own
+-- diagnostic, as the reference reports it ("The type 'nope' is not bound.", "Expected
+-- function type.").
+#guard ["import \"m\" #[start] fn f: nope;\n", "type s = { x: i32 };\nimport \"m\" #[start] fn f: s;\n"].all
+  fun src => [compile {} src.toUTF8 |>.map (fun _ => ()),
+      compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
+      compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun r =>
+    !isStartError r && r.toOption.isNone
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

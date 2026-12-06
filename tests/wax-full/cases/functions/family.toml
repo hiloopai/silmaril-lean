@@ -169,3 +169,50 @@ file = "synth_extra_order.wax"
 expect = "accept"
 covers = ["fn-type", "ref-func", "call-ref", "global"]
 note = "Six synthesized function types, some referred to only by globals' and locals' types, others first by call_ref: all emitted, in the reference's hash-table order."
+
+[[case]]
+file = "start_import.wax"
+expect = "accept"
+covers = ["start", "import"]
+note = "An imported nullary void function as the start function."
+
+[[case]]
+file = "start_typeref.wax"
+expect = "accept"
+covers = ["start", "import", "fn-type", "rec-group"]
+note = "A start function typed by a reference to a nullary void function type in a rec group."
+
+[[case]]
+file = "reject_start_import_param.wax"
+expect = "reject"
+error = "The start function must have no parameters and no results"
+covers = ["start", "import"]
+note = "An imported start function with a parameter is rejected."
+
+[[case]]
+file = "reject_start_import_result.wax"
+expect = "reject"
+error = "The start function must have no parameters and no results"
+covers = ["start", "import"]
+note = "An imported start function with a result is rejected."
+
+[[case]]
+file = "reject_start_import_group.wax"
+expect = "reject"
+error = "The start function must have no parameters and no results"
+covers = ["start", "import-block", "type-alias"]
+note = "A start function with an alias-typed parameter inside an import block is rejected."
+
+[[case]]
+file = "reject_start_typeref.wax"
+expect = "reject"
+error = "The start function must have no parameters and no results"
+covers = ["start", "import", "fn-type"]
+note = "An imported start function whose referenced type has a parameter is rejected."
+
+[[case]]
+file = "reject_start_typeref_result.wax"
+expect = "reject"
+error = "The start function must have no parameters and no results"
+covers = ["start", "fn-type"]
+note = "A defined start function whose referenced type has a result is rejected."

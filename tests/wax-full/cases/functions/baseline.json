@@ -197,11 +197,31 @@
   "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
   "exit": 128
  },
+ "reject_start_import_group.wax": {
+  "diagnostic": "The start function must have no parameters and no results.",
+  "exit": 128
+ },
+ "reject_start_import_param.wax": {
+  "diagnostic": "The start function must have no parameters and no results.",
+  "exit": 128
+ },
+ "reject_start_import_result.wax": {
+  "diagnostic": "The start function must have no parameters and no results.",
+  "exit": 128
+ },
  "reject_start_params.wax": {
   "diagnostic": "The start function must have no parameters and no results.",
   "exit": 128
  },
  "reject_start_result.wax": {
+  "diagnostic": "The start function must have no parameters and no results.",
+  "exit": 128
+ },
+ "reject_start_typeref.wax": {
+  "diagnostic": "The start function must have no parameters and no results.",
+  "exit": 128
+ },
+ "reject_start_typeref_result.wax": {
   "diagnostic": "The start function must have no parameters and no results.",
   "exit": 128
  },
@@ -216,6 +236,40 @@
    [
     "name",
     "dfa14e5a14b7dee72164b39676c185e7093e0f15513eb68cfa81a7e85a561266"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "start_import.wax": {
+  "core_bytes": 31,
+  "core_sha256": "160c735b5263e7d886a0c6d4d0d149b7318f03a9591014b829b23d24b3fd1c8a",
+  "custom": [
+   [
+    "name",
+    "d5008af740664d4e59308abe3510d789caa8649b481bc6c8c10c8d54fae1bd0d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "start_typeref.wax": {
+  "core_bytes": 54,
+  "core_sha256": "898348bd2f447a21cd9a3278261e9282dff8a6a662a3d25c8cf7a9358f4ca68e",
+  "custom": [
+   [
+    "name",
+    "58df66f2adc80ae5ef80edb1d7f5556e4740545ac0d7c8d3d3c8017312b53eda"
    ]
   ],
   "exit": 0,

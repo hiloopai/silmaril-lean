@@ -1,0 +1,2 @@
+// An imported nullary void function may be the start function.
+import "env" #[start] fn init();

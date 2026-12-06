@@ -391,6 +391,20 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "functions/start_import.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/start_typeref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "functions/synth_extra_global.wax": {
   "custom": "ok",
   "faithful": "bytes",

@@ -22,7 +22,8 @@ quotes the reference compiler's message.
 * **Compilation priorities:** `priority` within `u32`, not on an import; `optimization` or
   `run_once` only with a `priority`, and not both.
 * **Exports and start:** export names unique, at most one start function, and that
-  function of type `[] → []`.
+  function, defined or imported, of type `[] → []` (its inline signature, else its
+  referenced function type: `startArity`).
 * **Module annotations:** at most one `#![module]`, which must be a string; every
   `#![feature]` a known feature.
 * **Types:** no type named after a built-in (`reserved_type_names`); `cont` over a
@@ -169,6 +170,39 @@ where
     | .func _ (some s) _ | .tag _ (some s) => [s]
     | _ => []
 
+/-- The parameter and result counts of a function as upstream's start check resolves its type
+(`start_function_signature`, for defined and imported functions alike). Only the counts
+matter, since the rule is `[] → []`:
+* an inline signature gives them, whether or not a type reference is also written: it is
+  what the function declares, and agrees with the reference whenever the module is valid (a
+  disagreement is rejected either way, so the verdict is kept in every output mode, and the
+  resolver's spelling-sensitive comparison is not repeated here);
+* otherwise the referenced function type gives them;
+* no signature at all is `fn()`.
+
+`none` when there is a reference but no inline signature, and the reference is not a
+declared function type (unbound, or another kind of type): that is reported by its own check,
+in every output mode, which this one must not pre-empt. With an inline signature the lowering
+does not look the reference up, so the inline arity is checked (rejecting a non-nullary one,
+as this check always has), and the verdict holds in WAT too. -/
+def startArity (types : List (String × SubType)) (typ : Option Ident) (sign : Option FuncType) :
+    Option (Nat × Nat) :=
+  let arity (s : FuncType) : Nat × Nat := (s.params.length, s.results.length)
+  match typ with
+  | none => some (arity (sign.getD ⟨[], []⟩))
+  | some t =>
+    match types.lookup t.desc with
+    | some { typ := .func ft, .. } => some (arity (sign.getD ft))
+    | _ => sign.map arity
+
+/-- `start_function_signature`: a `#[start]` function, defined or imported, has no
+parameters and no results. -/
+def checkStart (types : List (String × SubType)) (typ : Option Ident) (sign : Option FuncType) :
+    Except String Unit := do
+  if let some (ps, rs) := startArity types typ sign then
+    unless ps == 0 && rs == 0 do
+      throw "The start function must have no parameters and no results"
+
 /-- The syntactic module checks (everything but constant expressions). -/
 def checkModule (m : Module Loc) : Except String Unit := do
   for s in declaredSigs m do checkUniqueParams s
@@ -203,15 +237,13 @@ def checkModule (m : Module Loc) : Except String Unit := do
           | some (.ok n) =>
             if (Full.Feature.ofName n).isNone then throw s!"Unknown feature '{n}'."
           | _ => throw "The feature annotation expects a string."
-    | .func n _ sign _ attrs =>
+    | .func n typ sign _ attrs =>
       checkAttrs (allowedAttrs f.desc) attrs
       checkPriority attrs
       exportsSeen := exportsSeen ++ (← exportOf n.desc attrs)
       if attrs.any (·.name == "start") then
         starts := starts ++ [n.desc]
-        let s := sign.getD ⟨[], []⟩
-        unless s.params.isEmpty && s.results.isEmpty do
-          throw "The start function must have no parameters and no results"
+        checkStart types typ sign
     | .global n _ _ _ attrs | .tag n _ _ attrs =>
       checkAttrs (allowedAttrs f.desc) attrs
       exportsSeen := exportsSeen ++ (← exportOf n.desc attrs)
@@ -226,13 +258,17 @@ def checkModule (m : Module Loc) : Except String Unit := do
       checkAttrs (importAttrs d.desc.kind) d.desc.attributes (isImport := true)
       exportsSeen := exportsSeen ++ (← exportOf d.desc.id.desc d.desc.attributes)
       if let .memory a l p sh := d.desc.kind then checkMemory a l p sh
-      if d.desc.attributes.any (·.name == "start") then starts := starts ++ [d.desc.id.desc]
+      if d.desc.attributes.any (·.name == "start") then
+        starts := starts ++ [d.desc.id.desc]
+        if let .func typ sign _ := d.desc.kind then checkStart types typ sign
     | .importGroup _ ds =>
       for d in ds do
         checkAttrs (importAttrs d.desc.kind) d.desc.attributes (isImport := true)
         exportsSeen := exportsSeen ++ (← exportOf d.desc.id.desc d.desc.attributes)
         if let .memory a l p sh := d.desc.kind then checkMemory a l p sh
-        if d.desc.attributes.any (·.name == "start") then starts := starts ++ [d.desc.id.desc]
+        if d.desc.attributes.any (·.name == "start") then
+          starts := starts ++ [d.desc.id.desc]
+          if let .func typ sign _ := d.desc.kind then checkStart types typ sign
     | .data _ _ _ attrs | .elem _ _ _ _ attrs => SegmentAttrs.check attrs
     | _ => pure ()
   if moduleNames > 1 then throw "A module can have at most one name annotation."
