@@ -1,0 +1,186 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+index d8f85e2..4cc0c08 100644
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -437,6 +437,111 @@ module type MemoryModel = sig
+                            -> string * string list * bool
+ end
+
++(* Opt-in observer of actual GenericModel assertions; no solver or model API. *)
++module MemoryAssertionCapture = struct
++  type row = int * int * string * Expr.expr * Expr.expr * Expr.expr * Expr.expr
++  type group = string * (int * Expr.expr) list
++  let report : (row list * group list * Expr.expr list * int) option ref = ref None
++  let enabled () = Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" <> None
++  let reset () = report := None
++  let reject what = failwith ("memory assertions v1: unsupported " ^ what)
++  let packed f xs = "(" ^ String.concat " " (List.map f xs) ^ ")"
++  let tack op xs = packed Fun.id (op :: xs)
++  let hex s = "h" ^ String.concat "" (List.init (String.length s)
++    (fun i -> sprintf "%02x" (Char.code s.[i])))
++  let symbol n =
++    if Symbol.is_string_symbol n then hex (Symbol.get_string n)
++    else reject "symbol kind"
++  let ast_id e = AST.get_id (Expr.ast_of_expr e)
++
++  let emit fn prefix generated queue =
++    match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
++    | None -> ()
++    | Some path ->
++      let rows, groups, generic, common_count = match !report with
++        | Some r -> r | None -> reject "non-GenericModel path" in
++      reset ();
++      if List.map ast_id generic <> List.map ast_id generated then reject "GenericModel queue identity";
++      let local table key add = match Hashtbl.find_opt table key with
++        | Some id -> id
++        | None ->
++          let id = Hashtbl.length table in
++          if id >= 4096 then reject "table size";
++          Hashtbl.add table key id;
++          add id; id in
++      let sorts = Hashtbl.create 16 and declarations = Hashtbl.create 64 and terms = Hashtbl.create 256 in
++      let sort_defs = ref [] and decl_defs = ref [] and term_defs = ref [] in
++      let record defs id text = defs := (id, tack (string_of_int id) [text]) :: !defs in
++      let rec sort s = local sorts (Sort.get_id s) (fun id ->
++        let repr = match Sort.get_sort_kind s with
++          | Z3enums.BOOL_SORT -> "bool"
++          | Z3enums.INT_SORT -> "int"
++          | Z3enums.DATATYPE_SORT -> tack "datatype" [symbol (Sort.get_name s)]
++          | Z3enums.ARRAY_SORT -> tack "array" [string_of_int (sort (Z3Array.get_domain s));
++                                                string_of_int (sort (Z3Array.get_range s))]
++          | k -> reject (sprintf "sort kind %d" (Z3enums.int_of_sort_kind k)) in
++        record sort_defs id repr) in
++      let rec decl d = local declarations (FuncDecl.get_id d) (fun id ->
++        let k = match FuncDecl.get_decl_kind d with
++          | Z3enums.OP_TRUE -> "true" | Z3enums.OP_FALSE -> "false"
++          | Z3enums.OP_EQ -> "eq" | Z3enums.OP_AND -> "and" | Z3enums.OP_OR -> "or"
++          | Z3enums.OP_NOT -> "not" | Z3enums.OP_IMPLIES -> "implies" | Z3enums.OP_ITE -> "ite"
++          | Z3enums.OP_ADD -> "add" | Z3enums.OP_SUB -> "sub" | Z3enums.OP_MUL -> "mul"
++          | Z3enums.OP_LE -> "le" | Z3enums.OP_LT -> "lt" | Z3enums.OP_GE -> "ge" | Z3enums.OP_GT -> "gt"
++          | Z3enums.OP_MOD -> "mod" | Z3enums.OP_UMINUS -> "neg"
++          | Z3enums.OP_SELECT -> "select" | Z3enums.OP_STORE -> "store" | Z3enums.OP_CONST_ARRAY -> "const-array"
++          | Z3enums.OP_DT_CONSTRUCTOR -> "constructor" | Z3enums.OP_DT_IS -> "is"
++          | Z3enums.OP_DT_ACCESSOR -> "accessor" | Z3enums.OP_UNINTERPRETED -> "uninterpreted"
++          | k -> reject (sprintf "declaration kind %d" (Z3enums.int_of_decl_kind k)) in
++        let domain = packed (fun s -> string_of_int (sort s)) (FuncDecl.get_domain d) in
++        let range = string_of_int (sort (FuncDecl.get_range d)) in
++        let param = function
++          | FuncDecl.Parameter.P_Fdl f -> tack "decl" [string_of_int (decl f)]
++          | FuncDecl.Parameter.P_Srt s -> tack "sort" [string_of_int (sort s)]
++          | FuncDecl.Parameter.P_Int n -> tack "int" [string_of_int n]
++          | FuncDecl.Parameter.P_Sym s -> tack "symbol" [symbol s]
++          | p -> reject (sprintf "%s declaration parameter kind %d" k
++              (Z3enums.int_of_parameter_kind (FuncDecl.Parameter.get_kind p))) in
++        record decl_defs id (tack k [symbol (FuncDecl.get_name d); domain; range;
++          packed param (FuncDecl.get_parameters d)])) in
++      let rec term fuel e =
++        if fuel = 0 then reject "AST depth";
++        local terms (ast_id e) (fun id ->
++          let repr = match AST.get_ast_kind (Expr.ast_of_expr e) with
++            | Z3enums.NUMERAL_AST when Arithmetic.is_int e -> tack "int" [Z.to_string (Integer.get_big_int e)]
++            | Z3enums.APP_AST ->
++              let d = string_of_int (decl (Expr.get_func_decl e)) in
++              tack "app" (d :: List.map (fun x -> string_of_int (term (fuel - 1) x)) (Expr.get_args e))
++            | _ -> reject "expression AST kind" in
++          record term_defs id repr) in
++      let ref_term e = string_of_int (term 64 e) in
++      let row (aid, tid, kind, event, guard, ptr, value) =
++        let refs = List.map ref_term [event; guard; ptr; value] in
++        tack (string_of_int aid) (string_of_int tid :: kind :: refs) in
++      let generic_slots = List.mapi (fun i e -> i, ast_id e) generic in
++      let queue = Array.of_list queue in
++      let assertion (aid, e) =
++        let indexed = List.filter (fun (_, key) -> key = ast_id e) generic_slots in
++        let slot = match indexed with [slot,_] -> slot | _ -> reject "ambiguous or absent assertion" in
++        let index = prefix + slot in
++        if slot >= common_count || index >= Array.length queue || ast_id queue.(index) <> ast_id e
++        then reject "mem_bindings queue identity";
++        packed Fun.id [string_of_int aid; string_of_int slot; string_of_int index; ref_term e] in
++      let rows_wire = tack "rows" [packed row rows] in
++      let groups_wire = tack "groups" [packed (fun (name, xs) -> tack name [packed assertion xs]) groups] in
++      let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
++      let number name x = tack name [string_of_int x] in
++      let wire = String.concat "\n" ["(memory-assertions-v1";
++        "(stage generic-cat-after-construction-before-solver-add)";
++        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
++        number "function-key" (symbol_to_int fn);
++        tack "queue" (List.map string_of_int [prefix; common_count; List.length generic; Array.length queue]);
++        rows_wire; groups_wire; table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
++      if String.length wire > 128 * 1024 then reject "size";
++      let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)
++end
++
+ module MemoryModelCommon = struct
+   let mk_event_sort (actions: bmc_action list) =
+     Enumeration.mk_sort g_ctx
+@@ -752,6 +857,7 @@ module MemoryModelCommon = struct
+     ; event_map  : (aid, Expr.expr) Pmap.map
+     ; decls      : builtin_decls
+     ; fns        : builtin_fnapps
++    ; memory_observation : (MemoryAssertionCapture.row list * MemoryAssertionCapture.group list) option
+     ; assertions : Expr.expr list
+
+     ; po_assert       : Expr.expr list
+@@ -1103,10 +1209,26 @@ module MemoryModelCommon = struct
+       ) (cartesian_product reads writes)) in
+
+
++    let memory_observation =
++      if not (MemoryAssertionCapture.enabled ()) then None else
++      let row a =
++        let kind, ptr, value = match get_action a with
++          | Load (_,_,_,ptr,rval,_) -> "read", ptr, rval
++          | Store (_,_,_,ptr,wval,_) -> "write", ptr, wval
++          | _ -> MemoryAssertionCapture.reject "action kind" in
++        (aid_of_bmcaction a, tid_of_bmcaction a, kind, z3action a, guard_of_bmcaction a, ptr, value) in
++      let group label actions terms = label, List.map2 (fun a e -> aid_of_bmcaction a, e) actions terms in
++      let with_addr = List.filter has_addr all_actions in
++      Some (List.map row all_actions,
++        [group "aid" all_actions aid_asserts; group "type" all_actions type_asserts;
++         group "guard" all_actions guard_asserts; group "base" with_addr addr_asserts;
++         group "max" with_addr addr_max_asserts; group "rval" reads rval_asserts;
++         group "wval" writes wval_asserts; group "rf" reads well_formed_rf]) in
+     { event_sort = event_sort
+     ; event_map  = event_map
+     ; decls      = decls
+     ; fns        = fns
++    ; memory_observation = memory_observation
+
+     ; assertions =   aid_asserts
+                    @ tid_asserts
+@@ -2498,6 +2620,10 @@ module GenericModel (M: CatModel) : MemoryModel = struct
+     (*let undefs =
+       (List.map (fun constr -> mk_undef_unless constr model) M.undefs) in*)
+     (*List.iter (fun e -> print_endline (Expr.to_string e)) assertions;*)
++    (match common.memory_observation with
++     | Some (rows, groups) ->
++       MemoryAssertionCapture.report := Some (rows, groups, assertions, List.length (gen_all_assertions common))
++     | None -> ());
+     {model with assertions = Some assertions;
+                 (*undefs     = M.undefs*)}
+
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+index d42e619..0474f73 100644
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -5804,6 +5804,7 @@ module BmcConcActions = struct
+     get_memory_module >>= fun memory_module ->
+     let module BmcMem = (val memory_module : MemoryModel) in
+
++    MemoryAssertionCapture.reset ();
+     let (mem_assertions, mem_vcs, memory_model) =
+       if (List.length actions > 0) then
+          let model = BmcMem.compute_executions preexec file in
+@@ -5828,8 +5829,10 @@ module BmcConcActions = struct
+
+     do_read_only_vcs () >>= fun read_only_vcs ->
+
++    let queue = assertions @ mem_assertions @ pnvi_asserts in
++    MemoryAssertionCapture.emit fn_to_check (List.length assertions) mem_assertions queue;
+     return (preexec,
+-            assertions @ mem_assertions @  pnvi_asserts,
++            queue,
+             (* TODO: should races be here instead? *)
+             read_only_vcs @ mem_vcs,
+             if is_some memory_model then

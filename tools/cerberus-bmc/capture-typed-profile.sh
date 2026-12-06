@@ -6,15 +6,17 @@ skeleton=false
 provenance=false
 guard=false
 dependencies=false
+memory=false
 case ${1:-} in
   --branch) branch=true; shift ;;
   --skeleton) branch=true; skeleton=true; shift ;;
   --provenance) branch=true; skeleton=true; provenance=true; shift ;;
   --guard) branch=true; skeleton=true; provenance=true; guard=true; shift ;;
   --dependencies) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; shift ;;
+  --memory) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -39,6 +41,12 @@ if $branch; then
   if $guard; then
     guard_patch="$root/tools/cerberus-bmc/preexec-guard-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/bmc_incremental.ml "$scratch")
+    if $memory; then
+      memory_patch="$root/tools/cerberus-bmc/memory-assertions-v1.patch"
+      (cd "$checkout"; cp --parents -- backend/bmc/bmc_conc.ml "$scratch")
+      (cd "$scratch"; git apply --no-index --reverse "$memory_patch")
+      git -C "$checkout" show HEAD:backend/bmc/bmc_conc.ml | cmp -- "$scratch/backend/bmc/bmc_conc.ml" -
+    fi
     if $dependencies; then
       dependencies_patch="$root/tools/cerberus-bmc/preexec-dependencies-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$dependencies_patch")
@@ -75,6 +83,10 @@ if $skeleton; then
 fi
 if $guard; then patches+=("$guard_patch"); fi
 if $dependencies; then patches+=("$dependencies_patch"); fi
+if $memory; then
+  patches+=("$memory_patch")
+  excluded+=(':(exclude)backend/bmc/bmc_conc.ml')
+fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -82,7 +94,10 @@ cp -- "$fixture" "$out/global-reader.c"
 ln -s -- "$install" "$out/install"
 cd -- "$out"
 export CERB_INSTALL_PREFIX=./install
-unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1
+unset SILMARIL_BMC_TYPED_PROFILE SILMARIL_BMC_TYPED_BRANCH SILMARIL_BMC_SKELETON_V1 SILMARIL_BMC_PROVENANCE_V1 SILMARIL_BMC_GUARD_V1 SILMARIL_BMC_DEPENDENCIES_V1 SILMARIL_BMC_MEMORY_V1
+if $memory; then
+  export SILMARIL_BMC_MEMORY_V1=memory.sexp
+fi
 if $dependencies; then
   export SILMARIL_BMC_DEPENDENCIES_V1=dependencies.sexp
 fi
@@ -129,5 +144,10 @@ if $dependencies; then
   sha256sum dependencies.sexp >> outputs.sha256
   cmp -- dependencies.sexp "$root/tests/cerberus/fixtures/global-reader-branch-dependencies-v1.sexp"
   printf 'Pre-SMT dependency capture matches the checked fixture: %s\n' "$out/dependencies.sexp"
+fi
+if $memory; then
+  sha256sum memory.sexp >> outputs.sha256
+  cmp -- memory.sexp "$root/tests/cerberus/fixtures/global-reader-branch-memory-v1.sexp"
+  printf 'Pre-SMT memory assertion capture matches the checked fixture: %s\n' "$out/memory.sexp"
 fi
 printf 'Typed profile capture matches the checked fixture: %s\n' "$out/typed.sexp"
