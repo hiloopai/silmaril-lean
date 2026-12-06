@@ -14,14 +14,21 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeWaxFunc
 * **Function field** (`func_waxField`): `Source.WithUses.func?` reads the function field of
   `waxTree t e` as the function with type `0`, no locals and body exactly `e.code t`, its export
   `"run"`, the function name `f_0`, and no implicit type uses.
+* **Plain expression** (`expr_srcToks_plain`): the plain `Source.expr?` (no uses) also reads a
+  tree's body tokens as exactly `e.code t`.
+* **Production dispatch** (`field_waxField`): `Source.field?`, which `module?` applies to each
+  field, reads the function field as the same result. It first tries `inlineImportField?`,
+  which fails, and then the plain `Source.func?`, which succeeds before `WithUses.func?` is
+  tried.
 
-`func_waxField` holds in any identifier context `I` such that
+`func_waxField` and `field_waxField` hold in any identifier context `I` such that
 * the first type name is `t_0` and type `0` is `[T T] → [T]`,
 * there are no locals,
 * `I` extended by the locals `x_0`, `x_1` is well formed (`IdCtx.Ok`).
 
 These are hypotheses on `I`. This file does not show that `Source.module?` builds such a context
-for `waxTree t e`, nor any statement about `module?` or `parseSupported?`. Identifier-form text,
+for `waxTree t e`, says nothing about its type field, and makes no statement about `module?` or
+`parseSupported?`. Identifier-form text,
 not canonical Core WAT; text read-back, not validation.
 -/
 
@@ -52,5 +59,20 @@ theorem func_waxField (I : IdCtx) (ts : List (Option String)) (t : IntType) (e :
     (Source.WithUses.func? I (listOf (waxFuncHead t ++ waxBody t e))).map Subtype.val =
       some (.func ⟨⟨0⟩, [], e.code t⟩ :: selfExports ["run"], { funcs := [some "f_0"] }, []) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeWaxFunc.func_waxField I ts t e hT hF hL hOk
+
+/-- The plain `Source.expr?` reads a tree's body tokens as exactly its code. -/
+theorem expr_srcToks_plain (I : IdCtx) (h : I.locals = [some "x_0", some "x_1"]) (t : IntType)
+    (e : OpTree) : (Source.expr? I (e.srcToks t)).map Subtype.val = some (e.code t) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeWaxFunc.pexpr_srcToks I h t e
+
+/-- **The production dispatch**: `Source.field?` reads the function field of `waxTree t e`, under
+the same hypotheses on the context. -/
+theorem field_waxField (I : IdCtx) (ts : List (Option String)) (t : IntType) (e : OpTree)
+    (hT : I.types = some "t_0" :: ts)
+    (hF : functionType? I ⟨0⟩ = some ⟨[.num (.int t), .num (.int t)], [.num (.int t)]⟩)
+    (hL : I.locals = []) (hOk : (I ++ { locals := [some "x_0", some "x_1"] }).Ok) :
+    (Source.field? I (listOf (waxFuncHead t ++ waxBody t e))).map Subtype.val =
+      some (.func ⟨⟨0⟩, [], e.code t⟩ :: selfExports ["run"], { funcs := [some "f_0"] }, []) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeWaxFunc.field_waxField I ts t e hT hF hL hOk
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
