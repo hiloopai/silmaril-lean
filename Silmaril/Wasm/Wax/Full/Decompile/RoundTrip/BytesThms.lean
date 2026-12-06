@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.ModuleThms
+public import Silmaril.Wasm.Binaryen.Exe.Encode
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip.Bytes
 
 @[expose] public section
