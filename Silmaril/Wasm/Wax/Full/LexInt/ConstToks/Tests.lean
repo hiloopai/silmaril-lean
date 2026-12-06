@@ -10,7 +10,7 @@ meta import Silmaril.Wasm.Wax.Full.Lex.Defs
 
 `#guard` runs in the interpreter, not the kernel: these check that `constToks` is the production
 `lex` of `Decompile.Param.constText b` for representative literals (zero, small, large, both
-extremes, negative), and that the prefix text is exactly the template's. The kernel equation is
+extremes, negative, every digit count from 1 to 10 in both signs), and that the prefix text is exactly the template's. The kernel equation is
 a separate theorem. -/
 
 namespace Silmaril.Wasm.Wax.Full.LexInt.ConstToks.Tests
@@ -33,6 +33,9 @@ def lexEq (b : BitVec 32) : Bool :=
 #guard lexEq (-1)
 #guard lexEq (-5)
 #guard lexEq (-2147483648)
+-- every digit count from 1 to 10, both signs
+#guard [0, 42, 999, 1000, 65535, 100000, 9999999, 12345678, 123456789, 2147483647].all
+  fun n => lexEq (BitVec.ofNat 32 n) && (n == 0 || lexEq (-(BitVec.ofNat 32 n)))
 #guard constText 7 = constPrefixText ++ "7" ++ constSuffixText
 #guard constText (-5) = constPrefixText ++ "-5" ++ constSuffixText
 #guard constPrefixText.length = 69
