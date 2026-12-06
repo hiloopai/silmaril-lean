@@ -1023,6 +1023,26 @@ production source prefix and pipeline on a small representative suite (both widt
 signed extrema, constant rotation receivers, depth-3 compositions). That is executable evidence
 only.
 
+### Any number of mixed-width constant-tree functions
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTrees` combines the multi-function and constant-tree
+profiles. `ctreesMod fs` (proof-free) has a fixed two-type section, `t_0 = (i32, i32) → i32` and
+`t_1 = (i64, i64) → i64`. For each entry `(name, ⟨t, c⟩)` of `fs` in order, it has a function of
+the type for its width with body `c.code`, exported as `name`.
+
+`decompile_ctreesMod` proves that production `Convert.decompile` returns the explicit
+`ctreesAst fs`: the two type fields, then function `i` as `f_i` typed `t_0` or `t_1`, with its own
+parameters `x_0` and `x_1`, body `c.wax` and its export attribute. `ctreesMod_valid` gives
+`ModuleValid`. The only hypotheses are fewer than `2 ^ 32` functions and distinct export names,
+as for `decompile_manyConstI32`.
+
+The per-function steps reuse the single-tree proof facts (`checkSeq_ccode`, `foldSeq_ccode`,
+`forest_cterm`). The export bookkeeping is the shared proof module `ParamFuncExports`, which the
+constant-function proof now uses as well. `treeMod` and `manyConstI32` have one-type sections, so
+they are not instances of this profile. Only decompile is covered: render, lex, parse, lowering,
+resolve and bytes are not claimed for this profile. `CTrees.Tests` checks decompile and
+validation on a small sample.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
