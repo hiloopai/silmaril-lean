@@ -650,8 +650,8 @@ are a sufficient profile bound, fewer than `2 ^ 32` functions, so that each expo
 and distinct export names, which validation requires. The
 proof is by induction over each production list traversal: validation, expression recovery, the
 export-order check and field assembly. It does not enumerate fixed counts. The two-function
-profile is its two-element instance (`twoConstI32_eq`). Rendering and parsing for a variable
-list, lowering and bytes are not covered.
+profile is its two-element instance (`twoConstI32_eq`). Rendering and token-level parsing of
+the list are covered below. Lexing the list, lowering and bytes are not covered.
 
 ### Rendering any number of exported constant functions
 
@@ -661,6 +661,35 @@ function's `fnFieldText`. In that text the export name appears exactly as `Rende
 prints its UTF-8 bytes, escapes included. The proof is one per-field equation (`field_constFn`)
 and list induction over the renderer's `mapM`. Whether the parser reads such text back is a
 separate question that depends on the names, and is not stated here.
+
+### Parsing the tokens of any number of exported constant functions
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.ManyParse` proves that the production parser reads the
+list back from its tokens. `manyKinds fs` (in `ManyParse.Defs`, proof-free) is the token-kind
+sequence of `manyConstText fs`:
+
+* the type line;
+* for each function `i`, `#[export = "<name>"] fn f_i: t_0() -> i32 { <-?><digits>; }`, where the
+  string token carries the UTF-8 bytes of `name`;
+* the end of file.
+
+`parseTokens_manyKinds` holds for every token array whose kinds are `manyKinds fs`, whatever its
+locations: production `parseTokens` succeeds, and its result equals `manyConstAst fs` up to
+locations. `parseTokens_manyKinds_sameUpToLoc` states the same with `SameUpToLoc`. Names are read
+exactly: `f_i`, `t_0` and the export bytes.
+
+Fuel is explicit. `moduleField_fieldKinds` parses one function field at `moduleField` fuel `k + 9`
+for every `k`, from any token position, with any suffix. The module theorem runs production
+`parseTokens` at its own fuel, `64 × (tokens + 1)`.
+
+The proof steps the production parser through each field's token window, using the fragment
+lane's drop-window lemmas (`ParseGrammar` proofs), then inducts over the fields. It needs no
+length bound and no distinct names.
+
+The lexer step, that `lex (manyConstText fs).toUTF8` has kinds `manyKinds fs`, belongs to the
+lexer lane. Composed with it, these theorems give the parse of the rendered list.
+`ManyParse.Tests` checks that lexer step for representative names, a quote, a backslash and a
+non-ASCII character among them, as executable regressions.
 
 ## Input stage
 
