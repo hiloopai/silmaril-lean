@@ -8,6 +8,18 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExceptBindTransport
 
 open Silmaril.Wasm.Binaryen.Exe
 
+theorem encU32_one_byte {n : Nat} (h : n < 128) :
+    encU32 n = .ok [UInt8.ofNat n] := by
+  unfold encU32
+  split
+  · rw [encU]
+    split
+    · rfl
+    · rename_i hbad
+      omega
+  · rename_i hbad
+    omega
+
 theorem of_val {ε α : Type} {p : α → Prop} {X : Except ε (Subtype p)} {v : α}
     (hX : X.map Subtype.val = .ok v) : p v := by
   cases h : X with

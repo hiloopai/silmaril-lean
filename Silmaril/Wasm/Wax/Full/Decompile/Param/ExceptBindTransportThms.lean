@@ -10,6 +10,10 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Binaryen.Exe
 
+theorem encU32_one_byte {n : Nat} (h : n < 128) :
+    encU32 n = .ok [UInt8.ofNat n] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ExceptBindTransport.encU32_one_byte h
+
 /-- Transport a certified `Except` success through a dependent bind. -/
 theorem except_bind_of_val {ε α β : Type} {p : α → Prop} {X : Except ε (Subtype p)} {v : α}
     (hX : X.map Subtype.val = .ok v) (k : Subtype p → Except ε β) :
