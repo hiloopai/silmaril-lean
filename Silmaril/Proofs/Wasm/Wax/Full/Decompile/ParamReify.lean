@@ -10,6 +10,8 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Fold
 
 * `reifies_ctree`: the single-tree facts of `ParamCTree` (`checkSeq_ccode`, `foldSeq_ccode`,
   `term_cwax`, `hasParams_cwax`) are exactly the four fields of `Reifies`.
+* `reifies_bin`: an integer binary operator on two reified operands, from the operator case of
+  `ParamCTree` (`checkInstr_binOp`, `assemble_bin`).
 * `reifies_call`: for operands `as`, each stage composes. Validation and the fold run the
   operands in order (`check_args`, `fold_args`), and then the `call` step:
   - validation: `checkInstr_call` pops the parameters, which are exactly the operands' types
@@ -24,7 +26,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP
 
 open Silmaril.Wasm Silmaril.Wasm.Validation Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeP (padStack_zero checkInstr_binOp assemble_bin)
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeP
 
 theorem term_eq {t : IntType} : ∀ c : CTree t, c.term = ctermOf c
@@ -208,6 +210,45 @@ theorem reifies_call (C : Context) (f : FuncIdx) (d : DefType) (ps rs : Ty (.lis
       Except.pure]
     exact assemble_call tys' d' f as
   noParams := rfl
+
+/-! ## Binary operators on reified operands -/
+
+theorem reifies_bin {C : Context} {t : IntType} (o : IntBinOp) {ca cb : List Instr}
+    {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Wax.Full.Loc}
+    (ha : Reifies C ca (.int t) xa wa) (hb : Reifies C cb (.int t) xb wb) :
+    Reifies C (ca ++ cb ++ [.intBinOp t o]) (.int t) (.node (Fold.head (.intBinOp t o)) 0 [xa, xb] [])
+      (binBody o wa wb) where
+  check S g rest := by
+    simp only [List.append_assoc]
+    rw [ha.check, hb.check]
+    simp only [checkSeq, padFor, Bool.false_eq_true, ↓reduceIte,
+      padStack_zero, List.append_assoc, List.cons_append, List.nil_append]
+    rw [checkInstr_binOp C S t o]
+    simp only [localsOk_nil, resOk_num, Bool.and_self, ↓reduceIte]
+    have hs : List.take ((S ++ [Ty.num (.int t), Ty.num (.int t)]).length - 2)
+        (S ++ [Ty.num (.int t), Ty.num (.int t)]) = S := by simp
+    rw [show C.initLocals [] = C from rfl, hs]
+    have h2 : 2 - (S ++ [Ty.num (.int t), Ty.num (.int t)]).length = 0 := by simp
+    rw [h2]
+    cases checkSeq atomC tyOkC C (S ++ [Ty.num (.int t)]) false g rest with
+    | none => rfl
+    | some r => obtain ⟨a, b, c⟩ := r; simp
+  fold S stk rest := by
+    simp only [List.append_assoc]
+    rw [ha.fold, hb.fold]
+    have hc := checkInstr_binOp C S t o
+    simp only [Fold.foldSeq, Stack.oracle, Stack.step, padFor,
+      Bool.false_eq_true, ↓reduceIte, padStack_zero, List.append_assoc, List.cons_append,
+      List.nil_append, hc]
+    have hs : List.take ((S ++ [Ty.num (.int t), Ty.num (.int t)]).length - 2)
+        (S ++ [Ty.num (.int t), Ty.num (.int t)]) = S := by simp
+    simp only [List.length_cons, List.length_nil, hs, show C.initLocals [] = C from rfl]
+    rfl
+  conv tys' d := by
+    simp only [Convert.term, Convert.terms, Convert.forests, ha.conv, hb.conv]
+    simp only [bind, Except.bind, pure, Except.pure]
+    exact assemble_bin tys' d t o _ _ ha.noParams hb.noParams
+  noParams := by cases o <;> rfl
 
 theorem fold_body {C : Context} {code : List Instr} {nt : NumType} {x : Fold.Term}
     {w : Wax.Full.Instr Wax.Full.Loc} (h : Reifies C code nt x w) :

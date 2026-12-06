@@ -1061,7 +1061,8 @@ hoisting:
 tree's type, from the existing single-tree facts. `reifies_call` proves it for a direct `call f`
 on reified operands when the context gives `f` a function type whose parameters are the
 operands' numeric types in order and whose result is exactly one numeric type. The expression is
-`f_f(w₁, …, wₙ)` in operand order, and zero operands are included. `fold_reified` and
+`f_f(w₁, …, wₙ)` in operand order, and zero operands are included. `reifies_bin` lifts an integer
+binary operator over two reified operands, so calls can sit under operators. `fold_reified` and
 `forest_reified` give the whole-body consequences.
 
 These are reconstruction guarantees: they fix the stack values, fold tree and Wax expression the
@@ -1075,7 +1076,8 @@ Not covered:
 * operands that need hoisting;
 * reference-typed parameters;
 * the indirect and tail-call forms, which production rejects;
-* module assembly from reified bodies, and render, parse, lowering and readback.
+* module assembly from reified bodies in general (proved for the profile in the next
+  subsection), and render, parse, lowering and readback.
 
 `Reify.Tests` checks three things on samples:
 
@@ -1083,6 +1085,33 @@ Not covered:
 * a self-call;
 * one two-result and one zero-result call, each giving a two-statement body rather than one
   inline call. This shows the single-result premise is not vacuous on those samples only.
+
+### Constant-tree modules with direct calls
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
+`KTree t` adds a direct call `call j a b` to the constant trees. `ktreesMod fs` (proof-free) is the
+fixed two-type module of `ctreesMod`, with each function's body the code of its tree and a call
+written `a; b; call j`. `ktreesAst fs` writes a call `f_j(a, b)`.
+
+`decompile_ktreesMod` proves that production `Convert.decompile` returns `ktreesAst fs`, and
+`ktreesMod_valid` gives `ModuleValid`. The hypotheses are:
+
+* fewer than `2 ^ 32` functions;
+* distinct export names;
+* the decidable `callsOk fs`: every `call j` in function `i` names an existing function of
+  function `i`'s width. Validation needs this to type the call.
+
+There is no acyclicity condition.
+
+Each body is reified in the actual body context of the containing module: the module context
+extended with the function's two parameters, in which function `j` has its width's type. The
+reification is by induction on the tree with `reifies_ctree`, `reifies_bin` and `reifies_call`.
+The module-level steps follow `decompile_ctreesMod`, whose proof is unchanged.
+`decompile_selfCall` and `decompile_crossCall` are concrete instances checked by the kernel.
+`KTrees.Tests` adds executable sample checks, including a width-mismatched call that fails
+`callsOk` and production validation.
+
+Not covered: calls across widths, other callee shapes, render, parse, lowering, and bytes.
 
 ### Byte entry for the operator-tree family
 

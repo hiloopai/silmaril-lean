@@ -23,6 +23,8 @@ block parameters.
   The code is the operands' code in order, then `call f`, and the Wax expression is
   `f_f(w₁, …, wₙ)` with the operands in the same order. Zero operands are included. The result
   type comes from the callee's type, not from a premise about the call.
+* `reifies_bin`: an integer binary operator on two reified operands of its width is reified,
+  with expression `binBody o w₁ w₂`, so calls can sit under operators.
 * `fold_reified` and `forest_reified` give the whole-body consequences: a reified body folds to
   the single tree `x` and converts to the single statement `w`.
 
@@ -39,8 +41,9 @@ self-call is valid Wasm and decompiles the same way.
 * reference-typed parameters;
 * `call_indirect`, `call_ref`, `return_call` and `return_call_ref`, which production decompile
   rejects as unsupported;
-* assembling a module from reified bodies, and render, parse, lowering, float and binary
-  readback.
+* assembling a module from reified bodies in general: it is proved for the constant-tree
+  profile with calls (`KTrees.Thms`, `decompile_ktreesMod`);
+* render, parse, lowering, float and binary readback.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -62,6 +65,15 @@ theorem reifies_call (C : Context) (f : Silmaril.Wasm.FuncIdx) (d : DefType)
     (hrs : rs.toList = [Ty.num rt]) :
     Reifies C (callCode f as) rt (callTerm f as) (callWax f as) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_call C f d ps rs rt hf hd as hps hrs
+
+/-- **A binary operator on two reified operands of width `t` is reified**, with expression
+`binBody o w₁ w₂`. -/
+theorem reifies_bin {C : Context} {t : Silmaril.Wasm.IntType} (o : Silmaril.Wasm.IntBinOp)
+    {ca cb : List Silmaril.Wasm.Instr} {xa xb : Fold.Term} {wa wb : Wax.Full.Instr Loc}
+    (ha : Reifies C ca (.int t) xa wa) (hb : Reifies C cb (.int t) xb wb) :
+    Reifies C (ca ++ cb ++ [.intBinOp t o]) (.int t)
+      (.node (Fold.head (.intBinOp t o)) 0 [xa, xb] []) (binBody o wa wb) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ReifyP.reifies_bin o ha hb
 
 /-- A reified body folds to its single tree. -/
 theorem fold_reified {C : Context} {code : List Silmaril.Wasm.Instr} {nt : Silmaril.Wasm.NumType}
