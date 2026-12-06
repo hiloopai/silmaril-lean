@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Wasm.Wax.Full.Conditions.Defs
+public import Silmaril.Wasm.Wax.Full.Conditions.Children
 import Silmaril.Proofs.Wasm.Wax.Full.Conditions.InstrChildrenSize
 
 @[expose] public section

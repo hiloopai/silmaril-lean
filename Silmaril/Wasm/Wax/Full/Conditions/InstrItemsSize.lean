@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Syntax.Defs
-public import Silmaril.Wasm.Wax.Full.Conditions.Defs
+public import Silmaril.Wasm.Wax.Full.Conditions.Children
 
 @[expose] public section
 
