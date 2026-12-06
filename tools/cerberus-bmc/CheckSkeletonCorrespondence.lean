@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
@@ -9,7 +9,7 @@ import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Defs
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Check.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Initialized.Defs
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 
@@ -17,8 +17,8 @@ open Silmaril.Cerberus Bmc.GlobalScalarInit
 
 public def main (args : List String) : IO Unit := do
   let typed :: skeleton :: provenance :: gz :: extras := args |
-    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD [EXACT_RF [CAT_SOURCE [ENUMERATOR [PROJECTED]]]]]]]]]]]")
-  unless extras.length ≤ 11 do throw (IO.userError "too many capture files")
+    throw (IO.userError "usage: CheckSkeletonCorrespondence TYPED SKELETON PROVENANCE RUNTIME_CORE_SEXP_GZ [GUARD [DEPENDENCIES [MEMORY [BOUNDS [SAME_LOC [POINTER_SUPPORT [WRITE_PAYLOAD [EXACT_RF [CAT_SOURCE [ENUMERATOR [PROJECTED [RETURN]]]]]]]]]]]]")
+  unless extras.length ≤ 12 do throw (IO.userError "too many capture files")
   let some c := TypedBranch.decode (← IO.FS.readFile typed) | throw (IO.userError "typed selection")
   let u ← match Branch.SkeletonV1.decode (← IO.FS.readFile skeleton) with
     | .ok u => pure u
@@ -103,9 +103,19 @@ public def main (args : List String) : IO Unit := do
                       unless TypedBranch.Skeleton.Enumerator.check e && TypedBranch.Skeleton.Enumerator.agreesCat e co do
                         throw (IO.userError "enumerator queue, return, or block-history receipt")
                       IO.println s!"checked {e.iterations.length} enumerator receipt(s), {e.slots.length} original slots, {e.tracked.length} tracked payloads (observer revalidation; no model replay in Lean)"
-                      if let [path] := projected then
+                      if let path :: returnFiles := projected then
                         let some p := TypedBranch.Skeleton.Projected.decode (← IO.FS.readFile path) |
                           throw (IO.userError "projected execution capture syntax")
                         unless TypedBranch.Skeleton.Projected.check p e co d u do
                           throw (IO.userError "projected actions, relations, blocker, or receipt attachment")
-                        IO.println "checked active/projected execution and positive-edge blocker readouts; observed primitive and return values agree (not a return-binding proof)"
+                        IO.println "checked active/projected execution and positive-edge blocker readouts; observed primitive and return values agree"
+                        if let [path] := returnFiles then
+                          let some r := TypedBranch.Skeleton.ReturnJoin.decode (← IO.FS.readFile path) |
+                            throw (IO.userError "return slice syntax")
+                          unless r.functionKey == p.functionKey && r.slices.length == p.executions.length &&
+                              (r.slices.zip (e.iterations.zip p.executions)).all (fun (s,it,g) =>
+                                TypedBranch.Skeleton.ReturnJoin.exact s &&
+                                (TypedBranch.Skeleton.ReturnJoin.core s).isSome &&
+                                TypedBranch.Skeleton.ReturnJoin.agrees s e it g) do
+                            throw (IO.userError "return expression, installed converter or receipt attachment")
+                          IO.println "checked original return expression and installed converter/row-5 slice (structural join)"

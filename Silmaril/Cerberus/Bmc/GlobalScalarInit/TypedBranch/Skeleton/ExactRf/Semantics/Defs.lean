@@ -54,6 +54,7 @@ inductive Value where
   | array (tag : Nat)
   | base (x : BaseLoaded)
   | loaded (x : LoadedTy)
+  | typeValue (x : GuardBinding.Semantics.Value)
   deriving DecidableEq
 
 def Selectors.getBase (s : Selectors) : LoadedTy → BaseLoaded

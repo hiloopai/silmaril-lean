@@ -88,7 +88,9 @@ def matchesTree (a : MemoryAssertions.Capture) : Nat → Nat → Tree → Bool
   | n+1, i, .app s op name ps xs => (a.app i).any fun (d,ys) =>
     op != "is" && d.op == op && d.name == wireName name && d.parameters == ps && decide (a.sorts[d.range]? = some s) &&
     d.domain.map (fun id => a.sorts[id]?) ==
-      (if op == "and" || op == "or" then [some .bool, some .bool] else xs.map (some ∘ Tree.sort)) &&
+      (if op == "and" || op == "or" then [some .bool, some .bool]
+       else if op == "add" then [some .int, some .int] else xs.map (some ∘ Tree.sort)) &&
+    (if op == "add" then decide (2 ≤ xs.length) && xs.all (fun x => x.sort == .int) else true) &&
     ys.length == xs.length && (ys.zip xs).all fun (j,x) => matchesTree a n j x
 
 def sortId (a : MemoryAssertions.Capture) (s : AstSort) : Option Nat :=

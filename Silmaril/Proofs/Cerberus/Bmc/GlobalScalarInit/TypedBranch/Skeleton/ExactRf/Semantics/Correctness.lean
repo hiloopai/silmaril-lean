@@ -79,7 +79,7 @@ theorem foldProof (algebra : PointerSupport.Semantics.Algebra Value) (a : Memory
           | some d =>
             have happ : a.app i = some (d,ys) := by simp [MemoryAssertions.Capture.app,e,ds]
             simp only [matchesTree,happ,Option.any,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,decide_eq_true_eq] at h
-            rcases h with ⟨⟨⟨⟨⟨⟨⟨nonTest,hop⟩,hname⟩,_⟩,hs⟩,_⟩,hl⟩,args⟩
+            rcases h with ⟨⟨⟨⟨⟨⟨⟨⟨nonTest,hop⟩,hname⟩,_⟩,hs⟩,_⟩,_⟩,hl⟩,args⟩
             have ea := map_eval (evalWith algebra a n) (evalTreeWith algebra a n) ys xs hl
               (fun j x mem => ih j x ((List.all_eq_true.mp args) _ mem))
             simp [evalWith,evalTreeWith,e,ds,hop,hname,hs,nonTest,ea]
