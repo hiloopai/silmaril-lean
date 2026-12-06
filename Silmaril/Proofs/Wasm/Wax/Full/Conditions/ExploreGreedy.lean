@@ -106,6 +106,18 @@ def exploreSpec (vs : Vars) (conds : List Cond) (cap : Nat) (candidates : List N
     .ok (out.toList ++ accepted.map (decode vs))
   else .error (.cap (max out.size cap + 1))
 
+def finish (cap : Nat) (out : Array Config) : List Config → Except Exit (List Config)
+  | [] => .ok out.toList
+  | ρ :: rest =>
+    if cap < out.size + 1 then .error (.cap (out.size + 1))
+    else finish cap (out.push ρ) rest
+
+theorem finish_cons (cap : Nat) (out : Array Config) (ρ : Config) (rest : List Config) :
+    finish cap out (ρ :: rest) =
+      if cap < out.size + 1 then .error (.cap (out.size + 1))
+      else finish cap (out.push ρ) rest := by
+  rfl
+
 /- The direct whole-stream specification is defined above and proved here for
 the duplicate-only stream. The universal accepted-key induction remains the
 next strengthening because its cap-success and cap-overflow branches must

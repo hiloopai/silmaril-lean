@@ -8,6 +8,13 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy
 namespace Silmaril.Wasm.Wax.Full.Conditions
 
 abbrev exploreSpec := Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.exploreSpec
+abbrev finish := Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.finish
+
+theorem finish_cons (cap : Nat) (out : Array Config) (ρ : Config) (rest : List Config) :
+    finish cap out (ρ :: rest) =
+      if cap < out.size + 1 then .error (.cap (out.size + 1))
+      else finish cap (out.push ρ) rest :=
+  Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.finish_cons cap out ρ rest
 
 abbrev SeenExt := Proofs.Wasm.Wax.Full.Conditions.ExploreGreedy.SeenExt
 

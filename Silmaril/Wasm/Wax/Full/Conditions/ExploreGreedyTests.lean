@@ -27,6 +27,18 @@ example : SeenExt (Std.HashSet.insert emptySeen [false]) [[false]] := by
 example : greedyFrom key [] [0, 1] = ([[true], [false]], [0, 1]) := by
   decide
 
+example : finish 1 #[] [decode vars 0, decode vars 1] =
+    .error (.cap 2) := by
+  rw [finish_cons]
+  rw [finish_cons]
+  simp
+
+example : finish 2 #[] [decode vars 0, decode vars 1] =
+    .ok [decode vars 0, decode vars 1] := by
+  rw [finish_cons]
+  rw [finish_cons]
+  rfl
+
 example : explore vars [condA] 0 [0, 1] emptySeen #[] = .error (.cap 1) := by
   apply explore_step_overflow vars [condA] 0 0 [1] emptySeen #[] [false]
   · rfl
