@@ -57,6 +57,14 @@ def typeOnlyModule (ps rs : List ValType) : Wasm.Module where
 def memoryOnlyModule (m : MemoryType) : Wasm.Module where
   memories := [m]
 
+/-- A function with a numeric type use, no locals, and one `i32.const` instruction. -/
+def i32ConstFunction (type : TypeIdx) (b : BitVec IntType.i32.width) : Func :=
+  ⟨type, [], [.intConst .i32 b]⟩
+
+/-- The bounded singleton function-field family used by the production inverse. -/
+def I32ConstFunction (f : Func) : Prop :=
+  ∃ type b, f = i32ConstFunction type b
+
 /-- Type-only modules covered by the canonical syntax-tree read-back increment: numeric
 parameter and result lists (`NumVal`, per value type) whose lengths the text format writes as a
 `u32`. -/

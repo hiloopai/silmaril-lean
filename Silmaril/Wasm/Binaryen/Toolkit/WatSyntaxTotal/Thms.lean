@@ -11,6 +11,7 @@ import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeParser
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeOnlyBridge
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.TypeOnlyText
 import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.MemoryParser
+import Silmaril.Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.FunctionParser
 
 /-! # Totality of canonical WAT syntax on `WatProfile`
 
@@ -172,6 +173,30 @@ on. -/
 theorem parseType_head {x : Text.SExp} {rt : RecType} (h : Wat.parseType? x = some rt) :
     ∃ xs, Formats.SExpEncoding.toList? x = some (.atom (.sym "type") :: xs) :=
   Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseType_head h
+
+theorem function_parser_inverse {I : Text.Core.IdCtx} {type : TypeIdx}
+    {b : BitVec IntType.i32.width}
+    (hft : ∃ ft, Wat.functionType? I type = some ft ∧ ft.params = [] ∧
+      (I ++ { locals := List.replicate ft.params.length none }).Ok) :
+    ∃ y, Wat.functionSyntax? I (i32ConstFunction type b) = some y ∧
+      Wat.parseFunction? y = some (i32ConstFunction type b) ∧
+      ∃ ys, Formats.SExpEncoding.toList? y = some (.atom (.sym "func") :: ys) :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.function_inverse hft
+
+theorem parseFields_single_i32ConstFunction {I : Text.Core.IdCtx} {type : TypeIdx}
+    {b : BitVec IntType.i32.width} {f : Func}
+    (hf : f = i32ConstFunction type b)
+    (hft : ∃ ft, Wat.functionType? I type = some ft ∧ ft.params = [] ∧
+      (I ++ { locals := List.replicate ft.params.length none }).Ok) :
+    ∃ y, Wat.functionSyntax? I f = some y ∧ Wat.parseFunction? y = some f ∧
+      Wat.parseFields? [y] = some { funcs := [f] } :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.parseFields?_single_i32ConstFunction hf hft
+
+/-! The body leaf used by the function-field inverse has an independent production check. -/
+theorem i32Const_instruction_parser_inverse {b : BitVec IntType.i32.width} :
+    Wat.parseInstructions? [K "i32.const", K (toString b.toNat)] =
+      some [.intConst .i32 b] :=
+  Proofs.Wasm.Binaryen.Toolkit.WatSyntaxTotal.i32Const_parse b
 
 theorem memory_parser_inverse {m : MemoryType} (ha : m.address = .i32) :
     ∃ x, Wat.memorySyntax? m = some x ∧ Wat.parseMemory? x = some m :=
