@@ -391,9 +391,15 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   -- Static renumbering is a synthetic control; the model receipt is unchanged.
   let f (id : Nat) := 100 + 3 * id
   let edges := List.map fun (x,y) => (f x,f y)
-  let named := {u with rows := u.rows.map (fun row => {row with id := f row.id}),
-    initial := u.initial.map f, ordinary := u.ordinary.map f,
-    rawPo := edges u.rawPo, rawCtrl := edges u.rawCtrl, po := edges u.po, asw := edges u.asw, ctrl := edges u.ctrl}
+  let named := { u with
+    rows := u.rows.map (fun row => {row with id := f row.id})
+    initial := u.initial.map f
+    ordinary := u.ordinary.map f
+    rawPo := edges u.rawPo
+    rawCtrl := edges u.rawCtrl
+    po := edges u.po
+    asw := edges u.asw
+    ctrl := edges u.ctrl }
   let some mapped := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g named
       ((es.map fun site => {site with aid := f site.aid}).reverse) |
     throw (IO.userError "captured chain: rejected consistent static renumbering")
