@@ -10,6 +10,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.R
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Memory.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.Thms
@@ -497,6 +498,31 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let a := TypedBranch.Prefixed.Chain.Ranked.project ch prepared.slot
   let some g := TypedBranch.Prefixed.Chain.Generic.check a loc 22 |
     throw (IO.userError "captured chain: checked inventory")
+  -- The per-leaf join is independent of all final relation lists, including
+  -- on the inactive store and the two distinct initializer occurrences.
+  let stripped := {u with rawPo := [], rawCtrl := [], po := [], asw := [], ctrl := []}
+  let checkLeaf := TypedBranch.Prefixed.Chain.Generic.Receipt.Registration.check g
+  let vertices := Cat.vertices (Preexec.ids (TypedBranch.Prefixed.Chain.Generic.preexec a loc 22)).length
+  for v in vertices do
+    let some r := checkLeaf stripped es.reverse v |
+      throw (IO.userError "captured chain: pointwise typed registration")
+    unless r.binding.1.aid == v.val do
+      throw (IO.userError "captured chain: pinned action at typed occurrence")
+  let guard := g.rankVertex a.guardRank
+  let some r := checkLeaf stripped es guard |
+    throw (IO.userError "captured chain: guard registration")
+  let pin := r.binding.1
+  let uid := pin.uid + 100000
+  let aid := pin.aid + 100000
+  let differentPath := { pin.identity with path := 99 :: pin.identity.path }
+  let noRow := {stripped with rows := stripped.rows.filter (fun row => row.id != pin.aid)}
+  unless TypedBranch.Prefixed.Chain.Generic.Receipt.observed e pin.aid == some (.read 17) &&
+      (checkLeaf stripped (es.filter (· != pin)) guard).isNone &&
+      (checkLeaf stripped ({pin with aid := aid, identity := differentPath} :: es) guard).isNone &&
+      (checkLeaf stripped ({pin with uid := uid, identity := differentPath} :: es) guard).isNone &&
+      (checkLeaf stripped ({pin with uid := uid, aid := aid} :: es) guard).isNone &&
+      (checkLeaf noRow es guard).isNone do
+    throw (IO.userError "captured chain: operand lookup, missing registration or registration collision")
   let some k := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u es |
     throw (IO.userError "captured chain: static receipt")
   let some en := Enumerator.decode (← fixture "enumerator") | throw (IO.userError "enumerator")
