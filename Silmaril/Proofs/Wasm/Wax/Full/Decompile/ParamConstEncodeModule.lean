@@ -55,7 +55,7 @@ theorem constI32_encodeModule_eq (b : BitVec 32) :
   unfold encodeModule? encodeModuleWith?
   simp only [constI32, List.length_cons, List.length_nil, Option.isSome_none,
     Bool.false_eq_true, ↓reduceIte]
-  rw [ite_eq_left_of_eq_true _ _ (eq_true hc), hty, him, hfn, hme, htg, hgl,
+  rw [hc, hty, him, hfn, hme, htg, hgl,
     hex, hcodes, hda, hdc, htb, hel, gty, g2, gfn, g4, g5, g13, g6, gex,
     g8, g9, g12, hsection, g11]
   simp only [bind, Except.bind, pure, Except.pure, List.append_assoc]
