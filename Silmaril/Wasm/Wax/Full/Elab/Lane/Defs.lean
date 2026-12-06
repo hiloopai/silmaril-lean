@@ -440,18 +440,19 @@ def fieldRefName? (ft : FieldType) : Option Ident :=
   | .value (.ref ⟨_, .type_ x⟩) | .value (.ref ⟨_, .exact x⟩) => some x
   | _ => none
 
-/-- The expected types a **written** array allocation gives its operands, in
-`holeEvents.children` order: `construct?` checks `[A| e, …]`'s elements and `[A| e; n]`'s
-initial value against `A`'s element type (`fieldValType`, then `expectedName` in `checked`),
-and the length against `i32`. The element type is read with the same lookup as
+/-- The expected type a **written** array allocation gives its operands, computed once per
+node: the element type's name, and whether every operand takes it (`[A| e, …]`'s elements)
+or only the first (`[A| e; n]`'s initial value; `holeEvents.children` lists it before the
+length). `construct?` checks those operands against `A`'s element type (`fieldValType`,
+then `expectedName` in `checked`), and the length against `i32`. The element type is read with the same lookup as
 `lookupArray` (`GC.TypeTable.arrayField?`). A missing entry (an unwritten array, a name that
 is not an array type, a packed, scalar or alias element type) is no expected type, as before
 this rule. Only a literal that neither its written name nor its field set resolves can
 change: it now takes the element type, as `construct?` does. -/
-def arrayOperandExpected (T : GC.TypeTable) : InstrDesc Loc → List (Option Ident)
-  | .arrayFixed (some ty) l => l.map fun _ => (T.arrayField? ty.desc).bind fieldRefName?
-  | .array (some ty) _ _ => [(T.arrayField? ty.desc).bind fieldRefName?]
-  | _ => []
+def arrayOperandExpected (T : GC.TypeTable) : InstrDesc Loc → Option Ident × Bool
+  | .arrayFixed (some ty) _ => ((T.arrayField? ty.desc).bind fieldRefName?, true)
+  | .array (some ty) _ _ => ((T.arrayField? ty.desc).bind fieldRefName?, false)
+  | _ => (none, false)
 
 /-- A syntax-derived model of a statement's emission events **in declared order** (`holeEvents`
 with each struct literal's fields in its type's order, a punned field counting as an emitted
@@ -498,9 +499,9 @@ def declaredOrderEvents (T : GC.TypeTable) (expected : Option Ident) (i : Instr 
     return decl.flatMap (fun (n, _) => ((evs.find? (·.1 == n.desc)).map (·.2)).getD []) ++
       [(false, i.info)]
   | d => do
-    let exps := arrayOperandExpected T d
+    let ae := arrayOperandExpected T d
     let evs ← (holeEvents.children d).attach.mapIdxM
-      (fun k c => declaredOrderEvents T (exps.getD k none) c.1)
+      (fun k c => declaredOrderEvents T (if ae.2 || k == 0 then ae.1 else none) c.1)
     return holeEvents.prefix d ++ evs.flatten ++ [(false, i.info)]
 termination_by sizeOf i
 decreasing_by
