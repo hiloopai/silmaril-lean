@@ -58,8 +58,8 @@ Function `i` has type index `i`, no locals, and its body's code, and is exported
 `etreesAst fs` is the expected Wax AST:
 
 * the type fields `t_i`, with unnamed parameters;
-* then the function fields `f_i : t_i(x_0: T₀, …) -> R`, with body `e.wax` and the export
-  attribute. A call is `f_j(w₁, …, wₙ)`. -/
+* then the function fields `f_i : t_i(x_0: T₀, …) -> R`, with body statements `e.stmts` and
+  the export attribute. A call is `f_j(w₁, …, wₙ)`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -107,33 +107,6 @@ def ETree.codes : List ETree → List Silmaril.Wasm.Instr
 end
 
 mutual
-/-- The Wax expression of a tree, as the decompiler writes it. -/
-def ETree.wax : ETree → Instr Loc
-  | .local k => Convert.mk (.get (Convert.ident (Convert.localName k)))
-  | .int t b => litWax t b
-  | .flt t b => floatWax t b
-  | .fbin _ o a b => fbinWax o a.wax b.wax
-  | .fcmp _ o a b => fcmpWax o a.wax b.wax
-  | .icmp _ o a b => icmpWax o a.wax b.wax
-  | .eqz _ a => eqzWax a.wax
-  | .sel a b c => selectWax c.wax a.wax b.wax
-  | .funop _ o a => funopWax o a.wax
-  | .hoist _ o a => funopWax o a.wax
-  | .bin _ o a b => binBody o a.wax b.wax
-  | .call j args =>
-    Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.waxes args))
-  | .block t e => Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.wax]))
-  | .ite t c a b =>
-    Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.wax (Convert.L [a.wax])
-      (some (Convert.L [b.wax])))
-
-/-- The Wax expressions of a list of trees. -/
-def ETree.waxes : List ETree → List (Instr Loc)
-  | [] => []
-  | a :: as => a.wax :: ETree.waxes as
-end
-
-mutual
 /-- The statement prefix and expression of a tree, as production conversion computes them:
 the operands' prefixes are combined by production's cut (`binPre`/`binArg` for two operands,
 `unPre`/`unArg` under the float unary folding hazard). Nodes whose operands are admissible only
@@ -151,7 +124,8 @@ def ETree.pw : ETree → List (Instr Loc) × Instr Loc
   | .hoist _ o a => (unPre a.pw.1 a.pw.2, funopWax o (unArg a.pw.2))
   | .bin _ o a b => (binPre a.pw.1 a.pw.2 b.pw.1, binBody o (binArg a.pw.2 b.pw.1) b.pw.2)
   | .call j args =>
-    ([], Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) (ETree.ws args)))
+    ([], Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j))))
+      (ETree.ws args)))
   | .block t e => ([], Convert.mk (.block none ⟨[], [Convert.numType t]⟩ (Convert.L [e.pw.2])))
   | .ite t c a b =>
     ([], Convert.mk (.if_ none ⟨[], [Convert.numType t]⟩ c.pw.2 (Convert.L [a.pw.2])
@@ -162,6 +136,14 @@ def ETree.ws : List ETree → List (Instr Loc)
   | [] => []
   | a :: as => a.pw.2 :: ETree.ws as
 end
+
+/-- The expression projection of a tree: `e.pw.2`, the expression that follows the statement
+prefix `e.pw.1`. For a tree with an empty prefix this is the whole decompiled expression. For a
+tree whose prefix is non-empty it contains holes, and the prefix is not part of it. It is
+**not** a standalone rendering of the tree: a body's output is `e.stmts = e.pw.1 ++ [e.pw.2]`.
+(This replaces an earlier separate traversal, which agreed with `pw.2` only on prefix-free
+trees.) -/
+abbrev ETree.wax (e : ETree) : Instr Loc := e.pw.2
 
 mutual
 /-- The type of a tree, if it is well typed and admissible. Admissibility, a restriction of this
