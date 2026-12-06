@@ -4,6 +4,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Defs
 public import Silmaril.Wasm.Wax.Full.Relocate.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 
+set_option linter.unusedSimpArgs false
+
 @[expose] public section
 
 /-! # Proofs: production `elabFuncWith` on rotation-free operator-tree bodies
@@ -63,7 +65,8 @@ theorem seqWith_single (recur : Instr Loc → ElabM TypedInstr) (j : Instr Loc)
         { s' with holes := s.holes, blockArgs := #[], locals := s.locals, seqUninit := s'.uninit,
                   uninit := s.uninit ++ s'.uninit.filter (· ∉ s.uninit) }) := by
   have hc : countHoles j = 0 := by simp [countHoles, hh]
-  simp only [seqWith, List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil]
+  simp only [seqWith, List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil,
+    seqWithStep]
   have hlocs : List.filterMap (fun x : Bool × Loc => if x.1 = true then some x.2 else none)
       (holeEvents j) = [] := by
     rw [List.filterMap_eq_nil_iff]; intro x hx
@@ -590,7 +593,8 @@ theorem seqWith_single_err (recur : Instr Loc → ElabM TypedInstr) (j : Instr L
       .error err) :
     ((seqWith recur [j] trailing).run env).run s = .error err := by
   have hc : countHoles j = 0 := by simp [countHoles, hh]
-  simp only [seqWith, List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil]
+  simp only [seqWith, List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil,
+    seqWithStep]
   have hlocs : List.filterMap (fun x : Bool × Loc => if x.1 = true then some x.2 else none)
       (holeEvents j) = [] := by
     rw [List.filterMap_eq_nil_iff]; intro x hx

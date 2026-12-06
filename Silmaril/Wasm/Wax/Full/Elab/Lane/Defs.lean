@@ -694,6 +694,59 @@ or those pushed after the last stack-polymorphic instruction (upstream infers
 def endExits (reach : Bool) (stack : Array Cell) : List (Array Cell) :=
   if reach || !stack.isEmpty then [stack] else []
 
+/-- One production iteration of `seqWith`, factored only to expose its run equation to proofs. -/
+def seqWithStep (recur : Instr Loc → ElabM TypedInstr)
+    (trailing : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr)))
+    (n k : Nat) (j : Instr Loc) (out : Array TypedInstr) (stack0 : Array Cell) (poly : Bool) :
+    ElabM (Array TypedInstr × Array Cell × Bool) := do
+  let mut stack := stack0
+  modify fun s => { s with reachable := !poly }
+  -- Whether this is the trailing value-producer, decided on the stack before it.
+  let checkedHere := k + 1 == n && stack.isEmpty && (← get).reachable && classifyTrailing j.desc
+  let h := countHoles j
+  let mut taken : Array Cell := #[]
+  -- `with_holes`: the statement's holes take the top of the stack.
+  if h > 0 then
+    if let some l := beforeHole j then
+      fail (beforeHolePos (← read) (← get) j l) "This expression occurs before a hole `_`."
+    if stack.size ≥ h then
+      taken := stack.extract (stack.size - h) stack.size
+      stack := stack.extract 0 (stack.size - h)
+    else if (← get).reachable then
+      fail j.info s!"Expecting {h} value(s) from the stack, but there are {stack.size}."
+    else
+      -- Below an unreachable point the stack is polymorphic: missing values are fresh.
+      let mut missing := #[]
+      for _ in [0:h - stack.size] do missing := missing.push (← fresh .unknown)
+      taken := missing ++ stack
+      stack := #[]
+  let locs := (holeEvents j).filterMap fun (b, l) => if b then some l else none
+  -- A block with parameters takes its arguments off the stack, below its holes'.
+  let p := statementArgs stack.size j.desc
+  let mut args : Array Cell := #[]
+  if p > 0 then
+    if stack.size ≥ p then
+      args := stack.extract (stack.size - p) stack.size
+      stack := stack.extract 0 (stack.size - p)
+    else if (← get).reachable then
+      fail j.info s!"Expecting {p} argument(s) from the stack, but there are {stack.size}."
+    else
+      let mut missing := #[]
+      for _ in [0:p - stack.size] do missing := missing.push (← fresh .unknown)
+      args := missing ++ stack
+      stack := #[]
+  modify fun s => { s with holes := locs.zip taken.toList, blockArgs := args }
+  let j' ← match trailing with
+    | some (t, checked) => if checkedHere then checked t j else recur j
+    | none => recur j
+  unless (← get).holes.isEmpty do
+    fail j.info "a hole `_` of this statement was not elaborated"
+  unless (← get).blockArgs.isEmpty do
+    fail j.info "the arguments this block took off the stack were not used"
+  let out := out.push j'
+  let (stackAfter', poly') := stackAfter j.desc j'.info.cells (← get).reachable stack poly
+  return (out, stackAfter', poly')
+
 /-- A statement sequence in a fresh scope, parameterized by the instruction elaborator:
 the typed statements, the values left at the end, and whether the end is reachable.
 After a stack-polymorphic instruction (`stackPolymorphic`) the stack restarts on a
