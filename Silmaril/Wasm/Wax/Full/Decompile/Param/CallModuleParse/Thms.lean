@@ -21,8 +21,10 @@ fn f_0: t_0() -> T {
 ```
 With no statements, the braces are printed as `{}`.
 
-`parseString_render_callBody`: production `Render.render` prints this module, and production
-`parseString` reads the text back to the same module, up to locations. That is, UTF-8 bytes,
+`parseString_render_emptyBody` (no statements) and `parseString_render_callsBody` (a non-empty
+run `c; cs…`), together `parseString_render_callBody` (every list): production `Render.render`
+prints this module, and production `parseString` reads the text back to the same module, up to
+locations. That is, UTF-8 bytes,
 production `lex`, then production `parseTokens`. There are no hypotheses. The pieces are:
 
 * the render lemmas in the proof module;
@@ -53,7 +55,24 @@ theorem callStmtKinds_genSpec (c : FlatCall) (cs : List FlatCall) :
     callStmtKinds ((c :: cs).map genSpec) = callLitKinds c cs ++ [.semi] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CallModuleParse.callStmtKinds_genSpec c cs
 
-/-- **Render, lex and parse** the `run` module with generated flat call statements. -/
+/-- **Empty body**: render, lex and parse the `run` module with no statements, `… -> T {}`. The
+`{}` closes the prefix's `{` and is followed by the end of file. -/
+theorem parseString_render_emptyBody (st : SType) :
+    ∃ s p, Render.render (bodyModuleAst st.full []) = .ok s ∧ parseString s = .ok p ∧
+      relocModule Loc.dummy p = bodyModuleAst st.full [] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CallModuleParse.parseString_render_callBody st []
+
+/-- **Non-empty body**: render, lex and parse the `run` module with the call statements
+`c; cs…`. -/
+theorem parseString_render_callsBody (st : SType) (c : FlatCall) (cs : List FlatCall) :
+    ∃ s p, Render.render (bodyModuleAst st.full ((c :: cs).map fun c => callWax (genSpec c))) =
+        .ok s ∧ parseString s = .ok p ∧
+      relocModule Loc.dummy p =
+        bodyModuleAst st.full ((c :: cs).map fun c => callWax (genSpec c)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CallModuleParse.parseString_render_callModule st c cs
+
+/-- **Render, lex and parse** the `run` module with generated flat call statements, for every
+list: the empty and non-empty cases above together. -/
 theorem parseString_render_callBody (st : SType) (cs : List FlatCall) :
     ∃ s p, Render.render (bodyModuleAst st.full (cs.map fun c => callWax (genSpec c))) =
         .ok s ∧ parseString s = .ok p ∧
