@@ -338,7 +338,7 @@ theorem sign_num_mem (x : Nat) :
   · have hnd : isDigit sg = false := by rcases hs.sign with rfl | rfl <;> decide
     rw [num_nil_at hsg hnd] at hx; simp at hx
   · obtain ⟨rfl, -⟩ := mem_sat hw
-    have := (num_mem hs.exp hc hE' x).mp
+    have := (num_mem_num hs.exp hc hE' x).mp
       (by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hx)
     simp at this; omega
 
@@ -355,7 +355,7 @@ theorem sign_num_end :
   refine mem_seq.mpr ⟨pre.length + 2 + H.length + F.length + 2, mem_opt.mpr (.inr ?_), ?_⟩
   · rw [sat_cons hsg (by rcases hs.sign with rfl | rfl <;> decide)]
     simp
-  · have := (num_mem hs.exp hc hE' (pre.length + 2 + H.length + F.length + 2 + E.length)).mpr
+  · have := (num_mem_num hs.exp hc hE' (pre.length + 2 + H.length + F.length + 2 + E.length)).mpr
       (by simp; omega)
     simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using this
 
