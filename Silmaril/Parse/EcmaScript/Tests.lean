@@ -185,6 +185,7 @@ def webTilesExample : String :=
 #guard rejects .module "import x {e} from 'm'"
 #guard accepts .module "import x, {e} from 'm'; import y, * as ns from 'm'"
 #guard rejects .module "import {'w x'} from 'm'"
+#guard rejects .module "new import.meta.X()"
 #guard rejects .module "import {eval} from 'm'"
 #guard rejects .module "function f() {} function f() {}"
 #guard accepts .script "function f() {} function f() {}"

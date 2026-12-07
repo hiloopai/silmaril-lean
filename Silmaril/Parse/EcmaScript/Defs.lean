@@ -83,6 +83,7 @@ Classes, generators and `yield`, destructuring, default and rest parameters,
 spread, holes, getters, setters and methods in object literals, computed keys,
 template literals, regular expression literals, optional chaining `?.`,
 labels, `for`, `do`/`while`, `switch`, `with`, `debugger`, `new.target`,
+`new import.meta`,
 `super`, import attributes (`with { … }`), non-ASCII identifiers. Each of these
 gives an error; none is silently given another meaning.
 -/
@@ -671,7 +672,9 @@ mutual
       let t ← cur
       let inner ←
         if isName t "new" then newExpr fuel
-        else if isName t "import" then errAt "an import call cannot follow 'new'"
+        else if isName t "import" then
+          if isPunct (← peekAt 1) "." then errAt "new import.meta is outside this slice"
+          else errAt "an import call cannot follow 'new'"
         else primary fuel
       let inner ← suffixLoop fuel false inner
       if isPunct (← cur) "(" then
