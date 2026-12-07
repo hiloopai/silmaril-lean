@@ -83,13 +83,10 @@ four `Translated.Producers` equations; the computed operand provenances are
 1 and 2, matching those Events' pointer leaves. The comparison uses origins
 only, not the printed SMT address indices.
 
-The live `Expr.equal` chain stops at the existing endpoint pointer leaves and,
-separately, the Create metadata bases. There is no live equality check tying
-those two Create expression handles to the two RHS handles in the asserted
-producer roots (or tying the intermediate alias handles across those roots).
-The producer equations above are checked at the printed-model boundary, not
-by a live producer-to-endpoint identity check or a Lean replay decoder. No
-new observer or conditional API is used to conceal that gap.
+The evidence in this Raw regression stops at that printed-model boundary.
+The optional [live producer check](cerberus-bmc-lifetime-producers.md) closes
+that separate AST-identity chain on the same probe; the Raw regression still
+does not infer identity from printed names or values.
 
 ## Reproduce
 
