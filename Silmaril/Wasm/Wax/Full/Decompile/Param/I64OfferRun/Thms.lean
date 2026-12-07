@@ -9,20 +9,36 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
 
-theorem i64CastOfferNone_run
+theorem i64CastElabDescWith
     (refs : List (String × String × Bool))
     (rec : Instr Loc → ElabM TypedInstr)
     (chk : IValType → Instr Loc → ElabM TypedInstr)
-    (env : ModuleEnv) (st : State) (b : BitVec 64)
-    (lo lop li lc : Loc) :
-    let offer : ElabM (Option TypedInstr × Unit) :=
-      forIn (configWith refs false).lanes (none, ()) (fun (l : ElabLane) _acc => do
-        if let some r ← l.run (hooksOf (configWith refs false) rec chk)
-            (i64LitAt b lo lop li lc) then
-          return .done (some r, ())
-        else
-          return .yield (none, ()))
-    offer.run env st = .ok ((none, ()), st) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.i64CastOfferNone_run refs rec chk env st b lo lop li lc
+    (env : ModuleEnv) (s s1 : State) (v' : TypedInstr) (v : InferredType)
+    (b : BitVec 64) (lo lop li lc : Loc)
+    (hrec : ((rec (intLitAt64 b lo lop li)).run env).run s = .ok (v', s1))
+    (hcell : v'.info.cells = #[1])
+    (hv : v = .number ∨ v = .largeInt)
+    (hstore : s1.store = { nodes := #[.root (.valtype ⟨.i64, none⟩), .root v] }) :
+    ((elabDescWith (configWith refs false) rec chk (i64LitAt b lo lop li lc)).run env).run s =
+      .ok (.mk (.cast v' (.ascribed .i64)) ⟨#[2], lc⟩ {},
+        { s1 with store := { s1.store with nodes :=
+          #[.root (.valtype ⟨.i64, none⟩), .root (.valtype ⟨.i64, none⟩),
+            .root (.valtype ⟨.i64, none⟩)] } }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.i64CastElabDescWith refs rec chk env s s1 v' v b lo lop li lc hrec hcell hv hstore
+
+theorem i64Cast_negative_dispatch
+    (refs : List (String × String × Bool)) (fuel : Nat)
+    (env : ModuleEnv) (s : State) (b : BitVec 64)
+    (lo lop li lc : Loc) (hneg : b.toInt < 0)
+    (hs : s.store = { nodes := #[.root (.valtype ⟨.i64, none⟩)] }) :
+    ((elabAt (configWith refs false) (fuel + 3) (i64LitAt b lo lop li lc)).run env).run s =
+      .ok (.mk (.cast
+        (.mk (.unOp ⟨.neg, lop⟩
+          (.mk (.int (toString (-b.toInt).toNat)) ⟨#[1], li⟩ {})) ⟨#[1], lo⟩ {})
+        (.ascribed .i64)) ⟨#[2], lc⟩ {},
+        { s with store := { s.store with nodes :=
+          #[.root (.valtype ⟨.i64, none⟩), .root (.valtype ⟨.i64, none⟩),
+            .root (.valtype ⟨.i64, none⟩)] } }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.i64Cast_negative_dispatch refs fuel env s b lo lop li lc hneg hs
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
