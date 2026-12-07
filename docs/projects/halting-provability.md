@@ -192,8 +192,11 @@ for the push and pop steps. `SubstCode.subst` instantiates it for raw-code subst
 `subst_eval` agrees with `substCode` for every raw code and every list of images.
 List codes for lookup, dropping and incrementing support the binder case. A list fold,
 reversal and ranges give `weaken`, `instantiate` and `weakenContext`, which agree with
-`weakenCode`, `instantiateCode` and `weakenContext`.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+`weakenCode`, `instantiateCode` and `weakenContext`. `RuleCode` gives explicit codes for
+the hypothesis and reflexivity tests and the five binding-rule premise functions. They
+agree with the numeric checks on all inputs. Named analysis, the schema checks, the
+assignment decoder, `checkStep` and the checker recursion remain.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 These results differ in what they provide:
 
