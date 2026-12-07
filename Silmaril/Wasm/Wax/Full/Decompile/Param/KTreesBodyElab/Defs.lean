@@ -19,7 +19,10 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerPrefix.Defs
 * `KTree.cellCount c` is the number of inference cells elaboration makes: one per parameter read
   and one per call result. `KTree.cell c k` is the root's cell when the cells are numbered from
   `k` in elaboration order. A parameter has its own cell. An infix or rotation node has its left
-  operand's cell. A call has its fresh result cell, made after both arguments.
+  operand's cell. A call has its fresh result cell, made after both arguments. The literal
+  entries (`litDepth`, `litCells`) follow production. An `i32` literal is one flexible cell, and a
+  negation reuses it. An `i64` literal is ascribed (`e : i64`), which makes a second cell for the
+  result.
 * `KTree.typedAt c i k`: the typed tree production elaboration returns for a shaped `i`. It keeps
   `i`'s locations and hints, with cells numbered from `k`. A call's callee is `get f` with no
   cells, which `Lower.Calls.classifyTyped` reads as a direct call. A rotation is the numeric
@@ -44,24 +47,35 @@ def KTree.Plain : KTree t → Prop
   | .bin _ a b => a.Plain ∧ b.Plain
   | .call _ a b => a.Plain ∧ b.Plain
 
+/-- The dispatcher fuel a literal `litWax t b` needs below its own unit: one for a negation, and
+one for the `i64` ascription. -/
+def litDepth : (t : Silmaril.Wasm.IntType) → BitVec t.width → Nat
+  | .i32, b => if b.toInt < 0 then 1 else 0
+  | .i64, b => if b.toInt < 0 then 2 else 1
+
+/-- The cells a literal makes: the literal's own, and for `i64` the ascription's result. -/
+def litCells : Silmaril.Wasm.IntType → Nat
+  | .i32 => 1
+  | .i64 => 2
+
 /-- The dispatcher fuel the tree needs below the root's own unit. -/
 def KTree.elabDepth : KTree t → Nat
   | .param _ => 0
-  | .lit _ => 0
+  | .lit b => litDepth t b
   | .bin _ a b => max a.elabDepth b.elabDepth + 1
   | .call _ a b => max a.elabDepth b.elabDepth + 2
 
 /-- The number of cells elaboration makes. -/
 def KTree.cellCount : KTree t → Nat
   | .param _ => 1
-  | .lit _ => 1
+  | .lit _ => litCells t
   | .bin _ a b => a.cellCount + b.cellCount
   | .call _ a b => a.cellCount + b.cellCount + 1
 
 /-- The root's cell, with cells numbered from `k`. -/
 def KTree.cell : KTree t → Nat → Nat
   | .param _, k => k
-  | .lit _, k => k
+  | .lit _, k => k + litCells t - 1
   | .bin _ a _, k => a.cell k
   | .call _ a b, k => k + a.cellCount + b.cellCount
 

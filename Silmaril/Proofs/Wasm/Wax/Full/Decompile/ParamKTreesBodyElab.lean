@@ -41,7 +41,7 @@ variable {t : Silmaril.Wasm.IntType}
 theorem cell_range (c : KTree t) (k : Nat) : k ≤ c.cell k ∧ c.cell k < k + c.cellCount := by
   induction c generalizing k with
   | param _ => simp [KTree.cell, KTree.cellCount]
-  | lit _ => simp [KTree.cell, KTree.cellCount]
+  | lit _ => cases t <;> simp [KTree.cell, KTree.cellCount, litCells]
   | bin o a b iha ihb =>
     have := iha k
     simp only [KTree.cell, KTree.cellCount]; omega
