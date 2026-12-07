@@ -273,17 +273,21 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       cases op
       · exact same.2
       · exact same.1
-  | propositional ps result accepted =>
+  | propositional split ps result accepted =>
+      have premises : ∀ f ∈ ps.map (fun r => r.quoted.quoted.form),
+          f.eval (Boolean.bits m) = true := by
+        intro f member
+        obtain ⟨e, mem, rfl⟩ := List.mem_map.mp member
+        apply (BooleanReplay.reify_sound e.quoted m).mpr
+        apply prior e.parent.ordinal e.parent.entry (lookup_mem e.parent.found)
+        · intro assumption h
+          exact local_ assumption (List.mem_flatMap.mpr ⟨e,mem,h⟩)
+        · exact inherited (ev := .propositional split ps result accepted) inputs (lookup_mem e.parent.found)
+            (List.mem_map.mpr ⟨e,mem,rfl⟩)
       apply (BooleanReplay.reify_sound result m).mp
-      apply BooleanReplay.check_sound accepted
-      intro f member
-      obtain ⟨e, mem, rfl⟩ := List.mem_map.mp member
-      apply (BooleanReplay.reify_sound e.quoted m).mpr
-      apply prior e.parent.ordinal e.parent.entry (lookup_mem e.parent.found)
-      · intro assumption h
-        exact local_ assumption (List.mem_flatMap.mpr ⟨e,mem,h⟩)
-      · exact inherited (ev := .propositional ps result accepted) inputs (lookup_mem e.parent.found)
-          (List.mem_map.mpr ⟨e,mem,rfl⟩)
+      cases split
+      · exact BooleanReplay.check_sound accepted premises
+      · exact BooleanReplay.checkSplit_sound accepted premises
 
 private theorem run_sound {p : LinkedPacket} {a : Asserted.Projection} {ns : Array Node} {m : Model}
     {prev result : Table} {rows : List Scoped.Row} (h : Scoped.run p a ns prev rows = some result)

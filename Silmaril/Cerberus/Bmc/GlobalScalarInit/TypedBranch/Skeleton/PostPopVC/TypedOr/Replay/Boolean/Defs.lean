@@ -15,6 +15,7 @@ open Replay
 inductive Formula where
   | atom (ref : SE) | truth | falsity
   | neg (x : Formula) | conj (a b : Formula) | disj (a b : Formula) | iff (a b : Formula)
+  deriving DecidableEq
 
 @[expose] def Formula.eval (v : SE → Bool) : Formula → Bool
   | .atom n => v n
@@ -43,6 +44,79 @@ inductive Formula where
   let f := entailment ps q
   let atoms := f.atoms.eraseDups
   atoms.length ≤ 12 && table f.eval atoms (fun _ => false)
+
+@[expose] def negConst : Formula → Formula
+  | .truth => .falsity
+  | .falsity => .truth
+  | .neg x => x
+  | f => .neg f
+
+@[expose] def conjConst : Formula → Formula → Formula
+  | .falsity, _ | _, .falsity => .falsity
+  | .truth, b => b
+  | a, .truth => a
+  | a, b => .conj a b
+
+@[expose] def disjConst : Formula → Formula → Formula
+  | .truth, _ | _, .truth => .truth
+  | .falsity, b => b
+  | a, .falsity => a
+  | a, b => .disj a b
+
+@[expose] def iffConst : Formula → Formula → Formula
+  | .truth, b => b
+  | a, .truth => a
+  | .falsity, b => negConst b
+  | a, .falsity => negConst a
+  | a, b => if a = b then .truth else .iff a b
+
+/-- Substitute all occurrences of an exact Boolean subformula and propagate
+constants. Its value is fixed by the same valuation as the rest of the row. -/
+@[expose] def restrict (a : Formula) (b : Bool) (f : Formula) : Formula :=
+  if f = a then (if b then .truth else .falsity) else
+    match f with
+    | .neg x => negConst (restrict a b x)
+    | .conj x y => conjConst (restrict a b x) (restrict a b y)
+    | .disj x y => disjConst (restrict a b x) (restrict a b y)
+    | .iff x y => iffConst (restrict a b x) (restrict a b y)
+    | .truth => .truth
+    | .falsity => .falsity
+    | .atom x => .atom x
+
+def splitOn (f : Formula) : Option Formula := f.atoms.head?.map .atom
+
+@[expose] def isTruth : Formula → Bool
+  | .truth => true
+  | _ => false
+
+/-- Return unused branch budget only if the formula checks under both
+restrictions. The second subtree draws from the first one's remainder. -/
+@[expose] def splitCheck (pick : Formula → Option Formula) : Nat → Formula → Option Nat
+  | 0, _ => none
+  | n+1, f => if isTruth f then some n else do
+    let a ← pick f
+    let left ← splitCheck pick n (restrict a false f)
+    splitCheck pick (min n left) (restrict a true f)
+
+private def compounds (f : Formula) : List Formula :=
+  match f with
+  | .neg x => compounds x
+  | .conj x y | .disj x y => f :: (compounds x ++ compounds y)
+  | .iff x y => compounds x ++ compounds y
+  | _ => []
+
+/-- Splitting on an exact repeated compound can close a definitional
+clause without a truth table over the compound's internal atoms. -/
+def pickShared (f : Formula) : Option Formula :=
+  let cs := compounds f
+  (cs.find? fun c => (cs.filter (· == c)).length > 1).orElse (fun _ => splitOn f)
+
+@[expose] def pickLast (f : Formula) : Option Formula := f.atoms.getLast?.map .atom
+
+@[expose] def checkSplit (ps : List Formula) (q : Formula) : Bool :=
+  let f := restrict .truth true (entailment ps q)
+  (splitCheck splitOn 2048 f).isSome || (splitCheck pickLast 2048 f).isSome ||
+    (splitCheck pickShared 2048 (entailment ps q)).isSome
 
 /-- An atom is a complete checked typed term. One valuation interprets it
 through `Replay.eval`, even when the reifier does not decompose it. -/

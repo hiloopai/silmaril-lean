@@ -18,9 +18,10 @@ emitted in the same scoped wire's typed term table. At 52 the clause is
 ref 7614, with ordered children `[7610,7596,7612]`; at 53 the conclusion is
 false at ref 114. `Event52.link` checks the pinned sidecar, all operand refs,
 exact meanings and accepted entries, and rejects an accepted wire row for
-52, 53, 54 or 346. In this baseline capture 311 is also open. A later wire
-can replay 311 independently while using the same sidecar. The sidecar is
-not a proof certificate for any of these rows.
+52, 53 or 54. In this baseline capture 311 and 346 are also open.
+[Later replay](cerberus-bmc-parent-3-event-346.md) closes both independently
+on an extended wire with the same sidecar. The sidecar is not a proof
+certificate for any of these rows.
 
 | Event ordinal | Tester ref | Negation ref | Native predecessor of 53 | Checked reflection leaf |
 | ---: | ---: | ---: | --- | --- |

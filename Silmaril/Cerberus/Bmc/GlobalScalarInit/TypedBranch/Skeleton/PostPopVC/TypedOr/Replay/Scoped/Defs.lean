@@ -72,6 +72,7 @@ inductive Rule where
   | rewriteEqTrue
   | mp (fact relation : Nat)
   | propositional (parents : List Nat)
+  | splitProp (parents : List Nat)
   | boolCongr (positions : List (Option Nat))
 
 structure Row where
@@ -105,6 +106,7 @@ def rule : SE → Option Rule
   | .list [.atom "rewrite-eq-true"] => some .rewriteEqTrue
   | .list [.atom "mp", p, q] => return .mp (← TypedOr.nat p) (← TypedOr.nat q)
   | .list (.atom "propositional" :: ps) => .propositional <$> ps.mapM TypedOr.nat
+  | .list (.atom "split-prop" :: ps) => .splitProp <$> ps.mapM TypedOr.nat
   | .list (.atom "bool-congr" :: ps) => .boolCongr <$> ps.mapM (fun
       | .atom "skip" => some none
       | t => some <$> TypedOr.nat t)
@@ -338,8 +340,9 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       (result : meaning ns out = some (eqTerm boolSort
         (boolConnective (if op then "and" else "or") xs) (boolConnective (if op then "and" else "or") ys))) :
       Checked p ns prev out (aligned.parents.flatMap fun p => p.entry.context)
-  | propositional (premises : List (QuotedParent ns prev)) (conclusion : Boolean.Reified ns out)
-      (checked : Boolean.check (premises.map fun r => r.quoted.quoted.form) conclusion.quoted.form = true) :
+  | propositional (split : Bool) (premises : List (QuotedParent ns prev)) (conclusion : Boolean.Reified ns out)
+      (checked : (if split then Boolean.checkSplit else Boolean.check)
+        (premises.map fun r => r.quoted.quoted.form) conclusion.quoted.form = true) :
       Checked p ns prev out (premises.flatMap QuotedParent.locals)
 
 def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
@@ -350,7 +353,7 @@ def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. | .dischargeTwo e .. => [e.ordinal]
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
   | .conflict e f .. | .mp e f .. | .loadedCoverage e f .. => [e.ordinal,f.ordinal]
-  | .propositional ps .. => ps.map fun e => e.parent.ordinal
+  | .propositional _ ps .. => ps.map fun e => e.parent.ordinal
   | .boolCongr _ _ _ a _ => a.parents.map (·.ordinal)
 
 def Checked.directSources {p ns prev out ctx} : Checked p ns prev out ctx → List Asserted.Source
@@ -600,13 +603,15 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
       if h : meaning ns out = some (eqTerm boolSort (boolConnective head xs) (boolConnective head ys)) then
         return ⟨_, .boolCongr op xs ys aligned h⟩
       else none
-  | .propositional premises =>
+  | .propositional premises | .splitProp premises =>
+      let split := match r.rule with | .splitProp _ => true | _ => false
       let ps : List (QuotedParent ns prev) ← premises.mapM fun i => do
         let e ← parent prev i
         return ⟨e, ← Boolean.reify ns e.entry.ref⟩
       let q ← Boolean.reify ns out
-      if h : Boolean.check (ps.map fun r => r.quoted.quoted.form) q.quoted.form = true then
-        return ⟨_, .propositional ps q h⟩
+      if h : (if split then Boolean.checkSplit else Boolean.check)
+          (ps.map fun r => r.quoted.quoted.form) q.quoted.form = true then
+        return ⟨_, .propositional split ps q h⟩
       else none
 
 def run (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Table) :
