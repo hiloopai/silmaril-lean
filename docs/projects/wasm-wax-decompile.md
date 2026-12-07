@@ -1680,6 +1680,16 @@ For every rotation-free operator tree of depth at most `99999`:
 The depth bound is genuine: elaboration and lowering both stop at fuel `100000`. The round trip
 is structural, not a semantic claim.
 
+### Constant trees from bytes (`CTreeBytes`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeBytes` gives the byte entry for constant trees. Any
+bytes in the Core binary grammar of `treeMod t c.code` (`decompileBytes_ctreeMod_of_encodes`), or
+the production encoder's bytes (`decompileBytes_ctreeMod_of_encoded`), decompile to
+`ctreeAst t c`. Composed with `lowerCTree_of`, those bytes render, compile to WAT and read back
+through `CoreWat.textCore` as `treeMod t c.code` (`decompileBytes_compileWat_readback_ctree` and
+its `_of_encoded` form), for `c.toK.elabDepth ≤ 99998`. Encoder success and canonical re-encoding
+are not claimed.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
