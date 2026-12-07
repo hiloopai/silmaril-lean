@@ -1,0 +1,73 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -533,6 +533,7 @@
+       let coverage_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOADED_COVERAGE_CUT" = Some "1" in
+       let guard_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOCAL_GUARD_CUT" = Some "1" in
+       let event_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_EVENT_CUT" = Some "1" in
++      let event_coverage = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_EVENT_COVERAGE" = Some "1" in
+       let bool_congr = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_BOOL_CONGR" = Some "1" in
+       let bool_congr_args c =
+         if not (bool_congr && !prop) then None else match eq c with
+@@ -783,6 +784,9 @@
+                                  | _ -> None)
+                             | _ -> None)
+                        | _ -> None)
++                  | Z3enums.OP_PR_HYPOTHESIS, [] when event_coverage && !prop &&
++                      (match unary_not c with Some t -> Stdlib.Option.is_some (event_tester t)
++                       | None -> Stdlib.Option.is_some (event_tester c)) -> Some "(bool-hypothesis)"
+                   | Z3enums.OP_PR_HYPOTHESIS, [] when guard_cut && !prop && ord = 41 ->
+                       (match List.nth_opt p.queue 397, unary_not c with
+                        | Some root, Some g -> (match eq root with
+@@ -833,6 +837,52 @@
+             select target;
+             prop := true;
+             List.iter select rest);
++      if event_coverage then begin
++        if not (event_cut && !prop) then fail "Event coverage requires the scoped Event cut";
++        let shape ord e = match Hashtbl.find_opt proof_refs (id e), List.rev (Expr.get_args e) with
++          | Some (k,native), c::ps when k = ord && same native e ->
++              FuncDecl.get_decl_kind (Expr.get_func_decl e), c, List.rev ps
++          | _ -> fail "Event coverage proof identity" in
++        let proof52 = match Hashtbl.to_seq_values proof_refs |> List.of_seq |>
++            List.find_map (fun (i,e) -> if i = 52 then Some e else None) with
++          | Some e -> e | None -> fail "Event coverage missing lemma" in
++        let clause, conflict = match shape 52 proof52 with
++          | Z3enums.OP_PR_LEMMA,c,[p] when op c Z3enums.OP_OR -> c,p
++          | _ -> fail "Event coverage lemma shape" in
++        let bottom, edges = match shape 53 conflict, FuncDecl.get_parameters (Expr.get_func_decl conflict) with
++          | (Z3enums.OP_PR_TH_LEMMA,c,ps), [FuncDecl.Parameter.P_Sym s]
++              when Z3.Symbol.to_string s = "datatype" && Boolean.is_false c && List.length ps = 6 -> c,ps
++          | _ -> fail "Event coverage conflict shape" in
++        let operand = ref None in
++        let specs = [(54,Some 55);(310,None);(311,Some 312);(344,None);(345,None);(346,Some 347)] in
++        let sides = List.mapi (fun i (ord, child) ->
++          let tag,c,parents = shape ord (List.nth edges i) in
++          (match child,tag,parents with
++           | None,Z3enums.OP_PR_HYPOTHESIS,[] -> ()
++           | Some k,Z3enums.OP_PR_LEMMA,[p] -> ignore (shape k p)
++           | _ -> fail "Event coverage parent role");
++          let t,x = match unary_not c with
++            | Some t -> (match event_tester t with Some (j,x) when j = i -> t,x
++                         | _ -> fail "Event coverage tester ordinal")
++            | None -> fail "Event coverage negative tester" in
++          (match !operand with None -> operand := Some x
++           | Some y when same x y -> () | _ -> fail "Event coverage operand identity");
++          (ord, child, c, t)) specs in
++        let tests = List.map (fun (_,_,_,t) -> t) sides in
++        (match Expr.get_args clause with
++         | [a;b;c] when List.for_all2 same [a;b;c] (List.map (List.nth tests) [1;3;4]) -> ()
++         | _ -> fail "Event coverage clause order");
++        let operand_ref = match !operand with Some x -> term x | None -> fail "Event coverage operand" in
++        let clause_ref = term clause and false_ref = term bottom in
++        let entries = List.map (fun (ord,child,c,t) ->
++          let neg = term c and test = term t in
++          match child with
++          | None -> sprintf "(local %d %d %d)" ord neg test
++          | Some k -> sprintf "(frontier %d %d %d %d)" ord neg test k) sides in
++        write (p.path ^ ".event-coverage") (fun file ->
++          fprintf file "(typed-or-event-coverage-v1\n(operand %d)\n(lemma 52 %d 53)\n(conflict 53 %d 54 310 311 344 345 346)\n%s)\n"
++            operand_ref clause_ref false_ref (String.concat "\n" entries))
++      end;
+       Some (match List.rev scoped_targets with
+         | [] -> sprintf "(typed-or-replay-table-v1\n(terms\n%s)\n(nodes\n%s))\n"
+             (String.concat "\n" (List.rev !ext_rows)) (String.concat "\n" (List.rev !rows))
