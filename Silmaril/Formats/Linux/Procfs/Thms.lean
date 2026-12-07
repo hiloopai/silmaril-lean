@@ -39,8 +39,13 @@ theorem root_lookup_dispatch (k : RootKind) (root : RootCapture k)
         | .kpagecgroup => Silmaril.Formats.Linux.Pagemap.ProcFile.kpagecgroup.lookupWords layout key) := by
   cases k <;> rfl
 
-theorem path_dispatch_kind (k : EntryKind) (entry : Entry k) :
-    Entry.path k entry = "/proc/" ++ toString entry.pid.value ++ "/" ++ k.name := by
+theorem pagemap_path_pid (pid : Pid) (entry : Entry pid .pagemap)
+    (ast : PagemapAst pid) (_h : entry.payload = .present ast) :
+    ast.capture.metadata.pid = pid.value := by
+  exact ast.pid_eq
+
+theorem path_dispatch_kind (pid : Pid) (k : EntryKind) (entry : Entry pid k) :
+    Entry.path pid k entry = "/proc/" ++ toString pid.value ++ "/" ++ k.name := by
   rfl
 
 theorem typed_path_dispatch (path : TypedProcPath) :

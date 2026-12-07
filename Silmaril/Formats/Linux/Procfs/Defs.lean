@@ -111,21 +111,20 @@ inductive PagemapError where
   | pidMismatch (expected actual : Nat)
   deriving DecidableEq, Repr
 
-structure PagemapAst where
-  pid : Pid
+structure PagemapAst (pid : Pid) where
   capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture
   pid_eq : capture.metadata.pid = pid.value
 
 /-- Build the proc entry bridge and check that `/proc/PID` agrees with capture metadata. -/
 def PagemapAst.ofCapture (pid : Pid)
     (capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture) :
-    Except PagemapError PagemapAst :=
+    Except PagemapError (PagemapAst pid) :=
   if h : capture.metadata.pid = pid.value then
-    .ok { pid := pid, capture := capture, pid_eq := h }
+    .ok { capture := capture, pid_eq := h }
   else
     .error (.pidMismatch pid.value capture.metadata.pid)
 
-def PagemapAst.parsed (ast : PagemapAst) :
+def PagemapAst.parsed {pid : Pid} (ast : PagemapAst pid) :
     Except Silmaril.Formats.Linux.Pagemap.CaptureError
       Silmaril.Formats.Linux.Pagemap.PageTableState :=
   Silmaril.Formats.Linux.Pagemap.PageTableState.parse ast.capture
@@ -155,7 +154,7 @@ inductive EntryKind where
   | stat | statm | status | wchan | pagemap | stack | smaps | smapsRollup | numaMaps
   deriving DecidableEq, Repr
 
-/-- The runtime spelling. `smaps_rollup` is retained exactly as the ABI name. -/
+/-- The documented spelling. Legacy rows such as `cpu` are not claims about current availability. -/
 def EntryKind.name : EntryKind → String
   | .clearRefs => "clear_refs"
   | .cmdline => "cmdline"
@@ -206,8 +205,21 @@ def table11 : List EntryKind :=
   [.clearRefs, .cmdline, .cpu, .cwd, .environ, .exe, .fd, .maps, .mem, .root,
    .stat, .statm, .status, .wchan, .pagemap, .stack, .smaps, .smapsRollup, .numaMaps]
 
-/-- One typed AST per Table 1-1 row. -/
-def Payload : EntryKind → Type
+inductive Availability (α : Type) where
+  | absent
+  | unavailable
+  | present (value : α)
+  deriving Repr
+
+/-- Presence is observable independently of the payload value. -/
+def Availability.isPresent {α : Type} : Availability α → Bool
+  | .absent | .unavailable => false
+  | .present _ => true
+
+
+/-! The process PID indexes the pagemap payload, making a mismatched present
+capture unrepresentable through `Entry` and `TypedProcPath`. -/
+def Payload (pid : Pid) : EntryKind → Type
   | .clearRefs => ClearRefsAst
   | .cmdline => CmdlineAst
   | .cpu => CpuAst
@@ -222,42 +234,29 @@ def Payload : EntryKind → Type
   | .statm => StatmAst
   | .status => StatusAst
   | .wchan => WchanAst
-  | .pagemap => PagemapAst
+  | .pagemap => PagemapAst pid
   | .stack => StackAst
   | .smaps => SmapsAst
   | .smapsRollup => SmapsRollupAst
   | .numaMaps => NumaMapsAst
 
-inductive Availability (α : Type) where
-  | absent
-  | unavailable
-  | present (value : α)
-  deriving Repr
-
-/-- Presence is observable independently of the payload value. -/
-def Availability.isPresent {α : Type} : Availability α → Bool
-  | .absent | .unavailable => false
-  | .present _ => true
-
-
-structure Entry (k : EntryKind) where
-  pid : Pid
-  payload : Availability (Payload k)
+structure Entry (pid : Pid) (k : EntryKind) where
+  payload : Availability (Payload pid k)
 
 def Entry.mkPagemap (pid : Pid)
     (capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture) :
-    Except PagemapError (Entry .pagemap) :=
+    Except PagemapError (Entry pid .pagemap) :=
   (PagemapAst.ofCapture pid capture).map fun ast =>
-    { pid := pid, payload := .present ast }
+    { payload := .present ast }
 
-abbrev ProcEntry := (k : EntryKind) × Entry k
+abbrev ProcEntry := (pid : Pid) × (k : EntryKind) × Entry pid k
 
-def Entry.path (k : EntryKind) (entry : Entry k) : String :=
-  "/proc/" ++ toString entry.pid.value ++ "/" ++ k.name
+def Entry.path (pid : Pid) (k : EntryKind) (_entry : Entry pid k) : String :=
+  "/proc/" ++ toString pid.value ++ "/" ++ k.name
 
-def kindOf : ProcEntry → EntryKind := fun ⟨k, _⟩ => k
+def kindOf : ProcEntry → EntryKind := fun ⟨_, k, _⟩ => k
 
-def pathOf : ProcEntry → String := fun ⟨k, entry⟩ => Entry.path k entry
+def pathOf : ProcEntry → String := fun ⟨pid, k, entry⟩ => Entry.path pid k entry
 
 inductive RootKind where
   | kpageflags | kpagecount | kpagecgroup
@@ -280,13 +279,17 @@ def RootPayload : RootKind → Type
 
 structure RootCapture (k : RootKind) where
   capture : Silmaril.Formats.Linux.Pagemap.WordCapture
-  layout : Except Silmaril.Formats.Linux.Pagemap.WordError
-    (Silmaril.Formats.Linux.Pagemap.WordLayout)
+  order : Silmaril.Formats.Linux.Pagemap.ByteOrder
+
+def RootCapture.layout {k : RootKind} (root : RootCapture k) :
+    Except Silmaril.Formats.Linux.Pagemap.WordError
+      Silmaril.Formats.Linux.Pagemap.WordLayout :=
+  Silmaril.Formats.Linux.Pagemap.WordLayout.ofCapture root.order root.capture
 
 def RootCapture.ofCapture (k : RootKind) (order : Silmaril.Formats.Linux.Pagemap.ByteOrder)
     (capture : Silmaril.Formats.Linux.Pagemap.WordCapture) : RootCapture k :=
   { capture := capture
-    layout := Silmaril.Formats.Linux.Pagemap.WordLayout.ofCapture order capture }
+    order := order }
 
 def RootCapture.lookup (k : RootKind) (root : RootCapture k)
     (key : Silmaril.Formats.Linux.Pagemap.PFN) :
@@ -315,15 +318,15 @@ def ProcPath.name : ProcPath → String
 
 inductive TypedProcPath where
   | rootFile (entry : RootKind) (payload : RootCapture entry)
-  | processFile (pid : Pid) (entry : EntryKind) (payload : Availability (Payload entry))
+  | processFile (pid : Pid) (entry : EntryKind) (payload : Entry pid entry)
 
 def TypedProcPath.path : TypedProcPath → String
   | .rootFile entry _ => ProcPath.name (.rootFile entry)
   | .processFile pid entry _ => ProcPath.name (.processFile pid entry)
 
 theorem path_dispatch (entry : ProcEntry) :
-    pathOf entry = "/proc/" ++ toString entry.2.pid.value ++ "/" ++ (kindOf entry).name := by
-  rcases entry with ⟨k, entry⟩
+    pathOf entry = "/proc/" ++ toString entry.1.value ++ "/" ++ entry.2.1.name := by
+  rcases entry with ⟨pid, k, entry⟩
   rfl
 
 end Silmaril.Formats.Linux.Procfs

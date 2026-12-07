@@ -54,7 +54,7 @@ uncaptured, out-of-window, masked, and observed-zero cases from
 `ProcPath` distinguishes `/proc`, `/proc/kpageflags`, `/proc/kpagecount`,
 `/proc/kpagecgroup`, `/proc/PID`, and `/proc/PID/<entry>`. `RootKind` and
 `RootCapture` cover the three existing typed PFN-array formats through their
-`ProcFile`, `WordLayout`, and typed lookup APIs. This is a small root model and
+`ProcFile`, `WordLayout`, and typed lookup APIs. `RootCapture` stores the capture and byte order, while `RootCapture.layout` computes the layout from them. This is a small root model and
 does not attempt a general proc root directory grammar.
 
 `PagemapAst.ofCapture` checks the `/proc/PID` binding against
