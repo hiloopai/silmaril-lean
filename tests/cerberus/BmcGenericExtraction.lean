@@ -77,4 +77,12 @@ private def twoStores : Candidate 2 :=
   | .ok .inconsistent => true
   | _ => false
 
+-- Classification keeps CAT inconsistency separate from a consistent report with UB.
+#guard match ConcreteRC11.run { ordinary with po := [(92, 41)] } () (ordinaryC 5) false with
+  | .ok result => result.classification == .inconsistent
+  | _ => false
+#guard match ConcreteRC11.run ordinary () (ordinaryC 6) false with
+  | .ok result => result.classification == .undefined
+  | _ => false
+
 end Silmaril.Tests.Cerberus.BmcGenericExtraction

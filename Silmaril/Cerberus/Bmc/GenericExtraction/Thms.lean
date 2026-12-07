@@ -78,4 +78,58 @@ theorem extract_inconsistent (p : Preexecution σ) (v : σ) (c : Candidate (ids 
     (hc : report.consistent = false) : extract p v c display = .ok .inconsistent := by
   simp [extract, extractWith, hr, hc, Bind.bind, Except.bind] <;> rfl
 
+theorem extract_inconsistent_iff (p : Preexecution σ) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (report : Report (ids p).length)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report)) :
+    extract p v c display = .ok .inconsistent ↔ report.consistent = false := by
+  unfold extract
+  rw [hr]
+  cases h : report.consistent
+  · simp [extractWith, h, Bind.bind, Except.bind, Bool.not_false, Pure.pure, Except.pure]
+  · simp [extractWith, h, Bind.bind, Except.bind, Bool.not_true, Bool.false_eq,
+      Pure.pure, Except.pure]
+
+theorem extract_execution_iff (p : Preexecution σ) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (report : Report (ids p).length)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report)) :
+    (∃ view, extract p v c display = .ok (.execution view)) ↔
+      report.consistent = true := by
+  unfold extract
+  rw [hr]
+  cases h : report.consistent
+  · simp [extractWith, h, Bind.bind, Except.bind, Bool.not_false, Pure.pure, Except.pure]
+  · simp [extractWith, h, Bind.bind, Except.bind, Bool.not_true, Bool.false_eq,
+      Pure.pure, Except.pure]
+
+theorem extract_execution_raceFree (p : Preexecution σ) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (report : Report (ids p).length)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report)) (view : ExecutionView)
+    (h : extract p v c display = .ok (.execution view)) :
+    view.raceFree = report.raceFree := by
+  cases hc : report.consistent with
+  | false =>
+    unfold extract at h
+    rw [hr] at h
+    simp [extractWith, hc, Bind.bind, Except.bind] at h
+    cases h
+  | true =>
+    unfold extract at h
+    rw [hr] at h
+    simp [extractWith, hc, Bind.bind, Except.bind] at h
+    cases h
+    rfl
+
+theorem extract_ub_iff (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
+    (display : Bool) (report : Report (ids p).length)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report)) :
+    (∃ view, extract p v c display = .ok (.execution view) ∧ view.raceFree = false) ↔
+      report.consistent = true ∧ report.raceFree = false := by
+  constructor
+  · rintro ⟨view, h, hfree⟩
+    have hc : report.consistent = true := (extract_execution_iff p v c display report hr).mp ⟨view, h⟩
+    exact ⟨hc, (extract_execution_raceFree p v c display report hr view h).symm ▸ hfree⟩
+  · rintro ⟨hc, hfree⟩
+    obtain ⟨view, h⟩ := (extract_execution_iff p v c display report hr).mpr hc
+    exact ⟨view, h, (extract_execution_raceFree p v c display report hr view h).trans hfree⟩
+
 end Silmaril.Cerberus.Bmc.GenericExtraction
