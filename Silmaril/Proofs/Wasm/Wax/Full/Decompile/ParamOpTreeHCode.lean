@@ -45,6 +45,10 @@ theorem lowerAt_get_local_ann (lanes : List Lower.LowerLane) (n : Nat) (T : Typi
     StateT.bind, StateT.get, get, getThe, MonadStateOf.get, liftM, monadLift,
     MonadLift.monadLift, MonadLiftT.monadLift, hl]
 
+/-- The production lowering fuel is positive, so `lowerWith` takes one `lowerAt` step. -/
+theorem dispatchFuel_pos : 0 < Lower.dispatchFuel := by
+  unfold Lower.dispatchFuel; omega
+
 /-- The production `lowerWith` equation for the relocated typed local-get leaf when its source
 hints are empty. -/
 theorem lowerWith_get_local_ann (lanes : List Lower.LowerLane) (T : Typing) (st : LState)
@@ -53,8 +57,7 @@ theorem lowerWith_get_local_ann (lanes : List Lower.LowerLane) (T : Typing) (st 
     ((Lower.lowerWith lanes (.mk (.get x) a {})).run T).run st =
       .ok ([.localGet (.id w)], st) := by
   unfold Lower.lowerWith
-  rw [show Lower.dispatchFuel = 99999 + 1 from rfl]
-  exact lowerAt_get_local_ann lanes 99999 T st x a w hl
-
+  rw [← Nat.succ_pred_eq_of_pos dispatchFuel_pos]
+  exact lowerAt_get_local_ann lanes _ T st x a w hl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeHCode
