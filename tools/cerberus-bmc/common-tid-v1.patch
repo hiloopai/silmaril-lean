@@ -1,0 +1,20 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -491,6 +491,7 @@
+     | "scb" | "sb_neq_loc" -> Sys.getenv_opt "SILMARIL_BMC_PSC_DEPENDENCIES" = Some "1" && List.mem (a,b) eco_grid
+     | "hbf" | "fhb" -> Sys.getenv_opt "SILMARIL_BMC_PSC_FENCE_DEPENDENCIES" = Some "1" && List.mem (a,b) eco_grid
+     | "apart" -> (Sys.getenv_opt "SILMARIL_BMC_COMMON_CO" = Some "1" && List.mem (a,b) eco_grid) || List.mem (a,b) [1,3;1,4]
++    | "tid" -> Sys.getenv_opt "SILMARIL_BMC_TID_ROWS" = Some "1" && a = b && List.mem a [0;1;2;3;4;5]
+     | "clock" -> a = b && List.mem a [0;1;2;3;4;5]
+     | _ -> false
+   let note_cat ?(installed=true) kind a b e =
+@@ -1689,4 +1690,6 @@
+     let tid_asserts = List.map (fun action ->
+-      mk_eq (fns.getTid (z3action action))
+-            (mk_z3_numeral (tid_of_bmcaction action))
++      let aid = aid_of_bmcaction action in
++      MemoryAssertionCapture.note_cat "tid" aid aid
++        (mk_eq (fns.getTid (z3action action))
++               (mk_z3_numeral (tid_of_bmcaction action)))
+       ) all_actions in

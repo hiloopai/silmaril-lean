@@ -381,5 +381,35 @@ release-sequence or ordered observer patches. CAT and Enumerator
 SHA-256: `5ece261d4e3040e0344cbe846a88ffc67bfda8ce51b34427dd1e23f913b09056`
 and `c872484b85c87fd884063bb518932a54db75421f78155ff7df6b31e8079b6ce0`.
 
+## Numeric Common thread IDs
+
+The separate `--common-tid` receipt attaches six unconditional
+`tid!163(Event) = Int` roots. GenericModel slots 210–215 correspond to
+memory slots 212–217 and pre-block solver ordinals 388–393. The check
+requires the complete diagonal Event inventory, the Common slot window,
+and Enumerator agreement. It matches the typed LHS, including the Event
+constructor, and requires the RHS to be an **integer AST literal**, not
+an expression with the same value or a model readout. The literals in
+Event order are `[-1, 0, 0, 0, 0, 0]`, including inactive Event 4.
+
+The example's `e` is the equivalence returned by the rooted
+`projectEvents` join, not an order-preserving assumption. Using this
+`e`, `CommonTid.checkPartition` checks `η.set .i (e a)` exactly at Event 0
+and checks agreement of the two source classes with `η.rel .ext` on every
+raw pair. The source build labels the initial class `-1` and ordinary class
+`0`; the literal check confirms this choice numerically for this receipt.
+Changing the ordinary label to the local tag `22` preserves source
+externality but falsifies the installed `tid!163(E4) = 0` equation. This
+is not a mapping of arbitrary local tags or a numeric thread-ID claim for
+general multithreaded executions.
+
+`CommonTid.joint_of_build` proves the numeric roots and the validated
+race/conflict and CAT HB roots in the same `Mo.withClocks` interpretation,
+with each receipt retaining its own table and slots. It proves no verdict.
+Apply `common-tid-v1.patch` after `hb-export-v1.patch` and replay with
+`capture-typed-profile.sh --common-tid`. CAT and Enumerator SHA-256:
+`f5eadeaa4fc681b1985fa8cb9eb89353f632725b1558e6f4d6203ea52666026e` and
+`c17b8b264675624f142a0617e16a44e48ab6b6a4615de0732e98b71a1974dfd6`.
+
 Other Common/non-CAT batches remain out of scope. This result establishes
 neither capture authenticity nor whole-query adequacy.
