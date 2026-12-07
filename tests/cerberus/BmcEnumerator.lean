@@ -2,7 +2,9 @@ module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Enumerator.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Enumerator.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Enumerator.BlockTransition.Thms
 
+open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Decision (wireName)
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton
 open Enumerator
 
@@ -50,3 +52,27 @@ private def changeFirst (f : Iteration → Iteration) (c : Capture) : Capture :=
 
 -- Status is retained separately, not used as proof of coverage.
 #guard changed (fun c => {c with terminal := .unknown}) == some true
+
+#eval show IO Unit from do
+  let some c := captured | throw (IO.userError "enumerator receipt")
+  let [i] := c.iterations | throw (IO.userError "expected exactly one recorded model")
+  let some a := Admission.decode (include_str "fixtures/global-reader-branch-admission-v1.sexp") |
+    throw (IO.userError "admission slice")
+  let [s] := a.slices | throw (IO.userError "expected exactly one table slice")
+  let some table := Admission.certifiedTable s | throw (IO.userError "portable table")
+  let some l := BlockTransition.layout c.ast i | throw (IO.userError "installed blocker layout")
+  unless l.factors.length == 10 &&
+      l.factors.all (fun r => BlockTransition.factor c.ast table r == some true) &&
+      Admission.strict [] c.ast i.blocker.term == none do
+    throw (IO.userError "factor inventory or missing-read behavior")
+  -- Counterfactual negative control for the evaluator, NOT a solver model or
+  -- an additional receipt. Drop one true guard, keeping the actual AST fixed.
+  let changed := table.map fun (k,v) =>
+    if k.name == wireName "guard!162" && k.args == Admission.eventVec 2 then
+      (k, Admission.Observation.value (.bool false)) else (k,v)
+  if ho : Admission.strict table c.ast i.blocker.term = some (.bool false) then
+    if hn : Admission.strict changed c.ast i.blocker.term = some (.bool true) then
+      have _transition := BlockTransition.changes_factor l table changed ho hn
+      pure ()
+    else throw (IO.userError "dropping a true guard did not satisfy the blocker")
+  else throw (IO.userError "original table satisfied its own blocker")
