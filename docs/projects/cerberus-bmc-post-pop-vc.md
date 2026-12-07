@@ -31,7 +31,15 @@ export SILMARIL_BMC_POST_POP_VC_V1="$PWD/post-pop-vc.sexp"
 
 For the portable slice use `SILMARIL_BMC_POST_POP_VC_SLICE_V1="$PWD/slice.sexp"` instead of the diagnostic variable. This selects the typed wire without changing the solver calls or their order.
 
-Observed SHA-256: patch `41389db8557cfdf00126bb04227b7bebedc8c86b2b8b6a72c01975b637059bca`; portable slice `fc6607aaf5d84ad4996675b98b574f379fa350c47854b197c15dc3c53796891e`; input `6da70ae0d28ff79352ab68a631ef4e9d7bf664b79e2af8dcd9f8f52c9b79ab1b`.
+Observed SHA-256: patch `3b2584105c1aed2b69ae9e3ba89e1a065fa219809e325834cfcc1dffea8b2f94`; portable slice `fc6607aaf5d84ad4996675b98b574f379fa350c47854b197c15dc3c53796891e`; input `6da70ae0d28ff79352ab68a631ef4e9d7bf664b79e2af8dcd9f8f52c9b79ab1b`.
+
+## One checked positive body VC
+
+Set `SILMARIL_BMC_BODY_VC3_V1=1` **in addition** to the portable-slice variable to append a typed refinement to the same output. It observes body item **3** and restored queue entry **169**, not the lifetime list or later solver result. The observer checks the exact ordered `or (isSpecified x) (and (not (isSpecified x)) (isUnspecified x))` AST, including reuse of the first recognizer application under `not`. It compares the declarations to the actual recognizers of `LoadedInteger.mk_sort`, and the restored equality RHS to the actual specified constructor of that datatype with an integer field. The declaration identity, ordered arguments, and equality LHS are checked on the live ASTs. The three tests and left side refer to the same typed operand by AST identity, not by symbol name or field value. The reported field was 17, which is not assumed by the checker or theorem.
+
+[`Body3.positive_of_binding`](../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/PostPopVC/Body3/Thms.lean) interprets the verified shape with the `Loaded` datatype in one valuation: if the restored equality holds, the positive VC evaluates true. A mutation changing only the equality scrutinee is rejected even with the constructor and field unchanged. The result does not need a pre-block model and does not explain why the compiler generated this particular VC. It interprets the observed installed body item after individual VC simplification; neither individual nor aggregate simplification correctness, source-occurrence attribution, or UNSAT is asserted.
+
+Two pinned runs reproduced the full wire byte for byte (SHA-256 `78e2c2c827431d90495d2a15c03f050be06ad94d5eb2afcdcf1a2bc13f97a0df`). The prefix matched the existing portable fixture byte for byte, so the regression stores only the appended [refinement](../../tests/cerberus/fixtures/global-reader-branch-body-vc3-v1.sexp) (SHA-256 `52a778c95cc669dc5d5bfc84aa47bce663c03d12a78cb5882a787f7d68b9425c`). Check with `lake build --wfail +tests.cerberus.BmcBodyVC3`.
 
 [pin]: https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 [loop]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1150-L1203

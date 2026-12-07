@@ -1,5 +1,5 @@
 diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
-index 18934c19..efc4982c 100644
+index 18934c19..75e631b9 100644
 --- a/backend/bmc/bmc.ml
 +++ b/backend/bmc/bmc.ml
 @@ -413,6 +413,17 @@ let bmc_file (file              : unit typed_file)
@@ -20,7 +20,7 @@ index 18934c19..efc4982c 100644
      (* Extract executions *)
      let (exec_output_str, dots, race_free) =
        (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
-@@ -447,12 +458,101 @@ let bmc_file (file              : unit typed_file)
+@@ -447,12 +458,157 @@ let bmc_file (file              : unit typed_file)
        end
      else begin
        (* Actually check for VCS *)
@@ -104,13 +104,69 @@ index 18934c19..efc4982c 100644
 +                else if Expr.equal e installed then sprintf "(bool implies %d %d)" tr pay
 +                else "(bool opaque)" in
 +              let terms = List.rev_map term !nodes in
++              let body3 = match Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1" with
++              | None -> ""
++              | Some _ ->
++                  let require b m = assert_or_fail b ("body VC 3: " ^ m) in
++                  let fail m = failwith ("post-pop VC observer: body VC 3: " ^ m) in
++                  let decl = Expr.get_func_decl in
++                  let children e op n label =
++                    require (Boolean.is_bool e && FuncDecl.get_decl_kind (decl e) = op) label;
++                    let xs = Expr.get_args e in
++                    require (List.length xs = n) label; xs in
++                  let v = match List.nth_opt vcs 3, List.nth_opt body_vcs 3 with
++                    | Some v, Some (b,_) when Expr.equal v b -> v
++                    | _ -> fail "missing body-list slot 3" in
++                  let q = match List.nth_opt post 169 with
++                    | Some q -> q | None -> fail "missing restored slot 169" in
++                  let xs = children v Z3enums.OP_OR 2 "expected ordered OR" in
++                  let s = List.nth xs 0 in
++                  let xs = children (List.nth xs 1) Z3enums.OP_AND 2 "expected ordered AND" in
++                  let ns = List.hd (children (List.nth xs 0) Z3enums.OP_NOT 1 "expected NOT") in
++                  let u = List.nth xs 1 in
++                  require (Expr.equal ns s) "NOT does not reuse the first recognizer application";
++                  let unary e label = match Expr.get_args e with [x] -> x | _ -> fail label in
++                  let x = unary s "specified recognizer arity" in
++                  let y = unary u "unspecified recognizer arity" in
++                  let sort = Expr.get_sort x in
++                  require (Sort.equal sort LoadedInteger.mk_sort) "not the actual LoadedInteger sort";
++                  let (ctor,rs,ru) = match Datatype.get_constructors sort, Datatype.get_recognizers sort with
++                    | [c;d],[rs;ru] when
++                        (match FuncDecl.get_domain c with
++                         | [ty] -> Sort.equal ty integer_sort | _ -> false) &&
++                        (match FuncDecl.get_domain d with
++                         | [ty] -> Sort.equal ty CtypeSort.mk_sort | _ -> false) -> c,rs,ru
++                    | _ -> fail "unexpected LoadedInteger datatype declaration" in
++                  require (FuncDecl.equal (decl s) rs && FuncDecl.equal (decl u) ru)
++                    "not the two actual datatype recognizers in order";
++                  require (Expr.equal x y) "recognizers do not share the scrutinee";
++                  let sides = children q Z3enums.OP_EQ 2 "restored slot 169 is not an equality" in
++                  let lhs = List.nth sides 0 and rhs = List.nth sides 1 in
++                  require (Expr.equal lhs x) "restored equality LHS is not the shared scrutinee";
++                  require (Sort.equal (Expr.get_sort rhs) sort && FuncDecl.equal (decl rhs) ctor)
++                    "restored equality RHS is not the actual specified constructor";
++                  let n = unary rhs "specified constructor arity" in
++                  require (Arithmetic.is_int_numeral n) "constructor field is not an integer numeral";
++                  let ids = Hashtbl.create 4 in
++                  let refer e =
++                    let k = id e in
++                    match Hashtbl.find_opt ids k with
++                    | Some i -> i
++                    | None -> let i = Hashtbl.length ids in Hashtbl.add ids k i; i in
++                  let sx = refer x in
++                  let sy = refer y in
++                  let lx = refer lhs in
++                  sprintf "(body-vc3-v1\n(vc 3 %d (or (specified %d) (and (not (specified %d)) (unspecified %d))))\n(binding 169 %d (eq (loaded-int %d) (specified-int %s))))\n"
++                    (intern v) sx (refer (unary ns "negated recognizer arity")) sy (intern q) lx
++                    (Z.to_string (Arithmetic.Integer.get_big_int n)) in
 +              with_out (fun out ->
 +                fprintf out "(post-pop-vc-slice-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
 +                fprintf out "(base (%s))\n(post-pop (%s))\n(post-track (%s))\n"
 +                  (refs base_refs) (refs post_refs) (refs after_refs);
 +                fprintf out "(body (%s))\n(memory (%s))\n" (refs body_refs) (refs mem_refs);
 +                fprintf out "(install %d %d %d %d %d %d)\n(terms (\n%s\n)))\n"
-+                  (List.length post) con neg pay tr root (String.concat "\n" terms))
++                  (List.length post) con neg pay tr root (String.concat "\n" terms);
++                output_string out body3)
 +          | None ->
 +          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
 +          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in

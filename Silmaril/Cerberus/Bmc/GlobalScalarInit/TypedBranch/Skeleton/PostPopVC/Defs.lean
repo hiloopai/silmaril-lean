@@ -45,16 +45,20 @@ def term : SE → Option BoolTerm
   | .list [.atom "bool", .atom "implies", t, p] => return .implies (← nat t) (← nat p)
   | _ => none
 
-def decode (input : String) : Option Capture := do
-  if input.utf8ByteSize > 64 * 1024 then none else
-    let some [.list [.atom "post-pop-vc-slice-v1",
+def decodeForm (form : SE) : Option Capture := do
+    let .list [.atom "post-pop-vc-slice-v1",
       .list [.atom "pin", .atom "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"],
       .list [.atom "base", .list base], .list [.atom "post-pop", .list post],
       .list [.atom "post-track", .list after], .list [.atom "body", .list body],
       .list [.atom "memory", .list mem], .list [.atom "install", i,c,n,p,t,r],
-      .list [.atom "terms", .list ts]]] := readForms input.toUTF8.data.toList | none
+      .list [.atom "terms", .list ts]] := form | none
     return ⟨← base.mapM nat, ← post.mapM nat, ← after.mapM nat, ← body.mapM nat, ← mem.mapM nat,
       ← nat i, ← nat c, ← nat n, ← nat p, ← nat t, ← nat r, (← ts.mapM term).toArray⟩
+
+def decode (input : String) : Option Capture := do
+  if input.utf8ByteSize > 64 * 1024 then none else
+    let some [form] := readForms input.toUTF8.data.toList | none
+    decodeForm form
 
 /-- Checks identity and immediate syntax only. In particular the observed
 simplified payload is opaque, not asserted to be equivalent to the negation.
