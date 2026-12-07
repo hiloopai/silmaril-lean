@@ -41,7 +41,12 @@ theorem constI32_bytes_source_compile (b : BitVec 32) :
       Render.render (constAst b) = .ok (constText b) ∧
       parseString (constText b) = .ok p ∧
       SameUpToLoc p (constAst b) ∧
-      RoundTrip.compileCore p = .ok (constI32 b) :=
-  constI32_bytes_source_compile_of_lowering b (lowerModule_of_sameUpToLoc b)
+      RoundTrip.compileCore p = .ok (constI32 b) ∧
+      (RoundTrip.compileCore p >>= encodeModule?) = .ok bs := by
+  obtain ⟨bs, p, henc, hbytes, hr, hp, hsame, hcomp⟩ :=
+    constI32_bytes_source_compile_of_lowering b (lowerModule_of_sameUpToLoc b)
+  refine ⟨bs, p, henc, hbytes, hr, hp, hsame, hcomp, ?_⟩
+  rw [hcomp]
+  exact henc
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param

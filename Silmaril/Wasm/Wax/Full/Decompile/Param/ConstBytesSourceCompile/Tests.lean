@@ -25,7 +25,8 @@ example (b : BitVec 32) :
       Render.render (constAst b) = .ok (constText b) ∧
       parseString (constText b) = .ok p ∧
       SameUpToLoc p (constAst b) ∧
-      RoundTrip.compileCore p = .ok (constI32 b) :=
+      RoundTrip.compileCore p = .ok (constI32 b) ∧
+      (RoundTrip.compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs :=
   constI32_bytes_source_compile b
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ConstBytesSourceCompileTests

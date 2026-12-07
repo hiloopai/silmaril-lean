@@ -14,8 +14,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamConstBytesSourceCompile
 The theorem below exposes one witness for each stage of the production path. The byte witness is
 the actual successful `encodeModule?` output. `decompileBytes` produces the canonical AST, which
 the renderer turns into `constText`; the parser supplies a source-module witness `p`. Compilation
-is conditional on the existing lowering-lane premise for every module equal to `constAst` up to
-locations. The theorem does not add a byte decoder or a lowering proof.
+in `constI32_bytes_source_compile_of_lowering` is conditional on a lowering premise for every
+module equal to `constAst` up to locations; `constI32_bytes_source_compile` discharges it with the
+production constant driver and adds the re-encoding equation. Neither theorem adds a byte decoder.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -35,16 +36,22 @@ theorem constI32_bytes_source_compile_of_lowering (b : BitVec 32)
       RoundTrip.compileCore p = .ok (constI32 b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.constI32_bytes_source_compile_of_lowering b hL
 
-/-- The singleton production bytes compose through decompilation, rendering, parsing and
-compilation for every literal. The lowering premise is discharged by the production constant
-driver's location-parametric theorem. -/
+/-- The singleton byte-to-WAX-text-to-Wasm round trip, for every literal. The production
+encoder's bytes decompile to `constAst b`, which renders to `constText b`; its parse `p` is equal
+to `constAst b` up to locations and compiles back to `constI32 b`. Re-encoding the compiled module
+gives back exactly the original encoder output `bs`. The lowering step is the production constant
+driver's location-parametric theorem `lowerModule_of_sameUpToLoc`.
+
+Scope: the input bytes are the encoder's own output. Byte identity is not claimed for other
+encodings of `constI32 b`. -/
 theorem constI32_bytes_source_compile (b : BitVec 32) :
     ∃ bs p, Binaryen.Exe.encodeModule? (constI32 b) = .ok bs ∧
       Convert.decompileBytes ⟨bs.toArray⟩ = .ok (constAst b) ∧
       Render.render (constAst b) = .ok (constText b) ∧
       parseString (constText b) = .ok p ∧
       SameUpToLoc p (constAst b) ∧
-      RoundTrip.compileCore p = .ok (constI32 b) :=
+      RoundTrip.compileCore p = .ok (constI32 b) ∧
+      (RoundTrip.compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs :=
   Proofs.Wasm.Wax.Full.Decompile.Param.constI32_bytes_source_compile b
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
