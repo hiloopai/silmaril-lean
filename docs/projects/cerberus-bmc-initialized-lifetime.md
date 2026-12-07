@@ -10,7 +10,13 @@ Supply the Kill's symbol and its evaluated environment, plus its action ID, both
 
 The result is `none` when the symbol is absent or does not evaluate to a supported allocated pointer. Otherwise the VC passes exactly when an active, distinct load/Kill pair with no forward `hb` has **different** provenance. The check is a single positive VC, not a whole-execution judgment. The [`PtrValidForDeref` result binding][deref] uses a related predicate with a different head filter and assertion role; that binding, other memops, free-of-static-allocation VCs, allocator/lifetime correctness, and installed-Cerberus parity are outside this slice.
 
-The existing [typed global-load regression](../../tests/cerberus/BmcGlobalScalarInit.lean) exercises differing-address/same-provenance and equal-address/different-provenance pairs, each guard, forward `hb`, equal-ID exclusion and unsupported operand lookups. No reader guard, result extraction, or SMT lane is changed.
+## Candidate inventory
+
+[`Carrier.mem_candidates` and `Carrier.checkLoadPair_eq_some_iff`](../../Silmaril/Cerberus/Bmc/InitializedLifetime/Carrier/Thms.lean) attach the same checker to actual finite `Preexec` vertices with supplied `ConcreteRC11.Event` roles. Ordinary loads, stores, RMWs, Kills, pointer diffs and pointer array shifts are heads. Kills in **either** partition are tails. `PtrValidForDeref` and fences are not heads; self-pairs and inactive pairs are kept in the inventory. The ordered product uses the pinned [Cartesian helper][product]'s reverse traversal. Guards are read from `Preexec.activeB`, and the checker consumes the forward matrix entry `hb a k` without a visibility restriction. The adapter accepts only the admitted load's ID and ordinary NA-load role on the head; the existing evaluator theorem supplies the supported operand equations.
+
+`ConcreteRC11.Form` retains `kill` but collapses Memop subtypes, and `Preexec.Action.label` is not role evidence. The interface therefore requires unique IDs and exact source form/subtype correspondence on the full carrier. The existing [`BodyRead.carrier`](../../Silmaril/Cerberus/Bmc/GlobalScalarInit/BodyRead/Thms.lean) has only create/store/load. A nonempty upstream instance still needs a role-preserving Kill row in `initial_actions ++ actions` and a theorem tying that row's operand and environment to the supplied evaluator inputs. An allocated symbol lookup alone provides neither. The extended test inventory supplies these rows explicitly; it is not a Kill-lowering theorem.
+
+The existing [typed global-load regression](../../tests/cerberus/BmcGlobalScalarInit.lean) exercises differing-address/same-provenance and equal-address/different-provenance pairs, each guard, forward `hb`, equal-ID exclusion and unsupported operand lookups. The carrier regression checks partition asymmetry, Memop subtypes, inactive and self-pairs, and rejection when only reverse `hb` holds. No reader guard, result extraction, or SMT lane is changed.
 
 ```sh
 lake build --no-cache --wfail +tests.cerberus.BmcGlobalScalarInit
@@ -21,3 +27,4 @@ bash scripts/check-layout.sh
 [ptr]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L566-L616
 [vcs]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1042-L1061
 [deref]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1018-L1039
+[product]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_utils.ml#L242-L246

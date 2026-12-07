@@ -4,7 +4,8 @@ public import Silmaril.Logic.Smt.Defs
 
 import Silmaril.Logic.Smt.Exchange.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
-import Silmaril.Cerberus.Bmc.InitializedLifetime.Thms
+import Silmaril.Cerberus.Bmc.InitializedLifetime.Carrier.Thms
+meta import Silmaril.Cerberus.Bmc.InitializedLifetime.Carrier.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedLifetime.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
@@ -182,6 +183,41 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     check {obs with id := p.id} (killEnv 9 244) k == some true &&
     (check obs ∅ k).isNone &&
     (check obs (Map.ofList [(k, .object (.pointer (.unprovenanced 240)))]) k).isNone
+
+-- The admitted body itself has no Kill. Extend its carrier explicitly to
+-- test source pair selection (without claiming lowering of the new rows).
+#guard Id.run do
+  let some p := BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient
+    | return false
+  let base := p.preexec 4
+  let row (id : Nat) (active : Bool) : Preexec.Action Unit := ⟨id, .pos, fun _ => active, "ignored"⟩
+  let pre := { base with
+    initialActions := base.initialActions ++ [row 23 true]
+    actions := base.actions ++ [row 24 false, row 25 true, row 26 true, row 27 true] }
+  if hu : (ids pre).Nodup then
+    let src : InitializedLifetime.Carrier.Source pre := ⟨hu, fun i =>
+      let form := match i.val with
+        | 1 | 4 => ConcreteRC11.Form.kill
+        | 3 => .load .na
+        | 5 | 6 | 7 => .memop
+        | _ => .store .na
+      ⟨if i.val < 2 then .initial else .ordinary 4, form⟩,
+      fun i => if i.val == 5 then .ptrValidForDeref else if i.val == 6 then .ptrDiff else .ptrArrayShift⟩
+    let [_, initialKill, _, load, ordinaryKill, _, _, _] := Cat.vertices (ids pre).length
+      | return false
+    let k := sym 12 "kill operand"
+    let env : Core.Dynamics.Env := Map.ofList [(k, .object (.pointer (.allocated 9 244)))]
+    let check := InitializedLifetime.Carrier.checkLoadPair src ()
+    return ((InitializedLifetime.Carrier.candidates src).map fun (a, b) =>
+      (actionId pre a, actionId pre b)) ==
+        [(27, 24), (27, 23), (26, 24), (26, 23), (24, 24), (24, 23),
+         (22, 24), (22, 23), (21, 24), (21, 23)] &&
+      check (fun _ _ => false) p load initialKill env k == some false &&
+      check (fun a b => a == initialKill && b == load) p load initialKill env k == some false &&
+      check (fun a b => a == load && b == initialKill) p load initialKill env k == some true &&
+      check (fun _ _ => false) p load ordinaryKill env k == some true &&
+      (check (fun _ _ => false) p load load env k).isNone
+  else return false
 
 #guard
   let f := readFile readGlobal
