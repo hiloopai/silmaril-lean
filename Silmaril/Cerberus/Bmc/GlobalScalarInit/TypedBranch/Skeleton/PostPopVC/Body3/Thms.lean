@@ -8,11 +8,16 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.
 
 open GuardBinding.Semantics
 
-/-- The actual restored equality, interpreted in the same datatype valuation,
-is sufficient for this positive VC. No aggregate or solver status is involved. -/
-theorem positive_of_binding (c : Capture) (j : Join) (v : Nat → Loaded)
-    (h : check c j = true) (binding : v j.lhs = .specified j.value) : positive j v = true := by
-  have same : j.lhs = j.specified := of_decide_eq_true (Bool.and_eq_true_iff.mp h).2
-  simp [positive, ← same, binding, Loaded.isSpecified]
+/-- Exhaustive recognizers on one `Loaded` value make body VC 3 true in
+all valuations, without using the restored equality. -/
+theorem positive_of_vc (c : Capture) (j : Join) (v : Nat → Loaded)
+    (h : checkVC c j = true) : positive j v = true := by
+  have same : j.negatedSpecified = j.specified ∧ j.unspecified = j.specified :=
+    of_decide_eq_true (Bool.and_eq_true_iff.mp h).2
+  cases v j.specified <;> simp_all [positive, Loaded.isSpecified]
+
+theorem positive_of_check (c : Capture) (j : Join) (v : Nat → Loaded)
+    (h : check c j = true) : positive j v = true :=
+  positive_of_vc c j v (Bool.and_eq_true_iff.mp h).2
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Body3

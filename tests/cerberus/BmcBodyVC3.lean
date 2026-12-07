@@ -12,7 +12,9 @@ private def joined := decode (
 #guard (joined.map fun (c,j) => (check c j, j.value)) == some (true, 17)
 
 -- Same equality slot, root, constructor and field value; only the typed
--- operand is substituted. Do not identify a scrutinee by the value 17.
-#guard (joined.map fun (c,j) => check c {j with lhs := j.lhs + 1}) == some false
+-- operand is substituted. This rejects a join mismatch, not VC validity.
+#guard (joined.map fun (c,j) =>
+  let wrong := {j with lhs := j.lhs + 1}
+  (check c wrong, checkVC c wrong)) == some (false, true)
 #guard (joined.map fun (c,j) => check c {j with bindingSlot := j.bindingSlot - 1}) == some false
 #guard (joined.map fun (c,j) => check c {j with negatedSpecified := j.negatedSpecified + 1}) == some false

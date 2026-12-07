@@ -38,11 +38,16 @@ def decode (input : String) : Option (Capture × Join) := do
     let some [s, j] := readForms input.toUTF8.data.toList | none
     return (← PostPopVC.decodeForm s, ← decodeForm j)
 
+/-- Checks only the observed body item and its shared recognizer operand. -/
+def checkVC (c : Capture) (j : Join) : Bool :=
+  PostPopVC.check c && j.vcSlot == 3 && c.body[j.vcSlot]? == some j.vcRoot &&
+  decide (j.negatedSpecified = j.specified ∧ j.unspecified = j.specified)
+
+/-- Additionally links the restored equality to that operand. This is a
+provenance check, not a premise needed to make the body item true. -/
 def check (c : Capture) (j : Join) : Bool :=
-  PostPopVC.check c && j.vcSlot == 3 && j.bindingSlot == 169 &&
-  c.body[j.vcSlot]? == some j.vcRoot && c.postPop[j.bindingSlot]? == some j.bindingRoot &&
-  j.vcRoot != j.bindingRoot && j.negatedSpecified == j.specified &&
-  j.unspecified == j.specified && decide (j.lhs = j.specified)
+  j.bindingSlot == 169 && c.postPop[j.bindingSlot]? == some j.bindingRoot &&
+  j.vcRoot != j.bindingRoot && decide (j.lhs = j.specified) && checkVC c j
 
 /-- Specified and unspecified are the two disjoint constructors of `Loaded`.
 The unspecified recognizer is the complement of the specified recognizer. -/
