@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Defs
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 
 @[expose] public section
 

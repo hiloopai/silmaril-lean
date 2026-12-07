@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabLeaf.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 
 @[expose] public section
 
@@ -12,13 +13,11 @@ open Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Elab
 
 /-- Production elaboration of a relocated parameter leaf, identified with its `typedAt` result.
-The source annotation is retained, hints are explicitly empty, and one fresh store cell is added.
--/
+The source annotation and hints are retained, and one fresh store cell is added. The consumer
+supplies empty hints when it needs the lowering leaf equation. -/
 theorem elabAt_typedAt_param (cfg : Config) (n c : Nat) (k : Fin 2)
     (x : Ident) (info : Loc) (hints : Hints) (env : ModuleEnv) (s : State)
     (l : LocalInfo) (t : IValType)
-    (_hx : x.desc = Convert.localName k.val)
-    (_hh : hints = {})
     (hc : c = s.store.nodes.size)
     (hl : s.locals.lookup x.desc = some l)
     (ht : s.store.get l.cell = .valtype t)
