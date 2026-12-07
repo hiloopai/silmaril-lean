@@ -17,6 +17,11 @@ namespace Silmaril.Computability.BusyBeaver.ZFC.RuleCode
 open PartrecCode
 open Silmaril.Logic.Halting.ZFC.Certificates
 
+/-- Zero exactly on membership, on `pair (encList l) x`. -/
+theorem listMem_eval (l : List Nat) (x : Nat) :
+    listMem.eval (Nat.pair (encList l) x) = Part.some (if x ∈ l then 0 else 1) :=
+  Proofs.Computability.BusyBeaver.ZFC.RuleCode.listMem_eval l x
+
 theorem hypothesis_eval (scope : Nat) (context : List Nat) (goal : Nat) :
     hypothesis.eval (Nat.pair scope (Nat.pair (encList context) goal)) =
       Part.some (if Godel.checkHypothesis scope context goal then 0 else 1) :=

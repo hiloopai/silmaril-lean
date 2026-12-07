@@ -202,22 +202,26 @@ exactly when native scoped ZFC derives bottom. `NamedCode.summarize`, another
 `treeRec` instance, agrees with `summarizeNamed`. The remaining data is one value of
 `AxiomLeafCode`. `LeafCode.choiceGoal` and `LeafCode.decodeAssignment` agree with
 `choiceGoalCode` and `decodeRawAssignment`. The choice body's code, about `2 ^ 284`, enters
-as `binConst`, a constant built from binary digits. Explicit codes for the schema checks
-(`namedSchemaCode`) and the combination into `checkAxiomCode` remain.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Leaf codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Leaf/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+as `binConst`, a constant built from binary digits. `SchemaCode.schema`, `axiomGoal` and
+`axiomTest` agree with `namedSchemaCode`, `axiomGoalCode` and `checkAxiomCode` on all raw
+inputs. `SchemaCode.axiomLeaf` is therefore a closed `AxiomLeafCode`.
+`refutationSearchCode` is a concrete `Nat.Partrec.Code` with
+`refutationSearchCode_eval : refutationSearchCode.eval 0 = refutationSearch 0`.
+`refutationTable` is the concrete table compiled by #6146, with
+`refutationTable_halts : refutationTable.Halts ↔ Provable .bot`. Neither definition uses
+choice.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Leaf codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Leaf/Thms.lean) · [Closed search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Schema/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 These results differ in what they provide:
 
 - **Existential table.** The table theorem is a Lean existence statement. It names no
   table and gives no state count.
-- **Explicit table bytes.** Concrete bytes need an explicit `Nat.Partrec.Code` for the
-  search, compiled through #6146. `RefutationTestCode` is the remaining data: a concrete
-  code returning zero exactly on codes accepted by `Godel.coding.check`. Given such a value,
-  `searchCode` is its explicit minimization, `searchCode_eval` equates its evaluation with
-  `refutationSearch 0`, and `searchTable_halts` states that the compiled table halts
-  exactly when native scoped ZFC derives bottom. No value of `RefutationTestCode` is
-  constructed yet. The `Primrec` proofs above are propositions, so no code can be
-  extracted from them.
+- **Explicit table.** `refutationTable` is a computable Lean term. #6146 builds it from
+  `refutationSearchCode`, the minimization of the closed `RefutationTestCode` value
+  `SchemaCode.refutationTest`. The `Primrec` proofs above are propositions, so the code is
+  written out separately as data. Its bytes have not been materialized: evaluating the
+  table, or the code's numeral, did not finish within several minutes, and no state count
+  is known.
 - **Published Wade table.** The Wade ZF549 and ZF192 fixtures implement a different proof
   checker. No theorem relates their halting to this certificate coding.
 - **Internal arithmetization.** Effectiveness of the check is a fact in Lean's metatheory.

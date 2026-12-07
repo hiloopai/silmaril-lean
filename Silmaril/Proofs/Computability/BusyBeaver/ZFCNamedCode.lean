@@ -411,4 +411,10 @@ theorem summarize_eval (code : Nat) (images : List (Option Nat)) :
   congr 2
   simp [summarizeNamed, Function.comp_def]
 
+theorem summarize_any (x : Nat) : summarize.eval x = Part.some (encSummary
+    (summarizeNamed ((decList x.unpair.2).map fun e => if e = 0 then none else some (e - 1))
+      x.unpair.1)) := by
+  rw [summarize, treeRec_eval (m := fun q => q.unpair.1) F_eq kids_lt expand_eval combine_eval]
+  rfl
+
 end Silmaril.Proofs.Computability.BusyBeaver.ZFC.NamedCode

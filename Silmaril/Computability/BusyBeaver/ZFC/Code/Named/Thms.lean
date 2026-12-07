@@ -22,4 +22,10 @@ theorem summarize_eval (code : Nat) (images : List (Option Nat)) :
       Part.some (encSummary (Godel.summarizeNamed images code)) :=
   Proofs.Computability.BusyBeaver.ZFC.NamedCode.summarize_eval code images
 
+/-- On an arbitrary input, entries of the stack are read as encoded optional images. -/
+theorem summarize_any (x : Nat) : summarize.eval x = Part.some (encSummary
+    (Godel.summarizeNamed ((decList x.unpair.2).map fun e => if e = 0 then none else some (e - 1))
+      x.unpair.1)) :=
+  Proofs.Computability.BusyBeaver.ZFC.NamedCode.summarize_any x
+
 end Silmaril.Computability.BusyBeaver.ZFC.NamedCode
