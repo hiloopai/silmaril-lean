@@ -1,5 +1,5 @@
 diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
-index 18934c19..75e631b9 100644
+index 18934c19..44780fb6 100644
 --- a/backend/bmc/bmc.ml
 +++ b/backend/bmc/bmc.ml
 @@ -413,6 +413,17 @@ let bmc_file (file              : unit typed_file)
@@ -20,7 +20,7 @@ index 18934c19..75e631b9 100644
      (* Extract executions *)
      let (exec_output_str, dots, race_free) =
        (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
-@@ -447,12 +458,157 @@ let bmc_file (file              : unit typed_file)
+@@ -447,12 +458,219 @@ let bmc_file (file              : unit typed_file)
        end
      else begin
        (* Actually check for VCS *)
@@ -159,6 +159,67 @@ index 18934c19..75e631b9 100644
 +                  sprintf "(body-vc3-v1\n(vc 3 %d (or (specified %d) (and (not (specified %d)) (unspecified %d))))\n(binding 169 %d (eq (loaded-int %d) (specified-int %s))))\n"
 +                    (intern v) sx (refer (unary ns "negated recognizer arity")) sy (intern q) lx
 +                    (Z.to_string (Arithmetic.Integer.get_big_int n)) in
++              let body1 = match Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1" with
++              | None -> ""
++              | Some _ ->
++                  let require b m = assert_or_fail b ("body VC 1: " ^ m) in
++                  let fail m = failwith ("post-pop VC observer: body VC 1: " ^ m) in
++                  let decl = Expr.get_func_decl in
++                  let args e op n label =
++                    require (Boolean.is_bool e && FuncDecl.get_decl_kind (decl e) = op) label;
++                    let xs = Expr.get_args e in
++                    require (List.length xs = n) label; xs in
++                  let unary e label = match Expr.get_args e with [x] -> x | _ -> fail label in
++                  let v = match List.nth_opt body_vcs 1, List.nth_opt vcs 1 with
++                    | Some (v,_), Some u when Expr.equal v u -> v
++                    | _ -> fail "missing body-list slot 1" in
++                  let q = match List.nth_opt post 172 with
++                    | Some q -> q | None -> fail "missing restored slot 172" in
++                  let xs = args v Z3enums.OP_AND 2 "expected ordered AND" in
++                  let neg e label = List.hd (args e Z3enums.OP_NOT 1 label) in
++                  let is_null = neg (List.nth xs 0) "expected negated null check" in
++                  let le = neg (List.nth xs 1) "expected negated provenance comparison" in
++                  let cmp = args le Z3enums.OP_LE 2 "expected ordered integer <=" in
++                  let proj = List.nth cmp 0 and bound = List.nth cmp 1 in
++                  let x = unary is_null "null recognizer arity" in
++                  let y = unary proj "provenance accessor arity" in
++                  let sort = Expr.get_sort x in
++                  require (Sort.equal sort PointerSort.mk_sort && Sort.get_sort_kind sort = Z3enums.DATATYPE_SORT)
++                    "not the actual pointer datatype";
++                  let (ctor, null_tester, prov_accessor) =
++                    match Datatype.get_constructors sort, Datatype.get_recognizers sort, Datatype.get_accessors sort with
++                    | [p;n;f],[_;rn;_],[[a;_];[];[]]
++                      when FuncDecl.get_domain_size n = 0 && FuncDecl.get_domain_size f = 0 -> p,rn,a
++                    | _ -> fail "unexpected PNVI datatype structure" in
++                  let addr_sort = PointerSort.mk_addr_sort in
++                  require (match FuncDecl.get_domain ctor with
++                    | [p;a] -> Sort.equal p integer_sort && Sort.equal a addr_sort | _ -> false)
++                    "unexpected allocated-pointer constructor domain";
++                  require (FuncDecl.equal (decl is_null) null_tester) "not the null recognizer";
++                  require (FuncDecl.equal (decl proj) prov_accessor && Sort.equal (Expr.get_sort proj) integer_sort)
++                    "not the integer provenance field accessor";
++                  require (Expr.equal x y) "null check and provenance accessor use different operands";
++                  let sides = args q Z3enums.OP_EQ 2 "restored slot 172 is not an equality" in
++                  let lhs = List.nth sides 0 and rhs = List.nth sides 1 in
++                  require (Expr.equal lhs x) "restored equality LHS is not the shared pointer";
++                  require (Sort.equal (Expr.get_sort rhs) sort && FuncDecl.equal (decl rhs) ctor)
++                    "RHS is not the allocated-pointer constructor";
++                  let field, addr = match Expr.get_args rhs with
++                    | [p;a] when Sort.equal (Expr.get_sort a) addr_sort -> p,a
++                    | _ -> fail "constructor provenance/address operands" in
++                  require (Arithmetic.is_int_numeral field && Arithmetic.is_int_numeral bound)
++                    "provenance field or comparison bound is not an integer numeral";
++                  let num e = Arithmetic.Integer.get_big_int e in
++                  require (Z.lt (num bound) (num field)) "binding provenance does not exceed bound";
++                  let ids = Hashtbl.create 4 in
++                  let refer e =
++                    let k = id e in
++                    match Hashtbl.find_opt ids k with
++                    | Some i -> i
++                    | None -> let i = Hashtbl.length ids in Hashtbl.add ids k i; i in
++                  let xx = refer x in let yy = refer y in let ll = refer lhs in let aa = refer addr in
++                  sprintf "(body-vc1-v1\n(vc 1 %d (and (not (is-null %d)) (not (le (provenance %d) %s))))\n(binding 172 %d (eq (pnvi %d) (allocated %s (address %d)))))\n"
++                    (intern v) xx yy (Z.to_string (num bound)) (intern q) ll (Z.to_string (num field)) aa in
 +              with_out (fun out ->
 +                fprintf out "(post-pop-vc-slice-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
 +                fprintf out "(base (%s))\n(post-pop (%s))\n(post-track (%s))\n"
@@ -166,7 +227,8 @@ index 18934c19..75e631b9 100644
 +                fprintf out "(body (%s))\n(memory (%s))\n" (refs body_refs) (refs mem_refs);
 +                fprintf out "(install %d %d %d %d %d %d)\n(terms (\n%s\n)))\n"
 +                  (List.length post) con neg pay tr root (String.concat "\n" terms);
-+                output_string out body3)
++                output_string out body3;
++                output_string out body1)
 +          | None ->
 +          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
 +          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in
