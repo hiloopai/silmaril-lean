@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.ResultSpine.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.ResultSpine.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
 
 /-! The post-SSA cut is specific to the lifetime probe. Neither the singleton
@@ -179,5 +181,45 @@ def captured := decode wire
     atPath killPath c.root | none
   let wrong : Body := .mk ann (.action (.mk pol (.mk loc () (.kill kind (.mk pa ty (.sym c.global))))))
   return (checkPrefix c wrong).isNone) == some true
+
+/-- Same typed probe, no scalar observations. The map projection here is a
+symbolic unit test, not a decoding of the Cerberus translator maps. -/
+private def spineChecks : Option Bool := do
+  let c ← captured
+  let path := [0,1,0]
+  let .mk _ (.sseq _ _ (.mk _ (.run () _
+      [.mk _ _ (.call (.sym conv) [_, .mk _ _ (.sym retainedArg)])]))) ←
+    Bmc.GlobalScalarInit.TypedBranch.Skeleton.atPath path c.root | none
+  let wire ← Formats.SExpEncoding.parseTagged? (include_str "fixtures/lifetime-load-kill-inline-v1.sexp")
+  let [v, pin, run, inl] ← fields "$bmc_reader_inline" wire | none
+  if (← nat.dec v) != 1 || (← str.dec pin) != commit then none else
+  let run ← nat.dec run
+  let inl ← body 64 (← project 64 inl)
+  let inlined := fun id => if id == run then some inl else none
+  let s ← ResultSpine.select c.root path c.loc c.marker conv inlined
+  let maps : ResultSpine.Maps Nat 2 :=
+    ⟨fun i => if i == 0 then some 219 else some 209,
+     fun i => if i == 1 then some (219, 10) else some (209, 10),
+     inlined,
+     fun uid => if [215,216,219].contains uid then some 10 else if uid == 226 then some 20 else none,
+     fun key => if key == s.receiver.key then some 20 else some 30,
+     [(20, 10)]⟩
+  let order := Equiv.swap (0 : Fin 2) 1
+  let linked ← ResultSpine.check maps c.root path c.loc c.marker conv order 0
+  -- Both the wrong Event's result handle and all other scalar values are
+  -- unchanged. The UID at the reindexed row still has to match.
+  let wrongEvent := ResultSpine.check maps c.root path c.loc c.marker conv (Equiv.refl _) 0
+  let wrongBind := ResultSpine.check { maps with binds := [(20,30)] } c.root path c.loc c.marker conv order 0
+  -- Preserve all equation references and annotations, but undo the SSA
+  -- substitution at the real inline argument. The retained key must fail.
+  let .mk ia (.pure (.mk ca ty (.call callee [ct, .mk aa aty (.sym _)]))) := inl | none
+  let wrongInline : Body := .mk ia (.pure (.mk ca ty (.call callee [ct, .mk aa aty (.sym retainedArg)])))
+  let wrongMaps := { maps with inlineBody := fun id => if id == run then some wrongInline else none }
+  return retainedArg.key != s.receiver.key && s.loadId == 219 && s.weakId == 216 && s.boundId == 215 &&
+    s.runId == 222 && s.inlineId == 223 && s.argumentId == 226 &&
+    linked.linked.scalar == 10 && linked.linked.receiver == 20 && wrongEvent.isNone && wrongBind.isNone &&
+    (ResultSpine.check wrongMaps c.root path c.loc c.marker conv order 0).isNone
+
+#guard spineChecks == some true
 
 end CerberusLifetimeTyped
