@@ -32,7 +32,8 @@ arithmetic or relational assertions outside this cut remain separate.
 ## Open joins
 
 68 feeds `67 ← [68,69,140]`; 71 feeds 70 on the 69 branch. Neither 67 nor
-its other parents are closed here. The normalized clock and PNVI arithmetic
+its other parents are closed here. The [row-70 cut](cerberus-bmc-parent-3-co-clock-70.md)
+checks the first consumer of 71 and isolates the remaining edges at 67. The normalized clock and PNVI arithmetic
 theory rows are not admitted by this term extension.
 
 The separate branch `162 ← [163,164]` reaches the premise-free rewrite 295

@@ -1,0 +1,12 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -956,7 +956,8 @@
+              List.iter select [346;57;59];
+              if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_CUT" = Some "1" then begin
+                co_clock := true;
+-               List.iter select [68;71]
++               List.iter select [68;71];
++               if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_70" = Some "1" then select 70
+              end
+            end else select (int_of_string target)
+        | Some _ -> fail "expected Event exclusion 54, 346 or 54-frontier on the self-exclusion wire");
