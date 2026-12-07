@@ -258,6 +258,27 @@ theorem frCell (η : Env n) (a b : Fin n) : matrix η "fr" a b =
     tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, BaseRel.bounds, Env.baseRel,
     Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
 
+theorem rfStarCell (η : Env n) (a b : Fin n) : matrix η "rfstar" a b =
+    (η.active a && decide (a = b) || ((η.rel .rf).guard η.active).plus a b) := by
+  rw [namedRfStar η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.eval, Expr.eval, tabulate, Env.baseRel, SetExpr.eval,
+    allEvents, Env.baseSet]
+
+theorem rsPrimeCut (η : Env n) (a b : Fin n)
+    (h : η.active b = false ∨ η.set .w b = false ∨ η.set .na b = true) :
+    matrix η "rs_prime" a b = false := by
+  rw [namedRsPrime η]
+  rcases h with h | h | h <;>
+    simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+      tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, Matrix.guard, h]
+
+theorem rsCell (η : Env n) (a b : Fin n) : matrix η "rs" a b =
+    (η.active a && η.active b && (vertices n).any fun j =>
+      η.active j && matrix η "rs_prime" a j && matrix η "rfstar" j b) := by
+  rw [namedRs η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, SimpleExpr.eval, Matrix.guard]
+
 theorem ecoCell (η : Env n) (a b : Fin n) : matrix η "eco" a b =
     ((ecoBody η).eval η id).guard η.active a b := by
   rw [namedEco η]

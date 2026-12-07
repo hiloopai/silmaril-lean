@@ -67,6 +67,19 @@ def moWired (c : Capture) (e : Entry) : Bool := e.key == "mo" && wired c e == so
 same-table RF map and the MO/FR defining left-hand applications. -/
 def ecoWired (c : Capture) (e : Entry) : Bool := e.key == "eco" && wired c e == some true
 
+/-- The star base and recursive pivots use the checked RF operand inventory
+and this receipt's own `rfstar` defining left sides. -/
+def rfStarWired (c : Capture) (e : Entry) : Bool := e.key == "rfstar" && ((do
+  let [rf,_,step] ← args c "or" (← body c e) | none
+  return some rf == lhs c "rf-map" e.fromAid e.toAid &&
+    composed c step (lhs c "rf-map" e.fromAid) (fun k => lhs c "rfstar" k e.toAid)) : Option Bool) == some true
+
+/-- Both operand grids of `rs_prime ; rfstar` are defining left sides in
+this same term table. -/
+def rsWired (c : Capture) (e : Entry) : Bool := e.key == "rs" && ((do
+  return composed c (← body c e) (lhs c "rs_prime" e.fromAid) (fun k => lhs c "rfstar" k e.toAid)) :
+  Option Bool) == some true
+
 private def cohWired (c : Capture) (a : Nat) : Option Bool := do
   let e ← c.find "coh" a a
   let [gate] ← args c "not" e.term | none

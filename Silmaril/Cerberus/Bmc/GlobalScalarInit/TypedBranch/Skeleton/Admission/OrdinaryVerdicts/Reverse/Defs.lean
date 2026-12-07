@@ -47,7 +47,8 @@ def build {n : Nat} (η : Env n) (e : V ≃ Fin n) (inverse : Fin n → Fin n) :
 def bindingNames : List (String × String) :=
   [("hb!177","hb"), ("eco!174","eco"), ("sb!183","sb"), ("fr!175","fr"), ("mo!176","mo"),
     ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb"), ("sb_neq_loc!171","sb_neq_loc"),
-    ("sw!178","sw"), ("sw_prime!179","sw_prime")]
+    ("sw!178","sw"), ("sw_prime!179","sw_prime"), ("rs!180","rs"),
+    ("rs_prime!181","rs_prime"), ("rfstar!182","rfstar")]
 
 def eventOf (i : Nat) : Option V := if h : i < Branch.Rows then some ⟨i,h⟩ else none
 

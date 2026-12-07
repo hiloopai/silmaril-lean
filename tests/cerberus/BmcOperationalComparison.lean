@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Eco.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -952,6 +952,31 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       !Admission.OrdinaryVerdicts.Reverse.Eco.indexed {ec with cat := flippedRf} &&
       !Admission.OrdinaryVerdicts.Reverse.Eco.indexed {ec with cat := droppedMap} do
     throw (IO.userError "ECO accepted a reversed or missing RF operand")
+  let some release := CatSource.decode (← fixture "release-sequence-cat-source") |
+    throw (IO.userError "release-sequence CAT terms")
+  let some releaseQueue := Enumerator.decode (← fixture "release-sequence-enumerator") |
+    throw (IO.userError "release-sequence queue")
+  let rel : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨release,releaseQueue⟩
+  let atomicTail := {η with set := fun s i => η.set s i && !(s == .na && i == emb 1)}
+  let some withAtomicTail := Admission.OrdinaryVerdicts.Reverse.build atomicTail emb sourceInv |
+    throw (IO.userError "atomic tail control build")
+  let some prime11 := release.find "rs_prime" 1 1 | throw (IO.userError "rs_prime diagonal")
+  let checkPrime := ExactRf.Semantics.evalWith (Admission.OrdinaryVerdicts.Reverse.algebra withAtomicTail)
+    release.rf.ast 56 prime11.term
+  let some rs12 := release.find "rs" 1 2 | throw (IO.userError "release composition control")
+  let some newPivot := CatSource.EcoRows.lhs release "rfstar" 0 1 | throw (IO.userError "other star operand")
+  let some (.app _ [_,rsRhs]) := release.rf.ast.terms[rs12.term]? | throw (IO.userError "rs equation")
+  let some (.app _ [rsBody,_,_]) := release.rf.ast.terms[rsRhs]? | throw (IO.userError "rs guards")
+  let some (.app _ (firstPivot :: _)) := release.rf.ast.terms[rsBody]? | throw (IO.userError "rs pivots")
+  let some (.app conj [pivotGuard,prime,oldPivot]) := release.rf.ast.terms[firstPivot]? |
+    throw (IO.userError "rs pivot operands")
+  let rewired := {release with rf := {release.rf with ast := {release.rf.ast with
+    terms := release.rf.ast.terms.set! firstPivot (.app conj [pivotGuard,prime,newPivot])}}}
+  unless checkPrime == some (.bool false) &&
+      !Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.checkTail atomicTail && oldPivot != newPivot &&
+      Enumerator.agreesCat releaseQueue rewired && !CatSource.EcoRows.rsWired rewired rs12 &&
+      !Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.indexed {rel with cat := rewired} do
+    throw (IO.userError "release sequence accepted a new atomic tail or incorrect star pivot")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -1024,9 +1049,15 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                   if ho : Admission.OrdinaryVerdicts.Reverse.HbExport.indexed out = true then
                     if heco : Admission.OrdinaryVerdicts.Reverse.Eco.indexed ec = true then
                       if hreads : Admission.OrdinaryVerdicts.Reverse.Fr.checkReads ecoCapture ex = true then
-                        have _joint := Admission.OrdinaryVerdicts.Reverse.Eco.joint_of_source builtEx ordinary
-                          w.clock slices primitive out ec hrev hp hsrc hi ho heco hreads
-                        pure ()
+                        if hs : Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv = true then
+                          if ht : Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.checkTail η = true then
+                            if hrel : Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.indexed rel = true then
+                              have _joint := Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.joint_of_source
+                                builtEx ordinary w.clock slices primitive out ec rel hrev hp hsrc hi ho heco hreads hs ht hrel
+                              pure ()
+                            else throw (IO.userError "release-sequence grids or dependency wiring")
+                          else throw (IO.userError "release-sequence source tail cut")
+                        else throw (IO.userError "release-sequence source selector")
                       else throw (IO.userError "ECO dependency classification")
                     else throw (IO.userError "ECO grid or dependency inventory")
                   else throw (IO.userError "builtin HB export grid or operand")
