@@ -57,6 +57,14 @@ theorem rs_prime_cut (η : Env n) (a b : Fin n)
     (h : η.active b = false ∨ η.set .w b = false ∨ η.set .na b = true) :
     matrix η "rs_prime" a b = false := rsPrimeCut η a b h
 
+theorem conflict_cell (η : Env n) (a b : Fin n) (ma : η.baseSet .m a = true) (mb : η.baseSet .m b = true) :
+    matrix η "conflict" a b = (η.active a && η.active b && ((η.set .w a || η.set .w b) && η.rel .loc a b)) :=
+  conflictCell η a b ma mb
+
+theorem race_cell (η : Env n) (a b : Fin n) : matrix η "race" a b = (η.active a && η.active b &&
+    (η.rel .ext a b && (((matrix η "conflict" a b && !matrix η "hb" a b) && !matrix η "hb" b a) &&
+      !(η.set .a a && η.set .a b)))) := raceCell η a b
+
 theorem rs_cell (η : Env n) (a b : Fin n) : matrix η "rs" a b =
     (η.active a && η.active b && (vertices n).any fun j =>
       η.active j && matrix η "rs_prime" a j && matrix η "rfstar" j b) := rsCell η a b

@@ -6,6 +6,7 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admiss
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.HbExport.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Race.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -1217,5 +1218,103 @@ theorem releaseRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → F
   obtain ⟨a, _, b, _, t, shape, both⟩ := one
   exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans
     (releaseValue built selector cut s.cat.rf.ast a b r.key t shape)
+
+private theorem threadBuild {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (a : V) : x.threadLabel a = threadLabel (η.set .i (e a)) := by
+  unfold build at built
+  cases hbs : (Cached.evalBindings η RC11.program).toOption with
+  | none => simp [hbs] at built
+  | some bs =>
+    cases hsb : bs.lookup (.ordinary "sb") with
+    | none => simp [hbs, hsb] at built
+    | some sb =>
+      by_cases he : emptyScFence η = true
+      · simp [hbs, hsb, he] at built
+        cases built
+        rfl
+      · simp [hbs, he] at built
+
+private theorem tidEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (Race.tid a.val) = some (.int (x.threadLabel a)) := by
+  simp only [Race.tid, CatSource.clock, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil, eventEval,
+    Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do let i ← eventOf a.val; some (Value.int (x.threadLabel i))) = _
+  rw [eventOf_val]
+  rfl
+
+private theorem extEval {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (threads : Race.checkThreads η = true)
+    (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 53 (Race.ext a.val b.val) = some (.bool (η.rel .ext (e a) (e b))) := by
+  have h := List.all_eq_true.mp (List.all_eq_true.mp threads (e a) (mem_vertices _)) (e b) (mem_vertices _)
+  have bit := beq_iff_eq.mp h
+  have eqTid : evalTreeWith (algebra x) c 52 (eq (Race.tid a.val) (Race.tid b.val)) =
+      some (.bool (decide (x.threadLabel a = x.threadLabel b))) := by
+    simp [eq, ExactRf.b, app, evalTreeWith, tidEval, algebra]
+  have nativeEq (i j : Int) : decide (i = j) = (i == j) := by
+    apply Bool.eq_iff_iff.mpr
+    simp
+  simp [Race.ext, CatSource.notT, app, evalTreeWith, eqTid, algebra, threadBuild built, ← bit, bne, nativeEq]
+
+private theorem raceLit (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (b : Bool) :
+    evalTreeWith (algebra x) c (k+1) (CatSource.bool b) = some (.bool b) := by cases b <;> rfl
+
+private theorem conflictValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (memory : Race.checkMemory η = true)
+    (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (eq (Race.conflict a.val b.val)
+      (CatSource.gated a.val b.val (Race.conflictBody a.val b.val (η.set .w (e a)) (η.set .w (e b))))) = some (.bool true) := by
+  have lhs := namedEval x c a b 53 "conflict!166" "conflict" _ (builtNamed built "conflict" (by rfl)) (by decide) (by decide)
+  have rhs : evalTreeWith (algebra x) c 54 (Race.conflictBody a.val b.val (η.set .w (e a)) (η.set .w (e b))) =
+      some (.bool ((η.set .w (e a) || η.set .w (e b)) && x.loc a b)) := by
+    have u := unionEval x c 52 _ _ _ _ (raceLit x c 51 (η.set .w (e a))) (raceLit x c 51 (η.set .w (e b)))
+    have loc := locEval x c a b 51
+    simp [Race.conflictBody, andT, ExactRf.b, app, evalTreeWith, u, loc, algebra, Value.asBool]
+  apply gatedEq x c a b _ _ _ _ lhs rhs
+  have mem (i : Fin n) := List.all_eq_true.mp memory i (mem_vertices i)
+  rw [RC11.conflict_cell η (e a) (e b) (mem _) (mem _), (activeBuild built).1, (activeBuild built).1,
+    (activeBuild built).2.2.2.2.2.1]
+  simp [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+
+private theorem raceValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (threads : Race.checkThreads η = true) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (eq (Race.race a.val b.val)
+      (CatSource.gated a.val b.val (Race.raceBody a.val b.val (η.set .a (e a) && η.set .a (e b))))) = some (.bool true) := by
+  let D := ((RC11.matrix η "conflict" (e a) (e b) && !RC11.matrix η "hb" (e a) (e b)) &&
+    !RC11.matrix η "hb" (e b) (e a)) && !(η.set .a (e a) && η.set .a (e b))
+  have lhs := namedEval x c a b 53 "race!165" "race" _ (builtNamed built "race" (by rfl)) (by decide) (by decide)
+  have rhs : evalTreeWith (algebra x) c 54 (Race.raceBody a.val b.val (η.set .a (e a) && η.set .a (e b))) =
+      some (.bool (η.rel .ext (e a) (e b) && D)) := by
+    have ext := extEval built threads c a b
+    have conf : evalTreeWith (algebra x) c 50 (Race.conflict a.val b.val) = _ :=
+      namedEval x c a b 48 "conflict!166" "conflict" _ (builtNamed built "conflict" (by rfl)) (by decide) (by decide)
+    have forward : evalTreeWith (algebra x) c 49 (CatSource.hb a.val b.val) = _ :=
+      namedEval x c a b 47 "hb!177" "hb" _ (builtNamed built "hb" (by rfl)) (by decide) (by decide)
+    have backward : evalTreeWith (algebra x) c 50 (CatSource.hb b.val a.val) = _ :=
+      namedEval x c b a 48 "hb!177" "hb" _ (builtNamed built "hb" (by rfl)) (by decide) (by decide)
+    simp [Race.raceBody, CatSource.notT, andT, ExactRf.b, app, evalTreeWith, ext, conf, forward, backward,
+      raceLit x c 50 (η.set .a (e a) && η.set .a (e b)), algebra, Value.asBool, D]
+  apply gatedEq x c a b _ _ _ _ lhs rhs
+  rw [RC11.race_cell, (activeBuild built).1, (activeBuild built).1]
+  simp [D, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+
+theorem raceRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (threads : Race.checkThreads η = true)
+    (memory : Race.checkMemory η = true) (s : ClockJoint.Slice)
+    (ok : Race.indexed s (fun a => η.set .w (e a)) (fun a => η.set .a (e a)) = true) : Race.Holds s x := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, t, shape, both⟩ := one
+  have value : evalTreeWith (algebra x) s.cat.rf.ast 56 t = some (.bool true) := by
+    unfold Race.template at shape
+    split at shape
+    · cases shape
+      exact raceValue built threads s.cat.rf.ast a b
+    · cases shape
+      exact conflictValue built memory s.cat.rf.ast a b
+    · contradiction
+  exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans value
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse
