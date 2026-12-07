@@ -25,8 +25,8 @@ its follower. The type lines and each function's signature, through `{` and the 
 indentation, are fixed segments built from the lexer step lemmas.
 
 **Not covered here.** Parsing the tokens (`parseTokens`), and the up-to-location read-back of
-the module, are the next increment. Lowering and bytes are not covered either. `KTrees.Defs`
-is used read-only.
+the module, are the next increment. Lowering and Wasm binary APIs are not covered.
+`KTrees.Defs` is used read-only.
 -/
 
 @[expose] public section
