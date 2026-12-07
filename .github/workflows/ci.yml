@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       seed:
@@ -33,14 +35,16 @@ jobs:
       pull-requests: read
     outputs:
       # A main push with no checked and published commit in view selects Lean regardless.
-      lean: ${{ steps.paths.outputs.lean == 'true' || steps.paths.outputs.wax-full-text == 'true' || steps.base.outputs.force == 'true' }}
-      probes: ${{ steps.paths.outputs.probes }}
-      environments: ${{ steps.paths.outputs.environments }}
-      rust: ${{ steps.paths.outputs.rust }}
-      project: ${{ steps.paths.outputs.project }}
-      wast-oracle: ${{ steps.paths.outputs.wast-oracle }}
-      wax-conformance: ${{ steps.paths.outputs.wax-conformance }}
-      wax-full-text: ${{ steps.paths.outputs.wax-full-text }}
+      # A future merge queue checks the full staged tree, including stitched Wax text.
+      lean: ${{ github.event_name == 'merge_group' || steps.paths.outputs.lean == 'true' || steps.paths.outputs.wax-full-text == 'true' || steps.base.outputs.force == 'true' }}
+      lean-path: ${{ steps.paths.outputs.lean }}
+      probes: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.probes }}
+      environments: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.environments }}
+      rust: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.rust }}
+      project: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.project }}
+      wast-oracle: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.wast-oracle }}
+      wax-conformance: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.wax-conformance }}
+      wax-full-text: ${{ github.event_name == 'merge_group' && 'true' || steps.paths.outputs.wax-full-text }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +75,7 @@ jobs:
           --output "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@15192bc058cc28a13dbf6cde61f19e18988b7af6 # v3
         id: paths
+        if: github.event_name != 'merge_group'
         with:
           filters: .github/paths-filter.yml
           # Empty except on main's pushes, where paths-filter then diffs base..main.
@@ -189,3 +194,23 @@ jobs:
     uses: ./.github/workflows/ci-time-budget.yml
     with:
       full-suite: ${{ needs.lean.outputs.full-suite == 'true' }}
+
+  # Shadow verdict. Keep the legacy CI result for the Lake publication guard.
+  ci-green:
+    needs: [changes, helpers, lean, probes, environments, rust, project, wast-oracle, wax-conformance, result, time-budget]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /scripts/check-ci-green.py
+          sparse-checkout-cone-mode: false
+      - name: Evaluate and summarize the CI verdict
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
+        run: python3 scripts/check-ci-green.py
