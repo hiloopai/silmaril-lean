@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.BlockFootprint.Defs
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch TypedBranch.Skeleton
@@ -91,6 +92,22 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some m := MemoryAssertions.decode (← fixture "memory") | throw (IO.userError "memory")
   let some k := Skeleton.check tc ⟨20,21,6,⟨104⟩,4,4,lo,hi,some 17⟩ 22 u em |
     throw (IO.userError "typed certificate")
+  -- The blocker checker takes the supplied table; `ok` above ties this
+  -- particular table to the receipt's successful Admission.check.
+  let some block := Admission.BlockFootprint.check k table e it g |
+    throw (IO.userError "evaluated installed blocker / Lean footprint")
+  let fp := Admission.BlockFootprint.leanFootprint k block.values block.choices
+  unless fp.guardTrue.isPerm [20,21,22,23,25] && fp.rfTrue.isPerm [(21,22),(23,25)] &&
+      fp.coTrue.isPerm [(20,21),(20,23),(21,23)] do
+    throw (IO.userError "footprint did not preserve the renamed initial co edges")
+  -- The omitted guard is not a negative literal. Turning it on leaves the
+  -- positive conjunction true but breaks the receipt-to-typed candidate join.
+  let stale := table.map fun (key,value) =>
+    if key.name == wireName "guard!162" && key.args == Admission.eventVec 4 then
+      (key, Admission.Observation.value (.bool true)) else (key,value)
+  unless Admission.strict stale e.ast it.blockInput.term == some (.bool true) &&
+      (Admission.BlockFootprint.check k stale e it g).isNone do
+    throw (IO.userError "stale omitted guard was accepted as the same typed readout")
   let some joint := Dependencies.checkStaticActivity k d guard | throw (IO.userError "static activity")
   let some linked := Admission.linkReader (i := inp) joint m | throw (IO.userError "reader links")
   if projection : Projected.check p e cat d u = true then
