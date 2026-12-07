@@ -23,8 +23,9 @@ The proof composes:
 
 **Boundary.**
 * The depth bound is genuine: production elaboration and lowering stop at fuel `100000`.
-* This is the lowering obligation only. The `compileWat` and pipeline compositions also need
-  `Task.parseCTree` (parser lane) and are not claimed here.
+* This is the lowering obligation only. The `compileWat` and pipeline compositions are in
+  `CTreeRoundTrip`: their parser premise is `parseCTree_holds` (`CTreeParseBack`), so they need only
+  the depth bound.
 * The result is structural, not semantic. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
