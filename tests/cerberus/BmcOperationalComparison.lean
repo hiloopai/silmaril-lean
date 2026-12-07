@@ -24,6 +24,9 @@ meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
@@ -608,6 +611,91 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "installed read-to-write same_loc cell")
   unless cell.ends == (2,1) && (checked.readWriteCell linked initStore guard).isNone do
     throw (IO.userError "installed same_loc endpoints or orientation")
+  -- Start from one fully admitted valuation of the same projected execution.
+  let some admission := Admission.decode (← fixture "admission") >>= (·.slices.head?) |
+    throw (IO.userError "admitted RF slice")
+  let some it := en.iterations[0]? | throw (IO.userError "admitted RF iteration")
+  let some ret := ReturnJoin.decode (← fixture "return") >>= (·.slices.head?) | throw (IO.userError "return")
+  let some ptr := PointerSupport.decode (← fixture "pointer") | throw (IO.userError "pointer")
+  let some payload := WritePayload.decode (← fixture "write-payload") | throw (IO.userError "payload")
+  let some exactRf := ExactRf.decode (← fixture "exact-rf") | throw (IO.userError "exact RF")
+  let inputs : Admission.Inputs := ⟨guards,bounds,ptr,locations,payload,exactRf,cat,ret,checked.execution⟩
+  let some ⟨table, admitted⟩ := (Admission.check admission en it inputs).attach |
+    throw (IO.userError "full RF admission")
+  let some links := Admission.linkReader (i := inputs) static mem | throw (IO.userError "admitted RF links")
+  let _tableOrigin := Admission.table_of_check admitted
+  let cert := Admission.sound admission en it inputs table admitted
+  let selected := (Admission.sourceAndReturn admission en it inputs table admitted
+    links.cat links.rf links.pointer links.write links.target links.compare links.ret).1
+  let av := table.valuation.rf
+  let fixed := g.metadata.fixed (TypedBranch.Prefixed.Chain.Generic.valuation a)
+  let localW := fixed.witness w
+  let some (PLift.up width) := if h : (Preexec.ids (TypedBranch.Prefixed.Chain.Generic.preexec a loc 22)).length = Branch.Rows then
+    some (PLift.up h) else none | throw (IO.userError "admitted RF carrier width")
+  let emb : ExactRf.Semantics.Event ≃ _ :=
+    ⟨Fin.cast width.symm, Fin.cast width, by intro; simp, by intro; simp⟩
+  -- The cast is valid for this fixture only after comparing the checked map
+  -- at every vertex, including the inactive store and synthesized Create.
+  let mapsEvents (f : ExactRf.Semantics.Event → _) :=
+    (List.ofFn fun j : ExactRf.Semantics.Event => k.upstreamId (f j)) ==
+      List.ofFn (fun j : ExactRf.Semantics.Event => some j.val)
+  unless mapsEvents emb && !mapsEvents (fun j => emb (if j == 2 then 5 else if j == 5 then 2 else j)) do
+    throw (IO.userError "admitted RF occurrence/Event bijection or its swapped-read control")
+  let ranked := g.liftReadSources pass
+  let localRf := ExactRf.Semantics.reindexWitness emb localW
+  let act := fun j => fixed.active (emb j)
+  let project (r : ExactRf.Semantics.Read) (j : WritePayload.Semantics.Ordinary)
+      (inv : ExactRf.Semantics.src av r = WritePayload.Semantics.row j)
+      (pick : localW.rfInv (emb (ExactRf.Semantics.readEvent r)) = emb (WritePayload.Semantics.row j))
+      (aid : (WritePayload.Semantics.store j).aid = (WritePayload.Semantics.row j).val) : IO Unit := do
+    let rd := ExactRf.Semantics.readEvent r
+    let src := WritePayload.Semantics.row j
+    let ⟨_, signed, pointerSat, _, writeSat, common, _, _⟩ := cert.1
+    let result := links.rf.reads links.pointer links.write links.target av common pointerSat writeSat signed r
+    let wrAct : WritePayload.Semantics.active av.write j = true := by
+      simpa only [WritePayload.Semantics.active, ← inv] using result.sourceActive
+    let hy := links.write.activeWrite links.target av.write writeSat signed j wrAct
+    let x := ExactRf.Semantics.primitive av r
+    let y : TypedBranch.GuardBinding.Semantics.Loaded := .specified (WritePayload.Semantics.store j).literal
+    -- These are correlations to the local metadata, not facts inferred just
+    -- from admission. Read and write operands above come from exact roots.
+    if aligned : (localRf.kind rd).isRead = true ∧ act rd = true ∧ act src = true ∧ (localRf.kind src).isWrite = decide (ExactRf.Semantics.typeAt src = .store) ∧
+        localRf.sameLoc rd src = true ∧ localRf.value.readSpecified rd = x.isSpecified ∧
+        localRf.value.integerRange rd = some
+          (decide (av.guard.int (wireName TypedBranch.GuardBinding.Semantics.Decision.minName) ≤ av.guard.field x) &&
+            decide (av.guard.field x ≤ av.guard.int (wireName TypedBranch.GuardBinding.Semantics.Decision.maxName))) ∧
+        localRf.value.unspecified rd src = !y.isSpecified ∧
+        localRf.value.readEqIndexed rd src = decide (x = y) then
+      let ⟨rdKind, rdOn, wrOn, wrKind, same, spec, range, unspec, eq⟩ := aligned
+      have readOn : PointerSupport.Semantics.active av.pnvi rd = true := by
+        change PointerSupport.Semantics.active av.pnvi (ExactRf.Semantics.readEvent r) = true
+        refine Fin.cases ?_ (fun j => ?_) r
+        · rfl
+        · have hj : j = 0 := Subsingleton.elim _ _
+          subst j
+          rfl
+      have rdGuard : av.act rd.val = act rd := (links.rf.guards av common rd).trans (readOn.trans rdOn.symm)
+      have wrGuard : av.act src.val = act src := (links.rf.guards av common src).trans (wrAct.trans wrOn.symm)
+      have locBit : av.pnvi.location.sameLoc rd.val src.val = true := by
+        simpa only [inv] using result.orderedLocation
+      have h : ExactRf.Semantics.ScalarReadSpecializes av r src localRf act :=
+        ⟨inv, (ExactRf.Semantics.reindex_selector_iff emb localW rd src).mpr pick,
+          rdKind, rdOn, rdGuard, wrGuard, links.rf.types av common src, wrKind, locBit.trans same.symm,
+          ⟨x, result.readValue, spec, range, fun _ => ⟨y, aid ▸ hy, unspec, fun _ => eq⟩⟩⟩
+      have _localAccept := (links.rf.scalarReadCheck_iff av r src localRf act h).mp (common.2 r).2
+      unless localRf.checkRead act rd do throw (IO.userError "admitted RF local read did not pass")
+    else throw (IO.userError "admitted RF metadata/scalar correlations")
+  if ranks : emb 2 = g.rankVertex a.guardRank ∧ emb 1 = g.rankVertex a.guardSource ∧
+      emb 5 = g.rankVertex a.resultRank ∧ emb 3 = g.rankVertex a.armRank then
+    project 0 0 selected.guardSource (by
+      change localW.rfInv (emb 2) = emb 1
+      rw [ranks.1, ranks.2.1]
+      exact ranked.1) rfl
+    project 1 1 selected.resultSource (by
+      change localW.rfInv (emb 5) = emb 3
+      rw [ranks.2.2.1, ranks.2.2.2]
+      exact ranked.2) rfl
+  else throw (IO.userError "admitted RF ranked endpoints")
   -- Synthetic negative control only: flip the captured application bit while
   -- preserving the endpoint terms and the installed equation receipt.
   let flipped := {e with relations := e.relations.map fun rel =>

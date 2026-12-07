@@ -44,4 +44,46 @@ admissibility only: the existing CAT controls separately
 reject the initial-source execution. The sampled test valuations are not
 claims about a second upstream solver model.
 
+### Instantiation on one admitted run
+
+A separate `BmcOperationalComparison` regression instantiates the theorem
+at the two **actually selected** sources: read `2` selects store `1`, and
+read `5` selects store `3`. `checkSample` checks the projected executions
+against the enumerator's iterations in paired order; the test takes the
+execution and enumerator iteration at index `0`. `Admission.check` uses that
+very execution and iteration. It checks function/iteration keys and linked
+queue slots, and validates the graph readouts against the certified table.
+Both proofs use `table.valuation.rf` from that single successful check;
+neither reassigns selectors or substitutes the independent scalar table.
+These joins check consistency of the supplied receipts, not their authenticity.
+
+- **Derived:** the admitted CAT result gives the two installed inverse
+  selectors. Linked RF semantics supplies guards, types, the ordered location
+  facts and wrapped read operands; linked active-write clauses supply the
+  wrapped store operands. The local rank selectors are derived from the
+  canonical passing witness and its lift.
+- **Checked by index on this fixture:** for each of the six installed Events,
+  the chosen finite embedding must be the inverse of the checked occurrence
+  map. In particular the initializer, the inactive store and both reads
+  are included. The test rejects the embedding that swaps reads `2` and `5`.
+  It then checks the four selected read/writer endpoints against the local
+  guard/result and source ranks, and compares the reindexed local role,
+  activity, directional location, specified, range and value bits with the
+  corresponding facts from the same admitted interpretation.
+- **Supplied:** the receipts, typed prepared chain, and checked local
+  model-side span/setup input. The fixture proposes the cardinality cast as
+  its embedding and checks it rather than assuming numeric ID equality.
+  None of these inputs supplies a replacement scalar table or an equality of
+  root evaluations.
+
+The first structural projection theorem still missing is a typed Event-to-
+vertex equivalence derived from `Receipt.Static`'s rooted occurrence map and
+the admitted Event inventory, with equations identifying the two read paths
+and their writer paths with the corresponding local ranks up to that map.
+It would remove the fixture's candidate cast and endpoint checks. A separate
+operand projection must then transport the admitted read/write and footprint
+facts along that equivalence to the specialized metadata. The present
+instantiation covers only the two actual selections, not hypothetical
+selectors in the admitted valuation.
+
 `BmcExactRfSemantics` also exercises both branch outcomes, alternate unused selector values, and positive isolated initial-source cases. In particular `guard=18` with `rf_inv(guard)=initial` and the no arm producing `31` satisfies the local RF/guard/pointer/write/setup slice; this is not a CAT-accepted execution. Controls reject inactive and read sources, mismatched specified reads, unspecified or out-of-range reads from the initial source, wrong ordered location, and corrupted guard/type/rval interpretations. A shifted source base still passes the isolated scalar RF formula but fails the actual pointer/base assertions. The [queued CAT trace](cerberus-bmc-cat-source.md) captures the clauses used in the next source-elimination proof. Extraction from a single revalidated enumeration model remains separate.
