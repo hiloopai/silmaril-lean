@@ -17,7 +17,7 @@ variable {p : TypedProfile.FileProjection} {fuel : Nat} {q : Selected p fuel}
 for an active read. On success return the selected installed action ID. The
 Event term and readout value are in the same pre-block term table. This does
 not establish local witness validity or agreement on other fields. -/
-def Sample.readFromSelector {k : Static g u es} {pm : Projected.Capture} {r : Enumerator.Capture}
+@[expose] def Sample.readFromSelector {k : Static g u es} {pm : Projected.Capture} {r : Enumerator.Capture}
     {cat : CatSource.Capture} {deps : Dependencies.Capture} {n : Nat}
     (s : Sample k pm r cat deps n) (choices : Choices (ids (preexec a l tid)).length)
     (read : Vertex (preexec a l tid)) : Option Nat := do

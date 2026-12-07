@@ -74,7 +74,12 @@ occurrence map. For an active captured read and active non-read source, it
 checks the `rf_inv` application against the read's Event and compares the
 retained value with the selected source's Event term in the same pre-block
 term table. This compares one witness field, not witness validity or general
-RF agreement.
+RF agreement. `Sample.readFromSelector_sound` exposes that same join as a
+proposition, and `readFromSelector_decode_encode` identifies the mapped
+source after round-tripping the supplied choices through the local
+`WitnessSmt` codec. The codec fact establishes preservation of the selector,
+not that the encoded local model satisfies a script or that an arbitrary
+satisfying local model decodes to the captured source.
 
 On the unchanged pinned sample, the lifted local witness selects the explicit
 initializer store (`1`) for the guard load (`2`). Changing only that selector

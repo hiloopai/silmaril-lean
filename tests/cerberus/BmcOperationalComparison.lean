@@ -11,7 +11,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Location.Defs
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.ReadFrom.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.ReadFrom.Thms
 meta import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
@@ -564,8 +564,11 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
   let some checked := sample m | throw (IO.userError "captured chain: sample receipt")
-  unless k.upstreamId guard == some 2 && checked.readFromSelector w guard == some 1 do
+  unless k.upstreamId guard == some 2 do throw (IO.userError "mapped guard read")
+  let some (PLift.up hselector) := if h : checked.readFromSelector w guard = some 1 then
+      some (PLift.up h) else none |
     throw (IO.userError "captured guard rf_inv did not match the local initializer-store selector")
+  let _codec := checked.readFromSelector_decode_encode w guard hselector
   -- Keep the captured model and all other witness fields. Create is a distinct
   -- active non-read Event, so the changed selector reaches the value comparison.
   let create := g.inventory.vertex 0
