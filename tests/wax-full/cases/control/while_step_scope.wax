@@ -1,0 +1,13 @@
+// An unlabelled while step shares the lowered block scope with the body.
+// A labelled stepped while keeps the body's block scope, including its continue label.
+#[export = "f"]
+fn f(n: i32) -> i32 {
+    while n : (n -= k) { let k = 1; }
+    'l: while n : (n -= 1) {
+        let inner = 2;
+        if n { br 'l; }
+        inner += 0;
+    }
+    let k = 3;
+    n + k;
+}

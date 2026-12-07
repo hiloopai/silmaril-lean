@@ -375,9 +375,26 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     checkWith h c.info (← one c') i32
     let saved ← get
     modify fun s => { s with labels := ⟨l.map (·.desc), some #[], [], false⟩ :: s.labels }
-    let (b', sb, rb) ← h.elabSeq body.desc
-    if rb && !sb.isEmpty then fail loc "a `while` body leaves values"
-    let step' ← step.mapM h.elabInstr
+    let (b', step') ← match step, l with
+      | some st, none =>
+        -- `lower_while` puts an unlabelled continue-expression in the same
+        -- block as the body (`block @ step @ br`).  Elaborating the combined
+        -- sequence keeps locals introduced by the body in scope for `step`.
+        let (all, _, _) ← h.elabSeq (body.desc ++ [st])
+        let n := body.desc.length
+        let b := all.take n
+        let some st' := all.drop n |>.head?
+          | fail loc "while step elaboration produced no instruction"
+        pure (b, some st')
+      | _, _ =>
+        -- A labelled stepped while lowers the body into an inner labelled
+        -- block.  The step is outside that block, so body locals and its label
+        -- are restored before the step is elaborated.
+        let (b, sb, rb) ← h.elabSeq body.desc
+        if rb && !sb.isEmpty then fail loc "a `while` body leaves values"
+        let step' ← step.mapM h.elabInstr
+        modify fun s => { s with locals := saved.locals }
+        pure (b, step')
     modify fun s => { s with labels := s.labels.tail, locals := saved.locals, reachable := true }
     return some <| mk (.while_ l c' step' ⟨b', body.loc⟩) #[]
   | _ => return none

@@ -1,0 +1,5 @@
+// A value left by the body cannot reach the while step or its back branch.
+fn f(n: i32) -> i32 {
+    'l: while n : (n -= 1) { 1; }
+    n;
+}
