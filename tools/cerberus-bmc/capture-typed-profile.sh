@@ -28,6 +28,7 @@ enumerator=false
 enum_probes=false
 projected=false
 projection_probes=false
+ordered=false
 return_join=false
 admission=false
 case ${1:-} in
@@ -40,7 +41,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -50,6 +51,7 @@ case ${1:-} in
     case $1 in --enumerator*|--projected*|--return|--admission|--hb-projection) enumerator=true ;; esac
     [[ $1 != --enumerator-probes ]] || enum_probes=true
     case $1 in --projected*|--return|--admission|--hb-projection) projected=true ;; esac
+    [[ $1 != --ordered ]] || ordered=true
     case $1 in --return|--admission|--hb-projection) return_join=true ;; esac
     case $1 in --admission|--hb-projection) admission=true ;; esac
     case $1 in
@@ -68,7 +70,7 @@ case ${1:-} in
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -273,6 +275,9 @@ if $projection_probes; then
 fi
 if $projected; then
   export SILMARIL_BMC_PROJECTED_V1=projected.sexp
+fi
+if $ordered; then
+  export SILMARIL_BMC_ORDERED_V1=ordered.sexp
 fi
 if $enum_probes; then
   export SILMARIL_BMC_ENUMERATOR_PROBE=enumerator-probes.txt
