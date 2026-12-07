@@ -16,6 +16,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBTreeLowerBody
 There is **no premise on the typing's type remap**: the tree's code names no type.
 
 * **Parameters and infix operators** take the steps of `KTreesLowerBody.lowerAt_lowTyped`.
+* **Rotations** (`BTree.LowTyped.rot`, the method call `a.rotl(b)`) take the existing
+  `KTreesLowerBody.lowerAt_rot`: the control lane declines the call, and the numeric-methods lane
+  lowers the receiver and the argument, then emits `rotl` / `rotr` at the receiver's type.
 * **A block** is owned by the control lane, which is first in `lanesWith`. Its declared result
   `[T]` gives the block type `T` (`blockTypeOf`, `blockType`). The body is lowered inside a
   pushed, then restored, label scope. So a typed block lowers to one unlabelled

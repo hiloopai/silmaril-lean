@@ -1948,7 +1948,8 @@ claims.
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeLowerBody` is the typed-body lowering half of
 `Task.lowerBT`. `BTree.LowTyped T t e ti` is the contract with elaboration:
-* parameters and non-rotation infix operators have `KTree.LowTyped`'s shapes;
+* parameters, non-rotation infix operators and rotations (`a.rotl(b)`) have `KTree.LowTyped`'s
+  shapes; the rotation step is the existing `KTreesLowerBody.lowerAt_rot`;
 * a block is `.block none ⟨[], [T]⟩ ⟨[j], l⟩` with a `LowTyped` body `j` and empty hints. This
   is the typed shape of `BlockElab.elabAt_block`.
 
