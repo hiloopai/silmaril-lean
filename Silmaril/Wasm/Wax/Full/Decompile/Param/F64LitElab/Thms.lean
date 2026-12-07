@@ -33,4 +33,14 @@ theorem floatMag_f64_classifier (b : BitVec 64) :
       Literal.floatType (floatMag 11 52 b.toNat) = .valtype f64 :=
   Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab.floatMag_f64_classifier b
 
+theorem checkValues_floatMag_f64 (cfg : Config) (env : ModuleEnv) (loc : Loc)
+    (s : State) (b : BitVec 64)
+    (hs : s.store = { nodes := #[.root (.valtype ⟨.f64, none⟩),
+      .root (Literal.floatType (floatMag 11 52 b.toNat))] }) :
+    ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
+      .ok ((), { s with store :=
+        { nodes := #[.root (.valtype ⟨.f64, none⟩), .root (.valtype ⟨.f64, none⟩)] } }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab.checkValues_floatMag_f64
+    cfg env loc s b hs
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.F64LitElab

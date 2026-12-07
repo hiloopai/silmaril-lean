@@ -48,4 +48,14 @@ theorem floatMag_f64_classifier (b : BitVec 64) :
     unfold Literal.floatType at h ⊢
     split at h <;> simp_all
 
+theorem checkValues_floatMag_f64 (cfg : Config) (env : ModuleEnv) (loc : Loc)
+    (s : State) (b : BitVec 64)
+    (hs : s.store = { nodes := #[.root (.valtype ⟨.f64, none⟩),
+      .root (Literal.floatType (floatMag 11 52 b.toNat))] }) :
+    ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
+      .ok ((), { s with store :=
+        { nodes := #[.root (.valtype ⟨.f64, none⟩), .root (.valtype ⟨.f64, none⟩)] } }) := by
+  exact checkValues_float_to_f64 cfg env loc s
+    (Literal.floatType (floatMag 11 52 b.toNat)) hs (floatMag_f64_classifier b)
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab
