@@ -14,6 +14,13 @@ theorem validate_sound {dag asserted table : ByteArray} {r : Result} {m : Model}
     TableHolds r.terms m r.table ∧ Replay.Holds r.terms m r.ref :=
   Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay.validate_sound h inputs
 
+/-- Only the sources collected by traversing the accepted parents of the
+closed result are required. Local discharge does not remove such sources. -/
+theorem validate_sound_on {dag asserted table : ByteArray} {r : Result} {m : Model}
+    (h : validate dag asserted table = some r) (inputs : InputsOn r.packet m r.sources) :
+    Replay.Holds r.terms m r.ref :=
+  Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay.validate_sound_on h inputs
+
 open GuardBinding.Semantics (Valuation Value)
 
 /-- Local agreement with the existing typed SMT evaluator. The operand bridge

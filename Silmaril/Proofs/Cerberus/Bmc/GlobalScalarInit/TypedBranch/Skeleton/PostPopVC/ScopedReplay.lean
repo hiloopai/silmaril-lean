@@ -25,27 +25,33 @@ private theorem lookup_mem {α : Type} {n : Nat} {e : α} {t : List (Nat × α)}
     · have hb : (n == k) = false := by simpa using he
       exact List.mem_cons_of_mem _ (ih (by simpa [List.lookup,hb] using h))
 
-private theorem available_sound {ns : Array Node} {m : Model} {t : Table} {ctx : Context}
-    (ok : Scoped.TableHolds ns m t) (local_ : Context.Holds ns m ctx) :
-    Replay.TableHolds ns m (available ctx t) := by
+private theorem available_member {t : Table} {ctx : Context} {n ref : Nat}
+    (hf : (available ctx t).lookup n = some ref) :
+    ∃ e, (n,e) ∈ t ∧ usable ctx e = true ∧ e.ref = ref := by
   induction t with
-  | nil => simp [available, Replay.TableHolds]
+  | nil => simp [available] at hf
   | cons a t ih =>
     obtain ⟨k,v⟩ := a
-    have tail := ih (fun n e h => ok n e (List.mem_cons_of_mem _ h))
-    intro n ref hf
+    have tail (h : (available ctx t).lookup n = some ref) :
+        ∃ e, (n,e) ∈ (k,v)::t ∧ usable ctx e = true ∧ e.ref = ref := by
+      obtain ⟨e,mem,u,eq⟩ := ih h
+      exact ⟨e,List.mem_cons_of_mem _ mem,u,eq⟩
     by_cases u : usable ctx v = true
     · by_cases he : n = k
       · subst n
-        simp [available,u] at hf
-        rw [← hf]
-        apply ok k v (by simp)
-        intro h hm
-        have all_ := (List.all_eq_true.mp u) h hm
-        exact local_ h (List.contains_iff_mem.mp all_)
+        exact ⟨v,by simp,u,by simpa [available,u] using hf⟩
       · have hb : (n == k) = false := by simpa using he
-        exact tail n ref (by simpa [available,u,List.lookup,hb] using hf)
-    · exact tail n ref (by simpa [available,u] using hf)
+        exact tail (by simpa [available,u,List.lookup,hb] using hf)
+    · exact tail (by simpa [available,u] using hf)
+
+private theorem inherited {p : LinkedPacket} {ns : Array Node} {m : Model} {t : Table} {ctx : Context}
+    {out n : Nat} {e : Entry} {ev : Scoped.Checked p ns t out ctx}
+    (inputs : InputsOn p m ev.dependencies) (mem : (n,e) ∈ t) (used : n ∈ ev.parents) :
+    InputsOn p m e.sources := by
+  intro s hs
+  apply inputs s
+  simp only [Scoped.Checked.dependencies,List.mem_eraseDups,List.mem_append]
+  exact .inr (List.mem_flatMap.mpr ⟨(n,e),List.mem_filter.mpr ⟨mem,List.contains_iff_mem.mpr used⟩,hs⟩)
 
 private theorem obtain_value {ns : Array Node} {m : Model} {ref : Nat} {s : SE}
     (h : Replay.Holds ns m ref) (eq : meaning ns ref = some s) : eval m s := by
@@ -54,10 +60,12 @@ private theorem obtain_value {ns : Array Node} {m : Model} {ref : Nat} {s : SE}
   cases ht
   exact h
 
-private theorem at_parent {ns : Array Node} {m : Model} {t : Table} {s : SE}
-    (earlier : Scoped.TableHolds ns m t) (p : Parent t) (ctx : Context.Holds ns m p.entry.context)
-    (eq : meaning ns p.entry.ref = some s) : eval m s :=
-  obtain_value (earlier p.ordinal p.entry (lookup_mem p.found) ctx) eq
+private theorem at_parent {p : LinkedPacket} {ns : Array Node} {m : Model} {t : Table} {s : SE}
+    {ctx : Context} {out : Nat} {ev : Scoped.Checked p ns t out ctx}
+    (earlier : SupportedTable p ns m t) (inputs : InputsOn p m ev.dependencies)
+    (e : Parent t) (used : e.ordinal ∈ ev.parents) (local_ : Context.Holds ns m e.entry.context)
+    (eq : meaning ns e.entry.ref = some s) : eval m s :=
+  obtain_value (earlier e.ordinal e.entry (lookup_mem e.found) local_ (inherited inputs (lookup_mem e.found) used)) eq
 
 private theorem left_ctx {ns : Array Node} {m : Model} {l r : Context}
     (h : Context.Holds ns m (l ++ r)) : Context.Holds ns m l :=
@@ -81,18 +89,28 @@ private theorem recognize (m : Model) (x : SE) : eval m (recognized x) ↔ (load
 private theorem negate (m : Model) (x : SE) : eval m (notTerm x) ↔ ¬ eval m x := Iff.rfl
 
 private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {out : Nat}
-    {m : Model} {ctx : Context} (ev : Scoped.Checked p ns prev out ctx) (inputs : InputsHold p m)
-    (prior : Scoped.TableHolds ns m prev) (local_ : Context.Holds ns m ctx) : Replay.Holds ns m out := by
+    {m : Model} {ctx : Context} (ev : Scoped.Checked p ns prev out ctx) (inputs : InputsOn p m ev.dependencies)
+    (prior : SupportedTable p ns m prev) (local_ : Context.Holds ns m ctx) : Replay.Holds ns m out := by
   cases ev with
-  | core checked => exact Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay.checked_sound checked inputs (available_sound prior local_)
+  | core checked =>
+      apply Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay.checked_sound_on checked
+      · intro s member
+        apply inputs s
+        simp [Scoped.Checked.dependencies,Scoped.Checked.directSources,member]
+      · intro n used ref h
+        obtain ⟨e,mem,u,rfl⟩ := available_member h
+        apply prior n e mem
+        · intro hd hm
+          exact local_ hd (List.contains_iff_mem.mp (List.all_eq_true.mp u hd hm))
+        · exact inherited (ev := .core checked) inputs mem used
   | hyp n => exact local_ (n,out) (by simp)
   | congr e x y hp hr =>
-      have same := (loaded_eq m x y).mp (at_parent prior e local_ hp)
+      have same := (loaded_eq m x y).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp)
       refine ⟨_, hr, (bool_eq m _ _).mpr ?_⟩
       rw [recognize, recognize, same]
   | conflict h e x z hn he hr =>
-      have neg := (negate m _).mp (at_parent prior h (left_ctx local_) hn)
-      have eq := (loaded_eq m _ _).mp (at_parent prior e (right_ctx local_) he)
+      have neg := (negate m _).mp (at_parent prior inputs h (by simp [Scoped.Checked.parents]) (left_ctx local_) hn)
+      have eq := (loaded_eq m _ _).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) (right_ctx local_) he)
       have hc : eval m (recognized x) := by
         rw [recognize, ← eq]
         simp [ctorTerm, loadedDenote]
@@ -107,14 +125,14 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
         have eq : pair = (localId,localRef) := by simpa using he
         subst pair
         exact ⟨_,localTerm,(negate m _).mpr neg⟩
-      exact at_parent prior e loc hp
+      exact at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
   | iffTrue e x hp hr =>
-      exact ⟨_,hr,(bool_eq m _ _).mpr ⟨fun _ => trivial, fun _ => at_parent prior e local_ hp⟩⟩
+      exact ⟨_,hr,(bool_eq m _ _).mpr ⟨fun _ => trivial, fun _ => at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp⟩⟩
   | rewriteTrue x hr =>
       exact ⟨_,hr,(bool_eq m _ _).mpr ((bool_eq m _ _).trans ⟨fun h => h.mpr trivial, fun h => ⟨fun _ => trivial, fun _ => h⟩⟩)⟩
   | mp f e x y hf he hr =>
-      exact ⟨_,hr,((bool_eq m _ _).mp (at_parent prior e (right_ctx local_) he)).mp
-        (at_parent prior f (left_ctx local_) hf)⟩
+      exact ⟨_,hr,((bool_eq m _ _).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) (right_ctx local_) he)).mp
+        (at_parent prior inputs f (by simp [Scoped.Checked.parents]) (left_ctx local_) hf)⟩
   | propositional ps result accepted =>
       apply (BooleanReplay.reify_sound result m).mp
       apply BooleanReplay.check_sound accepted
@@ -122,12 +140,14 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       obtain ⟨e, mem, rfl⟩ := List.mem_map.mp member
       apply (BooleanReplay.reify_sound e.quoted m).mpr
       apply prior e.parent.ordinal e.parent.entry (lookup_mem e.parent.found)
-      intro assumption h
-      exact local_ assumption (List.mem_flatMap.mpr ⟨e,mem,h⟩)
+      · intro assumption h
+        exact local_ assumption (List.mem_flatMap.mpr ⟨e,mem,h⟩)
+      · exact inherited (ev := .propositional ps result accepted) inputs (lookup_mem e.parent.found)
+          (List.mem_map.mpr ⟨e,mem,rfl⟩)
 
 private theorem run_sound {p : LinkedPacket} {a : Asserted.Projection} {ns : Array Node} {m : Model}
     {prev result : Table} {rows : List Scoped.Row} (h : Scoped.run p a ns prev rows = some result)
-    (inputs : InputsHold p m) (earlier : Scoped.TableHolds ns m prev) : Scoped.TableHolds ns m result := by
+    (earlier : SupportedTable p ns m prev) : SupportedTable p ns m result := by
   induction rows generalizing prev with
   | nil => simp [Scoped.run] at h; cases h; exact earlier
   | cons r rs ih =>
@@ -136,11 +156,11 @@ private theorem run_sound {p : LinkedPacket} {a : Asserted.Projection} {ns : Arr
     | some edge =>
       obtain ⟨ctx,ev⟩ := edge
       apply ih (by simpa [Scoped.run,hc] using h)
-      intro n e mem local_
+      intro n e mem local_ inputs
       rcases List.mem_cons.mp mem with he | ht
       · cases he
         exact step_sound ev inputs earlier local_
-      · exact earlier n e ht local_
+      · exact earlier n e ht local_ inputs
 
 private theorem selected {p : LinkedPacket} {ns : Array Node} {t : Table} {g : Nat}
     {r : Scoped.Result} (sel : selectGoal p ns t g = some r) :
@@ -153,9 +173,8 @@ private theorem selected {p : LinkedPacket} {ns : Array Node} {t : Table} {g : N
     obtain ⟨_, rfl⟩ := sel
     exact ⟨rfl,rfl,rfl⟩
 
-theorem validate_sound {dag asserted table : ByteArray} {r : Scoped.Result} {m : Model}
-    (h : Scoped.validate dag asserted table = some r) (inputs : InputsHold r.packet m) :
-    Scoped.TableHolds r.terms m r.table ∧ Replay.Holds r.terms m r.ref := by
+theorem validate_table {dag asserted table : ByteArray} {r : Scoped.Result} {m : Model}
+    (h : Scoped.validate dag asserted table = some r) : SupportedTable r.packet r.terms m r.table := by
   cases hp : decodeLinked true dag with
   | none => simp [Scoped.validate,hp] at h
   | some p =>
@@ -171,9 +190,19 @@ theorem validate_sound {dag asserted table : ByteArray} {r : Scoped.Result} {m :
           | none => simp [Scoped.validate,hp,ha,ac,hd,hr] at h
           | some t =>
             have s := selected (by simpa [Scoped.validate,hp,ha,ac,hd,hr] using h)
-            have sound := run_sound hr (s.1 ▸ inputs) (fun _ _ bad => nomatch bad)
-            have whole : Scoped.TableHolds r.terms m r.table := by simpa [s.2.1,s.2.2] using sound
-            exact ⟨whole, whole r.goal ⟨r.ref,[]⟩ (lookup_mem r.closedGoal) (fun _ bad => nomatch bad)⟩
+            have sound : SupportedTable p ns m t := run_sound hr (fun _ _ bad => nomatch bad)
+            simpa [s.1,s.2.1,s.2.2] using sound
       · simp [Scoped.validate,hp,ha,ac] at h
+
+theorem validate_sound_on {dag asserted table : ByteArray} {r : Scoped.Result} {m : Model}
+    (h : Scoped.validate dag asserted table = some r) (inputs : InputsOn r.packet m r.sources) :
+    Replay.Holds r.terms m r.ref :=
+  validate_table h r.goal _ (lookup_mem r.closedGoal) (fun _ bad => nomatch bad) inputs
+
+theorem validate_sound {dag asserted table : ByteArray} {r : Scoped.Result} {m : Model}
+    (h : Scoped.validate dag asserted table = some r) (inputs : InputsHold r.packet m) :
+    Scoped.TableHolds r.terms m r.table ∧ Replay.Holds r.terms m r.ref :=
+  ⟨fun n e mem local_ => validate_table h n e mem local_ (fun s _ => inputs s),
+    validate_sound_on h (fun s _ => inputs s)⟩
 
 end Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay

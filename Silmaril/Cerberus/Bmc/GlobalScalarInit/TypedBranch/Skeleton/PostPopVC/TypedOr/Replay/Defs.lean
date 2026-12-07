@@ -90,6 +90,9 @@ abbrev Entries := List (Nat × Nat)
 def InputsHold (p : LinkedPacket) (m : Model) : Prop :=
   ∀ s k t, Asserted.sourceRef p s = some k → meaning p.nodes k = some t → eval m t
 
+def InputsOn (p : LinkedPacket) (m : Model) (sources : List Asserted.Source) : Prop :=
+  ∀ s ∈ sources, ∀ k t, Asserted.sourceRef p s = some k → meaning p.nodes k = some t → eval m t
+
 def TableHolds (ns : Array Node) (m : Model) (rows : Entries) : Prop :=
   ∀ ord ref, rows.lookup ord = some ref → Holds ns m ref
 
@@ -168,6 +171,15 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Entries) (out : N
       (prior₁ : prev.lookup ord₁ = some first) (prior₂ : prev.lookup ord₂ = some second)
       (premise₁ : meaning ns first = some (eqTerm s x y)) (premise₂ : meaning ns second = some (eqTerm s y z))
       (result : meaning ns out = some (eqTerm s x z))
+
+def Checked.parents {p ns prev out} : Checked p ns prev out → List Nat
+  | .input .. => []
+  | .andElim n .. | .symm n .. => [n]
+  | .transTwo n m .. => [n,m]
+
+def Checked.sources {p ns prev out} : Checked p ns prev out → List Asserted.Source
+  | .input s .. => [s]
+  | _ => []
 
 def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Entries)
     (r : Row) : Option (Checked p ns prev r.conclusion) := do

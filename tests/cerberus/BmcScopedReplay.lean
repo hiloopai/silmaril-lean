@@ -26,6 +26,10 @@ private def rows : List Scoped.Row :=
 private def replay := Scoped.run p a nodes [] rows
 
 #guard (replay.bind fun t => t.lookup 12).map Entry.context == some [(11,5)]
+-- Local discharge removes the local hypothesis, not the installed binding.
+#guard (replay.bind fun t => t.lookup 11).map Entry.sources == some []
+#guard (replay.bind fun t => t.lookup 12).map Entry.sources == some [.slot 0]
+#guard (replay.bind fun t => t.lookup 13).map Entry.sources == some [.slot 0]
 #guard (replay.bind fun t => selectGoal p nodes t 13).isSome
 #guard !(replay.bind fun t => selectGoal p nodes t 11).isSome
 #guard !(replay.bind fun t => selectGoal p nodes t 12).isSome

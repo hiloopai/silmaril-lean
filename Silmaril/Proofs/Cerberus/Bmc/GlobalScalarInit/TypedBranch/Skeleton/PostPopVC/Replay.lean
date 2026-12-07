@@ -51,16 +51,22 @@ private theorem value {ns : Array Node} {k : Nat} {m : Model} {t : SE}
   cases hu
   exact hv
 
-theorem checked_sound {p : LinkedPacket} {ns : Array Node} {prev : Entries} {out : Nat} {m : Model}
-    (h : Checked p ns prev out) (inputs : InputsHold p m) (earlier : TableHolds ns m prev) : Holds ns m out := by
+theorem checked_sound_on {p : LinkedPacket} {ns : Array Node} {prev : Entries} {out : Nat} {m : Model}
+    (h : Checked p ns prev out) (inputs : InputsOn p m h.sources)
+    (earlier : ∀ k ∈ h.parents, ∀ r, prev.lookup k = some r → Holds ns m r) : Holds ns m out := by
   cases h with
-  | input source t href hbase outTerm => exact ⟨t, outTerm, inputs source out t href hbase⟩
+  | input source t href hbase outTerm => exact ⟨t, outTerm, inputs source (by simp [Checked.sources]) out t href hbase⟩
   | andElim ord parent xs t _ prior hp ht hi =>
-      exact ⟨t, ht, child (value (earlier ord parent prior) hp) (List.mem_of_getElem? hi)⟩
+      exact ⟨t, ht, child (value (earlier ord (by simp [Checked.parents]) parent prior) hp) (List.mem_of_getElem? hi)⟩
   | symm ord parent s x y prior hp ht =>
-      exact ⟨eqTerm s y x, ht, symm (value (earlier ord parent prior) hp)⟩
+      exact ⟨eqTerm s y x, ht, symm (value (earlier ord (by simp [Checked.parents]) parent prior) hp)⟩
   | transTwo ord₁ ord₂ first second s x y z prior₁ prior₂ hp hq ht =>
-      exact ⟨eqTerm s x z, ht, trans (value (earlier ord₁ first prior₁) hp) (value (earlier ord₂ second prior₂) hq)⟩
+      exact ⟨eqTerm s x z, ht, trans (value (earlier ord₁ (by simp [Checked.parents]) first prior₁) hp)
+        (value (earlier ord₂ (by simp [Checked.parents]) second prior₂) hq)⟩
+
+theorem checked_sound {p : LinkedPacket} {ns : Array Node} {prev : Entries} {out : Nat} {m : Model}
+    (h : Checked p ns prev out) (inputs : InputsHold p m) (earlier : TableHolds ns m prev) : Holds ns m out :=
+  checked_sound_on h (fun s _ => inputs s) (fun n _ => earlier n)
 
 private theorem cons_sound {ns : Array Node} {m : Model} {prev : Entries} {ord out : Nat}
     (h : Holds ns m out) (earlier : TableHolds ns m prev) : TableHolds ns m ((ord,out) :: prev) := by

@@ -19,6 +19,7 @@ abbrev Context := List (Nat × Nat)
 structure Entry where
   ref : Nat
   context : Context
+  sources : List Asserted.Source
   deriving DecidableEq
 
 abbrev Table := List (Nat × Entry)
@@ -28,6 +29,9 @@ def Context.Holds (ns : Array Node) (m : Model) (c : Context) : Prop :=
 
 def TableHolds (ns : Array Node) (m : Model) (rows : Table) : Prop :=
   ∀ n e, (n,e) ∈ rows → e.context.Holds ns m → Replay.Holds ns m e.ref
+
+def SupportedTable (p : LinkedPacket) (ns : Array Node) (m : Model) (rows : Table) : Prop :=
+  ∀ n e, (n,e) ∈ rows → e.context.Holds ns m → InputsOn p m e.sources → Replay.Holds ns m e.ref
 
 def usable (ctx : Context) (e : Entry) : Bool := e.context.all (fun h => ctx.contains h)
 
@@ -169,6 +173,23 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       (checked : Boolean.check (premises.map fun r => r.quoted.quoted.form) conclusion.quoted.form = true) :
       Checked p ns prev out (premises.flatMap QuotedParent.locals)
 
+def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
+  | .core e => e.parents
+  | .hyp .. | .rewriteTrue .. => []
+  | .congr e .. | .discharge e .. | .iffTrue e .. => [e.ordinal]
+  | .conflict e f .. | .mp e f .. => [e.ordinal,f.ordinal]
+  | .propositional ps .. => ps.map fun e => e.parent.ordinal
+
+def Checked.directSources {p ns prev out ctx} : Checked p ns prev out ctx → List Asserted.Source
+  | .core e => e.sources
+  | _ => []
+
+/-- Local discharge changes only the local context; every checked parent,
+including a discharged conflict, contributes its asserted support. -/
+def Checked.dependencies {p ns prev out ctx} (e : Checked p ns prev out ctx) : List Asserted.Source :=
+  (e.directSources ++ (prev.filter fun row => e.parents.contains row.1).flatMap
+    (fun row => row.2.sources)).eraseDups
+
 def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Table)
     (r : Row) : Option ((ctx : Context) × Checked p ns prev r.conclusion ctx) := do
   let out := r.conclusion
@@ -260,7 +281,7 @@ def run (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : T
     List Row → Option Table
   | [] => some prev
   | r :: rs => match certify p a ns prev r with
-    | some ⟨ctx,_⟩ => run p a ns ((r.ordinal,⟨r.conclusion,ctx⟩) :: prev) rs
+    | some ⟨ctx,e⟩ => run p a ns ((r.ordinal,⟨r.conclusion,ctx,e.dependencies⟩) :: prev) rs
     | none => none
 
 structure Result where
@@ -269,11 +290,12 @@ structure Result where
   table : Table
   goal : Nat
   ref : Nat
-  closedGoal : table.lookup goal = some ⟨ref,[]⟩
+  sources : List Asserted.Source
+  closedGoal : table.lookup goal = some ⟨ref,[],sources⟩
 
 def selectGoal (p : LinkedPacket) (ns : Array Node) (t : Table) (g : Nat) : Option Result := do
   let e ← t.lookup g
-  if h : t.lookup g = some ⟨e.ref,[]⟩ then return ⟨p,ns,t,g,e.ref,h⟩ else none
+  if h : t.lookup g = some ⟨e.ref,[],e.sources⟩ then return ⟨p,ns,t,g,e.ref,e.sources,h⟩ else none
 
 /-- The ordinal is interpreted only with the captured `Loaded_Int` schema.
 The two accessor names coincide, so their spelling alone is not a role check. -/
