@@ -380,7 +380,12 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
         -- `lower_while` puts an unlabelled continue-expression in the same
         -- block as the body (`block @ step @ br`).  Elaborating the combined
         -- sequence keeps locals introduced by the body in scope for `step`.
-        let (all, _, _) ← h.elabSeq (body.desc ++ [st])
+        -- The pinned reference accepts residual values here.  Its synthetic
+        -- zero-arity `br` follows this sequence, so those values are discarded
+        -- at the branch rather than checked at the sequence end.
+        let (all, _stack, _reach) ← h.elabSeq (body.desc ++ [st])
+        -- `seqWith` emits exactly one `TypedInstr` for each input statement,
+        -- including statement-level lowerings represented by `.sequence`.
         let n := body.desc.length
         let b := all.take n
         let some st' := all.drop n |>.head?

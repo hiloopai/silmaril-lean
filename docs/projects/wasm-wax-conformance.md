@@ -287,7 +287,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | family | title | accept | reject | crash | covers tags |
 |---|---|---|---|---|---|
 | conditional | Conditional compilation | 17 | 14 | 0 | 27 |
-| control | Control flow | 14 | 17 | 0 | 37 |
+| control | Control flow | 18 | 18 | 0 | 42 |
 | custom-descriptors | Custom descriptors | 7 | 15 | 0 | 26 |
 | exceptions | Exception handling | 11 | 11 | 0 | 20 |
 | functions | Functions, calls, imports and exports | 19 | 14 | 0 | 30 |
@@ -304,7 +304,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | tables-elem | Tables and element segments | 14 | 12 | 0 | 32 |
 | threads-wide | Threads, atomics and wide arithmetic | 7 | 12 | 0 | 18 |
 | utf8 | UTF-8 source text | 6 | 19 | 0 | 18 |
-| **total** | | **217** | **242** | **3** | |
+| **total** | | **221** | **243** | **3** | |
 
 Declared limits and recorded reference crashes:
 
