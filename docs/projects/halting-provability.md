@@ -159,15 +159,35 @@ including malformed encodings. Named analysis, schema dispatch, assignment decod
 the choice computation and the complete leaf test have Mathlib `Primrec` proofs.
 [Named analysis](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Named/Thms.lean) · [Axiom validation](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Axiom/Thms.lean)
 
-The remaining inference rules need numeric checks. A recursive certificate
-verifier must combine those checks and prove acceptance agreement with the native decoder
-and checker. The end-to-end goal is `Computable (fun code : Nat => Godel.coding.check code)`.
+### Computability of the exact check
+
+`checkStep` reads one raw certificate node, checks the local rule together with every
+annotation the native decoder reads at that node, and returns the premise queries. A query
+holds the scope size, the certificate code, the encoded context and the encoded goal. Each
+premise has a smaller certificate code, so `Primrec.nat_omega_rec'` makes the recursive
+`checkQuery` primitive recursive. `checkQuery_decode` states exact agreement with decoding
+followed by the native checker for every raw code and every native context and goal. This
+covers malformed syntax, out-of-scope indices, failed distinctness and freshness conditions,
+and shadowed names. At the closed goal bottom it gives `coding_check_primrec` and
+`coding_check_computable : Computable (fun code : Nat => Godel.coding.check code)`.
+[Numeric checker](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Checker/Defs.lean) · [Agreement and computability](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Checker/Thms.lean)
 
 `refutationSearch` minimizes the exact closed refutation check. Its domain is native
-refutability. Given the computability proof above, Lean already proves partial recursiveness
-of this minimization and uses #6097 to obtain existence of a typed blank-start table
-with the same halting condition. Concrete table bytes require an explicit search code.
-[Minimization and conditional table theorem](../../Silmaril/Computability/BusyBeaver/ZFC/Thms.lean) · [Uniform Partrec reduction](../../Silmaril/Computability/BusyBeaver/Uniform/Thms.lean) · [PR #6097](https://github.com/hiloopai/silmaril-lean/pull/6097)
+refutability. `partrec_refutationSearch` proves it partial recursive without premises, and
+`exists_blankStart_iff_refutable` uses #6097 to prove that some typed blank-start table
+halts exactly when native scoped ZFC derives bottom.
+[Minimization and table theorems](../../Silmaril/Computability/BusyBeaver/ZFC/Thms.lean) · [Uniform Partrec reduction](../../Silmaril/Computability/BusyBeaver/Uniform/Thms.lean) · [PR #6097](https://github.com/hiloopai/silmaril-lean/pull/6097)
+
+These results differ in what they provide:
+
+- **Existential table.** The table theorem is a Lean existence statement. It names no
+  table and gives no state count.
+- **Explicit table bytes.** Concrete bytes need an explicit `Nat.Partrec.Code` for the
+  search, compiled through #6146. The repository does not construct this code.
+- **Published Wade table.** The Wade ZF549 and ZF192 fixtures implement a different proof
+  checker. No theorem relates their halting to this certificate coding.
+- **Internal arithmetization.** Effectiveness of the check is a fact in Lean's metatheory.
+  It supplies no ZFC formula and no ZFC derivation.
 
 Internal arithmetization still needs concrete open formulas with the local ZFC proofs,
 the standard-model interpretation, and the derivability conditions and diagonalization
