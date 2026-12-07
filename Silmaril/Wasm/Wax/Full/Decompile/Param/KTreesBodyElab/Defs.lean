@@ -1,0 +1,101 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesCallElab.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerPrefix.Defs
+
+@[expose] public section
+
+/-! # `KTree` bodies at arbitrary source locations, and the typed tree elaboration builds
+
+* `KTree.Plain c`: `c` has no literal and no `rotl`/`rotr`. Its leaves are parameters, and its
+  inner nodes are infix operators and direct calls. This is the fragment the body theorems cover
+  so far.
+* `KTree.Shaped c i`: `i` is `c.wax` with arbitrary locations, on every node, identifier and
+  operator, and arbitrary hints, except that a call carries no `targets` hint. So `i` may come
+  from a parse.
+* `KTree.elabDepth c`: the fuel the production dispatcher spends on `c`. An infix level costs one
+  unit (`elabAt`). A call level costs two, because each argument goes through `elabCheckedAt`
+  and then `elabAt`.
+* `KTree.cellCount c` is the number of inference cells elaboration makes: one per parameter read
+  and one per call result. `KTree.cell c k` is the root's cell when the cells are numbered from
+  `k` in elaboration order. A parameter has its own cell. An infix node has its left operand's
+  cell. A call has its fresh result cell, made after both arguments.
+* `KTree.typedAt c i k`: the typed tree production elaboration returns for a shaped `i`. It keeps
+  `i`'s locations and hints, with cells numbered from `k`. A call's callee is `get f` with no
+  cells, which `Lower.Calls.classifyTyped` reads as a direct call.
+* `KFnElabs cfg E i f name L typed store`: the elaboration half of the per-function equation
+  `KFnLowers` (#9208), with the same `match` on `kfnAt i f name L`. Production
+  `elabFuncWith cfg` on the located field's parameters, results, body, location and label, run in
+  `E` without globals, returns `(typed, store)`.
+-/
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
+
+variable {t : Silmaril.Wasm.IntType}
+
+/-- No literal and no rotation. -/
+def KTree.Plain : KTree t → Prop
+  | .param _ => True
+  | .lit _ => False
+  | .bin o a b => o ≠ .rotl ∧ o ≠ .rotr ∧ a.Plain ∧ b.Plain
+  | .call _ a b => a.Plain ∧ b.Plain
+
+/-- The dispatcher fuel the tree needs below the root's own unit. -/
+def KTree.elabDepth : KTree t → Nat
+  | .param _ => 0
+  | .lit _ => 0
+  | .bin _ a b => max a.elabDepth b.elabDepth + 1
+  | .call _ a b => max a.elabDepth b.elabDepth + 2
+
+/-- The number of cells elaboration makes. -/
+def KTree.cellCount : KTree t → Nat
+  | .param _ => 1
+  | .lit _ => 1
+  | .bin _ a b => a.cellCount + b.cellCount
+  | .call _ a b => a.cellCount + b.cellCount + 1
+
+/-- The root's cell, with cells numbered from `k`. -/
+def KTree.cell : KTree t → Nat → Nat
+  | .param _, k => k
+  | .lit _, k => k
+  | .bin _ a _, k => a.cell k
+  | .call _ a b, k => k + a.cellCount + b.cellCount
+
+/-- `i` is `c.wax` with arbitrary locations and hints (no `targets` hint on a call). -/
+inductive KTree.Shaped : KTree t → Instr Loc → Prop
+  | param (k : Fin 2) (x : Ident) (info : Loc) (hints : Hints)
+      (hx : x.desc = Convert.localName k.val) :
+      KTree.Shaped (.param k) (.mk (.get x) info hints)
+  | bin (o : Silmaril.Wasm.IntBinOp) (a b : KTree t) (op : Located BinOp) (ia ib : Instr Loc)
+      (info : Loc) (hints : Hints) (hop : Convert.intBinOp o = some op.desc)
+      (ha : KTree.Shaped a ia) (hb : KTree.Shaped b ib) :
+      KTree.Shaped (.bin o a b) (.mk (.binOp op ia ib) info hints)
+  | call (j : Nat) (a b : KTree t) (f : Ident) (cinfo : Loc) (chints : Hints) (ia ib : Instr Loc)
+      (info : Loc) (hints : Hints) (hf : f.desc = Convert.funcName j)
+      (htg : hints.targets = none) (ha : KTree.Shaped a ia) (hb : KTree.Shaped b ib) :
+      KTree.Shaped (.call j a b) (.mk (.call (.mk (.get f) cinfo chints) [ia, ib]) info hints)
+
+/-- The typed tree for a shaped `i`, keeping `i`'s locations and hints, cells numbered from `k`. -/
+def KTree.typedAt : KTree t → Instr Loc → Nat → TypedInstr
+  | .param _, .mk (.get x) info hints, k => .mk (.get x) (annot #[k] info) hints
+  | .bin _ a b, .mk (.binOp op ia ib) info hints, k =>
+    .mk (.binOp op (a.typedAt ia k) (b.typedAt ib (k + a.cellCount))) (annot #[a.cell k] info)
+      hints
+  | .call _ a b, .mk (.call (.mk (.get f) cinfo chints) [ia, ib]) info hints, k =>
+    .mk (.call (.mk (.get f) (annot #[] cinfo) chints)
+        [a.typedAt ia k, b.typedAt ib (k + a.cellCount)])
+      (annot #[k + a.cellCount + b.cellCount] info) hints
+  | _, _, _ => .mk .nop (annot #[] Loc.dummy) {}
+
+/-- The elaboration half of `KFnLowers`: production elaboration of function `i`'s located field. -/
+def KFnElabs (cfg : Config) (E : ModuleEnv) (i : Nat) (f : KFn) (name : String) (L : KFnLocs)
+    (typed : List TypedInstr) (store : Store) : Prop :=
+  match (kfnAt i f name L).desc with
+  | .func _ _ (some s) (label, body) _ =>
+    Elab.run { E with globals := [] }
+      (elabFuncWith cfg (s.params.map (·.desc)) s.results body L.field label) = .ok (typed, store)
+  | _ => False
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param
