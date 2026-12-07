@@ -13,7 +13,7 @@ private theorem freeze_eq {n : Nat} (r : Matrix n) : (freeze r).1 = r := by
   funext a b
   exact tabulate_apply _ _ _
 
-private theorem close_eq {n : Nat} (r : Matrix n) (ks : List (Fin n)) :
+theorem close_eq {n : Nat} (r : Matrix n) (ks : List (Fin n)) :
     (close r ks).1 = r.closeThrough ks := by
   induction ks with
   | nil => rfl

@@ -1,0 +1,99 @@
+module
+
+public import Silmaril.Cerberus.Bmc.Cat.Closure.Rank.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Defs
+
+@[expose] public section
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse
+
+open Cat
+open ExactRf.Semantics (Value)
+open GuardBinding.Semantics.Decision (wireName)
+
+/-- A source-driven local interpretation, deliberately not an admitted table
+or a total model of the installed solver. -/
+structure Extension where
+  active : V → Bool
+  read : V → Bool
+  inverse : V → V
+  ordinary : String → Option (Matrix Branch.Rows)
+  noThinAirClock : V → Int
+
+/-- Neither the term table nor an observed clock/relation cell is an input.
+`inverse` is the source witness's selector, not the installed selector. -/
+def build {n : Nat} (η : Env n) (e : V ≃ Fin n) (inverse : Fin n → Fin n) : Option Extension := do
+  let bs ← (Cached.evalBindings η RC11.program).toOption
+  let sb ← bs.lookup (.ordinary "sb")
+  if !emptyScFence η then none else
+  let step : Matrix n := fun a b => sb a b || η.rel .rf a b
+  let rank := (step.guard η.active).predecessorRank
+  return {
+    active := fun a => η.active (e a)
+    read := fun a => η.set .r (e a)
+    inverse := fun a => e.symm (inverse (e a))
+    ordinary := fun key => (bs.lookup (.ordinary key)).map (fun m a b => m (e a) (e b))
+    noThinAirClock := fun a => rank (e a) }
+
+def bindingNames : List (String × String) :=
+  [("hb!177","hb"), ("eco!174","eco"), ("sb!183","sb"), ("fr!175","fr"), ("mo!176","mo"),
+    ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb")]
+
+def eventOf (i : Nat) : Option V := if h : i < Branch.Rows then some ⟨i,h⟩ else none
+
+/-- Only ordinary-fragment leaves are interpreted. The three PSC helper
+cells are false for this SC cut; their actual defining roots are still tested.
+An unused SC clock is given a total value, not imported from the model. -/
+def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op nm s args =>
+  match op,args with
+  | "uninterpreted", [.event i] => do
+    let a ← eventOf i
+    if nm == wireName "guard!162" && s == .bool then return .bool (x.active a)
+    else if nm == wireName "etype!161" && s == ExactRf.eventType then
+      return .eventType (if x.read a then .load else .store)
+    else if nm == wireName "rf_inv!155" && s == ExactRf.event then return .event (x.inverse a).val
+    else if nm == wireName "sb_rf!184" && s == .int then return .int (x.noThinAirClock a)
+    else if nm == wireName "sc!185" && s == .int then return .int 0
+    else none
+  | "uninterpreted", [.event i,.event j] => do
+    if s != .bool then none else
+    let a ← eventOf i
+    let b ← eventOf j
+    if ["psc!167","psc_base!169","psc_f!168"].any (fun k => wireName k == nm) then return .bool false
+    else
+      let (_,key) ← bindingNames.find? (fun (symbol,_) => wireName symbol == nm)
+      let m ← x.ordinary key
+      return .bool (m a b)
+  | "uninterpreted", _ => none
+  | "false", [] => if s == .bool then some (.bool false) else none
+  | "lt", [.int a,.int b] => if s == .bool then some (.bool (decide (a < b))) else none
+  | _,_ =>
+    if ["true","constructor","and","or","not","eq","implies"].contains op then
+      ExactRf.Semantics.apply Admission.extension.rf op nm s args
+    else none
+
+abbrev Root := CatSource.Entry
+
+def roots (c : CatSource.Capture) : List Root := c.entries.filter (fun x => families.contains x.key)
+
+def shape (c : CatSource.Capture) (r : Root) : Bool :=
+  (template c r.key r.fromAid r.toAid).any (ExactRf.matchesTree c.rf.ast 56 r.term)
+
+def indexed (c : CatSource.Capture) (en : Enumerator.Capture) : Bool :=
+  let ids := List.range Branch.Rows
+  let wanted := (diagonals.flatMap fun k => ids.map fun a => (k,a,a)) ++
+    ((equations ++ orders).flatMap fun k => ids.flatMap fun a => ids.map fun b => (k,a,b))
+  MemoryAssertions.tablesOk c.rf.ast && Enumerator.check en && Enumerator.agreesCat en c &&
+  ((roots c).map CatSource.Entry.ends).isPerm wanted && (roots c).all fun r =>
+    r.slots.isSome && shape c r
+
+/-- Composition uses already-matched root templates and the source algebra
+on their actual referenced leaves. This needs no solver invocation or sidecar
+Boolean/clock observations. -/
+def proveTemplates (c : CatSource.Capture) (x : Extension) : Bool :=
+  (roots c).all fun r => (template c r.key r.fromAid r.toAid).any fun tree =>
+    ExactRf.Semantics.evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)
+
+def Holds (c : CatSource.Capture) (x : Extension) : Prop :=
+  ∀ r ∈ roots c, ExactRf.Semantics.evalWith (algebra x) c.rf.ast 56 r.term = some (.bool true)
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

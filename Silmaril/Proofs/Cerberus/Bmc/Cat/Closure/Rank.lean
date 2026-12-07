@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Cerberus.Bmc.Cat.Closure.Thms
+public import Silmaril.Cerberus.Bmc.Cat.Closure.Rank.Defs
+import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 
 public section
 namespace Silmaril.Proofs.Cerberus.Bmc.Cat.Closure.Rank
@@ -25,5 +27,19 @@ theorem noCycle_of_partialRank {n : Nat} (m : Matrix n) (rank : Fin n → Option
   obtain ⟨x,y,hx,hy,hlt⟩ := increase cycle
   cases Option.some.inj (hx.symm.trans hy)
   exact Int.lt_irrefl _ hlt
+
+theorem predecessorRank_strict {n : Nat} (m : Matrix n)
+    (acyclic : ∀ a, ¬ Relation.TransGen m.Holds a a) {a b : Fin n} (edge : m.Holds a b) :
+    m.predecessorRank a < m.predecessorRank b := by
+  let preds (q : Fin n) := Finset.univ.filter fun p => m.plus p q = true
+  simp only [Matrix.predecessorRank, Cached.close_eq, Vector.getElem_ofFn]
+  change (preds a).card < (preds b).card
+  have path (p q : Fin n) : p ∈ preds q ↔ Relation.TransGen m.Holds p q := by
+    simpa only [preds, Finset.mem_filter, Finset.mem_univ, true_and, Matrix.Holds] using m.plus_iff p q
+  apply Finset.card_lt_card
+  apply Finset.ssubset_iff_subset_ne.mpr
+  refine ⟨fun p hp => (path p b).mpr (((path p a).mp hp).tail edge), ?_⟩
+  intro eq
+  exact acyclic a ((path a a).mp (eq ▸ (path a b).mpr (.single edge)))
 
 end Silmaril.Proofs.Cerberus.Bmc.Cat.Closure.Rank

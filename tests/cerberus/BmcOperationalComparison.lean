@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
@@ -747,6 +748,24 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   unless w.clock (emb 5) != observedReadClock do
     throw (IO.userError "expected a different canonical local read clock")
   let η := g.candidateEnv w false
+  -- The reverse interpretation has no model-readout input, even for the clocks.
+  let sourceInv := (g.candidate w).witness.rfInv
+  let some ⟨ex, builtEx⟩ := (Admission.OrdinaryVerdicts.Reverse.build η emb sourceInv).attach |
+    throw (IO.userError "source-driven ordinary extension")
+  unless (Cat.vertices Branch.Rows).map ex.noThinAirClock == [0,1,2,3,0,4] do
+    throw (IO.userError "unexpected source predecessor clocks")
+  if hi : Admission.OrdinaryVerdicts.Reverse.indexed full allEnum = true then
+    if ht : Admission.OrdinaryVerdicts.Reverse.proveTemplates full ex = true then
+      have _reverse := Admission.OrdinaryVerdicts.Reverse.extension_of_checks η emb sourceInv
+        full allEnum ex builtEx hi ht
+      pure ()
+    else throw (IO.userError "source interpretation does not satisfy ordinary templates")
+  else throw (IO.userError "reverse ordinary queue index")
+  let badInv j := if j == emb 2 then emb 3 else sourceInv j
+  let some badEx := Admission.OrdinaryVerdicts.Reverse.build η emb badInv |
+    throw (IO.userError "unexpected failure before checking reverse RF control")
+  unless !Admission.OrdinaryVerdicts.Reverse.proveTemplates full badEx do
+    throw (IO.userError "future source RF accepted by reverse ordinary templates")
   let agree := Admission.PrimitiveAgreement.check links.exactLink eco ee ei ea eiData et
   if ok : agree emb η = true then
     have _primitives := Admission.PrimitiveAgreement.agreement_of_check
