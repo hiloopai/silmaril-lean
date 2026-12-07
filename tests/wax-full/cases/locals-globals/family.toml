@@ -192,3 +192,36 @@ file = "compound_hole_block.wax"
 expect = "accept"
 covers = ["holes", "compound-assign", "block"]
 note = "A compound assignment whose right-hand side is a block with its own holes: they take the block's own values, so the target read before the block does not make them out of order."
+
+[[case]]
+file = "call_callee_after_args.wax"
+expect = "accept"
+covers = ["non-null", "local-init", "call-ref", "assign-tee"]
+note = "A call_ref callee reads a local its argument tees (direct and nested call): the callee is emitted after the arguments."
+
+[[case]]
+file = "reject_call_callee_write.wax"
+expect = "reject"
+error = "has not been initialized"
+covers = ["non-null", "local-init", "call-ref", "assign-tee"]
+note = "A tee in the callee is not visible to the arguments, which run first."
+
+[[case]]
+file = "reject_call_arg_order.wax"
+expect = "reject"
+error = "has not been initialized"
+covers = ["non-null", "local-init", "call-ref"]
+note = "An argument cannot read a local a later argument initializes."
+
+[[case]]
+file = "call_indirect_index_after_args.wax"
+expect = "accept"
+covers = ["non-null", "local-init", "call-indirect", "assign-tee"]
+note = "A call_indirect table index reads a local its argument tees: the index is emitted after the arguments."
+
+[[case]]
+file = "reject_call_indirect_index_write.wax"
+expect = "reject"
+error = "has not been initialized"
+covers = ["non-null", "local-init", "call-indirect", "assign-tee"]
+note = "A tee in the table index is not visible to the arguments, which run first."

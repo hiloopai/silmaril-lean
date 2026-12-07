@@ -1,0 +1,11 @@
+// A call_indirect table index is emitted after the arguments: it may read a non-null local an argument initializes.
+type FT = fn(&FT);
+table other: &?func [1];
+table t: &?func [1];
+elem e: &?func @ t[0] = [h];
+fn h(x: &FT) {}
+#[export = "f"]
+fn f(g: &FT) {
+    let k: &FT;
+    (t[k is &FT] as &?FT)((k := g));
+}

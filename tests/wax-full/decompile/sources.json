@@ -839,6 +839,20 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "locals-globals/call_callee_after_args.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_indirect_index_after_args.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "locals-globals/compound_assign.wax": {
   "custom": "ok",
   "faithful": "bytes",

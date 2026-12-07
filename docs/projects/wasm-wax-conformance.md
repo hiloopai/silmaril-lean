@@ -295,7 +295,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | hints-metadata | Hints and metadata | 10 | 10 | 0 | 23 |
 | lexical | Lexical structure | 10 | 11 | 0 | 21 |
 | literals | Literals | 15 | 16 | 0 | 22 |
-| locals-globals | Locals and globals | 12 | 16 | 1 | 31 |
+| locals-globals | Locals and globals | 14 | 19 | 1 | 34 |
 | memory-data | Memories and data segments | 15 | 15 | 1 | 41 |
 | operators | Operators and conversions | 13 | 13 | 0 | 40 |
 | simd | SIMD (v128) | 13 | 10 | 1 | 34 |
@@ -304,7 +304,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | tables-elem | Tables and element segments | 14 | 12 | 0 | 32 |
 | threads-wide | Threads, atomics and wide arithmetic | 7 | 12 | 0 | 18 |
 | utf8 | UTF-8 source text | 6 | 19 | 0 | 18 |
-| **total** | | **219** | **240** | **3** | |
+| **total** | | **221** | **243** | **3** | |
 
 Declared limits and recorded reference crashes:
 

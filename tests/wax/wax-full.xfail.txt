@@ -10,3 +10,7 @@ literals/int-huge-to-f64-overflow.wax accept the reference encodes an out-of-ran
 literals/nan-payload-overflow.wax accept the reference accepts a NaN payload wider than the f64 significand; wax-lean rejects it (as WAT does)
 literals/nan-zero-payload.wax accept the reference accepts nan:0x0, which is not a NaN; wax-lean rejects it (as WAT does)
 utf8/identifiers-unicode.wax accept non-ASCII identifiers are rejected (documented divergence: no XID tables)
+# Temporary, until the fragment reports a call through a function reference as `unsupported:`
+# (it fails in the parser with "statement too deeply nested"). Remove when it passes or
+# becomes unsupported (an XPASS or an unsupported case then fails the run).
+locals-globals/call_callee_after_args.wax accept the fragment rejects a call through a function reference with "statement too deeply nested" (parser fuel), not as unsupported; upstream accepts
