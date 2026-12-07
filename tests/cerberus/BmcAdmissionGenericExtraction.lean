@@ -17,7 +17,9 @@ private meta def strictDecode {tc : TypedBranch.Capture} {o : Observations} {fir
     let uid ← oldId a
     let .int z ← t.get (wireName "co_clk!153") (Admission.eventVec uid) | none
     return z).mapM id
-  return (values, {masked with clock := fun a => clocks[a.val]?.getD 0})
+  if h : clocks.length = Branch.Rows then
+    return (values, {masked with clock := fun a => clocks.get ⟨a.val, by omega⟩})
+  else none
 #eval show IO Unit from do
   let some a := Admission.decode (← fixture "admission") | throw (IO.userError "admission")
   let some s := a.slices.head? | throw (IO.userError "slice")
@@ -56,7 +58,10 @@ private meta def strictDecode {tc : TypedBranch.Capture} {o : Observations} {fir
     IO.println "cached ConcreteRC11 checked report accepted, entering cached extraction"
     match GenericExtraction.Cached.extract k.shape.preexec values candidate false with
     | .ok (.execution view) =>
-      IO.println s!"extracted actions={view.preexec.actions.length} rf={view.witness.rf.length} co={view.witness.mo.length} raceFree={view.raceFree}"
+      unless view.preexec.actions.length == 4 && view.witness.rf == [(21,22),(23,25)] &&
+          view.witness.mo == [(21,23)] && view.raceFree do
+        throw (IO.userError "cached extraction output changed")
+      IO.println "extracted exact actions=4 rf=2 co=1 raceFree=true"
       IO.println s!"rf={choices.rf 0},{choices.rf 1},{choices.rf 2},{choices.rf 3},{choices.rf 4},{choices.rf 5}; clock={choices.clock 0},{choices.clock 1},{choices.clock 2},{choices.clock 3},{choices.clock 4},{choices.clock 5}"
       let badRf := {choices with rf := fun a => if a == 2 then 4 else choices.rf a}
       let badClock := {choices with clock := fun a => if a == 3 then 0 else choices.clock a}
@@ -64,8 +69,8 @@ private meta def strictDecode {tc : TypedBranch.Capture} {o : Observations} {fir
         false (Cat.Cached.run · Cat.RC11.program)
       let badClockRun := ConcreteRC11.runWith k.shape.preexec values (k.shape.candidate 0 values badClock)
         false (Cat.Cached.run · Cat.RC11.program)
-      unless match badRfRun with | .ok .witnessRejected | .error _ => true | _ => false do
+      unless match badRfRun with | .ok .witnessRejected => true | _ => false do
         throw (IO.userError "negative control: changed RF was accepted")
-      unless match badClockRun with | .ok .witnessRejected | .error _ => true | _ => false do
+      unless match badClockRun with | .ok .witnessRejected => true | _ => false do
         throw (IO.userError "negative control: changed clock was accepted")
     | _ => throw (IO.userError "extraction rejected candidate")
