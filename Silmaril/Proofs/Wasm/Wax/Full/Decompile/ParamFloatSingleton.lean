@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstElabFrame.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatCompile.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.NumZero.Thms
 
 @[expose] public section
 
@@ -151,5 +152,21 @@ theorem seq_single_float_f32_mag (cfg : Config) (b : BitVec 32) (loc : Loc) (hin
       st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
       st'.reachable = true := by
   exact seq_single_float_f32 cfg (floatMag 8 23 b.toNat) loc hints env st ht hholes _hargs
+
+theorem floatType_zero : Literal.floatType "0x0p+0" = .float := by
+  simp [Literal.floatType, Literal.isFloat32, floatMag, Decompile.Convert.floatMagnitude,
+    Literal.finiteParts, Literal.splitAt, Literal.digits, Literal.digitVal, Literal.expo,
+    Literal.scaled]
+
+theorem seq_single_float_f32_zero (cfg : Config) (loc : Loc) (hints : Hints)
+    (env : ModuleEnv) (st : State) (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
+    ∃ st', ((seqWith (elabWith cfg) [.mk (.float "0x0p+0") loc hints]
+      (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run st =
+      .ok (([.mk (.float "0x0p+0") ⟨#[st.store.nodes.size], loc⟩ hints],
+        #[st.store.nodes.size], true), st') ∧
+      st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
+      st'.reachable = true := by
+  simpa using
+    (seq_single_float_f32 cfg "0x0p+0" loc hints env st floatType_zero hholes _hargs)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton

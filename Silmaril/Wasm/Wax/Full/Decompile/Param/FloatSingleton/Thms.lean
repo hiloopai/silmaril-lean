@@ -37,6 +37,17 @@ theorem seq_single_float_f32_mag (cfg : Config) (b : BitVec 32) (loc : Loc) (hin
   Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.seq_single_float_f32_mag
     cfg b loc hints env st ht hholes _hargs
 
+theorem seq_single_float_f32_zero (cfg : Config) (loc : Loc) (hints : Hints)
+    (env : ModuleEnv) (st : State) (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
+    ∃ st', ((seqWith (elabWith cfg) [.mk (.float "0x0p+0") loc hints]
+      (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run st =
+      .ok (([.mk (.float "0x0p+0") ⟨#[st.store.nodes.size], loc⟩ hints],
+        #[st.store.nodes.size], true), st') ∧
+      st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
+      st'.reachable = true :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.seq_single_float_f32_zero
+    cfg loc hints env st hholes _hargs
+
 theorem checkValues_float_to_f32 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s : State)
     (hs : s.store = { nodes := #[.root (.valtype ⟨.f32, none⟩), .root .float] }) :
     ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
