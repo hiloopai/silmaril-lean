@@ -2,6 +2,7 @@ module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonTid.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Race.Extraction.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -504,6 +505,7 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
 
 set_option maxRecDepth 2048 in
+open Admission.OrdinaryVerdicts.Reverse.Race in
 private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (prepared : Prepared c file seed base)
     (u : Upstream) (es : List Emission) (m : Projected.Capture) : IO Unit := do
@@ -1024,6 +1026,13 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       !Admission.OrdinaryVerdicts.Reverse.CommonTid.indexed {tid with cat := misplaced} &&
       !Admission.OrdinaryVerdicts.Reverse.CommonTid.checkPartition wrongInitial emb do
     throw (IO.userError "Common TID accepted wrong numeric label, queue slot or initial partition")
+  let some raceProjection := Projected.decode (← fixture "race-rows-projected") |
+    throw (IO.userError "co-captured race projection")
+  unless Projected.check raceProjection raceQueue raceCapture deps u do
+    throw (IO.userError "co-captured CAT/queue/projection agreement")
+  let [raceView] := raceProjection.executions | throw (IO.userError "race projection iteration count")
+  unless Extraction.select [1,2] [((0,1),true),((2,0),true),((1,2),false),((2,1),true)] == [(2,1)] do
+    throw (IO.userError "race projection filter or polarity")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -1108,8 +1117,34 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                       if htnum : Admission.OrdinaryVerdicts.Reverse.CommonTid.checkSource tid ex = true then
                                         have tidRace := Admission.OrdinaryVerdicts.Reverse.CommonTid.joint_of_build
                                           builtEx hpart hmem hi (w.clock ∘ emb) tid races htidx htnum hrace
-                                        have _together := And.intro _joint tidRace
-                                        pure ()
+                                        match hrel : raceView.relation "ub" (wireName "race") with
+                                        | none => throw (IO.userError "missing race relation")
+                                        | some r =>
+                                          let x := Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex (w.clock ∘ emb)
+                                          let some cell := r.cells.find? (fun c => c.ends == (1,2)) |
+                                            throw (IO.userError "race mutation cell missing")
+                                          let flipped := {cell with bit := !cell.bit}
+                                          let cells := r.cells.map fun c => if c.ends == cell.ends then flipped else c
+                                          let changed := {r with cells := cells, returned := some [(1,2)]}
+                                          let relations := raceView.relations.map fun v =>
+                                            if v.keys == r.keys then changed else v
+                                          let changedView := {raceView with raceFree := false, relations := relations}
+                                          unless !cell.bit && !Extraction.cellCheck raceView races x flipped &&
+                                              Extraction.sourceReport η emb races x == some [] &&
+                                              r.returned == some [] && raceView.raceFree &&
+                                              Projected.checkExecution changedView &&
+                                              !Extraction.check changedView races x changed η emb do
+                                            throw (IO.userError "changed race readout was not rejected by source agreement")
+                                          if hread : Extraction.check raceView races x r η emb = true then
+                                            have threads : checkThreads η = true := by
+                                              simp only [Admission.OrdinaryVerdicts.Reverse.CommonTid.checkPartition,
+                                                Bool.and_eq_true] at hpart
+                                              exact hpart.2
+                                            have extracted := Extraction.joint_of_build builtEx threads
+                                              hmem hi (w.clock ∘ emb) races raceView r hrace hrel hread
+                                            have _together := And.intro _joint (And.intro tidRace extracted)
+                                            pure ()
+                                          else throw (IO.userError "race extraction source correspondence")
                                       else throw (IO.userError "Common TID literal or typed endpoint")
                                     else throw (IO.userError "Common TID queue attachment")
                                   else throw (IO.userError "race/conflict inventory or dependency wiring")
