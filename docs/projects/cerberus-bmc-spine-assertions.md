@@ -88,9 +88,10 @@ then produces a proof that the reported extracted result equals that Raw
 operand, using `Converter.return_of_read`. Changing just the extracted
 integer or the independent input makes the checker fail. The four wrap
 locals have no strict ground readings on this in-range path; their entries
-are explicitly `unobserved`. Lean replay checks two extensions for those
-unobserved inputs; those values are not observations or Z3 model
-completion. No modulo assertion is added or used.
+are explicitly `unobserved`. The Lean regression checks two arbitrary
+extensions for those inputs; this is not a universal extension result.
+The extension values are not observations or Z3 model completion. No
+modulo assertion is added or used.
 
 Compare the v3 sidecar with
 `tests/cerberus/fixtures/lifetime-load-kill-spine-assertions-v3.sexp` and build
