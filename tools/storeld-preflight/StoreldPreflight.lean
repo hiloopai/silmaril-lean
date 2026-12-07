@@ -3,13 +3,19 @@ module
 import Silmaril.Elf.Link.Storeld.Cli.Defs
 import Silmaril.Elf.Link.Storeld.SysLoader.Sha256
 import Silmaril.Elf.Link.Storeld.Preflight.ExampleDefs
+import Silmaril.Elf.Link.Storeld.Admission.Codec.Defs
+import Silmaril.Elf.Link.Storeld.Admission.ExampleDefs
+import Std.Time
 
 /-!
 # `storeld-preflight`: verified preflight before unmodified upstream `storeld-run`
 
 ```text
 storeld-preflight [--check-only] [--stats] [--root-sha256 HEX] [--loader PATH]
-                  [--fs-root DIR [--unsafe-fs-root-dispatch]] [--] ROOT [ARGS...]
+                  [--fs-root DIR [--unsafe-fs-root-dispatch]]
+                  [--kairos-store FILE --kairos-cert FILE
+                   --chronos-store FILE --chronos-cert FILE [--now UNIX_SEC]]
+                  [--] ROOT [ARGS...]
 storeld-preflight --dump-fixtures DIR
 ```
 
@@ -40,8 +46,22 @@ itself, so the flag is limited to `--check-only` unless
 `--unsafe-fs-root-dispatch` is also given. The tests use that flag with
 fake loaders.
 
+Admission: with the four admission files the tool evaluates
+`Cli.dispatchAdmitted SysLoader.sha256 … Mtc.sha256Hash` instead, which runs
+`Admission.check`: the preflight, then the Kairos plane (the root image's digest
+is in the proof log under a live checker epoch), then the Chronos plane (it is
+in the operational log, unpruned, unrevoked, valid at `--now` under a fresh
+landmark). The files use the canonical formats of `Admission.Codec`. Witnesses
+are Merkle inclusion proofs into landmarks the trust stores pin: no signature
+is checked, so the trust stores are the trust anchor and must reach the host
+over an authenticated channel. `--now` defaults to the system wall clock.
+Giving some admission flags but not all four files is a usage error (2). An
+admission file that cannot be read or does not decode exits 126, as does every
+Kairos or Chronos refusal. Diagnostics name the plane: `preflight:`,
+`kairos:` or `chronos:`. No admission failure starts the loader.
+
 Exit codes: 0 (check passed, or the loader's status), 2 (usage), 126/127
-(preflight or snapshot rejection).
+(preflight or snapshot rejection), 126 (admission material or refusal).
 -/
 
 open Silmaril.Elf.Link.Storeld
@@ -57,7 +77,10 @@ def maxFileBytes : Nat := 1024 * 1024
 
 def usage : String :=
   "usage: storeld-preflight [--check-only] [--stats] [--root-sha256 HEX] [--loader PATH]\n" ++
-  "                         [--fs-root DIR [--unsafe-fs-root-dispatch]] [--] ROOT [ARGS...]\n" ++
+  "                         [--fs-root DIR [--unsafe-fs-root-dispatch]]\n" ++
+  "                         [--kairos-store FILE --kairos-cert FILE\n" ++
+  "                          --chronos-store FILE --chronos-cert FILE [--now UNIX_SEC]]\n" ++
+  "                         [--] ROOT [ARGS...]\n" ++
   "       storeld-preflight --dump-fixtures DIR\n"
 
 structure Options where
@@ -70,6 +93,11 @@ structure Options where
   dump : Option String := none
   root : Option String := none
   args : List String := []
+  kairosStore : Option String := none
+  kairosCert : Option String := none
+  chronosStore : Option String := none
+  chronosCert : Option String := none
+  now : Option Nat := none
 
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
@@ -96,6 +124,13 @@ def digestHex (d : Digest) : String :=
     let s := String.ofList (Nat.toDigits 16 b)
     if s.length < 2 then "0" ++ s else s
 
+/-- Decimal UNIX seconds that fit `uint64`. -/
+def parseSeconds (s : String) : Option Nat :=
+  if !s.isEmpty && s.length ≤ 20 && s.all Char.isDigit then
+    let n := s.foldl (fun n c => 10 * n + (c.toNat - '0'.toNat)) 0
+    if n < 2 ^ 64 then some n else none
+  else none
+
 def parseArgs : Options → List String → Except String Options
   | o, [] => .ok o
   | o, "--" :: rest =>
@@ -112,6 +147,14 @@ def parseArgs : Options → List String → Except String Options
   | o, "--loader" :: path :: rest => parseArgs { o with loader := some path } rest
   | o, "--fs-root" :: dir :: rest => parseArgs { o with fsRoot := some dir } rest
   | o, "--dump-fixtures" :: dir :: rest => parseArgs { o with dump := some dir } rest
+  | o, "--kairos-store" :: file :: rest => parseArgs { o with kairosStore := some file } rest
+  | o, "--kairos-cert" :: file :: rest => parseArgs { o with kairosCert := some file } rest
+  | o, "--chronos-store" :: file :: rest => parseArgs { o with chronosStore := some file } rest
+  | o, "--chronos-cert" :: file :: rest => parseArgs { o with chronosCert := some file } rest
+  | o, "--now" :: secs :: rest =>
+    match parseSeconds secs with
+    | some n => parseArgs { o with now := some n } rest
+    | none => .error s!"--now expects decimal UNIX seconds below 2^64, got '{secs}'"
   | o, arg :: rest =>
     if arg.startsWith "-" then .error s!"unknown or incomplete option '{arg}'"
     else .ok { o with root := some arg, args := rest }
@@ -133,6 +176,37 @@ def describe : Preflight.Error → String
   | .noEntry => "root image has no entry point"
   | .cycle => "reference graph has a cycle"
   | .binding => "slot, path, digest or export binding check failed"
+
+open Admission in
+def describeKairos : Kairos.Error → String
+  | .unknownLandmark => "unknown landmark"
+  | .invalidSubtree => "landmark is not a valid subtree"
+  | .unencodable => "entry does not fit the leaf format"
+  | .badProof => "inclusion proof does not reach the landmark"
+  | .rootMismatch => "entry is for another root image"
+  | .retiredEpoch e => s!"retired epoch {e}"
+  | .claimMismatch => "claim is not the required claim"
+
+open Admission in
+def describeChronos : Chronos.Error → String
+  | .unknownLandmark => "unknown landmark"
+  | .invalidSubtree => "landmark is not a valid subtree"
+  | .unencodable => "entry does not fit the leaf format"
+  | .pruned i m => s!"pruned index {i} < {m}"
+  | .revoked i => s!"revoked index {i}"
+  | .futureLandmark => "future landmark"
+  | .staleLandmark => "stale landmark"
+  | .notYetValid => "not yet valid"
+  | .expired => "expired"
+  | .badProof => "inclusion proof does not reach the landmark"
+  | .rootMismatch => "entry is for another root image"
+  | .policyMismatch => "policy is not the required policy"
+
+/-- The refusing plane and its reason. -/
+def describeAdmission : Admission.Error → String
+  | .preflight e => s!"preflight: {describe e}"
+  | .kairos e => s!"kairos: {describeKairos e}"
+  | .chronos e => s!"chronos: {describeChronos e}"
 
 /-- A snapshot rejection outside the checker. -/
 structure ReadError where
@@ -204,6 +278,47 @@ def writeFs (dir : String) (fs : Fs.FileSystem) : IO Unit := do
     if let some parent := file.parent then IO.FS.createDirAll parent
     IO.FS.writeBinFile file ⟨(bytes.map UInt8.ofBitVec).toArray⟩
 
+def writeBytes (file : String) (bytes : Silmaril.Formats.Mtc.Bytes) : IO Unit :=
+  IO.FS.writeBinFile file ⟨bytes.toArray⟩
+
+open Admission Admission.Example in
+/-- The trust stores and witnesses of `Admission.ExampleDefs`, encoded with
+`Admission.Codec`, for the "ok" fixture's root. `manifest` lists the proved
+verdict of each combination: the files, `--now`, the exit code, the theorem and
+the reason printed after the plane. -/
+def dumpAdmissionFixtures (dir : String) : IO Nat := do
+  let files : List (String × Silmaril.Formats.Mtc.Bytes) :=
+    [("kairos.store", kairosStore.encode), ("kairos.cert", kairosWitness.encode),
+     ("kairos-coalesced.store", kairosStoreCoalesced.encode),
+     ("kairos-coalesced.cert", (kairosWitness.coalesce 1 coalesceProof).encode),
+     ("kairos-retired.store", (kairosStore.retire 3).encode),
+     ("chronos.store", chronosStore.encode), ("chronos.cert", chronosWitness.encode),
+     ("chronos-revoked.store", (chronosStore.revoke ⟨0, 2⟩).encode),
+     ("chronos-pruned.store", (chronosStore.prune 1).encode)]
+  IO.FS.createDirAll dir
+  for (name, bytes) in files do
+    writeBytes (dir ++ "/" ++ name) bytes
+  let k := "kairos.store kairos.cert"
+  let c := "chronos.store chronos.cert"
+  let cases : List String :=
+    [s!"accepted {k} {c} {now} 0 Cli.Example.accepted -",
+     s!"coalesced kairos-coalesced.store kairos-coalesced.cert {c} {now} 0 Cli.Example.coalesced -",
+     s!"retired kairos-retired.store kairos.cert {c} {now} 126 Cli.Example.retired kairos: retired epoch 3",
+     s!"expired {k} {c} 2000 126 Cli.Example.expired chronos: expired",
+     s!"not-yet-valid {k} {c} 999 126 Cli.Example.notYetValid chronos: not yet valid",
+     s!"future-landmark {k} {c} 1050 126 Cli.Example.futureLandmark chronos: future landmark",
+     s!"stale-landmark {k} {c} 1701 126 Cli.Example.staleLandmark chronos: stale landmark",
+     s!"revoked {k} chronos-revoked.store chronos.cert {now} 126 Cli.Example.revoked chronos: revoked index 0",
+     s!"pruned {k} chronos-pruned.store chronos.cert {now} 126 Cli.Example.pruned chronos: pruned index 0 < 1"]
+  let header :=
+    "# Admission.ExampleDefs, encoded with Admission.Codec, for the root of ../ok.\n" ++
+    s!"now {now}\nnot-before {chronosEntry.notBefore}\nnot-after {chronosEntry.notAfter}\n" ++
+    s!"issued-at {chronosLandmark.issuedAt}\nmax-landmark-age {chronosStore.maxLandmarkAge}\n" ++
+    s!"kairos-epoch {kairosEntry.checkerEpoch}\n" ++
+    "# case kairos-store kairos-cert chronos-store chronos-cert now exit theorem reason\n"
+  IO.FS.writeFile (dir ++ "/manifest") (header ++ String.join (cases.map ("case " ++ · ++ "\n")))
+  return files.length
+
 /-- The Phase 3a fixture filesystems with their proved verdicts. The cycle
 theorem uses the constant test digest `cycleDigest`. Under SHA-256 the root's
 reference to the patched counter fails authentication first, also with 126. -/
@@ -225,7 +340,9 @@ def dumpFixtures (dir : String) : IO UInt32 := do
     writeFs (dir ++ "/" ++ name) fs
     manifest := manifest ++ s!"case {name} {if pinned then "pinned" else "unpinned"} {code} {thm}\n"
   IO.FS.writeFile (dir ++ "/manifest") manifest
+  let admission ← dumpAdmissionFixtures (dir ++ "/admission")
   IO.println s!"storeld-preflight: wrote {cases.length} fixtures to {dir}"
+  IO.println s!"storeld-preflight: wrote {admission} admission files to {dir}/admission"
   return 0
 
 /-- A loader name without a slash is searched on `PATH`, as `execvp` does.
@@ -239,38 +356,130 @@ def resolveLoader (name : String) : IO (Option String) := do
     if ← System.FilePath.pathExists candidate then return some candidate
   return none
 
+/-- The largest admission file the tool reads. -/
+def maxAdmissionBytes : Nat := 1024 * 1024
+
+/-- What an admission file's first eight bytes say it is. -/
+def fileKind (bytes : Silmaril.Formats.Mtc.Bytes) : Option String :=
+  let head := bytes.take 8
+  if head = Admission.Codec.kairosStoreMagic then some "a Kairos trust store"
+  else if head = Admission.Codec.chronosStoreMagic then some "a Chronos trust store"
+  else if head = Admission.Wire.kairosTag then some "a Kairos cert"
+  else if head = Admission.Wire.chronosTag then some "a Chronos cert"
+  else none
+
+def refuseAdmission {β : Type} (plane why : String) : ExceptT ReadError IO β :=
+  throw ⟨126, s!"REFUSED (126): {plane}: {why}"⟩
+
+/-- Read one admission file and decode it. Every failure is a 126 refusal of `plane`. -/
+def readAdmission {α : Type} (plane what : String) (decode : Silmaril.Formats.Mtc.Bytes → Option α)
+    (path : String) : ExceptT ReadError IO α := do
+  let info ← match ← (System.FilePath.metadata path).toBaseIO with
+    | .ok info => pure info
+    | .error e => refuseAdmission plane s!"cannot read {what} {path}: {e}"
+  if info.type != .file then refuseAdmission plane s!"{what} {path} is not a regular file"
+  if info.byteSize.toNat > maxAdmissionBytes then
+    refuseAdmission plane s!"{what} {path} exceeds {maxAdmissionBytes} bytes"
+  let bytes ← match ← (IO.FS.readBinFile path).toBaseIO with
+    | .ok bytes => pure bytes.toList
+    | .error e => refuseAdmission plane s!"cannot read {what} {path}: {e}"
+  if bytes.length > maxAdmissionBytes then
+    refuseAdmission plane s!"{what} {path} exceeds {maxAdmissionBytes} bytes"
+  match decode bytes with
+  | some value => pure value
+  | none =>
+    let kind := match fileKind bytes with
+      | some kind => s!" (it is {kind})"
+      | none => ""
+    refuseAdmission plane s!"{path} is not a canonical {plane} {what}{kind}"
+
+/-- The system wall clock in UNIX seconds. -/
+def wallClock : IO (Option Nat) := do
+  let secs := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val
+  return if secs < 0 then none else some secs.toNat
+
+/-- The admission files, when all four are given. Some but not all is a usage
+error, as is `--now` without them. -/
+def admissionFiles (o : Options) : Except String (Option (String × String × String × String)) :=
+  match o.kairosStore, o.kairosCert, o.chronosStore, o.chronosCert with
+  | some ks, some kc, some cs, some cc => .ok (some (ks, kc, cs, cc))
+  | none, none, none, none =>
+    if o.now.isSome then .error "--now needs the admission files" else .ok none
+  | _, _, _, _ =>
+    .error ("admission needs all of --kairos-store, --kairos-cert, --chronos-store " ++
+      "and --chronos-cert")
+
+open Silmaril.Formats Admission in
+def readAdmissionInput (o : Options) (files : String × String × String × String) :
+    ExceptT ReadError IO Cli.AdmissionInput := do
+  let (ks, kc, cs, cc) := files
+  let kairosStore ← readAdmission "kairos" "trust store" Kairos.TrustStore.decode ks
+  let kairosWitness ← readAdmission "kairos" "cert" Kairos.Witness.decode kc
+  let chronosStore ← readAdmission "chronos" "trust store" Chronos.TrustStore.decode cs
+  let chronosWitness ← readAdmission "chronos" "cert" Chronos.Witness.decode cc
+  let now ← match o.now with
+    | some now => pure now
+    | none => match ← wallClock with
+      | some now => pure now
+      | none => throw ⟨126, "REFUSED (126): chronos: the system clock is before 1970"⟩
+  return ⟨kairosStore, kairosWitness, chronosStore, now, chronosWitness⟩
+
+/-- Report an accepted check, or start the loader with the accepted argv. -/
+def launch (o : Options) (acc : Cli.Accepted) (note : String) : IO UInt32 := do
+  let rootHash := (acc.closure.head?.map fun f => digestHex f.2).getD "?"
+  let summary := s!"OK {acc.closure.length} store paths, root sha256:{rootHash}{note}"
+  if o.checkOnly then
+    IO.println s!"storeld-preflight: {summary}"
+    if o.stats then
+      for (path, hash) in acc.closure do
+        IO.println s!"  {digestHex hash}  {showPath path}"
+    return 0
+  if o.stats then
+    IO.eprintln s!"storeld-preflight: {summary}"
+  let some args := (acc.argv.drop 1).mapM pathString?
+    | fail 126 "loader argv is not UTF-8"
+  let name := o.loader.getD ((← IO.getEnv "STORELD_RUN").getD "storeld-run")
+  let some loader ← resolveLoader name
+    | fail 127 s!"cannot find loader {name}"
+  let env := if o.stats then #[("STORELD_STATS", some "1")] else #[]
+  let child ← try
+      IO.Process.spawn { cmd := loader, args := args.toArray, env := env }
+    catch e => return ← fail 127 s!"cannot start loader {loader}: {e}"
+  child.wait
+
 def run (o : Options) : IO UInt32 := do
   let some root := o.root | fail 2 ("missing ROOT\n" ++ usage)
   if o.fsRoot.isSome && !o.checkOnly && !o.unsafeDispatch then
     return ← fail 2 "--fs-root is limited to --check-only (see --unsafe-fs-root-dispatch)"
+  let admission ← match admissionFiles o with
+    | .ok files => pure files
+    | .error msg => return ← fail 2 (msg ++ "\n" ++ usage)
+  let input ← match admission with
+    | none => pure none
+    | some files => match ← (readAdmissionInput o files).run with
+      | .ok input => pure (some input)
+      | .error e => return ← fail e.code e.message
   let rootPath := pathOf root
   let files ← match ← (readClosure o.fsRoot [rootPath] [] #[]).run with
     | .ok files => pure files
-    | .error e => return ← fail e.code e.message
+    | .error e =>
+      let msg := if input.isSome then s!"REFUSED ({e.code}): preflight: {e.message}" else e.message
+      return ← fail e.code msg
   let fs := Cli.snapshot files.toList
-  match Cli.dispatch SysLoader.sha256 fs rootPath o.pin (o.args.map pathOf) with
-  | .error e => fail e.exitCode.toUInt8 s!"REFUSED ({e.exitCode}): {describe e}"
-  | .ok acc =>
-    let rootHash := (acc.closure.head?.map fun f => digestHex f.2).getD "?"
-    let summary := s!"OK {acc.closure.length} store paths, root sha256:{rootHash}"
-    if o.checkOnly then
-      IO.println s!"storeld-preflight: {summary}"
-      if o.stats then
-        for (path, hash) in acc.closure do
-          IO.println s!"  {digestHex hash}  {showPath path}"
-      return 0
-    if o.stats then
-      IO.eprintln s!"storeld-preflight: {summary}"
-    let some args := (acc.argv.drop 1).mapM pathString?
-      | fail 126 "loader argv is not UTF-8"
-    let name := o.loader.getD ((← IO.getEnv "STORELD_RUN").getD "storeld-run")
-    let some loader ← resolveLoader name
-      | fail 127 s!"cannot find loader {name}"
-    let env := if o.stats then #[("STORELD_STATS", some "1")] else #[]
-    let child ← try
-        IO.Process.spawn { cmd := loader, args := args.toArray, env := env }
-      catch e => return ← fail 127 s!"cannot start loader {loader}: {e}"
-    child.wait
+  match input with
+  | none =>
+    match Cli.dispatch SysLoader.sha256 fs rootPath o.pin (o.args.map pathOf) with
+    | .error e => fail e.exitCode.toUInt8 s!"REFUSED ({e.exitCode}): {describe e}"
+    | .ok acc => launch o acc ""
+  | some input =>
+    match Cli.dispatchAdmitted SysLoader.sha256 fs rootPath o.pin Silmaril.Formats.Mtc.sha256Hash
+        input (o.args.map pathOf) with
+    | .error e => fail e.exitCode.toUInt8 s!"REFUSED ({e.exitCode}): {describeAdmission e}"
+    | .ok acc =>
+      let note := s!", admitted: kairos epoch {input.kairosWitness.entry.checkerEpoch}, " ++
+        s!"chronos [{input.chronosWitness.entry.notBefore}, {input.chronosWitness.entry.notAfter})" ++
+        s!" at {input.now}"
+      launch o acc note
 
 end StoreldPreflight
 

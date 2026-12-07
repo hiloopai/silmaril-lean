@@ -251,6 +251,168 @@ The happy path, Kairos coalescing `[0, 2) → [0, 4)`, a retired epoch, expiry, 
 `[0, 2)` and pruning below index 1 each follow from one accepted check and the general
 theorems. Kernel evaluation covers only the two small logs.
 
+## Phase 4c admitted wrapper: Kairos and Chronos in `storeld-preflight`
+
+With four admission files `storeld-preflight` admits a closure through all three planes before
+it starts the loader. The existing flags and their behavior are unchanged; without admission
+flags the tool runs `Cli.dispatch` exactly as in Phase 3b.
+
+```text
+storeld-preflight [--check-only] [--stats] [--root-sha256 HEX] [--loader PATH]
+                  [--fs-root DIR [--unsafe-fs-root-dispatch]]
+                  [--kairos-store FILE --kairos-cert FILE
+                   --chronos-store FILE --chronos-cert FILE [--now UNIX_SEC]]
+                  [--] ROOT [ARGS...]
+```
+
+The tool decodes the four files, reads the snapshot and evaluates
+`Cli.dispatchAdmitted SysLoader.sha256 fs ROOT pin Mtc.sha256Hash input ARGS`, where `input`
+(`Cli.AdmissionInput`) bundles both trust stores, both witnesses and the time.
+`dispatchAdmitted` runs `Admission.check` (preflight, then Kairos, then Chronos, on the digest of
+the root image read from the snapshot) and returns the same `Accepted` value as `Cli.dispatch`.
+
+- **Flags.** Giving any admission flag requires all four files: a partial configuration (Kairos
+  without Chronos, Chronos without Kairos, three of four, or `--now` alone) exits 2 before
+  anything is read. `--now` takes decimal UNIX seconds below 2^64; without it the tool reads the
+  system wall clock through `Std.Time.Timestamp.now` (no subprocess).
+- **Admission material.** An admission file that is missing, unreadable, not a regular file,
+  over 1 MiB, or not a canonical encoding of its kind exits 126 before the closure is read.
+  This includes a file of another kind, such as a Kairos cert passed to `--chronos-cert`; the
+  diagnostic names the kind found (`(it is a Kairos cert)`). Missing admission files are 126,
+  not 127: 127 stays reserved for a missing closure file, as the loader reports it.
+- **Diagnostics.** Every admitted-mode refusal prints `REFUSED (CODE): PLANE: REASON` with the
+  plane `preflight:`, `kairos:` or `chronos:`, for example `kairos: retired epoch 3`,
+  `chronos: revoked index 0`, `chronos: expired`, `chronos: pruned index 0 < 1` or
+  `chronos: stale landmark`, and exits with `Admission.Error.exitCode` (127 for a missing
+  closure file, 126 otherwise). No refusal starts the loader.
+- **Acceptance.** `--check-only` reports the Phase 3b summary followed by
+  `admitted: kairos epoch E, chronos [NB, NA) at NOW`. Dispatch is the Phase 3b dispatch:
+  `--verify -- ROOT ARGS...`, the loader's status, `--stats` through `STORELD_STATS=1`.
+
+### File formats
+
+`Silmaril.Elf.Link.Storeld.Admission.Codec` defines one canonical binary encoding per kind:
+big-endian `uint64` integers and counts (`Mtc.putU64`), 32-byte digests, a flag byte `0` or `1`
+before an optional digest, and no trailing bytes.
+
+```text
+Kairos store   "KTRUST1\0" || uint64 n || n × (uint64 start || uint64 stop || root[32])
+                           || uint64 m || m × uint64 retiredEpoch || 0x00 | 0x01 claimCid[32]
+Kairos cert    leaf[112] ("KAIROS1\0" …) || uint64 landmarkIdx || uint64 leafIndex
+                           || uint64 k || k × sibling[32]
+Chronos store  "CTRUST1\0" || uint64 minimumIndex || uint64 maxLandmarkAge
+                           || uint64 n || n × (uint64 start || uint64 stop || uint64 issuedAt || root[32])
+                           || uint64 m || m × (uint64 start || uint64 stop) || 0x00 | 0x01 policyId[32]
+Chronos cert   leaf[88] ("CHRONOS1" …) || uint64 landmarkIdx || uint64 leafIndex
+                           || uint64 k || k × sibling[32]
+```
+
+A cert starts with the logged leaf itself, so its magic is the plane's leaf tag. Siblings are
+deepest first, as RFC 9162 `PATH` and `Mtc.inclusionProof`. `Admission.Codec.Thms` proves
+`decode (encode x) = some x` for values whose integers fit `uint64`
+(`TrustStore.decode_encode`, `Witness.decode_encode`), and the converse: a decoded file is the
+encoding of what it decodes to (`TrustStore.encode_decode`, `Witness.encode_decode`), so each
+value has exactly one file and the decoders accept nothing else. The four magics differ, so no
+file decodes as another kind (`kairos_cert_not_chronos_cert`, `kairos_store_not_chronos_store`,
+`kairos_cert_not_store`, …).
+
+### Theorems
+
+`Silmaril.Elf.Link.Storeld.Cli.Thms` keeps every Phase 3b theorem and adds:
+
+- `dispatchAdmitted_ok_dispatch`: admission only narrows `Cli.dispatch`; an admitted dispatch
+  is the unadmitted one, with the same closure and argv.
+- `dispatchAdmitted_ok_loaded`: an accepted dispatch has a certificate whose closure is valid in
+  upstream plan order at every page-aligned disjoint layout, the argv
+  `Upstream.wrapperArgs ROOT ARGS`, and every upstream run of that argv that enters the closure
+  has loaded it (`StoreldLoaded`). Against landmarks pinning subtrees of the two logs, both logs
+  contain entries for the digest of the root image read from the snapshot (a live epoch and the
+  required claim in Kairos; unpruned, unrevoked, in its window and under a fresh landmark in
+  Chronos), unless `Mtc.HashCollision H`.
+- `dispatchAdmitted_exitCode`: every refusal exits 126, except a missing closure file (127).
+- `dispatchAdmitted_coalesce_preserves`: coalescing the Kairos landmark keeps the same dispatch.
+- `dispatchAdmitted_retired_kairos_rejects` and `dispatchAdmitted_retire_rejects`: a witness
+  checked in a retired epoch is refused with `.kairos (.retiredEpoch e)` (126).
+- `dispatchAdmitted_expired_or_revoked_chronos_rejects`: revoking or pruning the Chronos index,
+  or reaching `notAfter`, refuses with `.chronos _` (126).
+- `dispatchAdmitted_clock`: the time alone decides an admitted input at another time:
+  `notYetValid`, `expired`, `futureLandmark`, `staleLandmark`, or the same dispatch.
+
+`Cli.Example` states the verdict of every fixture combination the offline suite runs, and
+`Cli.Example.files_decode` shows the dumped files decode to the `Admission.ExampleDefs` values.
+
+### Trust boundary
+
+No asymmetric signature is verified and no Wasm runs on the hot path. A witness is a Merkle
+inclusion proof into a landmark the local trust store pins, checked with SHA-256
+(`Mtc.sha256Hash`, the reference implementation); the dumped fixtures check in under 0.1 s. The
+authenticity of the landmark tables, the trust stores, is therefore the sole anchor: they must
+reach the host out of band over an authenticated channel, like any trust root. The theorems
+assume nothing else about them: a forged store admits only what its landmarks pin, and
+`dispatchAdmitted_ok_loaded` relates the admission to the real logs exactly when the landmarks
+match them (`Landmark.Matches`). Chronos also trusts the clock: `--now` or the wall clock.
+The Phase 3b boundary is unchanged: the loader reopens the files after the check, so the root
+must stay immutable until it does.
+
+### Fixtures and tests
+
+`--dump-fixtures DIR` also writes `DIR/admission`: `kairos.store`, `kairos.cert`,
+`kairos-coalesced.store`, `kairos-coalesced.cert`, `kairos-retired.store`, `chronos.store`,
+`chronos.cert`, `chronos-revoked.store` and `chronos-pruned.store`, encoded from
+`Admission.ExampleDefs`, and a manifest with the fixture times and one line per case: files,
+`--now`, exit code, theorem and reason.
+
+`tests/offline.sh` (in `make check`, no network) keeps its 37 Phase 3b checks and adds 60,
+each with a sentinel loader that fails the suite if it starts on a refusal:
+
+| Case | Exit | Diagnostic |
+| --- | --- | --- |
+| initial Kairos and Chronos at `--now 1500` | 0, loader gets `--verify -- ROOT ARGS...` | |
+| coalesced Kairos landmark `[0, 2) → [0, 4)` | 0, same dispatch | |
+| `--now 1100` (`issuedAt`) and `--now 1700` (`issuedAt + maxLandmarkAge`) | 0 | |
+| retired epoch (`kairos-retired.store`) | 126 | `kairos: retired epoch 3` |
+| `--now 2000` (`notAfter`) | 126 | `chronos: expired` |
+| `--now 999` (before `notBefore`) | 126 | `chronos: not yet valid` |
+| `--now 1050` (before `issuedAt`) | 126 | `chronos: future landmark` |
+| `--now 1701` (`issuedAt + 601`) | 126 | `chronos: stale landmark` |
+| no `--now`: the wall clock, after 2000 | 126 | `chronos: expired` |
+| revoked `[0, 2)` (`chronos-revoked.store`) | 126 | `chronos: revoked index 0` |
+| pruned below 1 (`chronos-pruned.store`) | 126 | `chronos: pruned index 0 < 1` |
+| flipped sibling in the Kairos or Chronos cert, flipped leaf root, flipped landmark root | 126 | `kairos:` or `chronos: inclusion proof does not reach the landmark` |
+| certs or stores swapped across planes, cert and store swapped | 126 | `(it is a Chronos cert)`, … |
+| trailing byte, truncated file, empty file, unreadable file | 126 | `is not a canonical …`, `cannot read` |
+| missing dependency, tampered dependency, wrong pin, in admitted mode | 127, 126, 126 | `preflight: …` |
+| partial flags, `--now` alone, malformed `--now` | 2 | |
+
+Each accepted and refused case runs both with `--check-only` and with dispatch.
+
+`tests/upstream.py --admission-selftest` needs no loader: it regenerates the nine admission
+files in Python from the labels of `Admission.ExampleDefs`, the dumped images and
+`scripts/mtc/reference.py`, and requires them byte for byte. With `--loader` and `--root`, the
+script also builds SHA-256 Kairos and Chronos logs for each root's digest, at the current time,
+and runs the admitted, coalesced and wall-clock cases through the real loader (same stdout and
+status as raw `storeld-run --verify --stats`) and the retired, expired, not-yet-valid,
+future-landmark, stale-landmark, revoked, pruned, mutated-sibling and swapped-cert cases (126,
+loader not started). With `--install-fixture` it also runs the proved admission files at
+`--now 1500` (status 7) and `--now 2000` (126) against the installed fixture.
+
+Observed for this phase: `upstream.py --install-fixture` against `storeld-run` compiled from the
+pinned upstream source (`loader/` at `70cd3b59…`) with the `nix/loader.nix` and
+`nix/toolchain.nix` flags, but Debian clang 19.1.7 and lld instead of the Nix toolchain
+(SHA-256 `ed1ab90f…7c0b`, not the Nix-built `d9448406…2c8d`). Nix could not build in that
+sandbox, so `farm-1.0` and the other packed closures were not run; they need the `nix build`
+command below.
+
+| Case on the installed three-image fixture | `storeld-preflight` with the real loader |
+| --- | --- |
+| no admission flags | 7, same stdout as raw `storeld-run --verify --stats` (7) |
+| Python-built Kairos and Chronos stores at the current time, `--now` and the wall clock | 7, same run |
+| coalesced Kairos landmark `[0, 2) → [0, 4)` | 7, same run |
+| retired epoch, expired, not yet valid, future landmark, stale landmark, revoked, pruned | 126, loader not started, plane and reason as above |
+| flipped Kairos or Chronos sibling, certs swapped across planes | 126, loader not started |
+| the proved `--dump-fixtures` admission files at `--now 1500` | 7, same run |
+| the same files at `--now 2000` | 126 `chronos: expired`, loader not started |
+
 ## Check the Lean development
 
 ```sh
@@ -261,9 +423,12 @@ lake build --wfail \
   +Silmaril.Process.LPS.LoaderMm.Native \
   +Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Lifecycle \
   +Silmaril.Elf.Link.Storeld.Cli.Thms +Silmaril.Elf.Link.Storeld.Admission.Example \
+  +Silmaril.Elf.Link.Storeld.Admission.Thms +Silmaril.Elf.Link.Storeld.Cli.Example \
   storeld-preflight
 scripts/check-layout.sh
 tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight
+python3 -I tools/storeld-preflight/tests/upstream.py --preflight .lake/build/bin/storeld-preflight \
+  --admission-selftest
 python3 -I tools/storeld-preflight/tests/upstream.py --preflight .lake/build/bin/storeld-preflight \
   --loader "$(nix build --no-link --print-out-paths \
     github:fzakaria/storeld/70cd3b59a46bb54981a105546c9d83a86f831e6e#storeld-run)/bin/storeld-run" \
