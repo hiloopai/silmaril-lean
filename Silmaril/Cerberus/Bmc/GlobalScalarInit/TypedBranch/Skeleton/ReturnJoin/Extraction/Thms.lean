@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Extraction.Defs
 import Silmaril.Cerberus.Bmc.GenericExtraction.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Semantics.Thms
 
 @[expose] public section
 
@@ -53,6 +54,27 @@ theorem join_specified_23 {σ : Type} (p : Preexecution σ) (v : σ)
   have h := join_checked p v c display report view hr he valuation slice
     (.loadedInt (.specified 23)) hvalue (.specifiedInt 23) rfl
   exact h.1
+
+theorem join_specified_23_of_selected {σ : Type} (p : Preexecution σ) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (report : Report (ids p).length)
+    (view : ExecutionView)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report))
+    (he : GenericExtraction.extract p v c display = .ok (.execution view))
+    (valuation : ReturnJoin.Valuation) (slice : ReturnJoin.Slice)
+    (core : ReturnJoin.Core slice) (selected : CatSource.Semantics.Selected valuation)
+    (lo : valuation.rf.guard.int (GuardBinding.Semantics.Decision.wireName
+      GuardBinding.Semantics.Decision.minName) ≤ 23)
+    (hi : 23 ≤ valuation.rf.guard.int (GuardBinding.Semantics.Decision.wireName
+      GuardBinding.Semantics.Decision.maxName))
+    (load : ReturnJoin.eval valuation slice core.load.installed = some (.bool true))
+    (unpack : ReturnJoin.eval valuation slice core.destruct.installed = some (.bool true))
+    (bind : ReturnJoin.eval valuation slice core.binding.installed = some (.bool true)) :
+    join view report (.loadedInt (.specified 23)) = some
+      { execution := view
+        report := report
+        returned := .specifiedInt 23 } := by
+  exact join_specified_23 p v c display report view hr he valuation slice
+    (ReturnJoin.original_of_selected valuation slice core selected lo hi load unpack bind)
 
 theorem specified_return_ne {n : Nat} (view : ExecutionView) (report : Report n) :
     join view report (.loadedInt (.specified 23)) ≠
