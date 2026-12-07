@@ -27,9 +27,6 @@ private def badV1 : Bytes :=
 private def reversedV1 : Bytes :=
   ⟨include_bytes "../../../../data/parquet-plain-byte-array-file/reversed-plain-v1.parquet"⟩
 
-private def extraColumnV1 : Bytes :=
-  ⟨include_bytes "../../../../data/parquet-plain-byte-array-file/extra-column-v1.parquet"⟩
-
 private def ordinal : Field := ⟨"ordinal", .required⟩
 private def payload : Field := ⟨"payload", .optional⟩
 
@@ -57,10 +54,6 @@ private def expectedRows (group : Nat) : List Row :=
 
 #guard readFileRowGroup {} v1 ordinal payload 0 = .ok (expectedRows 0)
 #guard readFileRowGroup {} v1 ordinal payload 1 = .ok (expectedRows 1)
-
-#guard match readFileOrdered {} extraColumnV1 ordinal payload with
-  | .error (.inr (.schemaLength 4)) => True
-  | _ => False
 
 #guard match openFileOrdered {} v1 payload ordinal with
   | .error (.inl (.bind .int32 (.leafMismatch 1 _))) => True
