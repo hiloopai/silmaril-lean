@@ -427,6 +427,31 @@ joins all three existing receipts and checks rejection of omitted inactive
 E4 and duplicate TID entries. No native mode or fixture changes are needed.
 
 These are previously proved roots, now with one ordinal inventory and
-one denotation certificate. This neither establishes capture authenticity
-nor joins the scalar/return interpretation to the CAT interpretation. It
-proves no race verdict, UB result, admission, or whole-query satisfaction.
+one denotation certificate. By itself this certificate does not join the
+scalar/return interpretation to the CAT interpretation or establish capture
+authenticity, a race verdict, UB, admission, or whole-query satisfaction.
+
+## Shared scalar and CAT denotation
+
+`Admission.SharedAlgebra.joint` transports 33 installed scalar roots (the
+12 return-prefix, 18 store, and three decision roots) and evaluates the
+original return to `specified_Int 23` in the same algebra that satisfies the
+186-root window above. A typed application uses the source CAT denotation
+when defined and otherwise uses the scalar denotation. The dispatch never
+uses a receipt ID, root ordinal, or local AST index. Every successful CAT
+replay is preserved by construction. For the scalar slice the checker
+recursively compares the result of **every** application at its actual
+arguments, including shared operators. Agreement transports the existing
+root proofs; testing only the truth at each root would not suffice.
+
+The regression inventories uninterpreted declarations by name, domain,
+and range along the selected ASTs. The two selected cuts have no common
+uninterpreted declarations, but the standalone scalar algebra can still
+supply defaults for CAT-only declarations that it happens to implement.
+In particular, scalar-first dispatch fails application agreement at CAT
+ordinal 621 (`hb!177 : Event × Event → Bool`). The CAT-first algebra
+preserves all 186 CAT roots, and its scalar transport check succeeds for
+all 33 roots plus the original return. No fixture, observer, or native
+solver request changes. This is a bounded 219-root interpretation, not
+assertion coverage for the remaining ordinals, a capture-authenticity
+result, or a race, UB, or admission verdict.

@@ -1,5 +1,7 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.DecisionBinds.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.JointWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonTid.Thms
@@ -55,6 +57,25 @@ open TypedBranch.Prefixed.Chain.Producer.ReaderFrame
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
+
+private meta def sortKey (a : MemoryAssertions.Capture) : Nat → Nat → String
+  | 0, _ => "?"
+  | n+1, i => match a.sorts[i]? with
+    | some .bool => "Bool"
+    | some .int => "Int"
+    | some (.datatype name) => name
+    | some (.array dom ran) => s!"Array({sortKey a n dom},{sortKey a n ran})"
+    | none => "?"
+
+private meta def declarations (a : MemoryAssertions.Capture) : Nat → Nat → List (String × List String × String)
+  | 0, _ => []
+  | n+1, i => match a.app i with
+    | some (d, args) =>
+      let children := args.flatMap (declarations a n)
+      if d.op == "uninterpreted" then
+        (d.name, d.domain.map (sortKey a 8), sortKey a 8 d.range) :: children
+      else children
+    | none => []
 
 private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {u : Upstream} {es : List Emission}
@@ -1113,6 +1134,43 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                           have window := Admission.OrdinaryVerdicts.Reverse.JointWindow.joint_of_build
                                             builtEx (w.clock ∘ emb) tid races rel inventory hpart hmem hi htidx htnum hrace hs ht hrel
                                           have _together := And.intro (And.intro _joint tidRace) window
+                                          let receipt := {ret with constants := [], extracted := ret.original, primitiveValue := ret.original}
+                                          let arith := ReturnJoin.Prefix.arithmetic table.valuation 23
+                                          let scalar := ReturnJoin.Prefix.extend table.valuation 23 arith
+                                          let extension := Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex (w.clock ∘ emb)
+                                          let catEval := Admission.OrdinaryVerdicts.Reverse.algebra extension
+                                          let catRoots := Admission.OrdinaryVerdicts.Reverse.JointWindow.roots tid races rel
+                                          let scalarRoots := admission.slots.filter fun q =>
+                                            Admission.StoreBinds.ordinals.contains q.index || Admission.DecisionBinds.ordinals.contains q.index
+                                          let scalarDecls := (scalarRoots.flatMap (fun q => declarations admission.ast 56 q.term) ++
+                                            receipt.slots.flatMap (fun q => declarations receipt.ast 56 q.installed) ++
+                                            declarations receipt.ast 56 receipt.original).eraseDups
+                                          let catDecls := (catRoots.flatMap fun r => declarations r.ast 56 r.term).eraseDups
+                                          unless (scalarDecls.filter catDecls.contains).isEmpty do
+                                            throw (IO.userError "scalar/CAT uninterpreted declaration overlap changed")
+                                          let scalarOrdinals := scalarRoots.map Admission.Slot.index ++ receipt.slots.map ReturnJoin.Slot.absolute
+                                          unless scalarOrdinals.length == 33 && scalarOrdinals == scalarOrdinals.eraseDups do
+                                            throw (IO.userError "shared scalar assertion inventory")
+                                          let some shadow := catRoots.find? (·.ordinal == 621) |
+                                            throw (IO.userError "missing CAT shadow control")
+                                          let scalarFirst := Admission.SharedAlgebra.merge (ReturnJoin.apply scalar) catEval
+                                          unless !Admission.SharedAlgebra.compatible catEval scalarFirst shadow.ast 56 shadow.term do
+                                            throw (IO.userError "scalar defaults silently shadowed the CAT algebra")
+                                          if ct : Admission.SharedAlgebra.checkScalar scalar extension admission receipt = true then
+                                            let some writeSource := WritePayload.link links.pointer payload |
+                                              throw (IO.userError "shared write source attachment")
+                                            if ps : ReturnJoin.Prefix.check table.valuation receipt en it checked.execution 23 arith = true then
+                                              if ss : Admission.StoreBinds.check scalar admission en it payload = true then
+                                                if ds : Admission.DecisionBinds.check scalar admission en it guards = true then
+                                                  have hs := Admission.DecisionBinds.joint_of_selected static.link writeSource
+                                                    table.valuation admission receipt en it checked.execution arith selected ps ss ds
+                                                  have _shared := Admission.SharedAlgebra.joint scalar extension admission receipt en it guards payload
+                                                    tid races rel ct hs.2.1 hs.2.2.1 hs.2.2.2.1 hs.2.2.2.2 window.2
+                                                  pure ()
+                                                else throw (IO.userError "shared decision binds")
+                                              else throw (IO.userError "shared store binds")
+                                            else throw (IO.userError "shared return prefix")
+                                          else throw (IO.userError "shared scalar compatibility")
                                           let withoutE4 := tid.cat.entries.filter fun r => r.key != "tid" || r.fromAid != 4
                                           let repeated := tid.cat.entries ++ Admission.OrdinaryVerdicts.Reverse.CommonTid.roots tid.cat
                                           let missing := {tid with cat := {tid.cat with entries := withoutE4}}
