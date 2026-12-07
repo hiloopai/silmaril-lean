@@ -1,0 +1,39 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -464,6 +464,8 @@
+   let eco_pairs = stale_pairs @ [3,1;4,1]
+   let mo_pairs = [0,1;0,3;0,4;1,3;1,4;3,1;4,1]
+   let rf_pairs = [0,2;0,5;1,5;3,2;4,2;1,2;3,5;4,5]
++  let eco_rows () = Sys.getenv_opt "SILMARIL_BMC_ECO_ROWS" = Some "1"
++  let eco_grid = List.concat_map (fun a -> List.init 6 (fun b -> a,b)) (List.init 6 Fun.id)
+   let keep_cat kind a b =
+     let rows = Sys.getenv_opt "SILMARIL_BMC_HB_ROWS" = Some "1" &&
+       List.mem a [0;1;2;3;4;5] && List.mem b [0;1;2;3;4;5] in
+@@ -473,10 +475,10 @@
+     | "sw" | "sw_prime" -> rows
+     | "hb" -> rows || List.mem (a,b) hb_pairs
+     | "hb-export" -> List.mem (a,b) hb_pairs
+-    | "mo" | "co-map" -> List.mem (a,b) mo_pairs
+-    | "rf-map" -> List.mem (a,b) rf_pairs
+-    | "fr" -> List.mem (a,b) stale_pairs
+-    | "eco" -> List.mem (a,b) eco_pairs
++    | "mo" | "co-map" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) mo_pairs
++    | "rf-map" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) rf_pairs
++    | "fr" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) stale_pairs
++    | "eco" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) eco_pairs
+     | "coh" -> a = b &&
+         (List.mem a [1;3;4] ||
+          (Sys.getenv_opt "SILMARIL_BMC_COH_ALL_DIAGONALS" = Some "1" && List.mem a [0;2;5]))
+@@ -3358,8 +3360,10 @@
+       let capture kind pairs f = List.iter (fun (a,b) ->
+         let ea,eb = Pmap.find a event_map, Pmap.find b event_map in
+         ignore (MemoryAssertionCapture.note_cat ~installed:false kind a b (f (ea,eb)))) pairs in
+-      capture "rf-map" MemoryAssertionCapture.rf_pairs model.builtin_fns.rf;
+-      capture "co-map" MemoryAssertionCapture.mo_pairs model.builtin_fns.co
++      capture "rf-map" (if MemoryAssertionCapture.eco_rows () then MemoryAssertionCapture.eco_grid
++        else MemoryAssertionCapture.rf_pairs) model.builtin_fns.rf;
++      capture "co-map" (if MemoryAssertionCapture.eco_rows () then MemoryAssertionCapture.eco_grid
++        else MemoryAssertionCapture.mo_pairs) model.builtin_fns.co
+     end;
+     (match common.memory_observation with
+      | Some (rows, groups, locations) ->

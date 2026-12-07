@@ -16,6 +16,7 @@ cat_source=false
 coh_coverage=false
 hb_rows=false
 hb_projection=false
+eco_rows=false
 cat_probes=false
 enumerator=false
 enum_probes=false
@@ -33,7 +34,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -45,11 +46,15 @@ case ${1:-} in
     case $1 in --projected*|--return|--admission|--hb-projection) projected=true ;; esac
     case $1 in --return|--admission|--hb-projection) return_join=true ;; esac
     case $1 in --admission|--hb-projection) admission=true ;; esac
+    if [[ $1 == --eco-rows ]]; then
+      eco_rows=true; hb_rows=true; coh_coverage=true; enumerator=true
+      projected=true; return_join=true; admission=true
+    fi
     [[ $1 != --projected-probes ]] || projection_probes=true
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -74,6 +79,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $eco_rows; then
+      eco_patch="$root/tools/cerberus-bmc/eco-rows-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$eco_patch")
+    fi
     if $hb_projection; then
       hb_projection_patch="$root/tools/cerberus-bmc/hb-projection-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$hb_projection_patch")
@@ -190,6 +199,7 @@ if $projected; then patches+=("$projected_patch"); fi
 if $return_join; then patches+=("$return_patch"); fi
 if $admission; then patches+=("$admission_patch"); fi
 if $hb_projection; then patches+=("$hb_projection_patch"); fi
+if $eco_rows; then patches+=("$eco_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -219,7 +229,7 @@ fi
 if $cat_probes; then
   export SILMARIL_BMC_CAT_SOURCE_PROBE=cat-probes.txt
 fi
-unset SILMARIL_BMC_COH_ALL_DIAGONALS SILMARIL_BMC_HB_ROWS SILMARIL_BMC_HB_READOUT
+unset SILMARIL_BMC_COH_ALL_DIAGONALS SILMARIL_BMC_HB_ROWS SILMARIL_BMC_HB_READOUT SILMARIL_BMC_ECO_ROWS
 if $cat_source; then
   export SILMARIL_BMC_CAT_SOURCE_V1=cat-source.sexp
 fi
@@ -231,6 +241,9 @@ if $hb_rows; then
 fi
 if $hb_projection; then
   export SILMARIL_BMC_HB_READOUT=hb-readouts.txt
+fi
+if $eco_rows; then
+  export SILMARIL_BMC_ECO_ROWS=1
 fi
 if $exact_rf; then
   export SILMARIL_BMC_EXACT_RF_V1=rf.sexp
@@ -332,6 +345,7 @@ if $cat_source; then
   cat_fixture=global-reader-branch-cat-source-v1.sexp
   if $coh_coverage; then cat_fixture=global-reader-branch-coh-coverage-v1.sexp; fi
   if $hb_rows; then cat_fixture=global-reader-branch-hb-rows-v1.sexp; fi
+  if $eco_rows; then cat_fixture=global-reader-branch-eco-rows-v1.sexp; fi
   cmp -- cat-source.sexp "$root/tests/cerberus/fixtures/$cat_fixture"
   printf 'CAT source capture matches the checked fixture: %s\n' "$out/cat-source.sexp"
 fi
@@ -352,6 +366,7 @@ if $hb_projection; then
   sha256sum hb-readouts.txt >> outputs.sha256
   cmp -- hb-readouts.txt "$root/tests/cerberus/fixtures/global-reader-branch-hb-projection-v1.txt"
 fi
+if $eco_rows; then model_fixture_prefix=global-reader-branch-eco-; fi
 if $enumerator; then
   sha256sum enumerator.sexp >> outputs.sha256
   cmp -- enumerator.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}enumerator-v1.sexp"

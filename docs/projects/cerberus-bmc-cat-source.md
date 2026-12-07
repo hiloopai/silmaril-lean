@@ -85,6 +85,33 @@ SHA-256 for `hb-projection-v1.patch`:
 SHA-256 for `global-reader-branch-hb-projection-v1.txt`:
 `bd91dffd5824c2f32669552d64740b56ba4a99302cc0ddabe3e55a6c3b959dac`.
 
+## Installed `eco` on one admitted active cut
+
+Apply `tools/cerberus-bmc/eco-rows-v1.patch` after the HB-row and admission
+observer stack, rebuild, and run `capture-typed-profile.sh --eco-rows OVERLAY
+NEW_OUTPUT_DIRECTORY`. The observer retains all 36 pairs of `eco!174`,
+`fr!175`, and `mo!176`, and the two builtin `rf`/`co` maps (operands, not
+installed roots). No assertion is changed. Outside the candidate domains,
+20 `mo` rows and 24 `fr` rows have literal-false right-hand sides. The
+remaining rows retain endpoint guards; compositions retain pivot guards.
+The checker joins `fr` to reversed `rf` followed by forward `mo`, and `eco`
+to forward `rf`, `mo`, `fr`, `mo ; rf`, and `fr ; rf`. All six retained
+`coh(a,a)` rows are joined to `hb(a,k)` and `eco(k,a)` by DAG index.
+
+`Admission.EcoProjection.check` checks all 108 defining roots and six
+coherence roots by pre-block ordinal, typed term, and strict evaluation.
+On function `484`, iteration `0`, every row of `mo`, `fr`, and `eco`
+agrees with the matching pinned CAT binding evaluated on the strictly read
+builtin maps and Common guards, including the inactive Event `4`. This is
+not yet a transport from a separate local witness's RF and coherence inputs,
+nor a source `coh` theorem: the active `hb` closure certificate must be
+joined to this expanded capture's own pre-block receipt before composing
+the two results. No capture from the earlier HB mode is used as a model
+for this comparison.
+
+- Expanded CAT source SHA-256: `c00668f0f9c14902c711a4b67d7509ddb6e888511aaf8efb4c8651c0d7d2343f`
+- `eco-rows-v1.patch` SHA-256: `9956c1569d9e5cb96b150d959be28d48e2d8cee04b7f4901e28f932fb7a3bcca`
+
 ## How the selected clauses exclude sources
 
 The following traces describe implication paths in the checked formulas. The Lean consequence theorem composes them with satisfaction in the shared valuation, using the guard decision to specialize result-read elimination to the yes arm for this fixture. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.
