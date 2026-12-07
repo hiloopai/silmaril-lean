@@ -48,6 +48,9 @@ theorem seq_single_float_f32_zero (cfg : Config) (loc : Loc) (hints : Hints)
   Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.seq_single_float_f32_zero
     cfg loc hints env st hholes _hargs
 
+theorem floatType_inf : Literal.floatType "inf" = .float :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.floatType_inf
+
 theorem checkValues_float_to_f32 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s : State)
     (hs : s.store = { nodes := #[.root (.valtype ⟨.f32, none⟩), .root .float] }) :
     ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
