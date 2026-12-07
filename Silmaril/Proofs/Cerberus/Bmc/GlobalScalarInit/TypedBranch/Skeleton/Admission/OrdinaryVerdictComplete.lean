@@ -3,7 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
@@ -913,5 +913,83 @@ theorem hbRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n}
   simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
   obtain ⟨a, _, b, _, term, ht, typed⟩ := one
   exact (evalMatchedWith _ _ _ _ _ typed).trans (hbTemplate built inputs c r.key a b term ht)
+
+private theorem zeroEval (x : Extension) (c : MemoryAssertions.Capture) (t : Tree) (h : CatSource.zeroRef c = some t) :
+    evalTreeWith (algebra x) c 55 t = some (.int 0) := by
+  unfold CatSource.zeroRef at h
+  cases ht : (List.range c.terms.size).find? (CatSource.isZero c) with
+  | none => simp [ht] at h
+  | some j =>
+    have hj : c.terms[j]? = some (.int 0) := by
+      have z := List.find?_some ht
+      unfold CatSource.isZero at z
+      split at z <;> simp_all
+    have hp : t = .ref .int j := by simpa [ht, eq_comm] using h
+    subst t
+    rw [evalTreeWith, evalWith, hj]
+    rfl
+
+private theorem coSignEval (x : Extension) (clock : V → Int) (c : MemoryAssertions.Capture) (a : V)
+    (z : Tree) (zero : CatSource.zeroRef c = some z) :
+    evalTreeWith (algebra (Mo.withClocks x clock)) c 56 (CommonCo.signTree a z) = some (.bool (CommonCo.sign clock a)) := by
+  let y := Mo.withClocks x clock
+  have v : evalTreeWith (algebra y) c 55 (CatSource.coClk a.val) = some (.int (clock a)) := coClockEval x clock c a 53
+  have zr := zeroEval y c z zero
+  change evalTreeWith (algebra y) c 56 _ = _
+  by_cases i : a.val == 0
+  · simp [CommonCo.signTree, CommonCo.sign, i, eq, ExactRf.b, app, evalTreeWith, v, zr, algebra]
+  · simp [CommonCo.signTree, CommonCo.sign, i, app, evalTreeWith, v, zr, algebra]
+
+private theorem notEval (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (p : Tree) (v : Bool)
+    (ev : evalTreeWith (algebra x) c k p = some (.bool v)) :
+    evalTreeWith (algebra x) c (k+1) (CatSource.notT p) = some (.bool !v) := by
+  simp [CatSource.notT, app, evalTreeWith, ev, algebra]
+
+private theorem coApartEval (x : Extension) (clock : V → Int) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra (Mo.withClocks x clock)) c 56 (CommonCo.apartTree a b) =
+      some (.bool (!CommonCo.guardApart x a b || decide (clock a ≠ clock b))) := by
+  let y := Mo.withClocks x clock
+  have ev : evalTreeWith (algebra y) c 53 (eq (CatSource.ev a.val) (CatSource.ev b.val)) =
+      some (.bool (decide (a = b))) := by
+    simp [eq, ExactRf.b, app, evalTreeWith, eventEval, algebra, Fin.val_inj]
+  have distinct : evalTreeWith (algebra y) c 54 (CatSource.notT (eq (CatSource.ev a.val) (CatSource.ev b.val))) =
+      some (.bool (decide (a ≠ b))) := by simpa using notEval y c 53 _ _ ev
+  have ca : evalTreeWith (algebra y) c 53 (CatSource.coClk a.val) = some (.int (clock a)) := coClockEval x clock c a 51
+  have cb : evalTreeWith (algebra y) c 53 (CatSource.coClk b.val) = some (.int (clock b)) := coClockEval x clock c b 51
+  have same : evalTreeWith (algebra y) c 54 (eq (CatSource.coClk a.val) (CatSource.coClk b.val)) =
+      some (.bool (decide (clock a = clock b))) := by
+    simp [eq, ExactRf.b, app, evalTreeWith, ca, cb, algebra]
+  have neq : evalTreeWith (algebra y) c 55 (CatSource.notT (eq (CatSource.coClk a.val) (CatSource.coClk b.val))) =
+      some (.bool (decide (clock a ≠ clock b))) := by simpa using notEval y c 54 _ _ same
+  have actA : evalTreeWith (algebra y) c 54 (CatSource.act a.val) = some (.bool (x.active a)) := guardEval y c a 52
+  have actB : evalTreeWith (algebra y) c 54 (CatSource.act b.val) = some (.bool (x.active b)) := guardEval y c b 52
+  have loc : evalTreeWith (algebra y) c 54 (CatSource.loc a.val b.val) = some (.bool (x.loc a b)) := locEval y c a b 52
+  have guard : evalTreeWith (algebra y) c 55 (andT [CatSource.act a.val,CatSource.act b.val,
+      CatSource.notT (eq (CatSource.ev a.val) (CatSource.ev b.val)),CatSource.loc a.val b.val]) =
+      some (.bool (CommonCo.guardApart x a b)) := by
+    simp [andT, ExactRf.b, app, evalTreeWith, actA, actB, distinct, loc, algebra, Value.asBool, CommonCo.guardApart, Bool.and_assoc]
+  change evalTreeWith (algebra y) c 56 _ = _
+  simp [CommonCo.apartTree, CatSource.implies, app, evalTreeWith, guard, neq, algebra]
+
+theorem commonCoRoots (x : Extension) (clock : V → Int) (ok : CommonCo.checkClocks x clock = true)
+    (c : CatSource.Capture) (en : Enumerator.Capture) (indexed : CommonCo.indexed c en = true) :
+    CommonCo.Holds c (Mo.withClocks x clock) := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, term, ht, typed⟩ := one
+  refine (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp typed).2).trans ?_
+  obtain ⟨sign, apart⟩ := Bool.and_eq_true_iff.mp ok
+  by_cases key : r.key == "clock"
+  · simp only [CommonCo.tree, key, ite_true] at ht
+    obtain ⟨z,hz,rfl⟩ := Option.map_eq_some_iff.mp ht
+    rw [coSignEval x clock c.rf.ast a z hz, List.all_eq_true.mp sign a (mem_vertices a)]
+  · have termEq : term = CommonCo.apartTree a b := by simpa [CommonCo.tree, key, eq_comm] using ht
+    have member : CommonCo.writes.contains a.val && CommonCo.writes.contains b.val := by
+      simpa [key] using (Bool.and_eq_true_iff.mp typed).1
+    have check := List.all_eq_true.mp (List.all_eq_true.mp apart a (mem_vertices a)) b (mem_vertices b)
+    have value : (!CommonCo.guardApart x a b || decide (clock a ≠ clock b)) = true := by
+      simpa only [← Bool.and_assoc, member, Bool.true_and] using check
+    rw [termEq, coApartEval, value]
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

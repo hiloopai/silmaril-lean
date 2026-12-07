@@ -94,6 +94,7 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
   | "false", [] => if sortIs s .bool then some (.bool false) else none
   | "true", [] => if sortIs s .bool then some (.bool true) else none
   | "lt", [.int a,.int b] => if sortIs s .bool then some (.bool (decide (a < b))) else none
+  | "gt", [.int a,.int b] => if sortIs s .bool then some (.bool (decide (b < a))) else none
   | "not", [.bool a] => if sortIs s .bool then some (.bool !a) else none
   | "implies", [.bool a,.bool b] => if sortIs s .bool then some (.bool (!a || b)) else none
   | "eq", [a,b] =>

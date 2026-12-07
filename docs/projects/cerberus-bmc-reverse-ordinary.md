@@ -168,11 +168,31 @@ interpretation is separate from `sb_rf` ranks and is absent unless supplied.
 The regression exchanges the source clocks of Events 1 and 3. The altered
 assignment retains the source zero/positive checks, but disagrees with
 source CO and makes the exact installed `mo(1,3)` equality evaluate false.
-The **Common** `co_init` roots (unconditional, including inactive Events) and
-any separate `co` distinctness/`apart` assertions are not established by this
-ordering check or the MO result. Their root attachment and proof remain a
-separate obligation; passing source clock signs is not evidence for that
-installed batch.
+The **Common** clock assertions are not consequences of MO ordering. The
+separate `--common-co` capture covers the full contiguous Common window:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `well_formed_co` (`apart`) | 182–197 | 184–199 | 360–375 |
+| `co_init` (`clock`) | 198–203 | 200–205 | 376–381 |
+
+`apart` is the ordered square on Events 0, 1, 3, 4, including diagonals and
+both orientations; there is no separate unconditional `distinct` root in
+this window. The producer builds this square from `writes × writes`, then
+appends `co_init`. The queue checker pins all 22 slots, the function, the
+memory prefix, and the solver placement, rather than inferring missing
+pairs from guard values. `co_init` is unconditional, including inactive
+Event 4. The `apart` antecedent retains both guards, Event inequality, and
+the ordered source location test.
+
+`CommonCo.holds_of_check` proves the indexed equations using the same
+`Mo.withClocks` interpretation and source clocks as MO, without model
+clock values. Changing inactive Event 4's source clock to zero falsifies
+its actual `co_init` root; tying Events 1 and 3 falsifies their live `apart`
+root. Replay by applying `common-co-v1.patch` after the fence-helper patch,
+then using `capture-typed-profile.sh --common-co`. CAT and enumerator
+SHA-256: `e2c22519a3297ec54a43d09b901bfe63a5bf7fff6e062ad5934ab620247f07a3`
+and `6e70b7387f08a5fe61dd900b1075234ec5d0979dcf69a13166e62e4127409dd5`.
 
 ## Reverse HB and its installed step grids
 
@@ -201,8 +221,26 @@ ranking; neither observed clocks nor the `sb | rf` rank are used. A fresh
 release classification is rejected by the input check, and a backward
 source ASW edge is rejected by the rank check.
 
-The release-sequence equations and `hb!145` export are still outside the
-slice. This result does not add to the Common CO-clock proof or combine
-clock-extended MO with earlier results: those results have not been
-transported to one clock-extended interpretation here. No whole-query
-extension is claimed.
+The release-sequence equations and `hb!145` export remain outside this
+slice.
+
+## Joint satisfaction after filling the CO clocks
+
+`ClockJoint.eval_preserved_of_build` proves that filling previously unset
+CO clocks preserves every *successful* evaluation of the indexed AST. The
+algebra extension preserves each defined application; induction on fuel
+lifts this through every strictly evaluated argument. This does not assert
+that previously failed evaluations remain failed.
+
+`ClockJoint.holds_of_source` uses this transport for the 198 ordinary/PSC
+verdict roots, 144 HB/step roots, 36 FR roots, 72 `sb_neq_loc`/`scb` roots,
+and 72 fence-helper roots. It proves 36 MO and 22 Common clock roots directly
+on that same `Mo.withClocks` interpretation. Each assertion stays in its
+own attributed AST and queue receipt; the conjunction is not a claim of
+one common capture or interchangeable indices. The operational regression
+applies the joint theorem without evaluating roots as a premise.
+
+The joint result does not cover the installed definitions of primitive
+PO/ASW, the standalone ECO defining equations, release-sequence equations,
+HB export, or the remaining Common/non-CAT batches. It establishes neither
+capture authenticity nor whole-query adequacy.

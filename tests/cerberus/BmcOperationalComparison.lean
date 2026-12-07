@@ -1,5 +1,7 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ClockJoint.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Thms
@@ -500,6 +502,7 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
   unless (TypedBranch.Prefixed.check wrong).isNone do
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
 
+set_option maxRecDepth 2048 in
 private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (prepared : Prepared c file seed base)
     (u : Upstream) (es : List Emission) (m : Projected.Capture) : IO Unit := do
@@ -848,6 +851,25 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       else throw (IO.userError "MO source CO-map ordering")
     else throw (IO.userError "MO static writer partition")
   else throw (IO.userError "MO grid, root shape or CO-map identities")
+  let some common := CatSource.decode (← fixture "common-co-cat-source") | throw (IO.userError "Common CO terms")
+  let some commonQueue := Enumerator.decode (← fixture "common-co-enumerator") | throw (IO.userError "Common CO queue")
+  if hi : Admission.OrdinaryVerdicts.Reverse.CommonCo.indexed common commonQueue = true then
+    if hc : Admission.OrdinaryVerdicts.Reverse.CommonCo.checkClocks ex (w.clock ∘ emb) = true then
+      have _co := Admission.OrdinaryVerdicts.Reverse.CommonCo.holds_of_check ex (w.clock ∘ emb) hc common commonQueue hi
+      pure ()
+    else throw (IO.userError "source Common CO clock batch")
+  else throw (IO.userError "indexed Common CO clock window")
+  let evalCommon clock term := ExactRf.Semantics.evalWith
+    (Admission.OrdinaryVerdicts.Reverse.algebra (Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex clock))
+    common.rf.ast 56 term
+  let some clock4 := common.find "clock" 4 4 | throw (IO.userError "inactive Common clock")
+  let some apart13 := common.find "apart" 1 3 | throw (IO.userError "Common distinctness pair")
+  let badSign j := if j.val == 4 then 0 else w.clock (emb j)
+  let tied j := if j.val == 3 then w.clock (emb 1) else w.clock (emb j)
+  unless !(ex.active (emb.symm (emb 4))) &&
+      evalCommon badSign clock4.term == some (.bool false) &&
+      evalCommon tied apart13.term == some (.bool false) do
+    throw (IO.userError "Common clocks accepted inactive zero or a live same-location tie")
   let badClock := w.clock ∘ Equiv.swap (emb 1) (emb 3)
   let badClockWitness := {(g.candidate w).witness with clock := badClock}
   let initial j := ((g.candidate w).event j).thread == .initial
@@ -877,10 +899,8 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   unless Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs backwardAsw emb &&
       !Admission.OrdinaryVerdicts.Reverse.Hb.checkRank backwardAsw emb do
     throw (IO.userError "reverse HB rank ignored a live ASW back edge")
-  let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
-    Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
-    Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&
-    Admission.OrdinaryVerdicts.Reverse.checkRemainingLeaves full
+  let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
+    ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
   let some badEx := Admission.OrdinaryVerdicts.Reverse.build η emb badInv |
     throw (IO.userError "unexpected failure before checking reverse RF control")
@@ -944,16 +964,10 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
         if hsc : Admission.OrdinaryVerdicts.emptyScFence η = true then
           have ordinary := Admission.OrdinaryVerdicts.local_ordinary_of_check links.exactLink full allEnum ei ea
             eiData et hr vr cq built hv ops read hbind emb η (Cat.RC11.CoherenceSupport.of_check hs) hsc
-          if hrev : reverse = true then
-            have hl := Bool.and_eq_true_iff.mp hrev
-            have hsb := Bool.and_eq_true_iff.mp hl.1
-            have hi := Bool.and_eq_true_iff.mp hsb.1
-            have _reverse := Admission.OrdinaryVerdicts.Reverse.holds_of_source builtEx ordinary
-              (Admission.OrdinaryVerdicts.Reverse.selector_of_check hi.2) full allEnum hi.1
-              (Admission.OrdinaryVerdicts.Reverse.sbRfLeaves_of_check hsb.2)
-              (Admission.OrdinaryVerdicts.Reverse.remainingLeaves_of_check hl.2)
+          if hrev : Admission.OrdinaryVerdicts.Reverse.ClockJoint.check η emb sourceInv ex w.clock slices = true then
+            have _joint := Admission.OrdinaryVerdicts.Reverse.ClockJoint.holds_of_source builtEx ordinary w.clock slices hrev
             pure ()
-          else throw (IO.userError "reverse ordinary index, selector, or operand syntax")
+          else throw (IO.userError "joint reverse CAT and Common clock checks")
         else throw (IO.userError "local SC/fence classification")
       else throw (IO.userError "ordinary reindex support")
     else throw (IO.userError "ordinary source binding cells")
