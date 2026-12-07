@@ -62,27 +62,26 @@ These joins check consistency of the supplied receipts, not their authenticity.
   facts and wrapped read operands; linked active-write clauses supply the
   wrapped store operands. The local rank selectors are derived from the
   canonical passing witness and its lift.
-- **Checked by index on this fixture:** for each of the six installed Events,
-  the chosen finite embedding must be the inverse of the checked occurrence
-  map. In particular the initializer, the inactive store and both reads
-  are included. The test rejects the embedding that swaps reads `2` and `5`.
-  It then checks the four selected read/writer endpoints against the local
-  guard/result and source ranks, and compares the reindexed local role,
-  activity, directional location, specified, range and value bits with the
-  corresponding facts from the same admitted interpretation.
+- **Derived indexing:** `Receipt.Static.projectEvents` checks that the
+  skeleton row IDs are a permutation of the linked Common Event row IDs.
+  Coverage then follows from the certified Event inventory; uniqueness and
+  local vertex order come from the rooted bindings. The resulting equivalence
+  realizes `upstreamId` on every vertex, including Create and the inactive
+  store. The swapped-read negative control still fails that lookup equation.
+- **Checked at the selected endpoints:** the four local rank lookups must
+  return Events `2`, `1`, `5`, and `3`, respectively. `EventProjection.endpoint_iff`
+  turns these lookup facts into the corresponding vertex equations. The
+  fixture still checks local role, activity, directional location, specified,
+  signed range and value bits against the same admitted interpretation.
 - **Supplied:** the receipts, typed prepared chain, and checked local
-  model-side span/setup input. The fixture proposes the cardinality cast as
-  its embedding and checks it rather than assuming numeric ID equality.
-  None of these inputs supplies a replacement scalar table or an equality of
-  root evaluations.
+  model-side span/setup input. None supplies an ordinal cast, a replacement
+  scalar table, or an equality of root evaluations.
 
-The first structural projection theorem still missing is a typed Event-to-
-vertex equivalence derived from `Receipt.Static`'s rooted occurrence map and
-the admitted Event inventory, with equations identifying the two read paths
-and their writer paths with the corresponding local ranks up to that map.
-It would remove the fixture's candidate cast and endpoint checks. A separate
-operand projection must then transport the admitted read/write and footprint
-facts along that equivalence to the specialized metadata. The present
+The inventory permutation is an explicit checked join, not an extra
+injectivity or surjectivity assumption. The inventory alone gives no equations
+naming which local typed rank corresponds to each specific numeric Event;
+that is what the endpoint lookups check. Operand and footprint transport
+along the equivalence to the specialized metadata remains separate. The
 instantiation covers only the two actual selections, not hypothetical
 selectors in the admitted valuation.
 

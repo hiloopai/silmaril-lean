@@ -27,6 +27,7 @@ meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.EventProjection.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
@@ -630,17 +631,11 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let av := table.valuation.rf
   let fixed := g.metadata.fixed (TypedBranch.Prefixed.Chain.Generic.valuation a)
   let localW := fixed.witness w
-  let some (PLift.up width) := if h : (Preexec.ids (TypedBranch.Prefixed.Chain.Generic.preexec a loc 22)).length = Branch.Rows then
-    some (PLift.up h) else none | throw (IO.userError "admitted RF carrier width")
-  let emb : ExactRf.Semantics.Event ≃ _ :=
-    ⟨Fin.cast width.symm, Fin.cast width, by intro; simp, by intro; simp⟩
-  -- The cast is valid for this fixture only after comparing the checked map
-  -- at every vertex, including the inactive store and synthesized Create.
-  let mapsEvents (f : ExactRf.Semantics.Event → _) :=
-    (List.ofFn fun j : ExactRf.Semantics.Event => k.upstreamId (f j)) ==
-      List.ofFn (fun j : ExactRf.Semantics.Event => some j.val)
-  unless mapsEvents emb && !mapsEvents (fun j => emb (if j == 2 then 5 else if j == 5 then 2 else j)) do
-    throw (IO.userError "admitted RF occurrence/Event bijection or its swapped-read control")
+  let some events := k.projectEvents links.exactLink | throw (IO.userError "admitted RF Event inventory join")
+  let emb := events.equiv
+  -- An intentionally swapped embedding cannot realize the occurrence map.
+  unless k.upstreamId (emb 5) != some 2 do
+    throw (IO.userError "admitted RF swapped-read control")
   let ranked := g.liftReadSources pass
   let localRf := ExactRf.Semantics.reindexWitness emb localW
   let act := fun j => fixed.active (emb j)
@@ -685,8 +680,16 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       have _localAccept := (links.rf.scalarReadCheck_iff av r src localRf act h).mp (common.2 r).2
       unless localRf.checkRead act rd do throw (IO.userError "admitted RF local read did not pass")
     else throw (IO.userError "admitted RF metadata/scalar correlations")
-  if ranks : emb 2 = g.rankVertex a.guardRank ∧ emb 1 = g.rankVertex a.guardSource ∧
-      emb 5 = g.rankVertex a.resultRank ∧ emb 3 = g.rankVertex a.armRank then
+  if endpoints : k.upstreamId (g.rankVertex a.guardRank) = some 2 ∧
+      k.upstreamId (g.rankVertex a.guardSource) = some 1 ∧
+      k.upstreamId (g.rankVertex a.resultRank) = some 5 ∧
+      k.upstreamId (g.rankVertex a.armRank) = some 3 then
+    have ranks : emb 2 = g.rankVertex a.guardRank ∧ emb 1 = g.rankVertex a.guardSource ∧
+        emb 5 = g.rankVertex a.resultRank ∧ emb 3 = g.rankVertex a.armRank :=
+      ⟨(events.endpoint_iff 2 _).mpr endpoints.1,
+      (events.endpoint_iff 1 _).mpr endpoints.2.1,
+      (events.endpoint_iff 5 _).mpr endpoints.2.2.1,
+      (events.endpoint_iff 3 _).mpr endpoints.2.2.2⟩
     project 0 0 selected.guardSource (by
       change localW.rfInv (emb 2) = emb 1
       rw [ranks.1, ranks.2.1]
