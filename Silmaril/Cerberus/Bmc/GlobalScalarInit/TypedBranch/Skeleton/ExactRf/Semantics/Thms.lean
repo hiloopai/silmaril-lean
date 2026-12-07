@@ -26,6 +26,13 @@ theorem readValue_of_clause (c : Capture) (v : Valuation) (r : Read)
     v.rval (readEvent r).val = WritePayload.Semantics.LoadedTy.int (primitive v r) :=
   read_value_clause_proof c v r shape sat
 
+/-- Satisfaction of a matched Common guard assertion transports the
+scoped source guard to this Event, independently of the other rows. -/
+theorem guard_of_clause (c : Capture) (v : Valuation) (i : Event)
+    (shape : checkTerm c "guard" i (guardClause i) = true)
+    (sat : evalTerm v c "guard" i = some (.bool true)) :
+    v.act i.val = PointerSupport.Semantics.active v.pnvi i := guard_clause_proof c v i shape sat
+
 variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
   {k : Certificate t o first u es} {d : Dependencies.Capture} {g : GuardBinding.Capture}
   {s : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture} {c : Capture}

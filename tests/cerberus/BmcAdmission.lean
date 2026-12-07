@@ -1,12 +1,13 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Check.Thms
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.ReadBinding.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.ReadBinding.Guard.Thms
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch TypedBranch.Skeleton
 open GuardBinding.Semantics.Decision (wireName)
-open ExactRf.Semantics (Read checkTerm readEvent valueClause evalTerm)
+open ExactRf.Semantics (Read checkTerm readEvent valueClause evalTerm guardClause readValueName)
+open GuardBinding.Semantics.Decision (lv Bounds)
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
@@ -42,6 +43,24 @@ private meta def fixture (suffix : String) := IO.FS.readFile
     else throw (IO.userError "Common read value clause does not name that Event and SSA value")
   checkRead 0 b
   checkRead 1 retBind
+  let lo := TargetBounds.low
+  let hi := TargetBounds.high
+  if hd : GuardBinding.Semantics.Decision.Matches guard 17 (lv (readValueName 0)) ∧
+      GuardBinding.Semantics.checkHolds v.guard guard = true ∧ Bounds v.guard lo hi then
+    if hr : ExactRf.Semantics.primitive v 0 = .specified 17 ∧
+        checkTerm rf "rval" 2 (valueClause 0) = true ∧ evalTerm v rf "rval" 2 = some (.bool true) then
+      if ha : (checkTerm rf "guard" 3 (guardClause 3) = true ∧ evalTerm v rf "guard" 3 = some (.bool true)) ∧
+          (checkTerm rf "guard" 4 (guardClause 4) = true ∧ evalTerm v rf "guard" 4 = some (.bool true)) then
+        have h : Projected.GuardPremises rf guard v TargetBounds.low TargetBounds.high 17 17 :=
+          ⟨hd.1,(GuardBinding.Semantics.holds_iff_check _ _).2 hd.2.1,hd.2.2,
+            by decide,by decide,by decide,by decide,hr.1,hr.2.1,hr.2.2,ha.1.1,ha.1.2,ha.2.1,ha.2.2⟩
+        have _arms := b.activatesArms h
+        unless v.act 3 && !v.act 4 && !(checkTerm rf "guard" 3 (guardClause 4)) &&
+            evalTerm {v with act := fun i => if i == 3 then false else v.act i} rf "guard" 3 == some (.bool false) do
+          throw (IO.userError "Common branch activation or its negative control")
+      else throw (IO.userError "Common arm guard assertions")
+    else throw (IO.userError "Common guard read assertion")
+  else throw (IO.userError "queued guard scope and bounds")
   let eval := ExactRf.Semantics.eval v g.ast 40
   unless eval b.source.guardTerm == some (.bool true) &&
       eval b.primitive.term == some (.loadedInt (.specified 17)) &&

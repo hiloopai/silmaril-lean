@@ -287,10 +287,16 @@ variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstrea
   {l : Linked s m c} {loc : SameLocation.Capture} {p : PointerSupport.Capture}
   {w : WritePayload.Capture} {bnd : TargetBounds.Capture}
 
-theorem checked_guards (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
+theorem guard_clause_proof (c : Capture) (v : Valuation) (i : Event)
+    (shape : checkTerm c "guard" i (guardClause i) = true)
+    (sat : evalTerm v c "guard" i = some (.bool true)) :
     v.act i.val = PointerSupport.Semantics.active v.pnvi i := by
-  have h := (term_eval v c "guard" i _ (rf.exactTerms.2.1 i).1).symm.trans (sat.1 i).1
+  have h := (term_eval v c "guard" i _ shape).symm.trans sat
   simpa [guard_eval] using h
+
+theorem checked_guards (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
+    v.act i.val = PointerSupport.Semantics.active v.pnvi i :=
+  guard_clause_proof c v i (rf.exactTerms.2.1 i).1 (sat.1 i).1
 
 theorem checked_types (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
     v.ty i.val = typeAt i := by

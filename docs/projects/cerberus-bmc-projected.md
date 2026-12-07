@@ -22,8 +22,15 @@ under the same valuation. It assumes neither the reported evaluation results
 nor a successful whole-receipt admission. The test decodes a sampled valuation
 and uses the actual Common guard-load and result-load assertions independently;
 wrong-row syntax and a valuation falsifying the selected clause are rejected.
-This does not generate the assertions for arbitrary chains or prove that a
-solver produces the supplied valuation.
+`ReadBinding.activatesArms` continues from the same projected guard load
+through the exact queued conversion and comparison slice. With a specified,
+in-range signed input, the two matched Common guard assertions force the
+Event activity of arms 3 and 4 to be `read == literal` and its negation.
+The test uses the actual queued guard capture and selected Common rows and
+rejects a different arm clause or a false guard assertion. The target
+bounds, shape matches, and satisfaction of the named assertions remain
+explicit. Neither theorem generates the assertions for arbitrary chains
+or proves that a solver produces the supplied valuation.
 
 ## Replay and Lean checks
 
