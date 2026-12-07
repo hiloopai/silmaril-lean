@@ -36,6 +36,21 @@ def drislCbor : CborCodec Number where
     | .float 8 bits => if valid : okFloat64 bits = true then some (.float ⟨bits, valid⟩) else none
     | _ => none
 
+/-- DRISL numbers with the signed-i64 integer compromise and binary64 floats. -/
+def drislI64FloatsCbor : CborCodec Number where
+  number
+    | .integer integral => integral.toCbor
+    | .float bits => .float 8 bits.val
+  readNumber?
+    | .uint amount => do
+      let value ← int64? (.ofNat amount)
+      pure (.integer (Integer.ofInt64 value))
+    | .nint amount => do
+      let value ← int64? (.negSucc amount)
+      pure (.integer (Integer.ofInt64 value))
+    | .float 8 bits => if valid : okFloat64 bits = true then some (.float ⟨bits, valid⟩) else none
+    | _ => none
+
 def emptyCid : CidCodec Empty := ⟨Empty.elim, fun _ => none⟩
 
 def utf8Value (text : String) : Value := .text text.toUTF8.data.toList
@@ -144,6 +159,8 @@ def canonicalCbor {Numeric Link : Type} (numeric : CborCodec Numeric) (cid : Cid
   { bytes | (parseCbor? numeric cid bytes).isSome }
 
 def drislCborLanguage (profile : CidProfile := .any) : Language UInt8 := canonicalCbor drislCbor (Cid.codec profile)
+def drislI64FloatsCborLanguage (profile : CidProfile := .any) : Language UInt8 :=
+  canonicalCbor drislI64FloatsCbor (Cid.codec profile)
 def atprotoCborLanguage (profile : CidProfile := .any) : Language UInt8 := canonicalCbor i64Cbor (Cid.codec profile)
 
 def parseI64Cbor? (profile : CidProfile) (bytes : List UInt8) : Option JsonWithBytes.OrderedI64 :=
