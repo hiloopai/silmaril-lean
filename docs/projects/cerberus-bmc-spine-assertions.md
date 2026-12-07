@@ -51,7 +51,8 @@ Use the full result-spine patch stack documented above, then apply
 `tools/cerberus-bmc/lifetime-spine-converter-v1.patch`, and rebuild the pinned
 `backend/bmc/main.exe`. Enable the existing result-spine observer as
 usual, additionally setting `SILMARIL_BMC_LIFETIME_SPINE_ASSERTIONS_V1` to a
-new output file. Compare that file with
+new output file. The existing environment switch deliberately keeps its
+`_V1` suffix even though this patch emits wire version `v2`. Compare the file with
 `tests/cerberus/fixtures/lifetime-load-kill-spine-assertions-v2.sexp` and run:
 
 ```sh
