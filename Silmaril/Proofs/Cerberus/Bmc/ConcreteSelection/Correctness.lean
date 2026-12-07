@@ -140,6 +140,7 @@ private theorem collects_of_scoped {ρ : Bmc.CoreGuard.Bindings Sym σ} {e : Typ
       obtain ⟨xs, hx, hmx⟩ := il f _ _ (aligned_left ha) hbl file env v fuel (by omega) he
       obtain ⟨ys, hy, hmy⟩ := ir f _ _ (aligned_right ha) hbr file env v fuel (by omega) he
       exact ⟨_, .weak hx hy, by simp [Body.ActiveAt, dropCont_false, hmx, hmy]⟩
+  | readPointer h => contradiction
   | strong hl hr il ir =>
     obtain ⟨nl, il⟩ := il
     obtain ⟨nr, ir⟩ := ir

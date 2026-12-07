@@ -25,6 +25,7 @@ structure Load where
   objectAnn : List Annot
   pointerAnn : List Annot
   pointer : Sym
+  deriving DecidableEq
 
 def Load.action (l : Load) : PolarizedAction Codec.wireModel Unit BaseType Sym :=
   .mk .pos (.mk l.actionLoc () (.load (intExpr l.ctypeAnn l.objectAnn)

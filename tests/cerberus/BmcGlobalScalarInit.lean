@@ -191,14 +191,14 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
   let some p := BodyRead.prepare f converter readName observed 22 ambient | return false
   let k := sym 12 "kill operand"
   let kill := action (.kill (.static ty) (pexpr k))
-  let b := (.mk [] (.sseq (.mk [] (.base (none, .unit))) kill
-    (action (.load ctype (pexpr loadRef) .na))) : Body)
+  let combine (readerBody : Body) := (.mk [] (.sseq (.mk [] (.base (none, .unit))) kill readerBody) : Body)
+  let b := combine p.load.body
   let on := fun (g : CoreActionMetadata.Generated Unit) => do
     let [killVertex, loadVertex] := Cat.vertices (ids g.preexec).length | none
-    if (ids g.preexec) != [23, 22] then none else
+    if (ids g.preexec) != [23, 22] || (g.row loadVertex).1 != [1, 1] then none else
       let env : Core.Dynamics.Env := Map.ofList [(k, .object (.pointer (.allocated 9 244)))]
       some ((fun _ _ => false), loadVertex, killVertex, env)
-  let idsOf := fun path => if path == [0] then some 23 else if path == [1] then some 22 else none
+  let idsOf := fun path => if path == [0] then some 23 else if path == [1, 1] then some 22 else none
   let deps : DependencyCandidates := ⟨[], [], []⟩
   let facts : CoreAdapter.Facts Codec.wireModel Unit BaseType Sym Unit :=
     ⟨fun _ _ => some ⟨23, "supplied leaf"⟩, fun _ _ => none⟩
@@ -212,6 +212,9 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     (CoreActionMetadata.generate (σ := Unit) (fun _ => none) idsOf b deps).isNone &&
     (CoreVariadic.generate (σ := Unit) (fun _ => none) b).isNone &&
     (BodyRead.prepare fKill converter readName observed 22 ambient).isNone &&
+    (InitializedLifetime.GeneratedKill.generate (σ := Unit) p (fun _ => none) idsOf
+      (combine (loadBody pointer)) deps).isNone &&
+    (ScopedBody.certify (σ := Unit) (fun _ => none) [] p.load.body).toOption.isNone &&
     InitializedLifetime.GeneratedKill.check b (fun _ => none) idsOf deps 4 () on p == some false
 
 -- The admitted body itself has no Kill. Extend its carrier explicitly to
