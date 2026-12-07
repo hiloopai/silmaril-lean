@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerDriverConst.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstWitness.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ParseString.Thms
+public import Silmaril.Wasm.Wax.Full.Relocate.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLowerDriverConst
 
@@ -25,6 +26,9 @@ The elaboration step is `constElabWitnessAt_holds`, the elaboration lane's publi
   relocation on the parse result (`parseString_constText`). It concerns this template only and
   claims no location invariance of the lowering in general.
 * `lowerModule_parse`: so that module lowers to `constLowered (intSpelling b)`.
+* `lowerModule_of_sameUpToLoc`: more generally, every module equal to `constAst b` up to
+  locations (`SameUpToLoc`) lowers to `constLowered (intSpelling b)`: relocation inverts it to
+  `constAstAt b ls` for some `ls`.
 
 **Compositions with the public resolve and parse theorems.**
 * `compileCore_constAst`: `RoundTrip.compileCore (constAst b) = .ok (constI32 b)`.
@@ -71,6 +75,11 @@ theorem lowerModule_parse (b : BitVec 32) (p : Module Loc)
     (hp : parseString (constText b) = .ok p) :
     Lower.lowerModule p = .ok (constLowered (Decompile.Literal.intSpelling b)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.lowerModule_parse b p hp
+
+theorem lowerModule_of_sameUpToLoc (b : BitVec 32) (p : Module Loc)
+    (h : SameUpToLoc p (constAst b)) :
+    Lower.lowerModule p = .ok (constLowered (Decompile.Literal.intSpelling b)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.lowerModule_of_sameUpToLoc b p h
 
 theorem compileCore_constAst (b : BitVec 32) :
     Decompile.RoundTrip.compileCore (constAst b) = .ok (constI32 b) :=

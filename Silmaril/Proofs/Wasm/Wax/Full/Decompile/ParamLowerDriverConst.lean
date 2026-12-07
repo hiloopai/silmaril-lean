@@ -11,7 +11,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ParseString.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Thms
 public import Silmaril.Wasm.Wax.Full.Conditions.InstrItems
-public import Silmaril.Wasm.Wax.Full.Relocate.Defs
+public import Silmaril.Wasm.Wax.Full.Relocate.Thms
 
 @[expose] public section
 
@@ -390,5 +390,19 @@ theorem pipeline_constI32_self (b : BitVec 32) :
   rw [hlow] at hw
   cases hw
   exact lowerModule_parse b p hp
+
+theorem relocModule_constAst (b : BitVec 32) : relocModule Loc.dummy (constAst b) = constAst b := by
+  rw [← constAstAt_dummy]
+  unfold constAstAt intLitAt
+  split <;> rfl
+
+theorem lowerModule_of_sameUpToLoc (b : BitVec 32) (p : Module Loc)
+    (h : SameUpToLoc p (constAst b)) :
+    Lower.lowerModule p = .ok (constLowered (Literal.intSpelling b)) := by
+  have hr : relocModule Loc.dummy p = constAstAt b .dummy := by
+    rw [constAstAt_dummy, ← relocModule_constAst b]
+    exact (sameUpToLoc_iff Loc.dummy).mp h
+  obtain ⟨ls, rfl⟩ := constAstAt_of_reloc b hr
+  exact lowerModule_constAstAt b ls
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
