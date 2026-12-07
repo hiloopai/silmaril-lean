@@ -185,6 +185,26 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     (check obs ∅ k).isNone &&
     (check obs (Map.ofList [(k, .object (.pointer (.unprovenanced 240)))]) k).isNone
 
+-- The wildcard sequence and IDs are supported. Replacing only the fence
+-- with a symbol Kill tests strict action admission independently of the bind.
+#guard Id.run do
+  let wrap (first : Act) : Body := .mk [] (.sseq (.mk [] (.base (none, .unit)))
+    (action first) (action (.load ctype (pexpr loadRef) .na)))
+  let good := wrap (.fence .seqCst)
+  let bad := wrap (.kill (.static ty) (pexpr loadRef))
+  let idsOf := fun path => if path == [0] then some 23 else if path == [1] then some 22 else none
+  let deps : DependencyCandidates := ⟨[], [], []⟩
+  let facts : CoreAdapter.Facts Codec.wireModel Unit BaseType Sym Unit :=
+    ⟨fun path _ => (idsOf path).map fun id => ⟨id, "supplied leaf"⟩, fun _ _ => none⟩
+  let strictRejected := match CoreAdapter.lower facts [] bad with
+    | .error (.unsupportedAction [0]) => true
+    | _ => false
+  let metadata := CoreActionMetadata.generate (σ := Unit) (fun _ => none) idsOf
+  let variadic := CoreVariadic.generate (σ := Unit) (fun _ => none)
+  return (CoreAdapter.lowerPreexec facts good deps).toOption.isSome && strictRejected &&
+    (metadata good deps).isSome && (metadata bad deps).isNone &&
+    (variadic good).isSome && (variadic bad).isNone
+
 -- Here the Kill row and symbol both come from the scoped Core producer.
 #guard Id.run do
   let f := readFile readGlobal
@@ -200,18 +220,15 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
       some ((fun _ _ => false), loadVertex, killVertex, env)
   let idsOf := fun path => if path == [0] then some 23 else if path == [1, 1] then some 22 else none
   let deps : DependencyCandidates := ⟨[], [], []⟩
-  let facts : CoreAdapter.Facts Codec.wireModel Unit BaseType Sym Unit :=
-    ⟨fun _ _ => some ⟨23, "supplied leaf"⟩, fun _ _ => none⟩
   let fKill := { f with funs := Map.ofList [(reader, .procedure location none (.loaded .integer) []
     (.mk [] (.wseq (.mk [] (.base (some loadBinder, .object .pointer)))
       (.mk [] (.pure (pexpr readGlobal))) kill)))] }
-  let strictRejected := match CoreAdapter.lower facts [] kill with
-    | .error (.unsupportedAction []) => true
-    | _ => false
-  return strictRejected &&
-    (CoreActionMetadata.generate (σ := Unit) (fun _ => none) idsOf b deps).isNone &&
-    (CoreVariadic.generate (σ := Unit) (fun _ => none) b).isNone &&
-    (BodyRead.prepare fKill converter readName observed 22 ambient).isNone &&
+  let live : CoreGuard.Bindings Sym Unit := fun s =>
+    if s.key == p.load.globalRef.key then some (fun _ => true) else none
+  let generate := InitializedLifetime.GeneratedKill.generate (σ := Unit) p
+  return (BodyRead.prepare fKill converter readName observed 22 ambient).isNone &&
+    (generate (fun _ => none) idsOf b deps).isSome &&
+    (generate live idsOf b deps).isNone &&
     (InitializedLifetime.GeneratedKill.generate (σ := Unit) p (fun _ => none) idsOf
       (combine (loadBody pointer)) deps).isNone &&
     (ScopedBody.certify (σ := Unit) (fun _ => none) [] p.load.body).toOption.isNone &&
