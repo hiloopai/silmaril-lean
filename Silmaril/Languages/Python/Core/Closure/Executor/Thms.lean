@@ -43,6 +43,19 @@ theorem defined_call_argument_error {table : CodeTable} {globals : GlobalLookup}
       none (.delivering reached stack (.error error)) :=
   .callError (.argumentError resolved failed)
 
+theorem classValueIs_leftError {H : Type} (ops : Preparation H) (globals : GlobalLookup)
+    {layout : Layout} (frame : Frame layout) (left right : NameRead layout) (heap : H)
+    (failure : Failure) (read : left.evalIn globals (ops.project heap) frame = .error failure) :
+    (Operand.classValueIs left right).evalWith ops globals frame heap = .error failure heap := by
+  simp [Operand.evalWith, readHeap, withHeap, read, Bind.bind, Except.bind]
+
+theorem classValueIs_rightError {H : Type} (ops : Preparation H) (globals : GlobalLookup)
+    {layout : Layout} (frame : Frame layout) (left right : NameRead layout) (heap : H)
+    (value : Value) (failure : Failure) (lhs : left.evalIn globals (ops.project heap) frame = .ok value)
+    (rhs : right.evalIn globals (ops.project heap) frame = .error failure) :
+    (Operand.classValueIs left right).evalWith ops globals frame heap = .error failure heap := by
+  simp [Operand.evalWith, readHeap, withHeap, lhs, rhs, Bind.bind, Except.bind]
+
 theorem evalTupleLen_calleeError {H : Type} (ops : Preparation H) (globals : GlobalLookup)
     {layout : Layout} (frame : Frame layout) (callee actual : NameRead layout) (heap : H)
     (failure : Failure) (read : callee.evalIn globals (ops.project heap) frame = .error failure) :

@@ -24,7 +24,9 @@ INVARIANTS = ("TwiceTwo", "OnceOne", "Total", "Absent", "Member", "NonMember",
               "EmptyCount", "EmptyCopies", "DiffOne", "DiffTwo", "DiffThree", "DiffThreeOut",
               "DiffFour", "DiffTotal", "DiffBag", "SelfDiff", "EmptyDiff", "ZeroDiff", "DiffSub",
               "CountSub", "DomainSub", "EmptySub", "ReflSub", "LeftBag", "EmptyIsBag", "ZeroNotBag",
-              "BooleanNotBag")
+              "BooleanNotBag", "SumShadow", "UnionOne", "UnionTwo", "UnionThree", "UnionAbsent",
+              "UnionTotal", "UnionIsBag", "UnionSum", "DuplicateUnion", "DuplicateNotSum", "EmptyUnion",
+              "EmptyMemberUnion", "SingleUnion")
 
 
 def tlc(jar, work, module, invariants):
@@ -97,6 +99,42 @@ def check_reference(staging, work):
     if result.returncode == 0 or "not a function with a finite domain" not in result.stdout:
         raise RuntimeError(f"TLC checked an infinite subbag operand:\n{result.stdout}")
     print("Pinned TLC rejected SetToBag(Nat) in SetToBag({1}) \\sqsubseteq SetToBag(Nat)", flush=True)
+    check_bag_union(jar, work)
+
+
+def check_bag_union(jar, work):
+    """Record where TLC's BagUnion override leaves the Lean guarded domain.
+
+    The Lean interpretation is defined on finite sets of bags and applies the
+    fixed BagPolicy to every other operand. None of these TLC results is modeled.
+    """
+    # A singleton family is returned unchecked, so a non-bag member survives.
+    result = tlc_extension(jar, work, "BagsUnionNonFunction", "NonFunctionUnion = TRUE")
+    if result.returncode != 0 or "Model checking completed. No error has been found." not in result.stdout:
+        raise RuntimeError(f"Unexpected TLC result for BagUnion({{TRUE}}):\n{result.stdout}")
+    print("Pinned TLC evaluated BagUnion({TRUE}) to TRUE", flush=True)
+    # A zero multiplicity is added like any count. The pinned body gives the
+    # same function, which is not a bag family member in the Lean contract.
+    result = tlc_extension(jar, work, "BagsUnionZero", "ZeroMemberUnion = UnionA")
+    if result.returncode != 0 or "Model checking completed. No error has been found." not in result.stdout:
+        raise RuntimeError(f"Unexpected TLC result for a zero-multiplicity member:\n{result.stdout}")
+    print("Pinned TLC evaluated BagUnion({[e \\in {1} |-> 0], UnionA}) to UnionA", flush=True)
+    # TLC rejects a non-set operand of BagUnion, and cannot enumerate the
+    # infinite family {SetToBag({n}) : n \in Nat}. The pinned body leaves the
+    # infinite case unspecified; the Lean fixture reaches the BagPolicy.
+    for name, definition, message in (
+            ("BagsUnionNonSet", "NonSetUnion = EmptyBag", "a finite enumerable set"),
+            ("BagsUnionInfinite", "InfiniteUnion = EmptyBag", "non-enumerable quantifier bound")):
+        result = tlc_extension(jar, work, name, definition)
+        if result.returncode == 0 or message not in result.stdout:
+            raise RuntimeError(f"TLC accepted {definition}:\n{result.stdout}")
+        print(f"Pinned TLC rejected {definition.split(' = ')[0]}", flush=True)
+    # A finite family whose member has an infinite domain: TLC's SetToBag
+    # rejects Nat first. The Lean fixture proves InfiniteMemberUnion.
+    result = tlc(jar, work, "BagsSource", ("InfiniteMemberUnion",))
+    if result.returncode == 0 or "not a function with a finite domain" not in result.stdout:
+        raise RuntimeError(f"TLC checked an infinite member domain:\n{result.stdout}")
+    print("Pinned TLC rejected SetToBag(Nat) in InfiniteMemberUnion", flush=True)
 
 
 def main():

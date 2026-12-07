@@ -21,10 +21,10 @@ import Silmaril.Proofs.Computability.Pds.PackSolver
 * **The shared frame.** `hand_stacks` shows that the packer's handoff stacks are exactly
   `wProgram`'s entry stacks, with `queryFrame` on `cand` and everything else empty.
 * **The PackSolver.** `packSolve_run` covers raw bits that `rawQuery` decodes to a `Checker.valid`
-  query with a **duplicate-free declaration list**. Under those conditions the joined machine
-  halts with the exact reachability answer. It takes the packer's linear charge, two transitions
-  and the prepared query's `2 ^ (129 * (|frame| + 1))` (#7944). The `Nodup` premise is #7944's
-  `PreparedValid.nodup`. `Checker.valid` does not imply it.
+  query. The packer normalizes the declarations on the machine before it assembles the frame
+  (`Pack.norm_run`; on a valid query that is `Normalize.normQuery`). The joined machine then
+  halts with the exact reachability answer within the packer's cubic charge, two transitions,
+  and `2 ^ (129 * (|original frame| + 1))` (`Normalize.normalized_reaches`).
 -/
 
 public section
@@ -102,11 +102,6 @@ theorem hand_stacks (Fr : List WSym) :
       = backStk emptyP (wska [] [] [] [] Fr [] [] [] [] []) :=
   Proofs.Computability.Pds.PackSolver.hand_stacks Fr
 
-/-- **Validity plus duplicate-free declarations is #7944's prepared validity.** -/
-theorem preparedValid_of {q : Query} (hv : Checker.valid q = true) (hnd : q.states.Nodup) :
-    PreparedValid q.states q.letters q.system q.automaton q.queryState :=
-  Proofs.Computability.Pds.PackSolver.preparedValid_of hv hnd
-
 /-- **From any front's handoff, through any halting `wProgram` run on the shared frame, to the
 answer read**: the run's own transitions plus the join's two. -/
 theorem from_hand_run [DecidableEq Λf] (F : Λf → TM2.Stmt palph Λf St) (hand : Λf)
@@ -120,35 +115,36 @@ theorem from_hand_run [DecidableEq Λf] (F : Λf → TM2.Stmt palph Λf St) (han
         backStk emptyP (Function.update (wska [bitSym b] [] X [] [] [] [] [] [] []) .key [])⟩ :=
   Proofs.Computability.Pds.PackSolver.from_hand_run F hand hrun
 
-/-- **From any front's handoff to the exact answer**, for a valid query with duplicate-free
-declarations: at most `2 ^ (129 * (|frame| + 1)) + 2` transitions. -/
+/-- **From any front's handoff to the exact answer**, on a valid query: the prepared query
+machine on the shared normalized frame, within `2 ^ (129 * (|original frame| + 1)) + 2`. -/
 theorem from_hand [DecidableEq Λf] (F : Λf → TM2.Stmt palph Λf St) (hand : Λf) {q : Query}
-    (hv : Checker.valid q = true) (hnd : q.states.Nodup) :
+    (hv : Checker.valid q = true) :
     ∃ (j : Nat) (b : Bool) (w' : WSt) (S' : ∀ k : OStk, List (oalph k)),
       j ≤ 2 ^ (129 * ((queryFrame q.states q.system q.automaton q.letters q.queryState q.stack
           []).length + 1)) + 2 ∧
       RunsTo (solveProgram F hand) j
-        (frontCfg ⟨some hand, .start, (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states
-          q.system q.automaton q.letters q.queryState q.stack []))).stk⟩ wStart (fun _ => []))
+        (frontCfg ⟨some hand, .start, (pcfg .start .hand [] [] noCtr (handE (queryFrame
+          (normStream q).states q.system (normStream q).automaton q.letters q.queryState q.stack
+          []))).stk⟩ wStart (fun _ => []))
         ⟨none, (if b then .accept else .reject, w'), S'⟩ ∧
       (b = true ↔ q.system.Reaches (Saturation.configSet q.automaton)
         (Checker.queryConfig q)) :=
-  Proofs.Computability.Pds.PackSolver.from_hand F hand hv hnd
+  Proofs.Computability.Pds.PackSolver.from_hand F hand hv
 
-/-- **The PackSolver.** From the packer's raw start, on bits `rawQuery` decodes to a valid query
-with duplicate-free declarations: one bounded run to a halt whose answer is exactly the queried
-configuration's reachability. -/
+/-- **The PackSolver.** From the packer's raw start, on bits `rawQuery` decodes to a valid
+query: one bounded run to a halt whose answer is exactly the queried configuration's
+reachability. Repeated declarations are normalized on the machine first. -/
 theorem packSolve_run {bs : List Bool} {q : Query} (h : Raw.rawQuery bs = some q)
-    (hv : Checker.valid q = true) (hnd : q.states.Nodup) :
+    (hv : Checker.valid q = true) :
     ∃ (j : Nat) (b : Bool) (w' : WSt) (S' : ∀ k : OStk, List (oalph k)),
-      j ≤ fullCost q + asmCost (recsAll q) + 2
+      j ≤ assembleBound q + 2
         + 2 ^ (129 * ((queryFrame q.states q.system q.automaton q.letters q.queryState q.stack
           []).length + 1)) ∧
       RunsTo packSolve j (frontCfg (pcfg .start packEntry bs [] noCtr noRec) wStart (fun _ => []))
         ⟨none, (if b then .accept else .reject, w'), S'⟩ ∧
       (b = true ↔ q.system.Reaches (Saturation.configSet q.automaton)
         (Checker.queryConfig q)) :=
-  Proofs.Computability.Pds.PackSolver.packSolve_run h hv hnd
+  Proofs.Computability.Pds.PackSolver.packSolve_run h hv
 
 end Silmaril.Computability.Pds.PackSolver
 

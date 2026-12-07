@@ -1,0 +1,82 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -124,6 +124,46 @@
+                       (Option.get st.fn_call_map) in
+     let (file, final_state) =
+       BmcZ3.run initial_state (BmcZ3.z3_file st.file st.fn_to_check) in
++    Stdlib.Option.iter (fun path ->
++      let reject () = failwith "lifetime origins: missing or wrong translated Create" in
++      let left = function Expr (_, Esseq (_, l, _)) -> l | _ -> reject () in
++      let g, glob = match file.globs with [g, GlobalDef (_, e)] -> g, e | _ -> reject () in
++      let reader = st.fn_to_check in
++      let body = match Pmap.lookup reader file.funs with
++        | Some (Proc (_, _, _, [], e)) -> e | _ -> reject () in
++      let key (Symbol.Symbol (d,n,_)) = d,n in
++      let module W = Typed_profile_export.Lifetime in
++      let create root steps owner (Expr (_, form) as node) =
++        let uid = get_id_expr node in
++        let prefix, names = match form with
++          | Eaction (Paction (Pos, Action (_, (), Create (_, _, (PrefSource (_, names) as p))))) -> p, names
++          | _ -> reject () in
++        if List.map key owner <> List.map key names then reject ();
++        let alloc = match Pmap.lookup uid final_state.action_map with
++          | Some (BmcZ3.ICreate ([_], _, _, _, id)) -> id | _ -> reject () in
++        let e = match Pmap.lookup uid final_state.expr_map with Some e -> e | _ -> reject () in
++        let (_,_,_,meta_base,_,meta_prefix) =
++          match Pmap.lookup alloc final_state.alloc_meta_map with Some m -> m | _ -> reject () in
++        let sort = PointerSort.mk_sort in
++        let ctor = List.hd (Datatype.get_constructors sort) in
++        if not (Sort.equal (Expr.get_sort e) sort && FuncDecl.equal ctor (Expr.get_func_decl e)) ||
++          meta_prefix != prefix then reject ();
++        (match Expr.get_args e with
++         | [id; base] when Arithmetic.is_int_numeral id &&
++             Z.to_int (Arithmetic.Integer.get_big_int id) = alloc &&
++             Expr.equal base meta_base -> ()
++         | _ -> reject ());
++        W.node "create" [W.sym root; W.list W.int steps; W.list W.sym names; W.int uid; W.int alloc] in
++      let local = left (left (left body)) in
++      let local_name = match local with
++        | Expr (_, Eaction (Paction (Pos, Action (_, (), Create (_, _, PrefSource (_, [_; x])))))) -> x
++        | _ -> reject () in
++      let payload = W.node "$bmc_lifetime_creates" ["1";
++        W.str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a";
++        create g [0] [g] (left glob); create reader [0;0;0] [reader;local_name] local] in
++      let out = open_out_bin (path ^ ".creates") in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n")))
++      (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_ORIGIN_TYPED");
+     bmc_debug_print 7 "Done BmcZ3 phase";
+     put {st with file = file;
+                  expr_map       = Some final_state.expr_map;
+@@ -544,6 +584,8 @@
+         (ail_opt    : GenTypes.genTypeCategory AilSyntax.ail_program option) =
+   match Core_typing.typecheck_program core_file with
+   | Result typed_core -> begin
++      Stdlib.Option.iter (fun path -> Typed_profile_export.Lifetime.export_origins path typed_core)
++        (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_ORIGIN_TYPED");
+       Stdlib.Option.iter (fun path -> Typed_profile_export.export path typed_core)
+         (Sys.getenv_opt "SILMARIL_BMC_TYPED_PROFILE");
+       let t = Sys.time() in
+--- a/backend/bmc/typed_profile_export.ml
++++ b/backend/bmc/typed_profile_export.ml
+@@ -183,6 +183,21 @@
+   let out = open_out_bin path in
+   Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n"))
+
++(* Source-side program for the Raw startup and local-create prefix. *)
++let export_origins path (f : unit typed_file) =
++  if f.main <> None || f.calling_convention <> Normal_callconv || Pmap.bindings_list f.tagDefs <> [] then
++    reject "lifetime origin file";
++  let g = match f.globs with [g] -> g | _ -> reject "lifetime origin global" in
++  let r = match Pmap.bindings_list f.funs with [(r, Proc _ as d)] when is_named "read_g" r -> d
++    | _ -> reject "lifetime origin reader" in
++  let conv = match List.filter (fun (s,_) -> is_named "conv_loaded_int" s) (Pmap.bindings_list f.stdlib) with
++    | [d] -> d | _ -> reject "lifetime origin converter" in
++  let payload = node "$bmc_lifetime_origin" ["1";
++    str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"; pair sym global g;
++    pair sym decl r; pair sym decl conv] in
++  let out = open_out_bin path in
++  Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n"))
++
+ end
+ include Make (struct let lifetime = false end)
+ module Lifetime = Make (struct let lifetime = true end)

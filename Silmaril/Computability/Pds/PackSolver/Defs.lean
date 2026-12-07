@@ -83,6 +83,11 @@ def pushF : (k : PStk) → (OSt → palph k) → TM2.Stmt oalph (OLbl Λf) OSt �
   | .inr .fin => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .fin) : OStk) f q
   | .inr .root => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .root) : OStk) f q
   | .inr .word => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .word) : OStk) f q
+  | .inr .nacc => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .nacc) : OStk) f q
+  | .inr .nscan => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .nscan) : OStk) f q
+  | .inr .ntgt => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .ntgt) : OStk) f q
+  | .inr .nfwd => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .nfwd) : OStk) f q
+  | .inr .nedge => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inl (Sum.inr .nedge) : OStk) f q
   | .inr .frame => fun f q => TM2.Stmt.push (Γ := oalph) (Sum.inr .cand : OStk) f q
 
 /-- Peek at a packer stack, with `frame` redirected. -/
@@ -98,6 +103,11 @@ def peekF : (k : PStk) → (OSt → Option (palph k) → OSt) → TM2.Stmt oalph
   | .inr .fin => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .fin) : OStk) f q
   | .inr .root => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .root) : OStk) f q
   | .inr .word => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .word) : OStk) f q
+  | .inr .nacc => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .nacc) : OStk) f q
+  | .inr .nscan => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .nscan) : OStk) f q
+  | .inr .ntgt => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .ntgt) : OStk) f q
+  | .inr .nfwd => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .nfwd) : OStk) f q
+  | .inr .nedge => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inl (Sum.inr .nedge) : OStk) f q
   | .inr .frame => fun f q => TM2.Stmt.peek (Γ := oalph) (Sum.inr .cand : OStk) f q
 
 /-- Pop a packer stack, with `frame` redirected. -/
@@ -113,6 +123,11 @@ def popF : (k : PStk) → (OSt → Option (palph k) → OSt) → TM2.Stmt oalph 
   | .inr .fin => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .fin) : OStk) f q
   | .inr .root => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .root) : OStk) f q
   | .inr .word => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .word) : OStk) f q
+  | .inr .nacc => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .nacc) : OStk) f q
+  | .inr .nscan => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .nscan) : OStk) f q
+  | .inr .ntgt => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .ntgt) : OStk) f q
+  | .inr .nfwd => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .nfwd) : OStk) f q
+  | .inr .nedge => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inl (Sum.inr .nedge) : OStk) f q
   | .inr .frame => fun f q => TM2.Stmt.pop (Γ := oalph) (Sum.inr .cand : OStk) f q
 
 /-- **A front statement in the joined machine**: the same actions on the packer's stacks

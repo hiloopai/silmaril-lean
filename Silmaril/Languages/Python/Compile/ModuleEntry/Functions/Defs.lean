@@ -11,6 +11,8 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ListDispla
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.KeywordTuple.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.KeywordCollector.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ImmediateLambda.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecoratedDefinition.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NullaryIntegerActual.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.FixedKeywordCollector.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Generator.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
@@ -26,6 +28,7 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TupleFor.D
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TupleIdentity.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Unpack.Defs
 public import Silmaril.Languages.Python.Core.Closure.Iterator.Defs
+public import Silmaril.Languages.Python.Core.Closure.ClassMethod.Defs
 
 /-! # Lower module function bindings and positional call sites
 
@@ -560,13 +563,15 @@ structure AttributeRead (scope : Scope) where
   field : Name
   readable : match receiver with
     | .global .. => field = Core.Closure.Iterator.nextAttribute ∨
-        (Core.Module.Dictionary.method? field).isSome = true ∨ Core.Closure.Class.readable field = true
+        (Core.Module.Dictionary.method? field).isSome = true ∨ Core.Closure.Class.readable field = true ∨
+        field = Core.Closure.ClassMethod.getAttribute
     | .display .. => dictionaryViewMethod field = true
 
 def AttributeRead.source {scope : Scope} (read : AttributeRead scope) : Source.Expr :=
   .attribute read.receiver.source read.field
 
-def attributeRead? (scope : Scope) (receivers : List Name) : (source : Source.Expr) →
+def attributeReadIn? (scope : Scope) (receivers : List Name) (explicitClassMethod : Bool) :
+    (source : Source.Expr) →
     Option {read : AttributeRead scope // read.source = source}
   | .attribute (.name receiver) field => do
     let reference ← globalReference? scope receiver
@@ -574,10 +579,12 @@ def attributeRead? (scope : Scope) (receivers : List Name) : (source : Source.Ex
       some ⟨⟨.global receiver reference, field, .inl exact⟩, rfl⟩
     else if method : (Core.Module.Dictionary.method? field).isSome = true then
       some ⟨⟨.global receiver reference, field, .inr (.inl method)⟩, rfl⟩
+    else if exact : explicitClassMethod = true ∧ field = Core.Closure.ClassMethod.getAttribute then
+      some ⟨⟨.global receiver reference, field, .inr (.inr (.inr exact.2))⟩, rfl⟩
     else
       guard (receivers.contains receiver)
       if readable : Core.Closure.Class.readable field = true then
-        some ⟨⟨.global receiver reference, field, .inr (.inr readable)⟩, rfl⟩
+        some ⟨⟨.global receiver reference, field, .inr (.inr (.inl readable))⟩, rfl⟩
       else none
   | .attribute (.dictionary source) field =>
     if method : dictionaryViewMethod field = true then
@@ -586,6 +593,10 @@ def attributeRead? (scope : Scope) (receivers : List Name) : (source : Source.Ex
       | none => none
     else none
   | _ => none
+
+def attributeRead? (scope : Scope) (receivers : List Name) (source : Source.Expr) :
+    Option {read : AttributeRead scope // read.source = source} :=
+  attributeReadIn? scope receivers false source
 
 inductive DictionaryInput where
   | global (name : Name)
@@ -855,6 +866,7 @@ inductive CallArgument (scope : Scope) where
   | callDictionary (name : Name) (reference : GlobalReference scope name)
       (entries : List Core.Module.Dictionary.Entry)
   | call (name : Name) (reference : GlobalReference scope name) (arguments : List (CallValue scope))
+  | nullaryInteger (plan : NullaryIntegerActual.Plan) (reference : GlobalReference scope plan.callee)
   | chainedNullary (factory : Name) (reference : GlobalReference scope factory)
   | callIndex (name : Name) (reference : GlobalReference scope name) (argument key : CallValue scope)
   | attribute (read : AttributeRead scope)
@@ -939,6 +951,8 @@ inductive ArgumentTranslation (scope : Scope) : Source.Expr → CallArgument sco
         (.dictionaryMembership negated needle object)
   | value {source operand} (translated : CallValueTranslation scope source operand) :
       ArgumentTranslation scope source (.value operand)
+  | nullaryInteger {source plan} (checked : NullaryIntegerActual.check? source = some plan)
+      (reference : GlobalReference scope plan.callee) : ArgumentTranslation scope source (.nullaryInteger plan reference)
   | call {source name arguments reference operands}
       (shape : CallExpression source name arguments) (translated : PositionalValues scope arguments operands) :
       ArgumentTranslation scope source (.call name reference operands)
@@ -1024,9 +1038,14 @@ def lowerCallArgument (scope : Scope) (receivers : ModuleReceivers) : (source : 
     match lowerCallValue scope (.binary op left right) with
     | .ok operand => return ⟨.value operand.val, .value operand.property⟩
     | .error error =>
-      if (setOperator? op).isSome && !scalarNoneSubtraction op left right then
-        lowerSetAlgebra scope receivers op left right
-      else throw error
+      match checked : NullaryIntegerActual.check? (.binary op left right) with
+      | some plan => do
+        let some reference := globalReference? scope plan.callee | throw (.unresolvedGlobal plan.callee)
+        return ⟨.nullaryInteger plan reference, .nullaryInteger checked reference⟩
+      | none =>
+        if (setOperator? op).isSome && !scalarNoneSubtraction op left right then
+          lowerSetAlgebra scope receivers op left right
+        else throw error
   | .list_ elements => do
     if elements.any isSequenceDisplay then
       let items ← lowerUpdateItems scope elements
@@ -2287,6 +2306,10 @@ inductive Action (scope : Scope) where
   | assertVarNames (receiver : Name) (reference : GlobalReference scope receiver) (needle : List UInt32)
   | assertCodeMetadata (field : CodeMetadata) (receiver : Name)
       (reference : GlobalReference scope receiver) (needle : List UInt32)
+  | decorate (name : Name) (reference : GlobalReference scope name) (child : ScopeTree)
+      (parameters : Core.Closure.Parameters (frameLayout child.scope)) (code : Code (frameLayout child.scope))
+      (saved : Option (Core.Closure.Call.PositionalDefaults parameters))
+      (decorators : List DecoratedDefinition.Operand)
   | define (name : Name) (reference : GlobalReference scope name) (child : ScopeTree)
       (parameters : Core.Closure.Parameters (frameLayout child.scope)) (code : Code (frameLayout child.scope))
       (keywordDefault : Option (Fin (frameLayout child.scope).locals × Int) := none)
@@ -2633,6 +2656,16 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       Translation tree index (.functionDef name declaration body [] none :: rest)
         (.define name reference child parameters (retainSavedDefinitionResult child.scope declaration body code)
           none true (some saved) :: tail)
+  | decorate {index name declaration body sources rest child reference parameters code saved decorators tail}
+      (found : tree.children[index]? = some child)
+      (located : child.scope.context.path = tree.scope.context.path ++ [index])
+      (functionScope : child.scope.context.kind = .function)
+      (operands : DecoratedDefinition.check? tree.scope sources = some decorators)
+      (signature : DecoratedDefinition.signature? child.scope declaration = some ⟨parameters, saved⟩)
+      (checked : Compile.Closure.Body.Translation child 0 body code)
+      (remaining : Translation tree (index + 1) rest tail) :
+      Translation tree index (.functionDef name declaration body sources none :: rest)
+        (.decorate name reference child parameters code saved decorators :: tail)
   | define {index name declaration body rest child reference parameters code tail}
       (definition : DefinitionTranslation tree index declaration body child parameters code)
       (remaining : Translation tree (index + 1) rest tail) :
@@ -2777,6 +2810,26 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
               return ⟨.preparedClass plan :: tail.val, .classDefPrepared found located prepared reference tail.property⟩
       else throw (.functionScope path)
   | .classDef name .. :: _ => .error (.moduleClassProfile name)
+  | .functionDef name declaration body (first :: sources) none :: rest => do
+    let decoratorsSource := first :: sources
+    if operands : (DecoratedDefinition.check? tree.scope decoratorsSource).isSome then
+      let decorators := (DecoratedDefinition.check? tree.scope decoratorsSource).get operands
+      let path := tree.scope.context.path ++ [index]
+      match found : tree.children[index]? with
+      | none => throw (.functionScope path)
+      | some child =>
+        if located : child.scope.context.path = path ∧ child.scope.context.kind = .function then
+          let some reference := globalReference? tree.scope name | throw (.unresolvedGlobal name)
+          match signature : DecoratedDefinition.signature? child.scope declaration with
+          | none => throw (.functionBody .parameterProfile)
+          | some ⟨parameters, saved⟩ =>
+            let code ← (Compile.Closure.Body.lowerBodyWith child true 0 body).mapError .functionBody
+            -- Either a selector or an application can rebind an arbitrary module name.
+            let tail ← lowerPlan tree (index + 1) rest (receivers.keep fun _ => false)
+            return ⟨.decorate name reference child parameters code.val saved decorators :: tail.val,
+              .decorate found located.1 located.2 (Option.some_get operands).symm signature code.property tail.property⟩
+        else throw (.functionScope path)
+    else throw (.scalar .statementProfile)
   | .functionDef name declaration body [] none :: rest => do
     let path := tree.scope.context.path ++ [index]
     match located : tree.children[index]? with
@@ -3207,7 +3260,7 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         let tail ← lowerPlan tree index rest reached
         return ⟨.chainedCall destination.val factory reference first.val operands.val :: tail.val,
           .chainedCall site destination.property factoryCall first.property operands.property tail.property⟩
-      else if let some ⟨read, same⟩ := (attributeRead? tree.scope receivers.instances callee).filter
+      else if let some ⟨read, same⟩ := (attributeReadIn? tree.scope receivers.instances true callee).filter
           (fun checked => match checked.val.receiver with
             | .global name _ => checked.val.field != Core.Module.Dictionary.clearAttribute ||
                 receivers.instances.contains name

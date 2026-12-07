@@ -324,6 +324,23 @@ theorem exec_augmentName_iff_denoteOrder (program : Program) (available : List D
   rw [exec_iff_denoteBody,
     Proofs.Languages.Starlark.Functions.Comprehensions.augment_name_order] <;> rfl
 
+/-- Lowering the RHS of lexical augmentation preserves the entire outcome,
+including the reached heap and restored frame on a join or RHS fault. -/
+theorem augmentName_preserves (program : Program) (available : List DeclarationId) (op : AugmentedOp)
+    (target : Binding) (rhs : Expression) (admitted : rhs.Admitted)
+    (state : State) (free : Lowering.ScratchFree state) (start : Nat := 0) :
+    denoteBody program available (augmentNameCode op target rhs (loweredStages start)) state =
+      denoteBody program available (augmentNameCode op target rhs directStages) state :=
+  Proofs.Languages.Starlark.Functions.Comprehensions.stage_name_augment_exact
+    program available target rhs admitted state free start _
+
+theorem exec_augmentName_iff_lowered (program : Program) (available : List DeclarationId) (op : AugmentedOp)
+    (target : Binding) (rhs : Expression) (admitted : rhs.Admitted)
+    (state : State) (out : Outcome Flow) (free : Lowering.ScratchFree state) (start : Nat := 0) :
+    Exec program available state (augmentNameCode op target rhs directStages) out ↔
+      denoteBody program available (augmentNameCode op target rhs (loweredStages start)) state = out :=
+  (exec_iff_denoteBody _ _ _ _ _).trans (by rw [augmentName_preserves _ _ _ _ _ admitted _ free start])
+
 /-- Once the target operands succeed, read the old value before the RHS.
 The remaining code uses the saved target values. A read error skips the RHS. -/
 theorem addIndex_after_target (program : Program) (available : List DeclarationId)

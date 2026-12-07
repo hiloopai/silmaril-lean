@@ -1,0 +1,183 @@
+--- a/backend/bmc/bmc_utils.ml
++++ b/backend/bmc/bmc_utils.ml
+@@ -36,6 +36,12 @@
+ let mk_false   = Boolean.mk_false g_ctx
+ let mk_bool    = Boolean.mk_val g_ctx
+ let mk_xor     = Boolean.mk_xor g_ctx
++(* Opt-in: Common's actual row and a callback on the real enumerator sample. *)
++let value_audit_enabled () = Sys.getenv_opt "SILMARIL_BMC_LIFETIME_VALUE_V1" = Some "1"
++let value_common_row : (Expr.expr * Expr.expr * Expr.expr * Expr.expr) option ref = ref None
++let value_enum_audit :
++    (Solver.solver -> Model.model -> Expr.expr -> (Expr.expr -> unit)) option ref = ref None
++
+ let mk_eq      = Boolean.mk_eq g_ctx
+ let mk_ite     = Boolean.mk_ite g_ctx
+
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -412,6 +412,114 @@
+   Printf.eprintf "LIFETIME_PRODUCERS slots local=%d global-create=%d install=%d weak=%d; load=5/1 kill=4/2; wrong-alias=same-value-rejected\n%!"
+     local_slot create_slot install_slot weak_slot
+
++(* Opt-in value lane. The pointer lane supplies only the Event anchor. *)
++let audit_lifetime_value (st : BmcM.state_ty) solver checkpoint =
++  let open Lifetime_join in
++  let fail what = failwith ("value audit: " ^ what) in
++  let get what = function Some x -> x | None -> fail what in
++  let rows list = List.mapi (fun n row -> n,row) list in
++  let unique what = function [x] -> x | _ -> fail what in
++  let same what a b = if not (Expr.equal a b) then fail what in
++  if not (enabled () && !joined) then fail "existing occurrence join not complete";
++  let expr uid = get "expr handle" (Pmap.lookup uid (get "expr map" st.expr_map)) in
++  let expr_of e = expr (get_id_expr e) in
++  let queue_slot what root q =
++    fst (unique what (List.filter (fun (_,r) -> Expr.equal root r) (rows (get what q)))) in
++  let eq_lhs what lhs q =
++    unique what (List.filter_map (fun (slot,root) ->
++      if Boolean.is_eq root then
++        let l,r = args2 root in
++        if Expr.equal lhs l then Some (slot,root,r) else None
++      else None) (rows (get what q))) in
++  let body = match Pmap.lookup st.fn_to_check st.file.funs with
++    | Some (Proc (_,_,BTy_loaded OTy_integer,[],b)) -> b | _ -> fail "reader root" in
++  let load = at [0;1;0;0;0;1] body in
++  let load_uid = get_id_expr load in
++  let bmc_load = match load, Pmap.lookup load_uid (get "action map" st.action_map) with
++    | Expr (_,Eaction (Paction (Pos,Action (_,(),Load0 (_,_,NA))))),
++      Some (BmcZ3.ILoad (5,_,_,_,scalar,NA)) -> scalar
++    | _ -> fail "typed/translated Load 5" in
++  same "Load expr_map differs from ILoad receiver" (expr_of load) bmc_load;
++  let event, common, emitted, common_root = get "Common Load 5 construction" !value_common_row in
++  let _,_,_,terms = unique "lifetime observation" !lifetime_observations in
++  same "Common event not the actual lifetime Load event" event (List.assoc "event.load" terms);
++  same "Common row left" common (fst (args2 common_root));
++  same "Common row event" event (args1 common);
++  same "ILoad and emitted scalar differ" bmc_load emitted;
++  let common_rhs = snd (args2 common_root) in
++  let expect_common = Loaded.mk_expr bmc_load in
++  same "Common right is not the signed loaded value wrapper" common_rhs expect_common;
++  same "Common rval payload is not emitted scalar" (args1 (args1 common_rhs)) emitted;
++  let common_slot = queue_slot "asserted Common rval root" common_root st.mem_bindings in
++  let receiver_sym, bound, run = match at [0;1;0] body with
++    | Expr (_, Esseq (Pattern (_,CaseBase (Some k,BTy_loaded OTy_integer)),
++       (Expr (_,Ebound _) as b),(Expr (_,Erun _) as r))) -> k,b,r
++    | _ -> fail "typed receiver and return occurrence" in
++  let receiver = get "receiver handle" (Pmap.lookup receiver_sym (get "symbols" st.sym_expr_table)) in
++  let rc_slot, rc_root, rc_rhs = eq_lhs "asserted receiver BindLet" receiver st.bindings in
++  same "receiver RHS is not the bound source result" rc_rhs (expr_of bound);
++  same "bound source does not carry Load scalar" rc_rhs bmc_load;
++  let receiver_test = LoadedInteger.is_specified receiver in
++  let inline = get "inlined return jump" (Pmap.lookup (get_id_expr run) (get "inline expr map" st.inline_expr_map)) in
++  let translated_return = expr_of inline in
++  let ret = get "final ret expr" st.ret_expr in
++  let ret_slot, ret_root, ret_rhs = eq_lhs "asserted return root" ret st.ret_bindings in
++  let is_receiver expr =
++    Boolean.is_ite expr && match Expr.get_args expr with
++      | [test;_;_] -> Expr.equal test receiver_test | _ -> false in
++  let ret_matches root = Boolean.is_eq root &&
++    let l,r = args2 root in
++    Expr.equal l ret && Expr.equal r (Expr.simplify translated_return None) && is_receiver r in
++  if not (ret_matches ret_root) then fail ("return term / converter scrutinee identity: " ^ Expr.to_string ret_root);
++  let wrong_rhs = Expr.substitute_one ret_rhs receiver emitted in
++  let wrong_root = mk_eq ret wrong_rhs in
++  if Expr.equal receiver emitted || Expr.equal ret_rhs wrong_rhs || ret_matches wrong_root || is_receiver wrong_rhs then
++    fail "wrong receiver control did not replace/reject alias";
++  let read_sample tag live_solver model ret_arg =
++    same "sample return argument is not asserted ret LHS" ret ret_arg;
++    let asserted = Solver.get_assertions live_solver in
++    List.iter (fun (name, root) ->
++      ignore (unique ("solver assertion " ^ name ^ " at " ^ tag)
++        (List.filter (Expr.equal root) asserted)))
++      ["Common rval", common_root; "receiver", rc_root; "return", ret_root];
++    let read e = get ("model evaluation " ^ tag) (Model.eval model e false) in
++    let specified v =
++      let sort = LoadedInteger.mk_sort in
++      if not (Sort.equal sort (Expr.get_sort v) &&
++          FuncDecl.equal (List.hd (Datatype.get_constructors sort)) (Expr.get_func_decl v)) then
++        fail ("non-specified Loaded_Int at " ^ tag);
++      let n = args1 v in
++      if not (Arithmetic.is_int_numeral n) then fail ("non-ground integer at " ^ tag);
++      Arithmetic.Integer.get_big_int n in
++    let source = read emitted and target = read receiver and result = read ret in
++    let common_value = read common in
++    same "Common model wrapper/payload" common_value (Loaded.mk_expr source);
++    same "same-model equal receiver" source target;
++    List.iter (fun e -> if not (Boolean.is_true (read e)) then fail ("false selected root at " ^ tag))
++      [common_root;rc_root;ret_root;wrong_root];
++    same "wrong alias did not preserve whole return value" (read ret_rhs) (read wrong_rhs);
++    let line = Printf.sprintf "LIFETIME_VALUE sample %s %d %d %d %d %s %s %s queue-3 same-value-true-rejected"
++      tag (ast_id common) (ast_id emitted) (ast_id receiver) (ast_id ret_arg)
++      (Z.to_string (specified source)) (Z.to_string (specified target)) (Z.to_string (specified result)) in
++    result, line in
++  Printf.eprintf "LIFETIME_VALUE v1 b3e11ea334e95359907d4abf9194f0e7fedc6c6a\n";
++  Printf.eprintf "LIFETIME_VALUE common %d 5 %d %d %d %d %d\n" load_uid (ast_id event) common_slot
++    (ast_id common_root) (ast_id (fst (args2 common_root))) (ast_id (args1 (args1 common_rhs)));
++  Printf.eprintf "LIFETIME_VALUE receiver %d %d %d %d\n" rc_slot (ast_id rc_root) (ast_id rc_rhs)
++    (ast_id (fst (args2 rc_root)));
++  let scrutinee = args1 (List.hd (Expr.get_args ret_rhs)) in
++  Printf.eprintf "LIFETIME_VALUE return %d %d %d %d %d %d\n" (get_id_expr run) (get_id_expr inline)
++    ret_slot (ast_id ret_root) (ast_id scrutinee) (ast_id (fst (args2 ret_root)));
++  Printf.eprintf "LIFETIME_VALUE control %d %d %d\n" (ast_id receiver) (ast_id emitted) (ast_id wrong_root);
++  let _, checkpoint_line = read_sample "checkpoint-before-enumeration" solver checkpoint ret in
++  Printf.eprintf "%s\n%!" checkpoint_line;
++  value_enum_audit := Some (fun live_solver model ret_arg ->
++    let result, line = read_sample "enumerator-sat-0-before-block" live_solver model ret_arg in
++    (* Keep the strict value, not the model; extraction can do its own reads. *)
++    fun extracted ->
++      same "extracted return differs from pre-extraction read" result extracted;
++      Printf.eprintf "%s\n%!" line)
++
+ let initialise_solver (solver: Solver.solver) =
+   bmc_debug_print 1 "Initialising solver.";
+   Solver.add solver ImplFunctions.all_asserts;
+@@ -424,6 +532,8 @@
+              (fn_to_check       : sym_ty)
+              (ail_opt: GenTypes.genTypeCategory AilSyntax.ail_program option) =
+   lifetime_observations := [];
++  value_common_row := None;
++  value_enum_audit := None;
+   Lifetime_join.reset ();
+   let initial_state : BmcM.state =
+     BmcM.mk_initial_state file fn_to_check ail_opt in
+@@ -549,6 +659,7 @@
+     let model = Option.get (Solver.get_model g_solver) in
+     if Lifetime_join.enabled () && Sys.getenv_opt "SILMARIL_BMC_LIFETIME_ORIGIN_TYPED" <> None then
+       check_lifetime_producers final_state model;
++    if value_audit_enabled () then audit_lifetime_value final_state g_solver model;
+     (if (!!bmc_conf.debug_lvl >= 7) then
+       begin
+         print_endline "BINDING MODEL:";
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -838,9 +838,16 @@
+     ) all_actions in
+
+     let rval_asserts = List.map (fun action ->
+-      mk_eq (fns.getRval (z3action action))
+-            (Loaded.mk_expr (Expr.simplify (rval_of_action (get_action action))
+-                                           None))
++      let event = z3action action in
++      let scalar = rval_of_action (get_action action) in
++      let lhs = fns.getRval event in
++      let row = mk_eq lhs (Loaded.mk_expr (Expr.simplify scalar None)) in
++      (if value_audit_enabled () then match get_action action with
++       | Load (5, 0, C_mem_order NA, _, _, _) ->
++           if is_some !value_common_row then failwith "value audit: duplicate Common Load 5";
++           value_common_row := Some (event, lhs, scalar, row)
++       | _ -> ());
++      row
+       ) reads in
+
+     let wval_asserts = List.map (fun action ->
+@@ -1190,7 +1197,11 @@
+     let rec aux ret =
+       if Solver.check solver [] = SATISFIABLE then begin
+         let model = Option.get (Solver.get_model solver) in
++        let finish_audit = match !value_enum_audit, ret with
++          | Some observe, [] -> Some (observe solver model ret_value)
++          | _ -> None in
+         let execution = extract_execution model mem ret_value metadata_opt in
++        Stdlib.Option.iter (fun finish -> finish execution.ret) finish_audit;
+         Solver.add solver [mk_not execution.z3_asserts];
+         aux (execution :: ret)
+         end

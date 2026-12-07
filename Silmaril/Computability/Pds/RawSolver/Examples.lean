@@ -29,10 +29,10 @@ def solve (bs : List Bool) : Option (Nat × Bool) :=
   (runTo rawProgram 10000 0 (Turing.initList rawTM bs)).map fun p => (p.1, answerOf p.2)
 
 /-- **Accepting**: a valid query whose configuration reaches the target set. -/
-example : solve (tokensBits (encQuery qA)) = some (3071, true) := by decide
+example : solve (tokensBits (encQuery qA)) = some (3085, true) := by decide
 
 /-- **Rejecting a valid query**: decided by the prepared query machine. -/
-example : solve (tokensBits (encQuery qR)) = some (2532, false) := by decide
+example : solve (tokensBits (encQuery qR)) = some (2546, false) := by decide
 
 /-- **Rejecting an invalid query** — the queried state is not a control root — before the packer
 ever runs. -/
@@ -50,26 +50,27 @@ example : solve (tokensBits (encQuery qA) ++ [true]) = some (50, false) := by de
 
 example : solve (tokensBits (encQuery qA ++ [.s])) = some (50, false) := by decide
 
-/-- **Outside the proved fragment**: a valid query declaring `inl 0` twice. The machine answers
-it — correctly, as the list-model checker confirms — but no theorem here covers it yet. -/
+/-- **Repeated declarations**: a valid query declaring `inl 0` twice. The packer normalizes
+the declarations on the machine, and the answer is the exact one. -/
 def qDup : Query := { qA with states := [Sum.inl 0, Sum.inl 0] }
 
 example : Checker.valid qDup = true ∧ Checker.decideEncodedReach (encQuery qDup) = true := by
   decide
 
 set_option maxHeartbeats 2000000 in
-example : solve (tokensBits (encQuery qDup)) = some (6218, true) := by decide
+example : solve (tokensBits (encQuery qDup)) = some (3366, true) := by decide
 
-/-- The decision theorem, on the accepting raw bits: `rawSolver` returns `true` within the
-clock, and that is `rawReach`. -/
+/-- The decision theorem, on the repeated-declaration raw bits: `rawSolver` returns within the
+clock, and its answer is `rawReach`. -/
 example : ∃ result steps,
-    Represent.RawReturns rawSolver (tokensBits (encQuery qA)) result steps ∧
-    steps ≤ rawClock.exponentialBudget (tokensBits (encQuery qA)).length ∧
-    (result = true ↔ RawClass.rawReach (tokensBits (encQuery qA))) :=
-  rawSolver_decides_of_nodup _ (fun q hq _ => by
-    rw [Raw.rawQuery_encQuery] at hq
-    cases hq
-    decide)
+    Represent.RawReturns rawSolver (tokensBits (encQuery qDup)) result steps ∧
+    steps ≤ rawClock.exponentialBudget (tokensBits (encQuery qDup)).length ∧
+    (result = true ↔ RawClass.rawReach (tokensBits (encQuery qDup))) :=
+  rawSolver_decides _
+
+/-- And the class statement it gives. -/
+example : Complexity.EXPTIME .binary (Represent.natLanguage RawClass.rawReach) :=
+  exptime_rawReach
 
 end Silmaril.Computability.Pds.RawSolver.Examples
 

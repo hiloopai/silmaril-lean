@@ -1,0 +1,179 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 2378dce8..09dd6adf 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -282,6 +282,130 @@ let initialise_solver (solver: Solver.solver) =
+   Params.add_bool params (mk_sym "macro_finder") g_macro_finder;
+   Solver.set_parameters solver params
+
++(* Typed structure from the live solver, never from SMT-LIB printing. IDs
++   below are used only to memoize within the context; the wire has local refs. *)
++module TypedOrCapture = struct
++  let fail label = failwith ("typed DAG: " ^ label)
++  let require b label = if not b then fail label
++  let list xs = "(" ^ String.concat " " xs ^ ")"
++  let numeral = string_of_int
++  let hex s = "x" ^ String.concat "" (List.init (String.length s) (fun i -> sprintf "%02x" (Char.code s.[i])))
++  let name s = match Z3.Symbol.kind s with
++    | Z3enums.STRING_SYMBOL -> hex (Z3.Symbol.get_string s)
++    | _ -> fail "non-string symbol"
++
++  let capture path solver queue tracker =
++    let mode = match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG_PROOF" with
++      | Some ("0" | "1" as mode) -> mode
++      | _ -> fail "set the explicit proof mode to 0 or 1" in
++    let live = Solver.get_assertions solver in
++    require (List.length queue = 1316 && List.length live = 1316 && List.for_all2 Expr.equal queue live)
++      "queue changed before later check";
++    require (Boolean.is_bool tracker && Expr.is_const tracker &&
++      FuncDecl.get_decl_kind (Expr.get_func_decl tracker) = Z3enums.OP_UNINTERPRETED) "tracker not constant";
++    let datatype = Hashtbl.create 16 and manifests = Hashtbl.create 16 in
++    let all_decls = Hashtbl.create 256 in
++    let put key d = match Hashtbl.find_opt all_decls key with
++      | None -> Hashtbl.add all_decls key d
++      | Some old -> require (FuncDecl.equal d old) ("ambiguous declaration " ^ key) in
++    let rec sort s = match Sort.get_sort_kind s with
++      | Z3enums.BOOL_SORT -> "bool"
++      | Z3enums.INT_SORT -> "int"
++      | Z3enums.ARRAY_SORT ->
++          let domain = Z3Array.get_domain s and range = Z3Array.get_range s in
++          require (Sort.equal s (Z3Array.mk_sort g_ctx domain range)) "unsupported non-unary array sort";
++          list ["array"; sort domain; sort range]
++      | Z3enums.DATATYPE_SORT ->
++          let k = name (Sort.get_name s) in
++          (match Hashtbl.find_opt datatype k with
++           | Some old -> require (Sort.equal s old) "ambiguous datatype name"
++           | None ->
++             Hashtbl.add datatype k s;
++             let ctors = Datatype.get_constructors s and recs = Datatype.get_recognizers s
++             and sels = Datatype.get_accessors s in
++             let ctors = List.mapi (fun i (c,(r,ss)) ->
++               let fields = List.mapi (fun j a ->
++                 let akey = list ["access"; k; numeral i; numeral j] in
++                 require (FuncDecl.get_decl_kind a = Z3enums.OP_DT_ACCESSOR &&
++                   (match FuncDecl.get_domain a with [s'] -> Sort.equal s s' | _ -> false)) "malformed accessor";
++                 put akey a;
++                 list [name (FuncDecl.get_name a); sort (FuncDecl.get_range a)]) ss in
++               let ck = list ["ctor"; k; numeral i] in
++               let rk = list ["is"; k; numeral i] in
++               require (Sort.equal s (FuncDecl.get_range c) && List.length ss = FuncDecl.get_domain_size c &&
++                 List.for_all2 (fun a z -> Sort.equal (FuncDecl.get_range a) z) ss (FuncDecl.get_domain c)) "malformed ctor";
++               require ((match FuncDecl.get_domain r with [s'] -> Sort.equal s s' | _ -> false) &&
++                 Sort.equal boolean_sort (FuncDecl.get_range r)) "malformed recognizer";
++               put ck c; put rk r;
++               list (name (FuncDecl.get_name c) :: fields)) (List.combine ctors (List.combine recs sels)) in
++             Hashtbl.add manifests k (list (k :: ctors)));
++          list ["dt"; k]
++      | _ -> fail ("unsupported sort " ^ Sort.to_string s) in
++    let role s d =
++      ignore (sort s);
++      let k = name (Sort.get_name s) in
++      let by_index key ds = List.find_map Fun.id (List.mapi (fun i p ->
++        if FuncDecl.equal d p then Some (key i) else None) ds) in
++      let key = Z3enums.(match FuncDecl.get_decl_kind d with
++        | OP_DT_CONSTRUCTOR -> by_index (fun i -> list ["ctor";k;numeral i]) (Datatype.get_constructors s)
++        | OP_DT_RECOGNISER | OP_DT_IS -> by_index (fun i -> list ["is";k;numeral i]) (Datatype.get_recognizers s)
++        | OP_DT_ACCESSOR -> List.find_map Fun.id (List.mapi (fun i access ->
++            by_index (fun j -> list ["access";k;numeral i;numeral j]) access) (Datatype.get_accessors s))
++        | _ -> None) in
++      match key with Some k -> k | None -> fail ("unmatched datatype declaration " ^ FuncDecl.to_string d) in
++    let decl d =
++      let args = FuncDecl.get_domain d and range = FuncDecl.get_range d in
++      let signature = [list (List.map sort args); sort range] in
++      let first () = match args with x::_ -> x | _ -> fail "missing datatype domain" in
++      let key = match Z3enums.(FuncDecl.get_decl_kind d) with
++        | Z3enums.OP_DT_CONSTRUCTOR -> role range d
++        | Z3enums.OP_DT_RECOGNISER | Z3enums.OP_DT_IS | Z3enums.OP_DT_ACCESSOR -> role (first ()) d
++        | Z3enums.OP_UNINTERPRETED ->
++            require (FuncDecl.get_parameters d = []) "parameterized UF";
++            list ("uf" :: name (FuncDecl.get_name d) :: signature)
++        | k ->
++          let tag = Z3enums.(match k with
++            | OP_TRUE -> "true" | OP_FALSE -> "false" | OP_EQ -> "eq"
++            | OP_ITE -> "ite" | OP_AND -> "and" | OP_OR -> "or"
++            | OP_NOT -> "not" | OP_IMPLIES -> "implies"
++            | OP_LE -> "le" | OP_GE -> "ge" | OP_LT -> "lt" | OP_GT -> "gt"
++            | OP_ADD -> "add" | OP_SUB -> "sub" | OP_MUL -> "mul"
++            | OP_MOD -> "mod" | OP_SELECT -> "select"
++            | _ -> fail ("unsupported declaration " ^ FuncDecl.to_string d)) in
++          require (FuncDecl.get_parameters d = []) ("unsupported builtin parameters " ^ FuncDecl.to_string d);
++          list ("op" :: tag :: signature) in
++      put key d; key in
++    let refs = Hashtbl.create 8192 and rows = ref [] and next = ref 0 in
++    let rec visit x =
++      let a = Expr.ast_of_expr x in
++      let id = AST.get_id a in
++      match Hashtbl.find_opt refs id with
++      | Some (n,y) -> require (Expr.equal x y) "local AST ref mismatch"; n
++      | None ->
++        let ty = Expr.get_sort x in
++        let ty_key = sort ty in
++        let node = match AST.get_ast_kind a with
++          | Z3enums.NUMERAL_AST when Sort.equal ty integer_sort ->
++              list ["int-lit"; Z.to_string (Arithmetic.Integer.get_big_int x)]
++          | Z3enums.APP_AST ->
++              let d = Expr.get_func_decl x in
++              let k = decl d in
++              let xs = List.map visit (Expr.get_args x) in
++              list ["app"; k; list (List.map numeral xs)]
++          | _ -> fail ("unsupported expression " ^ Expr.to_string x) in
++        let n = !next in incr next;
++        rows := list [numeral n; ty_key; node] :: !rows;
++        Hashtbl.add refs id (n,x); n in
++    let assertions = List.map (fun x -> require (Boolean.is_bool x) "non-bool assertion"; visit x) queue in
++    let track = visit tracker in
++    let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++    Fun.protect ~finally:(fun () -> close_out out) (fun () ->
++      fprintf out "(typed-or-dag-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n(proof-mode %s)\n" mode;
++      fprintf out "(datatypes\n%s)\n" (String.concat "\n" (List.sort compare (List.of_seq (Hashtbl.to_seq_values manifests))));
++      fprintf out "(nodes\n%s)\n" (String.concat "\n" (List.rev !rows));
++      fprintf out "(assertions %s)\n(tracker %d))\n" (String.concat " " (List.map numeral assertions)) track)
++end
++
+ let bmc_file (file              : unit typed_file)
+              (fn_to_check       : sym_ty)
+              (ail_opt: GenTypes.genTypeCategory AilSyntax.ail_program option) =
+@@ -419,9 +543,14 @@ let bmc_file (file              : unit typed_file)
+     let restored_wire = match typed_wire with
+       | Some _ -> typed_wire
+       | None -> Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
+-    let checked_wire = match restored_wire with
+-      | Some _ -> restored_wire
+-      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
++    let dag_wire = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG" in
++    let checked_wire = match dag_wire, restored_wire with
++      | Some path, None when Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" = None &&
++                             Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1" = None &&
++                             Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1" = None -> Some (path ^ ".install")
++      | Some _, _ -> failwith "typed DAG requires a standalone capture"
++      | None, Some _ -> restored_wire
++      | None, None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
+     let observe_vc = match checked_wire with
+       | Some _ -> checked_wire
+       | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
+@@ -500,6 +629,10 @@ let bmc_file (file              : unit typed_file)
+             | Z3enums.OP_IMPLIES,[p;q] when Expr.equal p tracker && Expr.equal q payload -> "tracking-implication"
+             | _ when Expr.equal installed payload -> "payload"
+             | _ -> failwith "post-pop VC observer: tracked assertion root does not use the actual payload" in
++          Stdlib.Option.iter (fun path ->
++            assert_or_fail (constraints = [] && bool_constants = [] && wrapper = "tracking-implication")
++              "typed DAG requires a single effective tracker";
++            TypedOrCapture.capture path g_solver after tracker) dag_wire;
+           let id x = AST.get_id (Expr.ast_of_expr x) in
+           let with_out write =
+             let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+diff --git a/backend/bmc/bmc_globals.ml b/backend/bmc/bmc_globals.ml
+index 0b1d0ddf..52557d85 100644
+--- a/backend/bmc/bmc_globals.ml
++++ b/backend/bmc/bmc_globals.ml
+@@ -6,7 +6,9 @@ open Z3
+ (* Z3 context config *)
+ let g_z3_ctx_cfg =
+   let base_cfg = [ ("model", "true")  (* Generate model *)
+-                 ; ("proof", "false") (* Disable proof generation *)
++                 ; ("proof", (match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG", Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG_PROOF" with
++                                 | Some _, Some "1" -> "true"
++                                 | _ -> "false"))
+                  ; ("auto_config", "true")
+                  (*; ("model_compress", "false")*)
+                  ] in

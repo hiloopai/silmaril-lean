@@ -117,7 +117,8 @@ diagnostic, and the lowered action.
   excludes renaming a LET binder to the enclosing definition's name, which the
   resolver keeps out of the body's scope.
 - The lexical hidden coordinate through INSTANCE, the second case named by row
-  14, and the pass-to-reference denotation theorem are open.
+  14, is the [next section](#hidden-binder-through-instance). A
+  pass-to-reference denotation theorem for the whole admitted language is open.
 
 ## Checks
 
@@ -130,3 +131,160 @@ python3 -I scripts/tla-alpha-renaming/check.py --sany
 `--sany` builds pinned SANY with a JDK and Ant, as in the
 [parser oracle](tla-parser.md#validation-and-provenance), and compares the
 eight verdicts and `Next`'s level in the accepted modules.
+
+## Hidden binder through INSTANCE
+
+Import `Silmaril.Logic.Temporal.TLA.AlphaRenaming.Hidden.Thms`. This is the
+second slice of row 14: a hidden flexible binder (`\EE` or `\AA`) in a home
+definition, replayed by a host whose WITH replacement is a host variable or
+constant. The replacement may be spelled like the binder.
+[Definitions](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Defs.lean) ·
+[Theorems](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Thms.lean) ·
+[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/AlphaRenaming/Hidden.lean) ·
+[Fixture and controls](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Examples.lean) ·
+[SANY oracle](../../scripts/tla-alpha-renaming/check_hidden.py)
+
+```tla
+---- MODULE HiddenHome ----
+VARIABLE x
+NoDelay == \AA h : (h = FALSE /\ [][h = TRUE /\ h' = FALSE]_x) => [](x = TRUE)
+====
+
+---- MODULE HiddenHostVar ----
+VARIABLE h
+I == INSTANCE HiddenHome WITH x <- h
+Bound == I!NoDelay
+====
+```
+
+`HiddenHostConst` is the same host with `CONSTANT h`. A hidden `h` that starts
+FALSE allows `x` to change only on a step where `h` falls from TRUE to FALSE.
+The witnesses range over stutter-equivalent extensions, so a fall can always
+be inserted, and `NoDelay` holds exactly when `x` is always TRUE.
+
+### Reference semantics
+
+- *Specifying Systems* §16.2.4: `\EE x : F` holds on `σ` iff `F` holds on some
+  `τ` with `σ ∼ₓ τ`, equal up to stuttering except at `x`, and `\AA x : F` is
+  `~\EE x : ~F` ([book p. 315](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=333)).
+- §17.8: instantiation is substitution that avoids variable capture by alpha
+  conversion ([p. 335](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=353)),
+  and it distributes over `\EE` and `\AA` because their binders are explicit
+  ([p. 337](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=355)).
+  Substituting `h` for `x` in `NoDelay` therefore renames the binder apart. The
+  text it would produce, `\AA h : … => [](h = TRUE)` in a module that
+  declares `h`, is illegal.
+- Pinned SANY at `bc1b506bdcad80bb518bf3776a9161c34ff0fc4c` gives `NoDelay`
+  and both hosts' `Bound` level 3, with the binder spelled `h` or `k`. It
+  reports `Multiply-defined symbol` for the binder respelled `x` in the home
+  and for the captured host text.
+
+### Three kinds of rename
+
+- **Source spelling** (`Fml.rename`, `Fml.renameBinder`): respell the binder
+  and its free uses in the home text. `Fml.names` lists every spelling that
+  occurs.
+- **Declaration identity**: the resolver identifies the binder by its
+  declaration site `.declared ⟨home, path ++ [.binder 0]⟩`, whatever its
+  spelling. `Fml.lower` takes that choice as a parameter `coord`.
+- **Private target coordinate**: the lowered `Form.flexQuant` reads the binder
+  at the coordinate that `extendState` adds. Any coordinate apart from the
+  flexible coordinates of the other spellings in scope (`Fml.Admissible`) gives
+  the same formula.
+
+### Scope of the theorems
+
+`Defs` gives total, kernel-visible definitions for one fragment: data with
+names, `TRUE`, `FALSE`, prime and `=`; steps with `/\`; formulas with state
+predicates, `/\`, `=>`, `[]F`, `[][A]_e`, `\EE` and `\AA`. `Spec.toSurface` builds
+the parser's tree. `Env` maps each spelling to a host reference, either a
+flexible read (a variable, or a replacement by a host variable) or a rigid read
+(a replacement by a host constant). `Fml.lower` builds the `Form` that
+`DataElab.Temporal.lowerFormula` builds, with the home sites. `Fml.denote` is
+the reference formula. It uses spellings, not `BindingId`s, and a hidden binder
+updates the valuation at its spelling on the Core state extension.
+
+| Theorem | Statement |
+| --- | --- |
+| `Fml.lower_toFormulaIn` | For an admissible lowering, the lowered formula is, as a Core `Formula`, `Fml.denote` at the valuation the environment induces, in every interpretation, rigid and witness assignment and state space. |
+| `Fml.lower_reindex` | Two admissible coordinate choices give the same Core formula. |
+| `Fml.lower_renameBinder` | Respelling the binder and its free uses to a spelling that does not occur in the body gives the same lowered `Form`. |
+| `Fml.admissible_declared` | Declaration-site coordinates are admissible when every flexible reference into the home module is to a site no deeper than the definition, in particular when the replacements are host declarations. |
+| `Fml.denote_map` | The reference formula commutes with a state map. At each hidden binder this is the Core law `hide_map_iff`. |
+| `Fml.lower_instance` | If each host reference reads at `s` what the home reference reads at `g s`, the replay holds on `σ` iff the home formula holds on `σ.map g`. |
+
+### Fixture evidence
+
+**Compiled** at elaboration time: parsing, `resolveWith .instanceSyntax` and
+`lowerFormula` with the `universalReplay` opt-in. `by_elab` quotes the parsed
+home with the binder spelled `h`, `k` and `x`, and the lowered `Bound` of
+`HiddenHostVar` over both spellings, `Bound` of `HiddenHostConst`, and the home
+`NoDelay` alone.
+
+**Kernel**:
+
+- `parsed_*`: each parsed home is `Spec.toSurface` of a fragment term, by `rfl`.
+- `lowered_*`: each compiled formula is `Fml.lower` of the home body with the
+  WITH environment and `coord := .declared`, by `rfl`. The variable replay
+  reads `x` as the flexible host `h`, and the constant replay as the rigid
+  host `h`. In both, the binder is `HiddenHome`'s site `[.unit 1, .body, .binder 0]`.
+- `renamed_eq`: the replay of the home with the binder spelled `k` equals the
+  original replay, by `Fml.lower_renameBinder`.
+- `bound_toFormula`: the compiled replay is the reference formula, by
+  `Fml.lower_toFormulaIn` and `Fml.admissible_declared`.
+- For every value type and interpretation: `bound_iff` and `renamed_iff`, the
+  variable replay holds iff the host `h` is always TRUE. `const_iff`, the
+  constant replay holds iff the constant `h` is TRUE. `home_iff`, `NoDelay`
+  holds iff `x` is always TRUE. The proof of `body_all_iff` inserts a stutter
+  step for each fall.
+- `bound_iff_home` and `const_iff_home`: each replay is the home `NoDelay` on
+  the image of the substitution's state map, by `Fml.lower_instance`.
+- `bound_reindex`: every admissible hidden coordinate gives the compiled
+  replay's formula.
+
+**Controls**:
+
+- Capture: putting the binder on the host `h` coordinate is not admissible
+  (`captured_not_admissible`). By `rfl`, that lowering is the admissible
+  lowering of the aliased home `\AA x : …`, which fails on every behavior
+  (`captured_never`). `Bound` holds where every variable is always TRUE, and the
+  captured lowering does not (`bound_and_not_captured`).
+- Alias: the compiled resolver rejects the home binder respelled `x` with
+  `conflictingName` at the binder against the variable `x`. `x` occurs in the
+  body, so `Fml.lower_renameBinder` does not apply.
+- The compiled resolver rejects the captured host text with `conflictingName`
+  at the binder against the host `h`. Without `universalReplay`, both replays
+  are rejected as an unsupported instance binding.
+- Changing a quoted output (another site, coordinate, reference kind or
+  spelling) fails the `rfl` checks. The axiom audit allows only `propext`,
+  `Classical.choice` and `Quot.sound`, transitively. It also checks that
+  `renamed_eq`, `bound_toFormula`, `bound_iff_home`, `bound_reindex` and
+  `admissible_var` use the general theorems.
+
+### Limits
+
+- The kernel does not see the parser, the resolver or the lowering. It checks
+  their quoted outputs on these fixtures. Agreement of the compiled passes with
+  `Spec.toSurface` and `Fml.lower` on other modules is not proved.
+- The fragment has one definition, single-name binders, replacements by host
+  names only, and no operator parameters, LET, rigid quantifiers, ENABLED,
+  fairness or other operators. `Fml.Admissible` asks every spelling other than
+  the binder to avoid the hidden coordinate, which is stronger than avoiding
+  only the free spellings of the body.
+- The fixture is `\AA`. `\EE` is covered by the general theorems, but has no
+  compiled fixture here. The parsed `\EE` replay is in the
+  [instance denotation](tla-instance-denotation.md#temporal-formulas).
+- Pinned TLC rejects a replayed `\AA` or `\EE` as a temporal formula it cannot
+  handle ([TLC probe](tla-data-temporal.md#aa-under-instance)), so no TLC run is
+  claimed.
+
+### Checks
+
+```sh
+lake build --wfail Silmaril.Logic.Temporal.TLA.AlphaRenaming.Hidden.Examples
+python3 -I scripts/tla-alpha-renaming/check_hidden.py
+python3 -I scripts/tla-alpha-renaming/check_hidden.py --sany
+```
+
+`--sany` builds pinned SANY with a JDK and Ant and compares the seven verdicts
+and levels.

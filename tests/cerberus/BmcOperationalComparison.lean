@@ -11,6 +11,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Location.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.ReadFrom.Reflection.Thms
 meta import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
@@ -23,6 +24,13 @@ meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.PrimitiveAgreement.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.RC11.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.EventProjection.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
@@ -563,6 +571,33 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
   let some checked := sample m | throw (IO.userError "captured chain: sample receipt")
+  unless k.upstreamId guard == some 2 do throw (IO.userError "mapped guard read")
+  let some (PLift.up hselector) := if h : checked.readFromSelector w guard = some 1 then
+      some (PLift.up h) else none |
+    throw (IO.userError "captured guard rf_inv did not match the local initializer-store selector")
+  let _codec := checked.readFromSelector_decode_encode w guard hselector
+  let _reflected : ∀ (ρ : Silmaril.Logic.Smt.Model), g.script.Holds ρ →
+      ∃ hr, checked.readFromSelector (WitnessSmt.decode ρ hr) guard = some 1 := by
+    intro ρ holds
+    obtain ⟨hr, _, agrees⟩ := checked.readFromSelector_of_holds holds hselector
+    exact ⟨hr, agrees⟩
+  -- The universal implication is not vacuous: the fixture's signed read
+  -- bounds make the locally constructed lift model satisfy the same script.
+  let some (PLift.up hb) := if hb : TypedBranch.Prefixed.Chain.Generic.ReadBounds a loc then
+      some (PLift.up hb) else none |
+    throw (IO.userError "captured chain: signed read bounds for local script")
+  let pass := a.canonicalPasses 22
+  let _inhabited := _reflected _ (g.liftSatisfies hb pass)
+  -- Keep the captured model and all other witness fields. Create is a distinct
+  -- active non-read Event, so the changed selector reaches the value comparison.
+  let create := g.inventory.vertex 0
+  let some created := checked.execution.source 0 | throw (IO.userError "captured Create Event")
+  let some obs := checked.execution.readout 2 "rf-inv" | throw (IO.userError "captured rf_inv")
+  let changed := {w with rf := fun v => if v == guard then create else w.rf v}
+  unless k.upstreamId (changed.rf guard) == some 0 && !created.read &&
+      Projected.truth checked.execution created.guardValue == some true &&
+      obs.value != created.event && (checked.readFromSelector changed guard).isNone do
+    throw (IO.userError "captured guard rf_inv changed-selector control")
   -- The real typed reader starts with a strong sequence, not a Boolean let or if.
   unless (CoreBoolSpine.Effectful.view 128 [] c.reader.source).isNone do
     throw (IO.userError "pinned reader unexpectedly fits the effectful Boolean prefix")
@@ -580,6 +615,170 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "installed read-to-write same_loc cell")
   unless cell.ends == (2,1) && (checked.readWriteCell linked initStore guard).isNone do
     throw (IO.userError "installed same_loc endpoints or orientation")
+  -- Start from one fully admitted valuation of the same projected execution.
+  let some admission := Admission.decode (← fixture "admission") >>= (·.slices.head?) |
+    throw (IO.userError "admitted RF slice")
+  let some it := en.iterations[0]? | throw (IO.userError "admitted RF iteration")
+  let some ret := ReturnJoin.decode (← fixture "return") >>= (·.slices.head?) | throw (IO.userError "return")
+  let some ptr := PointerSupport.decode (← fixture "pointer") | throw (IO.userError "pointer")
+  let some payload := WritePayload.decode (← fixture "write-payload") | throw (IO.userError "payload")
+  let some exactRf := ExactRf.decode (← fixture "exact-rf") | throw (IO.userError "exact RF")
+  let inputs : Admission.Inputs := ⟨guards,bounds,ptr,locations,payload,exactRf,cat,ret,checked.execution⟩
+  let some ⟨table, admitted⟩ := (Admission.check admission en it inputs).attach |
+    throw (IO.userError "full RF admission")
+  let some links := Admission.linkReader (i := inputs) static mem | throw (IO.userError "admitted RF links")
+  let _tableOrigin := Admission.table_of_check admitted
+  let cert := Admission.sound admission en it inputs table admitted
+  let selected := (Admission.sourceAndReturn admission en it inputs table admitted
+    links.cat links.rf links.pointer links.write links.target links.compare links.ret).1
+  let av := table.valuation.rf
+  let fixed := g.metadata.fixed (TypedBranch.Prefixed.Chain.Generic.valuation a)
+  let localW := fixed.witness w
+  let some events := k.projectEvents links.exactLink | throw (IO.userError "admitted RF Event inventory join")
+  let emb := events.equiv
+  -- Read every clock from the admitted table, including inactive Event 4.
+  -- This is a witness for the clock correspondence, not a candidate report.
+  let co := table.valuation.coClock
+  let clockW : BaseWitness.Witness _ := { localW with clock := fun v => co (emb.symm v).val }
+  let ⟨_, _, _, _, _, _, catSat, _⟩ := cert.1
+  if classified : ∀ i : Fin Branch.Rows, fixed.initial (emb i) = decide (i.val = 0) then
+    have checkedClocks (i : Fin Branch.Rows) :
+        BaseWitness.Witness.checkClock clockW fixed.initial (emb i) = true := by
+      have clockEq : clockW.clock (emb i) = co i.val := by simp [clockW]
+      obtain ⟨q, hq, _, hs, iffClock⟩ :=
+        CatSource.Semantics.coInit_checkClock_iff links.cat table.valuation emb clockW fixed.initial
+          i (classified i) clockEq
+      exact iffClock.mp (catSat q hq hs)
+    have _allVertices (v : _) : BaseWitness.Witness.checkClock clockW fixed.initial v = true := by
+      simpa using checkedClocks (emb.symm v)
+    unless (List.ofFn fun i : Fin Branch.Rows =>
+        table.get (wireName "co_clk!153") (Admission.eventVec i.val)) ==
+          ([0,1,1,2,2,1] : List Int).map (fun z => some (.int z)) do
+      throw (IO.userError "admitted co_init clock cells, including the inactive store")
+  else throw (IO.userError "admitted co_init initial-rank classification")
+  -- An intentionally swapped embedding cannot realize the occurrence map.
+  unless k.upstreamId (emb 5) != some 2 do
+    throw (IO.userError "admitted RF swapped-read control")
+  let ranked := g.liftReadSources pass
+  let localRf := ExactRf.Semantics.reindexWitness emb localW
+  let act := fun j => fixed.active (emb j)
+  let project (r : ExactRf.Semantics.Read) (j : WritePayload.Semantics.Ordinary)
+      (inv : ExactRf.Semantics.src av r = WritePayload.Semantics.row j)
+      (pick : localW.rfInv (emb (ExactRf.Semantics.readEvent r)) = emb (WritePayload.Semantics.row j))
+      (aid : (WritePayload.Semantics.store j).aid = (WritePayload.Semantics.row j).val) : IO Unit := do
+    let rd := ExactRf.Semantics.readEvent r
+    let src := WritePayload.Semantics.row j
+    let ⟨_, signed, pointerSat, _, writeSat, common, _, _⟩ := cert.1
+    let result := links.rf.reads links.pointer links.write links.target av common pointerSat writeSat signed r
+    let wrAct : WritePayload.Semantics.active av.write j = true := by
+      simpa only [WritePayload.Semantics.active, ← inv] using result.sourceActive
+    let hy := links.write.activeWrite links.target av.write writeSat signed j wrAct
+    let x := ExactRf.Semantics.primitive av r
+    let y : TypedBranch.GuardBinding.Semantics.Loaded := .specified (WritePayload.Semantics.store j).literal
+    -- These are correlations to the local metadata, not facts inferred just
+    -- from admission. Read and write operands above come from exact roots.
+    if aligned : (localRf.kind rd).isRead = true ∧ act rd = true ∧ act src = true ∧ (localRf.kind src).isWrite = decide (ExactRf.Semantics.typeAt src = .store) ∧
+        localRf.sameLoc rd src = true ∧ localRf.value.readSpecified rd = x.isSpecified ∧
+        localRf.value.integerRange rd = some
+          (decide (av.guard.int (wireName TypedBranch.GuardBinding.Semantics.Decision.minName) ≤ av.guard.field x) &&
+            decide (av.guard.field x ≤ av.guard.int (wireName TypedBranch.GuardBinding.Semantics.Decision.maxName))) ∧
+        localRf.value.unspecified rd src = !y.isSpecified ∧
+        localRf.value.readEqIndexed rd src = decide (x = y) then
+      let ⟨rdKind, rdOn, wrOn, wrKind, same, spec, range, unspec, eq⟩ := aligned
+      have readOn : PointerSupport.Semantics.active av.pnvi rd = true := by
+        change PointerSupport.Semantics.active av.pnvi (ExactRf.Semantics.readEvent r) = true
+        refine Fin.cases ?_ (fun j => ?_) r
+        · rfl
+        · have hj : j = 0 := Subsingleton.elim _ _
+          subst j
+          rfl
+      have rdGuard : av.act rd.val = act rd := (links.rf.guards av common rd).trans (readOn.trans rdOn.symm)
+      have wrGuard : av.act src.val = act src := (links.rf.guards av common src).trans (wrAct.trans wrOn.symm)
+      have locBit : av.pnvi.location.sameLoc rd.val src.val = true := by
+        simpa only [inv] using result.orderedLocation
+      have h : ExactRf.Semantics.ScalarReadSpecializes av r src localRf act :=
+        ⟨inv, (ExactRf.Semantics.reindex_selector_iff emb localW rd src).mpr pick,
+          rdKind, rdOn, rdGuard, wrGuard, links.rf.types av common src, wrKind, locBit.trans same.symm,
+          ⟨x, result.readValue, spec, range, fun _ => ⟨y, aid ▸ hy, unspec, fun _ => eq⟩⟩⟩
+      have _localAccept := (links.rf.scalarReadCheck_iff av r src localRf act h).mp (common.2 r).2
+      unless localRf.checkRead act rd do throw (IO.userError "admitted RF local read did not pass")
+    else throw (IO.userError "admitted RF metadata/scalar correlations")
+  if endpoints : k.upstreamId (g.rankVertex a.guardRank) = some 2 ∧
+      k.upstreamId (g.rankVertex a.guardSource) = some 1 ∧
+      k.upstreamId (g.rankVertex a.resultRank) = some 5 ∧
+      k.upstreamId (g.rankVertex a.armRank) = some 3 then
+    have ranks : emb 2 = g.rankVertex a.guardRank ∧ emb 1 = g.rankVertex a.guardSource ∧
+        emb 5 = g.rankVertex a.resultRank ∧ emb 3 = g.rankVertex a.armRank :=
+      ⟨(events.endpoint_iff 2 _).mpr endpoints.1,
+      (events.endpoint_iff 1 _).mpr endpoints.2.1,
+      (events.endpoint_iff 5 _).mpr endpoints.2.2.1,
+      (events.endpoint_iff 3 _).mpr endpoints.2.2.2⟩
+    project 0 0 selected.guardSource (by
+      change localW.rfInv (emb 2) = emb 1
+      rw [ranks.1, ranks.2.1]
+      exact ranked.1) rfl
+    project 1 1 selected.resultSource (by
+      change localW.rfInv (emb 5) = emb 3
+      rw [ranks.2.2.1, ranks.2.2.2]
+      exact ranked.2) rfl
+  else throw (IO.userError "admitted RF ranked endpoints")
+  -- Use the expanded ECO checkpoint, but keep the already reconstructed
+  -- source candidate. Its selectors and clocks are the canonical local choices.
+  let some eco := CatSource.decode (← fixture "eco-rows") | throw (IO.userError "ECO source")
+  let some ea := Admission.decode (← fixture "eco-admission") >>= (·.slices.head?) |
+    throw (IO.userError "ECO admission")
+  let some ee := Enumerator.decode (← fixture "eco-enumerator") | throw (IO.userError "ECO queue")
+  let some ei := ee.iterations.head? | throw (IO.userError "ECO iteration")
+  let some eg := Projected.decode (← fixture "eco-projected") >>= (·.executions.head?) |
+    throw (IO.userError "ECO projection")
+  let some er := ReturnJoin.decode (← fixture "eco-return") >>= (·.slices.head?) |
+    throw (IO.userError "ECO return")
+  let eiData : Admission.Inputs := {inputs with ret := er, graph := eg}
+  let some et := Admission.check ea ee ei eiData | throw (IO.userError "ECO admitted table")
+  let p := TypedBranch.Prefixed.Chain.Generic.preexec a loc 22
+  let v := TypedBranch.Prefixed.Chain.Generic.valuation a
+  unless BaseWitness.checkPreexec p v (g.candidate w).witness do
+    throw (IO.userError "independently reconstructed local witness rejected")
+  let some (.int observedReadClock) := et.get (wireName "co_clk!153") (Admission.eventVec 5) |
+    throw (IO.userError "observed result-read clock")
+  unless w.clock (emb 5) != observedReadClock do
+    throw (IO.userError "expected a different canonical local read clock")
+  let η := g.candidateEnv w false
+  let agree := Admission.PrimitiveAgreement.check links.exactLink eco ee ei ea eiData et
+  if ok : agree emb η = true then
+    have _primitives := Admission.PrimitiveAgreement.agreement_of_check
+      links.exactLink eco ee ei ea eiData et emb η ok
+    let pairs (r : Cat.BaseRel) := (Cat.vertices Branch.Rows).flatMap fun i =>
+      (Cat.vertices Branch.Rows).filterMap fun j =>
+        if η.active (emb i) && η.active (emb j) && η.baseRel r (emb i) (emb j) then
+          some (i.val,j.val) else none
+    unless pairs .rf == [(1,2),(3,5)] && pairs .co == [(0,1),(0,3),(1,3)] do
+      throw (IO.userError "unexpected unprojected local primitive edges")
+  else
+    for i in Cat.vertices Branch.Rows do
+      for j in Cat.vertices Branch.Rows do
+        if η.active (emb i) && η.active (emb j) then
+          for (tag,r) in [("rf-map",Cat.BaseRel.rf),("co-map",Cat.BaseRel.co)] do
+            let bit := Admission.PrimitiveAgreement.observed eco et tag i j
+            unless bit == some (η.baseRel r (emb i) (emb j)) do
+              throw (IO.userError s!"local {tag} mismatch ({i.val},{j.val}): installed={bit}, local={η.baseRel r (emb i) (emb j)}")
+    throw (IO.userError "ECO admission primitive join")
+  -- Change the local vertex numbering, not the Event identities.
+  let renumber := Equiv.swap (emb 0) (emb 3)
+  let newActive v := η.active (renumber.symm v)
+  let newRel r x y := η.rel r (renumber.symm x) (renumber.symm y)
+  let newSet s v := η.set s (renumber.symm v)
+  let newVisible v := η.visible (renumber.symm v)
+  let η' := {η with active := newActive, rel := newRel, set := newSet, visible := newVisible}
+  let compare := Admission.PrimitiveAgreement.compare eco et
+  unless compare (emb.trans renumber) η' && !compare (emb.trans renumber) η do
+    throw (IO.userError "local primitive reindex was not identity-sensitive")
+  let reversed := {η with rel := fun r i j => match r with
+    | .rf => η.rel .rf j i | r => η.rel r i j}
+  let foreign := {η with rel := fun r i j => match r with
+    | .co => (i == emb 3 && j == emb 0) || η.rel .co i j | r => η.rel r i j}
+  unless !compare emb reversed && !compare emb foreign do
+    throw (IO.userError "reversed RF or foreign CO cell accepted")
   -- Synthetic negative control only: flip the captured application bit while
   -- preserving the endpoint terms and the installed equation receipt.
   let flipped := {e with relations := e.relations.map fun rel =>
@@ -588,6 +787,17 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     else rel}
   unless (sample {m with executions := [flipped]}).isNone do
     throw (IO.userError "accepted a flipped installed same_loc bit")
+  -- Keep the metadata, slots and RHS, but substitute the reverse application's term.
+  let some reversed := locations.entries.find? (fun p => p.ends == (1,2)) |
+    throw (IO.userError "missing reverse same_loc equation")
+  let rhs := SameLocation.inside 2 1
+  unless decide (SameLocation.formula locations.ast 8 cell.term = some (.equal (.loc 2 1) rhs)) &&
+      decide (SameLocation.formula locations.ast 8 reversed.term = some (.equal (.loc 1 2) rhs)) do
+    throw (IO.userError "same_loc control did not isolate the ordered LHS")
+  let misjoined := {locations with entries := locations.entries.map fun p =>
+    if p.ends == cell.ends then {p with term := reversed.term} else p}
+  unless SameLocation.joins mem misjoined && (SameLocation.link target misjoined).isNone do
+    throw (IO.userError "same_loc misjoin did not pass inventory and fail exact linking")
   let _unique := k.bijective
   let _agrees := checked.agrees (g.rankVertex a.guardRank)
   unless idMap k.bindings == [(0,0),(1,1),(2,2),(3,3),(4,4),(5,5)] &&

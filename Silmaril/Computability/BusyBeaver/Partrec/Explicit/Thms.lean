@@ -66,6 +66,10 @@ theorem ifZero_eval {ct cy cn : Code} {t y n : Nat → Nat}
     (ifZero ct cy cn).eval x = Part.some (if t x = 0 then y x else n x) :=
   Proofs.Computability.BusyBeaver.PartrecCode.ifZero_eval ht hy hn x
 
+/-- The binary constant code evaluates to its constant. -/
+theorem binConst_eval (n x : Nat) : (binConst n).eval x = Part.some n :=
+  Proofs.Computability.BusyBeaver.PartrecCode.binConst_eval n x
+
 /-- Tag and payload of the `32 * payload + tag` framing. -/
 theorem divMod32_eval (n : Nat) : divMod32.eval n = Part.some (Nat.pair (n % 32) (n / 32)) :=
   Proofs.Computability.BusyBeaver.PartrecCode.divMod32_eval n

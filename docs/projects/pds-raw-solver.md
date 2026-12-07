@@ -26,10 +26,10 @@ The overhead is exactly two transitions: the handoff and the read. The theorems:
 - `hand_stacks`: the packer's handoff stacks are `wProgram`'s entry stacks.
 
 `packSolve_run` uses the packer itself as the front. From the packer's raw start, on bits that
-`rawQuery` decodes to a `Checker.valid` query with duplicate-free declarations, the joined
-machine halts with the exact reachability answer. It takes `fullCost q + asmCost (recsAll q) + 2
-+ 2 ^ (129 · (|frame| + 1))` transitions. That is the packer's linear charge, the overhead, and
-#7944's `query_reaches_uniform` / `queryCostU_le`.
+`rawQuery` decodes to a `Checker.valid` query, the joined machine halts with the exact
+reachability answer. It takes at most `assembleBound q + 2 + 2 ^ (129 · (|frame| + 1))`
+transitions: the packer's charge including its normalization, the overhead, and
+`Normalize.normalized_reaches`.
 
 ## The whole raw solver ([`RawSolver`](../../Silmaril/Computability/Pds/RawSolver/Defs.lean))
 
@@ -40,34 +40,43 @@ the packer, then the prepared query machine. `rawSolver` packages it as a
 | theorem | statement |
 | --- | --- |
 | `rawSolver_reject` | every raw list the validator rejects (odd, truncated, malformed, trailing, or decoding to an invalid query) returns `false` within `Clause.clBound |bs|` |
-| `rawSolver_valid` | on a valid decoded query with duplicate-free declarations, it returns the exact reachability answer within `rawClock` |
-| `total_le` | the clock covers the validator's polynomial (`clBound L ≤ 2 ^ (6L + 32)`), the packer's `5 · |bs| + 26`, and `2 ^ (129 · (|frame| + 1))` with `2 · |frame| ≤ |bs| + 12` |
-| `rawSolver_decides_of_nodup` | on every raw list whose decoded query, if valid, has duplicate-free declarations: halts within `rawClock` with exactly `rawReach bs` |
-| `rawSolver_of_frameRuns`, `exptime_rawReach_of_frameRuns` | `Task.rawSolver`, and `Complexity.EXPTIME .binary (natLanguage rawReach)`, from `Task.frameRuns` alone |
+| `rawSolver_valid` | on a valid decoded query, it returns the exact reachability answer within `rawClock` |
+| `total_le` | the clock covers the validator's polynomial (`clBound L ≤ 2 ^ (6L + 32)`), the packer's `50 · (|bs| + 1)^3`, and `2 ^ (129 · (|frame| + 1))` with `2 · |frame| ≤ |bs| + 12` |
 
 Kernel regressions on actual raw bits:
 
 | input | result |
 | --- | --- |
-| a valid query that reaches the target set | `true` at 3071 transitions |
-| the same query about the empty stack | `false` at 2532, decided by `wProgram` |
+| a valid query that reaches the target set | `true` at 3085 transitions |
+| the same query about the empty stack | `false` at 2546, decided by `wProgram` |
 | an invalid query (queried state not a control root) | `false` at 1483, before the packer runs |
 | truncated / trailing odd bit / trailing token | `false` at 26 / 50 / 50 |
-| a valid query declaring `inl 0` twice | `true` at 6218: correct, but outside the proved fragment |
+| a valid query declaring `inl 0` twice | `true` at 3366, after the on-machine normalization; covered by `rawSolver_decides` |
 
-## What is open
+## Repeated declarations: closed by on-machine normalization
 
-The whole gap is one named proposition about the prepared query machine. `FrameRun q` says that
-`wProgram`, started on the frame of `q`, halts within `2 ^ (129 · (|frame| + 1))` transitions
-with an answer token that is the queried configuration's reachability. `Task.frameRuns` asks for
-it on **every** valid query. `run_of_nodup` proves it from #7944 when the declarations are
-duplicate-free. Everything between the raw bits and that run, and everything after it, is
-proved.
+`Checker.valid` allows repeated declarations, and #7944's discharge of the prepared query's
+charges needs a duplicate-free declaration list (`Store.PreparedValid.nodup`). The packer now
+closes this gap **on the machine**, without changing the raw language. Between syntax success
+and the assembly, `Pack.norm_run` does two things:
 
-`Checker.valid` allows repeated declarations. #7944's discharge of the prepared query's charges
-needs `Store.PreparedValid.nodup`, and so does `Store.wordAccepts_of_caps`. On a valid query with
-a repeated declaration no theorem gives the answer or the bound, so `RawClass.Task.rawSolver` and
-an unconditional `Complexity.EXPTIME` statement for `natLanguage rawReach` are **not** proved yet.
-The planned closure leaves the raw language unchanged. A physical stable deduplication of the
-declaration records, with each edge's canonical obligation list recomputed, runs before
-`wProgram`, and the reachability answer is proved unchanged. No hardness is claimed.
+- it deduplicates the declaration records, keeping first occurrences;
+- it deduplicates each edge's obligation records the same way, and rewrites the edge's count.
+
+The machine's result is `Pack.normStream q`. On a valid query that equals #8940's
+`Normalize.normQuery q` (`Pack.normStream_eq_normQuery`), and
+`Normalize.normalized_reaches` decides the original question on it. The normalization costs at
+most cubic time in `|bs|` (`Pack.pack_assemble_le`). The prepared query's charge is still measured
+in the **original** frame's length.
+
+## The final theorems
+
+| theorem | statement |
+| --- | --- |
+| `RawSolver.rawSolver_valid` | on **every** valid decoded query, repeated declarations included: the exact reachability answer within `rawClock` |
+| `RawSolver.rawSolver_decides` | on **every** raw list: halts within `2 ^ (1024 · (|bs| + 1))` transitions with exactly `rawReach bs` |
+| `RawSolver.task_rawSolver` | `RawClass.Task.rawSolver` |
+| `RawSolver.exptime_rawReach` | `Complexity.EXPTIME .binary (natLanguage rawReach)`, unconditionally |
+
+The kernel regression runs a valid query that declares `inl 0` twice through the whole solver.
+It answers `true` at 3366 transitions, and the decision theorem covers it. No hardness is claimed.

@@ -48,7 +48,7 @@ def valueOperations? {layout : Layout} : Body.Expr layout → Option (List Opera
     (readOperations? receiver).map (· ++ [.attributeRead "__class__"])
   | .classIs receiver expected => do
     return (← readOperations? receiver) ++ [.attributeRead "__class__"] ++ (← readOperations? expected)
-  | .stockObjectNe left right => do
+  | .classValueIs left right | .stockObjectNe left right => do
     let lhs ← readOperations? left
     let rhs ← readOperations? right
     return lhs ++ rhs
@@ -61,6 +61,9 @@ def operations? {layout : Layout} : Link.Code layout → Option (List Operation)
   | .returnClosure .. => none
   | .assert (.eqInt receiver _) next => do
     let test ← readOperations? receiver
+    return test ++ [.assertionFailure] ++ (← operations? next)
+  | .assert (.classValueIs left right) next => do
+    let test ← valueOperations? (.classValueIs left right)
     return test ++ [.assertionFailure] ++ (← operations? next)
   | .assertCodeNames receiver _ next => do
     let test ← readOperations? receiver

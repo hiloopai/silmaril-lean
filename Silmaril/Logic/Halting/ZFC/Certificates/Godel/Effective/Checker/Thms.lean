@@ -28,6 +28,16 @@ theorem checkStep_prim : Primrec checkStep :=
 theorem checkQuery_prim : Primrec checkQuery :=
   Silmaril.Proofs.Logic.Halting.ZFC.Certificates.Godel.checkQuery_prim
 
+/-- Every premise query has a smaller certificate code. -/
+theorem checkStep_lt (query child : CheckQuery) (member : child ∈ (checkStep query).getD []) :
+    child.2.1 < query.2.1 :=
+  Silmaril.Proofs.Logic.Halting.ZFC.Certificates.Godel.checkStep_lt query child member
+
+/-- The checker accepts when the local step succeeds and every premise is accepted. -/
+theorem checkQuery_step (query : CheckQuery) :
+    checkQuery query = (checkStep query).any fun premises => premises.all checkQuery :=
+  Silmaril.Proofs.Logic.Halting.ZFC.Certificates.Godel.checkQuery_step query
+
 /-- On an encoded native context and goal, the numeric checker accepts exactly when the raw
 certificate code decodes at the given scope and the native checker accepts the result. -/
 theorem checkQuery_decode {n : Nat} (code : Nat) (Γ : List (Formula n)) (goal : Formula n) :

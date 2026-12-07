@@ -33,8 +33,9 @@ sort and the leaf is refused.
 **What cannot be expressed.** A `Citation` names only a labelled hypothesis of the theorem
 or a named assumption. A citation of an earlier theorem (an unproved statement here), a
 proof step, a definition (`DEF`), and leaves that are `OBVIOUS`, `OMITTED`, missing, plain
-`BY` or structured have no representation; the source front end reports them as
-unresolved. A citation must name exactly one fact (`check`), so a misspelt or missing label
+`BY` or structured have no representation as a `ByOnly`; the source front end reports them as
+unresolved. A plain `BY` leaf is a `Scoped` leaf (below), which a client reads only where its
+`LeafScope.LeafPolicy` allows. A citation must name exactly one fact (`check`), so a misspelt or missing label
 is an error rather than a silently smaller context.
 -/
 
@@ -105,6 +106,55 @@ def ByOnly.Valid (leaf : ByOnly) (policy : Policy.{u}) : Prop :=
 
 /-- Admit the leaf's obligation with the typed encoder. -/
 def ByOnly.admit (leaf : ByOnly) : Except Error Admitted := do
+  let o ← leaf.obligation
+  (Integer.admit o).mapError .encoding
+
+/-! ## Leaves with an explicit selection
+
+`ByOnly` is the `BY ONLY` reading. `Scoped` records the leaf's `ONLY` flag, so that a client
+that reads plain `BY f₁, …, fₙ` (`only = false`) gets the selection of the shared rule for it:
+the cited facts, the declaration domains and the facts the context makes usable
+(`LeafScope.mem_usableFacts_plain`; in a theorem's own context, `SUFFICES` assertions). The
+citations are checked as for `ByOnly`, and typing, encoding and certificates again see only
+the usable facts. A `ByOnly` leaf is the `Scoped` leaf with `only = true`
+(`ByOnly.toScoped`). -/
+
+/-- A `BY` leaf, with `ONLY` or without, that proves the goal of `statement` from
+`citations`. -/
+structure Scoped where
+  statement : Statement
+  only : Bool
+  citations : List Citation
+  deriving Repr
+
+/-- The `BY ONLY` leaf as a `Scoped` leaf. -/
+def ByOnly.toScoped (leaf : ByOnly) : Scoped := ⟨leaf.statement, true, leaf.citations⟩
+
+/-- The usable fact context, in source order, by the shared rule for the leaf's `ONLY`
+flag (`LeafScope.usableFacts`). -/
+def Scoped.usable (leaf : Scoped) : List Fact :=
+  LeafScope.usableFacts (·.origin) leaf.only leaf.statement.name leaf.citations
+    leaf.statement.facts
+
+/-- Each citation names exactly one fact (`LeafScope.checkCitations`). -/
+def Scoped.check (leaf : Scoped) : Except Error Unit :=
+  (LeafScope.checkCitations (·.origin) leaf.statement.name leaf.citations
+    leaf.statement.facts).mapError fun
+    | .unresolved c => .unresolved c
+    | .ambiguous c => .ambiguous c
+
+/-- The leaf's obligation: the usable fact context and the theorem's goal. -/
+def Scoped.obligation (leaf : Scoped) : Except Error Obligation := do
+  leaf.check
+  return ⟨leaf.usable.map (·.term), leaf.statement.goal⟩
+
+/-- The leaf's judgment: the usable facts entail the goal, in one policy. -/
+def Scoped.Valid (leaf : Scoped) (policy : Policy.{u}) : Prop :=
+  ∀ v : Valuation Value.{u}, (∀ f ∈ leaf.usable, Holds policy v f.term) →
+    Holds policy v leaf.statement.goal
+
+/-- Admit the leaf's obligation with the typed encoder. -/
+def Scoped.admit (leaf : Scoped) : Except Error Admitted := do
   let o ← leaf.obligation
   (Integer.admit o).mapError .encoding
 

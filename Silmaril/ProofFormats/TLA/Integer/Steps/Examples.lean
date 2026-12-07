@@ -73,6 +73,7 @@ def quoteOrigin : Origin → Expr
   | .assumption name => mkApp (mkConst ``LeafScope.Origin.assumption) (toExpr name)
   | .step level label => mkApp2 (mkConst ``LeafScope.Origin.step) (toExpr level) (toExpr label)
   | .sufficient => mkConst ``LeafScope.Origin.sufficient
+  | .assumed => mkConst ``LeafScope.Origin.assumed
 
 def termType : Expr := mkConst ``Smt.Integer.Term
 
@@ -86,6 +87,7 @@ def quoteFactRef : FactRef → Expr
   | .step name => mkApp (mkConst ``FactRef.step) (quoteStepName name)
   | .domain unit => mkApp (mkConst ``FactRef.domain) (toExpr unit)
   | .sufficient unit => mkApp (mkConst ``FactRef.sufficient) (toExpr unit)
+  | .assumed unit => mkApp (mkConst ``FactRef.assumed) (toExpr unit)
   | fact => panic! s!"unexpected fact {reprStr fact}"
 
 def quoteRef : Option FactRef → Expr
@@ -113,6 +115,10 @@ partial def quoteProof : ProfiledProof Smt.Integer.Term → Elab.Term.TermElabM 
   | .sufficesFormula unit formula justification rest => do
     return mkApp5 (mkConst ``ProfiledProof.sufficesFormula) termType (toExpr unit)
       (← Integer.Examples.quoteTerm formula) (← quoteProof justification) (← quoteProof rest)
+  | .sufficesSequent unit premise conclusion justification rest => do
+    return mkApp6 (mkConst ``ProfiledProof.sufficesSequent) termType (toExpr unit)
+      (← Integer.Examples.quoteTerm premise) (← Integer.Examples.quoteTerm conclusion)
+      (← quoteProof justification) (← quoteProof rest)
 
 /-- A short name for a refusal of the shared front end. -/
 def describe : ProfileDiagnostic → String
@@ -332,10 +338,11 @@ example : (match leafProof.proof with
 example : (Profile.toProof leafProof).toOption.map (·.leaves) =
     some [Integer.Profile.Examples.leaf] := by rfl
 
-/-- Other steps are refused (`Integer.Suffices.Examples` admits an unnamed `SUFFICES F`). -/
+/-- Other steps are refused (`Integer.Suffices.Examples` admits an unnamed `SUFFICES F`, and
+`Integer.SequentSuffices.Examples` an unnamed `SUFFICES ASSUME H PROVE F`). -/
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
     [("BY ONLY Gap!Lower, Gap!Upper, Width, Small",
-      "<1> SUFFICES ASSUME x < y PROVE x + 1 <= y \\/ flag\n  BY ONLY Gap!Upper, Width, Small\n" ++
+      "<1> SUFFICES ASSUME NEW z \\in Int PROVE x + 1 <= y \\/ flag\n  BY ONLY Gap!Upper, Width, Small\n" ++
       "<1> QED BY ONLY Gap!Lower")])
     : String) = "unsupportedStep 4" := rfl
 

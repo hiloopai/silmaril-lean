@@ -137,6 +137,14 @@ def invokeNative (rows : CodeRows) (heap : HeapTable) (caller : Call.Saved Closu
       match Dispatch.dispatch rows callee (.linkedInstance instanceValue :: arguments) heap caller stack with
       | .ok active => (some (.enter callee), enter active)
       | .error failure => failDispatch heap stack failure
+  | .classMethodAccess (.bound method) =>
+    match ClassMethod.prepareBound heap.project method arguments with
+    | .error failure => fail heap stack failure
+    | .ok (fn, owner) =>
+      let callee := Value.function fn
+      match Dispatch.dispatch rows callee [owner] heap caller stack with
+      | .ok active => (some (.enter callee), enter active)
+      | .error failure => failDispatch heap stack failure
   | .boundMethod method =>
     match Class.instanceParts heap.project method.receiver with
     | .error failure => fail heap stack failure

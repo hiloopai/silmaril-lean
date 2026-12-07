@@ -64,6 +64,7 @@ def quoteOrigin : Origin → Expr
   | .assumption name => mkApp (mkConst ``LeafScope.Origin.assumption) (toExpr name)
   | .step level label => mkApp2 (mkConst ``LeafScope.Origin.step) (toExpr level) (toExpr label)
   | .sufficient => mkConst ``LeafScope.Origin.sufficient
+  | .assumed => mkConst ``LeafScope.Origin.assumed
 
 def termType : Expr := mkConst ``Smt.Integer.Term
 

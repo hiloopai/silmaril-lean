@@ -331,6 +331,12 @@ def namedSetOperation : Bool → AugmentedOp → Lists.Value → Lists.Value →
   | true, .bitXor, .set left, .set right => some (.symmetricDifference left right)
   | _, _, _, _ => none
 
+/-- A lexical bytes `+=` reuses direct checked concatenation. Internal
+arithmetic and indexed augmentation keep their existing dispatch. -/
+def applyNamedAugmented : Bool → AugmentedOp → Lists.Value → Lists.Value → Meaning Lists.Value
+  | true, .add, .bytes left, .bytes right => Lists.BinaryConcat.join left right
+  | _, op, left, right => applyAugmented op left right
+
 /-- Apply the operation to the saved old value in the RHS's reached state,
 and store only a successful result using the ordinary lexical write. -/
 def finishNameAugment (named : Bool) (op : AugmentedOp) (target : Binding)
@@ -341,7 +347,7 @@ def finishNameAugment (named : Bool) (op : AugmentedOp) (target : Binding)
       | some (.difference left right) => GoSet.differenceAt left (.set right) state
       | some (.intersection left right) => GoSet.intersectionAt left (.set right) state
       | some (.symmetricDifference left right) => GoSet.symmetricDifferenceAt left (.set right) state
-      | none => applyAugmented op previous value state
+      | none => applyNamedAugmented named op previous value state
     Outcome.resume applied fun result next => .ok .next (next.write target result)
 
 def assignIntegerAdd (target left right : Binding) : Meaning Flow := do

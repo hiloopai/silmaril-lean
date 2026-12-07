@@ -81,6 +81,7 @@ private partial def quoteTerm (term : Expr) : TermElabM Lean.Expr := do
   | .junction kind args => return node ``Term.junction #[toExpr kind, ← terms args]
   | .subsetEq _ l r => return node ``Term.subsetEq #[enabled, ← quoteTerm l, ← quoteTerm r]
   | .filter slot bound body => return node ``Term.filter #[toExpr slot, ← quoteTerm bound, ← quoteTerm body]
+  | .image slot bound body => return node ``Term.image #[toExpr slot, ← quoteTerm bound, ← quoteTerm body]
   | .functionSet _ site domain range =>
     return node ``Term.functionSet #[enabled, toExpr site, ← quoteTerm domain, ← quoteTerm range]
   | .bounded _ kind groups body =>
@@ -100,14 +101,14 @@ private def decoyId : ModuleId := "fixture/decoy/Bags"
 private def emitDecoy (name : String) : TermElabM Lean.Expr := do
   let decoy ← parse ("---- MODULE Bags ----\nSetToBag(S) == 7\nB1 (+) B2 == 4\n" ++
     "CopiesIn(e, B) == 5\nBagCardinality(B) == 9\nIsABag(B) == 11\nB1 (-) B2 == 12\n" ++
-    "B1 \\sqsubseteq B2 == 13\n====")
+    "B1 \\sqsubseteq B2 == 13\nBagUnion(S) == 14\n====")
   let source ← parse ("---- MODULE Decoy ----\nEXTENDS Bags\n" ++
     "OtherCount == BagCardinality(SetToBag({}))\nOtherCopies == CopiesIn(2, SetToBag({2}) (+) SetToBag({2}))\n" ++
     "OtherIsBag == IsABag(SetToBag({}))\nOtherDiff == SetToBag({2}) (-) SetToBag({2})\n" ++
-    "OtherSub == SetToBag({2}) \\sqsubseteq SetToBag({})\n====")
+    "OtherSub == SetToBag({2}) \\sqsubseteq SetToBag({})\nOtherUnion == BagUnion({SetToBag({2})})\n====")
   let checked ← resolveFixture source [(decoyId, .parsed decoy [])] [("Bags", decoyId)]
   let uses := ((checked.registry.moduleAt root).map (·.references.map (·.2.target))).getD []
-  for unit in [0, 1, 2, 3, 4, 5, 6] do
+  for unit in [0, 1, 2, 3, 4, 5, 6, 7] do
     unless uses.contains (.declared ⟨decoyId, [.unit unit]⟩) do
       throwError "decoy declaration {unit} is not the resolved origin"
   if uses.any (fun id => match id with | .declared site => site.moduleId == bagsId | _ => false) then
@@ -163,12 +164,36 @@ run_cmd Elab.Command.liftTermElabM do
   let .error (.levels ⟨_, .missingExternalSignature rejected⟩) := foreignResult
     | throwError "unexpected result for foreign signature: {reprStr (foreignResult.map (·.term))}"
   unless rejected == .declared ⟨decoyId, [.member 0]⟩ do throwError "unexpected rejected signature ID"
-  let union ← parse "---- MODULE Union ----\nEXTENDS Bags\nOut == BagUnion({EmptyBag})\n===="
-  let unionChecked ← resolveFixture union
-  let unionResult := unionChecked.lowerState 48 (.declared ⟨root, [.unit 0]⟩)
-  let .error (.lowering ⟨_, .unsupported .letDeclaration⟩) := unionResult
-    | throwError "LOCAL Sum acquired a denotation: {reprStr (unionResult.map (·.term))}"
-  logInfo "Pinned Bags IDs, body expansion, wrong-origin signatures and unsupported Sum controls passed"
+  let ofAll ← parse "---- MODULE OfAll ----\nEXTENDS Bags\nOut == BagOfAll(LAMBDA d : d, EmptyBag)\n===="
+  let ofAllChecked ← resolveFixture ofAll
+  let ofAllResult := ofAllChecked.lowerState 48 (.declared ⟨root, [.unit 0]⟩)
+  let .error (.lowering ⟨_, .unsupported .letDeclaration⟩) := ofAllResult
+    | throwError "LOCAL Sum acquired a denotation: {reprStr (ofAllResult.map (·.term))}"
+  -- `BagUnion` (unit 9) has a direct interpretation. Bind it to the pinned
+  -- body: units 8 and 9 must be exactly the transcribed `LOCAL Sum` and
+  -- `BagUnion` definitions that `SetData.bagUnion` and its reference theorems state.
+  let transcribed ← parse ("---- MODULE Bags ----\nLOCAL Sum(f) ==\n" ++
+    "  LET DSum[S \\in SUBSET DOMAIN f] ==\n" ++
+    "         LET elt == CHOOSE e \\in S : TRUE\n" ++
+    "         IN  IF S = {} THEN 0\n" ++
+    "                       ELSE f[elt] + DSum[S \\ {elt}]\n" ++
+    "  IN  DSum[DOMAIN f]\n" ++
+    "BagUnion(S) ==\n" ++
+    "  [e \\in UNION {BagToSet(B) : B \\in S} |->\n" ++
+    "    Sum( [B \\in S |-> IF BagIn(e, B) THEN B[e] ELSE 0] ) ]\n====")
+  let pinnedUnits := pinned.bags.units.drop 8 |>.take 2
+  unless pinnedUnits.length == 2 && reprStr pinnedUnits == reprStr transcribed.units do
+    throwError "pinned Sum and BagUnion bodies differ from the transcribed contract"
+  let some union := bags.exports.find? (·.id == bagUnionId) | throwError "missing BagUnion"
+  unless union.name == .ident "BagUnion" && union.kind == .operator && union.slots == [.expression] do
+    throwError "unexpected BagUnion declaration"
+  let .external actualUnion 1 _ [.enum [_, _, _]] ← lower checked "Union"
+    | throwError "unexpected BagUnion term"
+  unless actualUnion == bagUnionId do throwError "unexpected BagUnion identity"
+  -- A fixture-level `Sum` is a different declaration from the LOCAL one.
+  let .eq false (.numeral 0) (.numeral 0) ← lower checked "SumShadow"
+    | throwError "the fixture Sum did not keep its own body"
+  logInfo "Pinned Bags IDs, BagUnion body binding, body expansion, wrong-origin signatures and unsupported Sum controls passed"
 
 end
 
@@ -191,6 +216,7 @@ private def decoyCopies : Expr := by_elab emitDecoy "OtherCopies"
 private def decoyIsBag : Expr := by_elab emitDecoy "OtherIsBag"
 private def decoyDiff : Expr := by_elab emitDecoy "OtherDiff"
 private def decoySub : Expr := by_elab emitDecoy "OtherSub"
+private def decoyUnion : Expr := by_elab emitDecoy "OtherUnion"
 private def diff : Expr := by_elab emit "Diff"
 private def diffOne : Expr := by_elab emit "DiffOne"
 private def diffTwo : Expr := by_elab emit "DiffTwo"
@@ -214,6 +240,25 @@ private def zeroNotBag : Expr := by_elab emit "ZeroNotBag"
 private def booleanNotBag : Expr := by_elab emit "BooleanNotBag"
 private def zeroSub : Expr := by_elab emit "ZeroSub"
 private def nonFunctionIsBag : Expr := by_elab emit "NonFunctionIsBag"
+private def sumShadow : Expr := by_elab emit "SumShadow"
+private def union : Expr := by_elab emit "Union"
+private def unionOne : Expr := by_elab emit "UnionOne"
+private def unionTwo : Expr := by_elab emit "UnionTwo"
+private def unionThree : Expr := by_elab emit "UnionThree"
+private def unionAbsent : Expr := by_elab emit "UnionAbsent"
+private def unionTotal : Expr := by_elab emit "UnionTotal"
+private def unionIsBag : Expr := by_elab emit "UnionIsBag"
+private def unionSum : Expr := by_elab emit "UnionSum"
+private def duplicateUnion : Expr := by_elab emit "DuplicateUnion"
+private def duplicateNotSum : Expr := by_elab emit "DuplicateNotSum"
+private def emptyUnion : Expr := by_elab emit "EmptyUnion"
+private def emptyMemberUnion : Expr := by_elab emit "EmptyMemberUnion"
+private def singleUnion : Expr := by_elab emit "SingleUnion"
+private def infiniteMemberUnion : Expr := by_elab emit "InfiniteMemberUnion"
+private def nonSetUnion : Expr := by_elab emit "NonSetUnion"
+private def zeroMemberUnion : Expr := by_elab emit "ZeroMemberUnion"
+private def nonFunctionUnion : Expr := by_elab emit "NonFunctionUnion"
+private def infiniteUnion : Expr := by_elab emit "InfiniteUnion"
 
 universe u
 
@@ -516,7 +561,8 @@ private theorem wrong_origins :
     eval policy collection invalid valuation decoyCopies = .integer 5 ∧
     eval policy collection invalid valuation decoyIsBag = .integer 11 ∧
     eval policy collection invalid valuation decoyDiff = .integer 12 ∧
-    eval policy collection invalid valuation decoySub = .integer 13 := ⟨rfl, rfl, rfl, rfl, rfl⟩
+    eval policy collection invalid valuation decoySub = .integer 13 ∧
+    eval policy collection invalid valuation decoyUnion = .integer 14 := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ### `(-)`, `\sqsubseteq` and `IsABag` -/
 
@@ -1022,6 +1068,370 @@ private theorem parsed_nonFunctionIsBag :
   rintro ⟨g, eq, -⟩
   exact Value.function_ne_boolean g true eq
 
+
+/-! ### The parsed `BagUnion` fixture -/
+
+private theorem bagUnionAdmitted : signature bagUnionId = some 1 := rfl
+
+private theorem ev_bagUnion {family : Expr} {w : Nat → Value.{u}} :
+    ev policy collection invalid valuation (.external bagUnionId 1 bagUnionAdmitted [family]) w =
+      Value.bagUnion invalid (ev policy collection invalid valuation family w) := rfl
+
+private theorem ev_enum {items : List Expr} {values : List Value.{u}} {w : Nat → Value.{u}}
+    (h : List.Forall₂ (fun t v => ev policy collection invalid valuation t w = v) items values) :
+    ev policy collection invalid valuation (.enum items) w = .set (SetData.enum values) := by
+  change Value.set (SetData.enum (Term.evalList _ _ _ _ items w)) = _
+  congr 2
+  induction h with
+  | nil => rfl
+  | cons head _ ih =>
+    rw [← head, ← ih]
+    rfl
+
+/-- `BagUnion({a, ...})` applied to an enumeration of terms with known values. -/
+private theorem ev_bagUnion_enum {items : List Expr} {values : List Value.{u}} {w : Nat → Value.{u}}
+    (h : List.Forall₂ (fun t v => ev policy collection invalid valuation t w = v) items values) :
+    ev policy collection invalid valuation (.external bagUnionId 1 bagUnionAdmitted [.enum items]) w =
+      Value.bagUnion invalid (.set (SetData.enum values)) := by
+  rw [ev_bagUnion, ev_enum policy collection invalid valuation h]
+
+/-- `UnionA == SetToBag({1, 2})`. -/
+private noncomputable abbrev unionAGraph : Graph.{u} := Graph.setToBag (SetData.enum [one, two])
+
+/-- `UnionB == SetToBag({2, 3}) (+) SetToBag({2})` counts `2` twice and `3` once. -/
+private noncomputable abbrev unionBGraph (numeric : Unspecified.{u}) : Graph.{u} :=
+  Graph.bagSum numeric (Graph.setToBag (SetData.enum [two, three])) (Graph.setToBag (SetData.enum [two]))
+
+private theorem unionBGraph_bag (numeric : Unspecified.{u}) : (unionBGraph numeric).IsBag :=
+  (Graph.isBag_setToBag _).bagSum numeric (Graph.isBag_setToBag _)
+
+open Classical in
+private theorem union_counts (numeric : Unspecified.{u}) (x : Value.{u}) :
+    unionAGraph.count x = (if x = one then 1 else 0) + (if x = two then 1 else 0) ∧
+    (unionBGraph numeric).count x = (if x = two then 2 else 0) + (if x = three then 1 else 0) ∧
+    (emptyGraph.{u}).count x = 0 := by
+  simp only [unionAGraph, unionBGraph, emptyGraph,
+    Graph.count_bagSum numeric (Graph.isBag_setToBag _) (Graph.isBag_setToBag _),
+    Graph.count_setToBag, SetData.mem_enum, List.mem_cons, List.not_mem_nil, or_false]
+  by_cases h1 : x = one
+  · subst h1; simp [integer_ne]
+  by_cases h2 : x = two
+  · subst h2; simp [integer_ne]
+  by_cases h3 : x = three
+  · subst h3; simp [integer_ne]
+  simp [h1, h2, h3]
+
+private theorem union_distinct (numeric : Unspecified.{u}) :
+    unionAGraph.{u} ≠ unionBGraph numeric ∧ unionAGraph.{u} ≠ emptyGraph ∧ unionBGraph numeric ≠ emptyGraph := by
+  have c1 := union_counts numeric one
+  have c3 := union_counts numeric three
+  refine ⟨fun e => ?_, fun e => ?_, fun e => ?_⟩
+  · have := congrArg (Graph.count · three) e
+    simp only [c3.1, c3.2.1] at this
+    simp [integer_ne] at this
+  · have := congrArg (Graph.count · one) e
+    simp only [c1.1, c1.2.2] at this
+    simp [integer_ne] at this
+  · have := congrArg (Graph.count · three) e
+    simp only [c3.2.1, c3.2.2] at this
+    simp [integer_ne] at this
+
+/-- `Union == BagUnion({UnionA, UnionB, EmptyBag})`: three distinct members, one
+of them empty, and an overlap at `2`. It equals `UnionA (+) UnionB`. -/
+private theorem unionGraph_eq (numeric numeric' : Unspecified.{u}) :
+    (SetData.enum [.function unionAGraph, .function (unionBGraph numeric'), .function emptyGraph]).bagUnion =
+      Graph.bagSum numeric unionAGraph (unionBGraph numeric') := by
+  obtain ⟨ab, ae, be⟩ := union_distinct numeric'
+  have split : SetData.enum [.function unionAGraph, .function (unionBGraph numeric'), .function emptyGraph] =
+      (SetData.enum [.function unionAGraph]).union
+        (SetData.enum [.function (unionBGraph numeric'), .function emptyGraph]) :=
+    SetData.ext fun _ => by simp
+  have tail := SetData.isFiniteBagFamily_enum (xs := [.function (unionBGraph numeric'), .function emptyGraph.{u}])
+    fun b hb => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl
+      exacts [⟨_, rfl, unionBGraph_bag numeric'⟩, ⟨_, rfl, Graph.isBag_setToBag _⟩]
+  have fresh : ¬ (SetData.enum [.function (unionBGraph numeric'), .function emptyGraph.{u}]).mem
+      (.function unionAGraph) := by
+    simp [Value.function_injective.eq_iff, ab, ae]
+  rw [split, SetData.bagUnion_union_singleton numeric' tail (Graph.isBag_setToBag _) fresh,
+    SetData.bagUnion_pair numeric' (unionBGraph_bag numeric') (Graph.isBag_setToBag _) be]
+  refine ((Graph.isBag_setToBag _).bagSum numeric' ((unionBGraph_bag numeric').bagSum numeric'
+    (Graph.isBag_setToBag _))).ext ((Graph.isBag_setToBag _).bagSum numeric (unionBGraph_bag numeric'))
+    fun x => ?_
+  rw [Graph.count_bagSum numeric' (Graph.isBag_setToBag _) ((unionBGraph_bag numeric').bagSum numeric'
+      (Graph.isBag_setToBag _)),
+    Graph.count_bagSum numeric' (unionBGraph_bag numeric') (Graph.isBag_setToBag _),
+    Graph.count_bagSum numeric (Graph.isBag_setToBag _) (unionBGraph_bag numeric'), (union_counts numeric' x).2.2,
+    Nat.add_zero]
+
+private theorem family {xs : List Graph.{u}} (h : ∀ g ∈ xs, g.IsBag) :
+    (SetData.enum (xs.map Value.function)).IsFiniteBagFamily :=
+  SetData.isFiniteBagFamily_enum fun b hb => by
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hb
+    exact ⟨g, rfl, h g hg⟩
+
+/-- `BagUnion` of an enumerated finite family of bags with a known union. -/
+private theorem ev_bagUnion_family {items : List Expr} {xs : List Graph.{u}} {g : Graph.{u}}
+    {w : Nat → Value.{u}}
+    (h : List.Forall₂ (fun t v => ev policy collection invalid valuation t w = v) items (xs.map Value.function))
+    (bags : ∀ g ∈ xs, g.IsBag) (he : (SetData.enum (xs.map Value.function)).bagUnion = g) :
+    ev policy collection invalid valuation (.external bagUnionId 1 bagUnionAdmitted [.enum items]) w =
+      .function g := by
+  rw [ev_bagUnion_enum policy collection invalid valuation h, Value.bagUnion_family invalid (family bags), he]
+
+private theorem unionSum_bag (numeric : Unspecified.{u}) :
+    (Graph.bagSum numeric unionAGraph (unionBGraph numeric)).IsBag :=
+  (Graph.isBag_setToBag _).bagSum numeric (unionBGraph_bag numeric)
+
+private theorem ev_union (w : Nat → Value.{u}) :
+    ev policy collection invalid valuation union w =
+      .function (Graph.bagSum policy.numeric unionAGraph (unionBGraph policy.numeric)) :=
+  ev_bagUnion_family policy collection invalid valuation (xs := [unionAGraph, unionBGraph policy.numeric, emptyGraph])
+    (.cons (ev_setToBag policy collection invalid valuation (s := SetData.enum [one, two]) rfl)
+      (.cons (ev_bagSum policy collection invalid valuation
+          (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two, three]) rfl)
+          (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two]) rfl))
+        (.cons (ev_setToBag policy collection invalid valuation (s := SetData.enum []) rfl) .nil)))
+    (by
+      intro g hg
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+      rcases hg with rfl | rfl | rfl
+      exacts [Graph.isBag_setToBag _, unionBGraph_bag _, Graph.isBag_setToBag _])
+    (unionGraph_eq policy.numeric policy.numeric)
+
+private theorem union_copies {key n : Nat}
+    (hn : unionAGraph.{u}.count (Value.integer (Int.ofNat key)) +
+      (unionBGraph policy.numeric).count (Value.integer (Int.ofNat key)) = n) :
+    eval policy collection invalid valuation (.eq false (copiesTerm (.numeral key) union) (.numeral n)) =
+      .boolean true := by
+  show ev policy collection invalid valuation _ _ = _
+  rw [ev_eq, ev_copies policy collection invalid valuation (ev_union policy collection invalid valuation _),
+    (unionSum_bag policy.numeric).copies,
+    Graph.count_bagSum policy.numeric (Graph.isBag_setToBag _) (unionBGraph_bag _)]
+  rw [show ev policy collection invalid valuation (.numeral key) (fun _ => .set .empty) =
+    Value.integer (Int.ofNat key) from rfl]
+  exact ofProp_true policy (congrArg (fun m : Nat => Value.integer (m : Int)) hn)
+
+/-- `Union` counts `1` once (only in `UnionA`), `2` three times (the overlap
+adds), `3` once and `4` not at all (absent from every member). -/
+private theorem parsed_union_counts :
+    eval policy collection invalid valuation unionOne = .boolean true ∧
+    eval policy collection invalid valuation unionTwo = .boolean true ∧
+    eval policy collection invalid valuation unionThree = .boolean true ∧
+    eval policy collection invalid valuation unionAbsent = .boolean true := by
+  refine ⟨union_copies policy collection invalid valuation ?_, union_copies policy collection invalid valuation ?_,
+    union_copies policy collection invalid valuation ?_, ?_⟩
+  · obtain ⟨a, b, -⟩ := union_counts policy.numeric (Value.integer (Int.ofNat 1))
+    rw [a, b]; simp [integer_ne]
+  · obtain ⟨a, b, -⟩ := union_counts policy.numeric (Value.integer (Int.ofNat 2))
+    rw [a, b]; simp [integer_ne]
+  · obtain ⟨a, b, -⟩ := union_counts policy.numeric (Value.integer (Int.ofNat 3))
+    rw [a, b]; simp [integer_ne]
+  · show ev policy collection invalid valuation (.not (.mem false (.numeral 4) (.graphDomain rfl union))) _ = _
+    rw [ev_not, ev_mem, ev_domain policy collection invalid valuation (ev_union policy collection invalid valuation _)]
+    rw [show ev policy collection invalid valuation (.numeral 4) (fun _ => .set .empty) = four from rfl]
+    have hd : (Graph.bagSum policy.numeric unionAGraph (unionBGraph policy.numeric)).domain =
+        (SetData.enum [one, two]).union ((SetData.enum [two, three]).union (SetData.enum [two])) := by
+      simp
+    rw [hd]
+    have absent : ¬ Value.mem four.{u}
+        (.set ((SetData.enum [one, two]).union ((SetData.enum [two, three]).union (SetData.enum [two])))) := by
+      simp [integer_ne]
+    simp [Booleans.ofProp, Booleans.IsBoolean, Tagged.Policy.booleans, Value.isTrue,
+      Value.boolean_injective.eq_iff, absent]
+
+/-- `BagCardinality(Union) = 5`, `IsABag(Union)` and `Union = UnionA (+) UnionB`. -/
+private theorem parsed_union_bag :
+    eval policy collection invalid valuation unionTotal = .boolean true ∧
+    eval policy collection invalid valuation unionIsBag = .boolean true ∧
+    eval policy collection invalid valuation unionSum = .boolean true := by
+  refine ⟨?_, ?_, ?_⟩
+  · show ev policy collection invalid valuation (.eq false (cardinalityTerm union) (.numeral 5)) _ = _
+    rw [ev_eq]
+    change policy.booleans.ofProp (Value.bagCardinality invalid (ev policy collection invalid valuation union _) = _) = _
+    have pairA : unionAGraph.{u}.bagCardinality = some 2 := by
+      rw [Graph.bagCardinality_setToBag (SetData.finite_enum _), SetData.cardinality_enum]
+      simp [List.toFinset_cons, Finset.card_insert_of_notMem, integer_ne]
+    have pairB : (Graph.setToBag (SetData.enum [two.{u}, three])).bagCardinality = some 2 := by
+      rw [Graph.bagCardinality_setToBag (SetData.finite_enum _), SetData.cardinality_enum]
+      simp [List.toFinset_cons, Finset.card_insert_of_notMem, integer_ne]
+    have single : (Graph.setToBag (SetData.enum [two.{u}])).bagCardinality = some 1 := by
+      rw [Graph.bagCardinality_setToBag (SetData.finite_enum _), SetData.cardinality_enum]
+      simp
+    rw [ev_union, Value.bagCardinality_function invalid (Graph.bagCardinality_bagSum policy.numeric pairA
+      (Graph.bagCardinality_bagSum policy.numeric pairB single))]
+    exact ofProp_true policy rfl
+  · exact (ev_isABag_function policy collection invalid valuation (ev_union policy collection invalid valuation _)).trans
+      (ofProp_true policy (unionSum_bag _))
+  · exact (ev_eq_of policy collection invalid valuation (ev_union policy collection invalid valuation _)
+      (ev_bagSum policy collection invalid valuation
+        (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [one, two]) rfl)
+        (fun _ => ev_bagSum policy collection invalid valuation
+          (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two, three]) rfl)
+          (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two]) rfl)))).trans
+      (ofProp_true policy rfl)
+
+private theorem ev_ne_of {left right : Expr} {a b : Value.{u}} {w : Nat → Value.{u}}
+    (hl : ev policy collection invalid valuation left w = a)
+    (hr : ev policy collection invalid valuation right w = b) :
+    ev policy collection invalid valuation (.eq true left right) w = policy.booleans.ofProp (a ≠ b) := by
+  change policy.booleans.ofProp (¬ (ev policy collection invalid valuation left w =
+    ev policy collection invalid valuation right w)) = _
+  rw [hl, hr]
+
+private theorem ev_unionA (w : Nat → Value.{u}) {site : Site} {binder : BindingId} {slot : Nat} :
+    ev policy collection invalid valuation (.function rfl site binder slot (.enum [.numeral 1, .numeral 2])
+      (.numeral 1)) w = .function unionAGraph :=
+  ev_setToBag policy collection invalid valuation (s := SetData.enum [one, two]) rfl
+
+/-- A set has no repeated members: `BagUnion({UnionA, UnionA})` is `UnionA`, not
+`UnionA (+) UnionA`. -/
+private theorem parsed_union_duplicates :
+    eval policy collection invalid valuation duplicateUnion = .boolean true ∧
+    eval policy collection invalid valuation duplicateNotSum = .boolean true := by
+  have pair (w : Nat → Value.{u}) {site site' : Site} {binder binder' : BindingId} {slot slot' : Nat} :
+      ev policy collection invalid valuation (.external bagUnionId 1 bagUnionAdmitted [.enum
+        [.function rfl site binder slot (.enum [.numeral 1, .numeral 2]) (.numeral 1),
+         .function rfl site' binder' slot' (.enum [.numeral 1, .numeral 2]) (.numeral 1)]]) w =
+        .function unionAGraph :=
+    ev_bagUnion_family policy collection invalid valuation (xs := [unionAGraph, unionAGraph])
+      (.cons (ev_unionA policy collection invalid valuation w)
+        (.cons (ev_unionA policy collection invalid valuation w) .nil))
+      (fun g hg => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false, or_self] at hg
+        exact hg ▸ Graph.isBag_setToBag _)
+      (SetData.bagUnion_pair_self (Graph.isBag_setToBag _))
+  refine ⟨(ev_eq_of policy collection invalid valuation (pair _) (ev_unionA policy collection invalid valuation _)).trans
+    (ofProp_true policy rfl), (ev_ne_of policy collection invalid valuation (pair _)
+      (ev_bagSum policy collection invalid valuation (fun _ => ev_unionA policy collection invalid valuation _)
+        (fun _ => ev_unionA policy collection invalid valuation _))).trans (ofProp_true policy fun e => ?_)⟩
+  have := congrArg (Graph.count · one) (Value.function_injective e)
+  simp only [Graph.count_bagSum policy.numeric (Graph.isBag_setToBag _) (Graph.isBag_setToBag _),
+    (union_counts policy.numeric one).1] at this
+  simp [integer_ne] at this
+
+/-- `BagUnion({}) = EmptyBag`, `BagUnion({EmptyBag}) = EmptyBag` and
+`BagUnion({UnionB}) = UnionB`. -/
+private theorem parsed_union_small :
+    eval policy collection invalid valuation emptyUnion = .boolean true ∧
+    eval policy collection invalid valuation emptyMemberUnion = .boolean true ∧
+    eval policy collection invalid valuation singleUnion = .boolean true := by
+  have emptyBag (w : Nat → Value.{u}) {site : Site} {binder : BindingId} {slot : Nat} :
+      ev policy collection invalid valuation (.function rfl site binder slot (.enum []) (.numeral 1)) w =
+        .function emptyGraph :=
+    ev_setToBag policy collection invalid valuation (s := SetData.enum []) rfl
+  refine ⟨?_, ?_, ?_⟩
+  · exact (ev_eq_of policy collection invalid valuation
+      (ev_bagUnion_family policy collection invalid valuation (xs := []) .nil (by simp) SetData.bagUnion_empty)
+      (emptyBag _)).trans (ofProp_true policy rfl)
+  · exact (ev_eq_of policy collection invalid valuation
+      (ev_bagUnion_family policy collection invalid valuation (xs := [emptyGraph]) (.cons (emptyBag _) .nil)
+        (by simp [Graph.isBag_setToBag]) (SetData.bagUnion_singleton (Graph.isBag_setToBag _)))
+      (emptyBag _)).trans (ofProp_true policy rfl)
+  · exact (ev_eq_of policy collection invalid valuation
+      (ev_bagUnion_family policy collection invalid valuation (xs := [unionBGraph policy.numeric])
+        (.cons (ev_bagSum policy collection invalid valuation
+          (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two, three]) rfl)
+          (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two]) rfl)) .nil)
+        (by simp [unionBGraph_bag]) (SetData.bagUnion_singleton (unionBGraph_bag _)))
+      (ev_bagSum policy collection invalid valuation
+        (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two, three]) rfl)
+        (fun _ => ev_setToBag policy collection invalid valuation (s := SetData.enum [two]) rfl))).trans
+      (ofProp_true policy rfl)
+
+/-- A finite family may contain a bag with an infinite domain:
+`CopiesIn(1, BagUnion({SetToBag(Nat), UnionA})) = 2`. -/
+private theorem parsed_union_infiniteMember :
+    eval policy collection invalid valuation infiniteMemberUnion = .boolean true := by
+  have natCount (n : Nat) : (Graph.setToBag SetData.naturals.{u}).count (Value.integer n) = 1 := by
+    rw [Graph.count_setToBag]
+    simp [SetData.mem_naturals]
+  have ne : Graph.setToBag SetData.naturals.{u} ≠ unionAGraph := fun e => by
+    have := congrArg (Graph.count · (Value.integer (0 : Nat))) e
+    simp only [natCount, (union_counts policy.numeric (Value.integer (0 : Nat))).1] at this
+    simp [integer_ne] at this
+  refine (ev_eq_of policy collection invalid valuation (ev_copies policy collection invalid valuation
+    (ev_bagUnion_family policy collection invalid valuation
+      (xs := [Graph.setToBag SetData.naturals, unionAGraph])
+      (.cons (ev_setToBag policy collection invalid valuation (s := SetData.naturals) rfl)
+        (.cons (ev_unionA policy collection invalid valuation _) .nil))
+      (by simp [Graph.isBag_setToBag])
+      (SetData.bagUnion_pair policy.numeric (Graph.isBag_setToBag _) (Graph.isBag_setToBag _) ne))) rfl).trans
+    (ofProp_true policy ?_)
+  rw [((Graph.isBag_setToBag _).bagSum policy.numeric (Graph.isBag_setToBag _)).copies,
+    Graph.count_bagSum policy.numeric (Graph.isBag_setToBag _) (Graph.isBag_setToBag _)]
+  change Value.integer (((Graph.setToBag SetData.naturals).count (Value.integer (1 : Nat)) +
+    unionAGraph.count (Value.integer (1 : Nat)) : Nat) : Int) = Value.integer (Int.ofNat 2)
+  rw [natCount, (union_counts policy.numeric _).1]
+  simp [integer_ne]
+
+private theorem ev_image_setToBag {slot slot' : Nat} {site : Site} {binder : BindingId} {bound : Expr}
+    {s : SetData.{u}} {w : Nat → Value.{u}} (hb : ev policy collection invalid valuation bound w = .set s) :
+    ev policy collection invalid valuation
+      (.image slot bound (.function rfl site binder slot' (.enum [.witness slot]) (.numeral 1))) w =
+      .set (s.image fun n => .function (Graph.setToBag (SetData.enum [n]))) := by
+  change policy.operations.image (ev policy collection invalid valuation bound w)
+    (fun x => ev policy collection invalid valuation
+      (.function rfl site binder slot' (.enum [.witness slot]) (.numeral 1)) (withWitness w slot x)) = _
+  rw [hb]
+  have image (f : Value.{u} → Value.{u}) : policy.operations.image (.set s) f = .set (s.image f) := by
+    simp [Tagged.Policy.operations]
+  rw [image]
+  congr 2
+  funext x
+  exact ev_setToBag policy collection invalid valuation
+    (ev_enum policy collection invalid valuation (values := [x]) (.cons (show withWitness w slot x slot = x by
+      simp [withWitness]) .nil))
+
+/-- `{SetToBag({n}) : n \in Nat}` is an infinite family of bags. -/
+private theorem infiniteFamily_not_finite :
+    ¬ (SetData.naturals.{u}.image fun n => .function (Graph.setToBag (SetData.enum [n]))).Finite := by
+  intro fin
+  apply SetData.not_finite_naturals
+  have injective : Function.Injective fun n : Value.{u} => Value.function (Graph.setToBag (SetData.enum [n])) := by
+    intro a b e
+    have := congrArg Graph.domain (Value.function_injective e)
+    simp only [Graph.domain_setToBag] at this
+    have m : (SetData.enum [a]).mem a := by simp
+    rw [this] at m
+    simpa using m
+  have image : (SetData.naturals.image fun n => .function (Graph.setToBag (SetData.enum [n]))).elements =
+      (fun n : Value.{u} => Value.function (Graph.setToBag (SetData.enum [n]))) '' SetData.naturals.elements := by
+    ext v
+    exact SetData.mem_image
+  exact Set.Finite.of_finite_image (image ▸ fin) injective.injOn
+
+/-- Non-sets, families with a non-bag member and infinite families reach the
+fixed `BagUnion` policy on the original operand. -/
+private theorem parsed_union_policies :
+    eval policy collection invalid valuation nonSetUnion = invalid .bagUnion (.boolean true) ∧
+    eval policy collection invalid valuation zeroMemberUnion =
+      invalid .bagUnion (.set (SetData.enum [.function zeroGraph, .function unionAGraph])) ∧
+    eval policy collection invalid valuation nonFunctionUnion =
+      invalid .bagUnion (.set (SetData.enum [.boolean true])) ∧
+    eval policy collection invalid valuation infiniteUnion =
+      invalid .bagUnion (.set (SetData.naturals.image fun n => .function (Graph.setToBag (SetData.enum [n])))) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact Value.bagUnion_nonset invalid (Value.asSet_boolean true)
+  · refine (ev_bagUnion_enum policy collection invalid valuation
+      (.cons (ev_singletonFn policy collection invalid valuation (v := .integer 0) fun _ => rfl)
+        (.cons (ev_unionA policy collection invalid valuation _) .nil))).trans
+      (Value.bagUnion_undefined invalid fun hs => ?_)
+    obtain ⟨g, e, bag⟩ := hs.2 (.function zeroGraph) (by simp)
+    cases Value.function_injective e
+    obtain ⟨n, pos, eq⟩ := bag one _ (Graph.relates_ofFn.mpr ⟨by simp, rfl⟩)
+    have : (0 : Int) = n := Value.integer_injective eq
+    omega
+  · refine (ev_bagUnion_enum policy collection invalid valuation (values := [.boolean true]) (.cons rfl .nil)).trans
+      (Value.bagUnion_undefined invalid fun hs => ?_)
+    obtain ⟨g, e, -⟩ := hs.2 (.boolean true) (by simp)
+    exact Value.function_ne_boolean g true e.symm
+  · exact (ev_bagUnion policy collection invalid valuation).trans
+      ((congrArg (Value.bagUnion invalid) (ev_image_setToBag policy collection invalid valuation
+        (s := SetData.naturals) rfl)).trans
+      (Value.bagUnion_undefined invalid fun hs => infiniteFamily_not_finite hs.1))
+
 open Lean in
 run_cmd do
   let declarations := [``both_counts, ``both_cardinality, ``parsed_counts, ``parsed_total,
@@ -1038,7 +1448,16 @@ run_cmd do
     ``Graph.isBag_iff_mem_functionSet, ``Graph.domain_bagDiff_subset, ``Graph.mem_domain_bagDiff,
     ``Graph.count_bagDiff, ``Graph.IsBag.bagDiff, ``Graph.not_mem_bagDiff_of_le,
     ``Graph.count_bagDiff_of_not_mem, ``Graph.bagDiff_bagSum, ``Graph.bagDiff_self, ``Graph.subbag_iff,
-    ``Graph.subbag_bagDiff, ``Graph.subbag_bagSum, ``Graph.Subbag.antisymm]
+    ``Graph.subbag_bagDiff, ``Graph.subbag_bagSum, ``Graph.Subbag.antisymm,
+    ``Graph.partialCount_value_reference, ``Graph.partialCount_value_unique, ``SetData.mem_bagSupport,
+    ``SetData.domain_bagUnion, ``SetData.count_bagUnion_of_not_mem, ``SetData.count_bagUnion,
+    ``SetData.IsFiniteBagFamily.isBag_bagUnion, ``SetData.isFiniteBagFamily_enum, ``SetData.bagUnion_empty,
+    ``SetData.bagUnion_singleton, ``SetData.bagUnion_pair_self, ``SetData.bagUnion_pair,
+    ``SetData.bagUnion_union_singleton, ``SetData.copies_copiesFamily, ``SetData.memberCopies_function,
+    ``SetData.bagUnion_reference, ``SetData.bagUnion_reference_unique, ``Value.bagUnion_family,
+    ``Value.bagUnion_undefined, ``Value.bagUnion_nonset, ``unionGraph_eq, ``infiniteFamily_not_finite,
+    ``parsed_union_counts, ``parsed_union_bag, ``parsed_union_duplicates, ``parsed_union_small,
+    ``parsed_union_infiniteMember, ``parsed_union_policies]
   for name in declarations do
     let axioms ← collectAxioms name
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do

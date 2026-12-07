@@ -38,6 +38,7 @@ inductive Expr (layout : Core.Closure.Layout) where
   | globalName (name : Name)
   | readStockClass (receiver : Expr layout)
   | classIs (receiver expected : Expr layout)
+  | classValueIs (left right : Expr layout)
   | instanceDictionary (receiver : Expr layout)
   | readAttribute (receiver : Expr layout) (field : Name)
   | explicitTypeNew (receiver subtype name bases namespaceArg : Expr layout)
@@ -152,6 +153,9 @@ mutual
         (rhs : ExprTranslation scope (.name expected) target) :
         ExprTranslation scope (.comparison (.attribute (.name name) "__class__") [(.is_, .name expected)])
           (.classIs receiver target)
+    | classValueIs {left right lhs rhs} (first : ExprTranslation scope (.name left) lhs)
+        (second : ExprTranslation scope (.name right) rhs) :
+        ExprTranslation scope (.comparison (.name left) [(.is_, .name right)]) (.classValueIs lhs rhs)
     | instanceDictionary {name receiver} (read : ExprTranslation scope (.name name) receiver) :
         ExprTranslation scope (.attribute (.name name) "__dict__") (.instanceDictionary receiver)
     | explicitTypeNew {r m n b s receiver subtype name bases namespaceArg}
@@ -357,6 +361,10 @@ mutual
       let receiver ← lowerExprWith scope allowGlobals (.name name)
       let rhs ← lowerExprWith scope allowGlobals (.name expected)
       return ⟨.classIs receiver.val rhs.val, .classIs receiver.property rhs.property⟩
+    | .comparison (.name left) [(.is_, .name right)] => do
+      let lhs ← lowerExprWith scope allowGlobals (.name left)
+      let rhs ← lowerExprWith scope allowGlobals (.name right)
+      return ⟨.classValueIs lhs.val rhs.val, .classValueIs lhs.property rhs.property⟩
     | .comparison (.name left) [(.ne, .name right)] => do
       let lhs ← lowerExprWith scope allowGlobals (.name left)
       let rhs ← lowerExprWith scope allowGlobals (.name right)

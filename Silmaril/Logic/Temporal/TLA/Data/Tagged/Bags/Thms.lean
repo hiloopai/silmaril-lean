@@ -199,7 +199,123 @@ theorem partialCount_unique (choice : Data.ChoicePolicy Value.{u}) (g : Graph.{u
     d s = g.partialCount s :=
   BagProofs.partialCount_unique choice g hs d hd
 
+open Classical in
+/-- The `DSum` recursion on tagged values with Naturals `+`: where `f` stores
+natural numbers on a finite set, `partialCount` solves it for any `numeric`
+policy and fixed choice policy. -/
+theorem partialCount_value_reference (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (f : Graph.{u}) {s : SetData.{u}} (hs : s.Finite)
+    (hf : ∀ x, s.mem x → f.copies x = .integer (f.count x)) :
+    Value.integer (f.partialCount s) = if s = SetData.empty then .integer 0 else
+      Value.add numeric (f.copies (choice.choose s.mem))
+        (.integer (f.partialCount (s.diff (SetData.enum [choice.choose s.mem])))) :=
+  BagProofs.partialCount_value_reference numeric choice f hs hf
+
+open Classical in
+/-- Every value-level solution of the `DSum` recursion on the subsets of such a
+set is `partialCount` there. -/
+theorem partialCount_value_unique (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (f : Graph.{u}) {s : SetData.{u}} (hs : s.Finite)
+    (hf : ∀ x, s.mem x → f.copies x = .integer (f.count x)) (d : SetData.{u} → Value.{u})
+    (hd : ∀ t, t.subset s → d t = if t = SetData.empty then .integer 0 else
+      Value.add numeric (f.copies (choice.choose t.mem)) (d (t.diff (SetData.enum [choice.choose t.mem])))) :
+    d s = .integer (f.partialCount s) :=
+  BagProofs.partialCount_value_unique numeric choice f hs hf d hd
+
 end Graph
+
+/-! ### `BagUnion` -/
+
+namespace SetData
+
+variable {s : SetData.{u}} {g h : Graph.{u}} {x : Value.{u}}
+
+/-- `UNION {BagToSet(B) : B \in S}`: the keys of the function members. -/
+theorem mem_bagSupport : s.bagSupport.mem x ↔ ∃ g : Graph.{u}, s.mem (.function g) ∧ g.domain.mem x :=
+  BagProofs.mem_bagSupport
+
+@[simp] theorem domain_bagUnion (s : SetData.{u}) : s.bagUnion.domain = s.bagSupport := by
+  simp [bagUnion]
+
+/-- A key in no member's domain has no copies, for any family. -/
+theorem count_bagUnion_of_not_mem (hx : ¬ s.bagSupport.mem x) : s.bagUnion.count x = 0 :=
+  Graph.count_of_not_mem (by simpa using hx)
+
+/-- On a finite family of bags each count is the sum of the members' counts.
+The sum ranges over the distinct members, so a repeated set member counts once. -/
+theorem count_bagUnion (hs : s.IsFiniteBagFamily) (x : Value.{u}) :
+    s.bagUnion.count x = ∑ᶠ g ∈ {g : Graph.{u} | s.mem (.function g)}, g.count x :=
+  BagProofs.count_bagUnion hs x
+
+theorem IsFiniteBagFamily.isBag_bagUnion (hs : s.IsFiniteBagFamily) : s.bagUnion.IsBag :=
+  BagProofs.isBag_bagUnion hs
+
+theorem isFiniteBagFamily_enum {xs : List Value.{u}}
+    (hxs : ∀ b ∈ xs, ∃ g : Graph.{u}, b = .function g ∧ g.IsBag) : (enum xs).IsFiniteBagFamily :=
+  BagProofs.isFiniteBagFamily_enum hxs
+
+/-- `BagUnion({}) = EmptyBag`. -/
+theorem bagUnion_empty : empty.{u}.bagUnion = Graph.setToBag empty :=
+  BagProofs.bagUnion_empty
+
+/-- `BagUnion({B}) = B` on a bag. -/
+theorem bagUnion_singleton (hg : g.IsBag) : (enum [.function g]).bagUnion = g :=
+  BagProofs.bagUnion_singleton hg
+
+/-- `BagUnion({B, B}) = B`: the set has one member, so the bag is not doubled. -/
+theorem bagUnion_pair_self (hg : g.IsBag) : (enum [.function g, .function g]).bagUnion = g := by
+  rw [show enum [.function g, .function g] = enum [.function g] from ext fun _ => by simp]
+  exact bagUnion_singleton hg
+
+/-- Two distinct bags unite to their bag sum. -/
+theorem bagUnion_pair (numeric : Unspecified.{u}) (hg : g.IsBag) (hh : h.IsBag) (hne : g ≠ h) :
+    (enum [.function g, .function h]).bagUnion = Graph.bagSum numeric g h :=
+  BagProofs.bagUnion_pair numeric hg hh hne
+
+/-- Adding a new bag to a finite family of bags adds it with `(+)`. -/
+theorem bagUnion_union_singleton (numeric : Unspecified.{u}) (hs : s.IsFiniteBagFamily) (hg : g.IsBag)
+    (hn : ¬ s.mem (.function g)) :
+    ((enum [.function g]).union s).bagUnion = Graph.bagSum numeric g s.bagUnion :=
+  BagProofs.bagUnion_union_singleton numeric hs hg hn
+
+/-- The `Sum` argument `[B \in S |-> IF BagIn(e, B) THEN B[e] ELSE 0]` reads
+`CopiesIn(e, B)` at each function member. -/
+theorem copies_copiesFamily {b : Value.{u}} (hb : s.mem b) :
+    (s.copiesFamily x).copies b = memberCopies b x :=
+  BagProofs.copies_copiesFamily hb
+
+@[simp] theorem memberCopies_function (g : Graph.{u}) (x : Value.{u}) :
+    memberCopies (.function g) x = g.copies x := by
+  simp [memberCopies]
+
+open Classical in
+/-- The pinned body on a finite family of bags: at a key of the union of
+domains, the stored value solves the `DSum` recursion of `Sum` over
+`[B \in S |-> IF BagIn(e, B) THEN B[e] ELSE 0]`, for any `numeric` and choice
+policy. -/
+theorem bagUnion_reference (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (hs : s.IsFiniteBagFamily) (hx : s.bagSupport.mem x) :
+    ∃ d : SetData.{u} → Value.{u}, s.bagUnion.lookup x = some (d s) ∧
+      ∀ t, t.subset s → d t = if t = empty then .integer 0 else
+        Value.add numeric ((s.copiesFamily x).copies (choice.choose t.mem))
+          (d (t.diff (enum [choice.choose t.mem]))) :=
+  ⟨fun t => .integer ((s.copiesFamily x).partialCount t), BagProofs.lookup_bagUnion hx, fun _ ht =>
+    Graph.partialCount_value_reference numeric choice _ (hs.1.subset ht)
+      fun b hb => BagProofs.copies_copiesFamily_of_family hs (ht b hb)⟩
+
+open Classical in
+/-- Every solution of that recursion gives the stored value, so the pinned
+`Sum` is determined on the guarded domain. -/
+theorem bagUnion_reference_unique (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (hs : s.IsFiniteBagFamily) (hx : s.bagSupport.mem x) (d : SetData.{u} → Value.{u})
+    (hd : ∀ t, t.subset s → d t = if t = empty then .integer 0 else
+      Value.add numeric ((s.copiesFamily x).copies (choice.choose t.mem))
+        (d (t.diff (enum [choice.choose t.mem])))) :
+    s.bagUnion.lookup x = some (d s) := by
+  rw [BagProofs.lookup_bagUnion hx, Graph.partialCount_value_unique numeric choice _ hs.1
+    (fun b hb => BagProofs.copies_copiesFamily_of_family hs hb) d hd]
+
+end SetData
 
 namespace Value
 
@@ -216,6 +332,18 @@ theorem bagCardinality_undefined {g : Graph.{u}} (h : g.bagCardinality = none) :
 theorem bagCardinality_nonfunction (h : v.asFunction = none) :
     bagCardinality invalid v = invalid .bagCardinality v := by
   simp [bagCardinality, h]
+
+theorem bagUnion_family {s : SetData.{u}} (hs : s.IsFiniteBagFamily) :
+    bagUnion invalid (set s) = function s.bagUnion := by
+  simp [bagUnion, hs]
+
+/-- Infinite families and families with a member that is not a bag reach the policy. -/
+theorem bagUnion_undefined {s : SetData.{u}} (hs : ¬ s.IsFiniteBagFamily) :
+    bagUnion invalid (set s) = invalid .bagUnion (set s) := by
+  simp [bagUnion, hs]
+
+theorem bagUnion_nonset (h : v.asSet = none) : bagUnion invalid v = invalid .bagUnion v := by
+  simp [bagUnion, h]
 
 end Value
 

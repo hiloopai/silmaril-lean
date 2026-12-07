@@ -8,8 +8,16 @@ public import Mathlib.Computability.RE
 namespace Silmaril.Computability.Complexity.ClassSet
 
 open Silmaril.Computability
+open Silmaril.Computability.Pds.Represent
 open Silmaril.Logic.Arithmetic
 open Function
+
+instance uInt8Primcodable : Primcodable UInt8 :=
+  Primcodable.ofEquiv (Fin 256) {
+    toFun := fun b => b.toFin.cast (by decide)
+    invFun := fun b => UInt8.ofNat b.1
+    left_inv := by intro b; exact UInt8.toFin_inj.mp (by simp [UInt8.ofNat_toNat])
+    right_inv := by intro b; apply Fin.ext; simp }
 
 /-! ## Total computable characteristic functions -/
 
@@ -20,6 +28,92 @@ def ComputableSet (L : NatSet) : Prop :=
 def COMPUTABLE : Class := {L | ComputableSet L}
 
 @[simp] theorem mem_COMPUTABLE {L : NatSet} : L ∈ COMPUTABLE ↔ ComputableSet L := Iff.rfl
+
+def ComputableBits (L : BitSet) : Prop :=
+  ∃ characteristic : Bits → Bool, Computable characteristic ∧
+    ∀ bs, characteristic bs = true ↔ bs ∈ L
+
+def ComputableBytes (L : ByteSet) : Prop :=
+  ∃ characteristic : Bytes → Bool, Computable characteristic ∧
+    ∀ bs, characteristic bs = true ↔ bs ∈ L
+
+def COMPUTABLEBits : Set BitSet := {L | ComputableBits L}
+
+def COMPUTABLEBytes : Set ByteSet := {L | ComputableBytes L}
+
+abbrev BitsCOMPUTABLE : Set BitSet := COMPUTABLEBits
+
+abbrev BytesCOMPUTABLE : Set ByteSet := COMPUTABLEBytes
+
+structure CodecLawful {α : Type*} (encode : α → Nat) (decode : Nat → Option α) : Prop where
+  decode_encode : ∀ a, decode (encode a) = some a
+  decode_iff : ∀ n a, decode n = some a ↔ encode a = n
+
+def codecLanguage {α : Type*} (decode : Nat → Option α) (L : Set α) : NatSet :=
+  {n | ∃ a, decode n = some a ∧ a ∈ L}
+
+theorem codecLanguage_eq_of_lawful {α : Type*} {encode : α → Nat}
+    {decode : Nat → Option α} (lawful : CodecLawful encode decode) (L : Set α) :
+    codecLanguage decode L = {n | ∃ a, encode a = n ∧ a ∈ L} := by
+  ext n
+  constructor
+  · rintro ⟨a, ha, hL⟩
+    exact ⟨a, (lawful.decode_iff n a).mp ha, hL⟩
+  · rintro ⟨a, ha, hL⟩
+    exact ⟨a, (lawful.decode_iff n a).mpr ha, hL⟩
+
+theorem computableSet_codecLanguage {α : Type*} [Primcodable α]
+    {decode : Nat → Option α}
+    {L : Set α} (hdecode : Computable decode)
+    (hL : ∃ characteristic : α → Bool, Computable characteristic ∧
+      ∀ a, characteristic a = true ↔ a ∈ L) :
+    ComputableSet (codecLanguage decode L) := by
+  obtain ⟨f, hf, hL⟩ := hL
+  let characteristic : Nat → Bool := fun n => ((decode n).map f).getD false
+  have hcharacteristic : Computable characteristic := by
+    dsimp [characteristic]
+    exact Computable.option_getD
+      (Computable.option_map hdecode (hf.comp Computable.snd |>.to₂)) (Computable.const false)
+  refine ⟨characteristic, hcharacteristic, fun n => ?_⟩
+  cases h : decode n with
+  | none => simp [characteristic, h, codecLanguage]
+  | some a =>
+      simp only [characteristic, h, Option.map_some, Option.getD_some]
+      constructor
+      · intro ha
+        exact ⟨a, h, (hL a).mp ha⟩
+      · rintro ⟨b, hb, hmem⟩
+        have hab : a = b := Option.some.inj (h.symm.trans hb)
+        subst b
+        exact (hL a).mpr hmem
+
+theorem bitsCodec_lawful :
+    CodecLawful encodeBits decodeBits := by
+  constructor
+  · exact decodeBits_encodeBits
+  · intro n bs
+    exact decodeBits_eq_some_iff n bs
+
+theorem bytesCodec_lawful :
+    CodecLawful Carrier.natCode Carrier.natDecode := by
+  constructor
+  · exact Carrier.natDecode_natCode
+  · intro n bs
+    exact Carrier.natDecode_eq_some_iff
+
+theorem computableSet_bitsNatLanguage_of_computableCodec
+    (hdecode : Computable decodeBits) (L : BitSet) (hL : ComputableBits L) :
+    ComputableSet (bitsNatLanguage L) := by
+  change ComputableSet {n | ∃ a, encodeBits a = n ∧ a ∈ L}
+  rw [← codecLanguage_eq_of_lawful bitsCodec_lawful L]
+  exact computableSet_codecLanguage hdecode hL
+
+theorem computableSet_bytesNatLanguage_of_computableCodec
+    (hdecode : Computable Carrier.natDecode) (L : ByteSet) (hL : ComputableBytes L) :
+    ComputableSet (bytesNatLanguage L) := by
+  change ComputableSet {n | ∃ a, Carrier.natCode a = n ∧ a ∈ L}
+  rw [← codecLanguage_eq_of_lawful bytesCodec_lawful L]
+  exact computableSet_codecLanguage hdecode hL
 
 theorem computableSet_iff_pred {L : NatSet} :
     ComputableSet L ↔ ComputablePred (fun n => n ∈ L) := by

@@ -212,6 +212,13 @@ def exactClassKey? (heap : Heap) : Value → Option ExactClassKey
     if cls.metaclass.isNone && Heap.liveClass heap cls then some (.linked cls.identity) else none
   | _ => none
 
+/-- Identity of two already evaluated class objects. An instance does not
+stand for its class, and an out-of-profile pair does not produce `false`. -/
+def exactClassValueIs (heap : Heap) (left right : Value) : Except Failure Value := do
+  let some lhs := exactClassKey? heap left | throw .unsupportedStockClassReceiver
+  let some rhs := exactClassKey? heap right | throw .unsupportedStockClassReceiver
+  return .bool (lhs == rhs)
+
 /-- Read the checked class before requesting the RHS. Compare exact class
 keys, not numeric equality, descriptors, or a metaclass's comparison slot. -/
 def exactClassIs (heap : Heap) (receiver : Value) (expected : Unit → Except Failure Value) : Except Failure Value := do
@@ -1029,6 +1036,9 @@ def valueTypeName (heap : Heap) : Value → Option String
   | .none => some "NoneType"
   | .function _ | .generatorFunction _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .assertInHelper | .assertNotInHelper => some "function"
   | .boundMethod _ => some "method"
+  | .classMethod _ => some "classmethod"
+  | .classMethodAccess (.bound _) => some "method"
+  | .classMethodAccess (.getter _) => some "method-wrapper"
   | .boundIteratorNext _ => some "method-wrapper"
   | .boundDictionary .. => some "builtin_function_or_method"
   | .assertRaisesHelper _ => some "function"
@@ -1059,7 +1069,7 @@ def valueTypeName (heap : Heap) : Value → Option String
   | .stockBuiltin .int | .stockBuiltin .float | .stockBuiltin .tuple | .stockBuiltin .super | .stockBuiltin .range
   | .stockBuiltin .bytes | .stockBuiltin .generatorType | .stockBuiltin .builtinFunctionType
   | .stockBuiltin .tracebackType | .stockBuiltin .codeType | .stockBuiltin .frameType
-  | .stockBuiltin .functionType | .stockBuiltin .methodType | .stockBuiltin .slice
+  | .stockBuiltin .functionType | .stockBuiltin .methodType | .stockBuiltin .slice | .stockBuiltin .classMethod
   | .stockBuiltin .cellType => some "type"
   | .linkedInstance instanceValue => (instanceParts heap instanceValue).toOption.map
       fun (definition, _, _) => definition.name

@@ -66,24 +66,6 @@ def rawSolver : Program where
   inputSymbol := Equiv.refl Bool
   answer := answerOf
 
-/-- **The prepared query machine's run on a query's frame**: within the single exponential in
-the frame, halting with an answer token that is the queried configuration's reachability.
-#7944 proves it for valid queries with duplicate-free declarations (`run_of_nodup`). -/
-def FrameRun (q : Encode.Query) : Prop :=
-  ∃ (j : Nat) (w' : WSt) (b : Bool),
-    j ≤ 2 ^ (129 * ((queryFrame q.states q.system q.automaton q.letters q.queryState q.stack
-      []).length + 1)) ∧
-    Stage.RunsTo wProgram j
-      (wcfg .fg0 wStart (wska [] [] [] [] (queryFrame q.states q.system q.automaton q.letters
-        q.queryState q.stack []) [] [] [] [] []))
-      (whlt w' (wska [bitSym b] [] (stateStore q.automaton.final) [] [] [] [] [] [] [])) ∧
-    (b = true ↔ q.system.Reaches (Saturation.configSet q.automaton) (Checker.queryConfig q))
-
-/-- **Open:** `FrameRun` for **every** valid query, repeated declarations included. This is the
-one obligation between the theorems here and `RawClass.Task.rawSolver`
-(`rawSolver_of_frameRuns`). -/
-def Task.frameRuns : Prop := ∀ q : Encode.Query, Checker.valid q = true → FrameRun q
-
 /-- The clock: `2 ^ (1024 * (|bs| + 1))`. -/
 def rawClock : PolynomialClock := ⟨1024, by decide, 1⟩
 

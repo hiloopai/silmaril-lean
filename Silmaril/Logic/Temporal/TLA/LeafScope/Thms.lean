@@ -17,6 +17,14 @@ fact:
   names a `SUFFICES` assertion (`not_names_sufficient`), so `ONLY` always drops it;
 * `usableFacts` is a sublist of the theorem's context (`usableFacts_sublist`), and under
   `ONLY` each kept fact is a domain or is named by a citation (`mem_usableFacts_only`);
+* without `ONLY`, each kept fact is a domain, is named by a citation, is a `SUFFICES`
+  assertion or is the assumption of a `SUFFICES ASSUME … PROVE` step
+  (`mem_usableFacts_plain`): plain `BY` adds no uncited hypothesis, assumption or step. No
+  citation names that assumption either (`not_names_assumed`);
+* `LeafPolicy.byOnly` reads exactly the `BY ONLY` leaves (`reads_byOnly`),
+  `LeafPolicy.sufficient` reads plain `BY` only in a scope with a `SUFFICES` assertion
+  (`reads_sufficient`), and `LeafPolicy.sequent` only in a scope with a `SUFFICES` assertion
+  or a `SUFFICES ASSUME … PROVE` assumption (`reads_sequent`);
 * when `checkCitations` succeeds, every citation names exactly one fact
   (`checkCitations_ok`), so no citation is dropped or resolved by choice;
 * `select` draws only from the citations and the given scope (`mem_select`), and under
@@ -57,6 +65,10 @@ theorem not_names_sufficient {theoremName : Ident} (citation : Citation) :
     citation.names theoremName .sufficient = false := by
   cases citation <;> rfl
 
+theorem not_names_assumed {theoremName : Ident} (citation : Citation) :
+    citation.names theoremName .assumed = false := by
+  cases citation <;> rfl
+
 theorem usableFacts_sublist {α : Type} (origin : α → Origin) (only : Bool) (theoremName : Ident)
     (citations : List Citation) (facts : List α) :
     (usableFacts origin only theoremName citations facts).Sublist facts :=
@@ -68,6 +80,37 @@ theorem mem_usableFacts_only {α : Type} {origin : α → Origin} {theoremName :
     fact ∈ facts ∧ (origin fact = .domain ∨
       ∃ citation ∈ citations, citation.names theoremName (origin fact) = true) :=
   Proofs.Logic.Temporal.TLA.LeafScope.mem_usableFacts_only h
+
+theorem mem_usableFacts_plain {α : Type} {origin : α → Origin} {theoremName : Ident}
+    {citations : List Citation} {facts : List α} {fact : α}
+    (h : fact ∈ usableFacts origin false theoremName citations facts) :
+    fact ∈ facts ∧ (origin fact = .domain ∨ origin fact = .sufficient ∨
+      origin fact = .assumed ∨
+      ∃ citation ∈ citations, citation.names theoremName (origin fact) = true) :=
+  Proofs.Logic.Temporal.TLA.LeafScope.mem_usableFacts_plain h
+
+theorem reads_byOnly (only : Bool) (scope : List Origin) :
+    LeafPolicy.byOnly.reads only scope = only := by
+  cases only <;> simp [LeafPolicy.reads, LeafPolicy.byOnly]
+
+theorem reads_sufficient {only : Bool} {scope : List Origin} :
+    LeafPolicy.sufficient.reads only scope = true ↔ only = true ∨ .sufficient ∈ scope := by
+  simp [LeafPolicy.reads, LeafPolicy.sufficient]
+
+theorem reads_sequent {only : Bool} {scope : List Origin} :
+    LeafPolicy.sequent.reads only scope = true ↔
+      only = true ∨ .sufficient ∈ scope ∨ .assumed ∈ scope := by
+  simp only [LeafPolicy.reads, LeafPolicy.sequent, Bool.or_eq_true, List.any_eq_true,
+    beq_iff_eq]
+  constructor
+  · rintro (h | ⟨o, m, rfl | rfl⟩)
+    · exact .inl h
+    · exact .inr (.inl m)
+    · exact .inr (.inr m)
+  · rintro (h | m | m)
+    · exact .inl h
+    · exact .inr ⟨_, m, .inl rfl⟩
+    · exact .inr ⟨_, m, .inr rfl⟩
 
 theorem lookupUnique_found {α : Type} {names : α → Bool} {facts : List α} {fact : α}
     (h : lookupUnique names facts = .found fact) : facts.filter names = [fact] :=

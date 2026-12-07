@@ -6,6 +6,8 @@ public import Silmaril.Computability.Complexity.SetComputable
 
 namespace Silmaril.Computability.Complexity.ClassSet
 
+open Silmaril.Computability.Pds.Represent
+
 example {A B : NatSet} (hA : A ∈ COMPUTABLE) (hB : B ∈ COMPUTABLE) :
     A ∪ B ∈ COMPUTABLE ∧ A ∩ B ∈ COMPUTABLE ∧ A \ B ∈ COMPUTABLE := by
   exact ⟨computableSet_union hA hB, computableSet_inter hA hB,
@@ -31,5 +33,13 @@ example : SingletonSets ⊆ COMPUTABLE := singletonSets_subset_COMPUTABLE
 
 example : SingletonSets ⊆ firstOrderArithmetic :=
   singletonSets_subset_firstOrderArithmetic
+
+example {L : BitSet} (hdecode : Computable decodeBits) (hL : ComputableBits L) :
+    bitsNatLanguage L ∈ COMPUTABLE :=
+  computableSet_bitsNatLanguage_of_computableCodec hdecode L hL
+
+example {L : ByteSet} (hdecode : Computable Carrier.natDecode) (hL : ComputableBytes L) :
+    bytesNatLanguage L ∈ COMPUTABLE :=
+  computableSet_bytesNatLanguage_of_computableCodec hdecode L hL
 
 end Silmaril.Computability.Complexity.ClassSet

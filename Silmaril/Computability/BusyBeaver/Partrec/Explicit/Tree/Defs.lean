@@ -70,6 +70,27 @@ def listFold (step : Code) : Code :=
 /-- Reverse an encoded stack. -/
 def listReverse : Code := (listFold (cons .left .right)).comp (Code.id.pair .zero)
 
+/-- Apply a code to every entry, on an encoded stack. -/
+def listMap (f : Code) : Code :=
+  listReverse.comp (Code.right.comp ((listFold (Code.left.comp .right |>.pair
+      (cons (f.comp .left) (Code.right.comp .right)))).comp
+    (Code.id.pair (Code.zero.pair .zero))))
+
+/-- The length of an encoded stack. -/
+def listLength : Code := (listFold (Code.succ.comp .right)).comp (Code.id.pair .zero)
+
+/-- Append two encoded stacks, on input `pair (encList a) (encList b)`. -/
+def listAppend : Code := (listFold (cons .left .right)).comp ((listReverse.comp .left).pair .right)
+
+/-- One when the first `k` entries all equal one, on input `pair (encList l) k`.
+Missing entries read as zero. -/
+def prefixOnes : Code :=
+  Code.right.comp ((Code.prec (Code.id.pair (.const 1))
+    ((tail.comp (Code.left.comp recValue)).pair
+      (call₂ mul (Code.right.comp recValue)
+        (isZero.comp (call₂ dist (head.comp (Code.left.comp recValue)) (.const 1)))))).comp
+    (Code.left.pair .right))
+
 /-- The stack `[n, n - 1, ..., 1]`. -/
 def revSuccRange : Code := iterate .zero (cons (Code.succ.comp recIndex) recValue)
 

@@ -63,7 +63,7 @@ def dispatch (rows : CodeRows Body) (callee : Value) (arguments : List Value)
     (heap : HeapTable) (caller : Call.Saved Continuation) (stack : List (Call.Saved Continuation)) :
     Except Closure.Dispatch.Failure (Active Body Continuation) :=
   match callee with
-  | .generatorFunction _
+  | .generatorFunction _ | .classMethodAccess _
   | .exceptionClass _ | .linkedClass _ | .boundMethod _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error (.call .unsupportedCallable)
   | .function fn =>
     match Closure.Dispatch.resolve rows.project fn.code with

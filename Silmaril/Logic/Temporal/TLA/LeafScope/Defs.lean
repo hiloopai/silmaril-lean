@@ -144,16 +144,23 @@ inductive Origin where
   /-- The formula `F` of an enclosing unnamed `SUFFICES F` step, in the scope of a leaf of
   that step's proof (TLA+2 §7.4.4). No citation names it, and like every fact the context
   makes usable it is dropped by `ONLY`. It is local to the step's proof: a client that admits
-  the step must certify `F` in the rest of the block. -/
+  the step must certify `F` in the rest of the block. For an unnamed
+  `SUFFICES ASSUME H PROVE F`, it is the conditional judgment `ASSUME H PROVE F` in the step's
+  proof, and the client must certify `F` from `H` (`assumed`) in the rest of the block. -/
   | sufficient
+  /-- The assumption `H` of an enclosing unnamed `SUFFICES ASSUME H PROVE F` step, in the
+  scope of a leaf of the rest of that step's block, whose goal is `F` (TLA+2 §7.4.4). No
+  citation names it, and `ONLY` drops it. It is local to the rest of the block: it is not a
+  fact of the step's own proof, of an enclosing block or of a later block. -/
+  | assumed
   deriving DecidableEq, Repr
 
 /-- Hypotheses, assumptions and earlier steps must be cited. Domains are kept. A `SUFFICES`
-assertion is usable unless `ONLY`. -/
+assertion, and the assumption of a `SUFFICES ASSUME … PROVE` step, are usable unless `ONLY`. -/
 def Origin.retention : Origin → Retention
   | .domain => .declaration
   | .hypothesis _ | .assumption _ | .step .. => .citation
-  | .sufficient => .context
+  | .sufficient | .assumed => .context
 
 /-- A citation of a fact of the theorem's own context. -/
 inductive Citation where
@@ -198,6 +205,37 @@ def usableFacts {α : Type} (origin : α → Origin) (only : Bool) (theoremName 
     (citations : List Citation) (facts : List α) : List α :=
   facts.filter fun fact =>
     usable only (cites theoremName citations (origin fact)) (origin fact).retention
+
+/-! ## Which leaves a client reads
+
+Plain `BY f₁, …, fₙ` uses, besides its citations and the declaration domains, every fact
+its context makes usable (`Retention.context`). A client that reads it must account for
+each such fact, so it reads plain `BY` only where it has a rule for them. `LeafPolicy` makes
+that choice explicit: `BY ONLY` is always read, and plain `BY` only at a leaf whose scope has
+a fact of an origin the policy names. Bare `OBVIOUS` is a different form (no citations, and
+nothing that `ONLY` could drop), and no policy reads it. -/
+
+/-- Which `BY` leaves a client reads. -/
+structure LeafPolicy where
+  /-- Plain `BY` is read at a leaf whose scope has a fact of an origin `plainWith` accepts. -/
+  plainWith : Origin → Bool
+
+/-- `BY ONLY` alone: the default of every client. -/
+def LeafPolicy.byOnly : LeafPolicy := ⟨fun _ => false⟩
+
+/-- Also plain `BY`, in the proof of an unnamed `SUFFICES F` step, where its usable context
+is `F` (`Origin.sufficient`). -/
+def LeafPolicy.sufficient : LeafPolicy := ⟨fun origin => origin == .sufficient⟩
+
+/-- Also plain `BY` on either side of an unnamed `SUFFICES ASSUME H PROVE F` step: in its
+proof, where the conditional judgment is usable (`Origin.sufficient`), and in the rest of its
+block, where `H` is (`Origin.assumed`). -/
+def LeafPolicy.sequent : LeafPolicy :=
+  ⟨fun origin => origin == .sufficient || origin == .assumed⟩
+
+/-- A leaf with this `ONLY` flag, in a scope with these origins, is read. -/
+def LeafPolicy.reads (policy : LeafPolicy) (only : Bool) (scope : List Origin) : Bool :=
+  only || scope.any policy.plainWith
 
 /-- A citation that does not name exactly one fact. -/
 inductive CitationError where

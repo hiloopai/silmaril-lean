@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Computability.Pds.Raw.Defs
 public import Silmaril.Computability.Pds.Wire.Defs
+public import Silmaril.Computability.Pds.Normalize.Defs
+import Mathlib.Data.Fintype.Prod
 
 /-!
 # Raw query packing on a machine: declaration and letter records from raw bits
@@ -70,9 +72,21 @@ the queried state (the same writer, `cvGen`, with no stripper — one state has 
 stack word (the token writer, as for the rules), then runs #7500's complete-input check,
 continuing (`finishTo`) to the syntax-success label `ok`.
 
+## The normalization
+
+`Checker.valid` lets the declared states repeat, and the prepared query machine's theorems ask
+for a duplicate-free declaration list (`Store.PreparedValid.nodup`). So from `ok`, before the
+assembly, the packer deduplicates **on the machine**. It keeps the first occurrence of each
+declaration record and drops the rest, then does the same to each edge's obligation records,
+rewriting the edge's count (`normStmt`, labels `.n _`). Each record is read onto the key counter
+and compared with every kept record by counting its index down (`dsu`) and its tag in the label.
+That is `normStream q`. On a valid query it is `Normalize.normQuery q`, because valid obligation
+lists are canonical (`Thms.normStream_eq_normQuery`). The raw language is not changed.
+
 ## Physical assembly
 
-From `ok` — reached only when the input is exhausted — the regions are moved onto one record
+From `ok` — reached only when the input is exhausted — and the normalization, the regions are
+moved onto one record
 stack, `frame`, bottom up: each region reversed onto scratch and reversed again onto the frame
 (`xferStmt`, labels `a1`, `a2`), the marks `frameOf` places pushed between them (`asmNext`), so
 the frame stack ends holding `Store.queryFrame` and every other stack is empty at the handoff
@@ -117,10 +131,21 @@ inductive Dst where
   | word
   /-- **The assembled frame**: `queryFrame`, on one stack. -/
   | frame
+  /-- Normalization: the deduplicated declarations, reversed. -/
+  | nacc
+  /-- Normalization: the records a membership scan has passed. -/
+  | nscan
+  /-- Normalization: one edge's deduplicated obligations, reversed. -/
+  | ntgt
+  /-- Normalization: those obligations, in order. -/
+  | nfwd
+  /-- Normalization: the normalized edge records, reversed. -/
+  | nedge
   deriving DecidableEq, Repr
 
 instance : Fintype Dst where
-  elems := {.decl, .letr, .rule, .tmp, .acc, .edge, .fin, .root, .word, .frame}
+  elems := {.decl, .letr, .rule, .tmp, .acc, .edge, .fin, .root, .word, .frame, .nacc, .nscan,
+    .ntgt, .nfwd, .nedge}
   complete := by intro x; cases x <;> simp
 
 /-- The packer's stacks: the grammar's, and the record stacks. -/
@@ -128,6 +153,109 @@ abbrev PStk := Stk ⊕ Dst
 
 /-- The packer's alphabets: the grammar's on its stacks, `WSym` on the record stacks. -/
 abbrev palph : PStk → Type := extAlph alph fun _ : Dst => WSym
+
+/-- The two lists the normalization deduplicates: the declarations, and one edge's
+obligations. -/
+inductive DMode where
+  /-- The declaration records. -/
+  | decl
+  /-- One edge's obligation records. -/
+  | tgt
+  deriving DecidableEq, Repr
+
+instance : Fintype DMode where
+  elems := {.decl, .tgt}
+  complete := by intro x; cases x <;> simp
+
+/-- The normalization's labels. `t` is the tag of the record being placed (`true` for `r`),
+`f` whether a copy has been found, `ov` whether the scanned record is longer than it. -/
+inductive NLbl where
+  /-- Take the next record, or finish. -/
+  | dh (m : DMode)
+  /-- Read the record's index onto the key counter. -/
+  | drd (m : DMode) (t : Bool)
+  /-- Scan the accumulator: the next record's separator, or the end. -/
+  | dsc (m : DMode) (t f : Bool)
+  /-- Its terminator. -/
+  | dsc1 (m : DMode) (t f : Bool)
+  /-- Its index, against the key, then its tag. -/
+  | dsu (m : DMode) (t f ov : Bool)
+  /-- Restore the key. -/
+  | dkr (m : DMode) (t f : Bool)
+  /-- Put the scanned records back. -/
+  | dre (m : DMode) (t f : Bool)
+  /-- Drop the record (found) or start appending it (not found). -/
+  | dap (m : DMode) (t f : Bool)
+  /-- Append its index and terminator. -/
+  | dau (m : DMode)
+  /-- The list is done. -/
+  | dend (m : DMode)
+  /-- The next edge record, or finish. -/
+  | eh
+  /-- Copy the edge's source index. -/
+  | ec1
+  /-- Copy its letter. -/
+  | ec2
+  /-- Drop its obligation count. -/
+  | ecn
+  /-- Write the new obligation count. -/
+  | efin
+  /-- Turn the obligations around. -/
+  | ef1
+  /-- Copy them, separators dropped, and end the record. -/
+  | ef2
+  /-- Lay the edge records back in order. -/
+  | efinal
+  /-- Start the assembly. -/
+  | asm0
+  deriving DecidableEq, Repr
+
+/-- Every normalization label, from a code and its parameters. -/
+def nlblOf : Nat × DMode × Bool × Bool × Bool → NLbl
+  | (0, m, _, _, _) => .dh m
+  | (1, m, t, _, _) => .drd m t
+  | (2, m, t, f, _) => .dsc m t f
+  | (3, m, t, f, _) => .dsc1 m t f
+  | (4, m, t, f, ov) => .dsu m t f ov
+  | (5, m, t, f, _) => .dkr m t f
+  | (6, m, t, f, _) => .dre m t f
+  | (7, m, t, f, _) => .dap m t f
+  | (8, m, _, _, _) => .dau m
+  | (9, m, _, _, _) => .dend m
+  | (10, _, _, _, _) => .eh
+  | (11, _, _, _, _) => .ec1
+  | (12, _, _, _, _) => .ec2
+  | (13, _, _, _, _) => .ecn
+  | (14, _, _, _, _) => .efin
+  | (15, _, _, _, _) => .ef1
+  | (16, _, _, _, _) => .ef2
+  | (17, _, _, _, _) => .efinal
+  | _ => .asm0
+
+instance : Fintype NLbl :=
+  Fintype.ofSurjective
+    (fun p : Fin 19 × DMode × Bool × Bool × Bool => nlblOf (p.1.val, p.2)) (by
+    intro x
+    cases x with
+    | dh m => exact ⟨(0, m, false, false, false), rfl⟩
+    | drd m t => exact ⟨(1, m, t, false, false), rfl⟩
+    | dsc m t f => exact ⟨(2, m, t, f, false), rfl⟩
+    | dsc1 m t f => exact ⟨(3, m, t, f, false), rfl⟩
+    | dsu m t f ov => exact ⟨(4, m, t, f, ov), rfl⟩
+    | dkr m t f => exact ⟨(5, m, t, f, false), rfl⟩
+    | dre m t f => exact ⟨(6, m, t, f, false), rfl⟩
+    | dap m t f => exact ⟨(7, m, t, f, false), rfl⟩
+    | dau m => exact ⟨(8, m, false, false, false), rfl⟩
+    | dend m => exact ⟨(9, m, false, false, false), rfl⟩
+    | eh => exact ⟨(10, .decl, false, false, false), rfl⟩
+    | ec1 => exact ⟨(11, .decl, false, false, false), rfl⟩
+    | ec2 => exact ⟨(12, .decl, false, false, false), rfl⟩
+    | ecn => exact ⟨(13, .decl, false, false, false), rfl⟩
+    | efin => exact ⟨(14, .decl, false, false, false), rfl⟩
+    | ef1 => exact ⟨(15, .decl, false, false, false), rfl⟩
+    | ef2 => exact ⟨(16, .decl, false, false, false), rfl⟩
+    | efinal => exact ⟨(17, .decl, false, false, false), rfl⟩
+    | asm0 => exact ⟨(18, .decl, false, false, false), rfl⟩)
 
 /-- The packer's labels: the grammar's, the record writer's, and the prefix stripper's. -/
 inductive PLbl where
@@ -159,30 +287,36 @@ inductive PLbl where
   | a2 (d : Dst)
   /-- **The handoff**: the frame assembled, every other stack empty. -/
   | hand
+  /-- The normalization. -/
+  | n (l : NLbl)
   deriving DecidableEq, Repr
 
 instance : Fintype PLbl where
   elems := (Finset.univ.image PLbl.q) ∪ (Finset.univ.image PLbl.cv) ∪
     (Finset.univ.image PLbl.sp) ∪ (Finset.univ.image PLbl.a1) ∪ (Finset.univ.image PLbl.a2) ∪
+    (Finset.univ.image PLbl.n) ∪
     {PLbl.tk, PLbl.ez, PLbl.ew, PLbl.ex, PLbl.ef, PLbl.cr, PLbl.tw, PLbl.ok, PLbl.hand}
   complete := by
     intro x
     cases x with
     | q l =>
       simp only [Finset.mem_union, Finset.mem_image]
-      exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl ⟨l, by simp⟩))))
+      exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl ⟨l, by simp⟩)))))
     | cv d =>
       simp only [Finset.mem_union, Finset.mem_image]
-      exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨d, by simp⟩))))
+      exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨d, by simp⟩)))))
     | sp d =>
       simp only [Finset.mem_union, Finset.mem_image]
-      exact Or.inl (Or.inl (Or.inl (Or.inr ⟨d, by simp⟩)))
+      exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨d, by simp⟩))))
     | a1 d =>
       simp only [Finset.mem_union, Finset.mem_image]
-      exact Or.inl (Or.inl (Or.inr ⟨d, by simp⟩))
+      exact Or.inl (Or.inl (Or.inl (Or.inr ⟨d, by simp⟩)))
     | a2 d =>
       simp only [Finset.mem_union, Finset.mem_image]
-      exact Or.inl (Or.inr ⟨d, by simp⟩)
+      exact Or.inl (Or.inl (Or.inr ⟨d, by simp⟩))
+    | n l =>
+      simp only [Finset.mem_union, Finset.mem_image]
+      exact Or.inl (Or.inr ⟨l, by simp⟩)
     | hand => simp
     | tk => simp
     | ez => simp
@@ -392,6 +526,138 @@ def asmNext : Dst → TM2.Stmt palph PLbl St
   | .edge => pushRec .frame .ssep (goA1 .decl)
   | _ => .load (fun _ => .start) (.goto fun _ => .hand)
 
+/-! ## The normalization
+
+`Normalize.normQuery`'s declarations and obligations, on the machine: a stable,
+first-occurrence deduplication of the declaration records, then of each edge's obligation
+records, the edge's count rewritten. On a valid query the deduplicated obligations are
+`canon (declDedup states)` of the old ones (`Normalize.canon_declDedup`). -/
+
+/-- Where a deduplication reads its records from. -/
+def srcOf : DMode → Dst
+  | .decl => .decl
+  | .tgt => .edge
+
+/-- Where it accumulates them, reversed. -/
+def accOf : DMode → Dst
+  | .decl => .nacc
+  | .tgt => .ntgt
+
+/-- The tag token. -/
+def tagTok (t : Bool) : WSym := .tok (if t then .r else .l)
+
+/-- The state a deduplication's source reads as at its end: an exhausted stack for the
+declarations, the edge record's separator for the obligations. -/
+def endVal : DMode → St
+  | .decl => .reject
+  | .tgt => .accept
+
+/-- Pop a counter: `start` if it had a tick, `accept` if empty. -/
+def popCtr (d : Ctr) (q : TM2.Stmt palph PLbl St) : TM2.Stmt palph PLbl St :=
+  .pop (Γ := palph) (.inl (.ctr d)) (fun _ v => if v.isSome then .start else .accept) q
+
+/-- Push a tick onto a counter. -/
+def pushCtr (d : Ctr) (q : TM2.Stmt palph PLbl St) : TM2.Stmt palph PLbl St :=
+  .push (Γ := palph) (.inl (.ctr d)) (fun _ => ()) q
+
+/-- Pop a record stack into the state, as `symSt` codes it. -/
+def popSym (d : Dst) (q : TM2.Stmt palph PLbl St) : TM2.Stmt palph PLbl St :=
+  .pop (.inr d) (fun _ v => symSt v) q
+
+/-- Jump to a normalization label. -/
+def goN (l : NLbl) : TM2.Stmt palph PLbl St := .goto fun _ => .n l
+
+/-- The decision on a scanned record's tag `b`: found if it is the key's tag `t`, the scanned
+index was not longer (`ov`), and the key is exhausted (the state reads `accept`). -/
+def tagDecide (m : DMode) (t f ov b : Bool) : TM2.Stmt palph PLbl St :=
+  pushRec .nscan (tagTok b)
+    (.peek (Γ := palph) (.inl (.ctr .key)) (fun _ v => if v.isNone then .accept else .start)
+      (.branch (fun s => s == .accept && b == t && !ov) (goN (.dkr m t true))
+        (goN (.dkr m t f))))
+
+/-- **The normalization's statements.** -/
+def normStmt : NLbl → TM2.Stmt palph PLbl St
+  | .dh m =>
+    popSym (srcOf m)
+      (.branch (fun s => s == .got false) (goN (.drd m false))
+        (.branch (fun s => s == .got true) (goN (.drd m true))
+          (.branch (fun s => s == endVal m) (goN (.dend m)) .halt)))
+  | .drd m t =>
+    popSym (srcOf m)
+      (.branch (fun s => s == .start) (pushCtr .key (goN (.drd m t)))
+        (.branch (fun s => s == .term)
+          (match m with
+            | .decl => popSym .decl (.load (fun _ => .start) (goN (.dsc m t false)))
+            | .tgt => .load (fun _ => .start) (goN (.dsc m t false)))
+          .halt))
+  | .dsc m t f =>
+    popSym (accOf m)
+      (.branch (fun s => s == .reject) (goN (.dre m t f))
+        (.branch (fun s => s == .accept) (pushRec .nscan .sep (goN (.dsc1 m t f))) .halt))
+  | .dsc1 m t f =>
+    popSym (accOf m)
+      (.branch (fun s => s == .term) (pushRec .nscan (.tok .s) (goN (.dsu m t f false))) .halt)
+  | .dsu m t f ov =>
+    popSym (accOf m)
+      (.branch (fun s => s == .start)
+        (pushRec .nscan (.tok .u)
+          (popCtr .key
+            (.branch (fun s => s == .start) (pushCtr .bak (goN (.dsu m t f ov)))
+              (goN (.dsu m t f true)))))
+        (.branch (fun s => s == .got false) (tagDecide m t f ov false)
+          (.branch (fun s => s == .got true) (tagDecide m t f ov true) .halt)))
+  | .dkr m t f =>
+    popCtr .bak
+      (.branch (fun s => s == .start) (pushCtr .key (goN (.dkr m t f)))
+        (goN (.dsc m t f)))
+  | .dre m t f => xferStmt .nscan (accOf m) (.n (.dre m t f)) (goN (.dap m t f))
+  | .dap m t f =>
+    if f then
+      popCtr .key
+        (.branch (fun s => s == .start) (goN (.dap m t f))
+          (.load (fun _ => .start) (goN (.dh m))))
+    else pushRec (accOf m) (tagTok t) (goN (.dau m))
+  | .dau m =>
+    popCtr .key
+      (.branch (fun s => s == .start) (pushRec (accOf m) (.tok .u) (goN (.dau m)))
+        (pushRec (accOf m) (.tok .s)
+          (pushRec (accOf m) .sep
+            (match m with
+              | .decl => .load (fun _ => .start) (goN (.dh m))
+              | .tgt => pushCtr .flag (.load (fun _ => .start) (goN (.dh m)))))))
+  | .dend .decl => xferStmt .nacc .decl (.n (.dend .decl)) (goN .eh)
+  | .dend .tgt => goN .efin
+  | .eh =>
+    popSym .edge
+      (.branch (fun s => s == .got false) (pushRec .nedge (tagTok false) (goN .ec1))
+        (.branch (fun s => s == .got true) (pushRec .nedge (tagTok true) (goN .ec1))
+          (.branch (fun s => s == .reject) (goN .efinal) .halt)))
+  | .ec1 =>
+    popSym .edge
+      (.branch (fun s => s == .start) (pushRec .nedge (.tok .u) (goN .ec1))
+        (.branch (fun s => s == .term) (pushRec .nedge (.tok .s) (goN .ec2)) .halt))
+  | .ec2 =>
+    popSym .edge
+      (.branch (fun s => s == .start) (pushRec .nedge (.tok .u) (goN .ec2))
+        (.branch (fun s => s == .term) (pushRec .nedge (.tok .s) (goN .ecn)) .halt))
+  | .ecn =>
+    popSym .edge
+      (.branch (fun s => s == .start) (goN .ecn)
+        (.branch (fun s => s == .term) (.load (fun _ => .start) (goN (.dh .tgt))) .halt))
+  | .efin =>
+    popCtr .flag
+      (.branch (fun s => s == .start) (pushRec .nedge (.tok .u) (goN .efin))
+        (pushRec .nedge (.tok .s) (.load (fun _ => .start) (goN .ef1))))
+  | .ef1 => xferStmt .ntgt .nfwd (.n .ef1) (goN .ef2)
+  | .ef2 =>
+    popSym .nfwd
+      (.branch (fun s => s == .accept) (goN .ef2)
+        (.branch (fun s => s == .reject)
+          (pushRec .nedge .sep (.load (fun _ => .start) (goN .eh)))
+          (.push (.inr .nedge) stSym (.load (fun _ => .start) (goN .ef2)))))
+  | .efinal => xferStmt .nedge .edge (.n .efinal) (goN .asm0)
+  | .asm0 => pushRec .frame .ssep (goA1 .fin)
+
 /-- **The packer.** -/
 def packProgram : PLbl → TM2.Stmt palph PLbl St
   | .q l => extStmt _ (qStmt l)
@@ -406,7 +672,8 @@ def packProgram : PLbl → TM2.Stmt palph PLbl St
       (.load (fun _ => .start) (.goto fun _ => .q (.lst .final .l1)))
   | .cr => cvGen .root .cr (.q (.lst .stack .l1))
   | .tw => tokStmt .word .tw (.q .done)
-  | .ok => pushRec .frame .ssep (goA1 .fin)
+  | .ok => .goto fun _ => .n (.dh .decl)
+  | .n l => normStmt l
   | .a1 d => xferStmt d .tmp (.a1 d) (.load (fun _ => .start) (.goto fun _ => .a2 d))
   | .a2 d => xferStmt .tmp .frame (.a2 d) (asmNext d)
   | .hand => .load (fun _ => .accept) .halt
@@ -629,6 +896,23 @@ def asmCost (R : Dst → List WSym) : Nat :=
 
 /-- **The handoff's stacks**: the frame, and nothing else. -/
 def handE (F : List WSym) : Dst → List WSym := Function.update noRec .frame F
+
+/-- **What the normalization writes, as a query**: the declarations deduplicated keeping first
+occurrences, and each edge's obligations likewise, on their own. On a valid query this is
+`Normalize.normQuery` (`Thms.normStream_eq_normQuery`): the obligations are canonical, and for
+a canonical list the two agree (`Normalize.canon_declDedup`). -/
+def normStream (q : Query) : Query :=
+  { q with states := Normalize.declDedup q.states,
+           edges := q.edges.map fun e => ⟨e.source, e.letter, Normalize.declDedup e.targets⟩ }
+
+/-- The normalization's charge, in the declaration and edge regions' lengths and counts. -/
+def normBound (nd sd ne se : Nat) : Nat :=
+  1 + nd * (3 * sd) + 1 + (sd + 1) + ne * (3 * se * se + 6 * se + 10) + 1 + (se + 1)
+
+/-- The whole charge from raw bits to the handoff: the syntax, the normalization, the assembly. -/
+def assembleBound (q : Query) : Nat :=
+  fullCost q + normBound q.states.length (stateStore q.states).length q.edges.length
+    (edgeStore q.edges).length + asmCost (recsAll (normStream q))
 
 /-- **What a query's encoding holds after its rules**: the edges, the finals, the queried state
 and the stack word — the bits the second tranche leaves unread. -/

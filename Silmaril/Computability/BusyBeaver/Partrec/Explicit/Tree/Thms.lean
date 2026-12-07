@@ -58,6 +58,27 @@ theorem succRange_eval (n : Nat) :
 theorem range_eval (n : Nat) : range.eval n = Part.some (encList (List.range n)) :=
   Proofs.Computability.BusyBeaver.PartrecCode.range_eval n
 
+theorem listMap_eval {cf : Code} {f : Nat → Nat} (hf : ∀ x, cf.eval x = Part.some (f x))
+    (l : List Nat) : (listMap cf).eval (encList l) = Part.some (encList (l.map f)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listMap_eval hf l
+
+theorem listLength_eval (l : List Nat) : listLength.eval (encList l) = Part.some l.length :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listLength_eval l
+
+theorem listAppend_eval (a b : List Nat) :
+    listAppend.eval (Nat.pair (encList a) (encList b)) = Part.some (encList (a ++ b)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listAppend_eval a b
+
+theorem listDrop_eval (l : List Nat) (i : Nat) :
+    listDrop.eval (Nat.pair (encList l) i) = Part.some (encList (l.drop i)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listDrop_eval l i
+
+/-- One exactly when the stack has at least `k` entries and its first `k` entries are one. -/
+theorem prefixOnes_eval (l : List Nat) (k : Nat) :
+    prefixOnes.eval (Nat.pair (encList l) k) =
+      Part.some (if k ≤ l.length ∧ ∀ e ∈ l.take k, e = 1 then 1 else 0) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.prefixOnes_eval l k
+
 /-- If `f q = comb q ((kids q).map f)`, every child has a smaller measure, and the supplied
 codes implement the push and pop operations on encoded stacks, then `treeRec` computes `f`.
 The arguments of the children are arbitrary numbers, so every parameter may change. -/

@@ -218,6 +218,37 @@ kernel regression runs both cases.
 | trailing `s` token, trailing extra count field, trailing odd bit | everything read, then `reject` at 293 by the complete-input check |
 | empty input | `reject` at 1 |
 
+## The normalization (sixth tranche)
+
+Between syntax success (`ok`) and the assembly, the packer deduplicates repeated declarations
+**on the machine**, following #8940's spec. The declaration records are deduplicated keeping
+first occurrences. Each edge's obligation records are deduplicated the same way, which on a valid
+query is `canon (declDedup states)` of the old list (`Normalize.canon_declDedup`), and the edge's
+count is rewritten.
+
+| label | what it does |
+| --- | --- |
+| `dh m` | takes the next record of the declarations (`m = decl`) or of one edge's obligations (`m = tgt`) |
+| `drd` | reads its index onto the key counter, its tag into the label |
+| `dsc`, `dsc1`, `dsu`, `dkr` | scans every kept record: its index counted down against the key, its tag compared in the label, the key restored |
+| `dre` | puts the scanned records back (`xfer_full`) |
+| `dap`, `dau` | drops the record if a copy was found, otherwise appends it, plus one tick of the obligation count |
+| `eh`, `ec1`, `ec2`, `ecn` | copies an edge's source and letter, drops its old count |
+| `efin`, `ef1`, `ef2` | writes the new count, then the kept obligations in order |
+| `efinal`, `asm0` | lays the edge records back in order and starts the assembly |
+
+The theorems:
+- `dedup_step` and `dedup_loop`: one record, and the whole list, as `List.foldl` of
+  first-occurrence deduplication.
+- `edge_norm_step` and `edge_loop`: one edge, and all of them.
+- `norm_run`: from `ok` to the assembly with `recsAll (normStream q)`, within `normBound`.
+- `normStream_eq_normQuery`: `normStream q = Normalize.normQuery q` on a valid query.
+- `pack_assemble`: from raw bits to the handoff, with the normalized `queryFrame`.
+- `pack_assemble_le`: at most `50 · (|bs| + 1)^3` transitions.
+
+The kernel regression is a valid query declaring `inr 0` twice, with an edge whose canonical
+obligation list repeats it. Its frame is exactly `Normalize.normQuery`'s, not the original.
+
 ## Physical assembly (fifth tranche)
 
 `ok` is reached only after the complete-input check succeeds, so a rejecting run never reaches
@@ -241,9 +272,9 @@ moves, and `move_run` is one region.
 | --- | --- |
 | `asm_run` | for any regions of `Plain` symbols: exactly `asmCost R` transitions from `ok` to `hand`, with `frameOf R F` on the frame stack |
 | `assemble_run` | for a query's regions and any trailer already on the frame stack: `hand`, with `queryFrame … trailer` on the frame stack and **every other stack empty** (`handE`) |
-| `pack_assemble`, `packer_assemble` | for **any** raw `bs` with `rawQuery bs = some q`: one exact run of `fullCost q + asmCost (recsAll q)` transitions from the initial configuration (or `Turing.initList packer bs`) to the handoff |
+| `pack_assemble`, `packer_assemble` | for **any** raw `bs` with `rawQuery bs = some q`: one run of at most `assembleBound q` transitions from the initial configuration (or `Turing.initList packer bs`) through the normalization to the handoff, with the normalized frame |
 | `pack_assemble_accept` | one more transition halts in `accept` with the frame in place |
-| `pack_assemble_le` | **uniformly linear in `bs.length`**: at most `5 · |bs| + 24` transitions, and `2 · |frame| ≤ |bs| + 12` (the seven regions hold three fewer symbols than the encoding has tokens, `regionSum_le`) |
+| `pack_assemble_le` | **uniformly polynomial in `bs.length`**: at most `50 · (|bs| + 1)^3` transitions, the normalization's scans dominating, and `2 · |frame| ≤ |bs| + 12` (the seven regions hold three fewer symbols than the encoding has tokens, `regionSum_le`) |
 | `pack_full_reject` | unchanged: whenever `rawQuery bs = none`, `reject` within `4 · |bs| + 7`, before any assembly |
 
 There is still no validity premise. A syntactically complete invalid query is assembled too, as
@@ -251,7 +282,7 @@ the `queryFrame` of its fields as read.
 
 | input | result |
 | --- | --- |
-| the valid 140-bit query (two edges, a rule with replacement words, two finals, a three-letter stack word) | `hand` at exactly **442** = `fullCost + asmCost`; the frame stack equals `queryFrame` symbol for symbol (76 symbols, spelled out) and equals `rawFrame`'s frame; every other stack is empty |
+| the valid 140-bit query (two edges, a rule with replacement words, two finals, a three-letter stack word) | `hand` at **549** (bound `assembleBound = 2112`); the frame stack equals `queryFrame` symbol for symbol (76 symbols, spelled out) and equals `rawFrame`'s frame; every other stack is empty |
 | the invalid `qE` | `hand`, its frame is `queryFrame` of the fields as read; `rawFrame` refuses it |
 | trailing bits / a cut inside the word | `reject` at 293 / 267, frame stack empty |
 

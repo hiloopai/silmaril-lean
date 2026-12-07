@@ -66,6 +66,36 @@ of those prefixes. Create and explicit initializer Store remain separate
 and do not enter this reader theorem. Pin emission, action-row generation,
 and operand/solver realization are still external.
 
+## One captured RF selector
+
+`Receipt.Sample.readFromSelector` takes a supplied local witness and one read
+vertex. It maps both that vertex and the selected source through the checked
+occurrence map. For an active captured read and active non-read source, it
+checks the `rf_inv` application against the read's Event and compares the
+retained value with the selected source's Event term in the same pre-block
+term table. This compares one witness field, not witness validity or general
+RF agreement. `Sample.readFromSelector_sound` exposes that same join as a
+proposition, and `readFromSelector_decode_encode` identifies the mapped
+source after round-tripping the supplied choices through the local
+`WitnessSmt` codec. That codec fact establishes only preservation of the
+selector. The separate `Sample.readFromSelector_of_holds` uses the existing
+ordered-slot reflection: pinned coherence forces the latest guard writer in
+any satisfying model of the specialized local script. The canonical lift's
+successful receipt comparison then transfers to the decoded selector in that
+model. The pinned receipt regression supplies the independent comparison
+premise for installed source `1` and checks the signed read bounds needed to
+construct a satisfying local model, so the implication is not vacuous. That
+constructed model is only an existence witness: the theorem constrains any
+model satisfying the same local script. No solver invocation or model identity
+is needed, and neither clocks nor inactive selectors are identified with the
+installed model.
+
+On the unchanged pinned sample, the lifted local witness selects the explicit
+initializer store (`1`) for the guard load (`2`). Changing only that selector
+to the synthesized Create (`0`) is rejected. The control checks that Create
+still resolves to a distinct active non-read Event, so rejection is not caused
+by a missing endpoint or false guard.
+
 ## One ordered installed location equation
 
 `Receipt.Sample.readWriteCell` starts with the checked occurrence-to-action ID
@@ -84,10 +114,53 @@ nor assumes that local and installed action IDs coincide.
 store, in installed order `(2,1)`, and rejects the reversed input to this
 read-to-write checker. It uses unchanged pinned receipts; a separate synthetic
 negative control flips only the captured application bit and is rejected by
-the existing sample checker. The check concerns one active pair in one model;
+the existing sample checker. A second control substitutes the reverse
+application while preserving the RHS, pair metadata and queue slot: it passes
+the inventory join but fails exact equation linking. The check concerns one
+active pair in one model;
 it does not authenticate the receipts, cover other calls, or establish payload,
 complete checker or enumeration parity.
 
+`Sample.readWriteCell_sound` turns a successful result into a proposition:
+there exist provenance-derived endpoint IDs and evidence tying the exact
+read/write Event constructors, read and write spans, ordered equation, and
+captured application bit to that local cell. The span test in the conclusion
+is the inclusive test `write.base ≤ read.base ≤ write.max`.
+
+The next witness-dependent check is the **active guard read's RF selector**.
+The projected receipt already retains its `rf-inv` application and Event
+value, as well as the checked builtin `rf` cells. Given one explicit local
+witness, map the selector's local source vertex through the same provenance
+map and compare its Event constructor with that readout for the guard load.
+On the pinned sample the expected source is the explicit initializer store
+(installed `1`), not the synthesized Create (`0`); the just-checked location
+cell is `(2,1)`, whereas the `rf` edge is oriented `(1,2)`. A changed-selector
+control can hold the receipt fixed. This needs neither blocker replay, new
+`rval` production, nor pointer-lifetime lowering. It would check one supplied
+local witness field against one captured model, not identify the entire local
+SMT model with the upstream model.
+
+## Active RF and coherence primitive agreement
+
+`Admission.PrimitiveAgreement.agreement_of_check` checks all six activity bits
+and both oriented primitive matrices on every ordered active pair. One strict
+admission table from the expanded ECO receipt supplies the installed builtin
+`rf`/`co` operands. The other matrices are from the reconstructed local
+pre-execution candidate: the selectors pick the last active source write in
+local order, the clocks are local ranks, and `sameLoc` is built from the
+local typed event kinds and supplied scalar span. The scalar setup is shared;
+no installed relation cells, selectors, or clocks are copied into the local
+candidate. In particular its result-read clock differs from the installed one.
+
+The checked Event equivalence comes from the rooted occurrence inventory, not
+an assumption that local vertex numbers equal Cerberus Event IDs. The regression
+includes initial Event `0` before output filtering. Active RF is
+`[(1,2),(3,5)]`, and active `co` is `[(0,1),(0,3),(1,3)]` (earlier to later).
+Reversing RF or adding the foreign `co` cell `(3,0)` fails. A nontrivial
+local renumbering succeeds only with the corresponding change of equivalence.
+This does not transport `po`, `asw`, or `loc` as independent primitive matrices,
+and it does not identify the two full CAT environments or prove a reverse result.
+
 ## Generation soundness and completeness boundary
 
-The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. This bridge does not interpret every guard term from emission to extraction, compare RF/co tables or stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.
+The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. The active RF/CO comparison above is limited to this admitted cut; it does not cover other candidates or inactive pairs. This bridge does not interpret every guard term from emission to extraction, stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.

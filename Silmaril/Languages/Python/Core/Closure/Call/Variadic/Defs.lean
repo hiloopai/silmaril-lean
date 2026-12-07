@@ -33,7 +33,7 @@ def expandPositional : Value → Except PositionalInputFailure (List Value)
     items.mapM fun
       | .scalar value => .ok (Value.ofScalar value)
       | .text _ | .intTuple .. => .error .unsupportedIterable
-  | .localModule _ | .none | .int _ | .bool _ | .float64 _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .generatorFunction _ => .error .notIterable
+  | .localModule _ | .none | .int _ | .bool _ | .float64 _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .generatorFunction _ | .classMethod _ | .classMethodAccess _ => .error .notIterable
   | .linkedClass _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .error .notIterable
   | .closureTuple _ | .closureCell _ | .closureTupleData _ | .listPairTuple _
   | .text _ | .bytes _ | .functionTuple .. | .collectedTuple _ | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData ..

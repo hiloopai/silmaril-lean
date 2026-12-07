@@ -112,7 +112,7 @@ def controls():
     print('Separate supplied controls: four normals, two delivered NameErrors, one post-call arithmetic model refusal')
 
 
-def pinned(corpus, output):
+def pinned(corpus, output, *, historical=False):
     raw = (corpus / PIN).read_bytes()
     physical = raw.splitlines(keepends=True)
     assert len(physical) == 12 and hashlib.sha256(raw).hexdigest() == DIGEST
@@ -133,11 +133,32 @@ def pinned(corpus, output):
         row = rows[tag]
         assert fault is None
         if line >= 10:
-            assert 'compiler' in row and 'statementProfile' in row['compiler'], row
             assert entries[:2] == ['b', 'a'] and 'c' in env
+            assert returned[1] is env['c'] and env['c'].__closure__[0].cell_contents is returned[0]
+            assert returned[0].__closure__[0].cell_contents.__name__ == 'c'
             if line == 12:
                 assert entries[2:] == ['<lambda>', '<lambda>', 'c', '<lambda>', 'c']
                 assert returned[2:] == [5, 3, 5, 3, 6]
+            if historical:
+                assert 'compiler' in row and 'statementProfile' in row['compiler'], row
+                continue
+            agree(row)
+            assert row['seeded'] == 'Except.ok ()' and row['ordinary']['completion'].endswith('.normal'), row
+            keys = [2, 0, 1, 3, 4, 3, 4] if line == 12 else [2, 0]
+            assert row['ordinary']['entries'] == keys, row
+            resumes = row['ordinary']['resumes']
+            assert len(resumes) == len(keys) and (line != 12 or resumes[2:] == returned[2:]), row
+            offset = int(mask.startswith('stock'))
+            outer = {'code': 1, 'cells': [offset + 2], 'closure': offset + 3}
+            inner = {'code': 3, 'cells': [offset], 'closure': offset + 1}
+            assert row['globals']['c'] == outer and row['heap'][offset:] == [
+                {'code': 4, 'cells': [], 'closure': None}, {'closureCells': inner['cells']},
+                inner, {'closureCells': outer['cells']}], row
+            receipts = row['receipts']
+            assert [entry[0] for entry in receipts] == (['b', 'a', 'c'] if line == 12 else ['b', 'a']), row
+            assert f'address := {inner["closure"]}' in receipts[0][1], row
+            assert f'address := {outer["closure"]}' in receipts[1][1], row
+            assert line != 12 or receipts[2][1].endswith('.int 6)'), row
         else:
             agree(row)
             assert not entries and not returned and not row['ordinary']['entries'] and not row['ordinary']['resumes'], row
@@ -147,7 +168,8 @@ def pinned(corpus, output):
             assert (row['globals']['b']['code'] == 2) if line >= 5 else row['globals']['b'] is None, row
     if output:
         output.write_text(json.dumps(dict(hashes=hashes, observations=rows), indent=2) + '\n')
-    print('Exact pin: 28 definition-only admissions and normals per runner; 21 decorated prefixes still compiler-refused')
+    print('Exact pin: 28 definition-only normals; ' + (
+        '21 decorated prefixes compiler-refused' if historical else '21 decorated prefix normals, including seven whole-file normals'))
 
 
 def main():
@@ -155,10 +177,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--corpus', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--historical', action='store_true', help='expect the #9017 frontier on a parent checkout')
     args = parser.parse_args()
     controls()
     if args.corpus:
-        pinned(args.corpus, args.output)
+        pinned(args.corpus, args.output, historical=args.historical)
 
 
 if __name__ == '__main__':

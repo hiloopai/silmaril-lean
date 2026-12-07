@@ -1,0 +1,120 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 5b17e276..ed80e5c7 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -411,12 +411,17 @@ module TypedOrCapture = struct
+         Hashtbl.add refs id (n,x); n in
+     let assertions = List.map (fun x -> require (Boolean.is_bool x) "non-bool assertion"; visit x) queue in
+     let track = visit tracker in
+-    sprintf "(typed-or-dag-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n(proof-mode %s)\n(datatypes\n%s)\n(nodes\n%s)\n(assertions %s)\n(tracker %d))\n"
++    let wire = sprintf "(typed-or-dag-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n(proof-mode %s)\n(datatypes\n%s)\n(nodes\n%s)\n(assertions %s)\n(tracker %d))\n"
+       mode (String.concat "\n" (List.sort compare (List.of_seq (Hashtbl.to_seq_values manifests))))
+-      (String.concat "\n" (List.rev !rows)) (String.concat " " (List.map numeral assertions)) track
++      (String.concat "\n" (List.rev !rows)) (String.concat " " (List.map numeral assertions)) track in
++    let resolve e =
++      match Hashtbl.find_opt refs (AST.get_id (Expr.ast_of_expr e)) with
++      | Some (r,x) when Expr.equal e x && Boolean.is_bool e -> r
++      | _ -> fail "asserted conclusion has no live Boolean DAG reference" in
++    wire, resolve
+
+   let capture path solver queue tracker =
+-    let dag = render solver queue tracker in
++    let dag, _ = render solver queue tracker in
+     write path (fun out -> output_string out dag)
+
+   type pending = { path : string; queue : Expr.expr list; tracker : Expr.expr }
+@@ -426,7 +431,7 @@ module TypedOrCapture = struct
+     require (List.length queue = 1316 && same queue live tracker (tracker_operand live)) "pre-check identity";
+     {path; queue; tracker}
+
+-  let complete p solver proof =
++  let complete project_asserted p solver proof =
+     let live = Solver.get_assertions solver in
+     require (same p.queue live p.tracker (tracker_operand live)) "post-check identity";
+     (* Internal fault controls. Neither touches the original solver. *)
+@@ -443,6 +448,8 @@ module TypedOrCapture = struct
+     let wrapper = List.hd (List.rev live) in
+     let seen = Hashtbl.create 2048 in
+     let tracker_found = ref false and wrapper_found = ref false in
++    let proof_sort = Expr.get_sort proof in
++    let proof_nodes = ref 0 and asserted = ref [] in
+     let rec walk e =
+       let ast = Expr.ast_of_expr e in
+       let id = AST.get_id ast in
+@@ -451,26 +458,44 @@ module TypedOrCapture = struct
+         match AST.get_ast_kind ast with
+         | Z3enums.APP_AST ->
+             let children = Expr.get_args e in
+-            (match FuncDecl.get_decl_kind (Expr.get_func_decl e), children with
+-             | Z3enums.OP_PR_ASSERTED, [x] ->
+-                 if Expr.equal x p.tracker then tracker_found := true
+-                 else begin
+-                   require (List.exists (Expr.equal x) live) "unmatched asserted proof leaf";
+-                   if Expr.equal x wrapper then wrapper_found := true
+-                 end
+-             | Z3enums.OP_PR_ASSERTED, _ -> fail "malformed asserted proof leaf"
+-             | _ -> ());
++            if Sort.equal (Expr.get_sort e) proof_sort then begin
++              let node = !proof_nodes in incr proof_nodes;
++              (match FuncDecl.get_decl_kind (Expr.get_func_decl e), children with
++               | Z3enums.OP_PR_ASSERTED, [x] ->
++                   let source = if Expr.equal x p.tracker then begin
++                       tracker_found := true; "(tracker)"
++                     end else begin
++                       if Expr.equal x wrapper then wrapper_found := true;
++                       let rec slot i = function
++                         | [] -> fail "unmatched asserted proof leaf"
++                         | y :: ys -> if Expr.equal x y then i else slot (i+1) ys in
++                       sprintf "(slot %d)" (slot 0 live)
++                     end in
++                   if project_asserted then asserted := (node,x,source) :: !asserted
++               | Z3enums.OP_PR_ASSERTED, _ -> fail "malformed asserted proof leaf"
++               | _ -> ())
++            end;
+             List.iter walk children
+         | Z3enums.QUANTIFIER_AST -> walk (Quantifier.get_body (Quantifier.quantifier_of_expr e))
+         | _ -> ()
+       end in
+     walk proof;
+     require (!tracker_found && !wrapper_found) "proof does not cite both live tracking roots";
+-    let dag = render solver p.queue p.tracker in
++    let dag, resolve = render solver p.queue p.tracker in
+     let proof = Expr.to_string proof ^ "\n" in
++    let projection = if project_asserted then begin
++      let rows = List.rev_map (fun (node,x,source) ->
++        sprintf "(node %d asserted (premises) (conclusion %d) %s)" node (resolve x) source) !asserted in
++      Some (sprintf "(typed-or-asserted-v1\n(proof-nodes %d)\n(asserted\n%s))\n"
++        !proof_nodes (String.concat "\n" rows))
++    end else None in
+     write (p.path ^ ".bundle") (fun out ->
+-      fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof);
+-      output_string out dag; output_string out proof)
++      (match projection with
++       | None -> fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof)
++       | Some text -> fprintf out "typed-or-proof-bundle-v2 %d %d %d\n" (String.length dag)
++           (String.length proof) (String.length text));
++      output_string out dag; output_string out proof;
++      Stdlib.Option.iter (output_string out) projection)
+ end
+
+ let bmc_file (file              : unit typed_file)
+@@ -615,6 +640,10 @@ let bmc_file (file              : unit typed_file)
+       | None -> false
+       | Some "1" when is_some dag_wire && Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG_PROOF" = Some "1" -> true
+       | Some _ -> failwith "typed proof co-capture requires typed DAG mode 1" in
++    let project_asserted = match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_ASSERTED" with
++      | None -> false
++      | Some "1" when bundle -> true
++      | Some _ -> failwith "typed asserted projection requires proof co-capture" in
+     let pending = ref None in
+     let checked_wire = match dag_wire, restored_wire with
+       | Some path, None when Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" = None &&
+@@ -1031,7 +1060,7 @@ let bmc_file (file              : unit typed_file)
+             (* First solver API call after this very check. No retry or solver translation. *)
+             let proof = match Solver.get_proof g_solver with
+               | Some proof -> proof | None -> failwith "no proof from the original later check" in
+-            TypedOrCapture.complete p g_solver proof) !pending;
++            TypedOrCapture.complete project_asserted p g_solver proof) !pending;
+           print_endline "No errors found. :)";
+           assert (is_some ret_value);
+           (* TODO: there could be multiple return values ... *)

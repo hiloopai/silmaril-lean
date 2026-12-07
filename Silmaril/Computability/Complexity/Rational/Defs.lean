@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Computability.Complexity.Set
+public import Silmaril.Computability.Complexity.SetComputable
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 
 /-! # Rational and real views of Nat classes
@@ -85,6 +86,12 @@ def encodeInt : ℤ → Nat
 /-- Signed numerator over positive denominator: `Nat.pair a b` reads as
 `decodeInt a / (b + 1)`. -/
 def decodeRat (m : Nat) : ℚ := (decodeInt m.unpair.1 : ℚ) / ((m.unpair.2 : ℚ) + 1)
+
+abbrev RatCOMPUTABLE : Set RatSet := pull decodeRat COMPUTABLE
+
+abbrev RealCOMPUTABLE : Set ℝ := realClass decodeRat COMPUTABLE
+
+abbrev RationalCOMPUTABLE : Set RatSet := RatCOMPUTABLE
 
 /-- The reduced code of a rational. -/
 def encodeRat (q : ℚ) : Nat := Nat.pair (encodeInt q.num) (q.den - 1)

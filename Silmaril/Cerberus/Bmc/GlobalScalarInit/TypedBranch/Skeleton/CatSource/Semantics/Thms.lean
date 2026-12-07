@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Defs
+public import Silmaril.Cerberus.Bmc.BaseWitness.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Semantics.Thms
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.TargetBounds.Thms
@@ -29,5 +30,23 @@ theorem selected (ln : Linked l c) (rf : ExactRf.Semantics.Attributed l)
     (ls : SameLocation.Holds v.rf.pnvi.location loc) (setup : TargetBounds.Holds bnd v.rf.guard)
     (bind : GuardBinding.Semantics.Holds v.rf.guard g) (compare : k.shape.body.compare = 17) : Selected v :=
   selectedProof ln rf ptr write target v cat rs ps ws ls setup bind compare
+
+/-- Interpret the actual queued `co_init` root, including at inactive Events.
+The exact typed match determines both its true and its false evaluations. -/
+theorem coInit_eval (ln : Linked l c) (v : Valuation) (i : Fin Branch.Rows) :
+    ∃ q ∈ c.entries, q.ends = ("clock", i.val, i.val) ∧ q.slots.isSome = true ∧
+      eval v c q.term = some (.bool (if i.val = 0 then decide (v.coClock i.val = 0)
+        else decide (0 < v.coClock i.val))) :=
+  clockRootEval ln v i
+
+/-- Relate the installed root to the local check after reindexing. The only
+operand premises are initial classification and the exact transported clock. -/
+theorem coInit_checkClock_iff (ln : Linked l c) (v : Valuation) {n : Nat}
+    (e : Fin Branch.Rows ≃ Fin n) (w : BaseWitness.Witness n) (initial : Fin n → Bool)
+    (i : Fin Branch.Rows) (hi : initial (e i) = decide (i.val = 0))
+    (hw : w.clock (e i) = v.coClock i.val) :
+    ∃ q ∈ c.entries, q.ends = ("clock", i.val, i.val) ∧ q.slots.isSome = true ∧
+      (eval v c q.term = some (.bool true) ↔ w.checkClock initial (e i) = true) :=
+  clockRootCheck ln v e w initial i hi hw
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics

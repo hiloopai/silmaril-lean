@@ -192,21 +192,56 @@ for the push and pop steps. `SubstCode.subst` instantiates it for raw-code subst
 `subst_eval` agrees with `substCode` for every raw code and every list of images.
 List codes for lookup, dropping and incrementing support the binder case. A list fold,
 reversal and ranges give `weaken`, `instantiate` and `weakenContext`, which agree with
-`weakenCode`, `instantiateCode` and `weakenContext`.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+`weakenCode`, `instantiateCode` and `weakenContext`. `RuleCode` gives explicit codes for
+the hypothesis and reflexivity tests and the five binding-rule premise functions. They
+agree with the numeric checks on all inputs. `CheckerCode` assembles them. Given an
+`AxiomLeafCode` (a concrete code for `checkAxiomCode`), `step` agrees with `checkStep`,
+`checker` (a `treeRec` instance) agrees with `checkQuery`, and
+`AxiomLeafCode.toRefutationTest` is a `RefutationTestCode`, so its `searchTable` halts
+exactly when native scoped ZFC derives bottom. `NamedCode.summarize`, another
+`treeRec` instance, agrees with `summarizeNamed`. The remaining data is one value of
+`AxiomLeafCode`. `LeafCode.choiceGoal` and `LeafCode.decodeAssignment` agree with
+`choiceGoalCode` and `decodeRawAssignment`. The choice body's code, about `2 ^ 284`, enters
+as `binConst`, a constant built from binary digits. `SchemaCode.schema`, `axiomGoal` and
+`axiomTest` agree with `namedSchemaCode`, `axiomGoalCode` and `checkAxiomCode` on all raw
+inputs. `SchemaCode.axiomLeaf` is therefore a closed `AxiomLeafCode`.
+`refutationSearchCode` is a concrete `Nat.Partrec.Code` with
+`refutationSearchCode_eval : refutationSearchCode.eval 0 = refutationSearch 0`.
+`refutationTable` is the concrete table compiled by #6146, with
+`refutationTable_halts : refutationTable.Halts ↔ Provable .bot`. Neither definition uses
+choice.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Leaf codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Leaf/Thms.lean) · [Closed search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Schema/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+
+`refutationTable_not_halts` follows from the Lean consistency proof of scoped ZFC in `ZFSet`.
+`refutationTable_runs` states the same fact as a finite trace property: every blank-start
+run prefix succeeds. That trace predicate is primitive recursive
+(`refutationTable_trace_prim`), and `computation_halts_iff_table` ties the halting-room scan
+to the table. Facts about ZFC provability remain conditional. `standard_haltingSentence_iff`,
+`not_provable_haltingSentence` and `not_provable_nonhaltingSentence` take an
+`Arithmetization` with a standard interpretation, or the Löb rule, as a hypothesis. No
+arithmetization is constructed, so no closed native ZFC sentence is yet known to express
+the table's executions. The halting-room theory, institution and Hets adapters do not cover
+this ZFC scan.
+[Provability facts](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Provability/Thms.lean)
+
+The search code has about `7.8 * 10^7` constructor nodes when its tree is expanded. A
+`binConst` that duplicated its halved constant had made the choice constant alone about
+`2^285` nodes, and an `ifZero` that duplicated its test multiplied the size at every
+nesting level. Both now compute each subterm once. Mathlib's `encodeCode` numeral of any
+nontrivial code grows doubly exponentially with nesting depth, so the table should be
+rendered from the code tree, not from that numeral. `#6146` runs the code on argument zero,
+so the table needs no unary input. Its size comes from the code tree itself.
 
 These results differ in what they provide:
 
 - **Existential table.** The table theorem is a Lean existence statement. It names no
   table and gives no state count.
-- **Explicit table bytes.** Concrete bytes need an explicit `Nat.Partrec.Code` for the
-  search, compiled through #6146. `RefutationTestCode` is the remaining data: a concrete
-  code returning zero exactly on codes accepted by `Godel.coding.check`. Given such a value,
-  `searchCode` is its explicit minimization, `searchCode_eval` equates its evaluation with
-  `refutationSearch 0`, and `searchTable_halts` states that the compiled table halts
-  exactly when native scoped ZFC derives bottom. No value of `RefutationTestCode` is
-  constructed yet. The `Primrec` proofs above are propositions, so no code can be
-  extracted from them.
+- **Explicit table.** `refutationTable` is a computable Lean term. #6146 builds it from
+  `refutationSearchCode`, the minimization of the closed `RefutationTestCode` value
+  `SchemaCode.refutationTest`. The `Primrec` proofs above are propositions, so the code is
+  written out separately as data. Its bytes have not been materialized: evaluating the
+  table, or the code's numeral, did not finish within several minutes, and no state count
+  is known.
 - **Published Wade table.** The Wade ZF549 and ZF192 fixtures implement a different proof
   checker. No theorem relates their halting to this certificate coding.
 - **Internal arithmetization.** Effectiveness of the check is a fact in Lean's metatheory.

@@ -287,6 +287,39 @@ variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstrea
   {l : Linked s m c} {loc : SameLocation.Capture} {p : PointerSupport.Capture}
   {w : WritePayload.Capture} {bnd : TargetBounds.Capture}
 
+theorem scalarReadCheckProof (rf : Attributed l) (v : Valuation) (r : Read) (source : Event)
+    (witness : BaseWitness.Witness Branch.Rows) (active : Event → Bool)
+    (h : ScalarReadSpecializes v r source witness active) :
+    evalTerm v c "rf" (readEvent r) = some (.bool true) ↔
+      witness.checkRead active (readEvent r) = true := by
+  rw [term_eval v c "rf" (readEvent r) _ (rf.exactTerms.2.2 r).2]
+  change (evalTree v c.ast 40 (formulaWith (ev (readEvent r)) (valueTree rf.array r)) = _) ↔ _
+  rw [context_eval]
+  unfold BaseWitness.Witness.checkRead
+  rw [h.readKind, h.readActive]
+  simp only [Bool.and_self, ite_true]
+  have ha : v.act (readEvent r).val = true := h.readGuard.trans h.readActive
+  have hi : v.inverse (readEvent r).val = source := h.inverse
+  by_cases kind : typeAt source = .store
+  · obtain ⟨x, hx, hspec, hrange, hout⟩ := h.operands
+    obtain ⟨y, hy, hunspec, heq⟩ := hout kind
+    have val := value_eval v c.ast rf.array r y x (h.inverse.symm ▸ hy) hx
+    change evalTreeWith (apply v) c.ast 38 (valueTree rf.array r) = _ at val
+    rw [val, h.selector]
+    unfold BaseWitness.ValueFacts.check
+    rw [hunspec, hspec, hrange, h.sourceKind]
+    cases y <;> simp_all [Loaded.isSpecified, Value.asBool, Bool.and_assoc, h.sourceType,
+      h.location, h.sourceGuard]
+  · have load : typeAt source = .load := by
+      unfold typeAt at *
+      split at * <;> simp_all
+    rw [h.selector, h.sourceKind]
+    generalize evalTreeWith (apply v) c.ast 38 (valueTree rf.array r) = q
+    cases q with
+    | none => simp [kind]
+    | some q =>
+      cases b : q.asBool <;> simp [b, ha, hi, h.sourceType, load]
+
 theorem guard_clause_proof (c : Capture) (v : Valuation) (i : Event)
     (shape : checkTerm c "guard" i (guardClause i) = true)
     (sat : evalTerm v c "guard" i = some (.bool true)) :

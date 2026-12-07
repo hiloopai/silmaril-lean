@@ -1,12 +1,15 @@
 module
 
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecoratedDefinition.Thms
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NullaryIntegerActual.Thms
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ListDisplay.Thms
 public import Silmaril.Languages.Python.Core.Module.Functions.Thms
 public import Silmaril.Languages.Python.Core.Module.TupleDispatch.Thms
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TupleIdentity.Thms
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TextSlice.Thms
 public import Silmaril.Languages.Python.Core.Closure.Finite.Executor.Thms
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.SelectedTupleEquality.Execution.Thms
 import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.Prefix
 
 public section
@@ -128,6 +131,31 @@ theorem advanceFinite_assertImmediateLambda {scope : Source.Scope}
     (expected : Core.Module.Functions.Operand) (tail : List (Instruction scope)) :
     advanceFinite rows (.ready session (.assertImmediateLambda fn arguments expected :: tail)) =
       ([], .calling (prepareImmediateLambdaAssertion session fn arguments expected) tail) := rfl
+
+theorem finishDecoration_failed {scope : Source.Scope} (session : Core.Module.Functions.Session) (name : String)
+    (rest : List (Instruction scope)) (stop : DecoratedDefinition.Stop) (reached : DecoratedDefinition.Reached) :
+    finishDecoration session name rest (.error stop reached) =
+      (reached.events, .finished
+        (Core.Module.Functions.reachedSession session.globals reached.heap session.lists session.classBuilder)
+        (decorationFailure stop)) := rfl
+
+theorem advanceFinite_decoration {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
+    (session : Core.Module.Functions.Session) (name : String) (target : Core.Module.Functions.TopFunction)
+    (decorators : List DecoratedDefinition.Operand) (rest : List (Instruction scope)) :
+    advanceFinite rows (.ready session (.decorate name target decorators :: rest)) =
+      runDecoration rows.project (finiteDecorationRunner rows) session name target decorators rest := rfl
+
+theorem finiteDecorationRunner_project (rows : Core.Closure.Finite.Executor.CodeRows)
+    (session : Core.Module.Functions.Session) (destination : Core.Module.Functions.Destination)
+    (callee : Core.Module.Functions.Operand) (arguments : List Core.Module.Functions.Operand) (fuel : Nat)
+    (bounded : ∀ address, session.heap.next ≤ address → session.heap.contents address = none) :
+    finiteDecorationRunner rows (session.prepareCall destination callee arguments) fuel =
+      DecoratedDefinition.ordinaryRunner rows.project (session.prepareCall destination callee arguments) fuel := by
+  unfold finiteDecorationRunner DecoratedDefinition.ordinaryRunner Core.Module.Functions.Session.prepareCall
+    Core.Module.Functions.Invocation.runPrefix
+  simp only
+  rw [Core.Closure.Finite.Executor.runPrefixWith_project]
+  simp only [Core.Closure.Finite.Executor.State.project, SelectedTupleEquality.finiteHeap_project _ bounded]
 
 theorem advanceFinite_callFixedKeywordCollector {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     (session : Core.Module.Functions.Session) (site : FixedKeywordCollector.CallSite) (tail : List (Instruction scope)) :

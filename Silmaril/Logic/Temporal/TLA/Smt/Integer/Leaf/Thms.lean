@@ -17,6 +17,11 @@ evidence as `Input.valid_of_lrat` (accepted arithmetic certificates for every le
 accepted LRAT refutation of the exact strengthened CNF) and proves the leaf. `reduction`
 packages the binding as a `SoundReduction` to `Integer.Input`, composed with
 `Integer.mixedReduction` in `mixedReduction`. No solver verdict is used.
+
+The same holds for a `Scoped` leaf, whose selection follows its `ONLY` flag: a
+`Scoped.Certificate` is bound to exactly `Scoped.obligation`, and `ByOnly.toScoped` has the
+`ByOnly` leaf's usable facts, obligation and judgment (`ByOnly.toScoped_usable`,
+`ByOnly.toScoped_obligation`, `ByOnly.toScoped_valid`).
 -/
 
 @[expose] public section
@@ -83,5 +88,66 @@ theorem Certificate.valid_of_lrat (c : Certificate leaf)
     (refutes : Silmaril.Logic.SAT.LRAT.check c.input.cnf proof = true) (policy : Policy.{u}) :
     leaf.Valid policy :=
   ByOnly.valid_of_obligation c.bound (c.input.valid_of_lrat accepted proof refutes policy)
+
+/-! ### Leaves with an explicit selection -/
+
+theorem ByOnly.toScoped_usable (leaf : ByOnly) : leaf.toScoped.usable = leaf.usable := rfl
+
+theorem ByOnly.toScoped_obligation (leaf : ByOnly) :
+    leaf.toScoped.obligation = leaf.obligation := rfl
+
+theorem ByOnly.toScoped_valid (leaf : ByOnly) (policy : Policy.{u}) :
+    leaf.toScoped.Valid policy ↔ leaf.Valid policy := Iff.rfl
+
+section Scoped
+
+variable {leaf : Scoped}
+
+/-- The leaf judgment proves the theorem's judgment. -/
+theorem Scoped.valid_statement (valid : leaf.Valid policy) :
+    leaf.statement.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Leaf.scoped_valid_statement valid
+
+/-- A returned obligation is the usable fact context and the goal. -/
+theorem Scoped.obligation_eq {o : Obligation} (h : leaf.obligation = .ok o) :
+    o = ⟨leaf.usable.map (·.term), leaf.statement.goal⟩ :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Leaf.scoped_obligation_eq h
+
+/-- Validity of the leaf's obligation is the leaf judgment. -/
+theorem Scoped.valid_of_obligation {o : Obligation} (h : leaf.obligation = .ok o)
+    (valid : o.Valid policy) : leaf.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Leaf.scoped_valid_of_obligation h valid
+
+theorem Scoped.obligation_of_admit {a : Admitted} (h : leaf.admit = .ok a) :
+    leaf.obligation = .ok a.obligation :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Leaf.scoped_obligation_of_admit h
+
+/-- Supplied certificates bound to one leaf: integer lemmas over the direct encoding of an
+admitted obligation that is exactly the leaf's obligation. -/
+structure Scoped.Certificate (leaf : Scoped) where
+  input : Input
+  bound : leaf.obligation = .ok input.admitted.obligation
+
+/-- Bind lemmas to the obligation the leaf admits. -/
+def Scoped.Certificate.ofAdmit {a : Admitted} (h : leaf.admit = .ok a)
+    (lemmas : Silmaril.Logic.Smt.DPLLT.Problem a.encoding.atoms) : Scoped.Certificate leaf :=
+  ⟨⟨a, lemmas⟩, Scoped.obligation_of_admit h⟩
+
+/-- Accepted integer certificates for every lemma and an accepted LRAT refutation of the
+exact strengthened CNF of the bound input prove the leaf, in every policy. -/
+theorem Scoped.Certificate.valid_of_lrat (c : Scoped.Certificate leaf)
+    (accepted : ∀ C ∈ c.input.lemmas, ∃ e, Smt.DPLLT.Arith.checkClause leafKey _ C e = true)
+    (proof : List Silmaril.Logic.SAT.LRAT.Step)
+    (refutes : Silmaril.Logic.SAT.LRAT.check c.input.cnf proof = true) (policy : Policy.{u}) :
+    leaf.Valid policy :=
+  Scoped.valid_of_obligation c.bound (c.input.valid_of_lrat accepted proof refutes policy)
+
+end Scoped
+
+/-- A `BY ONLY` leaf's certificate is bound to its `Scoped` reading, whose obligation is the
+same. -/
+def Certificate.toScoped (c : Certificate leaf) : Scoped.Certificate leaf.toScoped :=
+  ⟨c.input, c.bound⟩
+
 
 end Silmaril.Logic.Temporal.TLA.Smt.Integer.Leaf

@@ -67,6 +67,29 @@ structure Function where
   closureTuple : Option CellId := none
   deriving DecidableEq, Repr
 
+/-- A freshly allocated descriptor retaining the already constructed
+linked function, including its cells and definition-time code reference. -/
+structure ClassMethod where
+  identity : CellId
+  function : Function
+  deriving DecidableEq, Repr
+
+/-- Exact stock owner identities in the explicit classmethod binding profile. -/
+inductive ClassMethodOwner where
+  | int | float | object
+  deriving DecidableEq, Repr
+
+structure BoundClassMethod where
+  identity : CellId
+  function : Function
+  owner : ClassMethodOwner
+  deriving DecidableEq, Repr
+
+inductive ClassMethodAccess where
+  | getter (wrapper : ClassMethod)
+  | bound (method : BoundClassMethod)
+  deriving DecidableEq, Repr
+
 /-- Import a compiler-produced capture list in its existing order. -/
 def Function.ofCaptureList (code : CodeRef) (captures : List CellId)
     (size : captures.length = code.layout.captures) : Function :=
@@ -171,6 +194,8 @@ inductive StockBuiltin where
   | slice
   /-- Exact `PyCell_Type`, not a constructor or an admissible base. -/
   | cellType
+  /-- An explicitly supplied constructor capability; no namespace recipe installs it. -/
+  | classMethod
   deriving DecidableEq, Repr
 
 def stockScalarStr? : Core.Module.Value → Option Core.Text
@@ -444,6 +469,8 @@ inductive Value where
   | linkedClass (value : LinkedClass)
   | linkedInstance (value : LinkedInstance)
   | boundMethod (value : BoundMethod)
+  | classMethod (value : ClassMethod)
+  | classMethodAccess (access : ClassMethodAccess)
   /-- Stored only at the instance's identity. No dictionary denotes a lazy empty namespace. -/
   | linkedInstanceData (instanceValue : LinkedInstance) (dictionary : Option Core.Module.Dictionary.Object)
   | assertEqualHelper
@@ -483,6 +510,7 @@ inductive NativeCallable where
   | linkedClass (value : LinkedClass)
   | linkedInstance (value : LinkedInstance)
   | boundMethod (value : BoundMethod)
+  | classMethodAccess (access : ClassMethodAccess)
   | stockObject
   | stockType
   | assertEqual
@@ -511,6 +539,7 @@ def NativeCallable.value : NativeCallable → Value
   | .linkedClass value => .linkedClass value
   | .linkedInstance value => .linkedInstance value
   | .boundMethod value => .boundMethod value
+  | .classMethodAccess access => .classMethodAccess access
   | .stockObject => .stockObjectClass
   | .stockType => .stockTypeClass
   | .assertEqual => .assertEqualHelper
@@ -539,6 +568,7 @@ def Value.nativeCallable? : Value → Option NativeCallable
   | .linkedClass value => some (.linkedClass value)
   | .linkedInstance value => some (.linkedInstance value)
   | .boundMethod value => some (.boundMethod value)
+  | .classMethodAccess access => some (.classMethodAccess access)
   | .stockObjectClass => some .stockObject
   | .stockTypeClass => some .stockType
   | .assertEqualHelper => some .assertEqual
@@ -572,7 +602,7 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .closureTuple _ | .closureCell _ | .closureTupleData _ | .listPairTuple _ => Option.none
   | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _
   | .rangeRef .. | .rangeState .. | .liveIterator _ | .liveIteratorData _ => Option.none
-  | .generatorFunction _
+  | .generatorFunction _ | .classMethod _ | .classMethodAccess _
   | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => Option.none
 
@@ -757,7 +787,7 @@ def Value.asInt? : Value → Option Int
   | .closureTuple _ | .closureCell _ | .closureTupleData _ | .listPairTuple _ => Option.none
   | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _
   | .rangeRef .. | .rangeState .. | .liveIterator _ | .liveIteratorData _ => Option.none
-  | .generatorFunction _
+  | .generatorFunction _ | .classMethod _ | .classMethodAccess _
   | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => Option.none
 
@@ -771,7 +801,8 @@ def Value.equalInt : Value → Int → Except Failure Value
   | .generatorFunction _, _
   | .localModule _, _ | .none, _ | .text _, _ | .bytes _, _ | .exceptionClass _, _ | .exceptionTypeTuple _, _ | .updateSequence _, _ | .flatList _, _ | .flatListData .., _ | .nestedListData .., _ | .dictionaryView _, _ | .dictionaryViewData .., _ | .stockSet _, _ | .stockSetData _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .functionTuple .., _ | .tupleObject _, _ | .collectedTuple _, _
   | .dictionary _, _ | .dictionaryData _, _ | .namespaceDictionaryData _, _ | .stockObjectClass, _ | .stockTypeClass, _
-  | .stockObject _, _ | .linkedClass _, _ | .linkedInstance _, _ | .boundMethod _, _ | .linkedInstanceData .., _
+  | .stockObject _, _ | .linkedClass _, _ | .linkedInstance _, _ | .boundMethod _, _ | .classMethod _, _
+  | .linkedInstanceData .., _ | .classMethodAccess _, _
   | .assertEqualHelper, _ | .assertIsHelper, _ | .assertIsNotHelper, _ | .assertTrueHelper, _ | .assertFalseHelper, _ | .assertFailHelper, _ | .stockHasattr, _ | .stockIsinstance, _ | .stockBuiltin _, _ | .stockStrClass, _ | .stockBoolClass, _ | .stockListClass, _ | .stockDictClass, _ | .stockSetClass, _ | .assertInHelper, _ | .assertNotInHelper, _
   | .stockIterator _, _ | .boundIteratorNext _, _ | .boundDictionary .., _ | .assertRaisesHelper _, _ | .tupleIterator _, _ | .listIterator _, _ | .tupleIteratorData _, _ | .listIteratorData _, _ | .listPairTuple _, _
   | .rangeRef .., _ | .rangeState .., _ | .liveIterator _, _ | .liveIteratorData _, _ => .ok (.bool false)
@@ -1434,7 +1465,7 @@ def NativeCallable.invokePure (heap : Heap) (arguments : List Value) : NativeCal
       | some error => .error (.defined error)
       | none => .error .unsupportedPreparedCall
     | _ :: _ => .error .unsupportedPreparedCall
-  | .generatorFunction _ | .stockObject | .stockIsinstance | .stockList | .stockDict | .stockSet | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaises _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ => .error .unsupportedPreparedCall
+  | .generatorFunction _ | .stockObject | .stockIsinstance | .stockList | .stockDict | .stockSet | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaises _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .classMethodAccess _ => .error .unsupportedPreparedCall
 
 def Value.truth (value : Value) (heap : Heap) : Bool :=
   match value with
@@ -1445,7 +1476,7 @@ def Value.truth (value : Value) (heap : Heap) : Bool :=
   | .text value => value.truth
   | .bytes contents => !contents.isEmpty
   | .localModule _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .generatorFunction _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _
-  | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => true
+  | .classMethod _ | .classMethodAccess _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => true
   | .tuple items => !items.isEmpty
   | .functionTuple .. => true
   | .tupleObject object => !object.contents.isEmpty

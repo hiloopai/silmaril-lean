@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.Core.Defs
+public import Silmaril.Languages.Starlark.Lists.BinaryConcat.Defs
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Defs
 public import Silmaril.Languages.Starlark.Lists.GoSet.Difference.Defs
 public import Silmaril.Languages.Starlark.Lists.GoSet.Intersection.Defs
@@ -57,6 +58,7 @@ def ScalarOp.apply : ScalarOp → List Value → Meaning Value
   | .binary .bitAnd, [.set left, .set right] => GoSet.intersectionAt left (.set right)
   | .binary .bitXor, [.set left, .set right] => GoSet.symmetricDifferenceAt left (.set right)
   | .binary .sub, [.set left, .set right] => GoSet.differenceAt left (.set right)
+  | .binary .add, [.bytes left, .bytes right] => BinaryConcat.join left right
   | .binary .add, [.string left, .string right] => do
     fromExcept (checkSequenceSize (left.utf8ByteSize + right.utf8ByteSize))
     pure (.string (left ++ right))

@@ -84,6 +84,16 @@ can also expose the intermediate matrices for downstream uses. The
 [CAT-to-SMT seam](cerberus-bmc-cat-smt.md) compiles the ordinary checks against
 this finite environment; it does not construct the environment from C.
 
+[`Cat/GuardedRecurrence/Thms.lean`](../../Silmaril/Cerberus/Bmc/Cat/GuardedRecurrence/Thms.lean)
+relates guarded left-step equations to this positive closure. For a fixed
+active target, it needs equations at the active sources and a checked strict
+rank on active step edges. Recursive calls advance the source rank; inactive
+pivots cannot carry arbitrary cells into the closure. The regression also
+shows why active equation coverage matters: an unconstrained active cell
+can create a spurious path even when the rank check passes. This finite lemma
+neither captures installed GenericModel equations nor checks a rank for an
+upstream run.
+
 [cat]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_cat.ml
 [conc]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml
 [not-related]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L158-L173

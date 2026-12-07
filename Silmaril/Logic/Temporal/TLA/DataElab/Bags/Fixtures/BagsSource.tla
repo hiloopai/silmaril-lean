@@ -42,6 +42,29 @@ BooleanNotBag == ~IsABag([e \in {1} |-> TRUE])
 ZeroSub == ~([e \in {1} |-> 0] \sqsubseteq EmptyBag)
 NonFunctionIsBag == IsABag(TRUE)
 
+Sum(f) == 0
+SumShadow == Sum(EmptyBag) = 0
+UnionA == SetToBag({1, 2})
+UnionB == SetToBag({2, 3}) (+) SetToBag({2})
+Union == BagUnion({UnionA, UnionB, EmptyBag})
+UnionOne == CopiesIn(1, Union) = 1
+UnionTwo == CopiesIn(2, Union) = 3
+UnionThree == CopiesIn(3, Union) = 1
+UnionAbsent == ~BagIn(4, Union)
+UnionTotal == BagCardinality(Union) = 5
+UnionIsBag == IsABag(Union)
+UnionSum == Union = UnionA (+) UnionB
+DuplicateUnion == BagUnion({UnionA, UnionA}) = UnionA
+DuplicateNotSum == BagUnion({UnionA, UnionA}) /= UnionA (+) UnionA
+EmptyUnion == BagUnion({}) = EmptyBag
+EmptyMemberUnion == BagUnion({EmptyBag}) = EmptyBag
+SingleUnion == BagUnion({UnionB}) = UnionB
+InfiniteMemberUnion == CopiesIn(1, BagUnion({SetToBag(Nat), UnionA})) = 2
+NonSetUnion == BagUnion(TRUE)
+ZeroMemberUnion == BagUnion({[e \in {1} |-> 0], UnionA})
+NonFunctionUnion == BagUnion({TRUE})
+InfiniteUnion == BagUnion({SetToBag({n}) : n \in Nat})
+
 VARIABLE x
 Init == x = 0
 Next == UNCHANGED x

@@ -71,6 +71,8 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
   | classIs {source expected receiver target} (read : NameReadTranslation source receiver)
       (rhs : NameReadTranslation expected target) :
       OperandTranslation (.classIs source expected) (.classIs receiver target)
+  | classValueIs {left right lhs rhs} (first : NameReadTranslation left lhs) (second : NameReadTranslation right rhs) :
+      OperandTranslation (.classValueIs left right) (.classValueIs lhs rhs)
   | instanceDictionary {source receiver} (read : NameReadTranslation source receiver) :
       OperandTranslation (.instanceDictionary source) (.instanceDictionary receiver)
   | readAttribute {source receiver field} (read : NameReadTranslation source receiver) :
@@ -148,6 +150,10 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
     let read ← nameRead? source
     let rhs ← nameRead? expected
     return ⟨.classIs read.val rhs.val, .classIs read.property rhs.property⟩
+  | .classValueIs left right => do
+    let lhs ← nameRead? left
+    let rhs ← nameRead? right
+    return ⟨.classValueIs lhs.val rhs.val, .classValueIs lhs.property rhs.property⟩
   | .instanceDictionary source =>
     (nameRead? source).map fun receiver => ⟨.instanceDictionary receiver.val, .instanceDictionary receiver.property⟩
   | .readAttribute source field =>

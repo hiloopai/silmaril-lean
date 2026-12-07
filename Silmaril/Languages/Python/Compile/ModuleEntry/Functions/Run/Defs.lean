@@ -79,6 +79,7 @@ inductive Argument where
   | dictionaryNot (operand : DictionaryInput)
   | callDictionary (name : String) (entries : List Core.Module.Dictionary.Entry)
   | call (name : String) (arguments : List Core.Module.Functions.Operand)
+  | nullaryInteger (plan : NullaryIntegerActual.Plan)
   | chainedNullary (factory : String)
   | callIndex (name : String) (argument key : Core.Module.Functions.Operand)
   | attribute (read : Attribute)
@@ -223,6 +224,7 @@ inductive Instruction (scope : Scope) where
   | keywordTuple (site : SelectedTupleEquality.Site)
   | assertVarNames (receiver : String) (needle : List UInt32)
   | assertCodeMetadata (field : CodeMetadata) (receiver : String) (needle : List UInt32)
+  | decorate (name : String) (target : TopFunction) (decorators : List DecoratedDefinition.Operand)
   | publish (name : String) (function : TopFunction)
   | publishGenerator (name : String) (definition : Generator.Program)
   | publishKeywordCollector (name : String) (function : TopFunction)
@@ -320,12 +322,17 @@ def callArgument? {scope : Scope} : CallArgument scope → Option Argument
   | .value (.tuple items) => some (.argumentTuple items)
   | .value operand => (callValue? operand).map .scalar
   | .call name _ operands => (operands.mapM callValue?).map (.call name)
+  | .nullaryInteger plan _ => some (.nullaryInteger plan)
   | .chainedNullary factory _ => some (.chainedNullary factory)
   | .callIndex name _ argument key => return .callIndex name (← callValue? argument) (← callValue? key)
   | .attribute read => some (.attribute (lowerAttribute read))
   | .attributeCall read operands => (operands.mapM callValue?).map (.attributeCall (lowerAttribute read))
   | .callAttribute name _ read operands =>
     (operands.mapM callValue?).map (.callAttribute name (lowerAttribute read))
+
+def Argument.isNullaryInteger : Argument → Bool
+  | .nullaryInteger _ => true
+  | _ => false
 
 def Argument.isIteratorArgument : Argument → Bool
   | .iterRange _ | .iterListDisplay _ | .iterTuple _ | .iterText _ | .dictionaryKeysList _ => true
@@ -755,6 +762,18 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
   | .defineGenerator name definition :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.publishGenerator name definition :: instructions, blocks)
+  | .decorate name _ child parameters code saved decorators :: rest => do
+    let layout := frameLayout child.scope
+    if captures : layout.captures = 0 then
+      let linked := Compile.Closure.Link.linkBody (next + 1) tree code
+      let entry : Core.Closure.Dispatch.Definition Compile.Closure.Link.Code layout := {
+        parameters, body := linked.code, savedPositionals := saved
+        exactNullary := parameters.slots.isEmpty && saved.isNone }
+      let root : Compile.Closure.Link.Block := ⟨child.scope.context.path, ⟨layout, entry⟩⟩
+      let (instructions, blocks) ← lowerInstructions tree (next + 1 + linked.children.length) rest manifest
+      return (.decorate name ⟨⟨next, layout⟩, captures⟩ decorators :: instructions,
+        (((root.withFreeVars tree).withCellVars tree).withCodeNames tree) :: (linked.children ++ blocks))
+    else throw (.incomingCaptures child.scope.context.path)
   | .define name _ child parameters code keywordDefault collectPositionals savedPositionals fixedNames :: rest => do
     let layout := frameLayout child.scope
     if captures : layout.captures = 0 then
@@ -825,12 +844,12 @@ def seed (globals : Core.Module.Globals) (heap : Heap := .empty) : Session :=
 def tupleBinding (session : Session) : Option Core.Module.TupleDispatch.TypeBinding :=
   (session.globals "tuple").map fun
     | .none => .noneValue
-    | .closureTuple _ | .closureCell _ | .closureTupleData _ => .nonCallable
+    | .closureTuple _ | .closureCell _ | .closureTupleData _ | .classMethod _ => .nonCallable
     | .localModule _ | .int _ | .bool _ | .float64 _ | .text _ | .bytes _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _ | .listPairTuple _
     | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObject _ => .nonCallable
     | .linkedInstance _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _
     | .rangeRef .. | .rangeState .. | .liveIterator _ | .liveIteratorData _ => .nonCallable
-    | .generatorFunction _
+    | .generatorFunction _ | .classMethodAccess _
     | .exceptionClass _ | .function _ | .linkedClass _ | .boundMethod _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => .outsideProfile
 
 def tupleLookup (session : Session) : TupleChain.Lookup :=
@@ -956,6 +975,7 @@ def Argument.emit {layout : Layout} (destination scratch : Fin layout.locals) (n
     .store (.local destination) (.dictionaryMembership negated key.lower receiver.lower) next
   | .call name arguments => .call (.local destination) (.readGlobal name)
       (arguments.map Core.Module.Functions.Operand.lower) next
+  | .nullaryInteger plan => plan.emit (.local destination) (.local scratch) next
   | .chainedNullary factory =>
     let saved := Slot.local destination
     .call saved (.readGlobal factory) [] (.call saved (.read saved) [] next)
@@ -2044,6 +2064,39 @@ def invokeMappingIndexEquality (heap : Heap) (callee left right : Value) (expect
 def readModuleValue (session : Session) (name : String) : Except Core.Closure.Failure Value :=
   (session.heap.lookupGlobal session.globals name).elim (.error (.defined (.nameError name))) .ok
 
+def decorationFailure : DecoratedDefinition.Stop → Completion
+  | .preparation failure => operandFailure failure
+  | .construction failure => .codeFault failure
+  | .raised error => .raised error
+  | .fault fault => .executorFault fault
+  | .fuel => .scalarProfile
+
+def finishDecoration {scope : Scope} (session : Session) (name : String) (rest : List (Instruction scope)) :
+    EStateM.Result DecoratedDefinition.Stop DecoratedDefinition.Reached Value → List Event × State scope
+  | .ok value reached =>
+    let residual := Core.Module.Functions.reachedSession session.globals reached.heap session.lists session.classBuilder
+    (reached.events, .ready (residual.bindGlobal name value) rest)
+  | .error failure reached =>
+    let residual := Core.Module.Functions.reachedSession session.globals reached.heap session.lists session.classBuilder
+    (reached.events, .finished residual (decorationFailure failure))
+
+def runDecoration {scope : Scope} (table : CodeTable) (runner : DecoratedDefinition.Runner)
+    (session : Session) (name : String) (target : TopFunction)
+    (decorators : List DecoratedDefinition.Operand) (rest : List (Instruction scope)) : List Event × State scope :=
+  finishDecoration session name rest (DecoratedDefinition.run table runner session 128 target decorators
+    (fun heap key => (readModuleValue { session with heap } key).map some))
+
+/-- The only start state produced by `Session.prepareCall` is a fresh
+private caller and an empty stack. Its invocation uses the finite heap and
+code rows for every executor step. -/
+def finiteDecorationRunner (rows : Core.Closure.Finite.Executor.CodeRows) : DecoratedDefinition.Runner :=
+  fun invocation fuel => match invocation.state with
+    | .running heap frame body [] =>
+      let (events, reached) := Core.Closure.Finite.Executor.runPrefixWith rows invocation.globals
+        invocation.classBuilder fuel (.running ⟨SelectedTupleEquality.finiteHeap heap, frame⟩ body [])
+      (events, reached.project)
+    | state => ([], state)
+
 open Core.Closure.Executor in
 def invokeCollectorEquality (heap : Heap) (helper actual : Value)
     (expected : List Core.Module.TupleDispatch.Element) : Except Core.Closure.Failure Value := do
@@ -2222,6 +2275,8 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
         let heap := Core.Closure.Executor.KeywordSpread.recordOwner updated.heap function.ref qualifier
         .ready { updated with heap } rest
       | .error fault => .finished session (.codeFault fault))
+    | .decorate name target decorators =>
+      runDecoration table (DecoratedDefinition.ordinaryRunner table) session name target decorators rest
     | .publish name function => ([], match session.publish table name function with
       | .ok updated => afterPublication updated name function rest
       | .error fault => .finished session (.codeFault fault))
@@ -2283,9 +2338,11 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
       | some observation => settleChainedAssertion stage rest observation)
 
 /-- The finite presentation uses the same module instructions, state and fuel,
-with association-list executor steps for the selected invocation only. -/
+with association-list executor steps for selected invocations and decorator phases. -/
 def advanceFinite {scope : Scope} (rows : Core.Closure.Finite.Executor.CodeRows) :
     State scope → List Event × State scope
+  | .ready session (.decorate name target decorators :: rest) =>
+    runDecoration rows.project (finiteDecorationRunner rows) session name target decorators rest
   | .afterPublication session closure candidate rest =>
     ([], activatePublication rows.project (some rows) session closure candidate rest)
   | .afterCallbackPublication session closure site rest =>

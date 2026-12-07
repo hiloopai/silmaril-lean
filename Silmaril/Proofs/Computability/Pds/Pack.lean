@@ -7,6 +7,8 @@ public import Silmaril.Computability.Pds.Store.Thms
 public import Silmaril.Computability.Pds.Raw.Thms
 public import Silmaril.Computability.Pds.Encode.Thms
 public import Silmaril.Computability.Pds.Machine.Thms
+public import Silmaril.Computability.Pds.Normalize.Thms
+import Mathlib.Tactic.Ring
 
 @[expose] public section
 
@@ -59,6 +61,7 @@ theorem gHalt_off : ∀ l, ¬ IsQ l → gHalt l = .halt := by
   | a1 d => rfl
   | a2 d => rfl
   | hand => rfl
+  | n l => rfl
 
 theorem gStay_off : ∀ l, ¬ IsQ l → gStay l = .goto fun _ => l := by
   intro l hl
@@ -77,6 +80,7 @@ theorem gStay_off : ∀ l, ¬ IsQ l → gStay l = .goto fun _ => l := by
   | a1 d => rfl
   | a2 d => rfl
   | hand => rfl
+  | n l => rfl
 
 /-! ## #7500's fields, valid at the packer's labels -/
 
@@ -2085,11 +2089,12 @@ theorem plainOf {R : Dst → List WSym} (hp : ∀ d, regionD d = true → ∀ x 
 /-- **The assembly**: from syntax success to the handoff, every region moved onto the frame
 stack in `frameOf`'s order with its marks, every other stack left empty. -/
 theorem asm_run (R : Dst → List WSym) (hp : ∀ d, regionD d = true → ∀ x ∈ R d, Plain x)
-    (F : List WSym) :
-    RunsTo packProgram (asmCost R) (pcfg .start .ok [] [] noCtr (asmState R F (fun _ => false)))
+    (F : List WSym) (s : St) :
+    RunsTo packProgram (asmCost R)
+      (pcfg s (.n .asm0) [] [] noCtr (asmState R F (fun _ => false)))
       (pcfg .start .hand [] [] noCtr (asmState R (frameOf R F) (fun _ => true))) := by
   -- the first mark
-  have s0 : RunsTo packProgram 1 (pcfg .start .ok [] [] noCtr (asmState R F (fun _ => false)))
+  have s0 : RunsTo packProgram 1 (pcfg s (.n .asm0) [] [] noCtr (asmState R F (fun _ => false)))
       (pcfg .start (.a1 .fin) [] [] noCtr (asmState R (.ssep :: F) (fun _ => false))) := by
     apply RunsTo.one
     show some (TM2.stepAux (pushRec .frame .ssep (goA1 .fin)) _ _) = _
@@ -2190,41 +2195,1600 @@ theorem recsAll_plain (q : Query) : ∀ d, regionD d = true → ∀ x ∈ recsAl
 /-- **The assembly of a query's regions**, from syntax success with any trailer on the frame
 stack: the handoff, the frame stack holding exactly `Store.queryFrame`, every other stack
 empty. -/
-theorem assemble_run (q : Query) (trailer : List WSym) :
+theorem assemble_run (q : Query) (trailer : List WSym) (s : St) :
     RunsTo packProgram (asmCost (recsAll q))
-      (pcfg .start .ok [] [] noCtr (Function.update (recsAll q) .frame trailer))
+      (pcfg s (.n .asm0) [] [] noCtr (Function.update (recsAll q) .frame trailer))
       (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
         q.queryState q.stack trailer))) := by
-  have r := asm_run (recsAll q) (recsAll_plain q) trailer
+  have r := asm_run (recsAll q) (recsAll_plain q) trailer s
   rw [recsAll_asmState, asmState_done] at r
   exact r
 
-/-- **From raw bits to the assembled frame.** Whenever `rawQuery bs = some q`: exactly
-`fullCost q + asmCost (recsAll q)` transitions from the initial configuration on `bs` to the
-handoff, with `Store.queryFrame` of the query on the frame stack and every other stack —
-input, echo, counters, scratch, accumulator and every record stack — empty. -/
-theorem pack_assemble {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    RunsTo packProgram (fullCost q + asmCost (recsAll q))
-      (pcfg .start packEntry bs [] noCtr noRec)
-      (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
-        q.queryState q.stack []))) := by
-  have r1 := pack_full_run h
-  have r2 := assemble_run q []
-  have he : Function.update (recsAll q) .frame [] = recsAll q := by
-    funext k; cases k <;> simp [recsAll, Function.update]
-  rw [he] at r2
-  exact RunsTo.trans r1 r2
+/-! ## The normalization, one transition at a time -/
+
+section NormSteps
+
+set_option linter.unusedSimpArgs false
+set_option linter.unusedTactic false
+
+variable (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym)
+
+theorem step_n (l : NLbl) :
+    TM2.step packProgram (pcfg s (.n l) [] [] cs E)
+      = some (TM2.stepAux (normStmt l) s (extStk (stks [] [] cs) E)) := rfl
+
+theorem nstep_dh_tag (m : DMode) (b : Bool) (R : List WSym) (hE : E (srcOf m) = tagTok b :: R) :
+    TM2.step packProgram (pcfg s (.n (.dh m)) [] [] cs E)
+      = some (pcfg (.got b) (.n (.drd m b)) [] [] cs (Function.update E (srcOf m) R)) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  cases b <;> simp [normStmt, popSym, goN, TM2.stepAux, extStk_update_inr, extStk_inr, hE,
+    symSt, tagTok, srcOf, pcfg, extCfg, cfg]
+
+theorem nstep_dh_decl_end (hE : E .decl = []) :
+    TM2.step packProgram (pcfg s (.n (.dh .decl)) [] [] cs E)
+      = some (pcfg .reject (.n (.dend .decl)) [] [] cs E) := by
+  rw [step_n]
+  have hu : Function.update E .decl [] = E := by rw [← hE, Function.update_eq_self]
+  simp [normStmt, popSym, goN, TM2.stepAux, extStk_update_inr, extStk_inr, hE, hu,
+    symSt, srcOf, endVal, pcfg, extCfg, cfg]
+
+theorem nstep_dh_tgt_end (R : List WSym) (hE : E .edge = .sep :: R) :
+    TM2.step packProgram (pcfg s (.n (.dh .tgt)) [] [] cs E)
+      = some (pcfg .accept (.n (.dend .tgt)) [] [] cs (Function.update E .edge R)) := by
+  rw [step_n]
+  simp [normStmt, popSym, goN, TM2.stepAux, extStk_update_inr, extStk_inr, hE,
+    symSt, srcOf, endVal, pcfg, extCfg, cfg]
+
+theorem nstep_drd_u (m : DMode) (t : Bool) (R : List WSym) (hE : E (srcOf m) = .tok .u :: R) :
+    TM2.step packProgram (pcfg s (.n (.drd m t)) [] [] cs E)
+      = some (pcfg .start (.n (.drd m t)) [] [] (Function.update cs .key (() :: cs .key))
+          (Function.update E (srcOf m) R)) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_drd_s_decl (t : Bool) (R : List WSym) (hE : E .decl = .tok .s :: .sep :: R) :
+    TM2.step packProgram (pcfg s (.n (.drd .decl t)) [] [] cs E)
+      = some (pcfg .start (.n (.dsc .decl t false)) [] [] cs (Function.update E .decl R)) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_drd_s_tgt (t : Bool) (R : List WSym) (hE : E .edge = .tok .s :: R) :
+    TM2.step packProgram (pcfg s (.n (.drd .tgt t)) [] [] cs E)
+      = some (pcfg .start (.n (.dsc .tgt t false)) [] [] cs (Function.update E .edge R)) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_dsc_end (m : DMode) (t f : Bool) (hE : E (accOf m) = []) :
+    TM2.step packProgram (pcfg s (.n (.dsc m t f)) [] [] cs E)
+      = some (pcfg .reject (.n (.dre m t f)) [] [] cs E) := by
+  have hu : Function.update E (accOf m) [] = E := by rw [← hE, Function.update_eq_self]
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, goN, TM2.stepAux, extStk_update_inr, extStk_inr, symSt, accOf, pcfg,
+    extCfg, cfg, hE, hu]
+
+theorem nstep_dsc_sep (m : DMode) (t f : Bool) (R : List WSym) (hE : E (accOf m) = .sep :: R) :
+    TM2.step packProgram (pcfg s (.n (.dsc m t f)) [] [] cs E)
+      = some (pcfg .accept (.n (.dsc1 m t f)) [] [] cs
+          (Function.update (Function.update E (accOf m) R) .nscan
+            (.sep :: Function.update E (accOf m) R .nscan))) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_dsc1 (m : DMode) (t f : Bool) (R : List WSym) (hE : E (accOf m) = .tok .s :: R) :
+    TM2.step packProgram (pcfg s (.n (.dsc1 m t f)) [] [] cs E)
+      = some (pcfg .term (.n (.dsu m t f false)) [] [] cs
+          (Function.update (Function.update E (accOf m) R) .nscan
+            (.tok .s :: Function.update E (accOf m) R .nscan))) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_dsu_some (m : DMode) (t f ov : Bool) (R : List WSym) (K : List Unit)
+    (hE : E (accOf m) = .tok .u :: R) (hK : cs .key = () :: K) :
+    TM2.step packProgram (pcfg s (.n (.dsu m t f ov)) [] [] cs E)
+      = some (pcfg .start (.n (.dsu m t f ov)) [] []
+          (Function.update (Function.update cs .key K) .bak
+            (() :: Function.update cs .key K .bak))
+          (Function.update (Function.update E (accOf m) R) .nscan
+            (.tok .u :: Function.update E (accOf m) R .nscan))) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE, hK]
+
+theorem nstep_dsu_none (m : DMode) (t f ov : Bool) (R : List WSym)
+    (hE : E (accOf m) = .tok .u :: R) (hK : cs .key = []) :
+    TM2.step packProgram (pcfg s (.n (.dsu m t f ov)) [] [] cs E)
+      = some (pcfg .accept (.n (.dsu m t f true)) [] [] cs
+          (Function.update (Function.update E (accOf m) R) .nscan
+            (.tok .u :: Function.update E (accOf m) R .nscan))) := by
+  have hu : Function.update cs .key [] = cs := by rw [← hK, Function.update_eq_self]
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE, hK, hu]
+
+theorem nstep_dsu_tag (m : DMode) (t f ov b : Bool) (R : List WSym)
+    (hE : E (accOf m) = tagTok b :: R) :
+    TM2.step packProgram (pcfg s (.n (.dsu m t f ov)) [] [] cs E)
+      = some (pcfg (if cs .key = [] then .accept else .start)
+          (.n (.dkr m t (if cs .key = [] ∧ b = t ∧ ov = false then true else f))) [] [] cs
+          (Function.update (Function.update E (accOf m) R) .nscan
+            (tagTok b :: Function.update E (accOf m) R .nscan))) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  cases b <;> cases t <;> cases ov <;> cases hk : cs .key <;>
+    simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux,
+        extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE, hk]
+
+theorem nstep_dkr_some (m : DMode) (t f : Bool) (B : List Unit) (hB : cs .bak = () :: B) :
+    TM2.step packProgram (pcfg s (.n (.dkr m t f)) [] [] cs E)
+      = some (pcfg .start (.n (.dkr m t f)) [] []
+          (Function.update (Function.update cs .bak B) .key
+            (() :: Function.update cs .bak B .key)) E) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hB]
+
+theorem nstep_dkr_none (m : DMode) (t f : Bool) (hB : cs .bak = []) :
+    TM2.step packProgram (pcfg s (.n (.dkr m t f)) [] [] cs E)
+      = some (pcfg .accept (.n (.dsc m t f)) [] [] cs E) := by
+  have hu : Function.update cs .bak [] = cs := by rw [← hB, Function.update_eq_self]
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hB, hu]
+
+theorem nstep_dap_found_some (m : DMode) (t : Bool) (K : List Unit) (hK : cs .key = () :: K) :
+    TM2.step packProgram (pcfg s (.n (.dap m t true)) [] [] cs E)
+      = some (pcfg .start (.n (.dap m t true)) [] [] (Function.update cs .key K) E) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK]
+
+theorem nstep_dap_found_none (m : DMode) (t : Bool) (hK : cs .key = []) :
+    TM2.step packProgram (pcfg s (.n (.dap m t true)) [] [] cs E)
+      = some (pcfg .start (.n (.dh m)) [] [] cs E) := by
+  have hu : Function.update cs .key [] = cs := by rw [← hK, Function.update_eq_self]
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK, hu]
+
+theorem nstep_dap_new (m : DMode) (t : Bool) :
+    TM2.step packProgram (pcfg s (.n (.dap m t false)) [] [] cs E)
+      = some (pcfg s (.n (.dau m)) [] [] cs
+          (Function.update E (accOf m) (tagTok t :: E (accOf m)))) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg]
+
+theorem nstep_dau_some (m : DMode) (K : List Unit) (hK : cs .key = () :: K) :
+    TM2.step packProgram (pcfg s (.n (.dau m)) [] [] cs E)
+      = some (pcfg .start (.n (.dau m)) [] [] (Function.update cs .key K)
+          (Function.update E (accOf m) (.tok .u :: E (accOf m)))) := by
+  cases m <;> (try simp only [srcOf, accOf] at *) <;> rw [step_n] <;>
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK]
+
+theorem nstep_dau_none_decl (hK : cs .key = []) :
+    TM2.step packProgram (pcfg s (.n (.dau .decl)) [] [] cs E)
+      = some (pcfg .start (.n (.dh .decl)) [] [] cs
+          (Function.update E .nacc (.sep :: .tok .s :: E .nacc))) := by
+  rw [step_n]
+  have hu : Function.update cs .key [] = cs := by rw [← hK, Function.update_eq_self]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK, hu]
+
+theorem nstep_dau_none_tgt (hK : cs .key = []) :
+    TM2.step packProgram (pcfg s (.n (.dau .tgt)) [] [] cs E)
+      = some (pcfg .start (.n (.dh .tgt)) [] [] (Function.update cs .flag (() :: cs .flag))
+          (Function.update E .ntgt (.sep :: .tok .s :: E .ntgt))) := by
+  rw [step_n]
+  have hu : Function.update cs .key [] = cs := by rw [← hK, Function.update_eq_self]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK, hu]
+
+theorem nstep_dend_tgt :
+    TM2.step packProgram (pcfg s (.n (.dend .tgt)) [] [] cs E)
+      = some (pcfg s (.n .efin) [] [] cs E) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg]
+
+theorem nstep_eh_tag (b : Bool) (R : List WSym) (hE : E .edge = tagTok b :: R) :
+    TM2.step packProgram (pcfg s (.n .eh) [] [] cs E)
+      = some (pcfg (.got b) (.n .ec1) [] [] cs
+          (Function.update (Function.update E .edge R) .nedge
+            (tagTok b :: Function.update E .edge R .nedge))) := by
+  rw [step_n]
+  cases b <;> simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux,
+      extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_eh_end (hE : E .edge = []) :
+    TM2.step packProgram (pcfg s (.n .eh) [] [] cs E)
+      = some (pcfg .reject (.n .efinal) [] [] cs E) := by
+  rw [step_n]
+  have hu : Function.update E .edge [] = E := by rw [← hE, Function.update_eq_self]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE, hu]
+
+theorem nstep_ec (l l' : NLbl) (hl : (l = .ec1 ∧ l' = .ec2) ∨ (l = .ec2 ∧ l' = .ecn))
+    (R : List WSym) :
+    (E .edge = .tok .u :: R → TM2.step packProgram (pcfg s (.n l) [] [] cs E)
+      = some (pcfg .start (.n l) [] [] cs
+          (Function.update (Function.update E .edge R) .nedge
+            (.tok .u :: Function.update E .edge R .nedge)))) ∧
+    (E .edge = .tok .s :: R → TM2.step packProgram (pcfg s (.n l) [] [] cs E)
+      = some (pcfg .term (.n l') [] [] cs
+          (Function.update (Function.update E .edge R) .nedge
+            (.tok .s :: Function.update E .edge R .nedge)))) := by
+  rcases hl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    exact ⟨fun hE => by rw [step_n]; simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN,
+        tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE], fun hE => by rw [step_n]; simp [normStmt, popSym, popCtr, pushCtr, pushRec,
+        goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]⟩
+
+theorem nstep_ecn_u (R : List WSym) (hE : E .edge = .tok .u :: R) :
+    TM2.step packProgram (pcfg s (.n .ecn) [] [] cs E)
+      = some (pcfg .start (.n .ecn) [] [] cs (Function.update E .edge R)) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_ecn_s (R : List WSym) (hE : E .edge = .tok .s :: R) :
+    TM2.step packProgram (pcfg s (.n .ecn) [] [] cs E)
+      = some (pcfg .start (.n (.dh .tgt)) [] [] cs (Function.update E .edge R)) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_efin_some (K : List Unit) (hK : cs .flag = () :: K) :
+    TM2.step packProgram (pcfg s (.n .efin) [] [] cs E)
+      = some (pcfg .start (.n .efin) [] [] (Function.update cs .flag K)
+          (Function.update E .nedge (.tok .u :: E .nedge))) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK]
+
+theorem nstep_efin_none (hK : cs .flag = []) :
+    TM2.step packProgram (pcfg s (.n .efin) [] [] cs E)
+      = some (pcfg .start (.n .ef1) [] [] cs
+          (Function.update E .nedge (.tok .s :: E .nedge))) := by
+  rw [step_n]
+  have hu : Function.update cs .flag [] = cs := by rw [← hK, Function.update_eq_self]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hK, hu]
+
+theorem nstep_ef2_tok (x : Tok) (R : List WSym) (hE : E .nfwd = .tok x :: R) :
+    TM2.step packProgram (pcfg s (.n .ef2) [] [] cs E)
+      = some (pcfg .start (.n .ef2) [] [] cs
+          (Function.update (Function.update E .nfwd R) .nedge
+            (.tok x :: Function.update E .nfwd R .nedge))) := by
+  rw [step_n]
+  cases x <;> simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux,
+      extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE, stSym]
+
+theorem nstep_ef2_sep (R : List WSym) (hE : E .nfwd = .sep :: R) :
+    TM2.step packProgram (pcfg s (.n .ef2) [] [] cs E)
+      = some (pcfg .accept (.n .ef2) [] [] cs (Function.update E .nfwd R)) := by
+  rw [step_n]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE]
+
+theorem nstep_ef2_end (hE : E .nfwd = []) :
+    TM2.step packProgram (pcfg s (.n .ef2) [] [] cs E)
+      = some (pcfg .start (.n .eh) [] [] cs (Function.update E .nedge (.sep :: E .nedge))) := by
+  rw [step_n]
+  have hu : Function.update E .nfwd [] = E := by rw [← hE, Function.update_eq_self]
+  simp [normStmt, popSym, popCtr, pushCtr, pushRec, goN, tagDecide, TM2.stepAux, extStk_update_inr,
+    extStk_update_inl, extStk_inr, extStk_inl, stks, upd_ctr, symSt, tagTok, srcOf, accOf, endVal,
+        pcfg,
+    extCfg, cfg, hE, hu]
+
+end NormSteps
+
+/-! ## The deduplication loop -/
+
+/-- A state, from its tag and its index. -/
+def mkSt (t : Bool) (k : Nat) : Nat ⊕ Nat := if t then .inr k else .inl k
+
+/-- A state's tag, as the machine reads it. -/
+def tagOf : Nat ⊕ Nat → Bool
+  | .inl _ => false
+  | .inr _ => true
+
+/-- A state's index. -/
+def idxOf : Nat ⊕ Nat → Nat
+  | .inl k => k
+  | .inr k => k
+
+theorem mkSt_tag_idx (x : Nat ⊕ Nat) : mkSt (tagOf x) (idxOf x) = x := by
+  cases x <;> rfl
+
+theorem encState_syms (x : Nat ⊕ Nat) :
+    (encState x).map WSym.tok
+      = tagTok (tagOf x) :: (List.replicate (idxOf x) (WSym.tok .u) ++ [WSym.tok .s]) := by
+  cases x <;> simp [encState, encNat, tagTok, tagOf, idxOf, List.map_replicate]
+
+/-- The rest of the source after a record. -/
+def recTail : DMode → List WSym → List WSym
+  | .decl, R => .sep :: R
+  | .tgt, R => R
+
+theorem drd_loop (m : DMode) (t : Bool) (rest : List WSym) :
+    ∀ (k : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      E (srcOf m) = List.replicate k (WSym.tok .u) ++ rest →
+      RunsTo packProgram k (pcfg s (.n (.drd m t)) [] [] cs E)
+        (pcfg (if k = 0 then s else .start) (.n (.drd m t)) [] []
+          (Function.update cs .key (List.replicate k () ++ cs .key))
+          (Function.update E (srcOf m) rest)) := by
+  intro k
+  induction k with
+  | zero =>
+    intro s cs E hE
+    simp only [List.replicate_zero, List.nil_append] at hE ⊢
+    rw [← hE, Function.update_eq_self, Function.update_eq_self]
+    exact RunsTo.refl _ _
+  | succ k ih =>
+    intro s cs E hE
+    have h1 := nstep_drd_u s cs E m t (List.replicate k (WSym.tok .u) ++ rest)
+      (by rw [hE]; rfl)
+    have h2 := ih .start (Function.update cs .key (() :: cs .key))
+      (Function.update E (srcOf m) (List.replicate k (WSym.tok .u) ++ rest))
+      (Function.update_self _ _ _)
+    rw [Function.update_idem, Function.update_idem, Function.update_self] at h2
+    have hc : List.replicate k () ++ () :: cs .key = List.replicate (k + 1) () ++ cs .key := by
+      simp [List.replicate_succ']
+    rw [hc] at h2
+    have hv : (if k = 0 then St.start else St.start) = St.start := by split <;> rfl
+    rw [hv] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+/-- **Reading one record**: its tag into the label, its index onto the key counter. -/
+theorem read_run (m : DMode) (x : Nat ⊕ Nat) (R : List WSym) (s : St) (cs : Ctr → List Unit)
+    (E : Dst → List WSym) (hE : E (srcOf m) = (encState x).map WSym.tok ++ recTail m R) :
+    RunsTo packProgram (idxOf x + 2) (pcfg s (.n (.dh m)) [] [] cs E)
+      (pcfg .start (.n (.dsc m (tagOf x) false)) [] []
+        (Function.update cs .key (List.replicate (idxOf x) () ++ cs .key))
+        (Function.update E (srcOf m) R)) := by
+  rw [encState_syms, List.cons_append] at hE
+  have h1 := nstep_dh_tag s cs E m (tagOf x) _ hE
+  have h2 := drd_loop m (tagOf x) (WSym.tok .s :: recTail m R) (idxOf x) (.got (tagOf x)) cs
+    (Function.update E (srcOf m) ((List.replicate (idxOf x) (WSym.tok .u) ++ [WSym.tok .s])
+      ++ recTail m R)) (by rw [Function.update_self, List.append_assoc]; rfl)
+  rw [Function.update_idem] at h2
+  have h3 : TM2.step packProgram (pcfg (if idxOf x = 0 then .got (tagOf x) else .start)
+      (.n (.drd m (tagOf x))) [] []
+      (Function.update cs .key (List.replicate (idxOf x) () ++ cs .key))
+      (Function.update E (srcOf m) (WSym.tok .s :: recTail m R)))
+      = some (pcfg .start (.n (.dsc m (tagOf x) false)) [] []
+        (Function.update cs .key (List.replicate (idxOf x) () ++ cs .key))
+        (Function.update E (srcOf m) R)) := by
+    cases m with
+    | decl =>
+      have := nstep_drd_s_decl (if idxOf x = 0 then .got (tagOf x) else .start)
+        (Function.update cs .key (List.replicate (idxOf x) () ++ cs .key))
+        (Function.update E .decl (WSym.tok .s :: WSym.sep :: R)) (tagOf x) R
+        (Function.update_self _ _ _)
+      rw [Function.update_idem] at this
+      exact this
+    | tgt =>
+      have := nstep_drd_s_tgt (if idxOf x = 0 then .got (tagOf x) else .start)
+        (Function.update cs .key (List.replicate (idxOf x) () ++ cs .key))
+        (Function.update E .edge (WSym.tok .s :: R)) (tagOf x) R
+        (Function.update_self _ _ _)
+      rw [Function.update_idem] at this
+      exact this
+  exact RunsTo.cast (RunsTo.trans (RunsTo.trans (RunsTo.one h1) h2) (RunsTo.one h3))
+    (by omega)
+
+theorem ticks_succ (k : Nat) : List.replicate (k + 1) () = () :: List.replicate k () := rfl
+
+/-- The scanned record's index against the key: one `u` per transition. -/
+theorem dsu_loop (m : DMode) (t f : Bool) (tail : List WSym) :
+    ∀ (i k j : Nat) (ov : Bool) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      E (accOf m) = List.replicate i (WSym.tok .u) ++ tail → cs .key = List.replicate k () →
+      cs .bak = List.replicate j () →
+      ∃ s', RunsTo packProgram i (pcfg s (.n (.dsu m t f ov)) [] [] cs E)
+        (pcfg s' (.n (.dsu m t f (ov || decide (k < i)))) [] []
+          (Function.update (Function.update cs .key (List.replicate (k - i) ())) .bak
+            (List.replicate (j + min i k) ()))
+          (Function.update (Function.update E (accOf m) tail) .nscan
+            (List.replicate i (WSym.tok .u) ++ E .nscan))) := by
+  intro i
+  induction i with
+  | zero =>
+    intro k j ov s cs E hE hK hB
+    refine ⟨s, ?_⟩
+    simp only [List.replicate_zero, List.nil_append, Nat.sub_zero, Nat.zero_min, Nat.add_zero,
+      Nat.not_lt_zero, decide_false, Bool.or_false] at hE ⊢
+    rw [← hE, ← hK, ← hB, Function.update_eq_self, Function.update_eq_self,
+      Function.update_eq_self]
+    have : Function.update E .nscan (E .nscan) = E := Function.update_eq_self _ _
+    rw [this]
+    exact RunsTo.refl _ _
+  | succ i ih =>
+    intro k j ov s cs E hE hK hB
+    have hne : accOf m ≠ .nscan := by cases m <;> decide
+    cases k with
+    | zero =>
+      have h1 := nstep_dsu_none s cs E m t f ov (List.replicate i (WSym.tok .u) ++ tail)
+        (by rw [hE]; rfl) hK
+      obtain ⟨s', h2⟩ := ih 0 j true .accept cs
+        (Function.update (Function.update E (accOf m) (List.replicate i (WSym.tok .u) ++ tail))
+          .nscan (WSym.tok .u :: Function.update E (accOf m)
+            (List.replicate i (WSym.tok .u) ++ tail) .nscan))
+        (by rw [Function.update_of_ne hne, Function.update_self]) hK hB
+      refine ⟨s', ?_⟩
+      have e1 : Function.update (Function.update (Function.update (Function.update E (accOf m)
+          (List.replicate i (WSym.tok .u) ++ tail)) .nscan
+          (WSym.tok .u :: Function.update E (accOf m)
+            (List.replicate i (WSym.tok .u) ++ tail) .nscan)) (accOf m) tail) .nscan
+          (List.replicate i (WSym.tok .u) ++ Function.update (Function.update E (accOf m)
+            (List.replicate i (WSym.tok .u) ++ tail)) .nscan
+            (WSym.tok .u :: Function.update E (accOf m)
+              (List.replicate i (WSym.tok .u) ++ tail) .nscan) .nscan)
+          = Function.update (Function.update E (accOf m) tail) .nscan
+            (List.replicate (i + 1) (WSym.tok .u) ++ E .nscan) := by
+        funext d
+        by_cases h1 : d = .nscan
+        · subst h1; simp [Function.update_of_ne hne.symm, List.replicate_succ']
+        · by_cases h2 : d = accOf m
+          · subst h2; simp [h1]
+          · simp [h1, h2]
+      rw [e1] at h2
+      have hv : (true || decide (0 < i)) = (ov || decide (0 < i + 1)) := by simp
+      rw [hv] at h2
+      simp only [Nat.zero_sub, Nat.min_zero, Nat.add_zero] at h2 ⊢
+      exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+    | succ k =>
+      have h1 := nstep_dsu_some s cs E m t f ov (List.replicate i (WSym.tok .u) ++ tail)
+        (List.replicate k ()) (by rw [hE]; rfl) (by rw [hK]; rfl)
+      obtain ⟨s', h2⟩ := ih k (j + 1) ov .start
+        (Function.update (Function.update cs .key (List.replicate k ())) .bak
+          (() :: Function.update cs .key (List.replicate k ()) .bak))
+        (Function.update (Function.update E (accOf m) (List.replicate i (WSym.tok .u) ++ tail))
+          .nscan (WSym.tok .u :: Function.update E (accOf m)
+            (List.replicate i (WSym.tok .u) ++ tail) .nscan))
+        (by rw [Function.update_of_ne hne, Function.update_self])
+        (by rw [Function.update_of_ne (by decide), Function.update_self])
+        (by rw [Function.update_self, Function.update_of_ne (by decide), hB]; rfl)
+      refine ⟨s', ?_⟩
+      have e1 : Function.update (Function.update (Function.update (Function.update E (accOf m)
+          (List.replicate i (WSym.tok .u) ++ tail)) .nscan
+          (WSym.tok .u :: Function.update E (accOf m)
+            (List.replicate i (WSym.tok .u) ++ tail) .nscan)) (accOf m) tail) .nscan
+          (List.replicate i (WSym.tok .u) ++ Function.update (Function.update E (accOf m)
+            (List.replicate i (WSym.tok .u) ++ tail)) .nscan
+            (WSym.tok .u :: Function.update E (accOf m)
+              (List.replicate i (WSym.tok .u) ++ tail) .nscan) .nscan)
+          = Function.update (Function.update E (accOf m) tail) .nscan
+            (List.replicate (i + 1) (WSym.tok .u) ++ E .nscan) := by
+        funext d
+        by_cases h1 : d = .nscan
+        · subst h1; simp [Function.update_of_ne hne.symm, List.replicate_succ']
+        · by_cases h2 : d = accOf m
+          · subst h2; simp [h1]
+          · simp [h1, h2]
+      rw [e1] at h2
+      have e2 : Function.update (Function.update (Function.update (Function.update cs .key
+          (List.replicate k ())) .bak (() :: Function.update cs .key (List.replicate k ()) .bak))
+          .key (List.replicate (k - i) ())) .bak (List.replicate (j + 1 + min i k) ())
+          = Function.update (Function.update cs .key (List.replicate (k + 1 - (i + 1)) ())) .bak
+            (List.replicate (j + min (i + 1) (k + 1)) ()) := by
+        have a1 : k + 1 - (i + 1) = k - i := by omega
+        have a2 : j + min (i + 1) (k + 1) = j + 1 + min i k := by omega
+        rw [a1, a2]
+        funext d
+        by_cases h1 : d = .bak
+        · subst h1; simp
+        · by_cases h2 : d = .key
+          · subst h2; simp
+          · simp [h1, h2]
+      rw [e2] at h2
+      have hv : (ov || decide (k < i)) = (ov || decide (k + 1 < i + 1)) := by simp
+      rw [hv] at h2
+      exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+theorem dkr_loop (m : DMode) (t f : Bool) :
+    ∀ (j a : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      cs .bak = List.replicate j () → cs .key = List.replicate a () →
+      RunsTo packProgram (j + 1) (pcfg s (.n (.dkr m t f)) [] [] cs E)
+        (pcfg .accept (.n (.dsc m t f)) [] []
+          (Function.update (Function.update cs .bak []) .key (List.replicate (a + j) ())) E) := by
+  intro j
+  induction j with
+  | zero =>
+    intro a s cs E hB hK
+    have e : Function.update (Function.update cs .bak []) .key (List.replicate (a + 0) ()) = cs :=
+        by
+      funext d
+      by_cases h1 : d = .key
+      · subst h1; simp [hK]
+      · by_cases h2 : d = .bak
+        · subst h2; simp [h1, hB]
+        · simp [h1, h2]
+    rw [e]
+    exact RunsTo.one (nstep_dkr_none s cs E m t f hB)
+  | succ j ih =>
+    intro a s cs E hB hK
+    have h1 := nstep_dkr_some s cs E m t f (List.replicate j ()) hB
+    have h2 := ih (a + 1) .start
+      (Function.update (Function.update cs .bak (List.replicate j ())) .key
+        (() :: Function.update cs .bak (List.replicate j ()) .key)) E
+      (by rw [Function.update_of_ne (by decide), Function.update_self])
+      (by rw [Function.update_self, Function.update_of_ne (by decide), hK]; rfl)
+    have e : Function.update (Function.update (Function.update (Function.update cs .bak
+        (List.replicate j ())) .key (() :: Function.update cs .bak (List.replicate j ()) .key))
+        .bak []) .key (List.replicate (a + 1 + j) ())
+        = Function.update (Function.update cs .bak []) .key (List.replicate (a + (j + 1)) ()) := by
+      rw [show a + 1 + j = a + (j + 1) by omega]
+      funext d
+      by_cases h1 : d = .key
+      · subst h1; simp
+      · by_cases h2 : d = .bak
+        · subst h2; simp [h1]
+        · simp [h1, h2]
+    rw [e] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+theorem recSyms_state_rev (y : Nat ⊕ Nat) :
+    (recSyms (encState y)).reverse
+      = WSym.sep :: WSym.tok .s :: (List.replicate (idxOf y) (WSym.tok .u) ++ [tagTok (tagOf y)])
+          := by
+  rw [recSyms, encState_syms]
+  simp [List.reverse_replicate]
+
+theorem recSyms_state (y : Nat ⊕ Nat) :
+    recSyms (encState y)
+      = tagTok (tagOf y) :: (List.replicate (idxOf y) (WSym.tok .u) ++ [WSym.tok .s,
+          WSym.sep]) := by
+  rw [recSyms, encState_syms]
+  simp
+
+theorem accOf_ne_nscan (m : DMode) : accOf m ≠ .nscan := by cases m <;> decide
+
+theorem found_iff (y : Nat ⊕ Nat) (t : Bool) (k : Nat) (f : Bool) :
+    (if List.replicate (k - idxOf y) () = [] ∧ tagOf y = t ∧ decide (k < idxOf y) = false
+      then true else f) = (f || decide (y = mkSt t k)) := by
+  obtain ⟨b, i, rfl⟩ : ∃ b i, y = mkSt b i := ⟨tagOf y, idxOf y, (mkSt_tag_idx y).symm⟩
+  have hb : tagOf (mkSt b i) = b := by cases b <;> rfl
+  have hi : idxOf (mkSt b i) = i := by cases b <;> rfl
+  rw [hb, hi]
+  have he : (mkSt b i = mkSt t k) ↔ (b = t ∧ i = k) := by
+    cases b <;> cases t <;> simp [mkSt]
+  simp only [List.replicate_eq_nil_iff, decide_eq_false_iff_not, he]
+  by_cases h1 : b = t <;> by_cases h2 : i = k
+  · subst h1; subst h2; simp
+  · simp only [h2, and_false, decide_false, Bool.or_false]
+    split
+    · omega
+    · rfl
+  · simp [h1]
+  · simp [h1]
+
+/-- **One accumulated record against the key**: scanned onto the backup, the key restored. -/
+theorem scan_rec (m : DMode) (t f : Bool) (y : Nat ⊕ Nat) (k : Nat) (A N : List WSym)
+    (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym)
+    (hE : E (accOf m) = (recSyms (encState y)).reverse ++ A) (hN : E .nscan = N)
+    (hK : cs .key = List.replicate k ()) (hB : cs .bak = []) :
+    RunsTo packProgram (idxOf y + min (idxOf y) k + 4) (pcfg s (.n (.dsc m t f)) [] [] cs E)
+      (pcfg .accept (.n (.dsc m t (f || decide (y = mkSt t k)))) [] [] cs
+        (Function.update (Function.update E (accOf m) A) .nscan (recSyms (encState y) ++ N))) := by
+  have hne := accOf_ne_nscan m
+  rw [recSyms_state_rev] at hE
+  set i := idxOf y
+  set b := tagOf y
+  have h1 := nstep_dsc_sep s cs E m t f _ hE
+  set E1 := Function.update (Function.update E (accOf m)
+    (WSym.tok .s :: (List.replicate i (WSym.tok .u) ++ [tagTok b] ++ A))) .nscan
+    (WSym.sep :: Function.update E (accOf m)
+      (WSym.tok .s :: (List.replicate i (WSym.tok .u) ++ [tagTok b] ++ A)) .nscan) with hE1
+  have h2 := nstep_dsc1 .accept cs E1 m t f (List.replicate i (WSym.tok .u) ++ [tagTok b] ++ A)
+    (by rw [hE1, Function.update_of_ne hne, Function.update_self])
+  set E2 := Function.update (Function.update E1 (accOf m)
+    (List.replicate i (WSym.tok .u) ++ [tagTok b] ++ A)) .nscan
+    (WSym.tok .s :: Function.update E1 (accOf m)
+      (List.replicate i (WSym.tok .u) ++ [tagTok b] ++ A) .nscan) with hE2
+  obtain ⟨s3, h3⟩ := dsu_loop m t f (tagTok b :: A) i k 0 false .term cs E2
+    (by rw [hE2, Function.update_of_ne hne, Function.update_self]; simp) hK
+    (by rw [hB]; rfl)
+  set cs3 := Function.update (Function.update cs .key (List.replicate (k - i) ())) .bak
+    (List.replicate (0 + min i k) ()) with hcs3
+  set E3 := Function.update (Function.update E2 (accOf m) (tagTok b :: A)) .nscan
+    (List.replicate i (WSym.tok .u) ++ E2 .nscan) with hE3
+  have h4 := nstep_dsu_tag s3 cs3 E3 m t f (false || decide (k < i)) b A
+    (by rw [hE3, Function.update_of_ne hne, Function.update_self])
+  have hk3 : cs3 .key = List.replicate (k - i) () := by
+    rw [hcs3, Function.update_of_ne (by decide), Function.update_self]
+  have hb3 : cs3 .bak = List.replicate (min i k) () := by
+    rw [hcs3, Function.update_self]; simp
+  rw [hk3] at h4
+  have h5 := dkr_loop m t (if List.replicate (k - i) () = [] ∧ b = t ∧
+      (false || decide (k < i)) = false then true else f) (min i k) (k - i)
+    (if List.replicate (k - i) () = [] then .accept else .start) cs3
+    (Function.update (Function.update E3 (accOf m) A) .nscan
+      (tagTok b :: Function.update E3 (accOf m) A .nscan)) hb3 hk3
+  have ecs : Function.update (Function.update cs3 .bak []) .key
+      (List.replicate (k - i + min i k) ()) = cs := by
+    have hm : k - i + min i k = k := by
+      rcases Nat.le_total i k with h | h
+      · rw [Nat.min_eq_left h]; omega
+      · rw [Nat.min_eq_right h]; omega
+    rw [hm]
+    funext d
+    by_cases h1 : d = .key
+    · subst h1; simp [hK]
+    · by_cases h2 : d = .bak
+      · subst h2; simp [hcs3, h1, hB]
+      · simp [hcs3, h1, h2]
+  rw [ecs] at h5
+  have hf : (if List.replicate (k - i) () = [] ∧ b = t ∧ (false || decide (k < i)) = false
+      then true else f) = (f || decide (y = mkSt t k)) := by
+    simpa using found_iff y t k f
+  rw [hf] at h4 h5
+  have eE : Function.update (Function.update E3 (accOf m) A) .nscan
+      (tagTok b :: Function.update E3 (accOf m) A .nscan)
+      = Function.update (Function.update E (accOf m) A) .nscan (recSyms (encState y) ++ N) := by
+    rw [recSyms_state]
+    funext d
+    by_cases h1 : d = .nscan
+    · subst h1; simp [hE3, hE2, hE1, Function.update_of_ne hne.symm, hN]; exact ⟨rfl, rfl⟩
+    · by_cases h2 : d = accOf m
+      · subst h2; simp [h1]
+      · simp [hE3, hE2, hE1, h1, h2]
+  rw [eE] at h4 h5
+  have r := RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.one h1)
+    (RunsTo.one h2)) h3) (RunsTo.one h4)) h5
+  exact RunsTo.cast r (by omega)
+
+theorem stateStore_append (L : List (Nat ⊕ Nat)) (y : Nat ⊕ Nat) :
+    stateStore (L ++ [y]) = stateStore L ++ recSyms (encState y) := by
+  simp [stateStore, storeSyms]
+
+theorem length_recSyms_state (y : Nat ⊕ Nat) : (recSyms (encState y)).length = idxOf y + 3 := by
+  rw [recSyms_state]; simp
+
+theorem stateStore_nil' : stateStore [] = [] := rfl
+
+/-- **The membership scan**: every accumulated record against the key, the accumulator moved
+onto the backup, the key intact. -/
+theorem scan_run (m : DMode) (t : Bool) (k : Nat) (cs : Ctr → List Unit)
+    (hK : cs .key = List.replicate k ()) (hB : cs .bak = []) (L : List (Nat ⊕ Nat)) :
+    ∀ (f : Bool) (N : List WSym) (s : St) (E : Dst → List WSym),
+      E (accOf m) = (stateStore L).reverse → E .nscan = N →
+      ∃ j, j ≤ 2 * (stateStore L).length + 1 ∧
+        RunsTo packProgram j (pcfg s (.n (.dsc m t f)) [] [] cs E)
+          (pcfg .reject (.n (.dre m t (f || decide (mkSt t k ∈ L)))) [] [] cs
+            (Function.update (Function.update E (accOf m) []) .nscan (stateStore L ++ N))) := by
+  induction L using List.reverseRecOn with
+  | nil =>
+    intro f N s E hE hN
+    rw [stateStore_nil'] at hE ⊢
+    refine ⟨1, by simp, ?_⟩
+    have e : Function.update (Function.update E (accOf m) []) .nscan ([] ++ N) = E := by
+      funext d
+      by_cases h1 : d = .nscan
+      · subst h1; simp [hN]
+      · by_cases h2 : d = accOf m
+        · subst h2; simp [h1, hE]
+        · simp [h1, h2]
+    rw [e]
+    simpa using RunsTo.one (nstep_dsc_end s cs E m t f (by simpa using hE))
+  | append_singleton init y ih =>
+    intro f N s E hE hN
+    rw [stateStore_append, List.reverse_append] at hE
+    have h1 := scan_rec m t f y k (stateStore init).reverse N s cs E hE hN hK hB
+    obtain ⟨j, hj, h2⟩ := ih (f || decide (y = mkSt t k)) (recSyms (encState y) ++ N) .accept
+      (Function.update (Function.update E (accOf m) (stateStore init).reverse) .nscan
+        (recSyms (encState y) ++ N))
+      (by rw [Function.update_of_ne (accOf_ne_nscan m), Function.update_self])
+      (Function.update_self _ _ _)
+    have ef : ((f || decide (y = mkSt t k)) || decide (mkSt t k ∈ init))
+        = (f || decide (mkSt t k ∈ init ++ [y])) := by
+      by_cases h₁ : mkSt t k ∈ init <;> by_cases h₂ : y = mkSt t k <;>
+        simp [h₁, h₂, eq_comm]
+    have eE : Function.update (Function.update (Function.update (Function.update E (accOf m)
+        (stateStore init).reverse) .nscan (recSyms (encState y) ++ N)) (accOf m) []) .nscan
+        (stateStore init ++ (recSyms (encState y) ++ N))
+        = Function.update (Function.update E (accOf m) []) .nscan
+          (stateStore (init ++ [y]) ++ N) := by
+      rw [stateStore_append, List.append_assoc]
+      funext d
+      by_cases h1 : d = .nscan
+      · subst h1; simp
+      · by_cases h2 : d = accOf m
+        · subst h2; simp [h1]
+        · simp [h1, h2]
+    rw [ef, eE] at h2
+    refine ⟨_, ?_, RunsTo.trans h1 h2⟩
+    rw [stateStore_append, List.length_append, length_recSyms_state]
+    have := Nat.min_le_left (idxOf y) k
+    omega
+
+theorem step_xfer_var (src dst : Dst) (self : PLbl) (fin : TM2.Stmt palph PLbl St)
+    (hM : packProgram self = xferStmt src dst self fin) (s : St) (bs o : List Bool)
+    (cs : Ctr → List Unit) (E : Dst → List WSym) :
+    TM2.step packProgram (pcfg s self bs o cs E) = TM2.step packProgram (pcfg .start self bs o cs
+        E) := by
+  show some (TM2.stepAux (packProgram self) _ _) = some (TM2.stepAux (packProgram self) _ _)
+  rw [hM]
+  rfl
+
+/-- **A whole transfer, from any state**: the source reversed onto the destination, then the
+finishing statement. -/
+theorem xfer_full (src dst : Dst) (self : PLbl) (fin : TM2.Stmt palph PLbl St)
+    (hM : packProgram self = xferStmt src dst self fin) (hsd : src ≠ dst) (s : St)
+    (cs : Ctr → List Unit) (xs : List WSym) (E : Dst → List WSym) (hp : ∀ x ∈ xs, Plain x)
+    (hE : E src = xs) :
+    RunsTo packProgram (xs.length + 1) (pcfg s self [] [] cs E)
+      (TM2.stepAux fin .reject (extStk (stks [] [] cs)
+        (Function.update (Function.update E src []) dst (xs.reverse ++ E dst)))) := by
+  cases xs with
+  | nil =>
+    have h := step_xfer_end src dst self fin hM [] [] cs E hE
+    rw [← step_xfer_var src dst self fin hM s] at h
+    have e : Function.update (Function.update E src []) dst ([].reverse ++ E dst) = E := by
+      rw [List.reverse_nil, List.nil_append, ← hE, Function.update_eq_self,
+        Function.update_eq_self]
+    rw [e]
+    exact RunsTo.one h
+  | cons x xs =>
+    have h1 := step_xfer src dst self fin hM hsd x (hp x (by simp)) xs [] [] cs E hE
+    rw [← step_xfer_var src dst self fin hM s] at h1
+    have hE1 : (Function.update (Function.update E src xs) dst (x :: E dst)) src = xs := by
+      rw [Function.update_of_ne hsd, Function.update_self]
+    have h2 := xfer_run src dst self fin hM hsd [] [] cs xs _ (fun y hy => hp y (by simp [hy])) hE1
+    rw [Function.update_self, update_two E src dst hsd] at h2
+    have e : xs.reverse ++ x :: E dst = (x :: xs).reverse ++ E dst := by simp
+    rw [e] at h2
+    have h3 := step_xfer_end src dst self fin hM [] [] cs
+      (Function.update (Function.update E src []) dst ((x :: xs).reverse ++ E dst))
+      (by rw [Function.update_of_ne hsd, Function.update_self])
+    exact RunsTo.cast (RunsTo.trans (RunsTo.trans (RunsTo.one h1) h2) (RunsTo.one h3))
+      (by simp; omega)
+
+theorem stateStore_plain (L : List (Nat ⊕ Nat)) : ∀ x ∈ stateStore L, Plain x :=
+  storeSyms_plain _
+
+/-- **Putting the accumulator back**, in its order. -/
+theorem restore_run (m : DMode) (t f : Bool) (L : List (Nat ⊕ Nat)) (cs : Ctr → List Unit)
+    (E : Dst → List WSym) (hN : E .nscan = stateStore L) (hA : E (accOf m) = []) :
+    RunsTo packProgram ((stateStore L).length + 1) (pcfg .reject (.n (.dre m t f)) [] [] cs E)
+      (pcfg .reject (.n (.dap m t f)) [] [] cs
+        (Function.update (Function.update E .nscan []) (accOf m) (stateStore L).reverse)) := by
+  have hne : Dst.nscan ≠ accOf m := (accOf_ne_nscan m).symm
+  have h1 := xfer_full .nscan (accOf m) (.n (.dre m t f)) (goN (.dap m t f)) rfl hne .reject cs
+    (stateStore L) E (stateStore_plain L) hN
+  rw [hA, List.append_nil] at h1
+  exact h1
+
+theorem dau_loop (m : DMode) :
+    ∀ (k : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      cs .key = List.replicate k () →
+      ∃ s', RunsTo packProgram k (pcfg s (.n (.dau m)) [] [] cs E)
+        (pcfg s' (.n (.dau m)) [] [] (Function.update cs .key [])
+          (Function.update E (accOf m) (List.replicate k (WSym.tok .u) ++ E (accOf m)))) := by
+  intro k
+  induction k with
+  | zero =>
+    intro s cs E hK
+    refine ⟨s, ?_⟩
+    simp only [List.replicate_zero, List.nil_append] at hK ⊢
+    rw [← hK, Function.update_eq_self, Function.update_eq_self]
+    exact RunsTo.refl _ _
+  | succ k ih =>
+    intro s cs E hK
+    have h1 := nstep_dau_some s cs E m (List.replicate k ()) hK
+    obtain ⟨s', h2⟩ := ih .start (Function.update cs .key (List.replicate k ()))
+      (Function.update E (accOf m) (WSym.tok .u :: E (accOf m))) (Function.update_self _ _ _)
+    refine ⟨s', ?_⟩
+    rw [Function.update_idem, Function.update_idem, Function.update_self] at h2
+    have e : List.replicate k (WSym.tok .u) ++ WSym.tok .u :: E (accOf m)
+        = List.replicate (k + 1) (WSym.tok .u) ++ E (accOf m) := by
+      simp [List.replicate_succ']
+    rw [e] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+theorem dap_drop (m : DMode) (t : Bool) :
+    ∀ (k : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      cs .key = List.replicate k () →
+      RunsTo packProgram (k + 1) (pcfg s (.n (.dap m t true)) [] [] cs E)
+        (pcfg .start (.n (.dh m)) [] [] (Function.update cs .key []) E) := by
+  intro k
+  induction k with
+  | zero =>
+    intro s cs E hK
+    simp only [List.replicate_zero] at hK
+    have e : Function.update cs .key [] = cs := by rw [← hK]; exact Function.update_eq_self _ _
+    rw [e]
+    exact RunsTo.one (nstep_dap_found_none s cs E m t hK)
+  | succ k ih =>
+    intro s cs E hK
+    have h1 := nstep_dap_found_some s cs E m t (List.replicate k ()) hK
+    have h2 := ih .start (Function.update cs .key (List.replicate k ())) E
+      (Function.update_self _ _ _)
+    rw [Function.update_idem] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+/-- The counters after an append: the key spent, and for an edge's obligations one more tick of
+the count. -/
+def appCtr (m : DMode) (cs : Ctr → List Unit) : Ctr → List Unit :=
+  match m with
+  | .decl => Function.update cs .key []
+  | .tgt => Function.update (Function.update cs .key []) .flag (() :: cs .flag)
+
+/-- **Appending a record not found**: its tag, its index off the key, its terminator and the
+record separator; for an edge's obligations, one tick of the new count. -/
+theorem append_run (m : DMode) (t : Bool) (k : Nat) (s : St) (cs : Ctr → List Unit)
+    (E : Dst → List WSym) (hK : cs .key = List.replicate k ()) :
+    RunsTo packProgram (k + 2) (pcfg s (.n (.dap m t false)) [] [] cs E)
+      (pcfg .start (.n (.dh m)) [] [] (appCtr m cs)
+        (Function.update E (accOf m)
+          ((recSyms (encState (mkSt t k))).reverse ++ E (accOf m)))) := by
+  have h1 := nstep_dap_new s cs E m t
+  obtain ⟨s', h2⟩ := dau_loop m k s cs
+    (Function.update E (accOf m) (tagTok t :: E (accOf m))) hK
+  rw [Function.update_idem, Function.update_self] at h2
+  have hrev : (recSyms (encState (mkSt t k))).reverse
+      = WSym.sep :: WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ [tagTok t]) := by
+    rw [recSyms_state_rev]; cases t <;> rfl
+  cases m with
+  | decl =>
+    have h3 := nstep_dau_none_decl s' (Function.update cs .key [])
+      (Function.update E .nacc (List.replicate k (WSym.tok .u) ++ tagTok t :: E .nacc))
+      (Function.update_self _ _ _)
+    rw [Function.update_idem, Function.update_self] at h3
+    simp only [accOf] at h2 ⊢
+    rw [hrev]
+    have e : WSym.sep :: WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ tagTok t :: E .nacc)
+        = WSym.sep :: WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ [tagTok t]) ++ E .nacc := by
+      simp
+    rw [e] at h3
+    exact RunsTo.cast (RunsTo.trans (RunsTo.trans (RunsTo.one h1) h2) (RunsTo.one h3)) (by omega)
+  | tgt =>
+    have h3 := nstep_dau_none_tgt s' (Function.update cs .key [])
+      (Function.update E .ntgt (List.replicate k (WSym.tok .u) ++ tagTok t :: E .ntgt))
+      (Function.update_self _ _ _)
+    rw [Function.update_idem, Function.update_self,
+      Function.update_of_ne (by decide : Ctr.flag ≠ Ctr.key)] at h3
+    simp only [accOf] at h2 ⊢
+    rw [hrev]
+    have e : WSym.sep :: WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ tagTok t :: E .ntgt)
+        = WSym.sep :: WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ [tagTok t]) ++ E .ntgt := by
+      simp
+    rw [e] at h3
+    exact RunsTo.cast (RunsTo.trans (RunsTo.trans (RunsTo.one h1) h2) (RunsTo.one h3)) (by omega)
+
+/-- One step of first-occurrence deduplication. -/
+def ddStep (L : List (Nat ⊕ Nat)) (x : Nat ⊕ Nat) : List (Nat ⊕ Nat) :=
+  if x ∈ L then L else L ++ [x]
+
+theorem declDedup_eq_foldl (xs : List (Nat ⊕ Nat)) :
+    Normalize.declDedup xs = xs.foldl ddStep [] := by
+  simp only [Normalize.declDedup]
+  congr
+  funext acc x
+  by_cases h : x ∈ acc <;> simp [ddStep, h]
+
+/-- The obligation count after one step. -/
+def ctrAfter (m : DMode) (cs : Ctr → List Unit) (L' : List (Nat ⊕ Nat)) : Ctr → List Unit :=
+  match m with
+  | .decl => cs
+  | .tgt => Function.update cs .flag (List.replicate L'.length ())
+
+theorem srcOf_ne_accOf (m : DMode) : srcOf m ≠ accOf m := by cases m <;> decide
+theorem srcOf_ne_nscan (m : DMode) : srcOf m ≠ .nscan := by cases m <;> decide
+
+/-- **One record deduplicated**: read, scanned against the accumulator, the accumulator put back,
+and the record dropped or appended. -/
+theorem dedup_step (m : DMode) (x : Nat ⊕ Nat) (L : List (Nat ⊕ Nat)) (R : List WSym) (s : St)
+    (cs : Ctr → List Unit) (E : Dst → List WSym)
+    (hsrc : E (srcOf m) = (encState x).map WSym.tok ++ recTail m R)
+    (hacc : E (accOf m) = (stateStore L).reverse) (hscan : E .nscan = [])
+    (hK : cs .key = []) (hB : cs .bak = []) (hF : m = .tgt → cs .flag = List.replicate L.length
+        ()) :
+    ∃ j, j ≤ 3 * (stateStore L).length + 3 * (idxOf x + 3) ∧
+      RunsTo packProgram j (pcfg s (.n (.dh m)) [] [] cs E)
+        (pcfg .start (.n (.dh m)) [] [] (ctrAfter m cs (ddStep L x))
+          (Function.update (Function.update E (srcOf m) R) (accOf m)
+            (stateStore (ddStep L x)).reverse)) := by
+  have hsa := srcOf_ne_accOf m
+  have hsn := srcOf_ne_nscan m
+  have han := accOf_ne_nscan m
+  have r1 := read_run m x R s cs E hsrc
+  rw [hK, List.append_nil] at r1
+  set cs1 := Function.update cs .key (List.replicate (idxOf x) ()) with hcs1
+  set E1 := Function.update E (srcOf m) R with hE1
+  obtain ⟨j2, hj2, r2⟩ := scan_run m (tagOf x) (idxOf x) cs1
+    (by rw [hcs1, Function.update_self])
+    (by rw [hcs1, Function.update_of_ne (by decide), hB]) L false [] .start E1
+    (by rw [hE1, Function.update_of_ne hsa.symm, hacc])
+    (by rw [hE1, Function.update_of_ne hsn.symm, hscan])
+  rw [mkSt_tag_idx, Bool.false_or, List.append_nil] at r2
+  set E2 := Function.update (Function.update E1 (accOf m) []) .nscan (stateStore L) with hE2
+  have r3 := restore_run m (tagOf x) (decide (x ∈ L)) L cs1 E2
+    (by rw [hE2, Function.update_self]) (by rw [hE2, Function.update_of_ne han,
+        Function.update_self])
+  set E3 := Function.update (Function.update E2 .nscan []) (accOf m) (stateStore L).reverse
+    with hE3
+  by_cases hx : x ∈ L
+  · have hd : decide (x ∈ L) = true := decide_eq_true hx
+    rw [hd] at r2 r3
+    have r4 := dap_drop m (tagOf x) (idxOf x) .reject cs1 E3 (by rw [hcs1, Function.update_self])
+    have ec : Function.update cs1 .key [] = ctrAfter m cs (ddStep L x) := by
+      have e0 : Function.update cs1 .key [] = cs := by
+        rw [hcs1, Function.update_idem, ← hK, Function.update_eq_self]
+      rw [e0]
+      cases m with
+      | decl => rfl
+      | tgt =>
+        simp only [ctrAfter, ddStep, hx, ↓reduceIte]
+        rw [← hF rfl, Function.update_eq_self]
+    have eE : E3 = Function.update (Function.update E (srcOf m) R) (accOf m)
+        (stateStore (ddStep L x)).reverse := by
+      simp only [hE3, hE2, hE1, ddStep, hx, ↓reduceIte]
+      funext d
+      by_cases h1 : d = accOf m
+      · subst h1; simp
+      · by_cases h2 : d = .nscan
+        · subst h2; simp [h1, hscan, hsn.symm]
+        · simp [h1, h2]
+    rw [eE] at r3 r4
+    rw [ec] at r4
+    refine ⟨_, ?_, RunsTo.trans (RunsTo.trans (RunsTo.trans r1 r2) r3) r4⟩
+    omega
+  · have hd : decide (x ∈ L) = false := decide_eq_false hx
+    rw [hd] at r2 r3
+    have r4 := append_run m (tagOf x) (idxOf x) .reject cs1 E3 (by rw [hcs1, Function.update_self])
+    rw [mkSt_tag_idx] at r4
+    have ec : appCtr m cs1 = ctrAfter m cs (ddStep L x) := by
+      have e0 : Function.update cs1 .key [] = cs := by
+        rw [hcs1, Function.update_idem, ← hK, Function.update_eq_self]
+      cases m with
+      | decl => exact e0
+      | tgt =>
+        simp only [appCtr]
+        rw [e0]
+        simp only [ctrAfter, ddStep, hx, ↓reduceIte, List.length_append, List.length_singleton]
+        rw [hcs1, Function.update_of_ne (by decide : Ctr.flag ≠ Ctr.key), hF rfl]
+        rfl
+    have eE : Function.update E3 (accOf m) ((recSyms (encState x)).reverse ++ E3 (accOf m))
+        = Function.update (Function.update E (srcOf m) R) (accOf m)
+          (stateStore (ddStep L x)).reverse := by
+      simp only [hE3, hE2, hE1, ddStep, hx, ↓reduceIte, stateStore_append, List.reverse_append]
+      funext d
+      by_cases h1 : d = accOf m
+      · subst h1; simp
+      · by_cases h2 : d = .nscan
+        · subst h2; simp [h1, hscan, hsn.symm]
+        · simp [h1, h2]
+    rw [ec, eE] at r4
+    refine ⟨_, ?_, RunsTo.trans (RunsTo.trans (RunsTo.trans r1 r2) r3) r4⟩
+    omega
+
+/-- A deduplication's source: the declaration records, or one edge's obligation records up to
+the edge's separator. -/
+def srcList : DMode → List (Nat ⊕ Nat) → List WSym → List WSym
+  | .decl, xs, R => stateStore xs ++ R
+  | .tgt, xs, R => (xs.flatMap encState).map WSym.tok ++ WSym.sep :: R
+
+theorem srcList_cons (m : DMode) (x : Nat ⊕ Nat) (xs : List (Nat ⊕ Nat)) (R : List WSym) :
+    srcList m (x :: xs) R = (encState x).map WSym.tok ++ recTail m (srcList m xs R) := by
+  cases m
+  · simp [srcList, recTail, stateStore_cons]
+  · simp [srcList, recTail]
+
+theorem ctrAfter_idem (m : DMode) (cs : Ctr → List Unit) (A B : List (Nat ⊕ Nat)) :
+    ctrAfter m (ctrAfter m cs A) B = ctrAfter m cs B := by
+  cases m
+  · rfl
+  · simp [ctrAfter, Function.update_idem]
+
+theorem stateStore_ddStep_le (L : List (Nat ⊕ Nat)) (x : Nat ⊕ Nat) :
+    (stateStore (ddStep L x)).length ≤ (stateStore L).length + (recSyms (encState x)).length := by
+  unfold ddStep
+  split
+  · omega
+  · rw [stateStore_append, List.length_append]
+
+/-- **The deduplication loop**: every record of the list, each against the accumulator so far. -/
+theorem dedup_loop (m : DMode) (R : List WSym) (B : Nat) :
+    ∀ (xs L : List (Nat ⊕ Nat)) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      E (srcOf m) = srcList m xs R → E (accOf m) = (stateStore L).reverse → E .nscan = [] →
+      cs .key = [] → cs .bak = [] → (m = .tgt → cs .flag = List.replicate L.length ()) →
+      (stateStore L).length + (stateStore xs).length ≤ B →
+      ∃ j s', j ≤ xs.length * (3 * B) ∧
+        RunsTo packProgram j (pcfg s (.n (.dh m)) [] [] cs E)
+          (pcfg s' (.n (.dh m)) [] [] (ctrAfter m cs (xs.foldl ddStep L))
+            (Function.update (Function.update E (srcOf m) (srcList m [] R)) (accOf m)
+              (stateStore (xs.foldl ddStep L)).reverse)) := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro L s cs E hsrc hacc _ _ _ hF _
+    refine ⟨0, s, Nat.zero_le _, ?_⟩
+    have ec : ctrAfter m cs ([].foldl ddStep L) = cs := by
+      cases m
+      · rfl
+      · simp only [ctrAfter, List.foldl_nil]; rw [← hF rfl, Function.update_eq_self]
+    rw [ec, List.foldl_nil, ← hsrc, ← hacc, Function.update_eq_self, Function.update_eq_self]
+    exact RunsTo.refl _ _
+  | cons x xs ih =>
+    intro L s cs E hsrc hacc hscan hK hB hF hsz
+    rw [srcList_cons] at hsrc
+    obtain ⟨j1, hj1, r1⟩ := dedup_step m x L (srcList m xs R) s cs E hsrc hacc hscan hK hB hF
+    have hsa := srcOf_ne_accOf m
+    have hsn := srcOf_ne_nscan m
+    have han := accOf_ne_nscan m
+    have hsz' : (stateStore L).length + (stateStore (x :: xs)).length ≤ B := hsz
+    rw [stateStore_cons, List.length_append, List.length_cons, List.length_map] at hsz'
+    have hlen : (encState x).length = idxOf x + 2 := by
+      cases x <;> simp [encState, encNat, idxOf]
+    obtain ⟨j2, s', hj2, r2⟩ := ih (ddStep L x) .start (ctrAfter m cs (ddStep L x))
+      (Function.update (Function.update E (srcOf m) (srcList m xs R)) (accOf m)
+        (stateStore (ddStep L x)).reverse)
+      (by rw [Function.update_of_ne hsa, Function.update_self])
+      (by rw [Function.update_self])
+      (by rw [Function.update_of_ne han.symm, Function.update_of_ne hsn.symm, hscan])
+      (by cases m <;> simp [ctrAfter, hK])
+      (by cases m <;> simp [ctrAfter, hB])
+      (by intro h; subst h; simp [ctrAfter])
+      (by
+        have := stateStore_ddStep_le L x
+        rw [length_recSyms_state] at this
+        omega)
+    rw [ctrAfter_idem] at r2
+    have eE : Function.update (Function.update (Function.update (Function.update E (srcOf m)
+        (srcList m xs R)) (accOf m) (stateStore (ddStep L x)).reverse) (srcOf m) (srcList m [] R))
+        (accOf m) (stateStore (xs.foldl ddStep (ddStep L x))).reverse
+        = Function.update (Function.update E (srcOf m) (srcList m [] R)) (accOf m)
+          (stateStore ((x :: xs).foldl ddStep L)).reverse := by
+      rw [List.foldl_cons]
+      funext d
+      by_cases h1 : d = accOf m
+      · subst h1; simp
+      · by_cases h2 : d = srcOf m
+        · subst h2; simp [h1]
+        · simp [h1, h2]
+    rw [eE] at r2
+    refine ⟨_, s', ?_, RunsTo.trans r1 r2⟩
+    have : (stateStore L).length + (idxOf x + 3) ≤ B := by omega
+    rw [List.length_cons, Nat.add_mul, Nat.one_mul]
+    omega
+
+/-! ## The edges, normalized one at a time -/
+
+theorem ec_loop (l l' : NLbl) (hl : (l = .ec1 ∧ l' = .ec2) ∨ (l = .ec2 ∧ l' = .ecn))
+    (rest : List WSym) :
+    ∀ (i : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      E .edge = List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest →
+      RunsTo packProgram (i + 1) (pcfg s (.n l) [] [] cs E)
+        (pcfg .term (.n l') [] [] cs (Function.update (Function.update E .edge rest) .nedge
+          (WSym.tok .s :: (List.replicate i (WSym.tok .u) ++ E .nedge)))) := by
+  intro i
+  induction i with
+  | zero =>
+    intro s cs E hE
+    have h := (nstep_ec s cs E l l' hl rest).2 (by simpa using hE)
+    rw [Function.update_of_ne (by decide : Dst.nedge ≠ Dst.edge)] at h
+    simpa using RunsTo.one h
+  | succ i ih =>
+    intro s cs E hE
+    have h1 := (nstep_ec s cs E l l' hl (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest)).1
+      (by rw [hE]; rfl)
+    have h2 := ih .start cs (Function.update (Function.update E .edge
+      (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest)) .nedge
+      (WSym.tok .u :: Function.update E .edge
+        (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest) .nedge))
+      (by rw [Function.update_of_ne (by decide), Function.update_self])
+    have e : Function.update (Function.update (Function.update (Function.update E .edge
+        (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest)) .nedge
+        (WSym.tok .u :: Function.update E .edge
+          (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest) .nedge)) .edge rest) .nedge
+        (WSym.tok .s :: (List.replicate i (WSym.tok .u) ++ Function.update (Function.update E .edge
+          (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest)) .nedge
+          (WSym.tok .u :: Function.update E .edge
+            (List.replicate i (WSym.tok .u) ++ WSym.tok .s :: rest) .nedge) .nedge))
+        = Function.update (Function.update E .edge rest) .nedge
+          (WSym.tok .s :: (List.replicate (i + 1) (WSym.tok .u) ++ E .nedge)) := by
+      funext d
+      by_cases h1 : d = .nedge
+      · subst h1; simp [List.replicate_succ']
+      · by_cases h2 : d = .edge
+        · subst h2; simp [h1]
+        · simp [h1, h2]
+    rw [e] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+theorem ecn_loop (rest : List WSym) :
+    ∀ (k : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      E .edge = List.replicate k (WSym.tok .u) ++ WSym.tok .s :: rest →
+      RunsTo packProgram (k + 1) (pcfg s (.n .ecn) [] [] cs E)
+        (pcfg .start (.n (.dh .tgt)) [] [] cs (Function.update E .edge rest)) := by
+  intro k
+  induction k with
+  | zero =>
+    intro s cs E hE
+    exact RunsTo.one (nstep_ecn_s s cs E rest (by simpa using hE))
+  | succ k ih =>
+    intro s cs E hE
+    have h1 := nstep_ecn_u s cs E (List.replicate k (WSym.tok .u) ++ WSym.tok .s :: rest)
+      (by rw [hE]; rfl)
+    have h2 := ih .start cs (Function.update E .edge
+      (List.replicate k (WSym.tok .u) ++ WSym.tok .s :: rest)) (Function.update_self _ _ _)
+    rw [Function.update_idem] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+theorem efin_loop :
+    ∀ (k : Nat) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      cs .flag = List.replicate k () →
+      RunsTo packProgram (k + 1) (pcfg s (.n .efin) [] [] cs E)
+        (pcfg .start (.n .ef1) [] [] (Function.update cs .flag [])
+          (Function.update E .nedge (WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ E
+              .nedge)))) := by
+  intro k
+  induction k with
+  | zero =>
+    intro s cs E hK
+    simp only [List.replicate_zero] at hK
+    have e : Function.update cs .flag [] = cs := by rw [← hK]; exact Function.update_eq_self _ _
+    rw [e]
+    simpa using RunsTo.one (nstep_efin_none s cs E hK)
+  | succ k ih =>
+    intro s cs E hK
+    have h1 := nstep_efin_some s cs E (List.replicate k ()) hK
+    have h2 := ih .start (Function.update cs .flag (List.replicate k ()))
+      (Function.update E .nedge (WSym.tok .u :: E .nedge)) (Function.update_self _ _ _)
+    rw [Function.update_idem, Function.update_idem, Function.update_self] at h2
+    have e : WSym.tok .s :: (List.replicate k (WSym.tok .u) ++ WSym.tok .u :: E .nedge)
+        = WSym.tok .s :: (List.replicate (k + 1) (WSym.tok .u) ++ E .nedge) := by
+      simp [List.replicate_succ']
+    rw [e] at h2
+    exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by omega)
+
+/-- The tokens of a list, separators dropped. -/
+def dropSeps : List WSym → List WSym := List.filter fun x => x != WSym.sep
+
+theorem ef2_loop :
+    ∀ (xs : List WSym) (s : St) (cs : Ctr → List Unit) (E : Dst → List WSym),
+      (∀ x ∈ xs, Plain x) → E .nfwd = xs →
+      ∃ s', RunsTo packProgram xs.length (pcfg s (.n .ef2) [] [] cs E)
+        (pcfg s' (.n .ef2) [] [] cs (Function.update (Function.update E .nfwd []) .nedge
+          ((dropSeps xs).reverse ++ E .nedge))) := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro s cs E _ hE
+    refine ⟨s, ?_⟩
+    simp only [dropSeps, List.filter_nil, List.reverse_nil, List.nil_append, List.length_nil]
+    rw [← hE, Function.update_eq_self, Function.update_eq_self]
+    exact RunsTo.refl _ _
+  | cons x xs ih =>
+    intro s cs E hp hE
+    obtain ⟨t, rfl | rfl⟩ := hp x (by simp)
+    · have h1 := nstep_ef2_tok s cs E t xs hE
+      obtain ⟨s', h2⟩ := ih .start cs (Function.update (Function.update E .nfwd xs) .nedge
+          (WSym.tok t :: Function.update E .nfwd xs .nedge)) (fun y hy => hp y (by simp [hy]))
+        (by rw [Function.update_of_ne (by decide), Function.update_self])
+      refine ⟨s', ?_⟩
+      have e : Function.update (Function.update (Function.update (Function.update E .nfwd xs)
+          .nedge (WSym.tok t :: Function.update E .nfwd xs .nedge)) .nfwd []) .nedge
+          ((dropSeps xs).reverse ++ Function.update (Function.update E .nfwd xs) .nedge
+            (WSym.tok t :: Function.update E .nfwd xs .nedge) .nedge)
+          = Function.update (Function.update E .nfwd []) .nedge
+            ((dropSeps (WSym.tok t :: xs)).reverse ++ E .nedge) := by
+        funext d
+        by_cases h1 : d = .nedge
+        · subst h1; simp [dropSeps]
+        · by_cases h2 : d = .nfwd
+          · subst h2; simp [h1]
+          · simp [h1, h2]
+      rw [e] at h2
+      exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by simp; omega)
+    · have h1 := nstep_ef2_sep s cs E xs hE
+      obtain ⟨s', h2⟩ := ih .accept cs (Function.update E .nfwd xs)
+        (fun y hy => hp y (by simp [hy])) (Function.update_self _ _ _)
+      refine ⟨s', ?_⟩
+      have e : Function.update (Function.update (Function.update E .nfwd xs) .nfwd []) .nedge
+          ((dropSeps xs).reverse ++ Function.update E .nfwd xs .nedge)
+          = Function.update (Function.update E .nfwd []) .nedge
+            ((dropSeps (WSym.sep :: xs)).reverse ++ E .nedge) := by
+        rw [Function.update_idem, Function.update_of_ne (by decide)]
+        simp [dropSeps]
+      rw [e] at h2
+      exact RunsTo.cast (RunsTo.trans (RunsTo.one h1) h2) (by simp; omega)
+
+theorem dropSeps_stateStore (L : List (Nat ⊕ Nat)) :
+    dropSeps (stateStore L) = (L.flatMap encState).map WSym.tok := by
+  induction L with
+  | nil => rfl
+  | cons x L ih =>
+    rw [stateStore_cons, List.flatMap_cons, List.map_append]
+    simp only [dropSeps, List.filter_append, List.filter_cons] at ih ⊢
+    rw [ih]
+    simp [List.filter_eq_self]
+
+/-- One edge, its obligations deduplicated on their own. -/
+def normE (e : Saturation.Edge (Nat ⊕ Nat) Nat) : Saturation.Edge (Nat ⊕ Nat) Nat :=
+  ⟨e.source, e.letter, Normalize.declDedup e.targets⟩
+
+theorem encEdge_syms (e : Saturation.Edge (Nat ⊕ Nat) Nat) :
+    (encEdge e).map WSym.tok = tagTok (tagOf e.source) ::
+      (List.replicate (idxOf e.source) (WSym.tok .u) ++ WSym.tok .s ::
+        (List.replicate e.letter (WSym.tok .u) ++ WSym.tok .s ::
+          (List.replicate e.targets.length (WSym.tok .u) ++ WSym.tok .s ::
+            (e.targets.flatMap encState).map WSym.tok))) := by
+  have h := encState_syms e.source
+  simp only [encEdge, encListWith, encNat, List.map_append] at h ⊢
+  rw [h]
+  simp [List.map_replicate]
+
+theorem stateStore_length_le_edge (e : Saturation.Edge (Nat ⊕ Nat) Nat) :
+    (stateStore e.targets).length ≤ (recSyms (encEdge e)).length ∧
+      e.targets.length ≤ (recSyms (encEdge e)).length := by
+  have := stateStore_length e.targets
+  simp only [recSyms, encEdge, encListWith, List.length_append, List.length_map,
+    length_encNat, List.length_singleton] at this ⊢
+  omega
+
+theorem stateStore_sublist_le {l₁ l₂ : List (Nat ⊕ Nat)} (h : List.Sublist l₁ l₂) :
+    (stateStore l₁).length ≤ (stateStore l₂).length := by
+  induction h with
+  | slnil => exact le_rfl
+  | cons a _ ih => rw [stateStore_cons, List.length_append, List.length_cons]; omega
+  | cons_cons a _ ih => rw [stateStore_cons, stateStore_cons, List.length_append,
+      List.length_append,
+      List.length_cons, List.length_cons]; omega
+
+theorem edge_W (e : Saturation.Edge (Nat ⊕ Nat) Nat) :
+    (recSyms (encEdge e)).length
+      = idxOf e.source + e.letter + e.targets.length + 5
+        + ((e.targets.flatMap encState).map WSym.tok).length := by
+  have h := congrArg List.length (encEdge_syms e)
+  simp only [List.length_map, List.length_cons, List.length_append, List.length_replicate] at h
+  simp only [recSyms, List.length_append, List.length_map, List.length_singleton, h]
+  omega
+
+/-- **One edge record normalized**: its source and letter copied, its count dropped, its
+obligations deduplicated, the new count written, the obligations laid after it, and the record
+separator. -/
+theorem edge_norm_step (e : Saturation.Edge (Nat ⊕ Nat) Nat) (R : List WSym) (s : St)
+    (cs : Ctr → List Unit) (E : Dst → List WSym) (hE : E .edge = recSyms (encEdge e) ++ R)
+    (hT : E .ntgt = []) (hF : E .nfwd = []) (hS : E .nscan = []) (hK : cs .key = [])
+    (hB : cs .bak = []) (hFl : cs .flag = []) :
+    ∃ j, j ≤ 3 * (recSyms (encEdge e)).length * (recSyms (encEdge e)).length
+        + 6 * (recSyms (encEdge e)).length + 10 ∧
+      RunsTo packProgram j (pcfg s (.n .eh) [] [] cs E)
+        (pcfg .start (.n .eh) [] [] cs (Function.update (Function.update E .edge R) .nedge
+          ((recSyms (encEdge (normE e))).reverse ++ E .nedge))) := by
+  set T' := Normalize.declDedup e.targets with hT'
+  have hsyms := encEdge_syms e
+  have hE' : E .edge = tagTok (tagOf e.source) :: (List.replicate (idxOf e.source) (WSym.tok .u)
+      ++ WSym.tok .s ::
+      (List.replicate e.letter (WSym.tok .u) ++ WSym.tok .s :: (List.replicate e.targets.length
+          (WSym.tok .u) ++
+        WSym.tok .s :: srcList .tgt e.targets R))) := by
+    rw [hE, recSyms, hsyms]; simp [srcList, List.append_assoc]
+  -- source tag
+  have r1 := nstep_eh_tag s cs E (tagOf e.source) _ hE'
+  set E1 := Function.update (Function.update E .edge (List.replicate (idxOf e.source) (WSym.tok
+      .u) ++
+      WSym.tok .s :: (List.replicate e.letter (WSym.tok .u) ++ WSym.tok .s :: (List.replicate
+          e.targets.length
+        (WSym.tok .u) ++ WSym.tok .s :: srcList .tgt e.targets R)))) .nedge
+    (tagTok (tagOf e.source) :: Function.update E .edge (List.replicate (idxOf e.source) (WSym.tok
+        .u) ++
+      WSym.tok .s :: (List.replicate e.letter (WSym.tok .u) ++ WSym.tok .s :: (List.replicate
+          e.targets.length
+        (WSym.tok .u) ++ WSym.tok .s :: srcList .tgt e.targets R))) .nedge) with hE1
+  -- source index and letter
+  have r2 := ec_loop .ec1 .ec2 (Or.inl ⟨rfl, rfl⟩) _ (idxOf e.source) (.got (tagOf e.source))
+    cs E1
+    (by rw [hE1, Function.update_of_ne (by decide), Function.update_self])
+  set E2 := Function.update (Function.update E1 .edge (List.replicate e.letter (WSym.tok .u) ++
+      WSym.tok .s :: (List.replicate e.targets.length (WSym.tok .u) ++ WSym.tok .s :: srcList .tgt
+          e.targets R)))
+    .nedge (WSym.tok .s :: (List.replicate (idxOf e.source) (WSym.tok .u) ++ E1 .nedge)) with hE2
+  have r3 := ec_loop .ec2 .ecn (Or.inr ⟨rfl, rfl⟩) _ e.letter .term cs E2
+    (by rw [hE2, Function.update_of_ne (by decide), Function.update_self])
+  set E3 := Function.update (Function.update E2 .edge (List.replicate e.targets.length (WSym.tok
+      .u) ++
+      WSym.tok .s :: srcList .tgt e.targets R)) .nedge
+    (WSym.tok .s :: (List.replicate e.letter (WSym.tok .u) ++ E2 .nedge)) with hE3
+  -- the old count
+  have r4 := ecn_loop (srcList .tgt e.targets R) e.targets.length .term cs E3
+    (by rw [hE3, Function.update_of_ne (by decide), Function.update_self])
+  set E4 := Function.update E3 .edge (srcList .tgt e.targets R) with hE4
+  -- the obligations
+  have hv : ∀ d, d ≠ .edge → d ≠ .nedge → E4 d = E d := by
+    intro d h1 h2
+    simp [hE4, hE3, hE2, hE1, Function.update_of_ne h1, Function.update_of_ne h2]
+  obtain ⟨j5, s5, hj5,
+      r5⟩ := dedup_loop .tgt R (stateStore e.targets).length e.targets [] .start cs E4
+    (by rw [hE4]; exact Function.update_self _ _ _)
+    (by simp only [accOf]; rw [hv _ (by decide) (by decide), hT]; rfl)
+    (by rw [hv _ (by decide) (by decide), hS]) hK hB (fun _ => hFl) (by simp [stateStore_nil'])
+  rw [← declDedup_eq_foldl] at r5
+  set cs5 := ctrAfter .tgt cs T' with hcs5
+  set E5 := Function.update (Function.update E4 (srcOf .tgt) (srcList .tgt [] R)) (accOf .tgt)
+    (stateStore T').reverse with hE5
+  have r6 := nstep_dh_tgt_end s5 cs5 E5 R (by simp [hE5, srcOf, accOf, srcList])
+  have r7 := nstep_dend_tgt .accept cs5 (Function.update E5 .edge R)
+  have r8 := efin_loop T'.length .accept cs5 (Function.update E5 .edge R)
+    (by rw [hcs5]; simp [ctrAfter])
+  set E8 := Function.update (Function.update E5 .edge R) .nedge (WSym.tok .s ::
+    (List.replicate T'.length (WSym.tok .u) ++ Function.update E5 .edge R .nedge)) with hE8
+  set E9 := Function.update (Function.update E8 .ntgt []) .nfwd
+    ((stateStore T').reverse.reverse ++ E8 .nfwd) with hE9
+  have r9 : RunsTo packProgram ((stateStore T').reverse.length + 1)
+      (pcfg .start (.n .ef1) [] [] (Function.update cs5 .flag []) E8)
+      (pcfg .reject (.n .ef2) [] [] (Function.update cs5 .flag []) E9) :=
+    xfer_full .ntgt .nfwd (.n .ef1) (goN .ef2) rfl (by decide) .start
+      (Function.update cs5 .flag []) (stateStore T').reverse E8
+      (fun x hx => stateStore_plain T' x (List.mem_reverse.mp hx))
+      (by simp [hE8, hE5, accOf, srcOf])
+  have hE9f : E9 .nfwd = stateStore T' := by
+    rw [hE9, Function.update_self, List.reverse_reverse, hE8, Function.update_of_ne (by decide),
+      Function.update_of_ne (by decide), hE5, Function.update_of_ne (by decide),
+      Function.update_of_ne (by decide), hv _ (by decide) (by decide), hF, List.append_nil]
+  obtain ⟨s10, r10⟩ := ef2_loop (stateStore T') .reject (Function.update cs5 .flag []) E9
+    (stateStore_plain T') hE9f
+  set E10 := Function.update (Function.update E9 .nfwd []) .nedge
+    ((dropSeps (stateStore T')).reverse ++ E9 .nedge) with hE10
+  have r11 := nstep_ef2_end s10 (Function.update cs5 .flag []) E10
+    (by rw [hE10, Function.update_of_ne (by decide), Function.update_self])
+  have ecs : Function.update cs5 .flag [] = cs := by
+    rw [hcs5]; simp only [ctrAfter]; rw [Function.update_idem, ← hFl, Function.update_eq_self]
+  rw [ecs] at r8 r9 r10 r11
+  have eE : Function.update E10 .nedge (WSym.sep :: E10 .nedge)
+      = Function.update (Function.update E .edge R) .nedge
+        ((recSyms (encEdge (normE e))).reverse ++ E .nedge) := by
+    have hrec : (recSyms (encEdge (normE e))).reverse = WSym.sep ::
+        (((T'.flatMap encState).map WSym.tok).reverse ++ WSym.tok .s ::
+          (List.replicate T'.length (WSym.tok .u) ++ WSym.tok .s ::
+            (List.replicate e.letter (WSym.tok .u) ++ WSym.tok .s ::
+              (List.replicate (idxOf e.source) (WSym.tok .u) ++ [tagTok (tagOf e.source)])))) := by
+      rw [recSyms, encEdge_syms]
+      simp [normE, T', List.reverse_replicate]
+    rw [hrec, ← dropSeps_stateStore]
+    funext d
+    by_cases h1 : d = .nedge
+    · subst h1
+      simp [hE10, hE9, hE8, hE5, hE4, hE3, hE2, hE1, srcOf, accOf]
+    · by_cases h2 : d = .edge
+      · subst h2; simp [hE10, hE9, hE8, hE5, hE4, hE3, hE2, hE1, h1, srcOf, accOf]
+      · by_cases h3 : d = .ntgt
+        · subst h3; simp [hE10, hE9, hE8, hE5, hE4, hE3, hE2, hE1, h1, h2, srcOf, accOf, hT]
+        · by_cases h4 : d = .nfwd
+          · subst h4; simp [hE10, hE9, hE8, hE5, hE4, hE3, hE2, hE1, h1, h2, h3, srcOf, accOf, hF]
+          · simp [hE10, hE9, hE8, hE5, hE4, hE3, hE2, hE1, h1, h2, h3, h4, srcOf, accOf]
+  rw [eE] at r11
+  have r := RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans
+    (RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.one r1) r2) r3) r4) r5)
+      (RunsTo.one r6)) (RunsTo.one r7)) r8) r9) r10) (RunsTo.one r11)
+  refine ⟨_, ?_, r⟩
+  have hW := edge_W e
+  obtain ⟨hS1, hS2⟩ := stateStore_length_le_edge e
+  have hT1 : T'.length ≤ e.targets.length := Normalize.declDedup_length_le e.targets
+  have hT2 : (stateStore T').length ≤ (stateStore e.targets).length :=
+    stateStore_sublist_le (Normalize.declDedup_sublist e.targets)
+  have hm : e.targets.length * (3 * (stateStore e.targets).length)
+      ≤ (recSyms (encEdge e)).length * (3 * (recSyms (encEdge e)).length) :=
+    Nat.mul_le_mul hS2 (by omega)
+  have hm' : (recSyms (encEdge e)).length * (3 * (recSyms (encEdge e)).length)
+      = 3 * (recSyms (encEdge e)).length * (recSyms (encEdge e)).length := by
+    rw [Nat.mul_left_comm, ← Nat.mul_assoc]
+  simp only [List.length_reverse]
+  omega
+
+theorem edgeStore_cons' (e : Saturation.Edge (Nat ⊕ Nat) Nat)
+    (es : List (Saturation.Edge (Nat ⊕ Nat) Nat)) :
+    edgeStore (e :: es) = recSyms (encEdge e) ++ edgeStore es := by
+  simp [edgeStore, storeSyms]
+
+/-- **The edge loop**: every edge record normalized, the normalized records accumulated
+reversed. -/
+theorem edge_loop (B : Nat) :
+    ∀ (es : List (Saturation.Edge (Nat ⊕ Nat) Nat)) (s : St) (cs : Ctr → List Unit)
+      (E : Dst → List WSym),
+      E .edge = edgeStore es → E .ntgt = [] → E .nfwd = [] → E .nscan = [] →
+      cs .key = [] → cs .bak = [] → cs .flag = [] → (edgeStore es).length ≤ B →
+      ∃ j s', j ≤ es.length * (3 * B * B + 6 * B + 10) ∧
+        RunsTo packProgram j (pcfg s (.n .eh) [] [] cs E)
+          (pcfg s' (.n .eh) [] [] cs (Function.update (Function.update E .edge []) .nedge
+            ((edgeStore (es.map normE)).reverse ++ E .nedge))) := by
+  intro es
+  induction es with
+  | nil =>
+    intro s cs E hE _ _ _ _ _ _ _
+    refine ⟨0, s, Nat.zero_le _, ?_⟩
+    have e : Function.update (Function.update E .edge []) .nedge
+        ((edgeStore (List.map normE [])).reverse ++ E .nedge) = E := by
+      have h0 : edgeStore ([] : List (Saturation.Edge (Nat ⊕ Nat) Nat)) = [] := rfl
+      rw [List.map_nil, h0, List.reverse_nil, List.nil_append, ← h0, ← hE,
+        Function.update_eq_self, Function.update_eq_self]
+    rw [e]
+    exact RunsTo.refl _ _
+  | cons e es ih =>
+    intro s cs E hE hT hF hS hK hB hFl hsz
+    rw [edgeStore_cons'] at hE hsz
+    rw [List.length_append] at hsz
+    obtain ⟨j1, hj1, r1⟩ := edge_norm_step e (edgeStore es) s cs E hE hT hF hS hK hB hFl
+    obtain ⟨j2, s', hj2, r2⟩ := ih .start cs (Function.update (Function.update E .edge
+        (edgeStore es)) .nedge ((recSyms (encEdge (normE e))).reverse ++ E .nedge))
+      (by simp) (by simp [hT]) (by simp [hF]) (by simp [hS]) hK hB hFl (by omega)
+    have eE : Function.update (Function.update (Function.update (Function.update E .edge
+        (edgeStore es)) .nedge ((recSyms (encEdge (normE e))).reverse ++ E .nedge)) .edge [])
+        .nedge ((edgeStore (es.map normE)).reverse ++ Function.update (Function.update E .edge
+          (edgeStore es)) .nedge ((recSyms (encEdge (normE e))).reverse ++ E .nedge) .nedge)
+        = Function.update (Function.update E .edge []) .nedge
+          ((edgeStore ((e :: es).map normE)).reverse ++ E .nedge) := by
+      rw [List.map_cons, edgeStore_cons', List.reverse_append]
+      funext d
+      by_cases h1 : d = .nedge
+      · subst h1; simp
+      · by_cases h2 : d = .edge
+        · subst h2; simp [h1]
+        · simp [h1, h2]
+    rw [eE] at r2
+    refine ⟨_, s', ?_, RunsTo.trans r1 r2⟩
+    have hW : (recSyms (encEdge e)).length ≤ B := by omega
+    have m1 : (recSyms (encEdge e)).length * (recSyms (encEdge e)).length ≤ B * B :=
+      Nat.mul_le_mul hW hW
+    rw [List.length_cons, Nat.add_mul, Nat.one_mul]
+    have : 3 * (recSyms (encEdge e)).length * (recSyms (encEdge e)).length
+        = 3 * ((recSyms (encEdge e)).length * (recSyms (encEdge e)).length) := Nat.mul_assoc _ _ _
+    have : 3 * B * B = 3 * (B * B) := Nat.mul_assoc _ _ _
+    omega
+
+theorem flatMap_sublist_le {l₁ l₂ : List (Nat ⊕ Nat)} (h : List.Sublist l₁ l₂) :
+    (l₁.flatMap encState).length ≤ (l₂.flatMap encState).length := by
+  induction h with
+  | slnil => exact le_rfl
+  | cons a _ ih => rw [List.flatMap_cons, List.length_append]; omega
+  | cons_cons a _ ih => rw [List.flatMap_cons, List.flatMap_cons, List.length_append,
+      List.length_append]; omega
+
+theorem recSyms_normE_le (e : Saturation.Edge (Nat ⊕ Nat) Nat) :
+    (recSyms (encEdge (normE e))).length ≤ (recSyms (encEdge e)).length := by
+  rw [edge_W, edge_W]
+  have h1 := Normalize.declDedup_length_le e.targets
+  have h2 := flatMap_sublist_le (Normalize.declDedup_sublist e.targets)
+  simp only [normE, List.length_map]
+  omega
+
+theorem edgeStore_normE_le (es : List (Saturation.Edge (Nat ⊕ Nat) Nat)) :
+    (edgeStore (es.map normE)).length ≤ (edgeStore es).length := by
+  induction es with
+  | nil => exact le_rfl
+  | cons e es ih =>
+    rw [List.map_cons, edgeStore_cons', edgeStore_cons', List.length_append, List.length_append]
+    have := recSyms_normE_le e
+    omega
+
+theorem normStream_edges (q : Query) : (normStream q).edges = q.edges.map normE := rfl
+
+/-- **The normalization, from syntax success to the assembly**: the declaration records
+deduplicated keeping first occurrences, each edge's obligation records likewise with the count
+rewritten, every scratch stack empty again. -/
+theorem norm_run (q : Query) (s : St) :
+    ∃ j, j ≤ normBound q.states.length (stateStore q.states).length q.edges.length
+        (edgeStore q.edges).length ∧
+      RunsTo packProgram j (pcfg s .ok [] [] noCtr (recsAll q))
+        (pcfg .reject (.n .asm0) [] [] noCtr (recsAll (normStream q))) := by
+  have r0 : RunsTo packProgram 1 (pcfg s .ok [] [] noCtr (recsAll q))
+      (pcfg s (.n (.dh .decl)) [] [] noCtr (recsAll q)) := RunsTo.one rfl
+  obtain ⟨j1, s1, hj1, r1⟩ := dedup_loop .decl [] (stateStore q.states).length q.states [] s
+    noCtr (recsAll q) (by simp [srcOf, srcList, recsAll]) (by simp [accOf, recsAll,
+        stateStore_nil'])
+    (by simp [recsAll]) rfl rfl (fun h => by cases h) (by simp [stateStore_nil'])
+  rw [← declDedup_eq_foldl] at r1
+  simp only [ctrAfter] at r1
+  set D := Normalize.declDedup q.states
+  set E1 := Function.update (Function.update (recsAll q) (srcOf .decl) (srcList .decl [] []))
+    (accOf .decl) (stateStore D).reverse with hE1
+  have r2 := nstep_dh_decl_end s1 noCtr E1 (by simp [hE1, srcOf, accOf, srcList, stateStore_nil'])
+  have r3 : RunsTo packProgram ((stateStore D).reverse.length + 1)
+      (pcfg .reject (.n (.dend .decl)) [] [] noCtr E1)
+      (pcfg .reject (.n .eh) [] [] noCtr (Function.update (Function.update E1 .nacc []) .decl
+        ((stateStore D).reverse.reverse ++ E1 .decl))) :=
+    xfer_full .nacc .decl (.n (.dend .decl)) (goN .eh) rfl (by decide) .reject noCtr
+      (stateStore D).reverse E1 (fun x hx => stateStore_plain D x (List.mem_reverse.mp hx))
+      (by simp [hE1, srcOf, accOf])
+  set E2 := Function.update (Function.update E1 .nacc []) .decl
+    ((stateStore D).reverse.reverse ++ E1 .decl) with hE2
+  obtain ⟨j4, s4, hj4, r4⟩ := edge_loop (edgeStore q.edges).length q.edges .reject noCtr E2
+    (by simp [hE2, hE1, srcOf, accOf, recsAll]) (by simp [hE2, hE1, srcOf, accOf, recsAll])
+    (by simp [hE2, hE1, srcOf, accOf, recsAll]) (by simp [hE2, hE1, srcOf, accOf, recsAll])
+    rfl rfl rfl le_rfl
+  set E4 := Function.update (Function.update E2 .edge []) .nedge
+    ((edgeStore (q.edges.map normE)).reverse ++ E2 .nedge) with hE4
+  have r5 := nstep_eh_end s4 noCtr E4 (by simp [hE4])
+  have r6 : RunsTo packProgram ((edgeStore (q.edges.map normE)).reverse.length + 1)
+      (pcfg .reject (.n .efinal) [] [] noCtr E4)
+      (pcfg .reject (.n .asm0) [] [] noCtr (Function.update (Function.update E4 .nedge []) .edge
+        ((edgeStore (q.edges.map normE)).reverse.reverse ++ E4 .edge))) :=
+    xfer_full .nedge .edge (.n .efinal) (goN .asm0) rfl (by decide) .reject noCtr
+      (edgeStore (q.edges.map normE)).reverse E4
+      (fun x hx => storeSyms_plain _ x (List.mem_reverse.mp hx))
+      (by simp [hE4, hE2, hE1, srcOf, accOf, recsAll])
+  have eE : Function.update (Function.update E4 .nedge []) .edge
+      ((edgeStore (q.edges.map normE)).reverse.reverse ++ E4 .edge) = recsAll (normStream q) := by
+    funext d
+    cases d <;> simp [hE4, hE2, hE1, srcOf, accOf, srcList, recsAll, normStream_edges, D,
+      stateStore_nil'] <;> rfl
+  rw [eE] at r6
+  refine ⟨_, ?_, RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans (RunsTo.trans r0 r1)
+    (RunsTo.one r2)) r3) r4) (RunsTo.trans (RunsTo.one r5) r6)⟩
+  have h1 : (stateStore D).length ≤ (stateStore q.states).length :=
+    stateStore_sublist_le (Normalize.declDedup_sublist q.states)
+  have h2 : (edgeStore (q.edges.map normE)).length ≤ (edgeStore q.edges).length :=
+    edgeStore_normE_le q.edges
+  simp only [List.length_reverse, normBound]
+  omega
 
 /-- The handoff halts in `accept`, changing nothing. -/
 theorem step_hand (s : St) (bs o : List Bool) (cs : Ctr → List Unit) (E : Dst → List WSym) :
     TM2.step packProgram (pcfg s .hand bs o cs E) = some (phlt .accept bs o cs E) := rfl
-
-theorem pack_assemble_accept {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    RunsTo packProgram (fullCost q + asmCost (recsAll q) + 1)
-      (pcfg .start packEntry bs [] noCtr noRec)
-      (phlt .accept [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
-        q.queryState q.stack []))) :=
-  RunsTo.trans (pack_assemble h) (RunsTo.one (step_hand _ _ _ _ _))
 
 /-! ### Uniform linear bounds -/
 
@@ -2324,22 +3888,132 @@ theorem fullCost_le (q : Query) : fullCost q ≤ 4 * (tokensBits (encQuery q)).l
   unfold fullCost
   omega
 
-/-- **Linear in the input**: from raw bits to the assembled frame, at most five transitions per
-bit, plus a constant. -/
-theorem assembleCost_le (q : Query) :
-    fullCost q + asmCost (recsAll q) ≤ 5 * (tokensBits (encQuery q)).length + 24 := by
+/-! ### Through the normalization -/
+
+/-- **From raw bits to the assembled, normalized frame.** Whenever `rawQuery bs = some q`: one
+bounded run from the initial configuration on `bs` to the handoff, with `Store.queryFrame` of
+the normalized query on the frame stack and every other stack empty. -/
+theorem pack_assemble {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
+    ∃ j, j ≤ assembleBound q ∧
+      RunsTo packProgram j (pcfg .start packEntry bs [] noCtr noRec)
+        (pcfg .start .hand [] [] noCtr (handE (queryFrame (normStream q).states q.system
+          (normStream q).automaton q.letters q.queryState q.stack []))) := by
+  have r1 := pack_full_run h
+  obtain ⟨j2, hj2, r2⟩ := norm_run q .start
+  have r3 := assemble_run (normStream q) [] .reject
+  have he : Function.update (recsAll (normStream q)) .frame [] = recsAll (normStream q) := by
+    funext k; cases k <;> simp [recsAll, Function.update]
+  rw [he] at r3
+  refine ⟨_, ?_, RunsTo.trans (RunsTo.trans r1 r2) r3⟩
+  unfold assembleBound
+  omega
+
+theorem pack_assemble_accept {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
+    ∃ j, j ≤ assembleBound q + 1 ∧
+      RunsTo packProgram j (pcfg .start packEntry bs [] noCtr noRec)
+        (phlt .accept [] [] noCtr (handE (queryFrame (normStream q).states q.system
+          (normStream q).automaton q.letters q.queryState q.stack []))) := by
+  obtain ⟨j, hj, r⟩ := pack_assemble h
+  exact ⟨j + 1, by omega, RunsTo.trans r (RunsTo.one (step_hand _ _ _ _ _))⟩
+
+theorem regions_norm_le (q : Query) :
+    (recsAll (normStream q) .decl).length ≤ (recsAll q .decl).length ∧
+      (recsAll (normStream q) .edge).length ≤ (recsAll q .edge).length := by
+  refine ⟨stateStore_sublist_le (Normalize.declDedup_sublist q.states), ?_⟩
+  show (edgeStore (normStream q).edges).length ≤ (edgeStore q.edges).length
+  rw [normStream_edges]
+  exact edgeStore_normE_le q.edges
+
+theorem queryFrame_norm_le (q : Query) :
+    (queryFrame (normStream q).states q.system (normStream q).automaton q.letters q.queryState
+        q.stack []).length
+      ≤ (queryFrame q.states q.system q.automaton q.letters q.queryState q.stack []).length := by
+  show (queryFrame (normStream q).states (normStream q).system (normStream q).automaton
+    (normStream q).letters (normStream q).queryState (normStream q).stack []).length ≤ _
+  rw [← frameOf_recsAll' (normStream q), ← frameOf_recsAll' q, frameOf_length, frameOf_length]
+  obtain ⟨h1, h2⟩ := regions_norm_le q
+  have : ∀ d, d ≠ .decl → d ≠ .edge → recsAll (normStream q) d = recsAll q d := by
+    intro d h1 h2; cases d <;> first | rfl | exact absurd rfl h1 | exact absurd rfl h2
+  rw [this .letr (by decide) (by decide), this .rule (by decide) (by decide),
+    this .fin (by decide) (by decide), this .root (by decide) (by decide),
+    this .word (by decide) (by decide)]
+  omega
+
+theorem stateStore_length_ge (xs : List (Nat ⊕ Nat)) : xs.length ≤ (stateStore xs).length := by
+  rw [stateStore_length]; omega
+
+theorem edgeStore_length_ge (es : List (Saturation.Edge (Nat ⊕ Nat) Nat)) :
+    es.length ≤ (edgeStore es).length := by
+  induction es with
+  | nil => exact le_rfl
+  | cons e es ih => rw [edgeStore_cons', List.length_append,
+      List.length_cons]; simp [recSyms]; omega
+
+/-- **Cubic in the input**: the syntax and the assembly are linear, the normalization's
+membership scans quadratic in a region, and its per-edge scans in an edge. -/
+theorem assembleBound_le (q : Query) :
+    assembleBound q ≤ 50 * ((tokensBits (encQuery q)).length + 1) ^ 3 := by
   have c := fullCost_le q
   have f := regionSum_le q
+  obtain ⟨n1, n2⟩ := regions_norm_le q
   rw [length_tokensBits] at c ⊢
-  unfold asmCost
+  set T := (encQuery q).length
+  have hsd : (stateStore q.states).length ≤ T := by simp [recsAll] at f; omega
+  have hse : (edgeStore q.edges).length ≤ T := by simp [recsAll] at f; omega
+  have hnd := (stateStore_length_ge q.states).trans hsd
+  have hne := (edgeStore_length_ge q.edges).trans hse
+  have ha : asmCost (recsAll (normStream q)) ≤ 2 * T + 9 := by
+    have : ∀ d, d ≠ .decl → d ≠ .edge → recsAll (normStream q) d = recsAll q d := by
+      intro d h1 h2; cases d <;> first | rfl | exact absurd rfl h1 | exact absurd rfl h2
+    unfold asmCost
+    rw [this .letr (by decide) (by decide), this .rule (by decide) (by decide),
+      this .fin (by decide) (by decide), this .root (by decide) (by decide),
+      this .word (by decide) (by decide)]
+    omega
+  have m1 : q.states.length * (3 * (stateStore q.states).length) ≤ T * (3 * T) :=
+    Nat.mul_le_mul hnd (by omega)
+  have m2 : (edgeStore q.edges).length * (edgeStore q.edges).length ≤ T * T := Nat.mul_le_mul hse
+      hse
+  have m3 : q.edges.length * (3 * (edgeStore q.edges).length * (edgeStore q.edges).length
+      + 6 * (edgeStore q.edges).length + 10) ≤ T * (3 * (T * T) + 6 * T + 10) := by
+    apply Nat.mul_le_mul hne
+    have : 3 * (edgeStore q.edges).length * (edgeStore q.edges).length
+        = 3 * ((edgeStore q.edges).length * (edgeStore q.edges).length) := Nat.mul_assoc _ _ _
+    omega
+  unfold assembleBound normBound
+  have e1 : (2 * T + 1) ^ 3 = 8 * (T * (T * T)) + 12 * (T * T) + 6 * T + 1 := by ring
+  have e2 : T * (3 * (T * T) + 6 * T + 10) = 3 * (T * (T * T)) + 6 * (T * T) + 10 * T := by ring
+  have e3 : T * (3 * T) = 3 * (T * T) := by ring
+  rw [e1]
   omega
 
 theorem pack_assemble_le {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    fullCost q + asmCost (recsAll q) ≤ 5 * bs.length + 24 ∧
+    assembleBound q ≤ 50 * (bs.length + 1) ^ 3 ∧
       2 * (queryFrame q.states q.system q.automaton q.letters q.queryState q.stack []).length
         ≤ bs.length + 12 := by
   rw [rawQuery_bits h]
-  exact ⟨assembleCost_le q, by simpa using frame_length_le q []⟩
+  exact ⟨assembleBound_le q, by simpa using frame_length_le q []⟩
+
+theorem valid_targets_canon {q : Query} (hv : Checker.valid q = true) :
+    ∀ e ∈ q.edges, e.targets = Saturation.canon q.states e.targets := by
+  intro e he
+  simp only [Checker.valid, Bool.and_eq_true, List.all_eq_true] at hv
+  have := hv.1.1.1.1.2 e he
+  simp only [Checker.edgeOk, Bool.and_eq_true, decide_eq_true_eq] at this
+  exact this.1.2
+
+/-- **On a valid query the machine's normalization is `Normalize.normQuery`**: its obligation
+lists are canonical, and for those first-occurrence deduplication is re-filtering against the
+deduplicated declarations (`Normalize.canon_declDedup`). -/
+theorem normStream_eq_normQuery {q : Query} (hv : Checker.valid q = true) :
+    normStream q = Normalize.normQuery q := by
+  simp only [normStream, Normalize.normQuery]
+  congr 1
+  apply List.map_congr_left
+  intro e he
+  show _ = (⟨e.source, e.letter, Saturation.canon (Normalize.declDedup q.states) e.targets⟩ :
+    Saturation.Edge (Nat ⊕ Nat) Nat)
+  rw [Normalize.canon_declDedup (valid_targets_canon hv e he)]
 
 end Silmaril.Proofs.Computability.Pds.Pack
 

@@ -492,50 +492,77 @@ theorem move_run (R : Dst → List WSym) (F : List WSym) (m : Dst → Bool) (d :
 /-- **The assembly, for any regions of plain symbols**: from syntax success to the handoff,
 with `frameOf R F` on the frame stack. -/
 theorem asm_run (R : Dst → List WSym) (hp : ∀ d, regionD d = true → ∀ x ∈ R d, Plain x)
-    (F : List WSym) :
-    RunsTo packProgram (asmCost R) (pcfg .start .ok [] [] noCtr (asmState R F (fun _ => false)))
+    (F : List WSym) (s : St) :
+    RunsTo packProgram (asmCost R)
+      (pcfg s (.n .asm0) [] [] noCtr (asmState R F (fun _ => false)))
       (pcfg .start .hand [] [] noCtr (asmState R (frameOf R F) (fun _ => true))) :=
-  Proofs.Computability.Pds.Pack.asm_run R hp F
+  Proofs.Computability.Pds.Pack.asm_run R hp F s
 
 /-- **The assembly of a query's regions**, any trailer already on the frame stack: the handoff,
 with `Store.queryFrame` on the frame stack and every other stack empty. -/
-theorem assemble_run (q : Query) (trailer : List WSym) :
+theorem assemble_run (q : Query) (trailer : List WSym) (s : St) :
     RunsTo packProgram (asmCost (recsAll q))
-      (pcfg .start .ok [] [] noCtr (Function.update (recsAll q) .frame trailer))
+      (pcfg s (.n .asm0) [] [] noCtr (Function.update (recsAll q) .frame trailer))
       (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
         q.queryState q.stack trailer))) :=
-  Proofs.Computability.Pds.Pack.assemble_run q trailer
+  Proofs.Computability.Pds.Pack.assemble_run q trailer s
 
-/-- **From raw bits to the assembled frame.** Whenever `rawQuery bs = some q`: one exact run from
-the initial configuration on `bs` to the handoff, `Store.queryFrame` of the query on the frame
-stack and every other stack — input, echo, counters, scratch, accumulator, every record stack —
-empty. No validity premise: validity is not checked here. -/
+/-! ## The normalization -/
+
+/-- **The normalization, from syntax success to the assembly**: the declaration records
+deduplicated keeping first occurrences, each edge's obligation records likewise with its count
+rewritten, every scratch stack empty again — `recsAll (normStream q)`. -/
+theorem norm_run (q : Query) (s : St) :
+    ∃ j, j ≤ normBound q.states.length (stateStore q.states).length q.edges.length
+        (edgeStore q.edges).length ∧
+      RunsTo packProgram j (pcfg s .ok [] [] noCtr (recsAll q))
+        (pcfg .reject (.n .asm0) [] [] noCtr (recsAll (normStream q))) :=
+  Proofs.Computability.Pds.Pack.norm_run q s
+
+/-- **On a valid query the machine's normalization is `Normalize.normQuery`.** -/
+theorem normStream_eq_normQuery {q : Query} (hv : Checker.valid q = true) :
+    normStream q = Normalize.normQuery q :=
+  Proofs.Computability.Pds.Pack.normStream_eq_normQuery hv
+
+/-- **From raw bits to the assembled, normalized frame.** Whenever `rawQuery bs = some q`: a
+bounded run from the initial configuration on `bs` through the syntax, the normalization and the
+assembly to the handoff, `Store.queryFrame` of `normStream q` on the frame stack and every other
+stack — input, echo, counters, scratch, every record stack — empty. No validity premise:
+validity is not checked here. -/
 theorem pack_assemble {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    RunsTo packProgram (fullCost q + asmCost (recsAll q))
-      (pcfg .start packEntry bs [] noCtr noRec)
-      (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
-        q.queryState q.stack []))) :=
+    ∃ j, j ≤ assembleBound q ∧
+      RunsTo packProgram j (pcfg .start packEntry bs [] noCtr noRec)
+        (pcfg .start .hand [] [] noCtr (handE (queryFrame (normStream q).states q.system
+          (normStream q).automaton q.letters q.queryState q.stack []))) :=
   Proofs.Computability.Pds.Pack.pack_assemble h
 
 /-- From `Turing.initList`, the bundled machine's own start. -/
 theorem packer_assemble {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    RunsTo packProgram (fullCost q + asmCost (recsAll q)) (Turing.initList packer bs)
-      (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
-        q.queryState q.stack []))) := by
+    ∃ j, j ≤ assembleBound q ∧
+      RunsTo packProgram j (Turing.initList packer bs)
+        (pcfg .start .hand [] [] noCtr (handE (queryFrame (normStream q).states q.system
+          (normStream q).automaton q.letters q.queryState q.stack []))) := by
   rw [packer_initList]; exact pack_assemble h
 
 /-- **The handoff halts in `accept`**, the frame in place. -/
 theorem pack_assemble_accept {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    RunsTo packProgram (fullCost q + asmCost (recsAll q) + 1)
-      (pcfg .start packEntry bs [] noCtr noRec)
-      (phlt .accept [] [] noCtr (handE (queryFrame q.states q.system q.automaton q.letters
-        q.queryState q.stack []))) :=
+    ∃ j, j ≤ assembleBound q + 1 ∧
+      RunsTo packProgram j (pcfg .start packEntry bs [] noCtr noRec)
+        (phlt .accept [] [] noCtr (handE (queryFrame (normStream q).states q.system
+          (normStream q).automaton q.letters q.queryState q.stack []))) :=
   Proofs.Computability.Pds.Pack.pack_assemble_accept h
 
-/-- **Uniformly linear in the raw input**: at most `5 * |bits| + 24` transitions to the
-handoff, and a frame of at most `(|bits| + 12) / 2` symbols. -/
+/-- The normalized frame is no longer than the original one. -/
+theorem queryFrame_norm_le (q : Query) :
+    (queryFrame (normStream q).states q.system (normStream q).automaton q.letters q.queryState
+        q.stack []).length
+      ≤ (queryFrame q.states q.system q.automaton q.letters q.queryState q.stack []).length :=
+  Proofs.Computability.Pds.Pack.queryFrame_norm_le q
+
+/-- **Cubic in the raw input** — the normalization's scans are quadratic in a region — and the
+original frame at most half the input. -/
 theorem pack_assemble_le {bs : List Bool} {q : Query} (h : rawQuery bs = some q) :
-    fullCost q + asmCost (recsAll q) ≤ 5 * bs.length + 24 ∧
+    assembleBound q ≤ 50 * (bs.length + 1) ^ 3 ∧
       2 * (queryFrame q.states q.system q.automaton q.letters q.queryState q.stack []).length
         ≤ bs.length + 12 :=
   Proofs.Computability.Pds.Pack.pack_assemble_le h

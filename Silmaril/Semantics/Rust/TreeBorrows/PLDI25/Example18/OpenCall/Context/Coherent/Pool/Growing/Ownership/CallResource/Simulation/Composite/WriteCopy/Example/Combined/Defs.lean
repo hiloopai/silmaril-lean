@@ -23,4 +23,16 @@ def ready : Example18.Pool := Guarded.EmptyMain.ready
 
 def pointer : Source.Result := publicArg
 
+/- A reached suffix expression is forbidden from dispatching the combined
+  client's extra `main` entry. -/
+def NoMain : Source.Expr → Prop
+  | .val _ | .var _ | .initCall | .place _ | .alloc _ => True
+  | .call fn arg => NoMain fn ∧ NoMain arg ∧ fn ≠ .val [.function "main"]
+  | .endCall e | .deref e _ | .ref e | .copy e | .free e | .fork e => NoMain e
+  | .proj a b | .conc a b | .binOp _ a b | .write a b => NoMain a ∧ NoMain b
+  | .retag a b _ _ _ _ => NoMain a ∧ NoMain b
+  | .letE _ a b => NoMain a ∧ NoMain b
+  | .caseE e branches => NoMain e ∧ ∀ branch ∈ branches, NoMain branch
+  | .whileE test body => NoMain test ∧ NoMain body
+
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example.Combined

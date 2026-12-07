@@ -174,7 +174,14 @@ theorem exec_name_writeback
     · exact nomatch operation
     · exact nomatch operation
     · rfl
+  have applied : applyNamedAugmented true op previous value evaluated = .ok result updated := by
+    cases op <;> try exact operation
+    case add =>
+      cases previous <;> try exact operation
+      case bytes =>
+        cases value <;> try exact operation
+        exact nomatch operation
   rw [Lowering.exec_augmentNameExpr_iff_denoteExpr]
-  simp only [read, rhsRan, finishNameAugment, Outcome.resume, unselected, operation]
+  simp only [read, rhsRan, finishNameAugment, Outcome.resume, unselected, applied]
 
 end Silmaril.Proofs.Languages.Starlark.Functions.AugmentedSequence

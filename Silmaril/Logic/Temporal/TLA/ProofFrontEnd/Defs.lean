@@ -1707,8 +1707,9 @@ end's projection, name resolution and leaf scoping (`Names`, `Scope`, `resolveLe
 the shared `LeafScope` rules), not a copy of them. `prepareLeafWith` runs exactly those
 for one theorem's proof leaf, under a `LoweringProfile` that supplies the pinned modules
 `EXTENDS` may name and the lowering of each projected formula into the backend's terms.
-`prepareProofWith` does the same for a proof of labelled assertion steps and unnamed
-`SUFFICES F` steps, scoping step names and assertions as `prepare` does. Both return what each leaf may use, as data; they check no
+`prepareProofWith` does the same for a proof of labelled assertion steps, unnamed
+`SUFFICES F` steps and unnamed `SUFFICES ASSUME H PROVE F` steps with one ordinary assumption,
+scoping step names, assertions and assumptions as `prepare` does. Both return what each leaf may use, as data; they check no
 evidence, and they certify nothing. `prepare` and its diagnostics are unchanged. -/
 
 /-- The modules `EXTENDS` may name, bound to their pinned module identities (`imports`),
@@ -1755,12 +1756,23 @@ An unnamed `SUFFICES F` (`sufficesFormula`) is scoped as `prepare` scopes it (TL
 its justification proves the current goal with `F` as a further usable fact
 (`FactRef.sufficient unit`), which `ONLY` drops and no citation names; the rest of the block
 proves `F` from the scope before the step, where `F` is not a fact. Neither is a result: a
-client that admits the step must certify both. -/
+client that admits the step must certify both.
+
+An unnamed `SUFFICES ASSUME H PROVE F` with one ordinary assumption (`sufficesSequent`) is
+scoped as `prepare` scopes it (TLA+2 §7.4.4; tlapm `Proof.Gen`, `Suffices`): its
+justification proves the current goal with the sequent `ASSUME H PROVE F` as a further usable
+fact (`FactRef.sufficient unit`), and the rest of the block proves `F` with `H` as a further
+usable fact (`FactRef.assumed unit`). `ONLY` drops both and no citation names either; neither
+reaches the enclosing block. The sequent is not a formula: the front end returns `H` and `F`,
+and a client builds its own reading of the sequent and certifies both parts. -/
 public inductive ProfiledProof (α : Type) where
   | leaf (status : Unresolved) (usable : List FactRef)
   | step (name : StepName) (formula : α) (proof rest : ProfiledProof α)
   /-- `SUFFICES F`, `F` projected at `unit` and lowered to `formula`. -/
   | sufficesFormula (unit : Nat) (formula : α) (justification rest : ProfiledProof α)
+  /-- `SUFFICES ASSUME H PROVE F` with one ordinary assumption `H`, `F` projected at `unit`,
+  `H` and `F` lowered to `premise` and `conclusion` separately. -/
+  | sufficesSequent (unit : Nat) (premise conclusion : α) (justification rest : ProfiledProof α)
 
 /-- The theorem `name` with its context (as in `ProfiledLeaf`), its goal and its proof. -/
 public structure ProfiledTheorem (α : Type) where
@@ -1780,9 +1792,10 @@ public inductive ProfileDiagnostic where
   | definitionInScope (unit : Nat)
   | lowering (unit : Nat) (message : String)
   /-- A proof step that `prepareProofWith` does not resolve: anything but a labelled
-  assertion, an unnamed `SUFFICES F` for a formula `F`, `USE`, `HIDE` and `QED`
-  (`SUFFICES ASSUME NEW`, `SUFFICES ASSUME H PROVE F`, `CASE`, `HAVE`, `TAKE`, `WITNESS`,
-  `PICK`), in the theorem at this source unit. -/
+  assertion, an unnamed `SUFFICES F` for a formula `F`, an unnamed
+  `SUFFICES ASSUME H PROVE F` with one ordinary assumption `H`, `USE`, `HIDE` and `QED`
+  (`SUFFICES ASSUME NEW`, `CASE`, `HAVE`, `TAKE`, `WITNESS`, `PICK`), in the theorem at this
+  source unit. -/
   | unsupportedStep (unit : Nat)
   deriving Repr
 
@@ -1904,11 +1917,23 @@ private def resolveProfiled {α : Type} (lower : Nat → Except ProfileDiagnosti
       { scope with facts := scope.facts ++ [(.sufficient unit, unit, [])] } proof
     let tail ← resolveProfiled lower names visible scope rest
     return .sufficesFormula unit formula justification tail
+  | .sufficesSequent premise conclusion proof rest => do
+    -- As in `resolveProof`: the sequent is usable in the justification and `H` in the rest
+    -- of the block, each except under `ONLY`; neither reaches the enclosing block.
+    let premiseFormula ← lower premise
+    let conclusionFormula ← lower conclusion
+    let justification ← resolveProfiled lower names visible
+      { scope with facts := scope.facts ++ [(.sufficient conclusion, conclusion, [premise])] }
+      proof
+    let tail ← resolveProfiled lower names visible
+      { scope with facts := scope.facts ++ [(.assumed conclusion, premise, [])] } rest
+    return .sufficesSequent conclusion premiseFormula conclusionFormula justification tail
   | _ => throw (.unsupportedStep names.unit)
 
 /-- Resolve the proof of the theorem `name` under `profile`: `prepareLeafWith`, extended to
 a structured proof of labelled assertion steps, unnamed `SUFFICES F` steps for a formula
-`F`, `USE` and `HIDE` steps and a `QED` leaf, nested to any depth. Projection, the theorem's
+`F`, unnamed `SUFFICES ASSUME H PROVE F` steps with one ordinary assumption `H`, `USE` and
+`HIDE` steps and a `QED` leaf, nested to any depth. Projection, the theorem's
 context, `NEW` domains, citations and the `ONLY` rule are those of `prepareLeafWith`; each
 step's formula is lowered by the profile, and step names and `SUFFICES` assertions are scoped
 as in `prepare` (`ProfiledProof`). A named `SUFFICES` is refused by the projection

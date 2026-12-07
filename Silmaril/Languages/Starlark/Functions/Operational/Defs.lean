@@ -19,7 +19,8 @@ inductive FinishesNameAugment (named : Bool) (op : AugmentedOp) (target : Bindin
   | rhsFault {error state} : FinishesNameAugment named op target previous (.error error state) (.error error state)
   | ordinary {value state} : namedSetOperation named op previous value = none →
       FinishesNameAugment named op target previous (.ok value state)
-        (Outcome.resume (applyAugmented op previous value state) fun result next => .ok .next (next.write target result))
+        (Outcome.resume (applyNamedAugmented named op previous value state) fun result next =>
+          .ok .next (next.write target result))
   | union {value state left right out} : namedSetOperation named op previous value = some (.union left right) →
       GoSet.Unions state left (some (.set right)) out → FinishesNameAugment named op target previous (.ok value state)
         (out.resume fun result next => .ok .next (next.write target result))

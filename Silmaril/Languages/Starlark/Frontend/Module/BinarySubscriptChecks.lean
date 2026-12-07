@@ -34,7 +34,8 @@ def concat(x, y):
     return x + y
 out = concat(hello[:-1], hello[-1:])
 "#,
-    "wider", some "b\"hello, 世界\"", none, "", none⟩, some (.scalarOperation (.binaryType .add)), none⟩,
+    "shared", some "b\"hello, 世界\"", none, "", none⟩, none,
+    some #[104, 101, 108, 108, 111, 44, 32, 228, 184, 150, 231, 149, 140]⟩,
   ⟨⟨"index_big", r#"out = b""[2147483648]
 "#,
     "shared", none, none, "bytes index: 2147483648 out of range", none⟩, some (.bytesIndexOverflow 2147483648), none⟩,

@@ -488,9 +488,10 @@ example : 293 ≤ 4 * (bF ++ tokensBits [.u, .s]).length + 7 := by decide
 
 /-! ## Physical assembly
 
-The same raw bits driven past syntax success to the handoff: the frame stack, compared symbol
-for symbol with `Store.queryFrame` — nonempty edges, rules with replacement words, finals and a
-three-letter stack word — and every other stack empty. -/
+The same raw bits driven past syntax success, through the normalization, to the handoff: the
+frame stack, compared symbol for symbol with `Store.queryFrame` — nonempty edges, rules with
+replacement words, finals and a three-letter stack word — and every other stack empty. `qF`
+declares no state twice, so its normalized frame is its own. -/
 
 /-- Step until the machine halts or reaches the handoff. -/
 def driveHand : Nat → Nat → TM2.Cfg palph PLbl St → Option (Nat × TM2.Cfg palph PLbl St)
@@ -503,15 +504,18 @@ def driveHand : Nat → Nat → TM2.Cfg palph PLbl St → Option (Nat × TM2.Cfg
 def atHand (bs : List Bool) : Option (Nat × Option PLbl × List WSym × Bool) :=
   (driveHand 2000 0 (pcfg .start packEntry bs [] noCtr noRec)).map fun p =>
     (p.1, p.2.l, p.2.stk (.inr .frame),
-      [Dst.decl, .letr, .rule, .edge, .fin, .root, .word, .tmp, .acc].all
+      [Dst.decl, .letr, .rule, .edge, .fin, .root, .word, .tmp, .acc, .nacc, .nscan, .ntgt,
+        .nfwd, .nedge].all
         (fun d => p.2.stk (.inr d) == []) &&
       p.2.stk (.inl .inp) == [] && p.2.stk (.inl .out) == [])
 
-example : fullCost qF + asmCost (recsAll qF) = 442 := by decide
+example : assembleBound qF = 2112 := by decide
 
-/-- **The physical frame is `queryFrame`**, reached in exactly the proved number of
-transitions, with every other stack empty. -/
-example : atHand bF = some (442, some .hand,
+example : normStream qF = qF := by decide
+
+/-- **The physical frame is `queryFrame`**, reached within the proved bound, with every other
+stack empty. -/
+example : atHand bF = some (549, some .hand,
     queryFrame qF.states qF.system qF.automaton qF.letters qF.queryState qF.stack [], true) := by
   decide
 
@@ -533,18 +537,53 @@ example : queryFrame qF.states qF.system qF.automaton qF.letters qF.queryState q
 /-- And it is the frame #7936's `rawFrame` packs. -/
 example : rawFrame bF [] = (atHand bF).map fun h => h.2.2.1 := by decide
 
-/-- The theorems, instantiated: the run, its bounds. -/
-example : RunsTo packProgram 442 (pcfg .start packEntry bF [] noCtr noRec)
-    (pcfg .start .hand [] [] noCtr (handE (queryFrame qF.states qF.system qF.automaton
-      qF.letters qF.queryState qF.stack []))) :=
-  pack_assemble (rawQuery_encQuery qF)
+/-- The theorem, instantiated: the run and its bound. -/
+example : ∃ j, j ≤ 2112 ∧ RunsTo packProgram j (pcfg .start packEntry bF [] noCtr noRec)
+    (pcfg .start .hand [] [] noCtr (handE (queryFrame (normStream qF).states qF.system
+      (normStream qF).automaton qF.letters qF.queryState qF.stack []))) := by
+  obtain ⟨j, hj, r⟩ := pack_assemble (rawQuery_encQuery qF)
+  have : assembleBound qF = 2112 := by decide
+  exact ⟨j, by omega, r⟩
 
-example : 442 ≤ 5 * bF.length + 24 ∧ 2 * 76 ≤ bF.length + 12 := by decide
+example : 2112 ≤ 50 * (bF.length + 1) ^ 3 ∧ 2 * 76 ≤ bF.length + 12 := by decide
 
-/-- Syntax only: the invalid `qE` is assembled too — its frame is `queryFrame` of the edges as
-read — while `rawFrame` refuses it. -/
+/-- Syntax only: the invalid `qE` is assembled too — normalized as the machine normalizes, its
+duplicate obligation list `[inr 0, inr 0]` becoming `[inr 0]` — while `rawFrame` refuses it. -/
 example : (atHand bE).map (fun h => (h.2.1, h.2.2.1, h.2.2.2)) = some (some .hand,
-    queryFrame qE.states qE.system qE.automaton qE.letters qE.queryState qE.stack [], true) := by
+    queryFrame (normStream qE).states qE.system (normStream qE).automaton qE.letters
+      qE.queryState qE.stack [], true) := by
+  decide
+
+/-! ### Repeated declarations
+
+A `Checker.valid` query declaring `inr 0` twice, with an edge whose canonical obligation list
+repeats it with them. The machine deduplicates both on the machine, and the frame it hands over is
+exactly `Normalize.normQuery`'s — not the original. -/
+
+def qD2 : Query where
+  states := [Sum.inr 0, Sum.inl 0, Sum.inr 0]
+  letters := [0]
+  rules := []
+  edges := [⟨Sum.inl 0, 0, [Sum.inr 0, Sum.inr 0]⟩]
+  final := [Sum.inr 0]
+  queryState := Sum.inl 0
+  stack := [0]
+
+example : Checker.valid qD2 = true := by decide
+
+example : normStream qD2 = Normalize.normQuery qD2 := by decide
+
+example : (Normalize.normQuery qD2).states = [Sum.inr 0, Sum.inl 0] ∧
+    (Normalize.normQuery qD2).edges = [⟨Sum.inl 0, 0, [Sum.inr 0]⟩] := by decide
+
+example : atHand (tokensBits (encQuery qD2)) = some (323, some .hand,
+    queryFrame (Normalize.normQuery qD2).states qD2.system (Normalize.normQuery qD2).automaton
+      qD2.letters qD2.queryState qD2.stack [], true) := by
+  decide
+
+example : (atHand (tokensBits (encQuery qD2))).map (fun h => h.2.2.1)
+    ≠ some (queryFrame qD2.states qD2.system qD2.automaton qD2.letters qD2.queryState qD2.stack
+      []) := by
   decide
 
 /-- Rejection is unaffected: trailing and truncated inputs still halt in `reject` before any

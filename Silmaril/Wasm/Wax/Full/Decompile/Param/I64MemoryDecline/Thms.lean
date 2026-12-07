@@ -4,6 +4,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.I64MemoryDecline.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerDriverI64.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamI64MemoryDecline
 
+@[expose] public section
+
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab

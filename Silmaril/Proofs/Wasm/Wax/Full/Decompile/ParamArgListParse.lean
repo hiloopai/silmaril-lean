@@ -4,7 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.ArgListParse.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Fragment.ParseGrammar
 public import Silmaril.Wasm.Wax.Full.Parse.Defs
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeParse
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamExprLoopBase
 import all Init.Data.Range.Basic
 
 @[expose] public section
@@ -25,7 +25,7 @@ open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 open Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Decompile.Param.ArgListParse
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ManyParse
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeParse
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
 
 abbrev Acc := Array (Instr Loc)
 

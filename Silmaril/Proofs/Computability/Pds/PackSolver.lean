@@ -4,6 +4,7 @@ public import Silmaril.Computability.Pds.PackSolver.Defs
 public import Silmaril.Computability.Pds.Pack.Thms
 public import Silmaril.Computability.Pds.Store.Uniform.Thms
 public import Silmaril.Computability.Pds.Checker.Thms
+public import Silmaril.Computability.Pds.Normalize.Thms
 
 @[expose] public section
 
@@ -280,25 +281,6 @@ end Runs
 
 /-! ## From validity to the prepared query's premises -/
 
-open Silmaril.Computability.Pds.Encode in
-theorem queryState_mem {q : Query} (hv : Checker.valid q = true) : q.queryState ∈ q.states := by
-  simp only [Checker.valid, Bool.and_eq_true, decide_eq_true_eq] at hv
-  exact hv.2
-
-open Silmaril.Computability.Pds.Encode in
-/-- **Validity plus duplicate-free declarations is the prepared query's validity.** -/
-theorem preparedValid_of {q : Query} (hv : Checker.valid q = true) (hnd : q.states.Nodup) :
-    PreparedValid q.states q.letters q.system q.automaton q.queryState where
-  nodup := hnd
-  q0_mem := queryState_mem hv
-  edges_nodup := Checker.valid_nodup hv
-  univ := Checker.valid_cand hv
-  source_mem := fun r hr => ((Checker.valid_rule hv) r hr).1.1
-  pop_mem := fun r hr => ((Checker.valid_rule hv) r hr).1.2
-  roots := fun r hr => ((Checker.valid_rule hv) r hr).2
-
-/-! ## The PackSolver -/
-
 /-- At the handoff the packer's stacks are `wProgram`'s entry: the frame on the shared `cand`,
 everything else empty. -/
 theorem hand_stacks (Fr : List WSym) :
@@ -332,61 +314,44 @@ theorem from_hand_run {Λf : Type} [DecidableEq Λf] (F : Λf → TM2.Stmt palph
   exact RunsTo.trans (RunsTo.trans r2 r3) r4
 
 open Silmaril.Computability.Pds.Encode in
-/-- **From any front's handoff to the answer**: the handoff, the prepared query machine on the
-shared frame, and the answer read, for a valid query with duplicate-free declarations. -/
+/-- **From any front's handoff to the exact answer**, on a valid query: the handoff, the
+prepared query machine on the shared **normalized** frame (`Normalize.normalized_reaches`, its
+charge in the original frame's length), and the answer read. -/
 theorem from_hand {Λf : Type} [DecidableEq Λf] (F : Λf → TM2.Stmt palph Λf St) (hand : Λf)
-    {q : Query} (hv : Checker.valid q = true) (hnd : q.states.Nodup) :
+    {q : Query} (hv : Checker.valid q = true) :
     ∃ (j : Nat) (b : Bool) (w' : WSt) (S' : ∀ k : OStk, List (oalph k)),
       j ≤ 2 ^ (129 * ((queryFrame q.states q.system q.automaton q.letters q.queryState q.stack
           []).length + 1)) + 2 ∧
       RunsTo (solveProgram F hand) j
-        (frontCfg ⟨some hand, .start, (pcfg .start .hand [] [] noCtr (handE (queryFrame q.states
-          q.system q.automaton q.letters q.queryState q.stack []))).stk⟩ wStart (fun _ => []))
+        (frontCfg ⟨some hand, .start, (pcfg .start .hand [] [] noCtr (handE (queryFrame
+          (normStream q).states q.system (normStream q).automaton q.letters q.queryState q.stack
+          []))).stk⟩ wStart (fun _ => []))
         ⟨none, (if b then .accept else .reject, w'), S'⟩ ∧
       (b = true ↔ q.system.Reaches (Saturation.configSet q.automaton)
         (Checker.queryConfig q)) := by
-  set Fr := queryFrame q.states q.system q.automaton q.letters q.queryState q.stack [] with hFr
-  have r2 := RunsTo.one (step_hand F hand St.start
-    (pcfg .start .hand [] [] noCtr (handE Fr)).stk wStart (fun _ => []))
-  rw [hand_stacks] at r2
-  have hq0 := Checker.valid_queryState hv
-  obtain ⟨j', w', b, hj', hrun, hb⟩ := query_reaches_uniform q.states q.letters q.system
-    q.automaton (Saturation.configSet q.automaton) (Checker.queryConfig q) Fr.length [] wStart
-    (by
-      have := preparedCaps_of_frame q.states q.letters q.system q.automaton q.queryState q.stack []
-      rw [hq0] at this
-      simpa [hFr, hq0, Checker.queryConfig] using this)
-    (by have := preparedValid_of hv hnd; rw [hq0] at this; exact this)
-    (Checker.valid_noRootTargets hv) (fun _ h => h) (fun _ h => h)
-  have hFr' : queryFrame q.states q.system q.automaton q.letters
-      (Sum.inl (Checker.queryConfig q).location) (Checker.queryConfig q).stack [] = Fr := by
-    rw [hFr, hq0]; rfl
-  rw [hFr'] at hrun
-  have r3 := back_run F hand St.start emptyP _ _ _ hrun
-  have r4 := RunsTo.one (step_read F hand St.start w' emptyP b
-    (wska [bitSym b] [] (stateStore q.automaton.final) [] [] [] [] [] [] []) rfl)
-  refine ⟨_, b, w', _, ?_, RunsTo.trans (RunsTo.trans r2 r3) r4, hb⟩
-  have := queryCostU_le Fr.length
-  omega
+  obtain ⟨j', w', b, hj', hrun, hb⟩ := Normalize.normalized_reaches hv [] wStart
+  rw [← normStream_eq_normQuery hv] at hrun
+  exact ⟨_, b, w', _, by omega, from_hand_run F hand hrun, hb⟩
 
 open Silmaril.Computability.Pds.Encode in
-/-- **The PackSolver on a raw query with a valid, duplicate-free declaration list**: the packer,
-the handoff, the prepared query machine and the answer read, halting with the exact
-reachability answer. -/
+/-- **The PackSolver on a raw query that decodes to a valid query**: the packer, its
+normalization and assembly, the handoff, the prepared query machine and the answer read, halting
+with the exact reachability answer. -/
 theorem packSolve_run {bs : List Bool} {q : Query} (h : Raw.rawQuery bs = some q)
-    (hv : Checker.valid q = true) (hnd : q.states.Nodup) :
+    (hv : Checker.valid q = true) :
     ∃ (j : Nat) (b : Bool) (w' : WSt) (S' : ∀ k : OStk, List (oalph k)),
-      j ≤ fullCost q + asmCost (recsAll q) + 2
+      j ≤ assembleBound q + 2
         + 2 ^ (129 * ((queryFrame q.states q.system q.automaton q.letters q.queryState q.stack
           []).length + 1)) ∧
       RunsTo packSolve j (frontCfg (pcfg .start packEntry bs [] noCtr noRec) wStart (fun _ => []))
         ⟨none, (if b then .accept else .reject, w'), S'⟩ ∧
       (b = true ↔ q.system.Reaches (Saturation.configSet q.automaton)
         (Checker.queryConfig q)) := by
-  have r1 := front_running packProgram .hand (fun _ _ => rfl) wStart (fun _ => [])
-    _ _ _ (pack_assemble h) (by simp [pcfg, extCfg, cfg])
-  obtain ⟨j', b, w', S', hj', hr, hb⟩ := from_hand packProgram .hand hv hnd
-  exact ⟨_, b, w', S', by omega, RunsTo.trans r1 hr, hb⟩
+  obtain ⟨j1, hj1, r1⟩ := pack_assemble h
+  have r1' := front_running packProgram .hand (fun _ _ => rfl) wStart (fun _ => []) _ _ _ r1
+    (by simp [pcfg, extCfg, cfg])
+  obtain ⟨j', b, w', S', hj', hr, hb⟩ := from_hand packProgram .hand hv
+  exact ⟨_, b, w', S', by omega, RunsTo.trans r1' hr, hb⟩
 
 end Silmaril.Proofs.Computability.Pds.PackSolver
 

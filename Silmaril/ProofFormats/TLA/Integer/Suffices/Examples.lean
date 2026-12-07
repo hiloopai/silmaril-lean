@@ -243,7 +243,8 @@ public theorem uncited_unbound :
   unbound (by decide +kernel) (by decide +kernel)
 
 /-- Plain `BY` makes `F` usable in the justification (`FactRef.sufficient`), as in `prepare`;
-the adapter refuses the leaf. -/
+the default adapter refuses the leaf. `Integer.PlainSuffices.Examples` reads such a leaf under
+`LeafScope.LeafPolicy.sufficient`. -/
 @[expose] public def plain : Profile.ResolvedProof :=
   by_elab (quoteResolved Integer.Leaf.Examples.source
     (withSuffices [(justificationLine, "  BY Gap!Lower, Gap!Upper, Width, Small\n")]))
@@ -337,7 +338,7 @@ example : (by_elab (leafRefusal Integer.Leaf.Examples.source (withSuffices [])) 
 
 /-- The other `SUFFICES` forms and other steps are still refused. -/
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
-    (withSuffices [("SUFFICES x + 1 <= y \\/ flag", "SUFFICES ASSUME x < y PROVE x + 1 <= y")]))
+    (withSuffices [("SUFFICES x + 1 <= y \\/ flag", "SUFFICES ASSUME NEW z \\in Int PROVE x + 1 <= y")]))
     : String) = "unsupportedStep 4" := rfl
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
     (withProof "<1>1. CASE flag\n  BY ONLY Gap!Lower\n<1> QED BY ONLY <1>1" [])) : String) =

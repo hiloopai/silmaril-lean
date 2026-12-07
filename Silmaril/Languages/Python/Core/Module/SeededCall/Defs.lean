@@ -86,6 +86,8 @@ inductive Builtin where
   | str
   | hasattr
   | buildClass
+  /-- Explicit provisioning only; not part of a stock namespace recipe. -/
+  | classMethod
   | iterator (operation : Core.Closure.IteratorOperation)
   deriving DecidableEq, Repr
 
@@ -122,6 +124,8 @@ inductive Value where
   | linkedClass (value : Core.Closure.LinkedClass)
   | linkedInstance (value : Core.Closure.LinkedInstance)
   | boundMethod (value : Core.Closure.BoundMethod)
+  | classMethod (value : Core.Closure.ClassMethod)
+  | classMethodAccess (value : Core.Closure.ClassMethodAccess)
   | tupleIterator (identity : Core.Closure.CellId)
   | listIterator (identity : Core.Closure.CellId)
   | rangeRef (kind : Core.Closure.Iterator.RangeKind) (identity : Core.Closure.CellId)
@@ -146,7 +150,7 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .int value => some (.int value)
   | .bool value => some (.bool value)
   | .none => some .none
-  | .generatorFunction _
+  | .generatorFunction _ | .classMethod _ | .classMethodAccess _
   | .localModule _ | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .exceptionInstance _ | .helper _ | .builtin _ | .function _ | .listObject _ | .flatList _ | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _
   | .closureTuple _ | .closureCell _ | .closureTupleData _
   | .returnedTuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _ | .listPairTuple _ | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData ..

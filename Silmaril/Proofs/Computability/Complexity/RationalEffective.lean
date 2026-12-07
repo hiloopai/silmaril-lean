@@ -14,8 +14,13 @@ open Silmaril.Computability.Complexity.ClassSet
 
 theorem preimageClosed {f : Nat → Nat} (hf : Computable f) :
     PreimageClosed computablePredClass f := by
-  rintro L ⟨_, h⟩
-  exact ⟨fun n => inferInstanceAs (Decidable (f n ∈ L)), h.comp hf⟩
+  rintro L hL
+  obtain ⟨w, hw, hspec⟩ := ComputablePred.computable_iff.mp
+    (computableSet_iff_pred.mp hL)
+  apply computableSet_iff_pred.mpr
+  rw [ComputablePred.computable_iff]
+  refine ⟨fun n => w (f n), hw.comp hf, funext fun n => ?_⟩
+  exact congrFun hspec (f n)
 
 theorem natRetract_primrec : Primrec natRetract :=
   Primrec.nat_div.comp (Primrec.nat_div.comp (Primrec.fst.comp Primrec.unpair) (Primrec.const 2))
@@ -32,11 +37,18 @@ theorem natRange_primrec : PrimrecPred (· ∈ natRange) := by
   exact this.of_eq fun m => by simp [natRange, Nat.dvd_iff_mod_eq_zero]
 
 theorem retractClosed : RetractClosed computablePredClass natRange natRetract := by
-  rintro L ⟨_, h⟩
-  obtain ⟨_, hR⟩ := natRange_primrec.computablePred
-  refine ⟨fun m => inferInstanceAs (Decidable (m ∈ natRange ∧ natRetract m ∈ L)), ?_⟩
-  exact (Primrec.and.to_comp.comp hR (h.comp natRetract_primrec.to_comp)).of_eq fun m =>
-    Bool.eq_iff_iff.2 (by simp)
+  rintro L hL
+  obtain ⟨w, hw, hspec⟩ := ComputablePred.computable_iff.mp
+    (computableSet_iff_pred.mp hL)
+  obtain ⟨r, hr, hrange⟩ := ComputablePred.computable_iff.mp
+    natRange_primrec.computablePred
+  apply computableSet_iff_pred.mpr
+  rw [ComputablePred.computable_iff]
+  refine ⟨fun m => r m && w (natRetract m),
+    Primrec.and.to_comp.comp hr (hw.comp natRetract_primrec.to_comp), funext fun m => ?_⟩
+  change (m ∈ natRange ∧ natRetract m ∈ L) = _
+  rw [Bool.and_eq_true]
+  rw [congrFun hrange m, congrFun hspec (natRetract m)]
 
 theorem natCode_primrec : Primrec natCode :=
   Primrec₂.natPair.comp (Primrec.nat_mul.comp (Primrec.const 2) Primrec.id) (Primrec.const 0)

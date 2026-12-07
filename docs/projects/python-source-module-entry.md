@@ -2031,16 +2031,105 @@ by the model. No synthetic local, duplicate evaluation, or new namespace
 lookup is introduced.
 
 `scripts/check-python-captured-call-arithmetic.py --corpus /path/to/rigorous`
-replays the two factory definitions in unchanged
+replays the physical prefixes of unchanged
 `original/k-python/programs/testdecorator.py` (SHA-256
 `31d427c85ffb4bb9535c05a8c3d880257fa27f40a68cd09fe40671a533fa1012`).
-These are definition-prefix admissions, not decorator support. The later
-decorated definition still needs a checked module path that saves decorator
-values in source order, constructs the target (including definition-time
-defaults, if admitted), applies from bottom to top, and publishes only the
-last result. Neither an intermediate return nor a failure may replace the
-old binding. Supplied linked-call controls exercise real captured identity
-and ordered effects independently of this later path.
+The first four legal prefixes only publish the two factories. Lines 10 and
+11 apply both decorators; line 12 additionally calls the returned closure.
+
+### Ordered module decorator phases
+
+One or two name operands or nullary selectors are read in source order and
+saved by value. Only then is the checked module target constructed with its
+linked code and any admitted trailing integer defaults. The target has no
+incoming captures; linked children and returned wrappers may capture real
+cells. Applications use the saved values, innermost first, through the
+normal frame binder and executor. This does not re-read a decorator after a
+mutation or publish a temporary name. The final value need not be callable.
+On a failure, only explicit reached source writes survive; the definition
+itself performs no store. Ordinary and Finite share phase settlement but
+step the calls with their respective executors. Seeded records settled entry
+receipts and supports a subsequent checked nullary integer comparison on a
+live final function, including with frame-owned builtins.
+
+This is not general decorator dispatch: selector actuals, annotations,
+nonliteral defaults, class decorators, and arbitrary callable protocols are
+outside the profile. Each phase invocation has at most 128 linked executor
+steps. `scripts/check-python-decorated-definition.py --corpus /path/to/rigorous`
+separately exercises phase faults, old-binding visibility, selector effects,
+exact return transport, and definition-time literal defaults.
+
+### Exact class-object identity in a linked body
+
+A linked `left is right` between names reads both operands in source
+order, using their ordinary lexical slots and live global lookup. It
+compares only class objects with checked identity keys, not an instance's
+`__class__` or the result of an equality method. A lookup fault is
+preserved even if the other operand is outside the identity profile; a
+successfully read but unsupported pair is a model refusal, not `False`.
+
+This admits the definition-only prefixes of `testclassmethod.py`. They
+still fail at the missing decorator in the actual namespace recipes.
+`check-python-class-value-identity.py` separately exercises a supplied
+linked decorator that calls the exact unpublished target. Its separate
+stock `classmethod` observations are CPython-only. That identity rule does not implement explicit `__get__` or class-suite
+lookup.
+
+### Explicitly supplied classmethod wrapping
+
+The module decorator phases can apply a supplied stock classmethod value
+(`StockBuiltin.classMethod` / `SeededCall.Builtin.classMethod`) to an
+already evaluated linked function. No builtins recipe installs this
+value, and a name spelling does not select it. A successful application
+allocates one fresh wrapper retaining the original function, including
+its capture and closure tuple references. This native operation does not
+enter the function, create a caller resumption or report a linked call
+receipt. A wrong positional count is a `TypeError`; one non-function
+argument is a model refusal (CPython can wrap it). Neither allocates a
+wrapper or publishes the decorated name. Earlier explicit writes survive.
+
+`check-python-classmethod-wrapper.py` compares supplied source prefixes
+and effect controls with CPython 3.13.5.
+
+### Explicit classmethod binding
+
+The module attribute-call path can select `__get__` on a live classmethod
+wrapper before evaluating any actual. It saves the wrapper even if an
+actual rebinds the receiver name. With one positional actual or an
+explicit `None` owner, binding uses the receiver's checked type; a
+non-`None` owner wins without inspecting the receiver. The current owner
+profile is exact `int`, `float` and `object`. Unsupported owners are
+model refusals, whereas `(None, None)` and wrong positional counts
+are delivered `TypeError`s. Binding allocates a fresh method retaining
+the original linked function and exact selected owner, without entering
+that function or issuing a linked receipt.
+
+A separate named nullary call on the saved method forwards the owner as
+one positional value to the ordinary linked binder. It uses the same
+caller continuation and return/unwind path as a linked function. The
+physical `testclassmethod.py` lines 4–6 still require a computed-callee
+chain (`wrapper.__get__(...)()`), which is outside this slice. No stock
+binding is added to any namespace and no additional class suites are
+admitted. `check-python-classmethod-get.py` distinguishes the unchanged
+physical prefixes from separately provisioned controls.
+
+### Integer arithmetic on a nullary call actual
+
+A checked argument may add one or two exact integer literals to the
+result of a single named nullary call, left-associatively. The existing
+call continuation receives the actual return before arithmetic. It does
+not call again for the second addition, fold away `+ 0`, or proceed to a
+later argument on failure. Ordinary module execution uses its private
+result and scratch slots; Seeded observes the current linked publication
+through its live namespace, retains reached writes and records a receipt
+only for an entered, settled argument call. The outer callable is saved
+before the actuals, and only invoked once preparation succeeds.
+
+Other arithmetic types and longer, right-nested or call-valued addends
+are outside the profile. A non-integer return can reach a model refusal
+*after* a real call; it does not become a modeled Python `TypeError`.
+`scripts/check-python-nullary-integer-actual.py --corpus /path/to/rigorous`
+compares the unchanged physical `test-add-with-funcs.py` prefixes.
 
 ### Direct sole keyword collector
 

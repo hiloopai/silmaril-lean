@@ -142,7 +142,13 @@ certificates to that obligation (`Leaf.Certificate.valid_of_lrat`). The selectio
 same kind of certificate to the leaf it returns. It also resolves a proof of labelled
 assertion steps and unnamed `SUFFICES F` steps (`prepareProofWith`). `TLA.Smt.Integer.Steps`
 certifies each leaf over its own scope, and its cut rules require every step's own proof and,
-for `SUFFICES F`, the rest of the block's proof of `F`.
+for `SUFFICES F`, the rest of the block's proof of `F`. Under an explicit leaf policy
+(`LeafScope.LeafPolicy.sufficient`), a plain `BY` justification of `SUFFICES F` is read with
+`F` among its usable facts, and its certificate is bound to exactly that selection
+(`Steps.Proof.valid_of_scopedEvidence`). An unnamed `SUFFICES ASSUME H PROVE F` with one decided assumption
+is read as a further cut (`Steps.Statement.valid_of_sufficesSequent`): its justification uses
+the conditional `H => F`, built in Lean, and the rest of the block proves `F` with `H` as a
+fact, under `LeafScope.LeafPolicy.sequent`.
 [Typed encoding](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)
 · [Parsed example](../../Silmaril/ProofFormats/TLA/Integer/Examples.lean)
 · [TLA+ details](tla-alethe.md#typed-integer-obligations)

@@ -2271,8 +2271,9 @@ and no round makes it so. Charges: `queryMoveBound 2 1 6 3 = 31`,
    success exactly when `rawQuery` succeeds (`Pack.pack_full_run`, `Pack.pack_full_reject`).
    Under `rawFrame`'s validity premise those regions are exactly `rawFrame`'s frame
    (`Pack.pack_full_rawFrame`). The packer then assembles them physically into `queryFrame`
-   on one stack (`Pack.pack_assemble`). The validity check and the hand-off to `wProgram` are
-   still separate steps. The prepared run continues to assume its packed regions.
+   on one stack (`Pack.pack_assemble`), after normalizing repeated declarations on the machine.
+   The validator in front and the hand-off to `wProgram` are joined in
+   [the raw solver](pds-raw-solver.md), which proves `Task.rawSolver`. The prepared run continues to assume its packed regions.
 2. **Uniform bounds.** Two charges are **assumed**, as hypotheses: `RD` for one round, over every
    table the rounds reach, and `JW` for the word-and-acceptance run, over every table the rounds
    could leave. `roundRuns_of_satRound` and `wordAccepts_of_caps` discharge each for a *given*

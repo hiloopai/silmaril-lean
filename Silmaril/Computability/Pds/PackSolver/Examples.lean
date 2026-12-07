@@ -62,10 +62,10 @@ example : Checker.decideEncodedReach (encQuery qA) = true := by decide
 example : Checker.decideEncodedReach (encQuery qR) = false := by decide
 
 /-- **Accepting**: the packer, the handoff, the prepared query machine and the read. -/
-example : probe (tokensBits (encQuery qA)) = some (1450, true) := by decide
+example : probe (tokensBits (encQuery qA)) = some (1464, true) := by decide
 
 /-- **Rejecting**. -/
-example : probe (tokensBits (encQuery qR)) = some (1056, false) := by decide
+example : probe (tokensBits (encQuery qR)) = some (1070, false) := by decide
 
 /-- The theorem, on the accepting raw bits. -/
 example : ∃ (j : Nat) (b : Bool) (w' : WSt) (S' : ∀ k : OStk, List (oalph k)),
@@ -74,7 +74,7 @@ example : ∃ (j : Nat) (b : Bool) (w' : WSt) (S' : ∀ k : OStk, List (oalph k)
     (b = true ↔ qA.system.Reaches (Saturation.configSet qA.automaton)
       (Checker.queryConfig qA)) := by
   obtain ⟨j, b, w', S', _, hr, hb⟩ :=
-    packSolve_run (Raw.rawQuery_encQuery qA) (by decide) (by decide)
+    packSolve_run (Raw.rawQuery_encQuery qA) (by decide)
   exact ⟨j, b, w', S', hr, hb⟩
 
 end Silmaril.Computability.Pds.PackSolver.Examples

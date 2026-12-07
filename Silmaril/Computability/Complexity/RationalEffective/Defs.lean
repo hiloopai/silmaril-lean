@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Computability.Complexity.Rational.Defs
+public import Silmaril.Computability.Complexity.SetComputable
 public import Mathlib.Computability.RE
 
 /-! # Effective rational presentations
@@ -22,7 +23,9 @@ Both translations are primitive recursive.
 namespace Silmaril.Computability.Complexity.ClassSet
 
 /-- Nat languages with a computable membership predicate. -/
-def computablePredClass : Class := {L | ComputablePred (· ∈ L)}
+abbrev computablePredClass : Class := COMPUTABLE
+
+abbrev NatCOMPUTABLE : Class := COMPUTABLE
 
 /-- Sign-and-magnitude presentation: `Nat.pair s (Nat.pair n d)` reads as
 `n / (d + 1)` when `s = 0` and `-n / (d + 1)` otherwise. -/

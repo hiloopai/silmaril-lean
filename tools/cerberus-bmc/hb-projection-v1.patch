@@ -1,0 +1,63 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -882,6 +882,52 @@
+     end
+   let get_source s = match s.source with Some r -> r | None -> fail "missing return construction"
+   let check_return_source s ret = require (Expr.equal ret (get_source s).expr) "enumerator return expression provenance"
++  let observe_hb_before_completion s model queue =
++    match Sys.getenv_opt "SILMARIL_BMC_HB_READOUT" with
++    | None -> ()
++    | Some path ->
++      let slice = match !(MemoryAssertionCapture.installed_slice) with
++        | Some slice -> slice | None -> fail "hb readout missing memory slice" in
++      let rec mem_offset offset = function
++        | [] -> fail "hb readout missing memory batch"
++        | r::rs -> if r.role = "memory" then (offset,r.observed)
++          else mem_offset (offset + List.length r.observed) rs in
++      let offset, memory = mem_offset 0 s.batches in
++      require (same slice.queue memory) "hb memory batch identity";
++      let cats = List.filter (fun (k,_,_,_,_) -> List.mem k ["hb";"sb";"sw";"sw_prime"]) slice.cat in
++      require (List.length cats = 144) "hb readout binding inventory";
++      let read e =
++        require (Sort.equal (Expr.get_sort e) boolean_sort) "hb operand is not Bool";
++        match Model.eval model e false with
++        | Some v when Sort.equal (Expr.get_sort v) boolean_sort && Boolean.is_true v -> "true"
++        | Some v when Sort.equal (Expr.get_sort v) boolean_sort && Boolean.is_false v -> "false"
++        | Some _ | None -> "unassigned" in
++      let habs = List.filter (fun (k,_,_,_,_) -> k = "hb") cats in
++      let guard a =
++        let _,_,_,_,r = List.find (fun (_,i,j,_,_) -> i = a && j = a) habs in
++        match Expr.get_args r with
++        | [_;rhs] -> (match Expr.get_args rhs with
++          | [_;g;g'] when Expr.equal g g' -> g | _ -> fail "hb diagonal guard syntax")
++        | _ -> fail "hb defining equality syntax" in
++      let guards = List.init 6 (fun a -> (a, read (guard a))) in
++      let active a = match List.assoc a guards with
++        | "true" -> true | "false" -> false | _ -> fail "unassigned hb guard" in
++      let active_cats = List.filter (fun (_,a,b,_,_) -> active a && active b) cats in
++      let bits = List.map (fun (kind,a,b,relative,root) ->
++        let absolute = slice.prefix + relative in
++        let ordinal = offset + absolute in
++        require (Expr.equal root (List.nth memory absolute) && Expr.equal root (List.nth queue ordinal))
++          "hb slot or installed AST identity";
++        let lhs = match Expr.get_args root with [lhs;_] -> lhs | _ -> fail "hb root arity" in
++        (kind,a,b,relative,absolute,ordinal,read lhs,read root)) active_cats in
++      let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () ->
++        Printf.fprintf out "function %d iteration %d\n" s.function_key (List.length s.models);
++        List.iter (fun (a,g) -> Printf.fprintf out "guard %d %s\n" a g) guards;
++        List.iter (fun (k,a,b,i,j,q,v,r) -> Printf.fprintf out "%s %d %d %d %d %d %s %s\n" k a b i j q v r) bits);
++      (match List.find_opt (fun (_,_,_,_,_,_,v,r) -> v = "unassigned" || r <> "true") bits with
++       | None -> ()
++       | Some (k,a,b,_,_,q,v,r) -> fail (sprintf "first strict hb hole %s(%d,%d) ordinal %d lhs=%s root=%s" k a b q v r))
+   let open_model solver model ret =
+     if enabled () then begin
+       let s = get solver in
+@@ -893,6 +939,7 @@
+       require (s.sample = None && List.length s.models < 32) "model count or overlapping extraction";
+       let queue = check_snapshot solver (original s @ blocks s) in
+       require (List.length queue < 4096) "assertion count";
++      observe_hb_before_completion s model queue;
+       s.sample <- Some {owner=model;queue;reads=[];extractor_return=None;projection_reads=[];projection=None;return_guard=None}
+     end
+   let active model = match !state with

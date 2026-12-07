@@ -2,6 +2,7 @@ module
 
 public import Mathlib.Data.Set.Card.Arithmetic
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Bags.Defs
+public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Union.Thms
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.FiniteSets.Thms
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Functions.Thms
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Scalars.Thms
@@ -288,5 +289,203 @@ theorem subbag_iff (numeric : Unspecified.{u}) (hg : g.IsBag) (hh : h.IsBag) :
       fun x _ => ?_⟩
     rw [copies_of_bag hg, copies_of_bag hh, Value.le_integer, Value.isTrue_ofProp]
     exact Int.ofNat_le.mpr (hc x)
+
+/-! ### Value-level `DSum` -/
+
+open Classical in
+/-- The pinned `DSum` recursion with Naturals `+` on tagged values: on a finite
+set where `f` stores natural numbers, `partialCount` solves it. -/
+theorem partialCount_value_reference (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (f : Graph.{u}) {s : SetData.{u}} (hs : s.Finite)
+    (hf : ∀ x, s.mem x → f.copies x = .integer (f.count x)) :
+    Value.integer (f.partialCount s) = if s = SetData.empty then .integer 0 else
+      Value.add numeric (f.copies (choice.choose s.mem))
+        (.integer (f.partialCount (s.diff (SetData.enum [choice.choose s.mem])))) := by
+  rw [partialCount_reference choice f hs]
+  split_ifs with empty
+  · rfl
+  · rw [hf _ (choice.witness (nonempty_of_ne_empty empty)), Value.add_integer]
+    push_cast
+    rfl
+
+open Classical in
+/-- Every value-level solution of the `DSum` recursion on the subsets of a
+finite set where `f` stores natural numbers is `partialCount` there. -/
+theorem partialCount_value_unique (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (f : Graph.{u}) {s : SetData.{u}} (hs : s.Finite)
+    (hf : ∀ x, s.mem x → f.copies x = .integer (f.count x)) (d : SetData.{u} → Value.{u})
+    (hd : ∀ t, t.subset s → d t = if t = SetData.empty then .integer 0 else
+      Value.add numeric (f.copies (choice.choose t.mem)) (d (t.diff (SetData.enum [choice.choose t.mem])))) :
+    d s = .integer (f.partialCount s) := by
+  suffices ∀ n t, t.subset s → t.elements.ncard = n → d t = .integer (f.partialCount t) from
+    this _ s (fun _ m => m) rfl
+  intro n
+  induction n with
+  | zero =>
+    intro t ht card
+    have ft : t.Finite := hs.subset ht
+    have empty : t = SetData.empty := by
+      apply SetData.ext
+      intro x
+      have none : t.elements = ∅ := (Set.ncard_eq_zero ft).mp card
+      exact ⟨fun m => absurd (show x ∈ t.elements from m) (none ▸ Set.notMem_empty x),
+        fun m => absurd m (ZFSet.notMem_empty _)⟩
+    rw [hd t ht, partialCount_value_reference numeric choice f ft (fun x m => hf x (ht x m)),
+      ite_eq_left empty, ite_eq_left empty]
+  | succ n ih =>
+    intro t ht card
+    have ft : t.Finite := hs.subset ht
+    by_cases empty : t = SetData.empty
+    · rw [hd t ht, partialCount_value_reference numeric choice f ft (fun x m => hf x (ht x m)),
+        ite_eq_left empty, ite_eq_left empty]
+    · have hc := choice.witness (nonempty_of_ne_empty empty)
+      rw [hd t ht, partialCount_value_reference numeric choice f ft (fun x m => hf x (ht x m)),
+        ite_eq_right empty, ite_eq_right empty]
+      congr 1
+      apply ih
+      · exact fun x m => ht x (SetData.mem_diff.mp m).1
+      · rw [elements_remove, Set.ncard_sdiff_singleton_of_mem (s := t.elements) hc, card]
+        rfl
+
+/-! ### `BagUnion` -/
+
+variable {s : SetData.{u}}
+
+theorem mem_bagSupport :
+    s.bagSupport.mem x ↔ ∃ g : Graph.{u}, s.mem (.function g) ∧ g.domain.mem x := by
+  simp only [SetData.bagSupport, SetData.mem_sUnion, SetData.mem_image]
+  constructor
+  · rintro ⟨t, ⟨b, hb, he⟩, hx⟩
+    cases hf : b.asFunction with
+    | none =>
+      rw [hf] at he
+      cases Value.set_injective he
+      exact absurd hx (ZFSet.notMem_empty _)
+    | some g =>
+      cases Value.asFunction_eq_some.mp hf
+      rw [hf] at he
+      cases Value.set_injective he
+      exact ⟨g, hb, hx⟩
+  · rintro ⟨g, hg, hx⟩
+    exact ⟨g.domain, ⟨.function g, hg, by simp⟩, hx⟩
+
+theorem copies_copiesFamily {b : Value.{u}} (hb : s.mem b) :
+    (s.copiesFamily x).copies b = SetData.memberCopies b x := by
+  simp [copies, SetData.copiesFamily, lookup_ofFn hb]
+
+theorem count_copiesFamily (hg : s.mem (.function g)) : (s.copiesFamily x).count (.function g) = g.count x := by
+  simp [count, copies_copiesFamily hg, SetData.memberCopies]
+
+/-- The member graphs of a family, as a Lean set. -/
+private theorem members_finite (hs : s.IsFiniteBagFamily) :
+    {g : Graph.{u} | s.mem (.function g)}.Finite :=
+  Set.Finite.preimage (f := Value.function) Value.function_injective.injOn hs.1
+
+theorem partialCount_copiesFamily (hs : s.IsFiniteBagFamily) (x : Value.{u}) :
+    (s.copiesFamily x).partialCount s = ∑ᶠ g ∈ {g : Graph.{u} | s.mem (.function g)}, g.count x := by
+  unfold partialCount
+  have image : s.elements = Value.function '' {g : Graph.{u} | s.mem (.function g)} := by
+    ext b
+    constructor
+    · intro hb
+      obtain ⟨g, rfl, -⟩ := hs.2 b hb
+      exact ⟨g, hb, rfl⟩
+    · rintro ⟨g, hg, rfl⟩
+      exact hg
+  rw [image, finsum_mem_image Value.function_injective.injOn]
+  exact finsum_mem_congr rfl fun g hg => count_copiesFamily hg
+
+theorem count_bagUnion (hs : s.IsFiniteBagFamily) (x : Value.{u}) :
+    s.bagUnion.count x = ∑ᶠ g ∈ {g : Graph.{u} | s.mem (.function g)}, g.count x := by
+  by_cases hx : s.bagSupport.mem x
+  · have hl : s.bagUnion.lookup x = some (.integer ((s.copiesFamily x).partialCount s)) :=
+      lookup_ofFn hx
+    rw [count, copies, hl, Option.getD_some, Value.asInt_integer, Option.getD_some,
+      partialCount_copiesFamily hs]
+    simp
+  · rw [count_of_not_mem (by simpa [SetData.bagUnion] using hx)]
+    refine (finsum_mem_eq_zero_of_forall_eq_zero fun g hg => count_of_not_mem fun m => hx ?_).symm
+    exact mem_bagSupport.mpr ⟨g, hg, m⟩
+
+theorem isBag_bagUnion (hs : s.IsFiniteBagFamily) : s.bagUnion.IsBag := by
+  intro x y hr
+  obtain ⟨hx, rfl⟩ := relates_ofFn.mp hr
+  obtain ⟨g, hg, m⟩ := mem_bagSupport.mp hx
+  obtain ⟨g', he, bag⟩ := hs.2 _ hg
+  cases Value.function_injective he
+  refine ⟨(s.copiesFamily x).partialCount s, ?_, rfl⟩
+  have hgm : g ∈ {g' : Graph.{u} | s.mem (.function g')} := hg
+  have fresh : g ∉ {g' : Graph.{u} | s.mem (.function g')} \ {g} := fun m' => m'.2 (Set.mem_singleton g)
+  rw [partialCount_copiesFamily hs, ← Set.insert_eq_of_mem hgm, ← Set.insert_sdiff_singleton,
+    finsum_mem_insert (fun g' => g'.count x) fresh (members_finite hs).sdiff]
+  exact Nat.add_pos_left (count_pos bag m) _
+
+theorem isFiniteBagFamily_enum {xs : List Value.{u}}
+    (hxs : ∀ b ∈ xs, ∃ g : Graph.{u}, b = .function g ∧ g.IsBag) : (SetData.enum xs).IsFiniteBagFamily :=
+  ⟨SetData.finite_enum xs, fun b hb => hxs b (by simpa using hb)⟩
+
+theorem bagUnion_ext (hs : s.IsFiniteBagFamily) (hg : g.IsBag)
+    (hc : ∀ x, ∑ᶠ g' ∈ {g' : Graph.{u} | s.mem (.function g')}, g'.count x = g.count x) :
+    s.bagUnion = g :=
+  bag_ext (isBag_bagUnion hs) hg fun x => by rw [count_bagUnion hs, hc]
+
+private theorem members_enum (xs : List Graph.{u}) :
+    {g : Graph.{u} | (SetData.enum (xs.map Value.function)).mem (.function g)} = {g | g ∈ xs} := by
+  ext g
+  simp [Value.function_injective.eq_iff]
+
+theorem bagUnion_empty : SetData.empty.{u}.bagUnion = setToBag SetData.empty := by
+  have hs : SetData.empty.{u}.IsFiniteBagFamily := isFiniteBagFamily_enum (xs := []) (by simp)
+  refine bagUnion_ext hs (isBag_setToBag _) fun x => ?_
+  have none : {g : Graph.{u} | SetData.empty.mem (.function g)} = ∅ :=
+    Set.eq_empty_of_forall_notMem fun _ m => ZFSet.notMem_empty _ m
+  rw [none, finsum_mem_empty, count_setToBag]
+  simp [SetData.empty, SetData.mem, ZFSet.notMem_empty]
+
+theorem bagUnion_singleton (hg : g.IsBag) : (SetData.enum [.function g]).bagUnion = g := by
+  refine bagUnion_ext (isFiniteBagFamily_enum fun b hb => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+    exact ⟨g, hb, hg⟩) hg fun x => ?_
+  rw [show [Value.function g] = [g].map Value.function from rfl, members_enum]
+  simp
+
+theorem bagUnion_pair (numeric : Unspecified.{u}) (hg : g.IsBag) (hh : h.IsBag) (hne : g ≠ h) :
+    (SetData.enum [.function g, .function h]).bagUnion = bagSum numeric g h := by
+  refine bagUnion_ext (isFiniteBagFamily_enum fun b hb => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl
+    exacts [⟨g, rfl, hg⟩, ⟨h, rfl, hh⟩]) (isBag_bagSum numeric hg hh) fun x => ?_
+  rw [show [Value.function g, .function h] = [g, h].map Value.function from rfl, members_enum,
+    count_bagSum numeric hg hh]
+  simp only [List.mem_cons, List.not_mem_nil, or_false]
+  exact finsum_mem_pair hne
+
+/-- Inserting a new bag into a finite family adds it with `(+)`. -/
+theorem bagUnion_union_singleton (numeric : Unspecified.{u}) (hs : s.IsFiniteBagFamily) (hg : g.IsBag)
+    (hn : ¬ s.mem (.function g)) :
+    ((SetData.enum [.function g]).union s).bagUnion = bagSum numeric g s.bagUnion := by
+  have hs' : ((SetData.enum [.function g]).union s).IsFiniteBagFamily :=
+    ⟨(SetData.finite_enum _).union hs.1, fun b hb => by
+      rcases SetData.mem_union.mp hb with m | m
+      · exact ⟨g, by simpa using m, hg⟩
+      · exact hs.2 b m⟩
+  refine bagUnion_ext hs' (isBag_bagSum numeric hg (isBag_bagUnion hs)) fun x => ?_
+  have members : {g' : Graph.{u} | ((SetData.enum [.function g]).union s).mem (.function g')} =
+      insert g {g' | s.mem (.function g')} := by
+    ext g'
+    simp [Value.function_injective.eq_iff]
+  rw [members, finsum_mem_insert (fun g' => g'.count x)
+      (show g ∉ {g' : Graph.{u} | s.mem (.function g')} from hn) (members_finite hs),
+    count_bagSum numeric hg (isBag_bagUnion hs), count_bagUnion hs]
+
+theorem copies_copiesFamily_of_family (hs : s.IsFiniteBagFamily) {b : Value.{u}} (hb : s.mem b) :
+    (s.copiesFamily x).copies b = .integer ((s.copiesFamily x).count b) := by
+  obtain ⟨g, rfl, bag⟩ := hs.2 b hb
+  rw [copies_copiesFamily hb, count_copiesFamily hb]
+  simpa [SetData.memberCopies] using copies_of_bag bag x
+
+theorem lookup_bagUnion (hx : s.bagSupport.mem x) :
+    s.bagUnion.lookup x = some (.integer ((s.copiesFamily x).partialCount s)) :=
+  lookup_ofFn hx
 
 end Silmaril.Logic.Temporal.TLA.Data.Tagged.BagProofs

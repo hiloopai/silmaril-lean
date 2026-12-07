@@ -27,7 +27,7 @@ open Silmaril.Languages.Python.Core.Closure.Executor
     prepareDictionaryLoopItem applyDictionaryLoopItem
     preparedClassBodyInputs finishPreparedClassBody evalPreparedClassBody
     linkedHasattrOperands? linkedHasattrWith applyIteratorAction prepareLinkedIteration finishIterationStep
-    invokeImmediate invokeStockExec invokeStockExecWith stockExecTarget
+    invokeImmediate invokeClassMethodGet invokeStockExec invokeStockExecWith stockExecTarget
     prepareExecNamespace executeStockExecText runExecStatements prepareExecStatement checkExecSource ExecNamespace
     allocateReference createClosureWith applyDictionaryDisplay prepareDictionaryView invokeDictionaryView applyStockSet prepareStockSet invokeStockSet
     allocateFlatList applyFlatList invokeStockList invokeStockDict clearBoundDictionary prepareBoundDictionaryClear updateBoundDictionary prepareBoundDictionaryUpdate updateDictionaryPairs prepareDictionaryPair invokeBoundDictionary settleNativeExpectation
@@ -743,6 +743,16 @@ private theorem invokeImmediate_project (heap : HeapTable) (arguments : List Val
   | stockDict => exact invokeStockDict_project heap arguments
   | stockSet => exact applyStockSet_project heap _
   | boundDictionary method object => exact invokeBoundDictionary_project heap method object arguments
+  | classMethodAccess access =>
+    cases access with
+    | bound _ => rfl
+    | getter wrapper =>
+      have finiteHeap : preparation.project heap = heap.project := rfl
+      have ordinaryHeap : Preparation.ordinary.project heap.project = heap.project := rfl
+      simp only [invokeImmediate, invokeClassMethodGet, finiteHeap, ordinaryHeap]
+      cases ClassMethod.prepareGet heap.project wrapper arguments with
+      | error => rfl
+      | ok method => exact congrArg (EStateM.Result.ok (ε := Failure) _) (allocate_project heap _)
   | assertRaises onReturn => exact expectNativeException_project heap onReturn arguments globals table
   | _ => first | rfl | exact withHeap_project heap _
 
@@ -1457,6 +1467,20 @@ private theorem invokeNative_project (rows : CodeRows) (heap : HeapTable) (calle
       cases Dispatch.dispatch rows (.function fn) (.linkedInstance instanceValue :: arguments) heap caller stack with
       | ok => rfl
       | error failure => exact failDispatch_project heap stack failure
+  | classMethodAccess access =>
+    cases access with
+    | getter _ => exact immediateCall_project heap caller stack arguments _ globals rows.project
+    | bound method =>
+      simp only [invokeNative, coreInvokeNative]
+      cases ClassMethod.prepareBound heap.project method arguments with
+      | error failure => exact fail_project heap stack failure
+      | ok prepared =>
+        obtain ⟨fn, owner⟩ := prepared
+        simp only []
+        rw [← Dispatch.dispatch_project rows (.function fn) [owner] heap caller stack]
+        cases Dispatch.dispatch rows (.function fn) [owner] heap caller stack with
+        | ok => rfl
+        | error failure => exact failDispatch_project heap stack failure
   | boundMethod method =>
     simp only [invokeNative, coreInvokeNative]
     cases Class.instanceParts heap.project method.receiver with

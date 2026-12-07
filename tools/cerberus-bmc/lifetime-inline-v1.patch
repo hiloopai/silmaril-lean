@@ -1,0 +1,23 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -106,6 +106,20 @@
+     Stdlib.Option.iter (fun path -> Typed_profile_export.Lifetime.export_lifetime path file st.fn_to_check)
+       (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_TYPED");
+     if Lifetime_join.enabled () then Lifetime_join.prepare file st.fn_to_check;
++    Stdlib.Option.iter (fun path ->
++      let module W = Typed_profile_export.Lifetime in
++      let body = match Pmap.lookup st.fn_to_check file.funs with
++        | Some (Proc (_,_,_,[],b)) -> b | _ -> failwith "reader spine: expected procedure" in
++      let uid = match Lifetime_join.at [0;1;0;1] body with
++        | (Expr (_, Erun _) as run) -> get_id_expr run
++        | _ -> failwith "reader spine: expected Erun" in
++      let inline = match Pmap.lookup uid final_state.inline_expr_map with
++        | Some e -> e | None -> failwith "reader spine: missing inline run" in
++      let output = open_out_bin path in
++      Fun.protect ~finally:(fun () -> close_out output) (fun () ->
++        output_string output (W.node "$bmc_reader_inline" ["1";
++          W.str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"; W.int uid; W.expr inline] ^ "\n")))
++      (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_INLINE_V1");
+     bmc_debug_print 7 "Done BmcSSA phase";
+     put {st with file = file;
+                  inline_pexpr_map = Some final_state.inline_pexpr_map;

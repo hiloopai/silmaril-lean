@@ -1,9 +1,9 @@
 # TLA+ Bags on tagged values
 
 This slice covers `IsABag`, `SetToBag`, bag sum `(+)`, bag difference `(-)`,
-`\sqsubseteq`, `CopiesIn`, `BagIn`, `BagToSet`, `EmptyBag` and
-`BagCardinality` from the pinned standard `Bags` module. `BagUnion`, `SubBag`
-and `BagOfAll` have no checked denotation here.
+`\sqsubseteq`, `CopiesIn`, `BagIn`, `BagToSet`, `EmptyBag`, `BagUnion` and
+`BagCardinality` from the pinned standard `Bags` module. `SubBag` and
+`BagOfAll` have no checked denotation here.
 
 ## Mathematical semantics
 
@@ -25,14 +25,33 @@ counts are equal (`Graph.IsBag.ext`).
 | `B1 (-) B2` | `Graph.bagDiff numeric g h` transcribes the pinned body over arbitrary graphs. Its domain is the set of keys of `g` whose intermediate value `Graph.diffCopies` is greater than zero, and `numeric` decides `-` and `>` on non-integer values. Only keys of `g` remain, for any graphs. On bags the result is a bag and counts subtract pointwise, truncated at zero. A key remains exactly when `h` has fewer copies of it, a key absent from `h` keeps its count, `(g (+) h) (-) h = g` and `g (-) g = EmptyBag`. |
 | `B1 \sqsubseteq B2` | `Graph.Subbag numeric g h` transcribes the pinned body: `DOMAIN g` is contained in `DOMAIN h` and each output of `g` is `\leq` the output of `h` at that key. On bags it holds exactly when every count of `g` is at most the count of `h`. A difference is below its left operand, an operand is below a bag sum, and the relation is antisymmetric on bags. |
 | `BagCardinality(B)` | `Graph.bagCardinality` is the total count on a bag with a finite domain and `none` otherwise. `SetToBag` of a finite set has the set's cardinality, `EmptyBag` has `0`, and bag sum adds cardinalities. |
-| `Sum` and `DSum` | `Graph.partialCount g s` sums the counts over the members of `s`. On every finite set it satisfies the `DSum` recursion of the pinned `LOCAL Sum` body for any fixed choice policy. Any solution of that recursion over the subsets of a finite domain agrees with it on that domain. |
+| `Sum` and `DSum` | `Graph.partialCount g s` sums the counts over the members of `s`. On every finite set it satisfies the `DSum` recursion of the pinned `LOCAL Sum` body for any fixed choice policy. Any solution of that recursion over the subsets of a finite domain agrees with it on that domain. `partialCount_value_reference` and `partialCount_value_unique` state the same on tagged values with Naturals `+`, for a graph that stores natural numbers on the set. |
+| `BagUnion(S)` | `SetData.bagUnion s` has domain `bagSupport s`, the union of the members' domains, and stores `(copiesFamily s e).partialCount s` at each key, where `copiesFamily s e` is `[B \in S \|-> IF BagIn(e, B) THEN B[e] ELSE 0]`. The guarded domain `IsFiniteBagFamily` is a finite set of bags; a member's domain may be infinite. There the result is a bag, and `bagUnion_reference` and `bagUnion_reference_unique` show that the stored value is exactly the value of the `Sum` recursion, for any `numeric` and choice policy. `count_bagUnion` is the pointwise characterization: the count of `e` is the sum of `g.count e` over the distinct member graphs `g`. A key in no member has count `0` for any family. `BagUnion({}) = EmptyBag`, `BagUnion({B}) = B`, `BagUnion({B, B}) = B`, two distinct bags unite to `B1 (+) B2`, and adding a new bag to a finite family adds it with `(+)`. |
 
 `Value.bagCardinality invalid` returns a tagged integer exactly when
 `Graph.bagCardinality` is defined. Otherwise it returns
 `invalid .bagCardinality v` with the original operand, including for
 non-functions, outputs that are not positive integers and infinite domains.
 The policy is fixed across valuations. The reference leaves the infinite
-case unspecified. Pinned TLC raises an error on non-bags, while the Lean
+case unspecified.
+
+`Value.bagUnion invalid v` returns `SetData.bagUnion s` exactly when `v` is a
+finite set `s` of bags, and `invalid .bagUnion v` otherwise: for non-sets,
+sets with a member that is not a bag, and infinite families. For an infinite
+family the domain `UNION {BagToSet(B) : B \in S}` is known, but `Sum` over an
+infinite domain is the `CHOOSE` of a recursive function equation (book §6.3)
+that never reaches `{}`. Every `DSum` that adds a constant to an infinite
+set's partial sums solves it, so the value is not determined, and the Lean
+interpretation does not assign one. On a finite family whose members are
+functions with integer outputs, such as a zero multiplicity, the pinned body
+is determined but the operand is outside the bag contract, so it also takes
+the policy, as `BagCardinality` does.
+
+The book's Fig. 18.3 writes the `BagUnion` summand as `CopiesIn(e, B)`, which
+expands to the pinned `IF BagIn(e, B) THEN B[e] ELSE 0`. Its prose example
+`BagUnion({B1, B2, B3}) = B1 (+) B2 (+) B3` holds for distinct bags. Equal
+bags are one set member, so `BagUnion({B, B}) = B`.
+[Book §18.3 operator table](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=360) · [Fig. 18.3](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=361) Pinned TLC raises an error on non-bags, while the Lean
 interpretation applies the policy.
 
 Bag difference subtracts with the pinned Naturals `-`, which the Lean profile
@@ -64,10 +83,17 @@ module. The Lean test parses the pinned bytes through this projection.
 `Checked.lowerState` uses ordinary level-checked collection lowering.
 `SetToBag`, `(+)`, `CopiesIn`, `BagIn`, `BagToSet` and `EmptyBag` expand from
 their own parsed bodies, with the pinned `Naturals` `+` as the only primitive
-they reach. The direct interpretation is bound to the resolved
-`BagCardinality` declaration ID, `Bags` unit 13. Its body calls the
-recursive `LOCAL Sum`, which the collection profile does not lower. The
-`partialCount` theorems tie that interpretation to the `DSum` recursion.
+they reach. The direct interpretations are bound to the resolved
+`BagCardinality` declaration ID, `Bags` unit 13, and `BagUnion`, unit 9.
+Their bodies call the recursive `LOCAL Sum`, which the collection profile does
+not lower. This is not general recursive elaboration: the `DSum` equation
+ranges over `SUBSET DOMAIN f` with a `CHOOSE` element, outside the
+predecessor shape of the named-function profile, and FiniteSets supplies
+finiteness and `Cardinality` but no value fold. The `partialCount` theorems
+tie both interpretations to the `DSum` recursion. For `BagUnion` the test
+module also parses a transcription of units 8 and 9 and requires the pinned
+parsed units to be structurally equal to it, so a changed `Sum` or
+`BagUnion` body fails the gate even if the ID is unchanged.
 Names never select an interpretation. Evaluate with the tagged collection and
 Boolean adapters and `Bags.external policy invalid`.
 
@@ -101,13 +127,18 @@ cover every expansion of the `SetToBag`, `(+)`, `(-)`, `\sqsubseteq` and
 - `Left (-) Left`, `EmptyBag (-) Right` and `[e \in {1} |-> 0] (-) EmptyBag` each equal `EmptyBag`.
 - `Diff \sqsubseteq Left`, `EmptyBag \sqsubseteq Right`, `Right \sqsubseteq Right` and `SetToBag({1}) \sqsubseteq SetToBag(Nat)` hold. `Left \sqsubseteq SetToBag({1, 2, 3})` fails by count alone, and `SetToBag({4}) \sqsubseteq Left` by domain alone.
 - `IsABag` holds of `Left`, `EmptyBag` and `Diff`, and fails for `[e \in {1} |-> 0]` and `[e \in {1} |-> TRUE]`. `[e \in {1} |-> 0] \sqsubseteq EmptyBag` is `FALSE` by the pinned body, since the domain is not contained. `IsABag(TRUE)` reduces to the exact `DOMAIN` and collection policy calls, and is `FALSE` whenever the numeric policy's `DOMAIN TRUE` is a set.
-- Same-named declarations from another module named `Bags` keep their own bodies, including `IsABag`, `(-)` and `\sqsubseteq`. A signature-only `Bags` lacks admission, a caller entry cannot replace the reserved module, and `BagUnion` fails lowering at `LOCAL Sum`.
+- With `UnionA == SetToBag({1, 2})` and `UnionB == SetToBag({2, 3}) (+) SetToBag({2})`, `Union == BagUnion({UnionA, UnionB, EmptyBag})` counts `1` once, `2` three times (overlap), `3` once and has no `4` (absent from every member). It has `BagCardinality` 5, is a bag and equals `UnionA (+) UnionB`.
+- `BagUnion({UnionA, UnionA}) = UnionA` and differs from `UnionA (+) UnionA`. `BagUnion({}) = EmptyBag`, `BagUnion({EmptyBag}) = EmptyBag` and `BagUnion({UnionB}) = UnionB`.
+- `CopiesIn(1, BagUnion({SetToBag(Nat), UnionA})) = 2`: a finite family may contain a bag with an infinite domain.
+- `BagUnion(TRUE)`, `BagUnion({[e \in {1} |-> 0], UnionA})`, `BagUnion({TRUE})` and the infinite family `BagUnion({SetToBag({n}) : n \in Nat})` each return the fixed policy on the original operand.
+- A fixture-level `Sum(f) == 0` keeps its own body and does not affect `BagUnion`.
+- Same-named declarations from another module named `Bags` keep their own bodies, including `IsABag`, `(-)`, `\sqsubseteq` and `BagUnion`. A signature-only `Bags` lacks admission, a caller entry cannot replace the reserved module, and `BagOfAll` fails lowering at `LOCAL Sum`.
 
 The module also audits the transitive axioms of these results and the
 public laws. The optional Java check builds SANY and TLC from the pinned
 archive. SANY accepts both standards, including the trailing text, and the
 fixture. TLC uses its Java overrides for every operator here. It checks the
-27 assertions on which the pinned bodies and the overrides agree, including
+40 assertions on which the pinned bodies and the overrides agree, including
 the zero-multiplicity `(-)` and the two non-bag `IsABag` cases. The script
 also checks these tool differences, none of which the Lean interpretation
 models:
@@ -120,13 +151,22 @@ models:
   applies the fixed policies.
 - TLC rejects `TRUE (-) EmptyBag` because its first argument is not a bag.
 - TLC's `SetToBag` rejects `Nat`, so TLC cannot check
-  `SetToBag({1}) \sqsubseteq SetToBag(Nat)`.
+  `SetToBag({1}) \sqsubseteq SetToBag(Nat)` or
+  `CopiesIn(1, BagUnion({SetToBag(Nat), UnionA})) = 2`.
+- TLC's `BagUnion` returns the only member of a singleton unchecked, so
+  `BagUnion({TRUE})` is `TRUE`.
+- TLC adds a zero multiplicity like any count, so
+  `BagUnion({[e \in {1} |-> 0], UnionA})` is `UnionA`, as in the pinned body.
+- TLC rejects `BagUnion(TRUE)` (not a finite enumerable set) and cannot
+  enumerate `{SetToBag({n}) : n \in Nat}`.
 [Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagsSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Tests.lean) · [Pins and oracle](../../scripts/tla-bags/check.py) · [Fixture license](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/standard/LICENSE.md)
 
 ## Remaining Bags work
 
-`BagUnion`, `BagOfAll` and the general `Sum` call the recursive `LOCAL Sum`,
-and `SubBag` uses its own recursive `LET` function. Each needs lowering for that recursion
+`BagOfAll` and the general `Sum` call the recursive `LOCAL Sum`,
+and `SubBag` uses its own recursive `LET` function. `BagOfAll` can reuse
+`partialCount_value_unique` with an operator argument, once the primitive
+signature admits one. Each needs lowering for that recursion
 or a direct interpretation with a reference theorem. TLC's error behavior on
 non-bags and the override differences listed under Verification are recorded
 and not modeled.

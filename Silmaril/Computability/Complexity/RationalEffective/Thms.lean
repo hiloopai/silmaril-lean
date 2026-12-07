@@ -17,7 +17,25 @@ namespace Silmaril.Computability.Complexity.ClassSet
 open Silmaril.Proofs.Computability.Complexity
 
 @[simp] theorem mem_computablePredClass {L : NatSet} :
-    L ∈ computablePredClass ↔ ComputablePred (· ∈ L) := Iff.rfl
+    L ∈ computablePredClass ↔ ComputablePred (· ∈ L) := by
+  exact computableSet_iff_pred
+
+theorem computablePredClass_eq_COMPUTABLE : computablePredClass = COMPUTABLE := rfl
+
+theorem mem_NatCOMPUTABLE_iff {L : NatSet} :
+    L ∈ NatCOMPUTABLE ↔ ComputablePred (· ∈ L) :=
+  mem_computablePredClass
+
+theorem mem_RatCOMPUTABLE_iff {S : RatSet} :
+    S ∈ RatCOMPUTABLE ↔ decodeRat ⁻¹' S ∈ COMPUTABLE := Iff.rfl
+
+theorem mem_RatCOMPUTABLE_pred_iff {S : RatSet} :
+    S ∈ RatCOMPUTABLE ↔ ComputablePred (fun n => n ∈ decodeRat ⁻¹' S) := by
+  rw [mem_RatCOMPUTABLE_iff]
+  exact computableSet_iff_pred
+
+@[simp] theorem realIn_COMPUTABLE_iff {x : ℝ} :
+    RealIn decodeRat COMPUTABLE x ↔ natCut decodeRat x ∈ COMPUTABLE := Iff.rfl
 
 /-- Preimage along a computable function preserves computable languages. -/
 theorem preimageClosed_computablePredClass {f : Nat → Nat} (hf : Computable f) :
@@ -30,7 +48,10 @@ theorem sectionClosed_computablePredClass : Family.SectionClosed computablePredC
 
 theorem uniform_computablePredClass_iff {F : Family} :
     Family.Uniform computablePredClass F ↔ Family.UniformComputable F :=
-  Family.uniformComputable_iff_graph.symm
+  by
+    change ComputableSet (Family.graph F) ↔ Family.UniformComputable F
+    rw [computableSet_iff_pred]
+    exact Family.uniformComputable_iff_graph.symm
 
 theorem multiples_uniform : Family.Uniform computablePredClass multiples :=
   uniform_computablePredClass_iff.2 multiples_uniformComputable
@@ -63,7 +84,7 @@ theorem computablePred_natCut_ratCast (r : ℚ) :
   RationalEffective.ratCut_computable r
 
 theorem realIn_ratCast (r : ℚ) : RealIn decodeRat computablePredClass r :=
-  computablePred_natCut_ratCast r
+  computableSet_iff_pred.mpr (computablePred_natCut_ratCast r)
 
 /-! ## Change of presentation -/
 

@@ -1,0 +1,111 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 18934c1..9581073 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -285,6 +285,7 @@ let initialise_solver (solver: Solver.solver) =
+ let bmc_file (file              : unit typed_file)
+              (fn_to_check       : sym_ty)
+              (ail_opt: GenTypes.genTypeCategory AilSyntax.ail_program option) =
++  lifetime_observations := [];
+   let initial_state : BmcM.state =
+     BmcM.mk_initial_state file fn_to_check ail_opt in
+   initialise_solver g_solver;
+@@ -413,6 +414,11 @@ let bmc_file (file              : unit typed_file)
+         print_endline (Model.to_string model)
+       end);
+     let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
++    List.iter (fun (aid1,aid2,_,terms) -> List.iter (fun (name,e) ->
++      let value = match Model.eval model e false with
++        | None -> "<unavailable>" | Some v -> Expr.to_string v in
++      Printf.eprintf "LIFETIME preblock-model %d %d %s %S\n%!" aid1 aid2 name value
++    ) terms) !lifetime_observations;
+     (* Extract executions *)
+     let (exec_output_str, dots, race_free) =
+       (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
+@@ -449,10 +455,23 @@ let bmc_file (file              : unit typed_file)
+       (* Actually check for VCS *)
+       let vcs = List.map fst
+         ((Option.get final_state.vcs) @ (Option.get final_state.mem_vcs)) in
+-      Solver.assert_and_track
+-        g_solver
+-        (Expr.simplify (mk_not (mk_and vcs)) None)
+-        (Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort);
++      (* Preserve OCaml's right-to-left evaluation of the pinned call. *)
++      let tracker = Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort in
++      let tracked = Expr.simplify (mk_not (mk_and vcs)) None in
++      Solver.assert_and_track g_solver tracked tracker;
++      if !lifetime_observations <> [] then begin
++        let assertions = Solver.get_assertions g_solver in
++        let last_matches = match List.rev assertions with
++          | last :: _ -> Expr.equal last (Boolean.mk_implies g_ctx tracker tracked)
++          | [] -> false in
++        Printf.eprintf "LIFETIME tracked-assertion last-slot=%d matches=%b\n%!"
++          (List.length assertions - 1) last_matches
++      end;
++      List.iter (fun (aid1,aid2,vc,_) ->
++        List.iteri (fun slot e -> if Expr.equal e vc then
++          Printf.eprintf "LIFETIME installed-input slot=%d load=%d kill=%d tracker=%S\n%!"
++            slot aid1 aid2 (Expr.to_string tracker)) vcs
++      ) !lifetime_observations;
+       bmc_debug_print 1 "==== Checking VCS";
+       begin match Solver.check g_solver [] with
+       | SATISFIABLE ->
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+index d8f85e2..90f6f2a 100644
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -1049,7 +1049,7 @@ module MemoryModelCommon = struct
+                       )
+                       exec.actions in
+       let candidates = cartesian_product candidate_heads kills in
+-      List.map (fun (a1,a2) ->
++      let vcs = List.map (fun (a1,a2) ->
+         let (e1,e2) = (z3action a1, z3action a2) in
+         (mk_not (mk_and [fns.getGuard e1
+                         ;fns.getGuard e2
+@@ -1059,6 +1059,28 @@ module MemoryModelCommon = struct
+                         ]),
+          VcDebugStr ("UB: outside lifetime"))
+       ) candidates in
++      (* Read the completed ASTs; do not rebuild any VC or operand. *)
++      if lifetime_trace_enabled () then
++        List.iteri (fun slot ((a1,a2),(vc,_)) ->
++          match get_action a1, get_action a2 with
++          | Load (5, _, C_mem_order NA, ptr1, _, _), Kill (4, _, ptr2) ->
++              let only e = match Expr.get_args e with
++                | [x] -> x | _ -> failwith "lifetime observer: expected one argument" in
++              (match Expr.get_args (only vc) with
++               | [g1;g2;_;neg_hb;shared] ->
++                   let (aid1,aid2) = (5,4) in
++                   let terms = ["event.load",only g1; "event.kill",only g2;
++                                "guard.load",g1; "guard.kill",g2;
++                                "pointer.load",ptr1; "pointer.kill",ptr2;
++                                "hb.forward",only neg_hb; "provenance.intersection",shared; "vc",vc] in
++                   lifetime_observations := (aid1, aid2, vc, terms) :: !lifetime_observations;
++                   Printf.eprintf "LIFETIME initialise slot=%d load=%d kill=%d\n%!" slot aid1 aid2;
++                   List.iter (fun (name,e) -> Printf.eprintf "LIFETIME term %d %d %s %S\n%!"
++                     aid1 aid2 name (Expr.to_string e)) terms
++               | _ -> failwith "lifetime observer: expected five conjuncts")
++          | _ -> ()
++        ) (List.combine candidates vcs);
++      vcs in
+
+     let free_of_nondynamic_alloc_vcs =
+       List.map (fun a ->
+diff --git a/backend/bmc/bmc_utils.ml b/backend/bmc/bmc_utils.ml
+index 98c1ef1..a50d467 100644
+--- a/backend/bmc/bmc_utils.ml
++++ b/backend/bmc/bmc_utils.ml
+@@ -18,6 +18,12 @@ type vc_debug =
+
+ type bmc_vc = Expr.expr * vc_debug
+
++(* Disposable observer; retain actual ASTs, not terms rebuilt from labels. *)
++let lifetime_trace_enabled () = Sys.getenv_opt "CERBERUS_LIFETIME_V1" = Some "1"
++
++let lifetime_observations :
++  (int * int * Expr.expr * (string * Expr.expr) list) list ref = ref []
++
+
+ (* ========== Z3 ALIASES ============= *)
+ let mk_sym = Symbol.mk_string g_ctx

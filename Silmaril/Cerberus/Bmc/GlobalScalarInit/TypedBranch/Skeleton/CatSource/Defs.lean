@@ -192,6 +192,18 @@ variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstrea
 its typed carrier. This neither asserts satisfaction nor chooses sources. -/
 def check (_ : ExactRf.Linked s m r) (c : Capture) : Bool := commonPrefix c r && checkTrees c
 
+/-- Check the completed, pinned `coh` inventory while retaining every entry
+required by the selected source-elimination receipt. The supplemental slots
+are checked against the fixed six-action GenericModel interval. This checks
+coverage and typed roots, not satisfaction or closure of `hb`. -/
+def checkCohCoverage (l : ExactRf.Linked s m r) (c : Capture) : Bool :=
+  let supplemental := fun (e : Entry) => e.key == "coh" && [0,2,5].contains e.fromAid
+  let slots := c.entries.filterMap (fun e => e.slots.map Prod.fst)
+  check l { c with entries := c.entries.filter (fun e => !supplemental e) } &&
+  slots == slots.eraseDups && (c.entries.filter (·.key == "coh")).length == 6 &&
+  (List.range 6).all fun i => (c.find "coh" i i).any fun e =>
+    e.slots == some (408+i,410+i) && checkEntry c e
+
 structure Linked (l : ExactRf.Linked s m r) (c : Capture) : Type where
   checked : check l c = true
 

@@ -3,6 +3,7 @@ module
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.ReadBinding.Guard.Linked.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Defs
+import Mathlib.Tactic.FinCases
 import tests.cerberus.BmcWritePayloadSemantics
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Defs
 meta import tests.cerberus.BmcWritePayloadSemantics
@@ -33,8 +34,42 @@ private def sample (z : Int) (result : Loaded) (gi ri : Event) (alternate : Bool
       specifiedArray := fun _ i => .integer (.specified (i+789))
       wrongArrayContents := fun _ _ => .other 82 } }
 
+-- Independent finite operand table for the pinned true arm. These facts do
+-- not evaluate the RF root; the chosen source varies on both actual roots.
+private def scalarPayload (i : Event) : Loaded :=
+  if i == 0 then .unspecified WritePayload.Semantics.signedInt else
+  .specified (if i == 1 then 17 else if i == 3 then 23 else 607)
+
+private def scalarRead (i : Event) : Loaded := .specified (if i == 2 then 17 else 23)
+
+private def scalarWitness (source : Event) : Silmaril.Cerberus.Bmc.BaseWitness.Witness Branch.Rows :=
+  ⟨fun i => if i == 2 || i == 5 then .load else .store, fun _ _ => true, fun _ => source,
+    fun i => i.val, ⟨(· == 0), fun _ _ => false, fun _ => true, fun _ => some true,
+      fun i s => decide (scalarRead i = scalarPayload s)⟩⟩
+
+private def scalarActive (i : Event) : Bool := i != 4
+
+private def scalarSample (source : Event) := sample 17 (.specified 23) source source false
+
+private theorem scalarSpecialization (r : Read) (source : Event) :
+    ScalarReadSpecializes (scalarSample source) r source (scalarWitness source) scalarActive := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, scalarRead (readEvent r), ?_, ?_, ?_, ?_⟩
+  all_goals
+    first
+    | (fin_cases r <;> fin_cases source <;> decide +kernel)
+    | intro h
+      refine ⟨scalarPayload source, ?_, ?_, ?_⟩
+      · have value : typeAt source = .store →
+            (scalarSample source).write.wval source.val = WritePayload.Semantics.LoadedTy.int (scalarPayload source) := by
+          fin_cases source <;> decide +kernel
+        exact value h
+      · fin_cases r <;> fin_cases source <;> decide +kernel
+      · intro _
+        rfl
+
 private def checkSample (z : Int) (result : Loaded) (gi ri : Event)
-    (alternate : Bool := false) (mutate : Valuation → Valuation := id) : Option (Bool × Bool) := do
+    (alternate : Bool := false) (mutate : Valuation → Valuation := id)
+    (checkScalarTable : Bool := false) : Option (Bool × Bool) := do
   let c ← TypedBranch.decode (include_str "fixtures/global-reader-branch-typed-v1.sexp")
   let u ← (Branch.SkeletonV1.decode (include_str "fixtures/global-reader-branch-skeleton-v1.sexp")).toOption
   let p ← TypedBranch.Skeleton.decode (include_str "fixtures/global-reader-branch-provenance-v1.sexp")
@@ -55,6 +90,18 @@ private def checkSample (z : Int) (result : Loaded) (gi ri : Event)
   let write ← WritePayload.Semantics.attach lw
   let lr ← ExactRf.link joint m rf
   let attached ← ExactRf.Semantics.attach lr
+  if checkScalarTable then
+    let roots ← rf.ast.groups.lookup "rf"
+    if roots.map (fun p => (p.aid, p.genericSlot, p.queueSlot)) != [(2,180,182),(5,181,183)] then
+      none else pure ()
+    let localBits := fun r : Read => List.ofFn fun src => (scalarWitness src).checkRead scalarActive (readEvent r)
+    let _correspondence := fun (r : Read) (src : Event) =>
+      attached.scalarReadCheck_iff _ r src _ _ (scalarSpecialization r src)
+    let observed := fun r : Read => List.ofFn fun src : Event =>
+      decide (evalTerm (scalarSample src) rf "rf" (readEvent r) = some (.bool true))
+    if localBits 0 != [true,true,false,false,false,false] ||
+        localBits 1 != [true,false,false,true,false,false] ||
+        observed 0 != localBits 0 || observed 1 != localBits 1 then none else pure ()
   let v := mutate (sample z result gi ri alternate)
   let setup := decide (GuardBinding.Semantics.observe v.guard b.min.term = some (.bool true)) &&
     decide (GuardBinding.Semantics.observe v.guard b.max.term = some (.bool true))
@@ -71,6 +118,7 @@ private def checkSample (z : Int) (result : Loaded) (gi ri : Event)
     else return (true,false)
   else return (false, decide (Holds v rf))
 
+#guard checkSample 17 (.specified 23) 1 3 (checkScalarTable := true) == some (true,true)
 #guard checkSample 17 (.specified 23) 1 3 == some (true,true)
 #guard checkSample 17 (.specified 23) 1 3 true == some (true,true)
 -- False branch: the isolated RF obligations allow the initial write to
