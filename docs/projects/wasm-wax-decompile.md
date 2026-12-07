@@ -2035,6 +2035,24 @@ and `bRep` in the kernel.
 
 The exact-bytes fixpoint (re-encoding the recovered module) is a separate slice.
 
+### The rotation-free `BTree` exact-bytes fixpoint (`BTreeBytesFixpoint`)
+
+`bMod_bytes_fixpoint` is a chain of production stages that ends in the same bytes it started
+from:
+
+* the production encoder writes `bs`;
+* `decompileBytes` gives `bAst t e`;
+* render and `parseString` give `p`;
+* `compileCore p` gives a module `m` with `m = bMod t e`;
+* re-encoding `m` gives the same `bs`.
+
+The premises are `e.NoRot`, the shared fuel bound `e.depth + 2 ≤ Lower.dispatchFuel`, and the
+encoder's code-section bound `e.encBound + 16 < 2 ^ 32`. `bMod_bytes_fixpoint_representatives`
+checks it in the kernel on `bRight`, `bBody` and `bRep`.
+
+The fixpoint covers encoder-produced bytes only; it says nothing about other `Encodes` forms. It
+makes no semantic claim.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
