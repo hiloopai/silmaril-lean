@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerDriverConst.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstWitness.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerLit.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerPostFunc.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerPost.Thms
@@ -20,7 +21,7 @@ public import Silmaril.Wasm.Wax.Full.Relocate.Defs
    never inspect a location, so each closes as on `constAst b`.
 2. `constFieldCtxAt b ls` agrees with `constFieldCtx b` on `cfg`, `info` and `lanes`.
 3. `lowerModuleAll_constAstAt_of`: the driver returns `constLowered (intSpelling b)` from the
-   located elaboration witness.
+   located elaboration witness, discharged by `constElabWitnessAt_holds`.
 4. Relocation inversion (`*_inv`, `constAstAt_of_reloc`): a module equal to `constAst b` up to
    locations is `constAstAt b ls` for some `ls`, its hints empty.
 -/
@@ -171,11 +172,6 @@ theorem ctx_info (b : BitVec 32) (ls : ConstLocs) : (constFieldCtxAt b ls).info 
 theorem ctx_lanes (b : BitVec 32) (ls : ConstLocs) : (constFieldCtxAt b ls).lanes = (constFieldCtx b).lanes := rfl
 
 
-theorem constElabWitness_iff (b : BitVec 32) :
-    Task.constElabWitnessAt b Loc.dummy Loc.dummy Loc.dummy Loc.dummy ↔ Task.constElabWitness b := by
-  unfold Task.constElabWitnessAt Task.constElabWitness
-  rw [intLitAt_dummy]
-
 theorem lowerFuncWith_at (b : BitVec 32) (lfi lft lv lsp : Loc) (store : Elab.Store) (op : Located UnOp)
     (a ai : Annot) (h hi : Hints) (hop : op.desc = .neg) (hh : Lower.Hints.isEmpty h = true)
     (hT : (constTyping b store).valType? (typedIntLeaf b a ai h hi) = some .i32) :
@@ -198,7 +194,7 @@ theorem guarded_at (lv lsp : Loc) : Lower.guardedExportFields .func "f_0" [expor
   with_unfolding_all rfl
 
 theorem lowerModuleAll_constAstAt_of (b : BitVec 32) (ls : ConstLocs)
-    (hW : Task.constElabWitnessAt b ls.fnField ls.lo ls.lop ls.li) :
+    (hW : ConstElabWitnessAt b ls.fnField ls.lo ls.lop ls.li) :
     Lower.lowerModuleAll (constAstAt b ls) {} =
       .ok (constLowered (Decompile.Literal.intSpelling b),
         [.leaf 0, .func 0 (Lower.stmtNodes (fun _ _ => none) [])], true, [], []) := by
@@ -336,24 +332,29 @@ theorem constAstAt_of_reloc (b : BitVec 32) {p : Module Loc}
     exact ⟨⟨l1, le, tl, l2, xl, tl', lv, asp, lo, lo, lo⟩, by simp [constAstAt, intLitAt, exportRunAt, hneg]⟩
 
 
-theorem lowerModuleAll_constAst_of (b : BitVec 32) (hW : Task.constElabWitness b) :
+theorem lowerModuleAll_constAstAt (b : BitVec 32) (ls : ConstLocs) :
+    Lower.lowerModuleAll (constAstAt b ls) {} =
+      .ok (constLowered (Literal.intSpelling b),
+        [.leaf 0, .func 0 (Lower.stmtNodes (fun _ _ => none) [])], true, [], []) :=
+  lowerModuleAll_constAstAt_of b ls (constElabWitnessAt_holds b _ _ _ _)
+
+theorem lowerModuleAll_constAst (b : BitVec 32) :
     Lower.lowerModuleAll (constAst b) {} =
       .ok (constLowered (Literal.intSpelling b),
         [.leaf 0, .func 0 (Lower.stmtNodes (fun _ _ => none) [])], true, [], []) := by
   rw [← constAstAt_dummy]
-  exact lowerModuleAll_constAstAt_of b .dummy ((constElabWitness_iff b).mpr hW)
+  exact lowerModuleAll_constAstAt b .dummy
 
-theorem lowerModule_constAstAt_of (b : BitVec 32) (ls : ConstLocs)
-    (hW : Task.constElabWitnessAt b ls.fnField ls.lo ls.lop ls.li) :
+theorem lowerModule_constAstAt (b : BitVec 32) (ls : ConstLocs) :
     Lower.lowerModule (constAstAt b ls) = .ok (constLowered (Literal.intSpelling b)) := by
   unfold Lower.lowerModule Lower.lowerModuleProv
-  rw [lowerModuleAll_constAstAt_of b ls hW]
+  rw [lowerModuleAll_constAstAt b ls]
   rfl
 
-theorem lowerModule_constAst_of (b : BitVec 32) (hW : Task.constElabWitness b) :
+theorem lowerModule_constAst (b : BitVec 32) :
     Lower.lowerModule (constAst b) = .ok (constLowered (Literal.intSpelling b)) := by
   rw [← constAstAt_dummy]
-  exact lowerModule_constAstAt_of b .dummy ((constElabWitness_iff b).mpr hW)
+  exact lowerModule_constAstAt b .dummy
 
 theorem parseString_constText_constAstAt (b : BitVec 32) :
     ∃ ls, parseString (constText b) = .ok (constAstAt b ls) := by
@@ -367,29 +368,27 @@ theorem parseString_constText_constAstAt (b : BitVec 32) :
     obtain ⟨ls, rfl⟩ := constAstAt_of_reloc b hr
     exact ⟨ls, rfl⟩
 
-theorem lowerModule_parse_of (b : BitVec 32)
-    (hW : ∀ lf lo lop li, Task.constElabWitnessAt b lf lo lop li) (p : Module Loc)
+theorem lowerModule_parse (b : BitVec 32) (p : Module Loc)
     (hp : parseString (constText b) = .ok p) :
     Lower.lowerModule p = .ok (constLowered (Literal.intSpelling b)) := by
   obtain ⟨ls, hls⟩ := parseString_constText_constAstAt b
   rw [hp] at hls
   cases hls
-  exact lowerModule_constAstAt_of b ls (hW _ _ _ _)
+  exact lowerModule_constAstAt b ls
 
-theorem compileCore_constAst_of (b : BitVec 32) (hW : Task.constElabWitness b) :
+theorem compileCore_constAst (b : BitVec 32) :
     RoundTrip.compileCore (constAst b) = .ok (constI32 b) := by
-  rw [compileCore_eq, lowerModule_constAst_of b hW]
+  rw [compileCore_eq, lowerModule_constAst b]
   have := resolveToCore_constLowered _ _ (Literal.intBits_intSpelling (by decide) b)
   rw [toUInt32_toNat_toBitVec] at this
   exact this
 
-theorem pipeline_constI32_of_witness (b : BitVec 32)
-    (hW : ∀ lf lo lop li, Task.constElabWitnessAt b lf lo lop li) :
+theorem pipeline_constI32_self (b : BitVec 32) :
     RoundTrip.pipeline (constI32 b) = .ok (constI32 b) := by
-  have hlow := lowerModule_constAst_of b ((constElabWitness_iff b).mp (hW _ _ _ _))
+  have hlow := lowerModule_constAst b
   refine pipeline_constI32 b hlow fun p w hp hw => ?_
   rw [hlow] at hw
   cases hw
-  exact lowerModule_parse_of b hW p hp
+  exact lowerModule_parse b p hp
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
