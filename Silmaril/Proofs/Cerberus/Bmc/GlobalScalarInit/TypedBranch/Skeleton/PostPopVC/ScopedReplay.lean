@@ -96,6 +96,14 @@ private theorem get_int (m : Model) (x : SE) :
     intDenote m (getIntTerm x) = (loadedDenote m x).field m.getUnspecifiedInt := by
   simp [getIntTerm,intSort,intDenote]
 
+private theorem pnvi_eq (m : Model) (x y : SE) :
+    eval m (eqTerm pnviSort x y) ↔ pnviDenote m x = pnviDenote m y := by
+  change (if pnviSort = boolSort then _ else equalObjects m pnviSort x y) ↔ _
+  have hb : pnviSort ≠ boolSort := by decide
+  have hi : pnviSort ≠ intSort := by decide
+  have hl : pnviSort ≠ loadedSort := by decide
+  simp [hb,hi,hl,equalObjects]
+
 private theorem recognize (m : Model) (x : SE) : eval m (recognized x) ↔ (loadedDenote m x).isSpecified = true := Iff.rfl
 private theorem negate (m : Model) (x : SE) : eval m (notTerm x) ↔ ¬ eval m x := Iff.rfl
 
@@ -143,6 +151,29 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
         have eq : pair = (localId,localRef) := by simpa using he
         subst pair
         exact ⟨_,localTerm,(negate m _).mpr neg⟩
+      exact at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
+  | pnviTransThree a b c w x y z ha hb hc hr =>
+      have h₁ := (pnvi_eq m _ _).mp (at_parent prior inputs a (by simp [Scoped.Checked.parents])
+        (left_ctx (left_ctx local_)) ha)
+      have h₂ := (pnvi_eq m _ _).mp (at_parent prior inputs b (by simp [Scoped.Checked.parents])
+        (right_ctx (left_ctx local_)) hb)
+      have h₃ := (pnvi_eq m _ _).mp (at_parent prior inputs c (by simp [Scoped.Checked.parents])
+        (right_ctx local_) hc)
+      exact ⟨_,hr,(pnvi_eq m w z).mpr (h₁.trans (h₂.trans h₃))⟩
+  | pnviDisjoint e prov addr hp hr =>
+      have h := (pnvi_eq m _ _).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp)
+      change Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Body1.Pointer.allocated
+        (intDenote m prov) (pnviAddrDenote m addr) = .null at h
+      cases h
+  | dischargeNot e x localId localRef only hlocal hp hr =>
+      refine ⟨_,hr,(negate m x).mpr ?_⟩
+      intro hx
+      have loc : Context.Holds ns m e.entry.context := by
+        rw [only]
+        intro pair he
+        have eq : pair = (localId,localRef) := by simpa using he
+        subst pair
+        exact ⟨_,hlocal,hx⟩
       exact at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
   | iffTrue e x hp hr =>
       exact ⟨_,hr,(bool_eq m _ _).mpr ⟨fun _ => trivial, fun _ => at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp⟩⟩
@@ -200,7 +231,7 @@ theorem validate_table {dag asserted table : ByteArray} {r : Scoped.Result} {m :
     | none => simp [Scoped.validate,hp,ha] at h
     | some a =>
       by_cases ac : Asserted.check p a = true ∧ loadedSchema ∈ p.packet.datatypes
-      · cases hd : Scoped.decode p.nodes table with
+      · cases hd : Scoped.decode p table with
         | none => simp [Scoped.validate,hp,ha,ac,hd] at h
         | some data =>
           obtain ⟨ns,rows,goal⟩ := data

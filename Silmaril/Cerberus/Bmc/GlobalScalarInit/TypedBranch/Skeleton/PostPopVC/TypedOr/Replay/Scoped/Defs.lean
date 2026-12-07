@@ -57,6 +57,10 @@ inductive Rule where
   | getIntCongr (premise : Nat)
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
+  | pnviHypothesis
+  | pnviTransThree (first second third : Nat)
+  | pnviDisjoint (premise : Nat)
+  | dischargeNot (premise : Nat)
   | iffTrue (premise : Nat)
   | rewriteEqTrue
   | mp (fact relation : Nat)
@@ -73,6 +77,11 @@ def rule : SE → Option Rule
   | .list [.atom "get-int-congr", p] => .getIntCongr <$> TypedOr.nat p
   | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
   | .list [.atom "specified-conflict", h, e] => return .specifiedConflict (← TypedOr.nat h) (← TypedOr.nat e)
+  | .list [.atom "pnvi-hypothesis"] => some .pnviHypothesis
+  | .list [.atom "pnvi-trans-three", a,b,c] =>
+      return .pnviTransThree (← TypedOr.nat a) (← TypedOr.nat b) (← TypedOr.nat c)
+  | .list [.atom "pnvi-disjoint", p] => .pnviDisjoint <$> TypedOr.nat p
+  | .list [.atom "discharge-not", p] => .dischargeNot <$> TypedOr.nat p
   | .list [.atom "discharge-one", p] => .dischargeOne <$> TypedOr.nat p
   | .list [.atom "iff-true", p] => .iffTrue <$> TypedOr.nat p
   | .list [.atom "rewrite-eq-true"] => some .rewriteEqTrue
@@ -103,9 +112,10 @@ def extendConnective (ns : Array Node) (op : String) (k : SE) (refs : List SE) :
   return ns.push ⟨boolSort,key,ids,weight,.list [boolSort,key,.list (args.map Node.expanded)]⟩
 
 /-- Extension operands are earlier typed references, including earlier Boolean
-extensions. The one accessor extension borrows a head from an installed
-application. No declarations, recognizers, constructors or atoms are minted. -/
-def extend (base ns : Array Node) : SE → Option (Array Node)
+extensions. The accessor extension borrows a head from an installed
+application; the only constructor extension is the exact nullary PNVI null
+role, used by the schema-checked disjointness step. -/
+def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
   | t@(.list [.atom "eq", _, _, _]) => Replay.extend ns ns t
   | .list [.atom "get-int", k, head, arg] => do
       guard ((← TypedOr.nat k) == ns.size)
@@ -115,6 +125,9 @@ def extend (base ns : Array Node) : SE → Option (Array Node)
       guard (source.ty == intSort && source.key == getIntKey && n.ty == loadedSort &&
         n.key == specifiedCtor && n.weight < 65536)
       return ns.push ⟨intSort,getIntKey,[i],n.weight + 1,getIntTerm n.expanded⟩
+  | .list [.atom "pnvi-null", k] => do
+      guard (pnvi && (← TypedOr.nat k) == ns.size)
+      return ns.push ⟨pnviSort,pnviNull,[],1,pnviNullTerm⟩
   | .list [.atom "not", k, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let i ← TypedOr.nat r
@@ -126,7 +139,7 @@ def extend (base ns : Array Node) : SE → Option (Array Node)
   | .list (.atom "implies" :: k :: refs) => extendConnective ns "implies" k refs
   | _ => none
 
-def decode (base : Array Node) (bytes : ByteArray) : Option (Array Node × List Row × Nat) := do
+def decode (p : LinkedPacket) (bytes : ByteArray) : Option (Array Node × List Row × Nat) := do
   guard (bytes.size ≤ 65536 && wireBytes bytes)
   let some [.list [.atom "typed-or-scoped-replay-v1", .list [.atom "goal", g],
     .list (.atom "terms" :: terms), .list (.atom "nodes" :: nodes)]] := readForms bytes.data.toList | none
@@ -134,7 +147,12 @@ def decode (base : Array Node) (bytes : ByteArray) : Option (Array Node × List 
     | .list (.atom "get-int" :: _) => true
     | _ => false
   guard (accessorTerms.length ≤ 1)
-  return (← terms.foldlM (extend base) base, ← nodes.mapM row, ← TypedOr.nat g)
+  let pnvi := p.packet.datatypes.contains pnviSchema && p.packet.datatypes.contains pnviAddrSchema
+  let nullTerms := terms.filter fun
+    | .list (.atom "pnvi-null" :: _) => true
+    | _ => false
+  guard (nullTerms.length ≤ 1)
+  return (← terms.foldlM (extend pnvi p.nodes) p.nodes, ← nodes.mapM row, ← TypedOr.nat g)
 
 structure Recognizer (ns : Array Node) (ref : Nat) where
   operandRef : Nat
@@ -192,6 +210,19 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       (localTerm : meaning ns localRef = some (notTerm (recognized x)))
       (premise : meaning ns e.entry.ref = some falseTerm)
       (result : meaning ns out = some (recognized x)) : Checked p ns prev out []
+  | pnviTransThree (a b c : Parent prev) (w x y z : SE)
+      (first : meaning ns a.entry.ref = some (eqTerm pnviSort w x))
+      (second : meaning ns b.entry.ref = some (eqTerm pnviSort x y))
+      (third : meaning ns c.entry.ref = some (eqTerm pnviSort y z))
+      (result : meaning ns out = some (eqTerm pnviSort w z)) :
+      Checked p ns prev out (a.entry.context ++ b.entry.context ++ c.entry.context)
+  | pnviDisjoint (e : Parent prev) (prov addr : SE)
+      (premise : meaning ns e.entry.ref = some (eqTerm pnviSort (pnviAllocatedTerm prov addr) pnviNullTerm))
+      (result : meaning ns out = some falseTerm) : Checked p ns prev out e.entry.context
+  | dischargeNot (e : Parent prev) (x : SE) (localId localRef : Nat)
+      (only : e.entry.context = [(localId,localRef)]) (localTerm : meaning ns localRef = some x)
+      (premise : meaning ns e.entry.ref = some falseTerm)
+      (result : meaning ns out = some (notTerm x)) : Checked p ns prev out []
   | iffTrue (e : Parent prev) (x : SE)
       (premise : meaning ns e.entry.ref = some x)
       (result : meaning ns out = some (eqTerm boolSort x trueTerm)) : Checked p ns prev out e.entry.context
@@ -207,7 +238,9 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
 def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
   | .hyp .. | .rewriteTrue .. | .getIntReduce .. => []
-  | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e .. => [e.ordinal]
+  | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e ..
+  | .pnviDisjoint e .. | .dischargeNot e .. => [e.ordinal]
+  | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
   | .conflict e f .. | .mp e f .. => [e.ordinal,f.ordinal]
   | .propositional ps .. => ps.map fun e => e.parent.ordinal
 
@@ -226,6 +259,49 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
   let out := r.conclusion
   guard (r.ordinal > 0 && r.ordinal < a.proofNodes && (prev.lookup r.ordinal).isNone)
   match r.rule with
+  | .pnviHypothesis => do
+      let q ← equality ns r.conclusion
+      guard (q.sort == pnviSort && q.left == pnviNullTerm)
+      return ⟨_, .hyp r.ordinal⟩
+  | .pnviTransThree i j k => do
+      let a ← parent prev i
+      let b ← parent prev j
+      let c ← parent prev k
+      let w ← equality ns a.entry.ref
+      let x ← equality ns b.entry.ref
+      let y ← equality ns c.entry.ref
+      let z ← equality ns r.conclusion
+      guard (w.rightRef == x.leftRef && x.rightRef == y.leftRef &&
+        w.leftRef == z.leftRef && y.rightRef == z.rightRef)
+      if h : meaning ns a.entry.ref = some (eqTerm pnviSort w.left w.right) ∧
+          meaning ns b.entry.ref = some (eqTerm pnviSort w.right x.right) ∧
+          meaning ns c.entry.ref = some (eqTerm pnviSort x.right y.right) ∧
+          meaning ns r.conclusion = some (eqTerm pnviSort w.left y.right) then
+        some ⟨_, .pnviTransThree a b c w.left w.right x.right y.right h.1 h.2.1 h.2.2.1 h.2.2.2⟩
+      else none
+  | .pnviDisjoint i => do
+      guard (p.packet.datatypes.contains pnviSchema && p.packet.datatypes.contains pnviAddrSchema)
+      let e ← parent prev i
+      let q ← equality ns e.entry.ref
+      let ctor ← ns[q.leftRef]?
+      let [pRef,aRef] := ctor.kids | none
+      let prov ← ns[pRef]?
+      let addr ← ns[aRef]?
+      guard (ctor.key == pnviAllocated && prov.ty == intSort && addr.ty == pnviAddrSort)
+      if h : meaning ns e.entry.ref = some (eqTerm pnviSort (pnviAllocatedTerm prov.expanded addr.expanded)
+          pnviNullTerm) ∧ meaning ns r.conclusion = some falseTerm then
+        some ⟨_, .pnviDisjoint e prov.expanded addr.expanded h.1 h.2⟩
+      else none
+  | .dischargeNot i => do
+      let e ← parent prev i
+      let [(n,ref)] := e.entry.context | none
+      let x ← meaning ns ref
+      let out ← ns[r.conclusion]?
+      guard (out.kids == [ref])
+      if h : e.entry.context = [(n,ref)] ∧ meaning ns ref = some x ∧
+          meaning ns e.entry.ref = some falseTerm ∧ meaning ns r.conclusion = some (notTerm x) then
+        some ⟨[], .dischargeNot e x n ref h.1 h.2.1 h.2.2.1 h.2.2.2⟩
+      else none
   | .getIntReduce => do
       let q ← equality ns r.conclusion
       let x ← getIntOperand ns q.rightRef
@@ -357,7 +433,7 @@ def validate (dag asserted table : ByteArray) : Option Result := do
   let p ← decodeLinked true dag
   let a ← Asserted.decode asserted
   if Asserted.check p a && p.packet.datatypes.contains loadedSchema then
-    let (ns, rows, goal) ← decode p.nodes table
+    let (ns, rows, goal) ← decode p table
     let t ← run p a ns [] rows
     selectGoal p ns t goal
   else none

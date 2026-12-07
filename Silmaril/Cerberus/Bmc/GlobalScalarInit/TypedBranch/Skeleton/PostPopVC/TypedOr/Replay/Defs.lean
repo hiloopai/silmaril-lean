@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Asserted.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Body1.Defs
 
 /-! Dependency-ordered replay of asserted inputs, conjunction elimination,
 symmetry, and oriented two-parent equality transitivity. No other proof rule
@@ -23,6 +24,24 @@ def specifiedTerm (x : SE) : SE := .list [loadedSort, specifiedCtor, .list [x]]
 def getIntKey : SE := .list [.atom "access", loadedKey, .atom "0", .atom "0"]
 def getIntTerm (x : SE) : SE := .list [intSort, getIntKey, .list [x]]
 
+def pnviKey : SE := .atom "x5074725f504e5649"
+def pnviAddrKey : SE := .atom "x416464725f504e5649"
+def pnviSort : SE := .list [.atom "dt",pnviKey]
+def pnviAddrSort : SE := .list [.atom "dt",pnviAddrKey]
+def pnviAllocated : SE := .list [.atom "ctor",pnviKey,.atom "0"]
+def pnviNull : SE := .list [.atom "ctor",pnviKey,.atom "1"]
+def pnviNullTerm : SE := .list [pnviSort,pnviNull,.list []]
+def pnviAllocatedTerm (p a : SE) : SE := .list [pnviSort,pnviAllocated,.list [p,a]]
+def pnviAddrCtor : SE := .list [.atom "ctor",pnviAddrKey,.atom "0"]
+
+def pnviSchema : SE := .list [pnviKey,
+  .list [.atom "x7074725f706e7669", .list [.atom "x6765745f70726f76",intSort],
+    .list [.atom "x6765745f61646472",pnviAddrSort]],
+  .list [.atom "x6e756c6c5f706e7669"],.list [.atom "x666e5f706e7669"]]
+
+def pnviAddrSchema : SE := .list [pnviAddrKey,
+  .list [.atom "x616464725f706e7669", .list [.atom "x6765745f696e6465785f706e7669",intSort]]]
+
 structure Model where
   carrier : SE → Type
   denote : (s : SE) → SE → carrier s
@@ -30,6 +49,8 @@ structure Model where
   loaded : SE → Loaded
   integer : SE → Int
   getUnspecifiedInt : CType → Int
+  pnvi : SE → Body1.Pointer Int := fun _ => .null
+  pnviAddress : SE → Int := fun _ => 0
 
 mutual
 
@@ -49,9 +70,25 @@ def loadedDenote (m : Model) : SE → Loaded
 
 end
 
+def pnviAddrDenote (m : Model) : SE → Int
+  | t@(.list [s,k,.list [x]]) =>
+    if s = pnviAddrSort ∧ k = pnviAddrCtor then intDenote m x else m.pnviAddress t
+  | t => m.pnviAddress t
+
+def pnviDenote (m : Model) : SE → Body1.Pointer Int
+  | t@(.list [s,k,.list [p,a]]) =>
+    if s = pnviSort ∧ k = pnviAllocated then .allocated (intDenote m p) (pnviAddrDenote m a) else m.pnvi t
+  | t@(.list [s,k,.list []]) =>
+    if s = pnviSort ∧ k = pnviNull then .null
+    else if s = pnviSort ∧ k = .list [.atom "ctor",pnviKey,.atom "2"] then .fn
+    else m.pnvi t
+  | t => m.pnvi t
+
 def equalObjects (m : Model) (s x y : SE) : Prop :=
   if s = loadedSort then loadedDenote m x = loadedDenote m y
   else if s = intSort then intDenote m x = intDenote m y
+  else if s = pnviSort then pnviDenote m x = pnviDenote m y
+  else if s = pnviAddrSort then pnviAddrDenote m x = pnviAddrDenote m y
   else m.denote s x = m.denote s y
 
 mutual

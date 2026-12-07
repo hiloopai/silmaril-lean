@@ -10,19 +10,15 @@ open Silmaril.Logic.Smt (SE)
 open Installed
 open GuardBinding.Semantics (Valuation)
 
-def ptr : SE := .atom "x5074725f504e5649"
-def addr : SE := .atom "x416464725f504e5649"
+def ptr : SE := Replay.pnviKey
+def addr : SE := Replay.pnviAddrKey
 def dt (k : SE) : SE := .list [.atom "dt",k]
 def accessor (k : SE) (field : String) : SE :=
   .list [.atom "access",k,.atom "0",.atom field]
 def app (s k : SE) (xs : List SE) : SE := .list [s,k,.list xs]
 
-def ptrSchema : SE := .list [ptr,
-  .list [.atom "x7074725f706e7669", .list [.atom "x6765745f70726f76", intSort],
-    .list [.atom "x6765745f61646472", dt addr]],
-  .list [.atom "x6e756c6c5f706e7669"], .list [.atom "x666e5f706e7669"]]
-def addrSchema : SE := .list [addr,
-  .list [.atom "x616464725f706e7669", .list [.atom "x6765745f696e6465785f706e7669", intSort]]]
+def ptrSchema : SE := Replay.pnviSchema
+def addrSchema : SE := Replay.pnviAddrSchema
 
 inductive Side where
   | lower | upper
@@ -79,7 +75,9 @@ def quote (t : SE) : Option (Side × String) := do
   else none
 
 def project (v : PNVI) (m : Replay.Model) : Replay.Model :=
-  { m with atom := fun t => (quote t).elim (m.atom t) fun (s,n) => predicate v s n }
+  { m with
+    atom := fun t => (quote t).elim (m.atom t) fun (s,n) => predicate v s n
+    pnvi := fromScalar Replay.pnviSort (v.pointer ∘ smtName) m.pnvi }
 
 def realize (v : Valuation) (pnvi : PNVI) (m : Replay.Model) : Replay.Model :=
   Reflected.realizeBool v (project pnvi m)
