@@ -93,6 +93,18 @@ private meta def fixture (suffix : String) := IO.FS.readFile
     throw (IO.userError "typed certificate")
   let some joint := Dependencies.checkStaticActivity k d guard | throw (IO.userError "static activity")
   let some linked := Admission.linkReader (i := inp) joint m | throw (IO.userError "reader links")
+  let generated := linked.guardRval.expected
+  let some other := ExactRf.Semantics.term rf "rval" 5 | throw (IO.userError "result root")
+  let wrongRoot := {rf with ast := {rf.ast with groups := rf.ast.groups.map fun (group, entries) =>
+    (group, if group == "rval" then entries.map fun x =>
+      if x.aid == generated.aid then {x with term := other} else x else entries)}}
+  let some otherRow := rf.ast.rows.find? (·.aid == 5) | throw (IO.userError "result row")
+  let wrongSSA := {rf with ast := {rf.ast with rows := rf.ast.rows.map fun x =>
+    if x.aid == generated.aid then {x with value := otherRow.value} else x}}
+  unless generated.aid == 2 && wireName generated.ssa == wireName (readValueName 0) &&
+      (ExactRf.attachGuardRval joint.link wrongRoot).isNone &&
+      (ExactRf.attachGuardRval joint.link wrongSSA).isNone do
+    throw (IO.userError "occurrence-derived rval or its negative controls")
   if projection : Projected.check p e cat d u = true then
     have pair : (g,it) ∈ p.executions.zip e.iterations := by
       obtain ⟨gs, hgs⟩ := List.head?_eq_some_iff.mp hg

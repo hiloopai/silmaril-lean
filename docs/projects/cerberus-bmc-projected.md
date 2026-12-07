@@ -43,9 +43,13 @@ bounds, location, pointer, write, RF, CAT, return, and projected load checks.
 `ReaderLinks.result` combines those attachments with checked projection and
 admission of the same iteration: in its one valuation the guard load is
 `17`, arm 3 is active and arm 4 is inactive, and both the projected result
-load and original return evaluate to `23`. The captures remain inputs. In
-particular, no theorem yet constructs the installed Common `rval` clause
-and its row-to-root attachment from the emitted guard-load occurrence.
+load and original return evaluate to `23`. `ExactRf.guardRval` builds the
+expected Common `rval` syntax before inspecting the Common AST, using the
+emitted action ID resolved by the typed occurrence link and the SSA operand
+from that linked guard slice. `attachGuardRval` checks the resulting Event,
+SSA and clause against the installed row and fixed-profile slot 246. This
+still takes the emitted operand and queue layout as inputs; it does not
+prove the pinned emitter allocates that SSA symbol or installs that root.
 The target
 bounds, shape matches, and satisfaction of the named assertions remain
 explicit. Neither theorem generates the assertions for arbitrary chains

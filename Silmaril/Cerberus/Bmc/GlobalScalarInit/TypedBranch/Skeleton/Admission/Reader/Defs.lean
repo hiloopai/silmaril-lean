@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.ProjectedGuard.Thms
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Occurrence.Defs
 
 @[expose] public section
 
@@ -18,6 +19,7 @@ structure ReaderLinks (s : Dependencies.StaticActivity k d i.guard) (m : MemoryA
   write : WritePayload.Semantics.Attributed k.shape m i.pointer i.write
   exactLink : ExactRf.Linked s m i.rf
   rf : ExactRf.Semantics.Attributed exactLink
+  guardRval : ExactRf.GuardRvalAttachment s.link i.rf
   cat : CatSource.Linked exactLink i.cat
   ret : ReturnJoin.Core i.ret
   guardLoad : Projected.ReadBinding i.graph 0
@@ -35,11 +37,12 @@ def linkReader (s : Dependencies.StaticActivity k d i.guard) (m : MemoryAssertio
     let write ← WritePayload.link pointer i.write >>= WritePayload.Semantics.attach
     let l ← ExactRf.link s m i.rf
     let rf ← ExactRf.Semantics.attach l
+    let guardRval ← ExactRf.attachGuardRval s.link i.rf
     let cat ← CatSource.link l i.cat
     let ret ← ReturnJoin.core i.ret
     let g ← Projected.bindRead i.graph 0
     let r ← Projected.bindRead i.graph 1
-    return ⟨target,pointer,write,l,rf,cat,ret,g,r,compare⟩
+    return ⟨target,pointer,write,l,rf,guardRval,cat,ret,g,r,compare⟩
   else none
 
 open ExactRf.Semantics in
