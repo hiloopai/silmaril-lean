@@ -8,6 +8,7 @@ public section
 namespace Silmaril.Formats.Parser
 
 open Silmaril.Formats.Tokenization
+open CategoryTheory
 
 universe u
 
@@ -90,6 +91,14 @@ theorem fallback_nonempty_preserved (R S : ParseRel AST) (bytes : Bytes)
     (h : accepts R bytes) : accepts (fallback R S) bytes :=
   Proofs.Formats.Parser.fallback_nonempty_preserved R S bytes h
 
+def fallbackHom (R S : ParseRel AST) :
+    ParserObj.Hom ⟨AST, R⟩ ⟨AST, fallback R S⟩ :=
+  Proofs.Formats.Parser.fallbackHom R S
+
+theorem fallbackHom_exactOnAccepted (R S : ParseRel AST) :
+    ExactOnAccepted (fallbackHom R S) :=
+  Proofs.Formats.Parser.fallbackHom_exactOnAccepted R S
+
 theorem map_id (R : ParseRel AST) : map id R = R :=
   Proofs.Formats.Parser.map_id R
 
@@ -100,6 +109,69 @@ theorem map_comp (f : AST → AST') (g : AST' → AST'') (R : ParseRel AST) :
 theorem map_add (f : AST → AST') (R S : ParseRel AST) :
     map f (add R S) = add (map f R) (map f S) :=
   Proofs.Formats.Parser.map_add f R S
+
+theorem exactOnAccepted_id (X : ParserObj) : ExactOnAccepted (𝟙 X) :=
+  Proofs.Formats.Parser.exactOnAccepted_id X
+
+theorem nonemptyPreserving_id (X : ParserObj) : NonemptyPreserving (𝟙 X) :=
+  Proofs.Formats.Parser.nonemptyPreserving_id X
+
+theorem hom_nonemptyPreserving {X Y : ParserObj} (f : X ⟶ Y) :
+    NonemptyPreserving f :=
+  Proofs.Formats.Parser.hom_nonemptyPreserving f
+
+theorem exact_implies_exactOnAccepted {X Y : ParserObj} (f : X ⟶ Y)
+    (h : Exact X.parse Y.parse f.ast) : ExactOnAccepted f :=
+  Proofs.Formats.Parser.exact_implies_exactOnAccepted f h
+
+theorem exactOnAccepted_nonempty {X Y : ParserObj} (f : X ⟶ Y)
+    (h : ExactOnAccepted f) : NonemptyPreserving f :=
+  Proofs.Formats.Parser.exactOnAccepted_nonempty f h
+
+theorem exactOnAccepted_comp {X Y Z : ParserObj} (f : X ⟶ Y) (g : Y ⟶ Z)
+    (hf : ExactOnAccepted f) (hg : ExactOnAccepted g) :
+    ExactOnAccepted (f ≫ g) :=
+  Proofs.Formats.Parser.exactOnAccepted_comp f g hf hg
+
+theorem nonemptyPreserving_comp {X Y Z : ParserObj} (f : X ⟶ Y) (g : Y ⟶ Z)
+    (hf : NonemptyPreserving f) (hg : NonemptyPreserving g) :
+    NonemptyPreserving (f ≫ g) :=
+  Proofs.Formats.Parser.nonemptyPreserving_comp f g hf hg
+
+theorem fixedInclusion_faithful (AST : Type u) :
+    (fixedInclusion AST).Faithful := inferInstance
+
+theorem fallback_le_add (R S : ParseRel AST) : fallback R S ≤ add R S :=
+  Proofs.Formats.Parser.fallback_le_add R S
+
+theorem le_fallback (R S : ParseRel AST) : R ≤ fallback R S :=
+  Proofs.Formats.Parser.le_fallback R S
+
+theorem fallback_eq_of_all_failures (R S : ParseRel AST)
+    (h : ∀ bytes, ¬ accepts R bytes) : fallback R S = S :=
+  Proofs.Formats.Parser.fallback_eq_of_all_failures R S h
+
+theorem relMap_relComp (m : AstRel AST AST') (n : AstRel AST' AST'')
+    (R : ParseRel AST) : relMap (relComp m n) R = relMap n (relMap m R) :=
+  Proofs.Formats.Parser.relMap_relComp m n R
+
+theorem relComp_relId_left (m : AstRel AST AST') : relComp relId m = m :=
+  Proofs.Formats.Parser.relComp_relId_left m
+
+theorem relComp_relId_right (m : AstRel AST AST') : relComp m relId = m :=
+  Proofs.Formats.Parser.relComp_relId_right m
+
+theorem astTotal_relComp {m : AstRel AST AST'} {n : AstRel AST' AST''}
+    (hm : AstTotal m) (hn : AstTotal n) : AstTotal (relComp m n) :=
+  Proofs.Formats.Parser.astTotal_relComp hm hn
+
+theorem relNonemptyPreserving_of_astTotal {m : AstRel AST AST'}
+    {R : ParseRel AST} (hm : AstTotal m) : RelNonemptyPreserving m R :=
+  Proofs.Formats.Parser.relNonemptyPreserving_of_astTotal hm
+
+theorem relEmpty_not_nonemptyPreserving :
+    ¬ RelNonemptyPreserving (relEmpty : AstRel Bool Unit) (total (fun _ : Bytes => true)) :=
+  Proofs.Formats.Parser.relEmpty_not_nonemptyPreserving
 
 def fixed_hom_of_le {R S : FixedObj AST}
     (h : ∀ ⦃bytes ast⦄, R bytes ast → S bytes ast) : R ⟶ S :=

@@ -7,6 +7,7 @@ public section
 namespace Silmaril.Proofs.Formats.Parser
 
 open Silmaril.Formats.Parser
+open CategoryTheory
 
 open Silmaril.Formats.Tokenization
 
@@ -147,6 +148,15 @@ theorem fallback_nonempty_preserved (R S : ParseRel AST) (bytes : Bytes)
   rcases h with ⟨ast, h⟩
   exact ⟨ast, Or.inl h⟩
 
+def fallbackHom (R S : ParseRel AST) :
+    ParserObj.Hom ⟨AST, R⟩ ⟨AST, fallback R S⟩ :=
+  ⟨id, fun {_bytes _ast} h => Or.inl h⟩
+
+theorem fallbackHom_exactOnAccepted (R S : ParseRel AST) :
+    ExactOnAccepted (fallbackHom R S) := by
+  intro bytes h
+  simpa [fallbackHom] using fallback_eq_of_accepts R S bytes h
+
 theorem map_id (R : ParseRel AST) : map id R = R := by
   ext bytes ast
   constructor
@@ -174,6 +184,142 @@ theorem map_add (f : AST → AST') (R S : ParseRel AST) :
   · rintro (⟨a, h, rfl⟩ | ⟨a, h, rfl⟩)
     · exact ⟨a, Or.inl h, rfl⟩
     · exact ⟨a, Or.inr h, rfl⟩
+
+theorem exactOnAccepted_id (X : ParserObj) : ExactOnAccepted (𝟙 X) := by
+  intro bytes _
+  ext ast
+  constructor
+  · intro h
+    exact ⟨ast, h, rfl⟩
+  · rintro ⟨ast', h, rfl⟩
+    exact h
+
+theorem nonemptyPreserving_id (X : ParserObj) : NonemptyPreserving (𝟙 X) := by
+  intro bytes h
+  exact h
+
+theorem hom_nonemptyPreserving {X Y : ParserObj} (f : X ⟶ Y) :
+    NonemptyPreserving f := by
+  intro bytes hx
+  rcases hx with ⟨ast, hAst⟩
+  exact ⟨f.ast ast, f.preserves hAst⟩
+
+theorem exact_implies_exactOnAccepted {X Y : ParserObj} (f : X ⟶ Y)
+    (h : Exact X.parse Y.parse f.ast) : ExactOnAccepted f := by
+  intro bytes _
+  ext ast
+  exact h bytes ast
+
+theorem exactOnAccepted_nonempty {X Y : ParserObj} (f : X ⟶ Y)
+    (h : ExactOnAccepted f) : NonemptyPreserving f := by
+  intro bytes hx
+  change (parses Y.parse bytes).Nonempty
+  rw [h bytes hx]
+  rcases hx with ⟨ast, hAst⟩
+  exact ⟨f.ast ast, ⟨ast, hAst, rfl⟩⟩
+
+theorem exactOnAccepted_comp {X Y Z : ParserObj} (f : X ⟶ Y) (g : Y ⟶ Z)
+    (hf : ExactOnAccepted f) (hg : ExactOnAccepted g) :
+    ExactOnAccepted (f ≫ g) := by
+  intro bytes hx
+  have hy : accepts Y.parse bytes := exactOnAccepted_nonempty f hf bytes hx
+  rw [ParserObj.comp_ast, hg bytes hy, hf bytes hx]
+  ext ast
+  constructor
+  · rintro ⟨ay, ⟨ax, hax, rfl⟩, rfl⟩
+    exact ⟨ax, hax, rfl⟩
+  · rintro ⟨ax, hax, rfl⟩
+    exact ⟨f.ast ax, ⟨ax, hax, rfl⟩, rfl⟩
+
+theorem nonemptyPreserving_comp {X Y Z : ParserObj} (f : X ⟶ Y) (g : Y ⟶ Z)
+    (hf : NonemptyPreserving f) (hg : NonemptyPreserving g) :
+    NonemptyPreserving (f ≫ g) := by
+  intro bytes hx
+  exact hg bytes (hf bytes hx)
+
+instance exactOnAccepted_multiplicative :
+    exactOnAcceptedProperty.IsMultiplicative where
+  id_mem X := exactOnAccepted_id X
+  comp_mem f g hf hg := exactOnAccepted_comp f g hf hg
+
+instance nonemptyPreserving_multiplicative :
+    nonemptyPreservingProperty.IsMultiplicative where
+  id_mem X := nonemptyPreserving_id X
+  comp_mem f g hf hg := nonemptyPreserving_comp f g hf hg
+
+abbrev ExactOnAcceptedCat := WideSubcategory exactOnAcceptedProperty
+
+abbrev NonemptyPreservingCat := WideSubcategory nonemptyPreservingProperty
+
+instance fixedInclusion_faithful (AST : Type u) :
+    (fixedInclusion AST).Faithful where
+  map_injective h := by
+    apply FixedHom.ext
+    exact Subsingleton.elim _ _
+
+theorem fallback_le_add (R S : ParseRel AST) : fallback R S ≤ add R S := by
+  intro bytes ast h
+  exact h.elim Or.inl (fun h => Or.inr h.2)
+
+theorem le_fallback (R S : ParseRel AST) : R ≤ fallback R S := by
+  intro bytes ast h
+  exact Or.inl h
+
+theorem fallback_eq_of_all_failures (R S : ParseRel AST)
+    (h : ∀ bytes, ¬ accepts R bytes) : fallback R S = S := by
+  ext bytes ast
+  constructor
+  · rintro (hr | ⟨_, hs⟩)
+    · exact False.elim (h bytes ⟨ast, hr⟩)
+    · exact hs
+  · intro hs
+    exact Or.inr ⟨h bytes, hs⟩
+
+theorem relMap_relComp (m : AstRel AST AST') (n : AstRel AST' AST'')
+    (R : ParseRel AST) : relMap (relComp m n) R = relMap n (relMap m R) := by
+  ext bytes ast
+  constructor
+  · rintro ⟨a, hR, b, hm, hn⟩
+    exact ⟨b, ⟨a, hR, hm⟩, hn⟩
+  · rintro ⟨b, ⟨a, hR, hm⟩, hn⟩
+    exact ⟨a, hR, b, hm, hn⟩
+
+theorem relComp_relId_left (m : AstRel AST AST') : relComp relId m = m := by
+  ext ast ast'
+  constructor
+  · rintro ⟨a, rfl, h⟩
+    exact h
+  · intro h
+    exact ⟨ast, rfl, h⟩
+
+theorem relComp_relId_right (m : AstRel AST AST') : relComp m relId = m := by
+  ext ast ast'
+  constructor
+  · rintro ⟨a, h, rfl⟩
+    exact h
+  · intro h
+    exact ⟨ast', h, rfl⟩
+
+theorem astTotal_relComp {m : AstRel AST AST'} {n : AstRel AST' AST''}
+    (hm : AstTotal m) (hn : AstTotal n) : AstTotal (relComp m n) := by
+  intro ast
+  obtain ⟨ast', hm'⟩ := hm ast
+  obtain ⟨ast'', hn'⟩ := hn ast'
+  exact ⟨ast'', ast', hm', hn'⟩
+
+theorem relNonemptyPreserving_of_astTotal {m : AstRel AST AST'}
+    {R : ParseRel AST} (hm : AstTotal m) : RelNonemptyPreserving m R := by
+  intro bytes h
+  rcases h with ⟨ast, hAst⟩
+  obtain ⟨ast', hm'⟩ := hm ast
+  exact ⟨ast', ast, hAst, hm'⟩
+
+theorem relEmpty_not_nonemptyPreserving :
+    ¬ RelNonemptyPreserving (relEmpty : AstRel Bool Unit) (total (fun _ : Bytes => true)) := by
+  intro h
+  have hs : accepts (total (fun _ : Bytes => true)) [] := ⟨true, rfl⟩
+  rcases h [] hs with ⟨u, ast, hAst, hempty⟩
+  exact hempty
 
 def fixed_hom_of_le {R S : FixedObj AST}
     (h : ∀ ⦃bytes ast⦄, R bytes ast → S bytes ast) : R ⟶ S :=
