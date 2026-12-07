@@ -17,7 +17,9 @@ assumption about action activation is needed.
 
 `script`, `sat_iff`, and `decode_of_holds` search the generated Boolean carrier
 exhaustively, using the original base and pinned ordinary RC11 checks, and
-decode selectors and clocks from the same satisfying model. Leaf action IDs
+decode selectors and clocks from the same satisfying model. `decode_concrete`
+combines this with concrete guard-path correspondence at the very valuation
+chosen by decoding. Leaf action IDs
 and labels, dependency candidates, and SMT metadata (event classifications,
 location and value facts, and diagnostic inputs) remain caller inputs. Arm
 syntax is checked, but its operands and concrete memory effects are not

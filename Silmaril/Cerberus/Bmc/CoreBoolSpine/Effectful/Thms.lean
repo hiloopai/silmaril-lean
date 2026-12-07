@@ -55,4 +55,25 @@ theorem decode_of_holds (metadata : PreexecSmt.Metadata p) {ρ : Model}
       WitnessSmt.Passes (metadata.fixed v) (WitnessSmt.decode ρ hr) :=
   Proofs.Cerberus.Bmc.CoreBoolSpine.Effectful.decode_of_holds metadata h
 
+/-- At the very valuation selected by same-model decoding, the decoded
+witness passes and every activation agrees with concrete guard-path selection
+in any local environment realizing that valuation. -/
+theorem decode_concrete {a : Type} {allowed : List Sym} {n : Nat}
+    {leaf : Path → Core.Action Codec.wireModel a BaseType Sym → Option Leaf}
+    {e : Expr Codec.wireModel a BaseType Sym} {deps : DependencyCandidates} {plan : Plan Codec.wireModel a}
+    {p : Preexecution (Fin plan.keys.length → Bool)} (h : lower allowed n leaf e deps = some ⟨plan, p⟩)
+    (metadata : PreexecSmt.Metadata p) :
+    ∃ (guard : PE) (depth : Nat), Lowers (bindings plan.keys) plan.shape.guard guard plan.guard ∧
+      ∀ {ρ : Model}, (script ⟨plan, p⟩ metadata).Holds ρ →
+        ∃ (v : Fin plan.keys.length → Bool) (hr : @WitnessSmt.InRange (ids p).length ρ),
+          WitnessSmt.Represents ρ (WitnessSmt.decode ρ hr) ∧
+          WitnessSmt.Passes (metadata.fixed v) (WitnessSmt.decode ρ hr) ∧
+          ∀ (file : Program) (env : Env) (fuel : Nat), depth ≤ fuel →
+            (∀ j : Fin plan.keys.length, env.lookup (plan.keys.get j) = some (boolean (v j))) →
+            ∀ i, activeB p v i = true ↔ ∃ side act,
+              evalUpdate ∅ fuel file guard env = .ok (boolean side) ∧
+              arm leaf (plan.shape.armPath side) (plan.shape.arm side) = some (some act) ∧
+              act.id = i ∧ act.guard v = true :=
+  Proofs.Cerberus.Bmc.CoreBoolSpine.Effectful.decode_concrete h metadata
+
 end Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful

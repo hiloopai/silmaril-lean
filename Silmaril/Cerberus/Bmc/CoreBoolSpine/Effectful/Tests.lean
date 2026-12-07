@@ -57,10 +57,16 @@ example : ∃ (v : Fin result.1.keys.length → Bool)
     (hr : @WitnessSmt.InRange (ids result.2).length (WitnessSmt.encode w)),
     WitnessSmt.Represents (WitnessSmt.encode w) (WitnessSmt.decode _ hr) ∧
     WitnessSmt.Passes (metadata.fixed v) (WitnessSmt.decode _ hr) := by
-  apply decode_of_holds (plan := result.1) metadata
-  apply (FiniteValuations.holds_iff metadata (boolDomain result.1.keys.length) _).mpr
-  exact ⟨yes, mem_boolDomain yes,
-    (WitnessSmt.script_holds_iff _ (WitnessSmt.encode_wellTyped w)
-      (WitnessSmt.encode_represents w)).mpr passes⟩
+  have lowered : lower [x] 2 leaf expr ⟨[], [], []⟩ = some ⟨result.1, result.2⟩ := by
+    change out = some result
+    simp [result]
+  have hm : (script result metadata).Holds (WitnessSmt.encode w) :=
+    (FiniteValuations.holds_iff metadata (boolDomain result.1.keys.length) _).mpr
+      ⟨yes, mem_boolDomain yes,
+        (WitnessSmt.script_holds_iff _ (WitnessSmt.encode_wellTyped w)
+          (WitnessSmt.encode_represents w)).mpr passes⟩
+  obtain ⟨_, _, _, decode⟩ := decode_concrete lowered metadata
+  obtain ⟨v, hr, represents, checked, _⟩ := decode hm
+  exact ⟨v, hr, represents, checked⟩
 
 end Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Tests

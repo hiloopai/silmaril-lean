@@ -100,4 +100,24 @@ theorem decode_of_holds (metadata : Bmc.PreexecSmt.Metadata p) {ρ : Silmaril.Lo
   obtain ⟨v, _, hv⟩ := (Bmc.PreexecSmt.FiniteValuations.holds_iff metadata _ ρ).mp h
   exact ⟨v, Bmc.WitnessSmt.decode_of_holds hv⟩
 
+theorem decode_concrete {leaf : Path → Core.Action Codec.wireModel a BaseType Sym → Option Leaf}
+    {e : Expr Codec.wireModel a BaseType Sym} {plan : Plan Codec.wireModel a}
+    {p : Preexecution (Fin plan.keys.length → Bool)}
+    (h : Effectful.lower allowed n leaf e deps = some ⟨plan, p⟩) (metadata : Bmc.PreexecSmt.Metadata p) :
+    ∃ (guard : PE) (depth : Nat), Lowers (bindings plan.keys) plan.shape.guard guard plan.guard ∧
+      ∀ {ρ : Silmaril.Logic.Smt.Model}, (script ⟨plan, p⟩ metadata).Holds ρ →
+        ∃ (v : Fin plan.keys.length → Bool) (hr : @Bmc.WitnessSmt.InRange (ids p).length ρ),
+          Bmc.WitnessSmt.Represents ρ (Bmc.WitnessSmt.decode ρ hr) ∧
+          Bmc.WitnessSmt.Passes (metadata.fixed v) (Bmc.WitnessSmt.decode ρ hr) ∧
+          ∀ (file : Program) (env : Env) (fuel : Nat), depth ≤ fuel →
+            (∀ j : Fin plan.keys.length, env.lookup (plan.keys.get j) = some (boolean (v j))) →
+            ∀ i, activeB p v i = true ↔ ∃ side act,
+              evalUpdate ∅ fuel file guard env = .ok (boolean side) ∧
+              arm leaf (plan.shape.armPath side) (plan.shape.arm side) = some (some act) ∧
+              act.id = i ∧ act.guard v = true := by
+  obtain ⟨guard, depth, hl, activation⟩ := concrete_active_iff h
+  refine ⟨guard, depth, hl, fun hm => ?_⟩
+  obtain ⟨v, hr, rep, passes⟩ := decode_of_holds metadata hm
+  exact ⟨v, hr, rep, passes, fun file env fuel hf he => activation file env v fuel hf he⟩
+
 end Silmaril.Proofs.Cerberus.Bmc.CoreBoolSpine.Effectful
