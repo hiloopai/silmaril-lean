@@ -18,6 +18,12 @@ of `Parse.blockInstr`, with no block type:
 * `blockType_val`, `blockInstr_do_typed`, `blockInstr_do_typed_seq`: the typed `do T { body }`
   with a single value-type block type (`.ident T.name`). This is the decompiler's spelling of
   `ETree.block`, e.g. `do i32 { … }`.
+* `exprTail_fatarrow`, `blockInstr_if_typed`, `blockInstr_if_ident_seq`: the typed
+  `if c => T { a } else { b }`. This is the decompiler's spelling of `ETree.ite`.
+  * The condition is any `expr` result ending at `=>`. `exprTail` stops at `=>` at every level.
+  * The block type is a single value type.
+  * Each body is any `stmtList` result.
+  * `blockInstr_if_ident_seq` is the instance with an identifier condition and `StmtSeq` bodies.
 
 Fuel: `blockInstr ts (n + 2)` reads its body with `stmtList ts n`, through `bracedBlock (n + 1)`.
 The cursor, token locations and everything after `}` are arbitrary: `blockInstr` does not look
@@ -25,7 +31,7 @@ past the closing brace.
 
 Staged separately and not covered here:
 * labels `'l: do` and the other block types (`do (…) -> … {`, `do &… {`);
-* `loop`, `while`, `if`/`else`, `try`;
+* `loop`, `while`, `try`, `if` without `else`, and `if` with another block type;
 * the `stmtList` block-instruction branch (a block as a statement, with or without a following
   `;`), and so the recursive composition of statement runs containing blocks.
 
@@ -88,5 +94,39 @@ theorem blockInstr_do_typed_seq {ts : Array LToken} {i j n : Nat} {T : SType}
     ∃ lb l, frun (blockInstr ts (n + 3)) i =
       .ok (mkI (.block none { params := [], results := [T.full] } ⟨es, lb⟩) l, j + 1) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockInstr_do_typed_seq h hs hr
+
+/-- `exprTail` stops at `=>`, at any minimum level. -/
+theorem exprTail_fatarrow {ts : Array LToken} {i n mp s : Nat} {lhs : Instr Loc} {k : Kind}
+    {r : List Token} (h : (KL ts).drop i = .fatarrow :: r) :
+    frun (exprTail ts (n + 1) mp false s lhs k) i = .ok ((lhs, k), i) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_exprTail_fatarrow h
+
+/-- **`if c => T { a } else { b }`**, unlabeled, with a single value-type block type, from any
+`expr` result for the condition ending at `=>` and any `stmtList` results for the bodies. -/
+theorem blockInstr_if_typed {ts : Array LToken} {i q j₁ j₂ n : Nat} {T : SType}
+    {c : Instr Loc} {k : Kind} {es₁ es₂ : List (Instr Loc)} {r₀ r₁ r₂ r : List Token}
+    (h : (KL ts).drop i = .if_ :: r₀)
+    (hc : frun (expr ts (n + 1) 0 false) (i + 1) = .ok ((c, k), q))
+    (hq : (KL ts).drop q = .fatarrow :: .ident T.name :: .lbrace :: r₁)
+    (hs₁ : frun (stmtList ts n) (q + 3) = .ok (es₁, j₁))
+    (hr₁ : (KL ts).drop j₁ = .rbrace :: .else_ :: .lbrace :: r₂)
+    (hs₂ : frun (stmtList ts n) (j₁ + 3) = .ok (es₂, j₂))
+    (hr₂ : (KL ts).drop j₂ = .rbrace :: r) :
+    ∃ l₁ l₂ l, frun (blockInstr ts (n + 2)) i =
+      .ok (mkI (.if_ none { params := [], results := [T.full] } c ⟨es₁, l₁⟩
+        (some ⟨es₂, l₂⟩)) l, j₂ + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockInstr_if_typed h hc hq hs₁ hr₁ hs₂ hr₂
+
+/-- **`if x => T { a } else { b }`** with an identifier condition and `StmtSeq` bodies. -/
+theorem blockInstr_if_ident_seq {ts : Array LToken} {i j₁ j₂ m : Nat} {T : SType}
+    {x : String} {es₁ es₂ : List (Instr Loc)} {r₁ r₂ r : List Token}
+    (h : (KL ts).drop i = .if_ :: .ident x :: .fatarrow :: .ident T.name :: .lbrace :: r₁)
+    (hs₁ : StmtSeq ts m (i + 5) es₁ j₁)
+    (hr₁ : (KL ts).drop j₁ = .rbrace :: .else_ :: .lbrace :: r₂)
+    (hs₂ : StmtSeq ts m (j₁ + 3) es₂ j₂) (hr₂ : (KL ts).drop j₂ = .rbrace :: r) :
+    ∃ lx l₁ l₂ l, frun (blockInstr ts (m + 3)) i =
+      .ok (mkI (.if_ none { params := [], results := [T.full] } (mkI (.get ⟨x, lx⟩) lx)
+        ⟨es₁, l₁⟩ (some ⟨es₂, l₂⟩)) l, j₂ + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockInstr_if_ident_seq h hs₁ hr₁ hs₂ hr₂
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.BlockParse

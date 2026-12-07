@@ -49,6 +49,12 @@ def etreeBlock (e : Decompile.Param.ETree) : Bool :=
 #guard etreeBlock (.block (.int .i64) (.local 0))
 #guard etreeBlock (.block (.float .f64) (.flt .f64 0x3FF8000000000000#64))
 
+-- The decompiler's own spelling of `ETree.ite`, `if c => T { a } else { b }`, read back the same
+-- way. This includes conditions that are operator trees.
+#guard etreeBlock (.ite (.int .i32) (.local 0) (.int .i32 1#32) (.int .i32 2#32))
+#guard etreeBlock (.ite (.int .i64) (.local 1) (.local 0) (.int .i64 7#64))
+#guard etreeBlock (.ite (.int .i32) (.bin .i32 .add (.local 0) (.local 1)) (.local 0) (.local 1))
+
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.BlockParse.Tests
