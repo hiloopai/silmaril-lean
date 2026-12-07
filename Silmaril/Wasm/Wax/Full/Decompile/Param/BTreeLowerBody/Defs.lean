@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeResolve.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeElab.Defs
 
 /-! # The typed body that lowers to a `BTree`'s code
 
@@ -17,19 +18,14 @@ produces, it suffices to show it is `LowTyped`. Node by node:
   hints. This is the typed shape of `BlockElab.elabAt_block` (#9445).
 
 Locations and annotations are arbitrary, apart from the left operand's type that the operator
-reads. A rotation has no case: the source profile excludes it (`BTree.NoRot`). -/
+reads. A rotation has no case: the source profile excludes it (`BTree.NoRot`). The fuel bound uses the
+elaboration lane's `BTree.depth` (`BTreeElab.Defs`), so one depth serves both halves. -/
 
 @[expose] public section
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full
-
-/-- The operator and block nesting depth of a tree. -/
-def BTree.depth : BTree → Nat
-  | .local _ => 0
-  | .bin _ a b => max a.depth b.depth + 1
-  | .blk e => e.depth + 1
 
 /-- **The typed shape** production lowering turns into `btTcode t e`. -/
 inductive BTree.LowTyped (T : Typing) (t : Silmaril.Wasm.IntType) : BTree → TypedInstr → Prop
