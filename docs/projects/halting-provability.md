@@ -198,10 +198,12 @@ agree with the numeric checks on all inputs. `CheckerCode` assembles them. Given
 `AxiomLeafCode` (a concrete code for `checkAxiomCode`), `step` agrees with `checkStep`,
 `checker` (a `treeRec` instance) agrees with `checkQuery`, and
 `AxiomLeafCode.toRefutationTest` is a `RefutationTestCode`, so its `searchTable` halts
-exactly when native scoped ZFC derives bottom. The remaining data is one value of
-`AxiomLeafCode`, which needs explicit codes for named analysis, the schema checks and
-the assignment decoder.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+exactly when native scoped ZFC derives bottom. `NamedCode.summarize`, another
+`treeRec` instance, agrees with `summarizeNamed`. The remaining data is one value of
+`AxiomLeafCode`. It still needs explicit codes for the schema checks (`namedSchemaCode`),
+the raw assignment decoder and the choice goal, and their combination into
+`checkAxiomCode`.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 These results differ in what they provide:
 
