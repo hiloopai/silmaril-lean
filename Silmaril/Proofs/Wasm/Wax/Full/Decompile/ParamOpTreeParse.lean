@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse.Defs
 public import Silmaril.Wasm.Wax.Full.Relocate.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamManyParse
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamExprLoop
 -- Scoped to this proof module: the parser's range loops unfold only with the bodies of
 -- `Init.Data.Range.Basic` visible (as in #8446).
 import all Init.Data.Range.Basic
@@ -34,25 +35,14 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Parse
 open Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ManyParse (range_cons size_of_drop)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
 
-/-- Tail items of a printed expression. -/
-inductive Item where
-  | binI (o : Silmaril.Wasm.IntBinOp) (b : OpTree)
-  | getI (x : String)
-  | callI (b : OpTree)
-
-def Item.kinds : Item → List Token
-  | .binI o b => binTok o :: b.kinds (binLvl o + 1)
-  | .getI x => [.dot, .ident x]
-  | .callI b => .lparen :: (b.kinds 2 ++ [.rparen])
-
-def Item.apply (w : Instr Loc) : Item → Instr Loc
-  | .binI o b => binBody o w b.wax
-  | .getI x => Convert.mk (.structGet w (Convert.ident x))
-  | .callI b => Convert.mk (.call w [b.wax])
+-- The shared loop primitives keep their names here for downstream users of this namespace.
+export Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
+  (St bop binOpOf_binTok binBody_nonrot binLvl_ne4 binLvl_le etBody exprTail_eq)
 
 /-- Split a tree printed at `p` into a primary (printed at the returned level) and tail items. -/
-def split : Nat → OpTree → OpTree × Nat × List Item
+def split : Nat → OpTree → OpTree × Nat × List (Item OpTree)
   | p, .param k => (.param k, p, [])
   | p, .bin o a b =>
     if binLvl o < p then (.bin o a b, p, []) else
@@ -60,7 +50,8 @@ def split : Nat → OpTree → OpTree × Nat × List Item
     (r.1, r.2.1, r.2.2 ++ (if isRot o then [.getI (rotName o), .callI b] else [.binI o b]))
 
 theorem kinds_split : ∀ (p : Nat) (e : OpTree),
-    e.kinds p = (split p e).1.kinds (split p e).2.1 ++ (split p e).2.2.flatMap Item.kinds
+    e.kinds p = (split p e).1.kinds (split p e).2.1 ++
+      (split p e).2.2.flatMap (Item.kinds OpTree.kinds)
   | p, .param k => by simp [split, OpTree.kinds]
   | p, .bin o a b => by
     unfold split
@@ -73,7 +64,7 @@ theorem kinds_split : ∀ (p : Nat) (e : OpTree),
 
 
 theorem wax_split : ∀ (p : Nat) (e : OpTree),
-    e.wax = (split p e).2.2.foldl Item.apply (split p e).1.wax
+    e.wax = (split p e).2.2.foldl (Item.apply OpTree.wax) (split p e).1.wax
   | p, .param k => rfl
   | p, .bin o a b => by
     unfold split
@@ -83,54 +74,7 @@ theorem wax_split : ∀ (p : Nat) (e : OpTree),
       rw [← wax_split (binLvl o) a]
       cases o <;> rfl
 
-def headTok (u : Token) : List Item → Token
-  | [] => u
-  | it :: _ => it.kinds.headD u
-
-/-- What the operator loop needs of an item list, ending at `u`. -/
-def ChainOk (p : Nat) (u : Token) : List Item → Prop
-  | [] => True
-  | .binI o _ :: rest => p ≤ binLvl o ∧ isRot o = false ∧ Stops (binLvl o + 1) (headTok u rest) ∧
-      ChainOk p u rest
-  | .getI _ :: rest => (∃ b rest', rest = .callI b :: rest') ∧ ChainOk p u rest
-  | .callI _ :: rest => ChainOk p u rest
-
-theorem item_kinds_cons (it : Item) : ∃ t r, it.kinds = t :: r := by
-  cases it <;> exact ⟨_, _, rfl⟩
-
-theorem headTok_cons (u v : Token) (it : Item) (xs : List Item) :
-    headTok u (it :: xs) = headTok v (it :: xs) := by
-  obtain ⟨t, r, h⟩ := item_kinds_cons it
-  simp [headTok, h]
-
-theorem chainOk_append (p : Nat) (u : Token) : ∀ (xs ys : List Item),
-    ChainOk p (headTok u ys) xs → ChainOk p u ys → ChainOk p u (xs ++ ys)
-  | [], ys, _, h => h
-  | .binI o b :: xs, ys, ⟨h1, h2, h3, h4⟩, hy => by
-    refine ⟨h1, h2, ?_, chainOk_append p u xs ys h4 hy⟩
-    cases xs with
-    | nil => simpa [headTok] using h3
-    | cons x xs =>
-      obtain ⟨t, r, hx⟩ := item_kinds_cons x
-      have e : (x :: xs).append ys = x :: (xs ++ ys) := rfl
-      simp only [e, headTok, hx, List.headD_cons] at h3 ⊢
-      exact h3
-  | .getI x :: xs, ys, ⟨⟨b, r, hr⟩, h4⟩, hy => by
-    refine ⟨⟨b, r ++ ys, by simp [hr]⟩, chainOk_append p u xs ys h4 hy⟩
-  | .callI b :: xs, ys, h, hy => chainOk_append p u xs ys h hy
-
-
 def StopsAbove (p : Nat) (u : Token) : Prop := ∀ l, p ≤ l → l ≤ 10 → Stops (l + 1) u
-
-theorem chainOk_mono {p q : Nat} (hpq : p ≤ q) (u : Token) :
-    ∀ xs : List Item, ChainOk q u xs → ChainOk p u xs
-  | [], _ => trivial
-  | .binI o b :: xs, ⟨h1, h2, h3, h4⟩ => ⟨by omega, h2, h3, chainOk_mono hpq u xs h4⟩
-  | .getI x :: xs, ⟨h1, h4⟩ => ⟨h1, chainOk_mono hpq u xs h4⟩
-  | .callI b :: xs, h => chainOk_mono hpq u xs h
-
-theorem binLvl_le (o : Silmaril.Wasm.IntBinOp) (h : isRot o = false) : binLvl o ≤ 10 := by
-  cases o <;> simp_all [isRot, binLvl]
 
 theorem stopsAbove_binTok (o : Silmaril.Wasm.IntBinOp) (h : isRot o = false) :
     StopsAbove (binLvl o) (binTok o) := by
@@ -139,7 +83,7 @@ theorem stopsAbove_binTok (o : Silmaril.Wasm.IntBinOp) (h : isRot o = false) :
   cases o <;> (rename_i s; cases s) <;> simp_all [isRot, binTok, binLvl, binOpOf?] <;> omega
 
 theorem chain_split : ∀ (p : Nat) (e : OpTree) (u : Token), StopsAbove p u →
-    ChainOk p u (split p e).2.2
+    ChainOk OpTree.kinds p u (split p e).2.2
   | p, .param k, u, _ => trivial
   | p, .bin o a b, u, hu => by
     unfold split
@@ -149,130 +93,18 @@ theorem chain_split : ∀ (p : Nat) (e : OpTree) (u : Token), StopsAbove p u →
       cases hr : isRot o with
       | false =>
         simp only [Bool.false_eq_true, ite_false]
-        refine chainOk_append p u _ _ ?_ ?_
-        · exact chainOk_mono (by omega) _ _
+        refine chainOk_append OpTree.kinds p u _ _ ?_ ?_
+        · exact chainOk_mono OpTree.kinds (by omega) _ _
             (chain_split (binLvl o) a _ (stopsAbove_binTok o hr))
         · exact ⟨by omega, hr, hu (binLvl o) (by omega) (binLvl_le o hr), trivial⟩
       | true =>
         simp only [ite_true]
-        refine chainOk_append p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
+        refine chainOk_append OpTree.kinds p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
         have h13 : binLvl o = 13 := by cases o <;> simp_all [isRot, binLvl]
         rw [h13]
-        exact chainOk_mono (by omega) _ _ (chain_split 13 a _ (fun l hl hl' => by omega))
+        exact chainOk_mono OpTree.kinds (by omega) _ _
+          (chain_split 13 a _ (fun l hl hl' => by omega))
 
-
-def Item.tree : Item → Option OpTree
-  | .binI _ b => some b
-  | .getI _ => none
-  | .callI b => some b
-
-theorem items_loop {β : Type} {ts : Array LToken} (f : Nat → β → P (ForInStep β))
-    (W : β → Instr Loc) (K : β → Prop) (G : OpTree → Prop) (p : Nat) (u : Token) (r : List Token)
-    (hstop : ∀ j st i, (KL ts).drop i = u :: r → frun (f j st) i = .ok (.done st, i))
-    (hbin : ∀ j st i o b v rest, G b → p ≤ binLvl o → isRot o = false → Stops (binLvl o + 1) v →
-      (KL ts).drop i = binTok o :: (b.kinds (binLvl o + 1) ++ v :: rest) →
-      ∃ st', frun (f j st) i = .ok (.yield st', i + 1 + (b.kinds (binLvl o + 1)).length) ∧
-        W st' = Item.apply (W st) (.binI o b) ∧ K st')
-    (hget : ∀ j st i x rest, (KL ts).drop i = .dot :: .ident x :: .lparen :: rest →
-      ∃ st', frun (f j st) i = .ok (.yield st', i + 2) ∧ W st' = Item.apply (W st) (.getI x) ∧
-        K st')
-    (hcall : ∀ j st i b rest, G b → (KL ts).drop i = .lparen :: (b.kinds 2 ++ .rparen :: rest) →
-      ∃ st', frun (f j st) i = .ok (.yield st', i + 1 + (b.kinds 2).length + 1) ∧
-        W st' = Item.apply (W st) (.callI b) ∧ K st') :
-    ∀ (items : List Item) (st : β) (i : Nat) (L : List Nat),
-      (KL ts).drop i = items.flatMap Item.kinds ++ u :: r → ChainOk p u items →
-      (∀ it ∈ items, ∀ b, it.tree = some b → G b) → items.length < L.length → K st →
-      ∃ st', frun (forIn L st f) i = .ok (st', i + (items.flatMap Item.kinds).length) ∧
-        W st' = items.foldl Item.apply (W st) ∧ K st'
-  | [], st, i, a :: L, h, _, _, _, hk => by
-    refine ⟨st, ?_, rfl, hk⟩
-    rw [frun_forIn_cons, hstop a st i (by simpa using h)]
-    simp
-  | .binI o b :: items, st, i, a :: L, h, ⟨h1, h2, h3, h4⟩, hg, hl, _ => by
-    have hv : (KL ts).drop i = binTok o :: (b.kinds (binLvl o + 1) ++
-        (headTok u items) :: ((items.flatMap Item.kinds ++ u :: r).tail)) := by
-      rw [h]
-      cases items with
-      | nil => simp [Item.kinds, headTok]
-      | cons x xs =>
-        obtain ⟨t, r', hx⟩ := item_kinds_cons x
-        have ht : headTok u (x :: xs) = t := by simp only [headTok, hx, List.headD_cons]
-        rw [ht]
-        simp only [List.flatMap_cons, hx, Item.kinds.eq_1, List.cons_append, List.append_assoc, List.tail_cons]
-    obtain ⟨st', hf, hw, hk'⟩ := hbin a st i o b _ _ (hg (.binI o b) (by simp) b rfl) h1 h2 h3 hv
-    have hd : (KL ts).drop (i + 1 + (b.kinds (binLvl o + 1)).length) =
-        items.flatMap Item.kinds ++ u :: r := by
-      have := fdrop_add (l := binTok o :: b.kinds (binLvl o + 1)) (r := items.flatMap Item.kinds ++ u :: r)
-        (by rw [h]; simp [Item.kinds])
-      simpa [Nat.add_assoc, Nat.add_comm 1] using this
-    obtain ⟨st'', hr, hw', hk''⟩ := items_loop f W K G p u r hstop hbin hget hcall items st' _ L hd h4
-      (fun it hit => hg it (by simp [hit])) (by simp at hl; omega) hk'
-    refine ⟨st'', ?_, by rw [hw', hw]; rfl, hk''⟩
-    rw [frun_forIn_cons, hf]
-    simp only [hr, Item.kinds, List.flatMap_cons, List.length_append, List.length_cons]
-    congr 2; omega
-  | .getI x :: items, st, i, a :: L, h, ⟨⟨b, rest', hr⟩, h4⟩, hg, hl, _ => by
-    subst hr
-    have hv : (KL ts).drop i = .dot :: .ident x :: .lparen ::
-        (b.kinds 2 ++ .rparen :: (rest'.flatMap Item.kinds ++ u :: r)) := by
-      rw [h]; simp [Item.kinds]
-    obtain ⟨st', hf, hw, hk'⟩ := hget a st i x _ hv
-    have hd : (KL ts).drop (i + 2) = (Item.callI b :: rest').flatMap Item.kinds ++ u :: r := by
-      have := fdrop_add (l := [.dot, .ident x]) (r := (Item.callI b :: rest').flatMap Item.kinds ++ u :: r)
-        (by rw [h]; simp [Item.kinds])
-      simpa using this
-    obtain ⟨st'', hr, hw', hk''⟩ := items_loop f W K G p u r hstop hbin hget hcall _ st' _ L hd h4
-      (fun it hit => hg it (by simp at hit ⊢; tauto)) (by simp at hl ⊢; omega) hk'
-    refine ⟨st'', ?_, by rw [hw', hw]; rfl, hk''⟩
-    rw [frun_forIn_cons, hf]
-    simp only [hr, Item.kinds, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil]
-    congr 2; omega
-  | .callI b :: items, st, i, a :: L, h, h4, hg, hl, _ => by
-    have hv : (KL ts).drop i = .lparen :: (b.kinds 2 ++ .rparen :: (items.flatMap Item.kinds ++ u :: r)) := by
-      rw [h]; simp [Item.kinds]
-    obtain ⟨st', hf, hw, hk'⟩ := hcall a st i b _ (hg (.callI b) (by simp) b rfl) hv
-    have hd : (KL ts).drop (i + 1 + (b.kinds 2).length + 1) = items.flatMap Item.kinds ++ u :: r := by
-      have := fdrop_add (l := .lparen :: (b.kinds 2 ++ [.rparen])) (r := items.flatMap Item.kinds ++ u :: r)
-        (by rw [h]; simp [Item.kinds])
-      simp at this
-      rw [← this]; congr 1; omega
-    obtain ⟨st'', hr, hw', hk''⟩ := items_loop f W K G p u r hstop hbin hget hcall items st' _ L hd h4
-      (fun it hit => hg it (by simp [hit])) (by simp at hl; omega) hk'
-    refine ⟨st'', ?_, by rw [hw', hw]; rfl, hk''⟩
-    rw [frun_forIn_cons, hf]
-    simp only [hr, Item.kinds, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil]
-    congr 2; omega
-
-
-theorem items_length_le : ∀ items : List Item, items.length ≤ (items.flatMap Item.kinds).length
-  | [] => by simp
-  | it :: items => by
-    have := items_length_le items
-    obtain ⟨t, r, h⟩ := item_kinds_cons it
-    simp only [List.flatMap_cons, List.length_append, h, List.length_cons]; omega
-
-abbrev St := Instr Loc × Kind
-
-/-- The infix operator of a non-rotation. -/
-def bop : Silmaril.Wasm.IntBinOp → BinOp
-  | .add => .add | .sub => .sub | .mul => .mul
-  | .div s => .div (some (Convert.signage s)) | .rem s => .rem (Convert.signage s)
-  | .and => .and | .or => .or | .xor => .xor | .shl => .shl
-  | .shr s => .shr (Convert.signage s)
-  | .rotl | .rotr => .add
-
-theorem binOpOf_binTok (o : Silmaril.Wasm.IntBinOp) (h : isRot o = false) :
-    binOpOf? (binTok o) = some (binLvl o, bop o) := by
-  cases o <;> (try rename_i s; cases s) <;> simp_all [isRot] <;> rfl
-
-theorem binBody_nonrot (o : Silmaril.Wasm.IntBinOp) (h : isRot o = false) (a c : Instr Loc) :
-    binBody o a c = Convert.mk (.binOp (Convert.L (bop o)) a c) := by
-  cases o <;> (try rename_i s; cases s) <;> simp_all [isRot] <;> rfl
-
-theorem binLvl_ne4 (o : Silmaril.Wasm.IntBinOp) : (binLvl o == 4) = false := by
-  cases o <;> rfl
 
 theorem kinds_two : ∀ b : OpTree, b.kinds 2 = b.kinds 0
   | .param _ => rfl
@@ -351,233 +183,6 @@ theorem frun_argList_one {ts : Array LToken} {m i : Nat} {b : OpTree} {rest : Li
       | (simp only [frun_bind, he, frun_pure, hacc, Bool.not_false, ↓reduceIte, hex]; rfl)
 
 
-/-- The loop body of `exprTail` at minimum level `p` (not under a dispatch index), as elaborated. -/
-def etBody (ts : Array LToken) (n p s : Nat) : Nat → St → P (ForInStep St) :=
-  fun _ st => do
-    let t ← peekAt ts 0
-    match binOpOf? t.tok with
-      | some (lvl, op) =>
-        if lvl < p then pure (ForInStep.done (st.1, st.2))
-        else do
-          let _ ← advance ts
-          let y1 ← expr ts (n) (lvl + 1) false
-          let dl ← spanFrom ts s
-          if (lvl == 4) = true then do
-              let dl1 ← peek ts
-              match binOpOf? dl1 with
-                | some (4, _) => do
-                  failHere ts "Comparison operators are not associative; add parentheses."
-                  pure
-                      (ForInStep.yield
-                        (mkI (InstrDesc.binOp { desc := op, loc := t.loc } st.1 y1.1) dl,
-                          Kind.plain))
-                | _ =>
-                  pure
-                    (ForInStep.yield
-                      (mkI (InstrDesc.binOp { desc := op, loc := t.loc } st.1 y1.1) dl, Kind.plain))
-            else
-              pure
-                (ForInStep.yield
-                  (mkI (InstrDesc.binOp { desc := op, loc := t.loc } st.1 y1.1) dl, Kind.plain))
-      | none =>
-        match t.tok with
-        | Token.questionmark =>
-          if 3 < p then pure (ForInStep.done (st.1, st.2))
-          else do
-            let _ ← advance ts
-            let y1 ← expr ts (n) 0 false
-            let _ ← expect ts Token.colon "':'"
-            let y2 ← expr ts (n) 3 false
-            let dl ← spanFrom ts s
-            pure (ForInStep.yield (mkI (InstrDesc.select st.1 y1.1 y2.1) dl, Kind.plain))
-        | Token.as =>
-          if 11 < p then pure (ForInStep.done (st.1, st.2))
-          else do
-            let _ ← advance ts
-            let dl ← peek ts
-            match dl with
-              | Token.questionmark => do
-                let nullable ← accept ts Token.questionmark
-                let d ← descOperand ts (n)
-                let dl ← spanFrom ts s
-                pure (ForInStep.yield (mkI (InstrDesc.castDesc st.1 nullable d) dl, Kind.plain))
-              | Token.descriptor => do
-                let nullable ← accept ts Token.questionmark
-                let d ← descOperand ts (n)
-                let dl ← spanFrom ts s
-                pure (ForInStep.yield (mkI (InstrDesc.castDesc st.1 nullable d) dl, Kind.plain))
-              | _ => do
-                let ct ← castType ts
-                let dl ← spanFrom ts s
-                pure (ForInStep.yield (mkI (InstrDesc.cast st.1 ct) dl, Kind.plain))
-        | Token.is =>
-          if 11 < p then pure (ForInStep.done (st.1, st.2))
-          else do
-            let _ ← advance ts
-            let rt ← refType ts
-            let dl ← spanFrom ts s
-            pure (ForInStep.yield (mkI (InstrDesc.test st.1 rt) dl, Kind.plain))
-        | Token.on_ =>
-          if 11 < p then pure (ForInStep.done (st.1, st.2))
-          else do
-            let _ ← advance ts
-            let _ ← expect ts Token.lbracket "'['"
-            let hs ← bracketList ts (onClause ts) Token.rbracket
-            let dl ← spanFrom ts s
-            pure (ForInStep.yield (mkI (InstrDesc.on st.1 hs) dl, Kind.plain))
-        | Token.bang =>
-          if 13 < p then pure (ForInStep.done (st.1, st.2))
-          else do
-            let _ ← advance ts
-            let dl ← spanFrom ts s
-            pure (ForInStep.yield (mkI (InstrDesc.nonNull st.1) dl, Kind.plain))
-        | Token.dot => do
-          let _ ← advance ts
-          let dl ← accept ts Token.descriptor
-          if dl = true then do
-              let dl ← spanFrom ts s
-              pure (ForInStep.yield (mkI (InstrDesc.getDescriptor st.1) dl, Kind.plain))
-            else do
-              let x ← ident ts
-              let dl ← accept ts Token.equal
-              if dl = true then do
-                  let y1 ← expr ts (n) 2 false
-                  let dl ← spanFrom ts s
-                  pure (ForInStep.yield (mkI (InstrDesc.structSet st.1 x y1.1) dl, Kind.plain))
-                else do
-                  let dl ← spanFrom ts s
-                  pure (ForInStep.yield (mkI (InstrDesc.structGet st.1 x) dl, Kind.plain))
-        | Token.lparen => do
-          let _ ← advance ts
-          let args ← argList ts (n)
-          let dl ← spanFrom ts s
-          pure (ForInStep.yield (mkI (InstrDesc.call st.1 args) dl, Kind.call))
-        | Token.lbracket =>
-          if false = true then do
-            let t2 ← peek2 ts
-            if (t2 == Token.quote || t2 == Token.else_) = true then pure (ForInStep.done (st.1, st.2))
-              else do
-                let _ ← advance ts
-                let y1 ← expr ts (n) 0 false
-                let _ ← expect ts Token.rbracket "']'"
-                let dl ← accept ts Token.equal
-                if dl = true then do
-                    let y2 ← expr ts (n) 2 false
-                    let dl ← spanFrom ts s
-                    pure
-                        (ForInStep.yield (mkI (InstrDesc.arraySet st.1 y1.1 y2.1) dl, Kind.plain))
-                  else do
-                    let dl ← spanFrom ts s
-                    pure (ForInStep.yield (mkI (InstrDesc.arrayGet st.1 y1.1) dl, Kind.plain))
-          else do
-            let _ ← advance ts
-            let y1 ← expr ts (n) 0 false
-            let _ ← expect ts Token.rbracket "']'"
-            let dl ← accept ts Token.equal
-            if dl = true then do
-                let y2 ← expr ts (n) 2 false
-                let dl ← spanFrom ts s
-                pure (ForInStep.yield (mkI (InstrDesc.arraySet st.1 y1.1 y2.1) dl, Kind.plain))
-              else do
-                let dl ← spanFrom ts s
-                pure (ForInStep.yield (mkI (InstrDesc.arrayGet st.1 y1.1) dl, Kind.plain))
-        | _ => pure (ForInStep.done (st.1, st.2))
-
-theorem exprTail_eq (ts : Array LToken) (n p s : Nat) (lhs : Instr Loc) (k : Kind) :
-    exprTail ts (n + 1) p false s lhs k =
-      (forIn (List.range' 0 (ts.size + 1)) (lhs, k) (etBody ts n p s) >>= fun a => pure (a.1, a.2)) := by
-  have hrs : ([:ts.size + 1] : Std.Legacy.Range).size = ts.size + 1 := by
-    simp [Std.Legacy.Range.size]
-  simp only [exprTail, Std.Legacy.Range.forIn_eq_forIn_range', hrs]
-  rfl
-
-theorem frun_exprTail_items {ts : Array LToken} (G : OpTree → Prop) (N : Nat)
-    (IH : ∀ b, G b → ∀ c p' v rest i, (KL ts).drop i = b.kinds p' ++ v :: rest → Stops p' v →
-      ∃ x k, frun (expr ts (N + c) p' false) i = .ok ((x, k), i + (b.kinds p').length) ∧
-        relocInstr Loc.dummy x = b.wax ∧ (k = .plain ∨ k = .call))
-    (p s : Nat) (lhs : Instr Loc) (k : Kind) (items : List Item) (u : Token) (r : List Token)
-    (i : Nat) (h : (KL ts).drop i = items.flatMap Item.kinds ++ u :: r)
-    (hc : ChainOk p u items) (hu : Stops p u) (hG : ∀ it ∈ items, ∀ b, it.tree = some b → G b)
-    (hk : k = .plain ∨ k = .call) :
-    ∃ x k', frun (exprTail ts (N + 1 + 1) p false s lhs k) i =
-        .ok ((x, k'), i + (items.flatMap Item.kinds).length) ∧
-      relocInstr Loc.dummy x = items.foldl Item.apply (relocInstr Loc.dummy lhs) ∧
-      (k' = .plain ∨ k' = .call) := by
-  have hstop : ∀ j (st : St) i', (KL ts).drop i' = u :: r →
-      frun (etBody ts (N + 1) p s j st) i' = .ok (.done st, i') := by
-    intro j st i' hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    rcases hu with hm | ⟨q, bb, hq, hlt⟩
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-      rcases hm with rfl | rfl | rfl | rfl | rfl <;>
-      · simp only [etBody, frun_bind, hpk, htok]; rfl
-    · simp only [etBody, frun_bind, hpk, htok, hq, hlt, ↓reduceIte]; rfl
-  have hbin : ∀ j (st : St) i' o b v rest, G b → p ≤ binLvl o → isRot o = false →
-      Stops (binLvl o + 1) v →
-      (KL ts).drop i' = binTok o :: (b.kinds (binLvl o + 1) ++ v :: rest) →
-      ∃ st' : St, frun (etBody ts (N + 1) p s j st) i' =
-          .ok (.yield st', i' + 1 + (b.kinds (binLvl o + 1)).length) ∧
-        relocInstr Loc.dummy st'.1 = Item.apply (relocInstr Loc.dummy st.1) (.binI o b) ∧
-        (st'.2 = .plain ∨ st'.2 = .call) := by
-    intro j st i' o b v rest hGb hp hr hs hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    obtain ⟨_, ha, _⟩ := frun_advance hd
-    obtain ⟨x, kx, hx, hw, _⟩ := IH b hGb 1 (binLvl o + 1) v rest (i' + 1) (fdrop_succ hd) hs
-    obtain ⟨sp, hsp⟩ := frun_spanFrom ts s (i' + 1 + (b.kinds (binLvl o + 1)).length)
-    refine ⟨(mkI (.binOp ⟨bop o, lt.loc⟩ st.1 x) sp, .plain), ?_, ?_, Or.inl rfl⟩
-    · have hnl : ¬ binLvl o < p := by omega
-      simp only [etBody, frun_bind, hpk, htok, binOpOf_binTok o hr, hnl, ↓reduceIte, ha, hx, hsp,
-        binLvl_ne4, Bool.false_eq_true]
-      rfl
-    · rw [Item.apply, binBody_nonrot o hr, ← hw]; rfl
-  have hget : ∀ j (st : St) i' x rest, (KL ts).drop i' = .dot :: .ident x :: .lparen :: rest →
-      ∃ st' : St, frun (etBody ts (N + 1) p s j st) i' = .ok (.yield st', i' + 2) ∧
-        relocInstr Loc.dummy st'.1 = Item.apply (relocInstr Loc.dummy st.1) (.getI x) ∧
-        (st'.2 = .plain ∨ st'.2 = .call) := by
-    intro j st i' x rest hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    obtain ⟨_, ha, _⟩ := frun_advance hd
-    have h1 := fdrop_succ hd
-    obtain ⟨lx, hi⟩ := frun_ident h1
-    have h2 := fdrop_succ h1
-    obtain ⟨sp, hsp⟩ := frun_spanFrom ts s (i' + 1 + 1)
-    refine ⟨(mkI (.structGet st.1 ⟨x, lx⟩) sp, .plain), ?_, rfl, Or.inl rfl⟩
-    simp only [etBody, frun_bind, hpk, htok, show binOpOf? Token.dot = none from rfl, ha,
-      frun_accept_no (u := .descriptor) h1 (by simp),
-      Bool.false_eq_true, ↓reduceIte, hi, frun_accept_no (u := .equal) h2 (by simp), hsp]
-    rfl
-  have hcall : ∀ j (st : St) i' b rest, G b →
-      (KL ts).drop i' = .lparen :: (b.kinds 2 ++ .rparen :: rest) →
-      ∃ st' : St, frun (etBody ts (N + 1) p s j st) i' =
-          .ok (.yield st', i' + 1 + (b.kinds 2).length + 1) ∧
-        relocInstr Loc.dummy st'.1 = Item.apply (relocInstr Loc.dummy st.1) (.callI b) ∧
-        (st'.2 = .plain ∨ st'.2 = .call) := by
-    intro j st i' b rest hGb hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    obtain ⟨_, ha, _⟩ := frun_advance hd
-    have h1 : (KL ts).drop (i' + 1) = b.kinds 0 ++ .rparen :: rest := by
-      rw [fdrop_succ hd, kinds_two]
-    obtain ⟨x, kx, hx, hw, _⟩ := IH b hGb 0 0 .rparen rest (i' + 1) h1 (Or.inl (by simp))
-    have hal := frun_argList_one (m := N) h1 (by simpa using hx)
-    obtain ⟨sp, hsp⟩ := frun_spanFrom ts s (i' + 1 + (b.kinds 0).length + 1)
-    refine ⟨(mkI (.call st.1 [x]) sp, .call), ?_, ?_, Or.inr rfl⟩
-    · simp only [etBody, frun_bind, hpk, htok, show binOpOf? Token.lparen = none from rfl, ha, hal,
-        hsp, kinds_two]
-      rfl
-    · simp only [Item.apply]; rw [← hw]; rfl
-  have hsz := congrArg List.length h
-  simp only [List.length_drop, KL, List.length_map, Array.length_toList, List.length_append,
-    List.length_cons] at hsz
-  have hlen := items_length_le items
-  obtain ⟨st', hl, hw, hk'⟩ := items_loop (etBody ts (N + 1) p s)
-    (fun st : St => relocInstr Loc.dummy st.1) (fun st : St => st.2 = .plain ∨ st.2 = .call)
-    G p u r hstop hbin hget hcall items (lhs, k) i (List.range' 0 (ts.size + 1)) h hc hG
-    (by simp; omega) hk
-  refine ⟨st'.1, st'.2, ?_, hw, hk'⟩
-  rw [exprTail_eq, frun_bind, hl]
-  rfl
-
-
 theorem stopsAbove_of (p : Nat) (u : Token) (h : Stops p u) : StopsAbove p u := by
   intro l hl _
   rcases h with h | ⟨q, b, hq, hlt⟩
@@ -631,7 +236,7 @@ theorem split_items_size : ∀ (p : Nat) (e : OpTree), ∀ it ∈ (split p e).2.
 def IdentEnd (v : Token) : Prop := v ≠ .coloncolon ∧ v ≠ .colonequal ∧ v ≠ .sharp
 
 theorem identEnd_head (p : Nat) (u : Token) (hu : Stops p u) :
-    ∀ items : List Item, IdentEnd (headTok u items)
+    ∀ items : List (Item OpTree), IdentEnd (headTok OpTree.kinds u items)
   | [] => by
     rcases hu with h | ⟨q, b, hq, _⟩
     · simp at h; rcases h with rfl | rfl | rfl | rfl | rfl <;> simp [IdentEnd, headTok]
@@ -708,7 +313,7 @@ theorem frun_expr_tree {ts : Array LToken} : ∀ (m : Nat) (e : OpTree), e.size 
         have := split_items_size p' e it hit b hb
         omega
       have hd : (KL ts).drop i' = (split p' e).1.kinds (split p' e).2.1 ++
-          ((split p' e).2.2.flatMap Item.kinds ++ u' :: r') := by rw [h', hk]; simp
+          ((split p' e).2.2.flatMap (Item.kinds OpTree.kinds) ++ u' :: r') := by rw [h', hk]; simp
       obtain ⟨s0, hs0⟩ := frun_startPos ts i'
       have hfuel : n' + 16 * (m + 1) + 8 = (n' + 16 * m + 22) + 1 + 1 := by omega
       have hIH : ∀ b : OpTree, b.size ≤ m → ∀ c p'' v rest j, (KL ts).drop j = b.kinds p'' ++ v :: rest →
@@ -725,12 +330,13 @@ theorem frun_expr_tree {ts : Array LToken} : ∀ (m : Nat) (e : OpTree), e.size 
         rcases split_prim p' e with ⟨kk, hpk⟩ | ⟨o, a, b, hpk, hlt⟩
         · rw [hpk] at hd ⊢
           have hd' : (KL ts).drop i' = .ident (Convert.localName kk.val) ::
-              headTok u' (split p' e).2.2 :: ((split p' e).2.2.flatMap Item.kinds ++ u' :: r').tail := by
+              headTok OpTree.kinds u' (split p' e).2.2 ::
+                ((split p' e).2.2.flatMap (Item.kinds OpTree.kinds) ++ u' :: r').tail := by
             rw [hd]
             cases hit : (split p' e).2.2 with
             | nil => simp [OpTree.kinds, headTok]
             | cons it its =>
-              obtain ⟨t, rr, ht⟩ := item_kinds_cons it
+              obtain ⟨t, rr, ht⟩ := item_kinds_cons OpTree.kinds it
               simp [OpTree.kinds, headTok, ht]
           obtain ⟨l, hl⟩ := frun_operand_param (n := n' + 16 * m + 22) hd'
             (identEnd_head p' u' hu' _)
@@ -744,17 +350,20 @@ theorem frun_expr_tree {ts : Array LToken} : ∀ (m : Nat) (e : OpTree), e.size 
               | bin o' a' b' => exact split_size_lt p' o' a' b' (hnp o' a' b' rfl)
             rw [hpk] at hlt'; omega
           have hin : (KL ts).drop (i' + 1) = (OpTree.bin o a b).kinds 0 ++ .rparen ::
-              ((split p' e).2.2.flatMap Item.kinds ++ u' :: r') := by
+              ((split p' e).2.2.flatMap (Item.kinds OpTree.kinds) ++ u' :: r') := by
             rw [fdrop_succ hd]; simp
           obtain ⟨x, kx, hx, hxw, _⟩ := IH _ hsz (n' + 6) 0 .rparen _ (i' + 1) hin (Or.inl (by simp))
           rw [show n' + 6 + 16 * m + 16 = n' + 16 * m + 22 by omega] at hx
           refine ⟨x, ?_, hxw⟩
-          rw [frun_operand_paren (rest := (split p' e).2.2.flatMap Item.kinds ++ u' :: r')
+          rw [frun_operand_paren
+            (rest := (split p' e).2.2.flatMap (Item.kinds OpTree.kinds) ++ u' :: r')
             (by rw [hd]; simp) hx]
           simp; omega
       -- the operator loop
-      obtain ⟨x, k', hx, hxw, hk'⟩ := frun_exprTail_items (fun b => b.size ≤ m) (n' + 16 * m + 21)
-        hIH p' s0 lhs .plain (split p' e).2.2 u' r' _ (fdrop_add hd) hch hu' hG (Or.inl rfl)
+      obtain ⟨x, k', hx, hxw, hk'⟩ := frun_exprTail_items OpTree.kinds OpTree.wax kinds_two
+        (fun hd he => frun_argList_one hd he) (fun b => b.size ≤ m) (n' + 16 * m + 21)
+        (fun b hb c p'' v rest j _ hj hv => hIH b hb c p'' v rest j hj hv)
+        p' s0 lhs .plain (split p' e).2.2 u' r' _ (fdrop_add hd) hch hu' hG (Or.inl rfl)
       refine ⟨x, k', ?_, by rw [hxw, hlw, hw], hk'⟩
       rw [hfuel, frun_expr_unfold]
       simp only [frun_bind, hs0, hop]
@@ -774,11 +383,12 @@ theorem frun_expr_tree {ts : Array LToken} : ∀ (m : Nat) (e : OpTree), e.size 
       have hop := frun_operand_paren (n := n + 16 * m + 30) h' hx
       obtain ⟨s0, hs0⟩ := frun_startPos ts i
       have hend : (KL ts).drop (i + 1 + ((OpTree.bin o a b).kinds 0).length + 1) =
-          ([] : List Item).flatMap Item.kinds ++ u :: r := by
+          ([] : List (Item OpTree)).flatMap (Item.kinds OpTree.kinds) ++ u :: r := by
         have := fdrop_add (l := .lparen :: ((OpTree.bin o a b).kinds 0 ++ [.rparen])) (r := u :: r)
           (by rw [h])
         simp at this ⊢; rw [← this]; congr 1; omega
-      obtain ⟨y, ky, hy, hyw, hky⟩ := frun_exprTail_items (fun _ => False) (n + 16 * m + 29)
+      obtain ⟨y, ky, hy, hyw, hky⟩ := frun_exprTail_items OpTree.kinds OpTree.wax kinds_two
+        (fun hd he => frun_argList_one hd he) (fun _ => False) (n + 16 * m + 29)
         (fun b hb => hb.elim) p s0 x .plain [] u r _ hend trivial hu (by simp) (Or.inl rfl)
       refine ⟨y, ky, ?_, by rw [hyw]; simpa using hxw, hky⟩
       rw [show n + 16 * (m + 1) + 16 = (n + 16 * m + 30) + 1 + 1 by omega, frun_expr_unfold]

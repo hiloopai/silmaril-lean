@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeExprParse.Defs
 public import Silmaril.Wasm.Wax.Full.LexInt.CTree.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeParse
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamExprLoop
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundBodyParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreePipeline.Defs
 import all Init.Data.Range.Basic
@@ -29,31 +30,10 @@ open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 open Silmaril.Wasm.Wax.Full.LexInt
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ManyParse (range_cons size_of_drop)
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeParse
-  (StopsAbove binLvl_le stopsAbove_binTok St bop binOpOf_binTok binBody_nonrot binLvl_ne4
-   etBody exprTail_eq stopsAbove_of IdentEnd frun_operand_param frun_expr_unfold)
+  (StopsAbove stopsAbove_binTok stopsAbove_of IdentEnd frun_operand_param frun_expr_unfold)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
 
 variable {t : Silmaril.Wasm.IntType}
-
-/-- Tail items of a printed constant tree. -/
-inductive Item (t : Silmaril.Wasm.IntType) where
-  | binI (o : Silmaril.Wasm.IntBinOp) (b : CTree t)
-  | getI (x : String)
-  | callI (b : CTree t)
-
-def Item.kinds : Item t → List Token
-  | .binI o b => binTok o :: ctreeKinds (binLvl o + 1) b
-  | .getI x => [.dot, .ident x]
-  | .callI b => .lparen :: (ctreeKinds Render.pAssign b ++ [.rparen])
-
-def Item.apply (w : Instr Loc) : Item t → Instr Loc
-  | .binI o b => binBody o w b.wax
-  | .getI x => Convert.mk (.structGet w (Convert.ident x))
-  | .callI b => Convert.mk (.call w [b.wax])
-
-def Item.tree : Item t → Option (CTree t)
-  | .binI _ b => some b
-  | .getI _ => none
-  | .callI b => some b
 
 /-- The primary of a printed constant tree. -/
 inductive Prim (t : Silmaril.Wasm.IntType) where
@@ -69,7 +49,7 @@ def Prim.wax : Prim t → Instr Loc
   | .recv b => litWax t b
 
 /-- Split a tree printed at `p` into a primary and tail items. -/
-def split : Nat → CTree t → Prim t × List (Item t)
+def split : Nat → CTree t → Prim t × List (Item (CTree t))
   | p, .param k => (.tree (.param k) p, [])
   | p, .lit b => (.tree (.lit b) p, [])
   | p, .bin o a b =>
@@ -81,7 +61,7 @@ def split : Nat → CTree t → Prim t × List (Item t)
     else let r := split (binLvl o) a; (r.1, r.2 ++ [.binI o b])
 
 theorem kinds_split : ∀ (p : Nat) (e : CTree t),
-    ctreeKinds p e = (split p e).1.kinds ++ (split p e).2.flatMap Item.kinds
+    ctreeKinds p e = (split p e).1.kinds ++ (split p e).2.flatMap (Item.kinds ctreeKinds)
   | p, .param k => by simp [split, Prim.kinds]
   | p, .lit b => by simp [split, Prim.kinds]
   | p, .bin o a b => by
@@ -99,20 +79,20 @@ theorem kinds_split : ∀ (p : Nat) (e : CTree t),
         simp only [ite_true]
         cases a with
         | lit c =>
-          simp [ctreeKinds, h, hr, CTree.lit?, Prim.kinds, Item.kinds]
+          simp [ctreeKinds, h, hr, CTree.lit?, Prim.kinds, Item.kinds, Render.pAssign]
         | param k =>
           have ih := kinds_split Render.pPostfix (CTree.param (t := t) k)
           simp only
           rw [ctreeKinds]
-          simp [h, hr, CTree.lit?, ih, Item.kinds]
+          simp [h, hr, CTree.lit?, ih, Item.kinds, Render.pAssign]
         | bin o' a' b' =>
           have ih := kinds_split Render.pPostfix (CTree.bin o' a' b')
           simp only
           rw [ctreeKinds]
-          simp [h, hr, CTree.lit?, ih, Item.kinds]
+          simp [h, hr, CTree.lit?, ih, Item.kinds, Render.pAssign]
 
 theorem wax_split : ∀ (p : Nat) (e : CTree t),
-    e.wax = (split p e).2.foldl Item.apply (split p e).1.wax
+    e.wax = (split p e).2.foldl (Item.apply CTree.wax) (split p e).1.wax
   | p, .param k => rfl
   | p, .lit b => rfl
   | p, .bin o a b => by
@@ -140,46 +120,8 @@ theorem wax_split : ∀ (p : Nat) (e : CTree t),
           rw [← wax_split Render.pPostfix (CTree.bin o' a' b')]
           cases o <;> simp_all [isRot] <;> rfl
 
-def headTok (u : Token) : List (Item t) → Token
-  | [] => u
-  | it :: _ => it.kinds.headD u
-
-/-- What the operator loop needs of an item list, ending at `u`. -/
-def ChainOk (p : Nat) (u : Token) : List (Item t) → Prop
-  | [] => True
-  | .binI o _ :: rest => p ≤ binLvl o ∧ isRot o = false ∧
-      Stops (binLvl o + 1) (headTok u rest) ∧ ChainOk p u rest
-  | .getI _ :: rest => (∃ b rest', rest = .callI b :: rest') ∧ ChainOk p u rest
-  | .callI _ :: rest => ChainOk p u rest
-
-theorem item_kinds_cons (it : Item t) : ∃ t r, it.kinds = t :: r := by
-  cases it <;> exact ⟨_, _, rfl⟩
-
-theorem chainOk_append (p : Nat) (u : Token) : ∀ (xs ys : List (Item t)),
-    ChainOk p (headTok u ys) xs → ChainOk p u ys → ChainOk p u (xs ++ ys)
-  | [], ys, _, h => h
-  | .binI o b :: xs, ys, ⟨h1, h2, h3, h4⟩, hy => by
-    refine ⟨h1, h2, ?_, chainOk_append p u xs ys h4 hy⟩
-    cases xs with
-    | nil => simpa [headTok] using h3
-    | cons x xs =>
-      obtain ⟨t, r, hx⟩ := item_kinds_cons x
-      have e : (x :: xs).append ys = x :: (xs ++ ys) := rfl
-      simp only [e, headTok, hx, List.headD_cons] at h3 ⊢
-      exact h3
-  | .getI x :: xs, ys, ⟨⟨b, r, hr⟩, h4⟩, hy => by
-    refine ⟨⟨b, r ++ ys, by simp [hr]⟩, chainOk_append p u xs ys h4 hy⟩
-  | .callI b :: xs, ys, h, hy => chainOk_append p u xs ys h hy
-
-theorem chainOk_mono {p q : Nat} (hpq : p ≤ q) (u : Token) :
-    ∀ xs : List (Item t), ChainOk q u xs → ChainOk p u xs
-  | [], _ => trivial
-  | .binI o b :: xs, ⟨h1, h2, h3, h4⟩ => ⟨by omega, h2, h3, chainOk_mono hpq u xs h4⟩
-  | .getI x :: xs, ⟨h1, h4⟩ => ⟨h1, chainOk_mono hpq u xs h4⟩
-  | .callI b :: xs, h => chainOk_mono hpq u xs h
-
 theorem chain_split : ∀ (p : Nat) (e : CTree t) (u : Token), StopsAbove p u →
-    ChainOk p u (split p e).2
+    ChainOk ctreeKinds p u (split p e).2
   | p, .param k, u, _ => trivial
   | p, .lit b, u, _ => trivial
   | p, .bin o a b, u, hu => by
@@ -190,8 +132,8 @@ theorem chain_split : ∀ (p : Nat) (e : CTree t) (u : Token), StopsAbove p u �
       cases hr : isRot o with
       | false =>
         simp only [Bool.false_eq_true, ite_false]
-        refine chainOk_append p u _ _ ?_ ?_
-        · exact chainOk_mono (by omega) _ _
+        refine chainOk_append ctreeKinds p u _ _ ?_ ?_
+        · exact chainOk_mono ctreeKinds (by omega) _ _
             (chain_split (binLvl o) a _ (stopsAbove_binTok o hr))
         · exact ⟨by omega, hr, hu (binLvl o) (by omega) (binLvl_le o hr), trivial⟩
       | true =>
@@ -200,111 +142,15 @@ theorem chain_split : ∀ (p : Nat) (e : CTree t) (u : Token), StopsAbove p u �
         cases a with
         | lit c => exact ⟨⟨b, [], rfl⟩, trivial⟩
         | param k =>
-          refine chainOk_append p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
-          exact chainOk_mono (by simp [Render.pPostfix]; omega) _ _
+          refine chainOk_append ctreeKinds p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
+          exact chainOk_mono ctreeKinds (by simp [Render.pPostfix]; omega) _ _
             (chain_split Render.pPostfix (CTree.param (t := t) k) _
               (fun l hl hl' => by simp [Render.pPostfix] at hl; omega))
         | bin o' a' b' =>
-          refine chainOk_append p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
-          exact chainOk_mono (by simp [Render.pPostfix]; omega) _ _
+          refine chainOk_append ctreeKinds p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
+          exact chainOk_mono ctreeKinds (by simp [Render.pPostfix]; omega) _ _
             (chain_split Render.pPostfix (CTree.bin o' a' b') _
               (fun l hl hl' => by simp [Render.pPostfix] at hl; omega))
-
-theorem items_loop {β : Type} {ts : Array LToken} (f : Nat → β → P (ForInStep β))
-    (W : β → Instr Loc) (K : β → Prop) (G : CTree t → Prop) (p : Nat) (u : Token)
-    (r : List Token)
-    (hstop : ∀ j st i, (KL ts).drop i = u :: r → frun (f j st) i = .ok (.done st, i))
-    (hbin : ∀ j st i o b v rest, G b → p ≤ binLvl o → isRot o = false →
-      Stops (binLvl o + 1) v →
-      (KL ts).drop i = binTok o :: (ctreeKinds (binLvl o + 1) b ++ v :: rest) →
-      ∃ st', frun (f j st) i = .ok (.yield st', i + 1 + (ctreeKinds (binLvl o + 1) b).length) ∧
-        W st' = Item.apply (W st) (.binI o b) ∧ K st')
-    (hget : ∀ j st i x rest, (KL ts).drop i = .dot :: .ident x :: .lparen :: rest →
-      ∃ st', frun (f j st) i = .ok (.yield st', i + 2) ∧
-        W st' = Item.apply (W st) (Item.getI (t := t) x) ∧ K st')
-    (hcall : ∀ j st i b rest, G b →
-      (KL ts).drop i = .lparen :: (ctreeKinds Render.pAssign b ++ .rparen :: rest) →
-      ∃ st', frun (f j st) i =
-          .ok (.yield st', i + 1 + (ctreeKinds Render.pAssign b).length + 1) ∧
-        W st' = Item.apply (W st) (.callI b) ∧ K st') :
-    ∀ (items : List (Item t)) (st : β) (i : Nat) (L : List Nat),
-      (KL ts).drop i = items.flatMap Item.kinds ++ u :: r → ChainOk p u items →
-      (∀ it ∈ items, ∀ b, it.tree = some b → G b) → items.length < L.length → K st →
-      ∃ st', frun (forIn L st f) i = .ok (st', i + (items.flatMap Item.kinds).length) ∧
-        W st' = items.foldl Item.apply (W st) ∧ K st'
-  | [], st, i, a :: L, h, _, _, _, hk => by
-    refine ⟨st, ?_, rfl, hk⟩
-    rw [frun_forIn_cons, hstop a st i (by simpa using h)]
-    simp
-  | .binI o b :: items, st, i, a :: L, h, ⟨h1, h2, h3, h4⟩, hg, hl, _ => by
-    have hv : (KL ts).drop i = binTok o :: (ctreeKinds (binLvl o + 1) b ++
-        (headTok u items) :: ((items.flatMap Item.kinds ++ u :: r).tail)) := by
-      rw [h]
-      cases items with
-      | nil => simp [Item.kinds, headTok]
-      | cons x xs =>
-        obtain ⟨t, r', hx⟩ := item_kinds_cons x
-        have ht : headTok u (x :: xs) = t := by simp only [headTok, hx, List.headD_cons]
-        rw [ht]
-        simp only [List.flatMap_cons, hx, Item.kinds.eq_1, List.cons_append, List.append_assoc,
-          List.tail_cons]
-    obtain ⟨st', hf, hw, hk'⟩ :=
-      hbin a st i o b _ _ (hg (.binI o b) (by simp) b rfl) h1 h2 h3 hv
-    have hd : (KL ts).drop (i + 1 + (ctreeKinds (binLvl o + 1) b).length) =
-        items.flatMap Item.kinds ++ u :: r := by
-      have := fdrop_add (l := binTok o :: ctreeKinds (binLvl o + 1) b)
-        (r := items.flatMap Item.kinds ++ u :: r) (by rw [h]; simp [Item.kinds])
-      simpa [Nat.add_assoc, Nat.add_comm 1] using this
-    obtain ⟨st'', hr, hw', hk''⟩ := items_loop f W K G p u r hstop hbin hget hcall items st' _ L
-      hd h4 (fun it hit => hg it (by simp [hit])) (by simp at hl; omega) hk'
-    refine ⟨st'', ?_, by rw [hw', hw]; rfl, hk''⟩
-    rw [frun_forIn_cons, hf]
-    simp only [hr, Item.kinds, List.flatMap_cons, List.length_append, List.length_cons]
-    congr 2; omega
-  | .getI x :: items, st, i, a :: L, h, ⟨⟨b, rest', hr⟩, h4⟩, hg, hl, _ => by
-    subst hr
-    have hv : (KL ts).drop i = .dot :: .ident x :: .lparen ::
-        (ctreeKinds Render.pAssign b ++ .rparen :: (rest'.flatMap Item.kinds ++ u :: r)) := by
-      rw [h]; simp [Item.kinds]
-    obtain ⟨st', hf, hw, hk'⟩ := hget a st i x _ hv
-    have hd : (KL ts).drop (i + 2) = (Item.callI b :: rest').flatMap Item.kinds ++ u :: r := by
-      have := fdrop_add (l := [.dot, .ident x])
-        (r := (Item.callI b :: rest').flatMap Item.kinds ++ u :: r)
-        (by rw [h]; simp [Item.kinds])
-      simpa using this
-    obtain ⟨st'', hr, hw', hk''⟩ := items_loop f W K G p u r hstop hbin hget hcall _ st' _ L
-      hd h4 (fun it hit => hg it (by simp at hit ⊢; tauto)) (by simp at hl ⊢; omega) hk'
-    refine ⟨st'', ?_, by rw [hw', hw]; rfl, hk''⟩
-    rw [frun_forIn_cons, hf]
-    simp only [hr, Item.kinds, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil]
-    congr 2; omega
-  | .callI b :: items, st, i, a :: L, h, h4, hg, hl, _ => by
-    have hv : (KL ts).drop i = .lparen ::
-        (ctreeKinds Render.pAssign b ++ .rparen :: (items.flatMap Item.kinds ++ u :: r)) := by
-      rw [h]; simp [Item.kinds]
-    obtain ⟨st', hf, hw, hk'⟩ := hcall a st i b _ (hg (.callI b) (by simp) b rfl) hv
-    have hd : (KL ts).drop (i + 1 + (ctreeKinds Render.pAssign b).length + 1) =
-        items.flatMap Item.kinds ++ u :: r := by
-      have := fdrop_add (l := .lparen :: (ctreeKinds Render.pAssign b ++ [.rparen]))
-        (r := items.flatMap Item.kinds ++ u :: r) (by rw [h]; simp [Item.kinds])
-      simp at this
-      rw [← this]; congr 1; omega
-    obtain ⟨st'', hr, hw', hk''⟩ := items_loop f W K G p u r hstop hbin hget hcall items st' _ L
-      hd h4 (fun it hit => hg it (by simp [hit])) (by simp at hl; omega) hk'
-    refine ⟨st'', ?_, by rw [hw', hw]; rfl, hk''⟩
-    rw [frun_forIn_cons, hf]
-    simp only [hr, Item.kinds, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil]
-    congr 2; omega
-
-theorem items_length_le : ∀ items : List (Item t),
-    items.length ≤ (items.flatMap Item.kinds).length
-  | [] => by simp
-  | it :: items => by
-    have := items_length_le items
-    obtain ⟨t, r, h⟩ := item_kinds_cons it
-    simp only [List.flatMap_cons, List.length_append, h, List.length_cons]; omega
 
 /-! ## Heads of printed constant trees, for the argument list -/
 
@@ -453,100 +299,6 @@ theorem frun_argList_one {ts : Array LToken} {m i : Nat} {b : CTree t} {rest : L
       | exact absurd rfl ht1
       | (simp only [frun_bind, he, frun_pure, hacc, Bool.not_false, ↓reduceIte, hex]; rfl)
 
-/-! ## The operator loop -/
-
-theorem frun_exprTail_items {ts : Array LToken} (G : CTree t → Prop) (N : Nat)
-    (IH : ∀ b, G b → ∀ c p' v rest i, p' ≤ 13 →
-      (KL ts).drop i = ctreeKinds p' b ++ v :: rest →
-      Stops p' v →
-      ∃ x k, frun (expr ts (N + c) p' false) i = .ok ((x, k), i + (ctreeKinds p' b).length) ∧
-        relocInstr Loc.dummy x = b.wax ∧ (k = .plain ∨ k = .call))
-    (p s : Nat) (lhs : Instr Loc) (k : Kind) (items : List (Item t)) (u : Token) (r : List Token)
-    (i : Nat) (h : (KL ts).drop i = items.flatMap Item.kinds ++ u :: r)
-    (hc : ChainOk p u items) (hu : Stops p u)
-    (hG : ∀ it ∈ items, ∀ b, it.tree = some b → G b)
-    (hk : k = .plain ∨ k = .call) :
-    ∃ x k', frun (exprTail ts (N + 1 + 1) p false s lhs k) i =
-        .ok ((x, k'), i + (items.flatMap Item.kinds).length) ∧
-      relocInstr Loc.dummy x = items.foldl Item.apply (relocInstr Loc.dummy lhs) ∧
-      (k' = .plain ∨ k' = .call) := by
-  have hstop : ∀ j (st : St) i', (KL ts).drop i' = u :: r →
-      frun (etBody ts (N + 1) p s j st) i' = .ok (.done st, i') := by
-    intro j st i' hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    rcases hu with hm | ⟨q, bb, hq, hlt⟩
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-      rcases hm with rfl | rfl | rfl | rfl | rfl <;>
-      · simp only [etBody, frun_bind, hpk, htok]; rfl
-    · simp only [etBody, frun_bind, hpk, htok, hq, hlt, ↓reduceIte]; rfl
-  have hbin : ∀ j (st : St) i' o b v rest, G b → p ≤ binLvl o → isRot o = false →
-      Stops (binLvl o + 1) v →
-      (KL ts).drop i' = binTok o :: (ctreeKinds (binLvl o + 1) b ++ v :: rest) →
-      ∃ st' : St, frun (etBody ts (N + 1) p s j st) i' =
-          .ok (.yield st', i' + 1 + (ctreeKinds (binLvl o + 1) b).length) ∧
-        relocInstr Loc.dummy st'.1 = Item.apply (relocInstr Loc.dummy st.1) (.binI o b) ∧
-        (st'.2 = .plain ∨ st'.2 = .call) := by
-    intro j st i' o b v rest hGb hp hr hs hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    obtain ⟨_, ha, _⟩ := frun_advance hd
-    obtain ⟨x, kx, hx, hw, _⟩ := IH b hGb 1 (binLvl o + 1) v rest (i' + 1)
-      (by have := binLvl_le o hr; omega) (fdrop_succ hd) hs
-    obtain ⟨sp, hsp⟩ := frun_spanFrom ts s (i' + 1 + (ctreeKinds (binLvl o + 1) b).length)
-    refine ⟨(mkI (.binOp ⟨bop o, lt.loc⟩ st.1 x) sp, .plain), ?_, ?_, Or.inl rfl⟩
-    · have hnl : ¬ binLvl o < p := by omega
-      simp only [etBody, frun_bind, hpk, htok, binOpOf_binTok o hr, hnl, ↓reduceIte, ha, hx, hsp,
-        binLvl_ne4, Bool.false_eq_true]
-      rfl
-    · rw [Item.apply, binBody_nonrot o hr, ← hw]; rfl
-  have hget : ∀ j (st : St) i' x rest, (KL ts).drop i' = .dot :: .ident x :: .lparen :: rest →
-      ∃ st' : St, frun (etBody ts (N + 1) p s j st) i' = .ok (.yield st', i' + 2) ∧
-        relocInstr Loc.dummy st'.1 =
-          Item.apply (relocInstr Loc.dummy st.1) (Item.getI (t := t) x) ∧
-        (st'.2 = .plain ∨ st'.2 = .call) := by
-    intro j st i' x rest hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    obtain ⟨_, ha, _⟩ := frun_advance hd
-    have h1 := fdrop_succ hd
-    obtain ⟨lx, hi⟩ := frun_ident h1
-    have h2 := fdrop_succ h1
-    obtain ⟨sp, hsp⟩ := frun_spanFrom ts s (i' + 1 + 1)
-    refine ⟨(mkI (.structGet st.1 ⟨x, lx⟩) sp, .plain), ?_, rfl, Or.inl rfl⟩
-    simp only [etBody, frun_bind, hpk, htok, show binOpOf? Token.dot = none from rfl, ha,
-      frun_accept_no (u := .descriptor) h1 (by simp),
-      Bool.false_eq_true, ↓reduceIte, hi, frun_accept_no (u := .equal) h2 (by simp), hsp]
-    rfl
-  have hcall : ∀ j (st : St) i' b rest, G b →
-      (KL ts).drop i' = .lparen :: (ctreeKinds Render.pAssign b ++ .rparen :: rest) →
-      ∃ st' : St, frun (etBody ts (N + 1) p s j st) i' =
-          .ok (.yield st', i' + 1 + (ctreeKinds Render.pAssign b).length + 1) ∧
-        relocInstr Loc.dummy st'.1 = Item.apply (relocInstr Loc.dummy st.1) (.callI b) ∧
-        (st'.2 = .plain ∨ st'.2 = .call) := by
-    intro j st i' b rest hGb hd
-    obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) hd rfl
-    obtain ⟨_, ha, _⟩ := frun_advance hd
-    have h1 : (KL ts).drop (i' + 1) = ctreeKinds 0 b ++ .rparen :: rest := by
-      rw [fdrop_succ hd, kinds_two]
-    obtain ⟨x, kx, hx, hw, _⟩ := IH b hGb 0 0 .rparen rest (i' + 1) (by omega) h1
-      (Or.inl (by simp))
-    have hal := frun_argList_one (m := N) h1 (by simpa using hx)
-    obtain ⟨sp, hsp⟩ := frun_spanFrom ts s (i' + 1 + (ctreeKinds 0 b).length + 1)
-    refine ⟨(mkI (.call st.1 [x]) sp, .call), ?_, ?_, Or.inr rfl⟩
-    · simp only [etBody, frun_bind, hpk, htok, show binOpOf? Token.lparen = none from rfl, ha,
-        hal, hsp, kinds_two]
-      rfl
-    · simp only [Item.apply]; rw [← hw]; rfl
-  have hsz := congrArg List.length h
-  simp only [List.length_drop, KL, List.length_map, Array.length_toList, List.length_append,
-    List.length_cons] at hsz
-  have hlen := items_length_le items
-  obtain ⟨st', hl, hw, hk'⟩ := items_loop (etBody ts (N + 1) p s)
-    (fun st : St => relocInstr Loc.dummy st.1) (fun st : St => st.2 = .plain ∨ st.2 = .call)
-    G p u r hstop hbin hget hcall items (lhs, k) i (List.range' 0 (ts.size + 1)) h hc hG
-    (by simp; omega) hk
-  refine ⟨st'.1, st'.2, ?_, hw, hk'⟩
-  rw [exprTail_eq, frun_bind, hl]
-  rfl
-
 /-! ## Primaries and sizes -/
 
 theorem csize_pos : ∀ e : CTree t, 1 ≤ CTree.csize e
@@ -624,7 +376,7 @@ theorem split_items_size : ∀ (p : Nat) (e : CTree t), ∀ it ∈ (split p e).2
         · simp [Item.tree] at hc; subst hc; simp [CTree.csize]; omega
       | true =>
         simp only [hr, ite_true] at hit
-        have hb : ∀ it, it = Item.getI (t := t) (rotName o) ∨ it = Item.callI b →
+        have hb : ∀ it, it = Item.getI (α := CTree t) (rotName o) ∨ it = Item.callI b →
             it.tree = some c → CTree.csize c < CTree.csize (CTree.bin o a b) := by
           rintro it (rfl | rfl) hc
           · simp [Item.tree] at hc
@@ -685,17 +437,17 @@ theorem split_lit_head : ∀ (p : Nat) (e : CTree t) (b : BitVec t.width) (q : N
                 cases a' <;> simp at h h'
           · exact ⟨o'', b'', rest ++ [.getI (rotName o), .callI c], by simp [h']⟩
 
-theorem flat_head (u : Token) (r : List Token) (items : List (Item t)) :
-    items.flatMap Item.kinds ++ u :: r =
-      headTok u items :: (items.flatMap Item.kinds ++ u :: r).tail := by
+theorem flat_head (u : Token) (r : List Token) (items : List (Item (CTree t))) :
+    items.flatMap (Item.kinds ctreeKinds) ++ u :: r =
+      headTok ctreeKinds u items :: (items.flatMap (Item.kinds ctreeKinds) ++ u :: r).tail := by
   cases items with
   | nil => rfl
   | cons it its =>
-    obtain ⟨t0, rr, ht⟩ := item_kinds_cons it
+    obtain ⟨t0, rr, ht⟩ := item_kinds_cons ctreeKinds it
     simp [headTok, ht]
 
 theorem identEnd_head (p : Nat) (u : Token) (hu : Stops p u) :
-    ∀ items : List (Item t), IdentEnd (headTok u items)
+    ∀ items : List (Item (CTree t)), IdentEnd (headTok ctreeKinds u items)
   | [] => by
     rcases hu with h | ⟨q, b, hq, _⟩
     · simp at h; rcases h with rfl | rfl | rfl | rfl | rfl <;> simp [IdentEnd, headTok]
@@ -738,9 +490,9 @@ theorem frun_expr_ctree (hrecv : RecvOK t) {ts : Array LToken} :
         have := split_items_size p' e it hit b hb
         omega
       have hd : (KL ts).drop i' = (split p' e).1.kinds ++
-          ((split p' e).2.flatMap Item.kinds ++ u' :: r') := by rw [h', hk]; simp
-      have hd2 : (KL ts).drop i' = (split p' e).1.kinds ++ headTok u' (split p' e).2 ::
-          ((split p' e).2.flatMap Item.kinds ++ u' :: r').tail := by
+          ((split p' e).2.flatMap (Item.kinds ctreeKinds) ++ u' :: r') := by rw [h', hk]; simp
+      have hd2 : (KL ts).drop i' = (split p' e).1.kinds ++ headTok ctreeKinds u' (split p' e).2 ::
+          ((split p' e).2.flatMap (Item.kinds ctreeKinds) ++ u' :: r').tail := by
         rw [hd]; congr 1; exact flat_head _ _ _
       obtain ⟨s0, hs0⟩ := frun_startPos ts i'
       have hfuel : n' + 16 * (m + 1) + 8 = (n' + 16 * m + 22) + 1 + 1 := by omega
@@ -763,7 +515,8 @@ theorem frun_expr_ctree (hrecv : RecvOK t) {ts : Array LToken} :
           obtain ⟨l, hl⟩ := frun_operand_param (n := n' + 16 * m + 22) hd2
             (identEnd_head p' u' hu' _)
           exact ⟨_, hl, rfl⟩
-        · have hstop : leafParen t q b = false → Stops 13 (headTok u' (split p' e).2) := by
+        · have hstop :
+              leafParen t q b = false → Stops 13 (headTok ctreeKinds u' (split p' e).2) := by
             intro _
             rcases split_lit_head p' e b q hpk with he | ⟨o, b', rest, he⟩
             · rw [he]; exact CTreeLeafParse.stops_mono hp' hu'
@@ -789,14 +542,14 @@ theorem frun_expr_ctree (hrecv : RecvOK t) {ts : Array LToken} :
             | param kk => simp [split] at hpk
             | lit bb => simp [split] at hpk
           have hin : (KL ts).drop (i' + 1) = ctreeKinds 0 (CTree.bin o a b) ++ .rparen ::
-              ((split p' e).2.flatMap Item.kinds ++ u' :: r') := by
+              ((split p' e).2.flatMap (Item.kinds ctreeKinds) ++ u' :: r') := by
             rw [fdrop_succ hd]; simp
           obtain ⟨x, kx, hx, hxw, _⟩ := IH _ hsz (n' + 6) 0 .rparen _ (i' + 1) (by omega) hin
             (Or.inl (by simp))
           rw [show n' + 6 + 16 * m + 16 = n' + 16 * m + 22 by omega] at hx
           refine ⟨x, ?_, hxw⟩
           rw [CTreeLeafParse.operand_paren_any (r₀ := ctreeKinds 0 (CTree.bin o a b) ++ .rparen ::
-              ((split p' e).2.flatMap Item.kinds ++ u' :: r')) (by rw [hd]; simp) hx
+              ((split p' e).2.flatMap (Item.kinds ctreeKinds) ++ u' :: r')) (by rw [hd]; simp) hx
             (fdrop_add hin)]
           simp; omega
         · rw [hpk] at hd2 ⊢
@@ -804,7 +557,8 @@ theorem frun_expr_ctree (hrecv : RecvOK t) {ts : Array LToken} :
           obtain ⟨x, hx, hxw⟩ := hrecv (n := n' + 16 * m + 17) hd2
           exact ⟨x, hx, hxw⟩
       -- the operator loop
-      obtain ⟨x, k', hx, hxw, hk'⟩ := frun_exprTail_items (fun b => CTree.csize b ≤ m)
+      obtain ⟨x, k', hx, hxw, hk'⟩ := frun_exprTail_items ctreeKinds CTree.wax kinds_two
+        (fun hd he => frun_argList_one hd he) (fun b => CTree.csize b ≤ m)
         (n' + 16 * m + 21) hIH p' s0 lhs .plain (split p' e).2 u' r' _ (fdrop_add hd) hch hu' hG
         (Or.inl rfl)
       refine ⟨x, k', ?_, by rw [hxw, hlw, hw], hk'⟩
@@ -828,9 +582,10 @@ theorem frun_expr_ctree (hrecv : RecvOK t) {ts : Array LToken} :
       have hop := CTreeLeafParse.operand_paren_any (n := n + 16 * m + 30) h' hx hj
       obtain ⟨s0, hs0⟩ := frun_startPos ts i
       have hend : (KL ts).drop (i + 1 + (ctreeKinds 0 (CTree.bin o a b)).length + 1) =
-          ([] : List (Item t)).flatMap Item.kinds ++ u :: r := by
+          ([] : List (Item (CTree t))).flatMap (Item.kinds ctreeKinds) ++ u :: r := by
         simpa using fdrop_succ hj
-      obtain ⟨y, ky, hy, hyw, hky⟩ := frun_exprTail_items (fun _ => False) (n + 16 * m + 29)
+      obtain ⟨y, ky, hy, hyw, hky⟩ := frun_exprTail_items ctreeKinds CTree.wax kinds_two
+        (fun hd he => frun_argList_one hd he) (fun _ => False) (n + 16 * m + 29)
         (fun b hb => hb.elim) p s0 x .plain [] u r _ hend trivial hu (by simp) (Or.inl rfl)
       refine ⟨y, ky, ?_, by rw [hyw]; simpa using hxw, hky⟩
       rw [show n + 16 * (m + 1) + 16 = (n + 16 * m + 30) + 1 + 1 by omega, frun_expr_unfold]
