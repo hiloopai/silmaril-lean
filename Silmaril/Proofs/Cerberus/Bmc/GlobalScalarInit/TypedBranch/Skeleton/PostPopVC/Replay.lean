@@ -6,7 +6,7 @@ public section
 
 namespace Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay
 
-open Silmaril.Logic.Smt
+open Silmaril.Logic.Smt (SE)
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr
 open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay
 
@@ -21,24 +21,28 @@ private theorem child {m : Model} {xs : List SE} {t : SE} (h : evalAll m xs) (me
 
 private theorem symm {m : Model} {s x y : SE} (h : eval m (eqTerm s x y)) :
     eval m (eqTerm s y x) := by
-  change (if s = boolSort then (eval m x ↔ eval m y) else m.denote s x = m.denote s y) at h
-  change if s = boolSort then (eval m y ↔ eval m x) else m.denote s y = m.denote s x
+  change (if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y) at h
+  change if s = boolSort then (eval m y ↔ eval m x) else equalObjects m s y x
   by_cases hs : s = boolSort
   · simp only [ite_eq_left hs] at h ⊢
     exact h.symm
-  · simp only [ite_eq_right hs] at h ⊢
-    exact h.symm
+  · by_cases hl : s = loadedSort
+    · simp [hl, equalObjects] at h ⊢
+      exact h.symm
+    · by_cases hi : s = intSort <;> simp [hs, hl, hi, equalObjects] at h ⊢ <;> exact h.symm
 
 private theorem trans {m : Model} {s x y z : SE} (h₁ : eval m (eqTerm s x y))
     (h₂ : eval m (eqTerm s y z)) : eval m (eqTerm s x z) := by
-  change (if s = boolSort then (eval m x ↔ eval m y) else m.denote s x = m.denote s y) at h₁
-  change (if s = boolSort then (eval m y ↔ eval m z) else m.denote s y = m.denote s z) at h₂
-  change if s = boolSort then (eval m x ↔ eval m z) else m.denote s x = m.denote s z
+  change (if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y) at h₁
+  change (if s = boolSort then (eval m y ↔ eval m z) else equalObjects m s y z) at h₂
+  change if s = boolSort then (eval m x ↔ eval m z) else equalObjects m s x z
   by_cases hs : s = boolSort
   · simp only [ite_eq_left hs] at h₁ h₂ ⊢
     exact h₁.trans h₂
-  · simp only [ite_eq_right hs] at h₁ h₂ ⊢
-    exact h₁.trans h₂
+  · by_cases hl : s = loadedSort
+    · simp [hl, equalObjects] at h₁ h₂ ⊢
+      exact h₁.trans h₂
+    · by_cases hi : s = intSort <;> simp [hs, hl, hi, equalObjects] at h₁ h₂ ⊢ <;> exact h₁.trans h₂
 
 private theorem value {ns : Array Node} {k : Nat} {m : Model} {t : SE}
     (h : Holds ns m k) (ht : meaning ns k = some t) : eval m t := by

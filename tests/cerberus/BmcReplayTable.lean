@@ -28,8 +28,9 @@ private def rows : List Replay.Row :=
 #guard !(run p a full [] (rows.set 4 ⟨13,7,.transTwo 12 20⟩)).isSome
 #guard !(extend base base (.list [.atom "eq", .atom "6", .atom "0", .atom "3"])).isSome
 
-private def nonconstant : Model := ⟨fun _ => Nat, fun _ t => if t = .atom "a" then 0 else 1, fun _ => True⟩
+private def nonconstant : Replay.Model :=
+  ⟨fun _ => Unit, fun _ _ => (), fun _ => True, fun _ => .specified 0, fun t => if t = .atom "a" then 0 else 1⟩
 -- Setting every atom true cannot make an equality of unequal denotations true.
 example : ¬ eval nonconstant (eqTerm intSort (.atom "a") (.atom "b")) := by
-  change (0 : Nat) ≠ 1
+  change (0 : Int) ≠ 1
   decide +kernel

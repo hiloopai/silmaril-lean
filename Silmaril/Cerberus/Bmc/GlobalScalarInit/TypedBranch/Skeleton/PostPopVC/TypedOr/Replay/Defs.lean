@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Asserted.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics.Defs
 
 /-! Dependency-ordered replay of asserted inputs, conjunction elimination,
 symmetry, and oriented two-parent equality transitivity. No other proof rule
@@ -11,11 +12,34 @@ or local hypothesis is a premise. -/
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay
 
 open Silmaril.Logic.Smt
+open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics (Loaded)
+
+def loadedKey : SE := .atom "x4c6f616465645f496e74"
+def loadedSort : SE := .list [.atom "dt", loadedKey]
+def specifiedCtor : SE := .list [.atom "ctor", loadedKey, .atom "0"]
+def specifiedRecognizer : SE := .list [.atom "is", loadedKey, .atom "0"]
+def recognized (x : SE) : SE := .list [boolSort, specifiedRecognizer, .list [x]]
 
 structure Model where
   carrier : SE → Type
   denote : (s : SE) → SE → carrier s
   atom : SE → Prop
+  loaded : SE → Loaded
+  integer : SE → Int
+
+def intDenote (m : Model) : SE → Int
+  | t@(.list [.atom "int", .list [.atom "int-lit", .atom z], .list []]) => z.toInt?.getD (m.integer t)
+  | t => m.integer t
+
+def loadedDenote (m : Model) : SE → Loaded
+  | t@(.list [ty, k, .list [x]]) =>
+      if ty = loadedSort ∧ k = specifiedCtor then .specified (intDenote m x) else m.loaded t
+  | t => m.loaded t
+
+def equalObjects (m : Model) (s x y : SE) : Prop :=
+  if s = loadedSort then loadedDenote m x = loadedDenote m y
+  else if s = intSort then intDenote m x = intDenote m y
+  else m.denote s x = m.denote s y
 
 mutual
 
@@ -32,8 +56,10 @@ def eval (m : Model) : SE → Prop
       .list [x]] => ¬ eval m x
   | .list [.atom "bool", .list [.atom "op", .atom "implies", .list [.atom "bool", .atom "bool"], .atom "bool"],
       .list [x,y]] => eval m x → eval m y
+  | .list [.atom "bool", .list [.atom "is", .atom "x4c6f616465645f496e74", .atom "0"], .list [x]] =>
+      (loadedDenote m x).isSpecified = true
   | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
-      if s = boolSort then (eval m x ↔ eval m y) else m.denote s x = m.denote s y
+      if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y
   | t => m.atom t
 
 def evalAll (m : Model) : List SE → Prop

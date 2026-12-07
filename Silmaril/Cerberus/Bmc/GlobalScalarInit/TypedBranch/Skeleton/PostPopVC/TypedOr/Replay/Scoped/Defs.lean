@@ -1,0 +1,259 @@
+module
+
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Defs
+
+/-! # Local contexts in the typed dependency table
+
+The existing `certify` checks the core rules. The context-aware table also
+checks a bounded singleton discharge and the actual specified-recognizer
+conflict; neither a hypothesis nor a scoped contradiction is an input. -/
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Scoped
+
+open Silmaril.Logic.Smt
+
+abbrev Context := List (Nat × Nat)
+
+structure Entry where
+  ref : Nat
+  context : Context
+  deriving DecidableEq
+
+abbrev Table := List (Nat × Entry)
+
+def Context.Holds (ns : Array Node) (m : Model) (c : Context) : Prop :=
+  ∀ pair ∈ c, Replay.Holds ns m pair.2
+
+def TableHolds (ns : Array Node) (m : Model) (rows : Table) : Prop :=
+  ∀ n e, (n,e) ∈ rows → e.context.Holds ns m → Replay.Holds ns m e.ref
+
+def usable (ctx : Context) (e : Entry) : Bool := e.context.all (fun h => ctx.contains h)
+
+def available (ctx : Context) : Table → Entries
+  | [] => []
+  | (n,e) :: es => if usable ctx e then (n,e.ref) :: available ctx es else available ctx es
+
+structure Parent (table : Table) where
+  ordinal : Nat
+  entry : Entry
+  found : table.lookup ordinal = some entry
+
+def parent (table : Table) (n : Nat) : Option (Parent table) :=
+  match h : table.lookup n with
+  | none => none
+  | some e => some ⟨n,e,h⟩
+
+inductive Rule where
+  | core (r : Replay.Rule)
+  | hypothesis
+  | recognizerCongr (premise : Nat)
+  | specifiedConflict (hypothesis equality : Nat)
+  | dischargeOne (premise : Nat)
+  | iffTrue (premise : Nat)
+  | rewriteEqTrue
+  | mp (fact relation : Nat)
+
+structure Row where
+  ordinal : Nat
+  conclusion : Nat
+  rule : Rule
+
+def rule : SE → Option Rule
+  | .list [.atom "hypothesis"] => some .hypothesis
+  | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
+  | .list [.atom "specified-conflict", h, e] => return .specifiedConflict (← TypedOr.nat h) (← TypedOr.nat e)
+  | .list [.atom "discharge-one", p] => .dischargeOne <$> TypedOr.nat p
+  | .list [.atom "iff-true", p] => .iffTrue <$> TypedOr.nat p
+  | .list [.atom "rewrite-eq-true"] => some .rewriteEqTrue
+  | .list [.atom "mp", p, q] => return .mp (← TypedOr.nat p) (← TypedOr.nat q)
+  | t => .core <$> Replay.rule t
+
+def row : SE → Option Row
+  | .list [.atom "node", n, c, r] => return ⟨← TypedOr.nat n, ← TypedOr.nat c, ← rule r⟩
+  | _ => none
+
+def notKey : SE := .list [.atom "op", .atom "not", .list [boolSort], boolSort]
+def notTerm (x : SE) : SE := .list [boolSort, notKey, .list [x]]
+def trueTerm : SE := .list [boolSort, .list [.atom "op", .atom "true", .list [], boolSort], .list []]
+def falseTerm : SE := .list [boolSort, .list [.atom "op", .atom "false", .list [], boolSort], .list []]
+def ctorTerm (x : SE) : SE := .list [loadedSort, specifiedCtor, .list [x]]
+
+/-- Extension operands are earlier typed references, including earlier Boolean
+extensions. No declarations, recognizers, constructors or atoms are minted. -/
+def extend (ns : Array Node) : SE → Option (Array Node)
+  | t@(.list [.atom "eq", _, _, _]) => Replay.extend ns ns t
+  | .list [.atom "not", k, r] => do
+      guard ((← TypedOr.nat k) == ns.size)
+      let i ← TypedOr.nat r
+      let n ← ns[i]?
+      guard (decide (n.ty = boolSort))
+      return ns.push ⟨boolSort, notKey, [i], n.weight + 1, notTerm n.expanded⟩
+  | _ => none
+
+def decode (base : Array Node) (bytes : ByteArray) : Option (Array Node × List Row × Nat) := do
+  guard (bytes.size ≤ 65536 && wireBytes bytes)
+  let some [.list [.atom "typed-or-scoped-replay-v1", .list [.atom "goal", g],
+    .list (.atom "terms" :: terms), .list (.atom "nodes" :: nodes)]] := readForms bytes.data.toList | none
+  return (← terms.foldlM extend base, ← nodes.mapM row, ← TypedOr.nat g)
+
+structure Recognizer (ns : Array Node) (ref : Nat) where
+  operandRef : Nat
+  operand : SE
+  represented : meaning ns ref = some (recognized operand)
+
+def recognizer (ns : Array Node) (ref : Nat) : Option (Recognizer ns ref) := do
+  let n ← ns[ref]?
+  let [i] := n.kids | none
+  let x ← ns[i]?
+  guard (decide (n.key = specifiedRecognizer ∧ x.ty = loadedSort))
+  if h : meaning ns ref = some (recognized x.expanded) then some ⟨i,x.expanded,h⟩ else none
+
+def coreContext (prev : Table) : Replay.Rule → Option Context
+  | .asserted => some []
+  | .andElim p _ | .symm p => return (← prev.lookup p).context
+  | .transTwo p q => return (← prev.lookup p).context ++ (← prev.lookup q).context
+
+/-- A witness for the exact rule, with context computed from its checked
+parents. The only context removal is `discharge`: one exact negated premise. -/
+inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat) : Context → Type where
+  | core {ctx} (edge : Replay.Checked p ns (available ctx prev) out) : Checked p ns prev out ctx
+  | hyp (n : Nat) : Checked p ns prev out [(n,out)]
+  | congr (e : Parent prev) (x y : SE)
+      (premise : meaning ns e.entry.ref = some (eqTerm loadedSort x y))
+      (result : meaning ns out = some (eqTerm boolSort (recognized x) (recognized y))) :
+      Checked p ns prev out e.entry.context
+  | conflict (h e : Parent prev) (x z : SE)
+      (negative : meaning ns h.entry.ref = some (notTerm (recognized x)))
+      (known : meaning ns e.entry.ref = some (eqTerm loadedSort (ctorTerm z) x))
+      (result : meaning ns out = some falseTerm) : Checked p ns prev out (h.entry.context ++ e.entry.context)
+  | discharge (e : Parent prev) (x : SE) (localId localRef : Nat)
+      (only : e.entry.context = [(localId,localRef)])
+      (localTerm : meaning ns localRef = some (notTerm (recognized x)))
+      (premise : meaning ns e.entry.ref = some falseTerm)
+      (result : meaning ns out = some (recognized x)) : Checked p ns prev out []
+  | iffTrue (e : Parent prev) (x : SE)
+      (premise : meaning ns e.entry.ref = some x)
+      (result : meaning ns out = some (eqTerm boolSort x trueTerm)) : Checked p ns prev out e.entry.context
+  | rewriteTrue (x : SE) (result : meaning ns out = some (eqTerm boolSort (eqTerm boolSort x trueTerm) x)) :
+      Checked p ns prev out []
+  | mp (f e : Parent prev) (x y : SE) (fact : meaning ns f.entry.ref = some x)
+      (relation : meaning ns e.entry.ref = some (eqTerm boolSort x y)) (result : meaning ns out = some y) :
+      Checked p ns prev out (f.entry.context ++ e.entry.context)
+
+def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Table)
+    (r : Row) : Option ((ctx : Context) × Checked p ns prev r.conclusion ctx) := do
+  let out := r.conclusion
+  guard (r.ordinal > 0 && r.ordinal < a.proofNodes && (prev.lookup r.ordinal).isNone)
+  match r.rule with
+  | .core rule =>
+      let ctx ← coreContext prev rule
+      let ev ← Replay.certify p a ns (available ctx prev) ⟨r.ordinal,out,rule⟩
+      return ⟨ctx,.core ev⟩
+  | .hypothesis =>
+      let n ← ns[out]?
+      let [i] := n.kids | none
+      let x ← recognizer ns i
+      guard (decide (meaning ns out = some (notTerm (recognized x.operand))))
+      return ⟨_, .hyp r.ordinal⟩
+  | .recognizerCongr ord =>
+      let e ← parent prev ord
+      let eq ← equality ns e.entry.ref
+      let res ← equality ns out
+      let l ← recognizer ns res.leftRef
+      let r ← recognizer ns res.rightRef
+      guard (l.operandRef == eq.leftRef && r.operandRef == eq.rightRef)
+      if h : meaning ns e.entry.ref = some (eqTerm loadedSort l.operand r.operand) ∧
+             meaning ns out = some (eqTerm boolSort (recognized l.operand) (recognized r.operand)) then
+        return ⟨_, .congr e l.operand r.operand h.1 h.2⟩
+      else none
+  | .specifiedConflict hyp known =>
+      let h ← parent prev hyp
+      let e ← parent prev known
+      guard (decide (h.entry.context = [(hyp,h.entry.ref)] ∧ e.entry.context = []))
+      let n ← ns[h.entry.ref]?
+      let [test] := n.kids | none
+      let x ← recognizer ns test
+      let eq ← equality ns e.entry.ref
+      guard (eq.rightRef == x.operandRef)
+      let k ← ns[eq.leftRef]?
+      let [z] := k.kids | none
+      let arg ← ns[z]?
+      guard (decide (k.key = specifiedCtor ∧ k.ty = loadedSort ∧ arg.ty = intSort))
+      if ev : meaning ns h.entry.ref = some (notTerm (recognized x.operand)) ∧
+          meaning ns e.entry.ref = some (eqTerm loadedSort (ctorTerm arg.expanded) x.operand) ∧
+          meaning ns out = some falseTerm then
+        return ⟨_, .conflict h e x.operand arg.expanded ev.1 ev.2.1 ev.2.2⟩
+      else none
+  | .dischargeOne ord =>
+      let e ← parent prev ord
+      let [(hyp,ref)] := e.entry.context | none
+      let nr ← ns[ref]?
+      let [child] := nr.kids | none
+      guard (child == out)
+      let x ← recognizer ns out
+      if h : e.entry.context = [(hyp,ref)] ∧ meaning ns ref = some (notTerm (recognized x.operand)) ∧
+          meaning ns e.entry.ref = some falseTerm then
+        return ⟨[], .discharge e x.operand hyp ref h.1 h.2.1 h.2.2 x.represented⟩
+      else none
+  | .iffTrue ord =>
+      let e ← parent prev ord
+      let eq ← equality ns out
+      guard (eq.leftRef == e.entry.ref)
+      if h : meaning ns e.entry.ref = some eq.left ∧ meaning ns out = some (eqTerm boolSort eq.left trueTerm) then
+        return ⟨_, .iffTrue e eq.left h.1 h.2⟩
+      else none
+  | .rewriteEqTrue =>
+      let eq ← equality ns out
+      let inner ← equality ns eq.leftRef
+      guard (inner.leftRef == eq.rightRef)
+      if h : meaning ns out = some (eqTerm boolSort (eqTerm boolSort eq.right trueTerm) eq.right) then
+        return ⟨[], .rewriteTrue eq.right h⟩
+      else none
+  | .mp fact relation =>
+      let f ← parent prev fact
+      let e ← parent prev relation
+      let eq ← equality ns e.entry.ref
+      guard (eq.leftRef == f.entry.ref && eq.rightRef == out)
+      if h : meaning ns f.entry.ref = some eq.left ∧
+          meaning ns e.entry.ref = some (eqTerm boolSort eq.left eq.right) ∧ meaning ns out = some eq.right then
+        return ⟨_, .mp f e eq.left eq.right h.1 h.2.1 h.2.2⟩
+      else none
+
+def run (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Table) :
+    List Row → Option Table
+  | [] => some prev
+  | r :: rs => match certify p a ns prev r with
+    | some ⟨ctx,_⟩ => run p a ns ((r.ordinal,⟨r.conclusion,ctx⟩) :: prev) rs
+    | none => none
+
+structure Result where
+  packet : LinkedPacket
+  terms : Array Node
+  table : Table
+  goal : Nat
+  ref : Nat
+  closedGoal : table.lookup goal = some ⟨ref,[]⟩
+
+def selectGoal (p : LinkedPacket) (ns : Array Node) (t : Table) (g : Nat) : Option Result := do
+  let e ← t.lookup g
+  if h : t.lookup g = some ⟨e.ref,[]⟩ then return ⟨p,ns,t,g,e.ref,h⟩ else none
+
+/-- The ordinal is interpreted only with the captured `Loaded_Int` schema.
+The two accessor names coincide, so their spelling alone is not a role check. -/
+def loadedSchema : SE := .list [loadedKey,
+  .list [.atom "x7370656369666965645f496e74", .list [.atom "x6765745f496e74", intSort]],
+  .list [.atom "x756e7370656369666965645f496e74",
+    .list [.atom "x6765745f496e74", .list [.atom "dt", .atom "x4374797065"]]]]
+
+def validate (dag asserted table : ByteArray) : Option Result := do
+  let p ← decodeLinked true dag
+  let a ← Asserted.decode asserted
+  if Asserted.check p a && p.packet.datatypes.contains loadedSchema then
+    let (ns, rows, goal) ← decode p.nodes table
+    let t ← run p a ns [] rows
+    selectGoal p ns t goal
+  else none
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Scoped
