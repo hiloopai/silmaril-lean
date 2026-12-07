@@ -331,46 +331,83 @@ def checkModule (m : Module Loc) : Except String Unit := do
   let groups := m.filterMap fun f => match f.desc with | .type_ r => some r | _ => none
   if let some (_, msg) := GC.TypeTable.checkDefs (GC.TypeTable.ofRecTypes groups) then throw msg
 
-/-- `constant_instruction`: whether an initializer is a constant expression. `globals`
-gives each global's mutability; a name that is not a global is a function (`ref.func`). -/
-partial def constant (t : Typing) (globals : List (String × Bool)) (i : TypedInstr) :
-    Except String Unit := do
-  let required : Except String Unit := .error "Only constant expressions are allowed here."
-  let rec go (i : TypedInstr) : Except String Unit := do
-    match i.desc with
+namespace Constant
+
+/-- The rejection of a non-constant node. -/
+def required : Except String Unit := .error "Only constant expressions are allowed here."
+
+/-- The rejection of a read of a mutable global. -/
+def mutableRead : Except String Unit :=
+  .error "A constant expression may only read an immutable global."
+
+mutual
+
+/-- `constant_instruction` on one node (structural on the instruction). -/
+def go (t : Typing) (globals : List (String × Bool)) : TypedInstr → Except String Unit
+  | .mk d info h => goDesc t globals d info h
+
+/-- One node, given its description, annotation and hints. `t.valType?` reads the node
+`.mk d info h` itself. -/
+def goDesc (t : Typing) (globals : List (String × Bool)) :
+    InstrDesc Annot → Annot → Hints → Except String Unit
+  | d, info, h =>
+    match d with
     | .get x =>
       match globals.lookup x.desc with
-      | some true => .error "A constant expression may only read an immutable global."
+      | some true => mutableRead
       | _ => pure ()
     | .null | .structDefault _ | .int _ | .float _ | .char _ | .string .. => pure ()
-    | .arrayDefault _ len => go len
-    | .struct _ fs => for (n, v) in fs do
-        match v with
-        | some v => go v
-        | none => match globals.lookup n.desc with
-          | some true => .error "A constant expression may only read an immutable global."
-          | _ => pure ()
-    | .arrayFixed _ es => for e in es do go e
-    | .array _ a b => do go a; go b
-    | .contNew _ f => go f
+    | .arrayDefault _ len => go t globals len
+    | .struct _ fs => goFields t globals fs
+    | .arrayFixed _ es => goList t globals es
+    | .array _ a b => do go t globals a; go t globals b
+    | .contNew _ f => go t globals f
     | .binOp op a b =>
       match op.desc with
       | .add | .sub | .mul => do
-        go a; go b
-        match t.valType? i with
+        go t globals a; go t globals b
+        match t.valType? (.mk d info h) with
         | some .i32 | some .i64 => pure ()
         | _ => required
       | _ => required
-    | .cast v (.valtype (.ref _)) => go v
+    | .cast v (.valtype (.ref _)) => go t globals v
     | .unOp op v =>
       match op.desc, v.desc with
-      | .pos, _ => go v
+      | .pos, _ => go t globals v
       | .neg, .int _ | .neg, .float _ => pure ()
       | _, _ => required
     | .call ⟨.path ns _, _, _⟩ _ => if ns.desc == "v128" then pure () else required
     -- A function used as a value (`ref.func`), as the calls lane records it.
     | .path ns _ => if ns.desc == "<func>" then pure () else required
     | _ => required
-  go i
+
+/-- A struct's fields in order, stopping at the first error: a field with a value checks the
+value, a field without one (a shorthand) reads the name as a global. -/
+def goFields (t : Typing) (globals : List (String × Bool)) :
+    List (Ident × Option TypedInstr) → Except String Unit
+  | [] => pure ()
+  | (_, some v) :: fs => do go t globals v; goFields t globals fs
+  | (n, none) :: fs => do
+    match globals.lookup n.desc with
+    | some true => mutableRead
+    | _ => pure ()
+    goFields t globals fs
+
+/-- A list of nodes in order, stopping at the first error. -/
+def goList (t : Typing) (globals : List (String × Bool)) : List TypedInstr → Except String Unit
+  | [] => pure ()
+  | e :: es => do go t globals e; goList t globals es
+
+end
+
+end Constant
+
+/-- `constant_instruction`: whether an initializer is a constant expression. `globals`
+gives each global's mutability; a name that is not a global is a function (`ref.func`).
+The recursion is structural (`Constant.go`); struct fields and fixed-array elements are checked
+left to right, stopping at the first error. -/
+def constant (t : Typing) (globals : List (String × Bool)) (i : TypedInstr) :
+    Except String Unit :=
+  Constant.go t globals i
 
 end Silmaril.Wasm.Wax.Full.Lower.Check
