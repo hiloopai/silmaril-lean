@@ -95,7 +95,11 @@ def coClockDiffOperands : SE → Option (SE × SE)
       return (← coClockOperand x, ← coClockNegOperand y)
   | _ => none
 
+def pnviGetAddrKey : SE := .list [.atom "access",pnviKey,.atom "0",.atom "1"]
+def pnviGetAddrTerm (p : SE) : SE := .list [pnviAddrSort,pnviGetAddrKey,.list [p]]
+
 def pnviIndexKey : SE := .list [.atom "access",pnviAddrKey,.atom "0",.atom "0"]
+def pnviAddrTerm (i : SE) : SE := .list [pnviAddrSort,pnviAddrCtor,.list [i]]
 def pnviIndexTerm (a : SE) : SE := .list [intSort,pnviIndexKey,.list [a]]
 def pnviIndexLE (a b : SE) : SE := clockCmp "le" (pnviIndexTerm a) (pnviIndexTerm b)
 def pnviIndexBound (op : String) (a b : SE) : SE := clockCmp op
@@ -127,6 +131,8 @@ structure Model where
   getUnspecifiedInt : CType → Int
   pnvi : SE → Body1.Pointer Int := fun _ => .null
   pnviAddress : SE → Int := fun _ => 0
+  pnviNullAddress : Int := 0
+  pnviFnAddress : Int := 0
   event : SE → Nat := fun _ => 0
   rfInv : Nat → Nat := fun _ => 0
   eventGuard : Nat → Prop := fun _ => False
@@ -171,10 +177,14 @@ def loadedDenote (m : Model) : SE → Loaded
 
 def pnviAddrDenote (m : Model) : SE → Int
   | t@(.list [s,k,.list [x]]) =>
-    if s = pnviAddrSort ∧ k = pnviAddrCtor then intDenote m x else m.pnviAddress t
+    if s = pnviAddrSort ∧ k = pnviAddrCtor then intDenote m x
+    else if s = pnviAddrSort ∧ k = pnviGetAddrKey then
+      match pnviDenote m x with
+      | .allocated _ address => address
+      | .null => m.pnviNullAddress
+      | .fn => m.pnviFnAddress
+    else m.pnviAddress t
   | t => m.pnviAddress t
-
-end
 
 def pnviDenote (m : Model) : SE → Body1.Pointer Int
   | t@(.list [s,k,.list [p,a]]) =>
@@ -184,6 +194,8 @@ def pnviDenote (m : Model) : SE → Body1.Pointer Int
     else if s = pnviSort ∧ k = .list [.atom "ctor",pnviKey,.atom "2"] then .fn
     else m.pnvi t
   | t => m.pnvi t
+
+end
 
 def equalObjects (m : Model) (s x y : SE) : Prop :=
   if s = loadedSort then loadedDenote m x = loadedDenote m y
