@@ -145,8 +145,8 @@ deps = ["Prelude", "Semantics", "Logic", "Project", "Machine"]
 
 [[region]]
 name = "Parse"
-scope = "Byte-level parsing: a combinator core for binary formats, with its laws, shared by the Wasm binary codecs and other formats."
-deps = ["Wasm"]
+scope = "Byte-level parsing: a combinator core for binary formats, with its laws, shared by the Wasm binary codecs and other formats. Parsers here may be packaged as objects of the relational parser category `Silmaril.Formats.Parser` (and its Web Tiles assembly seam), so the region also imports `Formats`."
+deps = ["Wasm", "Formats"]
 
 [[region]]
 name = "Cerberus"
