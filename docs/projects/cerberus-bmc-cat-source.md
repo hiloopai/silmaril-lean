@@ -37,6 +37,26 @@ run of the same binary matched the old selected fixture.
 - `global-reader-branch-coh-coverage-v1.sexp` SHA-256: `06433e6678e9ab4d7cf4b158f9db5a90ace072c2c59b0c8744aa15e286ce7665`
 - `coh-coverage-v1.patch` SHA-256: `008186450d33fa3842270b429b03aab99a2dd96f940c4ee7cb480f98629ea7e9`
 
+## Complete installed CAT `hb` equations
+
+`--hb-rows` retains the six coherence diagonals and all 36 pairs of each
+installed `hb`, `sb`, `sw`, and `sw_prime` equation family. The CAT `hb` span
+is GenericModel slots `846`–`881`, absolute `mem_bindings` slots `848`–`883`.
+As above, the observer checks live AST identity at construction and at the
+installed position. `CatSource.HbRows.check` also checks the exact trees and
+slots, matches each base and recursive step's `sb` and `sw` operands by DAG
+index to the installed left-hand sides, and joins the recursive and coherence
+uses to those of CAT `hb!177`, not the builtin `hb!145` export. The controls
+reject a missing `hb(0,1)` equation, an operand swap, and substitution of the
+builtin export. This does not admit model cells or prove closure or a rank.
+
+Apply `tools/cerberus-bmc/hb-rows-v1.patch` after the coherence coverage patch,
+rebuild, then run `tools/cerberus-bmc/capture-typed-profile.sh --hb-rows OVERLAY NEW_OUTPUT_DIRECTORY`.
+Two extended captures matched byte for byte.
+
+- `global-reader-branch-hb-rows-v1.sexp` SHA-256: `c64f61054304d2a7a8d7d9481899c38c9c972cebd88e6a5ca45e6ac1f6f63b95`
+- `hb-rows-v1.patch` SHA-256: `fd47af7a9f9e7c6179d5d9af8db920580ca2e59ddd19caac08553302364c4965`
+
 ## How the selected clauses exclude sources
 
 The following traces describe implication paths in the checked formulas. The Lean consequence theorem composes them with satisfaction in the shared valuation, using the guard decision to specialize result-read elimination to the yes arm for this fixture. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.
