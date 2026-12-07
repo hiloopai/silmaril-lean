@@ -33,12 +33,19 @@ structure Dependencies (a : Ranked.Projection q slot) (l : LocationInput p) (tid
   projectedData : o.projected.deps.data = (preexec a l tid).data
   projectedCtrl : o.projected.deps.ctrl = (preexec a l tid).ctrl
 
-/-- Run the actual scoped producer, then derive combined agreement using
-only structural reader admissions. No replay fallback or final-output
-comparison in the cut checks. The occurrence UIDs, run-depth admission,
-pure inline/rename callback and selected model choices remain supplied. -/
-def structuralRun (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length) (u : Inputs)
-    (n : Nat) : Option {o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source // Dependencies a l tid n o} := do
+/-- Retain the successful producer call and its structural evidence so that
+clients need not reconstruct or compare its output. -/
+structure StructuralOrigin (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length)
+    (u : Inputs) (n : Nat) (o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source) : Prop where
+  dependencies : Dependencies a l tid n o
+  unique : UniqueUIDs a u
+  produced : run g z u _ = some o
+  cut : Cut a o.scope n
+
+/-- Run the actual scoped producer and use only structural reader admissions.
+Keep the local evidence, with no comparison of final-output lists. -/
+def structuralRunWithOrigin (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length) (u : Inputs)
+    (n : Nat) : Option {o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source // StructuralOrigin g z u n o} := do
   let ⟨unique⟩ ← checkUIDs a u
   let ⟨o,h⟩ ← (run g z u _).attach
   let ⟨cut⟩ ← checkCut a o.scope n true
@@ -48,6 +55,12 @@ def structuralRun (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).len
     exact ⟨f,hf,⟨c⟩⟩
   let ⟨rc,pc⟩ := ctrl_alignment g u unique n o h cut ctrl
   let ⟨ra,rd,pa,pd⟩ := memory_alignment g u n o h memory
-  return ⟨o,ra,rd,rc,pa,pd,pc⟩
+  return ⟨o,⟨ra,rd,rc,pa,pd,pc⟩,unique,h,cut⟩
+
+/-- Combined agreement, retaining the original interface for clients that do
+not need the successful call and local admissions. -/
+def structuralRun (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length) (u : Inputs)
+    (n : Nat) : Option {o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source // Dependencies a l tid n o} :=
+  (structuralRunWithOrigin g z u n).map fun ⟨o,h⟩ => ⟨o,h.dependencies⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Generic.GuardJoin

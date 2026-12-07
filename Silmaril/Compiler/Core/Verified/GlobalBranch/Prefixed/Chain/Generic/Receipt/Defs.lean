@@ -20,8 +20,12 @@ variable {p : TypedProfile.FileProjection} {fuel : Nat} {q : Selected p fuel}
 
 /-- Resolve the inventory path in the actual checked typed declaration; do
 not pick a row by its ordinal or by its load/store form. -/
-def siteAt (g : Checked a l tid) (v : Vertex (preexec a l tid)) : Option TypedSite := do
-  let (root,path) := g.inventory.path v
+def rootedSiteAt (g : Checked a l tid) (v : Vertex (preexec a l tid)) :
+    Option {t : TypedSite // (t.identity.root,t.identity.path) = g.inventory.path v ∧
+      t.aid = actionId (preexec a l tid) v} := do
+  let rooted := g.inventory.path v
+  let root := rooted.1
+  let path := rooted.2
   let (key,body) := match root with
     | .initializer => (p.global.name.key,p.global.shape.body)
     | .reader => (p.reader.key,q.source)
@@ -36,8 +40,11 @@ def siteAt (g : Checked a l tid) (v : Vertex (preexec a l tid)) : Option TypedSi
   let event := g.inventory.event v
   let row ← (allActions (preexec a l tid))[v.val]?
   if event.form == expectedForm && event.thread == expectedThread && ((row.polarity == .pos) == (pol == .pos)) then
-    some ⟨actionId (preexec a l tid) v, ⟨root,key,path,origin,loc⟩, pol == .pos⟩
+    some ⟨⟨actionId (preexec a l tid) v, ⟨root,key,path,origin,loc⟩, pol == .pos⟩,rfl,rfl⟩
   else none
+
+def siteAt (g : Checked a l tid) (v : Vertex (preexec a l tid)) : Option TypedSite :=
+  (rootedSiteAt g v).map Subtype.val
 
 def sites (g : Checked a l tid) : Option (List TypedSite) :=
   (Cat.vertices (ids (preexec a l tid)).length).mapM (siteAt g)

@@ -10,7 +10,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.R
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Memory.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.Thms
@@ -154,9 +154,16 @@ private meta def checkGenericChain {p : TypedProfile.FileProjection} {file : Cor
     throw (IO.userError "ranked-to-source guard, order and control alignment")
   let some _ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.memoryRun checked w inputs n |
     throw (IO.userError "ranked-to-source local address/data checks")
-  let derive := TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.run checked w
-  let some _ := derive doc digest true (fun _ _ => true) 64 n |
+  let derive := TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.runWithOrigin checked w
+  let some ⟨generated,origin⟩ := derive doc digest true (fun _ _ => true) 64 n |
     throw (IO.userError "ranked-to-source structural cuts with derived occurrence registration")
+  for rank in a.prefixRanks ++ [a.guardRank,a.yesRank,a.noRank,a.resultRank] do
+    let path := (a.path rank).2
+    if h : a.path rank = (.reader,path) then
+      have _witness := TypedBranch.Prefixed.Chain.Generic.Receipt.Registration.readerWitness origin rank path h
+      unless generated.scope.leaf path == some (TypedBranch.Prefixed.Chain.Generic.rankId rank) do
+        throw (IO.userError "generated local leaf lookup")
+    else throw (IO.userError "ranked reader leaf in initializer namespace")
   unless (derive {doc with commit := "not-the-pin"} digest true (fun _ _ => true) 64 n).isNone &&
       (derive doc digest false (fun _ _ => true) 64 n).isNone &&
       (derive doc digest true (fun _ _ => false) 64 n).isNone &&
@@ -512,6 +519,30 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let some r := checkLeaf stripped es guard |
     throw (IO.userError "captured chain: guard registration")
   let pin := r.binding.1
+  let runtime ← IO.Process.output {cmd := "gzip", args := #["-dc",
+    "benchmarks/cerberus-elaboration/oracle/cast-narrow/core.sexp.gz"]}
+  let .ok doc := Codec.WellFormed.parseDocument runtime.stdout |
+    throw (IO.userError "captured chain runtime")
+  let w := g.lift (WitnessSmt.RankedReplay.canonical a.carrier (a.fixed 22))
+  let some ⟨_,origin⟩ := TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence.runWithOrigin
+      g w doc ⟨[99]⟩ true (fun _ _ => true) 64 116 |
+    throw (IO.userError "captured chain normalized scoped production")
+  let some ⟨t,ht⟩ := (TypedBranch.Prefixed.Chain.Generic.Receipt.rootedSiteAt g guard).attach |
+    throw (IO.userError "captured chain rooted guard site")
+  have he : r.binding.2 = t.val := by
+    have er := r.resolved
+    simp [TypedBranch.Prefixed.Chain.Generic.Receipt.siteAt,ht] at er
+    exact er.symm
+  have premise : TypedBranch.Prefixed.Chain.Generic.Receipt.Registration.PinLeaf
+      c.projection stripped es t.val pin :=
+    he ▸ ⟨r.emitted,r.identity,r.reader,r.actionRow,r.rowUnique,r.unique⟩
+  let path := (a.path a.guardRank).2
+  if hp : a.path a.guardRank = (.reader,path) then
+    let witnessed := TypedBranch.Prefixed.Chain.Generic.Receipt.Registration.generatedReader
+      origin a.guardRank path hp t ht premise
+    unless witnessed.registered.binding.1.aid == pin.aid do
+      throw (IO.userError "generated guard registration key")
+  else throw (IO.userError "guard is not a reader occurrence")
   let uid := pin.uid + 100000
   let aid := pin.aid + 100000
   let differentPath := { pin.identity with path := 99 :: pin.identity.path }

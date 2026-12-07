@@ -41,13 +41,31 @@ variable {p : TypedProfile.FileProjection} {fuel : Nat} {q : Selected p fuel}
   {file : Program} {seed : Mem.Concrete.State} {base : Env} {slot : Initializer.SlotRun p.global file seed base}
   {a : Ranked.Projection q slot} {l : LocationInput p} {tid : Nat}
 
+/-- Successful structural production using normalized occurrence UIDs. -/
+def Origin (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length) (n : Nat)
+    (o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source) : Prop :=
+  ∃ u, u.uid = uid ∧ StructuralOrigin g z u n o
+
+/-- The source-derived structural path, retaining the evidence of the actual
+producer call for use in pointwise registration. -/
+def runWithOrigin (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length)
+    (runtime : Codec.Document) (digest : Digest) (underRunLimit : Bool)
+    (underPureLimit : Path → Path → Bool) (inlineFuel n : Nat) :
+    Option {o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source // Origin g z n o} := do
+  let ⟨u,hu⟩ ← (supplies p runtime digest underRunLimit underPureLimit inlineFuel).attach
+  let ⟨o,h⟩ ← structuralRunWithOrigin g z u n
+  return ⟨o,u,by
+    unfold supplies at hu
+    split at hu <;> simp only [Option.some.injEq, reduceCtorEq] at hu
+    exact (congrArg Inputs.uid hu).symm,h⟩
+
 /-- The structural path with source-derived registration and normalized names;
 no caller-supplied UID map, rename table, or pure expansion callback. -/
 def run (g : Checked a l tid) (z : Choices (ids (preexec a l tid)).length)
     (runtime : Codec.Document) (digest : Digest) (underRunLimit : Bool)
     (underPureLimit : Path → Path → Bool) (inlineFuel n : Nat) :
     Option {o : Scoped.Result p (n+6+q.body.spine.stores.length) q.source // Dependencies a l tid n o} := do
-  let u ← supplies p runtime digest underRunLimit underPureLimit inlineFuel
-  structuralRun g z u n
+  let ⟨o,h⟩ ← runWithOrigin g z runtime digest underRunLimit underPureLimit inlineFuel n
+  return ⟨o,by obtain ⟨_,_,h⟩ := h; exact h.dependencies⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Prefixed.Chain.Generic.GuardJoin.Occurrence

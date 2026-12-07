@@ -52,6 +52,20 @@ does not establish that the pin reaches/emits every typed leaf, that the
 capture covers other invocations, or that a registered action evaluates to
 the local operand or valuation in every model.
 
+`Registration.readerWitness` derives the reader inventory, exact scope UID,
+and ranked leaf lookup from a successful normalized scoped run. The proof
+uses the successful call's origin and structural reader cut, not a replay or
+comparison against its final output. At a ranked reader path,
+`Registration.generatedReader` takes the local typed site resolution and
+just the per-leaf `PinLeaf` premises above. It constructs a registration
+whose normalized key is `(.reader, pathCode path)` and whose local action
+is `rankId r`, linking those same values to the producer's scope. The
+existing capture supplies premises for the guard leaf only; synthetic
+nonempty prefixes exercise the local witness without claiming pin coverage
+of those prefixes. Create and explicit initializer Store remain separate
+and do not enter this reader theorem. Pin emission, action-row generation,
+and operand/solver realization are still external.
+
 ## Generation soundness and completeness boundary
 
 The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. This bridge does not interpret every guard term from emission to extraction, compare RF/co tables or stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.
