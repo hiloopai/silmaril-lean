@@ -77,9 +77,18 @@ term table. This compares one witness field, not witness validity or general
 RF agreement. `Sample.readFromSelector_sound` exposes that same join as a
 proposition, and `readFromSelector_decode_encode` identifies the mapped
 source after round-tripping the supplied choices through the local
-`WitnessSmt` codec. The codec fact establishes preservation of the selector,
-not that the encoded local model satisfies a script or that an arbitrary
-satisfying local model decodes to the captured source.
+`WitnessSmt` codec. That codec fact establishes only preservation of the
+selector. The separate `Sample.readFromSelector_of_holds` uses the existing
+ordered-slot reflection: pinned coherence forces the latest guard writer in
+any satisfying model of the specialized local script. The canonical lift's
+successful receipt comparison then transfers to the decoded selector in that
+model. The pinned receipt regression supplies the independent comparison
+premise for installed source `1` and checks the signed read bounds needed to
+construct a satisfying local model, so the implication is not vacuous. That
+constructed model is only an existence witness: the theorem constrains any
+model satisfying the same local script. No solver invocation or model identity
+is needed, and neither clocks nor inactive selectors are identified with the
+installed model.
 
 On the unchanged pinned sample, the lifted local witness selects the explicit
 initializer store (`1`) for the guard load (`2`). Changing only that selector

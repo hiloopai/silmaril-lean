@@ -11,7 +11,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Location.Defs
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.ReadFrom.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.ReadFrom.Reflection.Thms
 meta import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
@@ -569,6 +569,18 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       some (PLift.up h) else none |
     throw (IO.userError "captured guard rf_inv did not match the local initializer-store selector")
   let _codec := checked.readFromSelector_decode_encode w guard hselector
+  let _reflected : ∀ (ρ : Silmaril.Logic.Smt.Model), g.script.Holds ρ →
+      ∃ hr, checked.readFromSelector (WitnessSmt.decode ρ hr) guard = some 1 := by
+    intro ρ holds
+    obtain ⟨hr, _, agrees⟩ := checked.readFromSelector_of_holds holds hselector
+    exact ⟨hr, agrees⟩
+  -- The universal implication is not vacuous: the fixture's signed read
+  -- bounds make the locally constructed lift model satisfy the same script.
+  let some (PLift.up hb) := if hb : TypedBranch.Prefixed.Chain.Generic.ReadBounds a loc then
+      some (PLift.up hb) else none |
+    throw (IO.userError "captured chain: signed read bounds for local script")
+  let pass := a.canonicalPasses 22
+  let _inhabited := _reflected _ (g.liftSatisfies hb pass)
   -- Keep the captured model and all other witness fields. Create is a distinct
   -- active non-read Event, so the changed selector reaches the value comparison.
   let create := g.inventory.vertex 0
