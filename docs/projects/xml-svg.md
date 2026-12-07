@@ -26,11 +26,17 @@ sources refer to XML 1.0. `SVG elementNames` is Appendix F of the SVG 2 snapshot
 | `Silmaril.Formats.Xml.Defs` | Decoding, `parseWithError`, `parse? : Bytes → Option Document` |
 | `Silmaril.Formats.Svg.Syntax.Defs` | `Svg.Document`, `Element`, `Node` (SVG element / foreign XML subtree / text), `Attribute` classified by namespace, `elementNames` |
 | `Silmaril.Formats.Svg.Defs` | `ofXml`, `parseWithError`, `parse? : Bytes → Option Svg.Document` |
+| `Silmaril.Formats.Xml.Adapter.Defs` | `xmlParserObj`, `svgParserObj` (objects of `Silmaril.Formats.Parser.ParserObj`), `svgOfXml`, the namespace-free projection `plainOf` and its `PlainFragment` |
 | `…Thms`, `…Tests` | Proved facts and kernel-checked examples; executable tests |
 
-Each `parse?` is meant to enter a generic bytes-to-AST parser interface as the
-graph relation `fun bytes ast => parse? bytes = some ast`. That interface is not
-defined here.
+Each `parse?` enters the relational bytes-to-AST interface
+`Silmaril.Formats.Parser` as the graph relation `fun bytes ast => parse? bytes = some ast`
+(`Silmaril.Formats.Xml.Adapter`). Its `Thms` prove that acceptance is exactly
+`parseWithError … = .ok _`, that every reported error is a rejection, that the
+relations are functional, that the SVG relation is exactly the relational image
+of the XML relation along `svgOfXml` (SVG is read as XML, separately from any
+HTML parsing), and that the plain projection is a parser morphism exact on
+accepted inputs. The adapter does not import HTML.
 
 ## XML: what is implemented
 
