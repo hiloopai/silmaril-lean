@@ -27,8 +27,9 @@ call node keeps its location and hints, and the callee keeps its own. The state 
 fresh root holding `.valtype (kVal t)`, and nothing else changes. Every lane registered before the
 calls lane declines without touching the state.
 
-**Check position** (`elabCheckedAt_settled`). An argument that is a parameter read, an infix
-operator or a call (`KCallArg`) is claimed by no production check mode (`checked_decline`). If
+**Check position** (`elabCheckedAt_settled`). No production check mode claims an argument of a
+`KTree` call shape (`KCallArg`: a parameter read, an infix operator, a call, a literal, a negation
+or an ascription), as `checked_decline` shows. If
 `elabAt` at fuel `n` gives it a single cell whose type (`Store.get`, read through the union-find
 root) is already a numeric `T`, then `elabCheckedAt` at fuel `n + 1` returns the same tree and
 the same state: the check against `T` changes nothing.
@@ -47,7 +48,7 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
 
-/-- No production check mode claims a parameter read, an infix operator or a call. -/
+/-- No production check mode claims an argument of a `KTree` call shape. -/
 theorem checked_decline (fr : List (String × String × Bool)) (h : Hooks) (e : IValType)
     (d : InstrDesc Loc) (info : Loc) (hints : Hints) (env : ModuleEnv) (s : State)
     (hd : KCallArg d) :

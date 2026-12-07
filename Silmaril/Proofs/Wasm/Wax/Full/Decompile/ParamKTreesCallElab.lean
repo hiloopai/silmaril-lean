@@ -17,7 +17,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesCallElab.Defs
   made.
 * `elabAt_call`: the dispatcher's `offer`, unfolded over the seven registered lanes.
 * `checked_decline`, `checkWith_settled` and `elabCheckedAt_settled`: check position on a
-  parameter read, an infix operator or a call whose single cell already holds a numeric `T`.
+  `KCallArg` whose single cell already holds a numeric `T`.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesCallElab
@@ -157,7 +157,8 @@ theorem checked_decline (fr : List (String × String × Bool)) (h : Hooks) (e : 
       ((ck h e (.mk d info hints)).run env).run s = .ok (none, s) := by
   intro ck hck
   simp only [configWith, List.mem_cons, List.not_mem_nil, or_false] at hck
-  rcases hd with ⟨x, rfl⟩ | ⟨op, a, b, rfl⟩ | ⟨f, args, rfl⟩ <;>
+  rcases hd with ⟨x, rfl⟩ | ⟨op, a, b, rfl⟩ | ⟨f, args, rfl⟩ | ⟨x, rfl⟩ | ⟨op, a, rfl⟩ |
+      ⟨v, typ, rfl⟩ <;>
   rcases hck with rfl | rfl | rfl <;> rfl
 
 theorem checkWith_settled (h : Hooks) (loc : Loc) (c : Cell) (T : IValType)
@@ -203,7 +204,8 @@ theorem elabCheckedAt_settled (fr : List (String × String × Bool)) (n : Nat) (
 theorem KCallArg.not_labelled {d : InstrDesc Loc} (h : KCallArg d) :
     ∀ x y, d ≠ .labelled x y := by
   intro x y
-  rcases h with ⟨_, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩ <;> simp
+  rcases h with ⟨_, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;>
+    simp
 
 /-- The call with both arguments checked: each argument synthesizes one cell already holding
 `kVal t` (at fuel `n`), so check position (fuel `n + 1`) returns it unchanged, and the call
