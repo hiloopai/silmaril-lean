@@ -31,6 +31,56 @@ lake build --no-cache --wfail +tests.cerberus.BmcGlobalScalarInit
 bash scripts/check-layout.sh
 ```
 
+## Conditional producer equations for the installed pair
+
+The [same-run identity check](cerberus-bmc-lifetime-join.md) ties annotations 219 and 209 to
+Load 5 and Kill 4 and their actual ASTs. [`Translated.emittedPair`](../../Silmaril/Cerberus/Bmc/InitializedLifetime/Translated/Thms.lean)
+uses one valuation of the following translated `BindLet` shapes:
+
+```text
+_486_502!79 = ptr_pnvi(2, base_addr_2!94)  -- local create / Kill operand
+_493_495!72 = ptr_pnvi(1, base_addr_1!93)  -- global create bind
+?_483!71    = _493_495!72                 -- installed global alias
+_490_509!86 = ?_483!71                    -- weak bind / Load operand
+```
+
+`Producers.operands` transports both full pointer fields, including the separately
+interpreted address indices. `Producers.pair_of_distinct` takes distinct allocation IDs,
+not an assumed inequality of the read-out pointers' provenances. The pinned specialization
+uses IDs 1 and 2 to derive the inequality and prove `InitializedLifetime.pair` true.
+It reads the two guards and forward `hb(5,4)` from the same valuation, but disjoint
+provenance suffices for any values of those cells. No separation of numeric addresses
+is needed. The [regression](../../tests/cerberus/BmcLifetimeTranslated.lean) rejects a wrong
+local create base and a wrong global alias, even though the endpoint values are unchanged.
+
+This is conditional on satisfaction of **all four** equations in that valuation. The pinned
+binding dump shows the shapes; the installed identity receipt does not certify those binding
+roots. This theorem does not check the solver queue, authenticate a model, change the observer,
+or identify the checkpoint valuation with a later enumerator or restored model.
+
+### Separate Core allocation premise
+
+[#9064's typed cut](cerberus-bmc-lifetime-typed.md) finds the actual local create binder reused
+by the Store and Kill and applies `loadBody_iff` at the original weak-bind subtree. Its lexical
+theorem proves both lookups **given** the actual create pointer and the reader's global
+binding. It does not produce those pointers, execute the source prefix or prove `Prepared`.
+
+For a later source correspondence, the minimal provenance-only interface consists of:
+
+1. The actual global installation and local create producing allocated Core pointers, with
+   distinct Core allocation identities, and the corresponding lexical lookup premises.
+2. An origin map from those Core identities to translated allocation IDs, injective **on
+   those two origins**, with equations mapping the global origin to 1 and the local origin to 2.
+
+This transports provenance disequality without identifying a Raw address with an SMT
+base index. Full pointer correspondence would additionally require a justified address
+relation. Neither interface is inferred from the readouts or manufactured by filling a Core
+environment from the model.
+
+```sh
+lake build --no-cache --wfail +tests.cerberus.BmcLifetimeTranslated
+```
+
 [provs]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L106-L134
 [ptr]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L566-L616
 [vcs]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1042-L1061
