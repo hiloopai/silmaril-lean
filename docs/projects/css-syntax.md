@@ -72,8 +72,27 @@ points and take any `Validity`.
 | §5.3 token streams | Mark and restore as saving the remaining tokens |
 | §5.4.3–§5.4.10 entry points | All |
 | §5.5.1–§5.5.11 parser algorithms | All, with the deviation below |
-| Parse errors | Every "This is a parse error" step, with its code point offset |
+| Parse errors | Every "This is a parse error" step of §4.3 and §5.5, with its code point offset (table below) |
 | Original text of custom properties | The source of the value's first to last token (after `!important` removal and trimming), in filtered code points |
+
+The pinned snapshot has thirteen parse-error steps in §4.3 and §5.5. Each one
+maps to a `DiagnosticKind`:
+
+| Step | Kind |
+| --- | --- |
+| §4.3.1 `\` that is not a valid escape | `invalidEscape` |
+| §4.3.2 comment ends at EOF | `eofInComment` |
+| §4.3.5 EOF in string; newline in string | `eofInString`; `newlineInString` |
+| §4.3.6 EOF in url (twice: directly, and after trailing whitespace) | `eofInUrl` |
+| §4.3.6 `"`, `'`, `(` or non-printable in url; invalid escape in url | `badUrl` |
+| §4.3.7 EOF after `\` | `eofInEscape` |
+| §5.5.3 EOF or stop token in a qualified rule; `}` in a qualified rule | `eofInQualifiedRule`, `stopInQualifiedRule`; `closeBraceInQualifiedRule` |
+| §5.5.7 `}` in a non-nested list of component values | `closeBraceInValue` |
+
+In this snapshot, EOF inside a simple block (§5.5.9) or a function (§5.5.10) is
+**not** a parse error. Earlier drafts, such as the 2021 Candidate
+Recommendation Draft, made it one. No diagnostic is reported for it, and the
+tests check this.
 
 Numbers are exact: `Numeric` stores the significand digits and a decimal
 exponent, so `1.50` and `15e-1` have the same value and no rounding takes place.

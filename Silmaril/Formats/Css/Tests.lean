@@ -213,6 +213,13 @@ private meta def onlyColor : Validity :=
   some [⟨.newlineInString, 4⟩]
 #guard (Parser.parseBlockContents "a; b".toList).diagnostics.map (·.kind) = [.stopInQualifiedRule, .eofInQualifiedRule]
 
+-- EOF inside a simple block or function is not a parse error in the pinned
+-- snapshot (§5.5.9, §5.5.10); only the enclosing construct may report one.
+#guard (Parser.parseComponentValue "f(a [b".toList).diagnostics == []
+#guard (Parser.parseListOfComponentValues "(a {b".toList).diagnostics == []
+-- Bytes 0x00-0x21 are allowed in an `@charset` label (§3.2); no label matches them.
+#guard (parse? (b "@charset \"a" ++ [0x00] ++ b "b\"; x{}")).isSome
+
 -- Deep nesting and long inputs stay within the fuel bounds.
 #guard diags (String.ofList (List.replicate 2000 '(')) = [.eofInQualifiedRule]
 #guard diags (String.ofList (List.replicate 500 '{')) = []

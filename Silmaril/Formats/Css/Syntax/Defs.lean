@@ -182,8 +182,10 @@ def Validity.generic : Validity := ⟨fun _ _ => true, fun _ _ => true, fun _ _ 
 
 /-! ## Diagnostics
 
-Each `This is a parse error` step of §4.3 and §5.5 is recorded with the code
-point offset where it occurs. Parse errors never stop parsing: the result is the
+Each `This is a parse error` step of §4.3 and §5.5 in the pinned snapshot is
+recorded with the code point offset where it occurs. In that snapshot, EOF
+inside a simple block or function (§5.5.9, §5.5.10) is not a parse error
+(earlier drafts made it one), so it has no kind here. Parse errors never stop parsing: the result is the
 one the recovery rules produce. -/
 
 inductive DiagnosticKind where

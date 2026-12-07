@@ -121,7 +121,7 @@ def getEncoding? (label : String) : Option String :=
 
 def charsetPrefix : Bytes := "@charset \"".toUTF8.toList
 
-def labelByte (b : UInt8) : Bool := inRange 0x01 0x21 b || inRange 0x23 0x7F b
+def labelByte (b : UInt8) : Bool := inRange 0x00 0x21 b || inRange 0x23 0x7F b
 
 /-- The label of a §3.2 encoding declaration `@charset "XX*";` at the start of
     the first 1024 bytes. -/
