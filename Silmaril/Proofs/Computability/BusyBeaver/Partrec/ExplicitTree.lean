@@ -11,13 +11,6 @@ namespace Silmaril.Proofs.Computability.BusyBeaver.PartrecCode
 open Nat.Partrec (Code)
 open Silmaril.Computability.BusyBeaver.PartrecCode
 
-/-- Read a stack code. -/
-def decList (n : Nat) : List Nat :=
-  if h : n = 0 then [] else
-    have : (n - 1).unpair.2 < n := Nat.lt_of_le_of_lt (Nat.unpair_right_le _) (by omega)
-    (n - 1).unpair.1 :: decList (n - 1).unpair.2
-termination_by n
-
 theorem encList_decList (n : Nat) : encList (decList n) = n := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -69,6 +62,79 @@ theorem divMod2_eval (n : Nat) : divMod2.eval n = Part.some (Nat.pair (n % 2) (n
       simp only [h, h1, ite_false]
   rw [divMod2, iterate_eval (f := fun _ => 0) (Code.eval_const 0) step]
   exact congrArg Part.some (parityFn_iter n)
+
+theorem head_eval (x : Nat) : head.eval x = Part.some (x - 1).unpair.1 :=
+  comp_eval left_eval pred_eval x
+
+theorem tail_eval (x : Nat) : tail.eval x = Part.some (x - 1).unpair.2 :=
+  comp_eval right_eval pred_eval x
+
+@[simp] theorem head_encList (a : Nat) (l : List Nat) : (encList (a :: l) - 1).unpair.1 = a := by
+  simp [encList]
+
+@[simp] theorem tail_encList (a : Nat) (l : List Nat) :
+    (encList (a :: l) - 1).unpair.2 = encList l := by
+  simp [encList]
+
+theorem cons_eval {ca cl : Code} {a l : Nat → Nat} (ha : ∀ x, ca.eval x = Part.some (a x))
+    (hl : ∀ x, cl.eval x = Part.some (l x)) (x : Nat) :
+    (cons ca cl).eval x = Part.some (Nat.pair (a x) (l x) + 1) :=
+  comp_eval succ_eval (pair_eval ha hl) x
+
+private theorem tail_encList' (l : List Nat) : (encList l - 1).unpair.2 = encList l.tail := by
+  cases l <;> simp [encList]
+
+theorem listDrop_eval (l : List Nat) (i : Nat) :
+    listDrop.eval (Nat.pair (encList l) i) = Part.some (encList (l.drop i)) := by
+  rw [listDrop, prec_eval Code.eval_id (comp_eval tail_eval recValue_eval)]
+  congr 1
+  induction i with
+  | zero => rw [precFn_zero]; rfl
+  | succ i ih =>
+    rw [precFn_succ]
+    simp only [Nat.unpair_pair, ih, tail_encList', List.tail_drop]
+
+theorem listDrop_eval' (x : Nat) : listDrop.eval x =
+    Part.some (encList ((decList x.unpair.1).drop x.unpair.2)) := by
+  conv_lhs => rw [← Nat.pair_unpair x, ← encList_decList x.unpair.1]
+  exact listDrop_eval _ _
+
+theorem listGet_eval (l : List Nat) (i : Nat) :
+    listGet.eval (Nat.pair (encList l) i) = Part.some (Encodable.encode l[i]?) := by
+  rw [listGet, ifZero_eval listDrop_eval' zero_eval (comp_eval succ_eval (comp_eval head_eval
+    listDrop_eval'))]
+  simp only [Nat.unpair_pair, decList_encList]
+  rcases h : l.drop i with _ | ⟨a, rest⟩
+  · have : l[i]? = none := by
+      rw [List.getElem?_eq_none_iff]
+      have := congrArg List.length h
+      simp at this
+      omega
+    simp [encList, this]
+  · have : l[i]? = some a := by
+      rw [← List.head?_drop, h]
+      rfl
+    simp [encList, this]
+
+theorem listMapSucc_eval' (n : Nat) :
+    listMapSucc.eval n = Part.some (encList ((decList n).map Nat.succ)) := by
+  have child := comp_eval stackGet_eval (pair_eval right_eval (pair_eval left_eval
+    (comp_eval tail_eval left_eval)))
+  have step := ifZero_eval left_eval zero_eval (cons_eval (comp_eval succ_eval
+    (comp_eval head_eval left_eval)) child)
+  refine strongRec_eval step (f := fun n => encList ((decList n).map Nat.succ)) ?_ n
+  intro n
+  simp only [Nat.unpair_pair]
+  by_cases h : n = 0
+  · subst h; simp [decList, encList]
+  · have small : (n - 1).unpair.2 < n := Nat.lt_of_le_of_lt (Nat.unpair_right_le _) (by omega)
+    simp only [h, ite_false, dropFn_stackFn _ small]
+    conv_lhs => rw [decList]
+    simp [h, encList]
+
+theorem listMapSucc_eval (l : List Nat) :
+    listMapSucc.eval (encList l) = Part.some (encList (l.map Nat.succ)) := by
+  rw [listMapSucc_eval', decList_encList]
 
 /-- Encode a machine configuration. -/
 def encConfig (c : List Nat × List Nat) : Nat := Nat.pair (encList c.1) (encList c.2)

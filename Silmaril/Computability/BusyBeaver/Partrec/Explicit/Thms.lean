@@ -22,6 +22,9 @@ theorem add_eval' (x : Nat) : add.eval x = Part.some (x.unpair.1 + x.unpair.2) :
 theorem sub_eval' (x : Nat) : sub.eval x = Part.some (x.unpair.1 - x.unpair.2) :=
   Proofs.Computability.BusyBeaver.PartrecCode.sub_eval' x
 
+theorem mul_eval' (x : Nat) : mul.eval x = Part.some (x.unpair.1 * x.unpair.2) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.mul_eval' x
+
 theorem dist_eval (x : Nat) :
     dist.eval x = Part.some ((x.unpair.1 - x.unpair.2) + (x.unpair.2 - x.unpair.1)) :=
   Proofs.Computability.BusyBeaver.PartrecCode.dist_eval x

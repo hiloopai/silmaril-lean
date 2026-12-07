@@ -188,8 +188,10 @@ grow doubly exponentially, so evaluating the codes is feasible only on tiny inpu
 named analysis and the checker. It runs a stack machine on encoded work and value stacks
 and finds the halting time by minimization. `treeRec_eval` proves that it computes `f`
 from `f q = comb q ((kids q).map f)`, a measure that decreases on children, and codes
-for the push and pop steps. No checker function is instantiated with it yet.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+for the push and pop steps. `SubstCode.subst` instantiates it for raw-code substitution:
+`subst_eval` agrees with `substCode` for every raw code and every list of images.
+List codes for lookup, dropping and incrementing support the binder case.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 These results differ in what they provide:
 

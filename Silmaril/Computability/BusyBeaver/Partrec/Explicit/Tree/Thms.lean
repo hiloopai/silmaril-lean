@@ -11,6 +11,35 @@ namespace Silmaril.Computability.BusyBeaver.PartrecCode
 
 open Nat.Partrec (Code)
 
+theorem encList_decList (n : Nat) : encList (decList n) = n :=
+  Proofs.Computability.BusyBeaver.PartrecCode.encList_decList n
+
+@[simp] theorem decList_encList (l : List Nat) : decList (encList l) = l :=
+  Proofs.Computability.BusyBeaver.PartrecCode.decList_encList l
+
+theorem head_eval (x : Nat) : head.eval x = Part.some (x - 1).unpair.1 :=
+  Proofs.Computability.BusyBeaver.PartrecCode.head_eval x
+
+theorem tail_eval (x : Nat) : tail.eval x = Part.some (x - 1).unpair.2 :=
+  Proofs.Computability.BusyBeaver.PartrecCode.tail_eval x
+
+theorem cons_eval {ca cl : Code} {a l : Nat → Nat} (ha : ∀ x, ca.eval x = Part.some (a x))
+    (hl : ∀ x, cl.eval x = Part.some (l x)) (x : Nat) :
+    (cons ca cl).eval x = Part.some (Nat.pair (a x) (l x) + 1) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.cons_eval ha hl x
+
+theorem listGet_eval (l : List Nat) (i : Nat) :
+    listGet.eval (Nat.pair (encList l) i) = Part.some (Encodable.encode l[i]?) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listGet_eval l i
+
+theorem listMapSucc_eval' (n : Nat) :
+    listMapSucc.eval n = Part.some (encList ((decList n).map Nat.succ)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listMapSucc_eval' n
+
+theorem listMapSucc_eval (l : List Nat) :
+    listMapSucc.eval (encList l) = Part.some (encList (l.map Nat.succ)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listMapSucc_eval l
+
 /-- If `f q = comb q ((kids q).map f)`, every child has a smaller measure, and the supplied
 codes implement the push and pop operations on encoded stacks, then `treeRec` computes `f`.
 The arguments of the children are arbitrary numbers, so every parameter may change. -/
