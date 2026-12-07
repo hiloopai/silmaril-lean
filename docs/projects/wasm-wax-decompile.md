@@ -1879,11 +1879,17 @@ one-function `ETree` module `run : (t, t) → t` with body `e`.
 
 * `decompile_b`: production decompile returns `bAst t e`, with no hypotheses. `ast_b` identifies
   it as the two-parameter `run` module whose body is the single statement `e`.
-* `sourcePrefix_noRot` and `roundTrip_sourcePrefix_noRot`: production render and `parseString`
-  read the text back `SameUpToLoc` that AST.
+* `sourcePrefix_bt` and `roundTrip_sourcePrefix_bt`: production render and `parseString` read
+  the text back `SameUpToLoc` that AST, for **every** `BTree`, rotations included.
 
-**Remaining bound:** no rotations (`BTree.NoRot`, decidable). Rotations print as method calls,
-and `BTree.text` does not cover that form. Blocks may otherwise appear anywhere:
+**Rotations** print as the method call `a.rotl(b)`. A block receiver is printed bare,
+`do T { … }.rotl(b)`, and a statement starting with one is parenthesized. The parse uses the
+shared loop's `.name` and call items, which `exprTail_kind` moves to a `.block` operand. No new
+parser cursor is needed; fa018288 confirmed this on #8720. `bRot_sourcePrefix` is a
+kernel-checked representative with a block receiver.
+
+**No source-side bound remains.** The earlier `NoRot` and `Ok` statements stay as corollaries.
+Blocks may appear anywhere:
 
 * as either operand of an operator. A right operand may be a bare block, as in
   `x_0 - do i64 { … }`, or be headed by one;
