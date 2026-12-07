@@ -8,8 +8,9 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
 
-/-- `elabDescWith`'s built-in integer arm pushes the inferred numeric root for either
-`.number` or `.largeInt`. This is the recursive printed-literal output equation. -/
+/-- This is the built-in unsigned integer literal stage. It pushes the inferred numeric root
+for either `.number` or `.largeInt`. It does not choose a recursive dispatcher branch or
+elaborate unary negation. -/
 theorem elab_int_numeric_stage (cfg : Config) (rec : Instr Loc → ElabM TypedInstr)
     (chk : IValType → Instr Loc → ElabM TypedInstr) (s : String) (loc : Loc) (hints : Hints)
     (env : ModuleEnv) (st : State) (v : InferredType)
