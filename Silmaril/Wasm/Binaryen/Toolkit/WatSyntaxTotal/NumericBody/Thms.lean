@@ -26,9 +26,9 @@ keyword, and the production sequence parser reads that keyword back as exactly t
 whatever follows (`NumericBody.Readback`, through the shared `nullary_prefix`). The module
 composition is the one `CallGlobal` uses.
 
-`select` is excluded: the canonical sequence parser has no `select` case. Indices, operand
-stacks and result types are not checked: this is text read-back, not validation. No existing
-shared file is changed.
+`select` is excluded from this profile (see `SelectParse` for the parser's untyped `select`
+arm). Indices, operand stacks and result types are not checked: this is text read-back, not
+validation. No existing shared file is changed.
 -/
 
 @[expose] public section

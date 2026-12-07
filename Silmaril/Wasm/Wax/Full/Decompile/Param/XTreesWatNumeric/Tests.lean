@@ -14,10 +14,9 @@ general statement is `XTreesWatNumeric.xtreesModL_numeric_canonicalReadback`.
 * A sample using a float comparison, `eqz`, float unary operators, integer unary operators
   (including a sign extension) and conversions is in `XTree.InNumeric` and reads back exactly
   through production `canonicalReadback?` (compared by `repr`).
-* A `select` function is outside `XTree.InNumeric`. The canonical fast path rejects it, because the
-  canonical sequence parser has no `select` case. `canonicalReadback?` still returns it exactly,
-  through `parseSupported?`'s certified `Source.module?` fallback. This is executable evidence
-  only; it is not proved.
+* A `select` function is outside `XTree.InNumeric`. With the canonical parser's untyped
+  `select` arm (`SelectParse`), the canonical fast path reads it back exactly, and so does
+  `canonicalReadback?`. This is executable evidence only; it is not proved here.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.XTreesWatNumericTests
@@ -51,7 +50,8 @@ def gSel : XFnL :=
 
 #guard !gSel.InNumeric
 #guard match Wat.moduleSyntax? (xtreesModL [("sel", gSel)]) with
-  | some x => (Wat.parseCanonicalWith? .extended x).isNone
+  | some x => (Wat.parseCanonicalWith? .extended x).map reprStr ==
+      some (reprStr (xtreesModL [("sel", gSel)]))
   | none => false
 #guard (canonicalReadback? (xtreesModL [("sel", gSel)])).map reprStr ==
   some (reprStr (xtreesModL [("sel", gSel)]))

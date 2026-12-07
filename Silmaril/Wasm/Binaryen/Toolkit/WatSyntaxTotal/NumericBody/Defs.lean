@@ -22,9 +22,11 @@ Every added leaf is a production `Nullary` instruction, printed as one keyword.
 
 `NumericFunctionsExports` is `CallFunctionsExports`'s module shape with `NumericInstr` bodies.
 
-`select` is not in the profile: the canonical sequence parser `parseInstructionsFuel?` has no
-`select` case. Indices, operand stacks and result types are not checked: this is a condition for
-canonical text read-back, not validation.
+`select` is not in this profile. The canonical sequence parser reads only the untyped form
+(`SelectParse`), and that is not composed into this profile.
+
+Indices, operand stacks and result types are not checked: this is a condition for canonical text
+read-back, not validation.
 -/
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total

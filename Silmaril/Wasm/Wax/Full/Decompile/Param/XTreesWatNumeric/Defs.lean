@@ -10,7 +10,7 @@ subset. For an integer unary operator `iun t o a`, it asks that production names
 (`intUnName t o` defined); this is the printer-name bound of `Wat.Total.NumericInstr`.
 `XFnL.InNumeric` asks it of every write tree and of the value tree.
 
-`select` is excluded: the canonical sequence parser has no `select` case. The `XTrees`
+`select` is excluded: no read-back profile here covers it. The `XTrees`
 definitions are used read-only.
 -/
 

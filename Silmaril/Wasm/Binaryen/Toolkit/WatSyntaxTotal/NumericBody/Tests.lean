@@ -16,8 +16,9 @@ general statement is `NumericBody.numericFunctionsExports_canonicalReadback`.
 * **The printer-name bound.** `i32.extend32_s` (`intUnOp .i32 (.extend .i32)`) has no production
   name, so the canonical builder fails and `canonicalReadback?` returns `none`. It is outside
   the profile.
-* **`select`.** The canonical fast path rejects `select`: production `parseCanonicalWith?`
-  returns `none` on its canonical tree.
+* **`select`.** Untyped `select` is outside this profile. With the canonical parser's untyped
+  `select` arm (`SelectParse`), production `parseCanonicalWith?` reads its canonical tree back
+  as the module. This is executable only; nothing about it is proved in this profile.
 -/
 
 namespace Silmaril.Wasm.Binaryen.Toolkit.Wat.Total.NumericBodyTests
@@ -56,13 +57,13 @@ def bad : Module :=
 
 #guard (canonicalReadback? bad).isNone
 
--- `select`: the canonical fast path rejects it.
+-- Untyped `select`, outside this profile: the canonical fast path reads it back.
 def sel : Module :=
   typeImportsMemoriesGlobalsFuncsExportsModule [([i32], [i32])] [] [] []
     [⟨⟨0⟩, [], [.localGet ⟨0⟩, .intConst .i32 1, .localGet ⟨0⟩, .select none]⟩] []
 
 #guard match Wat.moduleSyntax? sel with
-  | some x => (Wat.parseCanonicalWith? .extended x).isNone
+  | some x => (Wat.parseCanonicalWith? .extended x).map reprStr == some (reprStr sel)
   | none => false
 
 end

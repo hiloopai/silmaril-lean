@@ -168,6 +168,11 @@ def parseInstructionsFuel? : Nat → List SExp → (p : CanonicalPolicy := {}) �
       pure (.memorySize (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
   | fuel + 1, .atom (.sym "memory.grow") :: arg :: rest, p => do
       pure (.memoryGrow (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "select") :: rest, p => do
+      -- Untyped `select` only: the canonical builder prints `.select none` as this one keyword.
+      -- A typed `select (result …)` leaves the `(result …)` list to the structured parser,
+      -- which rejects it, so typed `select` still reaches `parseSupported?`'s fallback.
+      pure (.select none :: (← parseInstructionsFuel? fuel rest p))
   | fuel + 1, .atom (.sym name) :: memory :: offset :: alignment :: rest, p =>
       match parseMemoryOp? name memory offset alignment with
       | some i => do pure (i :: (← parseInstructionsFuel? fuel rest p))

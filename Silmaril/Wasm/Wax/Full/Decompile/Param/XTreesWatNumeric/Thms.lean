@@ -27,9 +27,8 @@ conversions, printer-named integer unary operators, numeric `block` and `if`, an
 
 No typing premise is needed, and there is no validation claim.
 
-**`select`** is not covered by a proof: the canonical sequence parser has no `select` case, so
-the canonical fast path rejects it. Any behaviour of the `Source.module?` fallback on it is
-outside this theorem.
+**`select`** is not covered by a proof here. No read-back profile composed in this file
+includes it.
 -/
 
 @[expose] public section
