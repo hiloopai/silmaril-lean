@@ -1944,6 +1944,27 @@ block type `T` around `b`'s code.
 These are structural claims about resolve and Core projection. They make no semantic or byte
 claims.
 
+### Production typed-tree lowering of `BTree` bodies (`BTreeLowerBody`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeLowerBody` is the typed-body lowering half of
+`Task.lowerBT`. `BTree.LowTyped T t e ti` is the contract with elaboration:
+* parameters and non-rotation infix operators have `KTree.LowTyped`'s shapes;
+* a block is `.block none ⟨[], [T]⟩ ⟨[j], l⟩` with a `LowTyped` body `j` and empty hints. This
+  is the typed shape of `BlockElab.elabAt_block`.
+
+`lowerAt_bTree` proves that production `lowerAt (lanesWith L) n` on a `LowTyped` body returns
+exactly `btTcode t e`, with the state unchanged, at every `n ≥ e.depth + 2`. It holds from any
+state that binds both parameters to themselves, with no premise on the type remap.
+`lowerWith_bTree` gives the same at `Lower.dispatchFuel`. `lowerAt_bTree_blk` shows that a typed
+block lowers to one `block (result T)` around its body's code, not to the flat body.
+
+The block step goes through the control lane, which is first in `lanesWith`:
+* `blockTypeOf` reads the declared result;
+* `inside none` restores the label scope around the body's `lowerSeq`.
+
+Not covered: elaboration (`Param/BTreeElab`, another lane) and the located driver wrapper that
+discharges `Task.lowerBT` from the two.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
