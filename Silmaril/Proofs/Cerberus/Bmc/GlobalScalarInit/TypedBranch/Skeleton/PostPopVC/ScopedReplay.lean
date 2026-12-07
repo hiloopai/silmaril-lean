@@ -264,6 +264,13 @@ theorem validate_table {dag asserted table : ByteArray} {r : Scoped.Result} {m :
             simpa [s.1,s.2.1,s.2.2] using sound
       · simp [Scoped.validate,hp,ha,ac] at h
 
+theorem validate_row {dag asserted table : ByteArray} {r : Scoped.Result} {m : Model}
+    {ord : Nat} {entry : Entry} (h : Scoped.validate dag asserted table = some r)
+    (row : r.table.lookup ord = some entry)
+    (locals : ∀ a ∈ entry.context, Replay.Holds r.terms m a.2)
+    (inputs : InputsOn r.packet m entry.sources) : Replay.Holds r.terms m entry.ref :=
+  validate_table h ord entry (lookup_mem row) locals inputs
+
 theorem validate_sound_on {dag asserted table : ByteArray} {r : Scoped.Result} {m : Model}
     (h : Scoped.validate dag asserted table = some r) (inputs : InputsOn r.packet m r.sources) :
     Replay.Holds r.terms m r.ref :=

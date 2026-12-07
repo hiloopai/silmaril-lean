@@ -21,6 +21,16 @@ theorem validate_sound_on {dag asserted table : ByteArray} {r : Result} {m : Mod
     Replay.Holds r.terms m r.ref :=
   Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay.validate_sound_on h inputs
 
+/-- An accepted row in the same wire need not be closed. Both its local
+assumptions and its computed installed support are explicit. -/
+theorem validate_row {dag asserted table : ByteArray} {r : Result} {m : Model}
+    {ord : Nat} {entry : Entry} (h : validate dag asserted table = some r)
+    (row : r.table.lookup ord = some entry)
+    (locals : ∀ a ∈ entry.context, Replay.Holds r.terms m a.2)
+    (inputs : InputsOn r.packet m entry.sources) : Replay.Holds r.terms m entry.ref :=
+  Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay.validate_row
+    h row locals inputs
+
 open GuardBinding.Semantics (Valuation Value)
 
 /-- Local agreement with the existing typed SMT evaluator. The operand bridge

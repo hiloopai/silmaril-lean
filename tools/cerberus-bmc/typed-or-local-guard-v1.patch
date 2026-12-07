@@ -1,0 +1,27 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -530,8 +530,9 @@
+       let scope = ref false and prop = ref false in
+       let accessor_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_ACCESSOR_CUT" = Some "1" in
+       let pnvi_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_CUT" = Some "1" in
+       let coverage_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOADED_COVERAGE_CUT" = Some "1" in
++      let guard_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOCAL_GUARD_CUT" = Some "1" in
+       let unary_not e = if op e Z3enums.OP_NOT then match Expr.get_args e with
+         | [x] -> Some x | _ -> None else None in
+       let two_negative_testers first second =
+         match unary_not first, unary_not second with
+@@ -701,8 +702,14 @@
+                       (match accept p, Expr.get_args c with
+                        | Some (1282,t), [_] when Boolean.is_false t && op c Z3enums.OP_NOT ->
+                            Some "(discharge-not 1282)"
+                        | _ -> None)
++                  | Z3enums.OP_PR_HYPOTHESIS, [] when guard_cut && !prop && ord = 41 ->
++                      (match List.nth_opt p.queue 397, unary_not c with
++                       | Some root, Some g -> (match eq root with
++                         | Some (_,rhs) when same g rhs -> Some "(bool-hypothesis)"
++                         | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_HYPOTHESIS, [] when coverage_cut && !prop && ord = 1275 ->
+                       (match unary_not c with Some _ -> Some "(bool-hypothesis)" | None -> None)
+                   | Z3enums.OP_PR_TH_LEMMA, [p;q] when coverage_cut && !prop && ord = 1272 ->
+                       (match FuncDecl.get_parameters (Expr.get_func_decl e), accept p, accept q with
