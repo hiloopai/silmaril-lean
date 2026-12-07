@@ -612,3 +612,4 @@ public def lowerDefinitionKeeping (registry : CheckedRegistry) (signature : Exte
   lowerBody registry signature .core false maxDepth home body (profile := { parsedPrimitive := keep })
 
 end Silmaril.Logic.Temporal.TLA.DataElab
+-- CI measurement only (not for merge): a comment that puts this module in scope.
