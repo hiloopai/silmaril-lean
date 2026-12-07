@@ -7,6 +7,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton.Defs
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
+open Silmaril.Wasm.Wax.Full.Decompile.Param
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedTactic false
@@ -37,5 +38,14 @@ theorem checkValues_float_to_f64 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s
   | mk store locals labels returns reachable uninit holes blockArgs seqUninit replayed unfilled =>
     cases hs
     rcases hw with rfl | rfl <;> rfl
+
+theorem floatMag_f64_classifier (b : BitVec 64) :
+    Literal.floatType (floatMag 11 52 b.toNat) = .float ∨
+      Literal.floatType (floatMag 11 52 b.toNat) = .valtype f64 := by
+  by_cases h : Literal.floatType (floatMag 11 52 b.toNat) = .float
+  · exact .inl h
+  · right
+    unfold Literal.floatType at h ⊢
+    split at h <;> simp_all
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab

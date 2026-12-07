@@ -8,6 +8,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamF64LitElab
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.F64LitElab
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
+open Silmaril.Wasm.Wax.Full.Decompile.Param
 
 theorem elabAt_float_step (cfg : Config) (s : String) (loc : Loc) (hints : Hints)
     (n : Nat) (env : ModuleEnv) (st : State) :
@@ -26,5 +27,10 @@ theorem checkValues_float_to_f64 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s
         { nodes := #[.root (.valtype ⟨.f64, none⟩), .root (.valtype ⟨.f64, none⟩)] } }) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab.checkValues_float_to_f64
     cfg env loc s w hs hw
+
+theorem floatMag_f64_classifier (b : BitVec 64) :
+    Literal.floatType (floatMag 11 52 b.toNat) = .float ∨
+      Literal.floatType (floatMag 11 52 b.toNat) = .valtype f64 :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.F64LitElab.floatMag_f64_classifier b
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.F64LitElab
