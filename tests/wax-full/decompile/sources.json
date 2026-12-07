@@ -230,6 +230,13 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "control/while_step_scope.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "custom-descriptors/descriptor-casts.wax": {
   "custom": "ok",
   "faithful": "bytes",

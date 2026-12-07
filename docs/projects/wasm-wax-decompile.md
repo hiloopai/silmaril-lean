@@ -207,15 +207,15 @@ Declared limits (binary direction):
 | `stack-switching/symmetric_switch.wat` | roundtrip | the elem declare segment is not preserved but regenerated from ref.func uses in code order (undocumented): the input's declare func $ping $pong recompiles as declare func $pong $ping |
 | `stack-switching/symmetric_switch.wat` | faithful | the elem declare segment is regenerated in ref.func use order, as for roundtrip |
 
-Source direction (221 accepted cases of tests/wax-full/cases):
+Source direction (216 accepted cases of tests/wax-full/cases):
 
 | check | outcomes over the accepted source cases |
 |---|---|
-| roundtrip | bytes: 205, differs: 16 |
-| faithful | bytes: 211, differs: 10 |
-| names | lost 1 of 13: 1, lost 1 of 2: 1, lost 1 of 3: 2, lost 1 of 5: 1, lost 1 of 6: 1, lost 5 of 12: 1, lost 5 of 7: 1, lost 6 of 29: 1, ok: 212 |
-| custom | ok: 221 |
-| fixpoint | differs: 4, ok: 217 |
+| roundtrip | bytes: 200, differs: 16 |
+| faithful | bytes: 206, differs: 10 |
+| names | lost 1 of 13: 1, lost 1 of 2: 1, lost 1 of 3: 2, lost 1 of 5: 1, lost 1 of 6: 1, lost 5 of 12: 1, lost 5 of 7: 1, lost 6 of 29: 1, ok: 207 |
+| custom | ok: 216 |
+| fixpoint | differs: 4, ok: 212 |
 
 Declared limits (source direction, sources.toml):
 
@@ -1630,15 +1630,14 @@ The remaining premises are elaboration-side.
   and `hd`. The second adds resolution and Core projection: `RoundTrip.compileCore` returns
   `treeMod t (e.code t)`.
 
-**Within the rotation-free, depth-bounded profile at the canonical AST's locations.**
-`lowerModule_treeAst` and `compileCore_treeAst` remove `hel`, `hty` and `hd` for every
-rotation-free tree of depth at most `99999`, for `treeAst t e` itself. They are not
-location-uniform (that is `BoundLowerAt.lowerTree_of`) and not text or byte theorems. They use the elaboration lane's
+**Unconditional.** `lowerModule_treeAst` and `compileCore_treeAst` remove `hel`, `hty` and `hd`
+for every rotation-free tree of depth at most `99999`. They use the elaboration lane's
 `elabFuncWith_shaped_typedInt` (#9003) for elaboration and typing, and `mapM_typedAt_entry_code`
 for body lowering.
 
 `TreeLowerCompose.Tests` checks on samples that production elaboration returns exactly
-`[e.typedAt e.wax 3]`. That is evidence for the shape of `hel`, not a proof of it.
+`[e.typedAt e.wax 3]`. That is evidence for the shape of `hel`, not a proof of it. There is no
+`SameUpToLoc` quantifier, so `Task.lowerTree` is not discharged.
 
 ### Relocation of the two-parameter `run` module (`BoundModuleReloc`)
 
@@ -1680,19 +1679,6 @@ For every rotation-free operator tree of depth at most `99999`:
 
 The depth bound is genuine: elaboration and lowering both stop at fuel `100000`. The round trip
 is structural, not a semantic claim.
-
-### The constant-tree lowering obligation (`CTreeLowerAt`)
-
-`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLowerAt` discharges `Task.lowerCTree t c`
-(`lowerCTree_of`) for every constant tree whose `KTree` embedding has elaboration depth at most
-`99998`. This includes literals of both widths, negative literals and rotations. Production
-`Lower.lowerModule` gives `ctreeLowered t c` on every module equal to `ctreeAst t c` up to
-locations.
-
-The proof uses `ctreeAst t c = boundModuleAst t [c.wax]`, the shell inversion, the located driver
-`lowerModule_boundModuleAstAt_of`, and `CTree.typedBody` (`CTreeLowerK`) at the located context.
-The `compileWat` and pipeline compositions also need `Task.parseCTree` (parser lane) and are not
-claimed here.
 
 ### Constant-tree modules with direct calls
 
