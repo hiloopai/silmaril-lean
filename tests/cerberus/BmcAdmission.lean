@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Occurrence.Queue.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.BlockFootprint.Defs
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
@@ -111,6 +112,20 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some joint := Dependencies.checkStaticActivity k d guard | throw (IO.userError "static activity")
   let some linked := Admission.linkReader (i := inp) joint m | throw (IO.userError "reader links")
   let generated := linked.guardRval.expected
+  -- The installed capture uses parse-from-model, so the three dependency
+  -- blocks precede Common. Resolve the derived index in this actual iteration.
+  let installedAt (rows : List Branch.SkeletonV1.Row) : Bool := ((do
+    let slot ← ExactRf.CommonQueue.rvalSlot true rows generated.aid
+    let within := e.memory.queuePrefix + slot
+    let absolute := e.memory.start + within
+    let observed ← Admission.atSlot s absolute
+    let installed ← e.slots[absolute]?
+    return observed.within == within && observed.role == "memory" &&
+      it.beforeBlock[absolute]? == some installed.root &&
+      ExactRf.matchesTree s.ast 40 observed.term generated.root) : Option Bool).getD false
+  unless installedAt u.rows && !installedAt u.rows.reverse &&
+      ExactRf.CommonQueue.rvalSlot true u.rows generated.aid == some linked.guardRval.assertion.genericSlot do
+    throw (IO.userError "derived Common rval position or reordered-read control")
   let some other := ExactRf.Semantics.term rf "rval" 5 | throw (IO.userError "result root")
   let wrongRoot := {rf with ast := {rf.ast with groups := rf.ast.groups.map fun (group, entries) =>
     (group, if group == "rval" then entries.map fun x =>

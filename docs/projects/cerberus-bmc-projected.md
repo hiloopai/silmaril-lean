@@ -50,6 +50,17 @@ from that linked guard slice. `attachGuardRval` checks the resulting Event,
 SSA and clause against the installed row and fixed-profile slot 246. This
 still takes the emitted operand and queue layout as inputs; it does not
 prove the pinned emitter allocates that SSA symbol or installs that root.
+`CommonQueue.scalarRvalAt` derives the modeled queue position instead of
+assuming slot 246: sum the preceding Common block lengths in source order
+and add the index in the filtered read list, then add the memory prefix.
+The model follows the pin's [`Load0` operand allocation](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1539-L1548),
+[`rval_asserts`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L840-L844),
+and [`gen_all_assertions`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L771-L785).
+The proof takes exact block lengths, ordered rows and the allocated operand
+as inputs. The installed reader regression resolves the computed index in
+the actual pre-block iteration and matches the root; reversing read order
+fails that comparison. The proof does not identify the modeled splice with
+an arbitrary upstream queue or reproduce Z3's fresh-name allocation.
 The target
 bounds, shape matches, and satisfaction of the named assertions remain
 explicit. Neither theorem generates the assertions for arbitrary chains
