@@ -3,6 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -595,5 +596,98 @@ theorem fenceRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin
   simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
   obtain ⟨a, _, b, _, both⟩ := one
   exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).2).trans (fenceValue built c.rf.ast r.key a b)
+
+private def frSum (x : Extension) (mo : Matrix Branch.Rows) (a b : V) : Bool :=
+  (vertices Branch.Rows).any fun j => x.active j && (x.read a && decide (x.inverse a = j)) && mo j b
+
+private theorem frBit {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (a b : V) :
+    RC11.matrix η "fr" (e a) (e b) =
+      ((frSum x (fun i j => RC11.matrix η "mo" (e i) (e j)) a b && decide (a ≠ b)) && x.active a && x.active b) := by
+  obtain ⟨active, read, inverse, _⟩ := activeBuild built
+  rw [RC11.fr_cell, active, active]
+  have distinct : (e a ≠ e b) ↔ a ≠ b := by simp
+  rw [show decide (e a ≠ e b) = decide (a ≠ b) by simp [distinct]]
+  cases ha : η.active (e a) <;> cases hb : η.active (e b) <;> simp only [Bool.false_and,
+    Bool.and_false, Bool.true_and, Bool.and_true]
+  cases hr : η.set .r (e a)
+  · simp [frSum, read, hr]
+  simp only [Bool.true_and]
+  congr 1
+  unfold frSum
+  have pivots : (fun j : V => x.active j && (x.read a && decide (x.inverse a = j)) && RC11.matrix η "mo" (e j) (e b)) =
+      fun j => η.active (e j) && η.rel .rf (e j) (e a) && RC11.matrix η "mo" (e j) (e b) := by
+    funext j
+    rw [active, read, inverse]
+    have pick : e.symm (inv (e a)) = j ↔ inv (e a) = e j := by
+      constructor
+      · intro h
+        simpa using congrArg e h
+      · intro h
+        simp [h]
+    cases hj : η.active (e j)
+    · simp
+    · simp [pick, selector.rf (e j) (e a) hj ha]
+  rw [pivots]
+  exact (pivotReindex e (fun j => η.active j && η.rel .rf j (e a) && RC11.matrix η "mo" j (e b))).symm
+
+private theorem eqEval (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (p q : Tree) (a b : Bool)
+    (left : evalTreeWith (algebra x) c k p = some (.bool a))
+    (right : evalTreeWith (algebra x) c k q = some (.bool b)) :
+    evalTreeWith (algebra x) c (k+1) (eq p q) = some (.bool (decide (a = b))) := by
+  simp [eq, ExactRf.b, app, evalTreeWith, left, right, algebra]
+
+private theorem frValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (Fr.tree (x.read a) a b) = some (.bool true) := by
+  let M : Matrix Branch.Rows := fun i j => RC11.matrix η "mo" (e i) (e j)
+  have val := frBit built selector a b
+  have lhs : evalTreeWith (algebra x) c 55 (CatSource.fr a.val b.val) =
+      some (.bool (RC11.matrix η "fr" (e a) (e b))) :=
+    namedEval x c a b 53 "fr!175" "fr" _ (builtNamed built "fr" (by rfl)) (by decide) (by decide)
+  cases read : x.read a
+  · have empty : RC11.matrix η "fr" (e a) (e b) = false := by
+      rw [val]
+      simp [frSum, read]
+    simp only [empty] at lhs
+    change evalTreeWith (algebra x) c 56 (eq (CatSource.fr a.val b.val) (CatSource.bool false)) = _
+    simp [eq, ExactRf.b, app, evalTreeWith, lhs, CatSource.bool, algebra]
+  · have moEval (j : V) : evalTreeWith (algebra x) c 51 (CatSource.mo j.val b.val) = some (.bool (M j b)) :=
+      namedEval x c j b 49 "mo!176" "mo" _ (builtNamed built "mo" (by rfl)) (by decide) (by decide)
+    have comp := composeEval x c 49 a b (fun i j => CatSource.rfMap j i) CatSource.mo
+      (fun i j => x.read i && decide (x.inverse i = j)) M (fun j => rfEval x c j a 46) moEval
+    have neq : evalTreeWith (algebra x) c 53 (CatSource.notT (eq (CatSource.ev a.val) (CatSource.ev b.val))) =
+        some (.bool (decide (a ≠ b))) := by
+      simp [CatSource.notT, eq, ExactRf.b, app, evalTreeWith, eventEval, algebra, Fin.val_inj]
+    have body : evalTreeWith (algebra x) c 54 (andT [CatSource.compose (fun i j => CatSource.rfMap j i)
+        CatSource.mo a.val b.val, CatSource.notT (eq (CatSource.ev a.val) (CatSource.ev b.val))]) =
+        some (.bool (frSum x M a b && decide (a ≠ b))) := by
+      simp [andT, ExactRf.b, app, evalTreeWith, comp, neq, algebra, Value.asBool, frSum]
+    have rhs : evalTreeWith (algebra x) c 55 (CatSource.gated a.val b.val
+        (andT [CatSource.compose (fun i j => CatSource.rfMap j i) CatSource.mo a.val b.val,
+          CatSource.notT (eq (CatSource.ev a.val) (CatSource.ev b.val))])) =
+        some (.bool (frSum x M a b && decide (a ≠ b) && x.active a && x.active b)) :=
+      andEval3 x c 54 _ _ _ _ _ _ body (guardEval x c a 52) (guardEval x c b 52)
+    change evalTreeWith (algebra x) c 56 (Fr.liveTree a b) = _
+    unfold Fr.liveTree
+    rw [eqEval x c 55 _ _ _ _ lhs rhs]
+    change some (Value.bool (decide (RC11.matrix η "fr" (e a) (e b) =
+      (frSum x (fun i j => RC11.matrix η "mo" (e i) (e j)) a b && decide (a ≠ b) &&
+        x.active a && x.active b)))) = _
+    rw [val]
+    simp
+
+theorem frRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (c : CatSource.Capture) (en : Enumerator.Capture)
+    (indexed : Fr.indexed c en = true) (reads : Fr.checkReads c x = true) : Fr.Holds c x := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, read, atRead, both⟩ := one
+  have source : Fr.readAt c a = some (x.read a) := beq_iff_eq.mp (List.all_eq_true.mp reads a (mem_vertices a))
+  have cls : read = x.read a := Option.some.inj (atRead.symm.trans source)
+  have shape := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp both).1).2
+  rw [cls] at shape
+  exact (evalMatchedWith _ _ _ _ _ shape).trans (frValue built selector c.rf.ast a b)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

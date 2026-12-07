@@ -131,17 +131,35 @@ The CAT and enumerator SHA-256 values are
 `5e8606c2eead3db06380591bbea821ba12c707a62e32e0b6204b982e923a19a1` and
 `6875748fee5f456965a439ce163b599a80aa6272a93a335282617dceda10a325`.
 
-## Separate reverse HB/MO/FR obligation
+## Reverse FR, using the existing verdict checkpoint
 
-The existing HB and ECO captures include these complete grids and their
-forward checks. That does not prove the source-built interpretation satisfies
-their own installed definitions. The next reverse work must account for:
+`Fr.indexed` reuses the 36 `fr!175` roots from the paired verdict CAT and
+queue receipts: GenericModel 774–809, memory 776–811, and pre-block solver
+ordinals 952–987. No capture changes are needed. The 12 read-source equations
+have endpoint guards, a guard at every `rf⁻¹ ; mo` pivot, and explicit diagonal
+exclusion. The other 24 equations have a literal false RHS. The checker pins
+the actual RF-map and MO operand identities and checks the static read
+partition against the source-built interpretation.
 
-| Family | GenericModel slots | Defining operands to check in reverse |
+`Fr.holds_of_build` proves all 36 equations with no root-truth premise. The
+checked selector supplies forward RF for active Events; the installed FR
+sums use that map in reverse (`rf(pivot, read)`), and reindex the pivots by
+Event identity. The source FR binding gates the non-reader complement. A
+wrong RF-map pivot index is rejected even with unchanged installed equation
+roots and queue indices, and a rebuilt source with a changed read
+classification fails the partition check.
+
+## Outstanding reverse defining equations
+
+| Family | GenericModel slots | Defining operands still to check in reverse |
 | --- | --- | --- |
 | `hb!177` | 846–881 | guarded recurrence over `sb \| sw`, with an advancing rank and the correct HB identity (not the export) |
-| `mo!176` | 810–845 | ordered CO-map leaves and false non-writer complement, with a separate CO-map/clock obligation |
-| `fr!175` | 774–809 | guarded `rf⁻¹ ; mo` pivots and false non-reader complement |
+| `mo!176` | 810–845 | ordered CO-map leaves and false non-writer complement |
 
-The release-sequence and export gaps remain separate from this inventory.
-None of these slices establishes whole-query extension.
+The FR proof uses source MO cells; it does **not** prove that they satisfy
+those installed MO equations. MO in turn needs its own checked ordered
+CO-map interpretation, including writer classification, same location, and
+strict CO-clock comparison. The separate Common CO-clock roots and clock
+constraints are not established by the FR proof. The release-sequence and
+export gaps remain separate. None of these slices establishes whole-query
+extension.

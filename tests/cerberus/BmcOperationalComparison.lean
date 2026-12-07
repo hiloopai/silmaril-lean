@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Thms
@@ -817,6 +818,26 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let scClass := {η with set := fun s i => (s == .sc && i == emb 1) || η.set s i}
   unless η.active (emb 1) && (Admission.OrdinaryVerdicts.Reverse.build scClass emb sourceInv).isNone do
     throw (IO.userError "fence helper source cut accepted an active SC event")
+  if hf : Admission.OrdinaryVerdicts.Reverse.Fr.indexed full allEnum = true then
+    if hc : Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full ex = true then
+      if hs : Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv = true then
+        have _fr := Admission.OrdinaryVerdicts.Reverse.Fr.holds_of_build builtEx hs full allEnum hf hc
+        pure ()
+      else throw (IO.userError "reverse FR source selector")
+    else throw (IO.userError "reverse FR read partition")
+  else throw (IO.userError "reverse FR grid, root shape or operand identities")
+  let some wrongRf := full.find "rf-map" 3 2 | throw (IO.userError "FR wrong-pivot map operand")
+  let wrongFr := {full with entries := full.entries.map fun r =>
+    if r.ends == ("rf-map",1,2) then {r with term := wrongRf.term} else r}
+  unless Enumerator.agreesCat allEnum wrongFr &&
+      !Admission.OrdinaryVerdicts.Reverse.Fr.indexed wrongFr allEnum do
+    throw (IO.userError "FR accepted a wrong RF pivot map without changing the installed roots")
+  let differentRead := {η with set := fun s j =>
+    (s == .r && j == emb 1) || (η.set s j && !(s == .w && j == emb 1))}
+  let some wrongRead := Admission.OrdinaryVerdicts.Reverse.build differentRead emb sourceInv |
+    throw (IO.userError "FR control source build")
+  unless !Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full wrongRead do
+    throw (IO.userError "FR accepted a change to the non-reader complement")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&

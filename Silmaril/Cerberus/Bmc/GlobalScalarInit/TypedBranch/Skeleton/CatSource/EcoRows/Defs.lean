@@ -56,6 +56,10 @@ private def wired (c : Capture) (e : Entry) : Option Bool := do
       composed c frRf (lhs c "fr" a) (fun k => lhs c "rf-map" k b)
   | _ => return isMap e.key
 
+/-- For FR, check capture-local identity of the inverse-RF and MO operands.
+The caller separately checks the typed root tree and the static read partition. -/
+def frWired (c : Capture) (e : Entry) : Bool := e.key == "fr" && wired c e == some true
+
 private def cohWired (c : Capture) (a : Nat) : Option Bool := do
   let e ← c.find "coh" a a
   let [gate] ← args c "not" e.term | none

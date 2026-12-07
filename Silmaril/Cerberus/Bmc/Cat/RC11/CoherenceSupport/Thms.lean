@@ -29,6 +29,10 @@ theorem CoherenceSupport.atomic2_eq (h : CoherenceSupport e x y) (a b : Fin n) :
 theorem CoherenceSupport.sbRf_eq (h : CoherenceSupport e x y) (a b : Fin n) :
     sbRf x a b = sbRf y (e a) (e b) := sbRfReindex h a b
 
+theorem fr_cell (η : Env n) (a b : Fin n) : matrix η "fr" a b =
+    (η.active a && η.active b && η.set .r a &&
+      (((vertices n).any fun j => η.active j && η.rel .rf j a && matrix η "mo" j b) && decide (a ≠ b))) := frCell η a b
+
 theorem scb_cell (η : Env n) (a b : Fin n) : matrix η "scb" a b =
     ((scbBody η).eval η id).guard η.active a b := scbCell η a b
 
