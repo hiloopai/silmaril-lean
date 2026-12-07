@@ -4,29 +4,46 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesWatRoundTrip.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesWatMode.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesFoldedText.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesMixedText.Thms
 
 /-! # Validity of the KTree WAT read-back, under explicit premises
 
-The read-back theorems are equalities of Core modules. They need no distinct export names and
-only the call-target half of `callsOk`. Validity needs more, and this file states it separately:
-* **Validity** (`ktreesMod_valid`). Production validation accepts
-  `ktreesMod fs` given three premises:
+The read-back theorems are equalities of Core modules, and they assume less than validity needs:
+* **The parser** (`module_ktreesDoc`, `parseSupported_ktreesDoc`, and their folded and mixed
+  versions) needs only call-range evidence: every call is below `fs.length`. It needs no
+  distinct export names and no width condition.
+* **The string theorems** (`textCore_ktreesWatText`, `textCore_ktreesFoldedWatText`,
+  `textCore_ktreesMixedWatText`, the `.wax` and round-trip versions) still take the full
+  `callsOk fs`. Their layout and lexing steps use it, and no weaker string theorem is proved.
+  None of them needs distinct export names.
+
+This file adds validity separately:
+* **Validity** (`ktreesMod_valid`). It concludes `ModuleValid (ktreesMod fs)`, the
+  propositional validation relation, from three premises:
   * `fs.length < 2 ^ 32`;
   * **distinct export names**;
   * `callsOk fs`: every call targets an existing function **of the caller's width**.
-* **Read-back results are valid** (`textCore_valid_*`). Whatever `CoreWat.textCore` returns is
-  `ModuleValid`, on each text it reads:
+
+  It is obtained from the production checker through `validate?_isSome_iff`. The theorems here
+  state `ModuleValid`; they do not restate it as `(validate? _).isSome`.
+* **Read-back results are valid** (`textCore_valid_*`, `roundTrip_valid_ktrees`). Whatever
+  `CoreWat.textCore` returns satisfies `ModuleValid`, on each text it reads:
   * Wax's `.plain` text;
   * the native `.wax` printer's output;
-  * the folded text.
+  * the folded text;
+  * the mixed flat/folded text, for every plan assignment `P`
+    (`textCore_valid_ktreesMixedWatText`).
 
-  Under the same premises, plus the export names' UTF-8 bound, the decompile → render →
-  `compileWat` → `textCore` round trip ends in a valid module (`roundTrip_valid_ktrees`).
-* **The premises are needed** (`dup_exports_invalid`, `call_width_invalid`). Both facts are
-  kernel-checked; the tests show that each counterexample still reads back through `textCore`:
-  * with two exports named `"f"`, production `validate?` rejects `ktreesMod`;
-  * with a call to a function of the other width, it rejects `ktreesMod` too, although every
-    call target exists.
+  The round trip ends in a valid module. The premises are the string theorems' plus distinct
+  export names.
+* **The premises are needed** (`dup_exports_invalid`, `call_width_invalid`). These are direct
+  executable statements, kernel-checked by `decide +kernel`: production `validate?` returns
+  `none`
+  * with two exports named `"f"`;
+  * with an `i32` function calling an `i64` function, although every call target exists.
+
+  That the two counterexamples still read back through `textCore` is only executable evidence
+  (`KTreesWatValid.Tests`), not a theorem.
 
 No production code is changed.
 -/
@@ -59,6 +76,14 @@ theorem textCore_valid_ktreesFoldedWatText (fs : List (String × KFn))
     (hn : ∀ p ∈ fs, p.1.toUTF8.size < 2 ^ 32) :
     ∃ m, CoreWat.textCore (ktreesFoldedWatText fs) = some m ∧ ModuleValid m :=
   ⟨_, textCore_ktreesFoldedWatText fs hlen hcalls hn, ktreesMod_valid fs hlen hnd hcalls⟩
+
+/-- `textCore` on the mixed flat/folded text returns a valid module, for every plan
+assignment. -/
+theorem textCore_valid_ktreesMixedWatText (P : (f : KFn) → KMix f.2) (fs : List (String × KFn))
+    (hlen : fs.length < 2 ^ 32) (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hn : ∀ p ∈ fs, p.1.toUTF8.size < 2 ^ 32) :
+    ∃ m, CoreWat.textCore (ktreesMixedWatText P fs) = some m ∧ ModuleValid m :=
+  ⟨_, textCore_ktreesMixedWatText P fs hlen hcalls hn, ktreesMod_valid fs hlen hnd hcalls⟩
 
 /-- The `.plain` round trip ends in a valid module, equal to the original. -/
 theorem roundTrip_valid_ktrees (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
