@@ -23,7 +23,7 @@ cd "$out"
 "$exe" --version >version 2>version.stderr
 grep -Fx 'git-b3e11ea-dirty' version
 sha256sum "$exe" "$cat_model" "$source" "$patch" >inputs.sha256
-cmd=("$exe" --nolibc --bmc=true --bmc-mode=c --bmc_conc=true --bmc_fn=read_g
+cmd=(env CERBERUS_LIFETIME_V1=1 "$exe" --nolibc --bmc=true --bmc-mode=c --bmc_conc=true --bmc_fn=read_g
   --bmc_max_depth=8 --bmc_all_execs=true --bmc_output_model=true --bmc_debug=6
   --bmc-cat="$cat_model" "$source")
 printf '%q ' "${cmd[@]}" >command
