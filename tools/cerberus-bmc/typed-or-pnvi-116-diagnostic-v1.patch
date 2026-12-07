@@ -1,0 +1,32 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -578,6 +578,7 @@
+       let pnvi_upper = ref false in
+       let pnvi_upper_triangles = ref false in
+       let pnvi_offset_ctor = ref false in
++      let diag_offset_subst = ref false in
+       let pnvi_access_anchors = lazy (match List.nth_opt p.queue 173, List.nth_opt p.queue 407, List.nth_opt p.queue 413 with
+         | Some a, Some b, Some c -> (match eq a, eq b, eq c with
+           | Some (alias,ptr), Some (_,addr), Some (_,ctor) when base_has alias && base_has addr ->
+@@ -599,7 +600,7 @@
+             let alias_addr a = Stdlib.Option.is_some (accessor_of addr (Expr.equal alias) a) in
+             let alias_idx i = Stdlib.Option.is_some (accessor_of idx alias_addr i) in
+             let offset_idx e = !pnvi_offset_ctor && op e Z3enums.OP_ADD &&
+-              (match Expr.get_args e with [z;i] -> numeral_is 3 z && alias_idx i | _ -> false) in
++              (match Expr.get_args e with [z;i] -> numeral_is 3 z && (alias_idx i || (!diag_offset_subst && Expr.equal i idx)) | _ -> false) in
+             let rebuild e = match Expr.get_args e with
+               | [x] when op e Z3enums.OP_DT_CONSTRUCTOR &&
+                   FuncDecl.equal (Expr.get_func_decl e) (Expr.get_func_decl ctor) && (alias_idx x || offset_idx x) -> Some x
+@@ -1189,7 +1190,11 @@
+                                List.iter select [119;121];
+                                if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_130" = Some "1" then begin
+                                  pnvi_offset_ctor := true;
+-                                 select 129
++                                 select 129;
++                                 if Sys.getenv_opt "SILMARIL_BMC_PROBE_PNVI_SUBST" = Some "1" then begin
++                                   diag_offset_subst := true;
++                                   List.iter select [126;127;128;122;114;115;110;118;120;116]
++                                 end
+                                end
+                              end
+                            end
