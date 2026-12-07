@@ -140,6 +140,29 @@ selected coherence dependency cone. No primitive relation is identified with
 an independently generated witness graph in this theorem, and there is no
 reverse model extension claim.
 
+## Coherence transported to the reconstructed local candidate
+
+`Cat.RC11.CoherenceSupport.coherence_eq` preserves the actual pinned
+coherence matrix under an Event equivalence. Activity must agree everywhere;
+`po`, `asw`, `loc`, `rf`, and `co` need agree only on active pairs. On active
+vertices the required classifications are `R`, `W`, `I`, `NA`, release,
+acquire, acq-rel, and seq-cst; the evaluator derives `M`, `rf_inv`, and `id`.
+The proof uses the actual prepared bindings from `sb` through `eco`. It
+transports guarded composition pivots by the equivalence and guarded positive
+paths by reindexing their edges. Visibility is only a report filter, not a
+coherence input. No conditions on other primitive relations are imposed.
+
+`CohProjection.local_coherence_of_check` uses this support theorem to derive
+the local coherence judgement from the six installed roots. The regression
+checks the support against the independently reconstructed canonical
+pre-execution candidate used by the active RF/CO comparison, without
+replacing any of its primitive inputs by receipt observations. All five
+relations and all required classifications agree on this cut. An active
+`po(1,2)` mutation is rejected; consistent renumbering, changing visibility,
+and changing outgoing cells at inactive Event `4` leave support intact. The
+result concerns this source coherence judgement only, not a full report,
+whole-queue parity, or model extension.
+
 ## How the selected clauses exclude sources
 
 The following traces describe implication paths in the checked formulas. The Lean consequence theorem composes them with satisfaction in the shared valuation, using the guard decision to specialize result-read elimination to the yes arm for this fixture. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.

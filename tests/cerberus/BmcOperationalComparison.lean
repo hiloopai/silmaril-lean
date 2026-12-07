@@ -26,6 +26,7 @@ meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.PrimitiveAgreement.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.CohProjection.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.RC11.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
@@ -779,6 +780,43 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     | .co => (i == emb 3 && j == emb 0) || η.rel .co i j | r => η.rel r i j}
   unless !compare emb reversed && !compare emb foreign do
     throw (IO.userError "reversed RF or foreign CO cell accepted")
+  -- The coherence theorem uses the same expanded checkpoint, and the local
+  -- environment remains the canonical source candidate, not a receipt copy.
+  let hbText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-eco-hb-v1.txt"
+  let some hr := Admission.HbProjection.decode hbText | throw (IO.userError "ECO HB readouts")
+  let some ⟨cq, built⟩ := (Admission.CohProjection.prepare eco eg et hr).attach |
+    throw (IO.userError "ECO coherence environment")
+  let sourceOk := Admission.CohProjection.check links.exactLink eco ee ei ea eiData et hr
+  let supports := Cat.RC11.CoherenceSupport.check emb cq.env η
+  if hs : supports = true then
+    if hc : sourceOk = true then
+      have _localCoh := Admission.CohProjection.local_coherence_of_check links.exactLink eco ee ei ea
+        eiData et hr cq built hc emb η (Cat.RC11.CoherenceSupport.of_check hs)
+      pure ()
+    else throw (IO.userError "ECO coherence from installed roots")
+  else
+    for i in Cat.vertices Branch.Rows do
+      unless cq.env.active i == η.active (emb i) do
+        throw (IO.userError s!"local activity differs at Event {i.val}")
+      if cq.env.active i then
+        for s in Cat.RC11.coherenceSets do
+          unless cq.env.set s i == η.set s (emb i) do
+            throw (IO.userError s!"local coherence set {repr s} differs at Event {i.val}")
+        for j in Cat.vertices Branch.Rows do
+          if cq.env.active j then
+            for r in Cat.RC11.coherenceRelations do
+              unless cq.env.rel r i j == η.rel r (emb i) (emb j) do
+                throw (IO.userError s!"local coherence relation {repr r} differs at ({i.val},{j.val})")
+    throw (IO.userError "local coherence dependency support")
+  let onlyInactiveOrVisible := {η' with visible := (fun v => !η'.visible v), rel :=
+    (fun r i j => if i == renumber (emb 4) then !η'.rel r i j else η'.rel r i j)}
+  unless Cat.RC11.CoherenceSupport.check (emb.trans renumber) cq.env onlyInactiveOrVisible do
+    throw (IO.userError "inactive edges or visibility spuriously constrained coherence support")
+  let changedPo := {η with rel := fun r i j => match r with
+    | .po => if i == emb 1 && j == emb 2 then !η.rel .po i j else η.rel .po i j
+    | _ => η.rel r i j}
+  if Cat.RC11.CoherenceSupport.check emb cq.env changedPo then
+    throw (IO.userError "changed active po cell passed coherence support")
   -- Synthetic negative control only: flip the captured application bit while
   -- preserving the endpoint terms and the installed equation receipt.
   let flipped := {e with relations := e.relations.map fun rel =>
