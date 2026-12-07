@@ -38,7 +38,8 @@ theorem tracker_holds {r : Result} {q : Parent1281.Linked r} {a : Tracked.Attach
     Replay.Holds r.terms (trackerAssignment a M m) 7506 := by
   refine ⟨_,l.term,?_⟩
   have active := (Tracked.conditions a M residual h).2.2.1
-  simpa [Tracked.trackerTerm, Installed.scalar, boolSort, Replay.eval, trackerAssignment] using active
+  change (trackerAssignment a M m).atom Tracked.trackerTerm
+  simpa only [trackerAssignment, eq_self, ite_true] using active
 
 theorem both {dag asserted table : ByteArray} {r : Result}
     (h : validate dag asserted table = some r) {q : Parent1281.Linked r} {a : Tracked.Attachment q}
