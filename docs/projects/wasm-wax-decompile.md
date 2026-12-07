@@ -1702,6 +1702,15 @@ embedding has elaboration depth at most `99998`:
 
 Byte-level entry and explicit `return` bodies are not covered here.
 
+### Constant trees from bytes, compiled back (`CTreeBytesCompile`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeBytesCompile` is the byte-level form of the
+structural pipeline. From bytes that encode `treeMod t c.code`, in the Core binary grammar
+(`decompileBytes_compile_ctree`) or from the production encoder
+(`decompileBytes_compile_ctree_of_encoded`), production `decompileBytes`, `Render.render`,
+`parseString` and `RoundTrip.compileCore` return `treeMod t c.code`, for
+`c.toK.elabDepth ≤ 99998`. Encoder success and canonical re-encoding are not claimed.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
