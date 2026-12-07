@@ -1,6 +1,7 @@
 module
 
 meta import tests.cerberus.BmcLifetimeTyped
+meta import tests.cerberus.BmcLifetimeSpineSample
 meta import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Core.Run.Thms
@@ -131,7 +132,7 @@ private meta def sourceOperands (body : EE) (global localBinder : Sym) : Option 
       b.key != global.key && b.key != localBinder.key then some b else none
 
 private meta def checkReturn (f : Program) (labels : Labels) (start : State)
-    (gid ga : Int) : IO Int := do
+    (gid ga : Int) : IO (Int × Int) := do
   let some loadFuel := (List.range 16).find? (fun n =>
     match (run f labels n start).finalState.control with
     | .apply (.memory .load) [_, _] => true
@@ -148,8 +149,9 @@ private meta def checkReturn (f : Program) (labels : Labels) (start : State)
   have _loadValue := held.down.load ⟨f.tagDefs, m.enumTypes⟩ ann
   let .step loaded := step f labels beforeLoad.finalState | throw (IO.userError "Load step")
   let .memory "Load" := loaded.action | throw (IO.userError "expected Load label")
-  let .value (.loaded (.specified (.integer 17))) := loaded.after.control |
-    throw (IO.userError "Load did not receive the specified footprint value")
+  let .value (.loaded (.specified (.integer read))) := loaded.after.control |
+    throw (IO.userError "expected a specified integer from the Raw Load")
+  unless read == 17 do throw (IO.userError "Load differs from the checked footprint")
   let isConverter := fun (s : State) => match s.control with
     | .pureExpr (.mk _ _ (.call (.sym sym) _)) _ => isConvLoadedInt f sym
     | _ => false
@@ -175,10 +177,10 @@ private meta def checkReturn (f : Program) (labels : Labels) (start : State)
       let returned := run f labels 160 s
       match returned.finalState.control with
       | .halt (.defined (.loaded (.specified (.integer n)))) =>
-          unless n == 17 && Initializer.memoryEvents beforeConv.actions == [] &&
+          unless n == read && Initializer.memoryEvents beforeConv.actions == [] &&
               Initializer.memoryEvents returned.actions == [] do
             throw (IO.userError "return differs from the footprint or includes another memory event")
-          return n
+          return (read, n)
       | _ => throw (IO.userError s!"Raw reader did not return a specified integer: {ending returned.ending}")
     | _ => throw (IO.userError "return converter did not receive the reached Load value")
   else throw (IO.userError "unchecked return converter")
@@ -297,7 +299,9 @@ private meta def creates := include_str "fixtures/lifetime-load-kill-origin-v1.c
         have _operandOrigins : (origin li, origin ki) = (some globalAlloc, some localAlloc) := by
           rw [h.2, h.1, globalOrigin, localOrigin]
         IO.println s!"Kill ({ki}, {ka}) → {localAlloc}; Load ({li}, {ia}) → {globalAlloc}"
-        let result ← checkReturn f labels load.finalState gid ga
+        let (read, result) ← checkReturn f labels load.finalState gid ga
+        unless CerberusLifetimeSpineSample.checkSource read do
+          throw (IO.userError "Raw source / sampled Common and return certificate")
         IO.println s!"RAW_LIFETIME_RETURN specified_Int {result}"
       else throw (IO.userError "Raw operand origin map")
     else throw (IO.userError "aliased translated allocations")
