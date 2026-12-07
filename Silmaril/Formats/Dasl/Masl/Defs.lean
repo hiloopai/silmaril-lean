@@ -39,6 +39,15 @@ def objectEntries : Value → Option (List (String × Value))
   | .map entries => some entries.toEntries
   | _ => none
 
+def wellFormed? : {index : JsonIx} → RawSyn String Scalar index → Bool
+  | _, .scalar _ => true
+  | _, .list values => wellFormed? values
+  | _, .map entries => decide entries.keys.Nodup && wellFormed? entries
+  | _, .nil => true
+  | _, .cons head tail => wellFormed? head && wellFormed? tail
+  | _, .objNil => true
+  | _, .objCons _ value tail => wellFormed? value && wellFormed? tail
+
 def member (entries : List (String × Value)) (name : String) : Option Value :=
   match entries.filter (fun entry => entry.1 == name) with
   | [(_, value)] => some value
@@ -127,9 +136,11 @@ def validateEntries (entries : List (String × Value)) : Bool :=
   srcOK && prevOK && typeOK && carOK && rootsOK && modeOK
 
 def validate (value : Value) : Bool :=
-  match objectEntries value with
-  | some entries => validateEntries entries
-  | none => false
+  if wellFormed? value then
+    match objectEntries value with
+    | some entries => validateEntries entries
+    | none => false
+  else false
 
 def classify (value : Value) : Option Mode :=
   match objectEntries value with
