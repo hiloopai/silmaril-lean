@@ -76,8 +76,10 @@ def bv (k : Bool) := CatSource.bool k
 def neg (t : Tree) := ExactRf.b "not" "not" [t]
 def le (a b : Tree) := ExactRf.b "le" "<=" [a,b]
 def inRange := andT [le loTerm nTerm, le nTerm hiTerm]
-def rTerm (signed : Bool) := ua .int (if signed then "r_396_576!137" else "r_396_574!135")
-def dTerm (signed : Bool) := ua .int (if signed then "dlt_395_575!136" else "dlt_395_573!134")
+def rName (signed : Bool) := if signed then "r_396_576!137" else "r_396_574!135"
+def dName (signed : Bool) := if signed then "dlt_395_575!136" else "dlt_395_573!134"
+def rTerm (signed : Bool) := ua .int (rName signed)
+def dTerm (signed : Bool) := ua .int (dName signed)
 def converted (minusOne : Nat) (signed : Bool) :=
   let r := rTerm signed
   ite .int (le r hiTerm) r (app .int "add" "+" [r,app .int "mul" "*" [.ref .int minusOne,dTerm signed]])
@@ -180,13 +182,17 @@ def slotCheck (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Iteration) (
       (e.ret.simplified[q.localIndex]?).any (fun a => a.identity == slot.root && sameTerm s e.ast q.installed a.term)
     else true))
 
-def agrees (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Iteration) (g : Projected.Execution) : Bool :=
+/-- The installed input and source linkage, without an extracted-value check. -/
+def agreesInput (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Iteration) (g : Projected.Execution) : Bool :=
   s.ast.functionKey == e.ast.functionKey && s.ast.functionKey == g.ast.functionKey &&
   s.iteration == it.ordinal && s.iteration == g.iteration &&
   (s.slots.map (fun q => (q.role,q.localIndex))).isPerm slotKeys && s.slots.all (slotCheck s e it) &&
-  sameTerm s e.ast s.original it.source.term && sameTerm s e.ast s.extracted it.extracted.term &&
-  sameTerm s g.ast s.original g.retExpr && sameTerm s g.ast s.extracted g.retValue &&
-  (g.source 5).any (fun r => sameTerm s g.ast s.primitive r.primitive && sameTerm s g.ast s.guard r.guardTerm) &&
+  sameTerm s e.ast s.original it.source.term && sameTerm s g.ast s.original g.retExpr &&
+  (g.source 5).any (fun r => sameTerm s g.ast s.primitive r.primitive && sameTerm s g.ast s.guard r.guardTerm)
+
+def agrees (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Iteration) (g : Projected.Execution) : Bool :=
+  agreesInput s e it g && sameTerm s e.ast s.extracted it.extracted.term &&
+  sameTerm s g.ast s.extracted g.retValue &&
   (g.readout 5 "primitive").any (fun r => sameTerm s g.ast s.primitiveValue r.value)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin

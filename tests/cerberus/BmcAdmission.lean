@@ -1,6 +1,8 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Prefix.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.BlockFootprint.Defs
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
@@ -122,6 +124,43 @@ private meta def fixture (suffix : String) := IO.FS.readFile
       (ExactRf.attachGuardRval joint.link wrongRoot).isNone &&
       (ExactRf.attachGuardRval joint.link wrongSSA).isNone do
     throw (IO.userError "occurrence-derived rval or its negative controls")
+  -- Remove the converter constants from the seed. Selection below uses only
+  -- the existing CAT/RF/PNVI/source premises, not the old admitted return.
+  let localNames := [ReturnJoin.retName, ReturnJoin.inputName, ReturnJoin.nName,
+    ReturnJoin.dName true, ReturnJoin.dName false, ReturnJoin.rName true, ReturnJoin.rName false].map wireName
+  let sourceCells := s.cells.filter fun c => !(s.ast.app c.term).any (fun (d,_) => localNames.contains d.name)
+  let some sourceTable := sourceCells.foldlM (Admission.Table.addCell s.ast) [] |
+    throw (IO.userError "non-return table")
+  let base := sourceTable.valuation
+  let b := base.rf
+  let locOk := location.entries.all fun q =>
+    (SameLocation.formula location.ast 8 q.term).map (SameLocation.Formula.eval b.pnvi.location) == some true
+  if h : (CatSource.Semantics.checkHolds base cat && decide (ExactRf.Semantics.Holds b rf) &&
+      decide (PointerSupport.Semantics.Holds b.pnvi pointer) && decide (WritePayload.Semantics.Holds b.write write) &&
+      locOk && decide (GuardBinding.Semantics.observe b.guard bounds.min.term = some (.bool true)) &&
+      decide (GuardBinding.Semantics.observe b.guard bounds.max.term = some (.bool true)) &&
+      GuardBinding.Semantics.checkHolds b.guard guard) = true then
+    have chosen : CatSource.Semantics.Selected base := by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨⟨⟨⟨⟨⟨ch, rh⟩, ph⟩, wh⟩, lh⟩, low⟩, high⟩, gh⟩ := h
+      have loc : SameLocation.Holds b.pnvi.location location := by
+        intro q mem
+        simpa using List.all_eq_true.mp lh q mem
+      exact CatSource.Semantics.selected linked.cat linked.rf linked.pointer linked.write linked.target
+        base ((CatSource.Semantics.holds_iff_check ..).2 ch) rh ph wh loc ⟨low,high⟩
+        ((GuardBinding.Semantics.holds_iff_check ..).2 gh) linked.compare
+    let receipt := {ret with constants := [], extracted := ret.original, primitiveValue := ret.original}
+    let a := ReturnJoin.Prefix.arithmetic base 23
+    if checked : ReturnJoin.Prefix.check base receipt e it g 23 a = true then
+      have _certificate := ReturnJoin.Prefix.of_selected base receipt e it g a chosen checked
+      let bad := {a with signedRemainder := a.signedRemainder + 1}
+      let changed := ReturnJoin.Prefix.extend base 23 bad
+      unless ReturnJoin.satisfied changed receipt &&
+        ReturnJoin.eval changed receipt receipt.original == some (.loadedInt (.specified 23)) &&
+        !ReturnJoin.Prefix.check base receipt e it g 23 bad do
+        throw (IO.userError "altered in-range converter intermediate was not detected")
+    else throw (IO.userError "return prefix did not replay without readouts")
+  else throw (IO.userError "non-return source premises after removing converter constants")
   if projection : Projected.check p e cat d u = true then
     have pair : (g,it) ∈ p.executions.zip e.iterations := by
       obtain ⟨gs, hgs⟩ := List.head?_eq_some_iff.mp hg
