@@ -20,6 +20,8 @@ def loadedSort : SE := .list [.atom "dt", loadedKey]
 def specifiedCtor : SE := .list [.atom "ctor", loadedKey, .atom "0"]
 def specifiedRecognizer : SE := .list [.atom "is", loadedKey, .atom "0"]
 def recognized (x : SE) : SE := .list [boolSort, specifiedRecognizer, .list [x]]
+def unspecifiedRecognizer : SE := .list [.atom "is",loadedKey,.atom "1"]
+def recognizedUnspecified (x : SE) : SE := .list [boolSort, unspecifiedRecognizer, .list [x]]
 def specifiedTerm (x : SE) : SE := .list [loadedSort, specifiedCtor, .list [x]]
 def getIntKey : SE := .list [.atom "access", loadedKey, .atom "0", .atom "0"]
 def getIntTerm (x : SE) : SE := .list [intSort, getIntKey, .list [x]]
@@ -108,6 +110,8 @@ def eval (m : Model) : SE → Prop
       .list [x,y]] => eval m x → eval m y
   | .list [.atom "bool", .list [.atom "is", .atom "x4c6f616465645f496e74", .atom "0"], .list [x]] =>
       (loadedDenote m x).isSpecified = true
+  | .list [.atom "bool", .list [.atom "is", .atom "x4c6f616465645f496e74", .atom "1"], .list [x]] =>
+      (loadedDenote m x).isSpecified = false
   | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
       if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y
   | t => m.atom t
