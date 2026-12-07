@@ -1,7 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Race.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonTid.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -1003,6 +1003,27 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       !Admission.OrdinaryVerdicts.Reverse.Race.indexed races (fun a => writer a && a != 4) atomic &&
       !Admission.OrdinaryVerdicts.Reverse.Race.indexed races writer (fun a => atomic a || a == 1) do
     throw (IO.userError "race/conflict accepted altered thread, inactive writer or atomic classes")
+  let some commonTid := CatSource.decode (← fixture "common-tid-cat-source") |
+    throw (IO.userError "Common TID terms")
+  let some tidQueue := Enumerator.decode (← fixture "common-tid-enumerator") |
+    throw (IO.userError "Common TID queue")
+  let tid : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨commonTid,tidQueue⟩
+  let some tid4 := commonTid.find "tid" 4 4 | throw (IO.userError "inactive Common TID root")
+  let some tid5 := commonTid.find "tid" 5 5 | throw (IO.userError "ordinary Common TID root")
+  let localTag := {ex with threadLabel := fun a => if η.set .i (emb a) then -1 else 22}
+  let clockedTag := Admission.OrdinaryVerdicts.Reverse.Mo.withClocks localTag (w.clock ∘ emb)
+  let tagAt4 := ExactRf.Semantics.evalWith (Admission.OrdinaryVerdicts.Reverse.algebra clockedTag)
+    commonTid.rf.ast 56 tid4.term
+  let misplaced := {commonTid with entries := commonTid.entries.map fun r =>
+    if r.key == "tid" && r.fromAid == 4 then {r with slots := tid5.slots} else r}
+  let wrongInitial := {η with set := fun s i => η.set s i || (s == .i && i == emb 4)}
+  unless !ex.active 4 && (Cat.vertices Branch.Rows).map ex.threadLabel == [-1,0,0,0,0,0] &&
+      (Cat.vertices Branch.Rows).all (fun a => (Cat.vertices Branch.Rows).all fun b =>
+        (localTag.threadLabel a != localTag.threadLabel b) == η.rel .ext (emb a) (emb b)) &&
+      !Admission.OrdinaryVerdicts.Reverse.CommonTid.checkSource tid localTag && tagAt4 == some (.bool false) &&
+      !Admission.OrdinaryVerdicts.Reverse.CommonTid.indexed {tid with cat := misplaced} &&
+      !Admission.OrdinaryVerdicts.Reverse.CommonTid.checkPartition wrongInitial emb do
+    throw (IO.userError "Common TID accepted wrong numeric label, queue slot or initial partition")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -1080,16 +1101,20 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                             if hrel : Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.indexed rel = true then
                               have _joint := Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.joint_of_source
                                 builtEx ordinary w.clock slices primitive out ec rel hrev hp hsrc hi ho heco hreads hs ht hrel
-                              if htid : Admission.OrdinaryVerdicts.Reverse.Race.checkThreads η = true then
+                              if hpart : Admission.OrdinaryVerdicts.Reverse.CommonTid.checkPartition η emb = true then
                                 if hmem : Admission.OrdinaryVerdicts.Reverse.Race.checkMemory η = true then
                                   if hrace : Admission.OrdinaryVerdicts.Reverse.Race.indexed races writer atomic = true then
-                                    have raceProof := Admission.OrdinaryVerdicts.Reverse.Race.holds_of_build
-                                      builtEx htid hmem hi (w.clock ∘ emb) races hrace
-                                    have _together := And.intro _joint raceProof
-                                    pure ()
+                                    if htidx : Admission.OrdinaryVerdicts.Reverse.CommonTid.indexed tid = true then
+                                      if htnum : Admission.OrdinaryVerdicts.Reverse.CommonTid.checkSource tid ex = true then
+                                        have tidRace := Admission.OrdinaryVerdicts.Reverse.CommonTid.joint_of_build
+                                          builtEx hpart hmem hi (w.clock ∘ emb) tid races htidx htnum hrace
+                                        have _together := And.intro _joint tidRace
+                                        pure ()
+                                      else throw (IO.userError "Common TID literal or typed endpoint")
+                                    else throw (IO.userError "Common TID queue attachment")
                                   else throw (IO.userError "race/conflict inventory or dependency wiring")
                                 else throw (IO.userError "race/conflict location domain")
-                              else throw (IO.userError "race source thread partition")
+                              else throw (IO.userError "pinned source thread partition")
                             else throw (IO.userError "release-sequence grids or dependency wiring")
                           else throw (IO.userError "release-sequence source tail cut")
                         else throw (IO.userError "release-sequence source selector")
