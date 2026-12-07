@@ -44,7 +44,9 @@ private def fixtureObservation : Option (List Field × List (List Row)) := do
 #guard (FileReader.readRows {} feather).isOk
 #guard (FileReader.readIndex {} feather).isOk
 #guard fixtureObservation = some (expectedFields, expectedBatches)
-#guard (FileReader.readRows {} (patch feather 448 1 255)).isOk == false
+#guard match FileReader.readRows {} (patch feather 448 1 255) with
+  | .error (.malformed .invalidUtf8) => true
+  | _ => false
 
 
 /- Referenced footer and record payload corruption are rejected by the framing
