@@ -5,8 +5,6 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 
-set_option linter.unusedSimpArgs false
-
 @[expose] public section
 
 /-! # Proofs: production elaboration of one unlabelled result-valued `if`
@@ -116,21 +114,16 @@ theorem elabLane_ite (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
   show ((Control.elabLane (hooksOf cfg ei ec) I).run env).run s = _
   unfold Control.elabLane
   simp only [hd, hi, hh, takeArgs, Control.declaredResults, Control.singleResult, hooksOf,
-    List.mapM_cons, List.mapM_nil, List.isEmpty_nil,
-    List.isEmpty_cons, ↓reduceIte, Option.map]
+    List.mapM_cons, List.mapM_nil, List.isEmpty_nil, ↓reduceIte, Option.map]
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind, hc, hone, hres, hw, fresh, getT, get,
     getThe, MonadStateOf.get, StateT.get, modify, modifyGet, MonadStateOf.modifyGet,
-    StateT.modifyGet,
-    pure, ReaderT.pure, StateT.pure, Except.pure, liftM, monadLift, MonadLift.monadLift,
-    MonadLiftT.monadLift, ReaderT.run, StateT.run, Option.getD_none, Option.getD_some]
-  simp only [hm1, hnew, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
-    ReaderT.bind, ReaderT.pure, StateT.bind, StateT.get, StateT.pure, Except.bind, Except.pure]
-  simp only [bind, ReaderT.bind, ReaderT.pure, StateT.bind, StateT.get, StateT.pure,
-    Except.bind, pure, Except.pure, hA, StateT.modifyGet, checkEnd, List.tail_cons, ↓reduceIte]
-  simp only [hB, hlab, bind, ReaderT.bind, ReaderT.pure, StateT.bind, StateT.get, StateT.pure,
+    StateT.modifyGet, pure, ReaderT.pure, StateT.pure, Except.pure, liftM, monadLift,
+    MonadLift.monadLift, MonadLiftT.monadLift, ReaderT.run, StateT.run, Option.getD_some]
+  simp only [hm1, hnew, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, ReaderT.pure]
+  simp only [bind, StateT.pure, pure, Except.pure, hA, checkEnd, ↓reduceIte]
+  simp only [hB, hlab, bind, ReaderT.bind, ReaderT.pure, StateT.bind, StateT.pure,
     Except.bind, pure, Except.pure, StateT.modifyGet, List.tail_cons, ↓reduceIte, Bool.true_or]
-  simp only [hcvA, hcvB, bind, ReaderT.bind, ReaderT.pure, StateT.bind, StateT.get, StateT.pure,
-    Except.bind, pure, Except.pure]
+  simp only [hcvA, hcvB]
 
 /-- **Synthesis position**, production dispatcher at `n + 1`: the control lane's `.if_` arm. -/
 theorem elabAt_ite (fr : List (String × String × Bool)) (cd : Bool) (n : Nat)
@@ -227,9 +220,7 @@ theorem elabCheckedAt_ite (fr : List (String × String × Bool)) (cd : Bool) (n 
   rw [hw]
 
 theorem append_filter_self (l : List Cell) : l ++ l.filter (· ∉ l) = l := by
-  have : l.filter (fun x => decide (x ∉ l)) = [] := by
-    rw [List.filter_eq_nil_iff]; intro x hx; simp [hx]
-  simp [this]
+  simp
 
 theorem classify_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
     (h : BTree.Shaped t e i) : classifyTrailing i.desc = e.isBlk := by
