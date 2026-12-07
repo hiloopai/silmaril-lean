@@ -1923,6 +1923,27 @@ Three representatives are kernel-checked, each with its exact printed statement:
 Not covered: the other `ETree` constructors, multi-function modules, rotations, lowering and
 bytes. A source theorem is not byte recovery.
 
+### Resolve and Core projection of the `BTree` lowered target (`BTreeResolve`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeResolve` gives the explicit lowered target of
+`bMod t e`: `btLowered t e`, with body `btTcode t e`. This is the operator-tree target's type and
+function with no declared locals. A block `do T { b; }` is one unlabelled `block` with value
+block type `T` around `b`'s code.
+
+* `resolveToCore_btLowered`: production `resolveToCore` of the target returns exactly
+  `bMod t e`, for every `BTree`. It has **no premise** and involves no elaboration.
+* `pipeline_bt_of`: production `RoundTrip.pipeline (bMod t e)` returns `bMod t e`. It is
+  conditional on `e.NoRot` and on the **explicit lowering premise** `Task.lowerBT t e`: every
+  module `SameUpToLoc` the decompiled AST lowers to exactly `btLowered t e`. The premise is not
+  proved here. Discharging it needs block elaboration (`Param/BTreeElab`, a separate lane) and
+  typed-tree lowering.
+* `bBody_block_not_flat` is a kernel-checked case: `do i32 { x_0 + x_1; }` resolves to Core
+  `block (result i32) [local.get 0, local.get 1, i32.add]`. That differs from the flat tree's
+  module, so the block is not erased.
+
+These are structural claims about resolve and Core projection. They make no semantic or byte
+claims.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
