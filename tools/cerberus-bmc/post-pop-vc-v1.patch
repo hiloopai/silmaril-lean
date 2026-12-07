@@ -1,5 +1,5 @@
 diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
-index 18934c19..a6bca4ca 100644
+index 18934c19..a4e6e202 100644
 --- a/backend/bmc/bmc.ml
 +++ b/backend/bmc/bmc.ml
 @@ -413,6 +413,14 @@ let bmc_file (file              : unit typed_file)
@@ -17,7 +17,7 @@ index 18934c19..a6bca4ca 100644
      (* Extract executions *)
      let (exec_output_str, dots, race_free) =
        (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
-@@ -447,12 +455,43 @@ let bmc_file (file              : unit typed_file)
+@@ -447,12 +455,52 @@ let bmc_file (file              : unit typed_file)
        end
      else begin
        (* Actually check for VCS *)
@@ -27,17 +27,26 @@ index 18934c19..a6bca4ca 100644
 -        g_solver
 -        (Expr.simplify (mk_not (mk_and vcs)) None)
 -        (Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort);
-+      let body_vcs = Option.get final_state.vcs in
-+      let mem_vcs = Option.get final_state.mem_vcs in
-+      let vcs = List.map fst (body_vcs @ mem_vcs) in
-+      let post_pop = Option.map (fun _ -> Solver.get_assertions g_solver) observe_vc in
-+      let conjunction = mk_and vcs in
-+      let negation = mk_not conjunction in
-+      let payload = Expr.simplify negation None in
-+      let tracker = Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort in
-+      Solver.assert_and_track g_solver payload tracker;
-+      (match observe_vc, enum_base, post_pop with
-+      | Some path, Some base, Some post ->
++      (match observe_vc, enum_base with
++      | None, _ ->
++          let vcs = List.map fst
++            ((Option.get final_state.vcs) @ (Option.get final_state.mem_vcs)) in
++          Solver.assert_and_track
++            g_solver
++            (Expr.simplify (mk_not (mk_and vcs)) None)
++            (Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort)
++      | Some path, Some base ->
++          let body_vcs = Option.get final_state.vcs in
++          let mem_vcs = Option.get final_state.mem_vcs in
++          let vcs = List.map fst (body_vcs @ mem_vcs) in
++          let post = Solver.get_assertions g_solver in
++          (* Match right-to-left argument evaluation at this call on the
++             pinned OCaml: allocate the tracker before constructing the payload. *)
++          let tracker = Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort in
++          let conjunction = mk_and vcs in
++          let negation = mk_not conjunction in
++          let payload = Expr.simplify negation None in
++          Solver.assert_and_track g_solver payload tracker;
 +          let same xs ys = List.length xs = List.length ys && List.for_all2 Expr.equal xs ys in
 +          let assert_or_fail b msg = if not b then failwith ("post-pop VC observer: " ^ msg) in
 +          assert_or_fail (same base post) "base assertion order or identity changed after pop";
@@ -63,7 +72,7 @@ index 18934c19..a6bca4ca 100644
 +            term out "simplified-payload" payload; term out "tracker" tracker;
 +            term out wrapper installed;
 +            fprintf out "(installed-slot %d)\n(post-track %s)\n)\n" (List.length post) (show_ids after))
-+      | _ -> ());
++      | Some _, None -> failwith "post-pop VC observer: missing pre-enumeration queue");
        bmc_debug_print 1 "==== Checking VCS";
        begin match Solver.check g_solver [] with
        | SATISFIABLE ->
