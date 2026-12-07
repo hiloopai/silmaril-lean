@@ -57,6 +57,22 @@ theorem storeAfterRhs_saved (store : Value → Value → EStateM Stop Reached Un
     storeAfterRhs (fun _ => .ok saved afterRhs) (fun _ => .ok receiver afterTarget) store initial =
       store receiver saved afterTarget := rfl
 
+/-- Only the live class cell is replaced; global aliases keep their class
+identity and no new cell is allocated. -/
+theorem storeFlatField_int {heap : Heap} {handle live : LinkedClass} {field : String} {n : Int}
+    (ordinary : Core.Closure.Class.ownedScalarName field = true)
+    (found : heap.liveClassDefinition handle = some live)
+    {writes : Core.Closure.Class.Fields}
+    (profile : (Core.Closure.Class.flatStock live && live.method.isNone) = true)
+    (overlay : live.flatWrites? = some writes)
+    (bounded : (Core.Closure.Class.bindField (Core.Closure.Class.scalarFields live) field (.scalar (.int n))).length ≤ 32) :
+    Core.Closure.Class.storeFlatField heap (.linkedClass handle) field (.int n) =
+      .ok ⟨live.identity, .linkedClass { live with
+        suiteNamespace := some ((Core.Closure.Class.bindField writes field (.scalar (.int n))).map
+          fun (key, atom) => (key, .ownScalarWrite atom)) }, none⟩ := by
+  simp [Core.Closure.Class.storeFlatField, ordinary, found, profile, overlay, bounded,
+    bind, Except.bind, pure, Except.pure]
+
 theorem compareInOrder_leftFault (right : EStateM Stop Reached Value)
     (finish : Value → Value → EStateM Stop Reached Unit) (fault : Stop) (initial reached : Reached) :
     compareInOrder (fun _ => .error fault reached) right finish initial = .error fault reached := rfl
