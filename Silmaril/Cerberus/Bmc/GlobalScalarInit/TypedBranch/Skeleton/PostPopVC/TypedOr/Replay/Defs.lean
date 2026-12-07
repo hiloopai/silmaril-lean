@@ -122,6 +122,29 @@ def pnviIndexDiffOperands : SE → Option (SE × SE)
       return (← pnviIndexOperand x, ← pnviIndexNegOperand y)
   | _ => none
 
+def pnviIndexOffset (a : SE) : SE := intBinTerm "add" (intLitTerm "3") (pnviIndexTerm a)
+def pnviIndexOffsetGE (top a : SE) : SE := clockCmp "ge"
+  (intBinTerm "add" (pnviIndexTerm top) (intBinTerm "mul" (intLitTerm "-1") (pnviIndexOffset a)))
+  (intLitTerm "0")
+
+def pnviOffsetOperand : SE → Option SE
+  | .list [ty,k,.list [z,x]] => do
+      guard (ty == intSort && k == intBinKey "add" && z == intLitTerm "3")
+      pnviIndexOperand x
+  | _ => none
+
+def pnviOffsetNegOperand : SE → Option SE
+  | .list [ty,k,.list [z,x]] => do
+      guard (ty == intSort && k == intBinKey "mul" && z == intLitTerm "-1")
+      pnviOffsetOperand x
+  | _ => none
+
+def pnviOffsetDiffOperands : SE → Option (SE × SE)
+  | .list [ty,k,.list [x,y]] => do
+      guard (ty == intSort && k == intBinKey "add")
+      return (← pnviIndexOperand x, ← pnviOffsetNegOperand y)
+  | _ => none
+
 structure Model where
   carrier : SE → Type
   denote : (s : SE) → SE → carrier s
@@ -167,7 +190,11 @@ def intDenote (m : Model) : SE → Int
     | none => match coClockNegOperand t with
       | some e => -(m.coClock (eventDenote m e))
       | none => if (pnviIndexDiffOperands t).isSome then intDenote m x + intDenote m y
-        else if (pnviIndexNegOperand t).isSome then -intDenote m y else m.integer t
+        else if (pnviIndexNegOperand t).isSome then -intDenote m y
+        else if (pnviOffsetDiffOperands t).isSome then intDenote m x + intDenote m y
+        else if (pnviOffsetNegOperand t).isSome then -intDenote m y
+        else if (pnviOffsetOperand t).isSome then 3 + intDenote m y
+        else m.integer t
   | t => m.integer t
 
 def loadedDenote (m : Model) : SE → Loaded
@@ -249,7 +276,8 @@ def eval (m : Model) : SE → Prop
           | none => m.atom t
         else m.atom t
   | t@(.list [.atom "bool", .list [.atom "op", .atom "ge", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
-      if y == intLitTerm "0" && (pnviIndexDiffOperands x).isSome then 0 ≤ intDenote m x else m.atom t
+      if y == intLitTerm "0" && ((pnviIndexDiffOperands x).isSome || (pnviOffsetDiffOperands x).isSome) then
+        0 ≤ intDenote m x else m.atom t
   | t@(.list [.atom "bool", .list [.atom "op", .atom "gt", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
       if y == intLitTerm "0" then
         match coClockOperand x with

@@ -204,6 +204,22 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       have den (a : SE) : intDenote m (pnviIndexTerm a) = pnviAddrDenote m a := rfl
       rw [den, den]
       omega
+  | pnviIndexTriangleGE x y hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (eqTerm intSort (pnviIndexTerm x) (pnviIndexTerm y)) ∨
+        eval m (pnviIndexBound "ge" x y) ∨ False
+      rw [int_eq, PnviIndex.normGE, PnviIndex.direct]
+      have den (a : SE) : intDenote m (pnviIndexTerm a) = pnviAddrDenote m a := rfl
+      rw [den, den]
+      omega
+  | pnviOffsetOrder x p u hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (pnviIndexBound "le" x p) ∨ ¬ eval m (pnviIndexOffsetGE u p) ∨
+        eval m (pnviIndexBound "le" x u) ∨ False
+      have offset : eval m (pnviIndexOffsetGE u p) ↔
+          0 ≤ pnviAddrDenote m u + -(3 + pnviAddrDenote m p) := Iff.rfl
+      rw [PnviIndex.normLE, PnviIndex.normLE, PnviIndex.direct, PnviIndex.direct, offset]
+      omega
   | pnviAddressEta a hr =>
       refine ⟨_,hr,?_⟩
       change pnviAddrDenote m a = pnviAddrDenote m a
