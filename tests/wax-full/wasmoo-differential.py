@@ -159,6 +159,8 @@ def verify_cases(directory):
         missing = sorted(set(EXPECTED_CASES) - set(got))
         extra = sorted(set(got) - set(EXPECTED_CASES))
         raise Failure(f"wasmoo case set changed, missing={missing}, extra={extra}")
+    if set(EXPECTED_CASE_DIGESTS) != set(EXPECTED_CASES):
+        raise Failure("internal case digest manifest does not match the expected case set")
     cases = [directory / f"{name}.wax" for name in EXPECTED_CASES]
     mismatched = [f"{path.name}: {sha256(path)}" for path in cases if sha256(path) != EXPECTED_CASE_DIGESTS[path.stem]]
     if mismatched:
