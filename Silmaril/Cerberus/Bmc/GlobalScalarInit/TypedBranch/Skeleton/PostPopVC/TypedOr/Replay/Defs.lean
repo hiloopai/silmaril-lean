@@ -1,0 +1,208 @@
+module
+
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Asserted.Defs
+
+/-! Dependency-ordered replay of asserted inputs, conjunction elimination,
+symmetry, and oriented two-parent equality transitivity. No other proof rule
+or local hypothesis is a premise. -/
+
+@[expose] public section
+
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay
+
+open Silmaril.Logic.Smt
+
+structure Model where
+  carrier : SE → Type
+  denote : (s : SE) → SE → carrier s
+  atom : SE → Prop
+
+mutual
+
+/-- Boolean connectives and equality share one interpretation. Non-Boolean
+operands are interpreted by sort and complete term, not by equality node. -/
+def eval (m : Model) : SE → Prop
+  | .list [.atom "bool", .list [.atom "op", .atom "true", .list [], .atom "bool"], .list []] => True
+  | .list [.atom "bool", .list [.atom "op", .atom "false", .list [], .atom "bool"], .list []] => False
+  | .list [.atom "bool", .list [.atom "op", .atom "and", .list [.atom "bool", .atom "bool"], .atom "bool"],
+      .list xs] => evalAll m xs
+  | .list [.atom "bool", .list [.atom "op", .atom "or", .list [.atom "bool", .atom "bool"], .atom "bool"],
+      .list xs] => evalAny m xs
+  | .list [.atom "bool", .list [.atom "op", .atom "not", .list [.atom "bool"], .atom "bool"],
+      .list [x]] => ¬ eval m x
+  | .list [.atom "bool", .list [.atom "op", .atom "implies", .list [.atom "bool", .atom "bool"], .atom "bool"],
+      .list [x,y]] => eval m x → eval m y
+  | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
+      if s = boolSort then (eval m x ↔ eval m y) else m.denote s x = m.denote s y
+  | t => m.atom t
+
+def evalAll (m : Model) : List SE → Prop
+  | [] => True
+  | x :: xs => eval m x ∧ evalAll m xs
+
+def evalAny (m : Model) : List SE → Prop
+  | [] => False
+  | x :: xs => eval m x ∨ evalAny m xs
+
+end
+
+def eqKey (s : SE) : SE := .list [.atom "op", .atom "eq", .list [s,s], boolSort]
+def eqTerm (s l r : SE) : SE := .list [boolSort, eqKey s, .list [l,r]]
+def andTerm (xs : List SE) : SE :=
+  .list [boolSort, .list [.atom "op", .atom "and", .list [boolSort,boolSort], boolSort], .list xs]
+
+def meaning (ns : Array Node) (ref : Nat) : Option SE := do
+  let n ← ns[ref]?
+  guard (decide (n.ty = boolSort))
+  return n.expanded
+
+def Holds (ns : Array Node) (m : Model) (ref : Nat) : Prop :=
+  ∃ t, meaning ns ref = some t ∧ eval m t
+
+abbrev Entries := List (Nat × Nat)
+
+def InputsHold (p : LinkedPacket) (m : Model) : Prop :=
+  ∀ s k t, Asserted.sourceRef p s = some k → meaning p.nodes k = some t → eval m t
+
+def TableHolds (ns : Array Node) (m : Model) (rows : Entries) : Prop :=
+  ∀ ord ref, rows.lookup ord = some ref → Holds ns m ref
+
+inductive Rule where
+  | asserted
+  | andElim (parent operand : Nat)
+  | symm (parent : Nat)
+  | transTwo (first second : Nat)
+
+structure Row where
+  ordinal : Nat
+  conclusion : Nat
+  rule : Rule
+
+def rule : SE → Option Rule
+  | .list [.atom "asserted"] => some .asserted
+  | .list [.atom "and-elim", p, i] => return .andElim (← TypedOr.nat p) (← TypedOr.nat i)
+  | .list [.atom "symm", p] => .symm <$> TypedOr.nat p
+  | .list [.atom "trans-two", p, q] => return .transTwo (← TypedOr.nat p) (← TypedOr.nat q)
+  | _ => none
+
+def row : SE → Option Row
+  | .list [.atom "node", n, c, r] => return ⟨← TypedOr.nat n, ← TypedOr.nat c, ← rule r⟩
+  | _ => none
+
+/-- Extensions are Boolean equality wrappers over exact, existing base
+operands only. The operand types must agree; no new leaves are introduced. -/
+def extend (base : Array Node) (ns : Array Node) : SE → Option (Array Node)
+  | .list [.atom "eq", k, l, r] => do
+      guard ((← TypedOr.nat k) == ns.size)
+      let left ← TypedOr.nat l
+      let right ← TypedOr.nat r
+      let x ← base[left]?
+      let y ← base[right]?
+      guard (decide (x.ty = y.ty))
+      return ns.push ⟨boolSort, eqKey x.ty, [left,right], x.weight + y.weight + 1,
+        eqTerm x.ty x.expanded y.expanded⟩
+  | _ => none
+
+def decode (base : Array Node) (bytes : ByteArray) : Option (Array Node × List Row) := do
+  guard (bytes.size ≤ 65536 && wireBytes bytes)
+  let some [.list [.atom "typed-or-replay-table-v1", .list (.atom "terms" :: terms),
+    .list (.atom "nodes" :: nodes)]] := readForms bytes.data.toList | none
+  return (← terms.foldlM (extend base) base, ← nodes.mapM row)
+
+structure Equality (ns : Array Node) (ref : Nat) where
+  sort : SE
+  leftRef : Nat
+  rightRef : Nat
+  left : SE
+  right : SE
+  expanded : meaning ns ref = some (eqTerm sort left right)
+
+def equality (ns : Array Node) (ref : Nat) : Option (Equality ns ref) := do
+  let n ← ns[ref]?
+  let [l,r] := n.kids | none
+  let x ← ns[l]?
+  let y ← ns[r]?
+  guard (decide (x.ty = y.ty ∧ n.key = eqKey x.ty))
+  if h : meaning ns ref = some (eqTerm x.ty x.expanded y.expanded) then
+    some ⟨x.ty, l, r, x.expanded, y.expanded, h⟩
+  else none
+
+/-- A checked row is justified by an input or exact references to earlier
+rows. The witnesses contain no statement of truth about an unsupported node. -/
+inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Entries) (out : Nat) where
+  | input (source : Asserted.Source) (t : SE)
+      (origin : Asserted.sourceRef p source = some out) (baseTerm : meaning p.nodes out = some t)
+      (result : meaning ns out = some t)
+  | andElim (ord parent : Nat) (terms : List SE) (child : SE) (i : Nat)
+      (prior : prev.lookup ord = some parent) (parentTerm : meaning ns parent = some (andTerm terms))
+      (result : meaning ns out = some child) (operand : terms[i]? = some child)
+  | symm (ord parent : Nat) (s x y : SE) (prior : prev.lookup ord = some parent)
+      (premise : meaning ns parent = some (eqTerm s x y)) (result : meaning ns out = some (eqTerm s y x))
+  | transTwo (ord₁ ord₂ first second : Nat) (s x y z : SE)
+      (prior₁ : prev.lookup ord₁ = some first) (prior₂ : prev.lookup ord₂ = some second)
+      (premise₁ : meaning ns first = some (eqTerm s x y)) (premise₂ : meaning ns second = some (eqTerm s y z))
+      (result : meaning ns out = some (eqTerm s x z))
+
+def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Entries)
+    (r : Row) : Option (Checked p ns prev r.conclusion) := do
+  let out := r.conclusion
+  if r.ordinal == 0 || r.ordinal ≥ a.proofNodes || (prev.lookup r.ordinal).isSome then none else
+    match r.rule with
+    | .asserted =>
+        let l ← a.leaves.find? (fun l => l.ordinal == r.ordinal)
+        guard (l.conclusion == out)
+        let t ← meaning p.nodes out
+        if h : Asserted.sourceRef p l.source = some out ∧ meaning p.nodes out = some t ∧
+            meaning ns out = some t then some (.input l.source t h.1 h.2.1 h.2.2) else none
+    | .andElim ord i =>
+        let parent ← prev.lookup ord
+        let n ← ns[parent]?
+        guard (n.kids[i]? == some out)
+        let .list [_, _, .list xs] := n.expanded | none
+        let t ← meaning ns out
+        if h : prev.lookup ord = some parent ∧ meaning ns parent = some (andTerm xs) ∧
+            meaning ns out = some t ∧ xs[i]? = some t then
+          some (.andElim ord parent xs t i h.1 h.2.1 h.2.2.1 h.2.2.2)
+        else none
+    | .symm ord =>
+        let parent ← prev.lookup ord
+        let a ← equality ns parent
+        let b ← equality ns out
+        guard (a.leftRef == b.rightRef && a.rightRef == b.leftRef)
+        if h : prev.lookup ord = some parent ∧ meaning ns out = some (eqTerm a.sort a.right a.left) then
+          some (.symm ord parent a.sort a.left a.right h.1 a.expanded h.2)
+        else none
+    | .transTwo ord₁ ord₂ =>
+        let first ← prev.lookup ord₁
+        let second ← prev.lookup ord₂
+        let a ← equality ns first
+        let b ← equality ns second
+        let c ← equality ns out
+        guard (a.leftRef == c.leftRef && a.rightRef == b.leftRef && b.rightRef == c.rightRef)
+        if h : prev.lookup ord₁ = some first ∧ prev.lookup ord₂ = some second ∧
+            meaning ns second = some (eqTerm a.sort a.right b.right) ∧
+            meaning ns out = some (eqTerm a.sort a.left b.right) then
+          some (.transTwo ord₁ ord₂ first second a.sort a.left a.right b.right h.1 h.2.1 a.expanded h.2.2.1 h.2.2.2)
+        else none
+
+def run (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Entries) :
+    List Row → Option Entries
+  | [] => some prev
+  | r :: rs => match certify p a ns prev r with
+    | none => none
+    | some _ => run p a ns ((r.ordinal,r.conclusion) :: prev) rs
+
+structure Result where
+  packet : LinkedPacket
+  terms : Array Node
+  entries : Entries
+
+def validate (dag asserted table : ByteArray) : Option Result := do
+  let p ← decodeLinked true dag
+  let a ← Asserted.decode asserted
+  if Asserted.check p a then
+    let (ns, rows) ← decode p.nodes table
+    if rows.isEmpty then none else return ⟨p, ns, ← run p a ns [] rows⟩
+  else none
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay
