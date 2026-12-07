@@ -230,6 +230,119 @@ theorem range_eval (n : Nat) : range.eval n = Part.some (encList (List.range n))
   rw [range, comp_eval listReverse_eval' revRange_eval]
   simp [decList_encList]
 
+theorem listFold_any {cs : Code} {g : Nat → Nat} (hg : ∀ x, cs.eval x = Part.some (g x)) (z : Nat) :
+    (listFold cs).eval z = Part.some ((decList z.unpair.1).foldl (fun a e => g (Nat.pair e a))
+      z.unpair.2) := by
+  conv_lhs => rw [← Nat.pair_unpair z, ← encList_decList z.unpair.1]
+  exact listFold_eval hg _ _
+
+theorem listMap_eval {cf : Code} {f : Nat → Nat} (hf : ∀ x, cf.eval x = Part.some (f x))
+    (l : List Nat) : (listMap cf).eval (encList l) = Part.some (encList (l.map f)) := by
+  have step := pair_eval (comp_eval left_eval right_eval)
+    (cons_eval (comp_eval hf left_eval) (comp_eval right_eval right_eval))
+  rw [listMap, comp_eval listReverse_eval' (comp_eval right_eval (comp_eval (listFold_any step)
+    (pair_eval Code.eval_id (pair_eval zero_eval zero_eval))))]
+  simp only [Nat.unpair_pair, decList_encList]
+  suffices h : ∀ (l : List Nat) (acc : List Nat), (l.foldl (fun a e => Nat.pair a.unpair.1
+      (Nat.pair (f e) a.unpair.2 + 1)) (Nat.pair 0 (encList acc))) =
+      Nat.pair 0 (encList ((l.map f).reverse ++ acc)) by
+    have := h l []
+    simp only [List.append_nil] at this
+    rw [show (0 : Nat) = encList [] from rfl] at *
+    rw [this]
+    simp [decList_encList]
+  intro l
+  induction l with
+  | nil => intro acc; simp
+  | cons e l ih => intro acc; simpa [encList] using ih (f e :: acc)
+
+theorem listLength_eval (l : List Nat) : listLength.eval (encList l) = Part.some l.length := by
+  rw [listLength, comp_eval (listFold_any (comp_eval succ_eval right_eval))
+    (pair_eval Code.eval_id zero_eval)]
+  simp [decList_encList]
+
+theorem listAppend_eval (a b : List Nat) :
+    listAppend.eval (Nat.pair (encList a) (encList b)) = Part.some (encList (a ++ b)) := by
+  rw [listAppend, comp_eval (listFold_any (cons_eval left_eval right_eval))
+    (pair_eval (comp_eval listReverse_eval' left_eval) right_eval)]
+  simp only [Nat.unpair_pair, decList_encList]
+  congr 1
+  suffices h : ∀ (a acc : List Nat), (a.foldl (fun x e => Nat.pair (Nat.pair e x).unpair.1
+      (Nat.pair e x).unpair.2 + 1) (encList acc)) = encList (a.reverse ++ acc) by
+    simpa using h a.reverse b
+  intro a
+  induction a with
+  | nil => intro acc; simp
+  | cons e a ih => intro acc; simpa [encList] using ih (e :: acc)
+
+theorem prefixOnes_eval (l : List Nat) (k : Nat) :
+    prefixOnes.eval (Nat.pair (encList l) k) =
+      Part.some (if k ≤ l.length ∧ ∀ e ∈ l.take k, e = 1 then 1 else 0) := by
+  have step := pair_eval (comp_eval tail_eval (comp_eval left_eval recValue_eval))
+    (call₂_eval mul_eval' (comp_eval right_eval recValue_eval) (comp_eval isZero_eval
+      (call₂_eval dist_eval (comp_eval head_eval (comp_eval left_eval recValue_eval))
+        (Code.eval_const 1))))
+  have base := pair_eval Code.eval_id (Code.eval_const 1)
+  let G : Nat → Nat := fun x => Nat.pair (x.unpair.2.unpair.2.unpair.1 - 1).unpair.2
+    (x.unpair.2.unpair.2.unpair.2 * (1 - (((x.unpair.2.unpair.2.unpair.1 - 1).unpair.1 - 1) +
+      (1 - (x.unpair.2.unpair.2.unpair.1 - 1).unpair.1))))
+  have step' : ∀ x, _ = Part.some (G x) := fun x => (step x).trans (by simp [G])
+  rw [prefixOnes, comp_eval right_eval (comp_eval (fun y => by
+      conv_lhs => rw [← Nat.pair_unpair y]
+      exact prec_eval base step' _ _) (pair_eval left_eval right_eval))]
+  simp only [Nat.unpair_pair]
+  congr 1
+  have rounds : ∀ i, precFn (fun x => Nat.pair x 1) G (encList l) i =
+      Nat.pair (encList (l.drop i)) (if i ≤ l.length ∧ ∀ e ∈ l.take i, e = 1 then 1 else 0) := by
+    intro i
+    induction i with
+    | zero => rw [precFn_zero]; simp
+    | succ i ih =>
+      rw [precFn_succ, ih]
+      simp only [G, Nat.unpair_pair]
+      have hd : (encList (l.drop i) - 1).unpair.1 = l.getD i 0 := by
+        rcases h : l.drop i with _ | ⟨e, rest⟩
+        · have := congrArg List.length h
+          simp at this
+          simp [encList, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : l.length ≤ i)]
+        · have get : l[i]? = some e := by rw [← List.head?_drop, h]; rfl
+          simp [encList, List.getD_eq_getElem?_getD, get]
+      have tl : (encList (l.drop i) - 1).unpair.2 = encList (l.drop (i + 1)) := by
+        rcases h : l.drop i with _ | ⟨e, rest⟩
+        · have := congrArg List.length h
+          simp at this
+          simp [encList, List.drop_eq_nil_of_le (by omega : l.length ≤ i + 1)]
+        · have drop : l.drop (i + 1) = rest := by rw [← List.drop_drop, h]; rfl
+          simp [encList, drop]
+      rw [hd, tl]
+      congr 1
+      have hc : (i + 1 ≤ l.length ∧ ∀ e ∈ l.take (i + 1), e = 1) ↔
+          ((i ≤ l.length ∧ ∀ e ∈ l.take i, e = 1) ∧ l.getD i 0 = 1) := by
+        by_cases lt : i < l.length
+        · have take : l.take (i + 1) = l.take i ++ [l[i]] := by
+            rw [List.take_add_one, List.getElem?_eq_getElem lt]; rfl
+          have getD : l.getD i 0 = l[i] := by simp [List.getD_eq_getElem?_getD, lt]
+          rw [take, getD]
+          simp only [List.mem_append, List.mem_singleton]
+          constructor
+          · intro ⟨_, h⟩
+            exact ⟨⟨by omega, fun e he => h e (Or.inl he)⟩, h _ (Or.inr rfl)⟩
+          · intro ⟨⟨_, h⟩, h1⟩
+            exact ⟨by omega, fun e he => he.elim (h e) (fun h2 => h2 ▸ h1)⟩
+        · have getD : l.getD i 0 = 0 := by
+            simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : l.length ≤ i)]
+          simp only [getD]
+          constructor
+          · intro ⟨h, _⟩; omega
+          · intro ⟨_, h⟩; omega
+      have sel : 1 - ((l.getD i 0 - 1) + (1 - l.getD i 0)) = if l.getD i 0 = 1 then 1 else 0 := by
+        split <;> omega
+      rw [sel]
+      by_cases c1 : i ≤ l.length ∧ ∀ e ∈ l.take i, e = 1 <;>
+        by_cases c2 : l.getD i 0 = 1 <;> simp only [c1, c2, hc, ite_true, ite_false] <;> simp
+  rw [rounds]
+  simp
+
 /-- Encode a machine configuration. -/
 def encConfig (c : List Nat × List Nat) : Nat := Nat.pair (encList c.1) (encList c.2)
 

@@ -194,9 +194,14 @@ List codes for lookup, dropping and incrementing support the binder case. A list
 reversal and ranges give `weaken`, `instantiate` and `weakenContext`, which agree with
 `weakenCode`, `instantiateCode` and `weakenContext`. `RuleCode` gives explicit codes for
 the hypothesis and reflexivity tests and the five binding-rule premise functions. They
-agree with the numeric checks on all inputs. Named analysis, the schema checks, the
-assignment decoder, `checkStep` and the checker recursion remain.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+agree with the numeric checks on all inputs. `CheckerCode` assembles them. Given an
+`AxiomLeafCode` (a concrete code for `checkAxiomCode`), `step` agrees with `checkStep`,
+`checker` (a `treeRec` instance) agrees with `checkQuery`, and
+`AxiomLeafCode.toRefutationTest` is a `RefutationTestCode`, so its `searchTable` halts
+exactly when native scoped ZFC derives bottom. The remaining data is one value of
+`AxiomLeafCode`, which needs explicit codes for named analysis, the schema checks and
+the assignment decoder.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 These results differ in what they provide:
 
