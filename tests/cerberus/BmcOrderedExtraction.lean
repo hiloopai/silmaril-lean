@@ -44,3 +44,14 @@ private meta def fixture (suffix : String) :=
   unless !exact {e with relations := e.relations.map fun rel =>
       if rel.name == "rf" then {rel with edges := rel.edges.reverse} else rel} do
     throw (IO.userError "RF permutation accepted")
+  unless Ordered.projectedEqExceptObservedAddresses p p do
+    throw (IO.userError "address-only semantic comparison rejected")
+  let changedResult := {g with retValue := g.retValue + 1}
+  unless !Ordered.executionEqExceptAddress changedResult g do
+    throw (IO.userError "changed semantic field accepted")
+  let brokenAddress := {g with ast := {g.ast with terms := g.ast.terms.set! 166 (.int 99)}}
+  unless !Ordered.projectedEqExceptObservedAddresses {p with executions := [brokenAddress]} p do
+    throw (IO.userError "broken address relationship accepted")
+  let movedAddress := {g with ast := {g.ast with terms := g.ast.terms.set! 163 (.app 67 [164])}}
+  unless !Ordered.projectedEqExceptObservedAddresses {p with executions := [movedAddress]} p do
+    throw (IO.userError "moved address position accepted")

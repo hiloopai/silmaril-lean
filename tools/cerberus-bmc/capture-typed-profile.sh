@@ -464,7 +464,39 @@ EXPECTED
 fi
 if $projected; then
   sha256sum projected.sexp >> outputs.sha256
-  cmp -- projected.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}projected-v1.sexp"
+  projected_fixture="$root/tests/cerberus/fixtures/${model_fixture_prefix}projected-v1.sexp"
+  if $ordered; then
+    if ! cmp -- projected.sexp "$projected_fixture"; then
+      checker="$out/check-ordered-semantic.lean"
+      cat > "$checker" <<'CHECKER'
+module
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Ordered.Defs
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.Defs
+open Silmaril.Cerberus.Bmc.GlobalScalarInit
+open TypedBranch.Skeleton
+#eval show IO Unit from do
+  let some actualPath ← IO.getEnv "ORDERED_ACTUAL" | throw (IO.userError "actual path")
+  let some expectedPath ← IO.getEnv "ORDERED_EXPECTED" | throw (IO.userError "expected path")
+  let some actual := Projected.decode (← IO.FS.readFile actualPath) | throw (IO.userError "actual projected wire")
+  let some expected := Projected.decode (← IO.FS.readFile expectedPath) | throw (IO.userError "expected projected wire")
+  unless Ordered.projectedEqExceptObservedAddresses actual expected do
+    throw (IO.userError "ordered-only projected comparison rejected")
+  let some e := actual.executions.head? | throw (IO.userError "actual execution")
+  let changedResult := {e with retValue := e.retValue + 1}
+  unless !Ordered.executionEqExceptAddress changedResult e do
+    throw (IO.userError "changed semantic field accepted")
+  let brokenAddress := {e with ast := {e.ast with terms := e.ast.terms.set! 166 (.int 99)}}
+  unless !Ordered.projectedEqExceptObservedAddresses {actual with executions := [brokenAddress]} expected do
+    throw (IO.userError "broken address relationship accepted")
+  let movedAddress := {e with ast := {e.ast with terms := e.ast.terms.set! 163 (.app 67 [164])}}
+  unless !Ordered.projectedEqExceptObservedAddresses {actual with executions := [movedAddress]} expected do
+    throw (IO.userError "moved address position accepted")
+CHECKER
+      (cd "$root" && ORDERED_ACTUAL="$out/projected.sexp" ORDERED_EXPECTED="$projected_fixture" lake env lean "$checker")
+    fi
+  else
+    cmp -- projected.sexp "$projected_fixture"
+  fi
   printf 'Same-model projected execution matches the checked fixture: %s\n' "$out/projected.sexp"
 fi
 if $return_join; then
