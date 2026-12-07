@@ -30,7 +30,15 @@ Event activity of arms 3 and 4 to be `read == literal` and its negation.
 accessor of each Event and proves those terms evaluate to the same bits.
 The test uses the actual queued guard capture and selected Common rows and
 rejects a different arm clause, a false assertion, or a swapped projected
-arm accessor. The target
+arm accessor. `guardPremises_of_linked` derives these premises from the
+existing linked typed branch and attributed RF, pointer, write and target
+assertions. In particular, it derives a specified in-range read rather
+than assuming an observed numeral: the selected initial-write case uses
+the RF range constraint, and each ordinary source has its checked literal.
+The existing exact-RF tests exercise both cases, including the synthetic
+false branch. The remaining boundary is generation of the linked assertions
+and satisfaction in a shared valuation, not construction of another fixture.
+The target
 bounds, shape matches, and satisfaction of the named assertions remain
 explicit. Neither theorem generates the assertions for arbitrary chains
 or proves that a solver produces the supplied valuation.

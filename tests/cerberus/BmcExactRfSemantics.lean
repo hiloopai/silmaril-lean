@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.ReadBinding.Guard.Linked.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Defs
 import tests.cerberus.BmcWritePayloadSemantics
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Defs
@@ -51,15 +52,24 @@ private def checkSample (z : Int) (result : Loaded) (gi ri : Event)
   let same ← SameLocation.link target loc
   let ptr ← PointerSupport.Semantics.attach joint same ps
   let lw ← WritePayload.link ptr ws
-  let _ ← WritePayload.Semantics.attach lw
+  let write ← WritePayload.Semantics.attach lw
   let lr ← ExactRf.link joint m rf
-  let _ ← ExactRf.Semantics.attach lr
+  let attached ← ExactRf.Semantics.attach lr
   let v := mutate (sample z result gi ri alternate)
   let setup := decide (GuardBinding.Semantics.observe v.guard b.min.term = some (.bool true)) &&
     decide (GuardBinding.Semantics.observe v.guard b.max.term = some (.bool true))
   let previous := setup && GuardBinding.Semantics.checkHolds v.guard g &&
     decide (PointerSupport.Semantics.Holds v.pnvi ps) && decide (WritePayload.Semantics.Holds v.write ws)
-  return (previous, decide (Holds v rf))
+  if prior : previous = true then
+    if hs : Holds v rf then
+      have prem : ((TargetBounds.Holds b v.guard ∧ GuardBinding.Semantics.checkHolds v.guard g = true) ∧
+          PointerSupport.Semantics.Holds v.pnvi ps) ∧ WritePayload.Semantics.Holds v.write ws := by
+        simpa only [previous, setup, Bool.and_eq_true, decide_eq_true_eq, TargetBounds.Holds, and_assoc] using prior
+      have _linked := Projected.guardPremises_of_linked attached ptr write target v hs prem.1.2 prem.2
+        prem.1.1.1 ((GuardBinding.Semantics.holds_iff_check _ _).2 prem.1.1.2)
+      return (true,true)
+    else return (true,false)
+  else return (false, decide (Holds v rf))
 
 #guard checkSample 17 (.specified 23) 1 3 == some (true,true)
 #guard checkSample 17 (.specified 23) 1 3 true == some (true,true)
