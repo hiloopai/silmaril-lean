@@ -1032,12 +1032,15 @@ structure ModuleReceivers where
   /-- An earlier checked setter publication site admits the bounded source
   assignment shape. It is not evidence about any reached binding. -/
   hasLinkedSetter : Bool := false
+  /-- Source receivers of prior checked setter assignments; always reread live. -/
+  setterReceivers : List Name := []
 
 def ModuleReceivers.keep (receivers : ModuleReceivers) (test : Name → Bool) : ModuleReceivers :=
   ⟨receivers.instances.filter test, receivers.dictionaries.filter test, receivers.localModules.filter test,
     receivers.classes.filter test, receivers.indexedLists.filter test, receivers.mappingCollectors.filter test,
     receivers.mappingTuples.filter test, receivers.keywordOnlyCollectors.filter test,
-    receivers.assertionCollectors.filter test, receivers.functionAttributes, receivers.hasLinkedSetter⟩
+    receivers.assertionCollectors.filter test, receivers.functionAttributes, receivers.hasLinkedSetter,
+    receivers.setterReceivers.filter test⟩
 
 def ModuleReceivers.afterLoop {scope : Scope} (receivers : ModuleReceivers) (code : TupleFor.Code scope) : ModuleReceivers :=
   receivers.keep fun name => !TupleFor.mayWrite name code
@@ -2334,6 +2337,7 @@ inductive Action (scope : Scope) where
   | classSuiteInstance (plan : ClassSuiteInstance.Plan)
   | descriptorStore (plan : LinkedDescriptor.Store)
   | descriptorSet (plan : LinkedDescriptor.Set)
+  | descriptorFieldComparison (plan : LinkedDescriptor.FieldComparison)
   | descriptorAssertRead (plan : LinkedDescriptor.AssertRead)
   | methodClassBody (body : ModuleClass.MethodCode)
   | preparedClass (plan : Core.Closure.Executor.ClassStatement.Plan)
@@ -2476,6 +2480,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : LinkedDescriptor.set? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.descriptorSet plan :: tail)
+  | descriptorFieldComparison {index statement plan rest tail}
+      (checked : LinkedDescriptor.fieldComparison? tree.scope statement = some plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.descriptorFieldComparison plan :: tail)
   | descriptorAssertRead {index statement plan rest tail}
       (checked : LinkedDescriptor.assertRead? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
@@ -3427,8 +3435,14 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
       return ⟨.descriptorStore checked.val :: tail.val, .descriptorStore checked.property tail.property⟩
     else if let some checked := (LinkedDescriptor.checkSet tree.scope statement).filter
         (fun _ => receivers.hasLinkedSetter) then
-      let tail ← lowerPlan tree index rest receivers
+      let tail ← lowerPlan tree index rest { receivers with
+        setterReceivers := checked.val.receiver :: receivers.setterReceivers }
       return ⟨.descriptorSet checked.val :: tail.val, .descriptorSet checked.property tail.property⟩
+    else if let some checked := (LinkedDescriptor.checkFieldComparison tree.scope statement).filter
+        (fun plan => receivers.setterReceivers.contains plan.val.receiver) then
+      let tail ← lowerPlan tree index rest receivers
+      return ⟨.descriptorFieldComparison checked.val :: tail.val,
+        .descriptorFieldComparison checked.property tail.property⟩
     else if let some checked := LinkedDescriptor.checkAssertRead tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨.descriptorAssertRead checked.val :: tail.val,
@@ -3589,7 +3603,8 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
             keywordOnlyCollectors := receivers.keywordOnlyCollectors
             assertionCollectors := receivers.assertionCollectors
             functionAttributes := receivers.functionAttributes
-            hasLinkedSetter := receivers.hasLinkedSetter }
+            hasLinkedSetter := receivers.hasLinkedSetter
+            setterReceivers := receivers.setterReceivers }
         | _ => receivers
       let tail ← lowerPlan tree index rest reached
       return ⟨first.val.map .scalar ++ tail.val, .scalar first.property tail.property⟩

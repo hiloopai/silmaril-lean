@@ -3104,8 +3104,17 @@ saved RHS, preserving effects and faults and ignoring the return for the
 assignment. Unsupported targets refuse without a fallback store. Ordinary
 stores still refuse possibly descriptor-valued members, and the non-data
 getter path still excludes setters before considering instance fields. This
-does not add inherited or combined descriptor slots, class access, or new
-source forms for reading back the setter's effects.
+does not add inherited or combined descriptor slots or class access.
+
+After a checked setter-assignment site, a separate bounded comparison can
+read an ordinary field on the current binding of that receiver name. Both
+`receiver.field == rhs` as an expression statement and its message-free
+`assert` form save the field before evaluating the right operand, even if
+that operand calls a function that mutates the receiver. The comparison
+uses the reached numeric values (including bool/int equality), not the
+setter argument. The expression statement discards the comparison result;
+the assertion raises a bare `AssertionError` if false. A failed field read
+prevents RHS evaluation in both forms.
 
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with

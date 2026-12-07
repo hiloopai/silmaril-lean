@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Check setter publication and assignment separately against physical prefixes."""
+"""Check setter publication, assignment, and readback against physical prefixes."""
 
 import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import runpy
 import sys
 
@@ -91,6 +92,35 @@ DISPATCH = {
     'rebound-owner': SETTER + HOLDER + 'saved = B\nx = 0\ndef c():\n global B, x\n B = 9\n x += 1\n'
                      ' return 5\nb.x = c()\n',
     'unsupported-member': SETTER + HOLDER + 'x = 0\ndef c():\n global x\n x += 1\n return 5\nb.z = c()\n',
+}
+
+
+READBACK = {
+    'assert-distinct': setter_program('instance.y = 19', 'b.x = 5\nassert b.y == 19\nmarker = 31'),
+    'assert-false': setter_program('instance.y = 19', 'b.x = 5\nassert b.y == 5\nmarker = 31'),
+    'discard-false': setter_program('instance.y = 19', 'b.x = 5\nb.y == 5\nmarker = 31'),
+    'missing-before-rhs': setter_program('instance.y = 19', 'b.x = 5\nb.z == c()',
+                                        'x = 0\ndef c():\n global x\n x += 1\n return 19\n'),
+    'discard-missing-rhs': setter_program('instance.y = 19', 'b.x = 5\nb.y == missing'),
+    'compare-before-mutation': setter_program('instance.y = 19', 'b.x = 5\nassert b.y == c()\nmarker = 31',
+                                              'x = 0\ndef c():\n global x\n x += 1\n b.y = 28\n return 19\n'),
+    'compare-rhs-fault': setter_program('instance.y = 19', 'b.x = 5\nb.y == c()\nmarker = 31',
+                                       'x = 0\ndef c():\n global x\n x += 1\n b.y = 28\n assert False\n'),
+    'read-rebound': setter_program('instance.y = 19', 'b.x = 5\nprior = b\nb = B()\nassert b.y == 19'),
+    'no-read-after-setter-fault': setter_program('instance.y = 19\nassert False', 'b.x = 5\nb.y == c()',
+                                                 'x = 0\ndef c():\n global x\n x += 1\n return 19\n'),
+    'bool-int-compare': setter_program('instance.y = True', 'b.x = 5\nx = 1\nassert b.y == x'),
+    'unsupported-equality': setter_program('instance.y = 19', 'b.x = 5\nb.y == c()',
+                                           'x = 0\ndef c():\n global x\n x += 1\n'),
+}
+
+READBACK_FAULTS = {
+    'assert-false': ('AssertionError', 'assert b.y == 5'),
+    'missing-before-rhs': ('AttributeError', 'b.z == c()'),
+    'discard-missing-rhs': ('NameError', 'b.y == missing'),
+    'compare-rhs-fault': ('AssertionError', 'b.y == c()'),
+    'read-rebound': ('AttributeError', 'assert b.y == 19'),
+    'no-read-after-setter-fault': ('AssertionError', 'b.x = 5'),
 }
 
 
@@ -180,7 +210,14 @@ def check_guard_control(key, label, row, actual):
         assert 'Fault.unsupportedClass' in state['completion'] and row['seeded'].endswith('.unsupported)'), (key, row)
 
 
+def inspect_readback(env):
+    prior = env.get('prior')
+    return {**inspect(env), 'marker': env.get('marker'),
+            'prior_fields': None if prior is None else vars(prior)}
+
+
 def check_dispatch(key, row, actual, label):
+    assert 'compiler' not in row, (key, row)
     ordinary = row['ordinary']
     assert ordinary == row['finite'], (key, row)
     assert row['heap'] == ordinary['heap'] and row['suites'] == row['ordinarySuites'] == row['finiteSuites'], (key, row)
@@ -188,13 +225,27 @@ def check_dispatch(key, row, actual, label):
     if fault and fault['text'] == '__build_class__ not found':
         check_publication(key, row, actual)
         return
+    if label in READBACK:
+        expectation = READBACK_FAULTS.get(label)
+        if expectation is None:
+            assert fault is None and not actual['deliveries'], (key, actual)
+        else:
+            kind, statement = expectation
+            line = 1 + READBACK[label].splitlines().index(statement)
+            assert fault['type'] == kind and actual['deliveries'] == [line], (key, actual)
     status = DOC['ATTR']['BASE']['completions'](row)
     if label == 'unsupported-member':
         assert 'Fault.unsupportedClass' in status[0] and row['seeded'].endswith('.unsupported)'), (key, row)
+    elif label == 'unsupported-equality':
+        assert all('unsupportedEqualityOperands' in s or s.endswith('.unsupported)') for s in status), (key, row)
+        assert actual['counter'] == 1, (key, actual)
     elif not fault:
         assert DOC['ATTR']['BASE']['normal'](row), (key, row)
     elif fault['type'] == 'NameError':
         assert all(f'nameError "{fault["name"]}"' in s for s in status), (key, row)
+    elif fault['type'] == 'AttributeError':
+        payload = r'points :=\s*\[\s*' + r',\s*'.join(map(str, map(ord, fault['text']))) + r'\s*\]'
+        assert all('attributeError' in s and re.search(payload, s) for s in status), (key, row)
     elif fault['type'] == 'AssertionError':
         kind = 'assertionObjectTuple' if label == 'setter-reached-identity-fault' else 'assertionError'
         assert all(kind in s for s in status), (key, row)
@@ -214,6 +265,17 @@ def check_dispatch(key, row, actual, label):
         assert global_values['B'] == 9, (key, row)
     if label == 'discard-result':
         assert global_values['marker'] == 31, (key, row)
+    if label in READBACK:
+        assert global_values['marker'] == actual['marker'], (key, row)
+        if label == 'read-rebound':
+            prior = global_values['prior']
+            assert prior['instance'] != b['instance'] and prior['class'] == b['class'], (key, row)
+            assert actual['prior_fields'] == {'y': 19} and row['heap'][prior['dict']] == [['y', 19]], (key, row)
+        if label in ('missing-before-rhs', 'no-read-after-setter-fault'):
+            assert actual['counter'] == 0 and [e['name'] for e in actual['events'] if e['event'] == 'call'] == [
+                'A', 'B', '__set__'], (key, actual)
+        if label in ('compare-before-mutation', 'compare-rhs-fault'):
+            assert actual['counter'] == 1 and actual['instance_fields'] == {'y': 28}, (key, actual)
     if label == 'different-instance':
         assert global_values['other'] == b and global_values['prior']['instance'] != b['instance'], (key, row)
         assert not row['heap'][global_values['prior']['dict']], (key, row)
@@ -221,15 +283,20 @@ def check_dispatch(key, row, actual, label):
     names = [e['name'] for e in calls]
     entries = [global_values['c']['code'] if name == 'c' else row['methods']['A']['code'] for name in names]
     assert ordinary['entries'] == entries, (key, row, actual)
-    constructors = ['B', 'B'] if label == 'different-instance' else ['B']
-    assert [name for name, _ in row['receipts']] == constructors + names, (key, row)
+    receipt_order = ['B', 'B'] + names if label == 'different-instance' else ['B'] + names
+    if label == 'read-rebound':
+        receipt_order += ['B']
+    assert [name for name, _ in row['receipts']] == receipt_order, (key, row)
     returned = [e for e in actual['events'] if e['event'] == 'return' and e['name'] in names]
+    body_receipts = [event for event in row['receipts'] if event[0] in names]
     for call, result, (_, receipt), resume in zip(
-            calls, returned, row['receipts'][len(constructors):], ordinary['resumes'], strict=True):
+            calls, returned, body_receipts, ordinary['resumes'], strict=True):
         if call['name'] == '__set__':
             assert call['descriptor'] and call['instance'] and call['descriptor_type'], (key, actual)
             assert call['supplied'] == (4 if label == 'setter-reached-identity-fault' else 5), (key, actual)
-        if (call['name'] == 'c' and label == 'rhs-fault') or (call['name'] == '__set__' and fault):
+        failed = (call['name'] == 'c' and label in ('rhs-fault', 'compare-rhs-fault')) or (
+            call['name'] == '__set__' and fault and (label not in READBACK or label == 'no-read-after-setter-fault'))
+        if failed:
             assert 'Except.error' in receipt, (key, row)
             if label == 'setter-reached-identity-fault':
                 for observed in (receipt, resume):
@@ -254,6 +321,7 @@ def main():
     floor = parser.add_mutually_exclusive_group()
     floor.add_argument('--baseline', action='store_true', help='before setter publication')
     floor.add_argument('--publication-floor', action='store_true', help='before setter dispatch')
+    floor.add_argument('--dispatch-floor', action='store_true', help='before setter readback')
     args = parser.parse_args()
     recipes, _ = DOC['MODEL']['FIXED']['namespaces'](args.corpus)
     prefixes, sources, incomplete = {}, {}, []
@@ -274,9 +342,12 @@ def main():
         sources.update(CONTROLS)
         if not args.publication_floor:
             sources.update(DISPATCH)
+            if not args.dispatch_floor:
+                sources.update(READBACK)
     DOC['model'].__globals__['LEAN'] = LEAN
     rows = DOC['model'](sources)
-    oracle = {f'{name}/{mask}': GETTER['oracle'](src, f'{name}/{mask}', env, inspect)
+    oracle = {f'{name}/{mask}': GETTER['oracle'](src, f'{name}/{mask}', env,
+                                               inspect_readback if name in READBACK else inspect)
               for name, src in sources.items() for mask, env in recipes.items()}
     assert rows.keys() == oracle.keys()
     args.output.write_text(json.dumps({'rows': rows, 'cpython': oracle, 'prefixes': prefixes,
@@ -284,7 +355,7 @@ def main():
     for key, row in rows.items():
         label, mask = key.rsplit('/', 1)
         actual = oracle[key]
-        if label in DISPATCH:
+        if label in DISPATCH or label in READBACK:
             check_dispatch(key, row, actual, label)
             continue
         if label in CONTROLS:
@@ -304,7 +375,7 @@ def main():
             assert 'moduleClassProfile "A"' in row['compiler'], (key, row)
         elif args.publication_floor and int(n) >= store:
             assert 'statementProfile' in row['compiler'], (key, row)
-        elif int(n) == store:
+        elif int(n) == store or (int(n) > store and not args.dispatch_floor):
             check_dispatch(key, row, actual, 'pinned-prefix')
         elif int(n) > store:
             cutoff = 'expressionProfile' if pin.startswith('modified/') else 'statementProfile'

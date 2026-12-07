@@ -25,7 +25,7 @@ structure Store where
   target : Access
   rhs : String
 
-inductive SetterRhs where
+inductive Operand where
   | integer (value : Int)
   | name (key : String)
   | nullary (callee : String)
@@ -33,7 +33,17 @@ inductive SetterRhs where
 structure Set where
   receiver : String
   member : String
-  rhs : SetterRhs
+  rhs : Operand
+
+inductive ComparisonUse where
+  | discard
+  | assert_
+
+structure FieldComparison where
+  receiver : String
+  field : String
+  rhs : Operand
+  use : ComparisonUse
 
 structure AssertRead where
   target : Access
@@ -63,7 +73,7 @@ def access? (scope : Scope) : Expr → Option Access
 theorem checkStore_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
     checkStore scope (.if_ guard yes no) = none := rfl
 
-def setterRhs? (scope : Scope) : Expr → Option SetterRhs
+def operand? (scope : Scope) : Expr → Option Operand
   | .name name => (globalReference? scope name).map fun _ => .name name
   | .call (.name name) [] | .callWith (.name name) [] =>
     (globalReference? scope name).map fun _ => .nullary name
@@ -73,7 +83,7 @@ def setterRhs? (scope : Scope) : Expr → Option SetterRhs
   | .assignTargets [.attribute (.name receiver) member] source => do
     let _ ← globalReference? scope receiver
     guard (!Class.reserved member && member != "mro")
-    return ⟨receiver, member, ← setterRhs? scope source⟩
+    return ⟨receiver, member, ← operand? scope source⟩
   | _ => none
 
 @[expose] def checkSet (scope : Scope) (stmt : Stmt) : Option {plan // set? scope stmt = some plan} :=
@@ -83,6 +93,27 @@ def setterRhs? (scope : Scope) : Expr → Option SetterRhs
 
 theorem checkSet_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
     checkSet scope (.if_ guard yes no) = none := rfl
+
+def fieldComparisonOf? (scope : Scope) (use : ComparisonUse) : Expr → Option FieldComparison
+  | .comparison (.attribute (.name receiver) field) [(.eq, right)] => do
+    let _ ← globalReference? scope receiver
+    guard (!Class.reserved field && field != "mro")
+    return ⟨receiver, field, ← operand? scope right, use⟩
+  | _ => none
+
+@[expose] def fieldComparison? (scope : Scope) : Stmt → Option FieldComparison
+  | .expression source => fieldComparisonOf? scope .discard source
+  | .assert_ source none => fieldComparisonOf? scope .assert_ source
+  | _ => none
+
+@[expose] def checkFieldComparison (scope : Scope) (stmt : Stmt) :
+    Option {plan // fieldComparison? scope stmt = some plan} :=
+  match fieldComparison? scope stmt with
+  | none => none
+  | some plan => some ⟨plan, rfl⟩
+
+theorem checkFieldComparison_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
+    checkFieldComparison scope (.if_ guard yes no) = none := rfl
 
 @[expose] def assertRead? (scope : Scope) : Stmt → Option AssertRead
   | .assert_ (.comparison source [(.eq, .integer expected)]) none => do
@@ -254,8 +285,8 @@ def runStore (runner : Runner) (session : Session) (fuel : Nat) (plan : Store) :
     storeAfterRhs rhs (resolve runner session fuel plan.target)
       (fun object => checkedStore object plan.target.field) { heap := session.heap }
 
-private def evalSetterRhs (runner : Runner) (session : Session) (fuel : Nat) :
-    SetterRhs → EStateM Stop Reached Value
+private def evalOperand (runner : Runner) (session : Session) (fuel : Nat) :
+    Operand → EStateM Stop Reached Value
   | .integer value => pure (.int value)
   | .name key => live session key
   | .nullary name => do
@@ -272,10 +303,47 @@ errors, with no fall-through to an ordinary instance store. -/
 def runSet (runner : Runner) (session : Session) (fuel : Nat) (plan : Set) :
     EStateM.Result Stop Reached Unit :=
   if fuel == 0 then .error .fuel { heap := session.heap } else
-    storeAfterRhs (evalSetterRhs runner session fuel plan.rhs) (live session plan.receiver)
+    storeAfterRhs (evalOperand runner session fuel plan.rhs) (live session plan.receiver)
       (fun receiver saved => do
         let (setter, descriptor, actual) ← reachedResult fun heap => selectSetter heap receiver plan.member
         discardSetterReturn (invokeLinked runner session fuel "__set__" (.function setter)
           [.linkedInstance descriptor, .linkedInstance actual, saved])) { heap := session.heap }
+
+/-- The bounded equality is numeric, including Python's bool/int equality.
+Discarding the result does not suppress either operand or any reached fault. -/
+@[expose] def finishComparison (use : ComparisonUse) (left right : Value) : Except Failure Unit := do
+  let n ← match right with
+    | .int value => pure value
+    | .bool value => pure (if value then 1 else 0)
+    | _ => throw .unsupportedEqualityOperands
+  match left with
+  | .int _ | .bool _ => pure ()
+  | _ => throw .unsupportedEqualityOperands
+  match ← left.equalInt n with
+  | .bool result =>
+    match use with
+    | .discard => pure ()
+    | .assert_ => if result then pure () else throw (.defined .assertionError)
+  | _ => throw .unsupportedEqualityOperands
+
+/-- Save the observed field before the RHS; a RHS call may mutate the old
+receiver or rebind its module name. Nothing rereads the field at settlement. -/
+@[expose] def compareInOrder (left right : EStateM Stop Reached Value)
+    (finish : Value → Value → EStateM Stop Reached Unit) : EStateM Stop Reached Unit := do
+  let saved ← left
+  let expected ← right
+  finish saved expected
+
+def runFieldComparison (runner : Runner) (session : Session) (fuel : Nat) (plan : FieldComparison) :
+    EStateM.Result Stop Reached Unit :=
+  if fuel == 0 then .error .fuel { heap := session.heap } else
+    let field := do
+      let actual ← live session plan.receiver
+      let .linkedInstance handle := actual | reachedResult fun _ => .error .unsupportedClass
+      reachedResult fun heap => do
+        checkPlainResult heap handle
+        Class.readAttribute heap actual plan.field
+    compareInOrder field (evalOperand runner session fuel plan.rhs)
+      (fun lhs rhs => reachedResult fun _ => finishComparison plan.use lhs rhs) { heap := session.heap }
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LinkedDescriptor

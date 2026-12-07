@@ -57,6 +57,25 @@ theorem storeAfterRhs_saved (store : Value → Value → EStateM Stop Reached Un
     storeAfterRhs (fun _ => .ok saved afterRhs) (fun _ => .ok receiver afterTarget) store initial =
       store receiver saved afterTarget := rfl
 
+theorem compareInOrder_leftFault (right : EStateM Stop Reached Value)
+    (finish : Value → Value → EStateM Stop Reached Unit) (fault : Stop) (initial reached : Reached) :
+    compareInOrder (fun _ => .error fault reached) right finish initial = .error fault reached := rfl
+
+theorem compareInOrder_rightFault (left : Value)
+    (finish : Value → Value → EStateM Stop Reached Unit) (fault : Stop) (initial before after : Reached) :
+    compareInOrder (fun _ => .ok left before) (fun _ => .error fault after) finish initial = .error fault after := rfl
+
+theorem compareInOrder_saved (finish : Value → Value → EStateM Stop Reached Unit)
+    (saved expected : Value) (initial before after : Reached) :
+    compareInOrder (fun _ => .ok saved before) (fun _ => .ok expected after) finish initial =
+      finish saved expected after := rfl
+
+theorem finishComparison_false {left expected : Int} (different : left ≠ expected) :
+    finishComparison .discard (.int left) (.int expected) = .ok () ∧
+      finishComparison .assert_ (.int left) (.int expected) = .error (.defined .assertionError) := by
+  simp [finishComparison, bind, Except.bind, pure, Except.pure, Value.equalInt, different]
+  rfl
+
 theorem assertAfterGet_fault (read : Value → EStateM Stop Reached Value)
     (test : Value → EStateM Stop Reached Unit) (fault : Stop) (initial reached : Reached) :
     assertAfterGet (fun _ => .error fault reached) read test initial = .error fault reached := rfl
