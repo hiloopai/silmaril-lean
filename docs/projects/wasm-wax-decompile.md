@@ -1546,6 +1546,32 @@ inspects the body.
 Not covered: the second field pass (elaboration and body lowering), the post-pass scans of the
 lowered code, relocation, and any `lowerModule` result.
 
+### The conditional lowering driver (`BoundLowerCompose`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerCompose` reduces production
+`Lower.lowerModule (boundModuleAst t ws)`, for every body `ws`, to two premises.
+* **`hel`:** the elaboration witness, in the driver's exact environment `boundEnv t` (globals
+  cleared, as `funcStep` passes it) and configuration.
+* **`hcode`:** the typed-body lowering result, over the driver's actual lanes
+  (`(boundFieldCtx t ws).lanes`, definitionally `lanesWith (boundL t)`) and `TypeInfo` with
+  `sideRemap` cleared, starting from the real `Fragment.lowerEntry`.
+
+It also needs three explicit post-pass conditions on the lowered code:
+* `hrefs`: no instruction type references;
+* `hls`: no type references from the locals;
+* `hfun`: no `ref.func`. This is separate because `elem_declare` collects `ref.func` targets.
+
+The function field is `boundField t ws` (`BoundShellReloc`).
+
+`lowerModule_pw_of` instantiates the driver on the parameter-write subprofile: the result is the
+explicit target `pwLowered`, given `hel` and `hcode` and the postconditions that the code is
+`pwTcode` and no locals are allocated.
+
+**Boundary.**
+* `hel` and `hcode` are premises: no body totality.
+* The conclusions are about `lowerModule` on the AST itself: no relocation and no provenance.
+* The premise shapes are provisional pending the typed-body lane comparison.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
