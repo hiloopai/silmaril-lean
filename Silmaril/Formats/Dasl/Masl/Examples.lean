@@ -248,6 +248,15 @@ example : atBlobCbor? hybridBlob = none := by decide +kernel
 example : atBlobJson? hybridBlob = none := by decide +kernel
 example : atBlobCbor? (cborBlob rawCid (neg 0) "x") = none := by decide +kernel
 example : atBlobCbor? (cborBlob rawCid (num 20) "") = none := by decide +kernel
+/-- Sizes beyond signed 64 bits, and non-`$` extra keys, are not AT blobs;
+unknown `$` fields are ignored. -/
+example : atBlobCbor? (cborBlob rawCid (num 0x8000000000000000) "x") = none := by decide +kernel
+example : atBlobCbor? (cborBlob rawCid (num 0x7fffffffffffffff) "x") =
+    some ⟨rawCid, "x", 0x7fffffffffffffff⟩ := by decide +kernel
+example : atBlobCbor? (obj [("$type", str "blob"), ("ref", lnk rawCid), ("size", num 1),
+    ("mimeType", str "x"), ("extra", num 0)]) = none := by decide +kernel
+example : atBlobCbor? (obj [("$type", str "blob"), ("ref", lnk rawCid), ("size", num 1),
+    ("mimeType", str "x"), ("$ext", num 0)]) = some ⟨rawCid, "x", 1⟩ := by decide +kernel
 /-- Blob links must use the `raw` codec. -/
 example : ((atBlobCbor? (cborBlob drislCid (num 2) "x")).map AtBlob.strict) = some false := by
   decide +kernel

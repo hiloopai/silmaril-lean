@@ -70,7 +70,8 @@ caller passes the CAR's block CIDs as a list, so this layer does not depend on a
   `tileHeaders` drops `speculation-rules`, as the execution context does.
 - **AT blob `src`.** On AT, a resource `src` is an AT `blob` object, not a `cid-link`. In that
   object, `$type` is `"blob"`, `ref` is a link with the `raw` codec, `mimeType` is a non-empty
-  string, and `size` is a non-negative integer. The link has two representations:
+  string, and `size` is a non-negative integer below 2^63. Any other key must start with `$`.
+  The link has two representations:
   - DRISL / DAG-CBOR, which is what is signed and hashed: `ref` is the CBOR tag-42 link
     (`atBlobCbor?`, profile `atCbor`).
   - AT JSON: `ref` is `{ "$link": "b…" }`, a map holding a base32 CID string (`atBlobJson?`,
@@ -86,6 +87,26 @@ caller passes the CAR's block CIDs as a list, so this layer does not depend on a
   `cidOf`, the hash and CID construction. `verifiedUpload` adds the publisher's size check from
   the AT appendix, and `verifiedUpload_sound` shows that it fixes both the CID and the size.
   `sizeMatches_not_verified` shows that a matching size is never integrity evidence.
+
+## Seam with the AT layer (#9486)
+
+Draft #9486 adds a generic AT layer, `Silmaril.Formats.Atproto.Blob`. This slice does not import
+it, so neither PR blocks the other. The two layers validate at different levels:
+
+| | This slice (`Masl.Tile`) | #9486 (`Atproto.Blob`) |
+| --- | --- | --- |
+| Tree | `Ordered Cid`, with DRISL `Number` (unsigned and negative 64-bit integers, floats) and `Cid .any` | `OrderedATProto Link`, with `Int64` and no floats, parametric in a `CidCodec` (e.g. `Cid .dasl`) |
+| Purpose | Reads `src` inside a tile manifest; also gives the consumer reading of MASL | Schema-agnostic `BlobRef` anywhere in a record, with `blobRefs?` and the legacy reader |
+| Blob fields | `$type = "blob"`, link `ref`, non-empty `mimeType`, `0 ≤ size < 2^63`; other keys must start with `$`. Same rule as #9486 | Same fields, `size : Int64 ≥ 0`, unique keys |
+| `raw` codec | `AtBlob.strict` checks it (profile `atCbor`); `atBlobCbor?` alone does not | Part of `BlobRef.wellFormed`, always checked |
+| JSON `$link` form | `atBlobJson?` reads it on the same tree | Conformance converts JSON to the model through `Debug.atprotoCodec` |
+| Bytes check | `verifiedAcquisition cidOf`: the caller supplies the hash | `BlobRef.describes`: SHA-256 `raw` CIDv1 and size |
+| Whole-record AT data model (no floats, `Int64` everywhere) | Not checked: a MASL document may carry floats | Enforced by `OrderedATProto` / `i64Cbor` |
+
+The intended seam: once both land, `AtBlob` maps one-to-one onto `BlobRef (Cid .any)`, with
+`size` going between `Nat` and `Int64` and staying below 2^63. `verifiedAcquisition` can then
+take a SHA-256 `cidOf` built from #9486's `rawSha256Cid`, which agrees with `BlobRef.describes`. An
+AT tile record should also pass #9486's `OrderedATProto` reading. That adapter is follow-up work.
 
 ## Examples
 

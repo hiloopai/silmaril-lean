@@ -87,15 +87,22 @@ structure AtBlob where
   size : Nat
   deriving DecidableEq
 
-/-- The fields shared by both representations; `ref` is read by `refOf`. -/
+/-- The four protocol fields of an AT `blob` node. -/
+def atBlobFields : List String := ["$type", "ref", "mimeType", "size"]
+
+/-- The fields shared by both representations; `ref` is read by `refOf`. As in
+the AT data model, other keys must start with `$` (unknown `$` fields are
+ignored), and `size` is a non-negative signed 64-bit integer. -/
 def atBlobWith (refOf : Value → Option Cid) (value : Value) : Option AtBlob := do
   let entries ← objectEntries value
+  let ref ← (member entries "ref").bind refOf
   if (member entries "$type").bind string? != some "blob" then none else
-    let ref ← (member entries "ref").bind refOf
+  if !entries.all (fun entry =>
+      atBlobFields.contains entry.1 || "$".toList.isPrefixOf entry.1.toList) then none else
     let mimeType ← (member entries "mimeType").bind string?
     if mimeType.isEmpty then none else
       let size ← (member entries "size").bind natural?
-      pure ⟨ref, mimeType, size⟩
+      if size < 2 ^ 63 then pure ⟨ref, mimeType, size⟩ else none
 
 /-- DRISL / DAG-CBOR blob: `ref` is a tag-42 link. -/
 def atBlobCbor? : Value → Option AtBlob := atBlobWith link?
