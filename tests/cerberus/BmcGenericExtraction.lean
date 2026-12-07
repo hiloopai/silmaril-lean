@@ -85,4 +85,13 @@ private def twoStores : Candidate 2 :=
   | .ok result => result.classification == .undefined
   | _ => false
 
+private def ordinaryReport : Report 2 :=
+  ((RC11.program.run ((ordinaryC 6).envForRC11 ordinary () false)).toOption).getD
+    ⟨[], [], [], fun _ _ => false⟩
+
+example : ∃ view, extract ordinary () (ordinaryC 6) false = .ok (.execution view) ∧
+    view.derived = [(.prim .addr, reportRelation ordinary () (ordinaryC 6) false .addr),
+      (.prim .data, reportRelation ordinary () (ordinaryC 6) false .data)] := by
+  exact extract_derived_eq ordinary () (ordinaryC 6) false ordinaryReport rfl rfl rfl rfl
+
 end Silmaril.Tests.Cerberus.BmcGenericExtraction

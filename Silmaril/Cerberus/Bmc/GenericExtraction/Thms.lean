@@ -3,6 +3,8 @@ module
 public import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
 import Silmaril.Cerberus.Bmc.Cat.Thms
 import Silmaril.Cerberus.Bmc.Cat.Closure.Thms
+import Silmaril.Cerberus.Bmc.Cat.RC11.Thms
+import Silmaril.Cerberus.Bmc.ConcreteRC11.Thms
 
 @[expose] public section
 
@@ -131,5 +133,42 @@ theorem extract_ub_iff (p : Preexecution σ) (v : σ) (c : Candidate (ids p).len
   · rintro ⟨hc, hfree⟩
     obtain ⟨view, h⟩ := (extract_execution_iff p v c display report hr).mpr hc
     exact ⟨view, h, (extract_execution_raceFree p v c display report hr view h).trans hfree⟩
+
+theorem extract_derived_eq (p : Preexecution σ) (v : σ)
+    (c : Candidate (ids p).length) (display : Bool) (report : Report (ids p).length)
+    (hp : c.checkPartition p = true)
+    (hw : BaseWitness.checkPreexec p v c.witness = true)
+    (hc : report.consistent = true)
+    (hr : ConcreteRC11.run p v c display = .ok (.checked report)) :
+    ∃ view, extract p v c display = .ok (.execution view) ∧
+      view.derived = [(.prim .addr, reportRelation p v c display .addr),
+        (.prim .data, reportRelation p v c display .data)] := by
+  have hrun := run_of_checks p v c display hp hw
+  have hcat : RC11.program.run (c.envForRC11 p v display) = .ok report := by
+    rw [hrun] at hr
+    cases h : RC11.program.run (c.envForRC11 p v display) with
+    | error e =>
+      simp only [h] at hr
+      cases hr
+    | ok r' =>
+      simp only [h] at hr
+      cases hr
+      rfl
+  have hout := RC11.run_outputs (c.envForRC11 p v display) report hcat
+  let view : ExecutionView :=
+    { blocking := footprint p v c display
+      preexec := ⟨projectedActions p v c display,
+        (projectedActions p v c display).map ActionView.thread |>.eraseDups,
+        reportRelation p v c display .po, reportRelation p v c display .asw⟩
+      witness := ⟨reportRelation p v c display .rf,
+        reportRelation p v c display .co, []⟩
+      derived := [(.prim .addr, reportRelation p v c display .addr),
+        (.prim .data, reportRelation p v c display .data)]
+      ub := report.ub.map fun (name, es) => (name, projectEdges p es)
+      raceFree := report.raceFree }
+  refine ⟨view, ?_, ?_⟩
+  · simp [view, extract, extractWith, hr, hc, Bind.bind, Except.bind, Pure.pure,
+      Except.pure, hout, reportRelation]
+  · rfl
 
 end Silmaril.Cerberus.Bmc.GenericExtraction

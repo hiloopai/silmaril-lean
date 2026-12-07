@@ -15,6 +15,16 @@ theorem readChecks (η : Env n) {bs : List Bool}
     (run : program.evalChecks η = .ok bs) (accepted : bs.all id = true) : ReadChecks η :=
   readChecksProof η run accepted
 
+/-! The pinned program's two diagnostic outputs are the raw address and data
+relations. This records the report fields independently of ordinary checks. -/
+theorem run_outputs (η : Env n) (r : Report n) (h : program.run η = .ok r) :
+    r.outputs = [(.prim .addr, η.observe (η.baseRel .addr)),
+      (.prim .data, η.observe (η.baseRel .data))] := by
+  have outputs := congrArg (Except.map (fun v : Report n => v.outputs)) h
+  change Except.ok [(.prim .addr, η.observe (η.baseRel .addr)),
+      (.prim .data, η.observe (η.baseRel .data))] = .ok r.outputs at outputs
+  exact (Except.ok.inj outputs).symm
+
 /-- A read cannot take RF from a write after it in active `po`. -/
 theorem ReadChecks.noFutureRf {η : Env n} (checks : ReadChecks η) {r w : Fin n}
     (ar : η.active r = true) (aw : η.active w = true)
