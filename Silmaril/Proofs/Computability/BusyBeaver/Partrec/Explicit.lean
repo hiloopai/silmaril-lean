@@ -152,6 +152,57 @@ theorem divMod32_eval (n : Nat) : divMod32.eval n = Part.some (Nat.pair (n % 32)
   rw [divMod32, iterate_eval (f := fun _ => 0) (Code.eval_const 0) divModStep_eval]
   exact congrArg Part.some (divModFn_iter n)
 
+theorem dropRight_eval (stack k : Nat) : dropRight.eval (Nat.pair stack k) = Part.some (dropFn stack k) := by
+  rw [dropRight, prec_eval Code.eval_id (comp_eval right_eval recValue_eval)]
+  congr 1
+  induction k with
+  | zero => rfl
+  | succ k ih => simp [precFn, dropFn, ih]
+
+theorem dropRight_eval' (x : Nat) : dropRight.eval x = Part.some (dropFn x.unpair.1 x.unpair.2) := by
+  conv_lhs => rw [← Nat.pair_unpair x]
+  exact dropRight_eval _ _
+
+theorem stackGet_eval (x : Nat) : stackGet.eval x = Part.some
+    (dropFn x.unpair.1 (x.unpair.2.unpair.1 - 1 - x.unpair.2.unpair.2)).unpair.1 := by
+  rw [stackGet, comp_eval left_eval (call₂_eval dropRight_eval' left_eval
+    (call₂_eval sub_eval' (comp_eval pred_eval (comp_eval left_eval right_eval))
+      (comp_eval right_eval right_eval)))]
+  simp
+
+theorem dropFn_stackFn (f : Nat → Nat) {n c : Nat} (h : c < n) :
+    (dropFn (stackFn f n) (n - 1 - c)).unpair.1 = f c := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    by_cases same : c = n
+    · subst same; simp [dropFn, stackFn]
+    · have shift : n + 1 - 1 - c = (n - 1 - c) + 1 := by omega
+      rw [shift]
+      have drop : ∀ k, dropFn (stackFn f (n + 1)) (k + 1) = dropFn (stackFn f n) k := by
+        intro k
+        induction k with
+        | zero => simp [dropFn, stackFn]
+        | succ k ihk => simp only [dropFn] at ihk ⊢; rw [ihk]
+      rw [drop]
+      exact ih (by omega)
+
+theorem strongRec_eval {cg : Code} {g f : Nat → Nat} (hg : ∀ x, cg.eval x = Part.some (g x))
+    (hf : ∀ n, f n = g (Nat.pair n (stackFn f n))) (n : Nat) :
+    (strongRec cg).eval n = Part.some (f n) := by
+  have step : ∀ x, ((cg.comp (recIndex.pair recValue)).pair recValue).eval x =
+      Part.some (Nat.pair (g x.unpair.2) x.unpair.2.unpair.2) := fun x => by
+    rw [pair_eval (comp_eval hg (pair_eval recIndex_eval recValue_eval)) recValue_eval]
+    simp
+  have table : ∀ m, precFn (fun _ => 0) (fun x => Nat.pair (g x.unpair.2) x.unpair.2.unpair.2) 0 m =
+      stackFn f m := by
+    intro m
+    induction m with
+    | zero => rfl
+    | succ m ih => simp only [precFn, Nat.unpair_pair, ih, stackFn, ← hf]
+  rw [strongRec, stackRec, comp_eval left_eval (comp_eval (iterate_eval zero_eval step) succ_eval)]
+  simp [table, stackFn]
+
 theorem searchZero_eval {ct : Code} {t : Nat → Nat} (ht : ∀ x, ct.eval x = Part.some (t x)) :
     (searchZero ct).eval 0 = Nat.rfind (fun n => Part.some (decide (t n = 0)) : Nat →. Bool) := by
   have body : ∀ n, (ct.comp Code.right).eval (Nat.pair 0 n) = Part.some (t n) := fun n => by

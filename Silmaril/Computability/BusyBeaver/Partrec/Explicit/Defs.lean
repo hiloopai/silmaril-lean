@@ -50,6 +50,33 @@ def divModStep : Code :=
 /-- Return `pair (n % 32) (n / 32)`. -/
 def divMod32 : Code := iterate (.const 0) divModStep
 
+/-- Apply `Nat.unpair · |>.2` repeatedly. -/
+def dropFn (stack : Nat) : Nat → Nat
+  | 0 => stack
+  | k + 1 => (dropFn stack k).unpair.2
+
+/-- The stack of the values below `n`, newest first. -/
+def stackFn (f : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | n + 1 => Nat.pair (f n) (stackFn f n)
+
+/-- Apply `right` repeatedly, on input `pair stack k`. -/
+def dropRight : Code := .prec .id (Code.right.comp recValue)
+
+/-- Read the entry for `c` from a stack holding the values below `n`, newest first.
+The input is `pair stack (pair n c)`. -/
+def stackGet : Code :=
+  Code.left.comp (call₂ dropRight .left
+    (call₂ sub (pred.comp (Code.left.comp .right)) (Code.right.comp .right)))
+
+/-- The stacks `pair (f (n - 1)) (... (pair (f 0) 0))` for course-of-values recursion.
+The step code reads `pair n stack`. -/
+def stackRec (step : Code) : Code :=
+  iterate .zero ((step.comp (recIndex.pair recValue)).pair recValue)
+
+/-- Course-of-values recursion: the value at `n` is the step applied to `pair n stack`. -/
+def strongRec (step : Code) : Code := Code.left.comp ((stackRec step).comp .succ)
+
 /-- Search on argument zero for the first input at which the test returns zero. -/
 def searchZero (test : Code) : Code := .rfind' (test.comp .right)
 

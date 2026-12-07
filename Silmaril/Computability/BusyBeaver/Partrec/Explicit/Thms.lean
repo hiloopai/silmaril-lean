@@ -11,6 +11,26 @@ namespace Silmaril.Computability.BusyBeaver.PartrecCode
 
 open Nat.Partrec (Code)
 
+theorem zero_eval (x : Nat) : Code.zero.eval x = Part.some 0 := rfl
+theorem succ_eval (x : Nat) : Code.succ.eval x = Part.some (x + 1) := rfl
+theorem left_eval (x : Nat) : Code.left.eval x = Part.some x.unpair.1 := rfl
+theorem right_eval (x : Nat) : Code.right.eval x = Part.some x.unpair.2 := rfl
+
+theorem add_eval' (x : Nat) : add.eval x = Part.some (x.unpair.1 + x.unpair.2) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.add_eval' x
+
+theorem sub_eval' (x : Nat) : sub.eval x = Part.some (x.unpair.1 - x.unpair.2) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.sub_eval' x
+
+theorem dist_eval (x : Nat) :
+    dist.eval x = Part.some ((x.unpair.1 - x.unpair.2) + (x.unpair.2 - x.unpair.1)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.dist_eval x
+
+theorem call₂_eval {cf ca cb : Code} {f a b : Nat → Nat} (hf : ∀ x, cf.eval x = Part.some (f x))
+    (ha : ∀ x, ca.eval x = Part.some (a x)) (hb : ∀ x, cb.eval x = Part.some (b x)) (x : Nat) :
+    (call₂ cf ca cb).eval x = Part.some (f (Nat.pair (a x) (b x))) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.call₂_eval hf ha hb x
+
 theorem pred_eval (n : Nat) : pred.eval n = Part.some (n - 1) :=
   Proofs.Computability.BusyBeaver.PartrecCode.pred_eval n
 
@@ -46,6 +66,22 @@ theorem ifZero_eval {ct cy cn : Code} {t y n : Nat → Nat}
 /-- Tag and payload of the `32 * payload + tag` framing. -/
 theorem divMod32_eval (n : Nat) : divMod32.eval n = Part.some (Nat.pair (n % 32) (n / 32)) :=
   Proofs.Computability.BusyBeaver.PartrecCode.divMod32_eval n
+
+theorem stackGet_eval (x : Nat) : stackGet.eval x = Part.some
+    (dropFn x.unpair.1
+      (x.unpair.2.unpair.1 - 1 - x.unpair.2.unpair.2)).unpair.1 :=
+  Proofs.Computability.BusyBeaver.PartrecCode.stackGet_eval x
+
+/-- Course-of-values recursion on a total step code. -/
+theorem strongRec_eval {cg : Code} {g f : Nat → Nat} (hg : ∀ x, cg.eval x = Part.some (g x))
+    (hf : ∀ n, f n = g (Nat.pair n (stackFn f n)))
+    (n : Nat) : (strongRec cg).eval n = Part.some (f n) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.strongRec_eval hg hf n
+
+/-- The stack entry for a smaller argument is its stored value. -/
+theorem dropFn_stackFn (f : Nat → Nat) {n c : Nat} (h : c < n) :
+    (dropFn (stackFn f n) (n - 1 - c)).unpair.1 = f c :=
+  Proofs.Computability.BusyBeaver.PartrecCode.dropFn_stackFn f h
 
 /-- On argument zero, the search is Mathlib's minimization of the zero test. -/
 theorem searchZero_eval {ct : Code} {t : Nat → Nat} (ht : ∀ x, ct.eval x = Part.some (t x)) :

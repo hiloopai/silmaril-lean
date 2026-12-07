@@ -179,8 +179,14 @@ halts exactly when native scoped ZFC derives bottom.
 [Minimization and table theorems](../../Silmaril/Computability/BusyBeaver/ZFC/Thms.lean) · [Uniform Partrec reduction](../../Silmaril/Computability/BusyBeaver/Uniform/Thms.lean) · [PR #6097](https://github.com/hiloopai/silmaril-lean/pull/6097)
 
 Explicit codes for the arithmetic, the `32 * payload + tag` framing, zero tests and
-minimization have proved evaluation lemmas.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+minimization have proved evaluation lemmas. `strongRec` gives course-of-values recursion
+over a stack of earlier results. With it, `ScopeCode.requiredScope` and
+`ScopeCode.wellScoped` are explicit codes that agree with `requiredScope` and
+`formulaWellScoped` on every raw code. Because pairing squares its arguments, these stacks
+grow doubly exponentially, so evaluating the codes is feasible only on tiny inputs.
+Recursion whose parameters change at each call, as in substitution, named analysis and
+the checker, has no explicit counterpart yet.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 These results differ in what they provide:
 
