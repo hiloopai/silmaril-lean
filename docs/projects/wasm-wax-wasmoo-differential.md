@@ -46,19 +46,19 @@ candidate rejection also fails the run.
 
 | Input | Modes | Baseline reason |
 | --- | --- | --- |
-| `array`, `bigstring`, `compare`, `effect`, `hash`, `obj` | both | statement dispatch/match |
-| `bigarray` | `wasi=true` | statement dispatch/match |
-| `jslib` | `wasi=false` | statement dispatch/match |
 | `io`, `unix` | both | while body-local scope in the step |
 
-The current run records 30 matching and 9 expected-difference observations for
-`wasi=false`, and 29 matching and 9 expected-difference observations for
-`wasi=true`. Seven false-mode and eight true-mode accepted cases have WAT
-reassembly skips because wasm-tools 1.262.0 cannot parse valid reference WAT
+After #9280, the current run records 36 matching and 2 expected-difference
+observations for `wasi=false`, and 35 matching and 2 expected-difference
+observations for `wasi=true`. Eight false-mode and nine true-mode accepted cases
+have WAT reassembly skips because wasm-tools 1.262.0 cannot parse valid reference WAT
 containing the legacy `do` operator or an empty conditional-only module. The
 reference and candidate binaries for those cases are still validated, and the
 skip list fails closed if a listed WAT starts parsing. An unlisted WAT failure
 is a hard failure.
+
+The eight dispatch/match gaps from the pre-#9280 baseline are gone. The two
+remaining runtime gaps are the `while` body-local scope cases listed above.
 
 The runner does not execute the generated modules. Runtime execution needs the
 wasmoo host and its external OCaml runtime support, which are outside the

@@ -51,15 +51,7 @@ COMMON_DEFINES = (
 # difference fails the run. The mode-specific entries record the actual result
 # of the pinned baseline. `jslib` is accepted in the wasi=true configuration.
 EXPECTED_DIFFERENCES = {
-    "array": ("statement dispatch/match", "false", "true"),
-    "bigarray": ("statement dispatch/match", "true"),
-    "bigstring": ("statement dispatch/match", "false", "true"),
-    "compare": ("statement dispatch/match", "false", "true"),
-    "effect": ("statement dispatch/match", "false", "true"),
-    "hash": ("statement dispatch/match", "false", "true"),
     "io": ("while body-local scope in the step", "false", "true"),
-    "jslib": ("statement dispatch/match", "false"),
-    "obj": ("statement dispatch/match", "false", "true"),
     "unix": ("while body-local scope in the step", "false", "true"),
 }
 
@@ -68,7 +60,7 @@ EXPECTED_DIFFERENCES = {
 # remains a hard error. A listed case that starts parsing is stale and fails.
 WAT_PARSE_SKIPS = {
     "false": {
-        "domain", "effect-native", "effect", "fs", "io", "stdlib", "sys", "unix",
+        "domain", "effect-native", "effect", "fs", "stdlib", "sys",
         "wasi_errors", "wasi_memory",
     },
     "true": {
