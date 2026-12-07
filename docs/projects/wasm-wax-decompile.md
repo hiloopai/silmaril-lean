@@ -1632,7 +1632,8 @@ The remaining premises are elaboration-side.
 
 **Unconditional.** `lowerModule_treeAst` and `compileCore_treeAst` remove `hel`, `hty` and `hd`
 for every rotation-free tree of depth at most `99999`. They use the elaboration lane's
-`elabFuncWith_shaped` and `typedInt_of_storeInv`.
+`elabFuncWith_shaped_typedInt` (#9003) for elaboration and typing, and `mapM_typedAt_entry_code`
+for body lowering.
 
 `TreeLowerCompose.Tests` checks on samples that production elaboration returns exactly
 `[e.typedAt e.wax 3]`. That is evidence for the shape of `hel`, not a proof of it. There is no

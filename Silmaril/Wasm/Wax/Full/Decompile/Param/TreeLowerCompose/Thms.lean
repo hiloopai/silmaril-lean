@@ -35,9 +35,10 @@ of the tree's AST returns `treeMod t (e.code t)`.
 
 **Unconditional at the decompiler's tree.** `lowerModule_treeAst` and `compileCore_treeAst`
 discharge `hel`, `hty` and `hd` for every rotation-free tree of depth at most `99999`. They use the
-elaboration lane's `elabFuncWith_shaped` (`OpTreeElabEntry`) at `funcStep`'s exact
-configuration, environment, location and parameter names, and its `typedInt_of_storeInv`
-(`OpTreeTypedInt`) with `c = 3`.
+elaboration lane's `elabFuncWith_shaped_typedInt` (`OpTreeElabTypedEntry`) at `funcStep`'s
+exact configuration, environment, location, parameter names and `TypeInfo` (with `sideRemap`
+cleared), with `c = 3`. Its lowering half is `mapM_typedAt_entry_code` (`OpTreeCode`), through
+`lowerModule_treeAst_wax_of`.
 
 **Boundary.**
 * In the `_of` forms, `hel`, `hty` and `hd` are premises. The unconditional forms take them from

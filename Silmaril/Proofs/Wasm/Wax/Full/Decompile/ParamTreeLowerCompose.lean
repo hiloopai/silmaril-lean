@@ -8,7 +8,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamPwResolve
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeTypedInt.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabTypedEntry.Thms
 
 @[expose] public section
 
@@ -88,13 +88,12 @@ theorem compileCore_treeAst_of (t : Silmaril.Wasm.IntType) (e : OpTree) (c : Nat
 theorem lowerModule_treeAst (t : Silmaril.Wasm.IntType) (e : OpTree) (hr : e.NoRot)
     (hd : e.depth ≤ 99999) :
     Lower.lowerModule (treeAst t e) = .ok (treeLowered t e) := by
-  obtain ⟨st, hrun, hsize, hinv, _⟩ :=
-    elabFuncWith_shaped (boundFieldCtx t [e.wax]).cfg { boundEnv t with globals := [] } t
-      (OpTree.shaped_wax e hr) hd Loc.dummy (Convert.ident (Convert.localName 0))
+  obtain ⟨st, hrun, -, -, hty⟩ :=
+    elabFuncWith_shaped_typedInt (boundFieldCtx t [e.wax]).cfg { boundEnv t with globals := [] }
+      t (OpTree.shaped_wax e hr) hd Loc.dummy (Convert.ident (Convert.localName 0))
       (Convert.ident (Convert.localName 1)) rfl rfl
-  exact lowerModule_treeAst_wax_of t e 3 st hr hrun (by unfold Lower.dispatchFuel; omega)
-    (typedInt_of_storeInv _ t 3 e e.wax 3 (OpTree.shaped_wax e hr) hinv (le_refl _)
-      (by simp [hsize]))
+      { (boundFieldCtx t [e.wax]).info with sideRemap := fun _ _ => none }
+  exact lowerModule_treeAst_wax_of t e 3 st hr hrun (by unfold Lower.dispatchFuel; omega) hty
 
 theorem compileCore_treeAst (t : Silmaril.Wasm.IntType) (e : OpTree) (hr : e.NoRot)
     (hd : e.depth ≤ 99999) :
