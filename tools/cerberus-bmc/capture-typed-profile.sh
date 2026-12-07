@@ -511,6 +511,13 @@ CHECKER
   fi
   printf 'Same-model projected execution matches the checked fixture: %s\n' "$out/projected.sexp"
 fi
+if $ordered; then
+  ordered_fixture="$root/tests/cerberus/fixtures/${model_fixture_prefix}ordered-v1.sexp"
+  test -s ordered.sexp
+  sha256sum ordered.sexp >> outputs.sha256
+  cmp -- ordered.sexp "$ordered_fixture"
+  printf 'Raw same-model extraction order matches the checked fixture: %s\n' "$out/ordered.sexp"
+fi
 if $return_join; then
   sha256sum return.sexp >> outputs.sha256
   cmp -- return.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}return-v1.sexp"
