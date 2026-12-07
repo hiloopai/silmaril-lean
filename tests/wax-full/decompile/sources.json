@@ -230,6 +230,20 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "control/while_step_residual.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/while_step_scope.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "custom-descriptors/descriptor-casts.wax": {
   "custom": "ok",
   "faithful": "bytes",
@@ -833,6 +847,20 @@
   "roundtrip": "bytes"
  },
  "locals-globals/assign_tee.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_callee_after_args.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_indirect_index_after_args.wax": {
   "custom": "ok",
   "faithful": "bytes",
   "fixpoint": "ok",

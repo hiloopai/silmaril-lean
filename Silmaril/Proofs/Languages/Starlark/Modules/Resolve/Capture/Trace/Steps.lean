@@ -95,7 +95,7 @@ theorem call_step {before rest : List Command} {globals : List String} {name des
   · obtain ⟨binding, binds⟩ := Entry.binds_total frame.parameters values
     cases binding with
     | error error =>
-      exact ⟨.error (.runtime error) state,
+      exact ⟨.error (.runtime (frame.declaration.bindingError error)) state,
         .call site calleeCode related evaluated live.binding live.cell found binds rfl,
         fun _ equal => nomatch equal⟩
     | ok assigned =>

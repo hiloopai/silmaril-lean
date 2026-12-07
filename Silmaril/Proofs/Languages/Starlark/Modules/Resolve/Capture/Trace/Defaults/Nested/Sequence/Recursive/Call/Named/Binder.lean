@@ -279,7 +279,7 @@ theorem prepare_exact {parent : LexicalBlock} {formals : List PlainKeywordParame
     {defining state : State} {address : Nat} (record : ClosureAt site id defining state address)
     (actual : Actual) {result : Except Error BoundArguments} (binding : SiteBinding site record.defaults actual result) :
     match result with
-    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .error error => prepareExpanded program available actual (.function address) state = .error (site.declaration.bindingError error) state
     | .ok bound => ∃ assigned packed, Packs site.declaration.signature.varargs site.declaration.signature.kwargs state bound assigned packed ∧
         Body.Keeps state.heap.size state packed ∧ packed.bindings = state.bindings ∧
         prepareExpanded program available actual (.function address) state =
@@ -293,12 +293,12 @@ theorem prepare_exact {parent : LexicalBlock} {formals : List PlainKeywordParame
     binding_exact site.declaration.signature binding
   cases result with
   | error error =>
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, boundExact, fromExcept]
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, Declaration.bind, Except.mapError, boundExact, fromExcept]
     rfl
   | ok bound =>
     obtain ⟨assigned, packed, packing, kept, bindings, exactPack⟩ := packs_total site.declaration.signature state bound
     refine ⟨assigned, packed, packing, kept, bindings, ?_⟩
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, boundExact, fromExcept,
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, Declaration.bind, Except.mapError, boundExact, fromExcept,
       pure, EStateM.pure, exactPack]
 
 

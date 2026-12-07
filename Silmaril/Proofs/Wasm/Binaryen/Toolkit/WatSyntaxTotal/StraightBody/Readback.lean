@@ -168,7 +168,7 @@ theorem f64Const_prefix (b : BitVec 64) : PrefixInverse (.floatConst .f64 b) := 
 def immediateHeads : List String :=
   ["i32.const", "i64.const", "f32.const", "f64.const", "local.get", "local.set", "local.tee",
    "global.get", "global.set", "call", "br", "br_if", "call_indirect", "return_call_indirect",
-   "memory.init", "data.drop", "memory.size", "memory.grow"]
+   "memory.init", "data.drop", "memory.size", "memory.grow", "select"]
 
 /-- **One symbolic step** for a keyword that is neither an immediate head nor a memory operator:
 the sequence parser decodes it with `parseNullary?` and continues on the rest. -/
@@ -178,7 +178,8 @@ theorem nullary_step {s : String} (hs : s ∉ immediateHeads)
     parseInstructionsFuel? (fuel + 1) (K s :: rest) =
       (parseNullary? s).bind fun j => (parseInstructionsFuel? fuel rest).map (j :: ·) := by
   simp only [immediateHeads, List.mem_cons, List.not_mem_nil, or_false, not_or] at hs
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := hs
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18,
+    h19⟩ := hs
   rcases rest with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩ <;>
     simp [parseInstructionsFuel?, parseMemoryOp?, Option.map_eq_bind, *]
 

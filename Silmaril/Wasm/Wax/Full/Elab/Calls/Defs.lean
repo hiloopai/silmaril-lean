@@ -286,6 +286,64 @@ def checkFuncTable (tab : Ident) : ElabM Unit := do
       fail tab.loc s!"table `{tab.desc}` does not hold function references"
   | _ => fail tab.loc s!"table `{tab.desc}` does not hold function references"
 
+/-- The fields of the state an operand typed first could change and an argument typed after
+it could observe, compared before and after the operand: everything but the inference
+store (which only gains cells and settles types) and the holes (each taken by its own
+location). -/
+def effectFree (before after : State) : Bool :=
+  after.uninit == before.uninit && after.reachable == before.reachable &&
+    after.seqUninit == before.seqUninit && after.blockArgs == before.blockArgs &&
+    after.inlineEntry == before.inlineEntry && after.returns == before.returns &&
+    after.labels.length == before.labels.length &&
+    after.locals.map (fun (n, li) => (n, li.cell)) == before.locals.map (fun (n, li) => (n, li.cell))
+
+/-- `type_trailing_operand`, for an operand emitted **last** but typed **first** for its type
+(a `call_ref` callee, a `call_indirect` table index): its type gives the arguments'
+parameter types, but in WebAssembly the arguments run before it. So, as upstream
+requires of the initialized-locals analysis:
+* a read in the operand of a local that an argument initializes is accepted (upstream
+  defers it and re-checks it at the operand's emission slot);
+* the operand's own writes (`x := …` in the callee) are not visible to the arguments.
+
+`op` elaborates the operand and `key` names its type (compared between runs); `rest`
+elaborates the arguments from that type. When `op` succeeds on the current state and has
+no effect the arguments could observe (`effectFree`: it initializes nothing, binds
+nothing, does not diverge), it is used as it is (the usual case, one elaboration). A
+failed attempt leaves no trace: `tryCatch` resumes from the state before it. Otherwise its
+type is first discovered with no local considered uninitialized, the state is restored
+(so nothing it recorded survives), the arguments are elaborated, and the operand is
+elaborated again in its emission position, where its reads are checked against the
+locals initialized so far and its writes follow the arguments'. That run must give the
+same type. -/
+def trailingOperand {α κ β : Type} [BEq κ] (loc : Loc) (op : ElabM α) (key : α → ElabM κ)
+    (rest : κ → ElabM β) : ElabM (α × β) := do
+  let s0 ← get
+  let fast ← tryCatch (do let a ← op; pure (some (a, ← key a))) (fun _ => pure none)
+  match fast with
+  | some (a, k) =>
+    if effectFree s0 (← get) then
+      return (a, ← rest k)
+    set s0
+    slow
+  | none =>
+    -- `tryCatch` already resumes from the state before the attempt; restored explicitly.
+    set s0
+    slow
+where
+  slow : ElabM (α × β) := do
+    let s0 ← get
+    -- Type discovery only: every local counts as initialized, and the state is restored.
+    modify fun s => { s with uninit := [] }
+    let k ← key (← op)
+    set s0
+    let b ← rest k
+    -- The emission slot: the reads are checked, and the writes take effect, after the
+    -- arguments'.
+    let a ← op
+    unless (← key a) == k do
+      fail loc "not lowered yet: the callee's type depends on the order of evaluation (calls lane)"
+    return (a, b)
+
 /-- A call (`call_instruction`): classify the callee, elaborate it and the arguments,
 and leave the callee's results. -/
 def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
@@ -299,12 +357,13 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
       TypedInstr := .mk (.call callee' args') ⟨cells, loc⟩ i.hints
   let indirect (tab : Ident) (idx : Instr Loc) (sig : FuncSig) (elem : IValType)
       (wrap : TypedInstr → TypedInstr) : ElabM TypedInstr := do
-    -- The callee is typed first, then the arguments (`type_indirect_call`).
-    let idx' ← elabIndex env h tab idx
+    -- The callee (the table index) is typed first, then the arguments
+    -- (`type_indirect_call`); it is emitted last (`trailingOperand`).
+    let (idx', args') ← trailingOperand loc (elabIndex env h tab idx) (fun _ => pure ())
+      fun _ => elabArgs h loc sig.params args
     let get' : TypedInstr := .mk (.get tab) ⟨#[], tab.loc⟩ {}
     let access : TypedInstr :=
       .mk (.arrayGet get' idx') ⟨#[← fresh (.valtype elem)], callee.info⟩ callee.hints
-    let args' ← elabArgs h loc sig.params args
     return node (wrap access) args' (← resultCells loc sig.results)
   match shape with
   | .direct f => do
@@ -349,16 +408,19 @@ def elabCall (i : Instr Loc) (callee : Instr Loc) (args : List (Instr Loc)) :
     if let .arrayGet (.mk (.get tab) _ _) _ := callee.desc then
       if !s.isLocal tab.desc then
         if let some ⟨_, .func⟩ := s.table? tab.desc then fail callee.info "Expected function."
-    let callee' ← h.elabInstr callee
-    let c ← oneValue callee'
-    let sig ← match ← getT c with
-      | .valtype ⟨.ref ⟨_, .type_ ft⟩, _⟩ | .valtype ⟨.ref ⟨_, .exact ft⟩, _⟩ =>
-        funcType env callee.info ft
+    -- The callee is typed first for its function type, but emitted after the arguments
+    -- (`type_indirect_call`, `trailingOperand`).
+    let typeName (callee' : TypedInstr) : ElabM String := do
+      let c ← oneValue callee'
+      match ← getT c with
+      | .valtype ⟨.ref ⟨_, .type_ ft⟩, _⟩ | .valtype ⟨.ref ⟨_, .exact ft⟩, _⟩ => pure ft.desc
       | .error => fail callee.info "the callee failed to elaborate"
       | .unknown | .unknownRef =>
         fail callee.info "the callee's type is unknown, so the call cannot be compiled"
       | _ => fail callee.info "Expected function."
-    let args' ← elabArgs h loc sig.params args
+    let (callee', (args', sig)) ← trailingOperand loc (h.elabInstr callee) typeName fun ft => do
+      let sig ← funcType env callee.info ⟨ft, callee.info⟩
+      return (← elabArgs h loc sig.params args, sig)
     return node callee' args' (← resultCells loc sig.results)
 
 /-- Check a tail call's results against the function's declared results

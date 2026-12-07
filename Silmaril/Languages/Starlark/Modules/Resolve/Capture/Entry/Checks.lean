@@ -56,7 +56,7 @@ example : Binds [] [.scalar (.int 3)] (.error (.arity 0 1)) :=
 
 #guard
   match runModule [root, .eval starlark%[read_row()], rows] (fun _ => none) {} with
-  | .ok (.error (.runtime (.missingArguments ["index"])) _) => true
+  | .ok (.error (.runtime (.namedMissingArguments _ ["index"])) _) => true
   | _ => false
 
 #guard

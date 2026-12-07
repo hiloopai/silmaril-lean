@@ -126,7 +126,7 @@ theorem prepared_invocation_expr (program : Program) (available : List Declarati
     (evaluated : EvaluatesOperands state positional (.ok values state))
     (prepared : prepareExpanded program available ⟨values, []⟩ (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (declaration.bindingError error) state
       | .ok assigned => .ok (.closure ⟨id, permitted, declaration.body⟩)
         (activate state declaration captures assigned))
     (out : Outcome Flow)
@@ -134,7 +134,7 @@ theorem prepared_invocation_expr (program : Program) (available : List Declarati
       Exec program (withoutDeclaration available id) (activate state declaration captures assigned) declaration.body out) :
     ExecExpr program available state (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none)
       (match result with
-      | .error error => .error error state
+      | .error error => .error (declaration.bindingError error) state
       | .ok _ => match out with
         | .ok flow final => .ok (Lowering.callValue flow) (restoreCaller state final)
         | .error error final => .error error (restoreCaller state final)) := by
@@ -178,7 +178,7 @@ theorem checked_invocation_expr {commands : List Command} {linked : Program} {re
     ExecExpr resolved.program (List.range resolved.program.size) state
       (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none)
       (match result with
-      | .error error => .error error state
+      | .error error => .error (frame.declaration.bindingError error) state
       | .ok _ => match out with
         | .ok flow final => .ok (Lowering.callValue flow) (restoreCaller state final)
         | .error error final => .error error (restoreCaller state final)) := by
@@ -210,7 +210,7 @@ theorem checked_invocation {commands : List Command} {linked : Program} {resolve
         Exec resolved.program (List.range resolved.program.size) state
           (.evalExpr (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none))
           (match result with
-          | .error error => .error error state
+          | .error error => .error (frame.declaration.bindingError error) state
           | .ok _ => completeCall state none out) := by
   obtain ⟨result, binds⟩ := Entry.binds_total frame.parameters values
   refine ⟨result, binds, ?_⟩

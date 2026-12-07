@@ -73,7 +73,7 @@ private def observeCollector (source : String) : Option CollectorObservation :=
     if session.cache.map Prod.fst == [2, 1, 0] then
       (published.exports.lookup "out").bind (observedTuple session.runtime)
     else none
-  | .ok (.error (.initialization 2 (.runtime (.missingArguments ["ready"]))) session) =>
+  | .ok (.error (.initialization 2 (.runtime (.namedMissingArguments _ ["ready"]))) session) =>
     if session.cache.map Prod.fst == [1, 0] && !session.runtime.heap.any (fun cell =>
         match cell.contents with
         | .tuple .. | .binding (some (.scalar (.int 99))) => true

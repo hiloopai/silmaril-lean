@@ -249,9 +249,9 @@ private def fails (mode : Mode) (expected : Lists.Error) (allocations : List Int
     (final.slots (globalSlot "factory")).isNone && final.iterators == [123]
   | _, _ => false
 
-#guard fails .missing (.missingArguments ["key"]) [31, 32, 73]
+#guard fails .missing (.namedMissingArguments "replacement" ["key"]) [31, 32, 73]
 #guard fails .unknown (.unexpectedKeyword "other") [31, 32, 73, 80, 81]
-#guard fails .conflict (.multipleArgumentValues "required") [31, 32, 73, 80, 81]
+#guard fails .conflict (.namedDuplicateArgument "replacement" "required") [31, 32, 73, 80, 81]
 #guard fails .operand (.indexRange 1 1) [31, 32, 73, 80, 0]
 #guard fails .surplus (.arity 2 3) [31, 32, 73, 74, 75, 80]
 

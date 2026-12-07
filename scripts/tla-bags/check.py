@@ -47,14 +47,15 @@ def tlc_extension(jar, work, name, definition, base="BagsSource"):
 
 def check_reference(staging, work):
     classes = staging["build_sany"](work)
-    for name in (*STANDARD, "BagsSource", "BagOfAllSource", "SubBagSource"):
+    for name in (*STANDARD, "BagsSource", "BagOfAllSource", "BagOfAllComposeSource", "SubBagSource"):
         result = subprocess.run(
             ["java", "-cp", classes, "tla2sany.SANY", "-error-codes", f"{name}.tla"],
             cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
         )
         if result.returncode != 0 or f"Semantic processing of module {name}" not in result.stdout:
             raise RuntimeError(f"Unexpected SANY result for {name}:\n{result.stdout}")
-    print("Pinned SANY accepted both standards, BagsSource, BagOfAllSource and SubBagSource", flush=True)
+    print("Pinned SANY accepted both standards, BagsSource, BagOfAllSource, BagOfAllComposeSource"
+          " and SubBagSource", flush=True)
     upstream = Path(classes).parent
     # Ant's distribution includes an optional test class tree.
     (upstream / "test-class").mkdir(exist_ok=True)
@@ -101,6 +102,7 @@ def check_reference(staging, work):
     print("Pinned TLC rejected SetToBag(Nat) in SetToBag({1}) \\sqsubseteq SetToBag(Nat)", flush=True)
     check_bag_union(jar, work)
     check_bag_of_all(jar, work)
+    check_bag_of_all_compose(jar, work)
     check_sub_bag(jar, work)
 
 
@@ -198,6 +200,65 @@ def check_bag_of_all(jar, work):
         print(f"Pinned TLC rejected {definition.split(' = ')[0]}", flush=True)
 
 
+# The values the Lean module proves, or checks structurally, for the composed
+# BagOfAll uses in BagOfAllComposeSource.tla, stated as TLA+ assertions.
+COMPOSE_ASSERTIONS = (
+    ("CopiesFalseOk", "CopiesFalse = 5"),
+    ("CopiesTrueOk", "CopiesTrue = 1"),
+    ("CardOk", "Card = 6"),
+    ("NestOk", "Nest = 5"),
+    ("NestMapOk", "NestMap = 3"),
+    ("SubOk", "Sub"),
+    ("NotSubOk", "~NotSub"),
+    ("CaptureOk", "Capture = 3"),
+    ("LetBoundOk", "LetBound = 2"),
+    ("ThroughOk", "Through = 6"),
+    ("ThroughNamedOk", "ThroughNamed = 6"),
+    ("IfDefinedOk", "IfDefined = 1"),
+    ("BoundOk", "Bound"),
+    ("StateCopiesOk", "StateCopies = 6"),
+    # Outside the admitted shape: the call reads a bound variable. TLC
+    # evaluates it; `compose` rejects it with `boundOperand`.
+    ("BoundOperandValue", "BoundOperand"),
+    ("NestedCaptureValue", "NestedCapture = [v \\in {6} |-> 6]"),
+    # TLC evaluates the condition and then only the selected branch
+    # (Tool.java, OPCODE_ite). `Composite.eval` gives no value for IfStrict and
+    # IfSelected; `Composite.evalSelected` gives these values.
+    ("IfStrictValue", "IfStrict = 0"),
+    ("IfSelectedValue", "IfSelected = 3"),
+    ("IfNestedValue", "IfNested = 2"),
+)
+
+
+def check_bag_of_all_compose(jar, work):
+    """Check the composed BagOfAll uses and record where TLC leaves the Lean domain."""
+    (work / "BagOfAllComposeChecks.tla").write_text(
+        "---- MODULE BagOfAllComposeChecks ----\nEXTENDS BagOfAllComposeSource\n"
+        + "".join(f"{name} == {definition}\n" for name, definition in COMPOSE_ASSERTIONS)
+        + "====\n", encoding="utf-8")
+    names = tuple(name for name, _ in COMPOSE_ASSERTIONS)
+    result = tlc(jar, work, "BagOfAllComposeChecks", names)
+    if result.returncode != 0 or "Model checking completed. No error has been found." not in result.stdout:
+        raise RuntimeError(f"Unexpected TLC result for composed BagOfAll:\n{result.stdout}")
+    print("Pinned TLC checked " + ", ".join(names), flush=True)
+    # Operands outside the guarded domain, where the Lean composite gives no value.
+    for name, definition, message in (
+            ("ComposeNonFunction", "NonFunction = 0", "function with a finite domain"),
+            ("ComposeZero", "ZeroMember = 0", "a bag"),
+            ("ComposeInfinite", "InfiniteBag = 0", "not a function with a finite domain"),
+            # The fixture's cases where `Composite.evalSelected` gives no value:
+            # the selected branch or the condition is outside the guarded
+            # domain, or the condition is not a Boolean. This checks these
+            # fixtures only, not a general correspondence.
+            ("SelectedUndefined", "IfUndefined = 0", "function with a finite domain"),
+            ("ConditionUndefined", "IfConditionUndefined = 0", "function with a finite domain"),
+            ("ConditionNonBoolean", "IfNonBoolean = 0", "non-boolean expression")):
+        result = tlc_extension(jar, work, name, definition, "BagOfAllComposeSource")
+        if result.returncode == 0 or message not in result.stdout:
+            raise RuntimeError(f"TLC accepted {definition}:\n{result.stdout}")
+        print(f"Pinned TLC rejected {definition.split(' = ')[0]}", flush=True)
+
+
 # The facts the Lean module proves about the SubBag uses in SubBagSource.tla,
 # stated as TLA+ assertions. TLC has no Java override for SubBag, so it
 # evaluates the pinned RSB recursion. SubsBook states the Lean membership law
@@ -268,6 +329,7 @@ def main():
         subprocess.run(
             [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.Tests",
              "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.BagOfAllTests",
+             "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.BagOfAllComposeTests",
              "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.SubBagTests"],
             cwd=ROOT, check=True,
         )
@@ -276,7 +338,7 @@ def main():
             work = Path(directory)
             for name in STANDARD:
                 shutil.copyfile(FIXTURES / "standard" / f"{name}.tla", work / f"{name}.tla")
-            for fixture in ("BagsSource", "BagOfAllSource", "SubBagSource"):
+            for fixture in ("BagsSource", "BagOfAllSource", "BagOfAllComposeSource", "SubBagSource"):
                 shutil.copyfile(FIXTURES / f"{fixture}.tla", work / f"{fixture}.tla")
             check_reference(staging, work)
 

@@ -280,6 +280,14 @@
   "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
   "exit": 128
  },
+ "reject_while_label_step_label.wax": {
+  "diagnostic": "The label 'l' is not bound.",
+  "exit": 128
+ },
+ "reject_while_label_step_scope.wax": {
+  "diagnostic": "The variable 'inner' is not bound.",
+  "exit": 128
+ },
  "return_become.wax": {
   "core_bytes": 95,
   "core_sha256": "846865e596b26821f068e7aca24b1879ced74a6e9472b66a2eb996e153f0337f",
@@ -321,6 +329,40 @@
    [
     "name",
     "3737711397add7898540f16a206388c43a6818d1faa41bd318725d9c3677a14e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "while_step_residual.wax": {
+  "core_bytes": 60,
+  "core_sha256": "54b6f2cafb0339670115b36238dde9c4f8bba00b02c52d0b442c983044abfae6",
+  "custom": [
+   [
+    "name",
+    "e0c204382a74697c3e7100a4cbe9abe540d0d761409c0b9dbe3491906360990a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "while_step_scope.wax": {
+  "core_bytes": 103,
+  "core_sha256": "36612719fb4bcc667ed2df5fcaa5b66bbeb43286244c061e90006acfbdb64a2a",
+  "custom": [
+   [
+    "name",
+    "c64909b6f3352ad869798c4afd68d90bbd5ac209672f210c3ed3a04ab9339f81"
    ]
   ],
   "exit": 0,

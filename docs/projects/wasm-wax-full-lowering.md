@@ -593,10 +593,11 @@ These are the known real gaps, not expected failures counted as passes:
      lowering does. So such a name is "unbound" after the statement. When it shadows an outer
      local of another type, `-f wasm` refuses the module (invalid output) and both WAT modes
      print invalid text. Same on `main`.
-   - **Call-argument tee:** `become (f as &closure).func(p.v, f := p.f)` (wasm_of_ocaml
-     `effect.wax`, `-D effects=jspi -D wasi=false`) is rejected ("has not been initialized"):
-     the callee is evaluated after the arguments, so the tee initializes `f` first
-     (upstream `typing-trailing-operand-init`).
+   - **Trailing operands outside calls:** `Calls.trailingOperand` makes a `call_ref` callee
+     and a `call_indirect` index read locals as upstream's `type_trailing_operand` does: after
+     the arguments, without leaking their own writes back to them. A `resume` receiver
+     (handlers lane) and a `StructDesc` descriptor (gc lane) are typed first by upstream in
+     the same way, and are not covered here.
    - **`match` with a `null` arm before a cast arm:** the `br_on_cast` source type is written
      `(ref any)` where upstream writes `anyref`. Same on `main` (GC lane).
 6. **Not a proof.** The relation between the pipeline and upstream is tested, not proved.

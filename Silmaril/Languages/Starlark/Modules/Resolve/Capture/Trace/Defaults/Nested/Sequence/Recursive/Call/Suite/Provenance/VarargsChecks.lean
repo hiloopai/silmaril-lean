@@ -201,7 +201,7 @@ private def fails (mode : Mode) (expected : Lists.Error) (lists : List Int) (pac
     (final.slots (globalSlot "factory")).isNone && final.iterators == [123]
   | _, _ => false
 
-#guard fails .missing (.missingArguments ["key"]) [31, 32, 17, 11, 74] false
+#guard fails .missing (.namedMissingArguments "child" ["key"]) [31, 32, 17, 11, 74] false
 #guard fails .operandError (.indexRange 1 1) [31, 32, 17, 11, 74, 0] false
 #guard fails .bodyError (.indexRange 22 1) [31, 32, 17, 11, 74] true
 

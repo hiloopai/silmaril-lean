@@ -71,7 +71,8 @@ theorem call_step {before rest : List Command} {globals : List String} {callee d
   · obtain ⟨bound, binds⟩ := Defaults.binds_total (definition.parameters.slots saved.values) values
     cases bound with
     | error error =>
-      exact ⟨.error (.runtime error) state, .call saved site calleeCode related (.rejected ran binds),
+      exact ⟨.error (.runtime ((definition.emitted saved.codes).bindingError error)) state,
+        .call saved site calleeCode related (.rejected ran binds),
         fun _ impossible => nomatch impossible⟩
     | ok assigned =>
       let active := activate state (definition.emitted saved.codes) [] assigned

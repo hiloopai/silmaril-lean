@@ -110,6 +110,15 @@ private structure Lowering (signature : ExternalSignature) (fragment : Fragment)
   /-- Lower a decimal literal from its whole part and fractional digit text. -/
   decimal : Site → Nat → String → LowerM (Term signature fragment) := fun site _ _ =>
     fail site (.unsupported .literal)
+  /-- Calls that the profile lowers itself, before the ordinary global
+  lowering. The arguments are the call site, the resolved binding, its lowered
+  actuals, and a function that applies an operator actual to argument locals
+  in the actual's own lexical context. `none`, the default, keeps the ordinary
+  lowering for every binding. -/
+  operatorCall : Site → Binding → List (Local signature fragment) →
+      (Site → Local signature fragment → List (Local signature fragment) →
+        LowerM (Term signature fragment)) →
+      Option (LowerM (Term signature fragment)) := fun _ _ _ _ => none
 
 private abbrev GlobalApply (signature : ExternalSignature) (fragment : Fragment) :=
   Site → Binding → List (Local signature fragment) → LowerM (Term signature fragment)
@@ -437,10 +446,19 @@ private def lowerWith (registry : CheckedRegistry) (fragment : Fragment)
           (fun context rhs expr => descend host context rhs (.expression expr))
           (fun formals rhs target args => descend host formals rhs (.invoke target args))
         invoke step.frame origin step.home step.arguments
+    -- Apply an operator actual as `applyBinding` applies a local of that kind.
+    let actual := fun origin (operator : Local signature fragment) args =>
+      match operator with
+      | .closure home body captured => applyClosure visit home body captured args
+      | .named target => descend frame [] origin (.invoke target args)
+      | .instanceOperator source target host => invoke host source target args
+      | _ => fail origin .invalidExpansion
     let global : GlobalApply signature fragment := fun origin binding args => do
       if allowInstances then
         if (registry.instanceMemberAt binding.id).isSome then
           return ← enter frame origin binding args
+      if let some lowered := profile.operatorCall origin binding args actual then
+        return ← lowered
       applyGlobal registry visit profile.parsedPrimitive profile.primitiveBuiltin origin binding args
     let apply := applyBinding visit global invoke enter frame locals site
     if let .invoke binding args := request then

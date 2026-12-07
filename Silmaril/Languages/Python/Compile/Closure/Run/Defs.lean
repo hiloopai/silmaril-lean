@@ -60,8 +60,8 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
       OperandTranslation (.preparedNext (.read slot) input) (.preparedCall (.slot slot) [tuplePreparedArgument input])
   | preparedNextGlobal (name : String) (input : TupleItem layout) :
       OperandTranslation (.preparedNext (.global name) input) (.preparedCall (.global name) [tuplePreparedArgument input])
-  | positiveInt (value : TupleItem layout) :
-      OperandTranslation (.positiveInt value) (.positiveInt value)
+  | greaterInt (value : TupleItem layout) (threshold : Int) :
+      OperandTranslation (.greaterInt value threshold) (.greaterInt value threshold)
   | flatAppend (receiver argument : TupleItem layout) :
       OperandTranslation (.flatAppend receiver argument)
         (.flatListCall .append (tupleIndexOperand receiver) (tupleIndexOperand argument))
@@ -134,7 +134,7 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
   | .listDisplay items => some ⟨.flatListDisplay (items.map .literal), .listDisplay items⟩
   | .preparedNext (.read slot) input => some ⟨.preparedCall (.slot slot) [tuplePreparedArgument input], .preparedNextSlot slot input⟩
   | .preparedNext (.global name) input => some ⟨.preparedCall (.global name) [tuplePreparedArgument input], .preparedNextGlobal name input⟩
-  | .positiveInt value => some ⟨.positiveInt value, .positiveInt value⟩
+  | .greaterInt value threshold => some ⟨.greaterInt value threshold, .greaterInt value threshold⟩
   | .flatAppend receiver argument =>
     some ⟨.flatListCall .append (tupleIndexOperand receiver) (tupleIndexOperand argument), .flatAppend receiver argument⟩
   | .none => some ⟨.literal .none, .none⟩

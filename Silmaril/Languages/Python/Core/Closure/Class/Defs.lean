@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Python.Core.Closure.Defs
+public import Silmaril.Languages.Python.Core.Closure.FunctionAttributes.Defs
 
 /-! # Ordinary linked class namespaces and construction -/
 
@@ -1107,6 +1108,7 @@ def instanceAttribute (heap : Heap) (instanceValue : LinkedInstance) (field : Co
 
 def readAttribute (heap : Heap) (receiver : Value) (field : String) : Except Failure Value := do
   match receiver with
+  | .function fn => FunctionAttributes.read heap fn field
   | .stockObject identity =>
     if readable field && heap.hasStockObject identity then throw (missingAttribute "object" field)
     else throw .unsupportedClass
@@ -1166,6 +1168,9 @@ def storeAttribute (heap : Heap) (receiver : Value) (field : String)
     (source : Value) : Except Failure HeapUpdate := do
   if reserved field then throw .unsupportedClass
   match receiver with
+  | .function fn => do
+    let (slot, data) ← FunctionAttributes.update heap fn field source
+    return ⟨slot, data, none⟩
   | .linkedClass cls => storeOwnedAttribute heap cls field source
   | .stockObject _ => throw (receiver.rejectStockAttributeStore heap field)
   | .linkedInstance instanceValue =>

@@ -217,7 +217,7 @@ theorem prepare_installed {block : LexicalBlock} {child : Body.Definition}
       ∃ permitted : id ∈ available,
         prepareExpanded resolved.program available ⟨actuals, []⟩ (.function origin.address) later =
           match result with
-          | .error error => .error error later
+          | .error error => .error (plan.declaration.bindingError error) later
           | .ok assigned => .ok (.closure ⟨id, permitted, plan.declaration.body⟩)
             (activate later plan.declaration captures assigned) := by
   have same := (Lexical.translates plan.lexical).1

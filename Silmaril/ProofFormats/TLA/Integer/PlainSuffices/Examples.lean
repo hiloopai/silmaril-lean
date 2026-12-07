@@ -398,6 +398,13 @@ example : refusalWith (by_elab (quoteResolved Integer.Leaf.Examples.source
 example : (by_elab (refusedKind Integer.Leaf.Examples.source
     (withPlain [("SUFFICES x + 1 <= y \\/ flag", "SUFFICES ASSUME NEW z \\in Int PROVE x + 1 <= y")]))
     : String) = "unsupportedStep 4" := rfl
+/-- An unnamed step with several bounded `NEW`s, which only the exact checker reads
+(`ProofFrontEnd.prepare`; `ProofFrontEnd/Examples.lean`), is refused as the one-`NEW` step is: the
+profile's steps declare no constants. -/
+example : (by_elab (refusedKind Integer.Leaf.Examples.source
+    (withPlain [("SUFFICES x + 1 <= y \\/ flag",
+      "SUFFICES ASSUME NEW z \\in Int, NEW w \\in Int PROVE x + 1 <= y")]))
+    : String) = "unsupportedStep 4" := rfl
 example : (by_elab (refusedKind Integer.Leaf.Examples.source
     (withPlain [("SUFFICES x + 1 <= y \\/ flag", "SUFFICES [](x + 1 <= y \\/ flag)")]))
     : String) = "resolution Silmaril.Logic.Temporal.TLA.Resolution.DiagnosticKind.unsupported\n  (Silmaril.Logic.Temporal.TLA.Resolution.Unsupported.actionOrTemporal)" := rfl

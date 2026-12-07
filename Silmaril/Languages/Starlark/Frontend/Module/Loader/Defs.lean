@@ -68,6 +68,10 @@ def prepareConfigured (profile : FileProfile) (entries : Array ConfiguredEntry) 
 def prepareConfiguredWithListDefaults (profile : FileProfile) (entries : Array ConfiguredEntry) : Except Error Prepared :=
   prepareUsing (parseUtf8WithListDefaults profile) (entries.map (·.text)) (entries.map (·.resolve))
 
+/-- Opt into bare tuple values without changing linking or host resolution. -/
+def prepareConfiguredWithBareTupleValues (profile : FileProfile) (entries : Array ConfiguredEntry) : Except Error Prepared :=
+  prepareUsing (parseUtf8WithBareTupleValues profile) (entries.map (·.text)) (entries.map (·.resolve))
+
 @[expose] def prepare (sources : Array TextEntry) : Except Error Prepared := prepareWith .legacy sources
 
 /-- Reuse a session with this same prepared graph and linked table. -/

@@ -143,7 +143,7 @@ private def check (fixture : InlineDefinitionChecks.Fixture) : Bool := Id.run do
     | "plain_string", some (.runtime (.extremumIterable .maximum (.string "ab"))) => true
     | "corpus_empty", some (.runtime (.extremumEmpty .minimum)) => true
     | "zero_key_calls", some (.runtime (.extremumEmpty .maximum)) => true
-    | "corpus_keg", some (.runtime (.unexpectedKeyword "keg")) => true
+    | "corpus_keg", some (.runtime (.extremumUnexpectedKeyword .minimum "keg")) => true
     | "missing_first", some (.runtime (.extremumNoArguments .maximum)) => true
     | "key_type_first", some (.runtime (.extremumKeyType .maximum (.scalar .none))) => true
     | "maximum_direction", some (.runtime (.comparisonType (.string "z") (.scalar (.int 1))))

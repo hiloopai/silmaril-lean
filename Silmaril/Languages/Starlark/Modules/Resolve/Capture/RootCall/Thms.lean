@@ -240,7 +240,7 @@ theorem checked_invocation {commands : List Command} {linked : Program} {resolve
         Exec resolved.program (List.range resolved.program.size) state
           (.evalExpr (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none))
           (match result with
-          | .error error => .error error state
+          | .error error => .error (frame.declaration.bindingError error) state
           | .ok _ => completeCall state none out) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.RootCall.checked_invocation
     checked callee arguments live found evaluated
@@ -276,7 +276,7 @@ theorem checked_invocation_expr {commands : List Command} {linked : Program} {re
     ExecExpr resolved.program (List.range resolved.program.size) state
       (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none)
       (match result with
-      | .error error => .error error state
+      | .error error => .error (frame.declaration.bindingError error) state
       | .ok _ => match out with
         | .ok flow final => .ok (Lowering.callValue flow) (restoreCaller state final)
         | .error error final => .error error (restoreCaller state final)) :=

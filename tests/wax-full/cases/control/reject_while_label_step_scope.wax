@@ -1,0 +1,5 @@
+// A labelled stepped while restores the labelled body's locals before the step.
+fn f(n: i32) -> i32 {
+    'l: while n : (n -= inner) { let inner = 1; }
+    n;
+}

@@ -818,11 +818,11 @@ def stmt (fuel : Nat) (ctx : FCtx) (e : Instr) (exp : Option (List Wasm.ValType)
     let (c, i, _) ← callCode fuel ctx f args
     return (c ++ [.returnCall (← idx i)], [], true)
   | .call (.get f) args =>
-    if (ctx.vars.lookup f).isNone && (lookupIdx (← read).funcs f).isSome then
-      let (c, i, rs) ← callCode fuel ctx (.get f) args
-      return (c ++ [.call (← idx i)], rs, false)
-    let (c, t) ← value fuel ctx e (exp.bind List.head?)
-    return (c, [t], false)
+    -- `callCode` decides: a defined function is called directly; a local callee (`call_ref`)
+    -- is explicitly unsupported; any other name is unknown. (Handing the call to `value` here
+    -- would come straight back to `stmt`, until the fuel ran out.)
+    let (c, i, rs) ← callCode fuel ctx (.get f) args
+    return (c ++ [.call (← idx i)], rs, false)
   | .sequence items =>
     let exps : List (Option Wasm.ValType) := match exp with
       | some ts => if ts.length == items.length then ts.map some else items.map fun _ => none

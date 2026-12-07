@@ -68,11 +68,12 @@ structure Frame where
   locals : List String
   free : List FreeName
   code : Body
+  sourceName : Option String := none
 
 @[expose] def Frame.owned (frame : Frame) : List String := frame.parameters ++ frame.locals
 
 @[expose] def Frame.declaration (frame : Frame) : Declaration :=
-  ⟨requiredSignature frame.parameters, frame.locals.map fileSlot, frame.free, frame.code⟩
+  ⟨requiredSignature frame.parameters, frame.locals.map fileSlot, frame.free, frame.code, frame.sourceName⟩
 
 /-- Capture plans in outer-to-inner order. A definition requests its child's
 free references even when the wrapper body has no direct read of them. -/
@@ -82,14 +83,14 @@ inductive Emits (globals : List String) : List (List String) → Chain → List 
       LocalBinders parameters [body.destination] locals →
       BodyReads ⟨parameters ++ locals, outer.flatten, globals⟩ body.statement reads →
       Selects ⟨parameters ++ locals, outer.flatten, globals⟩ reads free →
-      Emits globals outer (.mixed name parameters body) [⟨parameters, locals, free, code⟩]
+      Emits globals outer (.mixed name parameters body) [⟨parameters, locals, free, code, some name⟩]
   | wrapper {outer : List (List String)} {name : String} {parameters locals : List String} {child : Chain}
       {head : Frame} {tail : List Frame} {free : List FreeName} {code : Body} :
       LocalBinders parameters [child.name] locals →
       Emits globals ((parameters ++ locals) :: outer) child (head :: tail) →
       Selects ⟨parameters ++ locals, outer.flatten, globals⟩
         (head.free.map FreeName.source ++ [fileSlot child.name]) free →
-      Emits globals outer (.wrapper name parameters child) (⟨parameters, locals, free, code⟩ :: head :: tail)
+      Emits globals outer (.wrapper name parameters child) (⟨parameters, locals, free, code, some name⟩ :: head :: tail)
 
 @[expose] def EmittedProgram (program : Program) : List Frame → Program
   | [] => program

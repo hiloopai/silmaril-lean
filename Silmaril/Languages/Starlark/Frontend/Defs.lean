@@ -241,6 +241,7 @@ private structure Stream where
   allowUnboundFields : Bool := false
   allowQuotedDefaults : Bool := false
   allowListDefaults : Bool := false
+  allowBareTupleValues : Bool := false
 
 private def Stream.peek (s : Stream) : Token :=
   s.remaining.headD ⟨.eof, ⟨s.lastEnd, s.lastEnd⟩⟩
@@ -1078,10 +1079,12 @@ private def startsModuleExpr : TokenKind → Bool
   | .keyword token => token == "not" || token == "lambda"
   | _ => false
 
-private def parseNonScalarModuleExpr (exprFuel : Nat) (s : Stream) :
+private def parseNonScalarModuleExpr (exprFuel : Nat) (s : Stream) (valueSite : Bool := false) :
     Except Diagnostic (Option (CallOperand × Stream)) := do
   unless startsModuleExpr s.peek.kind do return none
-  let (value, rest) ← parseModuleExpr exprFuel s
+  let parse := parseModuleExpr exprFuel
+  let (value, rest) ← if valueSite && s.allowBareTupleValues then
+    parseAssignmentValue parse exprFuel s else parse s
   if let .scalar _ := value then return none
   if rest.peek.kind = .symbol "," then failAt (.unsupported .tuple) rest
   else if hasExprSuffix rest then failAt (.unsupported .call) rest
@@ -1148,10 +1151,10 @@ private def parseFunctionSmall (exprFuel : Nat) (inFunction : Bool) (s : Stream)
   if inFunction then
     match s.remaining with
     | ⟨.keyword "return", _⟩ :: _ =>
-      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop then
+      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop true then
         return (.returnCall value, rest)
     | ⟨.name target, _⟩ :: ⟨.symbol "=", _⟩ :: _ =>
-      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop.pop then
+      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop.pop true then
         return (.assignCall target value, rest)
     | _ =>
       if let some (target, value, rest) ← parsePatternAssignment exprFuel s then
@@ -1181,7 +1184,7 @@ private def parseFileSmall (exprFuel : Nat) (s : Stream) : Except Diagnostic (Fi
   match s.remaining with
   | ⟨.name target, _⟩ :: ⟨.symbol "=", _⟩ :: _ =>
     let rhs := s.pop.pop
-    if let some (value, rest) ← parseNonScalarModuleExpr exprFuel rhs then
+    if let some (value, rest) ← parseNonScalarModuleExpr exprFuel rhs true then
       return (.assignCall target value, rest)
     let (stmt, rest) ← parseSmallStmt exprFuel false s
     return (.simple stmt, rest)
@@ -1331,12 +1334,8 @@ theorem parseFileUtf8WithQuotedDefaults_retains {profile : FileProfile} {source 
   cases scanned : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
     simp_all [parseFileUtf8WithProfile, parseFileUtf8WithQuotedDefaults, parseQuotedDefaultTokens, bind, Except.bind]
 
-/-- In addition to quoted defaults, admit a whole list display as a default
-in a named definition. Only a collection refusal triggers another parse of
-these same tokens; parsing does not evaluate the display. -/
-def parseFileUtf8WithListDefaults (profile : FileProfile) (source : ByteArray) :
-    Except Diagnostic (List LocatedFileCommand) := do
-  let tokens ← lexUtf8WithIndentation profile.identifiers profile.indentation source
+private def parseListDefaultTokens (profile : FileProfile) (tokens : List Token) :
+    Except Diagnostic (List LocatedFileCommand) :=
   match parseQuotedDefaultTokens profile tokens with
   | .error ⟨.unsupported .collection, _⟩ =>
     let fuel := parserFuel tokens
@@ -1345,6 +1344,13 @@ def parseFileUtf8WithListDefaults (profile : FileProfile) (source : ByteArray) :
         allowQuotedDefaults := true, allowListDefaults := true } []
   | other => other
 
+/-- In addition to quoted defaults, admit a whole list display as a default
+in a named definition. Only a collection refusal triggers another parse of
+these same tokens; parsing does not evaluate the display. -/
+def parseFileUtf8WithListDefaults (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  parseListDefaultTokens profile (← lexUtf8WithIndentation profile.identifiers profile.indentation source)
+
 /-- The additional intake path preserves every previously accepted token tree
 and its spans, including those requiring the quoted-default opt-in. -/
 theorem parseFileUtf8WithListDefaults_retains {profile : FileProfile} {source : ByteArray}
@@ -1352,6 +1358,28 @@ theorem parseFileUtf8WithListDefaults_retains {profile : FileProfile} {source : 
     (accepted : parseFileUtf8WithQuotedDefaults profile source = .ok commands) :
     parseFileUtf8WithListDefaults profile source = .ok commands := by
   cases scanned : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
-    simp_all [parseFileUtf8WithListDefaults, parseFileUtf8WithQuotedDefaults, bind, Except.bind]
+    simp_all [parseFileUtf8WithListDefaults, parseListDefaultTokens, parseFileUtf8WithQuotedDefaults, bind, Except.bind]
+
+/-- Allow an unparenthesized tuple on the right of a simple name assignment
+or as a return value. Only a tuple refusal retries the same spanned tokens.
+Commas in call arguments, lambda bodies and defaults keep their grammar. -/
+def parseFileUtf8WithBareTupleValues (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  let tokens ← lexUtf8WithIndentation profile.identifiers profile.indentation source
+  match parseListDefaultTokens profile tokens with
+  | .error ⟨.unsupported .tuple, _⟩ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile.identifiers fuel fuel true true
+      { remaining := tokens, allowUnboundFields := profile.unboundFields,
+        allowQuotedDefaults := true, allowListDefaults := true, allowBareTupleValues := true } []
+  | other => other
+
+/-- No previously accepted token tree or location is changed. -/
+theorem parseFileUtf8WithBareTupleValues_retains {profile : FileProfile} {source : ByteArray}
+    {commands : List LocatedFileCommand}
+    (accepted : parseFileUtf8WithListDefaults profile source = .ok commands) :
+    parseFileUtf8WithBareTupleValues profile source = .ok commands := by
+  cases scanned : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
+    simp_all [parseFileUtf8WithListDefaults, parseFileUtf8WithBareTupleValues, bind, Except.bind]
 
 end Silmaril.Languages.Starlark.Frontend

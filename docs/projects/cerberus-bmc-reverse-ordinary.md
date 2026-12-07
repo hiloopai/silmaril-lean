@@ -427,6 +427,172 @@ joins all three existing receipts and checks rejection of omitted inactive
 E4 and duplicate TID entries. No native mode or fixture changes are needed.
 
 These are previously proved roots, now with one ordinal inventory and
-one denotation certificate. This neither establishes capture authenticity
-nor joins the scalar/return interpretation to the CAT interpretation. It
-proves no race verdict, UB result, admission, or whole-query satisfaction.
+one denotation certificate. By itself this certificate does not join the
+scalar/return interpretation to the CAT interpretation or establish capture
+authenticity, a race verdict, UB, admission, or whole-query satisfaction.
+
+## Shared scalar and CAT denotation
+
+`Admission.SharedAlgebra.joint` transports 33 installed scalar roots (the
+12 return-prefix, 18 store, and three decision roots) and evaluates the
+original return to `specified_Int 23` in the same algebra that satisfies the
+186-root window above. A typed application uses the source CAT denotation
+when defined and otherwise uses the scalar denotation. The dispatch never
+uses a receipt ID, root ordinal, or local AST index. Every successful CAT
+replay is preserved by construction. For the scalar slice the checker
+recursively compares the result of **every** application at its actual
+arguments, including shared operators. Agreement transports the existing
+root proofs; testing only the truth at each root would not suffice.
+
+The regression inventories uninterpreted declarations by name, domain,
+and range along the selected ASTs. The two selected cuts have no common
+uninterpreted declarations, but the standalone scalar algebra can still
+supply defaults for CAT-only declarations that it happens to implement.
+In particular, scalar-first dispatch fails application agreement at CAT
+ordinal 621 (`hb!177 : Event × Event → Bool`). The CAT-first algebra
+preserves all 186 CAT roots, and its scalar transport check succeeds for
+all 33 roots plus the original return. No fixture, observer, or native
+solver request changes. This 219-root cut does not by itself cover any
+other ordinals or establish a race, UB, or admission verdict.
+
+## Expanding the shared root set
+
+`SharedAlgebra.OrderWindow.joint` adds 724 previously proved roots to the
+same algebra, without changing scalar or CAT coordinates. The roots use
+receipt-local AST references and a checked permutation of these ordinals:
+
+| Newly joined ordinals | Roots | Scope |
+| --- | ---: | --- |
+| 286–357 | 72 | Raw PO and ASW |
+| 360–381 | 22 | Common apart and CO clock |
+| 502–591 | 90 | `sb_rf`, `sc`, and ordinary diagonals |
+| 664–1131 | 468 | PSC and dependencies, standalone ECO, FR/MO, CAT HB and SW grids |
+| 1240–1311 | 72 | SB and builtin HB export |
+
+The verdict receipt supplies CAT HB, FR, and MO once, even though their
+rows recur in other receipts. The operational regression checks **943
+distinct ordinals** in total, including every ordinal 502–1311, and the
+original return still evaluates to `specified_Int 23`. This uses the same
+partial algebra as the 219-root cut, not a separate order model.
+
+`SharedAlgebra.RfWindow.joint` adds the two exact RF roots at 358–359,
+bringing the total to **945** distinct installed roots. It uses the
+ExactRF sidecar's typed trees, checks the full attachment to Admission and
+the pre-block memory role/local slot in Enumerator's iteration 0, and
+transports the older ExactRF proof by per-application agreement with the
+same shared algebra. The regression rejects both a different E2 selector
+and an E5 tree substituted at the unchanged E2 queue position.
+
+### Reconciling the 66 address and Common roots
+
+`SharedAlgebra.CommonWindow.joint` adds exactly 394–417 and 424–465 to
+that 945-root cut. It fills `base_addr_1!138` and `addr_max!158` from the
+pointer valuation; no allocator bound coordinates are supplied. At
+ordinal 435 the raw ordered equation for `same_loc!154(E4,E3)` requires
+false, while the old CAT location matrix gives true. Filling address
+leaves alone therefore makes that root false. The new interpretation
+computes the raw PNVI location RHS on **both** the row and the column
+incident to inactive E4, using checked read/write classifications and the
+base and maximum indices. It leaves every other location coordinate and
+all CAT relation denotations unchanged. It does not reuse the scalar
+`same_loc` readout as the new bit.
+
+The kernel-checked replay rechecks each of the 945 prior roots and the
+original return under this one resulting algebra. It proves truth at the
+roots, not equality of changed intermediate operands. It also checks all
+66 new roots: typed source syntax from ExactRF, PointerSupport,
+WritePayload and SameLocation; whole-tree `SameTerm` against Admission;
+and the role, within-memory slot, and pre-block occurrence from
+Enumerator. The 1,011 ordinals are distinct and in bounds. The original
+return still evaluates to `specified_Int 23`. Controls reject an
+active-row mutation, either one-sided E4 correction, and insertion of a
+different tree at the same Common position.
+
+**Paired-capture boundary.** The committed Enumerator's typed referents
+are for the return, tracked terms, and iteration outputs. None of the
+66 Common slot identities has a typed referent. The check therefore uses
+the typed sidecar-to-Admission join plus Enumerator's occurrence check,
+not a direct typed-tree equality with Enumerator for these slots. If a
+slot has a typed referent, the checker additionally requires a direct
+whole-tree match to it; a synthetic wrong referent is rejected. Numeric
+wire identities are not interpreted as AST indices. This does not prove
+that two files came from the same native invocation.
+
+### Guard and pointer BindLet support
+
+`SharedAlgebra.BindSupport.joint` checks 21 guard-support producers at
+136–143, 145–153, 155, and 157–159 and four pointer producers at 99, 156,
+172, and 173. It uses the same algebra and the prior Common certificate.
+Each guard root matches the entire queued typed guard form; each pointer
+root matches its queued typed sidecar tree. Enumerator supplies the
+iteration-0 BindLet role, local slot, and pre-block occurrence. The
+committed receipt has no typed Enumerator referent at these positions;
+if present, a referent must match the root directly.
+
+Ordinal 99 was already covered by the return-prefix certificate. The
+checker requires whole-tree equality across that overlap before
+counting it once. Thus this cut adds **24 distinct roots**, bringing the
+shared count to **1,035**. The regression rejects substituting another
+true guard or pointer root at the same ordinal, and rejects mismatching
+the already counted return-prefix tree at 99. The pointer producer at
+172 denotes a named-base alias; it does not check allocation bounds
+at 170–171 or the PNVI trailer.
+
+### Binary exponentiation setup
+
+`SharedAlgebra.BinaryPowers.joint` adds the 33 original `binary` roots at
+60–92. The opt-in `capture-typed-profile.sh --enumerator-binary` mode serializes
+those already observed installed roots in Enumerator's typed DAG, using the
+same AST identities as the original batches and pre-block queue. The default
+`--enumerator` receipt is unchanged. The observer neither adds assertions nor
+reads a model for these typed records.
+
+Each root must be the typed equality `__bmc_builtin_bin_exp!0(i) = 2^i`,
+with integer domain and result, for the exact local slot `i` in 0–32.
+The previous algebra leaves all 33 coordinates undefined. A fallback gives
+them their mathematical values and preserves every previously successful
+application; the Lean proof lifts that preservation through the old typed
+DAGs, including the original return. An omitted root or a different true
+power equality at the same slot fails the check. The combined inventory
+has **1,068 distinct ordinals** and still returns `specified_Int 23`.
+
+### Dependency definition grids
+
+`SharedAlgebra.DependencyGrid.joint` adds 108 roots at 178–285: `addr_dep`,
+`data_dep`, and `ctrl_dep`, each over all 36 ordered pairs. It maps the
+upstream action IDs to the rooted typed sites and derives the relation bits
+from the Lean Preexec graph. It separately checks the projected dependency
+producer lists, their complete pair inventory, and each actual installed
+Boolean equality in the order used by Cerberus (positive edges first,
+then the complement). In particular `ctrl_dep(2,4)` holds even though E4
+is inactive. This grid is not a guard-filtered CAT relation.
+
+The opt-in `--enumerator-dependencies` capture mode records those original
+memory-slot ASTs and their pre-block identities in the typed Enumerator DAG.
+The observer does not change installation or read truth from a model.
+The checker compares each full typed tree and evaluates it under the
+source-derived extension, preserving all previously certified values and
+`specified_Int 23`. It rejects dropping the inactive control edge and
+substituting the distinct true `ctrl_dep(2,3)` equality at its slot. The
+shared inventory now has **1,176 distinct ordinals**.
+
+### Remaining queue coverage
+
+The original 1,315-row queue leaves 139 positions outside the joint cut.
+The split below distinguishes known older, separately checked slices from
+positions for which no exact-root truth certificate was identified in
+this inventory. A shape or operand check alone does not count.
+
+| Outside the joint cut | Positions | Separate exact-root checks identified |
+| --- | ---: | --- |
+| 0–59, except 2 and 18 | 58 | No other target setup roots in the selected footprint |
+| 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
+| 176–177 | 2 | None; memory setup |
+| 382–387, 418–423, 466–501 | 48 | No exact-root truth for `aid`, memory-order, or `crit` identified in this inventory |
+| 1312–1314 | 3 | None; PNVI trailer |
+
+No further separately checked exact-root truth slices were identified in
+this inventory. Structure or operand checks are not root truth. This
+coverage is not a total SMT
+interpretation or a proof of full-query SAT, capture authenticity, UB
+extraction, or ordinary admission.

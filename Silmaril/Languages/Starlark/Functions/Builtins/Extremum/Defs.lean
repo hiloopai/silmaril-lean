@@ -18,7 +18,7 @@ inductive ExtremumInput where
 def unpackExtremumKey (kind : ExtremumKind) (seen : Option Lists.Value)
     (keyword : String × Lists.Value) : Except Error (Option Lists.Value) := do
   let (name, value) := keyword
-  if name != "key" then throw (.unexpectedKeyword name)
+  if name != "key" then throw (.extremumUnexpectedKeyword kind name)
   if seen.isSome then throw (.multipleArgumentValues name)
   match value with
   | .function _ | .builtin _ => return some value

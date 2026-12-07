@@ -33,6 +33,15 @@ def f32s : List (BitVec 32) :=
 #guard [0, 12, 13, Render.pPostfix].all fun p => f64s.all fun b => check .f64 p b
 #guard [0, 13].all fun p => f32s.all fun b => check .f32 p b
 
+/-- `seg_frecv_dot`'s content on concrete patterns: a receiver at `pPostfix`, then `.min(x_0)`. -/
+def recvDot (t : Silmaril.Wasm.FloatType) (b : BitVec t.width) : Bool :=
+  match lex (String.ofList (fleafText t Render.pPostfix b) ++ ".min(x_0);").toUTF8 with
+  | .ok ts => (ts.toList.map (·.tok)).take ((fleafKinds t Render.pPostfix b).length + 1) ==
+      fleafKinds t Render.pPostfix b ++ [.dot]
+  | .error _ => false
+
+#guard f64s.all (recvDot .f64) && f32s.all (recvDot .f32)
+
 end
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.FloatLeafText.Tests

@@ -71,7 +71,8 @@ theorem call_wrapper {before rest : List Command} {globals : List String} {calle
   · obtain ⟨binding, bound⟩ := Entry.binds_total [wrapper.parameter] values
     cases binding with
     | error error =>
-      exact ⟨.error (.runtime error) state, .wrapper root site calleeCode related ran (.rejected bound),
+      exact ⟨.error (.runtime ((wrapper.frame root.childId).declaration.bindingError error)) state,
+        .wrapper root site calleeCode related ran (.rejected bound),
         fun _ impossible => nomatch impossible⟩
     | ok assigned =>
       cases bound with

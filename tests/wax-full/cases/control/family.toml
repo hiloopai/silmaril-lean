@@ -38,6 +38,32 @@ covers = ["while", "while-step", "continue", "label"]
 note = "Plain while, and a labelled while with a `: (step)` continue-expression and a continue branch."
 
 [[case]]
+file = "while_step_scope.wax"
+expect = "accept"
+covers = ["while-step", "scope", "label", "continue"]
+note = "An unlabelled step sees body locals, while a labelled stepped body restores its scope before the step and after the while."
+
+[[case]]
+file = "while_step_residual.wax"
+expect = "accept"
+covers = ["while-step", "stack"]
+note = "Reachable values from a body or value-producing step are discarded by the synthetic zero-arity back branch, as in the reference lowering."
+
+[[case]]
+file = "reject_while_label_step_scope.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label"]
+error = "variable 'inner' is not bound"
+note = "A labelled stepped while does not expose body locals to its step expression."
+
+[[case]]
+file = "reject_while_label_step_label.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label", "br"]
+error = "The label 'l' is not bound"
+note = "A labelled stepped while does not expose its body label to its step expression."
+
+[[case]]
 file = "br_table.wax"
 expect = "accept"
 covers = ["br-table", "label", "return"]

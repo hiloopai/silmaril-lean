@@ -143,7 +143,7 @@ theorem compile_nested_body {globals enclosing : List String} (name : String) (p
     compileBody ⟨⟨enclosing, globals, {}⟩, .local⟩ (.define name parameters.source source) seed =
       .ok (⟨.define (fileSlot name) middle.size,
           defaults.flatMap PlainPositionalDefault.reads ++ free.map FreeName.source⟩,
-        middle.push ⟨parameters.signature (defaults.map PlainPositionalDefault.value), locals.map fileSlot, free, body.code⟩) := by
+        middle.push ⟨parameters.signature (defaults.map PlainPositionalDefault.value), locals.map fileSlot, free, body.code, some name⟩) := by
   let parent : BlockContext := ⟨⟨enclosing, globals, {}⟩, .local⟩
   let layout : FunctionLayout := ⟨locals, ⟨(LexicalBlock.mk (parameters.names ++ locals) enclosing globals).context, .local⟩⟩
   have signature : parameters.source =

@@ -9,6 +9,12 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.
 set_option maxRecDepth 4096 in
 theorem ordinals_nodup : ordinals.Nodup := by decide
 
+/-- Collect ordinal/term pairs without changing the denotation of a root. -/
+theorem collect_holds (s : ClockJoint.Slice) (entries : List CatSource.Entry) (x : Extension)
+    (h : ∀ e ∈ entries, ExactRf.Semantics.evalWith (algebra x) s.cat.rf.ast 56 e.term = some (.bool true))
+    (r : Root) (hr : r ∈ collect s entries) : ExactRf.Semantics.evalWith (algebra x) r.ast 56 r.term = some (.bool true) :=
+  collectHolds s entries x h r hr
+
 /-- Build the joint certificate from source checks and three independent
 receipt attachments, without identifying any of their term-table indices. -/
 theorem joint_of_build {n : Nat} {η : Cat.Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}

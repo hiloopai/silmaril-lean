@@ -40,13 +40,21 @@ Next       == move(0, 1) \/ move(3, 0)
 * **Meaning.** The reference formula is the unchanged `safety` of the
   meanings of `Init`, `Next` and the subscript.
 
+* **Calls as operands.** `SpecCallInput` admits `Init` and `Next` that are
+  themselves direct calls, `Start(0, 0) /\ [][Step(0, 1)]_<<x, y>>`: each
+  operand is a name, checked as above, or a call in the scope of the selected
+  definition. A call as `Init` needs a state-level callee
+  (`CallScope.stateCallee`). `SpecCallInput.ofApply` reads a `SpecApply`
+  input with named operands.
+
 `SpecInput` and its certificate are unchanged: `SpecApplyInput.ofSpec`
 extends a safety input with the module's callees, and `Thms` proves that every
 `Spec` certificate is a certificate here with the same reference formula.
 
 The parser, the resolver, the level check and the compiled lowering are
 outside the theorems. See
-`docs/projects/tla-pass-reference.md#safety-specifications-with-calls`.
+`docs/projects/tla-pass-reference.md#safety-specifications-with-calls` and
+`#calls-as-the-specifications-operands`.
 -/
 
 @[expose] public section
@@ -249,5 +257,159 @@ def lowerSpecApplyCertified (registry : CheckedRegistry) (externalLevels : Level
       (DataElab.Temporal.CheckedFormula signature × Option (CertifiedSpecApply registry signature id)) := do
   let formula ← DataElab.Temporal.lowerFormula registry externalLevels signature maxDepth id
   return (formula, certifySpecApply registry id formula)
+
+/-! ## Calls as the specification's operands
+
+`Init` and `Next` of `Init /\ [][Next]_sub` may themselves be direct calls,
+as in `Start(0, 0) /\ [][Step(0, 1)]_<<x, y>>`. Each operand is read by
+`FairApplyInput.actionAt`: a name, checked and denoted as the named bodies
+above, or a call, checked and denoted by the same `CallScope` application in
+the scope of the selected definition. `Init` must be state-level: a call as
+`Init` needs a callee whose body has no prime (`CallScope.stateCallee`). The
+reference formula is the unchanged `safety`. -/
+
+/-- The declaration an operand resolves to: the name, or the callee. -/
+def FairApplyAction.target : FairApplyAction → BindingId
+  | .named id | .call id _ => id
+
+/-- Read `Init /\ [][Next]_sub` from a resolved definition, where `Init` and
+`Next` are each a name or a direct call with state-level actuals
+(`FairApplyInput.actionAt`, so exactly the syntactic arguments, each an
+expression, and no INSTANCE selector). `/\` and `[]` must resolve to the
+built-in operators; the subscript is read as in `SpecInput.parts`. -/
+def SpecCallInput.parts (spec : Input) : Option (FairApplyAction × FairApplyAction × List (Site × Shape)) := do
+  let .infix _ init (.prefix .always (.action .square next subscript)) := spec.body | none
+  let site := spec.home.child .body
+  unless spec.op site.path = some (.logic .and) do none
+  let box := site.child (.operand 1)
+  unless spec.target box.path = some (.builtin (.symbol .prefix "[]")) do none
+  let init ← FairApplyInput.actionAt spec (site.child (.operand 0)) init
+  let bracket := box.child (.operand 0)
+  let next ← FairApplyInput.actionAt spec (bracket.child (.operand 0)) next
+  let subscript ← Input.subscriptAt (bracket.child (.operand 1)) subscript
+  return (init, next, subscript)
+
+/-- `Spec == Init /\ [][Next]_sub` whose operands are names or direct calls,
+with the module's nullary and first-order definitions. -/
+structure SpecCallInput where
+  /-- The selected definition. -/
+  spec : Input
+  init : FairApplyAction
+  next : FairApplyAction
+  /-- The subscript components, each at its own site in `spec`. -/
+  subscript : List (Site × Shape)
+  /-- The nullary definitions of the module, read by `SpecInput.moduleDefinitions`. -/
+  definitions : List (BindingId × Site × Surface.Expr)
+  /-- The first-order definitions of the module, read by `FairApplyInput.moduleCallees`. -/
+  callees : List (BindingId × Site × Nat × Surface.Expr)
+  deriving Repr
+
+/-- The selected definition with its operands and its module's definitions. -/
+def SpecCallInput.ofRegistry (registry : CheckedRegistry) (id : BindingId) : Option SpecCallInput := do
+  let spec ← Input.ofRegistry registry id
+  let (init, next, subscript) ← SpecCallInput.parts spec
+  return ⟨spec, init, next, subscript, SpecInput.moduleDefinitions registry spec.home.moduleId,
+    FairApplyInput.moduleCallees registry spec.home.moduleId⟩
+
+/-- The input as `SpecApply` reads named bodies. Only its definitions, call
+scope and fuel are read here; its `init` and `next` are the operands' targets. -/
+def SpecCallInput.bodies (input : SpecCallInput) : SpecApplyInput :=
+  ⟨⟨input.spec, input.init.target, input.next.target, input.subscript, input.definitions⟩, input.callees⟩
+
+/-- The call scope of the operands: the selected definition and the module's callees. -/
+def SpecCallInput.scope (input : SpecCallInput) : CallScope := ⟨input.spec, input.callees⟩
+
+/-- A `SpecApply` input, whose operands are names, as an input here. -/
+def SpecCallInput.ofApply (input : SpecApplyInput) : SpecCallInput :=
+  ⟨input.safety.spec, .named input.safety.init, .named input.safety.next, input.safety.subscript,
+    input.safety.definitions, input.callees⟩
+
+/-- The callee is recorded and its body is a state-level fragment shape (no prime). -/
+def CallScope.stateCallee (scope : CallScope) (callee : BindingId) : Bool :=
+  match scope.callee callee with
+  | none => false
+  | some (body, _) => (Shape.ofSurface body.body).any Shape.isState
+
+section Check
+
+variable {signature : ExternalSignature}
+
+/-- Check a compiled predicate against an operand: a name as
+`SpecApplyInput.checkDefinition` checks it, a call as `CallScope.checkCall` in
+the operands' scope. With `state`, a call's callee must be state-level. -/
+def SpecCallInput.checkOperand (input : SpecCallInput) (state : Bool) :
+    FairApplyAction → DataElab.Temporal.Predicate signature → Bool
+  | .named id, p => input.bodies.checkDefinition input.bodies.safety.fuel id p
+  | .call callee arguments, p =>
+    (!state || input.scope.stateCallee callee) && input.scope.checkCall callee arguments p
+
+/-- The compiled form is `Init`'s predicate (a state-level operand),
+conjoined with the box of `Next`'s predicate under the subscript's observation. -/
+def SpecCallInput.certifies (input : SpecCallInput) : DataElab.Temporal.Form signature → Bool
+  | .binary .and (.state p) (.alwaysBracket q observation) =>
+    input.checkOperand true input.init p && input.checkOperand false input.next q &&
+      input.spec.checkObservation input.subscript observation
+  | _ => false
+
+end Check
+
+section Meaning
+
+variable {V : Type u} (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+
+/-- The reference meaning of an operand: a name's `SpecApplyInput.denoteDefinition`,
+or a call's `CallScope.denoteCall` in the operands' scope. With `state`, a
+call's callee must be state-level. -/
+noncomputable def SpecCallInput.denoteOperand (input : SpecCallInput) (state : Bool) :
+    FairApplyAction → Option (Meaning V)
+  | .named id => input.bodies.denoteDefinition ops B rigid input.bodies.safety.fuel id
+  | .call callee arguments =>
+    if !state || input.scope.stateCallee callee then input.scope.denoteCall ops B rigid callee arguments
+    else none
+
+/-- The reference meanings of `Init`, `Next` and the subscript. -/
+noncomputable def SpecCallInput.denoteParts (input : SpecCallInput) :
+    Option (Meaning V × Meaning V × List (Meaning V)) := do
+  let init ← input.denoteOperand ops B rigid true input.init
+  let next ← input.denoteOperand ops B rigid false input.next
+  let observation ← input.spec.denoteObservation ops B rigid input.subscript
+  return (init, next, observation)
+
+/-- The reference safety formula of a resolved input. -/
+noncomputable def SpecCallInput.denote (input : SpecCallInput) : Option (Formula (BindingId → V)) :=
+  (input.denoteParts ops B rigid).map fun (init, next, observation) => PassReference.safety B init next observation
+
+/-- The reference safety formula of the definition `id` in a resolved registry. -/
+noncomputable def denoteSpecCall (registry : CheckedRegistry) (id : BindingId) :
+    Option (Formula (BindingId → V)) :=
+  (SpecCallInput.ofRegistry registry id).bind (SpecCallInput.denote ops B rigid)
+
+end Meaning
+
+/-- A compiled formula bound to the resolved input it was selected from, with
+the structural check of its form against that input. -/
+structure CertifiedSpecCall (registry : CheckedRegistry) (signature : ExternalSignature) (id : BindingId) where
+  formula : DataElab.Temporal.CheckedFormula signature
+  input : SpecCallInput
+  selected : SpecCallInput.ofRegistry registry id = some input
+  certified : input.certifies formula.form = true
+
+/-- Check a compiled formula against the definition it was selected from. -/
+def certifySpecCall {signature : ExternalSignature} (registry : CheckedRegistry) (id : BindingId)
+    (formula : DataElab.Temporal.CheckedFormula signature) : Option (CertifiedSpecCall registry signature id) :=
+  match selected : SpecCallInput.ofRegistry registry id with
+  | none => none
+  | some input =>
+    if certified : input.certifies formula.form = true then some ⟨formula, input, selected, certified⟩
+    else none
+
+/-- Run the compiled formula lowering, then check its output. The compiled
+result and its diagnostics are those of `DataElab.Temporal.lowerFormula`. -/
+def lowerSpecCallCertified (registry : CheckedRegistry) (externalLevels : Levels.ExternalLevels)
+    (signature : ExternalSignature) (maxDepth : Nat) (id : BindingId) :
+    Except DataElab.Temporal.Diagnostic
+      (DataElab.Temporal.CheckedFormula signature × Option (CertifiedSpecCall registry signature id)) := do
+  let formula ← DataElab.Temporal.lowerFormula registry externalLevels signature maxDepth id
+  return (formula, certifySpecCall registry id formula)
 
 end Silmaril.Logic.Temporal.TLA.PassReference

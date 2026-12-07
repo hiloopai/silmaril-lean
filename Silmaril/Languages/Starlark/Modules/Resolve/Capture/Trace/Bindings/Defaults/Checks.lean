@@ -165,6 +165,6 @@ private def errorControl (ending : End) (expected : Lists.Error) : Bool :=
 
 #guard errorControl .operand (.indexRange 1 1)
 #guard errorControl .surplus (.arity 3 4)
-#guard errorControl .missing (.missingArguments ["required"])
+#guard errorControl .missing (.namedMissingArguments "pick" ["required"])
 
 end Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Bindings.WithDefaults

@@ -146,7 +146,7 @@ inductive Operand (layout : Layout) where
   | floatSub (operands : Core.Binary64.FloatOperands)
   | floatMul (operands : Core.Binary64.FloatOperands)
   | eqInt (left : NameRead layout) (right : Int)
-  | positiveInt (value : TupleItem layout)
+  | greaterInt (value : TupleItem layout) (threshold : Int)
   | eqText (left : NameRead layout) (right : Core.Text)
   | scalarEquality (left right : NameRead layout)
   | dictionaryEquality (left right : NameRead layout)
@@ -425,11 +425,12 @@ def TupleItem.evalIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layou
   | .read slot => frame.read heap slot
   | .global name => (NameRead.global name).evalIn globals heap frame
 
-/-- A checked positive-integer guard, evaluated once in the reached frame. -/
-def evalPositiveInt (globals : GlobalLookup) (heap : Heap) (frame : Frame layout)
-    (item : TupleItem layout) : Except Failure Value := do
+/-- Read the reached operand once before comparing it with an exact integer.
+A failed lookup keeps its fault; non-integer comparison is outside this profile. -/
+def evalGreaterInt (globals : GlobalLookup) (heap : Heap) (frame : Frame layout)
+    (item : TupleItem layout) (threshold : Int) : Except Failure Value := do
   let .int value ← TupleItem.evalIn globals heap frame item | throw .unsupportedPreparedCall
-  return .bool (decide (0 < value))
+  return .bool (decide (threshold < value))
 
 /-- Read the old binding first and read the right operand once. The exact
 integer check follows both reads; the enclosing store commits on success. -/
@@ -2459,7 +2460,7 @@ def Operand.evalWith {H : Type} (ops : Preparation H) (globals : GlobalLookup) (
   | .floatSub operands => fun heap => withHeap heap (Closure.floatSub operands)
   | .floatMul operands => fun heap => withHeap heap (Closure.floatMul operands)
   | .eqInt left right => readHeap ops fun heap => (left.evalIn globals heap frame).bind (·.equalInt right)
-  | .positiveInt value => readHeap ops (fun heap => evalPositiveInt globals heap frame value)
+  | .greaterInt value threshold => readHeap ops (fun heap => evalGreaterInt globals heap frame value threshold)
   | .eqText left right => readHeap ops fun heap => (left.evalIn globals heap frame).bind (·.compareScalar (.text right))
   | .scalarEquality left right => readHeap ops fun heap => do
     let first ← left.evalIn globals heap frame
@@ -3114,8 +3115,9 @@ inductive EvaluatesIn (globals : GlobalLookup) (frame : Frame layout) :
       EvaluatesIn globals frame heap (.floatSub operands) (withHeap heap (Closure.floatSub operands))
   | floatMul (heap : Heap) (operands : Core.Binary64.FloatOperands) :
       EvaluatesIn globals frame heap (.floatMul operands) (withHeap heap (Closure.floatMul operands))
-  | positiveInt (heap : Heap) (value : TupleItem layout) :
-      EvaluatesIn globals frame heap (.positiveInt value) (withHeap heap (evalPositiveInt globals heap frame value))
+  | greaterInt (heap : Heap) (value : TupleItem layout) (threshold : Int) :
+      EvaluatesIn globals frame heap (.greaterInt value threshold)
+        (withHeap heap (evalGreaterInt globals heap frame value threshold))
   | eqInt (heap : Heap) (left : NameRead layout) (right : Int) :
       EvaluatesIn globals frame heap (.eqInt left right)
         (withHeap heap ((left.evalIn globals heap frame).bind (·.equalInt right)))

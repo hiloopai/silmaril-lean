@@ -59,7 +59,7 @@ private def inspect (id : Builtin) (args : Arguments) : Except Error Lists.Value
 #guard
   let program : Program := #[⟨{ positional := [⟨slot "len", none⟩, ⟨slot "x", none⟩] },
      [slot "r"], [], .seq (call "r" (read "len") { positional := [read "x"] })
-       (.total (.ret (read "r")))⟩]
+       (.total (.ret (read "r"))), none⟩]
   let out := run program (seq [.define (slot "f") 0, set "alias" (.builtin .type),
     call "out" (read "f") { positional := [read "alias", int 0] }]) (frame ["f", "alias", "out"])
   result out = .ok .next ∧ (finishState out).bindingValue (slot "out") = .ok (.string "int") ∧

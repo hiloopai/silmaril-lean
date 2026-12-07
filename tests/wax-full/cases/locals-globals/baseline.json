@@ -33,6 +33,40 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "call_callee_after_args.wax": {
+  "core_bytes": 59,
+  "core_sha256": "af68d67e39cdfa79913967b9d83883d8daf7cd26eff42b95999b8106660e742f",
+  "custom": [
+   [
+    "name",
+    "dbf00ed676557bc678f4067c5b65e7da45c20ca97c49061be3fda02d1bd6c471"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "call_indirect_index_after_args.wax": {
+  "core_bytes": 74,
+  "core_sha256": "2189bc4c6f9fbea9892de8e49eedada240537858f9f8b40b59951a22b00961d0",
+  "custom": [
+   [
+    "name",
+    "08f2ea353787e43aa7d8b08d8c9c50605f108e31e1b5eb75bf758c8808e90e25"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "compound_assign.wax": {
   "core_bytes": 286,
   "core_sha256": "5f6c42453a6f7affbc13feb6d65b25e55a62243fd5844219966de30b83cc5d57",
@@ -200,6 +234,18 @@
  },
  "reject_assign_mismatch.wax": {
   "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_call_arg_order.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_call_callee_write.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_call_indirect_index_write.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
   "exit": 128
  },
  "reject_compound_float_s.wax": {

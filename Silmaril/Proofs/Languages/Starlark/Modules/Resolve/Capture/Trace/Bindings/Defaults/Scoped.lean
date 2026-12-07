@@ -78,7 +78,8 @@ theorem call_scoped {before rest : List Command} {globals : List String} {callee
   · obtain ⟨binding, bound⟩ := Entry.binds_total spec.parameters values
     cases binding with
     | error error =>
-      exact ⟨.error (.runtime error) state, .scopedCall root site calleeCode related ran (.rejected bound),
+      exact ⟨.error (.runtime ((root.plan.frame root.childId).declaration.bindingError error)) state,
+        .scopedCall root site calleeCode related ran (.rejected bound),
         fun _ impossible => nomatch impossible⟩
     | ok assigned =>
       let codes := root.plan.defaultCodes

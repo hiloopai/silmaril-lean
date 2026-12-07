@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Python.Compile.Closure.Body.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LinkedOrder.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LinkedIndex.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ClassCell.Defs
 public import Silmaril.Languages.Python.Core.Closure.Executor.Defs
 
@@ -82,8 +83,14 @@ def define? (scope child : Scope) (name : String) (bases : List Expr) (body : Li
           let ordered ← bases.mapM (base? scope)
           pure (ordered.map Class.BasePart.single, some (Executor.Operand.readGlobal requested))
       | _ => none
+    let fields : Class.Assignments layout ← match body with
+      | .expression (.text points) :: rest => do
+        guard (bases.isEmpty && keywords.isEmpty)
+        let doc ← Core.Text.ofPoints? points
+        pure (("__doc__", .literal (.text doc)) :: (← assignments? child rest))
+      | _ => assignments? child body
     let plan : Class.Plan layout BaseOperand :=
-      ⟨name, ordered, ← assignments? child body, none, metaclass, none, []⟩
+      ⟨name, ordered, fields, none, metaclass, none, []⟩
     return .defineClass (.local 0) plan (.storeGlobal name (.read (.local 0)) done)
 
 /-- Retain a literal Boolean in the ordering slot without broadening
@@ -95,6 +102,24 @@ private def orderingBody? (scope : Scope) (receiver : String) :
     if name == receiver then do
       let store ← Compile.Closure.Body.mutation? scope true statement
       return .mutate store (← orderingBody? scope receiver rest)
+    else none
+  | _ => none
+
+/-- Retain the returned value without validating it until after invocation.
+This does not broaden the ordinary function-body profile. -/
+private def indexBody? (scope : Scope) (receiver : String) :
+    List Stmt → Option (Compile.Closure.Body.Code (Compile.Closure.frameLayout scope))
+  | [.return_ (some (.boolean value))] => some (.ret (.boolean value))
+  | [.return_ (some .none_)] | [.return_ none] => some (.ret .none)
+  | [.return_ (some source)] => do
+    if let some number := integerLiteral? source then return .ret (.integer number)
+    let .name _ := source | none
+    let operand ← (Compile.Closure.Body.lowerExprWith scope true source).toOption
+    return .ret operand.val
+  | (statement@(.assignTargets [.attribute (.name name) _] (.integer _))) :: rest =>
+    if name == receiver then do
+      let store ← Compile.Closure.Body.mutation? scope true statement
+      return .mutate store (← indexBody? scope receiver rest)
     else none
   | _ => none
 
@@ -116,6 +141,9 @@ def defineMethod? (scope : Scope) (child : ScopeTree) (name : String)
         let source ← Compile.Closure.Body.classMethod? body
         if child.scope.access source.name != some .className then none else
           let isPrepare := source.name == "__prepare__"
+          -- Retain the actual checked getter as the class's own method. No
+          -- descriptor access or slot dispatch is performed by publication.
+          let ownGetter := source.name == "__get__" && bases.isEmpty && source.parameters.length == 3
           let base : Option (Option (Compile.Closure.Body.Expr layout)) := match bases with
             | [] => if isPrepare then none else some none
             | [.name key] => if isPrepare || key == "object" then
@@ -125,7 +153,8 @@ def defineMethod? (scope : Scope) (child : ScopeTree) (name : String)
           let (formals, keywords) ← if isPrepare then
               Compile.Closure.Body.hookFormals? 2 method.scope source.parameters
             else if (Class.reserved source.name && source.name != "__init__" &&
-                !LinkedOrder.orderingName source.name) || source.parameters.isEmpty then
+                !LinkedOrder.orderingName source.name && !LinkedIndex.slot source.name && !ownGetter) ||
+                source.parameters.isEmpty then
               none
             else
               ((Compile.Closure.Body.checkParameters method.scope source.parameters).toOption).map
@@ -135,6 +164,9 @@ def defineMethod? (scope : Scope) (child : ScopeTree) (name : String)
           let lowered ← if LinkedOrder.orderingName source.name then do
               let [receiver, _] := source.parameters | none
               orderingBody? method.scope receiver.name source.body
+            else if LinkedIndex.slot source.name then do
+              let receiver :: _ := source.parameters | none
+              indexBody? method.scope receiver.name source.body
             else
               ((Compile.Closure.Body.lowerBodyWith method true 0 source.body).toOption).map Subtype.val
           let plan : Class.Plan layout (Compile.Closure.Body.Expr layout) :=

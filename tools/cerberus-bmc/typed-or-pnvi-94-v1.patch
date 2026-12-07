@@ -1,0 +1,143 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -574,6 +574,38 @@
+             Some ("co-clock-le-zero",a,z)
+         | _ -> None in
+       let pnvi_index = ref false in
++      let pnvi_94 = ref false in
++      let pnvi_access_anchors = lazy (match List.nth_opt p.queue 173, List.nth_opt p.queue 407, List.nth_opt p.queue 413 with
++        | Some a, Some b, Some c -> (match eq a, eq b, eq c with
++          | Some (alias,ptr), Some (_,addr), Some (_,ctor) when base_has alias && base_has addr ->
++              (match Expr.get_args addr, Expr.get_args ctor with
++               | [pointer], [sum] when Expr.equal ptr pointer -> (match Expr.get_args sum with
++                   | [idx;_] when base_has idx -> (match Expr.get_args idx with
++                     | [arg] when Expr.equal arg addr -> Some (alias,addr,idx,ctor)
++                     | _ -> None)
++                   | _ -> None)
++               | _ -> None)
++          | _ -> None)
++        | _ -> None) in
++      let accessor_of head operand e = match Expr.get_args e with
++        | [x] when op e Z3enums.OP_DT_ACCESSOR && FuncDecl.equal (Expr.get_func_decl e) (Expr.get_func_decl head)
++            && Sort.equal (Expr.get_sort e) (Expr.get_sort head) && operand x -> Some x
++        | _ -> None in
++      let pnvi_new_access e = if not !pnvi_94 then None else match Lazy.force pnvi_access_anchors with
++        | Some (alias,addr,idx,ctor) ->
++            let alias_addr a = Stdlib.Option.is_some (accessor_of addr (Expr.equal alias) a) in
++            let alias_idx i = Stdlib.Option.is_some (accessor_of idx alias_addr i) in
++            let rebuild e = match Expr.get_args e with
++              | [x] when op e Z3enums.OP_DT_CONSTRUCTOR &&
++                  FuncDecl.equal (Expr.get_func_decl e) (Expr.get_func_decl ctor) && alias_idx x -> Some x
++              | _ -> None in
++            (match accessor_of addr (Expr.equal alias) e, rebuild e with
++             | Some p,_ -> Some ("pnvi-pointer-address",addr,p)
++             | _,Some i -> Some ("pnvi-address-ctor",ctor,i)
++             | _ -> match accessor_of idx (fun a -> alias_addr a || Stdlib.Option.is_some (rebuild a)) e with
++               | Some a -> Some ("pnvi-address-index",idx,a)
++               | None -> None)
++        | _ -> None in
+       let pnvi_index_head = lazy (match List.nth_opt p.queue 406 with
+         | Some r -> (match eq r with
+           | Some (a,_) -> (match Datatype.get_accessors (Expr.get_sort a) with
+@@ -581,9 +613,10 @@
+           | _ -> None)
+         | _ -> None) in
+       let pnvi_index_args e =
+-        let index x = base_has x && op x Z3enums.OP_DT_ACCESSOR &&
++        let index x = (base_has x && op x Z3enums.OP_DT_ACCESSOR &&
+           Sort.equal (Expr.get_sort x) integer_sort && (match Lazy.force pnvi_index_head with
+-            | Some d -> FuncDecl.equal d (Expr.get_func_decl x) | _ -> false) in
++            | Some d -> FuncDecl.equal d (Expr.get_func_decl x) | _ -> false)) ||
++          (match pnvi_new_access x with Some ("pnvi-address-index",_,_) -> true | _ -> false) in
+         let mul x = match Expr.get_args x with
+           | [m;y] when op x Z3enums.OP_MUL && numeral_is (-1) m && index y -> Some (m,y)
+           | _ -> None in
+@@ -697,7 +730,7 @@
+         else None in
+       let rec representable e = base_has e || proof_null e || Stdlib.Option.is_some (proof_getter e) ||
+         Stdlib.Option.is_some (event_tester e) || Stdlib.Option.is_some (clock_args Z3enums.OP_LE e) ||
+-        Stdlib.Option.is_some (linear_args e) ||
++        Stdlib.Option.is_some (linear_args e) || Stdlib.Option.is_some (pnvi_new_access e) ||
+         Boolean.is_bool e && (match eq e with
+         | Some (l,r) -> if !scope then representable l && representable r else base_has l && base_has r
+         | None -> Stdlib.Option.is_some (connective e) && List.for_all representable (Expr.get_args e)) in
+@@ -707,7 +740,8 @@
+           | Some (k,x) when Expr.equal x e -> k
+           | None ->
+               let tag, children = if proof_null e then "pnvi-null", [] else
+-                match event_tester e, clock_args Z3enums.OP_LE e, linear_args e with
++                match event_tester e, clock_args Z3enums.OP_LE e,
++                  (match linear_args e with None -> pnvi_new_access e | r -> r) with
+                 | Some (i,x), _, _ -> "event-test", [i;term x]
+                 | _, Some (l,r), _ -> let x = term l in let y = term r in "clock-le", [x;y]
+                 | _, _, Some (tag,l,r) -> let x = term l in let y = term r in tag, [x;y]
+@@ -760,6 +794,56 @@
+                         | _ -> None in
+                       Stdlib.Option.map (sprintf "(bool-congr%s)") (align ls rs ps) in
+                 let selected = match FuncDecl.get_decl_kind (Expr.get_func_decl e), parents with
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && ord = 94 && op c Z3enums.OP_OR ->
++                      let pair tag e = match pnvi_index_args e with
++                        | Some (k,d,_) when k = tag -> (match pnvi_index_args d with
++                           | Some ("pnvi-index-add",a,prod) -> (match pnvi_index_args prod with
++                               | Some ("pnvi-index-mul",_,b) -> Some (a,b) | _ -> None)
++                           | _ -> None)
++                        | _ -> None in
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
++                       | [FuncDecl.Parameter.P_Sym s], [first;second;result] when Z3.Symbol.to_string s = "arith" ->
++                           (match unary_not first, unary_not second, pair "pnvi-index-ge" result with
++                            | Some first, Some second, Some (a,b) ->
++                                (match pair "pnvi-index-ge" first, pair "pnvi-index-le" second with
++                                 | Some (a',p), Some (b',p') when same a a' && same b b' && same p p' ->
++                                     let a = term a in let b = term b in let p = term p in
++                                     Some (sprintf "(pnvi-difference-order %d %d %d)" a b p)
++                                 | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && ord = 96 && op c Z3enums.OP_OR ->
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
++                       | [FuncDecl.Parameter.P_Sym s; FuncDecl.Parameter.P_Sym t], [neg;le]
++                         when Z3.Symbol.to_string s = "arith" && Z3.Symbol.to_string t = "triangle-eq" ->
++                           (match unary_not neg, pnvi_index_args le with
++                            | Some equality, Some ("pnvi-index-le",d,_) ->
++                                (match eq equality, pnvi_index_args d with
++                                 | Some (a,b), Some ("pnvi-index-add",a',prod) when same a a' ->
++                                     (match pnvi_index_args prod with
++                                      | Some ("pnvi-index-mul",_,b') when same b b' ->
++                                          let x = term a in let y = term b in
++                                          Some (sprintf "(pnvi-index-triangle-le %d %d)" x y)
++                                      | _ -> None)
++                                 | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && (ord = 105 || ord = 107) ->
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), eq c with
++                       | [FuncDecl.Parameter.P_Sym s], Some (l,r) when Z3.Symbol.to_string s = "datatype" ->
++                           (match pnvi_new_access l, pnvi_new_access r with
++                            | Some ("pnvi-pointer-address",_,_), Some ("pnvi-address-ctor",_,i) when ord = 105 ->
++                                (match pnvi_new_access i with
++                                 | Some ("pnvi-address-index",_,a) when same l a ->
++                                     Some (sprintf "(pnvi-address-eta %d)" (term l))
++                                 | _ -> None)
++                            | Some ("pnvi-address-index",_,_), Some ("pnvi-address-index",_,a) when ord = 107 ->
++                                (match pnvi_new_access a with
++                                 | Some ("pnvi-address-ctor",_,i) when same l i ->
++                                     Some (sprintf "(pnvi-address-index-ctor %d)" (term l))
++                                 | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_TH_LEMMA, [] when !co_join && op c Z3enums.OP_OR && List.length (Expr.get_args c) = 2 ->
+                       (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
+                        | [FuncDecl.Parameter.P_Sym s; FuncDecl.Parameter.P_Sym t], [neg;bound]
+@@ -1035,7 +1119,11 @@
+                        select 131;
+                        if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_83" = Some "1" then begin
+                          pnvi_index := true;
+-                         List.iter select [83;88;90;92;82]
++                         List.iter select [83;88;90;92;82];
++                         if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_94" = Some "1" then begin
++                           pnvi_94 := true;
++                           List.iter select [94;96;105;106]
++                         end
+                        end
+                      end
+                    end

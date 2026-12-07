@@ -2893,6 +2893,25 @@ No positionals faults before keyword checks. Only `key` is accepted, and
 explicit `None` is not a callable. Keywords are checked in received order,
 before acquiring the source; an empty source never calls the key.
 
+A reached unknown keyword produces `.extremumUnexpectedKeyword` with the
+builtin identity and the original name. Explicit `catch` projects the pinned
+Go message for ASCII identifier spellings of at most 256 bytes, including
+names delivered by `**`. The optional ` (did you mean key?)` suffix is not a
+binding rule: only literal `key` is accepted. Under the admitted spelling
+profile, folding lowercases ASCII and drops underscores. The suffix is present
+exactly when the unit-cost edit distance to `key` is **strictly** less than
+`(folded byte length + 1) / 2`. Only folded lengths three through five can
+satisfy this test; at most two edits are examined. The rule does not use the
+Go message as input. Other name spellings and lengths are still typed but
+unprojected, as are unrelated arity, type, expansion and keyword faults.
+Go's spelling helper also folds Unicode and compares the resulting UTF-8 bytes.
+
+The [keyword contracts](../../Silmaril/Languages/Starlark/Functions/Builtins/Extremum/Keyword/Thms.lean)
+characterize the bounded edit test, the first unknown keyword after successful
+binding of its prefix, and the exact expanded caller state on rejection.
+The fault occurs before acquiring an iterator or calling a key; lowering
+preserves the reached effects and does not write the destination.
+
 The [pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L699-L766)
 advances once, calls the key once if supplied, and immediately compares the
 new key on the left against the saved incumbent key (`<` for `min`, `>`

@@ -93,7 +93,7 @@ theorem mixed_definition (parent : BlockContext) (name : String) (parameters loc
       compileBody parent (.define name (.required parameters) body.statement) program =
         .ok (⟨.define (fileSlot name) program.size, free.map FreeName.source⟩,
           program.push ⟨requiredSignature parameters, locals.map fileSlot, free,
-            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned)⟩) :=
+            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned), some name⟩) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.mixed_definition parent name parameters locals body localDecls
     targetProfile rhsProfile returnProfile program next assignment returned returnReads assigned resolvedReturn
 
@@ -119,7 +119,7 @@ theorem mixed_definition_linked (parent : BlockContext) (name : String) (paramet
       compileBody parent (.define name (.required parameters) body.statement) program =
         .ok (⟨.define (fileSlot name) program.size, free.map FreeName.source⟩,
           program.push ⟨requiredSignature parameters, locals.map fileSlot, free,
-            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned)⟩) :=
+            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned), some name⟩) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.mixed_definition_linked parent name parameters locals body localDecls
     targetProfile rhsProfile returnProfile program next assignment returned returnReads assigned resolvedReturn
 
@@ -164,7 +164,7 @@ theorem activate_selected (parent : BlockContext) (parameters locals : List Stri
     (captures : List Lists.Capture) (capture : Lists.Capture)
     (installed : Installs owner free captures) (arguments : List (Binding × Lists.Value))
     (found : captures.find? (fun entry => entry.binding == capture.binding) = some capture) :
-    (activate current ⟨requiredSignature parameters, locals.map fileSlot, free, code⟩ captures arguments).slots
+    (activate current ⟨requiredSignature parameters, locals.map fileSlot, free, code, none⟩ captures arguments).slots
       capture.binding = some (.captured capture.address capture.localCell) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.activate_selected parent parameters locals selected
     owner current code captures capture installed arguments found

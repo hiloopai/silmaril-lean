@@ -89,7 +89,8 @@ theorem call_body {before rest : List Command} {globals : List String} {callee d
   · obtain ⟨binding, bound⟩ := Defaults.binds_total (definition.parameters.slots saved.values) values
     cases binding with
     | error error =>
-      exact ⟨.error (.runtime error) state, .bodyCall saved site calleeCode related ran (.rejected bound),
+      exact ⟨.error (.runtime ((saved.plan.declaration saved.codes).bindingError error)) state,
+        .bodyCall saved site calleeCode related ran (.rejected bound),
         fun _ impossible => nomatch impossible⟩
     | ok assigned =>
       let active := activate state (saved.plan.declaration saved.codes) saved.captures assigned

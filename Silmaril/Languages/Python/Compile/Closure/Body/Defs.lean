@@ -46,7 +46,7 @@ inductive Expr (layout : Core.Closure.Layout) where
   | stockObjectNe (left right : Expr layout)
   /-- Equality against an integer literal in a message-free assertion. -/
   | eqInt (left : Expr layout) (right : Int)
-  | positiveInt (value : TupleItem layout)
+  | greaterInt (value : TupleItem layout) (threshold : Int)
   | preparedNext (callee input : TupleItem layout)
   | eqText (left : Expr layout) (right : Core.Text)
   | eqTuple (left : Expr layout) (right : List (TupleItem layout))
@@ -1127,7 +1127,7 @@ inductive BranchTest (scope : Scope) : Source.Expr → Expr (frameLayout scope) 
   | equal {left right value} (read : ExprTranslation scope (.comparison (.name left) [(.eq, .name right)]) value) :
       BranchTest scope (.comparison (.name left) [(.eq, .name right)]) value
   | positive {name value} (read : TupleItemTranslation scope (.name name) value) :
-      BranchTest scope (.comparison (.name name) [(.gt, .integer 0)]) (.positiveInt value)
+      BranchTest scope (.comparison (.name name) [(.gt, .integer 0)]) (.greaterInt value 0)
 
 def branchTest (scope : Scope) (allowGlobals : Bool) :
     (source : Source.Expr) → Except Error {input // BranchTest scope source input}
@@ -1137,7 +1137,7 @@ def branchTest (scope : Scope) (allowGlobals : Bool) :
     (lowerExprWith scope allowGlobals (.comparison (.name left) [(.eq, .name right)])).map fun item =>
       ⟨item.val, .equal item.property⟩
   | .comparison (.name name) [(.gt, .integer 0)] =>
-    (lowerNameRead scope allowGlobals name).map fun item => ⟨.positiveInt item.val, .positive item.property⟩
+    (lowerNameRead scope allowGlobals name).map fun item => ⟨.greaterInt item.val 0, .positive item.property⟩
   | _ => .error .bodyShape
 
 inductive ParallelTargets (scope : Scope) :
@@ -1425,6 +1425,11 @@ inductive Translation : (tree : ScopeTree) → Nat → List Source.Stmt →
       (tail : Translation tree index rest next) :
       Translation tree index (.assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest)
         (.assert (.eqInt left right) next)
+  | assertGreaterInt {tree index name left threshold rest next}
+      (read : TupleItemTranslation tree.scope (.name name) left)
+      (tail : Translation tree index rest next) :
+      Translation tree index (.assert_ (.comparison (.name name) [(.gt, .integer threshold)]) none :: rest)
+        (.assert (.greaterInt left threshold) next)
   | assertEqText {tree index name points rest left right next}
       (translated : ExprTranslation tree.scope (.name name) left)
       (decoded : Core.Text.ofPoints? points = some right)
@@ -1626,6 +1631,11 @@ private def lowerOrdinaryBody (tree : ScopeTree) (allowGlobals : Bool)
     let left ← lowerExprWith tree.scope allowGlobals (.name name)
     let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
     return ⟨.assert (.eqInt left.val right) tail.val, .assertEqInt left.property tail.property⟩
+  | .assert_ (.comparison (.name name) [(.gt, .integer threshold)]) none :: rest => do
+    let left ← lowerNameRead tree.scope allowGlobals name
+    let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
+    return ⟨.assert (.greaterInt left.val threshold) tail.val,
+      .assertGreaterInt left.property tail.property⟩
   | .assert_ (.comparison (.name name) [(.eq, .text points)]) none :: rest => do
     let left ← lowerExprWith tree.scope allowGlobals (.name name)
     match decoded : Core.Text.ofPoints? points with

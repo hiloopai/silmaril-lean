@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Extremum.Keyword.Defs
 
 @[expose] public section
 
@@ -57,6 +58,15 @@ def errorBytes? : Error → Option (Array UInt8)
   | .bytesMembershipRange value =>
     some s!"int in bytes: {value} out of range (want value in unsigned 8-bit range)".toUTF8.data
   | .ordBytesLength bytes => some s!"ord: bytes has length {bytes}, want 1".toUTF8.data
+  | .extremumUnexpectedKeyword kind name => ExtremumKeyword.display kind name
+  | .namedMissingArguments name [parameter] =>
+    some s!"function {name} missing 1 argument ({parameter})".toUTF8.data
+  | .namedMissingArguments name (first :: second :: rest) =>
+    let parameters := first :: second :: rest
+    some s!"function {name} missing {parameters.length} arguments ({String.intercalate ", " parameters})".toUTF8.data
+  | .namedDuplicateArgument name parameter =>
+    some (s!"function {name} got multiple values for parameter ".toUTF8.data ++
+      (quoteStringBytes parameter.toUTF8).toArray)
   | .frozenListAppend _ => some "append: cannot append to frozen list".toUTF8.data
   | .bytesAssignmentTarget => some "bytes value does not support item assignment".toUTF8.data
   | .bytesIndexRange i 0 => some s!"index {i} out of range: empty bytes".toUTF8.data

@@ -158,7 +158,7 @@ theorem wrapper_prepare_saved {importName aliases globals}
     (source : Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Binds (relay.parameters.slots record.defaults) actuals result) :
     prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (relay.site.declaration.bindingError error) state
       | .ok assigned => .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
         (activate state relay.site.declaration record.captures assigned) := by
   have count : (relay.defaults.map PlainPositionalDefault.value).length = relay.parameters.optional.length := by
@@ -180,7 +180,7 @@ theorem wrapper_prepare_named {importName aliases globals}
     (binding : SiteBinding relay.site record.defaults actual result) :
     prepareExpanded program available actual (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (relay.site.declaration.bindingError error) state
       | .ok assigned => .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
         (activate state relay.site.declaration record.captures assigned.named) := by
   have prepared := prepare_exact relay.site program available id permitted found record actual binding
@@ -208,7 +208,7 @@ theorem wrapper_prepare_varargs {importName aliases globals}
     (actual : Actual) {result : Except Lists.Error BoundArguments}
     (binding : SiteBinding relay.site record.defaults actual result) :
     match result with
-    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .error error => prepareExpanded program available actual (.function address) state = .error (relay.site.declaration.bindingError error) state
     | .ok bound =>
       let surplus := actual.positional.drop relay.site.declaration.signature.positional.length
       let assigned := (fileSlot collector, .tuple state.heap.size) :: bound.named
@@ -244,7 +244,7 @@ theorem wrapper_prepare_kwargs {importName aliases globals}
     (actual : Actual) {result : Except Lists.Error BoundArguments}
     (binding : SiteBinding relay.site record.defaults actual result) :
     match result with
-    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .error error => prepareExpanded program available actual (.function address) state = .error (relay.site.declaration.bindingError error) state
     | .ok bound =>
       let signature := relay.site.declaration.signature
       let extras := actual.keywords.filter (fun (name, _) =>

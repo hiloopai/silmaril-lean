@@ -1126,6 +1126,46 @@ correspondence shares normalized elaboration and inherits finite
 declaration descent. Quotation and field leaves remain separate.
 [Theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean)
 
+### Duplicate arguments of named functions
+
+A linked named `def` retains its defining name in the declaration. Aliasing
+or importing the function does not change that name. After the callee,
+operands and expansions succeed, the existing binder rejects excess
+positional arguments first, then processes keywords in order (explicit
+keywords before `**` entries), then fills defaults and checks for missing
+parameters. A duplicate can hit either an already-bound formal or a repeated
+surplus `**kwargs` key. Its key is matched exactly, not by spelling similarity.
+
+Only a duplicate at this named declaration boundary receives
+`.namedDuplicateArgument`. The call still fails before packing or entering
+its body and retains every reached effect. Explicit `catch` can observe
+`function NAME got multiple values for parameter "KEY"`, with ordinary Go
+string quoting for the key. Anonymous/synthetic declarations without a source
+name, builtins, and expansion failures keep their existing errors. See
+[direct and staged agreement](../../Silmaril/Languages/Starlark/Functions/NamedDuplicateArgument/Thms.lean).
+
+A reached `.missingArguments` from that same binder becomes
+`.namedMissingArguments` for a named declaration. The list contains the
+unfilled required positional and keyword-only names in declaration order,
+after checking surplus positional arguments, binding the expanded keywords
+in order, and consulting the stored defaults. Duplicate and unexpected
+keywords can therefore win even if a required parameter is absent. Neither
+`*args` nor `**kwargs` is a required parameter. The display uses the original
+`def` name even through an alias: `function NAME missing 1 argument (x)` or
+`function NAME missing N arguments (x, y, ...)`. Names are not quoted, and
+explicit `catch` returns the bytes only within its existing size bound.
+
+The checked call fails without packing either collector or activating a
+frame or executing its body. Its direct execution returns the reached
+operand/expansion state; lowering preserves it up to scratch and leaves an
+assignment destination untouched. See the
+[binder and call contracts](../../Silmaril/Languages/Starlark/Functions/NamedMissingArguments/Thms.lean).
+Pinned Go `starlark/eval.go:setArgs` uses the same name order and grammar
+but may allocate internal frame storage before rejecting and also formats
+anonymous-function failures. This slice does not project anonymous or
+builtin missing-argument errors, invalid expansion, arity, or unexpected
+keywords, and does not widen the source identifier profile.
+
 ## Nested expression lowering
 
 `Lowering.lower` compiles resolved expressions to a `Body` and a list of

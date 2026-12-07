@@ -151,4 +151,88 @@ theorem seg_fleaf {src : LexSource} {pre post : List Char} {c : Char} :
         (Silmaril.Wasm.Wax.Full.LexInt.RunSeg.seq s1 s2 (by simp)) s3 (by simp; omega)).congr
         rfl (by simp; omega) rfl (by simp [floatSignedKinds])⟩
 
+/-! ## A float magnitude before `.` -/
+
+open Silmaril.Proofs.Wasm.Wax.Full.LexInt in
+/-- **One production step** reads a float magnitude of every class before `.`. A hex float ends
+with its exponent digits (`step_hex_num`, `NumStop '.'`), `inf` is not continued by `.`
+(`idCont`), and a NaN payload ends at `.` (`HexStop`). -/
+theorem step_floatMag_dot (e m bits : Nat) {src : LexSource} {pre post : List Char}
+    (h : src.chars.toList = pre ++ (Decompile.Convert.floatMagnitude e m bits).toList ++
+      '.' :: post) :
+    Lex.step src pre.length =
+      .ok (some ⟨floatMagTok (Decompile.Convert.floatMagnitude e m bits),
+        src.loc pre.length (pre.length + (Decompile.Convert.floatMagnitude e m bits).length)⟩,
+        pre.length + (Decompile.Convert.floatMagnitude e m bits).length) := by
+  generalize hmag : Decompile.Convert.floatMagnitude e m bits = mag at h ⊢
+  have hshape := Silmaril.Proofs.Wasm.Wax.Full.LexInt.Float.floatMagnitude_shape e m bits
+  simp only [hmag] at hshape
+  rcases hshape with rfl | ⟨hs, hhs, hm⟩ | ⟨H, F, E, sg, hsh, hm⟩
+  · have := Float.step_inf (src := src) (pre := pre) (post := post) (c := '.') (by simpa using h)
+      (by decide)
+    have hl : "inf".length = 3 := by decide
+    simpa [floatMagTok, hl] using this
+  · have hne : mag ≠ "inf" := by
+      rintro rfl; simp at hm
+    rw [hm] at h
+    have := Float.step_nan hhs (by decide) h
+    have hl : mag.length = 6 + hs.length := by
+      rw [← String.length_toList, hm]; simp; omega
+    have hs' : String.ofList ("nan:0x".toList ++ hs) = mag := by
+      rw [← hm, String.ofList_toList]
+    rw [hs', ← hl] at this
+    simpa [floatMagTok, hne] using this
+  · have hne : mag ≠ "inf" := by
+      rintro rfl; simp [hexText] at hm
+    rw [hm] at h
+    have := Float.step_hex_num hsh (show NumStop '.' from ⟨by decide, by decide⟩) h
+    have hl : mag.length = (hexText H F E sg).length := by
+      rw [← String.length_toList, hm]
+    have hs' : String.ofList (hexText H F E sg) = mag := by
+      rw [← hm, String.ofList_toList]
+    rw [hs', ← hl] at this
+    simpa [floatMagTok, hne] using this
+
+/-- **A float magnitude before `.`**, as a one-token segment. -/
+theorem seg_floatLit_dot (e m bits : Nat) {src : LexSource} {pre post : List Char}
+    (h : src.chars.toList = pre ++ (Decompile.Convert.floatMagnitude e m bits).toList ++
+      '.' :: post) :
+    RunSeg src pre.length (pre.length + (Decompile.Convert.floatMagnitude e m bits).length) 1
+      [floatMagTok (Decompile.Convert.floatMagnitude e m bits)] := by
+  refine Silmaril.Wasm.Wax.Full.LexInt.RunSeg.tok (step_floatMag_dot e m bits h) ?_ ?_
+  · have := Silmaril.Proofs.Wasm.Wax.Full.LexInt.Float.floatMag_head e m bits
+    obtain ⟨d, r, hd, -⟩ := this
+    have : 0 < (Decompile.Convert.floatMagnitude e m bits).length := by
+      rw [← String.length_toList, hd]; simp
+    omega
+  · simp only [floatMagTok]; split <;> simp
+
+/-- **A float method receiver before `.`**: production `lex` reads `fleafText t pPostfix b`, then
+`.`, as exactly `fleafKinds t pPostfix b`. The parenthesized receivers are `seg_fleaf`. A bare
+nonnegative `f64` receiver is `seg_floatLit_dot`. -/
+theorem seg_frecv_dot {src : LexSource} {pre post : List Char} (t : Silmaril.Wasm.FloatType)
+    (b : BitVec t.width)
+    (h : src.chars.toList = pre ++ fleafText t Render.pPostfix b ++ '.' :: post) :
+    ∃ n, RunSeg src pre.length (pre.length + (fleafText t Render.pPostfix b).length) n
+      (fleafKinds t Render.pPostfix b) := by
+  cases hp : fleafParen t Render.pPostfix b with
+  | true => exact seg_fleaf t Render.pPostfix b h (.inr (.inr (.inr ⟨hp, rfl⟩)))
+  | false =>
+    cases t with
+    | f32 => simp [fleafParen] at hp
+    | f64 =>
+      have hneg : floatNeg 11 52 b.toNat = false := by
+        simpa [fleafParen, Render.pPostfix] using hp
+      have hmag : floatMag 11 52 b.toNat =
+          Decompile.Convert.floatMagnitude 11 52 (b.toNat % 2 ^ (11 + 52)) := rfl
+      have ht : fleafText .f64 Render.pPostfix b =
+          (Decompile.Convert.floatMagnitude 11 52 (b.toNat % 2 ^ (11 + 52))).toList := by
+        simp [fleafText, hp, hneg, hmag]
+      have hk : fleafKinds .f64 Render.pPostfix b =
+          [floatMagTok (Decompile.Convert.floatMagnitude 11 52 (b.toNat % 2 ^ (11 + 52)))] := by
+        simp [fleafKinds, hp, hneg, hmag, floatSignedKinds]
+      rw [ht] at h ⊢
+      rw [hk]
+      exact ⟨1, seg_floatLit_dot 11 52 _ h⟩
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.FloatLeafText

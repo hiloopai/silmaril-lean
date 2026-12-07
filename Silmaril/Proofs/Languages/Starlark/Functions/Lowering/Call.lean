@@ -1021,7 +1021,7 @@ private theorem prepare_frame (program : Program) (available : List DeclarationI
       | some declaration =>
         by_cases permitted : closure.declaration ∈ available
         · simp only [dite_eq_left permitted, EStateM.bind]
-          let bound := bindArguments declaration.signature closure.defaults actual
+          let bound := declaration.bind closure.defaults actual
           have kept := frameFromExcept bound u f
           change fromExcept bound (rebind u f) = _ at kept
           rw [kept]
@@ -1057,7 +1057,7 @@ private theorem prepare_scope (program : Program) (available : List DeclarationI
         by_cases permitted : closure.declaration ∈ available
         · simp only [dite_eq_left permitted]
           simp only [EStateM.bind]
-          cases boundResult : bindArguments declaration.signature closure.defaults actual with
+          cases boundResult : declaration.bind closure.defaults actual with
           | error => exact kept
           | ok bound =>
             simp only [fromExcept, pure, EStateM.pure]

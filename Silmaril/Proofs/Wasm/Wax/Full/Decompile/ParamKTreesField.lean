@@ -13,8 +13,10 @@ public import Silmaril.Encoding.Unicode
 * `exports_k`: the export atom's bytes decode (`Unicode.utf8?`) to exactly the name.
 * `params_k`, `results_k`, `index_tyNum`, `typeUse_k`: the numeric type use `(type $t_k)` with
   the two named parameters.
-* `func_k`, `inlineImport_k`, `field_k`: the production `field?` dispatch to the plain `func?`,
-  whose body is read by `kexpr_srcToks`.
+* `func_gen`, `field_gen`: the plain `func?` and the production `field?` dispatch, for any body
+  that `header?` splits off and `Source.expr?` reads as the code, and that is no inline import.
+* `func_k`, `inlineImport_k`, `field_k`: their instances for the flat body, read by
+  `kexpr_srcToks`.
 * `srcToks_quiet`, `hint_k`: the hint pass.
 * `field_kFnTree`, `hint_kFnTree`: the same on the document's field `kFnTree`.
 -/
@@ -127,27 +129,30 @@ theorem typeUse_k (I : IdCtx) (ts : List (Option String)) (i : Nat) (f : KFn) (n
   simp only [list_listOf]
   simp [hi, hF, hok, Source.ensure]
 
-/-- **The plain function field.** `Source.func?` reads function `i`'s field as its declarations.
-Source checks (hypotheses): the type names and type `tyNum f.1` of `I` (`hT`, `hFT`), no
-enclosing locals (`hL`), the function names `kFuncNames n` with `n ≤ 2^32` (`hFn`, `hn`), every
-call below `n` (`hc`), and the parameters' context well formed (`hOk`). -/
-theorem func_k (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (name : String)
+/-- **The plain function field, for any body** `xs` that `header? "func"` splits off (`hh`) and
+that `Source.expr?` reads as `f.2.code` in the parameters' context with the function names
+`kFuncNames n` (`hx`). The other source checks are `func_k`'s. -/
+theorem func_gen (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (name : String)
+    (xs : List SExp)
+    (hh : Source.header? "func" (listOf (kFnHead i f name ++ xs)) =
+      some (kFuncHeader i f name xs))
+    (hxs : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] → J.funcs = kFuncNames n →
+      (Source.expr? J xs).map Subtype.val = some f.2.code)
     (hT : I.types = some "t_0" :: some "t_1" :: ts)
     (hFT : functionType? I (tyIdx f.1) =
       some ⟨[.num (.int f.1), .num (.int f.1)], [.num (.int f.1)]⟩)
-    (hL : I.locals = []) (hFn : I.funcs = kFuncNames n) (hn : n ≤ 2 ^ 32)
-    (hc : f.2.callsBelow n = true) (hOk : (I ++ { locals := [some "x_0", some "x_1"] }).Ok) :
-    (Source.func? I (listOf (kFnHead i f name ++ f.2.srcToks))).map Subtype.val =
+    (hL : I.locals = []) (hFn : I.funcs = kFuncNames n)
+    (hOk : (I ++ { locals := [some "x_0", some "x_1"] }).Ok) :
+    (Source.func? I (listOf (kFnHead i f name ++ xs))).map Subtype.val =
       some (kFnDecls f name, { funcs := [some (Convert.funcName i)] }, []) := by
-  have hh := srcToks_head f.2
   obtain ⟨⟨_, pn⟩, hnm, hnv⟩ := Option.map_eq_some_iff.mp (exports_k name)
   change _ = [name] at hnv
   subst hnv
   obtain ⟨⟨ti, tp, tus, tsd⟩, htu, htuv⟩ :=
-    Option.map_eq_some_iff.mp (typeUse_k I ts i f name f.2.srcToks hT hFT)
+    Option.map_eq_some_iff.mp (typeUse_k I ts i f name xs hT hFT)
   simp only [Prod.mk.injEq] at htuv
   obtain ⟨rfl, rfl, rfl⟩ := htuv
-  have hls : Source.concat? (Source.local? I) (kFuncHeader i f name f.2.srcToks).locals =
+  have hls : Source.concat? (Source.local? I) (kFuncHeader i f name xs).locals =
       some ⟨[], ⟨[], .nil, rfl, by decide⟩⟩ := rfl
   have hJL : (I ++ { locals := [some "x_0", some "x_1"] ++
                 List.map Prod.snd ([] : List (Wasm.ValType × Option String)) }).locals =
@@ -159,25 +164,40 @@ theorem func_k (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (na
       kFuncNames n := by
     change I.funcs ++ [] = _
     rw [hFn, List.append_nil]
-  obtain ⟨⟨v, pd⟩, hd, hv⟩ := Option.map_eq_some_iff.mp (kexpr_srcToks _ hJL n hJF hn f.2 hc)
+  obtain ⟨⟨v, pd⟩, hd, hv⟩ := Option.map_eq_some_iff.mp (hxs _ hJL hJF)
   change v = f.2.code at hv
   subst v
   have hd' : Source.expr?
       (I ++ { locals := [some "x_0", some "x_1"] ++
                 List.map Prod.snd ([] : List (Wasm.ValType × Option String)) })
-      (kFuncHeader i f name f.2.srcToks).body = some ⟨f.2.code, pd⟩ := hd
-  have hnm' : Source.exports? (kFuncHeader i f name f.2.srcToks).exports = some ⟨[name], pn⟩ :=
+      (kFuncHeader i f name xs).body = some ⟨f.2.code, pd⟩ := hd
+  have hnm' : Source.exports? (kFuncHeader i f name xs).exports = some ⟨[name], pn⟩ :=
     hnm
-  simp only [Source.func?, header_k i f name f.2.srcToks hh, Option.bind_eq_bind,
+  simp only [Source.func?, hh, Option.bind_eq_bind,
     Option.bind_some, hnm', htu, hls, List.map_nil, List.append_nil, hOk, dite_true]
-  have hx : listOf (kFnHead i f name ++ f.2.srcToks) = Wasm.Text.L (.atom (.sym "func") ::
-      (Source.idSyntax (kFuncHeader i f name f.2.srcToks).name ++
-        (kFuncHeader i f name f.2.srcToks).exports ++
-        (kFuncHeader i f name f.2.srcToks).typeSyntax ++
-        (kFuncHeader i f name f.2.srcToks).locals ++
-        (kFuncHeader i f name f.2.srcToks).body)) := rfl
+  have hx : listOf (kFnHead i f name ++ xs) = Wasm.Text.L (.atom (.sym "func") ::
+      (Source.idSyntax (kFuncHeader i f name xs).name ++
+        (kFuncHeader i f name xs).exports ++
+        (kFuncHeader i f name xs).typeSyntax ++
+        (kFuncHeader i f name xs).locals ++
+        (kFuncHeader i f name xs).body)) := rfl
   simp only [hd', hx, dite_true, Option.bind, Option.map]
   rfl
+
+/-- **The plain function field.** `Source.func?` reads function `i`'s field as its declarations.
+Source checks (hypotheses): the type names and type `tyNum f.1` of `I` (`hT`, `hFT`), no
+enclosing locals (`hL`), the function names `kFuncNames n` with `n ≤ 2^32` (`hFn`, `hn`), every
+call below `n` (`hc`), and the parameters' context well formed (`hOk`). -/
+theorem func_k (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (name : String)
+    (hT : I.types = some "t_0" :: some "t_1" :: ts)
+    (hFT : functionType? I (tyIdx f.1) =
+      some ⟨[.num (.int f.1), .num (.int f.1)], [.num (.int f.1)]⟩)
+    (hL : I.locals = []) (hFn : I.funcs = kFuncNames n) (hn : n ≤ 2 ^ 32)
+    (hc : f.2.callsBelow n = true) (hOk : (I ++ { locals := [some "x_0", some "x_1"] }).Ok) :
+    (Source.func? I (listOf (kFnHead i f name ++ f.2.srcToks))).map Subtype.val =
+      some (kFnDecls f name, { funcs := [some (Convert.funcName i)] }, []) :=
+  func_gen I ts n i f name f.2.srcToks (header_k i f name f.2.srcToks (srcToks_head f.2))
+    (fun J hJL hJF => kexpr_srcToks J hJL n hJF hn f.2 hc) hT hFT hL hFn hOk
 
 /-- The field is not an inline import: its body starts with an atom. -/
 theorem inlineImport_k (I : IdCtx) (i : Nat) (f : KFn) (name : String) (xs : List SExp)
@@ -193,6 +213,32 @@ theorem inlineImport_k (I : IdCtx) (i : Nat) (f : KFn) (name : String) (xs : Lis
     Option.bind_some, kFuncHeader, hnm]
   rfl
 
+/-- **The production dispatch, for any body** behind `func_gen`'s interface that is not an inline
+import (`hi`). -/
+theorem field_gen (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (name : String)
+    (xs : List SExp)
+    (hh : Source.header? "func" (listOf (kFnHead i f name ++ xs)) =
+      some (kFuncHeader i f name xs))
+    (hxs : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] → J.funcs = kFuncNames n →
+      (Source.expr? J xs).map Subtype.val = some f.2.code)
+    (hi : Source.inlineImportField? I (listOf (kFnHead i f name ++ xs)) = none)
+    (hT : I.types = some "t_0" :: some "t_1" :: ts)
+    (hFT : functionType? I (tyIdx f.1) =
+      some ⟨[.num (.int f.1), .num (.int f.1)], [.num (.int f.1)]⟩)
+    (hL : I.locals = []) (hFn : I.funcs = kFuncNames n)
+    (hOk : (I ++ { locals := [some "x_0", some "x_1"] }).Ok) :
+    (Source.field? I (listOf (kFnHead i f name ++ xs))).map Subtype.val =
+      some (kFnDecls f name, { funcs := [some (Convert.funcName i)] }, []) := by
+  obtain ⟨p, hp, hpv⟩ := Option.map_eq_some_iff.mp
+    (func_gen I ts n i f name xs hh hxs hT hFT hL hFn hOk)
+  rw [Source.field?, hi, Option.orElse_none, toList?_listOf]
+  rw [show kFnHead i f name ++ xs =
+    .atom (.sym "func") :: ((kFnHead i f name).tail ++ xs) from rfl]
+  simp only []
+  rw [show (List.cons (.atom (.sym "func")) ((kFnHead i f name).tail ++ xs)) =
+    kFnHead i f name ++ xs from rfl, hp]
+  simpa using hpv
+
 /-- **The production dispatch.** `Source.field?` tries `inlineImportField?` (which fails), then
 reads the `func` field with the plain `func?`, under `func_k`'s source checks. -/
 theorem field_k (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (name : String)
@@ -202,17 +248,10 @@ theorem field_k (I : IdCtx) (ts : List (Option String)) (n i : Nat) (f : KFn) (n
     (hL : I.locals = []) (hFn : I.funcs = kFuncNames n) (hn : n ≤ 2 ^ 32)
     (hc : f.2.callsBelow n = true) (hOk : (I ++ { locals := [some "x_0", some "x_1"] }).Ok) :
     (Source.field? I (listOf (kFnHead i f name ++ f.2.srcToks))).map Subtype.val =
-      some (kFnDecls f name, { funcs := [some (Convert.funcName i)] }, []) := by
-  obtain ⟨p, hp, hpv⟩ := Option.map_eq_some_iff.mp
-    (func_k I ts n i f name hT hFT hL hFn hn hc hOk)
-  rw [Source.field?, inlineImport_k I i f name f.2.srcToks (srcToks_head f.2),
-    Option.orElse_none, toList?_listOf]
-  rw [show kFnHead i f name ++ f.2.srcToks =
-    .atom (.sym "func") :: ((kFnHead i f name).tail ++ f.2.srcToks) from rfl]
-  simp only []
-  rw [show (List.cons (.atom (.sym "func")) ((kFnHead i f name).tail ++ f.2.srcToks)) =
-    kFnHead i f name ++ f.2.srcToks from rfl, hp]
-  simpa using hpv
+      some (kFnDecls f name, { funcs := [some (Convert.funcName i)] }, []) :=
+  field_gen I ts n i f name f.2.srcToks (header_k i f name f.2.srcToks (srcToks_head f.2))
+    (fun J hJL hJF => kexpr_srcToks J hJL n hJF hn f.2 hc)
+    (inlineImport_k I i f name f.2.srcToks (srcToks_head f.2)) hT hFT hL hFn hOk
 
 open OpTreeWaxContext in
 /-- Every body token is quiet: no block, loop, `if`, `try_table` or indirect-call keyword. -/

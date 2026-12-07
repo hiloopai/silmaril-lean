@@ -120,7 +120,7 @@ private def callPrefix : List Command := setup ++ [pick.command] ++ copy ++
 
 #guard
   match runModule (callPrefix ++ [.assign "result" starlark%[saved()]]) (fun _ => none) {} with
-  | .ok (.error (.runtime (.missingArguments ["seed"])) _) => true
+  | .ok (.error (.runtime (.namedMissingArguments _ ["seed"])) _) => true
   | _ => false
 
 #guard

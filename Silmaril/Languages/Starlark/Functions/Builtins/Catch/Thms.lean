@@ -10,6 +10,52 @@ namespace Silmaril.Languages.Starlark.Functions.Builtins.Catch
 open Lists
 open Lists.Iteration (finishState restoreIterators)
 
+theorem errorBytes_extremumUnexpectedKeyword (kind : ExtremumKind) (name : String) :
+    errorBytes? (.extremumUnexpectedKeyword kind name) = ExtremumKeyword.display kind name := rfl
+
+theorem finish_extremumUnexpectedKeyword {state : State} {kind : ExtremumKind} {name : String}
+    {bytes : Array UInt8} (message : ExtremumKeyword.display kind name = some bytes)
+    (fits : bytes.size ≤ sequenceSizeLimit) :
+    finish (.error (.extremumUnexpectedKeyword kind name) state) = .ok (Lists.Value.ofStringBytes bytes) state := by
+  simp [finish, errorBytes_extremumUnexpectedKeyword, message, fits]
+
+/-- One missing name takes the singular; the name is not quoted. -/
+theorem errorBytes_namedMissingOne (name parameter : String) :
+    errorBytes? (.namedMissingArguments name [parameter]) =
+      some s!"function {name} missing 1 argument ({parameter})".toUTF8.data := rfl
+
+theorem errorBytes_namedMissingMany (name first second : String) (rest : List String) :
+    let parameters := first :: second :: rest
+    errorBytes? (.namedMissingArguments name parameters) = some
+      s!"function {name} missing {parameters.length} arguments ({String.intercalate ", " parameters})".toUTF8.data := rfl
+
+theorem errorBytes_namedMissingEmpty (name : String) :
+    errorBytes? (.namedMissingArguments name []) = none := rfl
+
+theorem errorBytes_missingArguments (parameters : List String) :
+    errorBytes? (.missingArguments parameters) = none := rfl
+
+theorem finish_namedMissingArguments {state : State} {name : String} {parameters : List String}
+    {bytes : Array UInt8} (message : errorBytes? (.namedMissingArguments name parameters) = some bytes)
+    (fits : bytes.size ≤ sequenceSizeLimit) :
+    finish (.error (.namedMissingArguments name parameters) state) = .ok (Lists.Value.ofStringBytes bytes) state := by
+  simp [finish, message, fits]
+
+/-- An exact existing string quotation follows the declaration's unquoted name. -/
+theorem errorBytes_namedDuplicateArgument (name parameter : String) :
+    errorBytes? (.namedDuplicateArgument name parameter) = some
+      (s!"function {name} got multiple values for parameter ".toUTF8.data ++
+        (quoteStringBytes parameter.toUTF8).toArray) := rfl
+
+theorem finish_namedDuplicateArgument {state : State} {name parameter : String}
+    {bytes : Array UInt8} (message : errorBytes? (.namedDuplicateArgument name parameter) = some bytes)
+    (fits : bytes.size ≤ sequenceSizeLimit) :
+    finish (.error (.namedDuplicateArgument name parameter) state) = .ok (Lists.Value.ofStringBytes bytes) state := by
+  simp [finish, message, fits]
+
+theorem errorBytes_multipleArgumentValues (parameter : String) :
+    errorBytes? (.multipleArgumentValues parameter) = none := rfl
+
 /-- The diagnostic requires a reached frozen bound-list `append` refusal. -/
 theorem errorBytes_frozenListAppend (address : Address) :
     errorBytes? (.frozenListAppend address) = some "append: cannot append to frozen list".toUTF8.data := rfl

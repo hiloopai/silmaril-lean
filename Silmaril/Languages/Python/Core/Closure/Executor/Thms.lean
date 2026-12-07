@@ -78,6 +78,13 @@ theorem evalTupleLen_values {H : Type} (ops : Preparation H) (globals : GlobalLo
   simp [evalTupleLen, evalPreparedWith, prepareCall, prepareArguments, PreparedArgument.evalWith,
     readHeap, withHeap, read, input]
 
+/-- Lookup faults are delivered before the integer profile is checked. -/
+theorem evalGreaterInt_readError {layout : Layout} (globals : GlobalLookup) (heap : Heap)
+    (frame : Frame layout) (item : TupleItem layout) (threshold : Int) (failure : Failure)
+    (read : TupleItem.evalIn globals heap frame item = .error failure) :
+    evalGreaterInt globals heap frame item threshold = .error failure := by
+  simp only [evalGreaterInt, read]; rfl
+
 /-- An unbound old target wins before the right operand can be read. -/
 theorem evalNameAugment_leftError {layout : Layout} (globals : GlobalLookup) (heap : Heap)
     (frame : Frame layout) (op : IntegerAugment) (left right : TupleItem layout) (failure : Failure)

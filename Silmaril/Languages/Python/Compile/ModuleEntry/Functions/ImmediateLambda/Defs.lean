@@ -40,15 +40,20 @@ structure Definition where
   parameters : Core.Closure.Parameters (frameLayout child.scope)
   result : Compile.Closure.Body.Expr (frameLayout child.scope)
 
-def definition? (tree : ScopeTree) (index : Nat) (site : Site) : Option Definition := do
+def definitionWith? (tree : ScopeTree) (index : Nat) (site : Site) (allowNone : Bool) : Option Definition := do
   unless site.parameters.all Compile.Closure.Body.fixed do none
   let child ← tree.children[index]?
   unless child.scope.context.path == tree.scope.context.path ++ [index] &&
       child.scope.context.kind == .function && !child.scope.context.containsYield &&
       child.children.isEmpty do none
   let parameters ← (Compile.Closure.Body.checkParameters child.scope site.parameters).toOption
+  if allowNone && (site.result matches .none_) then
+    return ⟨child, parameters.val, .none⟩
   let result ← (Compile.Closure.Body.lowerReturnExpr child.scope true site.result).toOption
   unless scalarReturn result.val do none
   return ⟨child, parameters.val, result.val⟩
+
+def definition? (tree : ScopeTree) (index : Nat) (site : Site) : Option Definition :=
+  definitionWith? tree index site false
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ImmediateLambda
