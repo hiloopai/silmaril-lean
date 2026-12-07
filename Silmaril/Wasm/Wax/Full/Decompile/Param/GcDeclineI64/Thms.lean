@@ -4,9 +4,13 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerDriverI64.Defs
 public import Silmaril.Wasm.Wax.Full.Elab.GC.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamGcDeclineI64
 
-/-! # The production gc lane declines the generated `i64` literal cast
+/-! # The production gc lane declines the generated `i64` literal cast, conditional on `hclaim`
 
-`gcLane_decline_i64Lit`: on the generated `i64` body `i64LitAt b lo lop li lc`, i.e.
+**This is a conditional theorem.** It assumes `hclaim : GC.claim? … (i64LitAt …) = none`, which
+the kernel cannot evaluate because `GC.claim?` is a `partial def`. Executable evidence does not
+discharge it.
+
+`gcLane_decline_i64Lit`: assuming `hclaim`, on the generated `i64` body `i64LitAt b lo lop li lc`, i.e.
 `(intLitAt64 b lo lop li : i64)` at the cast location `lc`, the production `GC.lane` returns
 `.ok (none, st)` with the state unchanged. It holds for any hooks, any environment, any state,
 every `b : BitVec 64` and independent locations.
