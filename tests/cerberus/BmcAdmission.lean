@@ -6,6 +6,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projecte
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch TypedBranch.Skeleton
 open GuardBinding.Semantics.Decision (wireName)
+open ExactRf.Semantics (Read checkTerm readEvent valueClause evalTerm)
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
@@ -26,10 +27,22 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some write := WritePayload.decode (← fixture "write-payload") | throw (IO.userError "write")
   let some rf := ExactRf.decode (← fixture "exact-rf") | throw (IO.userError "RF")
   let inp : Admission.Inputs := ⟨guard,bounds,pointer,location,write,rf,cat,ret,g⟩
-  let some table := Admission.check s e it inp | throw (IO.userError "shared admission")
+  -- Take the sampled valuation directly; only the actual two Common value
+  -- assertions are used for the projected read transport below.
+  let some model := Admission.certifiedTable s | throw (IO.userError "admission valuation")
+  let v := model.valuation.rf
   let some b := Projected.bindRead g 0 | throw (IO.userError "guard Event/SSA binding")
   let some retBind := Projected.bindRead g 1 | throw (IO.userError "result Event/SSA binding")
-  let eval := ExactRf.Semantics.eval table.valuation.rf g.ast 40
+  have checkRead (r : Read) (binding : Projected.ReadBinding g r) : IO Unit := do
+    if hs : checkTerm rf "rval" (readEvent r) (valueClause r) = true then
+      if hv : evalTerm v rf "rval" (readEvent r) = some (.bool true) then
+        have _transport := binding.realizes_of_clause rf v hs hv
+        pure ()
+      else throw (IO.userError "Common read value clause not satisfied")
+    else throw (IO.userError "Common read value clause does not name that Event and SSA value")
+  checkRead 0 b
+  checkRead 1 retBind
+  let eval := ExactRf.Semantics.eval v g.ast 40
   unless eval b.source.guardTerm == some (.bool true) &&
       eval b.primitive.term == some (.loadedInt (.specified 17)) &&
       eval b.payload.term == some (.loaded (.int (.specified 17))) &&
@@ -43,6 +56,11 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   unless (Projected.bindRead wrongEvent 0).isNone && (Projected.bindRead wrongSSA 0).isNone &&
       (Projected.bindRead {g with reads := g.reads.filter (·.1 != 2)} 0).isNone do
     throw (IO.userError "wrong Event, SSA register or missing readout")
+  let wrongValue := {v with rval := fun i => if i == 2 then .other 0 else v.rval i}
+  unless !(ExactRf.Semantics.checkTerm rf "rval" 2 (ExactRf.Semantics.valueClause 1)) &&
+      ExactRf.Semantics.evalTerm wrongValue rf "rval" 2 == some (.bool false) do
+    throw (IO.userError "wrong row or unsatisfied Common value clause admitted")
+  let some table := Admission.check s e it inp | throw (IO.userError "shared admission")
   unless (ReturnJoin.core ret).isSome &&
     ReturnJoin.eval table.valuation ret ret.original == some (.loadedInt (.specified 23)) do
     throw (IO.userError "original return in the admitted valuation")

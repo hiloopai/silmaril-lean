@@ -297,10 +297,16 @@ theorem checked_types (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i :
   have h := (term_eval v c "type" i _ (rf.exactTerms.2.1 i).2).symm.trans (sat.1 i).2
   simpa [type_eval] using h
 
-private theorem checked_read (rf : Attributed l) (v : Valuation) (sat : Holds v c) (r : Read) :
+theorem read_value_clause_proof (c : Capture) (v : Valuation) (r : Read)
+    (shape : checkTerm c "rval" (readEvent r) (valueClause r) = true)
+    (sat : evalTerm v c "rval" (readEvent r) = some (.bool true)) :
     v.rval (readEvent r).val = LoadedTy.int (primitive v r) := by
-  have h := (term_eval v c "rval" (readEvent r) _ (rf.exactTerms.2.2 r).1).symm.trans (sat.2 r).1
+  have h := (term_eval v c "rval" (readEvent r) _ shape).symm.trans sat
   simpa [rval_eval] using h
+
+private theorem checked_read (rf : Attributed l) (v : Valuation) (sat : Holds v c) (r : Read) :
+    v.rval (readEvent r).val = LoadedTy.int (primitive v r) :=
+  read_value_clause_proof c v r (rf.exactTerms.2.2 r).1 (sat.2 r).1
 
 private theorem read_active (v : Valuation) (r : Read) :
     PointerSupport.Semantics.active v.pnvi (readEvent r) = true := by

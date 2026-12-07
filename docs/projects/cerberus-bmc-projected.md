@@ -10,6 +10,21 @@ The observed active IDs are `[0,1,2,3,5]`, and the emitted IDs are `[1,2,3,5]`. 
 
 The observer compares the **actual** `execution.z3_asserts` conjunct sequence by AST identity to the lists of literals selected at the extractor site. It also checks the inventory and orientation of those operands against the active-pair evaluation: five positive guards, two positive RF edges and three positive co edges (including two from the initial action). The enumerator separately checks the installed negation. This is a **positive-edge blocking projection**, not a graph-equality predicate: it does not test inactive guards for falsity, absent RF/co edges, or address/payload equality. A terminal `unsat-status` after this block is not proof of coverage or exhaustive enumeration.
 
+## Pointwise Common read binding
+
+The existing [memory-assertion observer](../../tools/cerberus-bmc/memory-assertions-v1.patch)
+records `rval_asserts` for the actual `Load` rows; the
+[exact-RF sidecar](../../tools/cerberus-bmc/exact-rf-v1.patch) retains the
+row-indexed installed assertion references. `ReadBinding.realizes_of_clause`
+uses one such `rval` reference, verifies its exact Event and load SSA syntax,
+and transports its satisfaction to the projected Event accessor and primitive
+under the same valuation. It assumes neither the reported evaluation results
+nor a successful whole-receipt admission. The test decodes a sampled valuation
+and uses the actual Common guard-load and result-load assertions independently;
+wrong-row syntax and a valuation falsifying the selected clause are rejected.
+This does not generate the assertions for arbitrary chains or prove that a
+solver produces the supplied valuation.
+
 ## Replay and Lean checks
 
 Run `tools/cerberus-bmc/capture-typed-profile.sh --projected OVERLAY NEW_OUTPUT_DIRECTORY` with the patched overlay. `--projected-probes` also exercises reversed RF endpoints, extra/missing edges, retention of the initial action, a dropped co literal and a duplicated guard literal. The fixed-environment replay compares the new sidecar as well as the legacy artifacts. Model-specific values such as addresses and clocks are not canonical; byte replay of those values is not a semantic guarantee across different solver setups. The projected patch SHA-256 is `a231e44ea4855b27ffb1cd29b3a51ce418f88e00da0cf11fa268d3a9b7531652`; the fixture SHA-256 is `dd86be8b7b408e5f5c2bb13c9dd595bd43860bc6dba17d9206c78b590d9127d7`.

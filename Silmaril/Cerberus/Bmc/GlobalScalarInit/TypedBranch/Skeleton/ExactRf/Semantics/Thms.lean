@@ -17,6 +17,15 @@ theorem evalMatched (v : Valuation) (a : MemoryAssertions.Capture) (fuel i : Nat
     (h : matchesTree a fuel i t = true) : eval v a fuel i = evalTree v a fuel t :=
   evalMatchedWith (apply v) a fuel i t h
 
+/-- A matched and satisfied Common `rval(Event) = loaded_int(SSA)` clause
+forces the Event accessor to carry that SSA value. No RF selection or
+whole-receipt admission is needed for this pointwise equality. -/
+theorem readValue_of_clause (c : Capture) (v : Valuation) (r : Read)
+    (shape : checkTerm c "rval" (readEvent r) (valueClause r) = true)
+    (sat : evalTerm v c "rval" (readEvent r) = some (.bool true)) :
+    v.rval (readEvent r).val = WritePayload.Semantics.LoadedTy.int (primitive v r) :=
+  read_value_clause_proof c v r shape sat
+
 variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
   {k : Certificate t o first u es} {d : Dependencies.Capture} {g : GuardBinding.Capture}
   {s : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture} {c : Capture}
