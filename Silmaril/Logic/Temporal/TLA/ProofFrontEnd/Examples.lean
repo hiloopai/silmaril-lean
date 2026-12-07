@@ -1408,8 +1408,8 @@ private def unsupportedSuffices : Diagnostic → Bool
 
 -- Only a step with one bounded `NEW` constant and no other hypothesis, unnamed or named
 -- (`namedNewSteps` below), an unnamed one with several bounded `NEW`s and nothing else
--- (`telescopeSteps` below), or an unnamed one with one bounded `NEW` followed by formulas
--- (`assumingSteps` below).
+-- (`telescopeSteps` below), or an unnamed one with one or more bounded `NEW`s followed by
+-- formulas (`assumingSteps` and `mixedSteps` below).
 #guard sufficesRejected ("THEOREM T == \\A x \\in D : x = C => x = C\n" ++
   "<1>a. SUFFICES ASSUME NEW x \\in D, x = C PROVE x = C\n  OBVIOUS\n<1> QED OBVIOUS")
   unsupportedSuffices
@@ -1619,17 +1619,14 @@ private def telescope (rest : String) : String :=
   "<1> SUFFICES ASSUME NEW x \\in D, NEW y \\in v PROVE y \\in v\n  OBVIOUS\n<1> QED OBVIOUS") fun
   | .expectedConstant .. => true
   | _ => false
--- Only bounded constants: an unbounded `NEW`, a `NEW VARIABLE`, a formula assumption, or a
--- named step with several `NEW`s stays refused.
+-- Only bounded constants: an unbounded `NEW`, a `NEW VARIABLE`, or a named step with several
+-- `NEW`s stays refused. Formula assumptions after the `NEW`s are read below (`mixedSteps`).
 #guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y : y = y\n" ++
   "<1> SUFFICES ASSUME NEW x \\in D, NEW y PROVE y = y\n  OBVIOUS\n<1> QED OBVIOUS")
   unsupportedSuffices
 #guard sufficesRejected ("THEOREM T == \\A x \\in D : x \\in D\n" ++
   "<1> SUFFICES ASSUME NEW x \\in D, NEW VARIABLE y PROVE x \\in D\n  OBVIOUS\n<1> QED OBVIOUS")
   unsupportedSuffices
-#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in D : x = y => x = y\n" ++
-  "<1> SUFFICES ASSUME NEW x \\in D, NEW y \\in D, x = y PROVE x = y\n  OBVIOUS\n" ++
-  "<1> QED OBVIOUS") unsupportedSuffices
 #guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in D : y \\in D\n" ++
   "<1>s. SUFFICES ASSUME NEW x \\in D, NEW y \\in D PROVE y \\in D\n  OBVIOUS\n<1> QED OBVIOUS")
   unsupportedSuffices
@@ -1852,8 +1849,8 @@ private def assuming (rest : String) : String :=
   "<1> SUFFICES ASSUME NEW x \\in D, x = v PROVE x = v\n  OBVIOUS\n<1> QED OBVIOUS") fun
   | .expectedConstant .. => true
   | _ => false
--- Only one bounded `NEW` followed by formulas: an unbounded `NEW`, a `NEW VARIABLE`, a second
--- `NEW` (above), a `NEW` between formulas, or a named step stays refused.
+-- Only bounded `NEW`s followed by formulas: an unbounded `NEW`, a `NEW VARIABLE`, a `NEW`
+-- after a formula (above, and `mixedSteps` below), or a named step stays refused.
 #guard sufficesRejected ("THEOREM T == \\A x : x = C => x = C\n" ++
   "<1> SUFFICES ASSUME NEW x, x = C PROVE x = C\n  OBVIOUS\n<1> QED OBVIOUS") unsupportedSuffices
 #guard sufficesRejected ("THEOREM T == \\A x \\in D : x = C => x = C\n" ++
@@ -1861,6 +1858,263 @@ private def assuming (rest : String) : String :=
   "<1> QED OBVIOUS") unsupportedSuffices
 #guard sufficesRejected ("THEOREM T == \\A x \\in D : x = C => x = C\n" ++
   "<1> SUFFICES ASSUME NEW x \\in D, x = C, NEW y \\in D PROVE x = C\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") unsupportedSuffices
+
+/-! ### An unnamed `SUFFICES ASSUME NEW x₁ \in S₁, …, NEW xₘ \in Sₘ, H₁, …, Hₖ PROVE F`
+
+The telescope (`telescopeSteps`, `k = 0`) and the one-`NEW` step with assumptions
+(`assumingSteps`, `m = 1`) are the two edges of one shape, which the projection reads with one
+function (`sufficesNewUnits`). The combination, `m ≥ 2` and `k ≥ 1`, is audited on its own
+against pinned tlapm `290e5f01` (accepted archive `9483aa49…`) by
+`tests/semantics/tla-suffices-new-mixed/check.py`, with a domain that mentions the earlier
+constant and an assumption that mentions both:
+
+* in the step's proof, and the blocks nested in it, the sequent is usable uncited, here
+  `\A x₁ \in S₁ : … \A xₘ \in Sₘ : H₁ => (… => (Hₖ => F))` (`FactRef.sufficient`), and `ONLY`
+  drops it. No `xᵢ` is declared there and no `Hⱼ` is a fact there;
+* in the rest of the block, and the blocks nested in it, `x₁, …, xₘ` are declared in source
+  order, a later domain may mention an earlier constant, every domain formula is usable and
+  `ONLY` keeps it, and each `Hⱼ` is its own fact at those constants, in source order
+  (`FactRef.component`), which `ONLY` drops;
+* after the enclosing block neither a constant nor an assumption is in scope.
+
+The projection reads the step as its first `NEW` (`ProofPlan.suffices`), one `ProofPlan.declare`
+per later `NEW` and one `ProofPlan.assume` per assumption. The certificate nests
+`ExactCertificate.suffices`, each with its `freshIn` and `instantiatesAt` checks, around one
+`ExactCertificate.have` per assumption: no new rule. tlapm also accepts two `NEW`s of one name, a
+`NEW` name already in scope, an assumption that rebinds a `NEW`, a `NEW` after an assumption and
+an assumption before every `NEW`; the front end refuses them (`conflictingName`,
+`unsupportedSuffices`). -/
+
+private def mixedSteps := r#"
+---- MODULE MixedSteps ----
+CONSTANT C, D, E
+Dom == D
+Rel(a, b) == a = b
+ASSUME A == C = 1
+THEOREM Needed == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1>a. y \in x
+  BY ONLY DEF Dom
+<1> QED BY DEF Rel
+THEOREM Witnessed == \A x \in D : \A y \in x : y \in E => \E z \in E : z \in E
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y \in E PROVE \E z \in E : z \in E
+  OBVIOUS
+<1> WITNESS y \in E
+<1> QED OBVIOUS
+THEOREM Two == \A x \in D : \A y \in x : y \in E => (y = x => y \in x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y \in E, y = x PROVE y \in x
+  OBVIOUS
+<1> QED BY ONLY DEF Dom
+THEOREM Three == \A x \in D : \A y \in x : \A z \in y : z = y => Rel(z, y)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, NEW z \in y, z = y PROVE Rel(z, y)
+  OBVIOUS
+<1> QED BY DEF Rel
+THEOREM Domains == \A x \in D : \A y \in x : y = x => y \in x
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE y \in x
+  OBVIOUS
+<1> USE A
+<1> QED BY ONLY DEF Dom
+THEOREM NestedJustification == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  <2>a. \A x \in D : \A y \in x : y = x => Rel(y, x) OBVIOUS
+  <2> QED BY ONLY <2>a
+<1> QED BY DEF Rel
+THEOREM NestedContinuation == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1>a. Rel(y, x)
+  <2>a. y = x OBVIOUS
+  <2>b. y \in x BY ONLY DEF Dom
+  <2> QED BY ONLY <2>a DEF Rel
+<1> QED BY ONLY <1>a
+THEOREM InStep == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1>a. \A x \in D : \A y \in x : y = x => Rel(y, x)
+  <2> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+    OBVIOUS
+  <2> QED BY DEF Rel
+<1> QED BY ONLY <1>a
+THEOREM OnlyComponent == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1> QED BY ONLY DEF Rel
+THEOREM OnlyJustification == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  BY ONLY DEF Dom
+<1> QED BY DEF Rel
+THEOREM Folded == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1> QED OBVIOUS
+THEOREM MissingFormula == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x PROVE Rel(y, x)
+  OBVIOUS
+<1>a. y \in x
+  BY ONLY DEF Dom
+<1> QED BY DEF Rel
+THEOREM IndependentDomain == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in D, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1>a. y \in D
+  BY ONLY DEF Dom
+<1> QED BY DEF Rel
+THEOREM Exchanged == \A x \in D : \A y \in E : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW y \in E, NEW x \in D, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1> QED BY DEF Rel
+THEOREM Curried == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D PROVE \A y \in x : y = x => Rel(y, x)
+  OBVIOUS
+<1> SUFFICES ASSUME NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1> QED BY DEF Rel
+THEOREM TwoComponents == \A x \in D : \A y \in x : y \in E => (y = x => y \in E)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y \in E, y = x PROVE y \in E
+  OBVIOUS
+<1> QED OBVIOUS
+THEOREM Missing == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+<1> QED BY DEF Rel
+THEOREM MissingQed == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1> QED
+====
+"#
+
+-- `Needed` needs the dependent declaration and the assumption, which mentions both constants:
+-- `<1>a` proves `y \in x` from the later domain formula at the earlier constant alone, under
+-- `ONLY`, and `QED` proves `Rel(y, x)` from `y = x` with `Rel` unfolded. `Witnessed` proves its
+-- `WITNESS` domain and instance from the assumption. Two assumptions, three `NEW`s, both domains
+-- kept under `ONLY`, a nested justification and continuation, a step in a subproof, and
+-- `Curried`, the same theorem through a one-`NEW` step and then a one-`NEW` step with the
+-- assumption, are certified. `ONLY` dropping the assumption the goal needs, `ONLY` in the
+-- justification, the goal with `Rel` folded, the step without the formula, with an independent
+-- domain or with exchanged binders, a leaf with two usable assumptions (the exact checker has no
+-- rule for several facts) and a missing proof on either side are not.
+#guard match prepare mixedSteps with
+  | .ok context =>
+    decide (context.checkExact.map (fun ⟨o, cert⟩ => (o.unit, cert.isSome)) =
+      [(4, true), (5, true), (6, true), (7, true), (8, true), (9, true), (10, true), (11, true),
+       (12, false), (13, false), (14, false), (15, false), (16, false), (17, false),
+       (18, true), (19, false), (20, false), (21, false)])
+  | .error _ => false
+
+/-- The proof of a statement with one top-level `SUFFICES` step with two `NEW`s and one or two
+assumptions: its justification, the keys of the facts it adds to the rest of its block, in order,
+and the rest of its block. -/
+private def mixedParts : FormulaProof → Option (FormulaProof × List FactRef × FormulaProof)
+  | .suffices _ justification _ _ sufficient
+      (.declare _ _ membership (.assume _ _ first (.assume _ _ second rest))) =>
+    some (justification,
+      [.component first, .component second, .domain sufficient, .domain membership], rest)
+  | .suffices _ justification _ _ sufficient (.declare _ _ membership (.assume _ _ premise rest)) =>
+    some (justification, [.component premise, .domain sufficient, .domain membership], rest)
+  | _ => none
+
+-- `Needed`: the justification may use the assertion and nothing else; `QED` may use the
+-- assumption, then both domain formulas in source order, and nothing else. `Two`: under `ONLY`
+-- only the domain formulas; `TwoComponents`: both assumptions, in source order, with distinct
+-- keys, then the domain formulas. `OnlyComponent`: `ONLY` drops the assumption and keeps both
+-- domain formulas.
+#guard match prepare mixedSteps with
+  | .ok context =>
+    match context.theorems[0]?.bind (mixedParts ·.proof),
+        context.theorems[2]?.bind (mixedParts ·.proof),
+        context.theorems[15]?.bind (mixedParts ·.proof),
+        context.theorems[8]?.bind (mixedParts ·.proof) with
+    | some (justification, keys, rest), some (_, twoKeys, twoRest),
+      some (_, bothKeys, bothRest), some (_, onlyKeys, onlyRest) =>
+      decide (justification.usable.facts.length = 1) &&
+      (justification.usable.facts.all (· matches .sufficient _)) &&
+      decide (rest.usable.facts = keys) &&
+      decide (twoRest.usable.facts = twoKeys.drop 2) &&
+      decide (bothRest.usable.facts = bothKeys) &&
+      decide (bothKeys.eraseDups.length = 4) &&
+      decide (onlyRest.usable.facts = onlyKeys.drop 1)
+    | _, _, _, _ => false
+  | .error _ => false
+
+private def mixed (rest : String) : String :=
+  "THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW y \\in x, y = x PROVE y = x\n" ++ rest
+
+-- The certified shape, then: no constant is declared in the step's proof, after the block or in
+-- a later theorem, and the assumption is not a fact after the block; a domain cannot mention a
+-- later constant (the binders exchanged); and no `NEW` name can repeat or reuse one in scope, nor
+-- be captured by an assumption, the conclusion or a later step.
+#guard match prepare (source ("CONSTANT C, D\nVARIABLE v\n" ++ mixed "  OBVIOUS\n<1> QED OBVIOUS"))
+    with
+  | .ok context => context.theorems.all (·.checkExact.isSome)
+  | .error _ => false
+#guard sufficesRejected (mixed "  <2>a. y = y OBVIOUS\n  <2> QED BY <2>a\n<1> QED OBVIOUS")
+  (unknownName "y")
+#guard sufficesRejected (mixed "  <2>a. x \\in D OBVIOUS\n  <2> QED BY <2>a\n<1> QED OBVIOUS")
+  (unknownName "x")
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "<1>a. \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "  <2> SUFFICES ASSUME NEW x \\in D, NEW y \\in x, y = x PROVE y = x\n    OBVIOUS\n" ++
+  "  <2> QED OBVIOUS\n<1>b. y = y OBVIOUS\n<1> QED BY <1>a") (unknownName "y")
+#guard sufficesRejected (mixed "  OBVIOUS\n<1> QED OBVIOUS\nTHEOREM U == y = y")
+  (unknownName "y")
+#guard match prepare (source ("CONSTANT C, D\nVARIABLE v\n" ++
+    "THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+    "<1>a. \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+    "  <2> SUFFICES ASSUME NEW x \\in D, NEW y \\in x, y = x PROVE y = x\n    OBVIOUS\n" ++
+    "  <2> QED OBVIOUS\n<1>b. \\A x \\in D : \\A y \\in x : y = x => y = x\n  BY <1>a\n" ++
+    "<1> QED BY ONLY <1>a")) with
+  | .ok context =>
+    match (context.theorems[0]?.map (·.proof) : Option FormulaProof) with
+    | some (.step _ _ _ (.step _ _ sibling _)) =>
+      decide (sibling.usable.facts = [.step ⟨1, "a"⟩]) &&
+      !(sibling.usable.facts.any fun fact => fact matches .component _ || fact matches .domain _)
+    | _ => false
+  | .error _ => false
+-- Forward: the binders exchanged, so the first domain mentions the later constant.
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "<1> SUFFICES ASSUME NEW y \\in x, NEW x \\in D, y = x PROVE y = x\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") (unknownName "x")
+-- Capture: a repeated `NEW`, a `NEW` name in scope, an assumption or conclusion that rebinds a
+-- `NEW`, and a later step that redeclares one.
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW x \\in x, x = x PROVE x = x\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") conflicting
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW C \\in x, C = x PROVE C = x\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") conflicting
+#guard sufficesRejected
+  ("THEOREM T == \\A x \\in D : \\A y \\in x : (\\E y \\in D : y = x) => y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW y \\in x, \\E y \\in D : y = x PROVE y = x\n" ++
+  "  OBVIOUS\n<1> QED OBVIOUS") conflicting
+#guard sufficesRejected
+  ("THEOREM T == \\A x \\in D : \\A y \\in x : y = x => \\E x \\in D : y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW y \\in x, y = x PROVE \\E x \\in D : y = x\n" ++
+  "  OBVIOUS\n<1> QED OBVIOUS") conflicting
+#guard sufficesRejected (mixed "  OBVIOUS\n<1> SUFFICES ASSUME NEW y \\in D PROVE y = x\n" ++
+  "  OBVIOUS\n<1> QED OBVIOUS") conflicting
+-- The domains and the assumptions have constant level.
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in x : y = v => y = v\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW y \\in x, y = v PROVE y = v\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") fun
+  | .expectedConstant .. => true
+  | _ => false
+-- Not in scope: a `NEW` after an assumption (interleaved), an assumption before every `NEW`, a
+-- `NEW VARIABLE` or an unbounded `NEW` among them, and a named step stay refused.
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : x = C => \\A y \\in x : y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, x = C, NEW y \\in x PROVE y = x\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") unsupportedSuffices
+#guard sufficesRejected ("THEOREM T == C = C => \\A x \\in D : \\A y \\in x : y = x\n" ++
+  "<1> SUFFICES ASSUME C = C, NEW x \\in D, NEW y \\in x PROVE y = x\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") unsupportedSuffices
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : x = C => x = C\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW VARIABLE w, x = C PROVE x = C\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") unsupportedSuffices
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y : y = x => y = x\n" ++
+  "<1> SUFFICES ASSUME NEW x \\in D, NEW y, y = x PROVE y = x\n  OBVIOUS\n" ++
+  "<1> QED OBVIOUS") unsupportedSuffices
+#guard sufficesRejected ("THEOREM T == \\A x \\in D : \\A y \\in x : y = x => y = x\n" ++
+  "<1>s. SUFFICES ASSUME NEW x \\in D, NEW y \\in x, y = x PROVE y = x\n  OBVIOUS\n" ++
   "<1> QED OBVIOUS") unsupportedSuffices
 
 /-! ### A named `<n>l. SUFFICES ASSUME NEW x \in S PROVE P`

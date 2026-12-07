@@ -25,6 +25,7 @@ lists the outermost assertions before QED. Each assertion has its own
   and `SUFFICES ASSUME NEW x \in S PROVE P` steps, unnamed or named, unnamed
   `SUFFICES ASSUME NEW x₁ \in S₁, …, NEW xₖ \in Sₖ PROVE P` steps, unnamed
   `SUFFICES ASSUME NEW x \in S, H₁, …, Hₖ PROVE F` steps, unnamed
+  `SUFFICES ASSUME NEW x₁ \in S₁, …, NEW xₘ \in Sₘ, H₁, …, Hₖ PROVE F` steps, unnamed
   `SUFFICES F` steps for a formula `F`, unnamed
   `SUFFICES ASSUME H PROVE F` steps for formulas `H` and `F`, unnamed
   `TAKE x \in S` steps on a goal written `\A y \in S : P`, unnamed
@@ -513,7 +514,7 @@ any admitted form.
 - **Limits.** A named step with anything but one bounded `NEW` (below), an
   unbounded `NEW x`, `NEW` beside other hypotheses and `NEW VARIABLE` fail
   with `unsupportedSuffices`. Several bounded `NEW`s in an unnamed step, and
-  one bounded `NEW` followed by formula assumptions, are read below. A goal that the assertion
+  one or more bounded `NEW`s followed by formula assumptions, are read below. A goal that the assertion
   does not match exactly stays unresolved, as do leaves with several usable
   facts and no rule.
 
@@ -615,7 +616,8 @@ by the front end (`unknownName`).
 
 - **Desugaring.** The assertion is `\A x₁ \in S₁ : … \A xₖ \in Sₖ : P`,
   nested in source order (`FactRef.sufficient`, usable in the step's proof
-  except under `ONLY`). The projection (`telescopeUnits`) reads the step as
+  except under `ONLY`). The projection (`sufficesNewUnits`, with no
+  assumption) reads the step as
   `SUFFICES ASSUME NEW x₁ \in S₁ PROVE \A x₂ \in S₂ : … P` followed, for each
   later `xᵢ`, by its declaration on the goal `\A xᵢ \in Sᵢ : …`
   (`ProofPlan.declare`, `FormulaProof.declare`). Each `xᵢ` gets its own
@@ -640,8 +642,8 @@ by the front end (`unknownName`).
   declarations in the other order; the exact checker leaves it unresolved,
   since the assertion is not the goal.
 - **Limits.** A named step with several `NEW`s, an unbounded `NEW`, a
-  `NEW VARIABLE` or several `NEW`s beside a formula assumption fails with
-  `unsupportedSuffices` (one `NEW` followed by formulas is read below). The lowering profiles refuse the step as they refuse
+  `NEW VARIABLE` or a `NEW` after a formula assumption fails with
+  `unsupportedSuffices` (`NEW`s followed by formulas are read below). The lowering profiles refuse the step as they refuse
   the one-`NEW` step (`unsupportedStep` under `prepareProofWith`): their steps
   declare no constants.
 
@@ -680,7 +682,7 @@ one-`NEW` step or the step without `NEW`:
 
 - **Desugaring.** The assertion is `\A x \in S : H₁ => (H₂ => … (Hₖ => F))`
   (`FactRef.sufficient`, usable in the step's proof except under `ONLY`).
-  The projection (`assumingUnits`) reads the step as
+  The projection (`sufficesNewUnits`, with one `NEW`) reads the step as
   `SUFFICES ASSUME NEW x \in S PROVE H₁ => (… => F)` followed by one
   introduction per assumption, in source order, on the goal
   `Hᵢ => (… => F)` (`ProofPlan.assume`, `FormulaProof.assume`). `x` gets a
@@ -712,9 +714,9 @@ one-`NEW` step or the step without `NEW`:
   (`unsupportedSuffices`). The backends also prove a conjoined assertion
   `\A x \in S : H₁ /\ H₂ => F`; the exact checker leaves it unresolved, since
   the assertion is not the goal.
-- **Limits.** A named step, an unbounded `NEW`, a `NEW VARIABLE`, several
-  `NEW`s beside formulas and a `NEW` after a formula fail with
-  `unsupportedSuffices`. The lowering profiles refuse the step with
+- **Limits.** A named step, an unbounded `NEW`, a `NEW VARIABLE` and a
+  `NEW` after a formula fail with `unsupportedSuffices`. Several `NEW`s
+  followed by formulas are read below. The lowering profiles refuse the step with
   `unsupportedSuffices`, as before: their steps declare no constants.
 
 `assumingSteps` in `ProofFrontEnd/Examples.lean` certifies a continuation
@@ -738,6 +740,83 @@ THEOREM Needed == \A x \in D : x = C => Same(x)
 <1> SUFFICES ASSUME NEW x \in D, x = C PROVE Same(x)
   OBVIOUS
 <1> QED BY DEF Same
+====
+```
+
+### SUFFICES ASSUME NEW steps with several NEWs and formula assumptions
+
+`prepare` also admits an unnamed
+`SUFFICES ASSUME NEW x₁ \in S₁, …, NEW xₘ \in Sₘ, H₁, …, Hₖ PROVE F` with
+`m ≥ 2` bounded `NEW` constants followed by `k ≥ 1` ordinary formula
+assumptions. A later domain may mention an earlier `xᵢ`, and each `Hⱼ` and `F`
+may mention all of them. The two sections above are its edges (`k = 0` and
+`m = 1`), and one projection reads all three; the combination was audited
+against pinned tlapm `290e5f01` (accepted archive `9483aa49…`) on its own
+terms, with a dependent domain `NEW y \in F(x)` and an assumption `G(x, y)`
+that mentions both constants:
+`tests/semantics/tla-suffices-new-mixed/check.py` compares 30 sources.
+
+| Where | `x₁, …, xₘ` | the step's sequent | each `Hⱼ` | under `ONLY` |
+|---|---|---|---|---|
+| step's proof, and blocks nested in it | not declared (`not found`) | usable uncited | not a fact | sequent dropped |
+| rest of the block, and blocks nested in it | declared in source order, `NEW CONSTANT y \in F(x)` at the earlier `x` | — | its own fact, in source order | every domain kept, every `Hⱼ` dropped |
+| after the enclosing block, later sibling or theorem | `not found` | — | not a fact | — |
+
+- **Desugaring.** The assertion is
+  `\A x₁ \in S₁ : … \A xₘ \in Sₘ : H₁ => (… => (Hₖ => F))`
+  (`FactRef.sufficient`). The projection (`sufficesNewUnits`) reads the step
+  as `SUFFICES ASSUME NEW x₁ \in S₁ PROVE \A x₂ \in S₂ : … (H₁ => … F)`,
+  one declaration per later `xᵢ` (`ProofPlan.declare`) and then one
+  introduction per `Hⱼ` (`ProofPlan.assume`), in source order. Its units are
+  those of the telescope for the declarations, followed by those of the
+  assumptions, so with `k = 0` or `m = 1` it produces the units, keys and
+  obligations of the two sections above, unit for unit.
+- **Rule.** Nested `ExactCertificate.suffices`, one per `NEW`, each with its
+  own `freshIn` and `instantiatesAt` checks, around one
+  `ExactCertificate.have` per `Hⱼ` whose implicit proof is the hypothesis
+  itself. The checker's `declare` and `assume` cases are unchanged; there is
+  no new rule, certificate or axiom.
+- **Keys.** The domain formulas keep the telescope keys (`FactRef.domain`),
+  kept by `ONLY`; each `Hⱼ` is `FactRef.component` at its own unit, dropped by
+  `ONLY`. In the rest of the block the assumptions come first, then the
+  domains, as for one `NEW`.
+- **Refusals.** tlapm accepts two `NEW`s of one name, a `NEW` of a name in
+  scope and an assumption that rebinds a `NEW` (`x_1`, `C_1`, `y_1`); the front
+  end refuses each with `conflictingName`. tlapm rejects a domain that mentions
+  a later `NEW` (the binders exchanged); so does the front end
+  (`unknownName`). The backends prove the exchanged sequent against the
+  theorem with its quantifiers in the other order; the exact checker leaves
+  it unresolved. tlapm accepts a `NEW` after an assumption and an assumption
+  before every `NEW`; the front end refuses both with `unsupportedSuffices`.
+- **Limits.** Named, interleaved, operator-level (`NEW F(_)`), unbounded,
+  `NEW VARIABLE` and integer-profile forms are not read: they fail with
+  `unsupportedSuffices`, and the lowering profiles refuse the step as they
+  refuse the one-`NEW` step with assumptions.
+
+`mixedSteps` in `ProofFrontEnd/Examples.lean` certifies `Needed`, which needs
+both the dependent declaration and the assumption: `<1>a. y \in x BY ONLY DEF
+Dom` uses the later domain formula at the earlier constant alone, and `QED`
+proves `Rel(y, x)` from `y = x`. It also certifies a `WITNESS` from the
+assumption, two assumptions, three `NEW`s, both domains under `ONLY`, a
+nested justification and continuation, the step inside a subproof, and the
+same theorem through two nested steps. It leaves unresolved `ONLY` dropping
+the needed assumption, `ONLY` in the justification, the folded goal, the
+step without its formula, with an independent domain or with exchanged
+binders, a leaf with both assumptions usable and a missing proof on either
+side. It pins the usable facts on each side and rejects each leakage,
+forward-binder, capture and interleaving case above.
+
+```tla
+---- MODULE SufficesMixed ----
+CONSTANT D
+Dom == D
+Rel(a, b) == a = b
+THEOREM Needed == \A x \in D : \A y \in x : y = x => Rel(y, x)
+<1> SUFFICES ASSUME NEW x \in D, NEW y \in x, y = x PROVE Rel(y, x)
+  OBVIOUS
+<1>a. y \in x
+  BY ONLY DEF Dom
+<1> QED BY DEF Rel
 ====
 ```
 
