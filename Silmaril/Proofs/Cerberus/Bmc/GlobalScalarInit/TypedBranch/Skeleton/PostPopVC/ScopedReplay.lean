@@ -3,6 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Scoped.Defs
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.BooleanReplay
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock
 
 public section
 
@@ -155,6 +156,15 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
       change m.sbRfClock (eventDenote m a) < m.sbRfClock (eventDenote m b) ↔
         ¬ m.sbRfClock (eventDenote m b) ≤ m.sbRfClock (eventDenote m a)
+      omega
+  | coClockSign a b hr =>
+      refine ⟨_, hr, ?_⟩
+      change (eval m (Scoped.coClockLEZero a) ∨ ¬ eval m (Scoped.coClockLEZero b) ∨
+        ¬ eval m (coClockDiffLE a b) ∨ False)
+      have zero (x : SE) : eval m (Scoped.coClockLEZero x) ↔ m.coClock (eventDenote m x) ≤ 0 := by
+        simp [Scoped.coClockLEZero, clockCmp, clockCmpKey, coClockTerm, coClockKey, intLitTerm,
+          boolSort, intSort, eval, clockOperand, coClockDiffOperands, coClockOperand]
+      rw [zero, zero, CoClock.difference_le]
       omega
   | clockLeRefl a hr =>
       refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩

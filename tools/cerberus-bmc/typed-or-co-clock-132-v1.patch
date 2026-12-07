@@ -1,0 +1,58 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -549,6 +549,7 @@
+             FuncDecl.equal h (Expr.get_func_decl l) && FuncDecl.equal h (Expr.get_func_decl r) -> Some (l,r)
+         | _ -> None in
+       let co_clock = ref false in
++      let co_sign = ref false in
+       let co_head = lazy (match List.nth_opt p.queue 377 with
+         | Some root when op root Z3enums.OP_GT ->
+             (match Expr.get_args root with [x;_] when base_has x -> Some (Expr.get_func_decl x) | _ -> None)
+@@ -568,6 +569,8 @@
+         | _,Some (a,b),_ -> Some ("co-clock-add", a,b)
+         | _,_,[d;z] when op e Z3enums.OP_LE && numeral_is 0 z && Stdlib.Option.is_some (add d) ->
+             Some ("co-clock-le",d,z)
++        | _,_,[a;z] when !co_sign && op e Z3enums.OP_LE && co_operand a && numeral_is 0 z ->
++            Some ("co-clock-le-zero",a,z)
+         | _ -> None in
+       let bool_congr = ref (Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_BOOL_CONGR" = Some "1") in
+       let structural = ref false in
+@@ -731,6 +734,23 @@
+                         | _ -> None in
+                       Stdlib.Option.map (sprintf "(bool-congr%s)") (align ls rs ps) in
+                 let selected = match FuncDecl.get_decl_kind (Expr.get_func_decl e), parents with
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !co_sign && op c Z3enums.OP_OR ->
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
++                       | [FuncDecl.Parameter.P_Sym s], [pos;neg;diff] when Z3.Symbol.to_string s = "arith" ->
++                           (match co_args pos, unary_not neg, unary_not diff with
++                            | Some ("co-clock-le-zero",a,_), Some neg, Some diff ->
++                                (match co_args neg, co_args diff with
++                                 | Some ("co-clock-le-zero",b,_), Some ("co-clock-le",d,_) ->
++                                     (match co_args d with
++                                      | Some ("co-clock-add",a',prod) when same a a' ->
++                                          (match co_args prod with
++                                           | Some ("co-clock-mul",_,b') when same b b' ->
++                                               Some (sprintf "(co-clock-sign %d %d)" (term a) (term b))
++                                           | _ -> None)
++                                      | _ -> None)
++                                 | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_REWRITE, [] when event_self && !prop &&
+                       FuncDecl.get_parameters (Expr.get_func_decl e) = [] && Stdlib.Option.is_some (clock_rewrite c) ->
+                       clock_rewrite c
+@@ -959,7 +979,13 @@
+                List.iter select [68;71];
+                if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_70" = Some "1" then begin
+                  select 70;
+-                 if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_140" = Some "1" then select 140
++                 if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_140" = Some "1" then begin
++                   select 140;
++                   if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_132" = Some "1" then begin
++                     co_sign := true;
++                     select 132
++                   end
++                 end
+                end
+              end
+            end else select (int_of_string target)

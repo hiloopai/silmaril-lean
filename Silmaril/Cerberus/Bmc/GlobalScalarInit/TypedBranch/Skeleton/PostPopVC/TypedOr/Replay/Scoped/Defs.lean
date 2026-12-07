@@ -56,6 +56,7 @@ inductive Rule where
   | getIntReduce
   | clockLtNotLe
   | clockLeRefl
+  | coClockSign (a b : Nat)
   | getIntCongr (premise : Nat)
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
@@ -93,6 +94,7 @@ def rule : SE → Option Rule
   | .list [.atom "get-int-reduce"] => some .getIntReduce
   | .list [.atom "clock-lt-not-le"] => some .clockLtNotLe
   | .list [.atom "clock-le-refl"] => some .clockLeRefl
+  | .list [.atom "co-clock-sign", a, b] => return .coClockSign (← TypedOr.nat a) (← TypedOr.nat b)
   | .list [.atom "get-int-congr", p] => .getIntCongr <$> TypedOr.nat p
   | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
   | .list [.atom "specified-conflict", h, e] => return .specifiedConflict (← TypedOr.nat h) (← TypedOr.nat e)
@@ -151,6 +153,9 @@ def extendCoClock (base ns : Array Node) (mode : String) (k a b : SE) : Option (
     | "le" => do
       guard (y < base.size && r.expanded == intLitTerm "0" && (coClockDiffOperands l.expanded).isSome)
       pure (boolSort, clockCmpKey mode)
+    | "le-zero" => do
+      guard (x < base.size && y < base.size && l.key == coClockKey && r.expanded == intLitTerm "0")
+      pure (boolSort, clockCmpKey "le")
     | _ => none
   let (ty,key) := result
   return ns.push ⟨ty,key,[x,y],l.weight+r.weight+1,.list [ty,key,.list [l.expanded,r.expanded]]⟩
@@ -181,6 +186,7 @@ def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
   | .list [.atom "co-clock-mul", k, a, b] => extendCoClock base ns "mul" k a b
   | .list [.atom "co-clock-add", k, a, b] => extendCoClock base ns "add" k a b
   | .list [.atom "co-clock-le", k, a, b] => extendCoClock base ns "le" k a b
+  | .list [.atom "co-clock-le-zero", k, a, b] => extendCoClock base ns "le-zero" k a b
   | .list [.atom "event-test", k, i, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let ordinal ← TypedOr.nat i
@@ -290,6 +296,12 @@ def boolConnective (op : String) (xs : List SE) : SE := .list [boolSort,boolConn
 
 /-- A witness for an exact rule with context computed from its checked
 parents. Only explicit discharge rules remove local assumptions. -/
+def coClockLEZero (a : SE) : SE := clockCmp "le" (coClockTerm a) (intLitTerm "0")
+
+/-- Ordered clause for `a ≤ 0 ∨ ¬(b ≤ 0) ∨ ¬(a - b ≤ 0)`. -/
+def coClockSignClause (a b : SE) : SE := boolConnective "or"
+  [coClockLEZero a, notTerm (coClockLEZero b), notTerm (coClockDiffLE a b)]
+
 inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat) : Context → Type where
   | core {ctx} (edge : Replay.Checked p ns (available ctx prev) out) : Checked p ns prev out ctx
   | hyp (n : Nat) : Checked p ns prev out [(n,out)]
@@ -300,6 +312,8 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
   | clockLtNotLe (a b : SE)
       (result : meaning ns out = some (eqTerm boolSort (clockCmp "lt" (clockTerm a) (clockTerm b))
         (notTerm (clockCmp "le" (clockTerm b) (clockTerm a))))) : Checked p ns prev out []
+  | coClockSign (a b : SE) (result : meaning ns out = some (coClockSignClause a b)) :
+      Checked p ns prev out []
   | clockLeRefl (a : SE)
       (result : meaning ns out = some (eqTerm boolSort (clockCmp "le" (clockTerm a) (clockTerm a)) trueTerm)) :
       Checked p ns prev out []
@@ -372,7 +386,7 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
 def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
   | .hyp .. | .rewriteTrue .. | .getIntReduce .. | .eventTesterReflect ..
-  | .clockLtNotLe .. | .clockLeRefl .. => []
+  | .clockLtNotLe .. | .clockLeRefl .. | .coClockSign .. => []
   | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e ..
   | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. | .dischargeTwo e .. => [e.ordinal]
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
@@ -512,6 +526,14 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
       if h : meaning ns out = some (eqTerm boolSort (clockCmp "lt" (clockTerm a) (clockTerm b))
           (notTerm (clockCmp "le" (clockTerm b) (clockTerm a)))) then
         return ⟨[], .clockLtNotLe a b h⟩
+      else none
+  | .coClockSign x y => do
+      let l ← p.nodes[x]?
+      let v ← p.nodes[y]?
+      let a ← coClockOperand l.expanded
+      let b ← coClockOperand v.expanded
+      if h : meaning ns r.conclusion = some (coClockSignClause a b) then
+        return ⟨[], .coClockSign a b h⟩
       else none
   | .clockLeRefl => do
       let eqn ← ns[out]?
