@@ -1702,6 +1702,19 @@ embedding has elaboration depth at most `99998`:
 
 Byte-level entry and explicit `return` bodies are not covered here.
 
+### Expressions over any local: render, lex, parse (`LTree`)
+
+`LTree N` (`Param.LTree`) is `OpTree` with leaves `x_k` for any local `k`. Its expression
+source steps are ports of the `OpTree` ones:
+* `LexInt.render_ltree`: the production renderer prints `LTree.wax c` as `ltext p c`;
+* `LexInt.seg_ltree`: `Lex.run` reads `ltext p c` as `LTree.kinds p c` before a space, `)`, `.` or
+  `;`. Multi-digit leaves such as `x_12` are one identifier (`LexInt.Call.seg_name_of`);
+* `expr_ltree_kinds`: production `Parse.expr` reads `LTree.kinds p c`, up to a stopping token, as
+  `LTree.wax c` up to locations, with explicit fuel.
+
+The `OpTree` lexing helpers are reused read-only. Statement, function and module composition
+(a declared-local profile whose operands read declared locals) are next.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
