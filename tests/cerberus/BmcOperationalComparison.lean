@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.RfWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.OrderWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.DecisionBinds.Thms
@@ -1169,15 +1170,30 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                                     tid races rel ct hs.2.1 hs.2.2.1 hs.2.2.2.1 hs.2.2.2.2 window.2
                                                   let orderSlices : Admission.SharedAlgebra.OrderWindow.Slices := ⟨slices, primitive, out, ec⟩
                                                   let orderRoots := Admission.SharedAlgebra.OrderWindow.roots orderSlices
-                                                  let allOrdinals := scalarOrdinals ++ (catRoots ++ orderRoots).map (·.ordinal)
-                                                  unless allOrdinals.length == 943 && allOrdinals == allOrdinals.eraseDups &&
+                                                  let allOrdinals := scalarOrdinals ++ (catRoots ++ orderRoots).map (·.ordinal) ++
+                                                    Admission.SharedAlgebra.RfWindow.ordinals
+                                                  unless allOrdinals.length == 945 && allOrdinals == allOrdinals.eraseDups &&
                                                       allOrdinals.all (· < 1315) &&
                                                       (allOrdinals.filter (fun i => 502 ≤ i && i < 1312)).isPerm (List.range' 502 810) do
                                                     throw (IO.userError "shared assertion window has missing or repeated ordinals")
                                                   if indexedOrder : Admission.SharedAlgebra.OrderWindow.indexed orderSlices = true then
                                                     have orderShared := Admission.SharedAlgebra.OrderWindow.joint scalar extension orderSlices indexedOrder
                                                       _joint.1.1.1.1 _joint.1.1.1.2 _joint.1.1.2 _joint.1.2
-                                                    have _expanded := And.intro shared orderShared.2
+                                                    let merged := Admission.SharedAlgebra.apply scalar extension
+                                                    if rfOk : Admission.SharedAlgebra.RfWindow.check av merged exactRf admission en it = true then
+                                                      have rfHolds := Admission.SharedAlgebra.RfWindow.joint av merged exactRf admission en it rfOk
+                                                        cert.1.2.2.2.2.2.1
+                                                      have _expanded := And.intro (And.intro shared orderShared.2) rfHolds
+                                                      let badInv := {extension with inverse := fun a => if a == 2 then 3 else extension.inverse a}
+                                                      let wrong := Admission.SharedAlgebra.apply scalar badInv
+                                                      let some otherRf := Admission.atSlot admission 359 |
+                                                        throw (IO.userError "exact RF ordinal 359 missing")
+                                                      let exchanged := {admission with slots := admission.slots.map fun q =>
+                                                        if q.index == 358 then {q with term := otherRf.term} else q}
+                                                      unless !Admission.SharedAlgebra.RfWindow.check av wrong exactRf admission en it &&
+                                                          !Admission.SharedAlgebra.RfWindow.check av merged exactRf exchanged en it do
+                                                        throw (IO.userError "RF atlas accepted a different selector or wrong installed tree")
+                                                    else throw (IO.userError "exact RF attachment or compatibility at 358–359")
                                                     let shifted := {out with queue := {out.queue with memory :=
                                                       {out.queue.memory with start := out.queue.memory.start + 1}}}
                                                     unless !Admission.SharedAlgebra.OrderWindow.indexed {orderSlices with exportHb := shifted} do

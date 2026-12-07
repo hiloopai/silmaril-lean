@@ -475,9 +475,17 @@ distinct ordinals** in total, including every ordinal 502–1311, and the
 original return still evaluates to `specified_Int 23`. This uses the same
 partial algebra as the 219-root cut, not a separate order model.
 
+`SharedAlgebra.RfWindow.joint` adds the two exact RF roots at 358–359,
+bringing the total to **945** distinct installed roots. It uses the
+ExactRF sidecar's typed trees, checks the full attachment to Admission and
+the pre-block memory role/local slot in Enumerator's iteration 0, and
+transports the older ExactRF proof by per-application agreement with the
+same shared algebra. The regression rejects both a different E2 selector
+and an E5 tree substituted at the unchanged E2 queue position.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 372 positions outside the joint cut.
+The original 1,315-row queue leaves 370 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
@@ -489,16 +497,26 @@ this inventory. A shape or operand check alone does not count.
 | 93–173, excluding its 29 joined BindLets | 52 | 21 guard-support roots (136–143, 145–153, 155, 157–159) and four pointer roots (99, 156, 172, 173) in the earlier checked admission slice |
 | 176–177 | 2 | None; memory setup |
 | 178–285 | 108 | Dependency structure, not the full raw dependency truth grids |
-| 358–359 | 2 | Both exact guarded RF roots |
 | 382–501, except 388–393 | 114 | 66 Common roots: 394–417 and 424–465 (guards, types, base/max addresses, `rval`, `wval`, and ordered `same_loc`); 48 aid, memory-order and `crit` roots not accounted for by those checks |
 | 1312–1314 | 3 | None; PNVI trailer |
 
-Thus 93 positions in this inventory have known separate exact-root checks
+Thus 91 positions in this inventory have known separate exact-root checks
 but no joint certificate, and 279 have no exact-root truth certificate
-identified here. The pointer check at 172 by itself does not join the
-named allocator base to the bound equations at 170–171. The exact RF pair
-is a small next transport target: attach both installed roots and preserve
-their existing typed replay by checking per-application compatibility,
-including the source `rf_inv` values and the loaded-value accessors. This
-coverage is not a total SMT interpretation or a proof of full-query SAT,
-capture authenticity, UB extraction, or ordinary admission.
+identified here. A strict replay probe of the 66 distinct Common
+positions succeeded on 27; the first gap is 406, where the nullary
+`base_addr_1!138 : Addr_PNVI` is unrepresented in the shared algebra.
+The `addr_max!158 : Event → Addr_PNVI` applications also need a denotation
+before the base/max and location windows can be transported. The existing
+pointer-support valuation already interprets these typed coordinates.
+An exploratory replay filling just those coordinates reaches the first
+value conflict at 435: `same_loc!154(E4,E3)` is false in the PNVI spans
+but true in the CAT location matrix. All ten conflicting equations then
+involve inactive E4. Choosing its raw PNVI row and column for the
+shared `same_loc` application is a candidate reconciliation. It needs
+a checked proof that the affected prior roots remain satisfied (not a
+pointwise preservation claim on the changed operands), and typed
+attachments for the 66 Common roots. The probe is not such a certificate.
+The pointer check at 172 by itself does not join the named allocator base
+to the bound equations at 170–171. This coverage is not a total SMT
+interpretation or a proof of full-query SAT, capture authenticity, UB
+extraction, or ordinary admission.
