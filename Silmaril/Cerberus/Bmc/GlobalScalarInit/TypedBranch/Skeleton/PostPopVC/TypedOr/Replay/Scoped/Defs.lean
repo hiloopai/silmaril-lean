@@ -70,6 +70,7 @@ inductive Rule where
   | rewriteEqTrue
   | mp (fact relation : Nat)
   | propositional (parents : List Nat)
+  | boolCongr (positions : List (Option Nat))
 
 structure Row where
   ordinal : Nat
@@ -100,6 +101,9 @@ def rule : SE → Option Rule
   | .list [.atom "rewrite-eq-true"] => some .rewriteEqTrue
   | .list [.atom "mp", p, q] => return .mp (← TypedOr.nat p) (← TypedOr.nat q)
   | .list (.atom "propositional" :: ps) => .propositional <$> ps.mapM TypedOr.nat
+  | .list (.atom "bool-congr" :: ps) => .boolCongr <$> ps.mapM (fun
+      | .atom "skip" => some none
+      | t => some <$> TypedOr.nat t)
   | t => .core <$> Replay.rule t
 
 def row : SE → Option Row
@@ -206,8 +210,47 @@ structure QuotedParent (ns : Array Node) (prev : Table) where
 def QuotedParent.locals {ns : Array Node} {prev : Table} (p : QuotedParent ns prev) : Context :=
   p.parent.entry.context
 
-/-- A witness for the exact rule, with context computed from its checked
-parents. The only context removal is `discharge`: one exact negated premise. -/
+/-- Ordered argument comparison for Boolean `and`/`or`. Unchanged
+arguments have identical refs; all other arguments use the stated earlier
+parent with exactly those oriented operand refs. A supplied reflexive
+parent is still recorded and contributes its context and support. -/
+inductive BoolAlignment (ns : Array Node) (prev : Table) : List SE → List SE → Type where
+  | nil : BoolAlignment ns prev [] []
+  | same {xs ys} (x : SE) (tail : BoolAlignment ns prev xs ys) : BoolAlignment ns prev (x::xs) (x::ys)
+  | proved {xs ys} (x y : SE) (edge : Parent prev)
+      (eq : meaning ns edge.entry.ref = some (eqTerm boolSort x y))
+      (tail : BoolAlignment ns prev xs ys) : BoolAlignment ns prev (x::xs) (y::ys)
+
+def BoolAlignment.parents {ns prev xs ys} : BoolAlignment ns prev xs ys → List (Parent prev)
+  | .nil => []
+  | .same _ tail => tail.parents
+  | .proved _ _ edge _ tail => edge :: tail.parents
+
+def align (ns : Array Node) (prev : Table) : List Nat → List Nat → List (Option Nat) →
+    Option ((xs : List SE) × (ys : List SE) × BoolAlignment ns prev xs ys)
+  | [], [], [] => some ⟨[],[],.nil⟩
+  | x::xs, y::ys, pos::ps => do
+      let l ← meaning ns x
+      let r ← meaning ns y
+      let ⟨_,_,tl⟩ ← align ns prev xs ys ps
+      match pos with
+      | none =>
+          guard (x == y)
+          return ⟨_,_,.same l tl⟩
+      | some ord =>
+          let edge ← parent prev ord
+          let eqn ← ns[edge.entry.ref]?
+          guard (eqn.kids == [x,y])
+          if h : meaning ns edge.entry.ref = some (eqTerm boolSort l r) then
+            return ⟨_,_,.proved l r edge h tl⟩
+          else none
+  | _,_,_ => none
+
+def boolConnectiveHead (op : String) : SE := .list [.atom "op", .atom op, .list [boolSort,boolSort],boolSort]
+def boolConnective (op : String) (xs : List SE) : SE := .list [boolSort,boolConnectiveHead op,.list xs]
+
+/-- A witness for an exact rule with context computed from its checked
+parents. Only explicit discharge rules remove local assumptions. -/
 inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat) : Context → Type where
   | core {ctx} (edge : Replay.Checked p ns (available ctx prev) out) : Checked p ns prev out ctx
   | hyp (n : Nat) : Checked p ns prev out [(n,out)]
@@ -272,6 +315,10 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
   | mp (f e : Parent prev) (x y : SE) (fact : meaning ns f.entry.ref = some x)
       (relation : meaning ns e.entry.ref = some (eqTerm boolSort x y)) (result : meaning ns out = some y) :
       Checked p ns prev out (f.entry.context ++ e.entry.context)
+  | boolCongr (op : Bool) (xs ys : List SE) (aligned : BoolAlignment ns prev xs ys)
+      (result : meaning ns out = some (eqTerm boolSort
+        (boolConnective (if op then "and" else "or") xs) (boolConnective (if op then "and" else "or") ys))) :
+      Checked p ns prev out (aligned.parents.flatMap fun p => p.entry.context)
   | propositional (premises : List (QuotedParent ns prev)) (conclusion : Boolean.Reified ns out)
       (checked : Boolean.check (premises.map fun r => r.quoted.quoted.form) conclusion.quoted.form = true) :
       Checked p ns prev out (premises.flatMap QuotedParent.locals)
@@ -284,6 +331,7 @@ def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
   | .conflict e f .. | .mp e f .. | .loadedCoverage e f .. => [e.ordinal,f.ordinal]
   | .propositional ps .. => ps.map fun e => e.parent.ordinal
+  | .boolCongr _ _ _ a _ => a.parents.map (·.ordinal)
 
 def Checked.directSources {p ns prev out ctx} : Checked p ns prev out ctx → List Asserted.Source
   | .core e => e.sources
@@ -491,6 +539,18 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
       if h : meaning ns f.entry.ref = some eq.left ∧
           meaning ns e.entry.ref = some (eqTerm boolSort eq.left eq.right) ∧ meaning ns out = some eq.right then
         return ⟨_, .mp f e eq.left eq.right h.1 h.2.1 h.2.2⟩
+      else none
+  | .boolCongr positions => do
+      let result ← ns[out]?
+      let [left,right] := result.kids | none
+      let l ← ns[left]?
+      let r ← ns[right]?
+      let op ← if l.key == boolConnectiveHead "and" && r.key == l.key then some true
+        else if l.key == boolConnectiveHead "or" && r.key == l.key then some false else none
+      let ⟨xs,ys,aligned⟩ ← align ns prev l.kids r.kids positions
+      let head := if op then "and" else "or"
+      if h : meaning ns out = some (eqTerm boolSort (boolConnective head xs) (boolConnective head ys)) then
+        return ⟨_, .boolCongr op xs ys aligned h⟩
       else none
   | .propositional premises =>
       let ps : List (QuotedParent ns prev) ← premises.mapM fun i => do

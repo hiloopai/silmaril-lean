@@ -1,0 +1,47 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -533,6 +533,13 @@
+       let coverage_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOADED_COVERAGE_CUT" = Some "1" in
+       let guard_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOCAL_GUARD_CUT" = Some "1" in
+       let event_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_EVENT_CUT" = Some "1" in
++      let bool_congr = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_BOOL_CONGR" = Some "1" in
++      let bool_congr_args c =
++        if not (bool_congr && !prop) then None else match eq c with
++        | Some (l,r) when (op l Z3enums.OP_AND && op r Z3enums.OP_AND) ||
++                         (op l Z3enums.OP_OR && op r Z3enums.OP_OR) ->
++            Some (Expr.get_args l,Expr.get_args r)
++        | _ -> None in
+       let event_sort = lazy (match List.nth_opt p.queue 397 with
+         | Some root -> (match eq root with
+           | Some (g,_) -> (match Expr.get_args g with [e] -> Some (Expr.get_sort e) | _ -> None)
+@@ -651,7 +658,30 @@
+                 let two label p q = match accept p, accept q with
+                   | Some (k,_), Some (j,_) -> Some (sprintf "(%s %d %d)" label k j)
+                   | _ -> None in
++                let positional_congr ps = match bool_congr_args c with
++                  | None -> None
++                  | Some (ls,rs) ->
++                      let rec align ls rs ps = match ls,rs,ps with
++                        | [],[],[] -> Some ""
++                        | l::lt,r::rt,_ ->
++                            let skip () = if same l r then
++                                Stdlib.Option.map (fun rest -> " skip" ^ rest) (align lt rt ps)
++                              else None in
++                            (match ps with
++                             | p::pt -> (match List.rev (Expr.get_args p) with
++                               | fact::_ -> (match eq fact with
++                                 | Some (a,b) when same a l && same b r ->
++                                     (match accept p, align lt rt pt with
++                                      | Some (k,_), Some rest -> Some (sprintf " %d%s" k rest)
++                                      | _ -> None)
++                                 | _ -> skip ())
++                               | _ -> None)
++                             | [] -> skip ())
++                        | _ -> None in
++                      Stdlib.Option.map (sprintf "(bool-congr%s)") (align ls rs ps) in
+                 let selected = match FuncDecl.get_decl_kind (Expr.get_func_decl e), parents with
++                  | Z3enums.OP_PR_MONOTONICITY, ps when Stdlib.Option.is_some (bool_congr_args c) &&
++                      FuncDecl.get_parameters (Expr.get_func_decl e) = [] -> positional_congr ps
+                   | (Z3enums.OP_PR_REWRITE | Z3enums.OP_PR_DEF_AXIOM | Z3enums.OP_PR_UNIT_RESOLUTION |
+                      Z3enums.OP_PR_MODUS_PONENS | Z3enums.OP_PR_MONOTONICITY | Z3enums.OP_PR_TRANSITIVITY), ps
+                        when !prop && not (accessor_cut && ord = 689) && FuncDecl.get_parameters (Expr.get_func_decl e) = [] ->

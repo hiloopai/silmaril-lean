@@ -117,6 +117,20 @@ theorem event_eq (m : Model) (x y : SE) :
 private theorem recognize (m : Model) (x : SE) : eval m (recognized x) ↔ (loadedDenote m x).isSpecified = true := Iff.rfl
 private theorem negate (m : Model) (x : SE) : eval m (notTerm x) ↔ ¬ eval m x := Iff.rfl
 
+private theorem aligned_sound {ns : Array Node} {prev : Table} {m : Model} {xs ys : List SE}
+    (a : BoolAlignment ns prev xs ys)
+    (parents : ∀ e ∈ a.parents, Replay.Holds ns m e.entry.ref) :
+    (evalAll m xs ↔ evalAll m ys) ∧ (evalAny m xs ↔ evalAny m ys) := by
+  induction a with
+  | nil => exact ⟨Iff.rfl,Iff.rfl⟩
+  | same x tl ih =>
+      have sub := ih parents
+      exact ⟨and_congr Iff.rfl sub.1,or_congr Iff.rfl sub.2⟩
+  | proved x y e he tl ih =>
+      have sub := ih (fun p hp => parents p (List.mem_cons_of_mem _ hp))
+      have same := (bool_eq m x y).mp (obtain_value (parents e (by simp [BoolAlignment.parents])) he)
+      exact ⟨and_congr same sub.1,or_congr same sub.2⟩
+
 private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {out : Nat}
     {m : Model} {ctx : Context} (ev : Scoped.Checked p ns prev out ctx) (inputs : InputsOn p m ev.dependencies)
     (prior : SupportedTable p ns m prev) (local_ : Context.Holds ns m ctx) : Replay.Holds ns m out := by
@@ -240,6 +254,16 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
   | mp f e x y hf he hr =>
       exact ⟨_,hr,((bool_eq m _ _).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) (right_ctx local_) he)).mp
         (at_parent prior inputs f (by simp [Scoped.Checked.parents]) (left_ctx local_) hf)⟩
+  | boolCongr op xs ys a hr =>
+      have same := aligned_sound (m := m) a (fun e mem =>
+        prior e.ordinal e.entry (lookup_mem e.found)
+          (fun h hh => local_ h (List.mem_flatMap.mpr ⟨e,mem,hh⟩))
+          (inherited (ev := .boolCongr op xs ys a hr) inputs (lookup_mem e.found)
+            (List.mem_map.mpr ⟨e,mem,rfl⟩)))
+      refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
+      cases op
+      · exact same.2
+      · exact same.1
   | propositional ps result accepted =>
       apply (BooleanReplay.reify_sound result m).mp
       apply BooleanReplay.check_sound accepted
