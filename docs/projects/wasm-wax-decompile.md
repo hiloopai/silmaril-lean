@@ -1613,6 +1613,27 @@ explicit target `pwLowered`, given `hel` and `hcode` and the postconditions that
   with arbitrary final code and allocation. It does not supply the elaboration result, the store
   or a body-lowering witness for any profile. Both premises stay open.
 
+### Relocation of the two-parameter `run` module (`BoundModuleReloc`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BoundModuleReloc` gives the shell and body equivalences
+needed to apply the conditional driver to a parsed module, which matches `boundModuleAst t ws`
+only up to locations.
+
+**Shell.** `sameUpToLoc_boundModuleAst_iff` holds for every body. `p` is `SameUpToLoc`
+`boundModuleAst t ws` exactly when `p = boundModuleAstAt t ls bs`, for some shell locations
+`ls : BoundLocs` (fourteen of them) and a body `bs` relocation-equal to `ws`. The inversion uses
+the shared `ConstReloc` inversions and `exportRunAt`, as `constAstAt_of_reloc` does.
+
+**Body.**
+* `lowerEntry_boundSigAt`: the entry state is location-independent.
+* `noHints_of_reloc`: a body relocation-equal to a rotation-free `e.wax` carries no hints.
+
+**Still open.**
+* The driver stages at `boundModuleAstAt t ls ws` with `ls` symbolic.
+* The body premises at the relocated body. For trees, the elaboration lane's `elabFuncWith_of_reloc`
+  and `typedInt_of_storeInv`, with `mapM_typedAt_entry_code`.
+* The composition into `Task.lowerTree`, which is not claimed.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
