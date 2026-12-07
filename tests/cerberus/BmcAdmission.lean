@@ -54,10 +54,16 @@ private meta def fixture (suffix : String) := IO.FS.readFile
         have h : Projected.GuardPremises rf guard v TargetBounds.low TargetBounds.high 17 17 :=
           ⟨hd.1,(GuardBinding.Semantics.holds_iff_check _ _).2 hd.2.1,hd.2.2,
             by decide,by decide,by decide,by decide,hr.1,hr.2.1,hr.2.2,ha.1.1,ha.1.2,ha.2.1,ha.2.2⟩
-        have _arms := b.activatesArms h
-        unless v.act 3 && !v.act 4 && !(checkTerm rf "guard" 3 (guardClause 4)) &&
+        let some yes := Projected.bindEventGuard g 3 | throw (IO.userError "projected yes guard")
+        let some no := Projected.bindEventGuard g 4 | throw (IO.userError "projected no guard")
+        have _arms := b.activatesProjectedArms yes no h
+        let swapped := {g with sources := g.sources.map fun x =>
+          if x.aid == 3 then {x with guardTerm := no.source.guardTerm} else x}
+        unless ExactRf.Semantics.eval v g.ast 40 yes.source.guardTerm == some (.bool true) &&
+            ExactRf.Semantics.eval v g.ast 40 no.source.guardTerm == some (.bool false) &&
+            (Projected.bindEventGuard swapped 3).isNone && !(checkTerm rf "guard" 3 (guardClause 4)) &&
             evalTerm {v with act := fun i => if i == 3 then false else v.act i} rf "guard" 3 == some (.bool false) do
-          throw (IO.userError "Common branch activation or its negative control")
+          throw (IO.userError "Common/projected branch activation or its negative control")
       else throw (IO.userError "Common arm guard assertions")
     else throw (IO.userError "Common guard read assertion")
   else throw (IO.userError "queued guard scope and bounds")

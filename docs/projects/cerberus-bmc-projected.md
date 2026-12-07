@@ -26,8 +26,11 @@ wrong-row syntax and a valuation falsifying the selected clause are rejected.
 through the exact queued conversion and comparison slice. With a specified,
 in-range signed input, the two matched Common guard assertions force the
 Event activity of arms 3 and 4 to be `read == literal` and its negation.
+`activatesProjectedArms` additionally resolves the actual projected guard
+accessor of each Event and proves those terms evaluate to the same bits.
 The test uses the actual queued guard capture and selected Common rows and
-rejects a different arm clause or a false guard assertion. The target
+rejects a different arm clause, a false assertion, or a swapped projected
+arm accessor. The target
 bounds, shape matches, and satisfaction of the named assertions remain
 explicit. Neither theorem generates the assertions for arbitrary chains
 or proves that a solver produces the supplied valuation.

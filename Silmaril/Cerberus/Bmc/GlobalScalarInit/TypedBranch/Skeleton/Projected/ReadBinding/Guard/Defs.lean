@@ -30,4 +30,21 @@ structure GuardPremises (c : ExactRf.Capture) (g : GuardBinding.Capture)
   noShape : checkTerm c "guard" 4 (guardClause 4) = true
   noSat : evalTerm v c "guard" 4 = some (.bool true)
 
+open ExactRf (matchesTree)
+
+/-- The actual projected guard term is the guard accessor of the Event at
+this source row. It need not have a reported guard value. -/
+structure EventGuardBinding (e : Execution) (i : Event) where
+  source : Source
+  sourceAt : e.source i.val = some source
+  eventTerm : matchesTree e.ast 39 source.event (ev i) = true
+  guardTerm : matchesAst e source.guardTerm (ExactRf.guard source.eventRef) = true
+
+def bindEventGuard (e : Execution) (i : Event) : Option (EventGuardBinding e i) := do
+  let ⟨s,hs⟩ ← (e.source i.val).attach
+  if h : matchesTree e.ast 39 s.event (ev i) = true ∧
+      matchesAst e s.guardTerm (ExactRf.guard s.eventRef) = true then
+    some ⟨s,hs,h.1,h.2⟩
+  else none
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected

@@ -1,12 +1,13 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.ReadBinding.Guard.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Semantics.Thms
 
 public section
 
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected
 
-open ExactRf.Semantics
+open ExactRf ExactRf.Semantics
 open GuardBinding.Semantics.Decision (lv bv wireName condition decisionValue)
 
 theorem guardActivationProof {e : Execution} (b : ReadBinding e 0)
@@ -29,5 +30,16 @@ theorem guardActivationProof {e : Execution} (b : ReadBinding e 0)
   have read := (b.realizes_of_clause c v h.valueShape h.valueSat).2.1
   rw [h.specified] at read
   exact ⟨read,yes.trans bit,no.trans (congrArg Bool.not bit)⟩
+
+theorem eventGuardProof {e : Execution} {i : Event} (b : EventGuardBinding e i) (v : Valuation) :
+    eval v e.ast 40 b.source.guardTerm = some (.bool (v.act i.val)) := by
+  have he : evalTree v e.ast 39 (ev i) = some (.event i.val) := by
+    change apply v "constructor" (wireName (PointerSupport.eventName i.val)) event [] = _
+    simp [apply,PointerSupport.Semantics.eventIdExact _ i.isLt]
+  have eventEval := (evalMatched v e.ast 39 _ _ b.eventTerm).trans he
+  refine (evalMatched v e.ast 40 _ _ b.guardTerm).trans ?_
+  simp only [ExactRf.guard, ua, app, evalTreeWith, Source.eventRef, List.mapM_cons, List.mapM_nil,
+    eventEval, bind, Option.bind, pure]
+  rfl
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected
