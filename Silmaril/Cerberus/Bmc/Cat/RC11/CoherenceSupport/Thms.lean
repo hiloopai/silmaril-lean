@@ -50,6 +50,9 @@ theorem fr_cell (η : Env n) (a b : Fin n) : matrix η "fr" a b =
     (η.active a && η.active b && η.set .r a &&
       (((vertices n).any fun j => η.active j && η.rel .rf j a && matrix η "mo" j b) && decide (a ≠ b))) := frCell η a b
 
+theorem eco_cell (η : Env n) (a b : Fin n) : matrix η "eco" a b =
+    ((ecoBody η).eval η id).guard η.active a b := ecoCell η a b
+
 theorem scb_cell (η : Env n) (a b : Fin n) : matrix η "scb" a b =
     ((scbBody η).eval η id).guard η.active a b := scbCell η a b
 

@@ -68,6 +68,13 @@ against `program` itself. -/
 def matrix (η : Env n) (name : String) : Matrix n :=
   (((program.evalBindings η).toOption.bind fun b => b.lookup (.ordinary name))).getD (fun _ _ => false)
 
+/-- Resolved ordinary ECO expression before the outer endpoint restriction. -/
+def ecoBody (η : Env n) : SimpleExpr (Matrix n) :=
+  let rf : SimpleExpr (Matrix n) := .prim .rf
+  let mo := SimpleExpr.ref (matrix η "mo")
+  let fr := SimpleExpr.ref (matrix η "fr")
+  .union rf (.union mo (.union fr (.union (.seq mo rf) (.seq fr rf))))
+
 /-- The distinguished export binding, not the ordinary CAT name `hb`. -/
 def exportedHb (η : Env n) : Matrix n :=
   ((program.evalBindings η).toOption.bind fun b => b.lookup .hb).getD (fun _ _ => false)

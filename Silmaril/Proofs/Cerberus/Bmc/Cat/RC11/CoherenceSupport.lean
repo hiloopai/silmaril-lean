@@ -258,6 +258,12 @@ theorem frCell (η : Env n) (a b : Fin n) : matrix η "fr" a b =
     tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, BaseRel.bounds, Env.baseRel,
     Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
 
+theorem ecoCell (η : Env n) (a b : Fin n) : matrix η "eco" a b =
+    ((ecoBody η).eval η id).guard η.active a b := by
+  rw [namedEco η]
+  simp [Expr.evalBinding, Expr.prepare, ecoBody, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, BaseRel.bounds]
+
 theorem scbCell (η : Env n) (a b : Fin n) : matrix η "scb" a b =
     ((scbBody η).eval η id).guard η.active a b := by
   rw [namedScb η]

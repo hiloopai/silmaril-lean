@@ -288,6 +288,29 @@ replay with `capture-typed-profile.sh --hb-export`. CAT and enumerator
 SHA-256: `2f25dd2106e56fd5fbfb163e4788149a5bd20edadc45e09672335253815348f3`
 and `d67c01a42795dc69b8629fabb295e6ef2f8529a84a1e229141a77a4b1ee3678e`.
 
-The standalone ECO defining equations, release-sequence equations, and
-other Common/non-CAT batches remain outside the augmented joint result. It
-establishes neither capture authenticity nor whole-query adequacy.
+## Standalone ECO definitions
+
+The existing `--eco-rows` CAT and Enumerator receipts include the 36
+`eco!174` defining equations (GenericModel 738–773, memory 740–775,
+pre-block solver ordinals 916–951), the full installed FR and MO grids,
+and the 36 typed RF-map operands (not assertion roots). `Eco.indexed`
+checks the three installed slot windows and pair multisets, the RF
+inventory, and the exact typed tree and same-table operand identities
+for each ECO equation. The body retains `rf | mo | fr | (mo ; rf) | (fr ; rf)`,
+both endpoint guards, and every pivot guard in the two compositions.
+Reversing the direct RF operand is rejected even with both dependency
+grids and the queue attachment unchanged. Dropping an RF operand is also
+rejected.
+
+`Eco.holds_of_build` reuses the FR and MO proofs on this receipt and uses
+the checked source selector for the RF operands whenever the guards are
+live. The ECO proof reindexes the two pivot sums and reduces them to the
+resolved source CAT binding, rather than assigning ECO independently.
+`Eco.joint_of_source` adds the 36 ECO definitions to the prior bounded
+joint result in one `Mo.withClocks` interpretation. The FR and MO grids
+in this receipt are re-proved, not counted as new families or identified
+with AST indices from another capture.
+
+Release-sequence equations and other Common/non-CAT batches remain out of
+scope. This result establishes neither capture authenticity nor
+whole-query adequacy.

@@ -5,6 +5,7 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admiss
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.HbExport.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Eco.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -1035,5 +1036,74 @@ theorem hbExportRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → 
   simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
   obtain ⟨a, _, b, _, both⟩ := one
   exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans (hbExportValue built clock s.cat.rf.ast a b)
+
+private def rfBit (x : Extension) (a b : V) : Bool := x.read b && decide (x.inverse b = a)
+
+private theorem rfBit_eq {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) {a b : V}
+    (ha : η.active (e a) = true) (hb : η.active (e b) = true) : rfBit x a b = η.rel .rf (e a) (e b) := by
+  obtain ⟨_, read, inverse, _⟩ := activeBuild built
+  have same : e.symm (inv (e b)) = a ↔ inv (e b) = e a := by
+    constructor
+    · intro h
+      simpa using congrArg e h
+    · intro h
+      simp [h]
+  simpa [rfBit, read, inverse, same] using selector.rf (e a) (e b) ha hb
+
+private def ecoSum (x : Extension) (L : Matrix Branch.Rows) (a b : V) : Bool :=
+  (vertices Branch.Rows).any fun j => x.active j && L a j && rfBit x j b
+
+private theorem ecoSum_eq {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (L : Matrix n) (a b : V)
+    (hb : η.active (e b) = true) : ecoSum x (fun i j => L (e i) (e j)) a b =
+      (vertices n).any (fun j => η.active j && L (e a) j && η.rel .rf j (e b)) := by
+  unfold ecoSum
+  rw [← pivotReindex e (fun j => η.active j && L (e a) j && η.rel .rf j (e b))]
+  congr 1
+  funext j
+  rw [(activeBuild built).1]
+  cases hj : η.active (e j)
+  · simp
+  · rw [rfBit_eq built selector hj hb]
+
+private theorem ecoValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (Eco.tree a b) = some (.bool true) := by
+  let M := RC11.matrix η "mo"
+  let F := RC11.matrix η "fr"
+  have mo (u v : V) (k : Nat) := namedEval x c u v k "mo!176" "mo" _
+    (builtNamed built "mo" (by rfl)) (by decide) (by decide)
+  have fr (u v : V) (k : Nat) := namedEval x c u v k "fr!175" "fr" _
+    (builtNamed built "fr" (by rfl)) (by decide) (by decide)
+  have mr := composeEval x c 46 a b CatSource.mo CatSource.rfMap (fun i j => M (e i) (e j)) (rfBit x)
+    (mo a · 46) (fun j => rfEval x c j b 43)
+  have frf := composeEval x c 46 a b CatSource.fr CatSource.rfMap (fun i j => F (e i) (e j)) (rfBit x)
+    (fr a · 46) (fun j => rfEval x c j b 43)
+  let R := rfBit x a b || (M (e a) (e b) || (F (e a) (e b) ||
+    (ecoSum x (fun i j => M (e i) (e j)) a b || ecoSum x (fun i j => F (e i) (e j)) a b)))
+  have rhs : evalTreeWith (algebra x) c 54 (Eco.body a.val b.val) = some (.bool R) := by
+    have r := rfEval x c a b 48
+    have m : evalTreeWith (algebra x) c 52 (CatSource.mo a.val b.val) = _ := mo a b 50
+    have f : evalTreeWith (algebra x) c 51 (CatSource.fr a.val b.val) = _ := fr a b 49
+    simp only [Eco.body, CatSource.union, orT, ExactRf.b, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+      r, m, f, mr, frf, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+    simp [algebra, Value.asBool, R, ecoSum, rfBit, M, F]
+  have lhs := namedEval x c a b 53 "eco!174" "eco" _ (builtNamed built "eco" (by rfl)) (by decide) (by decide)
+  apply gatedEq x c a b _ _ _ _ lhs rhs
+  rw [RC11.eco_cell, (activeBuild built).1, (activeBuild built).1]
+  cases ha : η.active (e a) <;> cases hb : η.active (e b) <;> simp only [Matrix.guard, ha, hb, Bool.false_and,
+    Bool.and_false, Bool.true_and, Bool.and_true]
+  simp [RC11.ecoBody, SimpleExpr.eval, Env.baseRel, R, M, F, rfBit_eq built selector ha hb,
+    ecoSum_eq built selector _ a b hb, Bool.and_assoc]
+
+theorem ecoRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (c : CatSource.Capture)
+    (ok : Eco.exportIndexed c = true) : Eco.Holds c x := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, both⟩ := one
+  exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans (ecoValue built selector c.rf.ast a b)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

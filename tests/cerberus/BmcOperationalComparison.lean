@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.HbExport.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Eco.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -934,6 +934,24 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       Admission.OrdinaryVerdicts.Reverse.HbExport.wired unwired row == some false &&
       !Admission.OrdinaryVerdicts.Reverse.HbExport.indexed {out with cat := unwired} do
     throw (IO.userError "HB export accepted a reversed CAT HB operand at the same queue slot")
+  let some ecoCapture := CatSource.decode (← fixture "eco-rows") | throw (IO.userError "ECO terms")
+  let some ecoQueue := Enumerator.decode (← fixture "eco-enumerator") | throw (IO.userError "ECO queue")
+  let ec : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨ecoCapture,ecoQueue⟩
+  let some eco12 := ecoCapture.find "eco" 1 2 | throw (IO.userError "ECO control root")
+  let some rf21 := ecoCapture.find "rf-map" 2 1 | throw (IO.userError "opposite RF operand")
+  let some (.app _ [_,ecoRhs]) := ecoCapture.rf.ast.terms[eco12.term]? | throw (IO.userError "ECO equation")
+  let some (.app _ [ecoBody,_,_]) := ecoCapture.rf.ast.terms[ecoRhs]? | throw (IO.userError "ECO guards")
+  let some (.app op [rf12,tail]) := ecoCapture.rf.ast.terms[ecoBody]? | throw (IO.userError "ECO union")
+  let flippedRf := {ecoCapture with rf := {ecoCapture.rf with ast := {ecoCapture.rf.ast with
+    terms := ecoCapture.rf.ast.terms.set! ecoBody (.app op [rf21.term,tail])}}}
+  let droppedMap := {ecoCapture with entries := ecoCapture.entries.filter fun r =>
+    !(r.key == "rf-map" && r.fromAid == 1 && r.toAid == 2)}
+  unless rf12 != rf21.term && Admission.OrdinaryVerdicts.Reverse.Fr.indexed flippedRf ecoQueue &&
+      Admission.OrdinaryVerdicts.Reverse.Mo.indexed flippedRf ecoQueue &&
+      !CatSource.EcoRows.ecoWired flippedRf eco12 &&
+      !Admission.OrdinaryVerdicts.Reverse.Eco.indexed {ec with cat := flippedRf} &&
+      !Admission.OrdinaryVerdicts.Reverse.Eco.indexed {ec with cat := droppedMap} do
+    throw (IO.userError "ECO accepted a reversed or missing RF operand")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -1004,9 +1022,13 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
               if hsrc : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order ex = true then
                 if hi : Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs η emb = true then
                   if ho : Admission.OrdinaryVerdicts.Reverse.HbExport.indexed out = true then
-                    have _joint := Admission.OrdinaryVerdicts.Reverse.HbExport.joint_of_source builtEx ordinary
-                      w.clock slices primitive out hrev hp hsrc hi ho
-                    pure ()
+                    if heco : Admission.OrdinaryVerdicts.Reverse.Eco.indexed ec = true then
+                      if hreads : Admission.OrdinaryVerdicts.Reverse.Fr.checkReads ecoCapture ex = true then
+                        have _joint := Admission.OrdinaryVerdicts.Reverse.Eco.joint_of_source builtEx ordinary
+                          w.clock slices primitive out ec hrev hp hsrc hi ho heco hreads
+                        pure ()
+                      else throw (IO.userError "ECO dependency classification")
+                    else throw (IO.userError "ECO grid or dependency inventory")
                   else throw (IO.userError "builtin HB export grid or operand")
                 else throw (IO.userError "builtin HB export source cut")
               else throw (IO.userError "raw source and installed primitive order cells differ")

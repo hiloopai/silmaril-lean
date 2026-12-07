@@ -63,6 +63,10 @@ def frWired (c : Capture) (e : Entry) : Bool := e.key == "fr" && wired c e == so
 /-- Check local identity of the CO-map in a non-complement MO row. -/
 def moWired (c : Capture) (e : Entry) : Bool := e.key == "mo" && wired c e == some true
 
+/-- Check every direct operand and every composition operand against the
+same-table RF map and the MO/FR defining left-hand applications. -/
+def ecoWired (c : Capture) (e : Entry) : Bool := e.key == "eco" && wired c e == some true
+
 private def cohWired (c : Capture) (a : Nat) : Option Bool := do
   let e ← c.find "coh" a a
   let [gate] ← args c "not" e.term | none
