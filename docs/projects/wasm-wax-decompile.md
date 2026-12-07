@@ -1712,6 +1712,10 @@ function body. `ReifiesR` records production validation, the fold and conversion
 * `reifiesR_return`: a value with recorded writes (`ReifiesW`) followed by `return` folds to one
   statement entry and converts to the value's prefix then `return w`.
 
+* `forest_seq_return`: a body of statements followed by a trailing `return` checks with the
+  statements' and the return's writes, folds to the statements' trees then the return's tree, and
+  converts to each statement's prefix and statement, then the return's prefix and `return w`.
+
 Scope: nothing follows the `return` and the body does not fall through. Module-level profiles
 with returning bodies are next.
 
