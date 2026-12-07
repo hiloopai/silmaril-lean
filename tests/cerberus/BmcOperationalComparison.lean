@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BindSupport.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.CommonWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.RfWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.OrderWindow.Thms
@@ -114,6 +115,27 @@ private meta def checkCommonControls (scalar : ReturnJoin.Valuation)
   let wrongReturn := {prior with ret := {prior.ret with original := nonReturn.installed}}
   unless !CommonWindow.replays (CommonWindow.apply scalar extension) wrongReturn do
     throw (IO.userError "Common preservation accepted a different original return")
+
+open Admission.SharedAlgebra in
+private meta def checkBindSupportControls (a : Algebra) (src : Admission.Inputs)
+    (p : CommonWindow.Prior) (en : Enumerator.Capture) (it : Enumerator.Iteration) : IO Unit := do
+  let s := p.scalar
+  let producers := BindSupport.producers src
+  unless producers.all (fun r => (en.slots[r.ordinal]?).any (fun q =>
+      !(en.typedRefs.any (·.identity == q.root)))) do
+    throw (IO.userError "BindLet support capture now has direct typed Enumerator referents")
+  for (i,j) in [(136,137),(172,173)] do
+    let some r := producers.find? (·.ordinal == i) | throw (IO.userError "missing BindLet producer control")
+    let some q := Admission.atSlot s i | throw (IO.userError "missing BindLet slot control")
+    let some other := Admission.atSlot s j | throw (IO.userError "missing alternate BindLet root")
+    let replacement := {q with term := other.term}
+    unless q.term != other.term && ExactRf.Semantics.evalWith a s.ast 56 other.term == some (.bool true) &&
+        !BindSupport.attached s src en it r replacement do
+      throw (IO.userError s!"BindLet slot {i} accepted a distinct true tree")
+  let some other := p.ret.slots.find? (·.absolute == 100) | throw (IO.userError "missing overlap control")
+  let slots := p.ret.slots.map fun q => if q.absolute == 99 then {q with installed := other.installed} else q
+  unless !BindSupport.indexed src {p with ret := {p.ret with slots}} do
+    throw (IO.userError "duplicated ordinal 99 accepted an unequal prefix tree")
 
 private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {u : Upstream} {es : List Emission}
@@ -1233,9 +1255,15 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                                         ⟨admission, receipt, tid, races, rel, orderSlices, exactRf⟩
                                                       if commonOk : Admission.SharedAlgebra.CommonWindow.check scalar extension
                                                           sk.shape mem inputs prior en it = true then
-                                                        have _common := Admission.SharedAlgebra.CommonWindow.joint
+                                                        have common := Admission.SharedAlgebra.CommonWindow.joint
                                                           scalar extension sk.shape mem inputs prior en it commonOk
                                                         checkCommonControls scalar extension inputs prior en it
+                                                        let a := Admission.SharedAlgebra.CommonWindow.apply scalar extension
+                                                        if supportOk : Admission.SharedAlgebra.BindSupport.check sk mem a inputs prior en it = true then
+                                                          have _support := Admission.SharedAlgebra.BindSupport.joint
+                                                            sk mem a inputs prior en it common supportOk
+                                                          checkBindSupportControls a inputs prior en it
+                                                        else throw (IO.userError "scoped BindLet support attachment or truth")
                                                       else throw (IO.userError "Common attachment or prior-root preservation")
                                                     else throw (IO.userError "exact RF attachment or compatibility at 358–359")
                                                     let shifted := {out with queue := {out.queue with memory :=

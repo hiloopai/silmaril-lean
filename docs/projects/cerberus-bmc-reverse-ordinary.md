@@ -518,9 +518,29 @@ whole-tree match to it; a synthetic wrong referent is rejected. Numeric
 wire identities are not interpreted as AST indices. This does not prove
 that two files came from the same native invocation.
 
+### Guard and pointer BindLet support
+
+`SharedAlgebra.BindSupport.joint` checks 21 guard-support producers at
+136–143, 145–153, 155, and 157–159 and four pointer producers at 99, 156,
+172, and 173. It uses the same algebra and the prior Common certificate.
+Each guard root matches the entire queued typed guard form; each pointer
+root matches its queued typed sidecar tree. Enumerator supplies the
+iteration-0 BindLet role, local slot, and pre-block occurrence. The
+committed receipt has no typed Enumerator referent at these positions;
+if present, a referent must match the root directly.
+
+Ordinal 99 was already covered by the return-prefix certificate. The
+checker requires whole-tree equality across that overlap before
+counting it once. Thus this cut adds **24 distinct roots**, bringing the
+shared count to **1,035**. The regression rejects substituting another
+true guard or pointer root at the same ordinal, and rejects mismatching
+the already counted return-prefix tree at 99. The pointer producer at
+172 denotes a named-base alias; it does not check allocation bounds
+at 170–171 or the PNVI trailer.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 304 positions outside the joint cut.
+The original 1,315-row queue leaves 280 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
@@ -529,15 +549,14 @@ this inventory. A shape or operand check alone does not count.
 | --- | ---: | --- |
 | 0–59, except 2 and 18 | 58 | No other target setup roots in the selected footprint |
 | 60–92 | 33 | None; binary powers |
-| 93–173, excluding its 29 joined BindLets | 52 | 21 guard-support roots (136–143, 145–153, 155, 157–159) and four pointer roots (99, 156, 172, 173) in the earlier checked admission slice |
+| 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
 | 176–177 | 2 | None; memory setup |
 | 178–285 | 108 | Dependency structure, not the full raw dependency truth grids |
 | 382–387, 418–423, 466–501 | 48 | No exact-root truth for `aid`, memory-order, or `crit` identified in this inventory |
 | 1312–1314 | 3 | None; PNVI trailer |
 
-Thus 25 positions in this inventory have known separate exact-root checks
-but no joint certificate, and 279 have no exact-root truth certificate
-identified here. The pointer check at 172 by itself does not join the named allocator base
-to the bound equations at 170–171. This coverage is not a total SMT
+No further separately checked exact-root truth slices were identified in
+this inventory. Structure or operand checks are not root truth. This
+coverage is not a total SMT
 interpretation or a proof of full-query SAT, capture authenticity, UB
 extraction, or ordinary admission.
