@@ -10,6 +10,8 @@ Supply the Kill's symbol and its evaluated environment, plus its action ID, both
 
 The result is `none` when the symbol is absent or does not evaluate to a supported allocated pointer. Otherwise the VC passes exactly when an active, distinct load/Kill pair with no forward `hb` has **different** provenance. The check is a single positive VC, not a whole-execution judgment. The [`PtrValidForDeref` result binding][deref] uses a related predicate with a different head filter and assertion role; that binding, other memops, free-of-static-allocation VCs, allocator/lifetime correctness, and installed-Cerberus parity are outside this slice.
 
+For a separate, reproducible upstream observation of one installed Load/Kill VC, see the [pinned lifetime capture](cerberus-bmc-lifetime-capture.md). The observed procedure is not itself admitted by `BodyRead.prepare`.
+
 ## Candidate inventory
 
 [`Carrier.mem_candidates` and `Carrier.checkLoadPair_eq_some_iff`](../../Silmaril/Cerberus/Bmc/InitializedLifetime/Carrier/Thms.lean) attach the same checker to actual finite `Preexec` vertices with supplied `ConcreteRC11.Event` roles. Ordinary loads, stores, RMWs, Kills, pointer diffs and pointer array shifts are heads. Kills in **either** partition are tails. `PtrValidForDeref` and fences are not heads; self-pairs and inactive pairs are kept in the inventory. The ordered product uses the pinned [Cartesian helper][product]'s reverse traversal. Guards are read from `Preexec.activeB`, and the checker consumes the forward matrix entry `hb a k` without a visibility restriction. The adapter accepts only the admitted load's ID and ordinary NA-load role on the head; the existing evaluator theorem supplies the supported operand equations.
