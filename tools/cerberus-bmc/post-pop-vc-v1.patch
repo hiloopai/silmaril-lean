@@ -1,0 +1,69 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 18934c19..a6bca4ca 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -413,6 +413,14 @@ let bmc_file (file              : unit typed_file)
+         print_endline (Model.to_string model)
+       end);
+     let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
++    (* Snapshot only the real concurrent, all-executions caller. The callee
++       owns push/pop; this observer neither checks nor mutates the solver. *)
++    let observe_vc = Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
++    let enum_base = Option.map (fun _ ->
++      if not (!!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
++              is_some final_state.extract_executions) then
++        failwith "post-pop VC observer requires concurrent enumeration";
++      Solver.get_assertions g_solver) observe_vc in
+     (* Extract executions *)
+     let (exec_output_str, dots, race_free) =
+       (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
+@@ -447,12 +455,43 @@ let bmc_file (file              : unit typed_file)
+       end
+     else begin
+       (* Actually check for VCS *)
+-      let vcs = List.map fst
+-        ((Option.get final_state.vcs) @ (Option.get final_state.mem_vcs)) in
+-      Solver.assert_and_track
+-        g_solver
+-        (Expr.simplify (mk_not (mk_and vcs)) None)
+-        (Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort);
++      let body_vcs = Option.get final_state.vcs in
++      let mem_vcs = Option.get final_state.mem_vcs in
++      let vcs = List.map fst (body_vcs @ mem_vcs) in
++      let post_pop = Option.map (fun _ -> Solver.get_assertions g_solver) observe_vc in
++      let conjunction = mk_and vcs in
++      let negation = mk_not conjunction in
++      let payload = Expr.simplify negation None in
++      let tracker = Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort in
++      Solver.assert_and_track g_solver payload tracker;
++      (match observe_vc, enum_base, post_pop with
++      | Some path, Some base, Some post ->
++          let same xs ys = List.length xs = List.length ys && List.for_all2 Expr.equal xs ys in
++          let assert_or_fail b msg = if not b then failwith ("post-pop VC observer: " ^ msg) in
++          assert_or_fail (same base post) "base assertion order or identity changed after pop";
++          let after = Solver.get_assertions g_solver in
++          let installed = match List.rev after with
++            | root :: prefix when same post (List.rev prefix) -> root
++            | _ -> failwith "post-pop VC observer: tracked installation is not a single appended slot" in
++          let wrapper = match FuncDecl.get_decl_kind (Expr.get_func_decl installed), Expr.get_args installed with
++            | Z3enums.OP_IMPLIES,[p;q] when Expr.equal p tracker && Expr.equal q payload -> "tracking-implication"
++            | _ when Expr.equal installed payload -> "payload"
++            | _ -> failwith "post-pop VC observer: tracked assertion root does not use the actual payload" in
++          let id x = AST.get_id (Expr.ast_of_expr x) in
++          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
++          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in
++          let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++          Fun.protect ~finally:(fun () -> close_out out) (fun () ->
++            fprintf out "(post-pop-vc-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
++            fprintf out "(enumeration-base %s)\n(post-pop %s)\n" (show_ids base) (show_ids post);
++            fprintf out "(body-count %d)\n(memory-count %d)\n" (List.length body_vcs) (List.length mem_vcs);
++            List.iter (fun (p,_) -> term out "body-vc" p) body_vcs;
++            List.iter (fun (p,_) -> term out "memory-vc" p) mem_vcs;
++            term out "conjunction" conjunction; term out "negation" negation;
++            term out "simplified-payload" payload; term out "tracker" tracker;
++            term out wrapper installed;
++            fprintf out "(installed-slot %d)\n(post-track %s)\n)\n" (List.length post) (show_ids after))
++      | _ -> ());
+       bmc_debug_print 1 "==== Checking VCS";
+       begin match Solver.check g_solver [] with
+       | SATISFIABLE ->
