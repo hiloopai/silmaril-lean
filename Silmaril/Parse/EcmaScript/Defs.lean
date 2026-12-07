@@ -997,8 +997,12 @@ def importDecl : P ImportDecl := do
   let fuel := (← read).toks.size + 1
   let defaultBinding ←
     if let some ⟨.name _, _, _⟩ ← cur then some <$> bindingIdent else pure none
+  -- After a default binding, a `,` is required before a namespace or named
+  -- imports. (Not `isNone || (← eatPunct ",")`: the `←` would run even when
+  -- the `||` short-circuits.)
+  let more ← if defaultBinding.isNone then pure true else eatPunct ","
   let bindings ←
-    if defaultBinding.isNone || (← eatPunct ",") then
+    if more then
       if ← eatPunct "*" then do
         expectName "as"
         let n ← bindingIdent
