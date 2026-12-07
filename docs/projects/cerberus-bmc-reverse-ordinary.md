@@ -64,8 +64,7 @@ flag/UB judgement, full SMT model extension, or capture authenticity follows.
 The first unproved installed definitions after the ordinary verdict roots
 are `race` and `conflict` (GenericModel slots 414–485); a defining equation
 for `race` is distinct from an ordinary admission check or a UB verdict.
-The inferred `hbf` (666–701) and `fhb` (702–737) ranges, the release-sequence
-bindings `rs`, `rs_prime`, `rfstar` (954–1061), and the full export range
+The release-sequence bindings `rs`, `rs_prime`, `rfstar` (954–1061) and the full export range
 (1098–1133) remain a source audit: they follow from reverse binding order and
 36-row candidate/complement grids bracketed by captured families. Even for the
 HB/ECO operand definitions captured in the forward direction, the ordinary
@@ -97,11 +96,8 @@ not as a comparison of free addresses. The test changes one inner pivot's
 guard to a different Event while preserving table validity and queue indices;
 the typed tree checker rejects it.
 
-The next uncaptured PSC-specific equation families are `hbf` and `fhb`.
 The own definitions of the HB/MO/FR operands are not discharged by this
-proof. Completing the full query requires auxiliary equations and non-CAT
-batches, not just more verdicts. No `race`, `conflict`, or UB equations were
-added to this slice.
+proof. No `race`, `conflict`, or UB equations were added to this slice.
 
 Apply `tools/cerberus-bmc/psc-dependencies-v1.patch` on top of the ordinary
 verdict observer patches and rebuild the pinned executable. Replay with
@@ -109,3 +105,43 @@ verdict observer patches and rebuild the pinned executable. Replay with
 The CAT and enumerator SHA-256 values are
 `0fd5c62ffc47b796392c6c334cd537180663fe5c5454dcc394c6cd6124a8ee34` and
 `787d5e0147572f907878df4712e047fb60249b2e730877f0b89b8b0398fc9233`.
+
+## Separate fence-helper slice
+
+`--psc-fence-dependencies` captures only these additional families, with the
+CAT terms and queue index from the same function/checkpoint, not model values:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `hbf` | 666–701 | 668–703 | 844–879 |
+| `fhb` | 702–737 | 704–739 | 880–915 |
+
+`PscFenceDependencies.indexed` pins all 72 equations to their exact Event
+pair, relation symbol and literal `false` RHS. `holds_of_build` proves their
+indexed evaluation: source `hbf = hb? ; [F & SC]` is empty at the **target**
+and `fhb = [F & SC] ; hb?` at the **source**, by the active-event cut already
+checked by `build`. Inactive endpoints are handled explicitly. No equation for
+`hb` is needed to show either identity side empty. A typed exchange of the
+left-hand symbol at the same Event pair stays queue-attached but fails the
+shape check. Changing a live source Event to SC fails the build cut.
+
+Apply `psc-fence-dependencies-v1.patch` after `psc-dependencies-v1.patch`,
+rebuild, and replay with `capture-typed-profile.sh --psc-fence-dependencies`.
+The CAT and enumerator SHA-256 values are
+`5e8606c2eead3db06380591bbea821ba12c707a62e32e0b6204b982e923a19a1` and
+`6875748fee5f456965a439ce163b599a80aa6272a93a335282617dceda10a325`.
+
+## Separate reverse HB/MO/FR obligation
+
+The existing HB and ECO captures include these complete grids and their
+forward checks. That does not prove the source-built interpretation satisfies
+their own installed definitions. The next reverse work must account for:
+
+| Family | GenericModel slots | Defining operands to check in reverse |
+| --- | --- | --- |
+| `hb!177` | 846–881 | guarded recurrence over `sb \| sw`, with an advancing rank and the correct HB identity (not the export) |
+| `mo!176` | 810–845 | ordered CO-map leaves and false non-writer complement, with a separate CO-map/clock obligation |
+| `fr!175` | 774–809 | guarded `rf⁻¹ ; mo` pivots and false non-reader complement |
+
+The release-sequence and export gaps remain separate from this inventory.
+None of these slices establishes whole-query extension.

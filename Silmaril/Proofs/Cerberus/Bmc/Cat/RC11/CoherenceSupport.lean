@@ -189,6 +189,8 @@ local macro "bounds" h:ident : tactic => `(tactic|
 
 private theorem namedFhb (η : Env n) : matrix η "fhb" =
     B η (.simple (.identity (S .f &ₛ S .sc) ;ᵣ .optional (named η "hb"))) := rfl
+private theorem namedHbf (η : Env n) : matrix η "hbf" =
+    B η (.simple (.optional (named η "hb") ;ᵣ .identity (S .f &ₛ S .sc))) := rfl
 private theorem namedPscBase (η : Env n) : matrix η "psc_base" =
     B η (.simple ((.identity (S .sc) |ᵣ named η "fhb") ;ᵣ named η "scb" ;ᵣ
       (.identity (S .sc) |ᵣ named η "hbf"))) := rfl
@@ -217,6 +219,19 @@ theorem sbOtherCell (η : Env n) (a b : Fin n) : matrix η "sb_neq_loc" a b =
   rw [namedSbOther η]
   simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
     tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, Env.baseRel]
+
+theorem hbfEmpty (η : Env n) (a b : Fin n) (cut : η.active b = false ∨ η.set .sc b = false) :
+    matrix η "hbf" a b = false := by
+  rw [namedHbf η]
+  rcases cut with h | h <;>
+    simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+      tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, h]
+
+theorem fhbInactive (η : Env n) (a b : Fin n) (inactive : η.active a = false) :
+    matrix η "fhb" a b = false := by
+  rw [namedFhb η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, inactive]
 
 theorem fhbEmpty (η : Env n) (a b : Fin n) (noSC : η.set .sc a = false) : matrix η "fhb" a b = false := by
   rw [namedFhb η]

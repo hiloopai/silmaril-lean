@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Thms
@@ -794,6 +795,28 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       MemoryAssertions.tablesOk wrongPivot.rf.ast && Enumerator.agreesCat depQueue wrongPivot &&
       !Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed wrongPivot depQueue do
     throw (IO.userError "SCB accepted the wrong guard on a nested pivot")
+  let some fence := CatSource.decode (← fixture "psc-fence-dependencies-cat-source") |
+    throw (IO.userError "PSC fence helper terms")
+  let some fenceQueue := Enumerator.decode (← fixture "psc-fence-dependencies-enumerator") |
+    throw (IO.userError "PSC fence helper queue")
+  if hf : Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.indexed fence fenceQueue = true then
+    have _fences := Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.holds_of_build builtEx fence fenceQueue hf
+    pure ()
+  else throw (IO.userError "PSC fence helper grid or equation shape")
+  let some hbf := fence.find "hbf" 0 0 | throw (IO.userError "hbf control equation")
+  let some fhb := fence.find "fhb" 0 0 | throw (IO.userError "fhb control equation")
+  let some (.app op [_, rhs]) := fence.rf.ast.terms[hbf.term]? |
+    throw (IO.userError "hbf equality operands")
+  let some (.app _ [foreign, _]) := fence.rf.ast.terms[fhb.term]? |
+    throw (IO.userError "fhb equality operands")
+  let wrongFence := {fence with rf := {fence.rf with ast := {fence.rf.ast with
+    terms := fence.rf.ast.terms.set! hbf.term (.app op [foreign,rhs])}}}
+  unless MemoryAssertions.tablesOk wrongFence.rf.ast && Enumerator.agreesCat fenceQueue wrongFence &&
+      !Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.indexed wrongFence fenceQueue do
+    throw (IO.userError "hbf accepted the fhb relation at the same Event pair")
+  let scClass := {η with set := fun s i => (s == .sc && i == emb 1) || η.set s i}
+  unless η.active (emb 1) && (Admission.OrdinaryVerdicts.Reverse.build scClass emb sourceInv).isNone do
+    throw (IO.userError "fence helper source cut accepted an active SC event")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&

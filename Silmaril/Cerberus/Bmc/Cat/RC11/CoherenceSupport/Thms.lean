@@ -35,6 +35,12 @@ theorem scb_cell (η : Env n) (a b : Fin n) : matrix η "scb" a b =
 theorem sb_other_loc_cell (η : Env n) (a b : Fin n) : matrix η "sb_neq_loc" a b =
     (η.active a && η.active b && (matrix η "sb" a b && !η.rel .loc a b)) := sbOtherCell η a b
 
+theorem hbf_eq_false (η : Env n) (a b : Fin n) (cut : η.active b = false ∨ η.set .sc b = false) :
+    matrix η "hbf" a b = false := hbfEmpty η a b cut
+
+theorem fhb_eq_false_of_inactive (η : Env n) (a b : Fin n) (inactive : η.active a = false) :
+    matrix η "fhb" a b = false := fhbInactive η a b inactive
+
 theorem fhb_eq_false (η : Env n) (a b : Fin n) (noSC : η.set .sc a = false) :
     matrix η "fhb" a b = false := fhbEmpty η a b noSC
 

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -564,5 +565,35 @@ theorem scbRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n
     (built : build η e inv = some x) (c : CatSource.Capture) (en : Enumerator.Capture)
     (indexed : PscDependencies.indexed c en = true) : PscDependencies.HoldsFamily c x "scb" :=
   dependencyRoots c en x "scb" indexed (scbValue built c.rf.ast)
+
+private theorem noLiveSC {n : Nat} {η : Env n} (h : emptyScFence η = true) (a : Fin n) :
+    η.active a = false ∨ η.set .sc a = false := by
+  have one := List.all_eq_true.mp h a (mem_vertices a)
+  cases ha : η.active a <;> simp_all
+
+private theorem fenceValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : MemoryAssertions.Capture) (key : String) (a b : V) :
+    evalTreeWith (algebra x) c 56 (PscFenceDependencies.tree key a b) = some (.bool true) := by
+  have cut := noLiveSC (activeBuild built).2.2.2.2.1
+  by_cases hk : key = "hbf"
+  · have lhs := namedEval x c a b 53 "hbf!172" "hbf" _ (builtNamed built "hbf" (by rfl))
+      (by decide) (by decide)
+    simp only [RC11.hbf_eq_false η _ _ (cut (e b))] at lhs
+    simp [PscFenceDependencies.tree, hk, ExactRf.eq, ExactRf.b, app, evalTreeWith, lhs, CatSource.bool, algebra]
+  · have empty : RC11.matrix η "fhb" (e a) (e b) = false :=
+      (cut (e a)).elim (RC11.fhb_eq_false_of_inactive η _ _) (RC11.fhb_eq_false η _ _)
+    have lhs := namedEval x c a b 53 "fhb!173" "fhb" _ (builtNamed built "fhb" (by rfl))
+      (by decide) (by decide)
+    simp only [empty] at lhs
+    simp [PscFenceDependencies.tree, hk, ExactRf.eq, ExactRf.b, app, evalTreeWith, lhs, CatSource.bool, algebra]
+
+theorem fenceRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : CatSource.Capture) (en : Enumerator.Capture)
+    (indexed : PscFenceDependencies.indexed c en = true) : PscFenceDependencies.Holds c x := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, both⟩ := one
+  exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).2).trans (fenceValue built c.rf.ast r.key a b)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse
