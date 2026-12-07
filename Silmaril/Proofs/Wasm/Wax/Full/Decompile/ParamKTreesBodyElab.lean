@@ -55,8 +55,8 @@ theorem shaped_kcallArg {c : KTree t} {i : Instr Loc} (h : c.Shaped i) : KCallAr
   cases h
   · exact Or.inl ⟨_, rfl⟩
   · exact Or.inr (Or.inl ⟨_, _, _, rfl⟩)
-  · exact Or.inr (Or.inr ⟨_, _, rfl⟩)
-  · exact Or.inr (Or.inr ⟨_, _, rfl⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨_, _, rfl⟩))
+  · exact Or.inr (Or.inr (Or.inl ⟨_, _, rfl⟩))
 
 theorem make_agree (st : Store) (v : InferredType) :
     ∀ j, j < st.nodes.size → (st.make v).2.nodes[j]? = st.nodes[j]? := by
