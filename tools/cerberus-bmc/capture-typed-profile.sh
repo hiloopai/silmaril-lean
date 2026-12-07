@@ -34,7 +34,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -46,15 +46,16 @@ case ${1:-} in
     case $1 in --projected*|--return|--admission|--hb-projection) projected=true ;; esac
     case $1 in --return|--admission|--hb-projection) return_join=true ;; esac
     case $1 in --admission|--hb-projection) admission=true ;; esac
-    if [[ $1 == --eco-rows ]]; then
+    if [[ $1 == --eco-rows || $1 == --eco-coherence ]]; then
       eco_rows=true; hb_rows=true; coh_coverage=true; enumerator=true
       projected=true; return_join=true; admission=true
+      [[ $1 != --eco-coherence ]] || hb_projection=true
     fi
     [[ $1 != --projected-probes ]] || projection_probes=true
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -364,7 +365,9 @@ model_fixture_prefix=global-reader-branch-
 if $hb_projection; then
   model_fixture_prefix=global-reader-branch-hb-projection-
   sha256sum hb-readouts.txt >> outputs.sha256
-  cmp -- hb-readouts.txt "$root/tests/cerberus/fixtures/global-reader-branch-hb-projection-v1.txt"
+  hb_fixture=global-reader-branch-hb-projection-v1.txt
+  if $eco_rows; then hb_fixture=global-reader-branch-eco-hb-v1.txt; fi
+  cmp -- hb-readouts.txt "$root/tests/cerberus/fixtures/$hb_fixture"
 fi
 if $eco_rows; then model_fixture_prefix=global-reader-branch-eco-; fi
 if $enumerator; then

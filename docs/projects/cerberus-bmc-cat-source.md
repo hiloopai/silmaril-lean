@@ -102,15 +102,43 @@ to forward `rf`, `mo`, `fr`, `mo ; rf`, and `fr ; rf`. All six retained
 coherence roots by pre-block ordinal, typed term, and strict evaluation.
 On function `484`, iteration `0`, every row of `mo`, `fr`, and `eco`
 agrees with the matching pinned CAT binding evaluated on the strictly read
-builtin maps and Common guards, including the inactive Event `4`. This is
-not yet a transport from a separate local witness's RF and coherence inputs,
-nor a source `coh` theorem: the active `hb` closure certificate must be
-joined to this expanded capture's own pre-block receipt before composing
-the two results. No capture from the earlier HB mode is used as a model
-for this comparison.
+builtin maps and Common guards, including the inactive Event `4`. This does not transport the RF or coherence inputs of a
+separate local witness.
 
 - Expanded CAT source SHA-256: `c00668f0f9c14902c711a4b67d7509ddb6e888511aaf8efb4c8651c0d7d2343f`
 - `eco-rows-v1.patch` SHA-256: `9956c1569d9e5cb96b150d959be28d48e2d8cee04b7f4901e28f932fb7a3bcca`
+
+## Source coherence on the combined receipt
+
+With both observer patches applied, `--eco-coherence` additionally captures
+the 100 ground HB-family bits before completion at the original checkpoint.
+The resulting `global-reader-branch-eco-hb-v1.txt` (SHA-256
+`bd91dffd5824c2f32669552d64740b56ba4a99302cc0ddabe3e55a6c3b959dac`) is
+checked against this run's expanded admission receipt. The verifier restricts
+only the CAT-entry index for the HB verifier, retaining the same ordinal
+namespace, queue, typed terms, and admission table. No earlier HB-mode model
+is used.
+
+`CohProjection.cells_of_check` exposes active-pair agreement with the pinned
+source evaluator's named `hb` and `eco`. `closure_of_check` retains the
+ranked-closure result for the same `hb` bits. The six installed root values
+are separately checked against the guarded composition of the installed
+matrices; `coherence_of_check` transports absence of a bad diagonal to
+`RC11.coherence` in the environment built from this receipt. A control
+substitutes the true Event `2` root at the installed ordinal for Event `0`.
+The ordinary admission table is unchanged, but the typed root join rejects it.
+
+The source primitive inputs are `rf` and `co` from strict evaluation of the
+captured builtin map terms, plus `po`, `asw`, and `loc` (the ordered
+`same_loc` cells) from the typed projected execution. Its active grids are
+checked against the same admission table, not an independent local graph.
+`rf_inv` and `id` are computed by CAT from `rf` and event equality. The
+Common guard determines activity, projected event tags give `R` and `W`,
+Event `0` is the checked initial event, and the checked active orders are
+non-atomic. Other primitive relations and classifications are unused by the
+selected coherence dependency cone. No primitive relation is identified with
+an independently generated witness graph in this theorem, and there is no
+reverse model extension claim.
 
 ## How the selected clauses exclude sources
 

@@ -15,7 +15,7 @@ private def bit (c : CatSource.Capture) (t : Table) (key : String) (a b : Nat) :
   let .bool b ← strict t c.rf.ast term | none
   some b
 
-private def root (c : CatSource.Capture) (e : Enumerator.Capture) (it : Enumerator.Iteration) (s : Slice)
+def root (c : CatSource.Capture) (e : Enumerator.Capture) (it : Enumerator.Iteration) (s : Slice)
     (t : Table) (x : CatSource.Entry) : Bool :=
   x.slots.any fun (g,q) =>
     (e.memory.cat.find? (fun y => y.key == x.key && y.fromAid == x.fromAid && y.toAid == x.toAid)).any fun y =>
@@ -23,7 +23,7 @@ private def root (c : CatSource.Capture) (e : Enumerator.Capture) (it : Enumerat
       (atSlot s y.ordinal).any fun z => z.role == "memory" && z.within == q &&
         SameTerm s c.rf.ast z.term x.term && strict t c.rf.ast x.term == some (.bool true)
 
-private def readMatrix (c : CatSource.Capture) (t : Table) (key : String) : Option (Matrix Branch.Rows) := do
+def readMatrix (c : CatSource.Capture) (t : Table) (key : String) : Option (Matrix Branch.Rows) := do
   let vs := vertices Branch.Rows
   let rows ← vs.mapM fun a => vs.mapM fun b => bit c t key a b
   return fun a b => (rows[a.val]?.bind (·[b.val]?)) == some true
