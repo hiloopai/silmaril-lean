@@ -52,4 +52,26 @@ example : ¬ Agrees { readout false with guardTrue := fun _ => true }
   have bad := congrFun h.guard (1 : Fin 2)
   cases bad
 
+-- Inject a self-loop as an adversarial CAT input, not a frontend-generated
+-- candidate. It invalidates CAT consistency without ordering the two stores.
+private def cyclic : Preexecution Bool := { pre with po := [(31, 31)] }
+
+private theorem cyclicAgrees : Agrees (readout true) (candidate.envForRC11 cyclic true false) := by
+  constructor
+  · exact (agrees true).guard
+  · apply funext; intro a; apply funext
+    revert a
+    simp only [Fin.forall_fin_two]
+    decide
+
+private def cyclicReport : Report 2 :=
+  ((RC11.program.run (candidate.envForRC11 cyclic true false)).toOption).getD
+    ⟨[], [], [], fun _ _ => false⟩
+
+example : edges cyclic candidate false (readout true) = [(31, 74), (74, 31)] := by decide
+
+example : (Result.checked cyclicReport).classification = .inconsistent ∧
+    ubView (extract cyclic true candidate false) = none :=
+  checked_projection cyclic true candidate false (readout true) cyclicReport cyclicAgrees rfl
+
 end Silmaril.Tests.Cerberus.BmcModelUB

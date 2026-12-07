@@ -10,7 +10,7 @@ The caller must identify the same actions, tags, forms and display setting, and 
 
 This is per-candidate, not a theorem about the completeness of the [enumeration loop][loop], nor about the separate [negated-VC query][vc] or overall CLI return. In particular, `.accepted` here means consistent with no *reported* race; it does not mean absence of all Cerberus UB. The existing enumerator receipt remains unchanged.
 
-[`BmcModelUB.lean`](../../tests/cerberus/BmcModelUB.lean) instantiates the theorem on two unordered same-location stores with a Boolean guard. It also checks that a true raw cell cannot bypass the mask and that a stale guard table cannot supply the agreement premise.
+[`BmcModelUB.lean`](../../tests/cerberus/BmcModelUB.lean) instantiates the theorem on two unordered same-location stores with a Boolean guard. It also checks that a true raw cell cannot bypass the mask and that a stale guard table cannot supply the agreement premise. An injected CAT self-loop leaves both race pairs present, but consistency failure still precludes a UB execution view.
 
 [pin]: https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 [cat]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/runtime/bmc/rc11.cat#L19-L40
