@@ -25,6 +25,19 @@ theorem atproto_bdasl_language : atprotoCborLanguage .bdasl =
     language { Profile.atprotoCoreExactCid with links := .bdasl } :=
   Silmaril.Proofs.Formats.Cbor.Drisl.Model.atproto_bdasl_language
 
+/-- The signed-i64 plus binary64 compromise, as a codec, is the byte language of
+`Profile.drislI64FloatsExactCid`. -/
+theorem drislI64Floats_dasl_language :
+    drislI64FloatsCborLanguage .dasl = language .drislI64FloatsExactCid :=
+  Silmaril.Proofs.Formats.Cbor.Drisl.Model.drislI64Floats_dasl_language
+
+/-- The compromise renderer only emits bytes the compromise profile accepts, so every integer it
+writes lies in `[-2^63, 2^63 - 1]` (`okInt` with `int64 = true`), whatever `Number` it was given. -/
+theorem drislI64Floats_render_check {tree : RawJson (Scalar Number (Cid .dasl))} {bytes : List UInt8}
+    (rendered : renderCbor? drislI64FloatsCbor (Cid.codec .dasl) tree = some bytes) :
+    check .drislI64FloatsExactCid bytes = true :=
+  Silmaril.Proofs.Formats.Cbor.Drisl.Model.drislI64Floats_render_check .dasl (fun _ => rfl) rendered
+
 /-- Every accepted canonical DRISL item is reprinted as exactly the input bytes. -/
 theorem drisl_render_of_parse (profile : CidProfile) {bytes : List UInt8} {tree : Ordered (Cid profile)}
     (read : parseCbor? drislCbor (Cid.codec profile) bytes = some tree) :
