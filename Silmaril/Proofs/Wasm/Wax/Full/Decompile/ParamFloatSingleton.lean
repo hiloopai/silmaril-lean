@@ -160,6 +160,9 @@ theorem floatType_zero : Literal.floatType "0x0p+0" = .float := by
 theorem floatType_inf : Literal.floatType "inf" = .float := by
   simp [Literal.floatType, Literal.isFloat32]
 
+theorem floatType_nan : Literal.floatType "nan" = .float := by
+  simp [Literal.floatType, Literal.isFloat32]
+
 theorem seq_single_float_f32_zero (cfg : Config) (loc : Loc) (hints : Hints)
     (env : ModuleEnv) (st : State) (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
     ∃ st', ((seqWith (elabWith cfg) [.mk (.float "0x0p+0") loc hints]
