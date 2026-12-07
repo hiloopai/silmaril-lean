@@ -1,18 +1,11 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.Defs
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLower.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerCompose.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeEntry.Thms
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.Thms
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeResolve.Thms
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesLowerBridge
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesSpaces
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeCode
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamTreeLowerCompose
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBoundLowerCompose
 
 @[expose] public section
 
@@ -76,9 +69,7 @@ theorem typedBody (c : CTree t) (fr : List (String × String × Bool)) (fenv : M
   rw [tcode_toK] at e
   exact ParamOpTreeCode.mapM_singleton _ _ _ _ _ e
 
-/-! ## The decompiler's own module -/
-
-theorem ast_eq (c : CTree t) : ctreeAst t c = boundModuleAst t [c.wax] := rfl
+/-! ## The bound shell's remap -/
 
 theorem remap_bound (ws : List (Instr Loc)) (n : String) :
     (boundFieldCtx t ws).info.remap n = n := by
@@ -89,53 +80,5 @@ theorem remap_bound (ws : List (Instr Loc)) (n : String) :
   · simp [Lower.Reuse.top, Lower.Reuse.entries, Lower.Reuse.sigsOf, boundModuleAst]
     split <;> rfl
   · rfl
-
-theorem hrefs (c : CTree t) : ∀ i ∈ Target.preorderList c.tcode, Lower.typeRefs i = [] := by
-  rw [← tcode_toK, KTreesSpaces.preorder_ktcode]
-  intro i hi
-  rcases KTreesSpaces.mem_ktcode c.toK i hi with
-    ⟨x, rfl⟩ | ⟨k, rfl⟩ | ⟨op, rfl⟩ | ⟨j, rfl⟩ <;> rfl
-
-theorem hfun (c : CTree t) : Lower.refFuncs (Target.preorderList c.tcode) = [] := by
-  unfold Lower.refFuncs
-  rw [← tcode_toK, KTreesSpaces.preorder_ktcode]
-  exact KTreesSpaces.filterMap_ktcode c.toK _ (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
-    (fun _ => rfl)
-
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.BoundLowerDriverP in
-theorem out_eq (c : CTree t) (remap : String → String) (hremap : remap "t_0" = "t_0") :
-    ({ name := none, fields := [boundTypesField t remap, boundFuncOut t remap [] c.tcode] } :
-      Target.Text.Module) = ctreeLowered t c := by
-  cases t <;> simp [boundTypesField, boundFuncOut, ctreeLowered, Lower.recType, Lower.index,
-    Lower.funcType, treeSign, typeName_zero, funcName_zero, localName_zero', localName_one'] <;>
-    refine ⟨?_, rfl, hremap, ?_⟩ <;>
-    first
-    | with_unfolding_all rfl
-    | simp [Convert.L, Located.noLoc, Lower.valType, tval, Convert.numType, Convert.ident]
-
-/-- **Production lowering of the decompiler's constant-tree AST.** -/
-theorem lowerModule_ctreeAst (c : CTree t) (hd : c.toK.elabDepth ≤ 99998) :
-    Lower.lowerModule (ctreeAst t c) = .ok (ctreeLowered t c) := by
-  have hb : relocInstrs Loc.dummy [c.wax] = [c.wax] := by
-    simp only [relocInstrs]; rw [← wax_toK, KTree.relocInstr_dummy_wax]
-  obtain ⟨ti, store, hel, hlow⟩ :=
-    typedBody c (Lower.funcRefsOf (boundModuleAst t [c.wax]) false)
-      { boundEnv t with globals := [] } c.wax hb hd Loc.dummy
-      (Convert.ident (Convert.localName 0)) (Convert.ident (Convert.localName 1)) rfl rfl
-  have hcode := hlow (boundL t)
-    { (boundFieldCtx t [c.wax]).info with sideRemap := fun _ _ => none } (remap_bound [c.wax])
-  rw [ast_eq]
-  have h := lowerModule_boundModuleAst_of t [c.wax] [ti] store [c.tcode]
-    (Fragment.lowerEntry none (treeSign t).params) hel hcode
-    (by simpa using hrefs c) (by rw [TreeLowerComposeP.entry_alloc]; simp)
-    (by simpa using hfun c)
-  rw [h, TreeLowerComposeP.entry_alloc]
-  simp only [List.reverse_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-  exact congrArg (Except.ok (ε := String)) (out_eq c _ (remap_bound (t := t) [c.wax] "t_0"))
-
-theorem compileCore_ctreeAst (c : CTree t) (hd : c.toK.elabDepth ≤ 99998) :
-    RoundTrip.compileCore (ctreeAst t c) = .ok (treeMod t c.code) := by
-  rw [compileCore_eq, lowerModule_ctreeAst c hd]
-  exact resolveToCore_ctreeLowered t c
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK

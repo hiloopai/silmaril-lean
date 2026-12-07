@@ -1,10 +1,8 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.Defs
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLower.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeEntry.Defs
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeResolve.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerCompose.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTreeLowerK
 
@@ -30,15 +28,11 @@ This is the `hel` / `hcode` pair a single-function driver consumes. It composes 
 pieces read-only: elaboration (`KTree.elabFuncWith_shaped`, #9219), the bridge
 (`lowTyped_typedAt`, #9235) and the traversal (`lowerWith_lowTyped`, #9218).
 
-**The decompiler's own module** (`lowerModule_ctreeAst`, `compileCore_ctreeAst`). Production
-`Lower.lowerModule (ctreeAst t c)` is `ctreeLowered t c`, and `RoundTrip.compileCore` gives
-`treeMod t c.code`. Both go through the bound-shell driver `lowerModule_boundModuleAst_of`. This
-covers every constant tree, rotations and literals of every bit pattern included. The only
-premise is the depth bound.
-
-**Not covered.** `Task.lowerCTree` quantifies over every parse at arbitrary locations. That needs
-the located single-function driver, which belongs to the driver lane (#9217). Its body premises
-are exactly `CTree.typedBody`. No production code is changed.
+**Not covered.** The module equation and `Task.lowerCTree`, which quantifies over every located
+parse, belong to the driver lane's composition. That composition uses the located driver (#9217),
+the shell inversion, `hrefs`/`hfun`/`hls` and the identification of the output. Its body premises
+are exactly `CTree.typedBody`, at the located context, whose `remap` is the unlocated one. No
+production code is changed.
 -/
 
 @[expose] public section
@@ -74,17 +68,5 @@ theorem CTree.typedBody {t : Silmaril.Wasm.IntType} (c : CTree t)
             (Fragment.lowerEntry none (treeSign t).params) =
           .ok ([c.tcode], Fragment.lowerEntry none (treeSign t).params) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.typedBody c fr fenv ib hb hd loc x0 x1 hx0 hx1
-
-/-- **Production lowering of the decompiler's constant-tree AST.** -/
-theorem lowerModule_ctreeAst {t : Silmaril.Wasm.IntType} (c : CTree t)
-    (hd : c.toK.elabDepth ≤ 99998) :
-    Lower.lowerModule (ctreeAst t c) = .ok (ctreeLowered t c) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.lowerModule_ctreeAst c hd
-
-/-- **Lower, resolve and project** the decompiler's constant-tree AST. -/
-theorem compileCore_ctreeAst {t : Silmaril.Wasm.IntType} (c : CTree t)
-    (hd : c.toK.elabDepth ≤ 99998) :
-    RoundTrip.compileCore (ctreeAst t c) = .ok (treeMod t c.code) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.compileCore_ctreeAst c hd
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
