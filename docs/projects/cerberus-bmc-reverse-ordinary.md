@@ -452,6 +452,53 @@ In particular, scalar-first dispatch fails application agreement at CAT
 ordinal 621 (`hb!177 : Event × Event → Bool`). The CAT-first algebra
 preserves all 186 CAT roots, and its scalar transport check succeeds for
 all 33 roots plus the original return. No fixture, observer, or native
-solver request changes. This is a bounded 219-root interpretation, not
-assertion coverage for the remaining ordinals, a capture-authenticity
-result, or a race, UB, or admission verdict.
+solver request changes. This 219-root cut does not by itself cover any
+other ordinals or establish a race, UB, or admission verdict.
+
+## Expanding the shared root set
+
+`SharedAlgebra.OrderWindow.joint` adds 724 previously proved roots to the
+same algebra, without changing scalar or CAT coordinates. The roots use
+receipt-local AST references and a checked permutation of these ordinals:
+
+| Newly joined ordinals | Roots | Scope |
+| --- | ---: | --- |
+| 286–357 | 72 | Raw PO and ASW |
+| 360–381 | 22 | Common apart and CO clock |
+| 502–591 | 90 | `sb_rf`, `sc`, and ordinary diagonals |
+| 664–1131 | 468 | PSC and dependencies, standalone ECO, FR/MO, CAT HB and SW grids |
+| 1240–1311 | 72 | SB and builtin HB export |
+
+The verdict receipt supplies CAT HB, FR, and MO once, even though their
+rows recur in other receipts. The operational regression checks **943
+distinct ordinals** in total, including every ordinal 502–1311, and the
+original return still evaluates to `specified_Int 23`. This uses the same
+partial algebra as the 219-root cut, not a separate order model.
+
+### Remaining queue coverage
+
+The original 1,315-row queue leaves 372 positions outside the joint cut.
+The split below distinguishes known older, separately checked slices from
+positions for which no exact-root truth certificate was identified in
+this inventory. A shape or operand check alone does not count.
+
+| Outside the joint cut | Positions | Separate exact-root checks identified |
+| --- | ---: | --- |
+| 0–59, except 2 and 18 | 58 | No other target setup roots in the selected footprint |
+| 60–92 | 33 | None; binary powers |
+| 93–173, excluding its 29 joined BindLets | 52 | 21 guard-support roots (136–143, 145–153, 155, 157–159) and four pointer roots (99, 156, 172, 173) in the earlier checked admission slice |
+| 176–177 | 2 | None; memory setup |
+| 178–285 | 108 | Dependency structure, not the full raw dependency truth grids |
+| 358–359 | 2 | Both exact guarded RF roots |
+| 382–501, except 388–393 | 114 | 66 Common roots: 394–417 and 424–465 (guards, types, base/max addresses, `rval`, `wval`, and ordered `same_loc`); 48 aid, memory-order and `crit` roots not accounted for by those checks |
+| 1312–1314 | 3 | None; PNVI trailer |
+
+Thus 93 positions in this inventory have known separate exact-root checks
+but no joint certificate, and 279 have no exact-root truth certificate
+identified here. The pointer check at 172 by itself does not join the
+named allocator base to the bound equations at 170–171. The exact RF pair
+is a small next transport target: attach both installed roots and preserve
+their existing typed replay by checking per-application compatibility,
+including the source `rf_inv` values and the loaded-value accessors. This
+coverage is not a total SMT interpretation or a proof of full-query SAT,
+capture authenticity, UB extraction, or ordinary admission.

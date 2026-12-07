@@ -12,6 +12,13 @@ theorem transport {f g : Algebra} {a : MemoryAssertions.Capture} {fuel term : Na
     (ok : compatible f g a fuel term = true) (value : evalWith f a fuel term = some v) :
     evalWith g a fuel term = some v := compatibleTransport f g a fuel term ok v value
 
+/-- Filling missing CAT applications cannot change a successful CAT denotation. -/
+theorem cat_preserved (w : ReturnJoin.Valuation) (x : OrdinaryVerdicts.Reverse.Extension)
+    {a : MemoryAssertions.Capture} {fuel term : Nat} {v : Value}
+    (h : evalWith (OrdinaryVerdicts.Reverse.algebra x) a fuel term = some v) :
+    evalWith (apply w x) a fuel term = some v :=
+  evalPreserved _ _ (fun _ _ _ _ _ part => by simp [apply, merge, part]) a fuel term v h
+
 open OrdinaryVerdicts.Reverse in
 /-- Transport the previously attached assertions into one algebra and keep
 all source CAT denotations. No equality of receipt-local references is used. -/

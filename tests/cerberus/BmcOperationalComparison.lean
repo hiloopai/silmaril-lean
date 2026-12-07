@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.OrderWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.DecisionBinds.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.JointWindow.Thms
@@ -1164,9 +1165,24 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                                 if ds : Admission.DecisionBinds.check scalar admission en it guards = true then
                                                   have hs := Admission.DecisionBinds.joint_of_selected static.link writeSource
                                                     table.valuation admission receipt en it checked.execution arith selected ps ss ds
-                                                  have _shared := Admission.SharedAlgebra.joint scalar extension admission receipt en it guards payload
+                                                  have shared := Admission.SharedAlgebra.joint scalar extension admission receipt en it guards payload
                                                     tid races rel ct hs.2.1 hs.2.2.1 hs.2.2.2.1 hs.2.2.2.2 window.2
-                                                  pure ()
+                                                  let orderSlices : Admission.SharedAlgebra.OrderWindow.Slices := ⟨slices, primitive, out, ec⟩
+                                                  let orderRoots := Admission.SharedAlgebra.OrderWindow.roots orderSlices
+                                                  let allOrdinals := scalarOrdinals ++ (catRoots ++ orderRoots).map (·.ordinal)
+                                                  unless allOrdinals.length == 943 && allOrdinals == allOrdinals.eraseDups &&
+                                                      allOrdinals.all (· < 1315) &&
+                                                      (allOrdinals.filter (fun i => 502 ≤ i && i < 1312)).isPerm (List.range' 502 810) do
+                                                    throw (IO.userError "shared assertion window has missing or repeated ordinals")
+                                                  if indexedOrder : Admission.SharedAlgebra.OrderWindow.indexed orderSlices = true then
+                                                    have orderShared := Admission.SharedAlgebra.OrderWindow.joint scalar extension orderSlices indexedOrder
+                                                      _joint.1.1.1.1 _joint.1.1.1.2 _joint.1.1.2 _joint.1.2
+                                                    have _expanded := And.intro shared orderShared.2
+                                                    let shifted := {out with queue := {out.queue with memory :=
+                                                      {out.queue.memory with start := out.queue.memory.start + 1}}}
+                                                    unless !Admission.SharedAlgebra.OrderWindow.indexed {orderSlices with exportHb := shifted} do
+                                                      throw (IO.userError "shared order inventory accepted shifted HB export")
+                                                  else throw (IO.userError "shared order window inventory")
                                                 else throw (IO.userError "shared decision binds")
                                               else throw (IO.userError "shared store binds")
                                             else throw (IO.userError "shared return prefix")

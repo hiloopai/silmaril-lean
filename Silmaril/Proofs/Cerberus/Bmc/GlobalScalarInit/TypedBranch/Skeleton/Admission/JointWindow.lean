@@ -11,7 +11,7 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.
 
 open ExactRf.Semantics (evalWith)
 
-private theorem collectHolds (s : ClockJoint.Slice) (entries : List CatSource.Entry)
+theorem collectHolds (s : ClockJoint.Slice) (entries : List CatSource.Entry)
     (x : Extension) (h : ∀ e ∈ entries, evalWith (algebra x) s.cat.rf.ast 56 e.term = some (.bool true))
     (r : Root) (hr : r ∈ collect s entries) : evalWith (algebra x) r.ast 56 r.term = some (.bool true) := by
   obtain ⟨e, he, eq⟩ := List.mem_filterMap.mp hr
