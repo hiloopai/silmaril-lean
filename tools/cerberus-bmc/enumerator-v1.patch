@@ -135,7 +135,7 @@
        (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
         | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
        (match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
-@@ -749,6 +768,256 @@
+@@ -749,6 +768,274 @@
      end
  end
 
@@ -371,11 +371,29 @@
 +              then Some e else None) original_entries in
 +            [tack "dependencies-typed" [packed typed roots]]
 +        | _ -> [] in
++      let implementation = match Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_IMPL" with
++        | Some "1" ->
++            let open ImplFunctions in
++            let target = (Ocaml_implementation.get ()).name in
++            require (target = "clang9_x86_64-apple-darwin16.7.0") "unexpected implementation target";
++            (match impl.impl_binary_mode with Two'sComplement -> () | _ -> fail "unexpected integer representation");
++            let roots = List.filter_map (fun (role,_,e) -> if role = "impl" then Some e else None) original_entries in
++            let lookup m = List.map (fun ity -> Pmap.find ity m) in
++            let lhs = lookup ivmin_map ity_list @ lookup ivmax_map ity_list @ lookup sizeof_map ity_list @
++              lookup is_unsigned_map (signed_ibt_list @ unsigned_ibt_list) in
++            require (List.length roots = 60 && List.length lhs = 60 &&
++              List.for_all2 (fun c eq ->
++                match Expr.get_args eq with
++                | [a;_] -> FuncDecl.get_decl_kind (Expr.get_func_decl eq) = Z3enums.OP_EQ &&
++                            ast_id a = ast_id c
++                | _ -> false) lhs roots) "installed implementation roots do not match producer maps";
++            [tack "impl-typed" [target; packed typed roots]]
++        | _ -> [] in
 +      let wire = String.concat "\n" (["(enumerator-v1";
 +        "(stage original-installation-and-enumerator-before-block)";
 +        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
 +        tack "function-key" [num s.function_key]; slots;batches;track;mem;ret;receipt;tack "terminal" [status]] @
-+        tables () @ binary @ dependencies @ [")\n"]) in
++        tables () @ binary @ dependencies @ implementation @ [")\n"]) in
 +      require (String.length wire <= 128 * 1024) "receipt size";
 +      let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
 +      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire);
@@ -392,7 +410,7 @@
  module MemoryModelCommon = struct
    let mk_event_sort (actions: bmc_action list) =
      Enumeration.mk_sort g_ctx
-@@ -1500,13 +1769,18 @@
+@@ -1500,13 +1787,18 @@
        : string * string list * bool =
      Solver.push solver;
      let rec aux ret =
@@ -415,7 +433,7 @@
          ret
      in
      let executions = aux [] in
-@@ -2864,7 +3138,8 @@
+@@ -2864,7 +3156,8 @@
                          (mem: z3_memory_model)
                          (ret_value: Expr.expr)
                          (metadata_opt: (alloc, allocation_metadata) Pmap.map option)=
@@ -425,7 +443,7 @@
      let fns = mem.builtin_fns in
      let proj_fst = (fun (p1,p2) -> (fst p1, fst p2))  in
      let get_bool (b: Expr.expr) = match Boolean.get_bool_value b with
-@@ -2877,7 +3152,7 @@
+@@ -2877,7 +3170,7 @@
        if is_some metadata_opt then
          MemoryModelCommon.get_address_ranges
              (Pmap.bindings_list (Option.get metadata_opt))
@@ -434,7 +452,7 @@
        else
          []
      in
-@@ -3025,6 +3300,7 @@
+@@ -3025,6 +3318,7 @@
        ) co in
 
      let ret = interp ret_value in

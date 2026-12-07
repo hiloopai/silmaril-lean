@@ -45,7 +45,8 @@ def ownContains (heap : Heap) (receiver : Value) (key : Core.Text) : Except Fail
       !(live.attributes.any fun entry => entry.1 == "__slots__") do
     throw .unsupportedPreparedCall
   let sameKey := fun name => Core.Text.ofString name == key
-  if live.attributes.any (sameKey ∘ Prod.fst) || live.method.any (sameKey ∘ Prod.fst) then
+  if live.attributes.any (sameKey ∘ Prod.fst) || live.method.any (sameKey ∘ Prod.fst) ||
+      live.suiteNamespace.any (·.any (sameKey ∘ Prod.fst)) then
     return true
   else if key.points.take 2 == [95, 95] then throw .unsupportedPreparedCall
   else return false

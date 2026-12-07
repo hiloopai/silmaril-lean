@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.TargetImpl.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.DependencyGrid.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BinaryPowers.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BindSupport.Thms
@@ -140,6 +141,47 @@ private meta def checkBindSupportControls (a : Algebra) (src : Admission.Inputs)
     throw (IO.userError "duplicated ordinal 99 accepted an unequal prefix tree")
 
 open Admission.SharedAlgebra in
+private meta def checkTargetImpl {tc : TypedBranch.Capture} {o : Observations} {first : Nat}
+    {u : TypedBranch.Skeleton.Upstream} {es : List TypedBranch.Skeleton.Emission}
+    {k : TypedBranch.Skeleton.Certificate tc o first u es} {d : Dependencies.Capture}
+    (a : Algebra) (src : Admission.Inputs) (p : CommonWindow.Prior) (en : Enumerator.Capture)
+    (it : Enumerator.Iteration) (old : DependencyGrid.Holds a k d src p en it) : IO Unit := do
+  let target := TargetImpl.apply a
+  if previous : (TargetImpl.indexed src p it && TargetImpl.replays (TargetImpl.restrict a) src p en) = true then
+    if tk : TargetImpl.check target p en it = true then
+      have h := Bool.and_eq_true_iff.mp previous
+      have _joint := TargetImpl.joint old h.1 h.2 tk
+      let some boolMax := en.implementation[29]? | throw (IO.userError "missing bool maximum")
+      let some c := TargetImpl.coordinates[29]? | throw (IO.userError "missing bool coordinate")
+      let wrong : Algebra := fun op name sort args =>
+        if op == "uninterpreted" && name == TypedBranch.GuardBinding.Semantics.Decision.wireName c.name &&
+          sort == .int && args.isEmpty then some (.int 1) else target op name sort args
+      unless !TargetImpl.check (merge a TargetImpl.supplement) p en it && c.value == .int 255 &&
+          ExactRf.Semantics.evalWith wrong en.ast 56 boolMax.term == some (.bool false) &&
+          !TargetImpl.check wrong p en it &&
+          !TargetImpl.check target p {en with implementation := en.implementation.dropLast} it do
+        throw (IO.userError "target implementation accepted a wrong bool maximum or omitted root")
+      let some x := en.implementation[19]? | throw (IO.userError "missing long root")
+      let some y := en.implementation[20]? | throw (IO.userError "missing long long root")
+      let some long := TargetImpl.coordinates[19]? | throw (IO.userError "missing long coordinate")
+      unless ExactRf.Semantics.evalWith target en.ast 56 y.term == some (.bool true) &&
+          !TargetImpl.attached en it 19 long {x with term := y.term} do
+        throw (IO.userError "target implementation accepted a different true equation")
+      let some nonReturn := p.ret.slots.head? | throw (IO.userError "missing prior return control")
+      unless !TargetImpl.replays (TargetImpl.restrict a) src {p with ret := {p.ret with original := nonReturn.installed}} en do
+        throw (IO.userError "target implementation preservation accepted a different original return")
+      for (i,j) in [(2,18),(18,2)] do
+        let some oldTree := p.ret.slots.find? (·.absolute == j) | throw (IO.userError "missing overlap root")
+        let some wrongRef := en.implementation[j]? | throw (IO.userError "missing overlap referent")
+        let wrongSlots := p.ret.slots.map (fun z => if z.absolute == i then {z with installed := oldTree.installed} else z)
+        let wrongRefs := en.implementation.zipIdx.map (fun (r,n) => if n == i then {r with identity := wrongRef.identity} else r)
+        unless !TargetImpl.overlap {p with ret := {p.ret with slots := wrongSlots}} en it &&
+            !TargetImpl.overlap p {en with implementation := wrongRefs} it do
+          throw (IO.userError "implementation overlap accepted a foreign tree or occurrence identity")
+    else throw (IO.userError "typed target implementation or denotation")
+  else throw (IO.userError "target implementation inventory or prior-root preservation")
+
+open Admission.SharedAlgebra in
 private meta def checkBinaryPowers {tc : TypedBranch.Capture} {o : Observations} {first : Nat}
     {u : TypedBranch.Skeleton.Upstream} {es : List TypedBranch.Skeleton.Emission}
     {k : TypedBranch.Skeleton.Certificate tc o first u es} {d : Dependencies.Capture}
@@ -158,7 +200,7 @@ private meta def checkBinaryPowers {tc : TypedBranch.Capture} {o : Observations}
       let graph := DependencyGrid.apply a' k.bindings k.shape
       if di : DependencyGrid.indexed src p it = true then
         if dk : DependencyGrid.check graph k.bindings k.shape d en it = true then
-          have _joint := DependencyGrid.joint source binary di dk
+          have joint := DependencyGrid.joint source binary di dk
           let some e4 := en.dependencies[72]? | throw (IO.userError "missing control-dependency root")
           let some e3 := en.dependencies[73]? | throw (IO.userError "missing alternate control root")
           let some cell := (DependencyGrid.cells d)[72]? | throw (IO.userError "missing E4 control cell")
@@ -171,6 +213,7 @@ private meta def checkBinaryPowers {tc : TypedBranch.Capture} {o : Observations}
               !DependencyGrid.attached en it 72 cell alternative &&
               !DependencyGrid.check graph k.bindings k.shape dropped en it do
             throw (IO.userError "dependency grid accepted a missing inactive edge or a distinct true tree")
+          checkTargetImpl graph src p en it joint
         else throw (IO.userError "typed dependency grid or denotation")
       else throw (IO.userError "dependency joint ordinal inventory")
     else throw (IO.userError "typed binary roots or denotation")
@@ -699,8 +742,8 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "captured chain: operand lookup, missing registration or registration collision")
   let some k := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u es |
     throw (IO.userError "captured chain: static receipt")
-  let some en := Enumerator.decode (← fixture "dependency-grid-enumerator") |
-    throw (IO.userError "dependency grid enumerator")
+  let some en := Enumerator.decode (← fixture "target-impl-enumerator") |
+    throw (IO.userError "target implementation enumerator")
   let some cat := CatSource.decode (← fixture "cat-source") | throw (IO.userError "CAT source")
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0

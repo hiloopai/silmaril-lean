@@ -576,16 +576,43 @@ source-derived extension, preserving all previously certified values and
 substituting the distinct true `ctrl_dep(2,3)` equality at its slot. The
 shared inventory now has **1,176 distinct ordinals**.
 
+### Target implementation setup
+
+`SharedAlgebra.TargetImpl.joint` checks all 60 original `impl` roots at
+0–59. The opt-in `--enumerator-impl` mode checks the pinned target and
+compares the left-hand AST identity of each original installed equation
+with its actual `ImplFunctions` map entry before recording typed DAG
+referents. The checker matches each full typed equation against the
+pinned type inventory and the formulas for minima, maxima, byte sizes,
+and signedness. The producer uses `8 * sizeof` and two's complement;
+its `bool` maximum is 255, not a statement about the C `_Bool` value range.
+
+The older scalar algebra supplies defaults for nullary integers and
+Booleans, so adding a fallback directly does not suffice. The checker
+masks only conflicting typed target coordinates, rechecks every prior
+root and the original return under that restricted base, then adds the
+producer values by fallback. The proof lifts successful evaluations
+through this last step. It does not claim pointwise preservation at the
+masked coordinates.
+
+Overlapping slots 2 and 18 must match the earlier return-prefix trees
+and the `impl` batch, slot and pre-block occurrence identities in the
+Enumerator receipt. The two receipts' local AST indices are not compared
+as global identities. Counting each overlap once adds **58** ordinals,
+for **1,234 distinct roots** with return `specified_Int 23`. Controls
+reject a wrong `bool` maximum, swapping two true same-valued equations,
+a missing root, mismatched overlap trees/identities, and a substituted
+original return.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 139 positions outside the joint cut.
+The original 1,315-row queue leaves 81 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
 
 | Outside the joint cut | Positions | Separate exact-root checks identified |
 | --- | ---: | --- |
-| 0–59, except 2 and 18 | 58 | No other target setup roots in the selected footprint |
 | 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
 | 176–177 | 2 | None; memory setup |
 | 382–387, 418–423, 466–501 | 48 | No exact-root truth for `aid`, memory-order, or `crit` identified in this inventory |

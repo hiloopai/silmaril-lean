@@ -309,8 +309,24 @@ structure CopiedClassNamespace where
   ownedWrites : List (String × Core.Module.TupleDispatch.Element) := []
   deriving DecidableEq, Repr
 
-/-- Class references carry stable creation metadata. Only the checked
-class-owned scalar overlay can change at the heap witness. -/
+/-- A copied instance reference carries only its stable identity and class. -/
+structure LinkedInstance where
+  identity : CellId
+  classId : CellId
+  deriving DecidableEq, Repr
+
+/-- A checked suite can store real object handles as well as scalar fields.
+A class handle is an identity into the live heap, not recursive metadata. -/
+inductive SuiteField where
+  | scalar (value : Core.Module.TupleDispatch.Element)
+  | classRef (identity : CellId)
+  | instanceRef (value : LinkedInstance)
+  /-- A checked live class write retains its original slot as the alias witness. -/
+  | replacedInstance (original : LinkedInstance) (value : Core.Module.TupleDispatch.Element)
+  deriving DecidableEq, Repr
+
+/-- Class references carry stable creation metadata. Checked namespace
+writes may change the overlays at the heap witness. -/
 structure LinkedClass where
   identity : CellId
   name : String
@@ -327,11 +343,25 @@ structure LinkedClass where
   /-- Ordered, private bindings on a direct stock `type` subclass. -/
   hooks : List HookBinding := []
   copiedNamespace : Option CopiedClassNamespace := none
+  /-- Ordered own fields of an instance-valued stock suite, if used. Its
+  scalar projection is also available through the existing scalar profile. -/
+  suiteNamespace : Option (List (String × SuiteField)) := none
   deriving DecidableEq, Repr
+
+/-- No ordinary scalar attribute path may treat an object-valued suite
+field as missing, or bypass a possible descriptor via an instance entry. -/
+def LinkedClass.blocksSuiteField (cls : LinkedClass) (key : Core.Text) : Bool :=
+  match cls.suiteNamespace.bind (·.find? fun (name, _) => Core.Text.ofString name == key) with
+  | some (_, .classRef _) | some (_, .instanceRef _) | some (_, .replacedInstance ..) => true
+  | _ => false
 
 /-- The stable part of the class witness, compared with every saved alias. -/
 def LinkedClass.withoutOwnedWrites (cls : LinkedClass) : LinkedClass :=
-  { cls with copiedNamespace := cls.copiedNamespace.map fun copy => { copy with ownedWrites := [] } }
+  { cls with
+    copiedNamespace := cls.copiedNamespace.map fun copy => { copy with ownedWrites := [] }
+    suiteNamespace := cls.suiteNamespace.map (List.map fun
+      | (name, .replacedInstance original _) => (name, .instanceRef original)
+      | entry => entry) }
 
 /-- Observe the ordered surviving keys of the class-owned copy. This is not
 an exposed mapping or a full stock type dictionary. -/
@@ -339,12 +369,6 @@ def CopiedClassNamespace.ownedEntries (copy : CopiedClassNamespace) :
     List Core.Module.Dictionary.NamespaceEntry :=
   copy.ownedWrites.foldl (fun entries (name, value) =>
     Core.Module.Dictionary.insertEntry (.text (Core.Text.ofString name), .atom value) entries) copy.entries
-
-/-- A copied instance reference carries only its stable identity and class. -/
-structure LinkedInstance where
-  identity : CellId
-  classId : CellId
-  deriving DecidableEq, Repr
 
 /-- A linked instance method retains the receiver selected at lookup and the
 function's original capture cells. -/

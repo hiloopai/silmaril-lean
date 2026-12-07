@@ -645,7 +645,7 @@ private def moduleClassGlobals : Closure.Executor.GlobalLookup
 -- MRO metadata cannot be reused as the ancestry of a new class.
 #guard
   let definition : LinkedClass := ⟨⟨0⟩, "Bad", Core.Text.ofString "example", none, [], none,
-    some ⟨[.int, .object], .int, [.object, .int]⟩, none, none, [], none⟩
+    some ⟨[.int, .object], .int, [.object, .int]⟩, none, none, [], none, none⟩
   let (_, reached) := Closure.Heap.empty.allocate (.linkedClass definition)
   match Class.vectorBase reached (.linkedClass definition) with
   | .error .unsupportedClass => true
@@ -677,7 +677,7 @@ private def metaclassPlan (name : String) (base explicit : Option String) :
 -- A forged namespace entry cannot be skipped, even at a matching live identity.
 #guard
   let cls : LinkedClass := ⟨⟨0⟩, "M", Core.Text.ofString "example", none,
-    [("__prepare__", .int 1)], none, some Class.typeHierarchy, none, none, [], none⟩
+    [("__prepare__", .int 1)], none, some Class.typeHierarchy, none, none, [], none, none⟩
   let (_, reached) := Closure.Heap.empty.allocate (.linkedClass cls)
   match Class.requestedMetaclass reached (some (.linkedClass cls)) with
   | .error .unsupportedClass => true

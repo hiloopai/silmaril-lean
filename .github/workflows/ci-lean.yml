@@ -112,6 +112,8 @@ env:
     scripts/check-python-inline-function-actual.py
     scripts/check-python-literal-docstrings.py
     scripts/check-python-getter-publication.py
+    scripts/check-python-class-suite-instance.py
+    scripts/check-python-linked-descriptor.py
     scripts/check-python-returned-receiver-store.py
     scripts/check-python-function-module.py
     scripts/check-python-delete-module-name.py

@@ -1961,6 +1961,17 @@ keywords, positional arity, and then the optional `keepends` value.
 Omission supplies `False`. An explicit argument must be a Boolean,
 including on an empty receiver.
 
+The reached `.stringSplitLinesKeepEndsType` fault projects through explicit
+`catch` as `splitlines: for parameter 1: got TYPE, want bool`, using the
+argument's pinned type name, without inspecting its value or the receiver.
+This is a diagnostic rule, not a conversion. A saved method retains the
+same name. Receiver, operand and expansion faults precede binding; keyword
+and excess positional failures remain typed but unprojected. Without
+`catch`, the same type error escapes as a typed runtime fault. The
+[dispatch and call contracts](../../Silmaril/Languages/Starlark/Functions/Builtins/StringSplitLines/Thms.lean)
+show exact state preservation at refusal and preservation up to scratch
+under staging, including the previous assignment destination.
+
 Pinned Go treats LF as the only delimiter. Each LF emits a line, even
 when its payload is empty, and `True` keeps that LF on the emitted line.
 A nonempty final payload emits a line with no final LF. Empty input

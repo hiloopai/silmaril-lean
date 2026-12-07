@@ -152,7 +152,7 @@ theorem lowerPlan_literalIf {tree : Source.ScopeTree} {index : Nat}
     (remaining : lowerPlan tree index rest = .ok ⟨tail, tailTranslation⟩) :
     (lowerPlan tree index (.if_ guard yes no :: rest)).toOption.map Subtype.val =
       some (selected.map .scalar ++ tail) := by
-  simp [lowerPlan, ClosedGuard.ordinaryIf_omitted_none checked, callSite?, binding?,
+  simp [lowerPlan, LinkedDescriptor.checkStore_if, ClosedGuard.ordinaryIf_omitted_none checked, callSite?, binding?,
     FixedKeywordCollector.call?, FixedKeywordCollector.indexed?, Compile.Closure.Body.assignment?,
     Proofs.Languages.Python.Compile.ModuleEntry.Functions.ordinaryIf_textSliceGuard_none checked,
     Proofs.Languages.Python.Compile.ModuleEntry.Functions.ordinaryIf_listIdentity_none checked,

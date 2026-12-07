@@ -86,6 +86,33 @@ theorem errorBytes_bytesTextAdd (order : BytesTextOrder) :
       | .bytesRight => "unknown binary op: string + bytes".toUTF8.data) := by
   cases order <;> rfl
 
+/-- All reached numeric floor-division zero faults have the same display. -/
+theorem errorBytes_floorDivisionZero :
+    errorBytes? (.scalarOperation (.zeroDivisor .floorDiv)) = some "floored division by zero".toUTF8.data := rfl
+
+theorem finish_floorDivisionZero (state : State) :
+    finish (.error (.scalarOperation (.zeroDivisor .floorDiv)) state) =
+      .ok (Lists.Value.ofStringBytes "floored division by zero".toUTF8.data) state := rfl
+
+/-- The reached `splitlines` parameter fault identifies the method and slot.
+Display uses only the argument's type, not its contents or identity. -/
+theorem errorBytes_splitLinesKeepEndsType (value : Lists.Value) :
+    errorBytes? (.stringSplitLinesKeepEndsType value) =
+      some s!"splitlines: for parameter 1: got {typeName value}, want bool".toUTF8.data := rfl
+
+theorem finish_splitLinesKeepEndsType (value : Lists.Value) (state : State) :
+    finish (.error (.stringSplitLinesKeepEndsType value) state) =
+      .ok (Lists.Value.ofStringBytes
+        s!"splitlines: for parameter 1: got {typeName value}, want bool".toUTF8.data) state := by
+  cases value <;> try rfl
+  rename_i scalar
+  cases scalar <;> rfl
+
+/-- Other zero-divisor operations stay outside this observation slice. -/
+theorem errorBytes_otherZeroDivisor (op : BinaryOp) (other : op ≠ .floorDiv) :
+    errorBytes? (.scalarOperation (.zeroDivisor op)) = none := by
+  cases op <;> first | rfl | exact (other rfl).elim
+
 /-- A scalar operand-type fault does not establish either operand's kind. -/
 theorem errorBytes_binaryType (op : BinaryOp) : errorBytes? (.scalarOperation (.binaryType op)) = none := rfl
 

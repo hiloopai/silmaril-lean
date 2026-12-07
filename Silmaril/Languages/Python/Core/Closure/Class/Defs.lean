@@ -138,7 +138,7 @@ def selectBase (heap : Heap) : Option Value → Except Failure Base
   | none | some .stockObjectClass => .ok .object
   | some (.linkedClass definition) =>
     if definition.hierarchy.isNone && definition.metaclass.isNone && definition.hooks.isEmpty &&
-        Heap.liveClass heap definition then
+        definition.suiteNamespace.isNone && Heap.liveClass heap definition then
       .ok (.linked definition.identity)
     else .error .unsupportedClass
   | some .none => .ok (.rejects (typeError "NoneType takes no arguments"))
@@ -173,8 +173,8 @@ def build {layout : Layout} (globals : String → Option Value) (heap : Heap) (f
       pure (after, if (after.lookup checked.name).isSome then none else method)
   match selected with
   | .rejects error => throw (.defined error)
-  | .object => return ⟨⟨heap.next⟩, name, moduleName, none, fields, method, none, none, none, [], none⟩
-  | .linked identity => return ⟨⟨heap.next⟩, name, moduleName, some identity, fields, method, none, none, none, [], none⟩
+  | .object => return ⟨⟨heap.next⟩, name, moduleName, none, fields, method, none, none, none, [], none, none⟩
+  | .linked identity => return ⟨⟨heap.next⟩, name, moduleName, some identity, fields, method, none, none, none, [], none, none⟩
 
 def instanceParts (heap : Heap) (instanceValue : LinkedInstance) :
     Except Failure (LinkedClass × Option Core.Module.Dictionary.Object × List Core.Module.Dictionary.Entry) := do
@@ -189,6 +189,12 @@ def instanceParts (heap : Heap) (instanceValue : LinkedInstance) :
   | some object =>
     let some entries := heap.dictionaryEntries? object | throw .unsupportedClass
     return (definition, dictionary, entries)
+
+/-- The exact stock classes used by the linked descriptor path. No inherited
+slots or class/metaclass hooks are consulted by this bounded selection. -/
+def flatStock (definition : LinkedClass) : Bool :=
+  definition.base.isNone && definition.hierarchy.isNone && definition.metaclass.isNone &&
+    definition.prepareKeywords.isNone && definition.hooks.isEmpty && definition.copiedNamespace.isNone
 
 def checkedParent (heap : Heap) (definition : LinkedClass) (base : CellId) : Except Failure LinkedClass := do
   let some (some (.linkedClass parent)) := heap.lookup base | throw .unsupportedClass
@@ -274,7 +280,7 @@ def plainAncestry (heap : Heap) : Nat → LinkedClass → Except Failure (List C
   | 0, _ => .error .unsupportedClass
   | fuel + 1, definition => do
     unless definition.hierarchy.isNone && definition.method.isNone && definition.metaclass.isNone &&
-        definition.hooks.isEmpty &&
+        definition.hooks.isEmpty && definition.suiteNamespace.isNone &&
         definition.attributes.all (fun (name, _) => !reserved name) do throw .unsupportedClass
     let tail ← match definition.base with
       | none => pure [.object]
@@ -465,7 +471,7 @@ def buildVector {layout : Layout} (globals : String → Option Value) (heap : He
   let .text moduleName := value | throw .unsupportedClass
   let fields ← runBody globals heap frame assignments
   let (hierarchy, _) ← settleHierarchy heap first rest
-  return ⟨⟨heap.next⟩, name, moduleName, none, fields, none, some hierarchy, none, none, [], none⟩
+  return ⟨⟨heap.next⟩, name, moduleName, none, fields, none, some hierarchy, none, none, [], none, none⟩
 
 def typeBase : BaseInfo := ⟨.type, .type, [.type, .object]⟩
 
@@ -563,10 +569,10 @@ def buildDelegating {layout : Layout} {α : Type} (globals : String → Option V
       pure (fields, method)
   let (hierarchy, _) ← settleHierarchy heap base []
   match base.identity, winner with
-  | .object, none => return ⟨⟨heap.next⟩, plan.name, moduleName, none, fields, none, none, none, none, [], none⟩
-  | .linked id, none => return ⟨⟨heap.next⟩, plan.name, moduleName, some id, fields, none, none, none, none, [], none⟩
+  | .object, none => return ⟨⟨heap.next⟩, plan.name, moduleName, none, fields, none, none, none, none, [], none, none⟩
+  | .linked id, none => return ⟨⟨heap.next⟩, plan.name, moduleName, some id, fields, none, none, none, none, [], none, none⟩
   | _, _ => return ⟨⟨heap.next⟩, plan.name, moduleName, none, fields, method, some hierarchy, winner,
-      plan.prepareKeywords, [], none⟩
+      plan.prepareKeywords, [], none, none⟩
 
 /-- Materialize the raw function at its definition point. Scalar statements
 between definitions use the same reached class fields, and cannot read or
@@ -603,7 +609,7 @@ def buildHooks {layout : Layout} {α : Type} (globals : String → Option Value)
   let installed := raw.map (installHook owner)
   let base : BaseInfo := if intSubclass then ⟨.int, .int, [.int, .object]⟩ else typeBase
   let (hierarchy, _) ← settleHierarchy heap base []
-  return ⟨owner, plan.name, moduleName, none, fields, none, some hierarchy, none, none, installed, none⟩
+  return ⟨owner, plan.name, moduleName, none, fields, none, some hierarchy, none, none, installed, none, none⟩
 
 def needsMetaclassSelection : Value → Bool
   | .stockTypeClass => true
@@ -660,7 +666,7 @@ def buildStockType (heap : Heap) (name : Core.Text) (bases : List Value)
     (moduleName : Option Core.Text) : Except Failure LinkedClass := do
   let (name, hierarchy) ← settleStockType heap name bases
   let some moduleName := moduleName | throw .unsupportedClass
-  return ⟨⟨heap.next⟩, name, moduleName, none, [], none, some hierarchy, none, none, [], none⟩
+  return ⟨⟨heap.next⟩, name, moduleName, none, [], none, some hierarchy, none, none, [], none, none⟩
 
 /-- Copy the checked scalar namespace into the result; the original dictionary
 is not mutated or installed as the class dictionary. Existing C3 is used
@@ -670,7 +676,7 @@ def buildExplicitTypeNew (heap : Heap) (name : Core.Text) (bases : List Value)
     (metaclass : Option CellId) (moduleName : Core.Text) (fields : Fields) : Except Failure LinkedClass := do
   unless !bases.any scalarBaseInstance && fields.all (fun (key, _) => !reserved key) do throw .unsupportedClass
   let (name, hierarchy) ← settleStockType heap name bases
-  return ⟨⟨heap.next⟩, name, moduleName, none, fields, none, some hierarchy, metaclass, none, [], none⟩
+  return ⟨⟨heap.next⟩, name, moduleName, none, fields, none, some hierarchy, metaclass, none, [], none, none⟩
 
 /-- Legacy instance and method operations cannot treat a base vector as a
 single-inheritance record. -/
@@ -756,7 +762,8 @@ def observeScalarField (heap : Heap) (definition : LinkedClass) (field : String)
   | _ => do
     unless !reserved field && field != "mro" do throw .unsupportedClass
     let select (entry : LinkedClass) : Option (Except Failure Core.Module.TupleDispatch.Element) :=
-      if entry.method.any (·.1 == field) then some (.error .unsupportedClass)
+      if entry.method.any (·.1 == field) || entry.blocksSuiteField (Core.Text.ofString field) then
+        some (.error .unsupportedClass)
       else (entry.attributes.lookup field).map Except.ok
     let value ← match definition.hierarchy with
       | none => lookupMember heap select heap.next definition
@@ -928,7 +935,8 @@ def invokeStockIsinstance (heap : Heap) : List Value → Except Failure Value :=
   ClassTest.invoke heap .instanceOf
 
 def lookupAttribute (heap : Heap) (receiver : LinkedInstance) (field : Core.Text)
-    (definition : LinkedClass) : Except Failure (Option Value) :=
+    (definition : LinkedClass) : Except Failure (Option Value) := do
+  if definition.blocksSuiteField field then throw .unsupportedClass
   lookupMember heap (fun cls =>
     match cls.attributes.find? (fun (name, _) => Core.Text.ofString name == field) with
     | some (_, value) => some (Value.ofTupleElement value)
@@ -1101,6 +1109,7 @@ def instanceAttribute (heap : Heap) (instanceValue : LinkedInstance) (field : Co
     Except Failure (LinkedClass × Option Value) := do
   if [95, 95].isPrefixOf field.points && field != Core.Text.ofString "__call__" then throw .unsupportedClass
   let (definition, _, entries) ← instanceParts heap instanceValue
+  if definition.blocksSuiteField field then throw .unsupportedClass
   let value ← match Core.Module.Dictionary.lookup entries (.text field) with
     | some value => pure (some (Value.ofTupleElement value))
     | none => lookupAttribute heap instanceValue field definition
@@ -1171,10 +1180,26 @@ def storeAttribute (heap : Heap) (receiver : Value) (field : String)
   | .function fn => do
     let (slot, data) ← FunctionAttributes.update heap fn field source
     return ⟨slot, data, none⟩
-  | .linkedClass cls => storeOwnedAttribute heap cls field source
+  | .linkedClass cls =>
+    -- Replacing an existing instance-valued slot by a scalar on a plain
+    -- stock class is a namespace write, not a descriptor invocation. Keep
+    -- the identity and the ordered suite, including the key's position.
+    if let some live := heap.liveClassDefinition cls then
+      if let some entries := live.suiteNamespace then
+        if flatStock live && live.method.isNone && field != "mro" then
+          let original := match entries.lookup field with
+            | some (.instanceRef old) | some (.replacedInstance old _) => some old
+            | _ => none
+          if let some old := original then
+            let some value := source.tupleElement? | throw .unsupportedDictionaryOperand
+            let suite := entries.map fun entry =>
+              if entry.1 == field then (field, .replacedInstance old value) else entry
+            return ⟨live.identity, .linkedClass { live with suiteNamespace := some suite }, none⟩
+    storeOwnedAttribute heap cls field source
   | .stockObject _ => throw (receiver.rejectStockAttributeStore heap field)
   | .linkedInstance instanceValue =>
-    let (_, dictionary, entries) ← instanceParts heap instanceValue
+    let (definition, dictionary, entries) ← instanceParts heap instanceValue
+    if definition.blocksSuiteField (Core.Text.ofString field) then throw .unsupportedClass
     let some value := source.tupleElement? | throw .unsupportedDictionaryOperand
     let updated := Core.Module.Dictionary.insert (attributeKey field, value) entries
     return dictionary.elim (materializeDictionary heap instanceValue updated).2

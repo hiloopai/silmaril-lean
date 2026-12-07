@@ -279,6 +279,19 @@ projects it to `unknown binary op: bytes + string` or
 locations. Generic scalar type faults, mixed augmentation, item assignment
 and binding faults remain unprojected; there is no fallback to Lean `repr`.
 See [mixed-addition preservation](../../Silmaril/Languages/Starlark/Functions/BytesTextAdd/Thms.lean).
+
+For `//`, a reached numeric zero divisor projects to `floored division by
+zero`, the exact message shared by the four int/float operand pairings in
+[pinned Go](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L952-L988).
+This includes positive and negative floating zero. An earlier operand,
+operand-type, or integer-to-float overflow fault is not converted into a
+zero-divisor fault. Short-circuited operations do not reach the check. This
+projection does not cover `/` or `%`; arithmetic and bounds are unchanged.
+The [floor-division contracts](../../Silmaril/Languages/Starlark/Functions/FloorDivisionZero/Thms.lean)
+identify the exact reached state under denotation, direct execution and
+staging. A failing assignment leaves its destination unchanged while
+retaining reached operand effects.
+
 Implementation limits, unavailable reporter, recursive-call refusal and
 unsupported inputs are propagated as faults. Delivered diagnostics are
 bounded by the existing 65,536-byte output cap and may be raw ordinary
