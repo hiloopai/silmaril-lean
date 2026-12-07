@@ -37,6 +37,23 @@ def get (x : String) : Instr Loc := .mk (.get ⟨x, Loc.dummy⟩) Loc.dummy {}
 #guard blockOf "do { do { x_0; }; x_1; };" ==
   some (block [block [get "x_0"], get "x_1"], true)
 
+def loopB (bt : FuncType) (es : List (Instr Loc)) : Instr Loc :=
+  .mk (.loop none bt ⟨es, Loc.dummy⟩) Loc.dummy {}
+
+def ifNo (c : Instr Loc) (es : List (Instr Loc)) : Instr Loc :=
+  .mk (.if_ none { params := [], results := [] } c ⟨es, Loc.dummy⟩ none) Loc.dummy {}
+
+-- `loop { … }` and `loop T { … }`.
+#guard blockOf "loop { x_0; };" == some (loopB { params := [], results := [] } [get "x_0"], true)
+#guard blockOf "loop i32 { x_0; };" ==
+  some (loopB { params := [], results := [.i32] } [get "x_0"], true)
+-- `if c { a }` without `else`, before `;` and before another statement.
+#guard blockOf "if x_0 { x_1; };" == some (ifNo (get "x_0") [get "x_1"], true)
+#guard (blockOf "if x_0 { x_1; } x_2;").map (·.1) == some (ifNo (get "x_0") [get "x_1"])
+-- With `else` after `}`, production reads a two-armed `if`, hence the follower condition.
+#guard (blockOf "if x_0 { x_1; } else { x_2; };").map (·.1) !=
+  some (ifNo (get "x_0") [get "x_1"])
+
 -- The decompiler's own spelling of `ETree.block`. Production render prints `do i32 { … }`;
 -- production `lex` and `blockInstr` read it back, up to locations.
 def etreeBlock (e : Decompile.Param.ETree) : Bool :=
