@@ -42,24 +42,24 @@ theorem ast_b (t : IntType) (e : BTree) : bAst t e = boundModuleAst t [e.wax t] 
 
 /-! ## Render -/
 
-theorem isBlockLike_wax (t : IntType) : ∀ e : BTree, e.Ok = true →
+theorem isBlockLike_wax (t : IntType) : ∀ e : BTree, e.NoRot = true →
     Render.isBlockLike (e.wax t) = e.isBlk
   | .local _, _ => by simp [BTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isBlockLike, BTree.isBlk]
   | .blk _, _ => by simp [BTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isBlockLike, BTree.isBlk]
   | .bin o a b, h => by
-    simp only [BTree.Ok, Bool.and_eq_true, Bool.not_eq_true'] at h
+    simp only [BTree.NoRot, Bool.and_eq_true, Bool.not_eq_true'] at h
     cases o <;> simp_all [isRot, BTree.wax, binBody, Convert.intBinOp, Convert.mk, Instr.noLoc,
       Instr.ofDesc, Render.isBlockLike, BTree.isBlk]
 
-theorem startsWithBlock_wax (t : IntType) : ∀ e : BTree, e.Ok = true →
+theorem startsWithBlock_wax (t : IntType) : ∀ e : BTree, e.NoRot = true →
     Render.startsWithBlock (e.wax t) = e.swb
   | .local _, _ => by
     simp [BTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.startsWithBlock, BTree.swb]
   | .blk _, _ => by
     simp [BTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.startsWithBlock, BTree.swb]
   | .bin o a b, h => by
-    simp only [BTree.Ok, Bool.and_eq_true, Bool.not_eq_true'] at h
-    obtain ⟨⟨⟨hr, -⟩, hoa⟩, -⟩ := h
+    simp only [BTree.NoRot, Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨⟨hr, hoa⟩, -⟩ := h
     have ha := startsWithBlock_wax t a hoa
     have hb := isBlockLike_wax t a hoa
     cases o <;> simp_all [isRot, BTree.wax, binBody, Convert.intBinOp, Convert.mk, Instr.noLoc,
@@ -68,15 +68,15 @@ theorem startsWithBlock_wax (t : IntType) : ∀ e : BTree, e.Ok = true →
 theorem indent_eq (n : Nat) : Render.indent n = String.ofList (bIndent n) := rfl
 
 set_option linter.unusedSimpArgs false in
-theorem render_b (t : IntType) : ∀ (e : BTree), e.Ok = true → ∀ (n p : Nat),
+theorem render_b (t : IntType) : ∀ (e : BTree), e.NoRot = true → ∀ (n p : Nat),
     Render.expr n p (e.wax t) = .ok (String.ofList (e.text t n p))
   | .local k, _, n, p => by
     simp [BTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Convert.ident, Located.noLoc,
       Convert.L, Render.expr, Render.desc, BTree.text]
     rfl
   | .bin o a b, h, n, p => by
-    simp only [BTree.Ok, Bool.and_eq_true, Bool.not_eq_true'] at h
-    obtain ⟨⟨⟨hr, -⟩, hoa⟩, hob⟩ := h
+    simp only [BTree.NoRot, Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨⟨hr, hoa⟩, hob⟩ := h
     have ha := render_b t a hoa n
     have hb := render_b t b hob n
     cases o <;> (try (rename_i s; cases s)) <;> simp [isRot] at hr <;>

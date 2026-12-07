@@ -4,6 +4,7 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamEBlockLex
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamExprLoop
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeModuleParse
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockOperandParse.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.ExprTailKind.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.StmtBlockParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.StmtListParse.Thms
@@ -21,9 +22,10 @@ A tree printed at level `p` splits into a primary and operator items (`split`), 
 `LTreeParse`. The primary is a parameter, a parenthesized subtree, or a block `do T { b; }`.
 
 * A block primary is read by `BlockOperandParse.operand_block` from a production `blockInstr`
-  result, tagged `.block`. The operator items after it are read by the shared
-  `ExprLoop.frun_exprTail_items` from a `.plain` left operand, then moved to the `.block` one by
-  `BlockOperandParse.exprTail_kind`.
+  result, tagged `.block`. The operator items after it are read from a `.plain` left operand by
+  `ExprTailKind.frun_exprTail_items_any`, the operator loop whose operands may report any kind,
+  so a right operand may itself be led by a block. `BlockOperandParse.exprTail_kind` then moves
+  the result to the `.block` left operand.
 * A block's `blockInstr` result comes from `BlockParse.blockInstr_do_typed` over production
   `stmtList`. `StmtBlockParse.stmtList_blk` reads its one item: a statement (`BlkSeq.stmt`), or
   a nested bare block followed by `;` (`BlkSeq.blockSemi`).
@@ -92,17 +94,17 @@ theorem stopsAbove_of (p : Nat) (u : Token) (h : Stops p u) : StopsAbove p u := 
   · exact Or.inl h
   · exact Or.inr ⟨q, b, hq, by omega⟩
 
-theorem ok_bin {o : IntBinOp} {a b : BTree} (h : (BTree.bin o a b).Ok = true) :
-    isRot o = false ∧ b.lead = false ∧ a.Ok = true ∧ b.Ok = true := by
-  simp only [BTree.Ok, Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
+theorem ok_bin {o : IntBinOp} {a b : BTree} (h : (BTree.bin o a b).NoRot = true) :
+    isRot o = false ∧ a.NoRot = true ∧ b.NoRot = true := by
+  simp only [BTree.NoRot, Bool.and_eq_true, Bool.not_eq_true'] at h
+  exact ⟨h.1.1, h.1.2, h.2⟩
 
-theorem chain_split : ∀ (p : Nat) (e : BTree), e.Ok = true → ∀ (u : Token), StopsAbove p u →
+theorem chain_split : ∀ (p : Nat) (e : BTree), e.NoRot = true → ∀ (u : Token), StopsAbove p u →
     ChainOk (BTree.kinds t) p u (split p e).2.2
   | p, .local k, _, u, _ => trivial
   | p, .blk _, _, u, _ => trivial
   | p, .bin o a b, hok, u, hu => by
-    obtain ⟨hr, -, ha, -⟩ := ok_bin hok
+    obtain ⟨hr, ha, -⟩ := ok_bin hok
     unfold split
     by_cases h : binLvl o < p
     · simp [h, ChainOk]
@@ -131,14 +133,14 @@ theorem split_size_lt (p : Nat) (o : IntBinOp) (a b : BTree) (h : ¬ binLvl o < 
   simp [BTree.size]; omega
 
 /-- What the operator loop needs of each right operand. -/
-def Right (m : Nat) (b : BTree) : Prop := b.Ok = true ∧ b.size ≤ m ∧ b.lead = false
+def Right (m : Nat) (b : BTree) : Prop := b.NoRot = true ∧ b.size ≤ m
 
-theorem split_items : ∀ (p : Nat) (e : BTree), e.Ok = true → ∀ it ∈ (split p e).2.2,
-    ∀ b ∈ it.trees, b.Ok = true ∧ b.size < e.size ∧ b.lead = false
+theorem split_items : ∀ (p : Nat) (e : BTree), e.NoRot = true → ∀ it ∈ (split p e).2.2,
+    ∀ b ∈ it.trees, b.NoRot = true ∧ b.size < e.size
   | p, .local k, _ => by simp [split]
   | p, .blk _, _ => by simp [split]
   | p, .bin o a b, hok => by
-    obtain ⟨-, hl, ha, hb⟩ := ok_bin hok
+    obtain ⟨-, ha, hb⟩ := ok_bin hok
     unfold split
     by_cases h : binLvl o < p
     · simp [h]
@@ -146,11 +148,11 @@ theorem split_items : ∀ (p : Nat) (e : BTree), e.Ok = true → ∀ it ∈ (spl
       intro it hit c hc
       rw [List.mem_append] at hit
       rcases hit with hit | hit
-      · obtain ⟨h1, h2, h3⟩ := split_items _ a ha it hit c hc
-        exact ⟨h1, by simp [BTree.size]; omega, h3⟩
+      · obtain ⟨h1, h2⟩ := split_items _ a ha it hit c hc
+        exact ⟨h1, by simp [BTree.size]; omega⟩
       · simp at hit; subst hit
         simp [Item.trees] at hc; subst hc
-        exact ⟨hb, by simp [BTree.size]; omega, hl⟩
+        exact ⟨hb, by simp [BTree.size]; omega⟩
 
 theorem split_prim : ∀ (p : Nat) (e : BTree),
     (∃ k, (split p e).1 = .local k) ∨ (∃ c, (split p e).1 = .blk c) ∨
@@ -163,14 +165,14 @@ theorem split_prim : ∀ (p : Nat) (e : BTree),
     · simp only [h, ite_true]; exact Or.inr (Or.inr ⟨o, a, b, rfl, h⟩)
     · simp only [h, ite_false]; exact split_prim _ a
 
-theorem split_ok : ∀ (p : Nat) (e : BTree), e.Ok = true → (split p e).1.Ok = true
+theorem split_ok : ∀ (p : Nat) (e : BTree), e.NoRot = true → (split p e).1.NoRot = true
   | p, .local k, h => h
   | p, .blk _, h => h
   | p, .bin o a b, h => by
     unfold split
     by_cases hp : binLvl o < p
     · simp only [hp, ite_true]; exact h
-    · simp only [hp, ite_false]; exact split_ok _ a (ok_bin h).2.2.1
+    · simp only [hp, ite_false]; exact split_ok _ a (ok_bin h).2.1
 
 /-- A block primary means the leftmost atom is a block. -/
 theorem split_blk_lead : ∀ (p : Nat) (e : BTree) (c : BTree), (split p e).1 = .blk c →
@@ -376,14 +378,14 @@ theorem stmt_seq {ts : Array LToken} {N i : Nat} {e : BTree} {r : List Token}
 
 /-- The expression claim at size bound `m`. -/
 def ExprClaim (ts : Array LToken) (m : Nat) : Prop :=
-  ∀ e : BTree, e.Ok = true → e.size ≤ m → ∀ (n p : Nat) (u : Token) (r : List Token) (i : Nat),
+  ∀ e : BTree, e.NoRot = true → e.size ≤ m → ∀ (n p : Nat) (u : Token) (r : List Token) (i : Nat),
     (KL ts).drop i = e.kinds t p ++ u :: r → Stops p u →
     ∃ x k, frun (expr ts (n + 64 * m) p false) i = .ok ((x, k), i + (e.kinds t p).length) ∧
       relocInstr Loc.dummy x = e.wax t ∧ (e.lead = false → k = .plain ∨ k = .call)
 
 /-- The block claim for bodies of size at most `m`. -/
 def BlockClaim (ts : Array LToken) (m : Nat) : Prop :=
-  ∀ b : BTree, b.Ok = true → b.size ≤ m → ∀ (n i : Nat) (r : List Token),
+  ∀ b : BTree, b.NoRot = true → b.size ≤ m → ∀ (n i : Nat) (r : List Token),
     (KL ts).drop i = (BTree.blk b).kinds t 0 ++ r →
     ∃ x, frun (blockInstr ts (n + 64 * m + 16)) i =
         .ok (x, i + ((BTree.blk b).kinds t 0).length) ∧
@@ -404,8 +406,8 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
     have hch := chain_split t p' e hok u' (stopsAbove_of p' u' hu')
     have hG : ∀ it ∈ (split p' e).2.2, ∀ b ∈ it.trees, Right m b := by
       intro it hit b hb
-      obtain ⟨h1, h2, h3⟩ := split_items p' e hok it hit b hb
-      exact ⟨h1, by omega, h3⟩
+      obtain ⟨h1, h2⟩ := split_items p' e hok it hit b hb
+      exact ⟨h1, by omega⟩
     have hd : (KL ts).drop i' = (split p' e).1.kinds t (split p' e).2.1 ++
         ((split p' e).2.2.flatMap (Item.kinds (BTree.kinds t)) ++ u' :: r') := by
       rw [h', hk]; simp
@@ -413,11 +415,10 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
     have hIH : ∀ b : BTree, Right m b → ∀ c p'' v rest j, p'' ≤ 13 →
         (KL ts).drop j = b.kinds t p'' ++ v :: rest → Stops p'' v →
         ∃ x k, frun (expr ts (n' + 64 * m + 37 + c) p'' false) j =
-          .ok ((x, k), j + (b.kinds t p'').length) ∧ relocInstr Loc.dummy x = b.wax t ∧
-          (k = .plain ∨ k = .call) := by
+          .ok ((x, k), j + (b.kinds t p'').length) ∧ relocInstr Loc.dummy x = b.wax t := by
       intro b hb c p'' v rest j _ hj hv
-      obtain ⟨x, k, hx, hxw, hxk⟩ := IA b hb.1 hb.2.1 (n' + 37 + c) p'' v rest j hj hv
-      refine ⟨x, k, ?_, hxw, hxk hb.2.2⟩
+      obtain ⟨x, k, hx, hxw, -⟩ := IA b hb.1 hb.2 (n' + 37 + c) p'' v rest j hj hv
+      refine ⟨x, k, ?_, hxw⟩
       rwa [show n' + 37 + c + 64 * m = n' + 64 * m + 37 + c by omega] at hx
     have hpo := split_ok p' e hok
     -- the primary
@@ -474,7 +475,8 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
         rw [CTreeLeafParse.operand_paren_any hd' hx hj]
         simp; omega
     -- the operator loop
-    obtain ⟨x, k', hx, hxw, hk'⟩ := frun_exprTail_items (BTree.kinds t) (BTree.wax t)
+    obtain ⟨x, k', hx, hxw, hk'⟩ := ExprTailKind.frun_exprTail_items_any (BTree.kinds t)
+      (BTree.wax t)
       (kinds_two t) (fun hd he => argList_one t hd he) (Right m) (n' + 64 * m + 37)
       (fun b hb c p'' v rest j hp hj hv => hIH b hb c p'' v rest j hp hj hv)
       p' s0 lhs .plain (split p' e).2.2 u' r' _ (fdrop_add hd) hch hu' hG (Or.inl rfl)

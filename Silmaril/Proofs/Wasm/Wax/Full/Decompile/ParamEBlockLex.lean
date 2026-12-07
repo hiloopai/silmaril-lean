@@ -95,7 +95,7 @@ theorem tyName_head (t : IntType) : ∃ y, (tyName t).toList = 'i' :: y := by
 
 set_option linter.unusedSimpArgs false in
 /-- **The tree**: production `Lex.run` reads `e.text t n p` as `e.kinds t p`. -/
-theorem seg_b (t : IntType) : ∀ (e : BTree), e.Ok = true → ∀ (n p : Nat), 1 ≤ n →
+theorem seg_b (t : IntType) : ∀ (e : BTree), e.NoRot = true → ∀ (n p : Nat), 1 ≤ n →
     ∀ {src : LexSource} {pre post : List Char} {c : Char},
     src.chars.toList = pre ++ e.text t n p ++ c :: post → ExprFollow c →
     ∃ m, RunSeg src pre.length (pre.length + (e.text t n p).length) m (e.kinds t p)
@@ -103,8 +103,8 @@ theorem seg_b (t : IntType) : ∀ (e : BTree), e.Ok = true → ∀ (n p : Nat), 
       have := seg_leaf (src := src) (pre := pre) (post := post) k h hc
       simpa [BTree.text, BTree.kinds] using this⟩
   | .bin o a b, hok, n, p, hn, src, pre, post, c, h, hc => by
-    simp only [BTree.Ok, Bool.and_eq_true, Bool.not_eq_true'] at hok
-    obtain ⟨⟨⟨hr, -⟩, hoa⟩, hob⟩ := hok
+    simp only [BTree.NoRot, Bool.and_eq_true, Bool.not_eq_true'] at hok
+    obtain ⟨⟨hr, hoa⟩, hob⟩ := hok
     have hbody : ∀ (pre' post' : List Char) (c' : Char),
         src.chars.toList = pre' ++ (a.text t n (binLvl o) ++ ' ' :: (binSpell o).toList ++ ' ' ::
           b.text t n (binLvl o + 1)) ++ c' :: post' → ExprFollow c' →
@@ -149,7 +149,7 @@ theorem seg_b (t : IntType) : ∀ (e : BTree), e.Ok = true → ∀ (n p : Nat), 
     · simp only [hp, ↓reduceIte] at h ⊢
       exact hbody pre post c h hc
   | .blk e, hok, n, p, hn, src, pre, post, c, h, hc => by
-    simp only [BTree.Ok] at hok
+    simp only [BTree.NoRot] at hok
     -- the body statement, before its `;`
     have hst : ∀ (pre' post' : List Char),
         src.chars.toList = pre' ++ e.stmtText t (n + 1) ++ ';' :: post' →
@@ -238,7 +238,7 @@ theorem seg_b (t : IntType) : ∀ (e : BTree), e.Ok = true → ∀ (n p : Nat), 
     · simp [BTree.kinds, BTree.stmtKinds]
 
 /-- **A statement**: `e.stmtText t n` before its `;` lexes to `e.stmtKinds t`. -/
-theorem seg_stmt (t : IntType) (e : BTree) (hok : e.Ok = true) (n : Nat) (hn : 1 ≤ n)
+theorem seg_stmt (t : IntType) (e : BTree) (hok : e.NoRot = true) (n : Nat) (hn : 1 ≤ n)
     {src : LexSource} {pre post : List Char}
     (h : src.chars.toList = pre ++ e.stmtText t n ++ ';' :: post) :
     ∃ m, RunSeg src pre.length (pre.length + (e.stmtText t n).length) m (e.stmtKinds t) := by

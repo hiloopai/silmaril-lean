@@ -23,20 +23,16 @@ indentation `n`. A block prints its body as an indented statement on its own lin
 `BTree.stmtText` parenthesizes a statement that starts with a block, as `Render.stmts` does.
 `BTree.kinds t p e` is the token kinds of that text. Kinds do not depend on the indentation.
 
-**Bounds** (`BTree.Ok`, decidable):
-* no rotations, since they print as method calls (`a.rotl(b)`), and a block receiver would need
-  a postfix step after a `.block` operand;
-* no operator's right operand has a block as its leftmost atom (`lead`). The shared operator
-  loop (`ExprLoop.frun_exprTail_items`) takes, for each right operand and at every precedence
-  level, a parse whose reported kind is `.plain` or `.call`. A right operand headed by a block
-  reports `.block`, or, after `BlockOperandParse.exprTail_kind`, an unknown kind. The bound is
-  structural, so it also excludes a right operand whose leading block is parenthesized, such as
-  `x_0 * (do T { … } + x_1)`.
+**Bounds.** The source theorem's one remaining bound is `BTree.NoRot`, which is decidable:
+there are no rotations. Rotations print as method calls (`a.rotl(b)`), which `BTree.text` does not
+cover.
 
-A block may still head the left spine of any tree, nest inside another block's body, and be a
-whole block body. The function body itself must not be a bare block (`BTree.isBlk`), because
-the module-level body entry (`parseTokens_boundBody`) takes a `StmtSeq`, and production reads
-a bare block statement only through `stmtList`'s block branch. -/
+`BTree.Ok` is the first, more restricted bound, kept for the original statements. It is
+`NoRot` and also requires that no operator's right operand has a block as its leftmost atom
+(`lead`). Those statements also require a function body that is not a bare block
+(`BTree.isBlk`). Both extra conditions came from cursor gaps that the parser lane has since closed
+(#9432, #9433).
+-/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -90,6 +86,12 @@ def BTree.Ok : BTree → Bool
   | .local _ => true
   | .bin o a b => !isRot o && !b.lead && a.Ok && b.Ok
   | .blk e => e.Ok
+
+/-- **The remaining bound**: no rotations. `Ok` implies it. -/
+def BTree.NoRot : BTree → Bool
+  | .local _ => true
+  | .bin o a b => !isRot o && a.NoRot && b.NoRot
+  | .blk e => e.NoRot
 
 /-- The number of nodes, leaves and blocks. -/
 def BTree.size : BTree → Nat

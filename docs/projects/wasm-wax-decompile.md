@@ -1879,18 +1879,23 @@ one-function `ETree` module `run : (t, t) → t` with body `e`.
 
 * `decompile_b`: production decompile returns `bAst t e`, with no hypotheses. `ast_b` identifies
   it as the two-parameter `run` module whose body is the single statement `e`.
-* `sourcePrefix_b` and `roundTrip_sourcePrefix_b`: production render and `parseString` read the
-  text back `SameUpToLoc` that AST.
+* `sourcePrefix_noRot` and `roundTrip_sourcePrefix_noRot`: production render and `parseString`
+  read the text back `SameUpToLoc` that AST.
 
-**Bounds** (`BTree.Ok`, decidable, and `e.isBlk = false`):
+**Remaining bound:** no rotations (`BTree.NoRot`, decidable). Rotations print as method calls,
+and `BTree.text` does not cover that form. Blocks may otherwise appear anywhere:
 
-* no rotations;
-* no operator's right operand has a block as its leftmost atom;
-* the function body is not itself a bare block.
+* as either operand of an operator. A right operand may be a bare block, as in
+  `x_0 - do i64 { … }`, or be headed by one;
+* at the head of any operator chain. The body statement is then parenthesized, as
+  `Render.stmts` prints it;
+* nested inside other blocks;
+* as a whole block body, or as the whole function body. Production `stmtList` reads a bare
+  `do T { … };` as a block item followed by `;`.
 
-Blocks may otherwise lead any operator chain. The body statement is then parenthesized, as
-`Render.stmts` prints it. Blocks may also nest, and a block body may be a bare block, which
-production `stmtList` reads through its block branch.
+The first statements, `sourcePrefix_b` and `roundTrip_sourcePrefix_b`, are kept as corollaries.
+They take the more restricted `BTree.Ok` (no rotations, no right operand led by a block) and a
+body that is not a bare block.
 
 **Seam.** The proof is a strong induction on size with two claims:
 
@@ -1900,29 +1905,23 @@ production `stmtList` reads through its block branch.
 It reuses these parser-lane cursors read-only:
 
 * `BlockOperandParse.operand_block` and `exprTail_kind` (#9429);
+* `ExprTailKind.frun_exprTail_items_any` (#9433), the operator loop whose operand parses may
+  report any kind;
 * `BlockParse.blockInstr_do_typed`, and `StmtBlockParse.stmtList_blk` with `BlkSeq`
-  (`blockSemi` for a nested bare block);
+  (`blockSemi` for a bare block followed by `;`);
 * `CTreeLeafParse.operand_paren_any` and `exprTail_stops_at`;
-* the shared operator loop `ExprLoop.frun_exprTail_items`;
-* the two-parameter shell (`render_boundModule`, `lex_boundStmtModule`,
-  `parseTokens_boundBody`).
+* the two-parameter shell: `render_boundModule`, `lex_boundStmtModule`, and
+  `BoundBlkParse.parseTokens_boundBlk` (#9432) for a `BlkSeq` body.
 
 The lexer steps over a block's newline and indentation with the production whitespace steps.
-`bRep_sourcePrefix` is a kernel-checked representative with a nested bare block.
+Three representatives are kernel-checked, each with its exact printed statement:
 
-**Cursor gaps** behind the bounds (parser lane):
-
-* `frun_exprTail_items` takes, for each operand subtree and at every level, a parse whose
-  reported kind is `.plain` or `.call`. A block-headed operand reports `.block`.
-  `exprTail_kind` reports the kind after a block-headed chain only as an existential, although
-  every operator step sets `.plain`. Two changes would lift the right-operand bound:
-  * an `exprTail_kind` variant that keeps the kind once a step is taken;
-  * or an operator-loop IH that allows any kind for operands.
-* `parseTokens_boundBody` takes a `StmtSeq` body. A `BlkSeq` variant would admit a bare block
-  as the whole function body.
+* `bRep_sourcePrefix`: a nested bare block heading a parenthesized chain;
+* `bRight_sourcePrefix`: a bare block as a right operand;
+* `bBody_sourcePrefix`: a bare block as the whole function body.
 
 Not covered: the other `ETree` constructors, multi-function modules, rotations, lowering and
-bytes.
+bytes. A source theorem is not byte recovery.
 
 ### Byte entry for the operator-tree family
 
