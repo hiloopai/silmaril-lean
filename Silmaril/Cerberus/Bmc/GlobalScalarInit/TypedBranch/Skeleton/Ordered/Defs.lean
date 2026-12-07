@@ -75,9 +75,15 @@ def relation (e : Execution) (name : String) : Option Relation := e.relations.fi
 
 def ids (xs : List Event) : List Nat := xs.map Event.aid
 
+def relationNames (e : Execution) : List String := e.relations.map Relation.name
+
+def relationFamiliesOk (e : Execution) : Bool :=
+  relationNames e == ["po","asw","rf","co"] &&
+    (relationNames e).eraseDups == relationNames e
+
 def agreesEnumerator (c : Capture) (r : Enumerator.Capture) : Bool :=
   c.functionKey == r.ast.functionKey && c.executions.length == r.iterations.length &&
     (c.executions.zip r.iterations).all fun (e,it) =>
-      e.functionKey == c.functionKey && e.iteration == it.ordinal
+      e.functionKey == c.functionKey && e.iteration == it.ordinal && relationFamiliesOk e
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Ordered

@@ -21,13 +21,18 @@ private meta def fixture (suffix : String) :=
   unless e.initialTid == -1 && e.raceFree &&
       Ordered.ids e.events == [5,3,2,1,0] && Ordered.ids e.projectedEvents == [5,3,2,1] do
     throw (IO.userError "raw action order or race status")
-  unless e.events.all fun x => (g.source x.aid).any (fun s => s.event == x.term) &&
+  unless (Ordered.ids e.events).isPerm (g.active.map Projected.Action.aid) &&
+      (Ordered.ids e.projectedEvents).isPerm (g.projected.map Projected.Action.aid) &&
+      e.events.all fun x => (g.source x.aid).any (fun s => s.event == x.term) &&
       e.projectedEvents.all fun x => (g.source x.aid).any (fun s => s.event == x.term) do
     throw (IO.userError "Event identity/reindex join")
   let some rf := Ordered.relation e "rf" | throw (IO.userError "raw RF")
   let some mo := Ordered.relation e "co" | throw (IO.userError "raw MO")
   let exact e := e.iteration == it.ordinal &&
     Ordered.ids e.events == [5,3,2,1,0] && Ordered.ids e.projectedEvents == [5,3,2,1] &&
+    Ordered.relationNames e == ["po","asw","rf","co"] && Ordered.relationFamiliesOk e &&
+    (Ordered.relation e "po").any (fun r => r.edges == [(1,2),(1,3),(1,5),(2,3),(2,5),(3,5)]) &&
+    (Ordered.relation e "asw").any (fun r => r.edges == []) &&
     (Ordered.relation e "rf").any (fun r => r.edges == [(1,2),(3,5)]) &&
     (Ordered.relation e "co").any (fun r => r.edges == [(0,1),(0,3),(1,3)])
   unless exact e && rf.edges == [(1,2),(3,5)] && mo.edges == [(0,1),(0,3),(1,3)] do

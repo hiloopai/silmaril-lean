@@ -74,6 +74,7 @@ fi
 checkout=$(realpath "$1")
 out=$(realpath -m "$2")
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+ordered_patch="$root/tools/cerberus-bmc/ordered-v1.patch"
 pin=b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 patch="$root/tools/cerberus-bmc/typed-profile-v1.patch"
 fixture="$root/tests/cerberus/fixtures/global-reader.c"
@@ -135,6 +136,9 @@ if $branch; then
     fi
     if $projected; then
       projected_patch="$root/tools/cerberus-bmc/projected-v1.patch"
+      if $ordered; then
+        (cd "$scratch"; git apply --no-index --reverse "$ordered_patch")
+      fi
       (cd "$scratch"; git apply --no-index --reverse "$projected_patch")
     fi
     if $enumerator; then
@@ -234,6 +238,7 @@ if $coh_coverage; then patches+=("$coh_patch"); fi
 if $hb_rows; then patches+=("$hb_patch"); fi
 if $enumerator; then patches+=("$enum_patch"); fi
 if $projected; then patches+=("$projected_patch"); fi
+if $ordered; then patches+=("$ordered_patch"); fi
 if $return_join; then patches+=("$return_patch"); fi
 if $admission; then patches+=("$admission_patch"); fi
 if $hb_projection; then patches+=("$hb_projection_patch"); fi
