@@ -29,4 +29,15 @@ example (b : BitVec 32) :
       (RoundTrip.compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs :=
   constI32_bytes_source_compile b
 
+example {b : BitVec 32} {bytes : ByteArray}
+    (hd : Silmaril.Wasm.Binary.Core.Decode.decodeModule bytes = .ok (constI32 b)) :
+    ∃ bs p, Convert.decompileBytes bytes = .ok (constAst b) ∧
+      Render.render (constAst b) = .ok (constText b) ∧
+      parseString (constText b) = .ok p ∧
+      SameUpToLoc p (constAst b) ∧
+      RoundTrip.compileCore p = .ok (constI32 b) ∧
+      Binaryen.Exe.encodeModule? (constI32 b) = .ok bs ∧
+      (RoundTrip.compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs :=
+  constI32_decoded_bytes_source_compile hd
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ConstBytesSourceCompileTests

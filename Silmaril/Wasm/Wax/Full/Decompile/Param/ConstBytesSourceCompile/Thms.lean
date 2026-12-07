@@ -54,4 +54,19 @@ theorem constI32_bytes_source_compile (b : BitVec 32) :
       (RoundTrip.compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs :=
   Proofs.Wasm.Wax.Full.Decompile.Param.constI32_bytes_source_compile b
 
+/-- The same round trip from any bytes the production decoder accepts as `constI32 b`, including
+encodings other than the encoder's own. Compilation returns exactly the Wasm module `constI32 b`,
+and re-encoding gives the canonical encoder bytes `bs`. Nothing relates `bs` to `bytes`. -/
+theorem constI32_decoded_bytes_source_compile {b : BitVec 32} {bytes : ByteArray}
+    (hd : Binary.Core.Decode.decodeModule bytes = .ok (constI32 b)) :
+    ∃ bs p, Convert.decompileBytes bytes = .ok (constAst b) ∧
+      Render.render (constAst b) = .ok (constText b) ∧
+      parseString (constText b) = .ok p ∧
+      SameUpToLoc p (constAst b) ∧
+      RoundTrip.compileCore p = .ok (constI32 b) ∧
+      Binaryen.Exe.encodeModule? (constI32 b) = .ok bs ∧
+      (RoundTrip.compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs :=
+  let ⟨bs, p, henc, _, hr, hp, hs, hc, hre⟩ := constI32_bytes_source_compile b
+  ⟨bs, p, decompileBytes_constI32_of_decode_valid hd, hr, hp, hs, hc, henc, hre⟩
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param
