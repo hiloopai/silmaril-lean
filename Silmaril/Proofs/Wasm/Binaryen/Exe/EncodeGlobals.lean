@@ -1,8 +1,6 @@
 module
 
 public import Silmaril.Wasm.Binaryen.Exe.Encode
-import Silmaril.Wasm.Wax.Full.Decompile.Param.XTreeEncode.Thms
-import Silmaril.Wasm.Wax.Full.Decompile.Param.XTreeModuleEncode.Thms
 
 @[expose] public section
 
@@ -11,8 +9,88 @@ namespace Silmaril.Proofs.Wasm.Binaryen.Exe.EncodeGlobals
 open Silmaril.Wasm
 open Silmaril.Wasm.Binaryen.Exe
 
-private theorem encU_le_five {n : Nat} (h : n < 2 ^ 32) : (encU n).length ≤ 5 :=
-  Wax.Full.Decompile.Param.encIdx_length_le_five (k := .global) ⟨⟨n, h⟩⟩
+/-! ## Local LEB128 and envelope facts -/
+
+private theorem encU_le_five {n : Nat} (h : n < 2 ^ 32) : (encU n).length ≤ 5 := by
+  rw [encU]
+  split
+  · simp
+  · rw [encU]
+    split
+    · simp
+    · rw [encU]
+      split
+      · simp
+      · rw [encU]
+        split
+        · simp
+        · rw [encU]
+          split
+          · simp
+          · omega
+
+private theorem encS_length_le (k : Nat) :
+    ∀ i : Int, -(64 * 128 ^ k : Int) ≤ i → i < 64 * 128 ^ k → (encS i).length ≤ k + 1 := by
+  induction k with
+  | zero =>
+    intro i h1 h2
+    rw [encS]
+    simp only [Int.pow_zero, Int.mul_one] at h1 h2
+    simp [h1, h2]
+  | succ k ih =>
+    intro i h1 h2
+    rw [encS]
+    split
+    · simp
+    · rw [Int.pow_succ] at h1 h2
+      have := ih (i / 128) (by omega) (by omega)
+      simp only [List.length_cons]
+      omega
+
+private theorem encS_i32_length_le (b : BitVec 32) : (encS b.toInt).length ≤ 5 := by
+  have h1 : -(2 : Int) ^ 32 ≤ 2 * b.toInt := BitVec.le_two_mul_toInt
+  have h2 : 2 * b.toInt < (2 : Int) ^ 32 := BitVec.two_mul_toInt_lt
+  exact encS_length_le 4 b.toInt (by omega) (by omega)
+
+private theorem encS_i64_length_le (b : BitVec 64) : (encS b.toInt).length ≤ 10 := by
+  have h1 : -(2 : Int) ^ 64 ≤ 2 * b.toInt := BitVec.le_two_mul_toInt
+  have h2 : 2 * b.toInt < (2 : Int) ^ 64 := BitVec.two_mul_toInt_lt
+  exact encS_length_le 9 b.toInt (by omega) (by omega)
+
+private theorem encU32_ok {n : Nat} (h : n < 2 ^ 32) : encU32 n = .ok (encU n) := by
+  simp only [encU32, h, ↓reduceIte]
+  rfl
+
+private theorem encSection_eq_of_ne {n : UInt8} {c : Nat} {body : List UInt8} (hc : c ≠ 0)
+    (h : body.length < 2 ^ 32) :
+    encSection n c body = .ok ([n] ++ encU body.length ++ body) := by
+  simp only [encSection, hc, ↓reduceIte, encU32_ok h]
+  rfl
+
+private theorem encList_ok_le {α : Type} (f : α → Except String (List UInt8)) (c : Nat) :
+    ∀ xs : List α, (∀ a ∈ xs, ∃ b, f a = .ok b ∧ b.length ≤ c) →
+      ∃ bs, encList f xs = .ok bs ∧ bs.length ≤ c * xs.length
+  | [], _ => ⟨[], rfl, by simp⟩
+  | a :: xs, h => by
+    obtain ⟨b, hb, lb⟩ := h a (List.mem_cons_self ..)
+    obtain ⟨bs, hbs, lbs⟩ := encList_ok_le f c xs (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    refine ⟨b ++ bs, ?_, ?_⟩
+    · simp only [encList, hb, hbs]
+      rfl
+    · simp only [List.length_append, List.length_cons, Nat.mul_succ]
+      omega
+
+private theorem encVec_ok_le {α : Type} (f : α → Except String (List UInt8)) (c : Nat)
+    (xs : List α) (hlen : xs.length < 2 ^ 32) (h : ∀ a ∈ xs, ∃ b, f a = .ok b ∧ b.length ≤ c) :
+    ∃ bs, encVec f xs = .ok (encU xs.length ++ bs) ∧ bs.length ≤ c * xs.length ∧
+      (encU xs.length ++ bs).length ≤ 5 + c * xs.length := by
+  obtain ⟨bs, hbs, lbs⟩ := encList_ok_le f c xs h
+  refine ⟨bs, ?_, lbs, ?_⟩
+  · simp only [encVec, encU32_ok hlen, hbs]
+    rfl
+  · have := encU_le_five hlen
+    simp only [List.length_append]
+    omega
 
 /-! ## Global indices -/
 
@@ -63,12 +141,12 @@ private theorem encLE_length : ∀ (n x : Nat), (encLE n x).length = n
   | n + 1, x => by simp [encLE, encLE_length n]
 
 theorem i32Const_length_le (b : BitVec 32) : ([0x41] ++ encS b.toInt ++ [0x0B]).length ≤ 7 := by
-  have := Wax.Full.Decompile.Param.encS_toInt_i32_length_le b
+  have := encS_i32_length_le b
   simp only [List.length_append, List.length_cons, List.length_nil]
   omega
 
 theorem i64Const_length_le (b : BitVec 64) : ([0x42] ++ encS b.toInt ++ [0x0B]).length ≤ 12 := by
-  have := Wax.Full.Decompile.Param.encS_toInt_i64_length_le b
+  have := encS_i64_length_le b
   simp only [List.length_append, List.length_cons, List.length_nil]
   omega
 
@@ -132,25 +210,14 @@ theorem encGlobal_const_ok_le (g : Global) (hv : ∃ v : NumType, g.type.value =
 
 /-! ## The global section -/
 
-private theorem sum_map_const {α : Type} (c : Nat) :
-    ∀ xs : List α, (xs.map fun _ => c).sum = c * xs.length
-  | [] => by simp
-  | _ :: xs => by
-      simp only [List.map_cons, List.sum_cons, List.length_cons, sum_map_const c xs]
-      rw [Nat.mul_succ]
-      omega
-
 theorem encVec_globals_ok_le (gs : List Global) (hlen : gs.length < 2 ^ 32)
     (hc : ∀ g ∈ gs, (∃ v : NumType, g.type.value = .num v) ∧
       ((∃ t b, g.init = [.intConst t b]) ∨ (∃ t b, g.init = [.floatConst t b]) ∨
         (∃ x, g.init = [.globalGet x]))) :
     ∃ body, encVec encGlobal gs = .ok (encU gs.length ++ body) ∧
       body.length ≤ 14 * gs.length ∧ (encU gs.length ++ body).length ≤ 5 + 14 * gs.length := by
-  obtain ⟨body, -, hvec, lbody, ltot⟩ :=
-    Wax.Full.Decompile.Param.encVec_ok_le encGlobal (fun _ => 14) gs hlen
-      (fun g hg => encGlobal_const_ok_le g (hc g hg).1 (hc g hg).2)
-  rw [sum_map_const] at lbody ltot
-  exact ⟨body, hvec, lbody, ltot⟩
+  exact encVec_ok_le encGlobal 14 gs hlen
+    (fun g hg => encGlobal_const_ok_le g (hc g hg).1 (hc g hg).2)
 
 theorem encGlobalSection_ok (gs : List Global) (hne : gs ≠ [])
     (hframe : 5 + 14 * gs.length < 2 ^ 32)
@@ -164,7 +231,7 @@ theorem encGlobalSection_ok (gs : List Global) (hne : gs ≠ [])
   obtain ⟨body, hvec, -, ltot⟩ := encVec_globals_ok_le gs hlen hc
   have hvlen : (encU gs.length ++ body).length < 2 ^ 32 := by omega
   have hcnt : gs.length ≠ 0 := fun h => hne (List.eq_nil_of_length_eq_zero h)
-  refine ⟨_, hvec, ltot, Wax.Full.Decompile.Param.encSection_eq_of_ne hcnt hvlen, ?_⟩
+  refine ⟨_, hvec, ltot, encSection_eq_of_ne hcnt hvlen, ?_⟩
   have := encU_le_five hvlen
   simp only [List.length_append, List.length_cons, List.length_nil] at this ltot ⊢
   omega
