@@ -206,7 +206,15 @@ private theorem namedSbOther (η : Env n) : matrix η "sb_neq_loc" =
 
 private theorem namedScb (η : Env n) : matrix η "scb" = B η (.simple (scbBody η)) := rfl
 
+private theorem namedExport (η : Env n) : exportedHb η = B η (.simple (named η "hb")) := rfl
+
 attribute [local irreducible] matrix
+
+theorem exportHb (η : Env n) : exportedHb η = (matrix η "hb").guard η.active := by
+  rw [namedExport]
+  funext a b
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, SimpleExpr.eval]
 
 theorem hbPlus (η : Env n) : matrix η "hb" =
     (Matrix.guard (fun a b => matrix η "sb" a b || matrix η "sw" a b) η.active).plus := by

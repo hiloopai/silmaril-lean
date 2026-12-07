@@ -64,9 +64,9 @@ flag/UB judgement, full SMT model extension, or capture authenticity follows.
 The first unproved installed definitions after the ordinary verdict roots
 are `race` and `conflict` (GenericModel slots 414–485); a defining equation
 for `race` is distinct from an ordinary admission check or a UB verdict.
-The release-sequence bindings `rs`, `rs_prime`, `rfstar` (954–1061) and the full export range
-(1098–1133) remain a source audit: they follow from reverse binding order and
-36-row candidate/complement grids bracketed by captured families. Even for the
+The release-sequence bindings `rs`, `rs_prime`, `rfstar` (954–1061) remain a
+source audit: they follow from reverse binding order and 36-row grids
+bracketed by captured families. Even for the
 HB/ECO operand definitions captured in the forward direction, the ordinary
 reverse theorem does not assert satisfaction of their own equations.
 
@@ -265,7 +265,29 @@ replay with `capture-typed-profile.sh --primitive-order`. CAT and enumerator
 SHA-256: `866082dc4edc2d33c6417a88ca9da10b8bfdac542021e135477a1863ce478b39`
 and `d87403827c67825da2916513014c9a4e87d7fb2cbc949cb227da9d689e098d5b`.
 
-The standalone ECO defining equations, release-sequence equations, HB
-export, and other Common/non-CAT batches remain outside the augmented
-joint result. It establishes neither capture authenticity nor whole-query
-adequacy.
+## Builtin HB export
+
+`--hb-export` co-captures the complete CAT `hb!177` recurrence and step
+slice with all 36 builtin `hb!145` export equalities. The export window is
+GenericModel 1098–1133, memory 1100–1135, and pre-block solver ordinals
+1276–1311. Every exact typed export tree has the two endpoint guards and
+uses the *same-table* left-hand application of its corresponding CAT HB
+recurrence row. A reversed CAT HB operand is rejected even while the queue
+and recurrence slice remain attached.
+
+The source build now interprets the builtin export using the resolved
+**distinguished** `.hb` binding, not a copy of a captured cell or the
+ordinary name `hb`. `RC11.exported_hb_eq` proves it is the endpoint-guarded
+source CAT HB. `HbExport.holds_of_build` reuses the checked recurrence proof
+for this receipt and transports it to `Mo.withClocks`, then proves the
+export equations there. `HbExport.joint_of_source` adds the export to the
+prior bounded joint result. No indices are equated across receipts.
+
+Apply `hb-export-v1.patch` after `primitive-order-v1.patch`, rebuild, and
+replay with `capture-typed-profile.sh --hb-export`. CAT and enumerator
+SHA-256: `2f25dd2106e56fd5fbfb163e4788149a5bd20edadc45e09672335253815348f3`
+and `d67c01a42795dc69b8629fabb295e6ef2f8529a84a1e229141a77a4b1ee3678e`.
+
+The standalone ECO defining equations, release-sequence equations, and
+other Common/non-CAT batches remain outside the augmented joint result. It
+establishes neither capture authenticity nor whole-query adequacy.

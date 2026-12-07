@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.HbExport.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -918,6 +918,22 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       !Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order wrongAsw &&
       evalOrder wrongPo po24.term == some (.bool false) && evalOrder wrongAsw asw45.term == some (.bool false) do
     throw (IO.userError "primitive order masked a change at an inactive endpoint")
+  let some hbExport := CatSource.decode (← fixture "hb-export-cat-source") |
+    throw (IO.userError "HB export CAT terms")
+  let some hbExportQueue := Enumerator.decode (← fixture "hb-export-enumerator") |
+    throw (IO.userError "HB export queue")
+  let out : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨hbExport,hbExportQueue⟩
+  let some row := hbExport.find "hb-export" 1 2 | throw (IO.userError "HB export control root")
+  let some wrongBody := CatSource.EcoRows.lhs hbExport "hb" 2 1 |
+    throw (IO.userError "opposite CAT HB operand")
+  let some (.app _ [_,rhs]) := hbExport.rf.ast.terms[row.term]? | throw (IO.userError "HB export equation")
+  let some (.app head [body,ga,gb]) := hbExport.rf.ast.terms[rhs]? | throw (IO.userError "HB export guards")
+  let unwired := {hbExport with rf := {hbExport.rf with ast := {hbExport.rf.ast with
+    terms := hbExport.rf.ast.terms.set! rhs (.app head [wrongBody,ga,gb])}}}
+  unless body != wrongBody && Admission.OrdinaryVerdicts.Reverse.Hb.indexed unwired hbExportQueue &&
+      Admission.OrdinaryVerdicts.Reverse.HbExport.wired unwired row == some false &&
+      !Admission.OrdinaryVerdicts.Reverse.HbExport.indexed {out with cat := unwired} do
+    throw (IO.userError "HB export accepted a reversed CAT HB operand at the same queue slot")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -986,9 +1002,13 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
           if hrev : Admission.OrdinaryVerdicts.Reverse.ClockJoint.check η emb sourceInv ex w.clock slices = true then
             if hp : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.indexed order orderQueue = true then
               if hsrc : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order ex = true then
-                have _joint := Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.joint_of_source builtEx ordinary
-                  w.clock slices primitive hrev hp hsrc
-                pure ()
+                if hi : Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs η emb = true then
+                  if ho : Admission.OrdinaryVerdicts.Reverse.HbExport.indexed out = true then
+                    have _joint := Admission.OrdinaryVerdicts.Reverse.HbExport.joint_of_source builtEx ordinary
+                      w.clock slices primitive out hrev hp hsrc hi ho
+                    pure ()
+                  else throw (IO.userError "builtin HB export grid or operand")
+                else throw (IO.userError "builtin HB export source cut")
               else throw (IO.userError "raw source and installed primitive order cells differ")
             else throw (IO.userError "primitive order grid or queue attachment")
           else throw (IO.userError "joint reverse CAT and Common clock checks")

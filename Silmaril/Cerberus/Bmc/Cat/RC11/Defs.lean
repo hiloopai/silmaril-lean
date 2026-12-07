@@ -68,6 +68,10 @@ against `program` itself. -/
 def matrix (η : Env n) (name : String) : Matrix n :=
   (((program.evalBindings η).toOption.bind fun b => b.lookup (.ordinary name))).getD (fun _ _ => false)
 
+/-- The distinguished export binding, not the ordinary CAT name `hb`. -/
+def exportedHb (η : Env n) : Matrix n :=
+  ((program.evalBindings η).toOption.bind fun b => b.lookup .hb).getD (fun _ _ => false)
+
 def coherence (η : Env n) : Matrix n :=
   ((SimpleExpr.seq (.ref (matrix η "hb")) (.ref (matrix η "eco"))).eval η id).guard η.active
 

@@ -4,7 +4,7 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admiss
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Defs
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.HbExport.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -991,5 +991,49 @@ theorem commonCoRoots (x : Extension) (clock : V → Int) (ok : CommonCo.checkCl
     have value : (!CommonCo.guardApart x a b || decide (clock a ≠ clock b)) = true := by
       simpa only [← Bool.and_assoc, member, Bool.true_and] using check
     rw [termEq, coApartEval, value]
+
+private theorem exportBuild {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (a b : V) : x.hbExport a b = RC11.exportedHb η (e a) (e b) := by
+  unfold build at built
+  rw [Cached.evalBindings_eq] at built
+  cases hbs : RC11.program.evalBindings η with
+  | error err => simp [hbs, Except.toOption] at built
+  | ok bs =>
+    cases hsb : bs.lookup (.ordinary "sb") with
+    | none => simp [hbs, hsb, Except.toOption] at built
+    | some sb =>
+      by_cases he : emptyScFence η = true
+      · simp [hbs, hsb, he, Except.toOption] at built
+        cases built
+        simp [RC11.exportedHb, hbs, Except.toOption]
+      · simp [hbs, he, Except.toOption] at built
+
+private theorem hbExportValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (clock : V → Int) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra (Mo.withClocks x clock)) c 56 (HbExport.tree a b) = some (.bool true) := by
+  let y := Mo.withClocks x clock
+  have left : evalTreeWith (algebra y) c 55 (CatSource.hbExport a.val b.val) = some (.bool (x.hbExport a b)) := by
+    simp only [CatSource.hbExport, CatSource.rel, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil, eventEval,
+      Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+    unfold algebra
+    change (do let i ← eventOf a.val; let j ← eventOf b.val; some (Value.bool (x.hbExport i j))) = _
+    rw [eventOf_val, eventOf_val]
+    rfl
+  have right : evalTreeWith (algebra y) c 54 (CatSource.hb a.val b.val) =
+      some (.bool (RC11.matrix η "hb" (e a) (e b))) :=
+    namedEval y c a b 52 "hb!177" "hb" _ (builtNamed built "hb" (by rfl)) (by decide) (by decide)
+  apply gatedEq y c a b _ _ _ _ left right
+  change x.hbExport a b = (_ && x.active a && x.active b)
+  rw [exportBuild built a b, RC11.exported_hb_eq, (activeBuild built).1, (activeBuild built).1]
+  simp [Matrix.guard, Bool.and_assoc, Bool.and_comm]
+
+theorem hbExportRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (clock : V → Int) (s : ClockJoint.Slice)
+    (ok : HbExport.exportIndexed s = true) : HbExport.Holds s.cat (Mo.withClocks x clock) := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, both⟩ := one
+  exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans (hbExportValue built clock s.cat.rf.ast a b)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse
