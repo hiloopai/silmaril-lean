@@ -1013,6 +1013,10 @@ itself, for both widths and every constant tree, assuming exactly two open premi
   `parseCTree_toC` proves it on the constant-free trees.
 * `Task.lowerCTree t c` (lowering lane, `CTreeLower.Defs`).
 
+Both premises are now discharged on main: `parseCTree_holds` (`CTreeParseBack`) and
+`lowerCTree_of` (`CTreeLowerAt`, for `c.toK.elabDepth ≤ 99998`). `CTreeRoundTrip` states the
+composed results (`pipeline_ctreeMod`, `roundTrip_ctree`) with only that depth bound.
+
 Decompile (`decompile_ctreeMod`), render followed by lex (`LexInt.renderLex_ctree`, #8693) and
 resolve/project (`resolveToCore_ctreeLowered`) are proved unconditionally. `sourcePrefix_ctreeMod_of`
 states the source prefix from the parse premise alone.
