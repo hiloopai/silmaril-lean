@@ -92,11 +92,18 @@ def Candidate.checkPartition (p : Preexecution σ) (c : Candidate (ids p).length
     ((c.event a).thread == .initial) == (p.initialActions.any fun i => i.id == actionId p a)
 
 /-- Environment for the pinned C RC11 program, not an arbitrary CAT program.
-`atomicloc`, `nonatomicloc`, `scClk`, and `crit` are unused by this program and
-are not supplied (their underlying cells are false). -/
+The caller-supplied `addr` and `data` edges feed the corresponding diagnostic
+outputs. `atomicloc`, `nonatomicloc`, `scClk`, and `crit` are unused by this
+program and are not supplied. -/
 def Candidate.envForRC11 (p : Preexecution σ) (v : σ) (c : Candidate (ids p).length)
     (displayMemopsAndKills : Bool) : Env (ids p).length :=
-  let extra : ExtraInputs := ⟨fun _ => true, fun _ _ => false, fun _ _ _ => false⟩
+  let extra : ExtraInputs :=
+    { visible := fun _ => true
+      set := fun _ _ => false
+      rel := fun r a b => match r with
+        | .addr => rawB (p.rawEdges .addr) a b
+        | .data => rawB (p.rawEdges .data) a b
+        | _ => false }
   let η := BaseWitness.toEnv p v extra c.witness
   let internal := fun a b => (c.event a).thread == (c.event b).thread
   { η with
