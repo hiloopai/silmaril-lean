@@ -10,6 +10,8 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.R
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Location.Defs
+meta import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Memory.Thms
@@ -561,6 +563,31 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
   let some checked := sample m | throw (IO.userError "captured chain: sample receipt")
+  -- The real typed reader starts with a strong sequence, not a Boolean let or if.
+  unless (CoreBoolSpine.Effectful.view 128 [] c.reader.source).isNone do
+    throw (IO.userError "pinned reader unexpectedly fits the effectful Boolean prefix")
+  let some guards := TypedBranch.GuardBinding.decode (← fixture "guard") | throw (IO.userError "guard")
+  let some mem := MemoryAssertions.decode (← fixture "memory") | throw (IO.userError "memory")
+  let some bounds := TargetBounds.decode (← fixture "bounds") | throw (IO.userError "bounds")
+  let some locations := SameLocation.decode (← fixture "same-loc") | throw (IO.userError "same_loc")
+  let some sk := check c (TypedBranch.Initialized.SlotRun.observations prepared.slot
+      prepared.createId prepared.storeId) prepared.first u es | throw (IO.userError "source certificate")
+  let some static := Dependencies.checkStaticActivity sk deps guards | throw (IO.userError "static activity")
+  let some target := TargetBounds.link static mem bounds | throw (IO.userError "target link")
+  let some linked := SameLocation.link target locations | throw (IO.userError "location equation link")
+  let initStore := g.rankVertex 0
+  let some cell := checked.readWriteCell linked guard initStore |
+    throw (IO.userError "installed read-to-write same_loc cell")
+  unless cell.ends == (2,1) && (checked.readWriteCell linked initStore guard).isNone do
+    throw (IO.userError "installed same_loc endpoints or orientation")
+  -- Synthetic negative control only: flip the captured application bit while
+  -- preserving the endpoint terms and the installed equation receipt.
+  let flipped := {e with relations := e.relations.map fun rel =>
+    if rel.keys == ("extra", wireName "same_loc") then
+      {rel with cells := rel.cells.map fun x => if x.ends == cell.ends then {x with bit := !x.bit} else x}
+    else rel}
+  unless (sample {m with executions := [flipped]}).isNone do
+    throw (IO.userError "accepted a flipped installed same_loc bit")
   let _unique := k.bijective
   let _agrees := checked.agrees (g.rankVertex a.guardRank)
   unless idMap k.bindings == [(0,0),(1,1),(2,2),(3,3),(4,4),(5,5)] &&

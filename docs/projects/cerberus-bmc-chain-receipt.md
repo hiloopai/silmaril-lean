@@ -66,6 +66,28 @@ of those prefixes. Create and explicit initializer Store remain separate
 and do not enter this reader theorem. Pin emission, action-row generation,
 and operand/solver realization are still external.
 
+## One ordered installed location equation
+
+`Receipt.Sample.readWriteCell` starts with the checked occurrence-to-action ID
+map and the checked pre-block sample. It compares the two projected Event
+constructor terms structurally with those of the linked memory capture (local
+term indices are not shared). The checked `SameLocation` sidecar supplies the
+exact queued equation for that ordered pair. The checker interprets its RHS
+using the base indices and the write's inclusive maximum from the very same
+sample. It also matches the queued equation's left-hand term structurally with
+the `extra/same_loc` application retained by the projected model observer (the
+wire encodes relation names in hex). Both the RHS result and captured model bit
+must equal the local matrix cell. It neither evaluates a Core pointer binder
+nor assumes that local and installed action IDs coincide.
+
+`BmcOperationalComparison` checks the guard load to the explicit initializer
+store, in installed order `(2,1)`, and rejects the reversed input to this
+read-to-write checker. It uses unchanged pinned receipts; a separate synthetic
+negative control flips only the captured application bit and is rejected by
+the existing sample checker. The check concerns one active pair in one model;
+it does not authenticate the receipts, cover other calls, or establish payload,
+complete checker or enumeration parity.
+
 ## Generation soundness and completeness boundary
 
 The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. This bridge does not interpret every guard term from emission to extraction, compare RF/co tables or stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.
