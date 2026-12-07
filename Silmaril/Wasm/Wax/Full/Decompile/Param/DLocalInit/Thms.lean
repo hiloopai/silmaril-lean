@@ -18,7 +18,10 @@ dispatcher's `get` arm fails with "has not been initialized" exactly when the lo
 * **Sufficiency** (#9315's `elabAt_getLocal`): a read of a bound local holding `T` whose cell is
   not in `uninit` is accepted, with one fresh cell holding `T`.
 
-So, for a bound local holding `T`, **the read is accepted iff its cell is not in `uninit`.**
+So, for a read `x_k` at dispatcher fuel `n + 1` (any `n`), where `x_k` is bound to a local whose
+cell holds the integer type `T`, **the read is accepted iff that cell is not in `uninit`.** The
+qualifiers are part of the statement. An unbound name, an ill-typed cell or fuel `0` are not
+covered. This is a statement about the checker, not about running the program.
 
 **Where the premise comes from in the `DFn` body.** The body invariant `DInv` (#9321) carries
 `σ.uninit = []`. Each piece of evidence below is a merged result:
