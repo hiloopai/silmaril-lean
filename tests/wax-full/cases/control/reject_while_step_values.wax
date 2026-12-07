@@ -1,4 +1,4 @@
-// A value left by the body cannot reach the while step or its back branch.
+// A labelled body's inner block checks that no value remains before the step.
 fn f(n: i32) -> i32 {
     'l: while n : (n -= 1) { 1; }
     n;
