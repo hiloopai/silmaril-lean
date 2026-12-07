@@ -1655,6 +1655,26 @@ the shared `ConstReloc` inversions and `exportRunAt`, as `constAstAt_of_reloc` d
   and `typedInt_of_storeInv`, with `mapM_typedAt_entry_code`.
 * The composition into `Task.lowerTree`, which is not claimed.
 
+### The driver at any locations, and `Task.lowerTree` (`BoundLowerAt`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerAt` reproves the conditional driver at the
+located shell `boundModuleAstAt t ls ws`, for every shell location and every body
+(`lowerModule_boundModuleAstAt_of`). The premises are the same, stated over the located context.
+The located context's type-name remapping is the unlocated one (`remap_boundFieldCtxAt`), so the
+lowered module is location-free.
+
+For every rotation-free operator tree of depth at most `99999`:
+* `lowerTree_of` discharges `Task.lowerTree t e`. Production `Lower.lowerModule` gives
+  `treeLowered t e` on every module equal to `treeAst t e` up to locations, which includes the
+  parsed one. It combines the shell inversion with the elaboration lane's
+  `elabFuncWith_shaped_typedInt` and `OpTree.shaped_of_reloc` at the relocated body, and
+  `mapM_typedAt_entry_code`.
+* `pipeline_treeMod`: with `LexInt.renderLexTree`, production `RoundTrip.pipeline` returns
+  `treeMod t (e.code t)`.
+
+The depth bound is genuine: elaboration and lowering both stop at fuel `100000`. The round trip
+is structural, not a semantic claim.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
