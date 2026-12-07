@@ -9,10 +9,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamFloatSignedLocated
 `FloatParse.expr_float_signed` reads the signed float window `±mag` (followed by any stop token)
 only up to locations: `relocInstr Loc.dummy e = signedFloat neg mag`. This topic recovers the
 parsed node exactly, as `signedFloatAt neg mag lo lop li`. The empty hints are proved from the
-parse, not assumed.
+parse, not assumed, via the shared `ConstReloc.hints_inv`.
 
-* `hints_of_reloc`: relocation keeps each hint field's `none`/`some` shape, so
-  `relocHints Loc.dummy h = {}` gives `h = {}`.
 * `reloc_signedFloat_inv`: a node relocating to `signedFloat neg mag` is
   `signedFloatAt neg mag lo lop li` for some locations. In the positive case the witness picks
   `Loc.dummy` for the unused `lop` and `li`.
@@ -33,10 +31,6 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSignedLocated
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Parse
 open Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL Silmaril.Wasm.Wax.Full.LexInt
-
-/-- Relocation keeps hints' shape: a node relocating to empty hints has empty hints. -/
-theorem hints_of_reloc {h : Hints} (hh : relocHints Loc.dummy h = {}) : h = {} :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSignedLocated.hints_of_reloc hh
 
 /-- At `Loc.dummy`, the located signed float is `signedFloat`. -/
 theorem signedFloatAt_dummy (neg : Bool) (mag : String) :
