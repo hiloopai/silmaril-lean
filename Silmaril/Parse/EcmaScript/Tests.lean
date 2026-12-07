@@ -55,7 +55,7 @@ def webTilesExample : String :=
     (.member (.importCall (.string "./m.js")
       (some (.object [.init (.name "with") (.object [.init (.name "type") (.string "json")])])))
       "then")
-    [.arrow false ["m"] (.expr (.member (.ident "m") "default"))])]
+    [.expr (.arrow false ["m"] (.expr (.member (.ident "m") "default")))])]
 #guard rejects .script "new import('x')"
 #guard rejects .script "import.meta"
 #guard module "import.meta.url" [.stmt (.expr (.member .importMeta "url"))]
@@ -63,7 +63,7 @@ def webTilesExample : String :=
 /-! ## Automatic semicolon insertion (§12.10) -/
 
 #guard script "a\n++b" [.expr (.ident "a"), .expr (.update .inc true (.ident "b"))]
-#guard script "a = b\n(c)" [.expr (.assign .assign (.ident "a") (.call (.ident "b") [.ident "c"]))]
+#guard script "a = b\n(c)" [.expr (.assign .assign (.ident "a") (.call (.ident "b") [.expr (.ident "c")]))]
 #guard script "function f() { return\n1 }"
   [.function (.mk (some "f") false [] [.returnStmt none, .expr (.number "1")])]
 #guard rejects .script "throw\n1"
@@ -100,11 +100,11 @@ def webTilesExample : String :=
   [.expr (.binary .add (.update .inc false (.ident "x")) (.ident "y"))]
 #guard script "a, b, c" [.expr (.sequence (.sequence (.ident "a") (.ident "b")) (.ident "c"))]
 #guard script "new a.b(1)(2)"
-  [.expr (.call (.new (.member (.ident "a") "b") [.number "1"]) [.number "2"])]
+  [.expr (.call (.new (.member (.ident "a") "b") [.expr (.number "1")]) [.expr (.number "2")])]
 #guard script "new new X()()" [.expr (.new (.new (.ident "X") []) [])]
 #guard script "p.catch(e => e).finally"
   [.expr (.member (.call (.member (.ident "p") "catch")
-    [.arrow false ["e"] (.expr (.ident "e"))]) "finally")]
+    [.expr (.arrow false ["e"] (.expr (.ident "e")))]) "finally")]
 
 /-! ## Assignment targets and strict-mode early errors -/
 
@@ -218,14 +218,50 @@ def webTilesExample : String :=
 #guard accepts .script ""
 #guard accepts .module ""
 
+/-! ## Optional chains (§13.3.9) -/
+
+#guard script "a?.b.c" [.expr (.optionalChain (.member (.optionalMember (.ident "a") "b") "c"))]
+#guard script "(a?.b).c" [.expr (.member (.optionalChain (.optionalMember (.ident "a") "b")) "c")]
+#guard script "a?.[0]?.(x, ...y)"
+  [.expr (.optionalChain (.optionalCall (.optionalIndex (.ident "a") (.number "0"))
+    [.expr (.ident "x"), .spread (.ident "y")]))]
+#guard script "a?.b()" [.expr (.optionalChain (.call (.optionalMember (.ident "a") "b") []))]
+#guard script "a\n?.b" [.expr (.optionalChain (.optionalMember (.ident "a") "b"))]
+#guard script "x ?.5 : 1" [.expr (.conditional (.ident "x") (.number ".5") (.number "1"))]
+#guard script "new a()?.b" [.expr (.optionalChain (.optionalMember (.new (.ident "a") []) "b"))]
+#guard accepts .module "const api = await import('/.well-known/web-tiles/p.js'); api?.connect?.()"
+#guard accepts .script "delete a?.b; a?.b ?? c; import(x)?.then"
+#guard rejects .script "new a?.b()"
+#guard rejects .script "new a?.()"
+#guard rejects .script "a?.b = 1"
+#guard rejects .script "a?.b++"
+#guard rejects .script "++a?.b"
+#guard rejects .script "a?.b += 1"
+#guard rejects .script "a?."
+#guard rejects .script "a?.1"
+
+/-! ## Spread (§13.2.4, §13.2.5, §13.3.8) -/
+
+#guard script "f(...a, b, ...c,)"
+  [.expr (.call (.ident "f") [.spread (.ident "a"), .expr (.ident "b"), .spread (.ident "c")])]
+#guard script "new X(...a)" [.expr (.new (.ident "X") [.spread (.ident "a")])]
+#guard script "[...a, b]" [.expr (.array [.spread (.ident "a"), .expr (.ident "b")])]
+#guard script "({...a, b, ...{c: 1}})"
+  [.expr (.object [.spread (.ident "a"), .shorthand "b",
+    .spread (.object [.init (.name "c") (.number "1")])])]
+#guard rejects .script "f(...)"
+#guard rejects .script "f(... , a)"
+#guard rejects .script "import(...a)"
+#guard rejects .script "[..., a]"
+#guard rejects .script "({...})"
+#guard rejects .script "...a"
+#guard rejects .script "x = ...a"
+
 /-! ## Outside the slice: rejected -/
 
-#guard rejects .module "x = a?.b"
-#guard accepts .script "x ?.5 : 1"
 #guard rejects .module "x = `t`"
 #guard rejects .module "x = /re/"
 #guard rejects .module "x = [1, , 2]"
-#guard rejects .module "f(...a)"
 #guard rejects .module "({ m() {} })"
 #guard rejects .module "({ [k]: 1 })"
 #guard rejects .module "function f(a = 1) {}"

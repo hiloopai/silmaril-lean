@@ -33,12 +33,14 @@ empty statement; expression statements; `if`/`else`; `while`; unlabelled
 `finally`.
 
 Expressions (§13): `this`, identifiers, `null`, `true`, `false`, numeric and
-string literals, array literals without holes or spread, object literals with
-`IdentifierName`, string and numeric keys and shorthand properties, function
+string literals, array literals with spread elements and without holes,
+object literals with `IdentifierName`, string and numeric keys, shorthand
+properties and spread properties (§13.2.5), function
 and `async function` expressions, arrow functions and `async` arrow functions
 with simple parameters (concise and block bodies), member access `.name` (any
 `IdentifierName`, so `p.catch` and `m.default` work), computed member access,
-calls, `new` with and without arguments, `import(x)` and `import(x, options)`,
+calls and `new` with and without arguments, with spread arguments (§13.3.8),
+optional chains `a?.b`, `a?.[i]`, `a?.(x)` and their continuations (§13.3.9), `import(x)` and `import(x, options)`,
 `import.meta` (Module only), all unary operators, prefix and postfix `++`/`--`,
 `**` with its unary-operand restriction, every binary operator, `&&`, `||`,
 `??` with the rule that `??` does not mix with `&&`/`||` without parentheses,
@@ -59,7 +61,8 @@ Automatic semicolon insertion (§12.10) is implemented, including the
 
 Reserved words (§12.7.2, including the strict-mode words and `await`) as
 identifiers; `eval`/`arguments` as binding identifiers or assignment targets;
-invalid assignment and update targets; `delete` of an identifier; `return`
+invalid assignment and update targets (an optional chain is never one);
+an optional chain as the callee of `new`; `delete` of an identifier; `return`
 outside functions; `break`/`continue` outside loops (and any label, since
 labels are outside the slice); `await` outside async functions and Module
 top level; duplicate parameters; duplicate `__proto__` properties; duplicate
@@ -80,9 +83,9 @@ Script is therefore valid both as sloppy and as strict code, with the same tree.
 ## Outside the slice (rejected, not mis-parsed)
 
 Classes, generators and `yield`, destructuring, default and rest parameters,
-spread, holes, getters, setters and methods in object literals, computed keys,
-template literals, regular expression literals, optional chaining `?.`,
-labels, `for`, `do`/`while`, `switch`, `with`, `debugger`, `new.target`,
+holes, getters, setters and methods in object literals, computed keys,
+template literals (so also tagged templates in optional chains), regular
+expression literals, labels, `for`, `do`/`while`, `switch`, `with`, `debugger`, `new.target`,
 `new import.meta`,
 `super`, import attributes (`with { … }`), non-ASCII identifiers. Each of these
 gives an error; none is silently given another meaning.
@@ -642,26 +645,45 @@ mutual
         if isName t "new" then newExpr fuel
         else if isName t "import" then importExpr fuel
         else primary fuel
-      suffixLoop fuel true base
+      suffixLoop fuel true false base
 
-  def suffixLoop : Nat → Bool → Expr → P Expr
-    | 0, _, _ => depthErr
-    | fuel + 1, allowCall, e => do
+  /-- Member accesses, calls (when `allowCall`) and optional-chain links after
+  `e`. `chained` records that a `?.` has been seen: the whole run of links
+  is then one `OptionalExpression` (§13.3.9) and is wrapped in
+  `optionalChain` when it ends. A `?.` is never allowed in the callee of
+  `new` (`allowCall = false`). -/
+  def suffixLoop : Nat → Bool → Bool → Expr → P Expr
+    | 0, _, _, _ => depthErr
+    | fuel + 1, allowCall, chained, e => do
       let t ← cur
       if isPunct t "." then
         advance
         let n ← identifierName
-        suffixLoop fuel allowCall (.member e n)
+        suffixLoop fuel allowCall chained (.member e n)
       else if isPunct t "[" then
         advance
         let i ← expression fuel
         expectPunct "]"
-        suffixLoop fuel allowCall (.index e i)
+        suffixLoop fuel allowCall chained (.index e i)
       else if allowCall && isPunct t "(" then
         let args ← arguments fuel
-        suffixLoop fuel allowCall (.call e args)
-      else if isPunct t "?." then errAt "optional chaining is outside this slice"
-      else return e
+        suffixLoop fuel allowCall chained (.call e args)
+      else if isPunct t "?." then
+        unless allowCall do errAt "an optional chain cannot be the callee of 'new'"
+        advance
+        let u ← cur
+        if isPunct u "(" then
+          let args ← arguments fuel
+          suffixLoop fuel allowCall true (.optionalCall e args)
+        else if isPunct u "[" then
+          advance
+          let i ← expression fuel
+          expectPunct "]"
+          suffixLoop fuel allowCall true (.optionalIndex e i)
+        else
+          let n ← identifierName
+          suffixLoop fuel allowCall true (.optionalMember e n)
+      else return if chained then .optionalChain e else e
 
   /-- `new MemberExpression Arguments?` (§13.3.5). -/
   def newExpr : Nat → P Expr
@@ -676,7 +698,7 @@ mutual
           if isPunct (← peekAt 1) "." then errAt "new import.meta is outside this slice"
           else errAt "an import call cannot follow 'new'"
         else primary fuel
-      let inner ← suffixLoop fuel false inner
+      let inner ← suffixLoop fuel false false inner
       if isPunct (← cur) "(" then
         let args ← arguments fuel
         return .new inner args
@@ -704,19 +726,29 @@ mutual
         return .importMeta
       else errAt "expected '(' or '.' after 'import'"
 
-  /-- `Arguments` without spread, trailing comma allowed. -/
-  def arguments : Nat → P (List Expr)
+  /-- `Arguments`, with spread, trailing comma allowed (§13.3.8). -/
+  def arguments : Nat → P (List Element)
     | 0 => depthErr
     | fuel + 1 => do
       expectPunct "("
       argumentsLoop fuel []
 
-  def argumentsLoop : Nat → List Expr → P (List Expr)
+  /-- An argument or array element: `AssignmentExpression` or
+  `... AssignmentExpression`. -/
+  def element : Nat → P Element
+    | 0 => depthErr
+    | fuel + 1 => do
+      if ← eatPunct "..." then
+        let a ← assignment fuel
+        return .spread a
+      let a ← assignment fuel
+      return .expr a
+
+  def argumentsLoop : Nat → List Element → P (List Element)
     | 0, _ => depthErr
     | fuel + 1, acc => do
       if ← eatPunct ")" then return acc.reverse
-      if isPunct (← cur) "..." then errAt "spread arguments are outside this slice"
-      let a ← assignment fuel
+      let a ← element fuel
       if ← eatPunct "," then argumentsLoop fuel (a :: acc)
       else
         expectPunct ")"
@@ -759,14 +791,12 @@ mutual
         return .object props
       | some _ => errAt "unexpected token"
 
-  def arrayLoop : Nat → List Expr → P Expr
+  def arrayLoop : Nat → List Element → P Expr
     | 0, _ => depthErr
     | fuel + 1, acc => do
       if ← eatPunct "]" then return .array acc.reverse
-      let t ← cur
-      if isPunct t "," then errAt "array holes are outside this slice"
-      if isPunct t "..." then errAt "spread elements are outside this slice"
-      let e ← assignment fuel
+      if isPunct (← cur) "," then errAt "array holes are outside this slice"
+      let e ← element fuel
       if ← eatPunct "," then arrayLoop fuel (e :: acc)
       else
         expectPunct "]"
@@ -776,27 +806,35 @@ mutual
     | 0, _ => depthErr
     | fuel + 1, acc => do
       if ← eatPunct "}" then return acc.reverse
-      let key ← match ← cur with
-        | some ⟨.name n, _, _⟩ => do advance; pure (PropertyKey.name n)
-        | some ⟨.string s, _, _⟩ => do advance; pure (PropertyKey.string s)
-        | some ⟨.number s, _, _⟩ => do advance; pure (PropertyKey.number s)
-        | _ => errAt "computed keys, spread and methods are outside this slice"
-      let prop ←
-        if ← eatPunct ":" then do
-          let v ← assignment fuel
-          pure (Property.init key v)
-        else match key with
-          | .name n =>
-            let t ← cur
-            if isPunct t "," || isPunct t "}" then
-              if isReserved n then errAt s!"reserved word '{n}' as a shorthand property"
-              else pure (Property.shorthand n)
-            else errAt "methods, getters and setters are outside this slice"
-          | _ => errAt "expected ':'"
+      let prop ← keyedOrSpread fuel
       if ← eatPunct "," then objectLoop fuel (prop :: acc)
       else
         expectPunct "}"
         return (prop :: acc).reverse
+
+  /-- One `PropertyDefinition`: `... e`, `key: value` or a shorthand name. -/
+  def keyedOrSpread : Nat → P Property
+    | 0 => depthErr
+    | fuel + 1 => do
+      if ← eatPunct "..." then
+        let v ← assignment fuel
+        return .spread v
+      let key ← match ← cur with
+        | some ⟨.name n, _, _⟩ => do advance; pure (PropertyKey.name n)
+        | some ⟨.string s, _, _⟩ => do advance; pure (PropertyKey.string s)
+        | some ⟨.number s, _, _⟩ => do advance; pure (PropertyKey.number s)
+        | _ => errAt "computed keys and methods are outside this slice"
+      if ← eatPunct ":" then
+        let v ← assignment fuel
+        return .init key v
+      match key with
+      | .name n =>
+        let t ← cur
+        if isPunct t "," || isPunct t "}" then
+          if isReserved n then errAt s!"reserved word '{n}' as a shorthand property"
+          else return .shorthand n
+        else errAt "methods, getters and setters are outside this slice"
+      | _ => errAt "expected ':'"
 
   /-- A function declaration or expression, at `function`. -/
   def function : Nat → Bool → Bool → P FunctionDef

@@ -20,6 +20,13 @@ Design choices:
   escapes decoded. The slice only accepts literals whose SV is well-formed
   Unicode, so a Lean `String` represents it exactly.
 * `new X` and `new X()` both give `new X []`.
+* Optional chains follow ESTree's `ChainExpression`: `optionalChain e` marks
+  the extent of one `OptionalExpression` (§13.3.9), the extent that a `?.` short-circuits,
+  and the `?.` links inside it are `optionalMember`, `optionalIndex` and
+  `optionalCall`. Ordinary links inside a chain stay `member`, `index` and
+  `call`. So `a?.b.c` is `optionalChain (member (optionalMember a "b") "c")`,
+  while `(a?.b).c` is `member (optionalChain (optionalMember a "b")) "c"`.
+* Arguments and array elements are `Element`s, which may be spread (`...e`).
 * Binary operators are kept apart from the short-circuit operators `&&`, `||`
   and `??`, as in ECMA-262's `LogicalANDExpression`/`CoalesceExpression`.
 -/
@@ -88,14 +95,22 @@ mutual
     | bool (value : Bool)
     | number (text : String)
     | string (value : String)
-    | array (elements : List Expr)
+    | array (elements : List Element)
     | object (properties : List Property)
     | function (f : FunctionDef)
     | arrow (isAsync : Bool) (params : List String) (body : ArrowBody)
     | member (object : Expr) (property : String)
     | index (object : Expr) (property : Expr)
-    | call (callee : Expr) (arguments : List Expr)
-    | new (callee : Expr) (arguments : List Expr)
+    | call (callee : Expr) (arguments : List Element)
+    | new (callee : Expr) (arguments : List Element)
+    /-- One `OptionalExpression` (§13.3.9): the extent a `?.` short-circuits. -/
+    | optionalChain (expression : Expr)
+    /-- `object?.property`, inside an `optionalChain`. -/
+    | optionalMember (object : Expr) (property : String)
+    /-- `object?.[property]`, inside an `optionalChain`. -/
+    | optionalIndex (object : Expr) (property : Expr)
+    /-- `callee?.(arguments)`, inside an `optionalChain`. -/
+    | optionalCall (callee : Expr) (arguments : List Element)
     /-- `import(specifier)` or `import(specifier, options)` (§13.3.10). -/
     | importCall (specifier : Expr) (options : Option Expr)
     /-- `import.meta` (§13.3.12), `Module` goal only. -/
@@ -110,10 +125,18 @@ mutual
     /-- The comma operator, left-nested: `a, b, c` is `sequence (sequence a b) c`. -/
     | sequence (left right : Expr)
 
-  /-- `PropertyDefinition`: `key: value` or the shorthand `name`. -/
+  /-- An argument (§13.3.8) or array element (§13.2.4): an expression or a
+  spread `...e`. -/
+  inductive Element where
+    | expr (expression : Expr)
+    | spread (argument : Expr)
+
+  /-- `PropertyDefinition`: `key: value`, the shorthand `name`, or a spread
+  `...e` (§13.2.5). -/
   inductive Property where
     | init (key : PropertyKey) (value : Expr)
     | shorthand (name : String)
+    | spread (argument : Expr)
 
   /-- The body of an arrow function: a concise expression or a block body. -/
   inductive ArrowBody where
@@ -148,8 +171,8 @@ mutual
     | mk (param : Option String) (body : List Stmt)
 end
 
-deriving instance Repr for Expr, Property, ArrowBody, FunctionDef, Declarator, Stmt, Catch
-deriving instance BEq for Expr, Property, ArrowBody, FunctionDef, Declarator, Stmt, Catch
+deriving instance Repr for Expr, Element, Property, ArrowBody, FunctionDef, Declarator, Stmt, Catch
+deriving instance BEq for Expr, Element, Property, ArrowBody, FunctionDef, Declarator, Stmt, Catch
 
 /-- `ModuleExportName`: an `IdentifierName` or a string literal (§16.2.2). -/
 inductive ModuleExportName where

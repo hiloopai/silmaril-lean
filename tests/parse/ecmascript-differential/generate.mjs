@@ -15,7 +15,7 @@ function rng(seed) {
   };
 }
 
-export function generate(seed, count) {
+export function generate(seed, count, grammar = 1) {
   const rnd = rng(seed);
   const pick = a => a[rnd(a.length)];
   const names = ['a', 'b', 'c', 'x', 'y', 'f', 'async', 'of', 'get', 'eval', 'let', 'await', 'yield', 'default', '$', '_q'];
@@ -23,7 +23,7 @@ export function generate(seed, count) {
 
   function genE(d) {
     if (d <= 0) return pick([pick(names), '1', '0x1F', '.5', '1e3', '2n', "'s'", '"\\u{41}\\n"', 'this', 'null', 'true']);
-    switch (rnd(22)) {
+    switch (rnd(grammar >= 2 ? 27 : 22)) {
       case 0: return genE(d - 1) + sp() + pick(['+', '-', '*', '/', '%', '**', '<<', '>>>', '<', '>=', '==', '!==', '&', '|', '^', 'in', 'instanceof']) + sp() + genE(d - 1);
       case 1: return genE(d - 1) + sp() + pick(['&&', '||', '??']) + sp() + genE(d - 1);
       case 2: return '(' + genE(d - 1) + ')';
@@ -45,6 +45,12 @@ export function generate(seed, count) {
       case 18: return 'import.meta';
       case 19: return '`t`';
       case 20: return genE(d - 1) + '?.x';
+      // Grammar 2: optional chains and spread.
+      case 22: return genE(d - 1) + sp() + pick(['?.', '?.[0]', '?.(', '?.b.c', '?.[x]?.(...y)', '?.(a)(b)']) + (rnd(2) ? '' : pick(['.d', '[e]', '()', '?.f']));
+      case 23: return pick(['f', 'new F', 'g?.h', 'import']) + '(' + pick(['...a', '...a, b', 'a, ...b,', '...', '...a, ...' + genE(d - 1)]) + ')';
+      case 24: return '[' + pick(['...a', '...a, b', 'a, ...b,', '...', '..., a']) + ']';
+      case 25: return '({' + pick(['...a', '...a, b: 1', 'a, ...b,', '...', '...a.b?.c']) + '})';
+      case 26: return pick(['new a?.b()', 'a?.b = 1', 'a?.b++', '(a?.b).c', 'delete a?.b', 'a?.b ?? c', 'a\n?.b']);
       default: return genE(d - 1);
     }
   }

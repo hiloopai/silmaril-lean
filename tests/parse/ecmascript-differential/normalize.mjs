@@ -71,7 +71,7 @@ function key(p) {
 function args(list) {
   return list.map(x => {
     if (x === null) out('hole');
-    if (x.type === 'SpreadElement') out('spread');
+    if (x.type === 'SpreadElement') { shape(x, ['argument']); return ` (spread ${expr(x.argument)})`; }
     return ' ' + expr(x);
   }).join('');
 }
@@ -85,6 +85,7 @@ export function expr(e) {
     case 'ObjectExpression':
       shape(e, ['properties']);
       return '(object' + e.properties.map(p => {
+        if (p.type === 'SpreadElement') { shape(p, ['argument']); return ` (spread ${expr(p.argument)})`; }
         if (p.type !== 'Property') out(`property:${p.type}`);
         shape(p, ['key', 'value', 'shorthand'], { kind: 'init', method: false, computed: false });
         if (p.shorthand) {
@@ -98,16 +99,19 @@ export function expr(e) {
       shape(e, ['async', 'params', 'body', 'expression'], { id: null, generator: false });
       return `(arrow ${e.async} (${e.params.map(identifier).join(' ')}) ` +
         (e.expression ? `(expr ${expr(e.body)})` : '(block' + body(block(e.body)) + ')') + ')';
-    case 'MemberExpression':
-      shape(e, ['object', 'property', 'computed'], { optional: false });
+    case 'MemberExpression': {
+      shape(e, ['object', 'property', 'computed', 'optional']);
       if (e.object.type === 'Super') out('super');
       if (e.property.type === 'PrivateIdentifier') out('private-name');
-      return e.computed ? `(index ${expr(e.object)} ${expr(e.property)})`
-        : `(member ${expr(e.object)} ${identifier(e.property)})`;
+      const q = e.optional ? '?' : '';
+      return e.computed ? `(index${q} ${expr(e.object)} ${expr(e.property)})`
+        : `(member${q} ${expr(e.object)} ${identifier(e.property)})`;
+    }
     case 'CallExpression':
-      shape(e, ['callee', 'arguments'], { optional: false });
+      shape(e, ['callee', 'arguments', 'optional']);
       if (e.callee.type === 'Super') out('super');
-      return `(call ${expr(e.callee)}` + args(e.arguments) + ')';
+      return `(call${e.optional ? '?' : ''} ${expr(e.callee)}` + args(e.arguments) + ')';
+    case 'ChainExpression': shape(e, ['expression']); return `(chain ${expr(e.expression)})`;
     case 'NewExpression':
       shape(e, ['callee', 'arguments']);
       return `(new ${expr(e.callee)}` + args(e.arguments) + ')';

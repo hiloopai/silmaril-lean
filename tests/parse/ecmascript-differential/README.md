@@ -20,7 +20,7 @@ source tree.
 |---|---|
 | Oracle | acorn 8.19.0, `ecmaVersion: 2026`, installed by `npm ci --ignore-scripts` from `package-lock.json` (integrity `sha512-oJlA3XiR…`); `oracle.mjs` refuses any other version |
 | Test262 | `tc39/test262` at `169bb1606b2fa39589677883e833eb5ebf210cd9`, the directories listed in `config.json` (sparse checkout, verified `HEAD`) |
-| Generated samples | seeds and counts in `config.json` (`generate.mjs` is deterministic in the seed) |
+| Generated samples | seeds, counts and grammar version in `config.json` (`generate.mjs` is deterministic in the seed; a new grammar version leaves the samples of older seeds unchanged, so their verdicts stay comparable across parser changes) |
 | Language reference | ECMA-262 17th edition, as pinned in `Silmaril/Parse/EcmaScript/Defs.lean` |
 
 ## What runs

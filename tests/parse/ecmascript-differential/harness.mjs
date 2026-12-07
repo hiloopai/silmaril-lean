@@ -92,9 +92,9 @@ function prepare(work, test262Root) {
     cases.push({ suite: 'curated', id: `curated:${cases.filter(c => c.suite === 'curated').length + 1}`, goal, src });
   }
   const generated = {};
-  for (const { seed, count } of CONFIG.generated) {
-    const samples = generate(seed, count);
-    generated[seed] = { count, mutated: samples.filter(s => s.mutated).length };
+  for (const { seed, count, grammar } of CONFIG.generated) {
+    const samples = generate(seed, count, grammar);
+    generated[seed] = { count, grammar: grammar ?? 1, mutated: samples.filter(s => s.mutated).length };
     samples.forEach((s, i) => cases.push({ suite: `generated:${seed}`, id: `${seed}:${i}`, goal: s.goal, src: s.src }));
   }
   const t262 = test262Cases(test262Root);

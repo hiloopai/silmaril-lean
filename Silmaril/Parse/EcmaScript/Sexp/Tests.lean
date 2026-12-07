@@ -95,4 +95,19 @@ def sexp (goal : Goal) (src : String) : Option String :=
 #guard sexp .script "function f() { 'use strict'; return this }" ==
   some "(script (fn \"f\" false () (expr (str (117 115 101 32 115 116 114 105 99 116))) (return (this))))"
 
+#guard sexp .script "a?.b" ==
+  some "(script (expr (chain (member? (id \"a\") \"b\"))))"
+
+#guard sexp .script "f(...a)" ==
+  some "(script (expr (call (id \"f\") (spread (id \"a\")))))"
+
+#guard sexp .script "({...a})" ==
+  some "(script (expr (object (spread (id \"a\")))))"
+
+#guard sexp .script "a?.b.c; (a?.b).c; a?.[0]?.(x, ...y); a?.b(); new a()?.b;" ==
+  some "(script (expr (chain (member (member? (id \"a\") \"b\") \"c\"))) (expr (member (chain (member? (id \"a\") \"b\")) \"c\")) (expr (chain (call? (index? (id \"a\") (num 0)) (id \"x\") (spread (id \"y\"))))) (expr (chain (call (member? (id \"a\") \"b\")))) (expr (chain (member? (new (id \"a\")) \"b\"))))"
+
+#guard sexp .script "[...a, b,]; new X(...a); ({...a, b, ...{c: 1}});" ==
+  some "(script (expr (array (spread (id \"a\")) (id \"b\"))) (expr (new (id \"X\") (spread (id \"a\")))) (expr (object (spread (id \"a\")) (short \"b\") (spread (object (init (k \"c\") (num 1)))))))"
+
 end Silmaril.Parse.EcmaScript.Sexp.Tests

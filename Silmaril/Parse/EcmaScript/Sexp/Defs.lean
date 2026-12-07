@@ -21,7 +21,10 @@ distinct head symbol; and absent optional parts print as `_`.
 |---|---|
 | `ident n`, `string s`, `number t` | `(id "n")`, `(str (c₁ c₂ …))`, `(num t)` |
 | `member o p`, `index o p` | `(member o "p")`, `(index o p)` |
-| `call f as`, `new f as` | `(call f a₁ …)`, `(new f a₁ …)` |
+| `call f as`, `new f as` | `(call f a₁ …)`, `(new f a₁ …)`; a spread element is `(spread e)` |
+| `optionalChain e` | `(chain e)` |
+| `optionalMember o p`, `optionalIndex o p`, `optionalCall f as` | `(member? o "p")`, `(index? o p)`, `(call? f a₁ …)` |
+| `Property.spread e` | `(spread e)` |
 | `importCall s o` | `(import s o)` (`o` is `_` when absent) |
 | `sequence l r` | `(seq l r)` (left-nested, as ESTree's flat list folds) |
 | function | `(fn name async (params…) stmt…)` |
@@ -85,14 +88,18 @@ mutual
     | .bool b => s!"(bool {b})"
     | .number t => s!"(num {t})"
     | .string s => s!"(str {codePoints s})"
-    | .array es => "(array" ++ exprs es ++ ")"
+    | .array es => "(array" ++ elements es ++ ")"
     | .object ps => "(object" ++ properties ps ++ ")"
     | .function f => function f
     | .arrow a ps b => s!"(arrow {a} {names ps} " ++ arrowBody b ++ ")"
     | .member o p => s!"(member {expr o} {name p})"
     | .index o p => s!"(index {expr o} {expr p})"
-    | .call c as => s!"(call {expr c}" ++ exprs as ++ ")"
-    | .new c as => s!"(new {expr c}" ++ exprs as ++ ")"
+    | .call c as => s!"(call {expr c}" ++ elements as ++ ")"
+    | .new c as => s!"(new {expr c}" ++ elements as ++ ")"
+    | .optionalChain e => s!"(chain {expr e})"
+    | .optionalMember o p => s!"(member? {expr o} {name p})"
+    | .optionalIndex o p => s!"(index? {expr o} {expr p})"
+    | .optionalCall c as => s!"(call? {expr c}" ++ elements as ++ ")"
     | .importCall s o => s!"(import {expr s} {optExpr o})"
     | .importMeta => "(importmeta)"
     | .unary o a => s!"(unary {unaryOp o} {expr a})"
@@ -104,10 +111,14 @@ mutual
     | .await a => s!"(await {expr a})"
     | .sequence l r => s!"(seq {expr l} {expr r})"
 
+  def element : Element → String
+    | .expr e => expr e
+    | .spread e => s!"(spread {expr e})"
+
   /-- Each element preceded by a space. -/
-  def exprs : List Expr → String
+  def elements : List Element → String
     | [] => ""
-    | e :: es => " " ++ expr e ++ exprs es
+    | e :: es => " " ++ element e ++ elements es
 
   def optExpr : Option Expr → String
     | none => "_"
@@ -116,6 +127,7 @@ mutual
   def property : Property → String
     | .init k v => s!"(init {propertyKey k} {expr v})"
     | .shorthand n => s!"(short {name n})"
+    | .spread e => s!"(spread {expr e})"
 
   def properties : List Property → String
     | [] => ""

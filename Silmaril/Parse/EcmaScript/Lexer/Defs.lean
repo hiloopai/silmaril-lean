@@ -21,7 +21,7 @@ Accepted exactly as ECMA-262 specifies:
   and `LineTerminator` (LF, CR, LS, PS);
 * `SingleLineComment`, `MultiLineComment` (a comment containing a line
   terminator counts as one), and a `HashbangComment` at the very start;
-* all `Punctuator`s (`?.` and `...` are tokens that the parser then rejects);
+* all `Punctuator`s;
 * `NumericLiteral` in its decimal, `0x`, `0o` and `0b` forms with an optional
   `BigInt` suffix `n`, and the rule that the source character immediately
   after a literal is not an `IdentifierStart` or a decimal digit;
