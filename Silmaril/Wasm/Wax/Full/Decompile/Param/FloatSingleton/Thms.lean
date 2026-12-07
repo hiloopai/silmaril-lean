@@ -9,6 +9,7 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton
 
 open Silmaril.Wasm.Wax.Full
 open Silmaril.Wasm.Wax.Full.Elab
+open Silmaril.Wasm.Wax.Full.Lower
 
 theorem checkValues_float_to_f32 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s : State)
     (hs : s.store = { nodes := #[.root (.valtype ⟨.f32, none⟩), .root .float] }) :
@@ -27,5 +28,33 @@ theorem elabFuncWith_f32_setup (cfg : Config) (env : ModuleEnv) (body : List (In
       (((elabFuncWithBody cfg [.f32] body lf none #[0]).run env).run floatElabSetupState).map
         fun (a, s) => (a, s.store) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.elabFuncWith_f32_setup cfg env body lf
+
+theorem elabFuncWithBody_f32_single (cfg : Config) (env : ModuleEnv) (lf : Loc) (i : Instr Loc)
+    (j : TypedInstr) (s2 : State)
+    (hseq : ((seqWith (elabWith cfg) [i] (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run
+      floatElabSeqState = .ok (([j], #[1], true), s2))
+    (hj : j.info.cells = #[1]) (hs : s2.store = floatNumberStore)
+    (hl : s2.labels = floatElabSeqState.labels) :
+    ((elabFuncWithBody cfg [.f32] [i] lf none #[0]).run env).run floatElabSetupState =
+      .ok ([j], { s2 with labels := [], locals := [], store := floatF32Store }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.elabFuncWithBody_f32_single
+    cfg env lf i j s2 hseq hj hs hl
+
+theorem elabFuncWith_f32_single (cfg : Config) (env : ModuleEnv) (lf : Loc) (i : Instr Loc)
+    (j : TypedInstr) (s2 : State)
+    (hseq : ((seqWith (elabWith cfg) [i] (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run
+      floatElabSeqState = .ok (([j], #[1], true), s2))
+    (hj : j.info.cells = #[1]) (hs : s2.store = floatNumberStore)
+    (hl : s2.labels = floatElabSeqState.labels) :
+    Elab.run env (elabFuncWith cfg [] [.f32] [i] lf none) = .ok ([j], floatF32Store) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.elabFuncWith_f32_single
+    cfg env lf i j s2 hseq hj hs hl
+
+theorem elabAt_float_step (cfg : Config) (s : String) (loc : Loc) (hints : Hints)
+    (n : Nat) (env : ModuleEnv) (st : State) (ht : Literal.floatType s = .float) :
+    ((elabAt cfg (n + 1) (.mk (.float s) loc hints)).run env).run st =
+      .ok (.mk (.float s) ⟨#[st.store.nodes.size], loc⟩ hints,
+        { st with store := { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.elabAt_float_step cfg s loc hints n env st ht
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton

@@ -13,6 +13,10 @@ open Silmaril.Wasm.Wax.Full.Elab
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton
 
+set_option linter.unusedSimpArgs false
+set_option linter.unusedTactic false
+set_option linter.unnecessarySeqFocus false
+
 theorem checkValues_float_to_f32 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s : State)
     (hs : s.store = { nodes := #[.root (.valtype ⟨.f32, none⟩), .root .float] }) :
     ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
@@ -47,5 +51,62 @@ theorem elabFuncWith_f32_setup (cfg : Config) (env : ModuleEnv) (body : List (In
   have hx' : elabFuncWithBody cfg [.f32] body lf none #[0] env floatElabSetupState = x := hx
   erw [hx']
   cases x <;> rfl
+
+theorem elabFuncWithBody_f32_single (cfg : Config) (env : ModuleEnv) (lf : Loc) (i : Instr Loc)
+    (j : TypedInstr) (s2 : State)
+    (hseq : ((seqWith (elabWith cfg) [i] (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run
+      floatElabSeqState = .ok (([j], #[1], true), s2))
+    (hj : j.info.cells = #[1]) (hs : s2.store = floatNumberStore)
+    (hl : s2.labels = floatElabSeqState.labels) :
+    ((elabFuncWithBody cfg [.f32] [i] lf none #[0]).run env).run floatElabSetupState =
+      .ok ([j], { s2 with labels := [], locals := [], store := floatF32Store }) := by
+  have hseq' : (seqWith (elabWith cfg) [i] (some (⟨.f32, none⟩, elabCheckedWith cfg))) env
+      floatElabSeqState = .ok (([j], #[1], true), s2) := hseq
+  have hcv := checkValues_float_to_f32 cfg env lf { s2 with labels := [], locals := [] } hs
+  have hcv' : (checkValues (mkHooks cfg) lf #[1] #[0]) env
+      { s2 with labels := [], locals := [] } =
+      .ok ((), { { s2 with labels := [], locals := [] } with store := floatF32Store }) := hcv
+  have hrt : retagLastBlock [j] #[1] s2.reachable #[0] = false := by
+    simp [retagLastBlock, divergentInferredBlock, hj]
+  unfold elabFuncWithBody
+  simp only [ReaderT.run, StateT.run, bind, ReaderT.bind, StateT.bind, Functor.map, StateT.map,
+    resolveValType_f32, Option.map_none, withLabel, mkHooks, hooksOf, get, getThe,
+    MonadStateOf.get, StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet,
+    pure, Except.bind, Except.pure, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift]
+  erw [hseq']
+  simp only [hl, floatElabSeqState, ReaderT.pure, ReaderT.bind]
+  simp only [mkHooks, hooksOf] at hcv'
+  simp only [List.length_singleton]
+  simp only [bind, StateT.bind, pure, StateT.pure, StateT.modifyGet, Except.pure, Except.bind,
+    ↓reduceIte, hrt, Bool.false_eq_true, show (#[1] : Array Cell).size = 1 from rfl,
+    beq_self_eq_true, ReaderT.bind]
+  rw [hl]
+  erw [hcv']
+  rfl
+
+theorem elabFuncWith_f32_single (cfg : Config) (env : ModuleEnv) (lf : Loc) (i : Instr Loc)
+    (j : TypedInstr) (s2 : State)
+    (hseq : ((seqWith (elabWith cfg) [i] (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run
+      floatElabSeqState = .ok (([j], #[1], true), s2))
+    (hj : j.info.cells = #[1]) (hs : s2.store = floatNumberStore)
+    (hl : s2.labels = floatElabSeqState.labels) :
+    Elab.run env (elabFuncWith cfg [] [.f32] [i] lf none) = .ok ([j], floatF32Store) := by
+  rw [elabFuncWith_f32_setup,
+    elabFuncWithBody_f32_single cfg env lf i j s2 hseq hj hs hl]
+  rfl
+
+theorem elabAt_float_step (cfg : Config) (s : String) (loc : Loc) (hints : Hints)
+    (n : Nat) (env : ModuleEnv) (st : State) (ht : Literal.floatType s = .float) :
+    ((elabAt cfg (n + 1) (.mk (.float s) loc hints)).run env).run st =
+      .ok (.mk (.float s) ⟨#[st.store.nodes.size], loc⟩ hints,
+        { st with store := { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } }) := by
+  rw [elabAt]
+  simp only [elabDescWith, Instr.desc, Instr.info, Instr.hints]
+  unfold Literal.floatType at ht
+  split at ht <;> simp_all [Literal.floatType, fresh, bind, ReaderT.bind, StateT.bind,
+    Except.bind, pure, ReaderT.pure, StateT.pure, ReaderT.run, StateT.run, get,
+    getThe, MonadStateOf.get, StateT.get, modifyGet, MonadStateOf.modifyGet,
+    StateT.modifyGet, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift,
+    Store.make] <;> rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton
