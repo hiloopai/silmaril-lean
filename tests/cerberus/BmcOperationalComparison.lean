@@ -10,6 +10,8 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Ranked.R
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Lift.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Location.Defs
+meta import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Memory.Thms
@@ -561,6 +563,34 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
   let some checked := sample m | throw (IO.userError "captured chain: sample receipt")
+  -- The real typed reader starts with a strong sequence, not a Boolean let or if.
+  unless (CoreBoolSpine.Effectful.view 128 [] c.reader.source).isNone do
+    throw (IO.userError "pinned reader unexpectedly fits the effectful Boolean prefix")
+  let some guards := TypedBranch.GuardBinding.decode (← fixture "guard") | throw (IO.userError "guard")
+  let some mem := MemoryAssertions.decode (← fixture "memory") | throw (IO.userError "memory")
+  let some bounds := TargetBounds.decode (← fixture "bounds") | throw (IO.userError "bounds")
+  let some locations := SameLocation.decode (← fixture "same-loc") | throw (IO.userError "same_loc")
+  let some sk := check c (TypedBranch.Initialized.SlotRun.observations prepared.slot
+      prepared.createId prepared.storeId) prepared.first u es | throw (IO.userError "source certificate")
+  let some static := Dependencies.checkStaticActivity sk deps guards | throw (IO.userError "static activity")
+  let some target := TargetBounds.link static mem bounds | throw (IO.userError "target link")
+  let some linked := SameLocation.link target locations | throw (IO.userError "location equation link")
+  let initStore := g.rankVertex 0
+  let some cell := checked.readWriteCell linked guard initStore |
+    throw (IO.userError "installed read-to-write same_loc cell")
+  unless cell.ends == (2,1) && (checked.readWriteCell linked initStore guard).isNone do
+    throw (IO.userError "installed same_loc endpoints or orientation")
+  -- Keep the metadata, slots and RHS, but substitute the reverse application's term.
+  let some reversed := locations.entries.find? (fun p => p.ends == (1,2)) |
+    throw (IO.userError "missing reverse same_loc equation")
+  let rhs := SameLocation.inside 2 1
+  unless decide (SameLocation.formula locations.ast 8 cell.term = some (.equal (.loc 2 1) rhs)) &&
+      decide (SameLocation.formula locations.ast 8 reversed.term = some (.equal (.loc 1 2) rhs)) do
+    throw (IO.userError "same_loc control did not isolate the ordered LHS")
+  let misjoined := {locations with entries := locations.entries.map fun p =>
+    if p.ends == cell.ends then {p with term := reversed.term} else p}
+  unless SameLocation.joins mem misjoined && (SameLocation.link target misjoined).isNone do
+    throw (IO.userError "same_loc misjoin did not pass inventory and fail exact linking")
   let _unique := k.bijective
   let _agrees := checked.agrees (g.rankVertex a.guardRank)
   unless idMap k.bindings == [(0,0),(1,1),(2,2),(3,3),(4,4),(5,5)] &&

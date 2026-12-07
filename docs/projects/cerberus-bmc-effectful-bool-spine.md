@@ -64,7 +64,11 @@ computed from the joined address/index and span observations equals that
 application in the same pre-block model. See the existing
 [chain receipt](cerberus-bmc-chain-receipt.md) and
 [`same_loc` equation checker](cerberus-bmc-same-location.md) for the separate
-endpoint and equation checks on the pinned six-row profile. Neither is
-already connected to this let-prefix adapter. A single joined cell would not
+endpoint and equation checks on the pinned six-row profile. The pinned typed reader does **not** enter this adapter: its outermost
+constructor is a strong sequence (`.sseq`), while `Effectful.view` accepts
+only a Boolean `.let_` prefix or a terminal `.if_` at that point. The real
+receipt regression checks that rejection and exercises the ordered cell on
+the [shared chain receipt](cerberus-bmc-chain-receipt.md#one-ordered-installed-location-equation)
+instead. A single joined cell does not
 certify payload bindings, RF/coherence or CAT agreement, whole assertion
 satisfaction, or blocking/enumeration completeness.
