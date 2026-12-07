@@ -137,6 +137,9 @@ private def overlongLengthCar : List UInt8 := hex <|
   "ba00a265726f6f747381d82a582500015512202cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1f" ++
   "a7425e73043362938b98246776657273696f6e01"
 
+private def nineByteOverlongCar : List UInt8 :=
+  [0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00] ++ plainCar.drop 1
+
 private def shortSectionCar : List UInt8 := hex <|
   "3aa265726f6f747381d82a582500015512202cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7" ++
   "425e73043362938b98246776657273696f6e0123015512202cf24dba5fb0a30e26e83b2ac5b9e29e" ++
@@ -173,7 +176,10 @@ private def textRoots (file : File) : List String := file.header.roots.map codec
 #guard (parse? noRootsCar).isNone
 -- negative: overlong length prefix, section shorter than a DASL CID
 #guard (parse? overlongLengthCar).isNone
+#guard (parse? nineByteOverlongCar).isNone
 #guard (parse? shortSectionCar).isNone
+#guard (Silmaril.Formats.Dasl.Car.parse? plainCar.dropLast).isNone
+#guard (Silmaril.Formats.Dasl.Car.parse? (plainCar ++ ([0x00] : List UInt8))).isNone
 
 -- tamper: parsing succeeds, the unverified index serves the bytes, lookup-time filtering and
 -- whole-file verification refuse them
