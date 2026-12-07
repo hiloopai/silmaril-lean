@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LFn.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DFn.Thms
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDFn
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundBodyParse.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.LTreeDriver.Defs
 
 @[expose] public section
 
@@ -81,5 +82,9 @@ theorem ast_l (f : LFn) :
   unfold xtreesAstL
   rw [← hs]
   rfl
+
+theorem lStmts_dlBody (f : LFn) :
+    (lStmts f).map (LStmt.wax f.t) = dlBody f.t f.nl (f.ws.map fun w => (w.1.val, w.2)) f.e := by
+  simp [lStmts, dlBody, dDeclIdx, LStmt.wax, List.map_map, Function.comp_def, DStmt.wax]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LFnP
