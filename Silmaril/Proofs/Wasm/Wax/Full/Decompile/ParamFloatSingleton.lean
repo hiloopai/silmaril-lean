@@ -4,7 +4,6 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstElabFrame.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatCompile.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.NumZero.Thms
 
 @[expose] public section
 
