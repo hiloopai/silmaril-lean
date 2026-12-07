@@ -15,7 +15,7 @@ theorem invalid_non_object : validate (.scalar (.data .null) : Value) = false :=
 theorem valid_single (cid : Cid) :
     validate (.map (.objCons "src" (.scalar (.link cid)) (.objNil)) : Value) = true := by
   simp [validate, validateWith, validateEntriesWith, objectEntries, members, member, drisl,
-    link?, wellFormed?, distinct, headerTypes, supportedHeaders]
+    link?, wellFormed?, distinct, headerTypes, supportedHeaders, targetHeaders]
 
 theorem invalid_relative_resource :
     validate (.map (.objCons "resources"

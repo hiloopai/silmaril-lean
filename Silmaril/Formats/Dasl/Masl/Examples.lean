@@ -43,7 +43,13 @@ example : (effective? single).map (·.src) = some (some rawCid) := by decide +ke
 example : (effective? single).map (·.headers) = some [("content-type", "application/pdf")] := by
   decide +kernel
 
-/-- Single mode has no `resources` map, so a `sourcemap` there is never effective. -/
+/-- Single mode has no `resources` map, so a `sourcemap` or `speculation-rules`
+there can never name another resource: authoring rejects it, and a consumer
+ignores it. -/
+example : validate (obj [("src", lnk rawCid), ("sourcemap", str "/x.map")]) = false := by
+  decide +kernel
+example : validate (obj [("src", lnk rawCid), ("speculation-rules", str "/r.json")]) = false := by
+  decide +kernel
 example : (effective? (obj [("src", lnk rawCid), ("sourcemap", str "/x.map")])).map (·.headers) =
     some [] := by decide +kernel
 
@@ -125,6 +131,16 @@ def numericSourcemap : Value :=
 
 example : validate numericSourcemap = false := by decide +kernel
 example : headerOf (effective? numericSourcemap) "/" "sourcemap" = none := by decide +kernel
+
+/-- A root `sourcemap` in Bundle Mode, even one naming an existing resource, breaks
+authoring; consumers ignore root headers in Bundle Mode. -/
+def rootSourcemap : Value :=
+  obj [("sourcemap", str "/m"), ("resources", obj [("/", obj [("src", lnk rawCid)]),
+    ("/m", obj [("src", lnk rawCid)])])]
+
+example : validate rootSourcemap = false := by decide +kernel
+example : (effective? rootSourcemap).map (·.headers) = some [] := by decide +kernel
+example : (effective? rootSourcemap).map (·.resources.length) = some 2 := by decide +kernel
 
 /-- Headers in other casing, `content-encoding`, unlisted fields and root
 headers in Bundle Mode are all ignored. -/

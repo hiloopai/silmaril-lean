@@ -37,11 +37,14 @@ rejecting the document:
   targets that are not strings, targets that are missing, and self-references. The header is
   dropped from that resource, and the resource and the bundle stay usable. An effective target
   always names another effective resource (`effectiveWith_target`). In Single Mode there is no
-  `resources` map, so these two headers are never effective.
+  `resources` map, so these two headers are never effective. MASL requires verify-and-ignore
+  only for `sourcemap`. For `speculation-rules` it states the same "must point to another
+  resource" rule without saying what consumers do; applying the same verify-and-ignore to it
+  is this model's conservative choice.
 - **Other HTTP-header rules.** Root headers are ignored in Bundle Mode. Headers spelled with
   other casing are ignored, and so is `content-encoding`. Any field that is not a listed header
-  is ignored. Effective headers are exactly the listed lowercase MASL headers with string values
-  (`effectiveHeader_supported`).
+  is ignored. Effective headers can only be listed lowercase MASL headers with string values
+  (`effectiveHeader_supported`; this is one direction, not a characterisation).
 
 Structural failures have no defined fallback, so they still reject. These are: a non-object, a
 `resources` value that is not a map, a key that does not start with `/`, an entry without a
@@ -49,7 +52,10 @@ link `src`, and a single-mode `src` that is not a link.
 
 Strict authoring also requires a top-level `src`, where present, to be a link, even in Bundle
 Mode. That follows the Lexicon type `cid-link`. Consumers ignore the field in Bundle Mode
-anyway. Supported headers, where present, must be strings.
+anyway. Supported headers, where present, must be strings. A root `sourcemap` or
+`speculation-rules` breaks authoring in both modes. In Single Mode there is no `resources`
+map for it to name. In Bundle Mode, root headers are not resource headers. Consumers ignore
+both.
 
 ## CAR header context
 
@@ -90,8 +96,9 @@ caller passes the CAR's block CIDs as a list, so this layer does not depend on a
 
 ## Seam with the AT layer (#9486)
 
-Draft #9486 adds a generic AT layer, `Silmaril.Formats.Atproto.Blob`. This slice does not import
-it, so neither PR blocks the other. The two layers validate at different levels:
+Draft #9486 adds a generic AT layer, `Silmaril.Formats.Atproto.Blob`. The names below
+(`Atproto.Blob`, `BlobRef`, `rawSha256Cid`) come from that PR and are not on `main` yet. This
+slice does not import it, so neither PR blocks the other. The two layers validate at different levels:
 
 | | This slice (`Masl.Tile`) | #9486 (`Atproto.Blob`) |
 | --- | --- | --- |

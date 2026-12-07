@@ -208,7 +208,11 @@ def validateEntriesWith (profile : Profile) (entries : List (String × Value)) :
     | none => resources?.isNone
     | some rs => rs.all (fun r => headerTypes ((objectEntries r.metadata).getD [])) &&
         crossResourceHeaders rs
-  srcOK && prevOK && typeOK && carOK && rootsOK && headerTypes entries && modeOK
+  -- A root `sourcemap` / `speculation-rules` can never name another entry of
+  -- the `resources` map: Single Mode has none, and Bundle Mode root headers are
+  -- not resource headers.
+  let rootTargetsOK := entries.all fun entry => !targetHeaders.contains entry.1
+  srcOK && prevOK && typeOK && carOK && rootsOK && headerTypes entries && rootTargetsOK && modeOK
 
 def validateWith (profile : Profile) (value : Value) : Bool :=
   if wellFormed? value then
