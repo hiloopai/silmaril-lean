@@ -35,8 +35,8 @@ private theorem symm {m : Model} {s x y : SE} (h : eval m (eqTerm s x y)) :
       · by_cases hp : s = pnviSort
         · simp [hp,equalObjects] at h ⊢
           exact h.symm
-        · by_cases ha : s = pnviAddrSort <;>
-            simp [hs,hl,hi,hp,ha,equalObjects] at h ⊢ <;> exact h.symm
+        · by_cases ha : s = pnviAddrSort <;> by_cases he : s = eventSort <;>
+            simp [hs,hl,hi,hp,ha,he,equalObjects] at h ⊢ <;> exact h.symm
 
 private theorem trans {m : Model} {s x y z : SE} (h₁ : eval m (eqTerm s x y))
     (h₂ : eval m (eqTerm s y z)) : eval m (eqTerm s x z) := by
@@ -55,8 +55,8 @@ private theorem trans {m : Model} {s x y z : SE} (h₁ : eval m (eqTerm s x y))
       · by_cases hp : s = pnviSort
         · simp [hp,equalObjects] at h₁ h₂ ⊢
           exact h₁.trans h₂
-        · by_cases ha : s = pnviAddrSort <;>
-            simp [hs,hl,hi,hp,ha,equalObjects] at h₁ h₂ ⊢ <;> exact h₁.trans h₂
+        · by_cases ha : s = pnviAddrSort <;> by_cases he : s = eventSort <;>
+            simp [hs,hl,hi,hp,ha,he,equalObjects] at h₁ h₂ ⊢ <;> exact h₁.trans h₂
 
 private theorem value {ns : Array Node} {k : Nat} {m : Model} {t : SE}
     (h : Holds ns m k) (ht : meaning ns k = some t) : eval m t := by

@@ -31,6 +31,19 @@ theorem validate_row {dag asserted table : ByteArray} {r : Result} {m : Model}
   Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay.validate_row
     h row locals inputs
 
+open Silmaril.Logic.Smt (SE)
+
+/-- The exact Event equality uses the same values as the guard and testers. -/
+theorem event_eq (m : Model) (x y : SE) :
+    eval m (eqTerm eventSort x y) ↔ eventDenote m x = eventDenote m y :=
+  Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.ScopedReplay.event_eq m x y
+
+/-- Semantic congruence for the typed guard, not acceptance of any native edge. -/
+theorem event_guard_congr {m : Model} {x y : SE} (h : eval m (eqTerm eventSort x y)) :
+    eval m (eventGuardTerm x) ↔ eval m (eventGuardTerm y) := by
+  change m.eventGuard (eventDenote m x) ↔ m.eventGuard (eventDenote m y)
+  rw [(event_eq m x y).mp h]
+
 open GuardBinding.Semantics (Valuation Value)
 
 /-- Local agreement with the existing typed SMT evaluator. The operand bridge

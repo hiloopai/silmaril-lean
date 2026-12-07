@@ -1,0 +1,84 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -532,6 +532,24 @@
+       let pnvi_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_CUT" = Some "1" in
+       let coverage_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOADED_COVERAGE_CUT" = Some "1" in
+       let guard_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOCAL_GUARD_CUT" = Some "1" in
++      let event_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_EVENT_CUT" = Some "1" in
++      let event_sort = lazy (match List.nth_opt p.queue 397 with
++        | Some root -> (match eq root with
++          | Some (g,_) -> (match Expr.get_args g with [e] -> Some (Expr.get_sort e) | _ -> None)
++          | _ -> None)
++        | _ -> None) in
++      let event_tester e =
++        if not (event_cut && !prop && (op e Z3enums.OP_DT_IS || op e Z3enums.OP_DT_RECOGNISER)) then None
++        else match Expr.get_args e with
++        | [x] when base_has x ->
++            (match Lazy.force event_sort with
++             | Some s when Sort.equal s (Expr.get_sort x) ->
++                 let ds = Datatype.get_recognizers s in
++                 if List.length ds <> 6 then None else
++                 List.find_map (fun (i,d) -> if FuncDecl.equal d (Expr.get_func_decl e)
++                   then Some (i,x) else None) (List.mapi (fun i d -> i,d) ds)
++             | _ -> None)
++        | _ -> None in
+       let unary_not e = if op e Z3enums.OP_NOT then match Expr.get_args e with
+         | [x] -> Some x | _ -> None else None in
+       let two_negative_testers first second =
+@@ -594,7 +612,8 @@
+         else if !prop && op e Z3enums.OP_OR then Some "or"
+         else if !prop && op e Z3enums.OP_IMPLIES then Some "implies"
+         else None in
+-      let rec representable e = base_has e || proof_null e || Stdlib.Option.is_some (proof_getter e) || Boolean.is_bool e && (match eq e with
++      let rec representable e = base_has e || proof_null e || Stdlib.Option.is_some (proof_getter e) ||
++        Stdlib.Option.is_some (event_tester e) || Boolean.is_bool e && (match eq e with
+         | Some (l,r) -> if !scope then representable l && representable r else base_has l && base_has r
+         | None -> Stdlib.Option.is_some (connective e) && List.for_all representable (Expr.get_args e)) in
+       let rec term e = match lookup e with
+@@ -603,7 +622,9 @@
+           | Some (k,x) when Expr.equal x e -> k
+           | None ->
+               let tag, children = if proof_null e then "pnvi-null", [] else
+-                match proof_getter e, eq e with
++                match event_tester e with
++                | Some (i,x) -> "event-test", [i;term x]
++                | None -> match proof_getter e, eq e with
+                 | Some (head,x), _ -> "get-int", [head;term x]
+                 | _, Some (l,r) -> let l = term l in let r = term r in "eq", [l;r]
+                 | _, None -> match connective e with
+@@ -703,6 +724,35 @@
+                        | Some (1282,t), [_] when Boolean.is_false t && op c Z3enums.OP_NOT ->
+                            Some "(discharge-not 1282)"
+                        | _ -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [] when event_cut && !prop && op c Z3enums.OP_OR ->
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
++                       | [FuncDecl.Parameter.P_Sym s], [equality;negative] when Z3.Symbol.to_string s = "datatype" ->
++                           (match eq equality, unary_not negative with
++                            | Some (x,ctor), Some test -> (match event_tester test with
++                              | Some (i,y) when same x y && base_has ctor && op ctor Z3enums.OP_DT_CONSTRUCTOR &&
++                                  (match List.nth_opt (Datatype.get_constructors (Expr.get_sort x)) i with
++                                   | Some d -> FuncDecl.equal d (Expr.get_func_decl ctor) | None -> false) &&
++                                  Expr.get_args ctor = [] ->
++                                  let c = term ctor and x = term x in
++                                  let t = term test in let eq_ref = term equality in let n = term negative in
++                                  Some (sprintf "(event-reflect %d %d %d %d %d %d)" i x c t eq_ref n)
++                              | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
++                  | Z3enums.OP_PR_HYPOTHESIS, [] when event_cut && !prop && (ord = 49 || ord = 50) ->
++                      (match unary_not c, event_tester c with
++                       | Some eqn, _ when ord = 49 && Stdlib.Option.is_some (eq eqn) -> Some "(bool-hypothesis)"
++                       | _, Some _ when ord = 50 -> Some "(bool-hypothesis)"
++                       | _ -> None)
++                  | Z3enums.OP_PR_LEMMA, [p] when event_cut && !prop && ord = 46 && op c Z3enums.OP_OR ->
++                      (match accept p, List.rev (Expr.get_args p), Expr.get_args c with
++                       | Some (47,f), _::pos::neg::_, [nt; e] when Boolean.is_false f ->
++                           (match accept neg, accept pos, unary_not nt with
++                            | Some (49,n), Some (50,t), Some t' when same t t' ->
++                                (match unary_not n with Some e' when same e e' -> Some "(discharge-two 47 49 50)"
++                                 | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_HYPOTHESIS, [] when guard_cut && !prop && ord = 41 ->
+                       (match List.nth_opt p.queue 397, unary_not c with
+                        | Some root, Some g -> (match eq root with

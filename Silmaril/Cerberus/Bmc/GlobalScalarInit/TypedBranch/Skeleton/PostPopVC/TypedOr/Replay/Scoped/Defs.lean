@@ -58,6 +58,8 @@ inductive Rule where
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
   | boolHypothesis
+  | eventTesterReflect (ordinal operand ctor tester equality negative : Nat)
+  | dischargeTwo (conflict negative positive : Nat)
   | loadedCoverage (specified unspecified : Nat)
   | dischargeNegated (premise : Nat)
   | pnviHypothesis
@@ -77,6 +79,11 @@ structure Row where
 def rule : SE → Option Rule
   | .list [.atom "hypothesis"] => some .hypothesis
   | .list [.atom "bool-hypothesis"] => some .boolHypothesis
+  | .list [.atom "discharge-two", p,n,t] =>
+      return .dischargeTwo (← TypedOr.nat p) (← TypedOr.nat n) (← TypedOr.nat t)
+  | .list [.atom "event-reflect", i,x,c,t,e,n] =>
+      return .eventTesterReflect (← TypedOr.nat i) (← TypedOr.nat x) (← TypedOr.nat c)
+        (← TypedOr.nat t) (← TypedOr.nat e) (← TypedOr.nat n)
   | .list [.atom "loaded-coverage", a,b] => return .loadedCoverage (← TypedOr.nat a) (← TypedOr.nat b)
   | .list [.atom "discharge-negated", p] => .dischargeNegated <$> TypedOr.nat p
   | .list [.atom "get-int-reduce"] => some .getIntReduce
@@ -131,6 +138,14 @@ def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
       guard (source.ty == intSort && source.key == getIntKey && n.ty == loadedSort &&
         n.key == specifiedCtor && n.weight < 65536)
       return ns.push ⟨intSort,getIntKey,[i],n.weight + 1,getIntTerm n.expanded⟩
+  | .list [.atom "event-test", k, i, r] => do
+      guard ((← TypedOr.nat k) == ns.size)
+      let ordinal ← TypedOr.nat i
+      let ref ← TypedOr.nat r
+      let source ← base[ref]?
+      guard (ordinal < 6 && source.ty == eventSort && source.weight < 65536)
+      let key := SE.list [.atom "is", eventKey, .atom (toString ordinal)]
+      return ns.push ⟨boolSort,key,[ref],source.weight + 1,eventTester (toString ordinal) source.expanded⟩
   | .list [.atom "pnvi-null", k] => do
       guard (pnvi && (← TypedOr.nat k) == ns.size)
       return ns.push ⟨pnviSort,pnviNull,[],1,pnviNullTerm⟩
@@ -216,6 +231,17 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       (localTerm : meaning ns localRef = some (notTerm (recognized x)))
       (premise : meaning ns e.entry.ref = some falseTerm)
       (result : meaning ns out = some (recognized x)) : Checked p ns prev out []
+  | eventTesterReflect (i : Nat) (x : SE)
+      (result : meaning ns out = some (.list [boolSort, .list [.atom "op", .atom "or",
+        .list [boolSort,boolSort],boolSort],
+        .list [eqTerm eventSort x (eventCtor (toString i)), notTerm (eventTester (toString i) x)]])) :
+      Checked p ns prev out []
+  | dischargeTwo (e : Parent prev) (n t : Nat × Nat) (x y : SE)
+      (locals : e.entry.context.eraseDups = [n,t])
+      (negative : meaning ns n.2 = some (notTerm x)) (positive : meaning ns t.2 = some y)
+      (premise : meaning ns e.entry.ref = some falseTerm)
+      (result : meaning ns out = some (.list [boolSort, .list [.atom "op", .atom "or",
+        .list [boolSort,boolSort],boolSort], .list [notTerm y,x]])) : Checked p ns prev out []
   | loadedCoverage (s u : Parent prev) (x : SE)
       (negativeS : meaning ns s.entry.ref = some (notTerm (recognized x)))
       (negativeU : meaning ns u.entry.ref = some (notTerm (recognizedUnspecified x)))
@@ -252,9 +278,9 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
 
 def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
-  | .hyp .. | .rewriteTrue .. | .getIntReduce .. => []
+  | .hyp .. | .rewriteTrue .. | .getIntReduce .. | .eventTesterReflect .. => []
   | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e ..
-  | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. => [e.ordinal]
+  | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. | .dischargeTwo e .. => [e.ordinal]
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
   | .conflict e f .. | .mp e f .. | .loadedCoverage e f .. => [e.ordinal,f.ordinal]
   | .propositional ps .. => ps.map fun e => e.parent.ordinal
@@ -277,6 +303,36 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
   | .boolHypothesis =>
       let _ ← meaning ns out
       return ⟨_, .hyp r.ordinal⟩
+  | .eventTesterReflect i x c t e n => do
+      guard (i < 6 && eventSchema ∈ p.packet.datatypes)
+      let operand ← p.nodes[x]?
+      let ctor ← p.nodes[c]?
+      let tester ← ns[t]?
+      let equality ← ns[e]?
+      let negative ← ns[n]?
+      let result ← ns[out]?
+      guard (operand.ty == eventSort && ctor.expanded == eventCtor (toString i) &&
+        tester.kids == [x] && equality.kids == [x,c] && negative.kids == [t] && result.kids == [e,n])
+      let term := SE.list [boolSort, .list [.atom "op", .atom "or", .list [boolSort,boolSort],boolSort],
+        .list [eqTerm eventSort operand.expanded (eventCtor (toString i)),
+          notTerm (eventTester (toString i) operand.expanded)]]
+      if h : meaning ns out = some term then return ⟨[], .eventTesterReflect i operand.expanded h⟩
+      else none
+  | .dischargeTwo i neg pos => do
+      let e ← parent prev i
+      let n ← parent prev neg
+      let t ← parent prev pos
+      let no ← ns[n.entry.ref]?
+      let [k] := no.kids | none
+      let x ← meaning ns k
+      let y ← meaning ns t.entry.ref
+      let term := SE.list [boolSort, .list [.atom "op", .atom "or", .list [boolSort,boolSort],boolSort],
+        .list [notTerm y,x]]
+      if h : e.entry.context.eraseDups = [(neg,n.entry.ref),(pos,t.entry.ref)] ∧
+          meaning ns n.entry.ref = some (notTerm x) ∧ meaning ns t.entry.ref = some y ∧
+          meaning ns e.entry.ref = some falseTerm ∧ meaning ns out = some term then
+        return ⟨[], .dischargeTwo e _ _ x y h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
+      else none
   | .loadedCoverage i j => do
       let s ← parent prev i
       let u ← parent prev j

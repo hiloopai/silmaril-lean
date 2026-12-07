@@ -104,6 +104,16 @@ private theorem pnvi_eq (m : Model) (x y : SE) :
   have hl : pnviSort ≠ loadedSort := by decide
   simp [hb,hi,hl,equalObjects]
 
+theorem event_eq (m : Model) (x y : SE) :
+    eval m (eqTerm eventSort x y) ↔ eventDenote m x = eventDenote m y := by
+  change (if eventSort = boolSort then _ else equalObjects m eventSort x y) ↔ _
+  have hb : eventSort ≠ boolSort := by decide
+  have hl : eventSort ≠ loadedSort := by decide
+  have hi : eventSort ≠ intSort := by decide
+  have hp : eventSort ≠ pnviSort := by decide
+  have ha : eventSort ≠ pnviAddrSort := by decide
+  simp [hb,hl,hi,hp,ha,equalObjects]
+
 private theorem recognize (m : Model) (x : SE) : eval m (recognized x) ↔ (loadedDenote m x).isSpecified = true := Iff.rfl
 private theorem negate (m : Model) (x : SE) : eval m (notTerm x) ↔ ¬ eval m x := Iff.rfl
 
@@ -152,6 +162,33 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
         subst pair
         exact ⟨_,localTerm,(negate m _).mpr neg⟩
       exact at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
+  | eventTesterReflect i x hr =>
+      refine ⟨_,hr,?_⟩
+      change eval m (eqTerm eventSort x (eventCtor (toString i))) ∨
+        (¬ eval m (eventTester (toString i) x)) ∨ False
+      by_cases ht : eval m (eventTester (toString i) x)
+      · obtain ⟨n, hn, hx⟩ := ht
+        apply Or.inl ((event_eq m _ _).mpr _)
+        change eventDenote m x = ((toString i).toNat?).getD _
+        rw [hn]
+        exact hx
+      · exact Or.inr (Or.inl ht)
+  | dischargeTwo e n t x y only hn ht hp hr =>
+      refine ⟨_,hr,?_⟩
+      change (¬ eval m y) ∨ eval m x ∨ False
+      by_cases hy : eval m y
+      · by_cases hx : eval m x
+        · exact Or.inr (Or.inl hx)
+        · have loc : Context.Holds ns m e.entry.context := by
+            intro a ha
+            rw [← List.mem_eraseDups, only] at ha
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+            rcases ha with rfl | rfl
+            · exact ⟨_,hn,(negate m _).mpr hx⟩
+            · exact ⟨_,ht,hy⟩
+          have bad := at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
+          exact False.elim bad
+      · exact Or.inl hy
   | loadedCoverage s u x hs hu _ =>
       have sFalse := (negate m _).mp (at_parent prior inputs s (by simp [Scoped.Checked.parents])
         (left_ctx local_) hs)

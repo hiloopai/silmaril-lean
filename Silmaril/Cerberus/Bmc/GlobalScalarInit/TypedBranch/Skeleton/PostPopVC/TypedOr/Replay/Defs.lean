@@ -44,6 +44,17 @@ def pnviSchema : SE := .list [pnviKey,
 def pnviAddrSchema : SE := .list [pnviAddrKey,
   .list [.atom "x616464725f706e7669", .list [.atom "x6765745f696e6465785f706e7669",intSort]]]
 
+def eventKey : SE := .atom "x4576656e74"
+def eventSort : SE := .list [.atom "dt", eventKey]
+def eventSchema : SE := .list [eventKey,
+  .list [.atom "x23455f30"], .list [.atom "x23455f31"], .list [.atom "x23455f32"],
+  .list [.atom "x23455f33"], .list [.atom "x23455f34"], .list [.atom "x23455f35"]]
+def eventCtor (i : String) : SE := .list [eventSort, .list [.atom "ctor", eventKey, .atom i], .list []]
+def eventTester (i : String) (x : SE) : SE :=
+  .list [boolSort, .list [.atom "is", eventKey, .atom i], .list [x]]
+def eventGuardKey : SE := .list [.atom "uf", .atom "x677561726421313632", .list [eventSort], boolSort]
+def eventGuardTerm (x : SE) : SE := .list [boolSort,eventGuardKey,.list [x]]
+
 structure Model where
   carrier : SE → Type
   denote : (s : SE) → SE → carrier s
@@ -53,6 +64,19 @@ structure Model where
   getUnspecifiedInt : CType → Int
   pnvi : SE → Body1.Pointer Int := fun _ => .null
   pnviAddress : SE → Int := fun _ => 0
+  event : SE → Nat := fun _ => 0
+  rfInv : Nat → Nat := fun _ => 0
+  eventGuard : Nat → Prop := fun _ => False
+
+/-- One value per event term. Constructor and tester ordinals share the
+same interpretation, and the exact RF inverse is a function on that carrier. -/
+def eventDenote (m : Model) : SE → Nat
+  | t@(.list [.list [.atom "dt", .atom "x4576656e74"],
+      .list [.atom "ctor", .atom "x4576656e74", .atom i], .list []]) => i.toNat?.getD (m.event t)
+  | .list [.list [.atom "dt", .atom "x4576656e74"],
+      .list [.atom "uf", .atom "x72665f696e7621313535", .list [.list [.atom "dt", .atom "x4576656e74"]],
+        .list [.atom "dt", .atom "x4576656e74"]], .list [x]] => m.rfInv (eventDenote m x)
+  | t => m.event t
 
 mutual
 
@@ -91,6 +115,7 @@ def equalObjects (m : Model) (s x y : SE) : Prop :=
   else if s = intSort then intDenote m x = intDenote m y
   else if s = pnviSort then pnviDenote m x = pnviDenote m y
   else if s = pnviAddrSort then pnviAddrDenote m x = pnviAddrDenote m y
+  else if s = eventSort then eventDenote m x = eventDenote m y
   else m.denote s x = m.denote s y
 
 mutual
@@ -112,6 +137,12 @@ def eval (m : Model) : SE → Prop
       (loadedDenote m x).isSpecified = true
   | .list [.atom "bool", .list [.atom "is", .atom "x4c6f616465645f496e74", .atom "1"], .list [x]] =>
       (loadedDenote m x).isSpecified = false
+  | .list [.atom "bool", .list [.atom "is", .atom "x4576656e74", .atom i], .list [x]] =>
+      ∃ n, i.toNat? = some n ∧ eventDenote m x = n
+  | t@(.list [.atom "bool", .list [.atom "uf", _, .list [], .atom "bool"], .list []]) => m.atom t
+  | .list [.atom "bool", .list [.atom "uf", .atom "x677561726421313632",
+      .list [.list [.atom "dt", .atom "x4576656e74"]], .atom "bool"], .list [x]] =>
+      m.eventGuard (eventDenote m x)
   | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
       if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y
   | t => m.atom t
