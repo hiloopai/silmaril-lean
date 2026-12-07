@@ -21,6 +21,12 @@ theorem decompile_i (c a b : BTree) : Convert.decompile (iMod c a b) = .ok (iAst
     (by simp [iFns, typesOk, typesOkL, embedL, EFn.toL, ETree.bodyTy?, ETree.ty?,
       EBlockP.ty_toE])
 
+theorem ast_i (c a b : BTree) : iAst c a b = boundModuleAst .i32 [iWax c a b] := by
+  simp only [iAst, iFns, etreesAst, etreesAstL, embedL, EFn.toL, List.map_cons, List.map_nil,
+    List.zipIdx_cons, List.zipIdx_nil, List.cons_append, List.nil_append]
+  simp [sigTypeField, etreeFnFieldL, sigFuncType, declsOf, ETree.stmts, ETree.pw,
+    EBlockP.pw_toE, boundModuleAst, iWax]
+
 theorem textCore_renderModule_itLowered (c a b : BTree) (hc : c.blockDepth ≤ 29)
     (ha : a.blockDepth ≤ 28) (hb : b.blockDepth ≤ 28) :
     ∃ txt, Wat.renderModule .plain (itLowered c a b) = .ok txt ∧

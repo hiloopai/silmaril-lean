@@ -9,6 +9,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamIteTopModel
 
 * `iMod_eq`: the decompiler profile's module `iMod c a b` is `treeMod .i32` of #9505's
   `iteTopCode .i32 c a b` (`rfl`).
+* `ast_i`: the decompiled AST is `boundModuleAst .i32 [iWax c a b]`. It is the shared
+  single-function shape, with the one body statement `if c => i32 { a } else { b }`.
 * `decompile_i`: production `Convert.decompile` returns `iAst c a b`. This is an instance of
   `decompile_etreesMod`; its typing premise holds because each `BTree` is an `i32` tree, which
   makes the condition `i32`.
@@ -27,6 +29,10 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile
 
 theorem iMod_eq (c a b : BTree) : iMod c a b = treeMod .i32 (iteTopCode .i32 c a b) := rfl
+
+/-- **The decompiled AST** has the one body statement `iWax c a b`. -/
+theorem ast_i (c a b : BTree) : iAst c a b = boundModuleAst .i32 [iWax c a b] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.IteTopModel.ast_i c a b
 
 /-- **Decompilation** of the `if` model. -/
 theorem decompile_i (c a b : BTree) : Convert.decompile (iMod c a b) = .ok (iAst c a b) :=
