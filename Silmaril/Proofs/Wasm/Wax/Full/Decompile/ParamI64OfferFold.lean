@@ -33,7 +33,7 @@ theorem i64CastOfferNone
     (rec : Instr Loc → ElabM TypedInstr)
     (chk : IValType → Instr Loc → ElabM TypedInstr)
     (env : ModuleEnv) (st : State) (b : BitVec 64)
-    (lo lop li lc : Loc) (hints : Hints) :
+    (lo lop li lc : Loc) :
     ((forIn (configWith refs false).lanes (none, ()) (fun (l : ElabLane)
       (_acc : Option TypedInstr × Unit) => do
         if let some r ← l.run (hooksOf (configWith refs false) rec chk)
@@ -51,9 +51,9 @@ theorem i64CastOfferNone
       rfl
     · simp only [Methods.lane, Methods.elabLane, Instr.desc]
       rfl
-    · exact
-        Silmaril.Wasm.Wax.Full.Decompile.Param.memory_lane_declines_i64_literal_cast
-          h env st b lo lop li lc hints
+    · simpa [i64LitAt] using
+        (Silmaril.Wasm.Wax.Full.Decompile.Param.memory_lane_declines_i64_literal_cast
+          h env st b lo lop li lc {})
     · simp [Simd.lane, Simd.elab?, Instr.desc, pure, ReaderT.run, StateT.run]; rfl
     · exact gcLane_decline_i64Lit_uncond h env st b lo lop li lc
     · simp [Handlers.laneWith, Handlers.laneEnv, Handlers.contAscription?, Handlers.elab?,
