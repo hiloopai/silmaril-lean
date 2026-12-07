@@ -213,33 +213,21 @@ private meta def onlyColor : Validity :=
   some [⟨.newlineInString, 4⟩]
 #guard (Parser.parseBlockContents "a; b".toList).diagnostics.map (·.kind) = [.stopInQualifiedRule, .eofInQualifiedRule]
 
--- EOF inside a simple block or function is reported once per unclosed level, at
--- the opening token (§5.5.9, §5.5.10, as in the 2021 draft).
-#guard (Parser.parseComponentValue "f(a [b".toList).diagnostics ==
-  [⟨.eofInFunction, 0⟩, ⟨.eofInSimpleBlock, 4⟩]
-#guard (Parser.parseListOfComponentValues "(a {b".toList).diagnostics ==
-  [⟨.eofInSimpleBlock, 0⟩, ⟨.eofInSimpleBlock, 3⟩]
-#guard (Parser.parseListOfComponentValues "x (a) f(b) [c]".toList).diagnostics == []
-#guard diags "a { b: f(c" = [.eofInFunction]
-#guard diags "a { b: [c" = [.eofInSimpleBlock]
-#guard diags "@media (x" = [.eofInSimpleBlock]
-#guard diags "a (b" = [.eofInSimpleBlock, .eofInQualifiedRule]
-#guard diags "a { b: c" = []
--- A declaration attempt that is abandoned and reparsed as a rule reports once.
-#guard diags "a { b: c; d e (f" = [.eofInSimpleBlock, .eofInQualifiedRule]
+-- EOF inside a simple block or function is not a parse error in the pinned
+-- snapshot (§5.5.9, §5.5.10); only the enclosing construct may report one.
+#guard (Parser.parseComponentValue "f(a [b".toList).diagnostics == []
+#guard (Parser.parseListOfComponentValues "(a {b".toList).diagnostics == []
 -- Bytes 0x00-0x21 are allowed in an `@charset` label (§3.2); no label matches them.
 #guard (parse? (b "@charset \"a" ++ [0x00] ++ b "b\"; x{}")).isSome
 
 -- Deep nesting and long inputs stay within the fuel bounds.
-#guard diags (String.ofList (List.replicate 2000 '(')) =
-  List.replicate 2000 .eofInSimpleBlock ++ [.eofInQualifiedRule]
+#guard diags (String.ofList (List.replicate 2000 '(')) = [.eofInQualifiedRule]
 #guard diags (String.ofList (List.replicate 500 '{')) = []
 #guard diags ("a{" ++ String.join (List.replicate 300 "b{c:d;") ++ String.ofList (List.replicate 300 '}') ++ "}") = []
 #guard ((parseStylesheetWithDiagnostics (b (String.join (List.replicate 1000 "x{y:z}")))).toOption.map
   (·.value.rules.length)) == some 1000
 #guard diags (String.join (List.replicate 300 "@a b{c d{")) = []
-#guard diags (String.join (List.replicate 300 "f([")) =
-  (List.replicate 300 [DiagnosticKind.eofInFunction, .eofInSimpleBlock]).flatten ++ [.eofInQualifiedRule]
+#guard diags (String.join (List.replicate 300 "f([")) = [.eofInQualifiedRule]
 
 -- §5.4.10 drops a final empty group; §5.5.7 reports a `}` outside a block.
 #guard parseCommaSeparatedListOfComponentValues? (b "a,") == some [[ident "a"]]

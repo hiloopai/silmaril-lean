@@ -11,7 +11,6 @@ at-rule grammar or rendering behaviour.
 | Key | Document | Pin |
 | --- | --- | --- |
 | `w3c-css-syntax-3-20261001` | CSS Syntax Module Level 3, W3C Candidate Recommendation Draft, 1 October 2026, <https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/> | SHA-256 `8dc3adcc2b4e8fd8fa73c0be85cec67f006874ab42010cdf4528af4aa83f2878` (published HTML, retrieved 2026-12-07) |
-| `w3c-css-syntax-3-20211224` | CSS Syntax Module Level 3, W3C Candidate Recommendation Draft, 24 December 2021, <https://www.w3.org/TR/2021/CRD-css-syntax-3-20211224/>; cited only for the EOF diagnostics of §5.4.8 and §5.4.9 | SHA-256 `413b27acb4e16721d28b487456359ecbcecba472c4310bd2f6a4939ad393738b` (published HTML, retrieved 2026-12-07) |
 | `whatwg-encoding-7d2e3e0` | WHATWG Encoding Standard, `encodings.json` label table and the UTF-8 decoder, <https://github.com/whatwg/encoding> | commit `7d2e3e08e11f57ba1b080390b490d53648c6f69c`; `encodings.json` SHA-256 `078212b3697f60b81225b6671bd9da2604497abff0aa8e96e4d46605c02ac9e7` |
 
 Both are in [references.bib](../../references.bib). Section numbers in the Lean
@@ -73,7 +72,7 @@ points and take any `Validity`.
 | §5.3 token streams | Mark and restore as saving the remaining tokens |
 | §5.4.3–§5.4.10 entry points | All |
 | §5.5.1–§5.5.11 parser algorithms | All, with the deviation below |
-| Parse errors | Every "This is a parse error" step of §4.3 and §5.5, plus EOF in a simple block or function (2021 CRD), with code point offsets (table below) |
+| Parse errors | Every "This is a parse error" step of §4.3 and §5.5, with its code point offset (table below) |
 | Original text of custom properties | The source of the value's first to last token (after `!important` removal and trimming), in filtered code points |
 
 The pinned snapshot has thirteen parse-error steps in §4.3 and §5.5. Each one
@@ -90,12 +89,10 @@ maps to a `DiagnosticKind`:
 | §5.5.3 EOF or stop token in a qualified rule; `}` in a qualified rule | `eofInQualifiedRule`, `stopInQualifiedRule`; `closeBraceInQualifiedRule` |
 | §5.5.7 `}` in a non-nested list of component values | `closeBraceInValue` |
 
-Two further diagnostics go beyond the snapshot; see the next section:
-
-| Step | Kind |
-| --- | --- |
-| EOF inside a simple block (§5.5.9; a parse error in the 2021 CRD §5.4.8) | `eofInSimpleBlock` |
-| EOF inside a function (§5.5.10; a parse error in the 2021 CRD §5.4.9) | `eofInFunction` |
+In this snapshot, EOF inside a simple block (§5.5.9) or a function (§5.5.10) is
+**not** a parse error. Earlier drafts, such as the 2021 Candidate
+Recommendation Draft, made it one. No diagnostic is reported for it, and the
+tests check this.
 
 Numbers are exact: `Numeric` stores the significand digits and a decimal
 exponent, so `1.50` and `15e-1` have the same value and no rounding takes place.
@@ -110,17 +107,6 @@ would have no declarations), which contradicts §5.5.3 (the first item of a
 qualified rule's block may be a list of declarations). `consumeBlockContents` appends a nonempty `decls` before
 returning. The test `parse? "a { color : red !important; margin:0 }"` exercises
 it.
-
-One diagnostic behaviour is added. In the pinned snapshot, §5.5.9 and §5.5.10
-return a simple block or function at `<eof-token>` without a parse error. The
-2021 Candidate Recommendation Draft
-(<https://www.w3.org/TR/2021/CRD-css-syntax-3-20211224/>, §5.4.8 and §5.4.9)
-made it one: "&lt;EOF-token&gt; This is a parse error." The parser reports it as
-`eofInSimpleBlock` or `eofInFunction` at the offset of the opening token, once
-for each unclosed level, so `f([` reports both. Parse results do not change.
-Diagnostics from a declaration attempt that is abandoned (the mark and restore
-of §5.5.5) are discarded together with the attempt, so a construct that is
-reparsed as a rule is reported only once.
 
 The other algorithms are implemented literally, including two consequences
 worth knowing:

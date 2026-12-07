@@ -26,13 +26,6 @@ every block whose last item is a declaration (`a { color: red }` would have
 none). `consumeBlockContents` appends a nonempty `decls` before returning,
 which is what §5.5.3's treatment of the first item of a block presupposes.
 See [docs/projects/css-syntax.md](../../../../docs/projects/css-syntax.md).
-
-One diagnostic is added beyond the snapshot. §5.5.9 and §5.5.10 of the pinned
-2026 text return a simple block or function at `<eof-token>` without a parse
-error. The 2021 Candidate Recommendation Draft (§5.4.8, §5.4.9) made it one,
-and so does this parser: each unclosed simple block or function reports
-`eofInSimpleBlock` or `eofInFunction` at its opening token, once per nesting
-level. Parse results are unaffected.
 -/
 
 @[expose] public section
@@ -66,10 +59,6 @@ def offset : P Nat := do
 
 def report (kind : DiagnosticKind) : P Unit := do
   let pos ← offset
-  modify fun s => { s with diagnostics := s.diagnostics.push ⟨kind, pos⟩ }
-
-/-- Record a parse error at a given offset. -/
-def reportAt (kind : DiagnosticKind) (pos : Nat) : P Unit :=
   modify fun s => { s with diagnostics := s.diagnostics.push ⟨kind, pos⟩ }
 
 def discardWhitespace : P Unit :=
@@ -181,7 +170,7 @@ def consumeSimpleBlock : Nat → BlockKind → Nat → P (ComponentValue × Span
   | 0, kind, start => do report .fuelExhausted; return (.block kind [], ⟨start, start⟩)
   | fuel + 1, kind, start => do
     advance
-    let (values, stop) ← consumeUntilClosing fuel kind.closing .eofInSimpleBlock start #[]
+    let (values, stop) ← consumeUntilClosing fuel kind.closing #[]
     return (.block kind values, ⟨start, stop⟩)
 
 /-- §5.5.10 Consume a function; the next token is its `<function-token>`. -/
@@ -189,25 +178,22 @@ def consumeFunction : Nat → String → Nat → P (ComponentValue × Span)
   | 0, name, start => do report .fuelExhausted; return (.function name [], ⟨start, start⟩)
   | fuel + 1, name, start => do
     advance
-    let (values, stop) ← consumeUntilClosing fuel .closeParen .eofInFunction start #[]
+    let (values, stop) ← consumeUntilClosing fuel .closeParen #[]
     return (.function name values, ⟨start, stop⟩)
 
 /-- The loop of §5.5.9 and §5.5.10: component values up to the ending token,
-    which is discarded, or EOF. Returns the values and the end offset. Reaching
-    EOF reports `eofKind` at the offset `start` of the opening token (see the
-    module documentation). -/
-def consumeUntilClosing : Nat → Token → DiagnosticKind → Nat → Array ComponentValue →
-    P (List ComponentValue × Nat)
-  | 0, _, _, _, acc => do report .fuelExhausted; return (acc.toList, ← offset)
-  | fuel + 1, closing, eofKind, start, acc => do
+    which is discarded, or EOF. Returns the values and the end offset. -/
+def consumeUntilClosing : Nat → Token → Array ComponentValue → P (List ComponentValue × Nat)
+  | 0, _, acc => do report .fuelExhausted; return (acc.toList, ← offset)
+  | fuel + 1, closing, acc => do
     match ← next with
-    | none => do reportAt eofKind start; return (acc.toList, ← endOffset)
+    | none => return (acc.toList, ← endOffset)
     | some t =>
       if t.token == closing then do advance; return (acc.toList, t.span.stop)
       else
         match ← consumeComponentValue fuel with
-        | some (v, _) => consumeUntilClosing fuel closing eofKind start (acc.push v)
-        | none => do reportAt eofKind start; return (acc.toList, ← endOffset)
+        | some (v, _) => consumeUntilClosing fuel closing (acc.push v)
+        | none => return (acc.toList, ← endOffset)
 
 /-- §5.5.7 Consume a list of component values, with an optional stop token. -/
 def consumeListOfComponentValues : Nat → Option Token → Bool → Array (ComponentValue × Span) →
