@@ -9,6 +9,7 @@ import Silmaril.Wasm.Wax.Full.Decompile.Param.F32CastLower.Thms
 import Silmaril.Wasm.Wax.Full.Decompile.Param.F32NegCastDispatch.Thms
 import Silmaril.Wasm.Wax.Full.Decompile.Param.F32NegCastLower.Thms
 import Silmaril.Wasm.Wax.Full.Decompile.Param.F32ClassifierFinite.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.NumFinite.Thms
 
 @[expose] public section
 
@@ -66,5 +67,17 @@ theorem elabWith_lowerWith_floatLit_f32 (refs : List (String × String × Bool))
       rfl, ?_⟩
     simpa [signedText] using F32NegCastLower.lowerWith_f32NegCast lanes _ lst _ _ _ _ _ _ _ _
       isEmpty_nil isEmpty_nil (F32CastLower.valType_f32CastStore info _ _ _)
+
+theorem elabWith_lowerWith_floatLit_f32_bits (refs : List (String × String × Bool))
+    (lanes : List Lower.LowerLane) (env : ModuleEnv) (st : State) (info : TypeInfo)
+    (lst : Lower.LState) (b : BitVec 32)
+    (hs : st.store = { nodes := #[.root (.valtype ⟨.f32, none⟩)] }) :
+    ∃ j st' lit, ((elabWith (configWith refs false) (Decompile.Convert.floatLit .f32 b)).run
+          env).run st = .ok (j, st') ∧
+      ((Lower.lowerWith lanes j).run { store := st'.store, info := info }).run lst =
+        .ok ([.const (.f32 lit)], lst) ∧
+      Resolve.floatBits .f32 lit = .ok b.toNat := by
+  obtain ⟨j, st', hel, -, hlo⟩ := elabWith_lowerWith_floatLit_f32 refs lanes env st info lst b hs
+  exact ⟨j, st', _, hel, hlo, floatBits_decompiled .f32 b⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.F32FloatLitCompose

@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.F32NegCastDispatch.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Num.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Body.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Text.Resolve.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamF32FloatLitCompose
 
 /-! # The decompiler's actual `f32` literal, elaborated and lowered
@@ -21,10 +22,15 @@ Its locations are `Loc.dummy` and its hints are empty.
   emitted sign followed by the magnitude text, as a single constant. This holds for any lanes,
   `TypeInfo` and lowering state, and the state is unchanged.
 
-**Exact text, not bits.** This equates the emitted constant's *spelling* with the decompiler's
-sign and magnitude text. It does not claim that the spelling reads back as `b` through a WAT or
-float decoder, or anything about value semantics. Other entry stores, function- and module-level
-composition, and parsing are not covered.
+* `elabWith_lowerWith_floatLit_f32_bits`: the same pipeline, together with the existing reader
+  result `floatBits_decompiled` (`NumFinite`, #8728). The emitted constant's text `lit` satisfies
+  `Resolve.floatBits .f32 lit = .ok b.toNat`: the production resolver reads it back as exactly the
+  bits of `b`, for every `b`, signs, zeros, infinities and NaN payloads included. This adds no new
+  decoder proof; it only composes the two results.
+
+**Scope.** The bit identity is for the resolver's `floatBits` on the constant's text. It says
+nothing about other decoders or about value semantics beyond those bits. Other entry stores,
+function- and module-level composition, and parsing are not covered.
 -/
 
 @[expose] public section
@@ -55,6 +61,18 @@ theorem elabWith_lowerWith_floatLit_f32 (refs : List (String × String × Bool))
       ((Lower.lowerWith lanes j).run { store := st'.store, info := info }).run lst =
         .ok ([.const (.f32 (signedText (floatNeg 8 23 b.toNat) (floatMag 8 23 b.toNat)))], lst) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.F32FloatLitCompose.elabWith_lowerWith_floatLit_f32
+    refs lanes env st info lst b hs
+
+theorem elabWith_lowerWith_floatLit_f32_bits (refs : List (String × String × Bool))
+    (lanes : List Lower.LowerLane) (env : ModuleEnv) (st : State) (info : TypeInfo)
+    (lst : Lower.LState) (b : BitVec 32)
+    (hs : st.store = { nodes := #[.root (.valtype ⟨.f32, none⟩)] }) :
+    ∃ j st' lit, ((elabWith (configWith refs false) (Decompile.Convert.floatLit .f32 b)).run
+          env).run st = .ok (j, st') ∧
+      ((Lower.lowerWith lanes j).run { store := st'.store, info := info }).run lst =
+        .ok ([.const (.f32 lit)], lst) ∧
+      Resolve.floatBits .f32 lit = .ok b.toNat :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.F32FloatLitCompose.elabWith_lowerWith_floatLit_f32_bits
     refs lanes env st info lst b hs
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.F32FloatLitCompose
