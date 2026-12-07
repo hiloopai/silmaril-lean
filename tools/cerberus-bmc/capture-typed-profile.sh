@@ -15,6 +15,7 @@ exact_rf=false
 cat_source=false
 coh_coverage=false
 hb_rows=false
+hb_projection=false
 cat_probes=false
 enumerator=false
 enum_probes=false
@@ -32,22 +33,23 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
-    [[ $1 != --coh-coverage && $1 != --hb-rows ]] || coh_coverage=true
-    [[ $1 != --hb-rows ]] || hb_rows=true
-    case $1 in --enumerator*|--projected*|--return|--admission) enumerator=true ;; esac
+    case $1 in --coh-coverage|--hb-rows|--hb-projection) coh_coverage=true ;; esac
+    case $1 in --hb-rows|--hb-projection) hb_rows=true ;; esac
+    [[ $1 != --hb-projection ]] || hb_projection=true
+    case $1 in --enumerator*|--projected*|--return|--admission|--hb-projection) enumerator=true ;; esac
     [[ $1 != --enumerator-probes ]] || enum_probes=true
-    case $1 in --projected*|--return|--admission) projected=true ;; esac
-    case $1 in --return|--admission) return_join=true ;; esac
-    [[ $1 != --admission ]] || admission=true
+    case $1 in --projected*|--return|--admission|--hb-projection) projected=true ;; esac
+    case $1 in --return|--admission|--hb-projection) return_join=true ;; esac
+    case $1 in --admission|--hb-projection) admission=true ;; esac
     [[ $1 != --projected-probes ]] || projection_probes=true
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -72,6 +74,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $hb_projection; then
+      hb_projection_patch="$root/tools/cerberus-bmc/hb-projection-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$hb_projection_patch")
+    fi
     if $admission; then
       admission_patch="$root/tools/cerberus-bmc/admission-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$admission_patch")
@@ -183,6 +189,7 @@ if $enumerator; then patches+=("$enum_patch"); fi
 if $projected; then patches+=("$projected_patch"); fi
 if $return_join; then patches+=("$return_patch"); fi
 if $admission; then patches+=("$admission_patch"); fi
+if $hb_projection; then patches+=("$hb_projection_patch"); fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
 mkdir -- "$out"
@@ -212,7 +219,7 @@ fi
 if $cat_probes; then
   export SILMARIL_BMC_CAT_SOURCE_PROBE=cat-probes.txt
 fi
-unset SILMARIL_BMC_COH_ALL_DIAGONALS SILMARIL_BMC_HB_ROWS
+unset SILMARIL_BMC_COH_ALL_DIAGONALS SILMARIL_BMC_HB_ROWS SILMARIL_BMC_HB_READOUT
 if $cat_source; then
   export SILMARIL_BMC_CAT_SOURCE_V1=cat-source.sexp
 fi
@@ -221,6 +228,9 @@ if $coh_coverage; then
 fi
 if $hb_rows; then
   export SILMARIL_BMC_HB_ROWS=1
+fi
+if $hb_projection; then
+  export SILMARIL_BMC_HB_READOUT=hb-readouts.txt
 fi
 if $exact_rf; then
   export SILMARIL_BMC_EXACT_RF_V1=rf.sexp
@@ -336,9 +346,15 @@ initial-result unsat-status sat-revalidated
 EXPECTED
   printf 'CAT source mutation controls passed: %s\n' "$out/cat-probes.txt"
 fi
+model_fixture_prefix=global-reader-branch-
+if $hb_projection; then
+  model_fixture_prefix=global-reader-branch-hb-projection-
+  sha256sum hb-readouts.txt >> outputs.sha256
+  cmp -- hb-readouts.txt "$root/tests/cerberus/fixtures/global-reader-branch-hb-projection-v1.txt"
+fi
 if $enumerator; then
   sha256sum enumerator.sexp >> outputs.sha256
-  cmp -- enumerator.sexp "$root/tests/cerberus/fixtures/global-reader-branch-enumerator-v1.sexp"
+  cmp -- enumerator.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}enumerator-v1.sexp"
   printf 'Same-model enumerator receipt matches the checked fixture: %s\n' "$out/enumerator.sexp"
 fi
 if $enum_probes; then
@@ -353,17 +369,17 @@ EXPECTED
 fi
 if $projected; then
   sha256sum projected.sexp >> outputs.sha256
-  cmp -- projected.sexp "$root/tests/cerberus/fixtures/global-reader-branch-projected-v1.sexp"
+  cmp -- projected.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}projected-v1.sexp"
   printf 'Same-model projected execution matches the checked fixture: %s\n' "$out/projected.sexp"
 fi
 if $return_join; then
   sha256sum return.sexp >> outputs.sha256
-  cmp -- return.sexp "$root/tests/cerberus/fixtures/global-reader-branch-return-v1.sexp"
+  cmp -- return.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}return-v1.sexp"
   printf 'Same-model return slice matches the checked fixture: %s\n' "$out/return.sexp"
 fi
 if $admission; then
   sha256sum admission.sexp >> outputs.sha256
-  cmp -- admission.sexp "$root/tests/cerberus/fixtures/global-reader-branch-admission-v1.sexp"
+  cmp -- admission.sexp "$root/tests/cerberus/fixtures/${model_fixture_prefix}admission-v1.sexp"
   printf 'Same-model shared valuation readouts match the checked fixture: %s\n' "$out/admission.sexp"
 fi
 if $projection_probes; then

@@ -57,6 +57,34 @@ Two extended captures matched byte for byte.
 - `global-reader-branch-hb-rows-v1.sexp` SHA-256: `c64f61054304d2a7a8d7d9481899c38c9c972cebd88e6a5ca45e6ac1f6f63b95`
 - `hb-rows-v1.patch` SHA-256: `fd47af7a9f9e7c6179d5d9af8db920580ca2e59ddd19caac08553302364c4965`
 
+## Strict same-iteration `hb` projection
+
+Apply `tools/cerberus-bmc/hb-projection-v1.patch` after the `--hb-rows`,
+enumerator, projected, return, and admission patches; rebuild and run
+`capture-typed-profile.sh --hb-projection OVERLAY NEW_OUTPUT_DIRECTORY`.
+The hook runs on the original model before extraction and before completing
+revalidation. It checks each selected root against the installed memory and
+pre-block solver slots by live AST identity, then reads its left-hand side and
+root with `Model.eval ... false`. An unassigned or non-Boolean result is not
+an edge value. The ordinary observers and assertions are unchanged.
+
+`Admission.HbProjection.check` joins the function and iteration to a checked
+queue and one `Admission.check` table. It checks all six guards, the complete
+typed active `po` and `asw` grids against that table, and exact active pair
+coverage for the CAT readouts. It checks strict equality of those bits to the
+CAT left-hand sides, and matches all 144 typed defining roots to the admission
+slice by solver ordinal before checking their strict truth. On this capture (function `484`, iteration
+`0`), the five active Events yield 100 reads. A strict rank and the checked
+active recurrence imply positive closure of the installed `sb | sw` bits
+via `closure_of_check`. This is a bounded result on supplied receipts; it is
+not an independent proof of capture authenticity, `eco`, `coh` equivalence,
+reverse model extension, or solver parity.
+
+SHA-256 for `hb-projection-v1.patch`:
+`528f3077b4243ae9aa8f43af596323dd2496cbfd410f2a33ab4453c87012cd2b`.
+SHA-256 for `global-reader-branch-hb-projection-v1.txt`:
+`bd91dffd5824c2f32669552d64740b56ba4a99302cc0ddabe3e55a6c3b959dac`.
+
 ## How the selected clauses exclude sources
 
 The following traces describe implication paths in the checked formulas. The Lean consequence theorem composes them with satisfaction in the shared valuation, using the guard decision to specialize result-read elimination to the yes arm for this fixture. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.
