@@ -28,6 +28,7 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admissio
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.EventProjection.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
@@ -633,6 +634,26 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let localW := fixed.witness w
   let some events := k.projectEvents links.exactLink | throw (IO.userError "admitted RF Event inventory join")
   let emb := events.equiv
+  -- Read every clock from the admitted table, including inactive Event 4.
+  -- This is a witness for the clock correspondence, not a candidate report.
+  let co := table.valuation.coClock
+  let clockW : BaseWitness.Witness _ := { localW with clock := fun v => co (emb.symm v).val }
+  let ⟨_, _, _, _, _, _, catSat, _⟩ := cert.1
+  if classified : ∀ i : Fin Branch.Rows, fixed.initial (emb i) = decide (i.val = 0) then
+    have checkedClocks (i : Fin Branch.Rows) :
+        BaseWitness.Witness.checkClock clockW fixed.initial (emb i) = true := by
+      have clockEq : clockW.clock (emb i) = co i.val := by simp [clockW]
+      obtain ⟨q, hq, _, hs, iffClock⟩ :=
+        CatSource.Semantics.coInit_checkClock_iff links.cat table.valuation emb clockW fixed.initial
+          i (classified i) clockEq
+      exact iffClock.mp (catSat q hq hs)
+    have _allVertices (v : _) : BaseWitness.Witness.checkClock clockW fixed.initial v = true := by
+      simpa using checkedClocks (emb.symm v)
+    unless (List.ofFn fun i : Fin Branch.Rows =>
+        table.get (wireName "co_clk!153") (Admission.eventVec i.val)) ==
+          ([0,1,1,2,2,1] : List Int).map (fun z => some (.int z)) do
+      throw (IO.userError "admitted co_init clock cells, including the inactive store")
+  else throw (IO.userError "admitted co_init initial-rank classification")
   -- An intentionally swapped embedding cannot realize the occurrence map.
   unless k.upstreamId (emb 5) != some 2 do
     throw (IO.userError "admitted RF swapped-read control")

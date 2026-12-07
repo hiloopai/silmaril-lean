@@ -3,6 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PointerSupport.Semantics.Thms
+import Silmaril.Cerberus.Bmc.BaseWitness.Thms
 meta import Mathlib.Tactic.IntervalCases
 
 public section
@@ -18,13 +19,11 @@ variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstrea
   {s : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture} {r : ExactRf.Capture}
   {l : ExactRf.Linked s m r} {c : Capture}
 
-/-- The selected template is a consequence of evaluation of the entire actual
-root, not a replacement assertion. -/
-theorem root (link : Linked l c) (v : Valuation) (h : Holds v c)
-    (tag : String) (i j : Nat)
+private theorem rootEval (link : Linked l c) (v : Valuation) (tag : String) (i j : Nat)
     (mem : (tag,i,j) ∈ keys.flatMap (fun (k,ps) => ps.map fun (i,j) => (k,i,j)))
     (installed : isMap tag = false) :
-    ∃ p, template c.rf.ast tag i j = some p ∧ evalTree v c p = some (.bool true) := by
+    ∃ e ∈ c.entries, e.ends = (tag,i,j) ∧ e.slots.isSome = true ∧
+      ∃ p, template c.rf.ast tag i j = some p ∧ eval v c e.term = evalTree v c p := by
   have hc := link.checked
   simp only [check, Bool.and_eq_true] at hc
   simp only [checkTrees, Bool.and_eq_true] at hc
@@ -44,13 +43,20 @@ theorem root (link : Linked l c) (v : Valuation) (h : Holds v c)
   cases ht : template c.rf.ast tag i j with
   | none => simp [ht] at hc
   | some p =>
-    refine ⟨p,rfl,?_⟩
+    refine ⟨⟨tag,i,j,slot,id⟩,he,rfl,hs,p,rfl,?_⟩
     have matched := hc.2
     simp only [ht, Option.any] at matched
-    have equality := evalMatchedWith (apply v) c.rf.ast 40 id p matched
-    change evalTreeWith (apply v) c.rf.ast 40 p = _
-    rw [← equality]
-    exact h _ he hs
+    exact evalMatchedWith (apply v) c.rf.ast 40 id p matched
+
+/-- The selected template is a consequence of evaluation of the entire actual
+root, not a replacement assertion. -/
+theorem root (link : Linked l c) (v : Valuation) (h : Holds v c)
+    (tag : String) (i j : Nat)
+    (mem : (tag,i,j) ∈ keys.flatMap (fun (k,ps) => ps.map fun (i,j) => (k,i,j)))
+    (installed : isMap tag = false) :
+    ∃ p, template c.rf.ast tag i j = some p ∧ evalTree v c p = some (.bool true) := by
+  obtain ⟨e, he, _, hs, p, hp, eq⟩ := rootEval link v tag i j mem installed
+  exact ⟨p, hp, eq.symm.trans (h e he hs)⟩
 
 private theorem manifest {tag : String} {ps : List Pair} {i j : Nat}
     (hp : (tag,ps) ∈ keys) (p : (i,j) ∈ ps) :
@@ -294,5 +300,38 @@ theorem positiveClock (ln : Linked l c) (v : Valuation) (h : Holds v c) (i : Nat
   · exact positiveOf v c 1 (by decide) (by decide) (root ln v h "clock" 1 1 (by decide) rfl)
   · exact positiveOf v c 3 (by decide) (by decide) (root ln v h "clock" 3 3 (by decide) rfl)
   · exact positiveOf v c 4 (by decide) (by decide) (root ln v h "clock" 4 4 (by decide) rfl)
+
+theorem clockRootEval (ln : Linked l c) (v : Valuation) (i : Fin Branch.Rows) :
+    ∃ e ∈ c.entries, e.ends = ("clock", i.val, i.val) ∧ e.slots.isSome = true ∧
+      eval v c e.term = some (.bool (if i.val = 0 then decide (v.coClock i.val = 0)
+        else decide (0 < v.coClock i.val))) := by
+  have mem : (i.val,i.val) ∈ (List.range 6).map (fun j => (j,j)) :=
+    List.mem_map.mpr ⟨i.val, List.mem_range.mpr i.isLt, rfl⟩
+  obtain ⟨e, he, ends, hs, p, hp, ev⟩ := rootEval ln v "clock" i.val i.val
+    (manifest (by decide) mem) rfl
+  refine ⟨e, he, ends, hs, ev.trans ?_⟩
+  rcases i with ⟨i, hi⟩
+  cases hz : zeroRef c.rf.ast with
+  | none => simp [template, hz] at hp
+  | some z =>
+    have lit := literalZero v hz 38
+    interval_cases i <;> simp [template, hz] at hp <;> subst p
+    all_goals
+      by_contra bad
+      cat_simp bad
+      rw [lit] at bad
+      cat_simp bad
+      simp at bad
+
+theorem clockRootCheck (ln : Linked l c) (v : Valuation) {n : Nat}
+    (e : Fin Branch.Rows ≃ Fin n) (w : BaseWitness.Witness n) (initial : Fin n → Bool)
+    (i : Fin Branch.Rows) (hi : initial (e i) = decide (i.val = 0))
+    (hw : w.clock (e i) = v.coClock i.val) :
+    ∃ q ∈ c.entries, q.ends = ("clock", i.val, i.val) ∧ q.slots.isSome = true ∧
+      (eval v c q.term = some (.bool true) ↔ w.checkClock initial (e i) = true) := by
+  obtain ⟨q,hq,ends,slots,ev⟩ := clockRootEval ln v i
+  refine ⟨q,hq,ends,slots,?_⟩
+  rw [ev, BaseWitness.checkClock_iff, hi, hw]
+  by_cases h : i.val = 0 <;> simp [h]
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics
