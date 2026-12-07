@@ -505,10 +505,22 @@ def castRef (G : GCEnv) (recur : Recur) (i v : Instr Loc) (t : ValType) : ElabM 
     unless ← castable G (← single v') r do fail loc "this value cannot be cast to the target type"
     return node i (.cast v' (.valtype t)) #[← fresh (.valtype it)]
 
+/-- The forms `construct?` claims: the allocations. This is a total syntactic dispatch, listing
+exactly the arms of `construct?` that return `some`; its fallback `_ => none` covers the rest.
+Check mode (`elabChecked?`) and `claim?` test it before entering the partial mutual block, so
+proofs can see that both decline every other form without evaluating `construct?`. `Compile/Lower/GC/Tests.lean` compares it with `construct?` on
+every recognized form and on non-construction forms. -/
+def constructForm : InstrDesc Loc → Bool
+  | .struct .. | .structDefault .. | .structDesc .. | .structDefaultDesc .. | .string ..
+  | .arraySegment .. | .array .. | .arrayDefault .. | .arrayFixed .. => true
+  | _ => false
+
 /-- The constructs whose ownership is decided by their syntax alone. -/
-partial def claim? (G : GCEnv) (recur : Recur) (i : Instr Loc) : Option (ElabM TypedInstr) :=
+def claim? (G : GCEnv) (recur : Recur) (i : Instr Loc) : Option (ElabM TypedInstr) :=
   let loc := i.info
-  match construct? G recur none i with
+  -- `construct?` (partial) claims exactly the `constructForm` forms, so it is entered only on
+  -- those; every other form goes to the arms below, as before. This keeps `claim?` total.
+  match (if constructForm i.desc then construct? G recur none i else none) with
   | some m => some m
   | none => match i.desc with
   | .null => some do return node i .null #[← fresh .null]
@@ -613,16 +625,6 @@ def elab? (G : GCEnv) (recur : Recur) (i : Instr Loc) : ElabM (Option TypedInstr
         return some (node i (.cast v' (.ascribed t)) #[← fresh (.valtype it)])
       | none => return none
     | _ => return none
-
-/-- The forms `construct?` claims: the allocations. This is a total syntactic dispatch, listing
-exactly the arms of `construct?` that return `some`; its fallback `_ => none` covers the rest.
-Check mode tests it before entering the partial mutual block, so proofs can see that check mode
-declines every other form. `Compile/Lower/GC/Tests.lean` compares it with `construct?` on
-every recognized form and on non-construction forms. -/
-def constructForm : InstrDesc Loc → Bool
-  | .struct .. | .structDefault .. | .structDesc .. | .structDefaultDesc .. | .string ..
-  | .arraySegment .. | .array .. | .arrayDefault .. | .arrayFixed .. => true
-  | _ => false
 
 /-- A construction where a value of type `e` is expected; `none` if `i` is not one. Forms that
 are not constructions (`constructForm`) are declined without entering `construct?`. -/
