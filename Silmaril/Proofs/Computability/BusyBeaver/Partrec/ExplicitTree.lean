@@ -1,0 +1,263 @@
+module
+
+public import Silmaril.Computability.BusyBeaver.Partrec.Explicit.Tree.Defs
+public import Silmaril.Proofs.Computability.BusyBeaver.Partrec.Explicit
+import Init.Omega
+
+public section
+
+namespace Silmaril.Proofs.Computability.BusyBeaver.PartrecCode
+
+open Nat.Partrec (Code)
+open Silmaril.Computability.BusyBeaver.PartrecCode
+
+/-- Read a stack code. -/
+def decList (n : Nat) : List Nat :=
+  if h : n = 0 then [] else
+    have : (n - 1).unpair.2 < n := Nat.lt_of_le_of_lt (Nat.unpair_right_le _) (by omega)
+    (n - 1).unpair.1 :: decList (n - 1).unpair.2
+termination_by n
+
+theorem encList_decList (n : Nat) : encList (decList n) = n := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rw [decList]
+    split
+    · subst n; rfl
+    · rename_i h
+      have lt : (n - 1).unpair.2 < n := Nat.lt_of_le_of_lt (Nat.unpair_right_le _) (by omega)
+      simp only [encList, ih _ lt, Nat.pair_unpair]
+      omega
+
+theorem decList_encList (l : List Nat) : decList (encList l) = l := by
+  induction l with
+  | nil => simp [decList, encList]
+  | cons a l ih => rw [decList]; simp [encList, ih]
+
+private def parityFn (x : Nat) : Nat :=
+  if x.unpair.2.unpair.2.unpair.1 = 1 then Nat.pair 0 (x.unpair.2.unpair.2.unpair.2 + 1)
+  else Nat.pair (x.unpair.2.unpair.2.unpair.1 + 1) x.unpair.2.unpair.2.unpair.2
+
+private theorem parityFn_iter (n : Nat) :
+    precFn (fun _ => 0) parityFn 0 n = Nat.pair (n % 2) (n / 2) := by
+  induction n with
+  | zero => rw [precFn_zero]; rfl
+  | succ n ih =>
+    rw [precFn_succ, ih, parityFn]
+    simp only [Nat.unpair_pair]
+    by_cases h : n % 2 = 1
+    · simp only [h, ite_true]
+      congr 1 <;> omega
+    · simp only [h, ite_false]
+      congr 1 <;> omega
+
+theorem divMod2_eval (n : Nat) : divMod2.eval n = Part.some (Nat.pair (n % 2) (n / 2)) := by
+  have r := comp_eval left_eval recValue_eval
+  have q := comp_eval right_eval recValue_eval
+  have step : ∀ x, (ifZero (call₂ dist (Code.left.comp recValue) (.const 1))
+      (Code.zero.pair (Code.succ.comp (Code.right.comp recValue)))
+      ((Code.succ.comp (Code.left.comp recValue)).pair (Code.right.comp recValue))).eval x =
+      Part.some (parityFn x) := fun x => by
+    refine (ifZero_eval (call₂_eval dist_eval r (Code.eval_const 1))
+      (pair_eval zero_eval (comp_eval succ_eval q)) (pair_eval (comp_eval succ_eval r) q) x).trans ?_
+    apply congrArg Part.some
+    simp only [Nat.unpair_pair, parityFn]
+    by_cases h : x.unpair.2.unpair.2.unpair.1 = 1
+    · simp [h]
+    · have h1 : (x.unpair.2.unpair.2.unpair.1 - 1) + (1 - x.unpair.2.unpair.2.unpair.1) ≠ 0 := by
+        omega
+      simp only [h, h1, ite_false]
+  rw [divMod2, iterate_eval (f := fun _ => 0) (Code.eval_const 0) step]
+  exact congrArg Part.some (parityFn_iter n)
+
+/-- Encode a machine configuration. -/
+def encConfig (c : List Nat × List Nat) : Nat := Nat.pair (encList c.1) (encList c.2)
+
+/-- Read a machine configuration. -/
+def decConfig (x : Nat) : List Nat × List Nat := (decList x.unpair.1, decList x.unpair.2)
+
+theorem encConfig_decConfig (x : Nat) : encConfig (decConfig x) = x := by
+  simp [encConfig, decConfig, encList_decList]
+
+@[simp] theorem decConfig_encConfig (c : List Nat × List Nat) : decConfig (encConfig c) = c := by
+  simp [encConfig, decConfig, decList_encList]
+
+section Machine
+
+variable {expand combine : Code} {E C : Nat → List Nat → List Nat}
+
+theorem treeStepCode_eval
+    (hexp : ∀ q w, expand.eval (Nat.pair q (encList w)) = Part.some (encList (E q w)))
+    (hcomb : ∀ q v, combine.eval (Nat.pair q (encList v)) = Part.some (encList (C q v)))
+    (x : Nat) :
+    (treeStepCode expand combine).eval x = Part.some (encConfig (treeStep E C (decConfig x))) := by
+  have hexp' : ∀ y, expand.eval y = Part.some (encList (E y.unpair.1 (decList y.unpair.2))) := by
+    intro y
+    conv_lhs => rw [← Nat.pair_unpair y, ← encList_decList y.unpair.2]
+    exact hexp _ _
+  have hcomb' : ∀ y, combine.eval y = Part.some (encList (C y.unpair.1 (decList y.unpair.2))) := by
+    intro y
+    conv_lhs => rw [← Nat.pair_unpair y, ← encList_decList y.unpair.2]
+    exact hcomb _ _
+  obtain ⟨c, rfl⟩ : ∃ c, x = encConfig c := ⟨decConfig x, (encConfig_decConfig x).symm⟩
+  have work := left_eval
+  have item := comp_eval left_eval (comp_eval pred_eval work)
+  have rest := comp_eval right_eval (comp_eval pred_eval work)
+  have parity := comp_eval left_eval (comp_eval divMod2_eval item)
+  have half := comp_eval right_eval (comp_eval divMod2_eval item)
+  refine (ifZero_eval work Code.eval_id (ifZero_eval parity
+    (pair_eval (comp_eval hexp' (pair_eval half rest)) right_eval)
+    (pair_eval rest (comp_eval hcomb' (pair_eval half right_eval)))) (encConfig c)).trans ?_
+  apply congrArg Part.some
+  rw [decConfig_encConfig]
+  obtain ⟨w, v⟩ := c
+  cases w with
+  | nil => simp [encConfig, encList, treeStep]
+  | cons item w =>
+    simp only [encConfig, encList, Nat.unpair_pair, Nat.add_sub_cancel, decList_encList,
+      Nat.add_one_ne_zero, ite_false, treeStep]
+    by_cases h : item % 2 = 0 <;> simp [h]
+
+theorem treeRunCode_eval
+    (hexp : ∀ q w, expand.eval (Nat.pair q (encList w)) = Part.some (encList (E q w)))
+    (hcomb : ∀ q v, combine.eval (Nat.pair q (encList v)) = Part.some (encList (C q v)))
+    (q t : Nat) :
+    (treeRunCode expand combine).eval (Nat.pair q t) =
+      Part.some (encConfig ((treeStep E C)^[t] ([2 * q], []))) := by
+  have base : ∀ y, ((Code.succ.comp ((call₂ add Code.id Code.id).pair .zero)).pair .zero).eval y =
+      Part.some (encConfig ([2 * y], [])) := fun y => by
+    rw [pair_eval (comp_eval succ_eval (pair_eval (call₂_eval add_eval' Code.eval_id Code.eval_id)
+      zero_eval)) zero_eval]
+    simp [encConfig, encList]
+    omega
+  rw [treeRunCode, prec_eval base (comp_eval (treeStepCode_eval hexp hcomb) recValue_eval)]
+  congr 1
+  induction t with
+  | zero => rw [precFn_zero]; rfl
+  | succ t ih =>
+    rw [precFn_succ, ih, Function.iterate_succ_apply']
+    simp
+
+end Machine
+
+section Semantics
+
+variable {kids : Nat → List Nat} {comb : Nat → List Nat → Nat} {f m : Nat → Nat}
+
+theorem treeStep_run (hf : ∀ q, f q = comb q ((kids q).map f))
+    (hm : ∀ q, ∀ c ∈ kids q, m c < m q) (q : Nat) :
+    ∀ rest vals, ∃ N, (treeStep (treeExpand kids) (treeCombine kids comb))^[N]
+      (2 * q :: rest, vals) = (rest, f q :: vals) := by
+  induction q using (measure m).wf.induction with
+  | _ q ih =>
+    intro rest vals
+    have children : ∀ cs : List Nat, (∀ c ∈ cs, m c < m q) → ∀ w vs, ∃ N,
+        (treeStep (treeExpand kids) (treeCombine kids comb))^[N] (cs.map (2 * ·) ++ w, vs) =
+          (w, (cs.map f).reverse ++ vs) := by
+      intro cs
+      induction cs with
+      | nil => intro _ w vs; exact ⟨0, rfl⟩
+      | cons c cs ihs =>
+        intro small w vs
+        obtain ⟨N₁, h₁⟩ := ih c (small c (List.mem_cons_self ..)) (cs.map (2 * ·) ++ w) vs
+        obtain ⟨N₂, h₂⟩ := ihs (fun d hd => small d (List.mem_cons_of_mem _ hd)) w (f c :: vs)
+        refine ⟨N₁ + N₂, ?_⟩
+        rw [Nat.add_comm, Function.iterate_add_apply]
+        simp only [List.map_cons, List.cons_append] at h₁ ⊢
+        rw [h₁, h₂]
+        simp
+    obtain ⟨N, h⟩ := children (kids q) (hm q) ((2 * q + 1) :: rest) vals
+    refine ⟨1 + (N + 1), ?_⟩
+    rw [Function.iterate_add_apply, Function.iterate_add_apply]
+    have first : (treeStep (treeExpand kids) (treeCombine kids comb))^[1] (2 * q :: rest, vals) =
+        ((kids q).map (2 * ·) ++ (2 * q + 1) :: rest, vals) := by
+      simp [treeStep, treeExpand]
+    rw [first, h]
+    have last : (2 * q + 1) % 2 ≠ 0 := by omega
+    have half : (2 * q + 1) / 2 = q := by omega
+    simp only [Function.iterate_one, treeStep, last, half, ite_false, treeCombine]
+    have len : ((kids q).map f).reverse.length = (kids q).length := by simp
+    rw [← len, List.take_left, List.drop_left, List.reverse_reverse, ← hf]
+
+theorem rfind'_eval_pair {ct : Code} {t : Nat → Nat} (ht : ∀ x, ct.eval x = Part.some (t x))
+    (a : Nat) : (Code.rfind' ct).eval (Nat.pair a 0) =
+      Nat.rfind (fun n => Part.some (decide (t (Nat.pair a n) = 0)) : Nat →. Bool) := by
+  show (Nat.unpaired fun a m => (Nat.rfind fun n => (fun m => decide (m = 0)) <$>
+      ct.eval (Nat.pair a (n + m))).map (· + m)) (Nat.pair a 0) = _
+  simp only [Nat.unpaired, Nat.unpair_pair, Nat.add_zero, ht]
+  have total : ∀ n, ((fun m => decide (m = 0)) <$> Part.some (t (Nat.pair a n)) : Part Bool) =
+      Part.some (decide (t (Nat.pair a n) = 0)) := fun n => rfl
+  simp only [total]
+  exact Part.map_id' (fun _ => rfl) _
+
+theorem comp_some {cf cg : Code} {f : Nat → Nat} {x y : Nat}
+    (hf : ∀ z, cf.eval z = Part.some (f z)) (hg : cg.eval x = Part.some y) :
+    (cf.comp cg).eval x = Part.some (f y) := by
+  show (cg.eval x).bind (fun z => cf.eval z) = _
+  rw [hg, Part.bind_some, hf]
+
+theorem encList_eq_zero {l : List Nat} : encList l = 0 ↔ l = [] := by
+  cases l <;> simp [encList]
+
+theorem treeStep_nil {E C : Nat → List Nat → List Nat} (vals : List Nat) (n : Nat) :
+    (treeStep E C)^[n] ([], vals) = ([], vals) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [Function.iterate_succ_apply, show treeStep E C ([], vals) = ([], vals) from rfl, ih]
+
+theorem treeRec_eval {expand combine : Code} (hf : ∀ q, f q = comb q ((kids q).map f))
+    (hm : ∀ q, ∀ c ∈ kids q, m c < m q)
+    (hexp : ∀ q w, expand.eval (Nat.pair q (encList w)) =
+      Part.some (encList (treeExpand kids q w)))
+    (hcomb : ∀ q v, combine.eval (Nat.pair q (encList v)) =
+      Part.some (encList (treeCombine kids comb q v)))
+    (q : Nat) : (treeRec expand combine).eval q = Part.some (f q) := by
+  let step := treeStep (treeExpand kids) (treeCombine kids comb)
+  have run := treeRunCode_eval hexp hcomb
+  obtain ⟨N, hN⟩ := treeStep_run (kids := kids) (comb := comb) hf hm q [] []
+  have halted : ∀ x, (Code.left.comp (treeRunCode expand combine)).eval x =
+      Part.some (encList (step^[x.unpair.2] ([2 * x.unpair.1], [])).1) := fun x => by
+    rw [comp_eval left_eval (g := fun x => encConfig (step^[x.unpair.2] ([2 * x.unpair.1], [])))]
+    · simp [encConfig]
+    · intro y
+      conv_lhs => rw [← Nat.pair_unpair y]
+      exact run _ _
+  have exists_halt : ∃ n, (step^[n] ([2 * q], [])).1 = [] := ⟨N, by rw [hN]⟩
+  let t0 := Nat.find exists_halt
+  have time : (Code.rfind' (Code.left.comp (treeRunCode expand combine))).eval (Nat.pair q 0) =
+      Part.some t0 := by
+    rw [rfind'_eval_pair halted]
+    simp only [Nat.unpair_pair]
+    apply Part.eq_some_iff.2
+    refine (Nat.mem_rfind (p := fun n => Part.some (decide (encList (step^[n] ([2 * q], [])).1 = 0)))).2
+      ⟨?_, fun {k} lt => ?_⟩
+    · simpa [encList_eq_zero] using Nat.find_spec exists_halt
+    · simpa [encList_eq_zero] using Nat.find_min exists_halt lt
+  have final : step^[t0] ([2 * q], []) = ([], [f q]) := by
+    have spec := Nat.find_spec exists_halt
+    have le : t0 ≤ N := Nat.find_min' exists_halt (by rw [hN])
+    obtain ⟨vals, hv⟩ : ∃ vals, step^[t0] ([2 * q], []) = ([], vals) :=
+      ⟨_, Prod.ext spec rfl⟩
+    have := hN
+    rw [show N = (N - t0) + t0 by omega, Function.iterate_add_apply, hv, treeStep_nil] at this
+    rw [hv, this]
+  have timeAt : ((Code.rfind' (Code.left.comp (treeRunCode expand combine))).comp
+      (Code.id.pair .zero)).eval q = Part.some t0 := by
+    show ((Code.id.pair Code.zero).eval q).bind (fun y => (Code.rfind' _).eval y) = _
+    rw [pair_eval Code.eval_id zero_eval q, Part.bind_some, time]
+  have pairTime : (Code.id.pair ((Code.rfind' (Code.left.comp (treeRunCode expand combine))).comp
+      (Code.id.pair .zero))).eval q = Part.some (Nat.pair q t0) := by
+    show Nat.pair <$> Code.id.eval q <*> _ = _
+    rw [Code.eval_id, timeAt]
+    simp [Seq.seq]
+  have outer : ((treeRunCode expand combine).comp (Code.id.pair
+      ((Code.rfind' (Code.left.comp (treeRunCode expand combine))).comp
+        (Code.id.pair .zero)))).eval q = Part.some (encConfig ([], [f q])) := by
+    show ((Code.id.pair _).eval q).bind (fun y => (treeRunCode expand combine).eval y) = _
+    rw [pairTime, Part.bind_some, run, final]
+  rw [treeRec, comp_some left_eval (comp_some pred_eval (comp_some right_eval outer))]
+  simp [encConfig, encList]
+
+end Semantics
+
+end Silmaril.Proofs.Computability.BusyBeaver.PartrecCode

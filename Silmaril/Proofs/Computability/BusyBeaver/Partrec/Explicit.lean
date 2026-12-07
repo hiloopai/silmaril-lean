@@ -15,6 +15,13 @@ def precFn (f g : Nat → Nat) (a : Nat) : Nat → Nat
   | 0 => f a
   | k + 1 => g (Nat.pair a (Nat.pair k (precFn f g a k)))
 
+theorem precFn_zero (f g : Nat → Nat) (a : Nat) : precFn f g a 0 = f a := by
+  rw [precFn]
+
+theorem precFn_succ (f g : Nat → Nat) (a k : Nat) :
+    precFn f g a (k + 1) = g (Nat.pair a (Nat.pair k (precFn f g a k))) := by
+  rw [precFn]
+
 theorem comp_eval {cf cg : Code} {f g : Nat → Nat} (hf : ∀ x, cf.eval x = Part.some (f x))
     (hg : ∀ x, cg.eval x = Part.some (g x)) (x : Nat) :
     (cf.comp cg).eval x = Part.some (f (g x)) := by
