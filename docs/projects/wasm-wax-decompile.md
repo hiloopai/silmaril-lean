@@ -1965,6 +1965,26 @@ The block step goes through the control lane, which is first in `lanesWith`:
 Not covered: elaboration (`Param/BTreeElab`, another lane) and the located driver wrapper that
 discharges `Task.lowerBT` from the two.
 
+### The located lowering driver for `BTree` (`BTreeLowerAt`)
+
+`lowerBT_of (t e) (hr : e.NoRot = true) (hd : e.depth + 2 ≤ Lower.dispatchFuel) :
+Task.lowerBT t e` proves that production `Lower.lowerModule` returns exactly `btLowered t e` on
+every module `SameUpToLoc` the decompiled AST `bAst t e`.
+
+The bound `hd` is shared by both production dispatchers. It gives elaboration's
+`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. The bound is real: both
+dispatchers stop at fuel `100000`.
+
+The proof composes:
+
+* the shell and location inversion `sameUpToLoc_boundModuleAst_iff`;
+* production elaboration at the located signature, with `LowTyped` (`elabFuncWith_bTree_lowTyped`,
+  #9459);
+* typed-body lowering from the canonical entry bindings (`lowerWith_bTree`, #9455);
+* the located driver `lowerModule_boundModuleAstAt_of`.
+
+The output is identified with `btLowered` under the identity type-name remap.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
