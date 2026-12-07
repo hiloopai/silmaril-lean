@@ -59,7 +59,7 @@ private def expectedRows (group : Nat) : List Row :=
 #guard readFileRowGroup {} v1 ordinal payload 1 = .ok (expectedRows 1)
 
 #guard match readFileOrdered {} extraColumnV1 ordinal payload with
-  | .error _ => True
+  | .error (.inr (.schemaLength 4)) => True
   | _ => False
 
 #guard match openFileOrdered {} v1 payload ordinal with
