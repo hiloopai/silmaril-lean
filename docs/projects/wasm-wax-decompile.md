@@ -1715,6 +1715,13 @@ source steps are ports of the `OpTree` ones:
 The `OpTree` lexing helpers are reused read-only. Statement, function and module composition
 (a declared-local profile whose operands read declared locals) are next.
 
+### `Task.lowerTree` with rotations (`TreeLowerRot`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.TreeLowerRot` removes the rotation-free restriction of
+`lowerTree_of`. `OpTree.toC` keeps the Wax expression and the lowered code (`OpTree.wax_toC`,
+`OpTree.tcode_toC`), so `lowerCTree_of` gives `lowerTree_of_depth`: `Task.lowerTree t e` for every
+operator tree whose embedding has elaboration depth at most `99998`.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
