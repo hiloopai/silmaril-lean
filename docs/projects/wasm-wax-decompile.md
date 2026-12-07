@@ -1702,6 +1702,14 @@ embedding has elaboration depth at most `99998`:
 
 Byte-level entry and explicit `return` bodies are not covered here.
 
+### Declared locals read as operands (`LFn`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.LFn` is a `DFn`-like profile whose writes and result
+are `LTree (2 + nl)`: trees that read any parameter or declared local. `decompile_l` gives
+production decompile of `lMod f` with no hypothesis beyond the profile, and `ast_l` identifies
+the AST as the two-parameter `run` module over `lStmts f` (declarations, writes, value). Render
+and parse of the body are next. `DFn`, `OpTree` and `BoundBodyParse` are unchanged.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
