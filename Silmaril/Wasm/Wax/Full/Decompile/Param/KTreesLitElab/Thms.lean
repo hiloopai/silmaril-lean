@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.Defs
 public import Silmaril.Wasm.Wax.Full.Elab.Registry.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerDriverI64.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesLitElab
 
 /-! # Literal leaves and flexible cells in production elaboration
@@ -21,6 +22,11 @@ These steps let `KTreesBodyElab` cover literals. All of them are about productio
 * `elabCheckedAt_flex`: check position sets a flexible operand's root to `T`.
 * `checkValues_flex`: the function end's result check does the same.
 * `storeInvS_nil`: with no exceptions, `StoreInvS` is `StoreInv`.
+* `elabAt_i64Lit_cast`: the `i64` ascription step on its own, at an arbitrary state. If the inner
+  literal `intLitAt64 b …` elaborates at fuel `n` to a single cell holding `.number` or
+  `.largeInt`, then `i64LitAt b …` at fuel `n + 1` returns the typed cast. The literal's root is
+  set to `i64`, and one fresh `i64` result cell is made.
+* `kLitAt_i64`: the located `i64` literal `kLitAt .i64 b …` is `i64LitAt b …`.
 -/
 
 @[expose] public section
@@ -93,5 +99,23 @@ theorem checkValues_flex (h : Hooks) (loc : Loc) (v r : Nat) (T : IValType)
     ((checkValues h loc #[v] #[r]).run env).run s =
       .ok ((), { s with store := s.store.set v (.valtype T) }) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.checkValues_flex h loc v r T hT env s hr hv
+
+/-- **The `i64` ascription step**, at an arbitrary state: no lane claims the cast, and
+`typeConversion` sets the literal's root to `i64` and makes the result cell. -/
+theorem elabAt_i64Lit_cast (fr : List (String × String × Bool)) (n : Nat) (b : BitVec 64)
+    (lo lop li lc : Loc) (env : ModuleEnv) (s s1 : State) (v' : TypedInstr) (c : Nat)
+    (hv : ((elabAt (configWith fr false) n (intLitAt64 b lo lop li)).run env).run s = .ok (v', s1))
+    (hc : v'.info.cells = #[c])
+    (ht : s1.store.get c = .number ∨ s1.store.get c = .largeInt) :
+    ((elabAt (configWith fr false) (n + 1) (i64LitAt b lo lop li lc)).run env).run s =
+      .ok (.mk (.cast v' (.ascribed .i64)) ⟨#[s1.store.nodes.size], lc⟩ {},
+        { s1 with store := ((s1.store.set c (.valtype i64)).make (.valtype i64)).2 }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.elabAt_i64Lit_cast fr n b lo lop li lc env s
+    s1 v' c hv hc ht
+
+/-- The located `i64` literal is `i64LitAt`. -/
+theorem kLitAt_i64 (b : BitVec 64) (lo lop li lc : Loc) :
+    kLitAt .i64 b lo lop li lc = i64LitAt b lo lop li lc :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.kLitAt_i64 b lo lop li lc
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
