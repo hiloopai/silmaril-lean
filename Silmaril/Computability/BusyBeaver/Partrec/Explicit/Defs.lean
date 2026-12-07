@@ -1,0 +1,56 @@
+module
+
+public import Mathlib.Computability.PartrecCode
+
+/-! # Explicit numerical codes
+
+These are concrete `Nat.Partrec.Code` terms, written as data. Their evaluation lemmas are in
+the corresponding `Thms` module. Binary operations read a Mathlib pair `Nat.pair a b`.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Computability.BusyBeaver.PartrecCode
+
+open Nat.Partrec (Code)
+
+/-- Apply a code to the pair of two computed values. -/
+def call₂ (f a b : Code) : Code := f.comp (a.pair b)
+
+/-- Primitive recursion on the input itself, with argument zero. -/
+def iterate (base step : Code) : Code := (Code.prec base step).comp (Code.zero.pair Code.id)
+
+/-- The recursion value inside a `prec` step, which reads `pair a (pair y ih)`. -/
+def recValue : Code := Code.right.comp .right
+
+/-- The counter inside a `prec` step. -/
+def recIndex : Code := Code.left.comp .right
+
+def pred : Code := iterate .zero recIndex
+def add : Code := .prec .id (Code.succ.comp recValue)
+def sub : Code := .prec .id (pred.comp recValue)
+def mul : Code := .prec .zero (call₂ add recValue .left)
+
+/-- Zero exactly when the two components agree. -/
+def dist : Code := call₂ add sub (sub.comp (Code.right.pair .left))
+
+/-- One minus the input, truncated at zero. -/
+def isZero : Code := call₂ sub (.const 1) .id
+
+/-- Evaluate `yes` when `test` returns zero and `no` otherwise. -/
+def ifZero (test yes no : Code) : Code :=
+  call₂ add (call₂ mul yes (isZero.comp test)) (call₂ mul no (isZero.comp (isZero.comp test)))
+
+/-- Count remainder and quotient by `32` on `pair remainder quotient`. -/
+def divModStep : Code :=
+  ifZero (call₂ dist (Code.left.comp recValue) (.const 31))
+    (Code.zero.pair (Code.succ.comp (Code.right.comp recValue)))
+    ((Code.succ.comp (Code.left.comp recValue)).pair (Code.right.comp recValue))
+
+/-- Return `pair (n % 32) (n / 32)`. -/
+def divMod32 : Code := iterate (.const 0) divModStep
+
+/-- Search on argument zero for the first input at which the test returns zero. -/
+def searchZero (test : Code) : Code := .rfind' (test.comp .right)
+
+end Silmaril.Computability.BusyBeaver.PartrecCode

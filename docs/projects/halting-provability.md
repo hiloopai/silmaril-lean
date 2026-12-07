@@ -178,12 +178,22 @@ refutability. `partrec_refutationSearch` proves it partial recursive without pre
 halts exactly when native scoped ZFC derives bottom.
 [Minimization and table theorems](../../Silmaril/Computability/BusyBeaver/ZFC/Thms.lean) · [Uniform Partrec reduction](../../Silmaril/Computability/BusyBeaver/Uniform/Thms.lean) · [PR #6097](https://github.com/hiloopai/silmaril-lean/pull/6097)
 
+Explicit codes for the arithmetic, the `32 * payload + tag` framing, zero tests and
+minimization have proved evaluation lemmas.
+[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+
 These results differ in what they provide:
 
 - **Existential table.** The table theorem is a Lean existence statement. It names no
   table and gives no state count.
 - **Explicit table bytes.** Concrete bytes need an explicit `Nat.Partrec.Code` for the
-  search, compiled through #6146. The repository does not construct this code.
+  search, compiled through #6146. `RefutationTestCode` is the remaining data: a concrete
+  code returning zero exactly on codes accepted by `Godel.coding.check`. Given such a value,
+  `searchCode` is its explicit minimization, `searchCode_eval` equates its evaluation with
+  `refutationSearch 0`, and `searchTable_halts` states that the compiled table halts
+  exactly when native scoped ZFC derives bottom. No value of `RefutationTestCode` is
+  constructed yet. The `Primrec` proofs above are propositions, so no code can be
+  extracted from them.
 - **Published Wade table.** The Wade ZF549 and ZF192 fixtures implement a different proof
   checker. No theorem relates their halting to this certificate coding.
 - **Internal arithmetization.** Effectiveness of the check is a fact in Lean's metatheory.
