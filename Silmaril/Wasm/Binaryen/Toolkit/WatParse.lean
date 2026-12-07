@@ -145,6 +145,9 @@ def parseInstructionsFuel? : Nat → List SExp → (p : CanonicalPolicy := {}) �
       pure (.globalSet (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
   | fuel + 1, .atom (.sym "call") :: arg :: rest, p => do
       pure (.call (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
+  | fuel + 1, .atom (.sym "return_call") :: arg :: rest, p => do
+      -- Direct tail call, printed by the canonical builder as `return_call N`.
+      pure (.returnCall (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
   | fuel + 1, .atom (.sym "br") :: arg :: rest, p => do
       pure (.br (← parseIndex? arg) :: (← parseInstructionsFuel? fuel rest p))
   | fuel + 1, .atom (.sym "br_if") :: arg :: rest, p => do
