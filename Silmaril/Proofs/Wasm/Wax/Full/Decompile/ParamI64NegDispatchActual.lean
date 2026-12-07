@@ -9,7 +9,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 
-theorem elabDescWith_neg_numeric_arg_local
+private theorem elabDescWith_neg_numeric_arg_local
     (cfg : Config) (rec : Instr Loc → ElabM TypedInstr)
     (chk : IValType → Instr Loc → ElabM TypedInstr)
     (env : ModuleEnv) (s s1 : State) (v' : TypedInstr)
