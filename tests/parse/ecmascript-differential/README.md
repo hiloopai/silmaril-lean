@@ -69,6 +69,7 @@ Both parsers' trees are printed in the S-expression format of
   normalizer's shapes that Silmaril still rejects, keyed by Silmaril's error.
   Each group is a documented profile choice (for example `await` as a Script
   identifier, HTML-like comments, escaped identifiers).
+- `test262.byDirectory` gives negative/positive totals per configured directory.
 - `test262.positive.acornRejects` lists positive Test262 tests that the oracle
   itself rejects (for example `import defer`/`import source` proposals).
 

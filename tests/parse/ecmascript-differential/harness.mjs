@@ -138,6 +138,8 @@ function report(work, update) {
     commit: CONFIG.test262.commit, directories: CONFIG.test262.directories, skipped: test262Skipped,
     negative: { total: 0, leanRejects: 0, leanAccepts: [], acornAccepts: [] },
     positive: { total: 0, leanAccepts: 0, acornRejects: [] },
+    byDirectory: Object.fromEntries(CONFIG.test262.directories.map(d =>
+      [d, { negative: 0, negativeLeanRejects: 0, positive: 0, positiveLeanAccepts: 0 }])),
   };
   cases.forEach((c, i) => {
     const s = (suites[c.suite] ??= newSuite());
@@ -174,6 +176,9 @@ function report(work, update) {
       if (leanExpected ? line !== leanExpected : leanOk) normalization.leanSideFailures.push(c.id);
     }
     if (c.suite === 'test262') {
+      const dir = t262.byDirectory[CONFIG.test262.directories.find(d => c.id.startsWith(d + '/'))];
+      if (c.expect === 'reject') { dir.negative++; if (!leanOk) dir.negativeLeanRejects++; }
+      else { dir.positive++; if (leanOk) dir.positiveLeanAccepts++; }
       if (c.expect === 'reject') {
         t262.negative.total++;
         if (leanOk) t262.negative.leanAccepts.push(c.id); else t262.negative.leanRejects++;

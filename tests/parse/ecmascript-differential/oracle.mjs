@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
 const acornDir = process.env.ACORN_DIR;
 if (!acornDir) throw new Error('ACORN_DIR is not set (run.sh sets it)');
-export const acorn = createRequire(path.join(acornDir, 'package.json'))('acorn');
+export const acorn = createRequire(path.resolve(acornDir, 'package.json'))('acorn');
 if (acorn.version !== CONFIG.oracle.version) {
   throw new Error(`acorn ${acorn.version} is not the pinned ${CONFIG.oracle.version}`);
 }

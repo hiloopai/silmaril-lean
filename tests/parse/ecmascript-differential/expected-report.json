@@ -130,6 +130,80 @@
     "test/language/expressions/dynamic-import/syntax/valid/top-level-import-source-empty-str-is-valid-assign-expr.js",
     "test/language/expressions/dynamic-import/syntax/valid/top-level-import-source-script-code-valid.js"
    ]
+  },
+  "byDirectory": {
+   "test/language/asi": {
+    "negative": 35,
+    "negativeLeanRejects": 35,
+    "positive": 67,
+    "positiveLeanAccepts": 44
+   },
+   "test/language/expressions/arrow-function/syntax": {
+    "negative": 25,
+    "negativeLeanRejects": 25,
+    "positive": 14,
+    "positiveLeanAccepts": 9
+   },
+   "test/language/expressions/assignment": {
+    "negative": 89,
+    "negativeLeanRejects": 89,
+    "positive": 316,
+    "positiveLeanAccepts": 35
+   },
+   "test/language/expressions/await": {
+    "negative": 3,
+    "negativeLeanRejects": 3,
+    "positive": 19,
+    "positiveLeanAccepts": 10
+   },
+   "test/language/expressions/coalesce": {
+    "negative": 4,
+    "negativeLeanRejects": 4,
+    "positive": 20,
+    "positiveLeanAccepts": 19
+   },
+   "test/language/expressions/dynamic-import/syntax": {
+    "negative": 340,
+    "negativeLeanRejects": 340,
+    "positive": 174,
+    "positiveLeanAccepts": 81
+   },
+   "test/language/expressions/exponentiation": {
+    "negative": 7,
+    "negativeLeanRejects": 7,
+    "positive": 37,
+    "positiveLeanAccepts": 9
+   },
+   "test/language/expressions/new": {
+    "negative": 0,
+    "negativeLeanRejects": 0,
+    "positive": 59,
+    "positiveLeanAccepts": 18
+   },
+   "test/language/module-code": {
+    "negative": 166,
+    "negativeLeanRejects": 166,
+    "positive": 433,
+    "positiveLeanAccepts": 267
+   },
+   "test/language/statements/const/syntax": {
+    "negative": 18,
+    "negativeLeanRejects": 18,
+    "positive": 7,
+    "positiveLeanAccepts": 1
+   },
+   "test/language/statements/let/syntax": {
+    "negative": 19,
+    "negativeLeanRejects": 19,
+    "positive": 11,
+    "positiveLeanAccepts": 1
+   },
+   "test/language/statements/try": {
+    "negative": 27,
+    "negativeLeanRejects": 27,
+    "positive": 167,
+    "positiveLeanAccepts": 61
+   }
   }
  },
  "suites": {
