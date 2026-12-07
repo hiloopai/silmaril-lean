@@ -55,3 +55,12 @@ private meta def fixture (suffix : String) :=
   let movedAddress := {g with ast := {g.ast with terms := g.ast.terms.set! 163 (.app 67 [164])}}
   unless !Ordered.projectedEqExceptObservedAddresses {p with executions := [movedAddress]} p do
     throw (IO.userError "moved address position accepted")
+  unless Ordered.coCapturedJoin o p do
+    throw (IO.userError "co-captured join rejected")
+  let shifted := {g with ast := {g.ast with
+    terms := (g.ast.terms.set! 163 (.int 7)).set! 166 (.int 10)}}
+  unless Ordered.projectedEqExceptObservedAddresses {p with executions := [shifted]} p do
+    throw (IO.userError "joint address shift rejected")
+  let unrelated := {g with ast := {g.ast with terms := g.ast.terms.set! 32 (.int 1)}}
+  unless !Ordered.projectedEqExceptObservedAddresses {p with executions := [unrelated]} p do
+    throw (IO.userError "unrelated integer accepted")

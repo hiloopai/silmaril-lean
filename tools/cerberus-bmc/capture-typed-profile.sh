@@ -477,8 +477,12 @@ open TypedBranch.Skeleton
 #eval show IO Unit from do
   let some actualPath ← IO.getEnv "ORDERED_ACTUAL" | throw (IO.userError "actual path")
   let some expectedPath ← IO.getEnv "ORDERED_EXPECTED" | throw (IO.userError "expected path")
+  let some orderedPath ← IO.getEnv "ORDERED_ORDERED" | throw (IO.userError "ordered path")
   let some actual := Projected.decode (← IO.FS.readFile actualPath) | throw (IO.userError "actual projected wire")
   let some expected := Projected.decode (← IO.FS.readFile expectedPath) | throw (IO.userError "expected projected wire")
+  let some ordered := Ordered.decode (← IO.FS.readFile orderedPath) | throw (IO.userError "ordered wire")
+  unless Ordered.coCapturedJoin ordered actual do
+    throw (IO.userError "co-captured ordered/projected join")
   unless Ordered.projectedEqExceptObservedAddresses actual expected do
     throw (IO.userError "ordered-only projected comparison rejected")
   let some e := actual.executions.head? | throw (IO.userError "actual execution")
@@ -491,8 +495,16 @@ open TypedBranch.Skeleton
   let movedAddress := {e with ast := {e.ast with terms := e.ast.terms.set! 163 (.app 67 [164])}}
   unless !Ordered.projectedEqExceptObservedAddresses {actual with executions := [movedAddress]} expected do
     throw (IO.userError "moved address position accepted")
+  let shifted := {e with ast := {e.ast with
+    terms := (e.ast.terms.set! 163 (.int 7)).set! 166 (.int 10)}}
+  unless Ordered.projectedEqExceptObservedAddresses {actual with executions := [shifted]} expected do
+    throw (IO.userError "joint address shift rejected")
+  let unrelated := {e with ast := {e.ast with terms := e.ast.terms.set! 32 (.int 1)}}
+  unless !Ordered.projectedEqExceptObservedAddresses {actual with executions := [unrelated]} expected do
+    throw (IO.userError "unrelated integer accepted")
 CHECKER
-      (cd "$root" && ORDERED_ACTUAL="$out/projected.sexp" ORDERED_EXPECTED="$projected_fixture" lake env lean "$checker")
+      (cd "$root" && ORDERED_ACTUAL="$out/projected.sexp" ORDERED_EXPECTED="$projected_fixture" \
+        ORDERED_ORDERED="$out/ordered.sexp" lake env lean "$checker")
     fi
   else
     cmp -- projected.sexp "$projected_fixture"

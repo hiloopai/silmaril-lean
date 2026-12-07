@@ -99,7 +99,7 @@ def addressShape (e : Projected.Execution) : Option (Nat × Nat × Int × Int) :
   let aid ← e.active.head?.map Projected.Action.aid
   let (baseTerm,base) ← addressLeaf e aid "base" "addr!159"
   let (maxTerm,max) ← addressLeaf e aid "max" "addr_max!158"
-  if max - base != 3 || base < 0 || base > max then none else
+  if baseTerm != 163 || maxTerm != 166 || max - base != 3 || base < 0 || base > max then none else
     if e.active.all fun a =>
         (addressLeaf e a.aid "base" "addr!159").any (fun (_,z) => z == base) &&
         (addressLeaf e a.aid "max" "addr_max!158").any (fun (_,z) => z == max) then
@@ -130,6 +130,20 @@ def projectedEqExceptObservedAddresses (actual expected : Projected.Capture) : B
       (addressShape a).map (fun (bt,mt,_,_) => (bt,mt)) ==
         (addressShape b).map (fun (bt,mt,_,_) => (bt,mt)) &&
       executionEqExceptAddress a b
+
+def coCapturedJoin (o : Capture) (p : Projected.Capture) : Bool :=
+  o.functionKey == p.functionKey && o.executions.length == p.executions.length &&
+    (o.executions.zip p.executions).all fun (oe,pe) =>
+      oe.iteration == pe.iteration &&
+      (oe.events.map Event.aid).isPerm (pe.active.map Projected.Action.aid) &&
+      (oe.projectedEvents.map Event.aid).isPerm (pe.projected.map Projected.Action.aid) &&
+      oe.events.all fun x => (pe.source x.aid).any (fun s => s.event == x.term) &&
+      oe.projectedEvents.all fun x => (pe.source x.aid).any (fun s => s.event == x.term) &&
+      relationNames oe == ["po","asw","rf","co"] &&
+      ["po","asw","rf","co"].all fun name =>
+        match Ordered.relation oe name, pe.relation "core" (wireName name) with
+        | some or, some pr => pr.upstreamActive == some or.edges
+        | _,_ => false
 
 def agreesEnumerator (c : Capture) (r : Enumerator.Capture) : Bool :=
   c.functionKey == r.ast.functionKey && c.executions.length == r.iterations.length &&
