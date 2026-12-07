@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
@@ -723,16 +724,17 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       rw [ranks.2.2.1, ranks.2.2.2]
       exact ranked.2) rfl
   else throw (IO.userError "admitted RF ranked endpoints")
-  -- Use the expanded ECO checkpoint, but keep the already reconstructed
-  -- source candidate. Its selectors and clocks are the canonical local choices.
-  let some eco := CatSource.decode (← fixture "eco-rows") | throw (IO.userError "ECO source")
-  let some ea := Admission.decode (← fixture "eco-admission") >>= (·.slices.head?) |
-    throw (IO.userError "ECO admission")
-  let some ee := Enumerator.decode (← fixture "eco-enumerator") | throw (IO.userError "ECO queue")
+  -- Co-captured verdict checkpoint; restrict only the older CAT indices.
+  let some full := CatSource.decode (← fixture "verdict-cat-source") | throw (IO.userError "verdict CAT")
+  let some allEnum := Enumerator.decode (← fixture "verdict-enumerator") | throw (IO.userError "verdict queue")
+  let eco := Admission.OrdinaryVerdicts.catView full
+  let ee := Admission.OrdinaryVerdicts.enumeratorView allEnum
   let some ei := ee.iterations.head? | throw (IO.userError "ECO iteration")
-  let some eg := Projected.decode (← fixture "eco-projected") >>= (·.executions.head?) |
+  let some ea := Admission.decode (← fixture "verdict-admission") >>= (·.slices.head?) |
+    throw (IO.userError "ECO admission")
+  let some eg := Projected.decode (← fixture "verdict-projected") >>= (·.executions.head?) |
     throw (IO.userError "ECO projection")
-  let some er := ReturnJoin.decode (← fixture "eco-return") >>= (·.slices.head?) |
+  let some er := ReturnJoin.decode (← fixture "verdict-return") >>= (·.slices.head?) |
     throw (IO.userError "ECO return")
   let eiData : Admission.Inputs := {inputs with ret := er, graph := eg}
   let some et := Admission.check ea ee ei eiData | throw (IO.userError "ECO admitted table")
@@ -782,10 +784,31 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "reversed RF or foreign CO cell accepted")
   -- The coherence theorem uses the same expanded checkpoint, and the local
   -- environment remains the canonical source candidate, not a receipt copy.
-  let hbText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-eco-hb-v1.txt"
+  let hbText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-verdict-hb-v1.txt"
   let some hr := Admission.HbProjection.decode hbText | throw (IO.userError "ECO HB readouts")
   let some ⟨cq, built⟩ := (Admission.CohProjection.prepare eco eg et hr).attach |
     throw (IO.userError "ECO coherence environment")
+  let verdictText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-verdict-readouts-v1.txt"
+  let some vr := Admission.OrdinaryVerdicts.decode verdictText | throw (IO.userError "ordinary readouts")
+  if hv : Admission.OrdinaryVerdicts.check links.exactLink full allEnum ei ea eiData et hr vr = true then
+    have _ranked := Admission.OrdinaryVerdicts.installedNoThinAir links.exactLink full allEnum ei ea
+      eiData et hr vr cq built hv
+    pure ()
+  else throw (IO.userError "ordinary verdict receipt")
+  let diag (r : Admission.OrdinaryVerdicts.Row) := r.ends == ("atomic2",0,0)
+  let live (r : Admission.OrdinaryVerdicts.Row) := r.ends == ("sb_rf",0,1)
+  let drop := {vr with rows := vr.rows.filter fun r => !diag r}
+  let wrong := {vr with rows := vr.rows.map fun r => if diag r then {r with ordinal := r.ordinal + 1} else r}
+  let wrongTerm := {vr with rows := vr.rows.map fun r => if diag r then {r with rootTerm := r.rootTerm + 1} else r}
+  let noClock := {vr with rows := vr.rows.map fun r => if live r then {r with leftClock := none} else r}
+  unless !Admission.OrdinaryVerdicts.checkRows full allEnum ei drop &&
+      !Admission.OrdinaryVerdicts.checkRows full allEnum ei wrong &&
+      !Admission.OrdinaryVerdicts.checkRows full allEnum ei wrongTerm &&
+      !Admission.OrdinaryVerdicts.checkValues eco et hr cq noClock do
+    throw (IO.userError "ordinary verdict negative controls")
+  let wrongFence := {η with set := fun s v => (s == .f && v == emb 1) || η.set s v}
+  unless Admission.OrdinaryVerdicts.emptyScFence η && !Admission.OrdinaryVerdicts.emptyScFence wrongFence do
+    throw (IO.userError "ordinary verdict local SC/fence control")
   let sourceOk := Admission.CohProjection.check links.exactLink eco ee ei ea eiData et hr
   let supports := Cat.RC11.CoherenceSupport.check emb cq.env η
   if hs : supports = true then
