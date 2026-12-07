@@ -212,6 +212,26 @@ inputs. `SchemaCode.axiomLeaf` is therefore a closed `AxiomLeafCode`.
 choice.
 [Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Leaf codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Leaf/Thms.lean) · [Closed search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Schema/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
+`refutationTable_not_halts` follows from the Lean consistency proof of scoped ZFC in `ZFSet`.
+`refutationTable_runs` states the same fact as a finite trace property: every blank-start
+run prefix succeeds. That trace predicate is primitive recursive
+(`refutationTable_trace_prim`), and `computation_halts_iff_table` ties the halting-room scan
+to the table. Facts about ZFC provability remain conditional. `standard_haltingSentence_iff`,
+`not_provable_haltingSentence` and `not_provable_nonhaltingSentence` take an
+`Arithmetization` with a standard interpretation, or the Löb rule, as a hypothesis. No
+arithmetization is constructed, so no closed native ZFC sentence is yet known to express
+the table's executions. The halting-room theory, institution and Hets adapters do not cover
+this ZFC scan.
+[Provability facts](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Provability/Thms.lean)
+
+The search code has about `7.8 * 10^7` constructor nodes when its tree is expanded. A
+`binConst` that duplicated its halved constant had made the choice constant alone about
+`2^285` nodes, and an `ifZero` that duplicated its test multiplied the size at every
+nesting level. Both now compute each subterm once. Mathlib's `encodeCode` numeral of any
+nontrivial code grows doubly exponentially with nesting depth, so the table should be
+rendered from the code tree, not from that numeral. `#6146` runs the code on argument zero,
+so the table needs no unary input. Its size comes from the code tree itself.
+
 These results differ in what they provide:
 
 - **Existential table.** The table theorem is a Lean existence statement. It names no

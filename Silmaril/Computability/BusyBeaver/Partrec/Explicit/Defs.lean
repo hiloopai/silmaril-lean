@@ -39,7 +39,8 @@ def isZero : Code := call₂ sub (.const 1) .id
 
 /-- Evaluate `yes` when `test` returns zero and `no` otherwise. -/
 def ifZero (test yes no : Code) : Code :=
-  call₂ add (call₂ mul yes (isZero.comp test)) (call₂ mul no (isZero.comp (isZero.comp test)))
+  (call₂ add (call₂ mul (yes.comp .left) (isZero.comp .right))
+    (call₂ mul (no.comp .left) (isZero.comp (isZero.comp .right)))).comp (Code.id.pair test)
 
 /-- Count remainder and quotient by `32` on `pair remainder quotient`. -/
 def divModStep : Code :=
@@ -81,7 +82,7 @@ def strongRec (step : Code) : Code := Code.left.comp ((stackRec step).comp .succ
 def binConst (n : Nat) : Code :=
   if h : n = 0 then .zero else
     have : n / 2 < n := Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
-    call₂ add (call₂ add (binConst (n / 2)) (binConst (n / 2))) (.const (n % 2))
+    call₂ add ((call₂ add .id .id).comp (binConst (n / 2))) (.const (n % 2))
 termination_by n
 
 /-- Search on argument zero for the first input at which the test returns zero. -/

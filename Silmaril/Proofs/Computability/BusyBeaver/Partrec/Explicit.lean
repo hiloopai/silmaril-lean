@@ -118,8 +118,11 @@ theorem ifZero_eval {ct cy cn : Code} {t y n : Nat → Nat}
     (ht : ∀ x, ct.eval x = Part.some (t x)) (hy : ∀ x, cy.eval x = Part.some (y x))
     (hn : ∀ x, cn.eval x = Part.some (n x)) (x : Nat) :
     (ifZero ct cy cn).eval x = Part.some (if t x = 0 then y x else n x) := by
-  rw [ifZero, call₂_eval add_eval' (call₂_eval mul_eval' hy (comp_eval isZero_eval ht))
-    (call₂_eval mul_eval' hn (comp_eval isZero_eval (comp_eval isZero_eval ht)))]
+  rw [ifZero, comp_eval (call₂_eval add_eval'
+    (call₂_eval mul_eval' (comp_eval hy left_eval) (comp_eval isZero_eval right_eval))
+    (call₂_eval mul_eval' (comp_eval hn left_eval)
+      (comp_eval isZero_eval (comp_eval isZero_eval right_eval)))) (pair_eval Code.eval_id ht)]
+  simp only [Nat.unpair_pair]
   by_cases h : t x = 0
   · simp [h]
   · have h1 : 1 - t x = 0 := by omega
@@ -218,8 +221,8 @@ theorem binConst_eval (n x : Nat) : (binConst n).eval x = Part.some n := by
     · subst n; rfl
     · rename_i h
       have lt : n / 2 < n := Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
-      rw [call₂_eval add_eval' (call₂_eval add_eval' (fun y => ih _ lt y) (fun y => ih _ lt y))
-        (Code.eval_const _)]
+      rw [call₂_eval add_eval' (comp_eval (call₂_eval add_eval' Code.eval_id Code.eval_id)
+        (fun y => ih _ lt y)) (Code.eval_const _)]
       simp
       omega
 
