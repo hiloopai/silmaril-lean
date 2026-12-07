@@ -33,8 +33,11 @@ The body is written here as translated syntax; it is a toy, not an ACL2 export. 
 - **Collisions:** the lowerer resolves member names first; an old/member collision is rejected when
   the block is built (`Block.fresh`; `no_pair_member`).
 - **Guards:** `lowerBodyWith_guards` applies unchanged and concludes member guards only: SIL-PAIRS's
-  own guard at its recursive call (`pairs_member_guards`). SIL-PAIR's guard is not part of that
-  conclusion; it is one of the source obligation's clauses, and the world has no guard table.
+  own guard at its recursive call (`pairs_member_guards`). SIL-PAIR's guard at the old calls the
+  lowered body reaches comes from the separate old-call bridge `lowerBodyWith_oldGuards`
+  (`pairs_old_guards`, `pair_guard_reached`). Both are facts about the source guard table at source
+  values; the world has no guard table. Untaken branches are not claimed (`untaken_branch`), and a
+  strengthened helper guard is rejected by the obligation (`strong_rejected`).
 -/
 
 namespace Silmaril.Logic.ACL2.Translated.RecursiveMutual.Upstream

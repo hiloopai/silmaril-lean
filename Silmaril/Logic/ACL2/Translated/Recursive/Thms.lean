@@ -140,7 +140,8 @@ theorem lowerBodyWith_guards {members : Signature} (laws : Laws P I interp) (G :
 every old-symbol call it reaches outside contexts (`bodyOldCallsSatisfy`), the source guard table's
 guard of that name at the call's arguments (`OldGuard`). IF branches count only under their test
 outcome. A context term, evaluated at recursive results, is not covered; nor is BINARY-+ under
-`plus`, whose guard is the primitive's, hence `P.plus = none`. -/
+`plus`, whose guard is the primitive's, hence `P.plus = none`. The guard is the source guard table's
+at the source evaluation's values; worlds carry no guard table. -/
 theorem lowerBodyWith_oldGuards {members : Signature} (laws : Laws P I interp) (noPlus : P.plus = none)
     (G : Guards.GuardTable S) (env : Fin scope.length → Object) {raw : Raw} (c : Checked S scope raw)
     (b : ACL2.Recursive.Body P.old members scope.length) (h : lowerBodyWith P members c = some b)
