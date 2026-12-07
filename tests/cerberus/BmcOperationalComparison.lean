@@ -25,6 +25,8 @@ meta import Silmaril.Cerberus.Core.MemoryTrace.IntSlot.Routed.Thms
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.PrimitiveAgreement.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.RC11.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.EventProjection.Thms
@@ -720,6 +722,63 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       rw [ranks.2.2.1, ranks.2.2.2]
       exact ranked.2) rfl
   else throw (IO.userError "admitted RF ranked endpoints")
+  -- Use the expanded ECO checkpoint, but keep the already reconstructed
+  -- source candidate. Its selectors and clocks are the canonical local choices.
+  let some eco := CatSource.decode (← fixture "eco-rows") | throw (IO.userError "ECO source")
+  let some ea := Admission.decode (← fixture "eco-admission") >>= (·.slices.head?) |
+    throw (IO.userError "ECO admission")
+  let some ee := Enumerator.decode (← fixture "eco-enumerator") | throw (IO.userError "ECO queue")
+  let some ei := ee.iterations.head? | throw (IO.userError "ECO iteration")
+  let some eg := Projected.decode (← fixture "eco-projected") >>= (·.executions.head?) |
+    throw (IO.userError "ECO projection")
+  let some er := ReturnJoin.decode (← fixture "eco-return") >>= (·.slices.head?) |
+    throw (IO.userError "ECO return")
+  let eiData : Admission.Inputs := {inputs with ret := er, graph := eg}
+  let some et := Admission.check ea ee ei eiData | throw (IO.userError "ECO admitted table")
+  let p := TypedBranch.Prefixed.Chain.Generic.preexec a loc 22
+  let v := TypedBranch.Prefixed.Chain.Generic.valuation a
+  unless BaseWitness.checkPreexec p v (g.candidate w).witness do
+    throw (IO.userError "independently reconstructed local witness rejected")
+  let some (.int observedReadClock) := et.get (wireName "co_clk!153") (Admission.eventVec 5) |
+    throw (IO.userError "observed result-read clock")
+  unless w.clock (emb 5) != observedReadClock do
+    throw (IO.userError "expected a different canonical local read clock")
+  let η := g.candidateEnv w false
+  let agree := Admission.PrimitiveAgreement.check links.exactLink eco ee ei ea eiData et
+  if ok : agree emb η = true then
+    have _primitives := Admission.PrimitiveAgreement.agreement_of_check
+      links.exactLink eco ee ei ea eiData et emb η ok
+    let pairs (r : Cat.BaseRel) := (Cat.vertices Branch.Rows).flatMap fun i =>
+      (Cat.vertices Branch.Rows).filterMap fun j =>
+        if η.active (emb i) && η.active (emb j) && η.baseRel r (emb i) (emb j) then
+          some (i.val,j.val) else none
+    unless pairs .rf == [(1,2),(3,5)] && pairs .co == [(0,1),(0,3),(1,3)] do
+      throw (IO.userError "unexpected unprojected local primitive edges")
+  else
+    for i in Cat.vertices Branch.Rows do
+      for j in Cat.vertices Branch.Rows do
+        if η.active (emb i) && η.active (emb j) then
+          for (tag,r) in [("rf-map",Cat.BaseRel.rf),("co-map",Cat.BaseRel.co)] do
+            let bit := Admission.PrimitiveAgreement.observed eco et tag i j
+            unless bit == some (η.baseRel r (emb i) (emb j)) do
+              throw (IO.userError s!"local {tag} mismatch ({i.val},{j.val}): installed={bit}, local={η.baseRel r (emb i) (emb j)}")
+    throw (IO.userError "ECO admission primitive join")
+  -- Change the local vertex numbering, not the Event identities.
+  let renumber := Equiv.swap (emb 0) (emb 3)
+  let newActive v := η.active (renumber.symm v)
+  let newRel r x y := η.rel r (renumber.symm x) (renumber.symm y)
+  let newSet s v := η.set s (renumber.symm v)
+  let newVisible v := η.visible (renumber.symm v)
+  let η' := {η with active := newActive, rel := newRel, set := newSet, visible := newVisible}
+  let compare := Admission.PrimitiveAgreement.compare eco et
+  unless compare (emb.trans renumber) η' && !compare (emb.trans renumber) η do
+    throw (IO.userError "local primitive reindex was not identity-sensitive")
+  let reversed := {η with rel := fun r i j => match r with
+    | .rf => η.rel .rf j i | r => η.rel r i j}
+  let foreign := {η with rel := fun r i j => match r with
+    | .co => (i == emb 3 && j == emb 0) || η.rel .co i j | r => η.rel r i j}
+  unless !compare emb reversed && !compare emb foreign do
+    throw (IO.userError "reversed RF or foreign CO cell accepted")
   -- Synthetic negative control only: flip the captured application bit while
   -- preserving the endpoint terms and the installed equation receipt.
   let flipped := {e with relations := e.relations.map fun rel =>

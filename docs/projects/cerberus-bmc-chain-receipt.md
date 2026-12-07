@@ -140,6 +140,27 @@ control can hold the receipt fixed. This needs neither blocker replay, new
 local witness field against one captured model, not identify the entire local
 SMT model with the upstream model.
 
+## Active RF and coherence primitive agreement
+
+`Admission.PrimitiveAgreement.agreement_of_check` checks all six activity bits
+and both oriented primitive matrices on every ordered active pair. One strict
+admission table from the expanded ECO receipt supplies the installed builtin
+`rf`/`co` operands. The other matrices are from the reconstructed local
+pre-execution candidate: the selectors pick the last active source write in
+local order, the clocks are local ranks, and `sameLoc` is built from the
+local typed event kinds and supplied scalar span. The scalar setup is shared;
+no installed relation cells, selectors, or clocks are copied into the local
+candidate. In particular its result-read clock differs from the installed one.
+
+The checked Event equivalence comes from the rooted occurrence inventory, not
+an assumption that local vertex numbers equal Cerberus Event IDs. The regression
+includes initial Event `0` before output filtering. Active RF is
+`[(1,2),(3,5)]`, and active `co` is `[(0,1),(0,3),(1,3)]` (earlier to later).
+Reversing RF or adding the foreign `co` cell `(3,0)` fails. A nontrivial
+local renumbering succeeds only with the corresponding change of equivalence.
+This does not transport `po`, `asw`, or `loc` as independent primitive matrices,
+and it does not identify the two full CAT environments or prove a reverse result.
+
 ## Generation soundness and completeness boundary
 
 The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. This bridge does not interpret every guard term from emission to extraction, compare RF/co tables or stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.
