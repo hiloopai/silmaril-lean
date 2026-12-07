@@ -220,6 +220,14 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
           0 ≤ pnviAddrDenote m u + -(3 + pnviAddrDenote m p) := Iff.rfl
       rw [PnviIndex.normLE, PnviIndex.normLE, PnviIndex.direct, PnviIndex.direct, offset]
       omega
+  | pnviOffsetTriangleGE u p hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (eqTerm intSort (pnviIndexTerm u) (pnviIndexOffset p)) ∨
+        eval m (pnviIndexOffsetGE u p) ∨ False
+      rw [int_eq]
+      change ¬ pnviAddrDenote m u = 3 + pnviAddrDenote m p ∨
+        0 ≤ pnviAddrDenote m u + -(3 + pnviAddrDenote m p) ∨ False
+      omega
   | pnviAddressEta a hr =>
       refine ⟨_,hr,?_⟩
       change pnviAddrDenote m a = pnviAddrDenote m a
