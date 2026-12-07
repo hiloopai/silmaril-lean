@@ -15,13 +15,16 @@ of `Parse.blockInstr`, with no block type:
   block-instruction branch is proved, nested blocks compose through this same lemma.
 * `blockInstr_do_seq`: the same, with a `StmtSeq` body (plain and keyword statements, each with
   its `;`).
+* `blockType_val`, `blockInstr_do_typed`, `blockInstr_do_typed_seq`: the typed `do T { body }`
+  with a single value-type block type (`.ident T.name`). This is the decompiler's spelling of
+  `ETree.block`, e.g. `do i32 { … }`.
 
 Fuel: `blockInstr ts (n + 2)` reads its body with `stmtList ts n`, through `bracedBlock (n + 1)`.
 The cursor, token locations and everything after `}` are arbitrary: `blockInstr` does not look
 past the closing brace.
 
 Staged separately and not covered here:
-* labels `'l: do`, block types (`do (…) -> … {`, `do $t {`);
+* labels `'l: do` and the other block types (`do (…) -> … {`, `do &… {`);
 * `loop`, `while`, `if`/`else`, `try`;
 * the `stmtList` block-instruction branch (a block as a statement, with or without a following
   `;`), and so the recursive composition of statement runs containing blocks.
@@ -60,5 +63,30 @@ theorem blockInstr_do_seq {ts : Array LToken} {i j n : Nat} {es : List (Instr Lo
     ∃ lb l, frun (blockInstr ts (n + 3)) i =
       .ok (mkI (.block none { params := [], results := [] } ⟨es, lb⟩) l, j + 1) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockInstr_do_seq h hs hr
+
+/-- A value-type block type `T`. -/
+theorem blockType_val {ts : Array LToken} {i : Nat} {T : SType} {r : List Token}
+    (h : (KL ts).drop i = .ident T.name :: r) :
+    frun (blockType ts) i = .ok ({ params := [], results := [T.full] }, i + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockType_val h
+
+/-- **`do T { body }`**, unlabeled, with a single value-type block type, from any production
+`stmtList` result for the body. -/
+theorem blockInstr_do_typed {ts : Array LToken} {i j n : Nat} {T : SType}
+    {es : List (Instr Loc)} {r₀ r : List Token}
+    (h : (KL ts).drop i = .do_ :: .ident T.name :: .lbrace :: r₀)
+    (hs : frun (stmtList ts n) (i + 3) = .ok (es, j)) (hr : (KL ts).drop j = .rbrace :: r) :
+    ∃ lb l, frun (blockInstr ts (n + 2)) i =
+      .ok (mkI (.block none { params := [], results := [T.full] } ⟨es, lb⟩) l, j + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockInstr_do_typed h hs hr
+
+/-- **`do T { body }`** with a `StmtSeq` body. -/
+theorem blockInstr_do_typed_seq {ts : Array LToken} {i j n : Nat} {T : SType}
+    {es : List (Instr Loc)} {r₀ r : List Token}
+    (h : (KL ts).drop i = .do_ :: .ident T.name :: .lbrace :: r₀)
+    (hs : StmtSeq ts n (i + 3) es j) (hr : (KL ts).drop j = .rbrace :: r) :
+    ∃ lb l, frun (blockInstr ts (n + 3)) i =
+      .ok (mkI (.block none { params := [], results := [T.full] } ⟨es, lb⟩) l, j + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.BlockParse.frun_blockInstr_do_typed_seq h hs hr
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.BlockParse

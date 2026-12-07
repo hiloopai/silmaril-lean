@@ -4,6 +4,8 @@ import Silmaril.Wasm.Wax.Full.Parse.Defs
 public meta import Silmaril.Wasm.Wax.Full.Parse.Defs
 public meta import Silmaril.Wasm.Wax.Full.Lex.Defs
 public meta import Silmaril.Wasm.Wax.Full.Relocate.Defs
+public meta import Silmaril.Wasm.Wax.Full.Render.Defs
+public meta import Silmaril.Wasm.Wax.Full.Decompile.Param.ETrees.Defs
 import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockParse.Thms
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.BlockParse.Tests
@@ -34,6 +36,18 @@ def get (x : String) : Instr Loc := .mk (.get ⟨x, Loc.dummy⟩) Loc.dummy {}
 -- `blockInstr_do` once the `stmtList` block branch is staged.
 #guard blockOf "do { do { x_0; }; x_1; };" ==
   some (block [block [get "x_0"], get "x_1"], true)
+
+-- The decompiler's own spelling of `ETree.block`. Production render prints `do i32 { … }`;
+-- production `lex` and `blockInstr` read it back, up to locations.
+def etreeBlock (e : Decompile.Param.ETree) : Bool :=
+  let x := e.pw.2
+  match Render.expr 0 Render.pStmt x with
+  | .error _ => false
+  | .ok s => blockOf (s ++ ";") == some (relocInstr Loc.dummy x, true)
+
+#guard etreeBlock (.block (.int .i32) (.int .i32 5#32))
+#guard etreeBlock (.block (.int .i64) (.local 0))
+#guard etreeBlock (.block (.float .f64) (.flt .f64 0x3FF8000000000000#64))
 
 end
 
