@@ -610,12 +610,13 @@ original return.
 six `memord` equalities (418–423), and the 36 `crit` equalities (466–501).
 The rooted emission/site bindings supply the native action IDs. Their
 checked action paths select NA loads and stores, or create (a native
-Memop, which `memorder_of_action` maps to NA). The pinned `compute_crit`
-filters PO to RCU lock/unlock endpoints before pairing. Here that filter is
-empty; the checker verifies the full rooted carrier and verifies all PO
-endpoints, not the absence of a model-reported edge. The typed equality
-still has to match and evaluate to true. This is not a general Linux RCU
-pairing model.
+Memop, which `memorder_of_action` maps to NA). For `crit`, `noRcu` checks
+that the rooted carrier is complete and that its events and all raw PO
+endpoints have order NA. Under this checked predicate the partial
+interpretation sets `crit` to false and the checker matches and evaluates
+all 36 original typed `crit` equations in that interpretation. This
+certifies those captured equations, not correspondence with the native
+`compute_crit` algorithm, which is a separate unproved claim.
 
 The opt-in `--enumerator-common-rest` mode records the actual original
 installed ASTs at the corresponding memory slots. The check matches their

@@ -20,9 +20,10 @@ def order (bs : List Binding) (i : Nat) : Option ConcreteRC11.Order :=
 
 def carrier : List Nat := List.range Branch.Rows
 
-/-- The pinned `compute_crit` first restricts PO to RCU lock/unlock
-endpoints. Every rooted endpoint is in the C NA fragment here, so that
-input edge list is empty. This does not simulate general LKMM pairing. -/
+/-- Check the full rooted carrier and raw PO endpoints for the C NA fragment.
+Under this predicate the partial interpretation sets `crit` to false and
+`check` verifies all 36 original typed `crit` equations in it. Correspondence
+with native `compute_crit` is separate and is not proved here. -/
 def noRcu (u : Skeleton.Upstream) (bs : List Binding) : Bool :=
   (bs.map (·.1.aid)).isPerm carrier && carrier.all (fun i => order bs i == some .na) &&
   u.po.all (fun (i,j) => order bs i == some .na && order bs j == some .na)
