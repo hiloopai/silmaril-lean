@@ -2014,10 +2014,26 @@ composes `sourcePrefix_noRot`, `lowerBT_of` and `resolveToCore_btLowered`.
 executable samples: encode, decompile, render, parse, `compileCore`, and re-encode to the same
 bytes.
 
-**Not proved:** encoder success, and so the exact-bytes fixpoint. The existing encoder seam
-(`XTreeBytes`) covers block-free `XTree` code only. Given encoder success, the fixpoint follows,
-since `compileCore` returns `bMod t e`. That is a separate later slice. There are also no
-arbitrary-byte claims and no semantic claims.
+**Not proved here:** encoder success, and so the exact-bytes fixpoint. Encoder success is
+`BTreeEncode` (below). The fixpoint is a separate slice. There are no arbitrary-byte claims and no
+semantic claims.
+
+### The production encoder on `BTree` modules (`BTreeEncode`)
+
+`bMod_eq_xtreesModL` shows that `bMod t e` is the one-function `XTrees` module of `btFn t e`, with
+body `e.toX t`, where a block becomes `XTree.block`. The merged `XTree` encoder lane already
+handles blocks (`XTreeEncode`: `encBlockType_num`, `encInstrs_xtree_bound`).
+
+`bMod_encodeModule_ok` proves that production `encodeModule?` succeeds whenever
+`e.encBound + 16 < 2 ^ 32`. This is the real code-section bound (`codeBound_btFn`), where
+`e.encBound` is the encoder lane's `xBound` of the embedded tree (`xBound_toX`). The type and
+export bounds are evaluated, and the locals premise follows from the code bound.
+
+`bMod_encode_decompileBytes` adds that production `decompileBytes` reads those bytes as
+`bAst t e`. `bMod_encodeModule_ok_representatives` checks encoder success on `bRight`, `bBody`
+and `bRep` in the kernel.
+
+The exact-bytes fixpoint (re-encoding the recovered module) is a separate slice.
 
 ### Byte entry for the operator-tree family
 
