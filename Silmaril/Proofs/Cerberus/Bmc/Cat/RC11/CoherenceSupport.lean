@@ -208,7 +208,30 @@ private theorem namedScb (η : Env n) : matrix η "scb" = B η (.simple (scbBody
 
 private theorem namedExport (η : Env n) : exportedHb η = B η (.simple (named η "hb")) := rfl
 
+private theorem namedConflict (η : Env n) : matrix η "conflict" = B η (.simple
+    ((.prod (S .w) (S .u) |ᵣ .prod (S .u) (S .w)) &ᵣ P .loc)) := rfl
+
+private theorem namedRace (η : Env n) : matrix η "race" = B η (.simple
+    (P .ext &ᵣ (.diff (.diff (.diff (named η "conflict") (named η "hb")) (.inv (named η "hb")))
+      (.prod (S .a) (S .a))))) := rfl
+
 attribute [local irreducible] matrix
+
+theorem conflictCell (η : Env n) (a b : Fin n) (ma : η.baseSet .m a = true) (mb : η.baseSet .m b = true) :
+    matrix η "conflict" a b = (η.active a && η.active b && ((η.set .w a || η.set .w b) && η.rel .loc a b)) := by
+  rw [namedConflict η]
+  simp only [Env.baseSet] at ma mb
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, ma, mb, Env.baseSet, Expr.eval, SimpleExpr.eval, Matrix.guard, Env.baseRel,
+    BaseRel.bounds, Bool.and_assoc]
+
+theorem raceCell (η : Env n) (a b : Fin n) : matrix η "race" a b = (η.active a && η.active b &&
+    (η.rel .ext a b && (((matrix η "conflict" a b && !matrix η "hb" a b) && !matrix η "hb" b a) &&
+      !(η.set .a a && η.set .a b)))) := by
+  rw [namedRace η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, SimpleExpr.eval, Matrix.guard, Env.baseRel,
+    BaseRel.bounds]
 
 theorem exportHb (η : Env n) : exportedHb η = (matrix η "hb").guard η.active := by
   rw [namedExport]

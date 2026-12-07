@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Race.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -977,6 +978,31 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       Enumerator.agreesCat releaseQueue rewired && !CatSource.EcoRows.rsWired rewired rs12 &&
       !Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.indexed {rel with cat := rewired} do
     throw (IO.userError "release sequence accepted a new atomic tail or incorrect star pivot")
+  let some raceCapture := CatSource.decode (← fixture "race-rows-cat-source") |
+    throw (IO.userError "race/conflict CAT terms")
+  let some raceQueue := Enumerator.decode (← fixture "race-rows-enumerator") |
+    throw (IO.userError "race/conflict queue")
+  let races : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨raceCapture,raceQueue⟩
+  let writer a := η.set .w (emb a)
+  let atomic a := η.set .a (emb a)
+  let wrongThread := {η with rel := fun r a b => η.rel r a b || (r == .ext && a == emb 1 && b == emb 2)}
+  let some race12 := raceCapture.find "race" 1 2 | throw (IO.userError "race control root")
+  let some fwdHb := CatSource.EcoRows.lhs raceCapture "hb" 1 2 | throw (IO.userError "race forward HB")
+  let some (.app _ [_,rrhs]) := raceCapture.rf.ast.terms[race12.term]? | throw (IO.userError "race equality")
+  let some (.app _ [rbody,_,_]) := raceCapture.rf.ast.terms[rrhs]? | throw (IO.userError "race guards")
+  let some (.app _ [_,diff]) := raceCapture.rf.ast.terms[rbody]? | throw (IO.userError "race externality")
+  let some (.app _ [diff,_]) := raceCapture.rf.ast.terms[diff]? | throw (IO.userError "race atomic filter")
+  let some (.app _ [_,negated]) := raceCapture.rf.ast.terms[diff]? | throw (IO.userError "race inverse HB")
+  let some (.app neg [backHb]) := raceCapture.rf.ast.terms[negated]? | throw (IO.userError "race inverse HB negation")
+  let doubled := {raceCapture with rf := {raceCapture.rf with ast := {raceCapture.rf.ast with
+    terms := raceCapture.rf.ast.terms.set! negated (.app neg [fwdHb])}}}
+  unless backHb != fwdHb && Admission.OrdinaryVerdicts.Reverse.Hb.indexed doubled raceQueue &&
+      !CatSource.EcoRows.raceWired doubled race12 &&
+      !Admission.OrdinaryVerdicts.Reverse.Race.indexed {races with cat := doubled} writer atomic &&
+      !Admission.OrdinaryVerdicts.Reverse.Race.checkThreads wrongThread &&
+      !Admission.OrdinaryVerdicts.Reverse.Race.indexed races (fun a => writer a && a != 4) atomic &&
+      !Admission.OrdinaryVerdicts.Reverse.Race.indexed races writer (fun a => atomic a || a == 1) do
+    throw (IO.userError "race/conflict accepted altered thread, inactive writer or atomic classes")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -1054,7 +1080,16 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                             if hrel : Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.indexed rel = true then
                               have _joint := Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.joint_of_source
                                 builtEx ordinary w.clock slices primitive out ec rel hrev hp hsrc hi ho heco hreads hs ht hrel
-                              pure ()
+                              if htid : Admission.OrdinaryVerdicts.Reverse.Race.checkThreads η = true then
+                                if hmem : Admission.OrdinaryVerdicts.Reverse.Race.checkMemory η = true then
+                                  if hrace : Admission.OrdinaryVerdicts.Reverse.Race.indexed races writer atomic = true then
+                                    have raceProof := Admission.OrdinaryVerdicts.Reverse.Race.holds_of_build
+                                      builtEx htid hmem hi (w.clock ∘ emb) races hrace
+                                    have _together := And.intro _joint raceProof
+                                    pure ()
+                                  else throw (IO.userError "race/conflict inventory or dependency wiring")
+                                else throw (IO.userError "race/conflict location domain")
+                              else throw (IO.userError "race source thread partition")
                             else throw (IO.userError "release-sequence grids or dependency wiring")
                           else throw (IO.userError "release-sequence source tail cut")
                         else throw (IO.userError "release-sequence source selector")

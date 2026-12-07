@@ -80,6 +80,18 @@ def rsWired (c : Capture) (e : Entry) : Bool := e.key == "rs" && ((do
   return composed c (← body c e) (lhs c "rs_prime" e.fromAid) (fun k => lhs c "rfstar" k e.toAid)) :
   Option Bool) == some true
 
+/-- Index the conflict and both oriented HB applications at the actual
+nested operand positions of the race definition. -/
+def raceWired (c : Capture) (r : Entry) : Bool := r.key == "race" && ((do
+  let [_, diff] ← args c "and" (← body c r) | none
+  let [diff, _] ← args c "and" diff | none
+  let [diff, rev] ← args c "and" diff | none
+  let [conf, fwd] ← args c "and" diff | none
+  let [forward] ← args c "not" fwd | none
+  let [backward] ← args c "not" rev | none
+  return some conf == lhs c "conflict" r.fromAid r.toAid &&
+    some forward == lhs c "hb" r.fromAid r.toAid && some backward == lhs c "hb" r.toAid r.fromAid) : Option Bool) == some true
+
 private def cohWired (c : Capture) (a : Nat) : Option Bool := do
   let e ← c.find "coh" a a
   let [gate] ← args c "not" e.term | none

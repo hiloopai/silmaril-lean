@@ -343,5 +343,43 @@ replay with `capture-typed-profile.sh --release-sequence`. CAT and
 Enumerator SHA-256: `611cc6ad9964bb506148d42bd104684b0b1e38fae803c2e34adcd1d94133e9c6`
 and `facc584b00c451c54605ff96862e09cf682f3ef5be2afede48d0b86c9d280420`.
 
+## Race and conflict definitions (not UB)
+
+`--race-rows` captures both complete defining grids and the CAT HB
+recurrence slice in one receipt. The checker requires complete ordered
+pair multisets and slot windows with Enumerator agreement. It does not
+hardcode the pair-to-slot order.
+
+| Relation | GenericModel | Memory | Pre-block solver |
+| --- | --- | --- | --- |
+| `race!165` | 414–449 | 416–451 | 592–627 |
+| `conflict!166` | 450–485 | 452–487 | 628–663 |
+
+Each conflict equation retains both writer literals and the ordered
+`same_loc!154(a,b)` operand. The proof checks that every source Event is
+in the prepared location domain `M`, including the inactive writer. It
+uses the source location matrix, not observed address equality. Every
+race equation retains both endpoint guards, the atomic-pair exclusion,
+`tid!163(a) ≠ tid!163(b)`, the same-table conflict application, and the
+same-table CAT HB applications in **both** directions. The source build
+uses two labels for initial and ordinary Events; `checkThreads` checks
+that inequality of these labels agrees with source externality on the
+whole raw grid. Only equality of labels is interpreted here. The Common
+assertions fixing native numeric thread IDs are not covered.
+
+`Race.holds_of_build` proves the 72 definitions and co-captured HB slice
+in `Mo.withClocks`, using `Hb.holds_of_build` on the same receipt. The
+regression instantiates it alongside the earlier joint proof and rejects
+wrong thread externality, altered writer/atomic classifications, and a
+repeated forward HB operand in place of the inverse operand even with
+the queue and recurrence intact. No assertion truth is a premise. This
+result is neither a race-emptiness/UB verdict nor ordinary admission.
+
+Apply `race-rows-v1.patch` after `hb-export-v1.patch` and replay with
+`capture-typed-profile.sh --race-rows`. This mode does not apply the
+release-sequence or ordered observer patches. CAT and Enumerator
+SHA-256: `5ece261d4e3040e0344cbe846a88ffc67bfda8ce51b34427dd1e23f913b09056`
+and `c872484b85c87fd884063bb518932a54db75421f78155ff7df6b31e8079b6ce0`.
+
 Other Common/non-CAT batches remain out of scope. This result establishes
 neither capture authenticity nor whole-query adequacy.

@@ -21,9 +21,14 @@ structure Extension where
   po : Matrix Branch.Rows
   asw : Matrix Branch.Rows
   hbExport : Matrix Branch.Rows
+  threadLabel : V → Int
   noThinAirClock : V → Int
   /-- Supplied separately by a source CO-clock interpretation, never by the readout. -/
   coClock : V → Option Int := fun _ => none
+
+/-- Two source partition labels. Only equality of labels is used in the
+race slice; these are not observations of the solver's numeric TIDs. -/
+def threadLabel (initial : Bool) : Int := if initial then -1 else 0
 
 /-- Neither the term table nor an observed clock/relation cell is an input.
 `inverse` is the source witness's selector, not the installed selector. -/
@@ -42,13 +47,15 @@ def build {n : Nat} (η : Env n) (e : V ≃ Fin n) (inverse : Fin n → Fin n) :
     po := fun a b => η.rel .po (e a) (e b)
     asw := fun a b => η.rel .asw (e a) (e b)
     hbExport := fun a b => ((bs.lookup .hb).getD (fun _ _ => false)) (e a) (e b)
+    threadLabel := fun a => threadLabel (η.set .i (e a))
     noThinAirClock := fun a => rank (e a) }
 
 def bindingNames : List (String × String) :=
   [("hb!177","hb"), ("eco!174","eco"), ("sb!183","sb"), ("fr!175","fr"), ("mo!176","mo"),
     ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb"), ("sb_neq_loc!171","sb_neq_loc"),
     ("sw!178","sw"), ("sw_prime!179","sw_prime"), ("rs!180","rs"),
-    ("rs_prime!181","rs_prime"), ("rfstar!182","rfstar")]
+    ("rs_prime!181","rs_prime"), ("rfstar!182","rfstar"),
+    ("race!165","race"), ("conflict!166","conflict")]
 
 def eventOf (i : Nat) : Option V := if h : i < Branch.Rows then some ⟨i,h⟩ else none
 
@@ -71,6 +78,7 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
     else if nm == wireName "sb_rf!184" && sortIs s .int then return .int (x.noThinAirClock a)
     else if nm == wireName "sc!185" && sortIs s .int then return .int 0
     else if nm == wireName "co_clk!153" && sortIs s .int then .int <$> x.coClock a
+    else if nm == wireName "tid!163" && sortIs s .int then return .int (x.threadLabel a)
     else none
   | "uninterpreted", [.event i,.event j] => do
     if !sortIs s .bool then none else

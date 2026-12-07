@@ -1,0 +1,11 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -477,6 +477,7 @@
+     | "sb" -> rows || List.mem (a,b) po_pairs
+     | "sw" | "sw_prime" -> rows
+     | "hb" -> rows || List.mem (a,b) hb_pairs
++    | "race" | "conflict" -> Sys.getenv_opt "SILMARIL_BMC_RACE_ROWS" = Some "1" && List.mem (a,b) eco_grid
+     | "hb-export" -> (Sys.getenv_opt "SILMARIL_BMC_HB_EXPORT" = Some "1" && List.mem (a,b) eco_grid) || List.mem (a,b) hb_pairs
+     | "mo" | "co-map" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) mo_pairs
+     | "rf-map" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) rf_pairs
