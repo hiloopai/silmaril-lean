@@ -604,9 +604,31 @@ reject a wrong `bool` maximum, swapping two true same-valued equations,
 a missing root, mismatched overlap trees/identities, and a substituted
 original return.
 
+### Remaining Common action fields and RCU relation
+
+`SharedAlgebra.CommonRest.joint` adds the six `aid` equalities (382–387),
+six `memord` equalities (418–423), and the 36 `crit` equalities (466–501).
+The rooted emission/site bindings supply the native action IDs. Their
+checked action paths select NA loads and stores, or create (a native
+Memop, which `memorder_of_action` maps to NA). The pinned `compute_crit`
+filters PO to RCU lock/unlock endpoints before pairing. Here that filter is
+empty; the checker verifies the full rooted carrier and verifies all PO
+endpoints, not the absence of a model-reported edge. The typed equality
+still has to match and evaluate to true. This is not a general Linux RCU
+pairing model.
+
+The opt-in `--enumerator-common-rest` mode records the actual original
+installed ASTs at the corresponding memory slots. The check matches their
+ordered pre-block occurrences and full typed trees, including inactive E4.
+None of the 48 getter/relation applications (or the `NA` constructor)
+was previously defined in the shared interpretation. The new coordinates
+are a fallback, preserving prior certified values and `specified_Int 23`.
+Dropping an action or a root, or replacing a tree with a distinct true
+equation at the same slot, fails. The union has **1,282 distinct roots**.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 81 positions outside the joint cut.
+The original 1,315-row queue leaves 33 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
@@ -615,7 +637,6 @@ this inventory. A shape or operand check alone does not count.
 | --- | ---: | --- |
 | 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
 | 176–177 | 2 | None; memory setup |
-| 382–387, 418–423, 466–501 | 48 | No exact-root truth for `aid`, memory-order, or `crit` identified in this inventory |
 | 1312–1314 | 3 | None; PNVI trailer |
 
 No further separately checked exact-root truth slices were identified in

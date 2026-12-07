@@ -47,4 +47,18 @@ theorem certify {a : Algebra} {k : Skeleton.Certificate tc o first u es} {d : De
   have h := Bool.and_eq_true_iff.mp (List.all_eq_true.mp ok.2 ((c,r),i) hr)
   exact ⟨h.1, beq_iff_eq.mp h.2⟩
 
+theorem extend {a : Algebra} {k : Skeleton.Certificate tc o first u es} {d : Dependencies.Capture}
+    {src : Inputs} {p : CommonWindow.Prior} {en : Enumerator.Capture} {it : Enumerator.Iteration}
+    (fallback : Algebra) (old : Holds a k d src p en it) : Holds (merge a fallback) k d src p en it := by
+  have keep := BinaryPowers.eval_preserve_fallback a fallback
+  have grid := old.previous
+  refine ⟨⟨BinaryPowers.preserve_fallback fallback grid.previous, grid.projected, grid.inventory,
+    grid.count, grid.coverage, ?_⟩, old.inventory, old.count, old.shared, ?_⟩
+  · rintro ⟨⟨c,r⟩,i⟩ hr
+    obtain ⟨srcBit, attach, v⟩ := grid.grid ((c,r),i) hr
+    exact ⟨srcBit, attach, keep _ _ _ _ v⟩
+  · rintro ⟨⟨c,r⟩,i⟩ hr
+    obtain ⟨attach,v⟩ := old.implementation ((c,r),i) hr
+    exact ⟨attach, keep _ _ _ _ v⟩
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.TargetImpl

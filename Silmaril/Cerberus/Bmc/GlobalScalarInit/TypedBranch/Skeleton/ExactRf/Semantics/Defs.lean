@@ -3,6 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Defs
 public import Silmaril.Cerberus.Bmc.BaseWitness.Defs
+public import Silmaril.Cerberus.Bmc.ConcreteRC11.Defs
 
 @[expose] public section
 
@@ -47,6 +48,7 @@ inductive Value where
   | int (z : Int)
   | event (i : Nat)
   | eventType (t : EventType)
+  | memOrder (o : ConcreteRC11.Order)
   | address (index : Int)
   | pointer (p : PointerSupport.Semantics.Pointer)
   | loadedInt (z : Loaded)

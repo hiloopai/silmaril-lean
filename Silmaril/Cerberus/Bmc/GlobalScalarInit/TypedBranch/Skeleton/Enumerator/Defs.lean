@@ -87,6 +87,7 @@ structure Capture where
   binary : List Referent := []
   dependencies : List Referent := []
   implementation : List Referent := []
+  commonRest : List Referent := []
 
 def referentOf : SE → Option Referent
   | .list [i,t] => do return ⟨← natural i,← natural t⟩
@@ -135,7 +136,11 @@ def decode (input : String) : Option Capture := do
     let mem : MemorySlice := ⟨← natural start,a.queuePrefix,a.commonCount,a.genericCount,a.queueCount,
       ← linked.mapM catSlotOf⟩
     let ret : ReturnSource := ⟨← referentOf expr,← raw.mapM referentOf,← installed.mapM referentOf⟩
-    let (binary, deps, impl) ← match forms.drop 14 with
+    let extra := forms.drop 14
+    let (common, extra) := match extra.reverse with
+      | .list [.atom "common-rest-typed", .list cs] :: rest => (cs, rest.reverse)
+      | _ => ([], extra)
+    let (binary, deps, impl) ← match extra with
       | [] => some ([],[],[])
       | [.list [.atom "binary-typed", .list rs]] => some (rs,[],[])
       | [.list [.atom "binary-typed", .list rs], .list [.atom "dependencies-typed", .list ds]] =>
@@ -144,7 +149,8 @@ def decode (input : String) : Option Capture := do
           .list [.atom "impl-typed", .atom "clang9_x86_64-apple-darwin16.7.0", .list is]] => some (rs,ds,is)
       | _ => none
     return ⟨← slots.mapM slotOf,← inputs.mapM inputOf,← tracked.mapM trackedOf,mem,ret,
-      ← its.mapM iterOf,status,a,← binary.mapM referentOf,← deps.mapM referentOf,← impl.mapM referentOf⟩
+      ← its.mapM iterOf,status,a,← binary.mapM referentOf,← deps.mapM referentOf,← impl.mapM referentOf,
+      ← common.mapM referentOf⟩
 
 def roles : List String := ["initial","impl","binary","bind-let","return","memory","tracked"]
 def Capture.ids (c : Capture) := c.slots.map Slot.root
@@ -180,7 +186,7 @@ def typedResult (a : MemoryAssertions.Capture) (r : Referent) (z : Int) : Bool :
 def Capture.typedRefs (c : Capture) : List Referent :=
   [c.ret.expression] ++ c.ret.constructed ++ c.ret.simplified ++
   c.tracked.flatMap (fun t => [t.payload,t.tracker,t.installed]) ++
-  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies ++ c.implementation
+  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies ++ c.implementation ++ c.commonRest
 
 def referencesOk (c : Capture) : Bool :=
   let refs := c.typedRefs.eraseDups
@@ -237,6 +243,10 @@ def check (c : Capture) : Bool :=
     c.dependencies.all (isBool c.ast))) &&
   (c.implementation.isEmpty || (c.inputs.lookup "impl" == some (c.implementation.map Referent.identity) &&
     c.implementation.all (isBool c.ast))) &&
+  (c.commonRest.isEmpty || ((c.inputs.lookup "memory").any fun ids =>
+    let generic := ids.drop c.memory.queuePrefix
+    (((generic.drop 204).take 6) ++ ((generic.drop 240).take 6) ++ ((generic.drop 288).take 36)) ==
+      c.commonRest.map Referent.identity && c.commonRest.all (isBool c.ast))) &&
   !c.iterations.isEmpty && c.iterations.length ≤ 32 && historyCheck c 0 c.ids c.iterations
 
 /-- The old structural CAT receipt uses memory-local slots. The new receipt
