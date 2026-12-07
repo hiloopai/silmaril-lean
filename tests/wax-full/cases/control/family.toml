@@ -51,11 +51,24 @@ error = "This value remains on the stack."
 note = "A while body cannot leave a value at the step and back-branch boundary."
 
 [[case]]
+file = "while_step_residual.wax"
+expect = "accept"
+covers = ["while-step", "stack"]
+note = "Reachable values from a body or value-producing step are discarded by the synthetic zero-arity back branch, as in the reference lowering."
+
+[[case]]
 file = "reject_while_label_step_scope.wax"
 expect = "reject"
 covers = ["while-step", "scope", "label"]
 error = "variable 'inner' is not bound"
 note = "A labelled stepped while does not expose body locals to its step expression."
+
+[[case]]
+file = "reject_while_label_step_label.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label", "br"]
+error = "The label 'l' is not bound"
+note = "A labelled stepped while does not expose its body label to its step expression."
 
 [[case]]
 file = "br_table.wax"

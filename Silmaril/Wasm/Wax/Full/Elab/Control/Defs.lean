@@ -375,7 +375,7 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     checkWith h c.info (← one c') i32
     let saved ← get
     modify fun s => { s with labels := ⟨l.map (·.desc), some #[], [], false⟩ :: s.labels }
-    let (b', step') ← match step, l with
+    let (b', step', labelRestored) ← match step, l with
       | some st, none =>
         -- `lower_while` puts an unlabelled continue-expression in the same
         -- block as the body (`block @ step @ br`).  Elaborating the combined
@@ -385,17 +385,23 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
         let b := all.take n
         let some st' := all.drop n |>.head?
           | fail loc "while step elaboration produced no instruction"
-        pure (b, some st')
+        pure (b, some st', false)
       | _, _ =>
         -- A labelled stepped while lowers the body into an inner labelled
         -- block.  The step is outside that block, so body locals and its label
-        -- are restored before the step is elaborated.
+        -- are restored before the step is elaborated.  In particular, the
+        -- while label must not be visible to the step.
         let (b, sb, rb) ← h.elabSeq body.desc
         if rb && !sb.isEmpty then fail loc "a `while` body leaves values"
+        let some _ := l
+          | pure (b, ← step.mapM h.elabInstr, false)
+        modify fun s => { s with labels := s.labels.tail, locals := saved.locals }
         let step' ← step.mapM h.elabInstr
-        modify fun s => { s with locals := saved.locals }
-        pure (b, step')
-    modify fun s => { s with labels := s.labels.tail, locals := saved.locals, reachable := true }
+        pure (b, step', true)
+    if labelRestored then
+      modify fun s => { s with locals := saved.locals, reachable := true }
+    else
+      modify fun s => { s with labels := s.labels.tail, locals := saved.locals, reachable := true }
     return some <| mk (.while_ l c' step' ⟨b', body.loc⟩) #[]
   | _ => return none
 
