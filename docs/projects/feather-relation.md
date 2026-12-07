@@ -64,10 +64,20 @@ valid completeness evidence.
 Feather V1 is represented by the distinct
 [`Silmaril.Formats.Feather.V1.Defs`](../../Silmaril/Formats/Feather/V1/Defs.lean)
 dialect and an explicit evidence record for its legacy IDL, reference revision,
-and fixture hash. Its `emptyProfile` marker is a scope placeholder, not a
-dialect validity relation. A positive V1 relation is still open pending those
-pinned legacy artifacts. V1 is not inferred from V2 and is not silently treated
-as an unsupported V2 file.
+and fixture hash. The first subset is an ordered, null-free PLAIN profile for
+the `INT32` and `UTF8` primitive types. Its `WholeWire` records the legacy
+`CTable`, `Column`, and `PrimitiveArray` fields, the `FEA1` header and footer,
+the metadata-length trailer, and exact data spans for every column. The
+FlatBuffers metadata decoder, dictionary encoding, null bitmaps, and a pinned
+V1 fixture remain open. The IDL and reference reader are pinned to Apache
+Arrow 0.16.0 commit
+[`05b0e4d30b8d6d09b071d7393d1c592573eabc6b`](https://github.com/apache/arrow/tree/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc)
+with the legacy schema in
+[`feather.fbs`](https://github.com/apache/arrow/blob/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc/feather.fbs)
+and the reader and writer behavior in
+[`feather.cc`](https://github.com/apache/arrow/blob/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc/feather.cc).
+V1 is not inferred from V2 and is not silently treated as an unsupported V2
+file.
 
 [V2 definitions](../../Silmaril/Formats/Feather/V2/Defs.lean) ·
 [V2 laws](../../Silmaril/Formats/Feather/V2/Thms.lean) ·
