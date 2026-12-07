@@ -29,6 +29,9 @@ theorem CoherenceSupport.atomic2_eq (h : CoherenceSupport e x y) (a b : Fin n) :
 theorem CoherenceSupport.sbRf_eq (h : CoherenceSupport e x y) (a b : Fin n) :
     sbRf x a b = sbRf y (e a) (e b) := sbRfReindex h a b
 
+theorem fhb_eq_false (η : Env n) (a b : Fin n) (noSC : η.set .sc a = false) :
+    matrix η "fhb" a b = false := fhbEmpty η a b noSC
+
 /-- In the absence of active SC events no source PSC path can start: both
 `[SC]` and `fhb` are empty at its first endpoint, and `psc_f` needs an SC fence. -/
 theorem psc_eq_false (η : Env n) (noSC : ∀ a, η.active a = true → η.set .sc a = false)

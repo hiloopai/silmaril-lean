@@ -40,6 +40,11 @@ def bindingNames : List (String × String) :=
 
 def eventOf (i : Nat) : Option V := if h : i < Branch.Rows then some ⟨i,h⟩ else none
 
+def sortIs : MemoryAssertions.AstSort → MemoryAssertions.AstSort → Bool
+  | .bool,.bool | .int,.int => true
+  | .datatype a,.datatype b => a == b
+  | _,_ => false
+
 /-- Only ordinary-fragment leaves are interpreted. The three PSC helper
 cells are false for this SC cut; their actual defining roots are still tested.
 An unused SC clock is given a total value, not imported from the model. -/
@@ -47,15 +52,15 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
   match op,args with
   | "uninterpreted", [.event i] => do
     let a ← eventOf i
-    if nm == wireName "guard!162" && s == .bool then return .bool (x.active a)
-    else if nm == wireName "etype!161" && s == ExactRf.eventType then
+    if nm == wireName "guard!162" && sortIs s .bool then return .bool (x.active a)
+    else if nm == wireName "etype!161" && sortIs s ExactRf.eventType then
       return .eventType (if x.read a then .load else .store)
-    else if nm == wireName "rf_inv!155" && s == ExactRf.event then return .event (x.inverse a).val
-    else if nm == wireName "sb_rf!184" && s == .int then return .int (x.noThinAirClock a)
-    else if nm == wireName "sc!185" && s == .int then return .int 0
+    else if nm == wireName "rf_inv!155" && sortIs s ExactRf.event then return .event (x.inverse a).val
+    else if nm == wireName "sb_rf!184" && sortIs s .int then return .int (x.noThinAirClock a)
+    else if nm == wireName "sc!185" && sortIs s .int then return .int 0
     else none
   | "uninterpreted", [.event i,.event j] => do
-    if s != .bool then none else
+    if !sortIs s .bool then none else
     let a ← eventOf i
     let b ← eventOf j
     if ["psc!167","psc_base!169","psc_f!168"].any (fun k => wireName k == nm) then return .bool false
@@ -64,12 +69,21 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
       let m ← x.ordinary key
       return .bool (m a b)
   | "uninterpreted", _ => none
-  | "false", [] => if s == .bool then some (.bool false) else none
-  | "lt", [.int a,.int b] => if s == .bool then some (.bool (decide (a < b))) else none
-  | _,_ =>
-    if ["true","constructor","and","or","not","eq","implies"].contains op then
-      ExactRf.Semantics.apply Admission.extension.rf op nm s args
+  | "constructor", [] =>
+    if sortIs s ExactRf.event then .event <$> PointerSupport.Semantics.eventId nm
+    else if nm == wireName "Load" then some (.eventType .load)
+    else if nm == wireName "Store" then some (.eventType .store)
+    else if nm == wireName "RMW" then some (.eventType .rmw)
     else none
+  | "false", [] => some (.bool false)
+  | "true", [] => some (.bool true)
+  | "lt", [.int a,.int b] => some (.bool (decide (a < b)))
+  | "not", [.bool a] => some (.bool !a)
+  | "implies", [.bool a,.bool b] => some (.bool (!a || b))
+  | "eq", [a,b] => some (.bool (decide (a = b)))
+  | "and", xs => (fun bs => Value.bool (bs.all id)) <$> xs.mapM Value.asBool
+  | "or", xs => (fun bs => Value.bool (bs.any id)) <$> xs.mapM Value.asBool
+  | _,_ => none
 
 abbrev Root := CatSource.Entry
 
@@ -78,12 +92,16 @@ def roots (c : CatSource.Capture) : List Root := c.entries.filter (fun x => fami
 def shape (c : CatSource.Capture) (r : Root) : Bool :=
   (template c r.key r.fromAid r.toAid).any (ExactRf.matchesTree c.rf.ast 56 r.term)
 
-def indexed (c : CatSource.Capture) (en : Enumerator.Capture) : Bool :=
+def expected : List (String × Nat × Nat) :=
   let ids := List.range Branch.Rows
-  let wanted := (diagonals.flatMap fun k => ids.map fun a => (k,a,a)) ++
+  (diagonals.flatMap fun k => ids.map fun a => (k,a,a)) ++
     ((equations ++ orders).flatMap fun k => ids.flatMap fun a => ids.map fun b => (k,a,b))
+
+def coverage (c : CatSource.Capture) : Bool := ((roots c).map CatSource.Entry.ends).isPerm expected
+
+def indexed (c : CatSource.Capture) (en : Enumerator.Capture) : Bool :=
   MemoryAssertions.tablesOk c.rf.ast && Enumerator.check en && Enumerator.agreesCat en c &&
-  ((roots c).map CatSource.Entry.ends).isPerm wanted && (roots c).all fun r =>
+  coverage c && (roots c).all fun r =>
     r.slots.isSome && shape c r
 
 /-- Composition uses already-matched root templates and the source algebra

@@ -1,0 +1,455 @@
+module
+
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
+import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
+import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
+import Silmaril.Cerberus.Bmc.Cat.Closure.Thms
+import Silmaril.Cerberus.Bmc.Cat.RC11.CoherenceSupport.Thms
+
+public section
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse
+
+open Cat ExactRf ExactRf.Semantics
+open GuardBinding.Semantics.Decision (wireName)
+
+private theorem activeBuild {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (h : build η e inv = some x) :
+    (∀ a, x.active a = η.active (e a)) ∧ (∀ a, x.read a = η.set .r (e a)) ∧
+    (∀ a, x.inverse a = e.symm (inv (e a))) ∧
+    x.ordinary "sb" = some (fun a b => RC11.matrix η "sb" (e a) (e b)) ∧ emptyScFence η = true := by
+  unfold build at h
+  rw [Cached.evalBindings_eq] at h
+  cases hbs : RC11.program.evalBindings η with
+  | error err => simp [hbs, Except.toOption] at h
+  | ok bs =>
+    cases hsb : bs.lookup (.ordinary "sb") with
+    | none => simp [hbs, hsb, Except.toOption] at h
+    | some sb =>
+      by_cases he : emptyScFence η = true
+      · simp [hbs, hsb, he, Except.toOption] at h
+        cases h
+        simp [RC11.matrix, hbs, hsb, Except.toOption, he]
+      · simp [hbs, he, Except.toOption] at h
+
+private theorem builtNamed {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (key : String)
+    (existsKey : ((RC11.program.evalBindings η).toOption.bind (fun bs => bs.lookup (.ordinary key))).isSome = true) :
+    x.ordinary key = some (fun a b => RC11.matrix η key (e a) (e b)) := by
+  unfold build at built
+  rw [Cached.evalBindings_eq] at built
+  cases hbs : RC11.program.evalBindings η with
+  | error err => simp [hbs, Except.toOption] at built
+  | ok bs =>
+    cases hsb : bs.lookup (.ordinary "sb") with
+    | none => simp [hbs, hsb, Except.toOption] at built
+    | some sb =>
+      by_cases he : emptyScFence η = true
+      · simp [hbs, hsb, he, Except.toOption] at built
+        cases built
+        cases hk : bs.lookup (.ordinary key) with
+        | none => simp [hbs, hk, Except.toOption] at existsKey
+        | some r => simp [RC11.matrix, hbs, hk, Except.toOption]
+      · simp [hbs, he, Except.toOption] at built
+
+private theorem eventEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+1) (CatSource.ev a.val) = some (.event a.val) := by
+  have ev : PointerSupport.Semantics.eventId (wireName (PointerSupport.eventName a.val)) = some a.val := by
+    decide +revert
+  simp only [CatSource.ev, ctor, evalTreeWith, List.mapM_nil, pure_bind]
+  have sort : sortIs event event = true := by decide
+  simp [algebra, sort, ev]
+
+private theorem eventOf_val (a : V) : eventOf a.val = some a := by
+  simp [eventOf, a.isLt]
+
+private theorem guardEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.act a.val) = some (.bool (x.active a)) := by
+  simp only [CatSource.act, ExactRf.guard, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  simp [algebra, eventOf_val, sortIs]
+
+private theorem clockEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.clock "sb_rf!184" a.val) = some (.int (x.noThinAirClock a)) := by
+  simp only [CatSource.clock, ExactRf.ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do
+    let i ← eventOf a.val
+    some (Value.int (x.noThinAirClock i))) = _
+  rw [eventOf_val]
+  rfl
+
+private theorem sbEval (x : Extension) (c : MemoryAssertions.Capture) (a b : V) (k : Nat)
+    (m : Matrix Branch.Rows) (h : x.ordinary "sb" = some m) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.sb a.val b.val) = some (.bool (m a b)) := by
+  simp only [CatSource.sb, CatSource.rel, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do
+    let i ← eventOf a.val
+    let j ← eventOf b.val
+    let mat ← x.ordinary "sb"
+    some (Value.bool (mat i j))) = _
+  rw [eventOf_val, eventOf_val, h]
+  rfl
+
+private theorem typeEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (ExactRf.etype (CatSource.ev a.val)) =
+      some (.eventType (if x.read a then .load else .store)) := by
+  simp only [ExactRf.etype, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do let i ← eventOf a.val; some (Value.eventType (if x.read i then .load else .store))) = _
+  rw [eventOf_val]
+  rfl
+
+private theorem invEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (ExactRf.source (CatSource.ev a.val)) = some (.event (x.inverse a).val) := by
+  simp only [ExactRf.source, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do let i ← eventOf a.val; some (Value.event (x.inverse i).val)) = _
+  rw [eventOf_val]
+  rfl
+
+private theorem rfEval (x : Extension) (c : MemoryAssertions.Capture) (a b : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+5) (CatSource.rfMap a.val b.val) =
+      some (.bool (x.read b && decide (x.inverse b = a))) := by
+  simp only [CatSource.rfMap, CatSource.memoryKind, CatSource.typeTest, andT, orT, eq, ExactRf.b, app, ctor,
+    evalTreeWith, List.mapM_cons, List.mapM_nil, typeEval, invEval, eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  have ex : (x.inverse b).val = a.val ↔ x.inverse b = a := Fin.val_inj
+  have load : algebra x "constructor" (wireName "Load") eventType [] = some (.eventType .load) := by
+    unfold algebra
+    exact rfl
+  have rmw : algebra x "constructor" (wireName "RMW") eventType [] = some (.eventType .rmw) := by
+    unfold algebra
+    exact rfl
+  simp only [load, rmw, Option.bind_some]
+  cases x.read b <;> by_cases h : (x.inverse b).val = a.val <;> simp [h, ← ex, algebra, Value.asBool]
+
+private theorem sbTemplate (c : CatSource.Capture) (x : Extension) (a b : V)
+    (leaves : SbRfLeaves c) (m : Matrix Branch.Rows) (hsb : x.ordinary "sb" = some m)
+    (rank : (x.active a && x.active b && (m a b || (x.read b && decide (x.inverse b = a)))) = true →
+      x.noThinAirClock a < x.noThinAirClock b) :
+    (template c "sb_rf" a.val b.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have hs : evalTreeWith (algebra x) c.rf.ast 53 (OrdinaryVerdicts.ref c "sb" a.val b.val) =
+      some (.bool (m a b)) :=
+    (evalMatchedWith _ _ _ _ _ (leaves a b).1).trans (sbEval x c.rf.ast a b 51 m hsb)
+  have hr : evalTreeWith (algebra x) c.rf.ast 53 (OrdinaryVerdicts.ref c "rf-map" a.val b.val) =
+      some (.bool (x.read b && decide (x.inverse b = a))) :=
+    (evalMatchedWith _ _ _ _ _ (leaves a b).2).trans (rfEval x c.rf.ast a b 48)
+  have ha := guardEval x c.rf.ast a 52
+  have hb := guardEval x c.rf.ast b 52
+  have hl := clockEval x c.rf.ast a 52
+  have hright := clockEval x c.rf.ast b 52
+  simp only [template, CatSource.implies, CatSource.lt, CatSource.union, andT, orT, ExactRf.b, app, Option.any,
+    evalTreeWith, List.mapM_cons, List.mapM_nil, hs, hr, ha, hb, hl, hright, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  simp only [algebra, Value.asBool, List.mapM_cons, List.mapM_nil, Option.pure_def, Option.bind_eq_bind,
+    Option.bind_some, Option.map_eq_map, Option.map_some, List.any_cons, List.any_nil, List.all_cons,
+    List.all_nil, id_eq, Bool.or_false, Bool.and_true, ← Bool.and_assoc, beq_iff_eq, Option.some.injEq,
+    Value.bool.injEq]
+  by_cases ht : (x.active a && x.active b && (m a b || (x.read b && decide (x.inverse b = a)))) = true
+  · simp [rank ht]
+  · have hf : (x.active a && x.active b && (m a b || (x.read b && decide (x.inverse b = a)))) = false :=
+      Bool.eq_false_iff.mpr ht
+    rw [hf]
+    rfl
+
+theorem sbRfSource {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (source : RC11.OrdinaryChecks η) (selector : SelectorAgreement η inv)
+    (c : CatSource.Capture) (leaves : SbRfLeaves c) (a b : V) :
+    (template c "sb_rf" a.val b.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  obtain ⟨active, read, inverse, sb, _⟩ := activeBuild built
+  apply sbTemplate c x a b leaves _ sb
+  intro live
+  apply rank_of_build η e inv x built source
+  rw [active, active, read, inverse] at live
+  have h₁ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp live).1).1
+  have h₂ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp live).1).2
+  have hs : e.symm (inv (e b)) = a ↔ inv (e b) = e a := by
+    constructor
+    · intro h
+      simpa using congrArg e h
+    · intro h
+      simp [h]
+  have hrf := selector.rf (e a) (e b) h₁ h₂
+  have hd : decide (e.symm (inv (e b)) = a) = decide (inv (e b) = e a) := by simp [hs]
+  rw [hd, hrf] at live
+  exact live
+
+theorem checkedSelector {n : Nat} {η : Env n} {inverse : Fin n → Fin n}
+    (ok : checkSelector η inverse = true) : SelectorAgreement η inverse := by
+  obtain ⟨cls,grid⟩ := Bool.and_eq_true_iff.mp ok
+  constructor
+  · intro a
+    simpa using List.all_eq_true.mp cls a (mem_vertices a)
+  · intro a b ha hb
+    have h := List.all_eq_true.mp (List.all_eq_true.mp grid a (mem_vertices a)) b (mem_vertices b)
+    simpa [ha, hb] using h
+
+theorem checkedSbRfLeaves {c : CatSource.Capture} (ok : checkSbRfLeaves c = true) : SbRfLeaves c := by
+  intro a b
+  exact Bool.and_eq_true_iff.mp (List.all_eq_true.mp (List.all_eq_true.mp ok a (mem_vertices a)) b (mem_vertices b))
+
+private theorem scClockEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.clock "sc!185" a.val) = some (.int 0) := by
+  simp only [CatSource.clock, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change ((eventOf a.val).bind fun _ => some (Value.int 0)) = _
+  rw [eventOf_val]
+  rfl
+
+private theorem falseRel (x : Extension) (c : MemoryAssertions.Capture) (a b : V) (k : Nat) (symbol : String)
+    (isPsc : ["psc!167","psc_base!169","psc_f!168"].any (fun i => wireName i == wireName symbol) = true) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.rel symbol a.val b.val) = some (.bool false) := by
+  simp [CatSource.rel, ua, app, evalTreeWith, eventEval, algebra, sortIs, eventOf_val, isPsc]
+
+theorem scTemplate (c : CatSource.Capture) (x : Extension) (a b : V)
+    (wire : ExactRf.matchesTree c.rf.ast 54
+      ((CatSource.EcoRows.lhs c "psc" a.val b.val).getD c.rf.ast.terms.size) (psc a.val b.val) = true) :
+    (template c "sc" a.val b.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have hp : evalTreeWith (algebra x) c.rf.ast 54 (ref c "psc" a.val b.val) = some (.bool false) :=
+    (evalMatchedWith _ _ _ _ _ wire).trans (falseRel x c.rf.ast a b 52 "psc!167" (by decide))
+  have ha := guardEval x c.rf.ast a 52
+  have hb := guardEval x c.rf.ast b 52
+  have h₁ := scClockEval x c.rf.ast a 52
+  have h₂ := scClockEval x c.rf.ast b 52
+  simp only [template, CatSource.implies, CatSource.lt, andT, ExactRf.b, app, Option.any,
+    evalTreeWith, List.mapM_cons, List.mapM_nil, ha, hb, hp, h₁, h₂,
+    Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  simp [algebra, Value.asBool]
+
+theorem pscFenceTemplate (c : CatSource.Capture) (x : Extension) (a b : V) :
+    (template c "psc_f" a.val b.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have hp : evalTreeWith (algebra x) c.rf.ast 55 (pscF a.val b.val) = some (.bool false) :=
+    falseRel x c.rf.ast a b 53 "psc_f!168" (by decide)
+  simp only [template, eq, ExactRf.b, app, Option.any, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    hp, Option.bind_eq_bind, Option.pure_def, Option.bind_some, CatSource.bool]
+  simp [algebra]
+
+private theorem namedEval (x : Extension) (c : MemoryAssertions.Capture) (a b : V) (k : Nat)
+    (symbol key : String) (m : Matrix Branch.Rows) (h : x.ordinary key = some m)
+    (nonPsc : ["psc!167","psc_base!169","psc_f!168"].any (fun i => wireName i == wireName symbol) = false)
+    (lookup : bindingNames.find? (fun (n,_) => wireName n == wireName symbol) = some (symbol,key)) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.rel symbol a.val b.val) = some (.bool (m a b)) := by
+  simp [CatSource.rel, ua, app, evalTreeWith, eventEval, algebra, sortIs, eventOf_val, nonPsc, lookup, h]
+
+private theorem andEval3 (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (p q r : Tree)
+    (a b d : Bool) (ha : evalTreeWith (algebra x) c k p = some (.bool a))
+    (hb : evalTreeWith (algebra x) c k q = some (.bool b))
+    (hd : evalTreeWith (algebra x) c k r = some (.bool d)) :
+    evalTreeWith (algebra x) c (k+1) (andT [p,q,r]) = some (.bool (a && b && d)) := by
+  simp [andT, ExactRf.b, app, evalTreeWith, ha, hb, hd, algebra, Value.asBool, Bool.and_assoc]
+
+private theorem orEvalList (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (is : List V)
+    (term : V → Tree) (f : V → Bool)
+    (h : ∀ i, evalTreeWith (algebra x) c k (term i) = some (.bool (f i))) :
+    evalTreeWith (algebra x) c (k+1) (orT (is.map term)) = some (.bool (is.any f)) := by
+  have first : (is.map term).mapM (evalTreeWith (algebra x) c k) = some (is.map (Value.bool ∘ f)) := by
+    induction is with
+    | nil => rfl
+    | cons i is ih => simp [h, ih]
+  have second : (is.map (Value.bool ∘ f)).mapM Value.asBool = some (is.map f) := by
+    clear first
+    induction is with
+    | nil => rfl
+    | cons i is ih =>
+      simp only [List.map_cons, List.mapM_cons, Function.comp_apply, Value.asBool, ih,
+        Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+  simp [orT, ExactRf.b, app, evalTreeWith, first, algebra, second]
+
+private theorem composeEval (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (a b : V)
+    (l r : Nat → Nat → Tree) (L R : Matrix Branch.Rows)
+    (hl : ∀ j : V, evalTreeWith (algebra x) c (k+2) (l a.val j.val) = some (.bool (L a j)))
+    (hr : ∀ j : V, evalTreeWith (algebra x) c (k+2) (r j.val b.val) = some (.bool (R j b))) :
+    evalTreeWith (algebra x) c (k+4) (CatSource.compose l r a.val b.val) =
+      some (.bool ((vertices Branch.Rows).any fun j => x.active j && L a j && R j b)) := by
+  have indices : List.range 6 = (vertices Branch.Rows).map Fin.val := rfl
+  unfold CatSource.compose
+  rw [indices, List.map_map]
+  apply orEvalList
+  intro j
+  exact andEval3 x c (k+2) _ _ _ _ _ _ (guardEval x c j k) (hl j) (hr j)
+
+private theorem negDiagEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (p : Tree) (bit : Bool)
+    (value : evalTreeWith (algebra x) c 54 p = some (.bool bit)) (no : (x.active a && bit) = false) :
+    evalTreeWith (algebra x) c 56 (CatSource.notT (andT [CatSource.act a.val,p])) = some (.bool true) := by
+  have act := guardEval x c a 52
+  simp [CatSource.notT, andT, ExactRf.b, app, evalTreeWith, act, value, algebra, Value.asBool, no]
+
+private theorem notTrueFalse (b : Bool) (h : ¬ b = true) : b = false := Bool.eq_false_iff.mpr h
+
+private theorem ati1 {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (source : RC11.OrdinaryChecks η) (c : CatSource.Capture)
+    (leaves : RemainingLeaves c) (a : V) :
+    (template c "atomic1" a.val a.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have binding := builtNamed built "eco" (by rfl)
+  have val : evalTreeWith (algebra x) c.rf.ast 54 (ref c "eco" a.val a.val) =
+      some (.bool (RC11.matrix η "eco" (e a) (e a))) :=
+    (evalMatchedWith _ _ _ _ _ (leaves.ecoDiag a)).trans
+      (namedEval x c.rf.ast a a 52 "eco!174" "eco" _ binding (by decide) (by decide))
+  have no : (x.active a && RC11.matrix η "eco" (e a) (e a)) = false := by
+    rw [(activeBuild built).1 a]
+    apply notTrueFalse
+    simpa [Matrix.Holds, Matrix.guard] using source.atomic1 (e a)
+  simpa [template] using negDiagEval x c.rf.ast a _ _ val no
+
+private theorem pivotReindex {n : Nat} (e : V ≃ Fin n) (f : Fin n → Bool) :
+    ((vertices Branch.Rows).any fun j => f (e j)) = (vertices n).any f := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.any_eq_true, mem_vertices, true_and]
+  exact ⟨fun ⟨j,h⟩ => ⟨e j,h⟩, fun ⟨j,h⟩ => ⟨e.symm j,by simpa using h⟩⟩
+
+private theorem diagSeq {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : CatSource.Capture) (a : V) (l r : String) (L R : Matrix n)
+    (left : ∀ j : V, evalTreeWith (algebra x) c.rf.ast 52 (ref c l a.val j.val) = some (.bool (L (e a) (e j))))
+    (right : ∀ j : V, evalTreeWith (algebra x) c.rf.ast 52 (ref c r j.val a.val) = some (.bool (R (e j) (e a))))
+    (no : ¬ (((SimpleExpr.seq (.ref L) (.ref R)).eval η id).guard η.active).Holds (e a) (e a)) :
+    evalTreeWith (algebra x) c.rf.ast 56
+      (CatSource.notT (andT [CatSource.act a.val,CatSource.compose (ref c l) (ref c r) a.val a.val])) =
+      some (.bool true) := by
+  apply negDiagEval x c.rf.ast a _ _ (composeEval x c.rf.ast 50 a a (ref c l) (ref c r)
+    (fun i j => L (e i) (e j)) (fun i j => R (e i) (e j)) left right)
+  have inactive := (activeBuild built).1
+  simp only [inactive]
+  rw [pivotReindex e (fun j => η.active j && L (e a) j && R j (e a))]
+  apply notTrueFalse
+  simpa [Matrix.Holds, Matrix.guard, SimpleExpr.eval] using no
+
+theorem ati2 {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (source : RC11.OrdinaryChecks η) (c : CatSource.Capture)
+    (leaves : RemainingLeaves c) (a : V) :
+    (template c "atomic2" a.val a.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have lhs := fun j : V => (evalMatchedWith (algebra x) _ _ _ _ (leaves.fr a j)).trans
+    (namedEval x c.rf.ast a j 50 "fr!175" "fr" _ (builtNamed built "fr" (by rfl)) (by decide) (by decide))
+  have rhs := fun j : V => (evalMatchedWith (algebra x) _ _ _ _ (leaves.mo j a)).trans
+    (namedEval x c.rf.ast j a 50 "mo!176" "mo" _ (builtNamed built "mo" (by rfl)) (by decide) (by decide))
+  simpa [template] using diagSeq built c a "fr" "mo" _ _ lhs rhs (source.atomic2 (e a))
+
+theorem cohTemplate {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (source : RC11.OrdinaryChecks η) (c : CatSource.Capture)
+    (leaves : RemainingLeaves c) (a : V) :
+    (template c "coh" a.val a.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have lhs := fun j : V => (evalMatchedWith (algebra x) _ _ _ _ (leaves.hb a j)).trans
+    (namedEval x c.rf.ast a j 50 "hb!177" "hb" _ (builtNamed built "hb" (by rfl)) (by decide) (by decide))
+  have rhs := fun j : V => (evalMatchedWith (algebra x) _ _ _ _ (leaves.eco j a)).trans
+    (namedEval x c.rf.ast j a 50 "eco!174" "eco" _ (builtNamed built "eco" (by rfl)) (by decide) (by decide))
+  simpa [template] using diagSeq built c a "hb" "eco" _ _ lhs rhs (source.coherence (e a))
+
+theorem pscTemplate (c : CatSource.Capture) (x : Extension) (a b : V) (leaves : RemainingLeaves c) :
+    (template c "psc" a.val b.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  have hl := falseRel x c.rf.ast a b 53 "psc!167" (by decide)
+  have hp : evalTreeWith (algebra x) c.rf.ast 53 (ref c "psc_base" a.val b.val) = some (.bool false) :=
+    (evalMatchedWith _ _ _ _ _ (leaves.pscBase a b)).trans (falseRel x c.rf.ast a b 51 "psc_base!169" (by decide))
+  have hf : evalTreeWith (algebra x) c.rf.ast 53 (ref c "psc_f" a.val b.val) = some (.bool false) :=
+    (evalMatchedWith _ _ _ _ _ (leaves.pscFence a b)).trans (falseRel x c.rf.ast a b 51 "psc_f!168" (by decide))
+  have ha := guardEval x c.rf.ast a 52
+  have hb := guardEval x c.rf.ast b 52
+  simp only [template, psc, eq, CatSource.gated, CatSource.union, andT, orT, ExactRf.b, app, Option.any,
+    evalTreeWith, List.mapM_cons, List.mapM_nil, hl, hp, hf, ha, hb, Option.bind_eq_bind, Option.pure_def,
+    Option.bind_some]
+  simp [algebra, Value.asBool]
+
+private theorem falseOr (c : CatSource.Capture) (x : Extension) (k : Nat) (t : Tree) (v : Bool)
+    (h : evalTreeWith (algebra x) c.rf.ast (k+1) t = some (.bool v)) :
+    evalTreeWith (algebra x) c.rf.ast (k+2) (CatSource.union (CatSource.bool false) t) = some (.bool v) := by
+  simp [CatSource.union, CatSource.bool, orT, ExactRf.b, app, evalTreeWith, h, algebra, Value.asBool]
+
+theorem pscBaseTemplate {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : CatSource.Capture) (a b : V) :
+    (template c "psc_base" a.val b.val).any (fun tree =>
+      evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true := by
+  let fhb : Matrix Branch.Rows := fun i j => RC11.matrix η "fhb" (e i) (e j)
+  let hbf : Matrix Branch.Rows := fun i j => RC11.matrix η "hbf" (e i) (e j)
+  let scb : Matrix Branch.Rows := fun i j => RC11.matrix η "scb" (e i) (e j)
+  let l := fun i j => CatSource.union (CatSource.bool false) (CatSource.rel "fhb!173" i j)
+  let tail := fun i j => CatSource.union (CatSource.bool false) (CatSource.rel "hbf!172" i j)
+  let r := CatSource.compose (CatSource.rel "scb!170") tail
+  let R : Matrix Branch.Rows := fun i j => (vertices Branch.Rows).any fun p => x.active p && scb i p && hbf p j
+  have left : ∀ j : V, evalTreeWith (algebra x) c.rf.ast 52 (l a.val j.val) = some (.bool (fhb a j)) := by
+    intro j
+    exact falseOr c x 50 _ _ (namedEval x c.rf.ast a j 49 "fhb!173" "fhb" fhb
+      (builtNamed built "fhb" (by rfl)) (by decide) (by decide))
+  have right : ∀ j : V, evalTreeWith (algebra x) c.rf.ast 52 (r j.val b.val) = some (.bool (R j b)) := by
+    intro j
+    apply composeEval x c.rf.ast 48 j b (CatSource.rel "scb!170") tail scb hbf
+    · intro i
+      exact namedEval x c.rf.ast j i 48 "scb!170" "scb" scb
+        (builtNamed built "scb" (by rfl)) (by decide) (by decide)
+    · intro i
+      exact falseOr c x 48 _ _ (namedEval x c.rf.ast i b 47 "hbf!172" "hbf" hbf
+        (builtNamed built "hbf" (by rfl)) (by decide) (by decide))
+  have val := composeEval x c.rf.ast 50 a b l r fhb R left right
+  have active := (activeBuild built).1
+  have no : (((vertices Branch.Rows).any fun j => x.active j && fhb a j && R j b) && x.active a && x.active b) = false := by
+    cases hx : x.active a
+    · simp
+    · have hact : η.active (e a) = true := (active a).symm.trans hx
+      have hbits := List.all_eq_true.mp (activeBuild built).2.2.2.2 (e a) (mem_vertices (e a))
+      have noSc : η.set .sc (e a) = false := by
+        have h : (!η.set .sc (e a) && !η.set .f (e a)) = true := by simpa [hact] using hbits
+        simpa using (Bool.and_eq_true_iff.mp h).1
+      simp [fhb, RC11.fhb_eq_false η (e a) _ noSc]
+  have hL := falseRel x c.rf.ast a b 53 "psc_base!169" (by decide)
+  have hA := guardEval x c.rf.ast a 52
+  have hB := guardEval x c.rf.ast b 52
+  change (some (eq (base a.val b.val) (CatSource.gated a.val b.val (CatSource.compose l r a.val b.val)))).any
+    (fun tree => evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true
+  simp only [base, eq, CatSource.gated, andT, ExactRf.b, app, Option.any, evalTreeWith, List.mapM_cons,
+    List.mapM_nil, hL, hA, hB, val, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  simp only [algebra, Value.asBool, List.mapM_cons, List.mapM_nil, Option.pure_def, Option.bind_eq_bind,
+    Option.bind_some, Option.map_eq_map, Option.map_some, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+    ← Bool.and_assoc, no]
+  rfl
+
+theorem checkedRemaining {c : CatSource.Capture} (ok : checkRemainingLeaves c = true) : RemainingLeaves c := by
+  simp only [checkRemainingLeaves, Bool.and_eq_true] at ok
+  rcases ok with ⟨⟨⟨⟨⟨⟨⟨diag,eco⟩,hb⟩,fr⟩,mo⟩,psc⟩,base⟩,fence⟩
+  have grid {p : V → V → Bool} (h : ((vertices Branch.Rows).all fun a => (vertices Branch.Rows).all (p a)) = true)
+      (a b : V) : p a b = true :=
+    List.all_eq_true.mp (List.all_eq_true.mp h a (mem_vertices a)) b (mem_vertices b)
+  exact ⟨fun a => List.all_eq_true.mp diag a (mem_vertices a), grid eco, grid hb, grid fr,
+    grid mo, grid psc, grid base, grid fence⟩
+
+theorem templatesSource {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (source : RC11.OrdinaryChecks η) (selector : SelectorAgreement η inv)
+    (c : CatSource.Capture) (cover : coverage c = true) (sb : SbRfLeaves c) (leaves : RemainingLeaves c) :
+    proveTemplates c x = true := by
+  apply List.all_eq_true.mpr
+  intro r hr
+  have hm := (List.isPerm_iff.mp cover).mem_iff.mp (List.mem_map.mpr ⟨r,hr,rfl⟩)
+  let pass := fun k a b => (template c k a b).any (fun tree =>
+    evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true
+  have eq : pass r.key r.fromAid r.toAid ↔ pass r.ends.1 r.ends.2.1 r.ends.2.2 := Iff.rfl
+  apply eq.mpr
+  simp only [expected, List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range] at hm
+  rcases hm with ⟨k,hk,a,ha,he⟩ | ⟨k,hk,a,ha,b,hb,he⟩
+  · rw [← he]
+    let v : V := ⟨a,ha⟩
+    simp only [diagonals, List.mem_cons, List.not_mem_nil, or_false] at hk
+    rcases hk with rfl | rfl | rfl
+    · exact cohTemplate built source c leaves v
+    · exact ati1 built source c leaves v
+    · exact ati2 built source c leaves v
+  · rw [← he]
+    let u : V := ⟨a,ha⟩
+    let v : V := ⟨b,hb⟩
+    simp only [equations, orders, List.mem_cons, List.not_mem_nil, or_false] at hk
+    rcases hk with (rfl | rfl | rfl) | (rfl | rfl)
+    · exact pscTemplate c x u v leaves
+    · exact pscBaseTemplate built c u v
+    · exact pscFenceTemplate c x u v
+    · exact scTemplate c x u v (leaves.psc u v)
+    · exact sbRfSource built source selector c sb u v
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

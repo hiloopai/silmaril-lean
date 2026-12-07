@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
@@ -754,18 +754,19 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "source-driven ordinary extension")
   unless (Cat.vertices Branch.Rows).map ex.noThinAirClock == [0,1,2,3,0,4] do
     throw (IO.userError "unexpected source predecessor clocks")
-  if hi : Admission.OrdinaryVerdicts.Reverse.indexed full allEnum = true then
-    if ht : Admission.OrdinaryVerdicts.Reverse.proveTemplates full ex = true then
-      have _reverse := Admission.OrdinaryVerdicts.Reverse.extension_of_checks η emb sourceInv
-        full allEnum ex builtEx hi ht
-      pure ()
-    else throw (IO.userError "source interpretation does not satisfy ordinary templates")
-  else throw (IO.userError "reverse ordinary queue index")
+  let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
+    Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
+    Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&
+    Admission.OrdinaryVerdicts.Reverse.checkRemainingLeaves full
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
   let some badEx := Admission.OrdinaryVerdicts.Reverse.build η emb badInv |
     throw (IO.userError "unexpected failure before checking reverse RF control")
-  unless !Admission.OrdinaryVerdicts.Reverse.proveTemplates full badEx do
+  unless !Admission.OrdinaryVerdicts.Reverse.checkSelector η badInv &&
+      !Admission.OrdinaryVerdicts.Reverse.proveTemplates full badEx do
     throw (IO.userError "future source RF accepted by reverse ordinary templates")
+  let rmwClass := {η with set := fun s i => (s == .w && i == emb 2) || η.set s i}
+  unless !Admission.OrdinaryVerdicts.Reverse.checkSelector rmwClass sourceInv do
+    throw (IO.userError "RMW classification accepted on the reverse load/store cut")
   let agree := Admission.PrimitiveAgreement.check links.exactLink eco ee ei ea eiData et
   if ok : agree emb η = true then
     have _primitives := Admission.PrimitiveAgreement.agreement_of_check
@@ -818,9 +819,18 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     if hbind : Admission.OrdinaryVerdicts.bindingCheck ops hr cq.env = true then
       if hs : Cat.RC11.CoherenceSupport.check emb cq.env η = true then
         if hsc : Admission.OrdinaryVerdicts.emptyScFence η = true then
-          have _ordinary := Admission.OrdinaryVerdicts.local_ordinary_of_check links.exactLink full allEnum ei ea
+          have ordinary := Admission.OrdinaryVerdicts.local_ordinary_of_check links.exactLink full allEnum ei ea
             eiData et hr vr cq built hv ops read hbind emb η (Cat.RC11.CoherenceSupport.of_check hs) hsc
-          pure ()
+          if hrev : reverse = true then
+            have hl := Bool.and_eq_true_iff.mp hrev
+            have hsb := Bool.and_eq_true_iff.mp hl.1
+            have hi := Bool.and_eq_true_iff.mp hsb.1
+            have _reverse := Admission.OrdinaryVerdicts.Reverse.holds_of_source builtEx ordinary
+              (Admission.OrdinaryVerdicts.Reverse.selector_of_check hi.2) full allEnum hi.1
+              (Admission.OrdinaryVerdicts.Reverse.sbRfLeaves_of_check hsb.2)
+              (Admission.OrdinaryVerdicts.Reverse.remainingLeaves_of_check hl.2)
+            pure ()
+          else throw (IO.userError "reverse ordinary index, selector, or operand syntax")
         else throw (IO.userError "local SC/fence classification")
       else throw (IO.userError "ordinary reindex support")
     else throw (IO.userError "ordinary source binding cells")

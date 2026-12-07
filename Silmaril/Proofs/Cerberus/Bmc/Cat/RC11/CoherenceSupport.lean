@@ -201,6 +201,11 @@ private theorem namedPsc (η : Env n) : matrix η "psc" =
 
 attribute [local irreducible] matrix
 
+theorem fhbEmpty (η : Env n) (a b : Fin n) (noSC : η.set .sc a = false) : matrix η "fhb" a b = false := by
+  rw [namedFhb η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, noSC]
+
 set_option maxHeartbeats 600000 in
 theorem pscEmpty (η : Env n) (noSC : ∀ a, η.active a = true → η.set .sc a = false)
     (a b : Fin n) : (matrix η "psc").guard η.active a b = false := by
