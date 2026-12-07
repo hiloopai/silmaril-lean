@@ -1527,6 +1527,38 @@ public `StmtListParse` lemmas (`statement_let_decl`, `statement_ident`) and `fru
 **Not claimed.** A successful parse-back is not elaboration, lowering, compilation or a semantic
 claim. `OpTree` leaves are still parameters, so a declared local is not read inside a tree.
 
+### Resolve and Core projection on the declared-local subprofile
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.DResolve` continues the declared-local source prefix of
+`DFn`.
+
+**The lowered target.** `dLowered f` is an explicit lowered text module with `pwLowered`'s shape,
+plus:
+* declared locals `dLocals f`: `x_2, …, x_{nl+1}` at type `t`, in declaration order;
+* body `dTcode f`: each write's tree code and `local.set $x_k`, then `local.get $x_r`.
+
+**Local name lookup.** Production `Space.resolve` succeeds only on a name that occurs exactly
+once. `localName_injective` and `resolve_dSpace` show that `x_k` resolves to `k` in the space
+`dSpace n = x_0, …, x_{n-1}`. `dSpace_dLowered` shows that the resolver's local space for
+`dLowered f`, the parameter names followed by the declared locals' names, is `dSpace (2 + nl)`.
+`valType_dLocals` resolves the declared locals' types in order.
+
+**Resolve and Core projection.** `resolveToCore_dLowered` proves that production `resolveToCore`
+returns exactly `dMod f`, for every `DFn`. There is no lowering premise, and no elaboration or
+typed lowering is involved. With no declared locals, the target and module are the
+parameter-write lane's (`dLowered_ofPw`, `dMod_ofPw`). `dResTwo_representative` is a
+kernel-checked example with two declared `i64` locals.
+
+**Implementation.** The proof reuses the operator-tree and parameter-write lanes' proof lemmas
+read-only. Tree resolution is restated for any local space in which `x_0` and `x_1` resolve to
+`0` and `1` (`resolve_tcode_of`), because `ParamOpTreeResolve.resolve_tcode` fixes the space to
+the two parameters. The module payload is computed with the locals list, its name space and the
+body abstracted, so the number of declared locals stays symbolic.
+
+**Not claimed.** Nothing states that production lowering produces `dLowered f`, and there is no
+conditional pipeline theorem here. `DResolve.Tests` checks resolution, its failure on missing or
+duplicated locals, and the whole pipeline, on samples.
+
 ### Body-independent lowering-driver stages (`BoundLowerDriver`)
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerDriver` proves, for every integer type and
