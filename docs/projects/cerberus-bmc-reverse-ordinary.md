@@ -411,5 +411,49 @@ Apply `common-tid-v1.patch` after `hb-export-v1.patch` and replay with
 `f5eadeaa4fc681b1985fa8cb9eb89353f632725b1558e6f4d6203ea52666026e` and
 `c17b8b264675624f142a0617e16a44e48ab6b6a4615de0732e98b71a1974dfd6`.
 
+## Iteration-0 UB/race extraction
+
+On native pin `b3e11ea334e95359907d4abf9194f0e7fedc6c6a`, the CAT
+`undefined_unless empty race as racy` goes into `undefs_unless_empty`,
+not `constraints` (`backend/bmc/bmc_cat.ml:645–648`). GenericModel's
+installed list (`bmc_conc.ml:2490–2502`) consists of Common, ordinary
+constraints, definition equations and HB export. The enumerator calls
+`Solver.check solver []` (`1150–1170`). On SAT, extraction evaluates
+applications with `Model.eval … false` (`2512–2517`), keeps positive cells
+of the active product and drops pairs with **either** initial endpoint
+(`2607–2649`). The `race_free` field tests whether all returned UB lists
+are empty (`2673–2682`). The blocker only uses guard/RF/CO. There is neither
+an installed no-race root nor a separate race assumption/query here.
+
+Separately from the Lean proof, a read-only walk of all 1,315 solver roots
+at function 484, iteration 0, before the first blocker found `race!165`
+only in the 36 defining equalities at zero-based solver ordinals 592–627
+(GenericModel 414–449; memory 416–451); conflict follows at 628–663.
+This is native audit evidence, not a theorem about queue exhaustiveness.
+
+The proof uses the existing Projected wire and checker, the co-captured CAT
+and Enumerator files, and the rooted Event map. `Race.Extraction` matches
+the typed race applications across their separate term tables, checks the
+complete source-active square on `{0,1,2,3,5}` (diagonals included), and
+checks the ordinary domain against the source initial class via `e`. It
+computes the positive cells of the complete grid in `Mo.withClocks` before
+applying the initial-endpoint filter, independently of the receipt bits.
+The theorem proves permutation agreement with the returned relation and
+agreement with `race_free` in the same interpretation as the installed
+race/conflict/HB equations. It checks the exact singleton UB family in the
+projection. The observer checks that this is the extractor's full UB name
+inventory before serialization; Lean does not prove capture authenticity.
+A flipped ordinary `(1,2)` bit with a correspondingly changed returned list
+and flag passes Projected's internal check but fails source correspondence.
+A mixed-bit filter control drops true pairs at either initial endpoint and
+keeps only the true ordinary pair.
+
+Build the documented `--race-rows` stack unchanged and run
+`capture-typed-profile.sh --race-extraction`. This mode keeps Projected
+capture enabled alongside the existing CAT/Enumerator observers; no new
+backend patch or ordered stack is needed. CAT/Enumerator bytes match the
+`--race-rows` fixtures; `global-reader-branch-race-rows-projected-v1.sexp`
+has SHA-256 `e6cb284b4338d1630cdd656b72f6a27929fe1b163f2ba1c3ce0ae6d94932de86`.
+
 Other Common/non-CAT batches remain out of scope. This result establishes
-neither capture authenticity nor whole-query adequacy.
+neither capture authenticity, an all-model no-race result, nor admission.

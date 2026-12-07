@@ -24,6 +24,7 @@ primitive_order=false
 hb_export=false
 release_sequence=false
 race_rows=false
+race_extraction=false
 common_tid=false
 eco_rows=false
 cat_probes=false
@@ -44,7 +45,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--race-extraction|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -58,12 +59,13 @@ case ${1:-} in
     case $1 in --return|--admission|--hb-projection) return_join=true ;; esac
     case $1 in --admission|--hb-projection) admission=true ;; esac
     case $1 in
-      --eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid)
+      --eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--race-extraction|--common-tid)
         eco_rows=true; hb_rows=true; coh_coverage=true; enumerator=true
         projected=true; return_join=true; admission=true
         [[ $1 == --eco-rows ]] || hb_projection=true
         [[ $1 != --release-sequence ]] || release_sequence=true
-        [[ $1 != --race-rows ]] || race_rows=true
+        case $1 in --race-rows|--race-extraction) race_rows=true ;; esac
+        [[ $1 != --race-extraction ]] || race_extraction=true
         [[ $1 != --common-tid ]] || common_tid=true
         if [[ $1 == --hb-export ]] || $release_sequence || $race_rows || $common_tid; then hb_export=true; fi
         if [[ $1 == --primitive-order ]] || $hb_export; then primitive_order=true; fi
@@ -76,7 +78,7 @@ case ${1:-} in
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--race-extraction|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -275,7 +277,7 @@ if $psc_dependencies; then
   if $common_tid; then patches+=("$common_tid_patch"); fi
   # Same patched executable, but only the bounded PSC term and queue slice.
   ordinary_verdicts=false; eco_rows=false; hb_projection=false; hb_rows=false; coh_coverage=false
-  projected=false; return_join=false; admission=false
+  projected=$race_extraction; return_join=false; admission=false
 fi
 git -C "$checkout" diff --quiet -- . "${excluded[@]}"
 test -x "$install/bin/cerberus-bmc"
@@ -297,6 +299,7 @@ fi
 if $projected; then
   export SILMARIL_BMC_PROJECTED_V1=projected.sexp
 fi
+if $race_extraction; then unset SILMARIL_BMC_ORDERED_V1; fi
 if $ordered; then
   export SILMARIL_BMC_ORDERED_V1=ordered.sexp
 fi
