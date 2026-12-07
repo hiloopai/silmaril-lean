@@ -71,7 +71,7 @@
        state := None
      end
  end
-@@ -3310,6 +3326,19 @@
+@@ -3310,7 +3326,20 @@
        tack "threads" [packed num execution.preexec.threads];tack "sc" ["()"];relation_wire;block;
        tack "return" [term ret_value;term execution.ret];tack "race-free" [if execution.race_free then "true" else "false"]] in
      let form = tack "execution" ([num iteration;num fn;num initial_tid] @ outputs @ tables ()) in
@@ -90,6 +90,7 @@
 +        tack "race-free" [if execution.race_free then "true" else "false"]]) in
 +      note_ordered model ordered
 +    end
+ 
    (* TODO: code duplication here with C11MemoryModel
     * !!!! deduplicate!!!! *)
 @@ -3499,7 +3528,7 @@
