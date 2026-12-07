@@ -15,9 +15,9 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some a := Admission.decode (← fixture "admission") | throw (IO.userError "admission")
   let some s := a.slices.head? | throw (IO.userError "slice")
   let some e := Enumerator.decode (← fixture "enumerator") | throw (IO.userError "enum")
-  let some it := e.iterations.head? | throw (IO.userError "iteration")
+  let some ⟨it, hit⟩ := e.iterations.head?.attach | throw (IO.userError "iteration")
   let some p := Projected.decode (← fixture "projected") | throw (IO.userError "projection")
-  let some g := p.executions.head? | throw (IO.userError "graph")
+  let some ⟨g, hg⟩ := p.executions.head?.attach | throw (IO.userError "graph")
   let some ret := ReturnJoin.decode (← fixture "return") >>= (·.slices.head?) | throw (IO.userError "return")
   let some cat := CatSource.decode (← fixture "cat-source") | throw (IO.userError "CAT")
   let some guard := GuardBinding.decode (← fixture "guard") | throw (IO.userError "guard")
@@ -99,9 +99,13 @@ private meta def fixture (suffix : String) := IO.FS.readFile
     throw (IO.userError "write attachment")
   let some l := ExactRf.link joint m rf | throw (IO.userError "RF link")
   let some r := ExactRf.Semantics.attach l | throw (IO.userError "RF attachment")
-  let some yes := Projected.bindEventGuard g 3 | throw (IO.userError "admitted yes guard")
-  let some no := Projected.bindEventGuard g 4 | throw (IO.userError "admitted no guard")
-  have _arms := Admission.projectedArms r ptr w target b yes no ok
+  if projection : Projected.check p e cat d u = true then
+    have pair : (g,it) ∈ p.executions.zip e.iterations := by
+      obtain ⟨gs, hgs⟩ := List.head?_eq_some_iff.mp hg
+      obtain ⟨its, hits⟩ := List.head?_eq_some_iff.mp hit
+      simp [hgs, hits]
+    have _arms := Admission.projectedArms_of_projection r ptr w target b ok projection pair
+  else throw (IO.userError "projection of the admitted iteration")
   unless (ReturnJoin.core ret).isSome &&
     ReturnJoin.eval table.valuation ret ret.original == some (.loadedInt (.specified 23)) do
     throw (IO.userError "original return in the admitted valuation")
