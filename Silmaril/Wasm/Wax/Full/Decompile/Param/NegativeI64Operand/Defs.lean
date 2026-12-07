@@ -2,5 +2,6 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.I64IntStage.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.I64ElabStage.Thms
+public import Silmaril.Wasm.Wax.Full.Elab.Body.Defs
 
-/-! Production recursive operand equation for the negative i64 literal magnitude. -/
+/-! Production recursive dispatcher equation for a negative i64 literal magnitude. -/
