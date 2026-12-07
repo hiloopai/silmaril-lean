@@ -55,6 +55,7 @@ private def expectedRows (group : Nat) : List Row :=
 #guard readFileRowGroup {} v1 ordinal payload 0 = .ok (expectedRows 0)
 #guard readFileRowGroup {} v1 ordinal payload 1 = .ok (expectedRows 1)
 
+
 #guard match openFileOrdered {} v1 payload ordinal with
   | .error (.inl (.bind .int32 (.leafMismatch 1 _))) => True
   | _ => False
