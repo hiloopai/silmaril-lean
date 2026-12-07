@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Check.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Projected.ReadBinding.Thms
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch TypedBranch.Skeleton
@@ -26,6 +27,22 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some rf := ExactRf.decode (← fixture "exact-rf") | throw (IO.userError "RF")
   let inp : Admission.Inputs := ⟨guard,bounds,pointer,location,write,rf,cat,ret,g⟩
   let some table := Admission.check s e it inp | throw (IO.userError "shared admission")
+  let some b := Projected.bindRead g 0 | throw (IO.userError "guard Event/SSA binding")
+  let some retBind := Projected.bindRead g 1 | throw (IO.userError "result Event/SSA binding")
+  let eval := ExactRf.Semantics.eval table.valuation.rf g.ast 40
+  unless eval b.source.guardTerm == some (.bool true) &&
+      eval b.primitive.term == some (.loadedInt (.specified 17)) &&
+      eval b.payload.term == some (.loaded (.int (.specified 17))) &&
+      eval retBind.primitive.term == some (.loadedInt (.specified 23)) &&
+      eval retBind.payload.term == some (.loaded (.int (.specified 23))) do
+    throw (IO.userError "projected terms in the shared RF valuation")
+  let wrongEvent := {g with sources := g.sources.map fun x =>
+    if x.aid == 2 then {x with event := retBind.source.event} else x}
+  let wrongSSA := {g with sources := g.sources.map fun x =>
+    if x.aid == 2 then {x with primitive := retBind.source.primitive} else x}
+  unless (Projected.bindRead wrongEvent 0).isNone && (Projected.bindRead wrongSSA 0).isNone &&
+      (Projected.bindRead {g with reads := g.reads.filter (·.1 != 2)} 0).isNone do
+    throw (IO.userError "wrong Event, SSA register or missing readout")
   unless (ReturnJoin.core ret).isSome &&
     ReturnJoin.eval table.valuation ret ret.original == some (.loadedInt (.specified 23)) do
     throw (IO.userError "original return in the admitted valuation")
