@@ -9,7 +9,8 @@ open GuardBinding.Semantics (Valuation Loaded observe)
 open Installed Replay
 
 private def fallback : Replay.Model :=
-  ⟨fun _ => Unit, fun _ _ => (), fun _ => True, fun _ => .specified 0, fun _ => 999, fun _ => 0, fun _ => .null, fun _ => 0⟩
+  { carrier := fun _ => Unit, denote := fun _ _ => (), atom := fun _ => True,
+    loaded := fun _ => .specified 0, integer := fun _ => 999, getUnspecifiedInt := fun _ => 0 }
 private def valuation (l : Loaded) (n off : Int) : Valuation :=
   ⟨fun _ => false, fun _ => n, fun _ => l, fun _ => .other 1, fun _ => .other 2,
     fun _ => .bool, fun _ => .int, fun _ => off, fun _ => 0⟩
