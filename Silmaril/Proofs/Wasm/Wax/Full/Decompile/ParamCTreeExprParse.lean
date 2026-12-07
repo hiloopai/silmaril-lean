@@ -30,7 +30,7 @@ open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 open Silmaril.Wasm.Wax.Full.LexInt
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ManyParse (range_cons size_of_drop)
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeParse
-  (StopsAbove stopsAbove_binTok stopsAbove_of IdentEnd frun_operand_param frun_expr_unfold)
+  (StopsAbove stopsAbove_binTok stopsAbove_of frun_expr_unfold)
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
 
 variable {t : Silmaril.Wasm.IntType}
@@ -357,8 +357,8 @@ theorem split_tree_size : ∀ (p : Nat) (e : CTree t) (c : CTree t) (q : Nat),
           | bin o' a' b' => exact (split_tree_size _ (CTree.bin o' a' b') c q h).1
       refine ⟨by simp [CTree.csize]; omega, fun _ _ _ _ _ => by simp [CTree.csize]; omega⟩
 
-theorem split_items_size : ∀ (p : Nat) (e : CTree t), ∀ it ∈ (split p e).2, ∀ b,
-    it.tree = some b → CTree.csize b < CTree.csize e
+theorem split_items_size : ∀ (p : Nat) (e : CTree t), ∀ it ∈ (split p e).2, ∀ b ∈ it.trees,
+    CTree.csize b < CTree.csize e
   | p, .param k => by simp [split]
   | p, .lit b => by simp [split]
   | p, .bin o a b => by
@@ -373,14 +373,14 @@ theorem split_items_size : ∀ (p : Nat) (e : CTree t), ∀ it ∈ (split p e).2
         rcases hit with hit | rfl
         · have := split_items_size _ a it hit c hc
           simp [CTree.csize]; omega
-        · simp [Item.tree] at hc; subst hc; simp [CTree.csize]; omega
+        · simp [Item.trees] at hc; subst hc; simp [CTree.csize]; omega
       | true =>
         simp only [hr, ite_true] at hit
         have hb : ∀ it, it = Item.getI (α := CTree t) (rotName o) ∨ it = Item.callI b →
-            it.tree = some c → CTree.csize c < CTree.csize (CTree.bin o a b) := by
+            c ∈ it.trees → CTree.csize c < CTree.csize (CTree.bin o a b) := by
           rintro it (rfl | rfl) hc
-          · simp [Item.tree] at hc
-          · simp [Item.tree] at hc; subst hc; simp [CTree.csize]; omega
+          · simp [Item.trees] at hc
+          · simp [Item.trees] at hc; subst hc; simp [CTree.csize]; omega
         cases a with
         | lit c' =>
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
@@ -457,6 +457,7 @@ theorem identEnd_head (p : Nat) (u : Token) (hu : Stops p u) :
     cases o <;> (rename_i s; cases s) <;> simp [IdentEnd, binTok]
   | .getI _ :: _ => by simp [headTok, Item.kinds, IdentEnd]
   | .callI _ :: _ => by simp [headTok, Item.kinds, IdentEnd]
+  | .callL _ _ :: _ => by simp [headTok, Item.kinds, IdentEnd]
 
 theorem kinds_paren (o : Silmaril.Wasm.IntBinOp) (a b : CTree t) (q : Nat) (h : binLvl o < q) :
     ctreeKinds q (.bin o a b) = .lparen :: (ctreeKinds 0 (.bin o a b) ++ [.rparen]) := by
@@ -485,7 +486,7 @@ theorem frun_expr_ctree (hrecv : RecvOK t) {ts : Array LToken} :
       have hk := kinds_split p' e
       have hw := wax_split p' e
       have hch := chain_split p' e u' (stopsAbove_of p' u' hu')
-      have hG : ∀ it ∈ (split p' e).2, ∀ b, it.tree = some b → CTree.csize b ≤ m := by
+      have hG : ∀ it ∈ (split p' e).2, ∀ b ∈ it.trees, CTree.csize b ≤ m := by
         intro it hit b hb
         have := split_items_size p' e it hit b hb
         omega

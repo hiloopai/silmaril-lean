@@ -39,7 +39,8 @@ open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
 
 -- The shared loop primitives keep their names here for downstream users of this namespace.
 export Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ExprLoop
-  (St bop binOpOf_binTok binBody_nonrot binLvl_ne4 binLvl_le etBody exprTail_eq)
+  (St bop binOpOf_binTok binBody_nonrot binLvl_ne4 binLvl_le etBody exprTail_eq IdentEnd
+   frun_operand_param)
 
 /-- Split a tree printed at `p` into a primary (printed at the returned level) and tail items. -/
 def split : Nat → OpTree → OpTree × Nat × List (Item OpTree)
@@ -216,8 +217,8 @@ theorem split_size_lt (p : Nat) (o : Silmaril.Wasm.IntBinOp) (a b : OpTree)
   have := split_size (binLvl o) a
   simp [OpTree.size]; omega
 
-theorem split_items_size : ∀ (p : Nat) (e : OpTree), ∀ it ∈ (split p e).2.2, ∀ b,
-    it.tree = some b → b.size < e.size
+theorem split_items_size : ∀ (p : Nat) (e : OpTree), ∀ it ∈ (split p e).2.2, ∀ b ∈ it.trees,
+    b.size < e.size
   | p, .param k => by simp [split]
   | p, .bin o a b => by
     unfold split
@@ -229,11 +230,8 @@ theorem split_items_size : ∀ (p : Nat) (e : OpTree), ∀ it ∈ (split p e).2.
       rcases hit with hit | hit
       · have := split_items_size _ a it hit c hc
         simp [OpTree.size]; omega
-      · split at hit <;> simp at hit <;> rcases hit with rfl | rfl <;> simp_all [Item.tree, OpTree.size] <;>
+      · split at hit <;> simp at hit <;> rcases hit with rfl | rfl <;> simp_all [Item.trees, OpTree.size] <;>
           omega
-
-/-- Tokens after which an identifier is a plain variable reference. -/
-def IdentEnd (v : Token) : Prop := v ≠ .coloncolon ∧ v ≠ .colonequal ∧ v ≠ .sharp
 
 theorem identEnd_head (p : Nat) (u : Token) (hu : Stops p u) :
     ∀ items : List (Item OpTree), IdentEnd (headTok OpTree.kinds u items)
@@ -246,19 +244,7 @@ theorem identEnd_head (p : Nat) (u : Token) (hu : Stops p u) :
     cases o <;> (rename_i s; cases s) <;> simp [IdentEnd, binTok]
   | .getI _ :: _ => by simp [headTok, Item.kinds, IdentEnd]
   | .callI _ :: _ => by simp [headTok, Item.kinds, IdentEnd]
-
-theorem frun_operand_param {ts : Array LToken} {i n : Nat} {x : String} {v : Token}
-    {rest : List Token} (h : (KL ts).drop i = .ident x :: v :: rest) (hv : IdentEnd v) :
-    ∃ l, frun (operand ts (n + 1)) i = .ok ((mkI (.get ⟨x, l⟩) l, .plain), i + 1) := by
-  obtain ⟨s0, hs0⟩ := frun_startPos ts i
-  obtain ⟨lt, hpk, htok⟩ := frun_tokAt (k := 0) h rfl
-  obtain ⟨l, hi⟩ := frun_ident h
-  have h1 := fdrop_succ h
-  refine ⟨l, ?_⟩
-  obtain ⟨h1', h2', h3'⟩ := hv
-  simp only [operand, frun_bind, hs0, hpk, htok, hi, frun_peek h1]
-  cases v <;> first
-    | exact absurd rfl h1' | exact absurd rfl h2' | exact absurd rfl h3' | rfl
+  | .callL _ _ :: _ => by simp [headTok, Item.kinds, IdentEnd]
 
 theorem frun_operand_paren {ts : Array LToken} {i n : Nat} {e : OpTree} {rest : List Token}
     {x : Instr Loc} {k : Kind}
@@ -308,7 +294,7 @@ theorem frun_expr_tree {ts : Array LToken} : ∀ (m : Nat) (e : OpTree), e.size 
       have hk := kinds_split p' e
       have hw := wax_split p' e
       have hch := chain_split p' e u' (stopsAbove_of p' u' hu')
-      have hG : ∀ it ∈ (split p' e).2.2, ∀ b, it.tree = some b → b.size ≤ m := by
+      have hG : ∀ it ∈ (split p' e).2.2, ∀ b ∈ it.trees, b.size ≤ m := by
         intro it hit b hb
         have := split_items_size p' e it hit b hb
         omega

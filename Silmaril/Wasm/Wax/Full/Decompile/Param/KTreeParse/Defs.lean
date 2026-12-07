@@ -27,6 +27,13 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.LexInt
 
+/-- The number of leaves and nodes of a tree. -/
+def KTree.ksize {t : Silmaril.Wasm.IntType} : KTree t → Nat
+  | .param _ => 1
+  | .lit _ => 1
+  | .bin _ a b => a.ksize + b.ksize + 1
+  | .call _ a b => a.ksize + b.ksize + 1
+
 /-- The constant of a constant leaf, if the tree is one. -/
 def KTree.lit? {t : Silmaril.Wasm.IntType} : KTree t → Option (BitVec t.width)
   | .lit b => some b
