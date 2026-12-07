@@ -84,7 +84,10 @@ nor assumes that local and installed action IDs coincide.
 store, in installed order `(2,1)`, and rejects the reversed input to this
 read-to-write checker. It uses unchanged pinned receipts; a separate synthetic
 negative control flips only the captured application bit and is rejected by
-the existing sample checker. The check concerns one active pair in one model;
+the existing sample checker. A second control substitutes the reverse
+application while preserving the RHS, pair metadata and queue slot: it passes
+the inventory join but fails exact equation linking. The check concerns one
+active pair in one model;
 it does not authenticate the receipts, cover other calls, or establish payload,
 complete checker or enumeration parity.
 

@@ -588,6 +588,17 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     else rel}
   unless (sample {m with executions := [flipped]}).isNone do
     throw (IO.userError "accepted a flipped installed same_loc bit")
+  -- Keep the metadata, slots and RHS, but substitute the reverse application's term.
+  let some reversed := locations.entries.find? (fun p => p.ends == (1,2)) |
+    throw (IO.userError "missing reverse same_loc equation")
+  let rhs := SameLocation.inside 2 1
+  unless decide (SameLocation.formula locations.ast 8 cell.term = some (.equal (.loc 2 1) rhs)) &&
+      decide (SameLocation.formula locations.ast 8 reversed.term = some (.equal (.loc 1 2) rhs)) do
+    throw (IO.userError "same_loc control did not isolate the ordered LHS")
+  let misjoined := {locations with entries := locations.entries.map fun p =>
+    if p.ends == cell.ends then {p with term := reversed.term} else p}
+  unless SameLocation.joins mem misjoined && (SameLocation.link target misjoined).isNone do
+    throw (IO.userError "same_loc misjoin did not pass inventory and fail exact linking")
   let _unique := k.bijective
   let _agrees := checked.agrees (g.rankVertex a.guardRank)
   unless idMap k.bindings == [(0,0),(1,1),(2,2),(3,3),(4,4),(5,5)] &&
