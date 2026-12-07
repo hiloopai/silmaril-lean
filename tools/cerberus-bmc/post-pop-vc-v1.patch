@@ -1,14 +1,17 @@
 diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
-index 18934c19..a4e6e202 100644
+index 18934c19..efc4982c 100644
 --- a/backend/bmc/bmc.ml
 +++ b/backend/bmc/bmc.ml
-@@ -413,6 +413,14 @@ let bmc_file (file              : unit typed_file)
+@@ -413,6 +413,17 @@ let bmc_file (file              : unit typed_file)
          print_endline (Model.to_string model)
        end);
      let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
 +    (* Snapshot only the real concurrent, all-executions caller. The callee
 +       owns push/pop; this observer neither checks nor mutates the solver. *)
-+    let observe_vc = Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
++    let checked_wire = Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
++    let observe_vc = match checked_wire with
++      | Some _ -> checked_wire
++      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
 +    let enum_base = Option.map (fun _ ->
 +      if not (!!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
 +              is_some final_state.extract_executions) then
@@ -17,7 +20,7 @@ index 18934c19..a4e6e202 100644
      (* Extract executions *)
      let (exec_output_str, dots, race_free) =
        (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
-@@ -447,12 +455,52 @@ let bmc_file (file              : unit typed_file)
+@@ -447,12 +458,101 @@ let bmc_file (file              : unit typed_file)
        end
      else begin
        (* Actually check for VCS *)
@@ -59,10 +62,59 @@ index 18934c19..a4e6e202 100644
 +            | _ when Expr.equal installed payload -> "payload"
 +            | _ -> failwith "post-pop VC observer: tracked assertion root does not use the actual payload" in
 +          let id x = AST.get_id (Expr.ast_of_expr x) in
++          let with_out write =
++            let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++            Fun.protect ~finally:(fun () -> close_out out) (fun () -> write out) in
++          (match checked_wire with
++          | Some _ ->
++              let args op e xs =
++                FuncDecl.get_decl_kind (Expr.get_func_decl e) = op && same (Expr.get_args e) xs in
++              assert_or_fail (wrapper = "tracking-implication") "expected a tracking implication";
++              assert_or_fail (args Z3enums.OP_AND conjunction vcs &&
++                              args Z3enums.OP_NOT negation [conjunction]) "raw VC layout";
++              assert_or_fail (Expr.is_const tracker &&
++                FuncDecl.get_decl_kind (Expr.get_func_decl tracker) = Z3enums.OP_UNINTERPRETED)
++                "tracker is not a Boolean constant";
++              let ids = Hashtbl.create 2048 in
++              let nodes = ref [] in
++              let intern e =
++                assert_or_fail (Boolean.is_bool e) "expected a Boolean reference";
++                let k = id e in
++                match Hashtbl.find_opt ids k with
++                | Some r -> r
++                | None -> let r = Hashtbl.length ids in
++                    Hashtbl.add ids k r; nodes := e :: !nodes; r in
++              (* Dense references follow first occurrence in this fixed traversal;
++                 no Z3 allocation IDs or printed SMT expressions enter the wire. *)
++              let base_refs = List.map intern base in
++              let post_refs = List.map intern post in
++              let after_refs = List.map intern after in
++              let body_refs = List.map (fun (p,_) -> intern p) body_vcs in
++              let mem_refs = List.map (fun (p,_) -> intern p) mem_vcs in
++              let con = intern conjunction in
++              let neg = intern negation in
++              let pay = intern payload in
++              let tr = intern tracker in
++              let root = intern installed in
++              let refs xs = String.concat " " (List.map string_of_int xs) in
++              let term e =
++                if Expr.equal e conjunction then "(bool and (" ^ refs (body_refs @ mem_refs) ^ "))"
++                else if Expr.equal e negation then sprintf "(bool not %d)" con
++                else if Expr.equal e tracker then "(bool tracker-const)"
++                else if Expr.equal e installed then sprintf "(bool implies %d %d)" tr pay
++                else "(bool opaque)" in
++              let terms = List.rev_map term !nodes in
++              with_out (fun out ->
++                fprintf out "(post-pop-vc-slice-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
++                fprintf out "(base (%s))\n(post-pop (%s))\n(post-track (%s))\n"
++                  (refs base_refs) (refs post_refs) (refs after_refs);
++                fprintf out "(body (%s))\n(memory (%s))\n" (refs body_refs) (refs mem_refs);
++                fprintf out "(install %d %d %d %d %d %d)\n(terms (\n%s\n)))\n"
++                  (List.length post) con neg pay tr root (String.concat "\n" terms))
++          | None ->
 +          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
 +          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in
-+          let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
-+          Fun.protect ~finally:(fun () -> close_out out) (fun () ->
++          with_out (fun out ->
 +            fprintf out "(post-pop-vc-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
 +            fprintf out "(enumeration-base %s)\n(post-pop %s)\n" (show_ids base) (show_ids post);
 +            fprintf out "(body-count %d)\n(memory-count %d)\n" (List.length body_vcs) (List.length mem_vcs);
@@ -71,7 +123,7 @@ index 18934c19..a4e6e202 100644
 +            term out "conjunction" conjunction; term out "negation" negation;
 +            term out "simplified-payload" payload; term out "tracker" tracker;
 +            term out wrapper installed;
-+            fprintf out "(installed-slot %d)\n(post-track %s)\n)\n" (List.length post) (show_ids after))
++            fprintf out "(installed-slot %d)\n(post-track %s)\n)\n" (List.length post) (show_ids after)))
 +      | Some _, None -> failwith "post-pop VC observer: missing pre-enumeration queue");
        bmc_debug_print 1 "==== Checking VCS";
        begin match Solver.check g_solver [] with

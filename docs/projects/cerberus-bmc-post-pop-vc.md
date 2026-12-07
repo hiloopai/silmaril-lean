@@ -8,7 +8,13 @@ The standalone opt-in [observer patch](../../tools/cerberus-bmc/post-pop-vc-v1.p
 
 On the [existing fixture](../../tests/cerberus/fixtures/global-reader-branch.c), the two snapshots were identical at all **1,315** slots. The actual installed assertion was a **tracking implication** appended at zero-based slot **1,315**, yielding 1,316 assertions. The source-family inventory was **25 body VCs and 0 memory VCs**. The ordinary output reported one consistent execution returning 23, zero reported races, and `No errors found. :)` after checking VCs. A run with the observer disabled produced byte-identical DOT and the same stdout apart from elapsed time; an opt-in run with all-executions disabled rejected without emitting a sidecar.
 
-This is runtime evidence for the queue and installation boundary, not Lean validation of a VC. The sidecar uses in-context AST IDs plus printed expressions for diagnosis; those IDs are not portable across runs. A checked receipt still needs typed DAG references, joins to the actual queue/install objects, and evidence for the solver status or the relevant model. Neither this sidecar nor the [enumeration receipt](cerberus-bmc-enumerator.md) is a proof of UNSAT, an interpretation of the 25 VC operands, or evidence of complete enumeration.
+## Portable checked slice
+
+The diagnostic sidecar uses in-context AST IDs plus printed expressions. For the portable slice, the observer instead interns Boolean terms by their actual AST identity in a fixed first-occurrence traversal of the queues and VC roots. References are dense table indices, shared by every occurrence of a term within the slice. They are not global names and must not be compared to references in another receipt. The observer checks the actual conjunction and negation operands, tracker declaration, and installed implication before writing this wire. The checked [fixture](../../tests/cerberus/fixtures/global-reader-branch-post-pop-vc-slice-v1.sexp) is an unedited output of the pinned replay.
+
+`PostPopVC.check` checks the full ordered restored prefix, the one appended implication at the claimed slot, its exact tracker and payload references, and the raw `not (and …)` over the ordered body-then-memory references. It treats the original assertions, VC operands and simplified payload as opaque Boolean leaves. `BmcPostPopVC` accepts the actual slice and rejects tracker and payload substitutions and slot mutations. Run `lake build --wfail +tests.cerberus.BmcPostPopVC`.
+
+The checker trusts the observer’s link to actual Z3 objects, their Boolean sorts, and the provenance of the tracker from the fresh-constant call and the payload from `Expr.simplify`. It does not check freshness inside opaque terms or show that the simplified payload is equivalent to the raw negation. It does not recheck solver status, validate lifetime operands, or prove UNSAT or complete enumeration. The separate [enumeration receipt](cerberus-bmc-enumerator.md) provides no VC status evidence.
 
 ## Reproduce
 
@@ -23,7 +29,9 @@ export SILMARIL_BMC_POST_POP_VC_V1="$PWD/post-pop-vc.sexp"
   --bmc-cat="$checkout/runtime/bmc/rc11.cat" /path/to/global-reader-branch.c
 ```
 
-Observed SHA-256: patch `d03ab58c9922afc30b4cff02f0c5896cca3f437218f4032a90f3f6bf3d393766`; sidecar `b02408c7b87885cee10462bc19b9dfa81d6f05cf59cba5b912db9f517da14980`; input `6da70ae0d28ff79352ab68a631ef4e9d7bf664b79e2af8dcd9f8f52c9b79ab1b`. Sidecar bytes are not a cross-run reproducibility contract.
+For the portable slice use `SILMARIL_BMC_POST_POP_VC_SLICE_V1="$PWD/slice.sexp"` instead of the diagnostic variable. This selects the typed wire without changing the solver calls or their order.
+
+Observed SHA-256: patch `41389db8557cfdf00126bb04227b7bebedc8c86b2b8b6a72c01975b637059bca`; portable slice `fc6607aaf5d84ad4996675b98b574f379fa350c47854b197c15dc3c53796891e`; input `6da70ae0d28ff79352ab68a631ef4e9d7bf664b79e2af8dcd9f8f52c9b79ab1b`.
 
 [pin]: https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 [loop]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1150-L1203
