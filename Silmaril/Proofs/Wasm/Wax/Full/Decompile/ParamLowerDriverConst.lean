@@ -12,6 +12,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.ParseString.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Thms
 public import Silmaril.Wasm.Wax.Full.Conditions.InstrItems
 public import Silmaril.Wasm.Wax.Full.Relocate.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstReloc.Thms
 
 @[expose] public section
 
@@ -22,8 +23,8 @@ public import Silmaril.Wasm.Wax.Full.Relocate.Thms
 2. `constFieldCtxAt b ls` agrees with `constFieldCtx b` on `cfg`, `info` and `lanes`.
 3. `lowerModuleAll_constAstAt_of`: the driver returns `constLowered (intSpelling b)` from the
    located elaboration witness, discharged by `constElabWitnessAt_holds`.
-4. Relocation inversion (`*_inv`, `constAstAt_of_reloc`): a module equal to `constAst b` up to
-   locations is `constAstAt b ls` for some `ls`, its hints empty.
+4. Relocation inversion (`constAstAt_of_reloc`, from the shared `ConstReloc` inversions): a module
+   equal to `constAst b` up to locations is `constAstAt b ls` for some `ls`, its hints empty.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
@@ -219,63 +220,6 @@ theorem lowerModuleAll_constAstAt_of (b : BitVec 32) (ls : ConstLocs)
   simp only [List.append_nil, List.map_nil]
   with_unfolding_all rfl
 
-theorem hints_inv {l : Loc} {h : Hints} (H : relocHints l h = {}) : h = {} := by
-  obtain ⟨b, f, t⟩ := h
-  cases b <;> cases f <;> cases t <;> simp [relocHints] at H ⊢
-
-theorem valType_inv {l : Loc} {t : ValType} (H : relocValType l t = .i32) : t = .i32 := by
-  cases t <;> simp [relocValType] at H ⊢
-
-theorem funcType_inv {l : Loc} {s : FuncType} (H : relocFuncType l s = ⟨[], [.i32]⟩) :
-    s = ⟨[], [.i32]⟩ := by
-  obtain ⟨ps, rs⟩ := s
-  simp only [relocFuncType, FuncType.mk.injEq, List.map_eq_nil_iff, List.map_eq_singleton_iff] at H
-  obtain ⟨rfl, t, rfl, ht⟩ := H
-  rw [valType_inv ht]
-
-theorem subType_inv {l : Loc} {s : SubType}
-    (H : relocSubType l s = ⟨.func ⟨[], [.i32]⟩, none, true, none, none⟩) :
-    s = ⟨.func ⟨[], [.i32]⟩, none, true, none, none⟩ := by
-  obtain ⟨c, sup, fin, d, ds⟩ := s
-  simp only [relocSubType, SubType.mk.injEq, Option.map_eq_none_iff] at H
-  obtain ⟨hc, rfl, rfl, rfl, rfl⟩ := H
-  cases c <;> simp only [relocCompType, reduceCtorEq, CompType.func.injEq] at hc
-  rw [funcType_inv hc]
-
-theorem int_inv {l l' : Loc} {i : Instr Loc} {s : String}
-    (H : relocInstr l i = .mk (.int s) l' {}) : ∃ li, i = .mk (.int s) li {} := by
-  obtain ⟨d, li, h⟩ := i
-  simp only [relocInstr, Instr.mk.injEq] at H
-  obtain ⟨hd, -, hh⟩ := H
-  cases d <;> simp only [relocDesc, reduceCtorEq, InstrDesc.int.injEq] at hd
-  subst hd
-  exact ⟨li, by rw [hints_inv hh]⟩
-
-theorem neg_inv {l l1 l2 l3 : Loc} {i : Instr Loc} {s : String}
-    (H : relocInstr l i = .mk (.unOp ⟨.neg, l1⟩ (.mk (.int s) l2 {})) l3 {}) :
-    ∃ lo lop li, i = .mk (.unOp ⟨.neg, lop⟩ (.mk (.int s) li {})) lo {} := by
-  obtain ⟨d, lo, h⟩ := i
-  simp only [relocInstr, Instr.mk.injEq] at H
-  obtain ⟨hd, -, hh⟩ := H
-  cases d <;> simp only [relocDesc, reduceCtorEq, InstrDesc.unOp.injEq] at hd
-  rename_i op a
-  obtain ⟨ho, ha⟩ := hd
-  obtain ⟨li, rfl⟩ := int_inv ha
-  obtain ⟨od, lop⟩ := op
-  simp only [relocLocated, Located.mk.injEq] at ho
-  obtain ⟨rfl, -⟩ := ho
-  exact ⟨lo, lop, li, by rw [hints_inv hh]⟩
-
-theorem string_inv {l l' : Loc} {i : Instr Loc} {bs : List UInt8}
-    (H : relocInstr l i = .mk (.string none bs) l' {}) : ∃ lv, i = .mk (.string none bs) lv {} := by
-  obtain ⟨d, lv, h⟩ := i
-  simp only [relocInstr, Instr.mk.injEq] at H
-  obtain ⟨hd, -, hh⟩ := H
-  cases d <;> simp only [relocDesc, reduceCtorEq, InstrDesc.string.injEq, Option.map_eq_none_iff] at hd
-  obtain ⟨rfl, rfl⟩ := hd
-  exact ⟨lv, by rw [hints_inv hh]⟩
-
-
 theorem constAstAt_of_reloc (b : BitVec 32) {p : Module Loc}
     (H : relocModule Loc.dummy p = constAstAt b .dummy) : ∃ ls, p = constAstAt b ls := by
   rcases p with _ | ⟨⟨d1, l1⟩, _ | ⟨⟨d2, l2⟩, _ | ⟨f3, p⟩⟩⟩ <;>
@@ -293,7 +237,7 @@ theorem constAstAt_of_reloc (b : BitVec 32) {p : Module Loc}
   obtain ⟨⟨⟨⟨tn, tl⟩, st⟩, le⟩, rfl, he⟩ := h1
   simp only [relocIdent, Located.mk.injEq, Prod.mk.injEq] at he
   obtain ⟨⟨⟨rfl, -⟩, hst⟩, -⟩ := he
-  rw [subType_inv hst]
+  rw [ConstReloc.subType_inv (Or.inl rfl) hst]
   -- the function field
   obtain ⟨xn, xl⟩ := x
   simp only [relocIdent, Located.mk.injEq] at hx
@@ -308,7 +252,7 @@ theorem constAstAt_of_reloc (b : BitVec 32) {p : Module Loc}
   | none => simp at hs
   | some sg =>
   simp only [Option.map_some, Option.some.injEq] at hs
-  rw [funcType_inv hs]
+  rw [ConstReloc.funcType_inv (Or.inl rfl) hs]
   cases lb with
   | some _ => simp at hlb
   | none =>
@@ -320,15 +264,15 @@ theorem constAstAt_of_reloc (b : BitVec 32) {p : Module Loc}
   | none => simp [relocOptInstr] at hv
   | some v =>
   simp only [relocOptInstr, Option.some.injEq] at hv
-  obtain ⟨lv, rfl⟩ := string_inv hv
+  obtain ⟨lv, rfl⟩ := ConstReloc.string_inv hv
   rcases body with _ | ⟨i, _ | ⟨_, _⟩⟩ <;> simp [relocInstrs] at hbody
   unfold intLitAt at hbody
   split at hbody
   · rename_i hneg
-    obtain ⟨lo, lop, li, rfl⟩ := neg_inv hbody
+    obtain ⟨lo, lop, li, rfl⟩ := ConstReloc.neg_inv hbody
     exact ⟨⟨l1, le, tl, l2, xl, tl', lv, asp, lo, lop, li⟩, by simp [constAstAt, intLitAt, exportRunAt, hneg]⟩
   · rename_i hneg
-    obtain ⟨lo, rfl⟩ := int_inv hbody
+    obtain ⟨lo, rfl⟩ := ConstReloc.int_inv hbody
     exact ⟨⟨l1, le, tl, l2, xl, tl', lv, asp, lo, lo, lo⟩, by simp [constAstAt, intLitAt, exportRunAt, hneg]⟩
 
 
