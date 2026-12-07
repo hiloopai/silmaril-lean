@@ -225,7 +225,8 @@ theorem elabAt_call_settled (fr : List (String × String × Bool)) (n : Nat) (f 
       .ok (.mk (.call (.mk (.get f) ⟨#[], cinfo⟩ chints) [a', b']) ⟨#[s2.store.nodes.size], info⟩
           hints, { s2 with store := (s2.store.make (.valtype (kVal t))).2 }) := by
   have hT : (kVal t).typ = .i32 ∨ (kVal t).typ = .i64 := by cases t <;> simp [Convert.numType]
-  have hck : ∀ (x : Instr Loc) (σ : State), KCallArg x.desc → ∀ h, ∀ ck ∈ (configWith fr false).checked,
+  have hck : ∀ (x : Instr Loc) (σ : State), KCallArg x.desc → ∀ h,
+      ∀ ck ∈ (configWith fr false).checked,
       ((ck h (kVal t) x).run env).run σ = .ok (none, σ) := by
     intro x σ hx h
     rcases x with ⟨d, i, hs⟩
