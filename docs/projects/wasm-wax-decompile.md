@@ -1870,6 +1870,60 @@ operators,
 float text readback, multi-value results,
 conversions, branches to labels, parameter blocks, loops, render, parse, lowering, and bytes.
 
+### Source read-back of `ETree` blocks in operand position (`EBlock`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.EBlock` is the first render and parse result for
+`ETrees`. `BTree` is a bounded subprofile at one integer type: the parameters `x_0` and `x_1`,
+integer binary operators, and value-typed blocks `do T { e; }` used as operands. `bMod t e` is the
+one-function `ETree` module `run : (t, t) → t` with body `e`.
+
+* `decompile_b`: production decompile returns `bAst t e`, with no hypotheses. `ast_b` identifies
+  it as the two-parameter `run` module whose body is the single statement `e`.
+* `sourcePrefix_b` and `roundTrip_sourcePrefix_b`: production render and `parseString` read the
+  text back `SameUpToLoc` that AST.
+
+**Bounds** (`BTree.Ok`, decidable, and `e.isBlk = false`):
+
+* no rotations;
+* no operator's right operand has a block as its leftmost atom;
+* the function body is not itself a bare block.
+
+Blocks may otherwise lead any operator chain. The body statement is then parenthesized, as
+`Render.stmts` prints it. Blocks may also nest, and a block body may be a bare block, which
+production `stmtList` reads through its block branch.
+
+**Seam.** The proof is a strong induction on size with two claims:
+
+* `expr` on a tree;
+* `blockInstr` on `do T { b; }`.
+
+It reuses these parser-lane cursors read-only:
+
+* `BlockOperandParse.operand_block` and `exprTail_kind` (#9429);
+* `BlockParse.blockInstr_do_typed`, and `StmtBlockParse.stmtList_blk` with `BlkSeq`
+  (`blockSemi` for a nested bare block);
+* `CTreeLeafParse.operand_paren_any` and `exprTail_stops_at`;
+* the shared operator loop `ExprLoop.frun_exprTail_items`;
+* the two-parameter shell (`render_boundModule`, `lex_boundStmtModule`,
+  `parseTokens_boundBody`).
+
+The lexer steps over a block's newline and indentation with the production whitespace steps.
+`bRep_sourcePrefix` is a kernel-checked representative with a nested bare block.
+
+**Cursor gaps** behind the bounds (parser lane):
+
+* `frun_exprTail_items` takes, for each operand subtree and at every level, a parse whose
+  reported kind is `.plain` or `.call`. A block-headed operand reports `.block`.
+  `exprTail_kind` reports the kind after a block-headed chain only as an existential, although
+  every operator step sets `.plain`. Two changes would lift the right-operand bound:
+  * an `exprTail_kind` variant that keeps the kind once a step is taken;
+  * or an operator-loop IH that allows any kind for operands.
+* `parseTokens_boundBody` takes a `StmtSeq` body. A `BlkSeq` variant would admit a bare block
+  as the whole function body.
+
+Not covered: the other `ETree` constructors, multi-function modules, rotations, lowering and
+bytes.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
