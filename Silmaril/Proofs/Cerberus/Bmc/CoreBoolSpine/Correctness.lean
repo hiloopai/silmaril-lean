@@ -87,4 +87,74 @@ theorem admit_sound (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel Ba
       exact ⟨e', depth, hl, fun file env v fuel hf henv =>
         eval file env v fuel hf (bindings_agree xs env v henv)⟩
 
+private theorem fold_nodup (refs acc : List Sym) (h : (acc.map Sym.key).Nodup) :
+    ((refs.foldl (fun xs s => if hasKey xs s then xs else xs ++ [s]) acc).map Sym.key).Nodup := by
+  induction refs generalizing acc with
+  | nil => exact h
+  | cons x refs ih =>
+    apply ih
+    by_cases hk : hasKey acc x = true
+    · simpa [hk] using h
+    · have hf : hasKey acc x = false := Bool.eq_false_iff.mpr hk
+      simp only [hf, Bool.false_eq_true, ↓reduceIte, List.map_append, List.map_cons, List.map_nil]
+      refine List.nodup_append.mpr ⟨h, by simp, ?_⟩
+      intro a ha b hb
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ha
+      have hb' : b = x.key := List.mem_singleton.mp hb
+      subst b
+      intro he
+      exact (List.any_eq_false.mp hf t ht) (by simp [he])
+
+private theorem admit_keys_nodup (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel BaseType Sym)
+    (xs : List Sym) (g : Bmc.Preexec.Guard (Fin xs.length → Bool)) (h : admit allowed n e = some ⟨xs, g⟩) :
+    (xs.map Sym.key).Nodup := by
+  have keys : inputKeys allowed n e = some xs := by
+    have hm := congrArg (Option.map Sigma.fst) h
+    cases hi : inputKeys allowed n e with
+    | none => simp [admit, hi] at hm
+    | some ys =>
+      cases hc : compile (bindings ys) n e with
+      | none => simp [admit, hi, hc] at hm
+      | some c => simpa [admit, hi, hc] using hm
+  unfold inputKeys at keys
+  cases hr : freeRefs [] n e with
+  | none => simp [hr] at keys
+  | some refs =>
+    simp [hr] at keys
+    rw [← keys.2]
+    exact fold_nodup refs [] (by simp)
+
+private theorem realizes (xs : List Sym) (h : (xs.map Sym.key).Nodup) (v : Fin xs.length → Bool) :
+    ∃ env : Env, ∀ i : Fin xs.length, env.lookup (xs.get i) = some (boolean (v i)) := by
+  induction xs with
+  | nil => exact ⟨∅, fun i => i.elim0⟩
+  | cons x xs ih =>
+    have hn := List.nodup_cons.mp h
+    obtain ⟨env, he⟩ := ih hn.2 (fun i => v i.succ)
+    refine ⟨env.insert x (boolean (v 0)), fun i => ?_⟩
+    refine Fin.cases (Map.lookup_insert _ _ _) (fun j => ?_) i
+    have hk : (xs.get j).key ≠ x.key := by
+      intro eq
+      apply hn.1
+      exact eq ▸ List.mem_map_of_mem (List.mem_iff_get.mpr ⟨j, rfl⟩)
+    exact (Map.lookup_insert_of_key_ne _ _ hk).trans (he j)
+
+theorem admit_output_iff (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel BaseType Sym)
+    (xs : List Sym) (g : Bmc.Preexec.Guard (Fin xs.length → Bool)) (h : admit allowed n e = some ⟨xs, g⟩) :
+    ∃ (e' : PE) (depth : Nat), Lowers (bindings xs) e e' g ∧
+      ∀ (file : Program) (fuel : Nat), depth ≤ fuel → ∀ b : Bool,
+        (∃ env : Env, (∀ i : Fin xs.length, ∃ bit : Bool, env.lookup (xs.get i) = some (boolean bit)) ∧
+          evalUpdate ∅ fuel file e' env = .ok (boolean b)) ↔ ∃ v : Fin xs.length → Bool, g v = b := by
+  obtain ⟨e', depth, hl, eval⟩ := admit_sound allowed n e xs g h
+  refine ⟨e', depth, hl, fun file fuel hf b => ?_⟩
+  constructor
+  · rintro ⟨env, typed, heval⟩
+    let v := fun i => Classical.choose (typed i)
+    have hv := eval file env v fuel hf (fun i => Classical.choose_spec (typed i))
+    have he := Except.ok.inj (hv.symm.trans heval)
+    exact ⟨v, by cases hv' : g v <;> cases b <;> simp_all [boolean]⟩
+  · rintro ⟨v, rfl⟩
+    obtain ⟨env, he⟩ := realizes xs (admit_keys_nodup allowed n e xs g h) v
+    exact ⟨env, fun i => ⟨v i, he i⟩, eval file env v fuel hf he⟩
+
 end Silmaril.Proofs.Cerberus.Bmc.CoreBoolSpine

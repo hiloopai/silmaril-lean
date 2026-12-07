@@ -22,4 +22,15 @@ theorem admit_sound (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel Ba
       evalUpdate ∅ fuel file e' env = .ok (boolean (g v)) :=
   Proofs.Cerberus.Bmc.CoreBoolSpine.admit_sound allowed n e xs g h
 
+/-- The generated carrier has exactly the output range of the admitted local
+expression over environments with Boolean values at the generated keys.
+Every carrier valuation can be realized by a local environment. -/
+theorem admit_output_iff (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel BaseType Sym)
+    (xs : List Sym) (g : Guard (Fin xs.length → Bool)) (h : admit allowed n e = some ⟨xs, g⟩) :
+    ∃ (e' : PE) (depth : Nat), Lowers (bindings xs) e e' g ∧
+      ∀ (file : Program) (fuel : Nat), depth ≤ fuel → ∀ b : Bool,
+        (∃ env : Env, (∀ i : Fin xs.length, ∃ bit : Bool, env.lookup (xs.get i) = some (boolean bit)) ∧
+          evalUpdate ∅ fuel file e' env = .ok (boolean b)) ↔ ∃ v : Fin xs.length → Bool, g v = b :=
+  Proofs.Cerberus.Bmc.CoreBoolSpine.admit_output_iff allowed n e xs g h
+
 end Silmaril.Cerberus.Bmc.CoreBoolSpine
