@@ -1613,6 +1613,27 @@ explicit target `pwLowered`, given `hel` and `hcode` and the postconditions that
   with arbitrary final code and allocation. It does not supply the elaboration result, the store
   or a body-lowering witness for any profile. Both premises stay open.
 
+### The operator-tree instance of the driver (`TreeLowerCompose`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.TreeLowerCompose` plugs the merged typed-body lowering
+theorem `mapM_typedAt_entry_code` (`OpTreeCode`) into the conditional driver. For operator trees,
+the driver's `hcode`, its code postcondition and its allocation postcondition are discharged.
+The remaining premises are elaboration-side.
+* **`lowerModule_treeAst_of`:** production `Lower.lowerModule (treeAst t e) = .ok (treeLowered t e)`,
+  given:
+  * `hel`: elaboration, as `funcStep` runs it, returns `[e.typedAt i c]` and a store;
+  * `hty`: `OpTree.TypedInt` for that store;
+  * `hd`: the depth bound;
+  * the source shape and no-hints facts.
+* **`lowerModule_treeAst_wax_of` and `compileCore_treeAst_of`:** at `i = e.wax` and without
+  rotations, the source facts are proved (`OpTree.shaped_wax`, `noHints_wax`), leaving `hel`, `hty`
+  and `hd`. The second adds resolution and Core projection: `RoundTrip.compileCore` returns
+  `treeMod t (e.code t)`.
+
+`TreeLowerCompose.Tests` checks on samples that production elaboration returns exactly
+`[e.typedAt e.wax 3]`. That is evidence for the shape of `hel`, not a proof of it. There is no
+`SameUpToLoc` quantifier, so `Task.lowerTree` is not discharged.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
