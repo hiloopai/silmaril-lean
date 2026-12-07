@@ -135,7 +135,7 @@
        (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
         | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
        (match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
-@@ -749,6 +768,282 @@
+@@ -749,6 +768,292 @@
      end
  end
 
@@ -397,11 +397,21 @@
 +            require (List.length roots = 48) "unexpected Common tail inventory";
 +            [tack "common-rest-typed" [packed typed roots]]
 +        | _ -> [] in
++      let bind_tail = match Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_BIND_TAIL" with
++        | Some "1" ->
++            let ordinals = [101;102;103;104;105;106;107;112;114;116;117;118;119;120;121;
++                            122;127;129;131;133;144;154;160;161;166;168] in
++            let roots = List.filter_map (fun (role,slot,e) ->
++              if role = "bind-let" && List.mem (93+slot) ordinals then Some e else None)
++              original_entries in
++            require (List.length roots = 26) "unexpected BindLet tail inventory";
++            [tack "bind-tail-typed" [packed typed roots]]
++        | _ -> [] in
 +      let wire = String.concat "\n" (["(enumerator-v1";
 +        "(stage original-installation-and-enumerator-before-block)";
 +        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
 +        tack "function-key" [num s.function_key]; slots;batches;track;mem;ret;receipt;tack "terminal" [status]] @
-+        tables () @ binary @ dependencies @ implementation @ common_rest @ [")\n"]) in
++        tables () @ binary @ dependencies @ implementation @ common_rest @ bind_tail @ [")\n"]) in
 +      require (String.length wire <= 128 * 1024) "receipt size";
 +      let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
 +      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire);
@@ -418,7 +428,7 @@
  module MemoryModelCommon = struct
    let mk_event_sort (actions: bmc_action list) =
      Enumeration.mk_sort g_ctx
-@@ -1500,13 +1795,18 @@
+@@ -1500,13 +1805,18 @@
        : string * string list * bool =
      Solver.push solver;
      let rec aux ret =
@@ -441,7 +451,7 @@
          ret
      in
      let executions = aux [] in
-@@ -2864,7 +3164,8 @@
+@@ -2864,7 +3174,8 @@
                          (mem: z3_memory_model)
                          (ret_value: Expr.expr)
                          (metadata_opt: (alloc, allocation_metadata) Pmap.map option)=
@@ -451,7 +461,7 @@
      let fns = mem.builtin_fns in
      let proj_fst = (fun (p1,p2) -> (fst p1, fst p2))  in
      let get_bool (b: Expr.expr) = match Boolean.get_bool_value b with
-@@ -2877,7 +3178,7 @@
+@@ -2877,7 +3188,7 @@
        if is_some metadata_opt then
          MemoryModelCommon.get_address_ranges
              (Pmap.bindings_list (Option.get metadata_opt))
@@ -460,7 +470,7 @@
        else
          []
      in
-@@ -3025,6 +3326,7 @@
+@@ -3025,6 +3336,7 @@
        ) co in
 
      let ret = interp ret_value in

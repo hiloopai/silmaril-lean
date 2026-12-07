@@ -88,6 +88,7 @@ structure Capture where
   dependencies : List Referent := []
   implementation : List Referent := []
   commonRest : List Referent := []
+  bindTail : List Referent := []
 
 def referentOf : SE → Option Referent
   | .list [i,t] => do return ⟨← natural i,← natural t⟩
@@ -137,6 +138,9 @@ def decode (input : String) : Option Capture := do
       ← linked.mapM catSlotOf⟩
     let ret : ReturnSource := ⟨← referentOf expr,← raw.mapM referentOf,← installed.mapM referentOf⟩
     let extra := forms.drop 14
+    let (tail, extra) := match extra.reverse with
+      | .list [.atom "bind-tail-typed", .list xs] :: rest => (xs, rest.reverse)
+      | _ => ([], extra)
     let (common, extra) := match extra.reverse with
       | .list [.atom "common-rest-typed", .list cs] :: rest => (cs, rest.reverse)
       | _ => ([], extra)
@@ -150,7 +154,7 @@ def decode (input : String) : Option Capture := do
       | _ => none
     return ⟨← slots.mapM slotOf,← inputs.mapM inputOf,← tracked.mapM trackedOf,mem,ret,
       ← its.mapM iterOf,status,a,← binary.mapM referentOf,← deps.mapM referentOf,← impl.mapM referentOf,
-      ← common.mapM referentOf⟩
+      ← common.mapM referentOf,← tail.mapM referentOf⟩
 
 def roles : List String := ["initial","impl","binary","bind-let","return","memory","tracked"]
 def Capture.ids (c : Capture) := c.slots.map Slot.root
@@ -186,7 +190,7 @@ def typedResult (a : MemoryAssertions.Capture) (r : Referent) (z : Int) : Bool :
 def Capture.typedRefs (c : Capture) : List Referent :=
   [c.ret.expression] ++ c.ret.constructed ++ c.ret.simplified ++
   c.tracked.flatMap (fun t => [t.payload,t.tracker,t.installed]) ++
-  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies ++ c.implementation ++ c.commonRest
+  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies ++ c.implementation ++ c.commonRest ++ c.bindTail
 
 def referencesOk (c : Capture) : Bool :=
   let refs := c.typedRefs.eraseDups
@@ -234,6 +238,11 @@ def historyCheck (c : Capture) : Nat → List Nat → List Iteration → Bool
   | _,_,[] => true
   | n,q,it::rest => iterCheck c n q it && historyCheck c (n+1) (q ++ [it.blocker.identity]) rest
 
+/-- Remaining non-allocator BindLet slots in the pinned original queue.
+Keep every occurrence, including repeated AST identities for literal true. -/
+def bindTailSlots : List Nat :=
+  [101,102,103,104,105,106,107,112,114,116,117,118,119,120,121,122,127,129,131,133,144,154,160,161,166,168].map (· - 93)
+
 def check (c : Capture) : Bool :=
   MemoryAssertions.tablesOk c.ast && referencesOk c && slotCheck c && memoryCheck c && retCheck c &&
   (c.binary.isEmpty || (c.inputs.lookup "binary" == some (c.binary.map Referent.identity) &&
@@ -247,6 +256,9 @@ def check (c : Capture) : Bool :=
     let generic := ids.drop c.memory.queuePrefix
     (((generic.drop 204).take 6) ++ ((generic.drop 240).take 6) ++ ((generic.drop 288).take 36)) ==
       c.commonRest.map Referent.identity && c.commonRest.all (isBool c.ast))) &&
+  (c.bindTail.isEmpty || ((c.inputs.lookup "bind-let").any fun ids =>
+    bindTailSlots.mapM (fun i => ids[i]?) == some (c.bindTail.map Referent.identity) &&
+    c.bindTail.all (isBool c.ast))) &&
   !c.iterations.isEmpty && c.iterations.length ≤ 32 && historyCheck c 0 c.ids c.iterations
 
 /-- The old structural CAT receipt uses memory-local slots. The new receipt

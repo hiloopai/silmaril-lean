@@ -627,18 +627,34 @@ are a fallback, preserving prior certified values and `specified_Int 23`.
 Dropping an action or a root, or replacing a tree with a distinct true
 equation at the same slot, fails. The union has **1,282 distinct roots**.
 
+### Remaining non-allocator BindLets
+
+`SharedAlgebra.BindTail.joint` adds 26 original BindLet occurrences in the
+unchanged algebra: ten literal `true` slots, eight signed range clauses,
+and eight integer-variant, guard, or accessor clauses. The opt-in
+`--enumerator-bind-tail` mode captures typed referents directly from the
+installed queue. The checker matches their pre-block role and occurrence,
+compares the entire tree with the previous Admission table at that slot,
+and evaluates both trees. The ten literal slots share one AST identity
+but each is counted by its own ordinal. Omitting one or substituting a
+separate true term at an unchanged slot fails the check.
+
+The prior certificate is reused without changing any interpretation entry
+or the original `specified_Int 23` return. Within 0–1314 the checker
+verifies the exact complement, not just its length.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 33 positions outside the joint cut.
+The original 1,315-row queue leaves seven positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
 
 | Outside the joint cut | Positions | Separate exact-root checks identified |
 | --- | ---: | --- |
-| 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
-| 176–177 | 2 | None; memory setup |
-| 1312–1314 | 3 | None; PNVI trailer |
+| 170–171 | 2 | Allocator bounds; named allocation metadata still needs a separate join |
+| 176–177 | 2 | Create-time atomic/dynamic setup; no typed exact-root certificate |
+| 1312–1314 | 3 | PNVI alignment/positivity/address-limit trailer; no typed exact-root certificate |
 
 No further separately checked exact-root truth slices were identified in
 this inventory. Structure or operand checks are not root truth. This
