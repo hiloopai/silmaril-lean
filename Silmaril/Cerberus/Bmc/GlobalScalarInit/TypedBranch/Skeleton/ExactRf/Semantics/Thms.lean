@@ -45,6 +45,16 @@ theorem Attributed.guards (rf : Attributed l) (v : Valuation) (sat : Holds v c) 
 theorem Attributed.types (rf : Attributed l) (v : Valuation) (sat : Holds v c) (i : Event) :
     v.ty i.val = typeAt i := checked_types rf v sat i
 
+/-- Both exact Common RF roots agree with the finite read check under scalar
+operand specialization, for any selected Event (including nonstores and Create).
+This is a read-root theorem, not a CAT or installed-queue satisfaction theorem. -/
+theorem Attributed.scalarReadCheck_iff (rf : Attributed l) (v : Valuation) (r : Read) (source : Event)
+    (witness : BaseWitness.Witness Branch.Rows) (active : Event → Bool)
+    (h : ScalarReadSpecializes v r source witness active) :
+    evalTerm v c "rf" (readEvent r) = some (.bool true) ↔
+      witness.checkRead active (readEvent r) = true :=
+  scalarReadCheckProof rf v r source witness active h
+
 /-- From the actual RF, guard/type/rval, pointer, write, and signed setup
 assertions in one valuation, every admitted read chooses an active Store at
 zero offset. The unspecified initial source is not ruled out here. -/

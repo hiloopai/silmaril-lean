@@ -11,10 +11,10 @@ open WritePayload.Semantics (Valuation LoadedTy signedInt)
 
 namespace CerberusBmcTest
 
-private def select {α : Type} (xs : List (String × α)) (fallback : α) (n : String) : α :=
+@[expose] public def sampleLookup {α : Type} (xs : List (String × α)) (fallback : α) (n : String) : α :=
   ((xs.map fun (key,v) => (wireName key,v)).lookup n).getD fallback
 
-public def sampleWrites (z : Int) (inactiveUnspecified wrongResult wrongField : Bool) :
+@[expose] public def sampleWrites (z : Int) (inactiveUnspecified wrongResult wrongField : Bool) :
     WritePayload.Semantics.Valuation :=
   let chosen := z == 17
   let x : Int := if chosen then 1 else 0
@@ -25,13 +25,13 @@ public def sampleWrites (z : Int) (inactiveUnspecified wrongResult wrongField : 
   -- Widths are zero and remainder defaults arbitrary; the proof must not
   -- rely on them, on the unsigned flag, or on an unspecified accessor.
   let guard : GuardBinding.Semantics.Valuation := {
-    bool := select [(condition,chosen), (unsignedName,true)] false
-    int := select [(minName,TargetBounds.low), (maxName,TargetBounds.high), (loadValue,z),
+    bool := sampleLookup [(condition,chosen), (unsignedName,true)] false
+    int := sampleLookup [(minName,TargetBounds.low), (maxName,TargetBounds.high), (loadValue,z),
       (literalValue,17), (eqLiteralValue,x), (zeroValue,0), (testedValue,y),
       ("n_457_513!74", if wrongField then 99 else 17),
       ("n_457_548!109", if chosen then 23 else 607),
       ("n_457_560!121", if chosen then 607 else 31)] 0
-    loaded := select [(primitive,.specified z), (loadArg,.specified z), (literalArg,.specified 17),
+    loaded := sampleLookup [(primitive,.specified z), (loadArg,.specified z), (literalArg,.specified 17),
       (eqLiteral,.specified x), (zeroArg,.specified 0), (tested,.specified y),
       ("_510_512!73",.specified 17), ("_503_547!108", yes), ("_505_559!120", no)] (.unspecified (.other 3))
     ctype := fun _ => .other 3

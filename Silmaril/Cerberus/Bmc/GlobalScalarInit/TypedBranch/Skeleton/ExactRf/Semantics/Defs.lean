@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Defs
+public import Silmaril.Cerberus.Bmc.BaseWitness.Defs
 
 @[expose] public section
 
@@ -229,6 +230,31 @@ def offset (v : Valuation) (r : Read) : Int :=
   (v.pnvi.pointer (wireName (readPtrName r))).index - v.pnvi.location.baseIndex (src v r).val
 
 def literal (i : WritePayload.Semantics.Ordinary) : Int := (WritePayload.Semantics.store i).literal
+
+/-- Specialization of the operands of an exact Common read root. The finite
+witness is indexed by installed Event order. Only scalar store values are
+required; non-store source Events are rejected by the type conjunct. -/
+structure ScalarReadSpecializes (v : Valuation) (r : Read) (source : Event)
+    (w : BaseWitness.Witness Branch.Rows) (active : Event → Bool) : Prop where
+  inverse : src v r = source
+  selector : w.rfInv (readEvent r) = source
+  readKind : (w.kind (readEvent r)).isRead = true
+  readActive : active (readEvent r) = true
+  readGuard : v.act (readEvent r).val = active (readEvent r)
+  sourceGuard : v.act source.val = active source
+  sourceType : v.ty source.val = typeAt source
+  sourceKind : (w.kind source).isWrite = decide (typeAt source = .store)
+  location : v.pnvi.location.sameLoc (readEvent r).val source.val = w.sameLoc (readEvent r) source
+  operands : ∃ x : Loaded,
+    v.rval (readEvent r).val = LoadedTy.int x ∧
+    w.value.readSpecified (readEvent r) = x.isSpecified ∧
+    w.value.integerRange (readEvent r) = some
+      (decide (v.guard.int (wireName minName) ≤ v.guard.field x) &&
+        decide (v.guard.field x ≤ v.guard.int (wireName maxName))) ∧
+    (typeAt source = .store → ∃ y : Loaded,
+      v.write.wval source.val = LoadedTy.int y ∧
+      w.value.unspecified (readEvent r) source = !y.isSpecified ∧
+      (y.isSpecified = true → w.value.readEqIndexed (readEvent r) source = decide (x = y)))
 
 /-- A result about the source chosen by the admitted valuation. The initial
 case deliberately survives this pass; it constrains the read to signed range. -/
