@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.Cerberus.Bmc.Cat.RC11.Ordinary.Defs
+
 public import Silmaril.Cerberus.Bmc.Cat.RC11.CoherenceSupport.Defs
 import Silmaril.Cerberus.Bmc.Cat.Closure.Thms
 
@@ -185,11 +187,41 @@ local macro "solveSets" h:ident : tactic => `(tactic|
 local macro "bounds" h:ident : tactic => `(tactic|
   all_goals solveSets $h)
 
+private theorem namedFhb (η : Env n) : matrix η "fhb" =
+    B η (.simple (.identity (S .f &ₛ S .sc) ;ᵣ .optional (named η "hb"))) := rfl
+private theorem namedPscBase (η : Env n) : matrix η "psc_base" =
+    B η (.simple ((.identity (S .sc) |ᵣ named η "fhb") ;ᵣ named η "scb" ;ᵣ
+      (.identity (S .sc) |ᵣ named η "hbf"))) := rfl
+private theorem namedPscF (η : Env n) : matrix η "psc_f" =
+    B η (.simple (.identity (S .f &ₛ S .sc) ;ᵣ
+      (named η "hb" |ᵣ named η "hb" ;ᵣ named η "eco" ;ᵣ named η "hb") ;ᵣ
+      .identity (S .f &ₛ S .sc))) := rfl
+private theorem namedPsc (η : Env n) : matrix η "psc" =
+    B η (.simple (named η "psc_base" |ᵣ named η "psc_f")) := rfl
+
 attribute [local irreducible] matrix
 
 set_option maxHeartbeats 600000 in
+theorem pscEmpty (η : Env n) (noSC : ∀ a, η.active a = true → η.set .sc a = false)
+    (a b : Fin n) : (matrix η "psc").guard η.active a b = false := by
+  cases ha : η.active a <;> cases hb : η.active b <;> simp only [Matrix.guard, ha, hb, Bool.false_and,
+    Bool.and_false, Bool.true_and]
+  rw [namedPsc η]
+  simp only [named]
+  rw [namedPscBase η, namedPscF η]
+  have hsc := noSC a ha
+  simp [named, Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, ha, hb, hsc]
+  intro j _ hj
+  rw [namedFhb η] at hj
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, ha, hsc] at hj
+
+set_option maxHeartbeats 600000 in
 private theorem cone (h : CoherenceSupport e x y) :
-    On e x (matrix x "hb") (matrix y "hb") ∧ On e x (matrix x "eco") (matrix y "eco") := by
+    On e x (matrix x "hb") (matrix y "hb") ∧ On e x (matrix x "eco") (matrix y "eco") ∧
+    On e x (matrix x "sb") (matrix y "sb") ∧ On e x (matrix x "fr") (matrix y "fr") ∧
+    On e x (matrix x "mo") (matrix y "mo") := by
   have sbEq : On e x (matrix x "sb") (matrix y "sb") := by
     rw [namedSb x, namedSb y]
     reduceBinding
@@ -238,7 +270,8 @@ private theorem cone (h : CoherenceSupport e x y) :
     bounds h
     apply onPlus
     exact guardFull h (onUnion sbEq swEq)
-  · rw [namedEco x, namedEco y]
+  · refine ⟨?_,sbEq,frEq,moEq⟩
+    rw [namedEco x, namedEco y]
     reduceBinding
     bounds h
     have rf := primOn h .rf (by decide)
@@ -246,7 +279,19 @@ private theorem cone (h : CoherenceSupport e x y) :
 
 theorem coherenceReindex (h : CoherenceSupport e x y) (a b : Fin n) :
     coherence x a b = coherence y (e a) (e b) :=
-  guardFull h (onSeq h (cone h).1 (cone h).2) a b
+  guardFull h (onSeq h (cone h).1 (cone h).2.1) a b
+
+theorem atomic1Reindex (h : CoherenceSupport e x y) (a b : Fin n) :
+    (matrix x "eco").guard x.active a b = (matrix y "eco").guard y.active (e a) (e b) :=
+  guardFull h (cone h).2.1 a b
+
+theorem atomic2Reindex (h : CoherenceSupport e x y) (a b : Fin n) :
+    atomicityTwo x a b = atomicityTwo y (e a) (e b) :=
+  guardFull h (onSeq h (cone h).2.2.2.1 (cone h).2.2.2.2) a b
+
+theorem sbRfReindex (h : CoherenceSupport e x y) (a b : Fin n) :
+    sbRf x a b = sbRf y (e a) (e b) :=
+  guardFull h (onUnion (cone h).2.2.1 (primOn h .rf (by decide))) a b
 
 theorem coherenceIff (h : CoherenceSupport e x y) :
     (∀ a, ¬ (coherence x).Holds a a) ↔ ∀ b, ¬ (coherence y).Holds b b := by

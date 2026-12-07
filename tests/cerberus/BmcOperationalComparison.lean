@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
@@ -790,10 +790,21 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "ECO coherence environment")
   let verdictText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-verdict-readouts-v1.txt"
   let some vr := Admission.OrdinaryVerdicts.decode verdictText | throw (IO.userError "ordinary readouts")
+  let some ⟨ops, read⟩ := (Admission.OrdinaryVerdicts.operands eco et).attach |
+    throw (IO.userError "ordinary installed operands")
+  let lostPo := {cq.env with rel := fun r a b => if r == .po && a == 1 && b == 2 then false else cq.env.rel r a b}
+  unless !Admission.OrdinaryVerdicts.bindingCheck ops hr lostPo do
+    throw (IO.userError "source sb accepted after breaking po(1,2)")
   if hv : Admission.OrdinaryVerdicts.check links.exactLink full allEnum ei ea eiData et hr vr = true then
-    have _ranked := Admission.OrdinaryVerdicts.installedNoThinAir links.exactLink full allEnum ei ea
-      eiData et hr vr cq built hv
-    pure ()
+    if hbind : Admission.OrdinaryVerdicts.bindingCheck ops hr cq.env = true then
+      if hs : Cat.RC11.CoherenceSupport.check emb cq.env η = true then
+        if hsc : Admission.OrdinaryVerdicts.emptyScFence η = true then
+          have _ordinary := Admission.OrdinaryVerdicts.local_ordinary_of_check links.exactLink full allEnum ei ea
+            eiData et hr vr cq built hv ops read hbind emb η (Cat.RC11.CoherenceSupport.of_check hs) hsc
+          pure ()
+        else throw (IO.userError "local SC/fence classification")
+      else throw (IO.userError "ordinary reindex support")
+    else throw (IO.userError "ordinary source binding cells")
   else throw (IO.userError "ordinary verdict receipt")
   let diag (r : Admission.OrdinaryVerdicts.Row) := r.ends == ("atomic2",0,0)
   let live (r : Admission.OrdinaryVerdicts.Row) := r.ends == ("sb_rf",0,1)

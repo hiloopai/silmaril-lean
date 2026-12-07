@@ -57,10 +57,23 @@ The wrapper compares all co-captured fixtures byte-for-byte. The CAT receipt
 SHA-256 is `7e5a6229012bedd0e31f005b55a6fe8dc3cefc81b46280e74db4690953b1135a`;
 the strict readout SHA-256 is `77f2875487b1b5d4a4275e8bdab1d6008e6310674362dcf9854f35c068ca11a8`.
 
-This is the grouped **installed** boundary. The existing coherence theorem
-still transports `coh` to the independent local candidate. A combined Lean
-transport of all five source judgements does not follow from the receipt
-checker alone: in particular it needs the named source binding agreements and
-the empty-classification argument for the actual source PSC program. Flags and
-UB (including `race`), base admission beyond reused premises, and reverse SMT
-model construction are separate.
+## Transport to the independent candidate
+
+`local_ordinary_of_check` combines the receipt with two explicit agreements:
+`bindingCheck` compares active `eco`, `fr`, `mo`, and `sb` cells against the
+actual source bindings on the installed inputs, and `CoherenceSupport`
+reindexes the active source support to the independent local environment.
+The comparison evaluates named bindings, not the local CAT verdict. The two
+atomicity conclusions use the checked diagonal operands; `sb_rf` lifts a
+hypothetical local cycle back along the Event equivalence and contradicts the
+installed partial rank. Coherence is the existing installed-root transport.
+
+For SC, active events of the local candidate are explicitly neither SC nor
+fences. The source `psc` proof reduces the resolved, prepared definitions:
+`[SC]` and the initial `[F & SC]` filter of `fhb` exclude every first endpoint
+of `psc_base`, and `psc_f` also requires an SC fence. This proves the source
+SC judgement without assuming the installed compiler's PSC cells are the
+local ones. The negative control removes PO `(1,2)` in the source environment
+and rejects the resulting `sb` disagreement without changing any installed
+readout. Flags and UB (including `race`), base admission beyond reused
+premises, capture authenticity, and reverse SMT model construction are separate.

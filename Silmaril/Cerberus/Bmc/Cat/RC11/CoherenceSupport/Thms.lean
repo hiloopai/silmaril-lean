@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Cerberus.Bmc.Cat.RC11.CoherenceSupport.Defs
+public import Silmaril.Cerberus.Bmc.Cat.RC11.Ordinary.Defs
 import Silmaril.Proofs.Cerberus.Bmc.Cat.RC11.CoherenceSupport
 
 public section
@@ -18,5 +18,20 @@ theorem CoherenceSupport.coherence_eq (h : CoherenceSupport e x y) (a b : Fin n)
 
 theorem CoherenceSupport.coherence_iff (h : CoherenceSupport e x y) :
     (∀ a, ¬ (coherence x).Holds a a) ↔ ∀ b, ¬ (coherence y).Holds b b := coherenceIff h
+
+theorem CoherenceSupport.atomic1_eq (h : CoherenceSupport e x y) (a b : Fin n) :
+    (matrix x "eco").guard x.active a b = (matrix y "eco").guard y.active (e a) (e b) :=
+  atomic1Reindex h a b
+
+theorem CoherenceSupport.atomic2_eq (h : CoherenceSupport e x y) (a b : Fin n) :
+    atomicityTwo x a b = atomicityTwo y (e a) (e b) := atomic2Reindex h a b
+
+theorem CoherenceSupport.sbRf_eq (h : CoherenceSupport e x y) (a b : Fin n) :
+    sbRf x a b = sbRf y (e a) (e b) := sbRfReindex h a b
+
+/-- In the absence of active SC events no source PSC path can start: both
+`[SC]` and `fhb` are empty at its first endpoint, and `psc_f` needs an SC fence. -/
+theorem psc_eq_false (η : Env n) (noSC : ∀ a, η.active a = true → η.set .sc a = false)
+    (a b : Fin n) : (matrix η "psc").guard η.active a b = false := pscEmpty η noSC a b
 
 end Silmaril.Cerberus.Bmc.Cat.RC11

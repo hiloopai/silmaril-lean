@@ -30,15 +30,11 @@ open Admission
 theorem checkedValuesRank {c : CatSource.Capture} {t : Table} {r : HbProjection.Readouts}
     {q : CohProjection.Comparison} {v : Readouts} (ok : checkValues c t r q v = true) :
     checkRank (sbRf r q) v.rank = true := by
-  unfold checkValues at ok
-  split at ok
-  · split at ok
-    · split at ok
-      · change (checkRank (sbRf r q) v.rank && _ && _) = true at ok
-        exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
-      · contradiction
-    · contradiction
-  · contradiction
+  cases ho : operands c t with
+  | none => simp [checkValues, ho] at ok
+  | some o =>
+    simp only [checkValues, ho, Option.any, Bool.and_eq_true] at ok
+    exact ok.1.1.1
 
 variable {tc : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
   {k : Certificate tc o first u es} {d : Dependencies.Capture} {g : TypedBranch.GuardBinding.Capture}

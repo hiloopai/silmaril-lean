@@ -16,6 +16,12 @@ variable {tc : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstre
   {k : Certificate tc o first u es} {d : Dependencies.Capture} {g : GuardBinding.Capture}
   {sa : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture} {rf : ExactRf.Capture}
 
+theorem values_of_check (l : ExactRf.Linked sa m rf) (c : CatSource.Capture) (en : Enumerator.Capture)
+    (it : Enumerator.Iteration) (s : Slice) (i : Inputs) (t : Table) (r : HbProjection.Readouts)
+    (v : Readouts) (q : CohProjection.Comparison) (built : CohProjection.prepare (catView c) i.graph t r = some q)
+    (ok : check l c en it s i t r v = true) : checkValues (catView c) t r q v = true :=
+  Silmaril.BmcOrdinaryVerdictProofs.valuesOfCheck l c en it s i t r v q built ok
+
 /-- Acyclicity of the joined installed `sb | rf` operands, before transport to
 an independently reconstructed source candidate. -/
 theorem installedNoThinAir (l : ExactRf.Linked sa m rf) (c : CatSource.Capture) (en : Enumerator.Capture)

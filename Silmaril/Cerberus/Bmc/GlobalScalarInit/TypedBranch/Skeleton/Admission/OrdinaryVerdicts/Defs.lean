@@ -39,31 +39,46 @@ def observedScFenceEmpty (t : Table) (η : Env Branch.Rows) : Bool :=
       | some (.eventType .load) | some (.eventType .store) => true
       | _ => false) && t.lookup (wireName "memord!160") (eventVec a.val) == some .na)
 
+structure Operands where
+  eco : Matrix Branch.Rows
+  fr : Matrix Branch.Rows
+  mo : Matrix Branch.Rows
+
+def operands (c : CatSource.Capture) (t : Table) : Option Operands := do
+  return ⟨← EcoProjection.readMatrix c t "eco", ← EcoProjection.readMatrix c t "fr",
+    ← EcoProjection.readMatrix c t "mo"⟩
+
+def Operands.atomic1 (o : Operands) (η : Env Branch.Rows) : Matrix Branch.Rows := o.eco.guard η.active
+
+def Operands.atomic2 (o : Operands) (η : Env Branch.Rows) : Matrix Branch.Rows :=
+  ((SimpleExpr.seq (.ref o.fr) (.ref o.mo)).eval η id).guard η.active
+
+def checkAtomic (o : Operands) (η : Env Branch.Rows) (v : Readouts) : Bool :=
+  (vertices Branch.Rows).all fun a =>
+    let checkDiag k bit := (v.find k a.val a.val).any fun x => x.truth && x.firstBit == bit && !x.firstBit
+    checkDiag "atomic1" (o.atomic1 η a a) && checkDiag "atomic2" (o.atomic2 η a a)
+
 /-- Compare the observed pre-completion operands to their same-checkpoint
 values on the guarded support. PSC is deliberately confined to this no-SC,
 no-fence cut; the shape checker does not accept a general PSC compiler. -/
 def checkValues (c : CatSource.Capture) (t : Table) (r : HbProjection.Readouts)
-    (q : CohProjection.Comparison) (v : Readouts) : Bool := Id.run do
-  let some eco := EcoProjection.readMatrix c t "eco" | return false
-  let some fr := EcoProjection.readMatrix c t "fr" | return false
-  let some mo := EcoProjection.readMatrix c t "mo" | return false
+    (q : CohProjection.Comparison) (v : Readouts) : Bool :=
+  (operands c t).any fun o =>
   let vs := vertices Branch.Rows
-  return checkRank (sbRf r q) v.rank && (emptyScFence q.env && observedScFenceEmpty t q.env) &&
+  checkRank (sbRf r q) v.rank && checkAtomic o q.env v &&
+    (emptyScFence q.env && observedScFenceEmpty t q.env) &&
     vs.all fun a => vs.all fun b =>
       let live := sbRf r q a b
       let diag := a == b
       let values k : Bool := (v.find k a.val b.val).any fun x =>
         x.truth && (match k with
         | "coh" => !x.firstBit && q.roots a && !CohProjection.bad q.env q.hb q.eco a
-        | "atomic1" => x.firstBit == (q.env.active a && eco a a) && !x.firstBit
-        | "atomic2" => x.firstBit == (q.env.active a &&
-            vs.any (fun j => q.env.active j && fr a j && mo j a)) && !x.firstBit
         | "psc" | "psc_base" | "psc_f" => !x.firstBit && x.secondBit == some false
         | "sc" => !x.firstBit
         | "sb_rf" => x.firstBit == live && (!live ||
             (x.leftClock == v.rank a && x.rightClock == v.rank b))
         | _ => false)
-      ( !diag || diagonals.all values) && (equations ++ orders).all values
+      (!diag || values "coh") && (equations ++ orders).all values
 
 variable {tc : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
   {k : Certificate tc o first u es} {d : Dependencies.Capture} {g : GuardBinding.Capture}
