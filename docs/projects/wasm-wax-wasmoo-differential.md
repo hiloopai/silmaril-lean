@@ -44,25 +44,20 @@ validated with wasm-tools for validation only. Reassembled WAT bytes are not
 compared with the original binaries. Custom sections are excluded from binary
 equality.
 
-The pinned baseline has these expected candidate rejections. Each entry is
-guarded by mode and becomes a failure if it starts accepting. Any new
-candidate rejection also fails the run.
+The current main baseline has no expected candidate rejections. Any candidate
+rejection fails the run. A future reviewed gap must be guarded by mode and exact
+diagnostic.
 
-| Input | Modes | Baseline reason |
-| --- | --- | --- |
-| `io`, `unix` | both | while body-local scope in the step |
-
-After #9280, the current run records 36 matching and 2 expected-difference
-observations for `wasi=false`, and 35 matching and 2 expected-difference
-observations for `wasi=true`. Eight false-mode and nine true-mode accepted cases
+On current `main` after #9280 and #9287, the run records 36 matching and zero
+expected-difference observations for `wasi=false`, and 37 matching and zero
+expected-difference observations for `wasi=true`. Ten false-mode and nine true-mode accepted cases
 have WAT reassembly skips because wasm-tools 1.262.0 cannot parse valid reference WAT
 containing the legacy `do` operator or an empty conditional-only module. The
 reference and candidate binaries for those cases are still validated, and the
 skip list fails closed if a listed WAT starts parsing. An unlisted WAT failure
 is a hard failure.
 
-The eight dispatch/match gaps from the pre-#9280 baseline are gone. The two
-remaining runtime gaps are the `while` body-local scope cases listed above.
+The dispatch/match and while-scope gaps from the earlier baselines are gone.
 
 WAT parser skips are explicit by mode and compiler side. The reference side
 skips `domain`, `effect-native`, `effect`, `fs`, `io`, `stdlib`, `sys`, `unix`,
@@ -75,8 +70,4 @@ skips `domain`, `effect-native`, `effect`, `fs`, `io`, `stdlib`, `sys`, `unix`,
 unlisted side failure is an error.
 
 The two mode-specific source conditionals are still resolved during compilation,
-and every source file is included in both runs. The rebased #9287 head was also
-probed in the pinned development container. It produces 36 matching cases and
-no expected differences for `wasi=false`, and 37 matching cases and no expected
-differences for `wasi=true`. Its WAT parser skip counts are 10 and 9. Clear the
-expected-difference table after #9287 merges and refresh the recorded result.
+and every source file is included in both runs.

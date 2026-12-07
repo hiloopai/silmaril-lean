@@ -96,26 +96,10 @@ COMMON_DEFINES = (
     "-D", "oxcaml=false",
 )
 
-# These are the only expected Lean-versus-reference verdict differences on the
-# current main baseline. Every listed entry must still differ, and every
-# unlisted difference fails the run. The while-scope lane in #9287 removes both
-# entries after it lands, which requires a deliberate expectation refresh.
-EXPECTED_DIFFERENCES = {
-    "io": {
-        "reason": "while body-local scope in the step",
-        "diagnostic": {
-            "false": "error: 20379-20381: operand types do not match the operator",
-            "true": "error: 20379-20381: operand types do not match the operator",
-        },
-    },
-    "unix": {
-        "reason": "while body-local scope in the step",
-        "diagnostic": {
-            "false": "error: 55224-55225: unbound variable `n`",
-            "true": "error: 50473-50474: unbound variable `n`",
-        },
-    },
-}
+# Current main has no expected verdict differences in this corpus. New
+# rejections fail immediately, and any later expected entry must include an
+# exact mode-specific diagnostic.
+EXPECTED_DIFFERENCES = {}
 
 # wasm-tools 1.262.0 cannot read these valid reference WAT outputs. The
 # corresponding binary is still validated, and every unlisted WAT parse failure
