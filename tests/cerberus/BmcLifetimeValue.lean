@@ -21,7 +21,7 @@ private def integer (s : String) : Except String Int := do
 
 private def sample (line tag : String) (ids : List Nat) : Except String Int := do
   let ["LIFETIME_VALUE", "sample", model, c, l, r, ret, cv, rv, v,
-      "same-value-true-rejected"] := line.splitOn " " | throw "invalid model sample"
+      "queue-3", "same-value-true-rejected"] := line.splitOn " " | throw "invalid model sample"
   require (model == tag) "wrong SAT acquisition"
   require ((← [c,l,r,ret].mapM natural) == ids) "cross-model or wrong sample handle"
   let [cv, rv, v] ← [cv,rv,v].mapM integer | throw "invalid model values"
@@ -72,6 +72,7 @@ private def raw := "RAW_LIFETIME_RETURN specified_Int 17\n"
 #guard (check (fixture.replace "enumerator-sat-0-before-block" "checkpoint-before-enumeration") join raw).isOk == false
 #guard (check (fixture.replace "enumerator-sat-0-before-block 484 414 190 690"
   "enumerator-sat-0-before-block 484 414 190 190") join raw).isOk == false
+#guard (check (fixture.replace " queue-3" "") join raw).isOk == false
 #guard (check (fixture.replace "control 190 414" "control 190 190") join raw).isOk == false
 #guard (check fixture join (raw.replace "17" "18")).isOk == false
 #guard (check (fixture.replace "checkpoint-before-enumeration 484 414 190 690 17 17 17"

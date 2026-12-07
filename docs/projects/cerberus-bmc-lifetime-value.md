@@ -8,17 +8,28 @@ share the Load's Event identity, not a pointer or an integer value.
 
 ## Live checks
 
-| Actual queue and zero-based slot | Identity checked |
+| Construction list and zero-based slot | Identity checked |
 | --- | --- |
 | `mem_bindings[248]` | Common `getRval` applied to the Load 5 Event, equated to the signed-integer wrapper whose payload is the emitted scalar. Load UID 219 has the same scalar in `ILoad` and `expr_map`. |
 | `bindings[7]` | The receiver from the typed strong binder and `sym_expr_table` is equated to the exact bound `expr_map` result, the same emitted scalar. |
 | `ret_bindings[1]` | The actual return expression is equated to the simplified translation reached by Erun UID 222 through inline UID 223. The converter's specified-value tester uses the exact receiver handle. |
 
-The queue slots are found by identity, not used to go looking for an expected
-numeral. At the original enumeration call the `ret_value` argument must be
-identical to the return LHS; `execution.ret` must equal the result of evaluating
-that argument in the current SAT iteration. The read-only callback runs after
-`extract_execution` and before the original blocking assertion.
+The list slots are found by identity, not by looking for an expected numeral.
+`bmc_file` passes all three lists directly to the original `Solver.add` calls.
+At **both** acquisitions the native check additionally reads
+`Solver.get_assertions` and requires exactly one `Expr.equal` match in the
+live solver for each of the three roots. `queue-3` reports that check; the
+slots above are indices in the construction lists, not solver-queue indices.
+This checks only those three roots, not the whole queue or the solver's
+internal simplified form.
+
+At the first enumerated SAT acquisition, the read-only observer runs directly
+after `Solver.get_model` and **before** `extract_execution`. The `ret_value`
+argument must be identical to the asserted return LHS. The observer retains
+the strict ground return and formatted observation, not the model. Immediately
+after `extract_execution` it compares that retained value to `execution.ret`,
+before the original blocking assertion. The pinned RC11 extractor also reads
+with completion disabled; the audit does not rely on extraction's read policy.
 
 The wire has separate `checkpoint-before-enumeration` and
 `enumerator-sat-0-before-block` rows. They use **separate model acquisitions**,
@@ -38,7 +49,8 @@ receipt. Only **after** checking those identities does it compare the first
 enumerated return with the independently run [Raw result](cerberus-bmc-lifetime-origins.md).
 The replay verifies that the typed and Create captures match the fixtures
 used by that Raw regression. Guards reject a wrong Event, receiver RHS,
-return tester, model tag, control alias and Raw result. A guard also permits
+return tester, sample handle, model tag, missing queue marker, control alias
+and Raw result. A guard also permits
 changing just the checkpoint's measured values without changing the enumerated
 sample or Raw comparison.
 
@@ -69,5 +81,5 @@ only the value flag off, it produces no value rows and leaves the parent
 captures and normal result unchanged. No writable-global or retained-model
 observer is required.
 
-- Patch SHA-256: `3995c92fc1307a2727ad5dc02536454855401ff7f3a7d5e9aec683c12875dd11`
-- Wire fixture SHA-256: `9252e953173a631db2f62e48ed346857d0ba777e224f5cfd382186372261b5ec`
+- Patch SHA-256: `83b632d333d5df9987c0fbd0d3d89a0998d3b07c9865e87682ab4246fe4af3c1`
+- Wire fixture SHA-256: `62da51b579f20851f295442faf03c9f113a40885d6acababc2e51e52cd518e71`

@@ -3,5 +3,5 @@ LIFETIME_VALUE common 219 5 531 248 482 484 414
 LIFETIME_VALUE receiver 7 562 414 190
 LIFETIME_VALUE return 222 223 1 711 190 690
 LIFETIME_VALUE control 190 414 10167
-LIFETIME_VALUE sample checkpoint-before-enumeration 484 414 190 690 17 17 17 same-value-true-rejected
-LIFETIME_VALUE sample enumerator-sat-0-before-block 484 414 190 690 17 17 17 same-value-true-rejected
+LIFETIME_VALUE sample checkpoint-before-enumeration 484 414 190 690 17 17 17 queue-3 same-value-true-rejected
+LIFETIME_VALUE sample enumerator-sat-0-before-block 484 414 190 690 17 17 17 queue-3 same-value-true-rejected
