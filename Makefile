@@ -305,6 +305,12 @@ check:
 	$(if $(filter SilmarilLogicGraphData,$(CHECK_TARGETS)),$(MAKE) logic-graph-check)
 	$(if $(CHECK_GROUPS_SPLIT),,$(if $(MULTIPART_JSONL_CHECK),$(MAKE) multipart-jsonl-check))
 
+# Opt-in: differential check of Silmaril.Parse.EcmaScript against pinned acorn and
+# Test262 (needs node, git and network on first use). Not part of `check`.
+.PHONY: ecmascript-differential
+ecmascript-differential:
+	LAKE="$(LAKE)" tests/parse/ecmascript-differential/run.sh
+
 .PHONY: check-source
 check-source:
 	scripts/check-layout.sh
