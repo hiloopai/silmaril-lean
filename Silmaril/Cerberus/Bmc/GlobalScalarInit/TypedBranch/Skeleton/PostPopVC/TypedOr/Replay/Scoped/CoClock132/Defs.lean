@@ -25,7 +25,7 @@ def paths (r : Result) : Bool :=
 
 def wiring (p : LinkedPacket) (wire : ByteArray) : Bool := Id.run do
   let some (_, rows, _) := decode p wire | return false
-  match rows.filter (fun r => 131 ≤ r.ordinal && r.ordinal ≤ 139) with
+  match rows.filter (fun r => [132,134,138,139].contains r.ordinal) with
   | [⟨134,1284,.core .asserted⟩, ⟨139,1283,.core .asserted⟩, ⟨138,7573,.core (.symm 139)⟩,
      ⟨132,8043,.coClockSign 1186 1195⟩] => return true
   | _ => return false

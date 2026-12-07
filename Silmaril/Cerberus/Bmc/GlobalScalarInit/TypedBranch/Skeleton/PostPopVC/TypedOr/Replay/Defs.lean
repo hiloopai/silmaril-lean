@@ -209,6 +209,12 @@ def eval (m : Model) : SE → Prop
           | some a => m.coClock (eventDenote m a) ≤ 0
           | none => m.atom t
         else m.atom t
+  | t@(.list [.atom "bool", .list [.atom "op", .atom "gt", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
+      if y == intLitTerm "0" then
+        match coClockOperand x with
+        | some a => 0 < m.coClock (eventDenote m a)
+        | none => m.atom t
+      else m.atom t
   | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
       if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y
   | t => m.atom t

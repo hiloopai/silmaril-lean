@@ -4,6 +4,9 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPo
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.BooleanReplay
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock
+import Std.Data.String.ToInt
+import Std.Data.String.ToNat
+import all Init.Data.Nat.ToString
 
 public section
 
@@ -118,6 +121,9 @@ theorem event_eq (m : Model) (x y : SE) :
 private theorem recognize (m : Model) (x : SE) : eval m (recognized x) ↔ (loadedDenote m x).isSpecified = true := Iff.rfl
 private theorem negate (m : Model) (x : SE) : eval m (notTerm x) ↔ ¬ eval m x := Iff.rfl
 
+private theorem coClock_zero_le (m : Model) (x : SE) :
+    eval m (Scoped.coClockLEZero x) ↔ m.coClock (eventDenote m x) ≤ 0 := Iff.rfl
+
 private theorem aligned_sound {ns : Array Node} {prev : Table} {m : Model} {xs ys : List SE}
     (a : BoolAlignment ns prev xs ys)
     (parents : ∀ e ∈ a.parents, Replay.Holds ns m e.entry.ref) :
@@ -161,11 +167,28 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       refine ⟨_, hr, ?_⟩
       change (eval m (Scoped.coClockLEZero a) ∨ ¬ eval m (Scoped.coClockLEZero b) ∨
         ¬ eval m (coClockDiffLE a b) ∨ False)
-      have zero (x : SE) : eval m (Scoped.coClockLEZero x) ↔ m.coClock (eventDenote m x) ≤ 0 := by
-        simp [Scoped.coClockLEZero, clockCmp, clockCmpKey, coClockTerm, coClockKey, intLitTerm,
-          boolSort, intSort, eval, clockOperand, coClockDiffOperands, coClockOperand]
-      rw [zero, zero, CoClock.difference_le]
+      rw [coClock_zero_le, coClock_zero_le, CoClock.difference_le]
       omega
+  | coClockZeroTriangle a hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (eqTerm intSort (intLitTerm "0") (coClockTerm a)) ∨
+        eval m (Scoped.coClockLEZero a) ∨ False
+      rw [int_eq, coClock_zero_le]
+      have parsed : "0".toInt? = some 0 := by
+        apply String.toInt?_eq_some_of_toNat?_eq_some
+        rw [String.toNat?_eq_some_ofDigitChars (String.isNat_of_isDigit (by decide) (by simp))]
+        decide +kernel
+      have hz : intDenote m (intLitTerm "0") = 0 := by
+        change ("0".toInt?).getD _ = 0
+        simp [parsed]
+      have ha : intDenote m (coClockTerm a) = m.coClock (eventDenote m a) := rfl
+      rw [hz, ha]
+      omega
+  | coClockGtNotLe a hr =>
+      refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
+      rw [negate, coClock_zero_le]
+      change (0 < m.coClock (eventDenote m a)) ↔ ¬ (m.coClock (eventDenote m a) ≤ 0)
+      exact not_le.symm
   | clockLeRefl a hr =>
       refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
       change m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m a) ↔ True

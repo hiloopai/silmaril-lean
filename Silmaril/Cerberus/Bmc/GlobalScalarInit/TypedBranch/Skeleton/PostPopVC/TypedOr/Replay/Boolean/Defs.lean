@@ -143,7 +143,7 @@ private def coStrict (a b : SE) : Quote (clockCmp "lt" (coClockTerm a) (coClockT
   let q := neg (atom (coClockDiffLE b a))
   ⟨q.form, fun m => by
     rw [Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock.strict_iff m a b]
-    simpa only [negTerm, boolSort, Replay.eval] using q.sound m⟩
+    exact q.sound m⟩
 private def eq {x y} (a : Quote x) (b : Quote y) : Quote (eqTerm boolSort x y) := ⟨.iff a.form b.form, fun m => by
   change (a.form.eval (bits m) == b.form.eval (bits m)) = true ↔
     (if boolSort = boolSort then Replay.eval m x ↔ Replay.eval m y else _)

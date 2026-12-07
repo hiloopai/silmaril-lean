@@ -11,16 +11,14 @@ open Replay
 
 theorem difference_le (m : Model) (a b : SE) :
     eval m (coClockDiffLE a b) ↔ m.coClock (eventDenote m a) - m.coClock (eventDenote m b) ≤ 0 := by
-  simp [coClockDiffLE, clockCmp, clockCmpKey, boolSort, intSort, eval, clockOperand,
-    intBinTerm, intBinKey, coClockTerm, coClockKey, intLitTerm, coClockDiffOperands,
-    coClockNegOperand, coClockOperand, intDenote, eventSort, eventKey]
+  exact Iff.rfl
 
 theorem strict_iff (m : Model) (a b : SE) :
     eval m (clockCmp "lt" (coClockTerm a) (coClockTerm b)) ↔ ¬ eval m (coClockDiffLE b a) := by
   rw [difference_le]
   have direct : eval m (clockCmp "lt" (coClockTerm a) (coClockTerm b)) ↔
       m.coClock (eventDenote m a) < m.coClock (eventDenote m b) := by
-    simp [clockCmp,clockCmpKey,coClockTerm,coClockKey,boolSort,intSort,eval,clockOperand,coClockOperand]
+    exact Iff.rfl
   rw [direct]
   omega
 

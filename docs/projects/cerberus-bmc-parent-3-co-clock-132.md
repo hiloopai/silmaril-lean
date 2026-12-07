@@ -31,8 +31,9 @@ The existing frontier is unchanged: 134 (ref 1284) keeps `[slot 377]`,
 and 139 (1283) and its exact symmetry 138 (7573) keep `[slot 376]`, all
 with empty contexts. This does not transfer truth of either installed
 slot to the shared model. The distinct `triangle-eq` row 137, the
-135/133 rewrite and MP, and join 131 are not checked by this cut. There
-is no result for 69, 67 or 54, or the independent 162/295 branch.
+135/133 rewrite and MP, and join 131 are not checked by this cut; see
+[the separate 131 cut](cerberus-bmc-parent-3-co-clock-131.md). Neither
+cut checks 69, 67 or 54, or the independent 162/295 branch.
 
 ## Reproduce
 
