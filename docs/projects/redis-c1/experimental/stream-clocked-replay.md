@@ -1,4 +1,4 @@
-# Clocked replay for generated `XADD` (standalone, wire, and typed clean `EXEC`)
+# Clocked replay for generated `XADD` (standalone, wire, typed clean `EXEC`, and wire clean `EXEC`)
 
 > **Landing status (merged on `main`):**
 > - **Semantic-only standalone clocked replay:**
@@ -13,19 +13,27 @@
 >   [PR #8044](https://github.com/hiloopai/silmaril-lean/pull/8044)
 >   (main merge commit [`3065e70a3b3a5c5e1282f7f6070121d142251974`](https://github.com/hiloopai/silmaril-lean/commit/3065e70a3b3a5c5e1282f7f6070121d142251974),
 >   PR head `dc547f78f79139464ed2cfd10c7fa44ad188d4a6`).
+> - **Wire clean-`EXEC` generated-`XADD` replay (`wire-exec-replay`):**
+>   [PR #8982](https://github.com/hiloopai/silmaril-lean/pull/8982)
+>   (main merge commit [`20e5046803468133dfa875379224924e3d7cf151`](https://github.com/hiloopai/silmaril-lean/commit/20e5046803468133dfa875379224924e3d7cf151),
+>   PR head `8ef4e46fd2fc67cb8e68acc3d11d6ba0b92a4f72`).
 >
-> None of these tranches claims full client scheduling, wire transaction
-> (`MULTI`/`EXEC`) admission, `WATCH`, `DISCARD`, key-expiry integration, raw
-> Redis time-trace extraction, or bare-`*` admission in the broader
-> `StreamArgv` / `WireHistory.Streams` / `WireExec.Streams` profiles.
+> None of these tranches claims full client scheduling, general wire
+> transaction (`MULTI`/`EXEC`) admission or dispatch beyond the narrow
+> generated-`XADD`-only clean prefix in PR #8982, dirty queues, `WATCH`,
+> `DISCARD`, wire reply envelope encoding (`+OK`/`+QUEUED`/`*N\r\n`),
+> key-expiry integration, raw Redis time-trace extraction, or bare-`*`
+> admission in the broader `StreamArgv` / `WireHistory.Streams` /
+> `WireExec.Streams` profiles.
 
 This experimental profile extends the typed generated stream ID model
 ([PR #6791](https://github.com/hiloopai/silmaril-lean/pull/6791),
 [stream-generated-ids.toml](stream-generated-ids.toml)) with an explicit
 clocked-replay layer for standalone `XADD key [NOMKSTREAM] * field value ...`,
 interleaved `<ms>-*` / explicit-ID stream commands, a standalone generated-`XADD`
-wire profile, and typed clean-`EXEC` shared-snapshot batches against pinned
-Redis OSS **8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`,
+wire profile, typed clean-`EXEC` shared-snapshot batches, and a narrow wire
+clean-`EXEC` prefix replay profile for generated-`XADD`-only transactions
+against pinned Redis OSS **8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`,
 [reference.json](../reference.json)).
 
 [Evidence TOML (semantic)](stream-clocked-replay.toml) ·
@@ -47,6 +55,13 @@ Redis OSS **8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`,
 [Kernel checks (typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Checks.lean) ·
 [Typed EXEC axiom audit](../../../../tests/servers/redis-data/ClockedExecAxioms.lean) ·
 [Typed EXEC runtime probe](../../../../tests/servers/redis-data/probe_stream_clocked_exec.py) ·
+[Evidence TOML (wire EXEC)](stream-clocked-exec-wire.toml) ·
+[Definitions (wire EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Defs.lean) ·
+[Theorems (wire EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Thms.lean) ·
+[Proofs (wire EXEC)](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Basic.lean) ·
+[Witnesses (wire EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Checks.lean) ·
+[Wire EXEC axiom audit](../../../../tests/servers/redis-data/WireClockedExecGeneratedAxioms.lean) ·
+[Wire EXEC runtime probe](../../../../tests/servers/redis-data/probe_stream_clocked_exec_wire.py) ·
 [Typed EXEC profile](typed-exec.md) ·
 [Generated-ID profile](stream-generated-ids.toml) ·
 [Wire stream profile](wire-streams.md)
@@ -539,17 +554,157 @@ lake env lean --run tests/servers/redis-data/ClockedExecAxioms.lean
 cd tests/servers/redis-data && python3 -B probe_stream_clocked_exec.py
 ```
 
+## Wire clean-`EXEC` generated-`XADD` replay (PR #8982)
+
+[PR #8982](https://github.com/hiloopai/silmaril-lean/pull/8982)
+([`20e5046803468133dfa875379224924e3d7cf151`](https://github.com/hiloopai/silmaril-lean/commit/20e5046803468133dfa875379224924e3d7cf151),
+[stream-clocked-exec-wire.toml](stream-clocked-exec-wire.toml)) adds a narrow
+wire clean-`EXEC` replay profile in namespace
+`Silmaril.Servers.Redis.Data.Stream.Generated.ClockedExec.Wire`
+([Defs.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Defs.lean),
+[Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Thms.lean),
+[Proofs](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Basic.lean),
+[Checks.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Checks.lean)).
+It composes `Redis.Wire.readFrame`, `StreamArgv.ClockedGenerated.decodeLog`,
+and `ClockedExec.execBatch` without adding a new execution engine or
+generalizing transaction dispatch.
+
+### Bounded caller-supplied prefix and both wire encodings
+
+- **Accepted prefix (`PrefixSpec`, `decodePrefix`):** a bounded caller-supplied
+  clean transaction prefix consists of:
+  1. One bare `MULTI` frame (`isMulti`: single-word, case-insensitive `MULTI`),
+     consumed by `readMulti`.
+  2. A positive caller-supplied count `n` (`hn : 0 < n`) of generated-`XADD`
+     frames decoded by `StreamArgv.ClockedGenerated.decodeLog`: each frame is
+     `XADD key [NOMKSTREAM] (* | <ms>-*) field value [field value ...]` (bare
+     `*` or canonical `<ms>-*`, with optional prefix `NOMKSTREAM`).
+  3. One bare `EXEC` frame (`isExec`: single-word, case-insensitive `EXEC`),
+     consumed by `readExec`.
+- **Full FIFO matches both wire encodings:** `readMulti`,
+  `StreamArgv.ClockedGenerated.decodeLog`, and `readExec` all read through
+  `Redis.Wire.readFrame`, so both inline and RESP2 multibulk encodings are
+  accepted in every position of the prefix (including mixed inline/RESP2
+  framing within one transaction).
+- **Exact count enforcement and exact suffix:** the supplied `n` must match the
+  exact number of generated-`XADD` frames between `MULTI` and `EXEC`:
+  - `n` too large (`EXEC` arrives early, fewer than `n` `XADD` frames) fails
+    and returns `none`.
+  - `n` too small (an extra `XADD` appears where `EXEC` is expected) fails and
+    returns `none`.
+  - Missing `MULTI`, non-generated-`XADD` commands in FIFO position, or an
+    empty FIFO also return `none`.
+  - Any bytes following the `EXEC` frame are returned verbatim as the exact
+    `suffix`.
+
+### Shared snapshot, inner slot replies only, and key theorems
+
+- **One explicit shared snapshot:** `wireExecReplay store bytes n hn now`
+  decodes the prefix into a nonempty `ClockedExec.Batch` (`head :: tail` of
+  length `n > 0`) and calls `ClockedExec.execBatch now store batch` with the
+  single explicitly supplied `now : UInt64` replicated across every FIFO slot.
+- **Inner slot replies only (no wire envelope):** `wireExecReplay` returns
+  `some (replies, finalStore, suffix)` where `replies : List Response` are the
+  **`EXEC` inner slot replies only** from `ClockedExec.execBatch`. It does
+  **not** model or emit wire reply framing (`+OK` for `MULTI`, `+QUEUED` for
+  each queued command, or the `*N\r\n` / RESP-encoded slot reply envelope).
+- **Relational equivalence and corollaries:**
+  - `readMulti_iff`, `readExec_iff`, and `decodePrefix_iff` equate the
+    executable frame/prefix decoders to `MultiFrame`, `ExecFrame`, and
+    `PrefixSpec`.
+  - `wireExecReplay_iff` establishes the end-to-end equivalence:
+    ```lean
+    theorem wireExecReplay_iff (store₀ : Store) (bytes : Bytes) (n : Nat) (hn : 0 < n)
+        (now : UInt64) (replies : List Response) (store₁ : Store) (suffix : Bytes) :
+        wireExecReplay store₀ bytes n hn now = some (replies, store₁, suffix) ↔
+          WireExecSpec store₀ bytes n now replies store₁ suffix
+    ```
+    where `WireExecSpec` combines `PrefixSpec`, the nonempty decoded FIFO of
+    length `n`, and `ClockedExec.ExecResult`.
+  - `wireExec_atomicWith` lifts `ClockedExec.execResult_iff_atomicWith`: any
+    successful `wireExecReplay` yields a `PrefixSpec` witness and a single
+    atomic outer `EXEC` step under
+    `TypedExec.atomicWith (Silmaril.Servers.State.Atomic.ofFun (slotStep now))`.
+  - `wireExec_fifoOrigin` lifts `ClockedExec.originIndex_eq`: any successful
+    `wireExecReplay` yields a `PrefixSpec` witness, a legal `BatchResult`,
+    exact reply extraction (`ops.map State.Op.resp = replies`), and full FIFO
+    origin recovery (`∀ i, originIndex ops i = (head :: tail)[i]?`).
+
+### Wire clean-`EXEC` evidence classes (strictly separated)
+
+1. **Formal guarantees (universal Lean theorems):**
+   All six public theorems in
+   [`ClockedExec/Wire/Thms.lean`](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Thms.lean)
+   (`readMulti_iff`, `readExec_iff`, `decodePrefix_iff`, `wireExecReplay_iff`,
+   `wireExec_atomicWith`, `wireExec_fifoOrigin`), proved in
+   [`Proofs/.../ClockedExec/Wire/Basic.lean`](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Basic.lean)
+   and axiom-audited by
+   [`WireClockedExecGeneratedAxioms.lean`](../../../../tests/servers/redis-data/WireClockedExecGeneratedAxioms.lean),
+   use only standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`),
+   with no `sorry` and no `native_decide`.
+2. **Concrete witnesses (`Checks.lean`):**
+   Separate from the universal theorems above,
+   [`ClockedExec/Wire/Checks.lean`](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Checks.lean)
+   contains 2 kernel-checked `example` witnesses (a concrete `Iff.rfl`
+   statement and a concrete `wireExec_atomicWith` application) alongside 11
+   elaboration-time `#guard` checks covering inline two-command bare-`*`
+   `MULTI`/`EXEC` with retained suffix, RESP2 one-command bare-`*`
+   `MULTI`/`EXEC`, mixed inline/RESP2 with `<ms>-*` and `NOMKSTREAM`, exact
+   nonempty suffix retention, rejected prefixes (missing `MULTI`, `GET` inside
+   transaction, empty FIFO), mismatched `n` in both directions (`EXEC` early /
+   `n` too large, extra `XADD` / `n` too small), both-encoding same-trace
+   agreement, and `<ms>-*` snapshot independence (`0` vs. `999`).
+3. **Pinned Redis 8.12.0 source audit (not C refinement):**
+   Recorded under `[sources.*]` in
+   [stream-clocked-exec-wire.toml](stream-clocked-exec-wire.toml) at
+   `215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`, extending the `src/server.c`,
+   `src/multi.c`, and `src/t_stream.c` audit with `processInlineBuffer`
+   ([`src/networking.c` lines 1690–1760][networking-c-inline]) and
+   `processMultibulkBuffer`
+   ([`src/networking.c` lines 1850–1950][networking-c-multibulk]), which both
+   produce the same argv representation for `MULTI`/`EXEC` and queued commands.
+   This is a source audit only, not a C refinement proof.
+4. **Six finite pinned Redis 8.12.0 runtime probes (independent of Lean):**
+   [`tests/servers/redis-data/probe_stream_clocked_exec_wire.py`](../../../../tests/servers/redis-data/probe_stream_clocked_exec_wire.py)
+   (recorded under `[runtime_probes]` in
+   [stream-clocked-exec-wire.toml](stream-clocked-exec-wire.toml)) runs six
+   finite scenarios against the pinned Redis 8.12.0 Docker image
+   `docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5`:
+   `inline_multi_exec` (inline `MULTI`/`EXEC` around two bare-`*` `XADD`s to
+   distinct keys sharing one millisecond and `seq = 0`), `resp2_multi_exec`
+   (RESP2 `MULTI`/`EXEC` around one bare-`*` `XADD`), `mixed_framing` (RESP2
+   `MULTI` + inline `XADD` + inline `EXEC`), `nomkstream_wire` (`NOMKSTREAM` on
+   a missing key returning `null` in the `EXEC` array while a second `XADD`
+   succeeds), `ms_star_wire` (`100-*` via wire `MULTI`/`EXEC` yielding
+   `100-0`), and `both_encoding_same_trace` (inline and RESP2 transactions with
+   the same `XADD` producing the same structural `seq = 0` result). On the live
+   socket these probes also check Redis's `+OK`/`+QUEUED`/array replies
+   (outside the Lean model's inner-slot-reply API); they are independent finite
+   empirical checks and do not prove C refinement.
+
+```sh
+lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedExec.Wire.Checks
+lake env lean tests/servers/redis-data/WireClockedExecGeneratedAxioms.lean
+cd tests/servers/redis-data && python3 -B probe_stream_clocked_exec_wire.py
+```
+
 ## Exclusions and scope boundaries
 
 Recorded under `[excluded]` in [stream-clocked-replay.toml](stream-clocked-replay.toml),
-[stream-clocked-wire.toml](stream-clocked-wire.toml), and
-[stream-clocked-exec.toml](stream-clocked-exec.toml), the following remain
-**outside PR #7932, PR #8008, and PR #8044**:
+[stream-clocked-wire.toml](stream-clocked-wire.toml),
+[stream-clocked-exec.toml](stream-clocked-exec.toml), and
+[stream-clocked-exec-wire.toml](stream-clocked-exec-wire.toml), the following
+remain **outside PR #7932, PR #8008, PR #8044, and PR #8982**:
 
-- **Wire transaction admission and transaction lifecycle:** `ClockedExec`
-  (PR #8044) is typed-only for already-admitted clean FIFOs; RESP2/inline
-  `MULTI`/`EXEC` transaction wire parsing, queue-time admission errors (arity,
-  ACL), `DISCARD`, and `WATCH`/dirty-queue abort are not covered.
+- **Transaction lifecycle, dirty queues, general dispatch, and wire reply encoding:**
+  PR #8982 (`ClockedExec.Wire`) covers only the narrow bounded clean-transaction
+  prefix (`MULTI` + positive supplied count `n` of generated `XADD` + `EXEC`)
+  in inline/RESP2 encodings returning inner slot replies only. Dirty queues,
+  `WATCH`, `DISCARD`, queue-time admission errors (arity, ACL), general
+  transaction dispatch or refactor, non-`XADD` queued commands, explicit-ID
+  `XADD` inside `EXEC`, wire reply envelope encoding (`+OK`, `+QUEUED`,
+  `*N\r\n`, or RESP-encoded slot replies), and a full connection machine
+  (multi-client, pipeline) are not covered.
 - **Broader wire profiles and non-admitted forms:** `StreamArgv.ClockedGenerated`
   (PR #8008) is a standalone generated-`XADD`-only serial prefix profile; it
   does not admit explicit IDs, trim options, other option orders, or other
@@ -580,3 +735,5 @@ Recorded under `[excluded]` in [stream-clocked-replay.toml](stream-clocked-repla
 [server-c-call]: https://github.com/redis/redis/blob/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2/src/server.c#L4222-L4290
 [multi-c-exec]: https://github.com/redis/redis/blob/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2/src/multi.c#L127-L257
 [t-stream-nextid]: https://github.com/redis/redis/blob/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2/src/t_stream.c#L349-L358
+[networking-c-inline]: https://github.com/redis/redis/blob/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2/src/networking.c#L1690-L1760
+[networking-c-multibulk]: https://github.com/redis/redis/blob/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2/src/networking.c#L1850-L1950
