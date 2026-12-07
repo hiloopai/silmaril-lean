@@ -15,6 +15,8 @@ private def sample : File Unit where
 example : (render? unitCid sample).isSome := by decide
 
 example : readVarint 10 [0xAC, 0x02, 0xFF] = some (300, [0xFF]) := by decide
+example : splitCid? unitCid [0x01, 0x42] = some ((), [0x42]) := by decide
+example : (parseBlocks? unitCid [0x02, 0x01, 0x42]).isSome := by decide
 
 example (verify : Unit → Bytes → Bool) (file : File Unit) :
     IndexVerified verify (file.checkedIndex verify) :=
