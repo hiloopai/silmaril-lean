@@ -4,6 +4,8 @@ public import Silmaril.Logic.Smt.Defs
 
 import Silmaril.Logic.Smt.Exchange.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
+import Silmaril.Cerberus.Bmc.InitializedLifetime.Thms
+meta import Silmaril.Cerberus.Bmc.InitializedLifetime.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Smt.Staged.Thms
@@ -161,6 +163,25 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     p.span.base.index == 240 && p.span.max.index == 243 && p.site == some ⟨.int, 240, -128, 127⟩ &&
     (BodyRead.readPointer p.global p.load ambient).isNone && -- same address, wrong provenance
     (BodyRead.readPointer p.global p.load ∅).isNone
+
+-- An allocated Kill operand at a different address can violate the clause;
+-- an equal numeric address with different provenance does not. No Kill is run.
+#guard Id.run do
+  let some p := BodyRead.prepare (readFile readGlobal) converter readName observed 22 ambient
+    | return false
+  let k := sym 12 "kill symbol"
+  let killEnv (prov addr : Int) : Core.Dynamics.Env :=
+    Map.ofList [(k, .object (.pointer (.allocated prov addr)))]
+  let obs : InitializedLifetime.PairFacts := ⟨23, true, true, false⟩
+  let check := InitializedLifetime.checkPair p
+  return check obs (killEnv 9 244) k == some false &&
+    check obs (killEnv 99 240) k == some true &&
+    check {obs with beforeKill := true} (killEnv 9 244) k == some true &&
+    check {obs with killGuard := false} (killEnv 9 244) k == some true &&
+    check {obs with loadGuard := false} (killEnv 9 244) k == some true &&
+    check {obs with id := p.id} (killEnv 9 244) k == some true &&
+    (check obs ∅ k).isNone &&
+    (check obs (Map.ofList [(k, .object (.pointer (.unprovenanced 240)))]) k).isNone
 
 #guard
   let f := readFile readGlobal
