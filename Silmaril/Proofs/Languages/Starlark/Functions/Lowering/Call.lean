@@ -535,6 +535,29 @@ private theorem reportCallAction (actual : Actual) : FrameAction (Builtins.Repor
             simp [Builtins.Report.emit, hs, bound, SameScope, Iteration.finishState]
   · exact actionThrow _
 
+private theorem printCallAction (actual : Actual) : FrameAction (Builtins.Print.Native.call actual) := by
+  constructor
+  · intro state bindings
+    simp only [Builtins.Print.Native.call, Builtins.Print.Delivery.deliver, rebind]
+    cases Builtins.Print.prepare state.heap actual with
+    | error => simp [Builtins.Print.Native.asOutcome, mapFrame]
+    | ok bytes =>
+      cases ht : state.printTrace with
+      | none => simp [ht, Builtins.Print.Native.asOutcome, mapFrame]
+      | some trace =>
+        by_cases room : trace.size < Builtins.Print.Delivery.eventLimit <;>
+          simp [ht, room, Builtins.Print.Native.asOutcome, mapFrame]
+  · intro state
+    simp only [Builtins.Print.Native.call, Builtins.Print.Delivery.deliver]
+    cases Builtins.Print.prepare state.heap actual with
+    | error => exact ⟨rfl, rfl⟩
+    | ok bytes =>
+      cases state.printTrace with
+      | none => exact ⟨rfl, rfl⟩
+      | some trace =>
+        by_cases room : trace.size < Builtins.Print.Delivery.eventLimit <;>
+          simp [room, Builtins.Print.Native.asOutcome, SameScope, Iteration.finishState]
+
 private theorem failCallAction (actual : Actual) : FrameAction (Builtins.failCall actual) := by
   constructor
   · intro state bindings
@@ -767,7 +790,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
     cases entry
     cases id <;> first | exact actionThrow _ | exact updateCallAction _ _ | exact formatAtAction _ _ |
       exact sortedCallAction _ | exact constructDictAction _ | exact extremumCallAction _ _ | exact intCallAction _ |
-      exact floatCallAction _ | exact bytesCallAction _ | exact failCallAction _ |
+      exact floatCallAction _ | exact bytesCallAction _ | exact failCallAction _ | exact printCallAction _ |
       (rename_i host; cases host <;> first
         | exact actionThrow _ | exact reportCallAction _ | exact catchBareAction _ | exact matchesCallAction _
         | exact freezeCallAction _ | exact moduleCallAction _)
@@ -786,6 +809,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
       | floatConvert => exact floatCallAction ⟨[], []⟩
       | bytesConvert => exact bytesCallAction ⟨[], []⟩
       | fail => exact failCallAction ⟨[], []⟩
+      | print => exact printCallAction ⟨[], []⟩
       | host host => cases host <;> first
           | exact actionThrow _ | exact matchesCallAction _ | exact freezeCallAction _ | exact moduleCallAction _
       | set => exact setAllocateAction none
@@ -818,6 +842,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
         | floatConvert => exact floatCallAction ⟨value :: second :: tail, []⟩
         | bytesConvert => exact bytesCallAction ⟨value :: second :: tail, []⟩
         | fail => exact failCallAction ⟨value :: second :: tail, []⟩
+        | print => exact printCallAction ⟨value :: second :: tail, []⟩
         | host host =>
           cases host <;> cases tail <;> first
             | exact actionExcept _ | exact actionThrow _ | exact freezeCallAction _ | exact moduleCallAction _
@@ -881,6 +906,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
         | floatConvert => exact floatCallAction ⟨[value], []⟩
         | bytesConvert => exact bytesCallAction ⟨[value], []⟩
         | fail => exact failCallAction ⟨[value], []⟩
+        | print => exact printCallAction ⟨[value], []⟩
         | host host => cases host <;> first
             | exact actionThrow _ | exact reportCallAction _ | exact catchBareAction _ | exact matchesCallAction _
             | exact freezeCallAction _ | exact moduleCallAction _

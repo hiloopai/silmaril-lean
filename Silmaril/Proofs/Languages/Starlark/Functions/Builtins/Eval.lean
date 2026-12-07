@@ -11,6 +11,7 @@ import Silmaril.Languages.Starlark.Functions.Builtins.StringHash.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Ordinal.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Fail.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Report.Thms
+import Silmaril.Languages.Starlark.Functions.Builtins.Print.Delivery.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Matches.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.Freeze.Thms
 import Silmaril.Languages.Starlark.Functions.Builtins.ModuleObject.Thms
@@ -287,10 +288,10 @@ theorem set_error_preserves {state final : State} {args : Actual} {error : Error
 theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out : Outcome Value}
     (h : Invokes state id args out) : invoke id args state = out := by
   cases h with
-  | keyword allowed noFormat noSorted noDict noExtremum noInt noFloat noFail noReport noCatch noMatches noFreeze noModule =>
+  | keyword allowed noFormat noSorted noDict noExtremum noInt noFloat noFail noReport noCatch noMatches noFreeze noModule noPrint =>
     cases id <;> first | rfl | exact (allowed _ rfl).elim | exact (noFormat _ rfl).elim |
       exact (noSorted rfl).elim | exact (noDict rfl).elim | exact (noExtremum _ rfl).elim |
-      exact (noInt rfl).elim | exact (noFloat rfl).elim | exact (noFail rfl).elim |
+      exact (noInt rfl).elim | exact (noFloat rfl).elim | exact (noFail rfl).elim | exact (noPrint rfl).elim |
       (rename_i host; cases host <;> first
         | rfl | exact (noReport rfl).elim | exact (noCatch rfl).elim | exact (noMatches rfl).elim
         | exact (noFreeze rfl).elim | exact (noModule rfl).elim)
@@ -309,7 +310,8 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
     | intConvert => cases rest <;> simp_all [maxArity] <;> rfl
     | stringFormat => exact (noFormat _ rfl).elim
     | zip => exact (arity.2.1 rfl).elim
-    | sorted => exact (arity.2.2 rfl).elim
+    | sorted => exact (arity.2.2.1 rfl).elim
+    | print => exact (arity.2.2.2 rfl).elim
     | dict => rfl
     | listIndex | stringAffix | stringSearch | stringReplace =>
       rcases rest with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> simp_all [invoke, maxArity]
@@ -362,6 +364,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
   | floatConvert ran => exact (floatCalls_iff ..).mp ran
   | bytesConvert ran => exact (bytesCalls_iff ..).mp ran
   | fail ran => exact (failCalls_iff ..).mp ran
+  | print ran => exact congrArg Print.Native.asOutcome ((Print.Delivery.delivers_iff ..).mp ran)
   | report ran => exact (Report.call_iff ..).mp ran
   | catchBare => rfl
   | «matches» called => exact (Matches.call_iff ..).mp called
@@ -452,6 +455,9 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
   by_cases noFail : id = .fail
   · subst id
     exact .fail ((failCalls_iff ..).mpr rfl)
+  by_cases noPrint : id = .print
+  · subst id
+    exact .print ((Print.Delivery.delivers_iff ..).mpr rfl)
   by_cases noReport : id = .host .report
   · subst id
     exact .report ((Report.call_iff ..).mpr rfl)
@@ -473,7 +479,8 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
     cases entry
     cases id <;> first
       | exact (noSorted rfl).elim
-      | exact .keyword regular noFormat noSorted noDict noExtremum noInt noFloat noFail noReport noCatch noMatches noFreeze noModule
+      | exact .keyword regular noFormat noSorted noDict noExtremum noInt noFloat noFail noReport noCatch noMatches noFreeze noModule noPrint
+      | exact (noPrint rfl).elim
       | exact (noInt rfl).elim
       | exact (noFloat rfl).elim
       | exact (noFail rfl).elim
@@ -482,7 +489,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
       | exact (regular _ rfl).elim
       | exact (noFormat _ rfl).elim
       | (rename_i host; cases host <;> first
-          | exact .keyword regular noFormat noSorted noDict noExtremum noInt noFloat noFail noReport noCatch noMatches noFreeze noModule
+          | exact .keyword regular noFormat noSorted noDict noExtremum noInt noFloat noFail noReport noCatch noMatches noFreeze noModule noPrint
           | exact (noReport rfl).elim
           | exact (noCatch rfl).elim
           | exact (noMatches rfl).elim
@@ -501,6 +508,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
       | floatConvert => exact (noFloat rfl).elim
       | bytesConvert => exact (noBytes rfl).elim
       | fail => exact (noFail rfl).elim
+      | print => exact (noPrint rfl).elim
       | host host => cases host <;> first
           | exact .missing (by simp [minArity]) | exact (noReport rfl).elim | exact (noCatch rfl).elim
           | exact (noMatches rfl).elim | exact (noFreeze rfl).elim | exact (noModule rfl).elim
@@ -550,6 +558,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
         | floatConvert => exact (noFloat rfl).elim
         | bytesConvert => exact (noBytes rfl).elim
         | fail => exact (noFail rfl).elim
+        | print => exact (noPrint rfl).elim
         | host host =>
           cases host with
           | report => exact (noReport rfl).elim
@@ -672,6 +681,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
         | floatConvert => exact (noFloat rfl).elim
         | bytesConvert => exact (noBytes rfl).elim
         | fail => exact (noFail rfl).elim
+        | print => exact (noPrint rfl).elim
         | dict => exact (noDict rfl).elim
         | any => exact .any (quantifies_quantify .any true state value)
         | all => exact .all (quantifies_quantify .all false state value)

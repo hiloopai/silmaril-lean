@@ -119,7 +119,15 @@ theorem read_sound (block : LexicalBlock) (name : String) (value : ResolvedOpera
       simp only [enabled, ite_true, Except.ok.injEq, Prod.mk.injEq] at ran
       rcases ran with ⟨rfl, rfl⟩
       exact .builtin owned enclosing global named.symm
-    simp only [enabled, Bool.false_eq_true, ite_false] at ran
+    simp only [enabled] at ran
+    by_cases printing : (dialect.print && name == "print") = true
+    · have named : name = "print" := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at printing
+        exact printing.2
+      simp only [printing, ite_true] at ran
+      cases ran
+      exact .builtin owned enclosing global named.symm
+    simp only [printing] at ran
     split at ran
     · rename_i builtin found
       cases ran
