@@ -49,13 +49,19 @@ def overlap (p : CommonWindow.Prior) : Bool :=
   (p.ret.slots.find? (·.absolute == 99)).any fun old =>
     (atSlot p.scalar 99).any (fun q => SameTerm p.scalar p.ret.ast q.term old.installed)
 
+def previousOrdinals (src : Inputs) (p : CommonWindow.Prior) : List Nat :=
+  p.roots.map OrdinaryVerdicts.Reverse.JointWindow.Root.ordinal ++
+    (CommonWindow.roots src).map CommonWindow.Entry.ordinal
+
+def combinedOrdinals (src : Inputs) (p : CommonWindow.Prior) : List Nat :=
+  let previous := previousOrdinals src p
+  -- Pointer producer 99 is already a return-prefix root.
+  previous ++ ((producers src).map Producer.ordinal).filter (fun i => !previous.contains i)
+
 def indexed (src : Inputs) (p : CommonWindow.Prior) : Bool :=
   let selected := (producers src).map Producer.ordinal
-  let previous := p.roots.map OrdinaryVerdicts.Reverse.JointWindow.Root.ordinal ++
-    (CommonWindow.roots src).map CommonWindow.Entry.ordinal
-  -- Pointer producer 99 is already a return-prefix root.
-  let all := previous ++ selected.filter (fun i => !previous.contains i)
-  selected.isPerm ordinals && selected.filter previous.contains == [99] && overlap p &&
+  let all := combinedOrdinals src p
+  selected.isPerm ordinals && selected.filter (previousOrdinals src p).contains == [99] && overlap p &&
     all.length == 1035 && all == all.eraseDups && all.all (· < 1315)
 
 variable {tc : TypedBranch.Capture} {o : Observations} {first : Nat}

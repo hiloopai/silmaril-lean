@@ -538,9 +538,27 @@ the already counted return-prefix tree at 99. The pointer producer at
 172 denotes a named-base alias; it does not check allocation bounds
 at 170–171 or the PNVI trailer.
 
+### Binary exponentiation setup
+
+`SharedAlgebra.BinaryPowers.joint` adds the 33 original `binary` roots at
+60–92. The opt-in `capture-typed-profile.sh --enumerator-binary` mode serializes
+those already observed installed roots in Enumerator's typed DAG, using the
+same AST identities as the original batches and pre-block queue. The default
+`--enumerator` receipt is unchanged. The observer neither adds assertions nor
+reads a model for these typed records.
+
+Each root must be the typed equality `__bmc_builtin_bin_exp!0(i) = 2^i`,
+with integer domain and result, for the exact local slot `i` in 0–32.
+The previous algebra leaves all 33 coordinates undefined. A fallback gives
+them their mathematical values and preserves every previously successful
+application; the Lean proof lifts that preservation through the old typed
+DAGs, including the original return. An omitted root or a different true
+power equality at the same slot fails the check. The combined inventory
+has **1,068 distinct ordinals** and still returns `specified_Int 23`.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 280 positions outside the joint cut.
+The original 1,315-row queue leaves 247 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
@@ -548,7 +566,6 @@ this inventory. A shape or operand check alone does not count.
 | Outside the joint cut | Positions | Separate exact-root checks identified |
 | --- | ---: | --- |
 | 0–59, except 2 and 18 | 58 | No other target setup roots in the selected footprint |
-| 60–92 | 33 | None; binary powers |
 | 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
 | 176–177 | 2 | None; memory setup |
 | 178–285 | 108 | Dependency structure, not the full raw dependency truth grids |

@@ -84,6 +84,7 @@ structure Capture where
   iterations : List Iteration
   terminal : Status
   ast : MemoryAssertions.Capture
+  binary : List Referent := []
 
 def referentOf : SE → Option Referent
   | .list [i,t] => do return ⟨← natural i,← natural t⟩
@@ -115,7 +116,8 @@ def iterOf : SE → Option Iteration
 
 def decode (input : String) : Option Capture := do
   if input.utf8ByteSize > 128*1024 then none else
-    let some [.list [.atom "enumerator-v1",
+    let [.list forms] ← readForms input.toUTF8.data.toList | none
+    let [.atom "enumerator-v1",
       .list [.atom "stage", .atom "original-installation-and-enumerator-before-block"],
       .list [.atom "pin", .atom "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"],
       .list [.atom "function-key", fn], .list [.atom "slots", .list slots],
@@ -123,15 +125,20 @@ def decode (input : String) : Option Capture := do
       .list [.atom "memory", start,pfx,common,generic,count,.list linked],
       .list [.atom "return", expr, .list raw, .list installed],
       .list [.atom "iterations", .list its], .list [.atom "terminal", .atom terminal],
-      .list [.atom "sorts", .list ss], .list [.atom "decls", .list ds], .list [.atom "terms", .list ts]]] :=
-      readForms input.toUTF8.data.toList | none
+      .list [.atom "sorts", .list ss], .list [.atom "decls", .list ds], .list [.atom "terms", .list ts]] :=
+      forms.take 14 | none
     let status ← if terminal == "unsat-status" then some Status.unsat
       else if terminal == "unknown-status" then some Status.unknown else none
     let a ← MemoryAssertions.decodePayload fn [pfx,common,generic,count] [] [] ss ds ts
     let mem : MemorySlice := ⟨← natural start,a.queuePrefix,a.commonCount,a.genericCount,a.queueCount,
       ← linked.mapM catSlotOf⟩
     let ret : ReturnSource := ⟨← referentOf expr,← raw.mapM referentOf,← installed.mapM referentOf⟩
-    return ⟨← slots.mapM slotOf,← inputs.mapM inputOf,← tracked.mapM trackedOf,mem,ret,← its.mapM iterOf,status,a⟩
+    let binary ← match forms.drop 14 with
+      | [] => some []
+      | [.list [.atom "binary-typed", .list refs]] => refs.mapM referentOf
+      | _ => none
+    return ⟨← slots.mapM slotOf,← inputs.mapM inputOf,← tracked.mapM trackedOf,mem,ret,
+      ← its.mapM iterOf,status,a,binary⟩
 
 def roles : List String := ["initial","impl","binary","bind-let","return","memory","tracked"]
 def Capture.ids (c : Capture) := c.slots.map Slot.root
@@ -167,7 +174,7 @@ def typedResult (a : MemoryAssertions.Capture) (r : Referent) (z : Int) : Bool :
 def Capture.typedRefs (c : Capture) : List Referent :=
   [c.ret.expression] ++ c.ret.constructed ++ c.ret.simplified ++
   c.tracked.flatMap (fun t => [t.payload,t.tracker,t.installed]) ++
-  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker])
+  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary
 
 def referencesOk (c : Capture) : Bool :=
   let refs := c.typedRefs.eraseDups
@@ -217,6 +224,8 @@ def historyCheck (c : Capture) : Nat → List Nat → List Iteration → Bool
 
 def check (c : Capture) : Bool :=
   MemoryAssertions.tablesOk c.ast && referencesOk c && slotCheck c && memoryCheck c && retCheck c &&
+  (c.binary.isEmpty || (c.inputs.lookup "binary" == some (c.binary.map Referent.identity) &&
+    c.binary.all (isBool c.ast))) &&
   !c.iterations.isEmpty && c.iterations.length ≤ 32 && historyCheck c 0 c.ids c.iterations
 
 /-- The old structural CAT receipt uses memory-local slots. The new receipt

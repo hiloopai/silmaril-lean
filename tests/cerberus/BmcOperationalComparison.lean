@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BinaryPowers.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BindSupport.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.CommonWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.RfWindow.Thms
@@ -136,6 +137,22 @@ private meta def checkBindSupportControls (a : Algebra) (src : Admission.Inputs)
   let slots := p.ret.slots.map fun q => if q.absolute == 99 then {q with installed := other.installed} else q
   unless !BindSupport.indexed src {p with ret := {p.ret with slots}} do
     throw (IO.userError "duplicated ordinal 99 accepted an unequal prefix tree")
+
+open Admission.SharedAlgebra in
+private meta def checkBinaryPowers (a : Algebra) (src : Admission.Inputs) (p : CommonWindow.Prior)
+    (en : Enumerator.Capture) (it : Enumerator.Iteration) (prior : BindSupport.Holds a src p en it) : IO Unit := do
+  let a' := BinaryPowers.apply a
+  if hi : BinaryPowers.indexed src p en it = true then
+    if hb : BinaryPowers.check a' en it = true then
+      have _joint := BinaryPowers.joint prior hi hb
+      let first :: second :: rest := en.binary | throw (IO.userError "missing binary control roots")
+      let alternate := {first with term := second.term}
+      unless !BinaryPowers.check a en it && !BinaryPowers.check a' {en with binary := second :: rest} it &&
+          ExactRf.Semantics.evalWith a' en.ast 56 alternate.term == some (.bool true) &&
+          !BinaryPowers.attached en it 0 alternate do
+        throw (IO.userError "binary controls: undefined entry, lost slot, or distinct true root")
+    else throw (IO.userError "typed binary roots or denotation")
+  else throw (IO.userError "binary joint ordinal inventory")
 
 private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {u : Upstream} {es : List Emission}
@@ -660,7 +677,7 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "captured chain: operand lookup, missing registration or registration collision")
   let some k := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u es |
     throw (IO.userError "captured chain: static receipt")
-  let some en := Enumerator.decode (← fixture "enumerator") | throw (IO.userError "enumerator")
+  let some en := Enumerator.decode (← fixture "binary-enumerator") | throw (IO.userError "binary enumerator")
   let some cat := CatSource.decode (← fixture "cat-source") | throw (IO.userError "CAT source")
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
@@ -1260,9 +1277,10 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                                         checkCommonControls scalar extension inputs prior en it
                                                         let a := Admission.SharedAlgebra.CommonWindow.apply scalar extension
                                                         if supportOk : Admission.SharedAlgebra.BindSupport.check sk mem a inputs prior en it = true then
-                                                          have _support := Admission.SharedAlgebra.BindSupport.joint
+                                                          have support := Admission.SharedAlgebra.BindSupport.joint
                                                             sk mem a inputs prior en it common supportOk
                                                           checkBindSupportControls a inputs prior en it
+                                                          checkBinaryPowers a inputs prior en it support
                                                         else throw (IO.userError "scoped BindLet support attachment or truth")
                                                       else throw (IO.userError "Common attachment or prior-root preservation")
                                                     else throw (IO.userError "exact RF attachment or compatibility at 358–359")
