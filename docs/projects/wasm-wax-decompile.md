@@ -1680,6 +1680,19 @@ For every rotation-free operator tree of depth at most `99999`:
 The depth bound is genuine: elaboration and lowering both stop at fuel `100000`. The round trip
 is structural, not a semantic claim.
 
+### The constant-tree lowering obligation (`CTreeLowerAt`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLowerAt` discharges `Task.lowerCTree t c`
+(`lowerCTree_of`) for every constant tree whose `KTree` embedding has elaboration depth at most
+`99998`. This includes literals of both widths, negative literals and rotations. Production
+`Lower.lowerModule` gives `ctreeLowered t c` on every module equal to `ctreeAst t c` up to
+locations.
+
+The proof uses `ctreeAst t c = boundModuleAst t [c.wax]`, the shell inversion, the located driver
+`lowerModule_boundModuleAstAt_of`, and `CTree.typedBody` (`CTreeLowerK`) at the located context.
+The `compileWat` and pipeline compositions also need `Task.parseCTree` (parser lane) and are not
+claimed here.
+
 ### Constant-tree modules with direct calls
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.KTrees` assembles whole modules from reified bodies.
