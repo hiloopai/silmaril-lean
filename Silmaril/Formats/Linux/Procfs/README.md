@@ -6,7 +6,7 @@ the source revision corresponding to the checked documentation snapshot. The
 rendered documentation is [the proc filesystem guide](https://docs.kernel.org/filesystems/proc.html).
 The table has 19 rows and `table11` preserves their order and spelling.
 
-| row | runtime name | enum | typed AST | documented shape and coverage |
+| row | documented spelling | enum | typed AST | documented shape and coverage |
 |---:|---|---|---|---|
 | 1 | `clear_refs` | `clearRefs` | `ClearRefsAst` | optional write command, raw bytes retained |
 | 2 | `cmdline` | `cmdline` | `CmdlineAst` | NUL-separated arguments plus raw bytes |
