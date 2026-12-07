@@ -18,6 +18,7 @@ structure Capture where
   commonSlot : Nat
   bindSlot : Nat
   returnSlot : Nat
+  destructSlot : Nat
   loadEvent : Nat
   scalar : Nat
   receiver : Nat
@@ -26,8 +27,8 @@ structure Capture where
 
 def decode (input : String) : Option Capture := do
   if input.utf8ByteSize > 128 * 1024 then none else pure ()
-  let [.list [.atom "lifetime-spine-assertions-v1",
-    .list [.atom "slots", c, b, r], .list [.atom "refs", ev, x, y, ret, rhs],
+  let [.list [.atom "lifetime-spine-assertions-v2",
+    .list [.atom "slots", c, b, r, d], .list [.atom "refs", ev, x, y, ret, rhs],
     .list [.atom "queue", .list queue], .list [.atom "sorts", .list ss],
     .list [.atom "decls", .list ds], .list [.atom "terms", .list ts]]] ←
       readForms input.toUTF8.data.toList | none
@@ -37,7 +38,7 @@ def decode (input : String) : Option Capture := do
     | term => some <$> natural term
   let ast ← MemoryAssertions.decodePayload (.atom "0") (List.replicate 4 (.atom "0")) [] [] ss ds ts
   if !MemoryAssertions.tablesOk ast || !(q.all fun i => i.all (· < ast.terms.size)) then none else pure ()
-  return ⟨ast,q.toArray,← natural c,← natural b,← natural r,← natural ev,
+  return ⟨ast,q.toArray,← natural c,← natural b,← natural r,← natural d,← natural ev,
     ← natural x,← natural y,← natural ret,← natural rhs⟩
 
 def atSlot (c : Capture) (slot : Nat) : Option Nat := c.queue[slot]?.join
