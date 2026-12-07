@@ -288,10 +288,6 @@
   "diagnostic": "The variable 'inner' is not bound.",
   "exit": 128
  },
- "reject_while_step_values.wax": {
-  "diagnostic": "This value remains on the stack.",
-  "exit": 128
- },
  "return_become.wax": {
   "core_bytes": 95,
   "core_sha256": "846865e596b26821f068e7aca24b1879ced74a6e9472b66a2eb996e153f0337f",

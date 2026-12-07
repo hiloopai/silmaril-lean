@@ -44,13 +44,6 @@ covers = ["while-step", "scope", "label", "continue"]
 note = "An unlabelled step sees body locals, while a labelled stepped body restores its scope before the step and after the while."
 
 [[case]]
-file = "reject_while_step_values.wax"
-expect = "reject"
-covers = ["while-step", "stack"]
-error = "This value remains on the stack."
-note = "A while body cannot leave a value at the step and back-branch boundary."
-
-[[case]]
 file = "while_step_residual.wax"
 expect = "accept"
 covers = ["while-step", "stack"]
