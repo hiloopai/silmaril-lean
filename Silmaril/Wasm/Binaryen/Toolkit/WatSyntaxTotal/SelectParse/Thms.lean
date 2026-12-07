@@ -12,25 +12,33 @@ exactly what the canonical builder prints for it (`[K "select"]`).
 `.select none` followed by its parse of `rest`, at one less fuel.
 
 **What changed, precisely.** The arm is a new equation of the `match`. It sits before the two
-generic keyword arms, and every other arm is textually unchanged. An input whose head is not the
-atom `select` therefore takes the same arm as before. An input headed by `select` used to reach
-only the generic arms, and both returned `none`:
+generic keyword arms, and every other arm is textually unchanged. At any single step, a
+sequence whose head is not the atom `select` takes the same arm as before. A `select`-headed
+sequence used to reach only the generic arms, and both returned `none`:
 * `parseMemoryOp? "select" …` is `none` (`parseMemoryOp_select`): `select` is no memory
   operator;
 * `parseNullary? "select"` is `none` (`parseNullary_select`).
 
-So the change turns failures into successes only on `select`-headed sequences, and changes no
-earlier success. That is an argument from the definition's text plus these two lemmas, not a
-proved equivalence with the old function, which no longer exists.
+The parser is recursive, so the step where this matters need not be the first. Any recursive
+call, on the tail after earlier instructions or on a `block`/`loop`/`if` body, may now meet a
+`select`-headed sequence. An input that starts with a different instruction, and used to fail
+only at such a step, can therefore now succeed.
+
+Earlier successes are preserved. No arm recovers from a failed recursive call: every call is
+bound in `Option`'s `do`, so its failure fails the whole parse. A successful old parse therefore
+never reached a `select`-headed step, since every such step failed, and it takes the same arms
+now. This is a code-review argument from the definition's text plus the two lemmas above. It is
+not a Lean theorem relating an old and a new function, since the old function no longer exists.
 
 **Typed `select` is not covered** (`parseInstructionsFuel_typedSelect`). On
 `select (result …) :: rest`, the `(result …)` list goes to the structured parser, which rejects
 it. A typed `select` therefore still makes the canonical parse fail, and `parseSupported?` goes
 on to its `Source.module?` fallback.
 
-`parseCanonicalWith?`'s reprint guard keeps every canonical success sound by construction: it
-returns `m` only when `moduleSyntax? m` reprints exactly the input tree. That guard is about
-soundness only. It is not a compatibility claim.
+**Separate guarantee: the reprint guard.** `parseCanonicalWith?` returns `m` only when
+`moduleSyntax? m` reprints exactly the input tree. So every canonical success, old or new, is
+sound by construction. The guard says nothing about which inputs succeed, so it is not a
+compatibility claim.
 -/
 
 @[expose] public section
