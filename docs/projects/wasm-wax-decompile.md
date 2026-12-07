@@ -1721,8 +1721,18 @@ The `OpTree` lexing helpers are reused read-only. Statement, function and module
 are `LTree (2 + nl)`: trees that read any parameter or declared local. `decompile_l` gives
 production decompile of `lMod f` with no hypothesis beyond the profile, and `ast_l` identifies
 the AST as the two-parameter `run` module over `lStmts f` (declarations, writes, value).
-`ast_l_dlBody` matches it to the driver seam's parametric body `dlBody` (#9386). Render
-and parse of the body are next. `DFn`, `OpTree` and `BoundBodyParse` are unchanged.
+`ast_l_dlBody` matches it to the driver seam's parametric body `dlBody` (#9386). `DFn`,
+`OpTree` and `BoundBodyParse` are unchanged.
+
+`LFnSource` reads the body back. `sourcePrefix_l` proves that production decompile, render and
+`parseString` return a module `SameUpToLoc` the decompiled AST for every `LFn`, and
+`roundTrip_sourcePrefix_l` states the same through `RoundTrip.sourcePrefix`. There is no
+hypothesis beyond the profile, and no read-before-write premise. The value statement `e;` goes
+through production `statement`, which sends a tree starting with an identifier or `(` to the
+plain-statement path. Writes use `statement_set` and declarations `statement_let_decl`. The
+tree cursors come from `LTreeParse` and the lexer segments from `LexInt.LTree` (#9385). The
+kernel-checked representative `lRep` reads a declared local twice inside the result tree. This
+is a structural text claim only: it does not cover elaboration, lowering or compilation.
 
 ### Constant-tree modules with direct calls
 
