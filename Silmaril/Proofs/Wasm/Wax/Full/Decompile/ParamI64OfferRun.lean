@@ -9,6 +9,23 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
 
+private theorem i64CastOfferNone_run_local
+    (refs : List (String × String × Bool))
+    (rec : Instr Loc → ElabM TypedInstr)
+    (chk : IValType → Instr Loc → ElabM TypedInstr)
+    (env : ModuleEnv) (st : State) (b : BitVec 64)
+    (lo lop li lc : Loc) :
+    let offer : ElabM (Option TypedInstr × Unit) :=
+      forIn (configWith refs false).lanes (none, ()) (fun (l : ElabLane) _acc => do
+        if let some r ← l.run (hooksOf (configWith refs false) rec chk)
+            (i64LitAt b lo lop li lc) then
+          return .done (some r, ())
+        else
+          return .yield (none, ()))
+    offer.run env st = .ok ((none, ()), st) := by
+  dsimp
+  exact i64CastOfferNone refs rec chk env st b lo lop li lc
+
 theorem i64CastElabDescWith
     (refs : List (String × String × Bool))
     (rec : Instr Loc → ElabM TypedInstr)
@@ -43,7 +60,7 @@ theorem i64CastElabDescWith
           return .done (some r, ())
         else
           return .yield (none, ())) env).run s) = .ok ((none, ()), s)
-    exact i64CastOfferNone refs rec chk env s b lo lop li lc
+    exact i64CastOfferNone_run_local refs rec chk env s b lo lop li lc
   change (loop.run env s).bind _ = _
   rw [hlo]
   simp only [Except.bind]
