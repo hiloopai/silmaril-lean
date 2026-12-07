@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.DependencyGrid.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BinaryPowers.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BindSupport.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.CommonWindow.Thms
@@ -139,18 +140,39 @@ private meta def checkBindSupportControls (a : Algebra) (src : Admission.Inputs)
     throw (IO.userError "duplicated ordinal 99 accepted an unequal prefix tree")
 
 open Admission.SharedAlgebra in
-private meta def checkBinaryPowers (a : Algebra) (src : Admission.Inputs) (p : CommonWindow.Prior)
+private meta def checkBinaryPowers {tc : TypedBranch.Capture} {o : Observations} {first : Nat}
+    {u : TypedBranch.Skeleton.Upstream} {es : List TypedBranch.Skeleton.Emission}
+    {k : TypedBranch.Skeleton.Certificate tc o first u es} {d : Dependencies.Capture}
+    (source : Dependencies.Checks k d) (a : Algebra) (src : Admission.Inputs) (p : CommonWindow.Prior)
     (en : Enumerator.Capture) (it : Enumerator.Iteration) (prior : BindSupport.Holds a src p en it) : IO Unit := do
   let a' := BinaryPowers.apply a
   if hi : BinaryPowers.indexed src p en it = true then
     if hb : BinaryPowers.check a' en it = true then
-      have _joint := BinaryPowers.joint prior hi hb
+      have binary := BinaryPowers.joint prior hi hb
       let first :: second :: rest := en.binary | throw (IO.userError "missing binary control roots")
       let alternate := {first with term := second.term}
       unless !BinaryPowers.check a en it && !BinaryPowers.check a' {en with binary := second :: rest} it &&
           ExactRf.Semantics.evalWith a' en.ast 56 alternate.term == some (.bool true) &&
           !BinaryPowers.attached en it 0 alternate do
         throw (IO.userError "binary controls: undefined entry, lost slot, or distinct true root")
+      let graph := DependencyGrid.apply a' k.bindings k.shape
+      if di : DependencyGrid.indexed src p it = true then
+        if dk : DependencyGrid.check graph k.bindings k.shape d en it = true then
+          have _joint := DependencyGrid.joint source binary di dk
+          let some e4 := en.dependencies[72]? | throw (IO.userError "missing control-dependency root")
+          let some e3 := en.dependencies[73]? | throw (IO.userError "missing alternate control root")
+          let some cell := (DependencyGrid.cells d)[72]? | throw (IO.userError "missing E4 control cell")
+          let alternative := {e4 with term := e3.term}
+          let dropped := {d with projected := {d.projected with
+            ctrl := d.projected.ctrl.filter (· != (2,4))}}
+          unless cell.fromAid == 2 && cell.toAid == 4 && cell.positive &&
+              DependencyGrid.sourceBit k.bindings k.shape .ctrl 2 4 == some true &&
+              ExactRf.Semantics.evalWith graph en.ast 56 alternative.term == some (.bool true) &&
+              !DependencyGrid.attached en it 72 cell alternative &&
+              !DependencyGrid.check graph k.bindings k.shape dropped en it do
+            throw (IO.userError "dependency grid accepted a missing inactive edge or a distinct true tree")
+        else throw (IO.userError "typed dependency grid or denotation")
+      else throw (IO.userError "dependency joint ordinal inventory")
     else throw (IO.userError "typed binary roots or denotation")
   else throw (IO.userError "binary joint ordinal inventory")
 
@@ -677,7 +699,8 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "captured chain: operand lookup, missing registration or registration collision")
   let some k := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u es |
     throw (IO.userError "captured chain: static receipt")
-  let some en := Enumerator.decode (← fixture "binary-enumerator") | throw (IO.userError "binary enumerator")
+  let some en := Enumerator.decode (← fixture "dependency-grid-enumerator") |
+    throw (IO.userError "dependency grid enumerator")
   let some cat := CatSource.decode (← fixture "cat-source") | throw (IO.userError "CAT source")
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
@@ -1280,7 +1303,7 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                                           have support := Admission.SharedAlgebra.BindSupport.joint
                                                             sk mem a inputs prior en it common supportOk
                                                           checkBindSupportControls a inputs prior en it
-                                                          checkBinaryPowers a inputs prior en it support
+                                                          checkBinaryPowers static.dependencies a inputs prior en it support
                                                         else throw (IO.userError "scoped BindLet support attachment or truth")
                                                       else throw (IO.userError "Common attachment or prior-root preservation")
                                                     else throw (IO.userError "exact RF attachment or compatibility at 358–359")

@@ -30,6 +30,7 @@ cat_probes=false
 enumerator=false
 enum_probes=false
 enum_binary=false
+enum_dependencies=false
 projected=false
 projection_probes=false
 ordered=false
@@ -45,7 +46,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --enumerator-binary|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
+  --enumerator-dependencies|--enumerator-binary|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -54,7 +55,8 @@ case ${1:-} in
     [[ $1 != --hb-projection ]] || hb_projection=true
     case $1 in --enumerator*|--projected*|--return|--admission|--hb-projection) enumerator=true ;; esac
     [[ $1 != --enumerator-probes ]] || enum_probes=true
-    [[ $1 != --enumerator-binary ]] || enum_binary=true
+    case $1 in --enumerator-binary|--enumerator-dependencies) enum_binary=true ;; esac
+    [[ $1 != --enumerator-dependencies ]] || enum_dependencies=true
     case $1 in --projected*|--return|--admission|--hb-projection) projected=true ;; esac
     if [[ $1 == --ordered ]]; then
       ordered=true
@@ -82,7 +84,7 @@ case ${1:-} in
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--enumerator-binary|--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--enumerator-dependencies|--enumerator-binary|--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -306,9 +308,12 @@ fi
 if $ordered; then
   export SILMARIL_BMC_ORDERED_V1=ordered.sexp
 fi
-unset SILMARIL_BMC_ENUMERATOR_BINARY
+unset SILMARIL_BMC_ENUMERATOR_BINARY SILMARIL_BMC_ENUMERATOR_DEPENDENCIES
 if $enum_binary; then
   export SILMARIL_BMC_ENUMERATOR_BINARY=1
+fi
+if $enum_dependencies; then
+  export SILMARIL_BMC_ENUMERATOR_DEPENDENCIES=1
 fi
 if $enum_probes; then
   export SILMARIL_BMC_ENUMERATOR_PROBE=enumerator-probes.txt
@@ -495,7 +500,8 @@ fi
 if $enumerator; then
   sha256sum enumerator.sexp >> outputs.sha256
   enum_fixture_prefix=$model_fixture_prefix
-  if $enum_binary; then enum_fixture_prefix=global-reader-branch-binary-; fi
+  if $enum_dependencies; then enum_fixture_prefix=global-reader-branch-dependency-grid-
+  elif $enum_binary; then enum_fixture_prefix=global-reader-branch-binary-; fi
   cmp -- enumerator.sexp "$root/tests/cerberus/fixtures/${enum_fixture_prefix}enumerator-v1.sexp"
   printf 'Same-model enumerator receipt matches the checked fixture: %s\n' "$out/enumerator.sexp"
 fi

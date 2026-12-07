@@ -85,6 +85,7 @@ structure Capture where
   terminal : Status
   ast : MemoryAssertions.Capture
   binary : List Referent := []
+  dependencies : List Referent := []
 
 def referentOf : SE → Option Referent
   | .list [i,t] => do return ⟨← natural i,← natural t⟩
@@ -133,12 +134,15 @@ def decode (input : String) : Option Capture := do
     let mem : MemorySlice := ⟨← natural start,a.queuePrefix,a.commonCount,a.genericCount,a.queueCount,
       ← linked.mapM catSlotOf⟩
     let ret : ReturnSource := ⟨← referentOf expr,← raw.mapM referentOf,← installed.mapM referentOf⟩
-    let binary ← match forms.drop 14 with
-      | [] => some []
-      | [.list [.atom "binary-typed", .list refs]] => refs.mapM referentOf
+    let (binary, dependencies) ← match forms.drop 14 with
+      | [] => some ([], [])
+      | [.list [.atom "binary-typed", .list refs]] =>
+          (refs.mapM referentOf).map (·, [])
+      | [.list [.atom "binary-typed", .list refs], .list [.atom "dependencies-typed", .list deps]] =>
+          (refs.mapM referentOf).bind (fun rs => (deps.mapM referentOf).map (rs, ·))
       | _ => none
     return ⟨← slots.mapM slotOf,← inputs.mapM inputOf,← tracked.mapM trackedOf,mem,ret,
-      ← its.mapM iterOf,status,a,binary⟩
+      ← its.mapM iterOf,status,a,binary,dependencies⟩
 
 def roles : List String := ["initial","impl","binary","bind-let","return","memory","tracked"]
 def Capture.ids (c : Capture) := c.slots.map Slot.root
@@ -174,7 +178,7 @@ def typedResult (a : MemoryAssertions.Capture) (r : Referent) (z : Int) : Bool :
 def Capture.typedRefs (c : Capture) : List Referent :=
   [c.ret.expression] ++ c.ret.constructed ++ c.ret.simplified ++
   c.tracked.flatMap (fun t => [t.payload,t.tracker,t.installed]) ++
-  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary
+  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies
 
 def referencesOk (c : Capture) : Bool :=
   let refs := c.typedRefs.eraseDups
@@ -226,6 +230,9 @@ def check (c : Capture) : Bool :=
   MemoryAssertions.tablesOk c.ast && referencesOk c && slotCheck c && memoryCheck c && retCheck c &&
   (c.binary.isEmpty || (c.inputs.lookup "binary" == some (c.binary.map Referent.identity) &&
     c.binary.all (isBool c.ast))) &&
+  (c.dependencies.isEmpty || ((c.inputs.lookup "memory").any fun ids =>
+    ((ids.drop c.memory.queuePrefix).take 108) == c.dependencies.map Referent.identity &&
+    c.dependencies.all (isBool c.ast))) &&
   !c.iterations.isEmpty && c.iterations.length ≤ 32 && historyCheck c 0 c.ids c.iterations
 
 /-- The old structural CAT receipt uses memory-local slots. The new receipt

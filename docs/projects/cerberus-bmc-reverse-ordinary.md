@@ -556,9 +556,29 @@ DAGs, including the original return. An omitted root or a different true
 power equality at the same slot fails the check. The combined inventory
 has **1,068 distinct ordinals** and still returns `specified_Int 23`.
 
+### Dependency definition grids
+
+`SharedAlgebra.DependencyGrid.joint` adds 108 roots at 178–285: `addr_dep`,
+`data_dep`, and `ctrl_dep`, each over all 36 ordered pairs. It maps the
+upstream action IDs to the rooted typed sites and derives the relation bits
+from the Lean Preexec graph. It separately checks the projected dependency
+producer lists, their complete pair inventory, and each actual installed
+Boolean equality in the order used by Cerberus (positive edges first,
+then the complement). In particular `ctrl_dep(2,4)` holds even though E4
+is inactive. This grid is not a guard-filtered CAT relation.
+
+The opt-in `--enumerator-dependencies` capture mode records those original
+memory-slot ASTs and their pre-block identities in the typed Enumerator DAG.
+The observer does not change installation or read truth from a model.
+The checker compares each full typed tree and evaluates it under the
+source-derived extension, preserving all previously certified values and
+`specified_Int 23`. It rejects dropping the inactive control edge and
+substituting the distinct true `ctrl_dep(2,3)` equality at its slot. The
+shared inventory now has **1,176 distinct ordinals**.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 247 positions outside the joint cut.
+The original 1,315-row queue leaves 139 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
@@ -568,7 +588,6 @@ this inventory. A shape or operand check alone does not count.
 | 0–59, except 2 and 18 | 58 | No other target setup roots in the selected footprint |
 | 93–173, excluding its 53 joined BindLets | 28 | No further exact-root truth identified in this inventory |
 | 176–177 | 2 | None; memory setup |
-| 178–285 | 108 | Dependency structure, not the full raw dependency truth grids |
 | 382–387, 418–423, 466–501 | 48 | No exact-root truth for `aid`, memory-order, or `crit` identified in this inventory |
 | 1312–1314 | 3 | None; PNVI trailer |
 
