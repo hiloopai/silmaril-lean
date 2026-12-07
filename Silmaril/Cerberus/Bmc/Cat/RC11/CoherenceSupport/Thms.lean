@@ -50,6 +50,17 @@ theorem fr_cell (η : Env n) (a b : Fin n) : matrix η "fr" a b =
     (η.active a && η.active b && η.set .r a &&
       (((vertices n).any fun j => η.active j && η.rel .rf j a && matrix η "mo" j b) && decide (a ≠ b))) := frCell η a b
 
+theorem rfstar_cell (η : Env n) (a b : Fin n) : matrix η "rfstar" a b =
+    (η.active a && decide (a = b) || ((η.rel .rf).guard η.active).plus a b) := rfStarCell η a b
+
+theorem rs_prime_cut (η : Env n) (a b : Fin n)
+    (h : η.active b = false ∨ η.set .w b = false ∨ η.set .na b = true) :
+    matrix η "rs_prime" a b = false := rsPrimeCut η a b h
+
+theorem rs_cell (η : Env n) (a b : Fin n) : matrix η "rs" a b =
+    (η.active a && η.active b && (vertices n).any fun j =>
+      η.active j && matrix η "rs_prime" a j && matrix η "rfstar" j b) := rsCell η a b
+
 theorem eco_cell (η : Env n) (a b : Fin n) : matrix η "eco" a b =
     ((ecoBody η).eval η id).guard η.active a b := ecoCell η a b
 

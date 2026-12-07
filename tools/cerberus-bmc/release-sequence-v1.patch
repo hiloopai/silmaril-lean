@@ -1,0 +1,38 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -465,13 +465,16 @@
+   let mo_pairs = [0,1;0,3;0,4;1,3;1,4;3,1;4,1]
+   let rf_pairs = [0,2;0,5;1,5;3,2;4,2;1,2;3,5;4,5]
+   let eco_rows () = Sys.getenv_opt "SILMARIL_BMC_ECO_ROWS" = Some "1"
++  let release_rows () = Sys.getenv_opt "SILMARIL_BMC_RELEASE_SEQUENCE" = Some "1"
+   let eco_grid = List.concat_map (fun a -> List.init 6 (fun b -> a,b)) (List.init 6 Fun.id)
+   let verdict_rows () = Sys.getenv_opt "SILMARIL_BMC_VERDICT_READOUT" <> None
+   let verdict_terms = Hashtbl.create 256
+   let keep_cat kind a b =
+     let rows = Sys.getenv_opt "SILMARIL_BMC_HB_ROWS" = Some "1" &&
+       List.mem a [0;1;2;3;4;5] && List.mem b [0;1;2;3;4;5] in
++    let release = release_rows () && List.mem (a,b) eco_grid in
+     match kind with
++    | "rs" | "rs_prime" | "rfstar" -> release
+     | "po" -> (Sys.getenv_opt "SILMARIL_BMC_PRIMITIVE_ORDER" = Some "1" && List.mem (a,b) eco_grid) || List.mem (a,b) po_pairs
+     | "asw" -> Sys.getenv_opt "SILMARIL_BMC_PRIMITIVE_ORDER" = Some "1" && List.mem (a,b) eco_grid
+     | "sb" -> rows || List.mem (a,b) po_pairs
+@@ -479,7 +482,7 @@
+     | "hb" -> rows || List.mem (a,b) hb_pairs
+     | "hb-export" -> (Sys.getenv_opt "SILMARIL_BMC_HB_EXPORT" = Some "1" && List.mem (a,b) eco_grid) || List.mem (a,b) hb_pairs
+     | "mo" | "co-map" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) mo_pairs
+-    | "rf-map" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) rf_pairs
++    | "rf-map" -> release || (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) rf_pairs
+     | "fr" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) stale_pairs
+     | "eco" -> (eco_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) eco_pairs
+     | "coh" -> a = b &&
+@@ -3413,7 +3416,7 @@
+       let capture kind pairs f = List.iter (fun (a,b) ->
+         let ea,eb = Pmap.find a event_map, Pmap.find b event_map in
+         ignore (MemoryAssertionCapture.note_cat ~installed:false kind a b (f (ea,eb)))) pairs in
+-      capture "rf-map" (if MemoryAssertionCapture.eco_rows () then MemoryAssertionCapture.eco_grid
++      capture "rf-map" (if MemoryAssertionCapture.eco_rows () || MemoryAssertionCapture.release_rows () then MemoryAssertionCapture.eco_grid
+         else MemoryAssertionCapture.rf_pairs) model.builtin_fns.rf;
+       capture "co-map" (if MemoryAssertionCapture.eco_rows () then MemoryAssertionCapture.eco_grid
+         else MemoryAssertionCapture.mo_pairs) model.builtin_fns.co

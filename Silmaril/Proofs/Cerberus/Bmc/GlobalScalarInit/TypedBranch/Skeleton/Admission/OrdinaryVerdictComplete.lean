@@ -5,7 +5,7 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admiss
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.HbExport.Defs
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Eco.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -1105,5 +1105,117 @@ theorem ecoRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n
   simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
   obtain ⟨a, _, b, _, both⟩ := one
   exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans (ecoValue built selector c.rf.ast a b)
+
+private theorem starRecurrence {n : Nat} (η : Env n) (a b : Fin n) :
+    RC11.matrix η "rfstar" a b = ((η.rel .rf a b || decide (a = b) ||
+      (vertices n).any (fun j => η.active j && η.rel .rf a j && RC11.matrix η "rfstar" j b)) &&
+      η.active a && η.active b) := by
+  let G := (η.rel .rf).guard η.active
+  have edge (i j : Fin n) : G.Holds i j ↔ η.active i = true ∧ η.active j = true ∧ η.rel .rf i j = true := by
+    simp [G, Matrix.Holds, Matrix.guard, Bool.and_assoc]
+  have ends {i j : Fin n} (p : Relation.TransGen G.Holds i j) : η.active i = true ∧ η.active j = true := by
+    induction p with
+    | single h => exact ⟨(edge _ _).mp h |>.1, (edge _ _).mp h |>.2.1⟩
+    | tail _ h ih => exact ⟨ih.1, (edge _ _).mp h |>.2.1⟩
+  have paths (i j : Fin n) : RC11.matrix η "rfstar" i j = true ↔
+      (η.active i = true ∧ i = j) ∨ Relation.TransGen G.Holds i j := by
+    rw [RC11.rfstar_cell]
+    simp only [Bool.or_eq_true_iff, Bool.and_eq_true, decide_eq_true_eq]
+    exact or_congr_right (Matrix.plus_iff G i j)
+  apply Bool.eq_iff_iff.mpr
+  rw [paths]
+  simp only [Bool.and_eq_true, Bool.or_eq_true_iff, List.any_eq_true, mem_vertices, true_and, decide_eq_true_eq]
+  constructor
+  · rintro (⟨ha,rfl⟩ | path)
+    · exact ⟨⟨Or.inl (Or.inr rfl),ha⟩,ha⟩
+    · obtain ⟨ha,hb⟩ := ends path
+      refine ⟨⟨?_,ha⟩,hb⟩
+      induction path using Relation.TransGen.head_induction_on with
+      | single h => exact Or.inl (Or.inl ((edge _ _).mp h).2.2)
+      | head h tail _ => exact Or.inr ⟨_, ⟨((edge _ _).mp h).2.1, ((edge _ _).mp h).2.2⟩, (paths _ _).mpr (Or.inr tail)⟩
+  · rintro ⟨⟨(rf | rfl) | ⟨j,⟨hj,h⟩,rest⟩,ha⟩,hb⟩
+    · exact Or.inr (.single ((edge _ _).mpr ⟨ha,hb,rf⟩))
+    · exact Or.inl ⟨ha,rfl⟩
+    · have step := (edge _ _).mpr ⟨ha,hj,h⟩
+      rcases (paths _ _).mp rest with ⟨_,rfl⟩ | tail
+      · exact Or.inr (.single step)
+      · exact Or.inr (Relation.TransGen.head step tail)
+
+private theorem starValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (eq (ReleaseSequence.rfstar a.val b.val)
+      (CatSource.gated a.val b.val (ReleaseSequence.starBody a.val b.val))) = some (.bool true) := by
+  let H := RC11.matrix η "rfstar"
+  have star (i j : V) (k : Nat) : evalTreeWith (algebra x) c (k+2) (ReleaseSequence.rfstar i.val j.val) =
+      some (.bool (H (e i) (e j))) := namedEval x c i j k "rfstar!182" "rfstar" _
+      (builtNamed built "rfstar" (by rfl)) (by decide) (by decide)
+  have seq := composeEval x c 49 a b CatSource.rfMap ReleaseSequence.rfstar (rfBit x) (fun i j => H (e i) (e j))
+    (fun j => rfEval x c a j 46) (fun j => star j b 49)
+  have ident : evalTreeWith (algebra x) c 53 (eq (CatSource.ev a.val) (CatSource.ev b.val)) =
+      some (.bool (decide (e a = e b))) := by
+    simp [eq, ExactRf.b, app, evalTreeWith, eventEval, algebra, Fin.val_inj]
+  let sum := (vertices Branch.Rows).any fun j => x.active j && rfBit x a j && H (e j) (e b)
+  have rhs : evalTreeWith (algebra x) c 54 (ReleaseSequence.starBody a.val b.val) =
+      some (.bool (rfBit x a b || decide (e a = e b) || sum)) := by
+    simp [ReleaseSequence.starBody, orT, ExactRf.b, app, evalTreeWith, rfEval x c a b 48, ident, seq, algebra,
+      Value.asBool, rfBit, sum, Bool.or_assoc]
+  apply gatedEq x c a b _ _ _ _ (star a b 53) rhs
+  have sums (ha : η.active (e a) = true) : sum =
+      (vertices n).any (fun j => η.active j && η.rel .rf (e a) j && H j (e b)) := by
+    unfold sum
+    rw [← pivotReindex e]
+    congr 1
+    funext j
+    rw [(activeBuild built).1]
+    cases hj : η.active (e j)
+    · simp
+    · rw [rfBit_eq built selector ha hj]
+  change RC11.matrix η "rfstar" (e a) (e b) = _
+  rw [starRecurrence, (activeBuild built).1, (activeBuild built).1]
+  cases ha : η.active (e a) <;> cases hb : η.active (e b) <;>
+    simp [ha, hb, rfBit_eq built selector, sums, H]
+
+private theorem releasePrimeEmpty {n : Nat} {η : Env n} (cut : ReleaseSequence.checkTail η = true) (a b : Fin n) :
+    RC11.matrix η "rs_prime" a b = false := by
+  apply RC11.rs_prime_cut
+  have h := List.all_eq_true.mp cut b (mem_vertices b)
+  cases ha : η.active b <;> cases hw : η.set .w b <;> cases hn : η.set .na b <;> simp_all
+
+private theorem releaseValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (cut : ReleaseSequence.checkTail η = true)
+    (c : MemoryAssertions.Capture) (a b : V) (key : String) (t : Tree)
+    (shape : ReleaseSequence.template key a b = some t) : evalTreeWith (algebra x) c 56 t = some (.bool true) := by
+  have prime (i j : V) (k : Nat) : evalTreeWith (algebra x) c (k+2) (ReleaseSequence.rsPrime i.val j.val) =
+      some (.bool (RC11.matrix η "rs_prime" (e i) (e j))) := namedEval x c i j k "rs_prime!181" "rs_prime" _
+      (builtNamed built "rs_prime" (by rfl)) (by decide) (by decide)
+  unfold ReleaseSequence.template at shape
+  split at shape
+  · cases shape
+    exact starValue built selector c a b
+  · cases shape
+    have lhs : evalTreeWith (algebra x) c 55 (ReleaseSequence.rsPrime a.val b.val) = some (.bool false) :=
+      (prime a b 53).trans (by rw [releasePrimeEmpty cut])
+    simpa using eqEval x c 55 _ _ _ _ lhs (show evalTreeWith (algebra x) c 55 (CatSource.bool false) = _ from rfl)
+  · cases shape
+    have star (i j : V) (k : Nat) : evalTreeWith (algebra x) c (k+2) (ReleaseSequence.rfstar i.val j.val) =
+        some (.bool (RC11.matrix η "rfstar" (e i) (e j))) := namedEval x c i j k "rfstar!182" "rfstar" _
+        (builtNamed built "rfstar" (by rfl)) (by decide) (by decide)
+    have sub := compSource built c 50 a b ReleaseSequence.rsPrime ReleaseSequence.rfstar (RC11.matrix η "rs_prime")
+      (RC11.matrix η "rfstar") (prime a · 50) (star · b 50)
+    have lhs := namedEval x c a b 53 "rs!180" "rs" _ (builtNamed built "rs" (by rfl)) (by decide) (by decide)
+    apply gatedEq x c a b _ _ _ _ lhs sub
+    rw [RC11.rs_cell, (activeBuild built).1, (activeBuild built).1]
+    simp [SimpleExpr.eval, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+  · contradiction
+
+theorem releaseRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (selector : SelectorAgreement η inv) (cut : ReleaseSequence.checkTail η = true)
+    (s : ClockJoint.Slice) (ok : ReleaseSequence.indexed s = true) : ReleaseSequence.Holds s x := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, t, shape, both⟩ := one
+  exact (evalMatchedWith _ _ _ _ _ (Bool.and_eq_true_iff.mp both).1).trans
+    (releaseValue built selector cut s.cat.rf.ast a b r.key t shape)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

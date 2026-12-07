@@ -64,9 +64,9 @@ flag/UB judgement, full SMT model extension, or capture authenticity follows.
 The first unproved installed definitions after the ordinary verdict roots
 are `race` and `conflict` (GenericModel slots 414–485); a defining equation
 for `race` is distinct from an ordinary admission check or a UB verdict.
-The release-sequence bindings `rs`, `rs_prime`, `rfstar` (954–1061) remain a
-source audit: they follow from reverse binding order and 36-row grids
-bracketed by captured families. Even for the
+The release-sequence bindings `rs`, `rs_prime`, `rfstar` (954–1061) were
+first identified from reverse binding order and 36-row grids, then captured
+and proved separately below. Even for the
 HB/ECO operand definitions captured in the forward direction, the ordinary
 reverse theorem does not assert satisfaction of their own equations.
 
@@ -311,6 +311,37 @@ joint result in one `Mo.withClocks` interpretation. The FR and MO grids
 in this receipt are re-proved, not counted as new families or identified
 with AST indices from another capture.
 
-Release-sequence equations and other Common/non-CAT batches remain out of
-scope. This result establishes neither capture authenticity nor
-whole-query adequacy.
+## Release-sequence definitions
+
+`--release-sequence` captures the 108 installed equations plus a full
+36-pair, typed RF-map inventory in one CAT table. The three complete
+slot windows are checked with Enumerator agreement; index order within a
+window comes from the receipt.
+
+| Relation | GenericModel | Memory | Pre-block solver | Installed RHS |
+| --- | --- | --- | --- | --- |
+| `rs!180` | 954–989 | 956–991 | 1132–1167 | Guarded `rs_prime ; rfstar` |
+| `rs_prime!181` | 990–1025 | 992–1027 | 1168–1203 | Literal `false`, all 36 |
+| `rfstar!182` | 1026–1061 | 1028–1063 | 1204–1239 | Guarded `rf ∪ id ∪ (rf ; rfstar)` |
+
+The checker matches both endpoint guards, each pivot guard, and the
+same-table operands of the two compositions. The source interpretation
+uses the resolved CAT bindings. For `rfstar` the least positive RF
+closure plus active identity supplies the star recurrence, with RF
+operands justified by the checked source selector wherever live. The
+resolved `rs_prime` ends in `W & ~NA`; no active source Event meets that
+filter on this reader. The empty tail proves the installed false grid
+without checking its truth in a model. The `rs` proof evaluates the full
+installed composition and reindexes its pivots against the source.
+`ReleaseSequence.joint_of_source` adds all three grids to the same clock
+interpretation. Making active writer 1 atomic falsifies the installed
+`rs_prime(1,1)` root and fails the source cut; replacing an `rs` star pivot
+fails wiring with the queue attachment unchanged.
+
+Apply `release-sequence-v1.patch` after `hb-export-v1.patch`, rebuild, and
+replay with `capture-typed-profile.sh --release-sequence`. CAT and
+Enumerator SHA-256: `611cc6ad9964bb506148d42bd104684b0b1e38fae803c2e34adcd1d94133e9c6`
+and `facc584b00c451c54605ff96862e09cf682f3ef5be2afede48d0b86c9d280420`.
+
+Other Common/non-CAT batches remain out of scope. This result establishes
+neither capture authenticity nor whole-query adequacy.
