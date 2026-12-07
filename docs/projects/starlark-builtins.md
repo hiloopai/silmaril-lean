@@ -1952,6 +1952,44 @@ string carrier.
 
 [Pinned strip spec][spec-string-strip] · [Pinned lstrip spec][spec-string-lstrip] · [Pinned rstrip spec][spec-string-rstrip] · [Pinned Go strip][go-string-strip]
 
+## Preparing a `print` payload (not yet a source builtin)
+
+`Print.prepare` takes an already-expanded call and the reached heap. It binds
+only `sep`, in keyword order, with one ASCII space as the default. `None` and
+bytes are not separators; ordinary and raw-byte Starlark strings are. The
+first unknown keyword, bad separator type, or duplicate separator wins before
+rendering. No Go diagnostic text is projected by this API.
+
+Successful preparation yields one byte payload, which may be empty. Top-level
+strings and bytes are copied as octets; other arguments use the checked repr
+plan, so strings inside aggregates are quoted. Separators occur only between
+positionals. There is no UTF-8 repair or appended newline. This profile limits
+positionals to 1,024 and total result size to 65,536 bytes, with shared scan and
+quote-work preflights and the existing depth limit. Go has a wider rendering
+profile (including nested bytes, range and callable spellings, and cycle
+markers). This port retains the checked renderer’s faults for those cases.
+
+`prepares_iff` relates the direct judgment to the pure function. `pack_ok`
+identifies the exact concatenated octets and preflight bounds. `prepareAt_iff`
+and `prepareAt_staged` preserve the reached state and give the same result
+once operands have been evaluated and expanded in related states. Neither
+installs a name in the resolver nor adds evaluator output or a `None` return.
+
+A future delivery slice should keep a dedicated, explicitly configured ordered
+print trace, separate from assert-module `report` (or use a tagged event log
+with a backward-compatible report projection if cross-kind ordering is needed).
+The proposed commit point is one append after successful preparation, returning
+`None`; a fault appends nothing, retaining effects already reached during
+operand evaluation. Such a trace must survive caller restoration and caught and
+uncaught errors; an import cache hit must not repeat initialization output.
+Go invokes its thread callback once, or falls back to stderr without a callback.
+The pure model does not use that fallback or a hidden host. The pinned stock
+`function.star` chunk 9 resolves `print` in Go, but reaches no callback: each
+read of the uninitialized `x` fails first. This prerequisite does not advance
+Lean past its current resolution stop in that chunk.
+
+[Proof header](../../Silmaril/Languages/Starlark/Functions/Builtins/Print/Thms.lean) · [Pinned Go print](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L798-L825)
+
 ## Bound string splitlines
 
 Ordinary UTF-8 source admits direct and saved `splitlines` with stock
