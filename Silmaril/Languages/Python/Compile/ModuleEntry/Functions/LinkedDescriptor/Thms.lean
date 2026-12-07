@@ -20,6 +20,31 @@ theorem classify_setter {heap : Heap} {descriptor receiver : LinkedInstance}
   simp only [classify, parts, bind, Except.bind]
   split <;> simp_all [Core.Closure.Class.reserved] <;> rfl
 
+/-- The selected setter and both actual instances are independent of the
+contents of the receiver dictionary, including any own entry at `member`. -/
+theorem selectSetter_own {heap : Heap} {receiver descriptor : LinkedInstance}
+    {owner definition : LinkedClass} {setter : Function} {member : String}
+    {receiverDict descriptorDict : Option Core.Module.Dictionary.Object}
+    {receiverEntries descriptorEntries : List Core.Module.Dictionary.Entry}
+    (receiverParts : Core.Closure.Class.instanceParts heap receiver = .ok (owner, receiverDict, receiverEntries))
+    (descriptorParts : Core.Closure.Class.instanceParts heap descriptor =
+      .ok (definition, descriptorDict, descriptorEntries))
+    (ownerGuard : (Core.Closure.Class.flatStock owner && owner.method.isNone) = true)
+    (slot : owner.suiteNamespace.bind (·.lookup member) = some (.instanceRef descriptor))
+    (descriptorGuard : (Core.Closure.Class.flatStock definition && definition.suiteNamespace.isNone &&
+      definition.attributes.all (fun (name, _) => !Core.Closure.Class.reserved name)) = true)
+    (method : definition.method = some ("__set__", setter)) :
+    selectSetter heap (.linkedInstance receiver) member = .ok (setter, descriptor, receiver) := by
+  simp only [selectSetter, bind, Except.bind, receiverParts, ownerGuard, ↓reduceIte, slot,
+    descriptorParts, descriptorGuard, method]
+  rfl
+
+theorem discardSetterReturn_ok (initial reached : Reached) (value : Value) :
+    discardSetterReturn (fun _ => .ok value reached) initial = .ok () reached := rfl
+
+theorem discardSetterReturn_error (initial reached : Reached) (failure : Stop) :
+    discardSetterReturn (fun _ => .error failure reached) initial = .error failure reached := rfl
+
 theorem preferOwn_some (entry : Core.Module.TupleDispatch.Element) (selected : Selection) :
     preferOwn (some entry) selected = .value (Value.ofTupleElement entry) := rfl
 

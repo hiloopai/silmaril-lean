@@ -3094,10 +3094,18 @@ message fault takes precedence over the assertion. A base-free stock class
 can now publish one own `__set__` using the same capture-free, three-positional
 ordinary method path as `__get__`. Class publication uses the stock builder
 and retains the actual linked function without running it. A later stock suite
-can retain an instance of that descriptor class; this still does not admit
-assignment through it. Ordinary stores refuse the possibly descriptor-valued
-member, even if the receiver already has that key, and the non-data getter
-path excludes a setter before considering instance fields.
+can retain an instance of that descriptor class. After checked setter
+publication, bounded module assignments `receiver.member = rhs` admit an
+integer literal, name or nullary call as the RHS. They evaluate it first,
+then resolve the current receiver, suite entry and descriptor class. A
+checked own `__set__` takes precedence over any existing own field. The
+executor calls the linked function with the live descriptor, receiver and
+saved RHS, preserving effects and faults and ignoring the return for the
+assignment. Unsupported targets refuse without a fallback store. Ordinary
+stores still refuse possibly descriptor-valued members, and the non-data
+getter path still excludes setters before considering instance fields. This
+does not add inherited or combined descriptor slots, class access, or new
+source forms for reading back the setter's effects.
 
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with

@@ -14,6 +14,7 @@ public import Silmaril.Languages.Starlark.Functions.Builtins.StringHash.Operatio
 public import Silmaril.Languages.Starlark.Functions.Builtins.Ordinal.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Fail.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Report.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Print.Delivery.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Matches.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Freeze.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ModuleObject.Operational.Defs
@@ -341,13 +342,14 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
       (∀ address, id ≠ .dictUpdate address) → (∀ template, id ≠ .stringFormat template) → id ≠ .sorted → id ≠ .dict →
       (∀ kind, id ≠ .extremum kind) → id ≠ .intConvert → id ≠ .floatConvert → id ≠ .fail →
       id ≠ .host .report → id ≠ .host .catchError → id ≠ .host .matches → id ≠ .host .freeze → id ≠ .host .makeModule →
+      id ≠ .print →
       Invokes state id ⟨values, (name, value) :: rest⟩ (.error (.builtinKeyword id name) state)
   | missing {id : Builtin} : (0 < minArity id ∧ id ≠ .sorted ∧ ∀ kind, id ≠ .extremum kind) →
       Invokes state id ⟨[], []⟩ (.error (arityError id 0) state)
   | unaryMissing {id : Builtin} {value : Lists.Value} : 1 < minArity id →
       Invokes state id ⟨[value], []⟩ (.error (arityError id 1) state)
   | extra {id : Builtin} {first second : Lists.Value} {rest : List Lists.Value} :
-      id ≠ .range → (maxArity id < (first :: second :: rest).length ∧ id ≠ .zip ∧ id ≠ .sorted) →
+      id ≠ .range → (maxArity id < (first :: second :: rest).length ∧ id ≠ .zip ∧ id ≠ .sorted ∧ id ≠ .print) →
       (∀ template, id ≠ .stringFormat template) → (∀ kind, id ≠ .extremum kind) → id ≠ .fail →
       Invokes state id ⟨first :: second :: rest, []⟩
         (.error (arityError id (first :: second :: rest).length) state)
@@ -380,6 +382,8 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
       Freeze.Calls actual state out → Invokes state (.host .freeze) actual out
   | makeModule {actual : Actual} {out : Outcome Lists.Value} :
       ModuleObject.Calls actual state out → Invokes state (.host .makeModule) actual out
+  | print {actual : Actual} {out : Print.Delivery.Result} :
+      Print.Delivery.Delivers actual state out → Invokes state .print actual (Print.Native.asOutcome out)
   | report {actual : Actual} {out : Outcome Lists.Value} :
       Report.Calls actual state out → Invokes state (.host .report) actual out
   | dict {actual : Actual} {out : Outcome Lists.Value} :

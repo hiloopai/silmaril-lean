@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Check own setter publication, without treating it as setter dispatch."""
+"""Check setter publication and assignment separately against physical prefixes."""
 
 import argparse
 from hashlib import sha256
@@ -69,6 +69,28 @@ CONTROLS = {
     'different-field-store': SETTER + HOLDER + RETURN + 'd(b).z = 8\n',
     'linked-nondata-store': SETTER + HOLDER + 'x = 0\ndef c():\n global x\n x += 1\n return 7\n'
                             'b.x.z = c()\n',
+}
+
+
+def setter_program(body, assignment='b.x = 5', setup=''):
+    return ('class A:\n def __set__(self, instance, value):\n' +
+            ''.join('  ' + line + '\n' for line in body.splitlines()) + HOLDER + setup + assignment + '\n')
+
+
+DISPATCH = {
+    'discard-result': setter_program('instance.y = value\nreturn 19', 'b.x = 5\nmarker = 31'),
+    'setter-fault': setter_program('instance.y = value\nassert False'),
+    'setter-reached-identity-fault': SETTER + HOLDER + 'b.x = 4\n',
+    'read-rhs': SETTER + HOLDER + 'x = 5\nb.x = x\n',
+    'rhs-fault': SETTER + HOLDER + 'x = 0\ndef c():\n global x\n x += 1\n assert False\nmissing.x = c()\n',
+    'receiver-fault': SETTER + HOLDER + 'x = 0\ndef c():\n global x\n x += 1\n return 5\nmissing.x = c()\n',
+    'rhs-own-shadow': SETTER + HOLDER + 'x = 0\ndef c():\n global x\n x += 1\n b.__dict__ = {"x": 7}\n'
+                      ' return 5\nb.x = c()\n',
+    'different-instance': SETTER + HOLDER + 'prior = b\nother = B()\nx = 0\ndef c():\n global b, x\n'
+                          ' b = other\n x += 1\n return 5\nb.x = c()\n',
+    'rebound-owner': SETTER + HOLDER + 'saved = B\nx = 0\ndef c():\n global B, x\n B = 9\n x += 1\n'
+                     ' return 5\nb.x = c()\n',
+    'unsupported-member': SETTER + HOLDER + 'x = 0\ndef c():\n global x\n x += 1\n return 5\nb.z = c()\n',
 }
 
 
@@ -158,12 +180,80 @@ def check_guard_control(key, label, row, actual):
         assert 'Fault.unsupportedClass' in state['completion'] and row['seeded'].endswith('.unsupported)'), (key, row)
 
 
+def check_dispatch(key, row, actual, label):
+    ordinary = row['ordinary']
+    assert ordinary == row['finite'], (key, row)
+    assert row['heap'] == ordinary['heap'] and row['suites'] == row['ordinarySuites'] == row['finiteSuites'], (key, row)
+    fault = actual['fault']
+    if fault and fault['text'] == '__build_class__ not found':
+        check_publication(key, row, actual)
+        return
+    status = DOC['ATTR']['BASE']['completions'](row)
+    if label == 'unsupported-member':
+        assert 'Fault.unsupportedClass' in status[0] and row['seeded'].endswith('.unsupported)'), (key, row)
+    elif not fault:
+        assert DOC['ATTR']['BASE']['normal'](row), (key, row)
+    elif fault['type'] == 'NameError':
+        assert all(f'nameError "{fault["name"]}"' in s for s in status), (key, row)
+    elif fault['type'] == 'AssertionError':
+        kind = 'assertionObjectTuple' if label == 'setter-reached-identity-fault' else 'assertionError'
+        assert all(kind in s for s in status), (key, row)
+    else:
+        raise AssertionError((key, row, actual))
+    global_values = row['globals']
+    assert global_values == ordinary['globals'], (key, row)
+    assert global_values['x'] == actual['counter'], (key, row, actual)
+    b = global_values['b']
+    expected_fields = {} if label == 'unsupported-member' else actual['instance_fields']
+    assert row['heap'][b['dict']] == [list(item) for item in expected_fields.items()], (key, row, actual)
+    owner = row['suites']['saved' if label == 'rebound-owner' else 'B']
+    descriptor = dict(owner['fields'])['x']
+    assert descriptor['class'] == global_values['A']['class'] and not descriptor['fields'], (key, row)
+    assert descriptor['identity'] != b['instance'] and b['class'] == owner['identity'], (key, row)
+    if label == 'rebound-owner':
+        assert global_values['B'] == 9, (key, row)
+    if label == 'discard-result':
+        assert global_values['marker'] == 31, (key, row)
+    if label == 'different-instance':
+        assert global_values['other'] == b and global_values['prior']['instance'] != b['instance'], (key, row)
+        assert not row['heap'][global_values['prior']['dict']], (key, row)
+    calls = [e for e in actual['events'] if e['event'] == 'call' and e['name'] in ('c', '__set__')]
+    names = [e['name'] for e in calls]
+    entries = [global_values['c']['code'] if name == 'c' else row['methods']['A']['code'] for name in names]
+    assert ordinary['entries'] == entries, (key, row, actual)
+    constructors = ['B', 'B'] if label == 'different-instance' else ['B']
+    assert [name for name, _ in row['receipts']] == constructors + names, (key, row)
+    returned = [e for e in actual['events'] if e['event'] == 'return' and e['name'] in names]
+    for call, result, (_, receipt), resume in zip(
+            calls, returned, row['receipts'][len(constructors):], ordinary['resumes'], strict=True):
+        if call['name'] == '__set__':
+            assert call['descriptor'] and call['instance'] and call['descriptor_type'], (key, actual)
+            assert call['supplied'] == (4 if label == 'setter-reached-identity-fault' else 5), (key, actual)
+        if (call['name'] == 'c' and label == 'rhs-fault') or (call['name'] == '__set__' and fault):
+            assert 'Except.error' in receipt, (key, row)
+            if label == 'setter-reached-identity-fault':
+                for observed in (receipt, resume):
+                    assert 'assertionObjectTuple' in observed, (key, row)
+                    d = f'identity := {{ address := {descriptor["identity"]} }}'
+                    r = f'identity := {{ address := {b["instance"]} }}'
+                    assert 0 <= observed.find(d) < observed.find(r) < observed.find('.integer 4'), (key, row)
+            else:
+                assert resume.endswith('.assertionError'), (key, row)
+        else:
+            assert 'Except.ok' in receipt, (key, row)
+            value = result['value']
+            expected = 'Silmaril.Languages.Python.Core.Closure.Value.none' if value is None else value
+            assert resume == expected, (key, row, actual)
+
+
 def main():
     assert sys.implementation.name == 'cpython' and sys.version_info[:3] == (3, 13, 5)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--corpus', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--baseline', action='store_true')
+    floor = parser.add_mutually_exclusive_group()
+    floor.add_argument('--baseline', action='store_true', help='before setter publication')
+    floor.add_argument('--publication-floor', action='store_true', help='before setter dispatch')
     args = parser.parse_args()
     recipes, _ = DOC['MODEL']['FIXED']['namespaces'](args.corpus)
     prefixes, sources, incomplete = {}, {}, []
@@ -182,6 +272,8 @@ def main():
                 sources[label] = prefix.decode()
     if not args.baseline:
         sources.update(CONTROLS)
+        if not args.publication_floor:
+            sources.update(DISPATCH)
     DOC['model'].__globals__['LEAN'] = LEAN
     rows = DOC['model'](sources)
     oracle = {f'{name}/{mask}': GETTER['oracle'](src, f'{name}/{mask}', env, inspect)
@@ -192,6 +284,9 @@ def main():
     for key, row in rows.items():
         label, mask = key.rsplit('/', 1)
         actual = oracle[key]
+        if label in DISPATCH:
+            check_dispatch(key, row, actual, label)
+            continue
         if label in CONTROLS:
             if label.endswith('-cutoff'):
                 assert 'moduleClassProfile "A"' in row['compiler'], (key, row)
@@ -207,10 +302,13 @@ def main():
             GETTER['verify_full_oracle'](pin, actual, mask.startswith('stock'))
         if args.baseline and int(n) >= first:
             assert 'moduleClassProfile "A"' in row['compiler'], (key, row)
-        elif int(n) >= store:
-            assert row == {'compiler': ('Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.CompileError.source\n'
-                                       '  (Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Error.scalar\n'
-                                       '    (Silmaril.Languages.Python.Compile.ModuleEntry.Error.statementProfile))')}, (key, row)
+        elif args.publication_floor and int(n) >= store:
+            assert 'statementProfile' in row['compiler'], (key, row)
+        elif int(n) == store:
+            check_dispatch(key, row, actual, 'pinned-prefix')
+        elif int(n) > store:
+            cutoff = 'expressionProfile' if pin.startswith('modified/') else 'statementProfile'
+            assert cutoff in row['compiler'], (key, row)
         else:
             check_publication(key, row, actual)
             if int(n) >= first:
@@ -219,7 +317,7 @@ def main():
                 else:
                     assert actual['deliveries'] == [first - 1], (key, actual)
     print(f'{len(prefixes)} physical prefixes, {len(incomplete)} incomplete; '
-          f'{(0 if args.baseline else len(CONTROLS)) * len(recipes)} controls')
+          f'{sum(not label.startswith(("original/", "modified/")) for label in sources) * len(recipes)} controls')
 
 
 if __name__ == '__main__':

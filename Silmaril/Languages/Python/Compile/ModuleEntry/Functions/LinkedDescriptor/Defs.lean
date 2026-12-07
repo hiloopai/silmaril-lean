@@ -3,8 +3,8 @@ module
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecoratedDefinition.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
 
-/-! Checked instance reads of own non-data slots in a stock class suite.
-This path neither implements class access nor overrides ordinary attribute dispatch. -/
+/-! Checked non-data reads and data-descriptor writes in a stock class suite.
+These separate paths neither implement class access nor replace ordinary attribute dispatch. -/
 
 public section
 
@@ -24,6 +24,16 @@ structure Access where
 structure Store where
   target : Access
   rhs : String
+
+inductive SetterRhs where
+  | integer (value : Int)
+  | name (key : String)
+  | nullary (callee : String)
+
+structure Set where
+  receiver : String
+  member : String
+  rhs : SetterRhs
 
 structure AssertRead where
   target : Access
@@ -52,6 +62,27 @@ def access? (scope : Scope) : Expr → Option Access
 
 theorem checkStore_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
     checkStore scope (.if_ guard yes no) = none := rfl
+
+def setterRhs? (scope : Scope) : Expr → Option SetterRhs
+  | .name name => (globalReference? scope name).map fun _ => .name name
+  | .call (.name name) [] | .callWith (.name name) [] =>
+    (globalReference? scope name).map fun _ => .nullary name
+  | source => (integerLiteral? source).map .integer
+
+@[expose] def set? (scope : Scope) : Stmt → Option Set
+  | .assignTargets [.attribute (.name receiver) member] source => do
+    let _ ← globalReference? scope receiver
+    guard (!Class.reserved member && member != "mro")
+    return ⟨receiver, member, ← setterRhs? scope source⟩
+  | _ => none
+
+@[expose] def checkSet (scope : Scope) (stmt : Stmt) : Option {plan // set? scope stmt = some plan} :=
+  match set? scope stmt with
+  | none => none
+  | some plan => some ⟨plan, rfl⟩
+
+theorem checkSet_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
+    checkSet scope (.if_ guard yes no) = none := rfl
 
 @[expose] def assertRead? (scope : Scope) : Stmt → Option AssertRead
   | .assert_ (.comparison source [(.eq, .integer expected)]) none => do
@@ -104,6 +135,23 @@ def select (heap : Heap) (receiver : Value) (member : String) : Except Failure S
   let some field := fields.lookup member | throw .unsupportedClass
   let selected ← classify heap instanceValue owner field
   return preferOwn (Core.Module.Dictionary.lookup entries (Class.attributeKey member)) selected
+
+/-- Check the live holder, suite member and descriptor class. The data slot
+is selected independently of the receiver dictionary (which may already
+contain the name). Anything outside this profile refuses without a store. -/
+@[expose] def selectSetter (heap : Heap) (receiver : Value) (member : String) :
+    Except Failure (Function × LinkedInstance × LinkedInstance) := do
+  let .linkedInstance actual := receiver | throw .unsupportedClass
+  let (owner, _, _) ← Class.instanceParts heap actual
+  unless Class.flatStock owner && owner.method.isNone do throw .unsupportedClass
+  let some (.instanceRef descriptor) := owner.suiteNamespace.bind (·.lookup member)
+    | throw .unsupportedClass
+  let (definition, _, _) ← Class.instanceParts heap descriptor
+  unless Class.flatStock definition && definition.suiteNamespace.isNone &&
+      definition.attributes.all (fun (name, _) => !Class.reserved name) do
+    throw .unsupportedClass
+  let some ("__set__", setter) := definition.method | throw .unsupportedClass
+  return (setter, descriptor, actual)
 
 private def reachedResult {α : Type} (f : Heap → Except Failure α) : EStateM Stop Reached α := fun state =>
   match f state.heap with
@@ -205,5 +253,29 @@ def runStore (runner : Runner) (session : Session) (fuel : Nat) (plan : Store) :
       invoke runner session fuel plan.rhs callee []
     storeAfterRhs rhs (resolve runner session fuel plan.target)
       (fun object => checkedStore object plan.target.field) { heap := session.heap }
+
+private def evalSetterRhs (runner : Runner) (session : Session) (fuel : Nat) :
+    SetterRhs → EStateM Stop Reached Value
+  | .integer value => pure (.int value)
+  | .name key => live session key
+  | .nullary name => do
+    let callee ← live session name
+    invoke runner session fuel name callee []
+
+/-- Deliberately discard a successful return; preserve call effects and
+errors, with no fall-through to an ordinary instance store. -/
+@[expose] def discardSetterReturn (call : EStateM Stop Reached Value) : EStateM Stop Reached Unit :=
+  fun reached => match call reached with
+    | .ok _ after => .ok () after
+    | .error failure after => .error failure after
+
+def runSet (runner : Runner) (session : Session) (fuel : Nat) (plan : Set) :
+    EStateM.Result Stop Reached Unit :=
+  if fuel == 0 then .error .fuel { heap := session.heap } else
+    storeAfterRhs (evalSetterRhs runner session fuel plan.rhs) (live session plan.receiver)
+      (fun receiver saved => do
+        let (setter, descriptor, actual) ← reachedResult fun heap => selectSetter heap receiver plan.member
+        discardSetterReturn (invokeLinked runner session fuel "__set__" (.function setter)
+          [.linkedInstance descriptor, .linkedInstance actual, saved])) { heap := session.heap }
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LinkedDescriptor
