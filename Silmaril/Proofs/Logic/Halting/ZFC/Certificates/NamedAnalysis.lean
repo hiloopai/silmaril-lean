@@ -4,6 +4,8 @@ public import Silmaril.Logic.Halting.ZFC.Certificates.Godel.Effective.Named.Defs
 import all Silmaril.Logic.Halting.ZFC.Certificates.Godel.Effective.Named.Defs
 import all Silmaril.Logic.Halting.ZFC.Certificates.Godel.Defs
 import Init.Omega
+public import Mathlib.Computability.Primrec.List
+import Silmaril.Logic.Halting.ZFC.Certificates.Godel.Effective.Thms
 
 public section
 
@@ -211,5 +213,120 @@ theorem summarizeNamed_eq {k n : Nat} (σ : Fin k → Option (Fin n)) (code : Na
     summarizeNamed (assignmentImages σ) code = (decodeNamed k code).map
       (fun p => (p.vars.map Fin.val, (p.scope σ).map encodeFormula)) :=
   summarizeFuel_eq (code + 1) code (Nat.lt_succ_self _) σ
+
+section Effective
+
+open Primrec
+
+private theorem bindAssignment_prim : Primrec₂ bindAssignment :=
+  (list_set.comp (list_map fst ((option_map snd (succ.comp snd).to₂).to₂))
+    (snd.pair (const (some 0)))).to₂
+
+private theorem scopedNode_prim : Primrec₂ scopedNode :=
+  (nat_add.comp (nat_mul.comp (const 32) snd) fst).to₂
+
+private theorem namedChildren_prim : Primrec namedChildren := by
+  have tag : Primrec (fun q : NamedQuery => q.1 % 32) := fst.comp (tagAndPayload_prim.comp fst)
+  have payload : Primrec (fun q : NamedQuery => q.1 / 32) := snd.comp (tagAndPayload_prim.comp fst)
+  have parts := unpair.comp payload
+  have one := list_cons.comp (payload.pair snd) (const [])
+  have two := list_cons.comp ((fst.comp parts).pair snd)
+    (list_cons.comp ((snd.comp parts).pair snd) (const []))
+  have bound := list_cons.comp ((snd.comp parts).pair
+    (bindAssignment_prim.comp snd (fst.comp parts))) (const [])
+  exact ite (Primrec.eq.comp tag (const 3)) one
+    (ite (PrimrecPred.and (nat_le.comp (const 4) tag) (nat_le.comp tag (const 7))) two
+      (ite (PrimrecPred.or (Primrec.eq.comp tag (const 8)) (Primrec.eq.comp tag (const 9)))
+        bound (const [])))
+
+private theorem namedAtom_prim :
+    Primrec (fun a : Nat × List (Option Nat) × Nat × Nat => namedAtom a.1 a.2.1 a.2.2.1 a.2.2.2) := by
+  have images : Primrec (fun a : Nat × List (Option Nat) × Nat × Nat => a.2.1) := fst.comp snd
+  have x : Primrec (fun a : Nat × List (Option Nat) × Nat × Nat => a.2.2.1) := fst.comp (snd.comp snd)
+  have y : Primrec (fun a : Nat × List (Option Nat) × Nat × Nat => a.2.2.2) := snd.comp (snd.comp snd)
+  have imageX := (list_getD none).comp images x
+  have imageY := (list_getD none).comp images y
+  have lowered : Primrec (fun a : Nat × List (Option Nat) × Nat × Nat =>
+      (a.2.1.getD a.2.2.1 none).bind fun i => (a.2.1.getD a.2.2.2 none).map fun j =>
+        scopedNode a.1 (Nat.pair i j)) :=
+    option_bind imageX ((option_map (imageY.comp fst)
+      (scopedNode_prim.comp (fst.comp (fst.comp fst))
+        (Primrec₂.natPair.comp (snd.comp fst) snd)).to₂).to₂)
+  have names := list_cons.comp x (list_cons.comp y (const []))
+  exact ite (PrimrecPred.and (nat_lt.comp x (list_length.comp images))
+      (nat_lt.comp y (list_length.comp images)))
+    (option_some.comp (names.pair lowered)) (const none)
+
+private theorem namedUnary_prim : Primrec₂ namedUnary :=
+  (option_map snd ((fst.comp snd).pair (option_map (snd.comp snd)
+    (scopedNode_prim.comp (fst.comp (fst.comp fst)) snd).to₂)).to₂).to₂
+
+private theorem namedBinary_prim :
+    Primrec (fun a : Nat × Option NamedSummary × Option NamedSummary =>
+      namedBinary a.1 a.2.1 a.2.2) := by
+  let C := (Nat × Option NamedSummary × Option NamedSummary) × NamedSummary
+  have combine : Primrec₂ (fun (c : C) (q : NamedSummary) =>
+      (c.2.1 ++ q.1, c.2.2.bind fun p' => q.2.map fun q' => scopedNode c.1.1 (Nat.pair p' q'))) := by
+    have p : Primrec (fun d : C × NamedSummary => d.1.2) := snd.comp fst
+    have tag : Primrec (fun d : C × NamedSummary => d.1.1.1) := fst.comp (fst.comp fst)
+    have node : Primrec₂ (fun (d : C × NamedSummary) (p' : Nat) =>
+        d.2.2.map fun q' => scopedNode d.1.1.1 (Nat.pair p' q')) :=
+      (option_map (snd.comp (snd.comp fst)) (scopedNode_prim.comp (tag.comp (fst.comp fst))
+        (Primrec₂.natPair.comp (snd.comp fst) snd)).to₂).to₂
+    have second : Primrec (fun d : C × NamedSummary =>
+        d.1.2.2.bind fun p' => d.2.2.map fun q' => scopedNode d.1.1.1 (Nat.pair p' q')) :=
+      option_bind (snd.comp p) node
+    exact ((list_append.comp (fst.comp p) (fst.comp snd)).pair second).to₂
+  have inner : Primrec₂ (fun (a : Nat × Option NamedSummary × Option NamedSummary)
+      (p : NamedSummary) => a.2.2.map fun q =>
+        (p.1 ++ q.1, p.2.bind fun p' => q.2.map fun q' => scopedNode a.1 (Nat.pair p' q'))) :=
+    (option_map (snd.comp (snd.comp fst)) combine).to₂
+  exact option_bind (fst.comp snd) inner
+
+private theorem namedBinder_prim :
+    Primrec (fun a : Nat × List (Option Nat) × Nat × Option NamedSummary =>
+      namedBinder a.1 a.2.1 a.2.2.1 a.2.2.2) := by
+  have images : Primrec (fun a : Nat × List (Option Nat) × Nat × Option NamedSummary => a.2.1) :=
+    fst.comp snd
+  have name : Primrec (fun a : Nat × List (Option Nat) × Nat × Option NamedSummary => a.2.2.1) :=
+    fst.comp (snd.comp snd)
+  have child : Primrec (fun a : Nat × List (Option Nat) × Nat × Option NamedSummary => a.2.2.2) :=
+    snd.comp (snd.comp snd)
+  have mapped := option_map child
+    ((list_concat.comp (fst.comp snd) (name.comp fst)).pair
+      (option_map (snd.comp snd) (scopedNode_prim.comp (fst.comp (fst.comp fst)) snd).to₂)).to₂
+  exact ite (nat_lt.comp name (list_length.comp images)) mapped (const none)
+
+private theorem namedResult_prim : Primrec₂ namedResult := by
+  change Primrec (fun q : NamedQuery × List (Option NamedSummary) => namedResult q.1 q.2)
+  have code : Primrec (fun q : NamedQuery × List (Option NamedSummary) => q.1.1) := fst.comp fst
+  have images : Primrec (fun q : NamedQuery × List (Option NamedSummary) => q.1.2) := snd.comp fst
+  have tag := fst.comp (tagAndPayload_prim.comp code)
+  have payload := snd.comp (tagAndPayload_prim.comp code)
+  have parts := unpair.comp payload
+  have first : Primrec (fun q : NamedQuery × List (Option NamedSummary) => q.2.getD 0 none) :=
+    (list_getD none).comp snd (const 0)
+  have second : Primrec (fun q : NamedQuery × List (Option NamedSummary) => q.2.getD 1 none) :=
+    (list_getD none).comp snd (const 1)
+  have atom := namedAtom_prim.comp ((succ.comp tag).pair (images.pair
+    ((fst.comp parts).pair (snd.comp parts))))
+  have unary := namedUnary_prim.comp (const 4) first
+  have binary := namedBinary_prim.comp ((succ.comp tag).pair (first.pair second))
+  have binder := namedBinder_prim.comp ((succ.comp tag).pair (images.pair
+    ((fst.comp parts).pair first)))
+  exact ite (PrimrecPred.or (Primrec.eq.comp tag (const 1)) (Primrec.eq.comp tag (const 2))) atom
+    (ite (Primrec.eq.comp tag (const 3)) unary
+      (ite (PrimrecPred.and (nat_le.comp (const 4) tag) (nat_le.comp tag (const 7))) binary
+        (ite (PrimrecPred.or (Primrec.eq.comp tag (const 8)) (Primrec.eq.comp tag (const 9)))
+          binder (const none))))
+
+private theorem summarizeQuery_prim : Primrec summarizeQuery :=
+  nat_omega_rec' summarizeQuery fst namedChildren_prim (option_some.comp₂ namedResult_prim)
+    namedChildren_lt (fun query => congrArg some (summarizeQuery_step query).symm)
+
+theorem summarizeNamed_prim : Primrec₂ summarizeNamed :=
+  (summarizeQuery_prim.comp (snd.pair fst)).to₂
+
+end Effective
 
 end Silmaril.Proofs.Logic.Halting.ZFC.Certificates.Godel

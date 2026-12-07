@@ -155,12 +155,11 @@ lowers through a partial assignment with shadowing. The schema checks enforce th
 distinctness and separation freshness conditions. The assignment decoder checks the exact
 length and bounds of every present index. Choice uses raw substitution into the native
 choice body. The leaf acceptance theorem holds for every raw goal and axiom payload,
-including malformed encodings. Assignment decoding and the choice computation have
-Mathlib `Primrec` proofs.
+including malformed encodings. Named analysis, schema dispatch, assignment decoding,
+the choice computation and the complete leaf test have Mathlib `Primrec` proofs.
 [Named analysis](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Named/Thms.lean) · [Axiom validation](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Axiom/Thms.lean)
 
-The remaining effectiveness proof must cover numeric named analysis and the ZF schema
-dispatch. The remaining inference rules also need numeric checks. A recursive certificate
+The remaining inference rules need numeric checks. A recursive certificate
 verifier must combine those checks and prove acceptance agreement with the native decoder
 and checker. The end-to-end goal is `Computable (fun code : Nat => Godel.coding.check code)`.
 
