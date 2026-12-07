@@ -1,31 +1,29 @@
 module
 
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesCallElab.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerPrefix.Defs
 
 @[expose] public section
 
 /-! # `KTree` bodies at arbitrary source locations, and the typed tree elaboration builds
 
-* `KTree.Plain c`: `c` has no literal. Its leaves are parameters, and its inner nodes are infix
-  operators, the rotations `a.rotl(b)` / `a.rotr(b)` (numeric method calls) and direct calls.
-  This is the fragment the body theorems cover so far.
 * `KTree.Shaped c i`: `i` is `c.wax` with arbitrary locations, on every node, identifier and
-  operator, and arbitrary hints, except that a direct call carries no `targets` hint. So `i` may
-  come from a parse.
+  operator, and arbitrary hints, except that a direct call carries no `targets` hint and a literal
+  (`kLitAt`) carries none at all. So `i` may come from a parse; relocation forces both
+  (`KTree.shaped_of_reloc`). The leaves are parameters and literals. The inner nodes are infix
+  operators, the rotations `a.rotl(b)` / `a.rotr(b)` (numeric method calls) and direct calls.
 * `KTree.elabDepth c`: the fuel the production dispatcher spends on `c`. An infix or rotation
   level costs one unit (`elabAt`). A call level costs two, because each argument goes through
   `elabCheckedAt` and then `elabAt`.
 * `KTree.cellCount c` is the number of inference cells elaboration makes: one per parameter read
   and one per call result. `KTree.cell c k` is the root's cell when the cells are numbered from
   `k` in elaboration order. A parameter has its own cell. An infix or rotation node has its left
-  operand's cell. A call has its fresh result cell, made after both arguments. The literal
-  entries (`litDepth`, `litCells`) follow production. An `i32` literal is one flexible cell, and a
-  negation reuses it. An `i64` literal is ascribed (`e : i64`), which makes a second cell for the
-  result.
+  operand's cell. A call has its fresh result cell, made after both arguments. A literal's
+  entries are `litDepth` and `litCells` (`KTreesLitElab`).
 * `KTree.typedAt c i k`: the typed tree production elaboration returns for a shaped `i`. It keeps
   `i`'s locations and hints, with cells numbered from `k`. A call's callee is `get f` with no
-  cells, which `Lower.Calls.classifyTyped` reads as a direct call. A rotation is the numeric
+  cells, which `Lower.Calls.classifyTyped` reads as a direct call. A literal is `litTypedOf`. A
+  rotation is the numeric
   methods lane's node: `.call (.structGet a' m) [b']`, located at the method's location (the
   callee's), with no hints, as `Methods.elabMethod` builds it.
 * `KFnElabs cfg E i f name L typed store`: the elaboration half of the per-function equation
@@ -39,24 +37,6 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 
 variable {t : Silmaril.Wasm.IntType}
-
-/-- No literal. -/
-def KTree.Plain : KTree t → Prop
-  | .param _ => True
-  | .lit _ => False
-  | .bin _ a b => a.Plain ∧ b.Plain
-  | .call _ a b => a.Plain ∧ b.Plain
-
-/-- The dispatcher fuel a literal `litWax t b` needs below its own unit: one for a negation, and
-one for the `i64` ascription. -/
-def litDepth : (t : Silmaril.Wasm.IntType) → BitVec t.width → Nat
-  | .i32, b => if b.toInt < 0 then 1 else 0
-  | .i64, b => if b.toInt < 0 then 2 else 1
-
-/-- The cells a literal makes: the literal's own, and for `i64` the ascription's result. -/
-def litCells : Silmaril.Wasm.IntType → Nat
-  | .i32 => 1
-  | .i64 => 2
 
 /-- The dispatcher fuel the tree needs below the root's own unit. -/
 def KTree.elabDepth : KTree t → Nat
@@ -93,6 +73,7 @@ inductive KTree.Shaped : KTree t → Instr Loc → Prop
       (hm : m.desc = if o == .rotl then "rotl" else "rotr")
       (ha : KTree.Shaped a ia) (hb : KTree.Shaped b ib) :
       KTree.Shaped (.bin o a b) (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)
+  | lit (b : BitVec t.width) (lo lop li lc : Loc) : KTree.Shaped (.lit b) (kLitAt t b lo lop li lc)
   | call (j : Nat) (a b : KTree t) (f : Ident) (cinfo : Loc) (chints : Hints) (ia ib : Instr Loc)
       (info : Loc) (hints : Hints) (hf : f.desc = Convert.funcName j)
       (htg : hints.targets = none) (ha : KTree.Shaped a ia) (hb : KTree.Shaped b ib) :
@@ -101,6 +82,7 @@ inductive KTree.Shaped : KTree t → Instr Loc → Prop
 /-- The typed tree for a shaped `i`, keeping `i`'s locations and hints, cells numbered from `k`. -/
 def KTree.typedAt : KTree t → Instr Loc → Nat → TypedInstr
   | .param _, .mk (.get x) info hints, k => .mk (.get x) (annot #[k] info) hints
+  | .lit _, i, k => litTypedOf i k
   | .bin _ a b, .mk (.binOp op ia ib) info hints, k =>
     .mk (.binOp op (a.typedAt ia k) (b.typedAt ib (k + a.cellCount))) (annot #[a.cell k] info)
       hints
