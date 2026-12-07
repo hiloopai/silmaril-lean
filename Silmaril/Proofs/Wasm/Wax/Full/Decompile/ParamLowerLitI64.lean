@@ -51,6 +51,9 @@ theorem lowerAt_ascribed (lanes : List Lower.LowerLane) (n : Nat) (t : Typing) (
     StateT.bind, pure, ReaderT.pure, StateT.pure, StateT.run, Except.bind, Except.pure, hv,
     Lower.liftE, readThe]
 
+theorem two_le_dispatchFuel : 2 ≤ Lower.dispatchFuel := by
+  unfold Lower.dispatchFuel; omega
+
 theorem lowerWith_typedI64Lit (lanes : List Lower.LowerLane) (t : Typing) (st : Lower.LState)
     (b : BitVec 64) (op : Located UnOp) (a ai ac : Annot) (h hi hc : Hints)
     (hop : op.desc = .neg) (hh : Lower.Hints.isEmpty h = true)
@@ -59,16 +62,17 @@ theorem lowerWith_typedI64Lit (lanes : List Lower.LowerLane) (t : Typing) (st : 
     ((Lower.lowerWith lanes (typedI64Lit b op a ai ac h hi hc)).run t).run st =
       .ok ([.const (.i64 (Decompile.Literal.intSpelling b))], st) := by
   unfold Lower.lowerWith typedI64Lit
-  rw [show Lower.dispatchFuel = 99998 + 1 + 1 from rfl]
-  apply lowerAt_ascribed lanes (99998 + 1) t st _ .i64 ac hc hhc
+  rw [show Lower.dispatchFuel = (Lower.dispatchFuel - 2) + 1 + 1 by
+    have := two_le_dispatchFuel; omega]
+  apply lowerAt_ascribed lanes (Lower.dispatchFuel - 2 + 1) t st _ .i64 ac hc hhc
   unfold typedI64Inner Decompile.Literal.intSpelling
   unfold typedI64Leaf at hT ⊢
   by_cases hb : b.toInt < 0
   · simp only [hb, ite_true] at hT ⊢
-    exact lowerAt_negInt_i64 lanes 99998 t st _ op a ai h hi hop hh hT
+    exact lowerAt_negInt_i64 lanes (Lower.dispatchFuel - 2) t st _ op a ai h hi hop hh hT
       (Decompile.Literal.negFits_neg (by decide) (by decide) b hb)
   · simp only [hb, ite_false] at hT ⊢
-    exact lowerAt_int_i64 lanes 99998 t st _ a h hh hT
+    exact lowerAt_int_i64 lanes (Lower.dispatchFuel - 2) t st _ a h hh hT
 
 theorem toInt_i64_min : (BitVec.ofInt 64 (-2 ^ 63)).toInt = -9223372036854775808 := by decide
 

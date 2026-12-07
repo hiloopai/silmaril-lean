@@ -11,13 +11,24 @@ These are equations of the production dispatcher on one typed node. They hold fo
 typing and lowering state. The premises concern only the typed input: its shape, empty hints on
 the outer nodes, and the value type the typing assigns to the `.int` node.
 
-* `lowerAt_int_i64`: at any fuel, `.int s` typed `i64` lowers to `[i64.const s]`.
-* `lowerAt_negInt_i64`: at any fuel, `-(.int s)` lowers to the one folded constant
-  `[i64.const ("-" ++ s)]`, given the `.int s` typed `i64` and `Lower.negFits 64 s`.
-* `lowerAt_ascribed`: at any fuel, `(v : T)` lowers to the code of `v` at one less fuel.
-  The ascription emits nothing.
+* `lowerAt_int_i64`: at every positive fuel `n + 1`, `.int s` lowers to `[i64.const s]`.
+  Premises: the node's hints are empty, and its `valType?` is `some .i64`.
+* `lowerAt_negInt_i64`: at every positive fuel `n + 1`, `-(.int s)` lowers to the one folded
+  constant `[i64.const ("-" ++ s)]`. Premises:
+  * the operator is `.neg`;
+  * the outer node's hints are empty;
+  * the `.int s` node's `valType?` is `some .i64`;
+  * `Lower.negFits 64 s`.
+
+  The operand's own hints are not read.
+* `lowerAt_ascribed`: at every positive fuel `n + 1`, `(v : T)` lowers to the code `v` lowers
+  to at fuel `n`. Premise: the cast node's hints are empty. The ascription emits nothing.
 * `lowerWith_typedI64Lit`: for every `b : BitVec 64`, the typed decompiler literal
-  `typedI64Lit b …` lowers to `[i64.const (intSpelling b)]`. The negative branch discharges
+  `typedI64Lit b …` lowers to `[i64.const (intSpelling b)]`, at the production fuel
+  `Lower.dispatchFuel`. The proof uses only `2 ≤ Lower.dispatchFuel`. Premises:
+  * `op.desc = .neg`;
+  * empty hints `h` on the inner node and `hc` on the cast node;
+  * the `.int` leaf `typedI64Leaf b …` has `valType? = some .i64`. The negative branch discharges
   `negFits 64` by signed arithmetic (`Literal.negFits_neg`, magnitude `≤ 2⁶³`). So the minimum
   is covered by the same proof.
 * **The signed minimum, explicitly:**
