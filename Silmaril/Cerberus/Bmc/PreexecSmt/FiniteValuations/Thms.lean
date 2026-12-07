@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Defs
+public import Silmaril.Logic.BoolDomain.Thms
 import Silmaril.Proofs.Cerberus.Bmc.PreexecSmt.FiniteValuations.Correctness
 
 public section
@@ -18,6 +19,12 @@ theorem holds_iff {σ : Type} {p : Preexecution σ} (m : Metadata p) (domain : L
 theorem sat_iff {σ : Type} {p : Preexecution σ} (m : Metadata p) (domain : List σ) :
     (script m domain).Sat ↔ ∃ v ∈ domain, ∃ w : WitnessSmt.Choices (ids p).length,
       WitnessSmt.Passes (m.fixed v) w := Proofs.sat_iff m domain
+
+/-- Exhaustive over the chosen Boolean carrier, not over source executions. -/
+theorem sat_boolDomain_iff {k : Nat} {p : Preexecution (Fin k → Bool)} (m : Metadata p) :
+    (script m (Logic.boolDomain k)).Sat ↔ ∃ v : Fin k → Bool, ∃ w : WitnessSmt.Choices (ids p).length,
+      WitnessSmt.Passes (m.fixed v) w := by
+  simp only [sat_iff, Logic.mem_boolDomain, true_and]
 
 /-- With the partition check, a successful branch produces a consistent
 concrete report, regardless of the requested display and of any reported UB. -/

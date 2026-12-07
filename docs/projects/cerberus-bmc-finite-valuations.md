@@ -6,7 +6,9 @@ The [public theorems](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Th
 
 The regression uses a pre-lowered guarded read and no writers, and checks that [the finite Core body composer (#7898)](https://github.com/hiloopai/silmaril-lean/pull/7898) produces the supplied `Preexecution Bool`. The active-only domain is unsatisfiable; a model for the inactive valuation satisfies the union containing both valuations. The inactive read still has a bounded selector and a positive clock.
 
-The valuation compiler takes `Preexecution σ` at the existing interface, given metadata and a finite valuation list. It neither imports nor changes the Core composer; only the integration regression imports it. Neither source guard or SSA lowering nor valuation enumeration is implemented. The valuation choice is a semantic branch, not an additional variable in the model. Term size accumulates across valuations; this does not share CAT stages or claim external solver or source-execution equivalence.
+For a pre-execution already parameterized by `Fin k → Bool`, [`Logic.boolDomain`](../../Silmaril/Logic/BoolDomain/Thms.lean) enumerates all Boolean assignments, including the single empty assignment at `k = 0`. `FiniteValuations.sat_boolDomain_iff` removes the list-membership premise for this domain: the script is satisfiable exactly when some Boolean valuation and finite RF/clock witness pass the same base and pinned ordinary RC11 checks. A two-bit regression with a guarded read and no writer rules out both equal-bit assignments and shows satisfiability over the full domain.
+
+The compiler takes `Preexecution σ` at the existing interface, with supplied metadata. It neither imports nor changes the Core composer; only the integration regression imports it. Boolean coverage does not select a carrier from Core or SSA, establish source realizability, or imply parity with an installed enumerator or solver. The valuation choice is a semantic branch, not an additional variable in the model. Term size accumulates across valuations; this does not share CAT stages.
 
 ```sh
 lake build --wfail +Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Tests \
