@@ -57,6 +57,9 @@ inductive Rule where
   | getIntCongr (premise : Nat)
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
+  | boolHypothesis
+  | loadedCoverage (specified unspecified : Nat)
+  | dischargeNegated (premise : Nat)
   | pnviHypothesis
   | pnviTransThree (first second third : Nat)
   | pnviDisjoint (premise : Nat)
@@ -73,6 +76,9 @@ structure Row where
 
 def rule : SE → Option Rule
   | .list [.atom "hypothesis"] => some .hypothesis
+  | .list [.atom "bool-hypothesis"] => some .boolHypothesis
+  | .list [.atom "loaded-coverage", a,b] => return .loadedCoverage (← TypedOr.nat a) (← TypedOr.nat b)
+  | .list [.atom "discharge-negated", p] => .dischargeNegated <$> TypedOr.nat p
   | .list [.atom "get-int-reduce"] => some .getIntReduce
   | .list [.atom "get-int-congr", p] => .getIntCongr <$> TypedOr.nat p
   | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
@@ -210,6 +216,15 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       (localTerm : meaning ns localRef = some (notTerm (recognized x)))
       (premise : meaning ns e.entry.ref = some falseTerm)
       (result : meaning ns out = some (recognized x)) : Checked p ns prev out []
+  | loadedCoverage (s u : Parent prev) (x : SE)
+      (negativeS : meaning ns s.entry.ref = some (notTerm (recognized x)))
+      (negativeU : meaning ns u.entry.ref = some (notTerm (recognizedUnspecified x)))
+      (result : meaning ns out = some falseTerm) : Checked p ns prev out (s.entry.context ++ u.entry.context)
+  | dischargeNegated (e : Parent prev) (x : SE) (localId localRef : Nat)
+      (only : e.entry.context.eraseDups = [(localId,localRef)])
+      (localTerm : meaning ns localRef = some (notTerm x))
+      (premise : meaning ns e.entry.ref = some falseTerm)
+      (result : meaning ns out = some x) : Checked p ns prev out []
   | pnviTransThree (a b c : Parent prev) (w x y z : SE)
       (first : meaning ns a.entry.ref = some (eqTerm pnviSort w x))
       (second : meaning ns b.entry.ref = some (eqTerm pnviSort x y))
@@ -239,9 +254,9 @@ def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
   | .hyp .. | .rewriteTrue .. | .getIntReduce .. => []
   | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e ..
-  | .pnviDisjoint e .. | .dischargeNot e .. => [e.ordinal]
+  | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. => [e.ordinal]
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
-  | .conflict e f .. | .mp e f .. => [e.ordinal,f.ordinal]
+  | .conflict e f .. | .mp e f .. | .loadedCoverage e f .. => [e.ordinal,f.ordinal]
   | .propositional ps .. => ps.map fun e => e.parent.ordinal
 
 def Checked.directSources {p ns prev out ctx} : Checked p ns prev out ctx → List Asserted.Source
@@ -259,6 +274,34 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
   let out := r.conclusion
   guard (r.ordinal > 0 && r.ordinal < a.proofNodes && (prev.lookup r.ordinal).isNone)
   match r.rule with
+  | .boolHypothesis =>
+      let _ ← meaning ns out
+      return ⟨_, .hyp r.ordinal⟩
+  | .loadedCoverage i j => do
+      let s ← parent prev i
+      let u ← parent prev j
+      let sn ← ns[s.entry.ref]?
+      let un ← ns[u.entry.ref]?
+      let [si] := sn.kids | none
+      let [ui] := un.kids | none
+      let sp ← recognizer ns si
+      let up ← ns[ui]?
+      guard (up.key == unspecifiedRecognizer && up.ty == boolSort && up.kids == [sp.operandRef])
+      if h : meaning ns s.entry.ref = some (notTerm (recognized sp.operand)) ∧
+          meaning ns u.entry.ref = some (notTerm (recognizedUnspecified sp.operand)) ∧
+          meaning ns out = some falseTerm then
+        some ⟨_, .loadedCoverage s u sp.operand h.1 h.2.1 h.2.2⟩
+      else none
+  | .dischargeNegated i => do
+      let e ← parent prev i
+      let [(n,ref)] := e.entry.context.eraseDups | none
+      let neg ← ns[ref]?
+      guard (neg.kids == [out])
+      let x ← meaning ns out
+      if h : e.entry.context.eraseDups = [(n,ref)] ∧ meaning ns ref = some (notTerm x) ∧
+          meaning ns e.entry.ref = some falseTerm ∧ meaning ns out = some x then
+        some ⟨[], .dischargeNegated e x n ref h.1 h.2.1 h.2.2.1 h.2.2.2⟩
+      else none
   | .pnviHypothesis => do
       let q ← equality ns r.conclusion
       guard (q.sort == pnviSort && q.left == pnviNullTerm)

@@ -120,6 +120,9 @@ it, `BY ONLY` and `USE ONLY` forget the uncited ones). The front end already app
 leaf's citations; `checkLeafWith` reads it as the citation it stands for
 (`LeafPolicy.useCitations`), and compares the selection as for every leaf. Any other `USE`d fact
 is not retained and still gives `Error.selection`, and under `ONLY` nothing is retained.
+`LeafScope.LeafPolicy.or` composes policies: under `LeafPolicy.had.or .namedHad`, with
+`exactHave`, one proof mixes exact unnamed and named `HAVE` cuts, each continuation read with
+its own rule (`MixedHave.Examples`).
 
 TLAPS reads more facts under plain `BY` (the theorem's hypotheses, module assumptions and
 `USE`d facts; TLA+2 §7.3, tlapm `Proof.Gen`). The client's obligation has a subset of those

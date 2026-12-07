@@ -33,9 +33,16 @@ At the decompiler's own tree `i = e.wax`, the source premises hold for trees wit
 production resolution and Core projection (`resolveToCore_treeLowered`): `RoundTrip.compileCore`
 of the tree's AST returns `treeMod t (e.code t)`.
 
+**Unconditional at the decompiler's tree.** `lowerModule_treeAst` and `compileCore_treeAst`
+discharge `hel`, `hty` and `hd` for every rotation-free tree of depth at most `99999`. They use the
+elaboration lane's `elabFuncWith_shaped_typedInt` (`OpTreeElabTypedEntry`) at `funcStep`'s
+exact configuration, environment, location, parameter names and `TypeInfo` (with `sideRemap`
+cleared), with `c = 3`. Its lowering half is `mapM_typedAt_entry_code` (`OpTreeCode`), through
+`lowerModule_treeAst_wax_of`.
+
 **Boundary.**
-* `hel`, `hty` and `hd` are premises. Nothing here proves that elaboration succeeds or computes
-  its store.
+* In the `_of` forms, `hel`, `hty` and `hd` are premises. The unconditional forms take them from
+  the elaboration lane's theorems, which are reused and not restated.
 * The conclusions are about the AST itself. There is no `SameUpToLoc` quantifier, so
   `Task.lowerTree` is not discharged.
 * Trees with `rotl`/`rotr` are excluded from the `e.wax` forms, which use `OpTree.NoRot`. -/
@@ -88,5 +95,19 @@ theorem compileCore_treeAst_of (t : Silmaril.Wasm.IntType) (e : OpTree) (c : Nat
     RoundTrip.compileCore (treeAst t e) = .ok (treeMod t (e.code t)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.TreeLowerComposeP.compileCore_treeAst_of
     t e c store hr hel hd hty
+
+/-- **Production lowering of the decompiler's tree AST**, with no premises beyond the profile:
+rotation-free and of depth at most `99999`. -/
+theorem lowerModule_treeAst (t : Silmaril.Wasm.IntType) (e : OpTree) (hr : e.NoRot)
+    (hd : e.depth ≤ 99999) :
+    Lower.lowerModule (treeAst t e) = .ok (treeLowered t e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.TreeLowerComposeP.lowerModule_treeAst t e hr hd
+
+/-- **Lower, resolve and project** the decompiler's tree AST, with no premises beyond the profile.
+-/
+theorem compileCore_treeAst (t : Silmaril.Wasm.IntType) (e : OpTree) (hr : e.NoRot)
+    (hd : e.depth ≤ 99999) :
+    RoundTrip.compileCore (treeAst t e) = .ok (treeMod t (e.code t)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.TreeLowerComposeP.compileCore_treeAst t e hr hd
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

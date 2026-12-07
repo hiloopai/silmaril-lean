@@ -165,6 +165,10 @@ same exact obligation (`Steps.Statement.valid_of_exactHave`, `Profile.toProofWit
 `LeafScope.LeafPolicy.namedHad`, plain `BY` is also read in a named `HAVE` continuation, where
 `F` (`Origin.namedHad`) is used only when `<n>l` is cited or actively `USE`d
 (`Steps.Statement.valid_of_namedHad`, `LeafScope.mem_usableFacts_using`).
+`LeafScope.LeafPolicy.or` composes policies without widening either (`LeafScope.reads_or`,
+`LeafScope.retained_or`), so one proof can mix exact unnamed and named `HAVE` cuts, each
+continuation with its own rule
+([mixed example](../../Silmaril/ProofFormats/TLA/Integer/MixedHave/Examples.lean)).
 `Integer.not_valid_of_assignment` refutes an admitted obligation from a kernel-evaluated
 assignment.
 [Typed encoding](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)

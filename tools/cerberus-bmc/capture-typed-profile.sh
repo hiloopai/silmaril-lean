@@ -21,6 +21,7 @@ psc_dependencies=false
 psc_fence_dependencies=false
 common_co=false
 primitive_order=false
+hb_export=false
 eco_rows=false
 cat_probes=false
 enumerator=false
@@ -39,7 +40,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -52,11 +53,12 @@ case ${1:-} in
     case $1 in --return|--admission|--hb-projection) return_join=true ;; esac
     case $1 in --admission|--hb-projection) admission=true ;; esac
     case $1 in
-      --eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order)
+      --eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export)
         eco_rows=true; hb_rows=true; coh_coverage=true; enumerator=true
         projected=true; return_join=true; admission=true
         [[ $1 == --eco-rows ]] || hb_projection=true
-        [[ $1 != --primitive-order ]] || primitive_order=true
+        [[ $1 != --hb-export ]] || hb_export=true
+        if [[ $1 == --primitive-order ]] || $hb_export; then primitive_order=true; fi
         if [[ $1 == --common-co ]] || $primitive_order; then common_co=true; fi
         if [[ $1 == --psc-fence-dependencies ]] || $common_co; then psc_fence_dependencies=true; fi
         if [[ $1 == --psc-dependencies ]] || $psc_fence_dependencies; then psc_dependencies=true; fi
@@ -66,7 +68,7 @@ case ${1:-} in
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -91,6 +93,10 @@ if $branch; then
   if $pointer_support; then
     pointer_patch="$root/tools/cerberus-bmc/pointer-support-v1.patch"
     (cd "$checkout"; cp --parents -- backend/bmc/{bmc_conc,bmc_incremental}.ml "$scratch")
+    if $hb_export; then
+      hb_export_patch="$root/tools/cerberus-bmc/hb-export-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$hb_export_patch")
+    fi
     if $primitive_order; then
       primitive_order_patch="$root/tools/cerberus-bmc/primitive-order-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$primitive_order_patch")
@@ -238,6 +244,7 @@ if $psc_dependencies; then
   if $psc_fence_dependencies; then patches+=("$psc_fence_patch"); fi
   if $common_co; then patches+=("$common_co_patch"); fi
   if $primitive_order; then patches+=("$primitive_order_patch"); fi
+  if $hb_export; then patches+=("$hb_export_patch"); fi
   # Same patched executable, but only the bounded PSC term and queue slice.
   ordinary_verdicts=false; eco_rows=false; hb_projection=false; hb_rows=false; coh_coverage=false
   projected=false; return_join=false; admission=false
@@ -272,8 +279,9 @@ if $cat_probes; then
   export SILMARIL_BMC_CAT_SOURCE_PROBE=cat-probes.txt
 fi
 unset SILMARIL_BMC_COH_ALL_DIAGONALS SILMARIL_BMC_HB_ROWS SILMARIL_BMC_HB_READOUT SILMARIL_BMC_ECO_ROWS
-unset SILMARIL_BMC_VERDICT_READOUT SILMARIL_BMC_PSC_DEPENDENCIES SILMARIL_BMC_PSC_FENCE_DEPENDENCIES SILMARIL_BMC_COMMON_CO SILMARIL_BMC_PRIMITIVE_ORDER
-if $primitive_order; then export SILMARIL_BMC_PRIMITIVE_ORDER=1
+unset SILMARIL_BMC_VERDICT_READOUT SILMARIL_BMC_PSC_DEPENDENCIES SILMARIL_BMC_PSC_FENCE_DEPENDENCIES SILMARIL_BMC_COMMON_CO SILMARIL_BMC_PRIMITIVE_ORDER SILMARIL_BMC_HB_EXPORT
+if $hb_export; then export SILMARIL_BMC_HB_EXPORT=1 SILMARIL_BMC_HB_ROWS=1 SILMARIL_BMC_COH_ALL_DIAGONALS=1
+elif $primitive_order; then export SILMARIL_BMC_PRIMITIVE_ORDER=1
 elif $common_co; then export SILMARIL_BMC_COMMON_CO=1
 elif $psc_fence_dependencies; then export SILMARIL_BMC_PSC_FENCE_DEPENDENCIES=1
 elif $psc_dependencies; then export SILMARIL_BMC_PSC_DEPENDENCIES=1; fi
@@ -395,7 +403,8 @@ if $cat_source; then
   if $hb_rows; then cat_fixture=global-reader-branch-hb-rows-v1.sexp; fi
   if $eco_rows; then cat_fixture=global-reader-branch-eco-rows-v1.sexp; fi
   if $ordinary_verdicts; then cat_fixture=global-reader-branch-verdict-cat-source-v1.sexp; fi
-  if $primitive_order; then cat_fixture=global-reader-branch-primitive-order-cat-source-v1.sexp
+  if $hb_export; then cat_fixture=global-reader-branch-hb-export-cat-source-v1.sexp
+  elif $primitive_order; then cat_fixture=global-reader-branch-primitive-order-cat-source-v1.sexp
   elif $common_co; then cat_fixture=global-reader-branch-common-co-cat-source-v1.sexp
   elif $psc_fence_dependencies; then cat_fixture=global-reader-branch-psc-fence-dependencies-cat-source-v1.sexp
   elif $psc_dependencies; then cat_fixture=global-reader-branch-psc-dependencies-cat-source-v1.sexp; fi
@@ -423,7 +432,8 @@ if $hb_projection; then
   cmp -- hb-readouts.txt "$root/tests/cerberus/fixtures/$hb_fixture"
 fi
 if $eco_rows; then model_fixture_prefix=global-reader-branch-eco-; fi
-if $primitive_order; then model_fixture_prefix=global-reader-branch-primitive-order-
+if $hb_export; then model_fixture_prefix=global-reader-branch-hb-export-
+elif $primitive_order; then model_fixture_prefix=global-reader-branch-primitive-order-
 elif $common_co; then model_fixture_prefix=global-reader-branch-common-co-
 elif $psc_fence_dependencies; then model_fixture_prefix=global-reader-branch-psc-fence-dependencies-
 elif $psc_dependencies; then model_fixture_prefix=global-reader-branch-psc-dependencies-; fi

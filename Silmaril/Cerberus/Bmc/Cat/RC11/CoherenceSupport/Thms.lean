@@ -29,6 +29,8 @@ theorem CoherenceSupport.atomic2_eq (h : CoherenceSupport e x y) (a b : Fin n) :
 theorem CoherenceSupport.sbRf_eq (h : CoherenceSupport e x y) (a b : Fin n) :
     sbRf x a b = sbRf y (e a) (e b) := sbRfReindex h a b
 
+theorem exported_hb_eq (η : Env n) : exportedHb η = (matrix η "hb").guard η.active := exportHb η
+
 theorem hb_plus (η : Env n) : matrix η "hb" =
     (Matrix.guard (fun a b => matrix η "sb" a b || matrix η "sw" a b) η.active).plus := hbPlus η
 

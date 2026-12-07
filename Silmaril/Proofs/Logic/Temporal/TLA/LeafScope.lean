@@ -155,6 +155,46 @@ theorem reads_namedHad {only : Bool} {scope : List Origin} :
     · exact .inl h
     · exact .inr ⟨_, member, rfl⟩
 
+theorem reads_or (p q : LeafPolicy) (only : Bool) (scope : List Origin) :
+    (p.or q).reads only scope = (p.reads only scope || q.reads only scope) := by
+  cases only
+  · simp only [LeafPolicy.reads, LeafPolicy.or, Bool.false_or]
+    induction scope with
+    | nil => rfl
+    | cons origin scope ih =>
+      simp only [List.any_cons, ih]
+      cases p.plainWith origin <;> cases q.plainWith origin <;> simp
+  · rfl
+
+theorem retained_or (p q : LeafPolicy) (origin : Origin) :
+    (p.or q).retained origin = (p.retained origin).or (q.retained origin) := by
+  cases origin with
+  | namedHad level label =>
+    simp only [LeafPolicy.retained, LeafPolicy.or]
+    rcases Bool.eq_false_or_eq_true (p.plainWith (.namedHad level label)) with hp | hp <;>
+      rcases Bool.eq_false_or_eq_true (q.plainWith (.namedHad level label)) with hq | hq <;>
+      simp [hp, hq]
+  | domain | hypothesis _ | assumption _ | step _ _ | sufficient | assumed | condition _ _
+  | branch _ _ | antecedent | had => rfl
+
+theorem reads_had_or_namedHad {only : Bool} {scope : List Origin} :
+    (LeafPolicy.had.or .namedHad).reads only scope = true ↔
+      only = true ∨ .had ∈ scope ∨ ∃ level label, .namedHad level label ∈ scope := by
+  rw [reads_or, Bool.or_eq_true]
+  have had : LeafPolicy.had.reads only scope = true ↔ only = true ∨ .had ∈ scope := by
+    simp [LeafPolicy.reads, LeafPolicy.had]
+  rw [had, reads_namedHad]
+  constructor
+  · rintro ((h | h) | (h | h))
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inl h
+    · exact .inr (.inr h)
+  · rintro (h | h | h)
+    · exact .inl (.inl h)
+    · exact .inl (.inr h)
+    · exact .inr (.inr h)
+
 theorem useCitations_earlier {α : Type} (origin : α → Origin) (only : Bool) (used : List α) :
     [LeafPolicy.byOnly, .sufficient, .sequent, .had].all
       (·.useCitations origin only used = []) := by

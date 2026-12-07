@@ -1228,6 +1228,85 @@ discriminating proof (`F = x + 1 <= y /\ ~flag`) with a plain continuation:
 lake build --wfail +Silmaril.ProofFormats.TLA.Integer.NamedHave.Audits
 ```
 
+**Unnamed and named `HAVE` cuts in one proof (opt-in).** No earlier policy reads both plain
+continuations. `LeafPolicy.had` reads plain `BY` only where an unnamed `HAVE` formula is in
+scope, keeps a named step's formula as `Origin.step` and retains no `USE`d fact.
+`LeafPolicy.namedHad` reads plain `BY` only where a named `HAVE` formula is in scope.
+`LeafScope.LeafPolicy.or p q` composes two policies. It reads exactly the leaves that `p` or
+`q` reads (`reads_or`) and retains exactly the `USE`d facts that one of them retains
+(`retained_or`). So `LeafPolicy.had.or .namedHad` reads plain `BY` only in a scope with an
+unnamed or a named `HAVE` formula (`reads_had_or_namedHad`). Each formula keeps its own rule:
+the unnamed one is visible and dropped by `ONLY`; the named one is used only when cited or
+actively `USE`d. No existing policy, tree, adapter rule or obligation changes. The composed
+policy is used with `Profile.toProofWith … (exactHave := true)`.
+
+[The examples](../../Silmaril/ProofFormats/TLA/Integer/MixedHave/Examples.lean) use
+consecutive and nested cuts:
+
+```
+<1>1. x < y => flag                         <1>1. x < y => flag
+  <2> HAVE x + 1 <= y /\ ~flag                <2>h. HAVE x + 1 <= y /\ ~flag
+  <2> QED BY Gap!Upper, Width, Small          <2>1. x < y => flag
+<1>2. x < y => flag                             <3> HAVE x + 1 <= y /\ ~flag
+  <2>h. HAVE x + 1 <= y /\ ~flag                <3> QED BY Gap!Upper, Width, Small
+  <2> USE <2>h                                <2> USE <2>h
+  <2> QED BY Gap!Upper, Width, Small          <2> QED BY Gap!Upper, Width, Small
+<1> QED BY ONLY <1>1, Gap!Lower             <1> QED BY ONLY <1>1, Gap!Lower
+```
+
+- **Certified.** Each proof has five leaves. Their obligations are those of
+  `ExactHave.Examples` (implicit proofs, continuations, `QED`), so that evidence is transferred
+  (`consecutive_gap`, `nested_gap`). `<1>2` and `<2>1` are checked, but nothing cites them.
+- **One fact per leaf.** In each proof, one plain leaf selects the unnamed formula
+  (`Origin.had`) and the other the named one (`Origin.namedHad 2 "h"`). Each selection is the
+  refuted `absent` selection of `NamedHave.Plain.Examples` plus that one fact
+  (`consecutive_usable`, `consecutive_dependence`). The named formula is in scope but not
+  usable at the nested unnamed leaf; the unnamed formula is never in the named block's scope.
+- **Without the fact.** These have the `absent` obligation, which `d = 1, x = y = 0,
+  flag = FALSE` refutes in Lean (`invalid_of_absent`):
+  - `BY ONLY` in the unnamed block (`onlyUnnamed_invalid`);
+  - no `USE <2>h` (`unused_invalid`);
+  - `USE` then `HIDE` (`hidden_invalid`);
+  - `USE` then `BY ONLY` (`usedOnly_invalid`);
+  - an uncited labelled step in the named block (`labelled_invalid`).
+
+  Citing `<2>h` after the `HIDE` gives the certified obligations back.
+- **Refused, not weakened.**
+  - A `USE`d ordinary step, earlier step or module assumption gives `Error.selection`.
+  - A labelled step in place of the unnamed `HAVE`, and a plain `<1> QED`, have no `HAVE`
+    formula in scope and give `Error.status`.
+  - Each of the five earlier policies refuses the consecutive proof.
+  - Without `exactHave`, the unnamed implicit proof is `ExactHave.Examples`' refuted stronger
+    leaf.
+- **Nesting.** `LeafPolicy.namedHad` alone already reads the nested proof, with the same
+  obligations, because the unnamed cut's plain leaf is in the named formula's scope.
+  `LeafPolicy.had` refuses it. A `USE <2>h` before `<2>1` reaches the nested leaf, as in
+  tlapm, which then selects both formulas.
+
+**Reference comparison.** `tests/semantics/tla-have-scope/check.py` runs the pinned tlapm
+(`290e5f01`, an accepted archive of [the pinned tools](tla-instance-theorems.md#pinned-tools))
+with `-N --printallobs` on a mirror of each of 13 sources. It compares the visible facts of every
+leaf's obligation with the client's selection. It also runs the backends: they prove both
+mixed proofs and do not prove the leaf without `USE`.
+
+tlapm rejects citations of theorem hypotheses and makes all of them visible. So the mirror
+drops the hypotheses no leaf cites and keeps `Upper` unlabelled; a leaf that cites
+`Gap!Upper` sees it in tlapm, except under `ONLY`.
+
+tlapm agrees on each point:
+- the unnamed formula is visible after its step and dropped by `ONLY`;
+- `<2>h` is used only when cited or `USE`d, and `HIDE` and `ONLY` revoke the `USE`;
+- neither formula leaves its block;
+- uncited labelled steps and module assumptions are not used;
+- a `USE` before a nested step reaches its proof.
+
+Where tlapm uses a `USE`d ordinary step or assumption, the client refuses the leaf.
+
+```sh
+lake build --wfail +Silmaril.ProofFormats.TLA.Integer.ExactHave.Audits
+python3 -I tests/semantics/tla-have-scope/check.py --tlapm-archive PATH
+```
+
 **What is still open.** The profile supplies an import map, a lowering signature and
 theorem-level `NEW` domains for one theorem. The integer client certifies leaves, labelled
 assertion steps, unnamed `SUFFICES F` steps, unnamed `SUFFICES ASSUME H PROVE F` steps
@@ -1239,7 +1318,8 @@ exact obligation) and named `HAVE F` steps on such a goal with a decided `F`. Th
   of a `HAVE` block, `OBVIOUS`, named `SUFFICES`, `SUFFICES ASSUME … PROVE` with `NEW`,
   labels, boxes or several assumptions, an undecided assumption, `CASE` condition or `HAVE`
   antecedent, an undecided named `HAVE` formula, plain `BY` in a named `HAVE` continuation
-  outside `LeafPolicy.namedHad`, plain `BY` after a `USE` of any other fact, unnamed `CASE`,
+  under a policy that does not name `Origin.namedHad` (`LeafPolicy.namedHad`, alone or composed
+  with `LeafPolicy.or`), plain `BY` after a `USE` of any other fact, unnamed `CASE`,
   `TAKE`, `WITNESS` and `PICK` under a profile.
   `resolveProof` takes a `noPrimitives` goal
   lowering, and each of these steps needs a backend rule with its own soundness proof (cut,

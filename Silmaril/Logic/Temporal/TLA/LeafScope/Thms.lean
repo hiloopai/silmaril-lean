@@ -39,6 +39,10 @@ fact:
   or a `SUFFICES ASSUME … PROVE` assumption (`reads_sequent`), and `LeafPolicy.had` only in a
   scope with the formula of an unnamed `HAVE` step (`reads_had`), and `LeafPolicy.namedHad`
   only in a scope with the formula of a named `HAVE` step (`reads_namedHad`);
+* `LeafPolicy.or p q` reads exactly the leaves `p` or `q` reads (`reads_or`) and retains
+  exactly the `USE`d facts `p` or `q` retains (`retained_or`): composing policies widens
+  neither, and `LeafPolicy.had.or .namedHad` reads plain `BY` only in a scope with the formula
+  of an unnamed or a named `HAVE` step (`reads_had_or_namedHad`);
 * when `checkCitations` succeeds, every citation names exactly one fact
   (`checkCitations_ok`), so no citation is dropped or resolved by choice;
 * `select` draws only from the citations and the given scope (`mem_select`), and under
@@ -173,6 +177,19 @@ theorem reads_namedHad {only : Bool} {scope : List Origin} :
       only = true ∨ ∃ level label, .namedHad level label ∈ scope :=
   Proofs.Logic.Temporal.TLA.LeafScope.reads_namedHad
 
+/-- Composing two policies reads exactly the leaves one of them reads: `LeafPolicy.or` adds
+no leaf that neither policy reads, and changes neither policy. -/
+theorem reads_or (p q : LeafPolicy) (only : Bool) (scope : List Origin) :
+    (p.or q).reads only scope = (p.reads only scope || q.reads only scope) :=
+  Proofs.Logic.Temporal.TLA.LeafScope.reads_or p q only scope
+
+/-- `LeafPolicy.had.or .namedHad` reads plain `BY` exactly in a scope with the formula of an
+unnamed or of a named `HAVE` step. -/
+theorem reads_had_or_namedHad {only : Bool} {scope : List Origin} :
+    (LeafPolicy.had.or .namedHad).reads only scope = true ↔
+      only = true ∨ .had ∈ scope ∨ ∃ level label, .namedHad level label ∈ scope :=
+  Proofs.Logic.Temporal.TLA.LeafScope.reads_had_or_namedHad
+
 /-! ### `USE`d facts at a plain leaf -/
 
 /-- A policy retains a `USE`d fact only as the citation of the formula of a named `HAVE` step,
@@ -182,6 +199,11 @@ theorem retained_eq_some {policy : LeafPolicy} {origin : Origin} {citation : Cit
     ∃ level label, origin = .namedHad level label ∧ policy.plainWith origin = true ∧
       citation = .namedHad level label :=
   Proofs.Logic.Temporal.TLA.LeafScope.retained_eq_some h
+
+/-- Composing two policies retains exactly the `USE`d facts one of them retains. -/
+theorem retained_or (p q : LeafPolicy) (origin : Origin) :
+    (p.or q).retained origin = (p.retained origin).or (q.retained origin) :=
+  Proofs.Logic.Temporal.TLA.LeafScope.retained_or p q origin
 
 /-- `ONLY` ignores every uncited `USE`d fact. -/
 theorem useCitations_only {α : Type} (policy : LeafPolicy) (origin : α → Origin)

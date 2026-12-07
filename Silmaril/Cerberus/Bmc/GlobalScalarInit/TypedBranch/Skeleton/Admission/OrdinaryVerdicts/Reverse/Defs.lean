@@ -20,6 +20,7 @@ structure Extension where
   ordinary : String → Option (Matrix Branch.Rows)
   po : Matrix Branch.Rows
   asw : Matrix Branch.Rows
+  hbExport : Matrix Branch.Rows
   noThinAirClock : V → Int
   /-- Supplied separately by a source CO-clock interpretation, never by the readout. -/
   coClock : V → Option Int := fun _ => none
@@ -40,6 +41,7 @@ def build {n : Nat} (η : Env n) (e : V ≃ Fin n) (inverse : Fin n → Fin n) :
     ordinary := fun key => (bs.lookup (.ordinary key)).map (fun m a b => m (e a) (e b))
     po := fun a b => η.rel .po (e a) (e b)
     asw := fun a b => η.rel .asw (e a) (e b)
+    hbExport := fun a b => ((bs.lookup .hb).getD (fun _ _ => false)) (e a) (e b)
     noThinAirClock := fun a => rank (e a) }
 
 def bindingNames : List (String × String) :=
@@ -82,6 +84,7 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
         if nm == wireName "same_loc!154" then return .bool (x.loc a b)
         else if nm == wireName "po!152" then return .bool (x.po a b)
         else if nm == wireName "asw!151" then return .bool (x.asw a b)
+        else if nm == wireName "hb!145" then return .bool (x.hbExport a b)
         else none
   | "uninterpreted", _ => none
   | "constructor", [] =>

@@ -300,6 +300,14 @@ usable when the leaf cites `<n>l` or an active `USE <n>l` made it usable (`retai
 never otherwise; `ONLY` keeps it only when cited. -/
 def LeafPolicy.namedHad : LeafPolicy := ⟨fun | .namedHad .. => true | _ => false⟩
 
+/-- Plain `BY` where either policy reads it: at an origin that `p` or `q` names. It changes
+neither policy and names no origin that neither names, so it reads exactly the leaves one of
+them reads (`reads_or`) and retains exactly the `USE`d facts one of them retains
+(`retained_or`). For example `LeafPolicy.had.or .namedHad` reads plain `BY` after an unnamed
+and after a named `HAVE` step, each with its own rule. -/
+def LeafPolicy.or (p q : LeafPolicy) : LeafPolicy :=
+  ⟨fun origin => p.plainWith origin || q.plainWith origin⟩
+
 /-- A leaf with this `ONLY` flag, in a scope with these origins, is read. -/
 def LeafPolicy.reads (policy : LeafPolicy) (only : Bool) (scope : List Origin) : Bool :=
   only || scope.any policy.plainWith

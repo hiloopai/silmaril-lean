@@ -1,0 +1,44 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -529,8 +529,21 @@
+       let base_has e = Stdlib.Option.is_some (lookup e) in
+       let scope = ref false and prop = ref false in
+       let accessor_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_ACCESSOR_CUT" = Some "1" in
+       let pnvi_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_CUT" = Some "1" in
++      let coverage_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_LOADED_COVERAGE_CUT" = Some "1" in
++      let unary_not e = if op e Z3enums.OP_NOT then match Expr.get_args e with
++        | [x] -> Some x | _ -> None else None in
++      let two_negative_testers first second =
++        match unary_not first, unary_not second with
++        | Some f, Some s -> (match Expr.get_args f, Expr.get_args s with
++          | [x], [y] when Expr.equal x y && base_has f && base_has s ->
++              (match Datatype.get_recognizers (Expr.get_sort x) with
++               | [specified;unspecified] -> FuncDecl.equal specified (Expr.get_func_decl f) &&
++                   FuncDecl.equal unspecified (Expr.get_func_decl s)
++               | _ -> false)
++          | _ -> false)
++        | _ -> false in
+       let pnvi_ctors = lazy (match List.nth_opt p.queue 172 with
+         | Some q -> (match eq q with
+           | Some (_,r) when op r Z3enums.OP_DT_CONSTRUCTOR ->
+               let s = Expr.get_sort r in
+@@ -688,8 +701,19 @@
+                       (match accept p, Expr.get_args c with
+                        | Some (1282,t), [_] when Boolean.is_false t && op c Z3enums.OP_NOT ->
+                            Some "(discharge-not 1282)"
+                        | _ -> None)
++                  | Z3enums.OP_PR_HYPOTHESIS, [] when coverage_cut && !prop && ord = 1275 ->
++                      (match unary_not c with Some _ -> Some "(bool-hypothesis)" | None -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [p;q] when coverage_cut && !prop && ord = 1272 ->
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), accept p, accept q with
++                       | [FuncDecl.Parameter.P_Sym s], Some (1273,f), Some (1276,u)
++                         when Z3.Symbol.to_string s = "datatype" && Boolean.is_false c && two_negative_testers f u ->
++                           Some "(loaded-coverage 1273 1276)"
++                       | _ -> None)
++                  | Z3enums.OP_PR_LEMMA, [p] when coverage_cut && !prop && ord = 1271 ->
++                      (match accept p with Some (1272,f) when Boolean.is_false f -> Some "(discharge-negated 1272)"
++                       | _ -> None)
+                   | Z3enums.OP_PR_HYPOTHESIS, [] when !scope -> Some "(hypothesis)"
+                   | Z3enums.OP_PR_MONOTONICITY, [p] when !scope -> one "recognizer-congr" p
+                   | Z3enums.OP_PR_TH_LEMMA, [hyp;known] when !scope ->
+                       (match FuncDecl.get_parameters (Expr.get_func_decl e) with

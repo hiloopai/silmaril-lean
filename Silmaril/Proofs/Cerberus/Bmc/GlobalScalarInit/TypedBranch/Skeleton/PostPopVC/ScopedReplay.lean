@@ -152,6 +152,27 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
         subst pair
         exact ⟨_,localTerm,(negate m _).mpr neg⟩
       exact at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
+  | loadedCoverage s u x hs hu _ =>
+      have sFalse := (negate m _).mp (at_parent prior inputs s (by simp [Scoped.Checked.parents])
+        (left_ctx local_) hs)
+      have uFalse := (negate m _).mp (at_parent prior inputs u (by simp [Scoped.Checked.parents])
+        (right_ctx local_) hu)
+      change ¬ (loadedDenote m x).isSpecified = true at sFalse
+      change ¬ (loadedDenote m x).isSpecified = false at uFalse
+      cases h : (loadedDenote m x).isSpecified
+      · exact (uFalse h).elim
+      · exact (sFalse h).elim
+  | dischargeNegated e x localId localRef only localTerm hp hr =>
+      refine ⟨_,hr,?_⟩
+      by_contra neg
+      have loc : Context.Holds ns m e.entry.context := by
+        intro pair he
+        have hd : pair ∈ e.entry.context.eraseDups := List.mem_eraseDups.mpr he
+        rw [only] at hd
+        have eq : pair = (localId,localRef) := by simpa using hd
+        subst pair
+        exact ⟨_,localTerm,(negate m _).mpr neg⟩
+      exact at_parent prior inputs e (by simp [Scoped.Checked.parents]) loc hp
   | pnviTransThree a b c w x y z ha hb hc hr =>
       have h₁ := (pnvi_eq m _ _).mp (at_parent prior inputs a (by simp [Scoped.Checked.parents])
         (left_ctx (left_ctx local_)) ha)
