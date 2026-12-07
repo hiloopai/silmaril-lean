@@ -21,9 +21,13 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeWaxLex.Thms
 * `csrcToks_head`, `csrcToks_quiet`, `cfield`, `chint`: the instance for constant trees, using
   #8828's cursor `cexpr_srcToks`. A spelling contains only digits and `-`
   (`intSpelling_chars`), so it is none of the block or indirect-call keywords (`spelling_quiet`).
-* `cprovisional_eq`, `cfields_val`, `crefined_eq`, `cordered`, `cstartCount`: `module?` runs both
-  passes in the shared `passCtx t`, as for operator trees.
-* `cmodule`, `cparseCanonical`, `cparseSupported`: the composition, with #8806's `bind_of_val`.
+* `cprovisional_eq`, `cfields_val`, `crefined_eq`: `module?` runs both passes in the shared
+  `passCtx t`, as for operator trees.
+* `field_eq_gen`, `fields_gen_val`, `provisional_gen`, `refined_gen`, `ordered_gen`,
+  `startCount_gen`, `moduleFields_gen`, `module_gen`, `parseCanonical_gen`, `parseSupported_gen`:
+  `module?` and `parseSupported?` on `oneFuncWaxTree t xs`, for any body behind the interface
+  (`hh`, `hq`, `hx`), with #8806's `bind_of_val`.
+* `cmodule`, `cparseCanonical`, `cparseSupported`: their constant-tree instances.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField
@@ -116,6 +120,105 @@ theorem hint_gen (R : IdCtx) (t : IntType) (xs : List SExp) (hh : ∃ a r, xs = 
   have hi : Source.headed "import" (.atom a) = false := rfl
   simp only [Source.signatureHeader, funcHeader, Source.syntaxTypeHints, hi, hq',
     Bool.false_eq_true, ite_false, Option.isNone_some, List.nil_append]
+
+/-! ## `module?` and `parseSupported?`, for any body behind the interface
+
+The body enters only through three facts: it starts with an atom (`hh`), every token is quiet
+(`hq`, no signature hints), and the production cursor reads it as `cd` in the parameters'
+context (`hx`). -/
+
+theorem field_eq_gen (t : IntType) (xs : List SExp) (cd : List Instr)
+    (hh : ∃ a r, xs = .atom a :: r)
+    (hx : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] →
+      (Source.expr? J xs).map Subtype.val = some cd) :
+    ∃ p, Source.field? (passCtx t) (listOf (waxFuncHead t ++ xs)) =
+      some ⟨(oneFuncDecls cd, { funcs := [some "f_0"] }, []), p⟩ := by
+  obtain ⟨⟨_, p⟩, h, hv⟩ := Option.map_eq_some_iff.mp
+    (field_gen (passCtx t) [] t xs cd hh hx rfl rfl rfl (passCtx_locals_ok t))
+  cases hv
+  exact ⟨p, h⟩
+
+theorem fields_gen_val (I : IdCtx) (t : IntType) (xs : List SExp) (cd : List Instr)
+    (hh : ∃ a r, xs = .atom a :: r)
+    (hx : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] →
+      (Source.expr? J xs).map Subtype.val = some cd)
+    (fs : List SExp) (hI : I = passCtx t) (hfs : fs = oneFuncFields t xs) :
+    (Source.mapCertified (Source.field? I) fs).map Subtype.val = some (oneFuncPassOuts t cd) := by
+  subst hI hfs
+  obtain ⟨p, hp⟩ := field_eq_gen t xs cd hh hx
+  exact mapCertified_pair _ _ _ _ _ (by rw [field_type_eq]; rfl) (by rw [hp]; rfl)
+
+theorem provisional_gen (t : IntType) (xs : List SExp) (hh : ∃ a r, xs = .atom a :: r)
+    (hq : ∀ x ∈ xs, Quiet x) :
+    IdCtx.concat ((List.map (Source.fieldHintAt
+        { types := (oneFuncFields t xs).flatMap Source.rawTypeNames }) (oneFuncFields t xs)).map
+          Prod.fst) ++
+      implicitCtx (implicitTypes (IdCtx.concat ((List.map (Source.fieldHintAt
+        { types := (oneFuncFields t xs).flatMap Source.rawTypeNames }) (oneFuncFields t xs)).map
+          Prod.fst)).typedefs
+        ((List.map (Source.fieldHintAt
+          { types := (oneFuncFields t xs).flatMap Source.rawTypeNames }) (oneFuncFields t xs)).flatMap
+            Prod.snd)) = passCtx t := by
+  simp only [oneFuncFields, List.map_cons, List.map_nil, hint_type, hint_gen _ t xs hh hq,
+    List.flatMap_cons, List.flatMap_nil, List.append_nil, implicitTypes_nil]
+  rfl
+
+theorem refined_gen (t : IntType) (cd : List Instr) :
+    IdCtx.concat ((oneFuncPassOuts t cd).map (·.2.1)) ++
+      implicitCtx (implicitTypes (IdCtx.concat ((oneFuncPassOuts t cd).map (·.2.1))).typedefs
+        ((oneFuncPassOuts t cd).flatMap (·.2.2))) = passCtx t := rfl
+
+theorem ordered_gen (t : IntType) (cd : List Instr) :
+    Source.orderedAfter false ((oneFuncPassOuts t cd).flatMap (·.1)) = true := rfl
+
+theorem startCount_gen (t : IntType) (cd : List Instr) :
+    startCount ((oneFuncPassOuts t cd).flatMap (·.1)) ≤ 1 :=
+  Nat.le_of_ble_eq_true rfl
+
+theorem moduleFields_gen (t : IntType) (xs : List SExp) :
+    (Source.moduleFields? (oneFuncWaxTree t xs)).map Subtype.val = some (oneFuncFields t xs) := by
+  simp only [Source.moduleFields?, oneFuncWaxTree, oneFuncFields, toList?_listOf,
+    Option.bind_eq_bind, Option.bind_some]
+  simp
+
+theorem module_gen (t : IntType) (xs : List SExp) (cd : List Instr)
+    (hh : ∃ a r, xs = .atom a :: r) (hq : ∀ x ∈ xs, Quiet x)
+    (hx : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] →
+      (Source.expr? J xs).map Subtype.val = some cd) :
+    (Source.module? (oneFuncWaxTree t xs)).map Subtype.val = some (treeMod t cd) := by
+  obtain ⟨⟨_, hf⟩, hm, hv⟩ := Option.map_eq_some_iff.mp (moduleFields_gen t xs)
+  cases hv
+  simp only [Source.module?, hm, Option.bind_eq_bind, Option.bind_some]
+  rw [bind_of_val (fields_gen_val _ t xs cd hh hx _ ?h1 ?f1)]
+  case h1 => exact provisional_gen t xs hh hq
+  case f1 => rfl
+  rw [bind_of_val (fields_gen_val _ t xs cd hh hx _ ?h2 ?f2)]
+  case h2 => exact refined_gen t cd
+  case f2 => rfl
+  split
+  · split
+    · split
+      · split
+        · rfl
+        · exact absurd (startCount_gen t cd) ‹_›
+      · exact absurd (ordered_gen t cd) ‹_›
+    · exact absurd (refined_gen t cd ▸ OpTreeWaxContext.passCtx_ok t) ‹_›
+  · exact absurd (refined_gen t cd).symm ‹_›
+
+theorem parseCanonical_gen (p : CanonicalPolicy) (t : IntType) (xs : List SExp) :
+    parseCanonicalWith? p (oneFuncWaxTree t xs) = none := by
+  unfold parseCanonicalWith? parseModule?
+  rw [oneFuncWaxTree, toList?_listOf]
+  rfl
+
+theorem parseSupported_gen (t : IntType) (xs : List SExp) (cd : List Instr)
+    (hh : ∃ a r, xs = .atom a :: r) (hq : ∀ x ∈ xs, Quiet x)
+    (hx : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] →
+      (Source.expr? J xs).map Subtype.val = some cd) :
+    parseSupported? (oneFuncWaxTree t xs) = some (treeMod t cd) := by
+  unfold parseSupported?
+  rw [parseCanonical_gen]
+  exact module_gen t xs cd hh hq hx
 
 /-! ## Constant trees -/
 
@@ -218,58 +321,18 @@ theorem crefined_eq (t : IntType) (c : CTree t) :
       implicitCtx (implicitTypes (IdCtx.concat ((cpassOuts t c).map (·.2.1))).typedefs
         ((cpassOuts t c).flatMap (·.2.2))) = passCtx t := rfl
 
-theorem cordered (t : IntType) (c : CTree t) :
-    Source.orderedAfter false ((cpassOuts t c).flatMap (·.1)) = true := rfl
-
-theorem cstartCount (t : IntType) (c : CTree t) :
-    startCount ((cpassOuts t c).flatMap (·.1)) ≤ 1 :=
-  Nat.le_of_ble_eq_true rfl
-
-/-! ## `module?` and `parseSupported?` -/
-
-theorem cmoduleFields (t : IntType) (c : CTree t) :
-    (Source.moduleFields? (ctreeWaxTree t c)).map Subtype.val = some (ctreeFields t c) := by
-  simp only [Source.moduleFields?, ctreeWaxTree, ctreeFields, toList?_listOf,
-    Option.bind_eq_bind, Option.bind_some]
-  simp
-
-theorem cfields_of_eq (I : IdCtx) (fs : List SExp) (t : IntType) (c : CTree t)
-    (hI : I = passCtx t) (hfs : fs = ctreeFields t c) :
-    (Source.mapCertified (Source.field? I) fs).map Subtype.val = some (cpassOuts t c) := by
-  subst hfs
-  exact cfields_val I t c hI
-
 theorem cmodule (t : IntType) (c : CTree t) :
-    (Source.module? (ctreeWaxTree t c)).map Subtype.val = some (treeMod t c.code) := by
-  obtain ⟨⟨_, hf⟩, hm, hv⟩ := Option.map_eq_some_iff.mp (cmoduleFields t c)
-  cases hv
-  simp only [Source.module?, hm, Option.bind_eq_bind, Option.bind_some]
-  rw [bind_of_val (cfields_of_eq _ _ t c ?h1 ?f1)]
-  case h1 => exact cprovisional_eq t c
-  case f1 => rfl
-  rw [bind_of_val (cfields_of_eq _ _ t c ?h2 ?f2)]
-  case h2 => exact crefined_eq t c
-  case f2 => rfl
-  split
-  · split
-    · split
-      · split
-        · rfl
-        · exact absurd (cstartCount t c) ‹_›
-      · exact absurd (cordered t c) ‹_›
-    · exact absurd (crefined_eq t c ▸ OpTreeWaxContext.passCtx_ok t) ‹_›
-  · exact absurd (crefined_eq t c).symm ‹_›
+    (Source.module? (ctreeWaxTree t c)).map Subtype.val = some (treeMod t c.code) :=
+  module_gen t c.srcToks c.code (csrcToks_head c) (csrcToks_quiet c)
+    (fun J hJ => cexpr_srcToks J hJ t c)
 
 theorem cparseCanonical (p : CanonicalPolicy) (t : IntType) (c : CTree t) :
-    parseCanonicalWith? p (ctreeWaxTree t c) = none := by
-  unfold parseCanonicalWith? parseModule?
-  rw [ctreeWaxTree, toList?_listOf]
-  rfl
+    parseCanonicalWith? p (ctreeWaxTree t c) = none :=
+  parseCanonical_gen p t c.srcToks
 
 theorem cparseSupported (t : IntType) (c : CTree t) :
-    parseSupported? (ctreeWaxTree t c) = some (treeMod t c.code) := by
-  unfold parseSupported?
-  rw [cparseCanonical]
-  exact cmodule t c
+    parseSupported? (ctreeWaxTree t c) = some (treeMod t c.code) :=
+  parseSupported_gen t c.srcToks c.code (csrcToks_head c) (csrcToks_quiet c)
+    (fun J hJ => cexpr_srcToks J hJ t c)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField

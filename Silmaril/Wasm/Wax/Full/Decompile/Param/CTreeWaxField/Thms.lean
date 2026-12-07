@@ -22,6 +22,22 @@ lowering premise.
   context `module?` assembles from the field hints is `passCtx t`. Both passes give
   `cpassOuts t c`. The refined context is `passCtx t` again.
 
+## The parse of any one-function document, behind a body interface
+
+`oneFuncWaxTree t xs` is the bracketed identifier-form document with the common header (the type
+`t_0`, and the function `f_0` with parameters `x_0`, `x_1`, exported as `run`) and body tokens
+`xs`. `ctreeWaxTree t c` is `oneFuncWaxTree t c.srcToks`.
+
+* **The module** (`module_oneFuncWaxTree`): `Source.module?` reads it as `treeMod t cd`. The body
+  enters only through three explicit premises:
+  * `hh`: it starts with an atom;
+  * `hq`: every token is a plain symbol other than the six block and indirect-call keywords, or
+    an identifier, so it contributes no signature hint;
+  * `hx`: the production cursor `Source.expr?` reads it as `cd` in the parameters' context.
+* **The supported parser** (`parseCanonical_oneFuncWaxTree`, `parseSupported_oneFuncWaxTree`): the
+  canonical parser rejects the document under every policy, and `parseSupported?` reads it as
+  `treeMod t cd`.
+
 ## Unconditional: the parse of Wax's tree
 
 * **The module** (`module_ctreeWaxTree`): `Source.module?` reads `ctreeWaxTree t c` as exactly
@@ -92,6 +108,31 @@ theorem crefined_eq (t : IntType) (c : CTree t) :
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.crefined_eq t c
 
 /-- **The module**: `Source.module?` reads `ctreeWaxTree t c` as exactly `treeMod t c.code`. -/
+theorem module_oneFuncWaxTree (t : IntType) (xs : List SExp) (cd : List Silmaril.Wasm.Instr)
+    (hh : ∃ a r, xs = .atom a :: r)
+    (hq : ∀ x ∈ xs, (∃ s, x = .atom (.sym s) ∧ s ≠ "call_indirect" ∧ s ≠ "return_call_indirect" ∧
+      s ≠ "block" ∧ s ≠ "loop" ∧ s ≠ "if" ∧ s ≠ "try_table") ∨ ∃ n, x = .atom (.id n))
+    (hx : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] →
+      (Source.expr? J xs).map Subtype.val = some cd) :
+    (Source.module? (oneFuncWaxTree t xs)).map Subtype.val = some (treeMod t cd) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.module_gen t xs cd hh hq hx
+
+/-- The canonical parser rejects every one-function document, under every policy. -/
+theorem parseCanonical_oneFuncWaxTree (p : CanonicalPolicy) (t : IntType) (xs : List SExp) :
+    parseCanonicalWith? p (oneFuncWaxTree t xs) = none :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.parseCanonical_gen p t xs
+
+/-- **The supported parser** reads a one-function document as `treeMod t cd`, behind the body
+interface. -/
+theorem parseSupported_oneFuncWaxTree (t : IntType) (xs : List SExp) (cd : List Silmaril.Wasm.Instr)
+    (hh : ∃ a r, xs = .atom a :: r)
+    (hq : ∀ x ∈ xs, (∃ s, x = .atom (.sym s) ∧ s ≠ "call_indirect" ∧ s ≠ "return_call_indirect" ∧
+      s ≠ "block" ∧ s ≠ "loop" ∧ s ≠ "if" ∧ s ≠ "try_table") ∨ ∃ n, x = .atom (.id n))
+    (hx : ∀ J : IdCtx, J.locals = [some "x_0", some "x_1"] →
+      (Source.expr? J xs).map Subtype.val = some cd) :
+    parseSupported? (oneFuncWaxTree t xs) = some (treeMod t cd) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.parseSupported_gen t xs cd hh hq hx
+
 theorem module_ctreeWaxTree (t : IntType) (c : CTree t) :
     (Source.module? (ctreeWaxTree t c)).map Subtype.val = some (treeMod t c.code) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.cmodule t c

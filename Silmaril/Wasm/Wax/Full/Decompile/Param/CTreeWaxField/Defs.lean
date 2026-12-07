@@ -18,6 +18,24 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm Silmaril.Wasm.Text.Core Silmaril.Formats.SExpEncoding
 
+/-- The identifier-form document of a one-function module with body tokens `xs`: the type field
+`t_0` and the function field `f_0` (exported as `run`, parameters `x_0`, `x_1`). For a constant
+tree, `ctreeWaxTree t c` is `oneFuncWaxTree t c.srcToks`. -/
+def oneFuncWaxTree (t : IntType) (xs : List SExp) : SExp :=
+  doc [waxTypeTree t, listOf (waxFuncHead t ++ xs)]
+
+/-- The two fields of `oneFuncWaxTree t xs`. -/
+def oneFuncFields (t : IntType) (xs : List SExp) : List SExp :=
+  [waxTypeTree t, listOf (waxFuncHead t ++ xs)]
+
+/-- The declarations of the function field, for a body read as `cd`. -/
+def oneFuncDecls (cd : List Silmaril.Wasm.Instr) : List Decl :=
+  .func ⟨⟨0⟩, [], cd⟩ :: selfExports ["run"]
+
+/-- The outputs of `field?` on the two fields, for a body read as `cd`. -/
+def oneFuncPassOuts (t : IntType) (cd : List Silmaril.Wasm.Instr) : List FieldOut :=
+  [([.type (funcRec (treeFT t))], typeCtx t, []), (oneFuncDecls cd, { funcs := [some "f_0"] }, [])]
+
 /-- The two fields of the identifier-form document of a constant tree. -/
 def ctreeFields (t : IntType) (c : CTree t) : List SExp :=
   [waxTypeTree t, listOf (waxFuncHead t ++ c.srcToks)]
