@@ -60,6 +60,12 @@ def Pointer.provenance (off : Pointer Addr → Int) : Pointer Addr → Int
   | .allocated p _ => p
   | x => off x
 
+/-- Total `get_addr`: an allocated pointer supplies its address, while a
+nonmatching constructor uses the same model's off-constructor address. -/
+def Pointer.address (off : Pointer Addr → Addr) : Pointer Addr → Addr
+  | .allocated _ a => a
+  | p => off p
+
 def positive (j : Join) (v : Nat → Pointer Addr) (off : Pointer Addr → Int) : Bool :=
   !(v j.nullTest).isNull && !decide ((v j.selector).provenance off ≤ j.bound)
 
