@@ -240,7 +240,32 @@ own attributed AST and queue receipt; the conjunction is not a claim of
 one common capture or interchangeable indices. The operational regression
 applies the joint theorem without evaluating roots as a premise.
 
-The joint result does not cover the installed definitions of primitive
-PO/ASW, the standalone ECO defining equations, release-sequence equations,
-HB export, or the remaining Common/non-CAT batches. It establishes neither
-capture authenticity nor whole-query adequacy.
+## Raw Common PO/ASW definitions
+
+The separate `--primitive-order` capture attaches both complete ordered
+primitive grids from `Common.asserts_from_relation`. These are equalities
+against fixed Boolean literals, with **no endpoint guards**:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals | RHS |
+| --- | --- | --- | --- | --- |
+| `po!152` | 108–143 | 110–145 | 286–321 | 9 true, 27 false |
+| `asw!151` | 144–179 | 146–181 | 322–357 | 36 false |
+
+The checker pins both slot windows and checks the typed relation symbol,
+ordered Events, and literal RHS for every pair. `checkSource` compares
+those literals with the independent raw `po` and `asw` matrices, including
+inactive endpoints. Removing raw source `po(2,4)` or inserting raw source
+`asw(4,5)` falsifies the corresponding indexed equation, even though Event
+4 is inactive. `PrimitiveOrder.joint_of_source` proves the 72 additional
+roots in the same `Mo.withClocks` interpretation as `ClockJoint`, keeping
+all five receipts local to their own tables and queue indices.
+
+Apply `primitive-order-v1.patch` after `common-co-v1.patch`, rebuild, and
+replay with `capture-typed-profile.sh --primitive-order`. CAT and enumerator
+SHA-256: `866082dc4edc2d33c6417a88ca9da10b8bfdac542021e135477a1863ce478b39`
+and `d87403827c67825da2916513014c9a4e87d7fb2cbc949cb227da9d689e098d5b`.
+
+The standalone ECO defining equations, release-sequence equations, HB
+export, and other Common/non-CAT batches remain outside the augmented
+joint result. It establishes neither capture authenticity nor whole-query
+adequacy.

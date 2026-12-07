@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ClockJoint.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
@@ -899,6 +899,25 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   unless Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs backwardAsw emb &&
       !Admission.OrdinaryVerdicts.Reverse.Hb.checkRank backwardAsw emb do
     throw (IO.userError "reverse HB rank ignored a live ASW back edge")
+  let some order := CatSource.decode (← fixture "primitive-order-cat-source") | throw (IO.userError "primitive order terms")
+  let some orderQueue := Enumerator.decode (← fixture "primitive-order-enumerator") | throw (IO.userError "primitive order queue")
+  let primitive : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨order,orderQueue⟩
+  let lostInactivePo := {η with rel := fun r i j => η.rel r i j && !(r == .po && i == emb 2 && j == emb 4)}
+  let addedInactiveAsw := {η with rel := fun r i j => η.rel r i j || (r == .asw && i == emb 4 && j == emb 5)}
+  let some wrongPo := Admission.OrdinaryVerdicts.Reverse.build lostInactivePo emb sourceInv |
+    throw (IO.userError "inactive PO control build")
+  let some wrongAsw := Admission.OrdinaryVerdicts.Reverse.build addedInactiveAsw emb sourceInv |
+    throw (IO.userError "inactive ASW control build")
+  let some po24 := order.find "po" 2 4 | throw (IO.userError "raw PO root into inactive Event 4")
+  let some asw45 := order.find "asw" 4 5 | throw (IO.userError "raw ASW root out of inactive Event 4")
+  let evalOrder x root := ExactRf.Semantics.evalWith
+    (Admission.OrdinaryVerdicts.Reverse.algebra (Admission.OrdinaryVerdicts.Reverse.Mo.withClocks x (w.clock ∘ emb)))
+    order.rf.ast 56 root
+  unless !η.active (emb 4) &&
+      !Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order wrongPo &&
+      !Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order wrongAsw &&
+      evalOrder wrongPo po24.term == some (.bool false) && evalOrder wrongAsw asw45.term == some (.bool false) do
+    throw (IO.userError "primitive order masked a change at an inactive endpoint")
   let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
     ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
   let badInv j := if j == emb 2 then emb 3 else sourceInv j
@@ -965,8 +984,13 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
           have ordinary := Admission.OrdinaryVerdicts.local_ordinary_of_check links.exactLink full allEnum ei ea
             eiData et hr vr cq built hv ops read hbind emb η (Cat.RC11.CoherenceSupport.of_check hs) hsc
           if hrev : Admission.OrdinaryVerdicts.Reverse.ClockJoint.check η emb sourceInv ex w.clock slices = true then
-            have _joint := Admission.OrdinaryVerdicts.Reverse.ClockJoint.holds_of_source builtEx ordinary w.clock slices hrev
-            pure ()
+            if hp : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.indexed order orderQueue = true then
+              if hsrc : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order ex = true then
+                have _joint := Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.joint_of_source builtEx ordinary
+                  w.clock slices primitive hrev hp hsrc
+                pure ()
+              else throw (IO.userError "raw source and installed primitive order cells differ")
+            else throw (IO.userError "primitive order grid or queue attachment")
           else throw (IO.userError "joint reverse CAT and Common clock checks")
         else throw (IO.userError "local SC/fence classification")
       else throw (IO.userError "ordinary reindex support")

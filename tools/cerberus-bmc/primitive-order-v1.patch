@@ -1,0 +1,22 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -472,7 +472,8 @@
+     let rows = Sys.getenv_opt "SILMARIL_BMC_HB_ROWS" = Some "1" &&
+       List.mem a [0;1;2;3;4;5] && List.mem b [0;1;2;3;4;5] in
+     match kind with
+-    | "po" -> List.mem (a,b) po_pairs
++    | "po" -> (Sys.getenv_opt "SILMARIL_BMC_PRIMITIVE_ORDER" = Some "1" && List.mem (a,b) eco_grid) || List.mem (a,b) po_pairs
++    | "asw" -> Sys.getenv_opt "SILMARIL_BMC_PRIMITIVE_ORDER" = Some "1" && List.mem (a,b) eco_grid
+     | "sb" -> rows || List.mem (a,b) po_pairs
+     | "sw" | "sw_prime" -> rows
+     | "hb" -> rows || List.mem (a,b) hb_pairs
+@@ -1868,7 +1869,7 @@
+         (List.map (fun (a,b) -> mk_eq (mk_po (a,b)) mk_true) exec.po)
+       @ (List.map (fun (a,b) -> mk_eq (mk_po (a,b)) mk_false) not_po) in*)
+     let po_asserts = asserts_from_relation ~key:"po" exec.po fns.po in
+-    let asw_asserts = asserts_from_relation exec.asw fns.asw in
++    let asw_asserts = asserts_from_relation ~key:"asw" exec.asw fns.asw in
+     let addr_dep_asserts = asserts_from_relation exec.addr fns.addr_dep in
+     let data_dep_asserts = asserts_from_relation exec.data fns.data_dep in
+     let ctrl_dep_asserts = asserts_from_relation exec.ctrl fns.ctrl_dep in
