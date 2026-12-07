@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstElabFrame.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatCompile.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FloatSingleton.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
 
 @[expose] public section
 
@@ -108,5 +109,47 @@ theorem elabAt_float_step (cfg : Config) (s : String) (loc : Loc) (hints : Hints
     getThe, MonadStateOf.get, StateT.get, modifyGet, MonadStateOf.modifyGet,
     StateT.modifyGet, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift,
     Store.make] <;> rfl
+
+theorem seq_single_float_f32 (cfg : Config) (s : String) (loc : Loc) (hints : Hints)
+    (env : ModuleEnv) (st : State) (ht : Literal.floatType s = .float)
+    (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
+    ∃ st', ((seqWith (elabWith cfg) [.mk (.float s) loc hints]
+      (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run st =
+      .ok (([.mk (.float s) ⟨#[st.store.nodes.size], loc⟩ hints],
+        #[st.store.nodes.size], true), st') ∧
+      st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
+      st'.reachable = true := by
+  let prep : State := { st with reachable := true, holes := [], blockArgs := #[] }
+  let st' : State :=
+    { prep with store := { prep.store with nodes := prep.store.nodes.push (Node.root InferredType.float) } }
+  have hj : ((elabWith cfg (.mk (.float s) loc hints)).run env).run prep =
+      .ok (.mk (.float s) ⟨#[st.store.nodes.size], loc⟩ hints, st') := by
+    simpa [elabWith, dispatchFuel, prep, st'] using
+      (elabAt_float_step cfg s loc hints 99999 env prep ht)
+  have hseq := Silmaril.Wasm.Wax.Full.Decompile.Param.seqWith_single
+    (elabWith cfg) (.mk (.float s) loc hints)
+    (some (⟨.f32, none⟩, elabCheckedWith cfg)) env st st'
+    (.mk (.float s) ⟨#[st.store.nodes.size], loc⟩ hints) st.store.nodes.size
+    (by simp [holeEvents_eq, holeEvents.prefix, holeEvents.children, Instr.desc])
+    (by rfl) (by rfl) (by rfl) (by rfl) hj
+    (by rfl) (by simp [prep, st']) (by simp [prep, st'] at _hargs ⊢)
+  let final : State := { st' with locals := st.locals, holes := st.holes, blockArgs := #[], seqUninit := st'.uninit, uninit := st.uninit ++ st'.uninit.filter (· ∉ st.uninit) }
+  refine ⟨final, ?_, ?_, ?_⟩
+  · simpa [final, st', prep, hholes] using hseq
+  · simp [final, st', prep]
+  · simp [final, st', prep]
+
+theorem seq_single_float_f32_mag (cfg : Config) (b : BitVec 32) (loc : Loc) (hints : Hints)
+    (env : ModuleEnv) (st : State)
+    (ht : Literal.floatType (floatMag 8 23 b.toNat) = .float)
+    (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
+    ∃ st', ((seqWith (elabWith cfg)
+      [.mk (.float (floatMag 8 23 b.toNat)) loc hints]
+      (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run st =
+      .ok (([.mk (.float (floatMag 8 23 b.toNat))
+          ⟨#[st.store.nodes.size], loc⟩ hints], #[st.store.nodes.size], true), st') ∧
+      st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
+      st'.reachable = true := by
+  exact seq_single_float_f32 cfg (floatMag 8 23 b.toNat) loc hints env st ht hholes _hargs
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton

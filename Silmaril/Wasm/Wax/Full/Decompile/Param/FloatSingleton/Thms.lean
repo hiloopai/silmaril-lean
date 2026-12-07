@@ -11,6 +11,32 @@ open Silmaril.Wasm.Wax.Full
 open Silmaril.Wasm.Wax.Full.Elab
 open Silmaril.Wasm.Wax.Full.Lower
 
+theorem seq_single_float_f32 (cfg : Config) (s : String) (loc : Loc) (hints : Hints)
+    (env : ModuleEnv) (st : State) (ht : Literal.floatType s = .float)
+    (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
+    ∃ st', ((seqWith (elabWith cfg) [.mk (.float s) loc hints]
+      (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run st =
+      .ok (([.mk (.float s) ⟨#[st.store.nodes.size], loc⟩ hints],
+        #[st.store.nodes.size], true), st') ∧
+      st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
+      st'.reachable = true :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.seq_single_float_f32
+    cfg s loc hints env st ht hholes _hargs
+
+theorem seq_single_float_f32_mag (cfg : Config) (b : BitVec 32) (loc : Loc) (hints : Hints)
+    (env : ModuleEnv) (st : State)
+    (ht : Literal.floatType (floatMag 8 23 b.toNat) = .float)
+    (hholes : st.holes = []) (_hargs : st.blockArgs = #[]) :
+    ∃ st', ((seqWith (elabWith cfg)
+      [.mk (.float (floatMag 8 23 b.toNat)) loc hints]
+      (some (⟨.f32, none⟩, elabCheckedWith cfg))).run env).run st =
+      .ok (([.mk (.float (floatMag 8 23 b.toNat))
+          ⟨#[st.store.nodes.size], loc⟩ hints], #[st.store.nodes.size], true), st') ∧
+      st'.store = { st.store with nodes := st.store.nodes.push (Node.root InferredType.float) } ∧
+      st'.reachable = true :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.FloatSingleton.seq_single_float_f32_mag
+    cfg b loc hints env st ht hholes _hargs
+
 theorem checkValues_float_to_f32 (cfg : Config) (env : ModuleEnv) (loc : Loc) (s : State)
     (hs : s.store = { nodes := #[.root (.valtype ⟨.f32, none⟩), .root .float] }) :
     ((checkValues (mkHooks cfg) loc #[1] #[0]).run env).run s =
