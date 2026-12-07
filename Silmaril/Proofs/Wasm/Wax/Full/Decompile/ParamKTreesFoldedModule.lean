@@ -64,11 +64,12 @@ theorem headed_ftree {t : IntType} (c : KTree t) (kw : String)
   rw [h, Source.headed, toList?_listOf]
   simpa using head_ne c kw hkw
 
-/-- `header? "func"` splits off a folded one-item body whose head is no header keyword. -/
+/-- `header? "func"` splits off a body that starts with a folded item whose head is no header
+keyword, whatever follows it. -/
 theorem header_one (i : Nat) (f : KFn) (name : String) (k : String) (rest : List SExp)
-    (hk : k ∈ ["export", "type", "param", "result", "local", "import"] → False) :
-    Source.header? "func" (listOf (kFnHead i f name ++ [listOf (.atom (.sym k) :: rest)])) =
-      some (kFuncHeader i f name [listOf (.atom (.sym k) :: rest)]) := by
+    (r : List SExp) (hk : k ∈ ["export", "type", "param", "result", "local", "import"] → False) :
+    Source.header? "func" (listOf (kFnHead i f name ++ listOf (.atom (.sym k) :: rest) :: r)) =
+      some (kFuncHeader i f name (listOf (.atom (.sym k) :: rest) :: r)) := by
   have hr : k ≠ "result" := fun h => hk (by simp [h])
   have hl : k ≠ "local" := fun h => hk (by simp [h])
   obtain ⟨t, c⟩ := f
@@ -82,7 +83,7 @@ theorem header_folded (i : Nat) (f : KFn) (name : String) :
       some (kFuncHeader i f name [f.2.ftree.sexp]) := by
   obtain ⟨rest, h⟩ := ftree_sexp f.2
   rw [h]
-  exact header_one i f name _ rest fun hm => head_ne f.2 _ hm rfl
+  exact header_one i f name _ rest [] fun hm => head_ne f.2 _ hm rfl
 
 theorem inlineImport_ftree {t : IntType} (c : KTree t) :
     Source.inlineImport? c.ftree.sexp = none := by
