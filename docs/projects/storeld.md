@@ -218,6 +218,39 @@ In those three cases the raw loader dies with a signal. Without `--verify` the
 raw loader accepts the cycle and crashes (139). `storeld-run --verify --stats`
 with no `--` takes `--stats` as a flag and exits with 2.
 
+## Phase 4b admission: Kairos and Chronos
+
+`Silmaril.Elf.Link.Storeld.Admission.Thms` admits a closure when three independent checks pass
+on the same digest: the digest of the root image that `Preflight.check` read from the snapshot
+(`PreflightCert.rootDigest`). Both logs are Merkle Tree Certificates logs
+([docs/projects/mtc.md](mtc.md)), and witnesses carry inclusion proofs into landmarks the trust
+store pins, with no signatures.
+
+- **Kairos** (`Admission.Kairos`) is the timeless proof plane. Entries bind the root digest to a
+  claim, a proof and the epoch of the checker that accepted the proof. `Kairos.verify` takes no
+  clock. A store retires checker epochs (`retire`) and coalesces landmarks into larger subtrees
+  (`coalesce`): `coalesce_preserves_verify` moves an old witness to the coalesced landmark by
+  appending the containment proof (`Mtc.verifyInclusion_compose`), without re-proving it.
+- **Chronos** (`Admission.Chronos`) is the operational plane. Entries bind the root digest to a
+  policy and a validity window `[notBefore, notAfter)`; landmarks carry their issue time and
+  expire after `maxLandmarkAge`. Pruning (`minimumIndex`) and range revocation (`revoke`) are
+  decided on the leaf index before the payload is read. `rotate` appends a tree head after a
+  consistency proof, so revoked ranges keep naming the same entries
+  (`rotate_consistency_prefix`).
+- **Leaves** are fixed-width and domain separated: `"KAIROS1\0" || root || claim || proof ||
+  uint64 epoch` (112 bytes) and `"CHRONOS1" || root || policy || uint64 notBefore || uint64
+  notAfter` (88 bytes). `decode` inverts `encode`, which is injective on entries whose integers
+  fit `uint64`, and `kairos_ne_chronos_bytes` shows no Kairos leaf is a Chronos leaf.
+- **Composition.** `check_preflight_sound` and `check_loaded_of_entered` carry the Phase 3
+  guarantees to admitted closures. `check_sound_logs` puts the snapshot's root digest in both
+  logs, unless the hash has a collision. `chronos_churn_preserves_kairos` shows that the clock
+  and every Chronos input change only the Chronos verdict.
+
+`Admission.Example` admits the Phase 3a fixture with `SysLoader.sha256` and `Mtc.sha256Hash`.
+The happy path, Kairos coalescing `[0, 2) → [0, 4)`, a retired epoch, expiry, revocation of
+`[0, 2)` and pruning below index 1 each follow from one accepted check and the general
+theorems. Kernel evaluation covers only the two small logs.
+
 ## Check the Lean development
 
 ```sh
@@ -227,7 +260,8 @@ lake build --wfail \
   +Silmaril.Elf.Link.Storeld.Preflight.Example +Silmaril.Elf.Link.Storeld.Upstream.Thms \
   +Silmaril.Process.LPS.LoaderMm.Native \
   +Silmaril.Proofs.Elf.Link.Storeld.SysLoader.Lifecycle \
-  +Silmaril.Elf.Link.Storeld.Cli.Thms storeld-preflight
+  +Silmaril.Elf.Link.Storeld.Cli.Thms +Silmaril.Elf.Link.Storeld.Admission.Example \
+  storeld-preflight
 scripts/check-layout.sh
 tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight
 python3 -I tools/storeld-preflight/tests/upstream.py --preflight .lake/build/bin/storeld-preflight \
