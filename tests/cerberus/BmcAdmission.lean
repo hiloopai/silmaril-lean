@@ -27,10 +27,10 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some write := WritePayload.decode (← fixture "write-payload") | throw (IO.userError "write")
   let some rf := ExactRf.decode (← fixture "exact-rf") | throw (IO.userError "RF")
   let inp : Admission.Inputs := ⟨guard,bounds,pointer,location,write,rf,cat,ret,g⟩
-  -- Take the sampled valuation directly; only the actual two Common value
-  -- assertions are used for the projected read transport below.
-  let some model := Admission.certifiedTable s | throw (IO.userError "admission valuation")
-  let v := model.valuation.rf
+  let some ⟨table, ok⟩ := (Admission.check s e it inp).attach | throw (IO.userError "shared admission")
+  have _sameTable := Admission.table_of_check ok
+  -- The pointwise checks below and the linked composition use the same table.
+  let v := table.valuation.rf
   let some b := Projected.bindRead g 0 | throw (IO.userError "guard Event/SSA binding")
   let some retBind := Projected.bindRead g 1 | throw (IO.userError "result Event/SSA binding")
   have checkRead (r : Read) (binding : Projected.ReadBinding g r) : IO Unit := do
@@ -84,27 +84,24 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   unless !(ExactRf.Semantics.checkTerm rf "rval" 2 (ExactRf.Semantics.valueClause 1)) &&
       ExactRf.Semantics.evalTerm wrongValue rf "rval" 2 == some (.bool false) do
     throw (IO.userError "wrong row or unsatisfied Common value clause admitted")
-  let some table := Admission.check s e it inp | throw (IO.userError "shared admission")
-  if ok : Admission.check s e it inp = some table then
-    let some tc := TypedBranch.decode (← fixture "typed") | throw (IO.userError "typed branch")
-    let .ok u := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
-    let some em := Skeleton.decode (← fixture "provenance") | throw (IO.userError "provenance")
-    let some d := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
-    let some m := MemoryAssertions.decode (← fixture "memory") | throw (IO.userError "memory")
-    let some k := Skeleton.check tc ⟨20,21,6,⟨104⟩,4,4,lo,hi,some 17⟩ 22 u em |
-      throw (IO.userError "typed certificate")
-    let some joint := Dependencies.checkStaticActivity k d guard | throw (IO.userError "static activity")
-    let some target := TargetBounds.link joint m bounds | throw (IO.userError "target bounds")
-    let some same := SameLocation.link target location | throw (IO.userError "same location")
-    let some ptr := PointerSupport.Semantics.attach joint same pointer | throw (IO.userError "pointer attachment")
-    let some w := (WritePayload.link ptr write >>= WritePayload.Semantics.attach) |
-      throw (IO.userError "write attachment")
-    let some l := ExactRf.link joint m rf | throw (IO.userError "RF link")
-    let some r := ExactRf.Semantics.attach l | throw (IO.userError "RF attachment")
-    let some yes := Projected.bindEventGuard g 3 | throw (IO.userError "admitted yes guard")
-    let some no := Projected.bindEventGuard g 4 | throw (IO.userError "admitted no guard")
-    have _arms := Admission.projectedArms r ptr w target b yes no ok
-  else throw (IO.userError "admission check not reproducible")
+  let some tc := TypedBranch.decode (← fixture "typed") | throw (IO.userError "typed branch")
+  let .ok u := Branch.SkeletonV1.decode (← fixture "skeleton") | throw (IO.userError "skeleton")
+  let some em := Skeleton.decode (← fixture "provenance") | throw (IO.userError "provenance")
+  let some d := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
+  let some m := MemoryAssertions.decode (← fixture "memory") | throw (IO.userError "memory")
+  let some k := Skeleton.check tc ⟨20,21,6,⟨104⟩,4,4,lo,hi,some 17⟩ 22 u em |
+    throw (IO.userError "typed certificate")
+  let some joint := Dependencies.checkStaticActivity k d guard | throw (IO.userError "static activity")
+  let some target := TargetBounds.link joint m bounds | throw (IO.userError "target bounds")
+  let some same := SameLocation.link target location | throw (IO.userError "same location")
+  let some ptr := PointerSupport.Semantics.attach joint same pointer | throw (IO.userError "pointer attachment")
+  let some w := (WritePayload.link ptr write >>= WritePayload.Semantics.attach) |
+    throw (IO.userError "write attachment")
+  let some l := ExactRf.link joint m rf | throw (IO.userError "RF link")
+  let some r := ExactRf.Semantics.attach l | throw (IO.userError "RF attachment")
+  let some yes := Projected.bindEventGuard g 3 | throw (IO.userError "admitted yes guard")
+  let some no := Projected.bindEventGuard g 4 | throw (IO.userError "admitted no guard")
+  have _arms := Admission.projectedArms r ptr w target b yes no ok
   unless (ReturnJoin.core ret).isSome &&
     ReturnJoin.eval table.valuation ret ret.original == some (.loadedInt (.specified 23)) do
     throw (IO.userError "original return in the admitted valuation")

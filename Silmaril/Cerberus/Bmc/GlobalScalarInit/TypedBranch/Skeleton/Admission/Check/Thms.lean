@@ -7,6 +7,12 @@ public section
 
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission
 
+/-- Admission validates the table reconstructed from the slice; it does
+not replace it or override entries with the sidecar readouts. -/
+theorem table_of_check {s : Slice} {e : Enumerator.Capture} {it : Enumerator.Iteration}
+    {i : Inputs} {t : Table} (ok : check s e it i = some t) : certifiedTable s = some t :=
+  admissionTable s e it i t ok
+
 /-- The admitted table supplies all the selected semantic premises at once;
 its graph and return readouts agree with the same interpretation. -/
 theorem sound (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Iteration) (i : Inputs)

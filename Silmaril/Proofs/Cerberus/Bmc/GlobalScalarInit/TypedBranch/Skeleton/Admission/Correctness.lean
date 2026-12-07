@@ -44,6 +44,22 @@ theorem admissionSound (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Ite
         exact ⟨premiseSound _ _ checks.2, checks.1.1.1, checks.1.2⟩
       · simp at h
 
+theorem admissionTable (s : Slice) (e : Enumerator.Capture) (it : Enumerator.Iteration) (i : Inputs)
+    (t : Table) (h : check s e it i = some t) : certifiedTable s = some t := by
+  unfold check at h
+  split at h
+  · simp at h
+  · cases ht : certifiedTable s with
+    | none => simp [ht] at h
+    | some table =>
+      rw [ht] at h
+      change (if (agreesGraph table i.graph && agreesReturnConstants table i.ret) &&
+        ReturnJoin.checkReadouts table.valuation i.ret && checkPremises table.valuation i
+        then some table else none) = some t at h
+      split at h
+      · exact h
+      · simp at h
+
 theorem original (i : Inputs) (v : ReturnJoin.Valuation) (sat : premises v i) (c : ReturnJoin.Core i.ret)
     (selected : CatSource.Semantics.Selected v)
     (lo : v.rf.guard.int (wireName GuardBinding.Semantics.Decision.minName) ≤ 23)
